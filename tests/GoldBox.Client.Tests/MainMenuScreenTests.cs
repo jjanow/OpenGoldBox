@@ -1,5 +1,12 @@
+using System.Buffers.Binary;
 using GoldBox.Client.Input;
+using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
+using GoldBox.Core.Explore;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Cotab;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Tests;
 
@@ -288,6 +295,136 @@ public class MainMenuScreenTests : IDisposable
             File.Copy(f, Path.Combine(to, Path.GetFileName(f)));
         foreach (var d in Directory.GetDirectories(from))
             CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
+    }
+
+    /// <summary>A readable Curse save (area 1) written to <paramref name="path"/> with the write time <paramref name="written"/>.</summary>
+    private static void CurseSave(string path, DateTime written)
+    {
+        var d = new byte[CotabSaveGame.Size];
+        BinaryPrimitives.WriteUInt16LittleEndian(d.AsSpan(1 + 2 * (0x4BF2 - 0x4B00)), 1);
+        var save = CotabEngineSave.FromOriginal(d, null, new SaveModuleRef { Id = "cotab" },
+            source: new SourceRef { Container = "SAVGAMA.DAT" });
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        PorEngineSave.Write(path, save);
+        File.SetLastWriteTime(path, written);
+    }
+
+    [Fact]
+    public void Continue_loads_the_last_games_newest_save_of_the_players()
+    {
+        var saves = Path.Combine(_root, "saves");
+        var s = new ClientSettings { LastGame = "cotab" };
+        s.Entry("cotab").Folder = Game("curse", "curse.cfg");
+        s.Entry("por").Folder = Game("pool", "pool.cfg");
+        var host = new Host();
+        (string, string)? resumed = null;
+        MainMenuScreen Menu() => new(host, s, _ => { }, _ => { }, saved: () => { }, savesRoot: saves,
+            resume: (id, save) => resumed = (id, save));
+        // No save of Curse's: no CONTINUE row (PoR's saves in the root and an unreadable Curse file do not count).
+        CurseSave(Path.Combine(saves, "a.json"), DateTime.Now);
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(saves, "cotab")).FullName, "b.json"), "{");
+        Assert.Null(Menu().Continue);
+        Assert.Equal("CURSE OF THE AZURE BONDS", Menu().SelectedLabel);
+        // Slot A, an autosave (newest) and a backup (left out): the autosave is loaded.
+        CurseSave(Path.Combine(saves, "cotab", "a.json"), DateTime.Now.AddHours(-2));
+        CurseSave(Path.Combine(saves, "cotab", SaveBook.AutoFolder, "auto-2.json"), DateTime.Now.AddHours(-1));
+        CurseSave(Path.Combine(saves, "cotab", SaveBook.BackupFolder, "a-1.json"), DateTime.Now);
+        var menu = Menu();
+        Assert.Equal(Path.Combine(saves, "cotab", SaveBook.AutoFolder, "auto-2.json"), menu.Continue?.Save.Path);
+        Assert.Equal("CONTINUE", menu.SelectedLabel); // the cursor starts on it
+        var input = new ActionInput(InputBindings.Defaults());
+        Idle(menu, input);
+        var f = new IndexedFrame(320, 200);
+        menu.Draw(f, input);
+        Press(menu, input, GameAction.Confirm);
+        Assert.Equal(("cotab", Path.Combine(saves, "cotab", SaveBook.AutoFolder, "auto-2.json")), resumed);
+        // The mouse: CONTINUE's game line (row 3) picks it too; up from CONTINUE wraps to QUIT.
+        resumed = null;
+        Press(menu, input, GameAction.MenuDown);
+        Assert.Equal(GameAction.Confirm, menu.MapClick(new ScreenClick(40, 3 * 8 + 2, false)));
+        Assert.Equal("CONTINUE", menu.SelectedLabel);
+        Press(menu, input, GameAction.MenuUp);
+        Assert.Equal("QUIT", menu.SelectedLabel);
+        // Another game played last, with no save: no row.
+        s.Entry("sotsb").Folder = Game("blades", "blades.cfg");
+        s.LastGame = "sotsb";
+        Assert.Null(Menu().Continue);
+        // Without a resume action (a module run): no row.
+        s.LastGame = "cotab";
+        Assert.Null(new MainMenuScreen(host, s, _ => { }, _ => { }, saved: () => { }, savesRoot: saves).Continue);
+    }
+
+    [Fact]
+    public void The_highlighted_games_title_picture_is_drawn_dimmed_behind_the_menu()
+    {
+        var s = new ClientSettings { LastGame = "por" };
+        s.Entry("por").Folder = Game("pool", "pool.cfg");
+        s.Entry("cotab").Folder = Game("curse", "curse.cfg");
+        var picture = new PorArtImage("dos", [Data.Dax.DaxPicture.Create(320, 200, 0, 0, [Enumerable.Repeat((byte)9, 320 * 200).ToArray()])],
+            IndexedPng.EgaPalette);
+        var asked = new List<string>();
+        var runs = new List<byte[]>();
+        var menu = new MainMenuScreen(new Host(), s, _ => { }, _ => { }, saved: () => { },
+            title: id => { lock (asked) asked.Add(id); return id == "por" ? picture : null; },
+            titleRun: rgb => { runs.Add(rgb); return 32; });
+        var input = new ActionInput(InputBindings.Defaults());
+        Idle(menu, input);
+        var f = new IndexedFrame(320, 200);
+        for (int i = 0; i < 100 && menu.TitleShown is null; i++)
+        {
+            Thread.Sleep(10);
+            menu.Draw(f, input);
+        }
+        Assert.Same(picture, menu.TitleShown);
+        Assert.Equal(32 + 9, f[100, 120]);                       // the picture in the dimmed run
+        Assert.Equal(MenuTitles.Dimmed(IndexedPng.EgaPalette), Assert.Single(runs));
+        Assert.True(runs[0].Max() <= 255 * MenuTitles.Dim + 1);
+        menu.Draw(f, input);
+        Assert.Single(runs);                                     // the palette is put in once per picture
+        Press(menu, input, GameAction.MenuDown);                 // Curse: not imported, no picture
+        menu.Draw(f, input);
+        Assert.Null(menu.TitleShown);
+        Assert.Equal(0, f[100, 120]);
+        Assert.Equal(["cotab", "por"], asked.Order());           // only ready games are asked for
+    }
+
+    [Fact]
+    public void A_title_picture_comes_only_from_a_module_already_imported()
+    {
+        var pool = Game("pool", "pool.cfg");
+        var cache = Path.Combine(_root, "cache");
+        Assert.Null(PorModuleCache.Find(pool, cache));            // no cache root: nothing made
+        Assert.False(Directory.Exists(cache));
+        Directory.CreateDirectory(cache);
+        Assert.Null(MenuTitles.Load(new LibraryGame { Folder = pool }, cache, PorArtChoice.Best));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(cache)); // nothing imported, nothing pruned
+        var module = Path.Combine(cache, "por-" + PorModuleCache.Key(pool));
+        Directory.CreateDirectory(module);
+        File.WriteAllText(Path.Combine(module, ModuleManifest.FileName), "{}");
+        Assert.Equal(module, PorModuleCache.Find(pool, cache));
+        Assert.Null(PorModuleCache.Find(pool, cache, amigaDir: _root)); // not Amiga disks: their files cannot be read
+    }
+
+    /// <summary>The real modules: PoR's DOS title (TITLE block 2), its Amiga painting under Best / Amiga, and the
+    /// DOS title of Curse and SotSB (their Amiga TITLE is not imported).</summary>
+    [AllGamesFact]
+    public void The_title_pictures_of_the_real_modules()
+    {
+        string Env(string v) => Environment.GetEnvironmentVariable(v)!;
+        var por = GameModule.OpenContent(Core.Tests.Support.TestImportCache.ClientModule(Env("GOLDBOX_POR_DIR")));
+        var dos = MenuTitles.Pick(por, PorArtChoice.Dos);
+        Assert.Equal("dos", dos?.Variant);
+        Assert.Equal(320, dos!.Frames[0].Width);
+        var porAmiga = GameModule.OpenContent(Core.Tests.Support.TestImportCache.ClientModule(Env("GOLDBOX_POR_DIR"), Env("GOLDBOX_POR_AMIGA_DIR")));
+        Assert.Equal(PorAmigaArt.Variant, MenuTitles.Pick(porAmiga, PorArtChoice.Best)?.Variant);
+        Assert.Equal("dos", MenuTitles.Pick(porAmiga, PorArtChoice.Dos)?.Variant);
+        foreach (var (v, name) in new[] { ("GOLDBOX_COTAB_DIR", "cotab"), ("GOLDBOX_SOTSB_DIR", "sotsb") })
+        {
+            var (dir, _) = Core.Tests.Support.TestImportCache.Import(name + "-module", Env(v), importer: name == "cotab"
+                ? (g, o) => CotabImporter.Import(g, o)
+                : (g, o) => Data.Module.Sotsb.SotsbImporter.Import(g, o));
+            Assert.Equal("dos", MenuTitles.Pick(GameModule.OpenContent(dir), PorArtChoice.Amiga)?.Variant);
+        }
     }
 
     [Fact]

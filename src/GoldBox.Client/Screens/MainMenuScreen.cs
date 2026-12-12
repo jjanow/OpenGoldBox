@@ -1,6 +1,8 @@
 using GoldBox.Client.Input;
+using GoldBox.Client.Play;
 using GoldBox.Core.Explore;
 using GoldBox.Data.Games;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Screens;
 
@@ -15,6 +17,13 @@ namespace GoldBox.Client.Screens;
 /// ready) to <c>characters</c>. The selected row's explanation is shown at the bottom. Keyboard, mouse and pad: up /
 /// down choose, Confirm or a click does it, Cancel quits. There is no game font yet: it draws with the readable font
 /// (<see cref="Font"/>).
+/// <para>
+/// Later polish (s169): CONTINUE on row 2 when the last game played is ready and has a save of the player's
+/// (<see cref="NewestSave"/>): it hands the game and that save to <c>resume</c> (the Client starts again with
+/// <c>--game DIR --save FILE</c>); with no save the row is not listed. Behind the screen, the highlighted game's own title
+/// picture (CONTINUE: the last game's), dimmed to <see cref="MenuTitles.Dim"/>, read off the UI thread from the module
+/// the player's Client imported (<see cref="MenuTitles"/>); a game not imported shows none.
+/// </para>
 /// </summary>
 public sealed class MainMenuScreen : IScreen
 {
@@ -26,7 +35,10 @@ public sealed class MainMenuScreen : IScreen
     /// <summary>The next game, shown as coming (not selectable).</summary>
     public const string Coming = "POOLS OF DARKNESS";
 
-    private enum Kind { Game, Add, Characters, Options, Quit }
+    private enum Kind { Continue, Game, Add, Characters, Options, Quit }
+
+    /// <summary>CONTINUE's text row (between the heading and the first game; its game's name under it).</summary>
+    private const int ContinueRow = 2;
 
     private readonly IScreenHost _host;
     private readonly ClientSettings _settings;
@@ -42,14 +54,38 @@ public sealed class MainMenuScreen : IScreen
     private bool _autoAddDone;
     private Task<LibraryScanResult>? _scan;
     private string _scanFolder = "";
+    private readonly Action<string, string>? _resume;
+    private readonly (string Id, SaveEntry Save)? _continue;
+    private readonly Func<byte[], int>? _titleRun;
+    private readonly Dictionary<string, Task<PorArtImage?>> _titles = [];
+    private PorArtImage? _titleShown;
+    private int _titleBase;
 
     /// <param name="problem">Why the last start did not play (a folder gone, a failed import); shown until the cursor
     /// moves or a row is chosen.</param>
     /// <param name="start">Where the folder picker opens.</param>
     /// <param name="saved">Writes the settings after a scan (default <see cref="ClientSettings.Save"/>).</param>
+    /// <param name="resume">CONTINUE: plays the game (its id) from the save (its path); null: no CONTINUE row.</param>
+    /// <param name="savesRoot">The player's saves root (default <see cref="ClientSettings.SavesFolder"/>).</param>
+    /// <param name="title">A game's title picture (its id), called off the UI thread; null: no pictures.</param>
+    /// <param name="titleRun">Puts 16 colours into the frame's palette and gives the run's first index (the title
+    /// pictures' dimmed palette).</param>
     public MainMenuScreen(IScreenHost host, ClientSettings settings, Action<string> play, Action<string> characters,
-        Func<IScreen>? options = null, string? problem = null, string? start = null, Action? saved = null)
+        Func<IScreen>? options = null, string? problem = null, string? start = null, Action? saved = null,
+        Action<string, string>? resume = null, string? savesRoot = null, Func<string, PorArtImage?>? title = null,
+        Func<byte[], int>? titleRun = null)
     {
+        _resume = resume;
+        _titleRun = titleRun;
+        if (resume is not null && settings.LastGame is { } lastId && settings.ReadyFolder(lastId) is not null
+            && NewestSave(savesRoot ?? ClientSettings.SavesFolder, lastId, settings) is { } newest)
+            _continue = (lastId, newest);
+        if (title is not null)
+            foreach (var g in Listed.Where(g => settings.ReadyFolder(g.Id) is not null))
+            {
+                var id = g.Id;
+                _titles[id] = Task.Run(() => title(id));
+            }
         _saved = saved ?? settings.Save;
         _host = host;
         _settings = settings;
@@ -58,6 +94,8 @@ public sealed class MainMenuScreen : IScreen
         _options = options;
         _start = start ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var rows = new List<(Kind, string?, int)>();
+        if (_continue is { } c)
+            rows.Add((Kind.Continue, c.Id, ContinueRow));
         int row = FirstRow;
         foreach (var g in Listed)
         {
@@ -73,7 +111,7 @@ public sealed class MainMenuScreen : IScreen
         _rows = [.. rows];
         int last = Array.FindIndex(_rows, r => r.Id is not null && r.Id == settings.LastGame && settings.ReadyFolder(r.Id) is not null);
         int ready = Array.FindIndex(_rows, r => r.Id is not null && settings.ReadyFolder(r.Id) is not null);
-        _selected = last >= 0 ? last : ready >= 0 ? ready : Array.FindIndex(_rows, r => r.Kind == Kind.Add);
+        _selected = _continue is not null ? 0 : last >= 0 ? last : ready >= 0 ? ready : Array.FindIndex(_rows, r => r.Kind == Kind.Add);
         if (problem is not null)
         {
             _report = SetupWrap(problem);
@@ -94,6 +132,32 @@ public sealed class MainMenuScreen : IScreen
         return new TextFont(glyphs) { Readable = ReadableFont.Instance };
     }
 
+    /// <summary>
+    /// The newest save of the player's for game <paramref name="id"/>: slots A–Z and the autosaves in the game's own save
+    /// folder (<see cref="ClientGame.SavesFolder"/>: PoR's is the root itself, Curse's <c>cotab/</c>, SotSB's
+    /// <c>sotsb/</c>), by the time the file was written; the backups, the module's shipped saves and unreadable files are
+    /// left out. Null when there is none.
+    /// </summary>
+    public static SaveEntry? NewestSave(string savesRoot, string id, ClientSettings settings)
+    {
+        if (GameProfiles.ById(id) is not { } game)
+            return null;
+        var folder = ClientGame.SavesFolder(ClientGame.Of(game), savesRoot);
+        if (!Directory.Exists(folder))
+            return null;
+        return new SaveBook(settings, folder).LoadEntries().Where(e => e.Area != "UNREADABLE")
+            .OrderByDescending(e => e.Written).FirstOrDefault();
+    }
+
+    /// <summary>CONTINUE's game and save, or null when the row is not listed (tests).</summary>
+    internal (string Id, SaveEntry Save)? Continue => _continue;
+
+    /// <summary>The title picture behind the screen now, or null (tests).</summary>
+    internal PorArtImage? TitleShown => _titleShown;
+
+    /// <summary>The game whose title picture goes with the selected row: a game row's, CONTINUE's game; else none.</summary>
+    private string? TitleGame => _rows[_selected] is { Kind: Kind.Game or Kind.Continue, Id: { } id } ? id : null;
+
     /// <summary>The selected row's label (tests).</summary>
     internal string SelectedLabel => Label(_rows[_selected]);
 
@@ -108,6 +172,7 @@ public sealed class MainMenuScreen : IScreen
 
     private static string Label((Kind Kind, string? Id, int Row) r) => r.Kind switch
     {
+        Kind.Continue => "CONTINUE",
         Kind.Game => GameProfiles.ById(r.Id)!.Title.ToUpperInvariant(),
         Kind.Add => "ADD A GAME",
         Kind.Characters => "CHARACTER MANAGER",
@@ -127,6 +192,9 @@ public sealed class MainMenuScreen : IScreen
 
     private string Explanation((Kind Kind, string? Id, int Row) r) => r.Kind switch
     {
+        Kind.Continue when _continue is ({ } id, { } save) => "LOAD THE NEWEST SAVE OF " +
+            GameProfiles.ById(id)!.Title.ToUpperInvariant() + ": " + SlotName(save) + ", " + save.Area + ", SAVED " +
+            save.Written.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".",
         Kind.Game when _settings.ReadyFolder(r.Id!) is { } f => "PLAY " + Label(r) + " FROM " + f + ". " +
             "SAVES AND CHARACTERS ARE KEPT FOR EACH GAME.",
         Kind.Game => "NOT SET UP: CHOOSE IT TO PICK ITS DOS FOLDER (OR A FOLDER ABOVE IT).",
@@ -140,6 +208,9 @@ public sealed class MainMenuScreen : IScreen
         _ => "CLOSE OPENGOLDBOX.",
     };
 
+    private static string SlotName(SaveEntry e) =>
+        SaveBook.IsAutosave(e.Slot) ? "AUTOSAVE " + e.Slot : "SLOT " + char.ToUpperInvariant(e.Slot);
+
     /// <summary>The game the character manager opens with: the last played if ready, else the first ready.</summary>
     internal string? CharacterGame() =>
         _settings.LastGame is { } l && _settings.ReadyFolder(l) is not null ? l
@@ -152,6 +223,9 @@ public sealed class MainMenuScreen : IScreen
         var r = _rows[_selected];
         switch (r.Kind)
         {
+            case Kind.Continue when _continue is ({ } cid, { } save):
+                _resume!(cid, save.Path);
+                break;
             case Kind.Game when _settings.ReadyFolder(r.Id!) is not null:
                 _play(r.Id!);
                 break;
@@ -234,7 +308,7 @@ public sealed class MainMenuScreen : IScreen
     }
 
     /// <summary>The selectable row on text row <paramref name="textRow"/> (a game's state line counts as its row).</summary>
-    private int RowAt(int textRow) => Array.FindIndex(_rows, r => textRow == r.Row || (r.Kind == Kind.Game && textRow == r.Row + 1));
+    private int RowAt(int textRow) => Array.FindIndex(_rows, r => textRow == r.Row || (r.Kind is Kind.Game or Kind.Continue && (textRow == r.Row + 1)));
 
     public void Update(ActionInput input)
     {
@@ -268,32 +342,60 @@ public sealed class MainMenuScreen : IScreen
             Do();
     }
 
+    /// <summary>The selected game's title picture once read (else none), its dimmed palette put in when it changes.</summary>
+    internal void PaintTitle(IndexedFrame f)
+    {
+        var picture = TitleGame is { } id && _titles.TryGetValue(id, out var t) && t.IsCompletedSuccessfully ? t.Result : null;
+        if (picture is null || _titleRun is null)
+        {
+            _titleShown = null;
+            return;
+        }
+        if (!ReferenceEquals(picture, _titleShown))
+        {
+            _titleBase = _titleRun(MenuTitles.Dimmed(picture.PaletteRgb));
+            _titleShown = picture;
+        }
+        TitleScreen.Paint(f, picture, _titleBase);
+    }
+
+    /// <summary>A line of the menu; over a title picture with a black shadow one pixel down and right, to stay readable.</summary>
+    private void Text(IndexedFrame f, int col, int row, string text, byte colour)
+    {
+        if (_titleShown is not null)
+            Font.Draw(f, col * 8 + 1, row * 8 + 1, text, 0);
+        Font.Draw(f, col * 8, row * 8, text, colour);
+    }
+
     public void Draw(IndexedFrame f, ActionInput input)
     {
         f.Clear(0);
+        PaintTitle(f);
         Chrome.Box(f, 0, 0, 39, 24);
-        Chrome.Text(f, Font, 2, 1, "OPENGOLDBOX", Chrome.White);
-        Chrome.Text(f, Font, 2, 2, "CHOOSE A GAME", Chrome.Cyan);
+        Text(f, 2, 1, "OPENGOLDBOX", Chrome.White);
+        Text(f, 14, 1, "CHOOSE A GAME", Chrome.Cyan);
         for (int i = 0; i < _rows.Length; i++)
         {
             var r = _rows[i];
             bool lit = i == _selected;
-            Chrome.Text(f, Font, 3, r.Row, Label(r), lit ? Chrome.White : Chrome.Green);
+            Text(f, 3, r.Row, Label(r), lit ? Chrome.White : Chrome.Green);
             if (lit)
-                Chrome.Text(f, Font, 1, r.Row, ">", Chrome.Yellow);
+                Text(f, 1, r.Row, ">", Chrome.Yellow);
+            if (r.Kind == Kind.Continue)
+                Text(f, 5, r.Row + 1, GameProfiles.ById(r.Id)!.Title.ToUpperInvariant(), Chrome.Grey);
             if (r.Kind == Kind.Game)
             {
                 var state = State(r.Id!);
-                Chrome.Text(f, Font, 5, r.Row + 1, state, state.StartsWith("READY", StringComparison.Ordinal) ? Chrome.Grey : Chrome.LightRed);
+                Text(f, 5, r.Row + 1, state, state.StartsWith("READY", StringComparison.Ordinal) ? Chrome.Grey : Chrome.LightRed);
             }
         }
         int coming = _rows.Last(r => r.Kind == Kind.Game).Row + 2;
-        Chrome.Text(f, Font, 3, coming, Coming, Chrome.Grey);
-        Chrome.Text(f, Font, 5, coming + 1, "COMING", Chrome.Grey);
+        Text(f, 3, coming, Coming, Chrome.Grey);
+        Text(f, 5, coming + 1, "COMING", Chrome.Grey);
         var lines = _report.Count > 0 ? _report : SetupWrap(Explanation(_rows[_selected]));
         byte colour = _report.Count == 0 ? Chrome.Cyan : _reportIsProblem ? Chrome.LightRed : Chrome.Yellow;
         foreach (var (l, i) in lines.Take(NoteRows).Select((l, i) => (l, i)))
-            Chrome.Text(f, Font, 2, NoteRow + i, l, colour);
+            Text(f, 2, NoteRow + i, l, colour);
     }
 }
 

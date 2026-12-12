@@ -7,7 +7,7 @@ using GoldBox.Data.Module.Por;
 namespace GoldBox.Data.Module.Sotsb;
 
 /// <summary>
-/// Secret of the Silver Blades (DOS v1.3) → module, the core of G5 (docs/multi-game.md; docs/re/survey-sotsb.md §9):
+/// Secret of the Silver Blades (DOS v1.3) → module, the core of G5 (docs/multi-game.md; docs/re/survey-sotsb.md section 9):
 /// scripts (22 blocks over ECL1–3), maps (GEO1–3, 17 maps) and areas under <c>ecl-sotsb-1.3</c>, the monsters (always
 /// <c>MON1CHA / MON1ITM / MON1SPC</c>, keyed under bank 0 as the profile does not bank them) with the 439-byte creature
 /// fields (<see cref="PorRecordFields.SotsbCreature"/>), the placed treasure (ITEM1–3), the DOS EGA art (PoR's
@@ -20,7 +20,7 @@ public static class SotsbImporter
     private static EclProfile Vm => EclProfiles.Sotsb13;
 
     /// <summary>
-    /// The scripts whose off-map squares read 0 instead of wrapping (survey-sotsb.md §9 item 5: the accessors test the
+    /// The scripts whose off-map squares read 0 instead of wrapping (survey-sotsb.md section 9 item 5: the accessors test the
     /// running script id; PoR's set is 0 and 10). Script 80 is a SotSB block (ECL3).
     /// </summary>
     public static readonly IReadOnlySet<int> NoWrapScripts = new HashSet<int> { 0, 80 };
@@ -28,7 +28,7 @@ public static class SotsbImporter
     /// <summary>
     /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a
     /// folder that is not SotSB's (<see cref="WrongGameFolderException"/>). With <paramref name="amigaDir"/> (the unpacked
-    /// Amiga v1.0 disks) its art is added as the Amiga overlay (docs/module-format.md §10, docs/re/sotsb-amiga-art.md).
+    /// Amiga v1.0 disks) its art is added as the Amiga overlay (docs/module-format.md section 10, docs/re/sotsb-amiga-art.md).
     /// </summary>
     public static PorImportReport Import(string gameDir, string outDir, string? amigaDir = null)
     {
@@ -49,12 +49,12 @@ public static class SotsbImporter
 
         ItemTypes(im, game);
         SotsbProgramImport.Run(game, im); // the program's texts and rules tables (docs/re/sotsb-program-tables.md)
-        // The program's sound driver and cue table (docs/re/sound.md §9): audio/dos/pcsound.json.
+        // The program's sound driver and cue table (docs/re/sound.md section 9): audio/dos/pcsound.json.
         if (SotsbSound.Write(gameDir, outDir) is { } soundNote)
             report.Notes.Add(soundNote);
         else
             report.Sound = true;
-        // The title music (docs/re/sound.md §9.5): audio/dos/music.json from SOUND.DAX.
+        // The title music (docs/re/sound.md section 9.5): audio/dos/music.json from SOUND.DAX.
         if (SotsbSound.WriteMusic(gameDir, outDir) is { } musicNote)
             report.Notes.Add(musicNote);
         else
@@ -64,7 +64,7 @@ public static class SotsbImporter
         {
             if (!CotabAmigaArt.IsSotsb(amigaDir))
                 throw new FormatException($"{amigaDir}: not Secret of the Silver Blades' Amiga disks (no SECRET.SLB / SECRET.FON)");
-            // The Amiga sound (docs/re/sound.md §10): Curse's samples and song player, the MX tracks.
+            // The Amiga sound (docs/re/sound.md section 10): Curse's samples and song player, the MX tracks.
             var (amigaSamples, amigaMusic) = SotsbAmigaSoundImport.Read(amigaDir);
             ModuleJson.Write(im.Out(SotsbAmigaSoundDocument.RelativePath), SotsbAmigaSoundDocument.From(amigaSamples, amigaMusic));
             report.Notes.Add($"Amiga sound: {SotsbAmigaSoundDocument.RelativePath} from {amigaDir}");
@@ -111,13 +111,13 @@ public static class SotsbImporter
             },
         }.Save(outDir);
 
-        // Engine saves (docs/module-format.md §15), one per SAVGAMx.DAT, after the manifest (the identity reads it).
+        // Engine saves (docs/module-format.md section 15), one per SAVGAMx.DAT, after the manifest (the identity reads it).
         report.EngineSaves += SotsbEngineSave.WriteShipped(gameDir, outDir);
         return report;
     }
 
     /// <summary>
-    /// <c>ITEMS</c> → <c>records/itemTypes.json</c> with PoR's codec (same size and layout, survey-sotsb.md §1), plus the
+    /// <c>ITEMS</c> → <c>records/itemTypes.json</c> with PoR's codec (same size and layout, survey-sotsb.md section 1), plus the
     /// usability mask's labels from START.EXE (<see cref="SotsbItemClassBits"/>: seven classes, SotSB's bits).
     /// </summary>
     private static void ItemTypes(DaxImport im, SotsbGameDirectory game)
@@ -139,10 +139,10 @@ public static class SotsbImporter
     }
 
     /// <summary>
-    /// <c>areas/&lt;id&gt;.json</c> for SotSB's ECL block <paramref name="id"/> (docs/module-format.md §6). Maps as PoR's
+    /// <c>areas/&lt;id&gt;.json</c> for SotSB's ECL block <paramref name="id"/> (docs/module-format.md section 6). Maps as PoR's
     /// (<see cref="PorImporter.LoadedMaps"/>) with the disk cell $7F12. Views: <c>3d</c> when the script loads a map; no
     /// other view is derived yet `[?]` (SotSB's overland / picture scripts not read). <c>noWrapOffMap</c> from
-    /// <see cref="NoWrapScripts"/>. No area names yet `[?]`.
+    /// <see cref="NoWrapScripts"/>. Names from <see cref="SotsbAreaNames"/>.
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk)
     {
@@ -163,6 +163,7 @@ public static class SotsbImporter
         return new AreaDocument
         {
             Id = id,
+            Name = SotsbAreaNames.Area(id),
             Views = views,
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,

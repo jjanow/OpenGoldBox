@@ -38,9 +38,10 @@ The main menu, the Client's first screen: pick a game, add games, move character
 
 ## Status
 
-**3.0: Pool of Radiance, Curse of the Azure Bonds and Secret of the Silver Blades**, each playable from the
-introduction to the ending, with the character manager and the quality-of-life options. Later Gold Box games follow
-one at a time, each in its own release (Pools of Darkness next).
+**3.1: Pool of Radiance, Curse of the Azure Bonds and Secret of the Silver Blades**, each playable from the
+introduction to the ending, with the character manager and the quality-of-life options, all reached from one main
+menu that finds your games (3.1). Later Gold Box games follow one at a time, each in its own release (Pools of
+Darkness next).
 
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
@@ -89,8 +90,10 @@ v1.3** (other versions are refused with a message). The Client opens on its main
 first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
 under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`), so one folder holding all your
 games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game
-folders is changed. Each game keeps its own saves. `--game FOLDER` starts a game straight away (and adds it to the
-menu), `--last` the game you played last.
+folders is changed. Each game keeps its own saves; CONTINUE, at the top of the menu, loads the newest save of the game
+you played last. Behind the highlighted game the menu shows its title picture once the game has been played. In a
+game, F1 → MAIN MENU goes back to the menu (choose it twice: progress since your last save is lost). `--game FOLDER`
+starts a game straight away (and adds it to the menu), `--last` the game you played last.
 
 For the Amiga art and sound, the same search finds the game's unpacked Amiga v1.0 disks (for Pool of Radiance,
 `program`, `intro` and `fonts` from disk A and the `.dax` files from disk B), or pick them in a game under F1 → OPTIONS →

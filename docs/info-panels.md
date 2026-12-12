@@ -94,17 +94,17 @@ missiles only) halves the damage of any weapon or missile whose ITEMS byte 7 AND
 **On Curse** (`EffectLabels.CotabTable`, set by `UseCotab` when a Curse game loads; s140, by routine s142): Curse
 does not number its effects as PoR does (3 is Sticks to Snakes, 35 Confusion, 0x32 the hot Fire Shield, 0x39 the
 engulf special, 68 Feeblemind, 69 Invisibility to Animals …). Its handler table DS:6FC4 is read whole
-(`re/cotab-spells.md` §10 "The whole table"), so each id is labelled by the routine it runs: PoR's label where Curse
+(`re/cotab-spells.md` section 10 "The whole table"), so each id is labelled by the routine it runs: PoR's label where Curse
 runs PoR's handler of the same id (the same code, or changed only in layout, constants or a detail), the label of the
 PoR id whose routine it runs otherwise (0x45 PoR's 68: `INVIS. ANIMALS`; 0x90 PoR's 74: `HOLDING`), and for a new or
-changed routine a label of what §10 says it does (`STICKS>SNAKES`, `CONFUSED`, `FEEBLEMINDED`, `MINOR GLOBE`,
+changed routine a label of what section 10 says it does (`STICKS>SNAKES`, `CONFUSED`, `FEEBLEMINDED`, `MINOR GLOBE`,
 `BERSERK`, `CLOUDKILL`, the specials' `ACID SPIT`, `RAYS`, `FIRE BREATH` …; resistances such as `NO MAGIC` and
 `SHOCK HEALS` under their heading). An empty routine whose ability the recalculation sets keeps the spell's word
 (`ENLARGED`, `FRIENDS`, `STRENGTH`). An id still unnamed takes the name of the Curse spell that adds it (spell table
 +0x0A, upper case, cut to 14; offensive spells bad), else `EFFECT nn`, as PoR's unnamed ids.
 
 **On SotSB** (`EffectLabels.SotsbTable`, set by `UseSotsb` when a SotSB game loads; s160): SotSB numbers its effects
-its own way too (its handler table DS:87E6 + 4·id, ids 1..113 and 120, `re/sotsb-party.md` §6; from about 0x3E on,
+its own way too (its handler table DS:87E6 + 4·id, ids 1..113 and 120, `re/sotsb-party.md` section 6; from about 0x3E on,
 and at 0x0D, an id's routine is not Curse's of that number). Every routine is read and matched under emulation
 (`EffectHandlers.Sotsb*.cs`), so each id is labelled by the routine it runs: PoR's label where SotSB runs PoR's
 routine of the same id (Bless, Charm, Shield, Silence, Haste, Prayer, the protections …), Curse's where it runs
@@ -112,12 +112,26 @@ Curse's (`CONFUSED`, `MINOR GLOBE`, the two `FIRE SHIELD`s, `MAGIC SV +CON`), el
 (0x0D `SAVE+1 HIT-1`, 0x47 / 0x4A `AC -2` / `AC +2`, 0x52 `HOLDS LOW LVL`, 0x5D / 0x62 `NO FIRE` / `NO COLD`; 0x37
 `POISONED`, empty but read so by 0x16 and the gazes 0x40 / 0x56 `POISON ATTACK`, which print "is poisoned", and 0x63
 `NO POISON/PARA`; 0x6A
-`STUNNED`, 0x6F `HELD` …). "TYPE n" names the creature-type flag value a routine tests (record 0x15D / 0x15E, whose
-meanings are not read): 0x04 `TYPE 1 HIT -7`, 0x07 `+1 VS TYPE 4`, 0x1A `+1 VS TYPE 128`, 0x2F / 0x30 `TYPE 4 HIT -4` /
-`TYPE 32 HIT -4`, 0x4B `6D6 VS TYPE 1`, 0x69 `+LVL VS TYPE 8` (save B on Xvfb: Faine carries 0x69, Malachite 0x2F
-and 0x1A). The empty routines (`EffectHandlers.SotsbEmptyHandlers`: Detect Magic, Enlarge, Friends, Strength …) and the
-routines whose meaning is not plain (0x59, 0x5A, 0x71) take the name of the SotSB spell that adds them; a placeholder
-name (`spell nn`, a slot SotSB leaves unnamed) names nothing, so those show `EFFECT nn`.
+`STUNNED`, 0x6F `HELD` …). The creature-type flag bits the routines test (record 0x15D / 0x15E) are
+named (s169) by the creatures that carry them in MON1CHA and the Rule Book's racial and spell text: 0x15D bit 0 the
+hell hound (summoned; the Rule Book gives Dispel Evil AC 7 against summoned creatures): 0x04 `SUMMONED HIT-7`, 0x4B
+`6D6 V SUMMONED`; bit 2 the giants and the ogre (larger giant class, the dwarf's dodge): 0x2F `GIANTS HIT -4`; bit 5
+the bugbear, giants and ogre (the gnome's dodge): 0x30 `GIANTS HIT -4`; bit 3 the bugbear, ettin, giants and ogre (the
+ranger's giant class): 0x69 `+LVL VS GIANTS`; 0x15E bit 2 the bugbear (man-sized giant class, the gnome's bonus): 0x07
+`+1 MAN GIANTS`; 0x15D bit 7 no MON1CHA creature (the dwarf's bonus): 0x1A `+1 MAN GIANTS`; bit 6 the animals (basilisk,
+centipede, slug, snakes, mastodon, purple worm, remorhaz, worg), read by Invisibility to Animals 0x45 (mask 0x45).
+Bits read by no labelled routine: 0x15D bit 1 (mastodon, worg), bit 4 (giant snake), 0x15E bit 0 (the giants) and bit 3
+(the Dreadlord, iron golem, otyughs; the cloud squares and spell 76 pass it over). Read s169 (`sotsb13`): **0x59**
+`:2b94` `NO EFFECT`: in class 8 (the fight set-up `tpov_0097:1564`, per combatant at :16b0, right after DS:87DF and the round
+counter DS:8DC7 are zeroed) it clears its param's high nibble; in class 15 (the turn start `tpov_0089:089e`, before
+the menu or the AI) the first time it stores 0xFF in the to-hit cell DS:87DF, which every reader (the two roll routines `tpov_0145:0fcd` / `:103a` and the
+attack-class handlers) reads only after a fresh 1d20, so it changes nothing; **0x5A** `:2be7` `IMMUNE WPN 128`: a
+weapon whose ITEMS byte 7 (the weapon kind) has bit 7 does no damage; 17 v1.30 types have 0x80 there (among them the
+dagger, javelin, military pick and arrow), so which kind it is (Lee's PoR reading, 128 bashing, does not fit) stays
+`[?]`; **0x71** `:38bd` `GIANT
+STRENGTH`: spell 59's (Strength 21, Curse's 59), its line "gains" + the giant-strength text. The empty routines
+(`EffectHandlers.SotsbEmptyHandlers`: Detect Magic, Enlarge, Friends, Strength …) take the name of the SotSB spell
+that adds them; a placeholder name (`spell nn`, a slot SotSB leaves unnamed) names nothing, so those show `EFFECT nn`.
 
 ## PARTY HUD
 

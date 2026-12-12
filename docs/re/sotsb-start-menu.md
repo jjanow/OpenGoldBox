@@ -14,13 +14,13 @@ Client `PartyMenuFlow.Sotsb` (`SotsbMenuHooks`, `SotsbRosterFiles`), `SotsbTitle
 
 After the unit initialisers, the start-up `tpov_00a1:0027`. Then:
 - ParamStr(1) compared with the word root:0000 (`PartyMsg.StartWord`): equal sets DS:67C5 = 1 and skips the title;
-  else the title `tpov_0047:0571` (§1a).
+  else the title `tpov_0047:0571` (section 1a).
 - DS:7420 = 2; the two title lines root:0005 / root:002D through root:575d(text, background 10, foreground 0, row
   0x16 / 0x17, column 0): black on green across the row (DOSBox-X: the full-width green bar).
 - The title menu `tpov_016b:03c9` with the prompt root:0055 (blanks) and the words root:0064 (two words, Play and Demo), colours
   13 / 10 / 15, the time-out DS:8A63 = 3000 hundredths answering D (DS:8A67 = 0x44); D sets the demo flag DS:67E9.
 - The loop: DS:7420 = 1, or 2 and the game speed DS:67D6 = 9 for the demo; unless the demo, the start menu
-  `tpov_00ef:01a1` (§2), then (unless ParamStr(1) is DS:A5E6) the copy-protection question `tpov_0069:0112` and a
+  `tpov_00ef:01a1` (section 2), then (unless ParamStr(1) is DS:A5E6) the copy-protection question `tpov_0069:0112` and a
   test of DS:A5FA[1..4] (root:6ef0, Halt, on a zero): left out as Curse's code wheel; the party list / redraw
   (`root:1d5f` with DS:67E7 = 3 and $7C00 + 0x270 = 0, else `root:1c69`), `tpov_0151:07c4`; the map loader's set-up
   `tpov_017e:015a`; the area loop `tpov_0050:3db9`; the new-game reset `tpov_00a1:07c2`; after a demo run the title
@@ -47,13 +47,13 @@ D, then a shot every 5 s (`dosbox_xvfb.sh shot` / `client_xvfb.sh shot`), each r
 frame equal on both sides (0 differing pixels each; the start-up title menu too); the menu stood one to two shots
 (5–10 s) and the demo then started again on both. Client: P pressed during the post-demo title ended the title and
 the menu still came up and timed out into the demo (the drain). The title's page waits differ by the sound mode only
-(silent n, music n / 4, §1a). Not timed `[?]` (timing, rule s126 (b), G9 s160): the menu's 10 s with the music on (the title's end stops the driver, function 3,
+(silent n, music n / 4, section 1a). Not timed `[?]` (timing, rule s126 (b), G9 s160): the menu's 10 s with the music on (the title's end stops the driver, function 3,
 so the DOS clock is taken to run at its normal rate again; not measured with `P`). View's S lists on the start menu take SotSB's
 castable test (`PartyMenuFlow.ViewSpells`, s157).
 
 ## 1a. The title `tpov_0047:0571`
 
-Effects' timer out (command 255), DS:741E = 1; unless the sound mode DS:741A = 5: the music (sound.md §9.5, song 0).
+Effects' timer out (command 255), DS:741E = 1; unless the sound mode DS:741A = 5: the music (sound.md section 9.5, song 0).
 Then the pictures of `TITLE` (CS:056B), each through root:2cd8 / root:3abe(picture, column, row):
 1. block 1 at (0, 0), wait 15;
 2. block 2 at (0, 0), wait 50;
@@ -75,7 +75,7 @@ Client keeps n / 4 and n.
 The credits page: the frame root:1bba (window cleared; rows 1 and 23 of symbol 0x137 across columns 0..39, symbol
 0x135 at columns 0 and 39 on rows 2..22), then 22 lines root:575d(text, 0, foreground, row, column)
 (`SotsbTitle.CreditLines`, keys `PartyMsg.SotsbCredit0..21`, tpov_0047 CS:009B…CS:0279). DOSBox-X s156: the
-credits page, the castle page and the names page are cell for cell equal to the Client's (with SotSB's frame, §6);
+credits page, the castle page and the names page are cell for cell equal to the Client's (with SotSB's frame, section 6);
 the name page was equal after block 3's cell was corrected (above).
 
 ## 2. The start menu `tpov_00ef:01a1` (OVR 0x1D73D)
@@ -204,12 +204,12 @@ limit, Load with a party) and Load (`PartyMenuFlow.SotsbAmigaLoad`; from PROGRAM
 menu; a load given up there leaves nobody and DS:67F5 set, the menu going on); DOS's keys unchanged (s163).
 
 **Entries:**
-- C Create `tpov_00ef:07c6` (6921 bytes): **read and ported s156** (§3a, `SotsbCharacterCreation`).
+- C Create `tpov_00ef:07c6` (6921 bytes): **read and ported s156** (section 3a, `SotsbCharacterCreation`).
 - D Drop `tpov_00ef:23bb`: the gate, then Curse's questions and messages (`PartyMsg.Drop` … `SighOfRelief`), the
   in-play byte 0x1A7, the roster erase `tpov_00f8:0c33` (ROSTER DELETES), the removal `tpov_00ef:38a4(1, 0)`; then
   the party list.
-- M Modify `:2653`: the gate, then Modify: **read and ported s156** (§3b, `SotsbModify`).
-- T Train `:4a8e`: the hall's training (`sotsb-town.md` §8, `SotsbTraining`), ported s156.
+- M Modify `:2653`: the gate, then Modify: **read and ported s156** (section 3b, `SotsbModify`).
+- T Train `:4a8e`: the hall's training (`sotsb-town.md` section 8, `SotsbTraining`), ported s156.
 - I Initialize Mouse/Joystick `:5508`: a three-row menu (the mouse, the joystick, both off) that toggles DS:A602 /
   DS:A64A, sets up the drivers (the joystick's calibration `:5bd6`) and writes `BLADES.CFG`. A machine setting
   (decisions.md (b)): not copied; the entry stays in the list (DOS; the Amiga has none, s163) and shows the Client's line "MOUSE AND PADS: SET ON
@@ -218,7 +218,7 @@ menu; a load given up there leaves nobody and DS:67F5 set, the menu going on); D
   removed when carried (`tpov_0151:28c8` / `tpov_0145:00a6`) and for class 3 effect 8, class 4 effect 0x69 added
   (`tpov_0145:1235(0, 0xFF, 0, id)`). Ported s156 (`SotsbClassChange`, `PartyMenuFlow.SotsbChangeClass`), below.
 - V View: the gate, then `tpov_0100:0d0f` (View): the Client's View page.
-- A Add `tpov_00ef:34d7` (§3).
+- A Add `tpov_00ef:34d7` (section 3).
 - R Remove: with a current member, the gate; an NPC (0xFF ≥ 0x80) goes to Drop; else the roster writer
   `tpov_00f8:0da0` with no stem and the removal `:38a4(1, 0)`. Then with no members and DS:67F6 = 0, DS:67F5 = 1.
 - L Load `tpov_00f8:2813`, S Save `tpov_00f8:2fab` (with a party): `sotsb-save.md`.
@@ -260,7 +260,7 @@ not cursed are unreadied. Oracle `tools/scripts/sotsb_classchange_oracle.py` →
 (`SotsbClassChangeTests`).
 
 **Curse's characters (the transfer).** LoadChar with DS:8DBA = 0 reads the 0x1A6-byte `.GUY` into a buffer and calls
-the nested import `tpov_00f8:13c3` (`sotsb-party.md` §1; the call at `:1ebc`, `E8 04F5`, which Ghidra resolves to
+the nested import `tpov_00f8:13c3` (`sotsb-party.md` section 1; the call at `:1ebc`, `E8 04F5`, which Ghidra resolves to
 `tpov_013c:2003`), zeroes the pointers, adds effect 0x69 to a ranger (0x115 ≥ 1, or 0x101 = 4 and `tpov_0164:0d6b`)
 and, for a paladin (0x114 ≥ 1, or 0x101 = 3 and the same test), sets 0x6D = 1 and adds effect 8. Items (`.STF`) are
 read only with DS:8DBA = 1: a Curse character comes without its items; effects are looked for as `NAME.SFX` (Curse
@@ -282,7 +282,7 @@ spells 0x70 + id ← 0x78 + id only for ids 1–0x23, 0x25–0x37, 0x39–0x3E, 
 0x101 = 4 and `:0d6b`), 0x6D := 1 and effect 8 for a paladin (0x114 ≥ 1, or 0x101 = 3 and the test), the `.SFX`
 effects, the two recalculations. Oracle `tools/scripts/sotsb_curse_import_oracle.py` (a made-up parent frame) →
 `curse_import.json`, 800 runs (28 with a name of spaces) equal (`SotsbCurseImportTests`). The Client's Add takes the
-Curse source with the data segment (the Strength limits; the folder's or a module's, §5); without it the source is refused. DOSBox-X s156:
+Curse source with the data segment (the Strength limits; the folder's or a module's, section 5); without it the source is refused. DOSBox-X s156:
 MATHEW (paladin) and TRAVIS (dwarf fighter/thief) from Curse's shipped party added, then removed: the `.WHO` / `.SFX`
 the program wrote equal `SotsbCurseTransfer` (import, effects, both recalculations) but for the pointers and the
 join's icon slot 0x155 (`SotsbCharacterTests`, fixture `dosbox-v1.3/curse-add/`).
@@ -302,8 +302,14 @@ formatted with the character's name, not the stem; the file test h0:3f200 mode '
 15 characters (h0:1d39a, min(0x23, 15)), cut to an 8-character stem by h0:1714a, and copies it only into its local
 file name (h0:273b2–273c0): **the character keeps its name** (DOS renames it). Return on an empty line only beeps (the
 input h0:3e136); Escape returns 0 and the writer ends with nothing written (h0:273d6); Remove then removes the member
-anyway (h0:1bd0a): an original bug, fixed (the member stays; `original-bugs.md`). The stem filter h0:1714a drops 17
-characters (DOS's ten and `= + < > " [ ]`, A4 −0x7034): file-name legality on the Amiga, read, not ported (b).
+anyway (h0:1bd0a): an original bug, fixed (the member stays; `original-bugs.md`). The stem filter h0:1714a (read
+and ported s169, `SotsbSaveGame.AmigaRosterStem`, used by the writer under the Amiga keys) removes, one table entry
+at a time (h0:17122), the 17 characters of A4 −0x7034: space and `= + < > " [ ] . * , ? / \ : ; |` (DOS's ten and
+seven more), cuts the string to 8 and upper-cases a–z (h0:458fe through the stub A4 −0x75de). The writer runs it on
+the character's name (h0:272f0) and on the typed new file name (h0:273c0); two more callers are
+outside the writer and not read: h0:d65e (in h0:d626, a loop that builds a string from text A4 −0x7cce(0xf8ff), runs
+the filter and asks again while it is empty) and h0:2686a (code Ghidra has not analysed). So the load's roster erase
+list (`SotsbSaveGame`, only with ROSTER DELETES on) keeps DOS's stem under the Amiga keys `[?]`. So `NEW<BIE>` is a DOS stem but `NEWBIE` on the Amiga (`SotsbStartMenuFlowTests`).
 
 ## 3a. Create `tpov_00ef:07c6` (OVR 0x1DD62)
 
@@ -458,9 +464,9 @@ while that cell still shows the row's symbol), a row or joint on column 0 or 39 
 
 Compared cell by cell with the Client (EGA indices, script): the title's pages (logo, castle, name, names, credits),
 the title menu, the start menu empty and with save A's party, Load's slot question, Begin's journal question, the
-opening's big picture and pages, the 3D layout with the frame (§6), the command line after a Load. Fixed: SotSB's
-frame (§6); block 3 at column 2, row 5 (§1a); the start menu's list drawn unlit under Load's question (the list routine
-draws its rows again without the highlight when it returns); text typed at Curse's × 3 ms (`root:57ec`, survey §11b);
+opening's big picture and pages, the 3D layout with the frame (section 6), the command line after a Load. Fixed: SotSB's
+frame (section 6); block 3 at column 2, row 5 (section 1a); the start menu's list drawn unlit under Load's question (the list routine
+draws its rows again without the highlight when it returns); text typed at Curse's × 3 ms (`root:57ec`, survey section 11b);
 a game started from a save opens its command line on MOVE (Load returns here, then Begin).
 
 Findings:

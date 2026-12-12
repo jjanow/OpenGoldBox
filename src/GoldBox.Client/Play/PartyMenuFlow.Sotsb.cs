@@ -49,13 +49,13 @@ public sealed class SotsbMenuHooks
     /// refused).</summary>
     public byte[]? ProgramDs { get; init; }
 
-    /// <summary>The Amiga port's own sound words (docs/re/sound.md §10.1: 17 after the training's "Congratulations...");
+    /// <summary>The Amiga port's own sound words (docs/re/sound.md section 10.1: 17 after the training's "Congratulations...");
     /// null without SotSB's Amiga sound.</summary>
     public Action<int>? AmigaWord { get; init; }
 
     /// <summary>
     /// The Amiga program's keys are in force (the same switch as <c>ActionInput.UsesAmigaKeys</c>: the Amiga art): the
-    /// start menu follows SotSB Amiga v1.0's <c>h0:17e7e</c> (docs/re/sotsb-start-menu.md §2, s163): no WHO? gate,
+    /// start menu follows SotSB Amiga v1.0's <c>h0:17e7e</c> (docs/re/sotsb-start-menu.md section 2, s163): no WHO? gate,
     /// the next member after Modify / Train / Human Change Class, keypad 7 / 1 and J on the menu itself.
     /// </summary>
     public Func<bool> AmigaKeys { get; init; } = () => AmigaView.On;
@@ -473,14 +473,17 @@ public sealed partial class PartyMenuFlow
     /// name), the yes/no <c>tpov_016b:1885</c>; on N a new file name (8 characters, until one is given) that also becomes
     /// the record's name (<c>:1135</c>), tested again; then the three files. Its disk test is <c>tpov_00f8:04f3</c>
     /// (machine side). Under the Amiga keys the Amiga's writer <c>h0:272ce</c> (read s164): "Update NAME?" with the
-    /// character's name (h0:2861c), the new file name up to 15 characters (h0:1d39a, cut to the stem's 8 by h0:1714a)
+    /// character's name (h0:2861c), the new file name up to 15 characters (h0:1d39a); both stems by h0:1714a (<see cref="GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem"/>)
     /// and never copied over the record's name; Escape there (the line input h0:3e136 returns 0) writes nothing: false.
     /// </summary>
     private bool SotsbWriteRoster(EclCharacter c)
     {
         var hooks = Sotsb!;
         bool amiga = hooks.AmigaKeys();
-        string stem = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(c.Name);
+        // The Amiga's writer strips seven more characters than DOS's (h0:1714a, s169).
+        Func<string, string> stemOf = amiga ? GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem
+            : GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem;
+        string stem = stemOf(c.Name);
         while (stem.Length > 0 && File.Exists(Path.Combine(hooks.RosterFolder, stem + ".WHO")))
         {
             string question = amiga
@@ -498,7 +501,7 @@ public sealed partial class PartyMenuFlow
                 if (amiga && answer is null)
                     return false; // h0:273d6: the input given up, nothing written
                 typed = answer as string ?? "";
-                stem = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(typed);
+                stem = stemOf(typed);
             }
             // tpov_00f8:1135–:1144: the new file name is copied over the record's name (at most 15), so the character
             // is written, and comes back from Add, under the name typed (s164); the input root:5b48 trims trailing

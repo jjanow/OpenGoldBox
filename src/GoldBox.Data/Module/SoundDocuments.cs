@@ -3,7 +3,7 @@ using GoldBox.Core.Sound;
 namespace GoldBox.Data.Module;
 
 /// <summary>
-/// <c>audio/dos/pcsound.json</c> (docs/module-format.md §10a, docs/re/sound.md §4): the data of the program's
+/// <c>audio/dos/pcsound.json</c> (docs/module-format.md section 10a, docs/re/sound.md section 4): the data of the program's
 /// PC-speaker / Tandy sound driver, read from the player's START.EXE. <see cref="Data"/> (base64) is the driver's data
 /// as it sits in its code segment from <see cref="Origin"/>; the other numbers are segment offsets the driver's code
 /// uses, and its timer settings. <see cref="CueTable"/> is the data-segment offset of the cue table in
@@ -13,7 +13,7 @@ public sealed record PcSoundDocument
 {
     public const string RelativePath = "audio/dos/pcsound.json";
 
-    /// <summary>The driver dialect the engine runs (<c>por-1.3</c>: PoR v1.3's sequencer, docs/re/sound.md §2).</summary>
+    /// <summary>The driver dialect the engine runs (<c>por-1.3</c>: PoR v1.3's sequencer, docs/re/sound.md section 2).</summary>
     public required string Driver { get; init; }
     public int Origin { get; init; }
     public required byte[] Data { get; init; }
@@ -31,13 +31,13 @@ public sealed record PcSoundDocument
 
     /// <summary>
     /// The cue table's 16 command words themselves, when the module has no <c>rules/program.json</c> to read them from
-    /// (Curse, docs/re/sound.md §6). Preferred over <see cref="CueTable"/> when present.
+    /// (Curse, docs/re/sound.md section 6). Preferred over <see cref="CueTable"/> when present.
     /// </summary>
     public int[]? CueWords { get; init; }
 
     /// <summary>
     /// The game's sound unit around the driver (<see cref="PcSoundCommandUnit"/>): <c>por-1.3</c> (default when
-    /// absent) or <c>cotab-1.3</c> (Curse: timer resident, no auto-stop; docs/re/sound.md §6.2).
+    /// absent) or <c>cotab-1.3</c> (Curse: timer resident, no auto-stop; docs/re/sound.md section 6.2).
     /// </summary>
     public string? Commands { get; init; }
     public SourceRef? Source { get; init; }
@@ -82,7 +82,7 @@ public sealed record PcSoundDocument
 }
 
 /// <summary>
-/// <c>audio/amiga/sound.json</c> (docs/module-format.md §10a, docs/re/sound.md §5): the data of the Amiga version's
+/// <c>audio/amiga/sound.json</c> (docs/module-format.md section 10a, docs/re/sound.md section 5): the data of the Amiga version's
 /// music and effect players, read from the player's <c>program</c> by the Amiga overlay import. Bytes are base64 and
 /// unrelocated; <see cref="MusicRelocs"/> and <see cref="EffectRelocs"/> list the longs that are pointers.
 /// </summary>
@@ -90,7 +90,7 @@ public sealed record AmigaSoundDocument
 {
     public const string RelativePath = "audio/amiga/sound.json";
 
-    /// <summary>The player dialect the engine runs (<c>amiga-por-1.0</c>: PoR Amiga v1.0's players, docs/re/sound.md §5).</summary>
+    /// <summary>The player dialect the engine runs (<c>amiga-por-1.0</c>: PoR Amiga v1.0's players, docs/re/sound.md section 5).</summary>
     public required string Driver { get; init; }
 
     /// <summary>The music player's data hunk (hunk 28): tables, state, songs, patterns and samples.</summary>
@@ -138,7 +138,7 @@ public sealed record AmigaSoundDocument
 }
 
 /// <summary>
-/// <c>audio/amiga/cotab-sound.json</c> (docs/module-format.md §10a, docs/re/sound.md §8): Curse of the Azure Bonds Amiga
+/// <c>audio/amiga/cotab-sound.json</c> (docs/module-format.md section 10a, docs/re/sound.md section 8): Curse of the Azure Bonds Amiga
 /// v1.0's sound data, read from the player's disks by <c>goldbox-import cotab … --amiga DIR</c>: the eleven samples
 /// of <c>SOUNDS.GLB</c>, the song library <c>CURSE.SLB</c> from its offset table, and the program's three waveforms and
 /// period table. Bytes are base64.
@@ -199,7 +199,7 @@ public sealed record CotabAmigaSampleDocument
 }
 
 /// <summary>
-/// <c>audio/amiga/sotsb-sound.json</c> (docs/module-format.md §10a, docs/re/sound.md §10): Secret of the Silver Blades
+/// <c>audio/amiga/sotsb-sound.json</c> (docs/module-format.md section 10a, docs/re/sound.md section 10): Secret of the Silver Blades
 /// Amiga v1.0's sound data, read from the player's disks by <c>goldbox-import sotsb … --amiga DIR</c>: Curse's player's
 /// data as SotSB carries it (<see cref="Samples"/>: <c>sounds.glb</c>, <c>SECRET.SLB</c>, the program's note tables) and
 /// the MX player's (<c>SECRET.MX</c>'s header, tracks and instruments; the program's pitch table). Bytes are base64.
@@ -289,8 +289,18 @@ public sealed record SotsbMxBlockDocument
     public required byte[] Data { get; init; }
 }
 
+/// <summary>The title-music driver's AdLib tables (<see cref="SotsbAdLibTables"/>).</summary>
+public sealed record MusicAdLibDocument
+{
+    public required int[] Fnums { get; init; }
+    public required int[] FnumSteps { get; init; }
+    public required int[] Slots { get; init; }
+    public required int[] Operators { get; init; }
+    public bool Melodic { get; init; }
+}
+
 /// <summary>
-/// <c>audio/dos/music.json</c> (docs/module-format.md §10a, docs/re/sound.md §9.5): Secret of the Silver Blades' title
+/// <c>audio/dos/music.json</c> (docs/module-format.md section 10a, docs/re/sound.md section 9.5): Secret of the Silver Blades' title
 /// music, read from <c>SOUND.DAX</c>: the song file (block 2, base64) and the numbers of the music driver's code
 /// (block 1) the engine's port of it reads (<see cref="SotsbMusicImage"/>).
 /// </summary>
@@ -307,6 +317,8 @@ public sealed record MusicDocument
     public int WholeNote { get; init; }
     public int TempoDivisor { get; init; }
     public int TimerDivisor { get; init; }
+    /// <summary>The AdLib output's tables (absent in a module imported before s169: no AdLib then).</summary>
+    public MusicAdLibDocument? AdLib { get; init; }
     public SourceRef? Source { get; init; }
 
     public const string DriverSotsb13 = "sotsb-1.3";
@@ -321,6 +333,10 @@ public sealed record MusicDocument
         WholeNote = d.WholeNote,
         TempoDivisor = d.TempoDivisor,
         TimerDivisor = d.TimerDivisor,
+        AdLib = d.AdLib is { } a
+            ? new MusicAdLibDocument { Fnums = a.Fnums, FnumSteps = a.FnumSteps, Slots = [.. a.Slots.Select(b => (int)b)],
+                Operators = a.Operators, Melodic = a.Melodic }
+            : null,
         Source = new SourceRef { Container = "SOUND.DAX" },
     };
 
@@ -329,7 +345,11 @@ public sealed record MusicDocument
     {
         if (Driver != DriverSotsb13)
             throw new FormatException($"{RelativePath}: unknown music driver '{Driver}'");
-        var d = new SotsbMusicImage(Song, SongLibrary, SpeakerPitches, TandyPitches, WholeNote, TempoDivisor, TimerDivisor);
+        var adlib = AdLib is { } a
+            ? new SotsbAdLibTables(a.Fnums, a.FnumSteps, [.. a.Slots.Select(b => (byte)b)], a.Operators, a.Melodic)
+            : null;
+        var d = new SotsbMusicImage(Song, SongLibrary, SpeakerPitches, TandyPitches, WholeNote, TempoDivisor, TimerDivisor,
+            adlib);
         d.Validate();
         return d;
     }

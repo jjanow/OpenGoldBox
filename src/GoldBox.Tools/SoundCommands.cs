@@ -5,7 +5,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Tools;
 
 /// <summary>
-/// amiga-sound: renders Pool of Radiance Amiga's music and effects (docs/re/sound.md §5) as the Client plays them, to a
+/// amiga-sound: renders Pool of Radiance Amiga's music and effects (docs/re/sound.md section 5) as the Client plays them, to a
 /// 16-bit stereo WAV, for comparing with emulator captures. Reads the players' data from disk A's <c>program</c>.
 /// <code>
 ///   amiga-sound PROGRAM OUT.wav [--song N] [--effect CUE@SECONDS …] [--seconds S] [--rate HZ] [--no-filter] [--mute MASK]
@@ -86,13 +86,13 @@ public static class SoundCommands
     }
 
     /// <summary>
-    /// cotab-amiga-sound: renders Curse of the Azure Bonds Amiga's sound (docs/re/sound.md §8) to a 16-bit stereo WAV
+    /// cotab-amiga-sound: renders Curse of the Azure Bonds Amiga's sound (docs/re/sound.md section 8) to a 16-bit stereo WAV
     /// from the unpacked disk 1: each <c>--word W@SECONDS</c> is a dispatcher word (2–12 a sample, 13 / 16 / 17 a song, 14
     /// the fanfare, 255 stop). Prints when each song's last voice ends.
     /// <code>
     ///   cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
     /// </code>
-    /// With <paramref name="sotsb"/> (<c>sotsb-amiga-sound</c>): Secret of the Silver Blades Amiga's (§10: 3–13 a sample,
+    /// With <paramref name="sotsb"/> (<c>sotsb-amiga-sound</c>): Secret of the Silver Blades Amiga's (section 10: 3–13 a sample,
     /// 14–20 a track, 2 the wait for the track's end, 255 stop); prints when a track stops reading.
     /// </summary>
     public static int CotabAmigaRender(string[] a, bool sotsb = false)
@@ -177,28 +177,32 @@ public static class SoundCommands
     }
 
     /// <summary>
-    /// sotsb-music: renders Secret of the Silver Blades' title music (docs/re/sound.md §9.5, <c>SOUND.DAX</c>) to a
-    /// 16-bit mono WAV on the speaker or the Tandy, from the start (function 0, then 1) until the song ends or
-    /// <c>--seconds</c>. Prints when it ends.
+    /// sotsb-music: renders Secret of the Silver Blades' title music (docs/re/sound.md section 9.5, <c>SOUND.DAX</c>) to a
+    /// 16-bit mono WAV on the speaker, the Tandy or the AdLib, from the start (function 0, then 1) until the song ends or
+    /// <c>--seconds</c>. Prints when it ends. <c>--as-program</c>: the AdLib instruments as the program leaves them
+    /// (every one GLBR part 0, as DOSBox-X plays it; docs/re/original-bugs.md), for comparisons.
     /// <code>
-    ///   sotsb-music GAMEDIR OUT.wav [--tandy] [--seconds S] [--rate HZ]
+    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]] [--seconds S] [--rate HZ]
     /// </code>
     /// </summary>
     public static int SotsbMusicRender(string[] a)
     {
         if (a.Length < 2)
         {
-            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy] [--seconds S] [--rate HZ]");
+            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]] [--seconds S] [--rate HZ]");
             return 2;
         }
         int rate = 44100;
         double seconds = 120;
         var device = SotsbMusicDevice.Speaker;
+        bool asProgram = false;
         for (int i = 2; i < a.Length; i++)
         {
             switch (a[i])
             {
                 case "--tandy": device = SotsbMusicDevice.Tandy; break;
+                case "--adlib": device = SotsbMusicDevice.AdLib; break;
+                case "--as-program": asProgram = true; break;
                 case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 default: throw new ArgumentException("unknown option " + a[i]);
@@ -208,7 +212,7 @@ public static class SoundCommands
             .First(f => Path.GetFileName(f).Equals("SOUND.DAX", StringComparison.OrdinalIgnoreCase)));
         var image = GoldBox.Data.Module.Sotsb.SotsbSound.MusicFrom(dax.Block(1)!, dax.Block(2)!)
             ?? throw new InvalidDataException("SOUND.DAX: the music driver or song was not read");
-        var player = new SotsbMusicPlayer(image, device, rate);
+        var player = new SotsbMusicPlayer(image, device, rate, partsAsProgram: asProgram);
         player.Start();
         var buf = new float[rate / 100];
         var samples = new List<short>();

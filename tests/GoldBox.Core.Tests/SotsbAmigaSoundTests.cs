@@ -9,7 +9,7 @@ using GoldBox.Data.Module.Sotsb;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// SotSB Amiga v1.0's sound (docs/re/sound.md §10). The MX player against the program itself:
+/// SotSB Amiga v1.0's sound (docs/re/sound.md section 10). The MX player against the program itself:
 /// <c>tools/scripts/sotsb_amiga_music_oracle.py</c> runs v1.0's own player under emulation and keeps, per 25 vertical
 /// blanks, a hash of every audio.device request (private fixture <c>sotsb/amiga-v1.0/mx_player.json</c>);
 /// <see cref="SotsbMxPlayer"/>, fed what <see cref="SotsbAmigaSoundImport"/> reads, must ask the same.
@@ -134,6 +134,50 @@ public class SotsbAmigaSoundTests
         Assert.Equal(samples.Samples[3].Data, s2.Samples[3].Data);
         Assert.Equal(music.Tracks[0], m2.Tracks[0]);
         Assert.Equal(music.Instruments[3].Blocks[0].Data, m2.Instruments[3].Blocks[0].Data);
+    }
+
+    [SotsbAmigaFact]
+    public void Ctrl_T_requests_the_master_volume_and_the_next_tick_resends_every_voice()
+    {
+        // h0:31e56 / h0:4b3b4 (s169): $60678 := 0 or 0x40 with its flag; the tick takes it and marks each voice's
+        // channel changed, so the update sends ADCMD_PERVOL with the new volume (0 when off).
+        var rec = new Recorder();
+        var p = new SotsbMxPlayer(Images.Value.Music, rec);
+        Assert.True(p.Select(0));
+        p.Start();
+        for (int t = 0; t < 400; t++)
+            p.Tick();
+        rec.Take();
+        p.RequestMaster(0);
+        Assert.Equal(0x40, p.MasterVolume); // not before the tick
+        p.Tick();
+        Assert.Equal(0, p.MasterVolume);
+        var off = rec.Take().Split(' ').Where(i => i.StartsWith("c/", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(off);
+        Assert.All(off, i => Assert.EndsWith("/0", i));
+        p.RequestMaster(0x40);
+        p.Tick();
+        Assert.Equal(0x40, p.MasterVolume);
+        // the dispatcher's flag flips and asks the player
+        var s = new SotsbAmigaSound(Images.Value.Samples, Images.Value.Music, 22050);
+        Assert.True(s.MusicOn);
+        s.ToggleMusic();
+        Assert.False(s.MusicOn);
+        s.ToggleMusic();
+        Assert.True(s.MusicOn);
+    }
+
+    [SotsbAmigaFact]
+    public void The_key_beep_is_curses_on_channel_2()
+    {
+        // h0:3de30 (s169) = Curse's h0:39d72: channel 2, period 0x12D, for 5 ticks of the 72 Hz clock.
+        var s = new SotsbAmigaSound(Images.Value.Samples, Images.Value.Music, 22050);
+        var l = new float[22050 / 20];
+        var r = new float[l.Length];
+        s.Beep();
+        s.Render(l, r);
+        Assert.True(r.Max(Math.Abs) > 0.01); // channel 2 is on the right
+        Assert.Equal(0, l.Max(Math.Abs));
     }
 
     [SotsbAmigaFact]

@@ -1,8 +1,8 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// The outputs of Secret of the Silver Blades' title-music driver (<c>SOUND.DAX</c> block 1, docs/re/sound.md §9.5), by
-/// the driver's own numbers (DS:022E). Only the speaker and the Tandy are ported; the driver's AdLib (2), CMS (3),
+/// The outputs of Secret of the Silver Blades' title-music driver (<c>SOUND.DAX</c> block 1, docs/re/sound.md section 9.5), by
+/// the driver's own numbers (DS:022E). The speaker, the Tandy and the AdLib are ported; the driver's CMS (3),
 /// Innovation SSI-2001 (4) and Covox (5) outputs drive hardware the engine has no synthesis for `[?]`.
 /// </summary>
 public enum SotsbMusicDevice
@@ -11,10 +11,33 @@ public enum SotsbMusicDevice
     Speaker = 0,
     /// <summary><c>tsnd</c>: the Tandy / PCjr SN76489, the song's other parts on its tone channels.</summary>
     Tandy = 1,
+    /// <summary><c>adlib</c>: the AdLib's YM3812 (OPL2) at 388h, the song's other parts on FM channels, in rhythm mode.</summary>
+    AdLib = 2,
 }
 
 /// <summary>
-/// What the title-music driver reads, from <c>SOUND.DAX</c> (docs/re/sound.md §9.5): the song file (block 2, a
+/// The AdLib output's tables in the driver's data (docs/re/sound.md section 9.5), found by the importer from the code
+/// that reads them.
+/// </summary>
+/// <param name="Fnums">The 12 F-numbers of the octave (DS:0114), the block being the note's octave − 1.</param>
+/// <param name="FnumSteps">The 12 F-number steps per unit of detune (DS:012C; the echo voices' detune only).</param>
+/// <param name="Slots">18 operator-pair numbers by channel (DS:0100): 0..8 with rhythm mode off, 9..17 with it on.</param>
+/// <param name="Operators">The 18 operator-register offsets by slot number − 1 (DS:00DC).</param>
+/// <param name="Melodic">DS:00BC: rhythm mode off (0 in v1.3: rhythm mode on, BDh = 20h, channels 7 and 8
+/// percussion).</param>
+public sealed record SotsbAdLibTables(int[] Fnums, int[] FnumSteps, byte[] Slots, int[] Operators, bool Melodic)
+{
+    public void Validate()
+    {
+        if (Fnums.Length != 12 || FnumSteps.Length != 12 || Slots.Length != 18 || Operators.Length != 18)
+            throw new FormatException("bad AdLib tables");
+        if (Slots.Any(s => s is < 1 or > 18))
+            throw new FormatException("bad AdLib slot table");
+    }
+}
+
+/// <summary>
+/// What the title-music driver reads, from <c>SOUND.DAX</c> (docs/re/sound.md section 9.5): the song file (block 2, a
 /// <c>GLBR</c> instrument library followed by the <c>SLBR</c> song library) and the numbers the driver's code holds
 /// (block 1), found by the importer from its code.
 /// </summary>
@@ -26,8 +49,9 @@ public enum SotsbMusicDevice
 /// <param name="WholeNote">The duration routine's whole note (6900h), in 1/<paramref name="TempoDivisor"/> interrupts.</param>
 /// <param name="TempoDivisor">The tempo routine's constant (76h): every voice's divisor, whatever the song says.</param>
 /// <param name="TimerDivisor">PIT channel 0's divisor while the music runs (4000h: 72.8 interrupts a second).</param>
+/// <param name="AdLib">The AdLib output's tables (null: not read, the AdLib output is not available).</param>
 public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] SpeakerPitches, int[] TandyPitches,
-    int WholeNote, int TempoDivisor, int TimerDivisor)
+    int WholeNote, int TempoDivisor, int TimerDivisor, SotsbAdLibTables? AdLib = null)
 {
     /// <summary>INT 1Ch rate while the music runs.</summary>
     public double TickHz => PcSoundDriverImage.PitHz / (TimerDivisor == 0 ? 65536 : TimerDivisor);
@@ -42,6 +66,7 @@ public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] Speaker
             throw new FormatException("the title music needs 12 speaker and 12 Tandy pitches");
         if (TempoDivisor <= 0 || WholeNote is <= 0 or > 0xFFFF)
             throw new FormatException("bad title-music tempo constants");
+        AdLib?.Validate();
         if (SongLibrary < 0 || SongLibrary + 10 > Song.Length)
             throw new FormatException("the title music's song library is outside the song file");
         int count = SongCount, table = SongLibrary + 10;
@@ -58,8 +83,8 @@ public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] Speaker
 }
 
 /// <summary>
-/// Secret of the Silver Blades' title-music driver (<c>SOUND.DAX</c> block 1, docs/re/sound.md §9.5), ported for its
-/// speaker and Tandy outputs: function 0 (init: the output's set-up, the voices cleared, PIT channel 0 at
+/// Secret of the Silver Blades' title-music driver (<c>SOUND.DAX</c> block 1, docs/re/sound.md section 9.5), ported for its
+/// speaker, Tandy and AdLib outputs: function 0 (init: the output's set-up, the voices cleared, PIT channel 0 at
 /// <see cref="SotsbMusicImage.TimerDivisor"/>, the song library read), function 1 (play song 0), function 2 (busy),
 /// function 3 (stop), and its INT 1Ch handler (<see cref="Interrupt"/>: the 32-bit interrupt counter, the sequencer on
 /// every second interrupt). Every port write goes to <c>ports</c> in the driver's order. The driver's own detection
@@ -90,8 +115,23 @@ public sealed class SotsbMusicDriver
     private int _repeat = -1;    // DS:0276: the song started again when all voices end (-1: none)
     private int _songs;          // the song table's first entry (offset in the song file)
 
-    public SotsbMusicDriver(SotsbMusicImage image, SotsbMusicDevice device, ISoundPorts ports, byte port61 = 0)
+    // The AdLib output (CS:0F05 .. CS:1560)
+    private readonly bool _partsAsOracle;
+    private const int AdLibPort = 0x388;            // DS:033A, the base the detection found
+    private readonly byte[] _instruments = new byte[8 * 12]; // DS:033C: 8 records of 12 bytes from GLBR parts 0..7
+    private int _channelsUsed;                       // DS:039C: a bit per allocated FM channel
+    private byte _drums;                             // DS:00DB: the rhythm bits of BDh
+    private readonly int[] _channel = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]; // DS:00BD: each voice's FM channel
+    private readonly int[] _instrument = new int[12]; // DS:00C9: each voice's instrument
+
+    /// <param name="partsAsOracle">The AdLib instruments as the driver's part reader leaves them under the oracle
+    /// (tests only): its size words are read through DS instead of SS (CS:01CB), so every part's offset sums the words
+    /// at DS:FF7C.. instead of the sizes; with that memory zero (the oracle) every instrument is part 0. False (play):
+    /// the bug fixed, instrument i is part i (docs/re/original-bugs.md).</param>
+    public SotsbMusicDriver(SotsbMusicImage image, SotsbMusicDevice device, ISoundPorts ports, byte port61 = 0,
+        bool partsAsOracle = false)
     {
+        _partsAsOracle = partsAsOracle;
         image.Validate();
         _image = image;
         Device = device;
@@ -124,8 +164,10 @@ public sealed class SotsbMusicDriver
         _gate = true;
         if (Device == SotsbMusicDevice.Tandy)
             Out(0x61, (byte)(_port61 | 0x60));
+        else if (Device == SotsbMusicDevice.AdLib)
+            AdLibInit();
         for (int i = 0; i < 5; i++)
-            _voices[i].Time = 0; // (the AdLib echo delays, DS:0303, cleared too: never set for these outputs)
+            _voices[i].Time = 0; // (the AdLib echo delays, DS:0303, cleared too: only songs 1 and 2 set them `[?]`)
         _repeat = -1;
         _enabled = true;
         _sequencer = false;
@@ -136,14 +178,18 @@ public sealed class SotsbMusicDriver
         Installed = true;
         Counter = 0;
         // 2009 reads the GLBR instrument parts for outputs 2..5 only; 05F5 reads the SLBR library and sets the tick
+        if (Device == SotsbMusicDevice.AdLib)
+            for (int i = 0; i < 8; i++)
+                LoadInstrument(i);
         int lib = _image.SongLibrary;
         _songs = lib + 10 + (_image.SongCount + 1) * 2;
         _sequencer = true;
     }
 
     /// <summary>
-    /// Function 1: song <paramref name="song"/> (0..2) selects an AdLib set-up (DS:0000's byte; nothing on these
-    /// outputs) and song 0 of the library starts whatever the number (block 0848). Its start time is the counter,
+    /// Function 1: song <paramref name="song"/> (0..2) selects an AdLib set-up (CS:2141 with DS:0000's byte for the
+    /// song: 0 for song 0, which turns the echo voices off; the set-ups 2 and 3 of songs 1 and 2, the AdLib echo voices,
+    /// are not ported `[?]`: the program only plays song 0) and song 0 of the library starts whatever the number (block 0848). Its start time is the counter,
     /// read until it is not 0: called before the first interrupt, the call ends at the first one (counter 1).
     /// </summary>
     public void Play(int song = 0)
@@ -182,8 +228,11 @@ public sealed class SotsbMusicDriver
         Out(0x40, 0);
         Installed = false;
         Stop0();
-        // 1F3E: the output's shutdown
-        AllOff();
+        // 1F3E: the output's shutdown (the AdLib's, 1273: its key offs without port 61h)
+        if (Device == SotsbMusicDevice.AdLib)
+            AdLibOff();
+        else
+            AllOff();
         if (Device == SotsbMusicDevice.Tandy)
             Out(0x61, (byte)(_port61 & 0x9F));
     }
@@ -220,13 +269,15 @@ public sealed class SotsbMusicDriver
             Out(0xC0, 0xDF);
             Out(0xC0, 0xFF);
         }
+        else if (Device == SotsbMusicDevice.AdLib)
+            AdLibOff();
     }
 
     private int Word(int at) => _image.Song[at] << 8 | _image.Song[at + 1]; // big-endian (28D2)
 
     // 0639: song n's voices at time t. Header: +0 tempo (unused: 0521 returns the constant), +2 volume, +3 part
     // count, +4 the parts' offsets from +0E. The speaker plays part 0 on voice 0; the others play parts 1.. on
-    // voices 0.. (the AdLib echo voices, DS:0303, are never set for these outputs).
+    // voices 0.. (the AdLib echo voices, DS:0303, are set only by songs 1 and 2's set-ups, not ported `[?]`).
     private void Start(int n, uint t)
     {
         int song = _songs + Word(_image.SongLibrary + 10 + 2 * n);
@@ -294,7 +345,9 @@ public sealed class SotsbMusicDriver
                     if (_enabled && v.State < 3)
                         Note(n, 0, -1);
                     v.State = 3;
-                    // 219E: the part's instrument, outputs 2..5 only
+                    // 219E: the voice's instrument (voice 1's for voices 4..), outputs 2..5 only
+                    if (Device == SotsbMusicDevice.AdLib)
+                        SetInstrument(n, n < 4 ? n : 1);
                 }
                 else if (song[at] == 0x84)
                     v.Volume = 0x7F;
@@ -358,6 +411,15 @@ public sealed class SotsbMusicDriver
     {
         if (!_gate)
             return;
+        if (Device == SotsbMusicDevice.AdLib)
+        {
+            // 14C1: voices 0..2 at the volume (their echo voices off: set-up 0), voices 3.. at 100/128 of it
+            if (n < 3)
+                AdLibNote(n, note, volume, 0);
+            else
+                AdLibNote(n, note, volume * 100 >> 7, 0);
+            return;
+        }
         if (Device == SotsbMusicDevice.Speaker)
         {
             if (n > 0)
@@ -393,6 +455,176 @@ public sealed class SotsbMusicDriver
         Program(n, c, volume);
     }
 
+    private SotsbAdLibTables AdLibTables =>
+        _image.AdLib ?? throw new InvalidOperationException("the title music's AdLib tables were not read");
+
+    // 0F18 / 2A47: an OPL2 register write at the base (index, then data)
+    private void Opl(int register, int value)
+    {
+        Out(AdLibPort, (byte)register);
+        Out(AdLibPort + 1, (byte)value);
+    }
+
+    // 1258: 11DB (BDh, 08h = 40h, every operator's waveform 0), test register 0, the rhythm bits and channels cleared
+    private void AdLibInit()
+    {
+        var t = AdLibTables;
+        Opl(0xBD, t.Melodic ? 0 : 0x20);
+        Opl(0x08, 0x40);
+        for (int i = 1; i < 19; i++)
+            Opl(t.Operators[i - 1] + 0xE0, 0);
+        Opl(0x01, 0);
+        _drums = 0;
+        _channelsUsed = 0;
+    }
+
+    // 1223: every channel's key off (B0h..B8h = 0Eh), in rhythm mode BDh = 20h and the rhythm bits cleared
+    private void AdLibOff()
+    {
+        for (int i = 0; i < 9; i++)
+            Opl(0xB0 + i, 0x0E);
+        if (!AdLibTables.Melodic)
+        {
+            Opl(0xBD, 0x20);
+            _drums = 0;
+        }
+    }
+
+    // 2109 / 207F / 1277 / 0124: instrument i = GLBR part i, its first 12 bytes (a missing part: nothing copied `[?]`,
+    // the driver then copies from 0000:0000). The driver sums the part sizes through DS, not SS (an original bug: the
+    // sizes it adds are whatever DS:FF7C.. holds); fixed here unless the oracle's zero memory is asked for.
+    private void LoadInstrument(int i)
+    {
+        var song = _image.Song;
+        int count = Word(10);
+        if (i >= count)
+            return;
+        int at = 12 + 2 * count;
+        for (int k = 0; k < i && !_partsAsOracle; k++)
+            at += Word(12 + 2 * k);
+        if (at + 12 <= song.Length)
+            Array.Copy(song, at, _instruments, i * 12, 12);
+    }
+
+    // 1034: the slot number (1..18) of channel ch
+    private int Slot(int ch)
+    {
+        var t = AdLibTables;
+        int i = t.Melodic ? ch : 9 + ch;
+        return i is >= 0 and < 18 ? t.Slots[i] : 1; // past the table: what the driver reads there `[?]`
+    }
+
+    private int Operator(int index) =>
+        index is >= 0 and < 18 ? AdLibTables.Operators[index] : 0; // past the table `[?]`
+
+    private byte Instr(int i, int field) => _instruments[(i & 7) * 12 + field];
+
+    // 0F55: instrument i's channel: its own (+1) when not 0, else the lowest free of 0..6 (7 when all are taken)
+    private int Allocate(int i)
+    {
+        int fixedChannel = Instr(i, 1);
+        if (fixedChannel == 0)
+        {
+            int c = 0;
+            while ((_channelsUsed & 1 << c) != 0 && c < 7)
+                c++;
+            _channelsUsed |= 1 << c; // (taken: the error routine CS:0230 is empty)
+            return c;
+        }
+        _channelsUsed |= 1 << (fixedChannel & 0x1F);
+        return fixedChannel;
+    }
+
+    // 1527: voice n takes instrument i: its channel freed, a channel allocated and programmed (1050)
+    private void SetInstrument(int n, int i)
+    {
+        int old = _channel[n];
+        if (old is >= 0 and < 16)
+            _channelsUsed &= ~(1 << old);
+        int ch = Allocate(i);
+        ProgramChannel(ch, i);
+        _channel[n] = ch;
+        _instrument[n] = i;
+    }
+
+    // 1050: channel ch's operators from instrument i (a percussion channel: the modulator only)
+    private void ProgramChannel(int ch, int i)
+    {
+        var t = AdLibTables;
+        int mod, car;
+        if (!t.Melodic && ch > 6)
+        {
+            if (Instr(i, 1) != ch)
+                ch = Instr(i, 1);
+            mod = Operator(Slot(ch) - 1);
+            car = -1;
+        }
+        else
+        {
+            mod = Operator(Slot(ch) - 1);
+            car = Operator(Slot(ch) + 2);
+        }
+        for (int k = 0; k < 2 && (k != 1 || car >= 0); k++)
+        {
+            int op = k == 0 ? mod : car;
+            Opl(0xBD, t.Melodic ? 0 : 0x20);
+            Opl(0x08, 0x40);
+            Opl(op + 0x40, Instr(i, 4 + k));
+            if (k == 0)
+                Opl(ch + 0xC0, Instr(i, 10));
+            Opl(op + 0x60, Instr(i, 6 + k));
+            Opl(op + 0x80, Instr(i, 8 + k));
+            Opl(op + 0x20, Instr(i, 2 + k));
+        }
+    }
+
+    // 12B7: voice n's note (volume < 0: key off only); the carrier's level scaled by the volume, the block the octave
+    // − 1 (0..7), the F-number the octave's plus detune steps. A percussion channel keys its rhythm bit in BDh.
+    private void AdLibNote(int n, int note, int volume, int detune)
+    {
+        var t = AdLibTables;
+        int ch = (sbyte)(byte)_channel[n];
+        int inst = (sbyte)(byte)_instrument[n];
+        bool melodic;
+        int op, level, freqChannel = ch;
+        if (!t.Melodic && ch > 6)
+        {
+            melodic = false;
+            freqChannel = ch < 9 ? 7 : 8;
+            _drums &= (byte)~(1 << ((10 - ch) & 0x1F));
+            level = Level(Instr(inst, 4), volume);
+            op = Operator(Slot(ch) - 1);
+            Opl(0xBD, _drums | 0x20);
+        }
+        else
+        {
+            melodic = true;
+            level = Level(Instr(inst, 5), volume);
+            op = Operator(Slot(ch) + 2);
+            Opl(ch + 0xA0, 0x4A);
+            Opl(ch + 0xB0, 0x0E);
+        }
+        if (volume < 0)
+            return;
+        Opl(op + 0x40, level);
+        int block = Math.Clamp(note / 12 - 1, 0, 7);
+        int f = (t.Fnums[note % 12] + t.FnumSteps[note % 12] * detune) & 0xFFFF;
+        Opl(freqChannel + 0xA0, f & 0xFF);
+        int b = (f >> 8) & 3 | block << 2;
+        if (melodic)
+            Opl(freqChannel + 0xB0, b | 0x20);
+        else
+        {
+            Opl(freqChannel + 0xB0, b);
+            _drums |= (byte)(1 << ((10 - ch) & 0x1F));
+            Opl(0xBD, _drums | 0x20);
+        }
+
+        // 0x3F − ((0x3F − attenuation) × volume >> 7) as a byte, the key-scale bits kept
+        static int Level(byte reg, int volume) =>
+            (0x3F - (sbyte)(byte)(((0x3F - (reg & 0x3F)) * volume) >> 7)) & 0xFF | reg & 0xC0;
+    }
+
     // 2231: the output's ports for voice n: Tandy channels 0..3, else the speaker (voice 0 or 4..)
     private void Program(int n, int count, int volume)
     {
@@ -425,28 +657,38 @@ public sealed class SotsbMusicDriver
 
 /// <summary>
 /// Plays the title music (<see cref="SotsbMusicDriver"/>) as audio: the driver's port writes into the PC-speaker or
-/// SN76489 synthesis the effects use, its handler run at <see cref="SotsbMusicImage.TickHz"/>.
+/// SN76489 synthesis the effects use, or into the OPL2 (<see cref="Opl2Synth"/>) on the AdLib, its handler run at
+/// <see cref="SotsbMusicImage.TickHz"/>.
 /// </summary>
 public sealed class SotsbMusicPlayer : ISoundPorts
 {
     private readonly SotsbMusicDriver _driver;
     private readonly PcSpeakerSynth _speaker;
     private readonly Sn76489Synth _tandy;
+    private readonly Opl2Synth? _opl;
     private readonly double _samplesPerTick;
     private double _sampleDebt;
 
+    /// <param name="partsAsProgram">The AdLib instruments as the program leaves them (every one GLBR part 0, as
+    /// DOSBox-X plays it: <see cref="SotsbMusicDriver"/>'s <c>partsAsOracle</c>); comparisons only.</param>
     public SotsbMusicPlayer(SotsbMusicImage image, SotsbMusicDevice device, int sampleRate = 44100,
-        TandyChip chip = TandyChip.Ncr8496)
+        TandyChip chip = TandyChip.Ncr8496, bool partsAsProgram = false)
     {
         SampleRate = sampleRate;
         _speaker = new PcSpeakerSynth(sampleRate);
         _tandy = new Sn76489Synth(sampleRate, chip);
-        _driver = new SotsbMusicDriver(image, device, this);
+        if (device == SotsbMusicDevice.AdLib)
+            _opl = new Opl2Synth(sampleRate) { Gain = AdLibGain };
+        _driver = new SotsbMusicDriver(image, device, this, 0, partsAsProgram);
         _samplesPerTick = sampleRate / image.TickHz;
     }
 
     public int SampleRate { get; }
     public SotsbMusicDriver Driver => _driver;
+
+    /// <summary>The OPL2's level against a full-scale chip sample (its three voices peak near a quarter of full
+    /// scale; set near the speaker's and the Tandy's loudness).</summary>
+    public const float AdLibGain = 1.5f;
 
     /// <summary>Sees every port write (tests).</summary>
     public ISoundPorts? Tap { get; set; }
@@ -467,7 +709,9 @@ public sealed class SotsbMusicPlayer : ISoundPorts
     void ISoundPorts.Out(int port, byte value)
     {
         Tap?.Out(port, value);
-        if (port == 0xC0)
+        if (port is 0x388 or 0x389)
+            _opl?.Out(port, value);
+        else if (port == 0xC0)
             _tandy.Out(value);
         else if (port == 0x43)
         {
@@ -497,6 +741,7 @@ public sealed class SotsbMusicPlayer : ISoundPorts
             _speaker.Render(slice, n);
             if (_driver.Device == SotsbMusicDevice.Tandy)
                 _tandy.Render(slice, n);
+            _opl?.Render(slice, n);
             done += n;
             _sampleDebt = _driver.Installed ? _sampleDebt - n : 0;
         }

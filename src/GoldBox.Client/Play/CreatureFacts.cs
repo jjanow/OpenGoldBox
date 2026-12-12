@@ -133,10 +133,10 @@ public static class EffectLabels
 
     /// <summary>
     /// Curse's labels by the routine each id runs (its handler table DS:6FC4, read whole s106 and matched under emulation:
-    /// docs/re/cotab-spells.md §10 "The whole table"; labels s142). Curse does not number its effects as PoR does: where
+    /// docs/re/cotab-spells.md section 10 "The whole table"; labels s142). Curse does not number its effects as PoR does: where
     /// Curse runs PoR's handler of the same id (SAME or changed layout, constants or a detail) the id keeps PoR's label;
     /// where it runs PoR's routine of another id, that id's label; a new or changed routine gets a label of what it does
-    /// (§10's descriptions); an empty routine whose ability the recalculation sets (Enlarge, Friends, Strength) keeps the
+    /// (section 10's descriptions); an empty routine whose ability the recalculation sets (Enlarge, Friends, Strength) keeps the
     /// spell's word. Ids nothing names here take the name of the Curse spell that adds them (spell table +0x0A; upper
     /// case, cut to 14; offensive spells bad), else <c>EFFECT nn</c>, as PoR's unnamed ids.
     /// </summary>
@@ -249,13 +249,14 @@ public static class EffectLabels
 
     /// <summary>
     /// SotSB's labels by the routine each id runs: its handler table DS:87E6 + 4·id (ids 1..113 and 120,
-    /// docs/re/sotsb-party.md §6), every routine read and matched under emulation (<c>EffectHandlers.Sotsb*.cs</c>).
+    /// docs/re/sotsb-party.md section 6), every routine read and matched under emulation (<c>EffectHandlers.Sotsb*.cs</c>).
     /// SotSB numbers its effects its own way (from about 0x3E on, and at 0x0D, an id's routine is not Curse's of that
     /// number). Where SotSB runs PoR's (or Curse's) routine of the same id, that id's label; otherwise a label of what
     /// the routine does. Empty routines (<c>EffectHandlers.SotsbEmptyHandlers</c>: Enlarge, Friends, Strength, the
-    /// detections …) and routines whose meaning is not plain (0x59, 0x5A, 0x71) are not named here: they take the name
-    /// of the SotSB spell that adds them (spell table +0x0A), else <c>EFFECT nn</c>. "Type n" is the creature-type flag
-    /// value the routine tests (record 0x15D / 0x15E). Routine addresses are in unit <c>tpov_00a4</c>.
+    /// detections …) are not named here: they take the name of the SotSB spell that adds them (spell table +0x0A), else
+    /// <c>EFFECT nn</c>. The creature-type flag bits the routines test (record 0x15D / 0x15E) are named by the creatures
+    /// that carry them (MON1CHA) and the Rule Book's racial and spell text (docs/info-panels.md). Routine addresses are
+    /// in unit <c>tpov_00a4</c>.
     /// </summary>
     public static Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> SotsbTable(
         IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
@@ -268,9 +269,9 @@ public static class EffectLabels
         {
             [0x01] = Por(1), [0x02] = Por(2),     // :02a9 / :02c1, PoR's 1 and 2
             [0x03] = B("STICKS>SNAKES"),          // :02ff: counts down by the attacks, the actions end (Curse's 3)
-            [0x04] = G("TYPE 1 HIT -7"),          // :0394: an attacker with type flag 1: attack - 7
+            [0x04] = G("SUMMONED HIT-7"),         // :0394: an attacker with 0x15D bit 0 (summoned): attack - 7 (Dispel Evil's AC 7)
             [0x06] = G("NO SHOCK", true),         // :03b7: electricity does nothing
-            [0x07] = G("+1 VS TYPE 4"),           // :03d6
+            [0x07] = G("+1 MAN GIANTS"),          // :03d6: the gnome's, vs 0x15E bit 2 (man-sized giant class: the bugbear)
             [0x08] = Por(8), [0x09] = Por(9),     // :0413 / :0450, PoR's 8 / 9
             [0x0A] = Por(10), [0x0B] = Por(11),   // :048d resist cold; :04b8 Charm (PoR's 11)
             [0x0D] = G("SAVE+1 HIT-1"),           // :05ac (new): save + 1 unless magic, attack - 1
@@ -281,7 +282,7 @@ public static class EffectLabels
             [0x16] = G("SLOW POISON"),            // :077a (PoR's 22)
             [0x17] = Por(23),                     // Spiritual Hammer
             [0x19] = Por(25),                     // :0a03: unseen without Detect Invisibility (0x18)
-            [0x1A] = G("+1 VS TYPE 128"),         // :0a38
+            [0x1A] = G("+1 MAN GIANTS"),          // :0a38: the dwarf's, vs 0x15D bit 7 (no MON1CHA creature has it)
             [0x1B] = B("FUMBLING"),               // :0274: the combat record cleared, the actions end
             [0x1C] = Por(28), [0x1D] = Por(29),   // :0a83 mirror images; :0b5d damage - 1/4
             [0x1E] = Por(30),                     // :0b8f: Stinking Cloud's coughing
@@ -295,7 +296,7 @@ public static class EffectLabels
             [0x29] = Por(41),                     // :13e5: missiles of plus 0 dodged
             [0x2A] = Por(42), [0x2B] = Por(43), [0x2C] = Por(44), // :1429 slowed; :145f Strength loss; :14f4 HP loss
             [0x2D] = Por(45), [0x2E] = Por(46),   // :0413 / :0450 again (the auras)
-            [0x2F] = G("TYPE 4 HIT -4"), [0x30] = G("TYPE 32 HIT -4"), // :159e / :15c3
+            [0x2F] = G("GIANTS HIT -4"), [0x30] = G("GIANTS HIT -4"), // :159e dwarf, 0x15D bit 2; :15c3 gnome, bit 5
             [0x31] = Por(49),                     // :15e8 Prayer
             [0x32] = G("FIRE SHIELD", true),      // :163d (Curse's 50)
             [0x33] = Por(51), [0x34] = Por(52), [0x35] = Por(53), // :0274: the combat record cleared
@@ -317,7 +318,7 @@ public static class EffectLabels
             [0x46] = N("CONFUSE GAZE"),           // :22e4
             [0x47] = B("AC -2"), [0x4A] = G("AC +2"), // :240f / :2465
             [0x49] = G("NO ELEMENT 32", true),    // :2444: element 0x20 does nothing
-            [0x4B] = N("6D6 VS TYPE 1"),          // :2497
+            [0x4B] = N("6D6 V SUMMONED"),         // :2497: vs 0x15D bit 0
             [0x4D] = B("BERSERK"),                // :250d
             [0x4E] = G("SAVE +1"),                // :2674 (new)
             [0x4F] = G("HEALED BY FIRE", true),   // :2689: fire and magic heal, electricity slows
@@ -327,6 +328,8 @@ public static class EffectLabels
             [0x53] = N("COLD BREATH"),            // tpov_0113:61ae 'S'
             [0x56] = Por(64),                     // :2b56 → :1a67 (as 0x40)
             [0x58] = N("PARALYZE HIT"),           // :2b73
+            [0x59] = N("NO EFFECT"),              // :2b94: 0xFF into the to-hit cell DS:87DF at the first action, rolled again before any read
+            [0x5A] = G("IMMUNE WPN 128", true),   // :2be7: a weapon whose ITEMS byte 7 (weapon kind) has bit 7 does no damage [?] which kind
             [0x5B] = N("CLOUDKILL"),              // :2c4e: the cloud of DS:8D95 ends
             [0x5C] = G("NO HOLD", true),          // :2eb6: 0x6F does not take
             [0x5D] = G("NO FIRE", true),          // :2ece
@@ -338,13 +341,14 @@ public static class EffectLabels
             [0x64] = N("DELAYED BLAST"),          // :30b1
             [0x67] = G("NEEDS +1 WEAP.", true),   // :3553
             [0x68] = N("FIRE BREATH"),            // tpov_0113:61ae 'h'
-            [0x69] = N("+LVL VS TYPE 8"),         // :35b2
+            [0x69] = N("+LVL VS GIANTS"),         // :35b2: the ranger's, vs 0x15D bit 3 (giant class)
             [0x6A] = B("STUNNED"),                // :3619: the combat record cleared (Power Word Stun)
             [0x6B] = B("BERSERK"),                // :3637
             [0x6C] = G("INVISIBLE"),              // :3757
             [0x6E] = N("PALADIN CURES"),          // :3784: its removal sets the day's cures
             [0x6F] = Por(52),                     // :37d5: the hold of 0x52 / 0x23
             [0x70] = G("FIRE SHIELD"),            // :3826: who hits takes twice the damage
+            [0x71] = G("GIANT STRENGTH"),         // :38bd: spell 59's (Strength 21), the gains-giant-strength line
             [0x78] = N("ITEM EFFECT"),            // :3908
         };
         NameBySpell(t, spells, names);

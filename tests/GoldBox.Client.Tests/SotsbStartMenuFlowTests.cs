@@ -203,7 +203,7 @@ public class SotsbStartMenuFlowTests
                 answers.Enqueue(0);                              // slot A
                 answers.Enqueue(new Entry(SotsbMenuEntry.Remove)); // the head, no gate
                 answers.Enqueue(1);                              // Update NAME? N
-                answers.Enqueue("Newbie");                       // the new file name
+                answers.Enqueue("New<bie>=+");                   // the new file name: the Amiga strips < > = + (h0:1714a)
                 answers.Enqueue(new Entry(SotsbMenuEntry.Remove)); // the next head
                 answers.Enqueue(1);                              // Update NAME? N
                 answers.Enqueue(null);                           // Escape at the new file name
@@ -234,6 +234,17 @@ public class SotsbStartMenuFlowTests
         {
             temp.Delete(true);
         }
+    }
+
+    [Fact]
+    public void Amiga_roster_stems_drop_seventeen_characters()
+    {
+        // h0:1714a (s169): DOS's ten (space . * , ? / \ : ; |) and = + < > " [ ], cut to eight, upper case.
+        Assert.Equal(17, GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaStemDrops.Length);
+        Assert.Equal("NEWBIE", GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem("New<bie>=+"));
+        Assert.Equal("NEW<BIE>", GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem("New<bie>=+")); // DOS keeps them
+        Assert.Equal("ABCDEFGH", GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem("a\"b[c]d e.f*g,h?i"));
+        Assert.Equal("", GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem("[=+]"));
     }
 
     [SotsbDataFact]

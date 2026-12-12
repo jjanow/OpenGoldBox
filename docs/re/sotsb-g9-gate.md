@@ -61,7 +61,7 @@ and party-tools items. `EclAreaLoopRules`' and the PROGRAM opcode's SotSB marker
     **seven rows** (1..0x31). `SotsbTreasureMaker`, `EncounterHost.Treasure`; the array rebuilt from
     `rules/randomItems.json` when the content has no program DS (`PorEncounterData`); checked under
     `sotsb_treasure_oracle.py`, 600 cases, every record and RandSeed equal (`SotsbTreasureProgramTests`).
-    `sotsb-town.md` §3 "Random treasure".
+    `sotsb-town.md` section 3 "Random treasure".
   - **The combat map's terrain count**: 31 (the arena's highest terrain is 0x1E; entries 0x1D / 0x1E are the bytes the
     program reads there, icon size 0's row, cost 1 as the other cloud and body types). `rules/combatMap.json` already
     writes 31.
@@ -99,10 +99,10 @@ No unread behaviour left in Part A; the routines that were ported from their rea
 
 ### Handed to Part B (markers in `sotsb-party.md`, menus / screens / view)
 
-§4a: $4C38's writers, the backdrop routine's bodies, A's string test against DS:A5E6, the two-menu command line;
-§8: the Items page opened from the turn menu's U (not checked on DOSBox-X), the "already listed" line for the
+section 4a: $4C38's writers, the backdrop routine's bodies, A's string test against DS:A5E6, the two-menu command line;
+section 8: the Items page opened from the turn menu's U (not checked on DOSBox-X), the "already listed" line for the
 program's two (CS:1F74 / CS:1F8A), the member pick's key set, the View and Use screens (`tpov_0100:0d0f` / `:136a`)
-not compared with Curse's; §10: Curse's recolour `tpov_012a:01d0`. Also the area loop's SotSB notes in
+not compared with Curse's; section 10: Curse's recolour `tpov_012a:01d0`. Also the area loop's SotSB notes in
 `EclAreaLoopRules` and the PROGRAM opcode's.
 
 ### Not play
@@ -118,7 +118,7 @@ not compared with Curse's; §10: Curse's recolour `tpov_012a:01d0`. Also the are
   "without its record", the recalculation without the program's data segment, item handler kind 1 without the gain
   rows, the class-12 hook not wired, ROB without the unready hook, the area search with fewer than two entries.
 - **Unreachable branches**: handler or spell-routine ids outside SotSB's tables (every table id is ported:
-  `sotsb-party.md` §6, `sotsb-spells.md` §7), the cone's area branch (width 0xFF: no caller found), the target pick
+  `sotsb-party.md` section 6, `sotsb-spells.md` section 7), the cone's area branch (width 0xFF: no caller found), the target pick
   outside a fight (only the gaze / breath handlers pick, in fights), outdoor arenas ($4BE6 is never 0), the fight
   menu's Y / T (the menu routine never returns them), a placement past row 24.
 - **Display, text and survey notes**: the panel redraw `tpov_0151:0c8f`, the spell routines' message texts kept as
@@ -170,10 +170,10 @@ and music items.
   holds in SotSB, so the branch is dead code; nothing to port (see Result item 1).
 - **A's string test against DS:A5E6** (`tpov_00d6:08c3`, A with $4BFB ≠ 0): `root:dc9e` is Turbo Pascal's ParamStr (decompiled: index 0 the program
   path from the environment, else the command-line word), compared with
-  DS:A5E6, the developer word that also skips the copy-protection question and arms J (`sotsb-start-menu.md` §1, §2).
+  DS:A5E6, the developer word that also skips the copy-protection question and arms J (`sotsb-start-menu.md` section 1, section 2).
   Reachable only with the developer's command-line word: not play, a known gap for a debug mode (as Curse's DS:75A1).
 - **The redraw's $4C38 check**: ported s156 (`EclAreaLoopRules.SecondViewFlag` = $4C38 in `AreaLoop.Draws3D`,
-  `SotsbViewRedrawTests`); the §4a line "the engine tests $4BE6 only" in `sotsb-party.md` is stale (Part A's file).
+  `SotsbViewRedrawTests`); the section 4a line "the engine tests $4BE6 only" in `sotsb-party.md` is stale (Part A's file).
   $4C38's writers are the scripts' (the VM cell); its meaning beyond "draw the 3D view" is a name only.
 - **$4CFD** (`AreaMapOnCell`): read and ported s157 (`AreaLoop.AreaMapKept`, `AutomapStateTests`), not confirmed on
   DOSBox-X. The stitched areas that write a pair (blocks 32, 48–51, 80–82) also write $4BFB = 1 on entry
@@ -231,7 +231,7 @@ and music items.
   display. Display: the wall-set slot notes, block 202, the big picture DS:8DB6, the EGA sky bands, the sky latch,
   the CGA branch (no CGA mode), the 3D draw's 88 × 88 (`AreaLoop`), `SotsbPictures`' layout branches.
   Unreachable: set 0 as 10.
-- **Spells** (`sotsb-spells.md`): every id 1..117 is modelled and oracle-clean (`PinnedModelled`; §7's "open" list
+- **Spells** (`sotsb-spells.md`): every id 1..117 is modelled and oracle-clean (`PinnedModelled`; section 7's "open" list
   and spell 20's "no twin" were stale); 113's fight branch read and ported, not oracle-checked; the cone's width
   0xFF branch has no caller; +0x6C 0 / 8 / 12 is stack residue; a bundle count out of step with its chain is a
   damaged record. Text only: Fire Shield's mapping, the keys left out of the program-text tables.
@@ -240,9 +240,9 @@ and music items.
   Half-Orc adjustments: fixed as an original bug (user s160, `original-bugs.md`). The random-items count and the combat map's terrain count: settled in Part A.
 - **Screens (backlog)**: the save list's clock rows (`SaveBook.DescribeSotsb`: SotSB's clock words in Curse's
   order, year limit 100; tested on the shipped save) and Fire Shield's cold line (the engine gives both letters the
-  spell's line: `sotsb-spells.md` §15): display. The coin kinds' two spaces and the HP colours: in the Town line.
+  spell's line: `sotsb-spells.md` section 15): display. The coin kinds' two spaces and the HP colours: in the Town line.
 - **Difficulty**: SotSB's Space in the level menu has Escape / pad B as the Client's same answer: input only.
-- **Survey** (`survey-sotsb.md`): §10–§11 are the s155–s156 record; their markers were stale (CLOCK is
+- **Survey** (`survey-sotsb.md`): section 10–section 11 are the s155–s156 record; their markers were stale (CLOCK is
   `tpov_010c:033b`, ported with the year carry; DESTROY ITEMS' unready and recalculation wired; PROGRAM 0 is the
   start menu as the hall; the camp's vectors 2 / 3 run by the VM; the s156 refusals ported since), unreachable
   (LOADCHAR's removal; the special reads no byte writes), display (ADD EP's message, CALL $6803, CLEARBOX's flags,
@@ -258,13 +258,13 @@ and music items.
   **half** Curse's (gems 5 / 25 / 50 / 250 / 500 / 2500, jewellery bases and ranges halved, a longint) and the kept
   record is 0x43 bytes, type 0x2F, word 0x7A "Gem" / 0x7B "Jewelry" (the Client had kept a 63-byte PoR record with
   words that are "2 Spells" / "" in SotSB's table). Ported (`ShopRules.Appraise(…, sotsb)`; `ShopRulesTests`,
-  `SotsbTownScreenTests`); `sotsb-town.md` §4.
+  `SotsbTownScreenTests`); `sotsb-town.md` section 4.
 - **The vault's pool after Exit** (DS:87AC): not a bug in play. Its writers (by address and indexed form): the vault's
   load, CLRMON `tpov_0050:1314` (ECL 0x1C), TREASURE `:1e3d` (sets it), the shop's and temple's entry, the summary
   after a flight `tpov_0072:0a7a`, the money moves and the fight's coins (added, `tpov_0072:00c4`). The loot comes only
   through COMBAT, and a scan of the 258 COMBATs in `ECL1`–`ECL3.DAX` (straight-line paths back, through GOSUB bodies
   and GOTO labels) finds a CLRMON or a TREASURE before each, so a later loot never shows the vault's money. The Client
-  keeps the same state (`EncounterHostTests.The_vaults_pool_stays_until_clrmon`); `sotsb-town.md` §6.
+  keeps the same state (`EncounterHostTests.The_vaults_pool_stays_until_clrmon`); `sotsb-town.md` section 6.
 - **The shop's and temple's Take**: the coin list `tpov_013c:0da4` → `tpov_016b:13ee` → the menu `tpov_016b:03c9`,
   which lights the shared cell DS:8A61 (1-based) and resets it to 1 when it is 0 or past the line's word count
   (`:0426`–`:0436`, `ja`). After the shop's / temple's Take (word 3) the list "Select Exit" opens with **Select** lit;
@@ -298,9 +298,9 @@ class bits, `CotabItemHandler`'s SotSB note, the HUD's next level. The rest left
 
 - **Display**: `SotsbPictures` (layout branches DS:A4B8, root:19d0, CLEARBOX's flags), `AreaLoop`'s 88 × 88 view
   draw, `PorGame.Sotsb`'s draws not wired, `Program.cs`'s lit entry, the menu-list frame (`PartyMenuFlow`), the
-  heal-list names' fallback (`VenueScreens.Sotsb`), `SotsbImporter`'s area names and derived views (the VM runs the
+  heal-list names' fallback (`VenueScreens.Sotsb`), `SotsbImporter`'s derived views (area names done s169) (the VM runs the
   scripts; the automap's stitched areas are a QoL item), the importer's "maps may miss what it loads" note.
-- **Sound and timing**: `SotsbMusic` / `ClientAudio.Sotsb` (AdLib, CMS, Innovation, Covox: no synthesis), `SotsbTitle`'s
+- **Sound and timing**: `SotsbMusic` / `ClientAudio.Sotsb` (CMS, Innovation, Covox: no synthesis; the AdLib ported s169), `SotsbTitle`'s
   music-on waits (read, not measured).
 - **Degenerate or unreachable** (each a diagnostic where met): `SotsbNpcLoader`'s short block, `SotsbScrolls`' copy
   from nil, `SotsbModify`'s Con outside 3..19, the item handler or spell kit missing (`SotsbItemHandler`,
@@ -316,7 +316,7 @@ Each stays `[?]` because it is not read; every one is in a class above: display 
 save 1, spells 1, survey 1), timing or input (start menu 2), text (spells 1, tables 1), Part A's (town 5, tables 3,
 spells 1), the known gaps below (town 3, settled s161: marker lines now 33), survey notes (5: the legend, the later games' columns, `ITM` / `SPC`,
 block contents, DS:8F67 / 90AA, a level-test name). s164: the roster writer's exists-test line (`sotsb-start-menu.md`) settled; the code
-markers `ClientPlayer.CampEffects` (the handlers: ported s156 / s157, `sotsb-party.md` §6) and the temple's no-engine
+markers `ClientPlayer.CampEffects` (the handlers: ported s156 / s157, `sotsb-party.md` section 6) and the temple's no-engine
 removal (`VenueScreens.Sotsb`: tests only, in play `TradeContext.Effects` is the game's `OutsideEffects`) cleared.
 
 ### Known gaps and play questions (Part B)
@@ -572,13 +572,13 @@ order `tpov_0090:08ce` and the terrain check `tpov_0145:0c52` run whole under `s
    flag: no flagged key answers there and no member pick, as assumed; the Client's Home / keypad 7 = Gems is off under
    the Amiga keys already (test `Appraise_takes_keypad_7_as_gems_on_dos_only`), nothing else to port. Curse's Amiga pick
    (h0:237a2, called by its helper h0:d74c at h0:d826) is the DOS shape: 0x85 next, 0x87 previous, any other code the
-   head; **settled s163** (`cotab-amiga-art.md` §7): the key reader h0:3e178 and keymap h0:3e320 are SotSB's, so keypad
+   head; **settled s163** (`cotab-amiga-art.md` section 7): the key reader h0:3e178 and keymap h0:3e320 are SotSB's, so keypad
    7 / 1 the previous / next member, the other keypad directions, the cursor keys, Escape, backtick and the control
    codes the head, keypad 5 / 0 nothing (filter h0:2819c), the digits' row no pick; the camp, Alter and Magic menus
    the same; in game mode 3 (the overland) the helper reads through h0:29300 with no pick. Ported
    (`ExploreScreen.CotabAmigaMemberAnswer`, `ChoiceRequest.CotabOverlandHelper`, `CotabAmigaMemberKeysTests`; s126 (a));
    the filter's "no gadget" link, Return's path and the pick's command-line and fixed-code callers: settled s164 in
-   `cotab-amiga-art.md` §7.2 (every caller of h0:237a2, 16 sites) and §7.3 (the filter link, Return).
+   `cotab-amiga-art.md` section 7.2 (every caller of h0:237a2, 16 sites) and section 7.3 (the filter link, Return).
    **The helper's game-mode-3 branch, settled s163** (capstone, stubs at A4 + d16): h0:11510 tests
    `-0x2dae(a4)` = 3 at h0:1156c; then h0:29fe2(2) and the menu through h0:2a81a (stub −0x7b4e), the answer test
    h0:1160a, no flag test and no pick; else h0:2a632 (stub −0x7b54), the flag → h0:19196 / pick h0:24b6a / h0:19196.

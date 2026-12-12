@@ -22,7 +22,7 @@ public sealed class EclProfileNotRunnableException(EclProfile profile)
 
 /// <summary>
 /// The VM profiles that ship with the engine, by the name a module's manifest gives as <c>vm</c>
-/// (docs/module-format.md §5.1). Names are compared exactly (ordinal, case-sensitive).
+/// (docs/module-format.md section 5.1). Names are compared exactly (ordinal, case-sensitive).
 /// </summary>
 public static class EclProfiles
 {
@@ -120,8 +120,8 @@ public static class EclProfiles
         ScriptAreaSize = 0x1E00,
         VectorCount = 5,
         InitVector = 4,
-        // Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A: PoR's regions moved (survey §3.3). The save
-        // (writer ≈OVR 0x26AE0) holds the three word areas, not the script (survey §6).
+        // Classifier OVR 0x9774, reader OVR 0xA0F1, writer OVR 0x9F3A: PoR's regions moved (survey section 3.3). The save
+        // (writer ≈OVR 0x26AE0) holds the three word areas, not the script (survey section 6).
         Regions =
         [
             new("4B00", 0x4B00, 0x4EFF, 16, Saved: true),
@@ -133,7 +133,7 @@ public static class EclProfiles
         UnmappedRead = EclUnmappedRead.StackResidue,           // reader OVR 0xA1DD sets nothing, as PoR
         Opcodes = EclOpcodes.Sotsb,
         ReturnOnEmptyStack = EclReturnOnEmptyStack.Exits,      // OVR 0x170A → EXIT 0x0C0B
-        // CALL OVR 0x3FD1 compares field − 0x7FFF; the raw field values are listed (survey-sotsb.md §10.4).
+        // CALL OVR 0x3FD1 compares field − 0x7FFF; the raw field values are listed (survey-sotsb.md section 10.4).
         CallIds = new Dictionary<ushort, string>
         {
             [0x2DCB] = "view refresh (event byte and wall ahead read again, redraw when a flag is set)",
@@ -152,7 +152,7 @@ public static class EclProfiles
         ProgramExitGuardCell = 0x4C38, // OVR 0x422E: EXIT only when $4C38 = 0
         CharacterView = EclCharacterView.Sotsb7C00Redirection,
         Handlers = EclHandlerSet.Sotsb,
-        // survey-sotsb.md §10: every cell read from the handler that uses it.
+        // survey-sotsb.md section 10: every cell read from the handler that uses it.
         Cells = new EclCells
         {
             OldScriptId = 0x4BF2,      // NEWECL OVR 0x184E
@@ -174,12 +174,12 @@ public static class EclProfiles
         // [?] MON1ITM / MON1SPC: their name builders were not read (presumably fixed like MON1CHA).
         BankedKinds = new HashSet<string> { "wallset", "tile", "treasureList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
-        // sotsb-party.md §4: the area loop tpov_0050:3db9 (OVR 0x49C4), Curse's with SotSB's cells, and the switch
+        // sotsb-party.md section 4: the area loop tpov_0050:3db9 (OVR 0x49C4), Curse's with SotSB's cells, and the switch
         // tpov_0050:3c5c (OVR 0x4867), Curse's shape.
         AreaLoop = new EclAreaLoopRules
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,
-            // The redraw tpov_0174:0034 (read s127, sotsb-party.md §4a): nothing while DS:67F5 is set; its 3D test is
+            // The redraw tpov_0174:0034 (read s127, sotsb-party.md section 4a): nothing while DS:67F5 is set; its 3D test is
             // $4BE6 ≠ 0 or $4C38 ≠ 0 (globals words 0x1CC, 0x270; the area pointer DS:67C6 is $4B00), no view-mode
             // byte. Checked against DOSBox-X s156 (sets 7 and 13: the view's 88 × 88 pixels equal).
             ViewModeDraws3D = false,
@@ -187,6 +187,9 @@ public static class EclProfiles
             RedrawSkippedOnLeaveArea = true,
             NoAreaMapCell = 0x4BFB,              // globals word 0x1F6 (tpov_00d6:08c3's A, the redraw)
             AreaMapOnCell = 0x4CFD,              // globals word 0x3FA: the redraw keeps the map only at 255 (s157)
+            // The big-map pair $4CFD / $4CFE (and block 32's turn $4CFF) of the stitched areas (automap.md, s159/s169).
+            StitchedScripts = new Dictionary<int, bool> { [32] = true, [49] = false, [50] = false, [51] = false, [80] = false, [81] = false, [82] = false },
+            StitchedLevels = (new HashSet<int> { 49, 50, 51 }, 0x4C69), // the mines' level (block 48's lift, s169)
             CommandLineGameMode = 4,             // tpov_00d6:08c3 reads keys only with DS:67E7 = 4
             NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
             NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1
@@ -203,7 +206,7 @@ public static class EclProfiles
             StepCancelCell = 0x7EC9,             // view offset 0x592: cleared by each command read, >= 255 cancels
             StepGameMode = 4,                    // tpov_00d6:0c3b steps only with DS:67E7 = 4
             DivRemainderCell = 0x7F3F,           // DIV tpov_0050:0149 (OVR 0xD54): byte offset 0x67E of the view area, as Curse (s160)
-            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_00d6: Curse's door routines on SotSB's cells (sotsb-party.md §7)
+            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_00d6: Curse's door routines on SotSB's cells (sotsb-party.md section 7)
             StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2, (int)(char) of the position bytes
             StepFromSignExtended = true,
             CommandReadWritesScriptId = true,    // $4BF2 := DS:A4C2 at each top-of-loop read while DS:59B5 = 0
@@ -288,7 +291,7 @@ public static class EclProfiles
         // ITM / SPC (tpov_00a1:329c) and the pictures (tpov_0110). [?] 8X8D's name builder was not read.
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
-        // cotab-ecl.md §7: the area loop tpov_003c:3758 (OVR 0x4061) and the switch tpov_003c:3677 (OVR 0x3F80).
+        // cotab-ecl.md section 7: the area loop tpov_003c:3758 (OVR 0x4061) and the switch tpov_003c:3677 (OVR 0x3F80).
         AreaLoop = new EclAreaLoopRules
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,
@@ -307,7 +310,7 @@ public static class EclProfiles
             SearchModeCell = 0x7ECA,             // S xor 1, L or 2 (tpov_0099:08df), area offset 0x594
             NoAreaMapCell = 0x4BFB,              // globals word 0x1F6 (tpov_0099:08df, tpov_00ed:2b66)
             StepCancelCell = 0x7EC9,             // area offset 0x592: cleared by each command read, >= 255 cancels
-            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_0099:0b80 and its door routines (cotab-ecl.md §7 "Doors")
+            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab, // tpov_0099:0b80 and its door routines (cotab-ecl.md section 7 "Doors")
             StepGameMode = 4,                    // tpov_0099:0b80 steps only with DS:4FD3 = 4
             CommandLineGameMode = 4,             // tpov_0099:08df reads keys only with DS:4FD3 = 4
             DivRemainderCell = 0x7F3F,           // OVR 0xAA3, view offset 0x33F
@@ -341,7 +344,7 @@ public static class EclProfiles
 
     /// <summary>
     /// The profile for a manifest's <c>vm</c>: null when it is absent (no ECL VM: an event-only module,
-    /// docs/module-format.md §4), else <see cref="Get"/>.
+    /// docs/module-format.md section 4), else <see cref="Get"/>.
     /// </summary>
     public static EclProfile? ForVm(string? vm) => vm is null ? null : Get(vm);
 }

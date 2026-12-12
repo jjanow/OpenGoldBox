@@ -847,7 +847,7 @@ public sealed class CombatScreen
     /// SotSB's walk <c>tpov_00c9:302d</c> through the menu routine <c>tpov_016b:03c9</c> with extended keys and one
     /// word: the cursor keys (Left / Right too: one entry) and the digits step; space and '5' (0x20 through DS:33ED)
     /// re-centre the view on the cursor (no step); Return is the word's hotkey (Target where offered, else Exit); T
-    /// only where Target is shown, E only where Exit is; Escape always leaves (docs/re/sotsb-party.md §8).
+    /// only where Target is shown, E only where Exit is; Escape always leaves (docs/re/sotsb-party.md section 8).
     /// </summary>
     private bool DecideCursorSotsb(CombatCursorRequest cr, ActionInput input, out object? answer)
     {
@@ -1174,8 +1174,12 @@ public sealed class CombatScreen
         for (int i = 0; i < words.Count; i++)
         {
             var w = words[i];
-            if (w.Length == 0 || col + w.Length > 40)
+            if (w.Length == 0 || col >= 40)
                 break;
+            if (col + w.Length > 40 && AmigaView.On)
+                break; // the Amiga's drawing not read: dropped [?] (ExploreScreen.DrawLine)
+            if (col + w.Length > 40)
+                w = w[..(40 - col)]; // cut at the screen's edge as the DOS menu routine (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, w[..1], Chrome.White);
             Text(f, col + 1, MenuRow, w[1..], i == selected && Chrome.AmigaGadget is null ? Chrome.White : Chrome.Green);
             if (i == selected)
@@ -1191,8 +1195,8 @@ public sealed class CombatScreen
         if (!Chrome.InverseLit || Chrome.AmigaGadget is not null)
             return;
         var placed = new List<(int, int, string)>();
-        for (int i = 0, c = start; i < words.Count && words[i].Length > 0 && c + words[i].Length <= 40; c += words[i].Length + 1, i++)
-            placed.Add((c, c, words[i]));
+        for (int i = 0, c = start; i < words.Count && words[i].Length > 0 && c < 40; c += words[i].Length + 1, i++)
+            placed.Add((c, c, c + words[i].Length > 40 ? words[i][..(40 - c)] : words[i])); // cut at the edge
         Chrome.InverseEntry(f, _font, MenuRow, placed, selected, Chrome.White);
     }
 
@@ -1623,8 +1627,12 @@ public sealed class CombatScreen
         for (int i = 0; i < items.Count; i++)
         {
             var word = items[i].Word;
-            if (col + word.Length > 40)
+            if (word.Length == 0 || col >= 40)
                 break;
+            if (col + word.Length > 40 && AmigaView.On)
+                break; // the Amiga's drawing not read: dropped [?] (ExploreScreen.DrawLine)
+            if (col + word.Length > 40)
+                word = word[..(40 - col)]; // cut at the screen's edge as the DOS menu routine (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, word[..1], Chrome.White);
             Text(f, col + 1, MenuRow, word[1..], i == selected && Chrome.AmigaGadget is null ? Chrome.White : Chrome.Green);
             if (i == selected)
@@ -1649,8 +1657,12 @@ public sealed class CombatScreen
         for (int i = 0; i < c.Items.Count; i++)
         {
             var w = c.Items[i];
-            if (col + w.Length > 40)
+            if (w.Length == 0 || col >= 40)
                 break;
+            if (col + w.Length > 40 && AmigaView.On)
+                break; // the Amiga's drawing not read: dropped [?] (ExploreScreen.DrawLine)
+            if (col + w.Length > 40)
+                w = w[..(40 - col)]; // cut at the screen's edge as the DOS menu routine (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, w[..1], Chrome.White);
             Text(f, col + 1, MenuRow, w[1..], i == selected && Chrome.AmigaGadget is null ? Chrome.White : Chrome.Green);
             if (i == selected)

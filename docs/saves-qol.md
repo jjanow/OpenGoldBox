@@ -2,11 +2,11 @@
 
 The Client's save options. With every one off, Save and Load are the original's: slots A–J, the program's slot menus
 (camp, training hall, party menu), engine saves `x.json` in the save folder (docs/re/save-format.md,
-docs/module-format.md §15). Nothing here changes an original file format.
+docs/module-format.md section 15). Nothing here changes an original file format.
 
 **Source.** No Gold Box game has any of these. The save list and backups with a note come from the Gold Box
 Companion (GBC 8, docs/re/gbc-features.md: "save list in chronological order with the map name", "backup save with
-a description"); the extra slots, autosave and save anywhere are the Client's own (PLAN §6). So nothing is ported
+a description"); the extra slots, autosave and save anywhere are the Client's own (PLAN section 6). So nothing is ported
 from a program; what the options write is the program's own save, made at a point the program could make it.
 
 ## Options (OPTIONS page, group SAVES; all off by default)
@@ -37,7 +37,7 @@ the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A
 - **Game time:** the clock cells $49C6–$49CC as `Y.MM.DD HH:MM` (years elapsed, month and day from 0 as the cells
   count; the program shows no date).
 - **Area names:** from the module only: the area of the save's script ($49F2), `areas/<script>.json`
-  (`module-format.md` §6). On the overland (location type 2–4; $49C5 is stale there) its `overland.name`, else its
+  (`module-format.md` section 6). On the overland (location type 2–4; $49C5 is stale there) its `overland.name`, else its
   `mapNames` entry for the save's map ($49C5); then its `name`; else `AREA n` (n = $49F2; also for a module without
   names, on the overland too). Upper case, cut to 19 characters. The PoR importer writes the names (our own short
   ones, not game text: each map's after geo-format.md "Maps and areas", WEST / CENTRAL / EAST WILDERNESS for the
@@ -56,7 +56,7 @@ SAVED GAME, then on the lit row A, loads A (a click on the lit row runs the firs
 - **SotSB** (s157, checked s160): an engine save of `ecl-sotsb-1.3` (`SaveBook.DescribeSotsb`): the map $4BC5 and the
   script $4BF2, the clock $4BC6–$4BCC (Curse's order). $4BF2 = 0 is a new game (the shipped save A), which the area
   loop starts at script 17, so the row names script 17's area (`SaveBook.NewGameScript`; was `AREA 0`). SotSB's areas
-  carry no names yet, so rows read `AREA n`. Saves, backups (with their note) and the qol sections as on PoR.
+  carry our own names since s169 (`SotsbAreaNames`, `re/sotsb-program-tables.md` section 4c). Saves, backups (with their note) and the qol sections as on PoR.
 
 ## Slots K–Z (MORE SLOTS)
 

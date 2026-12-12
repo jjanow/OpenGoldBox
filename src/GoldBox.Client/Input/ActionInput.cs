@@ -425,6 +425,9 @@ public sealed class ActionInput(InputBindings bindings)
     /// <summary>Ctrl-S changes the sound when the first key of a game read is taken.</summary>
     public Action? ToggleSound { get; set; }
 
+    /// <summary>Ctrl-T changes the music the same way (SotSB's Amiga program, <c>h0:31e56</c>); null elsewhere.</summary>
+    public Action? ToggleMusic { get; set; }
+
     /// <summary>A key or button press waiting in the buffer: its actions, its name, and the bytes the BIOS holds for it
     /// (<see cref="DosKeys.Of"/>; null for a pad button, a held key's repeat or a key the PC has no BIOS key for).</summary>
     private sealed record Waiting(HashSet<GameAction> Pressed, (InputDevice Device, string Name)? New, (byte Ascii, byte Scan)? Dos,
@@ -460,6 +463,8 @@ public sealed class ActionInput(InputBindings bindings)
             {
                 if (_newInput is (InputDevice.Keyboard, "Ctrl+S"))
                     ToggleSound?.Invoke();
+                else if (_newInput is (InputDevice.Keyboard, "Ctrl+T"))
+                    ToggleMusic?.Invoke();
                 return;
             }
             if (_injected)
@@ -507,6 +512,8 @@ public sealed class ActionInput(InputBindings bindings)
     {
         if (key.Dos is { Ascii: 0x13 })
             ToggleSound?.Invoke();
+        else if (key.Dos is { Ascii: 0x14 })
+            ToggleMusic?.Invoke();
     }
 
     private void Keep()

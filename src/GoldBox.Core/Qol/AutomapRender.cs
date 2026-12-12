@@ -52,7 +52,7 @@ public static class AutomapRender
                 f[x0, y0 + cell - 1] = DarkGrey;
                 f[x0 + cell - 1, y0 + cell - 1] = DarkGrey;
                 foreach (int face in new[] { Facing.North, Facing.East, Facing.South, Facing.West })
-                    DrawFace(f, x0, y0, cell, face, map.Wall(x, y, face), map.Passage(x, y, face));
+                    DrawFace(f, x0, y0, cell, face, StitchPlacement.CodeOf(map, x, y, face));
             }
         if (overlay != AutomapOverlay.None)
             for (int y = 0; y < AreaMap.Size; y++)
@@ -80,22 +80,72 @@ public static class AutomapRender
     }
 
     /// <summary>
+    /// A window of a stitched area's big map (docs/automap.md "Stitched areas"): <paramref name="columns"/> ×
+    /// <paramref name="rows"/> squares from big square (<paramref name="x0"/>, <paramref name="y0"/>), drawn as
+    /// <see cref="DrawMap"/> draws a 16 × 16 map, from the faces the record copied. <paramref name="reveal"/> adds the
+    /// squares of the rooms the party has stood in (REVEAL MAP: the big map exists only as the scripts' moves). The
+    /// party and the cursor in big-map squares.
+    /// </summary>
+    public static void DrawStitched(IndexedFrame f, int ox, int oy, int cell, int columns, int rows, int x0, int y0,
+        AutomapStitchedRecord? record, bool reveal, (int X, int Y, int Facing)? party, (int X, int Y)? cursor, AutomapOverlay overlay)
+    {
+        f.FillRect(ox, oy, cell * columns, cell * rows, Black);
+        if (record is null)
+            return;
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < columns; i++)
+            {
+                int x = x0 + i, y = y0 + j;
+                if (!record.Seen(x, y) && !(reveal && record.InRoom(x, y)))
+                    continue;
+                int px = ox + i * cell, py = oy + j * cell;
+                f.FillRect(px + 1, py + 1, cell - 2, cell - 2, record.Visited(x, y) ? Blue : Black);
+                f[px, py] = DarkGrey;
+                f[px + cell - 1, py] = DarkGrey;
+                f[px, py + cell - 1] = DarkGrey;
+                f[px + cell - 1, py + cell - 1] = DarkGrey;
+                foreach (int face in new[] { Facing.North, Facing.East, Facing.South, Facing.West })
+                    DrawFace(f, px, py, cell, face, record.Face(x, y, face));
+            }
+        if (overlay == AutomapOverlay.Notes)
+            foreach (var (x, y, n) in record.Notes)
+            {
+                int i = x - x0, j = y - y0;
+                if (i < 0 || j < 0 || i >= columns || j >= rows)
+                    continue;
+                string label = n.Id.Length > 0 ? n.Id : "*";
+                int w = TinyFont.Width(label);
+                int lx = ox + i * cell + Math.Max(1, (cell - w) / 2), ly = oy + j * cell + (cell - TinyFont.Height) / 2;
+                f.FillRect(lx - 1, ly - 1, w + 1, TinyFont.Height + 2, Black);
+                TinyFont.Draw(f, lx, ly, label, LightMagenta);
+            }
+        if (party is var (qx, qy, qf) && qx - x0 is >= 0 and var pi && pi < columns && qy - y0 is >= 0 and var pj && pj < rows)
+            DrawArrow(f, ox + pi * cell + cell / 2, oy + pj * cell + cell / 2, qf, LightRed);
+        if (cursor is var (cx, cy) && cx - x0 is >= 0 and var ci && ci < columns && cy - y0 is >= 0 and var cj && cj < rows)
+            Outline(f, ox + ci * cell, oy + cj * cell, cell, cell, Yellow);
+    }
+
+    /// <summary>The first square of a <paramref name="span"/>-square window around <paramref name="centre"/> on the big
+    /// map, kept inside it.</summary>
+    public static int WindowStart(int centre, int span) => Math.Clamp(centre - span / 2, 0, AutomapStitchedRecord.Size - span);
+
+    /// <summary>
     /// One face, inset one pixel into its own square: a wall that blocks (barrier 0) white, a door (2 or 3) yellow with
     /// a gap in its middle, a wall picture that can be walked through (barrier 1: an arch, a hedge…) dotted green.
     /// No wall: nothing.
     /// </summary>
-    private static void DrawFace(IndexedFrame f, int x0, int y0, int cell, int face, int wall, DoorBarrier barrier)
+    private static void DrawFace(IndexedFrame f, int x0, int y0, int cell, int face, FaceCode code)
     {
-        if (wall == 0)
+        if (code == FaceCode.None)
             return;
         int a = 1, b = cell - 2;
         for (int i = a; i <= b; i++)
         {
             byte c;
-            switch (barrier)
+            switch (code)
             {
-                case DoorBarrier.Impassable: c = White; break;
-                case DoorBarrier.Passable:
+                case FaceCode.Wall: c = White; break;
+                case FaceCode.Passable:
                     if (i % 2 == 0) continue;
                     c = LightGreen;
                     break;

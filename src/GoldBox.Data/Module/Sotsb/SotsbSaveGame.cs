@@ -162,7 +162,7 @@ public sealed class SotsbSaveGame
         memory.Position.Facing = p[2];
         memory.Position.WallAhead = p[3];
         memory.Position.EventByte = p[4];
-        memory.GameSpeed = (byte)Cell(0x4BFC); // DS:67D6 (sotsb-party.md §4: the demo sets it to 9)
+        memory.GameSpeed = (byte)Cell(0x4BFC); // DS:67D6 (sotsb-party.md section 4: the demo sets it to 9)
         Store(memory, 0x7F3E, 0);
         memory.Disk = (byte)DiskCell;
         memory.PreviousGameMode = Mode;
@@ -358,6 +358,22 @@ public sealed class SotsbSaveGame
     /// <summary>The roster file stem of a name (root:6a4a, as Curse's root:61ea: space and <c>. * , ? / \ : ; |</c>
     /// removed, eight characters kept, upper case); SotSB's re-read s160: the same (DS:0B36).</summary>
     public static string RosterStem(string name) => Cotab.CotabSaveGame.RosterStem(name);
+
+    /// <summary>
+    /// The Amiga's roster file stem (<c>h0:1714a</c>, read s169 in <c>sotsbamiga10</c>): each of the 17 characters of the
+    /// table A4 −0x7034 (space and <c>= + &lt; &gt; " [ ] . * , ? / \ : ; |</c>: DOS's ten and seven more) removed in
+    /// turn (<c>h0:17122</c>), the string cut to eight characters, then upper case (<c>h0:458fe</c>, a-z only). The
+    /// writer <c>h0:272ce</c> takes it of the character's name (h0:272f0) and of a typed new file name (h0:273c0).
+    /// </summary>
+    public static string AmigaRosterStem(string name)
+    {
+        var t = new string([.. name.Where(ch => !AmigaStemDrops.Contains(ch))]);
+        t = t.Length > 8 ? t[..8] : t;
+        return new string([.. t.Select(ch => ch is >= 'a' and <= 'z' ? (char)(ch - 0x20) : ch)]);
+    }
+
+    /// <summary>The Amiga stem filter's table (A4 −0x7034, 17 characters).</summary>
+    public const string AmigaStemDrops = " =+<>\"[].*,?/\\:;|";
 
     /// <summary>
     /// The main menu's Load as the program does it: <see cref="ApplyTo(EclVm, Func{string, byte[]?})"/>, then

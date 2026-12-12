@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// audio.device's channels as the SotSB MX player uses them (docs/re/sound.md §10.4), on a <see cref="PaulaSynth"/>.
+/// audio.device's channels as the SotSB MX player uses them (docs/re/sound.md section 10.4), on a <see cref="PaulaSynth"/>.
 /// Hardware and device model, not read in the program: a CMD_WRITE on a silent channel starts at once (its period
 /// and volume with ADIOF_PERVOL), else it waits behind the ones queued; a write plays its cycles (0: until flushed),
 /// then the next queued one starts at the pass's end, or the channel's DMA goes off when none is left. ADCMD_PERVOL
@@ -132,7 +132,7 @@ public sealed class AudioDeviceSynth : ISotsbMxAudio
 }
 
 /// <summary>
-/// Secret of the Silver Blades Amiga v1.0's sound (docs/re/sound.md §10): the dispatcher <c>h0:31c2c</c> on the program's
+/// Secret of the Silver Blades Amiga v1.0's sound (docs/re/sound.md section 10): the dispatcher <c>h0:31c2c</c> on the program's
 /// sound words, Curse's sample player and song sequencer (<see cref="CotabAmigaSound"/>, the same <c>SOUNDS.GLB</c>) for
 /// the samples, and the MX player (<see cref="SotsbMxPlayer"/>, <c>SECRET.MX</c>) for the seven tracks, run each
 /// vertical blank (the PAL frame, <see cref="AmigaMusic.TickHz"/>). Words: 0 sound off, 1 on, 2 wait for the track's
@@ -143,8 +143,8 @@ public sealed class AudioDeviceSynth : ISotsbMxAudio
 public sealed class SotsbAmigaSound : IAmigaGameSound
 {
     /// <summary>
-    /// The DOS cue's word: the DOS sample words 2–12 + 1 (the callers' pushes, docs/re/sound.md §10.1), Stop 255. The gate
-    /// words (disk loads, Ctrl-S) and the DOS tunes 13 / 14 (no SotSB caller, §9.4) have none.
+    /// The DOS cue's word: the DOS sample words 2–12 + 1 (the callers' pushes, docs/re/sound.md section 10.1), Stop 255. The gate
+    /// words (disk loads, Ctrl-S) and the DOS tunes 13 / 14 (no SotSB caller, section 9.4) have none.
     /// </summary>
     public int? CueWord(SoundCue cue) => cue switch
     {
@@ -196,6 +196,29 @@ public sealed class SotsbAmigaSound : IAmigaGameSound
                 _device.Led(value);
             _samples.Filter = _device.LedOn;
         }
+    }
+
+    /// <summary>
+    /// The key beep <c>h0:3de30</c> (read s169): Curse's <c>h0:39d72</c> byte for byte but for its stub offsets (the
+    /// music flag off, channel 2 at period 0x12D velocity 0x7F for 5 ticks of the 72 Hz clock, off until 6), with
+    /// Curse's nine callers at the same places (the text, number and yes/no prompts h0:3e32e, 3e376, 3e41a, 3e582,
+    /// 3e7a2, 3e7fe, 3e842; the insert-disk requester h0:3f392, 3f44a); docs/re/sound.md section 10.1.
+    /// </summary>
+    public void Beep() => _samples.Beep();
+
+    /// <summary>A4 −0x34D2, the music flag (set at start-up, h0:31e1c).</summary>
+    public bool MusicOn { get; private set; } = true;
+
+    /// <summary>
+    /// Ctrl-T (key 0x14: the key readers h0:3c4c, h0:17a92 / 17ab8, h0:212e2) calls <c>h0:31e56</c> (read s169): the
+    /// music flag A4 −0x34D2 flipped, then with <c>SECRET.MX</c> loaded (always here: the importer needs it) the MX
+    /// master volume request <c>$60678</c> := 0x40 when on, 0 when off, its flag <c>$6067B</c> set (the next tick
+    /// applies it, <see cref="SotsbMxPlayer.RequestMaster"/>). Samples are not touched (Ctrl-S's flag is theirs).
+    /// </summary>
+    public void ToggleMusic()
+    {
+        MusicOn = !MusicOn;
+        _mx.RequestMaster(MusicOn ? 0x40 : 0);
     }
 
     /// <summary>

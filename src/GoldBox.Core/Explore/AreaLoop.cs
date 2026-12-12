@@ -125,7 +125,7 @@ public sealed class AreaLoop
     public EclMemory Memory => Vm.Memory;
 
     /// <summary>
-    /// The program's sound calls here (docs/re/sound.md §2.4): the step cue in the move (0x16E09), on turning left or
+    /// The program's sound calls here (docs/re/sound.md section 2.4): the step cue in the move (0x16E09), on turning left or
     /// right (0x171DB / 0x17220) and after a command whose redraw finds x or y changed (0x4215). The bump is
     /// <see cref="IAreaUi.Bump"/>. None by default.
     /// </summary>
@@ -319,6 +319,14 @@ public sealed class AreaLoop
     public event Action? Redrawn;
 
     /// <summary>
+    /// Raised after a step command's vectors have run (Curse / SotSB: vector 0, the step or its cancel, vector 1). Ours,
+    /// for the automap: SotSB's block 32 moves the party through a door in vector 0 and cancels the step ($7EC9 = 255),
+    /// so no redraw follows the move, and its CALL $2DCB redraw comes before the step vector counts the step into the
+    /// big-map pair (DOSBox-X s169); here both are done (docs/automap.md "Stitched areas").
+    /// </summary>
+    public event Action? StepEnded;
+
+    /// <summary>
     /// Raised when a turn (0x2ED72, then 0x2EEF4) or the area map toggle (0x2EEF4) draws the 88 × 88 view (or the area
     /// map) into the window: whatever picture was there is gone, as at a redraw, but nothing else of 0x2DCF4 runs (no
     /// event byte, no area-map switch-off). DOSBox-X (s42): after a hall Load of a camp save, View and Escape left the
@@ -357,12 +365,12 @@ public sealed class AreaLoop
         Memory.Position.EventByte = EventHere();
         CotabBackdrop.LatchSky(Memory);
         if (!AreaMapKept)
-            ShowAreaMap = false; // SotSB: also unless $4CFD = 255 (tpov_0174's redraw, sotsb-party.md §4a)
+            ShowAreaMap = false; // SotSB: also unless $4CFD = 255 (tpov_0174's redraw, sotsb-party.md section 4a)
     }
 
     /// <summary>
     /// Curse's 3D view draw <c>tpov_0116:0820</c> (a step's, a turn's, the area map's) draws the view's 88 × 88 pixels
-    /// alone: a big picture on the screen stays around it (<see cref="BigPictureDraw.ViewOver"/>; cotab-ecl.md §5b).
+    /// alone: a big picture on the screen stays around it (<see cref="BigPictureDraw.ViewOver"/>; cotab-ecl.md section 5b).
     /// </summary>
     private void ViewOverBigPicture()
     {
@@ -469,7 +477,7 @@ public sealed class AreaLoop
         OverlandLayout = false;
         InterfaceMarker = null;
         byte state = Memory.InterfaceState;
-        // Curse's redraw tpov_00ed:2a29: outdoors (DS:4FD3 = 3) the big picture again (cotab-ecl.md §5b); other
+        // Curse's redraw tpov_00ed:2a29: outdoors (DS:4FD3 = 3) the big picture again (cotab-ecl.md section 5b); other
         // modes draw their own layout over it.
         if (CotabPictures.Applies(Memory))
             CotabPictures.InterfaceRedraw(Memory, Memory.Read(Memory.Profile.Cells.ViewFlag) == 0, Vm.LeaveArea);
@@ -705,6 +713,7 @@ public sealed class AreaLoop
                 var cmd = LastVmCommand = Vm.RunStepAfterRead(_ => VmStep());
                 Runs.Add(cmd.Last);
                 UpdateBounded();
+                StepEnded?.Invoke();
                 if (cmd.PositionChanged)
                     Sound.Cue(GoldBox.Core.Sound.SoundCue.Step); // DS:25C2 when x or y changed or is negative
                 return;

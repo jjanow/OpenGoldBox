@@ -188,7 +188,7 @@ public sealed class ExploreScreen : IScreen
     /// The 3D command line's words: the program's line in upper case (PoR's default when it has none), without SotSB's
     /// <see cref="WalkModeWord"/>. One scheme for every module (user, s156: "Do whatever the last Gold Box game does"):
     /// FRUA 1993 walks and turns on the arrows at the command line, picks the member with Home / End and shows no MOVE
-    /// (DOSBox-X s156; sotsb-party.md §4a), as PoR and Curse. SotSB 1990 lit the next member on the arrows and walked
+    /// (DOSBox-X s156; sotsb-party.md section 4a), as PoR and Curse. SotSB 1990 lit the next member on the arrows and walked
     /// only in a walk mode its MOVE opened; the Client drops that word and walks on the arrows there too.
     /// </summary>
     internal static string[] ExploreLine(IReadOnlyList<string>? words) =>
@@ -230,9 +230,12 @@ public sealed class ExploreScreen : IScreen
 
     /// <summary>
     /// The party menu after the party is destroyed (QoL <see cref="ClientSettings.AfterDefeatMenu"/>); null: as the
-    /// original, whose game loop returns and the program quits to DOS (START 0x142, docs/re/start-menu.md §8).
+    /// original, whose game loop returns and the program quits to DOS (START 0x142, docs/re/start-menu.md section 8).
     /// </summary>
     public Func<IScreen?>? PartyMenu { get; init; }
+
+    /// <summary>The controls screen's MAIN MENU row: the Client starts again at its main menu (backlog step 17); null: no row.</summary>
+    public Action? MainMenu { get; init; }
 
     /// <summary>The phase 6 QoL options, by group (the controls screen's OPTIONS row); null or empty: no such row.</summary>
     public IReadOnlyList<OptionGroup>? OptionGroups { get; init; }
@@ -886,6 +889,7 @@ public sealed class ExploreScreen : IScreen
                 PartyTools = !_combat.Active && PartyTools?.Invoke(_host) is { } tools ? () => tools : null,
                 SaveGame = !_combat.Active && _player.SaveAnywhereOn && !_runner.Busy ? RunSaveAnywhere : null,
                 Journal = Journal,
+                MainMenu = MainMenu,
             });
             return;
         }
@@ -1119,7 +1123,7 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>
-    /// Curse's Amiga member keys (read s163, docs/re/cotab-amiga-art.md §7): the program's keymap gives only the keypad
+    /// Curse's Amiga member keys (read s163, docs/re/cotab-amiga-art.md section 7): the program's keymap gives only the keypad
     /// flagged codes (0xB0–0xB9, which the key reader <c>h0:3e178</c> turns into the directions 0x100–0x109), the key
     /// filter <c>h0:2819c</c> takes 0x101–0x108, Escape, backtick and the control codes, and the menu routine flags every
     /// code above 0x7F or below 0x20 (Escape and backtick as 0); the pick <c>h0:237a2</c> takes 0x87 (keypad 7) as the
@@ -1148,7 +1152,7 @@ public sealed class ExploreScreen : IScreen
 
     /// <summary>
     /// Curse's Amiga shop (<c>h0:2ea60</c>), temple (<c>h0:37004</c>), loot (<c>h0:2d8d2</c>), its "Take:" (<c>h0:2d7fc</c>),
-    /// Appraise (<c>h0:2ad94</c>) and the Select / Exit member pick (<c>h0:1be70</c>, through <c>h0:29090</c>) menus (read s164, docs/re/cotab-amiga-art.md §7.3): their loops switch on the menu
+    /// Appraise (<c>h0:2ad94</c>) and the Select / Exit member pick (<c>h0:1be70</c>, through <c>h0:29090</c>) menus (read s164, docs/re/cotab-amiga-art.md section 7.3): their loops switch on the menu
     /// routine's byte without the flag, and a flagged key's byte is 0x80 + its low bits (<c>h0:289c8</c>), so no
     /// extended key answers as a letter (DOS's s51 / s53 rules are off) and plain G / O are no gadget (nothing); only
     /// 0x85 (keypad 1: the next member) and 0x87 (keypad 7: the previous) reach the pick <c>h0:237a2</c> (not in
@@ -1210,7 +1214,7 @@ public sealed class ExploreScreen : IScreen
     };
 
     /// <summary>
-    /// Curse's Amiga 3D command line (h0:2bcc4, read s164, docs/re/cotab-amiga-art.md §7.2): the menu routine h0:291fe
+    /// Curse's Amiga 3D command line (h0:2bcc4, read s164, docs/re/cotab-amiga-art.md section 7.2): the menu routine h0:291fe
     /// registers the key filter h0:2819c (0x101–0x108, Escape, backtick, 1–0x1A) and flags them; the switch h0:2bf4e
     /// turns 0x82 / 0x84 / 0x86 / 0x88 (keypad 6 / 2 / 4 / 8, the arrows) and steps, and every other flagged code goes to
     /// the pick h0:237a2 (h0:2bf30; DOS's shape: 0x87 the previous, 0x85 the next, any other the head). So keypad 7 /
@@ -1772,7 +1776,7 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>
-    /// Curse's big picture on the screen (<see cref="EclMemory.BigPictureShown"/>, cotab-ecl.md §5b), or null: the
+    /// Curse's big picture on the screen (<see cref="EclMemory.BigPictureShown"/>, cotab-ecl.md section 5b), or null: the
     /// camp and the venues draw their own layouts over it (Curse's redraw <c>tpov_00ed:2a29</c> modes 2 and 6).
     /// </summary>
     private BigPictureDraw? CotabBigPicture() =>
@@ -1857,7 +1861,7 @@ public sealed class ExploreScreen : IScreen
             // (s39, the explore and camp screens after a load): the full window (1, 1)–(38, 22), the text box's
             // (1, 17)–(38, 22), the view's (1, 1)–(15, 15) and its box (3, 3)–(13, 13): rows 0, 16 and 23 are strips from
             // column 1, column 16 the view window's right side, the corners at (16, 0) and (16, 16) the view window's
-            // (por-art-formats.md §4 "Window frame"). That is the 3D layout (hunk 13 +0x5A82, the copy of START 0x32CA,
+            // (por-art-formats.md section 4 "Window frame"). That is the 3D layout (hunk 13 +0x5A82, the copy of START 0x32CA,
             // also under the overland's venues). The overland interface (hunk 13 +0x5E80 → hunk 25 +0x1D4E, the copy of
             // 0x2E03F) draws three windows instead: the view's (1, 1)–(15, 15), the party list's (17, 1)–(38, 15) and the
             // text box's (1, 17)–(38, 22), so column 16 is the party window's left side, row 0 over it that window's top
@@ -2188,7 +2192,20 @@ public sealed class ExploreScreen : IScreen
         var m = game.Memory;
         var (px, py) = Overland.StatusPosition(m); // the overland's x, y in modes 2–4 (START 0x34C2)
         string s = game.Loop.AreaMapAllowed ? $"{px},{py} " : "";
-        s += Facing.Letter(m.Position.Facing) + " " + GameClock.Format(m);
+        int facing = m.Position.Facing;
+        if (game.Vm.Profile.AreaLoop.AreaMapOnCell is { } pair)
+        {
+            // SotSB tpov_0151:316a (read s169): x,y always, the big-map pair $4CFD / $4CFE unless $4CFD = 255 (then the
+            // square); the facing plus $4CFF (doubled in the 3D view, $4BE6 ≠ 0), mod 8. DOSBox-X s169: "49,87 E" in
+            // block 81 and "0,15 E" in block 32 with $4BFB = 1 (docs/automap.md "Stitched areas").
+            int bx = m.Read(pair);
+            s = bx != 0xFF ? $"{bx & 0xFF},{m.Read((ushort)(pair + 1)) & 0xFF} " : $"{px},{py} ";
+            int turn = m.Read((ushort)(pair + 2)) & 0xFF;
+            facing = (facing + (m.Read(m.Profile.Cells.ViewFlag) != 0 ? turn * 2 : turn)) & 0xFF;
+            if (facing > 7)
+                facing -= 8;
+        }
+        s += Facing.Letter(facing) + " " + GameClock.Format(m);
         if (camping)
             s += " CAMPING";
         else if (game.Loop.SearchOn)
@@ -2435,19 +2452,23 @@ public sealed class ExploreScreen : IScreen
         for (int i = 0; i < items.Count; i++)
         {
             var w = items[i];
+            int k = hotkey is null ? 0 : Math.Max(0, w.IndexOf(hotkey(i))); // on the whole word, before any cut
             if (columns is not null && i < columns.Count)
                 col = start + columns[i];
             if (col >= 40)
                 break;
             if (col + w.Length > 40)
             {
-                // Curse cuts a word at the screen's edge (DOSBox-X s165: a WHO with a 36-character prompt (ECL4 block 33)
-                // then Select, lit, shows "SEL" in columns 37–39). Elsewhere the word is dropped `[?]`.
-                if (placed is null)
+                // The DOS menu lines draw character by character and the character routine skips a column past 39
+                // (PoR 0x2CAA9 → root:726f, Curse's, SotSB tpov_016b:01d0 → root:55e7: column < 0x28 and row < 0x19,
+                // read s169), so a word is cut at the screen's edge (DOSBox-X s165, Curse: a WHO with a 36-character
+                // prompt (ECL4 block 33) then Select, lit, shows "SEL" in columns 37–39). The Amiga menu routines'
+                // drawing is not read: there the word is dropped `[?]`.
+                if (AmigaView.On)
                     break;
                 w = w[..(40 - col)];
             }
-            placed?.Add((col, col + (hotkey is null ? 0 : Math.Max(0, w.IndexOf(hotkey(i)))), w));
+            placed?.Add((col, col + k, w));
             if (amiga)
             {
                 for (int j = 0; j < w.Length; j++)
@@ -2457,7 +2478,6 @@ public sealed class ExploreScreen : IScreen
                 col += w.Length + 1;
                 continue;
             }
-            int k = hotkey is null ? 0 : Math.Max(0, w.IndexOf(hotkey(i)));
             Chrome.Text(f, font, col, MenuRow, w, i == selected ? white : green);
             // The menu routine's entry runs from its capital (or digit) to two cells before the next one (0x2C99A, drawn
             // by 0x2CAA9; D s38, the rest-time menu "Rest   daYs": daYs lit shows "YS" white, Rest lit also lights the D;
@@ -2465,11 +2485,12 @@ public sealed class ExploreScreen : IScreen
             // word with its hotkey, where this is the whole word.
             if (k > 0)
             {
-                Chrome.Text(f, font, col, MenuRow, w[..k], green);
+                Chrome.Text(f, font, col, MenuRow, w[..Math.Min(k, w.Length)], green);
                 if (i > 0 && i - 1 == selected && k > 1)
-                    Chrome.Text(f, font, col, MenuRow, w[..(k - 1)], white);
+                    Chrome.Text(f, font, col, MenuRow, w[..Math.Min(k - 1, w.Length)], white);
             }
-            Chrome.Text(f, font, col + k, MenuRow, w.Substring(k, 1), white);
+            if (k < w.Length) // a hotkey cut off at the edge is not drawn
+                Chrome.Text(f, font, col + k, MenuRow, w.Substring(k, 1), white);
             if (i == lit)
                 gadget?.Entry(f, col, MenuRow, w);
             col += w.Length + 1;

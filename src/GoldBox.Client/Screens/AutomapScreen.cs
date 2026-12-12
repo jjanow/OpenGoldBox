@@ -29,6 +29,14 @@ public sealed partial class AutomapScreen : IScreen
 {
     public const int MapX = 4, MapY = 4, Cell = 12, PanelCol = 25, PanelCols = 15;
     private const int OverlandView = -1;
+
+    /// <summary>A stitched area's view: <see cref="StitchedBase"/> − the script id (below the overland's).</summary>
+    private const int StitchedBase = -1000;
+
+    private static int StitchedView(int area) => StitchedBase - area;
+
+    /// <summary>The stitched area of a view, or null.</summary>
+    public static int? StitchedArea(int? view) => view is <= StitchedBase and var v ? StitchedBase - v : null;
     private const int OverlayRow = 11, NextRow = 12, PrevRow = 13, ExportRow = 14, NoteRow = 15, BackRow = 16, HelpRow = 18;
 
     private readonly AutomapSession _session;
@@ -39,6 +47,9 @@ public sealed partial class AutomapScreen : IScreen
     private readonly List<int> _views = [];
     private int _view;
     private int _cx, _cy;
+
+    /// <summary>A stitched area's window: its first big-map square (it scrolls when the cursor leaves it).</summary>
+    private int _wx, _wy;
     private string _notice = "";
 
     /// <summary>The note being edited: step 0 the ID, step 1 the text, and the ID typed at step 0.</summary>
@@ -60,7 +71,20 @@ public sealed partial class AutomapScreen : IScreen
         foreach (int id in session.State.MapIds)
             if (session.Shows(id) && session.MapOf(game, id) is not null)
                 _views.Add(id);
-        if (current is { } c && session.AllowedHere(game) && !_views.Contains(c))
+        if (session.ShowsStitched)
+            foreach (int area in session.State.StitchedIds)
+                _views.Add(StitchedView(area));
+        var stitched = session.StitchedHere(game);
+        if (stitched is var (here, _, _, _))
+        {
+            // A stitched area: its big map stands for the party's map, not the 16 × 16 one it is laid over.
+            if (current is { } raw)
+                _views.Remove(raw);
+            if (!_views.Contains(StitchedView(here)))
+                _views.Add(StitchedView(here));
+            current = StitchedView(here);
+        }
+        else if (current is { } c && session.AllowedHere(game) && !_views.Contains(c))
             _views.Add(c);
         else if (current is { } refused && !session.AllowedHere(game))
             _views.Remove(refused); // the program shows no map here: not this map either, whatever was seen of it before
@@ -68,6 +92,7 @@ public sealed partial class AutomapScreen : IScreen
         _view = current is { } cur && _views.IndexOf(cur) is >= 0 and var i ? i : 0;
         var p = game.Memory.Position;
         (_cx, _cy) = (p.X & 15, p.Y & 15);
+        CursorToParty();
         if (_views.Count == 0)
             _notice = "NO MAP HERE";
     }
@@ -81,7 +106,49 @@ public sealed partial class AutomapScreen : IScreen
 
     public string Notice => _notice;
 
-    private bool OnMap => Shown is >= 0;
+    private bool OnMap => Shown is >= 0 || Stitched is not null;
+
+    /// <summary>The stitched area shown, or null.</summary>
+    private int? Stitched => StitchedArea(Shown);
+
+    /// <summary>The side of the map shown, in squares: 16, or a stitched area's 100.</summary>
+    private int Side => Stitched is null ? AreaMap.Size : AutomapStitchedRecord.Size;
+
+    /// <summary>The stitched window's first square (<see cref="_wx"/>, <see cref="_wy"/>; 0, 0 on a 16 × 16 map).</summary>
+    public (int X, int Y) Window => Stitched is null ? (0, 0) : (_wx, _wy);
+
+    /// <summary>The cursor on the party's square when the map shown is the party's (else where it was), the window
+    /// around it.</summary>
+    private void CursorToParty()
+    {
+        var p = _game.Memory.Position;
+        if (Stitched is { } area)
+        {
+            if (_session.StitchedHere(_game) is var (a, x, y, _) && a == area)
+                (_cx, _cy) = (x, y);
+            else if (_session.State.Stitched(area) is { } r && FirstSquare(r) is var (fx, fy))
+                (_cx, _cy) = (fx, fy);
+            _wx = AutomapRender.WindowStart(_cx, AreaMap.Size);
+            _wy = AutomapRender.WindowStart(_cy, AreaMap.Size);
+        }
+        else if (Shown == AutomapSession.CurrentMap(_game) || _cx >= AreaMap.Size || _cy >= AreaMap.Size)
+            (_cx, _cy) = (p.X & 15, p.Y & 15);
+    }
+
+    private static (int X, int Y)? FirstSquare(AutomapStitchedRecord r)
+    {
+        for (int y = 0; y < AutomapStitchedRecord.Size; y++)
+            for (int x = 0; x < AutomapStitchedRecord.Size; x++)
+                if (r.Visited(x, y))
+                    return (x, y);
+        return null;
+    }
+
+    private AutomapNote? NoteAtCursor() => Stitched is { } area
+        ? _session.State.Stitched(area)?.Note(_cx, _cy)
+        : _session.State.Map(Shown!.Value)?.Note(_cx, _cy);
+
+    private string ViewName => Stitched is { } area ? AutomapTracker.AreaName(area) : $"MAP {Shown}";
 
     // ---------------------------------------------------------------------------------------------------------------
     // Input
@@ -135,7 +202,8 @@ public sealed partial class AutomapScreen : IScreen
         if (!OnMap)
             return null;
         int x = (px - MapX) / Cell, y = (py - MapY) / Cell;
-        return px >= MapX && py >= MapY && AreaMap.InMap(x, y) ? (x, y) : null;
+        var (wx, wy) = Window;
+        return px >= MapX && py >= MapY && AreaMap.InMap(x, y) ? (x + wx, y + wy) : null;
     }
 
     public void Update(ActionInput input)
@@ -178,8 +246,11 @@ public sealed partial class AutomapScreen : IScreen
     {
         if (!OnMap)
             return;
-        _cx = Math.Clamp(_cx + dx, 0, AreaMap.Size - 1);
-        _cy = Math.Clamp(_cy + dy, 0, AreaMap.Size - 1);
+        _cx = Math.Clamp(_cx + dx, 0, Side - 1);
+        _cy = Math.Clamp(_cy + dy, 0, Side - 1);
+        // A stitched window scrolls to keep the cursor inside.
+        _wx = Math.Clamp(_wx, _cx - AreaMap.Size + 1, _cx);
+        _wy = Math.Clamp(_wy, _cy - AreaMap.Size + 1, _cy);
     }
 
     private void Page(int d)
@@ -188,13 +259,26 @@ public sealed partial class AutomapScreen : IScreen
             return;
         _view = (_view + d + _views.Count) % _views.Count;
         _notice = "";
-        var p = _game.Memory.Position;
-        if (Shown == AutomapSession.CurrentMap(_game))
-            (_cx, _cy) = (p.X & 15, p.Y & 15);
+        CursorToParty();
     }
 
     private void Export()
     {
+        if (Stitched is { } area)
+        {
+            try
+            {
+                var path = _session.ExportStitched(_game, area);
+                _notice = "SAVED " + Path.GetFileName(path).ToUpperInvariant();
+                LastExport = path;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                _notice = "EXPORT FAILED";
+                Console.Error.WriteLine("automap export: " + e.Message);
+            }
+            return;
+        }
         if (Shown is not (>= 0 and var id))
         {
             _notice = "MAPS ONLY";
@@ -218,7 +302,7 @@ public sealed partial class AutomapScreen : IScreen
 
     private void StartEdit()
     {
-        var note = _session.State.Map(Shown!.Value)?.Note(_cx, _cy);
+        var note = NoteAtCursor();
         _edit = (0, new CharGrid(CharGrid.Letters, GridRow, AutomapState.IdLength) { Typed = note?.Id ?? "" }, "");
     }
 
@@ -241,11 +325,14 @@ public sealed partial class AutomapScreen : IScreen
         var e = _edit!.Value;
         if (e.Step == 0)
         {
-            var note = _session.State.Map(Shown!.Value)?.Note(_cx, _cy);
+            var note = NoteAtCursor();
             _edit = (1, new CharGrid(CharGrid.Letters, GridRow, AutomapState.TextLength) { Typed = note?.Text ?? "" }, e.Grid.Typed);
             return;
         }
-        _session.State.SetNote(Shown!.Value, _cx, _cy, e.Id, e.Grid.Typed);
+        if (Stitched is { } area)
+            _session.State.SetStitchedNote(area, _cx, _cy, e.Id, e.Grid.Typed);
+        else
+            _session.State.SetNote(Shown!.Value, _cx, _cy, e.Id, e.Grid.Typed);
         _edit = null;
     }
 
@@ -270,7 +357,7 @@ public sealed partial class AutomapScreen : IScreen
         {
             null => "AUTOMAP",
             OverlandView => "OVERLAND",
-            var id => $"MAP {id}",
+            _ => ViewName,
         };
         Chrome.Text(f, _font, PanelCol, 0, title, Chrome.White);
         var p = _game.Memory.Position;
@@ -280,6 +367,20 @@ public sealed partial class AutomapScreen : IScreen
                 Environment.TickCount64 / 400 % 2 == 0);
             var (sx, sy) = Overland.StatusPosition(_game.Memory);
             Chrome.Text(f, _font, PanelCol, 2, $"PARTY {sx},{sy}", Chrome.Green);
+        }
+        else if (Stitched is { } area)
+        {
+            var here = _session.StitchedHere(_game) is var (a, bx, by, bf) && a == area ? (bx, by, bf) : ((int, int, int)?)null;
+            _session.State.Read(s =>
+            {
+                AutomapRender.DrawStitched(f, MapX, MapY, Cell, AreaMap.Size, AreaMap.Size, _wx, _wy, s.Stitched(area),
+                    _session.Settings.AutomapReveal, here, (_cx, _cy), _session.Overlay);
+                return 0;
+            });
+            if (here is var (hx, hy, hf))
+                Chrome.Text(f, _font, PanelCol, 2, $"PARTY {hx},{hy} {Facing.Letter(hf)}", Chrome.Green);
+            Chrome.Text(f, _font, PanelCol, 4, $"SQUARE {_cx},{_cy}", Chrome.Yellow);
+            DrawNote(f, _session.State.Stitched(area)?.Note(_cx, _cy));
         }
         else if (Shown is >= 0 and var id && _session.MapOf(_game, id) is { } map)
         {
@@ -293,13 +394,7 @@ public sealed partial class AutomapScreen : IScreen
             if (party)
                 Chrome.Text(f, _font, PanelCol, 2, $"PARTY {p.X},{p.Y} {Facing.Letter(p.Facing)}", Chrome.Green);
             Chrome.Text(f, _font, PanelCol, 4, $"SQUARE {_cx},{_cy}", Chrome.Yellow);
-            if (_session.State.Map(id)?.Note(_cx, _cy) is { } n)
-            {
-                Chrome.Text(f, _font, PanelCol, 5, n.Id.Length > 0 ? n.Id : "*", Chrome.White);
-                var lines = Wrap(n.Text, PanelCols);
-                for (int i = 0; i < Math.Min(4, lines.Count); i++)
-                    Chrome.Text(f, _font, PanelCol, 6 + i, lines[i], Chrome.Cyan);
-            }
+            DrawNote(f, _session.State.Map(id)?.Note(_cx, _cy));
         }
         else
             Chrome.Text(f, _font, 3, 11, "NO MAP HERE", Chrome.Cyan);
@@ -317,6 +412,16 @@ public sealed partial class AutomapScreen : IScreen
         var notice = Wrap(_notice, PanelCols);
         for (int i = 0; i < Math.Min(2, notice.Count); i++)
             Chrome.Text(f, _font, PanelCol, 23 + i, notice[i], Chrome.Yellow);
+    }
+
+    private void DrawNote(IndexedFrame f, AutomapNote? n)
+    {
+        if (n is null)
+            return;
+        Chrome.Text(f, _font, PanelCol, 5, n.Id.Length > 0 ? n.Id : "*", Chrome.White);
+        var lines = Wrap(n.Text, PanelCols);
+        for (int i = 0; i < Math.Min(4, lines.Count); i++)
+            Chrome.Text(f, _font, PanelCol, 6 + i, lines[i], Chrome.Cyan);
     }
 
     private void DrawHelp(IndexedFrame f, ActionInput input)
@@ -344,7 +449,7 @@ public sealed partial class AutomapScreen : IScreen
 
     private void DrawEdit(IndexedFrame f, (int Step, CharGrid Grid, string Id) e, ActionInput input)
     {
-        Chrome.Text(f, _font, 1, 1, $"NOTE: MAP {Shown} SQUARE {_cx},{_cy}", Chrome.White);
+        Chrome.Text(f, _font, 1, 1, $"NOTE: {ViewName} SQUARE {_cx},{_cy}", Chrome.White);
         string id = e.Step == 0 ? e.Grid.Typed : e.Id;
         Chrome.Text(f, _font, 1, 3, "ID: " + id + (e.Step == 0 ? "_" : ""), e.Step == 0 ? Chrome.Yellow : Chrome.Green);
         if (e.Step == 1)

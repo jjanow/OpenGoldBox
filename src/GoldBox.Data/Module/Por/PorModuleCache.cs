@@ -72,12 +72,7 @@ public static class PorModuleCache
     /// <summary>The cached module for <paramref name="gameDir"/> (plus the Amiga overlay from <paramref name="amigaDir"/>), importing it first when needed; returns its folder.</summary>
     public static string Ensure(string gameDir, string cacheRoot, string? amigaDir = null)
     {
-        bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir);
-        var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null)
-            : sotsb ? (SotsbSourceKey(gameDir, amigaDir), null)
-            : SourceKeys(gameDir, amigaDir);
-        var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : Prefix;
-        var target = Path.Combine(cacheRoot, prefix + source + "-" + BuildKey);
+        var (cotab, sotsb, source, legacy, prefix, target) = Target(gameDir, cacheRoot, amigaDir);
         if (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
         {
             try
@@ -113,6 +108,39 @@ public static class PorModuleCache
         }
         Prune(cacheRoot, source, legacy, Path.GetFileName(target), DateTime.UtcNow, PruneAfter, prefix);
         return target;
+    }
+
+    /// <summary>The game's kind, the source keys, the folder name prefix and the cache folder of this build for a game folder.</summary>
+    private static (bool Cotab, bool Sotsb, string Source, string? Legacy, string Prefix, string Target) Target(
+        string gameDir, string cacheRoot, string? amigaDir)
+    {
+        bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir);
+        var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null)
+            : sotsb ? (SotsbSourceKey(gameDir, amigaDir), null)
+            : SourceKeys(gameDir, amigaDir);
+        var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : Prefix;
+        return (cotab, sotsb, source, legacy, prefix, Path.Combine(cacheRoot, prefix + source + "-" + BuildKey));
+    }
+
+    /// <summary>
+    /// The cached module of this build for <paramref name="gameDir"/> (with the overlay from <paramref name="amigaDir"/>)
+    /// when it was imported already, else null. Unlike <see cref="Ensure"/> it never imports, prunes or touches a folder
+    /// (the main menu's title pictures, backlog step 17); null too when the files cannot be read.
+    /// </summary>
+    public static string? Find(string gameDir, string cacheRoot, string? amigaDir = null)
+    {
+        if (!Directory.Exists(gameDir) || !Directory.Exists(cacheRoot))
+            return null;
+        string target;
+        try
+        {
+            target = Target(gameDir, cacheRoot, amigaDir).Target;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null; // files that cannot be read (an Amiga folder without the disks' files): never imported so
+        }
+        return File.Exists(Path.Combine(target, ModuleManifest.FileName)) ? target : null;
     }
 
     /// <summary>True when <paramref name="gameDir"/> is Curse of the Azure Bonds' DOS folder (<see cref="Games.GameDetector"/>).</summary>

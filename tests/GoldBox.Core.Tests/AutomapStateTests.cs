@@ -156,6 +156,187 @@ public class AutomapStateTests
         Assert.True(state.Map(20)!.AreaMapAllowed);
     }
 
+    // -----------------------------------------------------------------------------------------------------------------
+    // Stitched areas (docs/automap.md "Stitched areas")
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>A 4 × 3 room at (4..7, 4..6) closed by walls on its own squares; the rest open.</summary>
+    private static AreaMap Room(int id = 32)
+    {
+        var planes = new byte[AreaMap.PlanesLength];
+        void Wall(int x, int y, int face, int type)
+        {
+            // plane 0: N (high nibble) and E (low nibble); plane 1: S and W (geo-format.md)
+            int plane = face is Facing.North or Facing.East ? 0 : 1;
+            int shift = face is Facing.North or Facing.South ? 4 : 0;
+            planes[plane * AreaMap.PlaneSize + y * 16 + x] |= (byte)(type << shift);
+        }
+        for (int x = 4; x <= 7; x++)
+        {
+            Wall(x, 4, Facing.North, 1);
+            Wall(x, 6, Facing.South, 1);
+        }
+        for (int y = 4; y <= 6; y++)
+        {
+            Wall(4, y, Facing.West, 1);
+            Wall(7, y, Facing.East, 1);
+        }
+        return new AreaMap(planes, id);
+    }
+
+    [Theory]
+    [InlineData(0, 0, -1)]
+    [InlineData(1, 1, 0)]
+    [InlineData(2, 0, 1)]
+    [InlineData(3, -1, 0)]
+    public void A_turned_room_moves_the_big_map_by_facing_plus_the_turn(int rot, int dx, int dy)
+    {
+        // The step vector adds facing + $4CFF: the square north of the party lies (dx, dy) from the pair.
+        var place = StitchPlacement.Through(5, 5, 40, 30, rot);
+        Assert.Equal((40, 30), place.Big(5, 5));
+        Assert.Equal((40 + dx, 30 + dy), place.Big(5, 4));
+        Assert.Equal(rot * 2, place.BigFacing(Facing.North));
+        Assert.Equal((rot + 1) % 4 * 2, place.BigFacing(Facing.East));
+    }
+
+    [Fact]
+    public void The_big_map_wraps_at_100_as_block_80s_step_does()
+    {
+        var place = StitchPlacement.Through(5, 5, 0, 99, 0);
+        Assert.Equal((99, 99), place.Big(4, 5));
+        Assert.Equal((0, 0), place.Big(5, 6));
+    }
+
+    [Fact]
+    public void A_stitched_record_copies_seen_squares_faces_and_the_room_turned_onto_the_big_map()
+    {
+        var s = new AutomapState();
+        // Party at (5, 5) facing east in a room turned once (east on the small map is south on the big map), pair (50, 20).
+        s.RecordStitched(32, Room(), 5, 5, Facing.East, StitchPlacement.Through(5, 5, 50, 20, 1));
+        var r = s.Stitched(32)!;
+        Assert.Null(s.Map(32));                               // nothing on the 16 × 16 record
+        Assert.True(r.Visited(50, 20));
+        Assert.True(r.Seen(50, 21) && r.Seen(50, 22));      // (6, 5) and (7, 5): south on the big map
+        Assert.False(r.Seen(50, 23));                         // (8, 5) lies past the east wall
+        Assert.Equal(FaceCode.Wall, r.Face(50, 22, Facing.South)); // (7, 5)'s east wall, turned
+        Assert.Equal(FaceCode.None, r.Face(50, 21, Facing.South));
+        // The room: all 12 squares, the corner (4, 4) at big (50 + 1, 20 − 1) with its north (→ east) and west (→ north) walls.
+        Assert.True(r.InRoom(51, 19));
+        Assert.Equal(FaceCode.Wall, r.Face(51, 19, Facing.East));
+        Assert.Equal(FaceCode.Wall, r.Face(51, 19, Facing.North));
+        Assert.Equal(12, Enumerable.Range(0, 100 * 100).Count(k => r.InRoom(k % 100, k / 100)));
+    }
+
+    private static (EclVm Vm, AreaLoop Loop, AutomapState State, AutomapTracker Tracker) SotsbRig(int script, AreaMap map)
+    {
+        var vm = new EclVm(new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13), new ScriptedEclHost());
+        vm.LoadScriptBlock(new EclAsm().Op(EclOpcodes.Exit).Build(), script, 3);
+        var loop = new AreaLoop(vm, new TurboPascalRandom(1), new NullUi());
+        loop.SetMap(map);
+        var state = new AutomapState();
+        var tracker = new AutomapTracker(state, () => true);
+        tracker.Attach(loop);
+        vm.Memory.Write(vm.Profile.Cells.ViewFlag, 1);
+        vm.Memory.Write(0x4BFB, 1);
+        return (vm, loop, state, tracker);
+    }
+
+    [Fact]
+    public void Tracker_in_a_stitched_area_records_on_the_scripts_pair()
+    {
+        var (vm, loop, state, tracker) = SotsbRig(81, Room(81));
+        vm.Memory.Position.X = 5;
+        vm.Memory.Position.Y = 5;
+        vm.Memory.Position.Facing = Facing.East;
+        vm.Memory.Write(0x4CFD, 60);
+        vm.Memory.Write(0x4CFE, 70);
+        vm.Memory.Write(0x4CFF, 2);                          // block 81 does not turn: $4CFF ignored
+        loop.Redraw();
+        var r = state.Stitched(81)!;
+        Assert.True(r.Visited(60, 70) && r.Seen(62, 70));
+        Assert.Equal((81, 60, 70, Facing.East), tracker.StitchedParty);
+        // A step east: pair and square both move one.
+        vm.Memory.Write(0x4CFD, 61);
+        vm.Memory.Position.X = 6;
+        loop.Redraw();
+        Assert.True(r.Visited(61, 70));
+        Assert.Equal((81, 61, 70, Facing.East), tracker.StitchedParty);
+        // A silent move: the party lands elsewhere on the small map with a new pair.
+        vm.Memory.Position.X = 1;
+        vm.Memory.Position.Y = 1;
+        vm.Memory.Write(0x4CFD, 10);
+        vm.Memory.Write(0x4CFE, 90);
+        loop.Redraw();
+        Assert.True(r.Visited(10, 90));
+        // Pair 255: outside the big map, the 16 × 16 record as before.
+        vm.Memory.Write(0x4CFD, 255);
+        loop.Redraw();
+        Assert.Null(tracker.StitchedParty);
+        Assert.True(state.Map(81)!.Visited(1, 1));
+    }
+
+    [Fact]
+    public void The_mines_are_stitched_per_level_and_a_script_without_a_pair_records_the_16_by_16_map()
+    {
+        var (vm, loop, state, tracker) = SotsbRig(49, Room(49));
+        vm.Memory.Position.X = 5;
+        vm.Memory.Position.Y = 5;
+        vm.Memory.Write(0x4CFD, 50);                     // every level starts at 50, 50 off the lift
+        vm.Memory.Write(0x4CFE, 50);
+        vm.Memory.Write(0x4C69, 3);                      // level 3 (block 48's lift)
+        loop.Redraw();
+        vm.Memory.Write(0x4C69, 4);
+        vm.Memory.Position.X = 6;
+        loop.Redraw();
+        Assert.Equal([49003, 49004], state.StitchedIds);
+        Assert.True(state.Stitched(49003)!.Visited(50, 50));
+        Assert.True(state.Stitched(49004)!.Visited(50, 50));
+        Assert.False(state.Stitched(49003)!.Visited(51, 50));
+        Assert.Equal("AREA 49 LEVEL 4", AutomapTracker.AreaName(49004));
+        Assert.Equal((49004, 50, 50, Facing.North), tracker.StitchedParty);
+
+        var (vm2, loop2, state2, _) = SotsbRig(64, Room(64)); // moves silently but keeps no pair
+        vm2.Memory.Position.X = 5;
+        vm2.Memory.Position.Y = 5;
+        vm2.Memory.Write(0x4CFD, 50);
+        vm2.Memory.Write(0x4CFE, 50);
+        loop2.Redraw();
+        Assert.Empty(state2.StitchedIds);
+        Assert.True(state2.Map(64)!.Visited(5, 5));
+    }
+
+    [Fact]
+    public void A_version_1_section_loads_with_no_stitched_areas_and_a_stitched_one_round_trips()
+    {
+        // A section written before stitched areas existed (version 1, maps only).
+        var old = """{"version":1,"maps":{"20":{"seen":"8000000000000000000000000000000000000000000000000000000000000000","visited":"8000000000000000000000000000000000000000000000000000000000000000","areaMap":true,"notes":[{"x":3,"y":4,"id":"INN","text":"THE INN"}]}}}""";
+        var t = new AutomapState();
+        t.Load(System.Text.Json.Nodes.JsonNode.Parse(old));
+        Assert.Empty(t.StitchedIds);
+        Assert.True(t.Map(20)!.Visited(0, 0));
+        Assert.Equal("INN", t.Map(20)!.Note(3, 4)!.Id);
+        Assert.Null(t.ToJson()!["areas"]);
+
+        // A stitched area alone still writes a section, and it round-trips (squares, faces, room, notes).
+        var s = new AutomapState();
+        s.RecordStitched(32, Room(), 5, 5, Facing.East, StitchPlacement.Through(5, 5, 98, 20, 1));
+        s.SetStitchedNote(32, 98, 21, "dr", "a door");
+        var json = s.ToJson()!.ToJsonString();
+        Assert.Contains("\"areas\"", json);
+        var u = new AutomapState();
+        u.Load(System.Text.Json.Nodes.JsonNode.Parse(json));
+        Assert.Equal(json, u.ToJson()!.ToJsonString());
+        Assert.Equal([32], u.StitchedIds);
+        var r = u.Stitched(32)!;
+        Assert.True(r.Visited(98, 20) && r.InRoom(99, 19));
+        Assert.Equal(FaceCode.Wall, r.Face(98, 22, Facing.South));
+        Assert.Equal(new AutomapNote("DR", "A DOOR"), r.Note(98, 21));
+        Assert.False(u.IsEmpty);
+        u.Clear();
+        Assert.True(u.IsEmpty);
+        Assert.Null(u.ToJson());
+    }
+
     private sealed class NullUi : IAreaUi
     {
         public void Message(AreaMessage message) { }

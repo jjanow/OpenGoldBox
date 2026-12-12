@@ -9,7 +9,7 @@ using GoldBox.Data.Module.Sotsb;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// SotSB's module import, core part (docs/multi-game.md, survey-sotsb.md §9): the folder class, the scripts, maps and
+/// SotSB's module import, core part (docs/multi-game.md, survey-sotsb.md section 9): the folder class, the scripts, maps and
 /// areas under <c>ecl-sotsb-1.3</c>, the 439-byte records (<see cref="PorRecordFields.SotsbCreature"/>), the item table
 /// and the DOS art, checked block for block against the player's files (<c>GOLDBOX_SOTSB_DIR</c>; skipped without).
 /// </summary>
@@ -26,7 +26,7 @@ public sealed class SotsbImporterTests
         Assert.Same(GameProfiles.Sotsb, content.Game);
         Assert.Same(EclProfiles.Sotsb13, content.VmProfile);
         Assert.Equal([1, 2, 3], dir.EclFiles().Select(f => f.Disk));
-        Assert.Equal(2, dir.ScriptDisk(17)); // a new game's script 17 (sotsb-party.md §4)
+        Assert.Equal(2, dir.ScriptDisk(17)); // a new game's script 17 (sotsb-party.md section 4)
         Assert.Equal(3, dir.ScriptDisk(80));
         // Monsters are always MON1 (OVR 0x25BDA): the same record from any disk.
         Assert.Equal(439, dir.Monster(1, 1)!.Record.Length);
@@ -66,7 +66,7 @@ public sealed class SotsbImporterTests
         art.LoadWallSet(1, 1, 21);
         Assert.Empty(art.Diagnostics);
         Assert.Equal([21, 21, 21], art.Walls.SetIds);
-        // The title music (docs/re/sound.md §9.5): SOUND.DAX's song and driver data.
+        // The title music (docs/re/sound.md section 9.5): SOUND.DAX's song and driver data.
         Assert.DoesNotContain(report.Notes, n => n.Contains("music.json"));
         Assert.Equal(2684, module.Music()!.Song.Length);
         var rt = PorRoundTrip.Check(new SotsbGameDirectory(SotsbData.Dir!), module);
@@ -113,7 +113,7 @@ public sealed class SotsbImporterTests
     {
         var (dir, _) = Module.Value;
         AreaDocument A(int id) => ModuleJson.Read<AreaDocument>(Path.Combine(dir, ResourceKey.Area(id).RelativePath(".json")));
-        Assert.True(A(80).NoWrapOffMap); // survey-sotsb.md §9 item 5: {0, 80}
+        Assert.True(A(80).NoWrapOffMap); // survey-sotsb.md section 9 item 5: {0, 80}
         Assert.False(A(16).NoWrapOffMap);
         Assert.Contains("3d", A(16).Views);
         // Every one of the 17 maps is loaded by some script; 17, 49 and 50 load none (views not derived yet [?]).
@@ -122,6 +122,12 @@ public sealed class SotsbImporterTests
         Assert.Equal([16, 32, 33, 34, 48, 49, 50, 64, 65, 66, 68, 80, 81, 82, 96, 97, 98],
             areas.SelectMany(a => a.Maps).Distinct().Order());
         Assert.Equal([17, 49, 50], areas.Where(a => a.Views.Count == 0).Select(a => a.Id).Order());
+        // Area names (Curse's rule, s87 / s119; sotsb-program-tables.md "Area names"): every script named, 19 at most.
+        Assert.Equal("NEW VERDIGRIS", A(17).Name); // a new game's row (the area loop starts 17)
+        Assert.Equal("WELL OF KNOWLEDGE", A(33).Name);
+        Assert.Equal("DREADLORD'S SANCTUM", A(99).Name);
+        Assert.All(areas, a => Assert.InRange(a.Name?.Length ?? 0, 1, 19));
+        Assert.Equal(ids.Order(), SotsbAreaNames.Scripts.Keys.Order());
     }
 
     [SotsbFact]
@@ -235,6 +241,6 @@ public sealed class SotsbImporterTests
                 insns += an.Instructions.Count;
             }
         Assert.Equal(22, blocks);
-        Assert.Equal(15_322, insns); // survey-sotsb.md §9
+        Assert.Equal(15_322, insns); // survey-sotsb.md section 9
     }
 }

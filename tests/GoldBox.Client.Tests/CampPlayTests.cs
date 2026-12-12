@@ -221,7 +221,7 @@ public class CampPlayTests
             Key(r, Keys.N);                                        // Quit to DOS? No
             Press(r, GameAction.Cancel);                           // leave the camp
             Assert.Null(r.Runner.Pending);
-            var file = Path.Combine(tmp.FullName, "c.json");          // an engine save (docs/module-format.md §15)
+            var file = Path.Combine(tmp.FullName, "c.json");          // an engine save (docs/module-format.md section 15)
             Assert.True(File.Exists(file));
             var names = r.Game.Memory.Party!.Members.Select(m => m.Name).ToList();
             r.Runner.Dispose();
@@ -419,10 +419,11 @@ public class CampPlayTests
     }
 
     [Fact]
-    public void Curse_cuts_a_word_at_the_screens_edge()
+    public void Every_dos_menu_line_cuts_a_word_at_the_screens_edge()
     {
         // DOSBox-X s165: Curse's WHO with a 36-character prompt (ECL4 block 33) then Select shows "SEL" in columns
-        // 37-39; elsewhere the Client drops a word that does not fit [?].
+        // 37-39. PoR's (0x2CAA9 → root:726f) and SotSB's (tpov_016b:01d0 → root:55e7) draw the line character by
+        // character and skip a column past 39 (read s169): the same cut. Unlit, PoR's hotkey white, the rest green.
         var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
         bool was = Chrome.InverseLit;
         try
@@ -432,8 +433,13 @@ public class CampPlayTests
                 Chrome.InverseLit = curse;
                 var f = new IndexedFrame(320, 200);
                 ExploreScreen.DrawLine(f, font, ["SELECT"], -1, 37, _ => 'S');
-                Assert.Equal(curse ? [15, 10, 10] : [0, 0, 0], new[] { 37, 38, 39 }.Select(c => CellColour(f, c, 24)));
+                Assert.Equal([15, 10, 10], new[] { 37, 38, 39 }.Select(c => CellColour(f, c, 24)));
             }
+            // A hotkey past the edge is not drawn (the word's start stays green); nothing past column 39.
+            Chrome.InverseLit = false;
+            var g = new IndexedFrame(320, 200);
+            ExploreScreen.DrawLine(g, font, ["reaSELECT"], -1, 37, _ => 'S');
+            Assert.Equal([10, 10, 10], new[] { 37, 38, 39 }.Select(c => CellColour(g, c, 24)));
         }
         finally
         {

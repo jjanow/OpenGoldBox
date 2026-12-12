@@ -21,7 +21,18 @@ public class SoundSettingTests
         Assert.Equal("tandy-early", ClientOptions.Parse(["--sound", "pcjr"]).Sound);
         Assert.Equal("off", ClientOptions.Parse(["--sound", "off"]).Sound);
         Assert.Null(ClientOptions.Parse([]).Sound);
-        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--sound", "adlib"]));
+        Assert.Equal("adlib", ClientOptions.Parse(["--sound", "AdLib"]).Sound);
+        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--sound", "cms"]));
+    }
+
+    [Fact]
+    public void The_title_music_plays_on_the_settings_device()
+    {
+        Assert.Equal(SotsbMusicDevice.Speaker, ClientAudio.TitleMusicDevice(ClientSoundDevice.Speaker));
+        Assert.Equal(SotsbMusicDevice.Tandy, ClientAudio.TitleMusicDevice(ClientSoundDevice.TandyEarly));
+        Assert.Equal(SotsbMusicDevice.AdLib, ClientAudio.TitleMusicDevice(ClientSoundDevice.AdLib));
+        Assert.Null(ClientAudio.TitleMusicDevice(ClientSoundDevice.Amiga));
+        Assert.Null(ClientAudio.TitleMusicDevice(null));
     }
 
     [Fact]
@@ -31,6 +42,7 @@ public class SoundSettingTests
         Assert.Equal(ClientSoundDevice.Tandy, ClientAudio.Parse("tandy"));
         Assert.Equal(ClientSoundDevice.Amiga, ClientAudio.Parse("amiga"));
         Assert.Equal(ClientSoundDevice.TandyEarly, ClientAudio.Parse("tandy-early"));
+        Assert.Equal(ClientSoundDevice.AdLib, ClientAudio.Parse("adlib"));
         foreach (var d in Enum.GetValues<ClientSoundDevice>())
             Assert.Equal(d, ClientAudio.Parse(ClientAudio.Word(d)));
         Assert.Equal("off", ClientAudio.Word(null));
@@ -62,16 +74,30 @@ public class SoundSettingTests
         Assert.Equal("tandy-early", settings.Sound);
         Assert.Equal("SOUND: TANDY (EARLY)", sound.Row);
         sound.Step(forward: true);
+        Assert.Equal("adlib", settings.Sound);
+        Assert.Equal("SOUND: ADLIB", sound.Row);
+        Assert.Equal(("SILVER BLADES' TITLE MUSIC ON THE", "ADLIB, EFFECTS ON THE PC SPEAKER."), sound.Explanation);
+        sound.Step(forward: true);
         Assert.Equal("off", settings.Sound);
         sound.ToggleMute();
         Assert.Equal("SOUND: OFF", sound.Row);
         sound.Step(forward: false);
+        Assert.Equal("adlib", settings.Sound);
+        sound.Step(forward: false);
         Assert.Equal("tandy-early", settings.Sound);
         sound.Step(forward: false);
         Assert.Equal("tandy", settings.Sound);
-        Assert.Equal(5, saves);
-        Assert.Equal([ClientSoundDevice.Tandy, null, ClientSoundDevice.Tandy, ClientSoundDevice.TandyEarly, null,
-            ClientSoundDevice.TandyEarly, ClientSoundDevice.Tandy], modes);
+        Assert.Equal(7, saves);
+        Assert.Equal([ClientSoundDevice.Tandy, null, ClientSoundDevice.Tandy, ClientSoundDevice.TandyEarly,
+            ClientSoundDevice.AdLib, null, ClientSoundDevice.AdLib, ClientSoundDevice.TandyEarly, ClientSoundDevice.Tandy],
+            modes);
+        foreach (var d in Enum.GetValues<ClientSoundDevice>())
+        {
+            settings.Sound = ClientAudio.Word(d);
+            var (a, b) = new SoundSetting(settings, _ => { }, () => { }).Explanation;
+            Assert.InRange(a.Length, 1, 37);
+            Assert.InRange(b.Length, 1, 37);
+        }
     }
 
     [Fact]
@@ -105,6 +131,28 @@ public class SoundSettingTests
     }
 
     [Fact]
+    public void Ctrl_T_toggles_the_music_as_ctrl_s_the_sound()
+    {
+        // SotSB Amiga's Ctrl-T (key 0x14, h0:31e56; s169): read where Ctrl-S is, the sound toggle left alone.
+        var input = new ActionInput(InputBindings.FromJson("{}"));
+        int sound = 0, music = 0;
+        input.ToggleSound = () => sound++;
+        input.ToggleMusic = () => music++;
+        void Frame(bool read, params Keys[] keys)
+        {
+            input.Update(new KeyboardState(keys), default, default, TimeSpan.Zero, (Point _) => null);
+            input.ReadingKeys(read);
+        }
+        Frame(true, Keys.LeftControl, Keys.T);
+        Assert.Equal((0, 1), (sound, music));
+        Frame(true);
+        Frame(false, Keys.LeftControl, Keys.T); // buffered, then read
+        Frame(false);
+        Frame(true, Keys.Enter);
+        Assert.Equal((0, 2), (sound, music));
+    }
+
+    [Fact]
     public void The_bump_and_ECL_CALL_BA03_play_their_cues()
     {
         var memory = new EclMemory();
@@ -132,7 +180,7 @@ public class SoundSettingTests
     [Fact]
     public void A_damage_or_effect_message_in_a_fight_plays_its_cue_inside_a_resident_bracket()
     {
-        // START 0x2B8B in a fight (docs/re/sound.md §2.4; DOSBox-X s41: tune 2 with every spell damage line): set
+        // START 0x2B8B in a fight (docs/re/sound.md section 2.4; DOSBox-X s41: tune 2 with every spell damage line): set
         // auto-stop(0), the cue 261A (damage) / 261C (effect) before the text, set auto-stop(10) after the frames.
         var view = new CombatView { Speed = 1 };
         var chooser = new CombatChooser(_ => null, view) { Text = new CombatText() };
@@ -150,7 +198,7 @@ public class SoundSettingTests
     [Fact]
     public void Curse_Amiga_takes_the_DOS_cue_words_and_drops_the_gate_words()
     {
-        // docs/re/sound.md §8.1: the Amiga dispatcher h0:2ed98 takes the DOS words (cast 2 … missile 12, the title 13).
+        // docs/re/sound.md section 8.1: the Amiga dispatcher h0:2ed98 takes the DOS words (cast 2 … missile 12, the title 13).
         Assert.Equal(255, ClientAudio.CotabWord(SoundCue.Stop));
         Assert.Null(ClientAudio.CotabWord(SoundCue.GateOff));
         Assert.Null(ClientAudio.CotabWord(SoundCue.GateOn));

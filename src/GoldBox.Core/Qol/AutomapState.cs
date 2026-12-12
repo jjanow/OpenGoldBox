@@ -50,13 +50,14 @@ public sealed class AutomapState
     public const int IdLength = 3, TextLength = 45;
 
     /// <summary>The section's format version.</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>How far ahead the party sees (the 3D view draws three squares ahead, docs/re/view3d.md).</summary>
     public const int SightDepth = 3;
 
     private readonly object _lock = new();
     private readonly SortedDictionary<int, AutomapMapRecord> _maps = [];
+    private readonly SortedDictionary<int, AutomapStitchedRecord> _areas = [];
 
     /// <summary>Changes on every record or note edit (the docked panel redraws on a change).</summary>
     public int Revision { get; private set; }
@@ -86,6 +87,30 @@ public sealed class AutomapState
             return _maps.GetValueOrDefault(id);
     }
 
+    /// <summary>The stitched areas recorded (script ids), ascending.</summary>
+    public IReadOnlyList<int> StitchedIds
+    {
+        get
+        {
+            lock (_lock)
+                return [.. _areas.Keys];
+        }
+    }
+
+    /// <summary>The stitched record of script area <paramref name="area"/>, or null.</summary>
+    public AutomapStitchedRecord? Stitched(int area)
+    {
+        lock (_lock)
+            return _areas.GetValueOrDefault(area);
+    }
+
+    private AutomapStitchedRecord GetStitched(int area)
+    {
+        if (!_areas.TryGetValue(area, out var r))
+            _areas[area] = r = new AutomapStitchedRecord();
+        return r;
+    }
+
     private AutomapMapRecord Get(int id)
     {
         if (!_maps.TryGetValue(id, out var r))
@@ -98,7 +123,7 @@ public sealed class AutomapState
         get
         {
             lock (_lock)
-                return _maps.Values.All(m => m.Empty);
+                return _maps.Values.All(m => m.Empty) && _areas.Values.All(a => a.Empty);
         }
     }
 
@@ -107,6 +132,7 @@ public sealed class AutomapState
         lock (_lock)
         {
             _maps.Clear();
+            _areas.Clear();
             Revision++;
         }
     }
@@ -129,25 +155,129 @@ public sealed class AutomapState
             if (areaMapAllowed)
                 r.AreaMapAllowed = true;
             r.VisitedBits[y * AreaMap.Size + x] = true;
-            int cx = x, cy = y;
-            for (int d = 0; ; d++)
+            foreach (var (sx, sy) in Sight(map, x, y, facing))
+                r.SeenBits[sy * AreaMap.Size + sx] = true;
+            Revision++;
+        }
+    }
+
+    /// <summary>
+    /// The squares seen from (<paramref name="x"/>, <paramref name="y"/>) facing <paramref name="facing"/>
+    /// (<see cref="Record"/>): the square, the line ahead while the face in front has no wall picture, up to
+    /// <see cref="SightDepth"/> squares, and on each of those the side neighbours through faces with no wall.
+    /// </summary>
+    private static List<(int X, int Y)> Sight(AreaMap map, int x, int y, int facing)
+    {
+        var seen = new List<(int, int)>();
+        int cx = x, cy = y;
+        for (int d = 0; ; d++)
+        {
+            seen.Add((cx, cy));
+            foreach (int side in new[] { Facing.Left(facing), Facing.Right(facing) })
             {
-                r.SeenBits[cy * AreaMap.Size + cx] = true;
-                foreach (int side in new[] { Facing.Left(facing), Facing.Right(facing) })
-                {
-                    if (map.Wall(cx, cy, side) != 0)
-                        continue;
-                    int sx = cx + Facing.DeltaX(side), sy = cy + Facing.DeltaY(side);
-                    if (AreaMap.InMap(sx, sy))
-                        r.SeenBits[sy * AreaMap.Size + sx] = true;
-                }
-                if (d == SightDepth || map.Wall(cx, cy, facing) != 0)
-                    break;
-                cx += Facing.DeltaX(facing);
-                cy += Facing.DeltaY(facing);
-                if (!AreaMap.InMap(cx, cy))
-                    break; // the view's wrap past the edge is not followed (another map's squares, in most areas)
+                if (map.Wall(cx, cy, side) != 0)
+                    continue;
+                int sx = cx + Facing.DeltaX(side), sy = cy + Facing.DeltaY(side);
+                if (AreaMap.InMap(sx, sy))
+                    seen.Add((sx, sy));
             }
+            if (d == SightDepth || map.Wall(cx, cy, facing) != 0)
+                break;
+            cx += Facing.DeltaX(facing);
+            cy += Facing.DeltaY(facing);
+            if (!AreaMap.InMap(cx, cy))
+                break; // the view's wrap past the edge is not followed (another map's squares, in most areas)
+        }
+        return seen;
+    }
+
+    /// <summary>
+    /// A record in a stitched area (docs/automap.md "Stitched areas"): what <see cref="Record"/> sees on the 16 × 16
+    /// <paramref name="map"/> from the party's square is copied onto area <paramref name="area"/>'s big map through
+    /// <paramref name="place"/> (turned about the party, moved onto the scripts' pair), with each square's faces; the
+    /// party's room (the squares reached from its square through faces with no wall) goes in as well, marked for
+    /// REVEAL MAP. A square stood on keeps the faces copied while standing on it: a square only seen, or only in a
+    /// room, never overwrites them, nor does a room square overwrite a seen one's.
+    /// </summary>
+    public void RecordStitched(int area, AreaMap map, int x, int y, int facing, StitchPlacement place)
+    {
+        if (!AreaMap.InMap(x, y) || !Facing.IsCardinal(facing))
+            return;
+        lock (_lock)
+        {
+            var r = GetStitched(area);
+            var (px, py) = place.Big(x, y);
+            CopyFaces(r, map, x, y, place);
+            r.VisitedBits[py * AutomapStitchedRecord.Size + px] = true;
+            foreach (var (sx, sy) in Sight(map, x, y, facing))
+            {
+                var (bx, by) = place.Big(sx, sy);
+                int k = by * AutomapStitchedRecord.Size + bx;
+                if (!r.VisitedBits[k])
+                    CopyFaces(r, map, sx, sy, place);
+                r.SeenBits[k] = true;
+            }
+            foreach (var (sx, sy) in Room(map, x, y))
+            {
+                var (bx, by) = place.Big(sx, sy);
+                int k = by * AutomapStitchedRecord.Size + bx;
+                if (!r.SeenBits[k] && !r.VisitedBits[k])
+                    CopyFaces(r, map, sx, sy, place);
+                r.RoomBits[k] = true;
+            }
+            Revision++;
+        }
+    }
+
+    private static void CopyFaces(AutomapStitchedRecord r, AreaMap map, int x, int y, StitchPlacement place)
+    {
+        var (bx, by) = place.Big(x, y);
+        int faces = 0;
+        foreach (int f in new[] { Facing.North, Facing.East, Facing.South, Facing.West })
+            faces |= (int)StitchPlacement.CodeOf(map, x, y, f) << (place.BigFacing(f) / 2 * 2);
+        r.FaceBits[by * AutomapStitchedRecord.Size + bx] = (byte)faces;
+    }
+
+    /// <summary>The squares reached from (<paramref name="x"/>, <paramref name="y"/>) through faces with no wall picture
+    /// (doors and walls bound a room; the 16 × 16 map's edge too).</summary>
+    public static List<(int X, int Y)> Room(AreaMap map, int x, int y)
+    {
+        var seen = new bool[AreaMap.Size * AreaMap.Size];
+        var room = new List<(int, int)>();
+        var todo = new Stack<(int X, int Y)>();
+        todo.Push((x, y));
+        seen[y * AreaMap.Size + x] = true;
+        while (todo.Count > 0)
+        {
+            var (cx, cy) = todo.Pop();
+            room.Add((cx, cy));
+            foreach (int f in new[] { Facing.North, Facing.East, Facing.South, Facing.West })
+            {
+                int nx = cx + Facing.DeltaX(f), ny = cy + Facing.DeltaY(f);
+                if (!AreaMap.InMap(nx, ny) || seen[ny * AreaMap.Size + nx] || map.Wall(cx, cy, f) != 0)
+                    continue;
+                seen[ny * AreaMap.Size + nx] = true;
+                todo.Push((nx, ny));
+            }
+        }
+        return room;
+    }
+
+    /// <summary>Sets, replaces or removes the note on a square of stitched area <paramref name="area"/>.</summary>
+    public void SetStitchedNote(int area, int x, int y, string noteId, string text)
+    {
+        if (!AutomapStitchedRecord.InMap(x, y))
+            return;
+        noteId = Clip(noteId, IdLength);
+        text = Clip(text, TextLength);
+        lock (_lock)
+        {
+            var r = GetStitched(area);
+            int k = y * AutomapStitchedRecord.Size + x;
+            if (noteId.Length == 0 && text.Length == 0)
+                r.NoteMap.Remove(k);
+            else
+                r.NoteMap[k] = new AutomapNote(noteId, text);
             Revision++;
         }
     }
@@ -184,7 +314,9 @@ public sealed class AutomapState
     /// <summary>
     /// The <c>qol.automap</c> section: <c>{"version": 1, "maps": {"20": {"seen": HEX, "visited": HEX,
     /// "areaMap": true, "notes": [{"x": 3, "y": 4, "id": "INN", "text": "..."}]}}}</c>; the bit sets as 64 hex digits
-    /// (square 0 the first digit's high bit). Null when nothing is recorded.
+    /// (square 0 the first digit's high bit). Version 2 adds <c>"areas"</c>, the stitched areas by script id
+    /// (<see cref="StitchedJson"/>); a version 1 section (no <c>"areas"</c>) loads with none. Null when nothing is
+    /// recorded.
     /// </summary>
     public JsonNode? ToJson()
     {
@@ -208,7 +340,16 @@ public sealed class AutomapState
                     m["notes"] = notes;
                 maps[id.ToString(CultureInfo.InvariantCulture)] = m;
             }
-            return maps.Count == 0 ? null : new JsonObject { ["version"] = Version, ["maps"] = maps };
+            var areas = new JsonObject();
+            foreach (var (id, r) in _areas)
+                if (!r.Empty)
+                    areas[id.ToString(CultureInfo.InvariantCulture)] = StitchedJson(r);
+            if (maps.Count == 0 && areas.Count == 0)
+                return null;
+            var section = new JsonObject { ["version"] = Version, ["maps"] = maps };
+            if (areas.Count > 0)
+                section["areas"] = areas;
+            return section;
         }
     }
 
@@ -219,7 +360,12 @@ public sealed class AutomapState
         lock (_lock)
         {
             _maps.Clear();
+            _areas.Clear();
             Revision++;
+            if (node?["areas"] is JsonObject areas)
+                foreach (var (key, value) in areas)
+                    if (int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int area) && value is JsonObject a)
+                        ReadStitched(a, GetStitched(area));
             if (node?["maps"] is not JsonObject maps)
                 return;
             foreach (var (key, value) in maps)
@@ -241,6 +387,76 @@ public sealed class AutomapState
             }
         }
     }
+
+    /// <summary>
+    /// One stitched area: <c>{"x": X0, "y": Y0, "w": W, "h": H, "squares": HEX, "notes": [...]}</c>, the box around
+    /// every square holding anything, row by row, three hex digits a square: the flags (1 seen, 2 stood on, 4 in a
+    /// visited room), then the faces byte (<see cref="AutomapStitchedRecord.Face"/>: 2 bits a face, north lowest).
+    /// </summary>
+    private static JsonObject StitchedJson(AutomapStitchedRecord r)
+    {
+        const int n = AutomapStitchedRecord.Size;
+        int x0 = n, y0 = n, x1 = -1, y1 = -1;
+        for (int k = 0; k < AutomapStitchedRecord.Squares; k++)
+            if (r.SeenBits[k] || r.VisitedBits[k] || r.RoomBits[k] || r.FaceBits[k] != 0 || r.NoteMap.ContainsKey(k))
+            {
+                int x = k % n, y = k / n;
+                (x0, y0, x1, y1) = (Math.Min(x0, x), Math.Min(y0, y), Math.Max(x1, x), Math.Max(y1, y));
+            }
+        var o = new JsonObject();
+        if (x1 >= 0)
+        {
+            var sb = new System.Text.StringBuilder((x1 - x0 + 1) * (y1 - y0 + 1) * 3);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    int k = y * n + x;
+                    int flags = (r.SeenBits[k] ? 1 : 0) | (r.VisitedBits[k] ? 2 : 0) | (r.RoomBits[k] ? 4 : 0);
+                    sb.Append("0123456789abcdef"[flags]).Append(r.FaceBits[k].ToString("x2", CultureInfo.InvariantCulture));
+                }
+            o["x"] = x0;
+            o["y"] = y0;
+            o["w"] = x1 - x0 + 1;
+            o["h"] = y1 - y0 + 1;
+            o["squares"] = sb.ToString();
+        }
+        var notes = new JsonArray();
+        foreach (var (x, y, note) in r.Notes)
+            notes.Add(new JsonObject { ["x"] = x, ["y"] = y, ["id"] = note.Id, ["text"] = note.Text });
+        if (notes.Count > 0)
+            o["notes"] = notes;
+        return o;
+    }
+
+    private static void ReadStitched(JsonObject o, AutomapStitchedRecord r)
+    {
+        const int n = AutomapStitchedRecord.Size;
+        string squares = Str(o["squares"]);
+        if (Int(o["x"]) is { } x0 && Int(o["y"]) is { } y0 && Int(o["w"]) is { } w && Int(o["h"]) is { } h
+            && w is > 0 and <= n && h is > 0 and <= n && AutomapStitchedRecord.InMap(x0, y0))
+            for (int i = 0; i < w * h && i * 3 + 2 < squares.Length; i++)
+            {
+                int x = x0 + i % w, y = y0 + i / w;
+                if (!AutomapStitchedRecord.InMap(x, y))
+                    continue;
+                int k = y * n + x;
+                int flags = HexDigit(squares[i * 3]);
+                r.SeenBits[k] = (flags & 1) != 0;
+                r.VisitedBits[k] = (flags & 2) != 0;
+                r.RoomBits[k] = (flags & 4) != 0;
+                r.FaceBits[k] = (byte)(HexDigit(squares[i * 3 + 1]) << 4 | HexDigit(squares[i * 3 + 2]));
+            }
+        if (o["notes"] is JsonArray notes)
+            foreach (var note in notes)
+                if (note is JsonObject no && Int(no["x"]) is { } x && Int(no["y"]) is { } y && AutomapStitchedRecord.InMap(x, y))
+                {
+                    string nid = Clip(Str(no["id"]), IdLength), text = Clip(Str(no["text"]), TextLength);
+                    if (nid.Length > 0 || text.Length > 0)
+                        r.NoteMap[y * n + x] = new AutomapNote(nid, text);
+                }
+    }
+
+    private static int HexDigit(char c) => char.IsAsciiHexDigit(c) ? Convert.ToInt32(c.ToString(), 16) : 0;
 
     private static int? Int(JsonNode? n) => n is JsonValue v && v.TryGetValue(out int i) ? i : null;
     private static string Str(JsonNode? n) => n is JsonValue v && v.TryGetValue(out string? s) ? s ?? "" : "";

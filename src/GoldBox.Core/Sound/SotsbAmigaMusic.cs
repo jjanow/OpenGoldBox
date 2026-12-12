@@ -1,14 +1,14 @@
 namespace GoldBox.Core.Sound;
 
 /// <summary>
-/// One sample block of a <c>SECRET.MX</c> instrument (docs/re/sound.md §10.2; the program's 16-byte block <c>h0:4bf2c</c>):
+/// One sample block of a <c>SECRET.MX</c> instrument (docs/re/sound.md section 10.2; the program's 16-byte block <c>h0:4bf2c</c>):
 /// <see cref="LengthA"/> bytes played once, then <see cref="LengthB"/> bytes looped, in one buffer. An instrument's
 /// later blocks (each twice the length of the one before, an octave lower) follow in <see cref="SotsbMxInstrument.Blocks"/>.
 /// </summary>
 public sealed record SotsbMxBlock(int LengthA, int LengthB, sbyte[] Data);
 
 /// <summary>
-/// One <c>SECRET.MX</c> instrument (the program's 0x16-byte record at <c>$5FE92</c> + 0x16 × slot, docs §10.2): the
+/// One <c>SECRET.MX</c> instrument (the program's 0x16-byte record at <c>$5FE92</c> + 0x16 × slot, docs section 10.2): the
 /// slot, the fine tune (+0x12, signed), the sustain level used when there is no attack table (+0x10), the attack and
 /// release envelopes (pairs of words: a time in ms, a level 0 … 0x8000) and the sample blocks.
 /// </summary>
@@ -16,7 +16,7 @@ public sealed record SotsbMxInstrument(int Slot, short Fine, ushort Level, ushor
     SotsbMxBlock[] Blocks);
 
 /// <summary>
-/// Secret of the Silver Blades Amiga v1.0's music (docs/re/sound.md §10): <c>SECRET.MX</c>'s header (the tempo word and
+/// Secret of the Silver Blades Amiga v1.0's music (docs/re/sound.md section 10): <c>SECRET.MX</c>'s header (the tempo word and
 /// the flags word), its tracks (6-byte events), its instruments, and from the program the 257-word table of its pitch
 /// routine (<c>h0:4aa08</c>).
 /// </summary>
@@ -44,7 +44,7 @@ public sealed class SotsbMxImage(int tempo, int flags, byte[][] tracks, IReadOnl
         foreach (var t in Tracks)
             for (int i = 0; i < t.Length; i += 6)
                 if (t[i] >= 0x80 && t[i] is not (0x80 or 0xFF))
-                    throw new FormatException($"SotSB Amiga music: event 0x{t[i]:X2} is not ported (docs/re/sound.md §10.3)");
+                    throw new FormatException($"SotSB Amiga music: event 0x{t[i]:X2} is not ported (docs/re/sound.md section 10.3)");
         foreach (var ins in Instruments)
         {
             if ((uint)ins.Slot >= 64 || ins.Attack.Length % 2 != 0 || ins.Release.Length % 2 != 0)
@@ -56,7 +56,7 @@ public sealed class SotsbMxImage(int tempo, int flags, byte[][] tracks, IReadOnl
     }
 }
 
-/// <summary>What the MX player asks of audio.device and the hardware (docs/re/sound.md §10.4).</summary>
+/// <summary>What the MX player asks of audio.device and the hardware (docs/re/sound.md section 10.4).</summary>
 public interface ISotsbMxAudio
 {
     /// <summary>CMD_WRITE on channel <paramref name="channel"/>: <paramref name="length"/> bytes of instrument
@@ -76,7 +76,7 @@ public interface ISotsbMxAudio
 }
 
 /// <summary>
-/// The MX player of Secret of the Silver Blades Amiga v1.0 (hunk 0 +0x4A202 … +0x4C38E, docs/re/sound.md §10): open
+/// The MX player of Secret of the Silver Blades Amiga v1.0 (hunk 0 +0x4A202 … +0x4C38E, docs/re/sound.md section 10): open
 /// (<c>h0:4ad88</c>), select (<c>h0:4b950</c>), start (<c>h0:4b852</c>), pause (<c>h0:4b90a</c>), close (<c>h0:4af00</c>)
 /// and the vertical-blank tick (<c>h0:4b3ae</c>) with its voice allocation, envelopes and pitch, ported for what
 /// <c>SECRET.MX</c> holds (notes, tempo changes, the end); a PAL A500 with Kickstart 1.3 (VBlankFrequency 50,
@@ -86,7 +86,18 @@ public sealed class SotsbMxPlayer
 {
     private const int VBlank = 50;                    // ExecBase VBlankFrequency (h0:4ac80), PAL
     private const int EnvelopeStep = 256000 / VBlank; // $6068C: ms × 256 per tick (h0:4ac8a)
-    private const int Master = 0x40;                  // $606D8 (h0:4aca6)
+    private int Master = 0x40;                        // $606D8 (h0:4aca6 at the init; the tick takes $60678)
+    private int? _masterRequest;                      // $60678 with its flag $6067B (Ctrl-T h0:31e56)
+
+    /// <summary>
+    /// The master volume request (<c>$60678</c> := <paramref name="volume"/>, the flag <c>$6067B</c> set): Ctrl-T's
+    /// <c>h0:31e56</c> asks 0 or 0x40. The next tick (<c>h0:4b3ae</c>'s head) takes it as the master <c>$606D8</c> and
+    /// marks the channel of every voice in use changed, so each voice's next update sends its new volume.
+    /// </summary>
+    public void RequestMaster(int volume) => _masterRequest = volume & 0xFFFF;
+
+    /// <summary>The master volume <c>$606D8</c> (0x40 from the init).</summary>
+    public int MasterVolume => Master;
 
     private sealed class Channel
     {
@@ -292,6 +303,14 @@ public sealed class SotsbMxPlayer
     /// <summary>The vertical-blank tick <c>h0:4b3ae</c>.</summary>
     public void Tick()
     {
+        if (_masterRequest is { } m) // h0:4b3b4: the request taken, every voice's channel changed (+0x10 bit 7)
+        {
+            Master = m;
+            foreach (var v in _voices)
+                if (v.Chan is { } c)
+                    c.Flags |= 0x80;
+            _masterRequest = null;
+        }
         _clock += _inc;
         int now = _clock >> 8;
         // Note-offs due (h0:4b41a): one per voice; $606EA is the voice's number while it is looked at.
@@ -586,7 +605,7 @@ public sealed class SotsbMxPlayer
 
     /// <summary><c>h0:4a202</c>: 0x40 × velocity / 128 (below 0x80) × level's high byte / 128 (below 0x80) × channel
     /// volume / 128 (below 0x80), at most 0x40.</summary>
-    private static int VolumeOf(Voice v)
+    private int VolumeOf(Voice v)
     {
         int d0 = Master;
         if (v.Velocity < 0x80)

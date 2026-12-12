@@ -598,7 +598,12 @@ for keyboard and pad play).
 and is its hotkey; an entry ends two cells before the next one starts (position − 2), the last one at the line's
 length. 0x2CAA9 draws the prompt's length + i − 1 for the i-th character on row 24: inside the highlighted entry's span
 in [bp+0x0E] (when non-zero), else any capital or digit (set 0x2CA89, the same) in [bp+0x0E], else in [bp+0x10]; the
-row is then blanked from the line's end to column 39. So a lit entry runs from its capital to two cells before the
+row is then blanked from the line's end to column 39. **Past column 39** (read s169): each character goes through
+root:726f, which draws nothing for a column of 0x28 or more (or a row of 0x19 or more), so a word that runs past the
+screen's edge is cut there, its first characters drawn; Curse's routine does the same (DOSBox-X s165) and SotSB's
+(`tpov_016b:01d0` → root:55e7, the same test). The Client cuts the word on every DOS menu line
+(`ExploreScreen.DrawLine`, `CombatScreen`'s lines; a hotkey past the edge is not drawn); the Amiga menu routines'
+drawing is not read (there the word is still dropped `[?]`). So a lit entry runs from its capital to two cells before the
 next capital; where every word starts with its capital and one space separates the words, that is the whole word. Only
 two lines in PoR v1.3 have a hotkey that is not the first character of its word (every length-prefixed string in
 START.EXE and GAME.OVR scanned, the DS lines and the ECL HMENU words too): the rest-time menu "Rest   daYs …" (camp.md

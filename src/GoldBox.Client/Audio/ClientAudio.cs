@@ -28,7 +28,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
     private readonly PorSound? _sound;
     private PcSoundPlayer? _player;
     private readonly AmigaMusic? _music;
-    private readonly IAmigaGameSound? _cotab; // Curse's or SotSB's Amiga dispatcher (docs/re/sound.md §8, §10)
+    private readonly IAmigaGameSound? _cotab; // Curse's or SotSB's Amiga dispatcher (docs/re/sound.md section 8, section 10)
     private readonly CotabAmigaSound? _curse;
     private ClientSoundDevice? _device;
     private readonly DynamicSoundEffectInstance _out;
@@ -67,6 +67,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
         "tandy" or "t" => ClientSoundDevice.Tandy,
         "tandy-early" or "pcjr" => ClientSoundDevice.TandyEarly,
         "amiga" => ClientSoundDevice.Amiga,
+        "adlib" or "a" => ClientSoundDevice.AdLib,
         _ => null,
     };
 
@@ -77,13 +78,14 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
         ClientSoundDevice.Tandy => "tandy",
         ClientSoundDevice.TandyEarly => "tandy-early",
         ClientSoundDevice.Amiga => "amiga",
+        ClientSoundDevice.AdLib => "adlib",
         _ => "off",
     };
 
     /// <summary>
     /// Opens the audio output for the imported DOS or Amiga players, or null when neither is present or audio is unavailable.
     /// </summary>
-    /// <param name="cotabAmiga">Curse's Amiga sound (docs/re/sound.md §8): the Amiga device plays it, by the cue words.</param>
+    /// <param name="cotabAmiga">Curse's Amiga sound (docs/re/sound.md section 8): the Amiga device plays it, by the cue words.</param>
     public static ClientAudio? Open(PorSound? sound, ClientSoundDevice? device, AmigaSoundImage? amiga = null,
         CotabAmigaSoundImage? cotabAmiga = null, (CotabAmigaSoundImage Samples, SotsbMxImage Music)? sotsbAmiga = null)
     {
@@ -136,7 +138,9 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
             _timeline.Clear(); // calls still waiting were for the old player
             _player = device switch
             {
-                ClientSoundDevice.Speaker => _sound!.Player(PcSoundDevice.Speaker, SampleRate),
+                // AdLib: the effects on the speaker, as SotSB's mode 2 sends them (docs/re/sound.md section 9.1); the
+                // AdLib plays SotSB's title music only (ClientAudio.Sotsb)
+                ClientSoundDevice.Speaker or ClientSoundDevice.AdLib => _sound!.Player(PcSoundDevice.Speaker, SampleRate),
                 ClientSoundDevice.Tandy => _sound!.Player(PcSoundDevice.Tandy, SampleRate),
                 ClientSoundDevice.TandyEarly => _sound!.Player(PcSoundDevice.Tandy, SampleRate, TandyChip.Sn76496),
                 _ => null,
@@ -157,8 +161,8 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
 
     /// <summary>
     /// The Amiga port's sound command for its own calls the DOS program has no cue for: Curse's (<c>h0:2ed98</c>,
-    /// docs/re/sound.md §8.1: 14 the start-up fanfare, 16 / 17 songs 1 / 2 (the loot screen and the end game's spirit,
-    /// the party destroyed), 18 the wait for the song's end, 255 stop) or SotSB's (<c>h0:31c2c</c>, §10.1: 14–20 the
+    /// docs/re/sound.md section 8.1: 14 the start-up fanfare, 16 / 17 songs 1 / 2 (the loot screen and the end game's spirit,
+    /// the party destroyed), 18 the wait for the song's end, 255 stop) or SotSB's (<c>h0:31c2c</c>, section 10.1: 14–20 the
     /// tracks, 2 the wait for the track's end, 255). Only on the Amiga device with the game's Amiga data.
     /// </summary>
     public void CotabCommand(int word)
@@ -188,14 +192,27 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
         }
     }
 
-    /// <summary>Curse's Amiga key beep (<c>h0:39d72</c>, <see cref="CotabAmigaSound.Beep"/>): only on the Amiga device.</summary>
+    /// <summary>The Amiga key beep: Curse's <c>h0:39d72</c> (<see cref="CotabAmigaSound.Beep"/>) or SotSB's <c>h0:3de30</c>
+    /// (<see cref="SotsbAmigaSound.Beep"/>, the same routine); only on the Amiga device.</summary>
     public void CotabBeep()
     {
-        if (_curse is null)
-            return;
         lock (_lock)
             if (_device == ClientSoundDevice.Amiga)
-                _curse.Beep();
+            {
+                if (_curse is not null)
+                    _curse.Beep();
+                else if (_cotab is SotsbAmigaSound sotsb)
+                    sotsb.Beep();
+            }
+    }
+
+    /// <summary>SotSB's Amiga Ctrl-T (<c>h0:31e56</c>, <see cref="SotsbAmigaSound.ToggleMusic"/>): the MX music's master
+    /// volume on or off; the flag kept on any device, as the program keeps it whatever plays.</summary>
+    public void SotsbToggleMusic()
+    {
+        lock (_lock)
+            if (_cotab is SotsbAmigaSound sotsb)
+                sotsb.ToggleMusic();
     }
 
     /// <summary>Curse's Amiga song still playing (command 18 waits on it; <see cref="CotabAmigaSound.SongPlaying"/>).</summary>
@@ -216,7 +233,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
     public static int? CotabWord(SoundCue cue) => CotabAmigaSound.Word(cue);
 
     /// <summary>
-    /// The Amiga's PlaySong(n) (hunk 27 +0x6E54): 0 stops, 1–6 start song n (docs/re/sound.md §5.3: 1 the intro and the
+    /// The Amiga's PlaySong(n) (hunk 27 +0x6E54): 0 stops, 1–6 start song n (docs/re/sound.md section 5.3: 1 the intro and the
     /// camp, 2 a battle, 3 a character or icon accepted, 5 the party killed). Nothing without the Amiga music.
     /// </summary>
     public void PlaySong(int song)
@@ -265,7 +282,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
 
     /// <summary>
     /// QoL animation speed Instant (<see cref="Play.AnimationSpeed.Instant"/>): the logic does not wait out an auto-stop
-    /// sound (a step, hit, miss: the program's busy-wait, docs/re/sound.md §2), and a cue that comes while one still
+    /// sound (a step, hit, miss: the program's busy-wait, docs/re/sound.md section 2), and a cue that comes while one still
     /// sounds is skipped rather than queued, so the sounds never pile up behind the fight (also outside fights: the 3D
     /// view's step and bump sounds no longer pace walking). Resident brackets (flights,
     /// the body) are unchanged: their end cuts the tune. Off = the program's waits.
@@ -310,8 +327,8 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
             Log(cue.ToString());
             if (player.Unit == PcSoundCommandUnit.Cotab13)
             {
-                // Curse's command only programs the driver (sound.md §6.2): placed in the stream at its time, so a
-                // restart keeps its gap to the last call however far ahead the output has rendered (sound.md §6.3).
+                // Curse's command only programs the driver (sound.md section 6.2): placed in the stream at its time, so a
+                // restart keeps its gap to the last call however far ahead the output has rendered (sound.md section 6.3).
                 _timeline.Add(at, () => player.Cue(cue));
                 return;
             }
@@ -319,7 +336,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
                 CloseBracket();
             _held = false; // a cue right after a waited one starts where that one ended (FillBuffers)
             player.Cue(cue);
-            // Curse's command (sound.md §6.2) only programs the driver: the program never waits in it.
+            // Curse's command (sound.md section 6.2) only programs the driver: the program never waits in it.
             wait = !_resident && !_instant && player.Unit == PcSoundCommandUnit.Por13;
             _awaited = wait;
         }
@@ -392,7 +409,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
                 return;
             if (player.Unit == PcSoundCommandUnit.Cotab13)
             {
-                _timeline.Add(Clock.Elapsed.TotalSeconds, () => player.Cue(cue)); // no brackets in Curse (§6.2)
+                _timeline.Add(Clock.Elapsed.TotalSeconds, () => player.Cue(cue)); // no brackets in Curse (section 6.2)
                 return;
             }
             if (_resident)
@@ -404,7 +421,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
     }
 
     /// <summary>
-    /// Curse's overlay-load bracket (<c>tpov_003c:17e4</c>, COMBAT; sound.md §6.2): command 255 (tune 0 on both devices,
+    /// Curse's overlay-load bracket (<c>tpov_003c:17e4</c>, COMBAT; sound.md section 6.2): command 255 (tune 0 on both devices,
     /// the timer out) before the units are read, the install CS:00D4 (the timer in, tune 0 on the speaker then the
     /// Tandy) after, so whatever still sounds is cut. PoR has no such bracket; the Amiga port has its own players.
     /// </summary>

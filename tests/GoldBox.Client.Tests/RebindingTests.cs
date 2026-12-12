@@ -110,4 +110,41 @@ public class RebindingTests
         Frame(screen, input, Keys.F3);
         Assert.Equal(["F3"], input.Bindings.Keys(GameAction.Journal));
     }
+
+    [Fact]
+    public void Main_menu_is_asked_twice_and_the_menus_controls_screen_says_back_to_the_menu()
+    {
+        var host = new Host();
+        int toMenu = 0;
+        var screen = new ControlsScreen(new TextFont(new byte[177 * 8]), host) { MainMenu = () => toMenu++ };
+        var input = new ActionInput(InputBindings.Defaults());
+        // Up from the first row: QUIT, BACK TO THE GAME, MAIN MENU.
+        for (int i = 0; i < 3; i++)
+            Frame(screen, input, a: GameAction.MenuUp);
+        Assert.Equal(ControlsScreen.MainMenuLabel, screen.SelectedLabel);
+        Frame(screen, input, a: GameAction.Confirm);
+        Assert.Equal(0, toMenu);
+        Assert.Equal(ControlsScreen.MainMenuWarning, screen.Note);
+        // Moving off forgets the first choice.
+        Frame(screen, input, a: GameAction.MenuDown);
+        Frame(screen, input, a: GameAction.MenuUp);
+        Assert.Equal("", screen.Note);
+        Frame(screen, input, a: GameAction.Confirm);
+        Frame(screen, input, a: GameAction.Confirm);
+        Assert.Equal(1, toMenu);
+        // The mouse: the fixed rows end on row 21 (QUIT), so MAIN MENU is row 19; two clicks go.
+        var f = new IndexedFrame(320, 200);
+        screen.Draw(f, input);
+        Frame(screen, input, click: new ScreenClick(3 * 8, 19 * 8 + 4, false));
+        Assert.Equal(ControlsScreen.MainMenuWarning, screen.Note);
+        Frame(screen, input, click: new ScreenClick(3 * 8, 19 * 8 + 4, false));
+        Assert.Equal(2, toMenu);
+        // Opened from the main menu: no MAIN MENU row, and the back row says so.
+        var fromMenu = new ControlsScreen(new TextFont(new byte[177 * 8]), host) { BackLabel = "BACK TO THE MENU" };
+        Frame(fromMenu, input, a: GameAction.MenuUp);
+        Frame(fromMenu, input, a: GameAction.MenuUp);
+        Assert.Equal("BACK TO THE MENU", fromMenu.SelectedLabel);
+        Frame(fromMenu, input, a: GameAction.MenuUp);
+        Assert.Equal("RESET TO DEFAULTS", fromMenu.SelectedLabel);
+    }
 }

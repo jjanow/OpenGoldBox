@@ -33,6 +33,47 @@
     "timerDivisor": {
       "type": "integer"
     },
+    "adLib": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "fnums": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "fnumSteps": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "operators": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "melodic": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fnums",
+        "fnumSteps",
+        "slots",
+        "operators"
+      ]
+    },
     "source": {
       "type": [
         "object",

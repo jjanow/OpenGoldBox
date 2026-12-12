@@ -131,7 +131,7 @@ public sealed record ClientOptions
                 "--characters" => o with { Characters = true },
                 "--sound" => Next() is var sw && (Audio.ClientAudio.Parse(sw) is not null || sw.Equals("off", StringComparison.OrdinalIgnoreCase))
                     ? o with { Sound = Audio.ClientAudio.Word(Audio.ClientAudio.Parse(sw)) }
-                    : throw new ArgumentException($"--sound {sw}: use speaker, tandy, tandy-early, amiga or off"),
+                    : throw new ArgumentException($"--sound {sw}: use speaker, adlib, tandy, tandy-early, amiga or off"),
                 "--anim-speed" => Next() is var aw && Play.AnimationTiming.Parse(aw) is { } anim
                     ? o with { AnimationSpeed = anim }
                     : throw new ArgumentException($"--anim-speed {aw}: use slowest, slower, original, faster, fastest or instant"),

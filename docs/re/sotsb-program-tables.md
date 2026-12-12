@@ -2,10 +2,10 @@
 
 The SotSB counterpart of `cotab-program-tables.md` (s154). START.EXE is EXEPACK-packed Turbo Pascal (79,824-byte image),
 data segment DGROUP 0x0DE2 (DS:xxxx = image 0xDE20 + xxxx); GAME.OVR is a `TPOV` overlay of 278,528 bytes (survey-sotsb.md
-§7). Every table below is found through the code that reads it (`src/GoldBox.Data/Sotsb/SotsbProgram.cs`); every text
+section 7). Every table below is found through the code that reads it (`src/GoldBox.Data/Sotsb/SotsbProgram.cs`); every text
 through a code reference (`tools/scripts/sotsb_text_catalog.py`). Import: `SotsbProgramImport.Run` writes
 `text/en.json` and the rules files under the `sotsb-1.3` profile (`PorRulesProfiles.Sotsb13`). Tests:
-`SotsbProgramImportTests`, `SotsbSlotGainTests` (unicorn oracle, §4). Addresses: GAME.OVR file offsets as "OVR 0x…", overlay units as `tpov_NNNN:off` (Ghidra
+`SotsbProgramImportTests`, `SotsbSlotGainTests` (unicorn oracle, section 4). Addresses: GAME.OVR file offsets as "OVR 0x…", overlay units as `tpov_NNNN:off` (Ghidra
 project `~/snap/ghidra/common/sotsb13`).
 
 ## 1. Text catalogue
@@ -35,7 +35,7 @@ project `~/snap/ghidra/common/sotsb13`).
 
   **100 image keys** (86 of Curse's, 14 of SotSB's own). s156 adds 28 overlay keys of SotSB's own (the start menu's
   prompt, word and second quit question, Add's sources, the character gate's prompt and words, the title's 22 credit
-  lines: `sotsb-start-menu.md`), so 406 overlay keys and 42 own keys. With the item words (§3): `text/en.json` holds
+  lines: `sotsb-start-menu.md`), so 406 overlay keys and 42 own keys. With the item words (section 3): `text/en.json` holds
   506 catalogue strings + the words.
 - **The title screen** (s155): the main program (`root:008b`) uses six constants of START's code segment 0, each keyed
   by its reader (`mov di,imm / push cs / push di`; the script finds them by the code around them): the word ParamStr(1)
@@ -72,13 +72,13 @@ project `~/snap/ghidra/common/sotsb13`).
 | Table | DS | Found by | Decoded |
 |---|---|---|---|
 | Item name words | **0F0D** + 21·w, w = 1..125 | the one `mov dx,21 / … / add di,imm / push ds / push di` reader; 125 = the run of string[20]s before other data (the declared bound is not read `[?]`: names, display) | `text/en.json` `Item.WordN` (empty words left out) |
-| Random items | **0A28** | PoR's locator (`mov di,ax / shl di,1 / mov dl,[di+imm]`, two readers agree) | `rules/randomItems.json` with PoR's 19 entries: SotSB's maker reaches seven (rows 1..0x31, read s160, `sotsb-town.md` §3 "Random treasure"; the rest are other data, never read) (the generator at OVR 0x35242 indexes from a local starting at 0x29); differs from Curse's |
+| Random items | **0A28** | PoR's locator (`mov di,ax / shl di,1 / mov dl,[di+imm]`, two readers agree) | `rules/randomItems.json` with PoR's 19 entries: SotSB's maker reaches seven (rows 1..0x31, read s160, `sotsb-town.md` section 3 "Random treasure"; the rest are other data, never read) (the generator at OVR 0x35242 indexes from a local starting at 0x29); differs from Curse's |
 | Experience | **5064**, 0xBB per class | Curse's locator (`mov dx,stride / mul dx / … / cmp word [di+imm],0`, OVR 0x222E4, 0x2231D): stride read from the code | `rules/experience.json`, classes 0..6, levels 2..18 |
 | Race / class list | **4DFF**, race × 14 | readers `mov al,es:[di+6Bh] / cbw / mov dx,0Eh / mul dx / mov di,ax [/ add di,cx] / mov al,[di+imm]` (OVR 0x1E1B8, 0x1E23F, 0x1E330, 0x3CC16, 0x3CDF8) | `rules/creation.json`, **races 1..6 in SotSB's codes** (Elf, Half-Elf, Dwarf, Gnome, Halfling, Human; profile `CreationLastRace` 6); row 7 is not a race row (count 0x8A), row 0 other data. Each row is Curse's row of the same race, class ids and padding alike (SotSB 1..6 = Curse 2, 4, 1, 3, 5, 7: no Half-Orc row) |
 | AI steps | **032C** | readers `les di,es:[di+1A1h] / mov al,es:[di+15h] / xor ah,ah / mov dx,5 / mul dx / mov di,ax / add di,cx / mov al,[di+imm]` (OVR 0xD663, 0xDA93; PoR's index with a `mul` for PoR's shifts) | `rules/aiSteps.json`, rows 1..6 × attempts 1..5: PoR's and Curse's cell for cell |
 | Combat map (not the placement) | directions **1A90** (y at + 9), terrain **1A9E** (× 4), icon cells **1B12** (× 8, dx / dy), feature steps **03C0** (index 1..4; readers at 03BF / 03C3) | Curse's reader forms (`SotsbProgram.CombatMapTables`): directions `mov al,[imm] / xor ah,ah / mov di,ax / mov al,[di+imm]` (OVR 0xFC04, 0x1957F …, 4 readers each of x and y); terrain `… shl di,1 / shl di,1 / mov al,[di+imm]`, bytes 0..3 (8, 2, 1, 4 readers); icon cells `… mov cl,3 / shl di,cl / add di,dx / mov al,[di+imm]` (one reader each); feature steps `mov al,[bp-7] / … / mov al,[di+imm]` (OVR 0xECBF, 0xECD6, `tpov_0097:01fa`) | located, **not written**: `rules/combatMap.json` also needs the placement tables (another lane). Directions, feature steps and terrain entries 0..25 hold Curse's values; entries 26..28 are SotSB's own. The icon cells' base is terrain + 4·29, so icon size 0's row (never read) holds two more terrain-shaped entries, 29 and 30 (as Curse's 64 and 65, which Curse counts as terrain: 66); icon sizes 1..4 (bytes 8..39) are Curse's. The terrain count is 29 or 31 `[?]` (the program's bound is not read: the combat map, Part A of the G9 gate). **No wilderness class table**: no reader of Curse's DS:0354 form (`mov al,[VM $4CA1] / … / mov al,[di+imm]`), and DS:03C8 on is text |
 
-Experience rows: levels 0..18 as longints (76 bytes), then the slot gain tail (§4). The thief row runs to level 18,
+Experience rows: levels 0..18 as longints (76 bytes), then the slot gain tail (section 4). The thief row runs to level 18,
 the others end at level 15 with −1 after. Classes 0..6 only: the routines loop classes 0..6 (`tpov_0164:0366`,
 `:07f9`), and row 7's place holds other bytes (the saving throws start at DS:5592, inside it). Against Curse: every
 value Curse's table has (levels 2..12, not −1) agrees.
@@ -109,7 +109,7 @@ The unit `tpov_0164` (OVR 0x3BE4B) is Curse's `tpov_00fe`: `:0366` the stats (TH
   original bug (`original-bugs.md`): a human gets no race adjustment (`SotsbRecalc.ThiefSkills`); the program's row
   is read only with `FaithfulHumanThiefRow`, which the oracles (`SotsbRecalc` 900 cases, creation, training, class
   change) use.
-- The level-stats routine itself is ported (`SotsbRecalc.Class`, sotsb-save.md §2b, s155): it reads these tables
+- The level-stats routine itself is ported (`SotsbRecalc.Class`, sotsb-save.md section 2b, s155): it reads these tables
   from the program's DS, the rules files below carry the same values.
 - **Slot gains** (s155): as Curse's, the four tables are the bytes of the experience rows of classes 0, 3, 4, 5 that
   are not levels 2..18 longints: row + 76 = table + 15 (level 2's cell 1), and levels 2..18 × 7 spell levels = 119 bytes
@@ -145,6 +145,23 @@ or a minimum of the current class above 8 (DS:4F45 + 6·class) meets an ability 
 above 8 meets an ability of 16 or less; and the record's alignment must be one of the new class's DS:4FAB entries.
 Not carried in a rules file yet (SotSB's creation and class change are not ported).
 
+## 4c. Area names (s169)
+
+Neither the program nor the scripts hold a name per area (as in PoR and Curse). By Curse's rule (s87 / s119,
+`cotab-program-tables.md` section 6) the importer writes our own short names (`SotsbAreaNames`, at most 19
+characters) after GameBanshee's SotSB walkthrough and the section titles of the Clue Book (1990), each matched to a
+script by the script's text and by the scripts it comes from and leaves to (`ecl.py --vm sotsb list` / `dis`):
+3 Well of Knowledge (the demo: loads map 33 and 33's pieces, its text names the Well), 16 New Verdigris, 17 New
+Verdigris (the opening vision: no map, its one exit is 16; a new game's save row names it), 32 Old Verdigris Ruins
+(Clue Book P; the mine shaft, the bier, the amulet, the gate to the Well; leads to 16, 33, 34, 48, 80), 33 Well of
+Knowledge, 34 Black Circle HQ (C; its inner sanctum), 48 to 51 Mines (48 is the wheel lift's level menu; 49 and 50
+load no map and keep the lift's maps 48 / 49; 51 the lower levels and the temple level), 52 Temple of Tyr (D; the
+caretaker's temple, entered from 51), 64 Dungeon Levels 10-7 (O; entered from 51, the mines' bottom), 65 Dungeon
+Levels 6-3 (Q; between 64 and 66), 66 Dungeon Levels 2-1 (R; the top level, its door leads to 80), 68 Drider Base (S;
+from and to 64 only), 80 Western Crevasses (T; the kidnapped woman), 81 Frost Giant Village (U), 82 Eastern Crevasses
+(V; the castle gates), 96 Castle Entrance (W), 97 Castle Middle Level (X; between 96 and 98), 98 and 99 Dreadlord's
+Sanctum (Y; 99 is the end and keeps map 98). All 22 scripts are named.
+
 ## 5. Not located, and what was tried
 
 - **Turn undead: SotSB has none** (s155; a finding, not a gap): the combat menu's line (OVR 0xC0EC) has no Turn word,
@@ -155,18 +172,18 @@ Not carried in a rules file yet (SotSB's creation and class change are not porte
   (the six `× 10` readers index DS:4FAB, which is the alignments-by-class table, below). No `rules/turnUndead.json`; the
   `sotsb-1.3` profile does not ask for one.
 - Combat map placement (ring / quadrant / row bands): located s155 (`SotsbProgram.CombatMap`,
-  `CombatMapOffsets.Sotsb13`, Curse's offsets + 0x74; sotsb-party.md §4b "The combat map's offsets"), with the
-  tables of §3; `rules/combatMap.json` is written under `sotsb-1.3` (terrain count 31: entries 29 and 30 are icon size 0's row, read as terrain 0x1D / 0x1E).
+  `CombatMapOffsets.Sotsb13`, Curse's offsets + 0x74; sotsb-party.md section 4b "The combat map's offsets"), with the
+  tables of section 3; `rules/combatMap.json` is written under `sotsb-1.3` (terrain count 31: entries 29 and 30 are icon size 0's row, read as terrain 0x1D / 0x1E).
 - The 3D view: `sotsb-view3d.md` (s155: `rules/view.json`). The window frame, overland marker, camp menu and sound: not in this lane (CotabProgram's overland locator finds
   nothing in SotSB; the camp menu locator finds DS:03D7).
 
 ## Hand-off
 
-- SotSB's race codes differ from Curse's (§1, §3): every race-indexed table (race names, the race / class list, the
+- SotSB's race codes differ from Curse's (section 1, section 3): every race-indexed table (race names, the race / class list, the
   thief race table) is in SotSB's codes. Records and Create must use SotSB's numbering, not Curse's.
-- `rules/creation.json` is in SotSB's race codes (§3): a port of Create or the training hall reads it with record
+- `rules/creation.json` is in SotSB's race codes (section 3): a port of Create or the training hall reads it with record
   +0x6B as is. `CreationDocument.LastRace` (7) is Curse's; the profile's `CreationLastRace` gives each game's.
-- `rules/combatMap.json` for SotSB: join `SotsbProgram.CombatMapTables` (§3) with the placement offsets into a
+- `rules/combatMap.json` for SotSB: join `SotsbProgram.CombatMapTables` (section 3) with the placement offsets into a
   `CombatMapOffsets` for the profile (terrain count 31, settled s160: the arena's highest terrain is 0x1E, and entries 0x1D / 0x1E are the bytes the
   program reads there, icon size 0's row: cost 1 like the other cloud and body types; `Wild` null).
 - Lane A's importer calls `SotsbProgramImport.Run(game, im)` (game: the folder's `DaxGameDirectory`) after the records.

@@ -313,7 +313,10 @@ else
                 TextRequest.Refused = audio.CotabBeep; // the Amiga's key beep on a refused key (sound.md section 8.4)
             }
             else if (content.SotsbAmigaSound() is not null)
-                player.CotabAmigaCommand = audio.CotabCommand; // SotSB's Amiga words (sound.md section 10.1; its key beep not read)
+            {
+                player.CotabAmigaCommand = audio.CotabCommand; // SotSB's Amiga words (sound.md section 10.1)
+                TextRequest.Refused = audio.CotabBeep; // SotSB's key beep h0:3de30, Curse's routine (section 10.1)
+            }
             audio.Instant = settings.AnimationSpeedChoice == AnimationSpeed.Instant;
             runner.ServiceWhileWaiting = audio.Update;
         }
@@ -862,6 +865,7 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
         Sound = soundSetting,
         StartWord = player.ProgramWordSetting,
         Characters = () => CharactersFor(host),
+        MainMenu = () => BackToMainMenu(host),
     };
 IScreen CharactersFor(IScreenHost host) =>
     new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
@@ -1059,6 +1063,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
             OptionGroups = optionGroups,
             Sound = soundSetting,
             StartWord = player!.ProgramWordSetting,
+            MainMenu = () => BackToMainMenu(host),
         }
         : null,
     LoadSave = slot => LoadInto(slot, host),
@@ -1074,6 +1079,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     DebugMonitorOn = () => debug.On,
     OptionGroups = optionGroups,
     Sound = soundSetting,
+    MainMenu = () => BackToMainMenu(host),
     PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null, sotsbMenu?.Training)) : null,
     PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab, Sotsb: false } ck ? ck.Recalculate
         : gameKind == ClientGameKind.Sotsb ? player?.Game()?.Vm.SotsbStatRecalc ?? (_ => { }) : null), // SotSB: tpov_0151:2141, never PoR's weight word
@@ -1122,6 +1128,12 @@ void StartAgain(IReadOnlyList<string> again)
         Console.Error.WriteLine($"could not start again ({e.Message}): start the Client by hand");
     }
 }
+// The controls screen's MAIN MENU row in a game: the Client starts again with no game named (the main menu).
+void BackToMainMenu(IScreenHost host)
+{
+    RestartInto();
+    host.Quit();
+}
 IScreen MainMenu(IScreenHost host) => new MainMenuScreen(host, settings,
     play: id =>
     {
@@ -1135,9 +1147,25 @@ IScreen MainMenu(IScreenHost host) => new MainMenuScreen(host, settings,
     },
     options: () => new ControlsScreen(MainMenuScreen.Font, host)
     {
+        BackLabel = "BACK TO THE MENU",
         Options = optionGroups is { Count: > 0 } groups ? () => new OptionsScreen(MainMenuScreen.Font, host, groups) : null,
     },
-    problem: menuProblem);
+    problem: menuProblem,
+    // CONTINUE: the last game with its newest save (backlog step 17, s169).
+    resume: (id, save) =>
+    {
+        RestartInto("--game", settings.Games[id].Folder!, "--save", save);
+        host.Quit();
+    },
+    // Each game's title picture from the module this build imported (none when not imported), dimmed in a run of its own.
+    title: id => settings.Games.TryGetValue(id, out var entry)
+        ? MenuTitles.Load(entry, ClientSettings.ModuleCacheFolder, settings.ArtChoice) : null,
+    titleRun: rgb =>
+    {
+        int run = palette.Reserve("menu-title");
+        palette.SetRun(run, rgb);
+        return run;
+    });
 
 using var window = new GoldBoxGame(
     host =>
@@ -1244,6 +1272,8 @@ window.Hotkeys.Add((top, input) =>
 window.Input.AmigaAltKeys = settings.AmigaAltKeys;
 AmigaView.GridOffText = settings.AmigaGridOffText;
 window.Input.ToggleSound = soundSetting.ToggleMute;
+if (audio is not null) // does nothing but on a SotSB Amiga sound
+    window.Input.ToggleMusic = audio.SotsbToggleMusic; // SotSB Amiga's Ctrl-T h0:31e56 (sound.md section 10.1)
 if (player is not null)
     player.Quit = window.Exit;
 window.Run();

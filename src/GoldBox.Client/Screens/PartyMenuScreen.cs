@@ -50,6 +50,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// </summary>
     public bool Overlay { get; init; }
 
+    /// <summary>The controls screen's MAIN MENU row: the Client starts again at its main menu (backlog step 17); null: no row.</summary>
+    public Action? MainMenu { get; init; }
+
     /// <summary>The phase 6 QoL options, by group (the controls screen's OPTIONS row); null or empty: no such row.</summary>
     public IReadOnlyList<OptionGroup>? OptionGroups { get; init; }
     public Audio.SoundSetting? Sound { get; init; }
@@ -79,6 +82,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             {
                 Characters = Characters,
                 Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(font, host, groups) : null,
+                MainMenu = MainMenu,
             });
             return;
         }

@@ -15,7 +15,10 @@ namespace GoldBox.Client.Screens;
 /// ways), the start word (the word after START on the DOS command line, typed or picked on a <see cref="CharGrid"/>,
 /// when the screen is given a <see cref="WordSetting"/>), the sound, the OPTIONS row (the QoL options by group,
 /// <see cref="OptionsScreen"/>: GENERAL holds AFTER DEFEAT, ANIMATION and the other on/off settings), the key remap
-/// (<see cref="KeyRemapScreen"/>: any key gives another, on every screen), reset to defaults (the remap too), back, quit. Fully usable with keyboard, mouse or pad alone. The CONTROLS row's pad button is also the
+/// (<see cref="KeyRemapScreen"/>: any key gives another, on every screen), reset to defaults (the remap too), MAIN MENU
+/// (in a game, <see cref="MainMenu"/>: the Client starts again at its main menu, asked twice since progress since the
+/// last save is lost), back (BACK TO THE GAME, or <see cref="BackLabel"/>: BACK TO THE MENU when opened from the main
+/// menu), quit. Fully usable with keyboard, mouse or pad alone. The CONTROLS row's pad button is also the
 /// quick menu when held (<see cref="QuickMenuScreen"/>); its row says so while selected.
 /// </summary>
 public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? art = null, WordSetting? word = null,
@@ -74,11 +77,37 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         .. Characters is null ? Array.Empty<string>() : ["CHARACTER MANAGER"],
         .. PartyTools is null ? Array.Empty<string>() : ["PARTY TOOLS"],
         .. SaveGame is null ? Array.Empty<string>() : ["SAVE GAME"],
-        "KEY REMAP" + (KeyRemapCount is > 0 and var n ? $" ({n})" : ""), "RESET TO DEFAULTS", "BACK TO THE GAME", "QUIT",
+        "KEY REMAP" + (KeyRemapCount is > 0 and var n ? $" ({n})" : ""), "RESET TO DEFAULTS",
+        .. MainMenu is null ? Array.Empty<string>() : [MainMenuLabel],
+        BackLabel, "QUIT",
     ];
 
     /// <summary>The remaps in force, shown on the KEY REMAP row (set each Update / Draw from the bindings).</summary>
     private int KeyRemapCount;
+
+    /// <summary>The back row's words: BACK TO THE GAME, or BACK TO THE MENU when the main menu opened this screen.</summary>
+    public string BackLabel { get; init; } = "BACK TO THE GAME";
+
+    /// <summary>The MAIN MENU row's words.</summary>
+    public const string MainMenuLabel = "MAIN MENU";
+
+    /// <summary>The MAIN MENU row's explanation, and the warning its first choice shows (the second goes).</summary>
+    public const string MainMenuHelp = "START AGAIN AT THE MAIN MENU.", MainMenuWarning = "LOSE UNSAVED PROGRESS? CHOOSE AGAIN";
+
+    /// <summary>In a game: starts the Client again at its main menu (backlog step 17); null: no such row.</summary>
+    public Action? MainMenu { get; init; }
+
+    /// <summary>The MAIN MENU row was chosen once (its warning shows); a second choice goes.</summary>
+    private bool _mainMenuAsked;
+
+    /// <summary>The fixed rows: KEY REMAP, RESET TO DEFAULTS, MAIN MENU (in a game), back, QUIT.</summary>
+    private int FixedCount => MainMenu is null ? 4 : 5;
+
+    /// <summary>The note row's text (tests).</summary>
+    internal string Note => _note;
+
+    /// <summary>The selected row's label (tests).</summary>
+    internal string SelectedLabel => _selected < Rows.Length ? Rows[_selected].Label : Extra[_selected - Rows.Length];
 
     /// <summary>Opens the character manager (<see cref="CharactersScreen"/>); null: no such row.</summary>
     public Func<IScreen>? Characters { get; init; }
@@ -142,11 +171,11 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     private int Count => Rows.Length + Extra.Length;
 
     /// <summary>
-    /// The actions scroll in rows 3–16 (one row fewer for each setting row above KEY REMAP; keyboard and pad move the
-    /// window with the selection; the mouse clicks the MORE line below them to page). The extras stay on the rows down to
-    /// 21 (18–21 without art and toggles), so every device reaches them.
+    /// The actions scroll in rows 3–16 (one row fewer for each setting row above KEY REMAP and for MAIN MENU; keyboard and
+    /// pad move the window with the selection; the mouse clicks the MORE line below them to page). The extras stay on the
+    /// rows down to 21 (18–21 without art and toggles), so every device reaches them.
     /// </summary>
-    private int VisibleRows => 14 - FirstFixedExtra;
+    private int VisibleRows => 18 - FixedCount - FirstFixedExtra;
     private int MoreRow => FirstRow + VisibleRows;
     private int ExtraRow => MoreRow + 1;
 
@@ -222,8 +251,15 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             g.Hover(x, y);
             return;
         }
-        if (!_waiting && ItemAt(y) is { } i)
+        if (!_waiting && ItemAt(y) is { } i && i != _selected)
+        {
             _selected = i;
+            if (_mainMenuAsked)
+            {
+                _mainMenuAsked = false;
+                _note = "";
+            }
+        }
     }
 
     public void Update(ActionInput input)
@@ -258,10 +294,16 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             input.Swallow();
             return;
         }
+        int before = _selected;
         if (input.Pressed(GameAction.MenuUp))
             _selected = (_selected + Count - 1) % Count;
         if (input.Pressed(GameAction.MenuDown))
             _selected = (_selected + 1) % Count;
+        if (_selected != before && _mainMenuAsked)
+        {
+            _mainMenuAsked = false;
+            _note = "";
+        }
         KeepSelectionVisible();
         if (input.Pressed(GameAction.Cancel) || input.Pressed(GameAction.Controls))
         {
@@ -278,7 +320,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             && (input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.MenuLeft) || input.Pressed(GameAction.MenuRight)))
         {
             sound.Step(!input.Pressed(GameAction.MenuLeft));
-            _note = sound.Row + ".";
+            _note = ""; // the row names the choice; the two lines below explain it
             return;
         }
         if (_selected < Rows.Length && input.Pressed(GameAction.MenuRight))
@@ -357,7 +399,26 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             save();
             return;
         }
-        switch (_selected - Rows.Length - FirstFixedExtra)
+        int fixedRow = _selected - Rows.Length - FirstFixedExtra;
+        if (MainMenu is { } toMenu && fixedRow >= 2)
+        {
+            if (fixedRow == 2)
+            {
+                // Asked twice: the game is left as quitting leaves it, so the first choice warns.
+                if (!_mainMenuAsked)
+                {
+                    _mainMenuAsked = true;
+                    _note = MainMenuWarning;
+                    return;
+                }
+                _mainMenuAsked = false;
+                input.Swallow();
+                toMenu();
+                return;
+            }
+            fixedRow--;
+        }
+        switch (fixedRow)
         {
             case 0:
                 // The key remap (s105): every key, every screen (KeyRemapScreen).
@@ -436,8 +497,10 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         if (Scrolls)
             Chrome.Text(f, font, 2, MoreRow, $"MORE ({_top + 1}-{Math.Min(_top + VisibleRows, Rows.Length)} OF {Rows.Length})", Chrome.Grey);
 
+        bool soundRow = sound is not null && !_waiting && _selected - Rows.Length == SoundExtra;
         string help = _waiting
             ? $"PRESS {(_adding ? "ANOTHER" : "A")} KEY OR BUTTON: {Rows[_selected].Label}"
+            : soundRow ? sound!.Explanation.Item1
             : _selected < Rows.Length ? ActionHelp(input)
             : input.LastDevice switch
             {
@@ -447,7 +510,11 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
             };
         Chrome.Text(f, font, 2, 22, Fit(help, 37), Chrome.Grey);
         if (_note.Length > 0)
-            Chrome.Text(f, font, 2, 23, Fit(_note, 37), Chrome.Yellow);
+            Chrome.Text(f, font, 2, 23, Fit(_note, 37), _mainMenuAsked ? Chrome.LightRed : Chrome.Yellow);
+        else if (MainMenu is not null && _selected == Rows.Length + FirstFixedExtra + 2)
+            Chrome.Text(f, font, 2, 23, Fit(MainMenuHelp, 37), Chrome.Grey);
+        else if (soundRow)
+            Chrome.Text(f, font, 2, 23, Fit(sound!.Explanation.Item2, 37), Chrome.Grey);
         // The pad's Controls button held is the quick menu (user s77 decision 4, QuickMenuScreen): said on its row.
         else if (!_waiting && _selected < Rows.Length && Rows[_selected].Action == GameAction.Controls
                  && PromptLabels.For(b, GameAction.Controls, InputDevice.Gamepad) is { Length: > 0 } pad)

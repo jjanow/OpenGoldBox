@@ -8,7 +8,7 @@ using GoldBox.Data.Module.Sotsb;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// SotSB's title music (docs/re/sound.md §9.5) against its own driver: <c>tools/scripts/sotsb_music_oracle.py</c> runs
+/// SotSB's title music (docs/re/sound.md section 9.5) against its own driver: <c>tools/scripts/sotsb_music_oracle.py</c> runs
 /// <c>SOUND.DAX</c>'s driver under unicorn with its song (private fixture <c>sotsb/program-v1.30/title_music.json</c>).
 /// <see cref="SotsbMusicDriver"/>, on the data <see cref="SotsbSound.MusicFrom"/> reads, must write what the driver
 /// writes on the speaker and the Tandy, interrupt for interrupt, until the song ends.
@@ -21,11 +21,11 @@ public class SotsbMusicTests
         return SotsbSound.MusicFrom(dax.Block(1)!, dax.Block(2)!) ?? throw new InvalidOperationException("not read");
     });
 
-    private static JsonElement Fixture()
+    private static JsonElement Fixture(string file = "title_music.json")
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
-            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "sotsb", "program-v1.30", "title_music.json");
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "sotsb", "program-v1.30", file);
             if (File.Exists(p))
                 return JsonDocument.Parse(File.ReadAllText(p)).RootElement;
         }
@@ -46,7 +46,7 @@ public class SotsbMusicTests
     }
 
     // The probes of the driver's detection write to the other cards' ports; the output's own init writes these.
-    private static readonly HashSet<string> OutputPorts = ["40", "42", "43", "61", "c0"];
+    private static readonly HashSet<string> OutputPorts = ["40", "42", "43", "61", "c0", "388", "389"];
 
     private static string OutputOnly(string writes) =>
         string.Join(' ', writes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => OutputPorts.Contains(w.Split(':')[0])));
@@ -65,18 +65,27 @@ public class SotsbMusicTests
         var doc = MusicDocument.From(m).ToImage();
         Assert.Equal(m.SpeakerPitches, doc.SpeakerPitches);
         Assert.Equal(m.TandyPitches, doc.TandyPitches);
+        var a = m.AdLib!;
+        Assert.Equal(0x157, a.Fnums[0]);
+        Assert.Equal(0x28A, a.Fnums[11]);
+        Assert.Equal([1, 2, 3, 7, 8, 9, 13, 14, 15, 1, 2, 3, 7, 8, 9, 13, 17, 15], a.Slots.Select(b => (int)b));
+        Assert.Equal(0x15, a.Operators[17]);
+        Assert.False(a.Melodic);
+        Assert.Equal(a.Fnums, doc.AdLib!.Fnums);
+        Assert.Equal(a.Slots, doc.AdLib.Slots);
     }
 
     [SotsbTheory]
     [InlineData("psnd", SotsbMusicDevice.Speaker)]
     [InlineData("tsnd", SotsbMusicDevice.Tandy)]
+    [InlineData("adlib", SotsbMusicDevice.AdLib)]
     public void The_song_writes_what_sotsbs_driver_writes(string name, SotsbMusicDevice device)
     {
         var root = Fixture();
         int block = root.GetProperty("block").GetInt32();
         var run = root.GetProperty("runs").EnumerateArray().Single(r => r.GetProperty("device").GetString() == name);
         var log = new Log();
-        var d = new SotsbMusicDriver(Image.Value, device, log);
+        var d = new SotsbMusicDriver(Image.Value, device, log, partsAsOracle: true);
         d.Init();
         Assert.Equal(OutputOnly(run.GetProperty("init_writes").GetString()!), log.Take());
         d.Play(0);
@@ -95,17 +104,58 @@ public class SotsbMusicTests
         SoundDriverProgramTests.Check(name, ticks, run.GetProperty("hashes"), block);
     }
 
+    /// <summary>The AdLib output tick by tick against the full fixture (<c>title_music_full.json</c>), naming the first
+    /// interrupt that differs.</summary>
+    [SotsbFact]
+    public void The_adlib_writes_every_interrupt_as_the_driver_does()
+    {
+        var run = Fixture("title_music_full.json").GetProperty("runs").EnumerateArray()
+            .Single(r => r.GetProperty("device").GetString() == "adlib");
+        var log = new Log();
+        var d = new SotsbMusicDriver(Image.Value, SotsbMusicDevice.AdLib, log, partsAsOracle: true);
+        d.Init();
+        log.Take();
+        d.Play(0);
+        log.Take();
+        int i = 0;
+        foreach (var tick in run.GetProperty("ticks").EnumerateArray())
+        {
+            d.Interrupt();
+            Assert.Equal($"{i}: {tick.GetString()}", $"{i}: {log.Take()}");
+            i++;
+        }
+        Assert.False(d.Busy);
+    }
+
+    /// <summary>Played (the part reader's bug fixed), voice 2 takes GLBR part 2, not part 0 as under the oracle.</summary>
+    [SotsbFact]
+    public void The_adlib_instruments_are_their_own_parts_when_played()
+    {
+        var log = new Log();
+        var d = new SotsbMusicDriver(Image.Value, SotsbMusicDevice.AdLib, log);
+        d.Init();
+        d.Play(0);
+        log.Take();
+        d.Interrupt();
+        d.Interrupt();
+        var w = log.Take();
+        Assert.Contains("388:40 389:5b", w);  // voice 0: part 0's modulator level
+        Assert.Contains("388:42 389:c5", w);  // voice 2: part 2's
+        Assert.DoesNotContain("388:42 389:5b", w);
+    }
+
     /// <summary>Function 3 (the title's end) mid-song and after the song, as the driver writes it.</summary>
     [SotsbTheory]
     [InlineData("psnd", SotsbMusicDevice.Speaker)]
     [InlineData("tsnd", SotsbMusicDevice.Tandy)]
+    [InlineData("adlib", SotsbMusicDevice.AdLib)]
     public void Stopping_writes_what_sotsbs_driver_writes(string name, SotsbMusicDevice device)
     {
         var run = Fixture().GetProperty("runs").EnumerateArray().Single(r => r.GetProperty("device").GetString() == name);
         foreach (var stop in run.GetProperty("stops").EnumerateArray())
         {
             var log = new Log();
-            var d = new SotsbMusicDriver(Image.Value, device, log);
+            var d = new SotsbMusicDriver(Image.Value, device, log, partsAsOracle: true);
             d.Init();
             d.Play(0);
             for (int i = stop.GetProperty("after").GetInt32(); i > 0; i--)
@@ -120,6 +170,7 @@ public class SotsbMusicTests
     [SotsbTheory]
     [InlineData(SotsbMusicDevice.Speaker)]
     [InlineData(SotsbMusicDevice.Tandy)]
+    [InlineData(SotsbMusicDevice.AdLib)]
     public void The_player_renders_the_song_and_stops(SotsbMusicDevice device)
     {
         var p = new SotsbMusicPlayer(Image.Value, device);

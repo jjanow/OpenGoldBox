@@ -67,6 +67,17 @@ public sealed class AutomapSession
     /// <summary>The program keeps the area map where the party is (<see cref="AreaLoop.AreaMapKept"/>), or MAP EVERYWHERE is on.</summary>
     public bool AllowedHere(PorGame g) => _settings.AutomapEverywhere || g.Loop.AreaMapKept;
 
+    /// <summary>
+    /// The party's square on its stitched area's big map (docs/automap.md "Stitched areas"), or null: outside one, or
+    /// MAP EVERYWHERE and REVEAL MAP off (the program refuses its map there, so the automap shows none either).
+    /// </summary>
+    public (int Area, int X, int Y, int Facing)? StitchedHere(PorGame g) =>
+        ShowsStitched && ReferenceEquals(Tracker.Loop, g.Loop) ? Tracker.StitchedParty : null;
+
+    /// <summary>The stitched areas are shown only with MAP EVERYWHERE or REVEAL MAP (none of them allows the program's
+    /// map; decided s159).</summary>
+    public bool ShowsStitched => _settings.AutomapEverywhere || _settings.AutomapReveal;
+
     /// <summary>A recorded map is shown: it was seen where the area map is allowed, or MAP EVERYWHERE is on.</summary>
     public bool Shows(int id) => _settings.AutomapEverywhere || State.Map(id)?.AreaMapAllowed == true;
 
@@ -156,11 +167,20 @@ public sealed class AutomapSession
         if (!_settings.Automap || !_settings.AutomapPanel || _game is not { } g)
             return null;
         _panel.Clear(AutomapRender.Black);
-        if (!AllowedHere(g))
+        var stitched = StitchedHere(g);
+        if (stitched is null && !AllowedHere(g))
             TinyFont.Draw(_panel, 8, 8, "NO MAP HERE", AutomapRender.Grey);
         else if (OverlandSquare(g) is { } sq && g.Content.Overland() is { } om && overland is not null)
             AutomapRender.DrawOverland(_panel, 12, 28, 4, om, t => overland.Art.Tile(t)?.Pixels, g.Memory.Read, sq,
                 Environment.TickCount64 / 400 % 2 == 0);
+        else if (stitched is var (area, bx, by, bf))
+            State.Read(s =>
+            {
+                AutomapRender.DrawStitched(_panel, 4, 4, PanelCell, AreaMap.Size, AreaMap.Size,
+                    AutomapRender.WindowStart(bx, AreaMap.Size), AutomapRender.WindowStart(by, AreaMap.Size),
+                    s.Stitched(area), _settings.AutomapReveal, (bx, by, bf), null, Overlay);
+                return 0;
+            });
         else if (CurrentMap(g) is { } id && MapOf(g, id) is { } map)
         {
             var p = g.Memory.Position;
@@ -204,6 +224,47 @@ public sealed class AutomapSession
         for (int i = 0; i < lines.Count; i++)
             TinyFont.Draw(f, 202, 6 + i * 7, lines[i].Text, lines[i].Colour);
         return f;
+    }
+
+    /// <summary>
+    /// A stitched area's export: the box of every square shown (seen, or in a visited room with REVEAL MAP) in cells of
+    /// 8 pixels, the party's arrow when it is there, and the title and notes below.
+    /// </summary>
+    public static IndexedFrame ExportStitchedFrame(int area, AutomapStitchedRecord record, bool reveal, (int X, int Y, int Facing)? party,
+        AutomapOverlay overlay)
+    {
+        const int cell = 8, n = AutomapStitchedRecord.Size;
+        int x0 = n, y0 = n, x1 = -1, y1 = -1;
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (record.Seen(x, y) || reveal && record.InRoom(x, y))
+                    (x0, y0, x1, y1) = (Math.Min(x0, x), Math.Min(y0, y), Math.Max(x1, x), Math.Max(y1, y));
+        if (x1 < 0)
+            (x0, y0, x1, y1) = (0, 0, 0, 0);
+        int w = x1 - x0 + 1, h = y1 - y0 + 1;
+        var lines = new List<(string Text, byte Colour)> { ($"{AutomapTracker.AreaName(area)}  SQUARES {x0},{y0} TO {x1},{y1}", AutomapRender.White) };
+        foreach (var (x, y, note) in record.Notes)
+            lines.Add(($"{(note.Id.Length > 0 ? note.Id : "*")} {x},{y} {note.Text}", AutomapRender.LightMagenta));
+        int width = Math.Max(320, 8 + w * cell), height = 8 + h * cell + 6 + lines.Count * 7 + 4;
+        var f = new IndexedFrame(width, height);
+        AutomapRender.DrawStitched(f, 4, 4, cell, w, h, x0, y0, record, reveal, party, null, overlay);
+        for (int i = 0; i < lines.Count; i++)
+            TinyFont.Draw(f, 4, 8 + h * cell + 4 + i * 7, lines[i].Text, lines[i].Colour);
+        return f;
+    }
+
+    /// <summary>Writes stitched area <paramref name="area"/> as a PNG into <see cref="ExportFolder"/>; the file's path.</summary>
+    public string ExportStitched(PorGame g, int area)
+    {
+        var here = StitchedHere(g);
+        (int, int, int)? party = here is var (a, x, y, f) && a == area ? (x, y, f) : null;
+        var frame = State.Read(s => s.Stitched(area) is { } r ? ExportStitchedFrame(area, r, _settings.AutomapReveal, party, Overlay) : null)
+            ?? throw new IOException($"area {area} not recorded");
+        Directory.CreateDirectory(ExportFolder);
+        var path = Path.Combine(ExportFolder, string.Create(CultureInfo.InvariantCulture,
+            $"area-{area:D2}-{DateTime.Now:yyyyMMdd-HHmmss}.png"));
+        File.WriteAllBytes(path, GoldBox.Data.Module.IndexedPng.Encode(frame.Width, frame.Height, frame.Pixels, GoldBox.Data.Module.IndexedPng.EgaPalette));
+        return path;
     }
 
     /// <summary>Writes map <paramref name="id"/> as a PNG into <see cref="ExportFolder"/>; the file's path.</summary>

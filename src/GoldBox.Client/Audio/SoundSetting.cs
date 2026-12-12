@@ -7,10 +7,16 @@ public enum ClientSoundDevice
     Tandy,
     /// <summary>
     /// The early Tandy 1000 / PCjr's SN76496 (setting word <c>"tandy-early"</c>, user s42): its noise differs, so misses
-    /// become a 237 Hz buzz and steps are near silent (docs/re/sound.md §3 "SN76496").
+    /// become a 237 Hz buzz and steps are near silent (docs/re/sound.md section 3 "SN76496").
     /// </summary>
     TandyEarly,
     Amiga,
+    /// <summary>
+    /// The AdLib (setting word <c>"adlib"</c>, s169): Secret of the Silver Blades' title music on its OPL2, as the
+    /// original's music driver picks it when an AdLib is present; the effects on the PC speaker, as SotSB's AdLib mode
+    /// sends them (docs/re/sound.md section 9.1). The other games have no AdLib sound: their effects on the speaker.
+    /// </summary>
+    AdLib,
 }
 
 /// <summary>The configured sound device and the session-only mute used by Ctrl-S.</summary>
@@ -33,8 +39,27 @@ public sealed class SoundSetting(ClientSettings settings, Action<ClientSoundDevi
                     ClientSoundDevice.Tandy => "TANDY",
                     ClientSoundDevice.TandyEarly => "TANDY (EARLY)",
                     ClientSoundDevice.Amiga => AmigaAvailable ? "AMIGA" : "PC SPEAKER (AMIGA UNAVAILABLE)",
+                    ClientSoundDevice.AdLib => "ADLIB",
                     _ => "OFF",
                 });
+        }
+    }
+
+    /// <summary>Two lines (37 characters each) explaining the shown choice (the controls screen, s86).</summary>
+    public (string, string) Explanation
+    {
+        get
+        {
+            lock (_lock)
+                return (_muted ? null : _configured) switch
+                {
+                    ClientSoundDevice.Speaker => ("EFFECTS AND MUSIC ON THE PC SPEAKER,", "THE ORIGINAL GAMES' USUAL CHOICE."),
+                    ClientSoundDevice.AdLib => ("SILVER BLADES' TITLE MUSIC ON THE", "ADLIB, EFFECTS ON THE PC SPEAKER."),
+                    ClientSoundDevice.Tandy => ("THE TANDY 1000 EX/HX/TX'S SOUND", "(ITS NCR 8496 CHIP)."),
+                    ClientSoundDevice.TandyEarly => ("THE EARLY TANDY 1000 / PCJR'S SOUND", "(SN76496: ITS NOISE DIFFERS)."),
+                    ClientSoundDevice.Amiga => ("THE AMIGA VERSION'S SAMPLED SOUND", "AND MUSIC, FROM ITS OWN FILES."),
+                    _ => ("NO SOUND. CTRL-S MUTES OR RESTORES", "THE SOUND FOR THIS SESSION ONLY."),
+                };
         }
     }
 
@@ -49,8 +74,9 @@ public sealed class SoundSetting(ClientSettings settings, Action<ClientSoundDevi
                 (null, true) or (ClientSoundDevice.Tandy, false) => ClientSoundDevice.Speaker,
                 (ClientSoundDevice.Speaker, true) or (ClientSoundDevice.TandyEarly, false) => ClientSoundDevice.Tandy,
                 (ClientSoundDevice.Tandy, true) or (ClientSoundDevice.Amiga, false) => ClientSoundDevice.TandyEarly,
-                (ClientSoundDevice.TandyEarly, true) or (null, false) when AmigaAvailable => ClientSoundDevice.Amiga,
-                (null, false) => ClientSoundDevice.TandyEarly,
+                (ClientSoundDevice.TandyEarly, true) or (ClientSoundDevice.AdLib, false) when AmigaAvailable => ClientSoundDevice.Amiga,
+                (ClientSoundDevice.TandyEarly, true) or (ClientSoundDevice.Amiga, true) or (null, false) => ClientSoundDevice.AdLib,
+                (ClientSoundDevice.AdLib, false) => ClientSoundDevice.TandyEarly,
                 _ => null,
             };
             _muted = false;

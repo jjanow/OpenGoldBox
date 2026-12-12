@@ -5,7 +5,7 @@ Status: **read and ported**; the layout completed s154 from the Curse import (st
 v1.30 `GAME.OVR` file offset, `tpov_NNNN:oooo` the project's unit address (`bin/sotsbaddr` converts), "DS:NNNN" the
 data segment (paragraph 0x0DE2). Ghidra lists a routine's parameters in the reverse of Turbo Pascal's push order;
 the calls below give them in Ghidra's order. Anything undecoded is `[?]`. The survey is `survey-sotsb.md`; Curse's
-twins are in `cotab-ecl.md` §5a and §7.
+twins are in `cotab-ecl.md` section 5a and section 7.
 
 ## 1. The record layout
 
@@ -83,10 +83,10 @@ a displacement; the import's reads of the Curse record at the same numbers set a
 - 0x15D and 0x15E are **creature-type flag bytes** read by effect handlers: `tpov_00a4:0394` (effect 4) the current
   character's 0x15D bit 0 → attack − 7; `tpov_00a4:03d6` (effect 7) the other creature's 0x15E bit 2 → attack + 1;
   0x15D bit 7 (`:0a38`), bit 2 (`:159e`), bit 5 (`:15c3`), & 0x45 (`:2284`); 0x15E bit 2 also `:24be`, bit 3 the
-  cloud squares `tpov_0145:0cdf`; more reads in `tpov_0113` (§6). Not placed as `CreatureTypeFlags` (Curse's one
+  cloud squares `tpov_0145:0cdf`; more reads in `tpov_0113` (section 6). Not placed as `CreatureTypeFlags` (Curse's one
   byte's bits differ): the SotSB handlers read them raw (`EffectHandlers.SotsbTypeFlags`). **0x15F**: no routine
   reads or writes it by any segment (s156 scan): unused, kept only by the record's load and save.
-- 0x1A5 is the **magic resistance** (percent): read by `tpov_0145:01e1` (§6, ported s156); no instruction writes it,
+- 0x1A5 is the **magic resistance** (percent): read by `tpov_0145:01e1` (section 6, ported s156); no instruction writes it,
   so only the record loads set it (`MON1CHA` blocks).
 - **0xF2**: the base of the thief-skill rows: `tpov_0164:0ac6` writes 0xF2 + i, i = 1..8 (= `ThiefSkills` 0xF3–0xFA;
   DS:4CAD by class, DS:4D3D by race, DS:4D48 by Dexterity for i < 6) and ECL reads 0xF2 + index (`tpov_007d:089b`,
@@ -158,14 +158,14 @@ fixture `tests/fixtures-private/sotsb/program-v1.30/party.json`; `SotsbPartyProg
     (as Curse).
   - Effects: the class-12 trigger list is SotSB's (8, 9, 0x0A, 0x0D, 0x11, 0x14, 0x21, 0x24, 0x2D, 0x2E, 0x31, 0x32,
     0x36, 0x3D, 0x4E, 0x5E, through `tpov_0145:0287`); **class 16 has no case**, so the to-hit runs no effect. The
-    class-12 handlers are ported (§6).
+    class-12 handlers are ported (section 6).
   - The hit `tpov_007d:210d`: nothing for status 6 **or 7**; the text ("dies" when HP + 10 < the damage, a word);
     `tpov_0151:2953`: PoR's status rule (over ≥ 10, or HP left 0 with status 1 → 6; over > 0 → 5; HP left 0 → 4;
     a status outside {0, 1} (the set at `tpov_0151:2933`) takes the creature out of play with HP 0), plus in combat
     (DS:67E7 = 5) the combat record's bytes (not modelled and not play: no script runs inside a fight).
   - End: DS:67F5 = 1 when no member has 0x1A7 set, else 0. When set, the window clears, the party's death
     text (2, 2) and a 3,000 ms wait; always the press-enter line; the current character restored. DS:67F5 is SotSB's
-    **leave-area flag** (§4): the engine sets `EclVm.LeaveArea`.
+    **leave-area flag** (section 4): the engine sets `EclVm.LeaveArea`.
 - **SPELL** (`:32ba`, OVR 0x3EC5): members in order until a match: i = **0**..0x4A compares 0x1E + i (the 75 slots);
   the member index counts the members passed without a match; no match (an empty list too) gives 0xFF. Both
   destinations are real (`tpov_007d:06b4`, the raw fields). Then a debug line `tpov_019a:0939`, shown only while
@@ -178,8 +178,8 @@ v1 → `tpov_00f8:25c3`: with the word $7F3E < 8, a 0x1B7-byte record from the l
 0x3F-byte items, each link zeroed; a missing `CHA` block shows a message and halts), 0x12B = v1; with the demo flag
 DS:67E9 the ids 0x32 / 0x33 / 0x34 load the combat icons of 0x4D / 0x4C / 0x42 (display only); `tpov_00f8:2676`:
 0x155 = 0xFF, appended at the tail, current, the lowest slot 0..7 no listed member uses, $7F3E + 1, and
-`tpov_0164:0366` when 0xFF ≥ 0x80 (the class recalculation, sotsb-save.md §2b). Then v2: the current record's 0xFF =
-(v2 div 2) OR 0x80, `tpov_0151:2141` (the stat recalculation, §2b) and the party list redraw `tpov_0151:07c4`. No
+`tpov_0164:0366` when 0xFF ≥ 0x80 (the class recalculation, sotsb-save.md section 2b). Then v2: the current record's 0xFF =
+(v2 div 2) OR 0x80, `tpov_0151:2141` (the stat recalculation, section 2b) and the party list redraw `tpov_0151:07c4`. No
 hostile byte write. The engine runs Curse's ADDNPC code (`DoAddNpcCotab`) for both: the same steps; the two
 recalculations are `EclVm.SotsbClassRecalc` / `SotsbStatRecalc`, set from a game folder's program
 (`SotsbRecalc.Attach`, s155). The host loads with SotSB's loader since s156 (`SotsbNpcLoader`, `EncounterHost.MonsterLoader`: LOADMON and ADDNPC;
@@ -193,11 +193,11 @@ $7F3E ≥ 8 `:25c3` adds nothing and ADDNPC still writes the morale into, and re
 engine takes the same order through the hooks `EclVm.SotsbClassRecalc` / `SotsbStatRecalc`
 (`SotsbVmTests.Addnpc_runs_the_class_recalc_in_the_join_then_the_stat_recalc_after_the_morale`). The icon call
 `tpov_0195:01cf(slot, id, "CPIC")` (with the demo remap 0x32 / 0x33 / 0x34 → 0x4D / 0x4C / 0x42) is
-`IEclHost.LoadNpcIcon` (`EclVm` ADDNPC); checked on DOSBox-X s157 (lane C, §9 "The demo's NPC icons").
+`IEclHost.LoadNpcIcon` (`EclVm` ADDNPC); checked on DOSBox-X s157 (lane C, section 9 "The demo's NPC icons").
 
 ## 4. The area loop (`tpov_0050:3db9`, OVR 0x49C4) and the script switch (`:3c5c`, OVR 0x4867)
 
-Read whole: **Curse's area loop** (`cotab-ecl.md` §7) with SotSB's cells and three changes.
+Read whole: **Curse's area loop** (`cotab-ecl.md` section 7) with SotSB's cells and three changes.
 
 - Entry: **DS:67F5 = `tpov_0050:3d56`**: 1 when the demo flag DS:67E9 is clear and no member has 0x1A7 set (an empty
   list too), else 0. DS:67E7 (game mode) = 4, then 3 when $4BE6 = 0.
@@ -264,13 +264,13 @@ Read whole: **Curse's area loop** (`cotab-ecl.md` §7) with SotSB's cells and th
 Engine: `EclProfiles.Sotsb13.AreaLoop` (the rules above), `EclVm.RunAreaEntry`, the command loop of `EclVm.AreaLoop.cs`
 and `GameClock` with the profile's year limit and wrap.
 
-The step's door routines and the face test are Curse's on SotSB's cells, and the camp menu is read (§7, s155).
-The effect timeout `tpov_010c:0000` was read s157 (above, and `sotsb-spells.md` §15).
+The step's door routines and the face test are Curse's on SotSB's cells, and the camp menu is read (section 7, s155).
+The effect timeout `tpov_010c:0000` was read s157 (above, and `sotsb-spells.md` section 15).
 
 ### 4a. The view redraw (`tpov_0174:0034`) and the command read (`tpov_00d6:08c3`), read s127
 
 Both decompiled whole (project `sotsb13`); Curse's counterparts are `tpov_010d:00ba` and `tpov_0099:08df`
-(`cotab-ecl.md` §7). Cells: globals DS:67C6 (word offset 2 × (cell − $4B00)), view DS:67CA.
+(`cotab-ecl.md` section 7). Cells: globals DS:67C6 (word offset 2 × (cell − $4B00)), view DS:67CA.
 
 **The redraw `tpov_0174:0034`** (called by the loop's entry redraw after `tpov_0151:3031`, the Look pass, each
 pass after the step, and the switch):
@@ -307,7 +307,7 @@ Against Curse's:
 **The command read `tpov_00d6:08c3`**: $7EC9 (view 0x592) = 0; the loop below only with DS:67E7 = 4, where the key
 byte and the done flag start at 0; then, as Curse's `:0b35`, the text window (1, 17)–(38, 22) is cleared when
 DS:A4CA = 0 (`root:1ee9`) and DS:A4CA = 1; the key byte is returned. Outside mode 4 the byte is the uninitialised
-local, as in Curse (taken as not E: `cotab-ecl.md` §7; `EclAreaLoopRules.CommandLineGameMode` = 4, set s127).
+local, as in Curse (taken as not E: `cotab-ecl.md` section 7; `EclAreaLoopRules.CommandLineGameMode` = 4, set s127).
 
 The loop has **two menus**, switched by DS:A4D4 (cleared by the area loop before its first read):
 
@@ -351,9 +351,9 @@ reproduces it (0x3C has no row in the profile); no SotSB script uses either.
 ## Open `[?]`
 
 - The party, fight, camp and effect items of this list were sorted at the G9 gate (s160, `sotsb-g9-gate.md` Part A):
-  each settled, or not play with its reason. Left as names only: 0xF2's monster flag and 0x15D / 0x15E's bits (their
-  readers are ported by their bytes).
-- §4a: $4C38 (the redraw's second 3D test), A's string test against DS:A5E6, the
+  each settled, or not play with its reason. Left as names only: 0xF2's monster flag. 0x15D / 0x15E's bits are named
+  since s169 by the creatures carrying them and the Rule Book (`info-panels.md`, the SotSB effect labels).
+- section 4a: $4C38 (the redraw's second 3D test), A's string test against DS:A5E6, the
   backdrop routine `tpov_0174:0000`; the two-menu command line is not built.
 
 ## 4b. The round start and the surprise cell (read s131, lane D)
@@ -368,13 +368,13 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
   case 0x33E reads +0x67C (= $7F3E), both consistent with the profile's `CharacterView = 0x7C00`.
 - **Who clears it**: the fight loop `tpov_0089:011d` stores 0 there once every creature's round start has run
   (before `tpov_0089:0741`).
-- **Who sets it**: scripts with SAVE (SURPRISE writes the lost constant $02CB, §survey-sotsb 10.4). SAVE 1 or 2 -> $7ECB
+- **Who sets it**: scripts with SAVE (SURPRISE writes the lost constant $02CB, section survey-sotsb 10.4). SAVE 1 or 2 -> $7ECB
   stands in ECL1 blocks 16 and 32, ECL2 64 and 68, ECL3 80, 97, 98 (and more; SAVE 0 in ECL2 49, 50, 52, ECL3 80, 81,
   82). The engine needs no SotSB-specific cell: `FightRules.SurpriseCell` through `EncounterHost.ReadCell` /
   `WriteCell` already lands on $7ECB for the 0x7C00 profile (test
   `SotsbVmTests.A_script_store_to_7ECB_is_the_surprise_cell_the_round_start_reads_and_the_loop_clears`).
 - **Fields and initiative (s132, lane E)**: `CreatureLayout.Sotsb` now has the fight fields the round start, the damage
-  `tpov_00c9:014c` and the attacks `:11dd` read (§1). The initiative step is `FightRules.Initiative` (split out of
+  `tpov_00c9:014c` and the attacks `:11dd` read (section 1). The initiative step is `FightRules.Initiative` (split out of
   `BeginRound`, the same code in all three games). Checked against the program: `tools/scripts/sotsb_round_oracle.py`
   runs `tpov_00c9:0000` whole under unicorn (`por_emu.Emu` on SotSB's START.EXE / GAME.OVR, RandSeed DS:599C) on 400
   made-up records with no items and no effects (the effect trigger `tpov_0145:0466` and the square scan
@@ -409,7 +409,7 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     The steps write record 0x1B6 and run in byte arithmetic. Order of the effects: 0x27 ×2 (Haste), 0x2A ÷2 (Slow), 0x4A ×2
     (a movement effect; the spell names change nothing in the formula). `:25ea`'s other callers (`tpov_007d:2056`, `tpov_0090:12ac`, `tpov_00c9:0d3b`, `:2ae2`,
     `tpov_0100:078e`) are not ported: SotSB's moves and AI come with the G6 fight; `tpov_0151:2141` (the stat
-    recalculation, 0x1B6 = the return / 2) is (sotsb-save.md §2b).
+    recalculation, 0x1B6 = the return / 2) is (sotsb-save.md section 2b).
 - **The square scan** `tpov_018b:0c80` (OVR 0x42450; read and ported s154, lane F): Curse's probe `tpov_0121:0d04`
   (cotab-fight.md "The probe", `CombatMap.ProbeCotab`) with SotSB's square types; in the engine
   `CombatMap.ScanSotsb(c, dir, ref slot, ref terrain, ref stinking, ref cloudkill)` and, for the round start,
@@ -494,7 +494,7 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     outdoor arena builder `tpov_0097:0939` is empty (Curse's `tpov_005d:0991`–`:0e4a` are not in SotSB; the unit holds
     18 routines to Curse's 25). `tpov_0097:094b` picks the 3D builder `:0875` (Curse's `:08cd` with its DS cells moved)
     when the area word 0x1CC ($4BE6) is set, else the empty one: an outdoor SotSB fight builds no arena; the engine
-    then leaves the arena as reset (unreachable: no outdoor fight, §4c; the program keeps what GetMem gave, header bytes
+    then leaves the arena as reset (unreachable: no outdoor fight, section 4c; the program keeps what GetMem gave, header bytes
     4–6 set); the placement then
     runs on that arena as it is (not exercised).
   - The dungeon arena's square features `tpov_0097:0084` are Curse's `tpov_005d:00d3` (code generation only): on a
@@ -508,7 +508,7 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     hold in a fight (Curse sets 5 first: FightPlacement's note). The fight start `tpov_0097:10dc` (Curse's `:17fe`) is
     longer: a slot limit 0x48 (Curse 0xFF) and a count of the monster side over the list DS:7D3C (+0x1A8, link +0x19D);
     both, and `:1564` (Curse's `:1c3b`, 78 bytes longer), were read whole s156 and run under
-    `sotsb_fightstart_oracle.py` (§4c).
+    `sotsb_fightstart_oracle.py` (section 4c).
   - `rules/combatMap.json` is now decoded under `sotsb-1.3` (`PorRulesProfiles.Sotsb13.CombatMap`); tests
     `SotsbProgramImportTests.The_combat_map_tables_sit_where_their_readers_say` and
     `The_placement_tables_are_Curses_moved_by_0x74`.
@@ -547,11 +547,11 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
     param level + 16 × number (`tpov_0145:1235`), the node's +0x11 = 1 and the square typed 0x1A when its terrain is
     not 0 and its cost not 0xFF, the terrain kept (+8) from the square, or from another clouded node of the list on
     the same square (`:5e1b`–`:5e40`; read s157 with `:5f5d`–`:5fcd`, which copies every earlier node's +8, an
-    original bug fixed: `sotsb-spells.md` §11, run under the cast oracle's blast kinds). The handler of 0x64 `tpov_00a4:30b1` (in a
+    original bug fixed: `sotsb-spells.md` section 11, run under the cast oracle's blast kinds). The handler of 0x64 `tpov_00a4:30b1` (in a
     fight, on removal) gives the square back (as above, the same caster-status test), redraws, then blasts: the
     creatures within 3 squares of it (`tpov_0186:08d1`, radius 3), a four-frame picture, and each one in the list takes level +
     level d6 (`tpov_0145:1211`) with a saving throw `tpov_0145:1137` (type 4) through `tpov_0145:1d84`. So Dispel Magic on the bead's
-    square (0x1A) sets it off. Both ported s156 (`sotsb-spells.md` §10–11).
+    square (0x1A) sets it off. Both ported s156 (`sotsb-spells.md` section 10–11).
 - **Turn order (read s155, lane F)**: SotSB's fight loop `tpov_0089:011d` does not pick turns as Curse's
   (`tpov_0057:0100`, weighted 1d100 draws per pick). After the round starts (`tpov_00c9:0000` per creature in list
   order, DS:7D3C, link +0x19D) and the surprise cell cleared, `tpov_0089:0741` clears 72 slots (DS:8E2A − 4 + 4k) and
@@ -794,18 +794,18 @@ Read with retrore on `sotsb13`; the structure equals Curse's `tpov_008d:0000` / 
   where SotSB's were not read): `Fight.Round` runs the round start through
   `BeginRoundSotsb(…, CombatMap)` (the square scan on the fight's map), clears $7ECB, builds the turn order and runs
   `Fight.Turn` per creature in it (`:089e`, read and run under the `--turn` oracle), then the end of round (`:0f61`, the `--endround` oracle).
-  The cloud spells use SotSB's types (above), the missile its own cue table (sound.md §9). `SotsbFight.Kit`
+  The cloud spells use SotSB's types (above), the missile its own cue table (sound.md section 9). `SotsbFight.Kit`
   (GoldBox.Data) builds the kit from the rules files under `sotsb-1.3` (spells, combat map and AI steps) as Curse's, with no
-  turn-undead table (SotSB has no turning, sotsb-program-tables.md §5); null without `rules/aiSteps.json`;
+  turn-undead table (SotSB has no turning, sotsb-program-tables.md section 5); null without `rules/aiSteps.json`;
   `SotsbGameDirectory.RulesTables` decodes them from the folder. Since s156 `PorFight.Kit` gives hosts this kit,
-  with SotSB's stat recalculation (§4c). Test
+  with SotSB's stat recalculation (section 4c). Test
   `SotsbSaveGameTests.A_fight_runs_on_the_sotsb_kit` builds the fight from save A on the kit (recalculation stubbed):
   fight start, 3D arena and placement on SotSB's tables, the round start with the scan, the turn order (no turns).
   `PorFight.DungeonArena` / `Area` read the view flag for SotSB as for Curse; `PorGame` keeps Curse's outside-fight
   hooks off for a SotSB kit. The terrain check at the end of round and after a move goes to `TerrainSotsb` when
   `EffectHandlers.Sotsb`; a cloud's end redraws every cloud of the three lists with SotSB's types and puts back the
   body's own type (above). Since s156 the turn loop, the turn, the end of round, the probe's callers (step test, Move's
-  look, placement, move back), the body types, the fight start (§4c), the free attacks, guards and flee, and Dispel Magic's square test are SotSB's (above). Then still Curse's:
+  look, placement, move back), the body types, the fight start (section 4c), the free attacks, guards and flee, and Dispel Magic's square test are SotSB's (above). Then still Curse's:
   the AI, the menu (with the spell completion of a casting creature), the item handler, the effect handlers outside
   class 12; all since ported as SotSB's own (s156 second pass: `MonsterAi.Sotsb`, `FightMenu.Sotsb`,
   `SotsbItemHandler`, `EffectHandlers.Sotsb*`; s157 sweep). A module imported before s155 has no `rules/combatMap.json` under `sotsb-1.3`: re-import.
@@ -918,7 +918,7 @@ VM sets it for `EclHandlerSet.Sotsb` and wires `EclPartyRules.SotsbEffectTrigger
   Curse's). DAMAGE (`tpov_0050`, `tpov_007d`) writes none of 87D3–87D9: outside a fight its class-12 run sees what the
   last fight or cast left there; the engine runs it on cleared cells (`EffectHandlers.EclTrigger`): an original bug
   fixed (`original-bugs.md`, s160).
-- **The class-12 routines test "removed" first** and do nothing for a removal (PoR's do not test it); other routines act on a removal (effect 0x6E's, §1).
+- **The class-12 routines test "removed" first** and do nothing for a removal (PoR's do not test it); other routines act on a removal (effect 0x6E's, section 1).
 
 **Ported: the class-12 handlers** (the saving throw's, which DAMAGE runs), matched on 960 direct calls (60 per id:
 random cells, carrier, current character and record): 8 / 0x2D `:0413` and 9 / 0x2E `:0450` (PoR's 8 / 9), 0x0A
@@ -947,8 +947,8 @@ Core's events): **Charm 0x0B** `:04b8` (PoR's 11; its removal also clears the au
 the team count `tpov_0151:2b1c` trapped; half its cases a removal), **Silence 0x15** `:06f5` (PoR's 21,
 `EffectEvent.Silenced`), **Haste 0x27** `:1002` (PoR's 39: the age word 0x6E + 1, `EffectEvent.Ages`, and DS:7D44
 := 1, its reader the fight end's ageing test `tpov_0089:0387`, since ported as `SotsbAging`; `EffectHandlers.SotsbCell7D44`). 2,280 cases in all. SotSB's **0x3C zeroes** the damage of a weapon below +3 where Curse's halves
-it. **0x5A never fires on v1.30's data**: no ITEMS entry has byte 7 bit 7 (half the oracle's 0x5A cases set it for
-the call). The spell table for 0x39 / 0x3F and the casting level comes from the kit (`FightKit.SotsbSpellBytes`,
+it. 0x5A's test (ITEMS byte 7 bit 7): half the oracle's 0x5A cases set it for the call; the s156 note that no v1.30
+ITEMS entry has it was wrong (s169: 17 of the 128 types hold 0x80 in byte 7, `info-panels.md`). The spell table for 0x39 / 0x3F and the casting level comes from the kit (`FightKit.SotsbSpellBytes`,
 `SotsbFight.Kit`).
 
 **Ported s156 (second part): 36 handlers with call-outs** (`EffectHandlers.SotsbCallouts.cs`): every routine they
@@ -974,12 +974,12 @@ each routine pushes (`mov di,imm / push cs|ds / push di`): Curse's key where Sot
 SotSB's own `EffectMsg.Sotsb*` (`SotsbTextCatalog`, `sotsb_text_catalog.py`); a line built from two strings ("is "
 DS:1B4D or "gains " DS:204D, then the word) is the two keys joined by `+`, which the Client's `CombatText.Effect` draws
 one after the other. The engine's side: the foe search is wired (below); the target pick is wired in a fight since
-s156 (§4b "The target pick"; outside a fight a diagnostic): DS:8A8E is `tpov_00c9:1fa1` in a fight (the fight loop `tpov_0089:011d` stores 0x00C9:0x006B, the stub of `:1fa1`) and
+s156 (section 4b "The target pick"; outside a fight a diagnostic): DS:8A8E is `tpov_00c9:1fa1` in a fight (the fight loop `tpov_0089:011d` stores 0x00C9:0x006B, the stub of `:1fa1`) and
 `tpov_0113:1253` outside (the spell-table builder): `:1fa1` is the AI's spell pick (PoR's 0x148BE in shape: target mode
 DS:44A3 + 16·spell AND 0x0F: 0 the caster; 5 a Sleep-like budget, 1d(4)·2 or for spell 0x4F the casting level, against
 the targets' levels 0xE7 / 0xEE; 8..0x0E the area around the aim; 0x0F the remembered target or the area; else (mode
-AND 3) + 1 picks, the caster refused for spells 0x17, 0x31, 0x5E), its aim `tpov_00c9:1d7c` (§4b). The heal
-`:21bf` is `SotsbRestoreHitPoints` (`sotsb-town.md` §1, its oracle). **The damage `:1d84`** (s156, lane X;
+AND 3) + 1 picks, the caster refused for spells 0x17, 0x31, 0x5E), its aim `tpov_00c9:1d7c` (section 4b). The heal
+`:21bf` is `SotsbRestoreHitPoints` (`sotsb-town.md` section 1, its oracle). **The damage `:1d84`** (s156, lane X;
 `EffectHandlers.SotsbNonWeaponDamage`, matched on 1200 direct calls, `sotsb_handler_oracle.py --late` "damage",
 `SotsbLateHandlerTests`) is Curse's `tpov_00e3:1fba` but: nothing past the classes unless the creature is **in play**
 (0x1A7) as well as the damage not 0; a spell lost in a fight is followed by the whole combat-record clear
@@ -1044,7 +1044,7 @@ append put last: nil, and the hammer is never readied (the oracle: Ready never r
 (+0x34 := 1, the program's own write; Ready is not run, so its item handler does not add a second 0x17 through
 `:3908`) (`original-bugs.md`; `SotsbHammerAsProgram` keeps the program's way). Curse's 23 has another bug with the same
 outcome.
-**Ported s156 (lane V3, `sotsb-spells.md` §11–12), read before**: 0x53 / 0x68 `tpov_0113:61ae` (the monsters' breath, read s156: the param counted down (3 when
+**Ported s156 (lane V3, `sotsb-spells.md` section 11–12), read before**: 0x53 / 0x68 `tpov_0113:61ae` (the monsters' breath, read s156: the param counted down (3 when
 DS:8DC7 = 0 or above 3); id 'S' 0x53: element 0x22, cone 3 × 7, "cold" (CS:619A); 'h' 0x68: element 0x21, cone 3 × 9, "Fire" (CS:619F); then the pick through DS:8A8E (not ported, above), the cone `tpov_0113:1910` (lane V's unit), every target on
 the carrier's side by `tpov_0151:2af8` or none, the line "breathes " + the text, the facing, the missile, each target's
 save (type 3) and damage `:1d84`(saved, 2, the carrier's 0x70); param − 1 and `tpov_0151:2dec`); 0x64 `:30b1` (Delayed
@@ -1140,7 +1140,7 @@ lane B (`SotsbSwallow`).
 | 0x50 | 00a4:278c | 14 | **ported** s156 |
 | 0x51 | 00a4:28bc | 14 | **ported** s156 |
 | 0x52 | 00a4:2a36 | 8 | **ported** s156 |
-| 0x53 | 0113:61ae | 14 | **ported** s156 (`sotsb-spells.md` §12) |
+| 0x53 | 0113:61ae | 14 | **ported** s156 (`sotsb-spells.md` section 12) |
 | 0x54 | 00a4:38ff | – | empty |
 | 0x55 | 00a4:38ff | – | empty |
 | 0x56 | 00a4:2b56 | 2,3 | **ported** s156 |
@@ -1157,11 +1157,11 @@ lane B (`SotsbSwallow`).
 | 0x61 | 00a4:2fc4 | – | **ported** s156 |
 | 0x62 | 00a4:3045 | 6 | **ported** s156 |
 | 0x63 | 00a4:3066 | 9 | **ported** s156 |
-| 0x64 | 00a4:30b1 | 19 | **ported** s156 (`sotsb-spells.md` §11) |
+| 0x64 | 00a4:30b1 | 19 | **ported** s156 (`sotsb-spells.md` section 11) |
 | 0x65 | 00a4:38ff | – | empty |
 | 0x66 | 00a4:38ff | – | empty |
 | 0x67 | 00a4:3553 | 5 | **ported** s156 |
-| 0x68 | 0113:61ae | 14 | **ported** s156 (`sotsb-spells.md` §12) |
+| 0x68 | 0113:61ae | 14 | **ported** s156 (`sotsb-spells.md` section 12) |
 | 0x69 | 00a4:35b2 | 4 | **ported** s156 |
 | 0x6A | 00a4:3619 | 15 | **ported** s156 |
 | 0x6B | 00a4:3637 | 14 | **ported** s156 |
@@ -1175,7 +1175,7 @@ lane B (`SotsbSwallow`).
 
 ## 7. Doors and camp (read s155, lane Q)
 
-**Doors** (unit `tpov_00d6`; Curse's `tpov_0099`, `cotab-ecl.md` §7 "Doors"). Every routine pairs with Curse's,
+**Doors** (unit `tpov_00d6`; Curse's `tpov_0099`, `cotab-ecl.md` section 7 "Doors"). Every routine pairs with Curse's,
 instruction for instruction once SotSB's cells and record offsets stand in for Curse's (checked by listing diffs):
 the face set `:010e` (Curse `:0148`), the class test `:023d` (`:0275`; the old-class test is `tpov_0164:0d6b`:
 human is race **6**, the first non-zero of six levels else the seventh, against 0xEF), Bash `:02b7` (`:02f3`, with
@@ -1200,9 +1200,9 @@ Exit; a member key re-selects the character), DS:67E7 := 2 while it runs, the sa
 - Magic, Rest and Alter set DS:8A61 := 1 (Curse sets DS:72AE for View, Magic, Rest, Alter); DS:8A61 is put back after
   each choice; View clears DS:8A88, which every pass of the loop sets (display flags, not play).
 - **Alter** `tpov_00e1:2054`: Order, Drop, Speed, Icon, Level, Exit (no Pics or Animation choice); it first sets
-  DS:67EB and DS:67ED to 1 (`sotsb-save.md` §4). Level is the difficulty menu `tpov_00e1:1db0`
+  DS:67EB and DS:67ED to 1 (`sotsb-save.md` section 4). Level is the difficulty menu `tpov_00e1:1db0`
   (`sotsb-difficulty.md`); Icon runs `tpov_00ef:3dfc` with DS:7420 = 2 for the call.
-- The sub-screens are read in `sotsb-town.md` §2 (Magic `:1757`, Rest `:0ce7`, Fix `:2f86` ported s157, View
+- The sub-screens are read in `sotsb-town.md` section 2 (Magic `:1757`, Rest `:0ce7`, Fix `:2f86` ported s157, View
   `tpov_0100:0d0f`).
 
 ## 8. The fight's AI, turn menu and item handler (read s156, lane C)
@@ -1225,7 +1225,7 @@ on `BaseItemTable` (`WithSotsbTypes`); every branch is taken on `Fight.Sotsb` (t
 | `:02f0` should-cast | `:03b1` | 249 / 249 | no (spell table DS:449D + 16 × id: priority byte 13, targeted 14, area 15) |
 | `:03e9` item use | `:04aa` | 347 / 353 | the scroll test (below); the no-item-use cell [DS:67C6] + 0x1CA = $4BE5 |
 | `:0544` cast | `:060b` | 375 / 304 | **yes** (below) |
-| `:06bb` step test | `:073b` | 503 / 634 | yes: SotSB's squares and effect ids (ported by lane B, §4b "Moves") |
+| `:06bb` step test | `:073b` | 503 / 634 | yes: SotSB's squares and effect ids (ported by lane B, section 4b "Moves") |
 | `:08ce` step | `:09d1` | 1032 / 992 | **yes** (read s156 lane F3, decompiled whole again s160, the list below "The AI step"): SotSB's direction, the second-class stay test, the out-of-play / helpless end **before** the terrain check `tpov_0145:0c52(1, c)` and none after it (s160: the port tested after; the menu's Move `tpov_0089:1194` tests after the terrain, as ported) |
 | `:0cd6` move / attack | `:0db1` | 1103 / 1094 | no: the bandage `tpov_0151:35cb` = Curse's `tpov_00ed:335f`; the missile / melee choice as Curse's |
 | target list `tpov_0151:2b70`, search `tpov_00c9:3bf1` | `tpov_00ed:25e0`, `tpov_008d:3e44` | 416 / 296, 552 / 485 | **the lure** (below) |
@@ -1305,9 +1305,9 @@ when the host has a SotSB kit (`TradeContext.SotsbItemRules`), else a magic item
 
 **Use** `tpov_0100:27b6` (Curse's `tpov_00af:2478`): the same, with the scroll's spell list `tpov_0100:3b5a`(…, 1, 7) for
 type 0x49 and (…, 1, 2) for 0x27 / 0x28 (`SotsbItemHandler.ScrollListKind`; the lists `tpov_0113:0b3e` modes 7 / 2, a
-bundle's pieces / the scroll itself, titled CS:3B1D / CS:3B13: sotsb-spells.md §4) and the read test on SotSB's class
+bundle's pieces / the scroll itself, titled CS:3B1D / CS:3B13: sotsb-spells.md section 4) and the read test on SotSB's class
 routines (`tpov_0164:0c4d` / `:0ca3`: human = race 6, six classes walked; `SotsbItemHandler.CanReadScroll`; failed:
-"oops!" CS:27B0 through `tpov_0151:173f`(1, DS:7DD5 + 1)), the spend `tpov_0113:647f` (sotsb-spells.md §4). Run under
+"oops!" CS:27B0 through `tpov_0151:173f`(1, DS:7DD5 + 1)), the spend `tpov_0113:647f` (sotsb-spells.md section 4). Run under
 `sotsb_ai_oracle.py` (kind use, the cast and spend trapped) in and outside a fight (`SotsbAiProgramTests.Use_…`: the
 fight's `FightSpells.UseItemNow`, outside `CampCast.UseItemSotsb`, s157). The readying `:1544` is not.
 
@@ -1370,7 +1370,7 @@ effect; 300 cases each; `SotsbAiProgramTests` 15 / 15):
   candidate and its square, done := 1, in attack mode `:2e7c` (done := 0 when `:2b73` refuses; `:0f46` true → the
   combat-record clear `tpov_0151:2dec`; else `:1638`, the missile choice and the attack `:16c7`); C centres; 0 restores
   the view. **The loop leaves on a key of the set CS:0x37BB {Escape (0), Return, E, T}**: a Target ends the aim whether
-  or not the attack was made (Curse's rebuilds the list and goes on). `:2e7c` is SotSB's since s156 (§4b "Aim's
+  or not the attack was made (Curse's rebuilds the list and goes on). `:2e7c` is SotSB's since s156 (section 4b "Aim's
   attack"). **Original bug fixed** (original-bugs.md): after a walk left by Escape, Target can be offered with no
   creature (and T attacks nothing): here no creature is offered only when squares are allowed.
   **Ported s156 lane F3** with the walk (`FightMenu.SotsbAim` / `SotsbWalk`), under the oracle:
@@ -1452,7 +1452,7 @@ the pause `root:5ff7`, no question; the item copied (0x43 bytes, GetMem) onto th
 0x49 item gets +0x3F..+0x42 cleared first (freed after: nothing kept, not copied). Elsewhere: "will be gone forever"
 (CS:134B) and "Drop It? " (CS:1360). Its word is " Deposit" (CS:12E4) in mode 8. Client: `CharacterView.DropOnPage`
 (the vault's `TradeContext.Treasure`, written back to `vault.dat`), `ItemsPages.SotsbDeposit`.
-The step's callees: ported with SotSB's moves and run under the round oracle's move kinds (lane B, §4b "Moves").
+The step's callees: ported with SotSB's moves and run under the round oracle's move kinds (lane B, section 4b "Moves").
 
 **The fight screen's palette** (DOSBox-X s156, lane Z: the fight start of script 16's assassins, save B at 15,11 S):
 SotSB **does not swap EGA colours 0 and 8** for its fight (PoR's START 0x3729 and Curse's do): the ground shows colour 8
@@ -1472,11 +1472,11 @@ types, 0x42, 5, 7, 0x0C, 0x1E one arrow picture (cell 0x0D + block by direction)
 the flight `tpov_0151:1a5e`(delay, frames, …). Curse's group COMSPR 4 (0x55, 0x56) is gone.
 
 Left `[?]` (Part B of the G9 gate): the View and Use screens `tpov_0100:0d0f` / `:136a` (sizes 828 / 1721 against
-Curse's 769 / 1409, not compared). Aim and the step's callees are settled (above; §4b).
+Curse's 769 / 1409, not compared). Aim and the step's callees are settled (above; section 4b).
 
 ## 9. The fight screen against DOSBox-X (s156)
 
-The trap fight of map 16 (15,10, script 16's `L943C`), compared cell by cell: the frame `root:1dbd` (§6 of
+The trap fight of map 16 (15,10, script 16's `L943C`), compared cell by cell: the frame `root:1dbd` (section 6 of
 `sotsb-start-menu.md`), the panel and the menu line "Move View Aim Quick Done" equal once the Client stopped swapping
 colours 0 and 8: SotSB's fight shows the symbols' 0 and 8 as they are, the panel and row 23 black, the map's ground
 dark grey from its tiles (`CombatScreen.Palette`; the routine is not read: display, not play).
@@ -1484,7 +1484,7 @@ dark grey from its tiles (`CombatScreen.Palette`; the routine is not read: displ
 Finding **Y6**: the monsters' dark parts. DOSBox-X draws them solid black (the map holds 4,264 pixels of 0 and 124 of
 13 against the Client's 2,798 and none); the Client shows the ground through them. SotSB's icon load and its draw
 (Curse's `tpov_012a:01d0` recolours through DS:0B20 / 0B30) are not read; mapping CPIC's 13 to 0 changed nothing. Settled
-by the 8 → 0 recolour (§8 "The fight screen's palette"): the s157 demo compare below finds every monster cell equal.
+by the 8 → 0 recolour (section 8 "The fight screen's palette"): the s157 demo compare below finds every monster cell equal.
 
 **An aimed spell to its effect** (DOSBox-X s157, lane C): save C made by `sotsb_test_save.py` from B (script 16,
 15,11 S) with Morgaine's (MU 9) first six memorised slots set to 15 (Magic Missile) in the scratch copy, loaded on both
@@ -1495,7 +1495,7 @@ Aim's words with Target lit) equal in every matched frame (0 differing). The cas
 frame: the cursor box on the target, then (DOSBox-X only, one grab of ~60 ms) the caster in its attack pose
 (`tpov_018b:0ab9(0, 1, direction, caster)` at `tpov_0113:163a`, the Core's `FightState.Posed`; no wait in the program,
 the flight's view rebuild draws frame 0 next, so the ~60 ms is machine time and the Client holds it 0 ms: s158,
-`sotsb-spells.md` §16), the flight `tpov_0151:1a5e(30 ms, 4
+`sotsb-spells.md` section 16), the flight `tpov_0151:1a5e(30 ms, 4
 frames)` (`:1690`): its first position equal to the pixel (63 of 63 sparkle pixels; a second cast, below, shows
 the whole flight); the panel line "GUY DE VALOIS TAKES n POINTS OF
 DAMAGE FROM MAGIC" (only the rolled digits differ: 20 / 22) with the two hit-mark frames on the target (31 of 31

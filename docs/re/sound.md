@@ -1,4 +1,4 @@
-# Sound and music (Pool of Radiance; Curse of the Azure Bonds §6, its Amiga version §8; Secret of the Silver Blades §9, its Amiga version §10)
+# Sound and music (Pool of Radiance; Curse of the Azure Bonds section 6, its Amiga version section 8; Secret of the Silver Blades section 9, its Amiga version section 10)
 
 Status: DOS v1.3 read in the program, checked under emulation and in DOSBox-X; Amiga v1.0 music and effect players
 decoded, checked under emulation and in FS-UAE. Marks:
@@ -6,7 +6,7 @@ decoded, checked under emulation and in FS-UAE. Marks:
 (`tools/scripts/por_sound_oracle.py`, unicorn), **D** checked against DOSBox-X, `[?]` not settled. Addresses:
 START = offset in the EXEPACK-expanded `START.EXE` load image (segment 0 = offset 0); `CS:xxxx` = offset in the
 sound driver's code segment (v1.3: segment 0x08AE, image 0x8AE0); OVR = `GAME.OVR` file offset; DS = data segment.
-The talonius source reconstruction (prior-art.md §3d) was used as a map only; every fact below was read in v1.3.
+The talonius source reconstruction (prior-art.md section 3d) was used as a map only; every fact below was read in v1.3.
 
 ## 1. What PoR DOS plays
 
@@ -64,7 +64,7 @@ Suspend is called by Ctrl-S (0x89E9) and the start-up.
 - Start-up (OVR 0xEA29): auto-stop = 0, then **set auto-stop(100)**, so auto-stop is **on** by default; the
   configured mode is kept by sound suspend (START 0x45B2).
 
-### 2.2 Data (CS:01D7 – CS:137B, read by the importer; §4)
+### 2.2 Data (CS:01D7 – CS:137B, read by the importer; section 4)
 
 | CS | What |
 |---|---|
@@ -171,10 +171,10 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
     samples at 44.1 kHz on both sides); impact ~80 ms rising 275 → 595 Hz; body 500 ms at 100–200 Hz plus its tail
     (~0.73 s in all, ending by itself inside the 0.9 s pause at speed 4); missile ~230 Hz (speaker) / ~3 kHz (Tandy).
     Tandy: step ~59 ms 150 → 230 Hz; miss ~105 ms noise; impact ~84 ms; body cut at the pause end (0.90–0.92 s).
-  - The body tune starts with the downed picture (0.17 s after it in DOSBox-X: the picture's drawing time; §3
-    "Hooks"); the Tandy noise register restarts as the NCR 8496 does (§3; a restart on every noise-control write,
+  - The body tune starts with the downed picture (0.17 s after it in DOSBox-X: the picture's drawing time; section 3
+    "Hooks"); the Tandy noise register restarts as the NCR 8496 does (section 3; a restart on every noise-control write,
     which the driver makes every tick, turns the misses into a 237 Hz buzz, FFT peak 475 Hz, where DOSBox-X plays
-    noise); the Tandy body's bracket closes at once (§3 "Client").
+    noise); the Tandy body's bracket closes at once (section 3 "Client").
   - **Machine time, not changed**: DOSBox-X at 3000 cycles spends drawing time the Client does not: a creature's steps
     on the combat map come every ~220 ms (Client ~117 ms: the auto-stop wait alone), a dart's flight and so its tune
     last 0.36–0.50 s (Client 0.18–0.34 s; the moving icon's positions are drawn ~15–30 ms apart plus a ~0.15 s end),
@@ -250,7 +250,7 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
     noise (E4) 199.5–201.5 ms in DOSBox-X, 199.5–213.5 ms in the Client (the bracket closes after the text and the
     frames: drawing time). Fireball: 9 damage lines (four orcs and the party members in the radius, Darkstar
     included) = 9 tune-2 sounds on both sides, 2.6–2.8 s apart; Lightning Bolt and Magic Missile one each.
-  - Not seen: tune 3 (an effect line, cue 261C) in these casts; the FS-UAE Sleep cast (§5.6) shows its Amiga
+  - Not seen: tune 3 (an effect line, cue 261C) in these casts; the FS-UAE Sleep cast (section 5.6) shows its Amiga
     counterpart. The speaker impacts that follow (orc hits, tune 6 with auto-stop) were 59 ms in the Client against
     64 ms in DOSBox-X and 84 / 93 ms (machine time, user decision s40: not modelled).
   - Seen in the same capture, not sound: after Darkstar's own Fireball damage the Client typed the caster's
@@ -263,7 +263,7 @@ for far calls to CS:00DC, CS:01A5, CS:017B):
 
 ## 3. Engine model (GoldBox.Core `Sound/`)
 
-- `PcSoundDriver` is our implementation of §2.2–2.3 on a 64 KB copy of the driver segment holding the imported data;
+- `PcSoundDriver` is our implementation of section 2.2–2.3 on a 64 KB copy of the driver segment holding the imported data;
   it writes the same bytes to the same ports as v1.3 on every tick for tunes 0–20 on both devices (E,
   `SoundDriverProgramTests`: 600 ticks each, hashed per 25 ticks against the oracle; also a tune started over a
   running one; the timer interrupt's tick helpers START 0x9F57, 0x9FCC, 0xA05A and 0xA0EB run inside those ticks and
@@ -290,7 +290,7 @@ machine=pcjr and its `ncr8496_device` for every other machine) models three vari
 
 (Which models carry which chip: VGMPF "Tandy 1000" / "NCR 8496": the first models used the SN76496, the NCR 8496
 from the EX on, the PSSJ-3 from the SL on.) The tone channels are the same on all three. PoR's driver writes the
-noise control on every tick (§2.3), and Tandy tunes 2, 4, 6, 8, 9, 10, 12–16 and 18 use the noise channel (the
+noise control on every tick (section 2.3), and Tandy tunes 2, 4, 6, 8, 9, 10, 12–16 and 18 use the noise channel (the
 oracle: 2 damage E4, 4 body E7, 6 impact E7, 8 miss E4, 9 step E6, 10 Fireball E7). On the SN76496 every one of those
 writes restarts the register at 0x10000, whose 1 needs 16 shifts to reach the output: at N/512 (E4, 6,991 shifts/s,
 29.5 per 4.22 ms tick) each tick plays ~16 shifts of 0 and then the same ~13 pseudo-random bits, i.e. a buzz with
@@ -299,7 +299,7 @@ for the clicks of the attenuator. **D (DOSBox-X machine=pcjr, `POOL.CFG` lines 1
 is garbled by the PCjr's video but the sound is PoR's Tandy mode):** turns and steps gave 2–4 ms clicks only; misses
 104–106 ms with an FFT peak at 473 Hz (the buzz's second harmonic; the NCR machine plays white noise there,
 105.8 ms); the missile tunes (tone channels) as on the NCR. This is the "237 Hz buzz" of a register reset on every
-write (§2.4 "D, fights"): what an early Tandy 1000 or a PCjr plays. Core: `Sn76489Synth(rate, TandyChip.Sn76496)` /
+write (section 2.4 "D, fights"): what an early Tandy 1000 or a PCjr plays. Core: `Sn76489Synth(rate, TandyChip.Sn76496)` /
 `PcSoundPlayer(…, chip)` / `PorSound.Player(device, rate, chip)` (`TandyNoiseTests`: the SN76496 repeats every tick,
 correlation > 0.8; at E6 its output is constant). The default stays the NCR 8496 (what DOSBox-X's Tandy machine
 plays). **Offered (user, s42):** the Client's sound choice "TANDY (EARLY)" (`--sound tandy-early`, also `pcjr`;
@@ -322,7 +322,7 @@ supported, not a QoL change.
 - **Client**: `--sound speaker|tandy|amiga|off` (settings `Sound`, default speaker), also selectable on the SOUND
   row in Controls. Ctrl-S mutes or restores the configured device for the session. With Amiga selected, the
   Client uses the module's sampled effects if available and falls back to the PC speaker otherwise. Output is
-  44.1 kHz stereo (the DOS devices on both sides, the Amiga's channels as on the machine, §5.6). The logic
+  44.1 kHz stereo (the DOS devices on both sides, the Amiga's channels as on the machine, section 5.6). The logic
   thread waits out a DOS auto-stop sound while the UI thread services the stream (timing: "ECL sound in a load's
   vector 4" below). A resident bracket's length is the program's animation. The missile, spell and Hold Person
   flights are drawn inside it (`FightState.Flight`, combat-menu.md "Moving icon"), so their tune sounds for the
@@ -355,7 +355,7 @@ supported, not a QoL change.
 The importer reads the driver from the player's START.EXE (`PorSoundDriver`, found by its code: the timer install,
 the BIOS-chain count in the interrupt, the two tick routines, the two tune programmers) and writes
 `audio/dos/pcsound.json`: the data bytes CS:01D7 up to the timer install (base64), their origin and the table offsets.
-The cue table stays in `rules/program.json`'s data segment (DS:2612; found by its shape). See module-format.md §10a.
+The cue table stays in `rules/program.json`'s data segment (DS:2612; found by its shape). See module-format.md section 10a.
 
 ## 5. Amiga v1.0 (P, E)
 
@@ -372,7 +372,7 @@ hunk 29. Neither is ever run together with the other (below).
   channels (+0x546: their four volume bytes and AUD0–3VOL = 0), then +0x0: AllocMem an Interrupt node, copy the
   75-byte handler +0x82 into memory and **AddIntServer(INTB_VERTB = 5)**: a vertical-blank server, so both players
   tick at the display rate: on a PAL A500 a non-interlaced frame is 313 lines of 227 colour clocks, so
-  3,546,895 / 71,051 = **49.92 Hz** (D: FS-UAE's pitch-to-tempo ratio is this one, §5.6); NTSC would be 60 Hz
+  3,546,895 / 71,051 = **49.92 Hz** (D: FS-UAE's pitch-to-tempo ratio is this one, section 5.6); NTSC would be 60 Hz
   `[?]` (which machine the program expects is not stated; a Ubi Soft port, the Client uses PAL).
 - **Handler** (+0x82): when the long "music on" at +0xCC is non-zero it calls the music tick (hunk 27 +0x78B2); else,
   when INTREQR AND INTENAR has the vertical-blank bit, the effect tick (+0x172).
@@ -386,7 +386,7 @@ hunk 29. Neither is ever run together with the other (below).
   ticks, PlayEffect(4), 100 effect ticks, song 2 again): the first effect tick writes channel 0's sample, length and
   period, then DMACON off for **all four** channels and the volumes 3Ch, 0, 0, 0; from the next tick channel 0 is on
   and channels 1–3 off with volume 0 on every tick; nothing of the song is written again until the next PlaySong.
-  **D (FS-UAE)**: §5.6 "An effect over a song".
+  **D (FS-UAE)**: section 5.6 "An effect over a song".
 
 ### 5.2 Music player (hunk 27 +0x78A0 … +0x831E; data hunk 28 +0x16C8 … +0x2C60, samples to the end)
 
@@ -460,13 +460,13 @@ as notes past the 46-entry table `[?]` (none in the data). In the data only spee
   instrument; for a one-shot one the program means the silence pointer (+0x18B8) but indexes it by voice × 4, so only
   voice 0 gets it: voices 1, 2 and 3 repeat from **chip addresses 0, 0 and 2** (the next longs, +0x18BC … +0x18C4),
   a 2-byte loop of whatever low memory holds (zeros in FS-UAE: silence once the one-shot part has played, D).
-- **Paula** (hardware, not program; D against FS-UAE, §5.6): a channel switched off and on within one tick restarts from
+- **Paula** (hardware, not program; D against FS-UAE, section 5.6): a channel switched off and on within one tick restarts from
   AUDxLC/LEN (the off comes 280–690 instructions before the on for a new note, far more than a sample word; FS-UAE's
   state machine then idles the channel, the AUDx request bits being set); the LC/LEN written just after the DMA write
   (38–104 instructions after it, in the order channel 3, 2, 1, 0) are latched for the next pass, so a sample plays once
   from its start and then loops its repeat part: the notes of song 2 and of the icon's song 3, checked one by one, start
   at their sample's start in FS-UAE (none took the repeat pointer, which a write before the channel's first DMA fetch
-  would give; songs 3 at the name and 5 only in band levels, §5.6). A channel switched off **holds its last sample** at
+  would give; songs 3 at the name and 5 only in band levels, section 5.6). A channel switched off **holds its last sample** at
   its volume (a DC level until the next note; a voice stopped by its duration with the volume still up leaves one). PAL
   clock 3,546,895 Hz.
 - Under emulation (E) the songs use only speed, instruments, envelopes (attack, sustain, release), vibrato and its
@@ -490,13 +490,13 @@ is cut by the fight's first sound.
 ### 5.4 Sound-effect player (hunk 33 +0x172 … +0x573; tables hunk 33 +0x574 … end, samples hunk 29)
 
 - **Cues**: the callers push a word of the table at **hunk 31 +0x18A8** (13 words: 5, 9, 8, 10, 12, 11, 6, 11, 4,
-  7, 0, 2, 2), the Amiga's counterpart of DS:2612 (§2.4), in the same order: +0x18A8 a spell cast (other than 47/51)
+  7, 0, 2, 2), the Amiga's counterpart of DS:2612 (section 2.4), in the same order: +0x18A8 a spell cast (other than 47/51)
   and Hold Person's further targets (hunk 22 +0x2B70, +0x3496), +0x18AA / +0x18AC a creature's name with damage /
   with an effect (hunk 13 +0x5484 / +0x5472), +0x18AE the body routine (hunk 22 +0x1128, +0x1322), +0x18B0 missile
   leaves (no caller found), +0x18B2 impact and bump (hunk 4 +0x351C, +0x3756; hunk 19 +0x2FFC), +0x18B4 Lightning
   Bolt (hunk 22 +0x2B5E), +0x18B6 miss (hunk 4 +0x37D0), +0x18B8 step (hunk 4 +0x2B28; hunk 16 +0x4AB4, +0x541A;
   hunk 19 +0x1F54, +0x29CE, +0x2A52, +0x2FE6), +0x18BA Fireball (hunk 22 +0x2B46; hunk 16 +0x4AD0), +0x18BC missile
-  arrives (hunk 4 +0x46D8), +0x18BE unused, +0x18C0 the battle song (§5.3). Which screens hunks 4, 16 and 19 are
+  arrives (hunk 4 +0x46D8), +0x18BE unused, +0x18C0 the battle song (section 5.3). Which screens hunks 4, 16 and 19 are
   beyond these matches is `[?]`. Impact, bump and miss share effect 11.
 - **Effects** (+0x662, 8 bytes each, 0–14): sample, note (index into the 60-word period table at +0x574,
   3424 … 113), parameter, volume, flags (bit 2 switch to the parameter's note once, bit 1 slide the period up by the
@@ -515,7 +515,7 @@ is cut by the fight's first sound.
 
 ### 5.5 Engine and module
 
-- The Amiga overlay import writes `audio/amiga/sound.json` (module-format.md §10a): hunk 28 whole with its
+- The Amiga overlay import writes `audio/amiga/sound.json` (module-format.md section 10a): hunk 28 whole with its
   self-relocations, the effect tables, hunk 29 and the cue words, after checking the players' table operands
   (`PorAmigaSound`).
 - Core `AmigaMusicPlayer` is the music player transliterated routine by routine on a copy of hunk 28 (voice fields
@@ -524,21 +524,21 @@ is cut by the fight's first sound.
   with the same values in the same order as the program (`AmigaSoundProgramTests`). Songs 2, 3 and 5 last 385 ticks
   (7.71 s at 49.92 Hz), song 4 769; songs 1 and 6 loop after 12,288 and 7,680 ticks.
 - `PaulaSynth` turns the writes into sound (the hardware model above): channels 0 and 3 left, 1 and 2 right, then
-  the A500's output stage on each side (§5.6); `AmigaMusic` ticks the player at 49.92 Hz (the PAL frame, §5.1).
+  the A500's output stage on each side (section 5.6); `AmigaMusic` ticks the player at 49.92 Hz (the PAL frame, section 5.1).
 - Client: with the module's Amiga data and sound not off, the Amiga intro (Best / Amiga) starts song 1 and stops it
   when it ends (`ClientAudio.PlaySong`), after the intro's closing 3 s (`intro` hunk 1 Delays 150 ticks before
   returning; the program reaches PlaySong(0) at hunk 10 +0x59A after Execute returns). Departure: on the Amiga the
   song also plays through hunk 25 +0x12A8 (called between Execute and +0x59A: the Amiga's copy of DOS's start-up
-  0xE600, allocations, start values and the start-up loads with the loading message on row 24, start-menu.md §1a
+  0xE600, allocations, start values and the start-up loads with the loading message on row 24, start-menu.md section 1a
   "After the intro"; no sound call but the out-of-memory quit, hunk 1 +0x6E), so it stops after the disk time `[?]`;
   the Client, whose loads take no time, stops it at the end of the 3 s. The camp (1), battle (2), name and icon
   acceptance (3), and party defeat (5) use these same hooks under Best / Amiga presentation or when the selected
   sound device is Amiga. Amiga effects interrupt a song until another song starts. Output in stereo with the A500's
-  output stage (§5.6). The camp exit stops the camp song.
+  output stage (section 5.6). The camp exit stops the camp song.
 
 ### 5.6 FS-UAE checks
 
-FS-UAE 3.2.35 (A500, PAL, Kickstart 1.3; por-art-formats.md §4 "Amiga in FS-UAE"), recorded through its own null sink
+FS-UAE 3.2.35 (A500, PAL, Kickstart 1.3; por-art-formats.md section 4 "Amiga in FS-UAE"), recorded through its own null sink
 with `parec`, against the Client under `--art amiga --sound amiga`. A first capture of the camp song (1) gave a tempo
 ratio of 1.00 on a semitone-band spectrogram and FS-UAE stereo, above 3 kHz 10 dB lower than the Client, above 6 kHz
 25–40 dB lower, +17 dB at 20–60 Hz: all settled below. Settings: `floppy_drive_volume = 0` (the emulated drive noise, a
@@ -553,7 +553,7 @@ N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlati
 - **Tick rate**: a waveform cross-correlation holds sub-millisecond alignment over 6 s (song 2) and 40 s (song 1)
   only when the Client's pitch is raised by 50 / 49.92 against its 50 Hz tick: FS-UAE emulates the PAL frame
   (227 × 313 colour clocks, 49.92 Hz) and plays it out at 50.00 Hz, so its pitch and tempo are both 0.16 % high. The
-  machine's own ratio is the PAL frame's: the Client now ticks at 49.92 Hz with the PAL clock (§5.1); for comparisons
+  machine's own ratio is the PAL frame's: the Client now ticks at 49.92 Hz with the PAL clock (section 5.1); for comparisons
   `amiga-sound --rate 47923` renders it as FS-UAE plays it. Median waveform correlation over song 2 in 20 ms windows:
   0.60 at 50 Hz, 0.86 at the PAL ratio.
 - **Output stage**: band levels (relative to the overall level) within 1.5 dB from 20 Hz to 6 kHz for songs 1, 2, 3
@@ -561,7 +561,7 @@ N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlati
   Sallen-Key low-pass 3.09 kHz, Q 0.66, on); FS-UAE is 1.5 dB higher at 6–12 kHz and 3–4 dB at 12–20 kHz (its
   resampling against the Client's sample-and-hold, 40+ dB below the peak). Without the stage the Client was 8 dB high
   at 3–6 kHz, 22 dB at 6–12 kHz, 39 dB at 12–20 kHz.
-- **The 20–60 Hz content**: the held level of a stopped channel (§5.2 "Paula"): with it, 20–60 Hz is within 1 dB of
+- **The 20–60 Hz content**: the held level of a stopped channel (section 5.2 "Paula"): with it, 20–60 Hz is within 1 dB of
   FS-UAE; the DC means agree too with the output stage off (left −25 / −25, right −492 / −551 in 16-bit units over
   song 1: FS-UAE has no output high-pass, the A500 does). The rest of the first capture's excess was the drive noise.
 - **Note starts**: every note of song 2 and of the icon's song 3 matches the Client's waveform (local correlation ≥ 0.9
@@ -576,19 +576,19 @@ N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlati
   from the CPU's speed (another Amiga, or an accelerated one, gives other delays), as DOSBox-X's drawing time does on
   the DOS side (user decision s40), so the Client starts a tick's notes at the tick (deterministic on a stock A500: it
   could be modelled from the instruction counts if wanted). The DOS driver has no such spread: its port writes start
-  each timer interrupt and DOSBox-X's edges match the Client's to 0.1 ms (§2.4). Song 5 (camp, after the camp's disk
+  each timer interrupt and DOSBox-X's edges match the Client's to 0.1 ms (section 2.4). Song 5 (camp, after the camp's disk
   load) slips by whole ticks against the Client (missed vertical blanks while the disk loads, machine time) and matches
   in band levels only.
 - **Effects**: the Sleep cast in a fight plays effect 5 (cue +0x18A8), then 1.23 s later the name-with-effect cue
   (+0x18AC, effect 8) for each sleeping target, each start replacing the running effect: the channel is off for one
   tick (19–20 ms, holding its last sample at the new volume) and the new effect plays from its start; its decay in
-  0.2 s steps equals the Client's. The Client plays the name cues as well as the cast (§3 "Hooks").
+  0.2 s steps equals the Client's. The Client plays the name cues as well as the cast (section 3 "Hooks").
 - **An effect over a song**: the battle song 2 (7.7 s) has always ended in FS-UAE before the fight's first
   sound (the combat set-up loads from disk for longer), so a disk-A copy had the battle-song word (hunk 31 +0x18C0,
   file offset 0x6D500 of `program`) set to 1, the looping intro/camp song; a rest in the slums brought goblins, the
   fight started song 1 and Goldleaf's Quick turn made a creature step (effect 4, cue +0x18B8). Captured from FS-UAE's
   own null sink: the song (aligned to `amiga-sound --song 1 --rate 47923`: 78 % of 20 ms windows correlate > 0.8, as
-  §5.6 above) plays on to the first effect tick; then the left side holds a **constant level for 18 ms** (channel 0
+  section 5.6 above) plays on to the first effect tick; then the left side holds a **constant level for 18 ms** (channel 0
   off holding the song's last sample at the effect's volume, channel 3 at volume 0), the step plays for ~100 ms from
   its start (waveform correlation 0.80 with the Client's step), and both sides stay **exactly 0** after it: the song
   never comes back (the right side had already ended its notes). The Client (`AmigaMusic`, the same cue at that
@@ -600,7 +600,7 @@ N` (the same `AmigaMusic` the Client plays), aligned by envelope cross-correlati
 - **The Client itself** (`client_xvfb.sh` on Xvfb, its null sink recorded in stereo): `--art amiga --sound
   amiga`, the camp's song 1: left and right uncorrelated (0.00–0.09), band levels against FS-UAE's song 1 within
   1.5 dB to 6 kHz; `--sound speaker`: both sides equal sample for sample, a turn one 27.5 ms pulse, a bump 105.6 ms
-  (as DOSBox-X, §2.4).
+  (as DOSBox-X, section 2.4).
 - Tools: `goldbox-tools amiga-sound` (`--song`, `--effect CUE@SECONDS`, `--no-filter`, `--mute MASK`,
   `--rate`). The captures and capture scripts were not kept.
 
@@ -647,7 +647,7 @@ file offset. Routine pairs: cotab-routine-ledger.md, "START segment 0699".
   mode, DS:5C06 the timer-wanted flag.
 - **No auto-stop.** The start-up installs the timer once (START 0x126, CS:00D4) and it ticks from then on. A
   command only programs the driver: no install, no sound delay, no uninstall, so the program does not wait in it
-  (PoR stalls 59–110 ms on every auto-stop sound, §2.4) and every tune plays to its end (§6.1 lengths) or until the
+  (PoR stalls 59–110 ms on every auto-stop sound, section 2.4) and every tune plays to its end (section 6.1 lengths) or until the
   next command restarts the voices. There are no resident brackets (no set auto-stop routine).
 - **Ctrl-S** (root:6812, key 13h): sound on → DS:5C05 = mode, command 0, mode = 2; sound off → if DS:5C05 is in the
   set CS:00E2 of root:6812's segment 0x0670 (root:67E2, 32 bytes `03 00 …`: **{0, 1}**, read s151; the System set
@@ -660,7 +660,7 @@ file offset. Routine pairs: cotab-routine-ledger.md, "START segment 0699".
   whether a tune still sounds when one is read is the machine's time from the cue to the read (the drawing in
   between, the disk), which the Client does not keep (s40); the readers also skip a block already loaded (the
   picture reader `tpov_0110:0103` by DS:72A4), so the cut falls where a machine's pace puts it (the skip read for the picture reader
-  only). The seed-0 demo fight in DOSBox-X (§6.3 "D, the demo fight") cut no tune. A script's sound right before a
+  only). The seed-0 demo fight in DOSBox-X (section 6.3 "D, the demo fight") cut no tune. A script's sound right before a
   read (s151, `tools/scripts/cotab_sound_before_load_scan.cs`, every ECL block, every jump after the call followed
   for 40 instructions; a RETURN to a caller is not followed): none.
   The 19 `CALL $B200` (9 blocks of ECL2–ECL6, the scripted walks) all play the step ($03DE never 10: tune 9, 33.8 ms),
@@ -700,7 +700,7 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
 
 | Cue (DS) | Word | Tune | Curse callers (routine; PoR pair) | Against PoR |
 |---|---|---|---|---|
-| 25AC | 255 | stop | main program START 0x136–0x2A2 and tpov_003C:17E4 (overlay-load brackets, §6.2); stop command root:6700 | new: the brackets |
+| 25AC | 255 | stop | main program START 0x136–0x2A2 and tpov_003C:17E4 (overlay-load brackets, section 6.2); stop command root:6700 | new: the brackets |
 | 25AE | 0 | silence | START 0x155 / 0x34D (main program), DAX loader 0x64DA, Ctrl-S off 0x6858 | PoR: no caller |
 | 25B0 | 1 | gate on | DAX loader 0x651C / 0x6637 / 0x66D1, Ctrl-S on 0x687E, code wheel OVR 0x4AD9 | PoR: no caller |
 | 25B2 | 2 | 1 | cast OVR 0x2F4EF (tpov_00C2:12E1, spell not 47 / 51); 0x2FB42 (tpov_00C2:1B8D in `:1b24`, the per-target loop of the hold-type spells (PoR's 0x28670 loop): each further target, from the last to the first, gets cue 25B2 and the flight `tpov_00ed:1aa4`(30 ms, 4 frames, cell 0x12) from the caster DS:6520; read s151; `FightSpells.CotabHoldTargets`) | the further targets, as PoR's |
@@ -735,12 +735,12 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   by script, a level above half the peak).** The same sounds in the same order on both sides (DOSBox-X / Client):
   step one 27.46 ms pulse / 27.46; Grendel's sling: tune 5 (25BA) heard from the missile's start, 633.6 ms in
   DOSBox-X, where the flight lasted until the miss 0.97 s later, cut at 435 ms by the miss in the Client (its flight
-  is shorter: machine time, §2.4); miss (tune 8) 37.5 ms at 1225 Hz / 38.0; impact (tune 6) 274.5 ms, 290 edges,
+  is shorter: machine time, section 2.4); miss (tune 8) 37.5 ms at 1225 Hz / 38.0; impact (tune 6) 274.5 ms, 290 edges,
   ~596 Hz / 273.4, 290; body (tune 4) 743.5 ms, ~98 Hz / 743.6; damage (tune 2) 147.3 / 147.9 ms; after the fight
   the introduction's tune 12 (25C8) 452.0 / 452.0 ms, 86 edges each. Edge for edge the tunes agree to 0.02–0.4 ms
   except where a divisor changes: there one half period stands on one side of the change in DOSBox-X and the other
   in the Client (1–3 places a tune, a 1–2 ms shift), the phase of PIT channel 2 against the timer tick, which the
-  program never resets (the timer stays installed): machine state, settled by rule (b) as §2.4's onset phase. The
+  program never resets (the timer stays installed): machine state, settled by rule (b) as section 2.4's onset phase. The
   steps of a creature's walk on the combat map came 97–283 ms apart in DOSBox-X (drawing time: no Delay (`root:868c`,
   `:57f9`) in `tpov_008d:0748`, the AI step `tpov_005a:09d1` or the party's move `tpov_0057:0b26`) and one frame
   (17 ms) apart in the Client, where the restarted step tune sounds as a short buzz instead of separate clicks. The
@@ -781,7 +781,7 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   Client audio, 53 steps in the capture): every step one whole 27.46 ms pulse; the shortest placed gap 40.0 ms. The other cues land as before (a call after a pause at the
   cursor). **D, exploring (s151; the same DOSBox-X set-up, save A: title
   Return, any wheel answer, L, A, B, Return, Return; party at 7,13 in the closed opening room):** a refused step (Up
-  into the walls, ten times) sounds nothing (no bump tune in Curse, §6.3); each turn is one 27.46 ms pulse; Ctrl-S
+  into the walls, ten times) sounds nothing (no bump tune in Curse, section 6.3); each turn is one 27.46 ms pulse; Ctrl-S
   off, two turns silent, Ctrl-S on, two turns heard again (as root:6812 reads). The Client (save A, the same keys
   through `client_xvfb.sh`): no sound on the refused steps, the turn pulse 27.46 ms. Its Ctrl-S, settled s151: xdotool
   lets Control_L go 12 ms before `s` (xev on Xvfb), so a frame saw `S` alone with the key still down and the Client
@@ -809,39 +809,39 @@ CS:0020 in START and GAME.OVR (every one pushes a cue word):
   0x45B2 on PoR). Until s150 it never did, and since Curse's command never installs the timer, Curse's PC speaker and
   Tandy were silent (Xvfb s150: a step from save A peaked at 0 before, 10,875 after). Ctrl-S is the Client's mute:
   turning sound back on makes a new player, which runs the start-up again. The install after each overlay load in
-  COMBAT (CS:00D4, after command 255) cuts whatever sounds: `ISoundSink.OverlayLoad` (s151, §6.2). Not followed:
+  COMBAT (CS:00D4, after command 255) cuts whatever sounds: `ISoundSink.OverlayLoad` (s151, section 6.2). Not followed:
   the DAX loader's command 0 before each block read (root:64A8, its ledger row N), settled by rule (b) where work comes
-  between the cue and the read (§6.2 "Disk loads"; no script sounds right before a read: the s151 scan there).
-  `Cue` for Curse's unit goes through `SoundCallTimeline` (s151, §6.3 "D, the demo fight"): placed in the rendered
+  between the cue and the read (section 6.2 "Disk loads"; no script sounds right before a read: the s151 scan there).
+  `Cue` for Curse's unit goes through `SoundCallTimeline` (s151, section 6.3 "D, the demo fight"): placed in the rendered
   stream at its time, so restarts keep their gaps.
-- Amiga Curse's sound: §8 (another port, its own players).
+- Amiga Curse's sound: section 8 (another port, its own players).
 
 ## 7. Open `[?]`
 
 - Auto-stop onset: the driver's first tick comes when the running BIOS period ends (up to 55 ms after the install,
-  §2.4 "Cast tunes in flight"), the BIOS clock's phase: not modelled; the speaker's analogue filter; one repeated
-  audio chunk in the Client (§2.4 "D, spell casts"); machine-time lengths (§2.4 "D, fights") are not modelled (user,
+  section 2.4 "Cast tunes in flight"), the BIOS clock's phase: not modelled; the speaker's analogue filter; one repeated
+  audio chunk in the Client (section 2.4 "D, spell casts"); machine-time lengths (section 2.4 "D, fights") are not modelled (user,
   s40).
-- Amiga (§5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
-  tick is the 68000's run time (§5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
-- Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, §6; SotSB: the same
-  driver, 13 tunes, tune 12 new, §9.2).
-- SotSB (§9): the title music in `SOUND.DAX` (its driver, the `GLBR` song format, the outputs' synthesis, the Tandy
-  detection) is not read and not played; the 42h writes in Tandy runs; the rows of §9.4 placed by position; the
+- Amiga (section 5): which machine (PAL or NTSC) the program expects (the Client is PAL); the note-start delay inside a
+  tick is the 68000's run time (section 5.6 "Note starts", machine time, not modelled); the screens of hunks 4, 16 and 19.
+- Which other SSI games share this driver and its tunes 12–20 (Curse: the same driver and data, section 6; SotSB: the same
+  driver, 13 tunes, tune 12 new, section 9.2).
+- SotSB (section 9): the title music's CMS, Innovation and Covox outputs (not ported, no synthesis) and the AdLib echo
+  set-ups of songs 1 and 2 (never played; section 9.5); the 42h writes in Tandy runs; the rows of section 9.4 placed by position; the
   missile cue's place against the flight; the two `tpov_00a4` cue callers.
-- SotSB Amiga (§10): the MX paths `SECRET.MX` never reaches (controllers, bend, program change, meta events, tempo
-  ramps, portamento, the API's sample voices; the importer refuses such a file); the no-MX fallback's tracks 1–6
-  (h0:47018 pairs) and the key beep (Curse's h0:39d72 not found by its bytes) not read; Ctrl-T (§10.1) not ported;
+- SotSB Amiga (section 10): the MX paths `SECRET.MX` never reaches (controllers, bend, program change, meta events,
+  tempo ramps, portamento, the API's sample voices) are unused by the game (s169); the no-MX fallback (read s169) is a
+  machine artifact; the key beep and Ctrl-T ported s169 (section 10.1);
   h0:fc12 as the view redraw by shape; the four other 255 callers
   (h0:176a6, 17746, 1f564, 30992) not placed; where the title's track 0 ends on the Amiga (the Client lets the next
   word stop it); the audio.device timing model (a write's start and end against the hardware's double buffer) is a
-  model, not read; above 6 kHz the FS-UAE capture is 7 dB lower than the render (§10.4).
-- Curse (§6): closed s151 (the missile's second cue by the item's type, the unit heads, the Ctrl-S set {0, 1}, the
-  overlay-load cut in COMBAT ported, the demo fight checked in DOSBox-X, §6.3; the DAX loader's command 0 settled by
-  rule (b), no script sound right before a read (scan), §6.2 "Disk loads"; the broken restart fixed, §6.3). The drawn steps'
+  model, not read; above 6 kHz the FS-UAE capture is 7 dB lower than the render (section 10.4).
+- Curse (section 6): closed s151 (the missile's second cue by the item's type, the unit heads, the Ctrl-S set {0, 1}, the
+  overlay-load cut in COMBAT ported, the demo fight checked in DOSBox-X, section 6.3; the DAX loader's command 0 settled by
+  rule (b), no script sound right before a read (scan), section 6.2 "Disk loads"; the broken restart fixed, section 6.3). The drawn steps'
   two outlying times (211 ms, and 427 ms after the facing's own scroll), the kinds never measured (the dragon scrolled
   unmirrored, other icon sizes) and the mirrored copy as the cost (inferred from the times) are settled s151 by rule
-  (b): drawing time is machine time, played by the fitted holds at the 3000-cycle pace (§6.3 "D, the demo fight").
+  (b): drawing time is machine time, played by the fitted holds at the 3000-cycle pace (section 6.3 "D, the demo fight").
 
 ## 8. Curse of the Azure Bonds Amiga v1.0 (P)
 
@@ -849,11 +849,11 @@ Read s139 from disk 1's program `Curse` (3 hunks: code h0, data h1, BSS h2; Azte
 `lea h1+0x7FFE, a4` at h0 +0x43C50, and every call `jsr d16(a4)` goes through a `jmp abs.l` table in h1). Ghidra:
 `~/snap/ghidra/common/cotabamiga10` (retrore, image base 0x10000, `h0:XXXX` = hunk 0 offset); Ghidra finds few of
 the A4-table callees, so the routines here were read with capstone and a script that resolves the table. **Another
-port**: nothing of PoR Amiga's players (§5); its own files `SOUNDS.GLB` and `CURSE.SLB` on disk 1 (`DISKA/`).
+port**: nothing of PoR Amiga's players (section 5); its own files `SOUNDS.GLB` and `CURSE.SLB` on disk 1 (`DISKA/`).
 
 ### 8.1 The dispatcher (h0:2ed98)
 
-`Sound(word)`: words 0..18 and 255, anything else returns. The words are the DOS program's (§6.3): every caller pushes
+`Sound(word)`: words 0..18 and 255, anything else returns. The words are the DOS program's (section 6.3): every caller pushes
 the word the DOS call site pushes (cast 2, Lightning Bolt 8, Fireball 11 at h0:30650 / 30644 / 30638, as OVR 0x2F4EF /
 0x2F4E4 / 0x2F4D5 …).
 
@@ -861,7 +861,7 @@ the word the DOS call site pushes (cast 2, Lightning Bolt 8, Fireball 11 at h0:3
 |---|---|
 | 0 | sound off, when on (h0:2f044: the flag A4−0x4620 := 0, then the four volumes 0 and DMACON off, h0:42456) |
 | 1 | sound on, when off |
-| 2–12 | sample word − 2 of `SOUNDS.GLB` (§8.2) |
+| 2–12 | sample word − 2 of `SOUNDS.GLB` (section 8.2) |
 | 13 | PlaySong(0): the title song (DOS: tune 12, the introduction, h0:2126c) |
 | 14 | the battle fanfare (h0:2ee2e), at the fight start h0:5612 after word 255 |
 | 16, 17 | PlaySong(1), PlaySong(2) |
@@ -886,7 +886,7 @@ the Amiga port (its loader has no sound call).
 
 - **File**: "GLIB", a long (file size), a word count (11) at 8, the type "DIG8" at 12, count + 1 long offsets at 16
   (the last = the size); byte 10 = compression, byte 11 = index flag, the art libraries' container
-  (`cotab-amiga-art.md` §1). Entry: a word **rate** (7418 for all eleven), a long length, the signed 8-bit samples
+  (`cotab-amiga-art.md` section 1). Entry: a word **rate** (7418 for all eleven), a long length, the signed 8-bit samples
   (lengths 6760, 7120, 10560, 5824, 8960, 2240, 4032, 2272, 185, 7264, 460; entry 8's odd length pads its slot to 192).
 - **Load**: word 2..12 reads entry word − 2 from the open file into a 0xE000-byte buffer (h0:3cd4e, GLIB checked).
 - **Play** `h0:42056(1, entry)`: only with the sound flag set. Period = (3 579 545 + rate / 2) / rate = **483** (the NTSC
@@ -962,7 +962,7 @@ prompt's) have no place to sound.
   demo's ambush fight opens with the fanfare (correlation 0.978 against the render of word 14, chords and holds); its
   short sounds are words 10 (the step, sample 8) and 12 (sample 10), the same on both sides. The Client plays as a PAL
   A500, as the capture.
-- Word 16's second caller (the end game's spirit) and the beep's callers read s142 (§8.1, §8.4).
+- Word 16's second caller (the end game's spirit) and the beep's callers read s142 (section 8.1, section 8.4).
 
 
 ## 9. Secret of the Silver Blades DOS v1.3 (P, E)
@@ -976,10 +976,10 @@ driver are segment **0x07E4** (image 0x7E40), so CS:xxxx = root:(0x7E40 + xxxx);
 - **Configuration** (`BLADES.CFG`, read in root:23e5; the installer's menu "SOUND TYPE: [1] AdLib [2] Tandy 1000
   [3] PC speaker"): the sound letter `A` → mode **2** (AdLib), `T` → **3** (Tandy), `P` → **4** (speaker), else **5**
   (off); mode DS:741A, saved mode DS:741B, timer-wanted flag DS:741C.
-- **Sound effects**: PoR's PC-speaker / Tandy driver in START.EXE with SotSB's tunes (§9.2) behind Curse's sound unit
-  (§9.3). The AdLib mode has no AdLib effects: the command routine sends every tune to the Tandy programmer in mode 3
+- **Sound effects**: PoR's PC-speaker / Tandy driver in START.EXE with SotSB's tunes (section 9.2) behind Curse's sound unit
+  (section 9.3). The AdLib mode has no AdLib effects: the command routine sends every tune to the Tandy programmer in mode 3
   and to the **speaker** programmer in any other mode but 5, so `A` plays the effects on the PC speaker.
-- **Title music**: `SOUND.DAX` (§9.5), a separate music driver and song, played only during the title sequence.
+- **Title music**: `SOUND.DAX` (section 9.5), a separate music driver and song, played only during the title sequence.
 
 ### 9.2 The driver and its data (P, E)
 
@@ -990,7 +990,7 @@ driver are segment **0x07E4** (image 0x7E40), so CS:xxxx = root:(0x7E40 + xxxx);
 - Data **CS:0118 – CS:344D** (0x3336 bytes; Curse 0x11A5). Song table A CS:04A0, B CS:0508: **13 tunes** (0–12;
   PoR and Curse 21). Speaker voices CS:016E, Tandy voices CS:0308.
 - Against Curse (E, `por_sound_oracle.py` on both games, 600 and 3000 ticks): speaker tunes 0–11 write exactly
-  Curse's ports; speaker tune 12 differs (2787 ticks audible, 11.8 s; Curse's 107; no caller, §9.4). On the Tandy,
+  Curse's ports; speaker tune 12 differs (2787 ticks audible, 11.8 s; Curse's 107; no caller, section 9.4). On the Tandy,
   tunes 0–11 write Curse's Tandy (C0h) values tick for tick; SotSB's ticks also write PIT channel 2 (42h, a rising
   count) while the speaker gate stays closed (61h = 0), so nothing more is heard (why the speaker's tick writes there in
   a Tandy run was not read `[?]`). Tandy tune 12 never sounds. So **SotSB's effects sound as Curse's**; the larger data
@@ -1014,14 +1014,14 @@ driver are segment **0x07E4** (image 0x7E40), so CS:xxxx = root:(0x7E40 + xxxx);
   `PcSoundCommandUnit.Cotab13` matches port for port, ticks, gate, tune, timer and DS:741C (`SotsbSoundTests`). So
   the module's `commands` is `cotab-1.3`; no new unit.
 - **Command 14** (tune 13) points past the 13-tune song table; it has **no caller** (no push of DS:19E2 in START or
-  GAME.OVR, §9.4), so the oracle cases leave it out.
-- **Ctrl-S** (root:7133, key 13h; ignored while DS:741E is set, i.e. during the title, §9.5): sound on → DS:741B =
+  GAME.OVR, section 9.4), so the oracle cases leave it out.
+- **Ctrl-S** (root:7133, key 13h; ignored while DS:741E is set, i.e. during the title, section 9.5): sound on → DS:741B =
   mode, command 0, mode = 5; sound off → if DS:741B is in the set CS:0214 of root:7133's segment 0x06EF (`18 00 …`:
   **{3, 4}**), mode = DS:741B and command 1. So after Ctrl-S in the **AdLib** mode (2) sound stays off for the rest of
-  the session (2 is not in the set); Tandy and speaker toggle as in Curse. The Client has no AdLib setting and its
-  Ctrl-S is its mute: nothing to follow. The stop command root:6EF0 restores mode = DS:741B and sends command 255.
+  the session (2 is not in the set); Tandy and speaker toggle as in Curse. The Client's Ctrl-S is its own mute, also
+  under ADLIB (s169): nothing to follow. The stop command root:6EF0 restores mode = DS:741B and sends command 255.
 - **Disk loads**: the DAX block loader root:6D00 sends command 0 before a read and 1 after (root:6D32 / :6D74 /
-  :6E46 / :6EA5), as Curse's root:64A8; settled by the same rule (b) as Curse (§6.2 "Disk loads").
+  :6E46 / :6EA5), as Curse's root:64A8; settled by the same rule (b) as Curse (section 6.2 "Disk loads").
 - **Overlay-load brackets**: "if DS:741C: command 255; …; if not DS:741C: install CS:00CB" in the start-up (root:028E
   – root:03B3) and in COMBAT `tpov_0050:1a60` (OVR 0x26BF – 0x2906, 14 pairs): one bracket before the branch (a
   branch on the party record's +0x3F8 has none after it, `tpov_0066:0060`; the +0x6D8 / +0x5C4 branches and the
@@ -1053,7 +1053,7 @@ command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
 | 19DC | 11 | 10 | Fireball cast `tpov_0113:1657` (OVR 0x2DCA2); ECL CALL $B203 with $A4B0 = 10 (`tpov_0050:3499`) | same |
 | 19DE | 12 | 11 | missile `tpov_00c9:2872`: at its entry (`:287c`) and again for item types 5, 7, 0Ch, 1Eh, 42h (`:2950`) | the item types differ (below) |
 | 19E0 | 13 | 12 | nothing | Curse: the introduction's tune 12; SotSB's title plays `SOUND.DAX` instead |
-| 19E2 | 14 | 13 | nothing (past the song table, §9.3) | as Curse |
+| 19E2 | 14 | 13 | nothing (past the song table, section 9.3) | as Curse |
 
 - Read s154: the cast (`tpov_0113:1403`: spell 2Fh Fireball → 19DC, 33h Lightning Bolt → 19D6, any other → 19CA),
   the CALL $B203 pick, the effect message pair, the move and the turn, the missile routine. The other rows are placed
@@ -1062,7 +1062,7 @@ command 255 (OVR 0x64D, `tpov_0047:057b`, an immediate):
   tune 12.
 - **The missile's second cue** (`tpov_00c9:2872`, read s154): tune 11 at the entry, then by the item's type (+0x2E):
   42h, 5, 7, 0Ch, 1Eh → tune 11 again; 2, 3, 6 → tune 8; 1Ch, 1Dh → tune 5; any other → tune 8. Curse's sets
-  (`Fight.CotabMissileCue`, §6.3) are other numbers: SotSB's item types are its own (`ITEMS` differs). The SotSB
+  (`Fight.CotabMissileCue`, section 6.3) are other numbers: SotSB's item types are its own (`ITEMS` differs). The SotSB
   fight uses its own mapping (`Fight.SotsbMissileCue`, s155); the second cue comes before the flight's call, as Curse's
   (read s155: the code after the cue pushes the flight's arguments).
 - **Engine paths keyed on Curse** that a SotSB port meets (not changed s154; the SotSB fight and Client host are not
@@ -1150,15 +1150,60 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   oracle runs it). The waits (`tpov_0047:0000`) poll a key (root:7299) until DOS time (root:5E6B: hundredths from
   Get Time) passes n × 100: n **DOS** seconds, and DOS time runs 4× fast while the music's PIT rate is set, so the
   five waits are 3.75 / 12.5 / 12.5 / 15 / 20 s, **63.75 s** plus the picture loads (root:2CD8) and `tpov_0047:029c`:
-  the title (with no key) most likely stops the 84.5 s song at about 64 s through function 3 `[?]` (not measured).
-  The picture loads go through the DAX loader root:6D00, which sends effect commands 0 and 1 (§9.3) with the
+  the title (with no key) stops the 84.5 s song through function 3: measured s169 in DOSBox-X (3000 cycles, EGA) 75.9 s
+  after the first note, the waits plus the picture loads ("AdLib check" below).
+  The picture loads go through the DAX loader root:6D00, which sends effect commands 0 and 1 (section 9.3) with the
   effects' timer out: whether command 0's tune-0 programming writes 61h / C0h outside a tick, and so cuts the
   music's sounding note, was not checked `[?]`.
-- **Ported** (s155) for the speaker and the Tandy (§9.6). **Not ported** `[?]`: the AdLib, CMS, Innovation and Covox
-  outputs (their note, instrument and echo routines, within CS:0BE0 – CS:1FFE) and their synthesis (the engine has no
-  OPL2, SAA1099, SID or AY synthesis); their port streams, every interrupt, are in `title_music_full.json` for a
-  later port (s156; the lane judged a synthesiser port not cheap). Sorted s157: not play (the title music only, a sound
+- **Ported** (s155) for the speaker and the Tandy, (s169) for the AdLib (section 9.6). **Not ported** `[?]`: the
+  CMS, Innovation and Covox outputs (their note and instrument routines: Covox CS:0C86–0F04, Innovation CS:164F–1BF0,
+  CMS CS:1BF1–1FFE) and their synthesis (the engine has no SAA1099, SID or AY synthesis); their port streams, every
+  interrupt, are in `title_music_full.json` for a later port. Sorted s157: not play (the title music only, a sound
   device's output; the game itself plays the same on every setting), so it does not hold up G9.
+- **AdLib output** (read s169, CS:0F05–CS:1560; E: `SotsbMusicTests` against `title_music_full.json`, every one of
+  the 6151 interrupts, the init, the play and the five stops, register for register):
+  - Registers go out as index at 388h, data at 389h (CS:2A47, through CS:0F18 with the base DS:033A). Data: DS:00BC
+    the rhythm-mode-off flag (0: rhythm mode on, so every BDh write is 20h | the drum bits DS:00DB), DS:00DC the 18
+    operator offsets by slot − 1, DS:0100 / DS:0109 the slot of each channel (rhythm off / on), DS:0114 the 12
+    F-numbers of the octave, DS:012C 12 F-number steps per detune unit (the echo voices'), DS:00BD each voice's
+    FM channel (voice n: channel n at the start), DS:00C9 each voice's instrument, DS:033C 8 instrument records of 12
+    bytes, DS:039C a bit per allocated channel.
+  - Init (CS:1258, after the all-off CS:22EA: 61h, then CS:1223 key off B0h..B8h = 0Eh and BDh = 20h): BDh, 08h = 40h,
+    E0h + every operator = 0 (CS:11DB), register 01h = 0 (so the waveform selects are off: every operator a sine), the
+    drum bits and the channel bits cleared. Then (CS:2109) instruments 0..7 from `GLBR` parts 0..7 (CS:207F →
+    CS:1277: the part reader CS:0124, its first 12 bytes; part = slot here).
+  - Play: song 0's set-up (CS:2141 with DS:0000's byte for the song, 0) turns the echo voices off (DS:00D5..D7 = 0).
+    Songs 1 and 2 (set-ups 2 and 3) would delay echo voices 3..5 (DS:0303, DS:00D8..) behind voices 0..2: not
+    ported `[?]`, the program plays song 0 only.
+  - Event 81h (CS:0A15): the voice's note off, then CS:229E → CS:1527: voice n takes instrument n (voice 1's for voices
+    4..; the event's second byte is ignored): its old channel's bit cleared, a channel allocated (CS:0F55: the
+    instrument's own channel, byte +1, when not 0, else the lowest free of 0..6, 7 when all are taken) and programmed
+    (CS:1050: for each operator BDh, 08h = 40h, 40h+op, C0h+ch (the modulator's turn), 60h+op, 80h+op, 20h+op from the
+    record's +4/+5, +0Ah, +6/+7, +8/+9, +2/+3; a percussion channel, rhythm on and channel above 6, gets its
+    modulator only).
+  - Note (CS:14C1 → CS:12B7): voices 0..2 at their volume, voices 3.. at volume × 100 >> 7. Key off: A0h+ch = 4Ah,
+    B0h+ch = 0Eh. Then (volume ≥ 0) the carrier's 40h = 3Fh − ((3Fh − TL) × volume >> 7) with the KSL bits kept,
+    A0h = the F-number's low byte, B0h = its bits 8–9 | (octave − 1, 0..7) << 2 | 20h (key on). A percussion channel
+    (7 or 8 → frequency on channel 7, 9 or 10 → 8) clears and sets its drum bit 1 << (10 − ch) in BDh instead of a
+    key-on and levels its modulator. The title song only keys channels 0..2 (no drum bit ever set).
+  - Stop (function 3): 61h and CS:1223 (all off), then the AdLib's shutdown CS:1273 = CS:1223 again (no 61h).
+  - **Original bug (fixed):** the part reader CS:0124 keeps the 16 part sizes in a stack buffer but reads and
+    byte-swaps them through DS (`push word [bx]` CS:01CB, `mov [bx],ax` CS:01DA: the driver's DS is not SS), so a
+    part's offset sums whatever DS:FF7C.. holds. The oracle (zero memory) and DOSBox-X both give part 0 for every
+    instrument; the engine reads part i (`original-bugs.md`). Parts 0, 1, 3 and 4 are the same bytes, so only voice 2
+    (instrument 2: `B1 22 C5 05 6E 8B 17 0E 02 0E`, modulator ×1 with tremolo (AM), sustain and KSR, carrier ×2) sounds different.
+- **AdLib check** (s169): DOSBox-X 2026.01.02 on Xvfb (`dosbox_xvfb.sh start :N GAME START`, `MACHINE=ega`,
+  `CONF_EXTRA` `[mixer] nosound=false rate=49716` and `[sblaster] sbtype=none oplmode=opl2`: its OPL2 at 388h with no
+  Sound Blaster; this build has no CAPTURE command, so `parec -d goldbox_dosbox_N.monitor --rate=48000
+  --channels=1 --file-format=wav` recorded the script's own null sink), a scratch game copy with `BLADES.CFG`'s sound
+  line `A`. Against `goldbox-tools sotsb-music GAME OUT.wav --adlib --as-program --rate 48000` by
+  `tools/scripts/music_wav_compare.py`: tempo ratio 1.0000 and lag 0 (onset curves 0.70; no drift over 70 s in
+  10 s windows), onset peaks 55 % within 30 ms, semitone-band spectrum correlation 0.994, same five strongest bands,
+  mean band difference 0.6 / 1.1 dB below / above 880 Hz. The Client (`client_xvfb.sh start :N --game GAME --sound
+  adlib`, `client_xvfb.sh audio`) against the tool's render: band correlation 0.994, 0.3 / 0.5 dB, onset lag 0–30 ms
+  over 60 s (cause not examined); the Client's title stopped the song at 63.7 s (its waits, section 9.5 above, with no
+  picture-load time). In DOSBox-X (3000 cycles, EGA) the title stopped the music
+  75.9 s after its first note (the song lasts 84.5 s): the title's waits plus its picture loads.
 
 ### 9.6 Module and engine
 
@@ -1166,24 +1211,36 @@ made with `retrore load --dos-raw --dos-offset 100 --dos-entry 100`, kept outsid
   `driver` `por-1.3`, `commands` `cotab-1.3`, `cueTable` 0x19C4 and the 16 `cueWords`. `GameModule.Sound()` reads it
   as for Curse (the unit from `commands`, the words from the file), so the Client plays SotSB's effects as Curse's
   (start-up install, no auto-stop wait, `SoundCallTimeline`). No Client change.
-- `EncounterHost`: Curse's COMBAT brackets also for the SotSB profile (§9.3).
+- `EncounterHost`: Curse's COMBAT brackets also for the SotSB profile (section 9.3).
 - **Title music** (s155): `SotsbSound.WriteMusic` (the importer's step) writes `audio/dos/music.json`
   (`MusicDocument`, `driver` `sotsb-1.3`): block 2 whole (`song`) and what the driver's code holds, found by its code
   in block 1 (`SotsbSound.MusicFrom`): `songLibrary` 1B2h, the two pitch tables, `wholeNote` 6900h, `tempoDivisor`
   76h, `timerDivisor` 4000h. `GameModule.Music()` reads it. `SotsbMusicDriver` (GoldBox.Core `Sound/SotsbMusic.cs`)
   is functions 0–3 and the INT 1Ch handler for the speaker and the Tandy; `SotsbMusicPlayer` renders it through
-  `PcSpeakerSynth` / `Sn76489Synth`. E: `SotsbMusicTests` (the init's output writes, the play's, then every
-  interrupt to the song's end, against the fixture: both devices match). `goldbox-tools sotsb-music GAMEDIR OUT.wav
-  [--tandy]` renders it. **The Client does not play it**: the Client has no SotSB title (the SotSB host is not
+  `PcSpeakerSynth` / `Sn76489Synth`, or the AdLib's writes through `Opl2Synth` (s169). E: `SotsbMusicTests` (the
+  init's output writes, the play's, then every interrupt to the song's end, against the fixture: the three devices
+  match). `goldbox-tools sotsb-music GAMEDIR OUT.wav [--tandy|--adlib [--as-program]]` renders it. The AdLib tables
+  (`SotsbAdLibTables`: F-numbers, steps, slots, operator offsets, the rhythm flag) are found by the code that reads
+  them (CS:1034, CS:12B7, CS:11DB); a module without them (imported before s169) plays the speaker under ADLIB.
+- **OPL2** (s169): `Opl2Chip` (GoldBox.Core `Sound/Opl2.cs`) is a port of ymfm's YM3812 (BSD-3, notice in the file
+  and in `THIRD-PARTY-NOTICES.md`): 9 two-operator channels, rhythm mode, LFOs, the four waveforms, the YM3014 DAC's
+  truncation; a sample at clock / 72 = 49716 Hz, resampled linearly by `Opl2Synth`. E: `Opl2Tests` (a register
+  script over every path gives ymfm's own samples, hash pinned; ymfm built from its sources with a ten-line harness
+  fed the same script: identical for 22,000 samples and for the whole title stream, 1,024,500 samples).
+- **Client** (s169): the SOUND choice **ADLIB** (`--sound adlib`, settings word `adlib`): SotSB's title music on the
+  OPL2, every effect on the PC speaker (SotSB's mode 2 sends the effects to the speaker, section 9.1; PoR and Curse
+  have no AdLib sound, so ADLIB is the speaker there). The default stays PC SPEAKER: no rule picks a default device
+  (the original's driver plays the AdLib whenever one is present, whatever `BLADES.CFG` says; the Client follows the
+  setting). **The Client does not play it**: the Client has no SotSB title (the SotSB host is not
   ported), so no hook was placed; which device the title should use (the program's detection would pick an AdLib if
   present, which the engine cannot play) is open.
 
 ## 10. Secret of the Silver Blades Amiga v1.0 (P, E)
 
 Read s160 from disk 1's program `Secret` (3 hunks, A4 = h1 + 0x7FFE set at h0:49502; calls `jsr d16(a4)` through
-`jmp abs.l` stubs in h1, as Curse's §8). Ghidra: `~/snap/ghidra/common/sotsbamiga10` (`h0:XXXX` = hunk 0 offset,
+`jmp abs.l` stubs in h1, as Curse's section 8). Ghidra: `~/snap/ghidra/common/sotsbamiga10` (`h0:XXXX` = hunk 0 offset,
 flat = + 0x10000); the routines were read with capstone over its export and a script that resolves the stubs. Two
-players: **Curse's** (§8: the same `sounds.glb` byte for byte, the sample player h0:471b4 = Curse's h0:42056 but for
+players: **Curse's** (section 8: the same `sounds.glb` byte for byte, the sample player h0:471b4 = Curse's h0:42056 but for
 its copy limit 0x7FF8, the SLB sequencer h0:3ed96, PlaySong h0:3ed4e, stop h0:3ea18, the note tables at A4 −0x45F8 /
 −0x45E6 / −0x45B0 / −0x4612, Curse's bytes), and the **MX player** (h0:4A202 … h0:4C38E, hand-written assembler with
 absolute addresses, its data at $5FE92 … $60764 in h1) for `DISK1/SECRET.MX`. `SECRET.SLB` (Curse's format, one
@@ -1207,8 +1264,14 @@ the track flag cleared. So a sample word ends a playing track.
 **h0:31bb0(n)** with `SECRET.MX` loaded: the sample flag kept in A4 −0x34D1, the channels silenced (h0:46dcc), the
 flag cleared (h0:46df8(0)), the sample player's audio.device closed (h0:46d28); then the MX select h0:4b950(n) ("Song
 not found %d" h0:31e94 when n is past the count) and start h0:4b852(0); A4 −0x34D0 := 1. Without `SECRET.MX`: track 0
-is Curse's PlaySong(0) of `SECRET.SLB` (h0:3ed4e), tracks 1–6 two calls of h0:47018 around a 6-tick delay (h0:3ddfa)
-`[?]` (not read: a tone routine; unreachable where the MX file loads).
+is Curse's PlaySong(0) of `SECRET.SLB` (h0:3ed4e), tracks 1–6 two calls of h0:47018 around a 6-tick delay (h0:3ddfa).
+**Read s169:** h0:47018 silences the four channels (h0:46dcc), sounds channel 0 at period 0x2F8, velocity 0x7F
+through the hardware tone h0:46e2e (Curse's h0:424b8: a 9-, 27- or 54-byte wave by the period, AUDxVOL = velocity / 8
++ 3), waits 8 ticks of the 72 Hz clock running the song task, and silences them again: each track 1–6 is two such
+blips. The fallback runs only when the load h0:4c094 returns 0: the file not opened, not "MXTX", a short read, or an
+AllocMem (chip) refused. Every disk set holds `SECRET.MX` (the importer needs it) and the A500 with 1 MB loads it
+(FS-UAE, section 10.4), so it is a machine artifact (a short-memory or broken-disk path, decisions "(b)"): not
+ported, the Client always plays the MX tracks.
 
 **The words by caller** (a scan of every `jsr -$7a0a(a4)` with its pushed word; 40 sites): the DOS words + 1 for the
 samples (cast h0:33958 / 3394c / 33940 = 3 / 9 / 12 for any spell / Lightning Bolt / Fireball, DOS 2 / 8 / 11; the step
@@ -1224,13 +1287,24 @@ samples (cast h0:33958 / 3394c / 33940 = 3 / 9 / 12 for any spell / Lightning Bo
 | 19, 20 | 5, 6 | h0:2fbfe / 2fc12 in the big-picture draw h0:2fbba when the loaded BIGPIC (A4 −0x236C) is 0x75 / 0x76 (117 / 118); the draw's callers h0:1e48e (after the load h0:2fb66: PICTURE) and h0:fc12 (taken as the view redraw by its shape `[?]`) | none |
 
 **Ctrl-T** (key 0x14; h0:3c4c, h0:17a92 / 17ab8, h0:212e2; Ctrl-S 0x13 is the sound toggle h0:31e3e) calls
-h0:31e56: A4 −0x34D2 (music on) flipped; with `SECRET.MX` the MX master volume request `$60678` := 0x40 or 0 and its
-flag `$6067B` set (the tick h0:4b3b4 applies it to every voice), else Curse's music flag (h0:3ea72). Not ported: the
-Client's own mute covers it (as Ctrl-S, §9.3); the port keeps the master volume at 0x40.
+h0:31e56: A4 −0x34D2 (music on; set to 1 at start-up, h0:31e1c) flipped; with `SECRET.MX` the MX master volume
+request `$60678` := 0x40 or 0 and its flag `$6067B` set, else Curse's music flag (h0:3ea72). The tick's head
+h0:4b3b4 takes the request into the master `$606D8`, copies the velocity bit, and sets bit 7 (changed) of the channel
+of every voice in use, so each voice's update sends ADCMD_PERVOL with the new volume; the flag cleared. Samples are
+not touched. **Ported s169** (`SotsbAmigaSound.ToggleMusic`, `SotsbMxPlayer.RequestMaster`; the Client's Ctrl+T on
+a SotSB module with the Amiga sound, `ActionInput.ToggleMusic`; test `SotsbAmigaSoundTests`).
+
+**The key beep h0:3de30** (read s169): Curse's h0:39d72 (section 8.4) byte for byte but for the stub offsets (music
+flag off through A4 −0x77a0, channel 2 period 0x12D velocity 0x7F through A4 −0x752a, off at 5 ticks of the 72 Hz
+clock A4 −0x7638, music flag on at 6), found by its pushed 0x7F / 0x12D / 2. Its nine callers sit where Curse's do
+(byte-matched): the text prompt h0:3e32e / 3e376 / 3e41a (a click, Return on an empty field, a refused key), the
+number prompt h0:3e582, the yes/no prompt h0:3e7a2 / 3e7fe / 3e842, the insert-disk requester h0:3f392 / 3f44a (a
+machine artifact). Ported as Curse's: the Client beeps on the Amiga device when its text prompt refuses a key
+(`SotsbAmigaSound.Beep`, `TextRequest.Refused`).
 
 Other 255 callers: h0:176a6, h0:17746, h0:1f564, h0:30992 (not placed `[?]`; Curse's 255 calls were not ported
 either beyond the fight and the defeat). Word 6 at h0:15540 / h0:39e82 / 39ee8 and 4 at h0:16612 / 1a9b0 are the DOS
-cues 5 and 3 (§9.4 rows by position).
+cues 5 and 3 (section 9.4 rows by position).
 
 ### 10.2 `SECRET.MX` (the load h0:4c094)
 
@@ -1248,7 +1322,9 @@ the channel; word 2 the delta in ticks from the previous event (192 a beat); wor
 the player knows: 0x80 tempo (byte 1 × 16; word 4 a ramp length), 0xFF the end, 0xE0 bend, 0xB0 controller (5, 6, 7,
 10, 0x25, 0x40, 0x41, 0x51, 0x64, 0x65, 0x79, 0x7B, 0x7E, 0x7F), 0xC0 program, 0xA0 meta (1 signal a task, 2 / 3 a
 repeat). **`SECRET.MX` holds notes, one tempo event at each track's start (82, 101, 104, 92, 52, 86, 86) and the
-end**; the rest is not ported (the importer refuses a file that has them) `[?]`. Track lengths to the end event: 20544,
+end**; the rest is not ported (the importer refuses a file that has them). Settled s169: the game's one MX file,
+on every disk set, holds none of them, the program loads no other, and the oracle's seven tracks never run those
+paths (section 10.3): unused by the game, not open. Track lengths to the end event: 20544,
 1152, 1152, 1152, 2304, 1920, 1152 ticks (track 0 about 79 s); track 0 has notes with velocity nibble 0 (silent).
 
 ### 10.3 The player (P, E)
@@ -1305,7 +1381,7 @@ end**; the rest is not ported (the importer refuses a file that has them) `[?]`.
   (`SotsbAmigaSoundImport`: Curse's samples / SLB / note tables with the program checked at the A4 load h0:49502 and
   the table reads h0:46c42 / 46c64 / 46c8a / 46f92 (`CotabAmigaSoundImport.Sotsb`); `SECRET.MX` and the pitch table,
   the routine h0:4a9c2 checked).
-- `SotsbAmigaSound` (Core): the dispatcher of §10.1 over `CotabAmigaSound` (the samples) and `SotsbMxPlayer`, ticked
+- `SotsbAmigaSound` (Core): the dispatcher of section 10.1 over `CotabAmigaSound` (the samples) and `SotsbMxPlayer`, ticked
   at the PAL frame (49.92 Hz). `AudioDeviceSynth` plays the requests on a `PaulaSynth` (a model of audio.device, not
   read: a write starts at once on a silent channel, else at the end of the queued one's last cycle; a one-cycle write
   with nothing after it switches the channel's DMA off at its end; CMD_FLUSH empties the queue and stops the channel;
@@ -1322,7 +1398,7 @@ end**; the rest is not ported (the importer refuses a file that has them) `[?]`.
   loads `SECRET.MX` on this machine (the title is the MX track, not `SECRET.SLB`'s song), plays word 14 at the title,
   then runs its demo, whose fight opens with word 15 and whose actions sound samples. Recorded 10 minutes from the
   emulator's own null sink with `parec` (48 kHz stereo; `floppy_drive_volume = 0`, `uae_sound_stereo_separation = 10`)
-  and compared with `sotsb-amiga-sound --rate 47923` (FS-UAE plays the PAL frame at 50 Hz, §5.6), aligned by envelope
+  and compared with `sotsb-amiga-sound --rate 47923` (FS-UAE plays the PAL frame at 50 Hz, section 5.6), aligned by envelope
   cross-correlation:
   - the title (track 0, 79 s): semitone-band spectrogram correlation per 50 ms frame median 0.993, envelope 0.87, the
     alignment at lag 0 in every 10 s piece (no tempo drift over 70 s), waveform correlation in 20 ms windows (±1 ms)
@@ -1332,7 +1408,7 @@ end**; the rest is not ported (the importer refuses a file that has them) `[?]`.
     track's end, as word 2's stop does (the render without word 2 rings 4.17 s);
   - band levels of the title against the render: within 1 dB to 6 kHz with **the LED off** (with it on, 3–6 kHz would
     be 5.7 dB low), so the header's flag bit 0 = 0 holds; above 6 kHz the capture is 7 dB lower (FS-UAE's resampling,
-    as §5.6 left above 6 kHz);
+    as section 5.6 left above 6 kHz);
   - the demo's samples, each onset against the 11 renders: words 8, 3 and 6 (DOS 7, 2, 5) at correlation 0.84–0.998,
     every other sample below 0.41; one onset (286.9 s) matched nothing (a sample cut by the next one).
   - Method (scripts in the lane's scratch, recipe here): FS-UAE through phantasie-remaster's `fsuae_run.sh` with

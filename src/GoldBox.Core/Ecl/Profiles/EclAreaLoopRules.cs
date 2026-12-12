@@ -9,7 +9,7 @@ public enum EclScriptSwitchShape
     /// </summary>
     Por13,
     /// <summary>
-    /// Curse (<c>tpov_003c:3677</c>, OVR 0x3F80; cotab-ecl.md §7): every pass runs vector 4; the old-script cell is
+    /// Curse (<c>tpov_003c:3677</c>, OVR 0x3F80; cotab-ecl.md section 7): every pass runs vector 4; the old-script cell is
     /// written after vector 4 only (when it did not switch again), then vectors 0 and 1 while no NEWECL ran.
     /// </summary>
     Cotab,
@@ -18,8 +18,8 @@ public enum EclScriptSwitchShape
 }
 
 /// <summary>
-/// The area loop facts of one dialect the VM and a game host use (cotab-ecl.md §7, §10). Null or false: the dialect has
-/// no such rule (SotSB's rules are read: sotsb-party.md §4, G9 s160).
+/// The area loop facts of one dialect the VM and a game host use (cotab-ecl.md section 7, section 10). Null or false: the dialect has
+/// no such rule (SotSB's rules are read: sotsb-party.md section 4, G9 s160).
 /// </summary>
 public sealed class EclAreaLoopRules
 {
@@ -151,11 +151,26 @@ public sealed class EclAreaLoopRules
     public ushort? NoAreaMapCell { get; init; }
 
     /// <summary>
-    /// SotSB's second area-map cell (globals word 0x3FA, $4CFD; the view redraw, sotsb-party.md §4a): the redraw clears
+    /// SotSB's second area-map cell (globals word 0x3FA, $4CFD; the view redraw, sotsb-party.md section 4a): the redraw clears
     /// the map flag unless it holds 255. The A command does not test it (it toggles the flag and draws the view). Null:
     /// no such cell (PoR, Curse).
     /// </summary>
     public ushort? AreaMapOnCell { get; init; }
+
+    /// <summary>
+    /// SotSB's stitched areas (docs/automap.md "Stitched areas"): the scripts that lay a big area over one 16 × 16 map
+    /// and keep the party's big-map square in <see cref="AreaMapOnCell"/> (x) and the cell after it (y), with whether
+    /// their rooms turn against the big map by the cell after that ($4CFF, block 32 only). Script → turns. Null: none.
+    /// </summary>
+    public IReadOnlyDictionary<int, bool>? StitchedScripts { get; init; }
+
+    /// <summary>
+    /// The stitched scripts that hold several levels on one big map's coordinates (SotSB's mines, scripts 49–51: all
+    /// start at pair 50, 50 off the wheel lift) and the cell that tells the levels apart (SotSB $4C69, the level the
+    /// lift's block 48 stores and "YOU HAVE REACHED LEVEL" prints). Their stitched maps are keyed by script and level
+    /// (<c>script × 1000 + level</c>). Null: none.
+    /// </summary>
+    public (IReadOnlySet<int> Scripts, ushort Cell)? StitchedLevels { get; init; }
 
     /// <summary>
     /// The step-cancel cell a script sets to 255 or more in vector 0 to cancel the step: PoR $6DC9 (the host's
@@ -182,7 +197,7 @@ public sealed class EclAreaLoopRules
     /// </summary>
     public byte? CommandLineGameMode { get; init; }
 
-    /// <summary>The door menu's and step's game rules (docs/re/cotab-ecl.md §7 "Doors"): PoR's unless set.</summary>
+    /// <summary>The door menu's and step's game rules (docs/re/cotab-ecl.md section 7 "Doors"): PoR's unless set.</summary>
     public Doors.DoorRuleSet Doors { get; init; } = GoldBox.Core.Doors.DoorRuleSet.Por;
 
     /// <summary>

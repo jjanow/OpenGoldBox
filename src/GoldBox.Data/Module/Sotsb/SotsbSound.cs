@@ -5,7 +5,7 @@ using GoldBox.Data.Dax;
 namespace GoldBox.Data.Module.Sotsb;
 
 /// <summary>
-/// Secret of the Silver Blades' sound effects from the player's START.EXE (docs/re/sound.md §9): PoR's PC-speaker /
+/// Secret of the Silver Blades' sound effects from the player's START.EXE (docs/re/sound.md section 9): PoR's PC-speaker /
 /// Tandy driver with SotSB's own tunes, found by the same code (<see cref="PorSoundDriver"/>; in v1.3 its data starts
 /// at CS:0118 of segment 0x07E4), and the cue table found by its shape in the data segment (DS:19C4 in v1.3). The sound
 /// unit around the driver is Curse's (timer resident, no auto-stop), so the sound carries
@@ -48,7 +48,7 @@ public static class SotsbSound
         return null;
     }
 
-    // The music driver's code (SOUND.DAX block 1, docs/re/sound.md §9.5), each with the offset of the operand the port
+    // The music driver's code (SOUND.DAX block 1, docs/re/sound.md section 9.5), each with the offset of the operand the port
     // reads; -1 matches any byte (the operands). Block offset 0 is the driver's CS:0100.
     private const int X = -1;
     private static readonly (string Name, int[] Code, int Operand)[] MusicCode =
@@ -69,6 +69,50 @@ public static class SotsbSound
         ("song library", [0x8B, 0x46, 0xFC, 0x05, X, X, 0x83, 0xD2, 0x00], 4),
     ];
 
+    // The AdLib output's tables (docs/re/sound.md section 9.5), optional: a driver without them has no AdLib.
+    private static readonly (string Name, int[] Code, int[] Operands)[] AdLibCode =
+    [
+        // 1034: cmp byte [MELODIC],0; jz; mov bx,[bp+4]; mov al,[bx+SLOTS]; jmp; ...; mov al,[bx+SLOTS+9]; pop bp; ret
+        ("slots", [0x80, 0x3E, X, X, 0x00, 0x74, 0x09, 0x8B, 0x5E, 0x04, 0x8A, 0x87, X, X, 0xEB, 0x07, 0x8B, 0x5E, 0x04,
+            0x8A, 0x87, X, X, 0x5D, 0xC3], [2, 12, 21]),
+        // 12B7: mov bx,[bp-0A]; shl bx,1; mov ax,[bx+FNUMS]; ...; mov ax,[bx+STEPS]; mul word [bp+0A]
+        ("F-numbers", [0x8B, 0x5E, 0xF6, 0xD1, 0xE3, 0x8B, 0x87, X, X, 0x8B, 0x5E, 0xF6, 0xD1, 0xE3, 0x50, 0x8B, 0x87, X, X,
+            0xF7, 0x66, 0x0A], [7, 17]),
+        // 11DB: dec bx; shl bx,1; mov ax,[bx+OPERATORS]; add ax,0E0h
+        ("operators", [0x4B, 0xD1, 0xE3, 0x8B, 0x87, X, X, 0x05, 0xE0], [5]),
+    ];
+
+    private static SotsbAdLibTables? AdLibFrom(byte[] driver, int ds)
+    {
+        var w = new List<int[]>();
+        foreach (var (_, code, operands) in AdLibCode)
+        {
+            int at = Find(driver, code);
+            if (at < 0)
+                return null;
+            w.Add([.. operands.Select(o => driver[at + o] | driver[at + o + 1] << 8)]);
+        }
+        if (w[0][2] != w[0][1] + 9)
+            return null;
+        bool InRange(int offset, int size) => ds + offset >= 0 && ds + offset + size <= driver.Length;
+        if (!InRange(w[0][0], 1) || !InRange(w[0][1], 18) || !InRange(w[1][0], 24) || !InRange(w[1][1], 24)
+            || !InRange(w[2][0], 36))
+            return null;
+        int[] Words(int offset, int n) =>
+            [.. Enumerable.Range(0, n).Select(k => driver[ds + offset + 2 * k] | driver[ds + offset + 2 * k + 1] << 8)];
+        var tables = new SotsbAdLibTables(Words(w[1][0], 12), Words(w[1][1], 12), driver.AsSpan(ds + w[0][1], 18).ToArray(),
+            Words(w[2][0], 18), driver[ds + w[0][0]] != 0);
+        try
+        {
+            tables.Validate();
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+        return tables;
+    }
+
     private static int Find(byte[] code, int[] pattern)
     {
         for (int i = 0; i + pattern.Length <= code.Length; i++)
@@ -83,7 +127,7 @@ public static class SotsbSound
     }
 
     /// <summary>
-    /// The title music from <c>SOUND.DAX</c>'s two blocks (docs/re/sound.md §9.5): the song file whole, and the
+    /// The title music from <c>SOUND.DAX</c>'s two blocks (docs/re/sound.md section 9.5): the song file whole, and the
     /// driver's tables and constants found by its code. Null when a piece is missing or the song file is not a
     /// <c>GLBR</c> library followed by an <c>SLBR</c> one.
     /// </summary>
@@ -107,7 +151,8 @@ public static class SotsbSound
             || !song.AsSpan(0, 4).SequenceEqual("GLBR"u8) || library + 10 > song.Length
             || !song.AsSpan(library, 4).SequenceEqual("SLBR"u8))
             return null;
-        var image = new SotsbMusicImage(song, library, speaker, tandy, Word(3), Word(4), driver[t] | driver[t + 4] << 8);
+        var image = new SotsbMusicImage(song, library, speaker, tandy, Word(3), Word(4), driver[t] | driver[t + 4] << 8,
+            AdLibFrom(driver, ds));
         try
         {
             image.Validate();
