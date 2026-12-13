@@ -24,6 +24,8 @@ public static class PodTextCatalog
     public static readonly IReadOnlyDictionary<string, int> Overlay = new Dictionary<string, int>
     {
         ["Msg.PartyKilled"] = 0x19C2, // content
+        ["PodExplore.JournalEntry"] = 0x261D, // tpov_0040:23fd (PoD JOURNAL), CS:23D7
+        ["PodExplore.JournalEnd"] = 0x2640, // tpov_0040:23fd (PoD JOURNAL), after the number
         ["Msg.PressEnter"] = 0x19DE, // content
         ["Msg.ShareContinue"] = 0x19DE, // content
         ["Msg.DamageContinue"] = 0x19DE, // content
@@ -279,6 +281,7 @@ public static class PodTextCatalog
         ["CombatMsg.PartiallyHealed"] = 0x367F8, // content
         ["CombatMsg.Guarding"] = 0x36BDA, // content
         ["CombatMsg.IsBandaged"] = 0x37278, // content
+        ["PodStart.OnlyConscious"] = 0x38E23, // PoD tpov_0102:0e0c's bottom line (status not 0), s176 W3
         ["PartyMsg.ChangeNotQualified"] = 0x38E44, // content
         ["PartyMsg.ChangeHeading"] = 0x38E56, // content
         ["PartyMsg.ChangeSelect"] = 0x38E66, // context
@@ -388,6 +391,7 @@ public static class PodTextCatalog
         ["PartyMsg.IconFrames"] = 0xBB43, // DS:1CD3, referenced
         ["PartyMsg.IconNew"] = 0xBB6C, // DS:1CFC, referenced
         ["PartyMsg.IconOld"] = 0xBB95, // DS:1D25, referenced
+        ["PartyMsg.IconOk"] = 0xBBBE, // DS:1D4E, the icon editor's closing question (PoD tpov_0075:3d36), s176 W3
         ["Msg.HasBeenSelected"] = 0xBF6D, // DS:20FD, referenced
         ["Msg.SotsbBuys"] = 0xC107, // DS:2297, referenced
         ["Msg.SotsbBuysA"] = 0xC130, // DS:22C0, referenced
@@ -410,6 +414,20 @@ public static class PodTextCatalog
         ["PartyMsg.SotsbModifyWords"] = 0xCC62, // DS:2DF2, referenced
         ["Msg.SaveSlots"] = 0xCD2F, // DS:2EBF, referenced
         ["Msg.PicsExit"] = 0xCDD3, // DS:2F63, referenced
+        ["PodExplore.CommandLine"] = 0xCDAA, // DS:2F3A, PoD tpov_0068:0214's 3D and overland menu
+        // s176 lane W2: the words and prompts the host's menus showed as command names (DS + 0x9E70, PoD's own strings)
+        ["PodCamp.Menu"] = 0xD115, // DS:32A5, PoD tpov_006b:2829's camp menu (Save View Magic Rest Alter Fix Exit)
+        ["PodCamp.Alter"] = 0xD167, // DS:32F7, PoD tpov_006b:172b's Alter menu
+        ["PodCamp.Speed"] = 0xCD81, // DS:2F11, PoD tpov_006b:15fa's speed menu
+        ["PodCamp.Difficulty"] = 0xD190, // DS:3320, PoD tpov_006b:156e's difficulty words (Exit added by the menu)
+        ["PodTemple.Menu"] = 0xCFDD, // DS:316D, PoD tpov_004c:0b3c's temple menu
+        ["PodStart.Unsaved"] = 0xB838, // DS:19C8, PoD tpov_0075:011f's Exit, the second question
+        ["PodStart.AddFrom"] = 0xBAC8, // DS:1C58, PoD tpov_0075:34c0's source prompt
+        ["PodStart.AddSources"] = 0xCC8B, // DS:2E1B, PoD tpov_0075:34c0's source words
+        ["PodStart.AddPrompt"] = 0xBAF1, // DS:1C81, PoD tpov_0075:34c0's list prompt
+        ["PodStart.AddWord"] = 0xCCB4, // DS:2E44, PoD tpov_0075:34c0's list word
+        ["PodStart.Version"] = 0xC625, // DS:27B5, PoD root:0002's title menu prompt
+        ["PodExplore.AreaNotHere"] = 0xBFE8, // DS:2178, PoD tpov_0068:0214's Area word with $001A set (root:54b0)
         ["CombatMsg.SpeedExit"] = 0xCDD3, // DS:2F63, referenced
         ["CombatMsg.ViewExit"] = 0xCDD3, // DS:2F63, referenced
         ["Menu.Shop"] = 0xCEF1, // DS:3081, referenced

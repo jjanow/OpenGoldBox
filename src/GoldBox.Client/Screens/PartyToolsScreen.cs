@@ -8,7 +8,7 @@ using GoldBox.Core.Game;
 namespace GoldBox.Client.Screens;
 
 /// <summary>What the party tools work on: the running game's party and the program's tables (docs/party-tools.md).</summary>
-public sealed class PartyToolsContext
+public sealed partial class PartyToolsContext
 {
     public required Func<EclParty?> Party { get; init; }
     public required ClientSettings Settings { get; init; }
@@ -100,7 +100,7 @@ public sealed class PartyToolsContext
 /// original program. Keyboard, mouse and pad each work it: up / down (keys, d-pad, stick, hover) pick a row, Confirm or a
 /// click chooses, Cancel or a right click goes back.
 /// </summary>
-public sealed class PartyToolsScreen : IScreen
+public sealed partial class PartyToolsScreen : IScreen
 {
     private readonly TextFont _font;
     private readonly IScreenHost _host;
@@ -140,11 +140,11 @@ public sealed class PartyToolsScreen : IScreen
     {
         var s = _x.Settings;
         var rows = new List<(string, Action)>();
-        if (s.ToolLevelUp && (_x.Training is not null || _x.CotabHall is not null || (_x.SotsbHall is not null && _x.ClassRecalc is not null)))
+        if (s.ToolLevelUp && (PodLevelUpOn || _x.Training is not null || _x.CotabHall is not null || (_x.SotsbHall is not null && _x.ClassRecalc is not null)))
             rows.Add(("LEVEL UP", () => Open(PickMember("LEVEL UP WHOM?", LevelUp))));
-        if (s.ToolFixStats && (_x.Cotab || _x.Sotsb ? _x.ClassRecalc is not null : _x.Training is not null))
+        if (s.ToolFixStats && (_x.Pod ? _x.PodRecalcs is not null : _x.Cotab || _x.Sotsb ? _x.ClassRecalc is not null : _x.Training is not null))
             rows.Add(("FIX STATS (THE PARTY)", FixStats));
-        if (s.ToolEncampFix && _x.Effects is not null)
+        if (s.ToolEncampFix && (_x.Effects is not null || _x.Pod))
             rows.Add((FixDrainOn ? "ENCAMP-FIX AND FIX DRAIN" : "ENCAMP-FIX (THE PARTY)", EncampFix));
         if (s.ToolRaceHack)
         {
@@ -163,7 +163,7 @@ public sealed class PartyToolsScreen : IScreen
 
     /// <summary>FIX DRAIN runs with ENCAMP-FIX: on, with a Restoration to run (not on SotSB, which has none: a drained
     /// level comes back by training, as in the program; docs/party-tools.md "On SotSB").</summary>
-    private bool FixDrainOn => _x.Settings.ToolFixDrain && !_x.Sotsb;
+    private bool FixDrainOn => _x.Settings.ToolFixDrain && !_x.Sotsb && (!_x.Pod || PodFixDrainOn);
 
     private Page PickMember(string title, Action<EclCharacter> then, EclCharacter? except = null)
     {
@@ -190,6 +190,8 @@ public sealed class PartyToolsScreen : IScreen
 
     private void Recalc(EclCharacter c)
     {
+        if (PodRecalc(c))
+            return;
         if (_x.Recalculate is { } cotab)
             cotab(c);
         else if (_x.ItemTypes is { } items)
@@ -211,7 +213,8 @@ public sealed class PartyToolsScreen : IScreen
             _learn.Enqueue((c, [.. list], first));
             return first;
         }
-        int n = _x.CotabHall is { } ds
+        int n = _x.Pod ? PodLevelUp(c, Learn)
+            : _x.CotabHall is { } ds
             ? GoldBox.Characters.CotabPartyTools.LevelUp(c, ds, _x.Random, Learn, GoldBox.Characters.CotabTraining.Fixes.Fixed)
             : _x.SotsbHall is { } tr
                 ? SotsbPartyTools.LevelUp(c, tr, _x.ClassRecalc!, m => _x.Random((ushort)m), Learn)
@@ -236,8 +239,8 @@ public sealed class PartyToolsScreen : IScreen
             rows.Add(($"{N(s),3} {(_x.SpellName(s) ?? "SPELL").Trim().ToUpperInvariant()}", () =>
             {
                 _learn.Dequeue();
-                l.Who[CreatureField.SpellsKnown + l.Written] = 0; // the level-up wrote its first choice; the player's goes in its place
-                l.Who[CreatureField.SpellsKnown + s] = 1;
+                SetKnown(l.Who, l.Written, 0); // the level-up wrote its first choice; the player's goes in its place
+                SetKnown(l.Who, s, 1);
                 _pages.Pop();
                 _note = $"{l.Who.Name.ToUpperInvariant()} LEARNED SPELL {N(s)}.";
                 NextLearn();
@@ -250,6 +253,11 @@ public sealed class PartyToolsScreen : IScreen
     {
         foreach (var c in Members)
         {
+            if (_x.Pod)
+            {
+                Recalc(c); // PoD: stat, class, stat (PodPartyTools.FixStats)
+                continue;
+            }
             if (_x.Cotab || _x.Sotsb)
                 _x.ClassRecalc!(c); // Curse's tpov_00fe:03c6 / SotSB's tpov_0164:0366, as after their level changes
             else
@@ -261,6 +269,11 @@ public sealed class PartyToolsScreen : IScreen
 
     private void EncampFix()
     {
+        if (_x.Pod)
+        {
+            PodEncampFix();
+            return;
+        }
         if (_x.Party() is not { } party || _x.Effects is not { } make)
             return;
         var effects = make(party);

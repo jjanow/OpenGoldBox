@@ -227,6 +227,8 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 ? GoldBox.Data.Sotsb.SotsbProgram.Open(new GoldBox.Data.Games.SotsbGameDirectory(game))?.Program.Ds.ToArray() : null,
             SotsbRecalc = game is not null && target == SotsbCharacterCodec.FormatId
                 ? GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(new GoldBox.Data.Games.SotsbGameDirectory(game)) : null,
+            PodRecalcs = game is not null && target == PodCharacterCodec.FormatId
+                ? GoldBox.Data.Pod.PodProgram.RecalcFor(game)?.ImportRecalcs() : null, // PoD tpov_006e:10ba's recalculations
             AmigaIconPairs = game is not null && target is PorAmigaCharacterCodec.FormatId or PorCharacterCodec.FormatId
                 ? PorAmigaCharacterFiles.IconPairs(game) : null,
         };

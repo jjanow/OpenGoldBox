@@ -26,6 +26,9 @@ public sealed class FightStartArea
     public bool YarashDone { get; init; }
     /// <summary>Curse only: the area kind (low byte of VM $4CA1, area offset 0x342) its wilderness arena reads.</summary>
     public int WildKind { get; init; }
+    /// <summary>PoD: SETUPMON's fourth operand DS:AEE8 (<see cref="Ecl.EclVm.PodSetup"/>'s Extra): the sides the monsters
+    /// come from, bits 0..3 = facings 0, 2, 4, 6 (<c>tpov_0065:184c</c>); 0 = ahead of the party.</summary>
+    public int PodSides { get; init; }
 }
 
 /// <summary>
@@ -75,7 +78,9 @@ public static partial class FightPlacement
         map.Arena.ResetHeader();
         if (fight.Sotsb)
             fight.State.RoundLimit = Fight.CotabIdleRounds; // tpov_0097:15d5: DS:8DC8 = 15 (whatever Fight.Program says)
-        if (fight.Program == FightProgram.Cotab)
+        if (fight.Pod)
+            ArenaPod(fight, map, area); // PoD tpov_0065:0ead
+        else if (fight.Program == FightProgram.Cotab)
         {
             // tpov_005d:1030: the 3D arena while the area word 0x1CC ($4BE6, the view flag) is not 0, else the wilderness.
             // DS:75A7 (round) = 0 and DS:75A8 = 15 (tpov_005d:1c3b).
@@ -100,8 +105,13 @@ public static partial class FightPlacement
         else
             ArenaBuilder.BuildWilderness(map.Arena, map.Tables, area.WildX, area.WildY, area.ViewMode, area.YarashDone,
                 area.EclBlock, fight.Random);
-        InitRecords(fight, map.Tables, area.PartyFacing);
-        PlaceAll(fight, map, area);
+        if (fight.Pod)
+            StartPod(fight, map, area); // PoD tpov_0065:1c1e: its arena, records and placement (FightPlacement.Pod.cs)
+        else
+        {
+            InitRecords(fight, map.Tables, area.PartyFacing);
+            PlaceAll(fight, map, area);
+        }
         if (fight.List.Count > 0)
         {
             var (x, y) = map.Position(fight.List[0]);
@@ -118,7 +128,10 @@ public static partial class FightPlacement
                 if (fight.Program == FightProgram.Cotab && !fight.Sotsb) // SotSB (tpov_0097:1564): trigger 8 only
                     fight.Effects.Trigger(Fight.CotabTriggerFightStart, c, fight.State); // tpov_005d:1c3b
             }
-            FightRules.UpdateHostileHpPercent(fight.List, fight.State);
+            if (fight.Pod)
+                Fight.UpdateHostileHpPercentPod(fight.List, fight.State); // PoD tpov_00a1:2939
+            else
+                FightRules.UpdateHostileHpPercent(fight.List, fight.State);
         }
         if (deferStartEffects)
             fight.PendingStart = StartEffects;
@@ -267,6 +280,7 @@ public static partial class FightPlacement
     /// buffer, all zeros (the program reads whatever map buffer it holds: residue, rule (b)).</summary>
     private static readonly AreaMap NoMap = AreaMap.Unread();
 
+    // PoD tpov_0065:1209 (the search, Curse's tpov_005d:1380 with PoD's table offsets) runs here for PoD too (PodFightStartProgramTests).
     private static bool FindPlacement(CombatMap map, int slot, int team, TeamGrid[] teams, FightStartArea area, FightProgram program)
     {
         var t = map.Tables;
@@ -370,7 +384,7 @@ public static partial class FightPlacement
     }
 
     /// <summary>0xD9D4: true only when the square is off the grid on both axes.</summary>
-    private static bool FullyOff(int qx, int qy) => !(qx is >= 0 and < 11 || qy is >= 0 and < 6);
+    private static bool FullyOff(int qx, int qy) => !(qx is >= 0 and < 11 || qy is >= 0 and < 6); // also PoD tpov_0065:1090 (same code)
 
     /// <summary>
     /// 0xDA05: square (qx, qy) of the grid based at 3D offset (bqx, bqy): free in this ring's grid → the slot's cell
@@ -385,7 +399,8 @@ public static partial class FightPlacement
         map.SetSlotPosition(slot, (sbyte)(byte)(qx + bqx * 6 + bqy * 5 + 22), (sbyte)(byte)(qy + bqy * 5 + 10));
         var who = map.SlotCreature(slot)!;
         // SotSB's placement tpov_0097:0b1c reads the scan tpov_018b:0c80 (0x1D / 0x1B squares outside the cost test)
-        var (cr, terr) = map.Sotsb ? (map.ProbeSotsb(who, CombatTables.Center) is var p ? (p.Slot, p.Terrain) : default)
+        var (cr, terr) = map.Pod ? map.ProbePod(who, CombatTables.Center) is var q ? (q.Slot, q.Terrain) : default // PoD tpov_0065:10c1
+            : map.Sotsb ? (map.ProbeSotsb(who, CombatTables.Center) is var p ? (p.Slot, p.Terrain) : default)
             : map.Probe(who, CombatTables.Center);
         if (cr == 0 && terr > 0 && map.Tables.Cost(terr) < 255)
         {

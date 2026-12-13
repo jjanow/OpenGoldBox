@@ -20,6 +20,12 @@ public enum CotabAmigaTileKind
 /// <see cref="CotabAmigaTileKind"/>, bit 7 <see cref="RowInterleaved"/>, bits 4–6 not read by the drawer).
 /// Pixels decode to colour indices 0–15, <see cref="Transparent"/> where a masked or sparse picture leaves the
 /// screen alone. Four planes (the screen depth), plane k = bit k.
+/// <para>
+/// Pools of Darkness Amiga v1.0 (docs/re/pod-amiga-art.md section 1): a mode whose high nibble is 0xE has <b>five</b>
+/// planes (colours 0–31; the PoD drawer <c>h0:4024e</c> reads the plane count from that nibble: 0 → 4, 0xE → 5), its
+/// PackBits rows always hold the five plane rows in turn (<c>h0:4011a</c>) and its palette entry 32 colours. No Curse or
+/// SotSB tile has that nibble (theirs are 0x0_, 0x82 and 0xD2).
+/// </para>
 /// </summary>
 public sealed class CotabAmigaTile
 {
@@ -35,6 +41,10 @@ public sealed class CotabAmigaTile
     public CotabAmigaTileKind Kind => (CotabAmigaTileKind)(Mode & 0x0F);
     /// <summary>Mode bit 7: a PackBits picture's rows hold four plane rows in turn, not 4-bit chunky pixels.</summary>
     public bool RowInterleaved => (Mode & 0x80) != 0;
+    /// <summary>Mode high nibble 0xE: a five-plane PoD Amiga tile (PoD h0:4024e; see the class remarks).</summary>
+    public bool FivePlanes => (Mode & 0xF0) == 0xE0;
+    /// <summary>The planes the picture is stored in: 5 for a <see cref="FivePlanes"/> tile, else <see cref="Planes"/>.</summary>
+    public int PlaneCount => FivePlanes ? 5 : Planes;
     public int Width => RowBytes * 8;
     /// <summary>The entry's bytes after the header.</summary>
     public required byte[] Payload { get; init; }
@@ -62,7 +72,7 @@ public sealed class CotabAmigaTile
     {
         if (Kind != CotabAmigaTileKind.Palette)
             throw new DaxFormatException("Curse Amiga tile: not a palette");
-        var rgb = new byte[Math.Min(48, Payload.Length / 3 * 3)];
+        var rgb = new byte[Math.Min(FivePlanes ? 96 : 48, Payload.Length / 3 * 3)];
         for (int i = 0; i < rgb.Length; i++)
             rgb[i] = (byte)((Payload[i] + 8) / 17 * 17);
         return rgb;
@@ -74,16 +84,16 @@ public sealed class CotabAmigaTile
         int w = Width, h = Height, wb = RowBytes;
         var px = new byte[w * h];
         var p = Payload;
-        int plane = wb * h;
+        int plane = wb * h, n = PlaneCount;
         switch (Kind)
         {
-            case CotabAmigaTileKind.Planar when !RowInterleaved:
-                Need(Planes * plane);
-                FromPlanes(px, k => p.AsSpan(k * plane, plane), wb, h);
+            case CotabAmigaTileKind.Planar when !RowInterleaved || FivePlanes:
+                Need(n * plane);
+                FromPlanes(px, k => p.AsSpan(k * plane, plane), wb, h, n);
                 break;
-            case CotabAmigaTileKind.Masked when !RowInterleaved:
-                Need((Planes + 1) * plane);
-                FromPlanes(px, k => p.AsSpan((k + 1) * plane, plane), wb, h);
+            case CotabAmigaTileKind.Masked when !RowInterleaved || FivePlanes:
+                Need((n + 1) * plane);
+                FromPlanes(px, k => p.AsSpan((k + 1) * plane, plane), wb, h, n);
                 for (int i = 0; i < px.Length; i++)
                     if ((p[i / 8] >> (7 - i % 8) & 1) != 0) // stored mask: 1 = hole (the program inverts it, h0:3b6aa)
                         px[i] = Transparent;
@@ -91,7 +101,7 @@ public sealed class CotabAmigaTile
             case CotabAmigaTileKind.PackBits:
                 DecodePackBits(px);
                 break;
-            case CotabAmigaTileKind.Sparse when !RowInterleaved:
+            case CotabAmigaTileKind.Sparse when !RowInterleaved || FivePlanes:
                 DecodeSparse(px);
                 break;
             default:
@@ -106,10 +116,10 @@ public sealed class CotabAmigaTile
             throw new DaxFormatException($"Curse Amiga tile: {Payload.Length} bytes, mode {Mode:X2} needs {n}");
     }
 
-    private static void FromPlanes(byte[] px, Func<int, ReadOnlySpan<byte>> plane, int wb, int h)
+    private static void FromPlanes(byte[] px, Func<int, ReadOnlySpan<byte>> plane, int wb, int h, int planes = Planes)
     {
         int w = wb * 8;
-        for (int k = 0; k < Planes; k++)
+        for (int k = 0; k < planes; k++)
         {
             var pl = plane(k);
             for (int i = 0; i < w * h; i++)
@@ -125,18 +135,18 @@ public sealed class CotabAmigaTile
     /// </summary>
     private void DecodePackBits(byte[] px)
     {
-        int wb = RowBytes, w = Width, rowLen = Planes * wb;
+        int n = PlaneCount, wb = RowBytes, w = Width, rowLen = n * wb;
         var row = new byte[rowLen + 130];
         int si = 0;
         for (int y = 0; y < Height; y++)
         {
             si = UnpackBits(Payload, si, row, rowLen);
-            if (RowInterleaved)
+            if (RowInterleaved || FivePlanes)
             {
                 for (int x = 0; x < w; x++)
                 {
                     int c = 0;
-                    for (int k = 0; k < Planes; k++)
+                    for (int k = 0; k < n; k++)
                         c |= (row[k * wb + x / 8] >> (7 - x % 8) & 1) << k;
                     px[y * w + x] = (byte)c;
                 }
@@ -192,11 +202,12 @@ public sealed class CotabAmigaTile
         Need(4);
         int ctlLen = BinaryPrimitives.ReadUInt16BigEndian(p);
         int planeLen = BinaryPrimitives.ReadUInt16BigEndian(p.AsSpan(2));
-        Need(4 + ctlLen + Planes * planeLen);
+        int np = PlaneCount;
+        Need(4 + ctlLen + np * planeLen);
         int wb = RowBytes, w = Width, h = Height;
         var opaque = new byte[wb * h];
-        var planes = new byte[Planes][];
-        for (int k = 0; k < Planes; k++)
+        var planes = new byte[np][];
+        for (int k = 0; k < np; k++)
         {
             var dst = planes[k] = new byte[wb * h];
             int ci = 4, di = 4 + ctlLen + k * planeLen, end = di + planeLen;
@@ -247,7 +258,7 @@ public sealed class CotabAmigaTile
                 }
             }
         }
-        FromPlanes(px, k => planes[k], wb, h);
+        FromPlanes(px, k => planes[k], wb, h, np);
         for (int i = 0; i < px.Length; i++)
             if ((opaque[i / 8] >> (7 - i % 8) & 1) == 0)
                 px[i] = Transparent;

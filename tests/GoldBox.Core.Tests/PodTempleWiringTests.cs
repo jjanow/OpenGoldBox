@@ -1,0 +1,67 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Module;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// Lane W3 (s176): the temple's seams wired (docs/re/pod-explore.md section 6a). PoD tpov_004c:02fd Raise Dead runs the
+/// routine PoD tpov_00bb:41d1 through DS:AC6A with DS:AD3B = the member; PoD tpov_004c:04b0 Remove Curse calls PoD
+/// tpov_00bb:3336; the recalculation PoD tpov_00e2:186e is PodRecalc.Abilities.
+/// </summary>
+public class PodTempleWiringTests
+{
+    private static (PodGame G, PodStartFlowTests.FlowPlayer P) Game()
+    {
+        var p = new PodStartFlowTests.FlowPlayer();
+        var g = new PodGame(GameModule.OpenContent(PodGameTests.Module()), p, 1);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+        return (g, p);
+    }
+
+    [PodFact]
+    public void Temple_raise_dead_revives_a_dead_member_with_one_hit_point_and_a_constitution_point_less()
+    {
+        var (g, p) = Game();
+        Assert.NotNull(g.Kit);
+        var who = g.Memory.Party!.Current!;
+        who.Record[0x1ED] = 6; // dead
+        who.Record[0x1EE] = 0;
+        who.Record[0x1FC] = 0;
+        byte con = who.Record[0x18];
+        Assert.True(con > 0 && who.Record[0xAD] != 0);
+        foreach (ushort a in new ushort[] { 0, 7, 3 }) // Heal; Raise Dead (row 7); Exit
+            p.Answers.Enqueue(a);
+        PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
+        Assert.Equal(0, who.Record[0x1ED]);
+        Assert.Equal(1, who.Record[0x1EE]);
+        Assert.Equal(1, who.Record[0x1FC]);
+        Assert.Equal(con - 1, who.Record[0x18]);
+    }
+
+    [PodFact]
+    public void Temple_remove_curse_unreadies_the_cursed_item()
+    {
+        var (g, p) = Game();
+        var who = g.Memory.Party!.Current!;
+        Assert.NotEmpty(who.Items);
+        var item = who.Items[0];
+        item[0x36] = 1; // cursed
+        item[0x34] = 1; // readied
+        item[0x3E] = 0;
+        foreach (ushort a in new ushort[] { 0, 8, 3 }) // Heal; Remove Curse (row 8); Exit
+            p.Answers.Enqueue(a);
+        PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
+        Assert.Equal(0, item[0x34]);
+    }
+
+    [PodFact]
+    public void Game_wires_the_ability_recalculation_for_the_spell_routines()
+    {
+        var (g, _) = Game();
+        Assert.NotNull(g.Effects.PodRecalculate);
+    }
+}

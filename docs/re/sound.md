@@ -1630,13 +1630,14 @@ paths (section 10.3): unused by the game, not open. Track lengths to the end eve
     ±200 ms; sample onsets (5 ms RMS from below 0.002 to above 0.01) matched against each word's render over its
     first 200 ms with a shift of ±10 ms.
 
-## 11. Pools of Darkness DOS v1.10 (P, data only)
+## 11. Pools of Darkness DOS v1.10 (P, E)
 
-Read in a session (s175 lane), not run: no oracle and no synthesis. The data is imported raw by
+Read s175 (the data, below); s176: the music driver ported and checked under emulation (section 11.2), the sound unit
+and the effects read (section 11.3), the intro and ending music (section 11.4). The data is imported raw by
 `PodProgramImport.Import` (`PodSound`, `src/GoldBox.Data/Module/Pod/PodSound.cs`) into `audio/dos/music/driver0.com`
 (MUSIC.DAX block 0), `audio/dos/music/songN.glbr`, `audio/dos/effects/effectN.8svx` / `.raw` and the list
 `audio/dos/podSound.json` (`PodSoundDocument`); `PodSound.Restore` gives every block's bytes back and the import's
-round trip compares all 20 ("SOUND"). Nothing in Core plays them yet `[?]`.
+round trip compares all 20 ("SOUND"). s176: Core plays them (sections 11.2, 11.3).
 
 **Drivers.** No PoR-style effects driver was found in `GAME.EXE` (its effects are digitised and go through DigPak;
 not searched further `[?]`). The folder holds `SOUND.COM` (12,528 bytes; the music
@@ -1664,11 +1665,189 @@ to `SND.COM`, which stays resident and is called through `int 66h` `[?]` (the co
 / 1,794 / 682 / 760 / 878 / 1,490 / 696 bytes. `P1.SMS` and `P3.SMS` are byte for byte blocks 1 and 3 (checked;
 loaded by `VACE.EXE`'s intro and ending `[?]`). The format is SotSB's (section 9.5: magic, u32 size, word −1, part count, the parts' sizes); PoD's header holds
 size 1BCh and 32 parts (SotSB's title song 1B2h and 31). The driver is another build of SotSB's `SOUND.DAX` block 1
-(12,528 bytes against 11,964, the same messages; not compared routine by routine `[?]`), so whether Core's port
-(`SotsbMusic`, `MusicDocument`) plays PoD's songs is not checked `[?]`; the songs are kept as files rather than in
-`audio/dos/music.json` until it is.
+(12,528 bytes against 11,964, the same messages): s176, PoD's build differs in a few routines and Core's port plays it with them (section 11.2); the
+songs stay files (`audio/dos/music/songN.glbr` with `driver0.com`), the engine reads the driver's tables from
+`driver0.com` at run time (`PodMusic.MusicFrom`).
 
 **ZOUNDS.DAX** (blocks 1..11): every byte is the stored file's byte + 0x80 (XOR 0x80: signed samples made unsigned for
 the DAC, the header included). Undone, blocks 1–3 and 5–11 are IFF `FORM … 8SVX` files (`VHDR`, `BODY`; FORM length =
-block size − 8); block 4 (4,956 bytes) has no header: signed 8-bit samples, rate `[?]`. Which game event plays which
-effect is not read `[?]`.
+block size − 8); block 4 (4,956 bytes) has no header: signed 8-bit samples. s176: every effect plays at 9000 Hz and
+which event plays which is in section 11.3.
+
+### 11.2 The music driver: SotSB's, PoD's build (P, E)
+
+Read s176 in a Ghidra project of block 0 made as SotSB's (`retrore load --dos-raw --dos-offset 100 --dos-entry 100`,
+then `retrore ghidra import`, kept outside the repo as `~/snap/ghidra/common/podsnd110`; addresses: CS offsets, block
+offset = CS − 0x100). E: `tools/scripts/pod_music_oracle.py` (SotSB's harness, `sotsb_music_oracle.py`, with PoD's
+addresses) runs block 0 under unicorn with each song block 1..8 on all six outputs; fixture
+`tests/fixtures-private/pod/program-v1.10/music.json` (per run: the init's and the play's writes, every interrupt's
+writes hashed per 25, function 3 after 1 / 20 / 777 interrupts, and a restart: function 1 again after 777
+interrupts, then 200 interrupts in full). `PodMusicTests`: 8 songs × 6 outputs equal interrupt by interrupt to each
+song's end (also checked against a `--full` run), the stops and the restarts equal.
+
+- **Layout.** DS = CS + 2D1h (SotSB 2B0h); the output number DS:022E, the speaker / Tandy pitches DS:0230 / DS:0248,
+  the AdLib slots DS:0100 (melodic byte DS:00BC), F-numbers DS:0114 / steps DS:012C, operators DS:00DC (PoD's code
+  reads DS:00DA + 2 × slot, SotSB's DS:00DC + 2 × (slot − 1): the same words), the CMS DS:01EC / DS:0204, the SID
+  DS:019C, the Covox DS:0083: all at SotSB's offsets with SotSB's values. The INT 1Ch handler CS:2BA9 (installed by
+  CS:02F0 with PIT divisor 4000h), its 32-bit counter CS:2B53, the sequencer CS:09BD (every second interrupt,
+  through the tick pointer DS:031E) is SotSB's. The detection probes: Innovation card test CS:288F, Covox register
+  test CS:298B. `PodMusic.MusicFrom` finds every table and constant by PoD's code (SotSB's 13 patterns match none of
+  it: the code is recompiled, registers and frame offsets moved).
+- **Functions** (dispatch CS:0358, called far at CS:0100 with (function, word, word)): 0 init with the song's far
+  address (CS:03F4: detection CS:2ABC, the output's init CS:2131, voices cleared; CS:02F0 the timer; CS:225C the
+  instruments, GLBR part (output − 2) × 8 + i for i = 0..7 through CS:21CD; CS:0726 the SLBR library at song + 1BCh),
+  1 play (CS:2295: the AdLib set-up of DS:0000's byte for the song number, then CS:0979: song 0 from the start), 2 busy
+  (CS:05D3), 3 stop (CS:031D then CS:0599).
+- **What differs from SotSB's build** (ported as `PodMusicCode` and the `IsPod` paths of `SotsbMusicDriver`,
+  `SotsbMusic.Pod.cs`):
+  1. **Tempo from the song.** CS:076B gives each voice the divisor (song header's tempo word, big-endian) / (CS:033F's
+     1110h / CS:0649's 34h = 84). SotSB's tempo routine returns 76h whatever the song says. PoD's songs: block 1
+     4100h (divisor 198), 3 3700h (167), …
+  2. **The part reader is fixed.** CS:0136 copies the part-size words into DS:0270 (its own data segment, 16 at a
+     time, byte-swapped) and sums them, so instrument i is its output's part i. SotSB's reader took the sizes
+     through the caller's DS (docs/re/original-bugs.md); with PoD's driver every output plays its own instruments.
+  3. **Function 3** writes PIT channel 0's two divisor bytes (0, 0) without the mode byte, and the Tandy's shutdown
+     (CS:2182) writes back port 61h as the init read it (CS:2131 saved it before setting bits 5–6).
+  4. The AdLib detune multiply is signed (`imul`; the set-ups that detune, CS:2295 cases 1–4 and 9, are not used: the
+     program's function 1 always passes song 0 and DS:0000 = 0, set-up 0, no echo voices).
+- **How the program uses it** (GAME.EXE, P): `root:5acc` (start-up) reads block 0 into a paragraph-aligned buffer
+  ("unable to load com file"); `root:5a31` loads a song block into a 1800h-byte buffer (`root:5b8f`) and calls
+  function 0 (`root:6baf`: the driver entered at segment:0100h, `root:6b90`), then function 1 (`root:6c46(0)`).
+  Function 2 is never called, so DS:92C0 stays 2 after a song's end and nothing repeats (DS:0320 = −1: a song plays
+  once). Function 3 through `root:6c66`. The driver's detection runs with no option: the music plays on the best card
+  found (as SotSB's), unless the sound mode DS:92A8 is 5.
+- **Engine.** `PodMusic.MusicFrom(driver0, songN)` (GoldBox.Data) gives a `SotsbMusicImage` with `Pod` set; the same
+  `SotsbMusicDriver` / `SotsbMusicPlayer` play it on every output. `goldbox-tools sotsb-music GAMEDIR OUT.wav --pod N
+  [--adlib|…]` renders song N (song 1: 134.2 s).
+- **DOSBox-X check** (s176, partial): DOSBox-X 2026.01.02 on Xvfb (`dosbox_xvfb.sh start :N GAME GAME`, `MACHINE=ega`,
+  `CONF_EXTRA` `[mixer] nosound=false rate=49716`, `[sblaster] sbtype=none oplmode=opl2`; POOL4.CFG sound answer `2`,
+  no `SND.COM`), its null sink recorded with `parec` at 48 kHz for 200 s from GAME.EXE's start. The title plays song 1
+  from 2.2 s; against `sotsb-music GAME OUT.wav --adlib --pod 1 --rate 48000`, aligned at 2.20 s, the first 20 s:
+  onset curves' best tempo ratio 1.0000 (lag 10 ms), 69 % of the onset peaks within 30 ms, semitone-band
+  correlation 0.92 (4-s windows 0.82–0.95; single bands up to 5 dB apart both ways, no octave or pitch shift; no
+  baseline: SotSB's 0.994 played one instrument on every voice) `[?]` (the difference not examined: the per-voice levels or DOSBox-X's OPL core). From
+  about 22 s the run leaves the title (the attract demo, `pod-end-game.md` section 5) and other songs and restarts of
+  song 1 follow (a 4-s window map: song 1 again from 30.2 s, then other music), which this capture does not separate
+  `[?]`.
+
+### 11.3 The sound unit, the effects and the sound words (P, D)
+
+- **Songs.** `root:5a31(song)` (PoD): nothing in mode 5 (DS:92A8); a different song loaded (DS:92CA) and the state
+  DS:92C0 = 2: stopped (`root:6c66`: state 0, function 3); state 0: block `song` loaded and started (state 2); then
+  function 1 (`root:6c46`) in every case, so the same song asked again starts over. Callers: the title
+  (`tpov_003d:00fc`, song 1) and ECL PARLEY 2Ch (`tpov_0040:24cd`, v ≥ 80h: song v & 7Fh).
+- **Effects.** `root:5a00(effect)`: a song playing (state 2) is stopped, then `root:6c90(effect)`: only 2 ≤ effect ≤
+  12, only with DigPak resident (`root:6d97`: the INT 66h vector's handler preceded by "KERN"); waits while DigPak
+  plays (INT 66h function 689h, `root:6d85`), clears the 9000-byte buffer DS:FB62, copies the effect (table DS:FB1A,
+  6 bytes: length word, far pointer, entry effect − 1) into it and calls DigPlay (688h, `root:6d66`) with the sound
+  structure DS:FB6A (buffer, length, …, frequency DS:FB74 = 2328h: **9000 Hz for every effect**). The table is filled
+  at start-up by `tpov_0079:0120` (not analysed by Ghidra; read in the bytes): ZOUNDS.DAX blocks 1..11 loaded whole
+  ("unable to load sound"), so effect e is block e − 1, played from its first byte: the 104-byte 8SVX header
+  (FORM, VHDR, NAME, ANNO) plays as samples before the BODY, a click (an original bug: the engine plays the BODY only,
+  `PodEffect.From`; docs/re/original-bugs.md). The 8SVX rates (1772–10980 Hz) are ignored by the program. The sound
+  mode is not looked at: with the sound off the effects still play; without `SND.COM` (the set-up's silent or
+  music-only answer) none does. ECL PARLEY 13 and 14 stop the music and play nothing.
+- **DOSBox-X check of the effects** (s176, D): DOSBox-X 2026.01.02 on Xvfb, `MACHINE=ega`, `[sblaster] sbtype=sb16
+  oplmode=none` (no music), POOL4.CFG sound answer `1` and `SBLASTER.COM` copied to `SND.COM` (command `SND`, then
+  `GAME`); the null sink recorded 200 s (the title, then the attract demo, whose effects start at 121 s). One effect of
+  the demo (177.2 s; ZOUNDS blocks 6 and 10 are the same bytes, so effect 7 or 11) resampled to 9000 Hz against the
+  block's BODY: normalised correlation 0.924 (at 8000 Hz 0.17, at 10000 Hz 0.16, at the 8SVX's 1772 Hz none), so 9000
+  Hz holds; the 104 samples before the BODY correlate 0.87 with the block's header bytes and are louder than the body
+  (RMS 13785 against 7792, silence before): the header does play, as read (the bug row in original-bugs.md).
+- **The program's sound words**: its calls pass words of the table DS:3DE8 (word k at DS:3DE8 + 2k holds k − 1; the
+  first holds 255). Read at the call sites (P):
+
+  | Word (DS) | Effect | ZOUNDS block | Where |
+  |---|---|---|---|
+  | 3DE8 | 255 (stops the music only) | — | start-up `root:028b` |
+  | 3DEA / 3DEC | 0 / 1 (nothing) | — | Ctrl-S off / on (`root:6887`), start-up `root:02ee` |
+  | 3DEE | 2 | 1 | `tpov_00bb:142c` (cast), `tpov_00bb:1b52` (spell unit) |
+  | 3DF4 | 5 | 4 (bare samples) | `tpov_0135:0f25`, `:0fc4` (combat attack messages) |
+  | 3DF8 | 7 | 6 | `tpov_00a1:145a`, `:16f1` (combat attacks) |
+  | 3DFA | 8 | 7 | `tpov_00bb:1421` (cast) |
+  | 3DFC | 9 | 8 | `tpov_00a1:17a7`, `:2877`, `:28b8`, `:28ed` (missile flight) |
+  | 3DFE | 10 | 9 | `tpov_0068:00ab` (step, `tpov_0068:00a4`), `tpov_00a1:093d` (combat move) |
+  | 3E00 | 11 | 10 | `tpov_00bb:1412` (cast), the spell bursts `tpov_00ec:3b46` (from `tpov_00bb:121c`, `:5eb8`) |
+  | 3E02 | 12 | 11 | `tpov_00a1:284f` (missile flight) |
+
+  Effects 3, 4 and 6 (blocks 2, 3, 5) only through ECL PARLEY. What each event is beyond the routine's area
+  (ledger) is not read `[?]`.
+- **Keys** (`root:6887`, the key reader): 13h (Ctrl-S) turns the sound off (mode saved in DS:92A9, then 5) or, when
+  off, back on only if the saved mode is 3 or 4 (`root:6918`: the set test `root:8f74` against {3, 4}); a song
+  playing goes on; 15h (Ctrl-U) toggles DS:92AA and, when it becomes 0, stops the song (`[?]` what DS:92AA gates: no
+  reader found); 03h (Ctrl-C) quits (`root:6700`).
+- **The sound mode** DS:92A8 comes from POOL4.CFG's sound answer (1–6, 6 = silent) `[?]` (the mapping not read; mode 5
+  = off).
+- **Engine.** `PodSoundUnit` (GoldBox.Core `Sound/PodSoundUnit.cs`): `PlaySong`, `PlayEffect`, `StopMusic`, `ToggleSound`,
+  `Shutdown`, `StopAtStart` (`root:5a98`), `SaveState` / `RestoreState` (`root:5c30` / `root:5c50`, DS:92BF; no
+  caller found) with the program's state, calling an `IPodSoundOutput` (load a song and call the driver; DigPak present;
+  play a ZOUNDS block); `PodEffect.From(block)` gives the samples (unsigned 8-bit at `PodEffect.Rate` = 9000).
+  `PodSoundTests` (P only: the unit's logic is not run under emulation; the music under it is, section 11.2).
+  From a module: `PodMusic.FromModule(dir, song)` and `PodMusic.EffectFromModule(dir, effect)` (the stored files
+  made DAX blocks again). The host's `Sound(music, number)` hook (ECL PARLEY, `EclVm.Pod.cs`) maps to `PlaySong(number)` /
+  `PlayEffect(number)`; the device emulation of the DigPak drivers (Sound Blaster, AdLib, speaker, Tandy) is left out
+  (rule (b): the samples are played clean).
+
+### 11.4 The intro and the ending (P)
+
+`START.BAT` runs `STARTUP` (the set-up, writes POOL4.CFG), `SND` (DigPak, when the set-up made one), then
+`CONTROL`: it reads POOL4.CFG (sound answer `6` = sound flag 0, else 1; video letter E / T / V = BIOS mode 0Dh / 09h /
+13h and VACE mode 2 / 3 / 4), runs `VACE <mode> INTRO 1 <flag>` (the animation `INTRO.ACF` / `INTRO.BMA`), then
+`GAME.EXE` with its own two parameters, in a loop: when GAME exits with code 17h (ECL PROGRAM 1: save to slot Z,
+then `root:6700(0x17)`; `pod-ecl.md`), it runs `VACE <mode> FINAL 1 <flag>` (`FINAL.ACF` / `.BMA`, the ending) and
+then GAME.EXE again; any other exit code ends. VACE (Turbo C++, "AnimationControlEngine System MultiDriver Viewer",
+1.1 of August 16, 1991) loads the video driver `*.DRV` and, with sound, `SOUND.COM` (the music driver of section
+11.2) and an `.SMS` song: the ACF files name `1P` / `3P`, i.e. `P1.SMS` (= MUSIC.DAX block 1) for the intro and
+`P3.SMS` (= block 3) for the ending. The ACF command set and the BMA frames are not decoded `[?]`
+(docs/re/pod-end-game.md).
+
+## 12. Pools of Darkness Amiga v1.0 (P, E)
+
+Read s176 from disk 1's program `Pools of Darkness` (Ghidra `~/snap/ghidra/common/podamiga10`, README there; A4 =
+linear 0x652DE, `h0:4a4ce`), with capstone and SotSB's routines matched by byte pattern. **SotSB's two players**
+(section 10): Curse's sample player for `DISK1/SOUNDS.GLB` (a "DIG8" GLIB of 11 samples, not SotSB's bytes; the
+player `h0:47648`, SotSB's `h0:471b4`: a disassembly of the 4 KB from h0:46f90 matches SotSB's from h0:46b00 at 0.957 by
+instruction with A4 offsets masked, its differences not read one by one `[?]`) and the **MX player** for
+`DISK1/pod.mx`. No song library (no `.SLB`): without `pod.mx` track 0 is silent and tracks 1–7 the hardware blips
+(SotSB's fallback, a machine artifact, not ported).
+
+**The dispatcher `h0:2faf0`** is SotSB's `h0:31c2c` with one more track: words **0–21** and 255 (`cmpi.w #$16`); 0 / 1
+the sample flag, 2 waits for the track's end then stops it, **3–13 sample word − 3** (`h0:47648`(1, entry)), **14–21
+track word − 14** (`h0:2fa6c`, SotSB's `h0:31bb0`), 255 Curse's song stop (`h0:3efdc`); every word but 2 first stops
+a started track (`h0:2fa40`). Callers by pushed word (a scan of every `jsr -$79c8(a4)`): 14 at the title
+(`h0:20934`), 16 at `h0:1f810`, 255 at `h0:17504` / `175ce` / `2ea2c`, the samples 3–13 at 18 sites, and the ECL
+sound handler `h0:20640`: an operand with bit 7 plays **word (operand & 0x7F) + 13**, so track k is DOS's `MUSIC.DAX`
+song k + 1 (section 11: DOS plays song `operand & 0x7F`). `h0:1b6fa` passes a word from its argument `[?]`.
+
+**`pod.mx`** (35,542 bytes): "MXTX", tempo 0x82, flags 0 (the filter off during a track, velocity off), **8 tracks**
+(1830, 442, 383, 43, 72, 118, 260, 46 events; 48800, 9600, 11176, 3064, 3064, 3856, 8920, 3064 ticks to the end:
+track 0 about 118 s), **9 instruments** (slots 0–8; slot 3 has **two blocks**, the second an octave lower, which the
+pitch's block walk reaches). New against `SECRET.MX`:
+- **controller events** (0xB0): byte 1's low nibble the channel, byte 4 the controller, byte 5 the value. Only
+  controller 7 occurs (3–4 at each track's start, values 0x66, 0x7A, 0x7F). The controller routine `h0:4b680`
+  (SotSB's, read here): 7 sets the channel's volume byte (+0xD) to value + 1, 0 kept, without the channel's changed
+  bit; it also has 5 / 0x25 (portamento time), 6 (bend range, ≤ 0x18), 10 (pan side), 0x40 / 0x41 (sustain,
+  sostenuto), 0x51 (the LED), 0x64 / 0x65 (RPN), 0x79, 0x7B, 0x7E, 0x7F, none in the file (not ported; the reader
+  refuses them).
+- **tempo ramps:** track 1 has four tempo events with a ramp length (0x30FA00 …): SotSB's ramp path (section 10.3,
+  ported as read there) now runs.
+
+**The MX player** is SotSB's moved: code +0xF28 … +0xF48 (`h0:4b12a` … `h0:4d2d6`), data +0x1406 (`$6067C` →
+`$61A82`); entry points init `h0:4bb32`, load `h0:4cfd8`, select `h0:4c894`, start `h0:4c796`, tick `h0:4c2ea`, pitch
+`h0:4b8ea` (table `h0:4b930`). Aligned instruction by instruction with SotSB's, the differences are: a getter
+`h0:4c290` (a word of the player's block), the LED set `h0:4c2b6` now returning the old state, the tick's voice loop
+calling `h0:4c9d0` for a free voice with bit 3 of +0x32 (an audio.device CMD_READ on its channel, clearing the bit when
+nothing plays: the API's one-shot sample voices, never set by a track), and a test at the end of the block. None
+changes what a track asks (the oracle below).
+
+**Ported (s176):** `SotsbMxPlayer` plays controller 7 (`Sequence`); `SotsbAmigaSound` takes its last track word from
+the track count (20 for SotSB, 21 for PoD); `CotabAmigaSoundImage` accepts no songs. `PodAmigaSoundImport` reads
+`SOUNDS.GLB`, `pod.mx` and the program's tables (the hardware tone's waves and periods at A4 −0x418E / −0x417C /
+−0x4146 / −0x41A8, read at `h0:470e4` / 47106 / 4712c / 47434; the pitch table) into `audio/amiga/pod-sound.json`
+(`SotsbAmigaSoundDocument`, driver `amiga-pod-1.0`), written by `goldbox-import pod … --amiga DIR`;
+`goldbox-tools sotsb-amiga-sound` takes PoD's disks. The Client does not play it yet (PoD not playable).
+
+**E (s176):** `tools/scripts/pod_amiga_music_oracle.py` (SotSB's oracle with PoD's addresses; the oracle now labels an
+instrument's later blocks `i<slot>b<k>+<offset>`) runs PoD's own init, load, select, start and 6,200 ticks of each
+of the 8 tracks (past track 0's end at tick 5,899); fixture `pod/amiga-v1.0/mx_player.json`. `SotsbMxPlayer` on
+`pod.mx` asks the same, request for request, on all 8 tracks (`PodAmigaSoundTests`). Not checked in FS-UAE `[?]`.

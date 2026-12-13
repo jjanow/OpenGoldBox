@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Core.Explore;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
 
@@ -9,9 +10,10 @@ namespace GoldBox.Core.Tests.Support;
 
 /// <summary>
 /// A key that makes PoD's area loop act (pod-ecl.md section 2.3, step 8): vector 0, the program's step, vector 1
-/// (EclVm.RunStepCommand). The square, facing, view bytes after the step are the trace's own <c>P:</c> lines
-/// (DS:A9F3–A9F7): no map is read. A refused step leaves them as they were. In the overland (game mode 3) the program
-/// moves the party in globals $0025 / $0026 (<see cref="PodTraceReplay.OverlandStep"/>), the facing is the trace's.
+/// (EclVm.RunStepCommand), the step being the game host's <see cref="PodExplore.Step"/> (PoD tpov_0068:0664) on the
+/// GEO1 block LOADFILES loaded; the square, facing, wall ahead and event byte it leaves are checked against the trace's
+/// <c>P:</c> line after it (DS:A9F3–A9F7). In the overland (game mode 3) it moves the party in globals $0025 / $0026;
+/// the facing before the step is the trace's.
 /// </summary>
 public sealed record PodStepAction : CaptureAction;
 
@@ -226,6 +228,8 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
         public ushort? RollNeeded { get; set; }
         public List<string> StartDiffs { get; } = [];
         public List<int> Switches { get; } = [];
+        public List<string> StepDiffs { get; } = [];
+        public List<PodStepKind> StepKinds { get; } = [];
     }
 
     /// <summary>
@@ -304,25 +308,25 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
                         PodTraceDump.SetPosition(memory, dump.PositionAt(sink.Steps.Count));
                         break;
                     case PodStepAction:
-                        // The command loop's turn before the move key (in the overland the arrow sets the facing).
+                        // The command loop tpov_0068:0214 (PoD): $0003 := 0 first, then the turn before the move key
+                        // (in the overland the arrow sets the facing).
+                        PodExplore.CommandRead(memory);
                         PodTraceDump.SetPosition(memory, dump.PositionAt(sink.Steps.Count));
-                        // The step tpov_0068:0664: mode 4 with global byte 0x02 = 0xFF clears it and does not step,
-                        // else the 3D move (the trace's P: line); mode 3 the overland move unless 0xFF (not cleared);
-                        // any other mode clears the byte.
+                        // The host's step tpov_0068:0664 (PoD) on the map LOADFILES loaded (GEO1 block global byte 0x12):
+                        // the 3D move is checked against the trace's P: line after it.
                         at.Stop = vm.RunStepCommand(mem =>
                         {
-                            var g = mem.PodGlobals;
-                            if (mem.GameMode == 4)
+                            var map = mem.GameMode == 4 ? Geo(mem.PodGlobals[0x12]) : null;
+                            var kind = PodExplore.Step(mem, map, vm.CurrentScript);
+                            if (kind is PodStepKind.Moved3D or PodStepKind.Blocked)
                             {
-                                if (g[0x02] == 0xFF)
-                                    g[0x02] = 0;
-                                else
-                                    PodTraceDump.SetPosition(mem, dump.PositionAt(sink.Steps.Count));
+                                var want = dump.PositionAt(sink.Steps.Count);
+                                var p = mem.Position;
+                                byte[] got = [p.X, p.Y, p.Facing, p.WallAhead, p.EventByte];
+                                if (!got.AsSpan().SequenceEqual(want))
+                                    at.StepDiffs.Add($"{kind}: host {string.Join(",", got)}, trace {string.Join(",", want.ToArray())}");
                             }
-                            else if (mem.GameMode == 3)
-                                OverlandStep(mem);
-                            else
-                                g[0x02] = 0;
+                            at.StepKinds.Add(kind);
                         }).Last.Reason;
                         break;
                     default:
@@ -337,28 +341,10 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
         return at;
     }
 
-    /// <summary>DS:3EAC / DS:3EB5: the x and y steps per facing 0–8 (decoded from the v1.10 image).</summary>
-    private static readonly sbyte[] OverlandDx = [0, 1, 1, 1, 0, -1, -1, -1, 0], OverlandDy = [-1, -1, 0, 1, 1, 1, 0, -1, 0];
-
-    /// <summary>
-    /// The step <c>tpov_0068:0664</c> in game mode 3 (unless global byte 0x02 = 0xFF): the overland move
-    /// <c>tpov_0068:0153</c>: global bytes 0x16 / 0x17 ($0017 / $0018) := 0x24 / 0x25 ($0025 / $0026, the overland x,
-    /// y), then x += DS:3EAC[facing], y += DS:3EB5[facing], x clamped to 0–37 and y to 0–14 (signed), stored back; the
-    /// rest is drawing. A test-side stand-in: the game host does not play PoD yet. The overland position is these two
-    /// globals, which is why the trace's <c>P:</c> cells (DS:A9F3/A9F4) stay put in the overland.
-    /// </summary>
-    internal static void OverlandStep(EclMemory m)
-    {
-        var g = m.PodGlobals;
-        if (g[0x02] == 0xFF)
-            return;
-        g[0x16] = g[0x24];
-        g[0x17] = g[0x25];
-        int f = m.Position.Facing;
-        int x = (sbyte)g[0x24] + OverlandDx[f], y = (sbyte)g[0x25] + OverlandDy[f];
-        g[0x24] = (byte)Math.Clamp(x, 0, 37);
-        g[0x25] = (byte)Math.Clamp(y, 0, 14);
-    }
+    /// <summary>GEO1 block <paramref name="id"/> as PoD's loader reads it (OVR 0x3D7C1: size 0x402, the four planes from
+    /// offset 2, the prefix ignored), or null.</summary>
+    private AreaMap? Geo(int id) =>
+        Game.Dax("GEO1.DAX")?.Block(id) is { Length: 0x402 } b ? new AreaMap(b.AsSpan(2), id) : null;
 
     private static bool Same(E9TraceLine t, EclTraceStep st, byte mode) =>
         t.Pc == st.Pc && t.Op == st.Op && t.Flags == E9TraceLine.PackFlags(st.FlagsIn)
@@ -449,6 +435,9 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
         };
         foreach (var d in bestAt.StartDiffs)
             rep.Notes.Add("start state differs: " + d);
+        foreach (var d in bestAt.StepDiffs)
+            rep.Notes.Add("step differs: " + d);
+        rep.Notes.Add("steps: " + string.Join(" ", bestAt.StepKinds));
         foreach (var (range, value) in bestAt.Rolls)
             rep.Rolls.Add($"{range}→{value}");
         if (attempts > MaxAttempts)

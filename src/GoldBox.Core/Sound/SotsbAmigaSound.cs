@@ -175,7 +175,12 @@ public sealed class SotsbAmigaSound : IAmigaGameSound
         _samples = new CotabAmigaSound(samples, sampleRate);
         _device = new AudioDeviceSynth(music, sampleRate);
         _mx = new SotsbMxPlayer(music, _device);
+        _lastWord = 13 + music.Tracks.Length;
     }
+
+    // The last track word: 20 for SotSB's seven tracks; PoD's dispatcher h0:2faf0 takes 0-21 for pod.mx's eight
+    // (docs/re/sound.md section 12).
+    private readonly int _lastWord;
 
     /// <summary>Word 2 is still waiting for the track to end (the program waits in it).</summary>
     public bool TrackPlaying => _stopAtEnd || (_tune && _mx.Playing);
@@ -227,7 +232,7 @@ public sealed class SotsbAmigaSound : IAmigaGameSound
     /// </summary>
     public void Command(int word)
     {
-        if (word is (< 0 or > 20) and not 255)
+        if ((word < 0 || word > _lastWord) && word != 255)
             return;
         if (word != 2)
             StopTrack();
@@ -248,7 +253,7 @@ public sealed class SotsbAmigaSound : IAmigaGameSound
             case >= 3 and <= 13:
                 _samples.Command(word - 1); // Curse's words 2–12: sample word − 3 (h0:31cb4, the player h0:471b4)
                 break;
-            case >= 14 and <= 20:
+            case >= 14 when word <= _lastWord:
                 PlayTrack(word - 14);
                 break;
             case 255:

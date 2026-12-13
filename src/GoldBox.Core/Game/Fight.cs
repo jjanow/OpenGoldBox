@@ -222,19 +222,28 @@ public sealed partial class Fight
         }
         FightRules.CountTeams(List, State);
         bool done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
+        if (Pod)
+            StartRoundsPod(); // PoD tpov_005f:010e: trigger 0x18 for every creature, after the teams are judged (Fight.Pod.cs)
         while (!done && Rounds < maxRounds)
         {
             Round(out done);
             Rounds++;
         }
-        if (Sotsb)
+        if (Sotsb && !Pod)
             EndSotsb(); // Fight.SotsbEnd.cs: tpov_0089:011d after its last round
+        if (Pod)
+            EndPod(); // Fight.PodEnd.cs: PoD tpov_005f:03e1 (ageing) and tpov_005f:0000 (clean-up)
         return Rounds;
     }
 
     /// <summary>One round: start of round, turns in initiative order, end of round.</summary>
     public void Round(out bool done)
     {
+        if (Pod)
+        {
+            RoundPod(out done); // Fight.Pod.cs: PoD tpov_005f:010e's round
+            return;
+        }
         if (Sotsb)
         {
             RoundSotsb(out done);

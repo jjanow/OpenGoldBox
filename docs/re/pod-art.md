@@ -109,6 +109,13 @@ bit planes of each 8-pixel group from DS:D81E[pixel]; in Tandy mode (1) it packs
 The colours 0–15 map to themselves (`CURSOR`'s remap is `01 23 … EF`). The module stores the nibbles per colour as
 `egaFallback` (colour f + i → entry i).
 
+- **Checked (s176, lane B2):** PoD has an EGA mode (POOL4.CFG's graphics letter `E`, DS:8834 = 0); in DOSBox-X
+  (`MACHINE=ega`) slot A's welcome picture PIC 148 is its composed base frame through DS:D81E, 0 of 7,744 pixels
+  different (`PodEgaTable`, `PodEgaTests`, frame `ega_welcome`). The text window and the menu row are the same cells
+  as in VGA (the glyph routine's EGA branch root `5827` takes EGA colours). The window frame (layout `root:153b`,
+  BORDERS 0) through its remap equals DOSBox-X's EGA frame cells, every pixel. Before any load DS:D81E holds 0..15
+  for 0..15 (CURSOR) and 0 elsewhere (BSS) `[?]`. Tandy mode (1) was not run.
+
 ## 5. The font (`8X8D0` block 201)
 
 Loaded by `047F:017C` (block 0xC9 of `8X8d0.dax`) into the buffer at DS:9D86, unchanged. `047F:01DF` draws character c
@@ -131,9 +138,99 @@ for them (they are not EGA frames).
 - `egaFallback` (remap nibbles), `paletteTail` (the skipped tail bytes), `format` (`vga-still`, `vga-animation`,
   `font`) make the round trip: every block rebuilds to its bytes, else it is written raw.
 
+## 7. Drawing in VGA (s176, `pod-view3d.md`)
+
+- The loader's VGA branch (`root:202f`, DS:8834 = 2) copies each item's bytes unchanged and builds no mask; the
+  see-through colour argument is stored at picture + 0x16. The masked draws (`root:23f4` → `root:448b`, `root:24f0`
+  → `root:4541` → `root:4731`, flags bit 0 set) skip pixels equal to it; the plain draws (`root:43e8`, `root:46d2`)
+  copy every byte, colour 13 included (unlike the EGA branch, which stores 13 as 0 under a mask). Checked pixel for
+  pixel against DOSBox-X on the 3D view (`PodView3dTests`; code `VgaDraw`).
+- A load writes the block's colours to the shadow DS:D51E only; what reaches the DAC, and when, goes through the
+  per-screen copies DS:D21E (the 3D screen), DS:CC1E (the encounter picture), DS:CF1E (combat), DS:C61E / C91E (the
+  backdrops): the table in `pod-view3d.md` section 4. The Client's model is `VgaPalette` (256 6-bit entries; 8-bit
+  value v·4 + v/16, as DOSBox-X shows them).
+- Colour cycling: the per-picture table DS:0CB0 (15 entries of four ranges: first, count, rate), picked by the picture
+  id in `tpov_0111:0000`, rotated by `tpov_0111:0bd8` on the wait loop's clock: `pod-view3d.md` section 7 (oracle
+  `pod_colour_cycle_oracle.py`). The rate counts hundredths of a second (`root:539d`, section 9).
+
+## 8. Text in VGA (s176, lane B2; `PodText`)
+
+- **Glyph** PoD `root:49cf(col, row, fg, bg, count, ch, upper)` (push order): nothing when col > 39 or row > 24, or no
+  font loaded (DS:9D86); the glyph is ch, or with the flag UpCase(ch) (a–z only) mod 64; drawn count times from the
+  column on (a byte, no further check). VGA branch PoD `root:5996`: the 8 × 8 cell at A000:(row · 320 + col) · 8
+  (16-bit), font bit 7 the left pixel, set bits fg, clear bits bg (every pixel written). EGA `root:5827`, Tandy
+  `root:5887` the same cells.
+- **String at a cell** PoD `root:4b44(col, row, fg, bg, text)`: nothing when col > 39 or row > 39; each character
+  through the glyph routine (count 1, upper case), the column a byte. The cursor is not moved.
+- **Text-window print** PoD `root:4c88(x0, y0, x1, y1, fg, bg, clear, text)` with `:4bd3` (word) and `:4c4e` (space
+  skip): PoR's / Curse's print (`TextWindow.PrintDos`) with the colours as arguments, the background included, and y0
+  limited to 24. Delimiters DS:0E04 = ! , - . : ; ?; the cursor DS:9D92 / DS:9D93; the page prompt PoD `root:5715`
+  (key flush, row 24 blanked, the prompt DS:0E12 at (0, 24) in 15 on 0 through `root:531e`, a key of CS:0B0E, row 24
+  cleared); typing (DS:8815): Delay(3 × global byte 0x11) after each glyph. The branch at `:4e43` (drop a word's
+  trailing space) is dead: it tests equality right after a greater-than. A word ending at character 255 hangs (the
+  byte counter wraps), as PoR's: fixed by the PoR rule (`OriginalWordEndHang`).
+- **PRINT / PRINTCLR** PoD `tpov_0040:09e9`: box (1, 17, 38, 22), fg = global byte 0x38 ($0039; 0 or above 15 → 10),
+  bg 0; PRINT (opcode 0x11) keeps the cursor and does not clear; PRINTCLR sets the cursor to (1, 17) and clears.
+- **Menu line** PoD `tpov_0108:025a` (nested in the menu routine `tpov_0108:1009`): the line from the first column
+  (the prompt's length) on row 24 (row 23 when the line holds '@', `:1041`); '@' clears the rest of the row (CLEARBOX)
+  and starts the next; the current entry's range in 0 on DS:AB38 (15) when DS:AB38 ≠ 0; hotkeys ('0'–'9', 'A'–'Z',
+  CS:023A) in DS:AB38 on 0; the rest in DS:AB36 (10) on 0; CLEARBOX to column 39 after the line. Ranges
+  `tpov_0108:0135`: the first hotkey starts entry 1, every later hotkey ends the entry two characters before it and
+  starts the next, the last ends at the line's end; the count at [bp−0x17A], the '@' entry at [bp−0x188].
+- **Page prompt** PoD `root:5715`: row 24 blanked (40 spaces, 0 on 0), the prompt DS:0E12 in **0 on 15** (inverse:
+  `root:531e` hands its 0, 15 to `root:4b44` as fg, bg), a key of CS:0B0E (Return, Escape), row 24 cleared. The menu's
+  prompt is drawn by `root:4b44(0, 24, DS:AB37, 0, prompt)`; the menu's current entry DS:AAE5 is 1-based (`MenuLine`
+  takes it − 1).
+- Oracle `pod_text_oracle.py`: 150 glyph draws (screen SHA-256), 403 prints (44 hanging), 100 strings, the page prompt
+  run whole, 150 menu lines with their ranges equal `PodText` (`PodTextTests`); DOSBox-X: slot A's welcome text and YES / NO menu (rows 17–22 and 24) 0 pixels
+  different in VGA and EGA.
+- Seams for the Client: the menu routine's idle timeout (DS:AAE8 / AAEA hundredths → answer DS:AAEC), its key and
+  mouse handling, and the line builder `tpov_0108:0e07` (entries filtered through the key table DS:AB0E) are not ported.
+
+## 9. Picture animation and sprites (s176, lane B2)
+
+- **Clock** (`PodPictureAnimation`): the menu routine `tpov_0108:1009` plays the encounter picture while it waits. At
+  its start the time is taken (`root:539d`: DOS GetTime as hundredths since midnight, h · 360000 + m · 6000 + s · 100 +
+  hundredths); a sprite (DS:AA15) never animates; with the animate argument set and the current frame DS:AA34 > 0 that
+  frame is drawn again (`tpov_0111:00a8`) and a picture with DS:AA33 < 2 stops (with frame 0 the check is skipped).
+  Each pass of the key wait: when the time since the last step is at least delay[AA34] × 10 hundredths, AA34 + 1 (past
+  AA33 the loop frame AA32), drawn, time taken; a frame whose delay is 99 stops it until the next menu. So the
+  per-frame byte counts **tenths of a second**. The loader `tpov_0111:01f1` clears DS:AA16..AA34 first (AA34 = 0).
+  DOSBox-X: PIC 7 (delays 10, 3, 3, base 1, loop 0) shown in the welcome's place (PIC1.DAX index entry 148 aimed at
+  block 7): its three frames equal the composed frames (0 of 7,744 pixels each) and 30 shots 0.21 s apart fit the
+  rule on DOS's 18.2 Hz clock (29 of 30, the shot times jitter; a ×1 or loop-to-base model fits far fewer)
+  (`PodAnimationTests`). ECL CALL's picture step `tpov_0040:1e4a` (CALL answer 3) draws the current frame and steps it
+  with no clock (`CallStep`).
+- **Sprites:** SPRIT 27 frame 1 at Kuto's gate (the `dragons` save) equals DOSBox-X on all 3,184 drawn pixels after
+  the swap `tpov_0111:07fa` (without it more than 1,000 differ) (`PodSpriteTests`). The distance n = param + 1 comes
+  from `tpov_0055:046d` (not ported).
+- **Fades:** none. Every DAC load is `root:3b54` (a straight copy through `root:47bd`), none in a stepping loop.
+
+## 10. Combat icons, unit `tpov_013e` (s176, lane B2; `PodCombatIcons`)
+
+- Table DS:9DC4: per icon slot two far pointers (pose 0 at + 8 · slot, pose 1 at + 4), freed by `tpov_013e:0101`.
+- **Loader** `tpov_013e:0182(name, block, slot)`: a name starting "CHEAD" / "CBODY": a last character 'T' (upper-cased)
+  adds 0x40 to the block, the last character is dropped; pose 0 = the block (see-through 8), pose 1 = the same block
+  for "CHEAD", else block + 0x80. "COMSPR", "ICON", "CPIC" ("CPIC1"): block and block + 0x80, see-through 8; "CPIC"
+  then keeps the colours 144..255 for the fight (`root:3acd(DS:CF1E, 0x90, 0x70)`). Any other name: name + "1",
+  block and block + 0x80, see-through 0, each recoloured by root `3051` with the maps DS:3DC8 → DS:3DD8. All loads
+  through the still loader root `1f82` with flags 1.
+- **Draw** `tpov_013e:04b3(row, col, facing, pose, icon)`: a null pose draws nothing; facing < 4 as it is, else a
+  mirrored copy (root `35d4` alloc, root `263c` VGA: each row reversed; the see-through byte copied); root `24f0`
+  masked at cell (3 · col, 3 · row), i.e. pixel (8 + 24 · col, 8 + 24 · row).
+- Oracle `pod_combat_icon_oracle.py`: 300 loads, 200 draws equal. DOSBox-X (`dragons_fight`): the terrain DUNGCOM 1
+  items 3 / 4 on that grid (seven cells, 0 differ) and a party head CHEAD 70 mirrored at cell (1, 0) (0 differ). The
+  bodies are recoloured per member (root `3051` with the member's map); the icon composition per member and the fight
+  map's drawing are not ported `[?]`.
+
 ## Open `[?]`
 
 - The tail after the remap (4 bytes; 32 in 8X8D1): skipped by every loader read so far; a CGA-like 2-bit map.
-- The per-frame byte of the animations (delay): read into DS:AA16, its use and unit not traced.
 - `INTRO.BMA`/`.ACF` and `FINAL.BMA`/`.ACF` (VACE animations, played by `VACE.EXE`): not decoded, out of scope here.
 - `VGA.DRV`/`EGA.DRV`/`TGA.DRV` draw the converted pictures; their drawing code was not needed for the decode.
+- EGA: Tandy mode not run; DS:D81E's content before any load (beyond CURSOR's 0..15) not checked.
+- Sprites: only SPRIT frame 1 (the nearest) compared with DOSBox-X; frames 2 and 3 (distances) not.
+- Combat: each member's icon (CHEAD + CBODY recoloured by root `3051` with the member's colour map) and the fight map's
+  drawing not ported; the menu routine's line builder `tpov_0108:0e07` and idle answer not ported.
+- The colour cycling's × 5 while a song plays (DS:92C0 = 2): presumably the music driver's faster timer makes DOS's
+  clock run fast; not measured. The picture clock has no such factor.

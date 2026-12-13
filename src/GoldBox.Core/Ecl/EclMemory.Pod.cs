@@ -28,6 +28,22 @@ public sealed partial class EclMemory
     /// <summary>PoD DS:A9F8: the loaded wall-set block (LOADFILES; a $0022 write of 0 forgets it).</summary>
     public ushort PodWallSet { get; set; }
 
+    /// <summary>PoD DS:82E6..: the effect countdown's per-member flags (<c>tpov_00b2:0000</c>), kept across calls in game
+    /// mode 2 only (<see cref="Explore.PodExplore.CountDownEffects"/>).</summary>
+    public bool[]? PodEffectFlags { get; set; }
+
+    /// <summary>PoD: the game's camp state (rest time, DS:82E6's flags as one store): set by the game host, the clock
+    /// <c>tpov_00b2:02e7</c> then runs as <see cref="Game.PodClock.Advance"/> on it (docs/re/pod-explore.md "Host wiring").</summary>
+    public Game.CampState? PodCamp { get; set; }
+
+    /// <summary>PoD DS:9CFE: a clock carry passed a year (set by <c>tpov_00b2:01e9</c>); the after-fight ageing test reads
+    /// it; where the program clears it is not read yet [?].</summary>
+    public bool PodYearCarried
+    {
+        get => SotsbAgeChanged.Value != 0; // one cell with the ageing's flag (PoD tpov_005f:03e1 reads it; s176 merge)
+        set => SotsbAgeChanged.Value = (byte)(value ? 1 : 0);
+    }
+
     /// <summary>PoD DS:C589: the "moved" flag the $0011 / $0034 / $0035 writes and CALL 2 set; CALL 1 tests and clears it.</summary>
     public byte PodMoved { get; set; }
 

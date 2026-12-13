@@ -511,6 +511,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
                 if (_device == ClientSoundDevice.Amiga)
                     _cotab?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
                 RenderTitleMusic(_samples.AsSpan(0, n), _right.AsSpan(0, n)); // SotSB's title song (ClientAudio.Sotsb)
+                RenderPod(_samples.AsSpan(0, n), _right.AsSpan(0, n)); // PoD's songs and effects (ClientAudio.Pod)
             }
             for (int i = 0; i < n; i++)
             {

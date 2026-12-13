@@ -1,0 +1,236 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Module;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// Lane W3 (s176): the start menu's remaining commands on <see cref="PodStartMenuHost"/> (docs/re/pod-explore.md section
+/// 6a): H, Human Change Classes PoD tpov_0102:0e0c (lane H3's PodClassChange); Modify PoD tpov_0075:2668; the icon editor
+/// PoD tpov_0075:3d36 in Create and Alter.
+/// </summary>
+public class PodStartMenuWiringTests
+{
+    private static (PodGame G, PodStartFlowTests.FlowPlayer P, PodStartMenuHost H) Host()
+    {
+        var p = new PodStartFlowTests.FlowPlayer();
+        var g = new PodGame(GameModule.OpenContent(PodGameTests.Module()), p, 1);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw3-none"), null));
+        return (g, p, new PodStartMenuHost(g, files, PodProgram.Open(PodData.Dir!)));
+    }
+
+    /// <summary>A human fighter of level 5 with every ability 18 and status 0 (the first member made so).</summary>
+    private static EclCharacter Human(PodGame g)
+    {
+        var c = g.Memory.Party!.Current!;
+        var r = c.Record;
+        r[PodClassChange.Race] = PodClassChange.Human;
+        r[0x1ED] = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            r[0x10 + 2 * i] = 18;
+            r[0x11 + 2 * i] = 18;
+        }
+        r.AsSpan(0x151, 7).Clear();
+        r.AsSpan(0x158, 7).Clear();
+        r[0x151 + 2] = 5; // fighter 5
+        r[0xAE] = 2;
+        return c;
+    }
+
+    [PodFact]
+    public void Class_change_refuses_a_member_not_conscious()
+    {
+        var (g, p, h) = Host();
+        var c = Human(g);
+        c.Record[0x1ED] = 1;
+        Assert.Equal(PodClassChange.None, h.ClassChange());
+        Assert.Contains(p.Log, l => l.StartsWith("print only conscious", StringComparison.Ordinal));
+    }
+
+    [PodFact]
+    public void Class_change_picks_a_new_class_and_keeps_the_old_level()
+    {
+        var (g, p, h) = Host();
+        var c = Human(g);
+        var choices = new PodClassChange(g.Recalc!.D).Choices(c.Record);
+        Assert.NotEmpty(choices);
+        p.Answers.Enqueue(0); // the first class offered
+        byte cls = h.ClassChange();
+        Assert.NotEqual(PodClassChange.None, cls);
+        Assert.Equal(5, c.Record[0x158 + 2]); // the fighter's level kept as the old level
+        Assert.Equal(0, c.Record[0x151 + 2]);
+        Assert.Equal(1, c.Record[0x151 + cls]);
+        Assert.Equal(cls, c.Record[0xAE]);
+        Assert.Contains(p.Log, l => l.Contains(" is now a 1st level ", StringComparison.Ordinal));
+    }
+
+    [PodFact]
+    public void Class_change_exit_changes_nothing()
+    {
+        var (g, p, h) = Host();
+        var c = Human(g);
+        int n = new PodClassChange(g.Recalc!.D).Choices(c.Record).Count;
+        p.Answers.Enqueue((ushort)n); // Exit
+        var before = (byte[])c.Record.Clone();
+        Assert.Equal(PodClassChange.None, h.ClassChange());
+        Assert.Equal(before, c.Record);
+    }
+
+    /// <summary>A player that also answers the key menu, raw keys and pages.</summary>
+    internal sealed class KeyPlayer : IPodPlayer
+    {
+        public Queue<ushort> Answers { get; } = new();
+        public Queue<(int, bool)> KeyAnswers { get; } = new();
+        public Queue<(byte, byte)> Keys { get; } = new();
+        public List<string> Log { get; } = [];
+        public int Pages { get; private set; }
+        public IReadOnlyList<PodCharacterPage.Draw> LastPage { get; private set; } = [];
+        public void Print(string text, bool clearFirst) => Log.Add("print " + text);
+        public void PrintReturn() { }
+        public void ClearText() { }
+        public void Pause(int milliseconds) { }
+        public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
+        {
+            Log.Add("menu " + string.Join("/", items));
+            return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
+        }
+        public (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words)
+        {
+            Log.Add("keymenu " + string.Join("/", words));
+            return KeyAnswers.Count > 0 ? KeyAnswers.Dequeue() : (0x1B, true);
+        }
+        public (byte Ascii, byte Scan) ReadKey() => Keys.Count > 0 ? Keys.Dequeue() : ((byte)0, (byte)0x50);
+        public void Page(IReadOnlyList<PodCharacterPage.Draw> draws)
+        {
+            Pages++;
+            LastPage = draws;
+        }
+        public int InputNumber() => 0;
+        public string InputString() => "TESTER";
+        public void WaitKey() { }
+        public int? PickMember(string prompt) => 0;
+        public void Refused(string what) => Log.Add("refused " + what);
+    }
+
+    private static (PodGame G, KeyPlayer P, PodStartMenuHost H) KeyHost()
+    {
+        var p = new KeyPlayer();
+        var g = new PodGame(GameModule.OpenContent(PodGameTests.Module()), p, 1);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+        PodHostScreens.AttachItems(g.Hooks, PodProgram.Open(PodData.Dir!));
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw3-none"), null));
+        return (g, p, new PodStartMenuHost(g, files, PodProgram.Open(PodData.Dir!)));
+    }
+
+    /// <summary>PoD tpov_0075:2668: Modify raises Strength one step and keeps it; the page is shown and taken down.</summary>
+    [PodFact]
+    public void Modify_raises_an_ability_and_keeps_it()
+    {
+        var (g, p, h) = KeyHost();
+        var c = g.Memory.Party!.Current!;
+        var r = c.Record;
+        r[0x172] = 0x61; r[0x173] = 0xE3; r[0x174] = 0x16; r[0x175] = 0x00; // 1,500,001: Create's experience
+        r[0x11] = 12; // Strength 12
+        r[0x10] = 12;
+        p.Answers.Enqueue(0);            // the gate: Select
+        p.KeyAnswers.Enqueue((PodModify.Raise, false));
+        p.KeyAnswers.Enqueue((PodModify.Keep, false));
+        h.Run(PodMenuEntry.Modify);
+        Assert.True(r[0x11] > 12);
+        Assert.Equal(r[0x11], r[0x10]); // Keep: permanent := current
+        Assert.True(p.Pages >= 2);
+        Assert.Empty(p.LastPage);
+        Assert.Contains(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal));
+    }
+
+    /// <summary>Modify refuses a character with experience of its own (not Create's).</summary>
+    [PodFact]
+    public void Modify_refuses_a_played_character()
+    {
+        var (g, p, h) = KeyHost();
+        var r = g.Memory.Party!.Current!.Record;
+        r[0x172] = 5; r[0x173] = 0; r[0x174] = 0; r[0x175] = 0;
+        p.Answers.Enqueue(0);
+        h.Run(PodMenuEntry.Modify);
+        Assert.DoesNotContain(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal));
+    }
+
+    /// <summary>PoD tpov_0075:3d36: Parts, Head, Next, Keep, Exit (parts), Exit (main), Yes: the head moved one on.</summary>
+    [PodFact]
+    public void Icon_editor_steps_the_head_and_keeps_it()
+    {
+        var (g, p, _) = KeyHost();
+        var c = g.Memory.Party!.Current!;
+        c.Record[PodIconEditor.Head] = 4;
+        foreach (var a in new (int, bool)[] { (0, false), (0, false), (0, false), (2, false), (2, false), (4, false) })
+            p.KeyAnswers.Enqueue(a);
+        p.Answers.Enqueue(0); // Yes
+        PodHostScreens.IconEditor(g, c);
+        Assert.Equal(5, c.Record[PodIconEditor.Head]);
+    }
+
+    /// <summary>The View page (PoD tpov_00aa:0c9d) shows the character page (PoD tpov_00aa:0041) and Exit takes it down.</summary>
+    [PodFact]
+    public void View_shows_the_character_page()
+    {
+        var (g, p, _) = KeyHost();
+        var who = g.Memory.Party!.Current!;
+        var entries = PodTownScreens.ViewEntries(who, g.Memory.GameMode);
+        p.Answers.Enqueue((ushort)(entries.Count - 1)); // Exit
+        Assert.NotNull(g.Hooks.View);
+        g.Hooks.View!(g);
+        Assert.Equal(2, p.Pages);
+        Assert.Empty(p.LastPage);
+    }
+
+    /// <summary>Item names come from PoD tpov_00ec:0484 once the items are attached.</summary>
+    [PodFact]
+    public void Item_names_are_the_programs()
+    {
+        var (g, _, _) = KeyHost();
+        var item = g.Memory.Party!.Current!.Items[0];
+        Assert.DoesNotContain("ITEM ", PodHostScreens.ItemName(item), StringComparison.Ordinal);
+    }
+
+    /// <summary>The Items page's Ready (PoD tpov_00aa:1845): an unreadied item the class may use is readied.</summary>
+    [PodFact]
+    public void Items_page_ready_toggles_an_item()
+    {
+        var (g, p, _) = KeyHost();
+        var who = g.Memory.Party!.Current!;
+        var item = who.Items.First(i => i[0x34] != 0 && i[0x36] == 0);
+        int at = who.Items.IndexOf(item);
+        p.Answers.Enqueue((ushort)at); // the item
+        p.Answers.Enqueue(0);          // Ready (unready it)
+        p.Answers.Enqueue((ushort)who.Items.Count); // Exit
+        PodHostScreens.ItemsPage(g, who, false);
+        Assert.Equal(0, item[0x34]);
+    }
+
+    /// <summary>PoD tpov_00bb:6c36 / :6c6b: a scroll's spell spent; the last one takes it off the list.</summary>
+    [Fact]
+    public void Scroll_spend_clears_the_spell_and_drops_an_empty_scroll()
+    {
+        var c = new EclCharacter(new byte[0x1FE], 0x1FE, CreatureLayout.Pod);
+        var scroll = new byte[0x3F];
+        scroll[0x2E] = 0x27;
+        scroll[0x3C] = 0x83;
+        scroll[0x3D] = 0x85;
+        scroll[0x2F] = 101;
+        c.Items.Add(scroll);
+        Assert.True(PodScroll.IsScroll(scroll));
+        Assert.False(PodScroll.IsScroll(null));
+        Assert.True(PodScroll.Spend(c, scroll, 3));
+        Assert.Equal(0, scroll[0x3C]);
+        Assert.Single(c.Items);
+        Assert.True(PodScroll.Spend(c, scroll, 5));
+        Assert.Empty(c.Items);
+        Assert.False(PodScroll.Spend(c, scroll, 9));
+    }
+}

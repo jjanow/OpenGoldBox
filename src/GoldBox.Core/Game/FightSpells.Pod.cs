@@ -1,0 +1,487 @@
+using GoldBox.Core.Ecl;
+
+namespace GoldBox.Core.Game;
+
+// Pools of Darkness v1.10's spells (docs/re/pod-spells.md): the spell unit tpov_00bb of its GAME.OVR. The castable test
+// tpov_00bb:0000, the casting level tpov_00ec:2d90, range :0d5b, duration :0e1d, the class level tpov_0102:1276 with
+// its old-class test tpov_0102:0c12 / :0ba1, the dice tpov_00e2:1374 and the routine table DS:AB3E + 4·id built by
+// tpov_00bb:6dfb. Its spell table is DS:651A + 16·id, ids 1..126; the casting class byte (field 0) is Curse's
+// numbering again: 0 cleric, 1 druid, 2 magic-user, 3 item power. The record is PoD's 510 bytes
+// (CreatureLayout.Pod): levels 0x151 + class, old levels 0x158 + class (cleric, druid, fighter, paladin, ranger,
+// magic-user, thief), race 0xAD (5 = human), level at the class change 0x139.
+public sealed partial class FightSpells
+{
+    /// <summary>PoD's spells (set by the PoD kit and the PoD camp): the PoD castable test, casting level, range,
+    /// duration and routine table.</summary>
+    public bool Pod { get; init; }
+
+    /// <summary>PoD's last spell id (the builder tpov_00bb:6dfb and the lists loop 1..0x7E).</summary>
+    public const int PodLastId = 0x7E;
+
+    /// <summary>PoD's record offsets of the class levels and the old ones (index = class 0..6).</summary>
+    public const int PodLevels = 0x151, PodLevelsOld = 0x158;
+
+    /// <summary>PoD: the readied body armour pointer (record 0x1AB + 4·2: 0x1B3 / 0x1B5) the magic-user test reads.</summary>
+    public const int PodBodyArmour = 0x1B3;
+
+    /// <summary>
+    /// PoD tpov_0102:0c12(creature): 1 when the level at the class change (record 0x139) is below
+    /// <c>tpov_0102:0ba1</c>'s level (unsigned bytes), else 0. <c>:0ba1</c>: for a human (race 0xAD = 5) the first
+    /// non-zero level of 0x151..0x156 (0x157, the thief's, when all six are 0), for another race 0.
+    /// </summary>
+    public static int PodSecondClassActive(EclCharacter c)
+    {
+        byte level = 0;
+        if (c[0xAD] == 5)
+        {
+            int i = 0;
+            while (i < 6 && c[PodLevels + i] == 0)
+                i++;
+            level = c[PodLevels + i];
+        }
+        return c[0x139] < level ? 1 : 0;
+    }
+
+    /// <summary>
+    /// PoD tpov_0102:1276(class, creature): the level of class <paramref name="k"/> (record 0x151 + k), or the old one
+    /// (0x158 + k) when it is higher (unsigned) and <see cref="PodSecondClassActive"/> holds.
+    /// </summary>
+    public static byte PodClassLevel(EclCharacter c, int k)
+    {
+        byte now = c[PodLevels + k];
+        byte old = PodSecondClassActive(c) != 0 ? c[PodLevelsOld + k] : (byte)0;
+        return now <= old ? old : now;
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:0000(creature, id, scroll): whether <paramref name="c"/> may cast spell <paramref name="spell"/>
+    /// (AND 0x7F) by its casting class DS:651A + 16·id; abilities and levels unsigned (L = <see cref="PodClassLevel"/>).
+    /// <list type="bullet">
+    /// <item>0 (cleric): Wisdom (0x15) above 8 and (L(cleric) ≠ 0 or L(paladin) ≥ 9).</item>
+    /// <item>1 (druid): Wisdom above 8 and L(ranger) ≥ 7.</item>
+    /// <item>2 (magic-user): Intelligence (0x13) above 8, then yes when L(magic-user) ≠ 0 and not (a human, race 0xAD
+    /// = 5, with body armour readied, 0x1B3 / 0x1B5, in a fight, DS:880C = 5); yes when L(ranger) above 8; from a scroll
+    /// (<paramref name="scroll"/>) yes when L(thief) above 10.</item>
+    /// <item>3 (item power) and any other: no.</item>
+    /// </list>
+    /// </summary>
+    public static bool PodCanCast(byte castClass, EclCharacter c, bool scroll, bool inFight)
+    {
+        byte wis = c[0x15], intel = c[0x13];
+        switch (castClass)
+        {
+            case 0:
+                return wis >= 9 && (PodClassLevel(c, 0) != 0 || PodClassLevel(c, 3) >= 9);
+            case 1:
+                return wis >= 9 && PodClassLevel(c, 4) >= 7;
+            case 2:
+            {
+                if (intel <= 8)
+                    return false;
+                bool yes = false;
+                if (PodClassLevel(c, 5) != 0 &&
+                    (c[0xAD] != 5 || (c.Word(PodBodyArmour) == 0 && c.Word(PodBodyArmour + 2) == 0) || !inFight))
+                    yes = true;
+                if (PodClassLevel(c, 4) > 8)
+                    yes = true;
+                if (scroll && PodClassLevel(c, 6) > 10)
+                    yes = true;
+                return yes;
+            }
+            default:
+                return false;
+        }
+    }
+
+    /// <inheritdoc cref="PodCanCast(byte, EclCharacter, bool, bool)"/>
+    public bool PodCanCast(int spell, EclCharacter c, bool scroll, bool inFight) =>
+        PodCanCast(Table[spell & 0x7F].CastClass, c, scroll, inFight);
+
+    /// <summary>
+    /// PoD tpov_00ec:2d90(cap, spell) on the current character DS:9CEE (L = <see cref="PodClassLevel"/>): L(cleric) = 0,
+    /// L(magic-user) = 0 and L(ranger) under 8 → 6. Else by casting class (signed bytes): 0 → the larger of L(cleric)
+    /// and L(paladin); 1 → L(ranger) − 7, below 0 → 0; 2 → the larger of L(magic-user) and L(ranger) − 8; 3 → 12;
+    /// another class leaves the local unset (no id 1..126 has one): 0. With an item in use (DS:AE61) any class but 3 →
+    /// 6. Then with <paramref name="cap"/> a level above 31 (signed) → 31.
+    /// </summary>
+    public static byte PodCasterLevel(EclCharacter? cur, byte castClass, bool usingItem, bool cap = false)
+    {
+        sbyte lvl = 0;
+        if (cur is null)
+            lvl = 0;
+        else if (PodClassLevel(cur, 0) == 0 && PodClassLevel(cur, 5) == 0 && PodClassLevel(cur, 4) < 8)
+            lvl = 6;
+        else
+        {
+            sbyte L(int k) => (sbyte)PodClassLevel(cur, k);
+            switch (castClass)
+            {
+                case 0:
+                    lvl = Math.Max(L(0), L(3));
+                    break;
+                case 1:
+                    lvl = (sbyte)(L(4) - 7);
+                    if (lvl < 0)
+                        lvl = 0;
+                    break;
+                case 2:
+                    lvl = Math.Max(L(5), (sbyte)(L(4) - 8));
+                    break;
+                case 3:
+                    lvl = 12;
+                    break;
+            }
+        }
+        if (usingItem && castClass != 3)
+            lvl = 6;
+        if (cap && lvl > 0x1F)
+            lvl = 0x1F;
+        return (byte)lvl;
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:0d5b(spell): range in squares. No item: fixed (+2) + per level (+3) × casting level (cap 0; a
+    /// byte: Curse's, no ÷ 4 as SotSB's); with an item (DS:AE61) per level × 6 + fixed. Spell 0x7D (Power Word Kill):
+    /// that ÷ 4. Then 0 with an area byte (+6) ≠ 0 → 1, and 255 (a touch spell) → 1.
+    /// </summary>
+    public byte PodRange(int spell)
+    {
+        var t = Table[spell];
+        byte r = !UsingItem
+            ? (byte)(t.RangeFixed + t.RangeVar * CasterLevel(spell))
+            : (byte)(t.RangeVar * 6 + t.RangeFixed);
+        if (spell == 0x7D)
+            r >>= 2;
+        if (r == 0 && t.Area != 0)
+            r = 1;
+        if (r == 0xFF)
+            r = 1;
+        return r;
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:0e1d(spell): duration in minutes. 0x1A (Slow Poison) 3780; 0x39 and 0x3D 5d4; 0x3B 1d4 × 10 + 40;
+    /// 0x7A (Mind Blank) 1440; 0x79 (Otto's Irresistible Dance) 1d4 + 1; else fixed (+4) + per level (+5) × casting
+    /// level (a word). SotSB's 0x28 case is gone.
+    /// PoD dice tpov_00e2:1374(count, sides): count × (Random(sides) + 1), a byte (<see cref="FightRules.Dice"/>).
+    /// </summary>
+    public ushort PodDuration(int spell) => spell switch
+    {
+        0x1A => 0xEC4,
+        0x39 or 0x3D => Dice(5, 4),
+        0x3B => (ushort)(Dice(1, 4) * 10 + 0x28),
+        0x7A => 0x5A0,
+        0x79 => (ushort)(Dice(1, 4) + 1),
+        _ => (ushort)(Table[spell].DurFixed + Table[spell].DurVar * CasterLevel(spell)),
+    };
+
+    /// <summary>
+    /// PoD: DS:AB3E + 4·id as tpov_00bb:6dfb builds it (tpov_00bb offsets; entry 0 the target pick :10e6 outside a
+    /// fight). Ids that share an offset share the routine. Confirmed under <c>tools/scripts/pod_spell_oracle.py</c>.
+    /// </summary>
+    public static readonly ushort[] PodRoutines =
+    [
+        0x10E6, 0x1D6C, 0x1D9F, 0x1DD6, 0x1E12, 0x1E55, 0x1E8F, 0x1E8F, 0x1ECE, 0x1EFC, // 0-9
+        0x1F4F, 0x1E55, 0x203F, 0x219D, 0x223D, 0x2284, 0x1E8F, 0x1E8F, 0x1E55, 0x22E9, // 10-19
+        0x2317, 0x236D, 0x1E55, 0x24AC, 0x250F, 0x2548, 0x2581, 0x2625, 0x270E, 0x1E55, // 20-29
+        0x275E, 0x2797, 0x27D2, 0x2833, 0x2860, 0x2B20, 0x2D20, 0x2E8F, 0x2ED5, 0x2F08, // 30-39
+        0x2F48, 0x3012, 0x32C8, 0x3336, 0x3446, 0x347F, 0x3012, 0x34AD, 0x36EC, 0x24AC, // 40-49
+        0x275E, 0x3A62, 0x1E8F, 0x1E8F, 0x1E8F, 0x3AA1, 0x3AD0, 0x3B7B, 0x3BBC, 0x3C06, // 50-59
+        0x3C8B, 0x3CB6, 0x3CED, 0x3D5E, 0x34AD, 0x3DEF, 0x3E29, 0x3E7D, 0x3F73, 0x1E8F, // 60-69
+        0x3FFA, 0x40A2, 0x40E3, 0x412A, 0x418B, 0x41D1, 0x429B, 0x1E55, 0x4365, 0x442A, // 70-79
+        0x4457, 0x448F, 0x451E, 0x45EC, 0x4693, 0x47DF, 0x495E, 0x4A71, 0x4ABA, 0x3336, // 80-89
+        0x4AF4, 0x2860, 0x4B22, 0x4BCE, 0x24AC, 0x4CAC, 0x4CDE, 0x4DCB, 0x4DF8, 0x4E3D, // 90-99
+        0x4E8B, 0x2860, 0x4EB8, 0x50F8, 0x5142, 0x51D1, 0x2F08, 0x3E7D, 0x5272, 0x52B8, // 100-109
+        0x5382, 0x54D9, 0x55C0, 0x560D, 0x57B2, 0x34AD, 0x582B, 0x58E3, 0x59AD, 0x59E7, // 110-119
+        0x5A2D, 0x5BC7, 0x1E8F, 0x5C8B, 0x5EB8, 0x617E, 0x62B4,                         // 120-126
+    ];
+
+    /// <summary>PoD: the routines of DS:AB3E that are the plain resolution (tpov_00bb:0ed6 with strength, damage and
+    /// element 0 and the routine's own text): ids 5, 6, 7, 8, 11, 16–19, 22, 24, 25, 29–31, 33, 38, 44, 45, 50, 52–54,
+    /// 61, 69, 77, 80, 88, 90, 95, 97, 100, 118, 119, 122 (35). Confirmed under the oracle's routine cases.</summary>
+    public static readonly HashSet<ushort> PodPlain =
+    [
+        0x1E55, // PoD tpov_00bb:1e55, the plain resolution: ids 5, 11, 18, 22, 29, 77
+        0x1E8F, // PoD tpov_00bb:1e8f, the plain resolution: ids 6, 7, 16, 17, 52, 53, 54, 69, 122
+        0x1ECE, // PoD tpov_00bb:1ece, the plain resolution: ids 8
+        0x22E9, // PoD tpov_00bb:22e9, the plain resolution: ids 19
+        0x250F, // PoD tpov_00bb:250f, the plain resolution: ids 24
+        0x2548, // PoD tpov_00bb:2548, the plain resolution: ids 25
+        0x275E, // PoD tpov_00bb:275e, the plain resolution: ids 30, 50
+        0x2797, // PoD tpov_00bb:2797, the plain resolution: ids 31
+        0x2833, // PoD tpov_00bb:2833, the plain resolution: ids 33
+        0x2ED5, // PoD tpov_00bb:2ed5, the plain resolution: ids 38
+        0x3446, // PoD tpov_00bb:3446, the plain resolution: ids 44
+        0x347F, // PoD tpov_00bb:347f, the plain resolution: ids 45
+        0x3CB6, // PoD tpov_00bb:3cb6, the plain resolution: ids 61
+        0x4457, // PoD tpov_00bb:4457, the plain resolution: ids 80
+        0x4ABA, // PoD tpov_00bb:4aba, the plain resolution: ids 88
+        0x4AF4, // PoD tpov_00bb:4af4, the plain resolution: ids 90
+        0x4CAC, // PoD tpov_00bb:4cac, the plain resolution: ids 95
+        0x4DCB, // PoD tpov_00bb:4dcb, the plain resolution: ids 97
+        0x4E8B, // PoD tpov_00bb:4e8b, the plain resolution: ids 100
+        0x59AD, // PoD tpov_00bb:59ad, the plain resolution: ids 118
+        0x59E7, // PoD tpov_00bb:59e7, the plain resolution: ids 119
+    ];
+
+    /// <summary>PoD: whether Core runs the routine of <paramref name="spell"/> (DS:AB3E + 4·id).</summary>
+    public static bool PodModelled(int spell) => spell is >= 1 and <= PodLastId &&
+        (PodPlain.Contains(PodRoutines[spell]) || PodResolveRoutines.Contains(PodRoutines[spell]) ||
+         PodAsCurse.ContainsKey(PodRoutines[spell]) || PodOwn.Contains(PodRoutines[spell]) || PodLate.Contains(PodRoutines[spell]));
+
+    /// <summary>PoD: the routines that run the resolution tpov_00bb:0ed6 with their own damage or strength
+    /// (<see cref="PodResolveRoutine"/>): ids 4, 9, 15, 20, 32, 42, 65, 66, 72, 74, 87; 73 (Dispel Evil, an effect add first).</summary>
+    public static readonly HashSet<ushort> PodResolveRoutines =
+    [
+        0x1E12, // PoD tpov_00bb:1e12, 4 Cause Light Wounds
+        0x1EFC, // PoD tpov_00bb:1efc, 9 Burning Hands
+        0x2284, // PoD tpov_00bb:2284, 15 Magic Missile
+        0x2317, // PoD tpov_00bb:2317, 20 Shocking Grasp
+        0x3DEF, // PoD tpov_00bb:3def, 65 (item power)
+        0x3E29, // PoD tpov_00bb:3e29, 66 Cause Serious Wounds
+        0x40E3, // PoD tpov_00bb:40e3, 72 Cause Critical Wounds
+        0x418B, // PoD tpov_00bb:418b, 74 Flame Strike
+        0x4A71, // PoD tpov_00bb:4a71, 87 Ice Storm
+        0x32C8, // PoD tpov_00bb:32c8, 42 Prayer
+        0x27D2, // PoD tpov_00bb:27d2, 32 Mirror Image
+        0x412A, // PoD tpov_00bb:412a, 73 Dispel Evil
+    ];
+
+    /// <summary>PoD DS:A7DC: the spell has several targets (PoR's DS:6820, <see cref="EffectCells.MultiTarget"/>):
+    /// set to 1 by the one-side routine tpov_00bb:1cb4 (Bless, Curse), Flame Strike, Ice Storm and the other area
+    /// routines before their resolution; read by the effect handler <c>tpov_007c:0903</c> (lane F's port).</summary>
+    public byte PodA7DC { get => Effects.Cells.MultiTarget; set => Effects.Cells.MultiTarget = value; }
+
+    /// <summary>PoD tpov_00e2:13bf(count, sides) (the dice with a count): DS:A7D6 = count (<see cref="FightState.DamageDice"/>), then the dice
+    /// <c>:1374</c>(count, sides), zero-extended.</summary>
+    private byte PodDamageDice(int count, int sides)
+    {
+        F.DamageDice = (byte)count;
+        return Dice(count, sides);
+    }
+
+    /// <summary>
+    /// PoD: the DS:AB3E routines that call the resolution <c>tpov_00bb:0ed6</c> with their own damage or strength
+    /// (L0 = <c>tpov_00ec:2d90</c>(spell, cap 0), L1 = the same with cap 1; dice through <see cref="PodDamageDice"/>):
+    /// <list type="bullet">
+    /// <item>:1e12 (4 Cause Light Wounds) 1d8, element 8; :3def (65) 2d4 + 2, element 8; :3e29 (66 Cause Serious
+    /// Wounds) 2d8 + 1, element 8; :40e3 (72 Cause Critical Wounds) 3d8 + 3, element 8.</item>
+    /// <item>:418b (74 Flame Strike) DS:A7DC = 1, 6d8, element 9; :4a71 (87 Ice Storm) DS:A7DC = 1, 3d10, element 8
+    /// (Curse's 10).</item>
+    /// <item>:1efc (9 Burning Hands) damage L0, element 9.</item>
+    /// <item>:2284 (15 Magic Missile) n = (L0 + 1) as a byte; (n ÷ 2) d4 + n ÷ 2, element 8.</item>
+    /// <item>:2317 (20 Shocking Grasp) L0 + 1d8, element 0x0C.</item>
+    /// <item>:32c8 (42 Prayer) strength L1 + 0x80 × the caster's side byte 0x1EF (a byte), no damage.</item>
+    /// <item>:27d2 (32 Mirror Image) strength (1d4 shl 5) OR L1 (Curse: shl 4, uncapped), no damage.</item>
+    /// <item>:412a (73 Dispel Evil) effect 4 on the current member first (tpov_00e2:2039, duration :0e1d(0x49), no
+    /// text), then the plain resolution (Curse's tpov_00c2:4479, same code).</item>
+    /// </list>
+    /// </summary>
+    private bool PodResolveRoutine(ushort r, int spell, EclCharacter caster)
+    {
+        byte L(bool cap) => PodCasterLevel(Current, Table[spell].CastClass, UsingItem, cap);
+        switch (r)
+        {
+            case 0x1E12: // PoD tpov_00bb:1e12 4 Cause Light Wounds
+                Resolve(spell, 0, false, PodDamageDice(1, 8), 8, caster);
+                return true;
+            case 0x3DEF: // PoD tpov_00bb:3def 65 (item power)
+                Resolve(spell, 0, false, (byte)(PodDamageDice(2, 4) + 2), 8, caster);
+                return true;
+            case 0x3E29: // PoD tpov_00bb:3e29 66 Cause Serious Wounds
+                Resolve(spell, 0, false, (byte)(PodDamageDice(2, 8) + 1), 8, caster);
+                return true;
+            case 0x40E3: // PoD tpov_00bb:40e3 72 Cause Critical Wounds
+                Resolve(spell, 0, false, (byte)(PodDamageDice(3, 8) + 3), 8, caster);
+                return true;
+            case 0x418B: // PoD tpov_00bb:418b 74 Flame Strike
+                PodA7DC = 1;
+                Resolve(spell, 0, false, PodDamageDice(6, 8), 9, caster);
+                return true;
+            case 0x4A71: // PoD tpov_00bb:4a71 87 Ice Storm
+                PodA7DC = 1;
+                Resolve(spell, 0, false, PodDamageDice(3, 10), 8, caster);
+                return true;
+            case 0x1EFC: // PoD tpov_00bb:1efc 9 Burning Hands
+                Resolve(spell, 0, false, L(false), 9, caster);
+                return true;
+            case 0x2284: // PoD tpov_00bb:2284 15 Magic Missile
+            {
+                byte n = (byte)(L(false) + 1);
+                int half = n >> 1;
+                Resolve(spell, 0, false, (byte)(PodDamageDice(half, 4) + half), 8, caster);
+                return true;
+            }
+            case 0x2317: // PoD tpov_00bb:2317 20 Shocking Grasp
+            {
+                byte lv = L(false);
+                Resolve(spell, 0, false, (byte)(lv + PodDamageDice(1, 8)), 0x0C, caster);
+                return true;
+            }
+            case 0x32C8: // PoD tpov_00bb:32c8 42 Prayer
+                Resolve(spell, (byte)(L(true) + (sbyte)(Current ?? caster)[0x1EF] * 0x80), false, 0, 0, caster);
+                return true;
+            case 0x412A: // PoD tpov_00bb:412a 73 Dispel Evil
+                // PoD tpov_00bb:412a: effect 4 on the current member DS:9CEE (tpov_00e2:2039: duration :0e1d(0x49),
+                // param 0, no removal call, no save, the empty text CS:411D), then the plain resolution (CS:411E).
+                Effects.AddEffectWithMessage(Current ?? caster, 4, Duration(0x49), 0, false, 0, false);
+                Resolve(spell, 0, false, 0, 0, caster);
+                return true;
+            case 0x27D2: // PoD tpov_00bb:27d2 32 Mirror Image
+            {
+                byte images = Dice(1, 4);
+                Resolve(spell, (byte)((images << 5) | L(true)), false, 0, 0, caster);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>PoD: the routine of <paramref name="spell"/> (DS:AB3E + 4·id, DS:A7D5 = the spell); the targets in
+    /// <see cref="Targets"/> (DS:AD3A / DS:AD3B + 4·k).</summary>
+    private void PodRoutine(int spell, EclCharacter caster)
+    {
+        ushort r = spell is >= 0 and <= PodLastId ? PodRoutines[spell] : (ushort)0;
+        if (PodPlain.Contains(r))
+        {
+            Resolve(spell, 0, false, 0, 0, caster);
+            return;
+        }
+        if (PodResolveRoutine(r, spell, caster))
+            return;
+        if (PodMoreRoutine(r, spell, caster) || PodLateRoutine(r, spell, caster)) // PoD tpov_00bb:4eb8 (FightSpells.PodWiring.cs)
+            return;
+        Diag($"PoD spell routine {spell} (tpov_00bb:{r:x4}): not ported yet");
+    }
+
+    /// <summary>The global area the touch roll reads its modifiers from (PoD DS:87F8, <see cref="EclMemory.PodGlobals"/>):
+    /// outside a fight; in a fight the fight's own memory.</summary>
+    public EclMemory? PodMemory { get; set; }
+
+    /// <summary>The fight state the PoD routines write (DS:A7DE the touch roll, DS:A7D6 the dice count; tests).</summary>
+    internal FightState PodState => F;
+
+    /// <summary>PoD DS:A7E9: a hit on a natural 17 or more (set by the touch roll and the weapon roll tpov_00e2:112c,
+    /// kept only on a hit); read by effect 0x73's handler tpov_007c:2e7e.</summary>
+    public bool PodTouchHigh { get; set; }
+
+    /// <summary>
+    /// PoD tpov_00bb:0ed6(text, element, damage, on removal, strength, spell), the resolution: DS:A7D2 = element (0 when
+    /// there is no damage); nothing without targets (DS:AD3A). Effect strength = <paramref name="strength"/> or, when 0,
+    /// the casting level <c>tpov_00ec:2d90</c>(spell, cap 1) (capped at 31: <see cref="PodCasterLevel"/>). For each
+    /// target of the list (a nil entry skipped): a saving throw <c>tpov_00e2:12c9</c>(target, type +9, 0) when the save
+    /// byte (+8) is set; for a spell of DS:A7D5 whose fixed range is 255 the target's stat recalculation
+    /// <c>tpov_00ec:0ebf</c>, its class 0x0B effects and the touch roll <c>tpov_00e2:11c2</c> (<see cref="PodTouch"/>):
+    /// a miss makes the damage 0 (for this and every later target) and counts as saved; damage above 0 →
+    /// <c>tpov_00e2:1d19</c>(target, damage, save byte, saved) (<see cref="EffectHandlers.PodNonWeaponDamage"/>); an effect
+    /// byte (+10) above 0 → the effect add
+    /// PoD tpov_00e2:2039 (Curse's effect add, <see cref="EffectHandlers.AddEffectWithMessage"/>
+    /// with <see cref="EffectHandlers.Cotab"/>) for the duration <c>:0e1d</c> (drawn per target). Then DS:A7D2 = 0.
+    /// </summary>
+    private void PodResolve(int spell, byte strength, bool onRemove, ushort damage, byte element, EclCharacter caster) // damage: the program's word
+    {
+        var info = Table[spell];
+        F.DamageFlags = damage == 0 ? (byte)0 : element;
+        if (Targets.Count == 0)
+            return;
+        byte level = strength == 0 ? PodCasterLevel(Current, info.CastClass, UsingItem, cap: true) : strength;
+        foreach (var t in Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            bool saved = info.Save != 0 && Effects.SavingThrow(t, info.SaveType, 0);
+            if (Table[Effects.Cells.Spell].RangeFixed == 0xFF && !PodTouch(t, caster))
+            {
+                damage = 0;
+                saved = true;
+            }
+            if (damage > 0)
+                Effects.PodNonWeaponDamage(t, damage, info.Save, saved);
+            if (info.Effect > 0)
+                Effects.AddEffectWithMessage(t, info.Effect, Duration(spell), level, onRemove, info.Save, saved,
+                    EffectEvent.EffectGained, SpellText(spell));
+        }
+        F.DamageFlags = 0;
+    }
+
+    /// <summary>
+    /// PoD: the resolution's touch branch (tpov_00bb:0ed6, a spell whose fixed range is 255): the target's stat
+    /// recalculation <c>tpov_00ec:0ebf</c> (<see cref="EffectHandlers.Recalculate"/>), its class 0x0B effects, then the
+    /// touch roll (PoD tpov_00e2:11c2)(AC = the target's 0x1F2, target, caster DS:9CEE): every Invisibility (0x19)
+    /// leaves the caster (<c>tpov_00e2:1568</c>); DS:A7DE = 1d20; 1 or less a miss (DS:A7E9 untouched); DS:A7E9 = roll
+    /// above 16; 20 → 100; the caster's class 10 and the target's class 0x10 effects (which may change the roll); the
+    /// modifier: for a caster on the party side (0x1EF = 0) the global byte DS:87F8 + 0x2E (signed) adjusted by the byte
+    /// + 0x26 (the difficulty, VM $0027: 1: +2, 2: +1, 4: −1, 5: −2; + 0x2E is VM $002F, the party's to-hit modifier as
+    /// Curse's $7F71, its setter not read `[?]`), for a hostile caster the byte + 0x00 (VM $0001, Curse's $7F70); a hit
+    /// when the roll is not negative and the AC (unsigned) is at most roll + the caster's THAC0 0x1F1 (unsigned) +
+    /// modifier. DS:A7E9 stays set only on a hit (<see cref="PodTouchHigh"/>).
+    /// </summary>
+    private bool PodTouch(EclCharacter t, EclCharacter caster)
+    {
+        var c = Current ?? caster;
+        if (Effects.Recalculate is { } recalc)
+            recalc(t);
+        else
+            Diag("(b) a host without that part (play wires it): the touch roll's recalculation tpov_00ec:0ebf not wired; the recalculation skipped, the roll goes on");
+        Effects.Trigger(FightRules.TriggerDefenderAc, t, F);
+        FightRules.RemoveInvisibility(c, Effects);
+        var st = F;
+        st.AttackRoll = (sbyte)Dice(1, 20);
+        if (st.AttackRoll <= 1)
+            return false;
+        PodTouchHigh = st.AttackRoll > 16;
+        if (st.AttackRoll == 20)
+            st.AttackRoll = 100;
+        Effects.Trigger(FightRules.TriggerAttackRollAttacker, c, st);
+        Effects.Trigger(FightRules.TriggerAttackRollDefender, t, st);
+        var mem = _fight?.Memory ?? PodMemory;
+        byte g0 = 0, g26 = 0, g2E = 0;
+        if (mem is not null && mem.PodGlobals.Length > 0x2E)
+            (g0, g26, g2E) = (mem.PodGlobals[0], mem.PodGlobals[0x26], mem.PodGlobals[0x2E]);
+        int mod;
+        if (c[0x1EF] == 0)
+            mod = (sbyte)(g2E + g26 switch { 1 => 2, 2 => 1, 4 => -1, 5 => -2, _ => 0 });
+        else
+            mod = (sbyte)g0;
+        bool hit = st.AttackRoll >= 0 && t[0x1F2] <= st.AttackRoll + c[0x1F1] + mod;
+        PodTouchHigh = PodTouchHigh && hit;
+        return hit;
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:10e6(spell, ai, var done), DS:AB3E entry 0 (ai unused) (the pick outside a fight): the list DS:AD3A / DS:AD3B is the
+    /// caster (DS:9CEE) and done := 1; by the target mode (+7): 1 so; 2 the redraw <c>tpov_00ec:2ed1</c>, the remembered
+    /// target DS:9CE6 (<see cref="SpellGlobals.Ds6DB5"/>) replaces the caster when it is not nil (unlike Curse and SotSB
+    /// it is not defaulted to the caster), then the member pick <c>tpov_00ec:3497</c>(entry, 1, 1, prompt) from it;
+    /// DS:9CE6 := the answer; nil → the list empty, done := 0; 3 the whole party (DS:9CF2 along 0x1E3, from entry 1);
+    /// other modes done := 0, the list left as the caster.
+    /// </summary>
+    internal bool PodPick(int spell, EclCharacter caster, IReadOnlyList<EclCharacter> list,
+        Func<EclCharacter?, EclCharacter?>? pick)
+    {
+        var g = Globals;
+        Targets.Clear();
+        Targets.Add(caster);
+        switch (Table[spell].Target)
+        {
+            case 1:
+                return true;
+            case 2:
+            {
+                var from = g.Ds6DB5 ?? caster;
+                g.Ds6DB5 = pick?.Invoke(from);
+                Targets.Clear();
+                if (g.Ds6DB5 is null)
+                    return false;
+                Targets.Add(g.Ds6DB5);
+                return true;
+            }
+            case 3:
+                Targets.Clear();
+                Targets.AddRange(list);
+                return true;
+            default:
+                return false;
+        }
+    }
+}

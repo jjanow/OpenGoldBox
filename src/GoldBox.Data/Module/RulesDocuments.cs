@@ -459,7 +459,8 @@ public sealed record TerrainEntry
     public int Tile { get; init; }
 }
 
-/// <summary>DS:2844: icon footprints, size × 8 + cell × 2 → (dx, dy) signed; a negative dx ends the footprint. Sizes 1..7.</summary>
+/// <summary>DS:2844: icon footprints, size × 8 + cell × 2 → (dx, dy) signed; a negative dx ends the footprint. Sizes 1..7.
+/// <see cref="Cells"/> per size for PoR, Curse and SotSB; PoD has 6 (size × 12, <c>CombatMapOffsets.IconCells</c>).</summary>
 public sealed record IconCellTable
 {
     public const int FirstSize = 1, LastSize = 7, Cells = 4;

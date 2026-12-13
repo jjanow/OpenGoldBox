@@ -41,7 +41,8 @@ public sealed class CombatTables
         FeatureSteps = featureSteps;
         WildClass = wildClass;
         Check(terrain, 64 * TerrainEntrySize, nameof(terrain), atLeast: true);
-        Check(iconDelta, 64, nameof(iconDelta));
+        if (iconDelta.Length != 96) // PoD: 6 cells a size (tpov_0135:0000)
+            Check(iconDelta, 64, nameof(iconDelta));
         Check(ringDir, 16, nameof(ringDir));
         Check(ringStart, 16, nameof(ringStart));
         Check(quadDir, 4, nameof(quadDir));
@@ -119,12 +120,15 @@ public sealed class CombatTables
     /// 0x3073A: cell <paramref name="idx"/> (0–3) of an icon of size <paramref name="size"/> (record 0x6C AND 7).
     /// False for size 0 or a cell whose dx is negative.
     /// </summary>
+    /// <summary>Cells per icon size: 4 (PoR, Curse, SotSB), 6 (PoD, <c>tpov_0135:0000</c>).</summary>
+    public int IconCellCount => IconDeltaBytes.Length / 16;
+
     public bool IconCell(int size, int idx, out int dx, out int dy)
     {
         dx = dy = 0;
         if ((byte)size == 0)
             return false;
-        int o = ((byte)size << 3) + (idx << 1);
+        int o = (byte)size * (IconDeltaBytes.Length >> 3) + (idx << 1); // 8 bytes a size; PoD 12 (tpov_0135:0000)
         if (o + 1 >= IconDeltaBytes.Length)
             return false; // sizes past 7 read beyond the table: not reached, the callers mask with 7 or 0x7F
         dx = (sbyte)IconDeltaBytes[o];

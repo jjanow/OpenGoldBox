@@ -1,0 +1,348 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Pod;
+using GoldBox.Data.Module.Por;
+
+namespace GoldBox.Data.Pod;
+
+/// <summary>
+/// What the PoD game host asks of the player's side (the Client): the text window, menus, keys, the member pick and the
+/// refusal of a screen not read yet. Called on the game's logic thread; every call may wait for the player.
+/// </summary>
+public interface IPodPlayer
+{
+    /// <summary>PRINT / PRINTCLR: text into the text window (cleared first when <paramref name="clearFirst"/>).</summary>
+    void Print(string text, bool clearFirst);
+    /// <summary>A line break in the text window.</summary>
+    void PrintReturn();
+    /// <summary>CLEARTEXT / the box cleared (PoD's <c>tpov_0108:167d</c>).</summary>
+    void ClearText();
+    /// <summary>The program's pauses (DELAY 600 ms, <c>tpov_0040:176a</c>; the notices: the delay factor $0012 × 100 ms).</summary>
+    void Pause(int milliseconds);
+    /// <summary>A menu: horizontal on the bottom row, or vertical in the text window with <paramref name="prompt"/>.</summary>
+    ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical);
+    /// <summary>INPUTNUMBER.</summary>
+    int InputNumber();
+    /// <summary>INPUTSTR (cut to 40 by the VM).</summary>
+    string InputString();
+    /// <summary>The JOURNAL handler's key wait and the "press a key" waits (PoD's <c>WaitKey</c>).</summary>
+    void WaitKey();
+    /// <summary>WHO: a party member picked (index), or null.</summary>
+    int? PickMember(string prompt);
+    /// <summary>
+    /// A screen the PoD host does not run yet: the bottom row says "<paramref name="what"/>: NOT READ YET" and waits for
+    /// a key (<see cref="PodHooks"/>; the lane that builds it replaces the hook).
+    /// </summary>
+    void Refused(string what);
+
+    /// <summary>A VACE animation of the module (<c>art/dos/vace/</c>: "intro", "ending"; <see cref="PodVacePlayer"/>) played
+    /// to its end (keys go to <see cref="PodVacePlayer.Key"/>). Default: not shown.</summary>
+    void Animation(string id) { }
+
+    /// <summary>The introduction's pages (<see cref="PodIntro"/>: TITLE blocks 1–3 on their waits, a key ends a wait) shown
+    /// to the end. Default: not shown.</summary>
+    void Introduction(PodIntro intro) { }
+
+    /// <summary>A full-screen text page (PoD's character page <c>tpov_00aa:0041</c>, <see cref="PodCharacterPage"/>) shown
+    /// until the next call; an empty list takes it down. Default: not shown (s176 lane W3).</summary>
+    void Page(IReadOnlyList<PodCharacterPage.Draw> draws) { }
+
+    /// <summary>The horizontal menu <c>tpov_0108:1009</c> that also hands back an extended key (DS:AAE6: Up, Down, Home,
+    /// Escape, ...): (word, false) or (scan code, true). Default: <see cref="Menu"/>'s word.</summary>
+    (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words) => (Menu(prompt, words, false), false);
+
+    /// <summary>One raw key (root:6887's ReadKey): the ASCII byte, and the scan code when it is 0. Default: Escape.</summary>
+    (byte Ascii, byte Scan) ReadKey() => (0x1B, 0);
+}
+
+/// <summary>
+/// The PoD host's entry points for the screens other lanes build (G6, s176): each null hook refuses its screen with a
+/// "NOT READ YET" line (<see cref="IPodPlayer.Refused"/>). Set them once at start-up (docs/re/pod-explore.md section 6).
+/// </summary>
+public sealed class PodHooks
+{
+    /// <summary>COMBAT's fight (<c>tpov_005f:010e</c>, PoD): the monsters LOADMON put on the list fight the party.</summary>
+    public Action<PodGame>? Fight { get; set; }
+    /// <summary>COMBAT with global byte 0x13 = 1: the temple screen (the byte cleared by the VM).</summary>
+    public Action<PodGame>? Temple { get; set; }
+    /// <summary>COMBAT with global byte 0x30 = 1: the vault (VAULTx.DAT, <see cref="PodVault"/>).</summary>
+    public Action<PodGame>? Vault { get; set; }
+    /// <summary>COMBAT after TREASURE: the treasure screen (take, share).</summary>
+    public Action<PodGame>? Treasure { get; set; }
+    /// <summary>SHOP (opcode 0x3C, PoD <c>tpov_0040</c>'s handler): set 1–11's stock ids, from DS:0017.. by DS:0001+s /
+    /// DS:000C+s (the shops lane reads the tables); the VM puts the items on the treasure list.</summary>
+    public Func<PodGame, byte, IReadOnlyList<byte>>? ShopStock { get; set; }
+    /// <summary>SHOP's screen for set <c>s</c> (the stock already on the treasure list).</summary>
+    public Action<PodGame, byte>? Shop { get; set; }
+    /// <summary>The camp (<c>tpov_0040:1ec2</c>'s menu, also PROGRAM 9): returns true when the rest was interrupted
+    /// (vector 3 then runs).</summary>
+    public Func<PodGame, bool>? Camp { get; set; }
+    /// <summary>PROGRAM 0: the start / character menu <c>tpov_0075:011f</c>.</summary>
+    public Action<PodGame>? StartMenu { get; set; }
+    /// <summary>SOUND (opcode 0x1E as PoD reads it, <c>tpov_0040:24cd</c>): music (true, n) or an effect (false, 2–14);
+    /// also the step sound (DS:3DFE, <c>tpov_0068:00a4</c>): (false, 0).</summary>
+    public Action<bool, byte>? Sound { get; set; }
+    /// <summary>CAST from the command line (word 2, <c>tpov_006b:04f2</c>).</summary>
+    public Action<PodGame>? Cast { get; set; }
+    /// <summary>VIEW from the command line (word 3, <c>tpov_00aa:0c9d</c>): the current member's page.</summary>
+    public Action<PodGame>? View { get; set; }
+    /// <summary>An effect's end (<c>tpov_00e2:0104</c>, the spells' removal); null takes it off the list only.</summary>
+    public Action<EclCharacter, byte[]>? EffectExpired { get; set; }
+    /// <summary>PROGRAM 1's save to slot Z before the program quits (the host writes it when set).</summary>
+    public Action<PodGame>? AutoSave { get; set; }
+}
+
+/// <summary>
+/// Pools of Darkness on the game host (PLAN step 3, G6): the VM <c>ecl-pod-1.10</c> on <see cref="PodGameHost"/>, the
+/// area loop (<see cref="PodAreaLoop"/>), the loaded map (LOADFILES), the game clock (<see cref="PodExplore.AdvanceClock"/>)
+/// and the save load / write (<see cref="PodSaveGame"/>, <see cref="PodEngineSave"/>). The screens are the Client's;
+/// the ones not read yet go through <see cref="PodHooks"/>.
+/// </summary>
+public sealed class PodGame
+{
+    public IGameContent Content { get; }
+    public IPodPlayer Player { get; }
+    public PodHooks Hooks { get; }
+    public EclMemory Memory { get; }
+    public EclVm Vm { get; }
+    public PodAreaLoop Loop { get; }
+    public TurboPascalRandom Rng { get; }
+
+    /// <summary>The step sound's effect: the word DS:3DFE (10).</summary>
+    public const byte StepEffect = 10;
+
+    /// <summary>The effect engine outside a fight: PoD's handler unit <c>tpov_007c</c> (<see cref="EffectHandlers.UsePodEngine"/>)
+    /// with PoD's rolls; an effect's end goes through its removal <c>tpov_00e2:0104</c> (docs/re/pod-explore.md "Host wiring").</summary>
+    public EffectHandlers Effects { get; }
+
+    /// <summary>The handler unit on <see cref="Effects"/> (its host inputs: party, current member, tables).</summary>
+    public PodEffects EffectUnit { get; }
+
+    /// <summary>The camp's state (rest time, DS:82E6's effect flags): the one store the clock <c>tpov_00b2:02e7</c> uses
+    /// from CLOCK, the area loop and the camp (<see cref="EclMemory.PodCamp"/>).</summary>
+    public CampState Camp { get; } = new();
+
+    /// <summary>DS:9CFE: a clock carry passed a year (<see cref="EclMemory.PodYearCarried"/>; the after-fight ageing reads it).</summary>
+    public bool YearCarried
+    {
+        get => Memory.PodYearCarried;
+        set => Memory.PodYearCarried = value;
+    }
+
+    private FightKit? _kit;
+    private bool _kitTried;
+
+    /// <summary>The fight kit from the module's rules (<see cref="PodFight.Kit(PorRulesSet, BaseItemTable)"/>), or null.</summary>
+    public FightKit? Kit
+    {
+        get
+        {
+            if (!_kitTried)
+            {
+                _kitTried = true;
+                // GameModule.RulesTables answers Curse and SotSB only: PoD's rules files are read here.
+                var rules = Content.RulesTables() ?? (Content is GameModule gm ? PorRulesTables.Read(gm.Modules) : null);
+                if (Content.ItemTypes() is { } items && rules is not null)
+                    try { _kit = PodFight.Kit(rules, items); } catch (RulesTablesException) { _kit = null; }
+                if (_kit is not null)
+                    EffectUnit.SpellTable = _kit.SotsbSpellBytes; // DS:6518.. (the handlers' spell table)
+            }
+            return _kit;
+        }
+    }
+
+    /// <summary>PoD's record recalculations (lane R's <see cref="PodRecalc"/>: <c>tpov_00ec:0ebf</c>, <c>tpov_0102:02f5</c>,
+    /// the heal <c>tpov_00e2:212c</c>) on the program's data segment, or null (a module without the program: the screens
+    /// that need them refuse). The content's own (below) unless <see cref="UseRecalc"/> gave one.</summary>
+    private PodRecalc? _recalcGiven;
+
+    /// <summary>The party modifier global byte 0x1B (signed) the stat recalculation takes.</summary>
+    public sbyte PartyModifier => (sbyte)Memory.PodGlobals[0x1B];
+
+    /// <summary>Hands the recalculations to the game and its effect engine's seams (the stat and class recalculations).</summary>
+    public void UseRecalc(PodRecalc? recalc)
+    {
+        _recalcGiven = recalc;
+        Effects.PodRecalcs = Recalc;
+        Effects.PodSeams.Recalc = recalc is null ? null : c => recalc.Stat(c, PartyModifier);
+        Effects.PodSeams.ClassRecalc = recalc is null ? null : recalc.Class;
+        if (recalc is not null)
+            FightSpells.PodWireEffects(Effects, recalc); // the heal, abilities pass, item add, level experience (lane E3)
+    }
+
+    private List<byte[]>? _templates;
+
+    /// <summary>
+    /// TREASURE's and SHOP's item template (PoD <c>tpov_0040:13e0</c> / <c>:251f</c>): the 17 bytes at DS:9CFF + (id − 1)
+    /// × 17, ITEM0's block 1 (<c>records/itemTemplates.json</c>); null for id 0 (the bytes before the table [?]); id 255
+    /// (the random scroll <c>tpov_0055:1abe</c>: <see cref="PodTreasureMaker.RandomItem"/>) or a module without the file.
+    /// </summary>
+    public byte[]? ItemTemplate(byte id)
+    {
+        if (id == 0)
+            return null;
+        if (id == 255) // the random scroll tpov_0055:1abe (lane H2's PodTreasureMaker); the d126's RNG call [?] as Random(126) + 1
+            return PodTreasureMaker.RandomItem(() => Rng.Next(126) + 1, s => (byte)SpellClass(s));
+        _templates ??= Content is GameModule gm && gm.Modules.File(PodImporter.ItemTemplatesPath) is { } f
+            ? PorModuleCodec.Records(ModuleJson.Read<RecordListDocument>(f)) : [];
+        return id - 1 < _templates.Count ? _templates[id - 1] : null;
+    }
+
+    /// <summary>The spell table's casting-class byte (DS:6518 + 16 · id; 0 without the kit).</summary>
+    public int SpellClass(int id) => Kit?.Spells[id].CastClass ?? 0;
+
+    /// <summary>The spell table's level byte (DS:651B + 16 · id; 0 without the kit).</summary>
+    public int SpellLevel(int id) => Kit?.Spells[id].Level ?? 0;
+
+    /// <summary>The GEO block loaded (global byte 0x12's map), or null in the overland / before LOADFILES.</summary>
+    public AreaMap? Map => Loop.Map;
+
+    /// <summary>The wall set LOADFILES loaded last (DS:A9F8, <see cref="EclMemory.PodWallSet"/>); the view's.</summary>
+    public int WallSet => Memory.PodWallSet;
+
+    /// <summary>The game was loaded from a save: <see cref="Begin"/> enters the area loop as a load.</summary>
+    public bool Loaded { get; private set; }
+
+    /// <summary>The slot letter of the save loaded (the vault's slot, DS:D925), or null.</summary>
+    public char? Slot { get; private set; }
+
+    /// <summary>PoD's recalculations on this content (<see cref="PodProgram.RecalcFor(Games.IGameContent)"/>: the folder's
+    /// program or the module's rules files), or null when they are not there (the load keeps the bytes as read).</summary>
+    public Core.Game.PodRecalc? Recalc => _recalcGiven ?? _recalc.Value;
+
+    private readonly Lazy<Core.Game.PodRecalc?> _recalc;
+
+    /// <summary>PROGRAM 1 / 2 ended the game (the program quits to DOS).</summary>
+    public bool Quit => Vm.GameEnded;
+
+    public PodGame(IGameContent content, IPodPlayer player, uint seed, PodHooks? hooks = null)
+    {
+        Content = content;
+        _recalc = new(() => PodProgram.RecalcFor(content));
+        Player = player;
+        Hooks = hooks ?? new PodHooks();
+        Rng = new TurboPascalRandom(seed);
+        Memory = new EclMemory(profile: EclProfiles.Pod110);
+        Memory.PodCamp = Camp;
+        Effects = new EffectHandlers(r => r == 0 ? (ushort)0 : Rng.Next(r)) { PodRolls = true };
+        EffectUnit = Effects.UsePodEngine();
+        EffectUnit.Party = () => Memory.Party?.Members ?? [];
+        EffectUnit.ItemsOf = c => c.Items;
+        Effects.CurrentCharacter = () => Memory.Party?.Current;
+        Effects.PodRecalcs = Recalc; // lane R's recalculations for the handlers and the effect removal (s176 merge)
+        Effects.PodRecalculate = (flag, c) => Recalc?.Abilities(c, (byte)flag); // PoD tpov_00e2:186e for the spell routines (s176 W3)
+        Vm = new EclVm(Memory, new PodGameHost(this)) { Scripts = content, PodRecalcSource = () => Recalc };
+        Loop = new PodAreaLoop(Vm) { EffectExpired = (c, e) => ExpireEffect(c, e) };
+        // The 3D move's step sound: the word DS:3DFE = effect 10 (ZOUNDS block 9) through root:5a00 (PoD tpov_0068:00ab,
+        // docs/re/sound.md section 11.3).
+        Loop.Stepped += k =>
+        {
+            if (k == PodStepKind.Moved3D)
+                Hooks.Sound?.Invoke(false, StepEffect);
+        };
+        // The script switch tpov_0040:2960: DS:A9F7 := tpov_012a:06bc(x, y) on the map loaded (PoD).
+        Vm.ScriptSwitchEventByte = _ => Map is { } map
+            ? PodExplore.EventByte(map, Vm.CurrentScript, (sbyte)Memory.Position.X, (sbyte)Memory.Position.Y)
+            : Memory.Position.EventByte;
+    }
+
+    /// <summary>An effect's end (<c>tpov_00e2:0104</c>): the hook when set, else the engine's removal with PoD's handler.</summary>
+    public void ExpireEffect(EclCharacter who, byte[] effect)
+    {
+        if (Hooks.EffectExpired is { } h)
+            h(who, effect);
+        else
+            Effects.RemoveEffect(who, effect[0], effect);
+    }
+
+    /// <summary>The clock <c>tpov_00b2:02e7</c>(unit, count) on the game (<see cref="PodClock.Advance"/>); true when a year carried.</summary>
+    public bool AdvanceClock(int unit, int count) => PodClock.Advance(Memory, Camp, unit, count, ExpireEffect);
+
+    // PoD tpov_006e:239d the save loader's steps after the bytes (LoadOriginal); PoD tpov_006e:2989 the writer (Save)
+    /// <summary>A GEO block as PoD's loader reads it (size 0x402, planes from offset 2, the prefix ignored): the
+    /// module's map, or null.</summary>
+    public AreaMap? LoadMap(int id) => Content.LoadMap(0, id) ?? Content.LoadMap(1, id);
+
+    /// <summary>
+    /// The loader <c>tpov_006e:203e</c> / <c>:239d</c> (PoD) up to the area loop on <paramref name="files"/> (name →
+    /// bytes: the <c>.PTY</c> and the members' <c>.SAV</c> / <c>.THG</c> / <c>.EFX</c>): the global area, position,
+    /// modes and wall set; the members joined in order (the items 63 bytes each, the effects 9); in 3D with DS:A9F8 &gt; 0
+    /// the map global byte 0x12 reloaded. Nothing runs (<see cref="Begin"/>).
+    /// </summary>
+    public void LoadOriginal(byte[] pty, Func<string, byte[]?> files, char? letter = null)
+    {
+        var sg = new PodSaveGame(pty);
+        var m = Memory;
+        sg.Globals.CopyTo(m.PodGlobals);
+        var p = sg.Position;
+        m.Position.X = p[0];
+        m.Position.Y = p[1];
+        m.Position.Facing = p[2];
+        m.Position.WallAhead = p[3];
+        m.Position.EventByte = p[4];
+        m.PreviousGameMode = sg.PreviousMode;
+        m.GameMode = sg.Mode;
+        m.PodWallSet = (ushort)sg.WallSetBlock;
+        var party = new EclParty();
+        foreach (var f in sg.ReadMembers(files))
+            party.Members.Add(PodMemberLoad.Member(f, Recalc, (sbyte)m.PodGlobals[0x1B])); // PoD tpov_006e:10ba per member
+        party.CurrentIndex = party.Members.Count > 0 ? 0 : -1;
+        m.Party = party;
+        var load = sg.Load(letter ?? sg.PartyFileStems.FirstOrDefault()?.ElementAtOrDefault(6) ?? 'A');
+        Slot = load.VaultSlot;
+        if (load.ReloadsWallSet)
+            Loop.Map = LoadMap(m.PodGlobals[0x12]);
+        Loaded = true;
+    }
+
+    /// <summary>An engine save (<c>saves/x.json</c>) for <c>ecl-pod-1.10</c>: its original files rebuilt
+    /// (<see cref="PodEngineSave.ToOriginalFiles"/>), then <see cref="LoadOriginal"/>.</summary>
+    public void LoadEngineSave(EngineSaveDocument save)
+    {
+        var files = PodEngineSave.ToOriginalFiles(save);
+        var pty = files[0].Bytes;
+        byte[]? Read(string name) => files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).Bytes;
+        LoadOriginal(pty, Read, PodSaveGame.SlotOfFile(files[0].Name));
+    }
+
+    /// <summary>Opens a save: an engine save (.json) or an original <c>SAVGAMx.PTY</c> (its members' files beside it).</summary>
+    public void LoadSave(string path)
+    {
+        if (PorEngineSave.IsEngineSave(path))
+        {
+            LoadEngineSave(PorEngineSave.Read(path));
+            return;
+        }
+        var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        byte[]? Read(string name) => Directory.EnumerateFiles(dir)
+            .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase)) is { } f ? File.ReadAllBytes(f) : null;
+        LoadOriginal(File.ReadAllBytes(path), Read, PodSaveGame.SlotOfFile(Path.GetFileName(path)));
+    }
+
+    /// <summary>The area loop's entry (<c>tpov_0040:2a30</c> steps 1–7): a load or a new game (script 16).</summary>
+    public EclRunResult Begin()
+    {
+        var r = Loop.Begin(Loaded);
+        Loaded = false;
+        return r;
+    }
+
+    /// <summary>
+    /// The save writer <c>tpov_006e:2989</c> (PoD, <see cref="PodSaveGame.Build"/>) on this game as an engine save for
+    /// slot <paramref name="letter"/>: write it with <see cref="ModuleJson.Write"/>.
+    /// </summary>
+    public EngineSaveDocument Save(char letter)
+    {
+        var m = Memory;
+        var p = m.Position;
+        byte[] pos = [p.X, p.Y, p.Facing, p.WallAhead, p.EventByte];
+        var files = PodSaveGame.Build(m.PodGlobals.ToArray(), pos, m.PreviousGameMode, m.GameMode, (short)m.PodWallSet, 0,
+            m.Party?.Members ?? [], letter);
+        return PodEngineSave.FromOriginal(files.Pty, files.Read, PorEngineSave.Identity(Content), letter,
+            new SourceRef { Container = files.SaveName });
+    }
+}

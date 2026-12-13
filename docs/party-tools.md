@@ -4,7 +4,7 @@ Status: **built** (phase 6). Code: `src/GoldBox.Core/Game/PartyTools.cs` (the to
 records), `src/GoldBox.Client/Screens/PartyToolsScreen.cs` (the PARTY TOOLS page), `src/GoldBox.Client/Play/PartyQol.cs`
 (item details, sorting, the party watch), `src/GoldBox.Client/Play/RaceHackStore.cs`; settings in
 `ClientSettings.Party.cs`, rows in `SettingToggle.Party.cs`. The character editor of the character manager is in
-`character-format.md` §10.
+`character-format.md` section 10.
 
 Every item here is an option, **off by default; off = the original game**. With all of them off nothing reads or writes
 the party. No Gold Box program has any of these: the tools and cheats come from the Gold Box Companion (GBC 2.65,
@@ -60,7 +60,7 @@ does it (HP share back, the lowest class raised, experience up to that level, le
 
 **Race hack.** Race byte 0x2E: dwarf, elf, gnome, half-elf, halfling, half-orc (1–6) become human (7), so START 0x3AF7
 no longer stops training. Racial effects already on the record (infravision …) stay. The races taken are kept in the
-engine save's QoL section `raceHack` (§5), so RESTORE RACES works after a Save and Load. Restore only changes back a
+engine save's QoL section `raceHack` (section 5), so RESTORE RACES works after a Save and Load. Restore only changes back a
 member that is still human.
 
 **Class conversion.** GBC 2.31's PoR class hack ("experimental, no items"). The member must be single-classed in the
@@ -98,7 +98,7 @@ The Client checks the party on every update while the game logic waits (`PartyWa
   defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`): amount 50, highest plus per game 0 for PoR
   and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the
   Buck Rogers games (−1). Ours keeps PoR's 0 (`AutoAmmoMaxPlus`) for PoR and Curse and GBC's 1 for SotSB
-  (`AutoAmmoMaxPlusSotsb`, settings file, default 1; §6b). The later games' ammunition types and their plus come with
+  (`AutoAmmoMaxPlusSotsb`, settings file, default 1; section 6b). The later games' ammunition types and their plus come with
   each game (phase 5).
 - Auto-identify notes each pack's count the first time it sees it and acts from the next change on.
 
@@ -117,7 +117,7 @@ keep their order. Off: the pack's own order.
 
 ## 5. Engine save section `raceHack`
 
-`qol.raceHack` (module-format.md §15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
+`qol.raceHack` (module-format.md section 15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
 changed, by name, with the race it had. Written only while an entry exists. The original save files never see it.
 
 ## 6. On Curse
@@ -151,9 +151,9 @@ SotSB's program. Code: `SotsbPartyTools` (GoldBox.Core), the SotSB branches of `
 
 | Tool | On SotSB |
 |---|---|
-| Level up | SotSB's training `tpov_00ef:4a8e` (`SotsbTraining.Train`, `re/sotsb-town.md` §8) in the hall's mode with every class's hall (mask 0xFF), not free (DS:8DBC 0: the program's own free training raises the experience, the tool does not), its question answered yes: the level-up, a pending drain paid one step per class raised, the class recalculation `tpov_0164:0366`, the learn list when the magic-user level rose or the ranger is above 8 (`SotsbTraining.Learnable`, chosen on the LEARN WHICH SPELL? page with SotSB's spell names), a dual class's paladin / ranger effects, the hit points. SotSB's hall has no fee. The experience cut the hall makes on Yes (one below the level after next) is undone, so several levels come at once and nothing is lost. Its tables are the start menu's data segment (the game folder's START.EXE or a module's rebuilt one), so a module is enough. SotSB's experience table (DS:5064, 0xBB bytes a class) ends at level 15 for cleric, fighter, paladin, ranger and magic-user and 18 for thief (printed by the test), then −1 (the training's own `next > 0` test stops there); the bytes further on are other data, some above 0, so a class at its last level or above is not offered (`SotsbPartyTools.LastLevel`). The druid has no table (no druid in SotSB) |
+| Level up | SotSB's training `tpov_00ef:4a8e` (`SotsbTraining.Train`, `re/sotsb-town.md` section 8) in the hall's mode with every class's hall (mask 0xFF), not free (DS:8DBC 0: the program's own free training raises the experience, the tool does not), its question answered yes: the level-up, a pending drain paid one step per class raised, the class recalculation `tpov_0164:0366`, the learn list when the magic-user level rose or the ranger is above 8 (`SotsbTraining.Learnable`, chosen on the LEARN WHICH SPELL? page with SotSB's spell names), a dual class's paladin / ranger effects, the hit points. SotSB's hall has no fee. The experience cut the hall makes on Yes (one below the level after next) is undone, so several levels come at once and nothing is lost. Its tables are the start menu's data segment (the game folder's START.EXE or a module's rebuilt one), so a module is enough. SotSB's experience table (DS:5064, 0xBB bytes a class) ends at level 15 for cleric, fighter, paladin, ranger and magic-user and 18 for thief (printed by the test), then −1 (the training's own `next > 0` test stops there); the bytes further on are other data, some above 0, so a class at its last level or above is not offered (`SotsbPartyTools.LastLevel`). The druid has no table (no druid in SotSB) |
 | Fix stats | SotSB's class recalculation `tpov_0164:0366` (`SotsbRecalc.Class`: THAC0, attacks, spell slots, saves, thief skills, usability; the VM's, after its stat pass) |
-| Encamp-fix | SotSB's heal `tpov_0145:21bf` (`EffectHandlers.SotsbRestoreHitPoints`) one point at a time, as the camp Fix hands out its pool (`re/sotsb-town.md` §2): statuses the heal takes only; no time passes and none of the Fix's cures (memorised spells) run |
+| Encamp-fix | SotSB's heal `tpov_0145:21bf` (`EffectHandlers.SotsbRestoreHitPoints`) one point at a time, as the camp Fix hands out its pool (`re/sotsb-town.md` section 2): statuses the heal takes only; no time passes and none of the Fix's cures (memorised spells) run |
 | Fix drain | not offered: the row reads ENCAMP-FIX (THE PARTY) with FIX DRAIN on. SotSB has no Restoration (its 117 spells hold none, `re/sotsb-save.md`); its only way back from a drain is the training, which pays the drained levels (0xF0 / 0xF1) as LEVEL UP does. Giving the levels or experience back would be a formula the program does not have (s126 rule) |
 | Race hack | SotSB's race byte 0x6B: elf, half-elf, dwarf, gnome, halfling (1–5) become human (6), so the training's limits (`SotsbTraining.AtRaceLimit`) no longer stop it; RESTORE RACES compares with 6. The limits are exact-level tests (the program's), so a restored race past its limit keeps rising |
 | Class conversion | not listed: SotSB has paladins and rangers (and no monk) |
@@ -167,6 +167,35 @@ AUTO-IDENTIFY (hide mask +0x35), QUICK OFF AFTER FIGHTS (Quick 0x1A9, NPC 0xFF, 
 `CreatureLayout.Sotsb`'s fields as on PoR; the member rows show SotSB's seven class levels. DIFFICULTY is SotSB's own
 (`re/sotsb-difficulty.md`).
 
+## 6c. On PoD
+
+On a Pools of Darkness game (PLAN step 3 G7) the tools repeat PoD's own routines (`re/pod-characters.md` sections 5,
+7, 8). GBC has no PoD rule of its own (no PoD level-up fix in GBC 2.65's list), so nothing else is added. Code:
+`PodPartyTools` (GoldBox.Core), `PartyTools.IsPod` / `HumanOf` / `AmmoTypesOf` (`PodPartyTools.AmmoTypes`), `PodRecalc`,
+`PodRestoration`. Tests: `PodPartyToolsTests`. The Client (s176): `PartyToolsContext.ForPod` (`PartyToolsScreen.Pod.cs`)
+on the running `PodGame` (its `Recalc`, `PodProgram.TrainingFor` on the same segment: a game folder's program or a
+module's rules files, `re/pod-characters.md` section 7), opened by Controls (F1) on the PoD explore screen while the game
+waits for nothing (under `--unplayable` until the host plays PoD); the learn page names the module's spells. Checked on a
+virtual screen with save A (the six rows, LEVEL UP's member list, FIX STATS). Tests: `PodPartyToolsScreenTests` (on
+save A, FIX STATS leaves every loaded record as the load's recalculations left it; the elf's race 0 goes through the
+RESTORE RACES save section). Open: the PoD game has no engine-save QoL section yet, so RESTORE RACES lasts the session.
+
+| Tool | On PoD |
+|---|---|
+| Level up | PoD's training `tpov_0075:4638` (`PodTraining.Train`, `re/pod-start-menu.md` section 5) on the start menu's path, its gate and question answered yes: each class whose next threshold is reached and whose race allows it +1, the class recalculation, the learn list `tpov_00bb:09de` mode 4 when the magic-user level rose or the ranger is above 8 (magic-user spells of a level with a slot, not known; chosen on the LEARN WHICH SPELL? page), a dual class's ranger / paladin effects, the hit points, the can-train flag. No fee (PoD's training has none). The experience cut the program makes on Yes is undone, so several levels come at once and nothing is lost. Every class goes to 40 (the experience table goes on past 11 by a step per level) |
+| Fix stats | PoD's class recalculation `tpov_0102:02f5` with the stat pass around it (`PodPartyTools.Recalculate`) |
+| Encamp-fix | PoD's heal `tpov_00e2:212c` one point at a time, below the maximum only: statuses 0, 1, 4, 5; a dying or unconscious member comes back (outside a fight); no time passes and none of PoD's camp FIX cures run |
+| Fix drain | PoD's Restoration `tpov_00bb:4eb8` (spell 102, `PodRestoration`) while a class is below its level before the drain (0x15F + class): one level, the HP share, the experience each time |
+| Race hack | PoD's race byte 0xAD: elf, half-elf, dwarf, gnome, halfling (0–4) become human (5), so the training's limits (`PodTraining.AtRaceLimit`, the can-train table DS:7CDE) no longer stop it; the monster race 6 is left alone. RESTORE RACES compares with 5 |
+| Class conversion | not listed (PoD has paladins and rangers) |
+| Inventory copy | PoD's 63-byte items copied unreadied up to 16: PoD's carry test `tpov_00aa:2dd0` refuses a new item at an item count above 15 unless it stacks |
+
+After each tool the member is recalculated by PoD's stat recalculation `tpov_00ec:0ebf`, the class recalculation and,
+when that unreadied an item, the stat pass again. AUTO-AMMO tops up PoD's ammunition types: arrows 0x1E (the stat
+recalculation's slot 11), bolts 0x0C and type 0x4A (both slot 12, so a launcher adds their plus; 0x4A's ITEMS row is the bolt's but for bytes 8 and 12; ITEM0 template 46 names it a kind of bolt, words 0x0C and 0x4C, two to a bundle) and darts 5 (the item word
+of type 5), up to GBC's highest plus for PoD, 2 (`PodPartyTools.AutoAmmoMaxPlus`). PoD's REST re-memorising and its
+camp FIX are its own camp, not party tools (`qol-plan.md`).
+
 ## 7. Later games
 
-Phase 5: each later game's routines for the tools as above, its ammunition types and GBC's highest plus for it (§3).
+Phase 5: each later game's routines for the tools as above, its ammunition types and GBC's highest plus for it (section 3).

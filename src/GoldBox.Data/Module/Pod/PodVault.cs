@@ -64,7 +64,7 @@ public static class PodVault
     /// <summary>
     /// The save writer's vault step (<c>tpov_006e:2989</c>, <c>:2eba</c>–<c>:3089</c>) for slot <paramref name="letter"/>:
     /// with DS:D924 ≠ 0 (<paramref name="changed"/>) <c>VAULTx.DAT</c> is erased and <c>tmpVault.dat</c> renamed onto it
-    /// (<c>0x5c3:0174</c>, <c>0x5c3:01c3</c>; <c>:3314</c> is skipped); else, when DS:D925 (<paramref name="currentSlot"/>,
+    /// (<c>0x5c3:0174</c> = PoD <c>root:5da4</c>, <c>0x5c3:01c3</c> = PoD <c>root:5df3</c>: <see cref="PodFileOps"/>; <c>:3314</c> is skipped); else, when DS:D925 (<paramref name="currentSlot"/>,
     /// the slot whose vault is current) is not this letter, that slot's vault is read into the treasure
     /// (<c>:30b1</c>) and written under the new name (<c>:3314</c>); else nothing. Then DS:D925 := letter, DS:D924 := 0,
     /// DS:94D5 := 1. The directory is DS:8750 for slot Z, else DS:93D4.

@@ -198,7 +198,8 @@ public sealed class GameModule : IGameContent
         if (_itemsFile is not { Length: > 2 } f)
             return null;
         var table = BaseItemTable.FromItemsFile(f);
-        return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : table; // SotSB's arrow, bolt and scroll types
+        return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : // SotSB's arrow, bolt and scroll types
+            Game == GameProfiles.Pod ? table.WithPodTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
     }
 
     // ---- program tables and texts ------------------------------------------------------------------------------------

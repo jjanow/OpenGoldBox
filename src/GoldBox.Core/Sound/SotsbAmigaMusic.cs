@@ -43,7 +43,7 @@ public sealed class SotsbMxImage(int tempo, int flags, byte[][] tracks, IReadOnl
             throw new FormatException("SotSB Amiga music: a track is not whole 6-byte events");
         foreach (var t in Tracks)
             for (int i = 0; i < t.Length; i += 6)
-                if (t[i] >= 0x80 && t[i] is not (0x80 or 0xFF))
+                if (t[i] >= 0x80 && t[i] is not (0x80 or 0xFF) && !(t[i] == 0xB0 && t[i + 4] == 7))
                     throw new FormatException($"SotSB Amiga music: event 0x{t[i]:X2} is not ported (docs/re/sound.md section 10.3)");
         foreach (var ins in Instruments)
         {
@@ -384,6 +384,14 @@ public sealed class SotsbMxPlayer
                     _rampLength = length << 8;
                     _rampAt = 0;
                 }
+            }
+            else if (b0 == 0xB0 && t[e + 4] == 7)
+            {
+                // PoD's pod.mx (sound.md section 12): controller 7, the channel's volume (+0xD) := value + 1, 0 kept
+                // (PoD h0:4b6f6, SotSB's controller routine; the channel's changed bit not set). The other controllers
+                // are in no track of either game's file (Validate refuses them).
+                int value = t[e + 5];
+                _chans[t[e + 1] & 0xF].Volume = value == 0 ? 0 : (value + 1) & 0xFF;
             }
             else if (b0 == 0xFF)
             {

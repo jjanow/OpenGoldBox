@@ -413,6 +413,17 @@ public sealed record ViewTablesDocument
     public required int[] Row { get; init; }
     public required byte[] SkyColours { get; init; }
     public List<string>? ExploreCommands { get; init; }
+    /// <summary>VGA games (PoD): the piece drawer's symbol blocks, first symbol and last symbol of each (docs/re/pod-view3d.md section 2).</summary>
+    public int[]? SymbolBases { get; init; }
+    public int[]? SymbolLimits { get; init; }
+    /// <summary>VGA games (PoD): the backdrop's 32-byte Pascal set of global byte 0x39 values (docs/re/pod-view3d.md section 4).</summary>
+    public byte[]? SkySet { get; init; }
+    /// <summary>VGA games (PoD): the window frames' run lists (6-byte runs up to 0xFE; docs/re/pod-view3d.md section 5).</summary>
+    public byte[]? FrameOuter { get; init; }
+    public byte[]? FrameViewBox { get; init; }
+    public byte[]? FrameWide { get; init; }
+    /// <summary>VGA games (PoD): the encounter pictures' colour-cycling table, 15 × 12 bytes (docs/re/pod-view3d.md section 7).</summary>
+    public byte[]? ColourCycles { get; init; }
 }
 
 /// <summary>

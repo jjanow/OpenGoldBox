@@ -76,8 +76,8 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         {
             if (_size[i] == 0)
                 continue;
-            for (int j = 0; j <= 3; j++)
-                if (Tables.IconCell(_size[i], j, out int dx, out int dy))
+            for (int j = 0; j < IconCells; j++) // PoD: 6 cells (tpov_0135:04f4)
+                if (IconCell(_size[i], j, out int dx, out int dy))
                 {
                     int idx = ((sbyte)_y[i] + dy) * CombatArena.Width + (sbyte)_x[i] + dx;
                     if (idx >= 0 && idx < _cells.Length)
@@ -108,12 +108,14 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// </summary>
     public (int Slot, int Terrain) Probe(EclCharacter c, int dir)
     {
+        if (Pod)
+            return ProbeOnPod(c, dir); // PoD tpov_0135:0d94 (CombatMap.Pod.cs)
         int crIdx = 0, terr = 23, best = 1;
         int slot = Slot(c);
         int x = (sbyte)_x[slot], y = (sbyte)_y[slot];
-        for (int i = 0; i <= 3; i++)
+        for (int i = 0; i < IconCells; i++)
         {
-            if (!Tables.IconCell(_size[slot], i, out int dx, out int dy))
+            if (!IconCell(_size[slot], i, out int dx, out int dy))
                 continue;
             var (s, t) = Contents(x + dx + CombatTables.DirDx[dir], y + dy + CombatTables.DirDy[dir]);
             if (s == slot)
@@ -148,15 +150,17 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// </summary>
     public CotabProbe ProbeCotab(EclCharacter c, int dir)
     {
+        if (Pod)
+            return ProbeCotabOnPod(c, dir); // PoD tpov_0135:0d94 (CombatMap.Pod.cs)
         if (Sotsb)
             return ProbeSotsb(c, dir); // tpov_018b:0c80 with four out bytes
         int crIdx = 0, terr = 23, best = 1;
         bool has1E = false, has1C = false;
         int slot = Slot(c);
         int x = (sbyte)_x[slot], y = (sbyte)_y[slot];
-        for (int i = 0; i <= 3; i++)
+        for (int i = 0; i < IconCells; i++)
         {
-            if (!Tables.IconCell(_size[slot], i, out int dx, out int dy))
+            if (!IconCell(_size[slot], i, out int dx, out int dy))
                 continue;
             var (s, t) = Contents(x + dx + CombatTables.DirDx[dir], y + dy + CombatTables.DirDy[dir]);
             if (s == slot)
@@ -200,6 +204,11 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// </summary>
     public void ScanSotsb(EclCharacter c, int dir, ref byte slot, ref byte terrain, ref byte stinking, ref byte cloudkill)
     {
+        if (Pod)
+        {
+            ScanSotsbOnPod(c, dir, ref slot, ref terrain, ref stinking, ref cloudkill); // PoD tpov_0135:0d94
+            return;
+        }
         slot = 0;
         terrain = ArenaBuilder.Floor;
         byte best = 1;
@@ -207,9 +216,9 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         cloudkill = 0;
         int me = Slot(c);
         byte x = _x[me], y = _y[me], size = me == 0 ? (byte)SlotCount : _size[me];
-        for (int i = 0; i <= 3; i++)
+        for (int i = 0; i < IconCells; i++)
         {
-            if (!Tables.IconCell(size, i, out int dx, out int dy))
+            if (!IconCell(size, i, out int dx, out int dy))
                 continue;
             var (s, t) = Contents((byte)(x + dx + CombatTables.DirDx[dir]), (byte)(y + dy + CombatTables.DirDy[dir]));
             if (s == me)
@@ -541,6 +550,11 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// </summary>
     public void BuildTargetList(int x, int y, int range, int filter, int size)
     {
+        if (Pod)
+        {
+            PodAreaSearch(x, y, range, filter, size); // PoD tpov_0130:08d7 (PoD's line and sight walk)
+            return;
+        }
         var my = Cells(x, y, size);
         TargetCount = 0;
         for (int i = 1; i <= SlotCount && i <= MaxSlots; i++)
@@ -550,11 +564,11 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
             var tg = Cells((sbyte)_x[i], (sbyte)_y[i], _size[i]);
             bool found = false;
             int bestDist = 255, bestK = 0, bestJ = 0;
-            for (int j = 0; j <= 3; j++)
+            for (int j = 0; j < IconCells; j++)
             {
                 if (tg[j] is not var (gx, gy))
                     continue;
-                for (int k = 0; k <= 3; k++)
+                for (int k = 0; k < IconCells; k++)
                 {
                     if (my[k] is not var (mx, myy))
                         continue;
@@ -591,9 +605,9 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
 
     private (int X, int Y)?[] Cells(int x, int y, int size)
     {
-        var r = new (int, int)?[4];
-        for (int k = 0; k <= 3; k++)
-            r[k] = Tables.IconCell(size, k, out int dx, out int dy) ? ((sbyte)(byte)(x + dx), (sbyte)(byte)(y + dy)) : null;
+        var r = new (int, int)?[IconCells];
+        for (int k = 0; k < IconCells; k++)
+            r[k] = IconCell(size, k, out int dx, out int dy) ? ((sbyte)(byte)(x + dx), (sbyte)(byte)(y + dy)) : null;
         return r;
     }
 

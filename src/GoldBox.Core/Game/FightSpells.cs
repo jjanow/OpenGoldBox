@@ -207,7 +207,8 @@ public sealed partial class FightSpells : IFightSpells
 
     /// <summary>START 0x202B: the first memorised slot holding <paramref name="spell"/> (exact byte) is cleared; with
     /// the rest re-memorising option (<see cref="KeepCastSpells"/>) it is kept pending instead.</summary>
-    public static void RemoveSpell(EclCharacter c, int spell) => RemoveSpell(c, spell, KeepCastSpells());
+    public static void RemoveSpell(EclCharacter c, int spell) =>
+        RemoveSpell(c, spell, KeepCastSpells() || ReferenceEquals(c.Layout, CreatureLayout.Pod)); // PoD tpov_00ec:186d always keeps it (bit 7)
 
     /// <summary>
     /// QoL option (phase 6 lane A, off = PoR): a cast spell's slot stays as a pending spell (bit 7), as Pools of Darkness
@@ -242,6 +243,8 @@ public sealed partial class FightSpells : IFightSpells
     public byte CasterLevel(int spell)
     {
         var cur = Current;
+        if (Pod)
+            return PodCasterLevel(cur, Table[spell].CastClass, UsingItem);
         if (Sotsb)
             return SotsbCasterLevel(cur, Table[spell].CastClass, UsingItem);
         if (Cotab)
@@ -264,6 +267,8 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     public byte Range(int spell)
     {
+        if (Pod)
+            return PodRange(spell);
         if (Sotsb)
             return SotsbRange(spell);
         var t = Table[spell];
@@ -279,7 +284,7 @@ public sealed partial class FightSpells : IFightSpells
     /// 0x277EE: duration in minutes. Spell 40: 1d6 × 10; 57 and 61: 5d4; 59: 1d4 × 10 + 40; 63: in a fight 2d10 × 10,
     /// else (1d10 + 10) × 10; 67: 1440; else fixed + per-level × casting level (16-bit).
     /// </summary>
-    public ushort Duration(int spell) => Sotsb ? SotsbDuration(spell) : PorDuration(spell);
+    public ushort Duration(int spell) => Pod ? PodDuration(spell) : Sotsb ? SotsbDuration(spell) : PorDuration(spell);
 
     private ushort PorDuration(int spell) => spell switch
     {
@@ -425,7 +430,7 @@ public sealed partial class FightSpells : IFightSpells
             // Curse (tpov_00c2:12e1): a carrier of effect 0x4A miscasts on 1d2 = 1 before the cast message: no pick,
             // no routine, the memorised copy kept.
             // SotSB (tpov_0113:1403): a carrier of effect 0x44 casts nothing, with no message, nothing lost.
-            if (Sotsb ? SotsbCannotCast(caster) : Cotab && CotabMiscasts(caster, spell))
+            if (Sotsb ? SotsbCannotCast(caster) : Cotab && !Pod && CotabMiscasts(caster, spell)) // PoD tpov_00bb:121c: no effect test
             {
                 CastDone?.Invoke(caster);
                 return false;
@@ -591,6 +596,11 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     public void Resolve(int spell, byte strength, bool onRemove, byte damage, byte element, EclCharacter caster)
     {
+        if (Pod)
+        {
+            PodResolve(spell, strength, onRemove, damage, element, caster);
+            return;
+        }
         var info = Table[spell];
         F.DamageFlags = damage == 0 ? (byte)0 : element;
         if (Targets.Count == 0)
@@ -677,7 +687,9 @@ public sealed partial class FightSpells : IFightSpells
     /// (<see cref="Cotab"/>) go through its own routine table (<see cref="CotabRoutine"/>).</summary>
     public void Routine(int spell, EclCharacter caster)
     {
-        if (Sotsb)
+        if (Pod)
+            PodRoutine(spell, caster);
+        else if (Sotsb)
             SotsbRoutine(spell, caster);
         else if (Cotab)
             CotabRoutine(spell, caster);

@@ -42,12 +42,16 @@ public static class PartyTools
     /// <summary>A Secret of the Silver Blades record (<see cref="CreatureLayout.Sotsb"/>).</summary>
     public static bool IsSotsb(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Sotsb);
 
+    /// <summary>A Pools of Darkness record (<see cref="CreatureLayout.Pod"/>; <see cref="PodPartyTools"/>).</summary>
+    public static bool IsPod(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Pod);
+
     /// <summary>The ammunition types of <paramref name="c"/>'s game (PoR's and Curse's are the same numbers).</summary>
-    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) ? SotsbAmmoTypes : AmmoTypes;
+    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) ? SotsbAmmoTypes : IsPod(c) ? PodPartyTools.AmmoTypes : AmmoTypes;
 
     /// <summary>The human race code of <paramref name="c"/>'s game: 7 (PoR, Curse), 6 on SotSB (its races 1 elf, 2
-    /// half-elf, 3 dwarf, 4 gnome, 5 halfling, 6 human; sotsb-start-menu.md).</summary>
-    public static byte HumanOf(EclCharacter c) => IsSotsb(c) ? (byte)6 : (byte)Human;
+    /// half-elf, 3 dwarf, 4 gnome, 5 halfling, 6 human; sotsb-start-menu.md), 5 on PoD (0 elf … 4 halfling, 5 human,
+    /// 6 monster).</summary>
+    public static byte HumanOf(EclCharacter c) => IsSotsb(c) ? (byte)6 : IsPod(c) ? PodPartyTools.Human : (byte)Human;
 
     // ---- Level up without a training hall --------------------------------------------------------------------------
 
@@ -147,13 +151,14 @@ public static class PartyTools
     /// <summary>
     /// GBC's "race hack": a demi-human (race 1..6) becomes human (7), so the race level limits (START 0x3AF7) no longer
     /// stop the training. On SotSB (<see cref="HumanOf"/>): races 1..5 become human 6, so its training's limits
-    /// (<see cref="SotsbTraining.AtRaceLimit"/>) no longer stop it. Returns the race it had, or null when there was nothing to change. Only the race byte
+    /// (<see cref="SotsbTraining.AtRaceLimit"/>) no longer stop it; on PoD races 0..4 become human 5
+    /// (<see cref="PodTraining.AtRaceLimit"/>, DS:7CDE), the monster race 6 stays. Returns the race it had, or null when there was nothing to change. Only the race byte
     /// changes; racial effects (infravision…) stay. <see cref="RestoreRace"/> puts it back.
     /// </summary>
     public static byte? RaceHack(EclCharacter c)
     {
         byte race = c[Race], human = HumanOf(c);
-        if (race < 1 || race >= human)
+        if (race < (IsPod(c) ? 0 : 1) || race >= human) // PoD's elf is race 0
             return null;
         c[Race] = human;
         return race;

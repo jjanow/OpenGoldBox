@@ -177,7 +177,7 @@ mentally enfeebled.
     (else blind), stoned, cursed, poisoned. Spells (`:1d63`), per okay member, added to what is left, with no
     known-spell test: Restoration and Resurrection += level 7 slots, Heal += level 6, Stone to Flesh += magic-user
     level 6, Raise Dead += level 5, Neutralize Poison += level 4, Remove Curse += magic-user level 4 + level 3, Cure
-    Blindness += level 3. Minutes Σ weight × min(need, spells) (`tpov_00aa:3c48` is min): drained / Restoration 105,
+    Blindness += level 3. Minutes Σ weight × min(need, spells) (`tpov_00aa:3c48` is an unsigned word min): drained / Restoration 105,
     dead / Resurrection 105, enfeebled / Heal 90, stoned / Stone to Flesh 90; when no Resurrection is left, dead /
     Raise Dead 75 and Raise Dead's count := 0; poisoned / Neutralize Poison 60, blind / Cure Blindness 45, cursed /
     Remove Curse 45. The rest again (AE64 = 1); interrupted: the end. Else the cures of step 7 again (no HP step), the

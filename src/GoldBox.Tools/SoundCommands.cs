@@ -126,7 +126,10 @@ public static class SoundCommands
         Action<float[], float[], int> render;
         if (sotsb)
         {
-            var (samples, music) = GoldBox.Data.Module.Sotsb.SotsbAmigaSoundImport.Read(a[0]);
+            // PoD's disks (pod.mx) through the same players (docs/re/sound.md section 12).
+            var (samples, music) = GoldBox.Data.Dax.PodAmigaArt.IsPod(a[0])
+                ? GoldBox.Data.Module.Pod.PodAmigaSoundImport.Read(a[0])
+                : GoldBox.Data.Module.Sotsb.SotsbAmigaSoundImport.Read(a[0]);
             var s = new SotsbAmigaSound(samples, music, rate) { Filter = filter };
             (command, playingNow, render) = (s.Command, () => s.TrackPlaying, (l, r, n) => s.Render(l.AsSpan(0, n), r.AsSpan(0, n)));
         }
@@ -182,22 +185,24 @@ public static class SoundCommands
     /// the start (function 0, then 1) until the song ends or <c>--seconds</c>. Prints when it ends. <c>--as-program</c>:
     /// the instruments as the program leaves them (every one read at GLBR part 0's offset, as DOSBox-X plays it;
     /// docs/re/original-bugs.md), for comparisons. <c>--stereo</c>: a stereo WAV, as the Client plays it (the CMS's two
-    /// sides as the driver places each channel; the other devices the same on both sides).
+    /// sides as the driver places each channel; the other devices the same on both sides). <c>--pod N</c>: Pools of
+    /// Darkness's song N (MUSIC.DAX block N, 1..8, on PoD's build of the driver; docs/re/sound.md section 11.2).
     /// <code>
-    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--stereo] [--seconds S] [--rate HZ]
+    ///   sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--stereo] [--seconds S] [--rate HZ] [--pod N]
     /// </code>
     /// </summary>
     public static int SotsbMusicRender(string[] a)
     {
         if (a.Length < 2)
         {
-            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--stereo] [--seconds S] [--rate HZ]");
+            Console.Error.WriteLine("usage: sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--stereo] [--seconds S] [--rate HZ] [--pod N]");
             return 2;
         }
         int rate = 44100;
         double seconds = 120;
         var device = SotsbMusicDevice.Speaker;
         bool asProgram = false, stereo = false;
+        int podSong = 0;
         for (int i = 2; i < a.Length; i++)
         {
             switch (a[i])
@@ -211,13 +216,13 @@ public static class SoundCommands
                 case "--stereo": stereo = true; break;
                 case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                case "--pod": podSong = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
                 default: throw new ArgumentException("unknown option " + a[i]);
             }
         }
-        var dax = GoldBox.Data.Dax.DaxFile.Open(Directory.EnumerateFiles(a[0])
-            .First(f => Path.GetFileName(f).Equals("SOUND.DAX", StringComparison.OrdinalIgnoreCase)));
-        var image = GoldBox.Data.Module.Sotsb.SotsbSound.MusicFrom(dax.Block(1)!, dax.Block(2)!)
-            ?? throw new InvalidDataException("SOUND.DAX: the music driver or song was not read");
+        var image = podSong > 0
+            ? GoldBox.Data.Module.Pod.PodMusic.FromGame(a[0], podSong) ?? throw new InvalidDataException("MUSIC.DAX: not read")
+            : SotsbTitle(a[0]);
         var player = new SotsbMusicPlayer(image, device, rate, partsAsProgram: asProgram);
         player.Start();
         var buf = new float[rate / 100];
@@ -256,5 +261,13 @@ public static class SoundCommands
         foreach (var v in samples)
             w.Write(v);
         return 0;
+    }
+
+    private static SotsbMusicImage SotsbTitle(string gameDir)
+    {
+        var dax = GoldBox.Data.Dax.DaxFile.Open(Directory.EnumerateFiles(gameDir)
+            .First(f => Path.GetFileName(f).Equals("SOUND.DAX", StringComparison.OrdinalIgnoreCase)));
+        return GoldBox.Data.Module.Sotsb.SotsbSound.MusicFrom(dax.Block(1)!, dax.Block(2)!)
+            ?? throw new InvalidDataException("SOUND.DAX: the music driver or song was not read");
     }
 }

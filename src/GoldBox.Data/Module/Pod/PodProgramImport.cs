@@ -1,6 +1,7 @@
 using GoldBox.Data.Dax;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Pod;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Data.Module.Pod;
 
@@ -22,7 +23,7 @@ public sealed record PodProgramImportResult
 /// <summary>
 /// The program part of PoD's import (docs/re/pod-program-tables.md, docs/re/sound.md section 11): <c>text/en.json</c>
 /// (the catalogue's strings, the item name words, spell names 1–126), the decoded rules files under the <c>pod-1.10</c>
-/// rules profile (spells, experience, level stats, race / class list, AI steps) and the sound data (<see cref="PodSound"/>). The
+/// rules profile (spells, experience, level stats, race / class list, AI steps, combat map) and the sound data (<see cref="PodSound"/>). The
 /// records importer calls <see cref="Import"/> with the player's folder and the module folder.
 /// </summary>
 public static class PodProgramImport
@@ -72,6 +73,10 @@ public static class PodProgramImport
                     result.Notes.Add($"{path}: does not rebuild the program's bytes");
             }
             result.RulesTables = set.Present().Count();
+            // rules/recalc.json: the recalculations' cells no rules file owns (PoD tpov_00e2:186e, tpov_00ec:0ebf,
+            // tpov_0102:02f5 from a module: PodRecalcRules)
+            ModuleJson.Write(Out(Sotsb.RecalcCellsDocument.RelativePath), PodRecalcRules.Cells(set, ds));
+            PodViewImport.Write(program, Out, result.Notes); // rules/view.json (lane B, s176: docs/re/pod-view3d.md)
             var missing = PorRulesProfiles.Pod110.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
             if (missing.Count > 0)
                 result.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
@@ -80,6 +85,7 @@ public static class PodProgramImport
         }
 
         PodSound.Import(gameDir, moduleDir, result, Out);
+        PodVaceImport.Import(gameDir, result, Out); // the intro and the ending (docs/re/pod-vace.md)
         return result;
     }
 
@@ -117,7 +123,25 @@ public static class PodProgramImport
             Creation = Creation(ds, o.ClassesByRace),
             AiSteps = o.AiSteps is { } ai && ai + 5 * 7 <= ds.Length
                 ? PorRulesTables.DecodeAiSteps(ds, ai, Profile) with { Source = GameExe } : null,
+            CombatMap = CombatMapAt(ds, o.CombatMap) ? PorRulesTables.DecodeCombatMap(ds, Profile) with { Source = GameExe } : null,
         };
+    }
+
+    /// <summary>The located combat map offsets are the ones the <c>pod-1.10</c> profile names and hold the tables (the
+    /// direction table checks).</summary>
+    private static bool CombatMapAt(byte[] ds, CombatMapOffsets? at)
+    {
+        if (at != PorRulesProfiles.Pod110.CombatMap)
+            return false;
+        try
+        {
+            PorCombatTables.Load(ds, null, at);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Level 29's row of every slot table lies in the data segment.</summary>

@@ -1,0 +1,306 @@
+# Pools of Darkness (DOS v1.10): shops, the vault, ROB and the town traces
+
+Session s176 (lane H). Units `tpov_0052` (shop), `tpov_0046` (vault), `tpov_00aa` (items, View), `tpov_00b5` (money
+screens), `tpov_004c` (temple), `tpov_0102` (level and class tables); `pod-routine-ledger.md` "Ledger by PoD unit".
+Addresses are `pod110` Ghidra units (OVR offset = the unit's file offset + the offset). No game text is quoted here
+beyond menu words.
+
+## 1. How a town venue is reached
+
+- **Shop:** ECL 0x3C (`tpov_0040:251f`) on stock set s (1-11; pod-ecl.md section 3.1). The scripts set $0004 := 1 and
+  **$0028 := 16** (global byte 0x27, the price class) first. Example: script 16 (Phlan) at map 17 square (4,10),
+  event 47 (the bowyer), 0x3C #3.
+- **Vault:** COMBAT with no monsters and global byte 0x30 ($0031) = 1 (`tpov_0046:000e`). Script 18 (Elminster's
+  pool) offers STORAGE in its HMENU while $00A2 ≠ 1 (also scripts 1 and 24).
+- **Temple:** COMBAT with $0014 = 1 (`tpov_004c:0b3c`; trace `temple_heal`).
+
+## 2. The shop (`tpov_0052`)
+
+The screen `tpov_0052:071e`: DS:880C := 1, the pool DS:A7BE (12 bytes: platinum, gems, jewelry dwords) cleared,
+the stock (the treasure list DS:A7CA) named, then the menu **Buy View Take Pool Share Appraise Exit** (Take and Share
+only while the pool holds something: `tpov_00b5:0e45`); Up / Down pick the member (`tpov_00aa:2f7b`); 0 Buy
+`:0484`, 1 View `tpov_00aa:0c9d`, 2 Take `tpov_00b5:0b93`, 3 Pool `tpov_00b5:0453`, 4 Share `tpov_00b5:0567`,
+5 Appraise `tpov_00b5:0eb7`, 6 Exit (with money left in the pool a yes/no question first).
+
+**Buy** `tpov_0052:0484` (`PodShop.Price`, `PodShop.Buy`): the list `:00d2` (rows of 30 columns, as Curse's: the
+price's digits end at column 30, the name over the start; the row is left in the item's name field: DOSBox-X's saved
+copy holds it), the funds header `:0020` ("Personal funds" = the member's platinum word 0x14B, "Pooled funds"). On a
+pick: price = value word +0x3A by the class (1, 2, 4, 8: shifted right 4, 3, 2, 1; 16 as is; 32, 64, 128: shifted
+left 1, 2, 3; 16-bit), × the count +0x39 when above 1 (16-bit), 0 → 1. **Who pays:** the member when its platinum
+covers the price (16-bit compare); else, when member + pool (signed 32-bit sum) covers it, the member's platinum goes
+to 0 and the pool pays the rest; else the "not enough" box (`tpov_00ec:1aac`). Payment happens only after the copy
+step took the item. Escape leaves (DS:AAE6). Original bug fixed: a class not in the eight leaves the price word
+unset (the program charges stack residue; `original-bugs.md`); the engine charges the value.
+
+**The copy** `:035e` (`PodShop.Copy`): the carry test `tpov_00aa:2dd0` with the stack flag 1, refused → its message;
+else a 63-byte copy, link +0x2A cleared, appended to the member's items; a counted item is joined with a like one
+(`tpov_00aa:1c04`, not ported here); the stat recalculation `tpov_00ec:0ebf`.
+
+**The carry test** `tpov_00aa:2dd0` (`PodShop.Refuses`): after `tpov_00ec:0ebf`. Refused when the item count 0x1A6 >
+15 and the item does not stack, or carried weight 0x1E1 + the item's weight (word +0x37, × count when not 0; 16-bit)
+is above (short)(allowance + 1500), compared as signed 32-bit. Stacks: flag set, count ≠ 0, and a carried item with
+equal +0x2E..+0x33, +0x36, word +0x37, +0x3C (< 2), +0x3D, +0x3E. The allowance `tpov_00ec:178d` by the strength code
+`tpov_00ec:15e2` is Curse's table (`Carrying.AllowanceForCode`; the oracle's carry cases agree).
+
+**The recount** in `tpov_00ec:0ebf` (`PodShop.Recount`): 0x1A6 := items; 0x1E1 := Σ weight × count + the three money
+words. The rest of that routine (readied slots 0x1AB.., hands 0x1DF, AC, THAC0, 0x1F1..0x1FD) is not ported here. Buy pays
+**after** the copy step's recount and does not recount again: the saved weight still counts the platinum paid
+(DOSBox-X: 960 → 1020 for a 60-weight item bought for 1). A host must not add a recalculation after the payment.
+
+## 3. Evidence
+
+- Oracle `tools/scripts/pod_shop_oracle.py` → `tests/fixtures-private/pod/program-v1.10/pod_shop.json` (900 cases:
+  300 carry, 300 Buy, 300 ROB), `PodShopProgramTests`: all equal (Buy cases with an unknown class excluded: the bug).
+- DOSBox-X purchase (`trace_shop_buy`, `after/`): Binky (200 platinum) buys the bowyer's Staff Sling (1): platinum 199,
+  item count 6, carried weight (word 0x1E1) 960 → 1020, the copy appended; every non-pointer byte of the record and items equal
+  (`Pod_purchase_equals_DOSBox_byte_for_byte`).
+- Traces (`PodTraceReplayTests`, equal to their end): `shop_buy` (40 instructions, 0x3C #3), `vala_addexp` (39, ADD
+  EXP 0x41 #1, 500 at script 37's Vala; ends inside a WAITKEY), `vault_deposit` (31, the vault from script 18; ends in
+  the next HMENU). Saves and keys: the fixtures' README.
+
+## 4. The vault (`tpov_0046:000e`)
+
+DS:880C := 10, the redraw; `tpov_006e:0450` (a save-folder test: machine) or leave; the treasure list freed, the
+slot's vault read into the treasure buffer (`tpov_006e:30b1`: 12 money bytes to DS:A7BE, then the items); the menu
+**View** (0), **Take** (1, while the vault holds money or items), **Pool** (2), **Money** (3, while the member has any
+of the three words), **Items** (4, while the member has items), **Exit** (5). The dispatch (`:0164`–`:024a`, read with capstone: Ghidra leaves it undefined; stub entries resolved in
+GAME.EXE): 0 View `tpov_00aa:0c9d`, 1 Take the loot's `tpov_004f:0f77`, 2 Pool `tpov_00b5:0453`, 3 Money the coin
+drop `tpov_00aa:2a8a`(0) (in mode 10 its prompt says deposit), 4 Items `tpov_00aa:1067` then the redraw
+`tpov_00ec:2ed1`, 5 Exit; Up / Down change the member (`tpov_00aa:2f7b`); Escape = Exit. Exit: the name DS:93D4 +
+`tmpvault.dat`, the writer `tpov_006e:3314`, the treasure reset `tpov_00ec:3e0e`. Money: "Select type of coin", the
+amount, the word → the vault's dword (`PodVaultRules.DepositMoney`; read s176: the amount input `tpov_00b5:019b` takes
+the member's word as its maximum, then the drop `tpov_00b5:0966` in mode 10 lowers the word and the carried weight and
+raises the vault's dword; no other limit). Items: the items page's Deposit (entry 3 of `tpov_00aa:1067` in mode 10,
+read s176, `PodVaultRules.DepositItem`): the let-go test `tpov_00aa:0f54` (a readied item is refused, a flagged scroll
+asks), a 63-byte copy at the **end** of DS:A7CA with its link cleared, the item off the member, the recount. The save
+step renames `tmpVault.dat` (pod-save.md). DOSBox-X: 75 platinum
+and one item deposited, `TMPVAULT.DAT` equal but the item's name field (rebuilt by the naming routine for display).
+(The list position and the readied case, `[?]` until s176, are read: end of the list, refused.)
+
+## 5. ROB (0x28, `tpov_0040:1556`)
+
+Sorted s176 (`PodRob`): money `tpov_0055:1314` = Trunc(word × (100 − pct) / 100.0) in TP Real (`root:9352` is
+Trunc: CH = 0 into `root:92cc`; Round would be `root:935a`), the same as Curse's (`EclPartyRules.RobMoney`); the
+pod-ecl.md `[?]` "Trunc or Round" is closed. Items `tpov_0055:1399`: the chance is a by-value byte, so it **starts
+again from operand 3 for each member** (the VM had carried it across members: fixed) and is lowered in place over
+one member's items. **The per-item carry-over is ported as is**: PoR, Curse and SotSB do the same, the ports keep it,
+and it plays as a rule (each heavy or bulky item lowers the chance for itself and the member's later items), not a
+fault. A readied
+item goes through the unready `tpov_00aa:1845`, which works on the current character DS:9CEE (its hands, slots and the
+item handler `tpov_00aa:1675` for +0x3E ≥ 0x80): a whole-party ROB unreadies on the wrong member (original bug,
+fixed: the VM calls `PodUnready(member, item)`, default clears +0x34). Then the removal `tpov_00ec:18ef`.
+
+## 6. Not ported yet
+
+The Items page's and View's loops as loops (their entries, rows and calls are in section 17), Trade `:1a95` / `:274e`, `:2a8a`, Lay / Cure `:3332` /
+`:3455`, `:1050`; the Take screen's prompts after the list (`:0af2`, its move `:09f5` is ported). Ready / unready,
+item names, the class change, Use and the screens: sections 12-17 (s176 lane H3). Partners and verdicts: the ledger.
+
+## 7. The temple (`tpov_004c`, `PodTemple`)
+
+`:0b3c`: DS:880C := 1, the redraw, the pool cleared; the menu **Heal View Repair Exit** (Up / Down the member, Escape
+= Exit); 0 the heal list `:062e`, 1 View, 2 Repair `:0921`, 3 Exit. **Free**, as SotSB's: no price anywhere.
+
+The heal list `:062e`: eleven rows, each the name of spell DS:08CB + row (0x25 0x27 0x03 0x3A 0x47 0x24 0x43 0x4B 0x2B
+0x71 0x66), the member's HP "cur/max" below (colour 13 below max, 15 at max), the words "Heal Exit". The dispatch
+(rows 0..10; a twelfth value, Exit, cannot be picked):
+
+| Row | Entry | What it does |
+|---|---|---|
+| 0 | `:0053` | without effect 0x21 the cast-anyway question; with it or on Yes 0x21 removed |
+| 1 | `:00c4` | any of the diseases DS:4012..4015 (0x1F 0x22 0x2B 0x2C): all four removed under the lock DS:A7DB, recalculation `tpov_00e2:186e`(0), the cured line; else the not-diseased line (no question) |
+| 2–4 | `:0199`(1..3) | heal 1d8, 2d8 + 1, 3d8 + 3 (bytes); **no test** of the member's state (the heal routine has its own) |
+| 5 | `:0199`(4) | Heal: max HP − HP − 1d4 (0 when HP + the roll is above max HP), then 0x21 and 0x44 removed, recalculations 1 and 2 |
+| 6 | `:03de` | with 0x37: HP 0 → 1, 0x37 0x16 0x0F removed under the lock, in play 1, status 0; else the question, Yes does nothing |
+| 7 | `:02fd` | status 6 or 1 with race byte 0xAD ≥ 1 (signed): Raise Dead's routine (DS:A7D5 = 0x4B through [DS:AC6A]); else the question (three texts: race below 1, status 8, alive), Yes does nothing |
+| 8 | `:04b0` | a cursed item (+0x36 ≠ 0) or effect 0x24: Remove Curse's routine `tpov_00bb:3336`; else the question, Yes runs it |
+| 9 | `:054e` | status 7 → 0, in play 1, HP 1; else the question, Yes does nothing |
+| 10 | `:05a9` | an ability byte 0x151 + k below its maximum 0x15F + k (k 0..6): Restoration's routine (0x66 through [DS:ACD6]); else the question, Yes runs it |
+
+The question `:0000`: the member's name and text, then the yes / no menu `tpov_0108:2254` (default No). **Repair**
+`:0921`, every party member: 0x44, 0x21 and the diseases removed; the poison cure of row 6; status 6 with race ≠ 0:
+Resurrection (0x69 through [DS:ACE2]); status 7 → 0, in play 1; Restoration while an ability is below its maximum
+(the engine stops after 64 casts: the program would hang if the routine raised none); recalculations 0..5; HP := max
+unless status 8; status 4 → 0, in play 1.
+
+**The heal** `tpov_00e2:212c`(member, amount, flag) (`PodTemple.HealRoutine`): only for status 0, 1, 4 or 5 (the set
+constant CS:210C = 0x33), and with flag ≠ 0 only below max HP; HP + amount capped at max; out of play, status 5 → 4,
+and status 4 → 0 with in play 1 unless DS:880C = 5. Original bug, fixed: the sum is a byte (HP 250 + 10 wraps to 4,
+under the cap); `asProgram` keeps it.
+
+## 8. The money layer (`tpov_00b5`, `PodMoney`)
+
+Curse's routines on PoD's three words (kinds 0..2: 0x14B, 0x14D, 0x14F), the weight 0x1E1, the NPC byte 0x147 and the
+pool's dwords DS:A7BE. The carry test `:005e`(member, n, room): overloaded when weight + n as a **signed 32-bit** sum
+is above the limit `:0000` (allowance `tpov_00ec:178d` + 1500, a word); room = limit − weight (0 when above), else 0.
+So PoD's money moves cannot wrap the weight (PoR's 16-bit test could). AddPlatinum `:010d` (the rest to the pool),
+Trade `:0368` (refused when the receiver would be overloaded), Pool `:0453` (members with 0x147 = 0 or 0xB3; DS:AE62
+:= 1), Share `:0567` (Curse's: the share, then one coin of the remainder when one coin fits, then the remainders to
+every member up to its room; n = 0 with money: run-time error 200), Drop `:0966` (into the pool in modes 6, 1, 10),
+Take `:09f5` (refused when overloaded, cut to the pool), the flags `:0e45`.
+
+## 9. The Items page entries (`tpov_00aa`, `PodItems`)
+
+The page `:1067` (entries Ready Use Trade Drop/Deposit Halve Join Sell Id). The let-go test `:0f54` (Trade, Drop,
+Deposit, Sell): readied refused; a scroll (`tpov_00bb:6c36`) with a spell byte +0x3C..+0x3E above 0x7F asks (default
+No). Halve `:1b54` = Curse's. Join `:1c04` = Curse's plus the hidden byte +0x35 compared (the other item's
++0x3C..+0x3E are compared with themselves, as in Curse: only +0x3C < 2 counts). **Sell** `:21e2`: price = value / 2;
+a stack of ammunition (type 0x1E or 0x0C) count × that (16-bit) / 20, any other stack count × that (16-bit); the
+question (default Yes); the item goes (price 0 throws it away), the price in platinum: overloaded, the room to the
+member and the rest to the pool's platinum; the page's recount follows. **Id** `:2564`: the question (default Yes);
+20 platinum from the member, else member + pool (signed 32-bit) with the member's platinum to 0; paid: hidden bits
++0x35 & 7 cleared (0 already: the money is spent anyway). **Appraise** `tpov_00b5:0eb7` (the shop's entry 5): the
+menu Gems Jewelry Exit while the member has either; the word − 1, the value by a 1d100: gems 5, 25, 50, 250, 500,
+2500; jewelry Random(n) + base (50 + R(450) … 1000 + R(5000), SotSB's halved bands); Keep (one coin fits, items < 16)
+appends a 63-byte item (type 0x2F, name word 0x7A gem / 0x7B jewelry, value, weight 1); otherwise the whole value in
+platinum (AddPlatinum). Original bug, fixed as Curse's: with no items the kept item is lost.
+
+## 10. Random treasure and Take (`PodTreasureMaker`)
+
+TREASURE's id 255 (`tpov_0055:1abe`): no type roll; always the same magic-user scroll template (type 0x27, name words
+0x66 0x27 0x28, +0x32 = 1, weight 1, value 3000) with three spells, each a 1d126 drawn again until the spell's casting
+class (DS:651A + 16·id, field 0) is 2. The treasure screen's Take (`tpov_004f:0f77`): money in the pool → the money
+screen `tpov_00b5:0b93`; else the item Take `tpov_004f:0e4b`: the picked item through the copy step `tpov_0052:035e`
+(refused: it stays), then off the treasure list; until the list is empty or Escape.
+
+## 11. Evidence (s176, lane H2)
+
+Oracles (fixtures under `tests/fixtures-private/pod/program-v1.10/`): `pod_temple_oracle.py` 800 cases (eleven rows,
+Repair, the heal), `pod_money_oracle.py` 700 (the seven money routines), `pod_items_oracle.py` 1000 (let-go, Join,
+Sell, Id, Appraise with the program's Random), `pod_treasure_oracle.py` 300 (the random scroll); all equal
+(`PodTempleProgramTests`, `PodMoneyProgramTests`, `PodItemsProgramTests`, `PodTreasureMakerProgramTests`). DOSBox-X,
+byte for byte on the slot-B saves (`PodTownDosboxTests`): a sale (`trace_shop_sell`, 900 platinum for the bow), a
+temple Cure Light Wounds (`trace_temple_cure`, HP 59 → 60), a treasure item Take (`trace_treasure_take`).
+
+## 12. Ready / unready and the item handler (`tpov_00aa:1845` / `:1675`, `PodReady`)
+
+Ready `:1845`(item) works on the current character DS:9CEE. Readied (+0x34): cursed (+0x36) → the "cursed" box;
+else +0x34 := 0 and, for kind +0x3E above 0x7F, the handler with readied 0. Not readied, a code (the last failing test
+wins): 3 when hands 0x1DF + the type's hands (ITEMS byte 1) are above 2; 2 when the type's slot (ITEMS byte 0) 0..8
+is taken (pointer 0x1AB + 4 × slot), or slot 9 with the second ring slot 0x1D3 taken (the message names slot 9);
+type 0x1E with the arrow slot 0x1D7 taken (naming 11); type 0x0C or 0x4A with the bolt slot 0x1DB taken (naming 12);
+the class bits (ITEMS byte 13 AND 0x17B) none → 1. Code 0: +0x34 := 1, the handler with readied 1. Messages through
+`tpov_00ec:1aac` (stub 00EC:007F): 1 the wrong-class line, 2 the already-using words + the slot item's name (`tpov_00ec:0484`), 3 the hands-full line except
+in a fight (DS:880C = 5) for a computer-controlled character (0x1F0 ≠ 0). SotSB's `tpov_0100:1c0f` on PoD's record
+with two bolt types (as PoD's stat pass `tpov_00ec:0ebf`).
+
+The handler `:1675`(readied, item) by kind & 0x7F: 0 DS:AE80 := 1 and the item's effect `tpov_00e2:00bd`(id +0x3D,
+record, item, removed); 1 readied: the fifth-level magic-user slots 0x193 doubled (a byte), unreadied: 0x193 := DS:77BA
++ 9 × the magic-user level (`tpov_0102:1276`(5), capped 2..29), then the memorised spells 0x1E..0xAA of class 2 and
+level 5 (spell table DS:651A) counted from 0 and each past 0x193 forgotten (SotSB's count started from stack residue;
+PoD's from 0); 3 and 5 the Strength recount `tpov_00e2:186e`(0); 9 unreadied: effect 0x17 removed (`tpov_00e2:0104`).
+
+## 13. Item names (`tpov_00ec:0484`, `PodItemNames`)
+
+`:0484`(record, item, y, x, column, draw) builds the name in the item's +0 (each step cut to 40): with the column
+flag " Yes  " / " No   " (readied); "* " when the party (DS:9CF2, linked by +0x1E3; the scan stops at the first) holds
+effect 5 and the item's +0x32 or +0x33 is above 0 (signed) or it is cursed; the count +0x39 and " " when above 0 (every
+type: SotSB's type-0x49 rule is gone); the visible words (+0x2F..+0x31 not 0, hidden bit 3 − k of +0x35 clear; the
+word table DS:333F, 21 bytes each) from the third down, each with "s " (the plural, once, count ≥ 2) or " ". Plural:
+the only visible word; the first when more than the first two are visible and the type is not 0x37; the second when
+the first is hidden; the third of type 0x37; any word of types 0x1E, 0x05, 0x07, 0x0C unless +0x31 is 0x5D. With the
+draw flag the name is drawn at (x, y) in colour 10 (root 047F:0354).
+
+## 14. Human Change Classes (`tpov_0102:0e0c`, `PodClassChange`)
+
+Start-menu H. On the current character DS:9CEE: status 0x1ED ≠ 0 → the conscious-humans-only line (bottom line,
+`root 047F:0CC0`, colours 14 / 0); not a human (`:0bf2`, race 0xAD = 5) or an old class held (`:0af3`, the first old
+level 0x158 + k not 0) → the name and the does-not-qualify words (4 / 15). Then the list with its heading (CS:0DDE,
+not pickable) and
+the race's classes (DS:6F57 + 14 × race, a signed count) that qualify (`:0c3b`: not the current class `:0b4a`; every
+ability the current class needs at 9 or more (DS:708F + 6 × class) at 15 or more; every ability the new class needs
+at 17 or more; the alignment 0x167 among the new class's, DS:70F5 + 10 × class). None: the same refusal line,
+the list freed. The menu (`tpov_0108`, its word at CS:0DEE, 22 × 38): Exit leaves (answer 0x11, the list is not freed: a leak
+with no effect in play), another key shows it again; a pick finds the class by comparing the line with the class
+names DS:0E57 (27 bytes each; 7 when none matches). The change: experience dword 0x172 := 0, 0x168 := 2; the current
+level (`:0ba1`) into 0x158 + the current class; 0x139 := 0x138, 0x138 := 1; the current level byte := 0, the new := 1;
+0x15F..0x165, 0x17D..0x197 and 0x1E..0xAA cleared; a cleric gets slot 0x17D = 1, a magic-user slot 0x18F = 1 and the
+spells 0xBD 0xC4 0xBE 0xC7 known; 0xAE := the class; the name, the CS:0DF5 words, the class name and a full stop
+(10 / 0); the memorised
+spells cleared again; the recalculations `:02f5` (which runs `:0738` saves and `:0970` thief skills), `:0594`,
+`:06d7`, `:0738`, `:0970`; every item whose class bits miss 0x17B and that is not cursed is unreadied. The answer is
+the class. `:1362` is an empty routine.
+
+## 16. Use (`tpov_00aa:1e0a`, `PodUse`)
+
+The Items page's Use (`:1067`, entry 1: the item must be readied, else a box; then only a scroll (`tpov_00bb:6c36`)
+or an item with power +0x3D and kind +0x3E below 0x80 goes on) runs `:1e0a`(item, var done) on DS:9CEE. DS:AE61 := 0.
+A scroll: DS:AB3A := the item, the spell from the list `:30f3`(2, 1) (SotSB chose kind 7 for a bundle; PoD always 2);
+else power above 0 and kind below 0x80: DS:AE61 := 1, the spell = power AND 0x7F. No spell: done := 0 (DS:AE61 stays 1
+for an item of power 0x80). In a fight for a character not computer-controlled (0x1F0 = 0) stub 00EC:00E8 first; an
+item that casts shows the name and the CS:1DF1 words (colours 10 / 0), in a fight the CS:1DFE label at (10, 23) and its name at (23, 5),
+outside the name at (22, 1). A scroll is read when the magic-user level or the cleric level (`tpov_0102:1276`) is above
+0, or the thief level is above 9 and a 1d100 (`tpov_00e2:1374`) is at most 75; else the name and the failed-read word
+(CS:1E04) and no cast (done stays as the caller set it: 0 from the Items page). The cast is `tpov_00bb:121c`(spell,
+ai 0x1F0, 0, var done). DS:AE61 := 0; in a fight a spell with table byte 11 (DS:6525 + 16 × spell) set: done :=
+`tpov_00ec:2cf6`(record), which ends the turn (combat record bytes 0, 3, 5, 6 cleared) and answers 1, so a scroll a
+thief failed to read in a fight loses that spell anyway (kept as the program; a question for the user). Done: a
+scroll loses the spell (`tpov_00bb:6c6b`); an item with charges +0x3C loses one of its count +0x39 when above 1, else
+a charge, and leaves the list at 0 (`tpov_00ec:18ef`). The first call in a fight is `tpov_00ec:324c` (not read `[?]`);
+the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
+
+## 17. Town screens (`PodTownScreens`)
+
+- **Shop menu** `tpov_0052:071e`: DS:880C := 1 (old mode to 880D), the pool cleared, the stock named (`tpov_00ec:0484`
+  with no record and no column), the words DS:3081 "Buy View Take Pool Share Appraise Exit": all while the pool holds
+  money (`tpov_00b5:0e45`), else without Take and Share. Up / Down pick the member (`tpov_00aa`'s stub 0x4D).
+- **Buy** `:00d2`: per stock item (list order) a value of 0 is set to 1 in the item, the price by the class (global
+  byte 0x27), the 30-column row (section 2) written into the name field; the list window (rows 1.., column 1), the
+  heading "items : " (DS:2AC0) and the word "Buy" (DS:3058); after the menu the names are built again. **Funds**
+  `:0020`: rows 20 / 21, "Personal funds:" + the member's platinum word and "Pooled funds:  " + the pool's platinum
+  dword (signed), each right-aligned in 10 columns (root 047F:0FF0), colour 15.
+- **View** `tpov_00aa:0c9d`: the page `:0041` (section 19), then the entries of DS:2D50 "Items Spells Trade
+  Deposit Drop Lay Cure Exit": Items with an item; Spells with a memorised spell; Trade with money, not in a fight,
+  unless an NPC who cannot trade (0x147 ≥ 0x80, 0x1EE ≠ 0, status ≠ 1); with money Deposit in the vault (mode 10) else
+  Drop; Lay `:3249` (a paladin, or a paladin level 0x15B with the old classes active `tpov_0102:0c12`; not in a fight;
+  status 0; no effect 0x6D); Cure `:32af` (the same with cures 0xAF above 0); Exit. Then 0 Items page `:1067`, 1 the
+  spell list `:30f3`, 2 Trade `:274e`, 3 / 4 `:2a8a`(1) and `:063d`, 5 Lay `:3332`, 6 Cure `:3455`; the page is redrawn
+  after 0..2.
+- **Items page** `:1067` (while 0x1A6 > 0; a count above 0 with an empty list loops forever: the recount is skipped,
+  not a real record): the entries of the DS:2DA1 word list (Ready, Use, Trade, Deposit, Drop, Halve, Join, Sell, Id; the widget adds Exit):
+  Ready; Use when 0x1EE ≠ 0, the global byte 1 is 0 and the mode is 2, 3 or 4, or a fight whose combat record (+0x1E7)
+  byte 2 is set; Trade unless that NPC or in a fight; Deposit in the vault else Drop; Halve under 16 items; Join; Sell
+  and Id in a shop (mode 1, global byte 0x13 ≠ 1; Sell not for that NPC). The title row 1 (NAME's items, colour 10),
+  "Ready Item" at (1, 3) colour 15, the items from row 5 named with the Ready column. Ready `:1845`, Use (section 16),
+  Trade `:1a95`, Deposit / Drop, Halve `:1b54`, Join `:1c04`, Sell `:21e2`, Id `:2564`; then the recount
+  `tpov_00ec:0ebf`.
+- **Take** `tpov_00b5:0b93`: a row per coin kind whose pool dword is above 0 (signed): the coin's name (DS:1123 + 11k),
+  " " and the amount; each row goes in front (jewelry first); the window rows 2..8 at column 2, the heading
+  "select type of coin " (DS:166B) and the word "Select" (DS:2B8D). The picked row is parsed by `:0af2`, the amount
+  asked and moved by `:09f5`.
+- **DS:A7DB** is the effect lock (read by lane G, `pod-camp.md`): the temple's disease and poison cures set it
+  around their removals so a removal's undo cannot add an effect. Closed here.
+
+## 19. The character page (`tpov_00aa:0041`, `PodCharacterPage`)
+
+The page (View's and Create's) on DS:9CEE (= DS:82DE): the screen cleared (root 0142:01C7); the name `tpov_00ec:1c22`
+at (1, 1) (colour 12 when 0x1EE = 0, 14 for 0x1EF = 1 in a fight, 13 for 0x1EC ≠ 0, else 11); at (20, 1) the status
+label and the status name (DS:1144 + 13 × 0x1ED, colour 10, at 27); gender (DS:1115 + 7 × 0x166) at (1, 3), the age
+word 0xB0 and its word at (8, 3); alignment (DS:107C + 17 × 0x167) at (1, 4); race (DS:103D + 9 × 0xAD) at (20, 4);
+the class name (DS:0E57 + 27 × 0xAE) at (1, 5), for a human with an old level 0x158 + k above 0 and below the current
+level (`tpov_0102:0ba1`) "/" and that class's name. The level line at (7, 7): a dual-classed human (an old level above
+0) shows the first current level and "/" the first old level below the current; anyone else every class with a
+level, each shown as old + current level (a word), "/" between. The experience dword 0x172 (signed) at row 7 centred
+on 20..39 (x = 20 + (20 − length) / 2). The abilities rows 9..14 (`:0ae5`): the label at 1, the value cleared
+(5..11) and drawn at 5 (6 below 10), colour 10 (13 when lit); Strength 18 with exceptional 0x1C above 0 adds
+"(nn)" at 7 (a 0 in front below 10, "00" at 100); a current value unlike the permanent (or 0x1D unlike 0x1C) adds a
+mark at 12. Money `:063d`: the box 20..38 × 9..15 cleared, a row from 9 per coin word above 0 (the name at 20, the
+amount ending at 37). Then `:0791`: the stat pass `tpov_00ec:0ebf`; hit points at (20, 3) (`tpov_00ec:0baa`: the
+current 0x1FC at 31 in 14 below the maximum 0xB2, else 10, then "/" and 0xB2); AC at row 17 (`tpov_00ec:0b21`: 60 −
+0x1F2, "-" in front above 60; column 16 for bytes 1..50 and 61..69, 17 for 51..60, else 15); encumbrance 0x1E1 in 5
+columns at 33; THAC0 60 − 0x1F1 in 2 at 16; movement in 3 at 35 after `tpov_00ec:12e6` ran again (its raw 0x1FD:
+the stat pass's party modifier and floor of 1 are not shown); damage 0x1F6 "d" 0x1F8 and the signed bonus 0x1FA in 7
+at 11; the readied weapon (slot 0) at (1, 21) and armour (slot 2) at (1, 22), named by `tpov_00ec:0484`. The padding
+is `:070c`. Confirmed: `pod_page_oracle.py` 600 cases (every draw and clear in order, the record after the stat pass)
+and DOSBox-X (Binky's page in the shop, rows 1..22).
+
+## 18. Evidence (s176, lane H3)
+
+Oracles (fixtures under `tests/fixtures-private/pod/program-v1.10/`): `pod_ready_oracle.py` 900 cases (Ready, the
+handler with `tpov_0102:1276` real), `pod_names_oracle.py` 1000 (names, the party scan, the draw), 
+`pod_classchange_oracle.py` 1200 (the gates, the list, the menu turns, the change), `pod_use_oracle.py` 800 (Use),
+`pod_menus_oracle.py` 600 (the View and Items entries with Lay / Cure running); all equal (`PodReadyProgramTests`,
+`PodItemNamesProgramTests`, `PodClassChangeProgramTests`, `PodUseProgramTests`, `PodMenusProgramTests`). DOSBox-X
+(:65, EGA, the `shop` save; fixtures `pod/dosbox-v1.10/town`): the shop menu empty and pooled, Buy's eleven rows (names
+and prices) and funds, Binky's View menu and Items page (entries, the five rows with the Ready column), the Take list
+(`PodTownScreenTests`).

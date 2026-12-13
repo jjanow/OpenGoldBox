@@ -12,6 +12,8 @@ public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int
 {
     /// <summary>Terrain entries a rules file carries (PoR 64; Curse 66: its wilderness plots terrain 64 and 65).</summary>
     public int TerrainCount { get; init; } = 64;
+    /// <summary>Cells per icon size (PoR, Curse, SotSB 4: 8 bytes a size; PoD 6: 12 bytes, read by <c>tpov_0135:0000</c>).</summary>
+    public int IconCells { get; init; } = 4;
     /// <summary>Curse DS:034C: the dungeon arena's feature steps (dx × 4, then dy × 4); null for PoR.</summary>
     public int? FeatureSteps { get; init; }
     /// <summary>Curse DS:0354: the wilderness feature class per area kind (<see cref="CombatTables.WildClassCount"/>
@@ -46,6 +48,26 @@ public sealed record CombatMapOffsets(int DirDx, int Terrain, int IconDelta, int
         0x0384, null)
     {
         TerrainCount = 31, FeatureSteps = 0x03C0,
+    };
+
+    /// <summary>
+    /// Pools of Darkness DOS v1.10 (GAME.EXE's data segment), as <see cref="Pod.PodProgram.CombatMapAt"/> reads them from
+    /// the code (docs/re/pod-combat.md section 2): direction table DS:3EAC (read by the arena's square test
+    /// <c>tpov_0065:010f</c> and the placement), terrain DS:3EBA (<c>tpov_005f:13c3</c>, <c>tpov_0130:0451</c> / <c>:04d1</c>,
+    /// <c>tpov_0135:0163</c>), icon cells DS:3FC6 (<c>tpov_0135:0029</c> / <c>:004a</c>), placement in the fight start's
+    /// unit <c>tpov_0065</c> (Curse's <c>tpov_005d</c>): ring direction <c>:150b</c>, ring start <c>:1257</c>, arena
+    /// direction <c>:0fe2</c>, start x / y <c>:12d2</c> / <c>:1304</c>, row bands <c>:178d</c>; the wilderness feature
+    /// class per area kind DS:097C (<c>tpov_0065:0723</c>, Curse's <c>tpov_005d:0991</c>: PoD has Curse's outdoor
+    /// arena). The terrain table holds 67 entries (the icon cells follow 0x10C bytes on); the count is 70: the outdoor
+    /// arena's ground 0x45 (<c>tpov_0065:0e34</c>) and entries 0x43 / 0x44 are icon size 0's 12-byte row, which the
+    /// program reads as their terrain bytes (as SotSB's 0x1D / 0x1E), and no other file carries size 0. Icons have 6
+    /// cells (<c>tpov_0135:0000</c>: 12 bytes a size). No feature-step table (PoD's dungeon arena steps by the direction
+    /// table, <c>tpov_0065:010f</c>); no wilderness map.
+    /// </summary>
+    public static CombatMapOffsets Pod110 { get; } = new(0x3EAC, 0x3EBA, 0x3FC6, 0x090C, 0x091C, 0x092C, 0x0930, 0x0938,
+        0x0940, null)
+    {
+        TerrainCount = 70, WildClass = 0x097C, IconCells = 6,
     };
 }
 
@@ -93,8 +115,8 @@ public static class PorCombatTables
             if ((sbyte)dirs[i] != CombatTables.DirDx[i] || (sbyte)dirs[9 + i] != CombatTables.DirDy[i])
                 throw new FormatException($"START.EXE: no direction table at DS:{at.DirDx:X4} (another program version?)");
         return new CombatTables(
-            Bytes(at.Terrain, TerrainEntries * CombatTables.TerrainEntrySize),
-            Bytes(at.IconDelta, 64),
+            Bytes(at.Terrain, Math.Max(TerrainEntries, at.TerrainCount) * CombatTables.TerrainEntrySize), // PoD: 67
+            Bytes(at.IconDelta, 16 * at.IconCells),
             Bytes(at.RingDir, 16),
             Bytes(at.RingStart, 16),
             Bytes(at.QuadDir, 4),

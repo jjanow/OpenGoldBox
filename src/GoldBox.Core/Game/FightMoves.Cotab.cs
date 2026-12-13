@@ -49,7 +49,9 @@ public sealed partial class FightMoves
     /// </summary>
     public void FreeAttacksCotab(Fight fight, EclCharacter c, int direction)
     {
-        if (fight.Sotsb)
+        if (fight.Pod)
+            FreeAttacksPod(fight, c, direction); // PoD tpov_00a1:0979 (FightMoves.Pod.cs)
+        else if (fight.Sotsb)
             FreeAttacksSotsb(fight, c, direction); // tpov_00c9:0902
         else
             AttacksOfOpportunity(fight, c, direction);

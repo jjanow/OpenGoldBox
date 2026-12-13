@@ -9,7 +9,7 @@ namespace GoldBox.Client;
 /// can share one frame. Index 0 of a run is a real colour; see-through pixels are decided before an asset's indices
 /// are moved into its run. Safe to call from the logic thread (a wall set loads there).
 /// </summary>
-public sealed class ScreenPalette
+public sealed partial class ScreenPalette
 {
     public const int Size = 256, RunLength = 16;
 

@@ -9,7 +9,8 @@ namespace GoldBox.Characters;
 public static class CharacterFormats
 {
     public static IReadOnlyList<ICharacterCodec> All { get; } =
-        [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new SotsbCharacterCodec()];
+        [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new SotsbCharacterCodec(),
+         new PodCharacterCodec()];
 
     public static ICharacterCodec Get(string format) =>
         All.FirstOrDefault(c => c.Format == format) ?? throw new FormatException(
@@ -22,6 +23,7 @@ public static class CharacterFormats
         CotabCharacterCodec.RecordSize => Get(CotabCharacterCodec.FormatId),
         PorAmigaCharacterCodec.RecordSize => Get(PorAmigaCharacterCodec.FormatId),
         SotsbCharacterCodec.RecordSize => Get(SotsbCharacterCodec.FormatId),
+        PodCharacterCodec.RecordSize => Get(PodCharacterCodec.FormatId),
         _ => null,
     };
 }
@@ -46,6 +48,8 @@ public static class CharacterImport
             .Where(f => Path.GetFileName(f).ToUpperInvariant() is var n
                         && (n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".DAT", StringComparison.Ordinal)
                             || n.StartsWith("CHRDAT", StringComparison.Ordinal) && n.EndsWith(".SAV", StringComparison.Ordinal)
+                            || n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".PTY", StringComparison.Ordinal)
+                            || n.EndsWith(".PC", StringComparison.Ordinal)
                             || n.EndsWith(".CHA", StringComparison.Ordinal) || n.EndsWith(".GUY", StringComparison.Ordinal)))
             .Order(StringComparer.OrdinalIgnoreCase),
     ];
@@ -82,6 +86,16 @@ public static class CharacterImport
             return [.. CotabCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(CotabCharacterCodec.FormatId, n))];
         if (size == PorAmigaCharacterFiles.SaveGameSize && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
             return [.. PorAmigaCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorAmigaCharacterCodec.FormatId, n))];
+        if (size == GoldBox.Data.Module.Pod.PodSaveGame.Size && name.EndsWith(".PTY", StringComparison.OrdinalIgnoreCase))
+            return [.. PodCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PodCharacterCodec.FormatId, n))];
+        if (CharacterFormats.ByRecordSize((int)size) is { Format: SotsbCharacterCodec.FormatId })
+        {
+            var (who, stf, sfx) = PodCharacterFiles.ReadSotsbFiles(path);
+            return [Decode(SotsbCharacterCodec.FormatId, new NativeCharacter(who,
+                PodCharacterFiles.Split(stf, SotsbCharacterCodec.ItemSize), PodCharacterFiles.Split(sfx, PorCharacterCodec.EffectSize)))];
+        }
+        if (CharacterFormats.ByRecordSize((int)size) is { Format: PodCharacterCodec.FormatId })
+            return [Decode(PodCharacterCodec.FormatId, PodCharacterFiles.Read(path))];
         if (CharacterFormats.ByRecordSize((int)size) is { Format: PorAmigaCharacterCodec.FormatId })
             return [Decode(PorAmigaCharacterCodec.FormatId, PorAmigaCharacterFiles.Read(path))];
         if (CharacterFormats.ByRecordSize((int)size) is { Format: PorCharacterCodec.FormatId })

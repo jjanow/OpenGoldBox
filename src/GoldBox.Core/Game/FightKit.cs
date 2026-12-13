@@ -16,7 +16,7 @@ public enum FightProgram { Por, Cotab }
 /// the player's menu (<see cref="MenuController"/>). The tables come from the player's program (GoldBox.Data's
 /// <c>PorFight</c> loads them for Pool of Radiance).
 /// </summary>
-public sealed class FightKit
+public sealed partial class FightKit
 {
     /// <summary>Combat map tables (terrain costs, directions, placement rings).</summary>
     public required CombatTables Tables { get; init; }
@@ -125,8 +125,10 @@ public sealed class FightKit
         IFightMenuChooser? chooser = null, IFightItemScreens? screens = null, CampState? time = null,
         bool deferStartEffects = false)
     {
-        var map = new CombatMap(Tables) { Sotsb = Sotsb };
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        var map = new CombatMap(Tables) { Sotsb = Sotsb, Pod = Pod, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        if (Pod)
+            effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)
         effects.SotsbSpellTable = SotsbSpellBytes;
         effects.SotsbAgeChanged = memory.SotsbAgeChanged; // SotSB DS:7D44 is the game's (a year carried before the fight)
         effects.ExperienceTable = Experience;
@@ -158,6 +160,7 @@ public sealed class FightKit
             Moves = new FightMoves(map),
             Program = Program,
             Sotsb = Sotsb,
+            Pod = Pod,
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
@@ -165,8 +168,11 @@ public sealed class FightKit
         fight.Spells = new FightSpells(Spells, effects, random)
         {
             Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, CotabExperienceRows = CotabExperienceRows,
+            Pod = Pod, // PoD's spell unit tpov_00bb (FightSpells.Pod*.cs)
         };
         effects.Attach(fight);
+        if (Pod)
+            AttachPod(fight, ai); // FightKit.PodWiring.cs: PoD's AI unit tpov_0062
         WireClock(fight, effects, time ?? new CampState());
         FightPlacement.Start(fight, map, area, deferStartEffects);
         return fight;

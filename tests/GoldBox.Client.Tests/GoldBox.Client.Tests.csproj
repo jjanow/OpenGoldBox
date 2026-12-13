@@ -28,6 +28,7 @@
     <Compile Include="..\GoldBox.Core.Tests\Support\PorData.cs" Link="Support\PorData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\CotabData.cs" Link="Support\CotabData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\SotsbData.cs" Link="Support\SotsbData.cs" />
+    <Compile Include="..\GoldBox.Core.Tests\Support\PodData.cs" Link="Support\PodData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\HillsfarData.cs" Link="Support\HillsfarData.cs" />
   </ItemGroup>
 

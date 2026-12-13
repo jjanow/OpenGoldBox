@@ -1,0 +1,75 @@
+namespace GoldBox.Core.Ecl;
+
+/// <summary>
+/// PoD <c>tpov_0055:1740</c>: COMBAT's set-up of the terrain's extra fighters (docs/re/pod-explore.md section 13),
+/// called by COMBAT <c>tpov_0040:11fd</c> whenever monsters are present (DS:C58A), after <c>tpov_0111:096e</c> and
+/// before the fight. t := the global byte 0x39 ($003A); the monster DS:08D8[t] is loaded (<c>tpov_0055:0367</c>: its
+/// record with its own item and effect lists), its status 0x1ED := 9 and its byte 0x147 |= 0x32 (`[?]` their meaning
+/// here), the combat icon DS:08DD[t] into slot DS:B029 (<c>tpov_013e:0182</c>(picture, slot)), 0x19C := DS:B029; the
+/// record goes on the end of the party list (DS:9CF2, next at 0x1E3), DS:C595 + 1. Then while fewer than ten and
+/// DS:C595 &lt; 63: a copy (GetMem 0x1FE, the whole record moved) whose item list (63-byte items) and effect list
+/// (9-byte records) are copied from the first's by putting each new copy at the head: <b>the copies' lists come out in
+/// the reverse order</b>; appended, DS:C595 + 1. DS:B029 + 1 once at the end, the current member DS:9CEE restored. No
+/// difficulty scaling, no undead count, DS:C58A untouched (unlike LOADMON). Confirmed under emulation
+/// (<c>tools/scripts/pod_fight_setup_oracle.py</c>).
+/// </summary>
+public static class PodFightSetUp
+{
+    // PoD tpov_0055:1740 COMBAT's terrain fighters (Run)
+
+    /// <summary>DS:08D8: the monster per terrain ($003A 0–4).</summary>
+    public static readonly byte[] Monsters = [0x3B, 0x06, 0x02, 0x08, 0x3B];
+
+    /// <summary>DS:08DD: the combat icon per terrain.</summary>
+    public static readonly byte[] Pictures = [0x3B, 0x06, 0x02, 0x08, 0x3B];
+
+    public const int TerrainGlobal = 0x39, Status = 0x1ED, Npc = 0x147, IconSlot = 0x19C;
+
+    /// <summary>The most fighters the routine adds (the counter's bound, 10).</summary>
+    public const int MaxFighters = 10;
+
+    /// <param name="party">The party list (the records are appended to it).</param>
+    /// <param name="terrain">The global byte 0x39. Past 4 the tables run into the next DS bytes `[?]`: nothing added.</param>
+    /// <param name="loaded">DS:C595.</param>
+    /// <param name="slot">DS:B029.</param>
+    /// <param name="load">The loader <c>tpov_0055:0367</c> and the icon <c>tpov_013e:0182</c>: (monster, picture,
+    /// slot) → its record (with its <see cref="EclCharacter.Items"/> and <see cref="EclCharacter.Effects"/>).</param>
+    /// <returns>The records added, in list order (none when the loader gives none).</returns>
+    public static List<EclCharacter> Run(EclParty party, byte terrain, ref int loaded, ref int slot,
+        Func<byte, byte, int, EclCharacter?> load, Action<string>? diag = null)
+    {
+        var added = new List<EclCharacter>();
+        if (terrain >= Monsters.Length)
+        {
+            diag?.Invoke($"PoD tpov_0055:1740: terrain {terrain} past the DS:08D8 table `[?]`; no fighters added");
+            return added;
+        }
+        var saved = party.Current;
+        var rec = load(Monsters[terrain], Pictures[terrain], slot);
+        if (rec is null)
+        {
+            diag?.Invoke($"PoD tpov_0055:1740: the host loaded no monster {Monsters[terrain]}; no fighters added");
+            return added;
+        }
+        rec.Record[Status] = 9;
+        rec.Record[Npc] |= 0x32;
+        rec.Record[IconSlot] = (byte)slot;
+        party.Members.Add(rec);
+        added.Add(rec);
+        loaded = (byte)(loaded + 1); // DS:C595 is a byte: 255 wraps to 0 and the copies go on
+        for (int k = 2; k <= MaxFighters && loaded < 63; k++)
+        {
+            var copy = new EclCharacter(rec.Record, rec.Record.Length, rec.Layout);
+            for (int i = rec.Items.Count - 1; i >= 0; i--)
+                copy.Items.Add((byte[])rec.Items[i].Clone());
+            for (int i = rec.Effects.Count - 1; i >= 0; i--)
+                copy.Effects.Add((byte[])rec.Effects[i].Clone());
+            party.Members.Add(copy);
+            added.Add(copy);
+            loaded = (byte)(loaded + 1);
+        }
+        slot = (byte)(slot + 1);
+        party.SetCurrent(saved);
+        return added;
+    }
+}

@@ -117,7 +117,9 @@ public sealed partial class MonsterAi : IFightController
 
     public void Act(Fight fight, EclCharacter creature, bool auto)
     {
-        if (auto)
+        if (auto && fight.Pod && PodTurn is not null)
+            ActPod(fight, creature); // PoD tpov_0062:000f (MonsterAi.PodTurn.cs)
+        else if (auto)
             Turn(fight, creature);
         else if (Menu is not null)
             Menu.Act(fight, creature, false);

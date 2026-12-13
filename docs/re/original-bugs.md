@@ -25,6 +25,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Experience shared by nobody | (PoR and Curse.) When the party wins a fight but every member counts as out of play (each one out of the fight or animated), the experience is divided by the party size minus those members, which is 0, and the program stops with run-time error 200. | The share is 0: nobody gains experience, the loot step goes on. | GAME.OVR 0x557E (PoR, s173); tpov_0045:0355 (Curse, s104) | `combat-format.md`, `cotab-after-combat.md` |
 | Level drain on a creature with no class levels | Handlers 85 and 86 (the level-draining touch) divide the victim's maximum hit points by the sum of its eight class levels; a victim whose class levels are all 0 makes that a division by 0, and the program stops with run-time error 200. | The drain takes no hit points for that level and goes on with the rest of the routine. | GAME.OVR 0x10D7D (s173) | `spells-effects.md` |
 | Empty wall slot with the castle flags | A script that empties a wall slot (LOADPIECES 255) while both wall-set flags $49E7 / $49E8 are set hands the 255 to the wall-set loader, which finds no such set and stops the game with a fatal load error. No shipped script does this. | The slot is marked empty, as without the flags. | handler 0x19BA (s68) | `ecl-format.md` |
+| PoD: long text hang | (PoD, as PoR's long text hang.) The text-window print loops forever when a word ends at character 255 (its byte counter wraps). | The word ends and the text is drawn. | PoD root:4c88 / root:4bd3 (s176) | `pod-art.md` section 8 |
 
 ## Numbers that wrap or go wrong
 
@@ -78,6 +79,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Curse: pending spells when a slot item comes off | (Curse.) Unreadying an item that raised the magic-user spell slots rebuilds the slots and forgets the memorised magic-user spells past them, looking each spell up in the spell table. A spell still being memorised (its id with bit 7 set) indexes past the table's 100 entries into unrelated bytes. Two such ids find a magic-user class there: one at level 20, whose count lands on the routine's own return address so the program continues at the wrong place, and one at level 3, which is forgotten when the character has no third-level slots. All other pending spells are not counted. | No pending spell is counted. | tpov_00af:1b04 (s102) | `cotab-items.md` |
 | Dispel Magic and a freed record | Dispel Magic walks the target's effects one by one and reads each one's successor before testing it. When removing an effect runs a handler that also removes the effect after it (Slow Poison's end takes another poison effect with it; a creature that drops loses several effects), the spell goes on to that freed record anyway: it rolls against it, may run its handler a second time and tries to take it out of a list it is no longer in (writing through a null pointer, freeing the memory twice), then follows a link the memory manager has already overwritten. Curse's Dispel Magic has the same walk, and its cloud part reads the next cloud from a cloud record it has just freed. | The walk skips a record that is gone and goes on with the next one still on the creature. | 0x2939D (s107); Curse tpov_00c2:31e4 | `spells-effects.md`, `cotab-spells.md` section 14 |
 | Curse: Strength on a creature with no class | (Curse.) The Strength spell rolls its gain by the target's classes (magic-user, cleric or thief, fighter). On a monster or NPC with none of them the gain is whatever was left in memory, so the spell can add a random amount. | The creature counts as a fighter: it gains 1d8 (and exceptional Strength above 18). | tpov_00c2:2c5b (s107, s108) | `cotab-spells.md` section 14 |
+| PoD: Strength on a creature with no class | (Pools of Darkness.) The same as Curse's: the Strength spell rolls its gain by the target's magic-user, cleric / thief or fighter / paladin / ranger level; with none of them the gain is whatever was left in memory. | As Curse's fix: the creature counts as a fighter (1d8, exceptional Strength above 18). | tpov_00bb:2b20 (s176) | `pod-spells.md` section 5 |
 | Restoration with no class to restore | Restoration gives a drained level back to the class with the lowest next threshold; when none qualifies (a single class at its race's limit or at its top level, or a monster) it adds 1 to a byte picked by a number left over in memory (on every path seen, the gender: a male becomes female, a female shows a coin name) and sets the experience to 10,000,000. | The hit points come back; no level, gender or experience change. | 0x29C5B (s22, fixed s171) | `spells-effects.md` "Restoration at the race limit" |
 | Curse: Restoration with no class to restore | (Curse.) Restoration picks the class to give the drained level back to; when none qualifies (every class at its race's limit, past level 13 or without a next level) it raises a level at an index left over in memory and sets the experience to 10,000,000. | The hit points come back; no level and no experience change. | tpov_00c2:3d68 (s107) | `cotab-spells.md` section 14 |
 | Curse: Poison with no last target | (Curse.) The poison spell checks the immunities of the caster's last target; with none it reads a null pointer as that creature. | The immunity check is skipped; the poisonous touch still runs. | tpov_00c2:42d0 (s107) | `cotab-spells.md` section 15 |
@@ -101,7 +103,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Hall Load marker | A hall Load leaves icon block 0 in marker slot 11. | The slots are reloaded. | (s48) | `training.md` |
 | Scroll-list overflows | The scroll list's row counter runs past 49 rows and its 21-byte row buffer overflows. | Not modelled: lists stay within their bounds. | DS:4843 (s50) | `item-format.md` |
 | Knock | Knock opens only one face of the door. | Both faces are passable, as Bash and Pick do. | 0x16D13, 0x17438 (s53) | `geo-format.md` |
-| Appraise with an empty pack | Keeping an appraised gem or jewel with an empty pack loses it (the count goes down, no item is added). | The gem or jewel becomes the first item. | 0x26AFB, 0x26E4E (s53); Curse `tpov_00ba`, SotSB `tpov_013c:1edf`, `:2247` (s161) | `shop-format.md` |
+| Appraise with an empty pack | Keeping an appraised gem or jewel with an empty pack loses it (the count goes down, no item is added). | The gem or jewel becomes the first item. | 0x26AFB, 0x26E4E (s53); Curse `tpov_00ba`, SotSB `tpov_013c:1edf`, `:2247` (s161); PoD `tpov_00b5:12bc`, `:15f4` (s176) | `shop-format.md` |
 | A sprite animated as a picture | The menu's picture animation (DS:84E0 and 84E1) plays whatever frame table DS:6ABE holds. PICTURE off the 3D view (DS:49F9 ≤ 1) and then PICTURE 255 clears only DS:84C8–84C9 and leaves DS:84E0 set; an encounter draw at a distance then loads the monster's SPRIT frames into that table, and HMENU / ENCMENU draw them one after another at cell (3, 3), not at the frame's own place, with the encounter draw's own draw call (`root:53b1` flags 1, 0) and nothing in the menu loop clearing the window between frames (every SPRIT delay is 0, so a frame a pass): the two or three distance sizes are drawn over each other in the view's corner. | The menu animates only a PIC picture; the sprite stays where the encounter draw put it. | GAME.OVR 0x2CC8C (`tpov_03c5:03bd`), `tpov_002b:054e`, `tpov_001f:0856` (s173) | `por-art-formats.md` "Playback" |
 | The title's lightning | At the original machine speed the title's lightning loop runs too fast to ever show. | The lightning shows (run at the rate where it appears). | (s23) | `start-menu.md` |
 
@@ -252,8 +254,27 @@ offsets in the PoD DOS v1.10 program (GAME.OVR overlay units, Ghidra project `po
 | Cure Blindness on the wrong character | The cure step finds a blind party member but removes the blindness of the current character (DS:9CEE) and names that character in the sight-restored message: the blind member stays blind, and whoever is current loses a blindness it may not have (DOSBox-X: "BINKY regains sight" for a blind CLARISSA, who stayed blind). | The blind member is cured and named. | tpov_006b:2569–259c (s80) | `cotab-fix.md` |
 | Remove Curse misses the curse | The cure step picks members with effect 0x24 and calls the remove-curse routine (tpov_00bb:3336), which removes effect 0x2B and uncurses an item instead: the member gets the curse-lifted message and keeps 0x24 (DOSBox-X: PAINE still carried 0x24 in the save written after FIX). | The curse the step looked for (PoR's Bestow Curse 0x24) is removed, through PoR's remove-curse routine. | tpov_006b:24eb–2509 (s80) | `cotab-fix.md` |
 | Cure Blindness never spent | Every other cure lowers its spell count after a cure; Cure Blindness never does, so one memorisable slot cures every blind member (were the cure on the right member). | One cure per spell. | tpov_006b:25a1 (s80) | `cotab-fix.md` |
+| FIX's second round never raises without Resurrection | When no Resurrection is left, the second round counts 75 minutes of rest per dead member for Raise Dead and then clears the Raise Dead count, so the party rests for the raising and nobody is raised (the first round clears it only when a Resurrection does the raising). | The Raise Dead count is kept: the dead member is raised in the second round. | tpov_006b:1eec (s176) | `pod-camp.md` section 6 |
 
-Tests: `CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run`, `CampFixTests.Pools_heals_the_dice_only_and_cures_blind_and_cursed_members`, `CampFixTests.Pools_cures_only_as_many_as_it_has_spells_and_the_second_round_casts_the_rest`.
+Tests: `CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run`, `CampFixTests.Pools_heals_the_dice_only_and_cures_blind_and_cursed_members`, `CampFixTests.Pools_cures_only_as_many_as_it_has_spells_and_the_second_round_casts_the_rest`. PoD's own FIX on PoD's records (`PodCampFix`, s176) fixes the same faults and the second-round Raise Dead: `PodCampFixTests`.
+
+## Pools of Darkness (camp)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| The scribe step stops at a used-up scroll | In the rest's scribe step (`tpov_00b2:08a2`) the spend (`tpov_00bb:6c6b`) drops a scroll whose name code falls below 100; the drop (`tpov_00ec @18ef`) nils the item's link before freeing it, and the walk then reads that link and ends: a pending scroll spell on a later item is not seen, so the member's preparation timer reloads from level 0 instead of that spell's level. | The walk goes on with the next item (the item list taken before the spend) | `PodCampRest.FinishScribe` (`AsProgram` keeps the stop) | `pod-camp.md` sections 3 and 9 |
+
+Test: `PodCampScribeTests.The_scribe_walk_goes_on_after_a_dropped_scroll` (the program's stop: the rest cases of `PodCampMagicOracleTests`).
+
+## Pools of Darkness (characters)
+
+Addresses are offsets in the PoD DOS v1.10 program (GAME.OVR overlay units, Ghidra project `pod110`).
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| A Silver Blades character's effects lost on import | Importing a Silver Blades character whose Constitution is 20 or more: the HP recount gives the new record effect 0x3E before the `.SFX` file is read, and the reader keeps the list's tail in a local it sets only for an empty list, so the file's effects are chained onto a stale stack pointer: they never reach the character, and stray memory is written. | The file's effects follow the recount's. | tpov_006e:19a1 (s176) | `pod-characters.md` section 2 |
+
+Tests: `PodSotsbImportTests.Pod_import_tpov_006e_10ba_matches_the_program` (the stale-tail cases).
 
 ## Secret of the Silver Blades (difficulty option)
 
@@ -295,6 +316,12 @@ SotSB's AI cast and item handler (`sotsb-party.md` section 8; units `tpov_0090` 
 | SotSB ability recalculation, Constitution's sum | `tpov_0145:16c0`'s Constitution branch adds each class's hit points to a local it never sets (stack residue), so the maximum HP after a recalculation is off by the residue / class count. | The sum starts at 0. | tpov_0145:16c0 (s156) | `sotsb-party.md` section 8 |
 | SotSB ability recalculation, effect 0x3E | At Constitution 20 and up the branch adds effect 0x3E every time it runs (Curse adds it only when missing), so the list grows a record per recalculation. | Added only when missing. | tpov_0145:16c0 (s156) | `sotsb-party.md` section 8 |
 | SotSB casting time past a full turn order | A spell with a casting time puts the caster back into the turn order: it walks down from its slot while the next slot's creature has a higher initiative (or an equal one and 1d2 = 1). With all 0x48 (72) slots full and the caster walked to the last, the walk reads "slot 0x49", which is the slot counter DS:8F4A and the bytes after it (DS:8F4B, and two game bytes DS:8F4C / 8F4D) taken as a creature pointer: never nil, it points anywhere in memory. What sits there decides: an initiative below the caster's stops the walk (as intended); an equal one rolls an extra 1d2; a higher one moves that stray pointer into slot 0x48 and writes the caster over DS:8F4A–8F4D (the slot counter and the two game bytes). | The walk stops at slot 0x48. | tpov_00c9:2558 (s162) | `sotsb-party.md` section 4b |
+| PoD placement team | The fight start places each creature with its team in DS:821C. With SETUPMON's side mask, a hostile creature on a new side makes the grid set-up `tpov_0065:1687` run, whose team loop uses DS:821C as its counter and leaves it 1; a party member placed next (the party's facing set back, the grids set up again) is then searched in the monsters' grid, and stands among the monsters. | The creature's own team. | tpov_0065:184c / :1687 (s176) | `pod-combat.md` section 2 |
+| PoD side mask without a side | With a SETUPMON side mask whose bits 0..3 are all clear but some of bits 4..7 set, the placement's search for the next side (bits 0..3) never ends: the fight start hangs. | Such a mask counts as none (ahead of the party). | tpov_0065:19bd (s176) | `pod-combat.md` section 2 |
+| PoD body ground of a new body | Laying a body, the fight start counts it in (DS:A6DF + 1) before writing its entry, and the ground routine `tpov_0135:14a9` then compares that entry's square, left from an earlier fight, when the cell is already a body. | Only the bodies laid in this fight are read. | tpov_0065:1ab1 (s176) | `pod-combat.md` section 2 |
+| PoD slot grid past the arena | The slot grid `tpov_0135:04f4` (DS:A0A5, 50 × 25) writes every footprint cell of every slot with no bounds check: a creature of a two-row icon on the arena's last row writes its slot number past the grid, into the slot pointer table (DS:A587 on), and the next lookup of that creature fails (its slot is taken as 0). | Cells outside the grid are dropped (as for SotSB). | tpov_0135:04f4 (s176) | `pod-combat.md` section 4 |
+| PoD AI step's stale done flag | The AI's step `tpov_0062:07e7` keeps "done" in a stack byte it sets only on the way to a step; when it skips the step (movement / 2 or initiative used up, an NPC holding back, a magic-user) it still reads that byte at the end to decide whether to finish the round, so it gets whatever an earlier call left there. When that is not 0 the round is not finished, and a fleeing creature with 1 movement point left is stepped again and again without end (seen under emulation with the stack's fill byte; in the game it depends on what an earlier call left). | The flag starts at 0: the round is finished. | tpov_0062:07e7 (s176) | `pod-combat-ai.md` section 17 |
+| PoD AI readying a nil weapon | With more than two hands in use after readying, the AI puts the off-hand item away; when there is none (or it is cursed) it puts away the chosen weapon instead, which may be none: the program then calls the item routine `tpov_00aa:1845` with a nil item. | The call with no item does nothing. | tpov_0062:14e5 (s176) | `pod-combat-ai.md` section 19 |
 
 Test: `SotsbAiProgramTests` (the oracle's cases hold no pending spells; the handler's and the recalculation's stack is zeroed at
 entry, which gives the fixed sums; the recalculation's repeated 0x3E is left out of the comparison). The casting time:
@@ -413,8 +440,17 @@ and 2.7 dB from the fixed one.
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
 | SotSB: block 81's big-map pair drifts a row | The frost giant village (ECL3 block 81) keeps the party's square on the crevasse's big map in `$4CFD` / `$4CFE`. Both entries, block 82's entry and every step counted from them place the village's map at offset 49, 79, but its three escort moves write pairs at offset 49, 80 (2,15 → 51,95, where a walk from an entry gives 51,94), and the step routine does not count the king's bedroom door (wall 7 at 0,11 north), which leaves the same one-row offset. The pair is only shown on the position line, which then reads one row too far south until the party leaves. | The position line keeps the program's value; the automap (MAP EVERYWHERE / REVEAL MAP) places block 81 by its map's own offset, so the village is not drawn a row lower. | ECL3 block 81 `$8F4E`, `$9481`, `$9633`, `L8131` (s170) | `automap.md` "Stitched areas" |
+| PoD: Buy in a shop of an unknown price class charges a stale word | (PoD.) Buy prices the stock by global byte 0x27 ($0028) through the classes 1, 2, 4, 8, 16, 32, 64, 128; for any other class it sets no price and charges whatever word its stack holds (as Curse and SotSB). The shipped scripts set 16. | The price shown is charged (the value as it is). | `tpov_0052:0484` (s176) | `pod-town.md` section 2 |
+| PoD: ROB of the whole party unreadies on the current character | (PoD; the same fault as SotSB's.) ROB with v1 ≠ 0 walks every member, but the unready `tpov_00aa:1845` it runs on a taken readied item works on the current character DS:9CEE: its hands and readied slots and the item handler `tpov_00aa:1675` act on the current character for another member's item. | The item is unreadied on the member it is taken from (`PodRob.Items`, the VM's `PodUnready` hook). | `tpov_0055:1399`, `tpov_00aa:1845` (s176) | `pod-town.md` section 5 |
 
 Test: `AutomapStateTests.Block_81_lies_at_its_maps_own_place_whatever_an_escort_writes`.
+
+## Pools of Darkness (fight AI)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| PoD: the AI's area worth loses its list for spell 1 | Judging whether an area spell is worth casting round a target, the AI walks the list of creatures round that target; for spell 1 the worth of each creature runs a search of its own that rebuilds the same list, so the rest of the walk looks at that creature's neighbours instead. | The walk keeps the list it started with. | PoD `tpov_00a1:41ef`, `:3e58` → `tpov_00ec:2a6f` (s176) | `pod-combat-ai.md` section 2 |
+| PoD: the player's Aim attacks nothing | In attack mode the Aim menu offers Target with no creature under the cursor after a Manual walk left by Escape, and a walk in attack mode that may take squares ends on an empty one; Target then runs the attack with a nil creature, reading its side and square from address 0 (SotSB's Aim has the same fault). | Target is offered in attack mode only on a creature, and an attack on no creature is not made (no target taken). | PoD `tpov_00a1:2abb`, `:2ca5` (s176) | `pod-combat-ai.md` section 11 |
 
 ## Pool of Radiance Amiga (overland special locations)
 
@@ -423,3 +459,59 @@ Test: `AutomapStateTests.Block_81_lies_at_its_maps_own_place_whatever_an_escort_
 | PoR Amiga: the overland's site rules 4, 5 and 7 broken | The Amiga copy of the overland view (hunk 25 +0x1AD6; tables equal to DOS's: the 44 × 36 grid hunk 31 +0x1A84 = DOS 0xFE08 of the expanded image, the nine site records hunk 26 +0x1E8 = DOS's) tests bit 0 of $4A7C for location 4 (DOS bit 3, `tpov_03cd:0000`), and for 5 and 7 does `move.w $340(a1),d1; move.l d1,d2; clr.w d2; beq` (+0x1C46, +0x1CA8): the upper word of a register a `moveq` just set, always 0, so locations 5 and 7 are never drawn (DOS: when bit 1 / bit 0 of $4AA0 is clear). The scripts are DOS's, so bit 0 is another flag | DOS's rules under every art (`OverlandMap.SiteShown`) | `OverlandMap.DrawnTile` | geo-format.md "Amiga" (s173) |
 
 Test: `OverlandMapTests.The_amiga_ports_broken_site_tests_are_not_copied`.
+
+## Pools of Darkness (effect handlers)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| PoD: the summoned hammer is not readied | Effect 0x17 makes a hammer item and means to ready it when nothing is readied, but its search walks one item past the hammer it finds, so it readies the item after the hammer in the list (or nothing when the hammer is last): SotSB's bug, unchanged. | The hammer itself is readied. | PoD `tpov_007c:068b` (s176) | `pod-effects.md` section 2 |
+| PoD: level drain on a creature without levels | Effects 0x65 / 0x66 drain the highest class level; when the target has no class level at all, the class index is an uninitialised stack byte, so the drain writes outside the level bytes of the record. | Nothing is drained. | PoD `tpov_007c:24f9` (s176) | `pod-effects.md` section 2 |
+| PoD: Constitution outside 4..20 in the save bonus | Effects 0x5E and 0x61 add a Constitution band bonus to the saving throw; outside the bands the program adds an uninitialised stack byte. | No bonus outside the bands. | PoD `tpov_007c:2078`, `:212c` (s176) | `pod-effects.md` section 2 |
+
+Test: `PodEffectHandlerTests.Ported_handlers_match_the_program` (the residue cases are left out).
+
+## Pools of Darkness (training)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| PoD: a negative Constitution bonus gives a multi-class about 127 hit points | The hit-point roll on a level-up (`tpov_00aa:36ba`) sums each raised class's Constitution bonus (DS:719C: −2 / −1 at Con 3..6) in a byte and divides it by the classes held unsigned: a cleric / magic-user with Con 4 rising in both gets 0xFE / 2 = 127 hit points more instead of one less. SotSB's `tpov_00ef:4840` has the same division (not fixed there yet) | A signed division (−2 / 2 = −1) | `PodTraining.HitPoints` (`FaithfulConDivision` false) | `pod-start-menu.md` section 5 (s176) |
+| PoD: Modify's Keep divides a negative Constitution sum unsigned | Keep sets the rolled HP 0x17C to the maximum less the summed Constitution adjustment (`tpov_00ec:3d89`, −2 / −1 at Con 3..6) times the levels, divided by the classes; the sum is a byte divided unsigned, so a Con 3 cleric / magic-user 3 / 3 gets 0xB2 − 122 instead of 0xB2 + 6 | A signed division | `PodModify` (`FaithfulConDivision` false) | `pod-start-menu.md` section 4 (s176) |
+| PoD: the experience cut before the question | Train cuts the experience to one below the next threshold before the training question, so the excess is lost on No (SotSB's order, decided s156) | Cut only on Yes | `PodTraining.Train` (`CutBeforeQuestion` false) | `pod-start-menu.md` section 5 (s176) |
+
+Tests: `PodModifyTests.Keep_divides_a_negative_constitution_sum_signed`, `PodTrainingTests.A_negative_constitution_bonus_is_divided_signed`, `PodTrainingTests.The_experience_is_cut_only_when_the_character_trains`.
+
+## Pools of Darkness (sound)
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| PoD effects play their file header | The effect player hands DigPak each ZOUNDS.DAX block whole, from its first byte, at 9000 Hz: ten of the eleven blocks are 8SVX files, so their 104-byte FORM / VHDR / NAME / ANNO header plays as samples (about 12 ms of noise) before the sound | Only the BODY chunk plays (block 4, which has no header, whole); still at 9000 Hz, the program's rate | PoD `root:6c90`, the table filled by `tpov_0079:0120` (s176; read in the program, heard in DOSBox-X: the header's 104 samples, louder than the sound, before every effect) | `sound.md` section 11.3 |
+
+Test: `PodSoundTests.The_effects_are_the_zounds_bodies`.
+
+## Pools of Darkness (recalculations)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| PoD ability recalculation, effect 0x3E | At Constitution 20 and up the hit-point recount (mode 4 of `tpov_00e2:186e`, `:1bcc`) appends effect 0x3E every time it runs (`tpov_00e2:13e5` does not look first), so an imported character whose recount runs twice carries two, and the list grows a record per recount (SotSB's same bug). | Added only when missing. | `PodRecalc.Abilities` (`FaithfulConEffect` false) | `pod-characters.md` section 7 (s176) |
+| Stats of an unreadied item (PoD) | The same as Curse's and SotSB's: the import's and save load's tail (`tpov_006e:1a51`–`:1a6a`) runs the class recalculation, which unreadies items the classes cannot use, after the stat recalculation counted them (hands, to-hit, damage, AC), and the next load changes the record again. | After an unready the stat and class passes run again (`PodRecalc.ImportRecalcs`, `faithful: true` keeps the program's). | `PodRecalc.ImportRecalcs` | `pod-characters.md` section 7 (s176) |
+
+Tests: `PodRecalcTests.Pod_con_effect_0x3E_is_added_once`, `PodRecalcTests.Pod_import_recalcs_rerun_after_an_unready`.
+
+## Pools of Darkness (fight)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| PoD ageing, the witness count and the warning flag | The ageing test at a fight's end (`tpov_005f:03e1`, SotSB's `tpov_0089:0387`) counts the witnesses of a death of age in a local it never sets (stack residue: which last page shows depends on the stack), and for a creature that dies it tests the warning flag it sets only for one that does not (the previous creature's flag, or stack residue for the first: a stale warning line may show before the death pages). | The count starts at 0; no warning for a creature that dies. | `PodAging` with `SotsbAging.AfterFight` (s176) | `pod-combat.md` section 5 |
+
+## Pools of Darkness (temple and heal)
+
+| Bug | What the original does | What the engine does | Where | Spec |
+|---|---|---|---|---|
+| Heal past 255 | Every heal (temple cures, spells, rest) adds the amount to the hit points in a byte before capping at the maximum, so a member near 255 hit points healed past 255 wraps to a few points (250 of 255 healed by 10 drops to 4). | The heal adds without the wrap and caps at the maximum. | PoD `tpov_00e2:212c` (s176) | `pod-town.md` section 7 |
+
+| ADDNPC with a full party (PoD) | ADDNPC `tpov_0040:1c1b` calls the loader `tpov_006e:1e05`, which does nothing with eight members (global byte 0x1F above 7), then still writes 0x147 := (morale >> 1) \| 0x80 and runs the stat recalculation on the current member (DS:9CEE): that party member becomes an NPC (morale, NPC handling in fights and on leaving). | Nothing happens when no NPC joined (`faithful: true` keeps the program's write). | `PodNpcLoader.AddNpc` | `pod-characters.md` section 3b (s176) |
+
+Tests: `PodRecalcTests.Pod_con_effect_0x3E_is_added_once`, `PodRecalcTests.Pod_import_recalcs_rerun_after_an_unready`,
+`PodNpcLoaderTests.Pod_addnpc_with_a_full_party_leaves_the_current_member`.
+
+| PoD attack, a defender out of view faces away | The attack `tpov_00a1:18b9` turns a defender attacked fewer than twice (and not from behind) toward its attacker by storing the direction + 4 (mod 8) and letting the icon redraw `tpov_0135:0baf` store the direction; the redraw runs only for a defender in the 7 × 7 view (`tpov_0135:0805`), so one out of view is left facing away from its attacker, and the next attacks from that side count as rear attacks (rear AC) and may be backstabs. SotSB's `tpov_00c9:16c7` stores the direction itself. | The defender faces its attacker, in view or not. | `Fight.MakeAttackPod` (s176) | `pod-combat.md` section 6 |

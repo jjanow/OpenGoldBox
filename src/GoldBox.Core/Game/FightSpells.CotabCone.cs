@@ -105,7 +105,8 @@ public sealed partial class FightSpells
     /// </list>
     /// False when there is no map (nothing changed).
     /// </summary>
-    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null, ushort? range = null, byte? sideDir = null)
+    internal bool CotabCone(int length, int width, (int X, int Y)? origin = null, ushort? range = null, byte? sideDir = null,
+        Action<int, int, List<int>>? podEndArea = null)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || (origin is null && !map.OnMap(cur)))
         {
@@ -169,8 +170,10 @@ public sealed partial class FightSpells
             lastDir = line.Dir;
             found = true;
         }
-        // 5. the sides
-        if (width > 1)
+        // 5. the sides (PoD: width 0xFF is the area search at the end square instead, FightSpells.PodCone)
+        if (podEndArea is not null && width == 0xFF)
+            podEndArea(ax, ay, listed);
+        else if (width > 1)
         {
             sbyte s1x, s1y, s2x, s2y;
             if (!found && sideDir is { } stale && CotabConeSideData is { Length: >= 0x118 } ds)

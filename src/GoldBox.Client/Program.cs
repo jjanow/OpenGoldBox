@@ -67,13 +67,14 @@ if (options.ModuleDirectory is null)
     if (options.GameDirectory is { } given)
     {
         gameDir = Path.GetFullPath(given);
-        if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet)
+        if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet && !options.Unplayable)
         {
             // A game the engine knows but cannot host yet (Pools of Darkness, step 3): refused, not taken as PoR's.
             Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
             return 1;
         }
-        playId = Directory.Exists(gameDir) ? GameDetector.Detect(gameDir).Game?.Id : null;
+        // A game the Client cannot host yet (PoD under --unplayable) is not recorded in the library.
+        playId = Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: true } known ? known.Id : null;
         if (playId is not null)
             settings.Entry(playId).Folder = gameDir;
     }
@@ -182,7 +183,7 @@ AutomapSession? automap = null; // QoL automap (lane B): its state in the engine
 // The debug tools (lane J, docs/debug-tools.md): read only with DEBUG TOOLS on.
 var debug = new DebugSession(settings, runner, () => game, () => player?.FightView);
 debug.Apply(settings.DebugTools);
-var soundSetting = new SoundSetting(settings, device => audio?.SetDevice(device), hasAmiga: () => audio?.HasAmigaEffects == true);
+var soundSetting = new SoundSetting(settings, device => { audio?.SetDevice(device); audio?.SetPodDevice(device); }, hasAmiga: () => audio?.HasAmigaEffects == true);
 void PlayAmigaSong(int song)
 {
     if (clientArt is { Choice: not PorArtChoice.Dos } || audio?.Device == ClientSoundDevice.Amiga)
@@ -220,10 +221,14 @@ PartyMenuFlow? hallFlow = null;
 PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
+// Pools of Darkness under --unplayable (PLAN step 3 G6): its own host and screen (PodClient, PodExploreScreen).
+PodClient? pod = showMainMenu ? null : PodClient.Open(options, gameDir, ClientSettings.ModuleCacheFolder);
 if (showMainMenu)
 {
     // The main menu: no game loaded.
 }
+else if (pod is not null)
+    gameKind = ClientGameKind.Pod;
 else if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
     problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
 else
@@ -892,7 +897,7 @@ IScreen CharactersFor(IScreenHost host) =>
     new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
         Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
     {
-        Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs },
+        Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs() },
         SpellName = player!.Resources.SpellName,
         ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
@@ -910,6 +915,20 @@ Dictionary<string, string> GameFolders()
     if (CotabFolder() is { } cotab)
         d[GoldBox.Characters.CotabCharacterCodec.FormatId] = cotab;
     return d;
+}
+// PoD's import recalculations for the character manager's SotSB → PoD move (PoD tpov_006e:10ba): this run's PoD content,
+// else the library's PoD folder; null: the record keeps the import's bytes.
+GoldBox.Core.Game.PodSotsbRecalcs? PodRecalcs()
+{
+    try
+    {
+        var content = pod?.Content ?? (settings.ReadyFolder(GameProfiles.Pod.Id) is { } d ? new GoldBox.Data.Games.PodGameDirectory(d) : null);
+        return content is null ? null : GoldBox.Data.Pod.PodProgram.RecalcFor(content)?.ImportRecalcs();
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
+    {
+        return null;
+    }
 }
 // Curse's program for the character manager: --cotab DIR, this run's folder when it is Curse's, else the library's.
 string? CotabFolder() => options.CotabDirectory ?? settings.ReadyFolder(GameProfiles.Cotab.Id);
@@ -1050,6 +1069,31 @@ static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
     p.Journal.Register(p.Qol);
 }
 // QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own.
+// Pools of Darkness (PLAN step 3 G6, --unplayable): the save (--save, the player's saves/pod/ first, then the module's),
+// the game on the logic thread and its exploring screen.
+IScreen PodScreenFor(PodClient p, IScreenHost host)
+{
+    var podPlayer = new PodClientPlayer(runner, p.Content.ModuleTexts());
+    if ((options.GameDirectory ?? gameDir) is { } podDir && GoldBox.Data.Pod.PodArtFiles.Open(podDir, "8X8D0")?.Block(201) is { } podFont)
+        podPlayer.UseText(podFont); // lane B2's PodText for the text window (the game folder's font)
+    audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
+    PodClientWiring.Attach(p, palette, ClientSettings.SavesFolder, ClientOptions.SlotOf(options.Save ?? "A"), audio, options.GameDirectory ?? gameDir); // the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
+    var podRaces = new RaceHackStore();
+    string save = options.Save ?? "A";
+    // No --save: a new game through the intro, title and start menu (PodGameFlow; Load Saved Game reads slot A).
+    var podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, options.Save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
+    podPlayer.TextColour = () => podGame.Memory.PodGlobals[0x38];
+    Console.Error.WriteLine($"PoD: save {save}, party {podGame.Memory.Party?.Members.Count ?? 0}");
+    return new PodExploreScreen(p, podGame, podPlayer, runner, host, MainMenuScreen.Font, ClientSettings.SavesFolder,
+        ClientOptions.SlotOf(save))
+    {
+        // the GBC party tools on PoD's routines (docs/party-tools.md section 6c); RESTORE RACES lasts the session
+        PartyTools = h => settings.AnyPartyTool ? new PartyToolsScreen(MainMenuScreen.Font, h,
+            PartyToolsContext.ForPod(podGame, settings, podRaces, id => podGame.Content.ModuleSpellNames() is { } n
+                && id >= 1 && id <= n.Count ? n[id - 1] : null)) : null,
+    };
+}
+
 static void ReadableFontFor(GoldBox.Core.Explore.TextFont? font, bool on)
 {
     if (font is not null)
@@ -1193,6 +1237,8 @@ using var window = new GoldBoxGame(
     {
         if (showMainMenu || menuProblem is not null)
             return MainMenu(host);
+        if (pod is not null)
+            return PodScreenFor(pod, host);
         if (partyMenu is not null && player is not null && menuContent is not null)
         {
             var menu = MenuScreen(partyMenu, host);
@@ -1292,7 +1338,11 @@ window.Hotkeys.Add((top, input) =>
 });
 window.Input.AmigaAltKeys = settings.AmigaAltKeys;
 AmigaView.GridOffText = settings.AmigaGridOffText;
-window.Input.ToggleSound = soundSetting.ToggleMute;
+window.Input.ToggleSound = () =>
+{
+    soundSetting.ToggleMute();
+    PodClientWiring.Sound?.ToggleSound(); // PoD root:6887's Ctrl-S on its own sound mode (null outside PoD)
+};
 if (audio is not null) // does nothing but on a SotSB Amiga sound
     window.Input.ToggleMusic = audio.SotsbToggleMusic; // SotSB Amiga's Ctrl-T h0:31e56 (sound.md section 10.1)
 if (player is not null)

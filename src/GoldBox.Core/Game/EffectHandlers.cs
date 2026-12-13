@@ -335,6 +335,11 @@ public sealed partial class EffectHandlers : IFightEffects
     public void Trigger(int trigger, EclCharacter c, FightState fight)
     {
         _fight = fight;
+        if (PodRolls)
+        {
+            PodTrigger(trigger, c); // PoD tpov_00e2:04dd (EffectHandlers.PodDispatch.cs)
+            return;
+        }
         if (trigger == FightRules.TriggerDefenderAc && !Cotab && !Sotsb)
             RecalculateStats(c);
         if (Sotsb && SotsbResistClasses.Contains(trigger))
@@ -363,6 +368,7 @@ public sealed partial class EffectHandlers : IFightEffects
     public void Terrain(EclCharacter c, FightState fight)
     {
         _fight = fight;
+        if (PodRolls) { TerrainPod(c, true, false); return; } // PoD's end of round tpov_005f:0fdc: tpov_00e2:0caf(1, 0, c)
         if (Sotsb)
             TerrainSotsb(c, false); // SotSB's end of round tpov_0089:0f61 (sotsb-party.md): tpov_0145:0c52(0, c)
         else if (Cotab)
@@ -376,6 +382,7 @@ public sealed partial class EffectHandlers : IFightEffects
     public void TerrainCotab(EclCharacter c, FightState fight, bool moved)
     {
         _fight = fight;
+        if (PodRolls) { TerrainPod(c, !moved, false); return; } // PoD's Move tpov_005f:11d4: tpov_00e2:0caf(0, 0, c)
         if (Sotsb)
             TerrainSotsb(c, moved);
         else
@@ -457,7 +464,18 @@ public sealed partial class EffectHandlers : IFightEffects
         }
         // Curse's removal tpov_00e3:010a then recalculates the ability the effect changed (tpov_00e3:18d9):
         // Friends 0x0E → Charisma; Enlarge 0x0C, Strength 0x26 and 0x92 → Strength (docs/re/cotab-spells.md).
-        if (Cotab)
+        // PoD's tpov_00e2:0104 its own (EffectHandlers.Pod.cs) when its recalculations are set.
+        if (PodRemoved(c, id))
+            return;
+        if (PodRolls)
+        {
+            // PoD tpov_00e2:0104: 0x0E → the recalculation tpov_00e2:186e(c, 5); 0x0C, 0x26 → :186e(c, 0) (lane R's)
+            if (id == 0x0E)
+                PodRecalculate?.Invoke(5, c);
+            else if (id is 0x0C or 0x26)
+                PodRecalculate?.Invoke(0, c);
+        }
+        else if (Cotab)
         {
             if (id == 0x0E)
                 CotabRecalculate(5, c);
@@ -471,6 +489,11 @@ public sealed partial class EffectHandlers : IFightEffects
     /// whose NPC byte is 0xB3 goes to the party side.</summary>
     public void RemoveEffectsHp0(EclCharacter c)
     {
+        if (PodRolls)
+        {
+            RemoveEffectsHp0Pod(c); // PoD tpov_00e2:15a0 (EffectHandlers.PodDrop.cs)
+            return;
+        }
         foreach (var id in Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
         if ((Cotab || Sotsb) && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
@@ -505,7 +528,7 @@ public sealed partial class EffectHandlers : IFightEffects
             Emit(c, EffectEvent.Unaffected);
             return false;
         }
-        if (Sotsb && FindEffect(c, id) is { } had)
+        if (Sotsb && !PodRolls && FindEffect(c, id) is { } had) // PoD's tpov_00e2:2039 is Curse's (the PoD kit sets Sotsb)
         {
             // SotSB tpov_0145:20c8: an existing record is kept, nothing added; its minutes become the new duration
             // when they are not 0 (permanent) and below it (docs/re/sotsb-spells.md section 5)
@@ -604,6 +627,7 @@ public sealed partial class EffectHandlers : IFightEffects
         {
             Cells.SaveSucceeded = 1;
             Cells.SaveRoll = Dice(1, 20);
+            PodSaveHook(c);
             if (Cells.SaveRoll == 1)
                 return false;
             if (Cells.SaveRoll == 20)

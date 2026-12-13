@@ -44,6 +44,54 @@
       "items": {
         "type": "string"
       }
+    },
+    "symbolBases": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "symbolLimits": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
+    "skySet": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "frameOuter": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "frameViewBox": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "frameWide": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "colourCycles": {
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

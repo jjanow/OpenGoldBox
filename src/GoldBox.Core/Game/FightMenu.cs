@@ -449,6 +449,8 @@ public sealed partial class FightMenu
             case FightCommand.Turn:
                 if (sub is not null)
                     sub(cmd);
+                else if (Fight.Pod)
+                    PodTurnUndead.Run(Fight, c, Fight.PodTurn); // PoD tpov_005f:0b14 → tpov_00a1:10d8
                 else
                     TurnUndead.Run(Fight, c, TurnTable, Notice);
                 Fight.EndActions(c);
@@ -827,6 +829,8 @@ public sealed partial class FightMenu
     /// </summary>
     public bool CanAttack(EclCharacter defender)
     {
+        if (Fight.Pod) // PoD tpov_00a1:2a57 from the move-attack tpov_005f:1530 (Fight.PodAttack.cs)
+            return Fight.PodCanAttack(Creature, defender, () => Chooser.ConfirmAttackAlly(this, defender));
         if (Fight.Sotsb) // tpov_00c9:2b73, also called by the move-attack tpov_0089:1515 (FightMenu.SotsbTarget.cs)
             return SotsbCanAttack(defender);
         var c = Creature;

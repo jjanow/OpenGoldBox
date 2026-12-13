@@ -38,6 +38,9 @@ public sealed record PodProgramOffsets
     /// <summary>The AI's step pattern table (5 × combat record +0x14 + attempt; v1.10: DS:08E8, the same bytes as
     /// SotSB's DS:032C).</summary>
     public int? AiSteps { get; init; }
+    /// <summary>The combat map's tables (<see cref="CombatMapOffsets.Pod110"/> in v1.10), read from their readers'
+    /// immediates (<see cref="PodProgram.CombatMapAt"/>).</summary>
+    public CombatMapOffsets? CombatMap { get; init; }
 }
 
 /// <summary>
@@ -78,6 +81,7 @@ public sealed class PodProgram
             LevelTables = exp is { } e ? LevelTables(program, e.Base, e.Stride) : null,
             ClassesByRace = UniqueIndexed(program, 14, addDi: false),
             AiSteps = AiStepsBase(program),
+            CombatMap = CombatMapAt(program),
         };
     }
 
@@ -92,7 +96,88 @@ public sealed class PodProgram
         return new PodProgram(new PorProgram(File.ReadAllBytes(exe), Find("GAME.OVR") is { } o ? File.ReadAllBytes(o) : null));
     }
 
+    /// <summary>
+    /// PoD's recalculations (<see cref="Core.Game.PodRecalc"/>: PoD <c>tpov_00e2:186e</c>, <c>tpov_00ec:0ebf</c>,
+    /// <c>tpov_0102:02f5</c>, the heal <c>tpov_00e2:212c</c>) on this program's data segment with <paramref name="items"/>
+    /// (the <c>ITEMS</c> file, 2048 bytes) at DS:94D6, or null when the level tables are not at v1.10's offsets.
+    /// </summary>
+    public Core.Game.PodRecalc? Recalc(ReadOnlySpan<byte> items) =>
+        Offsets.LevelTables is { Thac0: Core.Game.PodRecalc.Thac0, Saves: Core.Game.PodRecalc.Saves,
+            ThiefBase: Core.Game.PodRecalc.ThiefBase, ThiefRace: Core.Game.PodRecalc.ThiefRace,
+            ThiefDex: Core.Game.PodRecalc.ThiefDex }
+        && Offsets.Spells == Core.Game.PodRecalc.Spells
+            ? Core.Game.PodRecalc.WithItems(Program.Ds, items)
+            : null;
+
+    /// <summary>The recalculations of the PoD game folder <paramref name="gameDir"/> (GAME.EXE, GAME.OVR, ITEMS), or
+    /// null when one is missing or the tables are elsewhere.</summary>
+    public static Core.Game.PodRecalc? RecalcFor(string gameDir)
+    {
+        if (Open(gameDir) is not { } p || !Directory.Exists(gameDir))
+            return null;
+        var items = Directory.EnumerateFiles(gameDir).FirstOrDefault(f => Path.GetFileName(f).Equals("ITEMS", StringComparison.OrdinalIgnoreCase));
+        return items is null ? null : p.Recalc(File.ReadAllBytes(items));
+    }
+
+    /// <summary>The recalculations for <paramref name="content"/>: a PoD game folder's (<see cref="RecalcFor(string)"/>:
+    /// GAME.EXE's data segment and ITEMS) or an imported module's (its rules files, <c>rules/recalc.json</c> and item
+    /// types: <see cref="PodRecalcRules"/>); null for another game or when the tables are not there.</summary>
+    public static Core.Game.PodRecalc? RecalcFor(Games.IGameContent content) =>
+        SegmentFor(content) is { } ds ? new Core.Game.PodRecalc(ds) : null;
+
+    /// <summary>PoD's training (<see cref="Core.Game.PodTraining"/>, PoD <c>tpov_0075:4638</c>, the experience
+    /// <c>tpov_0102:12d1</c>) on <paramref name="content"/>'s segment (<see cref="SegmentFor"/>), or null as there.</summary>
+    public static Core.Game.PodTraining? TrainingFor(Games.IGameContent content, bool faithful = false) =>
+        SegmentFor(content) is { } ds ? new Core.Game.PodTraining(ds) { CutBeforeQuestion = faithful, FaithfulConDivision = faithful } : null;
+
+    /// <summary>The data segment the recalculations and the training read: a PoD game folder's program DS with ITEMS
+    /// at DS:94D6 (as PoD's start-up <c>tpov_0079:0837</c> loads it), or an imported module's rebuilt one
+    /// (<see cref="PodRecalcRules"/>); null for another game, a folder without GAME.EXE or ITEMS, a module without
+    /// the files, or tables not at v1.10's offsets.</summary>
+    public static byte[]? SegmentFor(Games.IGameContent content)
+    {
+        if (content.Game != Games.GameProfiles.Pod)
+            return null;
+        if (content is Module.GameModule m)
+            return PodRecalcRules.SegmentOf(m);
+        if (content is not DaxGameDirectory dir || Open(dir.Root) is not { } p || p.Recalc([]) is null
+            || dir.Find("ITEMS") is not { } items)
+            return null;
+        var ds = new byte[0x10000];
+        p.Program.Ds[..Math.Min(p.Program.Ds.Length, ds.Length)].CopyTo(ds);
+        var b = File.ReadAllBytes(items);
+        b.AsSpan(0, Math.Min(b.Length, Core.Game.PodRecalc.ItemTableSize)).CopyTo(ds.AsSpan(Core.Game.PodRecalc.ItemTable));
+        return ds;
+    }
+
     // ---- locators ------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The combat map's tables: the immediates of <c>mov al,[di+imm]</c> (8A 85) at their readers' places in v1.10's
+    /// GAME.OVR (only that overlay, by its size), the readers of a table's other bytes agreeing: directions
+    /// <c>tpov_0065:0142</c> (x) / <c>:0157</c> (y = x + 9); terrain <c>tpov_005f:13c3</c> (byte 0),
+    /// <c>tpov_0130:0451</c> / <c>:04d1</c> (bytes 1, 2), <c>tpov_0135:0163</c> (byte 3); icon cells <c>tpov_0135:0029</c> /
+    /// <c>:004a</c> (dx, dy); ring direction <c>tpov_0065:150b</c>, ring start <c>:1257</c>, arena direction <c>:0fe2</c>,
+    /// start x / y <c>:12d2</c> / <c>:1304</c>, row bands <c>:178d</c> / <c>:17b0</c> (+1), the wilderness class
+    /// <c>:0730</c> (PoD, docs/re/pod-combat.md section 2). Null when an opcode or an agreement fails.
+    /// </summary>
+    public static CombatMapOffsets? CombatMapAt(PorProgram p)
+    {
+        if (p.Overlay is not { Length: PodTextCatalog.V110OverlaySize } o)
+            return null;
+        int? Imm(int at) => o[at] == 0x8A && o[at + 1] == 0x85 ? BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(at + 2)) : null;
+        if (Imm(0xB828) is not { } dir || Imm(0xB83D) != dir + 9
+            || Imm(0x962D) is not { } terrain || Imm(0x3DD96) != terrain + 1 || Imm(0x3DE16) != terrain + 2 || Imm(0x3E658) != terrain + 3
+            || Imm(0x3E51E) is not { } icon || Imm(0x3E53F) != icon + 1
+            || Imm(0xCBF1) is not { } ringDir || Imm(0xC93D) is not { } ringStart || Imm(0xC6C8) is not { } quad
+            || Imm(0xC9B8) is not { } sx || Imm(0xC9EA) is not { } sy || Imm(0xCE73) is not { } band || Imm(0xCE96) != band + 1
+            || Imm(0xBE16) is not { } wildClass)
+            return null;
+        return new CombatMapOffsets(dir, terrain, icon, ringDir, ringStart, quad, sx, sy, band, null)
+        {
+            TerrainCount = CombatMapOffsets.Pod110.TerrainCount, WildClass = wildClass, IconCells = CombatMapOffsets.Pod110.IconCells,
+        };
+    }
 
     private static IEnumerable<int> All(byte[] code, ReadOnlyMemory<byte> pat)
     {

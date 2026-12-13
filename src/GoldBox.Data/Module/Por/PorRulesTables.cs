@@ -102,14 +102,16 @@ public static class PorRulesProfiles
     /// experience rows of 0x12D bytes tabled to level 11 (levels 12..40: <see cref="ExperienceDocument.Increments"/>),
     /// THAC0 22 bytes per class (levels 0..21), saves 0x69 per class (levels 1..21), thief levels 1..18, thief races and
     /// the race / class list races 0..5 (PoD's codes: 0 elf … 5 human), slot tables of 9 spell levels for levels 1..29
-    /// (whole counts). AI steps at DS:08E8. No turn-undead, random-item or combat-map table located yet (<c>[?]</c>).
+    /// (whole counts). AI steps at DS:08E8; the combat map tables (<see cref="CombatMapOffsets.Pod110"/>). No turn-undead or random-item
+    /// table located yet (<c>[?]</c>).
     /// </summary>
     public static PorRulesProfile Pod110 { get; } = new("pod-1.10",
     [
         SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
-        CreationDocument.RelativePath, AiStepsDocument.RelativePath,
+        CreationDocument.RelativePath, AiStepsDocument.RelativePath, CombatMapDocument.RelativePath,
     ], SpellCount: 126)
     {
+        CombatMap = CombatMapOffsets.Pod110,
         ExperienceStride = 0x12D, ExperienceLastLevel = 11, Thac0Levels = 22, SaveStride = 0x69, SaveLastLevel = 21,
         ThiefLastLevel = 18, Classes = 7, ThiefFirstRace = 0, ThiefLastRace = 5, CreationFirstRace = 0,
         CreationLastRace = 5, SlotGainFirstLevel = 1, SlotGainLastLevel = 29, SlotGainSpellLevels = 9,
@@ -448,10 +450,10 @@ public static class PorRulesTables
                 Sizes = [.. Span(IconCellTable.FirstSize, IconCellTable.LastSize).Select(s => new IconSize
                 {
                     Size = s,
-                    Cells = [.. Enumerable.Range(0, IconCellTable.Cells).Select(c => new CellDelta
+                    Cells = [.. Enumerable.Range(0, at.IconCells).Select(c => new CellDelta
                     {
-                        Dx = S8(ds, at.IconDelta + 8 * s + 2 * c),
-                        Dy = S8(ds, at.IconDelta + 8 * s + 2 * c + 1),
+                        Dx = S8(ds, at.IconDelta + 2 * at.IconCells * s + 2 * c),
+                        Dy = S8(ds, at.IconDelta + 2 * at.IconCells * s + 2 * c + 1),
                     })],
                 })],
             },
@@ -698,8 +700,8 @@ public static class PorRulesTables
         foreach (var s in m.IconCells.Sizes)
         {
             w.Range("icon size", s.Size, IconCellTable.FirstSize, IconCellTable.LastSize);
-            w.Count($"icon size {s.Size} cells", s.Cells.Count, IconCellTable.Cells);
-            w.S8s(m.IconCells.DsOffset + 8 * s.Size, [.. s.Cells.SelectMany(c => new[] { c.Dx, c.Dy })], $"icon size {s.Size}");
+            w.Count($"icon size {s.Size} cells", s.Cells.Count, at.IconCells);
+            w.S8s(m.IconCells.DsOffset + 2 * at.IconCells * s.Size, [.. s.Cells.SelectMany(c => new[] { c.Dx, c.Dy })], $"icon size {s.Size}");
         }
         void Grid(string name, ByteGrid g, int rows, int cols, bool signed)
         {

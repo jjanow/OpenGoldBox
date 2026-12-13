@@ -26,6 +26,9 @@ public sealed class BaseItemTable
     public static BaseItemTable FromItemsFile(byte[] file) => new(file.AsSpan(2).ToArray());
 
     public byte this[int type, int field] => _table[(type & 0x7F) * EntrySize + field];
+
+    /// <summary>The table's bytes (128 entries of 16).</summary>
+    public ReadOnlySpan<byte> Raw => _table;
     public void Set(int type, int field, byte value) => _table[(type & 0x7F) * EntrySize + field] = value;
 
     /// <summary>The item types the equipment slots 11 (arrows) and 12 (bolts) take and Ready tests: PoR's and Curse's
@@ -42,6 +45,18 @@ public sealed class BaseItemTable
 
     /// <summary>A copy of this table with SotSB's arrow, bolt and scroll types.</summary>
     public BaseItemTable WithSotsbTypes() => new(_table) { ArrowType = 0x1E, BoltType = 0x0C, ScrollTypes = SotsbScrollTypes };
+
+    /// <summary>PoD's second bolt type 0x4A (PoD's stat recalculation <c>tpov_00ec:0ebf</c> at <c>:1024</c> / <c>:102e</c>
+    /// puts types 0x0C and 0x4A in the bolts slot +0x1DB); null outside PoD (<see cref="WithPodTypes"/>).</summary>
+    public byte? SecondBoltType { get; private init; }
+
+    /// <summary>A copy of this table with PoD's types: SotSB's (<see cref="WithSotsbTypes"/>) and the second bolt type 0x4A.</summary>
+    public BaseItemTable WithPodTypes() =>
+        new(_table) { ArrowType = 0x1E, BoltType = 0x0C, SecondBoltType = 0x4A, ScrollTypes = SotsbScrollTypes };
+
+    /// <summary>True for <paramref name="type"/> a bolt type of this table (<see cref="BoltType"/> or PoD's
+    /// <see cref="SecondBoltType"/>).</summary>
+    public bool IsBolt(byte type, byte boltType) => type == boltType || (SecondBoltType is { } b && type == b);
 
     /// <summary>True for a table with SotSB's types (<see cref="WithSotsbTypes"/>).</summary>
     public bool Sotsb => ScrollTypes is not null;
@@ -161,7 +176,7 @@ public static class FightRules
             }
             if (it[0x2E] == arrowType)
                 slots[SlotArrows] = it;
-            if (it[0x2E] == boltType)
+            if (items.IsBolt(it[0x2E], boltType)) // PoD: 0x0C or 0x4A (tpov_00ec:0ebf :1024 / :102e)
                 slots[SlotBolts] = it;
         }
         return slots;

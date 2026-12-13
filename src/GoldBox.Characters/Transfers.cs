@@ -20,6 +20,7 @@ public static class Transfers
             [PorAmigaCharacterCodec.FormatId] = ToPorAmiga,
             [PorCharacterCodec.FormatId] = ToPorDos,
             [SotsbCharacterCodec.FormatId] = CotabToSotsb,
+            [PodCharacterCodec.FormatId] = SotsbToPod,
         };
 
     /// <summary>Whether the built-in target takes a character of this native format (null: built here).</summary>
@@ -104,6 +105,25 @@ public static class Transfers
                 From = CotabCharacterCodec.FormatId,
                 Source = "Secret of the Silver Blades v1.30, start menu Add > Curse (GAME.OVR tpov_00f8:1ceb, import tpov_00f8:13c3)",
                 Steps = [new() { Op = "sotsbCurseImport", Note = "SotSB's import" }],
+            },
+        ],
+    };
+
+    /// <summary>
+    /// SotSB → PoD (the original chain): PoD's own import, Add from a Silver Blades roster (PoD tpov_006e:10ba with
+    /// DS:AE83 = 0; docs/re/pod-characters.md section 2): the record mapped, items kept but bundles dropped, effects kept,
+    /// PoD's recalculations when given.
+    /// </summary>
+    public static TransferDocument SotsbToPod() => new()
+    {
+        Target = PodCharacterCodec.FormatId,
+        Accepts =
+        [
+            new()
+            {
+                From = SotsbCharacterCodec.FormatId,
+                Source = "Pools of Darkness v1.10, Add from Silver Blades (GAME.OVR tpov_006e:10ba)",
+                Steps = [new() { Op = "podSotsbImport", Note = "PoD's import" }],
             },
         ],
     };

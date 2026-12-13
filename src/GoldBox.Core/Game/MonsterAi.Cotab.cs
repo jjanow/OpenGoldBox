@@ -247,6 +247,8 @@ public sealed partial class MonsterAi
             return false;
         var rec = f.Record(c);
         int dir = (Step(rec[StepRow], attempt) + baseDir) % 8;
+        if (f.Pod)
+            return CanStepPod(f, c, dir, map.ProbePod(c, dir), map.Tables.Cost, out edge); // PoD tpov_0062:05e2
         return CanStepCotab(f, c, dir, map.ProbeCotab(c, dir), map.Tables.Cost, out edge);
     }
 

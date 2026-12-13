@@ -36,7 +36,7 @@ public class PodProgramTests
     public void The_decoded_tables_hold_the_programs_values()
     {
         var set = PodProgramImport.Decode(Program());
-        Assert.Equal(5, set.Present().Count());
+        Assert.Equal(6, set.Present().Count()); // + the combat map (PoD tpov_0065, PodFightKitTests)
         // the AI's step patterns: SotSB's bytes (row 1: 8, 7, 6, 1, 2)
         Assert.Equal([8, 7, 6, 1, 2], set.AiSteps!.Rows[0].Attempts);
         // spell 1 (Bless): cleric, level 1; spell 126: magic-user level 9
@@ -89,6 +89,7 @@ public class PodProgramTests
         Assert.Equal("Platinum", texts["PartyMsg.Coin0"]);
         Assert.Equal("Create New Character", texts["PartyMsg.MenuEntry0"]);
         Assert.Equal("Battle Axe", texts["Item.Word1"]);
+        Assert.Equal("not here", texts["PodExplore.AreaNotHere"]); // PoD tpov_0068:0214's Area refusal
         Assert.Equal("Bless", p.SpellNames()![0]);
         Assert.Equal("Monster Summoning", p.SpellNames()![125]);
     }
@@ -101,9 +102,9 @@ public class PodProgramTests
         {
             var r = PodProgramImport.Import(PodData.Dir!, dir);
             Assert.DoesNotContain(r.Notes, n => n.Contains("rebuild", StringComparison.Ordinal));
-            Assert.Equal(5, r.RulesTables);
+            Assert.Equal(6, r.RulesTables); // + rules/combatMap.json (PoD tpov_0065)
             foreach (var rel in new[] { TextDocument.RelativePath, SpellsDocument.RelativePath, ExperienceDocument.RelativePath,
-                         LevelStatsDocument.RelativePath, CreationDocument.RelativePath, PodSoundDocument.RelativePath })
+                         LevelStatsDocument.RelativePath, CreationDocument.RelativePath, CombatMapDocument.RelativePath, PodSoundDocument.RelativePath })
                 Assert.True(File.Exists(Path.Combine(dir, rel)), rel);
             var sound = ModuleJson.Read<PodSoundDocument>(Path.Combine(dir, PodSoundDocument.RelativePath));
             Assert.Equal(8, sound.Songs.Count);

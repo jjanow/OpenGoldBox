@@ -67,6 +67,19 @@ public class PodTraceReplayTests(ITestOutputHelper output)
         // gate_newecl, then overland moves in script 17 (vectors 0 and 1 per move) to a random encounter's HMENUWIN.
         new("overland_encounter_hmenu", "gate_newecl's keys, then overland moves to an encounter",
             [Yes, Start, Turn, Turn, Step, Step, Step, Step, Step, Step], "trace_overland_encounter_hmenu/trace.txt"),
+        // shop save: M, Up onto (4,10) in map 17, event 47 (the bowyer), Yes, 0x3C stock set 3 = the shop (s176: Buy, the
+        // first row, Escape, Exit), the goodbye WAITKEY, CLRTEXT_EXIT. (The same keys then E, E, S, B saved slot B:
+        // trace_shop_buy/after, the purchase byte for byte.)
+        new("shop_buy", "shop: M, Up, Return (Yes), Return (Buy), Return, Escape, E, Return",
+            [Yes, Start, Step], "trace_shop_buy/trace.txt"),
+        // vala save (script 37, map 37 at (2,7) facing N): M, Up onto (2,6), event 3, Vala, Return, Yes, ADD EXP 0x41
+        // (whole party, 500), WAITKEY, ADDNPC; ends waiting at the next WAITKEY (s176).
+        new("vala_addexp", "vala: M, Up, Return, Return (Yes), Return", [Yes, Start, Step], "trace_vala_addexp/trace.txt",
+            EndsInProgram: true),
+        // vault save (script 18, Elminster): the init's "How may I help?" HMENU, S (STORAGE: $0031 := 1, COMBAT = the
+        // vault: Money 75, Items, Down, Deposit), E, E; back at the "Anything else?" HMENU, where the run waits (s176).
+        new("vault_deposit", "vault: S, M, Return, 75, Return, E, I, Down, D, Return, E, E",
+            [new AnswersAction(2), Start], "trace_vault_deposit/trace.txt"),
     ];
 
     public static IEnumerable<object[]> Names => All.Select(s => new object[] { s.Name });
@@ -87,5 +100,8 @@ public class PodTraceReplayTests(ITestOutputHelper output)
         Assert.Equal(r.TraceTotal, r.TraceMatched);
         Assert.True(r.TraceTotal > 0);
         Assert.DoesNotContain(r.Notes, n => n.StartsWith("start state differs", StringComparison.Ordinal));
+        // The host's step PoD tpov_0068:0664 (PodExplore.Step) on the GEO map: square, facing, wall ahead and event
+        // byte equal to the trace's P: line after every 3D move and refused step.
+        Assert.DoesNotContain(r.Notes, n => n.StartsWith("step differs", StringComparison.Ordinal));
     }
 }

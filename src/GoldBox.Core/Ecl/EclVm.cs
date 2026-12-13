@@ -318,7 +318,10 @@ public sealed partial class EclVm
         Memory.Ds84D3 = false;
         Array.Clear(Flags);
         if (PodHandlers)
+        {
             PodIconSlot = 8; // PoD init tpov_0055:01c1 step 3: DS:B029 := 8
+            Memory.PodView.ScriptInitialised(); // PoD tpov_0055:01c1: DS:C584 := 0, DS:C588 := 1, DS:C56E (2) := 0
+        }
         Memory.SpecialWriteValues[0xC059] = 0x41;
         Memory.SpecialWriteValues[0xC05F] = 0x09;
         Memory.ViewRedrawFlags |= ViewRedraw.Backdrop; // 0x76AD: DS:84E5 := 1 (SotSB OVR 0x9250: DS:A4CB)

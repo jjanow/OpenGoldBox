@@ -40,7 +40,7 @@ public sealed class CotabAmigaSoundImage(IReadOnlyList<CotabAmigaSample> samples
             throw new FormatException("Curse Amiga sound: the three waveforms must be 18, 54 and 108 bytes");
         if (Periods.Length != 12)
             throw new FormatException("Curse Amiga sound: the period table has 12 words");
-        if (SongCount < 1 || Songs.Length < TableSize)
+        if (SongCount < 0 || Songs.Length < TableSize) // PoD carries no song library (count 0, sound.md section 12)
             throw new FormatException("Curse Amiga sound: no song table");
         int size = Songs[2 * SongCount] << 8 | Songs[2 * SongCount + 1];
         if (TableSize + size > Songs.Length)

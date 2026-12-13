@@ -94,9 +94,11 @@ public sealed record SotsbAdLibTables(int[] Fnums, int[] FnumSteps, byte[] Slots
 /// <param name="Cms">The CMS output's tables (null: not read, s170).</param>
 /// <param name="Sid">The Innovation output's table (null: not read, s170).</param>
 /// <param name="Covox">The Covox output's table (null: not read, s170).</param>
+/// <param name="Pod">Pools of Darkness's build of the driver (MUSIC.DAX block 0, docs/re/sound.md section 11.2; null:
+/// SotSB's): its differences, <see cref="PodMusicCode"/>.</param>
 public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] SpeakerPitches, int[] TandyPitches,
     int WholeNote, int TempoDivisor, int TimerDivisor, SotsbAdLibTables? AdLib = null, SotsbCmsTables? Cms = null,
-    SotsbSidTables? Sid = null, SotsbCovoxTables? Covox = null)
+    SotsbSidTables? Sid = null, SotsbCovoxTables? Covox = null, PodMusicCode? Pod = null)
 {
     /// <summary>Whether <paramref name="device"/>'s tables were read (the speaker and the Tandy need none).</summary>
     public bool Has(SotsbMusicDevice device) => device switch
@@ -125,6 +127,7 @@ public sealed record SotsbMusicImage(byte[] Song, int SongLibrary, int[] Speaker
         Cms?.Validate();
         Sid?.Validate();
         Covox?.Validate();
+        Pod?.Validate();
         if (SongLibrary < 0 || SongLibrary + 10 > Song.Length)
             throw new FormatException("the title music's song library is outside the song file");
         int count = SongCount, table = SongLibrary + 10;
@@ -226,6 +229,11 @@ public sealed partial class SotsbMusicDriver
     /// <summary>Function 0 with no option: the output's init (block 1FFF), the voices cleared, the timer, the songs.</summary>
     public void Init()
     {
+        if (IsPod)
+        {
+            PodInit();
+            return;
+        }
         // 02EE: the output chosen (detection, here the caller's), then its init 1FFF
         AllOff();
         _gate = true;
@@ -305,6 +313,11 @@ public sealed partial class SotsbMusicDriver
     /// output silenced (0485).</summary>
     public void Stop()
     {
+        if (IsPod)
+        {
+            PodStop();
+            return;
+        }
         Out(0x43, 0x36);
         Out(0x40, 0);
         Out(0x40, 0);
@@ -376,7 +389,7 @@ public sealed partial class SotsbMusicDriver
     {
         int song = _songs + Word(_image.SongLibrary + 10 + 2 * n);
         int events = song + 0x0E;
-        int divisor = _image.TempoDivisor;
+        int divisor = _image.Pod is { } pod ? pod.Divisor(Word(song)) : _image.TempoDivisor; // PoD CS:076B: CS:0649
         byte volume = _image.Song[song + 2];
         int parts = _image.Song[song + 3];
         if (Device == SotsbMusicDevice.Speaker) // DS:0260, set by the detection for output 0
@@ -612,7 +625,7 @@ public sealed partial class SotsbMusicDriver
             return;
         }
         int at = 12 + 2 * count;
-        for (int k = 0; k < p && !_partsAsOracle; k++)
+        for (int k = 0; k < p && (!_partsAsOracle || IsPod); k++) // PoD's reader (CS:0136) sums them through its DS
             at += Word(12 + 2 * k);
         if (at + size <= song.Length)
             Array.Copy(song, at, dest, destAt, size);

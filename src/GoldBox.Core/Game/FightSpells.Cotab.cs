@@ -132,7 +132,7 @@ public sealed partial class FightSpells
             byte s = c[Memorised + i];
             // SotSB: its own castable test tpov_0113:0000 (s157: Curse's refused a SotSB magic-user's spells, so the
             // fight's Cast list came up empty)
-            if (s == 0 || s >= 0x80 || !(Sotsb ? SotsbCanCast((int)s, c, false, inFight) : CotabCanCast((int)s, c, inFight)))
+            if (s == 0 || s >= 0x80 || !(Pod ? PodCanCast((int)s, c, false, inFight) : Sotsb ? SotsbCanCast((int)s, c, false, inFight) : CotabCanCast((int)s, c, inFight)))
                 continue;
             int level = (sbyte)Table[s].Level;
             int at = rows.FindIndex(r => r.Id == s || level < (sbyte)Table[r.Id].Level);

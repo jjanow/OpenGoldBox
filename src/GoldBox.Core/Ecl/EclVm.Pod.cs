@@ -191,6 +191,7 @@ public sealed partial class EclVm
                 byte ahead = 255;
                 HostCall("DistanceAhead", [], () => Num(ahead), () => ahead = Host.PodDistanceAhead());
                 SetG(0x36, Math.Min(ahead, distance));
+                PodEncounterDrawFlags(sprite, picture); // PoD tpov_0055:046d's flags (EclVm.PodFightSetUp.cs)
                 HostCall("SetupMonster", [Num(sprite), Num(G(0x36)), Num(picture)], null,
                     () => Host.SetupMonster(sprite, G(0x36), picture));
                 return null;
@@ -200,12 +201,14 @@ public sealed partial class EclVm
                 if (G(0x36) != 0)
                 {
                     SetG(0x36, (byte)(G(0x36) - 1));
+                    PodEncounterDrawFlags(PodSetup.Sprite, PodSetup.Picture); // PoD tpov_0055:046d's flags
                     HostCall("Approach", [], null, Host.Approach);
                 }
                 return null;
             case EclOpcodes.Picture:
             {
                 byte v = PodByte(1); // tpov_0040:08e8 → :07db
+                Memory.PodView.LastPicture = GoldBox.Core.Explore.PodViewRedraw.Picture(Memory, PodPartyGone, Memory.PodView, v); // PoD tpov_0040:07db's flags
                 HostCall("Picture", [Num(v)], null, () => Host.Picture(v));
                 return null;
             }
@@ -443,6 +446,7 @@ public sealed partial class EclVm
                 PodShop();
                 return null;
             case EclOpcodes.ClearBox:
+                Memory.PodView.OutdoorPictureUp = false; // PoD tpov_0040:1b81: DS:880F := 0, then the 3D frame redrawn
                 HostCall("ClearBox", [], null, Host.ClearBox);
                 return null;
             case EclOpcodes.Dump:
@@ -480,6 +484,7 @@ public sealed partial class EclVm
     private void PodExit()
     {
         RestoreSelected();
+        Memory.PodView.PictureDropped(); // PoD tpov_0040:0000: DS:C56E (2) := 0, DS:C584 := 0
         _gosub.Clear();
         StopFlag = true;
         Host.TextHome();
@@ -543,9 +548,11 @@ public sealed partial class EclVm
         PodMonstersLoaded++;
         for (int k = 2; k <= count && PodMonstersLoaded < 63; k++)
         {
+            // PoD tpov_0040:05dd–:06a4: each node copied to the head of the copy's list, so a copy's items and effects
+            // are in the reverse order (as tpov_0055:1740's copies, s176 lane A3).
             var copy = new EclCharacter(rec.Record, rec.Record.Length);
-            copy.Items.AddRange(rec.Items.Select(i => (byte[])i.Clone()));
-            copy.Effects.AddRange(rec.Effects.Select(e => (byte[])e.Clone()));
+            copy.Items.AddRange(Enumerable.Reverse(rec.Items).Select(i => (byte[])i.Clone()));
+            copy.Effects.AddRange(Enumerable.Reverse(rec.Effects).Select(e => (byte[])e.Clone()));
             party.Members.Add(copy);
             PodMonsters.Add(copy);
             PodMonstersLoaded++;
@@ -636,6 +643,8 @@ public sealed partial class EclVm
     private void PodCombat()
     {
         string screen;
+        Memory.PodView.OutdoorPictureUp = false; // PoD tpov_0040:11fd: DS:880F := 0, DS:D91E := 1
+        Memory.PodView.FrameCopy = true;
         if (!PodMonstersPresent)
         {
             if (G(0x30) == 1)
@@ -652,7 +661,10 @@ public sealed partial class EclVm
                 screen = "treasure";
         }
         else
+        {
+            PodCombatFighters(); // PoD tpov_0040:1278 → tpov_0055:1740 (EclVm.PodFightSetUp.cs)
             screen = "fight";
+        }
         HostCall("Combat", [screen], null, () => Host.PodCombat(screen));
         if (screen == "fight" && Memory.Party is { } party)
         {
@@ -667,6 +679,7 @@ public sealed partial class EclVm
         if (Profile.AreaLoop.CombatEndGameModes is { } modes)
             Memory.GameMode = G(0x21) == 0 ? modes.ViewFlagClear : modes.ViewFlagSet;
         SetG(0x18, (byte)(G(0x18) & 1));
+        Memory.PodView.PictureDropped(); // PoD tpov_0040:11fd's end: DS:C56E (2) := 0, DS:C584 := 0
     }
 
     /// <summary>
@@ -704,14 +717,13 @@ public sealed partial class EclVm
     }
 
     /// <summary>
-    /// ROB <c>tpov_0040:1556</c>: money words × (100 − pct) / 100 and the item chance, lowered in place per item, for the
-    /// current character (v1 = 0) or every member.
+    /// ROB <c>tpov_0040:1556</c>: for the current character (v1 = 0) or every member, the money (<see cref="PodRob.Money"/>,
+    /// PoD <c>tpov_0055:1314</c>) and the items (<see cref="PodRob.Items"/>, PoD <c>tpov_0055:1399</c>, the chance from operand 3
+    /// for each member).
     /// </summary>
     private void PodRob()
     {
-        byte who = PodByte(1), pct = PodByte(2);
-        int chance = PodByte(3);
-        double factor = (100 - pct) / 100.0;
+        byte who = PodByte(1), pct = PodByte(2), chance = PodByte(3);
         if (Memory.Party is not { } party)
         {
             Diag("ROB with no party attached");
@@ -720,20 +732,23 @@ public sealed partial class EclVm
         var members = who == 0 ? (party.Current is { } c ? [c] : new List<EclCharacter>()) : party.Members.ToList();
         foreach (var m in members)
         {
-            for (int w = PodRecord.Money; w < PodRecord.Money + 6; w += 2)
-                m.SetWord(w, (ushort)(int)Math.Truncate(m.Word(w) * factor)); // Real → word: Trunc or Round [?]
-            foreach (var it in m.Items.ToList())
-            {
-                int value = it.Length > PodRecord.ItemValue + 1 ? it[PodRecord.ItemValue] | (it[PodRecord.ItemValue + 1] << 8) : 0;
-                if (value >= 256)
-                    chance = chance < 91 ? 0 : chance - 90;
-                else if (value > 24)
-                    chance = chance < 51 ? 0 : chance - 50;
-                int roll = PartyRules.Random(100) + 1; // tpov_00e2:1374 pushed (1, 100): one d100 [?] RNG mapping
-                if (roll <= chance)
-                    m.Items.Remove(it);
-            }
+            Ecl.PodRob.Money(m, pct);
+            Ecl.PodRob.Items(m, chance, () => PartyRules.Random(100) + 1, PodUnreadyOrClear); // d100 [?] RNG mapping
         }
+    }
+
+    /// <summary>
+    /// The unready <c>tpov_00aa:1845</c> that ROB runs on a readied item it takes (not ported here), on the member robbed (the host's item rules
+    /// attach it: hands, readied slots, the item handler <c>tpov_00aa:1675</c>). Unattached: the readied byte +0x34 is cleared.
+    /// </summary>
+    public Action<EclCharacter, byte[]>? PodUnready { get; set; }
+
+    private void PodUnreadyOrClear(EclCharacter m, byte[] item)
+    {
+        if (PodUnready is { } u)
+            u(m, item);
+        else
+            item[0x34] = 0;
     }
 
     /// <summary>CALL <c>tpov_0040:1e4a</c>: ids 1 (view refresh), 2 (one square forward), 3 (picture animation step).</summary>
@@ -763,6 +778,7 @@ public sealed partial class EclVm
                 return;
             }
             case 3:
+                GoldBox.Core.Explore.PodViewRedraw.AnimationStep(Memory.PodView); // PoD tpov_0040:1e4a CALL 3's frame counter
                 HostCall("Call", [JsonlTraceWriter.Hex(id)], null, () => Host.Call(id));
                 return;
             default:
@@ -773,8 +789,8 @@ public sealed partial class EclVm
     /// <summary>CALL 1 <c>tpov_0055:16b9</c>: event byte read again; a redraw when a pending flag is set; the flags cleared.</summary>
     private void PodViewRefresh()
     {
+        Memory.PodView.LastRefresh = GoldBox.Core.Explore.PodViewRedraw.Refresh(Memory, PodPartyGone, Memory.PodView); // PoD tpov_0055:16b9's flags
         HostCall("Call", ["0001"], null, () => Host.Call(1));
-        Memory.PodMoved = 0;
     }
 
     /// <summary>DAMAGE <c>tpov_0040:17bb</c> (pod-ecl.md section 3.1).</summary>
@@ -869,21 +885,27 @@ public sealed partial class EclVm
         party.SetCurrent(saved);
     }
 
-    /// <summary>ADDNPC <c>tpov_0040:1c1b</c>: NPC v1 joins and becomes current; record 0x147 := (v2 &gt;&gt; 1) | 0x80.</summary>
+    /// <summary>PoD's recalculations for ADDNPC's join and stat pass (<see cref="Game.PodNpcLoader.AddNpc"/>); null (no
+    /// tables): the NPC joins without them.</summary>
+    public Func<Game.PodRecalc?>? PodRecalcSource { get; set; }
+
+    /// <summary>ADDNPC <c>tpov_0040:1c1b</c> (PoD; <see cref="Game.PodNpcLoader.AddNpc"/>): with fewer than 8 members NPC
+    /// v1 is loaded by the host (<c>tpov_006e:1aa3</c>), joins (<c>tpov_006e:1ea6</c>) and becomes current, 0x147 |= 0x80,
+    /// 0x171 := v1; then 0x147 := (v2 &gt;&gt; 1) | 0x80 and the stat recalculation <c>tpov_00ec:0ebf</c>.</summary>
     private void PodAddNpc()
     {
         byte id = PodByte(1), morale = PodByte(2);
-        EclCharacter? npc = null;
-        HostCall("CreateNpc", [Num(id)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc(id));
-        if (npc is null)
-        {
-            HostCall("AddNpc", [Num(id), Num(morale)], null, () => Host.AddNpc(id, morale));
-            return;
-        }
         var party = Memory.Party ??= new EclParty();
-        party.Members.Add(npc);
-        party.SetCurrent(npc);
-        npc[CreatureField.Npc] = (byte)((morale >> 1) | 0x80);
+        bool loaded = false;
+        var npc = Game.PodNpcLoader.AddNpc(party, Memory.PodGlobals, id, morale, k =>
+        {
+            EclCharacter? n = null;
+            HostCall("CreateNpc", [Num(k)], () => n?.Name ?? "none", () => n = Host.CreateNpc(k));
+            loaded = true;
+            return n;
+        }, PodRecalcSource?.Invoke());
+        if (npc is null && loaded)
+            HostCall("AddNpc", [Num(id), Num(morale)], null, () => Host.AddNpc(id, morale));
     }
 
     /// <summary>

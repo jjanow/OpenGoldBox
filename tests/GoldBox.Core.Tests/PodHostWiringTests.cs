@@ -1,0 +1,353 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
+using GoldBox.Core.Sound;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Module.Pod;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// The PoD host's wiring of the lanes' Core ports (s176, docs/re/pod-explore.md "Host wiring"): the camp hook
+/// (<see cref="PodHostScreens.Camp"/>: lane G's camp menu PoD tpov_006b:2829, Alter :172b, speed :15fa, difficulty :156e,
+/// the rest for preparation :07c0 with the rest-time menu tpov_00b2:05f1 and the rest loop :0b81), the clock tpov_00b2:02e7
+/// on one camp state from CLOCK, and DS:9CFE; the game's effect engine (PoD's handlers, PoD's rolls).
+/// </summary>
+public class PodHostWiringTests
+{
+    private static PodGameTests.QueuePlayer Player(params ushort[] answers)
+    {
+        var p = new PodGameTests.QueuePlayer();
+        foreach (var a in answers)
+            p.Answers.Enqueue(a);
+        return p;
+    }
+
+    /// <summary>The clock in minutes (counters 1..6 of global bytes 4..10).</summary>
+    private static long Minutes(EclMemory m)
+    {
+        long t = 0, f = 1;
+        for (int i = 1; i < 7; i++)
+        {
+            t += m.PodGlobals[PodClock.FirstGlobal + i] * f;
+            f *= PodClock.Limits[i];
+        }
+        return t;
+    }
+
+    [PodFact]
+    public void Camp_alter_sets_the_speed_and_the_difficulty_and_leaves_the_mode()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        var m = g.Memory;
+        byte speed = (byte)Math.Min(m.PodGlobals[PodGameSpeed.SpeedGlobal], (byte)8);
+        m.PodGlobals[PodGameSpeed.SpeedGlobal] = speed;
+        byte mode = m.GameMode;
+        // camp ALTER (4); Alter SPEED (2); speed SLOWER then EXIT; Alter DIFFICULTY (4) CHAMPION (4); Alter EXIT; camp EXIT
+        ushort slower = (ushort)(speed > 0 ? 1 : 0);
+        foreach (var a in new ushort[] { 4, 2, slower, 2, 4, 4, 5, 6 })
+            player.Answers.Enqueue(a);
+        Assert.False(PodHostScreens.Camp(g));
+        Assert.Equal(speed + 1, m.PodGlobals[PodGameSpeed.SpeedGlobal]);
+        Assert.Equal(5, m.PodGlobals[PodDifficulty.DifficultyGlobal]);
+        Assert.Equal(mode, m.GameMode);
+        Assert.Contains("menu Save/View/Magic/Rest/Alter/Fix/Exit", player.Log); // PodCamp.Menu, DS:32A5 (lane W2)
+        Assert.Empty(player.Answers);
+    }
+
+    [PodFact]
+    public void Camp_rest_runs_the_rest_time_menu_and_the_clock_on_the_camp_state()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        var m = g.Memory;
+        m.PodGlobals[PodClock.SafeTicksGlobal] = 0; // no interruption roll
+        var magic = new PodCampMagic(_ => 0, g.SpellLevel);
+        int prep = m.Party!.Members.Max(magic.PrepMinutes);
+        long before = Minutes(m);
+        // camp REST (3); rest-time menu HOURS (2), ADD (4), REST (0); camp EXIT (6)
+        foreach (var a in new ushort[] { 3, 2, 4, 0, 6 })
+            player.Answers.Enqueue(a);
+        Assert.False(PodHostScreens.Camp(g));
+        long rested = (prep + 60 + 4) / 5 * 5;
+        Assert.Equal(before + rested, Minutes(m));
+        Assert.False(g.Camp.RestTimeLeft);
+        Assert.Same(g.Camp, m.PodCamp);
+        Assert.Contains(player.Log, l => l.StartsWith("menu Rest/", StringComparison.Ordinal) || l.StartsWith("menu REST/", StringComparison.Ordinal));
+    }
+
+    [PodFact]
+    public void Clock_carries_a_year_into_ds_9cfe_and_ages_the_party()
+    {
+        var g = PodGameTests.ShippedA(Player());
+        var m = g.Memory;
+        var ages = m.Party!.Members.Select(c => c.Word(GameClock.AgeOffset)).ToList();
+        m.PodGlobals[PodClock.FirstGlobal + 6] = 99;
+        Assert.False(g.YearCarried);
+        g.Vm.Host.AdvanceClock(1, 6); // CLOCK 1 year (PoD tpov_0040:1b23 → tpov_00b2:02e7)
+        Assert.True(g.YearCarried);
+        Assert.True(m.PodYearCarried);
+        Assert.Equal(ages.Select(a => (ushort)(a + 1)), m.Party.Members.Select(c => c.Word(GameClock.AgeOffset)));
+    }
+
+    [PodFact]
+    public void The_game_runs_pods_effect_handlers_with_pods_rolls()
+    {
+        var g = PodGameTests.ShippedA(Player());
+        Assert.True(g.Effects.PodRolls);
+        Assert.Same(g.EffectUnit, g.Effects.PodEngine);
+        Assert.NotNull(g.Kit);
+        Assert.NotNull(g.EffectUnit.SpellTable);
+        // An effect's end goes through the removal tpov_00e2:0104: the record leaves the list.
+        var c = m(g).Party!.Members[0];
+        var rec = new byte[] { 0x01, 5, 0, 0, 0, 0, 0, 0, 0 };
+        c.Effects.Add(rec);
+        g.ExpireEffect(c, rec);
+        Assert.DoesNotContain(rec, c.Effects);
+        static EclMemory m(PodGame g) => g.Memory;
+    }
+    private sealed class SoundLog : IPodSoundOutput
+    {
+        public List<string> Calls { get; } = [];
+        public void LoadSong(int block) => Calls.Add($"load {block}");
+        public void MusicCall(int function) => Calls.Add($"call {function}");
+        public bool DigPakPresent => true;
+        public void PlaySample(int block) => Calls.Add($"sample {block}");
+    }
+
+    /// <summary>SOUND (PoD tpov_0040:24cd) and the step's word DS:3DFE (PoD tpov_0068:00ab) on lane K's unit
+    /// (root:5a31 / root:5a00): a song loads and starts; a step plays effect 10 = ZOUNDS block 9, stopping the song.</summary>
+    [PodFact]
+    public void Sound_hook_plays_songs_and_the_step_effect_on_the_sound_unit()
+    {
+        var player = Player(1); // No to the tour
+        var g = PodGameTests.ShippedA(player);
+        var log = new SoundLog();
+        var unit = new PodSoundUnit(log) { Mode = 3 };
+        PodHostScreens.AttachSound(g.Hooks, unit);
+        g.Hooks.Sound!(true, 2);
+        Assert.Equal(["load 2", "call 1"], log.Calls);
+        g.Begin();
+        log.Calls.Clear();
+        for (int turn = 0; turn < 4 && g.Loop.LastStep != PodStepKind.Moved3D; turn++)
+        {
+            g.Loop.Execute(PodCommand.Forward);
+            if (g.Loop.LastStep != PodStepKind.Moved3D)
+                g.Loop.Execute(PodCommand.TurnRight);
+        }
+        Assert.Equal(PodStepKind.Moved3D, g.Loop.LastStep);
+        Assert.Contains("sample 9", log.Calls);
+        Assert.Equal(0, unit.MusicState); // any effect stops the song (root:5a00)
+        unit.ToggleSound();
+        Assert.Equal(5, unit.Mode);
+        PodHostScreens.TitleMusic(unit); // refused in mode 5
+        Assert.DoesNotContain("load 1", log.Calls);
+    }
+    /// <summary>SHOP's stock hook answers set 3 from GAME.EXE's tables (PoD tpov_0040:251f, lane H: 11 ids).</summary>
+    [PodFact]
+    public void Shop_stock_hook_reads_the_programs_sets()
+    {
+        var g = PodGameTests.ShippedA(Player());
+        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!), null);
+        Assert.Equal(11, g.Hooks.ShopStock!(g, 3).Count);
+        Assert.Equal((Action<PodGame, byte>)PodHostScreens.Shop, g.Hooks.Shop);
+    }
+
+    /// <summary>Buy on the shop screen (lane H's PoD tpov_0052:0484 / :035e): the item copied, the price paid in
+    /// platinum, and the carried weight 0x1E1 left as the copy step's recount had it (no recount after paying).</summary>
+    [PodFact]
+    public void Shop_buy_pays_and_does_not_recount_after_payment()
+    {
+        var player = Player(0, 0, 6); // BUY, the first row, EXIT
+        var g = PodGameTests.ShippedA(player);
+        var who = g.Memory.Party!.Current!;
+        var item = (byte[])who.Items[0].Clone();
+        item[0x39] = 0; // not counted: no join
+        g.Vm.PodTreasureItems.Add(item);
+        g.Memory.PodGlobals[PodHostScreens.PriceClassGlobal] = 16;
+        ushort price = PodShop.Price(item, 16);
+        who.SetWord(PodShop.Platinum, (ushort)(price + 500));
+        int count = who.Items.Count;
+        PodHostScreens.Shop(g, 3);
+        Assert.Equal(count + 1, who.Items.Count);
+        Assert.Equal(500, who.Word(PodShop.Platinum));
+        ushort weight = who.Word(PodShop.CarriedWeight);
+        // the same member recounted with the platinum it had before paying gives the weight kept
+        var before = new EclCharacter([.. who.Record], who.Record.Length);
+        before.Items.AddRange(who.Items);
+        before.SetWord(PodShop.Platinum, (ushort)(price + 500));
+        PodShop.Recount(before);
+        Assert.Equal(before.Word(PodShop.CarriedWeight), weight);
+    }
+
+    /// <summary>The vault (COMBAT with global byte 0x30, lane H's deposits of PoD tpov_0046:000e): an item deposited and
+    /// tmpVault.dat written with it.</summary>
+    [PodFact]
+    public void Vault_deposits_an_item_and_writes_the_temp_file()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        var files = new Dictionary<string, byte[]>();
+        var who = g.Memory.Party!.Current!;
+        int at = who.Items.FindIndex(it => it[0x34] == 0 && !PodScrolls.Readable(it)); // not readied: may be let go
+        var first = who.Items[at];
+        foreach (var a in new ushort[] { 4, (ushort)at, 5 }) // ITEMS, that item, EXIT
+            player.Answers.Enqueue(a);
+        int count = who.Items.Count;
+        PodHostScreens.AttachTown(g.Hooks, null, new PodVaultFiles(n => files.GetValueOrDefault(n), (n, b) => files[n] = b));
+        g.Hooks.Vault!(g);
+        Assert.Equal(count - 1, who.Items.Count);
+        var (_, items, _) = PodVault.Read(files[PodVault.TempFileName]);
+        Assert.Single(items);
+        Assert.Equal(first.AsSpan(0x2E).ToArray(), items[0].AsSpan(0x2E).ToArray());
+        Assert.Empty(g.Vm.PodTreasureItems);
+    }
+    private sealed class OutOfAnswers : Exception;
+
+    /// <summary>Answers menus from a list and stops the game (an exception) when the list runs out.</summary>
+    private sealed class ScriptPlayer(params ushort[] answers) : IPodPlayer
+    {
+        private readonly Queue<ushort> _answers = new(answers);
+        public List<string> Menus { get; } = [];
+        public List<string> Refusals { get; } = [];
+        public void Print(string text, bool clearFirst) { }
+        public void PrintReturn() { }
+        public void ClearText() { }
+        public void Pause(int milliseconds) { }
+        public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
+        {
+            Menus.Add(string.Join("/", items));
+            return _answers.Count > 0 ? _answers.Dequeue() : throw new OutOfAnswers();
+        }
+        public int InputNumber() => 0;
+        public string InputString() => "";
+        public void WaitKey() { }
+        public int? PickMember(string prompt) => 0;
+        public void Refused(string what) => Refusals.Add(what);
+    }
+
+    /// <summary>
+    /// The bowyer end to end (DOSBox-X save shop, trace shop_buy: map 17, event 47, 0x3C set 3): Up onto the door, Yes,
+    /// the shop lists set 3's eleven items from ITEM0's templates, Buy takes the first.
+    /// </summary>
+    [PodFact]
+    public void Shop_save_lists_set_3_and_buys()
+    {
+        var pty = Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "shop", "SAVGAMA.PTY"));
+        if (pty is null)
+            return;
+        var player = new ScriptPlayer(0, 0, 0); // Yes, BUY, the first row; then out of answers
+        var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
+        g.LoadOriginal(File.ReadAllBytes(pty), n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
+        PodHostScreens.Attach(g.Hooks);
+        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!), null);
+        g.Begin();
+        var who = g.Memory.Party!.Current!;
+        int items = who.Items.Count;
+        Assert.Throws<OutOfAnswers>(() => g.Loop.Execute(PodCommand.Forward));
+        var list = player.Menus.Single(m => m.EndsWith("/EXIT", StringComparison.Ordinal) && !m.StartsWith("BUY", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(12, list.Split('/').Length); // 11 rows and EXIT
+        Assert.Equal(items + 1, who.Items.Count);
+    }
+
+    private static string? Fixture(string rel)
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", rel);
+            if (File.Exists(p))
+                return p;
+        }
+        return null;
+    }
+    /// <summary>
+    /// The fight hook (COMBAT, PoD tpov_005f:010e) on lanes C / D's kit: a made-up monster (a copy of a member, hostile)
+    /// on the list is placed by the PoD start (FightPlacement.StartPod); the rounds wait for lane C2; the fight's effect engine is PoD's (handlers tpov_007c, rolls tpov_00e2:12c9).
+    /// Without monsters the screen is refused (LOADMON's loader tpov_0055:0367 is not ported).
+    /// </summary>
+    [PodFact]
+    public void Fight_hook_runs_the_kit_with_pods_effects()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        PodHostScreens.Attach(g.Hooks);
+        g.Hooks.Fight!(g);
+        Assert.Contains("refused FIGHT", player.Log);
+        var party = g.Memory.Party!;
+        var src = party.Members[0];
+        var monster = new EclCharacter([.. src.Record], src.Record.Length) { Name = "M" };
+        monster[CreatureField.Hostile] = 1;
+        party.Members.Add(monster);
+        g.Vm.PodMonsters.Add(monster);
+        var recalcs = new List<EclCharacter>();
+        PodHostScreens.StatRecalc = recalcs.Add; // stand-in for tpov_00ec:0ebf (lane R)
+        try
+        {
+            g.Hooks.Fight!(g);
+        }
+        finally
+        {
+            PodHostScreens.StatRecalc = null;
+        }
+        Assert.Contains(monster, recalcs);
+        Assert.Contains("refused COMBAT ROUNDS", player.Log); // the round start tpov_00a1:0000 is lane C2's
+        var fight = Assert.IsType<Fight>(PodHostScreens.LastFight);
+        var fx = Assert.IsType<EffectHandlers>(fight.Effects);
+        Assert.True(fx.PodRolls);
+        Assert.NotNull(fx.PodEngine);
+    }
+    /// <summary>Lane G2's camp Magic menu (PoD tpov_006b:10ac) and Alter's Order (PoD tpov_006b:1445) from the camp hook:
+    /// the Magic words offered and left; Order moves the current member up one place.</summary>
+    [PodFact]
+    public void Camp_magic_and_order_run_lane_g2s_menus()
+    {
+        // camp MAGIC (2), magic: the last word (EXIT); camp ALTER (4), Alter ORDER (0), Order SELECT (0), UP (0), DONE (2),
+        // Order EXIT (2), Alter EXIT (5), camp EXIT (6)
+        var player = Player(2, 99, 4, 0, 0, 0, 2, 2, 5, 6);
+        var g = PodGameTests.ShippedA(player);
+        var party = g.Memory.Party!;
+        party.CurrentIndex = 1;
+        var second = party.Members[1];
+        Assert.False(PodHostScreens.Camp(g));
+        Assert.Contains(player.Log, l => l.StartsWith("menu CAST/", StringComparison.Ordinal));
+        Assert.Same(second, party.Members[0]);
+        Assert.Empty(player.Answers);
+    }
+    /// <summary>With the game folder's recalculations (lane R's PodRecalc: PoD tpov_00ec:0ebf) the fight hook starts the
+    /// fight with no stand-in.</summary>
+    [PodFact]
+    public void Fight_starts_with_pods_recalculation()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        Assert.NotNull(g.Recalc);
+        PodHostScreens.Attach(g.Hooks);
+        var party = g.Memory.Party!;
+        var src = party.Members[0];
+        var monster = new EclCharacter([.. src.Record], src.Record.Length) { Name = "M" };
+        monster[CreatureField.Hostile] = 1;
+        party.Members.Add(monster);
+        g.Vm.PodMonsters.Add(monster);
+        g.Hooks.Fight!(g);
+        Assert.DoesNotContain("refused FIGHT", player.Log);
+        Assert.NotNull(PodHostScreens.LastFight);
+        // The rounds stay refused: PoD's handlers need the combat record view (PodEffects.CombatOf, PoD's 0x39-byte
+        // record written back to the fight's), which no lane has built yet.
+        Assert.Contains("refused COMBAT ROUNDS", player.Log);
+    }
+    /// <summary>TREASURE / SHOP's id 255: the random scroll PoD tpov_0055:1abe (lane H2's PodTreasureMaker) through the
+    /// host's template; other ids from ITEM0's block 1.</summary>
+    [PodFact]
+    public void Item_templates_come_from_item0_and_255_is_a_random_scroll()
+    {
+        var g = PodGameTests.ShippedA(Player());
+        var t = g.Vm.Host.PodItemTemplate(255)!;
+        Assert.Equal(17, t.Length);
+        Assert.Equal(0x27, t[0]);
+        Assert.Equal(17, g.Vm.Host.PodItemTemplate(1)!.Length);
+        Assert.Null(g.Vm.Host.PodItemTemplate(0));
+    }
+}

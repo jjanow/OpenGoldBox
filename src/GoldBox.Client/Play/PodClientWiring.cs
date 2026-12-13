@@ -1,0 +1,75 @@
+using GoldBox.Data.Module;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Client.Play;
+
+/// <summary>
+/// Attaches the PoD host's screens (<see cref="PodHostScreens"/>), the Client's parts (the VGA view, the sound output,
+/// the save) to a <see cref="PodClient"/> before its game starts (docs/re/pod-explore.md "Host wiring", s176). A hook a
+/// lane already set stays.
+/// </summary>
+public static class PodClientWiring
+{
+    /// <summary>The view drawn now (null: the module has no view tables), for the smoke checks.</summary>
+    public static PodClientView? View { get; private set; }
+
+    /// <summary>PoD's sound unit (DS:92A8 and the song state) on the Client's output; Ctrl-S toggles it.</summary>
+    public static GoldBox.Core.Sound.PodSoundUnit? Sound { get; private set; }
+
+    /// <summary>The vault files of PoD's saves live beside them (<c>saves/pod/VAULTx.DAT</c>, <c>tmpVault.dat</c>).</summary>
+    public static string VaultPath(string savesRoot, string name) =>
+        Path.Combine(ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot), name);
+
+    /// <summary>The Client's palette (the full-screen pictures load their DAC into it).</summary>
+    public static ScreenPalette? Palette { get; private set; }
+
+    public static void Attach(PodClient client, ScreenPalette? palette, string? savesRoot = null, char slot = 'A',
+        Audio.ClientAudio? audio = null, string? gameDir = null)
+    {
+        Palette = palette;
+        Sound = new PodClientSound(audio, client.ModuleDirectory).Unit();
+        PodHostScreens.AttachSound(client.Hooks, Sound);
+        Action<PodGame>? save = savesRoot is null ? null : g =>
+        {
+            var path = PodClient.WriteSave(g, slot, savesRoot);
+            Console.Error.WriteLine($"PoD save {slot}: {path}");
+        };
+        PodHostScreens.Attach(client.Hooks, save);
+        // SHOP's stock tables live in GAME.EXE (not in the module yet): known when the game folder is PoD's.
+        var program = gameDir is not null && Directory.Exists(gameDir) ? PodProgram.Open(gameDir) : null;
+        client.Recalc ??= program is not null ? PodProgram.RecalcFor(gameDir!) : null;
+        PodVaultFiles? vault = savesRoot is null ? null : new(
+            name => File.Exists(VaultPath(savesRoot, name)) ? File.ReadAllBytes(VaultPath(savesRoot, name)) : null,
+            (name, bytes) =>
+            {
+                Directory.CreateDirectory(ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot));
+                File.WriteAllBytes(VaultPath(savesRoot, name), bytes);
+            });
+        PodHostScreens.AttachTown(client.Hooks, program, vault);
+        // The start menu and the end game (lane W2): the roster (.pc) beside the saves, the Client's slot for Load / Save,
+        // slot Z (engine save "z") for PROGRAM 1's restart. SotSB's characters (Add > Secret) are not looked for [?].
+        if (savesRoot is not null)
+        {
+            var podSaves = ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot);
+            var files = new PodStartFiles(new PodRosterFolder(podSaves, null),
+                Load: g =>
+                {
+                    if (client.SavePath(slot.ToString(), savesRoot) is { } path)
+                        g.LoadSave(path);
+                    else
+                        g.Player.Refused("NO SAVE " + slot);
+                },
+                Save: save);
+            client.Flow ??= g => new PodGameFlow(g, files, program)
+            {
+                SaveSlotZ = game => PodClient.WriteSave(game, 'Z', savesRoot),
+                EraseSlotZ = path => File.Delete(path),
+            };
+        }
+        if (client.Content is GameModule module)
+        {
+            View = PodClientView.Open(module, palette);
+            Screens.PodExploreScreen.ViewDrawer = View is { } v ? v.Draw : null;
+        }
+    }
+}

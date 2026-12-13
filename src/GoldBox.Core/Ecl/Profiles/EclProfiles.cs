@@ -424,6 +424,7 @@ public static class EclProfiles
             EntryGameModes = (4, 3),             // DS:880C := 4, then 3 while $0022 = 0 (steps 1, 3)
             CombatEndGameModes = (3, 4),         // COMBAT tpov_0040:11fd: DS:880C := 3 while $0022 = 0, else 4
             StepFromCells = (0x0017, 0x0018),    // step 8: global bytes 0x16 / 0x17 := DS:A9F3 / A9F4 before the step tpov_0068:0664
+            CommandReadWritesScriptId = true,    // step 8: after the command loop, global byte 0x15 := DS:C580 while no NEWECL ran (PoD tpov_0040:2a30)
             InitKeepsLoadingFlag = true,         // DS:8811 is cleared by the area loop after its first pass (tpov_0040:2b43)
             ClockFirstCell = null,               // the seven byte counters $0005–$000B: GameClock's word cells do not fit; CLOCK goes to the host (not ported)
         },

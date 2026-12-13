@@ -12,9 +12,10 @@ public sealed partial class Fight
 {
     /// <summary><c>tpov_00c9:1638</c>(defender, attacker): Curse's <c>tpov_008d:194d</c> (<see cref="NoteAttackDirection"/>)
     /// with SotSB's direction <c>tpov_0151:38c8</c>: +0x0F + 1, the angle from the defender's facing to the attacker
-    /// folded to 0–4 added to +0x12 (mod 8).</summary>
+    /// folded to 0–4 added to +0x12 (mod 8). PoD tpov_00a1:182a is this same code (pod_attack_oracle.py note, 400 cases).</summary>
     private void NoteAttackDirectionSotsb(EclCharacter attacker, EclCharacter defender)
     {
+        if (Pod) { NoteAttackPod(Record(defender), PodDirection(defender, attacker)); return; } // PoD tpov_00a1:182a
         var d = Record(defender);
         d[CombatRecord.FlankCount]++;
         int angle = (SotsbDirection(defender, attacker) - d[CombatRecord.Facing] + 8) % 8;
@@ -47,6 +48,8 @@ public sealed partial class Fight
     /// </summary>
     private FightRules.AttackOutcome MakeAttackSotsb(EclCharacter attacker, EclCharacter defender, bool fromBehind, byte[]? ammo)
     {
+        if (Pod)
+            return MakeAttackPod(attacker, defender, fromBehind, ammo); // PoD tpov_00a1:18b9 (Fight.PodAttack.cs)
         var dRec = Record(defender);
         var aRec = Record(attacker);
         State.RoundLimit = (byte)(State.RoundCounter + CotabIdleRounds);
@@ -251,6 +254,11 @@ public sealed partial class Fight
     /// </summary>
     internal void WeaponDamageSotsb(EclCharacter attacker, EclCharacter defender, int phase)
     {
+        if (Pod)
+        {
+            WeaponDamagePodInFight(attacker, defender, phase); // PoD tpov_00a1:019c (Fight.PodAttack.cs)
+            return;
+        }
         State.DamageDice = attacker[FightRules.DamageDice + phase];
         byte roll = FightRules.Dice(Random, attacker[FightRules.DamageDice + phase], attacker[FightRules.DamageSides + phase]);
         State.PendingDamage = (byte)(attacker[FightRules.DamageBonus + phase] + roll);

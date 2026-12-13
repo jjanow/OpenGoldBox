@@ -225,6 +225,14 @@ v1.1 and v1.2, 1245/1245 of v1.3, 824/824 of CotAB decode exactly.
 ### 4b. Dungeon Craft (UAF)
 - **URLs:** https://github.com/grannypron/uaf (current; SourceForge https://sourceforge.net/projects/uaf/ points
   there), older export https://github.com/GaidamakUA/DungeonCraft (2019).
+- **DungeonCraft-Revived (the one to work with for step 14; user, s176):** https://github.com/bonebrah/DungeonCraft-Revived
+  (GPL-2.0, C++; last push 2026-12-11). An independent continuation of Dungeon Craft from upstream revision
+  `4a4f3a29ba1e80f8548e4268d35592d4e23e5bda` of grannypron/uaf: the native Win32 editor kept, a new **SDL3 standalone
+  player**, x86 Windows builds with LLVM-MinGW (`docs/BUILD.md`), Distribution 1.0.0 (RC3) with an editor + original-game
+  starter + demo module *The Hollow Crypt* (Classic and Expanded layouts) and a player-only zip; docs on authoring
+  (`docs/AUTHORING.md`), what an exported game contains (`docs/DISTRIBUTION.md`) and a licensing audit with an SBOM.
+  Read its exported-game layout and the SDL3 player's loading code first when the DC importer starts; reference only,
+  nothing copied (GPL), as below.
 - **License:** GPL-2.0 LICENSE; most file headers "version 2 or any later version" (GPL-2.0-or-later).
 - **Activity:** latest release v5.30, 2023-01-26; last push 2026-01-24 (README). Slow but maintained.
 - **Tech:** C++, Windows only (MFC, DirectX 8, Visual Studio).

@@ -98,6 +98,7 @@ public static partial class ArenaBuilder
         return WallKind(map, partyY, x, y, dir) | WallKind(map, partyY, x + CombatTables.DirDx[dir], y + CombatTables.DirDy[dir], opp);
     }
 
+    // One side: also PoD tpov_0065:008d (WallBetween is PoD tpov_0065:010f; PodFightStartProgramTests).
     private static int WallKind(AreaMap map, int partyY, int x, int y, int dir)
     {
         x = (sbyte)(byte)x;
@@ -166,12 +167,15 @@ public static partial class ArenaBuilder
     /// <summary>0xC9E0. "open" = no wall west of the square to the north and none north of the square to the west.
     /// Values stay unset (heap or stack residue) for wall kinds the switches don't name; settled by rule (b): WallBetween
     /// only gives 0, 1, 3, so no named case is missing.</summary>
-    private static void CornerNorthWest(AreaMap map, int partyY, int cx, int cy, int wallN, int wallW, Action<int, int, int> plot)
+    /// <remarks><paramref name="pod"/>: PoD's <c>tpov_0065:02a5</c>, which differs in one case: no north wall and a
+    /// door face west gives 0 when open (PoR: 13 always).</remarks>
+    internal static void CornerNorthWest(AreaMap map, int partyY, int cx, int cy, int wallN, int wallW, Action<int, int, int> plot,
+        bool pod = false)
     {
         bool open = WallBetween(map, partyY, cx, cy - 1, Facing.West) == 0 && WallBetween(map, partyY, cx - 1, cy, Facing.North) == 0;
         int topLeft = 0, topRight = 0, bottomLeft = 0, bottomRight = 0;
         if (wallN == 0)
-            topLeft = wallW switch { 0 => 22, 3 => 13, 1 => open ? 0 : 13, _ => topLeft };
+            topLeft = wallW switch { 0 => 22, 3 => pod && open ? 0 : 13, 1 => open ? 0 : 13, _ => topLeft };
         else if (wallN is 3 or 1)
             topLeft = wallW == 0 ? (open ? 15 : 5) : (open ? 18 : 2);
         topRight = wallN switch { 0 => 22, 3 => 17, 1 => 5, _ => topRight };
@@ -194,9 +198,10 @@ public static partial class ArenaBuilder
 
     /// <summary>0xCBE6. kN = the east wall of the square to the north, kE = the north wall of the square to the east.
     /// <paramref name="cotab"/>: Curse's <c>tpov_005d:06f6</c>, which differs in one case: no north wall, kN solid, no
-    /// east wall and kE open gives 7 (PoR: 3).</summary>
-    private static void CornerNorthEast(AreaMap map, int partyY, int cx, int cy, int wallN, int wallE, Action<int, int, int> plot,
-        bool cotab = false)
+    /// east wall and kE open gives 7 (PoR: 3). <paramref name="pod"/>: PoD's <c>tpov_0065:047b</c>, Curse's with one more:
+    /// no north wall, kN a door face, no east wall and kE open gives 7 (Curse: 1).</summary>
+    internal static void CornerNorthEast(AreaMap map, int partyY, int cx, int cy, int wallN, int wallE, Action<int, int, int> plot,
+        bool cotab = false, bool pod = false)
     {
         int kN = WallBetween(map, partyY, cx, cy - 1, Facing.East);
         int kE = WallBetween(map, partyY, cx + 1, cy, Facing.North);
@@ -207,7 +212,7 @@ public static partial class ArenaBuilder
             topRight = kN switch
             {
                 0 => 22,
-                3 => wallE == 0 && kE != 0 ? 24 : 1,
+                3 => wallE == 0 && kE != 0 ? 24 : pod && wallE == 0 ? 7 : 1,
                 1 => wallE == 0 && kE != 0 ? 11 : cotab && wallE == 0 ? 7 : 3,
                 _ => topRight,
             };

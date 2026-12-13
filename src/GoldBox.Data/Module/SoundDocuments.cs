@@ -208,6 +208,10 @@ public sealed record SotsbAmigaSoundDocument
 {
     public const string RelativePath = "audio/amiga/sotsb-sound.json";
     public const string DriverSotsb10 = "amiga-sotsb-1.0";
+    /// <summary>PoD Amiga v1.0's sound in the same shape (<c>audio/amiga/pod-sound.json</c>, sound.md section 12): the
+    /// same players, eight tracks.</summary>
+    public const string DriverPod10 = "amiga-pod-1.0";
+    public const string PodRelativePath = "audio/amiga/pod-sound.json";
 
     /// <summary>The player the engine runs (<c>amiga-sotsb-1.0</c>: <see cref="SotsbAmigaSound"/>).</summary>
     public required string Driver { get; init; }
@@ -258,7 +262,7 @@ public sealed record SotsbAmigaSoundDocument
 
     public (CotabAmigaSoundImage Samples, SotsbMxImage Music) ToImages()
     {
-        if (Driver != DriverSotsb10)
+        if (Driver != DriverSotsb10 && Driver != DriverPod10)
             throw new FormatException($"{RelativePath}: unknown sound driver '{Driver}'");
         var music = new SotsbMxImage(Tempo, Flags, Tracks,
             [.. Instruments.Select(i => new SotsbMxInstrument(i.Slot, (short)i.Fine, (ushort)i.Level,

@@ -52,7 +52,7 @@ after reading each: `.sav` (`:156c`), `.thg` (`:18a7`) and `.efx` (`:1a30`).
 
 - A room check first: 0x1FE + 63 per item (list head 0x1A7, next at item +0x2A) + 9 per effect (list head 0x143, next
   at effect +5) against the free space of the save drive (`:0b33`–`:0bfd`); "Put save disk in" otherwise.
-- With an empty stem the name comes from the character's name (`:0c3a`–`:0c8e`; the roster save, not the saved game).
+- With an empty stem the name comes from the character's name (`:0c3a`–`:0c8e`; the roster save, not the saved game), and the record file is `.pc` (CS:0A8F), not `.sav` (s176, `pod-characters.md` section 1).
 - `stem.sav`: 0x1FE bytes, the record as in memory (stale list pointers included).
 - `stem.thg`: erased (`:0ef0`), then, only when 0x1A7 is not nil, every item's 0x3F bytes in list order. No containers
   (SotSB's 0x49 bundles have no counterpart here).
@@ -105,4 +105,4 @@ The engine save keeps the slot's vault in `pod.vault` (null when the file is abs
 - DS:A9F7 (position byte 5) and DS:A9FA (the wall-set argument): meanings.
 - The loader with a missing `.sav` (`:11f3`).
 - The vault reader with a missing file (the treasure's state then); the value weights 2 / 250 / 2,200.
-- The Silver Blades import path of `:10ba` (439 → 510), as in `pod-ecl.md`.
+- (Closed s176: the Silver Blades import path of `:10ba`, DS:AE83 = 0: `pod-characters.md` section 2.)

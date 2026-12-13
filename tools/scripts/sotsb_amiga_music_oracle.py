@@ -55,6 +55,11 @@ CHECKS = [
 ]
 # Absolute data the player reads (h1 offsets): SysBase, DOSBase, GfxBase copies.
 SYSBASE, DOSBASE, GFXBASE = 0x652BC - 0x5C390, 0x652AC - 0x5C390, 0x5F800 - 0x5C390
+# The entry points, the player's code range (hunk 0), h1's linear address, the instruments' first blocks ($60764) and
+# the track count ($606D6) as linear addresses: SotSB's. tools/scripts/pod_amiga_music_oracle.py sets PoD's.
+INIT, LOAD, SELECT, START, TICK = 0x4AC0A, 0x4C094, 0x4B950, 0x4B852, 0x4B3AE
+PLAYER = (0x4A202, 0x4C38E)
+H1, SLOTS, COUNT = 0x5C390, 0x60764, 0x606D6
 
 
 def base(i):
@@ -249,6 +254,9 @@ class Amiga:
         for i, (b, n) in enumerate(self.samples):
             if b <= a < b + n + 1:
                 return 'i%d+%x' % (i, a - b)
+        for (i, k), (b, n) in self.later.items():  # an instrument's later block (an octave lower, PoD)
+            if b <= a < b + n + 1:
+                return 'i%db%d+%x' % (i, k, a - b)
         return 'x%x' % a
 
     def begin_io(self):
@@ -292,28 +300,34 @@ class Amiga:
         return self.r(UC_M68K_REG_D0)
 
     def start_up(self):
-        if self.call(0x4AC0A) != 0:
+        if self.call(INIT) != 0:
             raise SystemExit('init failed')
         self.fpos = 0
-        if self.call(0x4C094, (0, 0, 1)) != 1:
+        if self.call(LOAD, (0, 0, 1)) != 1:
             raise SystemExit('SECRET.MX did not load')
         # the instruments' first sample blocks (h0:4BF2C: +4 the data, +8 / +C the two lengths), by slot $60764[i]
         self.samples = []
+        self.later = {}
         for i in range(64):
-            s = self.L(base(1) + 0x60764 - 0x5C390 + 4 * i)
+            s = self.L(base(1) + SLOTS - H1 + 4 * i)
             self.samples.append((self.L(s + 4), self.L(s + 8) + self.L(s + 0xC)) if s else (0, -1))
+            k = 1  # the block records' next pointers (+0): the later blocks
+            while s and self.L(s) and k < 16:
+                s = self.L(s)
+                self.later[(i, k)] = (self.L(s + 4), self.L(s + 8) + self.L(s + 0xC))
+                k += 1
 
     def play(self, track):
         self.line = []
-        if self.call(0x4B950, (track,)) != 1:
+        if self.call(SELECT, (track,)) != 1:
             raise SystemExit('no track %d' % track)
-        if self.call(0x4B852, (0,)) != 1:
+        if self.call(START, (0,)) != 1:
             raise SystemExit('start failed')
         return ' '.join(self.line)
 
     def tick(self):
         self.line = []
-        self.call(0x4B3AE)
+        self.call(TICK)
         return ' '.join(self.line)
 
 
@@ -321,7 +335,7 @@ def run(program, mx, ticks):
     res = {'block': BLOCK, 'ticks': ticks, 'tracks': {}}
     a = Amiga(program, mx)
     a.start_up()
-    count = (a.W(base(1) + 0x606D6 - 0x5C390))
+    count = a.W(base(1) + COUNT - H1)
     for n in range(count):
         a = Amiga(program, mx)
         a.start_up()
@@ -340,12 +354,12 @@ def coverage(program, mx, ticks):
 
     def hook(_uc, addr, _size, _ud):
         seen.add(addr - base(0))
-    a.uc.hook_add(UC_HOOK_CODE, hook, begin=base(0) + 0x4A202, end=base(0) + 0x4C38E)
+    a.uc.hook_add(UC_HOOK_CODE, hook, begin=base(0) + PLAYER[0], end=base(0) + PLAYER[1])
     a.start_up()
-    count = a.W(base(1) + 0x606D6 - 0x5C390)
+    count = a.W(base(1) + COUNT - H1)
     for n in range(count):
         b = Amiga(program, mx)
-        b.uc.hook_add(UC_HOOK_CODE, hook, begin=base(0) + 0x4A202, end=base(0) + 0x4C38E)
+        b.uc.hook_add(UC_HOOK_CODE, hook, begin=base(0) + PLAYER[0], end=base(0) + PLAYER[1])
         b.start_up()
         b.play(n)
         for _ in range(ticks):

@@ -242,6 +242,8 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
     /// </summary>
     public bool Flee(Fight fight, EclCharacter c)
     {
+        if (fight.Pod)
+            return FleePod(fight, c); // PoD tpov_00a1:0daa (FightMoves.Pod.cs)
         if (fight.Sotsb)
             return FleeSotsb(fight, c); // tpov_00c9:0d3b
         bool away = false;

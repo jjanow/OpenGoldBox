@@ -6,7 +6,7 @@ const string usage = """
     usage: goldbox-import por GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import cotab GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import sotsb GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
-           goldbox-import pod GAMEDIR OUTDIR [--no-verify]
+           goldbox-import pod GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR, Curse or PoD)
@@ -24,7 +24,8 @@ const string usage = """
              AMIGADIR holds the unpacked Amiga v1.0 disks (DISK1, DISK2): their art is added as the Amiga overlay.
       pod    Pools of Darkness (DOS v1.10), records part: scripts, maps, areas, monsters, item / effect lists, the
              item templates (ITEM0), the item table, the VGA art, the program's tables and texts and the sound
-             data (raw blocks). Content only (not playable yet); no save yet.
+             data (raw blocks). Content only (not playable yet); no save yet. AMIGADIR holds the unpacked Amiga
+             v1.0 disks (DISK1, Disk2, Disk3): their art is added as the Amiga overlay (docs/re/pod-amiga-art.md).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -183,8 +184,14 @@ if (args.Length >= 3 && args[0] == "sotsb")
 if (args.Length >= 3 && args[0] == "pod")
 {
     bool podVerify = true;
+    string? podAmiga = null;
     for (int i = 3; i < args.Length; i++)
     {
+        if (args[i] == "--amiga" && i + 1 < args.Length)
+        {
+            podAmiga = args[++i];
+            continue;
+        }
         if (args[i] != "--no-verify")
         {
             Console.Error.WriteLine(usage);
@@ -196,6 +203,12 @@ if (args.Length >= 3 && args[0] == "pod")
     try
     {
         pod = GoldBox.Data.Module.Pod.PodImporter.Import(args[1], args[2]);
+        if (podAmiga is not null)
+        {
+            var podArt = GoldBox.Data.Module.Pod.PodAmigaArtImport.Import(podAmiga, args[2]);
+            Console.WriteLine($"  Amiga art: {podArt.Pictures} pictures; left to DOS: {(podArt.Skipped.Count == 0 ? "none" : string.Join("; ", podArt.Skipped))}");
+            Console.WriteLine($"  Amiga sound: {GoldBox.Data.Module.Pod.PodAmigaSoundImport.Import(podAmiga, args[2])}");
+        }
     }
     catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
     {
@@ -206,7 +219,10 @@ if (args.Length >= 3 && args[0] == "pod")
     if (!podVerify)
         return 0;
     // No art yet (PodArtImport, another part of the build): the round trip skips the art blocks.
-    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.PodGameDirectory(args[1]), GameModule.OpenContent(args[2]), art: false));
+    var podCheck = PorRoundTrip.Check(new GoldBox.Data.Games.PodGameDirectory(args[1]), GameModule.OpenContent(args[2]), art: false);
+    if (podAmiga is not null)
+        podCheck.Add(GoldBox.Data.Module.Pod.PodAmigaArtImport.Check(podAmiga, GameModule.OpenContent(args[2])));
+    return PrintRoundTrip(podCheck);
 }
 if (args is ["schemas", var schemaDir])
 {

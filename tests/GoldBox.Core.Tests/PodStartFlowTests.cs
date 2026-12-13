@@ -1,0 +1,238 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// Lane W2's host wiring (s176, docs/re/pod-explore.md section 6a): the start menu PoD tpov_0075:011f on
+/// <see cref="PodStartMenuHost"/> (Add tpov_0075:34c0 with the scan tpov_006e:0000 and the join tpov_006e:1ea6, Begin,
+/// Exit), the game flow (PoD root:0002 and CONTROL's loop ctl:0038: the intro, the title menu, PROGRAM 1's slot Z, the
+/// ending, the restart with "1"), the temple tpov_004c:0b3c, the treasure Take tpov_004f:0e4b, the Items page's Sell
+/// tpov_00aa:21e2, and the catalogue's new PoD words.
+/// </summary>
+public class PodStartFlowTests
+{
+    internal sealed class FlowPlayer : IPodPlayer
+    {
+        public Queue<ushort> Answers { get; } = new();
+        public List<string> Log { get; } = [];
+        public void Print(string text, bool clearFirst) => Log.Add("print " + text);
+        public void PrintReturn() { }
+        public void ClearText() { }
+        public void Pause(int milliseconds) { }
+        public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
+        {
+            Log.Add("menu " + string.Join("/", items));
+            return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
+        }
+        public int InputNumber() => 0;
+        public string InputString() => "TESTER";
+        public void WaitKey() { }
+        public int? PickMember(string prompt) => 0;
+        public void Refused(string what) => Log.Add("refused " + what);
+        public void Animation(string id) => Log.Add("vace " + id);
+        public void Introduction(PodIntro intro) => Log.Add("intro");
+    }
+
+    private static string Temp(string tag)
+    {
+        var d = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"podw2-{tag}-{Guid.NewGuid():N}"[..30]);
+        Directory.CreateDirectory(d);
+        return d;
+    }
+
+    private static PodGame NewGame(FlowPlayer player)
+    {
+        var g = new PodGame(GameModule.OpenContent(PodGameTests.Module()), player, 1);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        return g;
+    }
+
+    private static void Answer(FlowPlayer p, params ushort[] a)
+    {
+        foreach (var x in a)
+            p.Answers.Enqueue(x);
+    }
+
+    [PodFact]
+    public void New_game_runs_the_intro_title_and_start_menu_and_add_joins_a_roster_character()
+    {
+        var roster = Temp("roster");
+        try
+        {
+            // A roster record (PoD's .pc, 0x1FE bytes): the shipped save's first member.
+            File.Copy(Path.Combine(PodData.Dir!, "CHRDATA1.SAV"), Path.Combine(roster, "ONE.pc"));
+            var player = new FlowPlayer();
+            var g = NewGame(player);
+            var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
+            // title Play (0); menu Add (listed 1 of Create/Add/Load/Init/Exit); source Pools (0); pick 0; Exit (row 1);
+            // menu Begin (listed 7 of Create/Drop/Modify/View/Add/Remove/Save/Begin/Exit); the tour: No (1)
+            Answer(player, 0, 1, 0, 0, 1, 7, 1);
+            flow.Enter();
+            Assert.Equal("vace intro", player.Log[0]);
+            Assert.Contains("intro", player.Log);
+            Assert.Contains("menu Play/Demo", player.Log); // the prompt DS:27B5 on its line
+            Assert.Contains("menu Play/Demo", player.Log);
+            Assert.Contains("menu Create New Character/Add Character to Party/Load Saved Game/Initialize Mouse/Joystick/Exit to DOS", player.Log);
+            Assert.Contains("menu Pools/Secret/Exit", player.Log); // DS:2E1B
+            Assert.Single(g.Memory.Party!.Members);
+            Assert.Equal(1, g.Memory.PodGlobals[PodJoin.PartySizeGlobal]);
+            Assert.Equal(16, g.Vm.CurrentScript); // a new game's entry script
+            Assert.False(g.Quit);
+            Assert.Equal(PodControlStep.Game, flow.Control.Step);
+        }
+        finally
+        {
+            Directory.Delete(roster, true);
+        }
+    }
+
+    [PodFact]
+    public void Load_saved_game_then_begin_enters_the_loaded_game_in_its_mode()
+    {
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        var a = Path.Combine(PodGameTests.Module(), "saves", "a.json");
+        var probePlayer = new FlowPlayer();
+        Answer(probePlayer, 1); // the same game entered from --save: No to the tour
+        var probe = NewGame(probePlayer);
+        probe.LoadSave(a);
+        probe.Begin();
+        byte mode = probe.Memory.GameMode;
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw2-none"), null),
+            Load: game => game.LoadSave(a));
+        var flow = new PodGameFlow(g, files, null);
+        Answer(player, 0, 2, 7, 1); // Play; Load Saved Game (listed 2); Begin (listed 7); No to the tour
+        flow.Enter();
+        Assert.Equal(probe.Memory.Party!.Members.Count, g.Memory.Party!.Members.Count);
+        Assert.Equal(mode, g.Memory.GameMode);
+        Assert.Equal(16, g.Vm.CurrentScript);
+    }
+
+    [PodFact]
+    public void Exit_to_dos_ends_the_program()
+    {
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw2-none"), null)), null);
+        Answer(player, 0, 4, 0); // Play; Exit to DOS (listed 4); Yes
+        flow.Enter();
+        Assert.True(g.Quit);
+        Assert.Contains("print Quit to DOS ", player.Log); // DS:199F
+        Assert.False(flow.AreaLoopEnded());
+        Assert.Equal(PodControlStep.Quit, flow.Control.Step);
+    }
+
+    [PodFact]
+    public void Program_1_saves_slot_z_plays_the_ending_and_resumes_without_the_start_menu()
+    {
+        var dir = Temp("slotz");
+        try
+        {
+            var player = new FlowPlayer();
+            var g = PodGameTestsShipped(player);
+            int members = g.Memory.Party!.Members.Count;
+            var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(dir, null)), null)
+            {
+                SaveSlotZ = game =>
+                {
+                    var path = Path.Combine(dir, "savgamz.json");
+                    ModuleJson.Write(path, game.Save('Z'));
+                    return path;
+                },
+                EraseSlotZ = File.Delete,
+            };
+            Answer(player, 1); // No to the tour
+            flow.Enter();
+            var host = new PodGameHost(g);
+            host.Program(1); // PROGRAM 1 (tpov_0040:1f1f): the AutoSave hook, slot Z
+            g.Vm.GameEnded = true; // root:6700(17h)
+            Assert.True(File.Exists(Path.Combine(dir, "savgamz.json")));
+            player.Log.Clear();
+            bool goesOn = flow.AreaLoopEnded();
+            Assert.True(goesOn, string.Join(" | ", player.Log) + $" party {g.Memory.Party?.Members.Count} script {g.Vm.CurrentScript}");
+            Assert.Equal("vace ending", player.Log[0]);
+            Assert.DoesNotContain(player.Log, l => l.StartsWith("menu Create", StringComparison.Ordinal));
+            Assert.DoesNotContain("intro", player.Log);
+            Assert.Equal("1", flow.Control.GameArgument);
+            Assert.Equal(members, g.Memory.Party!.Members.Count);
+            Assert.False(File.Exists(Path.Combine(dir, "savgamz.json"))); // the loader erased slot Z
+            Assert.False(g.Quit);
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private static PodGame PodGameTestsShipped(FlowPlayer player)
+    {
+        var g = NewGame(player);
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+        return g;
+    }
+
+    [PodFact]
+    public void Temple_cure_light_heals_the_current_member()
+    {
+        var player = new FlowPlayer();
+        var g = PodGameTestsShipped(player);
+        var who = g.Memory.Party!.Current!;
+        who[CreatureField.Hp] = 1;
+        who.Record[0x1ED] = 0;
+        Answer(player, 0, 2, 3); // Heal; Cure Light Wounds (row 2); Exit
+        PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
+        Assert.True(who[CreatureField.Hp] > 1);
+        Assert.Contains(player.Log, l => l.StartsWith("menu Heal/View/Repair/Exit", StringComparison.Ordinal)); // DS:316D
+        Assert.Contains(player.Log, l => l.StartsWith("menu Cure Blindness/", StringComparison.Ordinal) || l.Contains("/Cure Light Wounds/", StringComparison.Ordinal));
+    }
+
+    [PodFact]
+    public void Treasure_take_moves_the_item_to_the_member()
+    {
+        var player = new FlowPlayer();
+        var g = PodGameTestsShipped(player);
+        var who = g.Memory.Party!.Current!;
+        var item = (byte[])who.Items[0].Clone();
+        g.Vm.PodTreasureItems.Add(item);
+        int before = who.Items.Count;
+        Answer(player, 1, 0); // Items; the first
+        PodHostScreens.Treasure(g);
+        Assert.Empty(g.Vm.PodTreasureItems);
+        Assert.Equal(before + 1, who.Items.Count);
+    }
+
+    [PodFact]
+    public void Shop_view_sells_an_item_for_platinum()
+    {
+        var player = new FlowPlayer();
+        var g = PodGameTestsShipped(player);
+        var who = g.Memory.Party!.Current!;
+        int i = who.Items.FindIndex(it => it[0x34] == 0 && PodItems.SellPrice(it) > 0);
+        Assert.True(i >= 0);
+        int before = who.Items.Count;
+        uint money = who.Word(0x14B) + g.Vm.PodTreasureMoney[0];
+        ushort price = PodItems.SellPrice(who.Items[i]);
+        Answer(player, (ushort)i, 6, 0, (ushort)(before - 1)); // the item; SELL; Yes; Exit
+        PodHostScreens.ShopEntry(g, 1);
+        Assert.Equal(before - 1, who.Items.Count);
+        Assert.Equal(money + price, who.Word(0x14B) + g.Vm.PodTreasureMoney[0]);
+    }
+
+    [PodFact]
+    public void The_catalogue_has_pods_camp_temple_and_start_words()
+    {
+        var t = GameModule.OpenContent(PodGameTests.Module()).ModuleTexts()!;
+        Assert.Equal("Save View Magic Rest Alter Fix Exit", t["PodCamp.Menu"]);
+        Assert.Equal("Order Drop Speed Icon Level Exit", t["PodCamp.Alter"]);
+        Assert.Equal("Faster Slower Exit", t["PodCamp.Speed"]);
+        Assert.Equal("Novice Squire Veteran Adept Champion", t["PodCamp.Difficulty"]);
+        Assert.Equal("Heal View Repair Exit", t["PodTemple.Menu"]);
+        Assert.Equal("Pools Secret Exit", t["PodStart.AddSources"]);
+        Assert.Equal("add a character: ", t["PodStart.AddPrompt"]);
+    }
+}

@@ -1,0 +1,30 @@
+using GoldBox.Core.Sound;
+
+namespace GoldBox.Data.Pod;
+
+public static partial class PodHostScreens
+{
+    /// <summary>The title's song (PoD <c>tpov_003d:00fc</c>: song 1); the ending (PROGRAM 1, exit 17h) plays song 3 until
+    /// VACE is decoded (lane K).</summary>
+    public const int TitleSong = 1, EndingSong = 3;
+
+    /// <summary>
+    /// The SOUND hook (ECL PARLEY 2Ch as PoD reads it, PoD <c>tpov_0040:24cd</c>, and the step's word DS:3DFE) on lane K's
+    /// sound unit: music n → <see cref="PodSoundUnit.PlaySong"/> (PoD root:5a31), an effect → <see cref="PodSoundUnit.PlayEffect"/>
+    /// (PoD root:5a00). A hook already set stays.
+    /// </summary>
+    public static void AttachSound(PodHooks hooks, PodSoundUnit unit) =>
+        hooks.Sound ??= (music, n) =>
+        {
+            if (music)
+                unit.PlaySong(n);
+            else
+                unit.PlayEffect(n);
+        };
+
+    /// <summary>
+    /// The title's music (PoD <c>tpov_003d:00fc</c>). The title screen is not hosted yet (start-up <c>root:0000</c> not
+    /// reached: the Client enters from a save), so nothing calls this yet: the seam for the start-up lane.
+    /// </summary>
+    public static void TitleMusic(PodSoundUnit unit) => unit.PlaySong(TitleSong);
+}

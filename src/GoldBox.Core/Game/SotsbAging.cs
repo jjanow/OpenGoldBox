@@ -61,11 +61,12 @@ public static class SotsbAging
     /// status through its <see cref="ISotsbEffectCalls.Status"/>; each page goes to <paramref name="page"/> as its parts
     /// in order (a string is a catalogue key, a creature stands for its name).
     /// </summary>
-    public static void AfterFight(IReadOnlyList<EclCharacter> list, ISotsbEffectCalls x, Action<IReadOnlyList<object>>? page)
+    public static void AfterFight(IReadOnlyList<EclCharacter> list, ISotsbEffectCalls x, Action<IReadOnlyList<object>>? page,
+        Func<EclCharacter, Verdict>? test = null)
     {
         foreach (var c in list.ToArray())
         {
-            switch (Test(c))
+            switch ((test ?? Test)(c)) // PoD tpov_005f:03e1 passes its own test (PodAging)
             {
                 case Verdict.Warning:
                     x.Line(c, Warning, 10, true);
