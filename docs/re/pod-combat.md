@@ -255,10 +255,8 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   check (0, 0); helpless or out of play → done; at the end a movement below 2 → 0. A creature in the way: `:1530` (a
   ranged weapon not throwable refuses; the ally check `tpov_00a1:2a57`, `Fight.PodCanAttack`; the target +9, the note
   and the attack `:18b9`). The engine runs SotSB's `FightMenu.MoveCotab` with these PoD routines.
-- Not ported: the rest of `tpov_005f` (the turn menu `:09c4`, `:0de4`, `:15d0`, `:16bd`) and all of `tpov_004f` (after
-  the fight: the stack merge `:0000` (NEW, its 0x3C..0x3E tests compare an item with itself `[?]`), the share `:0247`,
-  the award `:051d` (Real arithmetic), the results `:072b`, the summary `:0b99`, the loot `:0d89`..`:107c`, the removal
-  `:1308`, the step `:145f`).
+- Not ported: the rest of `tpov_005f` (the turn menu `:09c4`, `:0de4`, `:15d0`, `:16bd`). After the fight, unit
+  `tpov_004f` (bundle, share, award, results, summary, loot, removal, step `:145f`): ported, see pod-after-combat.md.
 - Terrain check `tpov_00e2:0caf`(creature, save, end of round) (`EffectHandlers.TerrainPod`; mode `terrain`, 1000): see
   section 5; read whole: Stinking Cloud's coughing lasts 1d4 + 1 (SotSB: 1) and a caster under it (made save, 0x1E on
   it, combat +0 set) loses its spell; no caster swap (DS:9CEE saved and put back unchanged); Cloudkill: level 0..4
@@ -274,3 +272,52 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   DS:9CFE is the game's cell `EclMemory.SotsbAgeChanged`, set by the clock's year carry `tpov_00b2:02a1`
   (`PodExplore.AdvanceClock`), the camp's rest carry (`PodCampRest.YearCarried`) and the Haste handler 0x27
   (`tpov_007c:0eb6`, carried out of `EffectHandlers.PodRun`), so the fight end's ageing runs (`PodAttackWiringTests`).
+
+## 7. Hosting: a scripted fight on the host and the Client (s176, lane X)
+
+- **LOADMON's loader** PoD `tpov_0055:0367(var effects, var items, var record, id)`: GetMem(0x1FE) for the record, then
+  the record loader PoD `tpov_006e:1aa3(record, 0, id)` (flag 0: items from GetMem, not the item pool; lane R2's
+  `PodNpcLoader.Load(..., pool: false)`), and the list heads +0x1A7 / +0x143 handed back. The record loader: MON1CHA
+  block `id` (the "1" is a constant; a missing block shows the program's load error and halts), 0x1FE bytes, the
+  pointers 0x1A7, 0x143, 0x1E3, 0x1E7 zeroed, DS:94D4 := 1; MON1SPC as 9-byte effects (link +5 zeroed), MON1ITM as
+  17-byte file records at item +0x2E of 0x3F-byte items (link +0x2A, byte +0x29 zeroed; the item's bytes 0..0x28 are
+  GetMem residue, rule (b): zero); DS:94D4 := 0, the key flush; +0x17B := the sum of DS:6DB2[k] for the classes k =
+  0..6 with a level (+0x151 + k) above 0. Confirmed: `pod_monster_loader_oracle.py`, 400 cases (20 halts)
+  (`PodMonsterLoaderProgramTests`). The host: `PodGame.LoadMonster` (the CPIC picture noted per icon slot for the
+  drawing, `PodGame.CombatPictures`).
+- **The fight hook** (`PodHostScreens.Fight`, COMBAT's fight branch PoD `tpov_0040:11fd` → `tpov_005f:010e`): the kit's
+  fight from the VM's start area with the Client's chooser when there is one (`PodHostScreens.Chooser`; headless every
+  creature acts through PoD's AI `tpov_0062`: the kit's controller now takes `MonsterAi.Act`, so PoD's turn runs, not
+  SotSB's), then the rounds (`RunFight`, default `Fight.Run`). The fight's effect engine gets DS:880C = 5 (the
+  handlers' in-fight tests), the creature list, items, the spell table, lane R's recalculations and the game's seams.
+- **Before the fight** COMBAT's fight branch runs PoD `tpov_0055:03d7` (ported, `PodHostScreens.FreeAhead`: free squares
+  ahead of the party, at most 2, by the wall test `tpov_012a:05b9`; outdoors 2 and global byte 0x37 := 2; global byte
+  0x36, the placement's distance, lowered to it). Not ported `[?]`: PoD `tpov_0111:096e` (the sprites freed), PoD
+  `tpov_0055:1740` (a record loaded through `tpov_0055:0367` with id DS:08D8[global byte 0x39],
+  status := 9, +0x147 |= 0x32, then a part the decompiler cuts at a string copy: Curse's partner is the duel set-up
+  `tpov_004c:1b9a`; read the disassembly); after the fight, outdoors, PoD `tpov_0111:0b1c`(DS:7D08[global byte 0x39]).
+- **The combat record view** (`PodEffects.CombatOf`, record +0x1E7): `EffectHandlers.UsePodCombatView` (the host's
+  choice) gives the handlers PoD's 0x16 raw bytes of the fight's `CombatRecord` (raw r at our `ToModel(r)`, the far
+  pointer +9 = `Other`); one view per handler run, shared by nested calls; at the outermost end only the bytes and the
+  target the handlers changed go back (what the fight did meanwhile, e.g. a downing, stays). The distance call
+  PoD `tpov_00ec:2c22` runs lane D3's `CombatMap.DistancePod`.
+- **Downed and place on a PoD map**: `CombatMap.Downed` / `TryPlace` run PoD `tpov_0135:0f14` / `:122b` (lane D3's
+  `PodCombatScreen.Down` / `Place`) on a PoD map: a downed member leaves 0x1F (0x1E for status 7), never SotSB's 0x1C,
+  which PoD reads as Cloudkill (`PodFightHostingTests`).
+- **DOSBox-X** (`dragons` save, frame `dragons_fight`, Dominic's turn): the map window drawn by the Client's
+  `PodCombatDrawer` equals the original cell for cell (ground DUNGCOM 1, the allies' and monsters' CPIC icons and
+  squares, the placement) at the original's view origin, but for the six members' cells (the member recolour PoD
+  `root:3051` is not ported `[?]`) and one ally: the original's placement bug (the team variable left 1 after a new
+  facing, original-bugs.md) puts the seventh Phlanarian at (26, 12); the fixed placement keeps it with its team at
+  (31, 13) (both shown in `PodFightHostingTests.Gate_fight_placement_with_the_team_bug_kept_matches_dosbox`). The boot
+  draws its own seed, so the initiative order, the records' rolled parts and the rounds were not compared.
+- **The Client** (`PodCombatClient`): the shared combat screen (SotSB's path) with the menu answered by keyboard, mouse
+  and pad (checked on Xvfb: Done / Guard by each), the map window drawn by `PodCombatDrawer` (PoD `tpov_013e:04b3`'s
+  rules: CPIC by the icon slot, pose + 0x80 attacking, mirrored for a facing of 4 or more, see-through 8; members CBODY
+  then CHEAD, "T" for icon size 2); the fight's texts and item words from the module. Not PoD's yet `[?]`: the frame
+  and panel (PoR's / SotSB's chrome), the two-line menu of PoD's `tpov_005f` (SotSB's menu runs), the weapon line
+  (SotSB's readied slot; PoD's `tpov_00ec:0ebf` slots differ), item naming PoD `tpov_00ec:0484`, the member recolour,
+  the cursor box, the palette order of the CPIC loads (the last slot's CPIC colours stand for all).
+- **Headless** the gate fight ends on the program's idle rule (no attack for 15 rounds) with two members standing; why
+  no side attacks for those rounds is not read (the AI's stand-ins, pod-combat-ai.md section 21, are the first
+  suspects) `[?]`.

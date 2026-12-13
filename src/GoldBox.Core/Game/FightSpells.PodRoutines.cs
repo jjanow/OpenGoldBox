@@ -41,7 +41,6 @@ public sealed partial class FightSpells
         [0x3AA1] = 0x3D2E, // PoD tpov_00bb:3aa1 55 = Curse tpov_00c2:3d2e
         [0x3B7B] = 0x3F2C, // PoD tpov_00bb:3b7b 57 = Curse tpov_00c2:3f2c
         [0x3E7D] = 0x41DA, // PoD tpov_00bb:3e7d 67, 107 Neutralize Poison = Curse tpov_00c2:41da
-        [0x3FFA] = 0x435A, // PoD tpov_00bb:3ffa 70 Sticks to Snakes = Curse tpov_00c2:435a
         [0x412A] = 0x4479, // PoD tpov_00bb:412a 73 Dispel Evil = Curse tpov_00c2:4479
         [0x451E] = 0x486D, // PoD tpov_00bb:451e 82 Confusion = Curse tpov_00c2:486d
         [0x4693] = 0x4AE2, // PoD tpov_00bb:4693 84 Fear = Curse tpov_00c2:4ae2
@@ -50,7 +49,7 @@ public sealed partial class FightSpells
     /// <summary>PoD routines with their own port in this file.</summary>
     public static readonly HashSet<ushort> PodOwn =
     [
-        0x5C8B, 0x617E, 0x582B, 0x58E3, 0x5A2D, 0x5BC7, 0x5382, 0x54D9, 0x55C0, 0x560D, 0x57B2, 0x50F8, 0x5142, 0x51D1, 0x5272, 0x52B8, 0x219D, 0x3012, 0x3336, 0x2D20, 0x3AD0, 0x3D5E, 0x4CDE, 0x4DF8, 0x4B22, 0x442A, 0x448F, 0x47DF, 0x4BCE, 0x3F73, 0x495E, 0x41D1, 0x429B, 0x4365, 0x1DD6, 0x3BBC, 0x3CED, 0x40A2, 0x4E3D, 0x2625, 0x2B20, 0x3C06, 0x3A62, 0x3C8B, 0x1D6C, 0x1D9F, 0x1F4F, 0x203F, 0x223D, 0x236D, 0x24AC,
+        0x5C8B, 0x617E, 0x582B, 0x58E3, 0x5A2D, 0x5BC7, 0x5382, 0x54D9, 0x55C0, 0x560D, 0x57B2, 0x50F8, 0x5142, 0x51D1, 0x5272, 0x52B8, 0x219D, 0x3012, 0x3336, 0x2D20, 0x3AD0, 0x3D5E, 0x4CDE, 0x4DF8, 0x4B22, 0x442A, 0x448F, 0x47DF, 0x4BCE, 0x3F73, 0x3FFA, 0x495E, 0x41D1, 0x429B, 0x4365, 0x1DD6, 0x3BBC, 0x3CED, 0x40A2, 0x4E3D, 0x2625, 0x2B20, 0x3C06, 0x3A62, 0x3C8B, 0x1D6C, 0x1D9F, 0x1F4F, 0x203F, 0x223D, 0x236D, 0x24AC,
     ];
 
     private bool PodMoreRoutine(ushort r, int spell, EclCharacter caster)
@@ -126,6 +125,9 @@ public sealed partial class FightSpells
                 return true;
             case 0x3F73: // PoD tpov_00bb:3f73 68 Poison
                 PodPoison(spell, caster);
+                return true;
+            case 0x3FFA: // PoD tpov_00bb:3ffa 70 Sticks to Snakes
+                PodSticksToSnakes(spell, caster);
                 return true;
             case 0x495E: // PoD tpov_00bb:495e 86 Fumble
                 PodFumble(spell, caster);
@@ -673,6 +675,28 @@ public sealed partial class FightSpells
             Effects.Trigger(9, other, F);
         if (Effects.Cells.PendingEffect == 0x40)
             Effects.CallHandler(0x40, cur, null, false);
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:3ffa Sticks to Snakes, on DS:AD3B (no nil test; nil: nothing, rule (b)): the highest level 0x138
+    /// (unsigned) below 6 → the resolution with strength the casting level <c>tpov_00ec:2d90</c>(spell, cap 1) and element
+    /// 8, then, when the target carries effect 3 (<c>tpov_00ec:27c1</c>), its handler with that record
+    /// (<c>tpov_00e2:00bd</c>(3, target, node, 0)); else, the target not helpless (<c>tpov_00ec:0e7a</c>), the
+    /// "unaffected" line (<c>tpov_00ec:1b08</c>(CS:3FE8, 1, 10)). Curse's <c>tpov_00c2:435a</c> reads its level byte
+    /// signed and shows the line to a helpless target too (read in the disassembly, s178).
+    /// </summary>
+    private void PodSticksToSnakes(int spell, EclCharacter caster)
+    {
+        if (First is not { } t)
+            return;
+        if (t[0x138] < 6)
+        {
+            Resolve(spell, PodCasterLevel(Current, Table[spell].CastClass, UsingItem, true), false, 0, 8, caster);
+            if (EffectHandlers.FindEffect(t, 3) is { } node)
+                Effects.CallHandler(3, t, node, false);
+        }
+        else if (!FightRules.IsHelpless(t))
+            Event?.Invoke(t, spell, EffectEvent.Unaffected);
     }
 
     /// <summary>

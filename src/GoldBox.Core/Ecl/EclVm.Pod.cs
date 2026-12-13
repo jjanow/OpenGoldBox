@@ -668,7 +668,8 @@ public sealed partial class EclVm
         HostCall("Combat", [screen], null, () => Host.PodCombat(screen));
         if (screen == "fight" && Memory.Party is { } party)
         {
-            // The fight tpov_005f:010e is not ported; its monsters leave the list here `[?]`.
+            // The host's step after the fight (PoD tpov_004f:1308, PodHostScreens.AfterCombat) takes the monsters off the
+            // list; a host without it leaves them to this.
             var cur = party.Current;
             party.Members.RemoveAll(m => PodMonsters.Contains(m));
             PodMonsters.Clear();

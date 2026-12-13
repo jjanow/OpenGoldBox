@@ -75,6 +75,8 @@ POD_STATUS_HAND = {
     'tpov_006b:03be': ('W', 'PodCampSpells / PodCampCheck.Allowed (lane G); CampFix.Pools\' zone test'),
     'tpov_00b2:07c4': ('W', 'PodCamp (the rest tick, PodCampRest.FinishMemorise; lane G)'),
     'tpov_00bb:3336': ('W', 'FightSpells (spell 43, lane E2); the temple calls it (PodHostScreens.TempleSpells)'),
+    # cited by name only: PodAfterCombat's CreatureLeft seam names it; the host's call does nothing yet (s178)
+    'tpov_013e:0101': ('P', 'named by PodAfterCombat\'s CreatureLeft seam (the icon freed); the host leaves it a no-op'),
     # string data before a routine (as the Curse ledger's tpov_009d rows): no routine
     'tpov_006b:0371': ('—', 'string data 0371-03bd; the routine is :03be'),
     'tpov_006b:0b11': ('—', 'string data 0b11-0b68; the routine is :0b69'),

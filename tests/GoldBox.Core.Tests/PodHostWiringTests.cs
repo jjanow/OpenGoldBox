@@ -14,6 +14,7 @@ namespace GoldBox.Core.Tests;
 /// the rest for preparation :07c0 with the rest-time menu tpov_00b2:05f1 and the rest loop :0b81), the clock tpov_00b2:02e7
 /// on one camp state from CLOCK, and DS:9CFE; the game's effect engine (PoD's handlers, PoD's rolls).
 /// </summary>
+[Collection("PodHostScreens")] // the static fight hooks (PodHostScreens.RunFight / StatRecalc / Chooser)
 public class PodHostWiringTests
 {
     private static PodGameTests.QueuePlayer Player(params ushort[] answers)
@@ -264,8 +265,8 @@ public class PodHostWiringTests
     }
     /// <summary>
     /// The fight hook (COMBAT, PoD tpov_005f:010e) on lanes C / D's kit: a made-up monster (a copy of a member, hostile)
-    /// on the list is placed by the PoD start (FightPlacement.StartPod); the rounds wait for lane C2; the fight's effect engine is PoD's (handlers tpov_007c, rolls tpov_00e2:12c9).
-    /// Without monsters the screen is refused (LOADMON's loader tpov_0055:0367 is not ported).
+    /// on the list is placed by the PoD start (FightPlacement.StartPod); the fight's effect engine is PoD's (handlers tpov_007c, rolls tpov_00e2:12c9).
+    /// Without monsters the screen is refused.
     /// </summary>
     [PodFact]
     public void Fight_hook_runs_the_kit_with_pods_effects()
@@ -283,6 +284,7 @@ public class PodHostWiringTests
         g.Vm.PodMonsters.Add(monster);
         var recalcs = new List<EclCharacter>();
         PodHostScreens.StatRecalc = recalcs.Add; // stand-in for tpov_00ec:0ebf (lane R)
+        PodHostScreens.RunFight = _ => { }; // the start only (the rounds: PodFightHostingTests)
         try
         {
             g.Hooks.Fight!(g);
@@ -290,9 +292,9 @@ public class PodHostWiringTests
         finally
         {
             PodHostScreens.StatRecalc = null;
+            PodHostScreens.RunFight = null;
         }
         Assert.Contains(monster, recalcs);
-        Assert.Contains("refused COMBAT ROUNDS", player.Log); // the round start tpov_00a1:0000 is lane C2's
         var fight = Assert.IsType<Fight>(PodHostScreens.LastFight);
         var fx = Assert.IsType<EffectHandlers>(fight.Effects);
         Assert.True(fx.PodRolls);
@@ -331,12 +333,17 @@ public class PodHostWiringTests
         monster[CreatureField.Hostile] = 1;
         party.Members.Add(monster);
         g.Vm.PodMonsters.Add(monster);
-        g.Hooks.Fight!(g);
+        PodHostScreens.RunFight = _ => { };
+        try
+        {
+            g.Hooks.Fight!(g);
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
         Assert.DoesNotContain("refused FIGHT", player.Log);
         Assert.NotNull(PodHostScreens.LastFight);
-        // The rounds stay refused: PoD's handlers need the combat record view (PodEffects.CombatOf, PoD's 0x39-byte
-        // record written back to the fight's), which no lane has built yet.
-        Assert.Contains("refused COMBAT ROUNDS", player.Log);
     }
     /// <summary>TREASURE / SHOP's id 255: the random scroll PoD tpov_0055:1abe (lane H2's PodTreasureMaker) through the
     /// host's template; other ids from ITEM0's block 1.</summary>

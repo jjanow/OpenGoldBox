@@ -1,0 +1,189 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// PoD's scripted fights on the host (docs/re/pod-combat.md "Hosting"): the DOSBox-X test saves <c>dragons</c> /
+/// <c>family</c> (traces fight_gate_dragons / fight_family_hostage) run their scripts to COMBAT; LOADMON's loader
+/// PoD <c>tpov_0055:0367</c> builds the monsters, the fight hook PoD <c>tpov_005f:010e</c> places them.
+/// </summary>
+[Collection("PodHostScreens")] // the static fight hooks (PodHostScreens.RunFight / StatRecalc / Chooser)
+public class PodFightHostingTests
+{
+    internal static string? Fixture(string rel)
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", rel);
+            if (File.Exists(p))
+                return p;
+        }
+        return null;
+    }
+
+    internal static PodGame FromSave(string save, IPodPlayer player)
+    {
+        var pty = Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", save, "SAVGAMA.PTY"))!;
+        var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
+        g.LoadOriginal(File.ReadAllBytes(pty), n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        PodHostScreens.Attach(g.Hooks);
+        return g;
+    }
+
+    [PodFact]
+    public void Dragons_save_starts_the_gate_fight_with_loadmons_monsters()
+    {
+        if (Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is null)
+            return;
+        var player = new PodGameTests.QueuePlayer();
+        var g = FromSave("dragons", player);
+        Fight? seen = null;
+        byte? ahead = null;
+        var lines = new List<string>();
+        PodHostScreens.RunFight = f =>
+        {
+            if (seen is not null)
+                return; // the gate fight only (after it the step after combat lets the script go on to its next fight)
+            seen = f;
+            ahead = PodHostScreens.FreeAhead(g);
+            var map = Assert.IsType<CombatMap>(f.Geometry);
+            foreach (var c in g.Memory.Party!.Members)
+                lines.Add($"{c.Name} hp {c[CreatureField.Hp]} hostile {c[CreatureField.Hostile]} at {map.Position(c)}");
+        };
+        try
+        {
+            g.Begin();
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
+        Assert.DoesNotContain("refused FIGHT", player.Log);
+        Assert.NotNull(seen);
+        // PoD tpov_0055:03d7 as the fight starts: at Kuto's gate (14, 11) facing W the wall test tpov_012a:05b9 finds the
+        // gate (wall 14), so no square ahead is free; the placement that follows matches DOSBox-X
+        // (Gate_fight_placement_with_the_team_bug_kept_matches_dosbox). (Read after Begin, as before s178, it measured the
+        // square the script leaves the party on after the fight.)
+        Assert.Equal((byte)0, ahead);
+        // the party (6), then LOADMON x3: 4 white dragons, 15 black mages, 7 Phlanarian allies (trace fight_gate_dragons)
+        // and COMBAT's terrain fighters PoD tpov_0055:1740 (EclVm.PodFightSetUp.cs, ported after this test was written):
+        // 10 great basilisks. Not compared with DOSBox-X: they stand three or four to a square (22, 6), (30, 9), (37, 19),
+        // outside the window the frame dragons_fight shows [?]
+        Assert.Equal(42, lines.Count);
+        Assert.Equal(10, lines.Count(l => l.StartsWith("GREAT BASILISK", StringComparison.Ordinal)));
+        Assert.Equal(29, lines.Count(l => l.Contains("hostile 1")));
+        Assert.DoesNotContain(lines, l => l.EndsWith("at (-1, -1)", StringComparison.Ordinal) || l.EndsWith("at (255, 255)", StringComparison.Ordinal));
+    }
+
+    /// <summary>The gate fight runs to its end headless (the kit's controller for every side): PoD's rounds, effects
+    /// with the combat record view, the end of the fight.</summary>
+    [PodFact]
+    public void Dragons_fight_runs_headless_to_its_end()
+    {
+        if (Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is null)
+            return;
+        var player = new PodGameTests.QueuePlayer();
+        var g = FromSave("dragons", player);
+        Fight? seen = null;
+        PodHostScreens.RunFight = f => { seen = f; f.Run(); };
+        try
+        {
+            g.Begin();
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
+        Assert.NotNull(seen);
+        var fx = Assert.IsType<EffectHandlers>(seen!.Effects);
+        Assert.NotNull(fx.PodEngine);
+        // the fight ends by the program's own rules: a side out, or 15 rounds with no attack (the round limit,
+        // Fight.Pod.cs); headless every member acts through PoD's AI tpov_0062 with its stand-ins (pod-combat-ai.md
+        // section 21), so this run ends on the idle limit with two members standing
+        Assert.True(seen.Rounds < 1000);
+        Assert.True(seen.State.TeamCount[0] == 0 || seen.State.TeamCount[1] == 0 || seen.State.RoundLimit <= seen.State.RoundCounter);
+        Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("tpov_00ec:2c22", StringComparison.Ordinal));
+        // then COMBAT's after-combat step PoD tpov_004f:145f (PodHostScreens.AfterCombat): the party is not gone, the
+        // summary is shown and the monsters leave the list; headless the loot is left
+        var after = Assert.IsType<PodAfterCombatState>(PodHostScreens.LastAfterCombat);
+        Assert.Equal(0, after.PartyGone);
+        Assert.Empty(g.Vm.PodMonsters);
+        Assert.Contains(player.Log, l => l == "key");
+    }
+
+    /// <summary>On a PoD map the downed and place paths run PoD's tpov_0135:0f14 / :122b (lane D3's PodCombatScreen):
+    /// a downed party member leaves a body square 0x1F (status not 7), not SotSB's 0x1E / 0x1C (0x1C is PoD's Cloudkill);
+    /// put back on its square (PoD tpov_0135:122b, moving) its icon size returns and the ground is restored.</summary>
+    [PodFact]
+    public void Pod_map_downs_and_places_with_pods_routines()
+    {
+        if (Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is null)
+            return;
+        var g = FromSave("dragons", new PodGameTests.QueuePlayer());
+        PodHostScreens.RunFight = f =>
+        {
+            var map = Assert.IsType<CombatMap>(f.Geometry);
+            Assert.True(map.Pod);
+            var c = g.Memory.Party!.Members[0];
+            c[CreatureField.Status] = 0;
+            var (x, y) = map.Position(c);
+            byte ground = map.Arena[x, y];
+            map.Downed(c, f.State);
+            Assert.Equal(0x1F, map.Arena[x, y]); // PoD tpov_0135:0f14: 0x1F unless status 7 (0x1E)
+            Assert.Equal(0, map.IconSize(c));
+            Assert.Contains(map.Bodies, b => b is not null && ReferenceEquals(b.Creature, c) && b.Terrain == map.GroundPod((byte)x, (byte)y));
+            Assert.True(map.TryPlace(c, x, y, true, f.State)); // PoD tpov_0135:122b with lay
+            Assert.NotEqual(0, map.IconSize(c));
+            Assert.Equal(ground, map.Arena[x, y]);
+        };
+        try
+        {
+            g.Begin();
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
+    }
+
+    /// <summary>
+    /// The gate fight's placement (PoD tpov_0065:184c) with the original's team-variable bug kept puts the seventh ally at
+    /// (26, 12), where DOSBox-X's frame dragons_fight shows a Phlanarian (PodCombatDrawerTests compares the cells); with
+    /// the bug fixed (the default, original-bugs.md) it stands at (31, 13) with its team. Every other creature's square is
+    /// the same either way.
+    /// </summary>
+    [PodFact]
+    public void Gate_fight_placement_with_the_team_bug_kept_matches_dosbox()
+    {
+        if (Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is null)
+            return;
+        var at = new Dictionary<bool, List<(string, (int, int))>>();
+        foreach (bool bug in new[] { false, true })
+        {
+            FightPlacement.PodKeepPlacementTeamBug = bug;
+            try
+            {
+                var g = FromSave("dragons", new PodGameTests.QueuePlayer());
+                PodHostScreens.RunFight = f =>
+                {
+                    var map = (CombatMap)f.Geometry;
+                    at[bug] = [.. g.Memory.Party!.Members.Select(c => (c.Name, map.Position(c)))];
+                };
+                g.Begin();
+            }
+            finally
+            {
+                PodHostScreens.RunFight = null;
+                FightPlacement.PodKeepPlacementTeamBug = false;
+            }
+        }
+        Assert.Contains(("PHLANARIAN WAR", (26, 12)), at[true]);
+        Assert.DoesNotContain(at[false], x => x.Item2 == (26, 12));
+        Assert.Contains(("PHLANARIAN WAR", (31, 13)), at[false]);
+        Assert.Equal(at[false].Where(x => x.Item2 != (31, 13)).Order(), at[true].Where(x => x.Item2 != (26, 12)).Order());
+    }
+}

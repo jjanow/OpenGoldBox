@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 
 namespace GoldBox.Data.Pod;
@@ -13,9 +14,9 @@ public static partial class PodHostScreens
     /// without either the fight is refused.</summary>
     public static Action<EclCharacter>? StatRecalc { get; set; }
 
-    /// <summary>The rounds after the start (the combat screen and PoD's round start <c>tpov_00a1:0000</c>, lanes C2 / D2):
-    /// null refuses them after the placement (the shared round runs SotSB's round start, which reads fields PoD's record
-    /// lacks); headless, <c>f =&gt; f.Run()</c>.</summary>
+    /// <summary>The rounds after the start (PoD's round start <c>tpov_00a1:0000</c>, the fight loop <c>tpov_005f:010e</c>):
+    /// the Client's runs them on its combat screen; null: <c>f.Run()</c> headless (every creature without a chooser acts
+    /// through PoD's AI <c>tpov_0062</c>).</summary>
     public static Action<Fight>? RunFight { get; set; }
 
     /// <summary>
@@ -24,8 +25,9 @@ public static partial class PodHostScreens
     /// the creature list (the party, then LOADMON's monsters), the start area from the VM (C's note: DS:A9F3 / A9F4 / A9F5
     /// the party's square and facing, the 3D planes, the dungeon arena by global byte 0x21, SETUPMON's sides
     /// <c>PodSetup.Extra</c>), then the rounds (<see cref="RunFight"/>; headless the kit's controller acts for all: the PoD combat screen and menu <c>tpov_005f</c> are lanes C2 / D2's, and the after-combat unit
-    /// <c>tpov_004f</c> is not ported). Without monsters (the loader <c>tpov_0055:0367</c> is not ported, so LOADMON
-    /// appends none), without the kit or without <see cref="StatRecalc"/>, the screen is refused.
+    /// <c>tpov_004f</c> is not ported). LOADMON's loader PoD <c>tpov_0055:0367</c> builds the monsters
+    /// (<see cref="PodGame.LoadMonster"/>). Without monsters, without the kit or without <see cref="StatRecalc"/>, the
+    /// screen is refused.
     /// </summary>
     public static void Fight(PodGame g)
     {
@@ -36,6 +38,10 @@ public static partial class PodHostScreens
             g.Player.Refused("FIGHT");
             return;
         }
+        // PoD tpov_0040:11fd before the fight: the placement distance global byte 0x36 lowered to the free squares ahead
+        // (PoD tpov_0055:03d7); tpov_0111:096e and tpov_0055:1740 are not ported [?] (pod-combat.md section 7)
+        if (FreeAhead(g) is { } free && free < m.PodGlobals[FightPlacement.PodDistanceByte])
+            m.PodGlobals[FightPlacement.PodDistanceByte] = free;
         var state = new EncounterState();
         state.Monsters.AddRange(vm.PodMonsters);
         var p = m.Position;
@@ -47,11 +53,76 @@ public static partial class PodHostScreens
         };
         kit.Recalculate = recalc;
         kit.PodRecalcs = g.Recalc; // the spell unit's recalculation, heal and Restoration (lane E3)
-        var fight = kit.Create(m, state, r => r == 0 ? (ushort)0 : g.Rng.Next(r), area, time: g.Camp);
+        var fight = kit.Create(m, state, r => r == 0 ? (ushort)0 : g.Rng.Next(r), area, chooser: Chooser, time: g.Camp);
+        WireEffects(g, fight);
         LastFight = fight;
-        if (RunFight is { } run)
-            run(fight);
-        else
-            g.Player.Refused("COMBAT ROUNDS");
+        (RunFight ?? (f => f.Run()))(fight);
+        AfterCombat(g, fight); // PoD tpov_004f:145f (PodHostScreens.AfterCombat.cs)
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_0055:03d7</c>(facing, y, x): outdoors (global byte 0x21 = 0) 2, and global byte 0x37 := 2; in 3D the
+    /// squares ahead of the party with no wall (PoD <c>tpov_012a:05b9</c>, <see cref="PodExplore.Wall"/>) counted from its
+    /// square in its facing, at most 2 (N y − 1, E x + 1, S y + 1, W x − 1; another facing does not step). Null without a
+    /// loaded map.
+    /// </summary>
+    public static byte? FreeAhead(PodGame g)
+    {
+        var gl = g.Memory.PodGlobals;
+        if (gl[FightPlacement.PodDungeonByte] == 0)
+        {
+            gl[0x37] = 2;
+            return 2;
+        }
+        if (g.Map is not { } map)
+            return null;
+        var p = g.Memory.Position;
+        int x = p.X, y = p.Y, f = p.Facing;
+        byte n = 0;
+        static int Wrap(int v) => v < 0 ? 15 : v >= 16 ? 0 : v; // tpov_012a:05b9's own wrap of its arguments
+        while (n < 2 && PodExplore.Wall(map, g.Vm.CurrentScript, Wrap(x), Wrap(y), f) == 0)
+        {
+            n++;
+            switch (f)
+            {
+                case 0: y--; break;
+                case 2: x++; break;
+                case 4: y++; break;
+                case 6: x--; break;
+            }
+        }
+        return n;
+    }
+
+    /// <summary>The player's side of the fight's menu (the Client's combat chooser); null: every creature acts through
+    /// the AI (headless).</summary>
+    public static IFightMenuChooser? Chooser { get; set; }
+
+    /// <summary>
+    /// The fight's effect engine (the kit's: PoD's handler unit <c>tpov_007c</c>, PoD's rolls) gets the game's host
+    /// inputs: DS:880C = 5 for the handlers (the fight's game mode), the creature list, items, the current creature, the
+    /// spell table, lane R's recalculations and the game's seams (heal, recalculations, items, level drain) where they
+    /// are set; the combat record view (<c>PodEffects.CombatOf</c>) is the engine's own over the fight's records.
+    /// </summary>
+    private static void WireEffects(PodGame g, Fight fight)
+    {
+        if (fight.Effects is not EffectHandlers fx || fx.PodEngine is not { } unit)
+            return;
+        unit.Mode = 5;
+        fx.UsePodCombatView();
+        unit.Party = () => g.Memory.Party?.Members ?? [];
+        unit.ItemsOf = c => c.Items;
+        unit.SpellTable ??= g.EffectUnit.SpellTable;
+        fx.PodRecalcs ??= g.Recalc;
+        var from = g.Effects.PodSeams;
+        var to = fx.PodSeams;
+        to.Heal ??= from.Heal;
+        to.Recalc ??= from.Recalc;
+        to.ClassRecalc ??= from.ClassRecalc;
+        to.AddItem ??= from.AddItem;
+        to.ReadyItem ??= from.ReadyItem;
+        to.Pick ??= from.Pick;
+        to.LevelXp ??= from.LevelXp;
+        to.LevelLost ??= from.LevelLost;
     }
 }

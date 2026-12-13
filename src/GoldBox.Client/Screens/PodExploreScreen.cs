@@ -37,6 +37,11 @@ public sealed partial class PodExploreScreen : IScreen
     private TimeSpan _delayEnd;
     private string? _fault;
     private TimeSpan _nextPass;
+    /// <summary>The fight's screen and menu (the host's fight hook runs its rounds here, <see cref="PodCombatClient"/>).</summary>
+    private readonly PodCombatClient _combat;
+
+    /// <summary>The fight part (smoke checks).</summary>
+    public PodCombatClient Combat => _combat;
     private readonly PodGameFlow? _flow;
     private bool _over;
 
@@ -64,6 +69,7 @@ public sealed partial class PodExploreScreen : IScreen
         var line = client.Content.ModuleTexts()?.GetValueOrDefault("PodExplore.CommandLine");
         var all = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
         _words = all.Length == 7 ? all[1..] : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
+        _combat = new PodCombatClient(game, runner, font);
         _flow = client.Flow?.Invoke(game); // the intro, title and start menu, the end game (lane W2); null: the area loop at once
         _runner.Start(() =>
         {
@@ -81,6 +87,8 @@ public sealed partial class PodExploreScreen : IScreen
 
     public GameAction? MapClick(ScreenClick click)
     {
+        if (_combat.Screen.Active)
+            return _combat.Screen.MapClick(click);
         int col = click.X / 8, row = click.Y / 8;
         if (row == MenuRow)
         {
@@ -134,8 +142,19 @@ public sealed partial class PodExploreScreen : IScreen
         return null;
     }
 
+    public void Hover(int x, int y)
+    {
+        if (_combat.Screen.Active)
+            _combat.Screen.Hover(x, y);
+    }
+
     public void Update(ActionInput input)
     {
+        if (_combat.Screen.Active && _runner.Fault is null)
+        {
+            _combat.Screen.Update(input);
+            return;
+        }
         if (_runner.Fault is { } fault && _fault is null)
         {
             _fault = fault.GetType().Name + ": " + fault.Message;
@@ -324,6 +343,11 @@ public sealed partial class PodExploreScreen : IScreen
 
     public void Draw(IndexedFrame frame, ActionInput input)
     {
+        if (_combat.Screen.Active)
+        {
+            _combat.Screen.Draw(frame, input);
+            return;
+        }
         frame.Clear(0);
         if (DrawPicture(frame))
             return;

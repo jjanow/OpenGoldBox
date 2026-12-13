@@ -396,6 +396,12 @@ public static class PodTextCatalog
         ["Msg.SotsbBuys"] = 0xC107, // DS:2297, referenced
         ["Msg.SotsbBuysA"] = 0xC130, // DS:22C0, referenced
         ["Msg.ExperiencePoints"] = 0xC36C, // DS:24FC, referenced
+        ["Msg.PartyFled"] = 0xC224, // DS:23B4, tpov_004f:0b99 (lane X)
+        ["Msg.PodPartyLost"] = 0xC24D, // DS:23DD, tpov_004f:0b99
+        ["Msg.PartyWon"] = 0xC276, // DS:2406, tpov_004f:0b99
+        ["Msg.FoundTreasure"] = 0xC2F1, // DS:2481, tpov_004f:0b99 (no monsters; the treasure line)
+        ["Msg.PodNoTreasure"] = 0xC31A, // DS:24AA, tpov_004f:0b99
+        ["Msg.PodShareEach"] = 0xC343, // DS:24D3, tpov_004f:0b99 (before the share)
         ["Msg.HowCanWeHelp"] = 0xC5D3, // DS:2763, referenced
         ["Msg.AppraisePrompt"] = 0xC6A0, // DS:2830, referenced
         ["PartyMsg.SotsbPickCharacter"] = 0xC6C9, // DS:2859, referenced

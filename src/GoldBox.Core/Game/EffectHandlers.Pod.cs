@@ -110,7 +110,16 @@ public sealed partial class EffectHandlers
             p.Morale = f.Morale;
         }
         p.Cell9CFE = SotsbCell7D44;
-        p.Handler(id, c, node ?? new byte[9], removed);
+        _podDepth++;
+        try
+        {
+            p.Handler(id, c, node ?? new byte[9], removed);
+        }
+        finally
+        {
+            if (--_podDepth == 0 && _podCombatView)
+                PodCombatFlush();
+        }
         SotsbCell7D44 = p.Cell9CFE; // PoD DS:9CFE, an age changed (handler 0x27, PoD tpov_007c:0eb6): the fight end's ageing
         Cells.SaveRoll = p.SaveRoll;
         Cells.PendingEffect = p.PendingEffect;
@@ -131,6 +140,53 @@ public sealed partial class EffectHandlers
         foreach (var d in p.Diagnostics)
             Diagnostics.Add(d);
         p.Diagnostics.Clear();
+    }
+
+    // The combat record view (PodEffects.CombatOf): PoD's handlers read and write a creature's 0x16-byte combat record
+    // (record +0x1E7, the far pointer +9 its other creature); the fight keeps ours (CombatRecord, PoD's raw byte r at our
+    // ToModel(r), FightKit.Pod.cs). A view is made on first use in a handler run, shared by the nested handler calls;
+    // when the outermost run ends, only the bytes (and the other creature) the handlers changed are written to the
+    // fight's record, so what the fight itself did meanwhile (a creature downed: PoD tpov_0135:0f14 clears +3, +5, +6)
+    // stays.
+    private readonly Dictionary<EclCharacter, (CombatRecord Rec, PodCombat View, byte[] Was, EclCharacter? WasTarget)> _podCombat =
+        new(ReferenceEqualityComparer.Instance);
+    private int _podDepth;
+    private bool _podCombatView;
+
+    /// <summary>The handler unit's combat records (<see cref="PodEffects.CombatOf"/>) are views over the attached
+    /// fight's (<see cref="Attach(Fight)"/>); the PoD fight host's choice (tests that script CombatOf leave it off).</summary>
+    public void UsePodCombatView()
+    {
+        _podCombatView = true;
+        if (podEngine is { } p)
+            p.CombatOf = PodCombatOf;
+    }
+
+    /// <summary>Tests: the fight state the views read (as <see cref="Trigger"/> / <see cref="Attach(Fight)"/> set it).</summary>
+    internal void PodUseFightState(FightState s) => _fight = s;
+
+    private PodCombat PodCombatOf(EclCharacter c)
+    {
+        if (!_podCombat.TryGetValue(c, out var v))
+        {
+            var rec = _fight.Record(c);
+            var raw = PodCombatRecord.Raw(rec);
+            _podCombat[c] = v = (rec, new PodCombat((byte[])raw.Clone()) { Target = rec.Other }, raw, rec.Other);
+        }
+        return v.View;
+    }
+
+    private void PodCombatFlush()
+    {
+        foreach (var (rec, view, was, wasTarget) in _podCombat.Values)
+        {
+            for (int r = 0; r < PodCombatRecord.Size; r++)
+                if (view.Bytes[r] != was[r])
+                    rec[PodCombatRecord.ToModel(r)] = view.Bytes[r];
+            if (!ReferenceEquals(view.Target, wasTarget))
+                rec.Other = view.Target;
+        }
+        _podCombat.Clear();
     }
 
     /// <summary>
@@ -178,7 +234,7 @@ public sealed partial class EffectHandlers
             else
                 Missing("tpov_00ec:0ebf");
         }
-        public void EndActions(EclCharacter c) => Missing("tpov_00ec:2cf6");
+        public void EndActions(EclCharacter c) => PodCombatRows.EndActions(fx._fight.Record(c)); // PoD tpov_00ec:2cf6 (lane D3)
         public void CountTeams() { }
         public void Message(EclCharacter c, PodText text, byte colour, byte row) { }
         public void ClearMessages() { }
@@ -189,6 +245,8 @@ public sealed partial class EffectHandlers
         public void ForgetSpell(EclCharacter c, byte spell) => Missing("tpov_00ec:186d");
         public byte Distance(EclCharacter a, EclCharacter b)
         {
+            if (fx.Geometry is CombatMap { Pod: true } map)
+                return (byte)map.DistancePod(a, b); // PoD tpov_00ec:2c22 (lane D3's CombatMap.DistancePod)
             Missing("tpov_00ec:2c22");
             return 0xFF;
         }

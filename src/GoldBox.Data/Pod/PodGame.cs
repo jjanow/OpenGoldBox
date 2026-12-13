@@ -192,6 +192,23 @@ public sealed class PodGame
         return id - 1 < _templates.Count ? _templates[id - 1] : null;
     }
 
+    /// <summary>The combat icon (CPIC block) LOADMON put in each icon slot (the slot's picture), for the fight's drawing.</summary>
+    public Dictionary<int, byte> CombatPictures { get; } = [];
+
+    /// <summary>
+    /// LOADMON's loader PoD <c>tpov_0055:0367</c>: a 0x1FE-byte record from <c>tpov_006e:1aa3(record, 0, id)</c>
+    /// (<see cref="PodNpcLoader.Load"/> with the pool flag 0: the items from GetMem) on the content's MON1 blocks, the
+    /// class bits DS:6DB2 from <see cref="Recalc"/>; the picture is noted for slot <paramref name="iconSlot"/>. Null: no
+    /// record (the program halts on "Unable to load monster"). Confirmed: PodMonsterLoaderProgramTests (400 cases).
+    /// </summary>
+    public EclCharacter? LoadMonster(byte id, byte picture, int iconSlot)
+    {
+        var rec = PodNpcLoader.Load(Content.Monster(1, id), Recalc is { } r ? r.D : null, pool: false);
+        if (rec is not null)
+            CombatPictures[iconSlot] = picture;
+        return rec;
+    }
+
     /// <summary>The spell table's casting-class byte (DS:6518 + 16 · id; 0 without the kit).</summary>
     public int SpellClass(int id) => Kit?.Spells[id].CastClass ?? 0;
 

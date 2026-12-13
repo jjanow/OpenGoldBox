@@ -64,6 +64,9 @@ public sealed class CombatScreen
 
     public bool Active => _view.Active;
 
+    /// <summary>A game's own drawing of the map window (PoD's VGA ground and icons); null: the EGA map below.</summary>
+    public Action<IndexedFrame, CombatView>? MapDrawer { get; init; }
+
     /// <summary>The status words by record byte 0x10C (START DS:1047, 13 bytes each; the panel's out-of-play line).</summary>
     public Func<int, string?> StatusName { get; init; } = _ => null;
 
@@ -1243,7 +1246,10 @@ public sealed class CombatScreen
         }
         f.Clear(0);
         DrawFrame(f);
-        DrawMap(f);
+        if (MapDrawer is { } md)
+            md(f, _view); // PoD's VGA map (PodCombatDrawer)
+        else
+            DrawMap(f);
         DrawPanel(f);
         DrawLines(f, input);
         DrawItemEffectText(f);

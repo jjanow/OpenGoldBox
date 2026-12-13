@@ -143,6 +143,8 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     public IReadOnlyList<byte> PodShopStock(byte set) => H.ShopStock?.Invoke(game, set) ?? [];
     /// <summary>TREASURE's and SHOP's 17-byte item template (<see cref="PodGame.ItemTemplate"/>).</summary>
     public byte[]? PodItemTemplate(byte id) => game.ItemTemplate(id);
+    /// <summary>LOADMON's loader PoD <c>tpov_0055:0367</c> (<see cref="PodGame.LoadMonster"/>).</summary>
+    public EclCharacter? PodLoadMonster(byte monster, byte picture, int iconSlot) => game.LoadMonster(monster, picture, iconSlot);
     public void Shop(byte set)
     {
         if (H.Shop is { } shop)

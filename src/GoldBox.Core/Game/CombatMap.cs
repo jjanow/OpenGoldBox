@@ -289,6 +289,11 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
             fight.Sound.Cue(Sound.SoundCue.Body);
             fight.Sound.EndResident();
         }
+        if (Pod)
+        {
+            DownedPod(c, fight); // PoD tpov_0135:0f14 (CombatMap.PodScreen.cs)
+            return;
+        }
         int slot = Slot(c);
         var rec = fight.Record(c);
         if (rec[CombatRecord.NotParty] == 0)
@@ -318,6 +323,8 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// </summary>
     public bool TryPlace(EclCharacter c, int x, int y, bool moving, FightState fight)
     {
+        if (Pod)
+            return TryPlacePod(c, x, y, moving, fight); // PoD tpov_0135:122b (CombatMap.PodScreen.cs)
         if (Sotsb)
             return TryPlaceSotsb(c, x, y, moving, fight);
         int slot = Slot(c);

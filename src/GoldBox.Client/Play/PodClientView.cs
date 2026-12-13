@@ -42,6 +42,13 @@ public sealed class PodClientView
             frames is not null && frames.TryGetValue("view", out var l) ? l : null, palette);
     }
 
+    /// <summary>A still's colours into the screen's DAC (the fight's pictures, <see cref="PodCombatDrawer"/>).</summary>
+    public void LoadColours(PodColours c)
+    {
+        Screen.Palette.Load(c.First, c.Rgb6);
+        _palette?.SyncVga();
+    }
+
     /// <summary>The redraw <c>tpov_010e:0000</c> (PoD) in 3D: the frame, then the view (or the area map).</summary>
     public void Draw(IndexedFrame f, PodGame game)
     {

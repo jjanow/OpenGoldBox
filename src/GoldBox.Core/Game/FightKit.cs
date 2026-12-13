@@ -192,6 +192,6 @@ public sealed partial class FightKit
     public sealed class AllQuickController(MonsterAi ai) : IFightController
     {
         public MonsterAi Ai { get; } = ai;
-        public void Act(Fight fight, EclCharacter creature, bool auto) => Ai.Turn(fight, creature);
+        public void Act(Fight fight, EclCharacter creature, bool auto) => Ai.Act(fight, creature, true); // Turn, or PoD's tpov_0062:000f
     }
 }
