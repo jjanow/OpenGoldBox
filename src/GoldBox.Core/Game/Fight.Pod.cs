@@ -22,6 +22,22 @@ public sealed partial class Fight
     /// left empty or the round limit; after that the turns of every later round run to their end.</summary>
     private bool _podStoppedOnce;
 
+    /// <summary>PoD's turn order DS:AEED + 4k as it stands (slot k = index k − 1), for the turn menu's Delay
+    /// (<see cref="FightMenu.PodDelayOrder"/>); empty outside the turns.</summary>
+    internal IList<EclCharacter> PodOrder => _sotsbOrder;
+
+    /// <summary>DS:B011, the slot whose turn runs (1-based). The turn menu's Delay and quick keys lower it by one: the
+    /// loop (<see cref="TurnsPod"/>) then runs that slot again.</summary>
+    internal int PodSlot
+    {
+        get => _sotsbSlot + 1 - (_sotsbDelayed ? 1 : 0);
+        set
+        {
+            if (value < PodSlot)
+                _sotsbDelayed = true;
+        }
+    }
+
     /// <summary>
     /// PoD <c>tpov_005f:010e</c> after the fight start (<c>tpov_0065:1c1e</c>): for each creature in list order the
     /// effects of trigger 0x18 (<c>tpov_00e2:04dd</c>). The fight's call of <c>tpov_00a1:4943</c> before the start is the

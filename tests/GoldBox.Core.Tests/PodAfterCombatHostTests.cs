@@ -133,4 +133,53 @@ public class PodAfterCombatHostTests
         Assert.Equal(6, menus[1].Split('/').Length); // the caster current: Detect offered
         Assert.Contains(player.Log, l => l.StartsWith("menu ", StringComparison.Ordinal) && l.Contains('*'));
     }
+
+    /// <summary>COMBAT after TREASURE (no fight, DS:C58A = 0): PoD <c>tpov_0040:11fd</c> runs the step after combat
+    /// <c>tpov_004f:145f</c> whole (s184; before, a Money / Items / Exit stand-in). Sasha's TREASURE (three scrolls, no
+    /// money; trace_treasure_take): the summary, the loot menu View / Take / Pool / Exit, Take lists the scrolls and Binky
+    /// takes the first, Exit leaves on No. Binky's experience after the step equals DOSBox-X's slot B save (+100, the
+    /// award <c>:051d</c>).</summary>
+    [PodFact]
+    public void Sasha_treasure_runs_the_step_after_combat()
+    {
+        if (PodFightHostingTests.Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "sasha", "SAVGAMA.PTY")) is null)
+            return;
+        var player = new ScriptPlayer();
+        var g = PodFightHostingTests.FromSave("sasha", player);
+        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!)!, null);
+        var binky = g.Memory.Party!.Members[0];
+        int items = binky.Items.Count;
+        uint? exp = null;
+        int? left = null;
+        g.Hooks.Treasure = x =>
+        {
+            PodHostScreens.AfterCombat(x, null);
+            exp = BitConverter.ToUInt32(binky.Record, 0x172);
+            left = x.Vm.PodTreasureItems.Count;
+        };
+        PodHostScreens.ShowLoot = true;
+        try
+        {
+            player.Answers.Enqueue(0); // Yes to Sasha
+            player.Keys.Enqueue((1, false)); // Take (no money: the item list)
+            player.Answers.Enqueue(0); //   the first scroll
+            player.Answers.Enqueue(2); //   Exit (two left)
+            player.Keys.Enqueue((0x1B, true)); // Escape = Exit
+            player.Answers.Enqueue(1); // treasure left: No = leave
+            g.Begin();
+            g.Loop.Execute(GoldBox.Core.Explore.PodCommand.Forward);
+        }
+        finally
+        {
+            PodHostScreens.ShowLoot = null;
+        }
+        Assert.DoesNotContain("refused TREASURE", player.Log);
+        Assert.Contains("keymenu View/Take/Pool/Exit", player.Log);
+        Assert.DoesNotContain(player.Log, l => l.Contains("Money/Items/Exit", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(items + 1, binky.Items.Count);
+        Assert.Equal(0, left); // the pool's items freed after the loot menu (tpov_004f:145f step 6)
+        string? after = PodTraceReplayTests.Fixtures is { } fx ? Path.Combine(fx, "trace_treasure_take", "after", "CHRDATB1.SAV") : null;
+        if (after is not null && File.Exists(after))
+            Assert.Equal(BitConverter.ToUInt32(File.ReadAllBytes(after), 0x172), exp);
+    }
 }

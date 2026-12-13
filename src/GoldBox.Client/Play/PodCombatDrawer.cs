@@ -19,6 +19,9 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
 {
     public const int MapX = 8, MapY = 8, Square = 24, Squares = 7, SeeThrough = 8;
 
+    /// <summary>The cursor icon 0x1C's still: COMSPR 0x1C − 0x0D (tpov_0065:1c1e's loads).</summary>
+    public const int CursorBlock = PodCombatScreen.CursorIcon - 0x0D;
+
     private readonly Dictionary<(string, int), PodStill?> _stills = [];
 
     private PodStill? Still(string name, int id)
@@ -37,6 +40,7 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
         if (view.Fight is not { Map: CombatMap map } fight)
             return;
         var ground = Still(view.Dungeon ? "DUNGCOM" : "WILDCOM", 1);
+        var box = view.Cursor is not null ? Still("COMSPR", CursorBlock) : null; // its colours 64..95 with the fight's (tpov_0065:1ca0)
         Colours(ground, map);
         int x1 = MapX + Squares * Square, y1 = MapY + Squares * Square;
         for (int r = 0; r < Squares; r++)
@@ -49,6 +53,16 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
                 if (tile >= 0 && tile < ground.Items.Count)
                     VgaDraw.Picture(f, MapX + c * Square, MapY + r * Square, ground.Width, ground.Height, ground.Items[tile]);
             }
+        // The cursor box PoD tpov_0135:02ac (PodCombatScreen.DrawCursor): over each cell of an icon of the cursor's size
+        // (arena +5) in view the icon 0x1C, see-through 8, under the creature drawn next. The fight start tpov_0065:1c1e
+        // loads COMSPR i into icon slot i + 0x0D (i = 0..0x15), so slot 0x1C holds COMSPR 15.
+        if (view.Cursor is { } cur && box is { Items.Count: > 0 })
+        {
+            for (int k = 0; k < map.IconCells; k++)
+                if (map.IconCell(view.CursorSize, k, out int dx, out int dy) && view.InView(cur.X + dx, cur.Y + dy))
+                    VgaDraw.PictureIn(f, MapX, MapY, x1 - MapX, y1 - MapY, MapX + (cur.X + dx - view.ViewX) * Square,
+                        MapY + (cur.Y + dy - view.ViewY) * Square, box.Width, box.Height, box.Items[0], SeeThrough);
+        }
         foreach (var c in fight.List)
         {
             if (!map.OnMap(c))

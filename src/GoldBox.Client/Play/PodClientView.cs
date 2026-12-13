@@ -42,10 +42,17 @@ public sealed class PodClientView
             frames is not null && frames.TryGetValue("view", out var l) ? l : null, palette);
     }
 
-    /// <summary>A still's colours into the screen's DAC (the fight's pictures, <see cref="PodCombatDrawer"/>).</summary>
+    /// <summary>
+    /// A still's colours into the screen's DAC (the fight's pictures, <see cref="PodCombatDrawer"/>; the program's combat
+    /// buffer DS:CF1E), never into the 3D screen's DS:D21E. COMBAT PoD <c>tpov_0040:11fd</c> sets DS:D91E (at
+    /// <c>:121b</c>), so the first redraw after the fight puts the view's colours 32..179 back
+    /// (<see cref="PodViewScreen.Redraw"/>, PoD <c>tpov_010e:007d</c>); without it the 3D view came back in the
+    /// fight's colours (s183, fixed s184).
+    /// </summary>
     public void LoadColours(PodColours c)
     {
         Screen.Palette.Load(c.First, c.Rgb6);
+        Screen.ViewColoursDue = true;
         _palette?.SyncVga();
     }
 

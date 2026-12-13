@@ -19,6 +19,7 @@ namespace GoldBox.Core.Tests;
 /// morale bytes, in-play bytes, enemy hit-point percentage, RandSeed, stat recalculations in list order and one trigger
 /// 8 per creature with PoD +0x10 = 0.
 /// </summary>
+[Collection("PodHostScreens")] // FightPlacement.PodKeepPlacementTeamBug, shared with PodFightHostingTests
 public class PodFightStartProgramTests
 {
     private const int Rec = 0x1FE;

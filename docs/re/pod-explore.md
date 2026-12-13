@@ -193,7 +193,9 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
 - **Town (lane H2's ports).** The temple hook (`tpov_004c:0b3c`: Heal's eleven rows by spell name, Repair, View; the
   heal `PodTemple.HealRoutine`, Restoration `PodRestoration`; Raise Dead / Resurrection, Remove Curse and the
   recalculation `tpov_00e2:186e` are seams `[?]`; the temple's lines show the text's name until their strings are in
-  the catalogue `[?]`); the treasure hook (Money: platinum through `PodMoney.Take`; Items: `PodTreasureMaker.TakeItem`);
+  the catalogue `[?]`); the treasure hook: COMBAT `tpov_0040:11fd` with no fight (DS:C58A = 0, neither the vault's
+  +0x30 nor the temple's +0x13) runs the step after combat `tpov_004f:145f` whole (`PodHostScreens.AfterCombat`(g, null):
+  the summary, the award, the loot menu; s184, before a Money / Items / Exit stand-in that gave no experience);
   the shop's View = the Items page (`PodHostScreens.ItemsPage`: Halve, Join, Sell, Id; Ready, Use, Trade, Drop refused
   for the items lane), Take, Pool, Share (`PodMoney`), Appraise (`PodItems.Appraise`).
 - **Words.** Catalogue keys from the program's own strings (image DS + 0x9E70): `PodCamp.Menu` DS:32A5, `.Alter`

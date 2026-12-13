@@ -17,8 +17,8 @@ namespace GoldBox.Client.Tests;
 /// (PoD <c>tpov_013e:04b3</c>'s icons, DUNGCOM 1). DOSBox-X's frame <c>dragons_fight</c> (Dominic's turn, a seed of its
 /// own) is compared cell by cell at its view origin: every cell without a party member equals the original (the
 /// ground, the allies', monsters' and members' icons (the members' built and recoloured by PoD <c>tpov_006e:07ff</c>,
-/// <see cref="PodMemberIcon"/>) and squares: the placement) but the one the fixed placement bug changes and Dominic's,
-/// under the cursor box (not ported).
+/// <see cref="PodMemberIcon"/>) and squares: the placement; Dominic's over the cursor box) but the one the fixed
+/// placement bug changes.
 /// </summary>
 [Collection("PodHostScreens")] // the static fight hooks (PodHostScreens.RunFight / StatRecalc / Chooser)
 public class PodCombatDrawerTests
@@ -38,7 +38,7 @@ public class PodCombatDrawerTests
     }
 
     [Fact]
-    public void The_gate_fights_start_equals_dosbox_but_the_cursor_and_the_fixed_placement()
+    public void The_gate_fights_start_equals_dosbox_but_the_fixed_placement()
     {
         if (!PodData.Present || Fixture(Path.Combine("saves", "dragons", "SAVGAMA.PTY")) is not { } pty
             || Fixture(Path.Combine("view", "dragons_fight.png")) is not { } png)
@@ -67,7 +67,8 @@ public class PodCombatDrawerTests
                 for (int ox = dx0 - 6; ox <= dx0; ox++)
                 {
                     var f = new IndexedFrame(320, 200);
-                    var view = new CombatView { Fight = fight, ViewX = ox, ViewY = oy, Dungeon = FightPlacement.PodDungeonArena(g.Memory) };
+                    var view = new CombatView { Fight = fight, ViewX = ox, ViewY = oy, Dungeon = FightPlacement.PodDungeonArena(g.Memory),
+                        Cursor = (dx0, dy0), CursorSize = map.SlotSize(map.Slot(dominic)) }; // his turn: the cursor box on his square
                     drawer.Draw(f, view);
                     int equal = 0;
                     var bad = new List<(int, int)>();
@@ -90,12 +91,12 @@ public class PodCombatDrawerTests
                         (best, bestOrigin, bestBad) = (equal, (ox, oy), bad);
                 }
             // every cell equals the original's (the members' icons built and recoloured as tpov_006e:07ff does,
-            // PodMemberIcon) but two: Dominic's, under the cursor box (not ported), and (26, 12): the original's
-            // placement bug puts the seventh ally there (DOSBox-X), the fixed placement with its team
+            // PodMemberIcon; Dominic's over the cursor box COMSPR 15, tpov_0135:02ac, s184) but one, (26, 12): the
+            // original's placement bug puts the seventh ally there (DOSBox-X), the fixed placement with its team
             // (PodFightHostingTests.Gate_fight_placement_with_the_team_bug_kept_matches_dosbox)
-            var allowed = new HashSet<(int, int)> { map.Position(dominic), (26, 12) };
+            var allowed = new HashSet<(int, int)> { (26, 12) };
             Assert.True(bestBad.All(allowed.Contains), $"differ at {string.Join(" ", bestBad)} (origin {bestOrigin})");
-            Assert.True(best >= 47, $"{best} of 49 cells equal at {bestOrigin}");
+            Assert.True(best >= 48, $"{best} of 49 cells equal at {bestOrigin}");
         };
         try
         {

@@ -35,6 +35,8 @@ public sealed partial class PodExploreScreen
         {
             _keyMenuFor = r;
             _menuState.ShowFirst((byte)Math.Max(0, r.Items.Count - 1));
+            if (_player.TakeMenuLit() is { } lit)
+                _menuState.Lit = lit;
             _keyMenu = new PodMenu(_menuState, r.Prompt ?? "", string.Join(' ', r.Items), false);
         }
         return _keyMenu;
@@ -60,7 +62,9 @@ public sealed partial class PodExploreScreen
                 if (!menu.Done)
                     return true;
                 _keyMenu = null;
-                _runner.Answer((menu.Answer ?? 0xFF, _menuState.Extended));
+                // (int, bool): PodClientPlayer.KeyMenu takes only a ValueTuple<int, bool>; a (byte, bool) read as Escape (s184)
+                _player.MenuAnswered(_menuState.Lit);
+                _runner.Answer(((int)(menu.Answer ?? 0xFF), _menuState.Extended));
                 return true;
             }
             case PodRawKeyRequest:
@@ -100,6 +104,8 @@ public sealed partial class PodExploreScreen
             _listExit = n > 1 && c.Items[n - 1].Trim().Equals("Exit", StringComparison.OrdinalIgnoreCase);
             var rows = c.Items.Take(_listExit ? n - 1 : n).Select(i => new PodListEntry(i)).ToList();
             _menuState.ShowFirst(0);
+            if (_player.TakeMenuLit() is { } lit)
+                _menuState.Lit = lit;
             _list = new PodListWindow(_menuState, c.Prompt ?? "", "Select", ListLeft, TextRow, ListRight, PromptRow - 1,
                 rows, _listExit, 0, Math.Clamp(c.Selected, 0, rows.Count - 1), true);
         }

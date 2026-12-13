@@ -186,7 +186,11 @@ public static partial class PodHostScreens
             for (byte k = 0; k < 6; k++)
                 if (offered[k])
                     codes.Add(k);
-            return KeyPick(words, codes);
+            P.SetMenuLit(cursor); // DS:AAE5 = the loop's cursor (tpov_004f:107c), read back after the menu
+            var pick = KeyPick(words, codes);
+            if (P.LastMenuLit() is { } lit)
+                cursor = lit;
+            return pick;
         }
 
         public void MarkCurrent(bool on) { } // the Client draws the party list and its current member itself
@@ -262,6 +266,7 @@ public static partial class PodHostScreens
         {
             var rows = pool.Select(it => it[0] is > 0 and <= 0x28 ? System.Text.Encoding.Latin1.GetString(it, 1, it[0]) : ItemName(it)).ToList();
             rows.Add(T("Pick.Exit", "Exit").Trim());
+            P.SetMenuLit(state.MenuCursor); // DS:AAE5 = 1, set by tpov_004f:0e4b before the list
             int i = P.Menu(texts?.ListHeading ?? T("Msg.TakePrompt", "Take: "), rows, true);
             if (i >= pool.Count)
                 return true;

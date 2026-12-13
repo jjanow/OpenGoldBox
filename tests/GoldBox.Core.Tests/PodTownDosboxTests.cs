@@ -91,7 +91,8 @@ public class PodTownDosboxTests
         var treasure = new List<byte[]> { scroll, (byte[])scroll.Clone(), (byte[])scroll.Clone() };
         Assert.True(PodTreasureMaker.TakeItem(c, treasure, scroll));
         Assert.Equal(2, treasure.Count);
-        // The event's own award (the script's experience, not this screen): +100 on the dword 0x172.
+        // The award of the step after combat that COMBAT runs after TREASURE (tpov_004f:145f, s184; this test calls only
+        // the take): +100 on the dword 0x172.
         uint exp = BitConverter.ToUInt32(c.Record, 0x172) + 100;
         BitConverter.GetBytes(exp).CopyTo(c.Record, 0x172);
         AssertSaved(dir, c);

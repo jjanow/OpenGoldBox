@@ -43,16 +43,30 @@ public class PodClientWiringTests
         var bytes = File.ReadAllBytes(png);
         var (_, _, px) = IndexedPng.Decode(bytes);
         var rgb = IndexedPng.Palette(bytes)!;
-        int diff = 0;
-        for (int y = PodClientView.Y; y < PodClientView.Y + 88; y++)
-            for (int x = PodClientView.X; x < PodClientView.X + 88; x++)
-            {
-                var c = view.Screen.Palette.Colour(f[x, y]);
-                int k = px[y * 320 + x];
-                if (c != (rgb[3 * k], rgb[3 * k + 1], rgb[3 * k + 2]))
-                    diff++;
-            }
-        Assert.Equal(0, diff);
+        int Diff()
+        {
+            int diff = 0;
+            for (int y = PodClientView.Y; y < PodClientView.Y + 88; y++)
+                for (int x = PodClientView.X; x < PodClientView.X + 88; x++)
+                {
+                    var c = view.Screen.Palette.Colour(f[x, y]);
+                    int k = px[y * 320 + x];
+                    if (c != (rgb[3 * k], rgb[3 * k + 1], rgb[3 * k + 2]))
+                        diff++;
+                }
+            return diff;
+        }
+        Assert.Equal(0, Diff());
+        // s184: a fight's stills load their colours into the DAC (PodCombatDrawer: the ground, COMSPR, a CPIC keeping
+        // 144..255); COMBAT's DS:D91E makes the next redraw put 32..179 back from DS:D21E (s183: the view came back
+        // garbled)
+        var module = (GameModule)pod.Content;
+        foreach (var (name, id) in new[] { ("DUNGCOM", 1), ("COMSPR", 15), ("CPIC1", 1) })
+            if (module.ArtData(name, id) is { } b && GoldBox.Data.Pod.PodStill.TryDecode(b) is { } still)
+                view.LoadColours(still.Colours);
+        Assert.NotEqual(0, Diff()); // the fight's colours in the DAC
+        view.Draw(f, game);
+        Assert.Equal(0, Diff());
         runner.Dispose();
     }
 

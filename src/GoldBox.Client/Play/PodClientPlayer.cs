@@ -129,6 +129,21 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
             _page = draws.ToList();
     }
 
+    private int _lit = -1;
+
+    /// <summary>DS:AAE5 as the program set it for the next menu or list (<see cref="IPodPlayer.SetMenuLit"/>).</summary>
+    public void SetMenuLit(byte lit) => Interlocked.Exchange(ref _lit, lit);
+
+    private int _lastLit = -1;
+
+    /// <summary>The lit entry when the last menu answered (set by the screen before it answers).</summary>
+    public void MenuAnswered(byte lit) => Interlocked.Exchange(ref _lastLit, lit);
+
+    public byte? LastMenuLit() => Volatile.Read(ref _lastLit) is var v and >= 0 ? (byte)v : null;
+
+    /// <summary>The lit entry set for the menu now shown (once), or null.</summary>
+    public byte? TakeMenuLit() => Interlocked.Exchange(ref _lit, -1) is var v and >= 0 ? (byte)v : null;
+
     public (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words) =>
         words.Count == 0 ? (0x1B, true)
             : runner.Ask(new PodKeyMenuRequest(prompt, words)) is ValueTuple<int, bool> a ? a : (0x1B, true);

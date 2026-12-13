@@ -55,6 +55,13 @@ public interface IPodPlayer
     /// Escape, ...): (word, false) or (scan code, true). Default: <see cref="Menu"/>'s word.</summary>
     (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words) => (Menu(prompt, words, false), false);
 
+    /// <summary>DS:AAE5, the lit entry of the next menu or list (<c>tpov_0108:1009</c> / <c>:1d45</c>), as the program sets
+    /// it before the call (e.g. <c>tpov_004f:0e4b</c>'s 1 before the take list). Default: ignored.</summary>
+    void SetMenuLit(byte lit) { }
+
+    /// <summary>DS:AAE5 as the last menu left it (the lit entry when it answered), or null (default: not tracked).</summary>
+    byte? LastMenuLit() => null;
+
     /// <summary>One raw key (root:6887's ReadKey): the ASCII byte, and the scan code when it is 0. Default: Escape.</summary>
     (byte Ascii, byte Scan) ReadKey() => (0x1B, 0);
 }

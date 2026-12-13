@@ -19,11 +19,12 @@ public static partial class PodHostScreens
     /// (in a shop), Ready, Use, Trade; Drop is not ported [?].</summary>
     public static readonly string[] ItemsWords = ["READY", "USE", "TRADE", "DROP", "HALVE", "JOIN", "SELL", "ID", "EXIT"];
 
-    /// <summary>The town hooks of this file (a hook already set stays): the temple and the treasure screen.</summary>
+    /// <summary>The town hooks of this file (a hook already set stays): the temple, and COMBAT's treasure path: PoD
+    /// <c>tpov_0040:11fd</c> with no fight runs the step after combat <c>tpov_004f:145f</c> (<see cref="AfterCombat"/>).</summary>
     public static void AttachTemple(PodHooks hooks, PodProgram? program)
     {
         hooks.Temple ??= g => Temple(g, program);
-        hooks.Treasure ??= Treasure;
+        hooks.Treasure ??= g => AfterCombat(g, null); // PoD tpov_0040:11fd with no fight (DS:C58A = 0): tpov_004f:145f
     }
 
     private static string[] Words(PodGame g, string key, string[] fallback)
@@ -124,49 +125,6 @@ public static partial class PodHostScreens
 
     /// <summary>The temple's lines: their DS strings are not in the catalogue yet [?], so the text's name stands in.</summary>
     private static string TempleText(PodTemple.Text t) => t.ToString().ToUpperInvariant();
-
-    // ---- Treasure --------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// The treasure screen (COMBAT after TREASURE; PoD <c>tpov_004f:0f77</c>'s Take): the words Money Items Exit
-    /// (<c>Menu.LootTake</c>); Items lists the treasure and takes the picked one (<see cref="PodTreasureMaker.TakeItem"/>:
-    /// the copy step, refused = it stays) until the list is empty or Exit; Money takes platinum (<see cref="PodMoney.Take"/>,
-    /// the amount asked; the money screen <c>tpov_00b5:0b93</c> itself not ported: platinum only [?]).
-    /// </summary>
-    public static void Treasure(PodGame g)
-    {
-        var p = g.Player;
-        var vm = g.Vm;
-        var words = Text(g, "Menu.LootTake", "Money Items Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length != 3)
-            words = ["MONEY", "ITEMS", "EXIT"];
-        while (vm.PodTreasureItems.Count > 0 || vm.PodTreasureMoney.Any(x => x != 0))
-        {
-            int code = p.Menu(null, words, false);
-            if (code == 2 || g.Memory.Party?.Current is not { } who)
-                break;
-            if (code == 0)
-            {
-                p.Print(Text(g, "Msg.TakePrompt", "Take: "), true);
-                uint n = (uint)Math.Max(0, p.InputNumber());
-                if (!PodMoney.Take(who, vm.PodTreasureMoney, 0, Math.Min(n, vm.PodTreasureMoney[0]), PodShop.Allowance(who)))
-                    p.Refused(Text(g, "Msg.Overloaded", "OVERLOADED"));
-                continue;
-            }
-            while (vm.PodTreasureItems.Count > 0)
-            {
-                var rows = vm.PodTreasureItems.Select(ItemName).ToList();
-                rows.Add(Text(g, "Pick.Exit", "Exit").Trim());
-                int i = p.Menu(Text(g, "Msg.TakePrompt", "Take: "), rows, true);
-                if (i >= vm.PodTreasureItems.Count)
-                    break;
-                var item = vm.PodTreasureItems[i];
-                if (!PodTreasureMaker.TakeItem(who, vm.PodTreasureItems, item))
-                    break;
-            }
-        }
-        p.ClearText();
-    }
 
     // ---- Items page ------------------------------------------------------------------------------------------------
 

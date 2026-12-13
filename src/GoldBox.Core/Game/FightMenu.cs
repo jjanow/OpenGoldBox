@@ -17,6 +17,9 @@ public enum FightCommand
     /// direction (0 N, clockwise) through Move with the key (<c>:0b26</c>), move mode staying on after it. PoR's menu
     /// drops these keys (the keypad filter), so it never accepts them.</summary>
     StepNorth, StepNorthEast, StepEast, StepSouthEast, StepSouth, StepSouthWest, StepWest, StepNorthWest,
+    /// <summary>Pools of Darkness only (PoD <c>tpov_005f:0de4</c>, <see cref="FightMenu.PodEntries"/>): the words SotSB's
+    /// Done menu held, on PoD's one line (Guard, Delay, Bandage, Speed; End ends the actions).</summary>
+    Guard, Delay, Bandage, Speed, End,
 }
 
 /// <summary>The Done menu's entries (0xA64C).</summary>
@@ -219,6 +222,11 @@ public sealed partial class FightMenu
 
     public void Run()
     {
+        if (Fight.Pod)
+        {
+            PodRun(); // PoD tpov_005f:09c4 (FightMenu.Pod.cs)
+            return;
+        }
         var c = Creature;
         if (c[FightRules.InPlay] == 0)
         {
@@ -272,7 +280,7 @@ public sealed partial class FightMenu
     /// keys, keypad 1–4 / 6–9 and a click on the map round the mover, <c>h0:3f58</c> → Move <c>h0:43d4</c> with the key;
     /// docs/re/sotsb-g9-gate.md, s164); the front end sends one only under the Amiga keys.</summary>
     internal bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
-        StepDirection(cmd) is null ? cmd >= FightCommand.ToggleQuickMagic || entries.Contains(cmd) : Cotab;
+        StepDirection(cmd) is null ? (cmd >= FightCommand.ToggleQuickMagic && cmd < FightCommand.Guard) || entries.Contains(cmd) : Cotab;
 
     /// <summary>The direction (0 N, clockwise) of a <see cref="FightCommand.StepNorth"/>… command, else null.</summary>
     public static int? StepDirection(FightCommand cmd) =>
@@ -727,9 +735,7 @@ public sealed partial class FightMenu
                 key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);
             if (key == MoveInput.Escape || (key == MoveInput.Undo && Sotsb))
             {
-                rec[CombatRecord.Movement] = savedMove;
-                done = map is not null && start is { } s && !map.Place(c, s.X, s.Y); // tpov_0121:115a
-                rec[CombatRecord.Facing] = savedFacing;
+                done = UndoMove(savedMove, savedFacing, start);
                 if (key == MoveInput.Undo)
                     key = read; // the Amiga's U: undone, the prompt again (h0:4724: any key but 0 / Return / D reads)
                 continue;
@@ -741,6 +747,23 @@ public sealed partial class FightMenu
         }
         if (rec[CombatRecord.Movement] < 2)
             rec[CombatRecord.Movement] = 0;
+        return done;
+    }
+
+    /// <summary>
+    /// The Move's undo on Escape (Curse <c>tpov_0057:0b26</c>'s; SotSB <c>tpov_0089:10a0</c>, PoD <c>tpov_005f:111a</c>
+    /// nested in the Move): the movement (+6, PoD +5) as it was when the Move began; the creature put back on its square
+    /// then (Curse <c>tpov_0121:115a</c>; PoD: its icon taken off <c>tpov_0135:067c</c>, put back
+    /// <c>tpov_0135:122b</c>(creature, x, y, 0), the view on the square <c>tpov_0135:0a4d</c>), "done" when it cannot
+    /// stand there; the facing (+9, PoD +8) as it was. PoD's also sets the step key [bp−7] to 8 (no step). Returns "done".
+    /// </summary>
+    internal bool UndoMove(byte savedMove, byte savedFacing, (int X, int Y)? start)
+    {
+        var rec = Record;
+        var map = Fight.Map;
+        rec[CombatRecord.Movement] = savedMove;
+        bool done = map is not null && start is { } s && !map.Place(Creature, s.X, s.Y);
+        rec[CombatRecord.Facing] = savedFacing;
         return done;
     }
 

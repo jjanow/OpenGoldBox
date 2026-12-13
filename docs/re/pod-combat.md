@@ -250,13 +250,51 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   DS:AEDB = the end of actions. Wired to the menu's Turn (`tpov_005f:0b14`) and the AI (`tpov_0062:02b4` / `:02c7`,
   `PodKitAiCalls.HealTarget` / `Heal`); the table comes from the program's DS (the rules files lack it: open).
 - Move `tpov_005f:11d4`(creature, var done) (read, no oracle `[?]`): SotSB's `tpov_0089:1194` loop (until Return,
-  Escape or done; Escape `:111a` undoes), with PoD's square scan, the flee question and `:0daa`, the cost DS:3EBA + 4 ×
+  Escape or done; Escape `:111a` undoes, below), with PoD's square scan, the flee question and `:0daa`, the cost DS:3EBA + 4 ×
   terrain × 3 (diagonal) or × 2 (0xFF stays 0xFF), above the movement → the message; else the free attacks `:0979`,
   out of play → done = `:2cf6`; else the move `:076d` while the movement is not 0, out of play → done; the terrain
   check (0, 0); helpless or out of play → done; at the end a movement below 2 → 0. A creature in the way: `:1530` (a
   ranged weapon not throwable refuses; the ally check `tpov_00a1:2a57`, `Fight.PodCanAttack`; the target +9, the note
   and the attack `:18b9`). The engine runs SotSB's `FightMenu.MoveCotab` with these PoD routines.
-- Not ported: the rest of `tpov_005f` (the turn menu `:09c4`, `:0de4`, `:15d0`, `:16bd`). After the fight, unit
+- Turn menu `tpov_005f:09c4`(creature) (s184, `FightMenu.PodRun`, FightMenu.Pod.cs; `Fight.Pod` takes it before
+  SotSB's): out of play (+0x1EE = 0) → the actions end (`tpov_00ec:2cf6`, combat +3, +0, +6, +5 = 0, answers 1). A spell
+  begun earlier (combat +0): +0 cleared, cast now `tpov_00bb:121c`(spell, 0, 1, var done), the actions end. Else until
+  done: DS:AAE5 = 1, the menu line `:0de4`, then one word or key:
+  - The line `:0de4` (no Done menu: SotSB's Done words are on the line itself, DS:2F8C "Move Aim Use Cast Turn Guard
+    Quick@Delay Bandage View Speed End", codes 0..0x0B, the '@' starts row 2). Offered (each `tpov_0108:00ab`): Move when
+    combat +5 > 0; Aim; Use when the item count +0x1A6 > 0; Cast when a byte of +0x1E .. +0xAA (slots 0..0x8C) is not 0
+    in its low seven bits, may cast +1 ≠ 0 and the global byte 1 = 0; Turn when (`tpov_0102:1276`(c, 0) > 0 or (c, 3) >
+    2) and combat +0x10 < DS:C592 (unsigned); Guard when no ranged weapon (`tpov_00ec:3280`) or a throwing one
+    (`:32c3`); Quick, Delay; Bandage when `tpov_00ec:33e6`(0); View, Speed, End. The menu routine `tpov_0108:1009`(CS:0DC3
+    "", DS:2F8C, 1, 0) is read until it answers a word (< 0x0C, not extended) or an extended key of CS:0DC4 {0x10,
+    0x13, 0x1E, 0x20, 0x2D, 0x32} (another extended key reads as 0xFF: read again); then root:1637(0, 0x17, 0x27, 0x18).
+  - Words: Move `:11d4`; Aim `tpov_00a1:3713`(c, 0xFF, 1, 0, 1, var done, var target); Use DS:AAE5 = 2,
+    `tpov_00aa:1067`, the attacks left `tpov_00a1:0e67`, `tpov_00ec:324c` when not done; Cast `tpov_00a1:24cd`(0, 0);
+    Turn: its test again, then `tpov_00a1:10d8` and the actions end (no effect when the test fails); Guard
+    `tpov_00ec:2d45`; Quick: `:16bd`, `tpov_0108:167d`, root:6a11, root:76ac(200), done, the AI `tpov_0062:000f`; Delay
+    (inline): initiative 1, from slot DS:B011 each later creature of the order DS:AEED + 4k moves up one (the walk
+    DS:B16D stops at the first nil or slot 0x48), the creature into the slot it ends on, DS:B011 − 1, done
+    (`FightMenu.PodDelayOrder`); Bandage `tpov_00ec:33e6`(1), then the actions end (its answer is overwritten); View
+    `tpov_00aa:0c9d`, then as Use; Speed `:15d0`; End: the actions end.
+  - Extended: 0x20 (Alt-D, or keypad 5 through DS:5364; plain space is read again) every creature of DS:9CF2 with NPC
+    byte +0x147 < 0x80 gets +0x1F0 = 0; Alt-M DS:AEDA toggled, the line DS:21F3 (on) / DS:221C (off); Alt-Q / Alt-A
+    DS:B011 − 1, initiative 0x14, `:16bd` on every creature of DS:9CF2, `tpov_0108:167d`, root:76ac(200), done; Alt-X
+    `tpov_00a1:3d7e`: true → `tpov_0135:141f`(c, 3, 0), done; false → the line CS:09B2; Alt-R nothing.
+  - Not done: `tpov_0135:141f`(c, 2, 1), DS:AEEF = 1, `tpov_00ec:0c95`(c), the menu again.
+  - DS:C592 is LOADMON's count of records with byte 0x13A (`EclVm.PodC592`); in play the menu reads the AI's copy
+    `PodAi.HealLimit`, which nothing sets yet (wiring open: Turn is not offered in live fights).
+- Speed `:15d0`: until Exit, the speed line (text at DS:29F3 with the number, `tpov_00ec:142f`(global byte 0x11)) with Faster (offered when
+  > 0) −1, Slower (< 9) +1, Exit (DS:2F11; `tpov_0108:1009`("", words, 0, 0)). The extended flag is not read: an
+  extended answer 0 / 1 / 2 counts as that word `[?]` (whether the routine gives one here).
+- Make quick `:16bd`(creature): +0x1F0 = 1; a target (combat +9) on the creature's own side (+0x1EF) is forgotten.
+  PoR's 0xAA32 with PoD's offsets (`FightMenu.MakeQuick`).
+- Undo `:111a` (nested in the Move, reads its frame): combat +5 = the movement at the Move's start, the icon off
+  (`tpov_0135:0d1a` / `:067c`), put back `tpov_0135:122b`(c, x, y, 0) on the start square, done = it could not, the
+  view `tpov_0135:0a4d`(x, y, 0, 8), combat +8 = the facing at the start, the step key [bp−7] = 8 (`FightMenu.UndoMove`).
+- Confirmed: `tools/scripts/pod_fight_menu_oracle.py` runs `:09c4` whole (`:0de4`, `:15d0`, `:16bd` real, every other
+  routine trapped) on 900 made-up turns and `:111a` on 225 frames → `PodFightMenuProgramTests` (log, combat records,
+  targets, quick bytes, turn order, DS:B011 / AEDA / AEEF / AAE5, global bytes 1 and 0x11).
+- After the fight, unit
   `tpov_004f` (bundle, share, award, results, summary, loot, removal, step `:145f`): ported, see pod-after-combat.md.
 - Terrain check `tpov_00e2:0caf`(creature, save, end of round) (`EffectHandlers.TerrainPod`; mode `terrain`, 1000): see
   section 5; read whole: Stinking Cloud's coughing lasts 1d4 + 1 (SotSB: 1) and a caster under it (made save, 0x1E on
@@ -314,8 +352,8 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
 - **DOSBox-X** (`dragons` save, frame `dragons_fight`, Dominic's turn): the map window drawn by the Client's
   `PodCombatDrawer` equals the original cell for cell (ground DUNGCOM 1, the allies' and monsters' CPIC icons and
   squares, the members' icons as PoD `tpov_006e:07ff(1)` builds them: head merged into body and recoloured by root
-  `3051`, `PodMemberIcon`, pod-art.md section 10; s183) at the original's view origin, but for Dominic's cell (under the
-  cursor box, not ported) and one ally: the original's placement bug (the team variable left 1 after a new
+  `3051`, `PodMemberIcon`, pod-art.md section 10; s183; Dominic's cell over the cursor box since s184) at the original's
+  view origin, but for one ally: the original's placement bug (the team variable left 1 after a new
   facing, original-bugs.md) puts the seventh Phlanarian at (26, 12); the fixed placement keeps it with its team at
   (31, 13) (both shown in `PodFightHostingTests.Gate_fight_placement_with_the_team_bug_kept_matches_dosbox`). The boot
   draws its own seed, so the initiative order, the records' rolled parts and the rounds were not compared.
@@ -325,7 +363,17 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   `tpov_006e:07ff(1)`: CHEAD merged into CBODY, "T" for icon size 2, recoloured by root `3051`); the fight's texts and item words from the module. Not PoD's yet `[?]`: the frame
   and panel (PoR's / SotSB's chrome), the two-line menu of PoD's `tpov_005f` (SotSB's menu runs), the weapon line
   (SotSB's readied slot; PoD's `tpov_00ec:0ebf` slots differ), item naming PoD `tpov_00ec:0484`,
-  the cursor box, the palette order of the CPIC loads (the last slot's CPIC colours stand for all).
+  the palette order of the CPIC loads (the last slot's CPIC colours stand for all).
+- **The cursor box** (s184): `tpov_0135:02ac` (`PodCombatScreen.DrawCursor`, oracle-checked) puts icon 0x1C over each
+  cell of the cursor's size (arena +5) while arena +4 is set, under the creature's icon. The fight start
+  `tpov_0065:1c1e` loads COMSPR i into icon slot i + 0x0D (i = 0..0x15; the only other load of slot 0x1C is the icon
+  editor `tpov_0075:3d36`), so the box is COMSPR 15 (24 × 24, colours 64..95: white top and left, black right and
+  bottom, grey fill), see-through 8. The Client's `PodCombatDrawer` draws it at `CombatView.Cursor` (the shared
+  screen's turn-start cursor; when PoD sets and clears arena +4 was not read `[?]`); the gate fight's frame now equals
+  DOSBox-X in Dominic's cell (`PodCombatDrawerTests`).
+- **After the fight** (s184): the fight's stills load their colours into the DAC (DS:CF1E's), never into the 3D
+  screen's DS:D21E; COMBAT `tpov_0040:11fd` sets DS:D91E (`:121b`), so the first redraw puts 32..179 back
+  (`PodClientView.LoadColours` sets `ViewColoursDue`). Before, the 3D view came back in the fight's colours (s183).
 - **Headless** the gate fight ends on the program's idle rule (no attack for 15 rounds) with two members standing; why
   no side attacks for those rounds is not read (the AI's stand-ins, pod-combat-ai.md section 21, are the first
   suspects) `[?]`.

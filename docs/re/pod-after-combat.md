@@ -99,4 +99,10 @@ the fight's combat records; the screens go to the player (`AfterCombatPlayer`):
 - Headless (no Client chooser, `PodHostScreens.ShowLoot` unset) the loot menu answers Escape and the step leaves the
   treasure: a player that answers every menu with its first entry would pick View for ever. Tests that script the menu
   set `ShowLoot`.
+- COMBAT after TREASURE (no fight, DS:C58A = 0, neither vault nor temple) runs this step whole too
+  (`tpov_0040:11fd`'s else branch; the host's treasure hook is `AfterCombat(g, null)` since s184): Sasha's three scrolls
+  give the summary (found treasure, 200 experience each), the loot menu View / Take / Pool / Exit and the award
+  (Binky +100 equals DOSBox-X's slot B save; `PodAfterCombatHostTests.Sasha_treasure_runs_the_step_after_combat`).
+- DS:AAE5 (the lit entry): the loop's cursor goes to the Client's key menu and comes back
+  (`IPodPlayer.SetMenuLit` / `LastMenuLit`), and the take list `:0e4b` starts on 1 (Select), as DOSBox-X shows.
 - The party list's mark `tpov_00ec:0987` and the redraws `tpov_00ec:2ed1` / `:07c0` are the Client's own drawing.

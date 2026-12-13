@@ -196,21 +196,6 @@ public class PodStartFlowTests
     }
 
     [PodFact]
-    public void Treasure_take_moves_the_item_to_the_member()
-    {
-        var player = new FlowPlayer();
-        var g = PodGameTestsShipped(player);
-        var who = g.Memory.Party!.Current!;
-        var item = (byte[])who.Items[0].Clone();
-        g.Vm.PodTreasureItems.Add(item);
-        int before = who.Items.Count;
-        Answer(player, 1, 0); // Items; the first
-        PodHostScreens.Treasure(g);
-        Assert.Empty(g.Vm.PodTreasureItems);
-        Assert.Equal(before + 1, who.Items.Count);
-    }
-
-    [PodFact]
     public void Shop_view_sells_an_item_for_platinum()
     {
         var player = new FlowPlayer();
