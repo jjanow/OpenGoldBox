@@ -88,11 +88,14 @@ public class PodTempleWiringTests
         if (giver.Items.Count == 0)
             giver.Items.Add(members[0].Items[0].ToArray());
         var item = giver.Items[0];
+        item[0x34] = 0;                                // not readied (the let-go test refuses a readied item)
         int before = giver.Items.Count, theirs = members[0].Items.Count;
+        var m = g.Memory;
+        var entries = PodTownScreens.ItemsEntries(giver, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], false).ToList();
         p.Answers.Enqueue(0);                          // the first item
-        p.Answers.Enqueue(2);                          // Trade (FlowPlayer picks member 0)
+        p.Answers.Enqueue((ushort)entries.IndexOf(2)); // Trade (FlowPlayer picks member 0)
         p.Answers.Enqueue((ushort)(before - 1));       // Exit
-        PodHostScreens.ItemsPage(g, giver, inShop: false, PodProgram.Open(PodData.Dir!));
+        PodHostScreens.ItemsPage(g, giver, PodProgram.Open(PodData.Dir!));
         Assert.Equal(before - 1, giver.Items.Count);
         Assert.DoesNotContain(item, giver.Items);
         Assert.Equal(theirs + 1, members[0].Items.Count);

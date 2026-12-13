@@ -221,7 +221,9 @@ public class PodStartFlowTests
         int before = who.Items.Count;
         uint money = who.Word(0x14B) + g.Vm.PodTreasureMoney[0];
         ushort price = PodItems.SellPrice(who.Items[i]);
-        Answer(player, (ushort)i, 6, 0, (ushort)(before - 1)); // the item; SELL; Yes; Exit
+        g.Memory.GameMode = 1; // the shop's menu sets DS:880C := 1 (PoD tpov_0052:071e)
+        var entries = PodTownScreens.ItemsEntries(who, 1, g.Memory.PodGlobals[1], g.Memory.PodGlobals[0x13], false).ToList();
+        Answer(player, (ushort)i, (ushort)entries.IndexOf(7), 0, (ushort)(before - 1)); // the item; Sell; Yes; Exit
         PodHostScreens.ShopEntry(g, 1);
         Assert.Equal(before - 1, who.Items.Count);
         Assert.Equal(money + price, who.Word(0x14B) + g.Vm.PodTreasureMoney[0]);

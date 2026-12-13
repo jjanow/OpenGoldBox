@@ -53,6 +53,22 @@ public static partial class PodHostScreens
         if (words.Length != 7)
             words = ShopWords;
         int[] all = [0, 1, 2, 3, 4, 5, 6];
+        // PoD tpov_0052:071e: DS:880C := 1 (the shop), the old mode kept in DS:880D and put back on leaving
+        var m = g.Memory;
+        m.PreviousGameMode = m.GameMode;
+        m.GameMode = 1;
+        try
+        {
+            ShopLoop(g, p, words, all, program);
+        }
+        finally
+        {
+            m.GameMode = m.PreviousGameMode;
+        }
+    }
+
+    private static void ShopLoop(PodGame g, IPodPlayer p, string[] words, int[] all, PodProgram? program)
+    {
         while (true)
         {
             int code = Pick(p, words, all);

@@ -244,7 +244,10 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
 
 - **Shop menu** `tpov_0052:071e`: DS:880C := 1 (old mode to 880D), the pool cleared, the stock named (`tpov_00ec:0484`
   with no record and no column), the words DS:3081 "Buy View Take Pool Share Appraise Exit": all while the pool holds
-  money (`tpov_00b5:0e45`), else without Take and Share. Up / Down pick the member (`tpov_00aa`'s stub 0x4D).
+  money (`tpov_00b5:0e45`), else without Take and Share. Up / Down pick the member (`tpov_00aa`'s stub 0x4D). The keys:
+  0 Buy, 1 View = the View page `tpov_00aa:0c9d` (its Items page within, in mode 1: Sell and Id), 2 Take, 3 Pool, 4 Share,
+  5 Appraise, 6 Exit (Escape with DS:AAE6; with money in the pool a question first); on leaving DS:880C := DS:880D
+  (read s181; the host's shop sets and restores the mode the same way).
 - **Buy** `:00d2`: per stock item (list order) a value of 0 is set to 1 in the item, the price by the class (global
   byte 0x27), the 30-column row (section 2) written into the name field; the list window (rows 1.., column 1), the
   heading "items : " (DS:2AC0) and the word "Buy" (DS:3058); after the menu the names are built again. **Funds**
@@ -256,7 +259,11 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
   Drop; Lay `:3249` (a paladin, or a paladin level 0x15B with the old classes active `tpov_0102:0c12`; not in a fight;
   status 0; no effect 0x6D); Cure `:32af` (the same with cures 0xAF above 0); Exit. Then 0 Items page `:1067`, 1 the
   spell list `:30f3`, 2 Trade `:274e`, 3 / 4 `:2a8a`(1) and `:063d`, 5 Lay `:3332`, 6 Cure `:3455`; the page is redrawn
-  after 0..2.
+  after 0..2. **The loop** (s181, `PodViewLoops.View`): done := 0 and DS:82E2 := DS:9CEE at the start, the page, a
+  40-byte buffer DS:AB0E filled with 0xFF; until key 7 or done: the entries, DS:AAE5 := the routine's own lit word (1
+  at the start), the menu `tpov_0108:1009`(CS:0C9C "", DS:2D50, 0, 0), Escape (0x1B) → 7 when DS:AAE6 is set, the lit
+  word kept from DS:AAE5; a key outside 0..6 does nothing (the entries are built again); the page again only when done
+  is clear and the key is below 3. On leaving: in a fight (mode 5) `tpov_0135:00e5`, then `tpov_00ec:2ed1`.
 - **Items page** `:1067` (while 0x1A6 > 0; a count above 0 with an empty list loops forever: the recount is skipped,
   not a real record): the entries of the DS:2DA1 word list (Ready, Use, Trade, Deposit, Drop, Halve, Join, Sell, Id; the widget adds Exit):
   Ready; Use when 0x1EE ≠ 0, the global byte 1 is 0 and the mode is 2, 3 or 4, or a fight whose combat record (+0x1E7)
@@ -264,7 +271,28 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
   and Id in a shop (mode 1, global byte 0x13 ≠ 1; Sell not for that NPC). The title row 1 (NAME's items, colour 10),
   "Ready Item" at (1, 3) colour 15, the items from row 5 named with the Ready column. Ready `:1845`, Use (section 16),
   Trade `:1a95`, Deposit / Drop, Halve `:1b54`, Join `:1c04`, Sell `:21e2`, Id `:2564`; then the recount
-  `tpov_00ec:0ebf`.
+  `tpov_00ec:0ebf`. **The loop** (s181, `PodViewLoops.ItemsPage`): the picked item starts as the list's head, the top
+  row 0, the list's redraw flag and the heading flag 1, the lit word 1. Each pass: the count kept; the entries; every
+  item named with the column (`tpov_00ec:0484`(0, 0, 1, 0)); the heading when its flag or DS:A7DD is set (root
+  0142:01EF, the name line `tpov_00ec:1c22`(1, 1, 1), DS:1738 at x = the name's length + 4 on row 1 in colour 10, "Ready
+  Item" DS:1761 at (1, 3) in 15; the redraw flag set, the heading flag and DS:A7DD cleared); the list `tpov_0108:1d45`
+  (DS:278C, DS:2DA1, 1, 5, 38, 22, the list, 1, 8, var redraw, var top, var picked) with its own lit word through
+  DS:AAE5; Escape → 9 with DS:AAE6. On a picked item: Use not readied → "Must be readied" (DS:17DC, `tpov_00ec:1aac`);
+  readied, a scroll (`tpov_00bb:6c36`) or power +0x3D above 0 with +0x3E below 0x80 → `:1e0a`(var done, item), done
+  cleared outside a fight, the heading flag set while done is clear (any other item: nothing). Trade, Deposit, Drop and
+  Sell run the let-go test `:0f54` first (readied: "Must be unreadied" CS:0F04 on the message row; a scroll with a spell
+  byte above 0x7F: the name line, " was going to scribe from that scroll" CS:0F16 in the box, "is it Okay to lose it? "
+  CS:0F3C, default No; the box cleared at the end). Trade sets the heading flag whether or not it ran. Deposit: the
+  vault list's tail found; the item named without the column; in mode 10 only, the box (1, 21, 38, 22, colour 14)
+  "Your " CS:1047 + name + "will be left in the vault" CS:104D, a key wait, a 63-byte node (GetMem) at the end of
+  DS:A7CA with the item copied and its link cleared, the item taken off (`tpov_00ec:18ef`), the redraw flag set (outside
+  the vault the entry only names the item). Drop: the item named, the box "Your " DS:178A + name + "will be gone
+  forever" DS:17B3, "Lose it? " DS:13DB (`tpov_0108:2254`, default No): yes takes it off and sets the redraw flag; the
+  box cleared (root 0142:0217). Id passes the redraw flag. After every pass with a list (a picked item or not) the stat
+  pass; a changed count sets the redraw flag. A count above 0 with an empty list never reaches the recount and loops
+  forever (an original bug, `original-bugs.md`: the port leaves the page). Confirmed: `pod_view_oracle.py` "view" 200
+  and "items" 300 cases, every call in order, the list, the vault, done, DS:AAE5 and DS:82E2 equal
+  (`PodViewLoopsProgramTests`).
 - **Take** `tpov_00b5:0b93`: a row per coin kind whose pool dword is above 0 (signed): the coin's name (DS:1123 + 11k),
   " " and the amount; each row goes in front (jewelry first); the window rows 2..8 at column 2, the heading
   "select type of coin " (DS:166B) and the word "Select" (DS:2B8D). The picked row is parsed by `:0af2`, the amount

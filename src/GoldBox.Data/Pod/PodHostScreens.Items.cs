@@ -52,44 +52,55 @@ public static partial class PodHostScreens
     }
 
     /// <summary>
-    /// The View page PoD <c>tpov_00aa:0c9d</c> on the current member: the character page and the menu of
-    /// <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page (<see cref="ItemsPage"/>), Lay and
-    /// Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Trade = <see cref="PodCoinScreens.TradeMoney"/>,
-    /// Deposit and Drop = <see cref="PodCoinScreens.DropMoney"/> (PodHostScreens.Coins.cs), Exit leaves; Spells is not
-    /// driven here (refused [?]).
+    /// The View page PoD <c>tpov_00aa:0c9d</c> on the current member (<see cref="PodViewLoops.View"/>, ported whole): the
+    /// character page and the menu of <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page
+    /// (<see cref="ItemsPage"/>), Lay and Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Trade =
+    /// <see cref="PodCoinScreens.TradeMoney"/>, Deposit and Drop = <see cref="PodCoinScreens.DropMoney"/>
+    /// (PodHostScreens.Coins.cs), Exit leaves; Spells (<c>tpov_00aa:30f3</c>) is not driven here (refused [?]). DS:82E2
+    /// (<see cref="PodGame.LastTraded"/>) becomes the member, as the program sets it.
     /// </summary>
     public static void View(PodGame g, PodProgram program)
     {
-        var p = g.Player;
         if (g.Memory.Party?.Current is not { } who)
             return;
-        var words = PodTownScreens.Words(a => program.Program.Ds[a & 0xFFFF], PodTownScreens.ViewWords);
+        bool done = false;
+        var last = g.LastTraded;
         try
         {
-            while (true)
-            {
-                p.Page(PageDraws(g, program, who));
-                var entries = PodTownScreens.ViewEntries(who, g.Memory.GameMode);
-                int i = p.Menu(null, entries.Select(k => k < words.Length ? words[k] : k.ToString()).ToList(), false);
-                int code = entries[Math.Clamp(i, 0, entries.Count - 1)];
-                if (code == PodTownScreens.ViewExit)
-                    break;
-                if (code == PodTownScreens.ViewItems)
-                    ItemsPage(g, who, inShop: g.Memory.GameMode == 1, program);
-                else if (code is PodTownScreens.ViewLay or PodTownScreens.ViewCure)
-                    PaladinEntry(g, who, code == PodTownScreens.ViewCure, program);
-                else if (code == PodTownScreens.ViewTrade)
-                    TradeMoneyEntry(g, who, program); // PodHostScreens.Coins.cs
-                else if (code is PodTownScreens.ViewDeposit or PodTownScreens.ViewDrop)
-                    DropMoneyEntry(g, who, program);
-                else
-                    p.Refused(words[code]);
-            }
+            // DS:82E2 := the member at the loop's start; Trade money and the Items page's Trade move it on
+            g.LastTraded = who;
+            PodViewLoops.View(who, g.Memory.GameMode, escapeLeaves: true, ref done, ref last, new ViewCalls(g, program, who));
         }
         finally
         {
-            p.Page([]);
+            g.Player.Page([]);
         }
+    }
+
+    private sealed class ViewCalls(PodGame g, PodProgram program, EclCharacter who) : IPodViewCalls
+    {
+        private readonly string[] words = PodTownScreens.Words(a => program.Program.Ds[a & 0xFFFF], PodTownScreens.ViewWords);
+        public byte Lit { get; set; }
+
+        public void Page() => g.Player.Page(PageDraws(g, program, who));
+
+        public byte Menu(IReadOnlyList<int> entries)
+        {
+            int i = g.Player.Menu(null, entries.Select(k => k < words.Length ? words[k] : k.ToString()).ToList(), false);
+            return (byte)entries[Math.Clamp(i, 0, entries.Count - 1)];
+        }
+
+        public void ItemsPage(ref bool done) => PodHostScreens.ItemsPage(g, who, program, ref done);
+        public void Spells() => g.Player.Refused(words[PodTownScreens.ViewSpells]);
+
+        public void TradeMoney() => TradeMoneyEntry(g, who, program); // PodHostScreens.Coins.cs
+
+        public void DropMoney() => DropMoneyEntry(g, who, program);
+        public void Money() => Page(); // the money box is part of the page
+        public void Lay(EclCharacter member) => PaladinEntry(g, member, false, program);
+        public void Cure(EclCharacter member) => PaladinEntry(g, member, true, program);
+        public void FightScreen() { }
+        public void Clear() => g.Player.ClearText(); // tpov_00ec:2ed1; the page comes down when View returns
     }
 
     /// <summary>View's Lay (<c>tpov_00aa:3332</c>) or Cure (<c>tpov_00aa:3455</c>) for the paladin <paramref name="who"/>
@@ -226,22 +237,18 @@ public static partial class PodHostScreens
         public void RemoveEffect(EclCharacter c, byte id) => recalc.RemoveEffect(c, id);
     }
 
-    /// <summary>The Items page's Use (entry 1): a readied item (else the line), then PoD <c>tpov_00aa:1e0a</c>.</summary>
-    private static void UseEntry(PodGame g, EclCharacter who, byte[] item, PodProgram? program)
+    /// <summary>The Items page's Use (entry 1, the item readied): PoD <c>tpov_00aa:1e0a</c> (<see cref="PodUse.Use"/>) and
+    /// the stat pass; returns View's done flag as Use leaves it.</summary>
+    private static bool UseEntry(PodGame g, EclCharacter who, byte[] item, bool done, PodProgram? program)
     {
         if (g.Recalc is not { } recalc)
         {
             g.Player.Refused("USE");
-            return;
+            return done;
         }
-        if (item[0x34] == 0)
-        {
-            g.Player.Print(Text(g, "CombatMsg.MustBeReadied", "must be readied"), true); // the box's text not read [?]
-            g.Player.WaitKey();
-            return;
-        }
-        PodUse.Use(who, item, false, g.Memory.GameMode, recalc.D, new UseCalls(g, program), out _);
+        done = PodUse.Use(who, item, done, g.Memory.GameMode, recalc.D, new UseCalls(g, program), out _);
         recalc.Stat(who, g.PartyModifier);
+        return done;
     }
 
     private sealed class UseCalls(PodGame g, PodProgram? program) : IPodUseCalls

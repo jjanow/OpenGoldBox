@@ -209,7 +209,7 @@ public class PodStartMenuWiringTests
         p.Answers.Enqueue((ushort)at); // the item
         p.Answers.Enqueue(0);          // Ready (unready it)
         p.Answers.Enqueue((ushort)who.Items.Count); // Exit
-        PodHostScreens.ItemsPage(g, who, false);
+        PodHostScreens.ItemsPage(g, who);
         Assert.Equal(0, item[0x34]);
     }
 

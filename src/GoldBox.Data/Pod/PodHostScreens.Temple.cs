@@ -171,76 +171,152 @@ public static partial class PodHostScreens
     // ---- Items page ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The Items page (PoD <c>tpov_00aa:1067</c>) of <paramref name="who"/>: the items listed, then the entry on the picked
-    /// one: Halve (<see cref="PodItems.Halve"/>), Join (<see cref="PodItems.Join"/>), and in a shop Sell
-    /// (<see cref="PodItems.Sell"/>, the question default Yes) and Id (<see cref="PodItems.Identify"/>, 20 platinum);
-    /// Ready and Use (lane H3's, <c>PodHostScreens.Items.cs</c>); Trade (<see cref="PodViewScreens.TradeItem"/>); Drop
-    /// refused (not ported). The page's recount follows each change (<see cref="PodShop.Recount"/>).
+    /// The Items page (PoD <c>tpov_00aa:1067</c>, <see cref="PodViewLoops.ItemsPage"/>, ported whole) of
+    /// <paramref name="who"/> in the game's mode (the shop is mode 1); <paramref name="done"/> is View's flag (a Use in a
+    /// fight sets it). The list window is the player's vertical menu of the items (Exit leaves), then the page's words
+    /// (<see cref="PodTownScreens.ItemsEntries"/>; Exit leaves). The entries: Ready and Use (<c>PodHostScreens.Items.cs</c>),
+    /// Trade (<see cref="PodViewScreens.TradeItem"/>), Deposit into the vault's list and Drop (the box and "Lose it?"),
+    /// Halve (<see cref="PodItems.Halve"/>), Join (<see cref="PodItems.Join"/>), Sell (<see cref="PodItems.Sell"/>, the
+    /// question default Yes) and Id (<see cref="PodItems.Identify"/>, 20 platinum); the let-go test before Trade, Deposit,
+    /// Drop and Sell (<see cref="PodItems.CanLetGo"/> with its lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C). Outside a
+    /// fight the combat record's flag is clear.
     /// </summary>
-    public static void ItemsPage(PodGame g, EclCharacter who, bool inShop, PodProgram? program = null)
+    public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program, ref bool done)
     {
-        var p = g.Player;
-        var pool = g.Vm.PodTreasureMoney;
-        while (who.Items.Count > 0)
+        var m = g.Memory;
+        bool redrawAll = false;
+        PodViewLoops.ItemsPage(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], fightFlag: false, escapeLeaves: true,
+            ref done, ref redrawAll, g.Vm.PodTreasureItems, ItemsTexts(program), new ItemsCalls(g, who, program));
+    }
+
+    /// <summary>The Items page without View's flag (the shop's View).</summary>
+    public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program = null)
+    {
+        bool done = false;
+        ItemsPage(g, who, program, ref done);
+    }
+
+    /// <summary>The let-go test's lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C.</summary>
+    public const int CsMustBeUnreadied = 0x0F04, CsGoingToScribe = 0x0F16, CsOkayToLose = 0x0F3C;
+
+    /// <summary>The Items page's texts from the program, or the same words without it.</summary>
+    public static PodItemsTexts ItemsTexts(PodProgram? program)
+    {
+        if (program is not null && program.Program.Overlay is not null)
         {
-            var rows = who.Items.Select(ItemName).ToList();
-            rows.Add(Text(g, "Pick.Exit", "Exit").Trim());
-            int i = p.Menu(Text(g, "CombatMsg.ItemsTitle", "Items"), rows, true);
-            if (i >= who.Items.Count)
-                return;
-            var item = who.Items[i];
-            int[] offered = inShop ? [0, 1, 2, 3, 4, 5, 6, 7, 8] : [0, 1, 2, 3, 4, 5, 8];
-            int code = Pick(p, ItemsWords, offered);
-            switch (code)
+            var ds = program.Program.Ds.ToArray();
+            return PodItemsTexts.Read(at => PodTownScreens.Text(a => ds[a & 0xFFFF], at), at => Cs(program, Unit00aa, at));
+        }
+        return new("Items", "Ready Item", "", "Ready Use Trade Deposit Drop Halve Join Sell Id", "Must be readied",
+            "Your ", "will be gone forever", "Lose it? ", "Your ", "will be left in the vault");
+    }
+
+    private sealed class ItemsCalls(PodGame g, EclCharacter who, PodProgram? program) : IPodItemsCalls
+    {
+        private IPodPlayer P => g.Player;
+        private IReadOnlyList<int> entries = [];
+        private readonly PodItemsTexts t = ItemsTexts(program);
+
+        public byte Lit { get; set; }
+        public void Entries(IReadOnlyList<int> e) => entries = e;
+        public string Name(byte[] item, bool column) => ItemName(item);
+        public void Cls() { }
+        public void NameLine(EclCharacter member) { }
+        public void Text(string text, byte x, byte y, byte colour) { }
+
+        public (byte Key, int? Row) List(IReadOnlyList<string> rows, ref bool redraw, ref ushort top)
+        {
+            redraw = false;
+            int i = P.Menu(t.Title, [.. rows, PodHostScreens.Text(g, "Pick.Exit", "Exit").Trim()], true);
+            if (i < 0 || i >= rows.Count)
+                return (9, null);
+            var words = t.Words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var offered = entries.Select(k => k < words.Length ? words[k] : k.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+            int j = P.Menu(null, [.. offered, PodHostScreens.Text(g, "Pick.Exit", "Exit").Trim()], false);
+            return j >= 0 && j < entries.Count ? ((byte)entries[j], i) : ((byte)9, null);
+        }
+
+        public void Ready(byte[] item) => ReadyEntry(g, who, item, program); // PodHostScreens.Items.cs (lane W3)
+
+        public void Message(string text)
+        {
+            P.Print(text, true);
+            P.WaitKey();
+        }
+
+        public bool IsScroll(byte[] item) => PodScroll.IsScroll(item);
+        public void Use(byte[] item, ref bool done) => done = UseEntry(g, who, item, done, program);
+
+        public bool LetGo(byte[] item)
+        {
+            switch (PodItems.CanLetGo(item, PodScroll.IsScroll(item)))
             {
-                case 4:
-                    if (!PodItems.Halve(who, item))
-                        p.Refused(Text(g, "CombatMsg.CannotHalve", "CANNOT HALVE"));
-                    break;
-                case 5:
-                    PodItems.Join(who, item);
-                    break;
-                case 6:
-                {
-                    ushort price = PodItems.SellPrice(item);
-                    if (!YesNo(g, Text(g, "Msg.IllGiveYou", "I'll give you ") + price + " " + Text(g, "PartyMsg.Coin0", "Platinum")))
-                        break;
-                    if (PodItems.Sell(who, pool, item, PodShop.Allowance(who)))
-                    {
-                        p.Print(Text(g, "Msg.MoneyToPool", "OVERLOADED"), true);
-                        p.WaitKey();
-                    }
-                    break;
-                }
-                case 7:
-                    if (!YesNo(g, Text(g, "Msg.IdentifyDeal", "Is It a Deal? ")))
-                        break;
-                    if (PodItems.Identify(who, pool, item) == PodItems.IdResult.NotEnoughMoney)
-                        p.Refused(Text(g, "Msg.IdentifyNoMoney", "Not Enough Money"));
-                    break;
-                case 8:
-                    return;
-                case 0:
-                    ReadyEntry(g, who, item, program); // PodHostScreens.Items.cs (lane W3)
-                    break;
-                case 1:
-                    UseEntry(g, who, item, program);
-                    break;
-                case 2:
-                    TradeEntry(g, who, item, program); // PodHostScreens.Items.cs
-                    break;
+                case PodItems.LetGo.Refused:
+                    Message(Say(program, CsMustBeUnreadied, "Must be unreadied"));
+                    return false;
+                case PodItems.LetGo.Asks:
+                    P.Print(who.Name + Say(program, CsGoingToScribe, " was going to scribe from that scroll"), true);
+                    return YesNo(Say(program, CsOkayToLose, "is it Okay to lose it? "));
                 default:
-                    p.Refused(ItemsWords[code]);
-                    break;
+                    return true;
             }
-            PodShop.Recount(who);
+        }
+
+        public void TradeItem(byte[] item) => TradeEntry(g, who, item, program); // PodHostScreens.Items.cs
+        public void Box(string text) => P.Print(text, true);
+        public void Wait() => P.WaitKey();
+        // the question after the box's line (the box stays: not cleared first)
+        public bool YesNo(string prompt)
+        {
+            P.Print(prompt, false);
+            var words = PodHostScreens.Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return P.Menu(null, words, false) == 0;
+        }
+        public void Remove(EclCharacter member, byte[] item) => member.Items.Remove(item);
+        public void ClearBox() => P.ClearText();
+
+        public void Halve(byte[] item)
+        {
+            if (!PodItems.Halve(who, item))
+                P.Refused(PodHostScreens.Text(g, "CombatMsg.CannotHalve", "CANNOT HALVE"));
+        }
+
+        public void Join(byte[] item) => PodItems.Join(who, item);
+
+        public void Sell(byte[] item)
+        {
+            ushort price = PodItems.SellPrice(item);
+            if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IllGiveYou", "I'll give you ") + price + " " + PodHostScreens.Text(g, "PartyMsg.Coin0", "Platinum")))
+                return;
+            if (PodItems.Sell(who, g.Vm.PodTreasureMoney, item, PodShop.Allowance(who)))
+            {
+                P.Print(PodHostScreens.Text(g, "Msg.MoneyToPool", "OVERLOADED"), true);
+                P.WaitKey();
+            }
+        }
+
+        public void Id(byte[] item, ref bool redraw)
+        {
+            if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IdentifyDeal", "Is It a Deal? ")))
+                return;
+            if (PodItems.Identify(who, g.Vm.PodTreasureMoney, item) == PodItems.IdResult.NotEnoughMoney)
+                P.Refused(PodHostScreens.Text(g, "Msg.IdentifyNoMoney", "Not Enough Money"));
+            redraw = true;
+        }
+
+        public void Recount(EclCharacter member)
+        {
+            if (g.Recalc is { } r)
+                r.Stat(member, g.PartyModifier);
+            PodShop.Recount(member);
         }
     }
 
     // ---- The shop's money entries ----------------------------------------------------------------------------------
 
     /// <summary>
-    /// The shop's entries 1–5 (PoD <c>tpov_0052:071e</c>'s menu): View = the Items page in the shop (<see cref="ItemsPage"/>),
+    /// The shop's entries 1–5 (PoD <c>tpov_0052:071e</c>'s menu): View = the View page (<see cref="View"/>; the Items page
+    /// alone without the program),
     /// Take = the coin list (<see cref="PodCoinScreens.Take"/>), Pool (<see cref="PodMoney.Pool"/>), Share
     /// (<see cref="PodMoney.Share"/>), Appraise (<see cref="PodItems.Appraise"/>: Gems / Jewelry, Keep or Sell).
     /// </summary>
@@ -253,7 +329,12 @@ public static partial class PodHostScreens
         switch (code)
         {
             case 1:
-                ItemsPage(g, who, inShop: true);
+                // PoD tpov_0052:071e's View is the View page tpov_00aa:0c9d (its Items page within); without the
+                // program's texts the Items page alone
+                if (program is not null)
+                    View(g, program);
+                else
+                    ItemsPage(g, who, program);
                 break;
             case 2:
                 TakeEntry(g, who, program); // PodCoinScreens.Take, PodHostScreens.Coins.cs
