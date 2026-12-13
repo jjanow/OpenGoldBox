@@ -31,7 +31,7 @@ public static partial class PodHostScreens
     {
         if (program is not null)
             hooks.ShopStock ??= (_, set) => PodShopStock.Ids(program, set);
-        hooks.Shop ??= Shop;
+        hooks.Shop ??= (g, set) => Shop(g, set, program);
         AttachTemple(hooks, program); // the temple and the treasure screen (lane W2)
         AttachItems(hooks, program); // item names and the View page (lane W3)
         if (vault is not null)
@@ -44,9 +44,9 @@ public static partial class PodHostScreens
     /// (rows <see cref="PodShop.ListRow"/>, prices <see cref="PodShop.Price"/> by the price class $0028) and lane H's
     /// purchase <see cref="PodShop.Buy"/> with the copy step <see cref="PodShop.Copy"/>: the pool's platinum is the
     /// treasure's dword 0 (DS:A7BE); no recount after the payment (the program's: DOSBox-X kept the paid platinum's
-    /// weight). View, Take, Pool, Share and Appraise are not ported (refused).
+    /// weight). View, Take, Pool, Share and Appraise: <see cref="ShopEntry"/>.
     /// </summary>
-    public static void Shop(PodGame g, byte set)
+    public static void Shop(PodGame g, byte set, PodProgram? program = null)
     {
         var p = g.Player;
         var words = Text(g, "Menu.Shop", string.Join(' ', ShopWords)).Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -60,7 +60,7 @@ public static partial class PodHostScreens
                 return;
             if (code != 0)
             {
-                ShopEntry(g, code); // View, Take, Pool, Share, Appraise (PodHostScreens.Temple.cs, lane W2)
+                ShopEntry(g, code, program); // View, Take, Pool, Share, Appraise (PodHostScreens.Temple.cs, lane W2)
                 continue;
             }
             var stock = g.Vm.PodTreasureItems;

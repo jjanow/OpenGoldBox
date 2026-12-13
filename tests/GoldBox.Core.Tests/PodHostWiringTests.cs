@@ -153,7 +153,7 @@ public class PodHostWiringTests
         var g = PodGameTests.ShippedA(Player());
         PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!), null);
         Assert.Equal(11, g.Hooks.ShopStock!(g, 3).Count);
-        Assert.Equal((Action<PodGame, byte>)PodHostScreens.Shop, g.Hooks.Shop);
+        Assert.NotNull(g.Hooks.Shop); // PodHostScreens.Shop with the program (the coin screens' texts)
     }
 
     /// <summary>Buy on the shop screen (lane H's PoD tpov_0052:0484 / :035e): the item copied, the price paid in

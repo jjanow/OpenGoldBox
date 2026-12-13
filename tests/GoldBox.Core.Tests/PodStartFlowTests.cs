@@ -29,10 +29,14 @@ public class PodStartFlowTests
             Log.Add("menu " + string.Join("/", items));
             return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
         }
-        public int InputNumber() => 0;
+        /// <summary>The amounts typed, in order (then 0).</summary>
+        public Queue<int> Numbers { get; } = new();
+        /// <summary>The members picked, in order (null: none; then member 0).</summary>
+        public Queue<int?> Picks { get; } = new();
+        public int InputNumber() => Numbers.Count > 0 ? Numbers.Dequeue() : 0;
         public string InputString() => "TESTER";
         public void WaitKey() { }
-        public int? PickMember(string prompt) => 0;
+        public int? PickMember(string prompt) => Picks.Count > 0 ? Picks.Dequeue() : 0;
         public void Refused(string what) => Log.Add("refused " + what);
         public void Animation(string id) => Log.Add("vace " + id);
         public void Introduction(PodIntro intro) => Log.Add("intro");

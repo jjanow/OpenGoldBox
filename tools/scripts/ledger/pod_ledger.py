@@ -81,12 +81,12 @@ POD_STATUS_HAND = {
     'tpov_006b:0371': ('—', 'string data 0371-03bd; the routine is :03be'),
     'tpov_006b:0b11': ('—', 'string data 0b11-0b68; the routine is :0b69'),
     'tpov_00aa:1050': ('—', 'string data 1050-1066; the routine is :1067'),
+    'tpov_00aa:22b1': ('—', 'not a routine: inside Sell :21e2\'s lcall at :22ae (5 bytes), no stub or call reaches it (s180)'),
     # lane H3: cited on PoD lines, only partly ported
     'tpov_00aa:0c9d': ('P', 'PodItems: entries, rows and calls; the loop not as a loop (lane H3)'),
     'tpov_00aa:1067': ('P', 'PodItems: entries, rows and calls; the loop not as a loop (lane H3)'),
     'tpov_0052:071e': ('P', 'the menu entries only (lane H3)'),
     'tpov_0052:00d2': ('P', 'the rows only (lane H3)'),
-    'tpov_00b5:0b93': ('P', 'the coin list; its prompts :0af2 not (lane H3)'),
     'tpov_0046:000e': ('P', 'the vault menu: its deposits only; the dispatch read in pod-town.md section 4 (lane H)'),
     # N: platform and by design
     'tpov_0049:00f4': ('N', 'copy protection: the journal word check, left out as Curse\'s PROTECT and PoR\'s code '

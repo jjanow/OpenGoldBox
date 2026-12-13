@@ -54,7 +54,8 @@ public static partial class PodHostScreens
     /// <summary>
     /// The View page PoD <c>tpov_00aa:0c9d</c> on the current member: the character page and the menu of
     /// <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page (<see cref="ItemsPage"/>), Lay and
-    /// Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Exit leaves; Spells, Trade, Deposit and Drop are not
+    /// Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Trade = <see cref="PodCoinScreens.TradeMoney"/>,
+    /// Deposit and Drop = <see cref="PodCoinScreens.DropMoney"/> (PodHostScreens.Coins.cs), Exit leaves; Spells is not
     /// driven here (refused [?]).
     /// </summary>
     public static void View(PodGame g, PodProgram program)
@@ -77,6 +78,10 @@ public static partial class PodHostScreens
                     ItemsPage(g, who, inShop: g.Memory.GameMode == 1, program);
                 else if (code is PodTownScreens.ViewLay or PodTownScreens.ViewCure)
                     PaladinEntry(g, who, code == PodTownScreens.ViewCure, program);
+                else if (code == PodTownScreens.ViewTrade)
+                    TradeMoneyEntry(g, who, program); // PodHostScreens.Coins.cs
+                else if (code is PodTownScreens.ViewDeposit or PodTownScreens.ViewDrop)
+                    DropMoneyEntry(g, who, program);
                 else
                     p.Refused(words[code]);
             }

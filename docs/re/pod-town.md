@@ -92,8 +92,9 @@ fixed: the VM calls `PodUnready(member, item)`, default clears +0x34). Then the 
 
 ## 6. Not ported yet
 
-The Items page's and View's loops as loops (their entries, rows and calls are in section 17), Trade `:1a95` / `:274e`, `:2a8a`, Lay / Cure `:3332` /
-`:3455`, `:1050`; the Take screen's prompts after the list (`:0af2`, its move `:09f5` is ported). Ready / unready,
+The Items page's and View's loops as loops (their entries, rows and calls are in section 17; the oracle
+`pod_view_oracle.py` "view" and "items" cases and their fixture are ready). Ported since: Lay / Cure (section 20),
+Trade item (section 21), the coin screens and Take (section 22); `:1050` and `:22b1` are not routines. Ready / unready,
 item names, the class change, Use and the screens: sections 12-17 (s176 lane H3). Partners and verdicts: the ledger.
 
 ## 7. The temple (`tpov_004c`, `PodTemple`)
@@ -267,7 +268,7 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
 - **Take** `tpov_00b5:0b93`: a row per coin kind whose pool dword is above 0 (signed): the coin's name (DS:1123 + 11k),
   " " and the amount; each row goes in front (jewelry first); the window rows 2..8 at column 2, the heading
   "select type of coin " (DS:166B) and the word "Select" (DS:2B8D). The picked row is parsed by `:0af2`, the amount
-  asked and moved by `:09f5`.
+  asked and moved by `:09f5` (the whole screen: section 22).
 - **DS:A7DB** is the effect lock (read by lane G, `pod-camp.md`): the temple's disease and poison cures set it
   around their removals so a removal's undo cannot add an effect. Closed here.
 
@@ -339,3 +340,49 @@ moves the item to the end of the list. The host keeps DS:82E2 as `PodGame.LastTr
 
 Evidence: `pod_view_oracle.py` "tradei" cases (100), `PodViewScreensProgramTests` all equal (every call out in order,
 DS:82E2 after); `PodTempleWiringTests` (Items → Trade on the host).
+
+## 22. The coin screens: the parser `tpov_00b5:0af2`, Trade money `tpov_00aa:274e`, Drop / Deposit money `:2a8a`, Take `tpov_00b5:0b93` (`PodCoinScreens`, s180)
+
+The rows: Trade's (and Drop's) list a member's coin words above 0 in the order platinum, gems, jewelry (each node is put
+in front of the last, from jewelry down); the name (DS:1123 + 11k) and spaces, then the amount (a word, `tpov_00ec:146b`).
+Trade pads the name to 14 (the pad a byte, at most 15 spaces); Drop puts the amount's end at 18. Take lists the pool's
+dwords above 0 (signed) jewelry first (front insertion from platinum up): the name, " " (CS:0B91) and the amount
+(signed). Every row is cut to 40. The list window `tpov_0108:1d45` has the heading "select type of coin " (DS:166B) and
+the word "Select" (DS:2B8D).
+
+- **Parser** `tpov_00b5:0af2`(row, var label): spaces skipped from the first character (no bound); 'G' gems (1),
+  'P' platinum (0), 'J' jewelry (2), case kept; the label (CS:0AD9 "Gems ", CS:0ADF "Platinum ", CS:0AE9 "Jewelry ")
+  copied. Any other letter answers the unwritten `[bp-1]`, unreachable (rows start with a coin name).
+- **Trade money** `:274e` (View's entry 2): a pass clears the text (`tpov_00ec:2ed1`) and picks "trade to?" (DS:1694)
+  with `tpov_00ec:3497`(…, 1, 1, var) from DS:82E2; nobody → Trade ends. Then the page `:0041` once, and the inner pass
+  (from `:2790`): the money box `:063d`, DS:82E2 := the pick, the rows, the list (20..38 × 9..15, Exit, last word 1, top
+  0, list state `tpov_0108:00cb`(0)). Key 1, or Escape (0x1B) when DS:AAE6, drops the picked row; no row leaves the
+  list. A row: its kind by the parser, "How much " (DS:1575) + label + "will you trade? " (DS:16BD) asked by
+  `tpov_00b5:019b`(…, 10, the member's word), and `tpov_00b5:0368`(kind, n, to, from) (`PodMoney.Trade`, "Overloaded"
+  CS:035D when refused); an amount of 0 and a refusal count as a transfer. After a transfer `[bp-0x13d]` and
+  `[bp-0x13c]` are 0 while the member holds money (the list again), else 1 (Trade ends). The nodes are released
+  (`tpov_0108:2363`) when there were rows. Leaving the list goes back to the pick when `[bp-0x13c]` is 0; before any
+  transfer of this Trade the flag is unwritten (stack): the engine ends Trade there, as PoR's DOSBox-X runs did
+  (`camp.md` "Trade", 3 of 3), the oracle's flag0 cases (seeded 0) go back to the pick and are compared that way.
+- **Drop / Deposit money** `:2a8a`(flag) (View's entries 3 / 4 with the flag 1): a pass draws the money box when the
+  flag is set, the rows (amounts right-aligned), the list (with the flag 20..38 × 9..15, else 1..38 × 17..22; Exit,
+  last word 1, top 0, list state 1). No row or key 1 ends; Escape is not tested (the list's Escape gives no row
+  anyway). A row: "How much " + label + "will you deposit? " (DS:1976, the vault: DS:880C = 10) or "will you drop? "
+  (DS:194D), the maximum the member's word, `tpov_00b5:0966`(kind, n, DS:9CEE) (`PodMoney.Drop`). The passes go on
+  while the member holds money; the nodes are released after each.
+- **Take** `tpov_00b5:0b93` (the shop's Take): the screen layout root `0142:00D4`(1) once; the list's top kept across
+  passes. A pass: the pool rows, the list (2..15 × 2..8, Exit, no last word, list state 1); no row, key 1, or Escape
+  with DS:AAE6 ends Take without releasing the nodes. A row: "How many " (DS:1523) for gems, else "How much ", + label
+  + " will you take? " (DS:154C; with the label's space, two spaces), the maximum the pool's dword, `tpov_00b5:09f5`
+  (`PodMoney.Take`, "Overloaded" CS:09EA when refused), the nodes released, DS:AE62 := any pool dword above 0, which
+  also brings the next pass.
+- `tpov_00aa:22b1` is not a routine: it lies inside Sell `:21e2`'s `lcall 0825:0AFC` at `:22ae`; no stub or call
+  reaches it (Ghidra's function start, as `:1050`).
+
+Host: View's Trade, Deposit and Drop and the shop's Take run these (`PodHostScreens.Coins.cs`); the list is the
+player's vertical menu with Exit, the amount `InputNumber` cut to the maximum.
+
+Evidence: `pod_view_oracle.py` "parse" (100), "tradem", "dropm", "take" (100 each) cases (fixture
+`pod/program-v1.10/pod_view.json.gz`): `PodCoinScreensProgramTests` all equal (every call out in order, the list's
+rows, top and lit word, the questions and maxima, the members' coin words, the pool, DS:82E2, DS:AE62 and DS:AAE5
+after); `PodTempleWiringTests` (View → Trade money, the shop's Take on the host).

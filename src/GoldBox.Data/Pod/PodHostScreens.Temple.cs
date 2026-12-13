@@ -241,10 +241,10 @@ public static partial class PodHostScreens
 
     /// <summary>
     /// The shop's entries 1–5 (PoD <c>tpov_0052:071e</c>'s menu): View = the Items page in the shop (<see cref="ItemsPage"/>),
-    /// Take = platinum from the pool (<see cref="PodMoney.Take"/>), Pool (<see cref="PodMoney.Pool"/>), Share
+    /// Take = the coin list (<see cref="PodCoinScreens.Take"/>), Pool (<see cref="PodMoney.Pool"/>), Share
     /// (<see cref="PodMoney.Share"/>), Appraise (<see cref="PodItems.Appraise"/>: Gems / Jewelry, Keep or Sell).
     /// </summary>
-    public static void ShopEntry(PodGame g, int code)
+    public static void ShopEntry(PodGame g, int code, PodProgram? program = null)
     {
         var p = g.Player;
         var pool = g.Vm.PodTreasureMoney;
@@ -256,10 +256,7 @@ public static partial class PodHostScreens
                 ItemsPage(g, who, inShop: true);
                 break;
             case 2:
-                p.Print(Text(g, "Msg.TakePrompt", "Take: "), true);
-                uint n = (uint)Math.Max(0, p.InputNumber());
-                if (!PodMoney.Take(who, pool, 0, Math.Min(n, pool[0]), PodShop.Allowance(who)))
-                    p.Refused(Text(g, "Msg.Overloaded", "OVERLOADED"));
+                TakeEntry(g, who, program); // PodCoinScreens.Take, PodHostScreens.Coins.cs
                 break;
             case 3:
                 PodMoney.Pool(party.Members, pool);

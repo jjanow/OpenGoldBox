@@ -101,6 +101,51 @@ public class PodTempleWiringTests
     }
 
     [PodFact]
+    public void View_trade_money_moves_the_amount_to_the_member_picked()
+    {
+        var (g, p) = Game();
+        var members = g.Memory.Party!.Members;
+        Assert.True(members.Count >= 2);
+        var who = g.Memory.Party.Current!;
+        var to = members.First(m => m != who);
+        who.SetWord(PodMoney.Coins, 100);
+        to.SetWord(PodMoney.Coins, 0);
+        var entries = PodTownScreens.ViewEntries(who, g.Memory.GameMode).ToList();
+        p.Answers.Enqueue((ushort)entries.IndexOf(PodTownScreens.ViewTrade));
+        p.Picks.Enqueue(members.IndexOf(to));
+        p.Answers.Enqueue(0);                          // the platinum row
+        p.Numbers.Enqueue(40);
+        p.Answers.Enqueue(1);                          // Exit: back to the pick (money left)
+        p.Picks.Enqueue(null);                         // nobody: Trade ends
+        p.Answers.Enqueue((ushort)(entries.Count - 1)); // View's Exit
+        PodHostScreens.View(g, PodProgram.Open(PodData.Dir!));
+        Assert.Equal(60, who.Word(PodMoney.Coins));
+        Assert.Equal(40, to.Word(PodMoney.Coins));
+        Assert.Same(to, g.LastTraded);
+        Assert.Contains(p.Log, l => l == "print How much Platinum will you trade? ");
+    }
+
+    [PodFact]
+    public void Shop_take_lists_the_pool_jewelry_first_and_takes_the_amount()
+    {
+        var (g, p) = Game();
+        var who = g.Memory.Party!.Current!;
+        ushort before = who.Word(PodMoney.Coins);
+        var pool = g.Vm.PodTreasureMoney;
+        pool[0] = 50;
+        pool[1] = 0;
+        pool[2] = 10;
+        p.Answers.Enqueue(1);                          // "Platinum 50" (below "Jewelry 10")
+        p.Numbers.Enqueue(20);
+        p.Answers.Enqueue(2);                          // Exit
+        PodHostScreens.ShopEntry(g, 2, PodProgram.Open(PodData.Dir!));
+        Assert.Equal(30u, pool[0]);
+        Assert.Equal(before + 20, who.Word(PodMoney.Coins));
+        Assert.Contains(p.Log, l => l == "menu Jewelry 10/Platinum 50/Exit");
+        Assert.Contains(p.Log, l => l == "print How much Platinum  will you take? ");
+    }
+
+    [PodFact]
     public void Game_wires_the_ability_recalculation_for_the_spell_routines()
     {
         var (g, _) = Game();
