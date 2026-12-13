@@ -32,6 +32,20 @@ import cotab_match as cm  # noqa: E402
 # Hand-set pairs (base unit:off, target unit:off, source). None yet for PoD.
 OVERRIDES = {'curse': [], 'sotsb': []}
 
+# Ghidra entries read as no routine (s177, from lane U2's reading in s176): no call or jump in the unit targets them.
+# The first twelve are splits inside a routine, made after a call Ghidra took as no-return (owner in the comment);
+# the last three start inside string data and disassemble into the next routine. Dropped from the target's
+# inventory, so each owner's body runs through them (prune_fragments misses them: nothing jumps into them).
+NOT_ROUTINES = {'pod': [
+    'tpov_006e:050a', 'tpov_006e:058e', 'tpov_006e:0625',  # inside :0450 (to its retf at :0722)
+    'tpov_006e:0763',  # inside :0723 (to :07f0)
+    'tpov_006e:0d68', 'tpov_006e:0d83', 'tpov_006e:0de3',  # inside :0ad8 (to :1079)
+    'tpov_006e:118b', 'tpov_006e:1264', 'tpov_006e:167d',  # inside :10ba (to :1a72)
+    'tpov_006e:1bea',  # inside :1aa3 (to :1dfd)
+    'tpov_006e:239f',  # inside :203e (to :2820)
+    'tpov_006e:07fc', 'tpov_006e:1084', 'tpov_006e:2001',  # string data 07f1-07fe, 107c-10b9, 1fd7-203d
+]}
+
 
 def unit_lin(units, s):
     """'tpov_00a1:22a0' or 'root:7cbd' -> linear."""
@@ -146,10 +160,16 @@ def run(a):
         if sw:
             cm.analyse_all(prog, md)
         pruned = prune_fragments(prog, md)
+        nr = [unit_lin(prog['units'], x) for x in NOT_ROUTINES.get(prog['tag'], [])]
+        for lin in nr:
+            prog['funcs'].pop(lin, None)
+        if nr:
+            cm.analyse_all(prog, md)
         nt = 0
         for _ in range(3):
             tg = set(t for f in prog['funcs'].values() for t in f['callees'])
-            new = [t for t in sorted(tg) if t not in prog['funcs'] and cm.add_func(prog, t, 'call target')]
+            new = [t for t in sorted(tg) if t not in prog['funcs'] and t not in nr and
+                   cm.add_func(prog, t, 'call target')]
             if not new:
                 break
             nt += len(new)
@@ -157,6 +177,7 @@ def run(a):
         inv[prog['tag']] = {'ghidra': sum(1 for f in prog['funcs'].values() if not f.get('added')),
                             'ledger_added': sum(1 for f in prog['funcs'].values() if f.get('added') == 'ledger'),
                             'sweep_added': len(sw), 'call_targets_added': nt, 'fragments_dropped': len(pruned),
+                            'not_routines_dropped': len(nr),
                             'fragments': ['%x' % x for x in pruned]}
     M = Matcher(P, T)
     for pa, ta, src in OVERRIDES.get(a.base_tag, []):
@@ -181,6 +202,7 @@ def run(a):
     log.append(('global 0.5', M.global_match(0.5)))
     # byte search: an unpaired base routine whose first 12 bytes occur once in the target, outside every routine
     cov = cm.covered(T)
+    not_routines = set(unit_lin(T['units'], x) for x in NOT_ROUTINES.get(T['tag'], []))
     added = []
     for p in sorted(P['funcs']):
         if p in M.p2c:
@@ -189,7 +211,7 @@ def run(a):
         if len(head) < 12 or any(p + j in P['relocs'] or p + j in P['calls'] for j in range(12)):
             continue
         i = T['img'].find(head)
-        if i < 0 or T['img'].find(head, i + 1) >= 0 or cov[i] or i in T['funcs']:
+        if i < 0 or T['img'].find(head, i + 1) >= 0 or cov[i] or i in T['funcs'] or i in not_routines:
             continue
         if cm.add_func(T, i, 'byte search'):
             added.append(i)

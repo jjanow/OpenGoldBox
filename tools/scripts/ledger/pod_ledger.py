@@ -53,7 +53,16 @@ POD_NOTES = {
     'tpov_00bb:121c': 'the cast (pod110 README)',
     'tpov_007c:0542': 'the fight\'s lost spell (pod110 README)',
 }
-# PoD status read by hand (s175): overrides the citation pass. Every C# citation was read; a mention is P.
+# PoD status read by hand (s175, reviewed s177): overrides the citation pass. Every C# citation was read; a mention
+# is P. s177 put in the s176 lanes' readings (docs/plan/s176-lane-notes.md: lanes G, H3, M2, M3, U1, U2): N for
+# platform work (mouse INT 33h, joystick port 0x201, retrace waits, empty unit inits, the copy protection as Curse's
+# PROTECT, a device retry loop), W by the s149 rule for routines that run only in EGA or Tandy mode (the engine
+# draws VGA), W where the reading found the port under another citation, `—` for string data and library pieces.
+_EMPTY = 'empty unit init (push bp / mov bp,sp / pop bp / retf, read s177): nothing to port'
+_EGA = 'W by the s149 rule: runs only in EGA / Tandy mode (lane U1, s176); the engine draws VGA (VgaDraw)'
+_MOUSE = 'mouse unit (INT 33h; lane U2, s176): platform, the Client\'s own mouse input replaces it'
+_JOY = 'joystick unit (port 0x201; lane U2, s176): platform, the Client\'s own pad input replaces it'
+_CLICK = 'tpov_0108 mouse-click helper (lanes M2 / M3, s176; pod-start-menu.md 9.5): platform, the Client\'s mouse'
 POD_STATUS_HAND = {
     'tpov_006b:26f2': ('W', 'CampFix.Pools (the FIX as PoD has it, a QoL option) + CampCareTests'),
     'tpov_006b:189f': ('W', 'CampFix.Pools: cure capacity from level 1 slots'),
@@ -61,13 +70,73 @@ POD_STATUS_HAND = {
     'tpov_006b:20c8': ('W', 'CampFix.Pools: per-member remove curse / cure blindness pass'),
     'tpov_006b:25bd': ('W', 'CampFix.Pools: the needs count'),
     'tpov_00ec:186d': ('W', 'FightSpells.RemoveSpell(keep: true) + CampCareTests'),
-    'tpov_006b:0221': ('P', 'CampCare: only its scroll-flag reset, as the rest re-memorising option'),
-    'tpov_006b:03be': ('P', 'CampFix.Pools: only its "cannot cast spells in this area" zone test'),
-    'tpov_00b2:07c4': ('P', 'CampRest.Run(prepare: false): only the do-nothing branch under PoD\'s FIX'),
-    'tpov_0049:00f4': ('U', 'copy protection: the journal word check (`cotab-fix.md` cites :02e7); Curse\'s '
-                       'tpov_003f:0118 is W (EclVm.NewGameAlternate)'),
-    'tpov_00bb:3336': ('P', 'CampFix.Pools calls the remove curse; the routine itself is Curse\'s port'),
+    # s175's P rows, ported whole by s176's camp and spell lanes
+    'tpov_006b:0221': ('W', 'PodCampMenus (the scroll marks off, :01a9); CampCare\'s rest option'),
+    'tpov_006b:03be': ('W', 'PodCampSpells / PodCampCheck.Allowed (lane G); CampFix.Pools\' zone test'),
+    'tpov_00b2:07c4': ('W', 'PodCamp (the rest tick, PodCampRest.FinishMemorise; lane G)'),
+    'tpov_00bb:3336': ('W', 'FightSpells (spell 43, lane E2); the temple calls it (PodHostScreens.TempleSpells)'),
+    # string data before a routine (as the Curse ledger's tpov_009d rows): no routine
+    'tpov_006b:0371': ('—', 'string data 0371-03bd; the routine is :03be'),
+    'tpov_006b:0b11': ('—', 'string data 0b11-0b68; the routine is :0b69'),
+    'tpov_00aa:1050': ('—', 'string data 1050-1066; the routine is :1067'),
+    # lane H3: cited on PoD lines, only partly ported
+    'tpov_00aa:0c9d': ('P', 'PodItems: entries, rows and calls; the loop not as a loop (lane H3)'),
+    'tpov_00aa:1067': ('P', 'PodItems: entries, rows and calls; the loop not as a loop (lane H3)'),
+    'tpov_0052:071e': ('P', 'the menu entries only (lane H3)'),
+    'tpov_0052:00d2': ('P', 'the rows only (lane H3)'),
+    'tpov_00b5:0b93': ('P', 'the coin list; its prompts :0af2 not (lane H3)'),
+    'tpov_0046:000e': ('P', 'the vault menu: its deposits only; the dispatch read in pod-town.md section 4 (lane H)'),
+    # N: platform and by design
+    'tpov_0049:00f4': ('N', 'copy protection: the journal word check, left out as Curse\'s PROTECT and PoR\'s code '
+                       'wheel (pod-explore.md)'),
+    'root:1c30': ('N', 'wait for vertical retrace: machine timing, rule (b) (pod-view3d.md section 5)'),
+    'root:1c3f': ('N', 'wait for vertical retrace: machine timing, rule (b) (pod-view3d.md section 5)'),
+    'root:5f66': ('N', 'the game-file check (a missing-file message with an install hint): platform, the import refuses a '
+                  'folder without the file; its answer is PodStartUp\'s seam'),
+    'root:6a47': ('N', 'device retry loop through DS:C59B with a beep, no direct caller (lanes M3 / U2)'),
+    'tpov_006e:0450': ('N', 'the save-disk prompt (Curse partner N); lane U2'),
+    'tpov_0075:0015': ('N', 'free a creature record (FreeMem; Curse partner N)'),
+    'tpov_0075:5700': ('N', 'joystick calibration (lane M2)'),
+    'tpov_013e:0022': ('N', 'tile set loader, Curse partner N (the import decodes the tiles)'),
+    'root:6dd0': ('N', _MOUSE + ': detect'), 'root:6e21': ('N', _MOUSE + ': hide'),
+    'root:6e99': ('N', _MOUSE + ': set position'), 'root:6ed7': ('N', _MOUSE + ': cursor shape'),
+    'root:6f16': ('N', _MOUSE + ': software reset'), 'root:6f37': ('N', _MOUSE + ': pointer offset to an arrow key'),
+    'root:7150': ('N', _MOUSE + ': ' + _EMPTY),
+    'root:7160': ('N', _JOY + ': calibration init'), 'root:719b': ('N', _JOY + ': stick to direction'),
+    'root:7267': ('N', _JOY + ': button test'), 'root:72ed': ('N', _JOY + ': buttons and direction'),
+    'root:733c': ('N', _JOY + ': port read'), 'root:7337': ('N', _JOY + ': ' + _EMPTY),
+    # W by the s149 rule and by citation found in the reading
+    'root:1c4e': ('W', _EGA + ': the EGA mask builder of the loader root:202f'),
+    'root:2586': ('W', _EGA + ': EGA byte mirror'), 'root:260b': ('W', _EGA + ': Tandy nibble swap'),
+    'root:3da0': ('W', _EGA + ': root:23f4\'s EGA / Tandy plain draw'),
+    'root:3e2f': ('W', _EGA + ': root:23f4\'s EGA / Tandy masked draw'),
+    'root:4047': ('W', _EGA + ': root:23f4\'s EGA / Tandy branch'),
+    'root:40dc': ('W', _EGA + ': root:23f4\'s EGA / Tandy branch'),
+    'root:3ecc': ('W', _EGA + ': root:24f0\'s EGA / Tandy branch'),
+    'root:417e': ('W', _EGA + ': root:24f0\'s EGA / Tandy branch'),
+    'root:42f6': ('W', _EGA + ': the plain inner loop'), 'root:4355': ('W', _EGA + ': the masked inner loop'),
+    'root:5887': ('W', _EGA + ': the Tandy glyph write'),
+    'root:1f82': ('W', 'the still loader (pod-art.md section 2): PodArtImport, PodCombatIcons, PodStartUp\'s call'),
+    'root:47bd': ('W', 'the DAC write (count x 3 bytes to 3C9): VgaPalette.Load'),
+    'tpov_012a:0f5f': ('W', 'BACK1 load: PodView3D.Redraw (cited as :0f5f / :0fa3)'),
+    'tpov_0043:0000': ('W', 'PROGRAM 1: save to slot Z then quit with 17h (PodGameFlow, pod-ecl.md PROGRAM ids)'),
+    'tpov_00ec:146b': ('W', 'reuse: Curse\'s port of the same code (Str of a word)'),
+    'tpov_00ec:14a5': ('W', 'reuse: Curse\'s port of the same code (Str of a long integer)'),
+    'tpov_012a:1150': ('P', 'Load3DMap: PodGameHost.LoadMap (GEO1 block, PorGeo\'s size check); the global area '
+                       'byte +0xC5 := id not written `[?]`'),
+    # library pieces: Turbo Pascal run-time inner entries (Curse partners are library)
+    'root:9024': ('—', 'run-time library inner entry (Curse partner root:9d97, library)'),
+    'root:927a': ('—', 'run-time library inner entry (Curse partner root:9fed, library)'),
+    'root:9473': ('—', 'run-time library inner entry (Curse partner root:a1e6, library)'),
+    'root:977f': ('—', 'run-time library inner entry (Curse partner root:a4f2, library)'),
 }
+for _a in ('root:17d5 tpov_0040:2cf9 tpov_004c:0c0c tpov_004f:1638 tpov_0052:0968 tpov_0055:1b6a tpov_005f:170c '
+           'tpov_0068:06e0 tpov_006b:2a0c tpov_006e:3484 tpov_0075:5b36 tpov_00a1:4f44 tpov_00aa:3c6b tpov_00b2:0d69 '
+           'tpov_00b5:1670 tpov_00bb:74dd tpov_00e2:2597 tpov_0108:23b5 tpov_0111:0ca8 tpov_012a:1269 tpov_0130:0ba1 '
+           'tpov_0135:00e5 tpov_0135:183f tpov_013e:0603 tpov_017e:0394').split():
+    POD_STATUS_HAND[_a] = ('N', _EMPTY)
+for _a in ('048a 050c 0679 06d2 07cc 081e 093e 09a6 09f0 0a29 0b84 0bae 0c51 0c90').split():
+    POD_STATUS_HAND['tpov_0108:' + _a] = ('N', _CLICK)
 # PoD areas set by hand where the pairing gives none (unit -> area), with the evidence in the doc's prose
 UNIT_AREA = {
     'root:05a0': 'sound & graphics',  # root:5acc / :5b8f load MUSIC.DAX blocks (survey-pod section 7: sound unit)
