@@ -248,6 +248,22 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
   0 Buy, 1 View = the View page `tpov_00aa:0c9d` (its Items page within, in mode 1: Sell and Id), 2 Take, 3 Pool, 4 Share,
   5 Appraise, 6 Exit (Escape with DS:AAE6; with money in the pool a question first); on leaving DS:880C := DS:880D
   (read s181; the host's shop sets and restores the mode the same way).
+- **The loops** (s182, `PodShopLoops`, against `tools/scripts/pod_shop_loops_oracle.py`, fixture
+  `pod/program-v1.10/pod_shop_loops.json.gz`, 566 / 566 equal): the menu `:071e` and Buy `:0484` ported whole. The menu:
+  DS:880D := DS:880C, DS:880C := 1, the text area cleared with DS:C578 = 0 (then 1), the party list `tpov_00ec:07c0`,
+  the pool cleared (root 0670:046E, 12 bytes), DS:AE62 := 0, the stock named; each pass the entries (`tpov_0108:00cb`(6)
+  with money in the pool, else 0 1 3 5 6 added one by one), the lit word kept between passes (1 at the start), the menu
+  `tpov_0108:1009`(DS:278C, DS:3081, 1, 0); an extended Up / Down goes to the member keys (no entry), an extended
+  Escape is 6. Exit with money in the pool: the box lines DS:2312 (colour 10, cleared first) and DS:2363 (colour 15)
+  at (1, 17)–(38, 22), the yes / no `tpov_0108:2254` (default Y): N leaves, else the box cleared (root 047F:0F07).
+  After Buy, Take and Appraise the text area is cleared, after Pool too when Appraise's flag ([bp-8]) is set; then the
+  party list. Before any Appraise that flag is the stack's leftover (machine artifact: taken as 0). **Buy** `:0484`:
+  root 0142:00d4(0), DS:7FF8 := 1, the lit node the stock's first, top 0; each pass the funds `:0020`, the list
+  `:00d2`; 0x1B with DS:AAE6 (Exit or Escape) leaves; else the picked item's price (section 2), the payment, then on
+  a purchase the member's name + DS:2297 " buys " (a counted item, +0x39 > 0) or DS:22C0 + the item's name on the
+  message row `tpov_00ec:007f`, or DS:22E9 when the money does not cover it. Original bug fixed: with an empty stock
+  the list hands back no node and Buy buys the item at 0000:0000 on every pass (`original-bugs.md`): Buy is left.
+  The funds' right-aligning (root 047F:0FF0) keeps the first 10 characters of a longer number.
 - **Buy** `:00d2`: per stock item (list order) a value of 0 is set to 1 in the item, the price by the class (global
   byte 0x27), the 30-column row (section 2) written into the name field; the list window (rows 1.., column 1), the
   heading "items : " (DS:2AC0) and the word "Buy" (DS:3058); after the menu the names are built again. **Funds**

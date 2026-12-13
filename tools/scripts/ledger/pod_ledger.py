@@ -86,8 +86,8 @@ POD_STATUS_HAND = {
     'tpov_00aa:0c9d': ('W', 'PodViewLoops.View (the loop whole, s181) + PodViewLoopsProgramTests (oracle "view" 200)'),
     'tpov_00aa:1067': ('W', 'PodViewLoops.ItemsPage (the loop whole, s181) + PodViewLoopsProgramTests (oracle "items" 300)'),
     # lane H3: cited on PoD lines, only partly ported
-    'tpov_0052:071e': ('P', 'the menu entries only (lane H3)'),
-    'tpov_0052:00d2': ('P', 'the rows only (lane H3)'),
+    'tpov_0052:071e': ('W', 'PodShopLoops.Menu (the loop whole, s182) + PodShopLoopsProgramTests (oracle "shop")'),
+    'tpov_0052:00d2': ('W', 'PodShopLoops.List (whole, s182) + PodShopLoopsProgramTests (oracle "buy")'),
     'tpov_0046:000e': ('P', 'the vault menu: its deposits only; the dispatch read in pod-town.md section 4 (lane H)'),
     # N: platform and by design
     'tpov_0049:00f4': ('N', 'copy protection: the journal word check, left out as Curse\'s PROTECT and PoR\'s code '

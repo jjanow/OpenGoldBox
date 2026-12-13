@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Module.Pod;
 
@@ -39,65 +40,156 @@ public static partial class PodHostScreens
     }
 
     /// <summary>
-    /// SHOP's screen for set <paramref name="set"/> (the stock on the VM's treasure list): the shop menu (the screen
-    /// <c>tpov_0052:071e</c> itself is not ported; its words as the catalogue's <c>Menu.Shop</c>) with Buy = the stock list
-    /// (rows <see cref="PodShop.ListRow"/>, prices <see cref="PodShop.Price"/> by the price class $0028) and lane H's
-    /// purchase <see cref="PodShop.Buy"/> with the copy step <see cref="PodShop.Copy"/>: the pool's platinum is the
-    /// treasure's dword 0 (DS:A7BE); no recount after the payment (the program's: DOSBox-X kept the paid platinum's
-    /// weight). View, Take, Pool, Share and Appraise: <see cref="ShopEntry"/>.
+    /// SHOP's screen for set <paramref name="set"/> (the stock on the VM's treasure list): PoD's menu loop
+    /// <c>tpov_0052:071e</c> (<see cref="PodShopLoops.Menu"/>; the words of <c>Menu.Shop</c>, Up / Down pick the member,
+    /// Escape is Exit) with Buy <c>tpov_0052:0484</c> (<see cref="PodShopLoops.Buy"/>: the funds lines, the stock list's
+    /// 30-column rows, the purchase <see cref="PodShop.Buy"/> with the copy step <see cref="PodShop.Copy"/>; no recount
+    /// after the payment, as the program: DOSBox-X kept the paid platinum's weight). View, Take, Pool, Share and
+    /// Appraise: <see cref="ShopEntry"/>. The program's texts when its files are known.
     /// </summary>
     public static void Shop(PodGame g, byte set, PodProgram? program = null)
     {
-        var p = g.Player;
+        if (g.Memory.Party?.Current is null)
+            return;
         var words = Text(g, "Menu.Shop", string.Join(' ', ShopWords)).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length != 7)
             words = ShopWords;
-        int[] all = [0, 1, 2, 3, 4, 5, 6];
-        // PoD tpov_0052:071e: DS:880C := 1 (the shop), the old mode kept in DS:880D and put back on leaving
-        var m = g.Memory;
-        m.PreviousGameMode = m.GameMode;
-        m.GameMode = 1;
-        try
-        {
-            ShopLoop(g, p, words, all, program);
-        }
-        finally
-        {
-            m.GameMode = m.PreviousGameMode;
-        }
+        var texts = ShopTexts(program);
+        PodShopLoops.Menu(new ShopCalls(g, program, words, texts), texts);
     }
 
-    private static void ShopLoop(PodGame g, IPodPlayer p, string[] words, int[] all, PodProgram? program)
+    /// <summary>The unit <c>tpov_0052</c> in <c>GAME.OVR</c> (its CS strings: the funds labels).</summary>
+    public const int Unit0052 = 0x5BFC;
+
+    private static PodShopTexts ShopTexts(PodProgram? program) =>
+        program is null
+            ? new("Personal funds:", "Pooled funds:  ", " buys ", " buys a ", "NOT ENOUGH MONEY", "", "")
+            : PodShopTexts.Read(a => PodTownScreens.Text(d => program.Program.Ds[d & 0xFFFF], a), at => Cs(program, Unit0052, at));
+
+    /// <summary>An item's name written into its name field (PoD <c>tpov_00ec:0484</c> leaves it there).</summary>
+    private static void WriteName(byte[] item)
     {
-        while (true)
+        var b = System.Text.Encoding.Latin1.GetBytes(ItemName(item));
+        int n = Math.Min(b.Length, 0x28);
+        item[0] = (byte)n;
+        Array.Copy(b, 0, item, 1, n);
+    }
+
+    private sealed class ShopCalls(PodGame g, PodProgram? program, string[] words, PodShopTexts texts) : IPodShopCalls
+    {
+        private readonly List<int> offered = [];
+        private IPodPlayer P => g.Player;
+
+        public byte GameMode { get => g.Memory.GameMode; set => g.Memory.GameMode = value; }
+        public byte PreviousMode { get => g.Memory.PreviousGameMode; set => g.Memory.PreviousGameMode = value; }
+        public byte C578 { get; set; }
+        public byte Ae62 { set { } }
+        public byte Lit { get; set; }
+        public byte Extended { get; private set; }
+        public IReadOnlyList<byte[]> Stock => g.Vm.PodTreasureItems;
+
+        public void Clear() => P.ClearText();
+        public void Party() { } // the Client draws the party list itself
+        public void ClearPool() => Array.Clear(g.Vm.PodTreasureMoney);
+        public void Name(byte[] item) => WriteName(item);
+        public bool PoolHasMoney() => PodMoney.Holds(g.Vm.PodTreasureMoney, false).Money;
+
+        public void ListInit(byte n)
         {
-            int code = Pick(p, words, all);
-            if (code == 6)
-                return;
-            if (code != 0)
-            {
-                ShopEntry(g, code, program); // View, Take, Pool, Share, Appraise (PodHostScreens.Temple.cs, lane W2)
-                continue;
-            }
-            var stock = g.Vm.PodTreasureItems;
-            if (stock.Count == 0 || g.Memory.Party?.Current is not { } who)
-                continue;
-            int cls = g.Memory.PodGlobals[PriceClassGlobal];
-            var rows = stock.Select(it => PodShop.ListRow(ItemName(it), PodShop.Price(it, cls))).ToList();
+            offered.Clear();
+            for (int i = 0; i <= n; i++)
+                offered.Add(i);
+        }
+
+        public void Add(byte code) => offered.Add(code);
+
+        public byte Menu()
+        {
+            var shown = offered.ToList();
+            offered.Clear();
+            var (answer, ext) = P.KeyMenu(null, shown.Select(c => c < words.Length ? words[c] : c.ToString()).ToList());
+            Extended = (byte)(ext ? 1 : 0);
+            if (ext)
+                return (byte)answer;
+            return (byte)shown[Math.Clamp(answer, 0, shown.Count - 1)];
+        }
+
+        public void MemberKey(byte key)
+        {
+            if (g.Memory.Party is { } party)
+                PodMemberKeys.Apply(party, key);
+        }
+
+        public void Buy() => PodShopLoops.Buy(new BuyCalls(g), texts);
+        public void View() => ShopEntry(g, 1, program);
+        public void Take() => ShopEntry(g, 2, program);
+        public void Pool() => ShopEntry(g, 3, program);
+        public void Share() => ShopEntry(g, 4, program);
+
+        public bool Appraise()
+        {
+            ShopEntry(g, 5, program);
+            return false;
+        }
+
+        public void Box(string text, byte colour, byte flag) => P.Print(text, flag != 0);
+
+        public bool Yes()
+        {
+            var yn = Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return P.Menu(null, yn, false) == 0;
+        }
+
+        public void ClearBox() => P.ClearText();
+    }
+
+    private sealed class BuyCalls(PodGame g) : IPodBuyCalls
+    {
+        private IPodPlayer P => g.Player;
+        public EclCharacter Current => g.Memory.Party!.Current!;
+        public ref uint PoolPlatinum => ref g.Vm.PodTreasureMoney[0];
+        public int PriceClass => g.Memory.PodGlobals[PriceClassGlobal];
+        public byte Lit { get; set; }
+        public byte Extended { get; private set; }
+        public byte Redraw { get; set; }
+        public IReadOnlyList<byte[]> Stock => g.Vm.PodTreasureItems;
+
+        public void Screen() { }
+        public void Text(string text, byte x, byte y, byte colour) => P.Print(text, y == 20);
+        public void ListInit(byte n) { }
+
+        public byte List(ref ushort top, ref byte[]? picked)
+        {
+            var rows = Stock.Select(PodShopLoops.Name).ToList();
             rows.Add("EXIT");
-            int pick = p.Menu(null, rows, true);
-            if (pick < 0 || pick >= stock.Count)
-                continue;
-            var item = stock[pick];
-            var r = PodShop.Buy(who, ref g.Vm.PodTreasureMoney[0], PodShop.Price(item, cls),
-                () => PodShop.Copy(who, item, PodShop.Recount));
-            if (r == PodShop.BuyResult.Refused)
+            int i = P.Menu(null, rows, true);
+            Redraw = 0;
+            if (i < 0 || i >= Stock.Count)
             {
-                p.Print(Text(g, "Msg.ShopOverloaded", "OVERLOADED"), true);
-                p.WaitKey();
+                Extended = 1;
+                picked = null;
+                return PodShopLoops.Escape;
             }
-            else if (r == PodShop.BuyResult.NotEnoughMoney)
-                p.Refused("NOT ENOUGH MONEY");
+            Extended = 0;
+            picked = Stock[i];
+            return 0;
+        }
+
+        public void Name(byte[] item) => WriteName(item);
+
+        public bool Copy(byte[] item)
+        {
+            if (PodShop.Copy(Current, item, PodShop.Recount))
+                return false;
+            P.Print(PodHostScreens.Text(g, "Msg.ShopOverloaded", "OVERLOADED"), true);
+            P.WaitKey();
+            return true;
+        }
+
+        public void Message(string text)
+        {
+            P.Print(text, true);
+            P.WaitKey();
         }
     }
 

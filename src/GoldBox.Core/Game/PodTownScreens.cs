@@ -48,13 +48,14 @@ public static class PodTownScreens
     /// PoD <c>tpov_0052:0020</c>: row 20 "Personal funds:" and row 21 "Pooled funds:  " (CS:0000 / CS:0010 of the unit,
     /// <paramref name="personalLabel"/> / <paramref name="pooledLabel"/>), each followed by the amount right-aligned in
     /// 10 columns (root 047F:0FF0): the member's platinum word 0x14B, the pool's platinum dword DS:A7BE (a signed
-    /// longint); at column 1, colour 15.
+    /// longint); at column 1, colour 15. The padding routine keeps the first 10 characters of a longer number (a pool of
+    /// -2147483643 shows "-214748364"; the oracle's).
     /// </summary>
     public static (string Personal, string Pooled) Funds(string personalLabel, string pooledLabel, ushort platinum, uint pool) =>
         (personalLabel + Right(platinum.ToString(CultureInfo.InvariantCulture), 10),
          pooledLabel + Right(unchecked((int)pool).ToString(CultureInfo.InvariantCulture), 10));
 
-    private static string Right(string s, int width) => s.Length >= width ? s : new string(' ', width - s.Length) + s;
+    private static string Right(string s, int width) => s.Length >= width ? s[..width] : new string(' ', width - s.Length) + s;
 
     /// <summary>
     /// PoD <c>tpov_0052:00d2</c>'s row for a stock item (rows 1.., column 1, the list window 18..38): a value word +0x3A of

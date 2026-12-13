@@ -26,6 +26,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Level drain on a creature with no class levels | Handlers 85 and 86 (the level-draining touch) divide the victim's maximum hit points by the sum of its eight class levels; a victim whose class levels are all 0 makes that a division by 0, and the program stops with run-time error 200. | The drain takes no hit points for that level and goes on with the rest of the routine. | GAME.OVR 0x10D7D (s173) | `spells-effects.md` |
 | Empty wall slot with the castle flags | A script that empties a wall slot (LOADPIECES 255) while both wall-set flags $49E7 / $49E8 are set hands the 255 to the wall-set loader, which finds no such set and stops the game with a fatal load error. No shipped script does this. | The slot is marked empty, as without the flags. | handler 0x19BA (s68) | `ecl-format.md` |
 | PoD: long text hang | (PoD, as PoR's long text hang.) The text-window print loops forever when a word ends at character 255 (its byte counter wraps). | The word ends and the text is drawn. | PoD root:4c88 / root:4bd3 (s176) | `pod-art.md` section 8 |
+| PoD: Buy with an empty stock | (PoD.) A shop whose stock list is empty hands Buy no item: the list returns at once with nothing picked, and Buy reads the price and name of an item at memory address 0, tries to buy it, and does the same again on every pass without waiting for a key. | Buy is left. | PoD tpov_0052:0484 (s182) | `pod-town.md` section 17 |
 
 ## Numbers that wrap or go wrong
 

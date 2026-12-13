@@ -161,7 +161,7 @@ public class PodHostWiringTests
     [PodFact]
     public void Shop_buy_pays_and_does_not_recount_after_payment()
     {
-        var player = Player(0, 0, 6); // BUY, the first row, EXIT
+        var player = Player(0, 0, 1, 4); // BUY, the first row; the list's EXIT; the menu's EXIT (Buy View Pool Appraise Exit)
         var g = PodGameTests.ShippedA(player);
         var who = g.Memory.Party!.Current!;
         var item = (byte[])who.Items[0].Clone();
@@ -248,7 +248,10 @@ public class PodHostWiringTests
         var who = g.Memory.Party!.Current!;
         int items = who.Items.Count;
         Assert.Throws<OutOfAnswers>(() => g.Loop.Execute(PodCommand.Forward));
-        var list = player.Menus.Single(m => m.EndsWith("/EXIT", StringComparison.Ordinal) && !m.StartsWith("BUY", StringComparison.OrdinalIgnoreCase));
+        // Buy's list is shown again after the purchase (PoD tpov_0052:0484 loops until Exit)
+        var lists = player.Menus.Where(m => m.EndsWith("/EXIT", StringComparison.Ordinal) && !m.StartsWith("BUY", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.Equal(2, lists.Count);
+        var list = lists[0];
         Assert.Equal(12, list.Split('/').Length); // 11 rows and EXIT
         Assert.Equal(items + 1, who.Items.Count);
     }
