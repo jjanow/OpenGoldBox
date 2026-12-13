@@ -47,8 +47,10 @@ public static partial class FightPlacement
     /// PoD <c>tpov_0065:0f66</c>, per creature in list order: the stat recalculation (<c>tpov_00ec:0ebf</c>); the
     /// 0x16-byte record; not-party (+0x12, our +0x13) for list positions past the party's size (global byte 0x1F);
     /// facing DS:092C[party facing ÷ 2], + 4 mod 8 for a hostile creature (byte 1); a friendly creature past the party
-    /// whose morale (+0x147 AND 0x7F) is 0 or above 0x66 gets +0x147 = the party's size + 0x80 (SotSB puts its morale
-    /// threshold there; PoD reads the party's size byte, read as the program does); may-cast (+0x15, our +0x16) = 1.
+    /// whose morale (+0x147 AND 0x7F) is 0 or above 0x66 gets +0x147 = <see cref="PodNotPartyMorale"/> + 0x80; may-cast
+    /// (+0x15, our +0x16) = 1. The program puts the party's size (global byte 0x1F) there, so such a creature's morale
+    /// is 2..16 and it flees after a few hit points lost; Curse and SotSB put their morale cell ($7EC6, 100 at each
+    /// encounter). Fixed to 100 (user s179, original-bugs.md "PoD friendly creatures' morale").
     /// The not-party creatures join the encounter's <see cref="EncounterState.NotParty"/> (SotSB's host does that part).
     /// </summary>
     public static void InitRecordsPod(Fight fight, CombatTables t, int partyFacing)
@@ -71,7 +73,7 @@ public static partial class FightPlacement
                 rec[CombatRecord.Facing] = (byte)((rec[CombatRecord.Facing] + 4) % 8);
             int morale = c[CombatRules.Npc] & 0x7F;
             if (c[FightRules.Hostile] == 0 && rec[CombatRecord.NotParty] == 1 && (morale == 0 || morale > 0x66))
-                c[CombatRules.Npc] = (byte)(partySize + 0x80);
+                c[CombatRules.Npc] = PodNotPartyMorale + 0x80;
             rec[CombatRecord.SotsbMayCast] = 1;
         }
     }
@@ -223,4 +225,8 @@ public static partial class FightPlacement
     /// left 1 by <c>tpov_0065:1687</c>'s loop). False (the game): the creature's own team, as the routine means
     /// (docs/re/original-bugs.md "PoD placement team"). The fight start oracle's test sets it to match the program.</summary>
     internal static bool PodKeepPlacementTeamBug { get; set; }
+
+    /// <summary>The morale a friendly creature past the party gets at a PoD fight start (<see cref="InitRecordsPod"/>):
+    /// Curse's and SotSB's encounter value of the morale cell $7EC6, where the program reads the party's size.</summary>
+    public const byte PodNotPartyMorale = 100;
 }

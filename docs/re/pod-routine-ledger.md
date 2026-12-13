@@ -27,8 +27,8 @@ Verdicts say where a PoD routine's port starts:
 | reuse + PoD layout | 40 | same code as Curse; only record field / local offsets or text differ |
 | small variant | 129 | Curse's routine with a small edit: constants, a changed call, or at most 4 instructions in / out and no new branch |
 | variant | 443 | Curse's routine, edited (new branches or more than 4 instructions in / out): a PoD variant of Curse's port |
-| SotSB variant | 79 | no Curse partner, a SotSB partner: SotSB's port (v3.0.0) is the starting point |
-| new port | 178 | neither Curse nor SotSB has it: a new port |
+| SotSB variant | 78 | no Curse partner, a SotSB partner: SotSB's port (v3.0.0) is the starting point |
+| new port | 179 | neither Curse nor SotSB has it: a new port |
 | not ported (N) | 32 | Curse partner is N (platform work, developer pages, unit init chains) |
 | library | 171 | Turbo Pascal run-time, overlay manager, Crt / DOS units |
 | inner entry | 5 | a Ghidra function another routine jumps or falls into, no frame prologue: ported with its owner |
@@ -102,7 +102,7 @@ counts the NEW routines (no Curse partner) that have a SotSB partner. W / P / U 
 | combat | 147 | 21 | 8 | 21 | 72 | 25 | 5 | 17 | 135 | 1 | 5 | 6 |
 | spells & effects | 294 | 28 | 5 | 43 | 159 | 59 | 24 | 43 | 278 | 2 | 12 | 2 |
 | camp | 51 | 6 | 8 | 7 | 22 | 8 | 5 | 10 | 47 | 0 | 0 | 2 |
-| shops, items & treasure | 84 | 7 | 1 | 7 | 53 | 16 | 7 | 16 | 68 | 6 | 5 | 4 |
+| shops, items & treasure | 84 | 7 | 1 | 7 | 53 | 16 | 6 | 16 | 71 | 6 | 2 | 4 |
 | menus, party & creation | 120 | 21 | 1 | 9 | 32 | 57 | 19 | 6 | 81 | 0 | 1 | 38 |
 | files & saves | 50 | 9 | 3 | 7 | 17 | 14 | 7 | 9 | 32 | 1 | 1 | 16 |
 | end game | 4 | 1 | 0 | 0 | 0 | 3 | 0 | 10 | 4 | 0 | 0 | 0 |
@@ -111,7 +111,7 @@ counts the NEW routines (no Curse partner) that have a SotSB partner. W / P / U 
 | library | 171 | 154 | 6 | 6 | 0 | 5 | 3 | 4 | 0 | 0 | 0 | 0 |
 | overlay unit heads | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 32 | 0 | 0 | 0 | 0 |
 | unplaced | 12 | 5 | 1 | 1 | 3 | 2 | 0 | 5 | 6 | 0 | 0 | 2 |
-| **total** | **1192** | **285** | **48** | **139** | **458** | **262** | **82** | **216** | **886** | **13** | **31** | **84** |
+| **total** | **1192** | **285** | **48** | **139** | **458** | **262** | **81** | **216** | **889** | **13** | **28** | **84** |
 <!-- /gen:totals -->
 
 ## Confidence
@@ -122,7 +122,7 @@ counts the NEW routines (no Curse partner) that have a SotSB partner. W / P / U 
 | Curse | SAME | 218 | 16 | 51 |
 | Curse | CHANGED | 286 | 220 | 139 |
 | SotSB | SAME | 160 | 10 | 5 |
-| SotSB | CHANGED | 316 | 298 | 149 |
+| SotSB | CHANGED | 316 | 298 | 148 |
 
 | Paired by (Curse run) | Pairs |
 |---|---|
@@ -134,9 +134,9 @@ counts the NEW routines (no Curse partner) that have a SotSB partner. W / P / U 
 | global similarity | 45 |
 | leftover similarity | 2 |
 
-PoD routines: 1192 (Ghidra 1120, prologue sweep 42, call targets 23, byte search 7 in the Curse run). With a Curse partner 930, with a SotSB partner 938: both 856, Curse only 74, SotSB only 82, neither 180. Data map: 121 DS offsets voted (Curse run), 88 (SotSB run).
+PoD routines: 1192 (Ghidra 1120, prologue sweep 42, call targets 23, byte search 7 in the Curse run). With a Curse partner 930, with a SotSB partner 937: both 856, Curse only 74, SotSB only 81, neither 181. Data map: 121 DS offsets voted (Curse run), 88 (SotSB run).
 
-Cross-check (both partners): PoD → SotSB → Curse (a SotSB-against-Curse run) lands on the PoD → Curse partner for 822 rows; for 27 it lands elsewhere (marked `[?]` in the note; Curse-pair confidence of those: high 5, low 13, medium 9), and for 7 the SotSB partner has no Curse partner.
+Cross-check (both partners): PoD → SotSB → Curse (a SotSB-against-Curse run) lands on the PoD → Curse partner for 823 rows; for 25 it lands elsewhere (marked `[?]` in the note; Curse-pair confidence of those: high 5, low 12, medium 8), and for 8 the SotSB partner has no Curse partner.
 <!-- /gen:confidence -->
 
 ## New in PoD
@@ -204,6 +204,7 @@ below unless said). None is read yet; the roles are from the strings and callers
 | tpov_0068 | 2 | 106 | VM & explore |  |
 | tpov_00ff | 3 | 103 | end game |  |
 | GAME.EXE segment 0670 | 2 | 89 | files & saves |  |
+| tpov_0052 | 1 | 81 | shops, items & treasure | "Personal funds:" / "Pooled funds:  " |
 | GAME.EXE segment 05C3 | 3 | 69 | files & saves |  |
 | GAME.EXE segment 06B9 | 2 | 68 | sound & graphics |  |
 | tpov_0102 | 1 | 55 | shops, items & treasure |  |
@@ -278,7 +279,7 @@ file like every `*routine-ledger.md`.
 ## Curse routines with no PoD partner (GONE)
 
 <!-- gen:gone -->
-216 Curse routines have no PoD partner: 175 game routines (below) and 41 library routines, unit heads and inner entries. Against SotSB, 153 SotSB routines have no PoD partner (not listed).
+216 Curse routines have no PoD partner: 175 game routines (below) and 41 library routines, unit heads and inner entries. Against SotSB, 154 SotSB routines have no PoD partner (not listed).
 
 | Curse | Insns | Area | Role (Curse ledger) | Curse St |
 |---|---|---|---|---|
@@ -1028,7 +1029,7 @@ file like every `*routine-ledger.md`.
 
 | PoD | GAME.OVR | Insns | Curse | Grade | Role (Curse ledger) | Curse St | Curse port (evidence) | SotSB | SotSB grade | Verdict | Note (diff against Curse) | PoD St | PoD evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| tpov_0052:0020 | 0x5C1C | 81 | — | NEW |  |  |  | tpov_019a:0939 | CHANGED-logic `low` | SotSB variant |  | W | cited in C# / tests |
+| tpov_0052:0020 | 0x5C1C | 81 | — | NEW |  |  |  | — |  | new port |  | W | cited in C# / tests |
 | tpov_0052:00d2 | 0x5CCE | 252 | tpov_0048:004e | CHANGED-logic med | see `por-art-formats.md` Amiga program reads (s19; hunks numbered from 0 in file order) | W | VenueScreens.CotabItemPageFirstRow, CotabVenues.ListPrice, CotabVenues.ListRow; test | tpov_0079:0033 | CHANGED-logic `low` | variant | 318 → 252 instructions (+37 / −103), 2 new branches, calls +1 (1 to Curse-only routines) −9 | P | the rows only (lane H3) |
 | tpov_0052:035e | 0x5F5A | 98 | tpov_0048:034c | CHANGED-logic | see `combat-format.md` After combat | W | PoR port (same code) | tpov_0079:0338 | CHANGED-logic med | variant | 94 → 98 instructions (+8 / −4), 1 new branch, calls +3 (2 to Curse-only routines) −2 | W | cited in C# / tests |
 | tpov_0052:0484 | 0x6080 | 250 | tpov_0048:0474 | CHANGED-logic `low` | see `combat-format.md` Shop | W | VenueScreens.CotabBuy, CotabVenues.BuyPrice, BuyResult.Buy; oracle | tpov_0079:0469 | CHANGED-logic med | variant | 161 → 250 instructions (+124 / −35), 9 new branches, calls +17 (2 to Curse-only routines) −5 | W | cited in C# / tests |
@@ -1256,7 +1257,7 @@ file like every `*routine-ledger.md`.
 
 | PoD | GAME.OVR | Insns | Curse | Grade | Role (Curse ledger) | Curse St | Curse port (evidence) | SotSB | SotSB grade | Verdict | Note (diff against Curse) | PoD St | PoD evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| tpov_007c:0014 | 0x1AA56 | 43 | tpov_00c2:569e | CHANGED-logic `low` | spell routine for spell 67 | W | FightSpells.CotabHighRoutine case 0x569E (plain resolution); High_routines_match_DS_72BA — spell 95 item powe… | tpov_00a4:0014 | CHANGED-minor | variant | [?] via SotSB the Curse partner is tpov_00c2:3037; 25 → 43 instructions (+22 / −4), calls +2 −1 | W | cited in C# / tests |
+| tpov_007c:0014 | 0x1AA56 | 43 | tpov_00c2:569e | CHANGED-logic `low` | spell routine for spell 67 | W | FightSpells.CotabHighRoutine case 0x569E (plain resolution); High_routines_match_DS_72BA — spell 95 item powe… | tpov_00a4:0014 | CHANGED-minor | variant | 25 → 43 instructions (+22 / −4), calls +2 −1 | W | cited in C# / tests |
 | tpov_007c:0081 | 0x1AAC3 | 12 | tpov_0064:0019 | CHANGED-minor med | CS:1C8D of unit | W | PoR port (same code) | tpov_00a4:007f | CHANGED-minor med | small variant | 11 → 12 instructions (+2 / −1) | W | cited in C# / tests |
 | tpov_007c:00a0 | 0x1AAE2 | 23 | tpov_0064:0038 | CHANGED-logic med | see `spells-effects.md` Data-segment cells | W | PoR port (same code) | tpov_00a4:00a0 | SAME | variant | 22 → 23 instructions (+3 / −2) | W | cited in C# / tests |
 | tpov_007c:00dd | 0x1AB1F | 12 | tpov_0064:21b2 | CHANGED-minor | effect handler 110 | W | PoR port (same code) | — |  | small variant | 12 → 12 instructions (+1 / −1) | W | cited in C# / tests |
@@ -1442,7 +1443,7 @@ file like every `*routine-ledger.md`.
 | tpov_00aa:1067 | 0x248F8 | 581 | tpov_00af:1583 | CHANGED-logic `low` | View's Items page (Ready, Use, Trade, Drop, Halve, Join, Sell, Id) | W | FightItemScreens, FightItemScreens.ItemsEntriesCotab, FightItemScreens.Use; oracle | tpov_0100:136a | CHANGED-logic med | variant | 549 → 581 instructions (+186 / −154), 13 new branches, calls +19 (10 to Curse-only routines) −27 | P | PodItems: entries, rows and calls; the loop not as a loop (lane H3) |
 | tpov_00aa:1675 | 0x24F06 | 146 | tpov_00af:1b04 | CHANGED-logic `low` |  | W | CotabVmHooks, PartyMenuFlow, TradeContext.CotabItemRules; oracle + test | tpov_0100:1a23 | CHANGED-logic med | variant | 342 → 146 instructions (+28 / −224), 3 new branches, calls +1 −18 | W | cited in C# / tests |
 | tpov_00aa:1845 | 0x250D6 | 203 | tpov_00af:1ed6 | CHANGED-logic med | Ready / unready an item (refusals: cursed, class, slot, hands; item handler 0x2AEEA) | W | PartyMenuFlow, TradeContext.CotabItemRules, CotabItemHandler.Ready; oracle + test | tpov_0100:1c0f | CHANGED-logic | variant | 200 → 203 instructions (+3 / −0), 1 new branch | W | cited in C# / tests |
-| tpov_00aa:1a95 | 0x25326 | 65 | tpov_00af:211c | CHANGED-minor | see `camp.md` View from the camp, shop, temple and loot menu | W | PoR port (same code) | tpov_0100:1e57 | CHANGED-logic med | small variant | 61 → 65 instructions (+4 / −0) | U |  |
+| tpov_00aa:1a95 | 0x25326 | 65 | tpov_00af:211c | CHANGED-minor | see `camp.md` View from the camp, shop, temple and loot menu | W | PoR port (same code) | tpov_0100:1e57 | CHANGED-logic med | small variant | 61 → 65 instructions (+4 / −0) | W | cited in C# / tests |
 | tpov_00aa:1b54 | 0x253E5 | 63 | tpov_00af:21d5 | SAME | see `camp.md` Halve | W | PoR port (same code) | tpov_0100:1f28 | CHANGED-logic `low` | reuse | data / strings moved (1) | W | cited in C# / tests |
 | tpov_00aa:1c04 | 0x25495 | 160 | tpov_00af:2285 | CHANGED-logic | see `camp.md` Halve | W | PoR port (same code) | tpov_0100:2230 | CHANGED-logic `low` | variant | 154 → 160 instructions (+6 / −0), 1 new branch | W | cited in C# / tests |
 | tpov_00aa:1e0a | 0x2569B | 255 | tpov_00af:2478 | CHANGED-logic | see `camp.md` Magic menu | W | CombatChooser, CotabSpellLists, FightItemScreens.Use; oracle | tpov_0100:27b6 | CHANGED-logic | variant | 263 → 255 instructions (+14 / −22), 3 new branches, calls +3 −4 | W | cited in C# / tests |
@@ -1456,8 +1457,8 @@ file like every `*routine-ledger.md`.
 | tpov_00aa:30f3 | 0x26984 | 148 | tpov_00af:347c | CHANGED-logic | spell list window (type, action) | W | SpellLists, CampScreens, CombatChooser.CotabCastRows; oracle + test | tpov_0100:3b5a | CHANGED-logic | variant | 157 → 148 instructions (+1 / −10), 1 new branch, calls −2 | W | cited in C# / tests |
 | tpov_00aa:3249 | 0x26ADA | 37 | tpov_00af:35f0 | CHANGED-logic |  | W | FightItemScreens.HealShownCotab, FightItemScreens | tpov_0100:3cda | CHANGED-logic | variant | 37 → 37 instructions (+1 / −1), 1 new branch | W | cited in C# / tests |
 | tpov_00aa:32af | 0x26B40 | 30 | tpov_00af:3655 | CHANGED-logic |  | W | FightItemScreens.CureShownCotab | tpov_0100:3d3f | CHANGED-logic | variant | 30 → 30 instructions (+1 / −1), 1 new branch | W | cited in C# / tests |
-| tpov_00aa:3332 | 0x26BC3 | 90 | tpov_00af:36d7 | CHANGED-logic | View menu: a heal ability (whom-to-heal prompt) | W | CharacterView.PaladinHeal, CotabPaladin, CotabPaladin.Heal; oracle + test | tpov_0100:3dc0 | CHANGED-logic med | variant | 91 → 90 instructions (+10 / −11), calls +2 (1 to Curse-only routines) −1 | U |  |
-| tpov_00aa:3455 | 0x26CE6 | 124 | tpov_00af:37ec | CHANGED-logic med | View menu: a cure ability (whom-to-cure prompt) | W | CharacterView.PaladinCure, CotabPaladin, CotabPaladin.Cure | tpov_0100:3eea | CHANGED-logic med | variant | 145 → 124 instructions (+21 / −42), 1 new branch, calls +3 −2 | U |  |
+| tpov_00aa:3332 | 0x26BC3 | 90 | tpov_00af:36d7 | CHANGED-logic | View menu: a heal ability (whom-to-heal prompt) | W | CharacterView.PaladinHeal, CotabPaladin, CotabPaladin.Heal; oracle + test | tpov_0100:3dc0 | CHANGED-logic med | variant | 91 → 90 instructions (+10 / −11), calls +2 (1 to Curse-only routines) −1 | W | cited in C# / tests |
+| tpov_00aa:3455 | 0x26CE6 | 124 | tpov_00af:37ec | CHANGED-logic med | View menu: a cure ability (whom-to-cure prompt) | W | CharacterView.PaladinCure, CotabPaladin, CotabPaladin.Cure | tpov_0100:3eea | CHANGED-logic med | variant | 145 → 124 instructions (+21 / −42), 1 new branch, calls +3 −2 | W | cited in C# / tests |
 | tpov_00aa:3594 | 0x26E25 | 62 | — | NEW |  |  |  | tpov_0100:40c8 | CHANGED-logic `low` | SotSB variant |  | W | cited in C# / tests |
 | tpov_00aa:363b | 0x26ECC | 49 | — | NEW |  |  |  | — |  | new port |  | W | cited in C# / tests |
 | tpov_00aa:36ba | 0x26F4B | 249 | tpov_00a7:49e0 | CHANGED-logic `low` | see `start-menu.md` 3. Create | W | CotabCharacterCreation.Roll, CotabTraining.HitDice | tpov_00ef:4840 | CHANGED-logic `low` | variant | 98 → 249 instructions (+160 / −9), 11 new branches, calls +2 (2 to Curse-only routines) | W | cited in C# / tests |
@@ -1557,7 +1558,7 @@ file like every `*routine-ledger.md`.
 | tpov_00bb:2833 | 0x2C567 | 25 | tpov_00c2:27a6 | CHANGED-minor | spell routine for spell 33 | W | PoR port (same code) | tpov_0113:2974 | CHANGED-logic med | small variant | 25 → 25 instructions (+2 / −2) | W | cited in C# / tests |
 | tpov_00bb:2860 | 0x2C594 | 262 | — | NEW |  |  |  | — |  | new port |  | P | cited in a spec only |
 | tpov_00bb:2b20 | 0x2C854 | 118 | tpov_00c2:2c5b | CHANGED-logic med | spell routine for spell 35 | W | FightSpells.CotabStrength | tpov_0113:2e2c | CHANGED-logic med | variant | 148 → 118 instructions (+12 / −42), 10 new branches | W | cited in C# / tests |
-| tpov_00bb:2c67 | 0x2C99B | 49 | tpov_00c2:3037 | CHANGED-logic med | see `spells-effects.md` Spells | W | FightSpells | tpov_0113:2fbd | CHANGED-logic `low` | variant | [?] via SotSB the Curse partner is tpov_00e3:160d; 61 → 49 instructions (+0 / −12), calls +1 −2 | W | cited in C# / tests |
+| tpov_00bb:2c67 | 0x2C99B | 49 | tpov_00c2:3037 | CHANGED-logic med | see `spells-effects.md` Spells | W | FightSpells | tpov_0113:2fbd | CHANGED-logic `low` | variant | 61 → 49 instructions (+0 / −12), calls +1 −2 | W | cited in C# / tests |
 | tpov_00bb:2d20 | 0x2CA54 | 145 | — | NEW |  |  |  | tpov_0113:304e | CHANGED-logic | SotSB variant |  | W | cited in C# / tests |
 | tpov_00bb:2e8f | 0x2CBC3 | 25 | tpov_00c2:2fc4 | SAME | spell routine for spell 37 | W | PoR port (same code) | tpov_0113:31c5 | SAME | reuse | data / strings moved (5) | W | cited in C# / tests |
 | tpov_00bb:2ed5 | 0x2CC09 | 25 | tpov_00c2:300a | CHANGED-minor | spell routine for spell 38 | W | PoR port (same code) | tpov_0113:3202 | CHANGED-logic med | small variant | 25 → 25 instructions (+2 / −2) | W | cited in C# / tests |

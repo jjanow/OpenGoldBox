@@ -56,7 +56,7 @@ public class PodFightStartProgramTests
             .First(f => Path.GetFileName(f).Equals("ITEMS", StringComparison.OrdinalIgnoreCase))));
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();
-        int n = 0, removed = 0, bodies = 0, outdoor = 0, offArena = 0;
+        int n = 0, removed = 0, bodies = 0, outdoor = 0, offArena = 0, moraleFixed = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
         {
             n++;
@@ -147,7 +147,17 @@ public class PodFightStartProgramTests
             {
                 Check($"creature {i} combat record", recs[i].GetProperty("combat").GetString()!,
                     Convert.ToHexString(PodCombatRecord.Raw(fight.Record(who[i]))).ToLowerInvariant());
-                Check($"creature {i} morale", I(recs[i], "npc"), (int)who[i][CombatRules.Npc]);
+                // A friendly creature past the party with morale 0 or above 0x66: the program gives it the party's
+                // size + 0x80, the engine 100 + 0x80 (user s179, original-bugs.md "PoD friendly creatures' morale").
+                var src = k.GetProperty("creatures")[i];
+                int npcIn = I(src, "npc") & 0x7F, wantNpc = I(recs[i], "npc");
+                if (I(src, "hostile") == 0 && i + 1 > I(k, "partySize") && (npcIn == 0 || npcIn > 0x66))
+                {
+                    Check($"creature {i} program morale reset", I(k, "partySize") + 0x80, wantNpc);
+                    wantNpc = FightPlacement.PodNotPartyMorale + 0x80;
+                    moraleFixed++;
+                }
+                Check($"creature {i} morale", wantNpc, (int)who[i][CombatRules.Npc]);
                 Check($"creature {i} in play", I(recs[i], "inPlay"), (int)who[i][FightRules.InPlay]);
             }
             Check("hp percent", I(k, "hpPercent"), (int)fight.State.HostileHpPercent);
@@ -163,6 +173,6 @@ public class PodFightStartProgramTests
                 break;
         }
         Assert.True(fails.Count == 0, $"{fails.Count} differences in {n} cases:\n" + string.Join("\n", fails.Take(40)));
-        Assert.True(n >= 600 && removed > 0 && bodies > 0 && outdoor > 100, $"coverage: {n} cases, {removed} removed, {bodies} bodies, {outdoor} outdoors, {offArena} off the arena");
+        Assert.True(n >= 600 && removed > 0 && bodies > 0 && outdoor > 100 && moraleFixed > 0, $"coverage: {n} cases, {removed} removed, {bodies} bodies, {outdoor} outdoors, {offArena} off the arena, {moraleFixed} morale fixes");
     }
 }

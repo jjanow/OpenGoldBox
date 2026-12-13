@@ -53,8 +53,9 @@ loop gives every creature trigger 0x18.
   0 or above 0x66 gets +0x147 = **the party's size + 0x80** (SotSB: its morale cell $7EC6 + 0x80; PoD reads the party's
   size byte, global byte 0x1F), may-cast 1. The morale's low 7 bits are read in a fight only by the AI's morale test
   `tpov_0062:11e7` (DS:A7E1 = the byte × 2, low byte, against 100 − the creature's HP percentage), so such an NPC's
-  morale is 2..16 and fails as soon as it has lost a few hit points. Ported as the program reads it; whether the party
-  size byte is meant (SotSB reads its morale cell) is `[?]`, a question for the user.
+  morale is 2..16 and fails as soon as it has lost a few hit points. The engine gives 100 + 0x80 instead, Curse's and
+  SotSB's encounter value of their morale cell (user s179; original-bugs.md "PoD friendly creatures' morale";
+  `FightPlacement.PodNotPartyMorale`, `PodFightStartProgramTests` checks the program's reset and expects the fix).
 - Placement `:184c`: the teams counted; rows: the party (in play + 1) ÷ 2, the monsters (in play + 2k − 1) ÷ 2k with k
   the number of sides in SETUPMON's fourth operand DS:AEE8 (bits 0..3 = facings 0, 2, 4, 6; k ≥ 1). The team grids
   `:1687`: distance = the global byte 0x36 ($0037), or 1 when that is 0 and the facing is not the party's own; set up

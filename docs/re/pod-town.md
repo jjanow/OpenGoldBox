@@ -304,3 +304,38 @@ handler with `tpov_0102:1276` real), `pod_names_oracle.py` 1000 (names, the part
 (:65, EGA, the `shop` save; fixtures `pod/dosbox-v1.10/town`): the shop menu empty and pooled, Buy's eleven rows (names
 and prices) and funds, Binky's View menu and Items page (entries, the five rows with the Ready column), the Take list
 (`PodTownScreenTests`).
+
+## 20. View's paladin entries: Lay `tpov_00aa:3332`, Cure `tpov_00aa:3455` (`PodPaladin`, s179)
+
+Offered by View's tests `:3249` / `:32af` (`PodTownScreens.CanLay` / `CanCure`, section 17). Both clear the text,
+pick a member from the party list's head DS:9CF2 with `tpov_00ec:00d9`(prompt, 1, 0, var member) (prompts "Heal whom? "
+CS:3309, "Cure whom? " CS:340E); none picked → the page and nothing more.
+
+- **Lay** `:3332`: the heal `tpov_00e2:212c`(target, 2 × `tpov_0102:1276`(3) as a byte, 0) (`PodRecalc.Heal`); healed →
+  the hit-point line `tpov_00ec:0987`(target, 1) and the target's name + " feels better" (CS:3315), else + " is
+  unaffected" (CS:3323); then effect 0x6D on the paladin for 0x5A0 minutes, param 0, no removal handler
+  (`tpov_00e2:0057`); the page.
+- **Cure** `:3455`: SotSB's `tpov_0100:3eea` with its disease test and removal gone: the routine's "sick" local
+  `[bp-5]` is never set and the lock DS:A7DB is set and cleared with nothing between, so every target gets the line
+  "is not diseased" (CS:341A, `tpov_00ec:0084`) and "cure anyway: " (CS:342A, `tpov_0108:0043`, default N); on Y the
+  cures left 0xAF − 1 when above 0, effect 0x6E for 0x2760 minutes, param 0, with its removal handler unless the
+  paladin has it (`tpov_00ec:00a7`), and the paladin's name + " cures the healthy" (CS:3442). The string " is cured"
+  (CS:3438) is still in the segment, unused. **Fixed** (user s179, original-bugs.md "PoD paladin's Cure"): a target
+  with any of the temple's four diseases (DS:4012..4015: 0x1F 0x22 0x2B 0x2C) is not asked; the four are removed
+  under the lock, a cure is spent, 0x6E added as above, and the line is the target's name + " is cured".
+
+Evidence: `pod_view_oracle.py` (lane H4) "lay" and "cure" cases (fixture `pod/program-v1.10/pod_view.json.gz`, 1,000
+cases of all kinds), `PodViewScreensProgramTests`: 200 of 200 equal (every call out in order, the line, the cures left);
+the fix by its unit tests and `PodTempleWiringTests` (View → Cure on the host).
+
+## 21. View's Trade item `tpov_00aa:1a95` (`PodViewScreens.TradeItem`, s179)
+
+The Items page's Trade (entry 2) on the item: pick "Trade with Whom?" (CS:1A79) with `tpov_00ec:00d9`(…, 1, 1, var
+DS:82E2), starting at the member last traded with; none picked → nothing more (DS:82E2 kept). DS:82E2 := the target.
+The carry test `:2dd0`(target, 0, item) (`PodShop.Refuses` after the recount, no stacking); refused → "Overloaded"
+(CS:1A8A) on the message row. Else `tpov_00ec:19de`(target, item) (a 63-byte copy, link cleared, appended),
+`tpov_00ec:18ef`(DS:9CEE, item) (taken out of the member's list) and `tpov_00ec:0ebf`(target). A trade to oneself
+moves the item to the end of the list. The host keeps DS:82E2 as `PodGame.LastTraded`.
+
+Evidence: `pod_view_oracle.py` "tradei" cases (100), `PodViewScreensProgramTests` all equal (every call out in order,
+DS:82E2 after); `PodTempleWiringTests` (Items → Trade on the host).

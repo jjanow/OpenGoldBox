@@ -53,8 +53,9 @@ public static partial class PodHostScreens
 
     /// <summary>
     /// The View page PoD <c>tpov_00aa:0c9d</c> on the current member: the character page and the menu of
-    /// <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page (<see cref="ItemsPage"/>), Exit
-    /// leaves; Spells, Trade, Deposit, Drop, Lay and Cure are not driven here (refused [?]).
+    /// <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page (<see cref="ItemsPage"/>), Lay and
+    /// Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Exit leaves; Spells, Trade, Deposit and Drop are not
+    /// driven here (refused [?]).
     /// </summary>
     public static void View(PodGame g, PodProgram program)
     {
@@ -74,6 +75,8 @@ public static partial class PodHostScreens
                     break;
                 if (code == PodTownScreens.ViewItems)
                     ItemsPage(g, who, inShop: g.Memory.GameMode == 1, program);
+                else if (code is PodTownScreens.ViewLay or PodTownScreens.ViewCure)
+                    PaladinEntry(g, who, code == PodTownScreens.ViewCure, program);
                 else
                     p.Refused(words[code]);
             }
@@ -81,6 +84,98 @@ public static partial class PodHostScreens
         finally
         {
             p.Page([]);
+        }
+    }
+
+    /// <summary>View's Lay (<c>tpov_00aa:3332</c>) or Cure (<c>tpov_00aa:3455</c>) for the paladin <paramref name="who"/>
+    /// (<see cref="PodPaladin"/>): the pick, the entry, its line with a key wait.</summary>
+    private static void PaladinEntry(PodGame g, EclCharacter who, bool cure, PodProgram program)
+    {
+        var calls = new PaladinCalls(g, program);
+        var result = cure ? PodPaladin.Cure(who, calls) : PodPaladin.Lay(who, calls);
+        (EclCharacter? named, int at, string fallback) = result switch
+        {
+            SotsbAbilityResult.Healed => (calls.Picked, PodPaladin.CsFeelsBetter, " feels better"),
+            SotsbAbilityResult.Unaffected => (calls.Picked, PodPaladin.CsUnaffected, " is unaffected"),
+            SotsbAbilityResult.Cured => (calls.Picked, PodPaladin.CsIsCured, " is cured"),
+            SotsbAbilityResult.CuredHealthy => (who, PodPaladin.CsCuresHealthy, " cures the healthy"),
+            _ => (null, 0, ""),
+        };
+        if (named is null)
+            return;
+        g.Player.Print(named.Name + Say(program, at, fallback), true);
+        g.Player.WaitKey();
+    }
+
+    private sealed class PaladinCalls(PodGame g, PodProgram program) : IPodPaladinCalls
+    {
+        public EclCharacter? Picked { get; private set; }
+
+        public EclCharacter? Pick(bool cure)
+        {
+            var members = g.Memory.Party?.Members ?? [];
+            int? k = g.Player.PickMember(Say(program, cure ? 0x340E : 0x3309, cure ? "Cure whom? " : "Heal whom? "));
+            return Picked = k is { } i && i >= 0 && i < members.Count ? members[i] : null;
+        }
+
+        // tpov_00e2:212c(target, amount, 0) outside a fight
+        public bool Heal(EclCharacter target, byte amount) => PodRecalc.Heal(target.Record, amount, false, g.Memory.GameMode == 5);
+
+        public void HpLine(EclCharacter target) { } // the page is drawn again when the entry ends
+
+        public bool CureAnyway(EclCharacter target) =>
+            YesNo(g, target.Name + " " + Say(program, 0x341A, "is not diseased") + " " + Say(program, 0x342A, "cure anyway: "));
+
+        public bool HasEffect(EclCharacter c, byte id) => c.Effects.Any(e => e[0] == id);
+
+        public void RemoveEffectLocked(EclCharacter c, byte id) => TempleRemoveEffect(g, c, id, locked: true);
+
+        public void AddEffect(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove) =>
+            EffectHandlers.AddEffect(c, id, minutes, param, onRemove);
+    }
+
+    /// <summary>The Items page's Trade (entry 2): PoD <c>tpov_00aa:1a95</c> (<see cref="PodViewScreens.TradeItem"/>).</summary>
+    private static void TradeEntry(PodGame g, EclCharacter who, byte[] item, PodProgram? program)
+    {
+        var members = g.Memory.Party?.Members ?? [];
+        var start = g.LastTraded is { } last && members.Contains(last) ? last : who;
+        g.LastTraded = PodViewScreens.TradeItem(who, item, start, new TradeCalls(g, program, members));
+    }
+
+    private sealed class TradeCalls(PodGame g, PodProgram? program, IReadOnlyList<EclCharacter> members) : IPodTradeCalls
+    {
+        public EclCharacter? Pick(EclCharacter? start)
+        {
+            int? k = g.Player.PickMember(Say(program, PodViewScreens.CsTradeWithWhom, "Trade with Whom?"));
+            return k is { } i && i >= 0 && i < members.Count ? members[i] : null;
+        }
+
+        public bool Overloaded(EclCharacter target, byte[] item)
+        {
+            PodShop.Recount(target); // the carry test runs after tpov_00ec:0ebf
+            return PodShop.Refuses(target, item, stack: false);
+        }
+
+        public void SayOverloaded()
+        {
+            g.Player.Print(Say(program, PodViewScreens.CsOverloaded, "Overloaded"), true);
+            g.Player.WaitKey();
+        }
+
+        public void Give(EclCharacter target, byte[] item)
+        {
+            var copy = item.ToArray();
+            copy[0x2A] = copy[0x2B] = copy[0x2C] = copy[0x2D] = 0; // the link +0x2A cleared
+            target.Items.Add(copy);
+        }
+
+        public void Remove(EclCharacter member, byte[] item) => member.Items.Remove(item);
+
+        public void Recalculate(EclCharacter target)
+        {
+            if (g.Recalc is { } r)
+                r.Stat(target, g.PartyModifier);
+            PodShop.Recount(target);
         }
     }
 

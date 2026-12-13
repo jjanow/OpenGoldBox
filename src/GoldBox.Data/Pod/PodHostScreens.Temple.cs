@@ -16,7 +16,7 @@ public static partial class PodHostScreens
     public static readonly string[] TempleWords = ["HEAL", "VIEW", "REPAIR", "EXIT"];
 
     /// <summary>The Items page's entries (PoD <c>tpov_00aa:1067</c>): the ones wired here are Halve, Join, Sell (in a shop), Id
-    /// (in a shop), Ready, Use; Trade, Drop are not ported [?].</summary>
+    /// (in a shop), Ready, Use, Trade; Drop is not ported [?].</summary>
     public static readonly string[] ItemsWords = ["READY", "USE", "TRADE", "DROP", "HALVE", "JOIN", "SELL", "ID", "EXIT"];
 
     /// <summary>The town hooks of this file (a hook already set stays): the temple and the treasure screen.</summary>
@@ -174,7 +174,8 @@ public static partial class PodHostScreens
     /// The Items page (PoD <c>tpov_00aa:1067</c>) of <paramref name="who"/>: the items listed, then the entry on the picked
     /// one: Halve (<see cref="PodItems.Halve"/>), Join (<see cref="PodItems.Join"/>), and in a shop Sell
     /// (<see cref="PodItems.Sell"/>, the question default Yes) and Id (<see cref="PodItems.Identify"/>, 20 platinum);
-    /// Ready and Use (lane H3's, <c>PodHostScreens.Items.cs</c>); Trade, Drop refused (not ported). The page's recount follows each change (<see cref="PodShop.Recount"/>).
+    /// Ready and Use (lane H3's, <c>PodHostScreens.Items.cs</c>); Trade (<see cref="PodViewScreens.TradeItem"/>); Drop
+    /// refused (not ported). The page's recount follows each change (<see cref="PodShop.Recount"/>).
     /// </summary>
     public static void ItemsPage(PodGame g, EclCharacter who, bool inShop, PodProgram? program = null)
     {
@@ -224,6 +225,9 @@ public static partial class PodHostScreens
                     break;
                 case 1:
                     UseEntry(g, who, item, program);
+                    break;
+                case 2:
+                    TradeEntry(g, who, item, program); // PodHostScreens.Items.cs
                     break;
                 default:
                     p.Refused(ItemsWords[code]);

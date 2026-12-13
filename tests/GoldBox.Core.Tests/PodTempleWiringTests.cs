@@ -59,6 +59,48 @@ public class PodTempleWiringTests
     }
 
     [PodFact]
+    public void View_cure_removes_the_paladins_own_disease_and_spends_a_cure()
+    {
+        var (g, p) = Game();
+        var who = g.Memory.Party!.Current!;
+        who.Record[0xAE] = 3; // a paladin
+        who.Record[0x1ED] = 0;
+        who.Record[PodPaladin.CuresLeft] = 1;
+        who.Effects.RemoveAll(e => e[0] == PodPaladin.CuredThisWeek);
+        EffectHandlers.AddEffect(who, 0x22, 0, 0, false); // a disease
+        var entries = PodTownScreens.ViewEntries(who, g.Memory.GameMode);
+        p.Answers.Enqueue((ushort)entries.ToList().IndexOf(PodTownScreens.ViewCure));
+        p.Answers.Enqueue((ushort)(entries.Count - 2)); // Exit (Cure is gone with no cures left)
+        PodHostScreens.View(g, PodProgram.Open(PodData.Dir!));
+        Assert.DoesNotContain(who.Effects, e => e[0] == 0x22);
+        Assert.Equal(0, who.Record[PodPaladin.CuresLeft]);
+        Assert.Contains(who.Effects, e => e[0] == PodPaladin.CuredThisWeek);
+        Assert.Contains(p.Log, l => l == "print " + who.Name + " is cured");
+    }
+
+    [PodFact]
+    public void Items_trade_moves_the_item_to_the_member_picked()
+    {
+        var (g, p) = Game();
+        var members = g.Memory.Party!.Members;
+        Assert.True(members.Count >= 2);
+        var giver = members[1];
+        if (giver.Items.Count == 0)
+            giver.Items.Add(members[0].Items[0].ToArray());
+        var item = giver.Items[0];
+        int before = giver.Items.Count, theirs = members[0].Items.Count;
+        p.Answers.Enqueue(0);                          // the first item
+        p.Answers.Enqueue(2);                          // Trade (FlowPlayer picks member 0)
+        p.Answers.Enqueue((ushort)(before - 1));       // Exit
+        PodHostScreens.ItemsPage(g, giver, inShop: false, PodProgram.Open(PodData.Dir!));
+        Assert.Equal(before - 1, giver.Items.Count);
+        Assert.DoesNotContain(item, giver.Items);
+        Assert.Equal(theirs + 1, members[0].Items.Count);
+        Assert.Equal(item.Take(0x2A), members[0].Items[^1].Take(0x2A));
+        Assert.Same(members[0], g.LastTraded);
+    }
+
+    [PodFact]
     public void Game_wires_the_ability_recalculation_for_the_spell_routines()
     {
         var (g, _) = Game();

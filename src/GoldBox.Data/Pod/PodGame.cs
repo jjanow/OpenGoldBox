@@ -126,6 +126,9 @@ public sealed class PodGame
     /// from CLOCK, the area loop and the camp (<see cref="EclMemory.PodCamp"/>).</summary>
     public CampState Camp { get; } = new();
 
+    /// <summary>The member last traded with (PoD DS:82E2, Trade's pick starts there; <c>tpov_00aa:1a95</c>).</summary>
+    public EclCharacter? LastTraded { get; set; }
+
     /// <summary>DS:9CFE: a clock carry passed a year (<see cref="EclMemory.PodYearCarried"/>; the after-fight ageing reads it).</summary>
     public bool YearCarried
     {
