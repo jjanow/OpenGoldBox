@@ -183,28 +183,71 @@ public class PodHostWiringTests
         Assert.Equal(before.Word(PodShop.CarriedWeight), weight);
     }
 
-    /// <summary>The vault (COMBAT with global byte 0x30, lane H's deposits of PoD tpov_0046:000e): an item deposited and
-    /// tmpVault.dat written with it.</summary>
+    /// <summary>The vault (COMBAT with global byte 0x30, PoD tpov_0046:000e through <see cref="PodVaultLoops"/>): Items,
+    /// an item deposited from the Items page, Exit; tmpVault.dat written with it.</summary>
     [PodFact]
     public void Vault_deposits_an_item_and_writes_the_temp_file()
     {
-        var player = Player();
-        var g = PodGameTests.ShippedA(player);
+        var player = new LabelPlayer();
+        var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
         var files = new Dictionary<string, byte[]>();
         var who = g.Memory.Party!.Current!;
         int at = who.Items.FindIndex(it => it[0x34] == 0 && !PodScrolls.Readable(it)); // not readied: may be let go
         var first = who.Items[at];
-        foreach (var a in new ushort[] { 4, (ushort)at, 5 }) // ITEMS, that item, EXIT
-            player.Answers.Enqueue(a);
+        player.Script("ITEMS", "#" + at, "Deposit", "Yes");
         int count = who.Items.Count;
         PodHostScreens.AttachTown(g.Hooks, null, new PodVaultFiles(n => files.GetValueOrDefault(n), (n, b) => files[n] = b));
         g.Hooks.Vault!(g);
+        Assert.Contains(player.Menus, m => m.StartsWith("VIEW/POOL/", StringComparison.Ordinal) && m.EndsWith("/ITEMS/EXIT", StringComparison.Ordinal));
         Assert.Equal(count - 1, who.Items.Count);
         var (_, items, _) = PodVault.Read(files[PodVault.TempFileName]);
         Assert.Single(items);
         Assert.Equal(first.AsSpan(0x2E).ToArray(), items[0].AsSpan(0x2E).ToArray());
         Assert.Empty(g.Vm.PodTreasureItems);
+        // a second visit reads tmpVault.dat back: TAKE is offered (the vault holds the item)
+        player.Menus.Clear();
+        g.Hooks.Vault!(g);
+        Assert.StartsWith("VIEW/TAKE/POOL/", player.Menus[0], StringComparison.Ordinal);
     }
+
+    /// <summary>Answers menus by label (an item equal to it, case and spaces ignored, or "#n" for row n); out of labels,
+    /// or with no match, the item "Exit" (else the last item).</summary>
+    private sealed class LabelPlayer : IPodPlayer
+    {
+        private readonly Queue<string> _labels = new();
+        public void Script(params string[] labels)
+        {
+            foreach (var l in labels)
+                _labels.Enqueue(l);
+        }
+        public List<string> Menus { get; } = [];
+        public void Print(string text, bool clearFirst) { }
+        public void PrintReturn() { }
+        public void ClearText() { }
+        public void Pause(int milliseconds) { }
+        public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
+        {
+            Menus.Add(string.Join("/", items));
+            int exit = items.ToList().FindIndex(i => i.Trim().Equals("EXIT", StringComparison.OrdinalIgnoreCase));
+            int fallback = exit >= 0 ? exit : items.Count - 1;
+            if (_labels.Count == 0)
+                return (ushort)fallback;
+            string l = _labels.Peek();
+            int k = l.StartsWith('#') ? int.Parse(l[1..], System.Globalization.CultureInfo.InvariantCulture)
+                : items.ToList().FindIndex(i => i.Trim().Equals(l, StringComparison.OrdinalIgnoreCase));
+            if (k < 0 || k >= items.Count)
+                return (ushort)fallback;
+            _labels.Dequeue();
+            return (ushort)k;
+        }
+        public int InputNumber() => 0;
+        public string InputString() => "";
+        public void WaitKey() { }
+        public int? PickMember(string prompt) => 0;
+        public void Refused(string what) { }
+    }
+
     private sealed class OutOfAnswers : Exception;
 
     /// <summary>Answers menus from a list and stops the game (an exception) when the list runs out.</summary>

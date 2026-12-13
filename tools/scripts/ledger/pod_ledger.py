@@ -64,6 +64,10 @@ _MOUSE = 'mouse unit (INT 33h; lane U2, s176): platform, the Client\'s own mouse
 _JOY = 'joystick unit (port 0x201; lane U2, s176): platform, the Client\'s own pad input replaces it'
 _CLICK = 'tpov_0108 mouse-click helper (lanes M2 / M3, s176; pod-start-menu.md 9.5): platform, the Client\'s mouse'
 POD_STATUS_HAND = {
+    # s183 lane X2: PoD's recolour and the member icon build, ported whole and confirmed by pod_member_icon_oracle.py
+    'root:3051': ('W', 'PodMemberIcon.Recolour (modes 0 / 1 / 2); oracle + test'),
+    'tpov_006e:07ff': ('W', 'PodMemberIcon.Build, PodCombatDrawer; oracle + test'),
+    'tpov_006e:0723': ('W', 'PodMemberIcon.Merge (VGA copy / EGA OR, masks ANDed); oracle + test'),
     'tpov_006b:26f2': ('W', 'CampFix.Pools (the FIX as PoD has it, a QoL option) + CampCareTests'),
     'tpov_006b:189f': ('W', 'CampFix.Pools: cure capacity from level 1 slots'),
     'tpov_006b:1b93': ('W', 'CampFix.Pools: Cure Light Wounds dice from Wisdom > 3 members'),
@@ -88,7 +92,7 @@ POD_STATUS_HAND = {
     # lane H3: cited on PoD lines, only partly ported
     'tpov_0052:071e': ('W', 'PodShopLoops.Menu (the loop whole, s182) + PodShopLoopsProgramTests (oracle "shop")'),
     'tpov_0052:00d2': ('W', 'PodShopLoops.List (whole, s182) + PodShopLoopsProgramTests (oracle "buy")'),
-    'tpov_0046:000e': ('P', 'the vault menu: its deposits only; the dispatch read in pod-town.md section 4 (lane H)'),
+    'tpov_0046:000e': ('W', 'PodVaultLoops.Menu (the loop whole, s183) + PodVaultLoopsProgramTests (pod_vault_oracle.py, 400 / 400)'),
     # N: platform and by design
     'tpov_0049:00f4': ('N', 'copy protection: the journal word check, left out as Curse\'s PROTECT and PoR\'s code '
                        'wheel (pod-explore.md)'),

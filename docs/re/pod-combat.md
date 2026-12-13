@@ -293,10 +293,16 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   handlers' in-fight tests), the creature list, items, the spell table, lane R's recalculations and the game's seams.
 - **Before the fight** COMBAT's fight branch runs PoD `tpov_0055:03d7` (ported, `PodHostScreens.FreeAhead`: free squares
   ahead of the party, at most 2, by the wall test `tpov_012a:05b9`; outdoors 2 and global byte 0x37 := 2; global byte
-  0x36, the placement's distance, lowered to it). Not ported `[?]`: PoD `tpov_0111:096e` (the sprites freed), PoD
-  `tpov_0055:1740` (a record loaded through `tpov_0055:0367` with id DS:08D8[global byte 0x39],
-  status := 9, +0x147 |= 0x32, then a part the decompiler cuts at a string copy: Curse's partner is the duel set-up
-  `tpov_004c:1b9a`; read the disassembly); after the fight, outdoors, PoD `tpov_0111:0b1c`(DS:7D08[global byte 0x39]).
+  0x36, the placement's distance, lowered to it). COMBAT's terrain fighters PoD `tpov_0055:1740` are ported
+  (`PodFightSetUp`, run by the VM's COMBAT, pod-explore.md section 13): the gate fight gets 10 great basilisks, status
+  9. The placement `tpov_0065:184c` places a status 9 creature and takes it out of play with size 0 (section 2), so its
+  square stays free and the next one takes it too: the basilisks stand out of play three or four to a square ((37, 19)
+  ×4, (22, 6) ×3, (30, 9) ×3) and are not drawn. That is the program's way: in the fight start oracle's 600 cases
+  (`PodFightStartProgramTests`) 97 status 9 creatures entering in play are placed, all left with size 0, and 28 of their
+  squares taken again by a later creature; pinned by
+  `PodFightHostingTests.Dragons_save_starts_the_gate_fight_with_loadmons_monsters` (s183). What status 9 fighters do
+  later in the fight is not read `[?]`. Not ported `[?]`: PoD `tpov_0111:096e` (the sprites freed); after the fight,
+  outdoors, PoD `tpov_0111:0b1c`(DS:7D08[global byte 0x39]).
 - **The combat record view** (`PodEffects.CombatOf`, record +0x1E7): `EffectHandlers.UsePodCombatView` (the host's
   choice) gives the handlers PoD's 0x16 raw bytes of the fight's `CombatRecord` (raw r at our `ToModel(r)`, the far
   pointer +9 = `Other`); one view per handler run, shared by nested calls; at the outermost end only the bytes and the
@@ -307,17 +313,18 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   which PoD reads as Cloudkill (`PodFightHostingTests`).
 - **DOSBox-X** (`dragons` save, frame `dragons_fight`, Dominic's turn): the map window drawn by the Client's
   `PodCombatDrawer` equals the original cell for cell (ground DUNGCOM 1, the allies' and monsters' CPIC icons and
-  squares, the placement) at the original's view origin, but for the six members' cells (the member recolour PoD
-  `root:3051` is not ported `[?]`) and one ally: the original's placement bug (the team variable left 1 after a new
+  squares, the members' icons as PoD `tpov_006e:07ff(1)` builds them: head merged into body and recoloured by root
+  `3051`, `PodMemberIcon`, pod-art.md section 10; s183) at the original's view origin, but for Dominic's cell (under the
+  cursor box, not ported) and one ally: the original's placement bug (the team variable left 1 after a new
   facing, original-bugs.md) puts the seventh Phlanarian at (26, 12); the fixed placement keeps it with its team at
   (31, 13) (both shown in `PodFightHostingTests.Gate_fight_placement_with_the_team_bug_kept_matches_dosbox`). The boot
   draws its own seed, so the initiative order, the records' rolled parts and the rounds were not compared.
 - **The Client** (`PodCombatClient`): the shared combat screen (SotSB's path) with the menu answered by keyboard, mouse
   and pad (checked on Xvfb: Done / Guard by each), the map window drawn by `PodCombatDrawer` (PoD `tpov_013e:04b3`'s
-  rules: CPIC by the icon slot, pose + 0x80 attacking, mirrored for a facing of 4 or more, see-through 8; members CBODY
-  then CHEAD, "T" for icon size 2); the fight's texts and item words from the module. Not PoD's yet `[?]`: the frame
+  rules: CPIC by the icon slot, pose + 0x80 attacking, mirrored for a facing of 4 or more, see-through 8; members by
+  `tpov_006e:07ff(1)`: CHEAD merged into CBODY, "T" for icon size 2, recoloured by root `3051`); the fight's texts and item words from the module. Not PoD's yet `[?]`: the frame
   and panel (PoR's / SotSB's chrome), the two-line menu of PoD's `tpov_005f` (SotSB's menu runs), the weapon line
-  (SotSB's readied slot; PoD's `tpov_00ec:0ebf` slots differ), item naming PoD `tpov_00ec:0484`, the member recolour,
+  (SotSB's readied slot; PoD's `tpov_00ec:0ebf` slots differ), item naming PoD `tpov_00ec:0484`,
   the cursor box, the palette order of the CPIC loads (the last slot's CPIC colours stand for all).
 - **Headless** the gate fight ends on the program's idle rule (no attack for 15 rounds) with two members standing; why
   no side attacks for those rounds is not read (the AI's stand-ins, pod-combat-ai.md section 21, are the first

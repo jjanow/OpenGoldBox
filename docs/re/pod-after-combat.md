@@ -73,10 +73,30 @@ member). The others lose their combat record. The head becomes current.
 - The fled summary frees the pool's items but keeps the list head DS:A7CA, so the treasure line and the loot menu see
   freed items; the fix empties the pool (`KeepFledPoolBug`).
 
-## 7. On the host (s178)
+## 7. On the host (s178, completed s183)
 
 `PodHostScreens.AfterCombat` runs the step after every hosted fight (`PodHostScreens.Fight`) on the VM's treasure pool and
-the fight's combat records; the screens go to the player (`AfterCombatPlayer`). Not ported `[?]`: item naming
-`tpov_00ec:0484`, Detect Magic, View, moving the current member with the arrows, the defeat screen's own texts (the
-module's keys stand in). Headless (no Client chooser) the loot is left at once: View does nothing yet, so a fixed answer
-would loop.
+the fight's combat records; the screens go to the player (`AfterCombatPlayer`):
+
+- Item naming `tpov_00ec:0484`: `PodItemNames` with the program's word table (`PodHostScreens.ItemNameDetect`), the name
+  stored in the item's +0; "* " when a party member holds effect 5 (the routine's scan of DS:9CF2). The take list
+  (`:0d89`) shows the stored names.
+- The loot menu and the take menu are key menus (`IPodPlayer.KeyMenu`): Escape, Up and Down come back as the extended
+  keys of DS:AAE6; Up / Down move the current member (`tpov_00aa:2f7b`, `PodMemberKeys`).
+- View `tpov_00aa:0c9d`: the View hook (`PodViewLoops.View`) with DS:880C = 6 as the step set it.
+- Detect `tpov_00bb:121c`(var, 0, 0, spell) outside a fight: `PodHostScreens.LootCast` = `CampCast.Run` on PoD's spells
+  (no announce, not an item): the target mode byte DS:6521 + 16·id (the kit's `Target`; read by both `:121c` and the
+  pick `tpov_00bb:10e6`), the pick, the invisibility removed, the spell kept with bit 7 (`tpov_00ec:186d`), DS:A7D5,
+  the spell's routine (5, 0x0B, 0x4D: `tpov_00bb:1e55`, the plain resolution), `tpov_00ec:1bef`. The mode-0 question
+  ("lose it") is answered No `[?]`: the three detect spells all have mode 1, so the loot menu never reaches it.
+- Exit with treasure left: DS:2525 and DS:254E, then the yes / no `tpov_0108:2254`(DS:278C, DS:5363): the step is left
+  when the answer is DS:5363 (No: the question asks whether to go back and claim it). Before s183 the host left on Yes.
+- The program's texts (`PodHostScreens.AfterCombatTextsOf`, read when `AttachItems` sees the program): the loot words
+  DS:311B, the take prompt and words CS:0F5F / CS:0F66, the list heading DS:2AC0 (its word DS:30C9 unused on the host),
+  the defeat lines CS:140E (`047f:0498`(1, 0, 10, 0x16, 0x25, 5, 2)) and CS:1445 (`047f:0b2e`(0, 13)); without the
+  program the module's keys stand in. Compared with the oracle's fixture (`pod_after_combat_oracle.py` writes them under
+  `texts`; `PodAfterCombatHostTests`).
+- Headless (no Client chooser, `PodHostScreens.ShowLoot` unset) the loot menu answers Escape and the step leaves the
+  treasure: a player that answers every menu with its first entry would pick View for ever. Tests that script the menu
+  set `ShowLoot`.
+- The party list's mark `tpov_00ec:0987` and the redraws `tpov_00ec:2ed1` / `:07c0` are the Client's own drawing.

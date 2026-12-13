@@ -107,6 +107,21 @@ public sealed partial class PodExploreScreen : IScreen
                 }
                 return null;
             }
+            if (_runner.Pending is PodKeyMenuRequest k)
+            {
+                // the key menu (tpov_0108:1009: the shop, the loot menu...): a click lights the word, Return answers it
+                int x = k.Prompt?.Length ?? 0;
+                for (int i = 0; i < k.Items.Count; i++)
+                {
+                    if (col >= x && col < x + k.Items[i].Length)
+                    {
+                        _menuState.Lit = (byte)(i + 1);
+                        return GameAction.Confirm;
+                    }
+                    x += k.Items[i].Length + 1;
+                }
+                return null;
+            }
             if (Idle)
             {
                 int x = 0;

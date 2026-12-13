@@ -77,6 +77,21 @@ step renames `tmpVault.dat` (pod-save.md). DOSBox-X: 75 platinum
 and one item deposited, `TMPVAULT.DAT` equal but the item's name field (rebuilt by the naming routine for display).
 (The list position and the readied case, `[?]` until s176, are read: end of the list, refused.)
 
+**The loop, ported whole (s183):** `PodVaultLoops.Menu` against `tools/scripts/pod_vault_oracle.py` (fixture
+`pod/program-v1.10/pod_vault.json.gz`, 400 / 400 equal, `PodVaultLoopsProgramTests`; read with capstone over GAME.OVR,
+unit at 0x3253). Start: DS:880C := 10, DS:C578 := 1, the clear `tpov_00ec:2ed1`, DS:C578 := 1, the party list
+`:07c0`; the save-folder test `tpov_006e:0450` failing resets the treasure (`tpov_00ec:3e0e`) and leaves. The treasure
+list freed node by node (root `0670:03ED`), its head nil, the vault read `tpov_006e:30b1`, DS:AE62 := 0, the lit word 1.
+Each pass: the word table DS:AB0E zeroed (root `0670:046E`, 40 bytes), the entries (Take while `tpov_00b5:0e45` finds
+money in the pool or a node on the list; Money while any of the member's words +0x14B / +0x14D / +0x14F is above 0; Items
+while +0x1A7 is not nil), the menu `tpov_0108:1009`("", DS:3196, 1, 0) with the lit word kept between passes. With
+DS:AAE6 set: Escape clears it and is Exit; Up / Down: the member's line unlit (`tpov_00ec:0987`(member, 0)), the member
+picked (`tpov_00aa:2f7b`), the line lit; any other extended key does nothing. Money is the coin drop `:2a8a`(0) (no page
+box) then the box cleared (root `047F:0F07`(1, 17, 38, 22)); Items is followed by the clear. View's and the Items page's
+redraw flag [bp-0Bh] is written and never read. Exit: DS:93D4 + CS:0001 "tmpvault.dat" to the writer `tpov_006e:3314`,
+then the treasure reset. On the host (`PodHostScreens.Vault`): Take is the loot's take (`PodAfterCombat.Take`), the
+folder test always passes (a machine check on the save folder), the game mode is put back after the visit `[?]` (the program leaves DS:880C at 10; who sets it next after COMBAT's vault is not read; the host restores it so a later View is not in the vault's Deposit mode).
+
 ## 5. ROB (0x28, `tpov_0040:1556`)
 
 Sorted s176 (`PodRob`): money `tpov_0055:1314` = Trunc(word × (100 − pct) / 100.0) in TP Real (`root:9352` is

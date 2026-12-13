@@ -15,8 +15,8 @@ logged (answers from the case): the effect removal tpov_00e2:0104, item naming t
 a byte made from the record), the recalculation tpov_00ec:0ebf, the creature removal tpov_0075:3770 (done here as the
 routine does it: off the list, DS:9CEE, the party count), tpov_00ec:3e0e, the screens and menus. A longint division by 0
 (run-time error 200 in the original) is answered 0 and logged ``div0``: the fixed program (original-bugs.md).
-Out: the log, the creatures' bytes, the list order, the pool, the cells, the global bytes. Nothing from the game is
-stored (text calls are logged by their DS offset only).
+Out: the log, the creatures' bytes, the list order, the pool, the cells, the global bytes (text calls are logged by
+their DS offset only), and under ``texts`` the step's own texts (the fixture is private: tests compare, never quote).
 """
 import json
 import os
@@ -433,8 +433,24 @@ def main():
     for kind in ROUTINES:
         for _ in range(n * 2 if kind == 'driver' else n):
             res.append(o.run(gen_case(rng, kind)))
-    json.dump({'game': 'pod', 'program': 'PoD v1.10 GAME.OVR', 'unit': 'tpov_004f', 'cases': res},
-              sys.stdout, separators=(',', ':'))
+    json.dump({'game': 'pod', 'program': 'PoD v1.10 GAME.OVR', 'unit': 'tpov_004f', 'texts': texts(o, gamedir),
+               'cases': res}, sys.stdout, separators=(',', ':'))
+
+
+def texts(o, gamedir):
+    """The step's own texts, read here from the files (the host reads them through PodHostScreens.AfterCombatTextsOf):
+    DS strings by their offset, the unit's CS strings by theirs (s183)."""
+    ovr = open(os.path.join(gamedir, [f for f in os.listdir(gamedir) if f.upper() == 'GAME.OVR'][0]), 'rb').read()
+
+    def cs(off):
+        return ovr[BASE + off + 1:BASE + off + 1 + ovr[BASE + off]].decode('latin1')
+
+    def ds(a):
+        b = o.e.rb(o.e.ds(a), 256)
+        return b[1:1 + b[0]].decode('latin1')
+    return {'lootWords': ds(0x311B), 'treasureLeft': ds(0x2525), 'claimIt': ds(0x254E), 'takePrompt': cs(0x0F5F),
+            'takeWords': cs(0x0F66), 'listHeading': ds(0x2AC0), 'listWord': ds(0x30C9), 'defeat': cs(0x140E),
+            'pressKey': cs(0x1445)}
 
 
 if __name__ == '__main__':

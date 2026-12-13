@@ -220,8 +220,29 @@ for them (they are not EGA frames).
   masked at cell (3 · col, 3 · row), i.e. pixel (8 + 24 · col, 8 + 24 · row).
 - Oracle `pod_combat_icon_oracle.py`: 300 loads, 200 draws equal. DOSBox-X (`dragons_fight`): the terrain DUNGCOM 1
   items 3 / 4 on that grid (seven cells, 0 differ) and a party head CHEAD 70 mirrored at cell (1, 0) (0 differ). The
-  bodies are recoloured per member (root `3051` with the member's map); the icon composition per member and the fight
-  map's drawing are not ported `[?]`.
+  bodies are recoloured per member (root `3051` with the member's map): the build below (s183); the fight map's drawing
+  is the Client's `PodCombatDrawer`.
+- **Member icon build** `tpov_006e:07ff(flag)` (s183, lane X2; `PodMemberIcon.Build`) on the current record DS:9CEE:
+  the loader `tpov_013e:0182` puts "CHEAD" + DS:09B5[+0x19D] (01 'S' 'T' 04: only size 2 reads 'T'), block +0x19A, in
+  slot 11, and "CBODY" + the same letter, block +0x19B, in the record's slot +0x19C; per pose the merge
+  `tpov_006e:0723(body, head)`: over the head's item size, in VGA each head byte other than the head's see-through
+  byte (+0x16) is copied into the body, in EGA / Tandy ORed into it, and the masks ANDed when the body has one; then
+  with a flag other than 0 both body poses are recoloured by root `3051(picture, 0, 0, to, from)` with from = 0..15,
+  to = 0..15 but to[DS:6DDD[i]] := the low nibble, to[DS:6DDD[i] + 8] := the high nibble of +0x19D + i (i = 1..6,
+  DS:6DDD = 1 2 3 4 6 7); slot 11 freed (`tpov_013e:0101`), the key buffer flushed (root `6a11`).
+- **Recolour** root `3051(picture, random, index, to, from)` (`PodMemberIcon.Recolour`): the item at index (a negative
+  index is 0: the "< 0, every item" test is made again inside the colour loop after the index was set to 0, so only
+  item 0 is recoloured and copied back) is read as it was and written to a copy (root `35d4`, zeroed), moved back at the
+  end, so the colours do not chain. For each i with from[i] ≠ to[i]: mode 0 (DS:8834, planar, the plane bits DS:3DBC =
+  1 2 4 8): per group of 4 plane bytes a mask 0xFF or (random) Random(256) AND Random(256), the pixels of colour from[i]
+  take to[i]'s bits; mode 1 (two pixels a byte): each nibble equal to from[i] (random: and Random(4) = 0, drawn only on a
+  match) becomes to[i]; mode 2 (VGA): each byte equal to from[i] becomes to[i] unless from[i] equals the copy's +0x16,
+  which is 0: colour 0 is never recoloured; no random draws. DS:B16D := the index when some entry differs. Curse's
+  `root:3853` had CGA, EGA and Tandy; PoD drops CGA and adds VGA.
+- Oracle `pod_member_icon_oracle.py` (GetMem handing out 0xEE-filled memory): 400 recolours (modes 0..2, random on /
+  off, negative indices on pictures of 1..3 items) and 200 builds (modes 0..2, flags, masks) equal
+  (`PodMemberIconProgramTests`). DOSBox-X (`dragons_fight`): the members' icons built with the flag set equal the
+  original's cells (`PodCombatDrawerTests`).
 
 ## Open `[?]`
 
@@ -230,7 +251,7 @@ for them (they are not EGA frames).
 - `VGA.DRV`/`EGA.DRV`/`TGA.DRV` draw the converted pictures; their drawing code was not needed for the decode.
 - EGA: Tandy mode not run; DS:D81E's content before any load (beyond CURSOR's 0..15) not checked.
 - Sprites: only SPRIT frame 1 (the nearest) compared with DOSBox-X; frames 2 and 3 (distances) not.
-- Combat: each member's icon (CHEAD + CBODY recoloured by root `3051` with the member's colour map) and the fight map's
-  drawing not ported; the menu routine's line builder `tpov_0108:0e07` and idle answer not ported.
+- Combat: the caller that runs `tpov_006e:07ff` with the flag set before a fight not read (the DOSBox-X frame shows the
+  flag set); the menu routine's line builder `tpov_0108:0e07` and idle answer not ported.
 - The colour cycling's × 5 while a song plays (DS:92C0 = 2): presumably the music driver's faster timer makes DOS's
   clock run fast; not measured. The picture clock has no such factor.

@@ -44,6 +44,7 @@ public class PodFightHostingTests
         Fight? seen = null;
         byte? ahead = null;
         var lines = new List<string>();
+        var basilisks = new List<(int Status, int InPlay, int Size, (int, int) At)>();
         PodHostScreens.RunFight = f =>
         {
             if (seen is not null)
@@ -53,6 +54,8 @@ public class PodFightHostingTests
             var map = Assert.IsType<CombatMap>(f.Geometry);
             foreach (var c in g.Memory.Party!.Members)
                 lines.Add($"{c.Name} hp {c[CreatureField.Hp]} hostile {c[CreatureField.Hostile]} at {map.Position(c)}");
+            foreach (var c in f.List.Where(c => c.Name.StartsWith("GREAT BASILISK", StringComparison.Ordinal)))
+                basilisks.Add((c.Record[PodFightSetUp.Status], c[FightRules.InPlay], map.SlotSize(map.Slot(c)), map.Position(c)));
         };
         try
         {
@@ -71,10 +74,16 @@ public class PodFightHostingTests
         Assert.Equal((byte)0, ahead);
         // the party (6), then LOADMON x3: 4 white dragons, 15 black mages, 7 Phlanarian allies (trace fight_gate_dragons)
         // and COMBAT's terrain fighters PoD tpov_0055:1740 (EclVm.PodFightSetUp.cs, ported after this test was written):
-        // 10 great basilisks. Not compared with DOSBox-X: they stand three or four to a square (22, 6), (30, 9), (37, 19),
-        // outside the window the frame dragons_fight shows [?]
+        // 10 great basilisks, status 9 (tpov_0055:1740). The placement tpov_0065:184c places a status 9 creature and takes it
+        // out of play with size 0 (pod-combat.md section 2), so its square stays free and the next one takes it too: the
+        // basilisks stand three or four to a square, out of play. The program's way: the fight start oracle
+        // (PodFightStartProgramTests, 600 cases with status 9 creatures) gives the same stacked slots.
         Assert.Equal(42, lines.Count);
         Assert.Equal(10, lines.Count(l => l.StartsWith("GREAT BASILISK", StringComparison.Ordinal)));
+        Assert.Equal(10, basilisks.Count);
+        Assert.All(basilisks, b => Assert.Equal((9, 0, 0), (b.Status, b.InPlay, b.Size)));
+        Assert.Equal("(37, 19) x4, (22, 6) x3, (30, 9) x3",
+            string.Join(", ", basilisks.GroupBy(b => b.At).Select(k => $"{k.Key} x{k.Count()}")));
         Assert.Equal(29, lines.Count(l => l.Contains("hostile 1")));
         Assert.DoesNotContain(lines, l => l.EndsWith("at (-1, -1)", StringComparison.Ordinal) || l.EndsWith("at (255, 255)", StringComparison.Ordinal));
     }

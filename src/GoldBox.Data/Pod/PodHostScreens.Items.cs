@@ -23,13 +23,16 @@ public static partial class PodHostScreens
     public const int CsCursed = 0x1808, CsWrongClass = 0x1815, CsAlreadyUsing = 0x1821, CsHandsFull = 0x1830,
         CsUses = 0x1DF1, CsOops = 0x1E04;
 
-    /// <summary>The item hooks of this file (a hook already set stays): PoD's item names on every list, the View page.</summary>
+    /// <summary>The item hooks of this file (a hook already set stays): PoD's item names on every list, the View page; also
+    /// the after-combat step's texts and detect-aware names (PodHostScreens.AfterCombat.cs).</summary>
     public static void AttachItems(PodHooks hooks, PodProgram? program)
     {
         if (program is null)
             return;
         var ds = program.Program.Ds.ToArray();
         ItemName = it => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect: false);
+        ItemNameDetect = (it, detect) => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect);
+        AfterCombatProgramTexts = AfterCombatTextsOf(program); // the after-combat step's own texts (s183 lane X1)
         hooks.View ??= g => View(g, program);
     }
 

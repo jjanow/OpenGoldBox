@@ -36,7 +36,7 @@ public static partial class PodHostScreens
         AttachTemple(hooks, program); // the temple and the treasure screen (lane W2)
         AttachItems(hooks, program); // item names and the View page (lane W3)
         if (vault is not null)
-            hooks.Vault ??= g => Vault(g, vault);
+            hooks.Vault ??= g => Vault(g, vault, program);
     }
 
     /// <summary>
@@ -194,65 +194,131 @@ public static partial class PodHostScreens
     }
 
     /// <summary>
-    /// COMBAT's vault (global byte 0x30 = 1): the slot's vault read into the treasure buffer (<see cref="PodVault.LoadName"/>,
-    /// <see cref="PodVault.Read"/>), the menu (the menu routine <c>tpov_0046:000e</c> itself is only partly ported: its
-    /// deposits) with Money = <see cref="PodVaultRules.DepositMoney"/> (platinum, the amount asked) and Items =
-    /// <see cref="PodVaultRules.DepositItem"/> (the member's items listed); View, Take and Pool refused; on Exit
-    /// <c>tmpVault.dat</c> written (<see cref="PodVault.Write"/>) and the treasure buffer emptied.
+    /// COMBAT's vault (global byte 0x30 = 1): PoD's vault menu <c>tpov_0046:000e</c> (<see cref="PodVaultLoops.Menu"/>,
+    /// pod-town.md section 4): DS:880C := 10, the treasure list emptied, the slot's vault read into the treasure buffer
+    /// (<see cref="PodVault.LoadName"/>, <see cref="PodVault.Read"/>); the menu (the words of <c>Menu.Vault</c>; Up / Down
+    /// pick the member, Escape is Exit): View the View page (<see cref="View"/>, Deposit within), Take the loot's take
+    /// <c>tpov_004f:0f77</c> (<see cref="PodAfterCombat.Take"/>), Pool <see cref="PodMoney.Pool"/>, Money the coin drop in
+    /// the vault's mode (a deposit, <see cref="PodCoinScreens.DropMoney"/>), Items the Items page (Deposit); on Exit
+    /// <c>tmpVault.dat</c> written (<see cref="PodVault.Write"/>) and the treasure buffer emptied (the reset
+    /// <c>tpov_00ec:3e0e</c>). The game mode is put back afterwards (the ECL's next step sets its own).
     /// </summary>
-    public static void Vault(PodGame g, PodVaultFiles files)
+    public static void Vault(PodGame g, PodVaultFiles files, PodProgram? program = null)
     {
-        var p = g.Player;
-        var vm = g.Vm;
-        char slot = g.Slot ?? 'A';
-        bool changed = files.Read(PodVault.TempFileName) is not null; // DS:D924 [?] kept as "a temp file exists"
-        var (name, _) = PodVault.LoadName(changed, slot);
-        byte[]? trailing = null;
-        if (files.Read(name) is { } bytes)
+        if (g.Memory.Party?.Current is null)
+            return;
+        var words = Text(g, "Menu.Vault", string.Join(' ', VaultWords)).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length != 6)
+            words = VaultWords;
+        byte mode = g.Memory.GameMode;
+        PodVaultLoops.Menu(new VaultCalls(g, files, program, words));
+        g.Memory.GameMode = mode;
+    }
+
+    private sealed class VaultCalls(PodGame g, PodVaultFiles files, PodProgram? program, string[] words) : IPodVaultCalls
+    {
+        private readonly List<int> offered = [];
+        private byte[]? trailing;
+        private IPodPlayer P => g.Player;
+        private EclVm Vm => g.Vm;
+
+        public byte GameMode { set => g.Memory.GameMode = value; }
+        public byte C578 { set { } }
+        public byte Ae62 { set { } }
+        public byte Lit { get; set; }
+        public byte Extended { get; set; }
+        public EclCharacter Current => g.Memory.Party!.Current!;
+        public bool TreasureHasItems => Vm.PodTreasureItems.Count > 0;
+        public bool PoolHasMoney => PodMoney.Holds(Vm.PodTreasureMoney, false).Money;
+        public string SavePath => "";
+
+        public void Clear() => P.ClearText();
+        public void Party() { } // the Client draws the party list itself
+        public bool FolderOk() => true; // tpov_006e:0450 tests the save folder on disk (machine): the host's files always serve
+
+        public void Reset()
         {
+            Array.Clear(Vm.PodTreasureMoney);
+            Vm.PodTreasureItems.Clear();
+        }
+
+        public void FreeFirst() => Vm.PodTreasureItems.RemoveAt(0);
+        public void ClearTreasure() => Vm.PodTreasureItems.Clear();
+
+        public void ReadVault()
+        {
+            char slot = g.Slot ?? 'A';
+            bool changed = files.Read(PodVault.TempFileName) is not null; // DS:D924 [?] kept as "a temp file exists"
+            var (name, _) = PodVault.LoadName(changed, slot);
+            if (files.Read(name) is not { } bytes)
+                return;
             var (money, items, tail) = PodVault.Read(bytes);
             for (int k = 0; k < 3 && k < money.Length; k++)
-                vm.PodTreasureMoney[k] = money[k];
-            vm.PodTreasureItems.Clear();
-            vm.PodTreasureItems.AddRange(items);
+                Vm.PodTreasureMoney[k] = money[k];
+            Vm.PodTreasureItems.AddRange(items);
             trailing = tail;
         }
-        int[] all = [0, 1, 2, 3, 4, 5];
-        while (true)
+
+        public void ClearWords() => offered.Clear();
+        public void Add(byte code) => offered.Add(code);
+
+        public byte Menu()
         {
-            int code = Pick(p, VaultWords, all);
-            if (code == 5)
-                break;
-            if (g.Memory.Party?.Current is not { } who)
-                continue;
-            switch (code)
+            var shown = offered.ToList();
+            var (answer, ext) = P.KeyMenu(null, shown.Select(c => c < words.Length ? words[c] : c.ToString()).ToList());
+            Extended = (byte)(ext ? 1 : 0);
+            if (ext)
+                return (byte)answer;
+            return (byte)shown[Math.Clamp(answer, 0, shown.Count - 1)];
+        }
+
+        public void MemberLine(bool on) { } // the Client lights the current member itself
+
+        public void MemberKey(byte key)
+        {
+            if (g.Memory.Party is { } party)
+                PodMemberKeys.Apply(party, key);
+        }
+
+        public void View()
+        {
+            if (program is not null)
+                PodHostScreens.View(g, program);
+            else
+                ItemsPage(g, Current, program);
+        }
+
+        public void Take()
+        {
+            var state = new PodAfterCombatState
             {
-                case 3:
-                    p.Print("PLATINUM?", true); // the prompt's text is not in the catalogue [?]
-                    int n = Math.Clamp(p.InputNumber(), 0, ushort.MaxValue);
-                    PodVaultRules.DepositMoney(who, 0, (ushort)n, vm.PodTreasureMoney);
-                    break;
-                case 4:
-                    if (who.Items.Count == 0)
-                        break;
-                    var rows = who.Items.Select(ItemName).ToList();
-                    rows.Add("EXIT");
-                    int i = p.Menu(null, rows, true);
-                    if (i >= 0 && i < who.Items.Count)
-                    {
-                        var it = who.Items[i];
-                        if (!PodVaultRules.DepositItem(who, it, vm.PodTreasureItems, PodScrolls.Readable(it),
-                                () => p.Menu(null, ["YES", "NO"], false) == 0))
-                            p.Refused("DEPOSIT"); // the let-go refusal's text (tpov_00aa:0f54) is not in the catalogue [?]
-                    }
-                    break;
-                default:
-                    p.Refused(VaultWords[code]);
-                    break;
+                Money = Vm.PodTreasureMoney,
+                Items = Vm.PodTreasureItems,
+                TypesText = g.Memory.TypesText ? (byte)1 : (byte)0,
+                GameMode = g.Memory.GameMode,
+                LootMoney = (byte)(PoolHasMoney ? 1 : 0),
+                LootItems = (byte)(TreasureHasItems ? 1 : 0),
+            };
+            new PodAfterCombat(g.Memory.Party!, _ => null, () => g.Memory.PodGlobals, state, new AfterCombatPlayer(g, state, AfterCombatTextsOf(program) ?? AfterCombatProgramTexts)).Take();
+        }
+
+        public void Pool() => PodMoney.Pool(g.Memory.Party!.Members, Vm.PodTreasureMoney);
+
+        public void DropMoney()
+        {
+            if (program is not null)
+                PodCoinScreens.DropMoney(Current, withPage: false, g.Memory.GameMode, CoinTexts(program), new CoinCalls(g, program, Current));
+            else
+            {
+                P.Print("PLATINUM?", true);
+                int n = Math.Clamp(P.InputNumber(), 0, ushort.MaxValue);
+                PodVaultRules.DepositMoney(Current, 0, (ushort)n, Vm.PodTreasureMoney);
             }
         }
-        files.Write(PodVault.TempFileName, PodVault.Write(vm.PodTreasureMoney, vm.PodTreasureItems, trailing));
-        Array.Clear(vm.PodTreasureMoney);
-        vm.PodTreasureItems.Clear();
+
+        public void ClearBox() => P.ClearText();
+        public void Items() => ItemsPage(g, Current, program);
+        public void Write(string name) =>
+            files.Write(PodVault.TempFileName, PodVault.Write(Vm.PodTreasureMoney, Vm.PodTreasureItems, trailing));
     }
 }

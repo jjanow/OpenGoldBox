@@ -11,8 +11,8 @@ namespace GoldBox.Client.Play;
 /// (8 + 24 · column, 8 + 24 · row), then each creature's icon by PoD <c>tpov_013e:04b3</c> (<see cref="PodCombatIcons"/>:
 /// mirrored for a facing of 4 or more, see-through 8): a monster's the CPIC block LOADMON put in its slot (record +0x19C;
 /// pose 1 = block + 0x80 while it attacks), a party member's its CBODY with the CHEAD over its top rows (record +0x19A /
-/// +0x19B, "T" (+0x40) for icon size 2, <see cref="PodCombatIcons.Loads"/>). The member recolour PoD <c>root:3051</c> and
-/// the head / body merge are not ported `[?]`: the stills are drawn as they are. The stills' colours go into the
+/// +0x19B, "T" (+0x40) for icon size 2, <see cref="PodCombatIcons.Loads"/>), merged and recoloured with the member's
+/// colours as PoD <c>tpov_006e:07ff</c> builds it (<see cref="PodMemberIcon"/>). The stills' colours go into the
 /// screen's DAC (<see cref="PodClientView.LoadColours"/>).
 /// </summary>
 public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> block, Action<PodColours>? colours)
@@ -94,13 +94,35 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
                 yield return (p, 0);
             yield break;
         }
-        string t = c[CreatureField.IconSize] == 2 ? "T" : "S";
-        var body = PodCombatIcons.Loads("CBODY" + t, c[CreatureField.IconBody]);
-        var head = PodCombatIcons.Loads("CHEAD" + t, c[CreatureField.IconHead]);
-        int pose = attack ? 1 : 0;
-        if ((Still(body[pose].Name, body[pose].Block) ?? Still(body[0].Name, body[0].Block)) is { } b)
-            yield return (b, 0);
-        if ((Still(head[pose].Name, head[pose].Block) ?? Still(head[0].Name, head[0].Block)) is { } h)
-            yield return (h, 0);
+        if ((Member(c, attack ? 1 : 0) ?? Member(c, 0)) is { } m)
+            yield return (m, 0);
+    }
+
+    private readonly Dictionary<(string, int), PodStill?> _members = [];
+
+    /// <summary>
+    /// A party member's icon pose as PoD <c>tpov_006e:07ff(1)</c> builds it into the member's slot
+    /// (<see cref="PodMemberIcon.Build"/>, VGA): the CBODY pose with the CHEAD pose merged over it (the head's pixels
+    /// but its see-through 8), recoloured by root <c>3051</c> with the member's six colour bytes; drawn with see-through 8.
+    /// </summary>
+    private PodStill? Member(EclCharacter c, int pose)
+    {
+        var icon = c.Record.AsSpan(PodMemberIcon.Head, PodMemberIcon.Colours + 6 - PodMemberIcon.Head);
+        var key = (Convert.ToHexString(icon), pose);
+        if (_members.TryGetValue(key, out var built))
+            return built;
+        PodStill? still = null;
+        var body = PodMemberIcon.Build(2, c.Record, 1, (name, block, _, p) =>
+        {
+            if (p != pose || Still(name, block) is not { Items.Count: > 0 } s)
+                return null;
+            if (name == "CBODY")
+                still = s;
+            return new PodMemberIcon.Picture((byte[])s.Items[0].Clone(), s.Height, s.Width / 8, SeeThrough, null);
+        }, new GoldBox.Core.Ecl.TurboPascalRandom(0));
+        if (still is not null && body[pose] is { } b)
+            built = still with { Items = [b.Data] };
+        _members[key] = built;
+        return built;
     }
 }
