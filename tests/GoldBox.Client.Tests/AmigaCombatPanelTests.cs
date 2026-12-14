@@ -1,3 +1,4 @@
+using GoldBox.Core.Game;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -52,6 +53,36 @@ public class AmigaCombatPanelTests
         var amiga = CombatScreen.AltKeys(amiga: true);
         Assert.Equal(["MAGIC", "ALL-QUICK"], amiga.Words);
         Assert.Equal([CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick], amiga.Answers);
+    }
+
+    /// <summary>PoD's turn menu also takes the extended 0x20 (Alt-D): MANUAL on row 23 for the mouse; and the menu's
+    /// words come from the program's DS:2F8C line, split at spaces and the second row's '@'.</summary>
+    [Fact]
+    public void Pods_menu_offers_manual_and_reads_its_own_words()
+    {
+        var pod = CombatScreen.AltKeys(amiga: false, pod: true);
+        Assert.Equal(["MAGIC", "ALL-QUICK", "ALT-X", "MANUAL"], pod.Words);
+        Assert.Equal(CombatChooser.AnswerPartyManual, pod.Answers[3]);
+        var words = CombatChooser.PodWords("Move Aim Use Cast Turn Guard Quick@Delay Bandage View Speed End", 12);
+        Assert.NotNull(words);
+        Assert.Equal("Delay", words[GoldBox.Core.Game.FightMenu.PodDelay]);
+        Assert.Equal("End", words[GoldBox.Core.Game.FightMenu.PodEnd]);
+        Assert.Null(CombatChooser.PodWords("Move Aim", 12));
+    }
+
+    /// <summary>PoD's turn menu in two rows as tpov_0108:1009 draws DS:2F8C: the words up to Quick on row 23, the rest
+    /// on row 24; Up / Down (tpov_0108:0d75) take the lit word to the other row, kept within the rows.</summary>
+    [Fact]
+    public void Pods_menu_has_two_rows_split_after_quick()
+    {
+        FightCommand[] e = [FightCommand.Move, FightCommand.Aim, FightCommand.Guard, FightCommand.Quick, FightCommand.Delay,
+            FightCommand.View, FightCommand.Speed, FightCommand.End];
+        Assert.Equal(4, CombatChooser.PodSecondRow(e));
+        Assert.Equal(4, CombatScreen.OtherRow(0, 4, 8)); // Move -> Delay
+        Assert.Equal(7, CombatScreen.OtherRow(3, 4, 8)); // Quick -> End
+        Assert.Equal(1, CombatScreen.OtherRow(5, 4, 8)); // View -> Aim
+        Assert.Equal(2, CombatScreen.OtherRow(6, 4, 8)); // Speed (lit 7) -> lit 3, Guard
+        Assert.Equal(5, CombatScreen.OtherRow(1, 4, 6)); // Aim -> the last word when row 2 is shorter
     }
 
     private static (CombatScreen, CombatView, TextFont) Screen()

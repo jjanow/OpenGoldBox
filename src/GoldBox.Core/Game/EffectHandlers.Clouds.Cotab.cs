@@ -23,6 +23,16 @@ public sealed class CotabCloud
     public byte[] Shown { get; } = new byte[10];
     /// <summary>+0x1D: Dispel Magic failed against this cloud once (<c>tpov_00c2:31e4</c>); it is never tested again.</summary>
     public bool DispelTried { get; set; }
+    /// <summary>PoD's node (DS:AE5D, 0x1F bytes) +0x1C: the rounds left, signed (PoD <c>tpov_00e2:237b</c>(0) counts it
+    /// down and ends the cloud below 2); 0xFF = dispelled (PoD Dispel Magic <c>tpov_00bb:3012</c>; <c>:237b</c>(1) ends
+    /// it).</summary>
+    public byte PodRounds { get; set; }
+    /// <summary>PoD's node +0x1D: the cloud's level, Dispel Magic's roll against the caster (PoD
+    /// <c>tpov_00bb:2f81</c>).</summary>
+    public byte PodLevel { get; set; }
+    /// <summary>PoD's node +0x1E: the square type the cloud's cells get (0x1D Stinking Cloud, 0x1C Cloudkill, 0x1B Blade
+    /// Barrier), laid by PoD <c>tpov_00bb:2860</c> and drawn again by <c>tpov_00e2:22b0</c>.</summary>
+    public byte PodTerrain { get; set; }
 
     /// <summary>DS:27D9 + i (i = 1..4): the first list's cells, from the aimed square: centre, east, south-east, south
     /// (a 2 × 2 block, as PoR's DS:290D).</summary>

@@ -45,6 +45,13 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     public (byte Words, byte Lit)? MenuColours { get; init; }
 
     /// <summary>
+    /// A two-row menu line (PoD's menu routine <c>tpov_0108:1009</c> with an '@' in its words): the items before this
+    /// index on row 23, the rest on row 24, each row from column 0; Up / Down move the lit item to the other row
+    /// (<c>tpov_0108:0d75</c>). Null: one row (24).
+    /// </summary>
+    public int? SecondRow { get; init; }
+
+    /// <summary>
     /// Each item's column from the menu's start, when the program's menu line has more than one space between items:
     /// the menu routine draws the line as it is (D s33: the rest-time menu "Rest   daYs Hours Mins   Inc Dec   Exit").
     /// Null: one space between items.

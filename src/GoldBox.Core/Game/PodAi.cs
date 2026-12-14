@@ -59,8 +59,9 @@ public sealed partial class PodAi
     /// <summary>DS:AEEE, set while the move / attack has a target in reach (Curse's DS:75FE).</summary>
     public byte Attacking { get => Fight.State.CotabAttacking; set => Fight.State.CotabAttacking = value; }
 
-    /// <summary>DS:C592, the heal's limit on the combat record's +0x10 <c>[?]</c> (what sets it is not read).</summary>
-    public byte HealLimit { get; set; }
+    /// <summary>DS:C592, the heal's limit on the combat record's +0x10: LOADMON's count of records with byte 0x13A
+    /// (<see cref="Fight.PodC592"/>).</summary>
+    public byte HealLimit { get => Fight.PodC592; set => Fight.PodC592 = value; }
 
     /// <summary>DS:7FFA / 7FFB / 7FFC: the last step's direction, the blocked count and a byte the move / attack
     /// clears (not read in this unit).</summary>

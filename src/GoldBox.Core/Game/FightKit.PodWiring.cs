@@ -30,7 +30,7 @@ public sealed partial class FightKit
         }
         var aim = new PodAim(fight, Spells);
         fight.PodAim = aim; // PoD's free attacks tpov_00a1:0979 and flee :0daa count and test through it
-        ai.PodTurn = new PodAi(fight, new PodKitAiCalls(fight, aim), AiSteps, Spells);
+        ai.PodTurn = new PodAi(fight, new PodKitAiCalls(fight, aim) { Key = () => AiKey?.Invoke() ?? 0 }, AiSteps, Spells);
         if ((PodRecalcs ?? PodRecalc) is { } wired)
             (fight.Spells as FightSpells)?.PodWire(wired); // PoD tpov_00e2:186e / :212c, Restoration tpov_00bb:4eb8 (FightSpells.PodWiring.cs)
     }
@@ -47,6 +47,13 @@ public sealed partial class FightKit
 /// </summary>
 public sealed class PodKitAiCalls(Fight fight, PodAim aim) : PodAiCalls(fight, aim)
 {
+    /// <summary>The host's key check (<see cref="FightKit.AiKey"/>: the key waiting, an extended key as its second byte,
+    /// 0 for none; the buffer emptied by the read); null: no key.</summary>
+    public Func<byte>? Key { get; init; }
+
+    /// <summary>PoD root:6977 / root:6887 (<c>tpov_0062:10d1</c>'s read): the host's key, 0 for none.</summary>
+    public override byte ReadKey() => Key?.Invoke() ?? 0;
+
     /// <summary>PoD <c>tpov_00e2:0caf</c>(0, 0, creature) after the AI's step (PoD <c>tpov_0062:0bca</c>):
     /// <see cref="EffectHandlers.TerrainPod"/>.</summary>
     public override void Terrain(EclCharacter c)
@@ -59,7 +66,7 @@ public sealed class PodKitAiCalls(Fight fight, PodAim aim) : PodAiCalls(fight, a
     /// (<see cref="FightMoves.FreeAttacksPod"/>); the step itself is <see cref="AfterMove"/>.</summary>
     public override void Move(EclCharacter c, byte facing)
     {
-        if (Fight.Moves is FightMoves m)
+        if (Fight.OwnMoves is { } m)
             m.FreeAttacksPod(Fight, c, facing);
     }
 
@@ -67,7 +74,7 @@ public sealed class PodKitAiCalls(Fight fight, PodAim aim) : PodAiCalls(fight, a
     /// (SotSB's <see cref="FightMoves.MoveOneCotab"/> instruction for instruction).</summary>
     public override void AfterMove(EclCharacter c, byte facing)
     {
-        if (Fight.Moves is FightMoves m)
+        if (Fight.OwnMoves is { } m)
             m.MoveOneCotab(Fight, c, facing);
     }
 
@@ -75,7 +82,7 @@ public sealed class PodKitAiCalls(Fight fight, PodAim aim) : PodAiCalls(fight, a
     /// either way, so the AI's step ends after one try.</summary>
     public override bool Flee(EclCharacter c)
     {
-        if (Fight.Moves is FightMoves m)
+        if (Fight.OwnMoves is { } m)
             m.FleePod(Fight, c);
         return true;
     }

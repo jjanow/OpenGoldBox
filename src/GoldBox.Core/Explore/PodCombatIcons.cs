@@ -81,6 +81,91 @@ public static class PodCombatIcons
         return r;
     }
 
+    /// <summary>The 4-item picture DS:AEE0 that the flights and bursts draw (<see cref="Compose"/>).</summary>
+    public const int FlightPicture = 0xAEE0;
+
+    /// <summary>
+    /// PoD <c>root:3d50(slot)</c>: the picture DS:AEE0 (<paramref name="destData"/>: 4 items of
+    /// <paramref name="itemSize"/> bytes, its +0x12; <paramref name="destMask"/> its mask +0x17, or null) built from icon
+    /// slot <paramref name="slot"/>'s two poses (DS:9DC4 + 8 · slot, + 4), through PoD <c>root:3ba2</c>(mirror, item,
+    /// pose, slot) four times: item 0 = pose 0, item 1 = pose 0 mirrored, item 2 = pose 1 mirrored, item 3 = pose 1.
+    /// Returns DS:AEE0's see-through byte +0x16 after the four (the last item's source's, pose 1's). The callers are the
+    /// spells of <c>tpov_00bb</c> (<c>:121c</c> with slots 0x11 / 0x1E, <c>:3716</c> / <c>:3783</c> with 0x12,
+    /// <c>:5eb8</c> with 0x1E); <c>tpov_00ec:3b46</c> then draws the items (<see cref="PodBurst"/>).
+    /// </summary>
+    public static byte Compose(byte[] destData, byte[]? destMask, int itemSize, PodMemberIcon.Picture?[] poses)
+    {
+        byte see = 0;
+        see = ComposeItem(destData, destMask, itemSize, false, 0, poses[0], see);
+        see = ComposeItem(destData, destMask, itemSize, true, 1, poses[0], see);
+        see = ComposeItem(destData, destMask, itemSize, true, 2, poses[1], see);
+        return ComposeItem(destData, destMask, itemSize, false, 3, poses[1], see);
+    }
+
+    /// <summary>
+    /// PoD <c>root:3ba2(mirror, item, pose, slot)</c> in VGA (DS:8834 = 2), one item of DS:AEE0 (size s = its +0x12):
+    /// <list type="bullet">
+    /// <item>Not mirrored: s bytes from the pose's pixels (+0x1B) to item · s of DS:AEE0's (PoD <c>root:9cac</c>, a
+    /// Move); the see-through byte +0x16 copied; when the pose has a mask (+0x17 not nil) s bytes of it to DS:AEE0's mask
+    /// at item · s.</item>
+    /// <item>Mirrored: a 24 × 24 one-item scratch picture (PoD <c>root:35d4</c>(var p, 1, 1, 3, 0x18), zeroed, no mask in
+    /// VGA), the pose mirrored into it (PoD <c>root:263c</c>: each of the pose's rows reversed, over its own rows and
+    /// width), s bytes of the scratch to item · s; the see-through byte from the pose; the scratch's mask (always nil
+    /// in VGA) tested, so no mask is copied; the scratch freed (<c>root:36b3</c>).</item>
+    /// </list>
+    /// A nil pose is read through (the program does not test it: it reads low memory) `[?]`: here it leaves the item and
+    /// the see-through byte as they were. A pose larger than the scratch overruns it in the program `[?]`: not reached by
+    /// the 24 × 24 icons. Returns the see-through byte.
+    /// </summary>
+    public static byte ComposeItem(byte[] destData, byte[]? destMask, int itemSize, bool mirror, int item,
+        PodMemberIcon.Picture? pose, byte seeThrough)
+    {
+        if (pose is null)
+            return seeThrough;
+        int at = item * itemSize;
+        if (!mirror)
+        {
+            CopyItem(pose.Data, destData, at, itemSize);
+            if (pose.Mask is { } m && destMask is not null)
+                CopyItem(m, destMask, at, itemSize);
+            return pose.SeeThrough;
+        }
+        var scratch = new byte[24 * 24];
+        int w = pose.Groups * 8;
+        var flipped = Mirror(pose.Data, w, pose.Rows);
+        Array.Copy(flipped, scratch, Math.Min(flipped.Length, scratch.Length));
+        Array.Copy(scratch, 0, destData, at, Math.Min(itemSize, scratch.Length));
+        return pose.SeeThrough;
+    }
+
+    // s bytes from the pose: a pose shorter than s is read on past its end in the program `[?]` (what follows it in
+    // memory); here zeros, as the oracle lays them
+    private static void CopyItem(byte[] src, byte[] dest, int at, int size)
+    {
+        for (int i = 0; i < size && at + i < dest.Length; i++)
+            dest[at + i] = i < src.Length ? src[i] : (byte)0;
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_013e:0101(slot)</c>: the slot's pose 0 (DS:9DC4 + 8 · slot) freed when not nil, then pose 1 (+ 4), each
+    /// through PoD <c>root:36b3</c> (the picture's mask and the picture freed, the pointer set to nil). The table holds two
+    /// entries per slot (pose 0 at 2 · slot).
+    /// </summary>
+    public static List<int> Free<T>(T?[] table, int slot) where T : class
+    {
+        var freed = new List<int>();
+        for (int pose = 0; pose < 2; pose++)
+        {
+            int i = 2 * (slot & 0xFF) + pose;
+            if (i < table.Length && table[i] is not null)
+            {
+                table[i] = null;
+                freed.Add(pose);
+            }
+        }
+        return freed;
+    }
+
     /// <summary>Draws an icon as <see cref="Draw"/> places it, masked with the picture's see-through colour.</summary>
     public static void DrawInto(IndexedFrame f, byte[]? picture, byte seeThrough, int facing, int row, int column, int width = 24, int height = 24)
     {

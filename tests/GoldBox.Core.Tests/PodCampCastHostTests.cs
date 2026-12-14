@@ -1,0 +1,172 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// The camp's Cast on the host (s185 lane J): PoD <c>tpov_00bb:121c</c>(spell, 0, 1, var) through
+/// <see cref="PodHostScreens.CampCastSpell"/> with the program's texts (the announce DS:14A8, the combat-only lines
+/// DS:1404 / DS:13DB, the target prompt CS:10D3 of <c>tpov_00bb</c>) and the spell names DS:53CD + 0x23·id.
+/// </summary>
+[Collection("PodHostScreens")] // the static program hooks (PodHostScreens.CastProgram / SpellNames / ItemName)
+public class PodCampCastHostTests
+{
+    private sealed class LogPlayer : IPodPlayer
+    {
+        public List<string> Log { get; } = [];
+        public Queue<ushort> Answers { get; } = new();
+        public int? Pick { get; set; } = 0;
+        public void Print(string text, bool clearFirst) => Log.Add("print " + text);
+        public void PrintReturn() { }
+        public void ClearText() => Log.Add("clear");
+        public void Pause(int milliseconds) => Log.Add("pause");
+        public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
+        {
+            Log.Add($"menu {prompt}|{string.Join("/", items)}");
+            return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
+        }
+        public int InputNumber() => 0;
+        public string InputString() => "";
+        public void WaitKey() => Log.Add("key");
+        public int? PickMember(string prompt)
+        {
+            Log.Add("pick " + prompt);
+            return Pick;
+        }
+        public void Refused(string what) => Log.Add("refused " + what);
+    }
+
+    private static (PodGame G, LogPlayer P, Action Restore)? Start()
+    {
+        if (PodFightHostingTests.Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is null)
+            return null;
+        var player = new LogPlayer();
+        var g = PodFightHostingTests.FromSave("dragons", player);
+        var saved = (PodHostScreens.ItemName, PodHostScreens.ItemNameDetect, PodHostScreens.AfterCombatProgramTexts,
+            PodHostScreens.CastProgram, PodHostScreens.SpellNames);
+        PodHostScreens.AttachItems(new PodHooks(), PodProgram.Open(PodData.Dir!)!);
+        return (g, player, () => (PodHostScreens.ItemName, PodHostScreens.ItemNameDetect, PodHostScreens.AfterCombatProgramTexts,
+            PodHostScreens.CastProgram, PodHostScreens.SpellNames) = saved);
+    }
+
+    private static void Memorise(EclCharacter c, int spell)
+    {
+        for (int k = 0; k <= 0x8C; k++)
+            c[0x1E + k] = 0;
+        c[0x1E] = (byte)spell;
+    }
+
+    [PodFact]
+    public void Camp_cast_announces_picks_the_target_and_spends_the_spell()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, p, restore) = s;
+        try
+        {
+            var party = g.Memory.Party!;
+            var kit = g.Kit!;
+            // a spell on one member (target mode 2) that Core models: the first such id
+            int spell = Enumerable.Range(1, FightSpells.PodLastId).First(id => kit.Spells[id].Target == 2 && FightSpells.PodModelled(id));
+            party.CurrentIndex = 0;
+            var caster = party.Current!;
+            caster[0x1EE] = 1;
+            Memorise(caster, spell);
+            g.Memory.PodGlobals[0x11] = 3;
+            var outcome = PodHostScreens.CampCastSpell(g, spell);
+            Assert.Equal(CampCast.Outcome.Cast, outcome);
+            Assert.Equal(0x80 | spell, caster[0x1E]); // spent, kept pending (tpov_00ec:186d bit 7)
+            int name = p.Log.IndexOf("print " + caster.Name);
+            Assert.True(name >= 0 && p.Log[name + 1] == "print casts"); // the announce tpov_00bb:6cf9: the name, DS:14A8
+            Assert.Contains("print " + PodHostScreens.SpellName(spell), p.Log);
+            Assert.DoesNotContain(p.Log, l => l.Contains("SPELL ", StringComparison.Ordinal));
+            Assert.Contains("pick Cast Spell on whom", p.Log); // CS:10D3 of tpov_00bb
+            Assert.DoesNotContain(p.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
+    [PodFact]
+    public void Combat_only_spell_asks_lose_it_and_yes_spends_it()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, p, restore) = s;
+        try
+        {
+            var party = g.Memory.Party!;
+            var kit = g.Kit!;
+            int spell = Enumerable.Range(1, FightSpells.PodLastId).First(id => kit.Spells[id].Target == 0);
+            party.CurrentIndex = 0;
+            var caster = party.Current!;
+            Memorise(caster, spell);
+            p.Answers.Enqueue(1); // No: kept
+            Assert.Equal(CampCast.Outcome.CombatOnly, PodHostScreens.CampCastSpell(g, spell));
+            Assert.Equal(spell, caster[0x1E]);
+            p.Answers.Enqueue(0); // Yes: forgotten (pending)
+            PodHostScreens.CampCastSpell(g, spell);
+            Assert.Equal(0x80 | spell, caster[0x1E]);
+            Assert.Contains("print Can't be cast here...", p.Log); // DS:1404
+            Assert.Contains(p.Log, l => l.StartsWith("menu Lose it? |", StringComparison.Ordinal)); // DS:13DB
+            Assert.DoesNotContain("print casts", p.Log); // no announce
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
+    [PodFact]
+    public void Spell_names_are_the_programs()
+    {
+        if (Start() is not { } s)
+            return;
+        var (_, _, restore) = s;
+        try
+        {
+            Assert.Equal("Bless", PodHostScreens.SpellName(1)); // DS:53CD + 0x23
+            Assert.Equal("has no spells memorized", PodHostScreens.MagicText(PodCampSpells.CastNoneText)); // CS:04DA of tpov_006b
+            Assert.Equal("You can not scribe that spell.", PodHostScreens.MagicText(PodCampSpells.ScribeLevelText));
+            Assert.Equal("<No Spell Effects>", PodHostScreens.MagicText(PodCampSpells.DisplayNoneText));
+            var rows = new List<CampSpellRow> { new(1, false, null, null) { Count = 2 } };
+            var p = new LogPlayer();
+            var calls = new PodHostScreens.SpellMenuCalls(p, rows);
+            byte redraw = 0;
+            short index = 0;
+            int picked = 0;
+            calls.List("", "Cast", 1, 1, 0x26, 0x16, true, 0, ref redraw, ref index, ref picked);
+            Assert.Contains(p.Log, l => l.Contains("|Bless (2)/EXIT", StringComparison.Ordinal));
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
+    [PodFact]
+    public void Who_makes_the_picked_member_current()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, p, restore) = s;
+        try
+        {
+            g.Memory.Party!.CurrentIndex = 0;
+            p.Pick = 2;
+            new PodGameHost(g).Who("Who?"); // tpov_0040:1bb5: tpov_00ec:3497(prompt, 0, 0, var DS:9CEE)
+            Assert.Equal(2, g.Memory.Party.CurrentIndex);
+            p.Pick = null;
+            new PodGameHost(g).Who("Who?");
+            Assert.Equal(2, g.Memory.Party.CurrentIndex); // nobody: kept
+        }
+        finally
+        {
+            restore();
+        }
+    }
+}

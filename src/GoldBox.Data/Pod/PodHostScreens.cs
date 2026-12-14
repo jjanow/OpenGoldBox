@@ -42,6 +42,22 @@ public static partial class PodHostScreens
         return offered[Math.Clamp(i, 0, offered.Count - 1)];
     }
 
+    /// <summary>A word line whose extended keys go to the member keys <c>tpov_00aa:2f7b</c>
+    /// (<see cref="IPodPlayer.MemberKeyMenu"/>): (word code, false), or (scan code / click, true).</summary>
+    private static (int Code, bool Extended) MemberPick(IPodPlayer p, string[] words, IReadOnlyList<int> offered, string? prompt = null)
+    {
+        var items = offered.Select(c => c < words.Length ? words[c] : c.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        var (a, ext) = p.MemberKeyMenu(prompt, items);
+        return ext ? (a, true) : (offered[Math.Clamp(a, 0, offered.Count - 1)], false);
+    }
+
+    /// <summary>PoD <c>tpov_00aa:2f7b</c>(key) on the game's party (<see cref="Core.Explore.PodMemberKeys.ApplyCode"/>).</summary>
+    private static void MemberKey(PodGame g, int code)
+    {
+        if (g.Memory.Party is { } party)
+            Core.Explore.PodMemberKeys.ApplyCode(party, code);
+    }
+
     private static readonly int[] AllAlter = [0, 1, 2, 3, 4, 5], AllDifficulty = [0, 1, 2, 3, 4, 5];
 
     // ---- Camp ------------------------------------------------------------------------------------------------------
@@ -83,14 +99,16 @@ public static partial class PodHostScreens
             OnMagic = () => Magic(g, rest, ui),
             Readable = PodScrolls.Readable,
             OnRest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable }.RestForPreparation(rest, ui),
-            OnAlter = () => PodAlterMenu.Run(m, () => (Pick(p, alterWords, AllAlter), false),
+            OnAlter = () => PodAlterMenu.Run(m, () => MemberPick(p, alterWords, AllAlter),
                 order: () => Order(g), drop: () => p.Refused("DROP"),
                 speed: () => PodGameSpeed.Run(m, offered => (Pick(p, speedWords, offered), false)),
                 third: () => { if (m.Party?.Current is { } who) IconEditor(g, who); }, // Icon: PoD tpov_0075:3d36 (lane W3)
-                difficulty: () => PodDifficulty.Run(m, () => (Pick(p, difficultyWords, AllDifficulty), false))),
+                difficulty: () => PodDifficulty.Run(m, () => MemberPick(p, difficultyWords, AllDifficulty), c => MemberKey(g, c)),
+                hotKey: c => MemberKey(g, c)),
             OnFix = () => NewFix(g, rest).Run(ui),
+            OnHotKey = c => MemberKey(g, c), // tpov_00aa:2f7b
         };
-        bool ended = menu.Run(offered => (Pick(p, campWords, offered), false));
+        bool ended = menu.Run(offered => MemberPick(p, campWords, offered));
         p.ClearText();
         return ended;
     }
@@ -113,11 +131,16 @@ public static partial class PodHostScreens
             RemoveEffect = g.ExpireEffect,
             Readable = PodScrolls.Readable,          // tpov_00bb:6c36 (lane G2)
             SpendScroll = (c, item, spell) => PodScrolls.Spend(c, item, spell), // tpov_00bb:6c6b (lane G2)
-            ChooseRestTime = menu => menu.Run(() =>
+            // tpov_00b2:05f1: DS:AAE5 := 1 once; each round the rest-time line :04fd(highlight) in the text window's first
+            // row (0x11), then the menu tpov_0108:1009 with the seven words alone on the bottom row (no prompt: before,
+            // the line was the prompt and the words ran past column 40, s185 lane J); its extended keys reach Press
+            // (Up = Add, Down = Subtract, Escape = Exit)
+            ChooseRestTime = menu =>
             {
                 var words = Text(g, "Msg.RestMenu", "Rest Days Hours Mins Add Subtract Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                return (p.Menu(RestTimeLine(g), words, false), false);
-            }),
+                p.SetMenuLit(1);
+                return menu.Run(() => p.KeyMenu(null, words), highlight => ShowRestTimeLine(g, highlight));
+            },
         };
     }
 
@@ -134,6 +157,21 @@ public static partial class PodHostScreens
         Current = () => g.Memory.Party?.Current,
         Said = (c, what) => g.Player.Print($"{c.Name} {what}", false),
     };
+
+    /// <summary>PoD <c>tpov_00b2:04fd</c>(highlight) on the player: the text window cleared, then the line's pieces in
+    /// their colours (10, the highlighted word 15) from the window's first row (0x11), each at its column.</summary>
+    public static void ShowRestTimeLine(PodGame g, int highlight)
+    {
+        int col = 1;
+        bool first = true;
+        foreach (var d in PodRestTimeLine.Line(g.Camp.RestTime, highlight).OrderBy(d => d.X))
+        {
+            var text = d.Text ?? (d.Id == PodRestTimeLine.LabelText ? Text(g, "Msg.RestTime", "Rest Time:").Trim() : ":");
+            g.Player.PrintIn(new string(' ', Math.Max(0, d.X - col)) + text, first, (byte)d.Colour);
+            col = d.X + text.Length;
+            first = false;
+        }
+    }
 
     /// <summary>The rest-time line (lane G2's <see cref="PodRestTimeLine.Line"/>, PoD <c>tpov_00b2:04fd</c>) as text: the
     /// label <c>Msg.RestTime</c>, the separators ":"; the colours (the highlighted word 15) are the drawing's.</summary>

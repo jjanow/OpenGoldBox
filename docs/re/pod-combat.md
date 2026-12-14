@@ -248,7 +248,7 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   it flees (`tpov_00e2:149c`, status 3), else destroyed (off the map, status 8, out of play), left / count as Curse's;
   **roll below |v|: the limit − 1 and the search goes on** (Curse stops); nothing affected → the line; teams counted,
   DS:AEDB = the end of actions. Wired to the menu's Turn (`tpov_005f:0b14`) and the AI (`tpov_0062:02b4` / `:02c7`,
-  `PodKitAiCalls.HealTarget` / `Heal`); the table comes from the program's DS (the rules files lack it: open).
+  `PodKitAiCalls.HealTarget` / `Heal`); the table comes from the program's DS or, in a kit built from a module, `rules/turnUndead.json` (s185).
 - Move `tpov_005f:11d4`(creature, var done) (read, no oracle `[?]`): SotSB's `tpov_0089:1194` loop (until Return,
   Escape or done; Escape `:111a` undoes, below), with PoD's square scan, the flee question and `:0daa`, the cost DS:3EBA + 4 ×
   terrain × 3 (diagonal) or × 2 (0xFF stays 0xFF), above the movement → the message; else the free attacks `:0979`,
@@ -281,11 +281,25 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
     DS:B011 − 1, initiative 0x14, `:16bd` on every creature of DS:9CF2, `tpov_0108:167d`, root:76ac(200), done; Alt-X
     `tpov_00a1:3d7e`: true → `tpov_0135:141f`(c, 3, 0), done; false → the line CS:09B2; Alt-R nothing.
   - Not done: `tpov_0135:141f`(c, 2, 1), DS:AEEF = 1, `tpov_00ec:0c95`(c), the menu again.
-  - DS:C592 is LOADMON's count of records with byte 0x13A (`EclVm.PodC592`); in play the menu reads the AI's copy
-    `PodAi.HealLimit`, which nothing sets yet (wiring open: Turn is not offered in live fights).
+  - DS:C592 is LOADMON's count of records with byte 0x13A (`EclVm.PodC592`). Its only writers (a byte scan of
+    GAME.OVR for the operand; Ghidra's xrefs miss LOADMON, whose code is not analysed): LOADMON's `inc byte [C592]`
+    (OVR 0x6C2) and CLRMON `tpov_00ec:3e0e`'s `mov byte [C592], 0`; no root code touches it, the terrain fighters
+    `tpov_0055:1740` do not count. Readers: the menu (`:0de4` at `:0eb7`, `:09c4` at `:0b08`) and the AI's heal step
+    `tpov_0062:024f`. The host copies the VM's count into `Fight.PodC592` (s185), which both read: Turn is offered
+    against loaded undead (byte 0x13A, undead by analogy `[?]`).
+  - The Client (s185): Alt-D, the digit '5' (DS:5364 with the keypad flag, `FightMenu.PodMenuRead`), the pad's
+    right-stick press and MANUAL (mouse) give the extended 0x20; plain space is read again (nothing). The words are
+    DS:2F8C's (`PodCombat.Menu` in the text catalogue) in the menu routine's two rows (`tpov_0108:025a`): the offered
+    words up to Quick (the '@') on row 23, the rest on row 24, whole, from column 0, the lit word ink 0 on 15, capitals
+    15, the rest 10; Up / Down ('2' / '8') take the lit word to the other row (`tpov_0108:0d75`). The pad / mouse Alt
+    keys (ours) sit in the panel from row 17. Xvfb (save `dragons`, Dominic's turn) vs DOSBox-X `dragons_fight`: the
+    80 cells of rows 23 and 24 equal (blank / inverse / white / green per cell; glyph pixels differ: the Client's font).
 - Speed `:15d0`: until Exit, the speed line (text at DS:29F3 with the number, `tpov_00ec:142f`(global byte 0x11)) with Faster (offered when
-  > 0) −1, Slower (< 9) +1, Exit (DS:2F11; `tpov_0108:1009`("", words, 0, 0)). The extended flag is not read: an
-  extended answer 0 / 1 / 2 counts as that word `[?]` (whether the routine gives one here).
+  > 0) −1, Slower (< 9) +1, Exit (DS:2F11; `tpov_0108:1009`("", words, 0, 0)). The extended flag DS:AAE6 is not read: AL alone is
+  compared with 2 (`:15db`, the loop), 0 (`:169c`) and 1 (`:16aa`). The routine does return extended answers here
+  (keypad flag 0: an extended key's scan code, Escape 0x1B): Escape and the cursor keys are no word and the menu is
+  read again (the Client offers no Escape there). Only a BIOS key 0 with scan code 0..2 (Ctrl-Break's 0x0000) would
+  count as Faster / Slower / Exit; whether the key read root:6887 passes one is not read `[?]`.
 - Make quick `:16bd`(creature): +0x1F0 = 1; a target (combat +9) on the creature's own side (+0x1EF) is forgotten.
   PoR's 0xAA32 with PoD's offsets (`FightMenu.MakeQuick`).
 - Undo `:111a` (nested in the Move, reads its frame): combat +5 = the movement at the Move's start, the icon off
@@ -369,7 +383,14 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   `tpov_0065:1c1e` loads COMSPR i into icon slot i + 0x0D (i = 0..0x15; the only other load of slot 0x1C is the icon
   editor `tpov_0075:3d36`), so the box is COMSPR 15 (24 × 24, colours 64..95: white top and left, black right and
   bottom, grey fill), see-through 8. The Client's `PodCombatDrawer` draws it at `CombatView.Cursor` (the shared
-  screen's turn-start cursor; when PoD sets and clears arena +4 was not read `[?]`); the gate fight's frame now equals
+  screen's turn-start cursor). Arena +4 (s185, the program scanned for `les di,[A6E0]` + a store to +4): the panel
+  `tpov_0135:141f`(creature, margin, cursor) sets it to its cursor argument, +5 to the creature's slot size, steps the
+  view (`:0a4d`(8, margin, y, x), which draws the box while +4 is set), then sets +4 = 0 and +5 = 1: the box stays on
+  the screen as pixels until the cell is redrawn. Its callers: the turn menu `tpov_005f:09c4` (creature, 2, 1) (the
+  Gods word (creature, 3, 0)), the AI's (creature, 3, 1) (`PodAimHostBase.Panel`). The aim routines `tpov_00a1:2ca5`,
+  `:2de8`, `:310d`, `:3713` set and clear it around the target cursor; one more store of 0 at image offset 0x299E2
+  (code Ghidra has not analysed). `PodMenuCalls.Panel` (the turn menu's) is still a no-op on the host, so the arena's
+  view origin does not follow the turns there `[?]` (lane E notes s185); the gate fight's frame now equals
   DOSBox-X in Dominic's cell (`PodCombatDrawerTests`).
 - **After the fight** (s184): the fight's stills load their colours into the DAC (DS:CF1E's), never into the 3D
   screen's DS:D21E; COMBAT `tpov_0040:11fd` sets DS:D91E (`:121b`), so the first redraw puts 32..179 back

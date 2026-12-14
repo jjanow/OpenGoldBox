@@ -443,6 +443,20 @@ public class PodAttackProgramTests
             _attacks++;
         }
         public override void Panel(EclCharacter c) => log.Add($"panel {I(c)}");
+        public override void GuardView(EclCharacter mover)
+        {
+            var (x, y) = ((GridGeometry)fight.Geometry).At(mover);
+            log.Add($"view {x} {y} 2 8");
+        }
+        public override void GuardAttack(EclCharacter guard, EclCharacter mover)
+        {
+            log.Add($"note {I(guard)} {I(mover)}");
+            var rec = fight.Record(guard);
+            log.Add($"attack {I(guard)} {I(mover)} 0 {rec[CombatRecord.AttackPhase]} {guard[CreatureField.Attacks]} {guard[CreatureField.Attacks + 1]}");
+            if (k.GetProperty("downs").EnumerateArray().Any(e => e.GetInt32() == _attacks))
+                mover[FightRules.InPlay] = 0;
+            _attacks++;
+        }
         public override byte Movement(EclCharacter c)
         {
             log.Add($"movement {I(c)}");
@@ -481,6 +495,42 @@ public class PodAttackProgramTests
                 var got = all[i].Record.AsSpan(0x1F4, 2).ToArray().Concat(PodCombatRecord.Raw(fight.Record(all[i]))).ToArray();
                 // +9..+0xC: the program's target pointer (put back to its old value, nil here) is not ours
                 for (int b = 2 + 9; b < 2 + 13; b++)
+                    got[b] = r[b];
+                if (!got.SequenceEqual(r))
+                    fails.Add($"case {n}: creature {i} {Convert.ToHexString(got)} != {Convert.ToHexString(r)}");
+            }
+            attacks += log.Count(s => s.StartsWith("attack"));
+        }
+        Assert.True(fails.Count == 0, $"{fails.Count} of {n}:\n" + string.Join("\n", fails.Take(10)));
+        Assert.True(attacks > 100, $"attacks {attacks}");
+    }
+
+    /// <summary>PoD <c>tpov_00a1:067f</c>, the guards after a step (<see cref="FightMoves.GuardsAttackPod"/>), on 400
+    /// cases of <c>pod_attack_oracle.py guards</c>: the calls in order and the mover's in-play byte and combat records
+    /// after (the guard byte cleared).</summary>
+    [AttackFact("attack-guards.json")]
+    public void The_guards_match_PoD_tpov_00a1_067f()
+    {
+        var fails = new List<string>();
+        int n = 0, attacks = 0;
+        foreach (var k in Cases("attack-guards.json"))
+        {
+            n++;
+            var (fight, all, log, _) = Build(k);
+            var moves = new FightMoves(new CombatMap(new CombatTables(new byte[66 * CombatTables.TerrainEntrySize],
+                new byte[64], new byte[16], new byte[16], new byte[4], new byte[8], new byte[8], new byte[60])));
+            moves.PodCalls = new MoveCalls(fight, moves, k, log, all);
+            moves.GuardsAttackPod(fight, all[0]);
+            var o = k.GetProperty("out");
+            var want = o.GetProperty("log").EnumerateArray().Select(Entry).ToList();
+            if (!want.SequenceEqual(log))
+                fails.Add($"case {n}: log [{string.Join(", ", log)}] != [{string.Join(", ", want)}]");
+            var recs = o.GetProperty("records").EnumerateArray().ToList();
+            for (int i = 0; i < all.Count; i++)
+            {
+                var r = recs[i].EnumerateArray().Select(v => (byte)v.GetInt32()).ToArray();
+                var got = new[] { all[i].Record[0x1EE] }.Concat(PodCombatRecord.Raw(fight.Record(all[i]))).ToArray();
+                for (int b = 1 + 9; b < 1 + 13; b++) // +9..+0xC: the trapped attack's target pointer
                     got[b] = r[b];
                 if (!got.SequenceEqual(r))
                     fails.Add($"case {n}: creature {i} {Convert.ToHexString(got)} != {Convert.ToHexString(r)}");

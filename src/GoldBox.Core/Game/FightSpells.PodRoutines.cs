@@ -37,8 +37,6 @@ public sealed partial class FightSpells
         [0x2E8F] = 0x2FC4, // PoD tpov_00bb:2e8f 37 = Curse tpov_00c2:2fc4
         [0x2F08] = 0x30DC, // PoD tpov_00bb:2f08 39, 106 Cure Disease = Curse tpov_00c2:30dc
         [0x2F48] = 0x30F9, // PoD tpov_00bb:2f48 40 = Curse tpov_00c2:30f9
-        [0x36EC] = 0x395C, // PoD tpov_00bb:36ec 48 = Curse tpov_00c2:395c
-        [0x3AA1] = 0x3D2E, // PoD tpov_00bb:3aa1 55 = Curse tpov_00c2:3d2e
         [0x3B7B] = 0x3F2C, // PoD tpov_00bb:3b7b 57 = Curse tpov_00c2:3f2c
         [0x3E7D] = 0x41DA, // PoD tpov_00bb:3e7d 67, 107 Neutralize Poison = Curse tpov_00c2:41da
         [0x412A] = 0x4479, // PoD tpov_00bb:412a 73 Dispel Evil = Curse tpov_00c2:4479
@@ -842,9 +840,8 @@ public sealed partial class FightSpells
     /// the first one each time): each effect record whose param (+3) is below 0xFF, x = param AND **0x1F** (Curse 0x0F)
     /// (DS:8512), the chance DS:8511 = 50 + 5 × (L − x) when L is higher, 50 − 2 × (x − L) when lower, else 50 (a byte);
     /// 1d100 at most the chance → the record goes (<c>tpov_00e2:0104</c>, its removal handler first); the walk keeps
-    /// each record's next from before (<see cref="DispelWalk"/>). Any gone → the message. In a fight the clouds around
-    /// the aim (tpov_0135; Curse's <see cref="CotabDispelClouds"/> taken, not compared `[?]`) and then
-    /// <c>tpov_00e2:237b</c>(1) `[?]`.
+    /// each record's next from before (<see cref="DispelWalk"/>). Any gone → the message. In a fight (DS:880C = 5) the
+    /// clouds around the aim (<see cref="PodDispelClouds"/>) and then <c>tpov_00e2:237b</c>(1).
     /// </summary>
     private void PodDispelMagic(int spell)
     {
@@ -868,7 +865,76 @@ public sealed partial class FightSpells
                 Event?.Invoke(t, spell, EffectEvent.SpellMagicDispelled);
         }
         if (InCombat)
-            CotabDispelClouds(lvl);
+            PodDispelClouds(lvl);
+    }
+
+    /// <summary>[Test seam] PoD Dispel Magic's cloud roll (<see cref="PodDispelCloudRoll"/>) with the program's stale
+    /// DS:8512 for a cloud above the caster (the original bug it fixes).</summary>
+    internal bool PodDispelCloudAsProgram { get; set; }
+
+    /// <summary>[Test seam] PoD <c>tpov_0135:0a4d</c>(8, 3, aim y, aim x), the view redrawn on the aim after each cloud
+    /// square Dispel Magic tested (x, y).</summary>
+    internal Action<int, int>? PodDispelRedrawSeen { get; set; }
+
+    /// <summary>[Test seam] Replaces PoD <c>tpov_00e2:237b</c>(1) (the dispelled clouds ended,
+    /// <see cref="EffectHandlers.PodEndClouds"/>, which runs when null).</summary>
+    internal Action<byte>? PodCloudsEnd { get; set; }
+
+    /// <summary>
+    /// PoD <c>tpov_00bb:3012</c>'s clouds (DS:880C = 5): DS:B16D = 0..8 walks the aim (DS:AE5B, AE5C) + direction
+    /// DS:B16D (DS:3EAC / 3EB5: north first, clockwise, the aim itself last), each square a byte add. A square whose
+    /// cell (<c>tpov_0135:060f</c>) is 0x1D (Stinking Cloud) or 0x1C (Cloudkill) walks the one cloud list DS:AE5D
+    /// (<see cref="CombatMap.PodClouds"/>) with 4 cells (0x1D) or 9 (0x1C), each cloud's cell i at its square +0x1A /
+    /// +0x1B + direction DS:53E5 + i (<see cref="CombatMap.PodCloudCells"/>, used or not, compared as signed words):
+    /// a cell on the square makes the roll <c>tpov_00bb:2f81</c>(the cloud's +0x1D) (<see cref="PodDispelCloudRoll"/>),
+    /// and a roll passed sets +0x1C = 0xFF (each further cell on the square rolls again). Then the view on the aim,
+    /// <c>tpov_0135:0a4d</c>(8, 3, aim). After the nine squares <c>tpov_00e2:237b</c>(1)
+    /// (<see cref="EffectHandlers.PodEndClouds"/>).
+    /// Unlike Curse (<see cref="CotabDispelClouds"/>) no effect is removed here and a failed cloud is tested again.
+    /// </summary>
+    private void PodDispelClouds(byte lvl)
+    {
+        if (_fight?.Geometry is not CombatMap map)
+        {
+            Diag("(b) a host without that part (play wires it): PoD Dispel Magic's cloud test needs the combat map; skipped");
+            return;
+        }
+        for (int d = 0; d <= 8; d++)
+        {
+            byte x = (byte)(Aim.X + CombatTables.DirDx[d]), y = (byte)(Aim.Y + CombatTables.DirDy[d]);
+            int kind = map.Contents(x, y).Terrain;
+            if (kind is not (CombatMap.PodStinkingCloud or CombatMap.PodCloudkill))
+                continue;
+            int cells = kind == CombatMap.PodStinkingCloud ? 4 : 9;
+            foreach (var cl in map.PodClouds.ToList())
+                for (int i = 1; i <= cells; i++)
+                {
+                    int dir = CombatMap.PodCloudCells[i];
+                    if ((sbyte)x == (sbyte)(byte)cl.X + CombatTables.DirDx[dir] &&
+                        (sbyte)y == (sbyte)(byte)cl.Y + CombatTables.DirDy[dir] && PodDispelCloudRoll(lvl, cl.PodLevel))
+                        cl.PodRounds = 0xFF;
+                }
+            PodDispelRedrawSeen?.Invoke((byte)Aim.X, (byte)Aim.Y);
+        }
+        if (PodCloudsEnd is { } end)
+            end(1);
+        else
+            Effects.PodEndClouds(1); // PoD tpov_00e2:237b(1)
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_00bb:2f81</c>(cloud level), nested in <c>:3012</c> (L its casting level): DS:8511 = 50 + 5 × (L −
+    /// level) when L is higher, 50 when equal, a byte; when the cloud is higher the program computes 50 − 2 × (DS:8512 −
+    /// L) from DS:8512, the last effect param (AND 0x1F) the target walk tested (or older), not the cloud's level: an
+    /// original bug, fixed (the cloud's level, as Curse's <c>tpov_00c2:3126</c>; <see cref="PodDispelCloudAsProgram"/>
+    /// keeps the program's read; docs/re/original-bugs.md). Then 1d100 (<c>tpov_00e2:1374</c>) at most DS:8511.
+    /// </summary>
+    private bool PodDispelCloudRoll(byte lvl, byte level)
+    {
+        byte chance = level < lvl ? (byte)((lvl - level) * 5 + 0x32)
+            : lvl < level ? (byte)(0x32 - ((PodDispelCloudAsProgram ? Ds4845 : level) - lvl) * 2) : (byte)0x32;
+        Globals.Ds4844 = chance;
+        return Dice(1, 100) <= chance;
     }
 
     /// <summary>

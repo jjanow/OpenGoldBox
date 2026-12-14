@@ -16,7 +16,8 @@ namespace GoldBox.Core.Explore;
 /// <c>tpov_0068:0153</c> changes it).</item>
 /// <item><c>tpov_00ff:00f6</c>: the unit's empty initialisation.</item>
 /// </list>
-/// The coordinates are bytes + 1 pushed as words (255 → cell 256, off the screen: the put draws nothing there here).
+/// The coordinates are bytes + 1 pushed as words; the grab and put are <see cref="PodScreenBuffer"/>'s (16-bit VGA
+/// offsets: cell 256 wraps into the screen as the program's does).
 /// Confirmed under emulation (<c>tools/scripts/pod_startup_oracle.py</c> "marker" / "unmark": the calls and their
 /// arguments; <c>PodStartOracleTests</c>).
 /// </summary>
@@ -43,31 +44,17 @@ public sealed class PodOverlandMarker
     public void Draw(IndexedFrame screen, EclMemory m, ReadOnlySpan<byte> marker, byte transparent = Transparent)
     {
         var (c, r) = CellOf(m);
-        int x0 = c * Cell, y0 = r * Cell;
+        PodScreenBuffer.Grab(screen.Pixels, c, r, _under, Cell, 1); // root:28f4
         Span<byte> composed = stackalloc byte[Cell * Cell];
         for (int i = 0; i < Cell * Cell; i++)
-        {
-            int x = x0 + i % Cell, y = y0 + i / Cell;
-            _under[i] = x < screen.Width && y < screen.Height ? screen.Pixels[y * screen.Width + x] : (byte)0; // root:28f4
-            composed[i] = i < marker.Length && marker[i] != transparent ? marker[i] : _under[i];             // root:23f4 × 2
-        }
-        Put(screen, x0, y0, composed); // root:2b1b
+            composed[i] = i < marker.Length && marker[i] != transparent ? marker[i] : _under[i]; // root:23f4 × 2
+        PodScreenBuffer.Put(screen.Pixels, c, r, composed, Cell, 1); // root:2b1b
     }
 
     /// <summary><c>tpov_00ff:00cc</c> (PoD): the saved cell put back at the party's (current) square.</summary>
     public void Erase(IndexedFrame screen, EclMemory m)
     {
         var (c, r) = CellOf(m);
-        Put(screen, c * Cell, r * Cell, _under);
-    }
-
-    private static void Put(IndexedFrame screen, int x0, int y0, ReadOnlySpan<byte> cell)
-    {
-        for (int i = 0; i < Cell * Cell; i++)
-        {
-            int x = x0 + i % Cell, y = y0 + i / Cell;
-            if (x < screen.Width && y < screen.Height)
-                screen.Pixels[y * screen.Width + x] = cell[i];
-        }
+        PodScreenBuffer.Put(screen.Pixels, c, r, _under, Cell, 1); // root:2b1b
     }
 }

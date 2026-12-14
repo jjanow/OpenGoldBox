@@ -85,7 +85,8 @@ public sealed class PodSpellFightTests
     {
         int sp = k.GetProperty("spell").GetInt32();
         bool handler = k.GetProperty("kind").GetString() == "handler";
-        if (!handler && !FightSpells.PodModelled(sp))
+        bool ending = k.GetProperty("kind").GetString() == "clouds"; // PoD tpov_00e2:237b itself (s185)
+        if (!handler && !ending && !FightSpells.PodModelled(sp))
             return null;
         var all = k.GetProperty("creatures").EnumerateArray().Select(Load).ToList();
         var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
@@ -94,7 +95,9 @@ public sealed class PodSpellFightTests
         int cur = k.GetProperty("current").GetInt32();
         // the bolt (51, 60) aimed at the caster's own square: the program compares an unset stack byte as the slot on its
         // first line (a second hit there); the cone (92) walks its path bytes from the stack: machine artifacts, rule (b)
-        if (sp is 51 or 60 or 92 && k.GetProperty("aim")[0].GetInt32() == k.GetProperty("squares")[cur][0].GetInt32() &&
+        // (the thrown lightning 0x5B, tpov_00bb:6728, runs the same bolt)
+        if ((sp is 51 or 60 or 92 || handler && k.GetProperty("id").GetInt32() == 0x5B) &&
+            k.GetProperty("aim")[0].GetInt32() == k.GetProperty("squares")[cur][0].GetInt32() &&
             k.GetProperty("aim")[1].GetInt32() == k.GetProperty("squares")[cur][1].GetInt32())
             return null;
         var fx = new EffectHandlers(rng.Next) { Cotab = true, Sotsb = true, PodRolls = true, CurrentCharacter = () => all[cur] };
@@ -124,6 +127,34 @@ public sealed class PodSpellFightTests
         }
         map.SlotCount = all.Count;
         map.Rebuild();
+        // Dispel Magic's clouds (s185 lane B): the cloud list DS:AE5D and DS:8512 as the case set them
+        bool dispel = sp is 41 or 46;
+        if (k.TryGetProperty("clouds", out var cloudsIn))
+            foreach (var cl in cloudsIn.EnumerateArray())
+            {
+                var node = new CotabCloud
+                {
+                    Caster = all[cl.GetProperty("caster").GetInt32()], X = (byte)cl.GetProperty("x").GetInt32(),
+                    Y = (byte)cl.GetProperty("y").GetInt32(), PodRounds = (byte)cl.GetProperty("rounds").GetInt32(),
+                    PodLevel = (byte)cl.GetProperty("level").GetInt32(), PodTerrain = (byte)cl.GetProperty("kind").GetInt32(),
+                };
+                for (int i = 1; i <= 9; i++)
+                {
+                    node.Under[i] = (byte)cl.GetProperty("under")[i - 1].GetInt32();
+                    node.Used[i] = cl.GetProperty("used")[i - 1].GetInt32() != 0;
+                }
+                map.PodClouds.Add(node);
+            }
+        spells.Globals.Ds4844 = 0; // DS:8511 as the oracle's machine starts it
+        if (k.TryGetProperty("bodies", out var bodiesIn))
+            foreach (var b in bodiesIn.EnumerateArray())
+                map.Bodies.Add(b[0].GetInt32() < 0 ? null
+                    : new CombatMap.Body(all[b[0].GetInt32()], (byte)b[1].GetInt32(), (byte)b[2].GetInt32(), (byte)b[3].GetInt32()));
+        if (k.TryGetProperty("d8512", out var d8512))
+            spells.Ds4845 = (byte)d8512.GetInt32();
+        spells.PodDispelCloudAsProgram = true; // the roll's stale DS:8512 as the program's (an original bug, fixed)
+        spells.PodDispelRedrawSeen = (x, y) => log.Add($"0135:0a4d 8 3 {y} {x}");
+        spells.PodCloudsEnd = flag => log.Add($"e2:237b {flag}");
         var fight = new Fight(memory, new EncounterState(), new BaseItemTable(new byte[16 * 256]), rng.Next,
             new EndActionsController(), map, fx) { Program = FightProgram.Cotab, Sotsb = true, Pod = true };
         fight.Spells = spells;
@@ -163,7 +194,12 @@ public sealed class PodSpellFightTests
         var arenaBefore = (byte[])map.Arena.Bytes.Clone();
         try
         {
-            if (handler)
+            if (ending)
+            {
+                fx.Event += (_, e) => log.Add(e == EffectEvent.AirClears ? "ec:1aac The air clears a little..." : $"event {e}");
+                fx.PodEndClouds((byte)k.GetProperty("flag").GetInt32());
+            }
+            else if (handler)
             {
                 byte id = (byte)k.GetProperty("id").GetInt32();
                 fx.CallHandler(id, all[cur], EffectHandlers.FindEffect(all[cur], id), false);
@@ -206,11 +242,22 @@ public sealed class PodSpellFightTests
         if (!wantArena.SequenceEqual(changed))
             diffs.Add($"arena {string.Join(" ", changed)} vs {string.Join(" ", wantArena)}");
         var wantCalls = res.GetProperty("log").EnumerateArray().Select(x => x.GetString()!)
-            .Where(x => x.StartsWith("e2:") || x.StartsWith("leave") || x.StartsWith("hit ") || x.StartsWith("pick ")).ToList();
+            .Where(x => x.StartsWith("e2:") || x.StartsWith("leave") || x.StartsWith("hit ") || x.StartsWith("pick ") || x.StartsWith("ec:1aac ") ||
+                        (dispel && x.StartsWith("0135:0a4d "))).ToList();
         if (!log.SequenceEqual(wantCalls))
             diffs.Add($"calls [{string.Join(",", log)}] vs [{string.Join(",", wantCalls)}]");
         if (diffs.Count > 0)
             diffs.Add($"[T {string.Join(",", spells.Targets.Select(t => all.IndexOf(t!)))} A7D6 {spells.PodState.DamageDice} word {fx.PodDamageWord} D {string.Join(";", fx.Diagnostics.Concat(spells.Diagnostics).Take(3))}]");
+        if (res.TryGetProperty("clouds", out var cloudsOut) && cloudsIn.ValueKind == JsonValueKind.Array)
+        {
+            // each node's rounds +0x1C after (the oracle lists the node's bytes +7.. after its caster)
+            string have = string.Join(" ", map.PodClouds.Select(c => c.PodRounds));
+            string want = string.Join(" ", cloudsOut.EnumerateArray().Select(c => c[0x1C - 7 + 1].GetInt32()));
+            if (have != want)
+                diffs.Add($"clouds +0x1C {have} vs {want}");
+        }
+        if (dispel && res.TryGetProperty("d8511", out var d8511) && spells.Globals.Ds4844 != d8511.GetInt32())
+            diffs.Add($"DS:8511 {spells.Globals.Ds4844} vs {d8511.GetInt32()}");
         if (rng.Seed != res.GetProperty("seedAfter").GetUInt32())
             diffs.Add($"seed D[{string.Join(";", fx.Diagnostics.Concat(spells.Diagnostics).Take(3))}]");
         return diffs;
@@ -220,10 +267,15 @@ public sealed class PodSpellFightTests
     [OracleFact]
     public void Routines_in_a_fight_match_the_program() => Check("fight", PinnedInFight);
 
+    /// <summary>PoD <c>tpov_00e2:237b</c>(flag) (<see cref="EffectHandlers.PodEndClouds"/>, with <c>:22b0</c>) on cloud
+    /// and body lists against the program: the arena cells, the clouds left with their rounds, the line.</summary>
+    [OracleFact]
+    public void Clouds_ending_matches_the_program() => Check("clouds", "41,46"); // grouped by the spell their cases were made from
+
     /// <summary>PoD: the effect handlers in the spell unit (DS:A7E6 + 4·id: tpov_00bb:6874 for 0x53, 0x54, 0x55, 0x60,
     /// :652d for 0x5A, :6728 for 0x5B, :6b64 for 0x7C) called in a fight through tpov_00e2:00bd against the program, the
     /// pick answered from the case.</summary>
-    [OracleFact(Skip = "WIP (lane E3): 0x7C equal; 0x53-0x55, 0x60, 0x5A count rule and 0x5B damage differ, see LANE-NOTES.md")]
+    [OracleFact]
     public void Spell_unit_handlers_in_a_fight_match_the_program() => Check("handler", PinnedHandlers);
 
     private static void Check(string kind, string pinned)

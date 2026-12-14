@@ -290,7 +290,8 @@ public sealed record ThiefDex
 /// <summary>
 /// <c>rules/turnUndead.json</c> (DS:0447 in v1.3, docs/re/combat-menu.md "Turn undead"): signed bytes at base + 10 × row +
 /// column, rows 1..10 (creature byte 0x76), columns 1..10 (from the cleric's level). v &gt; 0 turns on a roll of at least
-/// v, v ≤ 0 destroys on a roll of at least |v|.
+/// v, v ≤ 0 destroys on a roll of at least |v|. The shape is the profile's (<see cref="Por.PorRulesProfile.TurnUndeadStride"/>
+/// …): PoD's DS:09FB is 11 × row + level, rows 1..13, levels 0..10 (docs/re/pod-program-tables.md).
 /// </summary>
 public sealed record TurnUndeadDocument : IRulesDocument
 {

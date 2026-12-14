@@ -36,7 +36,7 @@ public class PodProgramTests
     public void The_decoded_tables_hold_the_programs_values()
     {
         var set = PodProgramImport.Decode(Program());
-        Assert.Equal(6, set.Present().Count()); // + the combat map (PoD tpov_0065, PodFightKitTests)
+        Assert.Equal(7, set.Present().Count()); // + the combat map (PoD tpov_0065, PodFightKitTests), the turn-undead table (s185)
         // the AI's step patterns: SotSB's bytes (row 1: 8, 7, 6, 1, 2)
         Assert.Equal([8, 7, 6, 1, 2], set.AiSteps!.Rows[0].Attempts);
         // spell 1 (Bless): cleric, level 1; spell 126: magic-user level 9
@@ -102,9 +102,10 @@ public class PodProgramTests
         {
             var r = PodProgramImport.Import(PodData.Dir!, dir);
             Assert.DoesNotContain(r.Notes, n => n.Contains("rebuild", StringComparison.Ordinal));
-            Assert.Equal(6, r.RulesTables); // + rules/combatMap.json (PoD tpov_0065)
+            Assert.Equal(7, r.RulesTables); // + rules/combatMap.json (PoD tpov_0065), rules/turnUndead.json (tpov_00a1:11ef)
             foreach (var rel in new[] { TextDocument.RelativePath, SpellsDocument.RelativePath, ExperienceDocument.RelativePath,
-                         LevelStatsDocument.RelativePath, CreationDocument.RelativePath, CombatMapDocument.RelativePath, PodSoundDocument.RelativePath })
+                         LevelStatsDocument.RelativePath, CreationDocument.RelativePath, CombatMapDocument.RelativePath, TurnUndeadDocument.RelativePath,
+                         PodSoundDocument.RelativePath })
                 Assert.True(File.Exists(Path.Combine(dir, rel)), rel);
             var sound = ModuleJson.Read<PodSoundDocument>(Path.Combine(dir, PodSoundDocument.RelativePath));
             Assert.Equal(8, sound.Songs.Count);

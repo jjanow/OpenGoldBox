@@ -210,6 +210,7 @@ SotsbMenuHooks? sotsbMenu = null; // SotSB's start menu hooks (its title time-ou
 // the same switch (the Amiga program's load and save delete no roster file, s170).
 bool SotsbAmigaKeys() => sotsbMenu?.AmigaKeys() ?? AmigaView.On;
 PorViewArt? menuContent = null;
+GoldBox.Core.Explore.TextFont? podTextFont = null; // PoD's 8X8D0 font once a PoD game runs (PodScreenFor)
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
 GoldBox.Core.Game.BaseItemTable? menuItems = null;
@@ -867,7 +868,7 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
     UpdateScreen = (font, host) => UpdateScreenFor(font, host),
     Scaling = v => { if (windowRef is not null) windowRef.Scaling = v; },
     ShrinkToFit = v => { if (windowRef is not null) windowRef.ShrinkToFit = v; },
-    Font = v => ReadableFontFor(menuContent?.Font, v),
+    Font = v => { ReadableFontFor(menuContent?.Font, v); ReadableFontFor(podTextFont, v); },
     Journal = v => { if (player is not null) player.Journal.Recording = v; },
     Debug = debug.Apply,
     Pads = () => windowRef?.Pads ?? [],
@@ -1074,6 +1075,11 @@ static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
 IScreen PodScreenFor(PodClient p, IScreenHost host)
 {
     var podPlayer = new PodClientPlayer(runner, p.Content.ModuleTexts());
+    // PoD's own font (8X8D0 block 201, the module's copy) for the explore and fight screens' text, as Curse and SotSB
+    // draw with their game's font; QoL FONT puts the readable glyphs on it. Without it the menu font stands in.
+    podTextFont = p.Content.ArtData(GoldBox.Data.Pod.PodFont.Container, GoldBox.Data.Pod.PodFont.Block) is { Length: > 0 } glyphs
+        && glyphs.Length % 8 == 0 ? new GoldBox.Core.Explore.TextFont(glyphs) : null;
+    ReadableFontFor(podTextFont, settings.ReadableFont);
     if ((options.GameDirectory ?? gameDir) is { } podDir && GoldBox.Data.Pod.PodArtFiles.Open(podDir, "8X8D0")?.Block(201) is { } podFont)
         podPlayer.UseText(podFont); // lane B2's PodText for the text window (the game folder's font)
     audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
@@ -1083,8 +1089,9 @@ IScreen PodScreenFor(PodClient p, IScreenHost host)
     // No --save: a new game through the intro, title and start menu (PodGameFlow; Load Saved Game reads slot A).
     var podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, options.Save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
     podPlayer.TextColour = () => podGame.Memory.PodGlobals[0x38];
+    podPlayer.Party = () => podGame.Memory.Party; // the member pick (PickMember)
     Console.Error.WriteLine($"PoD: save {save}, party {podGame.Memory.Party?.Members.Count ?? 0}");
-    return new PodExploreScreen(p, podGame, podPlayer, runner, host, MainMenuScreen.Font, ClientSettings.SavesFolder,
+    return new PodExploreScreen(p, podGame, podPlayer, runner, host, podTextFont ?? MainMenuScreen.Font, ClientSettings.SavesFolder,
         ClientOptions.SlotOf(save))
     {
         // the GBC party tools on PoD's routines (docs/party-tools.md section 6c); RESTORE RACES lasts the session

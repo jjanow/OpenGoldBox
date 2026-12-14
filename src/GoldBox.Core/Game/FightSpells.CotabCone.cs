@@ -115,7 +115,8 @@ public sealed partial class FightSpells
         }
         var (cxp, cyp) = origin ?? map.Position(cur);
         sbyte cx = (sbyte)cxp, cy = (sbyte)cyp, ax = (sbyte)Aim.X, ay = (sbyte)Aim.Y;
-        // 1. the path
+        // 1. the path (each line's set-up: Curse tpov_00c2:1676, PoD tpov_00bb:15dd, the same code: the four bytes
+        // sign-extended into the line record and its start, Curse tpov_011c:01a5 / PoD tpov_0130:01a0)
         var line = new CotabLine(cx, cy, ax, ay);
         var path = new List<byte>();
         while (line.Step())
@@ -148,7 +149,7 @@ public sealed partial class FightSpells
         var listed = new List<int>();
         byte lastDir = 0;
         bool found = false, sticky = false;
-        line = new CotabLine(cx, cy, ax, ay);
+        line = new CotabLine(cx, cy, ax, ay); // the set-up Curse tpov_00c2:1676 / PoD tpov_00bb:15dd
         byte mainDir = 0;
         while (line.Step())
         {
@@ -213,6 +214,7 @@ public sealed partial class FightSpells
         }
         return true;
 
+        // Curse tpov_00c2:16b7, PoD tpov_00bb:161e (the same code): a square clamped to x 0..49, y 0..24, signed
         static void Clamp(ref sbyte x, ref sbyte y)
         {
             if (x > 0x31)
@@ -279,8 +281,9 @@ public sealed partial class FightSpells
     /// <summary><c>tpov_0121:0505</c>: the slot on a cell of the grid DS:6871; 0 off the arena (x 0..49, y 0..24).</summary>
     private static int SlotAt(CombatMap map, int x, int y) => x is >= 0 and <= 0x31 && y is >= 0 and <= 0x18 ? map.SlotAt(x, y) : 0;
 
-    /// <summary><c>tpov_00c2:1702</c>: a line from the caster to (<paramref name="ex"/>, <paramref name="ey"/>); each
-    /// cell's slot is listed once.</summary>
+    /// <summary><c>tpov_00c2:1702</c> (PoD <c>tpov_00bb:1669</c>, the same code with PoD's cell read
+    /// <c>tpov_0135:060f</c>): a line from the caster to (<paramref name="ex"/>, <paramref name="ey"/>); each cell's
+    /// slot is listed once (the list's first entry equal to it, or its first empty entry, takes it).</summary>
     private static void Side(CombatMap map, List<int> listed, int cx, int cy, int ex, int ey)
     {
         var line = new CotabLine(cx, cy, ex, ey);

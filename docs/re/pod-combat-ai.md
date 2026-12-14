@@ -304,7 +304,7 @@ Combat record raw bytes read: +0 spell begun, +1 cast allowed, +3 initiative, +5
 +0x1E + k memorised spells (k 1..0x8C), +0xAE class byte, +0xB2 max HP, +0x147 NPC byte, +0x167 alignment, +0x16A /
 +0x16C / +0x16E natural dice, sides, bonus, +0x17B class mask, +0x1A7 items, +0x1AB / +0x1AF / +0x1D7 / +0x1DB readied
 weapon, off hand, arrows, bolts, +0x1DF hands used, +0x1ED status, +0x1EE in play, +0x1EF side, +0x1F0 under the AI,
-+0x1FC HP. Cells: DS:AEDA quick magic, DS:A7E1 morale, DS:AED9 enemy HP %, DS:C592 heal limit `[?]`, DS:A9F5 party
++0x1FC HP. Cells: DS:AEDA quick magic, DS:A7E1 morale, DS:AED9 enemy HP %, DS:C592 heal limit (LOADMON's count of byte-0x13A records, `Fight.PodC592`), DS:A9F5 party
 facing, DS:7FFA / 7FFB / 7FFC last step, blocks, cleared byte, DS:AEEE attacking, DS:AEF0 the step's "seen" byte, the
 step rows DS:08E8.
 

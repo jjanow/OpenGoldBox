@@ -71,6 +71,16 @@ whose value AND 0x7F is the spell := 0, the charges +0x2F − 1, below 100 the i
 Confirmed: 220 list cases (modes 2, 3, 6, 7: nodes, ids, the rows' items, the items' +0x35; mode 2 with a nil DS:AB3A
 reads low memory, rule (b), not compared) and 120 spends.
 
+**The menu `:0123`(action, var index)** (`PodSpellMenu.Run`; called by the spell list `tpov_00aa:30f3` after the rows):
+the prompt DS:27DE "Choose Spell:", bottom row 0x16, last word 0, `tpov_0108:00cb`(0), the redraw flag 0, DS:AAE5 = 1;
+the words by action: 1 "Cast", 2 "Memorize" (bottom 0x0F, redraw := DS:AE88), 3 "Scribe", 4 "Learn", 5 "Keep" with
+the prompt DS:2978 "spells OK? "; any other action no prompt, no words, last word 0xFF. Exit unless action 4. An index
+below 0 sets the redraw flag and becomes 0; actions 1 and 4 set it too. The list `tpov_0108:1d45`(prompt, words, 1, 5,
+0x26, bottom, DS:832E, exit, last, var redraw, var index, var picked) until it answers 0 or 0x1B; k = the rows not
+headings (+0x29 = 0) before the picked node (a byte; none picked: all of them); answer 0 → DS:83BF + k, else 0; action 3
+sets DS:AB3A := DS:844C + 4k whatever the answer; the list released (`tpov_0108:2363`). Confirmed: 400 cases (every
+action, the list window's answers scripted; `pod_spell_menu_oracle.py`, s185).
+
 ## 5. The routine table DS:AB3E + 4·id (`:6dfb`) and the routines ported
 
 `FightSpells.PodRoutines` (tpov_00bb offsets, the builder run under the oracle). Entry 0 is the pick `:10e6`.
@@ -143,8 +153,18 @@ trapped and their calls compared). Run as Curse's port unchanged (`PodAsCurse`, 
 - 36 `:2d20` Heal: the disease cure `:2c67` (0x22; 0x2B → 0x2C, 0x1F, `:186e`(t, 0)), 0x21, 0x44 (→ `:186e`(t, 1),
   (t, 2)), then the heal of the maximum − hit points − 1d4. 56 `:3ad0` Harm: effect 0x22, damage hit points − 1d4 (a
   **signed word**: `:1d19` does nothing below 1). 63 `:3d5e`: the caster's age 0xB0 − (1d4 + 1), at least 18.
-- 41 / 46 `:3012` Dispel Magic: **each target** (Curse: the first, each time), param AND **0x1F**; in a fight the
-  clouds and `tpov_00e2:237b`(1) (Curse's cloud port, not compared `[?]`). 43 / 89 `:3336` Remove Curse: 0x2B (its
+- 41 / 46 `:3012` Dispel Magic: **each target** (Curse: the first, each time), param AND **0x1F**; in a fight (DS:880C
+  = 5) the clouds: the aim + direction 0..8 (DS:3EAC / 3EB5, the aim itself last); a square whose cell is 0x1D (4
+  cells) or 0x1C (9 cells) walks the one cloud list DS:AE5D, each cloud's cell i (DS:53E5 + i, used or not) on the
+  square rolls `:2f81`(the cloud's +0x1D level): passed → +0x1C (its rounds) = 0xFF; then `tpov_0135:0a4d`(8, 3, aim).
+  After the nine squares `tpov_00e2:237b`(1) ends the 0xFF clouds (`EffectHandlers.PodEndClouds`; flag 0, the end
+  of round: rounds +0x1C below 2 (signed) end, the others − 1; an ended cloud's used cells get 0x1F under a body of
+  DS:A6A0 + 7k with a pointer, else the ground +7 + i; the node freed; any ended → `:22b0` writes every remaining
+  cloud's used cells with its type +0x1E, then the line "The air clears a little..." (`tpov_00ec:1aac`); 80 oracle
+  cases, kind "clouds", s185). `:2f81`: 50 + 5 ×
+  (L − level) when L is higher, 50 when equal; when the cloud is higher the program reads DS:8512 (the last effect
+  param of the target walk) for the level, an original bug, fixed (`FightSpells.PodDispelClouds`; confirmed with the
+  program's read under `pod_spell_fight_oracle.py`'s "cloud" cases, s185). 43 / 89 `:3336` Remove Curse: 0x2B (its
   line), else the first cursed item (+0x36): unreadied, power +0x3E above 0x7F → the item handler (DS:AE80 = 1, id
   0x7F's slot) and `:186e`(t, 0..5) (no items in the oracle's cases `[?]`).
 - 51 `:3a62`, 60 `:3c8b`: DS:A7D2 = 0x0C, the bolt `:3783`(length, damage, bonus) — 51 (level)d6 / 7, 60 20 / 3
@@ -164,10 +184,35 @@ trapped and their calls compared). Run as Curse's port unchanged (`PodAsCurse`, 
   (Otto's: the touch, effects 0x1B and 0x76), 123 `:5c8b` (two passes by maximum hit points ≤ 100; a 1d4 drawn unused).
 
 Not compared: ids whose routine reads DS:AD3B without a count test on an empty list (12, 35, 59, 62, 76, 86, 93, 99, 104,
-111, 113, 114, 117, 121: a stale pointer, rule (b)); 59 on Strength 21 (an unset code). Not ported: 102 `:4eb8`
-(Restoration: needs `tpov_0102:12d1` / `:02f5`, lane F's host gaps), 126 `:62b4` (in-fight placement), and the aimed
-routines that wait for a key outside a fight (34 / 91 / 101 `:2860` clouds, 47 / 64 / 115 `:34ad` fireball, 83 `:45ec`,
-124 `:5eb8`): in-fight only.
+111, 113, 114, 117, 121: a stale pointer, rule (b)); 59 on Strength 21 (an unset code). The aimed routines that wait for a key outside a fight (34 / 91 / 101 `:2860`, 47 / 64 / 115 `:34ad`, 83 `:45ec`,
+124 `:5eb8`) are compared in a fight only.
+
+**In a fight (s185, `tools/scripts/pod_spell_fight_c_oracle.py`, `PodSpellFightCTests`: 319 cases equal, 40 an id;
+compared besides records, effects, arena and RandSeed: the cloud list, the terrain checks, every slot's square and
+size, the aim after, DS:A7D2 / A7DC):**
+- 34, 91, 101 `:2860` (`FightSpells.Pod2860.cs`): one routine for the three clouds, no effect on the caster. A zeroed
+  0x1F-byte node: caster, aim (+0x1A / +0x1B), level `:2d90`(spell, cap 1) at +0x1D and as the rounds +0x1C (101: × 3),
+  the type +0x1E (34: 4 cells, 0x1D; 91: 9 cells, 0x1C; 101: 4 cells, 0x1B). Cells DS:53E5 + i from the aim; off the
+  map unused; else the slot (unique), the ground `tpov_0135:14a9` kept at +7 + i, used when not 0 and its cost below
+  0xFF (then the cell gets the type). Linked at the head of DS:AE5D. Each slot found: `tpov_00e2:0caf`(c, save 1, end
+  of round 0). No message.
+- 48 / 55 `:36ec` / `:3aa1` → `:35bd`(cancels, side, text) (`FightSpells.Pod35bd.cs`): Curse's `:387b` with DS:A7DC = 1,
+  the budget `:2d90`(spell, cap 0), the removal with its line `tpov_00e2:160b`, and after the resolution the class
+  dispatch 0x12 on each target left (as PoR, not Curse).
+- 83 `:45ec` (`FightSpells.Pod45ec.cs`): the caster put on the aim `tpov_0135:122b`(lay 0), the line "teleports". No
+  0x3A test (Curse had one). A taken square leaves it off the map: an original bug, fixed.
+- 124 `:5eb8` / nested `:5dbd` (`FightSpells.Pod5eb8.cs`): DS:A7DC = 1, DS:A7D2 = 9; four bursts at the aim's diagonal
+  neighbours (DS:0C65 / 0C69 + n), each square cut by the sight walk (modes 1..4, modes 2 / 4 keep the last walk's y);
+  the aim := that square; a cone of width 1 and length (walk range shr 1); then the area search radius 1 appends its
+  creatures; 10d4 each: line targets no save, area targets a type 4 save for half. The facing it draws starts from a
+  byte it never sets `[?]` (display only).
+- 126 `:62b4` with `tpov_00e2:21fc` (`FightSpells.Pod62b4.cs`): up to two creatures of status 9 from the creature list
+  enter beside a creature on the map, on a square of type 0x17 (outdoors) or 0x45; the one entering takes the caster's
+  side, size +0x131 AND 7, then `:21fc` places it (lay 1), status 0, in play, hit points := +0xB2, "gates in", the
+  sides counted. None: "summons is not answered". A creature at the map's edge hangs the program (a square off the
+  map does not step the direction): an original bug, fixed.
+- The announce `:6cf9` (display): Curse's `:648d` with its own constants; the Client's `SayCast` (in a fight) and
+  `CampScreens.SpellMessage` (outside) cite it.
 
 **The cast `:121c`(spell, ai, announce, var done)** (outside a fight, `CampCast.RunFor`): a spell whose target mode
 (+7) is 0: the two lines and the yes / no (`tpov_0108:2254`): a spell's yes forgets it, an item's sets done; no cast.
@@ -202,14 +247,16 @@ outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1
 
 ## 7. Open
 
-- In-fight paths (not compared under the oracle): the cast's display and give-up question, the aimed routines (34, 47,
-  51, 60, 64, 83, 91, 92, 101, 115, 124, 126), Dispel Magic's clouds, Bless / 116's enemy-beside test, the aura range
+- In-fight paths (not compared under the oracle): the cast's display and give-up question, Bless / 116's enemy-beside test, the aura range
   `:026d` with the combat map's list DS:A6E2 (Core's `AuraRange`).
-- Restoration 102 `:4eb8` and 126 `:62b4` not ported.
 - The handler bodies in this unit (the builder `:6dfb` puts `:6874` at ids 0x53–0x55 / 0x60, `:652d` at 0x5A, `:6728`
   at 0x5B, `:6b64` at 0x7C into DS:A7E6; pinned by the oracle's table): ported (`EffectHandlers.PodSpellUnit.cs`,
-  reached through `PodEffects.SpellUnit`) on Curse's pick, cone and bolt; in-fight only, not compared. `:652d`'s cone
-  is length 3, width 0xFF as read `[?]`; DS:AE8D taken as the round counter `[?]`.
+  reached through `PodEffects.SpellUnit`) on Curse's pick, cone and bolt; compared in a fight (s185 lane G: the
+  oracle kind "handler", 140 cases, all equal; 0x5B aimed at the thrower's own square left out, the bolt's unset stack
+  byte). The count (node +3) := 3 in the first round (DS:AE8D = 0) or when above 3 (`:6874`, `:6728`; `:652d` only in
+  the first round). The carrier comes by reference: `tpov_00e2:00bd` passes on the address of a record pointer (its
+  callers `:017f`, `:03fd`, `tpov_00bb:33d3` pass `&c` / `&DS:AD3B`), and the handlers read through it. `:652d`'s cone
+  is length 3, width 0xFF as read.
 - 0x1A5 bit 0x10 (element 0x80); what sets the global $002F.
 - `tpov_00e2:186e` (recalculation) and `:212c` (heal) are lane R's; `tpov_00ec:18ef` (an item leaves) is wired as a plain
   list removal.

@@ -85,7 +85,10 @@ public sealed partial class FightMoves
         rec[CombatRecord.FlankCount] = 0;
         rec[CombatRecord.FlankSpread] = 0;
         fight.State.Sound.Cue(Sound.SoundCue.Step); // root:69b0
-        GuardsAttack(fight, c);
+        if (fight.Pod)
+            GuardsAttackPod(fight, c); // PoD tpov_00a1:067f
+        else
+            GuardsAttack(fight, c);
         if (c[FightRules.InPlay] == 0 || FightRules.IsHelpless(c))
             rec[CombatRecord.Movement] = 0;
     }

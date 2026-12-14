@@ -70,7 +70,8 @@ public sealed class PodMenuState
 /// </summary>
 public sealed class PodMenu
 {
-    private static readonly byte[] DigitKeys = [0x4F, 0x50, 0x51, 0x4B, 0x20, 0x4D, 0x47, 0x48, 0x49]; // DS:5364
+    /// <summary>DS:5364: the keys the digits '1'..'9' answer as (extended) with the keypad flag.</summary>
+    public static readonly byte[] DigitKeys = [0x4F, 0x50, 0x51, 0x4B, 0x20, 0x4D, 0x47, 0x48, 0x49];
 
     private readonly PodMenuState s;
     private readonly bool keypad;

@@ -15,7 +15,10 @@ namespace GoldBox.Data.Pod;
 /// (<see cref="FightKit.Sotsb"/>, on Curse's <see cref="FightProgram.Cotab"/>) with PoD's variants (<see cref="FightKit.Pod"/>).
 /// </summary>
 /// <remarks>
-/// No turn-undead table (none located, pod-program-tables.md <c>[?]</c>). Not carried yet: SotSB's item-handler gains and
+/// The turn-undead table DS:09FB comes from the program's segment or from <c>rules/turnUndead.json</c> (none: a module
+/// imported before s185); the recalculation (<see cref="FightKit.PodRecalc"/>) from the program's segment or, built from
+/// a module (<see cref="Kit(GameModule)"/>), from the segment its files rebuild (<see cref="PodRecalcRules"/>, with
+/// <c>rules/recalc.json</c>). Not carried yet: SotSB's item-handler gains and
 /// class table (PoD's own tables are other lanes' ports). The item table is used as given (PoD's item types <c>[?]</c>).
 /// The host's <c>PodCombat</c> hook builds its fights with <see cref="FightKit.Create"/> on this kit (LANE-NOTES).
 /// </remarks>
@@ -37,7 +40,25 @@ public static class PodFight
     /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
     public static FightKit? Kit(PorRulesSet rules, BaseItemTable items) => Kit(rules, items, null, fromProgram: false);
 
-    private static FightKit? Kit(PorRulesSet rules, BaseItemTable items, byte[]? programDs, bool fromProgram)
+    /// <summary>
+    /// The kit from <paramref name="rules"/> and the item types as <see cref="Kit(PorRulesSet, BaseItemTable)"/>, its
+    /// recalculation (PoD <c>tpov_00ec:0ebf</c>) on <paramref name="recalcSegment"/>: the data segment the recalculations
+    /// read (<see cref="PodProgram.SegmentFor"/>: a game folder's program segment with ITEMS, or a module's rebuilt one);
+    /// null leaves it unset.
+    /// </summary>
+    /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
+    public static FightKit? Kit(PorRulesSet rules, BaseItemTable items, byte[]? recalcSegment) =>
+        Kit(rules, items, null, fromProgram: false, recalcSegment);
+
+    /// <summary>The kit of an imported PoD module: its rules files, item types and the recalculations' segment its files
+    /// rebuild (<see cref="PodRecalcRules.SegmentOf"/>); null as <see cref="Kit(PorRulesSet, BaseItemTable)"/> or without
+    /// item types.</summary>
+    /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
+    public static FightKit? Kit(GameModule module) =>
+        module.ItemTypes() is { } items ? Kit(PorRulesTables.Read(module.Modules), items, PodRecalcRules.SegmentOf(module)) : null;
+
+    private static FightKit? Kit(PorRulesSet rules, BaseItemTable items, byte[]? programDs, bool fromProgram,
+        byte[]? recalcSegment = null)
     {
         var profile = PorRulesProfiles.Pod110;
         if (rules.Spells is not { } spells || rules.CombatMap is not { } map || rules.AiSteps is not { } ai)
@@ -58,17 +79,31 @@ public static class PodFight
             Spells = table,
             // PoD's stat recalculation tpov_00ec:0ebf: arrows 0x1E, bolts 0x0C and 0x4A
             Items = items.SecondBoltType is not null ? items : items.WithPodTypes(),
-            // tpov_00ec:0ebf with DS:94D6 the ITEMS table; the rules files lack its tables (DS:6DB2, 6DDB, 79FA...): open
-            PodRecalc = fromProgram ? GoldBox.Core.Game.PodRecalc.WithItems(ds, items.Raw) : null,
+            // tpov_00ec:0ebf with DS:94D6 the ITEMS table: the program's segment, or the one the module's files rebuild
+            // (rules/recalc.json, the class bits, ITEMS: PodRecalcRules)
+            PodRecalc = fromProgram ? GoldBox.Core.Game.PodRecalc.WithItems(ds, items.Raw)
+                : recalcSegment is not null ? new GoldBox.Core.Game.PodRecalc(recalcSegment) : null,
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
-            // PoD's turn-undead table DS:09FB (rows × 11 columns), read by tpov_00a1:10d8; the rules files lack it
-            PodTurnTable = fromProgram ? ds.AsSpan(PodTurnUndead.TableOffset, 0x100).ToArray() : null,
+            // PoD's turn-undead table DS:09FB (row × 11 + level), read by tpov_00a1:11ef in the turning :10d8: the
+            // program's, or rules/turnUndead.json's rows 1..13 (row 0 is never read: the target's row is above 0)
+            PodTurnTable = TurnTable(ds, fromProgram ? null : rules.TurnUndead, fromProgram),
             TurnUndead = null,
             Program = FightProgram.Cotab,
             Sotsb = true,
             Pod = true,
             SotsbSpellBytes = ds.AsSpan(spells.DsOffset, 16 * (profile.SpellCount + 1)).ToArray(),
         };
+    }
+
+    /// <summary>The bytes the turning reads, DS:09FB + 0 .. row 13's level 10 (<see cref="PodTurnUndead"/>): the program's,
+    /// or the segment's when <paramref name="doc"/> names <c>pod-1.10</c> and v1.10's offset; else null.</summary>
+    private static byte[]? TurnTable(byte[] ds, TurnUndeadDocument? doc, bool fromProgram)
+    {
+        var shape = PorRulesProfiles.Pod110;
+        int length = shape.TurnUndeadStride * shape.TurnUndeadLastRow + shape.TurnUndeadFirstColumn + shape.TurnUndeadColumns;
+        if (!fromProgram && (doc is null || doc.Profile != shape.Name || doc.DsOffset != PodTurnUndead.TableOffset))
+            return null;
+        return ds.AsSpan(PodTurnUndead.TableOffset, length).ToArray();
     }
 
     /// <summary>The combat map's tables from a PoD data segment (the program's, or one rebuilt from the rules files,

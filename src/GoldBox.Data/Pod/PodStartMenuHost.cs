@@ -110,6 +110,8 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     {
         if (names.Count == 0)
             return null;
+        // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", DS:2B8D "Select", 9, 0xC, 0x26, 0x16, ..., exit 0, last 0)
+        P.SetListWindow(new PodListWindowSpec(T("Pick.Select", "Select").Trim(), 9, 0xC, 0x26, 0x16, false));
         int i = P.Menu(T("Pick.Select", "Select").Trim(), names, true);
         position = Math.Clamp(i, 0, names.Count - 1);
         return names[position];
@@ -264,6 +266,8 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
         {
             var rows = names.ToList();
             rows.Add(h.T("Pick.Exit", "Exit").Trim()); // the list's Escape (answer 1)
+            // tpov_0075:3595: tpov_0108:1d45(DS:1C81, DS:2E44 "Add", 1, 2, 0x26, 0x16, ..., exit 1, last 0)
+            h.P.SetListWindow(new PodListWindowSpec(h.T("PodStart.AddWord", "Add").Trim(), 1, 2, 0x26, 0x16, false));
             int i = h.P.Menu(h.T("PodStart.AddPrompt", "add a character: "), rows, true);
             return i >= names.Count ? (1, false, index) : (0, false, i);
         }

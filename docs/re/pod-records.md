@@ -94,8 +94,9 @@ party's names, levels, HP, experience and 200 platinum read as expected (BINKY: 
 - **`ITEMS`: 2,048 bytes, 128 × 16 with no header** (PoR's, Curse's and SotSB's files are 2,050 with a 2-byte head).
   The program reads the whole file into DS:94D6 (`tpov_0079:0837`, up to 0x810 bytes). Type 0 is all zero; type 1
   has 1d8 / 1d8 at bytes 2–3 and 9–10, where PoR's codec puts the damage dice. The module writes the 128 entries with
-  PoR's field names; PoD's meanings are not re-read `[?]`. The engine's `BaseItemTable.FromItemsFile` still skips
-  2 bytes, which is wrong for PoD (not used: PoD does not play).
+  PoR's field names; PoD's meanings are not re-read `[?]`. `BaseItemTable.FromItemsFile` skips 2 bytes (PoR's head):
+  since s185 a PoD folder's and module's `ItemTypes()` take the file whole (`new BaseItemTable(bytes)`); before, the
+  fight kit's item table and its recalculation were 2 bytes off.
 - **Usability bits** (`PodItemClassBits`, `classBits` in `itemTypes.json`). The recount `tpov_0102:040c` clears
   0x17B and adds DS:6DB2[k] for each class k = 0..6 whose level 0x151 + k is above 0, or whose old level 0x158 + k is
   above 0 and below the highest level 0x138. The monster loader `tpov_006e:1dda` counts the levels only. The bits

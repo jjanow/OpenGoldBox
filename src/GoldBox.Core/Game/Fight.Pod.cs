@@ -11,6 +11,16 @@ public sealed partial class Fight
     /// <summary>Pools of Darkness's fight (<see cref="FightKit.Pod"/>): SotSB's routines with PoD's variants.</summary>
     public bool Pod { get; init; }
 
+    /// <summary>DS:C592: LOADMON's count of records with byte 0x13A set (<see cref="EclVm.PodC592"/>, the
+    /// program's one INC at <c>tpov_0040</c> OVR 0x6C2; CLRMON <c>tpov_00ec:3e0e</c> zeroes it; nothing in the fight
+    /// writes it). The turn menu's Turn (<c>tpov_005f:0de4</c> / <c>:09c4</c>) and the AI's heal step
+    /// (<c>tpov_0062:024f</c>) compare the combat byte +0x10 with it. Set by the host from the VM.</summary>
+    public byte PodC592 { get; set; }
+
+    /// <summary>The turn menu's View (PoD <c>tpov_00aa:0c9d</c>(var done) with the game mode 5) as the host runs it on the
+    /// creature, answering done; null: the menu's <see cref="IFightItemScreens.View(Fight, EclCharacter, FightMenu)"/>.</summary>
+    public Func<EclCharacter, bool>? PodView { get; set; }
+
     /// <summary>PoD: the trigger 0x18 every creature gets once, after the fight start (<c>tpov_005f:010e</c>).</summary>
     public const int PodTriggerFightBegun = 0x18;
 
@@ -122,7 +132,7 @@ public sealed partial class Fight
     /// count (PoD +0x0D, our +0x0E), the dying party member's line, the team count, the view, the end test and the continue
     /// question) with PoD's differences: the loop's done flag comes in (<paramref name="doneIn"/>: the turns stopped in
     /// mid-round) and stays set unless the continue question is answered yes; after the clock the first cloud list's handler 40 is called with 0
-    /// (<c>tpov_00e2:237b(0)</c>: <see cref="PodRoundCloudTick"/>, <c>[?]</c> until PoD's clouds are ported); the enemy
+    /// (<c>tpov_00e2:237b(0)</c>: <see cref="EffectHandlers.PodEndClouds"/>, or <see cref="PodRoundCloudTick"/> when set); the enemy
     /// hit points by <see cref="UpdateHostileHpPercentPod"/> (status 9 left out); the terrain check is PoD's
     /// <c>tpov_00e2:0caf</c>(1, 0, creature) (here <see cref="IFightEffects.Terrain"/>): the 1 skips the Stinking Cloud
     /// square's part (it runs on entering a square only, the step's call passes 0), the 0 gives no saving throw against
@@ -132,7 +142,10 @@ public sealed partial class Fight
     public void EndOfRoundPod(out bool done, bool doneIn = false)
     {
         MinutePassed?.Invoke();
-        PodRoundCloudTick?.Invoke();
+        if (PodRoundCloudTick is { } tick)
+            tick();
+        else if (Effects is EffectHandlers fx)
+            fx.PodEndClouds(0); // PoD tpov_00e2:237b(0)
         State.RoundCounter++;
         UpdateHostileHpPercentPod(List, State);
         foreach (var c in List)
@@ -152,8 +165,9 @@ public sealed partial class Fight
     /// <summary>[Test seam] Replaces the turn <c>tpov_005f:086f</c> in PoD's turn loop (the fight-loop oracle traps it).</summary>
     internal Action<EclCharacter>? PodTurnSeam { get; set; }
 
-    /// <summary>PoD: the end of round's cloud call <c>tpov_00e2:237b(0)</c> (handler 40 of the first cloud list; its
-    /// place after the clock and its argument 0 confirmed by PoD's end-of-round oracle), wired by the effects' port; null = none.</summary>
+    /// <summary>PoD: the end of round's cloud call <c>tpov_00e2:237b(0)</c> (its place after the clock and its argument 0
+    /// confirmed by PoD's end-of-round oracle): replaces <see cref="EffectHandlers.PodEndClouds"/>(0), which runs when
+    /// null.</summary>
     public Action? PodRoundCloudTick { get; set; }
 
     /// <summary>

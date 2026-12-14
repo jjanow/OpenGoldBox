@@ -819,7 +819,10 @@ public static class CampScreens
         /// <c>:0a22</c> after the rest-time line <c>:0615</c>(0)): <c>root:17fd</c> clears (1, 18)–(38, 22), the name at
         /// (1, 19) in its colour (<c>tpov_00ed:18a2</c>), the text after it (column name length + 2) and the spell's
         /// name at (1, 20) in colour 10, then <c>root:57f9</c> (speed × 100 ms) and <c>tpov_00ed:186f</c>'s clear: no key
-        /// (DOSBox-X s117, save A's Philippe: each line 0.39 s at speed 4).</summary>
+        /// (DOSBox-X s117, save A's Philippe: each line 0.39 s at speed 4). PoD's <c>tpov_00bb:6cf9</c> outside a fight
+        /// is Curse's with its own constants (read s185): <c>root:1637</c>(1, 18, 38, 22), the name <c>tpov_00ec:1c22</c>
+        /// at (1, 19), the text at name length + 2 and the spell's name DS:53CD + 0x23·spell at (1, 20) in colour 10, the
+        /// pause <c>root:550a</c> (global byte 0x11 × 100 ms, no key) and the clear <c>tpov_00ec:1bef</c>.</summary>
         private void SpellMessage(EclCharacter who, Msg text, int spell)
         {
             Draw(0);

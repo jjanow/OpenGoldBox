@@ -6,8 +6,10 @@ namespace GoldBox.Core.Game;
 // put into the handler table DS:A7E6 by the spell-table builder tpov_00bb:6dfb (read off the program under emulation,
 // s176 lane E2): 0x53, 0x54, 0x55, 0x60 → :6874 (the cone breaths), 0x5A → :652d (the fire breath), 0x5B → :6728 (the
 // thrown lightning), 0x7C → :6b64. They are monster attacks in a fight (the in-fight pick DS:AB3E entry 0, the cone
-// :1736, the bolt :3783 on the combat map), read and ported on Curse's helpers; not compared under emulation (the
-// combat-map lane's fight oracle) `[?]`. PodEffects (lane F) calls them through PodEffects.SpellUnit.
+// :1736, the bolt :3783 on the combat map), read and ported on Curse's helpers; compared in a fight against the program
+// (tools/scripts/pod_spell_fight_oracle.py kind "handler", PodSpellFightTests, s185 lane G). The carrier comes by
+// reference (var c: the callers pass the address of a record pointer). PodEffects (lane F) calls them through
+// PodEffects.SpellUnit.
 public sealed partial class EffectHandlers
 {
     /// <summary>The PoD effect ids whose handler is in tpov_00bb (the spell-table builder's table entries).</summary>
@@ -58,8 +60,8 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>
-    /// PoD tpov_00bb:6874 (0x53, 0x54, 0x55, 0x60), the cone breaths: DS:A7DC = 1; after the first round (DS:AE8D, taken
-    /// as the round counter `[?]`) a count (node +3) above 3 becomes 3; 0 → nothing. The damage is the breather's maximum
+    /// PoD tpov_00bb:6874 (0x53, 0x54, 0x55, 0x60), the cone breaths: DS:A7DC = 1; in the first round (DS:AE8D = 0, the
+    /// fight's round counter) or with a count (node +3) above 3 the count := 3; 0 → nothing. The damage is the breather's maximum
     /// hit points 0xB2; by the id: 0x53 / 0x54 element 0x21, width 3, length 9 (0x53's damage 24d10 + 12,
     /// <c>tpov_00e2:13bf</c>); 0x55 0x22, 3, 7; 0x60 0x20, 1, 6. The pick (spell 0x17); picked → the cone
     /// <c>:1736</c>; a listed target not of the breather's enemy side (<c>tpov_00ec:29f3</c>) cancels; with targets: the
@@ -69,7 +71,7 @@ public sealed partial class EffectHandlers
     private void PodConeBreath(EclCharacter c, byte[] node)
     {
         Cells.MultiTarget = 1;
-        if (F.RoundCounter != 0 && node[3] > 3)
+        if (F.RoundCounter == 0 || node[3] > 3)
             node[3] = 3;
         if (node[3] == 0)
             return;
@@ -146,13 +148,13 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>
-    /// PoD tpov_00bb:6728 (0x5B), the thrown lightning: after the first round a count (node +3) above 3 becomes 3; 0 →
-    /// nothing. DS:A7D2 = 0x24; the pick (spell 0x33); picked → the line, the flight, the bolt <c>:3783</c>(length 9,
+    /// PoD tpov_00bb:6728 (0x5B), the thrown lightning: in the first round (DS:AE8D = 0) or with a count (node +3)
+    /// above 3 the count := 3; 0 → nothing. DS:A7D2 = 0x24; the pick (spell 0x33); picked → the line, the flight, the bolt <c>:3783</c>(length 9,
     /// damage the thrower's maximum hit points, no bonus); the count − 1; the actions end.
     /// </summary>
     private void PodThrownLightning(EclCharacter c, byte[] node)
     {
-        if (F.RoundCounter != 0 && node[3] > 3)
+        if (F.RoundCounter == 0 || node[3] > 3)
             node[3] = 3;
         if (node[3] == 0)
             return;

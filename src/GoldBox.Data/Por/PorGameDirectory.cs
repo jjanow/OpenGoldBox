@@ -121,8 +121,11 @@ public abstract class DaxGameDirectory : IGameContent
 
     public BaseItemTable? ItemTypes() =>
         Find("ITEMS") is { } path && File.ReadAllBytes(path) is { Length: > 2 } bytes
-            ? Game == Games.GameProfiles.Sotsb ? BaseItemTable.FromItemsFile(bytes).WithSotsbTypes() : BaseItemTable.FromItemsFile(bytes)
-            : null; // SotSB: its arrow, bolt and scroll types (sotsb-party.md §8)
+            ? Game == Games.GameProfiles.Sotsb ? BaseItemTable.FromItemsFile(bytes).WithSotsbTypes()
+            // PoD's ITEMS has no header: 2048 bytes, type 0 at offset 0, read whole into DS:94D6 (tpov_0079:0837)
+            : Game == Games.GameProfiles.Pod ? new BaseItemTable(bytes).WithPodTypes()
+            : BaseItemTable.FromItemsFile(bytes)
+            : null; // SotSB: its arrow, bolt and scroll types (sotsb-party.md section 8)
 
     public IReadOnlyList<DaxPicture>? Picture(string file, int id)
     {

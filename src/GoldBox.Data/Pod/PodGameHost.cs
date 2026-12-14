@@ -35,9 +35,30 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     public ushort HorizontalMenu(IReadOnlyList<string> choices) => P.Menu(null, choices, false);
     public int InputNumber() => P.InputNumber();
     public string InputString() => P.InputString();
-    public void Who(string prompt) => P.PickMember(prompt);
+    /// <summary>WHO (PoD <c>tpov_0040:1bb5</c>): the member pick <c>tpov_00ec:3497</c>(prompt, 0, 0, var DS:9CEE) makes
+    /// the member picked current; nobody picked keeps the current one [?] (the var's nil case not read).</summary>
+    public void Who(string prompt)
+    {
+        if (P.PickMember(prompt) is { } k && game.Memory.Party is { } party && k >= 0 && k < party.Members.Count)
+            party.CurrentIndex = k;
+    }
     public int? PickCharacter(string prompt) => P.PickMember(prompt);
-    public void WaitKey() => P.WaitKey();
+    /// <summary>
+    /// WAITKEY <c>tpov_0040:1641</c> (and JOURNAL's tail): the one-item menu <c>tpov_0055:0f49</c>("", DS:0E34 "~Press button
+    /// or enter to continue", 1, DS:C584), its one word lit on row 24 (the same look as the summary's DS:0E12, s185:
+    /// DOSBox-X), the answer ignored, then the box cleared (<c>tpov_0108:167d</c>). Without the program's text (no
+    /// GAME.EXE seen) the player's own key wait.
+    /// </summary>
+    public void WaitKey()
+    {
+        if (game.Hooks.KeyWaitWord is { Length: > 0 } word)
+        {
+            P.KeyMenu("", [word]);
+            P.ClearText();
+        }
+        else
+            P.WaitKey();
+    }
 
     /// <summary>
     /// JOURNAL <c>tpov_0040:23fd</c> (PoD): the operand fetched (<c>tpov_0055:0000(1)</c>, <c>tpov_0055:0136(1)</c>),
@@ -61,11 +82,23 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     // ---- World -----------------------------------------------------------------------------------------------------
     /// <summary>LOADFILES' map (global byte 0x12 := v1 by the VM): GEO1 block <paramref name="map"/>; the map readers'
     /// off-map rule follows the running script (<see cref="PodExplore.Bounded"/>).</summary>
-    public void LoadMap(int map) => game.Loop.Map = game.LoadMap(map);
+    public void LoadMap(int map) => game.Load3DMap(map); // PoD tpov_012a:1150
     /// <summary>LOADFILES' wall set (DS:A9F8 := v2 by the VM): the view's art (the VGA view lane draws from it).</summary>
     public void LoadWallSet(int slot, int? set) { }
     public void LoadOutdoorPicture() { }
-    public void Picture(ushort picture) { }
+    /// <summary>
+    /// ECL PICTURE <c>tpov_0040:07db</c> (PoD; the VM ran <see cref="PodViewRedraw.Picture"/> first): a head picture
+    /// (v &lt; 0xF0: PIC block v, <c>tpov_0111:01f1</c>("pic", v, 0) and frame 0 at (3, 3), <c>tpov_0111:00a8</c>) goes up in
+    /// the view window; 0xFF takes it down. The outdoor pictures (0xF0..0xFE, <c>tpov_0111:0b1c</c>) are not drawn by the
+    /// Client yet [?]; one takes a head picture down.
+    /// </summary>
+    public void Picture(ushort picture)
+    {
+        if (picture < 0xF0)
+            P.ViewPicture(picture, true);
+        else
+            P.ViewPicture(null, true);
+    }
     public void Clock(ushort minutes) => game.AdvanceClock(1, minutes);
     /// <summary>CLOCK (PoD <c>tpov_0040:1b23</c>) → <c>tpov_00b2:02e7(unit, amount)</c>: <see cref="PodGame.AdvanceClock"/>
     /// (<see cref="GoldBox.Core.Game.PodClock.Advance"/> on the game's camp state).</summary>

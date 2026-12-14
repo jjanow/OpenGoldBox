@@ -121,7 +121,7 @@ public class PodFightHostingTests
         var after = Assert.IsType<PodAfterCombatState>(PodHostScreens.LastAfterCombat);
         Assert.Equal(0, after.PartyGone);
         Assert.Empty(g.Vm.PodMonsters);
-        Assert.Contains(player.Log, l => l == "key");
+        Assert.Contains(player.Log, l => l == "key" || l.Contains("Press button", StringComparison.OrdinalIgnoreCase)); // the summary's wait
     }
 
     /// <summary>On a PoD map the downed and place paths run PoD's tpov_0135:0f14 / :122b (lane D3's PodCombatScreen):

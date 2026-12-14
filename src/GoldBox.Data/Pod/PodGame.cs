@@ -55,6 +55,12 @@ public interface IPodPlayer
     /// Escape, ...): (word, false) or (scan code, true). Default: <see cref="Menu"/>'s word.</summary>
     (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words) => (Menu(prompt, words, false), false);
 
+    /// <summary>A key menu whose extended keys go to the member keys <c>tpov_00aa:2f7b</c> (the camp, Magic, Alter,
+    /// Difficulty, the temple, the shops, the loot menu): as <see cref="KeyMenu"/>, the front end also handing its member
+    /// keys back as Up / Down (0x48 / 0x50) and a click on party member k as
+    /// <see cref="Core.Explore.PodMemberKeys.Click"/> + k. Default: <see cref="KeyMenu"/>.</summary>
+    (int Answer, bool Extended) MemberKeyMenu(string? prompt, IReadOnlyList<string> words) => KeyMenu(prompt, words);
+
     /// <summary>DS:AAE5, the lit entry of the next menu or list (<c>tpov_0108:1009</c> / <c>:1d45</c>), as the program sets
     /// it before the call (e.g. <c>tpov_004f:0e4b</c>'s 1 before the take list). Default: ignored.</summary>
     void SetMenuLit(byte lit) { }
@@ -64,7 +70,32 @@ public interface IPodPlayer
 
     /// <summary>One raw key (root:6887's ReadKey): the ASCII byte, and the scan code when it is 0. Default: Escape.</summary>
     (byte Ascii, byte Scan) ReadKey() => (0x1B, 0);
+
+    /// <summary>The window, word and screen of the next vertical list (<c>tpov_0108:1d45</c>'s left, top, right, bottom and
+    /// words, as its caller passes them), set before <see cref="Menu"/>. Default: ignored (the text window and "Select").</summary>
+    void SetListWindow(PodListWindowSpec spec) { }
+
+    /// <summary>The text window's print <c>root:4c88</c> in <paramref name="colour"/> (the callers that pass their own, e.g.
+    /// <c>tpov_004f:107c</c>'s DS:2525 in 10 and DS:254E in 15). Default: <see cref="Print"/>.</summary>
+    void PrintIn(string text, bool clearFirst, byte colour) => Print(text, clearFirst);
+
+    /// <summary>Root <c>4b44</c>-style positioned text in the text window: <paramref name="text"/> at
+    /// (<paramref name="column"/>, <paramref name="row"/>) in <paramref name="colour"/>. Default: <see cref="Print"/>.</summary>
+    void PrintAt(int column, int row, string text, byte colour) => Print(text, false);
+
+    /// <summary>A picture in the view window (PIC block <paramref name="block"/>'s frame 0 at (24, 24), its colours into the
+    /// DAC: <c>tpov_0111:01f1</c>("PIC", block, 0), <c>tpov_0111:00a8</c>(0, 1, 3, 3)) until the next call; null takes it
+    /// down (the 3D view again). <paramref name="script"/>: put up by ECL PICTURE (taken down also when the program's
+    /// picture flag DS:C584 is cleared: the script init, EXIT, COMBAT, the area loop). Default: not shown.</summary>
+    void ViewPicture(int? block, bool script = false) { }
 }
+
+/// <summary>
+/// A vertical list's window as its caller hands it to PoD <c>tpov_0108:1d45</c>: the menu word (DS:30C9 "Take", DS:2B8D
+/// "Select"), the rectangle (left, top, right, bottom in cells), and whether the caller drew PoD <c>root:14f4</c> first (the
+/// screen above row 23 cleared, the outer frame: the list stands alone on the screen).
+/// </summary>
+public sealed record PodListWindowSpec(string Word, int Left, int Top, int Right, int Bottom, bool OuterFrame);
 
 /// <summary>
 /// The PoD host's entry points for the screens other lanes build (G6, s176): each null hook refuses its screen with a
@@ -88,6 +119,9 @@ public sealed class PodHooks
     /// <summary>The camp (<c>tpov_0040:1ec2</c>'s menu, also PROGRAM 9): returns true when the rest was interrupted
     /// (vector 3 then runs).</summary>
     public Func<PodGame, bool>? Camp { get; set; }
+    /// <summary>WAITKEY's word DS:0E34 ("~Press button or enter to continue", the '~' dropped) from the program, or null
+    /// (the player's own key wait).</summary>
+    public string? KeyWaitWord { get; set; }
     /// <summary>PROGRAM 0: the start / character menu <c>tpov_0075:011f</c>.</summary>
     public Action<PodGame>? StartMenu { get; set; }
     /// <summary>SOUND (opcode 0x1E as PoD reads it, <c>tpov_0040:24cd</c>): music (true, n) or an effect (false, 2–14);
@@ -97,6 +131,9 @@ public sealed class PodHooks
     public Action<PodGame>? Cast { get; set; }
     /// <summary>VIEW from the command line (word 3, <c>tpov_00aa:0c9d</c>): the current member's page.</summary>
     public Action<PodGame>? View { get; set; }
+    /// <summary>The fight turn menu's View (<c>tpov_005f:09c4</c> calls <c>tpov_00aa:0c9d</c>(var done) with DS:880C = 5)
+    /// on the creature: answers done.</summary>
+    public Func<PodGame, GoldBox.Core.Ecl.EclCharacter, bool>? FightView { get; set; }
     /// <summary>An effect's end (<c>tpov_00e2:0104</c>, the spells' removal); null takes it off the list only.</summary>
     public Action<EclCharacter, byte[]>? EffectExpired { get; set; }
     /// <summary>PROGRAM 1's save to slot Z before the program quits (the host writes it when set).</summary>
@@ -146,7 +183,8 @@ public sealed class PodGame
     private FightKit? _kit;
     private bool _kitTried;
 
-    /// <summary>The fight kit from the module's rules (<see cref="PodFight.Kit(PorRulesSet, BaseItemTable)"/>), or null.</summary>
+    /// <summary>The fight kit from the module's rules (<see cref="PodFight.Kit(PorRulesSet, BaseItemTable, byte[])"/>: the
+    /// turn-undead table from <c>rules/turnUndead.json</c>, the recalculation on the content's segment), or null.</summary>
     public FightKit? Kit
     {
         get
@@ -157,7 +195,8 @@ public sealed class PodGame
                 // GameModule.RulesTables answers Curse and SotSB only: PoD's rules files are read here.
                 var rules = Content.RulesTables() ?? (Content is GameModule gm ? PorRulesTables.Read(gm.Modules) : null);
                 if (Content.ItemTypes() is { } items && rules is not null)
-                    try { _kit = PodFight.Kit(rules, items); } catch (RulesTablesException) { _kit = null; }
+                    // the recalculation on the content's segment (a folder's program DS, a module's rebuilt one: s185)
+                    try { _kit = PodFight.Kit(rules, items, PodProgram.SegmentFor(Content)); } catch (RulesTablesException) { _kit = null; }
                 if (_kit is not null)
                     EffectUnit.SpellTable = _kit.SotsbSpellBytes; // DS:6518.. (the handlers' spell table)
             }
@@ -294,6 +333,15 @@ public sealed class PodGame
     /// module's map, or null.</summary>
     public AreaMap? LoadMap(int id) => Content.LoadMap(0, id) ?? Content.LoadMap(1, id);
 
+    /// <summary>PoD <c>tpov_012a:1150(id)</c>, Load3DMap: the map (<see cref="LoadMap"/>) into the area loop and the
+    /// global area's byte +0xC5 := id (<see cref="PodMap3D"/>).</summary>
+    public void Load3DMap(int id)
+    {
+        Loop.Map = LoadMap(id);
+        if (Loop.Map is not null)
+            PodMap3D.MarkLoaded(Memory.PodGlobals, id);
+    }
+
     /// <summary>
     /// The loader <c>tpov_006e:203e</c> / <c>:239d</c> (PoD) up to the area loop on <paramref name="files"/> (name →
     /// bytes: the <c>.PTY</c> and the members' <c>.SAV</c> / <c>.THG</c> / <c>.EFX</c>): the global area, position,
@@ -322,7 +370,7 @@ public sealed class PodGame
         var load = sg.Load(letter ?? sg.PartyFileStems.FirstOrDefault()?.ElementAtOrDefault(6) ?? 'A');
         Slot = load.VaultSlot;
         if (load.ReloadsWallSet)
-            Loop.Map = LoadMap(m.PodGlobals[0x12]);
+            Load3DMap(m.PodGlobals[0x12]); // PoD tpov_012a:1150
         Loaded = true;
     }
 

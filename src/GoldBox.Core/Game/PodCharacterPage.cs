@@ -14,10 +14,15 @@ namespace GoldBox.Core.Game;
 public static class PodCharacterPage
 {
     /// <summary>One drawing step: a text at (column, row) in a colour, or a cleared rectangle (Text null, the
-    /// rectangle's corners in Col / Row / Col2 / Row2), or the whole-screen clear root 0142:01C7 (Clear).</summary>
-    public readonly record struct Draw(int Col, int Row, int Colour, string? Text, int Col2 = 0, int Row2 = 0, bool Clear = false)
+    /// rectangle's corners in Col / Row / Col2 / Row2), or the whole-screen clear root 0142:01C7 (Clear), or PoD
+    /// <c>root:14f4</c> (Frame: CLEARBOX (0, 0)..(38, 22) by <c>root:1637</c>, then the outer frame <c>root:14e6</c>).</summary>
+    public readonly record struct Draw(int Col, int Row, int Colour, string? Text, int Col2 = 0, int Row2 = 0, bool Clear = false,
+        bool Frame = false)
     {
-        public override string ToString() => Clear ? "cls" : Text is null ? $"clear,{Col},{Row},{Col2},{Row2}" : $"draw,{Col},{Row},{Colour},{Text}";
+        /// <summary>PoD <c>root:14f4</c>: the screen above row 23 cleared and the outer frame drawn.</summary>
+        public static Draw OuterFrame => new(0, 0, 0, null, Frame: true);
+
+        public override string ToString() => Clear ? "cls" : Frame ? "frame" : Text is null ? $"clear,{Col},{Row},{Col2},{Row2}" : $"draw,{Col},{Row},{Colour},{Text}";
     }
 
     /// <summary>DS: the status names (× 13), the genders (× 7), the alignments (× 17), the races (× 9), the class names

@@ -243,14 +243,26 @@ public sealed class CombatScreen
             case ChoiceRequest c:
                 if (click.Right)
                     return c.CancelIndex is not null ? GameAction.Cancel : null;
+                if (c.SecondRow is not null)
+                {
+                    // PoD's two-row line: the words on rows 23 and 24 (ItemAt); its Alt keys in the panel (PodAltAt)
+                    if (ItemAt(c, row, col) is { } pi)
+                    {
+                        _selected = pi;
+                        return GameAction.Confirm;
+                    }
+                    if (IsMainMenu(c) && PodAltAt(row, col) is { } pa)
+                        Answer(AltKeys(AmigaView.On, Pod).Answers[pa]);
+                    return null;
+                }
                 if (row == MenuRow && WordAt(c.Items, col - MenuStart(c)) is { } i)
                 {
                     _selected = i;
                     return GameAction.Confirm;
                 }
-                if (row == StatusRow && IsMainMenu(c) && WordAt(AltWords, col - AltWordsStart) is { } alt)
+                if (row == StatusRow && IsMainMenu(c) && WordAt(AltKeys(AmigaView.On, Pod).Words, col - AltWordsStart) is { } alt)
                 {
-                    Answer(AltAnswers[alt]);
+                    Answer(AltKeys(AmigaView.On, Pod).Answers[alt]);
                     return null;
                 }
                 // The Amiga SotSB turn menu's map areas (h0:2a1c4 / h0:4080, s164): a click round the mover starts Move
@@ -282,7 +294,10 @@ public sealed class CombatScreen
                 else if (y / 8 == MenuRow && WordAt(pr.Entries, x / 8 - (pr.Prompt?.Length ?? 0)) is { } e)
                     _selected = e;
                 break;
-            case ChoiceRequest { Vertical: false } c when y / 8 == MenuRow && WordAt(c.Items, x / 8 - MenuStart(c)) is { } i:
+            case ChoiceRequest { Vertical: false, SecondRow: not null } c2 when ItemAt(c2, y / 8, x / 8) is { } i2:
+                _selected = i2;
+                break;
+            case ChoiceRequest { Vertical: false, SecondRow: null } c when y / 8 == MenuRow && WordAt(c.Items, x / 8 - MenuStart(c)) is { } i:
                 _selected = i;
                 break;
         }
@@ -316,6 +331,51 @@ public sealed class CombatScreen
 
     /// <summary>The menu routine (0x2CC8C) draws the items right after its prompt (DOSBox-X: no space after the aim prompt).</summary>
     private static int MenuStart(ChoiceRequest c) => c.MenuPrompt?.Length ?? 0;
+
+    /// <summary>Where item <paramref name="i"/> stands: one row (24) from the prompt's end, or on a two-row line
+    /// (<see cref="ChoiceRequest.SecondRow"/>, PoD <c>tpov_0108:025a</c>) rows 23 and 24 from column 0, one space apart.</summary>
+    private static (int Row, int Col) ItemPlace(ChoiceRequest c, int i)
+    {
+        int b = c.SecondRow ?? 0, row = c.SecondRow is null || i >= b ? MenuRow : StatusRow;
+        int col = c.SecondRow is null ? MenuStart(c) : 0;
+        for (int k = c.SecondRow is null || i < b ? 0 : b; k < i; k++)
+            col += c.Items[k].Length + 1;
+        return (row, col);
+    }
+
+    /// <summary>The item at a cell of the menu line (one or two rows); null: none.</summary>
+    private static int? ItemAt(ChoiceRequest c, int row, int col)
+    {
+        for (int i = 0; i < c.Items.Count; i++)
+        {
+            var (r, x) = ItemPlace(c, i);
+            if (r == row && col >= x && col < x + c.Items[i].Length)
+                return i;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_0108:0d75</c> (Up or Down alike) on a two-row line, 0-based: the lit item to the other row, kept within
+    /// the last item (to row 2) or the first row's last (to row 1).
+    /// </summary>
+    internal static int OtherRow(int selected, int secondRow, int count)
+    {
+        int lit = selected + 1;
+        if (lit <= secondRow)
+            lit = Math.Min(lit + secondRow, count);
+        else
+            lit = Math.Min(lit - secondRow, secondRow);
+        return lit - 1;
+    }
+
+    /// <summary>The panel rows of PoD's Alt keys for the pad and the mouse (row 23 holds the menu's first row).</summary>
+    private const int PodAltTop = 17;
+
+    /// <summary>The PoD Alt key whose panel row was clicked; null: none.</summary>
+    private int? PodAltAt(int row, int col) =>
+        Pod && col >= PanelCol && row >= PodAltTop && row - PodAltTop < AltKeys(AmigaView.On, true).Words.Length
+            ? row - PodAltTop : null;
 
     // ---------------------------------------------------------------------------------------------------------------
     // Update
@@ -393,11 +453,34 @@ public sealed class CombatScreen
         }
     }
 
+    /// <summary>The input of the last <see cref="Update"/> (the AI turn's key check reads it, <see cref="TakeAiKey"/>).</summary>
+    public ActionInput? Input { get; private set; }
+
+    private int _clickManual;
+
+    /// <summary>
+    /// The AI turn's key check (PoD <c>tpov_0062:10d1</c> through root:6977 / root:6887) on the logic thread: the key
+    /// waiting (<see cref="ActionInput.TakeAiKey"/>: space, Alt-D or the pad's right-stick press give 0x20, the party back
+    /// under the player; Alt-M 0x32; Alt-X 0x2D), else 0x20 after a click during a PoD fight's pause. The original reads
+    /// a click as Enter there, which the check ignores, so the mouse had no way back from an all-Quick party: the click is
+    /// the Client's way to it (full controller support).
+    /// </summary>
+    public byte TakeAiKey()
+    {
+        byte k = Input?.TakeAiKey() ?? 0;
+        if (Interlocked.Exchange(ref _clickManual, 0) == 1 && k == 0)
+            k = 0x20;
+        return k;
+    }
+
     public void Update(ActionInput input)
     {
         Sync();
+        Input = input;
         if (_runner.Pending is not { } request)
             return;
+        if (Pod && request is DelayRequest && input.Clicks.Count > 0)
+            Interlocked.Exchange(ref _clickManual, 1);
         // Keys pressed during a pause wait for the next key read (ActionInput.ReadingKeys).
         input.ReadingKeys(request is not DelayRequest { ReportInput: false },
             request is not (KeyRequest { AsMenu: false } or TextRequest));
@@ -426,6 +509,10 @@ public sealed class CombatScreen
     /// <summary>The fight runs SotSB's program (<see cref="Fight.Sotsb"/>: Curse's kit shape with SotSB's own menu, Aim
     /// and Move).</summary>
     private bool Sotsb => _view.Fight?.Sotsb == true;
+
+    /// <summary>The fight runs Pools of Darkness's program (<see cref="Fight.Pod"/>; SotSB's path with PoD's turn menu
+    /// <c>tpov_005f:09c4</c>).</summary>
+    private bool Pod => _view.Fight?.Pod == true;
 
     /// <summary>
     /// SotSB's keys at a fight menu line before the shared ones (<see cref="DecideChoice"/>): the menu routine
@@ -456,6 +543,8 @@ public sealed class CombatScreen
                 or "Add" ? AimKey.Other : null;
         if (!IsMainMenu(c))
             return null;
+        if (Pod)
+            return PodMenuKey(name, input);
         return name switch
         {
             "Space" => CombatChooser.AnswerPartyManual,
@@ -463,6 +552,31 @@ public sealed class CombatScreen
             _ => null,
         };
     }
+
+    /// <summary>
+    /// PoD's turn menu line (<c>tpov_005f:0de4</c>, the menu routine <c>tpov_0108:1009</c> with its keypad flag set): a key
+    /// as the routine answers it (<see cref="FightMenu.PodMenuRead"/>); "party back to manual" is the extended 0x20 (Alt-D,
+    /// or the digit 5 through DS:5364), Alt-A the extended 0x1E (as Alt-Q). Plain space is no word and is read again
+    /// (nothing happens). The pad's right-stick press (<see cref="GameAction.FightManual"/>, the AI turn's space) also
+    /// gives 0x20 here; the mouse clicks MANUAL on row 23 (<see cref="AltKeys"/>).
+    /// </summary>
+    private object? PodMenuKey(string name, ActionInput input)
+    {
+        if (DosKeys.Of(name) is not { } dk)
+            return null;
+        var (key, ext) = FightMenu.PodMenuRead(dk.Ascii, dk.Scan);
+        if (!ext)
+            return key == 0x20 ? PodNothing : null;
+        return key switch
+        {
+            0x20 => CombatChooser.AnswerPartyManual,
+            0x1E => CombatChooser.AnswerAllQuick,
+            _ => null,
+        };
+    }
+
+    /// <summary>A key PoD's turn menu reads again (plain space): taken, no answer.</summary>
+    private static readonly object PodNothing = new();
 
     /// <summary>Space at the Aim menu of either program (PoR 0x15D53, Curse <c>tpov_008d:3b25</c>): the menu routine
     /// returns it and Aim has no use for it, so its last step is made again (<see cref="AimKey.Other"/>).</summary>
@@ -595,6 +709,14 @@ public sealed class CombatScreen
     {
         answer = null;
         int n = c.Items.Count;
+        // PoD's two-row line (tpov_0108:1009): Up / Down (the arrows, the pad's D-pad; with the keypad flag also '2' /
+        // '8', which then answer as cursor keys and are read again) move the lit word to the other row.
+        if (c.SecondRow is int second && (input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.MenuDown)
+            || input.NewInput is (InputDevice.Keyboard, "D2" or "D8" or "NumPad2" or "NumPad8")))
+        {
+            _selected = OtherRow(_selected, second, n);
+            return false;
+        }
         // Curse's menu (tpov_0057:03ec): the cursor keys and the digits step (Move with the key); ',' / '.' move the lit
         // entry, as its menu routine tpov_0104:03d8 does (the arrows are no menu keys there). The pad keeps its D-pad on
         // the lit entry and steps with the right stick's diagonals; the mouse and the pad also reach every step
@@ -623,7 +745,16 @@ public sealed class CombatScreen
         }
         if (Sotsb && SotsbMenuKey(c, input, n) is { } sotsbAnswer)
         {
+            if (sotsbAnswer == PodNothing)
+                return false;
             answer = sotsbAnswer;
+            return true;
+        }
+        // PoD's turn menu: the pad's right-stick press (FightManual, whose keyboard key is space: plain space is no key of
+        // PoD's menu, so only the pad's press counts) is the extended 0x20, every party member back under the player.
+        if (Pod && IsMainMenu(c) && input.NewInput is (InputDevice.Gamepad, _) && input.Pressed(GameAction.FightManual))
+        {
+            answer = CombatChooser.AnswerPartyManual;
             return true;
         }
         // Curse's Aim menu (tpov_008d:3b25): a cursor key (the arrows, the keypad, the top row's digits) goes to the
@@ -1593,7 +1724,12 @@ public sealed class CombatScreen
                 if (_view.Mode == CombatMode.Aim && input.LastDevice == InputDevice.Gamepad)
                     Text(f, 23, StatusRow, Fit("LB/RB: PREV/NEXT", 17), Chrome.Grey);
                 if (IsMainMenu(c) && input.LastDevice != InputDevice.Keyboard)
-                    Text(f, 0, StatusRow, Fit(AltHint(input), 40), Chrome.Grey);
+                {
+                    if (c.SecondRow is null)
+                        Text(f, 0, StatusRow, Fit(AltHint(input, Pod), 40), Chrome.Grey);
+                    else
+                        DrawPodAltHint(f, input);
+                }
                 break;
             }
             case KeyRequest { Prompt: { Length: > 0 } keyPrompt } kr:
@@ -1653,6 +1789,11 @@ public sealed class CombatScreen
         int start = MenuStart(c);
         if (c.MenuPrompt is { Length: > 0 } mp)
             Chrome.MenuPrompt(f, _font, 0, MenuRow, mp, c.MenuPromptColour ?? PromptColour);
+        if (c.SecondRow is not null)
+        {
+            DrawTwoRows(f, c, selected);
+            return;
+        }
         if (AmigaView.On)
         {
             ExploreScreen.DrawLine(f, _font, c.Items, selected, start, scriptText: c.ScriptText);
@@ -1675,6 +1816,29 @@ public sealed class CombatScreen
         CurseLit(f, c.Items, start, selected);
     }
 
+    /// <summary>
+    /// PoD's two-row line (<c>tpov_0108:025a</c>): each word whole at <see cref="ItemPlace"/>, a capital or digit in
+    /// white (DS:AB38), the rest green (DS:AB36), the lit word ink 0 on white; both rows cleared to column 40 first.
+    /// </summary>
+    private void DrawTwoRows(IndexedFrame f, ChoiceRequest c, int selected)
+    {
+        Chrome.Clear(f, 0, StatusRow, 40);
+        Chrome.Clear(f, 0, MenuRow, 40);
+        for (int i = 0; i < c.Items.Count; i++)
+        {
+            var (row, col) = ItemPlace(c, i);
+            var w = c.Items[i];
+            for (int j = 0; j < w.Length && col + j < 40; j++)
+            {
+                string ch = w[j].ToString();
+                if (i == selected)
+                    _font.Draw(f, (col + j) * 8, row * 8, ch, 0, Chrome.White);
+                else
+                    Text(f, col + j, row, ch, char.IsAsciiLetterUpper(w[j]) || char.IsAsciiDigit(w[j]) ? Chrome.White : Chrome.Green);
+            }
+        }
+    }
+
     /// <summary>The Amiga SotSB Move line's first word (h0:4c44 "Undo Done", s164); the module carries DOS's words only.</summary>
     public const string AmigaUndoWord = "UNDO";
 
@@ -1688,12 +1852,9 @@ public sealed class CombatScreen
 
     private bool IsMainMenu(ChoiceRequest c) => _view.Mode == CombatMode.Menu && c.MenuPrompt is null;
 
-    /// <summary>The main menu's Alt keys on row 23 for the pad (their buttons) and the mouse (words to click).</summary>
-    private static string[] AltWords => AltKeys(AmigaView.On).Words;
     /// <summary>Row 23's label before the words: DOS's Alt keys; the Amiga's are F8 / ';' and F6 (ActionInput.AmigaFightKeys).</summary>
     private static string AltPrefix => AmigaView.On ? "KEYS: " : "ALT: ";
     private static int AltWordsStart => AltPrefix.Length;
-    private static int[] AltAnswers => AltKeys(AmigaView.On).Answers;
 
     /// <summary>
     /// The main menu's Alt keys: DOS takes Alt-M, Alt-Q and Alt-X (0x9FF3–0xA057). The Amiga program has no Alt-X: its
@@ -1702,18 +1863,42 @@ public sealed class CombatScreen
     /// Alt-X routine, so no refusal either (s45 A1, s46 A2). Under the Amiga art (<paramref name="amiga"/>, as every
     /// Amiga-program difference) the Client offers no Alt-X. The magic toggle 0x3B is ';' or F8 and the all-quick key
     /// F6 there (s47: the program's raw-key table, <see cref="ActionInput.AmigaFightKeys"/>), not Alt-M / Alt-Q.
+    /// PoD's DOS turn menu (<paramref name="pod"/>) also takes the extended 0x20 (Alt-D), every party member back under
+    /// the player: MANUAL for the mouse, the right-stick press (<see cref="GameAction.FightManual"/>) on the pad.
     /// </summary>
-    internal static (string[] Words, int[] Answers) AltKeys(bool amiga) => amiga
+    internal static (string[] Words, int[] Answers) AltKeys(bool amiga, bool pod = false) => amiga
         ? (["MAGIC", "ALL-QUICK"], [CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick])
+        : pod
+        ? (["MAGIC", "ALL-QUICK", "ALT-X", "MANUAL"],
+            [CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick, CombatChooser.AnswerAltX, CombatChooser.AnswerPartyManual])
         : (["MAGIC", "ALL-QUICK", "ALT-X"], [CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick, CombatChooser.AnswerAltX]);
 
-    private static string AltHint(ActionInput input)
+    /// <summary>The main menu's Alt keys on row 23 for the pad (their buttons) and the mouse (words to click).</summary>
+    private static string AltHint(ActionInput input, bool pod)
     {
+        bool amiga = AmigaView.On;
         if (input.LastDevice == InputDevice.Mouse)
-            return AltPrefix + string.Join(' ', AltWords);
+            return AltPrefix + string.Join(' ', AltKeys(amiga, pod).Words);
         string L(GameAction a) => PromptLabels.For(input.Bindings, a, InputDevice.Gamepad);
         string hint = $"{L(GameAction.FightQuickMagic)} MAGIC {L(GameAction.FightAllQuick)} ALL QUICK";
-        return AmigaView.On ? hint : $"{hint} {L(GameAction.FightAltX)} ALT-X";
+        if (amiga)
+            return hint;
+        hint = $"{hint} {L(GameAction.FightAltX)} ALT-X";
+        return pod ? $"{hint} {L(GameAction.FightManual)} MANUAL" : hint;
+    }
+
+    /// <summary>PoD's Alt keys for the pad (their buttons) and the mouse (words to click), one a row in the panel from
+    /// row <see cref="PodAltTop"/> (ours: rows 23 and 24 hold the menu).</summary>
+    private void DrawPodAltHint(IndexedFrame f, ActionInput input)
+    {
+        var words = AltKeys(AmigaView.On, true).Words;
+        GameAction[] actions = [GameAction.FightQuickMagic, GameAction.FightAllQuick, GameAction.FightAltX, GameAction.FightManual];
+        for (int k = 0; k < words.Length; k++)
+        {
+            string s = input.LastDevice == InputDevice.Mouse ? words[k]
+                : PromptLabels.For(input.Bindings, actions[k], InputDevice.Gamepad) + " " + words[k];
+            Text(f, PanelCol, PodAltTop + k, Fit(s, 16), Chrome.Grey);
+        }
     }
 
     /// <summary>How to move on the pad or with the mouse (the keyboard uses the original's keypad keys).</summary>

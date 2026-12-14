@@ -106,6 +106,27 @@ public sealed partial class FightMenu
         return (key, ext);
     }
 
+    /// <summary>
+    /// A key (ReadKey's <paramref name="ascii"/>, and for 0 the extended key's <paramref name="scan"/>) as the menu routine
+    /// PoD <c>tpov_0108:1009</c> answers it on the turn menu line (<see cref="PodRead"/>: the keypad flag set,
+    /// <see cref="GoldBox.Core.Game.PodMenu.Key"/>): an extended key its scan code; Escape 0x1B extended; the digits '1'..'9' and '\' the
+    /// extended keys of DS:5364 (<see cref="GoldBox.Core.Game.PodMenu.DigitKeys"/>: '5' is 0x20, as Alt-D; '\' 0x37) after '4' / '6' moved
+    /// the lit entry; any other key upper-cased, not extended (a word's hotkey, else read on). Plain space is 0x20 not
+    /// extended: no word, so <see cref="PodRead"/> reads again.
+    /// </summary>
+    public static (byte Key, bool Extended) PodMenuRead(byte ascii, byte scan)
+    {
+        if (ascii == 0)
+            return (scan, true);
+        if (ascii == 0x1B)
+            return (0x1B, true);
+        if (ascii is >= (byte)'1' and <= (byte)'9')
+            return (GoldBox.Core.Game.PodMenu.DigitKeys[ascii - '1'], true);
+        if (ascii == '\\')
+            return (0x37, true);
+        return (ascii is >= (byte)'a' and <= (byte)'z' ? (byte)(ascii - 0x20) : ascii, false);
+    }
+
     /// <summary>The menus PoD's turn menu reads (<see cref="PodMenuCalls.Pick"/>).</summary>
     public enum PodMenu { Main, Speed }
 
@@ -276,9 +297,13 @@ public sealed partial class FightMenu
     /// <summary>
     /// PoD <c>tpov_005f:15d0</c>, the speed menu: until Exit, the game speed (global byte 0x11) shown ("game speed:
     /// (n)", DS:29F3, <c>tpov_00ec:142f</c>) with Faster (when &gt; 0), Slower (when &lt; 9) and Exit
-    /// (<c>tpov_0108:1009</c>("", DS:2F11, 0, 0)); Faster −1, Slower +1. The answer's extended flag is not read (an
-    /// extended key whose scan code is 0, 1 or 2 counts as that word: Escape's 1 is Slower) <c>[?]</c> whether the menu
-    /// routine can return one here.
+    /// (<c>tpov_0108:1009</c>("", DS:2F11, 0, 0)); Faster −1, Slower +1. The answer's extended flag DS:AAE6 is not read:
+    /// AL alone is compared with 0 and 1 (<c>:169c</c>, <c>:16aa</c>) and with 2 at the loop's top (<c>:15db</c>), as here.
+    /// The menu routine does return extended answers here (keypad flag 0: an extended key's scan code, Escape 0x1B,
+    /// <see cref="GoldBox.Core.Game.PodMenu.Key"/>); Escape and the cursor keys are no word and the menu is read again.
+    /// Only a BIOS key 0 with scan code 0..2 would count as Faster / Slower / Exit (Ctrl-Break's 0x0000; the 101-key
+    /// Alt-Esc 0x0100 needs INT 16h function 0x10): whether the key read root:6887 ever passes one is not read
+    /// <c>[?]</c>; the Client gives none.
     /// </summary>
     public void PodSpeed()
     {
@@ -410,9 +435,9 @@ public class PodMenuCalls(FightMenu menu)
             Fight.Memory.PodGlobals[n] = v;
     }
 
-    /// <summary>DS:C592, Turn's limit on the combat byte +0x10: LOADMON's count (<c>EclVm.PodC592</c>); here the AI's
-    /// copy <see cref="PodAi.HealLimit"/>, which nothing sets in play yet (wiring open: Turn is not offered).</summary>
-    public virtual byte TurnLimit => (Menu.Ai as MonsterAi)?.PodTurn?.HealLimit ?? 0;
+    /// <summary>DS:C592, Turn's limit on the combat byte +0x10: LOADMON's count of records with byte 0x13A
+    /// (<see cref="Fight.PodC592"/>, set by the host from <c>EclVm.PodC592</c>).</summary>
+    public virtual byte TurnLimit => Fight.PodC592;
 
     /// <summary>The turn order DS:AEED + 4k (slot k = index k − 1) and DS:B011 (1-based) of the round in play.</summary>
     public virtual IList<EclCharacter> Order => Fight.PodOrder;
@@ -450,7 +475,7 @@ public class PodMenuCalls(FightMenu menu)
     /// <summary>PoD <c>tpov_00aa:1067</c>(var done): the Use screen.</summary>
     public virtual bool Use(EclCharacter c) => Menu.Screens.Use(Fight, c, Menu);
     /// <summary>PoD <c>tpov_00aa:0c9d</c>(var done): the View screen.</summary>
-    public virtual bool View(EclCharacter c) => Menu.Screens.View(Fight, c, Menu);
+    public virtual bool View(EclCharacter c) => Fight.PodView is { } view ? view(c) : Menu.Screens.View(Fight, c, Menu);
     /// <summary>PoD <c>tpov_00a1:0e67</c>(creature): the attacks left.</summary>
     public virtual void AttacksLeft(EclCharacter c) =>
         FightRules.RecalcAttacksLeft(c, Fight.Record(c), Fight.Items, Fight.State, Fight.Effects, cotab: true);
@@ -485,8 +510,14 @@ public class PodMenuCalls(FightMenu menu)
         FightMenu.GodsIntervene(Fight);
         return true;
     }
-    /// <summary>PoD <c>tpov_0135:141f</c>(creature, a, b): the creature's panel.</summary>
-    public virtual void Panel(EclCharacter c, byte a, byte b) { }
+    /// <summary>PoD <c>tpov_0135:141f</c>(creature, margin, cursor): the creature's panel (<see cref="PodCombatScreen.Panel"/>:
+    /// arena +4 / +5 set, the view stepped to the creature with the margin, +4 / +5 back). Ghidra lists the parameters in
+    /// reverse; the creature is pushed first (s185).</summary>
+    public virtual void Panel(EclCharacter c, byte a, byte b)
+    {
+        if (Fight.Map is CombatMap m)
+            m.PodScreen.Panel(b, a, c);
+    }
     /// <summary>PoD <c>tpov_00ec:0c95</c>(creature): the creature shown.</summary>
     public virtual void Show(EclCharacter c) { }
     /// <summary>PoD root:1637(0, 0x17, 0x27, 0x18): the text row cleared.</summary>

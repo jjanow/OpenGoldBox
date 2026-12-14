@@ -62,6 +62,8 @@ public class PodAfterCombatHostTests
         public (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words)
         {
             Log.Add("keymenu " + string.Join("/", words));
+            if (words.Count == 1)
+                return (0, false); // the one-word key waits (the summary's DS:0E12, WAITKEY's DS:0E34): any key
             return Keys.Count > 0 ? Keys.Dequeue() : (0x1B, true);
         }
         public int InputNumber() => 0;
@@ -128,7 +130,7 @@ public class PodAfterCombatHostTests
         Assert.Contains(caster.Items, it => it[0] > 2 && it[1] == (byte)'*'); // taken, named with "* "
         Assert.Empty(g.Vm.PodTreasureItems);
         Assert.Equal(40u, g.Vm.PodTreasureMoney[0]); // left behind on No
-        var menus = player.Log.Where(l => l.StartsWith("keymenu ", StringComparison.Ordinal)).ToList();
+        var menus = player.Log.Where(l => l.StartsWith("keymenu ", StringComparison.Ordinal)).Where(l => l.Contains('/')).ToList(); // not the one-word key waits
         Assert.Equal(5, menus[0].Split('/').Length); // member 0 knows no detect spell: no Detect
         Assert.Equal(6, menus[1].Split('/').Length); // the caster current: Detect offered
         Assert.Contains(player.Log, l => l.StartsWith("menu ", StringComparison.Ordinal) && l.Contains('*'));

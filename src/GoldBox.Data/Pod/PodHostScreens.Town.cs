@@ -33,6 +33,8 @@ public static partial class PodHostScreens
         if (program is not null)
             hooks.ShopStock ??= (_, set) => PodShopStock.Ids(program, set);
         hooks.Shop ??= (g, set) => Shop(g, set, program);
+        if (program?.Program.Overlay is not null)
+            hooks.KeyWaitWord ??= PodTownScreens.Text(a => program.Program.Ds[a & 0xFFFF], 0x0E34).TrimStart('~'); // WAITKEY's DS:0E34
         AttachTemple(hooks, program); // the temple and the treasure screen (lane W2)
         AttachItems(hooks, program); // item names and the View page (lane W3)
         if (vault is not null)
@@ -107,17 +109,22 @@ public static partial class PodHostScreens
         {
             var shown = offered.ToList();
             offered.Clear();
-            var (answer, ext) = P.KeyMenu(null, shown.Select(c => c < words.Length ? words[c] : c.ToString()).ToList());
+            var (answer, ext) = P.MemberKeyMenu(null, shown.Select(c => c < words.Length ? words[c] : c.ToString()).ToList());
             Extended = (byte)(ext ? 1 : 0);
+            clicked = ext && answer >= PodMemberKeys.Click ? answer - PodMemberKeys.Click : null; // DS:9CF6 (s185 lane J)
             if (ext)
-                return (byte)answer;
+                return clicked is null ? (byte)answer : PodMemberKeys.Up; // a click: through the Up / Down branch to the member keys
             return (byte)shown[Math.Clamp(answer, 0, shown.Count - 1)];
         }
+
+        /// <summary>The member a click picked with the last menu (DS:9CF6 with DS:C5C5 set), for the member keys.</summary>
+        private int? clicked;
 
         public void MemberKey(byte key)
         {
             if (g.Memory.Party is { } party)
-                PodMemberKeys.Apply(party, key);
+                PodMemberKeys.ApplyCode(party, clicked is { } k ? PodMemberKeys.Click + k : key);
+            clicked = null;
         }
 
         public void Buy() => PodShopLoops.Buy(new BuyCalls(g), texts);
@@ -162,7 +169,9 @@ public static partial class PodHostScreens
         {
             var rows = Stock.Select(PodShopLoops.Name).ToList();
             rows.Add("EXIT");
-            int i = P.Menu(null, rows, true);
+            // tpov_0052:02e9: tpov_0108:1d45(DS:2AC0, DS:3058 "Buy", 1, 1, 0x26, 0x12, ..., exit 1, last 0)
+            P.SetListWindow(new PodListWindowSpec(PodHostScreens.Text(g, "PodShop.Buy", "Buy").Trim(), 1, 1, 0x26, 0x12, false));
+            int i = P.Menu(AfterCombatProgramTexts?.ListHeading, rows, true); // the prompt DS:2AC0 "items : "
             Redraw = 0;
             if (i < 0 || i >= Stock.Count)
             {
@@ -265,19 +274,24 @@ public static partial class PodHostScreens
         public byte Menu()
         {
             var shown = offered.ToList();
-            var (answer, ext) = P.KeyMenu(null, shown.Select(c => c < words.Length ? words[c] : c.ToString()).ToList());
+            var (answer, ext) = P.MemberKeyMenu(null, shown.Select(c => c < words.Length ? words[c] : c.ToString()).ToList());
             Extended = (byte)(ext ? 1 : 0);
+            clicked = ext && answer >= PodMemberKeys.Click ? answer - PodMemberKeys.Click : null; // DS:9CF6 (s185 lane J)
             if (ext)
-                return (byte)answer;
+                return clicked is null ? (byte)answer : PodMemberKeys.Up; // a click: through the Up / Down branch to the member keys
             return (byte)shown[Math.Clamp(answer, 0, shown.Count - 1)];
         }
 
         public void MemberLine(bool on) { } // the Client lights the current member itself
 
+        /// <summary>The member a click picked with the last menu (DS:9CF6 with DS:C5C5 set), for the member keys.</summary>
+        private int? clicked;
+
         public void MemberKey(byte key)
         {
             if (g.Memory.Party is { } party)
-                PodMemberKeys.Apply(party, key);
+                PodMemberKeys.ApplyCode(party, clicked is { } k ? PodMemberKeys.Click + k : key);
+            clicked = null;
         }
 
         public void View()

@@ -78,6 +78,10 @@ public static class EffectTexts
     /// (<c>tpov_00c2:4f95</c>, CS:4F7B), each shown under the caster's name.</summary>
     public const string CotabTeleports = "EffectMsg.CotabTeleports", CotabDeadlyCloud = "EffectMsg.CotabDeadlyCloud";
 
+    /// <summary>PoD's Gate (126, <c>tpov_00bb:62b4</c>): "gates in" (CS:6293, through <c>tpov_00e2:21fc</c>'s effect
+    /// message) and the caster's line "summons is not answered" (CS:629C), keys of PoD's catalog.</summary>
+    public const string PodGatesIn = "EffectMsg.PodGatesIn", PodNotAnswered = "EffectMsg.PodNotAnswered";
+
     /// <summary>Curse's own keys (<see cref="CotabSnakes"/> …, <see cref="CotabFlameType"/> …).</summary>
     public static readonly IReadOnlyList<string> CotabAll =
     [
@@ -87,7 +91,7 @@ public static class EffectTexts
         CotabMiscasts, CotabTeleports, CotabDeadlyCloud, CotabGazes, CotabReflects, CotabStoned, CotabBreathes,
         CotabSpitsAcid, CotabSpitsAndMisses, CotabBreathesAcid, CotabBreathesFire, CotabBitesFire, CotabThrowsLightning,
         CotabIsParalyzed, CotabDisintegrateRay, CotabDisintegrated, CotabStoneRay, CotabRayStoned, CotabDeathRay,
-        CotabRayKilled, CotabWoundsYou, SotsbSwallowed, SotsbBelches, SotsbDigested,
+        CotabRayKilled, CotabWoundsYou, SotsbSwallowed, SotsbBelches, SotsbDigested, PodGatesIn, PodNotAnswered,
     ];
 
     /// <summary>Every key (the catalog must hold each one).</summary>

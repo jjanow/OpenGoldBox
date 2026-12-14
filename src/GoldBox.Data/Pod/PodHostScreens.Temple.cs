@@ -91,7 +91,15 @@ public static partial class PodHostScreens
         var spellNames = program?.SpellNames();
         while (true)
         {
-            int code = Pick(p, words, [0, 1, 2, 3]);
+            // tpov_004c:0b3c: Up / Down the member (tpov_00aa:2f7b), Escape = Exit
+            var (code, ext) = MemberPick(p, words, [0, 1, 2, 3]);
+            if (ext)
+            {
+                if (code == 0x1B)
+                    break;
+                MemberKey(g, code);
+                continue;
+            }
             if (code == 3)
                 break;
             if (m.Party?.Current is not { } who)
@@ -103,6 +111,8 @@ public static partial class PodHostScreens
                     var rows = PodTemple.RowSpells.Select(s => spellNames is not null && s - 1 < spellNames.Count ? spellNames[s - 1] : $"SPELL {s}").ToList();
                     rows.Add(Text(g, "Pick.Exit", "Exit").Trim());
                     p.Print($"{who.Name} {who[CreatureField.Hp]}/{who[CreatureField.HpMax]}", true);
+                    // tpov_004c:0836: tpov_0108:1d45(DS:278C "", DS:3144 "Heal", 2, 3, 0x26, 0xF, ..., exit 1, last 0)
+                    p.SetListWindow(new PodListWindowSpec(Text(g, "PodTemple.Heal", "Heal").Trim(), 2, 3, 0x26, 0xF, false));
                     int row = p.Menu(null, rows, true);
                     if (row < PodTemple.RowSpells.Length)
                         temple.Run((PodTemple.Cure)row, who);

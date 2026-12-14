@@ -264,7 +264,10 @@ public sealed partial class CombatChooser
     /// The cast message (0x27D48 → 0x2A332, read s18, s19): in a fight, START 0x16EC writes the caster and the "casts a
     /// spell" words into the panel from row 10 with its pause (pause flag 1 at 0x2A36B) and clears them; then row 23 is
     /// cleared and "Spell:" with the spell's name is written there in green (it stays while the spell's results are
-    /// shown; DOSBox-X s18: the AI's Hold Person and Magic Missile).
+    /// shown; DOSBox-X s18: the AI's Hold Person and Magic Missile). PoD's announce <c>tpov_00bb:6cf9</c>(caster, text,
+    /// spell) in a fight (DS:880C = 5) is the same: <c>tpov_00ec:1b08</c>(caster, CS:6CE4 "Casts a Spell", pause 1, row 10)
+    /// (its text argument unused there), row 23 cleared (<c>root:1637</c>(0, 23, 39, 23)), "Spell:" (CS:6CF2) and the
+    /// name DS:53CD + 0x23·spell at (0, 23) in colour 10 (<c>root:4b44</c>), no pause (read s185).
     /// </summary>
     private void SayCast(EclCharacter caster, int spell)
     {

@@ -11,6 +11,7 @@ namespace GoldBox.Core.Tests;
 /// 6a): H, Human Change Classes PoD tpov_0102:0e0c (lane H3's PodClassChange); Modify PoD tpov_0075:2668; the icon editor
 /// PoD tpov_0075:3d36 in Create and Alter.
 /// </summary>
+[Collection("PodHostScreens")] // PodHostScreens.AttachItems sets the static program hooks (CastProgram / SpellNames)
 public class PodStartMenuWiringTests
 {
     private static (PodGame G, PodStartFlowTests.FlowPlayer P, PodStartMenuHost H) Host()

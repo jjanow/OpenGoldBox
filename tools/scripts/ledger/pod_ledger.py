@@ -79,8 +79,11 @@ POD_STATUS_HAND = {
     'tpov_006b:03be': ('W', 'PodCampSpells / PodCampCheck.Allowed (lane G); CampFix.Pools\' zone test'),
     'tpov_00b2:07c4': ('W', 'PodCamp (the rest tick, PodCampRest.FinishMemorise; lane G)'),
     'tpov_00bb:3336': ('W', 'FightSpells (spell 43, lane E2); the temple calls it (PodHostScreens.TempleSpells)'),
-    # cited by name only: PodAfterCombat's CreatureLeft seam names it; the host's call does nothing yet (s178)
-    'tpov_013e:0101': ('P', 'named by PodAfterCombat\'s CreatureLeft seam (the icon freed); the host leaves it a no-op'),
+    # s185 lane D: PodCombatIcons.Free under pod_flight_picture_oracle.py (the Client keeps no slot table to free)
+    'tpov_013e:0101': ('W', 'PodCombatIcons.Free; oracle (pod_flight_picture_oracle.py frees)'),
+    # s185 lane D: not a routine: the operand of tpov_00ec:07c0's far call at :0829 (9a 54 03 7f 04); Ghidra's
+    # "caller" tpov_00aa:03a6 is a near jmp 0x31b inside tpov_00aa
+    'tpov_00ec:082b': ('—', 'not a routine: the far call operand at tpov_00ec:0829 inside :07c0 (Ghidra false entry)'),
     # string data before a routine (as the Curse ledger's tpov_009d rows): no routine
     'tpov_006b:0371': ('—', 'string data 0371-03bd; the routine is :03be'),
     'tpov_006b:0b11': ('—', 'string data 0b11-0b68; the routine is :0b69'),
@@ -129,8 +132,7 @@ POD_STATUS_HAND = {
     'tpov_0043:0000': ('W', 'PROGRAM 1: save to slot Z then quit with 17h (PodGameFlow, pod-ecl.md PROGRAM ids)'),
     'tpov_00ec:146b': ('W', 'reuse: Curse\'s port of the same code (Str of a word)'),
     'tpov_00ec:14a5': ('W', 'reuse: Curse\'s port of the same code (Str of a long integer)'),
-    'tpov_012a:1150': ('P', 'Load3DMap: PodGameHost.LoadMap (GEO1 block, PorGeo\'s size check); the global area '
-                       'byte +0xC5 := id not written `[?]`'),
+    'tpov_012a:1150': ('W', 'Load3DMap: PodMap3D / PodGame.Load3DMap (byte +0xC5 := id); oracle (pod_map_bits_oracle.py)'),
     # library pieces: Turbo Pascal run-time inner entries (Curse partners are library)
     'root:9024': ('—', 'run-time library inner entry (Curse partner root:9d97, library)'),
     'root:927a': ('—', 'run-time library inner entry (Curse partner root:9fed, library)'),

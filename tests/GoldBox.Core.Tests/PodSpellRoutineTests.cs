@@ -88,7 +88,7 @@ public sealed class PodSpellRoutineTests
 
     /// <summary>The ids whose routine Core runs and every compared case matches (s176 lane E2).</summary>
     private const string PinnedModelled =
-        "1,2,3,10,12,13,14,21,23,26,27,35,36,37,39,40,41,43,46,48,49,51,55,56,57,58,59,60,62,63,67,70,71,73,75,76,78,79,81,82,84,85,86,89,92,93,94,96,98,99,102,104,105,106,107,108,109,110,111,112,113,114,116,117,120,121,123,125";
+        "1,2,3,10,12,13,14,21,23,26,27,35,36,37,39,40,41,43,46,48,49,51,55,56,57,58,59,60,62,63,67,70,71,73,75,76,78,79,81,82,84,85,86,89,92,93,94,96,98,99,102,104,105,106,107,108,109,110,111,112,113,114,116,117,120,121,123,125,126";
 
     /// <summary>A case's run in Core: the per-case differences, whether a handler body was reached.</summary>
     private static (List<string> Diffs, bool Handler, bool Modelled) Run(JsonElement k)

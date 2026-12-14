@@ -79,6 +79,9 @@ public static partial class PodHostScreens
             if (rows.Count == 0)
                 return (0x1B, null);
             var t = CoinTexts(program);
+            // tpov_0108:1d45(DS:166B, DS:2B8D "Select", the box): tpov_00aa:2963 (0x14, 9, 0x26, 0xF), :2c9c (1, 0x11,
+            // 0x26, 0x16), tpov_00b5:0d00 (2, 2, 0xF, 8)
+            P.SetListWindow(new PodListWindowSpec(Text(g, "Pick.Select", "Select").Trim(), box.Left, box.Top, box.Right, box.Bottom, false));
             int i = P.Menu(t.Heading, [.. rows, "Exit"], true);
             return i >= 0 && i < rows.Count ? ((byte)0, i) : ((byte)0x1B, null);
         }

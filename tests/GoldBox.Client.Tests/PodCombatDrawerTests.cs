@@ -94,6 +94,18 @@ public class PodCombatDrawerTests
             // PodMemberIcon; Dominic's over the cursor box COMSPR 15, tpov_0135:02ac, s184) but one, (26, 12): the
             // original's placement bug puts the seventh ally there (DOSBox-X), the fixed placement with its team
             // (PodFightHostingTests.Gate_fight_placement_with_the_team_bug_kept_matches_dosbox)
+            // s185: the Client's view shows the arena's origin (+2 / +3) on a PoD fight, not PoR's scroll rule: the fight
+            // start puts it at the first creature's cell - 3 (25, 10); Dominic's turn panel tpov_0135:141f(creature,
+            // margin 2, cursor 1) leaves it there (his x 26 within 2 of the centre 28), so DOSBox-X's (24, 10) came from
+            // the turns before his (its own seed)
+            Assert.Equal((25, 10), ((int)map.Arena.ViewX, (int)map.Arena.ViewY));
+            map.PodScreen.Drawing = false;
+            map.PodScreen.Panel(1, 2, dominic);
+            Assert.Equal((25, 10), ((int)map.Arena.ViewX, (int)map.Arena.ViewY));
+            var follow = new CombatView { Fight = fight, ViewX = 0, ViewY = 0 };
+            follow.Rebuild(dx0, dy0, 3);
+            Assert.Equal((25, 10), (follow.ViewX, follow.ViewY));
+            map.PodScreen.Drawing = true;
             var allowed = new HashSet<(int, int)> { (26, 12) };
             Assert.True(bestBad.All(allowed.Contains), $"differ at {string.Join(" ", bestBad)} (origin {bestOrigin})");
             Assert.True(best >= 48, $"{best} of 49 cells equal at {bestOrigin}");

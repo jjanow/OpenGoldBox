@@ -30,6 +30,10 @@ public sealed partial class EffectHandlers
         }
     }
 
+    /// <summary>PoD <c>tpov_00ec:1b08</c>(creature, text, pause 1, row 10) from a spell routine: the message line, as
+    /// Curse's <see cref="CotabLine"/>.</summary>
+    internal void PodLine(EclCharacter c, string key) => CotabLine(c, key, 10, true);
+
     /// <summary><c>tpov_00ed:1788</c>(creature, text, row, pause): the message line (PoR's START 0x16EC).</summary>
     private void CotabLine(EclCharacter c, string key, int row, bool pause)
     {

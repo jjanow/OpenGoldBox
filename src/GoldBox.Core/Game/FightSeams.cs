@@ -126,6 +126,13 @@ public interface IFightMoves
     void StepCotab(Fight fight, EclCharacter c, int direction) => Step(fight, c, direction);
 }
 
+/// <summary>A front end's <see cref="IFightMoves"/> around the game's (the Client's shown moves): PoD's AI and turn undead
+/// reach the map code's own PoD routines through <see cref="Fight.OwnMoves"/>.</summary>
+public interface IFightMovesWrapper
+{
+    IFightMoves Inner { get; }
+}
+
 /// <summary>
 /// Casting in a fight: the spell list a creature can cast now and the cast itself (target pick, effects, saves).
 /// Implemented by the spell code; used by the AI and the menu.

@@ -19,15 +19,21 @@ public sealed class PodClientView
     public const int X = 24, Y = 24;
 
     public PodViewScreen Screen { get; }
-    private readonly PodFrame.Layout? _frame;
+    private readonly PodFrame.Layout? _frame, _outer;
     private readonly ScreenPalette? _palette;
+    private readonly Func<string, int, byte[]?>? _block;
     private int _wallSet = -1, _borders = -1;
+    private int? _pictureBlock;
+    private byte[]? _picture;
 
-    private PodClientView(PodViewScreen screen, PodFrame.Layout? frame, ScreenPalette? palette)
+    private PodClientView(PodViewScreen screen, PodFrame.Layout? frame, PodFrame.Layout? outer, ScreenPalette? palette,
+        Func<string, int, byte[]?>? block)
     {
         Screen = screen;
         _frame = frame;
+        _outer = outer;
         _palette = palette;
+        _block = block;
         Screen.Art.LoadAreaMapTiles();
         palette?.LoadVga(Screen.Palette);
     }
@@ -39,8 +45,61 @@ public sealed class PodClientView
             return null;
         var frames = PodViewImport.FrameLayouts(module);
         return new PodClientView(new PodViewScreen(PodViewImport.Art(module), tables),
-            frames is not null && frames.TryGetValue("view", out var l) ? l : null, palette);
+            frames is not null && frames.TryGetValue("view", out var l) ? l : null,
+            frames is not null && frames.TryGetValue("clearOuter", out var o) ? o : null, palette, module.ArtData);
     }
+
+    /// <summary>PoD <c>root:14f4</c>: CLEARBOX (0, 0)..(38, 22), then the outer frame <c>root:14e6</c> (BORDERS' pieces).</summary>
+    public void DrawOuterFrame(IndexedFrame f)
+    {
+        f.FillRect(0, 0, 39 * 8, 23 * 8, 0);
+        if (_outer is { } layout)
+            DrawPieces(f, layout);
+    }
+
+    private void DrawPieces(IndexedFrame f, PodFrame.Layout layout)
+    {
+        if (Screen.Art.Blocks[2] is not { Items.Count: > 0 } borders)
+            return;
+        foreach (var p in layout.Pieces)
+            if (p.Piece >= 0 && p.Piece < borders.Items.Count)
+                VgaDraw.Picture(f, 8 * p.Column, 8 * p.Row, 8, 8, borders.Items[p.Piece]);
+    }
+
+    /// <summary>
+    /// A picture in the view window instead of the 3D view: the frame, then PIC block <paramref name="block"/>'s frame 0 at
+    /// (24, 24) (PoD <c>tpov_0111:01f1</c>("PIC", block, 0) and <c>tpov_0111:00a8</c>(0, 1, 3, 3)). Its colours go to the
+    /// DAC when it is first shown (<see cref="LoadColours"/>: DS:D91E := 1, so the next 3D redraw puts the view's back).
+    /// </summary>
+    public void DrawPicture(IndexedFrame f, int block, PodGame? game = null)
+    {
+        if (game is not null && game.Memory.PodGlobals[0x39] != _borders)
+        {
+            _borders = game.Memory.PodGlobals[0x39];
+            Screen.LoadBorders(_borders); // BORDERS as the 3D redraw keeps it (the frame around the picture)
+        }
+        if (_pictureBlock != block)
+        {
+            _pictureBlock = block;
+            _picture = null;
+            if (_block?.Invoke("PIC1", block) is { } b && PodAnimation.TryDecode(b) is { Frames.Count: > 0 } a)
+            {
+                _picture = a.Compose(0);
+                _pictureSize = (a.Width, a.Height);
+                LoadColours(a.Colours);
+            }
+        }
+        if (_frame is { } layout)
+            DrawPieces(f, layout);
+        if (_picture is { } px)
+            VgaDraw.Picture(f, X, Y, _pictureSize.W, _pictureSize.H, px);
+        _palette?.SyncVga();
+    }
+
+    private (int W, int H) _pictureSize;
+
+    /// <summary>The picture taken down: the next <see cref="Draw"/> is the 3D view (its colours back, DS:D91E).</summary>
+    public void PictureDown() => _pictureBlock = null;
 
     /// <summary>
     /// A still's colours into the screen's DAC (the fight's pictures, <see cref="PodCombatDrawer"/>; the program's combat
@@ -71,10 +130,8 @@ public sealed class PodClientView
             _wallSet = game.WallSet;
             Screen.LoadWallSet(_wallSet);
         }
-        if (_frame is { } layout && Screen.Art.Blocks[2] is { Items.Count: > 0 } borders)
-            foreach (var p in layout.Pieces)
-                if (p.Piece >= 0 && p.Piece < borders.Items.Count)
-                    VgaDraw.Picture(f, 8 * p.Column, 8 * p.Row, 8, 8, borders.Items[p.Piece]);
+        if (_frame is { } layout)
+            DrawPieces(f, layout);
         if (game.Map is { } map)
         {
             var pos = m.Position;

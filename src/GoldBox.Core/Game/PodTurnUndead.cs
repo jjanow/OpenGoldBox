@@ -132,7 +132,7 @@ public class PodTurnCalls(Fight fight, Func<int, sbyte> table)
     /// <summary>PoD <c>tpov_00e2:149c</c>(text, 3, creature): it flees.</summary>
     public virtual void Flees(EclCharacter t)
     {
-        if (fight.Moves is FightMoves m)
+        if (fight.OwnMoves is { } m)
             m.PutOutOfPlay(fight, t, CreatureStatus.Fled);
         else
         {

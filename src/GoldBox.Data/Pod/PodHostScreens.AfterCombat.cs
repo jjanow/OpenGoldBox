@@ -19,10 +19,14 @@ public static partial class PodHostScreens
     /// The step's own texts as the program holds them (<see cref="AfterCombatTextsOf"/>): the loot menu's words DS:311B
     /// (<c>tpov_004f:107c</c>), the treasure-left lines DS:2525 / DS:254E, the take menu's prompt and words CS:0F5F /
     /// CS:0F66 (<c>:0f77</c>), the item list's heading and word DS:2AC0 / DS:30C9 (<c>:0d89</c>), the defeat lines
-    /// CS:140E / CS:1445 (<c>:145f</c>). Null: the module's keys stand in.
+    /// CS:140E / CS:1445 (<c>:145f</c>), the summary's lines (<c>:0b99</c>): fled DS:23B4, lost DS:23DD, won DS:2406,
+    /// treasure DS:2481, no treasure DS:24AA, the share's start DS:24D3 and end DS:24FC, and its key word DS:0E12. Null:
+    /// the module's keys stand in.
     /// </summary>
     public sealed record AfterCombatTexts(string LootWords, string TreasureLeft, string ClaimIt, string TakePrompt,
-        string TakeWords, string ListHeading, string ListWord, string Defeat, string PressKey);
+        string TakeWords, string ListHeading, string ListWord, string Defeat, string PressKey, string? Fled = null,
+        string? Lost = null, string? Won = null, string? Treasure = null, string? NoTreasure = null, string? Each = null,
+        string? Points = null, string? Continue = null);
 
     /// <summary>The texts of <see cref="AfterCombatTexts"/> from the program (null without it or without GAME.OVR).</summary>
     public static AfterCombatTexts? AfterCombatTextsOf(PodProgram? program)
@@ -32,7 +36,8 @@ public static partial class PodHostScreens
         var ds = program.Program.Ds.ToArray();
         string D(int at) => PodTownScreens.Text(a => ds[a & 0xFFFF], at);
         string C(int at) => Cs(program, Unit004f, at);
-        return new(D(0x311B), D(0x2525), D(0x254E), C(0x0F5F), C(0x0F66), D(0x2AC0), D(0x30C9), C(0x140E), C(0x1445));
+        return new(D(0x311B), D(0x2525), D(0x254E), C(0x0F5F), C(0x0F66), D(0x2AC0), D(0x30C9), C(0x140E), C(0x1445),
+            D(0x23B4), D(0x23DD), D(0x2406), D(0x2481), D(0x24AA), D(0x24D3), D(0x24FC), D(0x0E12));
     }
 
     /// <summary>The after-combat texts of the program <see cref="AttachItems"/> saw (null: the module's keys).</summary>
@@ -137,36 +142,48 @@ public static partial class PodHostScreens
             P.WaitKey();
         }
 
+        /// <summary>
+        /// PoD <c>tpov_004f:0b99</c>'s screen: <c>root:14f4</c>(0) (the screen above row 23 cleared, the outer frame), each
+        /// line by <c>root:4b44</c>(1, row, 10, 0, text): the first line on row 3, the share (DS:24D3 and the number,
+        /// <c>root:998d</c> with no width) on row 5 and DS:24FC on row 7 (unless global byte 0x1E), the treasure line on
+        /// row 10; then <c>tpov_0108:1009</c>(DS:278C "", DS:0E12, 1, 0), its one word lit. DOSBox-X (save <c>sasha</c>,
+        /// s185): the cells equal.
+        /// </summary>
         public void SummaryScreen(PodSummaryLine line, int share, bool experienceLines, PodSummaryLootLine loot)
         {
-            P.Print(line switch
+            var d = new List<PodCharacterPage.Draw> { PodCharacterPage.Draw.OuterFrame };
+            d.Add(new(1, 3, 10, line switch
             {
-                PodSummaryLine.NoMonsters => T("Msg.FoundTreasure", "TREASURE"),
-                PodSummaryLine.Fled => T("Msg.PartyFled", "FLED"),
-                PodSummaryLine.Lost => T("Msg.PodPartyLost", "LOST"),
-                _ => T("Msg.PartyWon", "WON"),
-            }, true);
+                PodSummaryLine.NoMonsters => texts?.Treasure ?? T("Msg.FoundTreasure", "TREASURE"),
+                PodSummaryLine.Fled => texts?.Fled ?? T("Msg.PartyFled", "FLED"),
+                PodSummaryLine.Lost => texts?.Lost ?? T("Msg.PodPartyLost", "LOST"),
+                _ => texts?.Won ?? T("Msg.PartyWon", "WON"),
+            }));
             if (experienceLines)
             {
-                P.PrintReturn();
-                P.Print($"{T("Msg.PodShareEach", "EACH").TrimEnd()} {share} {T("Msg.ExperiencePoints", "XP").Trim()}", false);
+                string each = texts?.Each ?? T("Msg.PodShareEach", "EACH").TrimEnd() + " ";
+                d.Add(new(1, 5, 10, each + share.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                d.Add(new(1, 7, 10, texts?.Points ?? T("Msg.ExperiencePoints", "XP").Trim()));
             }
             if (loot != PodSummaryLootLine.None)
-            {
-                P.PrintReturn();
-                P.Print(loot == PodSummaryLootLine.Treasure ? T("Msg.FoundTreasure", "TREASURE")
-                    : T("Msg.PodNoTreasure", "NO TREASURE"), false);
-            }
-            P.WaitKey();
+                d.Add(new(1, 10, 10, loot == PodSummaryLootLine.Treasure ? texts?.Treasure ?? T("Msg.FoundTreasure", "TREASURE")
+                    : texts?.NoTreasure ?? T("Msg.PodNoTreasure", "NO TREASURE")));
+            P.Page(d);
+            if (texts?.Continue is { Length: > 0 } word)
+                P.KeyMenu("", [word]);
+            else
+                P.WaitKey();
+            P.Page([]);
         }
 
         /// <summary>A key menu of <paramref name="words"/> restricted to <paramref name="codes"/>: the code picked, or an
         /// extended key (Escape, Up, Down) handed back as the program's DS:AAE6.</summary>
         private PodMenuPick KeyPick(string[] words, IReadOnlyList<byte> codes)
         {
-            var (answer, ext) = P.KeyMenu(null, [.. codes.Select(k => k < words.Length ? words[k] : k.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+            var (answer, ext) = P.MemberKeyMenu(null, [.. codes.Select(k => k < words.Length ? words[k] : k.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
+            clicked = ext && answer >= PodMemberKeys.Click ? answer - PodMemberKeys.Click : null; // DS:9CF6 (s185 lane J)
             if (ext)
-                return new PodMenuPick((byte)answer, true);
+                return new PodMenuPick(clicked is null ? (byte)answer : PodMemberKeys.Up, true); // a click: to the member keys
             return new PodMenuPick(codes[Math.Clamp(answer, 0, codes.Count - 1)], false);
         }
 
@@ -194,10 +211,14 @@ public static partial class PodHostScreens
         }
 
         public void MarkCurrent(bool on) { } // the Client draws the party list and its current member itself
+        /// <summary>The member a click picked with the last key menu (DS:9CF6), for the member keys.</summary>
+        private int? clicked;
+
         public void MoveCurrent(byte key)
         {
             if (g.Memory.Party is { } party)
-                PodMemberKeys.Apply(party, key);
+                PodMemberKeys.ApplyCode(party, clicked is { } k ? PodMemberKeys.Click + k : key);
+            clicked = null;
         }
 
         /// <summary>PoD <c>tpov_00aa:0c9d</c> on the current member, with DS:880C as the step set it (6).</summary>
@@ -233,9 +254,10 @@ public static partial class PodHostScreens
         {
             if (!(ShowLoot ?? Chooser is not null))
                 return true;
-            P.Print(texts?.TreasureLeft ?? T("Msg.TreasureLeft", "THERE IS STILL TREASURE LEFT."), true);
+            // root:4c88 twice in the window (1, 0x11)..(0x26, 0x16): DS:2525 in 10, then DS:254E in 15 (DOSBox-X s185)
+            P.PrintIn(texts?.TreasureLeft ?? T("Msg.TreasureLeft", "THERE IS STILL TREASURE LEFT."), true, 10);
             P.PrintReturn();
-            P.Print(texts?.ClaimIt ?? T("Msg.ClaimTreasure", "DO YOU WANT TO GO BACK AND CLAIM IT?"), false);
+            P.PrintIn(texts?.ClaimIt ?? T("Msg.ClaimTreasure", "DO YOU WANT TO GO BACK AND CLAIM IT?"), false, 15);
             var yn = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
             return P.Menu(null, yn, false) == 1;
         }
@@ -257,7 +279,17 @@ public static partial class PodHostScreens
             uint n = (uint)Math.Max(0, P.InputNumber());
             PodMoney.Take(who, g.Vm.PodTreasureMoney, 0, Math.Min(n, g.Vm.PodTreasureMoney[0]), PodShop.Allowance(who));
         }
-        public void Redraw() { }
+        /// <summary>
+        /// PoD <c>tpov_00ec:2ed1</c> with DS:880C = 6 (the step's mode): <c>root:153b</c> (the text window cleared, the
+        /// view's frame), PIC block 0x81 ("PIC" CS:2ECD) loaded and its frame 0 drawn in the view window
+        /// (<c>tpov_0111:01f1</c>, <c>tpov_0111:00a8</c>(0, 1, 3, 3)), the party list (<c>tpov_00ec:07c0</c>), DS:D91E := 1
+        /// (the next 3D redraw puts the view's colours back). DOSBox-X (save <c>sasha</c>, s185): the view square equal.
+        /// </summary>
+        public void Redraw()
+        {
+            P.ClearText();
+            P.ViewPicture(TreasurePicture);
+        }
         public void RefreshCurrent() { }
 
         /// <summary>PoD <c>tpov_004f:0d89</c>'s list: the names <see cref="NameItem"/> left in the items' +0, the heading
@@ -267,6 +299,8 @@ public static partial class PodHostScreens
             var rows = pool.Select(it => it[0] is > 0 and <= 0x28 ? System.Text.Encoding.Latin1.GetString(it, 1, it[0]) : ItemName(it)).ToList();
             rows.Add(T("Pick.Exit", "Exit").Trim());
             P.SetMenuLit(state.MenuCursor); // DS:AAE5 = 1, set by tpov_004f:0e4b before the list
+            // tpov_004f:0d89: root:14f4(0), tpov_0108:00cb(0), then tpov_0108:1d45(DS:2AC0, DS:30C9, 1, 1, 0x26, 0x16, ...)
+            P.SetListWindow(new PodListWindowSpec(texts?.ListWord ?? T("Pick.Take", "Take").Trim(), 1, 1, 0x26, 0x16, true));
             int i = P.Menu(texts?.ListHeading ?? T("Msg.TakePrompt", "Take: "), rows, true);
             if (i >= pool.Count)
                 return true;
@@ -275,8 +309,13 @@ public static partial class PodHostScreens
         }
         public bool GiveItem(byte[] item) =>
             g.Memory.Party?.Current is { } who && PodShop.Copy(who, item, PodShop.Recount);
-        public void End() { }
+        /// <summary>PoD <c>tpov_00ec:3e0e</c> at the step's end; the treasure picture stays up until the next redraw
+        /// (the area loop's), which the Client's view is.</summary>
+        public void End() => P.ViewPicture(null);
     }
+
+    /// <summary>The treasure picture: PIC block 0x81, loaded by PoD <c>tpov_00ec:2ed1</c> in DS:880C = 6.</summary>
+    public const int TreasurePicture = 0x81;
 
     /// <summary>
     /// The loot menu's Detect: PoD <c>tpov_00bb:121c</c>(var done, 0, 0, spell) outside a fight on the current member
@@ -285,34 +324,10 @@ public static partial class PodHostScreens
     /// bit 7), DS:A7D5 = spell, its routine, DS:A7D5 = DS:A7DC = 0, <c>tpov_00ec:1bef</c>). The effect engine's camp
     /// settings are put back afterwards. Returns the outcome (null without the spell table or a current member).
     /// </summary>
-    public static CampCast.Outcome? LootCast(PodGame g, int spell)
-    {
-        if (g.Kit is not { } kit || g.Memory.Party is not { } party || party.Current is null)
-            return null;
-        var fx = g.Effects;
-        var (inCombat, campSpells, list, current) = (fx.InCombat, fx.CampSpells, fx.List, fx.CurrentCharacter);
-        try
+    public static CampCast.Outcome? LootCast(PodGame g, int spell) =>
+        CastOutside(g, spell, announce: false, item: false, new CampCast.Hooks
         {
-            var spells = new FightSpells(kit.Spells, fx, r => r == 0 ? (ushort)0 : g.Rng.Next(r))
-            {
-                Pod = true,
-                Cotab = true,
-                PodMemory = g.Memory,
-            };
-            if (g.Recalc is { } recalc)
-                spells.PodRecalc = (flag, c) => recalc.Abilities(c, (byte)flag);
-            spells.Event += (c, _, ev) => TempleLine(g, c, ev);
-            var cast = new CampCast(spells, party);
-            bool done = false;
-            return cast.Run(spell, announce: false, new CampCast.Hooks
-            {
-                CombatOnly = (_, _) => false, // [?] the "lose it" lines: the loot's spells 5, 0x0B, 0x4D all have mode 1
-                PickMember = _ => party.Current,
-            }, ref done);
-        }
-        finally
-        {
-            (fx.InCombat, fx.CampSpells, fx.List, fx.CurrentCharacter) = (inCombat, campSpells, list, current);
-        }
-    }
+            CombatOnly = (_, _) => false, // [?] the "lose it" lines: the loot's spells 5, 0x0B, 0x4D all have mode 1
+            PickMember = _ => g.Memory.Party?.Current,
+        });
 }

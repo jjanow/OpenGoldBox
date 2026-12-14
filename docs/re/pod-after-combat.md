@@ -73,6 +73,26 @@ member). The others lose their combat record. The head becomes current.
 - The fled summary frees the pool's items but keeps the list head DS:A7CA, so the treasure line and the loot menu see
   freed items; the fix empties the pool (`KeepFledPoolBug`).
 
+## 6a. The screens (s185, against DOSBox-X)
+
+- Summary `:0b99`: `root:14f4`(0) (CLEARBOX (0, 0)..(38, 22) by `root:1637`, the outer frame `root:14e6`), then each line
+  by `root:4b44`(1, row, 10, 0, text): the first (fled DS:23B4, lost DS:23DD, won DS:2406, no monsters DS:2481) on row 3;
+  unless global byte 0x1E, DS:24D3 + the share (`root:998d`, no width) on row 5 and DS:24FC on row 7; with monsters met
+  DS:2481 (treasure) or DS:24AA (none) on row 10; then `tpov_0108:1009`(DS:278C "", DS:0E12 "Press button or enter to
+  continue", 1, 0), the one word lit.
+- `tpov_00ec:2ed1` in mode 6 (the loot menu's start and the take loop's end): `root:153b`, PIC block 0x81 ("PIC",
+  CS:2ECD) loaded (`tpov_0111:01f1`) and frame 0 drawn at (3, 3) (`tpov_0111:00a8`(0, 1, 3, 3)), the party list
+  `tpov_00ec:07c0`, DS:D91E := 1. No position line `:301c` in this mode.
+- Take list `:0d89`: `root:14f4`(0), `tpov_0108:00cb`(0), `tpov_0108:1d45`(DS:2AC0 "items : ", DS:30C9 "Take", 1, 1,
+  0x26, 0x16, list, exit 1, last 0, ...).
+- Leaving with treasure: DS:2525 in 10, then DS:254E in 15 (`047f:0498`'s colour argument).
+- Party list `tpov_00ec:07c0`: `PodPartyListDraw` (column 1 in mode 0, else 0x11; "Name" CS:07B4 and "AC  HP" CS:07B9 at
+  row 2 in 15; members from row 4: the current one's name in 15, the others' by `:1c22`; AC `:0b21` at 0x20 + k, HP
+  `:0baa` at 0x24 + k right-aligned by digit count).
+- On the host: `IPodPlayer.Page` (with `PodCharacterPage.Draw.Frame` for `root:14f4`), `ViewPicture`, `SetListWindow`,
+  `PrintIn`. Xvfb and `PodAfterCombatScreenTests`: summary, loot menu, take list and the question equal DOSBox-X
+  (save `sasha`).
+
 ## 7. On the host (s178, completed s183)
 
 `PodHostScreens.AfterCombat` runs the step after every hosted fight (`PodHostScreens.Fight`) on the VM's treasure pool and

@@ -52,6 +52,13 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     /// codes start with the elf at 0).</summary>
     public int ThiefFirstRace { get; init; } = ThiefRaceTable.FirstRace;
     public int CreationFirstRace { get; init; } = CreationDocument.FirstRace;
+    /// <summary>The turn-undead table's shape (<c>rules/turnUndead.json</c>): base + stride × row + column, rows
+    /// 1..<see cref="TurnUndeadLastRow"/>, columns <see cref="TurnUndeadFirstColumn"/>.. (<see cref="TurnUndeadColumns"/>
+    /// of them). PoR and Curse: stride 10, rows 1..10, columns 1..10; PoD: stride 11, rows 1..13, columns 0..10.</summary>
+    public int TurnUndeadStride { get; init; } = 10;
+    public int TurnUndeadLastRow { get; init; } = 10;
+    public int TurnUndeadFirstColumn { get; init; } = 1;
+    public int TurnUndeadColumns { get; init; } = 10;
 }
 
 public static class PorRulesProfiles
@@ -115,6 +122,7 @@ public static class PorRulesProfiles
         ExperienceStride = 0x12D, ExperienceLastLevel = 11, Thac0Levels = 22, SaveStride = 0x69, SaveLastLevel = 21,
         ThiefLastLevel = 18, Classes = 7, ThiefFirstRace = 0, ThiefLastRace = 5, CreationFirstRace = 0,
         CreationLastRace = 5, SlotGainFirstLevel = 1, SlotGainLastLevel = 29, SlotGainSpellLevels = 9,
+        TurnUndeadStride = 11, TurnUndeadLastRow = 13, TurnUndeadFirstColumn = 0, TurnUndeadColumns = 11,
     };
 
     public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110];
@@ -368,13 +376,21 @@ public static class PorRulesTables
         Source = StartExe,
     };
 
-    public static TurnUndeadDocument DecodeTurnUndead(byte[] ds, int b, string profile) => new()
+    public static TurnUndeadDocument DecodeTurnUndead(byte[] ds, int b, string profile)
     {
-        Profile = profile,
-        DsOffset = b,
-        Rows = [.. Span(1, 10).Select(r => new TurnUndeadRow { Row = r, Columns = S8s(ds, b + 10 * r + 1, 10) })],
-        Source = StartExe,
-    };
+        var shape = PorRulesProfiles.ForRules(profile);
+        return new()
+        {
+            Profile = profile,
+            DsOffset = b,
+            Rows = [.. Span(1, shape.TurnUndeadLastRow).Select(r => new TurnUndeadRow
+            {
+                Row = r,
+                Columns = S8s(ds, b + shape.TurnUndeadStride * r + shape.TurnUndeadFirstColumn, shape.TurnUndeadColumns),
+            })],
+            Source = StartExe,
+        };
+    }
 
     public static AiStepsDocument DecodeAiSteps(byte[] ds, int b, string profile) => new()
     {
@@ -524,12 +540,13 @@ public static class PorRulesTables
                 EncodeLevelStats(w, l);
                 break;
             case TurnUndeadDocument t:
-                w.Count("rows", t.Rows.Count, 10);
+                var tu = PorRulesProfiles.ForRules(t.Profile);
+                w.Count("rows", t.Rows.Count, tu.TurnUndeadLastRow);
                 foreach (var r in t.Rows)
                 {
-                    w.Range("row", r.Row, 1, 10);
-                    w.Count($"row {r.Row} columns", r.Columns.Length, 10);
-                    w.S8s(t.DsOffset + 10 * r.Row + 1, r.Columns, $"row {r.Row}");
+                    w.Range("row", r.Row, 1, tu.TurnUndeadLastRow);
+                    w.Count($"row {r.Row} columns", r.Columns.Length, tu.TurnUndeadColumns);
+                    w.S8s(t.DsOffset + tu.TurnUndeadStride * r.Row + tu.TurnUndeadFirstColumn, r.Columns, $"row {r.Row}");
                 }
                 break;
             case AiStepsDocument a:

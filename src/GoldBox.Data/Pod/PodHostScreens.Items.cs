@@ -10,8 +10,8 @@ namespace GoldBox.Data.Pod;
 /// character page PoD <c>tpov_00aa:0041</c> (<see cref="PodCharacterPage"/>, shown through <see cref="IPodPlayer.Page"/>),
 /// the Items page's Ready PoD <c>tpov_00aa:1845</c> with its item handler PoD <c>tpov_00aa:1675</c>
 /// (<see cref="PodReady"/>) and Use PoD <c>tpov_00aa:1e0a</c> (<see cref="PodUse"/>, the scroll helpers
-/// <see cref="PodScroll"/>). The cast an item makes (PoD <c>tpov_00bb:121c</c>'s branch outside a fight) is not ported:
-/// refused [?].
+/// <see cref="PodScroll"/>). The cast an item makes outside a fight is PoD <c>tpov_00bb:121c</c>
+/// (<see cref="CastOutside(PodGame, int, bool, bool, Core.Game.CampCast.Hooks, ref bool)"/>); in a fight refused here.
 /// </summary>
 public static partial class PodHostScreens
 {
@@ -33,7 +33,10 @@ public static partial class PodHostScreens
         ItemName = it => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect: false);
         ItemNameDetect = (it, detect) => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect);
         AfterCombatProgramTexts = AfterCombatTextsOf(program); // the after-combat step's own texts (s183 lane X1)
+        CastProgram = program; // the cast tpov_00bb:121c's texts and the spell names (s185 lane J)
+        SpellNames = program.SpellNames();
         hooks.View ??= g => View(g, program);
+        hooks.FightView ??= (g, c) => FightView(g, program, c);
     }
 
     /// <summary>A Pascal string of an overlay code segment (<paramref name="unit"/>: its file offset), or "" without GAME.OVR.</summary>
@@ -78,6 +81,38 @@ public static partial class PodHostScreens
         {
             g.Player.Page([]);
         }
+    }
+
+    /// <summary>Raised with true before the fight's View page and false after it (the Client shows the page over the
+    /// fight's screen while it is up).</summary>
+    public static Action<bool>? FightPage { get; set; }
+
+    /// <summary>
+    /// The fight's View: PoD <c>tpov_005f:09c4</c>'s View word calls <c>tpov_00aa:0c9d</c>(var done) on the creature
+    /// (<see cref="PodViewLoops.View"/>, ported whole) with the game mode DS:880C = 5, so Trade is not offered, Lay /
+    /// Cure follow the fight's rules and leaving calls the fight's screen <c>tpov_0135:00e5</c> (the Client's combat
+    /// screen draws itself again). The Items page in it takes the combat record's byte 2 as false: its Use is not
+    /// offered there (the turn menu's own Use is) [?]. Answers done.
+    /// </summary>
+    public static bool FightView(PodGame g, PodProgram program, EclCharacter who)
+    {
+        bool done = false;
+        var last = g.LastTraded;
+        byte mode = g.Memory.GameMode;
+        FightPage?.Invoke(true);
+        try
+        {
+            g.Memory.GameMode = 5;
+            g.LastTraded = who;
+            PodViewLoops.View(who, 5, escapeLeaves: true, ref done, ref last, new ViewCalls(g, program, who));
+        }
+        finally
+        {
+            g.Memory.GameMode = mode;
+            g.Player.Page([]);
+            FightPage?.Invoke(false);
+        }
+        return done;
     }
 
     private sealed class ViewCalls(PodGame g, PodProgram program, EclCharacter who) : IPodViewCalls
@@ -279,10 +314,20 @@ public static partial class PodHostScreens
             g.Player.WaitKey();
         }
 
+        /// <summary>PoD <c>tpov_00bb:121c</c>(spell, ai, 0, var done) with DS:AE61 = 1: outside a fight the item's cast
+        /// (<see cref="CastOutside(PodGame, int, bool, bool, CampCast.Hooks, ref bool)"/>, no announce); in a fight not
+        /// hosted here (refused).</summary>
         public bool Cast(byte spell, byte ai)
         {
-            g.Player.Refused("CAST"); // PoD tpov_00bb:121c outside a fight: not ported [?]
-            return false;
+            if (g.Memory.GameMode == 5)
+            {
+                g.Player.Refused("CAST");
+                return false;
+            }
+            bool done = false;
+            if (CastOutside(g, spell, announce: false, item: true, CampHooks(g), ref done) == CampCast.Outcome.NotModelled)
+                g.Player.Refused("CAST " + SpellName(spell));
+            return done;
         }
 
         public byte D100() => (byte)(g.Rng.Next(100) + 1);

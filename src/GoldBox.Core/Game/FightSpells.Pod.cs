@@ -227,7 +227,8 @@ public sealed partial class FightSpells
     /// <summary>PoD: whether Core runs the routine of <paramref name="spell"/> (DS:AB3E + 4·id).</summary>
     public static bool PodModelled(int spell) => spell is >= 1 and <= PodLastId &&
         (PodPlain.Contains(PodRoutines[spell]) || PodResolveRoutines.Contains(PodRoutines[spell]) ||
-         PodAsCurse.ContainsKey(PodRoutines[spell]) || PodOwn.Contains(PodRoutines[spell]) || PodLate.Contains(PodRoutines[spell]));
+         PodAsCurse.ContainsKey(PodRoutines[spell]) || PodOwn.Contains(PodRoutines[spell]) || PodLate.Contains(PodRoutines[spell]) ||
+         PodMapRoutines.Contains(PodRoutines[spell])); // FightSpells.Pod2860.cs
 
     /// <summary>PoD: the routines that run the resolution tpov_00bb:0ed6 with their own damage or strength
     /// (<see cref="PodResolveRoutine"/>): ids 4, 9, 15, 20, 32, 42, 65, 66, 72, 74, 87; 73 (Dispel Evil, an effect add first).</summary>
@@ -348,6 +349,8 @@ public sealed partial class FightSpells
             return;
         }
         if (PodResolveRoutine(r, spell, caster))
+            return;
+        if (PodMapRoutine(r, spell, caster)) // PoD tpov_00bb:2860, :35bd, :45ec, :5eb8, :62b4 (FightSpells.Pod2860.cs)
             return;
         if (PodMoreRoutine(r, spell, caster) || PodLateRoutine(r, spell, caster)) // PoD tpov_00bb:4eb8 (FightSpells.PodWiring.cs)
             return;

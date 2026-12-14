@@ -250,6 +250,8 @@ public static class PodTextCatalog
         ["EffectMsg.SotsbYounger"] = 0x2DA82, // content
         ["EffectMsg.SotsbSmashesFlat"] = 0x2DD1C, // content
         ["EffectMsg.CotabTeleports"] = 0x2E316, // content
+        ["EffectMsg.PodGatesIn"] = 0x2FFC7, // content: tpov_00bb CS:6293 (126)
+        ["EffectMsg.PodNotAnswered"] = 0x2FFD0, // content: tpov_00bb CS:629C (126)
         ["EffectMsg.SotsbProtectedWord"] = 0x2F2EA, // content
         ["EffectMsg.SotsbNoLongerStatue"] = 0x2F32D, // content
         ["EffectMsg.SotsbFire"] = 0x3058F, // content
@@ -423,8 +425,10 @@ public static class PodTextCatalog
         ["PodExplore.CommandLine"] = 0xCDAA, // DS:2F3A, PoD tpov_0068:0214's 3D and overland menu
         // s176 lane W2: the words and prompts the host's menus showed as command names (DS + 0x9E70, PoD's own strings)
         ["PodCamp.Menu"] = 0xD115, // DS:32A5, PoD tpov_006b:2829's camp menu (Save View Magic Rest Alter Fix Exit)
+        ["PodCamp.Magic"] = 0xD13E, // DS:32CE, PoD tpov_006b:10ac's Magic menu (Cast Memorize Scribe Display Rest Exit), s185 H
         ["PodCamp.Alter"] = 0xD167, // DS:32F7, PoD tpov_006b:172b's Alter menu
         ["PodCamp.Speed"] = 0xCD81, // DS:2F11, PoD tpov_006b:15fa's speed menu
+        ["PodCombat.Menu"] = 0xCDFC, // DS:2F8C, PoD tpov_005f:0de4's turn menu line (twelve words, '@' starts row 2)
         ["PodCamp.Difficulty"] = 0xD190, // DS:3320, PoD tpov_006b:156e's difficulty words (Exit added by the menu)
         ["PodTemple.Menu"] = 0xCFDD, // DS:316D, PoD tpov_004c:0b3c's temple menu
         ["PodStart.Unsaved"] = 0xB838, // DS:19C8, PoD tpov_0075:011f's Exit, the second question

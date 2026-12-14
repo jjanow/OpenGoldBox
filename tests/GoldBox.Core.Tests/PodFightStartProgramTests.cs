@@ -53,7 +53,7 @@ public class PodFightStartProgramTests
     public void The_fight_start_matches_PoD_tpov_0065_1c1e()
     {
         var program = PodProgram.Open(PodData.Dir!)!;
-        var items = BaseItemTable.FromItemsFile(File.ReadAllBytes(Directory.EnumerateFiles(PodData.Dir!)
+        var items = new BaseItemTable(File.ReadAllBytes(Directory.EnumerateFiles(PodData.Dir!)
             .First(f => Path.GetFileName(f).Equals("ITEMS", StringComparison.OrdinalIgnoreCase))));
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();

@@ -74,6 +74,20 @@ public sealed partial class Fight
     public const int CotabTriggerNoSpellYet = 0x15, CotabTriggerFightStart = 0x16;
     /// <summary>Moves on the combat map (<see cref="IFightMoves"/>); none by default.</summary>
     public IFightMoves Moves { get; set; } = NoFightMoves.Instance;
+
+    /// <summary>The map code's moves under any front-end wrappers (<see cref="IFightMovesWrapper"/>), or null. s185: PoD's
+    /// AI tested <c>Moves is FightMoves</c>, which the Client's wrapper failed, so on the Client no AI creature ever
+    /// stepped or attacked (every fight ran to the round limit, 0 experience).</summary>
+    public FightMoves? OwnMoves
+    {
+        get
+        {
+            var m = Moves;
+            for (int i = 0; i < 8 && m is IFightMovesWrapper w; i++)
+                m = w.Inner;
+            return m as FightMoves;
+        }
+    }
     /// <summary>Spells in the fight (<see cref="IFightSpells"/>); none by default.</summary>
     public IFightSpells Spells { get; set; } = NoFightSpells.Instance;
     /// <summary>The combat map when <see cref="Geometry"/> is one, else null.</summary>

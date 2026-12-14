@@ -197,7 +197,8 @@ public sealed class GameModule : IGameContent
         }
         if (_itemsFile is not { Length: > 2 } f)
             return null;
-        var table = BaseItemTable.FromItemsFile(f);
+        // PoD's ITEMS has no header (2048 bytes, type 0 at offset 0: tpov_0079:0837 reads it whole into DS:94D6)
+        var table = Game == GameProfiles.Pod ? new BaseItemTable(f) : BaseItemTable.FromItemsFile(f);
         return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : // SotSB's arrow, bolt and scroll types
             Game == GameProfiles.Pod ? table.WithPodTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
     }

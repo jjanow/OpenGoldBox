@@ -214,13 +214,33 @@ public class PodStartFlowTests
         Assert.Equal(money + price, who.Word(0x14B) + g.Vm.PodTreasureMoney[0]);
     }
 
+    /// <summary>s185 lane H: PoD's menu widget (tpov_0108:0e07) takes each capital as a word's hotkey, so the camp Magic
+    /// menu's fallback words in capitals fell apart into letters ("CAST ME"); in the program's case they are six words.</summary>
+    [Fact]
+    public void The_camp_magic_words_make_six_menu_entries()
+    {
+        var state = new PodMenuState();
+        state.ShowFirst((byte)(PodHostScreens.MagicWords.Length - 1));
+        var menu = new PodMenu(state, "", string.Join(' ', PodHostScreens.MagicWords), false);
+        Assert.Equal(6, menu.Count);
+        Assert.Equal("Cast Memorize Scribe Display Rest Exit", System.Text.Encoding.Latin1.GetString(menu.Shown, 1, menu.Shown[0]));
+        foreach (var words in new[] { PodHostScreens.OrderWords, PodHostScreens.OrderMoveWords })
+        {
+            var st = new PodMenuState();
+            st.ShowFirst((byte)(words.Length - 1));
+            Assert.Equal(words.Length, new PodMenu(st, "", string.Join(' ', words), false).Count);
+        }
+    }
+
     [PodFact]
     public void The_catalogue_has_pods_camp_temple_and_start_words()
     {
         var t = GameModule.OpenContent(PodGameTests.Module()).ModuleTexts()!;
         Assert.Equal("Save View Magic Rest Alter Fix Exit", t["PodCamp.Menu"]);
         Assert.Equal("Order Drop Speed Icon Level Exit", t["PodCamp.Alter"]);
+        Assert.Equal("Cast Memorize Scribe Display Rest Exit", t["PodCamp.Magic"]); // DS:32CE (s185 lane H)
         Assert.Equal("Faster Slower Exit", t["PodCamp.Speed"]);
+        Assert.Equal("Move Aim Use Cast Turn Guard Quick@Delay Bandage View Speed End", t["PodCombat.Menu"]); // DS:2F8C
         Assert.Equal("Novice Squire Veteran Adept Champion", t["PodCamp.Difficulty"]);
         Assert.Equal("Heal View Repair Exit", t["PodTemple.Menu"]);
         Assert.Equal("Pools Secret Exit", t["PodStart.AddSources"]);

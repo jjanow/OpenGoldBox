@@ -351,7 +351,7 @@ public class PodHostWiringTests
     [PodFact]
     public void Camp_magic_and_order_run_lane_g2s_menus()
     {
-        // camp MAGIC (2), magic: the last word (EXIT); camp ALTER (4), Alter ORDER (0), Order SELECT (0), UP (0), DONE (2),
+        // camp MAGIC (2), magic (the program's words DS:32CE, s185): the last word (Exit); camp ALTER (4), Alter ORDER (0), Order SELECT (0), UP (0), DONE (2),
         // Order EXIT (2), Alter EXIT (5), camp EXIT (6)
         var player = Player(2, 99, 4, 0, 0, 0, 2, 2, 5, 6);
         var g = PodGameTests.ShippedA(player);
@@ -359,7 +359,7 @@ public class PodHostWiringTests
         party.CurrentIndex = 1;
         var second = party.Members[1];
         Assert.False(PodHostScreens.Camp(g));
-        Assert.Contains(player.Log, l => l.StartsWith("menu CAST/", StringComparison.Ordinal));
+        Assert.Contains(player.Log, l => l.StartsWith("menu Cast/", StringComparison.Ordinal));
         Assert.Same(second, party.Members[0]);
         Assert.Empty(player.Answers);
     }

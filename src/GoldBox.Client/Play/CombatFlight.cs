@@ -177,6 +177,8 @@ public sealed partial class CombatChooser
     /// </summary>
     internal void FlightCotab(FlightAnimation a)
     {
+        if (View.Fight is { Pod: true })
+            a = PodFlightEnds.Clamp(a); // PoD tpov_00ec:1f07's first step: both ends kept on the map (tpov_00ec:1eb8)
         int fromX = a.FromX, fromY = a.FromY, toX = a.ToX, toY = a.ToY;
         var line = new FightSpells.CotabLine(fromX * 3, fromY * 3, toX * 3, toY * 3);
         var path = new List<int>();

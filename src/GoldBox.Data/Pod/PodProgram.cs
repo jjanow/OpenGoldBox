@@ -41,6 +41,9 @@ public sealed record PodProgramOffsets
     /// <summary>The combat map's tables (<see cref="CombatMapOffsets.Pod110"/> in v1.10), read from their readers'
     /// immediates (<see cref="PodProgram.CombatMapAt"/>).</summary>
     public CombatMapOffsets? CombatMap { get; init; }
+    /// <summary>The turn-undead table (row × 11 + level, signed; v1.10: DS:09FB), from its reader <c>tpov_00a1:11ef</c>
+    /// (<see cref="PodProgram.TurnUndeadBase"/>).</summary>
+    public int? TurnUndead { get; init; }
 }
 
 /// <summary>
@@ -82,6 +85,7 @@ public sealed class PodProgram
             ClassesByRace = UniqueIndexed(program, 14, addDi: false),
             AiSteps = AiStepsBase(program),
             CombatMap = CombatMapAt(program),
+            TurnUndead = TurnUndeadBase(program),
         };
     }
 
@@ -236,6 +240,20 @@ public sealed class PodProgram
             if (s.Length > 0)
                 last = id;
         return last;
+    }
+
+    /// <summary>The turn-undead table's base: the one <c>[di+imm]</c> read of the creature's row (+0x13A) × 11 + level
+    /// in GAME.OVR (PoD <c>tpov_00a1:11ef</c>, v1.10 DS:09FB), or null unless exactly one is found.</summary>
+    public static int? TurnUndeadBase(PorProgram p)
+    {
+        if (p.Overlay is not { } o)
+            return null;
+        // PoD tpov_00a1:11e0: mov al,es:[di+13Ah] / cbw / mov dx,0Bh / mul dx / mov di,ax / add di,cx / mov al,[di+imm]
+        // (the creature's row × 11 + the level, the turning tpov_00a1:10d8)
+        byte[] pat = [0x26, 0x8A, 0x85, 0x3A, 0x01, 0x98, 0xBA, 0x0B, 0x00, 0xF7, 0xE2, 0x8B, 0xF8, 0x03, 0xF9, 0x8A, 0x85];
+        var found = All(o, pat).Where(h => h + pat.Length + 2 <= o.Length)
+            .Select(h => (int)BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(h + pat.Length))).ToList();
+        return found.Count == 1 ? found[0] : null;
     }
 
     /// <summary>

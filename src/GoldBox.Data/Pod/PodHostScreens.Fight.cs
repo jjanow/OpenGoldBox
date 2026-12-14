@@ -19,6 +19,10 @@ public static partial class PodHostScreens
     /// through PoD's AI <c>tpov_0062</c>).</summary>
     public static Action<Fight>? RunFight { get; set; }
 
+    /// <summary>The host's key check for the AI turn (<see cref="FightKit.AiKey"/>, PoD <c>tpov_0062:10d1</c>'s read:
+    /// the key waiting, 0 for none); null: the kit's own.</summary>
+    public static Func<byte>? AiKey { get; set; }
+
     /// <summary>
     /// The fight hook (COMBAT with no vault / temple flag, the fight <c>tpov_005f:010e</c>): lanes C and D's kit
     /// (<see cref="PodFight.Kit(GoldBox.Data.Module.Por.PorRulesSet, BaseItemTable)"/>, PoD's effect engine and rolls) on
@@ -53,9 +57,14 @@ public static partial class PodHostScreens
             Map = g.Map, EclBlock = vm.CurrentScript, PodSides = vm.PodSetup.Extra,
         };
         kit.Recalculate = recalc;
+        if (AiKey is { } key)
+            kit.AiKey = key;
         kit.PodRecalcs = g.Recalc; // the spell unit's recalculation, heal and Restoration (lane E3)
         var fight = kit.Create(m, state, r => r == 0 ? (ushort)0 : g.Rng.Next(r), area, chooser: Chooser, time: g.Camp);
+        fight.PodC592 = (byte)vm.PodC592; // DS:C592, LOADMON's count: Turn's and the AI heal's limit
         WireEffects(g, fight);
+        if (g.Hooks.FightView is { } view)
+            fight.PodView = c => view(g, c); // the turn menu's View tpov_00aa:0c9d
         LastFight = fight;
         (RunFight ?? (f => f.Run()))(fight);
         AfterCombat(g, fight); // PoD tpov_004f:145f (PodHostScreens.AfterCombat.cs)

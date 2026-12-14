@@ -293,4 +293,44 @@ public class PodFightMenuProgramTests
         menu.Run();
         Assert.Equal(0, fight.Record(c).InitiativeValue);
     }
+    private sealed class ClericCalls(FightMenu menu) : PodMenuCalls(menu)
+    {
+        public override byte Level(EclCharacter c, byte cls) => cls == 0 ? (byte)1 : (byte)0;
+    }
+
+    /// <summary>Turn's limit in a live fight is DS:C592, LOADMON's count of records with byte 0x13A (the host sets
+    /// <see cref="Fight.PodC592"/> from <c>EclVm.PodC592</c>): a cleric is offered Turn while the combat byte +0x10 is
+    /// below it, and the AI's heal step reads the same cell.</summary>
+    [Fact]
+    public void Turn_is_offered_below_loadmons_count()
+    {
+        var memory = new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } };
+        var b = new byte[Rec];
+        b[0x1EE] = 1;
+        var c = new EclCharacter(b, Rec, CreatureLayout.Pod) { Name = "C" };
+        memory.Party.Members.Add(c);
+        var fight = new Fight(memory, new EncounterState(), new BaseItemTable(new byte[16 * 128]), _ => 0,
+            new EndActionsController(), new GridGeometry()) { Sotsb = true, Pod = true, Program = FightProgram.Cotab };
+        var menu = new FightMenu(fight, c, new ScriptedChooser());
+        menu = new FightMenu(fight, c, new ScriptedChooser()) { PodCalls = new ClericCalls(menu) };
+        Assert.DoesNotContain(FightMenu.PodTurn, menu.PodEntries()); // no undead loaded: DS:C592 = 0
+        fight.PodC592 = 2;
+        Assert.Contains(FightMenu.PodTurn, menu.PodEntries());
+        fight.Record(c)[CombatRecord.TriedTurning] = 2;
+        Assert.DoesNotContain(FightMenu.PodTurn, menu.PodEntries());
+    }
+
+    /// <summary>The turn menu's keys (<c>tpov_0108:1009</c> with the keypad flag): Alt-D and the digit 5 (DS:5364) are the
+    /// extended 0x20, "party back to manual"; plain space is 0x20 not extended (read again); Escape 0x1B extended.</summary>
+    [Fact]
+    public void The_menu_reads_alt_d_and_5_as_the_extended_space()
+    {
+        Assert.Equal(((byte)0x20, true), FightMenu.PodMenuRead(0, 0x20)); // Alt-D
+        Assert.Equal(((byte)0x20, true), FightMenu.PodMenuRead((byte)'5', 0x06));
+        Assert.Equal(((byte)0x20, false), FightMenu.PodMenuRead((byte)' ', 0x39));
+        Assert.Equal(((byte)0x1B, true), FightMenu.PodMenuRead(0x1B, 0x01));
+        Assert.Equal(((byte)0x4B, true), FightMenu.PodMenuRead((byte)'4', 0x05));
+        Assert.Equal(((byte)0x37, true), FightMenu.PodMenuRead((byte)'\\', 0x2B));
+        Assert.Equal(((byte)'M', false), FightMenu.PodMenuRead((byte)'m', 0x32));
+    }
 }

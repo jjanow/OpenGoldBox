@@ -4,9 +4,8 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// Pools of Darkness's step parts in unit <c>tpov_00a1</c> (docs/re/pod-combat.md section 6): the free attacks
-/// <c>:0979</c> and the flee <c>:0daa</c>; the move <c>:076d</c> and the guards <c>:067f</c> are SotSB's
-/// (<see cref="MoveOneCotab"/>, <see cref="GuardsAttack"/>) instruction for instruction but for PoD's record and data
-/// offsets. Taken when <see cref="Fight.Pod"/> is set.
+/// <c>:0979</c>, the flee <c>:0daa</c> and the guards <c>:067f</c> (<see cref="GuardsAttackPod"/>); the move <c>:076d</c>
+/// is SotSB's (<see cref="MoveOneCotab"/>) instruction for instruction but for PoD's record and data offsets. Taken when <see cref="Fight.Pod"/> is set.
 /// </summary>
 public sealed partial class FightMoves
 {
@@ -72,6 +71,30 @@ public sealed partial class FightMoves
                     calls.Panel(c); // DS:AEEF = 1, tpov_00ec:0c95
                 break;
             }
+        }
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_00a1:067f</c>(mover), the guards after a step (called by the move <c>:076d</c>): SotSB's
+    /// <c>tpov_00c9:060e</c> (<see cref="GuardsAttack"/>) with PoD's enemy count <c>tpov_00ec:2a6f</c>(0, 1, mover) (the
+    /// list DS:AE8E, pointers DS:A583). For each in list order, while the mover is in play (+0x1EE): one on guard (combat
+    /// +6) and not helpless (<c>tpov_00ec:0e7a</c>): the view on the mover's square (<c>tpov_0135:0a4d</c>(x, y, 2, 8)),
+    /// guard := 0, the mover notes the attack (<c>tpov_00a1:182a</c>) and the guard attacks it (<c>tpov_00a1:18b9</c>(var
+    /// done, nil, 0, mover, guard): not from behind). Confirmed under emulation (<c>pod_attack_oracle.py guards</c>).
+    /// </summary>
+    public void GuardsAttackPod(Fight fight, EclCharacter c)
+    {
+        var calls = Calls(fight);
+        foreach (var guard in calls.Enemies(c))
+        {
+            if (c[FightRules.InPlay] == 0 || guard is null)
+                continue;
+            var g = fight.Record(guard);
+            if (g[CombatRecord.Guarding] == 0 || calls.Helpless(guard))
+                continue;
+            calls.GuardView(c);
+            g[CombatRecord.Guarding] = 0;
+            calls.GuardAttack(guard, c);
         }
     }
 
@@ -149,6 +172,10 @@ internal class PodMoveCalls(Fight fight, FightMoves moves)
     public virtual bool InCone(EclCharacter attacker, EclCharacter mover, int dir) => moves.IsInConePublic(attacker, mover, dir);
     /// <summary>PoD <c>tpov_00a1:18b9</c>(var done, nil, 1, mover, attacker).</summary>
     public virtual void Attack(EclCharacter attacker, EclCharacter mover) => fight.MakeAttack(attacker, mover, fromBehind: true);
+    /// <summary>PoD <c>tpov_0135:0a4d</c>(x, y, 2, 8) on the mover's square, before a guard's attack.</summary>
+    public virtual void GuardView(EclCharacter mover) => fight.GuardAttacking?.Invoke(mover);
+    /// <summary>PoD <c>tpov_00a1:182a</c>(mover, guard) then <c>tpov_00a1:18b9</c>(var done, nil, 0, mover, guard).</summary>
+    public virtual void GuardAttack(EclCharacter guard, EclCharacter mover) => fight.Attack(guard, mover);
     /// <summary>PoD <c>tpov_00ec:0c95</c>(mover): the panel.</summary>
     public virtual void Panel(EclCharacter c) => fight.PanelShown?.Invoke(c);
     /// <summary>PoD <c>tpov_00ec:12e6</c>(creature): the movement (<see cref="PodRoundStart.Movement"/>).</summary>

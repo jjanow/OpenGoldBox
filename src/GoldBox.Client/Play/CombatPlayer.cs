@@ -244,6 +244,15 @@ public sealed class CombatView
     /// </summary>
     public bool Rebuild(int x, int y, int delta)
     {
+        // PoD: the program keeps the origin in the arena (+2 / +3), moved by its own scroll PoD tpov_0135:08bf on the
+        // panels, steps and turns (PodCombatScreen, PodCombatView.Scroll); the view shows that origin (s185 lane E)
+        if (Fight is { Pod: true, Map: CombatMap pm })
+        {
+            bool moved = ViewX != pm.Arena.ViewX || ViewY != pm.Arena.ViewY;
+            ViewX = pm.Arena.ViewX;
+            ViewY = pm.Arena.ViewY;
+            return moved;
+        }
         int cx = ViewX + 3, cy = ViewY + 3;
         int d = delta == 255 ? 0 : delta;
         int minX = cx - d, maxX = cx + d, minY = cy - d, maxY = cy + d;
@@ -1702,11 +1711,14 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void Frame() => Pause(0, animation: true);
 
     private int Choose(CombatMode mode, string? prompt, IReadOnlyList<string> items, int? cancel = null, int selected = 0,
-        byte? promptColour = null)
+        byte? promptColour = null, int? secondRow = null)
     {
         View.Mode = mode;
         View.MovePrompt = null; // the menu is written over row 24
-        var r = ask(new ChoiceRequest(null, items, false, cancel) { MenuPrompt = prompt, Selected = selected, MenuPromptColour = promptColour });
+        var r = ask(new ChoiceRequest(null, items, false, cancel)
+        {
+            MenuPrompt = prompt, Selected = selected, MenuPromptColour = promptColour, SecondRow = secondRow,
+        });
         return r is int i ? i : cancel ?? 0;
     }
 
@@ -1745,9 +1757,24 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     // ---- IFightMenuChooser -------------------------------------------------------------------------------------------
 
-    /// <summary>The main menu's words, per entry (the program's strings 0x9E00–0x9E21).</summary>
+    /// <summary>PoD's turn menu line DS:2F8C (<c>tpov_005f:0de4</c>), its twelve words by code
+    /// (<see cref="FightMenu.PodMove"/> … <see cref="FightMenu.PodEnd"/>); null outside PoD.</summary>
+    public IReadOnlyList<string>? PodMenuWords { get; set; }
+
+    /// <summary>PoD's speed menu DS:2F11 (<c>tpov_005f:15d0</c>): Faster, Slower, Exit; null outside PoD.</summary>
+    public IReadOnlyList<string>? PodSpeedWords { get; set; }
+
+    /// <summary>The words of PoD's line <paramref name="line"/> (DS:2F8C's form: words split at spaces, the '@' that
+    /// starts the second row a split too) when there are <paramref name="count"/> of them; null otherwise.</summary>
+    public static string[]? PodWords(string? line, int count) =>
+        line?.Split([' ', '@'], StringSplitOptions.RemoveEmptyEntries) is { } w && w.Length == count ? w : null;
+
+    /// <summary>The main menu's words, per entry (the program's strings 0x9E00–0x9E21; PoD's DS:2F8C,
+    /// <see cref="PodMenuWords"/>).</summary>
     public string Word(FightCommand c)
     {
+        if (PodMenuWords is { Count: 12 } pw && FightMenu.PodCode(c) is byte code)
+            return pw[code];
         IReadOnlyList<string> W(CombatMsg m) => Text.Words(m);
         string Pick(CombatMsg m, int i, string ours) => W(m) is var w && w.Count > i ? w[i] : ours;
         return c switch
@@ -1800,8 +1827,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Page = null;
         ShowCurrent(menu);
         _goal = null;
-        var words = ShownWords(entries);
-        int i = Choose(CombatMode.Menu, null, words);
+        // PoD's line DS:2F8C has an '@' after Quick (always offered): the menu routine tpov_0108:1009 draws the words
+        // up to Quick on row 23 and the rest on row 24, whole (tpov_0108:025a).
+        int? second = menu.Fight.Pod ? PodSecondRow(entries) : null;
+        var words = second is null ? ShownWords(entries) : [.. entries.Select(Word)];
+        int i = Choose(CombatMode.Menu, null, words, secondRow: second);
         switch (i)
         {
             case AnswerQuickMagic: return FightCommand.ToggleQuickMagic;
@@ -1816,6 +1846,17 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         _fromView = false;
         _itemRow = 0;
         return cmd;
+    }
+
+    /// <summary>PoD's turn menu: the index of the first word on the second row (the one after Quick, where DS:2F8C's
+    /// '@' stands; PoD <c>tpov_0108:0135</c>'s count at the '@'); null when Quick is not offered (one row).</summary>
+    public static int? PodSecondRow(IReadOnlyList<FightCommand> entries)
+    {
+        int q = -1;
+        for (int k = 0; k < entries.Count; k++)
+            if (entries[k] == FightCommand.Quick)
+                q = k;
+        return q >= 0 && q + 1 < entries.Count ? q + 1 : null;
     }
 
     public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries)
@@ -1839,7 +1880,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     {
         View.Speed = speed;
         var t = Text;
-        string W(SpeedCommand s) => (s switch
+        string W(SpeedCommand s) => PodSpeedWords is { Count: 3 } ps ? ps[s switch
+        {
+            SpeedCommand.Faster => FightMenu.PodFaster, SpeedCommand.Slower => FightMenu.PodSlower, _ => FightMenu.PodSpeedExit,
+        }] : (s switch
         {
             SpeedCommand.Slower => t[CombatMsg.Slower],
             SpeedCommand.Faster => t[CombatMsg.Faster],
@@ -1848,7 +1892,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // DOSBox-X: the speed word (0xA8D6), the speed, ") : " in the prompt colour before the entries.
         string prompt = t[CombatMsg.GameSpeed] + speed.ToString(CultureInfo.InvariantCulture) + ") :";
         int exit = entries.Count - 1;
-        int i = Choose(CombatMode.Speed, prompt, [.. entries.Select(W)], exit);
+        // PoD's speed menu tpov_005f:15d0 has no Escape: the menu routine answers it as the extended 0x1B, which is no
+        // word (AL compared with 0, 1, 2 at :169c / :16aa), and the menu is read again.
+        int i = Choose(CombatMode.Speed, prompt, [.. entries.Select(W)], menu.Fight.Pod ? null : exit);
         var cmd = entries[Math.Clamp(i, 0, exit)];
         View.Speed = (byte)(cmd switch { SpeedCommand.Slower => speed + 1, SpeedCommand.Faster => speed - 1, _ => speed });
         return cmd;
@@ -2245,7 +2291,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// An <see cref="IFightMoves"/> that tells the screen after each step (so the AI's and the player's steps are seen);
     /// the moves themselves are the wrapped ones'.
     /// </summary>
-    public sealed class ShownMoves(IFightMoves inner, Action<EclCharacter> stepping) : IFightMoves
+    public sealed class ShownMoves(IFightMoves inner, Action<EclCharacter> stepping) : IFightMoves, IFightMovesWrapper
     {
         public IFightMoves Inner { get; } = inner;
 

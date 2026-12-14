@@ -54,8 +54,8 @@ public sealed partial class PodExploreScreen
         _menu = null;
         if (a is { } w && w < c.Items.Count && !_menuState.Extended)
             _runner.Answer((int)w);
-        else if (_menuState.Extended && c.CancelIndex is { } ci)
-            _runner.Answer(ci);
+        else if (_menuState.Extended && a == 0x1B && c.CancelIndex is { } ci)
+            _runner.Answer(ci); // Escape only: another extended key (Up / Down on one row, Home...) is read again
         // else: another key: the caller asks again (a fresh menu next frame)
         return true;
     }

@@ -369,6 +369,8 @@ public sealed class CombatText
         [EffectTexts.SotsbSwallowed] = "IS SWALLOWED",
         [EffectTexts.SotsbBelches] = "LOOKS SATISFIED",
         [EffectTexts.SotsbDigested] = "IS GONE FOR GOOD",
+        [EffectTexts.PodGatesIn] = "GATES IN",
+        [EffectTexts.PodNotAnswered] = "SUMMONS IS NOT ANSWERED",
         // SotSB's own handler texts (our words; a SotSB module's text/en.json holds the program's)
         ["EffectMsg.SotsbTurnedToStone"] = "TURNS TO STONE",
         ["EffectMsg.SotsbParalyzedByPoison"] = "IS FROZEN BY VENOM",

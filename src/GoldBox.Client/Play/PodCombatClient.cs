@@ -40,6 +40,9 @@ public sealed class PodCombatClient
             Typing = () => game.Memory.TypesText,
             Resources = () => resources,
             Text = resources.CombatTexts,
+            // The turn menu's words DS:2F8C (tpov_005f:0de4) and its speed menu's DS:2F11 (tpov_005f:15d0)
+            PodMenuWords = CombatChooser.PodWords(keyed?.GetValueOrDefault("PodCombat.Menu"), 12),
+            PodSpeedWords = CombatChooser.PodWords(keyed?.GetValueOrDefault("PodCamp.Speed"), 3),
         };
         Drawer = new PodCombatDrawer(game,
             (name, id) => game.Content is Data.Module.GameModule m ? m.ArtData(name, id) : null,
@@ -51,7 +54,16 @@ public sealed class PodCombatClient
         };
         PodHostScreens.Chooser = Chooser;
         PodHostScreens.RunFight = Run;
+        PodHostScreens.AiKey = Screen.TakeAiKey; // the AI turn's key check tpov_0062:10d1
+        PodHostScreens.FightPage = up => Volatile.Write(ref _pageUp, up);
     }
+
+    private bool _pageUp;
+
+    /// <summary>The fight's screen shows and answers: a fight is attached and no page of the fight's View
+    /// (<c>tpov_00aa:0c9d</c>, <see cref="PodHostScreens.FightView"/>) is up; while one is, the explore screen's page and
+    /// menu path answers it.</summary>
+    public bool Showing => Screen.Active && !Volatile.Read(ref _pageUp);
 
     /// <summary>The rounds on the logic thread: the view and the menu attached around <see cref="Fight.Run"/>.</summary>
     public void Run(Fight fight)

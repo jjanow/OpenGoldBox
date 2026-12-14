@@ -113,7 +113,7 @@ classes (fighter, magic-user, thief, F/MU, F/T, F/MU/T, MU/T), half-elf 13, dwar
 thief, F/T), human 6 (cleric, fighter, magic-user, thief, paladin, ranger). Row 6 is the age table's first bytes.
 PoD has seven class slots (+0x151..0x157, the druid's included) but no druid in any race's list.
 
-## 6. AI steps; not located `[?]`
+## 6. AI steps, turn undead; not located `[?]`
 
 - **AI step patterns** (`rules/aiSteps.json`): DS:08E8 + 5 × row + attempt, rows 1..6, attempts 1..5; the row is the
   combat record's byte +0x14 (PoR +0x15). Readers `tpov_0062:0602` and `:0a10` (`mov al,es:[di+14h] / xor ah,ah / mov
@@ -122,8 +122,12 @@ PoD has seven class slots (+0x151..0x157, the druid's included) but no druid in 
 - **Combat map** `[?]`: SotSB's readers find the direction steps DS:3EAC (x, + 9 y) and the terrain table DS:3EBA (4
   bytes per entry), but neither the icon cells (`mov cl,3 / shl di,cl` form: only the thief tables) nor the arena's
   feature steps, and the placement offsets were not searched. No `rules/combatMap.json`.
-- **Not found** by PoR's and Curse's forms: the turn-undead table (the `×10` form only hits the alignment list DS:70F5),
-  the random-item array (`mov di,ax / shl di,1 / mov dl,[di+imm]`: no hit) and the temple's heal list (no string[40]
+- **Turn undead** (`rules/turnUndead.json`, s185): DS:09FB + 11 × row + level, rows 1..13 (the creature's +0x13A;
+  the limit 0x0D), levels 0..10, signed. Reader `tpov_00a1:11ef` in the turning `:10d8` (`mov al,es:[di+13Ah] / cbw /
+  mov dx,0Bh / mul dx / mov di,ax / add di,cx / mov al,[di+09FB]`), the only hit of that form (`PodProgram.TurnUndeadBase`);
+  PoR's `×10` form only hits the alignment list DS:70F5. Optional in the `pod-1.10` profile (modules imported before
+  s185 lack it: the kit then has no table). Row 0 is never read.
+- **Not found** by PoR's and Curse's forms: the random-item array (`mov di,ax / shl di,1 / mov dl,[di+imm]`: no hit) and the temple's heal list (no string[40]
   array of ten names). Their files are not written and the `pod-1.10` profile does not require them.
 
 ## Hand-off

@@ -80,8 +80,9 @@ public static class PodProgramImport
             var missing = PorRulesProfiles.Pod110.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
             if (missing.Count > 0)
                 result.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
-            result.Notes.Add("not located in PoD's program [?]: turn undead, random items, combat map, temple " +
-                             "(re/pod-program-tables.md section 6)");
+            if (set.TurnUndead is null)
+                result.Notes.Add("rules/turnUndead.json: the turn-undead table's reader tpov_00a1:11ef not found");
+            result.Notes.Add("not located in PoD's program [?]: random items, temple (re/pod-program-tables.md section 6)");
         }
 
         PodSound.Import(gameDir, moduleDir, result, Out);
@@ -124,6 +125,10 @@ public static class PodProgramImport
             AiSteps = o.AiSteps is { } ai && ai + 5 * 7 <= ds.Length
                 ? PorRulesTables.DecodeAiSteps(ds, ai, Profile) with { Source = GameExe } : null,
             CombatMap = CombatMapAt(ds, o.CombatMap) ? PorRulesTables.DecodeCombatMap(ds, Profile) with { Source = GameExe } : null,
+            // DS:09FB, rows 1..13 × levels 0..10 (PoD tpov_00a1:11ef in the turning :10d8)
+            TurnUndead = o.TurnUndead is { } tu
+                         && tu + shape.TurnUndeadStride * shape.TurnUndeadLastRow + shape.TurnUndeadFirstColumn + shape.TurnUndeadColumns <= ds.Length
+                ? PorRulesTables.DecodeTurnUndead(ds, tu, Profile) with { Source = GameExe } : null,
         };
     }
 

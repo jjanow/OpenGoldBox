@@ -16,6 +16,23 @@ public static class PodMemberKeys
     /// <summary>The scan codes the routine takes.</summary>
     public const byte Up = 0x48, Down = 0x50;
 
+    /// <summary>A front end's answer for a click on party member k (DS:C5C5 set, DS:9CF6 = k): <see cref="Click"/> + k,
+    /// handed back as an extended key by the menus whose extended keys go to this routine (<see cref="ApplyCode"/>).</summary>
+    public const int Click = 0x100;
+
+    /// <summary><see cref="Apply"/> on a menu's extended answer: <see cref="Click"/> + k picks member k (when in the
+    /// party), any other code is the scan code.</summary>
+    public static void ApplyCode(EclParty party, int code)
+    {
+        if (code >= Click)
+        {
+            if (code - Click < party.Members.Count)
+                Apply(party, 0, code - Click);
+            return;
+        }
+        Apply(party, (byte)code);
+    }
+
     /// <param name="clicked">DS:9CF6: the member the mouse picked (list index), when the mouse pick applies.</param>
     public static void Apply(EclParty party, byte scan, int? clicked = null)
     {

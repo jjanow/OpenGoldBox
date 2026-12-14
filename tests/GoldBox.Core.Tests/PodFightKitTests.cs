@@ -13,7 +13,7 @@ public class PodFightKitTests
     private static PodProgram Program() => PodProgram.Open(PodData.Dir!) ?? throw new InvalidOperationException("no GAME.EXE");
 
     private static BaseItemTable Items() =>
-        BaseItemTable.FromItemsFile(File.ReadAllBytes(Directory.EnumerateFiles(PodData.Dir!)
+        new BaseItemTable(File.ReadAllBytes(Directory.EnumerateFiles(PodData.Dir!)
             .First(f => Path.GetFileName(f).Equals("ITEMS", StringComparison.OrdinalIgnoreCase))));
 
     [Fact]

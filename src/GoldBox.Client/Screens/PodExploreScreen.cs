@@ -3,6 +3,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
 using GoldBox.Data.Pod;
 
 namespace GoldBox.Client.Screens;
@@ -87,9 +88,11 @@ public sealed partial class PodExploreScreen : IScreen
 
     public GameAction? MapClick(ScreenClick click)
     {
-        if (_combat.Screen.Active)
+        if (_combat.Showing)
             return _combat.Screen.MapClick(click);
         int col = click.X / 8, row = click.Y / 8;
+        if (_runner.Pending is ChoiceRequest { Vertical: true } list && list.Items.Count > 0)
+            return ListClick(list, col, row);
         if (row == MenuRow)
         {
             if (_runner.Pending is ChoiceRequest { Vertical: false } c)
@@ -137,35 +140,59 @@ public sealed partial class PodExploreScreen : IScreen
             }
             return null;
         }
-        if (_runner.Pending is ChoiceRequest { Vertical: true } v && row >= TextRow && row < PromptRow
-            && ListFirst(v.Items.Count) + row - TextRow < v.Items.Count)
+        // a member key menu (tpov_00aa:2f7b behind it): a click on a name is the mouse pick (DS:9CF6), handed back
+        if (_runner.Pending is PodKeyMenuRequest { Members: true } && PartyRowAt(col, row) is { } member)
         {
-            _selected = ListFirst(v.Items.Count) + row - TextRow;
-            return GameAction.Confirm;
+            _keyMenu = null;
+            _runner.Answer((PodMemberKeys.Click + member, true));
+            return null;
         }
-        if (_runner.Pending is KeyRequest)
+        // a key wait, the intro and the VACE pictures take any key: a click too (s185 lane H: a click did nothing)
+        if (_runner.Pending is KeyRequest or PodIntroRequest or PodVaceRequest)
             return GameAction.Confirm;
-        if (Idle && click.X >= MapX && click.X < MapX + 16 * Cell && click.Y >= MapY && click.Y < MapY + 16 * Cell)
+        // the party list (tpov_00ec:07c0: names from row 4, column 1 in game mode 0, else 0x11): a click on a member makes
+        // them current, as Home / End and the pad's triggers do (s185 lane H: the mouse had no member pick)
+        if (Idle && M.Party is { } party && PartyRowAt(col, row) is { } named)
         {
-            int vy = click.Y - MapY, vx = click.X - MapX;
-            if (vy < 5 * Cell)
-                return GameAction.Forward;
-            if (vy >= 11 * Cell)
-                return GameAction.TurnAround;
-            return vx < 8 * Cell ? GameAction.TurnLeft : GameAction.TurnRight;
+            party.CurrentIndex = named;
+            return null;
         }
-        return null;
+        return Idle && _player.Picture is null ? ViewClick(click.X, click.Y) : null; // not over a picture in the view window
     }
+
+    /// <summary>
+    /// A click on the view (s185 lane J): the 88 × 88 window PoD draws its 3D view in (<see cref="PodClientView.X"/>,
+    /// <see cref="PodClientView.Y"/>; <c>tpov_012a:0737</c>) split as the other games' explore screens split theirs
+    /// (<see cref="ExploreScreen"/>): the left third turns left, the right third right, the middle steps forward, its
+    /// bottom third turns around. The program's own mouse zones are not read [?] (the Client's, as decided s156).
+    /// Before, the zones were the placeholder map's (8..104), so only the view's top ~14 px stepped.
+    /// </summary>
+    public static GameAction? ViewClick(int x, int y)
+    {
+        const int Size = 88;
+        if (x < PodClientView.X || x >= PodClientView.X + Size || y < PodClientView.Y || y >= PodClientView.Y + Size)
+            return null;
+        int vx = x - PodClientView.X, vy = y - PodClientView.Y;
+        if (vx < 29) return GameAction.TurnLeft;
+        if (vx >= 59) return GameAction.TurnRight;
+        return vy >= 59 ? GameAction.TurnAround : GameAction.Forward;
+    }
+
+    /// <summary>The party member whose name row holds (col, row): <c>tpov_00ec:07c0</c> lists from row 4, column 1 in game
+    /// mode 0, else 0x11.</summary>
+    private int? PartyRowAt(int col, int row) =>
+        M.Party is { } party && row >= 4 && row < 4 + party.Members.Count && col >= (M.GameMode == 0 ? 1 : 0x11) && col <= 0x26
+            ? row - 4 : null;
 
     public void Hover(int x, int y)
     {
-        if (_combat.Screen.Active)
+        if (_combat.Showing)
             _combat.Screen.Hover(x, y);
     }
 
     public void Update(ActionInput input)
     {
-        if (_combat.Screen.Active && _runner.Fault is null)
+        if (_combat.Showing && _runner.Fault is null)
         {
             _combat.Screen.Update(input);
             return;
@@ -358,7 +385,7 @@ public sealed partial class PodExploreScreen : IScreen
 
     public void Draw(IndexedFrame frame, ActionInput input)
     {
-        if (_combat.Screen.Active)
+        if (_combat.Showing)
         {
             _combat.Screen.Draw(frame, input);
             return;
@@ -368,24 +395,34 @@ public sealed partial class PodExploreScreen : IScreen
             return;
         if (DrawPage(frame)) // the View page, Modify (PodExploreScreen.Keys.cs)
         {
-            DrawBottom(frame);
+            // the Items page's list (tpov_00aa:1067) comes while the page is up: drawn in its window, else nothing showed
+            // and no input could see it (s185 lane H); the window over the page is not read yet [?]
+            if (!DrawList(frame))
+                DrawBottom(frame);
             return;
         }
-        if (ViewDrawer is { } view && _game.Loop.InView3D)
+        if (DrawScreenList(frame)) // the take list on its own screen (PodExploreScreen.Keys.cs)
+            return;
+        if (_player.ScriptPicture && !M.PodView.PictureShown)
+            _player.ViewPicture(null); // DS:C584 cleared (the script init, EXIT, COMBAT, the area loop): the picture is gone
+        if (_player.Picture is { } picture && PodClientWiring.View is { } pv)
+            pv.DrawPicture(frame, picture, _game); // a picture in the view window (the loot menu's treasure)
+        else if (ViewDrawer is { } view && _game.Loop.InView3D)
+        {
+            PodClientWiring.View?.PictureDown();
             view(frame, _game);
+        }
         else if (_game.Loop.InView3D)
             DrawMap(frame);
         else
             DrawOverland(frame);
         DrawParty(frame);
-        var p = M.Position;
-        var g = M.PodGlobals;
-        // The position line: the square and facing as the program keeps them, the clock counters $0005–$000B.
-        string status = _game.Loop.InView3D
-            ? $"{p.X},{p.Y} {FacingNames[p.Facing % 8]}  ECL {_game.Vm.CurrentScript}"
-            : $"OVERLAND {g[PodExplore.OverlandXByte]},{g[PodExplore.OverlandYByte]}  ECL {_game.Vm.CurrentScript}";
-        Chrome.Text(frame, _font, 1, StatusRow, status, Chrome.Cyan);
-        Chrome.Text(frame, _font, 24, StatusRow, $"{g[10]:00}/{g[9] + 1:00} {g[7]:00}:{g[6]}{g[5]}", Chrome.Grey);
+        // The position line PoD tpov_00ec:301c (the redraw :2ed1 draws it in modes 4, 10 and 1, not in the step after a
+        // fight, mode 6; none in mode 3)
+        if ((_player.Picture is null || _player.ScriptPicture)
+            && PodPositionLine.Text(M.PodGlobals, M.Position.X, M.Position.Y, M.Position.Facing, M.GameMode) is { } line)
+            DrawSteps(frame, [new(PodPositionLine.Column, PodPositionLine.Row, 0, null, PodPositionLine.Right, PodPositionLine.Row),
+                new(PodPositionLine.Column, PodPositionLine.Row, PodPositionLine.Colour, line)]);
         var lines = _player.Lines;
         if (DrawList(frame))
         {
@@ -443,14 +480,6 @@ public sealed partial class PodExploreScreen : IScreen
         }
     }
 
-    /// <summary>The first row a vertical list shows: the window (rows TextRow..PromptRow − 1) follows the selection.</summary>
-    private int ListFirst(int count)
-    {
-        int rows = PromptRow - TextRow;
-        return Math.Clamp(_selected - rows + 1, 0, Math.Max(0, count - rows));
-    }
-
-    private static readonly string[] FacingNames = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 
     private static string Cut(string s, int n) => s.Length <= n ? s : s[..Math.Max(0, n)];
 
@@ -493,19 +522,14 @@ public sealed partial class PodExploreScreen : IScreen
             f.FillRect(MapX + x * W, MapY + y * W, W, W, 14);
     }
 
+    /// <summary>The party list PoD <c>tpov_00ec:07c0</c> (<see cref="PodPartyListDraw"/>) on the current member, in the
+    /// game mode DS:880C. Its skip (mode 3 with the area byte +0x23 = 1, or DS:880F) is not read here [?].</summary>
     private void DrawParty(IndexedFrame f)
     {
         if (M.Party is not { } party)
             return;
-        Chrome.Text(f, _font, ListCol + 1, 1, "NAME", Chrome.White);
-        Chrome.Text(f, _font, 36, 1, "HP", Chrome.White);
-        for (int i = 0; i < party.Members.Count && i < 8; i++)
-        {
-            var c = party.Members[i];
-            byte colour = ReferenceEquals(c, party.Current) ? Chrome.White : Chrome.Green;
-            Chrome.Text(f, _font, ListCol + 1, 3 + i, Cut(c.Name, 15), colour);
-            int hp = c.Record.Length > 0x1FC ? c[CreatureField.Hp] : 0;
-            Chrome.Text(f, _font, 36, 3 + i, hp.ToString(System.Globalization.CultureInfo.InvariantCulture), colour);
-        }
+        // the member pick lights its own member (PodClientPlayer.PickLit), else the current one
+        var lit = _player.PickLit is { } k && k < party.Members.Count ? party.Members[k] : party.Current;
+        DrawSteps(f, PodPartyListDraw.Draws(party.Members, lit, M.GameMode));
     }
 }

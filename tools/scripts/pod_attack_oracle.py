@@ -32,6 +32,9 @@ Modes:
   test tpov_00a1:0fae, the weapon tests tpov_00ec:3280 / :32c3, the cone tpov_0130:0549 (answers in call order), the
   attack tpov_00a1:18b9 (the attacker's phase and attacks logged; it may take the mover out of play) and the panel
   tpov_00ec:0c95.
+- guards: tpov_00a1:067f(mover), the guards after a step, with the squares tpov_0135:0ca2 / :0cca as they are;
+  trapped and logged (answers from the case): the enemy count tpov_00ec:2a6f (the case's list, DS:AE8E), the helpless
+  test :0e7a, the view tpov_0135:0a4d, the note tpov_00a1:182a and the attack :18b9 (it may take the mover out of play).
 - flee: tpov_00a1:0daa(creature) with the dice tpov_00e2:1374 as they are; the count tpov_00ec:2a6f, the movement
   :12e6, the fastest enemy tpov_00a1:29d4 (answers from the case), the lines, the flight tpov_00e2:149c and the end of
   actions tpov_00ec:2cf6 trapped and logged.
@@ -376,6 +379,7 @@ def terrain_cases(n):
 FREE, FLEE, CANTARGET, CONE, PANELSHOW = T00A1 + 0x0979, T00A1 + 0x0DAA, T00A1 + 0x0FAE, 0x3D945 + 0x0549, T00EC + 0x0C95
 COUNT, MOVEMENT, FASTEST, FLED, LINE0 = T00EC + 0x2A6F, T00EC + 0x12E6, T00A1 + 0x29D4, T00E2 + 0x149C, T00EC + 0x1AAC
 ATTACK = T00A1 + 0x18B9
+GUARDS, VIEW0A4D = T00A1 + 0x067F, 0x3E4F5 + 0x0A4D
 
 
 class MoveOracle(AttackOracle):
@@ -450,6 +454,20 @@ class MoveOracle(AttackOracle):
                'mover': list(e.rb(e.ds(SLOTS + 4), 2))}
         return dict(case, out=out)
 
+    def guards(self, case):
+        self.fresh()
+        e = self.e
+        self.case, self.counts, self.attacks = case, 0, 0
+        e.trap_ovr(VIEW0A4D, lambda e: self._log(e, 8, ['view', e.arg(6) & 0xFF, e.arg(4) & 0xFF, e.arg(2) & 0xFF,
+                                                        e.arg(0) & 0xFF]))
+        e.trap_ovr(NOTE, lambda e: self._log(e, 8, ['note', self.who(e, 4), self.who(e, 0)]))
+        self.recs = self.creatures(case['creatures'])
+        m = self.recs[0][0]
+        e.call(GUARDS, [m[0], m[1]])
+        out = {'log': self.log,
+               'records': [list(e.rb(r[0] * 16 + 0x1EE, 1)) + list(e.rb(cb[0] * 16, 0x16)) for r, cb in self.recs]}
+        return dict(case, out=out)
+
     def flee(self, case):
         self.fresh()
         e = self.e
@@ -485,6 +503,23 @@ def free_cases(n):
                     'thrown': [r.choice([0, 1]) for _ in range(k)],
                     'cones': [r.choice([0, 0, 1]) for _ in range(30)],
                     'downs': [r.choice([0, 1, 2, 9]) for _ in range(1)]})
+    return out
+
+
+def guard_cases(n):
+    r = random.Random(0x067F)
+    out = []
+    for _ in range(n):
+        k = r.randint(2, 6)
+        cr = []
+        for i in range(k):
+            rec = {0x1EE: 1 if i == 0 else r.choice([0, 1, 1])}
+            cb = {6: r.choice([0, 1, 1, 2, 0xFF]) if i else 0, 8: r.randrange(8), 4: r.choice([0, 1, 2])}
+            cr.append({'x': 10 + i, 'y': 10 + r.randrange(2), 'rec': rec, 'combat': cb})
+        others = list(range(1, k))
+        near = r.sample(others, r.randint(0, len(others)))
+        out.append({'creatures': cr, 'lists': [near], 'helpless': [r.choice([0, 0, 0, 1]) for _ in range(k)],
+                    'downs': [r.choice([0, 1, 2, 9])]})
     return out
 
 
@@ -826,6 +861,7 @@ MODES = {'direction': ('direction', direction_cases, ['tpov_00ec:36c5', 'tpov_01
          'attack': ('attack', attack_whole_cases, ['tpov_00a1:18b9', 'tpov_00ec:36c5']),
          'roll': ('roll', roll_cases, ['tpov_00e2:11c2', 'tpov_00e2:1374']),
          'free': ('free', free_cases, ['tpov_00a1:0979']),
+         'guards': ('guards', guard_cases, ['tpov_00a1:067f']),
          'flee': ('flee', flee_cases, ['tpov_00a1:0daa', 'tpov_00e2:1374']),
          'terrain': ('terrain', terrain_cases, ['tpov_00e2:0caf', 'tpov_00e2:1374', 'tpov_00e2:13bf'])}
 
@@ -835,7 +871,7 @@ def main():
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 400
     meth, gen, routines = MODES[mode]
     o = {'attacks': AttackOracle, 'hit': HitOracle, 'terrain': TerrainOracle,
-         'free': MoveOracle, 'flee': MoveOracle, 'roll': RollOracle,
+         'free': MoveOracle, 'flee': MoveOracle, 'guards': MoveOracle, 'roll': RollOracle,
          'attack': AttackWholeOracle, 'turn': TurnOracle}.get(mode, Oracle)(gamedir)
     res = [getattr(o, meth)(c) for c in gen(n)]
     doc = {'game': 'pod', 'program': 'PoD v1.10 GAME.OVR', 'mode': mode, 'routines': routines, 'cases': res}
