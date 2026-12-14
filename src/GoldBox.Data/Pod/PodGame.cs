@@ -2,6 +2,7 @@ using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Pod;
@@ -13,16 +14,16 @@ namespace GoldBox.Data.Pod;
 /// What the PoD game host asks of the player's side (the Client): the text window, menus, keys, the member pick and the
 /// refusal of a screen not read yet. Called on the game's logic thread; every call may wait for the player.
 /// </summary>
-public interface IPodPlayer
+/// <remarks>The shell's questions (<see cref="IShellUi"/>, backlog step 18b merge step 1) come with it: PRINT / PRINTCLR is
+/// <see cref="IShellUi.Print"/>, the program's pauses (DELAY 600 ms, <c>tpov_0040:176a</c>; the notices: the delay factor
+/// $0012 × 100 ms) <see cref="IShellUi.Pause"/>, the JOURNAL handler's key wait and the "press a key" waits (PoD's
+/// <c>WaitKey</c>) <see cref="IShellUi.WaitKey"/>; the others are answered through the PoD calls below.</remarks>
+public interface IPodPlayer : IShellUi
 {
-    /// <summary>PRINT / PRINTCLR: text into the text window (cleared first when <paramref name="clearFirst"/>).</summary>
-    void Print(string text, bool clearFirst);
     /// <summary>A line break in the text window.</summary>
     void PrintReturn();
     /// <summary>CLEARTEXT / the box cleared (PoD's <c>tpov_0108:167d</c>).</summary>
     void ClearText();
-    /// <summary>The program's pauses (DELAY 600 ms, <c>tpov_0040:176a</c>; the notices: the delay factor $0012 × 100 ms).</summary>
-    void Pause(int milliseconds);
     /// <summary>A menu: horizontal on the bottom row, or vertical in the text window with <paramref name="prompt"/>.</summary>
     ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical);
     /// <summary>INPUTNUMBER.</summary>
@@ -33,8 +34,6 @@ public interface IPodPlayer
     long InputAmount(string prompt, long max, byte colour) => Math.Clamp((long)InputNumber(), 0, Math.Max(0, max));
     /// <summary>INPUTSTR (cut to 40 by the VM).</summary>
     string InputString();
-    /// <summary>The JOURNAL handler's key wait and the "press a key" waits (PoD's <c>WaitKey</c>).</summary>
-    void WaitKey();
     /// <summary>A party member picked (index), or null (test players' scripted answer; the program's pick is
     /// <see cref="PickMember(string, IReadOnlyList{string}, Core.Explore.PodPickArgs)"/>).</summary>
     int? PickMember(string prompt);
@@ -137,6 +136,57 @@ public interface IPodPlayer
     /// <c>tpov_0111:0b1c</c>(v) and <c>:0baf</c>) until the next PICTURE or the program's picture flag DS:C584 goes; null
     /// takes it down. Default: not shown.</summary>
     void OutdoorPicture(int? v) { }
+
+    // ---- The shell's questions (IShellUi) on PoD's calls -----------------------------------------------------------
+
+    /// <summary>PoD's menu line (<see cref="Menu"/>, horizontal): its Escape answers the Exit word, so never null.</summary>
+    int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words) =>
+        words.Count == 0 ? null : Menu(prompt, words, false);
+
+    /// <summary>PoD's vertical menu (<see cref="Menu"/>).</summary>
+    int? IShellUi.VerticalMenu(string? prompt, IReadOnlyList<string> items) =>
+        items.Count == 0 ? null : Menu(prompt, items, true);
+
+    /// <summary>PoD's list <c>tpov_0108:1d45</c> (<see cref="ListKeys"/>) in the text window's rectangle with the outer
+    /// frame, the words as its word table (Exit added): the word, or null on Escape and Exit.</summary>
+    ShellListAnswer? IShellUi.ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words)
+    {
+        if (rows.Count == 0 || words.Count == 0)
+            return null;
+        var shown = Enumerable.Range(0, words.Count).ToList();
+        var (key, row) = ListKeys(prompt, rows,
+            new PodListWindowSpec(string.Join(' ', words), 1, 1, 0x26, 0x16, true, shown, (byte)(words.Count - 1)));
+        return key < words.Count ? new ShellListAnswer(key, row) : null;
+    }
+
+    /// <summary>PoD's member pick (<see cref="PickMember(string)"/>, as WHO runs it).</summary>
+    int? IShellUi.ChooseMember(string prompt) => PickMember(prompt);
+
+    /// <summary>PoD's amount question <c>tpov_00b5:019b</c> (<see cref="InputAmount"/>, in colour 10 as the coin screens
+    /// ask it): Escape answers 0, so never null.</summary>
+    long? IShellUi.Amount(string prompt, long max) => InputAmount(prompt, max, 10);
+
+    /// <summary>A Yes / No menu line under the question (<see cref="Menu"/>): true on Yes.</summary>
+    bool IShellUi.YesNo(string prompt) => Menu(prompt, ["Yes", "No"], false) == 0;
+
+    /// <summary>INPUTSTR (<see cref="InputString"/>) after the prompt in the text window, cut to
+    /// <paramref name="maxLength"/>.</summary>
+    string IShellUi.InputText(string prompt, int maxLength)
+    {
+        if (prompt.Length > 0)
+            Print(prompt, false);
+        var s = InputString();
+        return s.Length > maxLength ? s[..Math.Max(0, maxLength)] : s;
+    }
+
+    /// <summary>The lines on PoD's full-screen page (<see cref="Page"/>: the outer frame, a line per row from row 1 in
+    /// colour 10) until a key, then the page taken down.</summary>
+    void IShellUi.TextPage(IReadOnlyList<string> lines)
+    {
+        Page([PodCharacterPage.Draw.OuterFrame, .. lines.Select((l, i) => new PodCharacterPage.Draw(1, 1 + i, 10, l))]);
+        WaitKey();
+        Page([]);
+    }
 }
 
 /// <summary>

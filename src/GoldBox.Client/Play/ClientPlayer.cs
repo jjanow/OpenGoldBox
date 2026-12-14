@@ -127,7 +127,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public bool ViewBoxBlank { get; set; }
 
     private Dialog? _dialog;
-    private Dialog Dialog => _dialog ??= new Dialog(runner.Ask, Text);
+    private Dialog Dialog => _dialog ??= new Dialog(runner.Ask, Text)
+    {
+        Members = prompt => PickCharacter(prompt) is int i && i >= 0 ? i : null, // WHO's pick (IShellUi.ChooseMember)
+    };
+
+    /// <summary>The shell's questions on this player's <see cref="Play.Dialog"/> (backlog step 18b merge step 1).</summary>
+    public GoldBox.Core.Shell.IShellUi Shell => Dialog;
 
     /// <summary>What the 3D view shows instead of the walls while an encounter or picture is up (null = the view).</summary>
     public string[]? ViewOverlay

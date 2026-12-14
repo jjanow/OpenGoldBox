@@ -1,15 +1,21 @@
 using System.Globalization;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Client.Play;
 
 /// <summary>
 /// The questions the Client's screens ask on the logic thread, on top of <see cref="ScriptRunner.Ask"/> (or a
 /// scripted answer function in tests): bottom-line menus, yes/no, key waits, numbers and full-screen lists. Texts go
-/// to the program's text window (<see cref="TextWindow"/>).
+/// to the program's text window (<see cref="TextWindow"/>). It answers the shell's questions (<see cref="IShellUi"/>,
+/// backlog step 18b merge step 1) for PoR, Curse and SotSB.
 /// </summary>
-public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
+public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : IShellUi
 {
     public TextWindow Text { get; } = text;
+
+    /// <summary>The member pick behind <see cref="IShellUi.ChooseMember"/> (the host's, e.g.
+    /// <see cref="ClientPlayer.PickCharacter"/>): the member's index or null. Null: no party, no pick.</summary>
+    public Func<string, int?>? Members { get; init; }
 
     public object? Ask(PlayerRequest request) => ask(request);
 
@@ -104,4 +110,56 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text)
 
     /// <summary>A full-screen list; the answer's action is −1 when nothing came back.</summary>
     public ListAnswer Page(ListRequest request) => ask(request) as ListAnswer ?? new ListAnswer(-1, 0);
+
+    // ---- The shell's questions (IShellUi) ------------------------------------------------------------------------
+
+    void IShellUi.Print(string text, bool clearFirst) => Show(text, clearFirst);
+
+    void IShellUi.WaitKey() => WaitKey();
+
+    void IShellUi.Pause(int milliseconds) => ask(new DelayRequest(TimeSpan.FromMilliseconds(milliseconds)));
+
+    /// <summary>The menu line (<see cref="ChoiceRequest"/>, horizontal); Escape answers null.</summary>
+    int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words) =>
+        words.Count > 0 && ask(new ChoiceRequest(null, words, false, ShellCancel) { MenuPrompt = prompt?.TrimEnd() }) is int i
+            && i >= 0 && i < words.Count ? i : null;
+
+    /// <summary>The vertical list in the text window (<see cref="List"/>); Escape answers null.</summary>
+    int? IShellUi.VerticalMenu(string? prompt, IReadOnlyList<string> items) =>
+        items.Count > 0 && List(prompt, items, ShellCancel) is var i && i >= 0 && i < items.Count ? i : null;
+
+    /// <summary>A full-screen list (<see cref="Page"/>) with the prompt as its title line; Cancel answers null.</summary>
+    ShellListAnswer? IShellUi.ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words)
+    {
+        if (rows.Count == 0 || words.Count == 0)
+            return null;
+        var a = Page(new ListRequest(prompt is null ? [] : [new ListLine(prompt)], rows, words, ShellCancel));
+        return a.Action >= 0 && a.Action < words.Count
+            ? new ShellListAnswer(a.Action, a.Row >= 0 && a.Row < rows.Count ? a.Row : null)
+            : null;
+    }
+
+    int? IShellUi.ChooseMember(string prompt) => Members?.Invoke(prompt);
+
+    /// <summary>A number typed on the bottom line, clamped to 0..<paramref name="max"/>; null when nothing was typed.</summary>
+    long? IShellUi.Amount(string prompt, long max)
+    {
+        var s = ask(new TextRequest(prompt.TrimEnd(), true, Math.Max(1, max.ToString(CultureInfo.InvariantCulture).Length))
+        {
+            Maximum = max is >= 0 and <= ushort.MaxValue ? (ushort)max : null,
+        }) as string ?? "";
+        return long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? Math.Clamp(n, 0, Math.Max(0, max)) : null;
+    }
+
+    bool IShellUi.YesNo(string prompt) => YesNo(prompt);
+
+    string IShellUi.InputText(string prompt, int maxLength) =>
+        ask(new TextRequest(prompt.TrimEnd(), false, maxLength)) as string ?? "";
+
+    /// <summary>The lines as a full-screen page with EXIT alone on the bottom line.</summary>
+    void IShellUi.TextPage(IReadOnlyList<string> lines) =>
+        Page(new ListRequest([.. lines.Select(l => new ListLine(l))], [], ["EXIT"], 0));
+
+    /// <summary>The cancel answer of the shell's menus (no item's index).</summary>
+    private const int ShellCancel = -1;
 }
