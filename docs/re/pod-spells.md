@@ -94,6 +94,12 @@ defaulted to the caster**, as Curse and SotSB do), the member pick `tpov_00ec:34
 casting level with cap 1; the touch branch (fixed range 255 of DS:A7D5): the recalculation `tpov_00ec:0ebf`, class
 0x0B, then PoD's touch roll (below); the damage through PoD's `tpov_00e2:1d19`; the effect add `tpov_00e2:2039` is
 Curse's (an existing record of the id leaves when its minutes are above 0, then the new one is added).
+The text is each routine's own CS string (`mov di,imm / push cs / push di` before the call; read s189 for every caller of
+`:0ed6` and `:1ae5`): PoD's words, e.g. Resist Cold "is cold-resistant" (CS:1EBC), Resist Fire "is fire resistant"
+(CS:24FD), Hold "is held" (CS:24A4); an empty string (the damage routines 4, 9, 15, 20, 65, 66, 68, 70, 72, 74, 87, 92,
+93, 95, 97, 100, 113, …) gives no message. `FightSpells.PodSpellTexts`; seen in DOSBox-X and the Client s189 (camp
+Resist Cold: "DOMINIC / IS COLD-RESISTANT"; before, the Client showed "RESISTS COLD"). Routines 27, 40, 47/64/115, 96,
+112, 116 build theirs from a DS piece and a CS piece (or call twice) and keep SotSB's line `[?]`.
 
 **The touch roll `tpov_00e2:11c2`**(AC, target, caster): invisibility leaves the caster (`:1568`); DS:A7DE = 1d20; 1 or
 less a miss; DS:A7E9 := roll > 16 (kept only on a hit: **a hit on a natural 17 or more**, set the same way by the weapon roll
@@ -276,7 +282,8 @@ outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1
   byte). The count (node +3) := 3 in the first round (DS:AE8D = 0) or when above 3 (`:6874`, `:6728`; `:652d` only in
   the first round). The carrier comes by reference: `tpov_00e2:00bd` passes on the address of a record pointer (its
   callers `:017f`, `:03fd`, `tpov_00bb:33d3` pass `&c` / `&DS:AD3B`), and the handlers read through it. `:652d`'s cone
-  is length 3, width 0xFF as read.
+  is length 3, width 0xFF as read. `:652d` (0x5A) is the poison breath: its line CS:651D reads "breathes poison" (GAME.OVR
+  0x30251), its damage flags DS:A7D2 = 0x20 as the acid cone 0x60's (s189; it was called the fire breath before).
 - 0x1A5 bit 0x10 (element 0x80); what sets the global $002F.
 - `tpov_00e2:186e` (recalculation) and `:212c` (heal) are lane R's; `tpov_00ec:18ef` (an item leaves) is wired as a plain
   list removal.

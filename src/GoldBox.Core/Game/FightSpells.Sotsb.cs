@@ -225,9 +225,10 @@ public sealed partial class FightSpells
         Diag($"SotSB spell routine {spell} (tpov_0113:{r:x4}): no routine (every id of the table is modelled)");
     }
 
-    /// <summary>The text a spell routine passes to the resolution: SotSB's own line (<see cref="SotsbEffectTexts.ForSpell"/>,
+    /// <summary>The text a spell routine passes to the resolution: PoD's own (<see cref="PodSpellTexts"/>), SotSB's own line (<see cref="SotsbEffectTexts.ForSpell"/>,
     /// "is " + its effect word), else Curse's / PoR's by id.</summary>
-    private string? SpellText(int spell) => Sotsb ? SotsbEffectTexts.ForSpell(spell) : EffectTexts.ForSpell(spell);
+    private string? SpellText(int spell) => Pod && PodSpellTexts.TryGetValue(spell, out var pod) ? pod
+        : Sotsb ? SotsbEffectTexts.ForSpell(spell) : EffectTexts.ForSpell(spell);
 
     /// <summary>tpov_0113:1403's refusal after the combat-only test: the caster carries effect 0x44 and no item is in
     /// use (DS:8D99 = 0): no cast and no message.</summary>

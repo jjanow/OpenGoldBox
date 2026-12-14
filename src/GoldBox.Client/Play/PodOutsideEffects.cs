@@ -36,15 +36,70 @@ public static class PodOutsideEffects
                 return true;
             case EffectEvent.Collapses or EffectEvent.DeadForever or EffectEvent.FallsDead or EffectEvent.Stoned
                 when fx.StatusText is { } status:
-                Line(g, c, t.Effect(status), false); // tpov_00e2:0000: :1b08(text, 10, 0); its end out of a fight [?]
+                Line(g, c, t.Effect(status), false); // tpov_00e2:0000: :1b08(text, 10, 0)
                 return true;
+            case EffectEvent.StatusDone or EffectEvent.GoesDownDone:
+                // tpov_00e2:0000 after the status steps (:0099–:00b2, read s189) and tpov_00e2:1d19 after "goes down"
+                // (:1fd4–:2020): outside a fight the delay root 047f:0d1a, then :1bef's clear; :0000 then redraws the
+                // party list (tpov_00ec:07c0, DS:9CEE), which the Client's explore screen draws from the records anyway
+                Hold(g);
+                return true;
+            case EffectEvent.NonWeaponDamage:
+                // tpov_00e2:1d19 (read s189): "takes n points of damage " (n = 1: CS:1C80) and the element's words by
+                // DS:A7D2 (AND 0xF7: 1 fire, 2 cold, 4 electricity; else magic when A7D2 AND 8 = A7D2), the panel, then
+                // :2601(creature, 0, text), which outside a fight is :1b08(text, 10, 1)
+                Line(g, c, DamageText(t, fx.PodPendingDamage.Damage, fx.PodPendingDamage.Flags), true);
+                return true;
+            case EffectEvent.DamageDone:
+                g.Player.ClearFrom(0x12); // :2020, :1bef (the line's own clear came first)
+                return true;
+            case EffectEvent.GoesDown:
+            {
+                // :1f3e–:1fcf: "Goes Down" (CS:1CD6); unless 0x1A5 AND 8 (:1f5d skips both): ", and is Dying"
+                // (CS:1CE0) for status 5, "is killed" (CS:1D0F) instead for status 6, 7, 8 (the set CS:1CEF);
+                // :1b08(text, DS:9D93 + 1, 0)
+                string s = t[CombatMsg.SpellGoesDown];
+                if ((c[0x1A5] & 8) == 0)
+                {
+                    if (c[FightRules.Status] == 5)
+                        s += t[CombatMsg.SpellAndIsDying];
+                    if (c[FightRules.Status] is 6 or 7 or 8)
+                        s = t[CombatMsg.SpellIsKilled];
+                }
+                Line(g, c, s, false);
+                return true;
+            }
             case EffectEvent.Healed:
                 // :296e: 0x1FC = 0xB2 → CS:294A, else CS:295A, :1b08(10, 1)
                 Line(g, c, t[c[0x1FC] == c[0xB2] ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed], true);
                 return true;
             default:
-                return false; // the other events' out-of-fight drawing is not read [?]
+                return false; // the other events are not raised outside a fight (the clouds are the combat map's)
         }
+    }
+
+    /// <summary><c>tpov_00e2:1d19</c>'s damage text (s189). The program passes only the low byte of DS:A7D8 to the
+    /// number's conversion (<c>:1d99</c> mov al / push ax / root 047f:0fb2), so 256 points or more read wrong: an
+    /// original bug, fixed here (the whole word; docs/re/original-bugs.md).</summary>
+    public static string DamageText(CombatText t, ushort n, byte flags)
+    {
+        string s = n != 1
+            ? t[CombatMsg.Takes] + n.ToString(System.Globalization.CultureInfo.InvariantCulture) + t[CombatMsg.PointsOfDamage]
+            : t[CombatMsg.TakesOnePoint];
+        return s + ((flags & 0xF7) switch
+        {
+            1 => t[CombatMsg.FromFire],
+            2 => t[CombatMsg.FromCold],
+            4 => t[CombatMsg.FromElectricity],
+            _ => (flags & 8) == flags ? t[CombatMsg.FromMagic] : "",
+        });
+    }
+
+    /// <summary>The delay root <c>047f:0d1a</c> (global byte 0x11 × 100 ms) and <c>:1bef</c>'s clear outside a fight.</summary>
+    private static void Hold(PodGame g)
+    {
+        g.Player.Pause(PodBottomLine.DelayMs(g.Memory.PodGlobals[0x11]));
+        g.Player.ClearFrom(0x12);
     }
 
     /// <summary><c>tpov_00ec:1b08</c>'s out-of-fight branch.</summary>
@@ -57,7 +112,6 @@ public static class PodOutsideEffects
         p.PrintAt(1, r + 2, text, 10);
         if (!pause)
             return;
-        p.Pause(PodBottomLine.DelayMs(g.Memory.PodGlobals[0x11])); // root 047f:0d1a
-        p.ClearFrom(0x12);                                         // :1bef outside a fight: (1, 0x12)–(0x26, 0x16)
+        Hold(g); // root 047f:0d1a, then :1bef outside a fight: (1, 0x12)–(0x26, 0x16)
     }
 }

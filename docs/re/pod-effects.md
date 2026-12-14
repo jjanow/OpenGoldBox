@@ -98,8 +98,20 @@ the front end joins the pieces. The display calls, read from the program:
   which outside a fight clears (1, 0x12)–(0x26, 0x16) (`:1c0c`; in a fight (0x17, 0x0A)–(0x26, 0x15)). `:2601` outside a
   fight is `:1b08`(text, 10, 1) alone (`:27a5`): no picture, no frames. Host: the game's own engine (`PodGame.Effects`,
   outside a fight) is heard by the Client's `PodOutsideEffects` (handler lines, the effect message, the healed line, the
-  status line of `tpov_00e2:0000` without its pause); what `tpov_00e2:0000` does after its line out of a fight, and the
-  out-of-fight drawing of the damage, cloud and other status events, are not read `[?]`.
+  status line of `tpov_00e2:0000` without its pause). Read s189 from the bytes: `tpov_00e2:0000` after the status
+  steps runs root 047f:0d1a (the delay) and `:1bef` (the clear) in and out of a fight, and outside a fight (DS:880C ≠ 5)
+  then `tpov_00ec:07c0`(DS:9CEE), the party list (the Client draws it from the records); a creature already 6, 7 or 8
+  returns at once (`:0043`, no delay, no clear). `tpov_00e2:1d19` (non-weapon damage): "takes n points of damage "
+  (CS:1C66 + n + CS:1C6D; n = 1: CS:1C80; n is only DS:A7D8's low byte, `:1d99`: original-bugs.md) and the element by DS:A7D2 AND 0xF7 (1 "from Fire" CS:1C99, 2 Cold :1CA3,
+  4 Electricity :1CAD, else "from Magic" :1CBE when A7D2 AND 8 = A7D2; no acid word), DS:AEEF = 1, the panel
+  `tpov_00ec:0c95`, `:2601`(creature, 0, text) (outside a fight the line with the delay and the clear), the damage
+  `:2851`; in a fight "lost a spell" (CS:1CC9, `:1b08`(12, 1)); still in play: `:1bef`; down: "Goes Down" (CS:1CD6),
+  and unless 0x1A5 AND 8 (`:1f5d` skips both) + ", and is Dying" (:1CE0) for status 5, or "is killed" (:1D0F) instead
+  for status 6–8 (the set CS:1CEF),
+  `:1b08`(text, DS:9D93 + 1, 0); outside a fight the delay and `:1bef` (in a fight `:15a0`, class 0x0D, off the map
+  first). The Client's `PodOutsideEffects` draws both (StatusDone / GoesDownDone: the delay and the clear). Clouds are
+  the combat map's (the terrain check `tpov_00e2:0caf` reads the square under the creature through `tpov_0135:0d94`,
+  called at the end of a round and on a fight's move), so none is raised outside a fight.
 - `tpov_00ec:296e`(creature): HP 0x1FC = the maximum 0xB2 → the "fully" string CS:294A, else CS:295A; `:1b08`(10, 1).
 - `tpov_00e2:0000`(creature, status, text): `:1b08`(text, 10, 0) before the status steps.
 - `tpov_00e2:2039`: unaffected → CS:202B, `:1b08`(10, 1); else the add, then a non-empty text by `:2601`(1) and `:1bef`.

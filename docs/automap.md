@@ -341,6 +341,48 @@ big-map pair, `$4C04` = x, `$4C03` = y (`EclProfiles` Cotab13: `StitchedPair`, `
   Client's screen and panel follow (`CotabAutomapTests`: NO MAP HERE with the options off, AREA 21's big map with
   MAP EVERYWHERE, the position line without x,y as DOSBox-X's "E 00:00").
 
+### Cover walks: every stitched area seen whole (s189)
+
+`Play/AutomapCover.cs` walks one stitched area on the real area loop, with the Client's automap session recording as in
+play (MAP EVERYWHERE on), by Up / Left / Right only: it learns each move as it makes it (state = script, map, square,
+facing, pair and the area's table cells) and routes over the moves learnt to the nearest state with a command not yet
+tried; a move that leaves the area (another script, the party gone, the pair off the big map) is marked and the entry
+is loaded again. Nothing is written into memory except an entry's cells. The host answers every menu with its default,
+rolls no random encounter (Random(n) = n − 1), records fights without fighting them, and gives each member 255 hit
+points at a load (level 10's bad air killed the party). A move after which the pair moved but the square did not
+("drift"), or one the caller avoids, is learnt in a first pass; the automap is then cleared and the walk run again
+without it. Then the Client's own EXPORT PNG (`AutomapSession.ExportStitched`) writes the map.
+
+- **Making the exports** (a test with an output folder, not a Client switch): `GOLDBOX_AUTOMAP_COVER_OUT=DIR dotnet test tests/GoldBox.Client.Tests --filter
+  StitchedAutomapCoverTests` (with `GOLDBOX_SOTSB_DIR`, `GOLDBOX_COTAB_DIR` and the private fixtures) writes per area
+  `area-KEY.png`, an engine save `area-KEY.json` holding the walked automap (`--save` it in the Client, M, V: the same
+  PNG) and `area-KEY.txt` (squares stood on, what the walk met). `GOLDBOX_AUTOMAP_COVER_TRACE=KEY` adds each step's new
+  squares. The s189 set is in `reverse-engineering/automap-exports/s189/` with a README.
+- **Checked:** every SotSB area with a model stands on exactly the squares `sotsb_stitch_check.py cover --dump` finds
+  (block 80 819 from both entries, 82 416, mine levels 1–10 489–503, the temple 26), except level 8's five squares past
+  10,2 E at 34,31, where every try in the walk took the party to level 9's teleport square; Curse's block 21 (187, 181), block 69
+  part 2 (115) match the offline walks' counts, block 53 part 2 level 1 (112) square for square, level 2 has 177 of the model's 181 (the four
+  past 11,10 W, which leaves the caves for script 80). Big squares stood on from two small squares are exactly the
+  model's doubles (block 80's 8, some of 82's 20, Curse's folds). Blocks 32 (1352 squares from entries 0, 5, 6
+  and 13; entry 0 alone 1088) and 81 (246 of map 81's 256) have no model. Every map looks like one coherent place; block 80 and 82 wrap at 0 / 99.
+- **Gates opened by cell** (story flags a walk cannot set): `$4C85` = 1 (the ring of Tyr: the lizard men's barricade
+  on level 6, Oswulf's tomb on level 8), `$4C86` = 1 (the staff of Oswulf: block 82's castle gate at 15,13),
+  `$4CA5` = 8 (block 80's remorhaz done, see below). Curse's doors to destination 0 (block 69 part 1, block 53 part 2
+  level 2) are left out: their piece leads only back into itself while the pair runs on.
+- **Block 80's remorhaz `[?]`:** before it is beaten, stepping 6,3 W onto 5,3 runs `L8D09`, which puts the party back
+  on `$4BF0` / `$4BF1` without putting back the pair the step routine counted: the pair stays a square west (the walk
+  saw 33,77 → 32,77 on 6,3), so everything stood on afterwards is drawn a square off until the pair is set again
+  (`docs/re/original-bugs.md`; not walked in DOSBox-X).
+- **Block 32's other entries `[?]`:** synthesized (save J, the init run again with `$4BF2` = 35 and `$4C4C` = the
+  entry, `$4CFF` = 0, no switch pass). Entries 5, 6 and 13 fit; entry 9 (from the mines: 4,13 E at 47,38, room 8) does
+  not: entry 0's walk has 6,13 at 47,38, so a walk from it draws the door network again two squares east. The init
+  sets the square, pair and room but never `$4CFF`, and no caller writes it; either the pair is off or room 8 wants a
+  turn. Left out. A real arrival (from block 80 at 1,11 W, entry 12) lands on 5,1 W at 83,9, then the switch pass's
+  vector 0 counts the wall ahead: 82,9 on 5,1, as block 49's arrival (DOSBox-X s171) but with nothing putting it back,
+  so block 32 entered from the crevasse would be drawn a square west. Neither walked in DOSBox-X.
+- **Found and fixed:** Curse's and SotSB's loads reset every QoL section, though the Client writes them into each engine
+  save: a Load lost the automap and its notes (`PorGame.RestoreQol`, s189).
+
 ## The screen (`Screens/AutomapScreen.cs`)
 
 Left: the map, 16 × 16 cells of 12 pixels at (4, 4). Right (columns 25–39): the title (MAP n, OVERLAND or a stitched area's name, wrapped onto a second row when over
@@ -489,8 +531,8 @@ never written to the original game's files.
 - An empty automap writes no section.
 - **AUTOMAP off:** nothing new is recorded, but a save keeps the state the game was loaded with. So turning the
   option off for a while loses no notes. A game that never had the option on writes no section.
-- **A Load** hands the section back. A save with none (an older save, or an original `SAVGAMx.DAT`) empties the
-  automap.
+- **A Load** hands the section back (Curse and SotSB too since s189). A save with none (an older save, or an
+  original `SAVGAMx.DAT`) empties the automap.
 - **A new game** (a new party, or an `--area` start) starts with an empty automap.
 - **Version 2 (s169)** adds `areas`, the stitched areas by key: `{"x": X0, "y": Y0, "w": W, "h": H, "squares": HEX,
   "notes": [...]}`, the box around every square holding anything, row by row, three hex digits a square (flags: 1

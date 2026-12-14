@@ -85,7 +85,7 @@ public sealed partial class PorGame
         var (savgam, read, problem) = ReadSotsbSave(content, savePath);
         var sg = new SotsbSaveGame(savgam);
         var g = new PorGame(content, art, player, seed);
-        player.Qol?.Reset(); // no QoL sections in a SotSB save
+        RestoreQol(player, savePath); // an engine save hands its QoL sections back; an original file has none
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.SotsbLoad = sg.ApplyTo(g.Vm, read);
@@ -202,6 +202,21 @@ public sealed partial class PorGame
     }
 
     /// <summary>The save's <c>SAVGAMx.DAT</c> bytes and a reader of its member files (name → bytes, any case).</summary>
+    /// <summary>
+    /// The QoL sections of a Curse or SotSB load: an engine save's (the Client writes them into every Save and autosave,
+    /// <see cref="Module.QolSaveSections.Attach"/>) go back to their features, as PoR's load does; an original
+    /// <c>SAVGAMx.DAT</c> has none, so every feature starts empty. (Until s189 both were reset: a Load lost the automap.)
+    /// </summary>
+    internal static void RestoreQol(PorPlayer player, string savePath)
+    {
+        if (player.Qol is not { } qol)
+            return;
+        if (Module.Por.PorEngineSave.IsEngineSave(savePath))
+            qol.Restore(Module.Por.PorEngineSave.Read(savePath));
+        else
+            qol.Reset();
+    }
+
     private static (byte[] Savgam, Func<string, byte[]?> Read, string? Problem) ReadSotsbSave(IGameContent content, string savePath)
     {
         if (Module.Por.PorEngineSave.IsEngineSave(savePath))

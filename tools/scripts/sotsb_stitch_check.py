@@ -8,9 +8,11 @@ dis`` of the block (its table bytes are read from the listing's ``db`` lines).
                                                                               to N table moves and then K plain steps
                                                                               onto squares not stood on before, with each state
     sotsb_stitch_check.py wrap GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by        shortest keys to a step across 0 / 99
-    sotsb_stitch_check.py cover GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by [...]  every state reachable (from each start
+    sotsb_stitch_check.py cover GEOJSON ECL MAP CFG x,y,f,lvl,side,bx,by [...] [--dump FILE]
+                                                                              every state reachable (from each start
                                                                               given): big squares, and those reached
-                                                                              from two small squares
+                                                                              from two small squares; --dump writes
+                                                                              the big squares, one x,y a line
 
 CFG 80, 82, or the mines' 49, 50 (lvl = $4C05, 0-3: levels 1-4 / 5-8, map 48) and 51 (lvl 0-2: levels 9, 10 and the temple, map 49); f 0-3 (N E S W); side = $4C6B. Steps counted as the scripts' step
 vectors do (80 / 82: walls 0, 4, 6, 8; mines 0, 2, 3, 4, 10), the table wall (5; mines 1) moves by the event byte's
@@ -18,6 +20,9 @@ table entry. Not modelled: the step guards $4C01 / $4C02 (cleared at the arrival
 """
 import json, sys, re, collections
 mode = sys.argv.pop(1)
+dump = None
+if '--dump' in sys.argv:
+    i = sys.argv.index('--dump'); dump = sys.argv[i+1]; del sys.argv[i:i+2]
 geo = json.load(open(sys.argv[1])); ecl = open(sys.argv[2]).read().splitlines(); mid = int(sys.argv[3]); cfg = sys.argv[4]
 sq = [b for b in geo if b['id'] == mid][0]['squares']
 mem = {}
@@ -67,6 +72,9 @@ if mode == 'cover':   # several start states may be given (entries sharing one b
                 if n not in seen: seen.add(n); q.append(n)
     two = {k: v for k, v in big.items() if len(v) > 1}
     print('states', len(seen), 'big squares', len(big), 'from two small squares', len(two), sorted(two.items())[:8])
+    if dump:   # --dump FILE: one "x,y" line per big square (for a set diff against the Client's cover walk)
+        with open(dump, 'w') as out:
+            out.writelines(f'{x},{y}\n' for x, y in sorted(big))
     sys.exit(0)
 if mode == 'wrap':   # shortest keys to a step across the pair's 0 / 99 wrap (blocks 80 / 82)
     q = collections.deque([(start, '')]); seen = {start}

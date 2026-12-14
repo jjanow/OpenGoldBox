@@ -14,6 +14,10 @@ public sealed partial class EffectHandlers
     /// handler wrote it).</summary>
     internal ushort PodDamage(FightState f) => (byte)PodDamageWord == f.PendingDamage ? PodDamageWord : f.PendingDamage;
 
+    /// <summary>PoD DS:A7D8 and DS:A7D2 (the damage word and its element flags) as they stand: what a front end words
+    /// the non-weapon damage line from (<c>tpov_00e2:1d19</c>'s text, s189).</summary>
+    public (ushort Damage, byte Flags) PodPendingDamage => (PodDamage(F), F.DamageFlags);
+
     /// <summary>PoD DS:A7D8 written (both cells).</summary>
     internal void SetPodDamage(FightState f, int value)
     {

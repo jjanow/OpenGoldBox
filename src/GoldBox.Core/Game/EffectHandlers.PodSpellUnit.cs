@@ -4,7 +4,7 @@ namespace GoldBox.Core.Game;
 
 // Pools of Darkness v1.10: the effect handlers that live in the spell unit tpov_00bb (docs/re/pod-spells.md section 6),
 // put into the handler table DS:A7E6 by the spell-table builder tpov_00bb:6dfb (read off the program under emulation,
-// s176 lane E2): 0x53, 0x54, 0x55, 0x60 → :6874 (the cone breaths), 0x5A → :652d (the fire breath), 0x5B → :6728 (the
+// s176 lane E2): 0x53, 0x54, 0x55, 0x60 → :6874 (the cone breaths), 0x5A → :652d (the poison breath), 0x5B → :6728 (the
 // thrown lightning), 0x7C → :6b64. They are monster attacks in a fight (the in-fight pick DS:AB3E entry 0, the cone
 // :1736, the bolt :3783 on the combat map), read and ported on Curse's helpers; compared in a fight against the program
 // (tools/scripts/pod_spell_fight_oracle.py kind "handler", PodSpellFightTests, s185 lane G). The carrier comes by
@@ -28,7 +28,7 @@ public sealed partial class EffectHandlers
                 PodConeBreath(c, node);
                 return true;
             case 0x5A: // PoD tpov_00bb:652d
-                PodFireBreath(c, node);
+                PodPoisonBreath(c, node);
                 return true;
             case 0x5B: // PoD tpov_00bb:6728
                 PodThrownLightning(c, node);
@@ -119,12 +119,13 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>
-    /// PoD tpov_00bb:652d (0x5A), the fire breath `[?]` (its line CS:651D names another element): DS:A7DC = 1; in the first round (DS:AE8D = 0) the count (node +3) := 3;
+    /// PoD tpov_00bb:652d (0x5A), the poison breath (its line CS:651D is "breathes poison"; damage flags 0x20 as the
+    /// acid cone 0x60's, read s189): DS:A7DC = 1; in the first round (DS:AE8D = 0) the count (node +3) := 3;
     /// 0 → nothing. The pick (spell 0x3D); picked → the cone <c>:1736</c> with length 3 and width 0xFF `[?]` (as read); no
     /// target → nothing; DS:A7D2 = 0x20, the line, the flight, each target saves (type 3) and takes the breather's maximum
     /// hit points (halved when saved); the count − 1; the actions end. DS:A7DC = 0.
     /// </summary>
-    private void PodFireBreath(EclCharacter c, byte[] node)
+    private void PodPoisonBreath(EclCharacter c, byte[] node)
     {
         Cells.MultiTarget = 1;
         if (F.RoundCounter == 0)

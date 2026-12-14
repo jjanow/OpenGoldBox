@@ -84,4 +84,73 @@ public class PodOutsideEffectsTests
         Assert.False(PodOutsideEffects.Show(g, text, c, EffectEvent.Healed, g.Effects));
         Assert.Empty(log.Log);
     }
+
+    /// <summary>s189: <c>tpov_00e2:0000</c> (a status) and <c>tpov_00e2:1d19</c> (non-weapon damage) outside a fight, read
+    /// from the bytes: the status line without its pause, then the delay and <c>:1bef</c>'s clear; the damage line timed;
+    /// a member brought down: "goes down" (or "is killed") without the pause, then the delay and the clear.</summary>
+    [Fact]
+    public void A_status_or_damage_outside_a_fight_ends_with_the_delay_and_the_clear()
+    {
+        if (!PodData.Present)
+            return;
+        var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
+        var module = (GameModule)GameModule.OpenContent(dir);
+        var log = new LogPlayer();
+        var g = new PodGame(module, log, 1);
+        g.LoadOriginal(File.ReadAllBytes(Path.Combine(PodData.Dir!, "SAVGAMA.PTY")),
+            n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
+        g.Memory.GameMode = 1;
+        var text = new CombatText(module.ModuleTexts());
+        PodOutsideEffects.Attach(g, text);
+        var members = g.Memory.Party!.Members;
+        int ms = g.Memory.PodGlobals[0x11] * 100;
+
+        var c = members[0];
+        c[0x1FC] = 50;
+        g.Effects.PodNonWeaponDamage(c, 7, 0, false);
+        Assert.Equal(43, c[0x1FC]);
+        Assert.Equal(
+        [
+            "clear 11",
+            $"at 1,12 {PodHostScreens.NameColour(g, c)}: {c.Name}",
+            $"at 1,13 10: {text[CombatMsg.Takes]}7{text[CombatMsg.PointsOfDamage]}{text[CombatMsg.FromMagic]}",
+            $"pause {ms}",
+            "clear 12",
+            "clear 12",
+        ], log.Log);
+
+        log.Log.Clear();
+        var d = members[1];
+        d[0x1FC] = 5;
+        byte before = PodHostScreens.NameColour(g, d); // drawn before the damage
+        g.Effects.PodNonWeaponDamage(d, 30, 0, false); // beyond the hit points by more than 9: dead
+        Assert.Equal(
+        [
+            "clear 11",
+            $"at 1,12 {before}: {d.Name}",
+            $"at 1,13 10: {text[CombatMsg.Takes]}30{text[CombatMsg.PointsOfDamage]}{text[CombatMsg.FromMagic]}",
+            $"pause {ms}",
+            "clear 12",
+            "clear 11",
+            $"at 1,12 {PodHostScreens.NameColour(g, d)}: {d.Name}",
+            $"at 1,13 10: {text[CombatMsg.SpellIsKilled]}",
+            $"pause {ms}",
+            "clear 12",
+        ], log.Log);
+
+        // 0x1A5 AND 8 (:1f5d): "Goes Down" alone, neither ", and is Dying" nor "is killed"
+        log.Log.Clear();
+        var f = members[3];
+        f[0x1FC] = 5;
+        f[0x1A5] |= 8;
+        g.Effects.PodNonWeaponDamage(f, 30, 0, false);
+        Assert.Equal($"at 1,13 10: {text[CombatMsg.SpellGoesDown]}", log.Log[7]);
+
+        log.Log.Clear();
+        var e = members[2];
+        g.Effects.PodInflictStatus(e, 7, EffectEvent.Stoned, "PodFx.tpov_00bb:651d");
+        Assert.Equal(7, e[0x1ED]);
+        Assert.Equal(5, log.Log.Count);
+        Assert.Equal([$"pause {ms}", "clear 12"], log.Log[3..]);
+    }
 }

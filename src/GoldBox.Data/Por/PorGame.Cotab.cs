@@ -78,7 +78,7 @@ public sealed partial class PorGame
         var (savgam, read, problem) = ReadCotabSave(content, savePath);
         var sg = new CotabSaveGame(savgam);
         var g = new PorGame(content, art, player, seed);
-        player.Qol?.Reset(); // no QoL sections in a Curse save
+        RestoreQol(player, savePath); // an engine save hands its QoL sections back; an original file has none
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.CotabLoad = sg.ApplyTo(g.Vm, read);

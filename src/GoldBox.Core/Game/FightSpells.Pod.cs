@@ -224,6 +224,82 @@ public sealed partial class FightSpells
         0x59E7, // PoD tpov_00bb:59e7, the plain resolution: ids 119
     ];
 
+    /// <summary>
+    /// PoD: the text each routine passes to the resolution <c>tpov_00bb:0ed6</c> (or <c>:1ae5</c>), read s189 from the
+    /// <c>mov di,imm / push cs / push di</c> before each call (the routine's own CS string, GAME.OVR 0x29D34 + the
+    /// offset): PoD's words, not SotSB's (Resist Cold reads "is cold-resistant", not "is" + "resists cold"); an empty
+    /// text means no message (null). Not listed (the text is built from a DS piece and a CS piece, or the routine has
+    /// two calls): 27, 40, 47, 64, 96, 112, 115, 116, which keep SotSB's line `[?]`.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<int, string?> PodSpellTexts = new Dictionary<int, string?>
+    {
+        [4] = null, // :1e12 (call :1e41), an empty text: no message
+        [5] = "PodFx.tpov_00bb:1e49", // :1e55 (call :1e7a) "is affected"
+        [6] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [7] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [8] = "PodFx.tpov_00bb:1ebc", // :1ece (call :1ef3) "is cold-resistant"
+        [9] = null, // :1efc (call :1f2e), an empty text: no message
+        [10] = "PodFx.tpov_00bb:1f44", // :1f4f (call :1ff0) "is charmed"
+        [11] = "PodFx.tpov_00bb:1e49", // :1e55 (call :1e7a) "is affected"
+        [14] = "PodFx.tpov_00bb:2231", // :223d (call :226b) "is friendly"
+        [15] = null, // :2284 (call :22d5), an empty text: no message
+        [16] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [17] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [18] = "PodFx.tpov_00bb:1e49", // :1e55 (call :1e7a) "is affected"
+        [19] = "PodFx.tpov_00bb:22dd", // :22e9 (call :230e) "is shielded"
+        [20] = null, // :2317 (call :2358), an empty text: no message
+        [21] = "PodFx.tpov_00bb:2360", // :236d (call :249c) "falls asleep"
+        [22] = "PodFx.tpov_00bb:1e49", // :1e55 (call :1e7a) "is affected"
+        [23] = "PodFx.tpov_00bb:24a4", // :24ac (call :24f5) "is held"
+        [24] = "PodFx.tpov_00bb:24fd", // :250f (call :2534) "is fire resistant"
+        [25] = "PodFx.tpov_00bb:253c", // :2548 (call :256d) "is silenced"
+        [26] = "PodFx.tpov_00bb:2575", // :2581 (call :2605) "is affected"
+        [28] = null, // :270e (call :2733), an empty text: no message
+        [29] = "PodFx.tpov_00bb:1e49", // :1e55 (call :1e7a) "is affected"
+        [30] = "PodFx.tpov_00bb:2751", // :275e (call :2783) "is invisible"
+        [31] = "PodFx.tpov_00bb:278b", // :2797 (call :27bc) "Knock-Knock"
+        [32] = "PodFx.tpov_00bb:27c4", // :27d2 (call :281f) "is duplicated"
+        [33] = "PodFx.tpov_00bb:2827", // :2833 (call :2858) "is weakened"
+        [38] = "PodFx.tpov_00bb:2ecc", // :2ed5 (call :2efa) "is blind"
+        [42] = "PodFx.tpov_00bb:32bd", // :32c8 (call :330b) "is praying"
+        [44] = "PodFx.tpov_00bb:3435", // :3446 (call :346b) "has been cursed!"
+        [45] = "PodFx.tpov_00bb:3473", // :347f (call :34a4) "is blinking"
+        [49] = "PodFx.tpov_00bb:24a4", // :24ac (call :24f5) "is held"
+        [50] = "PodFx.tpov_00bb:2751", // :275e (call :2783) "is invisible"
+        [52] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [53] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [54] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [57] = "PodFx.tpov_00bb:3b71", // :3b7b (call :3bb4) "is Speedy"
+        [61] = "PodFx.tpov_00bb:3ca9", // :3cb6 (call :3cdb) "is paralyzed"
+        [65] = null, // :3def (call :3e20), an empty text: no message
+        [66] = null, // :3e29 (call :3e59), an empty text: no message
+        [68] = null, // :3f73 (call :3f99), an empty text: no message
+        [69] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+        [70] = null, // :3ffa (call :4036), an empty text: no message
+        [72] = null, // :40e3 (call :4115), an empty text: no message
+        [73] = "PodFx.tpov_00bb:411e", // :412a (call :4182) "is affected"
+        [74] = null, // :418b (call :41bf), an empty text: no message
+        [77] = "PodFx.tpov_00bb:1e49", // :1e55 (call :1e7a) "is affected"
+        [79] = "PodFx.tpov_00bb:441b", // :442a (call :4442) "is highlighted"
+        [80] = "PodFx.tpov_00bb:444a", // :4457 (call :447c) "is invisible"
+        [81] = "PodFx.tpov_00bb:4484", // :448f (call :44a7) "is charmed"
+        [86] = "PodFx.tpov_00bb:494a", // :495e (call :4a68) "is clumsy"
+        [87] = null, // :4a71 (call :4aa5), an empty text: no message
+        [88] = "PodFx.tpov_00bb:4aad", // :4aba (call :4adf) "is protected"
+        [90] = "PodFx.tpov_00bb:4ae7", // :4af4 (call :4b19) "is toughened"
+        [92] = null, // :4b22 (call :4bc5), an empty text: no message
+        [93] = null, // :4bce (call :4c39), an empty text: no message
+        [94] = "PodFx.tpov_00bb:24a4", // :24ac (call :24f5) "is held"
+        [95] = null, // :4cac (call :4cd1), an empty text: no message
+        [97] = null, // :4dcb (call :4df0), an empty text: no message
+        [100] = null, // :4e8b (call :4eb0), an empty text: no message
+        [108] = "PodFx.tpov_00bb:526a", // :5272 (call :52b0) "is held"
+        [113] = null, // :560d (call :579a), an empty text: no message
+        [118] = "PodFx.tpov_00bb:5999", // :59ad (call :59d2) "is covered in flame"
+        [119] = "PodFx.tpov_00bb:59da", // :59e7 (call :5a0c) "is protected"
+        [122] = "PodFx.tpov_00bb:1e82", // :1e8f (call :1eb4) "is protected"
+    };
+
     /// <summary>PoD: whether Core runs the routine of <paramref name="spell"/> (DS:AB3E + 4·id).</summary>
     public static bool PodModelled(int spell) => spell is >= 1 and <= PodLastId &&
         (PodPlain.Contains(PodRoutines[spell]) || PodResolveRoutines.Contains(PodRoutines[spell]) ||
