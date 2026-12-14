@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using System.Text.Json;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
@@ -45,6 +46,24 @@ public class PodCampMagicOracleTests
     }
 
     private static string J(params object[] xs) => JsonSerializer.Serialize(xs);
+
+    /// <summary>The shell's questions answered by a script: the menu line by <paramref name="menuLine"/>, everything else as
+    /// nothing.</summary>
+    private sealed class ScriptedShell(Func<IReadOnlyList<string>, ShellMenuKeys, int?> menuLine) : IShellUi
+    {
+        public void Print(string text, bool clearFirst) { }
+        public void WaitKey() { }
+        public void Pause(int milliseconds) { }
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => menuLine(words, new ShellMenuKeys());
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys) => menuLine(words, keys);
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => null;
+        public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) => null;
+        public int? ChooseMember(string prompt) => null;
+        public long? Amount(string prompt, long max) => null;
+        public bool YesNo(string prompt) => false;
+        public string InputText(string prompt, int maxLength) => "";
+        public void TextPage(IReadOnlyList<string> lines) { }
+    }
 
     private sealed class Ui(List<string> log, JsonElement c, EclParty party) : IPodMagicUi
     {
@@ -249,24 +268,35 @@ public class PodCampMagicOracleTests
                 break;
             case "magic":
             {
-                var menu = new PodCampSpells(m, magic, ui)
+                // The shell's Magic (ShellMagic.Run) driven by the program's picks: each round the words offered (as the
+                // program's codes Cast 0 .. Exit 5), a word or an extended key (the member keys; Escape the hot-key
+                // handler, then the menu ends, as tpov_006b:10ac's loop test).
+                var shell = new ScriptedShell((words, keys) =>
                 {
-                    OnCast = () => log.Add(J("cast")),
-                    OnMemorize = () => log.Add(J("memorize")),
-                    OnScribe = () => log.Add(J("scribe")),
-                    OnDisplay = () => log.Add(J("display")),
-                    OnRest = () =>
+                    var offered = words.Select(w => ShellMagic.Words.ToList().IndexOf(w)).ToList();
+                    foreach (var o in offered)
+                        log.Add(J("item", o));
+                    var (al, ext) = Next(offered);
+                    if (ext && al == 0x1B)
+                    {
+                        Hot(al);
+                        return null;
+                    }
+                    return ext ? ShellMenuKeys.Member(al) : offered.IndexOf(al);
+                });
+                result = ShellMagic.Run(shell, new MagicRules
+                {
+                    Cast = () => log.Add(J("cast")),
+                    Memorize = () => log.Add(J("memorize")),
+                    Scribe = () => log.Add(J("scribe")),
+                    Display = () => log.Add(J("display")),
+                    Rest = () =>
                     {
                         log.Add(J("preprest"));
                         return c.GetProperty("ends").GetInt32() != 0;
                     },
-                    OnHotKey = Hot,
-                };
-                result = menu.Run(offered =>
-                {
-                    foreach (var o in offered)
-                        log.Add(J("item", o));
-                    return Next(offered);
+                    RestOffered = spells.RestOffered,
+                    MemberKey = Hot,
                 }) ? 1 : 0;
                 break;
             }

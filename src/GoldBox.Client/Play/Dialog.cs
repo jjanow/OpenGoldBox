@@ -124,8 +124,15 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
         words.Count > 0 && ask(new ChoiceRequest(null, words, false, ShellCancel) { MenuPrompt = prompt?.TrimEnd() }) is int i
             && i >= 0 && i < words.Count ? i : null;
 
+    /// <summary>SotSB's member keys on the camp's menu lines (<see cref="ChoiceRequest.SotsbMembers"/>: Up / Down the
+    /// previous / next member) for <see cref="ShellMenuKeys.Members"/>; null: the other games' (Home / End).</summary>
+    public Func<bool>? SotsbMemberKeys { get; init; }
+
     /// <summary>The menu line with its own key answers (<see cref="ChoiceRequest.UpAnswer"/>, <see cref="ChoiceRequest.LeftAnswer"/>,
-    /// ...; the hotkeys as given); Escape answers null.</summary>
+    /// ...; the hotkeys as given), the lit word, and with <see cref="ShellMenuKeys.Members"/> the party selection
+    /// (<see cref="ChoiceRequest.PartySelect"/>, the extended keys picking first; the answer
+    /// <see cref="ShellMenuKeys.Member"/>(the request's member answer), which <see cref="TradeContext.SelectMember"/> takes);
+    /// Escape answers null.</summary>
     int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys)
     {
         if (words.Count == 0)
@@ -139,12 +146,22 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
             LeftAnswer = keys.Left,
             RightAnswer = keys.Right,
             ConfirmAnswer = keys.Confirm,
-        });
+            Selected = keys.Lit ?? 0,
+            SelectedAlways = keys.Lit is not null,
+            PartySelect = keys.Members,
+            ExtendedKeysPickFirst = keys.Members,
+            Animates = keys.Members, // the camp's menus: the picture animates while they wait
+        }.SotsbMembers(keys.Members && keys.Up is null && keys.Down is null && SotsbMemberKeys?.Invoke() == true));
         if (a is not int i)
             return null;
         if (i >= 0 && i < words.Count)
             return i;
-        return i == keys.Up || i == keys.Down || i == keys.Left || i == keys.Right || i == keys.Confirm ? i : null;
+        if (i == keys.Up || i == keys.Down || i == keys.Left || i == keys.Right || i == keys.Confirm)
+            return i;
+        if (keys.Members && (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember
+            || i <= TradeContext.MemberPick))
+            return ShellMenuKeys.Member(i);
+        return null;
     }
 
     /// <summary>The vertical list in the text window (<see cref="List"/>); Escape answers null.</summary>

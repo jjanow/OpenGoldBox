@@ -71,7 +71,9 @@ whose value AND 0x7F is the spell := 0, the charges +0x2F − 1, below 100 the i
 Confirmed: 220 list cases (modes 2, 3, 6, 7: nodes, ids, the rows' items, the items' +0x35; mode 2 with a nil DS:AB3A
 reads low memory, rule (b), not compared) and 120 spends.
 
-**The menu `:0123`(action, var index)** (`PodSpellMenu.Run`; called by the spell list `tpov_00aa:30f3` after the rows):
+**The menu `:0123`(action, var index)** (ported as `PodSpellMenu.Run` until s197; since backlog step 18b merge step 4 the
+spell list is the shell's list page, `GoldBox.Core/Shell/ShellMagic.ChooseSpell`: the row picked is the spell, Escape
+none; the reading below stays the record of the program; called by the spell list `tpov_00aa:30f3` after the rows):
 the prompt DS:27DE "Choose Spell:", bottom row 0x16, last word 0, `tpov_0108:00cb`(0), the redraw flag 0, DS:AAE5 = 1;
 the words by action: 1 "Cast", 2 "Memorize" (bottom 0x0F, redraw := DS:AE88), 3 "Scribe", 4 "Learn", 5 "Keep" with
 the prompt DS:2978 "spells OK? "; any other action no prompt, no words, last word 0xFF. Exit unless action 4. An index

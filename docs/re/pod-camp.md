@@ -150,7 +150,8 @@ it looked for (through the effect removal, not the remove-curse routine); the se
   menu), Alter `:172b`, Fix `:26f2`; the three with a var end the camp when it comes back set (an interrupted rest).
   Extended keys: Escape = Exit, others the hot-key handler. On leaving: the scroll marks off, the old mode back, the
   screen redrawn (`tpov_00ec:301c`), the message window cleared.
-- **Alter `tpov_006b:172b`** (`PodAlterMenu`; Ghidra has no function there): until Exit (5, Escape): Order 0 (`:1445`),
+- **Alter `tpov_006b:172b`** (Ghidra has no function there; ported as `PodAlterMenu` until s197, now the shell's Alter
+  `ShellAlter` with PoD's rules, `PodHostScreens.Alter`): until Exit (5, Escape): Order 0 (`:1445`),
   Drop 1 (only with more than one member; `tpov_0075:23ca`), Speed 2 (`:15fa`), Icon 3 (the icon editor
   `tpov_0075:3d36`, then `tpov_00ec:2ed1`; the words at DS:32F7), Difficulty 4 (`:156e`).
 - **Check `tpov_006b:03be`**(activity) (`PodCampCheck`): activity 1 (cast) where global byte 1 forbids magic: the
@@ -260,11 +261,13 @@ OK?" Keep), Save C, Fix (captured at 25 frames/s), Save D. The Core's `RunMemori
 
 ### What to wire (the Client; not done here)
 
-- `PodCampMenu.OnMagic` = `new PodCampSpells(memory, magic, ui) { Check = …PodCampCheck.Allowed + its message, OnRest =
-  () => magic.RestForPreparation(rest, restUi), OnHotKey = … }.Run(pick)`; an `IPodMagicUi` over the camp screens
+- `PodCampMenu.OnMagic` = the shell's Magic (`ShellMagic.Run`, step 18b merge step 4) on `PodCampSpells`' commands
+  (`RunCast`, `RunMemorize`, `RunScribe`, `RunDisplay`, `RestOffered`); an `IPodMagicUi` over the camp screens
   (the list window over `PodSpellLists.Build` / `PodScrollLists.Build`, the cast `tpov_00bb @121c`, messages, the
   question, the slot table and the Display list with the effect names DS:4061 from the program).
-- `PodAlterMenu.Run(order: () => PodCampOrder.Run(party, …))`, Icon = the icon editor.
+- Alter: the shell's (`ShellAlter.Run(player, PodHostScreens.Alter(g))`, step 18b merge step 3): Order =
+  `PodCampOrder.Run(party, …)`, Icon = the icon editor, Speed / Level on globals 0x11 / 0x26 (`SpeedRule.Pod`,
+  `DifficultyRule.Pod`), Anim the view picture's colour cycling.
 - `PodCampRest.SpendScroll = PodScrolls.Spend`, `Readable = PodScrolls.Readable` (and `PodCampMenu.Readable`,
   `PodCampMagic.Readable`).
 - The rest-time display draws `PodRestTimeLine.Line(state.RestTime, menu.Selected)`.

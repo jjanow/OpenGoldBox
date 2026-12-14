@@ -316,16 +316,11 @@ public class PodStartFlowTests
         Assert.Equal(money + price, who.Word(0x14B) + g.Vm.PodTreasureMoney[0]);
     }
 
-    /// <summary>s185 lane H: PoD's menu widget (tpov_0108:0e07) takes each capital as a word's hotkey, so the camp Magic
-    /// menu's fallback words in capitals fell apart into letters ("CAST ME"); in the program's case they are six words.</summary>
+    /// <summary>s185 lane H: PoD's menu widget (tpov_0108:0e07) takes each capital as a word's hotkey; the Order words in
+    /// the program's case make one entry each. (The camp Magic words went with the shell's Magic, step 18b merge step 4.)</summary>
     [Fact]
-    public void The_camp_magic_words_make_six_menu_entries()
+    public void The_order_words_make_one_menu_entry_each()
     {
-        var state = new PodMenuState();
-        state.ShowFirst((byte)(PodHostScreens.MagicWords.Length - 1));
-        var menu = new PodMenu(state, "", string.Join(' ', PodHostScreens.MagicWords), false);
-        Assert.Equal(6, menu.Count);
-        Assert.Equal("Cast Memorize Scribe Display Rest Exit", System.Text.Encoding.Latin1.GetString(menu.Shown, 1, menu.Shown[0]));
         foreach (var words in new[] { PodHostScreens.OrderWords })
         {
             var st = new PodMenuState();

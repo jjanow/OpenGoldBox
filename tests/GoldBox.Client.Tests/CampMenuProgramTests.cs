@@ -175,40 +175,31 @@ public class CampMenuProgramTests
     }
 
     /// <summary>
-    /// Magic 0x18C22 (Cast 0x17CD2, Memorize 0x1813B, Scribe 0x1838C, Display 0x187ED, Rest 0x17FAB) and Alter 0x1948A
-    /// (Order 0x18FB1, Drop 0x19116, Speed 0x192C8, the icon editor 0x1D1AC, the Pics loop on DS:49F5 / 49F6) against the
-    /// program's runs in the same fixture: <see cref="CampScreens.Magic"/> and <see cref="CampScreens.Alter"/> on the same
-    /// keys must run the same entries with the same member current, toggle the same picture flags and leave on the same
-    /// key. Magic's entries are the ones <see cref="CampScreens.Magic"/> itself reports running
-    /// (<see cref="CampContext.MagicEntry"/>), so Cast / Memorize / Scribe are told apart end to end (s68).
+    /// Magic 0x18C22 (Cast 0x17CD2, Memorize 0x1813B, Scribe 0x1838C, Display 0x187ED, Rest 0x17FAB) against the program's
+    /// runs in the same fixture: <see cref="CampScreens.Magic"/> on the same keys must run the same entries with the same
+    /// member current and leave on the same key. The entries are the ones <see cref="CampScreens.Magic"/> itself reports
+    /// running (<see cref="CampContext.MagicEntry"/>), so Cast / Memorize / Scribe are told apart end to end (s68). The
+    /// fixture's Alter 0x1948A cases (its Pics loop) went with the shell's Alter (backlog step 18b merge step 3; Alter's
+    /// entries keep <see cref="Order_Speed_and_Drop_match_the_program"/>).
     /// </summary>
     [OracleFact]
-    public void Magic_0x18C22_and_Alter_0x1948A_run_the_program_s_entries_for_each_key()
+    public void Magic_0x18C22_runs_the_program_s_entries_for_each_key()
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();
-        int n = 0, calls = 0, toggles = 0;
+        int n = 0, calls = 0;
         var firsts = new Dictionary<string, string>();
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
         {
             string kind = k.GetProperty("kind").GetString()!;
-            if (kind is not ("magic" or "alter"))
+            if (kind != "magic")
                 continue;
             n++;
             var want = new List<string>();
-            string? lastPics = null;
             foreach (var x in k.GetProperty("log").EnumerateArray())
             {
                 if (x.TryGetProperty("call", out var c))
                     want.Add("C:" + c.GetString() + "@" + StateOf(x.GetProperty("state")));
-                else if (x.TryGetProperty("menu", out _) && kind == "alter")
-                {
-                    var st = x.GetProperty("state");
-                    string pics = "P:" + st.GetProperty("pics").GetInt32() + st.GetProperty("msgs").GetInt32();
-                    if (pics != lastPics)
-                        want.Add(pics);
-                    lastPics = pics;
-                }
                 else if (x.TryGetProperty("returned", out _))
                     want.Add("R@" + StateOf(x.GetProperty("state")));
             }
@@ -217,64 +208,33 @@ public class CampMenuProgramTests
             var got = new List<string>();
             CampContext? camp = null;
             char? picked = null;
-            string? lastGot = null;
             string Here() => StateOf(camp!.Party, members);
-            string root = kind == "magic" ? "CMSDRE" : "ODSIPE";
-            var names = kind == "magic"
-                ? new Dictionary<char, string> { ['C'] = "cast", ['M'] = "memorize", ['S'] = "scribe", ['D'] = "display", ['R'] = "rest" }
-                : new Dictionary<char, string> { ['O'] = "order", ['D'] = "drop", ['S'] = "speed", ['I'] = "icon" };
+            const string root = "CMSDRE";
             object? Ask(PlayerRequest r)
             {
-                bool rootMenu = r is ChoiceRequest { Hotkeys: { } h0 } && h0 == root;
-                bool picsMenu = !rootMenu && picked == 'P' && r is ChoiceRequest { Hotkeys: { Length: 3 } h1 } && h1[2] == 'E';
-                if (rootMenu || picsMenu)
+                if (r is ChoiceRequest { Hotkeys: { } h0 } menu && h0 == root)
                 {
-                    var menu = (ChoiceRequest)r;
-                    if (kind == "alter")
-                    {
-                        string pics = "P:" + (CampSettings.Portraits(camp!.Memory) ? 1 : 0) + (CampSettings.MonsterPictures(camp.Memory) ? 1 : 0);
-                        if (pics != lastGot)
-                            got.Add(pics);
-                        lastGot = pics;
-                    }
-                    if (rootMenu)
-                        picked = null;
+                    picked = null;
                     while (true)
                     {
                         if (keys.Count == 0)
                             throw new Stop();
                         var (key, ext) = keys.Dequeue();
                         if (ext != 0)
-                        {
-                            if (picsMenu)
-                                continue; // the Pics line is read without the keypad flag: extended keys are ignored
                             return key == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember;
-                        }
                         int i = menu.Hotkeys!.IndexOf((char)key);
                         if (i < 0)
                             continue; // not a hotkey of the line: the menu routine waits on
-                        if (picsMenu && (char)key is 'M' or 'P')
-                            toggles++;
-                        if (rootMenu)
-                        {
-                            picked = (char)key;
-                            // Magic's entries are logged by CampScreens.Magic itself (MagicEntry, s68: the dispatch
-                            // end to end); Alter's by the key taken here.
-                            if (kind == "alter" && names.TryGetValue((char)key, out var nm))
-                                got.Add("C:" + nm + "@" + Here());
-                        }
+                        picked = (char)key;
                         return i;
                     }
                 }
-                if (picked is { } p && p != 'P')
+                if (picked is { } p)
                 {
                     string what = r is ChoiceRequest ch ? "choice " + ch.Hotkeys + " " + ch.MenuPrompt : r.GetType().Name;
                     // Cast, Memorize and Scribe open their spell list or refuse with a message (0x17B9D), by character
-                    if (kind == "magic" && p is 'C' or 'M' or 'S' && r is DelayRequest or ListRequest)
+                    if (p is 'C' or 'M' or 'S' && r is DelayRequest or ListRequest)
                         what = "spell list or refusal " + p;
-                    // Drop asks to remove the member, or with one member left whether to quit (0x19116)
-                    if (kind == "alter" && p == 'D' && r is ChoiceRequest)
-                        what = "drop's question";
                     string key2 = kind + p;
                     if (firsts.TryGetValue(key2, out var seen) && seen != what)
                         fails.Add($"case {n}: entry {p} raised {what}, before {seen}");
@@ -301,16 +261,12 @@ public class CampMenuProgramTests
                 Random = _ => 0,
             };
             camp = CampScreenTests.Camp(t);
-            if (kind == "magic")
-                camp.MagicEntry = nm => got.Add("C:" + nm + "@" + Here());
+            camp.MagicEntry = nm => got.Add("C:" + nm + "@" + Here());
             var st0 = k.GetProperty("log")[0].GetProperty("state");
             camp.Memory.Write(CampSettings.PicturesCell, (ushort)(st0.GetProperty("pics").GetInt32() | st0.GetProperty("msgs").GetInt32() << 1));
             try
             {
-                if (kind == "magic")
-                    CampScreens.Magic(camp);
-                else
-                    CampScreens.Alter(camp);
+                CampScreens.Magic(camp);
                 got.Add("R@" + Here());
             }
             catch (Stop)
@@ -322,7 +278,7 @@ public class CampMenuProgramTests
                 fails.Add($"case {n} {kind}: keys {new string(k.GetProperty("keys").EnumerateArray().Select(q => (char)q[0].GetInt32()).ToArray())}\n  program {a}\n  client  {b}");
             calls += want.Count(w => w.StartsWith("C:", StringComparison.Ordinal));
         }
-        Assert.True(n >= 600 && calls > 800 && toggles > 50, $"{n} cases, {calls} entries, {toggles} toggles");
+        Assert.True(n >= 300 && calls > 400, $"{n} cases, {calls} entries");
         Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(8)) + "\nfirst requests: "
             + string.Join("; ", firsts.Select(f => f.Key + " " + f.Value)));
         Assert.Equal(firsts.Count, firsts.Values.Distinct().Count());
@@ -332,6 +288,7 @@ public class CampMenuProgramTests
     /// Alter's entries run whole by the program (same fixture): Order 0x18FB1 (Select / Place, Home / End through 0x23819
     /// or the moves 0x18CDA / 0x18E32), Speed 0x192C8 (DS:49E2, Faster / Slower shown by the speed) and Drop 0x19116
     /// (the questions, 0x1CC10, the quit with one member). <see cref="CampScreens.Order"/>, <see cref="CampScreens.Speed"/>
+    /// (the shell's speed menu since merge step 3: the speed's rule still checked against the program)
     /// and <see cref="CampScreens.Drop"/> on the keys the menu routine returned in the program's run (the line's hotkeys)
     /// and the same yes/no answers must end with the same list, current member and speed, ask as often and quit alike.
     /// </summary>
@@ -359,7 +316,7 @@ public class CampMenuProgramTests
             {
                 switch (r)
                 {
-                    case ChoiceRequest c when c.Hotkeys is null or "YN":
+                    case ChoiceRequest c when kind != "speed" && c.Hotkeys is null or "YN": // the shell's speed line has no hotkeys of its own
                         asked++;
                         return answers.Count > 0 && answers.Dequeue() != 0 ? 0 : 1;
                     case ChoiceRequest c:
@@ -379,8 +336,9 @@ public class CampMenuProgramTests
                         }
                         if (ext != 0)
                             return key == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember;
-                        int i = c.Hotkeys!.IndexOf((char)key);
-                        Assert.True(i >= 0, $"case {n}: {(char)key} not on the line {c.Hotkeys}");
+                        string hot = c.Hotkeys ?? string.Concat(c.Items.Select(w => w[0])); // the shell's line: first letters
+                        int i = hot.IndexOf((char)key);
+                        Assert.True(i >= 0, $"case {n}: {(char)key} not on the line {hot}");
                         return i;
                     }
                     default:

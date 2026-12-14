@@ -834,61 +834,46 @@ public static class CampScreens
 
     // ---- Magic (0x18C22) -------------------------------------------------------------------------------------------
 
-    /// <summary>0x18C22: Cast, Memorize, Scribe, Display, Rest, Exit until Exit, Escape or an interrupted rest.</summary>
-    public static bool Magic(CampContext c)
+    /// <summary>
+    /// Magic: the shell's (<see cref="ShellMagic"/>, CAST MEMORIZE SCRIBE DISPLAY REST EXIT, backlog step 18b merge step 4)
+    /// on this camp's commands (<see cref="MagicRules"/>) until Exit, Escape or an interrupted rest (true). It replaces
+    /// PoR's 0x18C22, Curse's and SotSB's <c>tpov_00e1:1757</c> loops (SotSB's lit word kept after a command is now the
+    /// shell's on every game).
+    /// </summary>
+    public static bool Magic(CampContext c) => ShellMagic.Run(c.Dialog, MagicRulesOf(c));
+
+    /// <summary>The shell's Magic on this camp: Cast (<see cref="CastMenu"/>), Memorize (<see cref="Memorise"/>), Scribe
+    /// (<see cref="Scribe"/>), Display (<see cref="Display"/>), Rest (<see cref="Rest"/>), each reported to
+    /// <see cref="CampContext.MagicEntry"/>; SotSB without its spell table refuses Cast and the lists; the member keys
+    /// through <see cref="TradeContext.SelectMember"/>.</summary>
+    public static MagicRules MagicRulesOf(CampContext c)
     {
-        string line = c.Resources.MagicMenu ?? "Cast Memorize Scribe Display Rest Exit";
-        while (true)
+        Action Entry(string name, Action<CampContext> run, string refusal) => () =>
         {
-            char k = Menu(c, line, null);
-            // SotSB tpov_00e1:1757 keeps DS:8A61 after its menu and sets it back after the command (a list or yes/no in
-            // between moved it): the menu opens again on that word (DOSBox-X s158: Scribe lit after Scribe's question).
-            int? word = c.Sotsb ? c.Highlight?.Index : null;
-            try
+            if (c.Sotsb && c.Cast is null)
             {
-                switch (k)
-                {
-                    case '<' or '>' or '=':
-                        continue;
-                    case 'C' when c.Sotsb && c.Cast is null:
-                        c.Refuse?.Invoke("cast");
-                        break;
-                    case 'M' or 'S' or 'D' when c.Sotsb && c.Cast is null:
-                        // SotSB's Memorize / Scribe / Display (tpov_00e1:0e3d, :10a7, :158d) are Curse's on its spell table
-                        // DS:449D; without the program's data the Client says so (its own notice, no original counterpart)
-                        c.Refuse?.Invoke("the spell lists without SotSB's spell table");
-                        break;
-                    case 'C':
-                        c.MagicEntry?.Invoke("cast");
-                        CastMenu(c);
-                        break;
-                    case 'M':
-                        c.MagicEntry?.Invoke("memorize");
-                        Memorise(c);
-                        break;
-                    case 'S':
-                        c.MagicEntry?.Invoke("scribe");
-                        Scribe(c);
-                        break;
-                    case 'D':
-                        c.MagicEntry?.Invoke("display");
-                        Display(c);
-                        break;
-                    case 'R':
-                        c.MagicEntry?.Invoke("rest");
-                        if (Rest(c))
-                            return true;
-                        break;
-                    default:
-                        return false;
-                }
+                // SotSB's Memorize / Scribe / Display (tpov_00e1:0e3d, :10a7, :158d) are Curse's on its spell table
+                // DS:449D; without the program's data the Client says so (its own notice, no original counterpart)
+                c.Refuse?.Invoke(refusal);
+                return;
             }
-            finally
+            c.MagicEntry?.Invoke(name);
+            run(c);
+        };
+        const string lists = "the spell lists without SotSB's spell table";
+        return new MagicRules
+        {
+            Cast = Entry("cast", CastMenu, "cast"),
+            Memorize = Entry("memorize", Memorise, lists),
+            Scribe = Entry("scribe", Scribe, lists),
+            Display = Entry("display", Display, lists),
+            Rest = () =>
             {
-                if (word is int w && c.Highlight is { } hl)
-                    hl.Index = w;
-            }
-        }
+                c.MagicEntry?.Invoke("rest");
+                return Rest(c);
+            },
+            MemberKey = i => c.Trade.SelectMember(i),
+        };
     }
 
     public static string SpellName(CampContext c, int spell) => SpellLists.SpellName(c.Resources, spell);
@@ -1650,97 +1635,54 @@ public static class CampScreens
     /// <summary>Display's list window (1, 4)–(38, 22): its first row and its rows.</summary>
     public const int DisplayFirstRow = 4, DisplayRows = 19;
 
-    /// <summary>
-    /// The Pics menu's entries, hotkeys and columns: DOS's line with its own spaces (<see cref="MenuColumns"/>), or the
-    /// Amiga's (hunk 1 +0x4E94–0x4F36, <see cref="AmigaView.PicsLine"/>): one space apart, the program's case, the 0xFF
-    /// inside "Monsters on" drawn blank (one entry, one gadget).
-    /// </summary>
-    public static (List<string> Items, string Keys, IReadOnlyList<int>? Columns) PicsLine(string dosLine, string? amigaLine)
-    {
-        if (amigaLine is not null)
-        {
-            var (ai, ak) = AmigaView.ParseLine(amigaLine);
-            return (ai, ak, null);
-        }
-        var (items, keys) = ParseMenu(dosLine);
-        return (items, keys, MenuColumns(dosLine));
-    }
+    // ---- Alter (the shell's, backlog step 18b merge step 3) ----------------------------------------------------------
 
-    // ---- Alter (0x1948A) -----------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// 0x1948A: Order, Drop, Speed, Icon, Pics, Exit; Home / End pick a member. While DIFFICULTY is not ORIGINAL the
-    /// line also has SotSB's Level before Exit (<see cref="CampCare.AlterLine"/>, <see cref="CampCare.Level"/>); after
-    /// it the menu comes back with Level lit, as SotSB's Alter loop (tpov_00e1:2054) restores its lit word.
-    /// </summary>
-    /// <summary>SotSB's camp lines (DS:03D7, DS:0400, DS:0429; every prompt empty).</summary>
-    public const string SotsbCampLine = "Save View Magic Rest Alter Fix Exit", SotsbMagicLine = "Cast Memorize Scribe Display Rest Exit",
-        SotsbAlterLine = "Order Drop Speed Icon Level Exit";
+    /// <summary>SotSB's camp lines (DS:03D7, DS:0400; every prompt empty).</summary>
+    public const string SotsbCampLine = "Save View Magic Rest Alter Fix Exit", SotsbMagicLine = "Cast Memorize Scribe Display Rest Exit";
 
     /// <summary>SotSB Amiga v1.0's camp line (<c>h0:23fe</c>, A4 −0x7429): Load before Exit (<c>h0:2516</c>).</summary>
     public const string SotsbAmigaCampLine = "Save View Magic Rest Alt Fix Load Exit";
 
-    public static void Alter(CampContext c)
+    /// <summary>
+    /// Alter: the shell's (<see cref="ShellAlter"/>, ORDER DROP SPEED ICON LEVEL ANIM EXIT) on every game, with this
+    /// camp's screens and the game's rules (<see cref="Rules"/>). It replaces PoR's and Curse's "Order Drop Speed Icon
+    /// Pics Exit" (0x1948A, Curse's Pics <c>tpov_009d:1d38</c>) and SotSB's "Order Drop Speed Icon Level Exit"
+    /// (<c>tpov_00e1:2054</c>).
+    /// </summary>
+    public static void Alter(CampContext c) => ShellAlter.Run(c.Dialog, Rules(c));
+
+    /// <summary>The shell's Alter on this camp: Order (0x18FB1), Drop (0x19116), Speed on the memory's speed cell (the line
+    /// <see cref="ShowSpeed"/>), Icon (<see cref="Icon"/>), Level (<see cref="CampCare.LevelRule"/>), Anim on the
+    /// memory's animation byte, the member keys through <see cref="TradeContext.SelectMember"/>.</summary>
+    public static AlterRules Rules(CampContext c) => new()
     {
-        var (line, prompt, columns) = c.Sotsb ? (SotsbAlterLine, "", null)
-            : CampCare.AlterLine(c, c.Resources.AlterMenu ?? "Order Drop Speed Icon Pics Exit", c.Text[Msg.AlterPrompt]);
-        if (c.Sotsb)
+        Order = () => Order(c),
+        Drop = () => Drop(c),
+        Icon = () => Icon(c),
+        Speed = SpeedRule.Memory(c.Memory),
+        ShowSpeed = speed => ShowSpeed(c, speed),
+        Level = CampCare.LevelRule(c),
+        Animation = AnimationRule.Memory(c.Memory),
+        MemberKey = i => c.Trade.SelectMember(i),
+    };
+
+    /// <summary>
+    /// Icon (0x1951F; Curse <c>tpov_009d:1dcd</c>; SotSB <c>tpov_00e1:2054</c>'s <c>tpov_00ef:3dfc</c>): the icon editor
+    /// 0x1D1AC on the current member, then the party list drawn again (START 0x27D9).
+    /// </summary>
+    public static void Icon(CampContext c)
+    {
+        if (c.EditIcon is { } edit && c.Party.Current is { } who)
         {
-            // tpov_00e1:2054 sets the pictures and animation bytes DS:67EB / 67ED to 1 on entry (sotsb-save.md section 4)
-            c.Memory.CotabPicturesOn = 1;
-            c.Memory.CotabAnimationOn = 1;
+            edit(who);
+            // Curse tpov_009d:1dcd: the redraw tpov_00ed:2a29 after the editor leaves the text window empty
+            // (DOSBox-X s122: the camp's first line is gone).
+            if (c.Trade.Cotab || c.Sotsb)
+                c.Dialog.Text.Clear();
         }
-        int lit = 0;
-        while (true)
-        {
-            char k = Menu(c, line, prompt, columns: columns, selected: lit);
-            lit = 0;
-            switch (k)
-            {
-                case '<' or '>' or '=':
-                    continue;
-                case 'L' when c.Care.Level() is not null:
-                    CampCare.Level(c);
-                    lit = ParseMenu(line).Hotkeys.IndexOf('L');
-                    break;
-                case 'O':
-                    Order(c);
-                    break;
-                case 'D':
-                    Drop(c);
-                    break;
-                case 'S':
-                    Speed(c);
-                    break;
-                case 'I' when c.Sotsb:
-                    // tpov_00e1:2054: the editor tpov_00ef:3dfc with DS:7420 = 2 (the start menu's unit, not read here)
-                    c.Refuse?.Invoke("the icon editor");
-                    break;
-                case 'I':
-                    // 0x1951F: the icon editor 0x1D1AC (0078:002F) on the current character (DS:5D92), then the screen
-                    // redrawn for the interface state (START 0x3379): the camp's own frame comes back with the menu.
-                    if (c.EditIcon is { } edit && c.Party.Current is { } who)
-                    {
-                        edit(who);
-                        // Curse tpov_009d:1dcd: the redraw tpov_00ed:2a29 after the editor leaves the text window
-                        // empty (DOSBox-X s122: the camp's first line is gone).
-                        if (c.Trade.Cotab)
-                            c.Dialog.Text.Clear();
-                    }
-                    else
-                        c.Dialog.Say("ICON: NOT IN THIS BUILD YET.", colour: 14);
-                    c.Trade.RosterDrawn(); // 0x19524: START 0x27D9 (case 2) draws the party list
-                    break;
-                case 'P' when c.CotabPics:
-                    CotabPictures(c);
-                    break;
-                case 'P':
-                    Pictures(c);
-                    break;
-                default:
-                    return;
-            }
-        }
+        else
+            c.Dialog.Say("ICON: NOT IN THIS BUILD YET.", colour: 14);
+        c.Trade.RosterDrawn(); // 0x19524: START 0x27D9 (case 2) draws the party list
     }
 
     /// <summary>
@@ -1837,109 +1779,14 @@ public static class CampScreens
         c.Dialog.Text.Clear();
     }
 
-    /// <summary>
-    /// Speed (0x192C8): the speed line on row 18; the menu offers Faster while above 0,
-    /// Slower while below 9, and Exit; Up slows, Down speeds up (as the arrows). Until Exit or Escape.
-    /// </summary>
-    public static void Speed(CampContext c)
-    {
-        while (true)
-        {
-            int speed = CampSettings.Speed(c.Memory);
-            c.Dialog.Text.Clear();
-            c.Dialog.Text.Put(18, 1, c.Text[Msg.GameSpeedIs] + speed.ToString(CultureInfo.InvariantCulture) + c.Text[Msg.SpeedRange], 10);
-            string line = (speed > 0 ? c.Text.Original(Msg.Faster) : "") + (speed < 9 ? c.Text.Original(Msg.Slower) : "") + c.Text.Original(Msg.SpeedExit);
-            var (items, keys) = ParseMenu(line);
-            int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, items.Count - 1)
-            {
-                MenuPrompt = c.Text[Msg.GameSpeedPrompt].TrimEnd(),
-                Hotkeys = keys,
-                UpAnswer = -10,
-                DownAnswer = -11,
-                Animates = true, // 0x193BD
-            }) is int a ? a : items.Count - 1;
-            switch (i)
-            {
-                case -10:
-                    CampSettings.Slower(c.Memory);
-                    continue;
-                case -11:
-                    CampSettings.Faster(c.Memory);
-                    continue;
-            }
-            char k = i >= 0 && i < keys.Length ? keys[i] : 'E';
-            if (k == 'F')
-                CampSettings.Faster(c.Memory);
-            else if (k == 'S')
-                CampSettings.Slower(c.Memory);
-            else
-            {
-                c.Dialog.Text.Clear();
-                return;
-            }
-        }
-    }
+    /// <summary>Speed (0x192C8; every game's): the shell's speed menu (<see cref="ShellAlter.Speed"/>) on the memory's speed
+    /// cell, the speed line on row 18 (<see cref="ShowSpeed"/>).</summary>
+    public static void Speed(CampContext c) => ShellAlter.Speed(c.Dialog, SpeedRule.Memory(c.Memory), speed => ShowSpeed(c, speed));
 
-    /// <summary>
-    /// Curse's Pics (<c>tpov_009d:1d38</c>, key P of Alter): "Pics on" / "Pics off", then "Animation on" / "Animation
-    /// off" only while pictures are on, then "Exit", with an empty prompt (CS:1CD8); P flips DS:4FD7, A flips DS:4FD8,
-    /// and the menu comes back until a key in the set CS:1CD7 ({0, 'E'}: Exit or Escape). Pictures on / off is read by
-    /// nothing but this menu and the save ($4BFF); animation off keeps only the first frame of a PIC or FINAL set the
-    /// loader <c>tpov_0110:0103</c> loads next (<see cref="GoldBox.Core.Explore.CotabPictures.FirstFrameOnly"/>).
-    /// </summary>
-    public static void CotabPictures(CampContext c)
+    /// <summary>The speed line on row 18 (0x192C8's): the program's words and the speed, in 10.</summary>
+    public static void ShowSpeed(CampContext c, int speed)
     {
-        while (true)
-        {
-            var m = c.Memory;
-            bool pictures = m.CotabPicturesOn != 0, animation = m.CotabAnimationOn != 0;
-            string line = c.Text.Original(pictures ? Msg.CotabPicsOn : Msg.CotabPicsOff)
-                + (pictures ? c.Text.Original(animation ? Msg.CotabAnimationOn : Msg.CotabAnimationOff) : "")
-                + c.Text.Original(Msg.PicsExit);
-            var (items, keys) = ParseMenu(line);
-            int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, items.Count - 1)
-            {
-                Hotkeys = keys,
-                Columns = MenuColumns(line),
-                Animates = true,
-            }) is int a ? a : -1;
-            char k = i >= 0 && i < keys.Length ? keys[i] : '\0';
-            if (k == 'P')
-                m.CotabPicturesOn = (byte)(pictures ? 0 : 1);
-            else if (k == 'A')
-                m.CotabAnimationOn = (byte)(animation ? 0 : 1);
-            else if (k is 'E' or '\0')
-                return;
-        }
-    }
-
-    /// <summary>
-    /// Pics (0x1948A): monsters on/off, portraits on/off, Exit; M and P toggle, until Exit or Escape. DOS's words carry two
-    /// spaces after them ("Monsters on  "), which the menu routine draws as they are (as the rest-time menu's, D s33);
-    /// under the Amiga pages the Amiga's line (<see cref="PicsLine"/>).
-    /// </summary>
-    public static void Pictures(CampContext c)
-    {
-        while (true)
-        {
-            bool monsters = CampSettings.MonsterPictures(c.Memory), portraits = CampSettings.Portraits(c.Memory);
-            string line = c.Text.Original(monsters ? Msg.MonstersOn : Msg.MonstersOff)
-                + c.Text.Original(portraits ? Msg.PortraitsOn : Msg.PortraitsOff)
-                + c.Text.Original(Msg.PicsExit);
-            var (items, keys, columns) = PicsLine(line, AmigaView.PicsLine(monsters, portraits));
-            int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, items.Count - 1)
-            {
-                Hotkeys = keys,
-                Columns = columns,
-                Animates = true,
-            }) is int a ? a : items.Count - 1;
-            char k = i >= 0 && i < keys.Length ? keys[i] : 'E';
-            if (k == 'M')
-                CampSettings.ToggleMonsters(c.Memory);
-            else if (k == 'P')
-                CampSettings.TogglePortraits(c.Memory);
-            else
-                return;
-        }
+        c.Dialog.Text.Clear();
+        c.Dialog.Text.Put(18, 1, c.Text[Msg.GameSpeedIs] + speed.ToString(CultureInfo.InvariantCulture) + c.Text[Msg.SpeedRange], 10);
     }
 }

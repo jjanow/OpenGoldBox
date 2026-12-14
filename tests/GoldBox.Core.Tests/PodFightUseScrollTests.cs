@@ -7,7 +7,8 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// s186 lane U: the turn menu's Use on a scroll in a PoD fight (<c>tpov_005f:09c4</c> → the Items page → Use
-/// <c>tpov_00aa:1e0a</c>): the scroll's list is <c>tpov_00aa:30f3</c>(2, 1) (PoD's spell menu <c>tpov_00bb:0123</c>(1):
+/// <c>tpov_00aa:1e0a</c>): the scroll's list is <c>tpov_00aa:30f3</c>(2, 1) (the shell's spell list since step 18b merge
+/// step 4; before, PoD's spell menu <c>tpov_00bb:0123</c>(1):
 /// "Choose Spell:", Cast / Exit, on the scroll's rows), the cast <c>tpov_00bb:121c</c> with DS:AE61 = 1 (no memorised
 /// copy spent) on the turn menu's aim, the scroll loses the spell and the Items page closes (done). "Must be readied"
 /// is <c>tpov_00ec:1aac</c>: a row-24 line for the game-speed delay, no key wait.
@@ -71,7 +72,8 @@ public class PodFightUseScrollTests
             setup?.Invoke(member, scroll);
             gameSpeed = g.Memory.PodGlobals[0x11];
             player.ListAnswers.Enqueue((1, member.Items.Count - 1)); // Use on the scroll
-            player.Answers.Enqueue(row); // the scroll's spell
+            if (readied != 0) // a scroll not readied is refused before its list: no answer for it (the Items page's next list)
+                player.ListAnswers.Enqueue((0, row)); // the scroll's spell: CAST on its row (the shell's spell list)
             used = new PodMenuCalls(new FightMenu(f, member, chooser)).Use(member);
         };
         try
@@ -90,7 +92,7 @@ public class PodFightUseScrollTests
     public void A_scroll_in_a_fight_lists_its_spells_in_PoDs_spell_menu_aims_casts_and_ends_the_turn()
     {
         var (used, player, chooser, member, scroll) = UseScroll([Restoration, CureLightWounds], 1, new([AimKey.Target]));
-        Assert.Contains("menu Restoration/Cure Light Wounds/EXIT", player.Log); // tpov_00bb:0123(1) on :09de(2)'s rows
+        Assert.Contains("list Restoration/Cure Light Wounds", player.Log); // the shell's spell list on :09de(2)'s rows
         Assert.Contains(chooser.Log, l => l.StartsWith("aim", StringComparison.Ordinal)); // the turn menu's aim
         Assert.DoesNotContain(player.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
         Assert.True(used); // done: the Items page closes, the turn ends
@@ -104,7 +106,7 @@ public class PodFightUseScrollTests
         // Restoration's area byte is 0: the pick tpov_00a1:1f46 takes the caster, no aim; tpov_00bb:121c has no
         // combat-only refusal in a fight (DS:880C = 5)
         var (used, player, chooser, _, scroll) = UseScroll([Restoration], 0, new());
-        Assert.Contains("menu Restoration/EXIT", player.Log);
+        Assert.Contains("list Restoration", player.Log);
         Assert.DoesNotContain(chooser.Log, l => l.StartsWith("aim", StringComparison.Ordinal));
         Assert.True(used);
         Assert.Equal(0, scroll[0x3C]);

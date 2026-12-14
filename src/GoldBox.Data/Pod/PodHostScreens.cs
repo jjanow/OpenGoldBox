@@ -13,18 +13,8 @@ namespace GoldBox.Data.Pod;
 public static partial class PodHostScreens
 {
     /// <summary>The camp menu's words (codes 0–6, <see cref="PodCampMenu"/>): the catalogue's <c>PodCamp.Menu</c> (DS:32A5);
-    /// these command names only for a module without it. The Alter, speed and difficulty words likewise
-    /// (<c>PodCamp.Alter</c> DS:32F7, <c>PodCamp.Speed</c> DS:2F11, <c>PodCamp.Difficulty</c> DS:3320 + Exit).</summary>
+    /// these command names only for a module without it. Alter is the shell's (<see cref="ShellAlter"/>, its own words).</summary>
     public static readonly string[] CampWords = ["SAVE", "VIEW", "MAGIC", "REST", "ALTER", "FIX", "EXIT"];
-
-    /// <summary>The Alter menu's words (codes 0–5, <see cref="PodAlterMenu"/>; word 3 the icon editor).</summary>
-    public static readonly string[] AlterWords = ["ORDER", "DROP", "SPEED", "ICON", "LEVEL", "EXIT"];
-
-    /// <summary>The game speed menu's words (<see cref="PodGameSpeed"/>: Faster 0, Slower 1, Exit 2).</summary>
-    public static readonly string[] SpeedWords = ["FASTER", "SLOWER", "EXIT"];
-
-    /// <summary>The difficulty menu's words (<see cref="PodDifficulty"/>: 0–4 Novice .. Champion, Exit 5).</summary>
-    public static readonly string[] DifficultyWords = ["NOVICE", "SQUIRE", "VETERAN", "ADEPT", "CHAMPION", "EXIT"];
 
     /// <summary>Sets every hook this class builds that is still null (a lane's own hook, set first, stays).</summary>
     public static void Attach(PodHooks hooks, Action<PodGame>? save = null)
@@ -52,14 +42,6 @@ public static partial class PodHostScreens
         var members = g.Memory.Party?.Members ?? [];
         int from = start is not null && members.IndexOf(start) is >= 0 and var i ? i : 0;
         return PickMember(g, prompt, args(from)) is { } k ? members[k] : null;
-    }
-
-    /// <summary>A horizontal menu of <paramref name="words"/> restricted to the <paramref name="offered"/> codes: the code picked.</summary>
-    private static int Pick(IPodPlayer p, string[] words, IReadOnlyList<int> offered, string? prompt = null)
-    {
-        var items = offered.Select(c => c < words.Length ? words[c] : c.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
-        int i = p.Menu(prompt, items, false);
-        return offered[Math.Clamp(i, 0, offered.Count - 1)];
     }
 
     /// <summary>A word line whose extended keys go to the member keys <c>tpov_00aa:2f7b</c>
@@ -96,15 +78,13 @@ public static partial class PodHostScreens
             Core.Explore.PodMemberKeys.ApplyCode(party, code);
     }
 
-    private static readonly int[] AllAlter = [0, 1, 2, 3, 4, 5], AllDifficulty = [0, 1, 2, 3, 4, 5];
-
     // ---- Camp ------------------------------------------------------------------------------------------------------
 
     /// <summary>
     /// The camp hook (PoD <c>tpov_0040:1ec2</c>'s menu, PROGRAM 9 and the Encamp word): lane G's camp menu
     /// <see cref="PodCampMenu"/> with Save (<paramref name="save"/>), View (the View hook), Rest = the rest for preparation
-    /// (<see cref="PodCampMagic.RestForPreparation"/>) with the shell's rest-time menu (<see cref="ShellRest"/>), Alter
-    /// (<see cref="PodAlterMenu"/>: Order, Speed, Icon, Difficulty; Drop refused), Fix (<see cref="PodCampFix"/>).
+    /// (<see cref="PodCampMagic.RestForPreparation"/>) with the shell's rest-time menu (<see cref="ShellRest"/>), the shell's
+    /// Alter (<see cref="AlterRules"/> for PoD: <see cref="Alter"/>), Fix (<see cref="PodCampFix"/>).
     /// Magic is not ported (refused). Returns true when the rest was interrupted.
     /// </summary>
     public static bool Camp(PodGame g, Action<PodGame>? save = null)
@@ -114,10 +94,6 @@ public static partial class PodHostScreens
         var rest = NewRest(g);
         var ui = new RestUi(g);
         var campWords = Words(g, "PodCamp.Menu", CampWords);
-        var alterWords = Words(g, "PodCamp.Alter", AlterWords);
-        var speedWords = Words(g, "PodCamp.Speed", SpeedWords);
-        var difficulty = Text(g, "PodCamp.Difficulty", "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var difficultyWords = difficulty.Length == 5 ? [.. difficulty, Text(g, "Pick.Exit", "Exit").Trim()] : DifficultyWords;
         var menu = new PodCampMenu(m, g.Camp)
         {
             OnSave = () =>
@@ -142,12 +118,7 @@ public static partial class PodHostScreens
             OnMagic = () => Magic(g, rest, ui),
             Readable = PodScrolls.Readable,
             OnRest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable }.RestForPreparation(rest, ui),
-            OnAlter = () => PodAlterMenu.Run(m, () => MemberPick(p, alterWords, AllAlter),
-                order: () => Order(g), drop: () => p.Refused("DROP"),
-                speed: () => PodGameSpeed.Run(m, offered => (Pick(p, speedWords, offered), false)),
-                third: () => { if (m.Party?.Current is { } who) IconEditor(g, who); }, // Icon: PoD tpov_0075:3d36 (lane W3)
-                difficulty: () => PodDifficulty.Run(m, () => MemberPick(p, difficultyWords, AllDifficulty), c => MemberKey(g, c)),
-                hotKey: c => MemberKey(g, c)),
+            OnAlter = () => ShellAlter.Run(p, Alter(g)),
             OnFix = () => NewFix(g, rest).Run(ui),
             OnHotKey = c => MemberKey(g, c), // tpov_00aa:2f7b
         };
@@ -158,6 +129,32 @@ public static partial class PodHostScreens
                 bool ended = menu.Run(offered => MemberPick(p, campWords, offered));
         p.ClearText();
         return ended;
+    }
+
+    /// <summary>
+    /// The shell's Alter on Pools of Darkness (backlog step 18b, merge step 3): Order (PoD <c>tpov_006b:1445</c>,
+    /// <see cref="Order"/>), Drop (only with more than one member, global 0x1F, as <c>tpov_006b:172b</c>; PoD's drop
+    /// <c>tpov_0075:23ca</c> is not ported: refused), Speed on global 0x11 (<see cref="SpeedRule.Pod"/>), Icon (the icon
+    /// editor <c>tpov_0075:3d36</c>), Level on global 0x26 (<see cref="DifficultyRule.Pod"/>), Anim (the view picture's
+    /// colour cycling), the member keys <c>tpov_00aa:2f7b</c>.
+    /// </summary>
+    public static AlterRules Alter(PodGame g)
+    {
+        var m = g.Memory;
+        return new AlterRules
+        {
+            Order = () => Order(g),
+            Drop = () =>
+            {
+                if (m.PodGlobals[PodClock.PartySizeGlobal] > 1)
+                    g.Player.Refused("DROP");
+            },
+            Icon = () => { if (m.Party?.Current is { } who) IconEditor(g, who); },
+            Speed = SpeedRule.Pod(m),
+            Level = DifficultyRule.Pod(m),
+            Animation = AnimationRule.Memory(m),
+            MemberKey = c => MemberKey(g, c),
+        };
     }
 
     /// <summary>PoD's rest (<see cref="PodCampRest"/>) on the game: its clock, effect removal and rolls; the rest-time menu

@@ -545,6 +545,8 @@ else
             // PROGRAM 0 (tpov_0050:3596): the same start menu on the running game (Train and H offered while $7EA8 is set)
             hallFlow = makeFlow();
             var sotsbHall = hallFlow;
+            // The camp's Alter Icon (the shell's) runs the start menu's icon editor tpov_00ef:3dfc on the current character.
+            player.IconEditor = sotsbHall.EditIcon;
             // The camp's, loot's, shop's, temple's and vault's View call the same tpov_0100:0041 as the start menu's: its
             // page on the explore screen's PartyPages overlay (s156 Y2).
             if (menuContent is not null)

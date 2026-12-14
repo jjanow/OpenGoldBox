@@ -1020,7 +1020,7 @@ Library segments (status L, not listed one by one):
 | 0x18FB1 | see `camp.md` Order | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Order |
 | 0x19116 | see `camp.md` Drop | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Drop, CampParty |
 | 0x192C8 | see `camp.md` Speed | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.Speed, CampParty |
-| 0x1948A | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.PicsLine, RestUi.SotsbCampLine |
+| 0x1948A | see `camp.md` Camp menu | W | play | Cp | oracle, C#, spec | SpellLists.CampScreens, RestUi.SotsbCampLine; Alter is the shell's since s197 (ShellAlter; Pics gone) |
 | 0x196A0 | camp menu | W | play | Cp | oracle, C#, spec | CotabProgram.CampMenuDs, PorProgram.CampMenu, VenueScreens |
 | 0x1980A | empty routine (unit init or empty handler) | W | play | Su | spec | — |
 

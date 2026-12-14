@@ -2,6 +2,7 @@ using System.Text;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Data.Pod;
 
@@ -342,8 +343,8 @@ public static partial class PodHostScreens
         /// <summary>
         /// PoD <c>tpov_00aa:30f3</c>(kind 2, action 1, var more, var index = −1) with DS:AB3A = the scroll (read s186): the
         /// rows <c>tpov_00bb:09de</c>(2) (<see cref="PodScrollLists.One"/>), none → 0; else the spell menu
-        /// <c>tpov_00bb:0123</c>(1) (<see cref="PodSpellMenu"/>: "Choose Spell:", the words Cast and Exit) on them, the
-        /// spell picked or 0. Before s186 a stand-in menu ("Cast" as its prompt) whose answer was not the program's.
+        /// <c>tpov_00bb:0123</c>(1) as the shell's spell list (<see cref="ShellMagic.ChooseSpell"/>: CAST), the spell picked
+        /// or 0. Before s186 a stand-in menu ("Cast" as its prompt) whose answer was not the program's.
         /// </summary>
         public byte PickScrollSpell(byte[] item)
         {
@@ -352,8 +353,7 @@ public static partial class PodHostScreens
                 c => FightSpells.PodClassLevel(c, 0));
             if (rows.Count == 0)
                 return 0;
-            short index = -1;
-            return PodSpellMenu.Run(new SpellMenuCalls(g.Player, rows), 1, ref index);
+            return ShellMagic.ChooseSpell(g.Player, rows, SpellName, ShellMagic.ListAction.Cast) is int r ? (byte)rows[r].Spell : (byte)0;
         }
 
         /// <summary>PoD <c>tpov_00ec:324c</c> in a fight before the item's message: the fight's screen again (the page taken

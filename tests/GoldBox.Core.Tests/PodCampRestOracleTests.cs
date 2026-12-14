@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using System.Text.Json;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
@@ -128,6 +129,24 @@ public class PodCampRestOracleTests
             log.Add("pause");
             log.Add("show");
         }
+    }
+
+    /// <summary>The shell's questions answered by a script: the menu line by <paramref name="menuLine"/> (the words shown and
+    /// the line's keys), everything else as nothing.</summary>
+    private sealed class ScriptedShell(Func<IReadOnlyList<string>, ShellMenuKeys, int?> menuLine) : IShellUi
+    {
+        public void Print(string text, bool clearFirst) { }
+        public void WaitKey() { }
+        public void Pause(int milliseconds) { }
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => menuLine(words, new ShellMenuKeys());
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys) => menuLine(words, keys);
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => null;
+        public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) => null;
+        public int? ChooseMember(string prompt) => null;
+        public long? Amount(string prompt, long max) => null;
+        public bool YesNo(string prompt) => false;
+        public string InputText(string prompt, int maxLength) => "";
+        public void TextPage(IReadOnlyList<string> lines) { }
     }
 
     private static readonly HashSet<string> Unlogged = ["text", "d1a", "f9d", "window"];
@@ -322,25 +341,47 @@ public class PodCampRestOracleTests
                     }, sel => log.Add($"show {sel}")) ? 1 : 0;
                 else if (op == "speed")
                 {
-                    PodGameSpeed.Run(m, offered =>
+                    // The shell's speed menu (ShellAlter.Speed on SpeedRule.Pod) driven by the program's picks: each round
+                    // the words offered, a word code or an extended key (Down faster, Up slower, Escape Exit, any other
+                    // nothing: the program's next round).
+                    var shell = new ScriptedShell((words, keys) =>
                     {
-                        foreach (var o in offered)
-                            log.Add($"item {o}");
-                        return Next(offered);
+                        var offered = words.Select(w => ShellAlter.SpeedWords.ToList().IndexOf(w)).ToList();
+                        while (true)
+                        {
+                            foreach (var o in offered)
+                                log.Add($"item {o}");
+                            var (al, ext) = Next(offered);
+                            if (!ext)
+                                return offered.IndexOf(al);
+                            if (al == 0x50)
+                                return keys.Down;
+                            if (al == 0x48)
+                                return keys.Up;
+                            if (al == 0x1B)
+                                return null;
+                        }
                     });
+                    ShellAlter.Speed(shell, SpeedRule.Pod(m), _ => { });
                     log.Add("pause");
                 }
                 else
-                    PodDifficulty.Run(m, () =>
+                {
+                    // The shell's LEVEL (ShellAlter.Level on DifficultyRule.Pod): one pick, a word 0..4 sets the level, Exit
+                    // (5) keeps it, an extended key goes to the member keys and keeps it.
+                    var shell = new ScriptedShell((words, keys) =>
                     {
                         log.Add("menuwin");
-                        return Next(null);
-                    }, k =>
+                        var (al, ext) = Next(null);
+                        return ext ? ShellMenuKeys.Member(al) : al;
+                    });
+                    ShellAlter.Level(shell, DifficultyRule.Pod(m), k =>
                     {
                         log.Add("portrait");
                         log.Add($"hotkey {k}");
                         log.Add("portrait");
                     });
+                }
                 compareResult = op == "restmenu";
                 break;
             }
@@ -404,15 +445,52 @@ public class PodCampRestOracleTests
                 }
                 else
                 {
-                    PodAlterMenu.Run(m, () =>
+                    // The shell's Alter (ShellAlter.Run with PoD's rules as PodHostScreens.Alter builds them) driven by the
+                    // program's picks: its codes Order 0 .. Level 4, Exit 5 (the shell's Exit is word 6, after ANIM), a code
+                    // past Exit nothing; Escape leaves, another extended key goes to the member keys. The speed and level
+                    // menus are logged as the program's stubs.
+                    var shell = new ScriptedShell((words, keys) =>
                     {
-                        log.Add("menuwin");
-                        return Next(null);
-                    }, () => log.Add("order"), () => log.Add("drop"), () => log.Add("speedmenu"), () =>
+                        if (words.All(ShellAlter.SpeedWords.Contains))
+                        {
+                            log.Add("speedmenu");
+                            return null;
+                        }
+                        if (words.SequenceEqual(ShellAlter.LevelWords))
+                        {
+                            log.Add("diffmenu");
+                            return null;
+                        }
+                        while (true)
+                        {
+                            log.Add("menuwin");
+                            var (al, ext) = Next(null);
+                            if (ext)
+                                return al == 0x1B ? null : ShellMenuKeys.Member(al);
+                            if (al < 5)
+                                return al;
+                            if (al == 5)
+                                return (int)ShellAlter.Entry.Exit;
+                        }
+                    });
+                    ShellAlter.Run(shell, new AlterRules
                     {
-                        log.Add("alter3");
-                        log.Add("ec_2ed1");
-                    }, () => log.Add("diffmenu"), Hot);
+                        Order = () => log.Add("order"),
+                        Drop = () =>
+                        {
+                            if (m.PodGlobals[PodClock.PartySizeGlobal] > 1)
+                                log.Add("drop");
+                        },
+                        Icon = () =>
+                        {
+                            log.Add("alter3");
+                            log.Add("ec_2ed1");
+                        },
+                        Speed = SpeedRule.Pod(m),
+                        Level = DifficultyRule.Pod(m),
+                        Animation = AnimationRule.Memory(m),
+                        MemberKey = Hot,
+                    });
                     compareResult = false;
                 }
                 break;

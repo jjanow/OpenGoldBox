@@ -44,7 +44,7 @@ public class SotsbTownScreenTests
         m.Party = p;
         return new TradeContext
         {
-            Dialog = new Dialog(s.Ask, new TextWindow()),
+            Dialog = new Dialog(s.Ask, new TextWindow()) { SotsbMemberKeys = () => true },
             Text = new GameText(),
             Party = p,
             Pool = new uint[7],
@@ -62,7 +62,7 @@ public class SotsbTownScreenTests
         var s = new Script(
             4,    // Alter
             4, 3, // Level, ADEPT
-            5,    // Exit
+            6,    // Exit (the shell's Alter: word 6)
             0, 1, // Save, slot B
             1,    // quit to DOS? No
             5,    // Fix (refused)
@@ -74,7 +74,6 @@ public class SotsbTownScreenTests
         var refused = new List<string>();
         var state = new CampState();
         var spells = new CampSpells(new SpellTable(new Dictionary<int, SpellInfo>()), _ => false);
-        m.CotabPicturesOn = 0;
         var camp = new CampContext
         {
             Trade = t,
@@ -103,7 +102,7 @@ public class SotsbTownScreenTests
         Assert.True(menus[0].SotsbMemberKeys && menus[0].ExtendedKeysPickFirst);
         Assert.Equal(ChoiceRequest.NextMember, menus[0].DownAnswer);
         Assert.Contains(menus, r => r.Items.Contains("ADEPT") && r.SotsbMemberKeys);
-        Assert.Equal(1, m.CotabPicturesOn); // Alter sets DS:67EB
+        Assert.Equal(1, m.CotabAnimationOn); // the shell's Alter leaves ANIM as the player set it (SotSB's set it on entry)
         // the camp line has no prompt
         Assert.All(s.Asked.OfType<ChoiceRequest>().Where(r => r.Items.Contains("FIX")), r => Assert.True(string.IsNullOrEmpty(r.MenuPrompt)));
     }

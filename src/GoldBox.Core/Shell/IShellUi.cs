@@ -67,4 +67,28 @@ public readonly record struct ShellListAnswer(int Word, int? Row);
 public sealed record ShellMenuKeys(int? Up = null, int? Down = null, int? Left = null, int? Right = null, int? Confirm = null)
 {
     public string? Hotkeys { get; init; }
+
+    /// <summary>The word lit when the line opens (null: the first, or <see cref="Confirm"/>'s).</summary>
+    public int? Lit { get; init; }
+
+    /// <summary>
+    /// The member keys pick on this line (the camp's menus: Home / End or Up / Down, a click on the party list): the
+    /// front end answers <see cref="Member"/>(its own code) and the caller hands the code back to the front end's member
+    /// pick (<see cref="AlterRules.MemberKey"/>). Up / Down then answer as members unless <see cref="Up"/> /
+    /// <see cref="Down"/> are set.
+    /// </summary>
+    public bool Members { get; init; }
+
+    /// <summary>The first member answer: <see cref="Member"/>(code) is this plus the code (codes are small).</summary>
+    public const int MemberBase = -1_000_000;
+
+    /// <summary>The answer of a member key with the front end's <paramref name="code"/>.</summary>
+    public static int Member(int code) => MemberBase + code;
+
+    /// <summary>True when <paramref name="answer"/> is a member key's; <paramref name="code"/> the front end's code.</summary>
+    public static bool IsMember(int? answer, out int code)
+    {
+        code = answer is int a ? a - MemberBase : 0;
+        return answer is int b && b < MemberBase / 2;
+    }
 }

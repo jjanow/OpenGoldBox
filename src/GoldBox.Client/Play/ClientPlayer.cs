@@ -130,6 +130,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     private Dialog Dialog => _dialog ??= new Dialog(runner.Ask, Text)
     {
         Members = prompt => PickCharacter(prompt) is int i && i >= 0 ? i : null, // WHO's pick (IShellUi.ChooseMember)
+        SotsbMemberKeys = IsSotsb,
     };
 
     /// <summary>The shell's questions on this player's <see cref="Play.Dialog"/> (backlog step 18b merge step 1).</summary>
@@ -2343,7 +2344,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
             CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
-            CotabPics = IsCotab(), // Alter's Pics tpov_009d:1d38
+            CotabPics = IsCotab(), // Curse's camp: Order's Amiga Place keys
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
             Care = IsSotsb() ? SotsbCampCare() : CampCare,
             Sotsb = IsSotsb(),

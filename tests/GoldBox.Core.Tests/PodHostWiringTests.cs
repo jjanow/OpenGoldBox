@@ -46,14 +46,17 @@ public class PodHostWiringTests
         byte speed = (byte)Math.Min(m.PodGlobals[PodGameSpeed.SpeedGlobal], (byte)8);
         m.PodGlobals[PodGameSpeed.SpeedGlobal] = speed;
         byte mode = m.GameMode;
-        // camp ALTER (4); Alter SPEED (2); speed SLOWER then EXIT; Alter DIFFICULTY (4) CHAMPION (4); Alter EXIT; camp EXIT
+        // camp ALTER (4); Alter SPEED (2); speed SLOWER then EXIT; Alter LEVEL (4) CHAMPION (4); Alter ANIM (5); Alter EXIT
+        // (6, the shell's line); camp EXIT (6)
         ushort slower = (ushort)(speed > 0 ? 1 : 0);
-        foreach (var a in new ushort[] { 4, 2, slower, 2, 4, 4, 5, 6 })
+        foreach (var a in new ushort[] { 4, 2, slower, 2, 4, 4, 5, 6, 6 })
             player.Answers.Enqueue(a);
         Assert.False(PodHostScreens.Camp(g));
         Assert.Equal(speed + 1, m.PodGlobals[PodGameSpeed.SpeedGlobal]);
         Assert.Equal(5, m.PodGlobals[PodDifficulty.DifficultyGlobal]);
+        Assert.Equal(0, m.CotabAnimationOn); // ANIM: the view picture's colours stay still
         Assert.Equal(mode, m.GameMode);
+        Assert.Contains("menu Order/Drop/Speed/Icon/Level/Anim/Exit", player.Log); // the shell's Alter
         Assert.Contains("menu Save/View/Magic/Rest/Alter/Fix/Exit", player.Log); // PodCamp.Menu, DS:32A5 (lane W2)
         Assert.Empty(player.Answers);
     }
@@ -396,8 +399,8 @@ public class PodHostWiringTests
     public void Camp_magic_and_order_run_lane_g2s_menus()
     {
         // camp MAGIC (2), magic (the program's words DS:32CE, s185): the last word (Exit); camp ALTER (4), Alter ORDER (0),
-        // Order SELECT (0), PLACE (0), EXIT (1), Alter EXIT (5), camp EXIT (6)
-        var player = Player(2, 99, 4, 0, 0, 0, 1, 5, 6);
+        // Order SELECT (0), PLACE (0), EXIT (1), Alter EXIT (6, the shell's line), camp EXIT (6)
+        var player = Player(2, 99, 4, 0, 0, 0, 1, 6, 6);
         var g = PodGameTests.ShippedA(player);
         Assert.False(PodHostScreens.Camp(g));
         Assert.Contains(player.Log, l => l.StartsWith("menu Cast/", StringComparison.Ordinal));
@@ -475,7 +478,8 @@ public class PodHostWiringTests
         player.Answers.Enqueue(99);                         // View: Exit
         PodHostScreens.View(g, program);
         Assert.DoesNotContain(player.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
-        Assert.Contains(player.Log, l => l.StartsWith("menu ", StringComparison.Ordinal) && l.Contains(PodHostScreens.SpellName(spell), StringComparison.Ordinal));
+        // the shell's spell list (ShellMagic.ChooseSpell) on PoD's list window
+        Assert.Contains(player.Log, l => l.StartsWith("list ", StringComparison.Ordinal) && l.Contains(PodHostScreens.SpellName(spell), StringComparison.Ordinal));
     }
 
     /// <summary>Alter's Order (PoD tpov_006b:1445, read s186): the prompt DS:29CA and words DS:2EE8; Up / Down go to the

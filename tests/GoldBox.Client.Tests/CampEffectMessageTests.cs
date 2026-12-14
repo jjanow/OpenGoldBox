@@ -169,7 +169,7 @@ public class CampEffectMessageTests
         var s = new Script(w,
             4, 1,                 // ALTER, DROP
             1,                    // drop from party? NO
-            5, 5);                // EXIT, EXIT
+            6, 5);                // EXIT alter (word 6), EXIT camp
         var c = Camp(s, w, a, speed: 4);
         var b = Member();
         b.Name = "Ben";

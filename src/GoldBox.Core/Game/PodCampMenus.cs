@@ -2,82 +2,29 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// Pools of Darkness v1.10's small camp menus (docs/re/pod-camp.md "Menus"): the game speed menu tpov_006b:15fa and
-// the difficulty menu tpov_006b:156e (the rest-time menu tpov_00b2:05f1 is the shell's RestTimeMenu.Pod). The menu routine tpov_0108:1009 answers a
-// pick: the word's code, or with DS:AAE6 set an extended key's scan code; the front end supplies the picks.
+// Pools of Darkness v1.10's camp menu (docs/re/pod-camp.md "Menus"). The rest-time menu tpov_00b2:05f1, Alter tpov_006b:172b,
+// the game speed menu :15fa and the difficulty menu :156e are the shell's (RestTimeMenu.Pod, ShellAlter, SpeedRule.Pod,
+// DifficultyRule.Pod). The menu routine tpov_0108:1009 answers a pick: the word's code, or with DS:AAE6 set an extended
+// key's scan code; the front end supplies the picks.
 
 /// <summary>
-/// PoD <c>tpov_006b:15fa</c>: the game speed menu on global byte 0x11 (VM $0012, 0 fastest .. 9 slowest). Each round
-/// offers Faster (code 0) when the speed is above 0, Slower (1) below 9, and Exit (2). Faster −1, Slower +1 (the
-/// program trusts the menu: no bound test). Extended keys: Down (0x50) faster and Up (0x48) slower, each within
-/// 0..9; Escape (0x1B) is Exit; others nothing. The message window is cleared at the end (the caller's).
+/// PoD <c>tpov_006b:15fa</c>'s cell: the game speed in global byte 0x11 (VM $0012, 0 fastest .. 9 slowest). The menu is the
+/// shell's (<see cref="Shell.ShellAlter.Speed"/> on <see cref="Shell.SpeedRule.Pod"/>: Faster −1 while above 0, Slower +1
+/// while below 9, Down faster and Up slower, as the program's).
 /// </summary>
 public static class PodGameSpeed
 {
-    public const int SpeedGlobal = 0x11, Faster = 0, Slower = 1, Exit = 2;
-
-    /// <summary>The words offered at <paramref name="speed"/>.</summary>
-    public static IReadOnlyList<int> Offered(byte speed)
-    {
-        var l = new List<int>(3);
-        if (speed > 0)
-            l.Add(Faster);
-        if (speed < 9)
-            l.Add(Slower);
-        l.Add(Exit);
-        return l;
-    }
-
-    public static void Run(EclMemory memory, Func<IReadOnlyList<int>, (int Code, bool Extended)> pick)
-    {
-        var g = memory.PodGlobals;
-        int code;
-        do
-        {
-            (code, bool ext) = pick(Offered(g[SpeedGlobal]));
-            if (ext)
-            {
-                if (code == 0x50)
-                {
-                    if (g[SpeedGlobal] > 0)
-                        g[SpeedGlobal]--;
-                }
-                else if (code == 0x48)
-                {
-                    if (g[SpeedGlobal] < 9)
-                        g[SpeedGlobal]++;
-                }
-                else if (code == 0x1B)
-                    code = Exit;
-            }
-            else if (code == Faster)
-                g[SpeedGlobal]--;
-            else if (code == Slower)
-                g[SpeedGlobal]++;
-        } while (code != Exit);
-    }
+    public const int SpeedGlobal = 0x11;
 }
 
 /// <summary>
-/// PoD <c>tpov_006b:156e</c>: the difficulty menu on global byte 0x26 (VM $0027, 1 Novice .. 5 Champion; LOADMON's
-/// difficulty). One pick: a word 0..4 sets difficulty = code + 1; Exit (5) keeps it; an extended key goes to the hot
-/// key handler <c>tpov_00aa:2f7b</c> (the current character's portrait taken down and put back around it) and keeps it.
+/// PoD <c>tpov_006b:156e</c>'s cell: the difficulty in global byte 0x26 (VM $0027, 1 Novice .. 5 Champion; LOADMON's
+/// difficulty). The menu is the shell's (<see cref="Shell.ShellAlter.Level"/> on <see cref="DifficultyRule.Pod"/>: a word
+/// 0..4 sets difficulty = word + 1, Escape keeps it, a member key keeps it, as the program's one pick).
 /// </summary>
 public static class PodDifficulty
 {
     public const int DifficultyGlobal = 0x26;
-
-    public static void Run(EclMemory memory, Func<(int Code, bool Extended)> pick, Action<int>? hotKey = null)
-    {
-        var g = memory.PodGlobals;
-        byte d = g[DifficultyGlobal];
-        var (code, ext) = pick();
-        if (ext)
-            hotKey?.Invoke(code);
-        else if (code < 5)
-            d = (byte)(code + 1);
-        g[DifficultyGlobal] = d;
-    }
 }
 
 /// <summary>
@@ -182,46 +129,6 @@ public sealed class PodCampMenu(EclMemory memory, CampState state)
         ScrollMarksOff();
         Memory.GameMode = oldMode;
         return ended;
-    }
-}
-
-/// <summary>
-/// PoD <c>tpov_006b:172b</c>: the camp's Alter menu, until Exit (5; Escape): Order 0 (<c>:1445</c>), Drop 1 (only with
-/// more than one member, global 0x1F; <c>tpov_0075:23ca</c>), Speed 2 (<see cref="PodGameSpeed"/>), Icon 3 (the icon editor
-/// <c>tpov_0075:3d36</c>, then <c>tpov_00ec:2ed1</c>; the words DS:32F7 read s176), Difficulty 4 (<see cref="PodDifficulty"/>); another extended key goes to
-/// the hot-key handler.
-/// </summary>
-public static class PodAlterMenu
-{
-    public const int Order = 0, Drop = 1, Speed = 2, Third = 3, Icon = 3, Difficulty = 4, Exit = 5;
-
-    public static void Run(EclMemory memory, Func<(int Code, bool Extended)> pick, Action? order = null, Action? drop = null,
-        Action? speed = null, Action? third = null, Action? difficulty = null, Action<int>? hotKey = null)
-    {
-        int code = -1;
-        while (code != Exit)
-        {
-            (code, bool ext) = pick();
-            if (ext)
-            {
-                if (code == 0x1B)
-                    code = Exit;
-                else
-                    hotKey?.Invoke(code);
-                continue;
-            }
-            switch (code)
-            {
-                case Order: order?.Invoke(); break;
-                case Drop:
-                    if (memory.PodGlobals[PodClock.PartySizeGlobal] > 1)
-                        drop?.Invoke();
-                    break;
-                case Speed: speed?.Invoke(); break;
-                case Third: third?.Invoke(); break;
-                case Difficulty: difficulty?.Invoke(); break;
-            }
-        }
     }
 }
 

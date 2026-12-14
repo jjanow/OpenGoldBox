@@ -86,6 +86,25 @@ public class ShellUiPodTests
         Assert.Equal(6, p.Log.Count(l => l.StartsWith("keymenu Rest/Days", StringComparison.Ordinal)));
     }
 
+    /// <summary>Step 18b merge step 3: a line with the member keys (the shell's Alter) is PoD's member key menu: the lit word
+    /// set first, an extended key other than Escape answered as <see cref="ShellMenuKeys.Member"/>(its scan code).</summary>
+    [Fact]
+    public void The_menu_line_with_member_keys_is_the_pod_member_key_menu()
+    {
+        var p = new Player();
+        IShellUi ui = p;
+        string[] words = ["ORDER", "DROP", "EXIT"];
+        var keys = new ShellMenuKeys { Members = true, Lit = 1 };
+        p.Keys.Enqueue((0x50, true));
+        p.Keys.Enqueue((0x1B, true));
+        p.Keys.Enqueue((2, false));
+        Assert.True(ShellMenuKeys.IsMember(ui.MenuLine(null, words, keys), out int code));
+        Assert.Equal(0x50, code);
+        Assert.Equal((byte?)1, p.Lit);
+        Assert.Null(ui.MenuLine(null, words, keys));
+        Assert.Equal(2, ui.MenuLine(null, words, keys));
+    }
+
     [Fact]
     public void Text_keys_and_pauses_are_the_pod_calls()
     {

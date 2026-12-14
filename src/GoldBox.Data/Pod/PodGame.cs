@@ -141,21 +141,31 @@ public interface IPodPlayer : IShellUi
 
     /// <summary>PoD's menu line (<see cref="Menu"/>, horizontal): its Escape answers the Exit word, so never null.</summary>
     int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words) =>
-        words.Count == 0 ? null : Menu(prompt, words, false);
+        words.Count == 0 ? null : Menu(prompt, PodWords(words), false);
 
-    /// <summary>PoD's key menu (<see cref="KeyMenu"/>) with the menu's own key answers: the Confirm word lit first
-    /// (<see cref="SetMenuLit"/>, so Return picks it), the extended keys Up (0x48), Down (0x50), Left (0x4B) and Right
-    /// (0x4D) answered by <paramref name="keys"/>; Escape and any other extended key answer null.</summary>
+    /// <summary>The shell's words as PoD's menu widget reads them (<c>tpov_0108:0e07</c> takes every capital as a word's
+    /// hotkey, so "CAST" would fall apart into letters, s185 lane H): an all-capital word in the program's case, its first
+    /// letter capital ("Cast"); other words as they are.</summary>
+    static IReadOnlyList<string> PodWords(IReadOnlyList<string> words) =>
+        [.. words.Select(w => w.Length > 1 && !w.Any(char.IsLower) ? char.ToUpperInvariant(w[0]) + w[1..].ToLowerInvariant() : w)];
+
+    /// <summary>PoD's key menu (<see cref="KeyMenu"/>) with the menu's own key answers: the lit word (or the Confirm word)
+    /// lit first (<see cref="SetMenuLit"/>, so Return picks it), the extended keys Up (0x48), Down (0x50), Left (0x4B) and
+    /// Right (0x4D) answered by <paramref name="keys"/>; with <see cref="ShellMenuKeys.Members"/> the member key menu
+    /// (<see cref="MemberKeyMenu"/>), whose other extended keys answer <see cref="ShellMenuKeys.Member"/>(scan code);
+    /// Escape and any other extended key answer null.</summary>
     int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys)
     {
         if (words.Count == 0)
             return null;
-        if (keys.Confirm is int lit and >= 0 && lit < words.Count)
+        if ((keys.Lit ?? keys.Confirm) is int lit and >= 0 && lit < words.Count)
             SetMenuLit((byte)lit);
-        var (a, ext) = KeyMenu(prompt, words);
+        var (a, ext) = keys.Members ? MemberKeyMenu(prompt, PodWords(words)) : KeyMenu(prompt, PodWords(words));
         if (!ext)
             return a >= 0 && a < words.Count ? a : null;
-        return a switch { 0x48 => keys.Up, 0x50 => keys.Down, 0x4B => keys.Left, 0x4D => keys.Right, _ => null };
+        int? own = a switch { 0x48 => keys.Up, 0x50 => keys.Down, 0x4B => keys.Left, 0x4D => keys.Right, _ => null };
+        // The member keys (tpov_00aa:2f7b: Up / Down, Home / End, a click on the party list) go back as member answers.
+        return own ?? (keys.Members && a != 0x1B ? ShellMenuKeys.Member(a) : null);
     }
 
     /// <summary>PoD's vertical menu (<see cref="Menu"/>).</summary>
@@ -170,7 +180,7 @@ public interface IPodPlayer : IShellUi
             return null;
         var shown = Enumerable.Range(0, words.Count).ToList();
         var (key, row) = ListKeys(prompt, rows,
-            new PodListWindowSpec(string.Join(' ', words), 1, 1, 0x26, 0x16, true, shown, (byte)(words.Count - 1)));
+            new PodListWindowSpec(string.Join(' ', PodWords(words)), 1, 1, 0x26, 0x16, true, shown, (byte)(words.Count - 1)));
         return key < words.Count ? new ShellListAnswer(key, row) : null;
     }
 

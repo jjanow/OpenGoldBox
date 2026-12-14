@@ -141,16 +141,6 @@ public static class AmigaView
     public static string? CampLine(string key) => On && Strings.TryGetValue(key, out var s) ? s : null;
 
     /// <summary>
-    /// The Amiga's Pics line for the two flags (hunk 1 +0x4E94–0x4F36: the monsters word, the portraits word, the exit
-    /// word, joined as the program's strcpy / strcat do), or null.
-    /// </summary>
-    public static string? PicsLine(bool monsters, bool portraits) =>
-        CampLine(monsters ? GoldBox.Data.Module.Por.PorAmigaText.MonstersOnKey : GoldBox.Data.Module.Por.PorAmigaText.MonstersOffKey) is { } m
-        && CampLine(portraits ? GoldBox.Data.Module.Por.PorAmigaText.PortraitsOnKey : GoldBox.Data.Module.Por.PorAmigaText.PortraitsOffKey) is { } p
-        && CampLine(GoldBox.Data.Module.Por.PorAmigaText.PicsExitKey) is { } e
-            ? m + p + e : null;
-
-    /// <summary>
     /// An Amiga menu line as its menu routine splits it (hunk 19 +0x4F88–0x5170: entries end at a space or '_'; the key
     /// test +0x57D0 and a gadget's answer +0x573E take each entry's first capital or digit): the entries in the
     /// program's case, the 0xFF that joins two words of one entry kept (the font's 0xFF is blank, and the entry's

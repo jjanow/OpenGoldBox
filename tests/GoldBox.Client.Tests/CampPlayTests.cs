@@ -535,8 +535,8 @@ public class CampPlayTests
         var first = party.Members[0];
         Assert.Equal("CAMP:", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
         Click(r, 28, 24);                                          // ALTER (… REST ALTER)
-        Assert.Equal("ALTER:", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
-        Click(r, 8, 24);                                           // ORDER ("ALTER: " then ORDER)
+        Assert.Null(Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt); // the shell's Alter line: no prompt
+        Click(r, 2, 24);                                           // ORDER (the line's first word)
         Assert.Equal("SELECT", Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items[0]);
         Click(r, 14, 24);                                          // SELECT → place ("PARTY ORDER: " SELECT)
         Assert.Equal("PLACE", Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items[0]);

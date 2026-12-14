@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
@@ -216,7 +217,7 @@ public class CampScreenTests
             1,                          // EXIT order
             1, 0,                       // DROP, Drop from party? YES
             null,                       // "bids you farewell" key
-            5, 5), a, b);               // EXIT alter, EXIT camp
+            6, 5), a, b);               // EXIT alter (the shell's line: word 6), EXIT camp
         var camp = Camp(t);
         VenueScreens.Camp(camp, null);
         Assert.Same(b, Assert.Single(t.Party.Members));
@@ -239,7 +240,7 @@ public class CampScreenTests
             ChoiceRequest.NextMember,   // End: BORN current
             ChoiceRequest.FirstMember,  // F5 (say): ANNA current
             3,                          // ICON
-            5, 5), a, b);               // EXIT alter, EXIT camp
+            6, 5), a, b);               // EXIT alter (word 6), EXIT camp
         var edited = new List<EclCharacter>();
         var c = Camp(t);
         c = new CampContext
@@ -262,7 +263,7 @@ public class CampScreenTests
             4,                          // ALTER
             ChoiceRequest.NextMember,   // End: BORN current
             3,                          // ICON
-            5, 5), a, b);               // EXIT alter, EXIT camp
+            6, 5), a, b);               // EXIT alter (word 6), EXIT camp
         var edited = new List<EclCharacter>();
         var c = Camp(t);
         c = new CampContext
@@ -276,21 +277,19 @@ public class CampScreenTests
     }
 
     [Fact]
-    public void Speed_and_pictures_change_the_option_cells()
+    public void Speed_and_anim_change_the_option_cells()
     {
         var m = new EclMemory { GameSpeed = 0 };
         var (t, s) = Context(new Script(
             4, 2,                       // ALTER, SPEED (at 0: SLOWER EXIT)
-            -10,                        // Up: slower
+            ShellAlter.SpeedUp,         // Up: slower
             0,                          // FASTER (FASTER SLOWER EXIT at 1)
             1,                          // EXIT (SLOWER EXIT at 0)
-            4,                          // PICS
-            0, 1, 2,                    // MONSTERS, PORTRAITS, EXIT
-            5, 5), Member("ANNA"));
+            5,                          // ANIM (the shell's, PICS gone)
+            6, 5), Member("ANNA"));     // EXIT alter, EXIT camp
         VenueScreens.Camp(Camp(t, m), null);
         Assert.Equal(0, CampSettings.Speed(m));
-        Assert.True(CampSettings.MonsterPictures(m));
-        Assert.True(CampSettings.Portraits(m));
+        Assert.Equal(0, m.CotabAnimationOn);
         Assert.Equal(0, s.Left);
     }
 

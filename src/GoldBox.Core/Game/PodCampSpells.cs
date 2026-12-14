@@ -53,8 +53,8 @@ public sealed record PodDisplayEntry(PodDisplayKind Kind, bool Heading, int Memb
 public enum PodDisplayKind { Blank, Name, Effect, None }
 
 /// <summary>
-/// Pools of Darkness v1.10's camp Magic menu and its commands (unit <c>tpov_006b</c>, docs/re/pod-camp.md section 9):
-/// the menu <c>:10ac</c>, Cast <c>:04f2</c>, the slot table <c>:05c9</c>, Memorize <c>:0920</c>, Scribe <c>:0b69</c>,
+/// Pools of Darkness v1.10's camp Magic commands (unit <c>tpov_006b</c>, docs/re/pod-camp.md section 9); the menu
+/// <c>:10ac</c> is the shell's (<see cref="Shell.ShellMagic"/>, backlog step 18b merge step 4). Cast <c>:04f2</c>, the slot table <c>:05c9</c>, Memorize <c>:0920</c>, Scribe <c>:0b69</c>,
 /// Display <c>:0ee9</c> (with <c>:0e2c</c>), on the current character (DS:9CEE). SotSB's partners: <see cref="CampCast"/>,
 /// <see cref="CampSpells"/>, <see cref="SotsbScrolls"/> (in the Client's camp screens).
 /// </summary>
@@ -64,76 +64,26 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
     public PodCampMagic Magic { get; } = magic;
     public IPodMagicUi Ui { get; } = ui;
 
-    /// <summary>The menu words (CS:32CE) and texts (code-segment offsets of <c>tpov_006b</c>, data offsets where so
-    /// named).</summary>
-    public const int Cast = 0, Memorize = 1, Scribe = 2, Display = 3, Rest = 4, Exit = 5,
-        CastNoneText = 0x04DA, MemorizeNoneText = 0x0905, ScribeNoneText = 0x0AF2, ScribeKnownText = 0x0B0A,
+    /// <summary>The texts (code-segment offsets of <c>tpov_006b</c>).</summary>
+    public const int CastNoneText = 0x04DA, MemorizeNoneText = 0x0905, ScribeNoneText = 0x0AF2, ScribeKnownText = 0x0B0A,
         ScribeMarkedText = 0x0B26, ScribeLevelText = 0x0B4A, DisplayNoneText = 0x0ED5;
 
     /// <summary>PoD <c>tpov_006b:03be</c>(activity): 1 cast, 2 memorise, 3 scribe; the refusal shown by the caller's
     /// seam (<see cref="PodCampCheck"/>).</summary>
     public Func<int, bool> Check { get; init; } = _ => true;
 
-    /// <summary>The Magic menu's Rest (<c>:07c0</c>, var interrupted); true ends the menu and the camp.</summary>
-    public Func<bool>? OnRest { get; init; }
-
-    /// <summary>Stand-ins for the menu's commands (null: this class's own <see cref="RunCast"/>, <see cref="RunMemorize"/>,
-    /// <see cref="RunScribe"/>, <see cref="RunDisplay"/>).</summary>
-    public Action? OnCast { get; init; }
-    public Action? OnMemorize { get; init; }
-    public Action? OnScribe { get; init; }
-    public Action? OnDisplay { get; init; }
-
-    /// <summary>The hot-key handler <c>tpov_00aa @2f7b</c> (with the portrait <c>tpov_00ec @0987</c> off and on).</summary>
-    public Action<int>? OnHotKey { get; init; }
-
     /// <summary>PoD <c>tpov_00ec @27c1</c>(member, 0x10): the scroll lists' identifying effect.</summary>
     public Func<EclCharacter, byte, bool> HasEffect { get; init; } = (c, id) => c.HasEffect(id);
 
     EclCharacter Current => Memory.Party?.Current ?? throw new InvalidOperationException("no current character");
 
-    /// <summary>The words the Magic menu offers: Rest (4) is left out when global 0x2B (the interruption percent) is
-    /// 100 or more and global 0x2A (safe ticks) is 1, as on the camp menu.</summary>
-    public IReadOnlyList<int> Offered()
+    /// <summary>Whether the Magic menu (<c>tpov_006b:10ac</c>, the shell's <see cref="Shell.ShellMagic"/>) offers Rest: not
+    /// when global 0x2B (the interruption percent) is 100 or more and global 0x2A (safe ticks) is 1, as on the camp
+    /// menu.</summary>
+    public bool RestOffered()
     {
         var g = Memory.PodGlobals;
-        bool certain = g[PodClock.InterruptPercentGlobal] >= 100 && g[PodClock.SafeTicksGlobal] == 1;
-        var l = new List<int>(6);
-        for (int i = Cast; i <= Exit; i++)
-            if (!(certain && i == Rest))
-                l.Add(i);
-        return l;
-    }
-
-    /// <summary>
-    /// PoD <c>tpov_006b:10ac</c>(var ended): until ended is set, Exit (5) is picked or an extended Escape: the menu
-    /// (CS:32CE; the highlight DS:AAE5 kept between rounds, starting at 1); an extended key goes to the hot-key
-    /// handler; Cast <c>:04f2</c>, Memorize <c>:0920</c>, Scribe <c>:0b69</c>, Display <c>:0ee9</c>, Rest <c>:07c0</c>
-    /// (which sets ended). Returns ended.
-    /// </summary>
-    public bool Run(Func<IReadOnlyList<int>, (int Code, bool Extended)> pick)
-    {
-        bool ended = false;
-        int code = 0xFF;
-        bool ext = false;
-        while (!ended && code != Exit && !(ext && code == 0x1B))
-        {
-            (code, ext) = pick(Offered());
-            if (ext)
-            {
-                OnHotKey?.Invoke(code);
-                continue;
-            }
-            switch (code)
-            {
-                case Cast: (OnCast ?? RunCast)(); break;
-                case Memorize: (OnMemorize ?? RunMemorize)(); break;
-                case Scribe: (OnScribe ?? RunScribe)(); break;
-                case Display: (OnDisplay ?? RunDisplay)(); break;
-                case Rest: ended = OnRest?.Invoke() ?? false; break;
-            }
-        }
-        return ended;
+        return !(g[PodClock.InterruptPercentGlobal] >= 100 && g[PodClock.SafeTicksGlobal] == 1);
     }
 
     /// <summary>

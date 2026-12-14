@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
@@ -275,30 +276,25 @@ public class CampCareTests
         new() { Level = () => level, SetLevel = set.Add };
 
     [Fact]
-    public void Curse_alter_pics_flips_pictures_and_animation_as_tpov_009d_1d38()
+    public void Alter_anim_flips_the_animation_byte_on_every_game()
     {
-        // Alter: Pics (4); Curse's menu: Animation (1), Pics (0), then with pictures off only "Pics off  Exit": Pics (0),
-        // Escape (null: the routine's 0 ends the loop, set CS:1CD7); Alter: Exit (5).
-        var s = new Script(4, 1, 0, 0, null, 5);
-        var c = Camp(s, new CampCareOptions(), true, Member("A"));
-        Assert.Equal((1, 1), (c.Memory.CotabPicturesOn, c.Memory.CotabAnimationOn)); // start-up tpov_0060:0054
-        CampScreens.Alter(c);
-        Assert.Equal(6, s.Asked.Count);
-        var first = Assert.IsType<ChoiceRequest>(s.Asked[1]);
-        Assert.Equal("PAE", first.Hotkeys);           // "Pics on  Animation on  Exit"
-        Assert.Null(first.MenuPrompt);                // the empty prompt CS:1CD8
-        Assert.False(first.PartySelect);
-        Assert.Equal("PAE", ((ChoiceRequest)s.Asked[2]).Hotkeys); // animation off, still offered with pictures on
-        var off = Assert.IsType<ChoiceRequest>(s.Asked[3]);
-        Assert.Equal("PE", off.Hotkeys);              // pictures off: no animation entry
-        Assert.Equal("PAE", ((ChoiceRequest)s.Asked[4]).Hotkeys);
-        Assert.Equal((1, 0), (c.Memory.CotabPicturesOn, c.Memory.CotabAnimationOn));
-        Assert.Equal(['P', 'A', 'E'], first.Items.Select(i => i[0]).ToArray());
-
-        // PoR's Pics stays the monsters / portraits menu.
-        var por = new Script(4, 2, 5);
-        CampScreens.Alter(Camp(por, new CampCareOptions(), Member("A")));
-        Assert.Equal("MPE", ((ChoiceRequest)por.Asked[1]).Hotkeys);
+        // The shell's ANIM (backlog step 18b merge step 3; Curse's Pics tpov_009d:1d38 and PoR's Pics gone): ANIM (5)
+        // twice, then Exit (6); the line comes back with ANIM lit.
+        foreach (bool cotab in new[] { false, true })
+        {
+            var s = new Script(5, 5, 6);
+            var c = Camp(s, new CampCareOptions(), cotab, Member("A"));
+            Assert.Equal(1, c.Memory.CotabAnimationOn); // start-up tpov_0060:0054
+            CampScreens.Alter(c);
+            Assert.Equal(3, s.Asked.Count);
+            Assert.Equal(1, c.Memory.CotabAnimationOn); // flipped twice
+            Assert.Equal(5, ((ChoiceRequest)s.Asked[1]).Selected);
+            var once = new Script(5, 6);
+            var c1 = Camp(once, new CampCareOptions(), cotab, Member("A"));
+            CampScreens.Alter(c1);
+            Assert.Equal(0, c1.Memory.CotabAnimationOn);
+            Assert.True(CotabPictures.FirstFrameOnly(c1.Memory, CotabPictures.PicFile));
+        }
     }
 
     [Fact]
@@ -322,48 +318,52 @@ public class CampCareTests
     }
 
     [Fact]
-    public void Difficulty_original_leaves_alter_as_por_has_it()
+    public void Alter_is_the_1992_line_on_every_game_with_level_standard()
     {
-        var set = new List<DifficultyLevel>();
-        var s = new Script(5); // Exit
-        var c = Camp(s, Levelled(null, set), Member("A"));
-        CampScreens.Alter(c);
-        var menu = Assert.IsType<ChoiceRequest>(Assert.Single(s.Asked));
-        Assert.Equal(["ORDER", "DROP", "SPEED", "ICON", "PICS", "EXIT"], menu.Items);
-        Assert.Equal("ALTER:", menu.MenuPrompt);
-        Assert.Equal("ODSIPE", menu.Hotkeys);
-        Assert.Equal(0, menu.Selected);
-        Assert.Empty(set);
+        // The shell's Alter (backlog step 18b merge step 3): ORDER DROP SPEED ICON LEVEL ANIM EXIT on PoR and Curse, LEVEL
+        // with DIFFICULTY at ORIGINAL too (read as VETERAN), no prompt, the member keys on the line.
+        foreach (bool cotab in new[] { false, true })
+        {
+            var set = new List<DifficultyLevel>();
+            var s = new Script(6); // Exit
+            var c = Camp(s, Levelled(null, set), cotab, Member("A"));
+            CampScreens.Alter(c);
+            var menu = Assert.IsType<ChoiceRequest>(Assert.Single(s.Asked));
+            Assert.Equal(["ORDER", "DROP", "SPEED", "ICON", "LEVEL", "ANIM", "EXIT"], menu.Items);
+            Assert.Null(menu.MenuPrompt);
+            Assert.Equal(0, menu.Selected);
+            Assert.True(menu.PartySelect);
+            Assert.True(menu.ExtendedKeysPickFirst);
+            Assert.Empty(set);
+        }
     }
 
     [Fact]
-    public void Difficulty_on_adds_level_before_exit_and_its_menu_sets_the_level()
+    public void Alter_level_lights_the_current_level_and_sets_the_pick()
     {
         var set = new List<DifficultyLevel>();
-        // Level, then CHAMPION; Level again, then Cancel (the sub-menu's cancel answer); then Exit.
-        var s = new Script(5, 4, 5, 5, 6);
+        // Level, then CHAMPION; Level again, then Cancel (the menu's cancel answer); then Exit.
+        var s = new Script(4, 4, 4, null, 6);
         var c = Camp(s, Levelled(DifficultyLevel.Squire, set), Member("A"));
         CampScreens.Alter(c);
         Assert.Equal(5, s.Asked.Count);
-        var alter = Assert.IsType<ChoiceRequest>(s.Asked[0]);
-        Assert.Equal(["ORDER", "DROP", "SPEED", "ICON", "PICS", "LEVEL", "EXIT"], alter.Items);
-        Assert.Equal("ODSIPLE", alter.Hotkeys);
-        Assert.Null(alter.MenuPrompt); // 37 columns: no room for "Alter:" (SotSB's Alter has no prompt)
-        Assert.True(alter.PartySelect);
         var level = Assert.IsType<ChoiceRequest>(s.Asked[1]);
         Assert.Equal(["NOVICE", "SQUIRE", "VETERAN", "ADEPT", "CHAMPION"], level.Items);
-        Assert.Equal("NSVAC", level.Hotkeys);
         Assert.Null(level.MenuPrompt);
         Assert.Equal(1, level.Selected);        // the current level lit (SQUIRE)
         Assert.True(level.SelectedAlways);
-        Assert.Equal(5, level.CancelIndex);     // Cancel answers past the words: the level is kept
         Assert.True(level.PartySelect);         // Home / End: the party selection, the level kept
-        Assert.Equal(5, ((ChoiceRequest)s.Asked[2]).Selected); // back to Alter with LEVEL lit
-        Assert.Equal(5, ((ChoiceRequest)s.Asked[4]).Selected); // after a cancelled pick as well
+        Assert.Equal(4, ((ChoiceRequest)s.Asked[2]).Selected); // back to Alter with LEVEL lit
+        Assert.Equal(4, ((ChoiceRequest)s.Asked[4]).Selected); // after a cancelled pick as well
         Assert.Equal([DifficultyLevel.Champion], set); // the cancelled second pick changed nothing
 
+        // ORIGINAL reads as VETERAN.
+        var s0 = new Script(4, null, 6);
+        CampScreens.Alter(Camp(s0, Levelled(null, set), Member("A")));
+        Assert.Equal(2, ((ChoiceRequest)s0.Asked[1]).Selected);
+
         // End in the level menu: the next member, the level kept, back to Alter.
-        var s2 = new Script(5, ChoiceRequest.NextMember, 6);
+        var s2 = new Script(4, ChoiceRequest.NextMember, 6);
         var c2 = Camp(s2, Levelled(DifficultyLevel.Squire, set), Member("A"), Member("B"));
         CampScreens.Alter(c2);
         Assert.Equal(1, c2.Party.CurrentIndex);

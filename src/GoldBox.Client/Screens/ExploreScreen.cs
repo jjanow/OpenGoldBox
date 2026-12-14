@@ -84,7 +84,8 @@ public sealed class ExploreScreen : IScreen
         var delays = _art.Pictures.Delays(shown);
         var m = _game.Memory;
         if (!CotabPictures.Applies(m) && !SotsbPictures.Applies(m)) // SotSB's loader tpov_0178:00ec keeps Curse's rule (:0308)
-            return delays;
+            // The shell's ANIM (Alter, backlog step 18b merge step 3) on PoR: animation off shows a picture's first frame.
+            return CotabPictures.LoadedFrames(delays, m.CotabAnimationOn == 0 && shown.Kind == ViewPictureKind.Picture);
         bool firstOnly = shown.Kind == ViewPictureKind.Picture && m.LoadedPictureName == CotabPictures.PicFile
             && m.LoadedPicture == shown.Id ? m.LoadedPictureFirstFrameOnly : CotabPictures.FirstFrameOnly(m, CotabPictures.PicFile);
         return CotabPictures.LoadedFrames(delays, firstOnly);

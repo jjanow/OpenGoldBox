@@ -98,7 +98,9 @@ public sealed class PodClientView
             DrawPieces(f, layout);
         if (_picture is { } px)
             VgaDraw.Picture(f, X, Y, _pictureSize.W, _pictureSize.H, px);
-        Cycle();
+        // The shell's ANIM (Alter, backlog step 18b merge step 3): animation off keeps the picture's colours still.
+        if (game is null || game.Memory.CotabAnimationOn != 0)
+            Cycle();
         _palette?.SyncVga();
     }
 

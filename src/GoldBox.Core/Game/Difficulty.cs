@@ -35,6 +35,20 @@ public readonly record struct DifficultyRecord(int Hostile, int HpMax, int HpCur
         c.Layout is { } l ? new(l.Offset(CreatureField.Hostile), l.Offset(CreatureField.HpMax), l.Offset(CreatureField.Hp)) : Por;
 }
 
+/// <summary>
+/// The game's difficulty level as the shell's Alter > LEVEL reads and sets it (backlog step 18b, merge step 3): SotSB's
+/// word $4CF4, PoD's global byte 0x26 (<see cref="Pod"/>), the DIFFICULTY setting on PoR and Curse (VETERAN, ×1, while
+/// it says ORIGINAL). What a level does stays the game's rule (<see cref="DifficultyRules.ScaleMonster"/>, PoD's to-hit).
+/// </summary>
+public sealed record DifficultyRule(Func<DifficultyLevel> Get, Action<DifficultyLevel> Set)
+{
+    /// <summary>Pools of Darkness: global byte 0x26 (1 Novice .. 5 Champion, <c>tpov_006b:156e</c>,
+    /// <see cref="PodDifficulty"/>); a value outside 1..5 reads as the nearest level.</summary>
+    public static DifficultyRule Pod(EclMemory m) => new(
+        () => (DifficultyLevel)Math.Clamp(m.PodGlobals[PodDifficulty.DifficultyGlobal] - 1, 0, 4),
+        l => m.PodGlobals[PodDifficulty.DifficultyGlobal] = (byte)((int)l + 1));
+}
+
 public static class DifficultyRules
 {
     /// <summary>

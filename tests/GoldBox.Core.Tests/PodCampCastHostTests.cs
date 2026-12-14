@@ -145,13 +145,7 @@ public class PodCampCastHostTests
             Assert.Equal("You can not scribe that spell.", PodHostScreens.MagicText(PodCampSpells.ScribeLevelText));
             Assert.Equal("<No Spell Effects>", PodHostScreens.MagicText(PodCampSpells.DisplayNoneText));
             var rows = new List<CampSpellRow> { new(1, false, null, null) { Count = 2 } };
-            var p = new LogPlayer();
-            var calls = new PodHostScreens.SpellMenuCalls(p, rows);
-            byte redraw = 0;
-            short index = 0;
-            int picked = 0;
-            calls.List("", "Cast", 1, 1, 0x26, 0x16, true, 0, ref redraw, ref index, ref picked);
-            Assert.Contains(p.Log, l => l.Contains("|Bless (2)/EXIT", StringComparison.Ordinal));
+            Assert.Equal("Bless (2)", GoldBox.Core.Shell.ShellMagic.RowText(rows[0], PodHostScreens.SpellName)); // the shell's list row
         }
         finally
         {

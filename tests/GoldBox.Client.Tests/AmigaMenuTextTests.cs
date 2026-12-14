@@ -144,22 +144,11 @@ public class AmigaMenuTextTests
         Assert.Equal("RYHMIDE", CampScreens.RestUi.RestMenu("Rr   aYy Hh Mm   Ii Dd   Ee", "Rr Dd Ee").Keys);
     }
 
-    /// <summary>
-    /// s44: the Amiga's Pics line joins each on / off pair with 0xFF (one entry, the byte drawn blank) and puts one space
-    /// between entries; DOS's words carry two spaces, which its menu routine draws as they are.
-    /// </summary>
+    /// <summary>s44: the Amiga's line parser keeps a pair joined by 0xFF as one entry (the byte drawn blank) and takes the
+    /// first capital as the hotkey. (The Pics line it served went with Alter's PICS, backlog step 18b merge step 3.)</summary>
     [Fact]
-    public void The_pics_line_keeps_each_machines_spacing()
+    public void The_amiga_line_parser_keeps_joined_words_as_one_entry()
     {
-        string amiga = "Aaa" + PorAmigaText.JoinedSpace + "on Bbb" + PorAmigaText.JoinedSpace + "off Exit";
-        var (items, keys, columns) = CampScreens.PicsLine("Aaa on  Bbb off  Exit", amiga);
-        Assert.Equal(["Aaa" + PorAmigaText.JoinedSpace + "on", "Bbb" + PorAmigaText.JoinedSpace + "off", "Exit"], items);
-        Assert.Equal("ABE", keys);
-        Assert.Null(columns);
-        var (dItems, dKeys, dColumns) = CampScreens.PicsLine("Aaa on  Bbb off  Exit", null);
-        Assert.Equal(["AAA ON", "BBB OFF", "EXIT"], dItems);
-        Assert.Equal("ABE", dKeys);
-        Assert.Equal([0, 8, 17], dColumns);
         Assert.Equal('A', AmigaView.ParseLine("aAa").Hotkeys[0]);
         Assert.Single(AmigaView.ParseLine("Aaa" + PorAmigaText.JoinedSpace + "on").Items);
     }

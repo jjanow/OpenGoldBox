@@ -182,58 +182,20 @@ public static class CampCare
         return string.Join(' ', words);
     }
 
-    /// <summary>SotSB's Alter > Level words (DS:0452), in its order: the level's value is the index.</summary>
+    /// <summary>SotSB's Alter > Level words (DS:0452), in its order: the level's value is the index (the Amiga spelling's
+    /// source; the shell's words are <see cref="GoldBox.Core.Shell.ShellAlter.LevelWords"/>).</summary>
     public const string LevelMenu = "Novice Squire Veteran Adept Champion";
 
     /// <summary>SotSB's Alter word for the level menu (DS:0429), hotkey L.</summary>
     public const string LevelWord = "Level";
 
     /// <summary>
-    /// The Alter line with DIFFICULTY on (not ORIGINAL): SotSB's Alter (tpov_00e1:2054, "Order Drop Speed Icon Level
-    /// Exit") has Level as the last word before Exit, so PoR's line gets it before its Exit. The line is then 37
-    /// columns, too long for PoR's prompt as well on row 24's 40, so the prompt is left out (SotSB's Alter has none:
-    /// an empty prompt, CS:2035). Off: PoR's line and prompt as they are.
+    /// Alter > LEVEL's rule on this camp (the 1992 shell's LEVEL, standard on every game, s193): SotSB's level word $4CF4
+    /// (<see cref="ClientPlayer"/>'s SotSB care), else the DIFFICULTY setting, read as VETERAN (×1, PoR's and Curse's own
+    /// fights) while it says ORIGINAL; a pick sets it.
     /// </summary>
-    public static (string Line, string? Prompt, IReadOnlyList<int>? Columns) AlterLine(CampContext c, string line, string? prompt)
-    {
-        if (c.Care.Level() is null)
-            return (line, prompt, null);
-        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
-        int exit = words.FindLastIndex(w => w.Length > 0 && char.ToUpperInvariant(w[0]) == 'E');
-        words.Insert(exit < 0 ? words.Count : exit, LevelWord);
-        string joined = string.Join(' ', words);
-        string? p = prompt?.TrimEnd();
-        return p is { Length: > 0 } && p.Length + 1 + joined.Length <= 40 ? (joined, p, null) : (joined, null, null);
-    }
-
-    /// <summary>
-    /// Alter > Level (SotSB tpov_00e1:1db0): the five words on row 24 with no prompt, the current level lit (DS:8A61 =
-    /// level + 1); a pick (Enter, a click, the pad's A, or the word's first letter) sets the level, Cancel keeps it;
-    /// Home / End (any extended key) pick a member and keep it. Then back to Alter, nothing else shown (SotSB draws no
-    /// message).
-    /// </summary>
-    public static void Level(CampContext c)
-    {
-        if (c.Care.Level() is not { } now)
-            return;
-        var (items, keys) = CampScreens.ParseMenu(LevelMenu);
-        int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, items.Count)
-        {
-            Hotkeys = keys,
-            Selected = (int)now,
-            SelectedAlways = true, // NOVICE (0) too
-            Animates = true, // tpov_00e1:1de8: the menu routine's first flag 1 (the picture animates), as Alter's
-            PartySelect = true, // an extended key: the party selection, the level kept (tpov_00e1:1db0 → tpov_0100:39ae)
-            ExtendedKeysPickFirst = true,
-        }.SotsbMembers(c.Sotsb)) is int a ? a : items.Count;
-        if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
-        {
-            c.Trade.SelectMember(i);
-            return;
-        }
-        if (i >= 0 && i < items.Count)
-            c.Care.SetLevel((DifficultyLevel)i);
-    }
+    public static DifficultyRule LevelRule(CampContext c) =>
+        new(() => c.Care.Level() ?? DifficultyLevel.Veteran, l => c.Care.SetLevel(l));
 
     /// <summary>The camp menu's keys of the options (F: FIX, T: spell sets); true when a FIX rest was interrupted.</summary>
     public static bool Command(CampContext c, char key)

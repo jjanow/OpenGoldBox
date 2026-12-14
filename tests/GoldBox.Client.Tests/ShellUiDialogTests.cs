@@ -53,6 +53,26 @@ public class ShellUiDialogTests
         Assert.Equal(3, ui.MenuLine(null, words, keys with { Hotkeys = "RY" })); // hotkeys of another length: first letters
     }
 
+    /// <summary>Step 18b merge step 3: a line with the member keys (the shell's Alter) is the camp's party selection, the
+    /// extended keys picking first; a member answer comes back as <see cref="ShellMenuKeys.Member"/>(the request's answer);
+    /// the lit word is the request's selected one.</summary>
+    [Fact]
+    public void The_menu_line_with_member_keys_answers_the_member_pick()
+    {
+        string[] words = ["ORDER", "DROP", "EXIT"];
+        var (ui, asked) = Rig(_ => ChoiceRequest.NextMember);
+        var a = ui.MenuLine(null, words, new ShellMenuKeys { Members = true, Lit = 2 });
+        Assert.True(ShellMenuKeys.IsMember(a, out int code));
+        Assert.Equal(ChoiceRequest.NextMember, code);
+        var c = Assert.IsType<ChoiceRequest>(Assert.Single(asked));
+        Assert.True(c.PartySelect && c.ExtendedKeysPickFirst && c.SelectedAlways);
+        Assert.Equal(2, c.Selected);
+        (ui, _) = Rig(_ => ChoiceRequest.NextMember);
+        Assert.Null(ui.MenuLine(null, words, new ShellMenuKeys())); // no member keys: not an answer
+        (ui, _) = Rig(_ => 1);
+        Assert.Equal(1, ui.MenuLine(null, words, new ShellMenuKeys { Members = true }));
+    }
+
     [Fact]
     public void A_vertical_menu_is_the_text_window_list()
     {
