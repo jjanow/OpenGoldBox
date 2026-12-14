@@ -125,6 +125,56 @@ public sealed class AutomapState
             return _areas.GetValueOrDefault(area);
     }
 
+    /// <summary>A copy of stitched area <paramref name="area"/>'s squares and faces as they are now (notes left out):
+    /// the start of a stay not yet on an anchor square (<see cref="ShiftSince"/>).</summary>
+    public AutomapStitchedRecord CopyStitched(int area)
+    {
+        var copy = new AutomapStitchedRecord();
+        lock (_lock)
+        {
+            if (_areas.TryGetValue(area, out var r))
+            {
+                Array.Copy(r.SeenBits, copy.SeenBits, AutomapStitchedRecord.Squares);
+                Array.Copy(r.VisitedBits, copy.VisitedBits, AutomapStitchedRecord.Squares);
+                Array.Copy(r.RoomBits, copy.RoomBits, AutomapStitchedRecord.Squares);
+                Array.Copy(r.FaceBits, copy.FaceBits, AutomapStitchedRecord.Squares);
+            }
+        }
+        return copy;
+    }
+
+    /// <summary>
+    /// Moves what was recorded on stitched area <paramref name="area"/> since <paramref name="before"/>
+    /// (<see cref="CopyStitched"/>) by (<paramref name="dx"/>, <paramref name="dy"/>) big-map squares, wrapping: the
+    /// squares drawn from a pair a script had left off, once an anchor square tells by how much (a DOS save made after a
+    /// slip, s191). What was there before stays.
+    /// </summary>
+    public void ShiftSince(int area, AutomapStitchedRecord before, int dx, int dy)
+    {
+        const int n = AutomapStitchedRecord.Size;
+        lock (_lock)
+        {
+            var r = GetStitched(area);
+            var seen = (bool[])before.SeenBits.Clone();
+            var visited = (bool[])before.VisitedBits.Clone();
+            var room = (bool[])before.RoomBits.Clone();
+            var faces = (byte[])before.FaceBits.Clone();
+            for (int k = 0; k < AutomapStitchedRecord.Squares; k++)
+            {
+                int to = (k / n + dy + n) % n * n + (k % n + dx + n) % n;
+                if (r.SeenBits[k] && !before.SeenBits[k]) seen[to] = true;
+                if (r.VisitedBits[k] && !before.VisitedBits[k]) visited[to] = true;
+                if (r.RoomBits[k] && !before.RoomBits[k]) room[to] = true;
+                if (r.FaceBits[k] != before.FaceBits[k]) faces[to] = r.FaceBits[k];
+            }
+            Array.Copy(seen, r.SeenBits, seen.Length);
+            Array.Copy(visited, r.VisitedBits, visited.Length);
+            Array.Copy(room, r.RoomBits, room.Length);
+            Array.Copy(faces, r.FaceBits, faces.Length);
+            Revision++;
+        }
+    }
+
     private AutomapStitchedRecord GetStitched(int area)
     {
         if (!_areas.TryGetValue(area, out var r))

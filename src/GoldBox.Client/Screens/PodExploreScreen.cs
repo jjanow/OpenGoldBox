@@ -463,10 +463,12 @@ public sealed partial class PodExploreScreen : IScreen
             DrawParty(frame);
         // The position line PoD tpov_00ec:301c (the redraw :2ed1 draws it in modes 4, 10 and 1, not in the step after a
         // fight, mode 6; none in mode 3)
+        // A script's position writes show at the next draw point only (EclMemory.PodLineHeld).
         // (none over an outdoor picture: tpov_0111:0baf's root:1557 cleared rows 1..22; PICTURE does not draw it [?] read
         // from PICTURE's path only)
         if (M.GameMode != 0 && (_player.Picture is null || _player.ScriptPicture) && _player.Outdoor is null
-            && PodPositionLine.Text(M.PodGlobals, M.Position.X, M.Position.Y, M.Position.Facing, M.GameMode) is { } line)
+            && (M.PodLineHeld ?? (M.Position.X, M.Position.Y, M.Position.Facing)) is var (lx, ly, lf)
+            && PodPositionLine.Text(M.PodGlobals, lx, ly, lf, M.GameMode) is { } line)
             DrawSteps(frame, [new(PodPositionLine.Column, PodPositionLine.Row, 0, null, PodPositionLine.Right, PodPositionLine.Row),
                 new(PodPositionLine.Column, PodPositionLine.Row, PodPositionLine.Colour, line)]);
         var lines = _player.Lines;

@@ -634,6 +634,10 @@ public sealed partial class EclVm
             Memory.PodWallSet = walls;
             HostCall("LoadWallSet", [Num(0), Num(walls)], null, () => Host.LoadWallSet(0, walls));
         }
+        // tpov_0040:0cfd: the position line when the party comes in from the overland (DS:880D = 3, DS:880C ≠ 3;
+        // DS:C58F ≠ 0 too, not modelled [?])
+        if (Memory.PreviousGameMode == 3 && Memory.GameMode != 3)
+            Memory.PodLineDrawn();
     }
 
     /// <summary>
@@ -667,6 +671,7 @@ public sealed partial class EclVm
             screen = "fight";
         }
         HostCall("Combat", [screen], null, () => Host.PodCombat(screen));
+        Memory.PodLineDrawn(); // the end redraw tpov_00ec:2ed1 draws the line (DOSBox-X s190: "8,8 S 00:02" after block 75's fight)
         if (screen == "fight" && Memory.Party is { } party)
         {
             // The host's step after the fight (PoD tpov_004f:1308, PodHostScreens.AfterCombat) takes the monsters off the
@@ -765,6 +770,7 @@ public sealed partial class EclVm
             {
                 // tpov_0055:1285: facing 0 y − 1, 2 x + 1, 4 y + 1, 6 x − 1, wrapping inside 0..15 (signed compares).
                 var p = Memory.Position;
+                Memory.PodLineHold(); // tpov_0055:1285 does not draw the line
                 sbyte x = (sbyte)p.X, y = (sbyte)p.Y;
                 switch (p.Facing)
                 {
@@ -792,6 +798,8 @@ public sealed partial class EclVm
     private void PodViewRefresh()
     {
         Memory.PodView.LastRefresh = GoldBox.Core.Explore.PodViewRedraw.Refresh(Memory, PodPartyGone, Memory.PodView); // PoD tpov_0055:16b9's flags
+        if (Memory.PodView.LastRefresh is not null)
+            Memory.PodLineDrawn(); // tpov_0055:1707: the line after the redraw
         HostCall("Call", ["0001"], null, () => Host.Call(1));
     }
 

@@ -342,6 +342,34 @@ public class SotsbStitchedWalkTests(ITestOutputHelper output)
     }
 
     [StitchFact]
+    public void A_DOS_save_made_after_the_remorhaz_slip_is_moved_onto_the_anchor()
+    {
+        // A DOS save carries no correction (s191). saves-stitch3 G with the state the s190 walk reached after the fight:
+        // 5,3 at 31,77 ($4CA5 | 8), here facing E. The load draws 5,3 at the program's 31,77; Up: 6,3 at 32,77 is the
+        // anchor (33,77), so the correction becomes (1, 0) and what was drawn since the load moves a square east.
+        var (g, t) = Start('G', beforeBegin: g =>
+        {
+            var m = g.Memory;
+            m.Position.X = 5;
+            m.Position.Y = 3;
+            m.Position.Facing = 2;
+            m.Write(0x4CFD, 31);
+            m.Write(0x4CFE, 77);
+            m.Write(0x4CA5, (ushort)((m.Read(0x4CA5) & 0xFF) | 8));
+        }, saves: "saves-stitch3");
+        t.RecordNow();
+        Assert.Equal((80, 31, 77), (t.StitchedParty!.Value.Area, t.StitchedParty.Value.X, t.StitchedParty.Value.Y));
+        Assert.Contains("31,77", Visited(t.State.Stitched(80)!));
+        g.Loop.Execute(AreaCommand.Forward);
+        t.RecordNow();
+        Assert.Equal((6, 3, 32), (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Read(0x4CFD) & 0xFF));
+        Assert.Equal((1, 0), t.PairFix);
+        Assert.Equal((80, 33, 77), (t.StitchedParty!.Value.Area, t.StitchedParty.Value.X, t.StitchedParty.Value.Y));
+        var visited = Visited(t.State.Stitched(80)!);
+        Assert.Equal(["32,77", "33,77"], visited.Where(v => v.EndsWith(",77", StringComparison.Ordinal)).ToList());
+    }
+
+    [StitchFact]
     public void Block_32_entered_from_block_80_the_switch_pass_counts_a_step()
     {
         // saves-stitch3 H (from saves-stitch2 E: --pos 1,11,6 --cell 4CFD=50 --cell 4CFE=50 --cell 4CFF=0 --cell 4BFB=1

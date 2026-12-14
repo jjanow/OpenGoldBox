@@ -128,7 +128,11 @@ public static class PodExplore
     /// The top of the command loop <c>tpov_0068:0214</c> (PoD): global byte 0x02 ($0003) := 0 before anything else, so a
     /// cancel set by an earlier vector never outlives the next command read.
     /// </summary>
-    public static void CommandRead(EclMemory m) => m.PodGlobals[CancelByte] = 0;
+    public static void CommandRead(EclMemory m)
+    {
+        m.PodGlobals[CancelByte] = 0;
+        m.PodLineDrawn(); // the command routine draws the line before its key read
+    }
 
     /// <summary>
     /// A turn in the 3D command loop (<c>tpov_0068:0214</c>, move keys; PoD): facing := (facing + <paramref name="delta"/>)

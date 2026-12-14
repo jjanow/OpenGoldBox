@@ -49,6 +49,8 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         _loop = null;
         _vm = null;
         _last = null;
+        _stagedScript = -1;
+        _staged.Clear();
     }
 
     /// <summary>Records the party's square now (also called when the automap opens). In a stitched area the square
@@ -98,6 +100,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         int area = AreaKey(loop), rot = turns && pair.Turn is { } t ? loop.Memory.Read(t) & 3 : 0;
         var p = loop.Memory.Position;
         int x = p.X, y = p.Y;
+        Stage(loop, area);
         (bx, by) = Fixed(loop, x, y, bx, by);
         var place = rules.StitchedOffsets?.TryGetValue(loop.Vm.CurrentScript, out var fixedAt) == true
             ? new StitchPlacement(fixedAt.X, fixedAt.Y, 0) // the map's own place: block 81's escorts write a pair a row off (s170)
@@ -128,11 +131,45 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
             foreach (var a in anchors)
                 if (a.X == x && a.Y == y && a.When.All(w => (loop.Memory.Read(w.Cell) & 0xFF) == w.Value))
                 {
+                    var was = fix;
                     fix = (script, Signed(a.Bx - bx), Signed(a.By - by));
+                    Anchored(script, fix.Dx - was.Dx, fix.Dy - was.Dy);
                     break;
                 }
         state.PairFix = fix;
         return (StitchPlacement.Wrap(bx + fix.Dx), StitchPlacement.Wrap(by + fix.Dy));
+    }
+
+    // A stay in a script with anchor squares that has not stood on one yet (a DOS save made after a slip carries no
+    // correction, s191): each of its areas as the stay found it, so the first anchor can move what was drawn since.
+    private int _stagedScript = -1;
+    private bool _anchored;
+    private readonly Dictionary<int, AutomapStitchedRecord> _staged = [];
+
+    private void Stage(AreaLoop loop, int area)
+    {
+        int script = loop.Vm.CurrentScript;
+        if (_stagedScript != script)
+        {
+            _stagedScript = script;
+            _staged.Clear();
+            // A correction kept from an engine save (its automap section's pairFix) is known already.
+            _anchored = state.PairFix.Script == script;
+        }
+        if (!_anchored && loop.Vm.Profile.AreaLoop.StitchedAnchors?.ContainsKey(script) == true && !_staged.ContainsKey(area))
+            _staged[area] = state.CopyStitched(area);
+    }
+
+    /// <summary>The first anchor square of a stay: what was drawn before it moves by the change it makes.</summary>
+    private void Anchored(int script, int dx, int dy)
+    {
+        if (_anchored || _stagedScript != script)
+            return;
+        _anchored = true;
+        if (dx != 0 || dy != 0)
+            foreach (var (area, before) in _staged)
+                state.ShiftSince(area, before, dx, dy);
+        _staged.Clear();
     }
 
     /// <summary>A big-map difference as the shorter way round (−50 to 49).</summary>

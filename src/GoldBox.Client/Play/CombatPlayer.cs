@@ -1411,8 +1411,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 break;
             case EffectEvent.StatusDone:
                 // 0xED2E–0xED49: CreatureDowned when still out of play (its picture and pause), then PauseOnly whatever
-                // happened, then START 0x17E3 (rows 10–21 cleared).
-                if (c[FightRules.InPlay] == 0)
+                // happened, then START 0x17E3 (rows 10–21 cleared). PoD's tpov_00e2:0000 (read s191 from its bytes,
+                // :002a–:00b7) has no CreatureDowned: the line (tpov_00ec:1b08, pause flag 0), the status, the map
+                // removal, one delay root:047f:0d1a and the clear :1bef. DOSBox-X s190: an ogre's death line ~0.2 s.
+                if (c[FightRules.InPlay] == 0 && !fight.Pod)
                     Downed(c);
                 Pause(MessageMs);
                 ClearMessageWindow();

@@ -48,6 +48,21 @@ public sealed partial class EclMemory
     public byte PodMoved { get; set; }
 
     /// <summary>
+    /// The square and facing on PoD's position line (<c>tpov_00ec:301c</c>) while a script's writes to them ($0011, $0034,
+    /// $0035, CALL 2) are not drawn yet; null when the line shows the live position. The program draws the line only at
+    /// fixed points (callers of <c>:301c</c>: LOADFILES, CALL 1's redraw, the command routine <c>tpov_0068:0214</c>, the
+    /// camp, the start menu, the redraw <c>tpov_00ec:2ed1</c> that ends COMBAT); PICTURE, PRINTCLR, SETUPMON and WAITKEY
+    /// do not. DOSBox-X s190: block 75's 8B53 sets facing W before Xoham's page; the line keeps "8,8 S" as COMBAT drew it.
+    /// </summary>
+    public (byte X, byte Y, byte Facing)? PodLineHeld { get; private set; }
+
+    /// <summary>A position write the line does not show yet: the line as drawn is kept (<see cref="PodLineHeld"/>).</summary>
+    public void PodLineHold() => PodLineHeld ??= (Position.X, Position.Y, Position.Facing);
+
+    /// <summary>The program drew the position line (<c>tpov_00ec:301c</c>): it shows the live position again.</summary>
+    public void PodLineDrawn() => PodLineHeld = null;
+
+    /// <summary>
     /// A program routine the PoD memory calls (the oracle's names, tools/scripts/pod_vm_memory_oracle.py): "redraw"
     /// (<c>tpov_010e:0000</c>), "tpov_017e:004b" (v, 2) (the picture-set load), "root:3acd" / "root:3b54" (palette),
     /// "tpov_00ec:2ed1", and "effect_test" (member index, 5) for the $0010 walk.
@@ -197,6 +212,7 @@ public sealed partial class EclMemory
             {
                 // Reduced mod 4 by repeated − 4; facing 0/2/4/6; the cell gets the reduced value too.
                 value = (ushort)(value % 4);
+                PodLineHold();
                 Position.Facing = (byte)(value * 2);
                 PodMoved = 1;
                 break;
@@ -223,10 +239,12 @@ public sealed partial class EclMemory
                 }
                 break;
             case 0x0034:
+                PodLineHold();
                 Position.X = (byte)value;
                 PodMoved = 1;
                 break;
             case 0x0035:
+                PodLineHold();
                 Position.Y = (byte)value;
                 PodMoved = 1;
                 break;

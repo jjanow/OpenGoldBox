@@ -360,9 +360,11 @@ without it. Then the Client's own EXPORT PNG (`AutomapSession.ExportStitched`) w
   squares. The s189 set is in `reverse-engineering/automap-exports/s189/` with a README.
 - **Checked:** every SotSB area with a model stands on exactly the squares `sotsb_stitch_check.py cover --dump` finds
   (block 80 819 from both entries, 82 416, mine levels 1–10 489–503, the temple 26), except level 8's five squares past
-  10,2 E at 34,31, where every try in the walk took the party to level 9's teleport square; Curse's block 21 (187, 181), block 69
+  10,2 E at 34,31: the step lands on block 50's teleporter (`L8E0D`, ENTER → NEWECL 51; LEAVE → `L975F`, a run-away
+  line, puts the old square and pair back), and block 51 never returns to 50, so no party stands there (s191); Curse's block 21 (187, 181), block 69
   part 2 (115) match the offline walks' counts, block 53 part 2 level 1 (112) square for square, level 2 has 177 of the model's 181 (the four
-  past 11,10 W, which leaves the caves for script 80). Big squares stood on from two small squares are exactly the
+  past 11,10 W: that face is block 53's way out, `L83E2` with `$4C07` = 0, a leave question: Yes → script 80,
+  No → the step cancelled, `$7EC9` = 255; block 80's returns land at x = 2; out of reach in play, s191). Big squares stood on from two small squares are exactly the
   model's doubles (block 80's 8, some of 82's 20, Curse's folds). Blocks 32 (1352 squares from entries 0, 5, 6
   and 13, entry 0 alone 1088; 1375 since s190 with the real arrivals from block 80 and the mines) and 81 (246 of map 81's 256) have no model. Every map looks like one coherent place; block 80 and 82 wrap at 0 / 99.
 - **Gates opened by cell** (story flags a walk cannot set): `$4C85` = 1 (the ring of Tyr: the lizard men's barricade
@@ -405,7 +407,10 @@ square is known (with cells that must hold): block 80's 6,3 (`$4C05` = `$4C6B` =
 `$4C4B`, `$4CFF` = 0) room 4's 5,1 at 83,9, room 8's 0,2 at 30,47, room 10's 1,2 at 38,56, room 8's 4,13 at 45,38
 and 3,14 at 44,39 (the tables' pairs and entry 0's network). Standing on one sets the correction to the anchor less
 the pair; it is added to the pair until the script changes, and saved in the automap section (`pairFix`) so a Load
-keeps it. A DOS save made after a slip starts uncorrected until the party stands on an anchor `[?]`.
+keeps it (seen live s191: an engine save after the remorhaz, loaded again, keeps 33,77 and 32,77). A DOS save carries
+no correction: until the stay's first anchor the tracker keeps a copy of each area as the stay found it
+(`AutomapTracker.Stage`), and the first anchor moves what was drawn since by the correction it sets
+(`AutomapState.ShiftSince`; s191, `SotsbStitchedWalkTests.A_DOS_save_made_after_the_remorhaz_slip...`).
 `SotsbStitchedWalkTests` replays the four walks (the host's pair is the program's, the automap's party on the
 corrected square); block 80's cover walk goes through the push-back (819, the same PNG); block 32's takes the real
 arrivals (1375, `area-32.png` remade). The mine arrival records only 4,13 and 3,14 (no square where the party

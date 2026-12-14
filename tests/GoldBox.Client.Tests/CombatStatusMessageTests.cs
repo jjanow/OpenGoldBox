@@ -125,6 +125,26 @@ public class CombatStatusMessageTests
         Assert.True(r.MessageAreaClear);
     }
 
+    [PorFact]
+    public void PoDs_status_end_has_no_downed_picture_one_pause_only()
+    {
+        // PoD tpov_00e2:0000 (read s191): the line, the status, the map removal, one delay root:047f:0d1a and the clear;
+        // no CreatureDowned. DOSBox-X s190: an ogre's death line ~0.2 s; the Client had held it ~1.2 s.
+        var dir = Dir()!;
+        var r = new Rig(dir);
+        var old = r.View.Fight!;
+        r.View.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry()) { Pod = true };
+        Assert.NotSame(old, r.View.Fight);
+        var ogre = Creature("Ogre", 1);
+        r.Chooser.EffectMessage(ogre, EffectEvent.FallsDead);
+        ogre[FightRules.InPlay] = 0;
+        r.Chooser.EffectMessage(ogre, EffectEvent.StatusDone);
+        Assert.Equal([225], r.Pauses.Select(p => p.Ms));
+        Assert.Null(r.Pauses[0].Marker);
+        Assert.True(r.MessageAreaClear);
+    }
+
     [PorTheory]
     [InlineData(EffectEvent.PoisonDeath, CombatMsg.StatusPoisonDeath)]
     [InlineData(EffectEvent.Collapses, CombatMsg.StatusCollapses)]

@@ -93,8 +93,15 @@ public sealed class PodAreaLoop(EclVm vm)
         var r = loaded ? Vm.RunLoadedGame() : Vm.RunAreaEntry();
         Runs.Add(r);
         _innerRead = false;
-        Redraw?.Invoke();
+        Drawn();
         return r;
+    }
+
+    /// <summary>The host's redraw; each of the loop's redraws draws the position line (<c>tpov_00ec:301c</c>).</summary>
+    private void Drawn()
+    {
+        Memory.PodLineDrawn();
+        Redraw?.Invoke();
     }
 
     private void Read()
@@ -124,14 +131,14 @@ public sealed class PodAreaLoop(EclVm vm)
                     return false;
                 PodExplore.CommandRead(m);
                 PodExplore.Turn(m, Map, script, command == PodCommand.TurnLeft ? 6 : command == PodCommand.TurnRight ? 2 : 4);
-                Redraw?.Invoke();
+                Drawn();
                 return false;
             case PodCommand.Search:
                 if (!InView3D)
                     return false;
                 PodExplore.CommandRead(m);
                 m.PodGlobals[PodExplore.SearchByte] ^= 1; // word 5 (tpov_0068:0214)
-                Redraw?.Invoke();
+                Drawn();
                 return false;
             case PodCommand.Area:
                 // Word 1 (tpov_0068:0214, PoD): with $001A ≠ 0 (unless ParamStr(3) is the developer word DS:C5A6, set by
@@ -146,7 +153,7 @@ public sealed class PodAreaLoop(EclVm vm)
                     return false;
                 }
                 m.PodA9F2 = (byte)(m.PodA9F2 == 0 ? 1 : 0);
-                Redraw?.Invoke();
+                Drawn();
                 return false;
         }
         Runs.Clear();
@@ -156,7 +163,7 @@ public sealed class PodAreaLoop(EclVm vm)
             // Word 6 (tpov_0068:0214, PoD): byte 0x18 |= 2, the redraw, ten minutes (tpov_00b2:02e7(2, 1)), DS:880A :=
             // vector 1, the loop returns.
             m.PodGlobals[PodExplore.SearchByte] |= 2;
-            Redraw?.Invoke();
+            Drawn();
             PodExplore.AdvanceClock(m, 2, 1, null, EffectExpired);
         }
         // tpov_0040:2a30 step 8: while byte 0x18 ≥ 2 or the command is camp (and not leaving).
@@ -164,7 +171,7 @@ public sealed class PodAreaLoop(EclVm vm)
         {
             var camp = Vm.RunCampCommand(); // vector 2, the camp menu (IEclHost.ProgramCamp), vector 3 when interrupted
             Runs.Add(camp.Last);
-            Redraw?.Invoke();
+            Drawn();
             _innerRead = true;
             return true;
         }
@@ -172,7 +179,7 @@ public sealed class PodAreaLoop(EclVm vm)
         {
             byte keep = (byte)(m.PodGlobals[PodExplore.SearchByte] & 1); // DS:C581
             m.PodGlobals[PodExplore.SearchByte] = 1;
-            Redraw?.Invoke();
+            Drawn();
             var r = Vm.RunVector(1);
             Runs.Add(r);
             if (Vm.ScriptChanged)
@@ -189,7 +196,7 @@ public sealed class PodAreaLoop(EclVm vm)
         {
             LastStep = PodExplore.Step(mem, Map, Vm.CurrentScript, null, expired: EffectExpired);
             Stepped?.Invoke(LastStep.Value);
-            Redraw?.Invoke();
+            Drawn();
             mem.PodView.PictureShown = false; // PoD tpov_0040:2a30: DS:C584 := 0 after the step's redraw
         });
         Runs.Add(cmd.Last);

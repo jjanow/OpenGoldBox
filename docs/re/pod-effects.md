@@ -113,7 +113,12 @@ the front end joins the pieces. The display calls, read from the program:
   the combat map's (the terrain check `tpov_00e2:0caf` reads the square under the creature through `tpov_0135:0d94`,
   called at the end of a round and on a fight's move), so none is raised outside a fight.
 - `tpov_00ec:296e`(creature): HP 0x1FC = the maximum 0xB2 → the "fully" string CS:294A, else CS:295A; `:1b08`(10, 1).
-- `tpov_00e2:0000`(creature, status, text): `:1b08`(text, 10, 0) before the status steps.
+- `tpov_00e2:0000`(creature, status, text): `:1b08`(text, 10, 0) before the status steps. Read whole s191 from the
+  bytes (Ghidra stops at `:0019`): `:0014` copies the text (0x28), `:002a` `tpov_00ec:1b08`(creature, text, 10, 0);
+  status 6 / 7 / 8 already: return; else +0x1ED := status, +0x1EE := 0, +0x1FC := 0, `:15a0` (the drop list),
+  trigger 0x0D (`:04dd`), `tpov_?:0f14` (off the map) when +0x1EE = 0 and status ≠ 10, one delay `root:047f:0d1a`,
+  the clear `tpov_00ec:1bef`, and with DS:0C88 ≠ 0 `tpov_00ec:07c0` on DS:9CEE. No CreatureDowned (PoR 0xED2E's
+  picture and pause): the Client's `StatusDone` skips it for PoD (a death line up ~0.2 s, as DOSBox-X).
 - `tpov_00e2:2039`: unaffected → CS:202B, `:1b08`(10, 1); else the add, then a non-empty text by `:2601`(1) and `:1bef`.
 
 ## 4. Open

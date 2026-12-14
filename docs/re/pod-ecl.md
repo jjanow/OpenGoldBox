@@ -71,7 +71,7 @@ so its cell gets the **reduced** value (value mod 4; a word write of 7 stores 3,
 
 | VM | Side effect before the store |
 |---|---|
-| $0011 | Value reduced mod 4 by repeated − 4 (unsigned): 0 → DS:A9F5 = 0, 1 → 2, 2 → 4, 3 → 6; DS:C589 := 1 (the "moved" flag CALL 1 tests) |
+| $0011 | Value reduced mod 4 by repeated − 4 (unsigned): 0 → DS:A9F5 = 0, 1 → 2, 2 → 4, 3 → 6; DS:C589 := 1 (the "moved" flag CALL 1 tests); the position line is not redrawn: it keeps the old facing until a caller of `tpov_00ec:301c` runs (LOADFILES from the overland, CALL 1's redraw, the command routine, the camp, the start menu, COMBAT's end redraw `:2ed1`; DOSBox-X s190, block 75's 8B53 before Xoham's page; the Client's `EclMemory.PodLineHeld`, s191). $0034 / $0035 and CALL 2 alike |
 | $001A | If DS:A9F2 ≠ 0 and value ≠ 0: DS:A9F2 := 0 and the view redraw `tpov_010e:0000` |
 | $0022 | If value ≠ global byte 0x21 (its old content): DS:A9F2 := 0, DS:880D := DS:880C, then DS:880C := 3 and DS:A9F8 := 0 (forget the loaded wall set) when value = 0, else DS:880C := 4 |
 | $0034 | DS:A9F3 := low byte; DS:C589 := 1 |
