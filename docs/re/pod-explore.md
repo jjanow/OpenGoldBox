@@ -233,7 +233,7 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
 
 ## 8. Start-up (s176, lane A2)
 
-Code: `src/GoldBox.Core/Game/PodStart.cs`, `PodMainProgram.cs` (with `PodIntro`), `src/GoldBox.Data/Pod/PodFrameCompose.cs`.
+Code: `src/GoldBox.Core/Game/PodStart.cs`, `PodMainProgram.cs` (with `PodIntro`), `src/GoldBox.Data/Pod/PodFrameCompose.cs` (removed s194).
 Oracle: `tools/scripts/pod_startup_oracle.py` → `tests/fixtures-private/pod/program-v1.10/startup.json`
 (`PodStartOracleTests`).
 
@@ -322,7 +322,7 @@ C56E `[?]` / C56F (a picture on), AA08 `[?]`, 880F (an outdoor picture outside m
   (`PodViewFlags.LastRefresh`; `PodGameHost.Call` reads it only then: section 15).
 - **CALL 3** `tpov_0040:1e4a`: frame DS:AA34 of the loaded picture drawn at (3, 3) (`tpov_0111:00a8`(frame, 1, 3, 3),
   the mouse cursor hidden around it), AA34 + 1 and past AA33 back to AA32, the delay factor × 100 ms
-  (`PodViewRedraw.AnimationStep`; the pixels: `PodFrameCompose`). CALL ids other than 1–3 do nothing; PROGRAM ids
+  (`PodViewRedraw.AnimationStep`; the pixels: `PodFrameCompose` (removed s194)). CALL ids other than 1–3 do nothing; PROGRAM ids
   other than 0, 1, 2, 9 do nothing (compare chain at `tpov_0040:1f4a`, s176). PROGRAM 0's tail after the start menu:
   unless DS:AAD5 = 9, with $0022 = 0, $0024 = 1 and DS:C594 = 0, the redraw `tpov_00ec:2ed1` and the marker (section
   10): the host's.

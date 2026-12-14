@@ -2392,7 +2392,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 save = qol.Attach(save);
             var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} to {path}");
-            GameSaved?.Invoke(party);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -2405,8 +2404,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// Curse's save writer (<see cref="GoldBox.Data.Por.PorGame.SaveCotab"/>, <c>tpov_00a1:3f5e</c>) on
     /// <paramref name="g"/>: the original files built as the program writes them, kept as an engine save <c>x.json</c> in
     /// <see cref="SaveFolder"/> (<see cref="GoldBox.Data.Module.Cotab.CotabEngineSave"/>; <c>goldbox-import
-    /// save-export</c> writes the original files from it), then the writer's roster erase (<see cref="CotabSaved"/>,
-    /// under ROSTER DELETES). <paramref name="gameMode"/>: DS:4FD3 of the screen it is written from (the camp's 2).
+    /// save-export</c> writes the original files from it); the writer's roster erase is not followed (user s193).
+    /// <paramref name="gameMode"/>: DS:4FD3 of the screen it is written from (the camp's 2).
     /// </summary>
     public string? SaveCotab(char letter, GoldBox.Data.Por.PorGame g, string kind, byte? gameMode = null)
     {
@@ -2428,7 +2427,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 save = qol.Attach(save);
             var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} ({kind}) to {path}");
-            CotabSaved?.Invoke(files);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -2436,10 +2434,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return "SAVE FAILED: " + e.Message;
         }
     }
-
-    /// <summary>SotSB's writer's roster erase (<see cref="GoldBox.Data.Module.Sotsb.SotsbSaveFiles.ErasedFiles"/>), under
-    /// ROSTER DELETES (the host's).</summary>
-    public Action<GoldBox.Data.Module.Sotsb.SotsbSaveFiles>? SotsbSaved { get; set; }
 
     /// <summary>
     /// SotSB's save writer (<see cref="GoldBox.Data.Por.PorGame.SaveSotsb"/>, <c>tpov_00f8:2fab</c>) on
@@ -2475,7 +2469,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 save = qol.Attach(save);
             var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} ({kind}) to {path}");
-            SotsbSaved?.Invoke(files);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -2506,10 +2499,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     private bool SlotExists(char letter) =>
         SaveFolder is { } f && File.Exists(Path.Combine(f, GoldBox.Data.Module.Por.PorEngineSave.FileName(letter)));
 
-    /// <summary>Called after every Curse save with the files written: the writer's roster erase <c>tpov_00a1:0c90</c>
-    /// per member (<see cref="GoldBox.Data.Module.Cotab.CotabSaveFiles.ErasedFiles"/>), under ROSTER DELETES.</summary>
-    public Action<GoldBox.Data.Module.Cotab.CotabSaveFiles>? CotabSaved { get; set; }
-
     /// <summary>
     /// The party menu's Save before Begin (0x19D9C → 0x1FD3E): the unstarted game as the program saves it
     /// (<see cref="GoldBox.Data.Por.PorGame.UnstartedSave"/>, interface state 0), written as an engine save
@@ -2533,7 +2522,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 save = qol.Attach(save);
             var path = WriteSave(letter, save);
             Log.Add($"saved slot {letter} (party menu) to {path}");
-            GameSaved?.Invoke(party);
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -2541,12 +2529,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return "SAVE FAILED: " + e.Message;
         }
     }
-
-    /// <summary>
-    /// Called with the party after every game Save is written (the camp's, the hall's, the party menu's and Exit's,
-    /// all 0x1FD3E): the roster-delete option's hook (<see cref="GoldBox.Data.Por.PorRoster.RemoveSaved"/>).
-    /// </summary>
-    public Action<EclParty>? GameSaved { get; set; }
 
     /// <summary>The camp menu is up (the position line says CAMPING, DS:49F3 = 2).</summary>
     public bool Camping => Interface == Venue.Camp;

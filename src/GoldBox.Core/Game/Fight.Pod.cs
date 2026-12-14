@@ -92,8 +92,8 @@ public sealed partial class Fight
 
     /// <summary>
     /// PoD <c>tpov_005f:010e</c> after the fight start (<c>tpov_0065:1c1e</c>): for each creature in list order the
-    /// effects of trigger 0x18 (<c>tpov_00e2:04dd</c>). The fight's call of <c>tpov_00a1:4943</c> before the start is the
-    /// host's <c>[?]</c> (not read).
+    /// effects of trigger 0x18 (<c>tpov_00e2:04dd</c>). The call of <c>tpov_00a1:4943</c> before the start is
+    /// <see cref="PodLeadership.Apply"/>, run by <see cref="FightKit.Create"/>.
     /// </summary>
     private void StartRoundsPod()
     {

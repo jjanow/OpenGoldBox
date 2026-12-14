@@ -52,7 +52,7 @@ public sealed partial class EffectHandlers
 
     /// <summary>PoD <c>tpov_00e2:22b0</c>: every cloud of DS:AE5D in order, each used cell (as in
     /// <see cref="PodEndClouds"/>) written with the cloud's type +0x1E.</summary>
-    private static void PodRedrawClouds(CombatMap map)
+    internal static void PodRedrawClouds(CombatMap map)
     {
         foreach (var cl in map.PodClouds)
             for (int i = 1; i <= 9; i++)

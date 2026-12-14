@@ -53,8 +53,8 @@ public sealed partial class PorGame
     /// <item><paramref name="started"/>, then the area loop's entry (<see cref="EclVm.RunLoadedGame"/>: DS:4FDB = 1,
     /// vector 4, a pending switch, the first command read).</item>
     /// </list>
-    /// The roster files the loader erases are in <see cref="CotabLoad"/>: the caller erases them only when the ROSTER
-    /// DELETES option is on (decided s61; <see cref="CotabRosterFiles.Erase"/>). Load's clock words are the saved $4B00
+    /// The roster files the loader erases are in <see cref="CotabLoad"/>; none is erased (the roster keeps every
+    /// character, user s193). Load's clock words are the saved $4B00
     /// cells as they are ((b): their order is not read for Curse, and nothing reads them, so no play depends on it).
     /// </summary>
     /// <exception cref="FormatException">The save is not a Curse save (another game's engine save, another size).</exception>
@@ -276,9 +276,9 @@ public sealed record CotabStartState(byte Facing = 0, byte Pictures = 1, byte An
 }
 
 /// <summary>
-/// The roster erase of Curse's Load (<c>tpov_00a1:0c90</c>, <see cref="CotabLoadResult.ErasedFiles"/>): an option, off
-/// by default (decided s61, ROSTER DELETES), and then only in the engine's roster folder, never the game's or a
-/// module's.
+/// Curse's roster folder: Add's list, a character's files, the roster writer. The program's roster erase
+/// (<c>tpov_00a1:0c90</c>, <see cref="CotabLoadResult.ErasedFiles"/>) is not followed: the roster keeps every
+/// character (ROSTER DELETES removed, user s193).
 /// </summary>
 public static class CotabRosterFiles
 {
@@ -326,35 +326,5 @@ public static class CotabRosterFiles
                 File.Delete(f);
         foreach (var (name, bytes) in CotabSaveGame.RosterFiles(c))
             File.WriteAllBytes(Path.Combine(rosterFolder, s + Path.GetExtension(name)), bytes);
-    }
-
-    /// <summary>
-    /// SotSB's roster erase of a game load or save (the writer's and loader's <c>tpov_00f8:0c33</c>) behind the Client's
-    /// ROSTER DELETES (<paramref name="rosterDeletes"/>, off = none): under the Amiga keys (<paramref name="amigaKeys"/>)
-    /// nothing goes, as the Amiga program's load and save delete no roster file (its one delete is Drop's, h0:26856,
-    /// read s170). Returns the files removed.
-    /// </summary>
-    public static int SotsbLoadSaveErase(bool rosterDeletes, bool amigaKeys, string rosterFolder, IEnumerable<string> names) =>
-        rosterDeletes && !amigaKeys ? Erase(rosterFolder, names) : 0;
-
-    /// <summary>Erases each named file (<c>stem.GUY / .SWG / .FX</c>) found directly in <paramref name="rosterFolder"/>
-    /// (any case), each only when present, as the program does. Returns the files removed.</summary>
-    public static int Erase(string rosterFolder, IEnumerable<string> names)
-    {
-        if (!Directory.Exists(rosterFolder))
-            return 0;
-        var present = Directory.EnumerateFiles(rosterFolder)
-            .GroupBy(f => Path.GetFileName(f).ToUpperInvariant())
-            .ToDictionary(g => g.Key, g => g.First());
-        int n = 0;
-        foreach (var name in names)
-        {
-            // A name is a stem plus extension (the stem has no separators: root:61ea drops them); anything else is skipped.
-            if (Path.GetFileName(name) != name || !present.TryGetValue(name.ToUpperInvariant(), out var path))
-                continue;
-            File.Delete(path);
-            n++;
-        }
-        return n;
     }
 }

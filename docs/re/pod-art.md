@@ -111,7 +111,7 @@ The colours 0–15 map to themselves (`CURSOR`'s remap is `01 23 … EF`). The m
 
 - **Checked (s176, lane B2):** PoD has an EGA mode (POOL4.CFG's graphics letter `E`, DS:8834 = 0); in DOSBox-X
   (`MACHINE=ega`) slot A's welcome picture PIC 148 is its composed base frame through DS:D81E, 0 of 7,744 pixels
-  different (`PodEgaTable`, `PodEgaTests`, frame `ega_welcome`). The text window and the menu row are the same cells
+  different (`PodEgaTable` (removed s194), `PodEgaTests`, frame `ega_welcome`). The text window and the menu row are the same cells
   as in VGA (the glyph routine's EGA branch root `5827` takes EGA colours). The window frame (layout `root:153b`,
   BORDERS 0) through its remap equals DOSBox-X's EGA frame cells, every pixel. Before any load DS:D81E holds 0..15
   for 0..15 (CURSOR) and 0 elsewhere (BSS) `[?]`. Tandy mode (1) was not run.

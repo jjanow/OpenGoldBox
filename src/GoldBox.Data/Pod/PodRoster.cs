@@ -26,19 +26,6 @@ public interface IPodRoster
     void Erase(string name);
 }
 
-/// <summary>The roster erase <c>tpov_006e:09f2</c> run per member by the save writer (after the member's files,
-/// docs/re/pod-ecl.md) and the loaders (Pools and Secret, after the joins).</summary>
-public static class PodRosterErase
-{
-    public static void Members(IPodRoster roster, EclParty? party)
-    {
-        if (party is null)
-            return;
-        foreach (var c in party.Members)
-            roster.Erase(c.Name);
-    }
-}
-
 /// <summary>The roster in folders: PoD's characters in <paramref name="podDir"/>, SotSB's in <paramref name="sotsbDir"/> (none: empty).
 /// The roster keeps every character: the program's erase <c>tpov_006e:09f2</c> (Drop, the save writer, the loads) removes
 /// nothing (ROSTER DELETES removed, user s193).</summary>

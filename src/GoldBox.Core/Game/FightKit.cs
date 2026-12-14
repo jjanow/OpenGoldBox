@@ -176,6 +176,8 @@ public sealed partial class FightKit
         WireClock(fight, effects, time ?? new CampState());
         if (Pod)
             WirePodClock(fight, effects, time ?? new CampState());
+        if (Pod) // PoD tpov_005f:010e: tpov_00a1:4943 (who is under the AI, a paladin's command of NPCs) before the start
+            PodLeadership.Apply(fight.List, c => FightSpells.PodClassLevel(c, PodLeadership.PaladinClass), random);
         FightPlacement.Start(fight, map, area, deferStartEffects);
         return fight;
     }

@@ -453,32 +453,4 @@ public sealed class CotabGameHostTests
         Assert.Equal(4, g.Memory.GameMode);
         Assert.Equal(9, g.Memory.PreviousGameMode);
     }
-
-    [Fact]
-    public void The_roster_erase_touches_only_the_named_files_in_the_folder()
-    {
-        var tmp = new TempFolder();
-        foreach (var f in new[] { "ALIAS.GUY", "alias.swg", "OTHER.GUY", "ALIAS.TXT" })
-            File.WriteAllBytes(Path.Combine(tmp.Path, f), [1]);
-        Assert.Equal(2, CotabRosterFiles.Erase(tmp.Path, ["ALIAS.GUY", "ALIAS.SWG", "ALIAS.FX", "../OTHER.GUY"]));
-        Assert.Equal(["ALIAS.TXT", "OTHER.GUY"], Directory.EnumerateFiles(tmp.Path).Select(Path.GetFileName).Order());
-        Assert.Equal(0, CotabRosterFiles.Erase(Path.Combine(tmp.Path, "none"), ["ALIAS.GUY"]));
-    }
-
-    [Fact]
-    public void Sotsbs_load_and_save_erase_nothing_under_the_amiga_keys_or_with_roster_deletes_off()
-    {
-        // The Client's SotSB load / save roster erase (Program.cs): DOS's tpov_00f8:0c33 behind ROSTER DELETES; the
-        // Amiga program's load and save delete no roster file (read s170), so under the Amiga keys nothing goes.
-        var tmp = new TempFolder();
-        string[] names = ["ALIAS.GUY", "ALIAS.SWG", "ALIAS.FX"];
-        foreach (var f in names)
-            File.WriteAllBytes(Path.Combine(tmp.Path, f), [1]);
-        Assert.Equal(0, CotabRosterFiles.SotsbLoadSaveErase(rosterDeletes: true, amigaKeys: true, tmp.Path, names));
-        Assert.Equal(0, CotabRosterFiles.SotsbLoadSaveErase(rosterDeletes: false, amigaKeys: false, tmp.Path, names));
-        Assert.Equal(3, Directory.EnumerateFiles(tmp.Path).Count());
-        Assert.Equal(3, CotabRosterFiles.SotsbLoadSaveErase(rosterDeletes: true, amigaKeys: false, tmp.Path, names));
-        Assert.Empty(Directory.EnumerateFiles(tmp.Path));
-    }
 }
-

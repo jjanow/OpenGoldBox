@@ -12,8 +12,8 @@ namespace GoldBox.Core.Tests;
 /// holds the files before and after each run. SaveChar 0x1E684 (with LoadCharlist 0x1DFF6 / SaveCharlist 0x1E19E
 /// inside), LoadChar 0x1EAD2, the game save 0x1FD3E and the game load 0x1F5E8 are compared with GoldBox.Data's
 /// <see cref="PorRoster"/>, <see cref="PorSaveGame"/> and <see cref="PorParty"/>: the list file, the bytes written
-/// (far pointers in the records left out: live memory in the program), the records loaded, and the roster deletes
-/// (the s61 option on: <see cref="PorRoster.RemoveSaved"/> / <see cref="PorRoster.RemoveLoaded"/>).
+/// (far pointers in the records left out: live memory in the program) and the records loaded. The programs' roster
+/// deletes are not followed (the roster keeps every character, user s193).
 /// </summary>
 public class SaveProgramTests
 {
@@ -84,9 +84,6 @@ public class SaveProgramTests
             if (which(name))
                 File.WriteAllBytes(Path.Combine(folder, name), data);
     }
-
-    private static HashSet<string> Present(string folder) =>
-        [.. Directory.EnumerateFiles(folder).Select(f => Path.GetFileName(f).ToUpperInvariant())];
 
     [OracleFact]
     public void SaveChar_0x1E684_writes_the_list_and_the_character_as_the_engine_s_roster()
@@ -218,7 +215,7 @@ public class SaveProgramTests
     [OracleFact]
     public void The_game_save_0x1FD3E_writes_the_engine_s_bytes()
     {
-        int n = 0, deletes = 0;
+        int n = 0;
         var fails = new List<string>();
         foreach (var k in Cases("gameSave"))
         {
@@ -266,24 +263,8 @@ public class SaveProgramTests
             {
                 dir.Delete(true);
             }
-            // the roster deletes (the s61 option on): the program erases each member's .CHA / .ITM / .SPC present
-            var rosterDir = Directory.CreateTempSubdirectory("goldbox-roster-");
-            try
-            {
-                var before = Files(k.GetProperty("before"));
-                Seed(rosterDir.FullName, before, f => !f.StartsWith("CHRDAT", StringComparison.Ordinal));
-                deletes += new PorRoster(rosterDir.FullName).RemoveSaved(party.Members);
-                var left = Present(rosterDir.FullName);
-                var progLeft = after.Keys.Where(f => !f.StartsWith("CHRDAT", StringComparison.Ordinal) && !f.StartsWith("SAVGAM", StringComparison.Ordinal)).ToHashSet();
-                if (!left.SetEquals(progLeft))
-                    fails.Add($"case {n} roster: program left {string.Join(",", progLeft.Order())}, engine {string.Join(",", left.Order())}");
-            }
-            finally
-            {
-                rosterDir.Delete(true);
-            }
         }
-        Assert.True(n >= 100 && deletes > 100, $"{n} cases, {deletes} roster files removed");
+        Assert.True(n >= 100, $"{n} cases");
         Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(8)));
     }
 
@@ -336,20 +317,6 @@ public class SaveProgramTests
                 }
                 if ((k.GetProperty("current").ValueKind == JsonValueKind.Null ? -1 : k.GetProperty("current").GetInt32()) != party.CurrentIndex)
                     fails.Add($"case {n}: current {k.GetProperty("current")}, engine {party.CurrentIndex}");
-                // the load's roster deletes (option on): only for a member whose .CHA exists
-                var rdir = Directory.CreateTempSubdirectory("goldbox-roster-");
-                try
-                {
-                    Seed(rdir.FullName, store, f => !f.StartsWith("CHRDAT", StringComparison.Ordinal) && !f.StartsWith("SAVGAM", StringComparison.Ordinal));
-                    new PorRoster(rdir.FullName).RemoveLoaded(party.Members);
-                    var progLeft = Files(k.GetProperty("after")).Keys.Where(f => !f.StartsWith("CHRDAT", StringComparison.Ordinal) && !f.StartsWith("SAVGAM", StringComparison.Ordinal)).ToHashSet();
-                    if (!Present(rdir.FullName).SetEquals(progLeft))
-                        fails.Add($"case {n} roster: program left {string.Join(",", progLeft.Order())}, engine {string.Join(",", Present(rdir.FullName).Order())}");
-                }
-                finally
-                {
-                    rdir.Delete(true);
-                }
             }
             finally
             {

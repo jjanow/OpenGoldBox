@@ -80,7 +80,7 @@ combat records, morale, in-play, hit-point percentage, RandSeed, recalculations,
 
 ## 3. The fight loop (`tpov_005f`)
 
-- `tpov_005f:010e`: game mode DS:880C = 5, `tpov_00a1:4943` `[?]`, the start, trigger 0x18 for each creature, then
+- `tpov_005f:010e`: game mode DS:880C = 5, `tpov_00a1:4943` (section 6 of pod-combat-ai.md, `PodLeadership`, run by `FightKit.Create`), the start, trigger 0x18 for each creature, then
   rounds while no side is empty: the team count, the round start `tpov_00a1:0000` per creature, the global byte 0x2D
   ($002E) = 0, the turn order `:0707`, the turns, the end of round `:0fdc`; at the end the ageing `:03e1` when DS:9CFE
   is set and the clean-up `:0000`.

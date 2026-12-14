@@ -229,15 +229,15 @@
  ],
  "tpov_0079:0024": [
   "W",
-  "the ITEM0.DAX template copy (records 1..254, 17 bytes, into DS:9CFF) as PodGameDirectory reads them; Ghidra has no function there (bytes undefined), not byte-read; PodStartUpTests traces the call"
+  "the ITEM0.DAX template copy (records 1..254, 17 bytes, into DS:9CFF) as PodGameDirectory reads them; Ghidra has no function there (bytes undefined), not byte-read; PodStartUpTests (removed s194) traces the call"
  ],
  "tpov_0079:0121": [
   "N",
-  "ZOUNDS.DAX load at start-up: the importer (PodSound) and the Client sound load it (rule b); PodStartUp traces the call"
+  "ZOUNDS.DAX load at start-up: the importer (PodSound) and the Client sound load it (rule b); PodStartUp (removed s194) traces the call"
  ],
  "tpov_0079:01d1": [
   "W",
-  "PodStart.Apply StartUp / PodStartUp; PodStartOracleTests, PodStartUpTests (startup oracles)"
+  "PodStart.Apply StartUp / PodStartUp (removed s194); PodStartOracleTests, PodStartUpTests (startup oracles)"
  ],
  "tpov_0079:08a7": [
   "W",

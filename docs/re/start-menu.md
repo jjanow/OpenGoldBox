@@ -610,8 +610,8 @@ past them). `charlist.txt` is not touched by either. So in the original a charac
 until Remove (0x1E684 with the name) writes it back (no copies); the party menu's Save and Exit (Exit saves until
 DS:557D) are this same game Save, so they erase the files again. Two names with the same DosStem share one file, so a
 Save erases the other character's roster file too. **Engine: the roster keeps every character** (user s193; s61–s192 this was the ROSTER DELETES option, off by
-default, removed s193): nothing is deleted, a saved member can be Added again (a copy). `PorRoster.RemoveSaved` /
-`RemoveLoaded` still model the program's rules and keep their tests; the Client no longer calls them.
+default, removed s193): nothing is deleted, a saved member can be Added again (a copy). The models of
+the program's rules (`PorRoster.RemoveSaved` / `RemoveLoaded`, s61) and their tests were removed s194.
 
 **Save directory check (0x1E294).** The roster and save routines (0x1E00A, 0x1E1A6, 0x1E7D3, 0x1F5F0,
 0x1F9CD, 0x1FDA7) call it before their files: MkDir (START 0xC756, INT 21h AH = 39h) on the save path DS:537A minus

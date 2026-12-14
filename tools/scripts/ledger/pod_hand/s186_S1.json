@@ -5,19 +5,19 @@
  ],
  "root:1160": [
   "W",
-  "PodFrameCompose (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
+  "PodFrameCompose (removed s194) (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
  ],
  "root:11ce": [
   "W",
-  "PodFrameCompose (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
+  "PodFrameCompose (removed s194) (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
  ],
  "root:1237": [
   "W",
-  "PodFrameCompose (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
+  "PodFrameCompose (removed s194) (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
  ],
  "root:125f": [
   "W",
-  "PodFrameCompose (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
+  "PodFrameCompose (removed s194) (unpack, XOR, frame step); PodStartOracleTests frame (pod_startup_oracle)"
  ],
  "root:1420": [
   "W",
@@ -49,11 +49,11 @@
  ],
  "root:15e7": [
   "W",
-  "PodScreenLines.WindowCleared / UpperWindowCleared; PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines.WindowCleared (removed s194) / UpperWindowCleared; PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:160f": [
   "W",
-  "PodScreenLines.WindowCleared / UpperWindowCleared; PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines.WindowCleared (removed s194) / UpperWindowCleared; PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:1637": [
   "W",
@@ -69,7 +69,7 @@
  ],
  "root:202f": [
   "W",
-  "picture block unpack (VGA copies bytes, EGA builds mask): importer decode, PodEgaTable; PodPictureTests, PodEgaTests"
+  "picture block unpack (VGA copies bytes, EGA builds mask): importer decode, PodEgaTable (removed s194); PodPictureTests, PodEgaTests"
  ],
  "root:23f4": [
   "W",
@@ -97,7 +97,7 @@
  ],
  "root:35d4": [
   "W",
-  "picture record alloc: PodCombatIcons scratch / PodStartUp calls; PodCombatIconTests, pod_flight_picture_oracle"
+  "picture record alloc: PodCombatIcons scratch / PodStartUp (removed s194) calls; PodCombatIconTests, pod_flight_picture_oracle"
  ],
  "root:36b3": [
   "W",
@@ -157,11 +157,11 @@
  ],
  "root:4afb": [
   "W",
-  "PodInput.Blank; pod_modify_field_oracle, PodInputTests"
+  "PodInput.Blank (removed s194); pod_modify_field_oracle, PodInputTests"
  ],
  "root:4b44": [
   "W",
-  "PodScreen string draw; PodScreenLinesTests, PodTextTests (oracles)"
+  "PodScreen string draw; PodScreenLinesTests (removed s194), PodTextTests (oracles)"
  ],
  "root:4bd3": [
   "W",
@@ -177,15 +177,15 @@
  ],
  "root:4f01": [
   "W",
-  "PodLineInput; PodInputTests 300 scripts + DOSBox-X name prompt"
+  "PodLineInput (removed s194); PodInputTests 300 scripts + DOSBox-X name prompt"
  ],
  "root:51fa": [
   "W",
-  "PodNumberInput; PodInputTests (pod_input_oracle)"
+  "PodNumberInput (removed s194); PodInputTests (pod_input_oracle)"
  ],
  "root:531e": [
   "W",
-  "PodKeyPrompt; PodInputTests (pod_input_oracle)"
+  "PodKeyPrompt (removed s194); PodInputTests (pod_input_oracle)"
  ],
  "root:539d": [
   "W",
@@ -201,31 +201,31 @@
  ],
  "root:5524": [
   "W",
-  "PodInput box blank; PodInputTests A000 SHA-256 on 100 boxes"
+  "PodInput (removed s194) box blank; PodInputTests A000 SHA-256 on 100 boxes"
  ],
  "root:56f7": [
   "W",
-  "PodScreenLines (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines (removed s194) (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:5715": [
   "W",
-  "PodScreenLines (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines (removed s194) (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:5754": [
   "W",
-  "PodScreenLines (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines (removed s194) (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:578d": [
   "W",
-  "PodScreenLines (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines (removed s194) (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:57a2": [
   "W",
-  "PodInput Str of a byte; PodInputTests all 256 bytes"
+  "PodInput (removed s194) Str of a byte; PodInputTests all 256 bytes"
  ],
  "root:57e0": [
   "W",
-  "PodScreenLines (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
+  "PodScreenLines (removed s194) (BoxBlank, BottomCleared, PressKey, Loading, pad); PodScreenLinesTests (pod_root_lines_oracle)"
  ],
  "root:5822": [
   "N",
@@ -313,7 +313,7 @@
  ],
  "root:6887": [
   "W",
-  "PodInput key read + Ctrl-S PodSoundUnit.ToggleSound (Program.cs); PodInputTests, PodSoundTests"
+  "PodInput (removed s194) key read + Ctrl-S PodSoundUnit.ToggleSound (Program.cs); PodInputTests, PodSoundTests"
  ],
  "root:6977": [
   "N",
@@ -321,7 +321,7 @@
  ],
  "root:6a11": [
   "N",
-  "BIOS key buffer flush: platform (called as a host step in PodScreenLines / PodAiCalls)"
+  "BIOS key buffer flush: platform (called as a host step in PodScreenLines (removed s194) / PodAiCalls)"
  ],
  "root:6a2e": [
   "N",
@@ -477,7 +477,7 @@
  ],
  "tpov_0040:0903": [
   "W",
-  "INPUTNUM (digits operand fetched, typed write); PodInputTests for the input (EclVm.ExecutePod (EclVm.Pod.cs))"
+  "INPUTNUM (digits operand fetched, typed write); PodInputTests (removed s194) for the input (EclVm.ExecutePod (EclVm.Pod.cs))"
  ],
  "tpov_0040:0963": [
   "W",

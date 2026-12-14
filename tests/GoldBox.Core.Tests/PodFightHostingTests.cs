@@ -45,6 +45,7 @@ public class PodFightHostingTests
         byte? ahead = null;
         var lines = new List<string>();
         var basilisks = new List<(int Status, int InPlay, int Size, (int, int) At)>();
+        var auto = new List<(int Side, bool Npc, int Auto)>();
         PodHostScreens.RunFight = f =>
         {
             if (seen is not null)
@@ -54,6 +55,8 @@ public class PodFightHostingTests
             var map = Assert.IsType<CombatMap>(f.Geometry);
             foreach (var c in g.Memory.Party!.Members)
                 lines.Add($"{c.Name} hp {c[CreatureField.Hp]} hostile {c[CreatureField.Hostile]} at {map.Position(c)}");
+            foreach (var c in f.List)
+                auto.Add((c.Record[PodLeadership.Side], c.Record[PodLeadership.Npc] > 0x7F, c.Record[PodLeadership.Autocombat]));
             foreach (var c in f.List.Where(c => c.Name.StartsWith("GREAT BASILISK", StringComparison.Ordinal)))
                 basilisks.Add((c.Record[PodFightSetUp.Status], c[FightRules.InPlay], map.SlotSize(map.Slot(c)), map.Position(c)));
         };
@@ -85,6 +88,11 @@ public class PodFightHostingTests
         Assert.Equal("(37, 19) x4, (22, 6) x3, (30, 9) x3",
             string.Join(", ", basilisks.GroupBy(b => b.At).Select(k => $"{k.Key} x{k.Count()}")));
         Assert.Equal(29, lines.Count(l => l.Contains("hostile 1")));
+        // PoD tpov_00a1:4943 before the start (PodLeadership, wired in FightKit.Create): the party's own characters are
+        // the player's (+0x1F0 = 0), every creature of the other side is under the AI
+        Assert.NotEmpty(auto);
+        Assert.All(auto.Where(a => a.Side == 0 && !a.Npc), a => Assert.Equal(0, a.Auto));
+        Assert.All(auto.Where(a => a.Side != 0), a => Assert.Equal(1, a.Auto));
         Assert.DoesNotContain(lines, l => l.EndsWith("at (-1, -1)", StringComparison.Ordinal) || l.EndsWith("at (255, 255)", StringComparison.Ordinal));
     }
 

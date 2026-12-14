@@ -11,8 +11,8 @@ namespace GoldBox.Core.Tests;
 /// PoD's start values, view redraw and overland marker against the program under unicorn
 /// (tools/scripts/pod_startup_oracle.py → tests/fixtures-private/pod/program-v1.10/startup.json, 1,201 cases): the
 /// start-up tpov_0079:01d1 and the reset tpov_0079:08a7 (<see cref="PodStart"/>), the view redraw tpov_010e:0000
-/// (<see cref="PodViewRedraw"/>), the marker tpov_00ff:0000 / :00cc (<see cref="PodOverlandMarker"/>) and the
-/// animation-frame step root:11ce (<see cref="PodFrameCompose"/>), ECL PICTURE tpov_0040:07db, CALL 1 tpov_0055:16b9,
+/// (<see cref="PodViewRedraw"/>), the marker tpov_00ff:0000 / :00cc (<see cref="PodOverlandMarker"/>),
+/// ECL PICTURE tpov_0040:07db, CALL 1 tpov_0055:16b9,
 /// IF tpov_0040:0be5 with its skip tpov_0055:1464 the text unpacker tpov_0055:0b27 / tpov_0055:058b and the member keys
 /// tpov_00aa:2f7b (PoD).
 /// </summary>
@@ -185,22 +185,6 @@ public class PodStartOracleTests
             if (routine == "marker")
                 Assert.Equal(["00000000", "00000000", "ffffffff", "00000000"],
                     c.GetProperty("result").GetProperty("tables").EnumerateArray().Select(t => t.GetString()));
-        }
-    }
-
-    /// <summary>PoD root:11ce (root:1160, root:125f, root:1237): the picture's pixels after a frame step.</summary>
-    [OracleFact]
-    public void Frame_step_matches_the_program()
-    {
-        var cases = Cases("frame");
-        Assert.True(cases.Count >= 20);
-        foreach (var c in cases)
-        {
-            var frames = c.GetProperty("frames").EnumerateArray().Select(f => Convert.FromHexString(f.GetString()!)).ToList();
-            int b = c.GetProperty("base").GetInt32(), i = c.GetProperty("frame").GetInt32();
-            var pic = new byte[PodFrameCompose.BufferSize];
-            PodFrameCompose.Compose(pic, frames[b], frames[i], frames[i].Length, i == b);
-            Assert.Equal(c.GetProperty("result").GetProperty("pixels").GetString(), Convert.ToHexString(pic).ToLowerInvariant());
         }
     }
 

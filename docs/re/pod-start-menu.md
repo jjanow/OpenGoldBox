@@ -492,11 +492,11 @@ entry it finishes on Return's 0x0D (`:0f5d`: 0xFF unless a slot holds 0x0D).
 
 ## 10. The game start-up `tpov_0079:01d1` (s176 lane M3)
 
-`PodStartUp.Run` (DS and the global area, the far calls through a host hook), confirmed under emulation:
+`PodStartUp.Run` (removed s194) (DS and the global area, the far calls through a host hook), confirmed under emulation:
 `tools/scripts/pod_startup_routine_oracle.py` runs the routine with its far calls trapped (four runs: video modes 0, 1, 2 with
 mouse and joystick off, mode 0 with both on), the uninitialised DS filled first so every write shows; every changed
 byte (GetMem's nine pointers aside), the global area's first 0x40 bytes, NumLock and the calls in order are equal
-(`PodStartUpTests`). In order: the palette DS:09D6 (16 × 3) copied to DS:D51E, DS:D81E + i = i; the palettes set
+(`PodStartUpTests` (removed s194)). In order: the palette DS:09D6 (16 × 3) copied to DS:D51E, DS:D81E + i = i; the palettes set
 (root:3acd ×2, root:3b54); **NumLock on** (0040:0017 | 0x20: the keypad sends digits, which `:1009` turns into
 directions); the keyboard (root:986e); with the mouse DS:C5C4: DS:C5C3 = 1, C5C6 = 0, the driver's set-up root:6dd0, and
 when still on DS:C5C2 = 1, the handler DS:7D0E, the range (root:6e99, root:6e42: DS:C5C2 = 1 when the reported width
@@ -514,8 +514,8 @@ DS:94D6, root:1f82 / 5f66 / 9a37 / 9b22 / 9ab8, root:5f66's answer into DS:8228)
 
 ## 11. Screen lines of root segments 0142 and 047F (s176 lane M3)
 
-`PodScreenLines` (calls in push order), confirmed under emulation (`tools/scripts/pod_root_lines_oracle.py`,
-`PodScreenLinesTests`, 305 cases): `root:15e7` / `root:160f` (mouse off, root:1637 clears (1, 1)–(0x26, 0x16) / (0x26,
+`PodScreenLines` (removed s194) (calls in push order), confirmed under emulation (`tools/scripts/pod_root_lines_oracle.py`,
+`PodScreenLinesTests` (removed s194), 305 cases): `root:15e7` / `root:160f` (mouse off, root:1637 clears (1, 1)–(0x26, 0x16) / (0x26,
 0x10), the frame root:14e6, mouse on); `root:56f7(a, b, c, d)` = root:5524(a, b, c, d, 0) (the box blank, not ported:
 Curse's `root:580e`); `root:578d` the bottom row blanked (0, 0x18, 0x27, 0x18); `root:5715` keyboard flushed, the key
 prompt root:531e(0, 15, DS:0E12), bottom row blanked; `root:5754` row 0x18 blanked from column 0x15, the loading line
@@ -528,11 +528,11 @@ prompt root:531e(0, 15, DS:0E12), bottom row blanked; `root:5754` row 0x18 blank
 
 ## 12. Text input of root segment 047F and the remaining root rows (s176 lane M4)
 
-`PodInput` (`src/GoldBox.Core/Explore/PodInput.cs`), fed one ReadKey byte at a time; confirmed under emulation
-(`tools/scripts/pod_input_oracle.py`, fixture `pod/program-v1.10/input.json`, `PodInputTests`). The routines run in
+`PodInput` (removed s194) (`src/GoldBox.Core/Explore/PodInput.cs`), fed one ReadKey byte at a time; confirmed under emulation
+(`tools/scripts/pod_input_oracle.py`, fixture `pod/program-v1.10/input.json`, `PodInputTests` (removed s194)). The routines run in
 their own segment 047F (base 0x47F0): CS:070F is the one-space string, CS:09EA the digit set, CS:0B0E {Return, Escape}.
 
-- **Line input `root:4f01`(result, prompt, fg, bg, maxLen)** (string[40] function; `PodLineInput`, 300 cases): row 24
+- **Line input `root:4f01`(result, prompt, fg, bg, maxLen)** (string[40] function; `PodLineInput` (removed s194), 300 cases): row 24
   blanked (`root:4afb`(0, 24, 0, 40)), the prompt (string[40]) at column 0 in fg on bg, column c := the prompt's
   length. Each round: the cursor `root:4afb`(c + 1, 24, 15, 1); CRT ReadKey (`root:771d`). A 0 reads a second byte
   mapped 0x47 '7', 0x48 '8', 0x49 '9', 0x4B '4', **0x20 '5'**, 0x4D '6', 0x4F '1', 0x50 '2', 0x51 '3', 0x52 '0', else 0
@@ -543,31 +543,31 @@ their own segment 047F (base 0x47F0): CS:070F is the one-space string, CS:09EA t
   flag DS:880E is set. Then row 24 blanked, trailing spaces cut, UpCase (a–z), the answer cut to 40. **Escape returns
   the text typed**, not an empty one. Callers: Create's name (`tpov_0075:20c4`: prompt CS:06A5 of the unit, 13 on 0,
   15 characters), the number input, three others (OVR 0x0BF2 ECL, 0x37C8 copy protection, 0x11682 files).
-- **Number input `root:51fa`(prompt, fg, bg, maxLen)** (longint; `PodNumberInput`, 200 cases): the line input, its
+- **Number input `root:51fa`(prompt, fg, bg, maxLen)** (longint; `PodNumberInput` (removed s194), 200 cases): the line input, its
   answer cut to string[10]. Empty: 0. Else the digit check with the global byte DS:B16D as its index (1 up, stops at
   the first non-digit; left one past the last checked; not written for an empty answer) and Turbo Pascal's Val: a
   code ≠ 0 (past 2,147,483,647: Val's overflow, code 10) or a value below 0 asks again (the prompt redrawn). One
   caller in GAME.EXE and GAME.OVR, the ECL unit (OVR 0x0B8B, INPUTNUM): the money screens use their own amount
   input `tpov_00b5:019b`, so there is no money-screen capture of this routine.
-- **Key prompt `root:531e`(fg, bg, prompt)** (`PodKeyPrompt`, 100 cases): row 24 blanked, the prompt (string[40]) at
+- **Key prompt `root:531e`(fg, bg, prompt)** (`PodKeyPrompt` (removed s194), 100 cases): row 24 blanked, the prompt (string[40]) at
   column 0 in fg on bg, keys (`root:6887`) until one of CS:0B0E; with DS:C5C5 (that key came from a mouse button:
   cleared by each `root:6887`, set by its `root:67e8`) the mouse state `root:6e42` polled until no button is down. The row is left drawn; nothing returned. `root:5715` (the
   page prompt, `PodText.PagePrompt`) calls it with (0, 15).
-- **Box blank `root:5524`(x0, y0, x1, y1, colour)** (`PodInput.BoxBlank`, 100 boxes, the whole A000 segment equal):
+- **Box blank `root:5524`(x0, y0, x1, y1, colour)** (`PodInput.BoxBlank` (removed s194), 100 boxes, the whole A000 segment equal):
   VGA (DS:8834 = 2): pixel rows y0·8 .. (y1 + 1)·8 − 1, (x1 − x0 + 1)·8 bytes each from y0·0xA00 + x0·8 (FillChar).
   EGA (0) is `root:48a7` on both pages, Tandy (1) the four banks: the engine's own drawing (N). Its one caller is
   `root:56f7` (colour 0).
 - **The row blank `root:4afb`**(column, row, colour, count): nothing past column 39 or row 24, else `count` spaces in
-  colour on colour (`PodInput.Blank`). `root:4c88` / `:4bd3` / `:4c4e` are `PodText.Print` (lane B2, section 8 of
+  colour on colour (`PodInput.Blank` (removed s194)). `root:4c88` / `:4bd3` / `:4c4e` are `PodText.Print` (lane B2, section 8 of
   `pod-art.md`).
-- **The key read with a mouse or joystick, `root:6887`** up to its control keys (`PodInput.KeyWhileBusy`, 200 cases):
+- **The key read with a mouse or joystick, `root:6887`** up to its control keys (`PodInput.KeyWhileBusy` (removed s194), 200 cases):
   DS:C5C5 := 0; a key waiting is read; else with the mouse (DS:C5C4) or joystick (DS:C60C) the nested reader runs
   until a key waits or the device answers: mouse `root:67e8` (buttons 1 Return, 2 Escape, DS:C5C5 := 1), joystick
   `root:6735` (`root:72ed`: a direction below 8 is the keypad digit DS:7D72 = 8 9 6 3 2 1 4 7, else button 1 Return,
   2 Escape); then a waiting key is read over it. Other mouse buttons (3) or a joystick with no direction and a third
   button value end the wait with **no key**: the routine returns its key byte unset (stack leftover) `[?]`; the
   Client maps its pad and mouse itself.
-- **Str of a byte `root:57a2`** (`PodInput.Str`, all 256 equal). `root:5887` is the glyph routine's Tandy pixel
+- **Str of a byte `root:57a2`** (`PodInput.Str` (removed s194), all 256 equal). `root:5887` is the glyph routine's Tandy pixel
   write (DS:8834 = 1): N, the engine draws EGA / VGA.
 - **Files, root 05C3** (`GoldBox.Data.Module.Pod.PodFileOps`, test on a scratch folder): `root:5da4`(name) erase when
   present (`root:618e`, FindFirst attribute 0), `root:5df3`(name, new) rename when present (the vault's

@@ -325,9 +325,8 @@ of its stub, `jsr`/`bsr` pc-relative and the relocations searched: these four an
   every character and Drop erases nothing.
 - So **the Amiga's load and save delete no roster file** (every other h0:3f200 call passes mode 0 or 1, directly or
   through h0:3f40c): under the Amiga view the Client's save and load erased nothing, ROSTER DELETES or not (since s193 they never do)
-  (`CotabRosterFiles.SotsbLoadSaveErase`, called by `Program.cs`'s SotSB save and load hooks with the Amiga keys'
-  switch; test `CotabGameHostTests.Sotsbs_load_and_save_erase_nothing_under_the_amiga_keys_or_with_roster_deletes_off`,
-  s171); DOS's erase (`tpov_00f8:0c33`) unchanged.
+  (s171; the model, `CotabRosterFiles.SotsbLoadSaveErase`, and its test removed s194); DOS's erase (`tpov_00f8:0c33`)
+  unchanged.
 
 ## 3a. Create `tpov_00ef:07c6` (OVR 0x1DD62)
 

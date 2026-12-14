@@ -488,8 +488,8 @@ S60.update({
     # area loop, camp, save
     'O:3b19': dict(status='W', why='read whole s60 (ecl-format.md "Vector roles": the camp after a vector-2 wipe) fixed, seen in DOSBox-X and the Client'),
     'O:18fb1': dict(status='W', why='read whole s60 (camp.md "Order"), seen in DOSBox-X and the Client (Select / Place extended keys)'),
-    'O:1fd3e': dict(status='W', why='read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveSaved)'),
-    'O:1f5e8': dict(status='W', why='read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveLoaded)'),
+    'O:1fd3e': dict(status='W', why='read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveSaved (removed s194))'),
+    'O:1f5e8': dict(status='W', why='read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveLoaded (removed s194))'),
     # combat, items, temple
     'O:29558': dict(status='W', why='read whole s60 (shop-format.md "Remove curse"), messages compared under the venue oracle (cure 7)'),
     'O:99fd': dict(status='W', why='read whole s52; s60: the view and panel before trigger 0x0F ported (combat-format.md "A creature\'s turn")'),

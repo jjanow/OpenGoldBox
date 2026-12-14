@@ -102,7 +102,7 @@ POD_STATUS_HAND = {
     'root:1c30': ('N', 'wait for vertical retrace: machine timing, rule (b) (pod-view3d.md section 5)'),
     'root:1c3f': ('N', 'wait for vertical retrace: machine timing, rule (b) (pod-view3d.md section 5)'),
     'root:5f66': ('N', 'the game-file check (a missing-file message with an install hint): platform, the import refuses a '
-                  'folder without the file; its answer is PodStartUp\'s seam'),
+                  'folder without the file; its answer is PodStartUp (removed s194)\'s seam'),
     'root:6a47': ('N', 'device retry loop through DS:C59B with a beep, no direct caller (lanes M3 / U2)'),
     'tpov_006e:0450': ('N', 'the save-disk prompt (Curse partner N); lane U2'),
     'tpov_0075:0015': ('N', 'free a creature record (FreeMem; Curse partner N)'),
@@ -126,7 +126,7 @@ POD_STATUS_HAND = {
     'root:417e': ('W', _EGA + ': root:24f0\'s EGA / Tandy branch'),
     'root:42f6': ('W', _EGA + ': the plain inner loop'), 'root:4355': ('W', _EGA + ': the masked inner loop'),
     'root:5887': ('W', _EGA + ': the Tandy glyph write'),
-    'root:1f82': ('W', 'the still loader (pod-art.md section 2): PodArtImport, PodCombatIcons, PodStartUp\'s call'),
+    'root:1f82': ('W', 'the still loader (pod-art.md section 2): PodArtImport, PodCombatIcons, PodStartUp (removed s194)\'s call'),
     'root:47bd': ('W', 'the DAC write (count x 3 bytes to 3C9): VgaPalette.Load'),
     'tpov_012a:0f5f': ('W', 'BACK1 load: PodView3D.Redraw (cited as :0f5f / :0fa3)'),
     'tpov_0043:0000': ('W', 'PROGRAM 1: save to slot Z then quit with 17h (PodGameFlow, pod-ecl.md PROGRAM ids)'),

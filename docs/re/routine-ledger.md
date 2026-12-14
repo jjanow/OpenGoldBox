@@ -173,8 +173,8 @@ Not gaps: the N rows (DAX reader START segment 0802, disk numbers, memory releas
 | 0x1EEAA | W | read whole s52 (EncounterHost.LoadMonsterRecord) |
 | 0x1F248 | W | read whole s52 (EncounterHost.CreateNpc, EclVm.DoAddNpc) |
 | 0x1F42C | W | read whole s52 (PartyMenu.Join, EclVm.DoAddNpc) |
-| 0x1F5E8 | W | read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveLoaded); before: read whole s52 (PorGame.Loaded, PorParty.Load) |
-| 0x1FD3E | W | read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveSaved); before: read whole s52 (PorSaveGame.Build, PorParty.Save) |
+| 0x1F5E8 | W | read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveLoaded (removed s194)); before: read whole s52 (PorGame.Loaded, PorParty.Load) |
+| 0x1FD3E | W | read whole s52; the roster-file deletes read s60 (start-menu.md "Roster deletes"), built s61 as an option off by default (PorRoster.RemoveSaved (removed s194)); before: read whole s52 (PorSaveGame.Build, PorParty.Save) |
 | 0x202BB | N | NEWECL's missing-file disk prompt; a module holds every script (ecl-format.md NEWECL, s49) |
 | 0x206A3 | W | read whole s52 (EndGame.FrameTime, EndGameAnimation) |
 | 0x20941 | W | read whole s52 (EndGame.Steps) |

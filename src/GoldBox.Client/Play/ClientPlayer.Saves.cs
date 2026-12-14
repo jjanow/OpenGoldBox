@@ -191,7 +191,7 @@ public sealed partial class ClientPlayer
     }
 
     /// <summary>Writes a snapshot (<see cref="SaveSnapshot"/>) into autosave slot <paramref name="slot"/> (1–9) with the
-    /// session's qol sections; no roster deletes (<see cref="GameSaved"/>), since the player saved nothing.</summary>
+    /// session's qol sections.</summary>
     public string? WriteAutosave((byte[] Bytes, EclParty Party) snapshot, char slot, string kind)
     {
         if (Saves is not { } book || Game() is not { } g)
