@@ -120,7 +120,7 @@ public static partial class PodHostScreens
             };
             if (g.Recalc is { } recalc)
                 spells.PodRecalc = (flag, c) => recalc.Abilities(c, (byte)flag);
-            spells.Event += (c, _, ev) => TempleLine(g, c, ev);
+            spells.Event += (c, _, ev) => TempleLine(g, c, ev, spells.PodLineText);
             var cast = new CampCast(spells, party);
             spells.UsingItem = item;
             return cast.Run(spell, announce, hooks, ref done);

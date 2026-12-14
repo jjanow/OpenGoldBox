@@ -131,7 +131,7 @@ public sealed partial class FightSpells
                 return true;
             case 0x2F08: // PoD tpov_00bb:2f08 39, 106 Cure Disease: the cure :2c67 on DS:AD3B, its line when cured
                 if (First is { } t39 && PodCureDisease(t39, spell))
-                    Event?.Invoke(t39, spell, EffectEvent.Other);
+                    PodSay(t39, spell, EffectEvent.Other, "ds:4025+tpov_00bb:2f02", false); // :2f3f, row 10, no pause
                 return true;
             case 0x451E: // PoD tpov_00bb:451e 82 Confusion: Curse's tpov_00c2:486d inside DS:A7DC = 1 ... 0
                 PodA7DC = 1;
@@ -558,7 +558,7 @@ public sealed partial class FightSpells
         t[0x18]--;
         PodRecalcCall(4, t);
         t[0x1FC] = 1;
-        Event?.Invoke(t, spell, EffectEvent.Revived);
+        PodSay(t, spell, EffectEvent.Revived, "tpov_00bb:41c7", true); // :427b
     }
 
     /// <summary>
@@ -581,7 +581,7 @@ public sealed partial class FightSpells
             return;
         }
         if (!Effects.SavingThrow(t, 4, 0) && (t[0x1A5] & 8) == 0)
-            Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead);
+            Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead, PodLine("tpov_00bb:4284")); // :42fe
         else
         {
             F.DamageFlags = 8;
@@ -753,7 +753,7 @@ public sealed partial class FightSpells
     {
         if (EffectHandlers.FindEffect(c, id) is not { } node)
             return false;
-        Event?.Invoke(c, spell, EffectEvent.Other);
+        PodSay(c, spell, EffectEvent.Other, "tpov_00e2:1602", true); // tpov_00e2:1648
         Effects.RemoveEffect(c, id, node);
         return true;
     }
@@ -876,8 +876,9 @@ public sealed partial class FightSpells
     private void PodHarm(EclCharacter t, int spell)
     {
         F.DamageFlags = 8;
-        Effects.AddEffectWithMessage(t, 0x22, 0, 0, false, 0, false, EffectEvent.EffectGained, SpellText(spell));
-        Event?.Invoke(t, spell, EffectEvent.Other);
+        // PoD's add passes CS:3ACF, an empty text (no message; SotSB's passed its line), then its own line :3b3b
+        Effects.AddEffectWithMessage(t, 0x22, 0, 0, false, 0, false, null, null);
+        PodSay(t, spell, EffectEvent.Other, "ds:4025+ds:456d", true);
         ushort dmg = (ushort)(t[0x1FC] - Dice(1, 4));
         Effects.PodNonWeaponDamage(t, dmg, 0, false);
     }
@@ -887,11 +888,12 @@ public sealed partial class FightSpells
     private void PodAge(EclCharacter c, int spell)
     {
         ushort age = (ushort)(c.Word(0xB0) - (Dice(1, 4) + 1));
-        if (age < 0x12)
+        bool clamped = age < 0x12; // :3d96, the word written first, then compared
+        if (clamped)
             age = 0x12;
         c[0xB0] = (byte)age;
         c[0xB1] = (byte)(age >> 8);
-        Event?.Invoke(c, spell, EffectEvent.Other);
+        PodSay(c, spell, EffectEvent.Other, clamped ? "tpov_00bb:3d3a" : "tpov_00bb:3d4e", true); // :3dc3 / :3de5
     }
 
     /// <summary>
@@ -1068,7 +1070,7 @@ public sealed partial class FightSpells
         F.PendingDamage = 0xFF;
         Effects.Trigger(9, t, F);
         if ((t[0x1A5] & 8) == 0 && F.PendingDamage != 0)
-            Effects.PodInflictStatus(t, 8, EffectEvent.FallsDead);
+            Effects.PodInflictStatus(t, 8, EffectEvent.FallsDead, PodLine("tpov_00bb:5127")); // :5190
         else
             Event?.Invoke(t, spell, EffectEvent.Unaffected);
     }
@@ -1084,7 +1086,7 @@ public sealed partial class FightSpells
         t[0x1ED] = 0;
         t[0x1EE] = 1;
         t[0x1FC] = t[0xB2];
-        Event?.Invoke(t, spell, EffectEvent.Revived);
+        PodSay(t, spell, EffectEvent.Revived, "ds:4025+tpov_00bb:51c5", true); // :5261
     }
 
     /// <summary>
@@ -1132,7 +1134,7 @@ public sealed partial class FightSpells
             if ((t[0x1A5] & 8) == 0 && F.PendingDamage != 0 && Globals.Ds4844 >= Ds4845)
             {
                 Globals.Ds4844 -= Ds4845;
-                Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead);
+                Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead, PodLine("tpov_00bb:5377")); // :5488
             }
             else
                 Targets[i] = null;
@@ -1163,7 +1165,9 @@ public sealed partial class FightSpells
                 Event?.Invoke(t, spell, EffectEvent.Unaffected);
             return;
         }
-        Effects.PodInflictStatus(t, status, EffectEvent.FallsDead);
+        // 111: tpov_00bb:5536 its CS:54BD; 114: :580e DS:4025 + :5818 CS:57A2 (load, then concatenation)
+        Effects.PodInflictStatus(t, status, EffectEvent.FallsDead,
+            PodLine(items ? "tpov_00bb:54bd" : "ds:4025+tpov_00bb:57a2"));
         if (items)
             while (t.Items.Count > 0)
                 t.Items.RemoveAt(0);
@@ -1182,7 +1186,7 @@ public sealed partial class FightSpells
             t[0x1ED] = 0;
             t[0x1EE] = 1;
             t[0x1FC] = 1;
-            Event?.Invoke(t, spell, EffectEvent.Revived);
+            PodSay(t, spell, EffectEvent.Revived, "ds:4025+tpov_00bb:55f9", false); // :5670, no pause
             if (InCombat && _fight?.Geometry is CombatMap map)
             {
                 int i = map.Bodies.FindIndex(b => b is not null && ReferenceEquals(b.Creature, t));
@@ -1339,7 +1343,7 @@ public sealed partial class FightSpells
             F.PendingDamage = 0xFF;
             Effects.Trigger(9, t, F);
             if (F.PendingDamage != 0)
-                Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead);
+                Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead, PodLine("tpov_00bb:6175")); // :61de / :6275
         }
         if (First is { } f && f[0xB2] is > 0x0A and <= 0x3C)
         {
@@ -1349,5 +1353,31 @@ public sealed partial class FightSpells
         for (int k = 0; k < Targets.Count; k++)
             if (Targets[k] is { } t && t[0xB2] <= 0x0A)
                 Slay(t);
+    }
+
+    /// <summary>The catalogue key of a PoD spell routine's own <c>tpov_00e2:0000</c> text (its pieces by address,
+    /// <see cref="PodText"/>; s188 lane T): the Client shows it instead of its own wording of the status event.</summary>
+    private static string PodLine(string address) => new PodText(address).CatalogueKey;
+
+    /// <summary>A PoD spell routine's own line <c>tpov_00ec:1b08</c>(creature, text, 10, pause) (s188 lane T): the
+    /// catalogue key while the routine's event runs (<see cref="PodSay"/>); null otherwise.</summary>
+    public string? PodLineText { get; private set; }
+
+    /// <summary>The pause flag of <see cref="PodLineText"/>'s line.</summary>
+    public bool PodLinePause { get; private set; }
+
+    /// <summary>The routine's event with its own line (<see cref="PodLineText"/>, pieces by address).</summary>
+    private void PodSay(EclCharacter c, int spell, EffectEvent e, string address, bool pause)
+    {
+        PodLineText = PodLine(address);
+        PodLinePause = pause;
+        try
+        {
+            Event?.Invoke(c, spell, e);
+        }
+        finally
+        {
+            PodLineText = null;
+        }
     }
 }

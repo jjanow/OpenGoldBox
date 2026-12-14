@@ -493,6 +493,9 @@ public sealed class CombatText
             ? string.Concat(key.Split(SotsbEffectTexts.Join).Select(k => Effect(k, amiga)))
             : GameText.Cased(_effects.TryGetValue(key, out var s) ? s : EffectTable.TryGetValue(key, out var t) ? t : key, amiga);
 
+    /// <summary>True when the module's texts hold the effect text <paramref name="key"/> (a <c>PodFx.*</c> piece, …).</summary>
+    public bool HasEffect(string key) => _effects.ContainsKey(key);
+
     /// <summary>Keys only Curse's program has (its own catalogue entries, <c>CotabTextCatalog.OwnKeys</c>): PoR finds none.</summary>
     public static readonly IReadOnlySet<CombatMsg> CotabOnly = new HashSet<CombatMsg>
     {

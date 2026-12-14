@@ -1084,11 +1084,14 @@ IScreen PodScreenFor(PodClient p, IScreenHost host)
         podPlayer.UseText(podFont); // lane B2's PodText for the text window (the game folder's font)
     audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
     PodClientWiring.Attach(p, palette, ClientSettings.SavesFolder, ClientOptions.SlotOf(options.Save ?? "A"), audio, options.GameDirectory ?? gameDir,
-        settings.Games.TryGetValue(GoldBox.Data.Games.GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's game folder // the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
+        settings.Games.TryGetValue(GoldBox.Data.Games.GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null, // Load > Secret: SotSB's game folder
+        rosterDeletes: () => settings.RosterDeletes); // ROSTER DELETES (s61): PoD's roster erase tpov_006e:09f2 // the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
     var podRaces = new RaceHackStore();
     string save = options.Save ?? "A";
     // No --save: a new game through the intro, title and start menu (PodGameFlow; Load Saved Game reads slot A).
     var podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, options.Save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
+    if (options.Save is not null && GoldBox.Client.Play.PodClientWiring.Roster is { } podRoster)
+        GoldBox.Data.Pod.PodRosterErase.Members(podRoster, podGame.Memory.Party); // the loader's :09f2 (ROSTER DELETES, s61)
     podPlayer.TextColour = () => podGame.Memory.PodGlobals[0x38];
     podPlayer.Party = () => podGame.Memory.Party; // the member pick (PickMember)
     Console.Error.WriteLine($"PoD: save {save}, party {podGame.Memory.Party?.Members.Count ?? 0}");

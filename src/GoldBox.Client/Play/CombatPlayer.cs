@@ -1910,6 +1910,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }).Trim();
         // DOSBox-X: the speed word (0xA8D6), the speed, ") : " in the prompt colour before the entries.
         string prompt = t[CombatMsg.GameSpeed] + speed.ToString(CultureInfo.InvariantCulture) + ") :";
+        if (menu.Fight.Pod && t.HasEffect(PodEffectTexts.Key("ds:29f3"))) // PoD tpov_005f:15d0: DS:29F3 + CS:15CB + the speed + CS:15CD (s188 lane T)
+            prompt = t.Effect(PodEffectTexts.Key("ds:29f3")) + t.Effect(PodEffectTexts.Key("tpov_005f:15cb"))
+                + speed.ToString(CultureInfo.InvariantCulture) + t.Effect(PodEffectTexts.Key("tpov_005f:15cd"));
         int exit = entries.Count - 1;
         // PoD's speed menu tpov_005f:15d0 has no Escape: the menu routine answers it as the extended 0x1B, which is no
         // word (AL compared with 0, 1, 2 at :169c / :16aa), and the menu is read again.
@@ -2271,7 +2274,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             // (Downed: PoR's one picture for its pause, Curse's nine frames).
             Centered(who, 3, false);
             ShowPanel(who);
-            if (notice == FightNotice.Turned)
+            if (notice == FightNotice.Turned && View.Fight is { Pod: true })
+                HandlerMessage(who, t[CombatMsg.IsTurned], CombatView.MessageTop, true); // PoD tpov_00e2:149c's 1b08(c, CS:10AE, 10, 1)
+            else if (notice == FightNotice.Turned)
                 ShowHit(who, t[CombatMsg.IsTurned], effect: true);
             else
             {

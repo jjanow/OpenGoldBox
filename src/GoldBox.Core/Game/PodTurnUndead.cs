@@ -112,7 +112,7 @@ public static class PodTurnUndead
 }
 
 /// <summary>The lines PoD's turn undead prints.</summary>
-public enum PodTurnLine { Turns, Destroyed, NothingHappens }
+public enum PodTurnLine { Turns, Destroyed, NothingHappens, Turned }
 
 /// <summary>The routines PoD's turn undead calls (<see cref="PodTurnUndead"/>), each the fight's own port; the oracle
 /// test replaces them.</summary>
@@ -129,9 +129,12 @@ public class PodTurnCalls(Fight fight, Func<int, sbyte> table)
     public virtual sbyte Table(int index) => table(index);
     /// <summary>The target shown (<c>tpov_0135:141f</c>, the panel <c>tpov_00ec:0c95</c>): display.</summary>
     public virtual void Shown(EclCharacter t) => fight.PanelShown?.Invoke(t);
-    /// <summary>PoD <c>tpov_00e2:149c</c>(text, 3, creature): it flees.</summary>
+    /// <summary>PoD <c>tpov_00e2:149c</c>(text, 3, creature): it flees. In play: first its text "is turned" (CS:10AE,
+    /// passed at <c>tpov_00a1:1275</c>) by <c>tpov_00ec:1b08</c>(creature, text, 10, 1) (<c>:14f3</c>; s188 lane T).</summary>
     public virtual void Flees(EclCharacter t)
     {
+        if (t[FightRules.InPlay] != 0)
+            Line(t, PodTurnLine.Turned);
         if (fight.OwnMoves is { } m)
             m.PutOutOfPlay(fight, t, CreatureStatus.Fled);
         else
@@ -150,6 +153,7 @@ public class PodTurnCalls(Fight fight, Func<int, sbyte> table)
     {
         PodTurnLine.Turns => FightNotice.TurnsUndead,
         PodTurnLine.Destroyed => FightNotice.Destroyed,
+        PodTurnLine.Turned => FightNotice.Turned,
         _ => FightNotice.NothingHappens,
     }, c);
 

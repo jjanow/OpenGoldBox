@@ -50,6 +50,7 @@ public static class PodSecretLoad
         }
         party.CurrentIndex = party.Members.Count > 0 ? 0 : -1; // :275a: current := the list head
         m.GameMode = 0;                                         // :2818: DS:880C := 0
+        g.SecretLoaded();                                       // :2352: DS:8811 := 0 (the host's start menu copy)
         return joined;
     }
 

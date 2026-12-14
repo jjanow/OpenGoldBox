@@ -1,0 +1,6 @@
+{
+  "tpov_006e:203e": [
+    "W",
+    "s188 lane L (on s187 lane S's whole reading): Pools half PodGame.LoadSave and Secret half PodSecretLoad, both from the start menu's Load (PodClientWiring.LoadSaved, live on the Client); DS:8811 := (DS:AE83 = 1) (:2352-:235c) now for both halves (PodStartMenuHost.Run: loop.D8811 := the game's Loaded, a Secret load clears it, PodGame.SecretLoaded; DS:8811's reader tpov_0040:2a30 is PodGame.Begin's Loaded), DS:880C := 0 (:2818); the roster erase :09f2 per member after the joins (near call :26d3) through ROSTER DELETES (off by default, decided s61; PodRosterFolder's deletes, PodRosterErase.Members). DS:8810 := 1 not modelled [?] (its readers not read). PodSecretLoadTests (roster erase on / off, Secret after Pools), PodStartFlowTests.A_secret_load_after_a_pools_load_begins_a_new_game"
+  ]
+}

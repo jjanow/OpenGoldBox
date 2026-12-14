@@ -143,6 +143,29 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
         }
     }
 
+    /// <summary>PoD <c>tpov_00ec:1b08</c>'s out-of-fight clear: the text window's rows from <paramref name="row"/> down.</summary>
+    public void ClearFrom(int row)
+    {
+        int top = Math.Clamp(row, GoldBox.Core.Explore.PodText.Top, GoldBox.Core.Explore.PodText.Bottom);
+        if (top == GoldBox.Core.Explore.PodText.Top)
+        {
+            ClearText();
+            return;
+        }
+        Interlocked.Increment(ref _textWrites);
+        lock (_gate)
+        {
+            if (TextFrame is { } f)
+            {
+                f.FillRect(8 * GoldBox.Core.Explore.PodText.Left, 8 * top, 8 * 38, 8 * (GoldBox.Core.Explore.PodText.Bottom + 1 - top), 0);
+                _text!.Column = GoldBox.Core.Explore.PodText.Left;
+                _text.Row = (byte)top;
+            }
+            _lines.Clear();
+            _current = "";
+        }
+    }
+
     public void Pause(int milliseconds) => runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(milliseconds)));
 
     private IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> _page = [];

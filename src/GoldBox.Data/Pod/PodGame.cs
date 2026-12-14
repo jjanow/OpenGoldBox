@@ -123,6 +123,10 @@ public interface IPodPlayer
     /// (<paramref name="column"/>, <paramref name="row"/>) in <paramref name="colour"/>. Default: <see cref="Print"/>.</summary>
     void PrintAt(int column, int row, string text, byte colour) => Print(text, false);
 
+    /// <summary>The text window cleared from <paramref name="row"/> (0x11..0x16) down, the rows above kept (PoD
+    /// <c>tpov_00ec:1b08</c>'s out-of-fight clear, root 4201:0217(1, row, 0x26, 0x16)). Default: <see cref="ClearText"/>.</summary>
+    void ClearFrom(int row) => ClearText();
+
     /// <summary>A picture in the view window (PIC block <paramref name="block"/>'s frame 0 at (24, 24), its colours into the
     /// DAC: <c>tpov_0111:01f1</c>("PIC", block, 0), <c>tpov_0111:00a8</c>(0, 1, 3, 3)) until the next call; null takes it
     /// down (the 3D view again). <paramref name="script"/>: put up by ECL PICTURE (taken down also when the program's
@@ -225,6 +229,10 @@ public sealed class PodGame
     /// <summary>The camp's state (rest time, DS:82E6's effect flags): the one store the clock <c>tpov_00b2:02e7</c> uses
     /// from CLOCK, the area loop and the camp (<see cref="EclMemory.PodCamp"/>).</summary>
     public CampState Camp { get; } = new();
+
+    /// <summary>The camp's rest made last (<see cref="PodHostScreens.NewRest"/>): its DS:AE7D (<see cref="PodCampRest.Resting"/>)
+    /// moves the out-of-fight message line down a row while the rest loop runs.</summary>
+    public PodCampRest? Rest { get; set; }
 
     /// <summary>The member last traded with (PoD DS:82E2, Trade's pick starts there; <c>tpov_00aa:1a95</c>).</summary>
     public EclCharacter? LastTraded { get; set; }
@@ -331,6 +339,17 @@ public sealed class PodGame
 
     /// <summary>How many saves were loaded into this game (each <see cref="LoadOriginal"/>).</summary>
     public int Loads { get; private set; }
+
+    /// <summary>How many Load > Secret imports ran in this game (<see cref="PodSecretLoad"/>).</summary>
+    public int SecretLoads { get; private set; }
+
+    /// <summary>A Load > Secret (PoD <c>tpov_006e:203e</c>, DS:AE83 = 0) ran: DS:8811 := 0 (<c>:2352</c>), so the game is
+    /// not a loaded one: the area loop's entry starts it as a new game with the imported party.</summary>
+    internal void SecretLoaded()
+    {
+        Loaded = false;
+        SecretLoads++;
+    }
 
     /// <summary>The slot letter of the save loaded (the vault's slot, DS:D925), or null.</summary>
     public char? Slot { get; private set; }

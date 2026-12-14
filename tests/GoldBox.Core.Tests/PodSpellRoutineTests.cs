@@ -460,6 +460,46 @@ public sealed class PodSpellRoutineTests
         Assert.Equal(["event 1 Other", "recalc 1 0", "event 1 Other"], log);
     }
 
+    /// <summary>PoD tpov_00bb:617e (125) and :5142 (104) say their own tpov_00e2:0000 lines (CS:6175, CS:5127; s188 lane T):
+    /// the status event runs with the key in EffectHandlers.StatusText, cleared afterwards.</summary>
+    [OracleFact]
+    public void The_slaying_routines_say_their_own_lines()
+    {
+        foreach (var (spell, key, status) in new[] { (125, "PodFx.tpov_00bb:6175", 6), (104, "PodFx.tpov_00bb:5127", 8) })
+        {
+            var t = Blank();
+            var all = new List<EclCharacter> { Blank(), t };
+            var (spells, _) = Rig(all);
+            var seen = new List<(EffectEvent, string?)>();
+            spells.Effects.Event += (_, e) => seen.Add((e, spells.Effects.StatusText));
+            spells.Targets.Add(t);
+            spells.Routine(spell, all[0]);
+            Assert.Contains((EffectEvent.FallsDead, key), seen);
+            Assert.Equal(status, t[0x1ED]);
+            Assert.Null(spells.Effects.StatusText);
+        }
+    }
+
+    /// <summary>PoD tpov_00bb:51d1 (105 Resurrection) says its own line DS:4025 + CS:51C5 by tpov_00ec:1b08(target,
+    /// text, 10, 1) (s188 lane T): the event runs with FightSpells.PodLineText set, cleared afterwards.</summary>
+    [OracleFact]
+    public void Resurrection_says_its_own_line_tpov_00bb_51d1()
+    {
+        var t = Blank();
+        t[0x1ED] = 6;
+        t[0x1EE] = 0;
+        t[0x18] = 10;
+        t[0xAD] = 1;
+        var all = new List<EclCharacter> { Blank(), t };
+        var (spells, _) = Rig(all);
+        var seen = new List<(EffectEvent, string?, bool)>();
+        spells.Event += (_, _, e) => seen.Add((e, spells.PodLineText, spells.PodLinePause));
+        spells.Targets.Add(t);
+        spells.Routine(105, all[0]);
+        Assert.Equal([(EffectEvent.Revived, "PodFx.ds:4025+PodFx.tpov_00bb:51c5", true)], seen);
+        Assert.Null(spells.PodLineText);
+    }
+
     /// <summary>PoD tpov_00bb:2581 (26 Slow Poison, s186 read): a poisoned (0x37) dead target at 0 hit points is
     /// brought back in play (status 0, in play 1, 1 hit point) and gets effect 0x0F; no handler 0x4E (Curse's).</summary>
     [OracleFact]

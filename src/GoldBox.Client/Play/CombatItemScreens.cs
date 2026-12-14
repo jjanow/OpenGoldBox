@@ -318,6 +318,12 @@ public sealed partial class CombatChooser
                 PageSay(Text[CombatMsg.SpellAborted].Trim());
             return;
         }
+        if (View.Fight?.Spells is FightSpells { PodLineText: { } podLine } podSpells)
+        {
+            // a PoD spell routine's own line tpov_00ec:1b08(creature, text, 10, pause) (s188 lane T)
+            HandlerMessage(who, Text.Effect(podLine), CombatView.MessageTop, podSpells.PodLinePause);
+            return;
+        }
         if (e == EffectEvent.BeginsCasting)
         {
             Say(who, Text[CombatMsg.BeginsCasting]);

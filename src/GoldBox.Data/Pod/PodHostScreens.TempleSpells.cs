@@ -31,7 +31,7 @@ public static partial class PodHostScreens
         };
         if (g.Recalc is { } recalc)
             spells.PodRecalc = (flag, c) => recalc.Abilities(c, (byte)flag);
-        spells.Event += (c, _, ev) => TempleLine(g, c, ev);
+        spells.Event += (c, _, ev) => TempleLine(g, c, ev, spells.PodLineText);
         spells.Targets.Add(who);
         g.Effects.Cells.Spell = (byte)spell; // DS:A7D5
         spells.Routine(spell, who);
@@ -39,9 +39,13 @@ public static partial class PodHostScreens
     }
 
     /// <summary>A routine's line: the member's name and the message of its event.</summary>
-    private static void TempleLine(PodGame g, EclCharacter c, EffectEvent ev)
+    private static void TempleLine(PodGame g, EclCharacter c, EffectEvent ev, string? podLine = null)
     {
-        g.Player.Print(c.Name + " " + Text(g, $"CombatMsg.{ev}", ev.ToString()), true);
+        // a routine's own line (FightSpells.PodLineText, its pieces joined; s188 lane T), else the event's key
+        string text = podLine is { } key
+            ? string.Concat(key.Split('+').Select(k => Text(g, k, "")))
+            : Text(g, $"CombatMsg.{ev}", ev.ToString());
+        g.Player.Print(c.Name + " " + text, true);
         g.Player.WaitKey();
     }
 

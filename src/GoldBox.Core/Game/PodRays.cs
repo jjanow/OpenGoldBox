@@ -18,8 +18,8 @@ public interface IPodRayHost
     /// <c>tpov_00a1:4a85</c>): the ray's picture flown from the creature to the target.</summary>
     void Picture(byte n);
     void Fly(int fromX, int fromY, int toX, int toY, byte frames, byte delay);
-    /// <summary>PoD <c>tpov_00e2:12c9</c>(target, bonus, type): the saving throw made.</summary>
-    bool Save(EclCharacter target, byte bonus, byte type);
+    /// <summary>PoD <c>tpov_00e2:12c9</c>(target, type, modifier): the saving throw made (type 3 / 1 / 0, modifier 0).</summary>
+    bool Save(EclCharacter target, byte type, byte modifier);
     /// <summary>PoD <c>tpov_00e2:0000</c>(target, status, text): the target's status set, with ray
     /// <paramref name="ray"/>'s second text (CS:4BCB, 4BF7, 4C13).</summary>
     void Afflict(EclCharacter target, byte status, int ray);
@@ -29,6 +29,12 @@ public interface IPodRayHost
     void Damage(EclCharacter target, int damage);
     /// <summary>PoD <c>tpov_00bb:121c</c>(var done, 1, 1, spell): the creature casts the spell.</summary>
     void Cast(int spell, ref byte done);
+    /// <summary>DS:A7D2, the element mask, written as the rays go (8 each round, 0x48 for the third ray): the saves and
+    /// the damage read it (the magic-resistance and immunity tests).</summary>
+    void Element(byte mask);
+    /// <summary>DS:A7D5, the spell cell, written as the rays go (0x42 before the fourth ray's damage, the spell before
+    /// its cast).</summary>
+    void Spell(byte spell);
 }
 
 /// <summary>
@@ -47,8 +53,8 @@ public static class PodRays
     /// anew (<c>:4aee</c>: <see cref="IPodRayHost.Search"/>; found, the sight walk PoD <c>tpov_0130:03ec</c> from the
     /// creature's square to the target's with the range word d clears the not-in-sight flag, else it is 1). Each round:
     /// DS:A7D2 := 8; d := the distance to the target; with no target the rays end. The first ray not yet used whose reach
-    /// holds d: d ≤ 2 ray 1 (save bonus 3, status 8), d ≤ 3 ray 2 (bonus 1, status 7), d ≤ 4 ray 3 (DS:A7D2 := 0x48;
-    /// bonus 0, status 6): the message, the ray flown, the target saves (type 0) or takes the status; d ≤ 5 ray 4: the
+    /// holds d: d ≤ 2 ray 1 (save save type 3, status 8), d ≤ 3 ray 2 (type 1, status 7), d ≤ 4 ray 3 (DS:A7D2 := 0x48;
+    /// type 0, status 6): the message, the ray flown, the target saves (type 0) or takes the status; d ≤ 5 ray 4: the
     /// message, the ray, DS:A7D5 := 0x42, damage 2d8 + 1; after each a new search (not a new target). When no ray is
     /// left in reach, the next of the spells 0x54, 0x37, 0x15 not yet cast is cast (DS:A7D5 := it) with the flag. The
     /// rounds go on while some are left and the creature has a target. `[?]` The first search's walk range is the
@@ -69,6 +75,7 @@ public static class PodRays
         do
         {
             a7d2 = 8;
+            host.Element(8);
             var target = rec.Other;
             d = (byte)host.Distance(creature, target);
             tries--;
@@ -86,19 +93,23 @@ public static class PodRays
             if (ray > 0)
             {
                 if (ray == 3)
+                {
                     a7d2 = 0x48;
+                    host.Element(0x48);
+                }
                 used |= (byte)(1 << (ray - 1));
                 host.Message(creature, ray);
                 Flight(host, map, creature, target);
                 if (ray < 4)
                 {
-                    byte bonus = ray switch { 1 => 3, 2 => 1, _ => 0 };
-                    if (!host.Save(target, bonus, 0))
+                    byte type = ray switch { 1 => 3, 2 => 1, _ => 0 };
+                    if (!host.Save(target, type, 0))
                         host.Afflict(target, (byte)(9 - ray), ray);
                 }
                 else
                 {
                     a7d5 = 0x42;
+                    host.Spell(0x42);
                     host.Damage(target, host.Dice(2, 8) + 1);
                 }
                 Search(host, map, creature, rec, false, ref d, ref notInSight);
@@ -109,6 +120,7 @@ public static class PodRays
                     if ((used & (0x10 << i)) == 0)
                     {
                         a7d5 = Spells[i];
+                        host.Spell(Spells[i]);
                         host.Cast(Spells[i], ref notInSight);
                         used |= (byte)(0x10 << i);
                         break;

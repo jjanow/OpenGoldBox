@@ -59,7 +59,7 @@ public static class PodClientWiring
     /// (<see cref="PodClient.SavePath"/>, the reader <see cref="PodGame.LoadSave"/>), Secret Silver Blades' saves
     /// (<see cref="SecretSave"/>, the party import <see cref="PodSecretLoad"/>).
     /// </summary>
-    public static void LoadSaved(PodClient client, PodGame g, string savesRoot, string? sotsbGameDir)
+    public static void LoadSaved(PodClient client, PodGame g, string savesRoot, string? sotsbGameDir, IPodRoster? roster = null)
     {
         if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
                 ? client.SavePath(letter.ToString(), savesRoot) is not null
@@ -68,11 +68,22 @@ public static class PodClientWiring
         if (pick.Source == PodSaveMenus.Secret)
         {
             if (SecretSave(pick.Letter, savesRoot, sotsbGameDir) is { } secret)
+            {
                 PodSecretLoad.Load(g, secret.Savgam, secret.Read);
+                if (roster is not null)
+                    PodRosterErase.Members(roster, g.Memory.Party); // :09f2 per member after the joins (:26d3; ROSTER DELETES)
+            }
         }
         else if (client.SavePath(pick.Letter.ToString(), savesRoot) is { } path)
+        {
             g.LoadSave(path);
+            if (roster is not null)
+                PodRosterErase.Members(roster, g.Memory.Party); // the loader's :09f2 per member (ROSTER DELETES)
+        }
     }
+
+    /// <summary>PoD's roster beside the saves (null: no saves folder); its erase only under ROSTER DELETES.</summary>
+    public static IPodRoster? Roster { get; private set; }
 
     /// <summary>The Client's palette (the full-screen pictures load their DAC into it).</summary>
     public static ScreenPalette? Palette { get; private set; }
@@ -83,13 +94,17 @@ public static class PodClientWiring
         Path.Combine(ClientGame.SavesFolder(ClientGameKind.Sotsb, savesRoot), "characters");
 
     public static void Attach(PodClient client, ScreenPalette? palette, string? savesRoot = null, char slot = 'A',
-        Audio.ClientAudio? audio = null, string? gameDir = null, string? sotsbGameDir = null)
+        Audio.ClientAudio? audio = null, string? gameDir = null, string? sotsbGameDir = null, Func<bool>? rosterDeletes = null)
     {
         Palette = palette;
         Sound = new PodClientSound(audio, client.ModuleDirectory).Unit();
         PodHostScreens.AttachSound(client.Hooks, Sound);
         // PoD tpov_006e:2989 (the start menu's and the camp's Save): the slot menu A..J (PodSaveMenus), then the writer;
         // a failed write shows DS:2059 "can't save.  disk is full." (the room test's message) and writes nothing
+        // The roster (.pc) beside the saves; its erase tpov_006e:09f2 (Drop, the writer, the loads) only under ROSTER
+        // DELETES (decided s61, off by default), in that folder only.
+        var podRoster = Roster = savesRoot is null ? null : new PodRosterFolder(ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot),
+            SotsbRosterFolder(savesRoot), rosterDeletes);
         Action<PodGame>? save = savesRoot is null ? null : g =>
         {
             if (PodSaveMenus.SaveSlot(g) is not { } letter)
@@ -103,7 +118,9 @@ public static class PodClientWiring
             {
                 g.Player.Print(g.Content.ModuleTexts()?.GetValueOrDefault("PodSave.DiskFull") ?? "can't save.  disk is full.", true);
                 g.Player.WaitKey();
+                return;
             }
+            PodRosterErase.Members(podRoster!, g.Memory.Party); // the writer's :09f2 per member (:2e9e), after its files
         };
         PodHostScreens.Attach(client.Hooks, save);
         // SHOP's stock tables live in GAME.EXE (not in the module yet): known when the game folder is PoD's.
@@ -121,15 +138,19 @@ public static class PodClientWiring
         // slot Z (engine save "z") for PROGRAM 1's restart; Add > Secret reads SotSB's roster folder.
         if (savesRoot is not null)
         {
-            var podSaves = ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot);
-            var files = new PodStartFiles(new PodRosterFolder(podSaves, SotsbRosterFolder(savesRoot)),
+            var files = new PodStartFiles(podRoster!,
                 // PoD tpov_006e:203e: "load from where?" (Pools: the Client's saves of PoD; Secret: Silver Blades' saves,
                 // SecretSave), the slots that have a save, the reader (Pools) or the party import (Secret, PodSecretLoad)
-                Load: g => LoadSaved(client, g, savesRoot, sotsbGameDir),
+                Load: g => LoadSaved(client, g, savesRoot, sotsbGameDir, podRoster),
                 Save: save);
             client.Flow ??= g => new PodGameFlow(g, files, program)
             {
-                SaveSlotZ = game => PodClient.WriteSave(game, 'Z', savesRoot),
+                SaveSlotZ = game =>
+                {
+                    var path = PodClient.WriteSave(game, 'Z', savesRoot);
+                    PodRosterErase.Members(podRoster!, game.Memory.Party); // the same writer's :09f2 (ROSTER DELETES)
+                    return path;
+                },
                 EraseSlotZ = path => File.Delete(path),
             };
         }

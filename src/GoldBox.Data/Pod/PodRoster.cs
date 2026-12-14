@@ -26,8 +26,24 @@ public interface IPodRoster
     void Erase(string name);
 }
 
-/// <summary>The roster in folders: PoD's characters in <paramref name="podDir"/>, SotSB's in <paramref name="sotsbDir"/> (none: empty).</summary>
-public sealed class PodRosterFolder(string podDir, string? sotsbDir) : IPodRoster
+/// <summary>The roster erase <c>tpov_006e:09f2</c> run per member by the save writer (after the member's files,
+/// docs/re/pod-ecl.md) and the loaders (Pools and Secret, after the joins).</summary>
+public static class PodRosterErase
+{
+    public static void Members(IPodRoster roster, EclParty? party)
+    {
+        if (party is null)
+            return;
+        foreach (var c in party.Members)
+            roster.Erase(c.Name);
+    }
+}
+
+/// <summary>The roster in folders: PoD's characters in <paramref name="podDir"/>, SotSB's in <paramref name="sotsbDir"/> (none: empty).
+/// <paramref name="deletes"/>: ROSTER DELETES (decided s61, off by default; null = off): the program's erase
+/// <c>tpov_006e:09f2</c> (Drop, the save writer, the loads) removes files only when it answers true, and then only in
+/// <paramref name="podDir"/> (the engine's roster folder, never the game's).</summary>
+public sealed class PodRosterFolder(string podDir, string? sotsbDir, Func<bool>? deletes = null) : IPodRoster
 {
     private string? Dir(byte mode) => mode == 0 ? sotsbDir : podDir;
 
@@ -67,9 +83,20 @@ public sealed class PodRosterFolder(string podDir, string? sotsbDir) : IPodRoste
 
     public void Erase(string name)
     {
+        if (deletes?.Invoke() != true)
+            return; // ROSTER DELETES off: the roster keeps every character
         foreach (var n in PodSaveRules.RosterErased(name))
             if (Find(podDir, n) is { } f)
-                File.Delete(f);
+            {
+                try
+                {
+                    File.Delete(f);
+                }
+                catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+                {
+                    // a failed delete leaves the file (the program's handling of one not read [?])
+                }
+            }
     }
 
     /// <summary>

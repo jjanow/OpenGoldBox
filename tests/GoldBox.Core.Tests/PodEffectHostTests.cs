@@ -38,6 +38,17 @@ public class PodEffectHostTests
         return (fx, unit);
     }
 
+    /// <summary>Id 0x75 (the table's tpov_00a1:4c33, the eye rays, outside tpov_007c) reaches the rays' host
+    /// (EffectHandlers.PodRays.cs) instead of "not ported"; with no fight attached the host says what it lacks.</summary>
+    [Fact]
+    public void Handler_0x75_runs_the_eye_rays_host_tpov_00a1_4c33()
+    {
+        var (fx, _) = Engine(Creature());
+        fx.PodRun(0x75, Creature(), null, false);
+        Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("not ported") || d.Contains("no PoD handler"));
+        Assert.Contains(fx.Diagnostics, d => d.Contains("eye rays (id 0x75)"));
+    }
+
     [Fact]
     public void A_handlers_combat_line_sets_the_status_tpov_00e2_0000()
     {

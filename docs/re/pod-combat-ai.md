@@ -241,7 +241,7 @@ the probes, the target list) reads six cells per icon (`IconCells`), PoR, Curse 
   (creature, target), asked with no target too; no target ends the rays. The first ray not yet used whose reach holds d:
   d ≤ 2 ray 1, ≤ 3 ray 2, ≤ 4 ray 3 (DS:A7D2 := 0x48), ≤ 5 ray 4: the message `tpov_00ec:1b08` (texts CS:4BB2, 4BDC,
   4C01, 4C1D), the ray (`:4a85`: picture 0x11, flight from the creature to the target, 1 frame, delay 0x1E); rays 1–3:
-  the save `tpov_00e2:12c9`(target, bonus 3 / 1 / 0, 0), failed: status 8 / 7 / 6 (`tpov_00e2:0000`, texts CS:4BCB,
+  the save `tpov_00e2:12c9`(target, type 3 / 1 / 0, modifier 0), failed: status 8 / 7 / 6 (`tpov_00e2:0000`, texts CS:4BCB,
   4BF7, 4C13); ray 4: DS:A7D5 := 0x42 and damage 2d8 + 1 (`tpov_00e2:13bf`, `:1d19`); then a search (not a new
   target). No ray in reach: the first of the spells 0x54, 0x37, 0x15 not yet cast is cast (`tpov_00bb:121c` with the
   not-in-sight byte as its done; DS:A7D5 := the spell). The rounds go on while some are left and there is a target.
@@ -249,7 +249,9 @@ the probes, the target list) reads six cells per icon (`IconCells`), PoR, Curse 
   alike with the stack filled 0x03, 0x7F or 0xEE (words 0x0303, 0x7F7F, 0xEEEE); filled 0 (range 0) 75 of them differ
   (the first target counts as out of sight). The walk stops past 2 · range + 1 (16 bits): a word whose limit lies
   below the longest walk on the map (small words, or one near 0x8000 / 0xFFFF where the limit wraps) would play
-  differently; the port takes 0xFFFF (rule (b)). Ported as `PodRays.Rays`; 500 cases.
+  differently; the port takes 0xFFFF (rule (b)). Ported as `PodRays.Rays`; 500 cases. Effect id 0x75 (the Beholder,
+  the Elder Orb, the Death Tyrant: MON1SPC blocks 31, 94, 95) runs it in a fight since s188 (`EffectHandlers.PodRays.cs`,
+  the host on the fight's own pieces; checked on Xvfb against DOSBox-X).
 - `:3d7e`, Alt-X in a fight (Curse `tpov_008d:48d9`): only when ParamStr(3) equals the program's word at CS:3D65;
   then the message (CS:3D6A), and over the creature list every creature of side 1 leaves play (+0x1EE := 0, status
   +0x1ED := 6, its slot's size DS:9EF4 + 4 · slot := 0, the slot by `tpov_0135:0d1a`), each creature asked after

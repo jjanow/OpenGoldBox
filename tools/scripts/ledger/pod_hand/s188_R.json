@@ -1,0 +1,14 @@
+{
+ "tpov_00a1:4c33": [
+  "W",
+  "s188 lane R: live caller. Effect id 0x75 (class 14, the monster's turn) -> PodEffects.Handler -> SpellUnit hook -> EffectHandlers.PodEyeRays (PodNested) -> PodRays.Rays with PodRayHost (kit PodAim search, DistancePod, CotabLine row 10 + pause, F.Flight, SavingThrow(type 3/1/0, modifier 0), PodInflictStatus, PodNonWeaponDamage, PodCastNowAi). Seen on Xvfb (Client): Beholders (MON1 31 copied over 27, pod_monster_swap.py) at Kuto's gate fire all four rays with PoD's own lines, statuses, casts and damage; DOSBox-X matched for rays 2 and 4 and the casts (rays 1 and 3 not caught there); PodEffectHostTests, PodPlayerAimProgramTests"
+ ],
+ "tpov_00a1:4aee": [
+  "W",
+  "s188 lane R: the rays' target search on the live path (PodRayHost.Search = the kit's PodAim.Search(c, 0xFF, own 0, new, relaxed 0)); seen on Xvfb"
+ ],
+ "tpov_00a1:4a85": [
+  "W",
+  "s188 lane R: the ray flight on the live path (picture 0x11 = COMSPR 4, 1 frame, delay 0x1E through F.Flight); drawn in the Client since s188 (PodCombatDrawer draws view.Flying, the flight's scroll moves PoD's origin); the spark and the view move match DOSBox-X (rays 2 and 4)"
+ ]
+}

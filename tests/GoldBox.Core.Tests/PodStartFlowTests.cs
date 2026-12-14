@@ -130,6 +130,32 @@ public class PodStartFlowTests
         Assert.Equal(16, g.Vm.CurrentScript);
     }
 
+    /// <summary>s188: a Secret load (DS:AE83 = 0) sets DS:8811 := 0 (tpov_006e:2352), also after a Pools load set it:
+    /// the game is no longer a loaded one, Begin starts a new game with the imported party.</summary>
+    [PodFact]
+    public void A_secret_load_after_a_pools_load_begins_a_new_game()
+    {
+        if (!SotsbData.Present)
+            return;
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        var a = Path.Combine(PodGameTests.Module(), "saves", "a.json");
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podr2-none"), null),
+            Load: game =>
+            {
+                game.LoadSave(a);
+                Assert.True(game.Loaded);
+                game.Memory.Party!.Members.Clear(); // the menu offers Load only with no party: as if all were dropped
+                PodSecretLoad.Load(game, File.ReadAllBytes(Path.Combine(SotsbData.Dir!, "SAVGAMA.DAT")),
+                    PodSecretLoad.FolderReader(SotsbData.Dir!));
+            });
+        Answer(player, 2, 7); // Load Saved Game (listed 2); Begin (listed 7)
+        Assert.True(new PodStartMenuHost(g, files, null).Run());
+        Assert.False(g.Loaded);
+        Assert.Equal(1, g.SecretLoads);
+        Assert.NotEmpty(g.Memory.Party!.Members);
+    }
+
     /// <summary>s186 lane R2: the start menu entered from a game loaded before it (PROGRAM 0: the training hall from a
     /// --save game) takes Begin's DS:880C := DS:880D; it left mode 0 (the start menu's screen over the script).</summary>
     [PodFact]

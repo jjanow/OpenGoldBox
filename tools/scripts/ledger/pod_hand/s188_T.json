@@ -1,0 +1,54 @@
+{
+ "tpov_00e2:149c": [
+  "W",
+  "lane S3's PutOutOfPlay / lane B's surrender line; s188 T: turn undead's flee (PodTurnCalls.Flees) now says its text CS:10AE (tpov_00a1:1275, CombatMsg.IsTurned at PoD's offset) by 1b08(c, text, 10, 1) when in play, FightNotice.Turned (PodHandlerTextTests.A_turned_creature_says_so_before_it_flees)"
+ ],
+ "tpov_00e2:160b": [
+  "W",
+  "FightSpells.PodRemoveWithLine; s188 T: its line CS:1602 (tpov_00e2:1648, 1b08 row 10 pause 1) through FightSpells.PodLineText, shown by CombatPlayer.SpellEvent"
+ ],
+ "tpov_00e2:0000": [
+  "W",
+  "EffectHandlers.PodInflictStatus; s188 T: the spell routines' own texts too (tpov_00bb 429b / 5142 / 5382 / 54d9 / 57b2 / 617e, StatusText; PodHandlerTextTests, PodSpellRoutineTests.The_slaying_routines_say_their_own_lines)"
+ ],
+ "tpov_00bb:41d1": [
+  "W",
+  "Raise Dead; s188 T: its line CS:41C7 (1b08, 10, 1) via PodLineText (was not shown in a fight)"
+ ],
+ "tpov_00bb:51d1": [
+  "W",
+  "Resurrection; s188 T: its line DS:4025 + CS:51C5 via PodLineText (PodSpellRoutineTests.Resurrection_says_its_own_line)"
+ ],
+ "tpov_00bb:560d": [
+  "W",
+  "Stone to flesh; s188 T: its line DS:4025 + CS:55F9 (1b08, 10, 0) via PodLineText"
+ ],
+ "tpov_00bb:2f08": [
+  "W",
+  "Cure Disease; s188 T: its line DS:4025 + CS:2F02 (1b08, 10, 0) via PodLineText"
+ ],
+ "tpov_00bb:3ad0": [
+  "W",
+  "Harm; s188 T: the add gets PoD's empty text CS:3ACF (no message; SotSB's line was shown), then its line DS:4025 + DS:456D (1b08, 10, 1) via PodLineText"
+ ],
+ "tpov_00bb:3d5e": [
+  "W",
+  "the age spell 63; s188 T: CS:3D3A (clamped at 18) / CS:3D4E via PodLineText"
+ ],
+ "tpov_00bb:652d": [
+  "W",
+  "breath 0x5A; s188 T: its line CS:651D through EffectHandlers.PodLine (was the Client's wording)"
+ ],
+ "tpov_00bb:6728": [
+  "W",
+  "thrown lightning 0x5B; s188 T: its line CS:6715 through PodLine"
+ ],
+ "tpov_00bb:6874": [
+  "W",
+  "cone breaths; s188 T: CS:686A + CS:685B / 6860 / 6865 by id through PodLine"
+ ],
+ "tpov_005f:15d0": [
+  "W",
+  "FightMenu.PodSpeed; s188 T: the prompt DS:29F3 + CS:15CB + n + CS:15CD (CombatPlayer.ChooseSpeed's PoD branch)"
+ ]
+}

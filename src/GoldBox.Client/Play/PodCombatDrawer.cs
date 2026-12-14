@@ -77,6 +77,16 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
                 VgaDraw.PictureIn(f, MapX, MapY, x1 - MapX, y1 - MapY, px, py, still.Width, still.Height, pixels, SeeThrough);
             }
         }
+        // The moving icon of a flight (PoD tpov_00ec:1f07 drawing the frames tpov_00ec:1cbc loaded; CombatChooser's
+        // DrawFlying sets view.Flying): icon slot n holds COMSPR n − 0x0D (its second picture the block + 0x80, mirrored
+        // by root 263c), drawn over the map at its third-of-a-square cell, see-through 8. Unwired before s188: no PoD
+        // flight (missiles, casts, the eye rays) was drawn.
+        if (view.Flying is { } fy && Still("COMSPR", fy.Sprite) is { Items.Count: > 0 } fs)
+        {
+            var pixels = fy.Mirror ? PodCombatIcons.Mirror(fs.Items[0], fs.Width, fs.Height) : fs.Items[0];
+            VgaDraw.PictureIn(f, MapX, MapY, x1 - MapX, y1 - MapY, MapX + fy.Cx * (Square / 3), MapY + fy.Cy * (Square / 3),
+                fs.Width, fs.Height, pixels, SeeThrough);
+        }
     }
 
     /// <summary>

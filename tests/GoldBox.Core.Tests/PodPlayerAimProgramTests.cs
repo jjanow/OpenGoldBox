@@ -335,11 +335,13 @@ public class PodPlayerAimProgramTests
         public void Picture(byte n) => Log.Add($"picture {n}");
         public void Fly(int fx, int fy, int tx, int ty, byte frames, byte delay) =>
             Log.Add($"fly {fx & 0xFF} {fy & 0xFF} {tx & 0xFF} {ty & 0xFF} {frames} {delay}");
-        public bool Save(EclCharacter t, byte bonus, byte type) { Log.Add($"save {Who(t)} {bonus} {type}"); return Next("save") != 0; }
+        public bool Save(EclCharacter t, byte type, byte modifier) { Log.Add($"save {Who(t)} {type} {modifier}"); return Next("save") != 0; }
         public void Afflict(EclCharacter t, byte status, int ray) => Log.Add($"status {Who(t)} {status}");
         public int Dice(byte n, byte sides) { Log.Add($"dice {n} {sides}"); return k.GetProperty("dice").GetInt32(); }
         public void Damage(EclCharacter t, int damage) => Log.Add($"damage {Who(t)} {damage & 0xFF} 0 0");
         public void Cast(int spell, ref byte done) => Log.Add($"cast {spell} 1 1 {done}");
+        public void Element(byte mask) { }
+        public void Spell(byte spell) { }
     }
 
     /// <summary>PoD <c>tpov_00a1:4c33</c>, the eye rays with PoD <c>tpov_00a1:4aee</c> and PoD <c>tpov_00a1:4a85</c> (<see cref="PodRays.Rays"/>):

@@ -163,7 +163,7 @@ public static partial class PodHostScreens
     public static PodCampRest NewRest(PodGame g)
     {
         var p = g.Player;
-        return new PodCampRest(g.Memory, g.Camp, g.SpellLevel)
+        return g.Rest = new PodCampRest(g.Memory, g.Camp, g.SpellLevel)
         {
             // tpov_00e2:212c(0, 1, c): one point, no maximum test [?] the flag's order; lane R's PodRecalc.Heal
             Heal = c => g.Recalc is not null && PodRecalc.Heal(c.Record, 1, false, false),

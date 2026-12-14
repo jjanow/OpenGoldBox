@@ -90,7 +90,9 @@ public class PodContinueBattleTests
         }
         try
         {
-            var end = DateTime.UtcNow.AddSeconds(60);
+            // real-time pacing (the fight's delays run on the clock): since s188 PoD's flights scroll the view as the program
+            // does (CombatChooser.FlightScroll), about 60 s here on a loaded machine; the limit only catches a hang
+            var end = DateTime.UtcNow.AddSeconds(240);
             ChoiceRequest? question = null;
             var seen = new List<string>();
             while (question is null)
@@ -123,7 +125,7 @@ public class PodContinueBattleTests
             Step();
             Assert.NotSame(question, runner.Pending);
             // Yes: the fight goes on (done cleared), so the next round's end asks again; No would end it
-            end = DateTime.UtcNow.AddSeconds(60);
+            end = DateTime.UtcNow.AddSeconds(240);
             while (!(runner.Pending is ChoiceRequest { MenuPrompt: not null } again && !ReferenceEquals(again, question)))
             {
                 Assert.True(DateTime.UtcNow < end, $"waiting for the second question, pending {runner.Pending}, rounds {rounds}");

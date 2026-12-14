@@ -92,6 +92,14 @@ the front end joins the pieces. The display calls, read from the program:
 - `tpov_00ec:2601`(creature, flag, text): in a fight the picture `:1e6d`(flag 1: 0x15, the effect's; 0: 0x17, the
   damage's), the line `:1b08`(text, 10, 0), then the picture's frames on the creature (DS:87F8 + 0x11 rounds for flag
   1, once for 0). The handler unit always passes 1.
+- Out of a fight (read s188 from the bytes, `:1b76`–`:1be6`): `:1b08` takes R = 0x12 while resting (DS:AE7D ≠ 0), else
+  0x11; root 4201:0217(1, R, 0x26, 0x16) clears, the name at (1, R + 1) (`:1c22`), the text by root 047f:0498 from
+  (1, R + 2) to (0x26, 0x16) in colour 10; the pause flag runs root 047f:0d1a (global byte 0x11 × 100 ms) and `:1bef`,
+  which outside a fight clears (1, 0x12)–(0x26, 0x16) (`:1c0c`; in a fight (0x17, 0x0A)–(0x26, 0x15)). `:2601` outside a
+  fight is `:1b08`(text, 10, 1) alone (`:27a5`): no picture, no frames. Host: the game's own engine (`PodGame.Effects`,
+  outside a fight) is heard by the Client's `PodOutsideEffects` (handler lines, the effect message, the healed line, the
+  status line of `tpov_00e2:0000` without its pause); what `tpov_00e2:0000` does after its line out of a fight, and the
+  out-of-fight drawing of the damage, cloud and other status events, are not read `[?]`.
 - `tpov_00ec:296e`(creature): HP 0x1FC = the maximum 0xB2 → the "fully" string CS:294A, else CS:295A; `:1b08`(10, 1).
 - `tpov_00e2:0000`(creature, status, text): `:1b08`(text, 10, 0) before the status steps.
 - `tpov_00e2:2039`: unaffected → CS:202B, `:1b08`(10, 1); else the add, then a non-empty text by `:2601`(1) and `:1bef`.

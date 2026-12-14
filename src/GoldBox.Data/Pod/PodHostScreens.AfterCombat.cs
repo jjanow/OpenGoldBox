@@ -76,6 +76,12 @@ public static partial class PodHostScreens
         state.Share = share.Value;
         PodAfterCombat.Run(party, c => fight?.Record(c), () => g.Memory.PodGlobals, state, new AfterCombatPlayer(g, state, AfterCombatProgramTexts));
         share.Value = state.Share;
+        // DS:B01E..B023 are the ECL compare flags (= != < > <= >=; the IF handler reads B01D + op - 0x15): the step leaves
+        // = set after a fight the party did not flee and != after a flight or a wipe, which the script's IFEQ / IFNE after
+        // COMBAT read (block 75's three final fights: IFEQ -> on; s188 lane C: the flags were never copied, so the script
+        // ran on stale flags and looped back into Xoham's fight).
+        for (int i = 0; i < vm.Flags.Length && i < state.B01E.Length; i++)
+            vm.Flags[i] = state.B01E[i] != 0;
         if (state.PartyGone != 0)
         {
             // DS:8814, the same flag ECL DAMAGE sets: the area's run loop stops (PodAreaLoop.Ended) after the defeat

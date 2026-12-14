@@ -82,18 +82,18 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
             // start-over) goes back. The commands' own writes (Load's tpov_006e:203e) stay.
             Globals.CopyTo(globals);
             byte c = loop.D880C = m.GameMode, d = loop.D880D = m.PreviousGameMode;
-            int loadsBefore = _g.Loads;
+            int loadsBefore = _g.Loads, secretBefore = _g.SecretLoads;
             var r = loop.Pass();
             Globals[PodStartMenu.TrainGlobal] = globals[PodStartMenu.TrainGlobal];
-            if (_g.Loads != loadsBefore)
+            if (_g.Loads != loadsBefore || _g.SecretLoads != secretBefore)
             {
-                // A Pools load in this pass (read s187, tpov_006e:203e): the reader takes DS:880D and DS:880C from the
-                // .PTY (:23b7, :23d1), sets DS:8811 := (DS:AE83 = 1) (:2352-:235c: 1 for Pools, 0 for Secret) and
-                // ends with DS:880C := 0 (:2818); Begin's DS:880C := DS:880D then takes the saved previous mode, and
-                // with DS:8811 set picks its start by that mode. A Secret load (PodSecretLoad) loads no game here
-                // (Loads does not move): the program clears DS:8811 there; the host leaves it as a Pools load before set it (open, s187).
+                // A load in this pass (read s187, tpov_006e:203e): DS:8811 := (DS:AE83 = 1) (:2352-:235c: 1 for Pools,
+                // 0 for Secret; the game's Loaded, which the area loop's entry tpov_0040:2a30 reads as DS:8811) and
+                // DS:880C := 0 (:2818). A Pools load takes DS:880D and DS:880C from the .PTY (:23b7, :23d1) first; Begin's
+                // DS:880C := DS:880D then takes the saved previous mode, and with DS:8811 set picks its start by that
+                // mode. A Secret load (PodSecretLoad) reads no modes: Begin starts a new game with its party (s188).
                 _g.Memory.GameMode = 0;
-                loop.D8811 = true;
+                loop.D8811 = _g.Loaded;
             }
             else
             {

@@ -445,6 +445,8 @@ public sealed partial class EffectHandlers : IFightEffects
     /// the record that followed it then, which the program's freed record still points to (Dispel Magic's walk).</summary>
     internal Action<EclCharacter, byte[], byte[]?>? Leaving { get; set; }
 
+    private readonly HashSet<byte[]> _removing = new(ReferenceEqualityComparer.Instance);
+
     /// <summary>
     /// 0x2AF10: the record given, or the first with this id; nothing when none. When its byte 4 is set the handler of
     /// <paramref name="id"/> runs with "removed" first; then it leaves the list.
@@ -454,8 +456,26 @@ public sealed partial class EffectHandlers : IFightEffects
         node ??= FindEffect(c, id);
         if (node is null)
             return;
-        if (node[4] != 0)
-            CallHandler(id, c, node, true);
+        // Original bug, fixed (docs/re/original-bugs.md "a handler that removes its own effect", s188): the program
+        // runs the handler before the unlink, so a handler that removes its own effect again (PoD's 3,
+        // tpov_007c:017a, through tpov_00e2:0104) finds the same record and recurses until the stack runs out. A
+        // removal of PoD's effect 3 already under way for this record is not started again: the handler runs once.
+        // Only there: other handlers' re-entries end by themselves (PoR's 121 rolls on each pass, oracle-checked in
+        // HandlerCallProgramTests) and stay as the program.
+        bool once = PodRolls && id == 3;
+        if (once && _removing.Contains(node))
+            return;
+        if (once)
+            _removing.Add(node);
+        try
+        {
+            if (node[4] != 0)
+                CallHandler(id, c, node, true);
+        }
+        finally
+        {
+            _removing.Remove(node);
+        }
         int i = c.Effects.FindIndex(e => ReferenceEquals(e, node));
         if (i >= 0)
         {

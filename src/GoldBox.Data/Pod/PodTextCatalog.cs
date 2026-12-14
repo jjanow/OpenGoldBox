@@ -328,6 +328,42 @@ public static class PodTextCatalog
         ["CombatMsg.TurnsUndead"] = 0x1F6E0, // tpov_00a1:109e, turn undead tpov_00a1:10d8's lines (s187 lane T)
         ["CombatMsg.IsDestroyed"] = 0x1F6FA, // tpov_00a1:10b8
         ["CombatMsg.NothingHappens"] = 0x1F707, // tpov_00a1:10c5 (tpov_00ec:1aac, row 24)
+        // s188 lane T: the spell routines' own tpov_00e2:0000 texts (unit tpov_00bb at GAME.OVR 0x29D34 + the CS offset)
+        ["PodFx.tpov_00bb:4284"] = 0x2DFB8, // :42fe, Slay Living (status 6)
+        ["PodFx.tpov_00bb:5127"] = 0x2EE5B, // :5190, 104 (status 8)
+        ["PodFx.tpov_00bb:5377"] = 0x2F0AB, // :5488, Power Word Kill (status 6)
+        ["PodFx.tpov_00bb:54bd"] = 0x2F1F1, // :5536, 111 (status 6)
+        ["PodFx.tpov_00bb:57a2"] = 0x2F4D6, // :5818 after DS:4025 (:580e), 114 (status 7)
+        ["PodFx.tpov_00bb:6175"] = 0x2FEA9, // :61de / :6275, 125 (status 6)
+        // s188 lane T: the spell routines' other own lines (tpov_00ec:1b08 row 10; FightSpells.PodLineText)
+        ["PodFx.tpov_00bb:2f02"] = 0x2CC36, // :2f2f after DS:4025, 39 / 106 Cure Disease (no pause)
+        ["PodFx.tpov_00bb:41c7"] = 0x2DEFB, // :426b, Raise Dead
+        ["PodFx.tpov_00bb:51c5"] = 0x2EEF9, // :5251 after DS:4025, 105 Resurrection
+        ["PodFx.tpov_00bb:55f9"] = 0x2F32D, // :5660 after DS:4025, 113 (no pause)
+        ["PodFx.tpov_00bb:3d3a"] = 0x2DA6E, // :3db3, 63 (the age clamped at 18)
+        ["PodFx.tpov_00bb:3d4e"] = 0x2DA82, // :3dd5, 63
+        ["PodFx.tpov_00e2:1602"] = 0x32E12, // tpov_00e2:1638, :160b's line (unit tpov_00e2 at GAME.OVR 0x31810)
+        ["PodFx.tpov_005f:15cb"] = 0x9835, // tpov_005f:15f4, the speed menu's prompt (unit at GAME.OVR 0x826A)
+        ["PodFx.tpov_005f:15cd"] = 0x9837, // tpov_005f:1617
+        ["PodFx.tpov_00bb:651d"] = 0x30251, // :65c8, the breath 0x5A's line
+        ["PodFx.tpov_00bb:6715"] = 0x30449, // :67a5, the thrown lightning 0x5B's line
+        ["PodFx.tpov_00bb:686a"] = 0x3059E, // :6a12, the cone breaths' line, then the element's word
+        ["PodFx.tpov_00bb:685b"] = 0x3058F, // :68d1 (0x53, 0x54)
+        ["PodFx.tpov_00bb:6860"] = 0x30594, // :6911 (0x55)
+        ["PodFx.tpov_00bb:6865"] = 0x30599, // :6937 (0x60)
+        // s188 lane T: CombatMsg keys the Client words, at PoD's own strings
+        ["CombatMsg.IsTurned"] = 0x1F6F0, // tpov_00a1:10ae, passed to tpov_00e2:149c at tpov_00a1:1275 (its 1b08, 10, 1)
+        ["CombatMsg.HandlerStronger"] = 0x2BD59, // tpov_00bb:2025 (Enlarge :2125); 59's own copy CS:3BFA, same bytes
+        ["CombatMsg.SpellMagicDispelled"] = 0x2CD3A, // tpov_00bb:3006, Dispel Magic :314a (tpov_00ec:2601)
+        ["CombatMsg.SpellCurseLifted"] = 0x2D047, // tpov_00bb:3313, Remove Curse :3360 (tpov_00ec:2601)
+        // s188 lane R (the eye rays tpov_00a1:4c33, EffectHandlers.PodRays.cs): Curse's ray keys at PoD's own strings
+        // ("is killed", CS:4C13, already has its first copy above as EffectMsg.CotabRayKilled)
+        ["EffectMsg.CotabDisintegrateRay"] = 0x231F4, // tpov_00a1:4bb2
+        ["EffectMsg.CotabDisintegrated"] = 0x2320D, // tpov_00a1:4bcb
+        ["EffectMsg.CotabStoneRay"] = 0x2321E, // tpov_00a1:4bdc
+        ["EffectMsg.CotabRayStoned"] = 0x23239, // tpov_00a1:4bf7
+        ["EffectMsg.CotabDeathRay"] = 0x23243, // tpov_00a1:4c01
+        ["EffectMsg.CotabWoundsYou"] = 0x2325F, // tpov_00a1:4c1d (PoD's wording differs from Curse's)
     };
 
     /// <summary>Strings in GAME.EXE's unpacked image (its data segment), by key (image offsets).</summary>
@@ -519,6 +555,11 @@ public static class PodTextCatalog
         ["PodFx.ds:469d"] = 0xE50D, // DS:469D
         ["PodFx.ds:488b"] = 0xE6FB, // DS:488B
         ["PodFx.ds:5127"] = 0xEF97, // DS:5127
+        // s188 lane T
+        ["PodFx.ds:456d"] = 0xE3DD, // DS:456D, Harm's line tpov_00bb:3b2b after DS:4025
+        ["PodFx.ds:29f3"] = 0xC863, // DS:29F3, the speed menu's prompt tpov_005f:15ea (and tpov_006b:1697)
+        ["CombatMsg.Flee"] = 0xC0B5, // DS:2245, tpov_005f:137e's yes / no question (tpov_0108:2254)
+        ["CombatMsg.Blocked"] = 0xC0DE, // DS:226E, tpov_005f:1411 by tpov_00ec:1aac (row 24); its spelling kept
     };
 
     /// <summary>The keys SotSB's catalogue also has (PoD's name-table keys with the same names included).</summary>

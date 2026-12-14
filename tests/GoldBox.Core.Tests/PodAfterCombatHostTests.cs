@@ -117,6 +117,10 @@ public class PodAfterCombatHostTests
             player.Answers.Enqueue(1); // No = leave
             var state = PodHostScreens.AfterCombat(g, null);
             Assert.Equal(0, state.PartyGone);
+            // DS:B01E..B023 are the ECL compare flags: = set, != clear after a fight not fled (s188 lane C: the script's IFEQ
+            // after COMBAT read stale flags before; block 75's final fights looped)
+            Assert.True(g.Vm.Flags[0]);
+            Assert.False(g.Vm.Flags[1]);
         }
         finally
         {

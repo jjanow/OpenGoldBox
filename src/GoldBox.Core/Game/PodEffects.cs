@@ -239,7 +239,8 @@ public sealed partial class PodEffects(IPodEffectCalls calls)
             Diagnostics.Add($"no PoD handler for id {id}");
             return;
         }
-        if (!Run(routine, c, node, removed))
+        // a handler in another unit (0x75: tpov_00a1:4c33, the eye rays) is the host's, through the same hook
+        if (!Run(routine, c, node, removed) && !(routine.Contains(':') && SpellUnit?.Invoke(id, c, node, removed) == true))
             Diagnostics.Add($"PoD handler {routine} (id {id}) not ported");
     }
 

@@ -71,6 +71,8 @@ public sealed partial class PodExploreScreen : IScreen
         var all = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
         _words = all.Length == 7 ? all[1..] : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
         _combat = new PodCombatClient(game, runner, font);
+        // The outside engine's handler lines (exploring, the camp, its rest): tpov_00ec:1b08's out-of-fight branch (s188).
+        GoldBox.Client.Play.PodOutsideEffects.Attach(game, _combat.Chooser.Text);
         _flow = client.Flow?.Invoke(game); // the intro, title and start menu, the end game (lane W2); null: the area loop at once
         _runner.Start(() =>
         {

@@ -36,6 +36,9 @@ public sealed partial class EffectHandlers
             case 0x7C: // PoD tpov_00bb:6b64
                 Pod7C(c);
                 return true;
+            case 0x75: // PoD tpov_00a1:4c33, the eye rays (the combat unit; EffectHandlers.PodRays.cs), on the engine's cells
+                PodNested(() => PodEyeRays(c));
+                return true;
         }
         return false;
     }
@@ -103,14 +106,20 @@ public sealed partial class EffectHandlers
         byte enemy = c[0x1EF] == 0 ? (byte)1 : (byte)0;
         if (s.Targets.Any(t => t is not null && t[0x1EF] != enemy) || s.Targets.Count == 0)
             return;
-        PodBreathHits(c, s, damage);
+        // the line tpov_00bb:6a2c: CS:686A + the element's word (:68d1 / :6911 / :6937), row 10, pause 1
+        PodBreathHits(c, s, damage, node[0] switch
+        {
+            0x55 => "tpov_00bb:686a+tpov_00bb:6860",
+            0x60 => "tpov_00bb:686a+tpov_00bb:6865",
+            _ => "tpov_00bb:686a+tpov_00bb:685b",
+        });
         node[3]--;
         FightRules.EndActions(F.Record(c));
         Cells.MultiTarget = 0;
     }
 
     /// <summary>
-    /// PoD tpov_00bb:652d (0x5A), the fire breath: DS:A7DC = 1; in the first round (DS:AE8D = 0) the count (node +3) := 3;
+    /// PoD tpov_00bb:652d (0x5A), the fire breath `[?]` (its line CS:651D names another element): DS:A7DC = 1; in the first round (DS:AE8D = 0) the count (node +3) := 3;
     /// 0 → nothing. The pick (spell 0x3D); picked → the cone <c>:1736</c> with length 3 and width 0xFF `[?]` (as read); no
     /// target → nothing; DS:A7D2 = 0x20, the line, the flight, each target saves (type 3) and takes the breather's maximum
     /// hit points (halved when saved); the count − 1; the actions end. DS:A7DC = 0.
@@ -129,15 +138,15 @@ public sealed partial class EffectHandlers
         if (s.Targets.Count == 0)
             return;
         F.DamageFlags = 0x20;
-        PodBreathHits(c, s, c[0xB2]);
+        PodBreathHits(c, s, c[0xB2], "tpov_00bb:651d"); // its line :65d8, row 10, pause 1
         node[3]--;
         FightRules.EndActions(F.Record(c));
         Cells.MultiTarget = 0;
     }
 
-    private void PodBreathHits(EclCharacter c, FightSpells s, ushort damage)
+    private void PodBreathHits(EclCharacter c, FightSpells s, ushort damage, string line)
     {
-        Emit(c, EffectEvent.Breathes);
+        PodLine(c, new PodText(line).CatalogueKey); // tpov_00ec:1b08(breather, its text, 10, 1) (s188 lane T)
         foreach (var t in s.Targets.ToList())
         {
             if (t is null)
@@ -161,7 +170,7 @@ public sealed partial class EffectHandlers
         F.DamageFlags = 0x24;
         if (PodSpecialPick(0x5B, 0x33) is not var (s, done) || !done)
             return;
-        Emit(c, EffectEvent.Breathes);
+        PodLine(c, new PodText("tpov_00bb:6715").CatalogueKey); // :67b5, row 10, pause 1 (s188 lane T)
         s.PodBoltFor(9, c[0xB2], false); // PoD tpov_00bb:3783
         node[3]--;
         FightRules.EndActions(F.Record(c));
