@@ -209,7 +209,7 @@ menu; a load given up there leaves nobody and DS:67F5 set, the menu going on); D
 **Entries:**
 - C Create `tpov_00ef:07c6` (6921 bytes): **read and ported s156** (section 3a, `SotsbCharacterCreation`).
 - D Drop `tpov_00ef:23bb`: the gate, then Curse's questions and messages (`PartyMsg.Drop` … `SighOfRelief`), the
-  in-play byte 0x1A7, the roster erase `tpov_00f8:0c33` (ROSTER DELETES), the removal `tpov_00ef:38a4(1, 0)`; then
+  in-play byte 0x1A7, the roster erase `tpov_00f8:0c33` (not followed since s193: the roster keeps every character), the removal `tpov_00ef:38a4(1, 0)`; then
   the party list.
 - M Modify `:2653`: the gate, then Modify: **read and ported s156** (section 3b, `SotsbModify`).
 - T Train `:4a8e`: the hall's training (`sotsb-town.md` section 8, `SotsbTraining`), ported s156.
@@ -321,10 +321,10 @@ of its stub, `jsr`/`bsr` pc-relative and the relocations searched: these four an
 - h0:2686a in h0:26856, **Drop's erase** (its one caller h0:187d6, in Drop h0:18742 after the two Y answers, before
   the removal h0:1bd0a): the name's stem, the extension "who" (h0:462d8 sets ".who"), then h0:3f200('S', file, 3):
   mode 3 opens, closes and deletes (h0:45696, the program's only DeleteFile, reached from mode 3 alone). Ported:
-  `SotsbDrop` erases the Amiga stem's files under the Amiga keys (still only with ROSTER DELETES on; the Amiga's one
-  roster file `.who` holds what the Client's three files hold, so the three go).
+  `SotsbDrop` erased the Amiga stem's files under the Amiga keys with ROSTER DELETES on; since s193 the roster keeps
+  every character and Drop erases nothing.
 - So **the Amiga's load and save delete no roster file** (every other h0:3f200 call passes mode 0 or 1, directly or
-  through h0:3f40c): under the Amiga view the Client's save and load erase nothing, ROSTER DELETES or not
+  through h0:3f40c): under the Amiga view the Client's save and load erased nothing, ROSTER DELETES or not (since s193 they never do)
   (`CotabRosterFiles.SotsbLoadSaveErase`, called by `Program.cs`'s SotSB save and load hooks with the Amiga keys'
   switch; test `CotabGameHostTests.Sotsbs_load_and_save_erase_nothing_under_the_amiga_keys_or_with_roster_deletes_off`,
   s171); DOS's erase (`tpov_00f8:0c33`) unchanged.

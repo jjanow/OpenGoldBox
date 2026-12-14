@@ -549,8 +549,8 @@ Initialize, Add from Curse); the refusals left are fallbacks without a kit or pr
   `tpov_00f8:2fab`) as an engine save; autosaves take the same build with $4BFC / $4BFF / $7F12 put back (not
   exercised on Xvfb). The room test of SotSB's writer is machine side (none made). The save list's row: the area of
   $4BC5 / $4BF2, the time the clock words $4BC6–$4BCC (SotSB's clock `tpov_010c:033b`, Curse's order, year limit
-  100; `SaveBook.DescribeSotsb`). ROSTER DELETES erase the loader's and
-  writer's `.WHO` / `.STF` / `.SFX` files. With the camp refused, a save needs SAVE ANYWHERE (off by default).
+  100; `SaveBook.DescribeSotsb`). The loader's and writer's `.WHO` / `.STF` /
+  `.SFX` erases are not followed (s193). With the camp refused, a save needs SAVE ANYWHERE (off by default).
 - **Sound**: CALL $B203 = Curse's $B200 (sound.md section 9.4): $03DE (DS:A4B0) 10 → tune 10, any other → the step. The
   missile cue by SotSB's item types is `Fight.SotsbMissileCue` (the missile's path since s156, when a SotSB fight runs; the cast cues are the spell
   table's numbers, 0x2F Fireball / 0x33 Lightning Bolt, as the engine's).

@@ -750,7 +750,7 @@ written again only when there are items / effects) and the roster files `<name>.
 give the same bytes, except the leftover memory after each stem; the member files come back byte for byte.
 
 The Client writes saves to its own folder (`$XDG_DATA_HOME/goldbox/por-saves/`), never into the game folder; `--save
-X` looks there first. The roster-file deletion is an option, off by default (start-menu.md "Roster deletes"; the
+X` looks there first. The roster-file deletion is not followed; the roster keeps every character (s193; start-menu.md "Roster deletes"; the
 name-to-file rule `PorRoster.DosStem`, START 0x8445). Location type: the
 program writes DS:49FA, the view mode (0x1FF9D; `save-format.md`); `PorSaveGame.Build(memory, n, letter, state)` takes
 it from `EclMemory.ViewMode` and $49FC from `EclMemory.GameSpeed`; the Client's camp Save uses it. The bytes after

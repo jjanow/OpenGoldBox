@@ -418,8 +418,8 @@ the Client's slot menu prints it on a Curse module (DOSBox-X s120: row 24 equal)
 4. Otherwise name + `PartyMsg.SighOfRelief`.
 5. The party list after either.
 
-Unlike PoR's Drop, Curse erases the character's roster files. The engine does that only with ROSTER DELETES on
-(decided s61 for the game Save / Load erases; applied here the same way).
+Unlike PoR's Drop, Curse erases the character's roster files. The engine does not: the roster keeps every
+character (user s193; before, only with the ROSTER DELETES option on, removed s193).
 
 **Roster writer** `tpov_00a1:0dfc(stem, record)`:
 1. It first checks the free disk space: the record + 0x3F per item + 9 per effect.
@@ -875,7 +875,7 @@ Engine:
   `StoresTenAsZero = false`; the loader restores them from offset 12808 before the reloads);
 - the Client keeps it as an engine save (`CotabEngineSave.FromOriginal`, `saves/cotab/x.json`);
 - `goldbox-import save-export` gives the original files back;
-- the roster erase happens only with ROSTER DELETES on, in the Curse roster folder `saves/cotab/characters/`.
+- the roster erase is not followed: the roster keeps every character (user s193).
 
 Checked (`CotabSaveWriterTests`):
 - swg/ and items2/: the shipped save A with the fixture members, loaded with the program's recalculations (faithful),
@@ -896,7 +896,7 @@ Checked (`CotabSaveWriterTests`):
 - **`--area N --at X,Y,F`.** `PorGame.EnterCotab`: the new game's state with no party, the square, $4BF2 = N on its
   disk, then the area loop's entry.
 - **Roster.** Curse characters live in `saves/cotab/characters/` as the program's own `NAME.GUY` / `.SWG` / `.FX`.
-  Remove and Create write there, Add lists there, and ROSTER DELETES erases there (decided s95, `decisions.md`).
+  Remove and Create write there, Add lists there (decided s95); nothing erases there since s193.
 
 ## 7. Open items (s151: all settled or gaps named)
 

@@ -182,21 +182,4 @@ public sealed partial class SettingToggle
                 "LETTER GRID. OVER TEXT: THE GRID COVERS THE TEXT WINDOW, AS UNDER DOS. OFF TEXT: IT IS DRAWN OVER " +
                 "THE VIEW AND PARTY LIST, SO THE QUESTION STAYS READABLE. OVER TEXT IS THE DEFAULT.",
         };
-
-    /// <summary>
-    /// Option <see cref="ClientSettings.RosterDeletes"/> (off by default, user s61): KEEP (the roster keeps every
-    /// character) or DELETE (a game Save / Load erases the members' roster files, as the original).
-    /// </summary>
-    public static SettingToggle RosterDeletes(ClientSettings settings, Action? saved = null) =>
-        new("ROSTER ON SAVE", ["KEEP", "DELETE"], () => settings.RosterDeletes ? 1 : 0, i =>
-        {
-            settings.RosterDeletes = i != 0;
-            (saved ?? settings.Save)();
-        },
-            ["DELETE: SAVE/LOAD TAKES THE PARTY OFF", "THE ROSTER, AS THE ORIGINAL (NO COPY)"])
-        {
-            Explanation = "WHAT A GAME SAVE OR LOAD DOES TO THE ROSTER OF STORED CHARACTERS. KEEP: EVERY CHARACTER " +
-                "STAYS, SO A MEMBER OF A SAVED GAME CAN BE ADDED AGAIN (A COPY). DELETE: SAVE AND LOAD ERASE THE " +
-                "MEMBERS' ROSTER FILES, AS THE ORIGINAL GAME DOES. KEEP IS THE DEFAULT.",
-        };
 }

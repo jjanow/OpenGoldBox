@@ -107,9 +107,8 @@ recalculations. Slot Z's files are erased after each read (`:156c`, `:18a7`, `:1
   `:27b4`), DS:880C := 0 (`:2818`): Begin starts a new game with the imported party. The program appends to the party
   list without freeing it; the start menu offers Load only with no current character. Host: `PodSecretLoad`
   (`PodSecretLoadTests`). `:09f2`'s roster erase (near calls at `:26d3` in the loader and `:2e9e` in the writer, far
-  from Drop `tpov_0075:24a5`) runs in the Client only under ROSTER DELETES (off by default, decided s61, in the Client's
-  roster folder only; s188: `PodRosterFolder`'s deletes, `PodRosterErase.Members` after the Pools and Secret loads, a
-  `--save` start and a good save). Every load sets DS:8811 := (DS:AE83 = 1) (`:2352`): a Secret load clears it, so the
+  from Drop `tpov_0075:24a5`) is not followed: the roster keeps every character (user s193; s188–s192 it ran under the ROSTER DELETES
+  option, removed s193; `PodRosterFolder.Erase` erases nothing). Every load sets DS:8811 := (DS:AE83 = 1) (`:2352`): a Secret load clears it, so the
   area loop's entry `tpov_0040:2a30` (a reader of DS:8811, with `tpov_0055:01c1` and the start menu `tpov_0075:011f`)
   starts a new game with the imported party (`PodGame.SecretLoaded`). DS:8810 := 1 is not modelled `[?]`.
 

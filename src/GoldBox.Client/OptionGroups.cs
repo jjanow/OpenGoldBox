@@ -40,7 +40,6 @@ public static class OptionGroups
         SettingToggle.Animation(settings, hooks.Animation, hooks.Saved),
         SettingToggle.AmigaAltKeys(settings, hooks.AmigaAltKeys, hooks.Saved),
         SettingToggle.AmigaGridOffText(settings, hooks.AmigaGridOffText, hooks.Saved),
-        SettingToggle.RosterDeletes(settings, hooks.Saved),
         // The running game's Amiga folder; at the main menu (no game) the library's ADD A GAME sets them.
         .. settings.CurrentGame is null ? Array.Empty<SettingToggle>() : [SettingToggle.AmigaFolder(settings, hooks.RunningAmigaFolder, hooks.Saved)],
         SettingToggle.CheckUpdates(settings, hooks.Saved),

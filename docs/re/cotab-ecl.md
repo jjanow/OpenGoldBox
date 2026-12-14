@@ -665,8 +665,8 @@ Any other id loads its operand and does nothing. The scripts use 0, 3, 8 and 9.
   So a NEWECL in the loaded game's vector 4, and every init in that switch, keep the cells (`EclVm.RunLoadedGame`).
   On the game host (`PorGame.FromCotabSave`): `CotabSaveGame.ApplyTo` (the memory, the members, the script), the map
   and wall sets `CotabSaveGame.Load` names, then `RunLoadedGame`; ADDNPC goes to `CotabNpcLoader` (no rolls), the
-  recalculations to `CotabVmHooks` (needs Curse's program, the Client's `--cotab DIR`), the roster erase to
-  `CotabRosterFiles.Erase` only with ROSTER DELETES on (decided s61), in the engine's roster folder. Checked: for save A
+  recalculations to `CotabVmHooks` (needs Curse's program, the Client's `--cotab DIR`), the roster erase
+  not followed (the roster keeps every character, s193). Checked: for save A
   and the nine fixture saves B–J the host runs the same instructions as the bare VM the golden traces confirm
   (`CotabGameHostTests`). PoR's load routines that read PoR cells (`ReloadSavedMap`, `LoadRecovery`, `RunLoadedEntry`'s
   interface draws) are not run on Curse memory.

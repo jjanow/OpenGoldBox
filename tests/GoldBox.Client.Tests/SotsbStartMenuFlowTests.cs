@@ -299,7 +299,7 @@ public class SotsbStartMenuFlowTests
                 File.WriteAllBytes(Path.Combine(roster, stem + ".WHO"), [1]);
             using (var runner = new ScriptRunner())
             {
-                var flow = AmigaFlow(runner, temp.FullName, answers, asked, menus, () => { }, rosterDeletes: true);
+                var flow = AmigaFlow(runner, temp.FullName, answers, asked, menus, () => { });
                 answers.Enqueue(new Entry(SotsbMenuEntry.Load));
                 answers.Enqueue(0);                                        // slot A
                 answers.Enqueue(new Entry(SotsbMenuEntry.Drop, Rename: "A+B"));
@@ -313,7 +313,8 @@ public class SotsbStartMenuFlowTests
                 {
                 }
                 Assert.DoesNotContain(flow.Party.Members, m => m.Name == "A+B");
-                Assert.Equal(["A+B.WHO"], Directory.GetFiles(roster).Select(Path.GetFileName));
+                // The roster keeps every character (ROSTER DELETES removed, user s193): Drop erases no file.
+                Assert.Equal(["A+B.WHO", "AB.WHO"], Directory.GetFiles(roster).Select(Path.GetFileName).Order(StringComparer.Ordinal));
             }
         }
         finally
@@ -514,7 +515,7 @@ public class SotsbStartMenuFlowTests
     /// </summary>
     private static PartyMenuFlow AmigaFlow(ScriptRunner runner, string saves, Queue<object?> answers, List<PlayerRequest> asked,
         List<(int Current, IReadOnlyList<string> Rows, string? Prompt, bool Amiga)> menus, Action quit, List<PorGame?>? gameAtMenu = null,
-        IReadOnlyDictionary<string, string>? texts = null, bool rosterDeletes = false)
+        IReadOnlyDictionary<string, string>? texts = null)
     {
         var content = new SotsbGameDirectory(Dir()!);
         var art = PorViewArt.Load(content);
@@ -567,7 +568,6 @@ public class SotsbStartMenuFlowTests
                 ProgramDs = ds,
                 Recalc = recalc,
                 AmigaKeys = () => true,
-                RosterDeletes = () => rosterDeletes,
                 Texts = texts ?? new Dictionary<string, string>(),
             },
             SaveSlots = () => ['A'],

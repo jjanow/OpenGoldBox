@@ -22,9 +22,6 @@ public sealed class SotsbMenuHooks
     /// <summary>The module's texts by key (<see cref="GoldBox.Data.Sotsb.SotsbTextCatalog"/>).</summary>
     public IReadOnlyDictionary<string, string> Texts { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>ROSTER DELETES (Drop's roster erase <c>tpov_00f8:0c33</c>).</summary>
-    public Func<bool> RosterDeletes { get; init; } = () => false;
-
     /// <summary>The title menu's time-out at start-up (DS:8A63 = 3000 hundredths), or null: no title menu.</summary>
     public TimeSpan? TitleTimeOut { get; set; }
 
@@ -458,12 +455,7 @@ public sealed partial class PartyMenuFlow
             _notice = c.Record[0x1A7] == 0
                 ? ST("YouDump") is { } yd && ST("OutBack") is { } ob ? yd + c.Name + ob : texts.DumpOutBack(c.Name)
                 : ST("BidsFarewell") is { } bf ? c.Name + bf : texts.BidsFarewell(c.Name);
-            // The Amiga's Drop erases through h0:26856 (read s170): the name's stem by h0:1714a, ".who", the delete
-            // (h0:3f200 mode 3); its one roster file holds what DOS splits into three, so the three go.
-            Func<string, string> stemOf = Sotsb!.AmigaKeys() ? GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem
-                : GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem;
-            if (Sotsb.RosterDeletes())
-                CotabRosterFiles.Erase(Sotsb.RosterFolder, ((string[])[".WHO", ".STF", ".SFX"]).Select(e => stemOf(c.Name) + e));
+            // The roster keeps the character's files (the program's erase tpov_00f8:0c33 not followed, user s193).
             SotsbGame().Vm.PartyRules.RemoveCurrent(countDown: true);
         }
         else

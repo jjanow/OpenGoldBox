@@ -42,7 +42,7 @@ then per member `:0da0(stem, record)` and the roster erase `:0c33`, then DS:7523
    0.
 3. Per name slot n = 1..count: when `<stem>.SAV` exists, LoadChar into a new 0x1B7 record, the join, then `:04f3`
    again (returns when false).
-4. Per member `:0c33`: the roster files `NAME.WHO`, `.STF`, `.SFX` erased (the host's, under ROSTER DELETES).
+4. Per member `:0c33`: the roster files `NAME.WHO`, `.STF`, `.SFX` erased (not followed by the engine since s193: the roster keeps every character).
 5. DS:7D38 := the list head; per member the combat icon: `:09ca(1)` when 0xFF < 0x80, else `tpov_0195:01cf(0x155,
    0x12B, "CPIC")` (display).
 6. DS:7420 := $7F12 low byte. With $4BE6 = 0: BIGPIC 121 (`tpov_0178:08a2(0x79)`). Else the map $4BC5

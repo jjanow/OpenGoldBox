@@ -111,10 +111,10 @@ public class SettingToggleTests
         var toggle = SettingToggle.AfterDefeat(settings, () => saves++);
         var host = new Host();
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), host,
-            [new OptionGroup("GENERAL", [toggle, SettingToggle.RosterDeletes(settings, () => { })])]);
+            [new OptionGroup("GENERAL", [toggle, SettingToggle.EndingPages(settings, () => { })])]);
         var input = new ActionInput(InputBindings.Defaults());
 
-        // The page opens on the group's first row, AFTER DEFEAT; up wraps to ROSTER ON SAVE and back.
+        // The page opens on the group's first row, AFTER DEFEAT; up wraps to ENDING PAGES and back.
         Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.Confirm);                // keyboard Enter / pad A
@@ -123,13 +123,13 @@ public class SettingToggleTests
         Assert.False(settings.AfterDefeatMenu);
         Press(screen, input, GameAction.MenuLeft);
         Assert.True(settings.AfterDefeatMenu);
-        Assert.False(settings.RosterDeletes);                    // the row under it is untouched
-        // The rows: GENERAL 3, AFTER DEFEAT 4, ROSTER ON SAVE 5. The mouse flips it back.
+        Assert.True(settings.EndingPagesWait);                   // the row under it is untouched
+        // The rows: GENERAL 3, AFTER DEFEAT 4, ENDING PAGES 5. The mouse flips it back.
         Click(screen, input, 4);
         Assert.False(settings.AfterDefeatMenu);
         Assert.Equal(4, saves);
         Click(screen, input, 5);
-        Assert.True(settings.RosterDeletes);
+        Assert.False(settings.EndingPagesWait);
         Assert.False(settings.AfterDefeatMenu);
         Assert.Equal(0, host.Pops);
         Press(screen, input, GameAction.Cancel);                 // back
@@ -184,23 +184,11 @@ public class SettingToggleTests
         Assert.Contains("--amiga-grid-off-text", ClientOptions.Usage);
     }
 
-    /// <summary>The roster-delete option of s61: off by default (the engine's roster keeps everyone), saved, and on the
-    /// command line.</summary>
+    /// <summary>ROSTER DELETES was removed (user s193): no row, no flag; an old settings file that has it still loads.</summary>
     [Fact]
-    public void The_roster_delete_option_is_off_by_default_and_remembered()
+    public void The_roster_delete_option_is_gone()
     {
-        var settings = new ClientSettings();
-        Assert.False(settings.RosterDeletes);
-        int saves = 0;
-        var t = SettingToggle.RosterDeletes(settings, () => saves++);
-        Assert.Equal("ROSTER ON SAVE: KEEP", t.Row);
-        t.Flip();
-        Assert.Equal(("ROSTER ON SAVE: DELETE", 1), (t.Row, saves));
-        Assert.All(t.Help, h => Assert.True(h.Length <= 37, h));
-        Assert.True(ClientSettings.FromJson(settings.ToJson()).RosterDeletes);
-        Assert.True(ClientOptions.Parse(["--roster-deletes"]).RosterDeletes);
-        Assert.False(ClientOptions.Parse(["--no-roster-deletes"]).RosterDeletes);
-        Assert.Null(ClientOptions.Parse([]).RosterDeletes);
-        Assert.Contains("--roster-deletes", ClientOptions.Usage);
+        Assert.DoesNotContain("--roster-deletes", ClientOptions.Usage);
+        Assert.NotNull(ClientSettings.FromJson("{\"RosterDeletes\": true}"));
     }
 }

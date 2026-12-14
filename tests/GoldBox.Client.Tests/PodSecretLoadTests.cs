@@ -179,54 +179,22 @@ public class PodSecretLoadTests
         }
     }
 
-    /// <summary>The loader's roster erase <c>tpov_006e:09f2</c> per member after a Secret load: only under ROSTER DELETES
-    /// (off by default, decided s61), and only in the PoD roster folder.</summary>
-    [PodAndSotsbFact]
-    public void The_roster_erase_after_a_secret_load_runs_only_under_roster_deletes()
+    /// <summary>The roster keeps every character (ROSTER DELETES removed, user s193): the program's erase
+    /// <c>tpov_006e:09f2</c> (Drop, the writer, the loads) leaves the roster folder's files.</summary>
+    [Fact]
+    public void The_roster_folder_erases_nothing()
     {
-        var saves = Scratch("erase");
         var rosterDir = Scratch("erase-roster");
         try
         {
-            foreach (bool on in new[] { false, true })
-            {
-                var (pod, runner, game) = NewGame();
-                try
-                {
-                    // the members' names, as the import gives them; their roster files planted
-                    var probe = NewGame();
-                    PodSecretLoad.Load(probe.Game, File.ReadAllBytes(Path.Combine(SotsbData.Dir!, "SAVGAMA.DAT")),
-                        PodSecretLoad.FolderReader(SotsbData.Dir!));
-                    probe.Runner.Dispose();
-                    var names = probe.Game.Memory.Party!.Members.Select(c => c.Name).ToList();
-                    Assert.NotEmpty(names);
-                    foreach (var n in names)
-                        foreach (var f in PodSaveRules.RosterErased(n))
-                            File.WriteAllBytes(Path.Combine(rosterDir, f), [1]);
-                    File.WriteAllBytes(Path.Combine(rosterDir, "OTHER.pc"), [1]);
-                    var roster = new PodRosterFolder(rosterDir, null, () => on);
-                    runner.Start(() => PodClientWiring.LoadSaved(pod, game, saves, SotsbData.Dir, roster));
-                    Wait(runner);
-                    runner.Answer((1, false)); // Secret
-                    Wait(runner);
-                    runner.Answer((0, false)); // A
-                    WaitDone(runner);
-                    Assert.Equal(1, game.SecretLoads);
-                    var left = Directory.GetFiles(rosterDir).Select(Path.GetFileName).ToHashSet();
-                    Assert.Contains("OTHER.pc", left);
-                    foreach (var n in names)
-                        foreach (var f in PodSaveRules.RosterErased(n))
-                            Assert.Equal(!on, left.Contains(f));
-                }
-                finally
-                {
-                    runner.Dispose();
-                }
-            }
+            foreach (var f in PodSaveRules.RosterErased("Guy de Valois"))
+                File.WriteAllBytes(Path.Combine(rosterDir, f), [1]);
+            new PodRosterFolder(rosterDir, null).Erase("Guy de Valois");
+            Assert.Equal(PodSaveRules.RosterErased("Guy de Valois").Order(StringComparer.Ordinal),
+                Directory.GetFiles(rosterDir).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         }
         finally
         {
-            Directory.Delete(saves, true);
             Directory.Delete(rosterDir, true);
         }
     }

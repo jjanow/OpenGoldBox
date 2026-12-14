@@ -40,10 +40,9 @@ public static class PodRosterErase
 }
 
 /// <summary>The roster in folders: PoD's characters in <paramref name="podDir"/>, SotSB's in <paramref name="sotsbDir"/> (none: empty).
-/// <paramref name="deletes"/>: ROSTER DELETES (decided s61, off by default; null = off): the program's erase
-/// <c>tpov_006e:09f2</c> (Drop, the save writer, the loads) removes files only when it answers true, and then only in
-/// <paramref name="podDir"/> (the engine's roster folder, never the game's).</summary>
-public sealed class PodRosterFolder(string podDir, string? sotsbDir, Func<bool>? deletes = null) : IPodRoster
+/// The roster keeps every character: the program's erase <c>tpov_006e:09f2</c> (Drop, the save writer, the loads) removes
+/// nothing (ROSTER DELETES removed, user s193).</summary>
+public sealed class PodRosterFolder(string podDir, string? sotsbDir) : IPodRoster
 {
     private string? Dir(byte mode) => mode == 0 ? sotsbDir : podDir;
 
@@ -81,22 +80,9 @@ public sealed class PodRosterFolder(string podDir, string? sotsbDir, Func<bool>?
             File.WriteAllBytes(Path.Combine(podDir, name), records.SelectMany(r => r).ToArray());
     }
 
+    /// <summary>The roster keeps every character (ROSTER DELETES removed, user s193): nothing is erased.</summary>
     public void Erase(string name)
     {
-        if (deletes?.Invoke() != true)
-            return; // ROSTER DELETES off: the roster keeps every character
-        foreach (var n in PodSaveRules.RosterErased(name))
-            if (Find(podDir, n) is { } f)
-            {
-                try
-                {
-                    File.Delete(f);
-                }
-                catch (Exception x) when (x is IOException or UnauthorizedAccessException)
-                {
-                    // a failed delete leaves the file (the program's handling of one not read [?])
-                }
-            }
     }
 
     /// <summary>

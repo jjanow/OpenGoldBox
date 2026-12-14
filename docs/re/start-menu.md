@@ -609,15 +609,9 @@ exists → erase it, then `.itm` and `.spc` each if it exists; no `.cha` → non
 past them). `charlist.txt` is not touched by either. So in the original a character in a saved game is off the roster
 until Remove (0x1E684 with the name) writes it back (no copies); the party menu's Save and Exit (Exit saves until
 DS:557D) are this same game Save, so they erase the files again. Two names with the same DosStem share one file, so a
-Save erases the other character's roster file too. **Engine (user s61): an option, off by default.** Off: nothing is
-deleted, a saved member can be Added again (a copy). On (`ClientSettings.RosterDeletes`, `--roster-deletes` /
-`--no-roster-deletes`, the controls screen's ROSTER ON SAVE: KEEP / DELETE): the same rules on the engine's roster
-folder only, never the game folder: after every game Save (camp, hall, party menu, Exit) `PorRoster.RemoveSaved` erases
-each member's JSON and DOS-named files, each when present; on every Load (party menu, hall, a hall Load of another area)
-`PorRoster.RemoveLoaded` erases them only when the member's character file (JSON or `.cha`) exists, before the loaded
-game's entry runs. A `--save` start is not the program's Load and deletes nothing. Seen in the Client on Xvfb: DELETE, a
-hall Save erased the saved member's file and a party-menu Load erased one written again by Remove (`charlist.txt` kept,
-the member listed with the party mark); KEEP, the file stayed.
+Save erases the other character's roster file too. **Engine: the roster keeps every character** (user s193; s61–s192 this was the ROSTER DELETES option, off by
+default, removed s193): nothing is deleted, a saved member can be Added again (a copy). `PorRoster.RemoveSaved` /
+`RemoveLoaded` still model the program's rules and keep their tests; the Client no longer calls them.
 
 **Save directory check (0x1E294).** The roster and save routines (0x1E00A, 0x1E1A6, 0x1E7D3, 0x1F5F0,
 0x1F9CD, 0x1FDA7) call it before their files: MkDir (START 0xC756, INT 21h AH = 39h) on the save path DS:537A minus

@@ -27,10 +27,6 @@ public sealed class CotabMenuHooks
     /// <summary>The program's texts by catalogue key (the module's <c>text/en.json</c>).</summary>
     public IReadOnlyDictionary<string, string> Texts { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>ROSTER DELETES (decided s61, off by default): the program's roster erases <c>tpov_00a1:0c90</c> (Drop,
-    /// Save, Load) on the roster folder only.</summary>
-    public Func<bool> RosterDeletes { get; init; } = () => false;
-
     /// <summary>The next new game's start (<see cref="CotabStartState"/>): facing 0 at start-up, 2 after a reset.</summary>
     public CotabStartState Start { get; set; } = CotabStartState.StartUp;
 
@@ -309,9 +305,7 @@ public sealed partial class PartyMenuFlow
         if (YesNo(texts.DropForever(c.Name)) && YesNo(texts.AreYouSure))
         {
             _notice = c[CreatureField.InPlay] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name);
-            if (Cotab!.RosterDeletes())
-                CotabRosterFiles.Erase(Cotab.RosterFolder,
-                    ((string[])[".GUY", ".SWG", ".FX"]).Select(e => GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem(c.Name) + e));
+            // The roster keeps the character's files (the program's erase tpov_00a1:0c90 not followed, user s193).
             CotabGame().Vm.PartyRules.RemoveCurrent(countDown: true);
         }
         else

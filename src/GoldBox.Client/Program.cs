@@ -37,13 +37,12 @@ if (settings.MigrateLibrary(GameLibraryScan.AmigaGame))
     settings.Save();
 if (options.Stretch43 is not null
     || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
-    || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null || options.RosterDeletes is not null
+    || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null
     || options.DebugTools is not null || options.EndingPagesWait is not null || options.KeyHints is not null)
 {
     settings.KeyHints = options.KeyHints ?? settings.KeyHints;
     settings.EndingPagesWait = options.EndingPagesWait ?? settings.EndingPagesWait;
     settings.DebugTools = options.DebugTools ?? settings.DebugTools;
-    settings.RosterDeletes = options.RosterDeletes ?? settings.RosterDeletes;
     settings.AmigaAltKeys = options.AmigaAltKeys ?? settings.AmigaAltKeys;
     settings.AmigaGridOffText = options.AmigaGridOffText ?? settings.AmigaGridOffText;
     if (options.AnimationSpeed is { } anim)
@@ -206,9 +205,6 @@ IReadOnlyDictionary<string, string> cotabTexts = new Dictionary<string, string>(
 // SotSB's title music (SOUND.DAX song 0, sound.md section 9.5), from the module; null: none.
 GoldBox.Core.Sound.SotsbMusicImage? sotsbMusic = null;
 SotsbMenuHooks? sotsbMenu = null; // SotSB's start menu hooks (its title time-out is set again after an area loop)
-// The Amiga keys as SotSB's start menu takes them (its writer and Drop): the roster deletes of its save and load follow
-// the same switch (the Amiga program's load and save delete no roster file, s170).
-bool SotsbAmigaKeys() => sotsbMenu?.AmigaKeys() ?? AmigaView.On;
 PorViewArt? menuContent = null;
 GoldBox.Core.Explore.TextFont? podTextFont = null; // PoD's 8X8D0 font once a PoD game runs (PodScreenFor)
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
@@ -417,33 +413,10 @@ else
             return g;
         }
         var roster = new PorRoster(Path.Combine(ClientSettings.SavesFolder, "characters"));
-        // The roster deletes of the game Save (0x1FD3E) and Load (0x1F5E8): an option, off by default (user s61), in the
-        // engine's roster folder only. Save: after the save is written. Load: once the party is joined, before the entry.
-        player.GameSaved = party =>
-        {
-            if (settings.RosterDeletes)
-                roster.RemoveSaved(party.Members);
-        };
+        // The roster keeps every character: the programs' roster deletes on Save, Load and Drop are not followed
+        // (ROSTER DELETES removed, user s193).
         // Curse's roster: the program's own NAME.GUY / .SWG / .FX files in a folder of their own (beside Curse's saves).
         string cotabRoster = Path.Combine(ownSaves, "characters");
-        player.CotabSaved = files =>
-        {
-            if (settings.RosterDeletes)
-                GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, files.ErasedFiles); // the writer's tpov_00a1:0c90
-        };
-        void RosterLoaded(PorGame g)
-        {
-            if (settings.RosterDeletes && g.CotabLoad is { } cl)
-                GoldBox.Data.Por.CotabRosterFiles.Erase(cotabRoster, cl.ErasedFiles); // Curse's tpov_00a1:0c90
-            else if (g.SotsbLoad is { } sl)
-            {
-                // SotSB's tpov_00f8:0c33; under the Amiga keys nothing goes (the Amiga's load deletes no roster file).
-                GoldBox.Data.Por.CotabRosterFiles.SotsbLoadSaveErase(settings.RosterDeletes, SotsbAmigaKeys(), cotabRoster,
-                    sl.ErasedFiles);
-            }
-            else if (settings.RosterDeletes && g.Memory.Party is { } party)
-                roster.RemoveLoaded(party.Members);
-        }
         IReadOnlyList<char> Slots() => [.. "ABCDEFGHIJ".Where(l => ClientOptions.ResolveSave(l.ToString(), ownSaves, content.SaveFolder) is not null)];
         string SlotPath(char slot) => player.Saves.PathOf(slot)
             ?? ClientOptions.ResolveSave(slot.ToString(), ownSaves, content.SaveFolder)
@@ -462,13 +435,11 @@ else
                 {
                     var g = PorGame.LoadCotabSave(content, art, SlotPath(slot), who, seed);
                     game = WithSound(g);
-                    RosterLoaded(g);
                     return g;
                 },
                 Save = (slot, g) => player.SaveCotab(slot, g, "menu"),
                 RosterFolder = cotabRoster,
                 Texts = moduleTexts,
-                RosterDeletes = () => settings.RosterDeletes,
                 Start = start,
                 Program = cotabProgram,
                 TitleTimeOut = cotabTitle,
@@ -525,7 +496,6 @@ else
             loadSlot = (slot, started) => game = WithSound(PorGame.FromCotabSave(content, art, SlotPath(slot), who, seed, g =>
             {
                 game = WithSound(g);
-                RosterLoaded(g);
                 started(g);
             }));
         }
@@ -539,12 +509,6 @@ else
                 ? GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(new GoldBox.Data.Games.SotsbGameDirectory(gameDir!))
                 : GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(content);
             var sotsbMenuRecalc = sotsbFolderRecalc;
-            player.SotsbSaved = files =>
-            {
-                // The writer's tpov_00f8:0c33; the Amiga's save deletes none (s170).
-                GoldBox.Data.Por.CotabRosterFiles.SotsbLoadSaveErase(settings.RosterDeletes, SotsbAmigaKeys(), cotabRoster,
-                    files.ErasedFiles);
-            };
             var sotsbTexts = new PartyMenuTexts(program, player.Resources);
             var sotsbModuleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();
             sotsbMusic = (content as GoldBox.Data.Module.GameModule)?.Music(); // a module's audio/dos/music.json
@@ -556,13 +520,11 @@ else
                 {
                     var g = PorGame.LoadSotsbSave(content, art, SlotPath(slot), who, seed);
                     game = WithSound(g);
-                    RosterLoaded(g);
                     return g;
                 },
                 Save = (slot, g) => player.SaveSotsb(slot, g, "menu"),
                 RosterFolder = cotabRoster,
                 Texts = sotsbModuleTexts,
-                RosterDeletes = () => settings.RosterDeletes,
                 TitleTimeOut = GoldBox.Core.Game.CotabTitle.StartTimeOut, // DS:8A63 = 3000 hundredths
                 Training = sotsbDs is not null && sotsbMenuRecalc is not null ? new GoldBox.Core.Game.SotsbTraining(sotsbDs) : null,
                 ChangeClass = sotsbDs is not null ? new GoldBox.Core.Game.SotsbClassChange(sotsbDs) : null,
@@ -634,7 +596,6 @@ else
             loadSlot = (slot, started) => game = WithSound(PorGame.FromSotsbSave(content, art, SlotPath(slot), who, seed, g =>
             {
                 game = WithSound(g);
-                RosterLoaded(g);
                 started(g);
             }));
         }
@@ -656,7 +617,6 @@ else
                             game?.Memory.MarkerCounter ?? 0, g =>
                             {
                                 game = WithSound(g);
-                                RosterLoaded(g);
                                 // vector 4 draws over the party menu's page until START 0x3379 runs (DOSBox-X s42)
                                 player.PartyMenuUnder = g.LoadedInterfaceState != 0;
                                 started(g);
@@ -709,10 +669,8 @@ else
                         switch (g.LoadInHall(SlotPath(slot), party))
                         {
                             case GoldBox.Data.Por.HallLoad.StayInMenu:
-                                RosterLoaded(g);
                                 return;
                             case GoldBox.Data.Por.HallLoad.CarryOn:
-                                RosterLoaded(g);
                                 if (player.Hall is { } hallState)
                                     hallState.LeaveAfterLoad = true;
                                 return;
@@ -762,7 +720,6 @@ else
                         g.Memory.PictureArmed = armed;
                         g.Memory.TypesText = typing;
                         game = WithSound(g);
-                        RosterLoaded(g);
                         started(g);
                     }, game?.Loop.Map));
             };
@@ -802,13 +759,11 @@ else
                     ? PorGame.FromCotabSave(content, art, savePath!, who, seed, g =>
                     {
                         game = WithSound(g);
-                        RosterLoaded(g); // the loader's roster erase, before the entry (ROSTER DELETES, decided s61)
                     })
                 : sotsb
                     ? PorGame.FromSotsbSave(content, art, savePath!, who, seed, g =>
                     {
                         game = WithSound(g);
-                        RosterLoaded(g);
                     })
                     : PorGame.FromSave(content, art, savePath!, who, seed, started: g => game = WithSound(g));
         });
@@ -1084,14 +1039,11 @@ IScreen PodScreenFor(PodClient p, IScreenHost host)
         podPlayer.UseText(podFont); // lane B2's PodText for the text window (the game folder's font)
     audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
     PodClientWiring.Attach(p, palette, ClientSettings.SavesFolder, ClientOptions.SlotOf(options.Save ?? "A"), audio, options.GameDirectory ?? gameDir,
-        settings.Games.TryGetValue(GoldBox.Data.Games.GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null, // Load > Secret: SotSB's game folder
-        rosterDeletes: () => settings.RosterDeletes); // ROSTER DELETES (s61): PoD's roster erase tpov_006e:09f2 // the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
+        settings.Games.TryGetValue(GoldBox.Data.Games.GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's game folder; the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
     var podRaces = new RaceHackStore();
     string save = options.Save ?? "A";
     // No --save: a new game through the intro, title and start menu (PodGameFlow; Load Saved Game reads slot A).
     var podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, options.Save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
-    if (options.Save is not null && GoldBox.Client.Play.PodClientWiring.Roster is { } podRoster)
-        GoldBox.Data.Pod.PodRosterErase.Members(podRoster, podGame.Memory.Party); // the loader's :09f2 (ROSTER DELETES, s61)
     podPlayer.TextColour = () => podGame.Memory.PodGlobals[0x38];
     podPlayer.Party = () => podGame.Memory.Party; // the member pick (PickMember)
     Console.Error.WriteLine($"PoD: save {save}, party {podGame.Memory.Party?.Members.Count ?? 0}");
