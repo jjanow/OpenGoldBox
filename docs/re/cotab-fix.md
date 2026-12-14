@@ -228,7 +228,7 @@ them: on the same party (PoR records) BINKY gets 3 × 1d8, CLARISSA and PAINE ar
 second round has nothing to do (clock 00:15: 45 ÷ (90 div 29) with PoR's capacity of the three casters' level 1 slots;
 PoD's extra 105 came from ABAGAIL's level 4 and 5 slots, which PoR has none of).
 
-## The port of rest re-memorising (option REST MEMORIZES, off = PoR)
+## The port of rest re-memorising (REST MEMORIZES; an option until s196, now standard in the shell)
 
 From PoD: `FightSpells.RemoveSpell` (PoR's START 0x202B, used by the camp's Cast, a fight's cast and a lost spell)
 gives the slot bit 7 instead of 0, and the camp's entry and exit reset (`CampCare.ResetParty`) keeps pending memorised

@@ -250,13 +250,6 @@ public sealed class PodCampRest(EclMemory memory, CampState state, Func<int, int
     /// <summary>PoD <c>tpov_00bb:6c6b</c>(spell, item, member): the scribed spell taken off the scroll (may drop the item).</summary>
     public Action<EclCharacter, byte[], int> SpendScroll { get; init; } = (_, _, _) => { };
 
-    /// <summary>
-    /// PoD <c>tpov_00b2:05f1</c>, the rest-time menu the display rest opens (<see cref="PodRestTimeMenu"/>: PoD's keys,
-    /// Left / Right do nothing). The front end drives it (e.g. <see cref="PodRestTimeMenu.Run"/>); true = rest. Unset,
-    /// the rest falls back to <see cref="ICampRestUi.ChooseRestTime"/> with PoR's menu (not PoD's keys).
-    /// </summary>
-    public Func<PodRestTimeMenu, bool>? ChooseRestTime { get; init; }
-
     /// <summary>DS:AE64: set by PoD's FIX around its rests; the finishing steps then do nothing (no spell prepared).</summary>
     public bool Fix { get; set; }
 
@@ -297,9 +290,8 @@ public sealed class PodCampRest(EclMemory memory, CampState state, Func<int, int
         byte hourTick = 0, shown = 0;
         bool interrupted = false;
         Resting = true;
-        bool stop = display && !(ChooseRestTime is { } choose
-            ? choose(new PodRestTimeMenu(State, party))
-            : ui.ChooseRestTime(new RestTimeMenu(State, Memory.Party)));
+        // tpov_00b2:05f1: the rest-time menu, the shell's (RestTimeMenu on PoD's clock)
+        bool stop = display && !ui.ChooseRestTime(RestTimeMenu.Pod(State, party));
         while (!stop && State.RestTimeLeft)
         {
             if (display && ui.StopAsked())

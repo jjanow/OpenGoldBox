@@ -44,8 +44,26 @@ public interface ICampRestUi
 /// both then carry (0x2416F). The extended keys: Up = I, Down = D, Left = the next word up (days wrap to minutes),
 /// Right = the next word down (minutes wrap to days). Escape or Exit leaves without resting.
 /// </summary>
-public sealed class RestTimeMenu(CampState state, EclParty? party)
+/// <remarks>
+/// The shell's one rest-time menu (backlog step 18b, merge step 2), asked by <see cref="GoldBox.Core.Shell.ShellRest"/>.
+/// The carry and the borrow are the game's clock rule: PoR's, Curse's and SotSB's <see cref="CampTime"/> (the
+/// constructor with the party), Pools of Darkness's <see cref="PodClock"/> (<see cref="Pod"/>, <c>tpov_00b2:05f1</c>:
+/// the same words and arithmetic on PoD's limits, <c>:02b5</c> / <c>:038a</c>). The keys are the shell's (PoD's own menu
+/// ignored Left / Right; the shell moves the word on every game).
+/// </remarks>
+public sealed class RestTimeMenu(CampState state, Action<CampState> validate, Action<CampState, int, int> decrement)
 {
+    /// <summary>The menu on <see cref="CampTime"/>'s carry and borrow (PoR 0x2416F / 0x24246; Curse's and SotSB's alike).</summary>
+    public RestTimeMenu(CampState state, EclParty? party)
+        : this(state, s => CampTime.Validate(s, party), (s, count, unit) => CampTime.Decrement(s, count, unit, party))
+    {
+    }
+
+    /// <summary>Pools of Darkness's rest-time menu (<c>tpov_00b2:05f1</c>) on <see cref="PodClock"/>'s carry (<c>:02b5</c>)
+    /// and borrow (<c>:038a</c>); the menu drops their year-carried answers, as the program does.</summary>
+    public static RestTimeMenu Pod(CampState state, IList<EclCharacter> party) =>
+        new(state, s => PodClock.Validate(s, party), (s, count, unit) => PodClock.Decrement(s, count, unit, party));
+
     public CampState State { get; } = state;
 
     /// <summary>The highlighted rest-time word: <see cref="CampTime.TenMinutes"/> (minutes), Hours or Days.</summary>
@@ -83,14 +101,14 @@ public sealed class RestTimeMenu(CampState state, EclParty? party)
                     State.RestTime[CampTime.Minutes] += 5;
                 else
                     State.RestTime[Selected]++;
-                CampTime.Validate(State, party);
+                validate(State);
                 return null;
             case Key.Dec:
                 if (Selected == CampTime.TenMinutes)
-                    CampTime.Decrement(State, 5, CampTime.Minutes, party);
+                    decrement(State, 5, CampTime.Minutes);
                 else
-                    CampTime.Decrement(State, 1, Selected, party);
-                CampTime.Validate(State, party);
+                    decrement(State, 1, Selected);
+                validate(State);
                 return null;
         }
         return null;

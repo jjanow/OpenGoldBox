@@ -124,6 +124,29 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
         words.Count > 0 && ask(new ChoiceRequest(null, words, false, ShellCancel) { MenuPrompt = prompt?.TrimEnd() }) is int i
             && i >= 0 && i < words.Count ? i : null;
 
+    /// <summary>The menu line with its own key answers (<see cref="ChoiceRequest.UpAnswer"/>, <see cref="ChoiceRequest.LeftAnswer"/>,
+    /// ...; the hotkeys as given); Escape answers null.</summary>
+    int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys)
+    {
+        if (words.Count == 0)
+            return null;
+        var a = ask(new ChoiceRequest(null, words, false, ShellCancel)
+        {
+            MenuPrompt = prompt?.TrimEnd(),
+            Hotkeys = keys.Hotkeys is { } h && h.Length == words.Count ? h : null,
+            UpAnswer = keys.Up,
+            DownAnswer = keys.Down,
+            LeftAnswer = keys.Left,
+            RightAnswer = keys.Right,
+            ConfirmAnswer = keys.Confirm,
+        });
+        if (a is not int i)
+            return null;
+        if (i >= 0 && i < words.Count)
+            return i;
+        return i == keys.Up || i == keys.Down || i == keys.Left || i == keys.Right || i == keys.Confirm ? i : null;
+    }
+
     /// <summary>The vertical list in the text window (<see cref="List"/>); Escape answers null.</summary>
     int? IShellUi.VerticalMenu(string? prompt, IReadOnlyList<string> items) =>
         items.Count > 0 && List(prompt, items, ShellCancel) is var i && i >= 0 && i < items.Count ? i : null;

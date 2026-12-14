@@ -158,7 +158,7 @@ public class SotsbQolTests
         var store = new SpellSetStore();
         Assert.Equal(1, CampCare.Store(store, [c], null!));
         Assert.Equal([1, 3], store.For("TESTER"));
-        FightSpells.RemoveSpell(c, 1, keep: true);            // REST MEMORIZES: the cast spell stays pending
+        FightSpells.RemoveSpell(c, 1, keep: true);            // the rest re-memorises (standard): the cast spell stays pending
         Assert.Equal(1 | 0x80, c.Record[at]);
         FightSpells.RemoveSpell(c, 3 | 0x80, keep: false);    // exact byte: the pending one is found and cleared
         Assert.Equal(0, c.Record[at + 1]);

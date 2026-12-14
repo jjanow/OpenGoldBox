@@ -34,18 +34,4 @@ public sealed partial class SettingToggle
                 "IS THE ORIGINAL GAME. FROM THE GOLD BOX COMPANION (GBC). GBC RESTORES AT ONCE; HERE THE REST IS " +
                 "KEPT.",
         };
-
-    /// <summary>Option <see cref="ClientSettings.CampRestRememorise"/>: OFF (a cast spell is gone) or ON.</summary>
-    public static SettingToggle RestRememorise(ClientSettings settings, Action? saved = null) =>
-        new("REST MEMORIZES", ["OFF", "ON"], () => settings.CampRestRememorise ? 1 : 0, i =>
-        {
-            settings.CampRestRememorise = i != 0;
-            (saved ?? settings.Save)();
-        },
-            ["ON: A CAMP REST MEMORIZES AGAIN THE", "SPELLS CAST SINCE (LATER GAMES)"])
-        {
-            Explanation = "ON: A CAST SPELL STAYS IN ITS SLOT AS PENDING, SO THE NEXT CAMP REST MEMORIZES IT AGAIN " +
-                "WITHOUT THE MEMORIZE MENU, IN THE USUAL TIME. OFF: A CAST SPELL IS GONE UNTIL MEMORIZED AGAIN, AS " +
-                "THE ORIGINAL GAME. FROM POOLS OF DARKNESS.",
-        };
 }

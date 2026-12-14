@@ -50,12 +50,39 @@ public class PodCampRestOracleTests
         }
     }
 
+    /// <summary>
+    /// The program's rest-time menu loop <c>tpov_00b2:05f1</c> over the shell's menu on PoD's clock: the line shown with
+    /// the highlighted word, a pick (word codes Rest 0 .. Exit 6 in the shell's order; the extended keys as the program
+    /// takes them: Up = Add, Down = Subtract, Left / Right nothing, any other Exit) until Rest or Exit. The oracle
+    /// checks the menu's arithmetic on PoD's limits; the shell's own keys (Left / Right move the word) are not the program's.
+    /// </summary>
+    private static bool RestMenu(RestTimeMenu menu, Func<(int Code, bool Extended)> pick, Action<int> show)
+    {
+        while (true)
+        {
+            show(menu.Selected);
+            var (code, ext) = pick();
+            RestTimeMenu.Key? key = ext
+                ? code switch { 0x48 => RestTimeMenu.Key.Up, 0x50 => RestTimeMenu.Key.Down, 0x4B or 0x4D => null, _ => RestTimeMenu.Key.Exit }
+                : GoldBox.Core.Shell.ShellRest.Key(code);
+            if (key is { } k && menu.Press(k) is { } r)
+                return r;
+        }
+    }
+
     private sealed class Ui(List<string> log, JsonElement c) : ICampRestUi
     {
         private int _key, _ask;
         public Func<EclCharacter, int> Index { get; set; } = _ => -1;
 
-        public bool ChooseRestTime(RestTimeMenu menu) => throw new InvalidOperationException("PoD's rest uses its own menu");
+        /// <summary>The rest-time menu (the shell's on PoD's clock, <see cref="RestTimeMenu.Pod"/>): the oracle's line and
+        /// menu, then its answer.</summary>
+        public bool ChooseRestTime(RestTimeMenu menu)
+        {
+            log.Add("show");
+            log.Add("menu");
+            return c.GetProperty("menu").GetInt32() != 0;
+        }
 
         public bool StopAsked()
         {
@@ -236,12 +263,6 @@ public class PodCampRestOracleTests
             },
             Fix = fix,
             AsProgram = realSpend,
-            ChooseRestTime = menu =>
-            {
-                log.Add("show");
-                log.Add("menu");
-                return c.GetProperty("menu").GetInt32() != 0;
-            },
         };
         var ui = new Ui(log, c) { Index = Idx };
         var magic = new PodCampMagic(id => classes[id], id => levels[id]) { Readable = readable.Contains };
@@ -294,7 +315,7 @@ public class PodCampRestOracleTests
                     return (al, ext);
                 }
                 if (op == "restmenu")
-                    result = new PodRestTimeMenu(state, party.Members).Run(() =>
+                    result = RestMenu(RestTimeMenu.Pod(state, party.Members), () =>
                     {
                         log.Add("menuwin");
                         return Next(null);

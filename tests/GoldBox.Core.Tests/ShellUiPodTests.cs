@@ -49,6 +49,41 @@ public class ShellUiPodTests
             return ListAnswer;
         }
         public void Page(IReadOnlyList<PodCharacterPage.Draw> draws) => Pages.Add([.. draws]);
+        public Queue<(int, bool)> Keys { get; } = new();
+        public byte? Lit { get; private set; }
+        public void SetMenuLit(byte lit) => Lit = lit;
+        public (int Answer, bool Extended) KeyMenu(string? prompt, IReadOnlyList<string> words)
+        {
+            if (Keys.Count == 0)
+                return (Menu(prompt, words, false), false);
+            Log.Add($"keymenu {string.Join("/", words)}");
+            return Keys.Dequeue();
+        }
+    }
+
+    /// <summary>Step 18b merge step 2: the menu line with its own keys is PoD's key menu: the Confirm word lit first, the
+    /// arrows' scan codes answered by the keys, Escape null.</summary>
+    [Fact]
+    public void The_menu_line_with_keys_is_the_pod_key_menu()
+    {
+        var p = new Player();
+        IShellUi ui = p;
+        var keys = new ShellMenuKeys(Up: 4, Down: 5, Left: -30, Right: -31, Confirm: 0);
+        string[] words = ["Rest", "Days", "Hours", "Mins", "Add", "Subtract", "Exit"];
+        p.Keys.Enqueue((2, false));
+        p.Keys.Enqueue((0x48, true));
+        p.Keys.Enqueue((0x50, true));
+        p.Keys.Enqueue((0x4B, true));
+        p.Keys.Enqueue((0x4D, true));
+        p.Keys.Enqueue((0x1B, true));
+        Assert.Equal(2, ui.MenuLine(null, words, keys));
+        Assert.Equal((byte?)0, p.Lit);
+        Assert.Equal(4, ui.MenuLine(null, words, keys));
+        Assert.Equal(5, ui.MenuLine(null, words, keys));
+        Assert.Equal(-30, ui.MenuLine(null, words, keys));
+        Assert.Equal(-31, ui.MenuLine(null, words, keys));
+        Assert.Null(ui.MenuLine(null, words, keys));
+        Assert.Equal(6, p.Log.Count(l => l.StartsWith("keymenu Rest/Days", StringComparison.Ordinal)));
     }
 
     [Fact]

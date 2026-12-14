@@ -424,18 +424,19 @@ public class PodClientInputTests
         Assert.Equal(0, got);
     }
 
-    /// <summary>s185 lane J: the rest-time menu (tpov_00b2:05f1) has its seven words alone on the bottom row (they fit in
-    /// 40 columns) and the rest-time line in the text window's first row; Up adds 5 minutes, Escape leaves.</summary>
+    /// <summary>s185 lane J, the shell's since step 18b merge step 2: the rest-time menu (<see cref="GoldBox.Core.Shell.ShellRest"/>
+    /// on PoD's clock) has its seven words alone on the bottom row (they fit in 40 columns) and the rest-time line in the
+    /// text window's first row; Up adds 5 minutes, Escape leaves.</summary>
     [Fact]
     public void The_rest_time_menu_fits_the_bottom_row()
     {
         using var r = Shop();
         if (r is null)
             return;
-        var rest = PodHostScreens.NewRest(r.Game);
-        var menu = new GoldBox.Core.Game.PodRestTimeMenu(r.Game.Camp, r.Game.Memory.Party!.Members);
+        var menu = GoldBox.Core.Game.RestTimeMenu.Pod(r.Game.Camp, r.Game.Memory.Party!.Members);
         bool? result = null;
-        r.Runner.Start(() => result = rest.ChooseRestTime!(menu));
+        r.Runner.Start(() => result = GoldBox.Core.Shell.ShellRest.ChooseRestTime(r.Game.Player, menu,
+            h => PodHostScreens.ShowRestTimeLine(r.Game, h)));
         r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "the rest-time menu");
         var k = (PodKeyMenuRequest)r.Runner.Pending!;
         Assert.Null(k.Prompt);

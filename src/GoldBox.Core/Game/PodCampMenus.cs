@@ -2,80 +2,9 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// Pools of Darkness v1.10's small camp menus (docs/re/pod-camp.md "Menus"): the rest-time menu tpov_00b2:05f1, the
-// game speed menu tpov_006b:15fa and the difficulty menu tpov_006b:156e. The menu routine tpov_0108:1009 answers a
+// Pools of Darkness v1.10's small camp menus (docs/re/pod-camp.md "Menus"): the game speed menu tpov_006b:15fa and
+// the difficulty menu tpov_006b:156e (the rest-time menu tpov_00b2:05f1 is the shell's RestTimeMenu.Pod). The menu routine tpov_0108:1009 answers a
 // pick: the word's code, or with DS:AAE6 set an extended key's scan code; the front end supplies the picks.
-
-/// <summary>
-/// PoD <c>tpov_00b2:05f1</c>: the rest-time menu. Words (codes) Rest 0, Days 1, Hours 2, Mins 3, Add 4, Subtract 5,
-/// Exit 6; the highlighted rest-time word starts at ten minutes (2). Add: +5 minutes when minutes are highlighted,
-/// else +1 on the word; Subtract: −5 minutes (<see cref="PodClock.Decrement"/> on minutes) or −1 on the word; both
-/// then carry (<c>:02b5</c>). Extended keys: Up (0x48) = Add, Down (0x50) = Subtract, Left / Right (0x4B / 0x4D)
-/// nothing, any other = Exit (PoR's Left / Right moved the highlight). Rest and Exit end the menu.
-/// </summary>
-public sealed class PodRestTimeMenu(CampState state, IList<EclCharacter> party)
-{
-    public CampState State { get; } = state;
-
-    /// <summary>The highlighted rest-time word: <see cref="CampTime.TenMinutes"/> (minutes), Hours or Days.</summary>
-    public int Selected { get; private set; } = CampTime.TenMinutes;
-
-    public const int Rest = 0, Days = 1, Hours = 2, Mins = 3, Add = 4, Subtract = 5, Exit = 6;
-
-    /// <summary>One pick; returns true (rest), false (leave) or null (the menu stays).</summary>
-    public bool? Press(int code, bool extended)
-    {
-        if (extended)
-            code = code switch { 0x48 => Add, 0x50 => Subtract, 0x4D or 0x4B => -1, _ => Exit };
-        var t = State.RestTime;
-        switch (code)
-        {
-            case Rest:
-                return true;
-            case Exit:
-                return false;
-            case Days:
-                Selected = CampTime.Days;
-                break;
-            case Hours:
-                Selected = CampTime.Hours;
-                break;
-            case Mins:
-                Selected = CampTime.TenMinutes;
-                break;
-            case Add:
-                if (Selected == CampTime.TenMinutes)
-                    t[CampTime.Minutes] += 5;
-                else
-                    t[Selected]++;
-                PodClock.Validate(State, party);
-                break;
-            case Subtract:
-                if (Selected == CampTime.TenMinutes)
-                    PodClock.Decrement(State, 5, CampTime.Minutes, party);
-                else
-                    PodClock.Decrement(State, 1, Selected, party);
-                PodClock.Validate(State, party);
-                break;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// The menu loop: the rest time shown with the highlighted word (<c>:04fd</c>, through <paramref name="show"/>),
-    /// a pick, until Rest or Exit. Returns true for Rest.
-    /// </summary>
-    public bool Run(Func<(int Code, bool Extended)> pick, Action<int>? show = null)
-    {
-        while (true)
-        {
-            show?.Invoke(Selected);
-            var (code, ext) = pick();
-            if (Press(code, ext) is { } r)
-                return r;
-        }
-    }
-}
 
 /// <summary>
 /// PoD <c>tpov_006b:15fa</c>: the game speed menu on global byte 0x11 (VM $0012, 0 fastest .. 9 slowest). Each round

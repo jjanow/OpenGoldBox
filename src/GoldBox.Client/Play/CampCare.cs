@@ -8,14 +8,15 @@ namespace GoldBox.Client.Play;
 /// The camp-care options (docs/qol-plan.md lane A), read live from the Client settings; all off = Pool of Radiance's
 /// camp. <see cref="Fix"/>: the camp menu's FIX, ported from Curse of the Azure Bonds (docs/re/cotab-fix.md).
 /// <see cref="SpellSets"/>: the Gold Box Companion's store / restore of memorised spells (no original has it).
-/// <see cref="RestRememorise"/>: a rest memorises again the spells cast since (from the first later program that does).
+/// A rest memorises again the spells cast since the last one on every game (the 1992 shell's standard, s193; backlog
+/// step 18b, merge step 2): <see cref="ShellStandards"/> keeps a cast spell pending, <see cref="CampCare.ResetParty"/>
+/// keeps the pending spells over the camp's entry and exit.
 /// </summary>
 public sealed class CampCareOptions
 {
     public Func<bool> Fix { get; init; } = () => false;
     public Func<bool> FixPools { get; init; } = () => false;
     public Func<bool> SpellSets { get; init; } = () => false;
-    public Func<bool> RestRememorise { get; init; } = () => false;
 
     /// <summary>The DIFFICULTY option's level (docs/qol-plan.md lane G; null = ORIGINAL: Alter is PoR's).</summary>
     public Func<DifficultyLevel?> Level { get; init; } = () => null;
@@ -92,7 +93,6 @@ public static class CampCare
             Fix = () => settings.CampFix,
             FixPools = () => settings.CampFixPools,
             SpellSets = () => settings.CampSpellSets,
-            RestRememorise = () => settings.CampRestRememorise,
             Level = () => settings.DifficultyChoice,
             SetLevel = l =>
             {
@@ -103,23 +103,16 @@ public static class CampCare
             },
         };
         o.Sets.Register(qol);
-        // The cast's slot removal (START 0x202B) lives in Core, used by fights and the camp alike.
-        FightSpells.KeepCastSpells = () => settings.CampRestRememorise;
         return o;
     }
 
     /// <summary>
-    /// The camp's entry and exit reset (0x17A45): PoR drops every pending memorised spell and scroll flag of the
-    /// party. With rest re-memorising on, Pools of Darkness's (tpov_006b:0221): the scroll flags only, so the spells
-    /// cast since the last rest stay pending for the next rest.
+    /// The camp's entry and exit reset: Pools of Darkness's (tpov_006b:0221) on every game, the scroll flags only, so the
+    /// spells cast since the last rest stay pending for the next rest (PoR's 0x17A45 dropped every pending memorised
+    /// spell too; the shell's rest re-memorises, s193).
     /// </summary>
     public static void ResetParty(CampContext c)
     {
-        if (!c.Care.RestRememorise())
-        {
-            c.Spells.ResetParty(c.Party.Members);
-            return;
-        }
         foreach (var m in c.Party.Members)
             c.Spells.ResetScribe(m);
     }

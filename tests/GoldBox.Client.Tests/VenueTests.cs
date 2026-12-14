@@ -611,7 +611,7 @@ public class VenueTests
         VenueScreens.LootMenu(t);
         Assert.Equal(["VIEW", "TAKE", "POOL", "DETECT", "EXIT"], Assert.IsType<ChoiceRequest>(s.Asked[0]).Items);
         Assert.Equal(["VIEW", "TAKE", "POOL", "EXIT"], s.Asked.OfType<ChoiceRequest>().ElementAt(1).Items);
-        Assert.Equal(0, c[0x19]);                        // the copy cast is gone, the pending one stays
+        Assert.True((c[0x19] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         Assert.Equal(0x85, c[0x18]);
         Assert.True(c.HasEffect(5));
         Assert.StartsWith("* ", t.ItemName(magic));

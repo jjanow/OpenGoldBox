@@ -124,7 +124,6 @@ public class PodCampDosboxTests
         {
             Readable = PodScrolls.Readable,
             SpendScroll = PodScrolls.Spend,
-            ChooseRestTime = _ => true, // Rest picked at once (the line showed 00:04:45)
             Heal = c =>
             {
                 c.Record[0x1FC] = (byte)Math.Min(c.Record[0x1FC] + 1, c.Record[0xB2]);

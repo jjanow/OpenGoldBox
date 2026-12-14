@@ -143,6 +143,21 @@ public interface IPodPlayer : IShellUi
     int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words) =>
         words.Count == 0 ? null : Menu(prompt, words, false);
 
+    /// <summary>PoD's key menu (<see cref="KeyMenu"/>) with the menu's own key answers: the Confirm word lit first
+    /// (<see cref="SetMenuLit"/>, so Return picks it), the extended keys Up (0x48), Down (0x50), Left (0x4B) and Right
+    /// (0x4D) answered by <paramref name="keys"/>; Escape and any other extended key answer null.</summary>
+    int? IShellUi.MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys)
+    {
+        if (words.Count == 0)
+            return null;
+        if (keys.Confirm is int lit and >= 0 && lit < words.Count)
+            SetMenuLit((byte)lit);
+        var (a, ext) = KeyMenu(prompt, words);
+        if (!ext)
+            return a >= 0 && a < words.Count ? a : null;
+        return a switch { 0x48 => keys.Up, 0x50 => keys.Down, 0x4B => keys.Left, 0x4D => keys.Right, _ => null };
+    }
+
     /// <summary>PoD's vertical menu (<see cref="Menu"/>).</summary>
     int? IShellUi.VerticalMenu(string? prompt, IReadOnlyList<string> items) =>
         items.Count == 0 ? null : Menu(prompt, items, true);

@@ -21,10 +21,4 @@ public sealed partial class ClientSettings
     /// pending again so the next rest memorises them.
     /// </summary>
     public bool CampSpellSets { get; set; }
-
-    /// <summary>
-    /// Option, off = original (a cast spell's slot is emptied): a camp rest memorises again the spells cast since the
-    /// last rest, as the later Gold Box games do (docs/qol-plan.md "Lane A").
-    /// </summary>
-    public bool CampRestRememorise { get; set; }
 }

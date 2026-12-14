@@ -114,10 +114,8 @@ public class AmigaMenuTextTests
         // s44: the camp's Amiga lines reached the module, and they stay out of the spelling table.
         Assert.True(module.AmigaStrings()!.ContainsKey(PorAmigaText.RestMenuKey));
         Assert.DoesNotContain(module.AmigaStrings()![PorAmigaText.MonstersOnKey], ClientResources.Load(module).MenuLines);
-        var (items, keys, columns, roles) = CampScreens.RestUi.RestMenu(program.Text("Msg.RestMenu")!, module.AmigaStrings()![PorAmigaText.RestMenuKey]);
+        var (items, keys) = CampScreens.RestUi.RestMenu(program.Text("Msg.RestMenu")!, module.AmigaStrings()![PorAmigaText.RestMenuKey]);
         Assert.Equal(7, items.Count);
-        Assert.Null(columns);
-        Assert.Equal(CampScreens.RestUi.EntryRoles, roles);
         Assert.Equal(7, keys.Distinct().Count());
         Assert.DoesNotContain('Y', keys);   // the Amiga's days word is hot on its first letter
         Assert.All(items, w => Assert.NotEqual(w.ToUpperInvariant(), w));
@@ -125,24 +123,22 @@ public class AmigaMenuTextTests
 
     /// <summary>
     /// s44: the rest-time menu's entries keep the program's order on both machines (DOS 0x244A5, Amiga hunk 2 +0x29A), so
-    /// the Amiga line's roles go by position: its second entry (days) is hot on its capital, its fifth and sixth (add,
-    /// take off) on theirs, where DOS has Y, I and D; Up / Down still answer the fifth and sixth.
+    /// the shell's roles go by position (<see cref="GoldBox.Core.Shell.ShellRest.Roles"/>): the Amiga's second entry
+    /// (days) is hot on its capital, its fifth and sixth (add, take off) on theirs, where DOS has Y, I and D.
     /// </summary>
     [Fact]
     public void The_amiga_rest_menu_maps_its_entries_by_position()
     {
-        var (items, keys, columns, roles) = CampScreens.RestUi.RestMenu("Rr   aYy Hh Mm   Ii Dd   Ee", "Rr Dd Hh Mm Aa Ss Ee");
+        var (items, keys) = CampScreens.RestUi.RestMenu("Rr   aYy Hh Mm   Ii Dd   Ee", "Rr Dd Hh Mm Aa Ss Ee");
         Assert.Equal(["Rr", "Dd", "Hh", "Mm", "Aa", "Ss", "Ee"], items);
         Assert.Equal("RDHMASE", keys);
-        Assert.Null(columns);
-        Assert.Equal(RestTimeMenu.Key.Days, roles[keys.IndexOf('D')]);
-        Assert.Equal(RestTimeMenu.Key.Inc, roles[keys.IndexOf('A')]);
-        Assert.Equal(RestTimeMenu.Key.Dec, roles[keys.IndexOf('S')]);
-        // DOS (no Amiga line): roles by hotkey, the line's own spaces kept.
-        var (dItems, dKeys, dColumns, dRoles) = CampScreens.RestUi.RestMenu("Rr   aYy Hh Mm   Ii Dd   Ee", null);
+        Assert.Equal(RestTimeMenu.Key.Days, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('D')));
+        Assert.Equal(RestTimeMenu.Key.Inc, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('A')));
+        Assert.Equal(RestTimeMenu.Key.Dec, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('S')));
+        // DOS (no Amiga line): the same order, hot on Y, I and D.
+        var (dItems, dKeys) = CampScreens.RestUi.RestMenu("Rr   aYy Hh Mm   Ii Dd   Ee", null);
         Assert.Equal("RYHMIDE", dKeys);
-        Assert.Equal(CampScreens.RestUi.EntryRoles, dRoles);
-        Assert.NotNull(dColumns);
+        Assert.Equal(RestTimeMenu.Key.Days, GoldBox.Core.Shell.ShellRest.Key(dKeys.IndexOf('Y')));
         Assert.Equal(7, dItems.Count);
         // A line of another length falls back to DOS's.
         Assert.Equal("RYHMIDE", CampScreens.RestUi.RestMenu("Rr   aYy Hh Mm   Ii Dd   Ee", "Rr Dd Ee").Keys);

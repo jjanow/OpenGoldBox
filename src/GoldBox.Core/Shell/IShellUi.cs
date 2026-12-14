@@ -25,6 +25,13 @@ public interface IShellUi
     /// <summary>The menu line on the bottom row (<paramref name="prompt"/>, then the words): the word's index, or null.</summary>
     int? MenuLine(string? prompt, IReadOnlyList<string> words);
 
+    /// <summary>
+    /// The menu line with the menu's own answers for the arrow keys and Confirm (<paramref name="keys"/>; the rest-time
+    /// menu's Add / Subtract on Up / Down, its word moves on Left / Right): the word's index, a key's answer, or null.
+    /// A front end without such keys answers as <see cref="MenuLine(string?, IReadOnlyList{string})"/>.
+    /// </summary>
+    int? MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys) => MenuLine(prompt, words);
+
     /// <summary>A vertical menu in the text window under <paramref name="prompt"/>: the item's index, or null.</summary>
     int? VerticalMenu(string? prompt, IReadOnlyList<string> items);
 
@@ -51,3 +58,13 @@ public interface IShellUi
 
 /// <summary>A list page's answer (<see cref="IShellUi.ListPage"/>): the word's index and the lit row (null: none).</summary>
 public readonly record struct ShellListAnswer(int Word, int? Row);
+
+/// <summary>
+/// A menu line's own key answers (<see cref="IShellUi.MenuLine(string?, IReadOnlyList{string}, ShellMenuKeys)"/>): the
+/// answer for Up, Down, Left, Right and Confirm (null: the key does what it does on any menu line), and the words'
+/// hotkeys (one character per word; null: each word's first letter).
+/// </summary>
+public sealed record ShellMenuKeys(int? Up = null, int? Down = null, int? Left = null, int? Right = null, int? Confirm = null)
+{
+    public string? Hotkeys { get; init; }
+}

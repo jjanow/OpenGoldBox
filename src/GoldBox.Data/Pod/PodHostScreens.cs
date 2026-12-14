@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Data.Pod;
 
@@ -102,7 +103,7 @@ public static partial class PodHostScreens
     /// <summary>
     /// The camp hook (PoD <c>tpov_0040:1ec2</c>'s menu, PROGRAM 9 and the Encamp word): lane G's camp menu
     /// <see cref="PodCampMenu"/> with Save (<paramref name="save"/>), View (the View hook), Rest = the rest for preparation
-    /// (<see cref="PodCampMagic.RestForPreparation"/>) with PoD's rest-time menu (<see cref="PodRestTimeMenu"/>), Alter
+    /// (<see cref="PodCampMagic.RestForPreparation"/>) with the shell's rest-time menu (<see cref="ShellRest"/>), Alter
     /// (<see cref="PodAlterMenu"/>: Order, Speed, Icon, Difficulty; Drop refused), Fix (<see cref="PodCampFix"/>).
     /// Magic is not ported (refused). Returns true when the rest was interrupted.
     /// </summary>
@@ -159,10 +160,10 @@ public static partial class PodHostScreens
         return ended;
     }
 
-    /// <summary>PoD's rest (<see cref="PodCampRest"/>) on the game: its clock, effect removal, rolls and PoD's rest-time menu.</summary>
+    /// <summary>PoD's rest (<see cref="PodCampRest"/>) on the game: its clock, effect removal and rolls; the rest-time menu
+    /// is the shell's (<see cref="RestUi.ChooseRestTime"/>).</summary>
     public static PodCampRest NewRest(PodGame g)
     {
-        var p = g.Player;
         return g.Rest = new PodCampRest(g.Memory, g.Camp, g.SpellLevel)
         {
             // tpov_00e2:212c(0, 1, c): one point, no maximum test [?] the flag's order; lane R's PodRecalc.Heal
@@ -177,16 +178,6 @@ public static partial class PodHostScreens
             RemoveEffect = g.ExpireEffect,
             Readable = PodScrolls.Readable,          // tpov_00bb:6c36 (lane G2)
             SpendScroll = (c, item, spell) => PodScrolls.Spend(c, item, spell), // tpov_00bb:6c6b (lane G2)
-            // tpov_00b2:05f1: DS:AAE5 := 1 once; each round the rest-time line :04fd(highlight) in the text window's first
-            // row (0x11), then the menu tpov_0108:1009 with the seven words alone on the bottom row (no prompt: before,
-            // the line was the prompt and the words ran past column 40, s185 lane J); its extended keys reach Press
-            // (Up = Add, Down = Subtract, Escape = Exit)
-            ChooseRestTime = menu =>
-            {
-                var words = Text(g, "Msg.RestMenu", "Rest Days Hours Mins Add Subtract Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                p.SetMenuLit(1);
-                return menu.Run(() => p.KeyMenu(null, words), highlight => ShowRestTimeLine(g, highlight));
-            },
         };
     }
 
@@ -236,7 +227,12 @@ public static partial class PodHostScreens
     /// <summary>The rest's display calls on the player (the messages' own texts not read for PoD yet [?]).</summary>
     private sealed class RestUi(PodGame g) : ICampRestUi
     {
-        public bool ChooseRestTime(RestTimeMenu menu) => false; // PoD's own menu runs (PodCampRest.ChooseRestTime)
+        /// <summary>The shell's rest-time menu (<see cref="ShellRest"/>) on PoD's words <c>Msg.RestMenu</c> and its rest-time
+        /// line (<c>tpov_00b2:04fd</c>, <see cref="ShowRestTimeLine"/>) in the text window's first row.</summary>
+        public bool ChooseRestTime(RestTimeMenu menu) =>
+            ShellRest.ChooseRestTime(g.Player, menu, highlight => ShowRestTimeLine(g, highlight),
+                Text(g, "Msg.RestMenu", "Rest Days Hours Mins Add Subtract Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
         private bool _lineDrawn;
 
         /// <summary>

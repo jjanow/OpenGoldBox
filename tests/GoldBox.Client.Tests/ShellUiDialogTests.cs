@@ -35,6 +35,24 @@ public class ShellUiDialogTests
         Assert.Null(ui.VerticalMenu("PICK", ["A", "B"]));
     }
 
+    /// <summary>Step 18b merge step 2: the menu line with its own keys puts them on the request (the rest-time menu's
+    /// Up / Down / Left / Right / Return) and hands a key's answer back; any other answer outside the words is null.</summary>
+    [Fact]
+    public void The_menu_line_with_keys_answers_the_keys()
+    {
+        var keys = new ShellMenuKeys(Up: 4, Down: 5, Left: -30, Right: -31, Confirm: 0) { Hotkeys = "RYHMIDE" };
+        string[] words = ["Rest", "daYs", "Hours", "Mins", "Inc", "Dec", "Exit"];
+        var (ui, asked) = Rig(_ => -30);
+        Assert.Equal(-30, ui.MenuLine(null, words, keys));
+        var c = Assert.IsType<ChoiceRequest>(Assert.Single(asked));
+        Assert.Equal((4, 5, -30, -31, 0), (c.UpAnswer, c.DownAnswer, c.LeftAnswer, c.RightAnswer, c.ConfirmAnswer));
+        Assert.Equal("RYHMIDE", c.Hotkeys);
+        (ui, _) = Rig(r => ((ChoiceRequest)r).CancelIndex);
+        Assert.Null(ui.MenuLine(null, words, keys));
+        (ui, _) = Rig(_ => 3);
+        Assert.Equal(3, ui.MenuLine(null, words, keys with { Hotkeys = "RY" })); // hotkeys of another length: first letters
+    }
+
     [Fact]
     public void A_vertical_menu_is_the_text_window_list()
     {

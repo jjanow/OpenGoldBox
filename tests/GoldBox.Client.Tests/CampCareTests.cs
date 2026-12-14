@@ -67,8 +67,8 @@ public class CampCareTests
         };
     }
 
-    private static CampCareOptions On(bool fix = false, bool sets = false, bool rest = false) =>
-        new() { Fix = () => fix, SpellSets = () => sets, RestRememorise = () => rest };
+    private static CampCareOptions On(bool fix = false, bool sets = false) =>
+        new() { Fix = () => fix, SpellSets = () => sets };
 
     [Fact]
     public void Pools_fix_on_the_party_of_the_dosbox_run()
@@ -253,18 +253,19 @@ public class CampCareTests
     }
 
     [Fact]
-    public void A_cast_spell_stays_pending_with_rest_rememorising_and_the_camp_keeps_it()
+    public void A_cast_spell_stays_pending_and_the_camp_keeps_it_on_every_game()
     {
+        // The shell's standard (s193, step 18b merge step 2): the Client keeps a cast spell pending, the camp's entry
+        // keeps the pending spells (PoD's tpov_006b:0221), with no option.
+        _ = new ClientSettings();                                     // the Client's assembly loaded: its standards on
+        Assert.True(FightSpells.KeepCastSpells());
         var sean = Member("SEAN");
         sean[CampSpells.Memorised] = 3;
         FightSpells.RemoveSpell(sean, 3, keep: true);                 // PoD tpov_00ec:186d
         Assert.Equal(3 + 0x80, sean[CampSpells.Memorised]);
-        var c = Camp(new Script(), On(rest: true), sean);
+        var c = Camp(new Script(), new CampCareOptions(), sean);
         CampCare.ResetParty(c);
-        Assert.Equal(3 + 0x80, sean[CampSpells.Memorised]);          // PoD's camp entry keeps it
-        var off = Camp(new Script(), new CampCareOptions(), sean);
-        CampCare.ResetParty(off);
-        Assert.Equal(0, sean[CampSpells.Memorised]);                 // PoR's drops it
+        Assert.Equal(3 + 0x80, sean[CampSpells.Memorised]);          // the camp's entry keeps it
         sean[CampSpells.Memorised] = 3;
         FightSpells.RemoveSpell(sean, 3, keep: false);
         Assert.Equal(0, sean[CampSpells.Memorised]);

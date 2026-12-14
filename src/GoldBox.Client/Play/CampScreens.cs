@@ -1,6 +1,7 @@
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Client.Play;
 
@@ -428,7 +429,7 @@ public static class CampScreens
         c.Trade.FrameTextBox(false); // START 0x27D9 on entry (0x196C7)
         c.Trade.RosterDrawn(); // its case 2 draws the party list (00BA:286A; D s39: a held name shows cyan again)
         c.Dialog.Text.Put(18, 1, c.Text[Msg.MakesCamp], 10);   // column 1, row 18 (0x196A0)
-        CampCare.ResetParty(c); // 0x17A45 (with rest re-memorising, PoD's: scrolls only)
+        CampCare.ResetParty(c); // PoD tpov_006b:0221 on every game (scrolls only; the rest re-memorises)
         bool interrupted = false;
         try
         {
@@ -661,78 +662,28 @@ public static class CampScreens
         /// hours from their words, minutes = 10 × ten-minutes + minutes (DS:6DC6, DS:6DC4).</summary>
         private static string Two(int v) => CampTime.TwoDigits((byte)v);
 
-        private const int FieldLeft = -30, FieldRight = -31;
-
-        /// <summary>The rest-time menu's entries in the program's order (DOS 0x244A5 and the Amiga's hunk 2 +0x29A alike).</summary>
-        public static readonly RestTimeMenu.Key[] EntryRoles =
-        [
-            RestTimeMenu.Key.Rest, RestTimeMenu.Key.Days, RestTimeMenu.Key.Hours, RestTimeMenu.Key.Minutes,
-            RestTimeMenu.Key.Inc, RestTimeMenu.Key.Dec, RestTimeMenu.Key.Exit,
-        ];
-
         /// <summary>
-        /// The rest-time menu's entries, hotkeys, columns and each entry's role. DOS (0x244A5, "Rest   daYs Hours Mins
-        /// Inc Dec   Exit"): its own spaces, the role by hotkey (Y days, I inc, D dec). Under the Amiga pages the Amiga's
-        /// line (hunk 1 +0x302C, <see cref="GoldBox.Data.Module.Por.PorAmigaText.RestMenuKey"/>): one space apart, the
-        /// program's case, each entry hot on its capital and the role by position (D days, A add, S take off).
-        /// Curse (<c>tpov_00b6:0751</c>, CS:070A "Rest Days Hours Mins Add Subtract Exit", <paramref name="byPosition"/>):
-        /// the same seven entries with the Amiga's keys (R or Return rest, D / H / M the field 4 / 3 / 2, A add, S
-        /// subtract, any other key leaves; Up = A, Down = S, Left the field + 1 and Right − 1, wrapping in 2..4), so
-        /// the role goes by position there too (by PoR's hotkeys its D would subtract).
+        /// The rest-time menu's words and hotkeys, in the order every game's line has them (<see cref="ShellRest.Roles"/>).
+        /// DOS (0x244A5, "Rest   daYs Hours Mins Inc Dec   Exit"): each word hot on its capital (Y days, I inc, D dec).
+        /// Under the Amiga pages the Amiga's line (hunk 1 +0x302C, <see cref="GoldBox.Data.Module.Por.PorAmigaText.RestMenuKey"/>):
+        /// the program's case, each word hot on its capital (D days, A add, S take off). Curse's line (CS:070A "Rest Days
+        /// Hours Mins Add Subtract Exit") the same way.
         /// </summary>
-        public static (List<string> Items, string Keys, IReadOnlyList<int>? Columns, RestTimeMenu.Key[] Roles) RestMenu(
-            string dosLine, string? amigaLine, bool byPosition = false)
+        public static (List<string> Items, string Keys) RestMenu(string dosLine, string? amigaLine)
         {
-            if (amigaLine is not null && AmigaView.ParseLine(amigaLine) is var (ai, ak) && ai.Count == EntryRoles.Length)
-                return (ai, ak, null, EntryRoles);
-            var (items, keys) = ParseMenu(dosLine);
-            if (byPosition && items.Count == EntryRoles.Length)
-                return (items, keys, MenuColumns(dosLine), EntryRoles);
-            var roles = keys.Select(k => k switch
-            {
-                'R' => RestTimeMenu.Key.Rest,
-                'Y' => RestTimeMenu.Key.Days,
-                'H' => RestTimeMenu.Key.Hours,
-                'M' => RestTimeMenu.Key.Minutes,
-                'I' => RestTimeMenu.Key.Inc,
-                'D' => RestTimeMenu.Key.Dec,
-                _ => RestTimeMenu.Key.Exit,
-            }).ToArray();
-            return (items, keys, MenuColumns(dosLine), roles);
+            if (amigaLine is not null && AmigaView.ParseLine(amigaLine) is var (ai, ak) && ai.Count == ShellRest.Roles.Length)
+                return (ai, ak);
+            return ParseMenu(dosLine);
         }
 
+        /// <summary>The shell's rest-time menu (<see cref="ShellRest"/>) on the game's words, the rest-time line
+        /// (<see cref="Draw"/>) in the text window.</summary>
         public bool ChooseRestTime(RestTimeMenu menu)
         {
             c.Dialog.Text.Clear();
-            var (items, keys, columns, roles) = RestMenu(c.Text.Original(Msg.RestMenu),
-                AmigaView.CampLine(GoldBox.Data.Module.Por.PorAmigaText.RestMenuKey), c.CotabCast);
-            int inc = Array.IndexOf(roles, RestTimeMenu.Key.Inc), dec = Array.IndexOf(roles, RestTimeMenu.Key.Dec);
-            int restAt = Array.IndexOf(roles, RestTimeMenu.Key.Rest);
-            while (true)
-            {
-                Draw(menu.Selected);
-                int i = c.Dialog.Ask(new ChoiceRequest(null, items, false, items.Count - 1)
-                {
-                    Hotkeys = keys,
-                    UpAnswer = inc >= 0 ? inc : null,
-                    DownAnswer = dec >= 0 ? dec : null,
-                    // 0x244ED: Left / Right move the field (row 24 keeps its lit word, D s38), Enter = Rest
-                    LeftAnswer = FieldLeft,
-                    RightAnswer = FieldRight,
-                    ConfirmAnswer = restAt >= 0 ? restAt : null,
-                    Columns = columns,
-                }) is int a ? a : items.Count - 1;
-                RestTimeMenu.Key key = i == FieldLeft ? RestTimeMenu.Key.Left
-                    : i == FieldRight ? RestTimeMenu.Key.Right
-                    : i >= 0 && i < roles.Length ? roles[i] : RestTimeMenu.Key.Exit;
-                if (menu.Press(key) is { } rest)
-                {
-                    // The line stays as the menu left it, its field lit, until the rest shows it again every 5th tick
-                    // (D s33: the minutes still white under a handler message on the first tick).
-                    Draw(menu.Selected);
-                    return rest;
-                }
-            }
+            var (items, keys) = RestMenu(c.Text.Original(Msg.RestMenu),
+                AmigaView.CampLine(GoldBox.Data.Module.Por.PorAmigaText.RestMenuKey));
+            return ShellRest.ChooseRestTime(c.Dialog, menu, Draw, items, keys);
         }
 
         private bool _lineDrawn;

@@ -9,7 +9,7 @@ confirmed under unicorn by `tools/scripts/pod_camp_oracle.py` (fixture `tests/fi
 camp_rest.json`, 2,100 cases, `PodCampRestOracleTests`): status letters as in the ledger (P = ported and confirmed).
 
 Code: `PodClock`, `PodCamp`, `PodCampRest` (`src/GoldBox.Core/Game/PodCamp.cs`), `PodCampMagic` (`PodCampMagic.cs`),
-`PodRestTimeMenu`, `PodGameSpeed`, `PodDifficulty` (`PodCampMenus.cs`). The routines of other units are seams.
+the rest-time menu (`RestTimeMenu.Pod` since s196, the shell's `ShellRest`; was `PodRestTimeMenu`), `PodGameSpeed`, `PodDifficulty` (`PodCampMenus.cs`). The routines of other units are seams.
 
 ## 1. Variables
 

@@ -356,9 +356,8 @@ public class CampPlayTests
     [PorFact]
     public void Rest_time_menu_left_right_move_the_field_and_an_entry_starts_at_its_capital()
     {
-        // 0x244ED (D s38): Left / Right move the time field on row 17 and leave row 24's lit word; the menu routine's
-        // entries run from their capital to two cells before the next, so "daYs" lit shows "YS" white and "DA" green;
-        // Rest lit also lights the D.
+        // 0x244ED (D s38), the shell's menu since s196 (ShellRest): Left / Right move the time field on row 17 and leave
+        // row 24's lit word; an entry's capital picks it (Y: days).
         var r = Start();
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
         Press(r, GameAction.Encamp);
@@ -374,11 +373,10 @@ public class CampPlayTests
         Assert.Equal(menu, Row(g, 24));                        // row 24 unchanged
         Press(r, GameAction.MenuLeft);                         // days → past days back to minutes
         Assert.Equal((byte)15, r.Player.Text.Cell(17, 18).Colour);
-        Key(r, Keys.Y);                                        // daYs
+        Key(r, Keys.Y);                                        // daYs: the days field lit (the shell's line, s196)
         Frame(r);
-        var h = new IndexedFrame(320, 200);
-        r.Screen.Draw(h, r.Input);
-        Assert.Equal([10, 10, 15, 15], Enumerable.Range(7, 4).Select(c => CellColour(h, c, 24)));
+        Assert.Equal((byte)15, r.Player.Text.Cell(17, 12).Colour);
+        Assert.Equal((byte)10, r.Player.Text.Cell(17, 18).Colour);
         Key(r, Keys.M);
         Press(r, GameAction.MenuUp);                           // 5 minutes
         Press(r, GameAction.Confirm);                          // Enter = Rest
@@ -527,7 +525,7 @@ public class CampPlayTests
         Click(r, 22, 24);                                          // REST ("CAMP: " then SAVE VIEW MAGIC REST)
         Assert.Equal(7, Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items.Count);
         for (int i = 0; i < 6; i++)
-            Click(r, 26, 24);                                      // INC ×6: 30 minutes (the line as the program spaces it: INC at 25–27)
+            Click(r, 22, 24);                                      // INC ×6: 30 minutes (the shell's line, one space apart: INC at 21–23)
         Click(r, 1, 24);                                           // REST
         Assert.IsType<DelayRequest>(r.Runner.Pending);             // the first key poll, before the first tick (s55)
         Click(r, 10, 20);                                          // a click anywhere: stop resting?
@@ -690,7 +688,7 @@ public class CampPlayTests
                 Key(r, Keys.Enter);
         }
         Assert.True(delays > 0);
-        Assert.Equal(0, who[0x17]);                            // the spell is gone
+        Assert.True((who[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         Assert.Same(list, lastUnder);                          // the message's pause: the old list still under it
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);        // the Magic menu
         Assert.Null(r.Player.PageUnder);
@@ -831,7 +829,7 @@ public class CampPlayTests
             r.Screen.Update(r.Input);
         }
         Assert.True(seen > 0);
-        Assert.Equal(0, mage[0x17]);
+        Assert.True((mage[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         r.Runner.Dispose();
     }
 

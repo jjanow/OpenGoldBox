@@ -347,7 +347,7 @@ public class CampScreenTests
             null,                       // nothing memorised now: "has no spells memorized" pause
             5, 5), a, b);
         VenueScreens.Camp(Camp(t), null);
-        Assert.Equal(0, a[0x17]);
+        Assert.True((a[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         Assert.Equal(3, b[0x11B]);      // 1d8 with every draw 0 → 1
         Assert.Equal(0, s.Left);
         var pick = s.Asked.OfType<ChoiceRequest>().First(r => r.Items.Contains("SELECT"));
@@ -408,7 +408,7 @@ public class CampScreenTests
             null,                       // nothing memorised now: message key
             5, 5), a);
         VenueScreens.Camp(Camp(t), null);
-        Assert.Equal(0, a[0x17]);
+        Assert.True((a[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         Assert.Equal(0, s.Left);
     }
 
@@ -613,7 +613,7 @@ public class CampScreenTests
             interfaceRedraw: () => redraws++);
         CampScreens.CastMenu(camp);
         Assert.Equal(0, s.Left);
-        Assert.Equal(0, a[0x17]);
+        Assert.True((a[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         var kind = cotab ? "cleared" : "framed";
         Assert.Equal([(kind, true), ("framed", false), (kind, true), ("framed", false)], under);
         Assert.Equal(0, cellFirst);
@@ -772,17 +772,17 @@ public class CampScreenTests
         Assert.Equal(0, s.Left);
     }
 
-    /// <summary>Curse's rest-time menu <c>tpov_00b6:0751</c> (CS:070A): D is Days, A adds, S subtracts, so the roles go by
-    /// position; PoR's line gives them by its hotkeys (Y days, I, D).</summary>
+    /// <summary>Curse's rest-time menu <c>tpov_00b6:0751</c> (CS:070A): D is Days, A adds, S subtracts; PoR's line is hot
+    /// on Y, I and D. Both in the shell's order, so the roles go by position (<see cref="GoldBox.Core.Shell.ShellRest.Roles"/>).</summary>
     [Fact]
     public void The_rest_menu_of_curse_takes_its_roles_by_position()
     {
-        var (items, keys, _, roles) = CampScreens.RestUi.RestMenu("Rest Days Hours Mins Add Subtract Exit", null, true);
+        var (items, keys) = CampScreens.RestUi.RestMenu("Rest Days Hours Mins Add Subtract Exit", null);
         Assert.Equal(["REST", "DAYS", "HOURS", "MINS", "ADD", "SUBTRACT", "EXIT"], items);
         Assert.Equal("RDHMASE", keys);
-        Assert.Equal(CampScreens.RestUi.EntryRoles, roles);
-        (_, keys, _, roles) = CampScreens.RestUi.RestMenu("Rest daYs Hrs Mins Inc Dec Exit", null);
+        Assert.Equal(RestTimeMenu.Key.Days, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('D')));
+        (_, keys) = CampScreens.RestUi.RestMenu("Rest daYs Hrs Mins Inc Dec Exit", null);
         Assert.Equal("RYHMIDE", keys);
-        Assert.Equal(CampScreens.RestUi.EntryRoles, roles);
+        Assert.Equal(RestTimeMenu.Key.Dec, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('D')));
     }
 }
