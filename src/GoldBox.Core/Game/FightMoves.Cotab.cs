@@ -84,7 +84,10 @@ public sealed partial class FightMoves
         fight.StepDrawn?.Invoke(c, (x, y)); // tpov_0121:09dd
         rec[CombatRecord.FlankCount] = 0;
         rec[CombatRecord.FlankSpread] = 0;
-        fight.State.Sound.Cue(Sound.SoundCue.Step); // root:69b0
+        if (fight.Pod)
+            fight.State.Sound.PodEffect(Sound.PodSoundWords.Step); // PoD tpov_00a1:093d (DS:3DFE)
+        else
+            fight.State.Sound.Cue(Sound.SoundCue.Step); // root:69b0
         if (fight.Pod)
             GuardsAttackPod(fight, c); // PoD tpov_00a1:067f
         else

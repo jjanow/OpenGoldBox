@@ -397,7 +397,7 @@ public sealed partial class FightSpells
             if (i < n - 1)
             {
                 F.Sound.BeginResident();
-                F.Sound.Cue(Sound.SoundCue.Cast);
+                F.Sound.PodEffect(Sound.PodSoundWords.Cast); // tpov_00bb:1b52 (DS:3DEE)
                 if (F.Flight is { } fly && _fight?.Geometry is CombatMap hm && Current is { } hc && hm.OnMap(hc) && hm.OnMap(t))
                 {
                     var (fx, fy) = hm.Position(hc);

@@ -39,21 +39,14 @@ public class PodCastFightTests
         return x;
     }
 
-    /// <summary>Core's cast cues as the program's effect numbers (root:5a00 with DS:3E00 / DS:3DFA / DS:3DEE); an empty
-    /// resident bracket (the aim on the caster's own square) still counts: the program plays the effect there too.</summary>
+    /// <summary>The cast's sound as the program's effect numbers (root:5a00 with DS:3E00 / DS:3DFA / DS:3DEE), which PoD's
+    /// fight passes through <see cref="GoldBox.Core.Sound.ISoundSink.PodEffect"/> (s192); a shared cue would be a bug.</summary>
     private sealed class SoundLog(List<string> log) : GoldBox.Core.Sound.ISoundSink
     {
-        private void Add(GoldBox.Core.Sound.SoundCue cue) => log.Add("sound " + cue switch
-        {
-            GoldBox.Core.Sound.SoundCue.Fireball => "11",
-            GoldBox.Core.Sound.SoundCue.LightningBolt => "8",
-            GoldBox.Core.Sound.SoundCue.Cast => "2",
-            _ => cue.ToString(),
-        });
-        public void Cue(GoldBox.Core.Sound.SoundCue cue) => Add(cue);
+        public void Cue(GoldBox.Core.Sound.SoundCue cue) => log.Add("cue " + cue);
         public void BeginResident() { }
         public void EndResident() { }
-        public void EmptyResident(GoldBox.Core.Sound.SoundCue cue) => Add(cue);
+        public void PodEffect(int effect) => log.Add("sound " + effect);
     }
 
     [FixtureFact(Fixture)]
@@ -146,9 +139,12 @@ public class PodCastFightTests
             // the program's log without the display calls (icon cell, icon facing and set, flight, burst, the redraw test,
             // the window clears: not compared, the Client draws none of them yet); the sound root:5a00 with its effect
             // word (DS:3E00 = 11, DS:3DFA = 8, DS:3DEE = 2) against Core's cue
-            string[] shown = ["announce", "pick", "yesno", "line", "routine", "sound"];
+            // the burst tpov_00ec:3b46 is stubbed in the oracle (logged "burst rings set sound"); its first act is root:5a00
+            // with its sound argument (PodBurst, read s185), so it counts as that sound (s192)
+            string[] shown = ["announce", "pick", "yesno", "line", "routine", "sound", "burst"];
             var wantLog = res.GetProperty("log").EnumerateArray().Select(e => e.GetString()!)
-                .Where(l => shown.Contains(l.Split(' ')[0])).Select(l => l.StartsWith("announce") ? "announce" : l).ToList();
+                .Where(l => shown.Contains(l.Split(' ')[0]))
+                .Select(l => l.StartsWith("announce") ? "announce" : l.StartsWith("burst") ? "sound " + l.Split(' ')[^1] : l).ToList();
             if (!wantLog.SequenceEqual(log))
                 diffs.Add($"log [{string.Join("; ", log)}] / [{string.Join("; ", wantLog)}]");
             if (fx.Cells.Spell != res.GetProperty("a7d5").GetInt32() || fx.Cells.MultiTarget != res.GetProperty("a7dc").GetInt32())

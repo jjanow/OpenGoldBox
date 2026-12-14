@@ -54,11 +54,11 @@ public sealed partial class Fight
     public FightProgram Program { get; init; } = FightProgram.Por;
     private bool Cotab => Program == FightProgram.Cotab;
     /// <summary>
-    /// SotSB's fight (docs/re/sotsb-party.md §4b "Wiring"): Curse's routines (<see cref="Program"/> stays
+    /// SotSB's fight (docs/re/sotsb-party.md section 4b "Wiring"): Curse's routines (<see cref="Program"/> stays
     /// <see cref="FightProgram.Cotab"/>) with SotSB's own parts where they were read: the round start
     /// <see cref="FightRules.BeginRoundSotsb(EclCharacter, CombatRecord, FightState, BaseItemTable, EclMemory, Func{ushort, ushort}, IFightEffects, CombatMap)"/>
     /// and the turn order <see cref="FightRules.TurnOrderSotsb"/> of the loop <c>tpov_0089:011d</c>; the turn, the AI, the
-    /// menu, the attack and the effect handlers are SotSB's own where they differ (sotsb-party.md §4b).
+    /// menu, the attack and the effect handlers are SotSB's own where they differ (sotsb-party.md section 4b).
     /// </summary>
     public bool Sotsb { get; init; }
 
@@ -532,13 +532,18 @@ public sealed partial class Fight
     /// resident bracket: Curse's timer stays installed). DS:25C6 (tune 11) at the entry, then by the item's type
     /// (+0x2E): the arrow types 9, 0x15, 0x1C, 0x1F, 0x49, 0x64 DS:25C6 again; 2, 7, 0x14 DS:25C0 (tune 8); 0x55, 0x56,
     /// 0x2F, 0x62, 0x65 DS:25BA (tune 5); any other DS:25C0. The second cue restarts the voices, so it is the one heard
-    /// through the flight (docs/re/sound.md §6.3).
+    /// through the flight (docs/re/sound.md section 6.3).
     /// </summary>
     private void MissileFlightCotab(EclCharacter attacker, EclCharacter defender, byte[] item)
     {
         byte type = item.Length > 0x2E ? item[0x2E] : (byte)0;
-        State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry
-        State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : CotabMissileCue(type));
+        if (Pod) // PoD tpov_00a1:27fa: one sound before the flight, DS:3E02 for an arrow, DS:3DFC for anything else
+            State.Sound.PodEffect(PodAimRules.Arrows.Contains(type) ? Sound.PodSoundWords.Arrow : Sound.PodSoundWords.Thrown);
+        else
+        {
+            State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry
+            State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : CotabMissileCue(type));
+        }
         if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))
         {
             var (ax, ay) = fm.Position(attacker);
@@ -557,7 +562,7 @@ public sealed partial class Fight
         _ => Sound.SoundCue.Miss, // DS:25C0
     };
 
-    /// <summary>The second cue of SotSB's missile <c>tpov_00c9:2872</c> (docs/re/sound.md §9, read s154; the cue comes
+    /// <summary>The second cue of SotSB's missile <c>tpov_00c9:2872</c> (docs/re/sound.md section 9, read s154; the cue comes
     /// before the flight's call, as Curse's, read s155) by the item's type (+0x2E, SotSB's own numbers): DS:19DE (tune 11)
     /// for 0x42, 5, 7, 0x0C, 0x1E; DS:19D8 (tune 8) for 2, 3, 6; DS:19D2 (tune 5) for 0x1C, 0x1D; any other DS:19D8.</summary>
     public static Sound.SoundCue SotsbMissileCue(byte itemType) => itemType switch

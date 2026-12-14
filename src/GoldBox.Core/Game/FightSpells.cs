@@ -467,7 +467,16 @@ public sealed partial class FightSpells : IFightSpells
                 // square to the aimed one, 4 frames, 30 ms. Aimed at its own square the icon draws nothing and the
                 // bracket closes before the driver's first tick: no cast tune (DOSBox-X s43).
                 var flight = FlightAnimation.Spell(cx, cy, ax, ay);
-                if (flight.DrawsNothing)
+                if (Pod)
+                {
+                    // PoD tpov_00bb:1407–:144c: the sound by spell (DS:3E00 / DS:3DFA / DS:3DEE; DigPak, no resident
+                    // bracket), then the flight; the burst spells' tpov_00ec:3b46 (:1451–:14cb) starts with DS:3E00
+                    fight.State.Sound.PodEffect(Sound.PodSoundWords.CastFor(spell));
+                    fight.State.Flight?.Invoke(flight);
+                    if (Sound.PodSoundWords.CastBursts(spell))
+                        fight.State.Sound.PodEffect(Sound.PodSoundWords.Burst);
+                }
+                else if (flight.DrawsNothing)
                     fight.State.Sound.EmptyResident(cue);
                 else
                 {

@@ -97,6 +97,8 @@ public class PodFightHostingTests
             return;
         var player = new PodGameTests.QueuePlayer();
         var g = FromSave("dragons", player);
+        var effects = new List<int>();
+        g.Hooks.Sound = (music, n) => { if (!music) effects.Add(n); }; // root:5a00 (s192: the fight had no sink)
         Fight? seen = null;
         PodHostScreens.RunFight = f => { seen = f; f.Run(); };
         try
@@ -116,6 +118,10 @@ public class PodFightHostingTests
         Assert.True(seen.Rounds < 1000);
         Assert.True(seen.State.TeamCount[0] == 0 || seen.State.TeamCount[1] == 0 || seen.State.RoundLimit <= seen.State.RoundCounter);
         Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("tpov_00ec:2c22", StringComparison.Ordinal));
+        // the fight's sounds are PoD's own effects (PodSoundWords): hits DS:3DF8 among them, nothing outside the table
+        Assert.IsType<PodFightSound>(seen.State.Sound);
+        Assert.Contains(GoldBox.Core.Sound.PodSoundWords.Hit, effects);
+        Assert.All(effects, e => Assert.Contains(e, new[] { 2, 5, 7, 8, 9, 10, 11, 12 }));
         // then COMBAT's after-combat step PoD tpov_004f:145f (PodHostScreens.AfterCombat): the party is not gone, the
         // summary is shown and the monsters leave the list; headless the loot is left
         var after = Assert.IsType<PodAfterCombatState>(PodHostScreens.LastAfterCombat);

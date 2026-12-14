@@ -51,7 +51,7 @@ public sealed partial class FightSpells
             Diag("(b) a host without that part (play wires it): PoD's bolt tpov_00bb:3783 needs the combat map; skipped");
             return;
         }
-        F.Sound.Cue(Sound.SoundCue.LightningBolt);
+        // no sound here: PoD's bolt tpov_00bb:3783 plays none (the cast's flight played DS:3DFA, tpov_00bb:1421)
         var (sx0, sy0) = map.Position(cur);
         int cx = (sbyte)(byte)sx0, cy = (sbyte)(byte)sy0;
         int ax = (sbyte)(byte)Aim.X, ay = (sbyte)(byte)Aim.Y;

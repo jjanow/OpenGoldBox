@@ -32,3 +32,18 @@ public static partial class PodHostScreens
     /// </summary>
     public static void TitleMusic(PodSoundUnit unit) => unit.PlaySong(TitleSong);
 }
+
+/// <summary>
+/// A PoD fight's sound (<see cref="GoldBox.Core.Game.FightState.Sound"/>): the program's effects
+/// (<see cref="ISoundSink.PodEffect"/>, <see cref="PodSoundWords"/>) on the SOUND hook, i.e. root:5a00 on the sound unit
+/// (<see cref="PodHostScreens.AttachSound"/>). PoD has no cue table and no resident brackets (DigPak plays the samples on
+/// its own), so the shared cues sound nothing: every fight sound of PoD's goes through <see cref="ISoundSink.PodEffect"/>
+/// (docs/re/sound.md section 11.3; before s192 the fight had no sink and was silent).
+/// </summary>
+public sealed class PodFightSound(PodHooks hooks) : ISoundSink
+{
+    public void Cue(SoundCue cue) { }
+    public void BeginResident() { }
+    public void EndResident() { }
+    public void PodEffect(int effect) => hooks.Sound?.Invoke(false, (byte)effect);
+}

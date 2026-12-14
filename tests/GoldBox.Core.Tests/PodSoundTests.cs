@@ -131,4 +131,30 @@ public class PodSoundTests
                 Directory.Delete(dir, true);
         }
     }
+
+    [Fact]
+    public void Fight_sounds_are_the_programs_effect_words() // tpov_00bb:1407–:14cb, tpov_00a1, tpov_0135:0f25 (s192)
+    {
+        Assert.Equal(11, PodSoundWords.CastFor(0x2F)); // Fireball: DS:3E00
+        Assert.Equal(8, PodSoundWords.CastFor(0x33)); // Lightning Bolt: DS:3DFA
+        Assert.Equal(2, PodSoundWords.CastFor(0x01)); // any other: DS:3DEE
+        Assert.True(PodSoundWords.CastBursts(0x57));
+        Assert.False(PodSoundWords.CastBursts(0x33));
+        Assert.Equal((5, 7, 9, 10, 12), (PodSoundWords.Downed, PodSoundWords.Hit, PodSoundWords.Thrown, PodSoundWords.Step,
+            PodSoundWords.Arrow));
+    }
+
+    [Fact]
+    public void A_fights_effects_go_to_the_sound_hook_and_its_cues_to_nothing() // s192
+    {
+        var hooks = new GoldBox.Data.Pod.PodHooks();
+        var calls = new List<string>();
+        hooks.Sound = (music, n) => calls.Add($"{(music ? "song" : "effect")} {n}");
+        var sink = new GoldBox.Data.Pod.PodFightSound(hooks);
+        sink.Cue(SoundCue.Impact);
+        sink.BeginResident();
+        sink.PodEffect(PodSoundWords.Hit);
+        sink.EndResident();
+        Assert.Equal(["effect 7"], calls);
+    }
 }

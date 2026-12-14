@@ -52,6 +52,12 @@ public interface ISoundSink
     /// docs/re/sound.md section 10.1); only the Amiga device plays it.
     /// </summary>
     void AmigaWord(int word) { }
+
+    /// <summary>
+    /// Pools of Darkness: root:5a00 with effect <paramref name="effect"/> (<see cref="PodSoundWords"/>; DigPak plays
+    /// ZOUNDS.DAX block effect − 1). PoD has no cue table, so its fight passes the program's effect numbers here.
+    /// </summary>
+    void PodEffect(int effect) { }
 }
 
 /// <summary>No sound (headless runs, tests).</summary>
@@ -72,4 +78,5 @@ public sealed class SoundLog : ISoundSink
     public void EndResident() => Calls.Add(")");
     public void OverlayLoadBegin() => Calls.Add("load(");
     public void OverlayLoadEnd() => Calls.Add("load)");
+    public void PodEffect(int effect) => Calls.Add($"pod{effect}");
 }

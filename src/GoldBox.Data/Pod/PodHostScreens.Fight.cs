@@ -67,6 +67,7 @@ public static partial class PodHostScreens
             fight.PodView = c => view(g, c); // the turn menu's View tpov_00aa:0c9d
         if (g.Hooks.FightUse is { } use)
             fight.PodUse = c => use(g, c); // the turn menu's Use tpov_00aa:1067
+        fight.State.Sound = new PodFightSound(g.Hooks); // root:5a00's effects (s192: the fight had no sink)
         LastFight = fight;
         (RunFight ?? (f => f.Run()))(fight);
         AfterCombat(g, fight); // PoD tpov_004f:145f (PodHostScreens.AfterCombat.cs)

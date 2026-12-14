@@ -484,8 +484,10 @@ internal class PodAttackCalls(Fight fight)
     public virtual byte[]? Weapon(EclCharacter c) => fight.SotsbWeaponPublic(c);
     /// <summary>PoD <c>tpov_00ec:0ebf</c>(creature), the stat recalculation.</summary>
     public virtual void Recalc(EclCharacter c) => fight.RecalculateStats(c);
-    /// <summary>A sound (PoD root 05A0:0000 with DS:3DF8 / DS:3DFC).</summary>
-    public virtual void Sound(Sound.SoundCue cue) => fight.State.Sound.Cue(cue);
+    /// <summary>A sound (PoD root 05A0:0000 with DS:3DF8 / DS:3DFC): <see cref="Sound.SoundCue.Impact"/> the hit,
+    /// anything else the miss.</summary>
+    public virtual void Sound(Sound.SoundCue cue) =>
+        fight.State.Sound.PodEffect(cue == GoldBox.Core.Sound.SoundCue.Impact ? GoldBox.Core.Sound.PodSoundWords.Hit : GoldBox.Core.Sound.PodSoundWords.Thrown);
     /// <summary>PoD <c>tpov_00e2:1568</c>(creature): every invisibility leaves.</summary>
     public virtual void RemoveInvisibility(EclCharacter c) => FightRules.RemoveInvisibility(c, fight.Effects);
     /// <summary>PoD <c>tpov_00a1:1403</c>, the attacks (<see cref="Fight.RollAttacksPod"/>).</summary>

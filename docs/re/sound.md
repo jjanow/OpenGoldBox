@@ -1772,6 +1772,17 @@ song's end (also checked against a `--full` run), the stops and the restarts equ
 
   Effects 3, 4 and 6 (blocks 2, 3, 5) only through ECL PARLEY. What each event is beyond the routine's area
   (ledger) is not read `[?]`.
+- **The fight's effects** (read s192 in `pod110`; `PodSoundWords`): the cast `tpov_00bb:121c` plays, after the
+  facing and before the flight `tpov_00ec:1f07` (`:144c`), DS:3E00 for spell 0x2F, DS:3DFA for 0x33, DS:3DEE for any
+  other (`:1407`–`:142c`); then the spells 0x22, 0x5B, 0x40 / 0x2F / 0x73 and 0x57 draw a burst `tpov_00ec:3b46`
+  (`:1451`–`:14cb`), and every burst (these five and `:5eb8`'s) starts with DS:3E00. Lightning Bolt's own routine
+  `tpov_00bb:3783` plays nothing. A missile `tpov_00a1:27fa` plays one sound before its flight: DS:3E02 for an arrow
+  (`PodAimRules.Arrows`), DS:3DFC for anything else. A hit DS:3DF8, a miss DS:3DFC, a fight step DS:3DFE (`:093d`), a
+  creature downed DS:3DF4 (`tpov_0135:0f14`; its `root:550a` after the frames is a pause, game speed × 100, not a stop).
+  No resident brackets: DigPak plays the samples on its own; each effect waits for the one before (`root:6c90`).
+  **Engine:** the logic calls `ISoundSink.PodEffect(effect)`; a PoD fight's sink is `PodFightSound`
+  (`PodHostScreens.Sound.cs`), which sends the effect to the SOUND hook (`PodSoundUnit.PlayEffect`). Until s192 a PoD
+  fight had no sink at all (`FightState.Sound` stayed silent), so every fight sound was dropped.
 - **Keys** (`root:6887`, the key reader): 13h (Ctrl-S) turns the sound off (mode saved in DS:92A9, then 5) or, when
   off, back on only if the saved mode is 3 or 4 (`root:6918`: the set test `root:8f74` against {3, 4}); a song
   playing goes on; 15h (Ctrl-U) toggles DS:92AA and, when it becomes 0, stops the song (`[?]` what DS:92AA gates: no

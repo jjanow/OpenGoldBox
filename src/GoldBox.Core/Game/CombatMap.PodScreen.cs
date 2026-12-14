@@ -26,7 +26,11 @@ public sealed partial class CombatMap
         public void Icon(byte icon, byte mode, byte facing, byte row, byte col) => m.PodScreenHost?.Icon(icon, mode, facing, row, col);
         public void Flush() => m.PodScreenHost?.Flush();
         public void Delay(int n) => m.PodScreenHost?.Delay(n);
-        public void DownedSound() => m.PodScreenHost?.DownedSound();
+        public void DownedSound()
+        {
+            m.State?.Sound.PodEffect(Sound.PodSoundWords.Downed); // root:5a00(DS:3DF4)
+            m.PodScreenHost?.DownedSound();
+        }
         public void SoundEnd() => m.PodScreenHost?.SoundEnd();
     }
 
