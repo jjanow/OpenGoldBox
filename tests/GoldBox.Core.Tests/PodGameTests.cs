@@ -21,7 +21,8 @@ public class PodGameTests
         public void Print(string text, bool clearFirst) => Log.Add("print " + text);
         public void PrintReturn() { }
         public void ClearText() => Log.Add("clear");
-        public void Pause(int milliseconds) { }
+        public List<int> Pauses { get; } = [];
+        public void Pause(int milliseconds) => Pauses.Add(milliseconds);
         public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
         {
             Log.Add("menu " + string.Join("/", items));

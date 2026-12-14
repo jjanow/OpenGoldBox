@@ -253,5 +253,3 @@ for them (they are not EGA frames).
 - Sprites: only SPRIT frame 1 (the nearest) compared with DOSBox-X; frames 2 and 3 (distances) not.
 - Combat: the caller that runs `tpov_006e:07ff` with the flag set before a fight not read (the DOSBox-X frame shows the
   flag set); the menu routine's line builder `tpov_0108:0e07` and idle answer not ported.
-- The colour cycling's × 5 while a song plays (DS:92C0 = 2): presumably the music driver's faster timer makes DOS's
-  clock run fast; not measured. The picture clock has no such factor.

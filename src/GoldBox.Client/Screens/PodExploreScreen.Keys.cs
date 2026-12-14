@@ -36,6 +36,9 @@ public sealed partial class PodExploreScreen
     /// <summary>The list window as its last answer left it (the lit row), drawn under a bottom line.</summary>
     private PodListWindow? _listAnswered;
 
+    /// <summary><see cref="PodClientPlayer.TextWrites"/> when the list was answered.</summary>
+    private int _listAnsweredWrites;
+
     /// <summary>The window the lists use (columns, rows).</summary>
     private const int ListLeft = 1, ListRight = 38;
 
@@ -243,6 +246,7 @@ public sealed partial class PodExploreScreen
         if (l.Answer is null)
             return;
         _listAnswered = l;
+        _listAnsweredWrites = _player.TextWrites;
         _list = null;
         if (_listWindow?.Shown is not null)
         {
@@ -286,6 +290,8 @@ public sealed partial class PodExploreScreen
         if (_listWindow is not { OuterFrame: true })
             return false;
         frame.Clear(0);
+        if (M.GameMode == 0)
+            _listLast = true; // the start menu's list: its questions keep it drawn under them (DrawList)
         PodClientWiring.View?.DrawOuterFrame(frame);
         if (M.GameMode == 0 && M.Party?.Current is not null)
             DrawParty(frame); // the start menu tpov_0075:011f: with a current character, the list tpov_00ec:07c0 after root:14f4(1)
@@ -307,13 +313,17 @@ public sealed partial class PodExploreScreen
         }
         else
         {
-            if (_runner.Pending is not (null or DelayRequest))
+            // the start menu's questions (tpov_0075:05cf / :05f3, tpov_0108:2254 on row 24): the program leaves the list
+            // it answered on the screen under them (DOSBox-X s187: "Quit to DOS Yes No" under the five rows)
+            bool question = M.GameMode == 0 && _runner.Pending is PodKeyMenuRequest && _listLast && _player.PageDraws.Count == 0
+                && _player.TextWrites == _listAnsweredWrites; // nothing printed or cleared since (Add clears its window)
+            if (!question && _runner.Pending is not (null or DelayRequest))
                 _listLast = false;
             // PoD tpov_00ec:1aac / root:54b0 over a list (the Items page's "Must be readied", Ready's refusals, the
             // training hall's): the program draws the line on row 24 and leaves the list's window up under it (s186
             // lane U: the Client blanked the list for the line's delay)
-            if (!_listLast || _player.BottomLineShown is null || _listFor is not ChoiceRequest last || _listWindow is null
-                || _listAnswered is null)
+            if (!_listLast || (_player.BottomLineShown is null && !question) || _listFor is not ChoiceRequest last
+                || _listWindow is null || _listAnswered is null)
                 return false;
             c = last;
             under = true;

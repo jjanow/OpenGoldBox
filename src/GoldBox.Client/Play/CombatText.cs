@@ -467,6 +467,10 @@ public sealed class CombatText
         foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll).Concat(SotsbEffectTexts.All).Concat(SotsbAgingKeys))
             if (keyed.TryGetValue(key, out var s))
                 _effects[key] = s;
+        // PoD's handler texts by address (PodTextCatalog's PodFx.* keys, s187)
+        foreach (var (key, s) in keyed)
+            if (PodEffectTexts.IsKey(key))
+                _effects[key] = s;
     }
 
     /// <summary>The keys of SotSB's ageing test (<see cref="SotsbAging"/>), shown through <see cref="Effect(string)"/>.</summary>

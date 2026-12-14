@@ -298,7 +298,9 @@ the port can read them from the program image): first = 1, 45, 51, 62, 71, 100, 
 | 9 | Camp: `tpov_0040:1ec2` (section 2.3: vector 2, the camp menu, vector 3 if interrupted); PC kept; then **EXIT only when global byte 0x23 ($0024) = 1** (`tpov_0040:0000`). The profile's `ProgramExitGuardCell` ("exit while the cell is 0") cannot say this; it needs an "exit while $0024 = 1" rule |
 | other | Nothing |
 
-PROGRAM 1 (save to slot Z and quit with code 23) is presumably the end-of-game save for a later transfer `[?]`.
+PROGRAM 1 (save to slot Z and quit with code 23) is the end of the game: CONTROL.EXE then plays the ending and starts
+GAME again with `1`, which loads slot Z (`pod-end-game.md` section 2). Its one use is the final script, block 75 at
+$966C, right after $02EE := 255 (s187).
 
 ## 4. Saves
 

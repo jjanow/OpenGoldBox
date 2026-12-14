@@ -160,7 +160,12 @@ section 7): the welcome picture with its colours, then the view with its own aga
   entry is four ranges (first, count, rate); count 0 is unused. The wait loop PoD `tpov_0108:1240`..`:1309` turns
   range i when its rate is not 0 and the time since its last turn (root `539d`: DOS GetTime as hundredths of a second
   since midnight, read s176) exceeds the rate, or 5 × the rate while DS:92C0 = 2 (a song loaded and playing,
-  `sound.md` section 11.3; presumably the music driver's faster timer makes DOS's clock run fast `[?]`). PoD `tpov_0111:0bd8(i)`
+  `sound.md` section 11.3; the test at `tpov_0108:1229`, the multiply `:1269`..`:126d`). Why (read s187): the music
+  driver's function 0 (block 0 CS:02F0) sets PIT channel 0 to divisor 4000h (72.8 Hz) and hooks INT 1Ch (CS:2BA9: the
+  sequencer and the old 1Ch every second tick); the BIOS's INT 8 still counts every tick, so DOS's clock runs 4 × fast
+  until function 3 (CS:031D) writes divisor 0 back, which is exactly while DS:92C0 = 2. The × 5 is the program's
+  compensation, a little over: in real time a range turns every 1.25 × its rate while a song is loaded. A machine
+  artifact (rule (b)): the Client's clock is real time and every range turns at its rate. PoD `tpov_0111:0bd8(i)`
   rotates the range in the picture's colours DS:CC1E by one entry upwards (the last to the first; through the shadow
   DS:D51E), and loads it into the DAC. Oracle `pod_colour_cycle_oracle.py`: all 256 ids and 200 random rotations equal
   `PodColourCycling` (`The_colour_cycling_is_the_programs`).

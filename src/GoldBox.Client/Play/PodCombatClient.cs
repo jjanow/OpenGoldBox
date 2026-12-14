@@ -101,6 +101,7 @@ public sealed class PodCombatClient
         View.Dungeon = FightPlacement.PodDungeonArena(fight.Memory);
         Chooser.BattleBegins(fight.Program);
         Chooser.Attach(fight);
+        fight.PodTurn.Noticed = Chooser.Notice; // turn undead's lines (PoD tpov_00a1:10d8), the menu's and the AI's
         try
         {
             fight.Run();

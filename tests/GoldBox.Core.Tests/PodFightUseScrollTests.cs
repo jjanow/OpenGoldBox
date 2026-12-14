@@ -35,10 +35,13 @@ public class PodFightUseScrollTests
 
     private const int CureLightWounds = 3, Restoration = 102;
 
+    /// <summary>The save's game speed (global byte 0x11) as the last <see cref="UseScroll"/> read it.</summary>
+    [ThreadStatic] private static byte gameSpeed;
+
     /// <summary>Runs the turn menu's Use (with the menu's aim) on a new readied cleric scroll of
     /// <paramref name="spells"/> for the save's first cleric, picking row <paramref name="row"/>.</summary>
     private static (bool? Used, PodGameTests.QueuePlayer Player, Chooser Chooser, EclCharacter Member, byte[] Scroll)
-        UseScroll(byte[] spells, ushort row, Queue<AimKey> aims, byte readied = 1)
+        UseScroll(byte[] spells, ushort row, Queue<AimKey> aims, byte readied = 1, Action<EclCharacter, byte[]>? setup = null)
     {
         var player = new PodGameTests.QueuePlayer();
         var g = PodFightHostingTests.FromSave("dragons", player);
@@ -49,6 +52,7 @@ public class PodFightUseScrollTests
         var scroll = member.Items[0].ToArray();
         Fight? seen = null;
         bool? used = null;
+        gameSpeed = 0;
         PodHostScreens.RunFight = f =>
         {
             if (seen is not null)
@@ -64,6 +68,8 @@ public class PodFightUseScrollTests
             member.Items.Add(scroll);
             member[0x1F0] = 0; // the player's
             member.Record[0x1E] = CureLightWounds; // a memorised copy the scroll's cast must not spend
+            setup?.Invoke(member, scroll);
+            gameSpeed = g.Memory.PodGlobals[0x11];
             player.ListAnswers.Enqueue((1, member.Items.Count - 1)); // Use on the scroll
             player.Answers.Enqueue(row); // the scroll's spell
             used = new PodMenuCalls(new FightMenu(f, member, chooser)).Use(member);
@@ -112,5 +118,42 @@ public class PodFightUseScrollTests
         Assert.StartsWith("bottom Must be readied 10 ", bottom);
         Assert.False(used);
         Assert.Equal(CureLightWounds, scroll[0x3C]);
+    }
+
+    /// <summary>s187: the "uses" line of an item that casts (<c>tpov_00aa:1ec7</c>–<c>:1f38</c>): the line, root
+    /// <c>047F:0D1A</c> (the game-speed delay) and <c>tpov_00ec:1bef</c>'s clear; no key wait.</summary>
+    [PodFact]
+    public void An_item_that_casts_shows_its_uses_line_for_the_game_speed_delay_with_no_key_wait()
+    {
+        var (_, player, _, _, _) = UseScroll([], 0, new([AimKey.Target]), setup: (_, item) =>
+        {
+            item[0x2E] = 0; // not a scroll
+            item[0x3D] = CureLightWounds; // the power: casts Cure Light Wounds
+            item[0x3E] = 0;
+            item[0x3C] = 5; // charges
+        });
+        int uses = player.Log.FindIndex(l => l.StartsWith("print ", StringComparison.Ordinal) && l.Contains("uses", StringComparison.Ordinal));
+        Assert.True(uses >= 0, string.Join(" | ", player.Log));
+        Assert.Equal("clear", player.Log[uses + 1]); // tpov_00ec:1bef after the delay; no "key"
+        Assert.Contains(PodBottomLine.DelayMs(gameSpeed), player.Pauses);
+    }
+
+    /// <summary>s187: the failed read (<c>tpov_00aa:1fd9</c>): <c>tpov_00ec:1b08</c> with its last argument 1 runs the
+    /// game-speed delay and the clear itself; no key wait.</summary>
+    [PodFact]
+    public void A_failed_scroll_read_is_a_line_for_the_game_speed_delay_with_no_key_wait()
+    {
+        var (_, player, _, _, scroll) = UseScroll([CureLightWounds], 0, new(), setup: (m, _) =>
+        {
+            foreach (int k in new[] { 0, 5, 6 }) // no cleric, magic-user or thief level: the read fails
+            {
+                m.Record[0x151 + k] = 0;
+                m.Record[0x158 + k] = 0;
+            }
+        });
+        int oops = player.Log.FindIndex(l => l.StartsWith("print ", StringComparison.Ordinal) && l.Contains("oops", StringComparison.OrdinalIgnoreCase));
+        Assert.True(oops >= 0, string.Join(" | ", player.Log));
+        Assert.Equal("clear", player.Log[oops + 1]);
+        Assert.Contains(PodBottomLine.DelayMs(gameSpeed), player.Pauses);
     }
 }

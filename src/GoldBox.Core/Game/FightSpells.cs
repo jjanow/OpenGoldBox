@@ -452,7 +452,9 @@ public sealed partial class FightSpells : IFightSpells
             }
             // 0x27D9C–0x27E00 (in a fight): the caster faces the aimed square DS:6DB9/6DBA, the first direction whose
             // cone holds it (0x300CD), set through 0x31232 (+9 = d); its own square gives 0.
-            if (InCombat && fight.Map is { } map && map.OnMap(caster))
+            // PoD tpov_00bb:121c (:135a): spell 0x7C skips this whole block (the facing, the sound and the flight); its
+            // routine :5eb8 draws its own bursts and leaves the facing as it was (cast_fight.json, s187).
+            if (InCombat && fight.Map is { } map && map.OnMap(caster) && !(Pod && spell == 0x7C))
             {
                 var (cx, cy) = map.Position(caster);
                 var (ax, ay) = Aim;
@@ -481,7 +483,7 @@ public sealed partial class FightSpells : IFightSpells
             Event?.Invoke(caster, spell, EffectEvent.SpellCast);
             Effects.Cells.Spell = (byte)spell;
             // Curse: the flight's dead frame is what the cone's range word reads (CotabConeResidue)
-            _cotabCastFlight = Cotab && InCombat && fight.Map is { } fm && fm.OnMap(caster);
+            _cotabCastFlight = Cotab && InCombat && fight.Map is { } fm && fm.OnMap(caster) && !(Pod && spell == 0x7C); // PoD 0x7C: no flight
             try
             {
                 if (RoutineHook is { } hook)

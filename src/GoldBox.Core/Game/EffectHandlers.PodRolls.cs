@@ -18,9 +18,19 @@ public sealed partial class EffectHandlers
     /// the map (<c>tpov_0135:0f14</c>); the hold and wait; outside a fight the screen redraw <c>tpov_00ec:07c0</c>. The
     /// same steps as <see cref="InflictStatus"/> with PoD's list.
     /// </summary>
-    public void PodInflictStatus(EclCharacter c, byte status, EffectEvent message)
+    public void PodInflictStatus(EclCharacter c, byte status, EffectEvent message, string? text = null)
     {
-        Emit(c, message);
+        // the line: tpov_00ec:1b08(creature, text, 10, 0) with the caller's text (its catalogue key in StatusText while
+        // the event runs; null: the front end's wording of the event)
+        StatusText = text;
+        try
+        {
+            Emit(c, message);
+        }
+        finally
+        {
+            StatusText = null;
+        }
         if (c[0x1ED] is 6 or 7 or 8)
             return;
         c[0x1ED] = status;
@@ -32,6 +42,10 @@ public sealed partial class EffectHandlers
             LeaveMap?.Invoke(c);
         Emit(c, EffectEvent.StatusDone);
     }
+
+    /// <summary>PoD <c>tpov_00e2:0000</c>'s text while its line's event runs (<see cref="PodInflictStatus"/>): the
+    /// catalogue key the front end shows instead of its own wording of the status event; null otherwise.</summary>
+    public string? StatusText { get; private set; }
 
     /// <summary>PoD's rolls of tpov_00e2 (the saving throw's dance test). Set by the PoD kit and the PoD camp.</summary>
     public bool PodRolls { get; init; }

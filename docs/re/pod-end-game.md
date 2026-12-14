@@ -1,6 +1,6 @@
 # Pools of Darkness: the end game, the intro and the ending (DOS v1.10)
 
-Status: read in the programs (P) in session 176; nothing here is run under emulation yet. Addresses: `GAME.EXE` /
+Status: read in the programs (P) in session 176; section 2's chain run in DOSBox-X in s187. Addresses: `GAME.EXE` /
 `GAME.OVR` as in `pod-routine-ledger.md` (`root:off`, `tpov_NNNN:off`, DS = paragraph 9E7h); `CONTROL.EXE` as
 `ctl:off` (offset in its load image, Ghidra project `~/snap/ghidra/common/podctl110`, made s176 from
 `retrore load CONTROL.EXE`). Sound: `sound.md` section 11. `[?]` = not settled.
@@ -30,7 +30,14 @@ starts the game again.
   (`tpov_006e:2989` with (0, 1): no party trimming, slot Z of the directory DS:8750 without asking), then
   `root:6700(0x17)`: the sound stopped (`root:6c66`), the screen restored, `Halt(17h)`. This is the end game's exit:
   CONTROL then plays FINAL and starts GAME.EXE again with the argument `1`, which loads slot Z at once (below).
-  Which script runs PROGRAM 1 is the module's business (the final battle's script) `[?]` (not traced).
+  PROGRAM 1's one use in the module (s187, every block of ECL1.DAX decoded) is block 75 at $966C, after the final
+  fights (Xoham, the balor): the crystal's line, three DELAYs, `$02EE := 255`, PROGRAM 1. Block 75's
+  init (8014) tests $02EE first: 255 goes to $966F, Elminster's closing pages ("AS IF FROM FAR AWAY, ELMINSTER
+  SPEAKS.", PICTURE 0x83, four pages, "THE CRYSTAL IS ALL GONE. THE FOG OF FORGETFULNESS LIFTS..."), then $003A := 4,
+  $0025 := 9, $0026 := 4, NEWECL 24: Phlan at 0,5 facing east ("YOU STAND ONCE AGAIN ON A PEACEFUL STREET IN
+  PHLAN."). So the closing words are shown by the restarted GAME, from slot Z, after the VACE ending. Block 1 (the
+  developers' jumper, unused by the game) also runs PROGRAM with a typed number (CMD, COMMD, "WHAT PROGRAM # DO YOU
+  WISH?", $8677).
 - **GAME.EXE's start** (`root:0106`..`:01b0`, s176): `ParamStr(1)` is compared with the constant `1` at `root:0000`
   (`root:9ce3`, `root:8dc4`). Equal: DS:C5C0 := 1, the save loader `tpov_006e:203e` with its argument set (kind 2:
   `savgamz.pty` and its members in DS:8750's folder; DS:8750 is never written, so the empty string: the program's
@@ -43,6 +50,17 @@ starts the game again.
   slot A copied to `SAVGAMZ.PTY` in the program's folder, `GAME 1`: no title, no question, no start menu; the party's
   area at once (the shipped save's square 7,13); `SAVGAMZ.PTY` and the six members' `.SAV` / `.THG` / `.EFX` were
   erased.
+- **DOSBox-X, the whole chain** (s187 lane E; fixtures `tests/fixtures-private/pod/dosbox-v1.10/end-game`, saves
+  `end_jumper` / `end_epilogue`): GAME 0, slot A = `end_jumper` (script 1, $02E5 = 1, $02E6 = 2: the jumper's third
+  page at once), Begin, the journal word, `c` (CMD), `c` (COMMD), `1`, Return: GAME exits at once, and the program's
+  folder gets `SAVGAMZ.PTY`, `CHRDATZ1`–`6` `.SAV` / `.THG` / `.EFX` and `VAULTZ.DAT` (its global area $0016 = 1,
+  $02E5 = 1, $02E6 = 2, modes 4 / 4). `VACE 2 FINAL 1 0` plays the ending (~30 s, no key), `GAME 1`: no title, no
+  question, no start menu, the jumper's page again with the party (7,13 N 00:00 under the list); every slot-Z file
+  but `VAULTZ.DAT` erased. With `end_epilogue` as `SAVGAMZ.PTY` (script 75, $02EE = 255), `GAME 1` shows the closing
+  pages above and lands in script 24 at 0,5 E. (CONTROL.EXE itself, run in DOSBox-X, played the intro and then fell
+  back to DOS without starting GAME `[?]`, not looked into; GAME and VACE were run by hand in its order.) The
+  Client matches both on Xvfb (keyboard, `--save` with the PTY) and `PodEndGameFlowTests` drives both headless; the
+  Client's slot Z equals the original's byte for byte (global area, position, modes).
 - **ECL PROGRAM 2**: quit to DOS, `root:6700(0)`, no ending.
 - **The ENDING PAGES option** (s126: the ending's timed pages wait for a key, on by default) has nothing to hold in
   PoD's VACE ending: FINAL draws nothing in the caption rows 174–199 (0 of its 58 frames, where INTRO's captions

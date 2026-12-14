@@ -158,7 +158,7 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
 - **Effects.** `PodGame.Effects`: an `EffectHandlers` with `PodRolls` and `UsePodEngine()` (lane F's `tpov_007c`); an
   effect's end goes through its removal `tpov_00e2:0104`. `FightKit.Create` does the same for a PoD fight. The handler
   unit's calls out: `tpov_0102:1276` = `FightSpells.PodClassLevel`, `tpov_00e2:2039` = Curse's effect add with message
-  (`AddEffectWithMessage`; the text key from PoD's code offsets not mapped `[?]`), `tpov_00ec:18ef` = the list removal
+  (`AddEffectWithMessage`; the text PoD's own, `PodText.CatalogueKey` = the `PodFx.*` catalogue keys, s187), `tpov_00ec:18ef` = the list removal
   (as ROB's), the stat / class recalculations = lane R's `PodRecalc` (`PodGame.UseRecalc`); the rest
   (`EffectHandlers.PodSeams`: heal, item add, unready, DS:AB3E's pick, the level drain's) stay in `Diagnostics`.
 - **Camp.** `PodCampMenu` with Save (the Client's slot), View (the View hook), Magic (lane G2's `PodCampSpells`, its list

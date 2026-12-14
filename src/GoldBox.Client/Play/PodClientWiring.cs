@@ -20,6 +20,60 @@ public static class PodClientWiring
     public static string VaultPath(string savesRoot, string name) =>
         Path.Combine(ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot), name);
 
+    /// <summary>
+    /// Load > Secret's slot <paramref name="letter"/> (PoD <c>tpov_006e:203e</c>, DS:AE83 = 0: <c>savgam?.dat</c> in the
+    /// SotSB directory DS:92D4): the Client's own SotSB save (<c>saves/sotsb/x.json</c>, its original files rebuilt by
+    /// <see cref="GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToOriginalFiles"/>), else <c>SAVGAMx.DAT</c> in SotSB's game
+    /// folder (<paramref name="sotsbGameDir"/>, the library's) with the members' files beside it; null when neither is there.
+    /// </summary>
+    public static (byte[] Savgam, Func<string, byte[]?> Read)? SecretSave(char letter, string savesRoot, string? sotsbGameDir)
+    {
+        var own = Path.Combine(ClientGame.SavesFolder(ClientGameKind.Sotsb, savesRoot),
+            GoldBox.Data.Module.Por.PorEngineSave.FileName(letter));
+        if (File.Exists(own))
+        {
+            try
+            {
+                var doc = GoldBox.Data.Module.Por.PorEngineSave.Read(own);
+                if (GoldBox.Data.Module.Sotsb.SotsbEngineSave.IsSotsb(doc))
+                {
+                    var files = GoldBox.Data.Module.Sotsb.SotsbEngineSave.ToOriginalFiles(doc, letter);
+                    return (files[0].Bytes, PodSecretLoad.Reader(files));
+                }
+            }
+            catch (Exception x) when (x is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                // not a SotSB save the Client can read: the game folder's below
+            }
+        }
+        if (sotsbGameDir is null || !Directory.Exists(sotsbGameDir))
+            return null;
+        var read = PodSecretLoad.FolderReader(sotsbGameDir);
+        return read(GoldBox.Data.Module.Sotsb.SotsbSaveGame.FileName(letter)) is { Length: GoldBox.Data.Module.Sotsb.SotsbSaveGame.Size } dat
+            ? (dat, read) : null;
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_006e:203e</c>(0), the start menu's Load Saved Game: "load from where?" and the slot menu
+    /// (<see cref="PodSaveMenus.LoadSlot"/>) over the slots that have a save: Pools the Client's PoD saves
+    /// (<see cref="PodClient.SavePath"/>, the reader <see cref="PodGame.LoadSave"/>), Secret Silver Blades' saves
+    /// (<see cref="SecretSave"/>, the party import <see cref="PodSecretLoad"/>).
+    /// </summary>
+    public static void LoadSaved(PodClient client, PodGame g, string savesRoot, string? sotsbGameDir)
+    {
+        if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
+                ? client.SavePath(letter.ToString(), savesRoot) is not null
+                : SecretSave(letter, savesRoot, sotsbGameDir) is not null) is not { } pick)
+            return;
+        if (pick.Source == PodSaveMenus.Secret)
+        {
+            if (SecretSave(pick.Letter, savesRoot, sotsbGameDir) is { } secret)
+                PodSecretLoad.Load(g, secret.Savgam, secret.Read);
+        }
+        else if (client.SavePath(pick.Letter.ToString(), savesRoot) is { } path)
+            g.LoadSave(path);
+    }
+
     /// <summary>The Client's palette (the full-screen pictures load their DAC into it).</summary>
     public static ScreenPalette? Palette { get; private set; }
 
@@ -29,7 +83,7 @@ public static class PodClientWiring
         Path.Combine(ClientGame.SavesFolder(ClientGameKind.Sotsb, savesRoot), "characters");
 
     public static void Attach(PodClient client, ScreenPalette? palette, string? savesRoot = null, char slot = 'A',
-        Audio.ClientAudio? audio = null, string? gameDir = null)
+        Audio.ClientAudio? audio = null, string? gameDir = null, string? sotsbGameDir = null)
     {
         Palette = palette;
         Sound = new PodClientSound(audio, client.ModuleDirectory).Unit();
@@ -69,15 +123,9 @@ public static class PodClientWiring
         {
             var podSaves = ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot);
             var files = new PodStartFiles(new PodRosterFolder(podSaves, SotsbRosterFolder(savesRoot)),
-                // PoD tpov_006e:203e: "load from where?" (Pools: the Client's saves of PoD; Secret: Silver Blades'
-                // saves, not looked for [?], so it lists none and the load ends), the slots that have a save, the reader
-                Load: g =>
-                {
-                    if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
-                            && client.SavePath(letter.ToString(), savesRoot) is not null) is { } pick
-                        && client.SavePath(pick.Letter.ToString(), savesRoot) is { } path)
-                        g.LoadSave(path);
-                },
+                // PoD tpov_006e:203e: "load from where?" (Pools: the Client's saves of PoD; Secret: Silver Blades' saves,
+                // SecretSave), the slots that have a save, the reader (Pools) or the party import (Secret, PodSecretLoad)
+                Load: g => LoadSaved(client, g, savesRoot, sotsbGameDir),
                 Save: save);
             client.Flow ??= g => new PodGameFlow(g, files, program)
             {

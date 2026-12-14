@@ -1083,7 +1083,8 @@ IScreen PodScreenFor(PodClient p, IScreenHost host)
     if ((options.GameDirectory ?? gameDir) is { } podDir && GoldBox.Data.Pod.PodArtFiles.Open(podDir, "8X8D0")?.Block(201) is { } podFont)
         podPlayer.UseText(podFont); // lane B2's PodText for the text window (the game folder's font)
     audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
-    PodClientWiring.Attach(p, palette, ClientSettings.SavesFolder, ClientOptions.SlotOf(options.Save ?? "A"), audio, options.GameDirectory ?? gameDir); // the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
+    PodClientWiring.Attach(p, palette, ClientSettings.SavesFolder, ClientOptions.SlotOf(options.Save ?? "A"), audio, options.GameDirectory ?? gameDir,
+        settings.Games.TryGetValue(GoldBox.Data.Games.GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's game folder // the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
     var podRaces = new RaceHackStore();
     string save = options.Save ?? "A";
     // No --save: a new game through the intro, title and start menu (PodGameFlow; Load Saved Game reads slot A).

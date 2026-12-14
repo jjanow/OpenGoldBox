@@ -364,10 +364,21 @@ public static partial class PodHostScreens
             FightPage?.Invoke(false);
         }
 
+        /// <summary>PoD <c>tpov_00aa:1e0a</c> at <c>:1ec7</c>–<c>:1f38</c> (read s187): <c>tpov_00ec:1b08</c>(name, " uses ",
+        /// last 0: no delay of its own), the item's name, then root <c>047F:0D1A</c> (= <c>root:550a</c>, global byte 0x11
+        /// × 100 ms) and <c>tpov_00ec:1bef</c>'s clear: a timed line, no key (the Client waited for a key before s187).</summary>
         public void ItemMessage(EclCharacter user, byte[] item, bool inFight)
         {
             g.Player.Print(user.Name + Say(program, CsUses, " uses ") + ItemName(item), true);
-            g.Player.WaitKey();
+            TimedClear();
+        }
+
+        /// <summary>root <c>047F:0D1A</c> (<c>root:550a</c>: the game-speed delay, global byte 0x11 × 100 ms, no key) and
+        /// <c>tpov_00ec:1bef</c> (the message window cleared).</summary>
+        private void TimedClear()
+        {
+            g.Player.Pause(PodBottomLine.DelayMs(g.Memory.PodGlobals[0x11]));
+            g.Player.ClearText();
         }
 
         /// <summary>PoD <c>tpov_00bb:121c</c>(spell, ai, 0, var done) with DS:AE61 = 1: outside a fight the item's cast
@@ -390,10 +401,13 @@ public static partial class PodHostScreens
 
         public byte D100() => (byte)(g.Rng.Next(100) + 1);
 
+        /// <summary>PoD <c>tpov_00aa:1fd9</c>: <c>tpov_00ec:1b08</c>(name, CS:1E04, DS:9D93 + 1, 1); its last argument 1 runs
+        /// the delay root <c>047F:0D1A</c> and the clear <c>tpov_00ec:1bef</c> itself (<c>:1bda</c>–<c>:1be6</c>, read s187):
+        /// timed, no key.</summary>
         public void Oops(EclCharacter user)
         {
             g.Player.Print(user.Name + Say(program, CsOops, " oops"), true);
-            g.Player.WaitKey();
+            TimedClear();
         }
 
         /// <summary>PoD <c>tpov_00ec:2cf6</c>(record): the turn ends (<see cref="FightRules.EndActions"/>), answers 1.</summary>

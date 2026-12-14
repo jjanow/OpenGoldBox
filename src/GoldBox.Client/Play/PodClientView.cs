@@ -104,6 +104,26 @@ public sealed class PodClientView
 
     private (int W, int H) _pictureSize;
 
+    /// <summary>
+    /// Modes 1 and 10 with no picture loaded (PoD <c>tpov_00ec:2ed1</c>, read s187): <c>root:153b</c> (<c>root:1557</c>:
+    /// (1, 1)..(38, 22) cleared, the frame) and <c>tpov_0111:00a8</c>(0, 1, 3, 3), which draws nothing while slot 0 holds
+    /// no picture: the frame and an empty view window. Slot 0 is emptied by <c>tpov_0111:096e</c> (the slot tables DS:AA35 /
+    /// DS:AA5D zeroed; called by the script loop <c>tpov_0040:2960</c>, COMBAT <c>:11fd</c>, <c>tpov_003d:00fc</c>,
+    /// <c>tpov_0065:1c1e</c>, <c>tpov_0068:0664</c>, <c>tpov_0111:0b1c</c>), the paths on which the Client drops its
+    /// picture; that the two agree on every path is by reading only [?]. (2ed1 skips 153b while DS:C578 = 0, the shop's
+    /// first clear, and the window then keeps what was on it [?]: the Client draws the cleared window.)
+    /// </summary>
+    public void DrawFrame(IndexedFrame f, PodGame? game = null)
+    {
+        if (game is not null && game.Memory.PodGlobals[0x39] != _borders)
+        {
+            _borders = game.Memory.PodGlobals[0x39];
+            Screen.LoadBorders(_borders);
+        }
+        if (_frame is { } layout)
+            DrawPieces(f, layout);
+    }
+
     /// <summary>The picture taken down: the next <see cref="Draw"/> is the 3D view (its colours back, DS:D91E).</summary>
     public void PictureDown() => _pictureBlock = null;
 
@@ -146,7 +166,8 @@ public sealed class PodClientView
     /// <summary>
     /// The wait loop's turn (PoD <c>tpov_0108:1240</c>..<c>:1309</c>): each range whose rate is not 0 and whose last turn
     /// is more than its rate ago turns once (<c>tpov_0111:0bd8</c>(i), <see cref="PodColourCycling.Rotate"/> in DS:CC1E,
-    /// then into the DAC). The × 5 while a song plays (DS:92C0 = 2) is not applied [?].
+    /// then into the DAC). The × 5 while a song plays (DS:92C0 = 2) only offsets the music driver's 4 × fast DOS clock
+    /// (<see cref="PodColourCycling.Due"/>): a machine artifact, so the Client's real-time clock runs without it (s187).
     /// </summary>
     private void Cycle()
     {

@@ -1,0 +1,10 @@
+{
+ "tpov_00bb:121c": [
+  "W",
+  "outside a fight PodSpellRoutineTests.The_cast_matches_tpov_00bb_121c; in a fight (DS:880C = 5) FightSpells.CastNow against the program (pod_cast_fight_oracle.py, PodCastFightTests, 504 cases: done, facing via tpov_0130:0549, the memorised copy, the invisibility, the announce / pick / line / routine order with DS:A7D5, the sound effect word; the give-up question answered by the test's scripted pick, the shape of FightMenu.CastNowAimed / PickForItem); spell 0x7C skips the facing / sound / flight (fixed s187)"
+ ],
+ "tpov_0111:0000": [
+  "W",
+  "the colour cycling's entry (VgaPictures, pod_colour_cycle_oracle) now run in the Client s186 (lane O): PodClientView.StartCycling for the outdoor pictures and the view-window PIC pictures; the turn tpov_0111:0bd8 from the wait loop's test (PodClientView.Cycle, PodColourCycling.Due without the x 5 of DS:92C0 = 2: it offsets the music driver's 4 x fast DOS clock, PIT divisor 4000h, a machine artifact, s187 lane X); DOSBox-X: the overland's water and the camp's fire turn 117-233 pixels per 0.4-0.5 s in both"
+ ]
+}

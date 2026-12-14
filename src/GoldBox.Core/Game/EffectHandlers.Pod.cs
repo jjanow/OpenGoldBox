@@ -270,8 +270,8 @@ public sealed partial class EffectHandlers
     private BaseItemTable? PodItems() =>
         _attached?.Items ?? Items ?? (podRecalcs is { } r ? new BaseItemTable(r.Bytes(PodRecalc.ItemTable, PodRecalc.ItemTableSize)) : null);
 
-    /// <summary>The message of PoD <c>tpov_00e2:0000</c> by the status it sets (the program passes the handler's own
-    /// text; the catalogue keys of tpov_007c's texts are not mapped <c>[?]</c>, G8: display only).</summary>
+    /// <summary>The event of PoD <c>tpov_00e2:0000</c> by the status it sets; the line itself is the handler's own text
+    /// (<see cref="StatusText"/>).</summary>
     private static EffectEvent PodStatusEvent(byte status) => status switch
     {
         6 => EffectEvent.FallsDead,
@@ -361,9 +361,11 @@ public sealed partial class EffectHandlers
         public void AddEffect(EclCharacter c, byte id, ushort duration, byte param, byte removal) =>
             fx.PodNested(() => EffectHandlers.AddEffect(c, id, duration, param, removal != 0));
         // PoD tpov_00e2:2039 is Curse's effect add with its message (docs/re/pod-spells.md section 5): (a) the save-negates
-        // byte, (b) saved; the text's catalogue key is not mapped from PoD's code offsets yet [?] (no message shown).
+        // byte, (b) saved; the text (PoD's own string, PodText.CatalogueKey) through tpov_00ec:2601(creature, 1, text)
+        // and :1bef, the front end's effect message
         public void AddEffectText(EclCharacter c, byte id, ushort duration, byte param, byte removal, byte a, byte b, PodText text) =>
-            fx.PodNested(() => fx.AddEffectWithMessage(c, id, duration, param, removal != 0, a, b != 0, EffectEvent.EffectGained));
+            fx.PodNested(() => fx.AddEffectWithMessage(c, id, duration, param, removal != 0, a, b != 0, EffectEvent.EffectGained,
+                text.CatalogueKey));
         public void Damage(EclCharacter c, ushort damage, byte reduction, byte saved) =>
             fx.PodNested(() => fx.PodNonWeaponDamage(c, damage, reduction, saved != 0));
         public void CallHandler(byte id, EclCharacter c, byte[]? node, byte removed) =>
@@ -379,7 +381,8 @@ public sealed partial class EffectHandlers
             return PodRecalc.Heal(c.Record, amount, flag != 0, fx.PodInFight?.Invoke() ?? true);
         }
         // PoD tpov_00e2:0000(creature, status, text): the status set (EffectHandlers.PodInflictStatus)
-        public void CombatLine(EclCharacter c, byte a, PodText text) => fx.PodNested(() => fx.PodInflictStatus(c, a, PodStatusEvent(a)));
+        public void CombatLine(EclCharacter c, byte a, PodText text) =>
+            fx.PodNested(() => fx.PodInflictStatus(c, a, PodStatusEvent(a), text.CatalogueKey));
         public byte[]? FindEffect(EclCharacter c, byte id) => EffectHandlers.FindEffect(c, id);
         // PoD tpov_00ec:330e(creature, var item) (PodCombatRows.FindAmmo)
         public byte[]? FindAmmo(EclCharacter c) =>
@@ -395,10 +398,16 @@ public sealed partial class EffectHandlers
         }
         public void EndActions(EclCharacter c) => PodCombatRows.EndActions(fx._fight.Record(c)); // PoD tpov_00ec:2cf6 (lane D3)
         public void CountTeams() => FightRules.CountTeams(fx.List(), fx._fight); // PoD tpov_00ec:2a17 (DS:AE8E)
-        public void Message(EclCharacter c, PodText text, byte colour, byte row) { }
+        // PoD tpov_00ec:1b08(creature, text, row, pause): Curse's tpov_00ed:1788, the front end's handler line
+        public void Message(EclCharacter c, PodText text, byte row, byte pause) => fx.CotabLine(c, text.CatalogueKey, row, pause != 0);
         public void ClearMessages() { }
-        public void EffectMessage(EclCharacter c, byte flag, PodText text) { }
-        public void HealedMessage(EclCharacter c) { }
+        // PoD tpov_00ec:2601(creature, flag, text): the line from row 10 with the effect frames (Curse's tpov_00ed:218a);
+        // the handler unit always passes flag 1 (the effect picture 0x15, speed + 1 rounds; flag 0 would take the
+        // damage picture 0x17 once)
+        public void EffectMessage(EclCharacter c, byte flag, PodText text) => fx.CotabEffectMessage(c, text.CatalogueKey);
+        // PoD tpov_00ec:296e(creature): "fully" when HP 0x1FC = the maximum 0xB2, else "partially" (CS:294A / CS:295A,
+        // the catalogue's CombatMsg.FullyHealed / PartiallyHealed), tpov_00ec:1b08(creature, text, 10, 1)
+        public void HealedMessage(EclCharacter c) => fx.Emit(c, EffectEvent.Healed);
         public void Panel(EclCharacter c) { }
         public void Status(EclCharacter c, byte isCurrent) { }
         public void ForgetSpell(EclCharacter c, byte spell) => FightSpells.RemoveSpell(c, spell); // PoD tpov_00ec:186d

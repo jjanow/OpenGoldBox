@@ -117,8 +117,9 @@ public class PodStartFlowTests
         Answer(probePlayer, 1); // the same game entered from --save: No to the tour
         var probe = NewGame(probePlayer);
         probe.LoadSave(a);
-        probe.Begin();
-        byte mode = probe.Memory.GameMode;
+        // PoD tpov_006e:203e ends a Pools load with DS:880C := 0 (:2818) and DS:8811 := 1 (:235c); Begin's
+        // DS:880C := DS:880D then enters the saved previous mode (s187: the shipped slot A, 880D 4 / 880C 0, enters 4).
+        byte mode = probe.Memory.PreviousGameMode;
         var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw2-none"), null),
             Load: game => game.LoadSave(a));
         var flow = new PodGameFlow(g, files, null);
@@ -145,6 +146,20 @@ public class PodStartFlowTests
         Assert.Equal(4, g.Memory.GameMode);
     }
 
+    /// <summary>s187: the start menu's list opens on its kept position [bp-0x20] (DOSBox-X: after Load Saved Game, row 2
+    /// lit again on the nine-row menu), not on row 0.</summary>
+    [PodFact]
+    public void The_start_menus_list_opens_on_its_kept_position()
+    {
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        var host = new PodStartMenuHost(g, new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw3-none"), null)), null);
+        int position = 2;
+        player.Answers.Enqueue(2);
+        host.Pick(["Create New Character", "Add Character to Party", "Load Saved Game", "Exit to DOS"], ref position);
+        Assert.Equal(2, player.Windows[^1].Row);
+    }
+
     [PodFact]
     public void Exit_to_dos_ends_the_program()
     {
@@ -154,7 +169,9 @@ public class PodStartFlowTests
         Answer(player, 0, 4, 0); // Play; Exit to DOS (listed 4); Yes
         flow.Enter();
         Assert.True(g.Quit);
-        Assert.Contains("print Quit to DOS ", player.Log); // DS:199F
+        // DS:199F: tpov_0108:2254 hands it to the menu as its prompt (row 24), not the text window (s187, DOSBox-X)
+        Assert.Equal("Quit to DOS ", player.Prompts[^1]);
+        Assert.DoesNotContain("print Quit to DOS ", player.Log);
         Assert.False(flow.AreaLoopEnded());
         Assert.Equal(PodControlStep.Quit, flow.Control.Step);
     }

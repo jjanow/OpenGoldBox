@@ -32,6 +32,9 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
             // Curse's handlers: tpov_00ed:1788(creature, text, row, pause) (its out-of-fight branch ignores the row).
             case EffectEvent.HandlerLine when fx?.EffectText is { } line: Message(c, t.Effect(line) + (fx.EffectSuffix ?? ""), fx.EffectPause); return true;
             // 0xECB3's callers: the text without the pause flag (0xECDD).
+            // PoD's tpov_00e2:0000: its caller's own text (EffectHandlers.StatusText), row 10, no pause.
+            case EffectEvent.Collapses or EffectEvent.DeadForever or EffectEvent.FallsDead or EffectEvent.Stoned
+                when fx?.StatusText is { } said: Message(c, t.Effect(said), false); return true;
             case EffectEvent.PoisonDeath: Message(c, t[CombatMsg.StatusPoisonDeath], false); return true;
             case EffectEvent.Collapses: Message(c, t[CombatMsg.StatusCollapses], false); return true;
             case EffectEvent.RotsAway: Message(c, t[CombatMsg.StatusRotsAway], false); return true;

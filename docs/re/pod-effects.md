@@ -83,6 +83,19 @@ build are passed as `PodText` keys: the source addresses in order (`tpov_007c:01
 program's StrLoad / StrConcat / StrStore (root 0825:0a6f / :0afc / :0a89) assemble them; the host resolves them to
 the player's program's text. Heap calls (the hammer's GetMem / FreeMem) are machine artifacts and not part of it.
 
+The host (s187): each piece is a catalogue key `PodFx.<address>` (`PodTextCatalog`: the unit's code strings at GAME.OVR
+0x1AA42 + the CS offset, the data-segment pieces at the image's DS + 0x9E70), read from the player's files at import;
+the front end joins the pieces. The display calls, read from the program:
+- `tpov_00ec:1b08`(creature, text, row, pause): colour 10; in a fight the window (0x17, row)–(0x26, 0x15) cleared,
+  the name at (0x17, row), the text from row + 1; outside a fight rows 0x11 / 0x12 (DS:AE7D) at column 1; a pause
+  flag holds (root 047f:0d1a), then clears (`:1bef`). The handlers pass row 10 or 12 (`Message(c, text, 10, 1)`).
+- `tpov_00ec:2601`(creature, flag, text): in a fight the picture `:1e6d`(flag 1: 0x15, the effect's; 0: 0x17, the
+  damage's), the line `:1b08`(text, 10, 0), then the picture's frames on the creature (DS:87F8 + 0x11 rounds for flag
+  1, once for 0). The handler unit always passes 1.
+- `tpov_00ec:296e`(creature): HP 0x1FC = the maximum 0xB2 → the "fully" string CS:294A, else CS:295A; `:1b08`(10, 1).
+- `tpov_00e2:0000`(creature, status, text): `:1b08`(text, 10, 0) before the status steps.
+- `tpov_00e2:2039`: unaffected → CS:202B, `:1b08`(10, 1); else the add, then a non-empty text by `:2601`(1) and `:1bef`.
+
 ## 4. Open
 
 - Id 0x75: `tpov_00a1:4c33` (the combat unit) is not part of this unit.

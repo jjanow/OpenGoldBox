@@ -227,9 +227,21 @@ size, the aim after, DS:A7D2 / A7DC):**
 Else the announce `:6cf9` (not for an item), the pick (DS:AB3E entry 0); done → the caster's invisibility goes
 (`tpov_00e2:1568`), the spell is forgotten unless an item casts (**`tpov_00ec:186d` keeps the slot with bit 7: pending
 until the next rest**), DS:A7D5 = spell, the routine, DS:A7D5 = DS:A7DC = 0. No effect test (no Curse 0x4A, SotSB 0x44).
-In a fight (not compared): the sound by DS:11FC, the flight to the aim (`tpov_0130:0549`, `tpov_00ec:1f07`), the
-special pictures of 0x22, 0x5B, 0x40 / 0x2F / 0x73 (outdoors), 0x57 (`tpov_00ec:3b46`); a failed pick asks (a player)
-whether to give up, then the line and the spell forgotten. Confirmed outside a fight: every id four times (about 450
+In a fight (DS:880C = 5; read and compared s187): no combat-only question (any target mode goes to the pick). Picked,
+unless the spell is 0x7C (`:135a`: its routine `:5eb8` draws its own bursts): the icon cell 0x1E for the spells of the
+set CS:11FC (0x2F, 0x40, 0x4A, 0x73) else 0x11 (root `3d50`), the facing d = the first direction 0..8 whose cone
+`tpov_0130:0549`(d, aim DS:AE5B / AE5C, the caster's square) holds the aim (its own square gives 0), written to combat
++8 by `tpov_0135:0baf`(0, 1, d) (DS:AEF0 = 1), the sound root `5a00` (DS:3E00 for 0x2F, DS:3DFA for 0x33, else
+DS:3DEE), the flight `tpov_00ec:1f07` (kind 1 with the icon's facing `:3e76` for the set, else 4), the special
+pictures of 0x22, 0x5B, 0x40 / 0x2F / 0x73 (outdoors: area +0x21), 0x57 (`tpov_00ec:3b46`), the icon redrawn when
+`tpov_0135:0805` says so; then as outside. Not picked: an AI caster (ai ≠ 0) gives up at once; a player is asked
+DS:14D1 (no: picked again, no second announce), yes: the line DS:14FA and, with DS:AE61 clear, the copy marked spent.
+At the end the window clear `tpov_00ec:1bef` and root `1637`(0x17, 0x27, 0x17, 0). Oracle
+`pod_cast_fight_oracle.py` (fixture `cast_fight.json`, 504 cases, every id four times; the pick, yes / no, square and
+redraw test answered, the display logged): `PodCastFightTests` against `FightSpells.CastNow` (done, facing, record,
+effects, the announce / pick / line / routine order, the sound's effect word against Core's cue, DS:A7D5 / A7DC; the
+give-up question answered by the test's own pick loop, the shape of `FightMenu.CastNowAimed` / `PickForItem`, not those
+routines themselves). It found 0x7C turned toward the aim (fixed). Confirmed outside a fight: every id four times (about 450
 compared; the ids not modelled or reaching a lane-R call listed).
 
 ## 6. The class dispatch `tpov_00e2:04dd`(class, var creature)
@@ -255,7 +267,7 @@ outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1
 
 ## 7. Open
 
-- In-fight paths (not compared under the oracle): the cast's display and give-up question, Bless / 116's enemy-beside test, the aura range
+- In-fight paths (not compared under the oracle): Bless / 116's enemy-beside test, the aura range
   `:026d` with the combat map's list DS:A6E2 (Core's `AuraRange`).
 - The handler bodies in this unit (the builder `:6dfb` puts `:6874` at ids 0x53–0x55 / 0x60, `:652d` at 0x5A, `:6728`
   at 0x5B, `:6b64` at 0x7C into DS:A7E6; pinned by the oracle's table): ported (`EffectHandlers.PodSpellUnit.cs`,

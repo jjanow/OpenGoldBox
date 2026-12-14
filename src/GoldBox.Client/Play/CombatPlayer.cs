@@ -1392,7 +1392,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 StatusMessage(c, t[CombatMsg.StatusPoisonDeath]);
                 break;
             case EffectEvent.Collapses:
-                StatusMessage(c, t[CombatMsg.StatusCollapses]);
+                StatusMessage(c, StatusWords(fight, CombatMsg.StatusCollapses));
                 break;
             case EffectEvent.RotsAway:
                 StatusMessage(c, t[CombatMsg.StatusRotsAway]);
@@ -1401,13 +1401,13 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 StatusMessage(c, t[CombatMsg.StatusPoisonKilled]);
                 break;
             case EffectEvent.DeadForever:
-                StatusMessage(c, t[CombatMsg.StatusDeadForever]);
+                StatusMessage(c, StatusWords(fight, CombatMsg.StatusDeadForever));
                 break;
             case EffectEvent.DrainKilled:
                 StatusMessage(c, t[CombatMsg.StatusDrainKilled]);
                 break;
             case EffectEvent.FallsDead:
-                StatusMessage(c, t[CombatMsg.StatusFallsDead]);
+                StatusMessage(c, StatusWords(fight, CombatMsg.StatusFallsDead));
                 break;
             case EffectEvent.StatusDone:
                 // 0xED2E–0xED49: CreatureDowned when still out of play (its picture and pause), then PauseOnly whatever
@@ -1445,7 +1445,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 HandlerMessage(c, t[CombatMsg.HandlerGazeReflected], 12, false);
                 break;
             case EffectEvent.Stoned:
-                StatusMessage(c, t[CombatMsg.HandlerStoned]);
+                StatusMessage(c, StatusWords(fight, CombatMsg.HandlerStoned));
                 break;
             case EffectEvent.CharmGazes:
                 HandlerMessage(c, t[CombatMsg.HandlerCharmGazes], CombatView.MessageTop, false);
@@ -1584,6 +1584,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// pauses and the clear; a creature already dead, stone or gone keeps the text in the panel until the next one.
     /// Its square is remembered first: the map removal comes before CreatureDowned's picture.
     /// </summary>
+    /// <summary>The status line's words: PoD's <c>tpov_00e2:0000</c> shows its caller's own text
+    /// (<see cref="EffectHandlers.StatusText"/>), else the event's.</summary>
+    private string StatusWords(Fight fight, CombatMsg id) =>
+        fight.Spells is FightSpells { Effects.StatusText: { } key } ? Text.Effect(key) : Text[id];
+
     private void StatusMessage(EclCharacter c, string text)
     {
         Remember();

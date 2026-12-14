@@ -137,8 +137,10 @@ public interface IPodItemsCalls
     /// <summary>Root <c>047F:0354</c>(text, x, y, colour, 0).</summary>
     void Text(string text, byte x, byte y, byte colour);
 
-    /// <summary>PoD <c>tpov_0108:1d45</c>(DS:278C, DS:2DA1, 1, 5, 38, 22, the item list, 1, 8, var redraw, var top, var
-    /// picked): the key (an entry's code, 9 Exit; Escape 0x1B) and the picked row (null: none).</summary>
+    /// <summary>PoD <c>tpov_0108:1d45</c>(DS:278C, DS:2DA1, 1, 5, 38, 22, the item list, 1, 8, var redraw, var index, var
+    /// picked): the key (an entry's code, 9 Exit; Escape 0x1B) and the picked row (null: none). <paramref name="top"/> is
+    /// the var index (the caller's local <c>[bp-0xF]</c>, 0 at the page's start, read s187): the lit row the list opens on
+    /// and leaves lit, so the list shows again on the row last picked (the list's top row is DS:AAE3).</summary>
     (byte Key, int? Row) List(IReadOnlyList<string> rows, ref bool redraw, ref ushort top);
 
     /// <summary>PoD <c>tpov_00aa:1845</c>(item): Ready (<see cref="PodReady"/>).</summary>

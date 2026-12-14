@@ -91,6 +91,20 @@ public sealed class PodPictureTests
         Assert.True(Diff(Frame("welcome_after"), f, stale, 24, 24, 88, 88) > 1000);
     }
 
+    /// <summary>PoD <c>tpov_0108:1229</c>..<c>:12f9</c>, the wait loop's turn test (<see cref="PodColourCycling.Due"/>):
+    /// strictly more than the rate, × 5 while DS:92C0 = 2 (the music driver's 4 × fast clock), never with rate 0.</summary>
+    [Fact]
+    public void The_cycling_turn_test_is_the_wait_loops()
+    {
+        var c = new VgaColourCycle(32, 8, 7);
+        Assert.False(PodColourCycling.Due(c, 7, false));
+        Assert.True(PodColourCycling.Due(c, 8, false));
+        Assert.False(PodColourCycling.Due(c, 35, true));
+        Assert.True(PodColourCycling.Due(c, 36, true));
+        Assert.False(PodColourCycling.Due(c with { Rate = 0 }, 1000, false));
+        Assert.False(PodColourCycling.Due(c with { Rate = 0 }, 1000, true));
+    }
+
     /// <summary>
     /// The colour cycling against the program (fixture <c>pod/program-v1.10/colour_cycle.json</c>,
     /// <c>tools/scripts/pod_colour_cycle_oracle.py</c>): PoD <c>tpov_0111:0000</c> for every id 0..255 (which ids cycle, and the

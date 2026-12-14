@@ -141,9 +141,11 @@ public interface IPodPlayer
 /// screen above row 23 cleared, the outer frame: the list stands alone on the screen). <paramref name="Shown"/>: the
 /// caller's word table (the word index of each slot, <c>tpov_0108:00ab</c>), <paramref name="Word"/> then being the whole
 /// word line; <paramref name="Last"/> the last word index (the widget's Next / Prev / Exit follow it). Null: the one word.
+/// <paramref name="Row"/>: the lit row the list opens on (the caller's var index, <c>[bp+0xA]</c> of <c>:1d45</c>; s187:
+/// the Items page keeps it between asks).
 /// </summary>
 public sealed record PodListWindowSpec(string Word, int Left, int Top, int Right, int Bottom, bool OuterFrame,
-    IReadOnlyList<int>? Shown = null, byte Last = 0);
+    IReadOnlyList<int>? Shown = null, byte Last = 0, int Row = 0);
 
 /// <summary>
 /// The PoD host's entry points for the screens other lanes build (G6, s176): each null hook refuses its screen with a

@@ -431,6 +431,26 @@ public class PodHostWiringTests
         Assert.Empty(player.PageShown); // taken down after the page (no View around it)
     }
 
+    /// <summary>s187: the Items page keeps its lit row between asks (PoD tpov_00aa:1067's var index [bp-0xF], 0 at the
+    /// page's start, passed to tpov_0108:1d45 each time): the first list opens on row 0, the next on the row last picked.</summary>
+    [PodFact]
+    public void Items_page_shows_the_list_again_on_the_row_last_picked()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        var program = PodProgram.Open(PodData.Dir!);
+        var who = g.Memory.Party!.Current!;
+        var item = who.Items.Last(i => i[0x34] != 0 && i[0x36] == 0);
+        int row = who.Items.IndexOf(item);
+        Assert.True(row > 0);
+        player.ListAnswers.Enqueue((0, row)); // Ready on the item (unreadies it), then Exit
+        PodHostScreens.ItemsPage(g, who, program);
+        Assert.Equal(2, player.Lists.Count);
+        Assert.Equal(0, player.Lists[0].Row);
+        Assert.Equal(row, player.Lists[1].Row);
+    }
+
     /// <summary>View's Spells (PoD tpov_00aa:0c9d → tpov_00aa:30f3(0, 0, −1)): the memorised spells' list, not refused
     /// (s186).</summary>
     [PodFact]

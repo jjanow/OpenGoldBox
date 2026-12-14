@@ -132,8 +132,12 @@ own `.pc` for 1).
   (`savgam?.dat`, DS:92D4), Exit or Escape leaves; another key goes on with the old folder (original bug, fixed: asked
   again). The drive check (N); the slots A..J whose file exists fill the word table DS:AB0E in order; none: the load
   ends without a message. The menu (DS:2926 "load which game: ", DS:2EBF) of those letters: Escape leaves; a letter
-  whose file exists loads. CS:2021 "Loading...Please Wait" (N), the reader `:239d`. The Client: Secret lists no saves
-  (Silver Blades' saves are not looked for `[?]`), so it ends there (`PodSaveMenus.LoadSlot`).
+  whose file exists loads. CS:2021 "Loading...Please Wait" (N), the reader `:239d`. For Secret (read s187) the reader
+  takes only SotSB's member count at 0x1414 and the stems after it, imports each member (`:10ba`, section 2 of
+  `pod-characters.md`), drops NPCs and joins the rest; SotSB's globals, position and modes are not read, so Begin starts
+  a new game with that party (DS:8811 = 0, DS:880C := 0). The Client (`PodClientWiring.LoadSaved`, `SecretSave`,
+  `PodSecretLoad`): Secret's slots are the Client's own SotSB saves (`saves/sotsb/x.json`), else `SAVGAMx.DAT` in
+  SotSB's library folder with the members' files beside it.
 
 ### 1.4 Platform set-up (N)
 

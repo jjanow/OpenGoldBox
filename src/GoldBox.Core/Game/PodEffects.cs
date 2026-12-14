@@ -27,6 +27,25 @@ public sealed class PodCombat(byte[] bytes)
 public readonly record struct PodText(string Key)
 {
     public override string ToString() => $"str({Key})";
+
+    /// <summary>The text's key in the module's texts: each piece as <see cref="PodEffectTexts.Key"/>, joined with '+'
+    /// (the Client's <c>CombatText.Effect</c> puts the pieces together).</summary>
+    public string CatalogueKey => string.Join(SotsbEffectTexts.Join, Key.Split('+').Select(PodEffectTexts.Key));
+}
+
+/// <summary>
+/// The catalogue keys of PoD's handler texts (PodTextCatalog's <c>PodFx.*</c> entries, s187): a piece named by its
+/// address (<c>tpov_007c:0162</c>, <c>ds:4025</c>) is the program's string at that address.
+/// </summary>
+public static class PodEffectTexts
+{
+    public const string Prefix = "PodFx.";
+
+    /// <summary>The key of one piece.</summary>
+    public static string Key(string address) => Prefix + address;
+
+    /// <summary>True for a key of this family (the Client loads them from the module's texts).</summary>
+    public static bool IsKey(string key) => key.StartsWith(Prefix, StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -67,8 +86,9 @@ public interface IPodEffectCalls
     void EndActions(EclCharacter c);
     /// <summary>PoD tpov_00ec:2a17: count the teams; the answer (AL) is not used by the handlers.</summary>
     void CountTeams();
-    /// <summary>PoD tpov_00ec:1b08(creature, text, colour, row): the combat / status message line.</summary>
-    void Message(EclCharacter c, PodText text, byte colour, byte row);
+    /// <summary>PoD tpov_00ec:1b08(creature, text, row, pause): the combat / status message line (colour 10; in a fight
+    /// the name at (0x17, row), the text from the next row; pause ≠ 0: the hold, then the lines cleared).</summary>
+    void Message(EclCharacter c, PodText text, byte row, byte pause);
     /// <summary>PoD tpov_00ec:1bef: clear the message window.</summary>
     void ClearMessages();
     /// <summary>PoD tpov_00ec:2601(creature, flag, text): the effect message (text and pause).</summary>

@@ -446,6 +446,8 @@ public sealed partial class PodExploreScreen : IScreen
             cv.DrawPicture(frame, CampPicture, _game); // the camp's redraw tpov_00ec:2ed1 (mode 2): root:153b, PIC 0x80
         else if (OutdoorPicture() is { } outdoor && PodClientWiring.View is { } ov)
             ov.DrawOutdoor(frame, outdoor, _game, OnOverland);
+        else if (M.GameMode is 1 or 10 && PodClientWiring.View is { } fv)
+            fv.DrawFrame(frame, _game); // tpov_00ec:2ed1 in modes 1 / 10 with no picture: the frame, the window empty (s187)
         else if (ViewDrawer is { } view && _game.Loop.InView3D)
         {
             PodClientWiring.View?.PictureDown();
@@ -587,8 +589,8 @@ public sealed partial class PodExploreScreen : IScreen
         return k < PodViewRedraw.OutdoorPictures.Length ? PodViewRedraw.OutdoorPictures[k] : null;
     }
 
-    /// <summary>The placeholder outside the 3D view and the overland (modes 1 and 10 without a picture, mode 3 off the
-    /// overland): the 38 × 15 grid with the party's overland square ($0025 / $0026).</summary>
+    /// <summary>The placeholder outside the 3D view and the overland (mode 3 off the overland; modes 1 and 10 without a
+    /// picture draw the frame only since s187): the 38 × 15 grid with the party's overland square ($0025 / $0026).</summary>
     private void DrawOverland(IndexedFrame f)
     {
         const int W = 4;

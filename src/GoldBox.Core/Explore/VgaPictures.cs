@@ -53,9 +53,14 @@ public static class PodColourCycling
     }
 
     /// <summary>
-    /// The wait loop's test (PoD <c>tpov_0108:1240</c>): a range turns when its rate is not 0 and the time since its last turn
-    /// (in the clock of PoD <c>root:539d</c>, DOS GetTime: hundredths of a second <c>[?]</c> exact scale) exceeds the rate, or
-    /// 5 × the rate while the sound driver state DS:92C0 is 2 <c>[?]</c> why.
+    /// The wait loop's test (PoD <c>tpov_0108:1229</c>..<c>:12f9</c>): a range turns when its rate is not 0 and the time since
+    /// its last turn (the clock <c>root:047f:0bad</c>, DOS GetTime as hundredths of a second since midnight) exceeds the rate
+    /// (<c>:129b</c>), or 5 × the rate (<c>:1269</c>..<c>:126d</c>) while the song state DS:92C0 is 2. Why: the music driver's
+    /// function 0 (block 0 CS:02F0) sets PIT channel 0 to divisor 4000h and hooks INT 1Ch (CS:2BA9), so the BIOS tick and
+    /// with it DOS's clock run 4 × fast until function 3 (CS:031D) puts divisor 0 back, which is exactly while DS:92C0 = 2;
+    /// the × 5 is the program's compensation, a little over (a period of 1.25 × the rate in real time). A machine
+    /// artifact (decisions.md rule (b)): the Client's clock is real time, so it passes false and every range turns at its
+    /// rate, music or not (s187).
     /// </summary>
     public static bool Due(VgaColourCycle c, long elapsed, bool soundState2) =>
         c.Rate != 0 && (soundState2 ? 5L * c.Rate : c.Rate) < elapsed;

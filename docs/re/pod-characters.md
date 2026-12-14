@@ -92,13 +92,22 @@ recalculations. Slot Z's files are erased after each read (`:156c`, `:18a7`, `:1
 - **Game load** `tpov_006e:203e` (nested, `retf 2`): the `.PTY` read (`pod-save.md` section 2), then per name slot
   (string[40], stride 0x29): the file tested (root:618e), a record allocated, `tpov_006e:10ba(name, record, 1, 1)`;
   when DS:AE83 is 0 and the record is an NPC, its items (root:6aed: a pool node zeroed, else FreeMem) and effects are
-  freed and it is not joined `[?]` (when DS:AE83 is 0 during a game load was not followed); else the join; root:0450's
+  freed and it is not joined (DS:AE83 is 0 in a load from a Silver Blades save, Load > Secret; read s187); else the join; root:0450's
   save-path check (N). After all: `tpov_006e:09f2` per member, current := the list head. Host: `PodSaveGame.Load`,
   `PodSotsbImport.LoadSaved`, `PodJoin.Join`, `PodSaveRules.RosterErased`. The engine's game load
   (`PodGame.LoadOriginal`, s176) builds each member through `PodMemberLoad.Member`: the save branch of `:10ba`, then
   on the creature itself the tail's stat, ability (mode 0) and class passes (section 7) and an NPC's join class pass;
   the rest of the join (icon slot, party-size global) is not run there, as the save's globals already hold the count
-  `[?]` (whether `:203e` clears global 0x1F before the joins was not read).
+  (read s187: `:203e` sets DS:8810 := 1 and clears global 0x1F at `:24b4`–`:24bd`, before the joins, so the count is
+  the members joined; with every member's file present it equals the save's).
+- **Load > Secret** (`:203e` with DS:AE83 = 0, read s187 lane S): the slot file DS:92D4 + `savgam` + letter + `.dat`
+  (CS:1FE3; members `.sav` CS:1FDE); DS:8811 := 0 (`:2352`, 1 only for Pools); of the file only the count at 0x1414 and
+  the 0x148 bytes of stems (`:241b`–`:245e`). The member loop as above (`:10ba`'s last argument picks only the disk
+  prompt's text, `:1198`), NPCs dropped. The area, position, modes, map and wall-set reloads are skipped (`:2768`,
+  `:27b4`), DS:880C := 0 (`:2818`): Begin starts a new game with the imported party. The program appends to the party
+  list without freeing it; the start menu offers Load only with no current character. Host: `PodSecretLoad`
+  (`PodSecretLoadTests`). `:09f2`'s roster erase is not run by the Client's loads (Pools or Secret), as for the other
+  games' ROSTER DELETES (off by default; not wired for PoD).
 
 ### 3b. The monster loader and ADDNPC (s176, read from the disassembly; Ghidra's decompile stops at the string copies)
 

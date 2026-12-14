@@ -111,6 +111,62 @@ public class PodClientInputTests
         Assert.Equal(3, combat.Chooser.TypeUnitMs);
     }
 
+    /// <summary>s187: modes 1 and 10 with no picture (PoD tpov_00ec:2ed1: root:153b, then tpov_0111:00a8, which draws
+    /// nothing without a loaded picture): the frame and an empty view window, not the placeholder grid.</summary>
+    [Fact]
+    public void Modes_1_and_10_without_a_picture_draw_the_frame_and_an_empty_window()
+    {
+        using var r = Shop();
+        if (r is null)
+            return;
+        Assert.Null(r.Player.Picture);
+        foreach (byte mode in new byte[] { 1, 10 })
+        {
+            r.Game.Memory.GameMode = mode;
+            var f = r.Step();
+            Assert.NotEqual(0, f.Pixels[2 * 320 + 2]); // the frame's corner piece
+            for (int y = 24; y < 24 + 88; y++) // the view window (3, 3) onwards: empty
+                for (int x = 24; x < 24 + 88; x++)
+                    Assert.Equal(0, f.Pixels[y * 320 + x]);
+        }
+    }
+
+    /// <summary>s187: the start menu's question (tpov_0075:05cf: tpov_0108:2254, its text the menu's prompt on row 24)
+    /// leaves the list it answered drawn under it, unlit (DOSBox-X: "Quit to DOS Yes No" under the five rows); before,
+    /// the Client printed the question in the text window and blanked the list.</summary>
+    [Fact]
+    public void The_start_menus_question_keeps_its_list_under_it()
+    {
+        using var r = Shop();
+        if (r is null)
+            return;
+        r.Game.Memory.GameMode = 0;
+        string[] rows = ["Create New Character", "Exit to DOS"];
+        r.Runner.Start(() =>
+        {
+            r.Player.SetListWindow(new PodListWindowSpec("Select", 9, 0xC, 0x26, 0x16, true)); // PodStartMenuHost.Pick
+            r.Player.Menu("", rows, true);
+            r.Player.KeyMenu("Quit to DOS ", ["Yes", "No"]);
+        });
+        r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: true }, "the list");
+        r.Step(GameAction.MenuDown);
+        r.Step(GameAction.Confirm);
+        r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "the question");
+        var f = r.Step();
+        static bool Ink(IndexedFrame f, int row, int col, byte colour)
+        {
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 8; x++)
+                    if (f.Pixels[(row * 8 + y) * 320 + col * 8 + x] == colour)
+                        return true;
+            return false;
+        }
+        Assert.True(Ink(f, 0xC, 9, 10)); // "Create…" in green at (9, 12)
+        Assert.True(Ink(f, 0xD, 9, 10)); // "Exit to DOS" at (9, 13), green: no longer lit
+        Assert.False(Ink(f, 0xD, 9, 15)); // no white paper of a lit row
+        Assert.True(Ink(f, 24, 0, 13)); // the question on row 24 in the prompt's colour
+    }
+
     /// <summary>s186 lane R2: a key that answers nothing (Escape on a list with no Exit, the start menu's) asks the same
     /// list again: it keeps the caller's window (9, 12)..(38, 22), not the text window.</summary>
     [Fact]

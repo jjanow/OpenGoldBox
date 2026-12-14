@@ -142,8 +142,19 @@ public class PodTurnCalls(Fight fight, Func<int, sbyte> table)
     }
     /// <summary>PoD <c>tpov_0135:0f14</c>(creature): off the map.</summary>
     public virtual void RemoveFromMap(EclCharacter t) => fight.Map?.Remove(t);
-    /// <summary>A line (<c>tpov_00ec:1b08</c> / <c>:1aac</c>): display.</summary>
-    public virtual void Line(EclCharacter? c, PodTurnLine line) { }
+    /// <summary>A line (read s187 lane T): "turns undead" (CS:109E) by <c>tpov_00ec:1b08</c>(cleric, 10, 0) and the
+    /// hold; "is destroyed" (CS:10B8) by <c>:1b08</c>(target, 10, 0), cleared after the removal (<c>:1bef</c>); "nothing
+    /// happens" (CS:10C5) by <c>:1aac</c> (row 24, colour 10, the hold, the row cleared). Display: the front end's turn
+    /// notices (<see cref="Noticed"/>), worded from the catalogue's CombatMsg keys at PoD's offsets.</summary>
+    public virtual void Line(EclCharacter? c, PodTurnLine line) => Noticed?.Invoke(line switch
+    {
+        PodTurnLine.Turns => FightNotice.TurnsUndead,
+        PodTurnLine.Destroyed => FightNotice.Destroyed,
+        _ => FightNotice.NothingHappens,
+    }, c);
+
+    /// <summary>The front end's notices (the Client's combat chooser); null: the lines are not shown.</summary>
+    public Action<FightNotice, EclCharacter?>? Noticed { get; set; }
     /// <summary>PoD <c>tpov_00ec:2a17</c>: the teams counted.</summary>
     public virtual void CountTeams() => FightRules.CountTeams(fight.List, fight.State);
     /// <summary>PoD <c>tpov_00ec:2cf6</c>(creature): the end of actions; true.</summary>

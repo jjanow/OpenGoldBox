@@ -58,8 +58,15 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
     /// <summary>The text window's print <c>root:4c88</c> in a colour of the caller's (<see cref="IPodPlayer.PrintIn"/>).</summary>
     public void PrintIn(string text, bool clearFirst, byte colour) => Print(text, clearFirst, colour);
 
+    private int _textWrites;
+
+    /// <summary>Counts the text window's prints and clears (<see cref="Print(string, bool)"/>, <see cref="ClearText"/>):
+    /// the explore screen keeps an answered list drawn under a question only while nothing wrote there since.</summary>
+    public int TextWrites => Volatile.Read(ref _textWrites);
+
     private void Print(string text, bool clearFirst, byte? colour)
     {
+        Interlocked.Increment(ref _textWrites);
         lock (_gate)
         {
             if (_text is { } t)
@@ -122,6 +129,7 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
 
     public void ClearText()
     {
+        Interlocked.Increment(ref _textWrites);
         lock (_gate)
         {
             if (TextFrame is { } f)
@@ -269,7 +277,7 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
         if (rows.Count == 0)
             return (0x1B, null);
         SetListWindow(spec);
-        var answer = runner.Ask(new ChoiceRequest(prompt, [.. rows, "Exit"], true));
+        var answer = runner.Ask(new ChoiceRequest(prompt, [.. rows, "Exit"], true) { Selected = spec.Row });
         return answer is ValueTuple<int, int> a
             ? ((byte)a.Item1, a.Item2 >= 0 && a.Item2 < rows.Count ? a.Item2 : null)
             : ((byte)0x1B, null);
@@ -287,7 +295,11 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
         // way to hand an extended key back, so Escape (and the pad's B) answers the Exit word (s185 lane H: before, Escape
         // and B did nothing on these menus)
         int? cancel = !vertical && items[^1].Trim().Equals("Exit", StringComparison.OrdinalIgnoreCase) ? items.Count - 1 : null;
-        var answer = runner.Ask(new ChoiceRequest(prompt, items, vertical, cancel));
+        int row = 0;
+        if (vertical)
+            lock (_gate)
+                row = _listWindow?.Row ?? 0; // the caller's var index: the row the list opens on (s187)
+        var answer = runner.Ask(new ChoiceRequest(prompt, items, vertical, cancel) { Selected = row });
         return answer is int i && i >= 0 && i < items.Count ? (ushort)i : (ushort)0;
     }
 

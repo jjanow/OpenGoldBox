@@ -66,7 +66,6 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
         var m = _g.Memory;
         // The loop reads the global bytes 0x23 / 0x2F and Begin writes 0x2F: a copy kept in step with the live area
         // around each pass (the commands write the live one).
-        int loadsAtEntry = _g.Loads;
         var globals = new byte[Globals.Length];
         var loop = new PodStartMenuLoop(this, globals, Names)
         {
@@ -83,17 +82,28 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
             // start-over) goes back. The commands' own writes (Load's tpov_006e:203e) stay.
             Globals.CopyTo(globals);
             byte c = loop.D880C = m.GameMode, d = loop.D880D = m.PreviousGameMode;
+            int loadsBefore = _g.Loads;
             var r = loop.Pass();
             Globals[PodStartMenu.TrainGlobal] = globals[PodStartMenu.TrainGlobal];
-            // After Load Saved Game the loaded modes stay: which cells the loader tpov_006e:203e writes for Begin's
-            // DS:880C := DS:880D is not read [?] (the loaded game enters as from --save). A load in this menu only: a
-            // game loaded before it (--save, the Client's start) still takes Begin's mode (s186 lane R2: the training
-            // hall's Begin left mode 0, the start menu's screen, over the script)
-            bool loadedHere = _g.Loads != loadsAtEntry;
-            if (loop.D880C != c && !loadedHere)
-                m.GameMode = loop.D880C;
-            if (loop.D880D != d && !loadedHere)
-                m.PreviousGameMode = loop.D880D;
+            if (_g.Loads != loadsBefore)
+            {
+                // A Pools load in this pass (read s187, tpov_006e:203e): the reader takes DS:880D and DS:880C from the
+                // .PTY (:23b7, :23d1), sets DS:8811 := (DS:AE83 = 1) (:2352-:235c: 1 for Pools, 0 for Secret) and
+                // ends with DS:880C := 0 (:2818); Begin's DS:880C := DS:880D then takes the saved previous mode, and
+                // with DS:8811 set picks its start by that mode. A Secret load (PodSecretLoad) loads no game here
+                // (Loads does not move): the program clears DS:8811 there; the host leaves it as a Pools load before set it (open, s187).
+                _g.Memory.GameMode = 0;
+                loop.D8811 = true;
+            }
+            else
+            {
+                // A game loaded before the menu (--save, the Client's start) still takes Begin's mode (s186 lane R2:
+                // the training hall's Begin left mode 0, the start menu's screen, over the script).
+                if (loop.D880C != c)
+                    _g.Memory.GameMode = loop.D880C;
+                if (loop.D880D != d)
+                    _g.Memory.PreviousGameMode = loop.D880D;
+            }
             if (r == PodStartMenuLoop.Result.Begun)
                 return true;
             if (r == PodStartMenuLoop.Result.Quit)
@@ -118,7 +128,9 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
         // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", DS:2B8D "Select", 9, 0xC, 0x26, 0x16, ..., exit 0, last 0), on the
         // screen root:14f4(1) cleared and framed (Frame) with the party list tpov_00ec:07c0 (s186 lane R2: the prompt is
         // DS:278C's empty string, the menu row reads "SELECT" once as DOSBox-X's start-menu/menu_empty shows)
-        P.SetListWindow(new PodListWindowSpec(T("Pick.Select", "Select").Trim(), 9, 0xC, 0x26, 0x16, true));
+        // the list opens on the kept position [bp-0x20] (s187: DOSBox-X lights the row last picked, e.g. Load Saved Game's
+        // row 2 again after the load; the Client lit row 0)
+        P.SetListWindow(new PodListWindowSpec(T("Pick.Select", "Select").Trim(), 9, 0xC, 0x26, 0x16, true, Row: position));
         int i = P.Menu("", names, true);
         position = Math.Clamp(i, 0, names.Count - 1);
         return names[position];
@@ -209,20 +221,21 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     {
         string q = text == PodStartMenuLoop.UnsavedText ? T("PodStart.Unsaved", "game not saved. quit anyway? ")
             : T("PartyMsg.QuitToDos", "Quit to DOS ");
-        P.Print(q, true);
         var words = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        // tpov_0075:05cf / :05f3: tpov_0108:2254(text, DS:5363), No lit
-        bool answeredYes = PodHostScreens.YesNo(P, null, 1, words);
+        // tpov_0075:05cf / :05f3: tpov_0108:2254(text, DS:5363), No lit; 2254 hands the text to the menu tpov_0108:1009 as
+        // its prompt (row 24 before the words; DOSBox-X s187), not the text window: the start menu's list stays under it
+        bool answeredYes = PodHostScreens.YesNo(P, q, 1, words);
         return yes ? answeredYes : !answeredYes;
     }
 
-    /// <summary>The question in the text window and PoD's yes / no <c>tpov_0108:2254</c> with the caller's lit word
-    /// (0 Yes DS:5362, 1 No DS:5363; Escape asks again); true for Yes.</summary>
+    /// <summary>PoD's yes / no <c>tpov_0108:2254</c>(question, lit) with the caller's lit word (0 Yes DS:5362, 1 No
+    /// DS:5363; Escape asks again); true for Yes. The callers (Drop <c>tpov_0075:241b</c> / <c>:243d</c>, Create's
+    /// <c>:208d</c> / <c>:2171</c>, the hall's <c>:4c78</c>) hand 2254 the question itself: it is the menu's prompt on row
+    /// 24 (s187, read at <c>:23f3</c>–<c>:241b</c>), not a text-window line.</summary>
     private bool YesNo(string question, byte lit)
     {
-        P.Print(question, true);
         var words = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return PodHostScreens.YesNo(P, null, lit, words);
+        return PodHostScreens.YesNo(P, question, lit, words);
     }
 
     public void Quit()

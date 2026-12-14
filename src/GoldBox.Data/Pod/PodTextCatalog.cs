@@ -290,6 +290,44 @@ public static class PodTextCatalog
         ["PartyMsg.ChangeIsNow"] = 0x38E6D, // content
         ["PartyMsg.ChangeIsNowEnd"] = 0x38E82, // context
         ["CombatMsg.AimPrompt"] = 0x3A3DD, // content
+        // s187 lane T: the text pieces of the effect handler unit tpov_007c (PodText keys, PodEffectTexts.Key), its
+        // code-segment strings (unit tpov_007c at GAME.OVR 0x1AA42 + the CS offset)
+        ["PodFx.tpov_007c:0000"] = 0x1AA42,
+        ["PodFx.tpov_007c:0162"] = 0x1ABA4,
+        ["PodFx.tpov_007c:05f7"] = 0x1B039,
+        ["PodFx.tpov_007c:067d"] = 0x1B0BF,
+        ["PodFx.tpov_007c:08f5"] = 0x1B337,
+        ["PodFx.tpov_007c:0a05"] = 0x1B447,
+        ["PodFx.tpov_007c:0ac9"] = 0x1B50B,
+        ["PodFx.tpov_007c:0ad6"] = 0x1B518,
+        ["PodFx.tpov_007c:0c1c"] = 0x1B65E,
+        ["PodFx.tpov_007c:0c26"] = 0x1B668,
+        ["PodFx.tpov_007c:0c32"] = 0x1B674,
+        ["PodFx.tpov_007c:0c3f"] = 0x1B681,
+        ["PodFx.tpov_007c:0e56"] = 0x1B898,
+        ["PodFx.tpov_007c:0f02"] = 0x1B944,
+        ["PodFx.tpov_007c:1053"] = 0x1BA95,
+        ["PodFx.tpov_007c:133b"] = 0x1BD7D,
+        ["PodFx.tpov_007c:16a1"] = 0x1C0E3,
+        ["PodFx.tpov_007c:177b"] = 0x1C1BD,
+        ["PodFx.tpov_007c:1890"] = 0x1C2D2,
+        ["PodFx.tpov_007c:18a0"] = 0x1C2E2,
+        ["PodFx.tpov_007c:19ed"] = 0x1C42F,
+        ["PodFx.tpov_007c:19f6"] = 0x1C438,
+        ["PodFx.tpov_007c:1c35"] = 0x1C677,
+        ["PodFx.tpov_007c:1f49"] = 0x1C98B,
+        ["PodFx.tpov_007c:21fc"] = 0x1CC3E,
+        ["PodFx.tpov_007c:24bf"] = 0x1CF01,
+        ["PodFx.tpov_007c:24cc"] = 0x1CF0E,
+        ["PodFx.tpov_007c:24e0"] = 0x1CF22,
+        ["PodFx.tpov_007c:2b6d"] = 0x1D5AF,
+        ["PodFx.tpov_007c:2c68"] = 0x1D6AA,
+        ["PodFx.tpov_007c:2e72"] = 0x1D8B4,
+        ["EffectMsg.PodGatesIn"] = 0x2FFC7, // tpov_00bb:6293, PoD tpov_00bb:62b4's tpov_00ec:2601 (s187 lane T)
+        ["EffectMsg.PodNotAnswered"] = 0x2FFD0, // tpov_00bb:629c, its tpov_00ec:1b08
+        ["CombatMsg.TurnsUndead"] = 0x1F6E0, // tpov_00a1:109e, turn undead tpov_00a1:10d8's lines (s187 lane T)
+        ["CombatMsg.IsDestroyed"] = 0x1F6FA, // tpov_00a1:10b8
+        ["CombatMsg.NothingHappens"] = 0x1F707, // tpov_00a1:10c5 (tpov_00ec:1aac, row 24)
     };
 
     /// <summary>Strings in GAME.EXE's unpacked image (its data segment), by key (image offsets).</summary>
@@ -473,6 +511,14 @@ public static class PodTextCatalog
         ["EffectMsg.SotsbSlowed"] = 0xE50D, // DS:469D, referenced
         ["EffectMsg.SotsbPoisoned"] = 0xE6FB, // DS:488B, referenced
         ["EffectMsg.SotsbGiantStrength"] = 0xEF97, // DS:5127, referenced
+        // s187 lane T: the data-segment pieces the handler unit tpov_007c joins to its texts (PodEffectTexts.Key)
+        ["PodFx.ds:4025"] = 0xDE95, // DS:4025
+        ["PodFx.ds:403b"] = 0xDEAB, // DS:403B
+        ["PodFx.ds:407c"] = 0xDEEC, // DS:407C
+        ["PodFx.ds:437f"] = 0xE1EF, // DS:437F
+        ["PodFx.ds:469d"] = 0xE50D, // DS:469D
+        ["PodFx.ds:488b"] = 0xE6FB, // DS:488B
+        ["PodFx.ds:5127"] = 0xEF97, // DS:5127
     };
 
     /// <summary>The keys SotSB's catalogue also has (PoD's name-table keys with the same names included).</summary>

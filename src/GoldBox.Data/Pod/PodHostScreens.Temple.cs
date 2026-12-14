@@ -235,8 +235,11 @@ public static partial class PodHostScreens
         {
             redraw = false;
             P.SetMenuLit(Lit);
-            var r = P.ListKeys(null, rows, new PodListWindowSpec(t.Words, 1, 5, 0x26, 0x16, false, entries, 8));
+            // the var index [bp-0xF] (s187): the list opens on the row last lit and hands back the row it leaves lit
+            var r = P.ListKeys(null, rows, new PodListWindowSpec(t.Words, 1, 5, 0x26, 0x16, false, entries, 8, top));
             Lit = P.LastMenuLit() ?? Lit;
+            if (r.Row is { } row)
+                top = (ushort)row;
             return r;
         }
 
