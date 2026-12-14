@@ -18,6 +18,7 @@ outdoors by the case). Then the routine of the id. Trapped and logged besides Ro
 tpov_0135:0a4d(x, y, a, b), the creature redraw tpov_0135:0baf, the sound root:3d50, the picture tpov_00ec:3b46 /
 :3e76, the flight tpov_00ec:1f07, the clouds' end tpov_00e2:237b(flag) (logged "e2:237b flag"; s185 lane B: Dispel
 Magic's clouds tpov_00bb:3012 with its roll :2f81, the "cloud" cases).
+The fight cases are the ids FIGHT_IDS, then (s186) 84 Fear's own, its cone aimed at another creature.
 Kind ``clouds``: tpov_00e2:237b(flag) itself (the clouds ended, :22b0 the rest drawn again) on the case's cloud list
 and body list DS:A6A0 + 7k (count DS:A6DF); its line tpov_00ec:1aac logged with its text.
 Kind ``itemuse``: tpov_00aa:1e0a(var done, item) outside a fight on DS:9CEE with its item list: the scroll menu
@@ -274,7 +275,7 @@ def fight_cases(rng, table, ids, rounds):
         t = c['targets'][0] if c['targets'] else rng.randrange(n)
         c['aim'] = list(sq[t])
         others = [i for i in range(n) if i != c['current']]
-        if c['spell'] == 92 and others:  # a cone aimed at another creature (one on the main line)
+        if c['spell'] in (84, 92) and others:  # a cone aimed at another creature (one on the main line)
             c['aim'] = list(sq[rng.choice(others)])
         if c['spell'] in (51, 60, 92) and (c['aim'] == list(sq[c['current']]) or (c['spell'] != 92 and rng.random() < 0.3)):
             c['aim'] = list(cells[n - 1 + rng.randrange(6)])  # a bolt aimed away from the caster's square
@@ -420,6 +421,10 @@ def main(argv):
         # more handler cases (s185 lane G): 0x5B aimed at the thrower's own square (no other creature) is not compared
         # (the bolt's unset stack byte, a machine artifact), so a second set keeps 8 or more compared per id
         every += handler_cases(random.Random(20261387), table, 10 * scale)
+    if not os.environ.get('POD_IDS') or 84 in ids:
+        # s186 lane C: 84 Fear (tpov_00bb:4693: the cone :1736(6, 3) toward the aim, then each target's save and effect
+        # 0x6F, the flee bytes); after the others so their cases and seeds stay as they were
+        every += fight_cases(random.Random(20261388), table, [84], 30 * scale)
     out, errors = [], 0
     for c in every:
         c['seed'] = o.fresh(rng)

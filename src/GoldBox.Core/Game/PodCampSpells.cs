@@ -431,29 +431,47 @@ public static class PodScrollLists
         var rows = new List<CampSpellRow>();
         if (mode is not (3 or 6))
             return rows;
-        bool pending = mode == 6;
         int last = 0;
         foreach (var it in c.Items)
-        {
-            if (!readable(it))
-                continue;
-            int cls = typeClass(it[Type]);
-            if (cls == 0x0C)
-                continue; // typed (both modes)
-            if (hasEffect(c, 0x10) || (byte)f1276(c) > 0 && cls == 0x0C)
-                it[Hidden] &= 0xF8;
-            if ((it[Hidden] & 7) != 0)
-                continue;
-            for (int k = 0; k < 3; k++)
-            {
-                byte b = it[PodCampMagic.ScrollBytes + k];
-                if (pending ? b <= 0x80 : b == 0)
-                    continue;
-                int l = level(b & 0x7F);
-                rows.Add(new CampSpellRow(b & 0x7F, b > 0x7F, it, l != last ? l : null));
-                last = l;
-            }
-        }
+            if (readable(it))
+                Add(rows, it, c, mode == 6, typed: true, level, typeClass, hasEffect, f1276, ref last);
         return rows;
+    }
+
+    /// <summary>
+    /// Mode 2 of <c>tpov_00bb:09de</c> (the Items page's Use on a scroll, <c>tpov_00aa:30f3</c>(2, 1) from
+    /// <c>tpov_00aa:1e0a</c>; read s186): DS:8510 := 0, then <c>:0858</c>(0, 0) on the one scroll DS:AB3A (no readable
+    /// test, not typed): each non-zero scroll byte a row, pending ones too, unless the scroll is unidentified.
+    /// </summary>
+    public static List<CampSpellRow> One(byte[] scroll, EclCharacter c, Func<int, int> level, Func<int, int> typeClass,
+        Func<EclCharacter, byte, bool> hasEffect, Func<EclCharacter, int> f1276)
+    {
+        var rows = new List<CampSpellRow>();
+        int last = 0;
+        Add(rows, scroll, c, pending: false, typed: false, level, typeClass, hasEffect, f1276, ref last);
+        return rows;
+    }
+
+    /// <summary><c>:0858</c>(pending, typed) on one item (DS:AB3A).</summary>
+    private static void Add(List<CampSpellRow> rows, byte[] it, EclCharacter c, bool pending, bool typed,
+        Func<int, int> level, Func<int, int> typeClass, Func<EclCharacter, byte, bool> hasEffect,
+        Func<EclCharacter, int> f1276, ref int last)
+    {
+        int cls = typeClass(it[Type]);
+        if (typed && cls == 0x0C)
+            return;
+        if (hasEffect(c, 0x10) || (byte)f1276(c) > 0 && cls == 0x0C)
+            it[Hidden] &= 0xF8;
+        if ((it[Hidden] & 7) != 0)
+            return;
+        for (int k = 0; k < 3; k++)
+        {
+            byte b = it[PodCampMagic.ScrollBytes + k];
+            if (pending ? b <= 0x80 : b == 0)
+                continue;
+            int l = level(b & 0x7F);
+            rows.Add(new CampSpellRow(b & 0x7F, b > 0x7F, it, l != last ? l : null));
+            last = l;
+        }
     }
 }

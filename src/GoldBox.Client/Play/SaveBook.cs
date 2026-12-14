@@ -219,6 +219,8 @@ public sealed class SaveBook
                 return DescribeCotab(slot, path, doc, written, note, number);
             if (doc is not null && GoldBox.Data.Module.Sotsb.SotsbEngineSave.IsSotsb(doc))
                 return DescribeSotsb(slot, path, doc, written, note, number);
+            if (doc is not null && GoldBox.Data.Module.Pod.PodEngineSave.IsPod(doc))
+                return DescribePod(slot, path, doc, written, note, number);
             var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
             return new SaveEntry(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
                 Time(sg), written, note, number);
@@ -271,6 +273,23 @@ public sealed class SaveBook
         int block = sg.ScriptId == 0 ? NewGameScript : sg.ScriptId;
         return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
             Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
+    }
+
+    /// <summary>PoD's new-game script: the area loop's start when global byte 0x15 is 0 (script 16).</summary>
+    public const int PodNewGameScript = 16;
+
+    /// <summary>
+    /// A PoD save's row (the engine save of <c>ecl-pod-1.10</c>; before s186 it read UNREADABLE, so the main menu had no
+    /// CONTINUE): the module area of the script global byte 0x15 names (0: a new game, script 16) and the time the
+    /// clock bytes 5..10 of the global area (<see cref="GoldBox.Core.Game.PodClock"/>, PoR's order).
+    /// </summary>
+    private SaveEntry DescribePod(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
+    {
+        var sg = new GoldBox.Data.Module.Pod.PodSaveGame(GoldBox.Data.Module.Pod.PodEngineSave.ToPty(doc));
+        var g = sg.Globals;
+        int block = sg.ScriptId == 0 ? PodNewGameScript : sg.ScriptId;
+        return new SaveEntry(slot, path, AreaName(0, 0, block, ModuleArea),
+            Time(i => g[GoldBox.Core.Game.PodClock.FirstGlobal + i]), written, note, number);
     }
 
     // ---- backups ----------------------------------------------------------------------------------------------------

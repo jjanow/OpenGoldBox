@@ -14,11 +14,11 @@ public sealed partial class EffectHandlers
     /// oracle-confirmed): its targets become the spells' list (DS:AD3A / AD3B), its square the aim (DS:AE5B / AE5C) and
     /// DS:A7DC its multi-target flag.
     /// </summary>
-    private bool PodFightPick(Fight f, FightSpells s, int spell)
+    internal bool PodFightPick(Fight f, FightSpells s, int spell)
     {
         if (PodSpellPickSeam is { } seam)
             return seam(s, spell);
-        var aim = new PodAim(f, s.Table);
+        var aim = new PodAim(f, s.Table) { RangeSeam = s.Range }; // PoD tpov_00bb:0d5b (FightSpells.PodRange)
         bool found = aim.Pick(spell, ai: true);
         s.Targets.Clear();
         s.Targets.AddRange(aim.Targets);

@@ -149,4 +149,20 @@ public class PodMenuHelpersTests
         Assert.True(cases.Count >= 100, $"only {cases.Count}");
         Assert.True(fails.Count == 0, $"{fails.Count} differ:\n" + string.Join("\n", fails.Take(6)));
     }
+
+    /// <summary>s186 lane R2: HMENU tpov_0040:0fe1 joins '~' + choice + ' ' and puts the line through tpov_0055:0e45: each
+    /// script choice one word, its first letter the hotkey; the menu widget then shows every word (before: "HEAL T").</summary>
+    [Fact]
+    public void Hmenu_choices_become_one_word_each()
+    {
+        string[] choices = ["HEAL", "TRAIN", "STORAGE", "REST", "MOVE ON"];
+        var words = GoldBox.Data.Pod.PodGameHost.HmenuWords(choices);
+        Assert.Equal(["Heal", "Train", "Storage", "Rest", "Move on"], words);
+        var state = GoldBox.Core.Game.PodMenuState.StartUp();
+        state.ShowFirst((byte)(words.Count - 1));
+        var menu = new GoldBox.Core.Game.PodMenu(state, "", string.Join(' ', words), false);
+        Assert.Equal(words.Count, menu.Count);
+        Assert.Equal("Heal Train Storage Rest Move on".Length,
+            menu.Draws.Count(d => d.Kind == "glyph"));
+    }
 }

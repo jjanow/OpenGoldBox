@@ -8,8 +8,8 @@ namespace GoldBox.Data.Pod;
 /// 4) on the current member (s176 lane W3): the gate PoD <c>tpov_00aa:3594</c>, the experience test
 /// (<see cref="PodModify.Allowed"/>, else the name and <c>PartyMsg.CantModify</c>), the character page through
 /// <see cref="IPodPlayer.Page"/> with the field lit (PoD <c>tpov_0075:2526</c>, <see cref="PodModifyField"/>: an
-/// ability through PoD <c>tpov_00aa:0ae5</c>, the name in colour 13 with the cursor's character in 15; the hit points'
-/// lit form PoD <c>tpov_00ec:0baa</c> is drawn unlit [?]), the menu PoD <c>tpov_0108:1009</c> through
+/// ability through PoD <c>tpov_00aa:0ae5</c>, the name in colour 13 with the cursor's character in 15; the hit points
+/// PoD <c>tpov_00ec:0baa</c>(record, 0x1F, 3, lit): byte +0x1FC at (0x1F, 3) in colour 13 when lit, read s186 lane R2), the menu PoD <c>tpov_0108:1009</c> through
 /// <see cref="IPodPlayer.KeyMenu"/> (its words DS:2DF2, Up / Down / Home / Escape handed back) and on the name the raw
 /// keys (<see cref="IPodPlayer.ReadKey"/>). After each step the stat pass PoD <c>tpov_00ec:0ebf</c>; Keep runs the spell
 /// slots PoD <c>tpov_0102:0000</c> (<see cref="PodLevelStats.Recalc"/>).
@@ -81,6 +81,8 @@ public sealed partial class PodStartMenuHost
                     else if (x.Kind == "text")
                         d.Add(new(x.Args[0], x.Args[1], x.Args[2], x.Text));
                 }
+            else if (_lit == PodModify.HpField)
+                d.Add(new(0x1F, 3, 13, c.Record[0x1FC].ToString(System.Globalization.CultureInfo.InvariantCulture))); // tpov_00ec:0baa lit: colour 13
             h.P.Page(d);
         }
 

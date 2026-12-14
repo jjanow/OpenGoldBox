@@ -412,4 +412,71 @@ public sealed class PodSpellRoutineTests
             pod.Handler((byte)id, c, new byte[9], false);
         Assert.DoesNotContain(pod.Diagnostics, d => d.StartsWith("no PoD handler"));
     }
+
+    /// <summary>A spell unit on <paramref name="all"/> outside a fight as the routine test builds it (no fight, no host).</summary>
+    private static (FightSpells Spells, List<string> Log) Rig(List<EclCharacter> all)
+    {
+        var rng = new TurboPascalRandom(12345);
+        var memory = new EclMemory(profile: EclProfiles.Pod110);
+        var fx = new EffectHandlers(rng.Next) { Cotab = true, PodRolls = true, CurrentCharacter = () => all[0] };
+        fx.List = () => all;
+        var spells = new FightSpells(Table.Value, fx, rng.Next) { Pod = true, Cotab = true, PodMemory = memory };
+        fx.Trigger(0, all[0], spells.PodState);
+        var pod = fx.UsePodEngine();
+        pod.Mode = 0;
+        pod.SpellTable = SpellTableBytes.Value;
+        var log = new List<string>();
+        spells.PodRecalc = (flag, c) => log.Add($"recalc {all.IndexOf(c)} {flag}");
+        spells.Event += (c, sp, e) => log.Add($"event {all.IndexOf(c)} {e}");
+        return (spells, log);
+    }
+
+    private static EclCharacter Blank()
+    {
+        var b = new byte[Rec];
+        b[0x1EE] = 1;
+        b[0xB2] = 20;
+        b[0x1FC] = 10;
+        return new EclCharacter(b, Rec, CreatureLayout.Pod);
+    }
+
+    /// <summary>PoD tpov_00bb:2f08 (39 Cure Disease, s186 read): the cure tpov_00bb:2c67 on the first target, 0x2B
+    /// taking 0x2C and 0x1F with it and the recalculation tpov_00e2:186e(target, 0), then the routine's own line
+    /// (Curse's tpov_00c2:30dc, run before, had no recalculation and no closing line).</summary>
+    [OracleFact]
+    public void Cure_disease_is_PoDs_tpov_00bb_2f08()
+    {
+        var t = Blank();
+        foreach (byte id in new byte[] { 0x2B, 0x2C, 0x1F, 0x05 })
+            EffectHandlers.AddEffect(t, id, 60, 0, false);
+        var all = new List<EclCharacter> { Blank(), t };
+        var (spells, log) = Rig(all);
+        spells.Targets.Add(t);
+        spells.Routine(39, all[0]);
+        Assert.Null(EffectHandlers.FindEffect(t, 0x2B));
+        Assert.Null(EffectHandlers.FindEffect(t, 0x2C));
+        Assert.Null(EffectHandlers.FindEffect(t, 0x1F));
+        Assert.NotNull(EffectHandlers.FindEffect(t, 0x05));
+        Assert.Equal(["event 1 Other", "recalc 1 0", "event 1 Other"], log);
+    }
+
+    /// <summary>PoD tpov_00bb:2581 (26 Slow Poison, s186 read): a poisoned (0x37) dead target at 0 hit points is
+    /// brought back in play (status 0, in play 1, 1 hit point) and gets effect 0x0F; no handler 0x4E (Curse's).</summary>
+    [OracleFact]
+    public void Slow_poison_is_PoDs_tpov_00bb_2581()
+    {
+        var t = Blank();
+        t[0x1ED] = 2;
+        t[0x1EE] = 0;
+        t[0x1FC] = 0;
+        EffectHandlers.AddEffect(t, 0x37, 60, 0, false);
+        var all = new List<EclCharacter> { Blank(), t };
+        var (spells, _) = Rig(all);
+        spells.Targets.Add(t);
+        spells.Routine(26, all[0]);
+        Assert.Equal(0, t[0x1ED]);
+        Assert.Equal(1, t[0x1EE]);
+        Assert.Equal(1, t[0x1FC]);
+        Assert.NotNull(EffectHandlers.FindEffect(t, 0x0F));
+    }
 }

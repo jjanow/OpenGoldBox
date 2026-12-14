@@ -33,12 +33,17 @@ public static partial class PodHostScreens
         return w.Length == fallback.Length ? w : fallback;
     }
 
-    private static bool YesNo(PodGame g, string question)
+    /// <summary>The question in the text window, then PoD's yes / no <c>tpov_0108:2254</c> (<see cref="YesNo(IPodPlayer, string?, byte, IReadOnlyList{string})"/>)
+    /// with the caller's lit word (0 Yes DS:5362, 1 No DS:5363); true for Yes.</summary>
+    private static bool YesNo(PodGame g, string question, byte lit)
     {
         g.Player.Print(question, true);
-        var words = Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return g.Player.Menu(null, words, false) == 0;
+        return YesNo(g.Player, null, lit, YesNoWords(g));
     }
+
+    /// <summary>The yes / no line's words (DS:2B64 "Yes No").</summary>
+    internal static string[] YesNoWords(PodGame g) =>
+        Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
     private static int Dice(PodGame g, int sides, int count)
     {
@@ -80,7 +85,7 @@ public static partial class PodHostScreens
             RemoveCurseRoutine = c => TempleRoutine(g, c, RemoveCurseSpell),
             Recalc = (c, k) => g.Recalc?.Abilities(c, (byte)k),
             RemoveEffect = (c, id, locked) => TempleRemoveEffect(g, c, id, locked),
-            Ask = (c, t) => YesNo(g, c.Name + " " + TempleText(t)),
+            Ask = (c, t) => YesNo(g, c.Name + " " + TempleText(t), 1), // tpov_004c:0000: DS:5363, No lit
             Say = (c, t) =>
             {
                 p.Print(c.Name + " " + TempleText(t), true);
@@ -141,27 +146,37 @@ public static partial class PodHostScreens
     /// <summary>
     /// The Items page (PoD <c>tpov_00aa:1067</c>, <see cref="PodViewLoops.ItemsPage"/>, ported whole) of
     /// <paramref name="who"/> in the game's mode (the shop is mode 1); <paramref name="done"/> is View's flag (a Use in a
-    /// fight sets it). The list window is the player's vertical menu of the items (Exit leaves), then the page's words
-    /// (<see cref="PodTownScreens.ItemsEntries"/>; Exit leaves). The entries: Ready and Use (<c>PodHostScreens.Items.cs</c>),
+    /// fight sets it). The heading (the outer frame, the name line, the title, "Ready Item") is the player's page; the
+    /// list is PoD's widget <c>tpov_0108:1d45</c> in (1, 5)..(38, 22) with the entries' words
+    /// (<see cref="PodTownScreens.ItemsEntries"/>) and Exit on the menu row (<see cref="IPodPlayer.ListKeys"/>, s186:
+    /// before, a list then a second menu of the words). The entries: Ready and Use (<c>PodHostScreens.Items.cs</c>),
     /// Trade (<see cref="PodViewScreens.TradeItem"/>), Deposit into the vault's list and Drop (the box and "Lose it?"),
     /// Halve (<see cref="PodItems.Halve"/>), Join (<see cref="PodItems.Join"/>), Sell (<see cref="PodItems.Sell"/>, the
     /// question default Yes) and Id (<see cref="PodItems.Identify"/>, 20 platinum); the let-go test before Trade, Deposit,
-    /// Drop and Sell (<see cref="PodItems.CanLetGo"/> with its lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C). Outside a
-    /// fight the combat record's flag is clear.
+    /// Drop and Sell (<see cref="PodItems.CanLetGo"/> with its lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C).
+    /// <paramref name="fightFlag"/>: in a fight, the creature's combat record byte 2 (item use allowed).
     /// </summary>
-    public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program, ref bool done)
+    public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program, ref bool done, bool fightFlag = false)
     {
         var m = g.Memory;
         bool redrawAll = false;
-        PodViewLoops.ItemsPage(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], fightFlag: false, escapeLeaves: true,
+        PodViewLoops.ItemsPage(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], fightFlag, escapeLeaves: true,
             ref done, ref redrawAll, g.Vm.PodTreasureItems, ItemsTexts(program), new ItemsCalls(g, who, program));
     }
 
-    /// <summary>The Items page without View's flag (the shop's View).</summary>
+    /// <summary>The Items page without View's flag (the shop's View, the vault's Items); its heading taken down after it
+    /// (View draws its own page again).</summary>
     public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program = null)
     {
         bool done = false;
-        ItemsPage(g, who, program, ref done);
+        try
+        {
+            ItemsPage(g, who, program, ref done);
+        }
+        finally
+        {
+            g.Player.Page([]);
+        }
     }
 
     /// <summary>The let-go test's lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C.</summary>
@@ -185,32 +200,49 @@ public static partial class PodHostScreens
         private IReadOnlyList<int> entries = [];
         private readonly PodItemsTexts t = ItemsTexts(program);
 
+        private readonly List<PodCharacterPage.Draw> heading = [];
+
         public byte Lit { get; set; }
         public void Entries(IReadOnlyList<int> e) => entries = e;
-        public string Name(byte[] item, bool column) => ItemName(item);
-        public void Cls() { }
-        public void NameLine(EclCharacter member) { }
-        public void Text(string text, byte x, byte y, byte colour) { }
+        public string Name(byte[] item, bool column) => column && ItemNameColumn is { } withColumn ? withColumn(item) : ItemName(item);
 
+        // the heading (s186): root 0142:01EF ((1, 1)..(38, 16) cleared, the outer frame), the name line tpov_00ec:1c22(1, 1,
+        // 1), the title and "Ready Item"; the page shows it with the list's window (1, 5)..(38, 22) over it
+        public void Cls()
+        {
+            if (g.Memory.GameMode == 5)
+                FightPage?.Invoke(true); // over the fight's screen again after an item's cast (FightRedraw)
+            heading.Clear();
+            heading.Add(PodCharacterPage.Draw.OuterFrame);
+            P.Page(heading);
+        }
+
+        public void NameLine(EclCharacter member)
+        {
+            heading.Add(new(1, 1, NameColour(g, member), member.Name));
+            P.Page(heading);
+        }
+
+        public void Text(string text, byte x, byte y, byte colour)
+        {
+            heading.Add(new(x, y, colour, text));
+            P.Page(heading);
+        }
+
+        /// <summary>PoD <c>tpov_00aa:1320</c>: the list <c>tpov_0108:1d45</c>(DS:278C "", DS:2DA1, 1, 5, 38, 22, the items, 1,
+        /// 8, var redraw, var top, var picked) with the entries' word table and its own lit word (DS:AAE5).</summary>
         public (byte Key, int? Row) List(IReadOnlyList<string> rows, ref bool redraw, ref ushort top)
         {
             redraw = false;
-            int i = P.Menu(t.Title, [.. rows, PodHostScreens.Text(g, "Pick.Exit", "Exit").Trim()], true);
-            if (i < 0 || i >= rows.Count)
-                return (9, null);
-            var words = t.Words.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            var offered = entries.Select(k => k < words.Length ? words[k] : k.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
-            int j = P.Menu(null, [.. offered, PodHostScreens.Text(g, "Pick.Exit", "Exit").Trim()], false);
-            return j >= 0 && j < entries.Count ? ((byte)entries[j], i) : ((byte)9, null);
+            P.SetMenuLit(Lit);
+            var r = P.ListKeys(null, rows, new PodListWindowSpec(t.Words, 1, 5, 0x26, 0x16, false, entries, 8));
+            Lit = P.LastMenuLit() ?? Lit;
+            return r;
         }
 
         public void Ready(byte[] item) => ReadyEntry(g, who, item, program); // PodHostScreens.Items.cs (lane W3)
 
-        public void Message(string text)
-        {
-            P.Print(text, true);
-            P.WaitKey();
-        }
+        public void Message(string text) => MessageRow(g, text); // tpov_00ec:1aac over the Items page
 
         public bool IsScroll(byte[] item) => PodScroll.IsScroll(item);
         public void Use(byte[] item, ref bool done) => done = UseEntry(g, who, item, done, program);
@@ -234,11 +266,11 @@ public static partial class PodHostScreens
         public void Box(string text) => P.Print(text, true);
         public void Wait() => P.WaitKey();
         // the question after the box's line (the box stays: not cleared first)
+        // tpov_00aa:1018 / :15be: tpov_0108:2254(prompt, DS:5363), No lit
         public bool YesNo(string prompt)
         {
             P.Print(prompt, false);
-            var words = PodHostScreens.Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return P.Menu(null, words, false) == 0;
+            return PodHostScreens.YesNo(P, null, 1, YesNoWords(g));
         }
         public void Remove(EclCharacter member, byte[] item) => member.Items.Remove(item);
         public void ClearBox() => P.ClearText();
@@ -254,7 +286,7 @@ public static partial class PodHostScreens
         public void Sell(byte[] item)
         {
             ushort price = PodItems.SellPrice(item);
-            if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IllGiveYou", "I'll give you ") + price + " " + PodHostScreens.Text(g, "PartyMsg.Coin0", "Platinum")))
+            if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IllGiveYou", "I'll give you ") + price + " " + PodHostScreens.Text(g, "PartyMsg.Coin0", "Platinum"), 0)) // tpov_00aa:23eb: DS:5362, Yes lit
                 return;
             if (PodItems.Sell(who, g.Vm.PodTreasureMoney, item, PodShop.Allowance(who)))
             {
@@ -265,7 +297,7 @@ public static partial class PodHostScreens
 
         public void Id(byte[] item, ref bool redraw)
         {
-            if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IdentifyDeal", "Is It a Deal? ")))
+            if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IdentifyDeal", "Is It a Deal? "), 0)) // tpov_00aa:25d5: DS:5362, Yes lit
                 return;
             if (PodItems.Identify(who, g.Vm.PodTreasureMoney, item) == PodItems.IdResult.NotEnoughMoney)
                 P.Refused(PodHostScreens.Text(g, "Msg.IdentifyNoMoney", "Not Enough Money"));

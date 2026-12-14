@@ -23,16 +23,33 @@ public static class PodClientWiring
     /// <summary>The Client's palette (the full-screen pictures load their DAC into it).</summary>
     public static ScreenPalette? Palette { get; private set; }
 
+    /// <summary>Silver Blades' roster in the Client (<c>NAME.WHO</c> / <c>.STF</c> / <c>.SFX</c>, the folder SotSB's
+    /// characters are saved to: <c>saves/sotsb/characters</c>): Add > Secret's folder DS:92D4 (s186).</summary>
+    public static string SotsbRosterFolder(string savesRoot) =>
+        Path.Combine(ClientGame.SavesFolder(ClientGameKind.Sotsb, savesRoot), "characters");
+
     public static void Attach(PodClient client, ScreenPalette? palette, string? savesRoot = null, char slot = 'A',
         Audio.ClientAudio? audio = null, string? gameDir = null)
     {
         Palette = palette;
         Sound = new PodClientSound(audio, client.ModuleDirectory).Unit();
         PodHostScreens.AttachSound(client.Hooks, Sound);
+        // PoD tpov_006e:2989 (the start menu's and the camp's Save): the slot menu A..J (PodSaveMenus), then the writer;
+        // a failed write shows DS:2059 "can't save.  disk is full." (the room test's message) and writes nothing
         Action<PodGame>? save = savesRoot is null ? null : g =>
         {
-            var path = PodClient.WriteSave(g, slot, savesRoot);
-            Console.Error.WriteLine($"PoD save {slot}: {path}");
+            if (PodSaveMenus.SaveSlot(g) is not { } letter)
+                return;
+            try
+            {
+                var path = PodClient.WriteSave(g, letter, savesRoot);
+                Console.Error.WriteLine($"PoD save {letter}: {path}");
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+            {
+                g.Player.Print(g.Content.ModuleTexts()?.GetValueOrDefault("PodSave.DiskFull") ?? "can't save.  disk is full.", true);
+                g.Player.WaitKey();
+            }
         };
         PodHostScreens.Attach(client.Hooks, save);
         // SHOP's stock tables live in GAME.EXE (not in the module yet): known when the game folder is PoD's.
@@ -46,18 +63,20 @@ public static class PodClientWiring
                 File.WriteAllBytes(VaultPath(savesRoot, name), bytes);
             });
         PodHostScreens.AttachTown(client.Hooks, program, vault);
-        // The start menu and the end game (lane W2): the roster (.pc) beside the saves, the Client's slot for Load / Save,
-        // slot Z (engine save "z") for PROGRAM 1's restart. SotSB's characters (Add > Secret) are not looked for [?].
+        // The start menu and the end game (lane W2): the roster (.pc) beside the saves, the slot menus for Load / Save,
+        // slot Z (engine save "z") for PROGRAM 1's restart; Add > Secret reads SotSB's roster folder.
         if (savesRoot is not null)
         {
             var podSaves = ClientGame.SavesFolder(ClientGameKind.Pod, savesRoot);
-            var files = new PodStartFiles(new PodRosterFolder(podSaves, null),
+            var files = new PodStartFiles(new PodRosterFolder(podSaves, SotsbRosterFolder(savesRoot)),
+                // PoD tpov_006e:203e: "load from where?" (Pools: the Client's saves of PoD; Secret: Silver Blades'
+                // saves, not looked for [?], so it lists none and the load ends), the slots that have a save, the reader
                 Load: g =>
                 {
-                    if (client.SavePath(slot.ToString(), savesRoot) is { } path)
+                    if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
+                            && client.SavePath(letter.ToString(), savesRoot) is not null) is { } pick
+                        && client.SavePath(pick.Letter.ToString(), savesRoot) is { } path)
                         g.LoadSave(path);
-                    else
-                        g.Player.Refused("NO SAVE " + slot);
                 },
                 Save: save);
             client.Flow ??= g => new PodGameFlow(g, files, program)

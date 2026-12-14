@@ -130,6 +130,11 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     internal Func<Fight, EclCharacter, int, bool>? TargetPick { get; set; }
 
+    /// <summary>PoD: the player's target pick <c>tpov_00a1:1f46</c>(ai 0) as <see cref="FightMenu.AimSpell"/> ran it
+    /// (<see cref="PodAim.Pick"/>), taken whole by the next <see cref="Pick"/> for that caster and spell (any next pick
+    /// drops it; the menu drops it after its cast); null otherwise.</summary>
+    internal (EclCharacter Caster, int Spell, bool Found, List<EclCharacter?> Targets, (int X, int Y) Square, byte MultiTarget)? PodPlayerPick { get; set; }
+
     /// <summary>[Test seam] Replaces the spell routine <see cref="CastNow"/> runs, as the cast oracles trap it.</summary>
     internal Action<int>? RoutineHook { get; set; }
 
@@ -510,6 +515,18 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     public bool Pick(Fight fight, EclCharacter caster, int spell, IReadOnlyList<EclCharacter> aimed, (int X, int Y)? square)
     {
+        var handed = PodPlayerPick;
+        PodPlayerPick = null;
+        if (handed is { } pp && ReferenceEquals(pp.Caster, caster) && pp.Spell == spell)
+        {
+            // PoD: the spell unit's pick DS:AB3E entry 0 is tpov_00a1:1f46 itself; the player's run of it
+            // (FightMenu.PodAimSpell) is handed over whole: its list, square and DS:A7DC
+            Targets.Clear();
+            Targets.AddRange(pp.Targets);
+            Aim = pp.Square;
+            Effects.Cells.MultiTarget = pp.MultiTarget;
+            return pp.Found;
+        }
         // DS:6DB9/6DBA: the caster's square (0x148E2), then the square of the last aim made (0x14874).
         Targets.Clear();
         Effects.Cells.MultiTarget = 0;

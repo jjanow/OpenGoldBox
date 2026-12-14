@@ -1,0 +1,118 @@
+{
+ "tpov_00a1:24cd": [
+  "W",
+  "PodCast.Cast (pod_player_aim_oracle, 700 cases), decompile read s186 lane B (matches step for step): the AI's live path PodKitAiCalls.CastAi (flag 1, Fight.PodOrder / PodSlot, the AI's pick); the player's live path is FightMenu.Cast (FightSpells.CombatCastStep + Fight.Postpone -> PostponeSotsb, the same steps; lane S2's reading); PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_00bb:121c": [
+  "P",
+  "in a fight FightSpells.CastNow (PoR/Curse structure with PoD branches): now on the AI's live path too (FightSpells.PodCastNowAi with the pick tpov_00a1:1f46, ai 1; CastBegun and CastAi), PodAiCastLiveTests (gate save dragons, the fight hook); the in-fight branch still never program-run"
+ ],
+ "tpov_00e2:149c": [
+  "W",
+  "lane S3's surrender (FightMoves.PutOutOfPlay, status 4) with its line (AiMessage.Surrenders, s186 lane B; the disassembly :14a2-:1566 read: the line only in play, first); FightMoves.FleePod's status 3; PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_00aa:1845": [
+  "W",
+  "PodReady.Ready (pod_ready_oracle, PodReadyProgramTests) on three live paths: the Items page (PodHostScreens.Items), the AI's readying PodKitAiCalls.Toggle and the handlers' host PodHost.ReadyItem (the hammer), both through PodReady.ReadyInFight (the item handler on the fight's handler unit); PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_00ec:33e6": [
+  "W",
+  "FightMenu.Bandage (menu Bandage, and the AI's call (1) at a party-side creature's move: PodKitAiCalls.PartyHolds with AiMessage.Bandaged); PodEndOfRoundProgramTests / PodAiProgramTests"
+ ],
+ "tpov_00a1:3d7e": [
+  "N",
+  "the program's debugging switch (ParamStr(3) against CS:3D65; decompile read s186 lane B): PodAimRules.AltX / FightMenu.GodsIntervene, reached from the menu and the AI's key 0x2D (PodKitAiCalls.Gods) only when the Client enables Alt-X (MonsterAi.AltX), as the other games' debug keys"
+ ],
+ "tpov_00ec:186d": [
+  "W",
+  "FightSpells.RemoveSpell(keep: true): the cast's slot pending (bit 7); also the handlers' ForgetSpell (PodHost, s186 lane B, had only reported); CampCareTests"
+ ],
+ "tpov_0135:0ca2": [
+  "W",
+  "CombatMap.SlotPosition by the creature's slot (PodAim.Square, PodAiCalls.Square, and the handlers' host PodHost.MapX, s186 lane B: had answered 0); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_0135:0cca": [
+  "W",
+  "CombatMap.SlotPosition by the creature's slot (PodAim.Square, PodAiCalls.Square, PodHost.MapY, s186 lane B: had answered 0); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_0135:0cf2": [
+  "W",
+  "the slot's size byte (slot 0: the slot count): PodAim, CombatMap.DistancePod and PodHost.MapIcon (s186 lane B: had answered 0); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:1f46": [
+  "W",
+  "PodAim.Pick (EffectHandlers.PodFightPick): the spell routines' pick, the AI's cast (FightSpells.PodCastNowAi) and the handlers' DS:AB3E calls (PodHost.Pick, the gazes 0x3A / 0x46 / 0x72; s186 lane B: had reported no host); PodCombatAiProgramTests (pod_combat_ai_oracle); PodSpellFightTests; PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_0062:04e4": [
+  "W",
+  "PodAi.CastChoice; PodAiProgramTests (pod_ai_oracle) kind cast; its call tpov_00a1:24cd now live (PodKitAiCalls.CastAi; before s186 lane B it answered 0 and no PoD monster cast); PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_0062:000f": [
+  "W",
+  "PodAi.Turn; PodAiProgramTests (pod_ai_oracle) kind turn; the begun cast tpov_00bb:121c (PodKitAiCalls.CastBegun) and the panic / forced lines (AiMessage) wired s186 lane B; PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_0062:14e5": [
+  "W",
+  "PodAi.Moves readying; PodAiProgramTests (pod_ai_oracle) kind ready; its tpov_00aa:1845 calls now ready the items (PodKitAiCalls.Toggle, s186 lane B: monsters never changed weapons before), the panel through MonsterAi.PanelRedrawn"
+ ],
+ "tpov_0062:11e7": [
+  "W",
+  "PodAi.CheckMorale; PodAiProgramTests (pod_ai_oracle) kind morale; its surrender tpov_00e2:149c now live (PodKitAiCalls.Surrender, s186 lane B: had been a no-op)"
+ ],
+ "tpov_0062:10d1": [
+  "W",
+  "PodAi.Keys (host key via FightKit.AiKey); PodAiProgramTests (pod_ai_oracle) kind keys; PodFightViewTests; quick magic's lines and Alt-X wired to MonsterAi.Message / AltX (s186 lane B)"
+ ],
+ "tpov_0062:0c1a": [
+  "W",
+  "PodAi.Moves move/attack; PodAiProgramTests (pod_ai_oracle) kind attack; its tpov_00ec:33e6(1) now bandages (PodKitAiCalls.PartyHolds, s186 lane B: had answered false)"
+ ],
+ "tpov_00ec:3280": [
+  "W",
+  "PodCombatRows.HasRangedWeapon; PodCombatRowsProgramTests (pod_combat_rows_oracle); the AI's call (PodKitAiCalls.Ranged) on it since s186 lane B (had run PoR's FightRules.HasRangedWeapon)"
+ ],
+ "tpov_00ec:32c3": [
+  "W",
+  "PodCombatRows.HasThrowableWeapon; PodCombatRowsProgramTests (pod_combat_rows_oracle); the AI's call (PodKitAiCalls.Thrown) since s186 lane B"
+ ],
+ "tpov_00ec:330e": [
+  "W",
+  "PodCombatRows.FindAmmo; PodCombatRowsProgramTests (pod_combat_rows_oracle); the handler unit's call (lane S2) and the AI's (PodKitAiCalls.FindAmmo, s186 lane B: had run PoR's FightRules.FindRangedAmmo with PoR's arrow / bolt types)"
+ ],
+ "tpov_00ec:0e7a": [
+  "W",
+  "PodCombatRows.IsHelpless (0x1F, 0x33, 0x34, 0x35); PodCombatRowsProgramTests; the AI's call (PodKitAiCalls.Helpless) since s186 lane B"
+ ],
+ "tpov_00ec:2c22": [
+  "W",
+  "CombatMap.DistancePod; the handler unit's (PodHost) and the AI's call (PodKitAiCalls.Distance, s186 lane B: had run PoR's CombatMap.Distance list builder); PodCombatRowsProgramTests / PodCombatAiProgramTests"
+ ],
+ "tpov_00ec:36c5": [
+  "W",
+  "CombatMap.DirectionTowardPod (SotSB's strict diagonals); PodCombatRowsProgramTests (pod_combat_rows_oracle), PodAttackProgramTests; the AI's call (PodKitAiCalls.DirectionToward, s186 lane B: had run PoR's cone test)"
+ ],
+ "tpov_0130:08d7": [
+  "W",
+  "CombatMap.PodAreaSearch (PodCombatMapProgramTests); the handlers' call (PodHost.DrawIcon, misnamed: s186 lane B read tpov_007c:1c42's call (x, y, 0xFF, 0xFF, size)): the search, DS:A6E8 = entry 2's slot, the combatant through DS:A583 (handlers 0x4D / 0x6B: had drawn nothing and taken no creature); PodAiCastLiveTests (gate save dragons, the fight hook)"
+ ],
+ "tpov_00a1:182a": [
+  "W",
+  "Fight.NoteAttackPod inside Fight.Attack (Fight.SotsbAttack: Pod branch); pod_attack_oracle mode note; the AI's BeforeAttack stays empty because its Attack (Fight.Attack) makes the note first, once, as the program's :182a then :18b9"
+ ],
+ "tpov_0135:0805": [
+  "W",
+  "PodCombatView.IconInView (pod_combat_map_oracle); the AI's Seen stays true: PodAi.StepSeen is written but read by nothing in play (the step's drawing is the Client's; display)"
+ ],
+ "tpov_00ec:0c95": [
+  "P",
+  "only seams: the AI's readying panel now goes to MonsterAi.PanelRedrawn (PodKitAiCalls.Panel, s186 lane B) and the Client draws its own panel; PodHost.Panel empty; the routine's body not ported; display only (G8)"
+ ],
+ "tpov_00ec:1b08": [
+  "P",
+  "the AI's lines (panic, forced, surrender, bandaged) go to MonsterAi.Message (s186 lane B) and the Client words them from its CombatText; the handler unit's PodHost.Message / EffectMessage / HealedMessage still dropped (PoD's text keys not mapped to the Client's catalogue); display only (G8)"
+ ],
+ "tpov_00ec:1bef": [
+  "P",
+  "the AI's clear: the Client's MonsterAi.Starting at the turn's start (MonsterAi.ActPod); PodHost.ClearMessages empty; display only (G8)"
+ ]
+}

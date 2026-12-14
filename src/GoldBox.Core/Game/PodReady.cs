@@ -112,6 +112,30 @@ public static class PodReady
     }
 
     /// <summary>
+    /// PoD <c>tpov_00aa:1845</c>(item) in a fight (DS:880C = 5) on <paramref name="c"/>: <see cref="Ready"/> on the
+    /// equipment slots of the last stat pass (<see cref="PodRecalc.Equipment"/>, the ITEMS table on lane R's data segment),
+    /// the item handler <see cref="Handler"/> running the item's effect through the fight's handler unit (DS:AE80 := 1,
+    /// PoD <c>tpov_00e2:00bd</c>). The AI's readying (PoD <c>tpov_0062:14e5</c>) and the handlers' host (the summoned
+    /// hammer) call it; the caller shows the refusal.
+    /// </summary>
+    public static Result ReadyInFight(EclCharacter c, byte[] item, PodRecalc recalc, EffectHandlers fx) =>
+        Ready(c, item, recalc.Equipment(c.Record), (t, b) => recalc.D(PodRecalc.ItemTable + t * 16 + b), FightMode,
+            (readied, it) => Handler(c, readied, it, recalc.D, new FightHandlerCalls(fx, recalc, c)));
+
+    /// <summary>The item handler's calls in a fight: the effect through the fight's handler unit, lane R's Strength pass
+    /// and effect removal.</summary>
+    private sealed class FightHandlerCalls(EffectHandlers fx, PodRecalc recalc, EclCharacter who) : IPodItemHandlerCalls
+    {
+        public void ItemEffect(byte[] record, byte[] item, bool removed)
+        {
+            fx.ItemFlag = 1; // DS:AE80
+            fx.PodRun(item[0x3D], who, item, removed); // PoD tpov_00e2:00bd
+        }
+        public void Strength(EclCharacter c) => recalc.Abilities(c, 0); // PoD tpov_00e2:186e(0)
+        public void RemoveEffect(EclCharacter c, byte id) => recalc.RemoveEffect(c, id);
+    }
+
+    /// <summary>
     /// PoD <c>tpov_00aa:1675</c>(readied, item) on <paramref name="c"/> (DS:9CEE), by the item's kind +0x3E AND 0x7F:
     /// <list type="bullet">
     /// <item>0: DS:AE80 := 1 and the item's effect <c>tpov_00e2:00bd</c> (removed = not readied).</item>

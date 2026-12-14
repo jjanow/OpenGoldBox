@@ -272,7 +272,8 @@ public sealed class CombatScreen
                     Answer(CombatChooser.AnswerStepNorth - menuArea);
                     return null;
                 }
-                if (_view.Mode == CombatMode.Aim && SquareAt(click.X, click.Y) is { } at && _view.Fight?.Map?.At(at.X, at.Y) is not null)
+                // PoD: a click on a square with no creature is read too (the chooser walks the Manual cursor there)
+                if (_view.Mode == CombatMode.Aim && SquareAt(click.X, click.Y) is { } at && (Pod || _view.Fight?.Map?.At(at.X, at.Y) is not null))
                     Answer(new AimPick(at.X, at.Y));
                 return null;
             default:

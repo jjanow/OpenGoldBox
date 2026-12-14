@@ -64,6 +64,12 @@ public sealed class PodRecalc
     /// <summary>A byte of the data segment (16-bit offsets wrap as the program's do).</summary>
     public byte D(int offset) => _ds[offset & 0xFFFF];
 
+    /// <summary>A copy of the data segment (the level drain's tables and <see cref="PodModify.MaxHp"/> read it).</summary>
+    public byte[] Segment() => (byte[])_ds.Clone();
+    /// <summary>A copy of <paramref name="count"/> bytes of the data segment from <paramref name="offset"/> (the tables
+    /// PoD's effect handlers read: the experience DS:71AE, the class bits DS:6DB9, the items DS:94D6).</summary>
+    public byte[] Bytes(int offset, int count) => _ds.AsSpan(offset, Math.Min(count, _ds.Length - offset)).ToArray();
+
     /// <summary>PoD's training tables (<see cref="PodTraining"/>: the experience PoD <c>tpov_0102:12d1</c>) on this
     /// data segment.</summary>
     public PodTraining Training() => new(_ds);

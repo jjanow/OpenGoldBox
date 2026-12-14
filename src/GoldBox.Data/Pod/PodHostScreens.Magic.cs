@@ -10,13 +10,9 @@ public static partial class PodHostScreens
     /// hotkey, so all-capital words fell apart into single letters ("CAST ME", s185 lane H).</summary>
     public static readonly string[] MagicWords = ["Cast", "Memorize", "Scribe", "Display", "Rest", "Exit"];
 
-    /// <summary>The Order menu's words (<see cref="PodCampOrder"/>: 0 / 1 toggle moving, 2 Exit). Not the program's words
-    /// [?] (DS has "Select Place Exit"; which menu uses it is not read); in mixed case, as PoD's menu widget takes each
-    /// capital as a hotkey (s185 lane H: in capitals they fell apart into letters).</summary>
-    public static readonly string[] OrderWords = ["Select", "Move", "Exit"];
-
-    /// <summary>Order's menu while moving (Up / Down as the extended keys 0x48 / 0x50); words not read [?].</summary>
-    public static readonly string[] OrderMoveWords = ["Up", "Down", "Done"];
+    /// <summary>The Order menu's words DS:2EE8 (<see cref="PodCampOrder"/>: Select, Place, Exit; read s186), the fallback
+    /// without the program's texts.</summary>
+    public static readonly string[] OrderWords = ["Select", "Place", "Exit"];
 
     /// <summary>GAME.OVR offset of <c>tpov_006b</c> (the camp's Magic menu).</summary>
     public const int Unit006b = 0xDCC8;
@@ -47,20 +43,39 @@ public static partial class PodHostScreens
         return spells.Run(offered => MemberPick(p, words, offered));
     }
 
-    /// <summary>Alter's Order (PoD <c>tpov_006b:1445</c>, lane G2's <see cref="PodCampOrder"/>): plain words 0 / 1 toggle
-    /// moving; while moving the menu offers Up / Down as the extended keys 0x48 / 0x50.</summary>
+    /// <summary>
+    /// Alter's Order (PoD <c>tpov_006b:1445</c>, <see cref="PodCampOrder"/>, read s186): each pass the word table
+    /// DS:AB0E emptied, slot 0 := word 1 (Place) while moving else word 0 (Select), slot 1 := word 2 (Exit), the lit
+    /// entry DS:AAE5 kept from the last pass (1 at first), then the menu <c>tpov_0108:1009</c>(DS:29CA "party order",
+    /// DS:2EE8 Select Place Exit, 1, 1). Select / Place toggles moving: on, the member message <c>tpov_00ec:1b08</c>
+    /// (member, DS:20FD, 10, 0: the window cleared, the name at row 0x12, the text at row 0x13 in colour 10, no wait);
+    /// off, the clear <c>tpov_00ec:1bef</c>. Up / Down (the Client's member keys too) move the current member while
+    /// moving, else go to the member keys <c>tpov_00aa:2f7b</c> (the portrait <c>tpov_00ec:0987</c> off and on around
+    /// them); the party list is drawn again after a move.
+    /// </summary>
     public static void Order(PodGame g)
     {
         if (g.Memory.Party is not { } party)
             return;
         var p = g.Player;
+        var words = Words(g, "PodCamp.Order", OrderWords);
+        string prompt = Text(g, "PodCamp.OrderPrompt", "party order ");
+        byte lit = 1;
         PodCampOrder.Run(party, moving =>
         {
-            if (!moving)
-                return (Pick(p, OrderWords, [0, 1, 2]), false);
-            int i = p.Menu(null, OrderMoveWords, false);
-            return i switch { 0 => (0x48, true), 1 => (0x50, true), _ => (0, false) };
-        });
+            p.SetMenuLit(lit);
+            var answer = MemberPick(p, words, [moving ? 1 : 0, 2], prompt);
+            lit = p.LastMenuLit() ?? lit;
+            return answer;
+        },
+        memberMessage: (c, _) =>
+        {
+            p.ClearText();
+            p.PrintAt(1, 0x12, c.Name, NameColour(g, c));
+            p.PrintAt(1, 0x13, Text(g, "Msg.HasBeenSelected", "has been selected"), 10);
+        },
+        clearMessage: p.ClearText,
+        hotKey: code => MemberKey(g, code));
     }
 
     /// <summary>The magic screens on the player (the spell names DS:53CD + 0x23·id, <see cref="SpellName"/>).</summary>
@@ -103,7 +118,7 @@ public static partial class PodHostScreens
             g.Player.Print(MagicText(text), true);
             g.Player.WaitKey();
         }
-        public bool AskNo() => g.Player.Menu(null, Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries), false) == 1;
+        public bool AskNo() => !YesNo(g.Player, null, 0, YesNoWords(g)); // tpov_006b:0bb1 / :0e06: DS:5362, Yes lit
         public void Redraw() { }
         public void SlotTable(IReadOnlyList<PodSlotRow> rows)
         {

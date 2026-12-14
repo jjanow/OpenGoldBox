@@ -45,7 +45,10 @@ public interface IPodAddCalls
 
 /// <summary>
 /// Pools of Darkness's Add, PoD <c>tpov_0075:34c0</c> (docs/re/pod-start-menu.md section 1.3), with its file scan
-/// PoD <c>tpov_006e:0000</c> (through <c>tpov_006e:033c</c>). Confirmed by <c>tools/scripts/pod_add_oracle.py</c>
+/// PoD <c>tpov_006e:0000</c> (through <c>tpov_006e:033c</c>, read whole s186 lane C: both lists cleared, the drive check
+/// <c>:0450</c> (the "Put … disk in drive" loop on the volume label: a disk swap, rule (b), not copied), then by DS:AE83
+/// the scan of DS:92D4 + "*.who" (mode 0) or DS:93D4 + "*.pc" (mode 1) with the mode's DS:09AC / 09AE / 09B2; any other
+/// mode lists nothing, so Add ends). Confirmed by <c>tools/scripts/pod_add_oracle.py</c>
 /// (<c>PodAddTests</c>); the scan was read from the disassembly (it runs on DOS's FindFirst, not under the oracle).
 /// </summary>
 public static class PodAdd
@@ -69,6 +72,8 @@ public static class PodAdd
     public static IReadOnlyList<Entry> Scan(byte mode, IEnumerable<(string File, byte[] Bytes)> files,
         IEnumerable<string> partyNames)
     {
+        if (mode > 1)
+            return []; // tpov_006e:033c scans only for DS:AE83 0 or 1
         var (nameAt, npcAt, size, _) = Mode(mode);
         var party = partyNames.Select(Pad).ToList();
         var list = new List<Entry>();

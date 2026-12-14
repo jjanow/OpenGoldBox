@@ -1,0 +1,782 @@
+{
+ "tpov_006b:0000": [
+  "W",
+  "PodCampMagic.PrepMinutes, PoD body; PodCampRestOracleTests (camp_rest.json), wired by PodHostScreens.Magic"
+ ],
+ "tpov_006b:0165": [
+  "W",
+  "PodCampMagic (Memorize No reset), PoD body; PodCampRestOracleTests (camp_rest.json), wired by PodHostScreens.Magic"
+ ],
+ "tpov_006b:01a9": [
+  "W",
+  "PodCampMagic (scroll marks off), PoD body; PodCampRestOracleTests (camp_rest.json), wired by PodHostScreens.Magic"
+ ],
+ "tpov_006b:025f": [
+  "W",
+  "PodCampMagic (slots left), PoD body; PodCampRestOracleTests (camp_rest.json), wired by PodHostScreens.Magic"
+ ],
+ "tpov_006b:04f2": [
+  "W",
+  "PodCampSpells Cast; PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:05c9": [
+  "W",
+  "PodCampSpells slot table; PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:07c0": [
+  "W",
+  "PodCampMagic (rest for preparation), PoD body; PodCampRestOracleTests (camp_rest.json), wired by PodHostScreens.Magic"
+ ],
+ "tpov_006b:086a": [
+  "W",
+  "PodCampMagic (sort), PoD body; PodCampRestOracleTests (camp_rest.json), wired by PodHostScreens.Magic"
+ ],
+ "tpov_006b:0920": [
+  "W",
+  "PodCampSpells Memorize; PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:0b69": [
+  "W",
+  "PodCampSpells Scribe; PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:0e2c": [
+  "W",
+  "PodCampSpells Display entry (same code); PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:0ee9": [
+  "W",
+  "PodCampSpells Display; PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:10ac": [
+  "W",
+  "PodCampSpells Magic menu; PodCampMagicOracleTests (camp_magic.json); host PodHostScreens.Magic"
+ ],
+ "tpov_006b:11ce": [
+  "W",
+  "PodCampOrder move up (PoD offsets); PodCampMagicOracleTests (pod_camp_magic_oracle moveup/movedown)"
+ ],
+ "tpov_006b:1326": [
+  "W",
+  "PodCampOrder move down (PoD offsets); PodCampMagicOracleTests (pod_camp_magic_oracle moveup/movedown)"
+ ],
+ "tpov_006b:156e": [
+  "W",
+  "PodCampMenus difficulty; PodCampRestOracleTests (pod_camp_oracle); PodHostWiringTests"
+ ],
+ "tpov_006b:15fa": [
+  "W",
+  "PodCampMenus game speed; PodCampRestOracleTests (pod_camp_oracle); PodHostWiringTests"
+ ],
+ "tpov_006b:172b": [
+  "W",
+  "PodCampMenus Alter; PodCampRestOracleTests (pod_camp_oracle); PodHostWiringTests"
+ ],
+ "tpov_006b:1807": [
+  "W",
+  "PodCampFix (FIX helpers, PoD offsets); PodCampRestOracleTests (FIX cases)"
+ ],
+ "tpov_006b:187f": [
+  "W",
+  "PodCampFix (FIX helpers, PoD offsets); PodCampRestOracleTests (FIX cases)"
+ ],
+ "tpov_006b:1a4e": [
+  "W",
+  "PodCampFix (FIX helpers, PoD offsets); PodCampRestOracleTests (FIX cases)"
+ ],
+ "tpov_006b:1b34": [
+  "W",
+  "PodCampFix (FIX helpers, PoD offsets); PodCampRestOracleTests (FIX cases)"
+ ],
+ "tpov_006b:1d63": [
+  "W",
+  "PodCampFix (FIX helpers, PoD offsets); PodCampRestOracleTests (FIX cases)"
+ ],
+ "tpov_006b:1f85": [
+  "W",
+  "PodCampFix (FIX helpers, PoD offsets); PodCampRestOracleTests (FIX cases)"
+ ],
+ "tpov_006b:2829": [
+  "W",
+  "PodCampMenus camp menu; PodCampRestOracleTests (pod_camp_oracle); PodHostWiringTests"
+ ],
+ "tpov_006e:0000": [
+  "W",
+  "PodAdd.Scan; PodAddTests (pod_add_oracle add.json)"
+ ],
+ "tpov_006e:033c": [
+  "P",
+  "read in part s186 (clears both lists, the find :0450, the mode pattern DS:92D4 / DS:93D4); the list build after it not read; pod_add_oracle traps :033c, so PodAdd's list is not program-run"
+ ],
+ "tpov_006e:09f2": [
+  "W",
+  "PodSaveRules roster erase; PodSaveRulesTests"
+ ],
+ "tpov_006e:0ad8": [
+  "W",
+  "PodCharacterFiles / PodSaveGame.MemberFiles: the record, item and effect files byte for byte on shipped saves (PodCharacterTests, PodSaveGameTests); no program run (oracles trap it)"
+ ],
+ "tpov_006e:10ba": [
+  "W",
+  "PodSaveGame member load / PodSotsbImport: program-run for the SotSB branch (PodSotsbImportTests, pod_sotsb_import_oracle); the PoD .SAV branch byte-checked on shipped saves (PodSaveGameTests)"
+ ],
+ "tpov_006e:1aa3": [
+  "W",
+  "PodNpcLoader.Load; PodMonsterLoaderProgramTests (pod_monster_loader_oracle)"
+ ],
+ "tpov_006e:1e05": [
+  "W",
+  "PodNpcLoader (ADDNPC) matches the decompile read s186 (8-member test, load, join, 0x147 |= 0x80, 0x171 := id); PodNpcLoaderTests"
+ ],
+ "tpov_006e:1ea6": [
+  "W",
+  "PodJoin; PodJoinTests (pod_join_oracle join.json)"
+ ],
+ "tpov_006e:203e": [
+  "P",
+  "loader: only the reader :239d is ported and byte-checked (PodSaveGame, PodSaveGameTests); the rest of the routine (slot handling, messages, flow) not hand-read; pod_menu_oracle stubs it"
+ ],
+ "tpov_006e:2823": [
+  "W",
+  "PodSaveRules room test; PodSaveRulesTests (pod_save_room_oracle)"
+ ],
+ "tpov_006e:2989": [
+  "P",
+  "save writer: only the body :2c6b-:2dfe is ported and byte-checked (PodSaveGame, PodSaveGameTests); the slot menu / messages / flow not hand-read; pod_menu_oracle and pod_camp_oracle stub it"
+ ],
+ "tpov_006e:30b1": [
+  "W",
+  "PodVault reader: the vault file byte for byte on shipped saves (PodSaveGameTests); no program run"
+ ],
+ "tpov_006e:3314": [
+  "W",
+  "PodVault writer: the vault file layout byte for byte (PodSaveGameTests); no program run"
+ ],
+ "tpov_0075:011f": [
+  "W",
+  "PodStartMenuLoop / PodStartMenuHost; PodStartMenuTests (pod_menu_oracle menu.json), PodStartFlowTests"
+ ],
+ "tpov_0075:06df": [
+  "W",
+  "PodCharacterCreation; PodCharacterCreationTests (pod_create_oracle create.json)"
+ ],
+ "tpov_0075:21ee": [
+  "W",
+  "PodCharacterCreation.MageSpells; PodCharacterCreationTests (create oracle)"
+ ],
+ "tpov_0075:23ca": [
+  "W",
+  "PodDrop; run for real under pod_add_oracle (PodAddTests)"
+ ],
+ "tpov_0075:24e6": [
+  "W",
+  "PodModify (mage spells forgotten); PodModifyTests (pod_modify_oracle)"
+ ],
+ "tpov_0075:2526": [
+  "W",
+  "PodModifyField; PodModifyFieldTests (pod_modify_field_oracle)"
+ ],
+ "tpov_0075:2668": [
+  "W",
+  "PodModify; PodModifyTests (pod_modify_oracle), PodStartMenuWiringTests"
+ ],
+ "tpov_0075:34c0": [
+  "W",
+  "PodAdd; PodAddTests (pod_add_oracle), PodStartFlowTests"
+ ],
+ "tpov_0075:3770": [
+  "W",
+  "PodStartMenu party removal; run for real (untrapped) under pod_add_oracle (PodAddTests)"
+ ],
+ "tpov_0075:38c5": [
+  "W",
+  "PodCharacterCreation.IconDefaults; PodCharacterCreationTests (create oracle)"
+ ],
+ "tpov_0075:39a6": [
+  "W",
+  "PodIconEditor menu switch; PodIconEditorTests (pod_icon_oracle icon.json)"
+ ],
+ "tpov_0075:3a62": [
+  "P",
+  "PodIconPreview ported and oracle-tested (PodIconPreviewTests) but the Client does not draw the editor preview (PodHostScreens.Icon [?]); display only, no play change (G8)"
+ ],
+ "tpov_0075:3b04": [
+  "P",
+  "PodIconEditor.ColourMap (recolour into slot 12) tested (PodIconEditorTests) but only feeds the undrawn editor preview; display only (G8)"
+ ],
+ "tpov_0075:3d36": [
+  "W",
+  "PodIconEditor + PodHostScreens.IconEditor (Create, camp Alter Icon); PodIconEditorTests (icon oracle), PodStartMenuWiringTests"
+ ],
+ "tpov_0075:439f": [
+  "W",
+  "PodTraining.ConBonus = :439f read s186 (DS:719C[Con] + 1..5 for classes 2..4 by Con 0x11..0x19); PodModifyTests (modify oracle), PodTrainingTests"
+ ],
+ "tpov_0075:441e": [
+  "W",
+  "PodModify.MinHp; PodModifyTests (pod_modify_oracle)"
+ ],
+ "tpov_0075:4638": [
+  "W",
+  "PodTraining; PodTrainingTests (pod_train_oracle train.json), PodPartyToolsTests"
+ ],
+ "tpov_0075:4e86": [
+  "N",
+  "input driver set-up (keyboard / mouse / joystick), a machine setting: PodStartMenuHost InitializeInput no-op"
+ ],
+ "tpov_0075:5478": [
+  "W",
+  "PodCharacterCreation.GiveItems; PodCharacterCreationTests (create oracle), PodRecalcWiringTests"
+ ],
+ "tpov_0079:0024": [
+  "W",
+  "the ITEM0.DAX template copy (records 1..254, 17 bytes, into DS:9CFF) as PodGameDirectory reads them; Ghidra has no function there (bytes undefined), not byte-read; PodStartUpTests traces the call"
+ ],
+ "tpov_0079:0121": [
+  "N",
+  "ZOUNDS.DAX load at start-up: the importer (PodSound) and the Client sound load it (rule b); PodStartUp traces the call"
+ ],
+ "tpov_0079:01d1": [
+  "W",
+  "PodStart.Apply StartUp / PodStartUp; PodStartOracleTests, PodStartUpTests (startup oracles)"
+ ],
+ "tpov_0079:08a7": [
+  "W",
+  "PodStart.Apply Reset (PodStartMenuHost.NewGame); PodStartOracleTests, PodMainProgramTests"
+ ],
+ "tpov_0079:0a62": [
+  "N",
+  "empty unit initialisation (nothing to port)"
+ ],
+ "tpov_00bb:0000": [
+  "W",
+  "FightSpells.PodCanCast; PodSpellProgramTests.Castable_matches_tpov_00bb_0000"
+ ],
+ "tpov_00bb:0123": [
+  "W",
+  "PodSpellMenu; PodSpellMenuProgramTests (pod_spell_menu_oracle), PodSpellMenuHostTests"
+ ],
+ "tpov_00bb:0335": [
+  "W",
+  "PodScrolls row builder; PodCampMagicOracleTests (scroll lists)"
+ ],
+ "tpov_00bb:0502": [
+  "W",
+  "PodSpellLists (modes 0, 1, 4, 5); PodSpellProgramTests.Lists_match_tpov_00bb_09de"
+ ],
+ "tpov_00bb:0858": [
+  "W",
+  "PodScrolls (one item); PodCampMagicOracleTests (scroll lists)"
+ ],
+ "tpov_00bb:095a": [
+  "W",
+  "PodScrolls / PodScrollLists walk; PodCampMagicOracleTests (scroll lists)"
+ ],
+ "tpov_00bb:09de": [
+  "W",
+  "PodSpellLists + PodScrollLists; PodSpellProgramTests.Lists_match_tpov_00bb_09de, PodCampMagicOracleTests"
+ ],
+ "tpov_00bb:0d5b": [
+  "W",
+  "FightSpells.PodRange (PodSpellProgramTests level/range cases); s186: wired as PodAim.RangeSeam in FightKit.AttachPod and EffectHandlers.PodFightPick (was 1 for every spell); PodFightStartProgramTests checks the kit aim range"
+ ],
+ "tpov_00bb:0e1d": [
+  "W",
+  "FightSpells.PodDuration; PodSpellProgramTests.Casting_level_range_and_duration_match"
+ ],
+ "tpov_00bb:0ed6": [
+  "W",
+  "FightSpells.PodResolve; PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:10e6": [
+  "W",
+  "FightSpells PoD pick (DS:AB3E entry 0); PodSpellProgramTests.The_pick_matches_tpov_00bb_10e6"
+ ],
+ "tpov_00bb:121c": [
+  "P",
+  "outside a fight program-checked (PodSpellRoutineTests.The_cast_matches_tpov_00bb_121c); the in-fight branch runs FightSpells.CastNow (PoR/Curse structure with PoD branches), trapped in every fight oracle, never program-run"
+ ],
+ "tpov_00bb:15dd": [
+  "W",
+  "reuse: Curse tpov_00c2:1676 (same code) in FightSpells.CotabCone, run by PoD :4b22 (id 92); PodSpellFightTests id 92 (arena-edge case)"
+ ],
+ "tpov_00bb:161e": [
+  "W",
+  "reuse: Curse tpov_00c2:16b7 (same code) in FightSpells.CotabCone on PoD :4b22 (id 92); PodSpellFightTests id 92"
+ ],
+ "tpov_00bb:1669": [
+  "W",
+  "reuse: Curse tpov_00c2:1702 with PoD cell read in FightSpells.CotabCone; PodSpellFightTests id 92"
+ ],
+ "tpov_00bb:1736": [
+  "W",
+  "FightSpells.PodCone (PodFight.cs); PodSpellFightTests (handlers 0x53-0x55, 0x60) and fight ids"
+ ],
+ "tpov_00bb:1ae5": [
+  "W",
+  "FightSpells PoD hold loop (PodRoutines); PodSpellRoutineTests ids 79, 81, 108"
+ ],
+ "tpov_00bb:1cb4": [
+  "W",
+  "FightSpells PoD one-side routine; PodSpellRoutineTests ids 1, 2, PodSpellFightTests 1, 2"
+ ],
+ "tpov_00bb:1d6c": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 1); PodSpellRoutineTests outside a fight ids 1; PodSpellFightTests ids 1"
+ ],
+ "tpov_00bb:1d9f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 2); PodSpellRoutineTests outside a fight ids 2; PodSpellFightTests ids 2"
+ ],
+ "tpov_00bb:1dd6": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 3); PodSpellRoutineTests outside a fight ids 3"
+ ],
+ "tpov_00bb:1e12": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 4); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:1e55": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 5,11,18,22,29,77); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:1e8f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 6,7,16,17,52,53,54,69,122); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:1ece": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 8); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:1efc": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 9); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:1f4f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 10); PodSpellRoutineTests outside a fight ids 10"
+ ],
+ "tpov_00bb:203f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 12); PodSpellRoutineTests outside a fight ids 12"
+ ],
+ "tpov_00bb:219d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 13); PodSpellRoutineTests outside a fight ids 13"
+ ],
+ "tpov_00bb:223d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 14); PodSpellRoutineTests outside a fight ids 14"
+ ],
+ "tpov_00bb:2284": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 15); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:22e9": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 19); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2317": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 20); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:236d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 21); PodSpellRoutineTests outside a fight ids 21"
+ ],
+ "tpov_00bb:24ac": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 23,49,94); PodSpellRoutineTests outside a fight ids 23,49,94"
+ ],
+ "tpov_00bb:250f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 24); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2548": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 25); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2581": [
+  "W",
+  "s186: own port PodSlowPoison (status 0, in play 1, no handler 0x4E), was Curse :2519; PodSpellRoutineTests.Slow_poison_is_PoDs_tpov_00bb_2581 + pin id 26"
+ ],
+ "tpov_00bb:2625": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 27); PodSpellRoutineTests outside a fight ids 27"
+ ],
+ "tpov_00bb:270e": [
+  "W",
+  "reuse: PoR/Curse id 28 (FightSpells case 28 via PodAsCurse :2681): PoD bytes read s186, resolution with removal on then handler 0x17 on DS:AD3B; oracle cases reach handler 0x17 outside a fight (listed)"
+ ],
+ "tpov_00bb:275e": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 30,50); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2797": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 31); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:27d2": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 32); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2833": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 33); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2860": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 34,91,101); PodSpellFightCTests ids 34,91,101"
+ ],
+ "tpov_00bb:2b20": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 35); PodSpellRoutineTests outside a fight ids 35"
+ ],
+ "tpov_00bb:2c67": [
+  "W",
+  "FightSpells.PodCureDisease; PodSpellRoutineTests id 36"
+ ],
+ "tpov_00bb:2d20": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 36); PodSpellRoutineTests outside a fight ids 36"
+ ],
+ "tpov_00bb:2e8f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 37); PodSpellRoutineTests outside a fight ids 37"
+ ],
+ "tpov_00bb:2ed5": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 38); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:2f08": [
+  "W",
+  "s186: own port (FightSpells.PodRoutines case 0x2F08: :2c67 PodCureDisease, its line when cured), was Curse :30dc; PodSpellRoutineTests.Cure_disease_is_PoDs_tpov_00bb_2f08 + outside-fight pin ids 39, 106"
+ ],
+ "tpov_00bb:2f48": [
+  "W",
+  "reuse: Curse :30f9 (resolution removal on, no damage; only the text differs; bytes read s186); pin id 40"
+ ],
+ "tpov_00bb:2f81": [
+  "W",
+  "FightSpells.PodDispelCloudRoll; PodSpellFightTests clouds cases (41, 46)"
+ ],
+ "tpov_00bb:3012": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 41,46); PodSpellRoutineTests outside a fight ids 41,46; PodSpellFightTests ids 41,46"
+ ],
+ "tpov_00bb:32c8": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 42); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:3446": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 44); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:347f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 45); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:34ad": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 47,64,115); PodSpellFightTests ids 47,64,115"
+ ],
+ "tpov_00bb:35bd": [
+  "W",
+  "FightSpells.Pod35bd (Haste / Slow body); PodSpellFightCTests ids 48, 55"
+ ],
+ "tpov_00bb:36ec": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 48); PodSpellRoutineTests outside a fight ids 48; PodSpellFightCTests ids 48"
+ ],
+ "tpov_00bb:3716": [
+  "W",
+  "FightSpells.PodBoltHit (PodFight.cs); PodSpellFightTests ids 51, 60"
+ ],
+ "tpov_00bb:3783": [
+  "W",
+  "FightSpells.PodBolt; PodSpellFightTests ids 51, 60, handler 0x5B"
+ ],
+ "tpov_00bb:3a62": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 51); PodSpellRoutineTests outside a fight ids 51; PodSpellFightTests ids 51"
+ ],
+ "tpov_00bb:3aa1": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 55); PodSpellRoutineTests outside a fight ids 55; PodSpellFightCTests ids 55"
+ ],
+ "tpov_00bb:3ad0": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 56); PodSpellRoutineTests outside a fight ids 56"
+ ],
+ "tpov_00bb:3b7b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 57); PodSpellRoutineTests outside a fight ids 57"
+ ],
+ "tpov_00bb:3bbc": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 58); PodSpellRoutineTests outside a fight ids 58"
+ ],
+ "tpov_00bb:3c06": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 59); PodSpellRoutineTests outside a fight ids 59"
+ ],
+ "tpov_00bb:3c8b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 60); PodSpellRoutineTests outside a fight ids 60; PodSpellFightTests ids 60"
+ ],
+ "tpov_00bb:3cb6": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 61); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:3ced": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 62); PodSpellRoutineTests outside a fight ids 62"
+ ],
+ "tpov_00bb:3d5e": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 63); PodSpellRoutineTests outside a fight ids 63"
+ ],
+ "tpov_00bb:3def": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 65); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:3e29": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 66); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:3e7d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 67,107); PodSpellRoutineTests outside a fight ids 67,107"
+ ],
+ "tpov_00bb:3f73": [
+  "W",
+  "FightSpells.PodPoison: PoD bytes read s186 (resolution element 8, DS:A7D1 0x40, class 9 on record+9, handler 0x40); 68 not compared outside a fight (nil combat record, rule b)"
+ ],
+ "tpov_00bb:3ffa": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 70); PodSpellRoutineTests outside a fight ids 70"
+ ],
+ "tpov_00bb:40a2": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 71); PodSpellRoutineTests outside a fight ids 71"
+ ],
+ "tpov_00bb:40e3": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 72); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:412a": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 73); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6; PodSpellRoutineTests outside a fight ids 73"
+ ],
+ "tpov_00bb:418b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 74); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:41d1": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 75); PodSpellRoutineTests outside a fight ids 75"
+ ],
+ "tpov_00bb:429b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 76); PodSpellRoutineTests outside a fight ids 76"
+ ],
+ "tpov_00bb:4365": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 78); PodSpellRoutineTests outside a fight ids 78"
+ ],
+ "tpov_00bb:442a": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 79); PodSpellRoutineTests outside a fight ids 79"
+ ],
+ "tpov_00bb:4457": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 80); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:448f": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 81); PodSpellRoutineTests outside a fight ids 81"
+ ],
+ "tpov_00bb:451e": [
+  "W",
+  "reuse: Curse :486d body (same effect 0x23, duration 0x52, save type 4, 2d8 cap; bytes read s186) inside PoD DS:A7DC = 1..0 (s186 fix; the flag gates effect handler 0x1C); pin id 82"
+ ],
+ "tpov_00bb:45ec": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 83); PodSpellFightCTests ids 83"
+ ],
+ "tpov_00bb:4693": [
+  "P",
+  "s186: own port PodFear from the bytes (cone :1736(6,3), DS:A7DC, effect 0x6F not Curse 0x8E, flee flags only when 0x6F took), was Curse :4ae2; the per-target body runs in no test (no in-fight oracle case for id 84)"
+ ],
+ "tpov_00bb:47df": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 85); PodSpellRoutineTests outside a fight ids 85"
+ ],
+ "tpov_00bb:495e": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 86); PodSpellRoutineTests outside a fight ids 86"
+ ],
+ "tpov_00bb:4a71": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 87); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:4aba": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 88); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:4af4": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 90); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:4b22": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 92); PodSpellRoutineTests outside a fight ids 92; PodSpellFightTests ids 92"
+ ],
+ "tpov_00bb:4bce": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 93); PodSpellRoutineTests outside a fight ids 93"
+ ],
+ "tpov_00bb:4cac": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 95); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:4cde": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 96); PodSpellRoutineTests outside a fight ids 96"
+ ],
+ "tpov_00bb:4dcb": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 97); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:4df8": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 98); PodSpellRoutineTests outside a fight ids 98"
+ ],
+ "tpov_00bb:4e3d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 99); PodSpellRoutineTests outside a fight ids 99"
+ ],
+ "tpov_00bb:4e8b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 100); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:4eb8": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 102); PodSpellRoutineTests outside a fight ids 102"
+ ],
+ "tpov_00bb:50f8": [
+  "W",
+  "FightSpells.Pod103: decompile read s186 (record+9 := DS:AD3B, handler DS:A97A = id 0x65); not compared outside a fight (nil combat record, rule b)"
+ ],
+ "tpov_00bb:5142": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 104); PodSpellRoutineTests outside a fight ids 104"
+ ],
+ "tpov_00bb:51d1": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 105); PodSpellRoutineTests outside a fight ids 105"
+ ],
+ "tpov_00bb:5272": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 108); PodSpellRoutineTests outside a fight ids 108"
+ ],
+ "tpov_00bb:52b8": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 109); PodSpellRoutineTests outside a fight ids 109"
+ ],
+ "tpov_00bb:5382": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 110); PodSpellRoutineTests outside a fight ids 110"
+ ],
+ "tpov_00bb:54d9": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 111); PodSpellRoutineTests outside a fight ids 111"
+ ],
+ "tpov_00bb:55c0": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 112); PodSpellRoutineTests outside a fight ids 112"
+ ],
+ "tpov_00bb:560d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 113); PodSpellRoutineTests outside a fight ids 113"
+ ],
+ "tpov_00bb:57b2": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 114); PodSpellRoutineTests outside a fight ids 114"
+ ],
+ "tpov_00bb:582b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 116); PodSpellRoutineTests outside a fight ids 116"
+ ],
+ "tpov_00bb:58e3": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 117); PodSpellRoutineTests outside a fight ids 117"
+ ],
+ "tpov_00bb:59ad": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 118); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:59e7": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 119); PodSpellProgramTests.Resolution_routines_match_tpov_00bb_0ed6"
+ ],
+ "tpov_00bb:5a2d": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 120); PodSpellRoutineTests outside a fight ids 120"
+ ],
+ "tpov_00bb:5bc7": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 121); PodSpellRoutineTests outside a fight ids 121"
+ ],
+ "tpov_00bb:5c8b": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 123); PodSpellRoutineTests outside a fight ids 123"
+ ],
+ "tpov_00bb:5dbd": [
+  "W",
+  "FightSpells.Pod5eb8 nested :5dbd; PodSpellFightCTests id 124"
+ ],
+ "tpov_00bb:5eb8": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 124); PodSpellFightCTests ids 124"
+ ],
+ "tpov_00bb:617e": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 125); PodSpellRoutineTests outside a fight ids 125"
+ ],
+ "tpov_00bb:62b4": [
+  "W",
+  "FightSpells.PodRoutine via DS:AB3E (ids 126); PodSpellRoutineTests outside a fight ids 126; PodSpellFightCTests ids 126"
+ ],
+ "tpov_00bb:652d": [
+  "W",
+  "EffectHandlers.PodSpellUnit 0x5A fire breath; PodSpellFightTests handlers (90)"
+ ],
+ "tpov_00bb:6728": [
+  "W",
+  "EffectHandlers.PodSpellUnit 0x5B thrown lightning; PodSpellFightTests handlers (91)"
+ ],
+ "tpov_00bb:6874": [
+  "W",
+  "EffectHandlers.PodSpellUnit cone breaths 0x53-0x55, 0x60; PodSpellFightTests handlers (83-85, 96)"
+ ],
+ "tpov_00bb:6b64": [
+  "W",
+  "EffectHandlers.PodSpellUnit 0x7C; PodSpellFightTests handlers (124)"
+ ],
+ "tpov_00bb:6c36": [
+  "W",
+  "PodCamp / PodItems readable test; PodCampMagicOracleTests, pod_items_oracle"
+ ],
+ "tpov_00bb:6c6b": [
+  "W",
+  "PodScrolls.Spend (host SpendScroll); PodCampMagicOracleTests, PodCampScribeTests, PodSpellRoutineTests"
+ ],
+ "tpov_00bb:6cf9": [
+  "P",
+  "cast announce outside a fight drawn by PodHostScreens.Cast (from captures); 4 changed constants not checked; display only (G8)"
+ ],
+ "tpov_00bb:6dfb": [
+  "W",
+  "FightSpells.PodRoutines table + PodEffects.Table; PodSpellProgramTests.The_routine_table_is_the_programs_tpov_00bb_6dfb"
+ ]
+}

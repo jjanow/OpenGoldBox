@@ -44,6 +44,20 @@ public class PodStartMenuWiringTests
     }
 
     [PodFact]
+    public void The_list_has_no_prompt_and_a_framed_screen()
+    {
+        // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", "Select", 9, 0xC, 0x26, 0x16) after root:14f4(1); DOSBox-X's
+        // start-menu/menu_empty: the frame, the list from (9, 12) and "SELECT" alone on row 24 (s186 lane R2: the Client
+        // drew "SELECTSELECT" over the explore layout)
+        var (_, p, h) = Host();
+        int position = 0;
+        h.Pick(h.Names.Take(3).ToList(), ref position);
+        Assert.Equal("", p.Prompts.Single());
+        var w = p.Windows.Single();
+        Assert.Equal((9, 0xC, 0x26, 0x16, true), (w.Left, w.Top, w.Right, w.Bottom, w.OuterFrame));
+    }
+
+    [PodFact]
     public void Class_change_refuses_a_member_not_conscious()
     {
         var (g, p, h) = Host();
@@ -91,6 +105,9 @@ public class PodStartMenuWiringTests
         public List<string> Log { get; } = [];
         public int Pages { get; private set; }
         public IReadOnlyList<PodCharacterPage.Draw> LastPage { get; private set; } = [];
+        public List<IReadOnlyList<PodCharacterPage.Draw>> AllPages { get; } = [];
+        public List<(string Text, byte Ink, int Ms)> BottomLines { get; } = [];
+        public void BottomLine(string text, byte ink, int milliseconds) => BottomLines.Add((text, ink, milliseconds));
         public void Print(string text, bool clearFirst) => Log.Add("print " + text);
         public void PrintReturn() { }
         public void ClearText() { }
@@ -105,11 +122,14 @@ public class PodStartMenuWiringTests
             Log.Add("keymenu " + string.Join("/", words));
             return KeyAnswers.Count > 0 ? KeyAnswers.Dequeue() : (0x1B, true);
         }
+        public List<byte> Lits { get; } = [];
+        public void SetMenuLit(byte lit) => Lits.Add(lit);
         public (byte Ascii, byte Scan) ReadKey() => Keys.Count > 0 ? Keys.Dequeue() : ((byte)0, (byte)0x50);
         public void Page(IReadOnlyList<PodCharacterPage.Draw> draws)
         {
             Pages++;
             LastPage = draws;
+            AllPages.Add(draws);
         }
         public int InputNumber() => 0;
         public string InputString() => "TESTER";
@@ -139,7 +159,7 @@ public class PodStartMenuWiringTests
         r[0x172] = 0x61; r[0x173] = 0xE3; r[0x174] = 0x16; r[0x175] = 0x00; // 1,500,001: Create's experience
         r[0x11] = 12; // Strength 12
         r[0x10] = 12;
-        p.Answers.Enqueue(0);            // the gate: Select
+        p.KeyAnswers.Enqueue((0, false)); // the gate tpov_00aa:3594: Select
         p.KeyAnswers.Enqueue((PodModify.Raise, false));
         p.KeyAnswers.Enqueue((PodModify.Keep, false));
         h.Run(PodMenuEntry.Modify);
@@ -147,7 +167,68 @@ public class PodStartMenuWiringTests
         Assert.Equal(r[0x11], r[0x10]); // Keep: permanent := current
         Assert.True(p.Pages >= 2);
         Assert.Empty(p.LastPage);
-        Assert.Contains(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal));
+        Assert.Contains(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal) && l != "keymenu Select");
+    }
+
+    /// <summary>s186 lane S5: the quit question PoD tpov_0075:05cf, tpov_0108:2254(text, DS:5363): No lit (DS:AAE5 = 2),
+    /// Escape asks again, No answers.</summary>
+    [PodFact]
+    public void Quit_question_has_no_lit_and_escape_asks_again()
+    {
+        var (_, p, h) = KeyHost();
+        p.KeyAnswers.Enqueue((0x1B, true));
+        p.KeyAnswers.Enqueue((1, false));
+        Assert.False(h.Ask(PodStartMenuLoop.QuitText, yes: true));
+        Assert.Equal([2, 2], p.Lits);
+    }
+
+    /// <summary>s186 lane S5: the gate PoD tpov_00aa:3594 takes the member keys (Down: the next member current, the menu
+    /// again) and Escape ends it with no (nothing modified).</summary>
+    [PodFact]
+    public void Gate_takes_the_member_keys_and_escape()
+    {
+        var (g, p, h) = KeyHost();
+        var party = g.Memory.Party!;
+        party.Members.Add(new EclCharacter(new byte[0x1FE], 0x1FE, CreatureLayout.Pod) { Name = "B" });
+        party.CurrentIndex = 0;
+        p.KeyAnswers.Enqueue((0x50, true)); // Down: tpov_00aa:2f7b
+        p.KeyAnswers.Enqueue((0x1B, true)); // Escape
+        Assert.False(h.Gate());
+        Assert.Equal(1, party.CurrentIndex);
+        Assert.Equal(2, p.Log.Count(l => l == "keymenu Select"));
+    }
+
+    /// <summary>s186 lane R2: Modify's hit points field lit (Up from Strength) draws PoD tpov_00ec:0baa's lit form, byte
+    /// +0x1FC at (0x1F, 3) in colour 13; Raise adds one.</summary>
+    [PodFact]
+    public void Modify_lights_the_hit_points()
+    {
+        var (g, p, h) = KeyHost();
+        var r = g.Memory.Party!.Current!.Record;
+        r[0x172] = 0x61; r[0x173] = 0xE3; r[0x174] = 0x16; r[0x175] = 0x00; // 1,500,001: Create's experience
+        p.KeyAnswers.Enqueue((0, false)); // the gate: Select
+        p.KeyAnswers.Enqueue((PodModify.KeyUp, true)); // Strength -> the hit points
+        p.KeyAnswers.Enqueue((PodModify.Raise, false));
+        p.KeyAnswers.Enqueue((PodModify.Keep, false));
+        h.Run(PodMenuEntry.Modify);
+        Assert.Contains(p.AllPages, page => page.Any(d => d is { Col: 0x1F, Row: 3, Colour: 13 } && d.Text == r[0x1FC].ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.DoesNotContain(p.AllPages[0], d => d is { Col: 0x1F, Row: 3, Colour: 13 });
+    }
+
+    /// <summary>s186 lane R2: Train's refusal is root:54b0(text, 14, 0), the bottom row for global byte 0x11 × 100 ms
+    /// (DOSBox-X menu-widgets/train_refusal), not the text window and a key wait.</summary>
+    [PodFact]
+    public void Train_refusal_is_the_bottom_line()
+    {
+        var (g, p, h) = KeyHost();
+        var r = g.Memory.Party!.Current!.Record;
+        r.AsSpan(0x172, 4).Clear(); // no experience
+        g.Memory.PodGlobals[0x11] = 3;
+        p.KeyAnswers.Enqueue((0, false)); // the gate: Select
+        h.Run(PodMenuEntry.Train);
+        var line = Assert.Single(p.BottomLines);
+        Assert.Equal((14, 300), (line.Ink, line.Ms));
+        Assert.Contains("experience", line.Text, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Modify refuses a character with experience of its own (not Create's).</summary>
@@ -157,9 +238,9 @@ public class PodStartMenuWiringTests
         var (g, p, h) = KeyHost();
         var r = g.Memory.Party!.Current!.Record;
         r[0x172] = 5; r[0x173] = 0; r[0x174] = 0; r[0x175] = 0;
-        p.Answers.Enqueue(0);
+        p.KeyAnswers.Enqueue((0, false)); // the gate: Select
         h.Run(PodMenuEntry.Modify);
-        Assert.DoesNotContain(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal));
+        Assert.DoesNotContain(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal) && l != "keymenu Select");
     }
 
     /// <summary>PoD tpov_0075:3d36: Parts, Head, Next, Keep, Exit (parts), Exit (main), Yes: the head moved one on.</summary>

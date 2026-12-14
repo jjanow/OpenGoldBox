@@ -93,7 +93,8 @@ public interface IPodEffectCalls
     byte MapY(EclCharacter c);
     /// <summary>PoD tpov_0135:0cf2(creature): its icon byte <c>[?]</c>.</summary>
     byte MapIcon(EclCharacter c);
-    /// <summary>PoD tpov_0130:08d7(x, y, a, b, icon): a combat icon drawn at a square.</summary>
+    /// <summary>PoD tpov_0130:08d7(x, y, range, filter, size): the area search (<see cref="CombatMap.PodAreaSearch"/>),
+    /// its list DS:A6E2 + 3k (slot, distance, direction; count DS:A6E4); the handlers read entry 2's slot DS:A6E8.</summary>
     void DrawIcon(byte x, byte y, ushort a, byte b, byte icon);
     /// <summary>PoD tpov_0102:1276(creature, n) <c>[?]</c> (a NEW routine of the item unit; handlers 0x69 and 0x6E).</summary>
     byte Roll1276(EclCharacter c, byte n);

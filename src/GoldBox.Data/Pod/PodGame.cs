@@ -27,17 +27,30 @@ public interface IPodPlayer
     ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical);
     /// <summary>INPUTNUMBER.</summary>
     int InputNumber();
+    /// <summary>The amount question PoD <c>tpov_00b5:019b</c>(max, prompt, colour) (<see cref="PodAmountInput"/>: the
+    /// prompt on row 24, digits clamped to the maximum, Escape 0). The default, for scripted players, is
+    /// <see cref="InputNumber"/> clamped to 0..max; the Client runs the program's key loop.</summary>
+    long InputAmount(string prompt, long max, byte colour) => Math.Clamp((long)InputNumber(), 0, Math.Max(0, max));
     /// <summary>INPUTSTR (cut to 40 by the VM).</summary>
     string InputString();
     /// <summary>The JOURNAL handler's key wait and the "press a key" waits (PoD's <c>WaitKey</c>).</summary>
     void WaitKey();
-    /// <summary>WHO: a party member picked (index), or null.</summary>
+    /// <summary>A party member picked (index), or null (test players' scripted answer; the program's pick is
+    /// <see cref="PickMember(string, IReadOnlyList{string}, Core.Explore.PodPickArgs)"/>).</summary>
     int? PickMember(string prompt);
+    /// <summary>The member pick <c>tpov_00ec:3497</c> (<see cref="Core.Explore.PodMemberPick"/>): <paramref name="prompt"/>
+    /// with one space, the <paramref name="words"/> (Select, Exit), started and answered as <paramref name="args"/> say.
+    /// Default: <see cref="PickMember(string)"/>.</summary>
+    int? PickMember(string prompt, IReadOnlyList<string> words, Core.Explore.PodPickArgs args) => PickMember(prompt);
     /// <summary>
     /// A screen the PoD host does not run yet: the bottom row says "<paramref name="what"/>: NOT READ YET" and waits for
     /// a key (<see cref="PodHooks"/>; the lane that builds it replaces the hook).
     /// </summary>
     void Refused(string what);
+
+    /// <summary>PoD root:6977 (keypressed) in a loop that does not wait for keys (the rest): true when a key is waiting
+    /// (read and dropped). Default: none.</summary>
+    bool KeyWaiting() => false;
 
     /// <summary>A VACE animation of the module (<c>art/dos/vace/</c>: "intro", "ending"; <see cref="PodVacePlayer"/>) played
     /// to its end (keys go to <see cref="PodVacePlayer.Key"/>). Default: not shown.</summary>
@@ -65,6 +78,15 @@ public interface IPodPlayer
     /// it before the call (e.g. <c>tpov_004f:0e4b</c>'s 1 before the take list). Default: ignored.</summary>
     void SetMenuLit(byte lit) { }
 
+    /// <summary>PoD <c>root:54b0</c>(text, ink, 0): row 24 blanked, the text at column 0 in <paramref name="ink"/>, the delay
+    /// <c>root:550a</c> (<paramref name="milliseconds"/>: global byte 0x11 × 100), the row blanked (<see cref="PodBottomLine"/>).
+    /// Default: the text window and a key wait.</summary>
+    void BottomLine(string text, byte ink, int milliseconds)
+    {
+        Print(text, true);
+        WaitKey();
+    }
+
     /// <summary>DS:AAE5 as the last menu left it (the lit entry when it answered), or null (default: not tracked).</summary>
     byte? LastMenuLit() => null;
 
@@ -74,6 +96,24 @@ public interface IPodPlayer
     /// <summary>The window, word and screen of the next vertical list (<c>tpov_0108:1d45</c>'s left, top, right, bottom and
     /// words, as its caller passes them), set before <see cref="Menu"/>. Default: ignored (the text window and "Select").</summary>
     void SetListWindow(PodListWindowSpec spec) { }
+
+    /// <summary>
+    /// PoD's list <c>tpov_0108:1d45</c> with the caller's own word table (<paramref name="spec"/>'s
+    /// <see cref="PodListWindowSpec.Shown"/> and <see cref="PodListWindowSpec.Last"/>, set by <c>tpov_0108:00ab</c> before
+    /// it) and the Exit word added: the key (a word's index; 0x1B for Escape and Exit) and the row under the lit row (null:
+    /// none). Default: the vertical list, then the words (with Exit) as a horizontal menu.
+    /// </summary>
+    (byte Key, int? Row) ListKeys(string? prompt, IReadOnlyList<string> rows, PodListWindowSpec spec)
+    {
+        int i = Menu(prompt, [.. rows, "Exit"], true);
+        if (i < 0 || i >= rows.Count)
+            return (0x1B, null);
+        var words = spec.Word.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var shown = spec.Shown ?? [0];
+        var offered = shown.Select(k => k < words.Length ? words[k] : k.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        int j = Menu(null, [.. offered, "Exit"], false);
+        return j >= 0 && j < offered.Count ? ((byte)shown[j], i) : ((byte)0x1B, null);
+    }
 
     /// <summary>The text window's print <c>root:4c88</c> in <paramref name="colour"/> (the callers that pass their own, e.g.
     /// <c>tpov_004f:107c</c>'s DS:2525 in 10 and DS:254E in 15). Default: <see cref="Print"/>.</summary>
@@ -88,14 +128,22 @@ public interface IPodPlayer
     /// down (the 3D view again). <paramref name="script"/>: put up by ECL PICTURE (taken down also when the program's
     /// picture flag DS:C584 is cleared: the script init, EXIT, COMBAT, the area loop). Default: not shown.</summary>
     void ViewPicture(int? block, bool script = false) { }
+
+    /// <summary>ECL PICTURE's outdoor picture <paramref name="v"/> (0xF0..0xFE: BIGPIC1 block v on the full screen,
+    /// <c>tpov_0111:0b1c</c>(v) and <c>:0baf</c>) until the next PICTURE or the program's picture flag DS:C584 goes; null
+    /// takes it down. Default: not shown.</summary>
+    void OutdoorPicture(int? v) { }
 }
 
 /// <summary>
 /// A vertical list's window as its caller hands it to PoD <c>tpov_0108:1d45</c>: the menu word (DS:30C9 "Take", DS:2B8D
 /// "Select"), the rectangle (left, top, right, bottom in cells), and whether the caller drew PoD <c>root:14f4</c> first (the
-/// screen above row 23 cleared, the outer frame: the list stands alone on the screen).
+/// screen above row 23 cleared, the outer frame: the list stands alone on the screen). <paramref name="Shown"/>: the
+/// caller's word table (the word index of each slot, <c>tpov_0108:00ab</c>), <paramref name="Word"/> then being the whole
+/// word line; <paramref name="Last"/> the last word index (the widget's Next / Prev / Exit follow it). Null: the one word.
 /// </summary>
-public sealed record PodListWindowSpec(string Word, int Left, int Top, int Right, int Bottom, bool OuterFrame);
+public sealed record PodListWindowSpec(string Word, int Left, int Top, int Right, int Bottom, bool OuterFrame,
+    IReadOnlyList<int>? Shown = null, byte Last = 0);
 
 /// <summary>
 /// The PoD host's entry points for the screens other lanes build (G6, s176): each null hook refuses its screen with a
@@ -127,6 +175,9 @@ public sealed class PodHooks
     /// <summary>SOUND (opcode 0x1E as PoD reads it, <c>tpov_0040:24cd</c>): music (true, n) or an effect (false, 2–14);
     /// also the step sound (DS:3DFE, <c>tpov_0068:00a4</c>): (false, 0).</summary>
     public Action<bool, byte>? Sound { get; set; }
+    /// <summary>A song stopped (PoD <c>root:5a98</c> at the top of each main-loop pass, <c>root:5a1b</c> after the demo's
+    /// introduction): the sound unit's stop.</summary>
+    public Action? StopMusic { get; set; }
     /// <summary>CAST from the command line (word 2, <c>tpov_006b:04f2</c>).</summary>
     public Action<PodGame>? Cast { get; set; }
     /// <summary>VIEW from the command line (word 3, <c>tpov_00aa:0c9d</c>): the current member's page.</summary>
@@ -134,6 +185,9 @@ public sealed class PodHooks
     /// <summary>The fight turn menu's View (<c>tpov_005f:09c4</c> calls <c>tpov_00aa:0c9d</c>(var done) with DS:880C = 5)
     /// on the creature: answers done.</summary>
     public Func<PodGame, GoldBox.Core.Ecl.EclCharacter, bool>? FightView { get; set; }
+    /// <summary>The fight turn menu's Use (<c>tpov_005f:09c4</c> calls the Items page <c>tpov_00aa:1067</c>(var done) with
+    /// DS:880C = 5) on the creature: answers done.</summary>
+    public Func<PodGame, GoldBox.Core.Ecl.EclCharacter, bool>? FightUse { get; set; }
     /// <summary>An effect's end (<c>tpov_00e2:0104</c>, the spells' removal); null takes it off the list only.</summary>
     public Action<EclCharacter, byte[]>? EffectExpired { get; set; }
     /// <summary>PROGRAM 1's save to slot Z before the program quits (the host writes it when set).</summary>
@@ -273,6 +327,9 @@ public sealed class PodGame
     /// <summary>The game was loaded from a save: <see cref="Begin"/> enters the area loop as a load.</summary>
     public bool Loaded { get; private set; }
 
+    /// <summary>How many saves were loaded into this game (each <see cref="LoadOriginal"/>).</summary>
+    public int Loads { get; private set; }
+
     /// <summary>The slot letter of the save loaded (the vault's slot, DS:D925), or null.</summary>
     public char? Slot { get; private set; }
 
@@ -372,6 +429,7 @@ public sealed class PodGame
         if (load.ReloadsWallSet)
             Load3DMap(m.PodGlobals[0x12]); // PoD tpov_012a:1150
         Loaded = true;
+        Loads++;
     }
 
     /// <summary>An engine save (<c>saves/x.json</c>) for <c>ecl-pod-1.10</c>: its original files rebuilt

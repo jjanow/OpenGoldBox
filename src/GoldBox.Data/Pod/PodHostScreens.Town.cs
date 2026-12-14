@@ -16,12 +16,19 @@ public static partial class PodHostScreens
     /// <summary>The vault's words (View, Take, Pool, Money, Items, Exit; pod-town.md section 4).</summary>
     public static readonly string[] VaultWords = ["VIEW", "TAKE", "POOL", "MONEY", "ITEMS", "EXIT"];
 
+    /// <summary>DS:3196, the vault menu's words (PoD <c>tpov_0046:0164</c>).</summary>
+    public const int VaultWordsAt = 0x3196;
+
     /// <summary>The price class global byte 0x27 (VM $0028).</summary>
     public const int PriceClassGlobal = 0x27;
 
     /// <summary>An item's name on the lists: PoD's naming routine (<c>tpov_00ec:0484</c>, <see cref="PodItemNames"/>) once
     /// <see cref="AttachItems"/> ran with the program; the item's type byte until then.</summary>
     public static Func<byte[], string> ItemName { get; set; } = it => $"ITEM {it[0x2E]}";
+
+    /// <summary>The Items page's rows (PoD <c>tpov_00aa:1067</c>'s names with the ready column " Yes  " / " No   ",
+    /// <see cref="PodItemNames.Compose"/>'s column); null: <see cref="ItemName"/>.</summary>
+    public static Func<byte[], string>? ItemNameColumn { get; set; }
 
     /// <summary>
     /// The town hooks: SHOP's stock from the program's tables (<see cref="PodShopStock.Ids"/>, when the game folder's
@@ -143,8 +150,7 @@ public static partial class PodHostScreens
 
         public bool Yes()
         {
-            var yn = Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return P.Menu(null, yn, false) == 0;
+            return YesNo(P, null, 0, YesNoWords(g)); // tpov_0052:08fb: DS:5362, Yes lit
         }
 
         public void ClearBox() => P.ClearText();
@@ -216,9 +222,12 @@ public static partial class PodHostScreens
     {
         if (g.Memory.Party?.Current is null)
             return;
-        var words = Text(g, "Menu.Vault", string.Join(' ', VaultWords)).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // the menu's words DS:3196 (tpov_0046:0164 pushes them, read s186 lane R2): mixed case, each word's capital its
+        // hotkey; the module text Menu.Vault was never set, so the capitals of VaultWords made every letter a word (VIEW P)
+        var words = (program is not null ? PodTownScreens.Text(a => program.Program.Ds[a & 0xFFFF], VaultWordsAt)
+            : Text(g, "Menu.Vault", "View Take Pool Money Items Exit")).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (words.Length != 6)
-            words = VaultWords;
+            words = ["View", "Take", "Pool", "Money", "Items", "Exit"];
         byte mode = g.Memory.GameMode;
         PodVaultLoops.Menu(new VaultCalls(g, files, program, words));
         g.Memory.GameMode = mode;

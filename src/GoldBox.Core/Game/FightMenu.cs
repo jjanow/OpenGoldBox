@@ -85,6 +85,10 @@ public readonly record struct MoveInput(int Direction)
 /// the menu shows what the walk left, which may be no creature (<see cref="Candidate"/> null) on <see cref="Square"/>.</summary>
 public sealed record AimView(EclCharacter? Candidate, int Distance, int Range, bool TargetOffered)
 {
+    /// <summary>PoD: the word the menu opens lit on (0-based; DS:AAE5 − 1 as PoD's aim wrote it); null: the menu's
+    /// highlight as it stands.</summary>
+    public int? Lit { get; init; }
+
     /// <summary>SotSB: the square the menu is on (the candidate's, or the one the walk left); null: the candidate's.</summary>
     public (int X, int Y)? Square { get; init; }
 
@@ -960,7 +964,8 @@ public sealed partial class FightMenu
     /// </summary>
     private bool AimAt(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
     {
-        bool done = Sotsb ? SotsbAim(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.SotsbAim.cs
+        bool done = PodAiming ? PodAimAt(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.PodAim.cs
+            : Sotsb ? SotsbAim(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.SotsbAim.cs
             : AimLoop(range, attack, squareMode, out result, out square);
         if (attack)
             Fight.AimEnded?.Invoke(Creature); // 0x15D53's end (0x15FC2–0x15FD4): row 23 cleared in attack mode
@@ -1176,7 +1181,10 @@ public sealed partial class FightMenu
             if (picked)
                 return fs.Pick(Fight, Creature, spell, targets, square);
             if (Chooser.ConfirmAbortSpell(this) || Reject())
+            {
+                fs.PodPlayerPick = null; // PoD: the aim's pick, not taken
                 return false;
+            }
         }
     }
 
@@ -1348,6 +1356,19 @@ public sealed partial class FightMenu
     /// </summary>
     private void CastNow(int spell, bool begun)
     {
+        try
+        {
+            CastNowAimed(spell, begun);
+        }
+        finally
+        {
+            if (Fight.Spells is FightSpells fs)
+                fs.PodPlayerPick = null; // PoD's handed pick never outlives its cast
+        }
+    }
+
+    private void CastNowAimed(int spell, bool begun)
+    {
         var c = Creature;
         StartCastAim();
         while (true)
@@ -1381,6 +1402,8 @@ public sealed partial class FightMenu
     public (bool Picked, List<EclCharacter> Targets, (int X, int Y)? Square) AimSpell(int spell)
     {
         var c = Creature;
+        if (PodAiming && Fight.Spells is FightSpells pfs)
+            return PodAimSpell(pfs, spell); // PoD tpov_00a1:1f46 with ai 0 (FightMenu.PodAim.cs)
         if (Sotsb && Fight.Spells is FightSpells sfs)
             return SotsbAimSpell(sfs, spell);
         int mode = Fight.Spells is FightSpells fs ? fs.Table[spell].Area & 0x0F : 0;

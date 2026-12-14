@@ -125,18 +125,16 @@ public class MainMenuScreenTests : IDisposable
     }
 
     [Fact]
-    public void A_known_game_the_client_cannot_host_yet_is_not_matched_and_not_listed()
+    public void Pools_of_darkness_is_found_and_listed()
     {
-        var pod = Game("gog/pools", "pool4.cfg"); // Pools of Darkness: detected, not importable yet (step 3)
+        var pod = Game("gog/pools", "pool4.cfg"); // Pools of Darkness: playable since s185 (step 3)
         var scan = GameLibraryScan.Scan(_root);
-        Assert.Empty(scan.Found);
-        var (folder, why) = Assert.Single(scan.NotMatched);
-        Assert.Equal(pod, folder);
-        Assert.Contains("not playable yet", why);
-        Assert.DoesNotContain(MainMenuScreen.Listed, g => g.Id == "pod");
+        var found = Assert.Single(scan.Found);
+        Assert.Equal(("pod", pod), (found.Id, found.Folder));
+        Assert.Contains(MainMenuScreen.Listed, g => g.Id == "pod");
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
-        Assert.Null(s.ReadyFolder("pod"));
+        Assert.Equal(pod, s.ReadyFolder("pod"));
     }
 
     [Fact]
@@ -197,7 +195,7 @@ public class MainMenuScreenTests : IDisposable
         var input = new ActionInput(InputBindings.Defaults());
         Idle(menu, input);
         Assert.Empty(host.Pushed); // a game is ready: no automatic ADD A GAME
-        string[] order = ["ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
+        string[] order = ["POOLS OF DARKNESS", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
         foreach (var label in order)
         {
             Press(menu, input, GameAction.MenuDown);

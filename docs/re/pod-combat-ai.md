@@ -404,6 +404,18 @@ attacks left `tpov_00a1:0e67`, the global bytes (`PodGlobals`), the sight walk `
 (`Fight.Guarded`). Still stand-ins: the heal pair `tpov_00a1:1329` / `:10d8`, the AI's cast `:24cd`, the cast begun
 `tpov_00bb:121c`, surrender, readying, the direction `tpov_00ec:36c5`, the terrain check, the prompt and the screen calls.
 
+Wired since (the heal pair as turn undead, the terrain, the moves, s185); s186 lane B: the AI's cast `:24cd`(spell, 1)
+is `PodCast.Cast` with flag 1 on PoD's turn order (`Fight.PodOrder` / `PodSlot`), its cast now and the cast begun
+(`tpov_00bb:121c`(spell, 1, 1)) `FightSpells.PodCastNowAi`: `CastNow` with the pick DS:AB3E entry 0 = `:1f46` (ai 1).
+Before, `:24cd` answered 0 and no PoD monster ever cast. Surrender `tpov_00e2:149c`(creature, 4, CS:11DC) (read: in
+play only; the line, out of play, status, HP 0 unless 3, the slot cleared, actions end, effects dropped) is
+`FightMoves.PutOutOfPlay` with `AiMessage.Surrenders`; readying `tpov_00aa:1845` is `PodReady.ReadyInFight` (refusals
+through `MonsterAi.ReadyNotice`); the bandage `tpov_00ec:33e6`(1) is `FightMenu.Bandage` with `AiMessage.Bandaged`;
+key 0x2D (`:3d7e`, the debugging switch) acts only when the Client enables Alt-X. The lines (panic, forced, quick
+magic on / off) go to `MonsterAi.Message`, the prompt to `Fight.AiMoveStarting`, the panel to `MonsterAi.PanelRedrawn`;
+`tpov_00ec:1bef` (message rows cleared) is the Client's `MonsterAi.Starting` at the turn's start, nothing more.
+`PodAiCastLiveTests` runs the gate fight (save `dragons`) with spell-casting hostiles: casts now and begun casts.
+
 ## 22. The combat view, the rest of `tpov_0135` (`PodCombatScreen`)
 
 Parameters in Ghidra's order (the first is the last pushed). The drawing goes to `IPodScreenHost` in the program's call

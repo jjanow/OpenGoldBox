@@ -11,13 +11,15 @@ public interface IPodUseCalls
     /// (0 = none).</summary>
     byte PickScrollSpell(byte[] item);
     /// <summary>PoD <c>tpov_00ec:324c</c> (stub 00EC:00E8) in a fight for a character not computer-controlled (before
-    /// the message); what it does is not read <c>[?]</c>.</summary>
+    /// the message): the fight's screen again (<c>tpov_0135:00e5</c>, root <c>0142:017B</c>, the map view
+    /// <c>tpov_0135:0a4d</c> on the arena's centre + 3, 0xFF, 8; read s186).</summary>
     void FightRedraw();
     /// <summary>The user's name and the "uses an item" words (PoD <c>tpov_00ec:1b08</c>, stub 00EC:0084, colours 10 / 0),
     /// then in a fight the "Item:" label at (10, 23) and the item's name drawn at (23, 5) (<see cref="PodItemNames"/>),
     /// outside at (22, 1); then root 047F:0D1A and PoD <c>tpov_00ec:1bef</c> (stub 00EC:0089).</summary>
     void ItemMessage(EclCharacter user, byte[] item, bool inFight);
-    /// <summary>PoD <c>tpov_00bb:121c</c> (stub 00BB:0039)(spell, ai = 0x1F0, 0, var done): the cast.</summary>
+    /// <summary>PoD <c>tpov_00bb:121c</c> (stub 00BB:0039)(spell, ai = 0x1F0, 0, var done) with DS:AE61 := 1
+    /// (set before every cast, a scroll's too; cleared after it): the cast.</summary>
     bool Cast(byte spell, byte ai);
     /// <summary>PoD <c>tpov_00e2:1374</c> (stub 00E2:004D)(1, 100): a 1d100.</summary>
     byte D100();

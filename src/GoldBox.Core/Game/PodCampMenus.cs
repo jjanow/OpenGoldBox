@@ -175,6 +175,9 @@ public sealed class PodCampMenu(EclMemory memory, CampState state)
     public Action? OnSave { get; init; }
     public Func<bool>? AskQuit { get; init; }
     public Action? OnQuit { get; init; }
+    /// <summary>True once <see cref="OnQuit"/> has halted the program (root 0670:0000 never returns): the menu is not run
+    /// again. Unset (the oracle's stub returns), the menu goes on.</summary>
+    public Func<bool>? Halted { get; init; }
     public Action? OnView { get; init; }
     public Func<bool>? OnMagic { get; init; }
     public Func<bool>? OnRest { get; init; }
@@ -212,7 +215,7 @@ public sealed class PodCampMenu(EclMemory memory, CampState state)
         ScrollMarksOff();
         bool ended = false;
         int code = -1;
-        while (!ended && code != Exit)
+        while (!ended && code != Exit && Halted?.Invoke() != true)
         {
             (code, bool ext) = pick(Offered());
             if (ext)

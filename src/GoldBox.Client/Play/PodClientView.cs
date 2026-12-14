@@ -19,19 +19,21 @@ public sealed class PodClientView
     public const int X = 24, Y = 24;
 
     public PodViewScreen Screen { get; }
-    private readonly PodFrame.Layout? _frame, _outer;
+    private readonly PodFrame.Layout? _frame, _outer, _text;
     private readonly ScreenPalette? _palette;
     private readonly Func<string, int, byte[]?>? _block;
     private int _wallSet = -1, _borders = -1;
     private int? _pictureBlock;
     private byte[]? _picture;
 
-    private PodClientView(PodViewScreen screen, PodFrame.Layout? frame, PodFrame.Layout? outer, ScreenPalette? palette,
-        Func<string, int, byte[]?>? block)
+    private PodClientView(PodViewScreen screen, PodFrame.Layout? frame, PodFrame.Layout? outer, PodFrame.Layout? text,
+        ScreenPalette? palette, Func<string, int, byte[]?>? block, Func<int, IReadOnlyList<VgaColourCycle>>? cycles = null)
     {
+        _cyclesOf = cycles;
         Screen = screen;
         _frame = frame;
         _outer = outer;
+        _text = text;
         _palette = palette;
         _block = block;
         Screen.Art.LoadAreaMapTiles();
@@ -46,7 +48,9 @@ public sealed class PodClientView
         var frames = PodViewImport.FrameLayouts(module);
         return new PodClientView(new PodViewScreen(PodViewImport.Art(module), tables),
             frames is not null && frames.TryGetValue("view", out var l) ? l : null,
-            frames is not null && frames.TryGetValue("clearOuter", out var o) ? o : null, palette, module.ArtData);
+            frames is not null && frames.TryGetValue("clearOuter", out var o) ? o : null,
+            frames is not null && frames.TryGetValue("text", out var t) ? t : null, palette, module.ArtData,
+            id => PodViewImport.ColourCycles(module, id));
     }
 
     /// <summary>PoD <c>root:14f4</c>: CLEARBOX (0, 0)..(38, 22), then the outer frame <c>root:14e6</c> (BORDERS' pieces).</summary>
@@ -87,12 +91,14 @@ public sealed class PodClientView
                 _picture = a.Compose(0);
                 _pictureSize = (a.Width, a.Height);
                 LoadColours(a.Colours);
+                StartCycling(block, Screen.Palette.Clone());
             }
         }
         if (_frame is { } layout)
             DrawPieces(f, layout);
         if (_picture is { } px)
             VgaDraw.Picture(f, X, Y, _pictureSize.W, _pictureSize.H, px);
+        Cycle();
         _palette?.SyncVga();
     }
 
@@ -113,6 +119,124 @@ public sealed class PodClientView
         Screen.Palette.Load(c.First, c.Rgb6);
         Screen.ViewColoursDue = true;
         _palette?.SyncVga();
+        _outdoorInDac = -1;
+        _cycles = [];
+    }
+
+    // ---- Colour cycling (PoD tpov_0111:0000, the wait loop tpov_0108:1240, tpov_0111:0bd8) -------------------------
+
+    private readonly Func<int, IReadOnlyList<VgaColourCycle>>? _cyclesOf;
+    private IReadOnlyList<VgaColourCycle> _cycles = [];
+    private VgaPalette? _cycled; // DS:CC1E, the picture's colours the ranges turn in
+    private readonly long[] _lastTurn = new long[4];
+    private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>Root <c>539d</c>'s clock: hundredths of a second.</summary>
+    private static long Hundredths => Clock.ElapsedMilliseconds / 10;
+
+    /// <summary>PoD <c>tpov_0111:0000</c>(id): the picture's ranges (DS:0CB0 + 12k into DS:AA09; none: DS:AA08 := 0),
+    /// turning in <paramref name="colours"/> (DS:CC1E).</summary>
+    private void StartCycling(int id, VgaPalette colours)
+    {
+        _cycles = _cyclesOf?.Invoke(id) ?? [];
+        _cycled = colours;
+        Array.Fill(_lastTurn, Hundredths); // [?] the times the wait loop starts from
+    }
+
+    /// <summary>
+    /// The wait loop's turn (PoD <c>tpov_0108:1240</c>..<c>:1309</c>): each range whose rate is not 0 and whose last turn
+    /// is more than its rate ago turns once (<c>tpov_0111:0bd8</c>(i), <see cref="PodColourCycling.Rotate"/> in DS:CC1E,
+    /// then into the DAC). The × 5 while a song plays (DS:92C0 = 2) is not applied [?].
+    /// </summary>
+    private void Cycle()
+    {
+        if (_cycled is not { } pic)
+            return;
+        long now = Hundredths;
+        for (int i = 0; i < _cycles.Count && i < _lastTurn.Length; i++)
+        {
+            var c = _cycles[i];
+            if (c.Count <= 0 || !PodColourCycling.Due(c, now - _lastTurn[i], false))
+                continue;
+            PodColourCycling.Rotate(pic, c);
+            Screen.Palette.CopyFrom(pic, c.First, c.Count);
+            _lastTurn[i] = now;
+        }
+    }
+
+    // ---- The outdoor picture (PoD tpov_0111:0b1c / :0baf) --------------------------------------------------------
+
+    /// <summary>The outdoor picture every PoD redraw outside the 3D view and outdoor ECL PICTURE draw: BIGPIC1.</summary>
+    public const string OutdoorFile = "BIGPIC1";
+
+    private int _outdoorBlock = -1, _outdoorInDac = -1, _outdoorColoursOf = -1;
+    private VgaPalette? _outdoorColours;
+    private PodStill? _outdoor;
+    private byte[]? _marker;
+    private bool _markerRead;
+    private readonly PodOverlandMarker _markerDraw = new();
+
+    /// <summary>
+    /// The outdoor picture <paramref name="v"/> (0xF0..0xFE) on the full screen, as PoD <c>tpov_0111:0b1c</c>(v) loads it and
+    /// <c>tpov_0111:0baf</c> draws it: <c>0b1c</c> frees the pictures (<c>:096e</c>), loads block v of <c>"bigpic1"</c>
+    /// (CS:0B14; <c>root:1f82</c>(name, v, 0, 0, DS:AAD7); DS:AADB := v, the copy kept while DS:AADB = v) and puts its
+    /// colours 32..255 into the DAC (<c>root:3acd</c>(DS:CC1E, 0xE0, 0x20), <c>root:3b54</c>(DS:D51E, 0xE0, 0x20); the kept
+    /// copy: <c>root:3b54</c>(DS:CC1E, 0xE0, 0x20)); <c>0baf</c>: the frame <c>root:1557</c> (CLEARBOX (1, 1)..(38, 22),
+    /// the outer frame and row 16's bar), then the picture at cell (1, 1) (<c>root:2b1b</c>(DS:AAD7, 1, 1)). The overland
+    /// (game mode 3, global byte 0x23 = 1) then puts the party marker on it (<c>tpov_00ff:0000</c>,
+    /// <see cref="PodOverlandMarker"/>). <c>tpov_0111:0000</c>(v) sets up the picture's colour cycling (<see cref="Cycle"/>); the
+    /// loading line around a new block's load (<c>root:5754</c>: CS:0F4E at (0, 24) in 10, then <c>root:578d</c> blanks row
+    /// 24) is a load-time artifact, not drawn.
+    /// </summary>
+    public void DrawOutdoor(IndexedFrame f, int v, PodGame game, bool marker)
+    {
+        var g = game.Memory.PodGlobals;
+        if (g[0x39] != _borders)
+        {
+            _borders = g[0x39];
+            Screen.LoadBorders(_borders);
+        }
+        if (_outdoorBlock != v)
+        {
+            _outdoorBlock = v;
+            _outdoorInDac = -1;
+            _outdoor = _block?.Invoke(OutdoorFile, v) is { } b ? PodStill.TryDecode(b) : null;
+        }
+        if (_outdoor is { } still && _outdoorInDac != v)
+        {
+            // :0b1c: a new block's colours, or the kept copy DS:CC1E (its turned ranges as they were) while DS:AADB = v
+            bool kept = _outdoorColours is not null && _outdoorColoursOf == v;
+            LoadColours(still.Colours); // the 3D redraw puts the view's colours back afterwards (DS:D91E)
+            if (kept)
+                Screen.Palette.CopyFrom(_outdoorColours!, still.Colours.First, still.Colours.Count);
+            else
+            {
+                _outdoorColours = Screen.Palette.Clone();
+                _outdoorColoursOf = v;
+            }
+            StartCycling(v, _outdoorColours!);
+            _outdoorInDac = v;
+        }
+        _pictureBlock = null; // :096e: the head picture freed (DS:AAD5 := 0xFF)
+        if (_text is { } layout)
+            DrawPieces(f, layout);
+        if (_outdoor is { Items.Count: > 0 } pic)
+            VgaDraw.Picture(f, 8, 8, pic.Width, pic.Height, pic.Items[0]);
+        if (marker && Marker() is { } m)
+            _markerDraw.Draw(f, game.Memory, m);
+        Cycle();
+        _palette?.SyncVga();
+    }
+
+    /// <summary>The marker <c>cursor</c> block 1 (DS:C5A1, loaded by the start-up <c>tpov_0079:01d1</c>).</summary>
+    private byte[]? Marker()
+    {
+        if (!_markerRead)
+        {
+            _markerRead = true;
+            _marker = _block?.Invoke("CURSOR", 1) is { } b && PodStill.TryDecode(b) is { Items.Count: > 0 } s ? s.Items[0] : null;
+        }
+        return _marker;
     }
 
     /// <summary>The redraw <c>tpov_010e:0000</c> (PoD) in 3D: the frame, then the view (or the area map).</summary>
@@ -130,6 +254,8 @@ public sealed class PodClientView
             _wallSet = game.WallSet;
             Screen.LoadWallSet(_wallSet);
         }
+        _outdoorInDac = -1; // the view's colours are back in the DAC after this redraw
+        _cycles = [];
         if (_frame is { } layout)
             DrawPieces(f, layout);
         if (game.Map is { } map)

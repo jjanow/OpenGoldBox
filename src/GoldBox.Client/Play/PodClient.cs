@@ -7,8 +7,8 @@ using GoldBox.Data.Pod;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// Pools of Darkness in the Client (PLAN step 3 G6, docs/re/pod-explore.md section 5): under the developer switch
-/// <c>--unplayable</c> only (<see cref="GameModule.Playable"/> still refuses PoD), from <c>--module DIR</c> or a PoD game
+/// Pools of Darkness in the Client (PLAN step 3 G6, docs/re/pod-explore.md section 5; playable since s185), from
+/// <c>--module DIR</c> or a PoD game
 /// folder (imported into the module cache as <c>pod-…</c>); the shipped or the player's save (<c>saves/pod/</c>),
 /// <see cref="PodGame"/> on the logic thread and <see cref="Screens.PodExploreScreen"/>. The other lanes' screens come in
 /// through <see cref="Hooks"/>.
@@ -36,13 +36,11 @@ public sealed class PodClient
     }
 
     /// <summary>
-    /// The PoD run this start asks for, or null: <c>--unplayable</c> with a PoD module (<c>--module</c>) or a PoD game
+    /// The PoD run this start asks for, or null: a PoD module (<c>--module</c>) or a PoD game
     /// folder (<paramref name="gameDir"/>, imported once per build into <paramref name="cacheRoot"/>).
     /// </summary>
     public static PodClient? Open(ClientOptions options, string? gameDir, string cacheRoot)
     {
-        if (!options.Unplayable)
-            return null;
         string? moduleDir = options.ModuleDirectory;
         if (moduleDir is null)
         {
@@ -58,7 +56,18 @@ public sealed class PodClient
                 Directory.Move(temp, moduleDir);
             }
         }
-        var content = GameModule.OpenContent(moduleDir);
+        // A folder that is no module, or another game's (s186 lane R: an unreadable manifest threw here once the flip let
+        // every --module through): not PoD's, so the start goes on to the other games' module check and its message.
+        GameModule content;
+        try
+        {
+            content = GameModule.OpenContent(moduleDir);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidDataException
+                                   or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
         return content.Game == GameProfiles.Pod ? new PodClient(content, moduleDir) : null;
     }
 

@@ -108,6 +108,16 @@ public class PodFightStartProgramTests
             }
             var map = (CombatMap)fight.Geometry;
             string id = $"case {n}";
+            if (n == 1)
+            {
+                // the kit's aim reads PoD tpov_00bb:0d5b (FightSpells.PodRange), not the bare seam default 1: a spell
+                // whose range is a fixed amount above 1 (no per-level part, no area, not a touch spell)
+                var table = kit.Spells;
+                int sp = Enumerable.Range(1, table.Size - 1).First(i => table[i].RangeVar == 0 && table[i].RangeFixed is > 1 and < 0xFF
+                                                                        && table[i].Area == 0 && i != 0x7D);
+                Assert.Equal(table[sp].RangeFixed, fight.PodAim!.SpellRange(sp));
+                Assert.Equal(((FightSpells)fight.Spells!).Range(sp), fight.PodAim.SpellRange(sp));
+            }
             void Check<T>(string what, T want, T got)
             {
                 if (!EqualityComparer<T>.Default.Equals(want, got))

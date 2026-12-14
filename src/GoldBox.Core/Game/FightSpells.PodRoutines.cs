@@ -32,22 +32,18 @@ public sealed partial class FightSpells
     /// (confirmed by the routine oracle).</summary>
     public static readonly Dictionary<ushort, ushort> PodAsCurse = new()
     {
-        [0x2581] = 0x2519, // PoD tpov_00bb:2581 26 Slow Poison = Curse tpov_00c2:2519
         [0x270E] = 0x2681, // PoD tpov_00bb:270e 28 = Curse tpov_00c2:2681
         [0x2E8F] = 0x2FC4, // PoD tpov_00bb:2e8f 37 = Curse tpov_00c2:2fc4
-        [0x2F08] = 0x30DC, // PoD tpov_00bb:2f08 39, 106 Cure Disease = Curse tpov_00c2:30dc
         [0x2F48] = 0x30F9, // PoD tpov_00bb:2f48 40 = Curse tpov_00c2:30f9
         [0x3B7B] = 0x3F2C, // PoD tpov_00bb:3b7b 57 = Curse tpov_00c2:3f2c
         [0x3E7D] = 0x41DA, // PoD tpov_00bb:3e7d 67, 107 Neutralize Poison = Curse tpov_00c2:41da
         [0x412A] = 0x4479, // PoD tpov_00bb:412a 73 Dispel Evil = Curse tpov_00c2:4479
-        [0x451E] = 0x486D, // PoD tpov_00bb:451e 82 Confusion = Curse tpov_00c2:486d
-        [0x4693] = 0x4AE2, // PoD tpov_00bb:4693 84 Fear = Curse tpov_00c2:4ae2
     };
 
     /// <summary>PoD routines with their own port in this file.</summary>
     public static readonly HashSet<ushort> PodOwn =
     [
-        0x5C8B, 0x617E, 0x582B, 0x58E3, 0x5A2D, 0x5BC7, 0x5382, 0x54D9, 0x55C0, 0x560D, 0x57B2, 0x50F8, 0x5142, 0x51D1, 0x5272, 0x52B8, 0x219D, 0x3012, 0x3336, 0x2D20, 0x3AD0, 0x3D5E, 0x4CDE, 0x4DF8, 0x4B22, 0x442A, 0x448F, 0x47DF, 0x4BCE, 0x3F73, 0x3FFA, 0x495E, 0x41D1, 0x429B, 0x4365, 0x1DD6, 0x3BBC, 0x3CED, 0x40A2, 0x4E3D, 0x2625, 0x2B20, 0x3C06, 0x3A62, 0x3C8B, 0x1D6C, 0x1D9F, 0x1F4F, 0x203F, 0x223D, 0x236D, 0x24AC,
+        0x5C8B, 0x617E, 0x582B, 0x58E3, 0x5A2D, 0x5BC7, 0x5382, 0x54D9, 0x55C0, 0x560D, 0x57B2, 0x50F8, 0x5142, 0x51D1, 0x5272, 0x52B8, 0x219D, 0x2581, 0x2F08, 0x451E, 0x4693, 0x3012, 0x3336, 0x2D20, 0x3AD0, 0x3D5E, 0x4CDE, 0x4DF8, 0x4B22, 0x442A, 0x448F, 0x47DF, 0x4BCE, 0x3F73, 0x3FFA, 0x495E, 0x41D1, 0x429B, 0x4365, 0x1DD6, 0x3BBC, 0x3CED, 0x40A2, 0x4E3D, 0x2625, 0x2B20, 0x3C06, 0x3A62, 0x3C8B, 0x1D6C, 0x1D9F, 0x1F4F, 0x203F, 0x223D, 0x236D, 0x24AC,
     ];
 
     private bool PodMoreRoutine(ushort r, int spell, EclCharacter caster)
@@ -129,6 +125,21 @@ public sealed partial class FightSpells
                 return true;
             case 0x495E: // PoD tpov_00bb:495e 86 Fumble
                 PodFumble(spell, caster);
+                return true;
+            case 0x2581: // PoD tpov_00bb:2581 26 Slow Poison
+                PodSlowPoison(spell, caster);
+                return true;
+            case 0x2F08: // PoD tpov_00bb:2f08 39, 106 Cure Disease: the cure :2c67 on DS:AD3B, its line when cured
+                if (First is { } t39 && PodCureDisease(t39, spell))
+                    Event?.Invoke(t39, spell, EffectEvent.Other);
+                return true;
+            case 0x451E: // PoD tpov_00bb:451e 82 Confusion: Curse's tpov_00c2:486d inside DS:A7DC = 1 ... 0
+                PodA7DC = 1;
+                CotabRoutineAt(0x486D, spell, caster);
+                PodA7DC = 0;
+                return true;
+            case 0x4693: // PoD tpov_00bb:4693 84 Fear
+                PodFear(spell);
                 return true;
             case 0x4B22: // PoD tpov_00bb:4b22 92 Cone of Cold
                 PodConeOfCold(spell, caster);
@@ -745,6 +756,74 @@ public sealed partial class FightSpells
         Event?.Invoke(c, spell, EffectEvent.Other);
         Effects.RemoveEffect(c, id, node);
         return true;
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:2581 (id 26 Slow Poison; Curse's tpov_00c2:2519 differs) on DS:AD3B (no nil test; nil: nothing, rule
+    /// (b)): status 0x1ED = 1 (dead) → the list's first entry nil, nothing else. Carrying effect 0x37 (<c>tpov_00ec:27c1</c>):
+    /// hit points 0x1FC 0 → 1; status 0x1ED := 0 and in play 0x1EE := 1 (PoD's own; Curse calls handler 0x4E instead);
+    /// the resolution <c>:0ed6</c> with strength 255 and removal on, then effect 0x0F for 10 minutes, param 255, removal
+    /// on (<c>tpov_00e2:13e5</c>, no text).
+    /// </summary>
+    private void PodSlowPoison(int spell, EclCharacter caster)
+    {
+        if (First is not { } t)
+            return;
+        if (t[0x1ED] == 1)
+        {
+            Targets[0] = null;
+            return;
+        }
+        if (EffectHandlers.FindEffect(t, 0x37) is null)
+            return;
+        if (t[0x1FC] == 0)
+            t[0x1FC] = 1;
+        t[0x1ED] = 0;
+        t[0x1EE] = 1;
+        Resolve(spell, 0xFF, true, 0, 0, caster);
+        EffectHandlers.AddEffect(t, 0x0F, 10, 0xFF, true);
+    }
+
+    /// <summary>
+    /// PoD tpov_00bb:4693 (id 84 Fear; Curse's tpov_00c2:4ae2 differs): DS:A7DC = 1; the cone <c>:1736</c>(6, 3) from the
+    /// current creature toward the aim; no targets → DS:A7DC = 0, done. Each target of DS:AD3A (no nil test; nil
+    /// skipped, rule (b)) saves (<c>tpov_00e2:12c9</c>, type 4): saved → its line; failed → effect 0x6F (Curse 0x8E) for
+    /// the duration <c>:0e1d</c>(0x54), param 0, removal on, a save negates (<c>tpov_00e2:2039</c>, the spell's text);
+    /// then only when the target carries 0x6F (<c>tpov_00ec:27c1</c>; Curse writes regardless): combat record +0x0F
+    /// (forced to flee) := 1, 0x1F0 := 1, control byte 0x147 at or below 0x7F → 0xB3, combat record +9 (last struck)
+    /// := nil. Then DS:A7DC = 0. Pinned in a fight by the oracle (s186: pod_spell_fight_oracle.py's 84 cases,
+    /// PodSpellFightTests; the cone with no creature on its main line is the known stack-residue case, not compared).
+    /// </summary>
+    private void PodFear(int spell)
+    {
+        PodA7DC = 1;
+        if (_fight?.Geometry is null)
+            Targets.Clear();
+        else
+            PodCone(6, 3); // PoD tpov_00bb:1736 (FightSpells.PodFight.cs)
+        foreach (var t in Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            bool saved = Effects.SavingThrow(t, 4, 0);
+            if (saved)
+            {
+                Event?.Invoke(t, spell, EffectEvent.Unaffected);
+                continue;
+            }
+            Effects.AddEffectWithMessage(t, 0x6F, Duration(0x54), 0, true, 1, saved, EffectEvent.EffectGained,
+                SpellText(spell));
+            if (EffectHandlers.FindEffect(t, 0x6F) is null)
+                continue;
+            if (InCombat)
+                F.Record(t)[CombatRecord.Turned] = 1; // PoD +0x0F
+            t[0x1F0] = 1;
+            if (t[0x147] <= 0x7F)
+                t[0x147] = 0xB3;
+            if (InCombat)
+                F.Record(t).Other = null;
+        }
+        PodA7DC = 0;
     }
 
     /// <summary>PoD tpov_00bb:2c67, the disease cure on DS:AD3B (Curse's tpov_00c2:3037): the lock DS:A7DB = 1;

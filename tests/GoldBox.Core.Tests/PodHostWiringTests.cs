@@ -146,6 +146,49 @@ public class PodHostWiringTests
         PodHostScreens.TitleMusic(unit); // refused in mode 5
         Assert.DoesNotContain("load 1", log.Calls);
     }
+    /// <summary>The main program's song stop (PoD root:5a98 / root:5a1b) reaches the sound unit (function 3).</summary>
+    [Fact]
+    public void Stop_music_hook_stops_the_song_on_the_sound_unit()
+    {
+        var hooks = new PodHooks();
+        var log = new SoundLog();
+        var unit = new PodSoundUnit(log) { Mode = 3 };
+        PodHostScreens.AttachSound(hooks, unit);
+        hooks.Sound!(true, 2);
+        hooks.StopMusic!();
+        Assert.Equal(["load 2", "call 1", "call 3"], log.Calls);
+        Assert.Equal(0, unit.MusicState);
+    }
+
+    /// <summary>
+    /// DAMAGE's apply PoD tpov_0055:157f on the game host (s186): the line ("  " + name + the program's words) and the hit
+    /// tpov_00ec:2851: a few points lower the HP; more than HP + 10 says "dies" and the member is dead (status 6, out of
+    /// play); a member out of play is left alone. SETUPMON's distance tpov_0055:03d7 is at most 2.
+    /// </summary>
+    [PodFact]
+    public void Damage_apply_prints_the_line_and_hits_through_the_programs_rules()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        g.Begin();
+        IEclHost host = new PodGameHost(g);
+        var party = g.Memory.Party!;
+        var a = party.Members[0];
+        var b = party.Members[1];
+        byte hp = a[CreatureField.Hp];
+        player.Log.Clear();
+        host.PodApplyDamage(a, 1);
+        Assert.Equal(hp - 1, a[CreatureField.Hp]);
+        Assert.Contains(player.Log, l => l.StartsWith("print   " + a.Name, StringComparison.Ordinal) && l.Contains('1'));
+        host.PodApplyDamage(b, b[CreatureField.Hp] + 11);
+        Assert.Equal(0, b[CreatureField.InPlay]);
+        Assert.Equal((byte)CreatureStatus.Dead, b[CreatureField.Status]);
+        int lines = player.Log.Count;
+        host.PodApplyDamage(b, 5); // out of play: nothing
+        Assert.Equal(lines, player.Log.Count);
+        Assert.InRange(host.PodDistanceAhead(), 0, 2);
+    }
+
     /// <summary>SHOP's stock hook answers set 3 from GAME.EXE's tables (PoD tpov_0040:251f, lane H: 11 ids).</summary>
     [PodFact]
     public void Shop_stock_hook_reads_the_programs_sets()
@@ -199,7 +242,8 @@ public class PodHostWiringTests
         int count = who.Items.Count;
         PodHostScreens.AttachTown(g.Hooks, null, new PodVaultFiles(n => files.GetValueOrDefault(n), (n, b) => files[n] = b));
         g.Hooks.Vault!(g);
-        Assert.Contains(player.Menus, m => m.StartsWith("VIEW/POOL/", StringComparison.Ordinal) && m.EndsWith("/ITEMS/EXIT", StringComparison.Ordinal));
+        // the words DS:3196 "View Pool ... Items Exit" (mixed case: each word one entry, s186)
+        Assert.Contains(player.Menus, m => m.StartsWith("View/Pool/", StringComparison.Ordinal) && m.EndsWith("/Items/Exit", StringComparison.Ordinal));
         Assert.Equal(count - 1, who.Items.Count);
         var (_, items, _) = PodVault.Read(files[PodVault.TempFileName]);
         Assert.Single(items);
@@ -208,7 +252,7 @@ public class PodHostWiringTests
         // a second visit reads tmpVault.dat back: TAKE is offered (the vault holds the item)
         player.Menus.Clear();
         g.Hooks.Vault!(g);
-        Assert.StartsWith("VIEW/TAKE/POOL/", player.Menus[0], StringComparison.Ordinal);
+        Assert.StartsWith("View/Take/Pool/", player.Menus[0], StringComparison.Ordinal);
     }
 
     /// <summary>Answers menus by label (an item equal to it, case and spaces ignored, or "#n" for row n); out of labels,
@@ -347,21 +391,96 @@ public class PodHostWiringTests
         Assert.NotNull(fx.PodEngine);
     }
     /// <summary>Lane G2's camp Magic menu (PoD tpov_006b:10ac) and Alter's Order (PoD tpov_006b:1445) from the camp hook:
-    /// the Magic words offered and left; Order moves the current member up one place.</summary>
+    /// the Magic words offered and left; Order's two words (Select or Place, Exit; s186).</summary>
     [PodFact]
     public void Camp_magic_and_order_run_lane_g2s_menus()
     {
-        // camp MAGIC (2), magic (the program's words DS:32CE, s185): the last word (Exit); camp ALTER (4), Alter ORDER (0), Order SELECT (0), UP (0), DONE (2),
-        // Order EXIT (2), Alter EXIT (5), camp EXIT (6)
-        var player = Player(2, 99, 4, 0, 0, 0, 2, 2, 5, 6);
+        // camp MAGIC (2), magic (the program's words DS:32CE, s185): the last word (Exit); camp ALTER (4), Alter ORDER (0),
+        // Order SELECT (0), PLACE (0), EXIT (1), Alter EXIT (5), camp EXIT (6)
+        var player = Player(2, 99, 4, 0, 0, 0, 1, 5, 6);
         var g = PodGameTests.ShippedA(player);
-        var party = g.Memory.Party!;
-        party.CurrentIndex = 1;
-        var second = party.Members[1];
         Assert.False(PodHostScreens.Camp(g));
         Assert.Contains(player.Log, l => l.StartsWith("menu Cast/", StringComparison.Ordinal));
-        Assert.Same(second, party.Members[0]);
+        int order = player.Log.IndexOf("menu Select/Exit");
+        Assert.True(order >= 0);
+        Assert.Equal("menu Place/Exit", player.Log.Skip(order + 1).First(l => l.StartsWith("menu", StringComparison.Ordinal)));
         Assert.Empty(player.Answers);
+    }
+
+    /// <summary>The Items page's list (PoD tpov_00aa:1320, read s186): the widget tpov_0108:1d45 in (1, 5)..(38, 22) with
+    /// DS:2DA1's words and the entries' table (last word 8), over the heading (the outer frame, the name at (1, 1), the
+    /// title at the name's length + 4 in colour 10, "Ready Item" at (1, 3) in 15); a word answers for the lit row.</summary>
+    [PodFact]
+    public void Items_page_lists_in_the_programs_window_with_its_words()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        var program = PodProgram.Open(PodData.Dir!);
+        var who = g.Memory.Party!.Current!;
+        var item = who.Items.First(i => i[0x34] != 0 && i[0x36] == 0);
+        player.ListAnswers.Enqueue((0, who.Items.IndexOf(item))); // Ready on the item (unreadies it)
+        PodHostScreens.ItemsPage(g, who, program);
+        Assert.Equal(0, item[0x34]);
+        Assert.Equal(2, player.Lists.Count); // the list again, then Exit (0x1B)
+        var spec = player.Lists[0];
+        Assert.Equal((1, 5, 0x26, 0x16, (byte)8), (spec.Left, spec.Top, spec.Right, spec.Bottom, spec.Last));
+        Assert.Equal("Ready Use Trade Deposit Drop Halve Join Sell Id", spec.Word);
+        var m = g.Memory;
+        Assert.Equal(PodTownScreens.ItemsEntries(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], false), spec.Shown);
+        Assert.Empty(player.PageShown); // taken down after the page (no View around it)
+    }
+
+    /// <summary>View's Spells (PoD tpov_00aa:0c9d → tpov_00aa:30f3(0, 0, −1)): the memorised spells' list, not refused
+    /// (s186).</summary>
+    [PodFact]
+    public void View_spells_shows_the_memorised_list()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        g.UseRecalc(PodProgram.RecalcFor(PodData.Dir!));
+        var program = PodProgram.Open(PodData.Dir!)!;
+        PodHostScreens.AttachItems(new PodHooks(), program);
+        var party = g.Memory.Party!;
+        var (who, spell) = party.Members.SelectMany(m => Enumerable.Range(1, FightSpells.PodLastId)
+            .Where(id => FightSpells.PodCanCast(g.Kit!.Spells[id].CastClass, m, false, false)).Select(id => (m, id))).First();
+        party.CurrentIndex = party.Members.IndexOf(who);
+        for (int k = 0; k <= 0x8C; k++)
+            who[0x1E + k] = 0;
+        who[0x1E] = (byte)spell;
+        var entries = PodTownScreens.ViewEntries(who, g.Memory.GameMode).ToList();
+        Assert.Contains(1, entries);
+        player.Answers.Enqueue((ushort)entries.IndexOf(1)); // Spells
+        player.Answers.Enqueue(99);                         // the list: past the end
+        player.Answers.Enqueue(99);                         // View: Exit
+        PodHostScreens.View(g, program);
+        Assert.DoesNotContain(player.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
+        Assert.Contains(player.Log, l => l.StartsWith("menu ", StringComparison.Ordinal) && l.Contains(PodHostScreens.SpellName(spell), StringComparison.Ordinal));
+    }
+
+    /// <summary>Alter's Order (PoD tpov_006b:1445, read s186): the prompt DS:29CA and words DS:2EE8; Up / Down go to the
+    /// member keys until Select, then move the current member; the member message DS:20FD on Select.</summary>
+    [PodFact]
+    public void Order_moves_the_current_member_after_select()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        var party = g.Memory.Party!;
+        Assert.True(party.Members.Count >= 3);
+        party.CurrentIndex = 0;
+        var first = party.Members[0];
+        // Down (member keys: the second is current), Select, Up (it moves to the top), Place, Escape (extended)
+        foreach (var k in new (int, bool)[] { (0x50, true), (0, false), (0x48, true), (0, false), (0x1B, true) })
+            player.Keys.Enqueue(k);
+        var second = party.Members[1];
+        PodHostScreens.Order(g);
+        Assert.Same(second, party.Members[0]);
+        Assert.Same(first, party.Members[1]);
+        Assert.Same(second, party.Current);
+        var menus = player.Log.Where(l => l.StartsWith("keys", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["keys party order |Select/Exit", "keys party order |Select/Exit", "keys party order |Place/Exit",
+            "keys party order |Place/Exit", "keys party order |Select/Exit"], menus);
+        Assert.Contains("print has been selected", player.Log);
     }
     /// <summary>With the game folder's recalculations (lane R's PodRecalc: PoD tpov_00ec:0ebf) the fight hook starts the
     /// fight with no stand-in.</summary>

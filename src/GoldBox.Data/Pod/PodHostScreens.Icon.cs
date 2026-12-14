@@ -41,7 +41,7 @@ public static partial class PodHostScreens
                 var (a, ext) = p.KeyMenu(null, shown.Select(i => i < line.Length ? line[i] : i.ToString()).ToList());
                 ed.Key(ext ? a : shown[Math.Clamp(a, 0, shown.Count - 1)], ext);
             }
-            if (YesNo(g, Text(g, "PartyMsg.IconOk", "Is this icon ok? ")))
+            if (YesNo(g, Text(g, "PartyMsg.IconOk", "Is this icon ok? "), 0)) // tpov_0075:4385: DS:5362, Yes lit
                 return;
             ed.Restart();
         }

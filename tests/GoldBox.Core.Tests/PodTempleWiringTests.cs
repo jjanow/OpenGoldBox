@@ -125,7 +125,7 @@ public class PodTempleWiringTests
         Assert.Equal(60, who.Word(PodMoney.Coins));
         Assert.Equal(40, to.Word(PodMoney.Coins));
         Assert.Same(to, g.LastTraded);
-        Assert.Contains(p.Log, l => l == "print How much Platinum will you trade? ");
+        Assert.Contains(p.Log, l => l == "amount How much Platinum will you trade?  (10)"); // tpov_00b5:019b on row 24
     }
 
     [PodFact]
@@ -145,7 +145,7 @@ public class PodTempleWiringTests
         Assert.Equal(30u, pool[0]);
         Assert.Equal(before + 20, who.Word(PodMoney.Coins));
         Assert.Contains(p.Log, l => l == "menu Jewelry 10/Platinum 50/Exit");
-        Assert.Contains(p.Log, l => l == "print How much Platinum  will you take? ");
+        Assert.Contains(p.Log, l => l == "amount How much Platinum  will you take?  (10)");
     }
 
     [PodFact]

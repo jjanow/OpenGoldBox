@@ -32,17 +32,53 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     /// whatever the delay factor.</summary>
     public void Delay() => P.Pause(600);
     public ushort VerticalMenu(string prompt, IReadOnlyList<string> choices) => P.Menu(prompt, choices, true);
-    public ushort HorizontalMenu(IReadOnlyList<string> choices) => P.Menu(null, choices, false);
+    /// <summary>
+    /// HMENU (0x2B, PoD <c>tpov_0040:0fe1</c>, read s186 lane R2): DS:AAE5 := 1, the line '~' + choice + ' ' for each
+    /// choice (String[80]), then <c>tpov_0055:0f49</c>(CS:0FE0 "", the line, escape 0, DS:C584), whose '~' line
+    /// <c>tpov_0055:0e45</c> (<see cref="HmenuWords"/>) lowers every other capital: each choice is one word with its first
+    /// letter its hotkey. Before, the script's capitals went to the menu as they were, every letter a word of its own, and
+    /// the line stopped after as many letters as there were choices ("HEAL T").
+    /// </summary>
+    public ushort HorizontalMenu(IReadOnlyList<string> choices)
+    {
+        P.SetMenuLit(1);
+        return P.Menu(null, HmenuWords(choices), false);
+    }
+
+    /// <summary>HMENU's line through <c>tpov_0055:0e45</c>, split back into the choices (each the word as the menu shows
+    /// it; a choice cut by the String[80] is shortened, one cut off entirely is empty).</summary>
+    public static IReadOnlyList<string> HmenuWords(IReadOnlyList<string> choices)
+    {
+        string line = string.Concat(choices.Select(c => "~" + c + " "));
+        if (line.Length > 80)
+            line = line[..80];
+        var buf = PodMenuHelpers.Buffer(line);
+        PodMenuHelpers.TildeLine(buf);
+        string shown = System.Text.Encoding.Latin1.GetString(buf, 1, buf[0]);
+        var words = new List<string>();
+        int at = 0;
+        foreach (var c in choices)
+        {
+            int n = Math.Max(0, Math.Min(c.Length, shown.Length - at));
+            words.Add(shown.Substring(at, n));
+            at = Math.Min(shown.Length, at + c.Length + 1);
+        }
+        return words;
+    }
+    /// <summary>YESNO (0x22, PoD <c>tpov_0040:1677</c>): <c>tpov_0108:2254</c>(DS:278C, DS:5362): Yes lit, Escape asks
+    /// again (<see cref="PodHostScreens.YesNo(IPodPlayer, string?, byte, IReadOnlyList{string})"/>).</summary>
+    public bool YesNo() => PodHostScreens.YesNo(P, null, 0, PodHostScreens.YesNoWords(game));
     public int InputNumber() => P.InputNumber();
     public string InputString() => P.InputString();
     /// <summary>WHO (PoD <c>tpov_0040:1bb5</c>): the member pick <c>tpov_00ec:3497</c>(prompt, 0, 0, var DS:9CEE) makes
-    /// the member picked current; nobody picked keeps the current one [?] (the var's nil case not read).</summary>
+    /// the member picked current; with a = 0 Exit and Escape answer the lit member too, so the pick always answers.</summary>
     public void Who(string prompt)
     {
-        if (P.PickMember(prompt) is { } k && game.Memory.Party is { } party && k >= 0 && k < party.Members.Count)
+        if (game.Memory.Party is { } party && PodHostScreens.PickMember(game, prompt, PodPickArgs.Who(party.CurrentIndex)) is { } k)
             party.CurrentIndex = k;
     }
-    public int? PickCharacter(string prompt) => P.PickMember(prompt);
+    public int? PickCharacter(string prompt) =>
+        PodHostScreens.PickMember(game, prompt, PodPickArgs.Who(game.Memory.Party?.CurrentIndex ?? 0));
     /// <summary>
     /// WAITKEY <c>tpov_0040:1641</c> (and JOURNAL's tail): the one-item menu <c>tpov_0055:0f49</c>("", DS:0E34 "~Press button
     /// or enter to continue", 1, DS:C584), its one word lit on row 24 (the same look as the summary's DS:0E12, s185:
@@ -89,15 +125,13 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     /// <summary>
     /// ECL PICTURE <c>tpov_0040:07db</c> (PoD; the VM ran <see cref="PodViewRedraw.Picture"/> first): a head picture
     /// (v &lt; 0xF0: PIC block v, <c>tpov_0111:01f1</c>("pic", v, 0) and frame 0 at (3, 3), <c>tpov_0111:00a8</c>) goes up in
-    /// the view window; 0xFF takes it down. The outdoor pictures (0xF0..0xFE, <c>tpov_0111:0b1c</c>) are not drawn by the
-    /// Client yet [?]; one takes a head picture down.
+    /// the view window; an outdoor picture (0xF0..0xFE: BIGPIC1 block v on the full screen, <c>tpov_0111:0b1c</c>(v) and
+    /// <c>:0baf</c>, the party marker after it in game mode 3) takes the head picture's place; 0xFF takes both down.
     /// </summary>
     public void Picture(ushort picture)
     {
-        if (picture < 0xF0)
-            P.ViewPicture(picture, true);
-        else
-            P.ViewPicture(null, true);
+        P.ViewPicture(picture < 0xF0 ? picture : null, true);
+        P.OutdoorPicture(picture is >= 0xF0 and < 0xFF ? picture : null);
     }
     public void Clock(ushort minutes) => game.AdvanceClock(1, minutes);
     /// <summary>CLOCK (PoD <c>tpov_0040:1b23</c>) → <c>tpov_00b2:02e7(unit, amount)</c>: <see cref="PodGame.AdvanceClock"/>
@@ -108,6 +142,9 @@ public sealed class PodGameHost(PodGame game) : IEclHost
             game.AdvanceClock(unit, amount);
     }
     public ushort Random(ushort range) => range == 0 ? (ushort)0 : game.Rng.Next(range);
+
+    /// <summary>ECL DAMAGE's attack: PoD <c>tpov_00e2:112c</c>(g, member) (<see cref="EffectHandlers.PodWeaponRoll"/>).</summary>
+    public bool PodAttackHits(EclCharacter member, int attack) => game.Effects.PodWeaponRoll(member, (byte)attack);
     public void ScriptChanging(ushort script) { }
     /// <summary>
     /// CALL's map reads (PoD): 1 = <c>tpov_0055:16b9</c>: the event byte DS:A9F7 read again (<c>tpov_012a:06bc</c>), and
@@ -186,6 +223,68 @@ public sealed class PodGameHost(PodGame game) : IEclHost
             P.Refused("SHOP");
     }
     public void Sound(bool music, byte number) => H.Sound?.Invoke(music, number);
+
+    // ---- DAMAGE's and SETUPMON's callees (s186) ----------------------------------------------------------------------
+    // PoD tpov_0055:157f DAMAGE's apply (PodApplyDamage)
+    // PoD tpov_00e2:112c DAMAGE's attack roll (PodAttackHits)
+
+    /// <summary>
+    /// SETUPMON <c>tpov_0040:02e3</c>'s <c>tpov_0055:03d7</c>(facing, y, x): the free squares ahead
+    /// (<see cref="PodHostScreens.FreeAhead"/>: outdoors 2 with global byte 0x37 := 2, in 3D at most 2); 255 without a map.
+    /// </summary>
+    public byte PodDistanceAhead() => PodHostScreens.FreeAhead(game) ?? 255;
+
+    /// <summary>
+    /// DAMAGE's saving throw: <c>tpov_00e2:12c9</c>(record, g &amp; 7, f &amp; 0x0F) as the handler pushes it (s186, read
+    /// at <c>tpov_0040:18ab</c> / <c>:1910</c>): g &amp; 7 (− 1 for the current character) indexes the save bytes 0x132,
+    /// f &amp; 0x0F is added to the roll; <see cref="Core.Game.EffectHandlers.SavingThrow"/> on the game's PoD engine.
+    /// </summary>
+    /// (The VM's names are swapped: its "bonus" g &amp; 7 is <c>:12c9</c>'s save index, its "type" f &amp; 0x0F the roll's
+    /// addition; checked s186 against <c>:12c9</c>'s 0x132 + index and the pushes at <c>tpov_0040:18b1</c>.)
+    public bool PodSavingThrow(EclCharacter member, int bonus, int type) => game.Effects.SavingThrow(member, bonus, type);
+
+
+    /// <summary>
+    /// DAMAGE's apply <c>tpov_0055:157f</c>(damage, record) (s186): nothing for a record out of play (0x1EE = 0); the line
+    /// "  " + name + (damage above HP + 10 in the program, from HP + 10 here (an original bug fixed): CS:1557 " dies. ", else CS:155F " is hit FOR " + damage + CS:156C " points
+    /// of Damage.") printed in the text window (1, 0x11)–(0x26, 0x16) in 15 on 0 on a new row (DS:9D92 := 0x26; past row
+    /// 0x16 the page prompt and the window cleared: the window print's paging), then the hit <c>tpov_00ec:2851</c>
+    /// (<see cref="Core.Game.EffectHandlers.PodInflictDamage"/>: past HP by more than 9 dead, by 1..9 dying, to 0
+    /// unconscious), then the party list redrawn (<c>root:56f7</c>, <c>tpov_00ec:07c0</c>: the Client's list follows the
+    /// records).
+    /// </summary>
+    public void PodApplyDamage(EclCharacter member, int damage)
+    {
+        if (member[CreatureField.InPlay] == 0)
+            return;
+        ushort dmg = (ushort)damage;
+        var texts = game.Content.ModuleTexts();
+        string T(string key) => texts?.GetValueOrDefault(key) ?? "";
+        // the program says "dies" only above HP + 10, while the hit kills from HP + 10 on: an original bug, fixed
+        // (docs/re/original-bugs.md "a script's damage that kills reads as a hit")
+        string line = member[CreatureField.Hp] + 10 <= dmg
+            ? "  " + member.Name + T("Msg.DamageDies")
+            : "  " + member.Name + T("Msg.DamageHitFor") + dmg.ToString(System.Globalization.CultureInfo.InvariantCulture)
+              + T("Msg.DamagePoints");
+        P.PrintReturn();
+        P.PrintIn(line, false, 15);
+        Core.Game.EffectHandlers.PodInflictDamage(member, dmg, null);
+    }
+
+    /// <summary>ADD EXP's can-train byte <c>tpov_00ec:38fa</c> (<see cref="Core.Game.PodTraining.CanTrain"/>, as the
+    /// after-combat award's); without the program's tables the byte stays as it is.</summary>
+    public byte PodCanTrain(EclCharacter member)
+    {
+        if (!_trainingTried)
+        {
+            _trainingTried = true;
+            _training = PodProgram.TrainingFor(game.Content);
+        }
+        return _training is { } t ? (t.CanTrain(member.Record) ? (byte)1 : (byte)0) : member[PodRecord.CanTrain];
+    }
+
+    private Core.Game.PodTraining? _training;
+    private bool _trainingTried;
 
     // ---- Not reached by PoD's handlers -----------------------------------------------------------------------------
     public ushort Parley(ushort haughty, ushort sly, ushort nice, ushort meek, ushort abusive) => 0;

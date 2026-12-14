@@ -126,8 +126,16 @@ body would run (a target listed twice) are not compared until the PoD handler se
 **The other routines (s176 lane E2, `FightSpells.PodRoutines.cs`, `PodSpellRoutineTests`):** every id below is pinned
 against the program called alone outside a fight (20 cases per id, the effects the routines look for on the creatures,
 the handler bodies of lane F running on both sides; the recalculation `tpov_00e2:186e` and the heal `:212c`, lane R's,
-trapped and their calls compared). Run as Curse's port unchanged (`PodAsCurse`, the ledger's pairing): 26, 28, 37, 39,
-40, 48, 55, 57, 67, 70, 73, 82, 84, 106, 107. Own PoD ports (where they differ from Curse / SotSB):
+trapped and their calls compared). Run as Curse's port unchanged (`PodAsCurse`, the ledger's pairing): 28, 37,
+40, 48, 55, 57, 67, 70, 73, 107; 82 as Curse's inside DS:A7DC = 1 … 0. Own PoD ports (where they differ from Curse / SotSB):
+- `:2581` (26): a dead target (status 1) leaves the list; with effect 0x37: hit points 0 → 1, status 0x1ED := 0, in
+  play 0x1EE := 1 (Curse calls handler 0x4E instead), the resolution (strength 255, removal on), effect 0x0F for 10
+  minutes, param 255, removal on (`tpov_00e2:13e5`) (s186).
+- `:2f08` (39, 106): the cure `:2c67` on DS:AD3B (0x22; 0x2B with 0x2C, 0x1F and the recalculation
+  `tpov_00e2:186e`(target, 0)), then its own line when anything was cured (s186).
+- `:4693` (84): DS:A7DC = 1; the cone `:1736`(6, 3); per target a save (type 4); failed: effect 0x6F (Curse 0x8E) for
+  `:0e1d`(0x54), param 0, removal on; only when 0x6F took: combat +0x0F := 1, 0x1F0 := 1, 0x147 at or below 0x7F →
+  0xB3, combat +9 nil; saved: its line; DS:A7DC = 0 (s186; no in-fight oracle case yet).
 - `:1cb4`(text, side) Bless / Curse: DS:A7DC = 1; a target off the side, or for Bless in a fight one with an enemy
   beside it (`tpov_00ec:2a6f`), leaves the list; the plain resolution. 1 `:1d6c` the caster's side, 2 `:1d9f` the
   other (`tpov_00ec:29f3`).

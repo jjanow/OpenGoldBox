@@ -57,7 +57,7 @@ public sealed class GameModule : IGameContent
 
     /// <param name="modules">The module and its dependencies.</param>
     /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set the host does not
-    /// play (<see cref="Playable"/>: PoR's, Curse's and SotSB's) is refused. False opens any known profile's module
+    /// play (<see cref="Playable"/>: PoR's, Curse's, SotSB's and PoD's) is refused. False opens any known profile's module
     /// as content only (the headless VM, the importer's check).</param>
     /// <exception cref="UnknownEclProfileException">The manifest names a VM profile the engine does not have.</exception>
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
@@ -76,10 +76,11 @@ public sealed class GameModule : IGameContent
     /// The handler sets the game host plays: PoR's, Curse's since its host loads a save into play
     /// (<c>PorGame.FromCotabSave</c>; how far each Curse routine is ported: docs/re/cotab-routine-ledger.md, Curse St), and
     /// SotSB's since its G6 checks closed (s157: <c>PorGame.FromSotsbSave</c>, <c>SotsbNewGame</c>, the fight, town, camp
-    /// and start menu; PLAN step 2).
+    /// and start menu; PLAN step 2), and PoD's since its G6 ledger closed (s185: no game routine P or U,
+    /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodClient</c>; PLAN step 3).
     /// </summary>
     public static bool Playable(EclProfile profile) =>
-        profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb;
+        profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod;
 
     /// <summary>A module the game host plays (<see cref="Playable"/>; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
     public static GameModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>

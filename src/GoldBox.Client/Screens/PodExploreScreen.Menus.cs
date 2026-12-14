@@ -26,6 +26,8 @@ public sealed partial class PodExploreScreen
         {
             _menuFor = c;
             _menuState.ShowFirst((byte)Math.Max(0, c.Items.Count - 1));
+            if (_player.TakeMenuLit() is { } lit)
+                _menuState.Lit = lit; // DS:AAE5 as the caller set it (HMENU: 1)
             _menu = new PodMenu(_menuState, c.Prompt ?? "", string.Join(' ', c.Items), false);
         }
         return _menu;

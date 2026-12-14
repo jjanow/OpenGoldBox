@@ -6,7 +6,8 @@ namespace GoldBox.Core.Game;
 // PodEffects.Handlers1.cs.
 public sealed partial class PodEffects
 {
-    /// <summary>PoD DS:AE8D <c>[?]</c>: handler 0x59 keeps its param's high bits only while it or the attack roll is set.</summary>
+    /// <summary>PoD DS:AE8D, the fight's round counter (the host feeds <see cref="FightState.RoundCounter"/>): handler 0x59
+    /// keeps its param's high bits only while it or the attack roll is set.</summary>
     public byte CellAE8D { get; set; }
 
     /// <summary>PoD DS:A6E8: an index into the combatant list DS:A583 (<see cref="Combatant"/>); handler 0x4D's new target.</summary>

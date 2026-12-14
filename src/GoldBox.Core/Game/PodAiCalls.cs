@@ -48,7 +48,8 @@ public class PodAiCalls
     /// <summary>PoD <c>tpov_00ec:1aac</c>(text): a line on the message row.</summary>
     public virtual void Line(PodAiText text) { }
 
-    /// <summary>PoD <c>tpov_00a1:3d7e</c>: the gods intervene (key 0x2D: Alt-X's scan code, or '-'); <c>[?]</c> not wired.</summary>
+    /// <summary>PoD <c>tpov_00a1:3d7e</c>: the gods intervene (key 0x2D: Alt-X's scan code, or '-'), the program's debugging
+    /// switch; here nothing (<see cref="PodKitAiCalls.Gods"/> runs it when the Client enables Alt-X).</summary>
     public virtual bool Gods() => false;
 
     /// <summary>PoD <c>tpov_0108:167d</c>: the view brought up to date at the turn's start.</summary>
@@ -175,7 +176,7 @@ public class PodAiCalls
     public virtual bool Thrown(EclCharacter c) => FightRules.HasThrowableWeapon(c, Fight.Items);
 
     /// <summary>PoD <c>tpov_00ec:33e6</c>(1): asked for a party-side creature at the move's start (true: its initiative
-    /// is cleared); <c>[?]</c> what it tests.</summary>
+    /// is cleared): the first party-side dying creature bandaged (<see cref="PodKitAiCalls.PartyHolds"/>); here none.</summary>
     public virtual bool PartyHolds() => false;
 
     /// <summary>PoD <c>tpov_00a1:0fae</c>(creature, target, own side): may the creature target it (lane D's

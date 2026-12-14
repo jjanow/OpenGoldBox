@@ -30,8 +30,30 @@ public class PodGameTests
         public int InputNumber() => 0;
         public string InputString() => " ";
         public void WaitKey() => Log.Add("key");
+        public void BottomLine(string text, byte ink, int milliseconds) => Log.Add($"bottom {text} {ink} {milliseconds}");
         public int? PickMember(string prompt) => 0;
         public void Refused(string what) => Log.Add("refused " + what);
+        /// <summary>Key menu answers (word, false) / (key, true) taken before <see cref="Answers"/>.</summary>
+        public Queue<(int, bool)> Keys { get; } = new();
+        public (int Answer, bool Extended) MemberKeyMenu(string? prompt, IReadOnlyList<string> words)
+        {
+            if (Keys.Count == 0)
+                return (Menu(prompt, words, false), false);
+            Log.Add($"keys {prompt}|{string.Join("/", words)}");
+            return Keys.Dequeue();
+        }
+        /// <summary>The lists with a word table (<see cref="IPodPlayer.ListKeys"/>) and their answers; out of answers, Exit.</summary>
+        public List<PodListWindowSpec> Lists { get; } = [];
+        public Queue<(byte, int?)> ListAnswers { get; } = new();
+        public (byte Key, int? Row) ListKeys(string? prompt, IReadOnlyList<string> rows, PodListWindowSpec spec)
+        {
+            Lists.Add(spec);
+            Log.Add("list " + string.Join("/", rows));
+            return ListAnswers.Count > 0 ? ListAnswers.Dequeue() : ((byte)0x1B, null);
+        }
+        /// <summary>The last page shown.</summary>
+        public IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> PageShown { get; private set; } = [];
+        public void Page(IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> draws) => PageShown = [.. draws];
     }
 
     internal static string Module() =>

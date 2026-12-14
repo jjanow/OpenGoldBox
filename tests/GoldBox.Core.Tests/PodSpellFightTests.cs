@@ -44,7 +44,7 @@ public sealed class PodSpellFightTests
     private static readonly List<string> Skips = [];
 
     /// <summary>The ids pinned in a fight by the fixture's cases.</summary>
-    private const string PinnedInFight = "1,2,41,46,47,51,60,64,92,115";
+    private const string PinnedInFight = "1,2,41,46,47,51,60,64,84,92,115"; // 84 Fear: s186 lane C
 
     /// <summary>The spell-unit handler ids pinned in a fight.</summary>
     private const string PinnedHandlers = "83,84,85,90,91,96,124";
@@ -169,7 +169,7 @@ public sealed class PodSpellFightTests
         var aim = k.GetProperty("aim");
         spells.Aim = (aim[0].GetInt32(), aim[1].GetInt32());
         spells.BindFight(fight);
-        spells.CotabAsProgram = sp is 92; // the cone's sticky listing flag as the program's (Curse's original bug)
+        spells.CotabAsProgram = sp is 84 or 92; // the cone's sticky listing flag as the program's (Curse's original bug)
         if (handler)
         {
             // the pick DS:AB3E entry 0 (PoD tpov_00a1:1f46) answered from the case, as the oracle does

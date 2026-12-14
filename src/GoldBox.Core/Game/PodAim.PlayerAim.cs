@@ -63,6 +63,15 @@ public sealed partial class PodAim
     /// <summary>DS:AB0D := 0xFF when the list's first pick is not the aimer (null = untouched).</summary>
     public byte? AimCursorFlag { get; private set; }
 
+    /// <summary>What the aim's menu is on when <see cref="IPodAimHost.Menu"/> is asked (display only, for a host that draws
+    /// the menu itself): the creature (none), the square (the walk's DS:AEE5 / AEE6), the distance (half squares ÷ 2), the
+    /// sight walk reaching the square, the walk's menu or Aim's, the attack mode and the range.</summary>
+    public readonly record struct AimMenuView(EclCharacter? Creature, int X, int Y, int Distance, bool Reached, bool Walk,
+        byte Attack, byte Range);
+
+    /// <summary>The menu's <see cref="AimMenuView"/>, set before each <see cref="IPodAimHost.Menu"/>.</summary>
+    public AimMenuView MenuView { get; private set; }
+
     /// <summary>The aim's candidates (the list at the aim's frame − 0xDB + 3k: slot, distance, direction) and the index.</summary>
     private readonly List<CombatMap.Target> _aimList = [];
     private int _aimIndex;
@@ -259,6 +268,7 @@ public sealed partial class PodAim
             host.Panel(cand);
             host.Show(cand);
         }
+        MenuView = new AimMenuView(cand, x, y, d, true, false, attack, range);
         return host.Menu(entries);
     }
 
@@ -302,7 +312,8 @@ public sealed partial class PodAim
             var (slot, terrain) = Map.Contents(cx, cy);
             allowed = false;
             int tx = cx, ty = cy, d = 0xFF;
-            if (Map.PodSightWalk(fx, fy, ref tx, ref ty, ref d))
+            bool reached = Map.PodSightWalk(fx, fy, ref tx, ref ty, ref d);
+            if (reached)
             {
                 allowed = true;
                 if (attack != 0)
@@ -342,6 +353,7 @@ public sealed partial class PodAim
             }
             else if (!squares)
                 allowed = false;
+            MenuView = new AimMenuView(c, cx, cy, d, reached, true, attack, range);
             var k = host.Menu(allowed ? [0] : [1]);
             key = k.Key;
             if (k.Extended)

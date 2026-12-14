@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 
 namespace GoldBox.Data.Pod;
@@ -34,6 +35,24 @@ public static partial class PodHostScreens
     private static string Text(PodGame g, string key, string fallback) =>
         g.Content.ModuleTexts()?.GetValueOrDefault(key) is { Length: > 0 } t ? t : fallback;
 
+    /// <summary>The member pick PoD <c>tpov_00ec:3497</c>(prompt, a, b, var member) (<see cref="PodMemberPick"/>) with the
+    /// words DS:2BB6: the member picked (party index), or null.</summary>
+    internal static int? PickMember(PodGame g, string prompt, PodPickArgs args)
+    {
+        var words = Text(g, "PartyMsg.SotsbPickWords", "Select Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        int? k = g.Player.PickMember(prompt, words, args);
+        return k is { } i && i >= 0 && i < (g.Memory.Party?.Members.Count ?? 0) ? i : null;
+    }
+
+    /// <summary><see cref="PickMember(PodGame, string, PodPickArgs)"/> starting from <paramref name="start"/> (the first
+    /// member when not in the party): the member picked, or null.</summary>
+    internal static EclCharacter? PickMember(PodGame g, string prompt, EclCharacter? start, Func<int, PodPickArgs> args)
+    {
+        var members = g.Memory.Party?.Members ?? [];
+        int from = start is not null && members.IndexOf(start) is >= 0 and var i ? i : 0;
+        return PickMember(g, prompt, args(from)) is { } k ? members[k] : null;
+    }
+
     /// <summary>A horizontal menu of <paramref name="words"/> restricted to the <paramref name="offered"/> codes: the code picked.</summary>
     private static int Pick(IPodPlayer p, string[] words, IReadOnlyList<int> offered, string? prompt = null)
     {
@@ -49,6 +68,24 @@ public static partial class PodHostScreens
         var items = offered.Select(c => c < words.Length ? words[c] : c.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList();
         var (a, ext) = p.MemberKeyMenu(prompt, items);
         return ext ? (a, true) : (offered[Math.Clamp(a, 0, offered.Count - 1)], false);
+    }
+
+    /// <summary>
+    /// PoD's yes / no question <c>tpov_0108:2254</c>(text, lit) on the player (s186 lane S5): DS:AAE5 := lit + 1 (the
+    /// caller's default lit: DS:5362 = 0 Yes, DS:5363 = 1 No), the menu <c>tpov_0108:1009</c>(text, "Yes No") until it
+    /// answers a word; Escape asks again (<see cref="PodYesNo"/>, PodMenuWidgetTests). True: Yes. A player that keeps
+    /// answering Escape without a key (a scripted one out of answers) gets the lit word after 16 rounds.
+    /// </summary>
+    internal static bool YesNo(IPodPlayer p, string? text, byte lit, IReadOnlyList<string> words)
+    {
+        for (int round = 0; round < 16; round++)
+        {
+            p.SetMenuLit((byte)(lit + 1));
+            var (a, ext) = p.KeyMenu(text, words);
+            if (!ext && a < 2)
+                return a == 0;
+        }
+        return lit == 0;
     }
 
     /// <summary>PoD <c>tpov_00aa:2f7b</c>(key) on the game's party (<see cref="Core.Explore.PodMemberKeys.ApplyCode"/>).</summary>
@@ -89,6 +126,11 @@ public static partial class PodHostScreens
                 else
                     p.Refused("SAVE");
             },
+            // tpov_006b:2987: tpov_0108:2254(DS:199F "Quit to DOS ", DS:5363), No lit; Yes: root 0670:0000(0), the
+            // program halts (the game ends, as the start menu's Quit)
+            AskQuit = () => YesNo(p, Text(g, "PartyMsg.QuitToDos", "Quit to DOS "), 1, YesNoWords(g)),
+            OnQuit = () => g.Vm.GameEnded = true,
+            Halted = () => g.Vm.GameEnded,
             OnView = () =>
             {
                 if (g.Hooks.View is { } v)
@@ -108,7 +150,11 @@ public static partial class PodHostScreens
             OnFix = () => NewFix(g, rest).Run(ui),
             OnHotKey = c => MemberKey(g, c), // tpov_00aa:2f7b
         };
-        bool ended = menu.Run(offered => MemberPick(p, campWords, offered));
+        // tpov_006b:2866..2892: the redraw tpov_00ec:2ed1 in mode 2 (the Client's: root:153b, PIC 0x80 at (3, 3), the party
+        // list), CLEARBOX (1, 17)..(38, 22) (root:1637), DS:214F at (1, 18) in 10 on 0 (root:4b44)
+        p.ClearText();
+        p.PrintAt(1, 0x12, Text(g, "PodCamp.MakesCamp", "the party makes camp..."), 10);
+                bool ended = menu.Run(offered => MemberPick(p, campWords, offered));
         p.ClearText();
         return ended;
     }
@@ -191,8 +237,31 @@ public static partial class PodHostScreens
     private sealed class RestUi(PodGame g) : ICampRestUi
     {
         public bool ChooseRestTime(RestTimeMenu menu) => false; // PoD's own menu runs (PodCampRest.ChooseRestTime)
-        public bool StopAsked() => false;                        // no key buffer on the logic thread [?]
-        public void ShowRestTime() => g.Player.Print(RestTimeLine(g), true);
+        private bool _lineDrawn;
+
+        /// <summary>
+        /// PoD <c>tpov_00b2:0b81</c>'s key check (s186, read at <c>:0c4a</c>-<c>:0c8f</c>): root:6977 a key waiting, then the
+        /// line redrawn (<c>:04fd</c>(0x70)) and <c>tpov_0108:2254</c>(CS:0B4D "Stop Resting?", DS:5362 = 0: Yes lit); Yes
+        /// stops the rest. The program checks every tick with no wait in the loop; here the key is polled once a drawn
+        /// line (each fifth tick, as the other games' rest, CampScreens.StopAsked), so a key is answered within four ticks.
+        /// </summary>
+        public bool StopAsked()
+        {
+            if (!_lineDrawn)
+                return false;
+            _lineDrawn = false;
+            if (!g.Player.KeyWaiting())
+                return false;
+            ShowRestTimeLine(g, 0);
+            var words = Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return YesNo(g.Player, Text(g, "Msg.StopResting", "Stop Resting? "), 0, words);
+        }
+
+        public void ShowRestTime()
+        {
+            g.Player.Print(RestTimeLine(g), true);
+            _lineDrawn = true;
+        }
         public void PartyHealed(bool anyone) => g.Player.WaitKey();
         public void Memorised(EclCharacter c, int spell) => g.Player.WaitKey();
         public void Scribed(EclCharacter c, int spell) => g.Player.WaitKey();

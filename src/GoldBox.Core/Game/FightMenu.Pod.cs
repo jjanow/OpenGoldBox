@@ -473,16 +473,30 @@ public class PodMenuCalls(FightMenu menu)
     /// <summary>PoD <c>tpov_00a1:3713</c>(creature, 0xFF, 1, 0, 1, var done, var target): Aim.</summary>
     public virtual bool Aim(EclCharacter c) => Menu.PodAimDefault();
     /// <summary>PoD <c>tpov_00aa:1067</c>(var done): the Use screen.</summary>
-    public virtual bool Use(EclCharacter c) => Menu.Screens.Use(Fight, c, Menu);
+    public virtual bool Use(EclCharacter c) => Fight.PodUse is { } use ? WithMenu(() => use(c)) : Menu.Screens.Use(Fight, c, Menu);
     /// <summary>PoD <c>tpov_00aa:0c9d</c>(var done): the View screen.</summary>
-    public virtual bool View(EclCharacter c) => Fight.PodView is { } view ? view(c) : Menu.Screens.View(Fight, c, Menu);
+    public virtual bool View(EclCharacter c) => Fight.PodView is { } view ? WithMenu(() => view(c)) : Menu.Screens.View(Fight, c, Menu);
+
+    private bool WithMenu(Func<bool> screen)
+    {
+        var saved = Fight.PodMenu;
+        Fight.PodMenu = Menu;
+        try
+        {
+            return screen();
+        }
+        finally
+        {
+            Fight.PodMenu = saved;
+        }
+    }
     /// <summary>PoD <c>tpov_00a1:0e67</c>(creature): the attacks left.</summary>
     public virtual void AttacksLeft(EclCharacter c) =>
         FightRules.RecalcAttacksLeft(c, Fight.Record(c), Fight.Items, Fight.State, Fight.Effects, cotab: true);
     /// <summary>PoD <c>tpov_00ec:324c</c>: the fight screen redrawn.</summary>
     public virtual void Redraw() { }
     /// <summary>PoD <c>tpov_00a1:24cd</c>(0, 0, var done): the player's Cast.</summary>
-    public virtual bool Cast(EclCharacter c) => Menu.Cast();
+    public virtual bool Cast(EclCharacter c) => Menu.PodCastDefault(c);
     /// <summary>PoD <c>tpov_00a1:10d8</c>(creature): turn undead.</summary>
     public virtual void TurnUndead(EclCharacter c) => PodTurnUndead.Run(Fight, c, Fight.PodTurn);
     /// <summary>PoD <c>tpov_00ec:2d45</c>(creature): guard (the actions end; answers 1).</summary>

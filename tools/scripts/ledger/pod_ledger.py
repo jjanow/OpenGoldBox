@@ -146,6 +146,11 @@ for _a in ('root:17d5 tpov_0040:2cf9 tpov_004c:0c0c tpov_004f:1638 tpov_0052:096
     POD_STATUS_HAND[_a] = ('N', _EMPTY)
 for _a in ('048a 050c 0679 06d2 07cc 081e 093e 09a6 09f0 0a29 0b84 0bae 0c51 0c90').split():
     POD_STATUS_HAND['tpov_0108:' + _a] = ('N', _CLICK)
+# s186 hand-check of the citation-only W rows: one file per lane, pod_hand/*.json, {label: [status, evidence]}; a
+# reading there overrides the pass and the table above (s185: the pass grades W any routine a PoD line names)
+for _f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pod_hand', '*.json'))):
+    for _k, _v in json.load(open(_f)).items():
+        POD_STATUS_HAND[_k] = (_v[0], _v[1])
 # PoD areas set by hand where the pairing gives none (unit -> area), with the evidence in the doc's prose
 UNIT_AREA = {
     'root:05a0': 'sound & graphics',  # root:5acc / :5b8f load MUSIC.DAX blocks (survey-pod section 7: sound unit)

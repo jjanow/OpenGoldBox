@@ -1,0 +1,26 @@
+{
+  "tpov_00b5:019b": [
+    "W",
+    "the amount question read whole s186 lane C (args max, prompt, colour; prompt at (0, 24) in the colour, digits in 15; Str(max) into a string[5], digits a string[6]; a digit whose Val passes the maximum puts the maximum's text in (clamped, not refused); Backspace; Return Val, Escape 0): PodAmountInput, IPodPlayer.InputAmount, the Client's PodAmountRequest on row 24; callers tpov_00aa:2a03 / :2d62 / tpov_00b5:0dd1 (PodHostScreens.Coins Number) and the loot's Take on tpov_00b5:0b93 (AfterCombat TakeMoney); PodAmountInputTests, PodClientInputTests.The_amount_question_shows_its_prompt_on_row_24_and_answers_return_and_escape"
+  ],
+  "tpov_0108:2254": [
+    "W",
+    "every caller read s186 lane C (31 call sites by a byte search of the image, 15 more than Ghidra's xrefs), each with its lit word DS:5362 (Yes) / DS:5363 (No), all on PodHostScreens.YesNo (Escape asks again): ECL YESNO (PodGameHost.YesNo), the shop's go-back, scribe, Lose it / Use it, Abort Spell and Fire Shield's give-up (CombatPlayer lit Yes for PoD), Stop Resting [?] (the rest's key poll not wired), sell, identify, cure anyway, cast cure anyway, drop / are you sure, reroll, save character, icon ok, train, the camp's Quit to DOS after Save (new: AskQuit, the game halts), the scroll and drop Lose it; disk prompts (006e:05a4 / :05e1) rule (b); PodYesNoCallersTests"
+  ],
+  "tpov_006e:033c": [
+    "W",
+    "read whole s186 lane C: both lists cleared, the drive check :0450 (the Put-disk loop on the volume label, rule (b)), then by DS:AE83 the scan tpov_006e:0000 of DS:92D4 + *.who (0) or DS:93D4 + *.pc (1) with DS:09AC / 09AE / 09B2; another mode lists nothing: PodAdd.Scan (mode guard), Add > Secret now on the Client's SotSB roster folder (PodClientWiring.SotsbRosterFolder); PodAddListTests, PodSaveBookTests.Add_secret_reads_the_sotsb_roster_folder"
+  ],
+  "tpov_006e:2989": [
+    "W",
+    "the save's head read s186 lane C: slot Z path, the slot menu DS:294F / DS:2EBF (word 0..9, Escape ends, other keys ask again; no overwrite question), DS:AE83 := 1, the room test (DS:2059 disk full), Put-disk loop and Saving line rule (b): PodSaveMenus.SaveSlot in the Client's Save (start menu and camp), a failed write shows DS:2059; the camp's Quit to DOS question after it; PodSaveMenusTests"
+  ],
+  "tpov_006e:203e": [
+    "P",
+    "the load's head read s186 lane C: the source menu DS:28FD / DS:2E1B, the slots with a file in DS:AB0E, the slot menu DS:2926 (PodSaveMenus.LoadSlot, in the Client's Load; the stray-key bug fixed and logged); Pools is live, Secret (a Silver Blades save, PodSotsbImport) lists nothing in the Client: Silver Blades' saves are not looked for [?]"
+  ],
+  "tpov_00bb:4693": [
+    "W",
+    "Fear pinned in a fight: pod_spell_fight_oracle.py's 30 cases of id 84 (the cone aimed at another creature; the earlier cases unchanged), PodSpellFightTests.Routines_in_a_fight_match_the_program with the cone as the program's (the no-creature-on-the-main-line residue case not compared)"
+  ]
+}

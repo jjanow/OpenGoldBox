@@ -69,11 +69,11 @@ if (options.ModuleDirectory is null)
         gameDir = Path.GetFullPath(given);
         if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet && !options.Unplayable)
         {
-            // A game the engine knows but cannot host yet (Pools of Darkness, step 3): refused, not taken as PoR's.
+            // A game the engine knows but cannot host yet (none since PoD, s185): refused, not taken as PoR's.
             Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
             return 1;
         }
-        // A game the Client cannot host yet (PoD under --unplayable) is not recorded in the library.
+        // A game the Client cannot host yet is not recorded in the library.
         playId = Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: true } known ? known.Id : null;
         if (playId is not null)
             settings.Entry(playId).Folder = gameDir;
@@ -222,7 +222,7 @@ PartyMenuFlow? hallFlow = null;
 PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
-// Pools of Darkness under --unplayable (PLAN step 3 G6): its own host and screen (PodClient, PodExploreScreen).
+// Pools of Darkness (PLAN step 3; playable since s185): its own host and screen (PodClient, PodExploreScreen).
 PodClient? pod = showMainMenu ? null : PodClient.Open(options, gameDir, ClientSettings.ModuleCacheFolder);
 if (showMainMenu)
 {
@@ -1070,7 +1070,7 @@ static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
     p.Journal.Register(p.Qol);
 }
 // QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own.
-// Pools of Darkness (PLAN step 3 G6, --unplayable): the save (--save, the player's saves/pod/ first, then the module's),
+// Pools of Darkness (PLAN step 3): the save (--save, the player's saves/pod/ first, then the module's),
 // the game on the logic thread and its exploring screen.
 IScreen PodScreenFor(PodClient p, IScreenHost host)
 {

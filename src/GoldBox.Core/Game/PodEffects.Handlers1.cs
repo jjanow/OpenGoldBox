@@ -17,11 +17,18 @@ public sealed partial class PodEffects
     /// the ageing PoD tpov_005f:03e1 while it is set (<see cref="EffectHandlers.PodRun"/> carries it to the game's cell).</summary>
     public byte Cell9CFE { get; set; }
 
-    /// <summary>PoD DS:94D5 <c>[?]</c>: handler 0x36 doubles fire damage only while it is 0.</summary>
+    /// <summary>PoD DS:94D5, the start menu's "game saved" flag, which handler 0x36 reads where its twin 0x32 reads
+    /// the last saving throw DS:A7E7: it doubles cold damage only while it is 0. The live host feeds the save here (an
+    /// original bug fixed, EffectHandlers.PodFeedSave, docs/re/original-bugs.md).</summary>
     public byte Cell94D5 { get; set; }
 
     /// <summary>A creature's readied weapon (record +0x1AB, an item; null = nil). The host's; the default has none.</summary>
-    public Func<EclCharacter, byte[]?> WeaponOf { get; set; } = _ => null;
+    public Func<EclCharacter, byte[]?> WeaponOf { get => _weaponOf ?? (_ => null); set => _weaponOf = value; }
+
+    private Func<EclCharacter, byte[]?>? _weaponOf;
+
+    /// <summary>The host set <see cref="WeaponOf"/>.</summary>
+    public bool HasWeaponOf => _weaponOf is not null;
 
     /// <summary>PoD DS:651B + 16·spell.</summary>
     private byte SpellByte2(int spell) => SpellTable is { } t && 3 + spell * 16 < t.Length ? t[3 + spell * 16] : (byte)0;

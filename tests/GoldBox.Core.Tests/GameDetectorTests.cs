@@ -55,7 +55,7 @@ public sealed class GameDetectorTests : IDisposable
         var d = GameDetector.Detect(PodData.Dir!);
         Assert.Equal(GameProfiles.Pod, d.Game);
         Assert.Equal("1.10", d.Release);
-        Assert.False(d.Game!.Importable);
+        Assert.True(d.Game!.Importable); // playable since s185
         Assert.Same(EclProfiles.Pod110, d.Game.VmProfile);
     }
 

@@ -1,0 +1,9 @@
+{
+  "tpov_00a1:3713": ["P", "PodAim.PlayerAimRun ported and oracle-checked, but the Client's PoD fight runs the shared FightMenu.Aim (PodMenuCalls.Aim -> PodAimDefault); lane A wires it"],
+  "tpov_00a1:2abb": ["P", "PodAim.PlayerAim menu ported (oracle), not on the live path (see :3713)"],
+  "tpov_00a1:3586": ["P", "PodAim.PlayerAim list ported (oracle), not on the live path (see :3713)"],
+  "tpov_00a1:2de8": ["P", "PodAim.PlayerAim manual walk ported (oracle), not on the live path (see :3713)"],
+  "tpov_00a1:2ca5": ["P", "PodAim.PlayerAim attack ported (oracle), not on the live path (see :3713)"],
+  "tpov_00a1:1e3e": ["P", "PodAim.Pick: the AI half is live (EffectHandlers.PodFightPick); the player half's PodAim.PlayerAim is set by nothing in src"],
+  "tpov_0108:2254": ["P", "fight questions ask again on Escape (CombatChooser.PodYesNo, s186); yes-default callers still on a plain menu (lane S5)"]
+}

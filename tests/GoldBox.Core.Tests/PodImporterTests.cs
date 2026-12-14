@@ -68,8 +68,8 @@ public sealed class PodImporterTests
         foreach (var (kind, n) in new[] { ("ECL", 56), ("ECL (engine)", 56), ("GEO", 32), ("GEO (engine)", 32), ("MONCHA", 122),
                      ("MONCHA (engine)", 122), ("MONITM", 42), ("MONITM (engine)", 42), ("MONSPC", 84), ("ITEM0", 1), ("ITEMS", 1) })
             Assert.Equal(n, check.Checked.GetValueOrDefault(kind));
-        // Not playable: the game host refuses PoD's handler set, the content opens.
-        Assert.Throws<EclProfileNotRunnableException>(() => GameModule.Open(dir));
+        // Playable since s185: the game host opens PoD's module.
+        Assert.Equal(GoldBox.Data.Games.GameProfiles.Pod, GameModule.Open(dir).Game);
     }
 
     [PodFact]

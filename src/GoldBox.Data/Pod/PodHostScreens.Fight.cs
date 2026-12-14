@@ -65,6 +65,8 @@ public static partial class PodHostScreens
         WireEffects(g, fight);
         if (g.Hooks.FightView is { } view)
             fight.PodView = c => view(g, c); // the turn menu's View tpov_00aa:0c9d
+        if (g.Hooks.FightUse is { } use)
+            fight.PodUse = c => use(g, c); // the turn menu's Use tpov_00aa:1067
         LastFight = fight;
         (RunFight ?? (f => f.Run()))(fight);
         AfterCombat(g, fight); // PoD tpov_004f:145f (PodHostScreens.AfterCombat.cs)
@@ -123,6 +125,8 @@ public static partial class PodHostScreens
         unit.Party = () => g.Memory.Party?.Members ?? [];
         unit.ItemsOf = c => c.Items;
         unit.SpellTable ??= g.EffectUnit.SpellTable;
+        unit.XpTable ??= g.EffectUnit.XpTable;       // the level drain's DS:71AE and DS:6DB9 (s186 lane S5)
+        unit.ClassTable ??= g.EffectUnit.ClassTable;
         fx.PodRecalcs ??= g.Recalc;
         var from = g.Effects.PodSeams;
         var to = fx.PodSeams;

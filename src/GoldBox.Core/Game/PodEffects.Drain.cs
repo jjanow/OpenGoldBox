@@ -9,7 +9,7 @@ public sealed partial class PodEffects
     /// <summary>PoD DS:71AE + 0x12D·class + 4·level: the experience table (longs) the drain reads for level 2.</summary>
     public byte[]? XpTable { get; set; }
 
-    /// <summary>PoD DS:6DB9 + class: a byte per class the drain hands tpov_00aa:36ba <c>[?]</c>.</summary>
+    /// <summary>PoD DS:6DB9 + class: the class bit (PodTraining.ClassBits) the drain hands tpov_00aa:36ba as its mask.</summary>
     public byte[]? ClassTable { get; set; }
 
     /// <summary>PoD DS:AE8A: spare memorised spells of class 2 the drain's spell trim keeps <c>[?]</c>.</summary>

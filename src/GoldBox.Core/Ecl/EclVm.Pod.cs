@@ -190,7 +190,7 @@ public sealed partial class EclVm
                 SetG(0x37, distance);
                 byte ahead = 255;
                 HostCall("DistanceAhead", [], () => Num(ahead), () => ahead = Host.PodDistanceAhead());
-                SetG(0x36, Math.Min(ahead, distance));
+                SetG(0x36, Math.Min(ahead, G(0x37))); // capped by byte 0x37 as tpov_0055:03d7 left it (outdoors 2)
                 PodEncounterDrawFlags(sprite, picture); // PoD tpov_0055:046d's flags (EclVm.PodFightSetUp.cs)
                 HostCall("SetupMonster", [Num(sprite), Num(G(0x36)), Num(picture)], null,
                     () => Host.SetupMonster(sprite, G(0x36), picture));
@@ -562,8 +562,9 @@ public sealed partial class EclVm
         party.SetCurrent(saved);
     }
 
-    /// <summary><c>tpov_00ec:3e0e</c> (CLRMON, SHOP): the counters reset, the treasure money zeroed and its items freed.</summary>
-    private void PodClearMonsters()
+    /// <summary><c>tpov_00ec:3e0e</c> (CLRMON, SHOP, and the end of the step after combat <c>tpov_004f:145f</c> at
+    /// <c>:162f</c>): the counters reset, the treasure money zeroed and its items freed.</summary>
+    public void PodClearMonsters()
     {
         PodC592 = 0;
         PodMonstersLoaded = 0;

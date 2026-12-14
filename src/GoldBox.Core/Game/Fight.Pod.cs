@@ -21,6 +21,48 @@ public sealed partial class Fight
     /// creature, answering done; null: the menu's <see cref="IFightItemScreens.View(Fight, EclCharacter, FightMenu)"/>.</summary>
     public Func<EclCharacter, bool>? PodView { get; set; }
 
+    /// <summary>The turn menu's Use (PoD <c>tpov_005f:09c4</c>: DS:AAE5 := 2, then the Items page <c>tpov_00aa:1067</c>(var
+    /// done) with the game mode 5) as the host runs it on the creature, answering done (s186); null: the menu's
+    /// <see cref="IFightItemScreens.Use(Fight, EclCharacter, FightMenu)"/>.</summary>
+    public Func<EclCharacter, bool>? PodUse { get; set; }
+
+    /// <summary>The turn menu that runs <see cref="PodView"/> / <see cref="PodUse"/> now (the aim of an item's cast,
+    /// <see cref="PodItemCast"/>); null outside them.</summary>
+    public FightMenu? PodMenu { get; internal set; }
+
+    /// <summary>
+    /// PoD <c>tpov_00bb:121c</c>(spell, ai, 0, var done) in a fight from the Items page's Use (<c>tpov_00aa:1e0a</c>,
+    /// <see cref="PodUse"/>; read s186): the third argument 0, so no announce (<c>:6cf9</c> runs only with it set and
+    /// DS:AE61 clear); in a fight no combat-only question; the pick DS:AB3E entry 0 (the fight's aim for a player, the
+    /// AI's for a computer-controlled user, <paramref name="ai"/>): picked, the cast's sound and picture, then with DS:AE61
+    /// clear the memorised copy marked spent (<c>tpov_00ec:186d</c>) and the
+    /// spell's routine; not picked, a player is asked DS:14D1 (No: aimed again), then DS:14FA and with DS:AE61 clear the
+    /// copy marked spent. DS:AE61 = <paramref name="item"/> (<c>tpov_00aa:1e0a</c> sets it to 1 before every cast, a
+    /// scroll's too: no memorised copy is spent; read s186). Here: the
+    /// fight's cast <see cref="FightSpells.CastNow"/> with its announce off, on the turn menu's aim
+    /// (<see cref="FightMenu.PickForItem"/>: its abort question and re-aim) or <see cref="FightSpells.PickAuto"/>.
+    /// Answers whether the spell ran (before s186 an item's cast in a fight was refused).
+    /// </summary>
+    public bool PodItemCast(EclCharacter user, int spell, bool ai, bool item)
+    {
+        if (Spells is not FightSpells fs)
+            return false;
+        bool saved = fs.UsingItem;
+        var announce = fs.Announce;
+        fs.UsingItem = item;
+        fs.Announce = null; // tpov_00bb:121c's third argument 0
+        try
+        {
+            return fs.CastNow(this, user, spell,
+                ai || PodMenu is null ? () => fs.PickAuto(this, user, spell) : () => PodMenu.PickForItem(spell));
+        }
+        finally
+        {
+            fs.UsingItem = saved;
+            fs.Announce = announce;
+        }
+    }
+
     /// <summary>PoD: the trigger 0x18 every creature gets once, after the fight start (<c>tpov_005f:010e</c>).</summary>
     public const int PodTriggerFightBegun = 0x18;
 

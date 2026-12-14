@@ -26,8 +26,8 @@ public class PodClientWiringTests
         var player = new PodClientPlayer(runner, pod.Content.ModuleTexts());
         var game = pod.NewGame(player, 1, pod.SavePath("A", Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves")));
         runner.Start(() => game.Begin());
-        Assert.IsType<ChoiceRequest>(runner.Pending);
-        runner.Answer(0); // Yes: the tour's first step
+        Assert.IsType<PodKeyMenuRequest>(runner.Pending); // YESNO: tpov_0108:2254's key menu (s186)
+        runner.Answer((0, false)); // Yes: the tour's first step
         // the logic thread walks on until its next request (the tour's first line waits for a key)
         var until = DateTime.UtcNow.AddSeconds(10);
         while (runner.Pending is not KeyRequest && DateTime.UtcNow < until)

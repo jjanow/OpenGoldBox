@@ -76,6 +76,13 @@ public static partial class PodHostScreens
         state.Share = share.Value;
         PodAfterCombat.Run(party, c => fight?.Record(c), () => g.Memory.PodGlobals, state, new AfterCombatPlayer(g, state, AfterCombatProgramTexts));
         share.Value = state.Share;
+        if (state.PartyGone != 0)
+        {
+            // DS:8814, the same flag ECL DAMAGE sets: the area's run loop stops (PodAreaLoop.Ended) after the defeat
+            // screen, as the program's does (s186 lane R: after a wipe the script ran on with an empty party)
+            vm.PodPartyGone = true;
+            vm.ExternalStop = true;
+        }
         g.Memory.TypesText = state.TypesText != 0;
         vm.PodMonsters.Clear();
         LastAfterCombat = state;
@@ -259,7 +266,7 @@ public static partial class PodHostScreens
             P.PrintReturn();
             P.PrintIn(texts?.ClaimIt ?? T("Msg.ClaimTreasure", "DO YOU WANT TO GO BACK AND CLAIM IT?"), false, 15);
             var yn = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return P.Menu(null, yn, false) == 1;
+            return !YesNo(P, null, 1, yn); // DS:5363: No lit
         }
 
         public void ClearAsk() => P.ClearText();
@@ -275,9 +282,7 @@ public static partial class PodHostScreens
         {
             if (g.Memory.Party?.Current is not { } who)
                 return;
-            P.Print(T("Msg.TakePrompt", "Take: "), true);
-            uint n = (uint)Math.Max(0, P.InputNumber());
-            PodMoney.Take(who, g.Vm.PodTreasureMoney, 0, Math.Min(n, g.Vm.PodTreasureMoney[0]), PodShop.Allowance(who));
+            TakeEntry(g, who, CastProgram); // tpov_004f:1066: tpov_00b5:0b93, the shop's Take (PodCoinScreens.Take)
         }
         /// <summary>
         /// PoD <c>tpov_00ec:2ed1</c> with DS:880C = 6 (the step's mode): <c>root:153b</c> (the text window cleared, the
@@ -309,9 +314,15 @@ public static partial class PodHostScreens
         }
         public bool GiveItem(byte[] item) =>
             g.Memory.Party?.Current is { } who && PodShop.Copy(who, item, PodShop.Recount);
-        /// <summary>PoD <c>tpov_00ec:3e0e</c> at the step's end; the treasure picture stays up until the next redraw
-        /// (the area loop's), which the Client's view is.</summary>
-        public void End() => P.ViewPicture(null);
+        /// <summary>PoD <c>tpov_00ec:3e0e</c> at the step's end (<c>tpov_004f:162f</c>): the monster counters, the icon
+        /// slot, the treasure money and items cleared (<see cref="EclVm.PodClearMonsters"/>; money left behind is lost, as
+        /// in the program; s186 lane S2, before only the picture went); the treasure picture stays up until the next
+        /// redraw (the area loop's), which the Client's view is.</summary>
+        public void End()
+        {
+            g.Vm.PodClearMonsters();
+            P.ViewPicture(null);
+        }
     }
 
     /// <summary>The treasure picture: PIC block 0x81, loaded by PoD <c>tpov_00ec:2ed1</c> in DS:880C = 6.</summary>

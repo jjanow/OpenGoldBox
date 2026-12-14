@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 
 namespace GoldBox.Data.Pod;
@@ -64,8 +65,8 @@ public static partial class PodHostScreens
                 p.ClearText();
                 p.PrintAt(1, 19, fromItem ? Ds(DsThatItem, "That item") : SpellName(spell), 10);
                 p.PrintAt(1, 20, fromItem ? Ds(DsCombatOnlyItem, "Is a combat-only item...") : Ds(DsCannotCastHere, "Can't be cast here..."), 10);
-                var yn = Text(g, "CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                return p.Menu(fromItem ? Ds(DsUseIt, "Use it? ") : Ds(DsLoseIt, "Lose it? "), yn, false) == 0;
+                // tpov_00bb:129b / :12ec: tpov_0108:2254(text, DS:5362), Yes lit
+                return YesNo(p, fromItem ? Ds(DsUseIt, "Use it? ") : Ds(DsLoseIt, "Lose it? "), 0, YesNoWords(g));
             },
             Announce = (caster, spell) =>
             {
@@ -76,12 +77,10 @@ public static partial class PodHostScreens
                 p.Pause(100 * g.Memory.PodGlobals[0x11]);
                 p.ClearText();
             },
-            PickMember = _ =>
+            PickMember = from =>
             {
-                var members = g.Memory.Party?.Members ?? [];
                 string prompt = CastProgram is { } prog && Cs(prog, Unit00bb, CsCastOnWhom) is { Length: > 0 } s ? s : "Cast Spell on whom";
-                int? k = p.PickMember(prompt);
-                return k is { } i && i >= 0 && i < members.Count ? members[i] : null;
+                return PickMember(g, prompt, from, PodPickArgs.Target); // tpov_00bb:1156: (prompt, 1, 1, var DS:AD3B)
             },
             End = p.ClearText,
         };

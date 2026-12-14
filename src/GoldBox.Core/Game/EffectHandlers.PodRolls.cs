@@ -108,4 +108,29 @@ public sealed partial class EffectHandlers
         }
         Emit(c, EffectEvent.GoesDownDone);
     }
+
+    /// <summary>PoD DS:A7E9 after <see cref="PodWeaponRoll"/>: the roll was a natural 17 or more and hit.</summary>
+    public bool PodWeaponRollHigh { get; private set; }
+
+    /// <summary>
+    /// PoD <c>tpov_00e2:112c</c>(bonus, creature), ECL DAMAGE's attack on a party member (s186 lane S3, read from the
+    /// program): DS:A7DE = 1d20 (<c>tpov_00e2:1374</c>); 1 or less (signed) misses with DS:A7E9 untouched; DS:A7E9 =
+    /// roll above 16; 20 → 100; class 0x10 on the creature (it may change the roll); a hit when the roll is not negative
+    /// and the creature's AC 0x1F2 (unsigned) is below roll + <paramref name="bonus"/> (unsigned byte); DS:A7E9 stays set
+    /// only on a hit.
+    /// </summary>
+    public bool PodWeaponRoll(EclCharacter c, byte bonus)
+    {
+        var f = F;
+        f.AttackRoll = (sbyte)Dice(1, 20);
+        if (f.AttackRoll <= 1)
+            return false;
+        bool high = f.AttackRoll > 16;
+        if (f.AttackRoll == 20)
+            f.AttackRoll = 100;
+        Trigger(0x10, c, f);
+        bool hit = f.AttackRoll >= 0 && c[0x1F2] < f.AttackRoll + bonus;
+        PodWeaponRollHigh = high && hit;
+        return hit;
+    }
 }

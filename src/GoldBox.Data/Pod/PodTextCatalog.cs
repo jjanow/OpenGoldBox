@@ -410,6 +410,7 @@ public static class PodTextCatalog
         ["PartyMsg.TitleWords"] = 0xC9AB, // DS:2B3B, referenced
         ["EffectMsg.CotabAbortYesNo"] = 0xC9D4, // DS:2B64, referenced
         ["CombatMsg.YesNo"] = 0xC9D4, // DS:2B64, referenced
+        ["CombatMsg.ContinueBattle"] = 0xC8DE, // DS:2A6E "continue battle? ", PoD tpov_005f:0fdc (lit DS:5363 No; s186 lane U)
         ["PartyMsg.SotsbPickWords"] = 0xCA26, // DS:2BB6, referenced
         ["Msg.CastAction"] = 0xCA4F, // DS:2BDF, referenced
         ["Msg.MemoriseAction"] = 0xCA78, // DS:2C08, referenced
@@ -425,16 +426,29 @@ public static class PodTextCatalog
         ["PodExplore.CommandLine"] = 0xCDAA, // DS:2F3A, PoD tpov_0068:0214's 3D and overland menu
         // s176 lane W2: the words and prompts the host's menus showed as command names (DS + 0x9E70, PoD's own strings)
         ["PodCamp.Menu"] = 0xD115, // DS:32A5, PoD tpov_006b:2829's camp menu (Save View Magic Rest Alter Fix Exit)
+        ["PodCamp.MakesCamp"] = 0xBFBF, // DS:214F, PoD tpov_006b:2888: at (1, 18) in 10 on the camp's entry, s186 O
         ["PodCamp.Magic"] = 0xD13E, // DS:32CE, PoD tpov_006b:10ac's Magic menu (Cast Memorize Scribe Display Rest Exit), s185 H
         ["PodCamp.Alter"] = 0xD167, // DS:32F7, PoD tpov_006b:172b's Alter menu
         ["PodCamp.Speed"] = 0xCD81, // DS:2F11, PoD tpov_006b:15fa's speed menu
+        ["PodCamp.Order"] = 0xCD58, // DS:2EE8, PoD tpov_006b:1445's Order words (Select Place Exit), s186 K
+        ["PodCamp.OrderPrompt"] = 0xC83A, // DS:29CA, PoD tpov_006b:1445's Order prompt, s186 K
         ["PodCombat.Menu"] = 0xCDFC, // DS:2F8C, PoD tpov_005f:0de4's turn menu line (twelve words, '@' starts row 2)
+        ["PodCombat.AimMenu"] = 0xCE76, // DS:3006, PoD tpov_00a1:2abb's Aim menu words (Next Prev Manual Target Center Exit)
+        ["PodCombat.AimPrompt"] = 0xC88C, // DS:2A1C, PoD tpov_00a1:2abb's Aim menu prompt
+        ["PodCombat.WalkMenu"] = 0xCE9F, // DS:302F, PoD tpov_00a1:2de8's walk menu words (Target Exit)
+        ["PodCombat.WalkPrompt"] = 0xC8B5, // DS:2A45, PoD tpov_00a1:2de8's walk menu prompt
+        ["CombatMsg.Range"] = 0xC03A, // DS:21CA, PoD tpov_00a1:2abb / :2de8's range line
+        ["CombatMsg.AttackAlly"] = 0xC011, // DS:21A1, PoD tpov_00a1:2a57's attack-ally question
         ["PodCamp.Difficulty"] = 0xD190, // DS:3320, PoD tpov_006b:156e's difficulty words (Exit added by the menu)
         ["PodTemple.Menu"] = 0xCFDD, // DS:316D, PoD tpov_004c:0b3c's temple menu
         ["PodStart.Unsaved"] = 0xB838, // DS:19C8, PoD tpov_0075:011f's Exit, the second question
         ["PodStart.AddFrom"] = 0xBAC8, // DS:1C58, PoD tpov_0075:34c0's source prompt
         ["PodStart.AddSources"] = 0xCC8B, // DS:2E1B, PoD tpov_0075:34c0's source words
         ["PodStart.AddPrompt"] = 0xBAF1, // DS:1C81, PoD tpov_0075:34c0's list prompt
+        ["PodSave.SaveWhich"] = 0xC7BF, // DS:294F, PoD tpov_006e:2989's slot menu (s186 lane C)
+        ["PodSave.LoadWhich"] = 0xC796, // DS:2926, PoD tpov_006e:203e's slot menu
+        ["PodSave.LoadFrom"] = 0xC76D, // DS:28FD, PoD tpov_006e:203e's source menu (words DS:2E1B)
+        ["PodSave.DiskFull"] = 0xBEC9, // DS:2059, PoD tpov_006e:2989's room test
         ["PodStart.AddWord"] = 0xCCB4, // DS:2E44, PoD tpov_0075:34c0's list word
         ["PodStart.Version"] = 0xC625, // DS:27B5, PoD root:0002's title menu prompt
         ["PodExplore.AreaNotHere"] = 0xBFE8, // DS:2178, PoD tpov_0068:0214's Area word with $001A set (root:54b0)

@@ -139,8 +139,9 @@ public sealed class PodGameFlow : IPodMainHost
 
     public void DrawInterface(bool overland) { }
     public void AreaLoop() => _g.Begin();
-    /// <summary>root:5a00(word): the demo's effect words (255 / 0) are not wired [?].</summary>
-    public void SoundWord(ushort word) { }
-    /// <summary>root:5a98 / root:5a1b: the song stopped (the sound hook has no stop yet [?]).</summary>
-    public void StopSong() { }
+    /// <summary>root:5a00(word): the demo's effect words (255 / 0) through the sound hook's effect (any song stopped; neither
+    /// is an effect 2..12, so nothing plays).</summary>
+    public void SoundWord(ushort word) => _g.Hooks.Sound?.Invoke(false, (byte)word);
+    /// <summary>root:5a98 / root:5a1b: the song stopped (<see cref="PodHooks.StopMusic"/>).</summary>
+    public void StopSong() => _g.Hooks.StopMusic?.Invoke();
 }

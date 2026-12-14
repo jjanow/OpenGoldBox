@@ -18,7 +18,7 @@ public class PodProfileTests
         Assert.Same(P, EclProfiles.Get("ecl-pod-1.10"));
         Assert.Equal(EclHandlerSet.Pod, P.Handlers);
         Assert.Same(P, new EclMemory(profile: P).Profile); // the headless VM runs it
-        Assert.False(GoldBox.Data.Module.GameModule.Playable(P)); // the game host does not play it yet
+        Assert.True(GoldBox.Data.Module.GameModule.Playable(P)); // the game host plays it (s185)
     }
 
     [Fact]

@@ -97,8 +97,9 @@ own `.pc` for 1).
 - root:1637(0x16, 0x26, 1, 1), `tpov_0108:00cb(2)`, the horizontal menu `tpov_0108:1009` (prompt DS:1C58, words
   DS:2E1B: Pools, Secret, Exit): 0 DS:AE83 := 1, 1 DS:AE83 := 0, 2 or an extended Escape ends Add; any other answer
   keeps DS:AE83.
-- `tpov_006e:033c`: the drive check `tpov_006e:0450` (N), then the scan (below) into two lists (display names and file
-  names); an empty list ends Add.
+- `tpov_006e:033c` (read whole s186): both lists cleared, the drive check `tpov_006e:0450` (the "Put … disk in drive"
+  loop on the volume label: a disk swap, N), then the scan (below) of DS:92D4 + `*.who` (DS:AE83 0) or DS:93D4 + `*.pc`
+  (1) into two lists (display names and file names); any other DS:AE83 lists nothing. An empty list ends Add.
 - The loop: `tpov_0108:00cb(0)`, the list `tpov_0108:1d45` (prompt DS:1C81, the word "Add", rows 2..0x16, right
   0x26; the position kept between picks); an extended Escape is 1 (exit). A pick (0) of a name not starting with '*':
   `tpov_0108:167d`, a record (GetMem 0x1FE), the file name of the same position (`tpov_0108:0000`),
@@ -116,6 +117,23 @@ own `.pc` for 1).
   09AE / 09B2). Per file of that size, in directory order: the name (string[15] at offset 0), padded to 15 with
   spaces (DS:099C); skipped when the NPC byte is above 0x7F or a party member's padded name is equal; else a display
   node (the padded name) and a file node (the file name) are appended.
+
+### 1.3a Save `tpov_006e:2989` and Load `tpov_006e:203e`: the menus (s186)
+
+- Save (trim, slot Z): with slot Z, 'Z' and DS:AE83 := 2 (PROGRAM 1). Else `tpov_0108:00cb(9)` and the menu
+  `tpov_0108:1009`(DS:294F "save which game: ", DS:2EBF "A B C D E F G H I J"): a word 0..9 is the slot; an extended
+  Escape (DS:AAE6) ends the save, any other key asks again. No overwrite question. DS:AE83 := 1. Then the drive check
+  (N), the room test (0x407 bytes for a new file + the characters' size `:2823` against the free space; short: DS:2059
+  "can't save.  disk is full.", nothing written), the "Put save disk in" loop (N), CS:2932 "Saving...Please Wait" on
+  row 24 (disk time, N), the writer `:2c6b`. The Client: the slot menu, then the engine save; a failed write shows
+  DS:2059 (`PodSaveMenus.SaveSlot`, `PodClientWiring`).
+- Load (slot Z): the window cleared; with slot Z, 'Z' and DS:AE83 := 2. Else `tpov_0108:00cb(2)` and the menu (DS:28FD
+  "load from where? ", DS:2E1B "Pools Secret Exit"): Pools DS:AE83 := 1 (`savgam?.pty`, DS:93D4), Secret DS:AE83 := 0
+  (`savgam?.dat`, DS:92D4), Exit or Escape leaves; another key goes on with the old folder (original bug, fixed: asked
+  again). The drive check (N); the slots A..J whose file exists fill the word table DS:AB0E in order; none: the load
+  ends without a message. The menu (DS:2926 "load which game: ", DS:2EBF) of those letters: Escape leaves; a letter
+  whose file exists loads. CS:2021 "Loading...Please Wait" (N), the reader `:239d`. The Client: Secret lists no saves
+  (Silver Blades' saves are not looked for `[?]`), so it ends there (`PodSaveMenus.LoadSlot`).
 
 ### 1.4 Platform set-up (N)
 

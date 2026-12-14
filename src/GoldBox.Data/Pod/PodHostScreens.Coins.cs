@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 
 namespace GoldBox.Data.Pod;
@@ -6,8 +7,8 @@ namespace GoldBox.Data.Pod;
 /// <summary>
 /// PoD's coin screens on the host (<see cref="PodCoinScreens"/>, docs/re/pod-town.md section 22): View's Trade money
 /// PoD <c>tpov_00aa:274e</c>, Deposit / Drop money PoD <c>tpov_00aa:2a8a</c>, the shop's Take PoD <c>tpov_00b5:0b93</c>.
-/// The list window is the player's vertical menu (the rows and Exit); the amount is <see cref="IPodPlayer.InputNumber"/>
-/// cut to the question's maximum, as PoD <c>tpov_00b5:019b</c> takes no digit past it.
+/// The list window is the player's vertical menu (the rows and Exit); the amount is PoD's question <c>tpov_00b5:019b</c>
+/// (<see cref="IPodPlayer.InputAmount"/>, <see cref="PodAmountInput"/>: a digit past the maximum puts the maximum in).
 /// </summary>
 public static partial class PodHostScreens
 {
@@ -54,12 +55,8 @@ public static partial class PodHostScreens
 
         public void Clear() => P.ClearText();
 
-        public EclCharacter? Pick(string prompt, EclCharacter? start)
-        {
-            var members = g.Memory.Party?.Members ?? [];
-            int? k = P.PickMember(prompt);
-            return k is { } i && i >= 0 && i < members.Count ? members[i] : null;
-        }
+        public EclCharacter? Pick(string prompt, EclCharacter? start) =>
+            PickMember(g, prompt, start, PodPickArgs.Target); // tpov_00aa:2777: (prompt, 1, 1, var)
 
         public void Page()
         {
@@ -86,11 +83,9 @@ public static partial class PodHostScreens
             return i >= 0 && i < rows.Count ? ((byte)0, i) : ((byte)0x1B, null);
         }
 
-        public ushort Number(string prompt, uint max)
-        {
-            P.Print(prompt, true);
-            return (ushort)Math.Clamp(P.InputNumber(), 0, Math.Min(max, ushort.MaxValue));
-        }
+        // tpov_00b5:019b(max, prompt, 10): the amount on row 24 (PodAmountInput); the word the caller keeps
+        public ushort Number(string prompt, uint max) =>
+            (ushort)Math.Clamp(P.InputAmount(prompt, max, 10), 0, ushort.MaxValue);
 
         public void FreeList() { }
 

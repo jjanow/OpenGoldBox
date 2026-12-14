@@ -24,8 +24,14 @@ public class PodStartFlowTests
         public void PrintReturn() { }
         public void ClearText() { }
         public void Pause(int milliseconds) { }
+        /// <summary>The menus' prompts, in order.</summary>
+        public List<string?> Prompts { get; } = [];
+        /// <summary>The list windows set, in order.</summary>
+        public List<PodListWindowSpec> Windows { get; } = [];
+        public void SetListWindow(PodListWindowSpec spec) => Windows.Add(spec);
         public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
         {
+            Prompts.Add(prompt);
             Log.Add("menu " + string.Join("/", items));
             return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
         }
@@ -34,6 +40,12 @@ public class PodStartFlowTests
         /// <summary>The members picked, in order (null: none; then member 0).</summary>
         public Queue<int?> Picks { get; } = new();
         public int InputNumber() => Numbers.Count > 0 ? Numbers.Dequeue() : 0;
+        /// <summary>The amount question tpov_00b5:019b: its prompt and colour logged, the number clamped to 0..max.</summary>
+        public long InputAmount(string prompt, long max, byte colour)
+        {
+            Log.Add($"amount {prompt} ({colour})");
+            return Math.Clamp((long)InputNumber(), 0, max);
+        }
         public string InputString() => "TESTER";
         public void WaitKey() { }
         public int? PickMember(string prompt) => Picks.Count > 0 ? Picks.Dequeue() : 0;
@@ -115,6 +127,22 @@ public class PodStartFlowTests
         Assert.Equal(probe.Memory.Party!.Members.Count, g.Memory.Party!.Members.Count);
         Assert.Equal(mode, g.Memory.GameMode);
         Assert.Equal(16, g.Vm.CurrentScript);
+    }
+
+    /// <summary>s186 lane R2: the start menu entered from a game loaded before it (PROGRAM 0: the training hall from a
+    /// --save game) takes Begin's DS:880C := DS:880D; it left mode 0 (the start menu's screen over the script).</summary>
+    [PodFact]
+    public void Begin_from_a_game_loaded_before_the_menu_restores_the_mode()
+    {
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+        Assert.True(g.Loaded);
+        g.Memory.GameMode = 4;
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podr2-none"), null));
+        Answer(player, 7); // Begin (listed 7 of Create/Drop/Modify/View/Add/Remove/Save/Begin/Exit)
+        Assert.True(new PodStartMenuHost(g, files, null).Run());
+        Assert.Equal(4, g.Memory.GameMode);
     }
 
     [PodFact]
@@ -224,7 +252,7 @@ public class PodStartFlowTests
         var menu = new PodMenu(state, "", string.Join(' ', PodHostScreens.MagicWords), false);
         Assert.Equal(6, menu.Count);
         Assert.Equal("Cast Memorize Scribe Display Rest Exit", System.Text.Encoding.Latin1.GetString(menu.Shown, 1, menu.Shown[0]));
-        foreach (var words in new[] { PodHostScreens.OrderWords, PodHostScreens.OrderMoveWords })
+        foreach (var words in new[] { PodHostScreens.OrderWords })
         {
             var st = new PodMenuState();
             st.ShowFirst((byte)(words.Length - 1));
@@ -238,9 +266,17 @@ public class PodStartFlowTests
         var t = GameModule.OpenContent(PodGameTests.Module()).ModuleTexts()!;
         Assert.Equal("Save View Magic Rest Alter Fix Exit", t["PodCamp.Menu"]);
         Assert.Equal("Order Drop Speed Icon Level Exit", t["PodCamp.Alter"]);
+        Assert.Equal("Select Place Exit", t["PodCamp.Order"]); // DS:2EE8, tpov_006b:1445 (s186)
+        Assert.Equal("party order ", t["PodCamp.OrderPrompt"]); // DS:29CA
         Assert.Equal("Cast Memorize Scribe Display Rest Exit", t["PodCamp.Magic"]); // DS:32CE (s185 lane H)
         Assert.Equal("Faster Slower Exit", t["PodCamp.Speed"]);
         Assert.Equal("Move Aim Use Cast Turn Guard Quick@Delay Bandage View Speed End", t["PodCombat.Menu"]); // DS:2F8C
+        Assert.Equal("Next Prev Manual Target Center Exit", t["PodCombat.AimMenu"]); // DS:3006 (s186 lane A)
+        Assert.Equal("aim: ", t["PodCombat.AimPrompt"]);
+        Assert.Equal("Target Exit", t["PodCombat.WalkMenu"]);
+        Assert.Equal("(use cursor keys) ", t["PodCombat.WalkPrompt"]);
+        Assert.Equal("range = ", t["CombatMsg.Range"]);
+        Assert.Equal("attack ally? ", t["CombatMsg.AttackAlly"]);
         Assert.Equal("Novice Squire Veteran Adept Champion", t["PodCamp.Difficulty"]);
         Assert.Equal("Heal View Repair Exit", t["PodTemple.Menu"]);
         Assert.Equal("Pools Secret Exit", t["PodStart.AddSources"]);

@@ -196,7 +196,8 @@ wins): 3 when hands 0x1DF + the type's hands (ITEMS byte 1) are above 2; 2 when 
 is taken (pointer 0x1AB + 4 × slot), or slot 9 with the second ring slot 0x1D3 taken (the message names slot 9);
 type 0x1E with the arrow slot 0x1D7 taken (naming 11); type 0x0C or 0x4A with the bolt slot 0x1DB taken (naming 12);
 the class bits (ITEMS byte 13 AND 0x17B) none → 1. Code 0: +0x34 := 1, the handler with readied 1. Messages through
-`tpov_00ec:1aac` (stub 00EC:007F): 1 the wrong-class line, 2 the already-using words + the slot item's name (`tpov_00ec:0484`), 3 the hands-full line except
+`tpov_00ec:1aac` (stub 00EC:007F; row 24 blanked, the text at (0, 24) in colour 10, the game-speed delay `root:550a` =
+global byte 0x11 × 100 ms, row 24 blanked: no key wait, the page and list stay; read s186): 1 the wrong-class line, 2 the already-using words + the slot item's name (`tpov_00ec:0484`), 3 the hands-full line except
 in a fight (DS:880C = 5) for a computer-controlled character (0x1F0 ≠ 0). SotSB's `tpov_0100:1c0f` on PoD's record
 with two bolt types (as PoD's stat pass `tpov_00ec:0ebf`).
 
@@ -241,14 +242,17 @@ the class. `:1362` is an empty routine.
 
 The Items page's Use (`:1067`, entry 1: the item must be readied, else a box; then only a scroll (`tpov_00bb:6c36`)
 or an item with power +0x3D and kind +0x3E below 0x80 goes on) runs `:1e0a`(item, var done) on DS:9CEE. DS:AE61 := 0.
-A scroll: DS:AB3A := the item, the spell from the list `:30f3`(2, 1) (SotSB chose kind 7 for a bundle; PoD always 2);
+A scroll: DS:AB3A := the item, the spell from the list `:30f3`(2, 1) (SotSB chose kind 7 for a bundle; PoD always 2:
+the rows `tpov_00bb:09de`(2) = `:0858`(0, 0) on DS:AB3A alone, every non-zero scroll byte unless unidentified, and the
+spell menu `tpov_00bb:0123`(1), "Choose Spell:" with Cast and Exit; index −1 at first; read s186);
 else power above 0 and kind below 0x80: DS:AE61 := 1, the spell = power AND 0x7F. No spell: done := 0 (DS:AE61 stays 1
 for an item of power 0x80). In a fight for a character not computer-controlled (0x1F0 = 0) stub 00EC:00E8 first; an
 item that casts shows the name and the CS:1DF1 words (colours 10 / 0), in a fight the CS:1DFE label at (10, 23) and its name at (23, 5),
 outside the name at (22, 1). A scroll is read when the magic-user level or the cleric level (`tpov_0102:1276`) is above
 0, or the thief level is above 9 and a 1d100 (`tpov_00e2:1374`) is at most 75; else the name and the failed-read word
 (CS:1E04) and no cast (done stays as the caller set it: 0 from the Items page). The cast is `tpov_00bb:121c`(spell,
-ai 0x1F0, 0, var done). DS:AE61 := 0; in a fight a spell with table byte 11 (DS:6525 + 16 × spell) set: done :=
+ai 0x1F0, 0, var done) with DS:AE61 := 1 just before it, a scroll's cast too (so no memorised copy is marked spent;
+read s186). DS:AE61 := 0; in a fight a spell with table byte 11 (DS:6525 + 16 × spell) set: done :=
 `tpov_00ec:2cf6`(record), which ends the turn (combat record bytes 0, 3, 5, 6 cleared) and answers 1, so a scroll a
 thief failed to read in a fight loses that spell anyway (kept as the program; a question for the user). Done: a
 scroll loses the spell (`tpov_00bb:6c6b`); an item with charges +0x3C loses one of its count +0x39 when above 1, else
@@ -307,8 +311,20 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
   item named with the column (`tpov_00ec:0484`(0, 0, 1, 0)); the heading when its flag or DS:A7DD is set (root
   0142:01EF, the name line `tpov_00ec:1c22`(1, 1, 1), DS:1738 at x = the name's length + 4 on row 1 in colour 10, "Ready
   Item" DS:1761 at (1, 3) in 15; the redraw flag set, the heading flag and DS:A7DD cleared); the list `tpov_0108:1d45`
-  (DS:278C, DS:2DA1, 1, 5, 38, 22, the list, 1, 8, var redraw, var top, var picked) with its own lit word through
-  DS:AAE5; Escape → 9 with DS:AAE6. On a picked item: Use not readied → "Must be readied" (DS:17DC, `tpov_00ec:1aac`);
+  (the call at `:1320`: DS:278C, DS:2DA1, 1, 5, 38, 22, the list, 1, 8, var redraw, var top, var picked) with its own
+  lit word through DS:AAE5; Escape → 9 with DS:AAE6. On the host (s186) the heading is the player's page and the list
+  one widget with the entries' word table and Exit on the menu row (`IPodPlayer.ListKeys`; before, a list then a
+  second menu of the words). In a fight (the turn menu's Use `tpov_005f:09c4`, DS:AAE5 := 2, and View's Items) the
+  combat record's byte 2 is item use allowed (1 from the round start `tpov_00a1:0000` unless a special square is under
+  the creature), so Use is offered there; the turn menu's Use runs this page (`Fight.PodUse`,
+  `PodHostScreens.FightItems`), and the use's cast `tpov_00bb:121c`(spell, ai, 0, var done) runs in the fight
+  (`Fight.PodItemCast`): its third argument 0 means no announce; in a fight no combat-only question; the pick DS:AB3E
+  (the turn menu's aim for a player, the AI's pick); picked: the cast's sound and picture, with DS:AE61 clear (a
+  scroll: DS:AE61 is set only for an item that casts) the memorised copy marked spent (`tpov_00ec:186d`), the spell's
+  routine; not picked: a player is asked DS:14D1 (No: aimed again), then DS:14FA and the copy marked spent with
+  DS:AE61 clear. The fight's redraw `tpov_00ec:324c` before the message is `tpov_0135:00e5`, root 0142:017B and the
+  map view on the arena's centre. View's Spells is the memorised list `:30f3`(0, 0, −1) (answer unused). The
+  after-cast `tpov_00ec:2cf6` ends the turn (`PodFightViewTests.Fight_use_runs_pods_items_page_and_casts_an_items_spell`). On a picked item: Use not readied → "Must be readied" (DS:17DC, `tpov_00ec:1aac`);
   readied, a scroll (`tpov_00bb:6c36`) or power +0x3D above 0 with +0x3E below 0x80 → `:1e0a`(var done, item), done
   cleared outside a fight, the heading flag set while done is clear (any other item: nothing). Trade, Deposit, Drop and
   Sell run the let-go test `:0f54` first (readied: "Must be unreadied" CS:0F04 on the message row; a scroll with a spell

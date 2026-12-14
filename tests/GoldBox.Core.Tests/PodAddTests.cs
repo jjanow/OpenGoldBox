@@ -207,3 +207,19 @@ public class PodAddTests
         Assert.Equal([new PodAdd.Entry("ANNA           ", "A.PC")], list);
     }
 }
+
+/// <summary>s186 lane C: PoD tpov_006e:033c's list build (read whole): the scan runs for DS:AE83 0 and 1 only.</summary>
+public class PodAddListTests
+{
+    [Fact]
+    public void The_list_is_the_scan_for_modes_0_and_1_and_empty_otherwise()
+    {
+        var rec = new byte[0x1FE];
+        rec[0] = 4;
+        "ANNA"u8.CopyTo(rec.AsSpan(1));
+        var files = new[] { ("ANNA.PC", rec) };
+        Assert.Equal([new PodAdd.Entry("ANNA           ", "ANNA.PC")], PodAdd.Scan(1, files, []));
+        Assert.Empty(PodAdd.Scan(2, files, []));
+        Assert.Empty(PodAdd.Scan(1, files, ["ANNA"])); // a party member's name
+    }
+}

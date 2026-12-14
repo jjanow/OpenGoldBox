@@ -175,4 +175,16 @@ public sealed partial class FightSpells
         ushort damage = (ushort)(PodDamageDice(level, 6) + (spell == 0x73 ? level : 0));
         PodResolve(spell, 0, false, damage, 9, caster);
     }
+
+    /// <summary>
+    /// PoD <c>tpov_00bb:121c</c>(spell, ai 1, announce, var done) in a fight for a computer-run caster (the AI's cast
+    /// <c>tpov_00a1:24cd</c>(spell, 1) and a spell begun earlier, PoD <c>tpov_0062:000f</c>): <see cref="CastNow"/> with
+    /// the pick DS:AB3E entry 0 = PoD <c>tpov_00a1:1f46</c>(var found, ai 1, spell) (<see cref="PodAim.Pick"/>, the
+    /// handlers' <see cref="EffectHandlers.PodFightPick"/>). Returns true when the routine ran.
+    /// </summary>
+    internal bool PodCastNowAi(Fight fight, EclCharacter caster, int spell) =>
+        CastNow(fight, caster, spell, () => Effects.PodFightPick(fight, this, spell));
+
+    /// <summary>PoD <c>tpov_00ec:1b08</c> with the caster's name and CS:24BE (<c>tpov_00a1:24cd</c>): the spell begins.</summary>
+    internal void PodBeginsCasting(EclCharacter caster, int spell) => Event?.Invoke(caster, spell, EffectEvent.BeginsCasting);
 }

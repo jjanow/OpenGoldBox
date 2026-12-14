@@ -1,0 +1,774 @@
+{
+ "tpov_004f:0000": [
+  "W",
+  "PodAfterCombat bundling (original-bug fix logged); PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind bundle"
+ ],
+ "tpov_004f:0247": [
+  "W",
+  "PodAfterCombat share; PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind share"
+ ],
+ "tpov_004f:051d": [
+  "W",
+  "PodAfterCombat award; PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind award"
+ ],
+ "tpov_004f:072b": [
+  "W",
+  "PodAfterCombat results; PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind results"
+ ],
+ "tpov_004f:0b99": [
+  "W",
+  "PodAfterCombat summary (screen via PodHostScreens.AfterCombat SummaryScreen); PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind summary"
+ ],
+ "tpov_004f:0d89": [
+  "W",
+  "PodAfterCombat item list (wait return 0x0D7F); runs inside PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) loot/driver cases"
+ ],
+ "tpov_004f:0e4b": [
+  "W",
+  "PodAfterCombat.TakeItems; runs inside PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) loot cases; PodTownDosboxTests treasure take"
+ ],
+ "tpov_004f:0f77": [
+  "W",
+  "PodAfterCombat.Take (take menu return 0x0FCF); runs inside PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) loot cases"
+ ],
+ "tpov_004f:107c": [
+  "W",
+  "PodAfterCombat loot menu; PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind loot"
+ ],
+ "tpov_004f:1308": [
+  "W",
+  "PodAfterCombat monster removal; PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind monsters"
+ ],
+ "tpov_004f:145f": [
+  "W",
+  "PodAfterCombat whole step via PodHostScreens.AfterCombat on the fight hook; PodAfterCombatProgramTests (pod_after_combat_oracle, unit tpov_004f run under emulation) kind driver"
+ ],
+ "tpov_005f:0000": [
+  "W",
+  "Fight.EndPod clean-up (Fight.cs EndPod); PodFightEndProgramTests (pod_cleanup_oracle)"
+ ],
+ "tpov_005f:010e": [
+  "W",
+  "Fight.Pod RoundPod/TurnsPod loop on PodFight kit; PodFightLoopProgramTests (pod_fightloop_oracle)"
+ ],
+ "tpov_005f:03e1": [
+  "W",
+  "PodAging.AfterFight from Fight.EndPod; PodAgingProgramTests (pod_aging_oracle)"
+ ],
+ "tpov_005f:0707": [
+  "W",
+  "reuse: SotSB's FightRules.TurnOrderSotsb in RoundPod; PodRoundProgramTests (pod_round_oracle)"
+ ],
+ "tpov_005f:086f": [
+  "W",
+  "reuse: SotSB's Fight.TurnSotsb from TurnsPod; PoD body equals SotSB tpov_0089:089e up to offsets and callee ids (decompiles read s186); trapped by the fight-loop oracle"
+ ],
+ "tpov_005f:09c4": [
+  "W",
+  "FightMenu.PodRun; PodFightMenuProgramTests (pod_fight_menu_oracle)"
+ ],
+ "tpov_005f:0de4": [
+  "W",
+  "FightMenu.PodEntries/PodRead; PodFightMenuProgramTests (pod_fight_menu_oracle)"
+ ],
+ "tpov_005f:0fdc": [
+  "W",
+  "Fight.EndOfRoundPod; PodEndOfRoundProgramTests (pod_endround_oracle)"
+ ],
+ "tpov_005f:111a": [
+  "W",
+  "reuse: FightMenu.UndoMove; PodFightMenuProgramTests undo cases (oracle calls :111a)"
+ ],
+ "tpov_005f:11d4": [
+  "W",
+  "reuse: Curse's FightMenu.MoveCotab with the SotSB loop (Fight.Sotsb set by PodFight); PoD decompile read s186: same loop (no movement test, Escape undo, cost DS:3EBA x2/x3, flee question, free attacks :0979, move :076d, terrain, helpless test); trapped by the fight-menu oracle, no oracle of its own; FightRules.IsHelpless has PoD's four effects (0x1F, 0x33..0x35)"
+ ],
+ "tpov_005f:1530": [
+  "W",
+  "FightMenu.AttackByMove with PoD's ally check Fight.PodCanAttack (tpov_00a1:2a57), then note+attack; PoD has no sweep, C# sweep inert (PoD record's sweep budget 0, FightKit.Pod); decompile read s186; the weapon tests are FightRules.HasRangedWeapon / HasThrowableWeapon, the same as PodCombatRows' :3280 / :32c3 for the weapon slot"
+ ],
+ "tpov_005f:15d0": [
+  "W",
+  "FightMenu.PodSpeed; PodFightMenuProgramTests (pod_fight_menu_oracle routines)"
+ ],
+ "tpov_005f:16bd": [
+  "W",
+  "FightMenu.MakeQuick (PoD layout); PodFightMenuProgramTests (pod_fight_menu_oracle routines)"
+ ],
+ "tpov_0062:000f": [
+  "W",
+  "PodAi turn; PodAiProgramTests (pod_ai_oracle) kind turn"
+ ],
+ "tpov_0062:024f": [
+  "W",
+  "PodAi heal; PodAiProgramTests (pod_ai_oracle) kind heal"
+ ],
+ "tpov_0062:02d5": [
+  "W",
+  "PodAi constant-false stub; runs in PodAiProgramTests (pod_ai_oracle) turn kind"
+ ],
+ "tpov_0062:02e8": [
+  "W",
+  "PodAi memorised spells; PodAiProgramTests (pod_ai_oracle) kind cast"
+ ],
+ "tpov_0062:03ed": [
+  "W",
+  "PodAi; PodAiProgramTests (pod_ai_oracle) kind cast/turn"
+ ],
+ "tpov_0062:0471": [
+  "W",
+  "PodAi cast choice; PodAiProgramTests (pod_ai_oracle) kind cast"
+ ],
+ "tpov_0062:04e4": [
+  "W",
+  "PodAi cast; PodAiProgramTests (pod_ai_oracle) kind cast"
+ ],
+ "tpov_0062:05e2": [
+  "W",
+  "MonsterAi.CanStepPod (MonsterAi.PodStep.cs); PodStepProgramTests (pod_step_oracle)"
+ ],
+ "tpov_0062:07e7": [
+  "W",
+  "PodAi.Moves step; PodAiProgramTests (pod_ai_oracle) kind step"
+ ],
+ "tpov_0062:0c1a": [
+  "W",
+  "PodAi.Moves move/attack; PodAiProgramTests (pod_ai_oracle) kind attack"
+ ],
+ "tpov_0062:105f": [
+  "W",
+  "PodAi finish; PodAiProgramTests (pod_ai_oracle) kind finish"
+ ],
+ "tpov_0062:10d1": [
+  "W",
+  "PodAi keys (host key via FightKit.AiKey); PodAiProgramTests (pod_ai_oracle) kind keys; PodFightViewTests"
+ ],
+ "tpov_0062:11e7": [
+  "W",
+  "PodAi morale; PodAiProgramTests (pod_ai_oracle) kind morale"
+ ],
+ "tpov_0062:135f": [
+  "W",
+  "PodAi.Moves.WeaponWorth; PodAiProgramTests (pod_ai_oracle) kind ready (each worth compared)"
+ ],
+ "tpov_0062:14e5": [
+  "W",
+  "PodAi.Moves readying; PodAiProgramTests (pod_ai_oracle) kind ready"
+ ],
+ "tpov_0062:1b2a": [
+  "N",
+  "empty unit initialiser"
+ ],
+ "tpov_0065:0000": [
+  "W",
+  "CombatArena.Pod; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:008d": [
+  "W",
+  "reuse: CombatArena helper, PoD kit; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:010f": [
+  "W",
+  "reuse: CombatArena with PoD's tables (PorCombatTables constants); PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0183": [
+  "W",
+  "CombatArena.Pod; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0228": [
+  "W",
+  "CombatArena.Pod; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:02a5": [
+  "W",
+  "reuse: CombatArena 3D builder step on PoD's path; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:047b": [
+  "W",
+  "reuse: CombatArena 3D builder step on PoD's path; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:065f": [
+  "W",
+  "CombatArena.Pod BuildDungeonPod; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0723": [
+  "W",
+  "PoD's table constants (PorCombatTables); PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:073e": [
+  "W",
+  "CombatArena.Pod ford; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0803": [
+  "W",
+  "CombatArena.Pod river; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:09a1": [
+  "W",
+  "CombatArena.Pod density; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0b38": [
+  "W",
+  "CombatArena.Pod cell; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0cb6": [
+  "W",
+  "CombatArena.Pod score; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0e34": [
+  "W",
+  "CombatArena.Pod outdoor fill; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0ead": [
+  "W",
+  "FightPlacement.Pod arena choice; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:0f66": [
+  "W",
+  "FightPlacement.Pod records (FightKit.Pod 0x16-byte layout; PodFightKitTests); PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:1090": [
+  "W",
+  "reuse: FightPlacement helper; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:10c1": [
+  "W",
+  "reuse: FightPlacement helper; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:1209": [
+  "W",
+  "reuse: FightPlacement helper; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:1687": [
+  "W",
+  "FightPlacement.Pod distance; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:184c": [
+  "W",
+  "FightPlacement.Pod placement (PodFightHostingTests too); PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:1c1e": [
+  "W",
+  "FightPlacement.Pod fight start; PodFightStartProgramTests (pod_fightstart_oracle runs tpov_0065:1c1e whole; every routine of the unit entered over the cases, s176 C3)"
+ ],
+ "tpov_0065:1e18": [
+  "N",
+  "empty unit initialiser"
+ ],
+ "tpov_00a1:0000": [
+  "W",
+  "PodRoundStart.BeginRound from Fight.RoundPod; PodRoundStartProgramTests (pod_roundstart_oracle); PodFightLoopProgramTests"
+ ],
+ "tpov_00a1:019c": [
+  "W",
+  "Fight.WeaponDamagePod; PodDamageProgramTests (pod_damage_oracle)"
+ ],
+ "tpov_00a1:0321": [
+  "W",
+  "Fight.PodAttack hit; PodAttackProgramTests (pod_attack_oracle mode hit)"
+ ],
+ "tpov_00a1:067f": [
+  "W",
+  "FightMoves.GuardsAttackPod; PodAttackProgramTests (pod_attack_oracle mode guards)"
+ ],
+ "tpov_00a1:076d": [
+  "W",
+  "reuse: FightMoves.MoveOneCotab with GuardsAttackPod, wired by FightKit.PodWiring.AfterMove; PoD decompile read s186: same cost (DS:3EBA x2/x3, +5 := 0 when short), slot move, +0x0E/+0x11 := 0, step sound, guards :067f, out-of-play/helpless +5 := 0; no oracle mode of its own"
+ ],
+ "tpov_00a1:0979": [
+  "W",
+  "FightMoves.FreeAttacksPod (FightKit.PodWiring.Move); PodAttackProgramTests (pod_attack_oracle mode free)"
+ ],
+ "tpov_00a1:0daa": [
+  "W",
+  "FightMoves.FleePod; PodAttackProgramTests (pod_attack_oracle mode flee)"
+ ],
+ "tpov_00a1:0e67": [
+  "W",
+  "PodRoundStart attacks left; PodRoundStartProgramTests (pod_roundstart_oracle) (a third of cases run :0e67 alone); the turn menu (FightMenu.Pod / FightKit.PodWiring AttacksLeft) calls the same FightRules.RecalcAttacksLeft(cotab) that PodRoundStart's oracle pins"
+ ],
+ "tpov_00a1:0f85": [
+  "W",
+  "PodRoundStart; PodRoundStartProgramTests (pod_roundstart_oracle)"
+ ],
+ "tpov_00a1:0fae": [
+  "W",
+  "PodAim.Search target test; PodCombatAiProgramTests (pod_combat_ai_oracle) with :3b4f"
+ ],
+ "tpov_00a1:10d8": [
+  "W",
+  "PodTurnUndead.Run (FightMenu.Pod.TurnUndead, AI via FightKit.PodWiring); PodAttackProgramTests (pod_attack_oracle mode turn)"
+ ],
+ "tpov_00a1:1329": [
+  "W",
+  "PodTurnUndead.Target; PodAttackProgramTests (pod_attack_oracle mode turn, its target run as it is)"
+ ],
+ "tpov_00a1:1403": [
+  "W",
+  "Fight.RollAttacksPod; PodAttackProgramTests (pod_attack_oracle mode attacks); PodAttackWiringTests"
+ ],
+ "tpov_00a1:182a": [
+  "W",
+  "Fight.PodAttack note; PodAttackProgramTests (pod_attack_oracle mode note)"
+ ],
+ "tpov_00a1:18b9": [
+  "W",
+  "Fight.PodAttack attack (FightMoves.Pod, PodAiCalls); PodAttackProgramTests (pod_attack_oracle mode attack)"
+ ],
+ "tpov_00a1:1c3e": [
+  "W",
+  "Fight.PodAttack range penalty; PodAttackProgramTests (pod_attack_oracle mode attacks, run as it is)"
+ ],
+ "tpov_00a1:1cf8": [
+  "W",
+  "PodAim.Pick creature aim; PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:1e3e": [
+  "W",
+  "PodAim.Pick aim; PodCombatAiProgramTests (pod_combat_ai_oracle) with :1f46"
+ ],
+ "tpov_00a1:1f46": [
+  "W",
+  "PodAim.Pick target pick (EffectHandlers.PodSpellPick); PodCombatAiProgramTests (pod_combat_ai_oracle); PodSpellFightTests"
+ ],
+ "tpov_00a1:24cd": [
+  "W",
+  "live path FightMenu.Pod.Cast -> FightMenu.Cast: FightSpells.CombatCastStep (table byte 0x0B, cast time div 3, initiative - t or 1) and Fight.Postpone -> PostponeSotsb on TurnsPod's order (moves down past higher or equal-and-1d2 initiatives, slot runs again): the same steps as PodCast.Cast, which PodPlayerAimProgramTests (pod_player_aim_oracle) pins (compared s186)"
+ ],
+ "tpov_00a1:2720": [
+  "W",
+  "PodAimRules backstab test; PodPlayerAimProgramTests (pod_player_aim_oracle); PodKitSeamTests"
+ ],
+ "tpov_00a1:27fa": [
+  "W",
+  "PodAimRules.Missile; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:2939": [
+  "W",
+  "Fight.UpdateHostileHpPercentPod / PodFightRules; PodCombatAiProgramTests (pod_combat_ai_oracle); PodEndOfRoundProgramTests"
+ ],
+ "tpov_00a1:29d4": [
+  "W",
+  "PodFightRules.FastestEnemyMove (FightMoves.Pod.FastestEnemy); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:2a57": [
+  "W",
+  "PodFightRules.AllyAttackOk via Fight.PodCanAttack; PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:2abb": [
+  "W",
+  "PodAim.PlayerAim menu; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:2ca5": [
+  "W",
+  "PodAim.PlayerAim attack; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:2de8": [
+  "W",
+  "PodAim.PlayerAim Manual walk; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:30f0": [
+  "W",
+  "PodAim.PlayerAim walk tail (nested in :2de8); PodPlayerAimProgramTests (pod_player_aim_oracle) walk cases"
+ ],
+ "tpov_00a1:3344": [
+  "W",
+  "PodAim.PlayerAim step; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:349f": [
+  "W",
+  "PodAim.PlayerAim step tail (nested in :3344); PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:3586": [
+  "W",
+  "PodAim.PlayerAim list; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:3713": [
+  "W",
+  "PodAim.PlayerAimRun (FightMenu.Pod.Aim); PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:3b4f": [
+  "W",
+  "PodAim.Search target search (PodRays, PodAiCalls); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:3d7e": [
+  "W",
+  "PodAimRules.AltX; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_00a1:3e58": [
+  "W",
+  "PodAim.Worth; PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:41ef": [
+  "W",
+  "PodAim area worth (PodAiCalls from :0471); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00a1:4334": [
+  "W",
+  "PodAim area aim; PodCombatAiProgramTests (pod_combat_ai_oracle); PodAreaAimSightProgramTests"
+ ],
+ "tpov_00a1:48b2": [
+  "W",
+  "PodLeadership chance; PodCombatAiProgramTests (pod_combat_ai_oracle) with :4943"
+ ],
+ "tpov_00a1:4943": [
+  "W",
+  "PodLeadership at the fight start (Fight.Pod); PodCombatAiProgramTests (pod_combat_ai_oracle); PodFightLoopProgramTests"
+ ],
+ "tpov_00a1:4a85": [
+  "W",
+  "PodRays ray flight; PodPlayerAimProgramTests (pod_player_aim_oracle) eye rays"
+ ],
+ "tpov_00a1:4aee": [
+  "W",
+  "PodRays target search; PodPlayerAimProgramTests (pod_player_aim_oracle) eye rays"
+ ],
+ "tpov_00a1:4c33": [
+  "W",
+  "PodRays.Rays (PodEffects.Table); PodPlayerAimProgramTests (pod_player_aim_oracle) eye rays"
+ ],
+ "tpov_00ec:0000": [
+  "W",
+  "PodAim 25 % chance in AimArea; PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00ec:0029": [
+  "W",
+  "PodRecalc weapon pass inside the stat recalculation; PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole)"
+ ],
+ "tpov_00ec:0226": [
+  "W",
+  "PodRecalc armour movement (PodRoundStart.Movement); PodRoundStartProgramTests (pod_roundstart_oracle) via :12e6"
+ ],
+ "tpov_00ec:02ae": [
+  "W",
+  "PodRecalc readied-item AC inside the stat recalculation; PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole)"
+ ],
+ "tpov_00ec:03e2": [
+  "W",
+  "PodRoundStart.Movement weight cap (no direct caller in Ghidra; reached through the 00EC stub from :12e6); PodRoundStartProgramTests (pod_roundstart_oracle)"
+ ],
+ "tpov_00ec:0484": [
+  "W",
+  "PodItemNames; PodItemNamesProgramTests (pod_names_oracle)"
+ ],
+ "tpov_00ec:07c0": [
+  "W",
+  "PodPartyListDraw (read from the program's bytes s185, checked against a DOSBox-X frame); PodAfterCombatScreenTests"
+ ],
+ "tpov_00ec:0987": [
+  "P",
+  "member line lit / unlit: only seams (PodAfterCombat MarkCurrent, PodVaultLoops, PodHost.Status empty, trapped by the menu-helpers oracle); callees are drawing only (root:4b44, :1c22, :0b21, :0baa, root:1637); display only, no play change (G8)"
+ ],
+ "tpov_00ec:0b21": [
+  "W",
+  "PodCharacterPage AC (PodPartyListDraw); PodCharacterPageProgramTests"
+ ],
+ "tpov_00ec:0baa": [
+  "W",
+  "PodCharacterPage hit points; PodCharacterPageProgramTests"
+ ],
+ "tpov_00ec:0c95": [
+  "P",
+  "only seams (FightMenu.Pod.Panel, Fight.PodAttack Panel -> AttackPanel, PodAiCalls.Panel empty, PodHost.Panel empty): the Client draws its own panel; the routine's body not ported; display only, no play change (G8)"
+ ],
+ "tpov_00ec:0e7a": [
+  "W",
+  "PodCombatRows.Helpless; PodCombatRowsProgramTests (pod_combat_rows_oracle)"
+ ],
+ "tpov_00ec:0ebf": [
+  "W",
+  "PodRecalc.Stat (FightPlacement.Pod, PodHost.Recalc); PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole); PodRecalcWiringTests"
+ ],
+ "tpov_00ec:12e6": [
+  "W",
+  "PodRecalc/PodRoundStart.Movement; PodRoundStartProgramTests (pod_roundstart_oracle)"
+ ],
+ "tpov_00ec:142f": [
+  "W",
+  "number-to-text helper inlined in PodItemNames (count) and the step prompt; PodItemNamesProgramTests"
+ ],
+ "tpov_00ec:14de": [
+  "W",
+  "PodRecalc AC from Dexterity; PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole)"
+ ],
+ "tpov_00ec:1560": [
+  "W",
+  "PodRoundStart Dexterity adjustment (caller tpov_00a1:0000); PodRoundStartProgramTests (pod_roundstart_oracle)"
+ ],
+ "tpov_00ec:15e2": [
+  "W",
+  "PodRecalc.StrengthCode (callers :167a / :1712 / :178d); PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole)"
+ ],
+ "tpov_00ec:167a": [
+  "W",
+  "PodRecalc.StrHit; PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole)"
+ ],
+ "tpov_00ec:1712": [
+  "W",
+  "PodRecalc.StrDamage (stat recalculation; PodRecalcTests (pod_recalc_oracle runs tpov_00ec:0ebf whole)); the handler unit's call (handlers 0x4B, 0x74) wired s186 lane S2 (PodHost.StrengthBonus had answered 0); PodRecalcWiringTests"
+ ],
+ "tpov_00ec:178d": [
+  "W",
+  "PodShop strength allowance on PodRecalc's code; pod_shop / pod_items oracles (PodItemsProgramTests)"
+ ],
+ "tpov_00ec:18ef": [
+  "W",
+  "list unlink and free: PodHost.RemoveItem / Fight.PodAttack FreeItem / PodVaultRules remove the item from the member's list (decompile read s186: unlink at +0x2A, free; nil / missing raise a runtime error); PodEffectHandlerTests"
+ ],
+ "tpov_00ec:19de": [
+  "W",
+  "PodViewScreens item add through PodEffectSeams.AddItem (FightSpells.PodWiring); PodSpellWiringTests, PodEffectHandlerTests"
+ ],
+ "tpov_00ec:1aac": [
+  "P",
+  "row-24 message: callers hand the program's texts to the host's line (FightMenu.Pod.Line, PodCast, PodReady, PodShop); the row drawing and pause are the Client's; display only, no play change (G8)"
+ ],
+ "tpov_00ec:1b08": [
+  "P",
+  "combat message line: spell routines and EffectHandlers raise the texts, but the handler unit's calls (PodHost.Message) drop them and the Client draws its own line; display only, no play change (G8)"
+ ],
+ "tpov_00ec:1bef": [
+  "P",
+  "clear the message window: PodHost.ClearMessages and PodAiCalls are empty seams, the Client clears its own; display only, no play change (G8)"
+ ],
+ "tpov_00ec:1c22": [
+  "W",
+  "PodCharacterPage.Name colours; PodCharacterPageProgramTests"
+ ],
+ "tpov_00ec:1cbc": [
+  "P",
+  "icon frame draw: seams in PodAimRules / PodBurst logging the call; the Client draws its own; display only, no play change (G8)"
+ ],
+ "tpov_00ec:1e6d": [
+  "P",
+  "icon flash: PodHost.IconFlash empty, PodAimRules/PodRays seams; the Client's; display only, no play change (G8)"
+ ],
+ "tpov_00ec:1eb8": [
+  "W",
+  "PodFlightEnds.Clamp (CombatFlight); PodFlightPictureProgramTests (pod_flight_picture_oracle)"
+ ],
+ "tpov_00ec:1f07": [
+  "P",
+  "flight: only its end clamp (:1eb8) is ported (CombatFlight); the path and frames are the Client's (PodHost.Ray empty); display only, no play change (G8)"
+ ],
+ "tpov_00ec:2601": [
+  "P",
+  "effect message: FightSpells.Pod62b4 raises the text, PodHost.EffectMessage drops it for the handler unit; the Client's line; display only, no play change (G8)"
+ ],
+ "tpov_00ec:27c1": [
+  "W",
+  "EclCharacter.FindEffect / EffectHandlers.FindEffect (PoD layout); PodCombatRowsProgramTests (pod_combat_rows_oracle), PodCombatAiProgramTests (pod_combat_ai_oracle), PodEffectHandlerTests"
+ ],
+ "tpov_00ec:2851": [
+  "W",
+  "PodCombatRows hit / FightRules.InflictDamage; PodCombatRowsProgramTests (pod_combat_rows_oracle); PodAttackProgramTests (pod_attack_oracle mode hit); the attack path runs Fight.InflictDamagePod (attack oracle mode hit runs :2851 as it is), the handler path EffectHandlers.PodInflictDamage (FightRules.InflictDamage, same steps; compared s186)"
+ ],
+ "tpov_00ec:296e": [
+  "P",
+  "healed-amount message: PodHost.HealedMessage is empty (handler 3 calls it); the text (two forms by HP = max) not shown; display only, no play change (G8)"
+ ],
+ "tpov_00ec:29f3": [
+  "W",
+  "PodAim.OtherSide; PodCombatRowsProgramTests (pod_combat_rows_oracle), PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00ec:2a17": [
+  "W",
+  "FightRules.CountTeams / PodCombatRows.CountTeams (Fight.RoundPod, TurnsPod); PodCombatRowsProgramTests (pod_combat_rows_oracle); PodFightLoopProgramTests; the handler unit's call (charm tpov_007c:031b) wired s186 lane S2 (PodHost.CountTeams had been empty); PodRecalcWiringTests"
+ ],
+ "tpov_00ec:2a6f": [
+  "W",
+  "PodAim.NearList; PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_00ec:2c22": [
+  "W",
+  "CombatMap.DistancePod / PodCombatRows; PodCombatRowsProgramTests (pod_combat_rows_oracle)"
+ ],
+ "tpov_00ec:2cf6": [
+  "W",
+  "PodCombatRows.EndActions; PodCombatRowsProgramTests (pod_combat_rows_oracle); PodAiProgramTests"
+ ],
+ "tpov_00ec:2d45": [
+  "W",
+  "Fight.Guard (Sotsb branch): actions end, then with combat +0x10 (PoD raw +0x0F) = 0 guarding +7 (raw +6) := 1 and the line; PoD decompile read s186; PodAiProgramTests kind finish"
+ ],
+ "tpov_00ec:2d90": [
+  "W",
+  "FightSpells.Pod casting level; PodSpellProgramTests (pod_spell_oracle)"
+ ],
+ "tpov_00ec:2ed1": [
+  "P",
+  "screen redraw by case: hosts call their own redraw (PodAfterCombat/PodVaultLoops/PodCoinScreens seams, the treasure picture 0x81 in mode 6); not ported as the program's cases; display only, no play change (G8)"
+ ],
+ "tpov_00ec:301c": [
+  "W",
+  "PodPositionLine; PodPositionLineTests (read s185 from the program's bytes, DOSBox-X save)"
+ ],
+ "tpov_00ec:324c": [
+  "P",
+  "fight screen redraw: FightMenu.Pod.Redraw / PodUse / PodCast seams (empty or the Client's redraw); display only, no play change (G8)"
+ ],
+ "tpov_00ec:3280": [
+  "W",
+  "PodCombatRows.HasRangedWeapon; PodCombatRowsProgramTests (pod_combat_rows_oracle); FightMenu.Pod.Ranged uses FightRules.HasRangedWeapon (same test on the weapon slot)"
+ ],
+ "tpov_00ec:32c3": [
+  "W",
+  "PodCombatRows throwable test; PodCombatRowsProgramTests (pod_combat_rows_oracle); FightMenu.Pod.Thrown uses FightRules.HasThrowableWeapon (same 0x14 test)"
+ ],
+ "tpov_00ec:330e": [
+  "W",
+  "PodCombatRows.FindAmmo; PodCombatRowsProgramTests (pod_combat_rows_oracle); the handler unit's call (tpov_007c:0f85's missile) wired s186 lane S2 (PodHost.FindAmmo had answered nil); PodRecalcWiringTests"
+ ],
+ "tpov_00ec:33e6": [
+  "W",
+  "FightMenu.Pod dying-member search (Bandage), PodAiCalls; PodEndOfRoundProgramTests / PodAiProgramTests"
+ ],
+ "tpov_00ec:36c5": [
+  "W",
+  "PodCombatRows direction; PodCombatRowsProgramTests (pod_combat_rows_oracle); PodAttackProgramTests (pod_attack_oracle mode direction)"
+ ],
+ "tpov_00ec:38fa": [
+  "W",
+  "PodTraining can-train byte (PodRestoration, after combat); PodTrainingTests"
+ ],
+ "tpov_00ec:3b46": [
+  "W",
+  "PodBurst; PodFlightPictureProgramTests (pod_flight_picture_oracle)"
+ ],
+ "tpov_00ec:3d89": [
+  "W",
+  "PodModify Constitution adjustment; PodModifyTests"
+ ],
+ "tpov_00ec:3e0e": [
+  "W",
+  "EclVm.PodClearMonsters (counters, icon slot 8, treasure money zeroed and items freed; decompile read s186), now also run at the after-combat step's end (tpov_004f:162f) by PodHostScreens.AfterCombat End (s186 lane S2: before only the picture went, so money left behind and the monster counters stayed); PodAfterCombatHostTests, PodAfterCombatProgramTests logs the call"
+ ],
+ "tpov_00ec:3e76": [
+  "P",
+  "arrow picture turned to the direction: seams in PodAimRules / FightSpells.Pod5eb8; the Client's; display only, no play change (G8)"
+ ],
+ "tpov_0130:0000": [
+  "W",
+  "reuse: Curse's line sign in CombatMap.Pod line; PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0130:002e": [
+  "W",
+  "reuse: Curse's sort in CombatMap.Pod area search; PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0130:01a0": [
+  "W",
+  "reuse: FightSpells.CotabLine on PoD's map (CombatMap.Pod); PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0130:0247": [
+  "W",
+  "reuse: FightSpells.CotabLine with PoD's table base; PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0130:03ec": [
+  "W",
+  "CombatMap.PodSightWalk; PodCombatMapProgramTests (pod_combat_map_oracle); PodAreaAimSightProgramTests, PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_0130:0549": [
+  "W",
+  "reuse: CombatMap.IsDirToward (Curse's cone) with PoD's tables; PodCombatMapProgramTests (pod_combat_map_oracle); PodAttackProgramTests (pod_attack_oracle mode free)"
+ ],
+ "tpov_0130:08d7": [
+  "W",
+  "CombatMap.Pod area search (Curse's BuildTargetList on PoD's map); PodCombatMapProgramTests (pod_combat_map_oracle); PodEffectHandlerTests"
+ ],
+ "tpov_0135:0000": [
+  "W",
+  "PodCombatGeometry icon cells (DS:3FC6); PodCombatAiProgramTests (pod_combat_ai_oracle); PodKitSeamTests"
+ ],
+ "tpov_0135:006a": [
+  "W",
+  "PodCombatGeometry.ScreenOffsets (PodCombatScreen); PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_0135:010a": [
+  "W",
+  "PodCombatScreen tile; PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:02ac": [
+  "W",
+  "PodCombatScreen cursor; PodCombatViewProgramTests (pod_combat_view_oracle); PodCombatDrawerTests"
+ ],
+ "tpov_0135:0429": [
+  "W",
+  "PodCombatScreen square redraw; PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:04f4": [
+  "W",
+  "PodCombatScreen slot map rebuild (CombatMap.Rebuild); PodCombatMapProgramTests (pod_combat_map_oracle); PodStepProgramTests, PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_0135:060f": [
+  "W",
+  "PodCombatScreen terrain at a square (PodAim.PlayerAim walk); PodCombatViewProgramTests (pod_combat_view_oracle) with :067c; PodPlayerAimProgramTests (pod_player_aim_oracle)"
+ ],
+ "tpov_0135:067c": [
+  "W",
+  "PodCombatScreen square/slot redraw; PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:07d4": [
+  "W",
+  "PodCombatView in-view test; PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0135:0805": [
+  "W",
+  "PodCombatView.IconInView; PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0135:08bf": [
+  "W",
+  "PodCombatView.Scroll; PodCombatMapProgramTests (pod_combat_map_oracle)"
+ ],
+ "tpov_0135:0a4d": [
+  "W",
+  "PodCombatScreen cursor step with scroll; PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:0baf": [
+  "W",
+  "PodCombatScreen creature turned (PodAiCalls); PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:0ca2": [
+  "W",
+  "CombatMap.Pod / PodAim slot square x; PodCombatAiProgramTests (pod_combat_ai_oracle); PodAttackProgramTests (pod_attack_oracle mode direction)"
+ ],
+ "tpov_0135:0cca": [
+  "W",
+  "CombatMap.Pod / PodAim slot square y; PodCombatAiProgramTests (pod_combat_ai_oracle); PodAttackProgramTests (pod_attack_oracle mode direction)"
+ ],
+ "tpov_0135:0cf2": [
+  "W",
+  "CombatMap.Pod / PodAim icon size; PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_0135:0d1a": [
+  "W",
+  "CombatMap.Pod slot search; PodCombatMapProgramTests (pod_combat_map_oracle), PodCombatAiProgramTests (pod_combat_ai_oracle)"
+ ],
+ "tpov_0135:0d94": [
+  "W",
+  "CombatMap.ProbePod scan; PodStepProgramTests (pod_step_oracle); PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:0f14": [
+  "W",
+  "PodCombatScreen downed (CombatMap.PodScreen); PodCombatViewProgramTests (pod_combat_view_oracle); PodCombatViewTests"
+ ],
+ "tpov_0135:122b": [
+  "W",
+  "PodCombatScreen place (CombatMap.PodScreen.TryPlace); PodCombatViewProgramTests (pod_combat_view_oracle); PodFightHostingTests"
+ ],
+ "tpov_0135:141f": [
+  "W",
+  "PodCombatScreen view stepped to a creature (FightMenu.Pod panel); PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:14a9": [
+  "W",
+  "CombatMap.Pod ground under a square; PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:1602": [
+  "W",
+  "PodCombatScreen direction (SotSB's); PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ],
+ "tpov_0135:17f9": [
+  "W",
+  "PodCombatScreen direction between creatures; PodCombatViewProgramTests (pod_combat_view_oracle)"
+ ]
+}

@@ -62,8 +62,8 @@ public sealed partial class FightSpells
     /// <c>tpov_0102:12d1</c>(creature, level, class) (<see cref="PodTraining.ExperienceFor"/>) and the class pass PoD
     /// <c>tpov_0102:02f5</c> for the handlers' level drain;</item>
     /// <item>the item add PoD <c>tpov_00ec:19de</c>(creature, item): a copy of the 63 bytes appended to the list (the
-    /// summoned hammer, id 28's handler 0x17). The ready <c>tpov_00aa:1845</c> has no PoD port yet `[?]`: the handler
-    /// sets the hammer's +0x34 itself.</item>
+    /// summoned hammer, id 28's handler 0x17). The ready <c>tpov_00aa:1845</c> is the handlers' host's own
+    /// (<see cref="PodReady.ReadyInFight"/> on the current character).</item>
     /// </list>
     /// Seams already set are kept.
     /// </summary>
@@ -87,5 +87,6 @@ public sealed partial class FightSpells
         s.ClassRecalc ??= recalc.Class;
         s.LevelXp ??= (c, level, cls) => training.ExperienceFor(cls, level);
         s.AddItem ??= (c, item) => c.Items.Add((byte[])item.Clone());
+        fx.PodWireLevelDrain(recalc.Segment(), training);
     }
 }

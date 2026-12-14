@@ -32,8 +32,9 @@ public sealed class MainMenuScreen : IScreen
     /// <summary>The games the library lists, in the series' order: those the importer takes (the next one shows as <see cref="Coming"/>).</summary>
     public static IReadOnlyList<GameProfile> Listed { get; } = [.. GameProfiles.All.Where(g => g.Importable)];
 
-    /// <summary>The next game, shown as coming (not selectable).</summary>
-    public const string Coming = "POOLS OF DARKNESS";
+    /// <summary>The next game, shown as coming (not selectable): the first known game the importer does not take yet;
+    /// null once every known game is playable (s186: PoD's flip left a COMING row that pushed QUIT off the list).</summary>
+    public static string? Coming { get; } = GameProfiles.All.FirstOrDefault(g => !g.Importable)?.Title.ToUpperInvariant();
 
     private enum Kind { Continue, Game, Add, Characters, Options, Quit }
 
@@ -102,7 +103,8 @@ public sealed class MainMenuScreen : IScreen
             rows.Add((Kind.Game, g.Id, row));
             row += 2;
         }
-        row += 2; // the COMING row and its state
+        if (Coming is not null)
+            row += 2; // the COMING row and its state
         rows.Add((Kind.Add, null, row++));
         rows.Add((Kind.Characters, null, row++));
         if (options is not null)
@@ -389,9 +391,12 @@ public sealed class MainMenuScreen : IScreen
                 Text(f, 5, r.Row + 1, state, state.StartsWith("READY", StringComparison.Ordinal) ? Chrome.Grey : Chrome.LightRed);
             }
         }
-        int coming = _rows.Last(r => r.Kind == Kind.Game).Row + 2;
-        Text(f, 3, coming, Coming, Chrome.Grey);
-        Text(f, 5, coming + 1, "COMING", Chrome.Grey);
+        if (Coming is { } next)
+        {
+            int coming = _rows.Last(r => r.Kind == Kind.Game).Row + 2;
+            Text(f, 3, coming, next, Chrome.Grey);
+            Text(f, 5, coming + 1, "COMING", Chrome.Grey);
+        }
         var lines = _report.Count > 0 ? _report : SetupWrap(Explanation(_rows[_selected]));
         byte colour = _report.Count == 0 ? Chrome.Cyan : _reportIsProblem ? Chrome.LightRed : Chrome.Yellow;
         foreach (var (l, i) in lines.Take(NoteRows).Select((l, i) => (l, i)))

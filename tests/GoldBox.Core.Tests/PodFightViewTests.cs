@@ -69,6 +69,59 @@ public class PodFightViewTests
         Assert.True(modeKept);
     }
 
+    /// <summary>s186: the turn menu's Use runs PoD's Items page (tpov_00aa:1067 in mode 5) on the host; Use is offered
+    /// when the creature's combat record byte 2 (item use allowed, set by the round start) is set, and an item's cast
+    /// runs in the fight (tpov_00bb:121c with DS:AE61 = 1) instead of being refused.</summary>
+    [PodFact]
+    public void Fight_use_runs_pods_items_page_and_casts_an_items_spell()
+    {
+        if (!HaveSave())
+            return;
+        var player = new PodGameTests.QueuePlayer();
+        var g = PodFightHostingTests.FromSave("dragons", player);
+        var program = PodProgram.Open(PodData.Dir!)!;
+        PodHostScreens.AttachItems(g.Hooks, program);
+        var member = g.Memory.Party!.Members.First(m => m.Items.Count > 0);
+        var kit = g.Kit!;
+        int spell = Enumerable.Range(1, FightSpells.PodLastId).First(id => kit.Spells[id].Target == 1 && FightSpells.PodModelled(id));
+        Fight? seen = null;
+        bool? withoutFlag = null, used = null;
+        PodHostScreens.RunFight = f =>
+        {
+            if (seen is not null)
+                return;
+            seen = f;
+            Assert.NotNull(f.PodUse); // the turn menu's Use goes to the host's Items page
+            f.Record(member)[CombatRecord.ItemUseAllowed] = 0;
+            withoutFlag = f.PodUse!(member); // Exit at once
+            var noUse = player.Lists[^1].Shown!;
+            Assert.DoesNotContain(1, noUse);
+            f.Record(member)[CombatRecord.ItemUseAllowed] = 1;
+            var wand = member.Items[0].ToArray();
+            wand[0x3D] = (byte)spell; // casts the spell
+            wand[0x3E] = 0;
+            wand[0x34] = 1; // readied
+            wand[0x3C] = 0; // no charges to spend
+            member.Items.Add(wand);
+            member[0x1F0] = 1; // computer-controlled: the AI's pick
+            player.ListAnswers.Enqueue((1, member.Items.Count - 1)); // Use on the wand
+            used = f.PodUse!(member);
+            Assert.Contains(1, player.Lists[^1].Shown!);
+        };
+        try
+        {
+            g.Begin();
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
+        Assert.NotNull(seen);
+        Assert.False(withoutFlag);
+        Assert.DoesNotContain(player.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
+        Assert.True(used); // the spell ran in the fight (done)
+    }
+
     [PodFact]
     public void Ai_turn_key_space_puts_an_all_quick_party_back_under_the_player()
     {

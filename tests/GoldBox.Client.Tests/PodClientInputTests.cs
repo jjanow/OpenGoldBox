@@ -92,11 +92,47 @@ public class PodClientInputTests
     private static void ToBuyList(Rig r)
     {
         r.Step(GameAction.Forward); // onto the bowyer's door
-        r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: false }, "the bowyer's question");
+        r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "the bowyer's question"); // YESNO: tpov_0108:2254 (s186)
         r.Step(GameAction.Confirm); // Yes
         r.Until(() => r.Runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false }, "the shop menu");
         r.Step(GameAction.Confirm); // Buy
         r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: true }, "the Buy list");
+    }
+
+    /// <summary>s186 lane R2: PoD's fight lines type at root:4bd3's Delay(global byte 0x11 × 3) a glyph, not PoR's × 10.</summary>
+    [Fact]
+    public void Pod_fight_lines_type_at_three_ms_a_speed_step()
+    {
+        using var r = Shop();
+        if (r is null)
+            return;
+        var glyphs = ((GoldBox.Data.Module.GameModule)r.Game.Content).ArtData(PodFont.Container, PodFont.Block)!;
+        var combat = new PodCombatClient(r.Game, r.Runner, new TextFont(glyphs));
+        Assert.Equal(3, combat.Chooser.TypeUnitMs);
+    }
+
+    /// <summary>s186 lane R2: a key that answers nothing (Escape on a list with no Exit, the start menu's) asks the same
+    /// list again: it keeps the caller's window (9, 12)..(38, 22), not the text window.</summary>
+    [Fact]
+    public void A_list_asked_again_keeps_its_window()
+    {
+        using var r = Shop();
+        if (r is null)
+            return;
+        r.Runner.Start(() =>
+        {
+            r.Player.SetListWindow(new PodListWindowSpec("Select", 9, 0xC, 0x26, 0x16, false));
+            r.Player.Menu("", ["Create New Character", "Load Saved Game"], true);
+        });
+        r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: true }, "the list");
+        var first = r.Runner.Pending;
+        Assert.Equal(15, r.Step().Pixels[12 * 8 * 320 + 9 * 8]); // the lit row's paper at (9, 12)
+        r.Step(GameAction.Cancel);
+        Assert.Same(first, r.Runner.Pending);
+        var f = r.Step();
+        Assert.Equal(15, f.Pixels[12 * 8 * 320 + 9 * 8]);
+        r.Step(GameAction.Confirm);
+        r.Until(() => !r.Runner.Busy, "the answer");
     }
 
     [Fact]
@@ -150,15 +186,44 @@ public class PodClientInputTests
         r.Until(() => r.Player.PageDraws.Count > 0 && r.Runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false }, "the View page");
         r.Step(GameAction.Confirm); // Items (lit first)
         r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: true }, "the Items list");
-        Assert.NotEmpty(r.Player.PageDraws); // the page is still up under the list
+        Assert.NotEmpty(r.Player.PageDraws); // the heading (the frame, the name, the title) is up under the list
         var f = r.Step();
-        // the lit first row (tpov_0108:192d: ink 0 on the bright paper 15) on row 17 of the text window
+        // the lit first row (tpov_0108:192d: ink 0 on the bright paper 15) on row 5, the list's window (1, 5)..(38, 22)
+        // as tpov_00aa:1320 passes it (s186)
         int lit = 0;
-        for (int y = 17 * 8; y < 18 * 8; y++)
+        for (int y = 5 * 8; y < 6 * 8; y++)
             for (int x = 8; x < 8 * 8; x++)
                 if (f[x, y] == 15)
                     lit++;
         Assert.True(lit > 100, $"the Items list's lit row is not drawn ({lit} bright pixels)");
+    }
+
+    /// <summary>s186: the Items page's list answers a word for the lit row (tpov_0108:1d45 with the page's word table:
+    /// Return on Ready readies or refuses the first item, the list comes back) and Escape leaves it for the View menu.</summary>
+    [Fact]
+    public void The_items_list_answers_its_words_and_escape_leaves()
+    {
+        using var r = Shop();
+        if (r is null)
+            return;
+        var who = r.Game.Memory.Party!.Current!;
+        r.Step(GameAction.View);
+        r.Until(() => r.Player.PageDraws.Count > 0 && r.Runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false }, "the View page");
+        r.Step(GameAction.Confirm); // Items
+        r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: true }, "the Items list");
+        byte ready = who.Items[0][0x34];
+        var first = r.Runner.Pending;
+        r.Step(GameAction.Confirm); // Ready (the lit word) on the lit first row
+        r.Until(() => r.Runner.Pending is KeyRequest || (r.Runner.Pending is ChoiceRequest { Vertical: true } c && !ReferenceEquals(c, first)),
+            "Ready's answer");
+        Assert.True(r.Runner.Pending is KeyRequest || who.Items[0][0x34] != ready, "Ready did not act on the first item");
+        if (r.Runner.Pending is KeyRequest)
+        {
+            r.Step(GameAction.Confirm);
+            r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: true }, "the list again");
+        }
+        r.Step(GameAction.Cancel); // Escape: 0x1B, the page's Exit (9)
+        r.Until(() => r.Runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false }, "the View menu again");
     }
 
     [Fact]
@@ -233,8 +298,9 @@ public class PodClientInputTests
         r.Until(() => !r.Runner.Busy, "the camp's end");
     }
 
-    /// <summary>s185 lane J: the member pick (the cast's target, Trade, the paladin) on the Client: the pick lit in the
-    /// party list moves with the member keys, Select answers it, a click on a name picks that member, Exit nobody.</summary>
+    /// <summary>The member pick PoD tpov_00ec:3497 (s186) on the Client: the pick lit in the party list moves with the
+    /// member keys, Select answers it, a click on a name lights it and a second click picks it, Escape nobody with the
+    /// argument a (the cast's target, Trade, the paladin), the lit member without it (WHO).</summary>
     [Fact]
     public void The_member_pick_answers_by_key_and_click()
     {
@@ -245,7 +311,8 @@ public class PodClientInputTests
         party.CurrentIndex = 0;
         r.Player.Party = () => r.Game.Memory.Party;
         int? picked = -1;
-        r.Runner.Start(() => picked = r.Player.PickMember("Cast Spell on whom"));
+        var words = new[] { "Select", "Exit" };
+        r.Runner.Start(() => picked = r.Player.PickMember("Cast Spell on whom", words, PodPickArgs.Target(0)));
         r.Until(() => r.Runner.Pending is PodKeyMenuRequest { Members: true }, "the pick");
         Assert.Equal("Cast Spell on whom ", ((PodKeyMenuRequest)r.Runner.Pending!).Prompt);
         r.Step(GameAction.NextMember);
@@ -255,16 +322,50 @@ public class PodClientInputTests
         r.Until(() => !r.Runner.Busy, "the answer");
         Assert.Equal(1, picked);
         Assert.Null(r.Player.PickLit);
-        r.Runner.Start(() => picked = r.Player.PickMember("Trade with Whom?"));
+        r.Runner.Start(() => picked = r.Player.PickMember("Trade with Whom?", words, PodPickArgs.Target(0)));
         r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "the second pick");
+        r.Click(0x12 * 8, 6 * 8 + 4);
+        r.Until(() => r.Player.PickLit == 2 && r.Runner.Pending is PodKeyMenuRequest, "the click lights");
         r.Click(0x12 * 8, 6 * 8 + 4);
         r.Until(() => !r.Runner.Busy, "the click's answer");
         Assert.Equal(2, picked);
-        r.Runner.Start(() => picked = r.Player.PickMember("Trade with Whom?"));
+        r.Runner.Start(() => picked = r.Player.PickMember("Trade with Whom?", words, PodPickArgs.Target(0)));
         r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "the third pick");
         r.Step(GameAction.Cancel);
         r.Until(() => !r.Runner.Busy, "Escape");
         Assert.Null(picked);
+        r.Runner.Start(() => picked = r.Player.PickMember("Who?", words, PodPickArgs.Who(1)));
+        r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "WHO's pick");
+        r.Step(GameAction.Cancel);
+        r.Until(() => !r.Runner.Busy, "WHO's Escape");
+        Assert.Equal(1, picked); // a = 0: Escape answers the lit member
+    }
+
+    /// <summary>s186 lane C: the amount question tpov_00b5:019b on the Client: its prompt on row 24 in the caller's colour,
+    /// Return answers the digits (none: 0), Escape 0.</summary>
+    [Fact]
+    public void The_amount_question_shows_its_prompt_on_row_24_and_answers_return_and_escape()
+    {
+        using var r = Shop();
+        if (r is null)
+            return;
+        long got = -1;
+        r.Runner.Start(() => got = r.Player.InputAmount("Take: ", 250, 10));
+        r.Until(() => r.Runner.Pending is PodAmountRequest, "the amount question");
+        var f = r.Step();
+        bool green = false;
+        for (int y = 24 * 8; y < 25 * 8; y++)
+            for (int x = 0; x < 6 * 8; x++)
+                green |= f[x, y] == 10;
+        Assert.True(green, "the prompt in colour 10 on row 24");
+        r.Step(GameAction.Confirm);
+        r.Until(() => !r.Runner.Busy, "Return");
+        Assert.Equal(0, got);
+        r.Runner.Start(() => got = r.Player.InputAmount("Take: ", 250, 10));
+        r.Until(() => r.Runner.Pending is PodAmountRequest, "the amount question again");
+        r.Step(GameAction.Cancel);
+        r.Until(() => !r.Runner.Busy, "Escape");
+        Assert.Equal(0, got);
     }
 
     /// <summary>s185 lane J: the rest-time menu (tpov_00b2:05f1) has its seven words alone on the bottom row (they fit in
@@ -314,7 +415,7 @@ public class PodClientInputTests
         if (r is null)
             return;
         r.Click(24 + 44, 24 + 20);
-        r.Until(() => r.Runner.Pending is ChoiceRequest { Vertical: false }, "the bowyer's question");
+        r.Until(() => r.Runner.Pending is PodKeyMenuRequest, "the bowyer's question"); // YESNO: tpov_0108:2254 (s186)
     }
 
     private static string? Fixture(params string[] rel)

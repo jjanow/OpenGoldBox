@@ -1,3 +1,4 @@
+using GoldBox.Core.Explore;
 using GoldBox.Data.Pod;
 
 namespace GoldBox.Client.Play;
@@ -185,6 +186,14 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
 
     private bool _scriptPicture;
 
+    private int _outdoor = -1;
+
+    /// <summary>ECL PICTURE's outdoor picture (<see cref="IPodPlayer.OutdoorPicture"/>).</summary>
+    public void OutdoorPicture(int? v) => Interlocked.Exchange(ref _outdoor, v ?? -1);
+
+    /// <summary>The outdoor picture ECL PICTURE put up (BIGPIC1 block), or null.</summary>
+    public int? Outdoor => Volatile.Read(ref _outdoor) is var v and >= 0 ? v : null;
+
     /// <summary>The picture now up was put there by ECL PICTURE (it goes when the program's flag DS:C584 does).</summary>
     public bool ScriptPicture => Volatile.Read(ref _scriptPicture);
 
@@ -222,43 +231,48 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
     /// <summary>The member the pick (<see cref="PickMember"/>) has lit now, or null: the party list lights it.</summary>
     public int? PickLit => Volatile.Read(ref _pickLit) is var v and >= 0 ? v : null;
 
+    /// <summary>The member pick as WHO runs it (<see cref="PickMember(string, IReadOnlyList{string}, PodPickArgs)"/>).</summary>
+    public int? PickMember(string prompt) =>
+        PickMember(prompt, ["Select", "Exit"], PodPickArgs.Who(Party?.Invoke()?.CurrentIndex ?? 0));
+
     /// <summary>
-    /// The member pick PoD <c>tpov_00ec:3497</c>(prompt, …) (not read [?]: SotSB's <c>tpov_0151:36a2</c>, of which the
-    /// ledger has it a variant, stands in): the prompt and Select / Exit on the bottom row, the pick lit in the party
-    /// list from the current member; Up / Down (and the Client's member keys, Home / End and the pad's triggers) move it,
-    /// wrapping; Select (Return, the pad's A) answers it, Exit or Escape nobody; a click on a name picks that member.
+    /// The member pick PoD <c>tpov_00ec:3497</c> (<see cref="PodMemberPick"/>, read s186): the prompt and one space before
+    /// Select / Exit (Select alone for WHO) on the bottom row, the lit member lit in the party list. The Client's input maps onto the program's
+    /// keys: Up / Down, the Client's member keys (Home / End) and the pad's triggers move it, Return or the pad's A
+    /// answers the lit word, Escape or B the extended Escape; a click on a name lights it, a click on the lit name
+    /// selects it.
     /// </summary>
-    public int? PickMember(string prompt)
+    public int? PickMember(string prompt, IReadOnlyList<string> words, PodPickArgs args)
     {
         if (Party?.Invoke() is not { } party || party.Members.Count == 0)
             return null;
-        int n = party.Members.Count;
-        int pick = Math.Clamp(party.CurrentIndex, 0, n - 1);
-        var words = (texts?.GetValueOrDefault("Pick.SelectExit") ?? "Select Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length != 2)
+        if (words.Count != 2)
             words = ["Select", "Exit"];
+        var shown = PodMemberPick.Shown(words, args); // tpov_0108:00cb(a): Select alone without a
         try
         {
-            while (true)
-            {
-                Volatile.Write(ref _pickLit, pick);
-                var (a, ext) = MemberKeyMenu(prompt.TrimEnd() + " ", words);
-                if (!ext)
-                    return a == 0 ? pick : null;
-                if (a >= GoldBox.Core.Explore.PodMemberKeys.Click)
-                    return a - GoldBox.Core.Explore.PodMemberKeys.Click < n ? a - GoldBox.Core.Explore.PodMemberKeys.Click : null;
-                if (a == 0x48)
-                    pick = (pick + n - 1) % n;
-                else if (a == 0x50)
-                    pick = (pick + 1) % n;
-                else if (a == 0x1B)
-                    return null;
-            }
+            return PodMemberPick.Run(party.Members.Count, args,
+                () => MemberKeyMenu(prompt + " ", shown),
+                k => Volatile.Write(ref _pickLit, k),
+                k => party.CurrentIndex = k);
         }
         finally
         {
             Volatile.Write(ref _pickLit, -1);
         }
+    }
+
+    /// <summary>PoD's list <c>tpov_0108:1d45</c> with the caller's word table (the screen's list window model with
+    /// <see cref="PodListWindowSpec.Shown"/>): the key and the row.</summary>
+    public (byte Key, int? Row) ListKeys(string? prompt, IReadOnlyList<string> rows, PodListWindowSpec spec)
+    {
+        if (rows.Count == 0)
+            return (0x1B, null);
+        SetListWindow(spec);
+        var answer = runner.Ask(new ChoiceRequest(prompt, [.. rows, "Exit"], true));
+        return answer is ValueTuple<int, int> a
+            ? ((byte)a.Item1, a.Item2 >= 0 && a.Item2 < rows.Count ? a.Item2 : null)
+            : ((byte)0x1B, null);
     }
 
     public (byte Ascii, byte Scan) ReadKey() =>
@@ -280,7 +294,49 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
     public int InputNumber() =>
         runner.Ask(new TextRequest("", Numeric: true, MaxLength: 5)) is string s && int.TryParse(s, out int n) ? n : 0;
 
+    /// <summary>PoD's amount question <c>tpov_00b5:019b</c>: the program's key loop (<see cref="PodAmountInput"/>) on
+    /// raw keys, the line drawn by the screen (<see cref="PodAmountRequest"/>).</summary>
+    public long InputAmount(string prompt, long max, byte colour)
+    {
+        var q = new GoldBox.Core.Game.PodAmountInput(prompt, max, colour);
+        while (!q.Done)
+            q.Key(runner.Ask(new PodAmountRequest(q)) is ValueTuple<byte, byte> k ? k.Item1 : (byte)0x1B);
+        return q.Value;
+    }
+
     public string InputString() => runner.Ask(new TextRequest("", Numeric: false, MaxLength: 40)) as string ?? "";
+
+    /// <summary>The rest's key check (root:6977): a frame's poll (<see cref="DelayRequest.ReportInput"/>), as the other
+    /// games' camp rest (CampScreens.StopAsked).</summary>
+    public bool KeyWaiting() => runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(15)) { ReportInput = true }) is true;
+
+    private (string Text, byte Ink)? _bottomLine;
+
+    /// <summary>The bottom-row line shown now (<see cref="BottomLine"/>), or null.</summary>
+    public (string Text, byte Ink)? BottomLineShown
+    {
+        get
+        {
+            lock (_gate)
+                return _bottomLine;
+        }
+    }
+
+    /// <summary>PoD <c>root:54b0</c>: the line on row 24 for the delay, then gone.</summary>
+    public void BottomLine(string text, byte ink, int milliseconds)
+    {
+        lock (_gate)
+            _bottomLine = (text, ink);
+        try
+        {
+            Pause(milliseconds);
+        }
+        finally
+        {
+            lock (_gate)
+                _bottomLine = null;
+        }
+    }
 
     public void WaitKey() => runner.Ask(new KeyRequest(texts?.GetValueOrDefault("Msg.PressAnyKey")?.Trim()));
 

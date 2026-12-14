@@ -35,6 +35,12 @@ public class PodCampCastHostTests
             Log.Add("pick " + prompt);
             return Pick;
         }
+        public List<(IReadOnlyList<string> Words, GoldBox.Core.Explore.PodPickArgs Args)> Picks { get; } = [];
+        public int? PickMember(string prompt, IReadOnlyList<string> words, GoldBox.Core.Explore.PodPickArgs args)
+        {
+            Picks.Add((words, args));
+            return PickMember(prompt);
+        }
         public void Refused(string what) => Log.Add("refused " + what);
     }
 
@@ -83,6 +89,11 @@ public class PodCampCastHostTests
             Assert.Contains("print " + PodHostScreens.SpellName(spell), p.Log);
             Assert.DoesNotContain(p.Log, l => l.Contains("SPELL ", StringComparison.Ordinal));
             Assert.Contains("pick Cast Spell on whom", p.Log); // CS:10D3 of tpov_00bb
+            // tpov_00bb:1156: tpov_00ec:3497(prompt, 1, 1, var DS:AD3B) from the caster (no remembered target), the
+            // words DS:2BB6
+            var (words, args) = Assert.Single(p.Picks);
+            Assert.Equal(new GoldBox.Core.Explore.PodPickArgs(0, true, true), args);
+            Assert.Equal(["Select", "Exit"], words);
             Assert.DoesNotContain(p.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
         }
         finally
@@ -160,6 +171,7 @@ public class PodCampCastHostTests
             p.Pick = 2;
             new PodGameHost(g).Who("Who?"); // tpov_0040:1bb5: tpov_00ec:3497(prompt, 0, 0, var DS:9CEE)
             Assert.Equal(2, g.Memory.Party.CurrentIndex);
+            Assert.Equal(GoldBox.Core.Explore.PodPickArgs.Who(0), p.Picks[^1].Args);
             p.Pick = null;
             new PodGameHost(g).Who("Who?");
             Assert.Equal(2, g.Memory.Party.CurrentIndex); // nobody: kept

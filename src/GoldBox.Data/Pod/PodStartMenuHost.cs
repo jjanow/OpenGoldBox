@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Module.Pod;
 
@@ -65,6 +66,7 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
         var m = _g.Memory;
         // The loop reads the global bytes 0x23 / 0x2F and Begin writes 0x2F: a copy kept in step with the live area
         // around each pass (the commands write the live one).
+        int loadsAtEntry = _g.Loads;
         var globals = new byte[Globals.Length];
         var loop = new PodStartMenuLoop(this, globals, Names)
         {
@@ -84,10 +86,13 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
             var r = loop.Pass();
             Globals[PodStartMenu.TrainGlobal] = globals[PodStartMenu.TrainGlobal];
             // After Load Saved Game the loaded modes stay: which cells the loader tpov_006e:203e writes for Begin's
-            // DS:880C := DS:880D is not read [?] (the loaded game enters as from --save).
-            if (loop.D880C != c && !_g.Loaded)
+            // DS:880C := DS:880D is not read [?] (the loaded game enters as from --save). A load in this menu only: a
+            // game loaded before it (--save, the Client's start) still takes Begin's mode (s186 lane R2: the training
+            // hall's Begin left mode 0, the start menu's screen, over the script)
+            bool loadedHere = _g.Loads != loadsAtEntry;
+            if (loop.D880C != c && !loadedHere)
                 m.GameMode = loop.D880C;
-            if (loop.D880D != d && !_g.Loaded)
+            if (loop.D880D != d && !loadedHere)
                 m.PreviousGameMode = loop.D880D;
             if (r == PodStartMenuLoop.Result.Begun)
                 return true;
@@ -110,9 +115,11 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     {
         if (names.Count == 0)
             return null;
-        // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", DS:2B8D "Select", 9, 0xC, 0x26, 0x16, ..., exit 0, last 0)
-        P.SetListWindow(new PodListWindowSpec(T("Pick.Select", "Select").Trim(), 9, 0xC, 0x26, 0x16, false));
-        int i = P.Menu(T("Pick.Select", "Select").Trim(), names, true);
+        // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", DS:2B8D "Select", 9, 0xC, 0x26, 0x16, ..., exit 0, last 0), on the
+        // screen root:14f4(1) cleared and framed (Frame) with the party list tpov_00ec:07c0 (s186 lane R2: the prompt is
+        // DS:278C's empty string, the menu row reads "SELECT" once as DOSBox-X's start-menu/menu_empty shows)
+        P.SetListWindow(new PodListWindowSpec(T("Pick.Select", "Select").Trim(), 9, 0xC, 0x26, 0x16, true));
+        int i = P.Menu("", names, true);
         position = Math.Clamp(i, 0, names.Count - 1);
         return names[position];
     }
@@ -136,14 +143,26 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
         }
     }
 
-    /// <summary>PoD <c>tpov_00aa:3594</c>: the one-line gate before a command on the current member; its words are not read
-    /// [?]: the catalogue's "Select Exit", Select goes on.</summary>
+    /// <summary>
+    /// PoD <c>tpov_00aa:3594</c> (read s186): the one-line gate before a command on the current member. DS:C5C3 := 1
+    /// around it; each round the word table reset (<c>tpov_0108:00cb</c>(1)) and the menu <c>tpov_0108:1009</c> with
+    /// the prompt DS:2859 and the one word DS:2B8D ("Select"), keypad on. An extended answer: Escape ends it (no); any
+    /// other goes to the member keys <c>tpov_00aa:2f7b</c> (the current member's portrait taken down and put back
+    /// around it, the Client's) and the menu again. Select goes on (yes).
+    /// </summary>
     public bool Gate()
     {
-        if (Party.Current is { } c)
-            P.Print(c.Name, true);
-        var words = T("PartyMsg.SotsbPickWords", "Select Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return P.Menu(null, words, false) == 0;
+        string prompt = T("PartyMsg.SotsbPickCharacter", "Pick Character ");                       // DS:2859
+        string select = _program is { } p ? PodTownScreens.Text(a => p.Program.Ds[a & 0xFFFF], 0x2B8D) : "Select"; // DS:2B8D
+        while (true)
+        {
+            var (a, ext) = P.MemberKeyMenu(prompt, [select]);
+            if (!ext)
+                return a == 0;
+            if (a == 0x1B)
+                return false;
+            PodMemberKeys.ApplyCode(Party, a);
+        }
     }
 
     public bool HasEffect(byte id) => Party.Current?.HasEffect(id) == true;
@@ -190,16 +209,20 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     {
         string q = text == PodStartMenuLoop.UnsavedText ? T("PodStart.Unsaved", "game not saved. quit anyway? ")
             : T("PartyMsg.QuitToDos", "Quit to DOS ");
-        bool answeredYes = YesNo(q);
+        P.Print(q, true);
+        var words = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        // tpov_0075:05cf / :05f3: tpov_0108:2254(text, DS:5363), No lit
+        bool answeredYes = PodHostScreens.YesNo(P, null, 1, words);
         return yes ? answeredYes : !answeredYes;
     }
 
-    /// <summary>The question in the text window and the Yes / No line (CombatMsg.YesNo); true for Yes.</summary>
-    private bool YesNo(string question)
+    /// <summary>The question in the text window and PoD's yes / no <c>tpov_0108:2254</c> with the caller's lit word
+    /// (0 Yes DS:5362, 1 No DS:5363; Escape asks again); true for Yes.</summary>
+    private bool YesNo(string question, byte lit)
     {
         P.Print(question, true);
         var words = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return P.Menu(null, words, false) == 0;
+        return PodHostScreens.YesNo(P, null, lit, words);
     }
 
     public void Quit()
@@ -220,7 +243,7 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
 
         public bool Ask(PodDropText text) => h.YesNo(text == PodDropText.Question
             ? h.T("PartyMsg.Drop", "Drop ") + Name + h.T("PartyMsg.Forever", " forever?")
-            : h.T("PartyMsg.AreYouSure", "Are you sure?"));
+            : h.T("PartyMsg.AreYouSure", "Are you sure?"), 1); // tpov_0075:241b / :243d: DS:5363, No lit
 
         public void Say(PodDropText text)
         {
@@ -302,9 +325,11 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
 
         public void Refused(PodTraining.Refusal why)
         {
-            h.P.Print(why == PodTraining.Refusal.NotConscious ? h.T("Hall.NotConscious", "not conscious")
-                : h.T("Hall.NotEnoughXp", "not enough experience"), true);
-            h.P.WaitKey();
+            // root:54b0(text, 14, 0) on the bottom row for global byte 0x11 × 100 ms (DOSBox-X menu-widgets/
+            // train_refusal; s186 lane R2: it was the text window and a key wait). The program leaves the list up under
+            // it; the Client draws the frame and party only while no list is asked [?]
+            h.P.BottomLine(why == PodTraining.Refusal.NotConscious ? h.T("Hall.NotConscious", "not conscious")
+                : h.T("Hall.NotEnoughXp", "not enough experience"), 14, PodBottomLine.DelayMs(h.Globals[0x11]));
         }
 
         public bool Ask(EclCharacter c, IReadOnlyList<(int Class, int Level)> lines)
@@ -316,7 +341,7 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
                 h.P.Print(h.T("Hall.ALevel", "a level ") + level + " " + h.T($"PartyMsg.Class{cls}", cls.ToString()), false);
             }
             h.P.PrintReturn();
-            return h.YesNo(h.T("Hall.WishToTrain", "Do you wish to train?"));
+            return h.YesNo(h.T("Hall.WishToTrain", "Do you wish to train?"), 0); // tpov_0075:4c78: DS:5362, Yes lit
         }
 
         public void Congratulated()
@@ -388,7 +413,7 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
                 cc.Roll();
                 P.Print(cc.LevelLine(), true);
             }
-            while (YesNo(T("PartyMsg.Reroll", "Reroll stats? ")));
+            while (YesNo(T("PartyMsg.Reroll", "Reroll stats? "), 0)); // tpov_0075:208d: DS:5362, Yes lit
             string name;
             do
             {
@@ -401,7 +426,7 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
             cc.SetName(name);
             PodHostScreens.IconEditor(_g, cc.Character); // PoD tpov_0075:3d36 (lane W3)
             cc.Keep();
-            if (!YesNo(T("PartyMsg.SaveCharacter", "Save ") + name + T("PartyMsg.SaveCharacterEnd", "?")))
+            if (!YesNo(T("PartyMsg.SaveCharacter", "Save ") + name + T("PartyMsg.SaveCharacterEnd", "?"), 0)) // tpov_0075:2171: DS:5362, Yes lit
                 return;
             cc.Finish(Templates());
             _files.Roster.Write(cc.Character);

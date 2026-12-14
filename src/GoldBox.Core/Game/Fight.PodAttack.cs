@@ -114,12 +114,15 @@ public sealed partial class Fight
     /// <see cref="PodFightRules.AllyAttackOk"/>): yes sets DS:AE8C and the global byte 0x35.
     /// </summary>
     internal bool PodCanAttack(EclCharacter attacker, EclCharacter defender, Func<bool> ask) =>
-        PodFightRules.AllyAttackOk(attacker, defender, ask, () =>
-        {
-            PodAllyAttacked = true;
-            if (Memory.PodGlobals is { Length: > 0x35 } g)
-                g[0x35] = 1;
-        });
+        PodFightRules.AllyAttackOk(attacker, defender, ask, PodAllyAttack);
+
+    /// <summary>The ally attack accepted (PoD <c>tpov_00a1:2a57</c>'s yes): DS:AE8C := 1 and the global byte 0x35 := 1.</summary>
+    internal void PodAllyAttack()
+    {
+        PodAllyAttacked = true;
+        if (Memory.PodGlobals is { Length: > 0x35 } g)
+            g[0x35] = 1;
+    }
 
     /// <summary>PoD DS:A7E9: the last attack roll was above 16 and hit (PoD <c>tpov_00e2:11c2</c>).</summary>
     public bool PodHighRoll { get; set; }

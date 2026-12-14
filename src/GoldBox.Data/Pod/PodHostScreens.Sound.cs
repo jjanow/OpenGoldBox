@@ -11,9 +11,11 @@ public static partial class PodHostScreens
     /// <summary>
     /// The SOUND hook (ECL PARLEY 2Ch as PoD reads it, PoD <c>tpov_0040:24cd</c>, and the step's word DS:3DFE) on lane K's
     /// sound unit: music n → <see cref="PodSoundUnit.PlaySong"/> (PoD root:5a31), an effect → <see cref="PodSoundUnit.PlayEffect"/>
-    /// (PoD root:5a00). A hook already set stays.
+    /// (PoD root:5a00); the song stop (PoD root:5a98 / root:5a1b) on <see cref="PodSoundUnit.StopMusic"/>. A hook already set
+    /// stays.
     /// </summary>
-    public static void AttachSound(PodHooks hooks, PodSoundUnit unit) =>
+    public static void AttachSound(PodHooks hooks, PodSoundUnit unit)
+    {
         hooks.Sound ??= (music, n) =>
         {
             if (music)
@@ -21,6 +23,8 @@ public static partial class PodHostScreens
             else
                 unit.PlayEffect(n);
         };
+        hooks.StopMusic ??= unit.StopMusic; // PoD root:5a98 / root:5a1b
+    }
 
     /// <summary>
     /// The title's music (PoD <c>tpov_003d:00fc</c>). The title screen is not hosted yet (start-up <c>root:0000</c> not

@@ -355,6 +355,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>The creature a click on the map picked while the aim menu is up: the aim menu steps to it (Next).</summary>
     private EclCharacter? _goal;
     private int _goalSteps;
+    /// <summary>PoD: the candidate the steps to <see cref="_goal"/> started from (back on it: the goal is not listed).</summary>
+    private EclCharacter? _goalFrom;
     /// <summary>The square a click sent the manual cursor to (it walks there one square per pass).</summary>
     private (int X, int Y)? _cursorGoal;
     private int _cursorSteps;
@@ -425,8 +427,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             spells.SotsbMessage += (who, _, key) => Say(who, Text.Effect(key));
             spells.Effects.Event += EffectMessage;
             // Curse: Fire Shield's letter menus and the miscast message (tpov_00c2:4c42, :12e1)
+            // PoD's give-up question tpov_00bb:492c is tpov_0108:2254(DS:14D1, DS:5362): Yes lit, Escape asks again
             spells.CotabMenu = (_, q) => CotabSpellMenus.FireShield(q, Text,
-                (prompt, words, cancel) => Choose(CombatMode.Question, prompt, words, cancel));
+                (prompt, words, cancel) => Choose(CombatMode.Question, prompt, words, PodYesNo && q == 1 ? null : cancel));
             spells.Miscast = Miscast;
             // SotSB: Delayed Blast Fireball's delay, tpov_013c:02cc(10, prompt, 50): digits, above 50 → 50, Escape 0
             spells.SotsbAskDelay = _ => int.TryParse(AmigaView.Number(Ask, new TextRequest(
@@ -482,11 +485,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>The fight start's line colour (0xE440: 10, light green).</summary>
     public const byte StartLineColour = 10;
 
-    /// <summary>The typing delay after each character (START 0x777B–0x778D): Delay(DS:49E2 × 10) ms; speed 0 waits nothing.</summary>
+    /// <summary>The typing delay's unit in milliseconds a speed step: PoR's 10 (START 0x777B–0x778D); PoD's print
+    /// root:4bd3 waits Delay(global byte 0x11 × 3) a glyph while DS:8815 is set (read s186 lane R2).</summary>
+    public int TypeUnitMs { get; init; } = 10;
+
+    /// <summary>The typing delay after each character (START 0x777B–0x778D): Delay(DS:49E2 × <see cref="TypeUnitMs"/>) ms;
+    /// speed 0 waits nothing.</summary>
     private void TypeDelay()
     {
         if (View.Speed > 0 && Pauses && Typing())
-            _typing.Wait(TimeSpan.FromMilliseconds(10 * View.Speed), t => ask(new DelayRequest(t) { Chained = true }));
+            _typing.Wait(TimeSpan.FromMilliseconds(TypeUnitMs * View.Speed), t => ask(new DelayRequest(t) { Chained = true }));
     }
 
     private readonly PacedPause _typing = new();
@@ -1732,13 +1740,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>The yes/no routine 0x2D9A0: the shared highlight goes to No first (0x2D9B9), so the menu opens on No
-    /// (DOSBox-X s21: "Continue battle", 0xA1A5).</summary>
-    private bool YesNo(string prompt, byte? promptColour = null)
+    /// (DOSBox-X s21: "Continue battle", 0xA1A5). PoD's <c>tpov_0108:2254</c>(text, 1) (the fight's questions
+    /// <c>tpov_005f:0fdc</c> / <c>:11d4</c>, attack ally <c>tpov_00a1:2a57</c>) also opens on No, but Escape asks again
+    /// rather than answering No (s186 lane S5's reading): no cancel answer there. <paramref name="lit"/>: the word the
+    /// menu opens on (PoD's callers pass DS:5362 = 0 Yes or DS:5363 = 1 No).</summary>
+    private bool YesNo(string prompt, byte? promptColour = null, int lit = 1)
     {
         var words = Text.Words(CombatMsg.YesNo);
         if (words.Count < 2)
             words = ["YES", "NO"];
-        return Choose(CombatMode.Question, prompt.TrimEnd(), words, 1, selected: 1,
+        return Choose(CombatMode.Question, prompt.TrimEnd(), words, PodYesNo ? null : 1, selected: lit,
             promptColour is byte pc ? AmigaView.YesNoPrompt(pc) : null) == 0;
     }
 
@@ -1760,6 +1771,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>PoD's turn menu line DS:2F8C (<c>tpov_005f:0de4</c>), its twelve words by code
     /// (<see cref="FightMenu.PodMove"/> … <see cref="FightMenu.PodEnd"/>); null outside PoD.</summary>
     public IReadOnlyList<string>? PodMenuWords { get; set; }
+
+    /// <summary>PoD's fight: its yes / no questions (<c>tpov_0108:2254</c>) ask again on Escape.</summary>
+    public bool PodYesNo { get; set; }
 
     /// <summary>PoD's speed menu DS:2F11 (<c>tpov_005f:15d0</c>): Faster, Slower, Exit; null outside PoD.</summary>
     public IReadOnlyList<string>? PodSpeedWords { get; set; }
@@ -1937,6 +1951,18 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         {
             if (ReferenceEquals(c, goal))
                 _goal = null;
+            else if (PodMenuWords is not null && _goalSteps > 0 && ReferenceEquals(c, _goalFrom))
+            {
+                // PoD: the aim's list leaves out the aimer's own side (tpov_00a1:3586): a click on a creature not in it
+                // takes Manual and walks the cursor there (the keys a keyboard player would press)
+                _goal = null;
+                if (Square(goal) is { } gs)
+                {
+                    _cursorGoal = gs;
+                    _cursorSteps = 0;
+                    return AimKey.Manual;
+                }
+            }
             else if (++_goalSteps <= 256)
                 return AimKey.Next;
             else
@@ -1984,7 +2010,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             words.Add(ce.ElementAtOrDefault(1) ?? "EXIT");
             keys.Add(AimKey.Exit);
             View.Mode = CombatMode.Aim;
-            var r = ask(new ChoiceRequest(null, words, false, words.Count - 1) { MenuPrompt = Text[CombatMsg.AimPrompt].TrimEnd() });
+            // PoD: its prompt DS:2A1C ("aim: ") keeps its space before the words, and the aim's own writes of DS:AAE5
+            // light a word (AimView.Lit, the first ask only)
+            string aimPrompt = PodMenuWords is null ? Text[CombatMsg.AimPrompt].TrimEnd() : Text[CombatMsg.AimPrompt];
+            var r = ask(new ChoiceRequest(null, words, false, words.Count - 1)
+            {
+                MenuPrompt = aimPrompt,
+                Selected = aim.Lit is int lit ? Math.Clamp(lit, 0, words.Count - 1) : 0,
+                SelectedAlways = aim.Lit is not null,
+            });
+            aim = aim with { Lit = null };
             object key = r switch
             {
                 int i when i >= 0 && i < keys.Count => keys[i],
@@ -2007,19 +2042,27 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                     if (View.Fight?.Map?.At(ap.X, ap.Y) is { } picked)
                     {
                         if (c is null || !ReferenceEquals(picked, c))
-                            return StepTo(picked);
+                            return StepTo(picked, c);
                         if (aim.TargetOffered)
                             return AimKey.Target;
+                    }
+                    else if (PodMenuWords is not null)
+                    {
+                        // PoD: a click on a square with no creature walks the Manual cursor there
+                        _cursorGoal = (ap.X, ap.Y);
+                        _cursorSteps = 0;
+                        return AimKey.Manual;
                     }
                     continue;
             }
         }
     }
 
-    private AimKey StepTo(EclCharacter goal)
+    private AimKey StepTo(EclCharacter goal, EclCharacter? from)
     {
         _goal = goal;
         _goalSteps = 0;
+        _goalFrom = from;
         return AimKey.Next;
     }
 
@@ -2272,7 +2315,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     public bool ConfirmAbortSpell(FightMenu menu)
     {
-        bool abort = YesNo(Text[CombatMsg.AbortSpell], 14); // GAME.OVR 0x27F07: 14 (the Amiga's hunk 22 +0x2C56: pen 24)
+        // GAME.OVR 0x27F07: 14 (the Amiga's hunk 22 +0x2C56: pen 24); PoD tpov_00bb:1582: tpov_0108:2254(DS:14D1, DS:5362), Yes lit
+        bool abort = YesNo(Text[CombatMsg.AbortSpell], 14, PodYesNo ? 0 : 1);
         if (abort && !PorDos)
             Say(null, Text[CombatMsg.SpellAborted]);
         return abort;

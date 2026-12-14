@@ -87,7 +87,7 @@ public static class GameLibraryScan
                 if (d.Game is { Importable: true } g)
                     found.Add(new FoundGame(g.Id, g.Title, dir, Amiga: false, d.Release));
                 else if (d.Game is { } notYet)
-                    notMatched.Add((dir, $"{notYet.Title}: not playable yet")); // known, not hosted yet (PoD, step 3)
+                    notMatched.Add((dir, $"{notYet.Title}: not playable yet")); // known, not hosted yet (none since PoD, s185)
                 else
                     notMatched.Add((dir, d.Reason));
             }

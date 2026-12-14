@@ -1,0 +1,26 @@
+{
+  "tpov_00aa:1e0a": [
+    "W",
+    "PodUse.Use (PodUseProgramTests); read again s186 lane U: DS:AE61 := 1 before every cast, a scroll's too (Fight.PodItemCast item: true, no memorised copy spent); a scroll's list is tpov_00aa:30f3(var more, var index = -1, 1, 2) (PodHostScreens.Items UseCalls.PickScrollSpell; before, a stand-in menu whose prompt read CASTSELECT); in a fight the turn menu's aim (FightMenu.PickForItem), the scroll spent, done; Restoration (area 0) casts on the caster with no aim, tpov_00bb:121c has no combat-only refusal in mode 5; PodFightUseScrollTests, Xvfb (save dragons: Dominic's scroll, Choose Spell: Cast Exit, Restoration and Resurrection cast with no aim (area 0), the page closed and the menu passed on; no aimed scroll spell in the saves' items, the aim is the host test's). Open: the item message and the failed-read line wait for a key where the program has the delay root 047F:0D1A (root:550a) [?]"
+  ],
+  "tpov_00aa:30f3": [
+    "P",
+    "kind 2 (the Use on a scroll, action 1) ported s186 lane U: the rows tpov_00bb:09de(2) and the menu tpov_00bb:0123(1) (PodSpellMenu, Choose Spell: / Cast Exit, the program's list window); the page heading it draws first (tpov_00ec:1c22(1, 1, 1, member), 'Spells ' + the kind's word, CS:30EB / CS:30AA..30E1) is not drawn on the Client [?]"
+  ],
+  "tpov_00bb:09de": [
+    "W",
+    "mode 2 read s186 lane U: DS:8510 := 0, :0858(0, 0) on DS:AB3A alone, no heading node (PodScrollLists.One); PodFightUseScrollTests"
+  ],
+  "tpov_00ec:1aac": [
+    "W",
+    "read s186 lane U: root 0142:0217(0, 0x18, 0x27, 0x18) blanks row 24, root 047F:0354 the text at (0, 24) in colour 10, root:550a the delay (global byte 0x11 x 100 ms), row 24 blanked again; no key wait (PodHostScreens.MessageRow -> IPodPlayer.BottomLine; the Client keeps the list window up under it, PodExploreScreen.DrawList); PodFightUseScrollTests.Must_be_readied_is_a_row_24_line_for_the_game_speed_delay_with_no_key_wait, Xvfb"
+  ],
+  "root:550a": [
+    "W",
+    "the delay root:76ac(global byte 0x11 (DS:87F8 + 0x11) x 100): PodBottomLine.DelayMs"
+  ],
+  "tpov_005f:0fdc": [
+    "W",
+    "Fight.EndOfRoundPod (pod_endround_oracle); the question read s186 lane U: tpov_0108:2254(DS:2A6E 'continue battle? ', DS:5363 No lit), Yes (DS:5362) clears done; the text now in PodTextCatalog (CombatMsg.ContinueBattle, the Client showed its fallback FIGHT ON:); PodContinueBattleTests (Y answers Yes, the fight goes on); lane O's 'y did not answer' not reproduced: Xvfb fights (dragons seeds 1 / 7, family) were lost, the question never came; Y answered a Yes / No on the explore screen on Xvfb"
+  ]
+}

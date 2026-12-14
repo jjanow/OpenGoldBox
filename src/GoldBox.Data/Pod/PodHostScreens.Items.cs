@@ -1,5 +1,6 @@
 using System.Text;
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 
 namespace GoldBox.Data.Pod;
@@ -31,12 +32,14 @@ public static partial class PodHostScreens
             return;
         var ds = program.Program.Ds.ToArray();
         ItemName = it => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect: false);
+        ItemNameColumn = it => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect: false, column: true);
         ItemNameDetect = (it, detect) => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect);
         AfterCombatProgramTexts = AfterCombatTextsOf(program); // the after-combat step's own texts (s183 lane X1)
         CastProgram = program; // the cast tpov_00bb:121c's texts and the spell names (s185 lane J)
         SpellNames = program.SpellNames();
         hooks.View ??= g => View(g, program);
         hooks.FightView ??= (g, c) => FightView(g, program, c);
+        hooks.FightUse ??= (g, c) => FightItems(g, program, c);
     }
 
     /// <summary>A Pascal string of an overlay code segment (<paramref name="unit"/>: its file offset), or "" without GAME.OVR.</summary>
@@ -62,7 +65,7 @@ public static partial class PodHostScreens
     /// character page and the menu of <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page
     /// (<see cref="ItemsPage"/>), Lay and Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Trade =
     /// <see cref="PodCoinScreens.TradeMoney"/>, Deposit and Drop = <see cref="PodCoinScreens.DropMoney"/>
-    /// (PodHostScreens.Coins.cs), Exit leaves; Spells (<c>tpov_00aa:30f3</c>) is not driven here (refused [?]). DS:82E2
+    /// (PodHostScreens.Coins.cs), Spells the memorised list (<c>tpov_00aa:30f3</c>(0, 0), its answer unused), Exit leaves. DS:82E2
     /// (<see cref="PodGame.LastTraded"/>) becomes the member, as the program sets it.
     /// </summary>
     public static void View(PodGame g, PodProgram program)
@@ -91,8 +94,9 @@ public static partial class PodHostScreens
     /// The fight's View: PoD <c>tpov_005f:09c4</c>'s View word calls <c>tpov_00aa:0c9d</c>(var done) on the creature
     /// (<see cref="PodViewLoops.View"/>, ported whole) with the game mode DS:880C = 5, so Trade is not offered, Lay /
     /// Cure follow the fight's rules and leaving calls the fight's screen <c>tpov_0135:00e5</c> (the Client's combat
-    /// screen draws itself again). The Items page in it takes the combat record's byte 2 as false: its Use is not
-    /// offered there (the turn menu's own Use is) [?]. Answers done.
+    /// screen draws itself again). The Items page in it offers Use when the creature's combat record byte 2 (item use
+    /// allowed: 1 from the round start <c>tpov_00a1:0000</c> unless a special square is under it) is set, as the program's
+    /// <c>tpov_00aa:1067</c> reads it (s186). Answers done.
     /// </summary>
     public static bool FightView(PodGame g, PodProgram program, EclCharacter who)
     {
@@ -115,6 +119,35 @@ public static partial class PodHostScreens
         return done;
     }
 
+    /// <summary>
+    /// The fight turn menu's Use (PoD <c>tpov_005f:09c4</c>: DS:AAE5 := 2, then the Items page <c>tpov_00aa:1067</c>(var
+    /// done) with DS:880C = 5, s186): <see cref="ItemsPage(PodGame, EclCharacter, PodProgram?, ref bool, bool)"/> on the
+    /// creature with its combat record's byte 2; an item's cast runs in the fight (<see cref="Fight.PodItemCast"/>).
+    /// Answers done.
+    /// </summary>
+    public static bool FightItems(PodGame g, PodProgram program, EclCharacter who)
+    {
+        bool done = false;
+        byte mode = g.Memory.GameMode;
+        FightPage?.Invoke(true);
+        try
+        {
+            g.Memory.GameMode = 5;
+            ItemsPage(g, who, program, ref done, FightItemUse(who));
+        }
+        finally
+        {
+            g.Memory.GameMode = mode;
+            g.Player.Page([]);
+            FightPage?.Invoke(false);
+        }
+        return done;
+    }
+
+    /// <summary>The creature's combat record byte 2 (item use allowed) in the fight now running; false outside one.</summary>
+    private static bool FightItemUse(EclCharacter who) =>
+        LastFight is { } f && f.Record(who)[CombatRecord.ItemUseAllowed] != 0;
+
     private sealed class ViewCalls(PodGame g, PodProgram program, EclCharacter who) : IPodViewCalls
     {
         private readonly string[] words = PodTownScreens.Words(a => program.Program.Ds[a & 0xFFFF], PodTownScreens.ViewWords);
@@ -128,8 +161,15 @@ public static partial class PodHostScreens
             return (byte)entries[Math.Clamp(i, 0, entries.Count - 1)];
         }
 
-        public void ItemsPage(ref bool done) => PodHostScreens.ItemsPage(g, who, program, ref done);
-        public void Spells() => g.Player.Refused(words[PodTownScreens.ViewSpells]);
+        public void ItemsPage(ref bool done) =>
+            PodHostScreens.ItemsPage(g, who, program, ref done, g.Memory.GameMode == 5 && FightItemUse(who));
+        /// <summary>PoD <c>tpov_00aa:0c9d</c>'s Spells: the spell list <c>tpov_00aa:30f3</c>(0, 0, var index = −1, var
+        /// more), the memorised spells (its answer unused; s186: before, refused).</summary>
+        public void Spells()
+        {
+            int index = -1;
+            new MagicUi(g).List(0, 0, ref index);
+        }
 
         public void TradeMoney() => TradeMoneyEntry(g, who, program); // PodHostScreens.Coins.cs
 
@@ -167,9 +207,10 @@ public static partial class PodHostScreens
 
         public EclCharacter? Pick(bool cure)
         {
+            // tpov_00aa:3365 / :3488: (prompt, 1, 0, var) from the first member DS:9CF2
             var members = g.Memory.Party?.Members ?? [];
-            int? k = g.Player.PickMember(Say(program, cure ? 0x340E : 0x3309, cure ? "Cure whom? " : "Heal whom? "));
-            return Picked = k is { } i && i >= 0 && i < members.Count ? members[i] : null;
+            int? k = PickMember(g, Say(program, cure ? 0x340E : 0x3309, cure ? "Cure whom? " : "Heal whom? "), PodPickArgs.Paladin);
+            return Picked = k is { } i ? members[i] : null;
         }
 
         // tpov_00e2:212c(target, amount, 0) outside a fight
@@ -178,7 +219,7 @@ public static partial class PodHostScreens
         public void HpLine(EclCharacter target) { } // the page is drawn again when the entry ends
 
         public bool CureAnyway(EclCharacter target) =>
-            YesNo(g, target.Name + " " + Say(program, 0x341A, "is not diseased") + " " + Say(program, 0x342A, "cure anyway: "));
+            YesNo(g, target.Name + " " + Say(program, 0x341A, "is not diseased") + " " + Say(program, 0x342A, "cure anyway: "), 1); // tpov_00aa:34df: DS:5363, No lit
 
         public bool HasEffect(EclCharacter c, byte id) => c.Effects.Any(e => e[0] == id);
 
@@ -198,11 +239,8 @@ public static partial class PodHostScreens
 
     private sealed class TradeCalls(PodGame g, PodProgram? program, IReadOnlyList<EclCharacter> members) : IPodTradeCalls
     {
-        public EclCharacter? Pick(EclCharacter? start)
-        {
-            int? k = g.Player.PickMember(Say(program, PodViewScreens.CsTradeWithWhom, "Trade with Whom?"));
-            return k is { } i && i >= 0 && i < members.Count ? members[i] : null;
-        }
+        public EclCharacter? Pick(EclCharacter? start) => // tpov_00aa:1ac7: (prompt, 1, 1, var)
+            PickMember(g, Say(program, PodViewScreens.CsTradeWithWhom, "Trade with Whom?"), start, PodPickArgs.Target);
 
         public bool Overloaded(EclCharacter target, byte[] item)
         {
@@ -255,11 +293,19 @@ public static partial class PodHostScreens
                     + (result.InTheWay is { } w ? ItemName(w) : ""),
                 _ => Say(program, CsHandsFull, "Your hands are full!"),
             };
-            g.Player.Print(line, true);
-            g.Player.WaitKey();
+            MessageRow(g, line); // tpov_00ec:1aac over the Items page
         }
         recalc.Stat(who, g.PartyModifier);
     }
+
+    /// <summary>
+    /// PoD <c>tpov_00ec:1aac</c>(text) (read s186): row 24 blanked (root <c>0142:0217</c>(0, 0x18, 0x27, 0x18)), the text
+    /// at column 0 of row 24 in colour 10 (root <c>047F:0354</c>), the game-speed delay <c>root:550a</c> (global byte 0x11
+    /// × 100 ms), row 24 blanked again: no key wait, the page under it stays (s186: the Client waited for a key over a
+    /// blanked Items page).
+    /// </summary>
+    public static void MessageRow(PodGame g, string text) =>
+        g.Player.BottomLine(text.Trim(), 10, PodBottomLine.DelayMs(g.Memory.PodGlobals[0x11]));
 
     private static string Say(PodProgram? program, int at, string fallback) =>
         program is not null && Cs(program, Unit00aa, at) is { Length: > 0 } s ? s : fallback;
@@ -284,29 +330,39 @@ public static partial class PodHostScreens
             g.Player.Refused("USE");
             return done;
         }
-        done = PodUse.Use(who, item, done, g.Memory.GameMode, recalc.D, new UseCalls(g, program), out _);
+        done = PodUse.Use(who, item, done, g.Memory.GameMode, recalc.D, new UseCalls(g, who, item, program), out _);
         recalc.Stat(who, g.PartyModifier);
         return done;
     }
 
-    private sealed class UseCalls(PodGame g, PodProgram? program) : IPodUseCalls
+    private sealed class UseCalls(PodGame g, EclCharacter who, byte[] item, PodProgram? program) : IPodUseCalls
     {
         public bool IsScroll(byte[] item) => PodScroll.IsScroll(item);
 
-        /// <summary>PoD <c>tpov_00aa:30f3</c>(2, 1): the scroll's spells as a list (names from the program), 0 for none.</summary>
+        /// <summary>
+        /// PoD <c>tpov_00aa:30f3</c>(kind 2, action 1, var more, var index = −1) with DS:AB3A = the scroll (read s186): the
+        /// rows <c>tpov_00bb:09de</c>(2) (<see cref="PodScrollLists.One"/>), none → 0; else the spell menu
+        /// <c>tpov_00bb:0123</c>(1) (<see cref="PodSpellMenu"/>: "Choose Spell:", the words Cast and Exit) on them, the
+        /// spell picked or 0. Before s186 a stand-in menu ("Cast" as its prompt) whose answer was not the program's.
+        /// </summary>
         public byte PickScrollSpell(byte[] item)
         {
-            var spells = Enumerable.Range(0x3C, 3).Select(k => item[k] & 0x7F).Where(s => s != 0).ToList();
-            if (spells.Count == 0)
+            SpellNames ??= g.Content.ModuleSpellNames();
+            var rows = PodScrollLists.One(item, who, g.SpellLevel, _ => 0, (c, id) => c.HasEffect(id),
+                c => FightSpells.PodClassLevel(c, 0));
+            if (rows.Count == 0)
                 return 0;
-            var names = program?.SpellNames();
-            var rows = spells.Select(s => names is not null && s - 1 < names.Count ? names[s - 1] : $"SPELL {s}").ToList();
-            rows.Add(Text(g, "Pick.Exit", "Exit").Trim());
-            int i = g.Player.Menu(Text(g, "CombatMsg.CastWhichSpell", "Cast"), rows, true);
-            return i < spells.Count ? (byte)spells[i] : (byte)0;
+            short index = -1;
+            return PodSpellMenu.Run(new SpellMenuCalls(g.Player, rows), 1, ref index);
         }
 
-        public void FightRedraw() { }
+        /// <summary>PoD <c>tpov_00ec:324c</c> in a fight before the item's message: the fight's screen again (the page taken
+        /// down, so the cast's aim shows over the fight; the Items page's heading puts it back).</summary>
+        public void FightRedraw()
+        {
+            g.Player.Page([]);
+            FightPage?.Invoke(false);
+        }
 
         public void ItemMessage(EclCharacter user, byte[] item, bool inFight)
         {
@@ -315,12 +371,14 @@ public static partial class PodHostScreens
         }
 
         /// <summary>PoD <c>tpov_00bb:121c</c>(spell, ai, 0, var done) with DS:AE61 = 1: outside a fight the item's cast
-        /// (<see cref="CastOutside(PodGame, int, bool, bool, CampCast.Hooks, ref bool)"/>, no announce); in a fight not
-        /// hosted here (refused).</summary>
+        /// (<see cref="CastOutside(PodGame, int, bool, bool, CampCast.Hooks, ref bool)"/>, no announce); in a fight the
+        /// fight's cast on the turn menu's aim (<see cref="Fight.PodItemCast"/>, s186).</summary>
         public bool Cast(byte spell, byte ai)
         {
             if (g.Memory.GameMode == 5)
             {
+                if (LastFight is { } f)
+                    return f.PodItemCast(who, spell, ai != 0, item: true); // DS:AE61 := 1 before the cast, a scroll too
                 g.Player.Refused("CAST");
                 return false;
             }
@@ -338,7 +396,13 @@ public static partial class PodHostScreens
             g.Player.WaitKey();
         }
 
-        public bool FightAfterCast(EclCharacter user) => true;
+        /// <summary>PoD <c>tpov_00ec:2cf6</c>(record): the turn ends (<see cref="FightRules.EndActions"/>), answers 1.</summary>
+        public bool FightAfterCast(EclCharacter user)
+        {
+            if (LastFight is { } f)
+                FightRules.EndActions(f.Record(user));
+            return true;
+        }
         public void SpendScroll(EclCharacter user, byte[] item, byte spell) => PodScroll.Spend(user, item, spell);
         public void RemoveItem(EclCharacter user, byte[] item) => user.Items.Remove(item);
     }

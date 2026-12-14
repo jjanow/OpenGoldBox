@@ -129,7 +129,9 @@ public class PodAfterCombatHostTests
         Assert.NotNull(EffectHandlers.FindEffect(caster, 5)); // Detect Magic's effect on the caster
         Assert.Contains(caster.Items, it => it[0] > 2 && it[1] == (byte)'*'); // taken, named with "* "
         Assert.Empty(g.Vm.PodTreasureItems);
-        Assert.Equal(40u, g.Vm.PodTreasureMoney[0]); // left behind on No
+        Assert.Equal(0u, g.Vm.PodTreasureMoney[0]); // left behind on No: lost (tpov_00ec:3e0e at tpov_004f:162f)
+        Assert.False(g.Vm.PodMonstersPresent);
+        Assert.Equal(8, g.Vm.PodIconSlot);
         var menus = player.Log.Where(l => l.StartsWith("keymenu ", StringComparison.Ordinal)).Where(l => l.Contains('/')).ToList(); // not the one-word key waits
         Assert.Equal(5, menus[0].Split('/').Length); // member 0 knows no detect spell: no Detect
         Assert.Equal(6, menus[1].Split('/').Length); // the caster current: Detect offered
@@ -162,7 +164,7 @@ public class PodAfterCombatHostTests
         PodHostScreens.ShowLoot = true;
         try
         {
-            player.Answers.Enqueue(0); // Yes to Sasha
+            player.Keys.Enqueue((0, false)); // Yes to Sasha (YESNO: tpov_0108:2254's key menu, s186)
             player.Keys.Enqueue((1, false)); // Take (no money: the item list)
             player.Answers.Enqueue(0); //   the first scroll
             player.Answers.Enqueue(2); //   Exit (two left)

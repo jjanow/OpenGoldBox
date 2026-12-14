@@ -1,0 +1,670 @@
+{
+ "tpov_007c:0014": [
+  "W",
+  "PodEffects helper run by handlers 1fbe; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0081": [
+  "W",
+  "PodEffects helper run by handlers 00dd, 04f1, 0903, 0ed5, 12f6, 15b8, 1672, 1b81, 1c1f, 1db6, 2054, 2100, 21ad, 3240; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:00a0": [
+  "W",
+  "PodEffects helper run by handlers 042b, 105c, 10f1, 161f; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:00dd": [
+  "W",
+  "PodEffects helper run by handlers 0230, 206a; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:00f5": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0113": [
+  "W",
+  "PodEffects helper run by handlers 11e4; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0128": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:013e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:017a": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:020f": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0230": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0244": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:027e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:02b9": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:02f4": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:031b": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:03ff": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0406": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0424": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:042b": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:04b3": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:04ba": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:04f1": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:051b": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0542": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: ForgetSpell -> FightSpells.RemoveSpell (PodEffectHostTests lost-spell case)"
+ ],
+ "tpov_007c:060d": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:068b": [
+  "P",
+  "body matches the program (PodEffectHandlerTests) but on PoD's path PodSeams.ReadyItem (tpov_00aa:1845) is never set: a diagnostic; the handler itself sets the hammer's +0x34 and recalculates, and 1845's item-handler rerun would find the hammer and only recalculate, so no play change is expected [?] (G8)"
+ ],
+ "tpov_007c:0886": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:08b6": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0903": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:09e5": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0a11": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0aea": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:0bb2": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0be1": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0c4a": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0e16": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0e2d": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0e5b": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0ed5": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0f0c": [
+  "W",
+  "PodEffects helper run by handlers 0fee; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0f85": [
+  "W",
+  "PodEffects helper run by handlers 0fee, 1536, 17f2, 1841, 1ec3, 1f06, 1f52; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:0fee": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:1030": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:105c": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:10f1": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:119e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:11c1": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:11e4": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1237": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: DS:A7E7 = the last saving throw (tpov_00e2:12c9) passed in (PodEffectHostTests)"
+ ],
+ "tpov_007c:126e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: DS:94D5 read as the last saving throw, an original bug fixed (original-bugs.md; PodEffectHostTests)"
+ ],
+ "tpov_007c:12a5": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:12ac": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:12f6": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:134e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: Pick -> PodFightPick (PodAim.Pick, tpov_00a1:1f46) in a fight (PodAttackWiringTests.A_gaze_picks_through_the_fight_and_stones); host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:152f": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1536": [
+  "W",
+  "PodEffects helper run by handlers 15aa, 2877, 326a; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:15aa": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:15b8": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: DS:A7D6 passed in and out by PodRun"
+ ],
+ "tpov_007c:161f": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1672": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:16ab": [
+  "W",
+  "PodEffects helper run by handlers 1760, 1fa3; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1760": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:178e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:17f2": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:1841": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:18ad": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: ForgetSpell -> FightSpells.RemoveSpell"
+ ],
+ "tpov_007c:19aa": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1a05": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: Pick -> PodFightPick (PodAim.Pick, tpov_00a1:1f46) in a fight (PodAttackWiringTests.A_gaze_picks_through_the_fight_and_stones)"
+ ],
+ "tpov_007c:1b4e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1b7a": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1b81": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1ba0": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1bba": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: StrengthBonus -> PodRecalc.StrDamage (tpov_00ec:1712), Dice2 sets DS:A7D6 (PodEffectHostTests)"
+ ],
+ "tpov_007c:1c1f": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1c42": [
+  "P",
+  "body matches the program (PodEffectHandlerTests) but on PoD's path DS:A6E8 (an index into the combatant list DS:A583) has no writer Ghidra finds (only these two reads) and Combatant is unset: the turned creature gets no new target [?]"
+ ],
+ "tpov_007c:1da3": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1db6": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:1ec3": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:1f06": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:1f52": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case); host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:1fa3": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:1fbe": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2003": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: DS:AE8D = the fight's round counter (FightState.RoundCounter) passed in (PodEffectHostTests.Handler_0x59_reads_the_round_counter_DS_AE8D)"
+ ],
+ "tpov_007c:2054": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:206a": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2078": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2100": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:212c": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:21ad": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:21cc": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2209": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:22cd": [
+  "W",
+  "PodEffects helper run by handlers 24f9 (nested); PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:24f9": [
+  "W",
+  "PodEffects helper run by handlers 2827, 284f; PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2827": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: XpTable / ClassTable from the recalculations' DS, LevelLost -> PodTraining.HitPointsLower (PodEffectHostTests drain case)"
+ ],
+ "tpov_007c:284f": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: XpTable / ClassTable from the recalculations' DS, LevelLost -> PodTraining.HitPointsLower (PodEffectHostTests drain case)"
+ ],
+ "tpov_007c:2877": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:2885": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:28ea": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:295c": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:297a": [
+  "P",
+  "body matches the program (PodEffectHandlerTests) but on PoD's path DS:A6E8 (an index into the combatant list DS:A583) has no writer Ghidra finds (only these two reads) and Combatant is unset: the turned creature gets no new target [?]"
+ ],
+ "tpov_007c:2a92": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2af7": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2b2a": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2b79": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2c10": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:2c72": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: Pick -> PodFightPick (PodAim.Pick, tpov_00a1:1f46) in a fight (PodAttackWiringTests.A_gaze_picks_through_the_fight_and_stones); host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:2e7e": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: DS:A7E9 = Fight.PodHighRoll passed in (PodAttackWiringTests.The_sharpness_handler_reads_the_fights_high_roll); host since s186 S3: CombatLine -> PodInflictStatus (PodEffectHostTests)"
+ ],
+ "tpov_007c:2ee2": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: StrengthBonus -> PodRecalc.StrDamage, DS:AED7 = the phase-1 attacks made (FightState.AttacksMade[1], tpov_00a1:1403) (PodEffectHostTests)"
+ ],
+ "tpov_007c:30df": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:30fe": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:319d": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:31bc": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:3221": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:3240": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:326a": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun; host since s186 S3: WeaponOf = PodCombatRows.Readied, FindAmmo = PodCombatRows.FindAmmo, item table fed (PodEffectHostTests missile case)"
+ ],
+ "tpov_007c:3278": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:328d": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:3294": [
+  "W",
+  "PodEffects.Handler; PodEffectHandlerTests.Ported_handlers_match_the_program (pod_handler_oracle.py); live: PodGame.UsePodEngine / FightKit, EffectHandlers.PodRun"
+ ],
+ "tpov_007c:32f6": [
+  "W",
+  "the builder: PodEffects.Table; PodEffectHandlerTests.Table_matches_the_builder_tpov_007c_32f6; PodStartUp runs it"
+ ],
+ "tpov_007c:3913": [
+  "N",
+  "empty routine (the unit init: bare return), nothing to port"
+ ],
+ "tpov_00e2:0000": [
+  "W",
+  "EffectHandlers.PodInflictStatus, its body hand-decoded s186 S3 past the string copy Ghidra stops at (line, 6/7/8 left, status, 0x1EE / 0x1FC := 0, :15a0, class 0x0D, tpov_0135:0f14, display); PodHost.CombatLine; PodEffectHostTests, PodAttackWiringTests.A_gaze_picks_through_the_fight_and_stones"
+ ],
+ "tpov_00e2:00bd": [
+  "W",
+  "EffectHandlers.CallHandler -> PodHandler (PodRun) with DS:AE80 routing; PodRecalcWiringTests.Pod_recalc_undo_tpov_00e2_00bd_runs_the_pod_handler_removed, The_class_dispatch_matches_tpov_00e2_04dd"
+ ],
+ "tpov_00e2:0104": [
+  "W",
+  "EffectHandlers.RemoveEffect + PodRemoved (ability reruns), PodRecalc.RemoveEffect; PodRecalcWiringTests.Pod_engine_removal_tpov_00e2_0104_reruns_pods_strength, pod_camp/temple oracles"
+ ],
+ "tpov_00e2:026d": [
+  "W",
+  "EffectHandlers.TriggerEffect via PodTrigger; PodSpellProgramTests.The_class_dispatch_matches_tpov_00e2_04dd (trigger cases, auras outside a fight)"
+ ],
+ "tpov_00e2:0406": [
+  "W",
+  "EffectHandlers.PodMagicResistance; PodSpellProgramTests.The_class_dispatch_matches_tpov_00e2_04dd"
+ ],
+ "tpov_00e2:0487": [
+  "W",
+  "EffectHandlers.PodImmunity (class 6 last step); PodSpellProgramTests.The_class_dispatch_matches_tpov_00e2_04dd"
+ ],
+ "tpov_00e2:04dd": [
+  "W",
+  "EffectHandlers.PodClasses / PodTrigger (Trigger with PodRolls); PodSpellProgramTests.The_class_dispatch_matches_tpov_00e2_04dd"
+ ],
+ "tpov_00e2:0caf": [
+  "W",
+  "EffectHandlers.TerrainPod; PodEndOfRoundProgramTests.The_terrain_check_matches_PoD_tpov_00e2_0caf, PodAttackWiringTests (kit-made fight)"
+ ],
+ "tpov_00e2:112c": [
+  "W",
+  "EffectHandlers.PodWeaponRoll (read from the program s186 S3), ECL DAMAGE through PodGameHost.PodAttackHits; PodEffectHostTests.Ecl_damage_attack_is_tpov_00e2_112c"
+ ],
+ "tpov_00e2:11c2": [
+  "W",
+  "Fight.PodAttack attack roll; PodAttack tests The_attack_roll_matches_PoD_tpov_00e2_11c2 (pod_attack_oracle.py)"
+ ],
+ "tpov_00e2:12c9": [
+  "W",
+  "EffectHandlers.SavingThrow + PodSaveHook (dance 0x76); PodSpellProgramTests.The_saving_throw_matches_tpov_00e2_12c9 ; ECL DAMAGE through PodGameHost.PodSavingThrow since s186 S3"
+ ],
+ "tpov_00e2:1374": [
+  "W",
+  "reuse: FightRules.Dice (Curse tpov_00e3:1381); PodSpellProgramTests.Dice_match_tpov_00e2_1374"
+ ],
+ "tpov_00e2:13bf": [
+  "W",
+  "FightSpells.PodDamageDice and PodHost.Dice2 set DS:A7D6 = count, PodRun passes it in and out; PodEffectHostTests.The_strength_handler_adds_the_strength_bonus_and_feeds_the_dice_count"
+ ],
+ "tpov_00e2:13e5": [
+  "W",
+  "reuse + PoD layout: EffectHandlers.AddEffect on the record model's effect list (offsets are the model's); PodRecalcWiringTests, pod_create_oracle (start menu adds)"
+ ],
+ "tpov_00e2:149c": [
+  "W",
+  "body hand-decoded s186 S3: FightMoves.PutOutOfPlay (in play only; status; HP 0 unless 3; off the slot; tpov_00ec:2cf6; PoD drop list :15a0 since s186, was Curse's); flee, turn undead, AI surrender (PodKitAiCalls.Surrender, was a no-op); PodAttackWiringTests.Pod_out_of_play_tpov_00e2_149c_drops_pods_list"
+ ],
+ "tpov_00e2:1568": [
+  "W",
+  "reuse: Fight.PodAttack RemoveInvisibility (PodCalls); The_attack_roll_matches_PoD_tpov_00e2_11c2 cases"
+ ],
+ "tpov_00e2:15a0": [
+  "W",
+  "EffectHandlers.PodDrop PodDroppedEffects (PoD list DS:0C6E); PodFightEndProgramTests.PoD_drops_its_own_effect_list_tpov_00e2_15a0"
+ ],
+ "tpov_00e2:160b": [
+  "W",
+  "reuse: FightSpells.PodRemoveWithLine (Pod35bd, PodRoutines); PodSpellRoutineTests"
+ ],
+ "tpov_00e2:166e": [
+  "W",
+  "reuse: EffectHandlers.StrengthCode (nested in :16e6), FightSpells.PodRoutines; PodSpellRoutineTests"
+ ],
+ "tpov_00e2:1697": [
+  "W",
+  "reuse: PodRecalc.Abilities FromCode (nested in :186e); PodRecalcTests (pod_recalc_oracle.py)"
+ ],
+ "tpov_00e2:16e6": [
+  "W",
+  "reuse: FightSpells.PodRoutines raised-strength test (Curse :1728) for tpov_00bb:203f / :2b20 / :3c06; PodSpellRoutineTests"
+ ],
+ "tpov_00e2:172f": [
+  "W",
+  "reuse: PodRecalc.Abilities Better (nested in :186e); PodRecalcTests (pod_recalc_oracle.py)"
+ ],
+ "tpov_00e2:177c": [
+  "W",
+  "PodRecalc.Abilities Add (nested in :186e, PoD logic); PodRecalcTests, PodRecalcModuleTests"
+ ],
+ "tpov_00e2:186e": [
+  "W",
+  "PodRecalc.Abilities; PodRecalcTests.Pod_recalculations_..._match_the_program (pod_recalc_oracle.py); wired PodGame.UseRecalc / PodWireEffects"
+ ],
+ "tpov_00e2:1d19": [
+  "W",
+  "EffectHandlers.PodNonWeaponDamage: the head (DS:A7D8, class 6, saved: reduction 1 / 2, else class 0x14, the not-above-0 / out-of-play exit) checked against the decompile s186 S3; the tail (message, panel, tpov_00ec:2851, in-fight spell loss, drops) as the lane's reading; PodEffectHostTests.Nested_handlers_see_the_units_cells"
+ ],
+ "tpov_00e2:2039": [
+  "P",
+  "Curse's EffectHandlers.AddEffectWithMessage (PodHost.AddEffectText, PodTerrain): the text's catalogue key is not mapped from PoD's offsets [?] (no message shown, G8); the +3 / -2 instruction change against Curse not compared in s186"
+ ],
+ "tpov_00e2:212c": [
+  "W",
+  "PodRecalc.Heal (SotSB heal on PoD offsets); PodRecalcTests heal cases, PodCampRestOracleTests, PodTempleProgramTests; wired PodSeams.Heal / PodHost.Heal"
+ ],
+ "tpov_00e2:21fc": [
+  "W",
+  "FightSpells.Pod62b4 entry into the fight (s185); PodSpellFightCTests (pod_spell_fight_c_oracle.py)"
+ ],
+ "tpov_00e2:22b0": [
+  "W",
+  "EffectHandlers.Clouds.Pod restamp / CombatMap.PodCloudStamp; PodMapBitsProgramTests.The_cloud_restamp_is_tpov_00e2_22b0s"
+ ],
+ "tpov_00e2:237b": [
+  "W",
+  "EffectHandlers.PodEndClouds (Fight.Pod end of round); PodEndOfRoundProgramTests, PodSpellFightTests"
+ ],
+ "tpov_0102:0000": [
+  "W",
+  "PodLevelStats.Recalc (start menu Modify) and PodRecalc slot pass; PodLevelStatsTests.Slots_match_the_program_tpov_0102_0000_0594_PoD (pod_level_stats_oracle.py)"
+ ],
+ "tpov_0102:02f5": [
+  "W",
+  "PodRecalc.Class; PodRecalcTests (pod_recalc_oracle.py), PodPartyToolsTests.Pod_fix_stats_runs_the_class_recalculation_tpov_0102_02f5...; wired PodGame.UseRecalc, PodHost.ClassRecalc"
+ ],
+ "tpov_0102:0594": [
+  "W",
+  "PodLevelStats.ClericSlots / PodRecalc; PodLevelStatsTests.Slots_match_the_program_tpov_0102_0000_0594_PoD, pod_create_oracle.py"
+ ],
+ "tpov_0102:06d7": [
+  "W",
+  "PodLevelStats.MageCut (class change) and PodRecalc slot pass; pod_level_stats_oracle.py (PodLevelStatsTests)"
+ ],
+ "tpov_0102:0738": [
+  "W",
+  "PodRecalc.SavesOf (Create, class change); pod_create_oracle.py (PodCreate tests)"
+ ],
+ "tpov_0102:0970": [
+  "W",
+  "PodRecalc.ThiefSkills (Create, class change); pod_create_oracle.py (PodCreate tests)"
+ ],
+ "tpov_0102:0af3": [
+  "W",
+  "PodClassChange old class; PodClassChangeProgramTests (whole 0e0c with helpers)"
+ ],
+ "tpov_0102:0b4a": [
+  "W",
+  "PodClassChange (levels 0x151 + k); PodClassChangeProgramTests"
+ ],
+ "tpov_0102:0ba1": [
+  "W",
+  "PodTraining.FirstHumanLevel / PodClassChange (same logic in FightSpells.PodSecondClassActive); PodClassChangeProgramTests, PodTrainingTests"
+ ],
+ "tpov_0102:0bf2": [
+  "W",
+  "PodClassChange human test (race 0xAD = 5); PodClassChangeProgramTests"
+ ],
+ "tpov_0102:0c12": [
+  "W",
+  "PodTraining.DualClassActive (= FightSpells.PodSecondClassActive, same test); PodTrainingTests (pod_train_oracle.py)"
+ ],
+ "tpov_0102:0c3b": [
+  "W",
+  "PodClassChange class helper; PodClassChangeProgramTests"
+ ],
+ "tpov_0102:0e0c": [
+  "W",
+  "PodClassChange (start menu H, PodStartMenuHost.ClassChange); PodClassChangeProgramTests"
+ ],
+ "tpov_0102:1276": [
+  "W",
+  "PodRecalc.Level (checked against the decompile s186 S3: level 0x151 + k, or the old 0x158 + k while tpov_0102:0c12, the higher), the one port PodHost.Roll1276, PodKitAiCalls / PodTurnUndead.ClassLevel and FightMenu.Pod use"
+ ],
+ "tpov_0102:12d1": [
+  "W",
+  "PodTraining.ExperienceFor (PodSeams.LevelXp via FightSpells.PodWireEffects); PodTrainingTests (pod_train_oracle.py)"
+ ],
+ "tpov_0102:1362": [
+  "N",
+  "empty routine (the unit's last: bare return), nothing to port"
+ ]
+}

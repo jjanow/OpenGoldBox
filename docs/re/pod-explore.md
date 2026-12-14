@@ -129,6 +129,17 @@ step 200; all equal.
 - The view redraw `tpov_010e:0000`: nothing while DS:8814; with $0022 = 1 and $0024 = 0, or no full redraw asked
   (DS:AE7E = 0), the 3D view (`tpov_012a:0737`) in mode 4 only; otherwise the outdoor picture `tpov_0111:0b1c`
   (DS:7D08[$003A]) and `:0baf`. DS:AE7E := 0. `PodExplore.Redraw` returns the choice; the drawing is the host's.
+- **The outdoor picture (s186, lane O).** `tpov_0111:0b1c`(v): `:096e`, then block v of `"bigpic1"` (CS:0B14;
+  `root:1f82`(name, v, 0, 0, DS:AAD7)) unless DS:AADB = v and the copy is kept, `tpov_0111:0000`(v) (the colour
+  cycling), DS:AADB := v, colours 32..255 into the DAC (`root:3acd` / `root:3b54` through DS:D51E; the kept copy:
+  `root:3b54`(DS:CC1E, 0xE0, 0x20), its turned ranges as they were); a load shows the loading line
+  (`root:5754` / `root:578d`, not drawn: load time). `:0baf`: the frame `root:1557` (the `text` layout), the picture
+  (304 × 120) at cell (1, 1). On the overland (mode 3, +0x23 = 1) the marker follows (section 10) and the party list
+  `tpov_00ec:07c0` is skipped (also while DS:880F is set). Client: `PodClientView.DrawOutdoor`, from
+  `PodExploreScreen` outside the 3D view (DS:7D08[$003A]) or for ECL PICTURE 0xF0..0xFE (`IPodPlayer.OutdoorPicture`);
+  the pictures' colour cycling runs in the Client (`PodClientView.Cycle`). DOSBox-X VGA:
+  `view/overland_vga.png` (gate save to the overland), rows 0–22 equal outside the cycled colours
+  (`PodAfterCombatScreenTests.The_overland_and_camp_screens_equal_dosbox`).
 - The copy protection `tpov_0049:00f4` (a journal word asked) is left out, as Curse's PROTECT and PoR's code wheel.
 - Start-up, the introduction and the main loop: section 8 (s176, lane A2); the start / character menu
   `tpov_0075:011f` stays the menus lane's. The Client enters from `--save` (no save: a new game, script 16).
@@ -355,6 +366,26 @@ with a mouse pick (DS:C5C4, C5C5, a clicked member DS:9CF6) that member, the cli
 previous member (the first wraps to the last), Down (50h) the next (the last wraps to the first). `PodMemberKeys`
 (oracle 200 cases). The Client's scheme (s156: Home / End) is unchanged; the program's Up / Down in the menu mode
 are a seam for the Client.
+
+**The member pick `tpov_00ec:3497`(prompt, a, b, var member)** (read s186, `PodMemberPick`; host
+`PodHostScreens.PickMember`, the Client's `PodClientPlayer.PickMember`). The prompt (copied to 40 characters) and one
+space (CS:3495) before the words DS:2BB6 (Select, Exit) on the menu `tpov_0108:1009`(…, 1, mode 2 or 6); DS:C591 (the
+move mode) saved and cleared, DS:C5C3 set in game mode 0 and put back after each menu, DS:AADE := b and DS:AADF := the
+current member DS:9CEE on entry (DS:AADE := 0 and DS:C591 back at the end). Each pass: the party list `tpov_00ec:07c0`
+on the var's member (the lit one), the word table `tpov_0108:00cb`(a) (words 0..a: Select and Exit with a, Select
+alone without it, so WHO has no Exit word), the menu (with the keypad: digits 8 / 2 also Up / Down). Until the answer is below 2 (a
+word) or 0x1B: with DS:AAE6 (an extended key) Escape answers nil with a, else keeps the lit member; Down (50h) the next
+(link +0x1E3; the last wraps to DS:9CF2), Up (48h) from the keyboard the previous (the first wraps to the last); Up
+made by a mouse click (DS:C5C5) the member DS:AADF with b, else the mouse pick DS:9CF6, which also becomes DS:9CEE.
+Without DS:AAE6: Exit (1) answers nil with a, else the lit member; Select (0) the lit member. The menu's mouse code
+(`tpov_0108:0590`'s routine): a click on a party name other than DS:9CEE or DS:AADF sets DS:AADF (b) or DS:9CF6
+(no b) and answers the extended Up; a click on one of those two answers the lit word (`tpov_0108:043c`). That
+compares the click with the wrong members (`original-bugs.md` "PoD member pick"): the port lights a clicked name and
+picks it on a second click (with b DS:AADF follows the last click, so the entry member and the last clicked one are the
+two it compares). Callers: WHO `tpov_0040:1c0b` (prompt, 0, 0, var DS:9CEE: it always answers), Trade
+`tpov_00aa:1ac7` and the coin Trade `:2777` (1, 1, from the member given), Lay / Cure `:3365` / `:3488` (1, 0, from
+the first member DS:9CF2), the camp cast's target `tpov_00bb:1156` (1, 1, from DS:9CE6 or the caster). Tests:
+`PodMemberPickTests`, `PodCampCastHostTests`, `PodClientInputTests.The_member_pick_answers_by_key_and_click`.
 
 The menu helpers `tpov_0055:0e45`, `:0f49`, `:1031`: section 12; COMBAT's `tpov_0055:1740`: section 13.
 

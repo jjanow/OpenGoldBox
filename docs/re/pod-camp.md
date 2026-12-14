@@ -138,7 +138,11 @@ it looked for (through the effect removal, not the remove-curse routine); the se
 ## 7. Camp menu, Alter menu, the activity check — P
 
 - **Camp menu `tpov_006b:2829`**(var ended) (`PodCampMenu`): on entry the game mode DS:880C := 2 (the old one kept),
-  DS:AE7B := 0, the rest time cleared, the scroll marks off (`:0221` = `:01a9` over the party), ended := 0. Words
+  DS:AE7B := 0, the rest time cleared, the scroll marks off (`:0221` = `:01a9` over the party), ended := 0. The
+  screen (read s186, lane O): DS:AAD6 := DS:AAD5, the redraw `tpov_00ec:2ed1` in mode 2 (`root:153b`, PIC 0x80 at
+  (3, 3) with its colour cycling, the party list, the position line; the Client's `PodExploreScreen` in mode 2), CLEARBOX
+  (1, 17)..(38, 22), DS:214F "the party makes camp..." at (1, 18) in 10 (`PodHostScreens.Camp`). DOSBox-X VGA
+  `view/camp_vga.png`: the whole screen equal outside the cycled colours. Words
   Save 0, View 1, Magic 2, Rest 3, Alter 4, Fix 5, Exit 6; **Rest and Fix are left out when global 0x2B (the roll's
   percent) is 100 or more and global 0x2A (safe ticks) is 1** (an encounter certain at the first tick). Save: the save
   (`tpov_006e:2989`(0, 0)), then the quit question (yes: root 0670:0000). View `tpov_00aa:0c9d`. Magic `:10ac`, Rest =
@@ -209,10 +213,15 @@ the list window `tpov_00aa @30f3`, the cast, the messages and questions answered
   in the set CS:0EB5 (59 ids, `PodCampSpells.NamedEffects`) as one space and the name DS:4061 + 38 id (flag 0), none:
   the line CS:0ED5, then a blank heading. Then root 0142:00d4(0), `tpov_0108 @002f`(0), the list `tpov_0108 @1d45`,
   its release `:2363` and the redraw.
-- **Order `:1445`**: until Exit (2) or an extended Escape: the menu (DS:29CA; DS:AB0E := moving, DS:AB10 := 2). A plain
-  word 0 or 1 toggles moving (on: the member message DS:20FD, colour 10, 0; off: `tpov_00ec @1bef`). An extended key:
-  not moving, the hot-key handler (portrait off / on); moving, Up 0x48 `:11ce`, Down 0x50 `:1326`, then any key the
-  party redrawn (`tpov_00ec @07c0`). DS:AADE := 0 at the end.
+- **Order `:1445`** (read whole s186, `PodHostScreens.Order`): until Exit (2) or an extended Escape: the word table
+  DS:AB0E filled with 0xFF, slot 0 := 1 (Place) while moving else 0 (Select), slot 1 (DS:AB10) := 2 (Exit); DS:AAE5
+  := the routine's own lit word (1 at first, kept from the menu each pass); the menu `tpov_0108:1009`(DS:29CA "party
+  order", DS:2EE8 "Select Place Exit", 1, 1). A plain word 0 or 1 toggles moving (on: the member message
+  `tpov_00ec:1b08`(member, DS:20FD, 10, 0): outside a fight the window cleared from row 0x11, the name at (1, 0x12),
+  the text at (1, 0x13) in colour 10, no wait; off: `tpov_00ec:1bef`). An extended key: not moving, the member keys
+  `tpov_00aa:2f7b` with the portrait `tpov_00ec:0987`(member, 0) / (member, 1) around them; moving, Up 0x48 `:11ce`,
+  Down 0x50 `:1326`, then any key the party redrawn (`tpov_00ec:07c0`). DS:AADE := 0 at the end. Tests:
+  `PodHostWiringTests.Order_moves_the_current_member_after_select`, `PodCampMagicOracleTests`.
 - **Move up `:11ce`** / **down `:1326`** on the party list: the head moving up goes to the tail, the tail moving down to
   the head; otherwise the member changes place with its neighbour. One member: no change.
 - **Rest-time line `tpov_00b2:04fd`**(highlight), `:0472`(n): colours 10, the highlighted word 15; row 0x11: the label

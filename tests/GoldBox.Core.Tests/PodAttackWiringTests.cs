@@ -204,4 +204,69 @@ public class PodAttackWiringTests
         // the rules files do not carry the recalculation's tables (class items DS:6DB2, thief DS:6DDB, saves DS:79FA)
         Assert.Null(PodFight.Kit(GoldBox.Data.Module.Pod.PodProgramImport.Decode(p), items)!.PodRecalc);
     }
+
+    /// <summary>PoD tpov_00e2:149c on a kit-made fight: a surrendering creature (PodKitAiCalls.Surrender) leaves play
+    /// with status 4 and 0 hit points, and PoD's drop list tpov_00e2:15a0 (not Curse's) takes its effects.</summary>
+    [PodFact]
+    public void Pod_out_of_play_tpov_00e2_149c_drops_pods_list()
+    {
+        var f = KitFight(new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } });
+        var c = Creature(1);
+        c.Effects.Add([0x03, 10, 0, 0, 0, 0, 0, 0, 0]); // on PoD's list, not on Curse's
+        c.Effects.Add([0x07, 10, 0, 0, 0, 0, 0, 0, 0]); // on Curse's list, not on PoD's
+        new PodKitAiCalls(f, new PodAim(f, new SpellTable(new Dictionary<int, SpellInfo>()))).Surrender(c);
+        Assert.Equal(0, c[FightRules.InPlay]);
+        Assert.Equal((byte)CreatureStatus.Unconscious, c[FightRules.Status]);
+        Assert.Equal(0, c[FightRules.Hp]);
+        Assert.DoesNotContain(c.Effects, e => e[0] == 0x03);
+        Assert.Contains(c.Effects, e => e[0] == 0x07);
+    }
+
+    /// <summary>The gaze handler 0x3A (PoD tpov_007c:134e) on a kit-made fight: DS:AB3E's pick reaches the fight's
+    /// pick (EffectHandlers.PodFightPick, PoD tpov_00a1:1f46, answered here), the picked creature fails its save and is
+    /// stoned through the status line PoD tpov_00e2:0000.</summary>
+    [PodFact]
+    public void A_gaze_picks_through_the_fight_and_stones()
+    {
+        var f = KitFight(new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } });
+        var fx = (EffectHandlers)f.Effects;
+        fx.InCombat = true;
+        var c = Creature(1);
+        var t = Creature(0);
+        int picks = 0;
+        fx.PodSpellPickSeam = (s, spell) =>
+        {
+            picks++;
+            Assert.Equal(0x3D, spell);
+            s.Targets.Clear();
+            s.Targets.Add(t);
+            return true;
+        };
+        var unit = fx.PodEngine!;
+        unit.Mode = 5;
+        unit.CombatOf = _ => new PodCombat(new byte[0x16]);
+        c[0x1EF] = t[0x1EF] = 1; // the carrier's side (tpov_00ec:29f3) is the picked one's
+        fx.PodRun(0x3A, c, null, false);
+        Assert.Equal(1, picks);
+        Assert.Equal(7, t[0x1ED]);
+        Assert.Equal(0, t[0x1EE]);
+    }
+
+    /// <summary>Handler 0x73 (PoD tpov_007c:2e7e) reads DS:A7E9, the fight's natural 17+ hit (Fight.PodHighRoll): set,
+    /// its target dies (status 6, tpov_00e2:0000); clear, nothing.</summary>
+    [PodTheory]
+    [InlineData(true, 6)]
+    [InlineData(false, 0)]
+    public void The_sharpness_handler_reads_the_fights_high_roll(bool high, int status)
+    {
+        var f = KitFight(new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } });
+        var fx = (EffectHandlers)f.Effects;
+        var t = Creature(0);
+        var unit = fx.PodEngine!;
+        unit.Mode = 5;
+        unit.CombatOf = _ => new PodCombat(new byte[0x16]) { Target = t };
+        f.PodHighRoll = high;
+        fx.PodRun(0x73, Creature(1), null, false);
+        Assert.Equal(status, t[0x1ED]);
+    }
 }

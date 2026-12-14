@@ -95,6 +95,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 
 | Bug | Original behaviour | Engine | Where | Spec |
 |---|---|---|---|---|
+| PoD: a script's damage that kills reads as a hit | (Pools of Darkness.) A script's damage (ECL DAMAGE) says "dies" only when it is more than 10 above the member's hit points, but the hit kills at 10 above: exactly 10 over, the line says the member is hit for the damage and the member is dead. | "dies" from 10 above the hit points, as the hit counts it. | PoD tpov_0055:157f with tpov_00ec:2851 (s186) | `pod-ecl.md` section 3 |
 | The fight panel after a stinking cloud | A member left coughing (the stinking cloud's 1-minute effect 0x1E) when a fight ends keeps the effect: no after-fight list removes 0x1E (PoR has none, Curse's DS:02AA and SotSB's DS:1B42 list 0x1F but not 0x1E). When it runs out outside the fight, handler 30 runs again (it does not test "removed") and, for the current character, calls the fight's status panel routine START 0x1583, which has no fight test: the panel is drawn over the area screen's right side. | Outside a fight the coughing handler's panel redraw does nothing (its stat changes and message stay). | handler 30 0xF6C0 / 0xF749, START 0x1583 (s173, P: read, not run) | `spells-effects.md` handler 30 |
 | Curse: a miscast in a fight looks like a cast | (Curse.) A caster carrying the miscast effect can lose the spell before it is cast. Outside a fight the message routine shows the miscast word it is given; in a fight it ignores that word and shows the ordinary cast line, so the player sees the spell cast and nothing happen. | The fight shows the miscast word too. | tpov_00c2:648d (s110) | `cotab-spells.md` section 6 |
 | Curse: a name past its table | (Curse.) The character page and Create's lists index the race, class, gender, alignment and status names with the record's byte and no bound, so a byte past a table (from an edited or imported record) shows whatever string lies there: another table's name, a coin name or stray bytes. | A byte past a table shows a plain word with its number (RACE 9). | tpov_00af:0081 (s139) | `cotab-program-tables.md` section 4a |
@@ -470,6 +471,7 @@ Test: `OverlandMapTests.The_amiga_ports_broken_site_tests_are_not_copied`.
 | PoD: the summoned hammer is not readied | Effect 0x17 makes a hammer item and means to ready it when nothing is readied, but its search walks one item past the hammer it finds, so it readies the item after the hammer in the list (or nothing when the hammer is last): SotSB's bug, unchanged. | The hammer itself is readied. | PoD `tpov_007c:068b` (s176) | `pod-effects.md` section 2 |
 | PoD: level drain on a creature without levels | Effects 0x65 / 0x66 drain the highest class level; when the target has no class level at all, the class index is an uninitialised stack byte, so the drain writes outside the level bytes of the record. | Nothing is drained. | PoD `tpov_007c:24f9` (s176) | `pod-effects.md` section 2 |
 | PoD: Constitution outside 4..20 in the save bonus | Effects 0x5E and 0x61 add a Constitution band bonus to the saving throw; outside the bands the program adds an uninitialised stack byte. | No bonus outside the bands. | PoD `tpov_007c:2078`, `:212c` (s176) | `pod-effects.md` section 2 |
+| PoD: cold damage doubled by the "game saved" flag | Effect 0x36's handler doubles cold damage (element bit 1) when the last saving throw failed, as Curse's does, but reads DS:94D5, the start menu's "saved since the last change" flag, where its fire twin 0x32 (`tpov_007c:1237`) reads the save DS:A7E7: the doubling follows whether the game was saved, not the throw. | The handler reads the last saving throw. | PoD `tpov_007c:126e`, the host's feed `EffectHandlers.PodFeedSave` (s186) | `pod-effects.md` section 2 |
 
 Test: `PodEffectHandlerTests.Ported_handlers_match_the_program` (the residue cases are left out).
 
@@ -524,3 +526,15 @@ Tests: `PodRecalcTests.Pod_con_effect_0x3E_is_added_once`, `PodRecalcTests.Pod_i
 | PoD after combat, like items bundled by a self-compare | Gathering the defeated monsters' items into the treasure, the bundling `tpov_004f:0000` compares three of an item's bytes (+0x3C..+0x3E) with the same item's own bytes instead of the other item's, so items differing only there are merged into one stack. | The bytes are compared with the other item's. | `PodAfterCombat.Bundle` (s176) | `pod-after-combat.md` section 6 |
 | PoD after combat, experience share divided by 0 | The share `tpov_004f:0247` divides by the number of party members still counted; when none are, the program halts with run-time error 200. | The share is 0. | `PodAfterCombat.Share` (s176) | `pod-after-combat.md` section 6 |
 | PoD after combat, a fled party's freed treasure | After a flight the summary `tpov_004f:0b99` frees the treasure's items but keeps the list's head, so the treasure line and the loot menu still see the freed items. | The treasure is emptied. | `PodAfterCombat.Summary` (s176) | `pod-after-combat.md` section 6 |
+
+## Pools of Darkness (member pick)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| PoD member pick, a click on a name answers with another member | The pick `tpov_00ec:3497` (the target of a camp spell, Trade, Lay on hands, Cure, WHO) lights the member clicked, but the menu's mouse code (`tpov_0108:1009`) compares the click with the current member and a remembered one (the member current when the pick started, or the last one clicked), not with the lit one: a click on either of those answers the menu at once with whoever is lit, so clicking one character can pick another. | A click on a name other than the lit one lights it; a click on the lit name picks it. | `PodMemberPick.Run` (s186) | `pod-explore.md` section 11 |
+
+## Pools of Darkness (save and load)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| PoD load menu stray key | Load Saved Game's "load from where?" (`tpov_006e:203e`) sets the folder and file kind only for Pools and Secret; any other key that is not Escape (an arrow, a function key) goes on to the slot list with whatever folder the last load or Add left, or none set at all, so the list can show another game's saves or nothing. | The question is asked again. | `PodSaveMenus.LoadSlot` (s186) | `pod-start-menu.md` section 1 |

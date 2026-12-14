@@ -1,0 +1,34 @@
+{
+  "tpov_00ec:3497": [
+    "W",
+    "the member pick read whole s186: PodMemberPick.Run (keys, wrap, a / b, the mouse; words 0..a shown by tpov_0108:00cb(a), so WHO has Select alone; the click bug fixed), every caller's arguments and start (PodHostScreens.PickMember: WHO, Trade, coin Trade, Lay / Cure, camp cast target), the Client's PodClientPlayer.PickMember; PodMemberPickTests, PodCampCastHostTests, PodClientInputTests.The_member_pick_answers_by_key_and_click"
+  ],
+  "tpov_006b:1445": [
+    "W",
+    "Alter's Order read whole s186: PodCampOrder.Run with PodHostScreens.Order (prompt DS:29CA, words DS:2EE8 by the table DS:AB0E, the lit word kept, the member keys while not moving, the member message DS:20FD); PodHostWiringTests.Order_moves_the_current_member_after_select, PodCampMagicOracleTests"
+  ],
+  "tpov_00aa:1067": [
+    "W",
+    "PodViewLoops.ItemsPage (oracle 'items' 300); the list call at :1320 read s186: tpov_0108:1d45 in (1, 5)..(38, 22) with DS:2DA1 and the entries' word table, last word 8 (IPodPlayer.ListKeys, the Client's PodListWindow with the caller's table); the heading as the page; in a fight the combat record byte 2 (item use allowed) read and passed (PodHostScreens.FightItems / FightView); PodHostWiringTests.Items_page_lists_in_the_programs_window_with_its_words, PodFightViewTests.Fight_use_runs_pods_items_page_and_casts_an_items_spell"
+  ],
+  "tpov_00aa:1e0a": [
+    "W",
+    "PodUse.Use (oracle PodUseProgramTests); in a fight its cast tpov_00bb:121c(spell, ai, 0, done) read s186 and run as the fight's cast (Fight.PodItemCast: no announce, DS:AE61 only for an item that casts so a scroll keeps the caster's level and marks a memorised copy as the program does, the turn menu's aim or the AI's pick) and the after-cast tpov_00ec:2cf6 ends the turn; PodFightViewTests.Fight_use_runs_pods_items_page_and_casts_an_items_spell (an AI user; a player's aim is FightMenu.PickForItem, not Client-tested)"
+  ],
+  "tpov_0108:043c": [
+    "W",
+    "read s186: Return / a click on the lit member answers the lit word's hotkey (else 0x0D), DS:AAE6 := 0 (PodMenu's Return; the pick's click on the lit member, PodMemberPick)"
+  ],
+  "tpov_00ec:1b08": [
+    "W",
+    "read s186 outside a fight (window cleared from row 0x11 or 0x12 while resting, the name at (1, r + 1) by tpov_00ec:1c22, the text at (1, r + 2) in the colour, a key wait and the clear with the last argument): Order's member message in PodHostScreens.Order; PodHostWiringTests.Order_moves_the_current_member_after_select. The fight branch (rows 0x17.., mode 5) is the fight's own message line"
+  ],
+  "tpov_00ec:324c": [
+    "W",
+    "read s186: tpov_0135:00e5, root 0142:017B, tpov_0135:0a4d(arena centre + 3, 0xFF, 8): the fight's screen again; IPodUseCalls.FightRedraw takes the page down so the fight shows (PodHostScreens UseCalls)"
+  ],
+  "tpov_00aa:0c9d": [
+    "W",
+    "PodViewLoops.View (oracle 'view' 200); its Spells word tpov_00aa:30f3(0, 0, -1) now shows the memorised list (s186: before refused); PodHostWiringTests.View_spells_shows_the_memorised_list"
+  ]
+}

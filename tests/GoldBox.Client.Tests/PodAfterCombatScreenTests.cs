@@ -37,11 +37,13 @@ public class PodAfterCombatScreenTests
         private readonly PodExploreScreen screen;
         private readonly PodClientView view;
         private readonly ActionInput input = new(InputBindings.Defaults());
+        private readonly PodClient _pod;
 
         public Rig(string pty)
         {
             var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
             var pod = PodClient.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
+            _pod = pod;
             PodClientWiring.Attach(pod, null, null, 'A', null, PodData.Dir);
             view = PodClientWiring.View!;
             var module = (GameModule)pod.Content;
@@ -76,7 +78,7 @@ public class PodAfterCombatScreenTests
             }
         }
 
-        public int Diff(string fixture, int x0 = 0, int y0 = 0, int w = 320, int h = 200)
+        public int Diff(string fixture, int x0 = 0, int y0 = 0, int w = 320, int h = 200, Func<byte, bool>? skip = null)
         {
             var f = new IndexedFrame(320, 200);
             screen.Draw(f, input);
@@ -88,13 +90,55 @@ public class PodAfterCombatScreenTests
                 for (int x = x0; x < x0 + w; x++)
                 {
                     int k = px[y * 320 + x];
+                    if (skip?.Invoke(f[x, y]) == true)
+                        continue;
                     if (view.Screen.Palette.Colour(f[x, y]) != (rgb[3 * k], rgb[3 * k + 1], rgb[3 * k + 2]))
                         diff++;
                 }
             return diff;
         }
 
+        public GameModule Module => (GameModule)_pod.Content;
+
         public void Dispose() => Runner.Dispose();
+    }
+
+    /// <summary>
+    /// s186 lane O: the gate save (trace gate_newecl's keys: Return, the turn west twice, the step onto the gate, Yes) to
+    /// the overland, script 17: the outdoor picture BIGPIC1 0xF0 (<c>tpov_0111:0b1c</c>) in the frame <c>root:1557</c>
+    /// with the party marker at ($0025 + 1, $0026 + 1) and no party list (<c>tpov_00ec:07c0</c>'s skip), rows 0–22 equal to
+    /// DOSBox-X's VGA frame (<c>view/overland_vga.png</c>); then Encamp: the camp's redraw <c>tpov_00ec:2ed1</c> in mode 2
+    /// (PIC 0x80 in the view window, the party list, the position line) and "the party makes camp..." at (1, 18), the
+    /// whole screen equal to <c>view/camp_vga.png</c>. The colours a picture's cycling turns
+    /// (<c>tpov_0111:0000</c>) are left out: their phase is the clock's.
+    /// </summary>
+    [Fact]
+    public void The_overland_and_camp_screens_equal_dosbox()
+    {
+        if (!PodData.Present || Fixture("saves", "gate", "SAVGAMA.PTY") is not { } pty
+            || Fixture("view", "overland_vga.png") is null || Fixture("view", "camp_vga.png") is null)
+            return;
+        using var r = new Rig(pty);
+        var runner = r.Runner;
+        r.Until(() => runner.Pending is not null || (r.Game.Loop.ReadsKeys && !runner.Busy), "the gate's text");
+        if (runner.Pending is not null)
+            r.Step(GameAction.Confirm);
+        r.Until(() => r.Game.Loop.ReadsKeys && !runner.Busy && runner.Pending is null, "the area loop");
+        r.Step(GameAction.TurnLeft);
+        r.Step(GameAction.TurnLeft);
+        r.Step(GameAction.Forward); // onto the gate: "Are you leaving Phlan?"
+        r.Until(() => runner.Pending is PodKeyMenuRequest, "the gate's question");
+        r.Step(GameAction.Confirm); // Yes: NEWECL 17, the overland
+        r.Until(() => r.Game.Memory.GameMode == 3 && r.Game.Loop.ReadsKeys && !runner.Busy, "the overland");
+        Func<int, Func<byte, bool>> cycled = id =>
+        {
+            var ranges = PodViewImport.ColourCycles(r.Module, id);
+            return c => ranges.Any(g => c >= g.First && c < g.First + g.Count);
+        };
+        Assert.Equal(0, r.Diff("overland_vga.png", 0, 0, 320, 23 * 8, cycled(0xF0)));
+        r.Step(GameAction.Encamp);
+        r.Until(() => r.Game.Memory.GameMode == 2 && runner.Pending is not null, "the camp menu");
+        Assert.Equal(0, r.Diff("camp_vga.png", skip: cycled(0x80)));
     }
 
     [Fact]
@@ -107,7 +151,7 @@ public class PodAfterCombatScreenTests
         var (runner, player) = (r.Runner, r.Player);
         r.Until(() => r.Game.Loop.ReadsKeys && !runner.Busy, "the area loop");
         r.Step(GameAction.Forward); // onto the gate: Sasha
-        r.Until(() => runner.Pending is ChoiceRequest, "Sasha's question");
+        r.Until(() => runner.Pending is PodKeyMenuRequest, "Sasha's question"); // YESNO: tpov_0108:2254 (s186)
         // ECL PICTURE: Sasha's portrait (PIC block) in the view window in its own colours, the frame, the party list
         Assert.Equal(0, r.Diff("sasha_portrait.png")); // the whole frame: the position line tpov_00ec:301c on row 15 too
         r.Step(GameAction.Confirm); // Yes
@@ -134,7 +178,7 @@ public class PodAfterCombatScreenTests
         r.Step(GameAction.Cancel);
         r.Until(() => runner.Pending is PodKeyMenuRequest, "the loot menu again");
         r.Step(GameAction.Cancel); // Exit: treasure left
-        r.Until(() => runner.Pending is ChoiceRequest { Vertical: false }, "the treasure-left question");
+        r.Until(() => runner.Pending is PodKeyMenuRequest { Items.Count: 2 }, "the treasure-left question"); // tpov_0108:2254, No lit
         Assert.Equal(0, r.Diff("sasha_claim.png", 0, 17 * 8, 320, 8 * 8)); // the text window and the Yes / No row
     }
 
@@ -151,7 +195,7 @@ public class PodAfterCombatScreenTests
         var runner = r.Runner;
         r.Until(() => r.Game.Loop.ReadsKeys && !runner.Busy, "the area loop");
         r.Step(GameAction.Forward); // onto the bowyer's door
-        r.Until(() => runner.Pending is ChoiceRequest { Vertical: false }, "the bowyer's question");
+        r.Until(() => runner.Pending is PodKeyMenuRequest, "the bowyer's question"); // YESNO: tpov_0108:2254 (s186)
         r.Step(GameAction.Confirm); // Yes
         r.Until(() => runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false }, "the shop menu");
         r.Step(GameAction.Confirm); // Buy

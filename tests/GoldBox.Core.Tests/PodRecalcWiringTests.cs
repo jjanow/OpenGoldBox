@@ -82,6 +82,45 @@ public sealed class PodRecalcWiringTests
         Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("no host yet"));
     }
 
+    private sealed class NoModifyCalls : IPodModifyCalls
+    {
+        public void Page() { }
+        public void Draw(int field, bool lit) { }
+        public void Recalc(EclCharacter c) { }
+        public void PagePart() { }
+        public void Kept(EclCharacter c) { }
+    }
+
+    /// <summary>s186 lane S5: the level drain's hit points PoD tpov_00aa:36ba (raise 0: the lowering, bounded by the most
+    /// hit points tpov_00aa:3975) reach PodTraining.HitPointsLower through the wiring, with the engine's rolls, and the
+    /// drain gets its tables DS:71AE (experience) and DS:6DB9 (class bits) from the program's segment.</summary>
+    [Fact]
+    public void Pod_level_drain_hit_points_tpov_00aa_36ba_are_wired()
+    {
+        var ds = new byte[0x10000];
+        ds[PodTraining.ClassBits + 2] = 0x04;
+        ds[PodTraining.NameLevels + 2] = 9;
+        ds[PodTraining.HpDiceCount + 2] = 1;
+        ds[PodTraining.HpDiceSides + 2] = 10;
+        ds[PodTraining.Experience + 2 * 0x12D + 2 * 4] = 0x77;
+        var fx = new EffectHandlers(r => (ushort)(r - 1)) { Cotab = true, PodRolls = true, PodInFight = () => true };
+        var unit = fx.UsePodEngine();
+        FightSpells.PodWireEffects(fx, new PodRecalc(ds));
+        Assert.Equal(0x04, unit.ClassTable![2]);
+        Assert.Equal(0x77, unit.XpTable![2 * 0x12D + 2 * 4]);
+        Assert.NotNull(fx.PodSeams.LevelLost);
+
+        var drained = Member();
+        drained[0x1FC] = 30;
+        var want = Member();
+        want[0x1FC] = 30;
+        fx.PodSeams.LevelLost!(drained, 0x04, 1, 0);
+        new PodTraining(ds).HitPointsLower(want, 1, 0x04, n => n - 1, r => new PodModify(want, ds, new NoModifyCalls()).MaxHp(r));
+        Assert.Equal(want.Record, drained.Record);
+        Assert.True(drained[0xB2] < 40);
+        Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("tpov_00aa:36ba"));
+    }
+
     private static (PodRecalc Recalc, EclCharacter C) MageWithSword()
     {
         var ds = new byte[0x10000];
@@ -124,5 +163,41 @@ public sealed class PodRecalcWiringTests
         Assert.Same(c.Items[0], recalc.Equipment(c.Record)[0]);
         rules.ClassRecalc(c);
         Assert.Equal(0, c.Items[0][0x34]);
+    }
+
+    /// <summary>The handlers' calls out that had no host (lane S2, s186): the Strength damage bonus PoD
+    /// <c>tpov_00ec:1712</c> (handlers 0x4B and 0x74), the ammunition PoD <c>tpov_00ec:330e</c> (the missile of
+    /// <c>tpov_007c:0f85</c>) and the team count PoD <c>tpov_00ec:2a17</c> (the charm <c>tpov_007c:031b</c>) reach their
+    /// ports, none reported missing.</summary>
+    [Fact]
+    public void Pod_handler_calls_reach_strength_ammunition_and_team_count()
+    {
+        var fx = new EffectHandlers(_ => 0) { Cotab = true, PodRolls = true };
+        var calls = fx.UsePodEngine().Calls;
+
+        var c = Member();
+        c[0x11] = 3;
+        Assert.Equal(PodRecalc.StrDamage(c.Record), (sbyte)calls.StrengthBonus(c));
+        Assert.NotEqual(0, (sbyte)calls.StrengthBonus(c));
+
+        var table = new byte[BaseItemTable.EntrySize * BaseItemTable.Count];
+        table[5 * BaseItemTable.EntrySize + BaseItemTable.Slot] = FightRules.SlotWeapon;
+        table[5 * BaseItemTable.EntrySize + BaseItemTable.Flags] = 0x10; // a thrown weapon is its own missile
+        fx.Items = new BaseItemTable(table);
+        var dagger = new byte[0x3F];
+        dagger[0x2E] = 5;
+        dagger[0x34] = 1;
+        c.Items.Add(dagger);
+        Assert.Same(dagger, calls.FindAmmo(c));
+
+        var state = new FightState();
+        fx.PodUseFightState(state);
+        var foe = Member();
+        foe[0x1EF] = 1;
+        c[0x1EE] = foe[0x1EE] = 1;
+        fx.List = () => [c, foe];
+        calls.CountTeams();
+        Assert.Equal([1, 1], state.TeamCount);
+        Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("no host yet"));
     }
 }

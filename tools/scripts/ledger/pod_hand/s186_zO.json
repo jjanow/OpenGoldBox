@@ -1,0 +1,30 @@
+{
+ "tpov_0111:0b1c": [
+  "W",
+  "read whole s186 (lane O): :096e, then block v of \"bigpic1\" (CS:0B14) by root:1f82(name, v, 0, 0, DS:AAD7) unless DS:AADB = v and the copy is there, tpov_0111:0000(v) (the colour cycling), DS:AADB := v, the colours 32..255 into the DAC (root:3acd / root:3b54 (DS:D51E, 0xE0, 0x20); the kept copy: root:3b54(DS:CC1E, 0xE0, 0x20)); the loading line root:5754 / root:578d is a load-time artifact. PodClientView.DrawOutdoor (the kept colours DS:CC1E per block); PodAfterCombatScreenTests.The_overland_and_camp_screens_equal_dosbox (DOSBox-X VGA view/overland_vga.png: rows 0-22, 0 pixels differ outside the cycled colours)"
+ ],
+ "tpov_0111:0baf": [
+  "W",
+  "read s186 (lane O): mouse off, the frame root:1557 (the 'text' layout: CLEARBOX (1, 1)..(38, 22), the outer frame, row 16's bar), the picture at cell (1, 1) (root:2b1b(DS:AAD7, 1, 1)), mouse on. PodClientView.DrawOutdoor; the overland's party marker after it (tpov_00ff:0000, PodOverlandMarker, CURSOR block 1); PodAfterCombatScreenTests.The_overland_and_camp_screens_equal_dosbox"
+ ],
+ "tpov_0111:096e": [
+  "P",
+  "read s186 (lane O): the loaded pictures freed (heap: machine artifact; the PIC frames DS:AA35.. in VGA by root:5c00, or the sprite frames), then DS:AAC3 := 0 and DS:AAD5 := 0xFF (no picture loaded): in the Client the view picture is dropped when the outdoor picture is drawn (PodClientView.DrawOutdoor: the next PIC draw loads its block and colours again); DS:AAC3 [?] not modelled"
+ ],
+ "tpov_0111:0000": [
+  "W",
+  "the colour cycling's entry (VgaPictures, pod_colour_cycle_oracle) now run in the Client s186 (lane O): PodClientView.StartCycling for the outdoor pictures and the view-window PIC pictures; the turn tpov_0111:0bd8 from the wait loop's test (PodClientView.Cycle, PodColourCycling.Due without the x 5 of DS:92C0 = 2 [?]); DOSBox-X: the overland's water and the camp's fire turn 117-233 pixels per 0.4-0.5 s in both"
+ ],
+ "tpov_00ec:2ed1": [
+  "P",
+  "mode 2 (the camp) read s186 (lane O): root:153b, PIC 0x80 (CS:2ECD \"PIC\") loaded by tpov_0111:01f1 and frame 0 at (3, 3) (tpov_0111:00a8(0, 1, 3, 3)), the party list tpov_00ec:07c0, the position line :301c, DS:D91E := 1: PodExploreScreen draws it in game mode 2 (PodClientView.DrawPicture(0x80)); mode 3: tpov_010e:0000 when DS:AAD5 != 9 and +0x23 = 1 (the outdoor picture); camp_vga.png 0 pixels differ outside the cycled colours. Other modes as before (hosts' own redraws)"
+ ],
+ "tpov_006b:2829": [
+  "W",
+  "the entry's screen read s186 (lane O): DS:880C := 2, DS:AE7B := 0, root:6b6e(DS:AE65, 14) (the rest time, PodCampMenu), the 8 bytes DS:AAC3 copied to DS:AACC (root:8cd9, Move), DS:AAD6 := DS:AAD5, the redraw tpov_00ec:2ed1 (mode 2), CLEARBOX (1, 17)..(38, 22), DS:214F 'the party makes camp...' at (1, 18) in 10 (root:4b44): PodHostScreens.Camp prints it (PodCamp.MakesCamp); PodAfterCombatScreenTests.The_overland_and_camp_screens_equal_dosbox (whole screen 0 pixels differ outside the cycled colours)"
+ ],
+ "tpov_00ec:07c0": [
+  "W",
+  "the skip read s186 (lane O): nothing drawn in mode 3 with +0x23 = 1 (the overland) or with DS:880F set (an outdoor picture outside mode 3): PodExploreScreen.Draw skips the party list then"
+ ]
+}

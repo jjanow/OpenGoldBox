@@ -1,0 +1,446 @@
+{
+ "tpov_00aa:0041": [
+  "W",
+  "PodCharacterPage (host Page via PodHostScreens.Items); pod_page_oracle runs it whole; PodCharacterPageProgramTests"
+ ],
+ "tpov_00aa:063d": [
+  "W",
+  "PodCharacterPage money box; run inside :0041 by pod_page_oracle; PodCharacterPageProgramTests"
+ ],
+ "tpov_00aa:070c": [
+  "W",
+  "PodCharacterPage padding; run inside :0041 by pod_page_oracle; PodCharacterPageProgramTests"
+ ],
+ "tpov_00aa:0791": [
+  "W",
+  "PodCharacterPage recalc + hit points; run inside :0041 by pod_page_oracle; PodCharacterPageProgramTests"
+ ],
+ "tpov_00aa:0ae5": [
+  "W",
+  "PodCharacterPage ability line (also Modify's); pod_page_oracle, pod_modify_field_oracle; PodCharacterPageProgramTests, PodModifyFieldTests"
+ ],
+ "tpov_00aa:0f54": [
+  "W",
+  "PodItems.CanLetGo on the Items page (PodHostScreens.Temple) and Deposit (PodVaultRules); pod_items_oracle letgo; PodItemsProgramTests"
+ ],
+ "tpov_00aa:1675": [
+  "W",
+  "PodReady.Handler (PodHostScreens.Items Ready); pod_ready_oracle; PodReadyProgramTests"
+ ],
+ "tpov_00aa:1845": [
+  "W",
+  "PodReady.Ready (PodHostScreens.Items Ready); pod_ready_oracle; PodReadyProgramTests (the hammer handler's own +0x34 set is separate)"
+ ],
+ "tpov_00aa:1a95": [
+  "W",
+  "PodViewScreens.TradeItem (PodHostScreens.Items Trade); pod_view_oracle tradei runs it; PodViewScreensProgramTests"
+ ],
+ "tpov_00aa:1b54": [
+  "W",
+  "reuse (SAME): Curse's FightItemScreens.Halve through PodItems.Halve, wired on the Items page (PodHostScreens.Temple)"
+ ],
+ "tpov_00aa:1c04": [
+  "W",
+  "PodItems.Join (PoD's +0x35 compare) on the Items page; pod_items_oracle join; PodItemsProgramTests"
+ ],
+ "tpov_00aa:1e0a": [
+  "W",
+  "PodUse.Use (PodHostScreens.Items Use); pod_use_oracle; PodUseProgramTests"
+ ],
+ "tpov_00aa:21e2": [
+  "W",
+  "PodItems.SellPrice / Sell on the Items page in a shop; pod_items_oracle sell; PodItemsProgramTests"
+ ],
+ "tpov_00aa:2564": [
+  "W",
+  "PodItems.Identify on the Items page; pod_items_oracle id; PodItemsProgramTests"
+ ],
+ "tpov_00aa:274e": [
+  "W",
+  "PodCoinScreens.TradeMoney (PodHostScreens.Coins); pod_view_oracle tradem runs it; PodCoinScreensProgramTests"
+ ],
+ "tpov_00aa:2a8a": [
+  "W",
+  "PodCoinScreens.DropMoney (PodHostScreens.Coins / Town vault); pod_view_oracle dropm; PodCoinScreensProgramTests"
+ ],
+ "tpov_00aa:2dd0": [
+  "W",
+  "PodShop.Refuses, the carry test (Items Trade, Buy, Take); pod_shop_oracle; PodShopProgramTests"
+ ],
+ "tpov_00aa:2f7b": [
+  "W",
+  "PodMemberKeys.Apply / ApplyCode, wired as MemberKey on the camp, magic, temple, shop, loot menus; pod_startup_oracle members; PodStartOracleTests.Member_keys_match_the_program"
+ ],
+ "tpov_00aa:3249": [
+  "W",
+  "PodTownScreens.CanLay inside ViewEntries (PodViewScreens' View menu); pod_menus_oracle; PodTownScreenTests"
+ ],
+ "tpov_00aa:32af": [
+  "W",
+  "PodTownScreens.CanCure inside ViewEntries; pod_menus_oracle; PodTownScreenTests"
+ ],
+ "tpov_00aa:3332": [
+  "W",
+  "PodPaladin.Lay (PodHostScreens.Items); pod_view_oracle lay runs it; PodViewScreensProgramTests"
+ ],
+ "tpov_00aa:3455": [
+  "W",
+  "PodPaladin.Cure (PodHostScreens.Items); pod_view_oracle cure runs PoD's routine whole (its disease test included); PodViewScreensProgramTests"
+ ],
+ "tpov_00aa:3594": [
+  "W",
+  "PodStartMenuHost.Gate ported s186 (prompt DS:2859, the one word DS:2B8D, member keys :2f7b on extended keys, Escape = no) on Modify, Drop, View, Remove, Train; PodStartMenuWiringTests.Gate_takes_the_member_keys_and_escape"
+ ],
+ "tpov_00aa:363b": [
+  "W",
+  "PodTraining.ConBonus (Train, creation, Modify's MinHp); pod_train_oracle; PodTrainingTests"
+ ],
+ "tpov_00aa:36ba": [
+  "W",
+  "PodTraining.HitPoints (Train, creation) and HitPointsLower, the level drain's call wired s186 (EffectHandlers.PodWireLevelDrain via PodWireEffects, with DS:71AE / DS:6DB9 handed to the drain); pod_hp_drain_oracle, pod_train_oracle; PodHpDrainTests, PodRecalcWiringTests"
+ ],
+ "tpov_00aa:3975": [
+  "W",
+  "PodModify.MaxHp (Modify on PodStartMenuHost.Modify); pod_modify_oracle, pod_hp_drain_oracle run it; PodModifyTests, PodHpDrainTests"
+ ],
+ "tpov_00aa:3c48": [
+  "W",
+  "unsigned word min, as PodCampFix's Min (the Fix caller tpov_006b:1d63), read s186"
+ ],
+ "tpov_00b2:0000": [
+  "W",
+  "PodCamp effect countdown / PodExplore.CountDownEffects; pod_explore_oracle, pod_camp_oracle; PodExploreOracleTests, PodCampRestOracleTests"
+ ],
+ "tpov_00b2:01e9": [
+  "W",
+  "PodCamp.Carry / PodExplore.AdvanceClock; pod_explore_oracle; PodExploreOracleTests, PodCampRestOracleTests"
+ ],
+ "tpov_00b2:02b5": [
+  "W",
+  "PodCamp rest time carried (reuse SAME); PodCampRestOracleTests"
+ ],
+ "tpov_00b2:02e7": [
+  "W",
+  "PodGame.AdvanceClock (CLOCK, fight rounds, moves); pod_explore_oracle, pod_camp_oracle; PodExploreOracleTests, PodVmControlOracleTests"
+ ],
+ "tpov_00b2:038a": [
+  "W",
+  "PodCamp borrow on PoD's clock; pod_camp_oracle; PodCampRestOracleTests"
+ ],
+ "tpov_00b2:0472": [
+  "W",
+  "PodRestTimeLine two-digit text (PodCampOrder); PodCampMagicOracleTests"
+ ],
+ "tpov_00b2:04fd": [
+  "W",
+  "PodRestTimeLine.Line (PodHostScreens rest-time line); pod_camp_magic_oracle; PodCampMagicOracleTests"
+ ],
+ "tpov_00b2:05f1": [
+  "W",
+  "PodRestTimeMenu (PodCampMenus) through PodHostScreens' rest; pod_camp_oracle; PodCampRestOracleTests, PodHostWiringTests"
+ ],
+ "tpov_00b2:0705": [
+  "W",
+  "PodCampRest tick (layout only vs Curse, PoD's offsets); PodCampRestOracleTests"
+ ],
+ "tpov_00b2:08a2": [
+  "W",
+  "PodCampRest scribing tick; PodCampRestOracleTests, PodCampMagicOracleTests"
+ ],
+ "tpov_00b2:09d8": [
+  "W",
+  "PodCampRest timers (layout only vs Curse, PoD's offsets); PodCampRestOracleTests"
+ ],
+ "tpov_00b2:0a8f": [
+  "W",
+  "PodCampRest hour tick; PodCampRestOracleTests"
+ ],
+ "tpov_00b2:0b81": [
+  "W",
+  "PodCampRest rest loop (PodHostScreens.NewRest); pod_camp_oracle; PodCampRestOracleTests, PodCampDosboxTests"
+ ],
+ "tpov_00b5:0000": [
+  "W",
+  "PodMoney carry limit: allowance tpov_00ec:178d + 1500, read s186"
+ ],
+ "tpov_00b5:0020": [
+  "W",
+  "PodMoney weight word +0x1E1 less n, read s186"
+ ],
+ "tpov_00b5:003f": [
+  "W",
+  "PodMoney weight word +0x1E1 plus n, read s186"
+ ],
+ "tpov_00b5:005e": [
+  "W",
+  "PodMoney.Overloaded; pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:010d": [
+  "W",
+  "PodMoney.AddPlatinum; pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:019b": [
+  "P",
+  "the amount question is IPodPlayer.InputNumber clamped to the maximum (PodHostScreens.Coins, Town, AfterCombat): no prompt, no width, a digit past the maximum not refused; body not read [?] (Ghidra stops at a no-return call)"
+ ],
+ "tpov_00b5:0368": [
+  "W",
+  "PodMoney.Trade (TradeMoney); pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:0453": [
+  "W",
+  "PodMoney.Pool (shop / loot); pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:050d": [
+  "W",
+  "PodMoney.Counted: NPC byte 0x147 = 0 or 0xB3, read s186"
+ ],
+ "tpov_00b5:0567": [
+  "W",
+  "PodMoney.Share; pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:0966": [
+  "W",
+  "PodMoney.Drop; pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:09f5": [
+  "W",
+  "PodMoney.Take; pod_money_oracle; PodMoneyProgramTests"
+ ],
+ "tpov_00b5:0af2": [
+  "W",
+  "PodCoinScreens row parser; pod_view_oracle parse runs it; PodCoinScreensProgramTests"
+ ],
+ "tpov_00b5:0b93": [
+  "W",
+  "PodCoinScreens.Take (PodHostScreens.Coins, Temple shop); pod_view_oracle take; PodCoinScreensProgramTests"
+ ],
+ "tpov_00b5:0e45": [
+  "W",
+  "PodMoney / PodAfterCombat pool flags; pod_after_combat_oracle; PodAfterCombatProgramTests"
+ ],
+ "tpov_00b5:0eb7": [
+  "W",
+  "PodItems.Appraise (shop Appraise, PodHostScreens.Temple); pod_items_oracle appraise; PodItemsProgramTests"
+ ],
+ "tpov_00ff:0000": [
+  "W",
+  "PodOverlandMarker.Draw; pod_explore_oracle, pod_startup_oracle; PodStartOracleTests, PodOverlandMarkerDosboxTests"
+ ],
+ "tpov_00ff:00cc": [
+  "W",
+  "PodOverlandMarker.Erase; pod_explore_oracle; PodExploreOracleTests"
+ ],
+ "tpov_00ff:00f6": [
+  "N",
+  "the unit's empty initialisation (read s186: returns at once)"
+ ],
+ "tpov_0108:0000": [
+  "W",
+  "PodListWindow node k (nested use in :1d45); pod_menu_widgets_oracle runs the list whole; PodMenuWidgetTests; the Client builds PodListWindow"
+ ],
+ "tpov_0108:0067": [
+  "W",
+  "PodListWindow length; run inside :1d45 by pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:00ab": [
+  "W",
+  "PodMenuState word table add (PodMenu); pod_fight_menu_oracle, pod_menu_helpers_oracle; PodFightMenuProgramTests, PodMenuHelpersTests"
+ ],
+ "tpov_0108:00cb": [
+  "W",
+  "PodMenuState word table reset; pod_menu_helpers_oracle; PodMenuHelpersTests, PodMenuWidgetTests"
+ ],
+ "tpov_0108:0135": [
+  "W",
+  "PodMenu entries / PodText ranges; pod_text_oracle; PodTextTests"
+ ],
+ "tpov_0108:025a": [
+  "W",
+  "PodText.MenuLine / PodMenu line; pod_text_oracle; PodTextTests"
+ ],
+ "tpov_0108:043c": [
+  "W",
+  "PodMenu Return (nested in :1009); pod_menu_widgets_oracle runs :1009 whole; PodMenuWidgetTests; the Client builds PodMenu"
+ ],
+ "tpov_0108:0d0f": [
+  "W",
+  "PodMenu left (nested in :1009); pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:0d42": [
+  "W",
+  "PodMenu right (nested in :1009); pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:0d75": [
+  "W",
+  "PodMenu other row (nested in :1009); pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:0e07": [
+  "W",
+  "PodMenu shown words (nested in :1009); pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:0f5d": [
+  "W",
+  "PodMenu answer (nested in :1009); pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1009": [
+  "W",
+  "PodMenu (Client PodExploreScreen menus); pod_menu_widgets_oracle, pod_fight_menu_oracle; PodMenuWidgetTests, PodFightMenuProgramTests"
+ ],
+ "tpov_0108:167d": [
+  "W",
+  "reuse (SAME): the text window clear, IPodPlayer.ClearText (CLEARTEXT, the menus)"
+ ],
+ "tpov_0108:1693": [
+  "W",
+  "PodListWindow (result unused) inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1726": [
+  "W",
+  "PodListWindow rows inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:189b": [
+  "W",
+  "PodListWindow first non-space inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:18e7": [
+  "W",
+  "PodListWindow last non-space inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:192d": [
+  "W",
+  "PodListWindow row lit inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:19cb": [
+  "W",
+  "PodListWindow row unlit inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1ac4": [
+  "W",
+  "PodListWindow past labels inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1be8": [
+  "W",
+  "PodListWindow page inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1c80": [
+  "W",
+  "PodListWindow row step inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1cfe": [
+  "W",
+  "PodListWindow pick inside :1d45; pod_menu_widgets_oracle; PodMenuWidgetTests"
+ ],
+ "tpov_0108:1d45": [
+  "W",
+  "PodListWindow (Client PodExploreScreen lists); pod_menu_widgets_oracle, pod_spell_menu_oracle; PodMenuWidgetTests, PodSpellMenuProgramTests"
+ ],
+ "tpov_0108:2254": [
+  "P",
+  "PodYesNo is the port (PodMenuWidgetTests); the hosts' questions use PodHostScreens.YesNo (lit, Escape asks again) only on the quit questions tpov_0075:05cf / :05f3 and the treasure-left question tpov_004f:12d3 (s186); the fight's tpov_005f:0fdc / :11d4 and attack-ally tpov_00a1:2a57 (No lit) run the Client's CombatPlayer.YesNo, the other callers (Yes lit) a plain Menu where Escape answers"
+ ],
+ "tpov_0108:22b0": [
+  "W",
+  "reuse (SAME): the list's 0x2E-byte nodes as PodListEntry lists built by the hosts"
+ ],
+ "tpov_0108:2363": [
+  "W",
+  "reuse (SAME): the list released (heap; the hosts drop their lists)"
+ ],
+ "tpov_0111:0000": [
+  "W",
+  "VgaPictures colour-cycle table entry; pod_colour_cycle_oracle; PodPictureTests"
+ ],
+ "tpov_0111:00a8": [
+  "W",
+  "PodPictureAnimation / PodEncounterDraw frame draw; pod_startup_oracle; PodStartOracleTests"
+ ],
+ "tpov_0111:01f1": [
+  "W",
+  "picture load: PIC block v by PodView / PodClientView, its state DS:AA16.. cleared (PodPictureAnimation); pod_startup_oracle; PodStartOracleTests (file loading is the resource layer)"
+ ],
+ "tpov_0111:096e": [
+  "P",
+  "pictures freed (heap: machine artifact) and DS:AAC3 := 0, DS:AAD5 := 0xFF not modelled [?] (PodHostScreens.Fight says not ported); no play change found"
+ ],
+ "tpov_0111:0a91": [
+  "W",
+  "VgaPictures sprite frame (encounter close-up); pod_colour_cycle_oracle; PodPictureTests, PodSpriteTests"
+ ],
+ "tpov_0111:0b1c": [
+  "P",
+  "only the call is modelled (PodViewRedraw: when the outdoor picture is due, PodStartOracleTests); the outdoor picture 0xF0..0xFE load and palette are not ported, the Client draws none [?] (PodGameHost.Picture)"
+ ],
+ "tpov_0111:0baf": [
+  "P",
+  "the outdoor picture's full-screen draw (frame, picture at 1,1) not ported; only the call order (PodViewRedraw, PodStartOracleTests)"
+ ],
+ "tpov_0111:0bd8": [
+  "W",
+  "VgaPictures colour rotation; pod_colour_cycle_oracle; PodPictureTests"
+ ],
+ "tpov_012a:0000": [
+  "W",
+  "PodView3D area map; pod_view3d_oracle runs it; PodView3dTests"
+ ],
+ "tpov_012a:0156": [
+  "W",
+  "the four fill colour bytes DS:A9EE..A9F1, set once from the start-up entry (read s186); PodView.FillColours"
+ ],
+ "tpov_012a:019d": [
+  "W",
+  "PodBackdrop (PodView3D); pod_backdrop_oracle; PodView3dTests"
+ ],
+ "tpov_012a:034b": [
+  "W",
+  "the piece drawer, run inside Draw3DView :0737 by pod_view3d_oracle (symbol puts recorded); PodView3dTests"
+ ],
+ "tpov_012a:0459": [
+  "W",
+  "AreaMap.InMap (signed 0..15 both), read s186; PodExplore"
+ ],
+ "tpov_012a:048a": [
+  "W",
+  "PodExplore.Passage; vm-control fixture; PodVmControlOracleTests"
+ ],
+ "tpov_012a:05b9": [
+  "W",
+  "PodExplore.Wall; pod_startup_oracle; PodStartOracleTests"
+ ],
+ "tpov_012a:06bc": [
+  "W",
+  "PodExplore.EventByte; pod_startup_oracle; PodStartOracleTests"
+ ],
+ "tpov_012a:0737": [
+  "W",
+  "PodView3D Draw3DView (Client PodExploreScreen); pod_view3d_oracle; PodView3dTests"
+ ],
+ "tpov_012a:0fdc": [
+  "W",
+  "PodViewArt.LoadWallSet slot 0 (WALLDEF1, 8X8D1, BACK1) from DS:A9F8 when the view draws; the resource layer"
+ ],
+ "tpov_013e:0182": [
+  "W",
+  "PodCombatIcons.Loads (PodFightSetUp, PodCombatDrawer); pod_combat_icon_oracle, pod_fight_setup_oracle; PodCombatIconTests, PodFightSetUpTests"
+ ],
+ "tpov_013e:04b3": [
+  "W",
+  "PodCombatIcons icon draw (PodCombatDrawer); pod_combat_icon_oracle; PodCombatIconTests"
+ ],
+ "tpov_017e:004b": [
+  "W",
+  "the 8X8D block load into symbol blocks (PodViewArt, start-up), the resource layer; pod_startup_routine_oracle logs its calls; PodStartUpTests"
+ ],
+ "tpov_017e:0157": [
+  "W",
+  "the symbol put as PodView / PodFrame draw a symbol of block k (see-through 13); the oracles record its arguments (PodView3dTests, PodFrameTests)"
+ ],
+ "tpov_017e:0246": [
+  "W",
+  "PodFrame run step inside :02e6 (read s186); pod_frame_oracle runs :02e6; PodFrameTests"
+ ],
+ "tpov_017e:02e6": [
+  "W",
+  "PodFrame run drawer; pod_frame_oracle; PodFrameTests"
+ ]
+}

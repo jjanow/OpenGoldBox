@@ -130,6 +130,8 @@ public sealed partial class PodExploreScreen : IScreen
                 int x = 0;
                 for (int i = 0; i < _words.Length; i++)
                 {
+                    if (!Offered(i))
+                        continue;
                     if (col >= x && col < x + _words[i].Length)
                     {
                         _lit = i;
@@ -264,12 +266,24 @@ public sealed partial class PodExploreScreen : IScreen
                 _player.Refused(what);
         });
 
+    /// <summary>
+    /// The command line's word <paramref name="i"/> (DS:2F3A's entries 1–6: Area, Cast, View, Encamp, Search, Look) is
+    /// offered: in 3D all six; on the overland (mode 3 with $0024 ≠ 0) PoD <c>tpov_0068:0214</c> clears the entries and
+    /// adds only 0 (Move, the arrows here by s156) and 4 (Encamp), and calls no member keys (read s186; DOSBox-X shows
+    /// "MOVE ENCAMP").
+    /// </summary>
+    private bool Offered(int i) => _game.Loop.InView3D || i == 3;
+
     private void CommandLine(ActionInput input)
     {
+        if (!Offered(_lit))
+            _lit = 3;
         if (input.NewInput is (InputDevice.Keyboard, "OemComma" or "OemPeriod"))
         {
-            int n = _words.Length;
-            _lit = input.NewInput is (InputDevice.Keyboard, "OemComma") ? (_lit + n - 1) % n : (_lit + 1) % n;
+            int n = _words.Length, step = input.NewInput is (InputDevice.Keyboard, "OemComma") ? n - 1 : 1;
+            for (int k = 0; k < n; k++)
+                if (Offered(_lit = (_lit + step) % n))
+                    break;
             return;
         }
         if (input.Pressed(GameAction.SaveAnywhere))
@@ -287,6 +301,8 @@ public sealed partial class PodExploreScreen : IScreen
             : input.Pressed(GameAction.Look) ? 5
             : null;
         bool overland = !_game.Loop.InView3D;
+        if (word is { } offeredWord && !Offered(offeredWord))
+            word = null; // the overland's menu has Move and Encamp only (tpov_0068:0214, mode 3 with $0024: entries 0 and 4)
         if (word is { } w)
         {
             _lit = w;
@@ -302,7 +318,7 @@ public sealed partial class PodExploreScreen : IScreen
             return;
         }
         // The words go first: the pad's shoulders are Look / Encamp here, its triggers pick the member (as ExploreScreen).
-        if (input.Pressed(GameAction.PreviousMember) || input.Pressed(GameAction.NextMember))
+        if (!overland && (input.Pressed(GameAction.PreviousMember) || input.Pressed(GameAction.NextMember)))
         {
             // Home / End: the member pick (PoD tpov_00aa:2f7b from the command loop; PoR's rule until read [?]).
             if (M.Party is { } party)
@@ -329,6 +345,13 @@ public sealed partial class PodExploreScreen : IScreen
     {
         switch (pending)
         {
+            case DelayRequest { ReportInput: true }:
+                // a key check (the rest's root:6977): true for a key, a click or the pad's Confirm / Cancel
+                if (input.NewInput is not null || input.Clicks.Count > 0 || input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.Cancel))
+                    _runner.Answer(true);
+                else if (_clock.Elapsed >= _delayEnd)
+                    _runner.Answer(false);
+                break;
             case DelayRequest:
                 if (_clock.Elapsed >= _delayEnd || input.SkipsPause)
                     _runner.Answer(null);
@@ -396,7 +419,8 @@ public sealed partial class PodExploreScreen : IScreen
         if (DrawPage(frame)) // the View page, Modify (PodExploreScreen.Keys.cs)
         {
             // the Items page's list (tpov_00aa:1067) comes while the page is up: drawn in its window, else nothing showed
-            // and no input could see it (s185 lane H); the window over the page is not read yet [?]
+            // and no input could see it (s185 lane H); the page is then the Items page's heading and the window the
+            // program's (1, 5)..(38, 22) (tpov_00aa:1320, s186)
             if (!DrawList(frame))
                 DrawBottom(frame);
             return;
@@ -405,8 +429,23 @@ public sealed partial class PodExploreScreen : IScreen
             return;
         if (_player.ScriptPicture && !M.PodView.PictureShown)
             _player.ViewPicture(null); // DS:C584 cleared (the script init, EXIT, COMBAT, the area loop): the picture is gone
-        if (_player.Picture is { } picture && PodClientWiring.View is { } pv)
+        if (_player.Outdoor is not null && !M.PodView.PictureShown)
+            _player.OutdoorPicture(null); // the same for an outdoor picture
+        if (M.GameMode == 0)
+        {
+            // The start menu tpov_0075:011f (game mode 0) and its commands' questions: the screen root:14f4(1) cleared and
+            // framed, the party list tpov_00ec:07c0 with a current character; no view and no position line (s186 lane R2:
+            // the explore layout was drawn, the view as the debug map's green box)
+            PodClientWiring.View?.DrawOuterFrame(frame);
+            if (M.Party?.Current is not null)
+                DrawParty(frame);
+        }
+        else if (_player.Picture is { } picture && PodClientWiring.View is { } pv)
             pv.DrawPicture(frame, picture, _game); // a picture in the view window (the loot menu's treasure)
+        else if (M.GameMode == 2 && PodClientWiring.View is { } cv)
+            cv.DrawPicture(frame, CampPicture, _game); // the camp's redraw tpov_00ec:2ed1 (mode 2): root:153b, PIC 0x80
+        else if (OutdoorPicture() is { } outdoor && PodClientWiring.View is { } ov)
+            ov.DrawOutdoor(frame, outdoor, _game, OnOverland);
         else if (ViewDrawer is { } view && _game.Loop.InView3D)
         {
             PodClientWiring.View?.PictureDown();
@@ -416,10 +455,13 @@ public sealed partial class PodExploreScreen : IScreen
             DrawMap(frame);
         else
             DrawOverland(frame);
-        DrawParty(frame);
+        if (M.GameMode != 0 && !(OnOverland || M.PodView.OutdoorPictureUp)) // tpov_00ec:07c0's skip
+            DrawParty(frame);
         // The position line PoD tpov_00ec:301c (the redraw :2ed1 draws it in modes 4, 10 and 1, not in the step after a
         // fight, mode 6; none in mode 3)
-        if ((_player.Picture is null || _player.ScriptPicture)
+        // (none over an outdoor picture: tpov_0111:0baf's root:1557 cleared rows 1..22; PICTURE does not draw it [?] read
+        // from PICTURE's path only)
+        if (M.GameMode != 0 && (_player.Picture is null || _player.ScriptPicture) && _player.Outdoor is null
             && PodPositionLine.Text(M.PodGlobals, M.Position.X, M.Position.Y, M.Position.Facing, M.GameMode) is { } line)
             DrawSteps(frame, [new(PodPositionLine.Column, PodPositionLine.Row, 0, null, PodPositionLine.Right, PodPositionLine.Row),
                 new(PodPositionLine.Column, PodPositionLine.Row, PodPositionLine.Colour, line)]);
@@ -444,6 +486,12 @@ public sealed partial class PodExploreScreen : IScreen
 
     private void DrawBottom(IndexedFrame frame)
     {
+        if (_player.BottomLineShown is { } bottom)
+        {
+            // root:54b0: row 24 blanked, the line at column 0 (PodClientPlayer.BottomLine)
+            DrawSteps(frame, [new(0, MenuRow, 0, null, 0x27, MenuRow), new(0, MenuRow, bottom.Ink, Cut(bottom.Text, 40))]);
+            return;
+        }
         if (DrawMenu(frame) || DrawKeyMenu(frame))
             return;
         switch (_runner.Pending)
@@ -464,14 +512,19 @@ public sealed partial class PodExploreScreen : IScreen
             case TextRequest t:
                 Chrome.Text(frame, _font, 0, MenuRow, Cut(t.Prompt + _typed + "_", 40), Chrome.White);
                 return;
+            case PodAmountRequest { Input: var a }:
+                // tpov_00b5:019b: the prompt at (0, 24) in the caller's colour, the digits after it in 15
+                Chrome.Text(frame, _font, 0, MenuRow, Cut(a.Prompt, 40), a.Colour);
+                Chrome.Text(frame, _font, a.Prompt.Length, MenuRow, Cut(a.Digits, 40 - a.Prompt.Length), Chrome.White);
+                return;
             case null when Idle && _game.Loop.ReadsKeys:
             {
                 int x = 0;
-                bool overland = !_game.Loop.InView3D;
                 for (int i = 0; i < _words.Length && x < 40; i++)
                 {
-                    bool dim = overland && i != 1 && i != 2 && i != 3;
-                    byte colour = dim ? Chrome.Grey : i == _lit ? Chrome.White : Chrome.Green;
+                    if (!Offered(i))
+                        continue;
+                    byte colour = i == _lit ? Chrome.White : Chrome.Green;
                     Chrome.Text(frame, _font, x, MenuRow, Cut(_words[i], 40 - x), colour);
                     x += _words[i].Length + 1;
                 }
@@ -510,7 +563,32 @@ public sealed partial class PodExploreScreen : IScreen
         }
     }
 
-    /// <summary>The placeholder overland: the 38 × 15 grid with the party's square ($0025 / $0026).</summary>
+    /// <summary>The camp's picture: PIC block 0x80 (PoD <c>tpov_00ec:2f40</c>, the redraw <c>:2ed1</c> in game mode 2).</summary>
+    private const int CampPicture = 0x80;
+
+    /// <summary>The overland proper: game mode 3 with global byte 0x23 ($0024) = 1 (the party list is skipped there and
+    /// the marker drawn on the map).</summary>
+    private bool OnOverland => M.GameMode == 3 && M.PodGlobals[PodExplore.OverlandCommandsByte] == 1;
+
+    /// <summary>
+    /// The outdoor picture on the screen: ECL PICTURE's (0xF0..0xFE) while it is up, else on the overland the redraw
+    /// <c>tpov_010e:0000</c>'s DS:7D08[$003A] (<see cref="PodViewRedraw.OutdoorPictures"/>; a $003A past the table is the
+    /// program data after it [?]: nothing drawn). <c>tpov_00ec:2ed1</c> runs that redraw in mode 3 only when DS:AAD5 ≠ 9
+    /// and +0x23 = 1 (DS:AAD5, the loaded picture, is not kept by the Client [?]); modes 1, 6 and 10 draw their own
+    /// pictures, mode 4 the 3D view.
+    /// </summary>
+    private int? OutdoorPicture()
+    {
+        if (_player.Outdoor is { } v)
+            return v;
+        if (!OnOverland)
+            return null;
+        int k = M.PodGlobals[PodViewRedraw.OutdoorPictureByte];
+        return k < PodViewRedraw.OutdoorPictures.Length ? PodViewRedraw.OutdoorPictures[k] : null;
+    }
+
+    /// <summary>The placeholder outside the 3D view and the overland (modes 1 and 10 without a picture, mode 3 off the
+    /// overland): the 38 × 15 grid with the party's overland square ($0025 / $0026).</summary>
     private void DrawOverland(IndexedFrame f)
     {
         const int W = 4;

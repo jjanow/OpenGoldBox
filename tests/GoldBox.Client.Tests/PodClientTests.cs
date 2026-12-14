@@ -30,8 +30,11 @@ public class PodClientTests
     }
 
     [Fact]
-    public void Without_the_developer_switch_no_pod_run_opens()
+    public void No_pod_run_opens_without_a_module_or_a_pod_folder()
     {
+        // Playable since s185: no developer switch; no module and no game folder is no PoD run, and a module folder that
+        // is not there is no PoD run either (PodClient.Open's catch, 540741d1: Program's own module error path reports it).
+        Assert.Null(PodClient.Open(ClientOptions.Parse([]), null, Path.GetTempPath()));
         Assert.Null(PodClient.Open(ClientOptions.Parse(["--module", "nowhere"]), null, Path.GetTempPath()));
     }
 
@@ -77,7 +80,7 @@ public class PodClientTests
         Assert.Equal(6, game.Memory.Party!.Members.Count);
         // The area loop's entry on the logic thread: Rolf's welcome asks Yes / No (trace start_intro).
         runner.Start(() => game.Begin());
-        var c = Assert.IsType<ChoiceRequest>(runner.Pending);
+        var c = Assert.IsType<PodKeyMenuRequest>(runner.Pending); // YESNO: tpov_0108:2254's key menu (s186)
         Assert.Equal(2, c.Items.Count);
         runner.Dispose();
     }

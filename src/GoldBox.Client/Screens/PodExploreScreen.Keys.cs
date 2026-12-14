@@ -30,6 +30,12 @@ public sealed partial class PodExploreScreen
     private bool _listExit;
     private PodListWindowSpec? _listWindow;
 
+    /// <summary>The last request asked (other than a pause) was a vertical list: a bottom line keeps its window up.</summary>
+    private bool _listLast;
+
+    /// <summary>The list window as its last answer left it (the lit row), drawn under a bottom line.</summary>
+    private PodListWindow? _listAnswered;
+
     /// <summary>The window the lists use (columns, rows).</summary>
     private const int ListLeft = 1, ListRight = 38;
 
@@ -79,7 +85,11 @@ public sealed partial class PodExploreScreen
                 _runner.Answer(((int)(menu.Answer ?? 0xFF), _menuState.Extended));
                 return true;
             }
-            case PodRawKeyRequest:
+            case PodAmountRequest amount when _amountKeys.Count > 0 || input.LastDevice == InputDevice.Gamepad && PadAmount(amount.Input, input):
+                // the pad's amount (the Client's own mapping, s186): its keys typed one per request
+                _runner.Answer(_amountKeys.Dequeue());
+                return true;
+            case PodRawKeyRequest or PodAmountRequest:
             {
                 (byte, byte)? key = null;
                 if (input.Pressed(GameAction.MenuUp)) key = (0, 0x48);
@@ -107,21 +117,67 @@ public sealed partial class PodExploreScreen
         return false;
     }
 
+    private readonly Queue<(byte, byte)> _amountKeys = new();
+
+    /// <summary>
+    /// The amount question (<see cref="PodAmountInput"/>, PoD <c>tpov_00b5:019b</c>) takes digits, Backspace, Return and
+    /// Escape only; a pad has no digits, so the Client maps its directions onto those keys (our input mapping, not the
+    /// program's): Up / Down the amount one more / less (the digits typed again), Right one more digit 0 (×10), Left
+    /// Backspace. Return / Escape stay Confirm / Cancel. True when a direction queued keys.
+    /// </summary>
+    private bool PadAmount(PodAmountInput q, ActionInput input)
+    {
+        string? next = null;
+        if (input.Pressed(GameAction.MenuUp))
+            next = (PodAmountInput.Val(q.Digits) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        else if (input.Pressed(GameAction.MenuDown))
+            next = PodAmountInput.Val(q.Digits) is > 1 and var v ? (v - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        else if (input.Pressed(GameAction.MenuRight))
+            next = q.Digits.Length > 0 ? q.Digits + "0" : null;
+        else if (input.Pressed(GameAction.MenuLeft))
+        {
+            if (q.Digits.Length > 0)
+                _amountKeys.Enqueue((0x08, 0));
+            return _amountKeys.Count > 0;
+        }
+        if (next is null)
+            return false;
+        for (int k = 0; k < q.Digits.Length; k++)
+            _amountKeys.Enqueue((0x08, 0));
+        foreach (char ch in next)
+            _amountKeys.Enqueue(((byte)ch, 0));
+        return _amountKeys.Count > 0;
+    }
+
     private PodListWindow ListFor(ChoiceRequest c)
     {
         if (_list is null || !ReferenceEquals(_listFor, c))
         {
+            // the same request again (a key that answered nothing, Escape on a list with no Exit): its window and words
+            // stay (s186 lane R2: the start menu fell back to the text window and "Select" after an Escape)
+            bool again = ReferenceEquals(_listFor, c);
             _listFor = c;
             int n = c.Items.Count;
             _listExit = n > 1 && c.Items[n - 1].Trim().Equals("Exit", StringComparison.OrdinalIgnoreCase);
             var rows = c.Items.Take(_listExit ? n - 1 : n).Select(i => new PodListEntry(i)).ToList();
-            _menuState.ShowFirst(0);
+            var w = _listWindow = again ? _listWindow : _player.TakeListWindow();
+            byte last = 0;
+            if (w?.Shown is { } shown)
+            {
+                // the caller's word table (tpov_0108:00ab, e.g. the Items page tpov_00aa:1067's entries), last word given
+                Array.Fill(_menuState.Table, (byte)0xFF);
+                byte count = 0;
+                foreach (int word in shown)
+                    _menuState.Show(ref count, (byte)word);
+                last = w.Last;
+            }
+            else
+                _menuState.ShowFirst(0);
             if (_player.TakeMenuLit() is { } lit)
                 _menuState.Lit = lit;
-            var w = _listWindow = _player.TakeListWindow();
             _list = w is { } s
                 ? new PodListWindow(_menuState, c.Prompt ?? "", s.Word, s.Left, s.Top, s.Right, s.Bottom,
-                    rows, _listExit, 0, Math.Clamp(c.Selected, 0, rows.Count - 1), true)
+                    rows, _listExit, last, Math.Clamp(c.Selected, 0, rows.Count - 1), true)
                 : new PodListWindow(_menuState, c.Prompt ?? "", "Select", ListLeft, TextRow, ListRight, PromptRow - 1,
                     rows, _listExit, 0, Math.Clamp(c.Selected, 0, rows.Count - 1), true);
         }
@@ -164,8 +220,8 @@ public sealed partial class PodExploreScreen
         for (int i = 0; i <= bottom - top && l.Index != target && l.Answer is null; i++)
             l.Key(0, 0x50);
         _selected = l.Index;
-        if (l.Index != target)
-            return null;
+        if (l.Index != target || _listWindow?.Shown is not null)
+            return null; // with the caller's words (the Items page) the row is only lit: a word answers for it
         _menuState.Lit = 1; // Select: Return takes the row (a word lit before, Next / Prev / Exit, would answer instead)
         return GameAction.Confirm;
     }
@@ -186,7 +242,15 @@ public sealed partial class PodExploreScreen
         _selected = l.Index;
         if (l.Answer is null)
             return;
+        _listAnswered = l;
         _list = null;
+        if (_listWindow?.Shown is not null)
+        {
+            // PodClientPlayer.ListKeys: the word's key (0x1B for Escape and Exit) and the row (-1: none)
+            _player.MenuAnswered(_menuState.Lit);
+            _runner.Answer(((int)l.Answer.Value, l.Result ?? -1));
+            return;
+        }
         if (l.Result is int r && r < c.Items.Count)
             _runner.Answer(r);
         else if (_listExit)
@@ -223,6 +287,8 @@ public sealed partial class PodExploreScreen
             return false;
         frame.Clear(0);
         PodClientWiring.View?.DrawOuterFrame(frame);
+        if (M.GameMode == 0 && M.Party?.Current is not null)
+            DrawParty(frame); // the start menu tpov_0075:011f: with a current character, the list tpov_00ec:07c0 after root:14f4(1)
         var screen = new PodScreen();
         screen.Apply(list.Draws);
         DrawCells(frame, screen, 0, MenuRow);
@@ -232,16 +298,36 @@ public sealed partial class PodExploreScreen
     /// <summary>The list window and its menu line; true when a vertical list is shown.</summary>
     private bool DrawList(IndexedFrame frame)
     {
-        if (_runner.Pending is not ChoiceRequest { Vertical: true } c || c.Items.Count == 0)
-            return false;
+        ChoiceRequest c;
+        bool under = false;
+        if (_runner.Pending is ChoiceRequest { Vertical: true } asked && asked.Items.Count > 0)
+        {
+            c = asked;
+            _listLast = true;
+        }
+        else
+        {
+            if (_runner.Pending is not (null or DelayRequest))
+                _listLast = false;
+            // PoD tpov_00ec:1aac / root:54b0 over a list (the Items page's "Must be readied", Ready's refusals, the
+            // training hall's): the program draws the line on row 24 and leaves the list's window up under it (s186
+            // lane U: the Client blanked the list for the line's delay)
+            if (!_listLast || _player.BottomLineShown is null || _listFor is not ChoiceRequest last || _listWindow is null
+                || _listAnswered is null)
+                return false;
+            c = last;
+            under = true;
+        }
         var screen = new PodScreen();
-        screen.Apply(ListFor(c).Draws);
+        screen.Apply((under ? _listAnswered! : ListFor(c)).Draws); // under the line: the list as it was answered
         if (_listWindow is { } w)
         {
             // the caller's window (tpov_0108:1726 clears it) and the menu rows
             frame.FillRect(8 * w.Left, 8 * w.Top, 8 * (w.Right - w.Left + 1), 8 * (w.Bottom - w.Top + 1), 0);
             frame.FillRect(0, 8 * MenuRow, 320, 8, 0); // the menu row (row 23 is the frame's)
-            DrawCells(frame, screen, w.Top, MenuRow);
+            DrawCells(frame, screen, w.Top, under ? MenuRow - 1 : MenuRow);
+            if (under && _player.BottomLineShown is { } bottom)
+                DrawSteps(frame, [new(0, MenuRow, 0, null, 0x27, MenuRow), new(0, MenuRow, bottom.Ink, Cut(bottom.Text, 40))]);
             return true;
         }
         frame.FillRect(0, 8 * TextRow, 320, 8 * (MenuRow - TextRow + 1), 0);

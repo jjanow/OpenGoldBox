@@ -35,7 +35,9 @@ public sealed partial class Fight
     /// <c>tpov_00e3:15ab</c> (<see cref="CotabDropEffects"/>).</summary>
     public static void DropEffects(Fight f, EclCharacter c)
     {
-        if (f.Sotsb)
+        if (f.Pod)
+            PodDropEffects(c, f.Effects); // PoD tpov_00e2:15a0, run by PoD's out-of-play tpov_00e2:149c (s186 lane S3)
+        else if (f.Sotsb)
             SotsbDropEffects(c, f.Effects); // tpov_0145:13e9
         else if (f.Program == FightProgram.Cotab)
             CotabDropEffects(c, f.Effects);

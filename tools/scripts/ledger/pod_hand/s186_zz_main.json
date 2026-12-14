@@ -1,0 +1,6 @@
+{
+  "tpov_007c:068b": ["W", "body matches the program (PodEffectHandlerTests); PodHost.ReadyItem now runs PodReady.ReadyInFight (tpov_00aa:1845) on the current character in a fight (s186 lane B)"],
+  "tpov_007c:1c42": ["W", "body matches the program (PodEffectHandlerTests); DS:A6E8 now filled by the area search EffectHandlers.Pod (map.TargetAt(2), lane B s186) with Combatant set, so the turned creature gets its target"],
+  "tpov_007c:297a": ["W", "as tpov_007c:1c42: DS:A6E8 and Combatant set by the area search on PoD's live path (lane B s186)"],
+  "tpov_00aa:30f3": ["W", "PodHostScreens.Magic MagicUi.List: the rows tpov_00bb:09de (PodSpellLists / PodScrollLists) and the menu tpov_00bb:0123 (PodSpellMenu); used by camp Magic, PodCast and the fight View's Spells (lane K s186)"]
+}

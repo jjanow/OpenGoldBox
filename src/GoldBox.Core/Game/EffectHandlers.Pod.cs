@@ -72,6 +72,41 @@ public sealed partial class EffectHandlers
         return true;
     }
 
+    /// <summary>
+    /// The level drain's calls out on PoD's path (s186 lane S5): the hit points PoD <c>tpov_00aa:36ba</c>(raise, count,
+    /// mask, creature) (<see cref="PodEffectSeams.LevelLost"/>: the lowering <see cref="PodTraining.HitPointsLower"/>
+    /// with the most hit points <c>tpov_00aa:3975</c> (<see cref="PodModify.MaxHp"/>), the raise
+    /// <see cref="PodTraining.HitPoints"/>; this engine's rolls), and the tables the drain reads: the experience longs
+    /// DS:71AE and the class bits DS:6DB9 (<see cref="PodTraining.ClassBits"/>). Seams and tables already set are kept.
+    /// </summary>
+    public void PodWireLevelDrain(byte[] ds, PodTraining training)
+    {
+        PodSeams.LevelLost ??= (c, mask, count, raise) =>
+        {
+            Func<int, int> roll = n => _random((ushort)n);
+            if (raise != 0)
+                training.HitPoints(c, count, mask, roll);
+            else
+                training.HitPointsLower(c, count, mask, roll, r => new PodModify(c, ds, NoModifyCalls.Instance).MaxHp(r));
+        };
+        if (podEngine is { } e)
+        {
+            e.XpTable ??= ds.AsSpan(PodTraining.Experience, 0xC00).ToArray();
+            e.ClassTable ??= ds.AsSpan(PodTraining.ClassBits, 8).ToArray();
+        }
+    }
+
+    /// <summary><see cref="PodModify"/>'s calls for <see cref="PodModify.MaxHp"/> alone: nothing drawn.</summary>
+    private sealed class NoModifyCalls : IPodModifyCalls
+    {
+        public static readonly NoModifyCalls Instance = new();
+        public void Page() { }
+        public void Draw(int field, bool lit) { }
+        public void Recalc(EclCharacter c) { }
+        public void PagePart() { }
+        public void Kept(EclCharacter c) { }
+    }
+
     /// <summary>Sets <see cref="PodEngine"/> to a PoD handler unit whose calls out run on this engine
     /// (<see cref="PodHost"/>); returns it for the host's other inputs (CombatOf, ItemsOf, tables).</summary>
     public PodEffects UsePodEngine()
@@ -93,23 +128,8 @@ public sealed partial class EffectHandlers
             return;
         }
         var f = _fight;
-        p.SaveRoll = Cells.SaveRoll;
-        p.PendingEffect = Cells.PendingEffect;
-        p.Spell = Cells.Spell;
-        p.Lock = Cells.Lock;
-        p.MultiTarget = Cells.MultiTarget;
-        p.SaveType = Cells.SaveType;
-        p.Other = Cells.Other;
+        PodIn(p, f);
         p.Current = CurrentCharacter?.Invoke();
-        if (f is not null)
-        {
-            p.ElementMask = f.DamageFlags;
-            p.Damage = (short)PodDamage(f); // DS:A7D8, the word (EffectHandlers.PodWord.cs)
-            p.TargetBlocked = f.TargetBlocked;
-            p.AttackRoll = (byte)f.AttackRoll;
-            p.Morale = f.Morale;
-        }
-        p.Cell9CFE = SotsbCell7D44;
         _podDepth++;
         try
         {
@@ -120,6 +140,36 @@ public sealed partial class EffectHandlers
             if (--_podDepth == 0 && _podCombatView)
                 PodCombatFlush();
         }
+        PodOut(p, f);
+    }
+
+    /// <summary>The engine's cells (Core's <see cref="Cells"/> and the fight state) into the handler unit's
+    /// DS:A7D0..A7E9 and its other inputs (<see cref="PodFeed"/>).</summary>
+    private void PodIn(PodEffects p, FightState? f)
+    {
+        p.SaveRoll = Cells.SaveRoll;
+        p.PendingEffect = Cells.PendingEffect;
+        p.Spell = Cells.Spell;
+        p.Lock = Cells.Lock;
+        p.MultiTarget = Cells.MultiTarget;
+        p.SaveType = Cells.SaveType;
+        p.Other = Cells.Other;
+        if (f is not null)
+        {
+            p.ElementMask = f.DamageFlags;
+            p.Damage = (short)PodDamage(f); // DS:A7D8, the word (EffectHandlers.PodWord.cs)
+            p.TargetBlocked = f.TargetBlocked;
+            p.AttackRoll = (byte)f.AttackRoll;
+            p.Morale = f.Morale;
+        }
+        p.Cell9CFE = SotsbCell7D44;
+        PodFeed(p, f);
+    }
+
+    /// <summary>The handler unit's cells back into the engine's (after a handler, and before a call out of the unit
+    /// that may run handlers again: the program's cells are one set, s186 lane S3).</summary>
+    private void PodOut(PodEffects p, FightState? f)
+    {
         SotsbCell7D44 = p.Cell9CFE; // PoD DS:9CFE, an age changed (handler 0x27, PoD tpov_007c:0eb6): the fight end's ageing
         Cells.SaveRoll = p.SaveRoll;
         Cells.PendingEffect = p.PendingEffect;
@@ -130,6 +180,7 @@ public sealed partial class EffectHandlers
         Cells.Other = p.Other;
         if (f is not null)
         {
+            f.DamageDice = p.Cell(0xA7D6); // DS:A7D6, the dice count (tpov_00e2:13bf)
             // DS:A7D8 is a word; Core's damage cell a byte (as in tpov_00e2:1d19's port)
             f.DamageFlags = p.ElementMask;
             SetPodDamage(f, p.Damage);
@@ -140,6 +191,103 @@ public sealed partial class EffectHandlers
         foreach (var d in p.Diagnostics)
             Diagnostics.Add(d);
         p.Diagnostics.Clear();
+    }
+
+    /// <summary>A call out of the handler unit that may run handlers (a saving throw's class 0x0C, damage's classes 6
+    /// and 0x14, an effect added or removed, a handler call): the unit's cells go to the engine first and come back
+    /// after, as the program's one set of DS cells would.</summary>
+    private T PodNested<T>(Func<T> call)
+    {
+        if (podEngine is not { } p)
+            return call();
+        PodOut(p, _fight);
+        try
+        {
+            return call();
+        }
+        finally
+        {
+            PodIn(p, _fight);
+        }
+    }
+
+    private void PodNested(Action call) => PodNested(() => { call(); return 0; });
+
+    /// <summary>
+    /// The handler unit's inputs from the game that PoD's program has in its data segment (s186 lane S3): DS:A7D6 the
+    /// dice count (<c>tpov_00e2:13bf</c>, <see cref="FightState.DamageDice"/>), DS:A7E9 the natural 17+ hit
+    /// (<see cref="Fight.PodHighRoll"/>, read by <c>tpov_007c:2e7e</c>), the readied weapon (record +0x1AB,
+    /// <see cref="PodCombatRows.Readied"/>), DS:AE8D the round counter (<see cref="FightState.RoundCounter"/>, handler
+    /// 0x59 <c>tpov_007c:2003</c>), the item type table DS:94DD + 16·type (byte 7 of the base item table), the
+    /// experience table DS:71AE and the class bits DS:6DB9 (the level drain <c>tpov_007c:24f9</c>) from the
+    /// recalculations' data segment. A table the host set itself is kept.
+    /// </summary>
+    private void PodFeed(PodEffects p, FightState? f)
+    {
+        if (f is not null)
+        {
+            p.SetCell(0xA7D6, f.DamageDice);
+            p.CellAE8D = f.RoundCounter; // DS:AE8D, the fight's round counter (Fight.Pod, tpov_00bb:6874's first-round test)
+            p.CellAED7 = f.AttacksMade[1]; // DS:AED7, the phase-1 attacks made (cleared and counted by tpov_00a1:1403)
+        }
+        PodFeedSave(p);
+        p.SetCell(0xA7E9, _attached is { PodHighRoll: true } ? 1 : 0);
+        var items = PodItems();
+        if (items is not null)
+        {
+            if (!p.HasWeaponOf)
+                p.WeaponOf = c => PodItems() is { } t ? PodCombatRows.Readied(c, t)[FightRules.SlotWeapon] : null;
+            p.ItemTable ??= items.Raw[7..].ToArray();
+        }
+        if (podRecalcs is { } r)
+        {
+            p.XpTable ??= r.Bytes(PodTraining.Experience, 0xC00);
+            p.ClassTable ??= r.Bytes(PodTraining.ClassBits, 8);
+        }
+    }
+
+    /// <summary>
+    /// DS:A7E7, the last saving throw made (written only by <c>tpov_00e2:12c9</c>; Curse's DS:6FC2,
+    /// <see cref="EffectCells.SaveSucceeded"/>), read by handler 0x32 <c>tpov_007c:1237</c>. Handler 0x36
+    /// <c>tpov_007c:126e</c> reads DS:94D5 in the same place, the start menu's "game saved" flag: an original bug (Curse's
+    /// pair reads the save for both), fixed: it gets the save too (docs/re/original-bugs.md).
+    /// </summary>
+    private void PodFeedSave(PodEffects p)
+    {
+        p.SetCell(0xA7E7, Cells.SaveSucceeded);
+        p.Cell94D5 = Cells.SaveSucceeded;
+    }
+
+    /// <summary>PoD <c>tpov_00e2:13bf</c>'s DS:A7D6 = count, in the handler unit's cells.</summary>
+    private void PodSetDiceCount(byte count)
+    {
+        podEngine?.SetCell(0xA7D6, count);
+        if (_fight is { } f)
+            f.DamageDice = count;
+    }
+
+    /// <summary>The base item table the handler unit reads: the attached fight's, else the recalculations' DS:94D6.</summary>
+    private BaseItemTable? PodItems() =>
+        _attached?.Items ?? Items ?? (podRecalcs is { } r ? new BaseItemTable(r.Bytes(PodRecalc.ItemTable, PodRecalc.ItemTableSize)) : null);
+
+    /// <summary>The message of PoD <c>tpov_00e2:0000</c> by the status it sets (the program passes the handler's own
+    /// text; the catalogue keys of tpov_007c's texts are not mapped <c>[?]</c>, G8: display only).</summary>
+    private static EffectEvent PodStatusEvent(byte status) => status switch
+    {
+        6 => EffectEvent.FallsDead,
+        7 => EffectEvent.Stoned,
+        8 => EffectEvent.DeadForever,
+        _ => EffectEvent.Collapses,
+    };
+
+    /// <summary>A no-op page for PoD's hit-point maximum <c>tpov_00aa:3975</c> (<see cref="PodModify.MaxHp"/>).</summary>
+    private sealed class PodNoModifyCalls : IPodModifyCalls
+    {
+        public void Page() { }
+        public void Draw(int field, bool lit) { }
+        public void Recalc(EclCharacter c) { }
+        public void PagePart() { }
+        public void Kept(EclCharacter c) { }
     }
 
     // The combat record view (PodEffects.CombatOf): PoD's handlers read and write a creature's 0x16-byte combat record
@@ -192,26 +340,34 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// The calls out of tpov_007c on this engine: dice, effect lookup / add / removal, saving throws, non-weapon
     /// damage and handler calls are the engine's; the display calls (messages, panels, icons, rays, delays) do nothing
-    /// here (the Client's); the rest (DS:AB3E's pick, the item list, the level-drain bookkeeping) are reported in
-    /// <see cref="Diagnostics"/> until their hosts exist.
+    /// here (the Client's); in a fight the map squares and size bytes, DS:AB3E's pick (PoD <c>tpov_00a1:1f46</c>), the
+    /// ready <c>tpov_00aa:1845</c> and the forget <c>tpov_00ec:186d</c> are the fight's; the rest come from
+    /// <see cref="PodSeams"/> or are reported in <see cref="Diagnostics"/>.
     /// </summary>
     private sealed class PodHost(EffectHandlers fx) : IPodEffectCalls
     {
         private void Missing(string what) => fx.Diagnostics.Add($"PoD handler call {what}: no host yet");
 
         public byte Dice(byte count, byte sides) => FightRules.Dice(fx._random, count, sides);
-        public byte Dice2(byte count, byte sides) => FightRules.Dice(fx._random, count, sides);
-        public bool Save(EclCharacter c, byte type, byte modifier) => fx.SavingThrow(c, type, (sbyte)modifier);
-        public void RemoveEffect(EclCharacter c, byte id, byte[]? node) => fx.RemoveEffect(c, id, node);
+        public byte Dice2(byte count, byte sides)
+        {
+            fx.PodSetDiceCount(count); // PoD tpov_00e2:13bf: DS:A7D6 = count, then :1374
+            return FightRules.Dice(fx._random, count, sides);
+        }
+        // DS:A7E7, written by tpov_00e2:12c9, comes back with the cells (PodFeedSave)
+        public bool Save(EclCharacter c, byte type, byte modifier) =>
+            fx.PodNested(() => fx.SavingThrow(c, type, (sbyte)modifier));
+        public void RemoveEffect(EclCharacter c, byte id, byte[]? node) => fx.PodNested(() => fx.RemoveEffect(c, id, node));
         public void AddEffect(EclCharacter c, byte id, ushort duration, byte param, byte removal) =>
-            EffectHandlers.AddEffect(c, id, duration, param, removal != 0);
+            fx.PodNested(() => EffectHandlers.AddEffect(c, id, duration, param, removal != 0));
         // PoD tpov_00e2:2039 is Curse's effect add with its message (docs/re/pod-spells.md section 5): (a) the save-negates
         // byte, (b) saved; the text's catalogue key is not mapped from PoD's code offsets yet [?] (no message shown).
         public void AddEffectText(EclCharacter c, byte id, ushort duration, byte param, byte removal, byte a, byte b, PodText text) =>
-            fx.AddEffectWithMessage(c, id, duration, param, removal != 0, a, b != 0, EffectEvent.EffectGained);
+            fx.PodNested(() => fx.AddEffectWithMessage(c, id, duration, param, removal != 0, a, b != 0, EffectEvent.EffectGained));
         public void Damage(EclCharacter c, ushort damage, byte reduction, byte saved) =>
-            fx.PodNonWeaponDamage(c, damage, reduction, saved != 0);
-        public void CallHandler(byte id, EclCharacter c, byte[]? node, byte removed) => fx.CallHandler(id, c, node, removed != 0);
+            fx.PodNested(() => fx.PodNonWeaponDamage(c, damage, reduction, saved != 0));
+        public void CallHandler(byte id, EclCharacter c, byte[]? node, byte removed) =>
+            fx.PodNested(() => fx.CallHandler(id, c, node, removed != 0));
         public bool Heal(EclCharacter c, byte amount, byte flag)
         {
             // PoD tpov_00e2:212c(record, amount, flag): in a fight when DS:880C = 5 (PodInFight)
@@ -222,9 +378,12 @@ public sealed partial class EffectHandlers
             }
             return PodRecalc.Heal(c.Record, amount, flag != 0, fx.PodInFight?.Invoke() ?? true);
         }
-        public void CombatLine(EclCharacter c, byte a, PodText text) { }
+        // PoD tpov_00e2:0000(creature, status, text): the status set (EffectHandlers.PodInflictStatus)
+        public void CombatLine(EclCharacter c, byte a, PodText text) => fx.PodNested(() => fx.PodInflictStatus(c, a, PodStatusEvent(a)));
         public byte[]? FindEffect(EclCharacter c, byte id) => EffectHandlers.FindEffect(c, id);
-        public byte[]? FindAmmo(EclCharacter c) => null;
+        // PoD tpov_00ec:330e(creature, var item) (PodCombatRows.FindAmmo)
+        public byte[]? FindAmmo(EclCharacter c) =>
+            fx.PodItems() is { } items && PodCombatRows.FindAmmo(c, items, out var ammo) ? ammo : null;
         public void Recalc(EclCharacter c)
         {
             if (fx.podRecalcs is { } r)
@@ -235,14 +394,14 @@ public sealed partial class EffectHandlers
                 Missing("tpov_00ec:0ebf");
         }
         public void EndActions(EclCharacter c) => PodCombatRows.EndActions(fx._fight.Record(c)); // PoD tpov_00ec:2cf6 (lane D3)
-        public void CountTeams() { }
+        public void CountTeams() => FightRules.CountTeams(fx.List(), fx._fight); // PoD tpov_00ec:2a17 (DS:AE8E)
         public void Message(EclCharacter c, PodText text, byte colour, byte row) { }
         public void ClearMessages() { }
         public void EffectMessage(EclCharacter c, byte flag, PodText text) { }
         public void HealedMessage(EclCharacter c) { }
         public void Panel(EclCharacter c) { }
         public void Status(EclCharacter c, byte isCurrent) { }
-        public void ForgetSpell(EclCharacter c, byte spell) => Missing("tpov_00ec:186d");
+        public void ForgetSpell(EclCharacter c, byte spell) => FightSpells.RemoveSpell(c, spell); // PoD tpov_00ec:186d
         public byte Distance(EclCharacter a, EclCharacter b)
         {
             if (fx.Geometry is CombatMap { Pod: true } map)
@@ -251,21 +410,44 @@ public sealed partial class EffectHandlers
             return 0xFF;
         }
         public byte Side(EclCharacter c) => c[0x1EF];
-        public byte StrengthBonus(EclCharacter c)
+        public byte StrengthBonus(EclCharacter c) => (byte)PodRecalc.StrDamage(c.Record); // PoD tpov_00ec:1712 (signed)
+        // PoD tpov_0135:0ca2 / :0cca / :0cf2(creature): its slot's square and size byte (slot 0's when it has none; the
+        // size of slot 0 is the slot count), as PodAim.Square / CombatMap.DistancePod read them
+        public byte MapX(EclCharacter c) => MapSlot(c) is var (m, s) ? (byte)m.SlotPosition(s).X : Off("tpov_0135:0ca2");
+        public byte MapY(EclCharacter c) => MapSlot(c) is var (m, s) ? (byte)m.SlotPosition(s).Y : Off("tpov_0135:0cca");
+        public byte MapIcon(EclCharacter c) =>
+            MapSlot(c) is var (m, s) ? (byte)(s == 0 ? m.SlotCount : m.SlotSize(s)) : Off("tpov_0135:0cf2");
+        private (CombatMap Map, int Slot)? MapSlot(EclCharacter c) =>
+            fx.Geometry is CombatMap { Pod: true } map ? (map, map.Slot(c)) : null;
+        private byte Off(string what)
         {
-            Missing("tpov_00ec:1712");
+            Missing(what);
             return 0;
         }
-        public byte MapX(EclCharacter c) => 0;
-        public byte MapY(EclCharacter c) => 0;
-        public byte MapIcon(EclCharacter c) => 0;
-        public void DrawIcon(byte x, byte y, ushort a, byte b, byte icon) { }
+        // PoD tpov_0130:08d7(x, y, range, filter, size), the area search (not a drawing: s186 lane B read tpov_007c:1c42's
+        // call), sorted with the creature itself first; DS:A6E8 is entry 2's slot (the list DS:A6E2 + 3k), the nearest
+        // other creature, which handlers 0x4D / 0x6B take as the new target through the slot pointers DS:A583 + 4k
+        public void DrawIcon(byte x, byte y, ushort a, byte b, byte icon)
+        {
+            if (fx.Geometry is not CombatMap { Pod: true } map || fx.podEngine is not { } unit)
+            {
+                Missing("tpov_0130:08d7");
+                return;
+            }
+            map.PodAreaSearch((sbyte)x, (sbyte)y, a, b, icon);
+            unit.CellA6E8 = (byte)map.TargetAt(2).Slot; // past the count the program reads the list's leftover entry too
+            unit.Combatant = s => map.SlotCreature(s);
+        }
         public byte Roll1276(EclCharacter c, byte n) => PodRecalc.Level(c.Record, n); // PoD tpov_0102:1276(class, record)
         public void WindowText(byte a, byte b, byte d, byte e, byte f, byte g, byte h, PodText text) { }
         public EclCharacter? Pick(byte a, byte b, bool intoB16C)
         {
             if (fx.PodSeams.Pick is { } p)
                 return p(a, b, intoB16C);
+            // DS:AB3E entry 0 in a fight: PoD tpov_00a1:1f46(var found, ai 1, spell) (PodFightPick); found → DS:AD3B,
+            // the first target
+            if (fx.InCombat && fx.PodRolls && fx._attached is { Spells: FightSpells s } f)
+                return fx.PodFightPick(f, s, a) && s.Targets.Count > 0 ? s.Targets[0] : null;
             Missing("DS:AB3E");
             return null;
         }
@@ -285,6 +467,8 @@ public sealed partial class EffectHandlers
         {
             if (fx.PodSeams.ReadyItem is { } r)
                 r(item);
+            else if (fx.podRecalcs is { } recalc && fx.podEngine?.Current is { } cur)
+                PodReady.ReadyInFight(cur, item, recalc, fx); // PoD tpov_00aa:1845 on the current character
             else
                 Missing("tpov_00aa:1845");
         }
@@ -301,6 +485,13 @@ public sealed partial class EffectHandlers
         {
             if (fx.PodSeams.LevelLost is { } l)
                 l(c, classByte, classes, z);
+            else if (fx.podRecalcs is { } r)
+            {
+                // PoD tpov_00aa:36ba(0, count, mask, creature), the lowering, with the most tpov_00aa:3975
+                var ds = r.Bytes(0, 0x10000);
+                r.Training().HitPointsLower(c, classes, classByte, m => fx._random((ushort)m),
+                    new PodModify(c, ds, new PodNoModifyCalls()).MaxHp);
+            }
             else
                 Missing("tpov_00aa:36ba");
         }
