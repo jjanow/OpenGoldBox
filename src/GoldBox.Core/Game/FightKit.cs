@@ -174,6 +174,8 @@ public sealed partial class FightKit
         if (Pod)
             AttachPod(fight, ai); // FightKit.PodWiring.cs: PoD's AI unit tpov_0062
         WireClock(fight, effects, time ?? new CampState());
+        if (Pod)
+            WirePodClock(fight, effects, time ?? new CampState());
         FightPlacement.Start(fight, map, area, deferStartEffects);
         return fight;
     }
@@ -187,6 +189,28 @@ public sealed partial class FightKit
     public static void WireClock(Fight fight, EffectHandlers effects, CampState time) =>
         fight.MinutePassed = () => CampTime.AdvanceOutsideCamp(fight.Memory, time, Explore.GameClock.Minutes, 1,
             (c, e) => effects.RemoveEffect(c, e[0], e), effects.Sotsb); // SotSB: tpov_010c:033b(1, 1) → tpov_010c:0000
+
+    /// <summary>
+    /// PoD's end of round minute, <c>tpov_005f:0fdc</c> → <c>tpov_00b2:02e7</c>(1, 1) (<see cref="PodClock.Advance"/>):
+    /// the clock's global bytes $0005–$000B (PoD has no word clock cells, so <see cref="WireClock"/>'s
+    /// <see cref="Explore.GameClock.Advance"/> left the clock standing: s190, DOSBox-X showed 00:02 after a two-round fight, the
+    /// Client 00:00), then PoD's effect countdown <c>tpov_00b2:0000</c> over the creature list. The countdown runs as in a fight (DS:880C = 5, not the camp's 2: a camp interruption's fight counts too).
+    /// </summary>
+    public static void WirePodClock(Fight fight, EffectHandlers effects, CampState time) =>
+        fight.MinutePassed = () =>
+        {
+            var m = fight.Memory;
+            byte mode = m.GameMode;
+            m.GameMode = 5;
+            try
+            {
+                PodClock.Advance(m, time, Explore.GameClock.Minutes, 1, (c, e) => effects.RemoveEffect(c, e[0], e));
+            }
+            finally
+            {
+                m.GameMode = mode;
+            }
+        };
 
     /// <summary>A headless controller: every creature acts through the AI (party members as if on Quick).</summary>
     public sealed class AllQuickController(MonsterAi ai) : IFightController

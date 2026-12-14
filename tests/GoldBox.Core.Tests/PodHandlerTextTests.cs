@@ -93,6 +93,7 @@ public class PodHandlerTextTests
         ["tpov_00bb:2f02"] = "cured", ["tpov_00bb:41c7"] = "is raised", ["tpov_00bb:51c5"] = "ressurected",
         ["tpov_00bb:55f9"] = "no longer a statue", ["tpov_00bb:3d3a"] = "is now 18 years old",
         ["tpov_00bb:3d4e"] = "becomes younger", ["tpov_00e2:1602"] = "is Cured", ["ds:456d"] = "Diseased",
+        ["tpov_00bb:4cd9"] = "not ", ["ds:4203"] = "Charmed",
     };
 
     // s188 lane T: CombatMsg keys and prompt pieces at PoD's own strings (the address, the bytes)

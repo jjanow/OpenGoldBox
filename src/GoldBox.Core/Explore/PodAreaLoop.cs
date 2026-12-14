@@ -71,7 +71,13 @@ public sealed class PodAreaLoop(EclVm vm)
     /// <summary>The next command read is not a top-of-loop read (after a camp or a search pass, the inner loop's read).</summary>
     private bool _innerRead;
 
-    /// <summary>The area loop has ended: the party is gone (DS:8814) or the VM asked to leave.</summary>
+    /// <summary>
+    /// The area loop has ended: the party is gone (DS:8814) or the VM asked to leave. Tested before every command, the
+    /// first one included: the original does not test DS:8814 between the init run (vector 4) and its first command
+    /// read, so a party destroyed in a script's init gets an area screen with an empty list and a live command bar
+    /// until one command leaves (rule c, original-bugs.md "a command bar for a destroyed party"; pod-ecl.md section
+    /// 2.3, s190). Here the start menu follows the defeat line at once.
+    /// </summary>
     public bool Ended => Vm.PodPartyGone || Vm.ExternalStop;
 
     /// <summary>The command loop reads keys: game mode 4, or mode 3 with global byte 0x23 ($0024) ≠ 0.</summary>

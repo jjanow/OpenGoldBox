@@ -127,6 +127,7 @@ public sealed class AutomapCover
                 _host.MenuChoices.Enqueue(m);
             _combat = new RecordingCombatRunner();
             Game = _open(_host, _combat, e);
+            _session.Tracker.State.PairFix = default; // a fresh start: no slip carried over from the last game
             _session.Tracker.Attach(Game.Loop);
             foreach (var (cell, value) in e.Cells ?? [])
                 Game.Memory.Write(cell, value);
@@ -399,7 +400,9 @@ public sealed class AutomapCover
         long cells = 0, fold = 0;
         if (rules.StitchedPair is { } pair)
         {
-            cells = (m.Read(pair.X) & 0xFF) | (m.Read(pair.Y) & 0xFF) << 8;
+            // The pair as the automap places it (corrected for the scripts' slips, StitchedAnchors).
+            var (fx, fy) = _session.Tracker.PairFix;
+            cells = StitchPlacement.Wrap((m.Read(pair.X) & 0xFF) + fx) | StitchPlacement.Wrap((m.Read(pair.Y) & 0xFF) + fy) << 8;
             if (pair.Turn is { } t)
                 fold = m.Read(t) & 0xFF;
         }

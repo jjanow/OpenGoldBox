@@ -56,7 +56,13 @@ public sealed partial class EffectHandlers
     private (Fight? Fight, FightSpells Spells)? CotabSpecialFight(byte id)
     {
         if (_attached is { Spells: FightSpells s } f)
+        {
+            // the spells bound to this fight: a monster's special before any cast of the fight found the spells
+            // without their fight, so the cone (FightSpells.CotabCone) and the other map reads stopped and only the
+            // pick's target was hit (s190 lane F: PoD's poison breath 0x5A hit one member, DOSBox-X the cone's area)
+            s.BindFight(f);
             return (f, s);
+        }
         if (!InCombat && CampSpells is { } cs)
             return (null, cs);
         Diag($"(b) a host without that part (play wires it): Curse's special 0x{id:X2} needs the spells (FightSpells); skipped");

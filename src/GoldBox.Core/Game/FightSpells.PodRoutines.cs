@@ -197,8 +197,8 @@ public sealed partial class FightSpells
                 if (First is { } t109)
                     Pod109(t109, spell);
                 return true;
-            case 0x5382: // PoD tpov_00bb:5382 110 Power Word Kill
-                PodPowerWordKill();
+            case 0x5382: // PoD tpov_00bb:5382 110 Death Spell
+                PodDeathSpell();
                 return true;
             case 0x54D9: // PoD tpov_00bb:54d9 111
                 if (First is { } t111)
@@ -899,7 +899,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// PoD tpov_00bb:4cde (id 96, SotSB's tpov_0113:56ff): a nil first target → nothing. A target of race (0xAD, signed)
     /// below 6, or with bit 2 of 0x1A4: the resolution with strength casting level (cap 1) + the caster's side × 0x80,
-    /// removal on, then its 0x0B handler when it carries one (<c>tpov_00e2:00bd</c>); else the "unaffected" line.
+    /// removal on, then its 0x0B handler when it carries one (<c>tpov_00e2:00bd</c>); else its own line DS:4025 +
+    /// CS:4CD9 + DS:4203 (tpov_00ec:1b08, row 10, pause).
     /// </summary>
     private void Pod96(int spell, EclCharacter caster)
     {
@@ -913,7 +914,7 @@ public sealed partial class FightSpells
                 Effects.CallHandler(0x0B, t, node, false);
         }
         else
-            Event?.Invoke(t, spell, EffectEvent.Unaffected);
+            PodSay(t, spell, EffectEvent.Unaffected, "ds:4025+tpov_00bb:4cd9+ds:4203", true); // :4d9d..:4dc1, row 10, pause 1
     }
 
     /// <summary>
@@ -1104,13 +1105,13 @@ public sealed partial class FightSpells
     }
 
     /// <summary>
-    /// PoD tpov_00bb:5382 Power Word Kill (SotSB's tpov_0113:58e5): DS:A7DC = 1, DS:A7D2 = 0x40, the budget DS:8511 =
+    /// PoD tpov_00bb:5382 110 Death Spell (SotSB's tpov_0113:58e5): DS:A7DC = 1, DS:A7D2 = 0x40, the budget DS:8511 =
     /// 4d20 × 2 (a byte). Each target in list order (no nil test): the cost DS:8512 by its highest level 0x138: 0 → 1,
     /// 1 → 2, 2–3 → 8, 4–5 → 16, 6 → 16 when its maximum hit points 0xB2 are at most 51, else 20, 7–8 → 20, above →
     /// 0xA2; DS:A7D8 = 100 and class 9 on it; without bit 8 of 0x1A5, with the damage still set and the cost within the
     /// budget → the budget pays and status 6 (<c>tpov_00e2:0000</c>); otherwise it leaves the list.
     /// </summary>
-    private void PodPowerWordKill()
+    private void PodDeathSpell()
     {
         PodA7DC = 1;
         F.DamageFlags = 0x40;

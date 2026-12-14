@@ -32,7 +32,10 @@ def swap(path, dst, src):
     f = dax.DaxFile(str(path))
     blocks = [(e.id, bytearray(f.block(e))) for e in f.entries]
     d = dict(blocks)
-    blocks = [(i, d[src] if i == dst else b) for i, b in blocks]
+    # a monster with no items / effects has no block in that file: DST then loses its block (or gains SRC's)
+    blocks = [(i, d[src] if i == dst else b) for i, b in blocks if i != dst or src in d]
+    if dst not in d and src in d:
+        blocks = sorted(blocks + [(dst, d[src])])
     index = bytearray(); data = bytearray()
     for bid, b in blocks:
         comp = pack_rle(bytes(b))

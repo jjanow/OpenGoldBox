@@ -1754,7 +1754,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         var words = Text.Words(CombatMsg.YesNo);
         if (words.Count < 2)
             words = ["YES", "NO"];
-        return Choose(CombatMode.Question, prompt.TrimEnd(), words, PodYesNo ? null : 1, selected: lit,
+        // PoD's prompts end in a space (DS:2A6E "continue battle? ", DS:2245, DS:21A1) and tpov_0108:2254 puts the words
+        // after it: YES at column 17 under DOSBox-X (s190 lane F); the other games' prompts are trimmed as before
+        return Choose(CombatMode.Question, PodYesNo ? prompt : prompt.TrimEnd(), words, PodYesNo ? null : 1, selected: lit,
             promptColour is byte pc ? AmigaView.YesNoPrompt(pc) : null) == 0;
     }
 

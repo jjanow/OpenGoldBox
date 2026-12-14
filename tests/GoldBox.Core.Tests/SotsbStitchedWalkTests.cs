@@ -292,6 +292,111 @@ public class SotsbStitchedWalkTests(ITestOutputHelper output)
         Assert.Equal(51, g.Vm.CurrentScript);
     }
 
+    // ---------------------------------------------------------------------------------------------------------------
+    // The scripts' pair slips (s190, docs/automap.md "Pair slips"): the program's pair is kept (the position line shows
+    // it), the automap places the party by the anchors (EclAreaLoopRules.StitchedAnchors).
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>After <paramref name="c"/>: the host's square, facing and pair are a state of the program's trace (from
+    /// <paramref name="at"/> on), and the automap's party stands on (<paramref name="ax"/>, <paramref name="ay"/>).</summary>
+    private int Step(PorGame g, AutomapTracker t, List<(int X, int Y, int F, int Bx, int By)> states, int at, AreaCommand? c,
+        int area, int ax, int ay)
+    {
+        if (c is { } cmd)
+            g.Loop.Execute(cmd);
+        var m = g.Memory;
+        var p = m.Position;
+        var now = (p.X, p.Y, p.Facing, m.Read(0x4CFD) & 0xFF, m.Read(0x4CFE) & 0xFF);
+        output.WriteLine($"{c}: {now}");
+        int k = states.IndexOf(now, at);
+        Assert.True(k >= 0, $"{c}: host state {now} is not among the program's next states ({string.Join(" ", states.Skip(at).Take(6))})");
+        t.RecordNow();
+        Assert.Equal(g.Vm.CurrentScript, area);
+        Assert.Equal((area, ax, ay), (t.StitchedParty!.Value.Area, t.StitchedParty.Value.X, t.StitchedParty.Value.Y));
+        return k;
+    }
+
+    [StitchFact]
+    public void Block_80s_remorhaz_push_back_keeps_the_program_pair_and_the_automap_square()
+    {
+        // saves-stitch3 G (from saves-stitch2 E: --pos 6,3,6 --cell 4CFD=33 --cell 4CFE=77 --cell 4CFF=0 --cell 4BFB=1
+        // --cell 4C05=0 --cell 4C6B=0 --cell 4C01=0 --cell 4CA5=0). DOSBox-X s190 (trace_stitch_80remorhaz): Up counts
+        // 32,77 and steps onto 5,3, L8D09 puts the party back on 6,3 without the pair, the fight (won, $4CA5 | 8);
+        // the line reads 32,77 on 6,3. Up: 5,3 at 31,77; Left Left Up: 6,3 at 32,77. The automap keeps 6,3 at 33,77.
+        var (g, t) = Start('G', saves: "saves-stitch3");
+        var states = States(Path.Combine(Fixtures!, "trace_stitch_80remorhaz", "trace.txt"));
+        int at = Step(g, t, states, 0, null, 80, 33, 77);
+        at = Step(g, t, states, at, AreaCommand.Forward, 80, 33, 77);
+        Assert.Equal((6, 3, 32), (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Read(0x4CFD) & 0xFF));
+        Assert.Equal(8, g.Memory.Read(0x4CA5) & 8);
+        Assert.Equal((1, 0), t.PairFix);
+        at = Step(g, t, states, at, AreaCommand.Forward, 80, 32, 77);
+        g.Loop.Execute(AreaCommand.TurnLeft);
+        g.Loop.Execute(AreaCommand.TurnLeft);
+        at = Step(g, t, states, at, AreaCommand.Forward, 80, 33, 77);
+        Assert.Equal(states[^1], states[at]);
+        // A Load keeps the correction: the section carries it.
+        var copy = new AutomapState();
+        copy.Load(t.State.ToJson());
+        Assert.Equal((80, 1, 0), copy.PairFix);
+    }
+
+    [StitchFact]
+    public void Block_32_entered_from_block_80_the_switch_pass_counts_a_step()
+    {
+        // saves-stitch3 H (from saves-stitch2 E: --pos 1,11,6 --cell 4CFD=50 --cell 4CFE=50 --cell 4CFF=0 --cell 4BFB=1
+        // --cell 4C05=1 --cell 4C6B=0 --cell 4C01=0). DOSBox-X s190 (trace_stitch_32from80; Left Right first there, the
+        // save's wall byte was stale): Up, wall 10: NEWECL 32, entry 12 writes 5,1 W at 83,9 (the line shows it), then the
+        // switch pass's vector 0 counts the wall ahead: 82,9. Up: 4,1 at 81,9; Up: 3,1 at 80,9 (line "80,9 W"). Entry 0's
+        // network has 5,1 (room 4) at 83,9: the automap keeps it, a square east of the program's pair.
+        var (g, t) = Start('H', saves: "saves-stitch3");
+        var states = States(Path.Combine(Fixtures!, "trace_stitch_32from80", "trace.txt"));
+        int at = Step(g, t, states, 0, null, 80, 50, 50);
+        at = Step(g, t, states, at, AreaCommand.Forward, 32, 83, 9);
+        Assert.Equal((5, 1, 82), (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Read(0x4CFD) & 0xFF));
+        at = Step(g, t, states, at, AreaCommand.Forward, 32, 82, 9);
+        at = Step(g, t, states, at, AreaCommand.Forward, 32, 81, 9);
+        Assert.Equal(states[^1], states[at]);
+    }
+
+    [StitchTheory]
+    [InlineData('I', "trace_stitch_32mines", 48, 39)]
+    [InlineData('J', "trace_stitch_32mines4", 47, 38)]
+    public void Block_32_entered_from_the_mines_lands_on_entry_0s_network(char slot, string trace, int bx, int by)
+    {
+        // saves-stitch3 I / J (from saves-stitch F: the lift, --cell 4CFF=0 --cell 4C4D=128 --cell 4C4F=1 --cell 4C1A=25
+        // --cell 4C09=3 / 4, the guards beaten). DOSBox-X s190: SURFACE (NEWECL 32, entry 9: 4,13 E at 47,38, two squares
+        // east of entry 0's network), the switch pass counts E (48,38), vector 1 on the shaft (event 59, room 8) puts the
+        // party on $4C09,$4C08 (the lift's menu left $4C08 = 0) and asks about the mine; No: L8983 moves the pair a square
+        // toward $4BF0/$4BF1 = 3,14 and puts the party there: 48,39 (I) or 47,38 (J). Entry 0's network has 3,14 (room 8)
+        // at 44,39; I then walks west: 2,14 at 47,39 (network 43,39).
+        var (g, t) = Start(slot, h => { h.MenuChoices.Enqueue(0); h.MenuChoices.Enqueue(1); }, saves: "saves-stitch3");
+        var states = States(Path.Combine(Fixtures!, trace, "trace.txt"));
+        int at = Step(g, t, states, 0, null, 32, 44, 39);
+        var visited = Visited(t.State.Stitched(32)!);
+        output.WriteLine("visited: " + string.Join(" ", visited));
+        Assert.Equal(["45,38", "44,39"], visited); // the shaft square and 3,14: nothing where the party waited on x,0
+        Assert.Equal((3, 14, bx, by), (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Read(0x4CFD) & 0xFF, g.Memory.Read(0x4CFE) & 0xFF));
+        if (slot != 'I')
+            return;
+        g.Loop.Execute(AreaCommand.TurnLeft);
+        g.Loop.Execute(AreaCommand.TurnLeft);
+        at = Step(g, t, states, at, AreaCommand.Forward, 32, 43, 39);
+        Assert.Equal(states[^1], states[at]);
+        Assert.Equal(["45,38", "43,39", "44,39"], Visited(t.State.Stitched(32)!));
+    }
+
+    /// <summary>The big squares stood on, row by row.</summary>
+    private static List<string> Visited(AutomapStitchedRecord r)
+    {
+        var list = new List<string>();
+        for (int by = 0; by < AutomapStitchedRecord.Size; by++)
+            for (int bx = 0; bx < AutomapStitchedRecord.Size; bx++)
+                if (r.Visited(bx, by))
+                    list.Add($"{bx},{by}");
+        return list;
+    }
+
     private static AreaCommand[] Keys(string keys) => [.. keys.Select(k => k switch
     {
         'U' => AreaCommand.Forward, 'L' => AreaCommand.TurnLeft, 'R' => AreaCommand.TurnRight,

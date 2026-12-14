@@ -55,6 +55,8 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     /// goes onto the area's big map (<see cref="AutomapState.RecordStitched"/>), not onto the 16 × 16 map's record.</summary>
     public void RecordNow()
     {
+        if (_loop is { } running && state.PairFix.Script != 0 && state.PairFix.Script != running.Vm.CurrentScript)
+            state.PairFix = default; // another script: its entry writes the pair afresh
         if (!enabled() || _loop is not { } loop || !loop.InView3D || loop.Map is not { } map)
             return;
         var p = loop.Memory.Position;
@@ -96,6 +98,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         int area = AreaKey(loop), rot = turns && pair.Turn is { } t ? loop.Memory.Read(t) & 3 : 0;
         var p = loop.Memory.Position;
         int x = p.X, y = p.Y;
+        (bx, by) = Fixed(loop, x, y, bx, by);
         var place = rules.StitchedOffsets?.TryGetValue(loop.Vm.CurrentScript, out var fixedAt) == true
             ? new StitchPlacement(fixedAt.X, fixedAt.Y, 0) // the map's own place: block 81's escorts write a pair a row off (s170)
             : StitchPlacement.Through(x, y, bx, by, rot);
@@ -110,6 +113,33 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
         _last = (area, x, y, rot, bx, by, place);
         return (area, place);
     }
+
+    /// <summary>
+    /// The pair corrected for the scripts' slips (<see cref="EclAreaLoopRules.StitchedAnchors"/>): on an anchor square
+    /// the correction becomes the anchor less the pair; it is added to the pair until the script changes.
+    /// </summary>
+    private (int X, int Y) Fixed(AreaLoop loop, int x, int y, int bx, int by)
+    {
+        int script = loop.Vm.CurrentScript;
+        var fix = state.PairFix;
+        if (fix.Script != script)
+            fix = (script, 0, 0);
+        if (loop.Vm.Profile.AreaLoop.StitchedAnchors?.GetValueOrDefault(script) is { } anchors)
+            foreach (var a in anchors)
+                if (a.X == x && a.Y == y && a.When.All(w => (loop.Memory.Read(w.Cell) & 0xFF) == w.Value))
+                {
+                    fix = (script, Signed(a.Bx - bx), Signed(a.By - by));
+                    break;
+                }
+        state.PairFix = fix;
+        return (StitchPlacement.Wrap(bx + fix.Dx), StitchPlacement.Wrap(by + fix.Dy));
+    }
+
+    /// <summary>A big-map difference as the shorter way round (−50 to 49).</summary>
+    private static int Signed(int d) => (StitchPlacement.Wrap(d) + AutomapStitchedRecord.Size / 2) % AutomapStitchedRecord.Size - AutomapStitchedRecord.Size / 2;
+
+    /// <summary>The correction added to the pair now (<see cref="AutomapState.PairFix"/>): (0, 0) outside a slip.</summary>
+    public (int Dx, int Dy) PairFix => _loop is { } l && state.PairFix.Script == l.Vm.CurrentScript ? (state.PairFix.Dx, state.PairFix.Dy) : (0, 0);
 
     /// <summary>The pair, or null when it is off the big map (SotSB's 255: outside it; Curse: walked off its edge).</summary>
     private static (int X, int Y)? PairHere(AreaLoop loop, StitchedPairCells pair)

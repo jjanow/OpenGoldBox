@@ -59,6 +59,27 @@ public sealed class AutomapState
     private readonly SortedDictionary<int, AutomapMapRecord> _maps = [];
     private readonly SortedDictionary<int, AutomapStitchedRecord> _areas = [];
 
+    private (int Script, int Dx, int Dy) _pairFix;
+
+    /// <summary>
+    /// The correction added to a stitched script's pair (<see cref="GoldBox.Core.Ecl.Profiles.EclAreaLoopRules.StitchedAnchors"/>, s190): the
+    /// script it was set in and the big-map squares to add. Kept by <see cref="AutomapTracker"/>, saved with the
+    /// section so a Load after a slip draws on; (0, 0, 0): none.
+    /// </summary>
+    public (int Script, int Dx, int Dy) PairFix
+    {
+        get
+        {
+            lock (_lock)
+                return _pairFix;
+        }
+        set
+        {
+            lock (_lock)
+                _pairFix = value.Dx == 0 && value.Dy == 0 ? default : value;
+        }
+    }
+
     /// <summary>Changes on every record or note edit (the docked panel redraws on a change).</summary>
     public int Revision { get; private set; }
 
@@ -133,6 +154,7 @@ public sealed class AutomapState
         {
             _maps.Clear();
             _areas.Clear();
+            _pairFix = default;
             Revision++;
         }
     }
@@ -353,6 +375,8 @@ public sealed class AutomapState
             var section = new JsonObject { ["version"] = Version, ["maps"] = maps };
             if (areas.Count > 0)
                 section["areas"] = areas;
+            if (_pairFix != default)
+                section["pairFix"] = new JsonObject { ["script"] = _pairFix.Script, ["x"] = _pairFix.Dx, ["y"] = _pairFix.Dy };
             return section;
         }
     }
@@ -365,6 +389,8 @@ public sealed class AutomapState
         {
             _maps.Clear();
             _areas.Clear();
+            _pairFix = node?["pairFix"] is JsonObject fix && Int(fix["script"]) is { } fs && Int(fix["x"]) is { } fx
+                && Int(fix["y"]) is { } fy ? (fs, fx, fy) : default;
             Revision++;
             if (node?["areas"] is JsonObject areas)
                 foreach (var (key, value) in areas)

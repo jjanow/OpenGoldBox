@@ -95,11 +95,16 @@ casting level with cap 1; the touch branch (fixed range 255 of DS:A7D5): the rec
 0x0B, then PoD's touch roll (below); the damage through PoD's `tpov_00e2:1d19`; the effect add `tpov_00e2:2039` is
 Curse's (an existing record of the id leaves when its minutes are above 0, then the new one is added).
 The text is each routine's own CS string (`mov di,imm / push cs / push di` before the call; read s189 for every caller of
-`:0ed6` and `:1ae5`): PoD's words, e.g. Resist Cold "is cold-resistant" (CS:1EBC), Resist Fire "is fire resistant"
-(CS:24FD), Hold "is held" (CS:24A4); an empty string (the damage routines 4, 9, 15, 20, 65, 66, 68, 70, 72, 74, 87, 92,
+`:0ed6` and `:1ae5`): PoD's words, e.g. Resist Cold's (CS:1EBC), Resist Fire's
+(CS:24FD), Hold's (CS:24A4); an empty string (the damage routines 4, 9, 15, 20, 65, 66, 68, 70, 72, 74, 87, 92,
 93, 95, 97, 100, 113, …) gives no message. `FightSpells.PodSpellTexts`; seen in DOSBox-X and the Client s189 (camp
-Resist Cold: "DOMINIC / IS COLD-RESISTANT"; before, the Client showed "RESISTS COLD"). Routines 27, 40, 47/64/115, 96,
-112, 116 build theirs from a DS piece and a CS piece (or call twice) and keep SotSB's line `[?]`.
+Resist Cold: the caster's name, then PoD's own cold-resistance words; before, the Client showed PoR's wording). Read s190: 27, 40, 96, 112 and 116
+build theirs in a stack buffer, `tpov_0825:0a6f` (copy) of DS:4025 then `:0afc` (append) of a second piece, plain
+concatenation (DS:4025 carries its own space): 1 Bless DS:4087 and 2 Curse DS:40AD (`:1d6c` / `:1d9f`, passed to
+`:1cb4`(text, side)), 27 and 96 DS:4203, 40 DS:456D, 112 CS:55B6, 116 DS:4417.
+47/64/115 (`:34ad`) copy CS:34AC, an empty string: no message. 96's other branch (the target's race 6 or above
+without bit 2 of 0x1A4) shows its own line instead of the resolution: DS:4025 + CS:4CD9 + DS:4203 through
+`tpov_00ec:1b08` (row 10, pause).
 
 **The touch roll `tpov_00e2:11c2`**(AC, target, caster): invisibility leaves the caster (`:1568`); DS:A7DE = 1d20; 1 or
 less a miss; DS:A7E9 := roll > 16 (kept only on a hit: **a hit on a natural 17 or more**, set the same way by the weapon roll
@@ -186,7 +191,7 @@ trapped and their calls compared). Run as Curse's port unchanged (`PodAsCurse`, 
 - 68 `:3f73` Poison: Curse's (the class 9 on the combat record's creature; outside a fight nil, not compared).
 - 75 `:41d1` Raise Dead (race not 0, only 0x37 removed, `:186e`(t, 4)); 105 `:51d1` (status 6 only, hit points =
   maximum, no Constitution loss).
-- 76 `:429b` Slay Living, 104 `:5142`, 110 `:5382` Power Word Kill (4d20 × 2 budget by level 0x138), 111 `:54d9`
+- 76 `:429b` Slay Living, 104 `:5142`, 110 `:5382` Death Spell (4d20 × 2 budget by level 0x138), 111 `:54d9`
   (items lost), 114 `:57b2` (status 7), 125 `:617e`: class 9 with DS:A7D8 set, bit 8 of 0x1A5, the status through
   `tpov_00e2:0000` (PoD's status routine: its drop list `:15a0` is DS:0C6E, 16 ids).
 - 78 `:4365` Entangle: nothing outdoors (global byte 0x21), effect **0x1B** for the duration of 0x4E.
@@ -266,7 +271,7 @@ Magic resistance `:0406`(creature): record 0x1EB (unsigned) not 0 and an effect 
 (DS:A7D2): 1d100 ≤ (11 − level(DS:A7D5, cap 0)) × 5 + 0x1EB (signed word) → the damage DS:A7D8 = 0 and, unless the
 effect is 0x5B or 0x52, DS:A7D1 = 0. Immunity `:0487`(creature), class 6's last step: element bit 0x80 with record
 0x1A5 bit 0x10, or bit 0x40 with bit 8 → DS:A7D8 = 0 and DS:A7D1 = 0. **Bit 8 is immunity to death magic**: element 0x40 is the death
-spells' (Slay Living, Power Word Kill, 104, 111, 114), and those routines test bit 8 themselves too; bit 0x10 with
+spells' (Slay Living, Death Spell 110, 104, 111, 114), and those routines test bit 8 themselves too; bit 0x10 with
 element 0x80: no routine of tpov_00bb sets element 0x80 `[?]`. Other bits read: 2 (id 120's "affected"), 0x20 (handler
 0x73). Confirmed: 600 cases
 outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1, DS:A7D8, RandSeed).

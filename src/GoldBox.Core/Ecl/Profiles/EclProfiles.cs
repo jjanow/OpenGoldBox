@@ -198,6 +198,23 @@ public static class EclProfiles
             },
             StitchedOffsets = new Dictionary<int, (int, int)> { [81] = (49, 79) }, // block 81 placed by its map (s170)
             StitchedPassWalls = new Dictionary<int, int> { [49] = 1, [50] = 1, [51] = 1, [80] = 5, [82] = 5 }, // table moves (s170)
+            // The scripts' pair slips, placed by the squares the scripts' own tables and entry 0's network give (s190,
+            // DOSBox-X): block 80's 6,3 (crevasse $4C05 = 0, side $4C6B = 0) at 33,77, where the remorhaz pushes the
+            // party back without the pair; block 32 (room $4C4B, turn $4CFF = 0) at the arrivals whose switch pass counts
+            // the wall ahead (entries 10, 11, 12) and the mine's (entry 9's table pair is two squares east; every stay
+            // there ends on 3,14 by L8983).
+            StitchedAnchors = new Dictionary<int, IReadOnlyList<StitchedAnchor>>
+            {
+                [80] = [new(6, 3, 33, 77, [(0x4C05, 0), (0x4C6B, 0)])],
+                [32] =
+                [
+                    new(5, 1, 83, 9, [(0x4C4B, 4), (0x4CFF, 0)]),    // entry 12, from block 80
+                    new(0, 2, 30, 47, [(0x4C4B, 8), (0x4CFF, 0)]),   // entry 10, from block 34
+                    new(1, 2, 38, 56, [(0x4C4B, 10), (0x4CFF, 0)]),  // entry 11, from block 34
+                    new(4, 13, 45, 38, [(0x4C4B, 8), (0x4CFF, 0)]),  // entry 9, from the mines (the table says 47,38)
+                    new(3, 14, 44, 39, [(0x4C4B, 8), (0x4CFF, 0)]),  // where the mine's arrival ends (L8983)
+                ],
+            },
             CommandLineGameMode = 4,             // tpov_00d6:08c3 reads keys only with DS:67E7 = 4
             NewGameScript = 17,                  // $4BF2 = 0 and DS:67E9 clear: script 0x11 on disk 2
             NewGameAlternateScript = 3,          // the demo (DS:67E9): script 3 on disk 1

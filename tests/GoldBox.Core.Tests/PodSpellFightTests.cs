@@ -168,7 +168,10 @@ public sealed class PodSpellFightTests
         pod.SpellTable = SpellTableBytes.Value;
         var aim = k.GetProperty("aim");
         spells.Aim = (aim[0].GetInt32(), aim[1].GetInt32());
-        spells.BindFight(fight);
+        if (handler)
+            fx.Attach(fight); // as FightKit.Create: the effects attached, the spells not bound (a special binds them; s190, unbound the cone stopped)
+        else
+            spells.BindFight(fight);
         spells.CotabAsProgram = sp is 84 or 92; // the cone's sticky listing flag as the program's (Curse's original bug)
         if (handler)
         {

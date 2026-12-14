@@ -2162,7 +2162,11 @@ public sealed class ExploreScreen : IScreen
     {
         if (now)
             _player.PositionLineErased = false; // (ViewRedrawn took the line at the redraw itself)
-        _staleLine = null;
+        // A draw in a script switch (the new script's init redrawing the view) is the last line of the command: the
+        // step's own draw is skipped, so it stands until the next command, whatever the switch's vector 0 / 1 pass
+        // writes after it. DOSBox-X s190: SotSB block 32 entered from block 80 keeps "83,9 W" after its switch pass
+        // counted 82,9 and the door's text was answered.
+        _staleLine = !now && _scriptAtCommand != int.MinValue && _game.Vm.CurrentScript != _scriptAtCommand ? _player.DrawnPositionLine : null;
         _lineAtCommand = null;
     }
     private int _scriptAtCommand = int.MinValue;

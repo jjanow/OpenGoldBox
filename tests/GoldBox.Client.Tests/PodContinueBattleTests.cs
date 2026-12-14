@@ -106,7 +106,7 @@ public class PodContinueBattleTests
                 Step();
                 Thread.Sleep(2);
             }
-            Assert.Equal("CONTINUE BATTLE?", question.MenuPrompt?.ToUpperInvariant()); // DS:2A6E, not the fallback "FIGHT ON:"
+            Assert.Equal("CONTINUE BATTLE? ", question.MenuPrompt?.ToUpperInvariant()); // DS:2A6E, not the fallback "FIGHT ON:"
             Assert.Equal(1, question.Selected); // DS:5363: No lit
             switch (how)
             {

@@ -192,6 +192,16 @@ public sealed class EclAreaLoopRules
     public IReadOnlyDictionary<int, int>? StitchedPassWalls { get; init; }
 
     /// <summary>
+    /// Per stitched script the squares whose big-map square is known whatever the pair says (docs/automap.md "Pair
+    /// slips", s190): the automap keeps a correction (<see cref="GoldBox.Core.Qol.AutomapState.PairFix"/>) that it sets, whenever the
+    /// party stands on one, to the anchor's square less the pair, and adds to the pair until the script changes. For the
+    /// scripts' own slips that leave the pair off for the rest of the stay while the position line keeps it (the s170
+    /// rule of block 81): SotSB block 80's remorhaz push-back (<c>L8D09</c>), block 32's switch pass counting the
+    /// wall ahead on arrival (<c>L8769</c> → <c>L87A5</c>) and its entry 9's table pair. Null: none.
+    /// </summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<StitchedAnchor>>? StitchedAnchors { get; init; }
+
+    /// <summary>
     /// The step-cancel cell a script sets to 255 or more in vector 0 to cancel the step: PoR $6DC9 (the host's
     /// <c>AreaLoop.Step</c>), Curse $7EC9 (area offset 0x592). Null: not read (SotSB).
     /// </summary>
@@ -284,6 +294,13 @@ public sealed record StitchedPairCells(ushort X, ushort Y)
     /// </summary>
     public bool CountedAfterStep { get; init; }
 }
+
+/// <summary>
+/// A square of a stitched script whose big-map square is fixed (<see cref="EclAreaLoopRules.StitchedAnchors"/>): small
+/// square (<paramref name="X"/>, <paramref name="Y"/>) lies on big square (<paramref name="Bx"/>, <paramref name="By"/>)
+/// while every cell of <paramref name="When"/> holds its value (low byte).
+/// </summary>
+public sealed record StitchedAnchor(int X, int Y, int Bx, int By, IReadOnlyList<(ushort Cell, int Value)> When);
 
 /// <summary>The cell of a stitched map's key (<see cref="EclAreaLoopRules.StitchedLevels"/>): the name shows <c>Word</c> and
 /// the value plus <c>Shown</c> (SotSB "LEVEL" + 0, the program's level; Curse "PART" + 1).</summary>

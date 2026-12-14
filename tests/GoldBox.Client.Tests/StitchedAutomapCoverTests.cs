@@ -60,16 +60,17 @@ public class StitchedAutomapCoverTests(ITestOutputHelper output)
 
     /// <summary>SotSB areas: key, the entries (fixture folder/slot, lift menu answer, keys after the entry, cells), the
     /// big squares stood on: the cover model's (`sotsb_stitch_check.py cover`, from the same entries), except blocks 32
-    /// and 81 (no model: this walk's count, s189) and level 8 (the model's 503 less the five squares past 10,2 E at
-    /// 34,31, where block 50 always sends the party to level 9's teleport square). Cells: $4CA5 = 8 the remorhaz done
-    /// (block 80 L8D09: its push-back leaves the pair a square off), $4C85 = 1 the ring of Tyr (the lizard men's
+    /// and 81 (no model: this walk's count, s189; block 32 1375 with the real arrivals from block 80 and the mines,
+    /// s190) and level 8 (the model's 503 less the five squares past 10,2 E at
+    /// 34,31, where block 50 always sends the party to level 9's teleport square). Block 80's walk goes through the
+    /// remorhaz's push-back (L8D09 keeps the pair a square off; the automap's anchor corrects it, s190). Cells: $4C85 = 1 the ring of Tyr (the lizard men's
     /// barricade, level 6, and Oswulf's tomb, level 8), $4C86 = 1 the staff of Oswulf (block 82's castle gate).</summary>
     public static TheoryData<int, string, int> SotsbAreas => new()
     {
-        { 80, "saves-stitch2/E:::4CA5=8;saves-stitch/C::U:4CA5=8", 819 },
+        { 80, "saves-stitch2/E;saves-stitch/C::U", 819 },
         { 81, "saves-stitch/C", 246 },
         { 82, "saves-stitch/G:::4C86=1", 416 },
-        { 32, "saves-stitch/J", 1352 },
+        { 32, "saves-stitch/J;saves-stitch3/H::U;saves-stitch3/I:0+1", 1375 },
         { 49001, "saves-stitch/F:2", 499 },
         { 49002, "saves-stitch/F:3", 499 },
         { 49003, "saves-stitch/F:4", 489 },
@@ -254,7 +255,7 @@ public class StitchedAutomapCoverTests(ITestOutputHelper output)
             var p = e.Split(':');
             string save = cotab ? Path.Combine(root, $"SAVGAM{p[0]}.DAT")
                 : Path.Combine(root, Path.GetDirectoryName(p[0])!, $"SAVGAM{Path.GetFileName(p[0])}.DAT");
-            IReadOnlyList<ushort>? menu = p.Length > 1 && p[1].Length > 0 ? [ushort.Parse(p[1])] : null;
+            IReadOnlyList<ushort>? menu = p.Length > 1 && p[1].Length > 0 ? [.. p[1].Split('+').Select(ushort.Parse)] : null;
             var cells = p.Length > 3
                 ? p[3].Split(',').Select(c => c.Split('=')).Select(c => (Convert.ToUInt16(c[0], 16), byte.Parse(c[1]))).ToList()
                 : null;

@@ -202,6 +202,37 @@ public class PodStartFlowTests
         Assert.Equal(PodControlStep.Quit, flow.Control.Step);
     }
 
+    /// <summary>The original reads one more command on a destroyed party's area screen; the port goes straight to the start menu (original-bugs.md).</summary>
+    [PodFact]
+    public void A_party_destroyed_in_the_init_goes_to_the_start_menu_without_a_command()
+    {
+        if (PodFightHostingTests.Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "temple", "SAVGAMA.PTY")) is null)
+            return;
+        var roster = Temp("wipe");
+        try
+        {
+            var player = new FlowPlayer();
+            var g = PodFightHostingTests.FromSave("temple", player); // the save's init exits at once
+            var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
+            flow.Enter();
+            var pos = (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Position.Facing);
+            g.Vm.PodPartyGone = true; // a wipe in the script's init fight (DS:8814)
+            Assert.True(g.Loop.Ended);
+            Assert.False(g.Loop.Execute(GoldBox.Core.Explore.PodCommand.Forward));
+            Assert.Null(g.Loop.LastStep);
+            Assert.Equal(pos, (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Position.Facing));
+            player.Log.Clear();
+            Answer(player, 4, 0); // Exit to DOS (listed 4 of Create/Add/Load/Initialize/Exit); Yes to "Quit to DOS"
+            flow.AreaLoopEnded();
+            Assert.Contains("menu Create New Character/Add Character to Party/Load Saved Game/Initialize Mouse/Joystick/Exit to DOS", player.Log);
+            Assert.False(g.Vm.PodPartyGone); // the reset cleared it
+        }
+        finally
+        {
+            Directory.Delete(roster, true);
+        }
+    }
+
     [PodFact]
     public void Program_1_saves_slot_z_plays_the_ending_and_resumes_without_the_start_menu()
     {

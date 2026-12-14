@@ -41,6 +41,31 @@ public class PodKitSeamTests
         }
     }
 
+    /// <summary>PoD's end of round tpov_005f:0fdc runs the clock tpov_00b2:02e7(1, 1) on the global bytes 5..11 (FightKit.WirePodClock; s190 the Client's clock stood still in fights).</summary>
+    [PodFact]
+    public void The_end_of_round_minute_runs_PoDs_clock_and_effect_countdown()
+    {
+        var kit = PodFight.Kit(Program(), new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]))!;
+        var memory = new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } };
+        var fight = kit.Create(memory, new EncounterState(), _ => 0, new FightStartArea());
+        memory.PodGlobals[PodClock.FirstGlobal + 1] = 9; // the minutes counter, global byte 5
+        memory.PodGlobals[PodClock.FirstGlobal + 2] = 0;
+        // a member with two timed effects (0x0C: an empty handler), in a camp interruption's fight (game mode 2 before)
+        var m = new EclCharacter(new byte[0x1FE], 0x1FE, CreatureLayout.Pod);
+        byte[] ends = [0x0C, 1, 0, 0, 0, 0, 0, 0, 0], stays = [0x0C, 5, 0, 0, 0, 0, 0, 0, 0];
+        m.Effects.Add(ends);
+        m.Effects.Add(stays);
+        memory.Party!.Members.Add(m);
+        memory.PodGlobals[PodClock.PartySizeGlobal] = 1;
+        memory.GameMode = 2;
+        fight.MinutePassed!();
+        Assert.Equal(0, memory.PodGlobals[PodClock.FirstGlobal + 1]); // the minute carried into the ten-minute counter (limit 10)
+        Assert.Equal(1, memory.PodGlobals[PodClock.FirstGlobal + 2]);
+        Assert.DoesNotContain(ends, m.Effects); // 1 minute left: removed
+        Assert.Equal(4, stays[1]);              // 5 → 4
+        Assert.Equal(2, memory.GameMode);       // the mode put back
+    }
+
     [Fact]
     public void The_backstab_test_reads_the_facing_and_flank_count_of_a_live_record()
     {

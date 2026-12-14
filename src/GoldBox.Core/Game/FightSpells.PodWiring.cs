@@ -21,7 +21,7 @@ public sealed partial class FightSpells
         return 0;
     }
 
-    /// <summary>[Test seam] Binds the spells to a fight without a cast (the fight oracle's routine cases).</summary>
+    /// <summary>Binds the spells to a fight without a cast: a monster special's path (<c>EffectHandlers.CotabSpecialFight</c>) and the fight oracle's routine cases.</summary>
     internal void BindFight(Fight fight) => Bind(fight);
 
     /// <summary>PoD: the routines this file runs (<see cref="PodLateRoutine"/>).</summary>

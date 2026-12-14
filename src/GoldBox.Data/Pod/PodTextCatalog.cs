@@ -331,7 +331,7 @@ public static class PodTextCatalog
         // s188 lane T: the spell routines' own tpov_00e2:0000 texts (unit tpov_00bb at GAME.OVR 0x29D34 + the CS offset)
         ["PodFx.tpov_00bb:4284"] = 0x2DFB8, // :42fe, Slay Living (status 6)
         ["PodFx.tpov_00bb:5127"] = 0x2EE5B, // :5190, 104 (status 8)
-        ["PodFx.tpov_00bb:5377"] = 0x2F0AB, // :5488, Power Word Kill (status 6)
+        ["PodFx.tpov_00bb:5377"] = 0x2F0AB, // :5488, 110 Death Spell (status 6)
         ["PodFx.tpov_00bb:54bd"] = 0x2F1F1, // :5536, 111 (status 6)
         ["PodFx.tpov_00bb:57a2"] = 0x2F4D6, // :5818 after DS:4025 (:580e), 114 (status 7)
         ["PodFx.tpov_00bb:6175"] = 0x2FEA9, // :61de / :6275, 125 (status 6)
@@ -377,6 +377,8 @@ public static class PodTextCatalog
         ["PodFx.tpov_00bb:526a"] = 0x2EF9E, // "is held"
         ["PodFx.tpov_00bb:5999"] = 0x2F6CD, // "is covered in flame"
         ["PodFx.tpov_00bb:59da"] = 0x2F70E, // "is protected"
+        ["PodFx.tpov_00bb:55b6"] = 0x2F2EA, // s190 lane T: 112's word after DS:4025
+        ["PodFx.tpov_00bb:4cd9"] = 0x2EA0D, // s190 lane T: 96's "not" line between DS:4025 and DS:4203
         ["PodFx.tpov_00bb:651d"] = 0x30251, // :65c8, the breath 0x5A's line
         ["PodFx.tpov_00bb:6715"] = 0x30449, // :67a5, the thrown lightning 0x5B's line
         ["PodFx.tpov_00bb:686a"] = 0x3059E, // :6a12, the cone breaths' line, then the element's word
@@ -590,6 +592,10 @@ public static class PodTextCatalog
         // s188 lane T
         ["PodFx.ds:456d"] = 0xE3DD, // DS:456D, Harm's line tpov_00bb:3b2b after DS:4025
         ["PodFx.ds:29f3"] = 0xC863, // DS:29F3, the speed menu's prompt tpov_005f:15ea (and tpov_006b:1697)
+        ["PodFx.ds:4203"] = 0xE073, // DS:4203, s190 lane T: 27 / 96 after DS:4025
+        ["PodFx.ds:4417"] = 0xE287, // DS:4417, s190 lane T: 116 after DS:4025
+        ["PodFx.ds:4087"] = 0xDEF7, // DS:4087, s190 lane T: 1 Bless after DS:4025
+        ["PodFx.ds:40ad"] = 0xDF1D, // DS:40AD, s190 lane T: 2 Curse after DS:4025
         ["CombatMsg.Flee"] = 0xC0B5, // DS:2245, tpov_005f:137e's yes / no question (tpov_0108:2254)
         ["CombatMsg.Blocked"] = 0xC0DE, // DS:226E, tpov_005f:1411 by tpov_00ec:1aac (row 24); its spelling kept
     };

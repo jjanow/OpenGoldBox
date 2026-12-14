@@ -186,6 +186,17 @@ Called once from the main program (`root:0276`). One pass of the **outer loop**:
 9. Repeat the outer loop while DS:8814 = 0. On leaving: DS:8814 := 0 and every party member is removed
    (`tpov_0075:3770` pushed (0, 1)).
 
+**A wipe in the init (s190 lane W, seen live).** Steps 4–7 do not test DS:8814: when the party is destroyed in
+vector 4 (a script's init fight, e.g. block 75's fights after a load), step 8 still calls the command loop once.
+DOSBox-X (untraced copy, save `final_fights`; C5C0 = 0, 8814 = 1 at the defeat line and still 1 at the bar): after
+the defeat line's key the area frame comes with a blank view, an empty name list, the position line and the full
+command bar; VIEW opens a character sheet of freed memory (garbage name, stats, money; ITEMS SPELLS TRADE DROP EXIT);
+the first command that leaves the command loop (a step, Look, Encamp) ends both loops (nothing else runs while 8814
+is set), and the reset and the start menu follow (root `:01f1`, C5C0 = 0). A wipe in vector 0 or 1 (inside step 8)
+or in a script switch's init (2.4, then the loop test) leaves at once. Broken screen (rule c), logged in
+`original-bugs.md`: the port tests DS:8814 before every command (`PodAreaLoop.Ended`), so the start menu comes
+straight after the defeat line.
+
 **Camp** `tpov_0040:1ec2` (OVR 0x2108), also PROGRAM 9: run **vector 2** (pre-camp); the camp menu
 `tpov_006b:2829(&interrupted)`; if interrupted ≠ 0: `tpov_00ec:2ed1`, run **vector 3** (camp interrupted). Then
 DS:AE7E := 1, redraw, DS:94D5 := 0, and if global byte 0x21 = 0 and global byte 0x23 ($0024) = 1: `tpov_00ff:0000`.

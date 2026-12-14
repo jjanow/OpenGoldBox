@@ -364,24 +364,52 @@ without it. Then the Client's own EXPORT PNG (`AutomapSession.ExportStitched`) w
   part 2 (115) match the offline walks' counts, block 53 part 2 level 1 (112) square for square, level 2 has 177 of the model's 181 (the four
   past 11,10 W, which leaves the caves for script 80). Big squares stood on from two small squares are exactly the
   model's doubles (block 80's 8, some of 82's 20, Curse's folds). Blocks 32 (1352 squares from entries 0, 5, 6
-  and 13; entry 0 alone 1088) and 81 (246 of map 81's 256) have no model. Every map looks like one coherent place; block 80 and 82 wrap at 0 / 99.
+  and 13, entry 0 alone 1088; 1375 since s190 with the real arrivals from block 80 and the mines) and 81 (246 of map 81's 256) have no model. Every map looks like one coherent place; block 80 and 82 wrap at 0 / 99.
 - **Gates opened by cell** (story flags a walk cannot set): `$4C85` = 1 (the ring of Tyr: the lizard men's barricade
-  on level 6, Oswulf's tomb on level 8), `$4C86` = 1 (the staff of Oswulf: block 82's castle gate at 15,13),
-  `$4CA5` = 8 (block 80's remorhaz done, see below). Curse's doors to destination 0 (block 69 part 1, block 53 part 2
+  on level 6, Oswulf's tomb on level 8), `$4C86` = 1 (the staff of Oswulf: block 82's castle gate at 15,13);
+  s189 also set `$4CA5` = 8 (block 80's remorhaz done), dropped s190. Curse's doors to destination 0 (block 69 part 1, block 53 part 2
   level 2) are left out: their piece leads only back into itself while the pair runs on.
-- **Block 80's remorhaz `[?]`:** before it is beaten, stepping 6,3 W onto 5,3 runs `L8D09`, which puts the party back
-  on `$4BF0` / `$4BF1` without putting back the pair the step routine counted: the pair stays a square west (the walk
-  saw 33,77 → 32,77 on 6,3), so everything stood on afterwards is drawn a square off until the pair is set again
-  (`docs/re/original-bugs.md`; not walked in DOSBox-X).
-- **Block 32's other entries `[?]`:** synthesized (save J, the init run again with `$4BF2` = 35 and `$4C4C` = the
-  entry, `$4CFF` = 0, no switch pass). Entries 5, 6 and 13 fit; entry 9 (from the mines: 4,13 E at 47,38, room 8) does
-  not: entry 0's walk has 6,13 at 47,38, so a walk from it draws the door network again two squares east. The init
-  sets the square, pair and room but never `$4CFF`, and no caller writes it; either the pair is off or room 8 wants a
-  turn. Left out. A real arrival (from block 80 at 1,11 W, entry 12) lands on 5,1 W at 83,9, then the switch pass's
-  vector 0 counts the wall ahead: 82,9 on 5,1, as block 49's arrival (DOSBox-X s171) but with nothing putting it back,
-  so block 32 entered from the crevasse would be drawn a square west. Neither walked in DOSBox-X.
+- **Block 80's remorhaz** (settled s190, "Pair slips" below): the walk now goes through the push-back (no
+  `$4CA5` = 8 gate) and stands on the same 819 squares; the export is unchanged pixel for pixel.
+- **Block 32's other entries:** synthesized (save J, the init run again with `$4BF2` = 35 and `$4C4C` = the
+  entry, `$4CFF` = 0, no switch pass). Entries 5, 6 and 13 fit; every exit to blocks 16, 33 and 34 was taken with
+  `$4CFF` = 0 in the walk (no other script writes it), so turn 0 is the turn those returns bring. Entry 9 (from the
+  mines) and the arrivals whose switch pass counts a step (10, 11, 12): "Pair slips" below. Since s190 the walk
+  also starts from the real arrivals from block 80 (saves-stitch3 H, Up) and the mines (I: SURFACE, No): 23 more
+  squares (70–74,1–7 and 4,19–20), none on a square stood on with other faces.
 - **Found and fixed:** Curse's and SotSB's loads reset every QoL section, though the Client writes them into each engine
   save: a Load lost the automap and its notes (`PorGame.RestoreQol`, s189).
+
+### Pair slips (s190)
+
+Three of SotSB's scripts leave the pair off the party's place for the rest of a stay; DOSBox-X walks (traced copy,
+saves `saves-stitch3` G–J, traces `trace_stitch_80remorhaz`, `_32from80`, `_32mines`, `_32mines4`) show the program
+keeps the wrong pair, so the position line shows it (the s170 rule of block 81) and the automap corrects it:
+
+- **Block 80's remorhaz** (`L8D09`): stepping 6,3 W onto 5,3 counts 32,77, the push-back puts the party on 6,3
+  without the pair, the won fight writes none: 6,3 at 32,77 afterwards (33,77 before), 5,3 at 31,77.
+- **Block 32's switch pass:** after the init writes an entry's square and pair, the pass after the switch runs
+  vector 0, whose step routine counts the wall ahead when it is below 3 (`L8769` → `L87A5`). From block 80 (entry
+  12): 5,1 W at 83,9 (line "83,9 W", drawn by the init), the pass counts 82,9, then 4,1 at 81,9 and 3,1 at 80,9.
+  Entries 10 and 11 (from block 34) face wall 0 too; the rest face 3 or more. The `[?]` of s189 is settled: the
+  program counts it.
+- **Block 32's entry 9 (the mines):** its table puts 4,13 E at 47,38, two squares east of entry 0's network (2,13 at
+  43,38, 5,13 at 46,38, so 4,13 = 45,38); the pass counts 48,38; the shaft's event (guards while `$4C1A` = 0, which
+  every descent leaves, then the question) puts the party on `$4C09` / `$4C08` (`$4C08` = 0 from the lift's menu);
+  No runs `L8983`, which moves the pair a square toward `$4BF0` / `$4BF1` = 3,14 along the first axis that differs
+  and puts the party there: 48,39 (`$4C09` = 3) or 47,38 (4) where the network has 44,39. `$4CFF` comes back as the
+  descent left it (0 in room 8).
+
+**The correction** (`EclAreaLoopRules.StitchedAnchors`, `AutomapTracker.Fixed`): per script, squares whose big
+square is known (with cells that must hold): block 80's 6,3 (`$4C05` = `$4C6B` = 0) at 33,77; block 32 (room
+`$4C4B`, `$4CFF` = 0) room 4's 5,1 at 83,9, room 8's 0,2 at 30,47, room 10's 1,2 at 38,56, room 8's 4,13 at 45,38
+and 3,14 at 44,39 (the tables' pairs and entry 0's network). Standing on one sets the correction to the anchor less
+the pair; it is added to the pair until the script changes, and saved in the automap section (`pairFix`) so a Load
+keeps it. A DOS save made after a slip starts uncorrected until the party stands on an anchor `[?]`.
+`SotsbStitchedWalkTests` replays the four walks (the host's pair is the program's, the automap's party on the
+corrected square); block 80's cover walk goes through the push-back (819, the same PNG); block 32's takes the real
+arrivals (1375, `area-32.png` remade). The mine arrival records only 4,13 and 3,14 (no square where the party
+waited on `$4C09`,0).
 
 ## The screen (`Screens/AutomapScreen.cs`)
 
