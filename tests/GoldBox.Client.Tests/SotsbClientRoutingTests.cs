@@ -186,8 +186,8 @@ public class SotsbClientRoutingTests
         var c = new EclCharacter(new byte[EclCharacter.SotsbRecordSize], EclCharacter.SotsbRecordSize) { Name = "X" };
         Assert.Equal(7, c.Layout!.Slot(CreatureField.Levels)?.Count);
         c[CreatureField.Levels + 6] = 3;
-        var lines = CharacterView.Sheet(new GameText(), c);
-        Assert.NotEmpty(lines);
+        var sheet = SheetRules.Por(new ClientResources(), c, null, null, _ => "");
+        Assert.Equal("3", sheet.Levels);
     }
 
     [Fact]

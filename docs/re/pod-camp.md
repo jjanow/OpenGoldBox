@@ -152,7 +152,8 @@ it looked for (through the effect removal, not the remove-curse routine); the se
   screen redrawn (`tpov_00ec:301c`), the message window cleared.
 - **Alter `tpov_006b:172b`** (Ghidra has no function there; ported as `PodAlterMenu` until s197, now the shell's Alter
   `ShellAlter` with PoD's rules, `PodHostScreens.Alter`): until Exit (5, Escape): Order 0 (`:1445`),
-  Drop 1 (only with more than one member; `tpov_0075:23ca`), Speed 2 (`:15fa`), Icon 3 (the icon editor
+  Drop 1 (only with more than one member; `tpov_0075:23ca`, run whole as `PodDrop` through `PodHostScreens.Drop` with
+  the gate `tpov_00aa:3594`, no longer refused since s198; the start menu's Drop runs the same), Speed 2 (`:15fa`), Icon 3 (the icon editor
   `tpov_0075:3d36`, then `tpov_00ec:2ed1`; the words at DS:32F7), Difficulty 4 (`:156e`).
 - **Check `tpov_006b:03be`**(activity) (`PodCampCheck`): activity 1 (cast) where global byte 1 forbids magic: the
   no-magic message, refused; else the current character with status 1 or not in play: the activity's refusal (cast,

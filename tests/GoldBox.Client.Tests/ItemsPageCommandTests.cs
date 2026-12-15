@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
@@ -90,9 +91,9 @@ public class ItemsPageCommandTests
                 if (q.Count > 0 && q.Peek() is (ItemsEntry e, int at))
                 {
                     q.Dequeue();
-                    return new ListAnswer(entries.ToList().IndexOf(e), at);
+                    return new ListAnswer(entries.ToList().IndexOf(ShellItems.Word(e)), at);
                 }
-                return new ListAnswer(entries.Count - 1, row);
+                return new ListAnswer(entries.Count, row);
             },
         };
         return new Run(t, seen, talk, c, fx, framed);

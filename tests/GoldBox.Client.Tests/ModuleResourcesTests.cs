@@ -31,13 +31,11 @@ public class ModuleResourcesTests
 
         var a = ClientResources.Load(dir);
         var b = ClientResources.Load(mod);
-        Assert.Equal(a.CampMenu, b.CampMenu);
         Assert.Equal(a.MagicMenu, b.MagicMenu);
         Assert.Equal(a.AlterMenu, b.AlterMenu);
         Assert.Equal(a.OrderMenus, b.OrderMenus);
         Assert.Equal(a.PagePrompt, b.PagePrompt);
         Assert.Equal(a.TempleNames, b.TempleNames);
-        Assert.NotNull(b.CampMenu);
         Assert.Equal(Enumerable.Range(0, 257).Select(a.ItemWord), Enumerable.Range(0, 257).Select(b.ItemWord));
         Assert.Equal(Enumerable.Range(0, 58).Select(a.SpellName), Enumerable.Range(0, 58).Select(b.SpellName));
         Assert.Equal(Enumerable.Range(0, 11).Select(a.LevelName), Enumerable.Range(0, 11).Select(b.LevelName));

@@ -59,9 +59,9 @@ public interface IPodPlayer : IShellUi
     /// to the end. Default: not shown.</summary>
     void Introduction(PodIntro intro) { }
 
-    /// <summary>A full-screen text page (PoD's character page <c>tpov_00aa:0041</c>, <see cref="PodCharacterPage"/>) shown
+    /// <summary>A full-screen text page (PoD's character page <c>tpov_00aa:0041</c>, the engine's page <see cref="PodPageDraw.Of"/>) shown
     /// until the next call; an empty list takes it down. Default: not shown (s176 lane W3).</summary>
-    void Page(IReadOnlyList<PodCharacterPage.Draw> draws) { }
+    void Page(IReadOnlyList<PodPageDraw> draws) { }
 
     /// <summary>The horizontal menu <c>tpov_0108:1009</c> that also hands back an extended key (DS:AAE6: Up, Down, Home,
     /// Escape, ...): (word, false) or (scan code, true). Default: <see cref="Menu"/>'s word.</summary>
@@ -172,6 +172,18 @@ public interface IPodPlayer : IShellUi
     int? IShellUi.VerticalMenu(string? prompt, IReadOnlyList<string> items) =>
         items.Count == 0 ? null : Menu(prompt, items, true);
 
+    /// <summary>The training hall's list (the shell's <c>ShellHall</c>): PoD's list window <c>tpov_0108:1d45</c> in the
+    /// party menu's rectangle (column 9, rows 12..0x16, right 0x26, the outer frame, the word "Select") opened on the lit
+    /// row, then <see cref="Menu"/>. The member keys are the commands' gate's (PoD <c>tpov_00aa:3594</c>).</summary>
+    int? IShellUi.VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys)
+    {
+        if (items.Count == 0)
+            return null;
+        SetListWindow(new PodListWindowSpec("Select", 9, 0xC, 0x26, 0x16, true, Row: keys.Lit ?? 0));
+        int i = Menu("", items, true);
+        return i >= 0 && i < items.Count ? i : null;
+    }
+
     /// <summary>PoD's list <c>tpov_0108:1d45</c> (<see cref="ListKeys"/>) in the text window's rectangle with the outer
     /// frame, the words as its word table (Exit added): the word, or null on Escape and Exit.</summary>
     ShellListAnswer? IShellUi.ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words)
@@ -182,6 +194,55 @@ public interface IPodPlayer : IShellUi
         var (key, row) = ListKeys(prompt, rows,
             new PodListWindowSpec(string.Join(' ', PodWords(words)), 1, 1, 0x26, 0x16, true, shown, (byte)(words.Count - 1)));
         return key < words.Count ? new ShellListAnswer(key, row) : null;
+    }
+
+    /// <summary>The shell's list page with its member's heading (the Items page, merge step 9): the outer frame, the member's
+    /// name at (1, 1) in its colour and the title after it in 10 (<see cref="Page"/>), then PoD's list in (1, 5)..(38, 22)
+    /// with the words as its word table (Exit added), opening on the page's row with its word lit; without a member the
+    /// plain list page. The word, or null on Escape and Exit.</summary>
+    ShellListAnswer? IShellUi.ListPage(ShellListPage page)
+    {
+        var self = (IShellUi)this;
+        if (page.Words.Count == 0)
+        {
+            // a page only looked at (DISPLAY, View's SPELLS): the rows on the full-screen page until a key
+            self.TextPage([.. page.Prompt is { Length: > 0 } t ? new[] { t } : [], .. page.Rows]);
+            return null;
+        }
+        if (page.Member is not { } c)
+            return self.ListPage(page.Prompt, page.Rows, page.Words);
+        if (page.Rows.Count == 0 || page.Words.Count == 0)
+            return null;
+        var heading = new List<PodPageDraw> { PodPageDraw.OuterFrame };
+        PodPageDraw.Name(heading, c, 1, 1, false, 0, "");
+        if (page.Prompt is { Length: > 0 } title)
+            heading.Add(new(c.Name.Length + 4, 1, 10, PodWords([title])[0]));
+        Page(heading);
+        if (page.Lit is int lit and >= 0 && lit < page.Words.Count)
+            SetMenuLit((byte)lit);
+        var shown = Enumerable.Range(0, page.Words.Count).ToList();
+        var (key, row) = ListKeys(null, page.Rows,
+            new PodListWindowSpec(string.Join(' ', PodWords(page.Words)), 1, 5, 0x26, 0x16, false, shown,
+                (byte)(page.Words.Count - 1), page.Row));
+        return key < page.Words.Count ? new ShellListAnswer(key, row) : null;
+    }
+
+    /// <summary>The engine's character page (<see cref="ShellSheetPage"/>) on PoD's full-screen page (<see cref="Page"/>),
+    /// then the key menu under it with the lit word; Escape leaves, other extended keys are ignored.</summary>
+    int? IShellUi.SheetMenu(EclCharacter member, ShellSheet sheet, IReadOnlyList<string> words, ShellMenuKeys keys)
+    {
+        Page(PodPageDraw.Of(ShellSheetPage.Cells(sheet)));
+        if (keys.Lit is int lit and >= 0 && lit < words.Count)
+            SetMenuLit((byte)lit);
+        while (true)
+        {
+            // tpov_00aa:0c9d's loop: a word, or Escape (DS:AAE6 set: Exit); any other extended key does nothing
+            var (a, ext) = KeyMenu(null, PodWords(words));
+            if (!ext)
+                return a >= 0 && a < words.Count ? a : null;
+            if (a == 0x1B)
+                return null;
+        }
     }
 
     /// <summary>PoD's member pick (<see cref="PickMember(string)"/>, as WHO runs it).</summary>
@@ -208,7 +269,7 @@ public interface IPodPlayer : IShellUi
     /// colour 10) until a key, then the page taken down.</summary>
     void IShellUi.TextPage(IReadOnlyList<string> lines)
     {
-        Page([PodCharacterPage.Draw.OuterFrame, .. lines.Select((l, i) => new PodCharacterPage.Draw(1, 1 + i, 10, l))]);
+        Page([PodPageDraw.OuterFrame, .. lines.Select((l, i) => new PodPageDraw(1, 1 + i, 10, l))]);
         WaitKey();
         Page([]);
     }
@@ -261,6 +322,9 @@ public sealed class PodHooks
     public Action? StopMusic { get; set; }
     /// <summary>CAST from the command line (word 2, <c>tpov_006b:04f2</c>).</summary>
     public Action<PodGame>? Cast { get; set; }
+    /// <summary>SAVE from the adventure menu (the shell's, MC's SAVE): the camp's Save (<c>tpov_006e:2989</c>: the slot menu,
+    /// then the writer); null: no SAVE on the line.</summary>
+    public Action<PodGame>? Save { get; set; }
     /// <summary>VIEW from the command line (word 3, <c>tpov_00aa:0c9d</c>): the current member's page.</summary>
     public Action<PodGame>? View { get; set; }
     /// <summary>The fight turn menu's View (<c>tpov_005f:09c4</c> calls <c>tpov_00aa:0c9d</c>(var done) with DS:880C = 5)

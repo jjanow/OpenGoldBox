@@ -536,29 +536,4 @@ public static class AmigaView
 
     /// <summary>How long each developer line stays (Delay(100): AmigaDOS ticks of 1/50 s, not scaled by the game speed).</summary>
     public static TimeSpan DeveloperHold => TimeSpan.FromSeconds(GoldBox.Data.Module.Por.PorAmigaText.DeveloperTicks / 50.0);
-
-    /// <summary>
-    /// The page's texts as the Amiga draws them: the DOS layout of <see cref="CombatSheet.Build"/> with the name on
-    /// <see cref="NameRow"/>, and the hit points taken out into <paramref name="amiga"/> with their Amiga colour
-    /// (for <see cref="GoldBox.Core.Explore.TextFont.DrawAmiga"/>). Unchanged when the Amiga pages are off.
-    /// </summary>
-    public static List<(int Col, int Row, string Text, byte Colour)> Sheet(List<(int Col, int Row, string Text, byte Colour)> texts,
-        EclCharacter c, List<(int Col, int Row, string Text, int AmigaColour)> amiga)
-    {
-        if (!On)
-            return texts;
-        string name = Case(c.Name);
-        string hp = c[CreatureField.Hp].ToString(System.Globalization.CultureInfo.InvariantCulture);
-        var l = new List<(int, int, string, byte)>();
-        foreach (var t in texts)
-        {
-            if (t.Col == 1 && t.Row == 1 && t.Text == name)
-                l.Add((t.Col, NameRow, t.Text, t.Colour));
-            else if (t.Col == 4 && t.Row == 18 && t.Text == hp)
-                amiga.Add((t.Col, t.Row, t.Text, c[CreatureField.Hp] < c[CreatureField.HpMax] ? 8 : 10));
-            else
-                l.Add(t);
-        }
-        return l;
-    }
 }

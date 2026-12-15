@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Module.Pod;
 
 namespace GoldBox.Data.Pod;
@@ -9,22 +10,21 @@ namespace GoldBox.Data.Pod;
 public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = null, Action<PodGame>? Save = null);
 
 /// <summary>
-/// The start menu (PoD <c>tpov_0075:011f</c>, lane M2's <see cref="PodStartMenuLoop"/>) on a <see cref="PodGame"/>
-/// (docs/re/pod-explore.md section 6a): the list as a vertical menu of the program's names (<c>PartyMsg.MenuEntry*</c>,
-/// DS:11B9 + 0x2A·k), the questions as Yes / No menus, the commands: Create <see cref="PodCharacterCreation"/>, Drop
-/// <see cref="PodDrop"/>, Train <see cref="PodTraining"/>, Add <see cref="PodAdd"/> (with <see cref="PodSotsbImport"/>
-/// and <see cref="PodJoin"/>), Remove (<see cref="PodPartyList.Remove"/>), View (the View hook), Load / Save (the Client's
-/// slot), Begin, Exit, Modify (<c>tpov_0075:2668</c>, <c>PodStartMenuHost.Modify.cs</c>), the class change
-/// (<c>tpov_0102:0e0c</c>, <c>PodStartMenuHost.ClassChange.cs</c>), the icon editor in Create. The program's DS (<see cref="PodProgram"/>) is needed for Create
-/// and Train.
+/// Pools of Darkness's training hall and start menu (PoD <c>tpov_0075:011f</c>) on a <see cref="PodGame"/>: the shell's
+/// hall (<see cref="ShellHall"/>, backlog step 18b merge step 11) with PoD's rules (<see cref="PodHall"/>), the questions
+/// as Yes / No menus, the commands: Create <see cref="PodCharacterCreation"/>, Delete (PoD's Drop, <see cref="PodDrop"/>),
+/// Train <see cref="PodTraining"/>, Add <see cref="PodAdd"/> (with <see cref="PodSotsbImport"/> and <see cref="PodJoin"/>),
+/// Remove (<see cref="PodPartyList.Remove"/>), View (the View hook), Load / Save (the Client's slot), Begin, Exit, Modify
+/// (<c>tpov_0075:2668</c>, <c>PodStartMenuHost.Modify.cs</c>), the class change (<c>tpov_0102:0e0c</c>,
+/// <c>PodStartMenuHost.ClassChange.cs</c>), the shell's icon editor in Create (<see cref="ShellIcon"/>). The program's DS
+/// (<see cref="PodProgram"/>) is needed for Create and Train.
 /// </summary>
-public sealed partial class PodStartMenuHost : IPodStartMenuCalls
+public sealed partial class PodStartMenuHost : IPodHallCalls
 {
     // The PoD routines this host stands for (one per line, for the routine ledger's status pass):
-    // PoD tpov_0075:011f the party menu (on PodStartMenuLoop)
+    // PoD tpov_0075:011f the party menu (the shell's hall on PodHall)
     // PoD tpov_00aa:3594 the one-line gate (Gate)
     // PoD tpov_0108:2254 the yes / no question (Ask)
-    // PoD tpov_0108:1d45 the list window (Pick)
     // PoD tpov_006e:0ad8 the roster writer (WriteOut)
 
     private readonly PodGame _g;
@@ -32,9 +32,6 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     private readonly PodProgram? _program;
     private readonly IReadOnlyDictionary<string, string>? _texts;
     private byte _ae83 = 1;
-
-    /// <summary>The thirteen names in command order (k): MenuEntry0..10, the input entry (k = 11), MenuEntry11 (k = 12).</summary>
-    public IReadOnlyList<string> Names { get; }
 
     /// <summary>Exit to DOS was answered: the program's end (root:6700(0)).</summary>
     public bool Quitted { get; private set; }
@@ -45,13 +42,6 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
         _files = files;
         _program = program;
         _texts = g.Content.ModuleTexts();
-        var names = new List<string>();
-        for (int k = 0; k < PodStartMenu.Count; k++)
-        {
-            string key = k < 11 ? $"PartyMsg.MenuEntry{k}" : k == 11 ? "PartyMsg.SotsbMenuEntryInput" : "PartyMsg.MenuEntry11";
-            names.Add(T(key, ((PodMenuEntry)k).ToString()));
-        }
-        Names = names;
     }
 
     private string T(string key, string fallback) => _texts?.GetValueOrDefault(key) is { Length: > 0 } t ? t : fallback;
@@ -59,89 +49,117 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     private EclParty Party => _g.Memory.Party ??= new EclParty();
     private Span<byte> Globals => _g.Memory.PodGlobals;
 
-    /// <summary>The menu run until Begin or Exit (PoD <c>tpov_0075:011f</c>): the loop's DS cells are the VM's game mode
-    /// (DS:880C) and previous mode (DS:880D), written back after each pass. True when the party set out (Begin).</summary>
+    /// <summary>
+    /// The hall until Begin or Exit (PoD <c>tpov_0075:011f</c>): the rules' DS cells are the VM's game mode (DS:880C)
+    /// and previous mode (DS:880D), read before each menu and written back after each entry. True when the party set out.
+    /// </summary>
     public bool Run()
     {
         var m = _g.Memory;
-        // The loop reads the global bytes 0x23 / 0x2F and Begin writes 0x2F: a copy kept in step with the live area
-        // around each pass (the commands write the live one).
+        // The rules read the global bytes 0x23 / 0x2F and Begin writes 0x2F: a copy kept in step with the live area
+        // around each entry (the commands write the live one).
         var globals = new byte[Globals.Length];
-        var loop = new PodStartMenuLoop(this, globals, Names)
+        var hall = new PodHall(this, globals)
         {
             D880C = m.GameMode,
             D880D = m.PreviousGameMode,
             D880E = _g.Vm.NewGameAlternate,
         };
-        loop.Enter();
-        m.GameMode = loop.D880C;
-        m.PreviousGameMode = loop.D880D;
-        while (true)
+        hall.Enter();
+        m.GameMode = hall.D880C;
+        m.PreviousGameMode = hall.D880D;
+        var rules = hall.Rules(code => PodMemberKeys.ApplyCode(Party, code));
+        byte c = 0, d = 0;
+        int loadsBefore = 0, secretBefore = 0;
+        void Before()
         {
-            // DS:880C / 880D are the VM's; the loop's copies follow them, and what the loop writes itself (Begin, the
+            // DS:880C / 880D are the VM's; the rules' copies follow them, and what the rules write themselves (Begin, the
             // start-over) goes back. The commands' own writes (Load's tpov_006e:203e) stay.
             Globals.CopyTo(globals);
-            byte c = loop.D880C = m.GameMode, d = loop.D880D = m.PreviousGameMode;
-            int loadsBefore = _g.Loads, secretBefore = _g.SecretLoads;
-            var r = loop.Pass();
+            c = hall.D880C = m.GameMode;
+            d = hall.D880D = m.PreviousGameMode;
+            loadsBefore = _g.Loads;
+            secretBefore = _g.SecretLoads;
+        }
+        void After()
+        {
             Globals[PodStartMenu.TrainGlobal] = globals[PodStartMenu.TrainGlobal];
             if (_g.Loads != loadsBefore || _g.SecretLoads != secretBefore)
             {
-                // A load in this pass (read s187, tpov_006e:203e): DS:8811 := (DS:AE83 = 1) (:2352-:235c: 1 for Pools,
-                // 0 for Secret; the game's Loaded, which the area loop's entry tpov_0040:2a30 reads as DS:8811) and
-                // DS:880C := 0 (:2818). A Pools load takes DS:880D and DS:880C from the .PTY (:23b7, :23d1) first; Begin's
+                // A load (read s187, tpov_006e:203e): DS:8811 := (DS:AE83 = 1) (:2352-:235c: 1 for Pools, 0 for Secret;
+                // the game's Loaded, which the area loop's entry tpov_0040:2a30 reads as DS:8811) and DS:880C := 0
+                // (:2818). A Pools load takes DS:880D and DS:880C from the .PTY (:23b7, :23d1) first; Begin's
                 // DS:880C := DS:880D then takes the saved previous mode, and with DS:8811 set picks its start by that
                 // mode. A Secret load (PodSecretLoad) reads no modes: Begin starts a new game with its party (s188).
-                _g.Memory.GameMode = 0;
-                loop.D8811 = _g.Loaded;
+                m.GameMode = 0;
+                hall.D8811 = _g.Loaded;
             }
             else
             {
                 // A game loaded before the menu (--save, the Client's start) still takes Begin's mode (s186 lane R2:
                 // the training hall's Begin left mode 0, the start menu's screen, over the script).
-                if (loop.D880C != c)
-                    _g.Memory.GameMode = loop.D880C;
-                if (loop.D880D != d)
-                    _g.Memory.PreviousGameMode = loop.D880D;
+                if (hall.D880C != c)
+                    m.GameMode = hall.D880C;
+                if (hall.D880D != d)
+                    m.PreviousGameMode = hall.D880D;
             }
-            if (r == PodStartMenuLoop.Result.Begun)
-                return true;
-            if (r == PodStartMenuLoop.Result.Quit)
-                return false;
         }
+        var shell = new HallRules
+        {
+            Before = () =>
+            {
+                Before();
+                rules.Before!();
+                P.ClearText(); // root:14f4(1): the menu's frame
+            },
+            Offered = rules.Offered,
+            Picked = rules.Picked,
+            Create = Then(rules.Create!),
+            Delete = Then(rules.Delete!),
+            Modify = Then(rules.Modify!),
+            Train = Then(rules.Train!),
+            ChangeClass = Then(rules.ChangeClass!),
+            View = Then(rules.View!),
+            Add = Then(rules.Add!),
+            Remove = Then(rules.Remove!),
+            Load = Then(rules.Load!),
+            Save = Then(rules.Save!),
+            Begin = () =>
+            {
+                bool left = rules.Begin!();
+                After();
+                if (left)
+                    P.ClearText(); // tpov_0108:167d
+                return left;
+            },
+            Exit = () =>
+            {
+                bool quit = rules.Exit!();
+                After();
+                return quit;
+            },
+            MemberKey = rules.MemberKey,
+        };
+        return ShellHall.Run(P, shell) == HallEnd.Begun;
+
+        Action Then(Action a) => () =>
+        {
+            a();
+            After();
+        };
     }
 
-    // ---- IPodStartMenuCalls ----------------------------------------------------------------------------------------
+    // ---- IPodHallCalls ---------------------------------------------------------------------------------------------
     public bool HasCurrent => Party.Current is not null;
     public bool HasParty => Party.Members.Count > 0;
     public byte CurrentNpcByte => Party.Current?[0x147] ?? 0;
-    public void Frame() => P.ClearText();
-    public void PartyRedraw() { }
-    public void BuildList(int count) { }
-    public void Window(int kind) { }
-    public void FreeList() { }
-
-    public string? Pick(IReadOnlyList<string> names, ref int position)
-    {
-        if (names.Count == 0)
-            return null;
-        // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", DS:2B8D "Select", 9, 0xC, 0x26, 0x16, ..., exit 0, last 0), on the
-        // screen root:14f4(1) cleared and framed (Frame) with the party list tpov_00ec:07c0 (s186 lane R2: the prompt is
-        // DS:278C's empty string, the menu row reads "SELECT" once as DOSBox-X's start-menu/menu_empty shows)
-        // the list opens on the kept position [bp-0x20] (s187: DOSBox-X lights the row last picked, e.g. Load Saved Game's
-        // row 2 again after the load; the Client lit row 0)
-        P.SetListWindow(new PodListWindowSpec(T("Pick.Select", "Select").Trim(), 9, 0xC, 0x26, 0x16, true, Row: position));
-        int i = P.Menu("", names, true);
-        position = Math.Clamp(i, 0, names.Count - 1);
-        return names[position];
-    }
 
     public void Run(PodMenuEntry entry)
     {
         switch (entry)
         {
             case PodMenuEntry.Create: Create(); break;
-            case PodMenuEntry.Drop: PodDrop.Run(new DropCalls(this)); break;
+            case PodMenuEntry.Drop: PodHostScreens.Drop(_g, Gate); break;
             case PodMenuEntry.Train: Train(); break;
             case PodMenuEntry.Add: Add(); break;
             case PodMenuEntry.View:
@@ -151,7 +169,6 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
                     P.Refused("VIEW");
                 break;
             case PodMenuEntry.Modify: Modify(); break; // PodStartMenuHost.Modify.cs (lane W3)
-            case PodMenuEntry.InitializeInput: break;              // tpov_0075:4e86: the input drivers, a machine setting (N)
         }
     }
 
@@ -214,12 +231,10 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     }
 
     public void Start(PodBeginStart start) { } // root:1557 / root:153b: the Client draws its own frame
-    public void Begun() => P.ClearText();      // tpov_0108:167d
-    public void PositionLine() { }              // tpov_00ec:301c: the Client's status line
 
     public bool Ask(int text, bool yes)
     {
-        string q = text == PodStartMenuLoop.UnsavedText ? T("PodStart.Unsaved", "game not saved. quit anyway? ")
+        string q = text == PodHall.UnsavedText ? T("PodStart.Unsaved", "game not saved. quit anyway? ")
             : T("PartyMsg.QuitToDos", "Quit to DOS ");
         var words = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         // tpov_0075:05cf / :05f3: tpov_0108:2254(text, DS:5363), No lit; 2254 hands the text to the menu tpov_0108:1009 as
@@ -247,34 +262,6 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
     public void NewGame() => PodStart.Apply(_g.Vm, PodStartKind.Reset); // tpov_0079:08a7
 
     // ---- Drop ------------------------------------------------------------------------------------------------------
-    private sealed class DropCalls(PodStartMenuHost h) : IPodDropCalls
-    {
-        public bool HasCurrent => h.HasCurrent;
-        public byte InPlay => h.Party.Current?[0x1EE] ?? 0;
-        public bool Gate() => h.Gate();
-        private string Name => h.Party.Current?.Name ?? "";
-
-        public bool Ask(PodDropText text) => h.YesNo(text == PodDropText.Question
-            ? h.T("PartyMsg.Drop", "Drop ") + Name + h.T("PartyMsg.Forever", " forever?")
-            : h.T("PartyMsg.AreYouSure", "Are you sure?"), 1); // tpov_0075:241b / :243d: DS:5363, No lit
-
-        public void Say(PodDropText text)
-        {
-            string s = text switch
-            {
-                PodDropText.Dumped => h.T("PartyMsg.YouDump", "You dump ") + Name + h.T("PartyMsg.OutBack", " out back."),
-                PodDropText.Farewell => Name + h.T("PartyMsg.BidsFarewell", " bids you farewell."),
-                _ => Name + h.T("PartyMsg.SighOfRelief", " breathes a sigh of relief."),
-            };
-            h.P.Print(s, true);
-            h.P.WaitKey();
-        }
-
-        public void Erase() => h._files.Roster.Erase(Name);
-        public void RemoveCurrent() => PodPartyList.Remove(h.Party, h.Globals, false, true);
-        public void PartyRedraw() { }
-    }
-
     // ---- Add -------------------------------------------------------------------------------------------------------
     /// <summary>Add on a copy of the global area (PodAdd takes an array): the party size 0x1F written back.</summary>
     private void Add()
@@ -437,7 +424,7 @@ public sealed partial class PodStartMenuHost : IPodStartMenuCalls
             }
             while (!PodCharacterCreation.NameAccepted(name));
             cc.SetName(name);
-            PodHostScreens.IconEditor(_g, cc.Character); // PoD tpov_0075:3d36 (lane W3)
+            PodHostScreens.IconEditor(_g, cc.Character); // PoD tpov_0075:3d36: the shell's editor
             cc.Keep();
             if (!YesNo(T("PartyMsg.SaveCharacter", "Save ") + name + T("PartyMsg.SaveCharacterEnd", "?"), 0)) // tpov_0075:2171: DS:5362, Yes lit
                 return;

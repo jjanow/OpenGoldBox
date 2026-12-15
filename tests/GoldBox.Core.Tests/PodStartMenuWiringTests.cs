@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Module;
 using GoldBox.Data.Pod;
@@ -43,18 +44,18 @@ public class PodStartMenuWiringTests
         return c;
     }
 
+    /// <summary>The shell's hall list on PoD's player (backlog step 18b merge step 11): PoD's list window in the party
+    /// menu's rectangle (9, 12)–(0x26, 0x16) with the outer frame, opened on the lit row, no prompt.</summary>
     [PodFact]
-    public void The_list_has_no_prompt_and_a_framed_screen()
+    public void The_hall_list_is_the_party_menus_window_on_the_lit_row()
     {
-        // tpov_0075:02b0: tpov_0108:1d45(DS:278C "", "Select", 9, 0xC, 0x26, 0x16) after root:14f4(1); DOSBox-X's
-        // start-menu/menu_empty: the frame, the list from (9, 12) and "SELECT" alone on row 24 (s186 lane R2: the Client
-        // drew "SELECTSELECT" over the explore layout)
-        var (_, p, h) = Host();
-        int position = 0;
-        h.Pick(h.Names.Take(3).ToList(), ref position);
+        var (_, p, _) = Host();
+        p.Answers.Enqueue(1);
+        Assert.Equal(1, ((IShellUi)p).VerticalMenu(ShellHall.Prompt, ["CREATE CHARACTER", "ADD CHARACTER", "EXIT"],
+            new ShellMenuKeys { Members = true, Lit = 2 }));
         Assert.Equal("", p.Prompts.Single());
         var w = p.Windows.Single();
-        Assert.Equal((9, 0xC, 0x26, 0x16, true), (w.Left, w.Top, w.Right, w.Bottom, w.OuterFrame));
+        Assert.Equal((9, 0xC, 0x26, 0x16, true, 2), (w.Left, w.Top, w.Right, w.Bottom, w.OuterFrame, w.Row));
     }
 
     [PodFact]
@@ -104,8 +105,8 @@ public class PodStartMenuWiringTests
         public Queue<(byte, byte)> Keys { get; } = new();
         public List<string> Log { get; } = [];
         public int Pages { get; private set; }
-        public IReadOnlyList<PodCharacterPage.Draw> LastPage { get; private set; } = [];
-        public List<IReadOnlyList<PodCharacterPage.Draw>> AllPages { get; } = [];
+        public IReadOnlyList<PodPageDraw> LastPage { get; private set; } = [];
+        public List<IReadOnlyList<PodPageDraw>> AllPages { get; } = [];
         public List<(string Text, byte Ink, int Ms)> BottomLines { get; } = [];
         public void BottomLine(string text, byte ink, int milliseconds) => BottomLines.Add((text, ink, milliseconds));
         public void Print(string text, bool clearFirst) => Log.Add("print " + text);
@@ -125,7 +126,7 @@ public class PodStartMenuWiringTests
         public List<byte> Lits { get; } = [];
         public void SetMenuLit(byte lit) => Lits.Add(lit);
         public (byte Ascii, byte Scan) ReadKey() => Keys.Count > 0 ? Keys.Dequeue() : ((byte)0, (byte)0x50);
-        public void Page(IReadOnlyList<PodCharacterPage.Draw> draws)
+        public void Page(IReadOnlyList<PodPageDraw> draws)
         {
             Pages++;
             LastPage = draws;
@@ -178,7 +179,7 @@ public class PodStartMenuWiringTests
         var (_, p, h) = KeyHost();
         p.KeyAnswers.Enqueue((0x1B, true));
         p.KeyAnswers.Enqueue((1, false));
-        Assert.False(h.Ask(PodStartMenuLoop.QuitText, yes: true));
+        Assert.False(h.Ask(PodHall.QuitText, yes: true));
         Assert.Equal([2, 2], p.Lits);
     }
 
@@ -198,8 +199,8 @@ public class PodStartMenuWiringTests
         Assert.Equal(2, p.Log.Count(l => l == "keymenu Select"));
     }
 
-    /// <summary>s186 lane R2: Modify's hit points field lit (Up from Strength) draws PoD tpov_00ec:0baa's lit form, byte
-    /// +0x1FC at (0x1F, 3) in colour 13; Raise adds one.</summary>
+    /// <summary>s186 lane R2: Modify's hit points field lit (Up from Strength); since merge step 9 on the engine's page:
+    /// byte +0x1FC at the page's HP place (4, 18) in its lit colour 13; Raise adds one.</summary>
     [PodFact]
     public void Modify_lights_the_hit_points()
     {
@@ -211,8 +212,8 @@ public class PodStartMenuWiringTests
         p.KeyAnswers.Enqueue((PodModify.Raise, false));
         p.KeyAnswers.Enqueue((PodModify.Keep, false));
         h.Run(PodMenuEntry.Modify);
-        Assert.Contains(p.AllPages, page => page.Any(d => d is { Col: 0x1F, Row: 3, Colour: 13 } && d.Text == r[0x1FC].ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        Assert.DoesNotContain(p.AllPages[0], d => d is { Col: 0x1F, Row: 3, Colour: 13 });
+        Assert.Contains(p.AllPages, page => page.Any(d => d is { Col: 4, Row: 18, Colour: 13 } && d.Text == r[0x1FC].ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.DoesNotContain(p.AllPages[0], d => d is { Col: 4, Row: 18, Colour: 13 });
     }
 
     /// <summary>s186 lane R2: Train's refusal is root:54b0(text, 14, 0), the bottom row for global byte 0x11 × 100 ms
@@ -243,18 +244,19 @@ public class PodStartMenuWiringTests
         Assert.DoesNotContain(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal) && l != "keymenu Select");
     }
 
-    /// <summary>PoD tpov_0075:3d36: Parts, Head, Next, Keep, Exit (parts), Exit (main), Yes: the head moved one on.</summary>
+    /// <summary>The shell's icon editor on PoD's record (PoD tpov_0075:3d36 is the same editor): Parts, Head, Next, Keep,
+    /// Exit (parts), Exit (main), Yes: the head (0x19A) moved one on.</summary>
     [PodFact]
     public void Icon_editor_steps_the_head_and_keeps_it()
     {
         var (g, p, _) = KeyHost();
         var c = g.Memory.Party!.Current!;
-        c.Record[PodIconEditor.Head] = 4;
+        c.Record[0x19A] = 4;
         foreach (var a in new (int, bool)[] { (0, false), (0, false), (0, false), (2, false), (2, false), (4, false) })
             p.KeyAnswers.Enqueue(a);
         p.Answers.Enqueue(0); // Yes
         PodHostScreens.IconEditor(g, c);
-        Assert.Equal(5, c.Record[PodIconEditor.Head]);
+        Assert.Equal(5, c.Record[0x19A]);
     }
 
     /// <summary>The View page (PoD tpov_00aa:0c9d) shows the character page (PoD tpov_00aa:0041) and Exit takes it down.</summary>

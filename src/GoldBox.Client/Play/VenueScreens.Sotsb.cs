@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Client.Play;
 
@@ -11,43 +12,6 @@ public static partial class VenueScreens
     private static readonly string[] SotsbCures =
         ["BLINDNESS", "SICKNESS", "LIGHT WOUNDS", "SERIOUS WOUNDS", "CRITICAL WOUNDS", "HEAL", "POISON", "RAISE", "CURSE",
          "STONE", "EXIT"];
-
-    /// <summary>
-    /// SotSB's heal list <c>tpov_006c:09c5</c>: the window <c>root:1d5f</c> (no rule under the title), the title "NAME,
-    /// how can we help you?" at (1, 1), the names in the window (2, 4)–(38, 15) with the words Heal and Exit, from the row
-    /// the last pass left (0 on entry); H or Return runs the lit row on the current member (<see cref="SotsbTemple"/>,
-    /// free), Exit and Escape leave. Then the screen is drawn again and the party list. The list holds **ten** rows
-    /// (<c>tpov_016b:18f5(list, 10)</c> fills k = 1..10 from DS:0123 + 41·k; DOSBox-X s156): the eleventh string, Exit,
-    /// and the routine's row-10 branch are never reached.
-    /// </summary>
-    private static void SotsbHealList(TradeContext t)
-    {
-        var names = (t.TempleNames is { Count: SotsbTemple.Rows } own ? own : SotsbCures).Select(n => AmigaView.Case(n)).ToList();
-        int position = 0;
-        while (t.Current is { } c)
-        {
-            string who = AmigaView.Case(c.Name);
-            var full = HealPage(t, names.Take(SotsbTemple.Rows - 1).ToList(), who, position);
-            var page = full with { Spell = full.Spell! with { NoTitleRule = true } };
-            var a = t.Dialog.Page(page);
-            if (a.Action != 0 || a.Row < 0 || a.Row >= SotsbTemple.Rows - 1)
-            {
-                t.Dialog.Text.Clear();
-                return;
-            }
-            position = a.Row;
-            t.ShowPageUnder(page);
-            try
-            {
-                if (!Seam(t, "CURE", a.Row))
-                    new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)a.Row, c);
-            }
-            finally
-            {
-                t.ShowPageUnder(null);
-            }
-        }
-    }
 
     /// <summary>
     /// SotSB's after-combat summary <c>tpov_0072:09d7</c> (docs/re/sotsb-town.md section 9 Y1): the full-screen window
@@ -84,73 +48,48 @@ public static partial class VenueScreens
     }
 
     /// <summary>
-    /// The vault's menu (<c>tpov_0066:0060</c>, DS:67E7 = 8): "View", then " Take" while the pool holds money or the list
-    /// items, then " Pool Exit" (CS:000A–0015), no prompt; V View, T the loot's Take (<c>tpov_0072:0dee</c>), P the
-    /// member's money into the pool (<c>tpov_013c:0581</c>), E leaves (no question: what is left is kept). Up / Down
-    /// pick the member.
+    /// SotSB's vault (<c>tpov_0066:0060</c>, DS:67E7 = 8): the shell's vault (<see cref="ShellVault"/>, backlog step 18b
+    /// merge step 8): View (Deposit within the Items page, <see cref="Venue.Vault"/>), Take the shell's take on the vault's
+    /// pool (<see cref="TreasureRulesOf"/>), Pool; SotSB has no Money or Items word of its own (null: not offered); Exit
+    /// keeps what is left.
     /// </summary>
-    public static void SotsbVault(TradeContext t)
+    public static void SotsbVault(TradeContext t) => ShellVault.Run(t.Dialog, new VaultVenue
     {
-        t.VenueRedrawn();
-        while (true)
+        Enter = () =>
         {
-            bool take = t.PoolHasMoney || t.Treasure.Count > 0;
-            string[] menu = take ? ["VIEW", "TAKE", "POOL", "EXIT"] : ["VIEW", "POOL", "EXIT"];
-            // tpov_0066:0399: an extended Up / Down (0x48 / 0x50) goes to the member pick tpov_0100:39ae; other
-            // extended keys and the letters G / O do nothing.
-            int i = t.Dialog.Menu(menu, cancel: -1, partySelect: true, sotsbMembers: true);
-            if (t.SelectMember(i))
-                continue;
-            switch (i >= 0 && i < menu.Length ? menu[i] : "")
-            {
-                case "VIEW": CharacterView.Run(t, Venue.Vault); break; // DS:67E7 = 8
-                case "TAKE": LootTake(t); break; // money only: the coin list lights the menu cell, Take's word 2 (Exit)
-                case "POOL": MoneyScreens.Pool(t); break;
-                case "EXIT": return;
-                default: break; // Escape (0) is no word here: the loop goes on
-            }
-        }
-    }
+            t.VenueRedrawn();
+            return true;
+        },
+        HasTreasure = () => t.PoolHasMoney || t.Treasure.Count > 0,
+        View = () => CharacterView.Run(t, Venue.Vault), // DS:67E7 = 8
+        Take = TreasureRulesOf(t),
+        Pool = () => MoneyScreens.Pool(t),
+        MemberKey = i => t.SelectMember(i),
+    });
 
     /// <summary>
-    /// SotSB's camp Fix (<c>tpov_00e1:2f86</c>, <see cref="SotsbCampFix"/>): its two quiet rests run as the camp's Rest
-    /// does (handler messages on rows 18–22, the position line held) without the rest-time menu, the stop question or
-    /// the rest time shown; each cure names the member with its text and a pause. True when a rest was interrupted.
+    /// SotSB's FIX rule (<c>tpov_00e1:2f86</c>, <see cref="SotsbCampFix"/>) for the shell's FIX: its two quiet rests run
+    /// as the camp's Rest does; each cure names the member with SotSB's text through the shell's message. Null without
+    /// the game's Random (a test's context).
     /// </summary>
-    public static bool SotsbFix(CampContext c)
+    public static FixRules? SotsbFixRules(CampContext c)
     {
         if (c.SotsbRandom is not { } random)
+            return null;
+        SotsbCampFix Make(Action<EclCharacter, string> say) =>
+            new(random, new SotsbFixScreen(c, say), c.Party.Members, c.Rest.State.RestTime)
+            {
+                ClassLevels = c.Effects?.SotsbClassLevels,
+            };
+        return new FixRules
         {
-            c.Refuse?.Invoke("the camp's Fix");
-            return false;
-        }
-        var fix = new SotsbCampFix(random, new SotsbFixScreen(c), c.Party.Members, c.Rest.State.RestTime)
-        {
-            ClassLevels = c.Effects?.SotsbClassLevels,
+            Missing = () => Make((_, _) => { }).Missing(),
+            Run = say => Make(say).Run(),
         };
-        if (fix.Missing() == 0)
-            return false; // tpov_00e1:2f86: nothing at all, the text box untouched
-        var shown = c.OutsideMessages(resting: true);
-        void OnEffect(EclCharacter t, EffectEvent e) => shown.Show(t, e, c.Effects);
-        if (c.Effects is { } fx)
-            fx.Event += OnEffect;
-        c.Trade.HoldPositionLine(true);
-        try
-        {
-            bool interrupted = fix.Run();
-            c.Dialog.Text.Clear(); // the rest loop tpov_010c:0d25 ends with the text box cleared
-            return interrupted;
-        }
-        finally
-        {
-            c.Trade.HoldPositionLine(false);
-            if (c.Effects is { } fx2)
-                fx2.Event -= OnEffect;
-        }
     }
 
     /// <summary>The Client's side of <see cref="ISotsbFixCalls"/>: the temple's effect calls, the camp's quiet rest.</summary>
-    private sealed class SotsbFixScreen(CampContext c) : ISotsbFixCalls
+    private sealed class SotsbFixScreen(CampContext c, Action<EclCharacter, string> say) : ISotsbFixCalls
     {
         private readonly SotsbTempleScreen _temple = new(c.Trade);
 
@@ -171,7 +110,7 @@ public static partial class VenueScreens
                 SotsbCampFix.Said.DiseaseCured => Msg.SotsbFixDisease,
                 _ => Msg.SotsbFixSight,
             }];
-            MemberMessage(c.Trade, m, AmigaView.Case(m.Name), AmigaView.Case(s.Length > 40 ? s[..40] : s), pause: true);
+            say(m, AmigaView.Case(s));
         }
 
         public bool Heal(EclCharacter m, byte amount) =>

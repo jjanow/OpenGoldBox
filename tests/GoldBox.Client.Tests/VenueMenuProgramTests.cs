@@ -52,74 +52,52 @@ public class VenueMenuProgramTests
         return party;
     }
 
-    /// <summary>The program's events of one loop case that the loop itself makes (inside a sub-routine: tagged, left out).</summary>
-    private static List<string> ProgramEvents(JsonElement log)
-    {
-        var got = new List<string>();
-        string? text = null;
-        int colour = 0;
-        foreach (var e in log.EnumerateArray())
-        {
-            string kind = e[0].GetString()!;
-            if (kind.Contains(':') || kind is "appraiseMenu")
-                continue;
-            if (kind == "text")
-            {
-                text = (text is null ? "" : text + " ") + e[1].GetString();
-                colour = e[3].GetInt32();
-                continue;
-            }
-            if (text is not null)
-            {
-                got.Add($"text {Norm(text)} in {colour}");
-                text = null;
-            }
-            got.Add(kind switch
-            {
-                "menu" => $"menu {Norm(e[1].GetString()!)} @{e[4].GetInt32()}",
-                "sub" => $"sub {e[1].GetString()} @{e[2].GetInt32()}",
-                "cure" => $"cure {e[1].GetInt32()} @{e[2].GetInt32()}",
-                "pool" => "pool " + string.Join(",", e[1].EnumerateArray().Select(v => v.GetUInt32())),
-                "exitq" => $"exitq {e[2].GetInt32()}",
-                "page" => $"page [{string.Join("|", e[1].EnumerateArray().Select(v => Norm(v.GetString()!)))}] at {e[2].GetInt32()} '{Norm(e[3].GetString()!)}'",
-                _ => kind,
-            });
-        }
-        if (got.Count > 0 && got[0] == "redraw")
-            got.RemoveAt(0); // the loop's entry redraw (START 0x3379 with DS:49F3 = 1): the Client's host draws the venue
-        return got;
-    }
+    /// <summary>One pass of the program's menu loop: the word it ran (null: none, the key did nothing; "EXIT" also when
+    /// the loop ended), the member current on the next pass, the exit question's answers and the heal list's pages.</summary>
+    private sealed record Round(string? Word, int MemberAfter, List<int> Exits, List<JsonElement> Pages);
 
-    /// <summary>The Client's answer to the program's key at a bottom-line menu, as ExploreScreen maps a key (hotkeys,
-    /// the member letters, the extended-key map; the arrows and Home / End keep their Client meaning), or null.</summary>
-    private static int? MenuAnswer(ChoiceRequest c, int key, bool ext)
+    /// <summary>The program's passes of one case (the loop's own events; a sub-routine's inner events, tagged, left out).</summary>
+    private static List<Round> Rounds(JsonElement log, int currentAfter)
     {
-        if (!ext)
+        var events = log.EnumerateArray().Where(e => !e[0].GetString()!.Contains(':') && e[0].GetString() != "appraiseMenu").ToList();
+        var rounds = new List<Round>();
+        for (int i = 0; i < events.Count; i++)
         {
-            for (int i = 0; i < c.Items.Count; i++)
-                if (c.HotkeyOf(i) == (char)key)
-                    return i;
-            if (c.MemberLetters is { Length: 2 } ml)
-                return (char)key == ml[0] ? ChoiceRequest.PreviousMember : (char)key == ml[1] ? ChoiceRequest.NextMember : null;
-            return null;
+            if (events[i][0].GetString() != "menu")
+                continue;
+            int j = i + 1;
+            while (j < events.Count && events[j][0].GetString() != "menu")
+                j++;
+            var pass = events.Skip(i + 1).Take(j - i - 1).ToList();
+            string? word = pass.FirstOrDefault(e => e[0].GetString() == "sub") is { ValueKind: JsonValueKind.Array } sub ? sub[1].GetString() : null;
+            var exits = pass.Where(e => e[0].GetString() == "exitq").Select(e => e[2].GetInt32()).ToList();
+            if (word is null && (exits.Count > 0 || j == events.Count))
+                word = "EXIT"; // the exit question, or the loop's end with no money in the pool
+            int after = j < events.Count ? events[j][4].GetInt32() : currentAfter;
+            rounds.Add(new Round(word, after, exits, [.. pass.Where(e => e[0].GetString() == "page")]));
         }
-        return key switch
-        {
-            0x48 or 0x50 or 0x4B or 0x4D => null, // Up / Down / Left / Right: the Client's menu moves (none here)
-            0x47 when c.PartySelect => ChoiceRequest.PreviousMember,
-            0x4F when c.PartySelect => ChoiceRequest.NextMember,
-            _ => c.ExtendedKeys?.Invoke((byte)key),
-        };
+        return rounds;
     }
 
     private sealed class Stop : Exception;
 
+    /// <summary>
+    /// The shell's temple and shop (backlog step 18b merge step 8: <see cref="GoldBox.Core.Shell.ShellTemple"/>,
+    /// <see cref="GoldBox.Core.Shell.ShellShop"/>) on PoR's rules, driven by what the program's loops did: each pass's word
+    /// (the program's keys taken as the program took them), the member it moved to, the exit question's answers and the
+    /// heal list's picks (0x4F4E). Compared: the words run with the current member (the sub-routines trapped as the
+    /// oracle traps them), the cures with their rows and member, the exit question's answers, the member and the pool after.
+    /// The program's presentation (its menu lines and key maps, the party lists, redraws, boxes and list pages) is not
+    /// compared. A case where the program ran a word the shell's line does not offer (the temple's Take, Pool, Share and
+    /// Appraise, now the shop's and the View menu's; a fuzzed key reaching Take or Share with an empty pool) is counted
+    /// and not compared.
+    /// </summary>
     [OracleFact]
-    public void The_temple_and_shop_loops_match_0x5280_and_0x7212_with_the_heal_list_0x4F4E()
+    public void The_temple_and_shop_loops_on_the_shell_match_0x5280_and_0x7212_with_the_heal_list_0x4F4E()
     {
         var (root, program, text) = Data.Value;
         var fails = new List<string>();
-        int n = 0, heals = 0, pages = 0;
+        int n = 0, compared = 0, offLine = 0, heals = 0, pages = 0;
         foreach (string section in new[] { "temple", "shop" })
         {
             bool shop = section == "shop";
@@ -128,72 +106,73 @@ public class VenueMenuProgramTests
                 string what = $"{section} {n++}";
                 var party = Party(k);
                 var log = k.GetProperty("log");
-                var want = ProgramEvents(log);
-                var menus = new Queue<JsonElement>(log.EnumerateArray().Where(e => e[0].GetString() == "menu"));
-                var exits = new Queue<JsonElement>(log.EnumerateArray().Where(e => e[0].GetString() == "exitq"));
+                var rounds = new Queue<Round>(Rounds(log, k.GetProperty("currentAfter").GetInt32()));
+                var want = log.EnumerateArray().Select(e => e[0].GetString() switch
+                {
+                    "sub" => $"sub {e[1].GetString()} @{e[2].GetInt32()}",
+                    "cure" => $"cure {e[1].GetInt32()} @{e[2].GetInt32()}",
+                    "exitq" => $"exitq {e[2].GetInt32()}",
+                    _ => null,
+                }).OfType<string>().ToList();
                 var pools = new Queue<JsonElement>(log.EnumerateArray().Where(e => e[0].GetString() == "pool"));
-                var lists = new Queue<JsonElement>(log.EnumerateArray().Where(e => e[0].GetString() == "page"));
                 var got = new List<string>();
-                bool dropRedraw = false;
                 uint[] pool = k.GetProperty("pool").EnumerateArray().Select(v => v.GetUInt32()).ToArray(); // the loop clears it
-                TextWindow window = new();
-                var caseFails = new List<string>();
+                Round? round = null;
+                Queue<int> exits = new();
+                Queue<JsonElement> heal = new();
+                bool off = false;
 
-                void Pass(string s) => got.Add(s);
-
+                int asked = 0;
                 object? Ask(PlayerRequest r)
                 {
+                    if (++asked > 5000)
+                        throw new InvalidOperationException($"{what}: the shell keeps asking ({r.GetType().Name})"); // a loop
                     switch (r)
                     {
-                        case ChoiceRequest c when c.ExtendedKeysPickFirst:
+                        case ChoiceRequest { Items: ["YES", "NO"] }:
                         {
-                            // the exit question (0x8B57): the texts in the box before it
-                            var rows = Enumerable.Range(TextWindow.Top, TextWindow.Bottom - TextWindow.Top + 1)
-                                .Select(row => new string(Enumerable.Range(TextWindow.Left, TextWindow.Right - TextWindow.Left + 1)
-                                    .Select(col => window.Cell(row, col).Char).ToArray()));
-                            // the question's text runs on after the message: its colour is the last letter's
-                            var last = Enumerable.Range(TextWindow.Top, TextWindow.Bottom - TextWindow.Top + 1)
-                                .SelectMany(row => Enumerable.Range(TextWindow.Left, TextWindow.Right - TextWindow.Left + 1).Select(col => window.Cell(row, col)))
-                                .LastOrDefault(cell => cell.Char is not (' ' or '\0'));
-                            Pass($"text {Norm(string.Join(" ", rows))} in {last.Colour}");
                             if (exits.Count == 0)
                                 throw new Stop();
-                            int a = exits.Dequeue()[2].GetInt32();
-                            Pass($"exitq {a}");
+                            int a = exits.Dequeue();
+                            got.Add($"exitq {a}");
                             return a;
                         }
                         case ChoiceRequest c:
                             while (true)
                             {
-                                if (menus.Count == 0)
-                                    throw new Stop();
-                                var m = menus.Dequeue();
-                                Pass($"menu {Norm(string.Join(" ", c.Items))} @{party.CurrentIndex}");
-                                int key = m[2].GetInt32();
-                                bool ext = m[3].GetInt32() != 0;
-                                if (MenuAnswer(c, key, ext) is { } ans)
+                                if (round is { MemberAfter: >= 0 } last && last.MemberAfter != party.CurrentIndex)
                                 {
-                                    if (ans >= 0 && ans < c.Items.Count && c.Items[ans] == "HEAL")
-                                    {
-                                        Pass($"sub HEAL @{party.CurrentIndex}");
-                                        dropRedraw = true;
-                                    }
-                                    return ans;
+                                    // the key that moved the member (the program's Home / End / letters): a click on it
+                                    round = last with { MemberAfter = -1 };
+                                    return TradeContext.MemberPick - last.MemberAfter;
                                 }
-                                Pass("roster"); // a key the loop runs nothing for: the pass ends with the party list
+                                if (rounds.Count == 0)
+                                    throw new Stop();
+                                round = rounds.Dequeue();
+                                exits = new Queue<int>(round.Exits);
+                                heal = new Queue<JsonElement>(round.Pages);
+                                if (round.Word is not { } w)
+                                    continue; // the key did nothing: no pass on the shell's line
+                                int at = c.Items.ToList().IndexOf(w);
+                                if (at < 0)
+                                {
+                                    off = true;
+                                    throw new Stop();
+                                }
+                                if (w is "BUY" or "HEAL")
+                                    got.Add($"sub {w} @{party.CurrentIndex}"); // the oracle's trap (BUY: no stock here)
+                                return at;
                             }
                         case ListRequest l:
                         {
-                            if (lists.Count == 0)
+                            if (heal.Count == 0)
                                 throw new Stop();
-                            var p = lists.Dequeue();
+                            var p = heal.Dequeue();
                             pages++;
-                            Pass($"page [{string.Join("|", l.Rows.Select(Norm))}] at {l.Selected} '{Norm(l.Spell?.Title ?? "")}'");
-                            if (Norm(p[4].GetString()!) != string.Join(" ", l.Actions))
-                                caseFails.Add($"{what}: list words {string.Join(" ", l.Actions)} vs '{p[4].GetString()}'");
                             int key = p[7].GetInt32();
                             int row = p[8].ValueKind == JsonValueKind.Null ? -1 : p[8].GetInt32();
-                            return key is 'H' or 13 && row >= 0 ? new ListAnswer(0, row) : new ListAnswer(1, Math.Max(0, l.Selected));
+                            // a pick of a cure row; any other key, or PoR's tenth row LEAVE, leaves the list (its Exit)
+                            return key is 'H' or 13 && row >= 0 && row < l.Rows.Count ? new ListAnswer(0, row) : new ListAnswer(1, 0);
                         }
                         default:
                             return null;
@@ -202,48 +181,29 @@ public class VenueMenuProgramTests
 
                 var t = new TradeContext
                 {
-                    Dialog = new Dialog(Ask, window),
+                    Dialog = new Dialog(Ask, new TextWindow()),
                     Text = text,
                     Party = party,
                     Pool = pool,
                     Treasure = [],
                     Random = x => x - 1,
                     TempleNames = program.TempleNames(),
-                    RosterDrawn = () =>
-                    {
-                        // a Yes to the exit question blanks the box (START 0x7E63 with 1, 17, 38, 22) before the pass's list
-                        if (got.Count > 0 && got[^1] == "exitq 0" && Enumerable.Range(TextWindow.Top, TextWindow.Bottom - TextWindow.Top + 1)
-                                .All(row => Enumerable.Range(TextWindow.Left, TextWindow.Right - TextWindow.Left + 1)
-                                    .All(col => window.Cell(row, col).Char is ' ' or '\0')))
-                            Pass("clear");
-                        Pass("roster");
-                    },
-                    VenueRedrawn = () =>
-                    {
-                        if (dropRedraw)
-                            dropRedraw = false; // View's and the heal list's own redraw (trapped / inside the routine)
-                        else
-                            Pass("redraw");
-                    },
                     Memory = new EclMemory { GameSpeed = 0 },
                     SubRoutine = (word, row) =>
                     {
                         if (word == "CURE")
                         {
                             heals++;
-                            Pass($"cure {row} @{party.CurrentIndex}");
+                            got.Add($"cure {row} @{party.CurrentIndex}");
                             return;
                         }
-                        Pass($"sub {word} @{party.CurrentIndex}");
-                        if (word == "VIEW")
-                            dropRedraw = true;
+                        got.Add($"sub {word} @{party.CurrentIndex}");
                         if (word is "POOL" or "TAKE" or "SHARE")
                         {
                             if (pools.Count == 0)
                                 throw new Stop();
                             var v = pools.Dequeue()[1].EnumerateArray().Select(x => x.GetUInt32()).ToArray();
                             Array.Copy(v, pool, 7);
-                            Pass("pool " + string.Join(",", pool));
                         }
                     },
                 };
@@ -259,14 +219,19 @@ public class VenueMenuProgramTests
                 catch (Stop)
                 {
                 }
-                fails.AddRange(caseFails);
+                if (off)
+                {
+                    offLine++;
+                    continue;
+                }
+                compared++;
                 if (!ended)
-                    fails.Add($"{what}: the Client asked for more than the program did");
+                    fails.Add($"{what}: the shell asked for more than the program did");
                 int same = 0;
                 while (same < want.Count && same < got.Count && want[same] == got[same])
                     same++;
                 if (same != want.Count || same != got.Count)
-                    fails.Add($"{what} at event {same}: Client [{string.Join(" ; ", got.Skip(same).Take(4))}] vs program [{string.Join(" ; ", want.Skip(same).Take(4))}]");
+                    fails.Add($"{what} at event {same}: shell [{string.Join(" ; ", got.Skip(same).Take(4))}] vs program [{string.Join(" ; ", want.Skip(same).Take(4))}]");
                 if (party.CurrentIndex != k.GetProperty("currentAfter").GetInt32())
                     fails.Add($"{what}: current {party.CurrentIndex} vs {k.GetProperty("currentAfter")}");
                 var pa = k.GetProperty("poolAfter").EnumerateArray().Select(v => v.GetUInt32()).ToArray();
@@ -276,8 +241,8 @@ public class VenueMenuProgramTests
                     fails.Add($"{what}: the program's DS:49F3 / DS:6DC0 not 1 / 0");
             }
         }
-        Assert.True(n >= 800 && heals >= 50 && pages >= 100, $"{n} cases, {heals} heal-list entries, {pages} pages");
-        Assert.True(fails.Count == 0, $"{fails.Count} differences:\n" + string.Join("\n", fails.Take(30)));
+        Assert.True(fails.Count == 0, $"{fails.Count} differences of {compared}:\n" + string.Join("\n", fails.Take(30)));
+        Assert.True(compared >= 450 && heals >= 150, $"{n} cases, {compared} compared, {offLine} off the line, {heals} cures, {pages} heal-list pages");
     }
 
     [OracleFact]
@@ -352,7 +317,7 @@ public class VenueMenuProgramTests
     }
 
     [OracleFact]
-    public void The_stock_page_matches_0x6D04()
+    public void The_stock_prices_and_rows_match_0x6D04()
     {
         var (root, _, text) = Data.Value;
         var fails = new List<string>();
@@ -373,31 +338,13 @@ public class VenueMenuProgramTests
                 if (stock[i][0x3A] != after[i][0x3A] || stock[i][0x3B] != after[i][0x3B])
                     fails.Add($"{what} item {i}: value {stock[i][0x3A] | stock[i][0x3B] << 8} vs {after[i][0x3A] | after[i][0x3B] << 8}");
             var rows = stock.Select((it, i) => VenueScreens.PriceRow(names[i], it)).ToList();
-            int position = k.GetProperty("position").GetInt32();
-            var page = VenueScreens.ItemPage(t, text[Msg.ShopTitle], "BUY", rows, position);
-            var log = k.GetProperty("log").EnumerateArray().ToList();
-            var window = log.First(e => e[0].GetString() == "window");
-            var list = log.First(e => e[0].GetString() == "list");
-            if (Norm(window[1].GetString()!) != Norm(page.Spell!.Title) || !page.Spell.CentredTitle)
-                fails.Add($"{what}: title '{page.Spell.Title}' vs '{window[1].GetString()}'");
-            var wr = window[2].EnumerateArray().Select(v => v.GetInt32()).ToArray(); // colour, 0, bottom, right, top, left
-            if (wr[0] != 15 || wr[2] != 22 || wr[3] != 38 || wr[4] != 1 || wr[5] != 1)
-                fails.Add($"{what}: window {string.Join(",", wr)}");
+            // Backlog step 18b merge step 8: the page itself (window, title, position, words) is the shell's list page,
+            // not compared; the prices and the row text are the program's.
+            var list = k.GetProperty("log").EnumerateArray().First(e => e[0].GetString() == "list");
             var prow = list[1].EnumerateArray().Select(v => v.GetString()!).ToList();
             for (int i = 0; i < Math.Max(prow.Count, rows.Count); i++)
-                if (i >= prow.Count || i >= rows.Count || prow[i] != page.Rows[i])
-                    fails.Add($"{what} row {i}: '{(i < page.Rows.Count ? page.Rows[i] : "")}' vs '{(i < prow.Count ? prow[i] : "")}'");
-            if (list[2].GetInt32() != (page.Selected & 0xFFFF))
-                fails.Add($"{what}: position {page.Selected} vs {list[2]}");
-            if (Norm(list[3].GetString()!) != page.Actions[0] || Norm(list[4].GetString()!) != Norm(page.Spell.Prompt!))
-                fails.Add($"{what}: word / prompt '{page.Actions[0]}' '{page.Spell.Prompt}' vs '{list[3]}' '{list[4]}'");
-            var lw = list[5].EnumerateArray().Select(v => v.GetInt32()).ToArray(); // left, top, right, bottom
-            if (lw[1] != page.FirstRow || lw[3] - lw[1] + 1 != VenueScreens.ItemPageRows || lw[0] != 1 || lw[2] != 38 || list[6].GetInt32() != 1)
-                fails.Add($"{what}: list window {string.Join(",", lw)} flag {list[6]}");
-            // what the page hands back: the key and the row's item (Buy then works on t.Treasure[row])
-            if (k.GetProperty("item").GetInt32() != list[8].GetInt32() || k.GetProperty("key").GetInt32() != list[7].GetInt32()
-                || k.GetProperty("positionAfter").GetInt32() != list[8].GetInt32())
-                fails.Add($"{what}: item {k.GetProperty("item")} key {k.GetProperty("key")} vs row {list[8]} key {list[7]}");
+                if (i >= prow.Count || i >= rows.Count || prow[i] != rows[i])
+                    fails.Add($"{what} row {i}: '{(i < rows.Count ? rows[i] : "")}' vs '{(i < prow.Count ? prow[i] : "")}'");
             if (k.GetProperty("names").GetInt32() != stock.Count)
                 fails.Add($"{what}: {k.GetProperty("names")} names built again for {stock.Count} items");
         }

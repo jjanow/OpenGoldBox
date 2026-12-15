@@ -11,8 +11,8 @@ namespace GoldBox.Core.Tests;
 /// <c>tools/scripts/pod_screen_cells.py</c> (each 8 × 8 cell matched with the font 8X8D0 block 201; the font folds
 /// case, so the text is upper case), and two reduced screens (<c>.bin</c>, 320 × 200 EGA indices) of Modify's name
 /// field. The DS image comes from <c>level_stats.json</c>. Checked: the party menu's list (no party; a party with the
-/// global byte 0x2F set, Train and H on), Create's race / gender / class / alignment lists, the icon editor's labels and
-/// its menu lines with the words <see cref="PodIconEditor.Words"/> keeps, Add's marked name, Modify's name colours.
+/// global byte 0x2F set, Train and H on), Create's race / gender / class / alignment lists, Add's marked name, Modify's
+/// name colours. (The icon editor's screens went with PoD's own editor, merge step 11: the shell's editor runs it.)
 /// </summary>
 public class PodStartMenuScreenTests
 {
@@ -105,42 +105,6 @@ public class PodStartMenuScreenTests
         create.PickClass(create.ClassChoices()[1]); // fighter, the second entry
         var aligns = create.AlignmentChoices().Select(a => PodCharacterCreation.Name(ds, PodCharacterCreation.AlignmentNames, 17, a)!).ToList();
         List(Screen("c_align"), 3, 3, aligns, 22);
-    }
-
-    [ScreenFact]
-    public void Icon_editor_screens_tpov_0075_3d36_PoD()
-    {
-        var ds = Ds();
-        var icon = Screen("c_icon");
-        Assert.Equal("OLD", icon[6].Substring(8, 3));
-        Assert.Equal("READY   ACTION", icon[10].Substring(3, 14));
-        Assert.Equal("NEW", icon[12].Substring(8, 3));
-        Assert.Equal("READY   ACTION", icon[16].Substring(3, 14));
-        var rec = new byte[0x1FE];
-        rec[PodIconEditor.Size] = 2; // the fighter's size (large) as captured
-        var ed = new PodIconEditor(new EclCharacter(rec, 0x1FE));
-        string Line()
-        {
-            var words = Pascal(ds, PodIconEditor.MenuLines + PodIconEditor.MenuLineSize * (int)ed.State).Split(' ');
-            return Up(string.Join(" ", ed.Words.Select(w => words[w])));
-        }
-        void Expect(string screen) => Assert.Equal(Screen(screen)[24].TrimEnd(), Line());
-        Expect("c_icon");
-        ed.Key(0, false);
-        Expect("i_parts");
-        ed.Key(0, false);
-        Expect("i_step");
-        ed.Key(3, false);
-        ed.Key(2, false);
-        Expect("i_main2");
-        ed.Key(1, false);
-        Expect("i_col1");
-        ed.Key(7, false);
-        ed.Key(2, false);
-        Expect("i_col2");
-        ed.Key(7, false);
-        ed.Key(3, false);
-        Expect("i_size");
     }
 
     [ScreenFact]

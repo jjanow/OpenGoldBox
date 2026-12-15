@@ -37,6 +37,35 @@ public class PodHostWiringTests
         return t;
     }
 
+    /// <summary>The camp's Alter DROP on PoD (backlog step 18b, leftover of merge step 3): offered with more than one
+    /// member (<c>tpov_006b:172b</c>), PoD's Drop <c>tpov_0075:23ca</c> (<see cref="PodDrop"/>, its oracle in
+    /// <c>PodAddTests</c>): the gate, both questions Yes, the current member out and the party size down; a No keeps it.</summary>
+    [PodFact]
+    public void Camp_alter_drop_runs_pods_drop()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        var party = g.Memory.Party!;
+        int size = party.Members.Count;
+        Assert.True(size > 1);
+        byte count = g.Memory.PodGlobals[PodClock.PartySizeGlobal];
+        var who = party.Current!;
+        // camp ALTER (4); Alter DROP (1); the gate's Select (0); Drop forever? Yes (0); No (1): kept; Alter EXIT (6); camp EXIT (6)
+        foreach (var a in new ushort[] { 4, 1, 0, 0, 1, 6, 6 })
+            player.Answers.Enqueue(a);
+        Assert.False(PodHostScreens.Camp(g));
+        Assert.Equal(size, party.Members.Count);
+        // again with both Yes
+        foreach (var a in new ushort[] { 4, 1, 0, 0, 0, 6, 6 })
+            player.Answers.Enqueue(a);
+        Assert.False(PodHostScreens.Camp(g));
+        Assert.Equal(size - 1, party.Members.Count);
+        Assert.DoesNotContain(who, party.Members);
+        Assert.Equal(count - 1, g.Memory.PodGlobals[PodClock.PartySizeGlobal]);
+        Assert.DoesNotContain(player.Log, l => l.Contains("refused DROP", StringComparison.Ordinal));
+        Assert.Empty(player.Answers);
+    }
+
     [PodFact]
     public void Camp_alter_sets_the_speed_and_the_difficulty_and_leaves_the_mode()
     {
@@ -207,7 +236,8 @@ public class PodHostWiringTests
     [PodFact]
     public void Shop_buy_pays_and_does_not_recount_after_payment()
     {
-        var player = Player(0, 0, 1, 4); // BUY, the first row; the list's EXIT; the menu's EXIT (Buy View Pool Appraise Exit)
+        var player = Player(0, 5); // BUY; the line's EXIT (Buy View Pool Appraise Ammo Exit)
+        player.ListAnswers.Enqueue((0, 0)); // Buy's list: the first row; then out of answers, Exit
         var g = PodGameTests.ShippedA(player);
         var who = g.Memory.Party!.Current!;
         var item = (byte[])who.Items[0].Clone();
@@ -329,7 +359,7 @@ public class PodHostWiringTests
         var pty = Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "shop", "SAVGAMA.PTY"));
         if (pty is null)
             return;
-        var player = new ScriptPlayer(0, 0, 0); // Yes, BUY, the first row; then out of answers
+        var player = new ScriptPlayer(0, 0, 0, 0); // Yes, BUY, the first row and its word; then out of answers
         var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
         g.LoadOriginal(File.ReadAllBytes(pty), n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
         PodHostScreens.Attach(g.Hooks);
@@ -339,10 +369,10 @@ public class PodHostWiringTests
         int items = who.Items.Count;
         Assert.Throws<OutOfAnswers>(() => g.Loop.Execute(PodCommand.Forward));
         // Buy's list is shown again after the purchase (PoD tpov_0052:0484 loops until Exit)
-        var lists = player.Menus.Where(m => m.EndsWith("/EXIT", StringComparison.Ordinal) && !m.StartsWith("BUY", StringComparison.OrdinalIgnoreCase)).ToList();
+        var lists = player.Menus.Where(m => m.EndsWith("/Exit", StringComparison.Ordinal) && !m.StartsWith("Buy", StringComparison.OrdinalIgnoreCase)).ToList();
         Assert.Equal(2, lists.Count);
         var list = lists[0];
-        Assert.Equal(12, list.Split('/').Length); // 11 rows and EXIT
+        Assert.Equal(12, list.Split('/').Length); // 11 rows and Exit
         Assert.Equal(items + 1, who.Items.Count);
     }
 
@@ -410,9 +440,9 @@ public class PodHostWiringTests
         Assert.Empty(player.Answers);
     }
 
-    /// <summary>The Items page's list (PoD tpov_00aa:1320, read s186): the widget tpov_0108:1d45 in (1, 5)..(38, 22) with
-    /// DS:2DA1's words and the entries' table (last word 8), over the heading (the outer frame, the name at (1, 1), the
-    /// title at the name's length + 4 in colour 10, "Ready Item" at (1, 3) in 15); a word answers for the lit row.</summary>
+    /// <summary>The Items page (the shell's, merge step 9) on PoD's list widget tpov_0108:1d45 in (1, 5)..(38, 22): the
+    /// shell's words of the entries PoD offers (<see cref="PodTownScreens.ItemsEntries"/>) as its word table, under the
+    /// member's heading; a word answers for the lit row.</summary>
     [PodFact]
     public void Items_page_lists_in_the_programs_window_with_its_words()
     {
@@ -427,10 +457,11 @@ public class PodHostWiringTests
         Assert.Equal(0, item[0x34]);
         Assert.Equal(2, player.Lists.Count); // the list again, then Exit (0x1B)
         var spec = player.Lists[0];
-        Assert.Equal((1, 5, 0x26, 0x16, (byte)8), (spec.Left, spec.Top, spec.Right, spec.Bottom, spec.Last));
-        Assert.Equal("Ready Use Trade Deposit Drop Halve Join Sell Id", spec.Word);
         var m = g.Memory;
-        Assert.Equal(PodTownScreens.ItemsEntries(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], false), spec.Shown);
+        var offered = PodItemsRules.ItemsEntries(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], false);
+        Assert.Equal((1, 5, 0x26, 0x16, (byte)(offered.Count - 1)), (spec.Left, spec.Top, spec.Right, spec.Bottom, spec.Last));
+        Assert.Equal(string.Join(" ", offered.Select(e => GoldBox.Core.Shell.ShellItems.Word(e)).Select(w => w[0] + w[1..].ToLowerInvariant())), spec.Word);
+        Assert.Equal(Enumerable.Range(0, offered.Count), spec.Shown);
         Assert.Empty(player.PageShown); // taken down after the page (no View around it)
     }
 

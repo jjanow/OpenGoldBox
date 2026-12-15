@@ -136,4 +136,49 @@ public static class ShellMagic
         var a = ui.ListPage(Prompt(action), [.. rows.Select(r => RowText(r, name))], [Word(action)]);
         return a is { Word: 0 } pick ? pick.Row ?? 0 : null;
     }
+
+    /// <summary>
+    /// The shell's spell list on a full page (merge step 9: the Client's camp lists, View's SPELLS): the title (the
+    /// member's name and the list's words), a heading row before each level's first spell (<paramref name="heading"/>; null:
+    /// none), the rows of <see cref="RowText"/>, the action's word (none for <see cref="ListAction.Show"/>), the front
+    /// end's EXIT; opens on <paramref name="row"/> (the row of <paramref name="rows"/>) and hands back the row it leaves
+    /// lit. Returns the row picked, or null when the player left or only looked.
+    /// </summary>
+    public static int? ChooseSpell(IShellUi ui, IReadOnlyList<CampSpellRow> rows, Func<int, string> name, ListAction action,
+        string? title, Func<int, string>? heading, ref int row, IReadOnlyList<string>? notes = null)
+    {
+        if (rows.Count == 0)
+            return null;
+        var shown = new List<string>();
+        var headings = new HashSet<int>();
+        var spellOf = new List<int>(); // the row of `rows` each shown row is (−1: a heading)
+        foreach (var (r, i) in rows.Select((r, i) => (r, i)))
+        {
+            if (heading is not null && r.HeadingLevel is { } level)
+            {
+                headings.Add(shown.Count);
+                shown.Add(heading(level));
+                spellOf.Add(-1);
+            }
+            shown.Add(RowText(r, name));
+            spellOf.Add(i);
+        }
+        int start = Math.Max(0, spellOf.IndexOf(Math.Clamp(row, 0, rows.Count - 1)));
+        var a = ui.ListPage(new ShellListPage(title, shown, action == ListAction.Show ? [] : [Word(action)])
+        {
+            Row = start,
+            Headings = headings,
+            Notes = notes,
+        });
+        if (a?.Row is int lit && lit >= 0 && lit < spellOf.Count)
+            row = spellOf[lit] >= 0 ? spellOf[lit] : spellOf.Skip(lit).FirstOrDefault(x => x >= 0);
+        if (action == ListAction.Show || a is not { Word: 0, Row: int at } || at < 0 || at >= spellOf.Count || spellOf[at] < 0)
+            return null;
+        return spellOf[at];
+    }
+
+    /// <summary>DISPLAY (the 1992 games', merge step 9): the party's spells and conditions as a page of rows (member names
+    /// as headings) with the front end's EXIT alone.</summary>
+    public static void Display(IShellUi ui, string? title, IReadOnlyList<string> rows, IReadOnlySet<int>? headings = null) =>
+        ui.ListPage(new ShellListPage(title, rows, []) { Headings = headings });
 }

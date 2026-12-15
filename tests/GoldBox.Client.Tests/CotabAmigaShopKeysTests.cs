@@ -7,10 +7,11 @@ using static GoldBox.Client.Tests.CotabCommandLineTests;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// Curse's Amiga shop, temple, loot, "Take:" and Appraise menus (read s164, docs/re/cotab-amiga-art.md §7.3): their
+/// Curse's Amiga shop, temple and Appraise menus (read s164, docs/re/cotab-amiga-art.md section 7.3): their
 /// loops switch on the menu routine's byte without the flag, so only 0x85 / 0x87 (keypad 1 / 7) reach the pick
 /// <c>h0:237a2</c>; no extended key answers as a letter, plain G / O and the digits' row are no gadget, the other
-/// flagged codes do nothing (no head), and backtick (0, as Escape) leaves the loot menu. DOS keeps its s51 / s53 rules.
+/// flagged codes do nothing (no head). DOS keeps its s53 rules. The loot and its "Take:" menu are the shell's Treasure
+/// (backlog step 18b merge step 7), with the shell's keys.
 /// In the <see cref="AmigaViewStatic"/> collection: it sets <see cref="AmigaView.On"/>.
 /// </summary>
 [Collection(AmigaViewStatic.Name)]
@@ -36,7 +37,7 @@ public class CotabAmigaShopKeysTests
     private static string[] Words(Rig r) => r.Runner.Pending is ChoiceRequest c ? [.. c.Items] : [];
 
     [CotabStartMenuFlowTests.CotabDataFact]
-    public void Venue_menus_take_keypad_7_and_1_only_and_backtick_leaves_the_loot()
+    public void Venue_menus_take_keypad_7_and_1_only()
     {
         bool was = AmigaView.On;
         var r = Start();
@@ -61,46 +62,20 @@ public class CotabAmigaShopKeysTests
             Assert.Equal(0, party.CurrentIndex);
             Key(r, Keys.NumPad1);
             Assert.Equal(1, party.CurrentIndex);
-            foreach (var k in new[] { Keys.G, Keys.O, Keys.D7, Keys.D1, Keys.NumPad3, Keys.NumPad9, Keys.Tab, Keys.F8, Keys.OemTilde })
+            // letters and digits that are no word only: on the shell's venue lines (backlog step 18b merge step 8) an
+            // extended key, Tab or backtick picks the head member (PoR's s50 rule, now every game's), where Curse's Amiga
+            // loop did nothing
+            foreach (var k in new[] { Keys.G, Keys.O, Keys.D7, Keys.D1 })
             {
                 Key(r, k);                                         // no gadget, or a flagged code the loop has no case for
-                Assert.Equal(1, party.CurrentIndex);
-                Assert.Equal(shop, Words(r));                      // F8 is no Buy (DOS's s53 rule), backtick no Exit
+                Assert.True(party.CurrentIndex == 1, $"{k} moved the member");
+                Assert.Equal(shop, Words(r));
             }
             Key(r, Keys.E);
             for (int guard = 0; r.Runner.Busy && guard < 400; guard++)
                 Thread.Sleep(5);
             Assert.False(r.Runner.Busy);
-
-            // The loot menu h0:2d8d2 with nothing left (View Pool Exit): keypad 7 picks, backtick (0) leaves.
-            t = r.Player.Trade(null)!;
-            r.Runner.Start(() => VenueScreens.LootMenu(t));
-            Settle(r);
-            Assert.Equal(["VIEW", "POOL", "EXIT"], Words(r));
-            Key(r, Keys.NumPad7);
-            Assert.Equal(0, party.CurrentIndex);
-            Key(r, Keys.NumPad3);
-            Key(r, Keys.Tab);
-            Assert.Equal(0, party.CurrentIndex);                  // no head key here (the helper's pick has one)
-            Key(r, Keys.OemTilde);
-            for (int guard = 0; r.Runner.Busy && guard < 400; guard++)
-                Thread.Sleep(5);
-            Assert.False(r.Runner.Busy);
-
-            // DOS's keys: the loop's G (Home's scan code) picks the previous member; backtick does nothing.
-            AmigaView.On = false;
-            r.Input.AmigaKeys = false;
-            t = r.Player.Trade(null)!;
-            r.Runner.Start(() => VenueScreens.LootMenu(t));
-            Settle(r);
-            Key(r, Keys.G);
-            Assert.Equal(last, party.CurrentIndex);
-            Key(r, Keys.OemTilde);
-            Assert.Equal(["VIEW", "POOL", "EXIT"], Words(r));
-            Key(r, Keys.E);
-            for (int guard = 0; r.Runner.Busy && guard < 400; guard++)
-                Thread.Sleep(5);
-            Assert.False(r.Runner.Busy);
+            // the loot menu is the shell's Treasure (backlog step 18b merge step 7): its keys are the shell's
         }
         finally
         {

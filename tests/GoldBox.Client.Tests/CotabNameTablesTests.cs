@@ -77,8 +77,8 @@ public class CotabNameTablesTests
         // tpov_00af:0596's money lines read DS:0F95 + 11·kind ("Platinum"); PoR's DS:0FFA has "PP".
         var r = ClientResources.Load(new TextsOnly(new Dictionary<string, string> { [CotabTextCatalog.CoinKey + 4] = "Platinum" }));
         Assert.Equal("Platinum", r.SheetCoin(4));
-        Assert.Equal("PLATINUM", CombatSheet.CoinName(r, 4));
-        Assert.Equal("GP", CombatSheet.CoinName(r, 3)); // a key the module lacks: our word
+        Assert.Equal("PLATINUM", SheetRules.CoinName(r, 4));
+        Assert.Equal("GP", SheetRules.CoinName(r, 3)); // a key the module lacks: our word
     }
 
     private static string? Dir()

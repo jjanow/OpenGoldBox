@@ -10,7 +10,6 @@ public sealed partial class SettingToggle
         MoreSaveSlots(settings, saved),
         SaveBackups(settings, saved),
         Autosaves(settings, saved),
-        SaveAnywhere(settings, saved),
     ];
 
     private static SettingToggle OnOff(string label, Func<bool> get, Action<bool> set, Action save, string[] help,
@@ -63,14 +62,4 @@ public sealed partial class SettingToggle
                 "LIST'S AUTOSAVES. OFF IS THE ORIGINAL GAME. OURS: NO GOLD BOX GAME HAS IT.",
         };
 
-    /// <summary><see cref="ClientSettings.SaveAnywhere"/>: OFF (camp and hall only) or ON (F5, the right stick up or SAVE on the command line).</summary>
-    public static SettingToggle SaveAnywhere(ClientSettings settings, Action? saved = null) =>
-        OnOff("SAVE ANYWHERE", () => settings.SaveAnywhere, v => settings.SaveAnywhere = v, saved ?? settings.Save,
-            ["SAVE FROM THE COMMAND LINE OUTSIDE", "A FIGHT: F5, PAD R-STICK UP, SAVE"],
-            "SAVE ON THE COMMAND LINE, NOT ONLY IN CAMP OR THE TRAINING HALL: F5, THE SAVE WORD AFTER THE GAME'S " +
-                "COMMANDS, OR SAVE GAME ON THE CONTROLS SCREEN. NOT IN A FIGHT; NO TIME PASSES. OFF IS THE ORIGINAL " +
-                "GAME. OURS: NO GOLD BOX GAME HAS IT.",
-            "SAVE ON THE COMMAND LINE, NOT ONLY IN CAMP OR THE TRAINING HALL: RSTICK UP, THE SAVE WORD AFTER THE " +
-                "GAME'S COMMANDS, OR SAVE GAME ON THE CONTROLS SCREEN. NOT IN A FIGHT; NO TIME PASSES. OFF IS THE " +
-                "ORIGINAL GAME. OURS: NO GOLD BOX GAME HAS IT.");
 }

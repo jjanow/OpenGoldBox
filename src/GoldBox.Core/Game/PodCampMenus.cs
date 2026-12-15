@@ -28,14 +28,12 @@ public static class PodDifficulty
 }
 
 /// <summary>
-/// PoD <c>tpov_006b:2829</c>(var ended): the camp menu. On entry: game mode DS:880C := 2 (the old one kept), the heal
-/// count DS:AE7B := 0, the rest time cleared, the scroll marks off (<c>:0221</c>), ended := 0. Each round offers Save 0,
-/// View 1, Magic 2, Rest 3, Alter 4, Fix 5, Exit 6, with Rest and Fix left out when the zone's rest encounter is certain
-/// (global 0x2B, the roll's percent, at 100 or more and global 0x2A, the safe ticks, = 1). Save saves (<c>tpov_006e:2989</c>)
-/// then asks whether to quit (yes: root 0670:0000); View, Magic (<c>:10ac</c>), Rest (the rest for preparation
-/// <c>:07c0</c>), Alter (<c>:172b</c>), Fix (<c>:26f2</c>); an extended key: Escape = Exit, any other the hot-key handler.
-/// The menu ends with Exit or when a command sets ended (an interrupted rest). On leaving: the scroll marks off again,
-/// the old game mode back, the screen redrawn.
+/// PoD <c>tpov_006b:2829</c>(var ended): the camp's rules around the shell's camp (<see cref="Shell.ShellCamp"/>, backlog
+/// step 18b merge step 6; the program's own menu loop is the shell's). On entry (<see cref="Enter"/>): game mode DS:880C :=
+/// 2 (the old one kept), the heal count DS:AE7B := 0, the rest time cleared, the scroll marks off (<c>:0221</c>). Rest and
+/// Fix are left out when the zone's rest encounter is certain (<see cref="RestCertain"/>: global 0x2B, the roll's percent,
+/// at 100 or more and global 0x2A, the safe ticks, = 1). On leaving (<see cref="Leave"/>): the scroll marks off again, the
+/// old game mode back. The program's codes (Save 0 .. Exit 6) name its words for the oracle.
 /// </summary>
 public sealed class PodCampMenu(EclMemory memory, CampState state)
 {
@@ -47,25 +45,17 @@ public sealed class PodCampMenu(EclMemory memory, CampState state)
     /// <summary>PoD <c>tpov_00bb:6c36</c>(item): readable (for the scroll marks).</summary>
     public Func<byte[], bool> Readable { get; init; } = _ => false;
 
-    /// <summary>The commands; the ones returning bool set ended (true: the camp ends).</summary>
-    public Action? OnSave { get; init; }
-    public Func<bool>? AskQuit { get; init; }
-    public Action? OnQuit { get; init; }
-    /// <summary>True once <see cref="OnQuit"/> has halted the program (root 0670:0000 never returns): the menu is not run
-    /// again. Unset (the oracle's stub returns), the menu goes on.</summary>
-    public Func<bool>? Halted { get; init; }
-    public Action? OnView { get; init; }
-    public Func<bool>? OnMagic { get; init; }
-    public Func<bool>? OnRest { get; init; }
-    public Action? OnAlter { get; init; }
-    public Func<bool>? OnFix { get; init; }
-    public Action<int>? OnHotKey { get; init; }
-
-    /// <summary>The words offered this round.</summary>
-    public IReadOnlyList<int> Offered()
+    /// <summary>The zone's rest encounter is certain: Rest and Fix are not offered.</summary>
+    public bool RestCertain()
     {
         var g = Memory.PodGlobals;
-        bool certain = g[PodClock.InterruptPercentGlobal] >= 100 && g[PodClock.SafeTicksGlobal] == 1;
+        return g[PodClock.InterruptPercentGlobal] >= 100 && g[PodClock.SafeTicksGlobal] == 1;
+    }
+
+    /// <summary>The program's codes offered this round.</summary>
+    public IReadOnlyList<int> Offered()
+    {
+        bool certain = RestCertain();
         var l = new List<int>(7);
         for (int i = Save; i <= Exit; i++)
             if (!(certain && i is Rest or Fix))
@@ -81,54 +71,36 @@ public sealed class PodCampMenu(EclMemory memory, CampState state)
             magic.ClearScrollMarks(c);
     }
 
-    /// <summary>Runs the menu with the front end's picks; returns ended.</summary>
-    public bool Run(Func<IReadOnlyList<int>, (int Code, bool Extended)> pick)
+    /// <summary>The camp's entry; returns the old game mode for <see cref="Leave"/>.</summary>
+    public byte Enter()
     {
         byte oldMode = Memory.GameMode;
         Memory.GameMode = 2;
         State.HealTicks = 0;
         Array.Clear(State.RestTime);
         ScrollMarksOff();
-        bool ended = false;
-        int code = -1;
-        while (!ended && code != Exit && Halted?.Invoke() != true)
-        {
-            (code, bool ext) = pick(Offered());
-            if (ext)
-            {
-                if (code == 0x1B)
-                    code = Exit;
-                else
-                    OnHotKey?.Invoke(code);
-                continue;
-            }
-            switch (code)
-            {
-                case Save:
-                    OnSave?.Invoke();
-                    if (AskQuit?.Invoke() == true)
-                        OnQuit?.Invoke();
-                    break;
-                case View:
-                    OnView?.Invoke();
-                    break;
-                case Magic:
-                    ended = OnMagic?.Invoke() ?? false;
-                    break;
-                case Rest:
-                    ended = OnRest?.Invoke() ?? false;
-                    break;
-                case Alter:
-                    OnAlter?.Invoke();
-                    break;
-                case Fix:
-                    ended = OnFix?.Invoke() ?? false;
-                    break;
-            }
-        }
+        return oldMode;
+    }
+
+    /// <summary>The camp's exit.</summary>
+    public void Leave(byte oldMode)
+    {
         ScrollMarksOff();
         Memory.GameMode = oldMode;
-        return ended;
+    }
+
+    /// <summary>The shell's camp between the entry and the exit; returns ended (an interrupted rest).</summary>
+    public bool Run(Shell.IShellUi ui, Shell.CampRules rules)
+    {
+        byte old = Enter();
+        try
+        {
+            return Shell.ShellCamp.Run(ui, rules);
+        }
+        finally
+        {
+            Leave(old);
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Play;
@@ -13,8 +14,8 @@ public sealed class CotabMenuHooks
     /// <summary>A new game for the menu's party (<see cref="PorGame.CotabNewGame"/>), not run.</summary>
     public required Func<EclParty, CotabStartState, PorGame> NewGame { get; init; }
 
-    /// <summary>The menu's Load of a slot (<see cref="PorGame.LoadCotabSave"/>, nothing run; the ROSTER DELETES erase is
-    /// the hook's). Throws <see cref="FormatException"/> / <see cref="IOException"/> for a save it cannot read.</summary>
+    /// <summary>The menu's Load of a slot (<see cref="PorGame.LoadCotabSave"/>, nothing run; the loader's roster erase is
+    /// not followed, user s193). Throws <see cref="FormatException"/> / <see cref="IOException"/> for a save it cannot read.</summary>
     public required Func<char, PorGame> Load { get; init; }
 
     /// <summary>The save writer on a game (<see cref="PorGame.SaveCotab"/>, written as an engine save); null when written,
@@ -121,10 +122,10 @@ public sealed partial class PartyMenuFlow
     }
 
     /// <summary>
-    /// <c>tpov_00a7:01cc</c>: DS:4FD3 kept and set to 0, DS:75A1 = 0; then the loop: the party list and the enabled
-    /// entries redrawn (<see cref="CotabStartMenu.Enabled"/>), the menu on the hotkey line DS:052A. Extended keys: Home /
-    /// End select (the set CS:013D); others do nothing. Any other key clears DS:5D0B unless it is E or S, then runs its
-    /// entry when enabled. Begin returns (the area loop follows); Exit quits.
+    /// <c>tpov_00a7:01cc</c>: DS:4FD3 kept and set to 0, DS:75A1 = 0; then the shell's hall (<see cref="ShellHall"/>) with
+    /// Curse's rules: the enabled entries (<see cref="CotabStartMenu.Enabled"/>), Home / End the member (the set CS:013D),
+    /// every answer but E and S clearing DS:5D0B, J the debug word (DOS) or free training (the Amiga's hook), and the
+    /// routines of the menu. Begin returns (the area loop follows); Exit quits.
     /// </summary>
     private void RunCotab()
     {
@@ -155,147 +156,137 @@ public sealed partial class PartyMenuFlow
         // (h0:17230). Its Train (h0:168e8) skips the same tests as DOS's Train with DS:75A1 (CotabTraining.Check).
         bool amigaFree = false;
         bool[]? enabled = null;
-        while (true)
+        var rules = new HallRules
         {
-            bool hallOrDebug = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) != 0 || debug || amigaFree;
-            enabled = CotabStartMenu.Enabled(Party.Current, hallOrDebug, enabled);
-            var shown = new List<(string, PartyMenuItem)>();
-            var entries = new List<CotabMenuEntry>();
-            for (int i = 0; i < CotabStartMenu.Count; i++)
-                if (enabled[i])
-                {
-                    // The request's PoR item is not read in this mode: the Curse entry is entries[k].
-                    shown.Add((CotabEntry((CotabMenuEntry)i), PartyMenuItem.Create));
-                    entries.Add((CotabMenuEntry)i);
-                }
-            var answer = ask(new PartyMenuRequest(shown) { Prompt = CT("ChooseFunction") ?? texts.ChooseFunction, Notice = _notice });
-            _notice = null;
-            if (ReferenceEquals(answer, CotabAmigaFreeTraining))
+            Before = () =>
             {
-                // The Amiga's key hook h0:17230: nothing without a current member (h0:17266); J / j toggles A4 -0x2484 and
-                // shows "training on" / "training off" (h0:1727a); no saved-flag clear (the hook's 1 is no entry).
-                if (Party.Current is not null)
-                {
-                    amigaFree = !amigaFree;
-                    _notice = CT(amigaFree ? "FreeTrainingOn" : "FreeTrainingOff");
-                }
-                continue;
-            }
-            if (answer is PasswordAnswer || ReferenceEquals(answer, OtherKey))
+                bool hallOrDebug = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) != 0 || debug || amigaFree;
+                enabled = CotabStartMenu.Enabled(Party.Current, hallOrDebug, enabled);
+            },
+            Offered = e => CotabItem(e) is { } k && enabled![(int)k],
+            Picked = e =>
             {
+                // every key but E and S clears DS:5D0B (Escape and a hidden entry's letter too)
+                if (e is not (HallEntry.Save or HallEntry.Exit))
+                    saved = false;
+                // The menu's hotkey line DS:052A has all thirteen words (C D M T H V A R L S B E J), the shown entries or
+                // not: the hotkey moves DS:72AE to its word there (tpov_0104:03d8 at :06fe), so V leaves the cell on the
+                // 6th entry and a View menu of five words opens on its first (DOSBox-X s116: TRADE lit after the hall's V).
+                if (e is { } h && CotabItem(h) is { } k)
+                    Highlight.Chosen((int)k);
+            },
+            Create = CotabCreate,
+            Train = () => CotabTrain(debug || amigaFree), // tpov_00a7:4d07 / h0:168e8 with the flag: no status, gold, fee or hall test
+            Modify = CotabModifyEntry,
+            ChangeClass = CotabChangeClass,
+            Delete = CotabDrop,
+            View = () =>
+            {
+                CotabGame();
+                View();
+            },
+            Add = CotabAdd,
+            Remove = () =>
+            {
+                if (Party.Current is { } cur && CotabStartMenu.RemoveDrops(cur))
+                    CotabDrop();
+                else
+                    CotabRemove();
+            },
+            Load = CotabLoad,
+            Save = () =>
+            {
+                if (Party.Members.Count > 0)
+                    saved = SaveMenu() || saved;
+            },
+            Begin = () =>
+            {
+                var g = _cotabGame;
+                ushort endGame = g?.Memory.Read(CotabStartMenu.EndGameCell) ?? 0;
+                if (!CotabStartMenu.BeginAllowed(Party.Members.Count, endGame, demo: false))
+                    return false;
+                // PROGRAM 0's menu after its Load (an empty party's): the program returns into the hall's script over the
+                // loaded script area; here the running script is dropped and the loaded game entered as the start menu's
+                // Begin enters it (HallBeginLoadedException; cotab-start-menu.md section 7).
+                if (hooks.Hall is { } running && g is not null && !ReferenceEquals(g, running))
+                    throw new HallBeginLoadedException(g, modeAtEntry, _cotabLoadedSlot);
+                if (hooks.Hall is not null)
+                {
+                    // PROGRAM 0's menu: back to the running script (DS:4FD3 restored, $7EA8 = 0)
+                    g!.Memory.GameMode = modeAtEntry;
+                    g.Memory.Write(CotabStartMenu.HallCell, 0);
+                    return true;
+                }
+                g = CotabGame();
+                Started = g;
+                g.RunCotabBegin(modeAtEntry);
+                return true;
+            },
+            Exit = () =>
+            {
+                bool quit = YesNo(CT("QuitToDos") ?? texts.QuitToDos);
+                bool? unsaved = quit && CotabStartMenu.AsksQuitUnsaved(Party.Members.Count, saved)
+                    ? YesNo(CT("QuitUnsaved") ?? "QUIT UNSAVED? ") : null;
+                switch (CotabStartMenu.Exit(quit, Party.Members.Count, saved, unsaved))
+                {
+                    case CotabExit.Quit:
+                        Quit?.Invoke();
+                        return true;
+                    case CotabExit.SaveAndStay:
+                        saved = SaveMenu() || saved;
+                        break;
+                }
+                return false;
+            },
+            // Home / End select (the set CS:013D, tpov_00af:32cf); the Amiga's keypad 7 / 1 through its hook h0:17230
+            MemberKey = code => PartyMenu.Select(Party, code == ChoiceRequest.NextMember ? 1 : -1),
+            HiddenKey = () =>
+            {
+                if (ReferenceEquals(_hallAnswer, CotabAmigaFreeTraining))
+                {
+                    // The Amiga's key hook h0:17230: nothing without a current member (h0:17266); J / j toggles A4 -0x2484
+                    // and shows "training on" / "training off" (h0:1727a); no saved-flag clear (the hook's 1 is no entry).
+                    if (Party.Current is not null)
+                    {
+                        amigaFree = !amigaFree;
+                        _notice = CT(amigaFree ? "FreeTrainingOn" : "FreeTrainingOff");
+                    }
+                    return;
+                }
                 // J (OVR 0x2064D): with ParamStr(2) equal to the word DS:8C94 it toggles DS:75A1 and shows the on / off
                 // message (tpov_00ed:172c); else nothing. Like every key but E and S, it clears DS:5D0B.
-                if (answer is PasswordAnswer && CT("DebugWord") is { } word
-                    && CotabTitle.IsDebugWord(CotabTitle.ParamStr(ProgramWord(), 2), word))
+                if (CT("DebugWord") is { } word && CotabTitle.IsDebugWord(CotabTitle.ParamStr(ProgramWord(), 2), word))
                 {
                     debug = !debug;
                     _notice = CT(debug ? "FreeTrainingOn" : "FreeTrainingOff");
                 }
                 saved = false;
-                continue;
-            }
-            if (answer is not int pick)
-                continue;
-            if (pick == ChoiceRequest.PreviousMember || pick == ChoiceRequest.NextMember)
-            {
-                PartyMenu.Select(Party, pick == ChoiceRequest.NextMember ? 1 : -1); // tpov_00af:32cf, then the list
-                continue;
-            }
-            if (pick < 0 || pick >= entries.Count)
-                continue;
-            var entry = entries[pick];
-            if (CotabStartMenu.ClearsSaved(char.ToUpperInvariant(shown[pick].Item1.FirstOrDefault())))
-                saved = false;
-            // The menu's hotkey line DS:052A has all thirteen words (C D M T H V A R L S B E J), the shown entries or
-            // not: the hotkey moves DS:72AE to its word there (tpov_0104:03d8 at :06fe), so V leaves the cell on the
-            // 6th entry and a View menu of five words opens on its first (DOSBox-X s116: TRADE lit after the hall's V).
-            Highlight.Chosen((int)entry);
-            switch (entry)
-            {
-                case CotabMenuEntry.Create:
-                    CotabCreate();
-                    break;
-                case CotabMenuEntry.Train:
-                    CotabTrain(debug || amigaFree); // tpov_00a7:4d07 / h0:168e8 with the flag: no status, gold, fee or hall test
-                    break;
-                case CotabMenuEntry.Modify:
-                    CotabModifyEntry();
-                    break;
-                case CotabMenuEntry.HumanChange:
-                    CotabChangeClass();
-                    break;
-                case CotabMenuEntry.Drop:
-                    CotabDrop();
-                    break;
-                case CotabMenuEntry.View:
-                    CotabGame();
-                    View();
-                    break;
-                case CotabMenuEntry.Add:
-                    CotabAdd();
-                    break;
-                case CotabMenuEntry.Remove:
-                    if (Party.Current is { } cur && CotabStartMenu.RemoveDrops(cur))
-                        CotabDrop();
-                    else
-                        CotabRemove();
-                    break;
-                case CotabMenuEntry.Load:
-                    CotabLoad();
-                    break;
-                case CotabMenuEntry.Save:
-                    if (Party.Members.Count > 0)
-                        saved = SaveMenu() || saved;
-                    break;
-                case CotabMenuEntry.Begin:
-                {
-                    var g = _cotabGame;
-                    ushort endGame = g?.Memory.Read(CotabStartMenu.EndGameCell) ?? 0;
-                    if (!CotabStartMenu.BeginAllowed(Party.Members.Count, endGame, demo: false))
-                        break;
-                    // PROGRAM 0's menu after its Load (an empty party's): the program returns into the hall's script
-                    // over the loaded script area; here the running script is dropped and the loaded game entered as
-                    // the start menu's Begin enters it (HallBeginLoadedException; cotab-start-menu.md section 7).
-                    if (hooks.Hall is { } running && g is not null && !ReferenceEquals(g, running))
-                        throw new HallBeginLoadedException(g, modeAtEntry, _cotabLoadedSlot);
-                    if (hooks.Hall is not null)
-                    {
-                        // PROGRAM 0's menu: back to the running script (DS:4FD3 restored, $7EA8 = 0)
-                        g!.Memory.GameMode = modeAtEntry;
-                        g.Memory.Write(CotabStartMenu.HallCell, 0);
-                        return;
-                    }
-                    g = CotabGame();
-                    Started = g;
-                    g.RunCotabBegin(modeAtEntry);
-                    return;
-                }
-                case CotabMenuEntry.Exit:
-                {
-                    bool quit = YesNo(CT("QuitToDos") ?? texts.QuitToDos);
-                    bool? unsaved = quit && CotabStartMenu.AsksQuitUnsaved(Party.Members.Count, saved)
-                        ? YesNo(CT("QuitUnsaved") ?? "QUIT UNSAVED? ") : null;
-                    switch (CotabStartMenu.Exit(quit, Party.Members.Count, saved, unsaved))
-                    {
-                        case CotabExit.Quit:
-                            Quit?.Invoke();
-                            return;
-                        case CotabExit.SaveAndStay:
-                            saved = SaveMenu() || saved;
-                            break;
-                    }
-                    break;
-                }
-                default:
-                    _notice = texts.NotBuilt(shown[pick].Item1);
-                    break;
-            }
-        }
+            },
+        };
+        RunHall(rules);
     }
+
+    /// <summary>Curse's start-menu entry of a hall entry (DELETE is its Drop, HUMAN CHANGE CLASS its H).</summary>
+    internal static CotabMenuEntry? CotabItem(HallEntry e) => e switch
+    {
+        HallEntry.Create => CotabMenuEntry.Create,
+        HallEntry.Delete => CotabMenuEntry.Drop,
+        HallEntry.Modify => CotabMenuEntry.Modify,
+        HallEntry.Train => CotabMenuEntry.Train,
+        HallEntry.ChangeClass => CotabMenuEntry.HumanChange,
+        HallEntry.View => CotabMenuEntry.View,
+        HallEntry.Add => CotabMenuEntry.Add,
+        HallEntry.Remove => CotabMenuEntry.Remove,
+        HallEntry.Load => CotabMenuEntry.Load,
+        HallEntry.Save => CotabMenuEntry.Save,
+        HallEntry.Begin => CotabMenuEntry.Begin,
+        HallEntry.Exit => CotabMenuEntry.Exit,
+        _ => null,
+    };
 
     /// <summary>
     /// Drop (<c>tpov_00a7:25da</c>): asked twice (the program's yes/no keys), then the message (record 0x196 = 0: the
-    /// dump wording, else the farewell), the roster erase <c>tpov_00a1:0c90</c> (ROSTER DELETES) and the removal
+    /// dump wording, else the farewell), no roster erase (the program's <c>tpov_00a1:0c90</c> not followed, user s193) and the removal
     /// <c>tpov_00a7:3a25(1, 0)</c>; else the relief message. The party list is redrawn after either.
     /// </summary>
     private void CotabDrop()

@@ -10,7 +10,7 @@ namespace GoldBox.Core.Tests;
 /// <summary>
 /// PoD's step after combat on the host (<see cref="PodHostScreens.AfterCombat"/>, docs/re/pod-after-combat.md section 7):
 /// the program's own texts against the oracle's fixture (<c>pod_after_combat_oracle.py</c> reads them from the files),
-/// and the loot menu's entries driven through the player: the member keys, View, Detect (PoD tpov_00bb:121c), Take with
+/// and the loot menu's entries (the shell's Treasure, backlog step 18b merge step 7) driven through the player: the member keys, View, Detect (PoD tpov_00bb:121c), Take with
 /// the items named by PoD tpov_00ec:0484, and Exit with treasure left (No leaves).
 /// </summary>
 [Collection("PodHostScreens")] // the static hooks (PodHostScreens.Chooser / ShowLoot / ItemName)
@@ -108,9 +108,10 @@ public class PodAfterCombatHostTests
             player.Keys.Enqueue((0x50, true)); // Down: member 1 current
             player.Keys.Enqueue((0, false)); // View
             player.Keys.Enqueue((4, false)); // Detect (the 5th word offered)
-            player.Keys.Enqueue((1, false)); // Take: money and items → the Money / Items / Exit menu
-            player.Keys.Enqueue((1, false)); //   Items
-            player.Answers.Enqueue(0); //       the list: the item (then the pool's items are gone, take ends)
+            player.Keys.Enqueue((1, false)); // Take: money and items → the shell's Items / Money / Exit menu
+            player.Keys.Enqueue((0, false)); //   Items
+            player.Answers.Enqueue(0); //       the shell's list page: the item,
+            player.Answers.Enqueue(0); //       its word Take (then the pool's items are gone, take ends)
             player.Keys.Enqueue((4, false)); // Exit (money left: View Take Pool Share Exit)
             player.Answers.Enqueue(0); // treasure left: Yes = go back
             player.Keys.Enqueue((0x1B, true)); // Escape = Exit
@@ -170,7 +171,8 @@ public class PodAfterCombatHostTests
         {
             player.Keys.Enqueue((0, false)); // Yes to Sasha (YESNO: tpov_0108:2254's key menu, s186)
             player.Keys.Enqueue((1, false)); // Take (no money: the item list)
-            player.Answers.Enqueue(0); //   the first scroll
+            player.Answers.Enqueue(0); //   the shell's list page: the first scroll,
+            player.Answers.Enqueue(0); //   its word Take
             player.Answers.Enqueue(2); //   Exit (two left)
             player.Keys.Enqueue((0x1B, true)); // Escape = Exit
             player.Answers.Enqueue(1); // treasure left: No = leave
@@ -183,7 +185,7 @@ public class PodAfterCombatHostTests
         }
         Assert.DoesNotContain("refused TREASURE", player.Log);
         Assert.Contains("keymenu View/Take/Pool/Exit", player.Log);
-        Assert.DoesNotContain(player.Log, l => l.Contains("Money/Items/Exit", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(player.Log, l => l.Contains("Items/Money/Exit", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(items + 1, binky.Items.Count);
         Assert.Equal(0, left); // the pool's items freed after the loot menu (tpov_004f:145f step 6)
         string? after = PodTraceReplayTests.Fixtures is { } fx ? Path.Combine(fx, "trace_treasure_take", "after", "CHRDATB1.SAV") : null;

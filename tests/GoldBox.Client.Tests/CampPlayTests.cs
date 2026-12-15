@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
@@ -73,53 +74,6 @@ public class CampPlayTests
             r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
             r.Screen.Update(r.Input);
         }
-    }
-
-    /// <summary>
-    /// The loot menu's extended keys through the screen (user s51, <see cref="LootRules.ExtendedKey"/>): Del, Shift-F1
-    /// and Shift-F3 answer Share, Take and View; F10 answers Detect only when Detect is on the line; F1 alone stays
-    /// the controls key and Shift-F1 is the program's other key.
-    /// </summary>
-    [PorFact]
-    public void Loot_menu_extended_keys_reach_the_menu()
-    {
-        var r = Start();
-        var answers = new List<char>();
-        void Run(bool detect)
-        {
-            r.Runner.Start(() =>
-            {
-                while (r.Runner.Ask(new ChoiceRequest(null, ["VIEW", "EXIT"], false, 1)
-                       {
-                           ExtendedKeys = scan => LootRules.ExtendedKey(scan, detect) is { } w ? w[0] : null,
-                       }) is int a and not 1)
-                    answers.Add((char)a);
-            });
-        }
-        void Keys2(params Keys[] keys)
-        {
-            r.Input.Update(new KeyboardState(keys), default, default, TimeSpan.Zero, _ => null);
-            r.Screen.Update(r.Input);
-            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
-        }
-
-        Run(detect: false);
-        Key(r, Keys.F10);                                  // Detect not on the line: nothing
-        Key(r, Keys.Delete);
-        Keys2(Keys.LeftShift, Keys.F1);
-        Keys2(Keys.RightShift, Keys.F3);
-        Key(r, Keys.F2);                                   // no meaning in the loot menu
-        Assert.Equal(['S', 'T', 'V'], answers);
-        Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-        Key(r, Keys.E);
-        Assert.Null(r.Runner.Pending);
-
-        answers.Clear();
-        Run(detect: true);
-        Key(r, Keys.F10);
-        Assert.Equal(['D'], answers);
-        Key(r, Keys.E);
-        Assert.Null(r.Runner.Pending);
     }
 
     /// <summary>
@@ -522,7 +476,7 @@ public class CampPlayTests
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
         Click(r, 16, 24);                                          // ENCAMP on the command line (AREA CAST VIEW ENCAMP)
         Assert.True(r.Player.Camping);
-        Click(r, 22, 24);                                          // REST ("CAMP: " then SAVE VIEW MAGIC REST)
+        Click(r, Column(Assert.IsType<ChoiceRequest>(r.Runner.Pending), "REST"), 24); // REST on the shell's camp line
         Assert.Equal(7, Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items.Count);
         for (int i = 0; i < 6; i++)
             Click(r, 22, 24);                                      // INC ×6: 30 minutes (the shell's line, one space apart: INC at 21–23)
@@ -533,8 +487,9 @@ public class CampPlayTests
         Assert.Equal(t0 + 25, GameClock.TotalMinutes(r.Game.Memory)); // stopped at the frame after the first rest-time line (five ticks)
 
         var first = party.Members[0];
-        Assert.Equal("CAMP:", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
-        Click(r, 28, 24);                                          // ALTER (… REST ALTER)
+        var campLine = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        Assert.Null(campLine.MenuPrompt);                          // the shell's camp line: no prompt
+        Click(r, Column(campLine, "ALTER"), 24);                   // ALTER
         Assert.Null(Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt); // the shell's Alter line: no prompt
         Click(r, 2, 24);                                           // ORDER (the line's first word)
         Assert.Equal("SELECT", Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items[0]);
@@ -551,45 +506,97 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    [PorFact]
-    public void Area_menus_open_on_the_shared_highlight_as_in_dosbox()
+    /// <summary>A word's first column on a menu line without a prompt (the words one space apart from column 0).</summary>
+    private static int Column(ChoiceRequest c, string word)
     {
-        // DOSBox-X (s19), save A loaded as A: Encamp → the camp menu on REST; R → the rest menu on MINS; Exit (7th) →
-        // the camp menu on SAVE (past its end); A → the Alter menu on its 5th; Escape → the camp menu on ALTER; Save, C
-        // → the quit question on NO; N → the camp menu on VIEW.
+        int col = 0;
+        foreach (var w in c.Items)
+        {
+            if (w == word)
+                return col + 1;
+            col += w.Length + 1;
+        }
+        throw new InvalidOperationException($"{word} not on the line");
+    }
+
+    [PorFact]
+    public void Load_from_the_camp_saves_then_loads_through_the_screen()
+    {
+        // The 1992 camp LOAD (DQK; backlog step 18b merge step 6): SAVE A in the camp, then LOAD (no question once saved)
+        // on the save list: the running game ends with the load request the screen takes (as the training hall's Load).
+        var tmp = Directory.CreateTempSubdirectory("goldbox-camp-");
+        try
+        {
+            var dir = new PorGameDirectory(Dir()!);
+            var art = PorViewArt.Load(dir);
+            var runner = new ScriptRunner();
+            PorGame? game = null;
+            var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(dir), Game = () => game, TypesText = false };
+            game = PorGame.FromSave(dir, art, dir.Find("SAVGAMA.DAT")!, new PorPlayer(player, player, player, player), 7);
+            player.SaveFolder = tmp.FullName;
+            player.Saves = new SaveBook(new ClientSettings(), tmp.FullName);
+            char? loaded = null;
+            var screen = new ExploreScreen(game, player, runner, new NoHost())
+            {
+                LoadSave = slot =>
+                {
+                    loaded = slot;
+                    return null;
+                },
+            };
+            var r = new Rig(screen, game, runner, new ActionInput(InputBindings.Defaults()), player);
+            Press(r, GameAction.Encamp);
+            Sync(r);
+            var line = Assert.IsType<ChoiceRequest>(runner.Pending);
+            Assert.Equal(ShellCamp.Words, line.Items);                 // LOAD on the line: the save book is there
+            runner.Answer(0);                                          // SAVE
+            Sync(r);
+            runner.Answer(0);                                          // slot A (the program's slot menu)
+            Sync(r);
+            Assert.Equal(["YES", "NO"], Assert.IsType<ChoiceRequest>(runner.Pending).Items);
+            runner.Answer(1);                                          // quit? NO
+            Sync(r);
+            runner.Answer(1);                                          // LOAD: no question, the save was written here
+            Sync(r);
+            var page = Assert.IsType<ListRequest>(runner.Pending);
+            runner.Answer(new ListAnswer(0, page.Lines.Count > 0 ? page.Selected : 0)); // LOAD the first save (A)
+            // the game thread ends with the hall's load request; the screen's answer path reports it to LoadSave
+            // (ExploreScreen.Report; the training hall's Load runs the same way, HallPlayTests)
+            Assert.Equal('A', Assert.IsType<HallLoadException>(runner.Fault).Slot);
+            Assert.Null(loaded);
+            runner.Dispose();
+        }
+        finally
+        {
+            tmp.Delete(recursive: true);
+        }
+    }
+
+    [PorFact]
+    public void The_camp_line_comes_back_with_the_last_command_lit()
+    {
+        // The shell's camp (backlog step 18b merge step 6): after a command the line comes back
+        // with that command lit (REST, ALTER, SAVE); Escape leaves the camp.
         var tmp = Directory.CreateTempSubdirectory("goldbox-camp-");
         try
         {
             var r = Start(saveDir: tmp.FullName);
-            Assert.Equal(0, r.Screen.MenuHighlight);               // AREA
             Press(r, GameAction.Encamp);
             Sync(r);
-            Assert.Equal(3, r.Screen.Selected);                    // REST
+            var line = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
             Key(r, Keys.R);
             Sync(r);
-            Assert.Equal(7, Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items.Count);
-            Assert.Equal(3, r.Screen.Selected);                    // MINS
+            Assert.Equal(7, Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items.Count); // the rest-time line
             Key(r, Keys.E);
             Sync(r);
-            Assert.Equal("CAMP:", Assert.IsType<ChoiceRequest>(r.Runner.Pending).MenuPrompt);
-            Assert.Equal(0, r.Screen.Selected);                    // SAVE
+            Assert.Equal(line.Items.ToList().IndexOf("REST"), r.Screen.Selected);
             Key(r, Keys.A);
             Sync(r);
-            Assert.Equal(4, r.Screen.Selected);
             Press(r, GameAction.Cancel);
             Sync(r);
-            Assert.Equal(4, r.Screen.Selected);                    // ALTER
-            Key(r, Keys.S);
-            Key(r, Keys.C);
-            Sync(r);
-            Assert.Equal(["YES", "NO"], Assert.IsType<ChoiceRequest>(r.Runner.Pending).Items);
-            Assert.Equal(1, r.Screen.Selected);                    // NO
-            Key(r, Keys.N);
-            Sync(r);
-            Assert.Equal(1, r.Screen.Selected);                    // VIEW
-            Press(r, GameAction.Cancel);                           // Escape leaves the cell: the command line on CAST
+            Assert.Equal(line.Items.ToList().IndexOf("ALTER"), r.Screen.Selected);
+            Press(r, GameAction.Cancel);                           // Escape leaves the camp
             Assert.Null(r.Runner.Pending);
-            Assert.Equal(1, r.Screen.MenuHighlight);
             r.Runner.Dispose();
         }
         finally
@@ -639,10 +646,7 @@ public class CampPlayTests
         var page = Assert.IsType<ListRequest>(r.Runner.Pending);
         Key(r, Keys.None);
         Assert.Equal(0, r.Highlight.ListTop);                  // position 0: the list routine's global top to 0 (s45)
-        Assert.True(page.Spell!.CentredTitle);
-        Assert.Equal((byte)11, page.Spell.LabelColour);
-        Assert.Equal(4, page.FirstRow);
-        Assert.Equal(19, page.Paging!.Rows);
+        // the shell's DISPLAY (merge step 9): its list page with the rows, the names as headings
         Assert.Equal(" ", page.Rows[0]);                        // CS:0EBE, one space
         Assert.DoesNotContain(0, page.Labels);
         Assert.Contains(1, page.Labels);
@@ -849,8 +853,7 @@ public class CampPlayTests
         Assert.Same(bakshi, r.Game.Memory.Party.Current);
         Key(r, Keys.M);                                        // Memorize
         var book = Assert.IsType<ListRequest>(r.Runner.Pending);
-        Assert.NotNull(book.Spell?.Box);
-        Assert.Equal(11, book.Paging!.Rows);
+        Assert.True(book.Lines.Count > 1);                    // the slot lines under the list (the shell's notes)
         Assert.Equal('B', r.Player.Text.Cell(18, 1).Char);   // the slot message stays in the text box under the page
         Assert.True(r.Player.TextBoxFramed);
         Key(r, Keys.Enter);                                    // the highlighted spell goes pending
@@ -858,7 +861,7 @@ public class CampPlayTests
         Press(r, GameAction.Cancel);                           // nothing chosen: the pending list
         var pending = Assert.IsType<ListRequest>(r.Runner.Pending);
         Assert.NotSame(book, pending);
-        Assert.Null(pending.Spell!.Box);
+        Assert.Single(pending.Lines);                          // the title alone
         Key(r, Keys.Enter);                                    // its Exit
         var question = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
         Assert.Equal((byte)14, question.MenuPromptColour);

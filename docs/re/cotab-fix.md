@@ -3,7 +3,7 @@
 Read from the program with the Ghidra / retrore project `~/snap/ghidra/common/cotab13` (addresses `tpov_NNNN:off` are
 overlay units of GAME.OVR, `bin/cotabaddr` turns them into file offsets). Status marks: **P** read in the program, **D**
 checked in DOSBox-X, none left unsettled (s151). Record offsets are Curse's (the 422-byte record, `cotab-character-format.md`),
-with PoR's in the port (`src/GoldBox.Core/Game/CampFix.cs`).
+with PoR's in the port (`src/GoldBox.Core/Game/CampFix.cs`; since s198 run through the shell's `ShellFix` on PoR and Curse).
 
 ## Where it is (P)
 
@@ -79,16 +79,17 @@ column 5 and the last ending at column 39.
 - **Divide error.** The divisor is (capacity div missing) as a byte: a quotient of 256, 512… gives 0 and the program
   stops with a divide-by-zero runtime error. The port leaves the time as it is then.
 
-## The port onto PoR (`CampFix`, option CAMP FIX, off = PoR)
+## The port onto PoR (`CampFix`; standard since s198, no option)
 
 PoR's record: status 0x10C, max HP 0x32, HP 0x11B, the 21 memorised bytes 0x17..0x2B, cleric level 1 slots 0xB2.
 PoR has no cleric spells above level 3, so the level 4 and 5 slot counts are 0 (a direct read of "level 4" through
 `SlotsFor` would hit the magic-user bytes) and only Cure Light Wounds (PoR's spell 3 too) is ever memorised. The rest
 is PoR's own loop (`CampRest.Run(ui, quiet: true)`), with its 1-HP day heal, preparation and interruption; the heal is
 PoR's 0x2C647 (`EffectHandlers.RestoreHitPoints(c, n, false)`), so a rotting member is not healed, as in PoR.
-The Client's camp line puts Fix before Exit and, as Curse, starts the items right after the prompt's colon
-(`CampCare.MenuLine`). On a Curse module Fix is on the line whatever the option says (s121,
-`CampCare.FixOffered`: it is Curse's own menu; DOSBox-X: `cotab-spells.md` §18).
+Until s198 an option (CAMP FIX: OFF / CURSE / POOLS) put Fix on PoR's camp line. Since s198 (backlog step 18b merge
+step 5) FIX is standard on every game: the shell's camp line (`ShellCamp`, SAVE LOAD VIEW MAGIC REST ALTER FIX EXIT)
+runs `ShellFix` with this rule on PoR and Curse (`CampCare.FixRulesOf`), SotSB's `SotsbCampFix` on SotSB and PoD's
+`PodCampFix` on PoD. One FIX is one round of the game's rule; the party picks FIX again while still hurt.
 
 ## REST re-memorising (P): not in Curse, not in SotSB
 
@@ -186,7 +187,11 @@ mentally enfeebled.
 So "FIX more than once" of the rule books is this second round inside one FIX, and the "healing spells" are the cures
 of step 7. Messages are PoD's own texts at `tpov_006b:203f`–`:20ba`.
 
-### The port onto PoR (CAMP FIX = POOLS; `CampFix.RunPools`, `CampFix.Pools.cs`)
+### The port onto PoR (CAMP FIX = POOLS; removed s198)
+
+**Removed s198** (merge step 5, one FIX per game): the POOLS choice, `CampFix.Pools.cs` and its tests are gone; PoR
+runs Curse's FIX, PoD its own `PodCampFix` on PoD's records (which fixes the same faults). Kept below as the record of
+the port as it was.
 
 PoR's party has cleric slots of levels 1–3 only (0xB2–0xB4) and magic-user slots of levels 1–3, no druid: every branch
 but Cure Light Wounds (level 1), Remove Curse and Cure Blindness (level 3) counts 0 and never runs, so it is not ported
@@ -200,7 +205,7 @@ program has it: the low-Wisdom member's capacity counted, the second round's slo
 test. **Fixed** (`original-bugs.md`): the pool starts at 0 before the dice (the program kept the capacity in it, step
 6), so a slot heals 1d8 as in Curse; Cure Blindness cures and names the member, not the current character, and counts
 one spell per cure; Remove Curse removes the curse 0x24 it looked for (PoD's routine took 0x2B, below). Tests
-`CampFixTests.Pools_*`, `CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run` (the run's party, below, on PoR's
+(removed with it) `CampFixTests.Pools_*`, `CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run` (the run's party, below, on PoR's
 records through the Client's camp menu), the option row `CampCareTests.Camp_fix_row_steps_off_curse_pools`.
 
 ### Checked in DOSBox-X — D
@@ -223,7 +228,7 @@ blind (0x21), PAINE cursed (0x24), BINKY current. Encamp at 11,2 at 00:04, F:
   div 88), in ticks) + 90, as the model above gives; no message seen (a fast run at 10000 cycles: a message may have
   passed unseen).
 
-So the rest time, the two rounds, the pool and the faults are as read. The engine's POOLS differs only where it fixes
+So the rest time, the two rounds, the pool and the faults are as read. The engine's POOLS (removed s198) differed only where it fixed
 them: on the same party (PoR records) BINKY gets 3 × 1d8, CLARISSA and PAINE are cured in the first round, and the
 second round has nothing to do (clock 00:15: 45 ÷ (90 div 29) with PoR's capacity of the three casters' level 1 slots;
 PoD's extra 105 came from ABAGAIL's level 4 and 5 slots, which PoR has none of).

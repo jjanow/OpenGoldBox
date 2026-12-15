@@ -1,94 +1,77 @@
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// View (GAME.OVR 0x21AED): the character page with its menu (Items, Spells, Trade, Drop, Exit), and the items page
-/// whose menu adds Sell and Id in a shop or temple (DS:49F3 = 1; 0x22104–0x2217E). Every View entry runs for every
-/// caller outside a fight (party menu, hall, camp, shop, temple, loot menu, command line): Items, Spells (the memorised
-/// list, <see cref="TradeContext.ShowMemorised"/>), Trade (the money's 0x23190) and Drop (money, 0x234E1); they fall
-/// back to our notice only when the host gives no program page or coin list. On the Items page (0x21F32) every command
-/// runs for every caller: Ready (0x2250A, <see cref="ItemCommands.Ready"/>, the item handler 0x2AEEA through
-/// <see cref="TradeContext.ItemHandler"/>), Use (DS:49F3 2–4, <see cref="TradeContext.UseItem"/>), the item's Trade
-/// (0x2276E; <see cref="TradeRules"/>), Drop (0x21DAA, then 0x22398: the item is freed in every venue), Halve (0x22827),
-/// Join (0x228D7), Sell and Id (s51; checked under emulation, ItemsPageProgramTests). The character page is the program's (0x21084,
-/// <see cref="CombatSheet"/>) through <see cref="TradeContext.ViewPage"/>; our list page (<see cref="Sheet(TradeContext,
-/// EclCharacter)"/>) only when the Client has no party pages. The items page is the program's 0x21F32 (<c>ProgramItems</c>,
-/// through <see cref="TradeContext.ItemsPage"/>); our own list is the fallback without it.
+/// View and Items on the Client's own stack (PoR, Curse, SotSB): the shell's View and Items (<see cref="ShellView"/>,
+/// <see cref="ShellItems"/>; backlog step 18b merge step 9) with each game's rules: which entries the program offers, its
+/// commands (Items, the memorised Spells <see cref="TradeContext.ShowMemorised"/>, the money's Trade 0x23190 and Drop
+/// 0x234E1, the paladin's LAY / CURE; on the Items page Ready 0x2250A with the item handler 0x2AEEA, Use, the item's Trade
+/// 0x2276E, Drop 0x21DAA / 0x22398, Halve 0x22827, Join 0x228D7, Sell and Id, checked under emulation in s51,
+/// ItemsPageProgramTests). The character page is the engine's (<see cref="ShellSheetPage"/> by <see cref="SheetRules"/>)
+/// through <see cref="TradeContext.ViewPage"/>, the Items page through <see cref="TradeContext.ItemsPage"/>; our list pages
+/// stand in without them.
 /// </summary>
 public static class CharacterView
 {
-    // Our short labels (the program's class and status names are not read yet).
-    private static readonly string[] Classes =
-        ["CLERIC", "DRUID", "FIGHTER", "PALADIN", "RANGER", "MAGIC-USER", "THIEF", "MONK"];
-
-    private static readonly string[] Statuses =
-        ["OKAY", "ANIMATED", "TEMP GONE", "RUNNING", "UNCONSCIOUS", "DYING", "DEAD", "STONED", "GONE"];
+    /// <summary>
+    /// View until EXIT (or Escape): the shell's View (<see cref="ShellView"/>, backlog step 18b merge step 9) through
+    /// <see cref="ShellUi"/> with this game's rules (<see cref="ViewRulesOf"/>). <paramref name="page"/> asks for the
+    /// engine's character page with the shell's words and answers the word's index; null: the venue's
+    /// (<see cref="TradeContext.ViewPage"/>), or our list page without one.
+    /// </summary>
+    public static void Run(TradeContext t, Venue venue, Func<EclCharacter, IReadOnlyList<string>, int>? page = null)
+    {
+        page ??= t.ViewPage;
+        if (t.Current is not { } c)
+            return;
+        t.TradeTarget = c; // DS:471A := DS:5D92 (0x21B0B): Trade's pick starts on the viewed member
+        ShellView.Run(new ShellUi(t, page), ViewRulesOf(t, venue, page is not null, c));
+    }
 
     /// <summary>
-    /// The character page until Exit (or Escape). <paramref name="page"/> asks for the page with the entries shown and
-    /// answers the picked entry's index, or a member answer (<see cref="TradeContext.SelectMember"/>); null: our page
-    /// (<see cref="Sheet(TradeContext, EclCharacter)"/> as a list page). The party menu passes the program's page
-    /// (<see cref="PartyMenuFlow"/>: its V calls this routine, 0x19D23 → 0x21AED, as the camp's does, 0x197B3).
+    /// The View rules of PoR, Curse and SotSB: the entries each program offers (SotSB <c>tpov_0100:0d0f</c>
+    /// <see cref="FightItemScreens.ViewEntriesSotsb"/>, Curse <c>tpov_00af:0b70</c> <see cref="FightItemScreens.ViewEntriesCotab"/>,
+    /// PoR 0x21AED <see cref="FightItemScreens.ViewEntries"/>; LAY and CURE only for a paladin who may), the page by
+    /// <see cref="SheetRules"/>, each entry the game's command: ITEMS the shell's Items (<see cref="Items"/>), SPELLS the
+    /// memorised list (<see cref="TradeContext.ShowMemorised"/>), TRADE the money's 0x23190, DROP the money's 0x234E1 (SotSB's
+    /// vault: DEPOSIT), LAY and CURE the paladin's (Curse <c>tpov_00af:36d7</c> / <c>:37ec</c>, SotSB <c>tpov_0100:3dc0</c> /
+    /// <c>:3eea</c>). The page recalculates the member (0x21084 → START 0x1758) on entry and after ITEMS, SPELLS, TRADE;
+    /// View's end draws the party list (0x21D4F).
     /// </summary>
-    public static void Run(TradeContext t, Venue venue, Func<EclCharacter, IReadOnlyList<ViewEntry>, int>? page = null)
+    internal static ViewRules ViewRulesOf(TradeContext t, Venue venue, bool programPage, EclCharacter member) => new()
     {
-        // The camp (0x197B3), shop (0x730D), temple (0x5341) and loot menu (0x65B4) all call 0x21AED: the program's
-        // page whenever the Client has it (TradeContext.ViewPage).
-        page ??= t.ViewPage;
-        // After Drop the loop redraws only the money lines (0x21547): the page keeps the other values it showed.
-        EclCharacter? shown = null;
-        t.TradeTarget = t.Current; // DS:471A := DS:5D92 (0x21B0B): Trade's pick starts on the viewed member
-        while (t.Current is { } c)
+        Member = member,
+        Entries = c => t.Sotsb
+            ? FightItemScreens.ViewEntriesSotsb(c, Context(venue), Context(venue) == FightItemScreens.InFight)
+            : t.Cotab
+            ? FightItemScreens.ViewEntriesCotab(c, Context(venue))
+            : FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0),
+        Sheet = c => SheetRules.Por(new ClientResources(), c, null, null, t.ItemName),
+        Recalculate = t.Recalculate,
+        Word = e => e == ViewEntry.Drop && t.Sotsb && venue == Venue.Vault ? "DEPOSIT" : null,
+        Command = (e, c) =>
         {
-            // The menu has only the entries 0x21AED offers (FightItemScreens.ViewEntries): DOSBox-X s24, a fighter with
-            // no memorised spells gets Items, Trade, Drop, Exit, so its Exit (4th) leaves the shared highlight on the
-            // shop menu's 4th entry (Appraise).
-            // Curse (tpov_00af:0b70, FightItemScreens.ViewEntriesCotab): Items, Spells, Trade, Drop, Heal, Cure, Exit.
-            var entries = t.Sotsb // SotSB tpov_0100:0d0f (FightItemScreens.ViewEntriesSotsb)
-                ? FightItemScreens.ViewEntriesSotsb(c, Context(venue), Context(venue) == FightItemScreens.InFight)
-                : t.Cotab
-                ? FightItemScreens.ViewEntriesCotab(c, Context(venue))
-                : AmigaView.Entries(FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0), c);
-            // Each full draw of the page recalculates the member (0x21084 → 0x21642 → START 0x1758): on entry and after
-            // I, S and T (the redraw set 0x21ACD), so an edited save's weight word or a traded weapon's dice show fresh.
-            // Drop and the Amiga's Rename redraw nothing but the money lines (shown): no recalculation there.
-            if (shown is null)
-                t.Recalculate(c);
-            var onPage = shown ?? c;
-            shown = null;
-            int action = page is not null
-                ? page(onPage, entries)
-                : t.Dialog.Page(new ListRequest(Sheet(t, c), [], [.. entries.Select(e => ViewWord(t, e, venue))], entries.Count - 1)
-                {
-                    PartySelect = true,
-                    SharedHighlight = true,
-                }).Action;
-            if (t.SelectMember(action))
-                continue;
-            var entry = action >= 0 && action < entries.Count ? entries[action] : ViewEntry.Exit;
-            switch (entry)
+            switch (e)
             {
                 case ViewEntry.Items:
                     Items(t, venue);
                     break;
-                case ViewEntry.Drop when page is not null && t.Coins is { } coins:
-                    shown = DropMoney(t, c, venue, coins, onPage);
+                case ViewEntry.Drop when programPage && t.Coins is { } coins:
+                    DropMoney(t, c, venue, coins, c);
                     break;
                 case ViewEntry.Drop when t.Sotsb && venue == Venue.Vault:
-                    // SotSB's vault without the program's page: the same deposit on the Client's own coin list
-                    shown = DropMoney(t, c, venue, (_, kinds, words) => OwnCoins(t, c, kinds, words), onPage);
+                    // SotSB's vault without the venue's page: the same deposit on the Client's own coin list
+                    DropMoney(t, c, venue, (_, kinds, words) => OwnCoins(t, c, kinds, words), c);
                     break;
-                case ViewEntry.Trade when page is not null && t.Coins is { } coins:
-                    TradeMoney(t, c, coins); // T is in the redraw set (0x21ACD): the page is drawn again after it
-                    break;
-                case ViewEntry.Rename:
-                    shown = Rename(t, c, onPage);
+                case ViewEntry.Trade when programPage && t.Coins is { } coins:
+                    TradeMoney(t, c, coins);
                     break;
                 case ViewEntry.Spells when t.ShowMemorised is { } showSpells:
-                    showSpells(); // 0x21D05: 0x239D6 shows the memorised list; S is in the redraw set, the page again
+                    showSpells(); // 0x21D05: the memorised list (the shell's list page)
                     break;
                 case ViewEntry.Heal when t.Sotsb:
                     SotsbHeal(t, c);
@@ -103,24 +86,72 @@ public static class CharacterView
                     PaladinCure(t, c);
                     break;
                 case ViewEntry.Spells or ViewEntry.Trade or ViewEntry.Drop:
-                    // Over the program's page there is no text window: the notice goes on its bottom line.
-                    NotBuilt(t, Word(entry), page is not null);
+                    NotBuilt(t, ShellView.Word(e), programPage);
                     break;
-                default:
-                    // View's end draws the party list (0x21D4F; view3d.md "Where the party list is drawn"; the Amiga's
-                    // too: FS-UAE s41, a renamed member shows the new name in the camp's list after Exit).
-                    t.RosterDrawn();
-                    return;
             }
+            return false;
+        },
+        Leave = _ => t.RosterDrawn(), // View's end draws the party list (0x21D4F)
+    };
+
+    /// <summary>
+    /// The shell's questions on the Client's own stack for View and Items: <see cref="TradeContext.Dialog"/>'s, with View's
+    /// page (<see cref="IShellUi.SheetMenu"/>: the venue's page, else our list page of the sheet's lines) and the Items page
+    /// (<see cref="IShellUi.ListPage(ShellListPage)"/>: <see cref="TradeContext.ItemsPage"/>, else our list page with the
+    /// member's name and money above the rows).
+    /// </summary>
+    internal sealed class ShellUi(TradeContext t, Func<EclCharacter, IReadOnlyList<string>, int>? page) : IShellUi
+    {
+        private IShellUi D => t.Dialog;
+        public void Print(string text, bool clearFirst) => D.Print(text, clearFirst);
+        public void WaitKey() => D.WaitKey();
+        public void Pause(int milliseconds) => D.Pause(milliseconds);
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => D.MenuLine(prompt, words);
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys) => D.MenuLine(prompt, words, keys);
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => D.VerticalMenu(prompt, items);
+        public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) => D.ListPage(prompt, rows, words);
+        public int? ChooseMember(string prompt) => D.ChooseMember(prompt);
+        public long? Amount(string prompt, long max) => D.Amount(prompt, max);
+        public bool YesNo(string prompt) => D.YesNo(prompt);
+        public string InputText(string prompt, int maxLength) => D.InputText(prompt, maxLength);
+        public void TextPage(IReadOnlyList<string> lines) => D.TextPage(lines);
+
+        public int? SheetMenu(EclCharacter member, ShellSheet sheet, IReadOnlyList<string> words, ShellMenuKeys keys)
+        {
+            int a = page is not null
+                ? page(member, words)
+                : t.Dialog.Page(new ListRequest(SheetLines(sheet), [], words, words.Count - 1) { SharedHighlight = true }).Action;
+            return a >= 0 && a < words.Count ? a : null;
+        }
+
+        public ShellListAnswer? ListPage(ShellListPage p)
+        {
+            if (p.Member is not { } c)
+                return D.ListPage(p);
+            if (t.ItemsPage is { } itemsPage)
+            {
+                var a = itemsPage(c, p.Words, p.Row, t.ItemName);
+                if (a.Action >= 0 && a.Action < p.Words.Count)
+                    return new ShellListAnswer(a.Action, a.Row >= 0 && a.Row < p.Rows.Count ? a.Row : null);
+                // ours: the option marks (ITEM DETAILS, WEAPON SETS) answer below 0
+                return a.Action is PartyQol.DetailsAction || WeaponSetQol.IsMarkAction(a.Action) ? new ShellListAnswer(a.Action, a.Row) : null;
+            }
+            var lines = new List<ListLine> { new(AmigaView.Case(c.Name), 15, 1), new(MoneyScreens.MoneyLine(t, c), 14, 1) };
+            int exit = p.Words.Count;
+            var r = t.Dialog.Page(new ListRequest(lines, p.Rows, [.. p.Words, "EXIT"], exit)
+            {
+                Selected = p.Row,
+                SelectedAction = Math.Min(p.Lit ?? 0, exit),
+                RowActions = Enumerable.Range(0, exit).ToHashSet(),
+            });
+            return r.Action >= 0 && r.Action < exit ? new ShellListAnswer(r.Action, r.Row >= 0 && r.Row < p.Rows.Count ? r.Row : null) : null;
         }
     }
 
-    private static string Word(ViewEntry e) => e.ToString().ToUpperInvariant();
-
-    /// <summary>The page's word for an entry: SotSB's money entry reads "Deposit " in the vault (mode 8,
-    /// <c>tpov_0100:0d0f</c>), else <see cref="Word(ViewEntry)"/>.</summary>
-    private static string ViewWord(TradeContext t, ViewEntry e, Venue venue) =>
-        e == ViewEntry.Drop && t.Sotsb && venue == Venue.Vault ? t.CombatTexts[CombatMsg.SotsbViewDeposit].Trim() : Word(e);
+    /// <summary>Our list page's lines of the engine's page: each row's cells joined.</summary>
+    private static List<ListLine> SheetLines(ShellSheet sheet) =>
+        [.. ShellSheetPage.Cells(sheet).GroupBy(x => x.Row).OrderBy(g => g.Key)
+            .Select(g => new ListLine(string.Join(" ", g.OrderBy(x => x.Col).Select(x => x.Text)), g.First().Colour, 1))];
 
     // Curse's paladin entries (tpov_00af:36d7 / :37ec; the rules in CotabPaladin), read s116 from the disassembly (the
     // two are undefined code in the Ghidra project; docs/re/cotab-items.md "Heal and Cure"). Both: the screen of the
@@ -309,20 +340,6 @@ public static class CharacterView
         return shown;
     }
 
-    /// <summary>
-    /// The Amiga's Rename (hunk 10 +0x5500–0x5536, <see cref="AmigaView"/>): "NEW NAME FOR " and the name in the input
-    /// requester, its answer (an empty one too) becomes the name. The loop does not draw the page again after R, so it
-    /// keeps showing <paramref name="shownBefore"/> (the old name; FS-UAE s41).
-    /// </summary>
-    private static EclCharacter Rename(TradeContext t, EclCharacter c, EclCharacter shownBefore)
-    {
-        var shown = new EclCharacter(shownBefore.Record);
-        shown.Items.AddRange(shownBefore.Items);
-        if (t.Dialog.Ask(new TextRequest(AmigaView.RenamePrompt(c), false, AmigaView.RenameLength) { KeepsCase = true }) is string name)
-            c.Name = name;
-        return shown;
-    }
-
     /// <summary>Our notice for a command not built yet: in the text window, or on the bottom line where the screen has
     /// no text window (<see cref="TradeContext.MessagesOnBottomLine"/>: the party menu).</summary>
     private static void NotBuilt(TradeContext t, string what, bool bottomLine = false)
@@ -334,288 +351,121 @@ public static class CharacterView
             t.Dialog.Say(text, colour: 14);
     }
 
-    /// <summary>The character page's lines: name, abilities, levels, hit points, money, weight.</summary>
-    public static List<ListLine> Sheet(TradeContext t, EclCharacter c) => Sheet(t.Text, c);
-
-    /// <summary>The character page's lines from the program's texts alone (the fight's View has no trade context).</summary>
-    public static List<ListLine> Sheet(GameText x, EclCharacter c)
-    {
-        string I(int v) => v.ToString(CultureInfo.InvariantCulture);
-        string L(Msg m) => x[m].Trim(); // the program pads its labels for its own layout
-        var lines = new List<ListLine> { new(AmigaView.Case(c.Name), 15, 1) };
-        string str = c[CreatureField.Abilities] == 18 && c[CreatureField.StrengthExceptional] > 0 ? $"18/{(c[CreatureField.StrengthExceptional] == 100 ? "00" : I(c[CreatureField.StrengthExceptional]).PadLeft(2, '0'))}" : I(c[CreatureField.Abilities]);
-        lines.Add(new($"{L(Msg.Age)} {I(c.Word(CreatureField.Age))}", 10, 1));
-        (Msg, string)[] abilities =
-        [
-            (Msg.Str, str), (Msg.Int, I(c[CreatureField.Abilities + 1])), (Msg.Wis, I(c[CreatureField.Abilities + 2])), (Msg.Dex, I(c[CreatureField.Abilities + 3])), (Msg.Con, I(c[CreatureField.Abilities + 4])),
-            (Msg.Cha, I(c[CreatureField.Abilities + 5])),
-        ];
-        foreach (var (m, v) in abilities)
-            lines.Add(new($"{L(m)} {v}", 10, 1));
-        var levels = new List<string>();
-        // The record's class levels: 8 in PoR and Curse, 7 in SotSB (CreatureLayout).
-        int levelCount = Math.Min(8, c.Layout?.Slot(CreatureField.Levels)?.Count ?? 8);
-        for (int k = 0; k < levelCount; k++)
-            if ((sbyte)c[CreatureField.Levels + k] > 0)
-                levels.Add($"{Classes[k]} {I((sbyte)c[CreatureField.Levels + k])}");
-        lines.Add(new($"{L(Msg.Level)} {string.Join("/", levels)}", 10, 1));
-        uint xp = c.DWord(CreatureField.Experience);
-        lines.Add(new($"{L(Msg.Exp)} {xp.ToString(CultureInfo.InvariantCulture)}", 10, 1));
-        // Our fallback page (no party pages): AC as 60 − 0x111 and HP as 0x11B / 0x32, as the explore screen's party list.
-        lines.Add(new($"HP {I(c[CreatureField.Hp])}/{I(c[CreatureField.HpMax])}  AC {I(60 - c[CreatureField.Ac])}", 10, 1));
-        byte st = c[CreatureField.Status];
-        lines.Add(new($"{L(Msg.Status)} {(st < Statuses.Length ? Statuses[st] : I(st))}", 10, 1));
-        lines.Add(new(MoneyScreens.MoneyLine(x, c), 14, 1));
-        lines.Add(new($"{L(Msg.Encumbrance)} {I(c.Word(Money.Weight))}  {L(Msg.Movement)} {I(c[CreatureField.Movement])}", 10, 1));
-        // One row each (the screen places the lines top down from row 1).
-        return lines;
-    }
-
     /// <summary>
-    /// The items page: the item list (readied column, name) with Ready, Use, Trade, Drop, Halve, Join, (Sell, Id)
-    /// and Exit. Sell is added for a member with 0x84 &lt; 0x80, and for others only when in play = 0 or status = 1
-    /// (0x22104–0x2217E; the same gate as Trade, settled s15).
+    /// Items: the shell's Items (<see cref="ShellItems"/>, backlog step 18b merge step 9) through <see cref="ShellUi"/> with
+    /// this game's rules: the entries of <see cref="FightItemScreens.ItemsEntries"/> (SotSB <c>tpov_0100:136a</c>
+    /// <see cref="FightItemScreens.ItemsEntriesSotsb"/>) for the venue's DS:49F3 (USE at 2–4; SELL and ID in a shop or
+    /// temple, 1; DEPOSIT for DROP in SotSB's vault), each the game's command (<see cref="ItemsCommand"/>), the member
+    /// recalculated after each (0x224AF: START 0x1758).
     /// </summary>
     public static void Items(TradeContext t, Venue venue)
     {
-        if (t.ItemsPage is { } itemsPage)
-        {
-            // SotSB's vault (tpov_0100:136a in mode 8): the Drop word is " Deposit" (CS:12E4)
-            bool deposit = ItemsPages.SotsbDeposit;
-            ItemsPages.SotsbDeposit = t.Sotsb && venue == Venue.Vault;
-            try
-            {
-                ProgramItems(t, venue, itemsPage);
-            }
-            finally
-            {
-                ItemsPages.SotsbDeposit = deposit;
-            }
+        if (t.Current is not { } member)
             return;
-        }
-        int selected = 0, lastAction = 0;
-        while (t.Current is { } c)
+        bool deposit = ItemsPages.SotsbDeposit;
+        ItemsPages.SotsbDeposit = t.Sotsb && venue == Venue.Vault;
+        t.ItemsFrameDrawn(); // hunk 10 +0x5660 enters with its redraw flag set
+        try
         {
-            t.Recalculate(c); // START 0x1758 before each draw (the program: after each command, 0x224AF; DOSBox s11)
-            PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS
-            // Use needs DS:49F3 at 2–4 (or a fight; 0x21F32): never at the party menu or in the training hall (0).
-            var actions = new List<string> { "READY" };
-            if (venue != Venue.PartyMenu)
-                actions.Add("USE");
-            // SotSB's vault (mode 8): the drop word is Deposit (tpov_0100:136a, CS:12E4)
-            bool deposit = t.Sotsb && venue == Venue.Vault;
-            actions.AddRange(["TRADE", deposit ? t.CombatTexts[CombatMsg.SotsbItemsDeposit].Trim() : "DROP", "HALVE", "JOIN"]);
-            int sell = -1, id = -1;
-            if (venue == Venue.Shop)
+            ShellItems.Run(new ShellUi(t, t.ViewPage), new ItemsRules
             {
-                if (c[CreatureField.Npc] < 0x80 || c[CreatureField.InPlay] == 0 || c[CreatureField.Status] == 1)
+                Member = member,
+                Entries = c =>
                 {
-                    sell = actions.Count;
-                    actions.Add("SELL");
-                }
-                id = actions.Count;
-                actions.Add("ID");
-            }
-            actions.Add("EXIT");
-            int exit = actions.Count - 1;
-            var rows = c.Items.Select(i => (i[0x34] != 0 ? "YES " : "NO  ") + t.ItemName(i)).ToList();
-            var lines = new List<ListLine>
-            {
-                new(AmigaView.Case(c.Name), 15, 1),
-                new(MoneyScreens.MoneyLine(t, c), 14, 1),
-            };
-            var a = t.Dialog.Page(new ListRequest(lines, rows, actions, exit)
-            {
-                Selected = Math.Clamp(selected, 0, Math.Max(0, rows.Count - 1)),
-                SelectedAction = Math.Min(lastAction, exit),
-                RowActions = Enumerable.Range(0, exit).ToHashSet(),
-                PartySelect = true,
+                    PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS (off: the pack's own order)
+                    return t.Sotsb
+                        ? FightItemScreens.ItemsEntriesSotsb(c, Context(venue), null, t.Memory ?? new EclMemory())
+                        : FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
+                },
+                Row = it => (it[CombatRules.ItemEquipped] != 0 ? "YES " : "NO  ") + t.ItemName(it),
+                Word = e => e == ItemsEntry.Drop && t.Sotsb && venue == Venue.Vault ? "DEPOSIT" : null,
+                Command = (e, c, item, _) =>
+                {
+                    ItemsCommand(t, venue, e, c, item);
+                    return false; // 0x222F0 outside a fight: done is cleared after the use (0x22351)
+                },
+                After = t.Recalculate,
+                Other = (c, a) =>
+                {
+                    if (a.Word == PartyQol.DetailsAction && a.Row is int r && r < c.Items.Count)
+                        PartyQol.ShowDetails(t, c, c.Items[r]); // ours, option ITEM DETAILS
+                    else if (WeaponSetQol.IsMarkAction(a.Word) && a.Row is int m && m < c.Items.Count && t.ItemTypes is { } types)
+                        WeaponSetQol.Apply(c, c.Items[m], a.Word, types); // ours, option WEAPON SETS: no record byte changes
+                    return true;
+                },
             });
-            if (t.SelectMember(a.Action))
-                continue;
-            if (a.Action < 0 || a.Action == exit)
-                return;
-            selected = a.Row;
-            lastAction = a.Action;
-            if (a.Row < 0 || a.Row >= c.Items.Count)
-                continue;
-            var item = c.Items[a.Row];
-            var d = t.Dialog;
-            if (a.Action == sell)
-                Sell(t, c, item);
-            else if (a.Action == id)
-                Identify(t, c, item);
-            else if (actions[a.Action] == "READY" && t.ItemTypes is { } types)
-                Ready(t, c, item, types, venue);
-            else if (a.Action == 2 + (venue != Venue.PartyMenu ? 1 : 0))
-            {
-                if (ShopRules.SellCheck(item, t.IsScroll(item[0x2E])) is not { } scroll)
-                    d.Say(t.Text[Msg.MustBeUnreadied]);
-                else if (!scroll || d.YesNo(t.Text[Msg.OkayToLose]))
-                {
-                    var x = t.CombatTexts;
-                    if (deposit)
-                    {
-                        // the vault (tpov_0100:136a mode 8): no question; the item onto the vault's list
-                        d.Show(x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.SotsbLeftInVault]);
-                        if (ItemCommands.Drop(c, item, true))
-                            t.Treasure.Add((byte[])item.Clone());
-                    }
-                    else
-                    {
-                        d.Show(x[CombatMsg.Your] + t.StoredItemName(item) + x[CombatMsg.GoneForever]);
-                        ItemCommands.Drop(c, item, d.YesNo(x[CombatMsg.DropIt]));
-                    }
-                }
-            }
-            else if (actions[a.Action] == "HALVE")
-                Halve(t, c, item);
-            else if (actions[a.Action] == "JOIN")
-                FightItemScreens.Join(c, item);
-            else
-                NotBuilt(t, actions[a.Action]);
+        }
+        finally
+        {
+            ItemsPages.SotsbDeposit = deposit;
         }
     }
 
     /// <summary>
-    /// 0x21F32 on the program's page (<see cref="TradeContext.ItemsPage"/>): while the character has items, the entries
-    /// of <see cref="FightItemScreens.ItemsEntries"/> for the venue's DS:49F3 (Use at 2–4; Sell and Id in a shop or
-    /// temple, 1) and the list, the row kept between choices; Exit or Escape back to View. Ready, Use, Trade, Drop,
-    /// Halve, Join, Sell and Id run (read whole s51, <c>por_items_oracle.py</c>). After each choice the member (DS:5D92,
-    /// the giver of a Trade) is recalculated (START 0x1758 at 0x224AF, on [bp−0x3F] := DS:5D92 from 0x21F39).
+    /// An Items command of PoR, Curse and SotSB (read whole s51, <c>por_items_oracle.py</c>): READY 0x2250A
+    /// (<see cref="Ready"/>), USE <see cref="TradeContext.UseItem"/>, TRADE after 0x21DAA (<see cref="TradeItem"/>), DROP after
+    /// 0x21DAA (<see cref="DropOnPage"/>; SotSB's vault: into the vault), HALVE 0x22827, JOIN 0x228D7, SELL 0x22D28, ID
+    /// 0x22F8C; each one's messages over the page.
     /// </summary>
-    private static void ProgramItems(TradeContext t, Venue venue,
-        Func<EclCharacter, IReadOnlyList<ItemsEntry>, int, Func<byte[], string>, ListAnswer> itemsPage)
+    private static void ItemsCommand(TradeContext t, Venue venue, ItemsEntry e, EclCharacter c, byte[] item)
     {
-        int row = 0;
-        t.ItemsFrameDrawn(); // hunk 10 +0x5660 enters with its redraw flag set
-        while (t.Current is { } c && c.Items.Count > 0)
+        if (e == ItemsEntry.Join)
         {
-            PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS (off: the pack's own order)
-            var entries = t.Sotsb // SotSB tpov_0100:136a (FightItemScreens.ItemsEntriesSotsb)
-                ? FightItemScreens.ItemsEntriesSotsb(c, Context(venue), null, t.Memory ?? new EclMemory())
-                : FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
-            var a = itemsPage(c, entries, row, t.ItemName);
-            if (a.Action == PartyQol.DetailsAction && a.Row >= 0 && a.Row < c.Items.Count)
+            FightItemScreens.Join(c, item); // 0x228D7: no message
+            return;
+        }
+        if (e == ItemsEntry.Trade)
+        {
+            bool letGo;
+            t.TalkOverItemsPage(true); // 0x21DAA's refusal and question talk over the page
+            try
             {
-                row = a.Row;
-                PartyQol.ShowDetails(t, c, c.Items[a.Row]); // ours, option ITEM DETAILS
-                continue;
+                letGo = LetGoOnPage(t, c, item);
             }
-            if (WeaponSetQol.IsMarkAction(a.Action))
+            finally
             {
-                // Ours, option WEAPON SETS: a mark readies nothing and changes no record byte.
-                row = a.Row;
-                if (a.Row >= 0 && a.Row < c.Items.Count && t.ItemTypes is { } markTypes)
-                    WeaponSetQol.Apply(c, c.Items[a.Row], a.Action, markTypes);
-                continue;
+                t.TalkOverItemsPage(false);
             }
-            if (a.Action < 0 || a.Action >= entries.Count || entries[a.Action] == ItemsEntry.Exit)
-                return;
-            row = a.Row;
-            if (a.Row < 0 || a.Row >= c.Items.Count)
-            {
-                t.Recalculate(c);
-                continue;
-            }
-            var item = c.Items[a.Row];
-            switch (entries[a.Action])
+            if (letGo)
+                TradeItem(t, c, item);
+            t.ItemsFrameDrawn();
+            return;
+        }
+        t.TalkOverItemsPage(true);
+        try
+        {
+            switch (e)
             {
                 case ItemsEntry.Sell:
-                    t.TalkOverItemsPage(true);
-                    try
-                    {
-                        SellOnPage(t, c, item);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
+                    SellOnPage(t, c, item);
                     break;
                 case ItemsEntry.Id:
-                    t.TalkOverItemsPage(true);
-                    try
-                    {
-                        IdentifyOnPage(t, c, item);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
-                    break;
-                case ItemsEntry.Trade:
-                    bool letGo;
-                    t.TalkOverItemsPage(true); // 0x21DAA's refusal and question talk over the page
-                    try
-                    {
-                        letGo = LetGoOnPage(t, c, item);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
-                    if (letGo)
-                        TradeItem(t, c, item);
-                    t.ItemsFrameDrawn(); // hunk 10 +0x5660 sets its redraw flag after T whatever happened
+                    IdentifyOnPage(t, c, item);
                     break;
                 case ItemsEntry.Use when t.UseItem is { } use:
-                    // 0x222F0 outside a fight: done is cleared after the use (0x22351), so the page stays.
-                    t.TalkOverItemsPage(true);
-                    try
-                    {
-                        use(c, item);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
-                    // hunk 10 +0x5660: the frame again after the use of a readied usable item (not after the refusal)
-                    if (item[CombatRules.ItemEquipped] != 0 && (t.ItemTypes is not { } usable || FightSpells.IsUsable(usable, item)))
-                        t.ItemsFrameDrawn();
+                    use(c, item);
                     break;
                 case ItemsEntry.Ready when t.ItemTypes is { } types:
-                    t.TalkOverItemsPage(true); // a handler's text (START 0x16EC) and the refusals talk over the page
-                    try
-                    {
-                        Ready(t, c, item, types, venue);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
+                    Ready(t, c, item, types, venue);
                     break;
                 case ItemsEntry.Drop:
-                    t.TalkOverItemsPage(true);
-                    try
-                    {
-                        if (LetGoOnPage(t, c, item))
-                            DropOnPage(t, c, item, venue);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
+                    if (LetGoOnPage(t, c, item))
+                        DropOnPage(t, c, item, venue);
                     break;
                 case ItemsEntry.Halve:
-                    t.TalkOverItemsPage(true); // the refusal on row 24 over the page
-                    try
-                    {
-                        Halve(t, c, item);
-                    }
-                    finally
-                    {
-                        t.TalkOverItemsPage(false);
-                    }
+                    Halve(t, c, item);
                     break;
-                case ItemsEntry.Join:
-                    FightItemScreens.Join(c, item); // 0x228D7: no message
-                    break;
-                case var e:
-                    NotBuilt(t, e.ToString().ToUpperInvariant(), bottomLine: true);
+                default:
+                    NotBuilt(t, ShellItems.Word(e), bottomLine: true);
                     break;
             }
-            t.Recalculate(c); // 0x224AF: START 0x1758 on DS:5D92 after every command
         }
+        finally
+        {
+            t.TalkOverItemsPage(false);
+        }
+        if (e == ItemsEntry.Use && item[CombatRules.ItemEquipped] != 0 && (t.ItemTypes is not { } usable || FightSpells.IsUsable(usable, item)))
+            t.ItemsFrameDrawn(); // hunk 10 +0x5660: the frame again after the use of a readied usable item
     }
 
     // The Items page's text box (START 0x77F8 with (1, 21)–(38, 22), colour 14: 0x21E53, 0x22DF7, 0x22FE2, 0x230CC,
@@ -884,49 +734,5 @@ public static class CharacterView
             }
         }
         BoxBlank(t);
-    }
-
-    /// <summary>Sell (0x22472): the readied check, the scroll question, the offer, then <see cref="ShopRules.Sell"/>.</summary>
-    public static void Sell(TradeContext t, EclCharacter c, byte[] item)
-    {
-        var d = t.Dialog;
-        switch (ShopRules.SellCheck(item, t.IsScroll(item[0x2E])))
-        {
-            case null:
-                d.Say(t.Text[Msg.MustBeUnreadied]);
-                return;
-            case true:
-                d.Show(AmigaView.Case(c.Name) + t.Text[Msg.ScribeWarning]);
-                if (!d.YesNo(t.Text[Msg.OkayToLose]))
-                    return;
-                break;
-        }
-        ushort price = ShopRules.SellPrice(item);
-        d.Show(GameText.Cat(GameText.Cat(t.Text[Msg.IllGiveYou], price) + t.Text[Msg.GoldPiecesForYour], t.ItemName(item)));
-        if (!d.YesNo(t.Text[Msg.IsItADeal]))
-            return;
-        bool toPool = ShopRules.Sell(c, t.Pool, item, Carrying.StrengthAllowance(c));
-        d.Say(t.Text[toPool ? Msg.SoldOverloaded : Msg.Sold]);
-    }
-
-    /// <summary>Id (0x22F8C): the 200-gold offer, then <see cref="ShopRules.Identify"/>.</summary>
-    public static void Identify(TradeContext t, EclCharacter c, byte[] item)
-    {
-        var d = t.Dialog;
-        d.Show(GameText.Cat(t.Text[Msg.IdentifyOffer], t.ItemName(item)));
-        if (!d.YesNo(t.Text[Msg.IdentifyDeal]))
-            return;
-        switch (ShopRules.Identify(c, t.Pool, item))
-        {
-            case ShopRules.IdentifyResult.NotEnoughMoney:
-                d.Say(t.Text[Msg.IdentifyNoMoney]);
-                break;
-            case ShopRules.IdentifyResult.AlreadyIdentified:
-                d.Say(GameText.Cat(t.Text[Msg.NothingNew], t.ItemName(item)));
-                break;
-            default:
-                d.Say(GameText.Cat(t.Text[Msg.LooksLike], t.ItemName(item))); // 0x23112: the looks-like words, the new name
-                break;
-        }
     }
 }

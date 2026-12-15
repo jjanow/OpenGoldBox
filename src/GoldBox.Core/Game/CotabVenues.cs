@@ -180,6 +180,47 @@ public sealed class CotabVenues
     }
 
     /// <summary>
+    /// The 1992 temple's REPAIR on Curse's records (backlog step 18b merge step 8; docs/re/rules-1992.md section 1): free,
+    /// every member at once, PoD's steps with Curse's own cures (no payment, no question, no message): blindness 0x21,
+    /// the six diseases (under the lock) and poison removed where present, a dead member raised (status 6 or 1: Raise
+    /// Dead), a stoned one (7) back in play with 1 HP, HP := max HP where <paramref name="rule"/> restores it, an
+    /// unconscious one (4) back in play. PoD's Restoration step has no Curse cure `[?]`.
+    /// </summary>
+    public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
+    {
+        foreach (var c in party)
+        {
+            var r = c.Record;
+            if (Applies(Cure.Blindness, c))
+                effects.RemoveEffect(c, 0x21);
+            if (Applies(Cure.Disease, c))
+            {
+                effects.Cells.Lock = 1;
+                foreach (var d in Diseases)
+                    effects.RemoveEffect(c, d);
+                effects.Cells.Lock = 0;
+            }
+            if (Applies(Cure.Poison, c))
+                CurePoison(c);
+            if (Applies(Cure.RaiseDead, c))
+                RaiseDead(c);
+            if (r[Status] == 7)
+            {
+                r[Status] = 0;
+                r[InPlay] = 1;
+                r[Hp] = 1;
+            }
+            if (rule.RestoresHp(r[Status]))
+                r[Hp] = r[HpMax];
+            if (r[Status] == 4)
+            {
+                r[Status] = 0;
+                r[InPlay] = 1;
+            }
+        }
+    }
+
+    /// <summary>
     /// The pay question <c>tpov_0042:00f1</c>: the price line, the yes / no question; on yes the member's gold (the 16-bit
     /// total <c>tpov_00af:33ae</c>) pays when it covers the price, else the pool (<c>tpov_00ba:00c1</c>, a signed 32-bit
     /// total) when it does, else the row-24 message and the answer becomes no. The payer's coins are rewritten as

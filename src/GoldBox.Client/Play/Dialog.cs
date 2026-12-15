@@ -179,6 +179,36 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
             : null;
     }
 
+    /// <summary>
+    /// The shell's list page (merge step 9: the spell lists, DISPLAY, Items without the venue's page): the title line in
+    /// cyan, the rows from row 5 with the headings as labels, paged by NEXT / PREV (18 rows), the words then EXIT, the notes
+    /// under the rows; opens on the page's row and word. The word and the lit row, or null on EXIT / Escape.
+    /// </summary>
+    ShellListAnswer? IShellUi.ListPage(ShellListPage page)
+    {
+        if (page.Rows.Count == 0)
+            return null;
+        var lines = new List<ListLine>();
+        if (page.Prompt is { Length: > 0 } title)
+            lines.Add(new ListLine(title, 11, 1));
+        if (page.Notes is { } notes)
+            lines.AddRange(notes.Select(n => new ListLine(n, 10, 1)));
+        int exit = page.Words.Count;
+        var a = Page(LastShellPage = new ListRequest(lines, page.Rows, [.. page.Words, "EXIT"], exit, FirstRow: SpellLists.FirstRow)
+        {
+            Labels = page.Headings is { } h ? new HashSet<int>(h) : new HashSet<int>(),
+            RowActions = Enumerable.Range(0, exit).ToHashSet(),
+            Selected = Math.Clamp(page.Row, 0, page.Rows.Count - 1),
+            SelectedAction = Math.Clamp(page.Lit ?? 0, 0, exit),
+            Paging = new ListPaging("NEXT", "PREV", 18, exit),
+        });
+        int? row = a.Row >= 0 && a.Row < page.Rows.Count ? a.Row : null;
+        return a.Action >= 0 && a.Action < exit ? new ShellListAnswer(a.Action, row) : row is int r && exit == 0 ? new ShellListAnswer(-1, r) : null;
+    }
+
+    /// <summary>The page the shell's last list page asked (the camp keeps it under its messages), or null.</summary>
+    public ListRequest? LastShellPage { get; private set; }
+
     int? IShellUi.ChooseMember(string prompt) => Members?.Invoke(prompt);
 
     /// <summary>A number typed on the bottom line, clamped to 0..<paramref name="max"/>; null when nothing was typed.</summary>

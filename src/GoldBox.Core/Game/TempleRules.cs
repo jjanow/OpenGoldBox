@@ -125,6 +125,34 @@ public static class TempleRules
     }
 
     /// <summary>
+    /// The 1992 temple's REPAIR on PoR's records (backlog step 18b merge step 8; docs/re/rules-1992.md section 1): free,
+    /// every member at once, PoD's steps (<see cref="PodTemple.Repair"/>, TotSF <c>tpov_004f:0971</c>) with PoR's own cures
+    /// (<see cref="Apply"/>, no payment, no question): blindness, the diseases and poison removed where present, a dead
+    /// member raised (status 6 or 1: Raise Dead), a stoned one (7) back in play, HP := max HP where <paramref name="rule"/>
+    /// restores it (<see cref="Shell.Rules1992.RepairRule.Totsf"/>), an unconscious one (4) back in play. PoD's
+    /// Restoration step has no PoR cure (no drained abilities in PoR's temple) `[?]`.
+    /// </summary>
+    public static void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule, Func<int, int> random,
+        EffectHandlers? effects = null, Action<EclCharacter, EffectEvent>? said = null, TrainingTables? tables = null)
+    {
+        foreach (var c in party)
+        {
+            foreach (var cure in new[] { Cure.Blindness, Cure.Disease, Cure.Poison, Cure.RaiseDead })
+                if (Applies(cure, c))
+                    Apply(cure, c, random, effects, said, tables);
+            if (c[Status] == 7)
+                Apply(Cure.StoneToFlesh, c, random, effects, said, tables);
+            if (rule.RestoresHp(c[Status]))
+                c[Hp] = c[MaxHp];
+            if (c[Status] == 4)
+            {
+                c[Status] = 0;
+                c[InPlay] = 1;
+            }
+        }
+    }
+
+    /// <summary>
     /// The heal routine with its last argument 0 (0x2C647) without an effect engine: only for status 0, 1, 4 or 5;
     /// effect 50 blocks it; HP += amount (byte), capped at max HP. A creature out of play with status 5 (dying)
     /// becomes 4. The program then runs effect handler 0x4E for a status-4 creature outside a fight (back in play,

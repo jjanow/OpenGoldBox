@@ -1,9 +1,11 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Por;
 using Microsoft.Xna.Framework.Input;
 
@@ -132,7 +134,7 @@ public class PartyMenuScreenTests
     {
         using var r = Start(4242);
         var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.Equal([PartyMenuItem.Create, PartyMenuItem.Add, PartyMenuItem.Load, PartyMenuItem.Exit], menu.Items.Select(i => i.Item));
+        Assert.Equal([HallEntry.Create, HallEntry.Add, HallEntry.Load, HallEntry.Exit], menu.Items.Select(i => i.Item));
 
         r.Key(Keys.C);
         var races = Assert.IsType<PickRequest>(r.Runner.Pending);
@@ -194,7 +196,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);                       // HERO joins
         r.Key(Keys.Escape);
         menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.Contains(menu.Items, i => i.Item == PartyMenuItem.Begin);
+        Assert.Contains(menu.Items, i => i.Item == HallEntry.Begin);
         Assert.Equal("HERO", r.Flow.Party.Current!.Name);
         Assert.Empty(roster.Entries(null));      // Add's exit writes the list without the members
 
@@ -289,8 +291,9 @@ public class PartyMenuScreenTests
         r.Act(GameAction.Cancel);
         Assert.Single(r.Flow.Party.Members);
 
-        // Drop: the menu now is Create, Drop, Modify, View, Add, Remove, Save, Begin, Exit.
-        r.Act(GameAction.MenuDown);
+        // Delete (PoR's Drop): the menu now is Create, Add, Remove, Modify, View, Delete, Save, Begin, Exit, opened on Add.
+        for (int k = 0; k < 4; k++)
+            r.Act(GameAction.MenuDown);
         r.Act(GameAction.Confirm);
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);
         r.Act(GameAction.MenuLeft);
@@ -439,7 +442,8 @@ public class PartyMenuScreenTests
         var c = r.Flow.Party.Current!;
         var before = (byte[])c.Record.Clone();
         r.Act(GameAction.MenuDown);
-        r.Act(GameAction.MenuDown);              // Modify is the third entry (Create, Drop, Modify)
+        r.Act(GameAction.MenuDown);
+        r.Act(GameAction.MenuDown);              // Modify is the fourth entry (Create, Add, Remove, Modify)
         r.Act(GameAction.Confirm);
         Assert.IsType<ModifyRequest>(r.Runner.Pending);
         for (int k = 0; k < 4; k++)
@@ -452,9 +456,7 @@ public class PartyMenuScreenTests
             ModifyKey.Left, ModifyKey.Exit), c.Record);
 
         var now = (byte[])c.Record.Clone();
-        r.Act(GameAction.MenuDown);
-        r.Act(GameAction.MenuDown);
-        r.Act(GameAction.Confirm);               // Modify again
+        r.Act(GameAction.Confirm);               // Modify again: the list opens on the entry last picked
         Assert.IsType<ModifyRequest>(r.Runner.Pending);
         r.Act(GameAction.MenuRight);
         r.Act(GameAction.NextMember);            // RB: the highlight to EXIT
@@ -478,7 +480,7 @@ public class PartyMenuScreenTests
                 r.Input.Inject(a);
             r.Screen.Update(r.Input);
         }
-        Click(5, 14);                            // MODIFY (row 12 + 2)
+        Click(5, 15);                            // MODIFY CHARACTER (row 12 + 3)
         Assert.IsType<ModifyRequest>(r.Runner.Pending);
         Click(2, 9, right: true);                // a right click on another field moves the cursor, no Exit
         Assert.Equal(2, Assert.IsType<ModifyRequest>(r.Runner.Pending).Field);
@@ -695,7 +697,7 @@ public class PartyMenuScreenTests
                 var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
                 Assert.Null(r.Flow.Started);
                 Assert.Equal("HERO", r.Flow.Party.Current!.Name);
-                Assert.DoesNotContain(menu.Items, i => i.Item == PartyMenuItem.Load);
+                Assert.DoesNotContain(menu.Items, i => i.Item == HallEntry.Load);
                 r.Key(Keys.B);
                 Assert.Same(r.Game, r.Flow.Started);
                 Assert.Same(r.Flow.Party, r.Game!.Memory.Party);
@@ -829,7 +831,7 @@ public class PartyMenuScreenTests
             flow.Party.CurrentIndex = 0;
         }, script: (flow, runner) =>
         {
-            ItemsEntry[] entries = [ItemsEntry.Ready, ItemsEntry.Sell, ItemsEntry.Id, ItemsEntry.Exit];
+            string[] entries = ["READY", "SELL", "ID"]; // the shell's words; EXIT (3) added by the page
             var c = flow.Party.Members[0];
             while (flow.ItemsPage(c, entries, 0).Action != 3)
             {
@@ -867,9 +869,9 @@ public class PartyMenuScreenTests
 
     /// <summary>
     /// View's Spells on the party menu (0x19D23 → 0x21AED → 0x21D05: 0x239D6 kind 0, action 0), the call every caller
-    /// makes: the memorised list on the list's own screen (title, level heading, the spells, Exit only); Exit or Escape
-    /// bring the page back (S is in the redraw set) with its first word lit, as the list routine left the cell; the
-    /// list's entry (position 0) takes the list routine's global top to 0, as every 0x2D669 call does.
+    /// makes: the memorised list on the shell's list page (title, level heading, the spells, Exit only; merge step 9);
+    /// Exit or Escape bring the page back (S is in the redraw set) with its first word lit. The program's list top
+    /// (0x2D669 taking it to 0) is the list routine's, which the shell's list page does not model.
     /// </summary>
     [PorFact]
     public void View_spells_shows_the_memorised_list_on_the_party_menu()
@@ -884,8 +886,7 @@ public class PartyMenuScreenTests
         Assert.Equal(1, r.Flow.Highlight.ListTop);
         r.Key(Keys.S);
         var list = Assert.IsType<ListRequest>(r.Runner.Pending);
-        Assert.Equal(["EXIT"], list.Actions);
-        Assert.NotNull(list.Spell);
+        Assert.Equal(["EXIT"], list.Actions);                  // the shell's list page (merge step 9)
         Assert.StartsWith("ONE ", list.Lines[0].Text);
         Assert.Equal(3, list.Rows.Count);                      // the level heading and the two copies
         Assert.Equal(list.Rows[1], list.Rows[2]);
@@ -895,8 +896,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.Escape);
         Assert.IsType<SheetRequest>(r.Runner.Pending);         // the page again
         r.Key(Keys.None);
-        Assert.Equal(0, r.Flow.Highlight.Index);               // its first word lit
-        Assert.Equal(0, r.Flow.Highlight.ListTop);
+        Assert.Equal(0, r.Flow.Highlight.Index);               // the shared cell as the list left it: its first word lit
         r.Key(Keys.S);
         Assert.IsType<ListRequest>(r.Runner.Pending);
         r.Key(Keys.E);                                         // Exit, the same
@@ -919,16 +919,15 @@ public class PartyMenuScreenTests
         r.Key(Keys.V);
         var page = Assert.IsType<SheetRequest>(r.Runner.Pending);
         Assert.Same(party.Members[0], page.Character);
-        Assert.Equal("VIEW:", page.Prompt);
+        Assert.Equal("", page.Prompt);
         Assert.Equal(["ITEMS", "TRADE", "DROP", "EXIT"], page.Actions);
         Assert.False(page.PartySelect);
         Assert.Equal(3, page.CancelAction);
 
         // The page as before (portrait window, View's layout) with the words right after the prompt on row 24.
         var f = Drawn(r);
-        Assert.Contains((byte)13, Cell(f, 0, 24));             // V of the prompt
-        Assert.Contains(Chrome.White, Cell(f, 5, 24));         // I of ITEMS (the hotkey)
-        Assert.Contains(Chrome.Green, Cell(f, 12, 24));        // R of TRADE
+        Assert.Contains(Chrome.White, Cell(f, 0, 24));         // I of ITEMS (the hotkey; the shell's line has no prompt)
+        Assert.Contains(Chrome.Green, Cell(f, 7, 24));         // R of TRADE
         Assert.True(Cell(f, 33, 6).Count > 1);                 // the portrait
 
         r.Key(Keys.End);                                       // no member switch inside View
@@ -1042,7 +1041,7 @@ public class PartyMenuScreenTests
     {
         using var r = WithTwoFighters();
         var me = r.Flow.Party.Members[0];
-        int kind = CombatSheet.MoneyKinds(me)[0];
+        int kind = SheetRules.MoneyKinds(me)[0];
         ushort before = FightItemScreens.Coins(me, kind), weight = me.Word(0x102);
         r.Key(Keys.V);
         r.Key(Keys.D);
@@ -1060,9 +1059,8 @@ public class PartyMenuScreenTests
         r.Key(Keys.Escape);
         var page = Assert.IsType<SheetRequest>(r.Runner.Pending);
         Assert.Equal(0, r.Flow.Highlight.Index);               // View back on Items
-        Assert.NotSame(me, page.Character);                    // the page as shown: old weight, new money
-        Assert.Equal(weight, page.Character.Word(0x102));
-        Assert.Equal(before - 1, FightItemScreens.Coins(page.Character, kind));
+        Assert.Same(me, page.Character);                       // the shell's page shows the record as it stands
+        Assert.Equal(weight - 1, page.Character.Word(0x102));
         r.Key(Keys.E);
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
     }
@@ -1093,7 +1091,7 @@ public class PartyMenuScreenTests
         var view = Assert.IsType<SheetRequest>(r.Runner.Pending); // no items left: the Items page ends, View again
         Assert.Equal(["TRADE", "DROP", "EXIT"], view.Actions);
 
-        int kind = CombatSheet.MoneyKinds(one)[0];
+        int kind = SheetRules.MoneyKinds(one)[0];
         ushort held = FightItemScreens.Coins(one, kind), had = FightItemScreens.Coins(two, kind);
         Assert.True(held is > 0 and < 10000);
         // The Items page's T put the shared cell on its 2nd word; the pick (Exit lit) and View keep it: DROP lit.
@@ -1153,7 +1151,7 @@ public class PartyMenuScreenTests
 
         r.Key(Keys.V);
         r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
-        if (r.Screen.MapClick(new ScreenClick(6 * 8 + 3, 24 * 8 + 3, false)) is { } a)  // ITEMS (column 5–9)
+        if (r.Screen.MapClick(new ScreenClick(1 * 8 + 3, 24 * 8 + 3, false)) is { } a)  // ITEMS (column 0–4: the shell's line has no prompt)
             r.Input.Inject(a);
         r.Screen.Update(r.Input);
         Assert.IsType<CharacterPageRequest>(r.Runner.Pending);
@@ -1186,22 +1184,22 @@ public class PartyMenuScreenTests
                     return false;
             return true;
         }
-        Assert.True(Lit(5, 5));                                // ITEMS
+        Assert.True(Lit(0, 5));                                // ITEMS
         r.Key(Keys.OemPeriod);
         Assert.Equal(1, r.Flow.Highlight.Index);
-        Assert.True(Lit(11, 5));                               // TRADE
-        Assert.False(Lit(5, 5));
+        Assert.True(Lit(6, 5));                               // TRADE
+        Assert.False(Lit(0, 5));
         r.Key(Keys.OemComma);
         r.Key(Keys.OemComma);                                  // wraps to EXIT
         Assert.Equal(3, r.Flow.Highlight.Index);
-        Assert.True(Lit(22, 4));
+        Assert.True(Lit(17, 4));
         r.Key(Keys.OemPeriod);
         foreach (var k in new[] { Keys.Enter, Keys.Home, Keys.End, Keys.Space })
         {
             r.Key(k);
             Assert.Same(page, r.Runner.Pending);
         }
-        Assert.True(Lit(5, 5));
+        Assert.True(Lit(0, 5));
         r.Key(Keys.OemPeriod);
         r.Key(Keys.OemPeriod);                                 // DROP
         r.Key(Keys.Escape);
@@ -1211,7 +1209,7 @@ public class PartyMenuScreenTests
         Assert.Equal(0, r.Flow.Highlight.Index);               // the party menu's call puts it back on the first
         r.Key(Keys.V);
         Assert.IsType<SheetRequest>(r.Runner.Pending);
-        Assert.True(Lit(5, 5));                                // on Items again
+        Assert.True(Lit(0, 5));                                // on Items again
         r.Act(GameAction.MenuRight);
         r.Act(GameAction.MenuRight);
         r.Act(GameAction.MenuRight);
@@ -1246,7 +1244,7 @@ public class PartyMenuScreenTests
         AddHero(r, classChoice: 1);              // a human fighter, 0 experience, a few gold
         var hero = r.Flow.Party.Current!;
         var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.DoesNotContain(menu.Items, i => i.Item == PartyMenuItem.Train);
+        Assert.DoesNotContain(menu.Items, i => i.Item == HallEntry.Train);
 
         r.Key(Keys.J);
         Assert.IsType<DelayRequest>(r.Runner.Pending);
@@ -1256,7 +1254,7 @@ public class PartyMenuScreenTests
         WaitPause(r);
         Assert.Null(r.Flow.Hall.Message);
         menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.Contains(menu.Items, i => i.Item == PartyMenuItem.Train);
+        Assert.Contains(menu.Items, i => i.Item == HallEntry.Train);
         Assert.True(r.Flow.DebugFlag);
 
         int goldBefore = Money.CharacterGold(hero);
@@ -1281,7 +1279,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         r.Key(Keys.Escape);
         menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.Contains(menu.Items, i => i.Item == PartyMenuItem.Train);
+        Assert.Contains(menu.Items, i => i.Item == HallEntry.Train);
     }
 
     /// <summary>
@@ -1313,7 +1311,7 @@ public class PartyMenuScreenTests
             AddHero(r);
             r.Key(Keys.J);
             var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-            Assert.DoesNotContain(menu.Items, i => i.Item == PartyMenuItem.Train);
+            Assert.DoesNotContain(menu.Items, i => i.Item == HallEntry.Train);
             Assert.False(r.Flow.DebugFlag);
         }
     }
@@ -1441,45 +1439,6 @@ public class PartyMenuScreenTests
     }
 
     /// <summary>
-    /// SotSB's start menu under the Amiga keys (<see cref="PickRequest.SotsbAmigaKeys"/>, the key hook h0:17a70, s163):
-    /// keypad 7 / 1, the Client's member keys (the pad's shoulders) and J answer the member and free-training codes
-    /// with the lit row; without the flag keypad 1 moves the row as before.
-    /// </summary>
-    [PorFact]
-    public void Sotsb_amiga_start_menu_keys_answer_the_hook()
-    {
-        var answers = new List<ListAnswer>();
-        using var r = Start(1, script: (flow, runner) =>
-        {
-            int row = 0; // the flow asks again with the answer's row lit (PartyMenuFlow.RunSotsb)
-            foreach (bool amiga in new[] { true, false })
-                while (runner.Ask(new PickRequest(["CREATE", "DROP", "MODIFY"], ["SELECT "], 1) { SotsbAmigaKeys = amiga, Selected = row }) is ListAnswer a)
-                {
-                    answers.Add(a);
-                    row = a.Row;
-                    if (a.Action == PickRequest.RowChosen)
-                        break;
-                }
-        });
-        r.Key(Keys.Down);
-        r.Key(Keys.NumPad7);
-        r.Key(Keys.NumPad1);
-        r.Act(GameAction.PreviousMember);
-        r.Act(GameAction.NextMember);
-        r.Key(Keys.J);
-        r.Key(Keys.Enter);
-        Assert.Equal([(ChoiceRequest.PreviousMember, 1), (ChoiceRequest.NextMember, 1), (ChoiceRequest.PreviousMember, 1),
-            (ChoiceRequest.NextMember, 1), (PickRequest.FreeTrainingKey, 1), (PickRequest.RowChosen, 1)],
-            answers.Select(a => (a.Action, a.Row)));
-        answers.Clear();
-        r.Key(Keys.NumPad1);                     // DOS keys: the row moves, no answer
-        r.Key(Keys.Enter);
-        var last = Assert.Single(answers);
-        Assert.Equal(PickRequest.RowChosen, last.Action);
-        Assert.NotEqual(0, last.Row);
-    }
-
-    /// <summary>
     /// Curse's start menu under the Amiga keys (its key hook h0:17230, s164, cotab-amiga-art.md section 7.2): keypad 7 / 1
     /// (0x107 / 0x105) answer the previous / next member, the digits' row nothing, J free training with no word; the
     /// Client's member keys stay. Under DOS's keys the digits' row 7 / 1 pick as before (0x19C77's keypad flag, s60).
@@ -1491,7 +1450,7 @@ public class PartyMenuScreenTests
         using var r = Start(1, cotab: true, script: (flow, runner) =>
         {
             for (int i = 0; i < 9; i++)
-                answers.Add(runner.Ask(new PartyMenuRequest([("CREATE", PartyMenuItem.Create)])));
+                answers.Add(runner.Ask(new PartyMenuRequest([("CREATE", HallEntry.Create)])));
         });
         r.Input.AmigaKeys = true;
         r.Key(Keys.NumPad7);                     // no current member: the hook does nothing (h0:17266)
@@ -1512,57 +1471,5 @@ public class PartyMenuScreenTests
         Assert.Equal(new object?[] { ChoiceRequest.PreviousMember, ChoiceRequest.NextMember, ChoiceRequest.PreviousMember,
             ChoiceRequest.NextMember, PartyMenuFlow.CotabAmigaFreeTraining, ChoiceRequest.PreviousMember,
             ChoiceRequest.NextMember, PartyMenuFlow.PasswordAnswer }, answers);
-    }
-
-    /// <summary>
-    /// SotSB's start menu under the Amiga keys (s163): a click on a member of the party list (rows 4..) answers
-    /// <see cref="PickRequest.MemberClicked"/> with the member's index, the current one's included (the flow opens View
-    /// there, the party-list gadget <c>h0:298c6</c>); a click on an entry chooses it. Under DOS's keys a click on the
-    /// party list answers nothing.
-    /// </summary>
-    [PorFact]
-    public void Sotsb_amiga_start_menu_click_on_the_party_list_answers_the_member()
-    {
-        var answers = new List<(bool Amiga, ListAnswer Answer)>();
-        using var r = Start(5, (flow, t, items) =>
-        {
-            foreach (string name in new[] { "ONE", "TWO", "THREE" })
-            {
-                var cc = new CharacterCreation(t, new TurboPascalRandom(31).Next);
-                cc.PickRace(7);
-                cc.PickGender(0);
-                cc.PickClass(2);
-                cc.PickAlignment(cc.AlignmentChoices()[0]);
-                cc.Roll(items);
-                cc.SetName(name);
-                PartyMenu.Join(flow.Party, cc.Character, c => LevelStats.Apply(c, t.Levels));
-            }
-            flow.Party.CurrentIndex = 0;
-        }, script: (flow, runner) =>
-        {
-            foreach (bool amiga in new[] { true, false })
-                while (runner.Ask(new PickRequest(["CREATE", "DROP", "MODIFY"], ["SELECT "], 1)
-                    { SotsbAmigaKeys = amiga, PartyList = true, TopRow = 12 }) is ListAnswer a)
-                {
-                    answers.Add((amiga, a));
-                    if (a.Action == PickRequest.RowChosen)
-                        break;
-                }
-        });
-        void Click(int col, int row)
-        {
-            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
-            if (r.Screen.MapClick(new ScreenClick(col * 8 + 3, row * 8 + 3, false)) is { } a)
-                r.Input.Inject(a);
-            r.Screen.Update(r.Input);
-        }
-        Assert.Equal(3, r.Flow.Party.Members.Count);
-        Click(3, 4 + 2);                         // the third member
-        Click(3, 4);                             // the first (the current one)
-        Click(3, 12 + 1);                        // DROP
-        Click(3, 4 + 1);                         // DOS keys: the party list answers nothing
-        Click(3, 12 + 2);                        // MODIFY
-        Assert.Equal([(true, PickRequest.MemberClicked, 2), (true, PickRequest.MemberClicked, 0), (true, PickRequest.RowChosen, 1),
-            (false, PickRequest.RowChosen, 2)], answers.Select(a => (a.Amiga, a.Answer.Action, a.Answer.Row)));
     }
 }

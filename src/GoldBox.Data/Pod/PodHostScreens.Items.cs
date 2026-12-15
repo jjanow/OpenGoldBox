@@ -9,7 +9,7 @@ namespace GoldBox.Data.Pod;
 /// <summary>
 /// Lane H3's item routines and pages on the host (s176 lane W3, docs/re/pod-explore.md section 6a): item names PoD
 /// <c>tpov_00ec:0484</c> (<see cref="PodItemNames"/>) for every list, the View page PoD <c>tpov_00aa:0c9d</c> with the
-/// character page PoD <c>tpov_00aa:0041</c> (<see cref="PodCharacterPage"/>, shown through <see cref="IPodPlayer.Page"/>),
+/// engine's character page (<see cref="PodSheet"/>, shown through <see cref="IPodPlayer.Page"/>),
 /// the Items page's Ready PoD <c>tpov_00aa:1845</c> with its item handler PoD <c>tpov_00aa:1675</c>
 /// (<see cref="PodReady"/>) and Use PoD <c>tpov_00aa:1e0a</c> (<see cref="PodUse"/>, the scroll helpers
 /// <see cref="PodScroll"/>). The cast an item makes outside a fight is PoD <c>tpov_00bb:121c</c>
@@ -31,10 +31,7 @@ public static partial class PodHostScreens
     {
         if (program is null)
             return;
-        var ds = program.Program.Ds.ToArray();
-        ItemName = it => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect: false);
-        ItemNameColumn = it => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect: false, column: true);
-        ItemNameDetect = (it, detect) => PodItemNames.Compose(it, w => PodItemNames.Word(a => ds[a & 0xFFFF], w), detect);
+        ItemWordsFrom(w => PodItemNames.Word(a => program.Program.Ds[a & 0xFFFF], w));
         AfterCombatProgramTexts = AfterCombatTextsOf(program); // the after-combat step's own texts (s183 lane X1)
         CastProgram = program; // the cast tpov_00bb:121c's texts and the spell names (s185 lane J)
         SpellNames = program.SpellNames();
@@ -43,17 +40,47 @@ public static partial class PodHostScreens
         hooks.FightUse ??= (g, c) => FightItems(g, program, c);
     }
 
+    /// <summary>
+    /// PoD's item naming <c>tpov_00ec:0484</c> (<see cref="PodItemNames.Compose"/>) on the item words <paramref name="word"/>
+    /// for every list (<see cref="ItemName"/>, <see cref="ItemNameColumn"/>, <see cref="ItemNameDetect"/>): the program's
+    /// table DS:333F (<see cref="AttachItems"/>) or a module's <c>Item.WordN</c> texts (<see cref="AttachItemWords"/>).
+    /// </summary>
+    private static void ItemWordsFrom(Func<int, string> word)
+    {
+        ItemName = it => PodItemNames.Compose(it, word, detect: false);
+        ItemNameColumn = it => PodItemNames.Compose(it, word, detect: false, column: true);
+        ItemNameDetect = (it, detect) => PodItemNames.Compose(it, word, detect);
+    }
+
+    /// <summary>
+    /// The item names from a module's texts (the importer's <c>Item.WordN</c> keys, the program's DS:333F words) when the
+    /// game folder's program is not known: without it every list named items by their type ("ITEM 30": the vault's Items
+    /// list, backlog step 3's kept bug, fixed in merge step 8). Nothing changes when the module has no such words.
+    /// </summary>
+    public static void AttachItemWords(IReadOnlyDictionary<string, string>? texts)
+    {
+        if (texts is null || !texts.Keys.Any(k => k.StartsWith(Cotab.CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)))
+            return;
+        ItemWordsFrom(w => texts.TryGetValue(Cotab.CotabTextCatalog.ItemWordKey + w, out var t) ? t : "");
+    }
+
     /// <summary>A Pascal string of an overlay code segment (<paramref name="unit"/>: its file offset), or "" without GAME.OVR.</summary>
     internal static string Cs(PodProgram program, int unit, int at) =>
         program.Program.Overlay is { } o && unit + at < o.Length ? Encoding.Latin1.GetString(o, unit + at + 1, o[unit + at]) : "";
 
-    /// <summary>PoD <c>tpov_00aa:0041</c>'s draw list for <paramref name="c"/> (empty without the recalculations or GAME.OVR).</summary>
-    public static IReadOnlyList<PodCharacterPage.Draw> PageDraws(PodGame g, PodProgram program, EclCharacter c)
+    /// <summary>The engine's character page of <paramref name="c"/> (<see cref="PodSheet"/>, laid out by
+    /// <see cref="ShellSheetPage"/>) as drawing steps, <paramref name="field"/> lit (Modify); empty without the
+    /// recalculations.</summary>
+    public static IReadOnlyList<PodPageDraw> PageDraws(PodGame g, PodProgram program, EclCharacter c, int? field = null) =>
+        Sheet(g, program, c) is { } s ? PodPageDraw.Of(ShellSheetPage.Cells(s, field)) : [];
+
+    /// <summary>The engine's character page of <paramref name="c"/> by PoD's rule (<see cref="PodSheet.Of"/>): the stat
+    /// pass first; null without the recalculations.</summary>
+    public static ShellSheet? Sheet(PodGame g, PodProgram? program, EclCharacter c)
     {
-        if (g.Recalc is not { } recalc || program.Program.Overlay is null)
-            return [];
-        return PodCharacterPage.Page(c, at => PodTownScreens.Text(recalc.D, at & 0xFFFF), at => Cs(program, Unit00aa, at),
-            Cs(program, Unit00ec, 0xBA8), Cs(program, Unit00ec, 0xB1F), Cs(program, Unit00ec, 0x1C1F), g.Memory.GameMode,
+        if (g.Recalc is not { } recalc)
+            return null;
+        return PodSheet.Of(c, at => PodTownScreens.Text(recalc.D, at & 0xFFFF), g.Memory.GameMode,
             x =>
             {
                 recalc.Stat(x, g.PartyModifier);
@@ -62,24 +89,18 @@ public static partial class PodHostScreens
     }
 
     /// <summary>
-    /// The View page PoD <c>tpov_00aa:0c9d</c> on the current member (<see cref="PodViewLoops.View"/>, ported whole): the
-    /// character page and the menu of <see cref="PodTownScreens.ViewEntries"/> (words DS:2D50); Items = the Items page
-    /// (<see cref="ItemsPage"/>), Lay and Cure = <see cref="PodPaladin"/> (<see cref="PaladinEntry"/>), Trade =
-    /// <see cref="PodCoinScreens.TradeMoney"/>, Deposit and Drop = <see cref="PodCoinScreens.DropMoney"/>
-    /// (PodHostScreens.Coins.cs), Spells the memorised list (<c>tpov_00aa:30f3</c>(0, 0), its answer unused), Exit leaves. DS:82E2
-    /// (<see cref="PodGame.LastTraded"/>) becomes the member, as the program sets it.
+    /// View on the current member: the shell's View (<see cref="ShellView"/>, backlog step 18b merge step 9) with PoD's
+    /// rules (<see cref="ViewRules"/> of <see cref="ViewRulesOf"/>). DS:82E2 (<see cref="PodGame.LastTraded"/>) becomes the
+    /// member, as the program's <c>tpov_00aa:0c9d</c> sets it.
     /// </summary>
     public static void View(PodGame g, PodProgram program)
     {
         if (g.Memory.Party?.Current is not { } who)
             return;
-        bool done = false;
-        var last = g.LastTraded;
         try
         {
-            // DS:82E2 := the member at the loop's start; Trade money and the Items page's Trade move it on
-            g.LastTraded = who;
-            PodViewLoops.View(who, g.Memory.GameMode, escapeLeaves: true, ref done, ref last, new ViewCalls(g, program, who));
+            g.LastTraded = who; // Trade money and the Items page's Trade move it on
+            ShellView.Run(g.Player, ViewRulesOf(g, program, who));
         }
         finally
         {
@@ -87,29 +108,70 @@ public static partial class PodHostScreens
         }
     }
 
+    /// <summary>
+    /// PoD's View rules (<c>tpov_00aa:0c9d</c>'s keys, <see cref="PodItemsRules.ViewKey"/>): the entries
+    /// <see cref="PodTownScreens.ViewEntries"/> in the game mode (DEPOSIT for DROP in the vault, mode 10); ITEMS the Items
+    /// page (<see cref="ItemsPage(PodGame, EclCharacter, PodProgram?, ref bool, bool)"/>, which may answer done in a
+    /// fight), SPELLS the memorised spells on the shell's list page (<c>tpov_00aa:30f3</c>(0, 0), its answer unused),
+    /// TRADE <see cref="PodCoinScreens.TradeMoney"/>, DROP / DEPOSIT <see cref="PodCoinScreens.DropMoney"/>, LAY and CURE
+    /// <see cref="PodPaladin"/>; the page <see cref="PodSheet"/>.
+    /// </summary>
+    public static ViewRules ViewRulesOf(PodGame g, PodProgram program, EclCharacter who) => new()
+    {
+        Member = who,
+        Entries = c => PodItemsRules.ViewEntries(c, g.Memory.GameMode),
+        Sheet = c => Sheet(g, program, c) ?? new ShellSheet { Name = c.Name },
+        Word = e => e == ViewEntry.Drop && g.Memory.GameMode == 10 ? "DEPOSIT" : null,
+        Command = (e, c) =>
+        {
+            bool done = false;
+            switch (e)
+            {
+                case ViewEntry.Items:
+                    ItemsPage(g, c, program, ref done, g.Memory.GameMode == 5 && FightItemUse(c));
+                    break;
+                case ViewEntry.Spells:
+                    int index = -1;
+                    new MagicUi(g).List(0, 0, ref index);
+                    break;
+                case ViewEntry.Trade:
+                    TradeMoneyEntry(g, c, program); // PodHostScreens.Coins.cs
+                    break;
+                case ViewEntry.Drop:
+                    DropMoneyEntry(g, c, program);
+                    break;
+                case ViewEntry.Heal:
+                    PaladinEntry(g, c, false, program);
+                    break;
+                case ViewEntry.Cure:
+                    PaladinEntry(g, c, true, program);
+                    break;
+            }
+            return done;
+        },
+        Leave = _ => g.Player.ClearText(), // tpov_00ec:2ed1; the page comes down when View returns
+    };
+
     /// <summary>Raised with true before the fight's View page and false after it (the Client shows the page over the
     /// fight's screen while it is up).</summary>
     public static Action<bool>? FightPage { get; set; }
 
     /// <summary>
-    /// The fight's View: PoD <c>tpov_005f:09c4</c>'s View word calls <c>tpov_00aa:0c9d</c>(var done) on the creature
-    /// (<see cref="PodViewLoops.View"/>, ported whole) with the game mode DS:880C = 5, so Trade is not offered, Lay /
-    /// Cure follow the fight's rules and leaving calls the fight's screen <c>tpov_0135:00e5</c> (the Client's combat
-    /// screen draws itself again). The Items page in it offers Use when the creature's combat record byte 2 (item use
-    /// allowed: 1 from the round start <c>tpov_00a1:0000</c> unless a special square is under it) is set, as the program's
-    /// <c>tpov_00aa:1067</c> reads it (s186). Answers done.
+    /// The fight's View: PoD <c>tpov_005f:09c4</c>'s View word runs View on the creature with the game mode DS:880C = 5, so
+    /// Trade is not offered and Lay / Cure follow the fight's rules (the shell's View with PoD's rules). The Items page in
+    /// it offers Use when the creature's combat record byte 2 (item use allowed: 1 from the round start
+    /// <c>tpov_00a1:0000</c> unless a special square is under it) is set, as the program's <c>tpov_00aa:1067</c> reads it
+    /// (s186). Answers done.
     /// </summary>
     public static bool FightView(PodGame g, PodProgram program, EclCharacter who)
     {
-        bool done = false;
-        var last = g.LastTraded;
         byte mode = g.Memory.GameMode;
         FightPage?.Invoke(true);
         try
         {
             g.Memory.GameMode = 5;
             g.LastTraded = who;
-            PodViewLoops.View(who, 5, escapeLeaves: true, ref done, ref last, new ViewCalls(g, program, who));
+            return ShellView.Run(g.Player, ViewRulesOf(g, program, who));
         }
         finally
         {
@@ -117,14 +179,12 @@ public static partial class PodHostScreens
             g.Player.Page([]);
             FightPage?.Invoke(false);
         }
-        return done;
     }
 
     /// <summary>
-    /// The fight turn menu's Use (PoD <c>tpov_005f:09c4</c>: DS:AAE5 := 2, then the Items page <c>tpov_00aa:1067</c>(var
-    /// done) with DS:880C = 5, s186): <see cref="ItemsPage(PodGame, EclCharacter, PodProgram?, ref bool, bool)"/> on the
-    /// creature with its combat record's byte 2; an item's cast runs in the fight (<see cref="Fight.PodItemCast"/>).
-    /// Answers done.
+    /// The fight turn menu's Use (PoD <c>tpov_005f:09c4</c>: the Items page <c>tpov_00aa:1067</c>(var done) with DS:880C =
+    /// 5, s186): <see cref="ItemsPage(PodGame, EclCharacter, PodProgram?, ref bool, bool)"/> on the creature with its
+    /// combat record's byte 2; an item's cast runs in the fight (<see cref="Fight.PodItemCast"/>). Answers done.
     /// </summary>
     public static bool FightItems(PodGame g, PodProgram program, EclCharacter who)
     {
@@ -148,39 +208,6 @@ public static partial class PodHostScreens
     /// <summary>The creature's combat record byte 2 (item use allowed) in the fight now running; false outside one.</summary>
     private static bool FightItemUse(EclCharacter who) =>
         LastFight is { } f && f.Record(who)[CombatRecord.ItemUseAllowed] != 0;
-
-    private sealed class ViewCalls(PodGame g, PodProgram program, EclCharacter who) : IPodViewCalls
-    {
-        private readonly string[] words = PodTownScreens.Words(a => program.Program.Ds[a & 0xFFFF], PodTownScreens.ViewWords);
-        public byte Lit { get; set; }
-
-        public void Page() => g.Player.Page(PageDraws(g, program, who));
-
-        public byte Menu(IReadOnlyList<int> entries)
-        {
-            int i = g.Player.Menu(null, entries.Select(k => k < words.Length ? words[k] : k.ToString()).ToList(), false);
-            return (byte)entries[Math.Clamp(i, 0, entries.Count - 1)];
-        }
-
-        public void ItemsPage(ref bool done) =>
-            PodHostScreens.ItemsPage(g, who, program, ref done, g.Memory.GameMode == 5 && FightItemUse(who));
-        /// <summary>PoD <c>tpov_00aa:0c9d</c>'s Spells: the spell list <c>tpov_00aa:30f3</c>(0, 0, var index = −1, var
-        /// more), the memorised spells (its answer unused; s186: before, refused).</summary>
-        public void Spells()
-        {
-            int index = -1;
-            new MagicUi(g).List(0, 0, ref index);
-        }
-
-        public void TradeMoney() => TradeMoneyEntry(g, who, program); // PodHostScreens.Coins.cs
-
-        public void DropMoney() => DropMoneyEntry(g, who, program);
-        public void Money() => Page(); // the money box is part of the page
-        public void Lay(EclCharacter member) => PaladinEntry(g, member, false, program);
-        public void Cure(EclCharacter member) => PaladinEntry(g, member, true, program);
-        public void FightScreen() { }
-        public void Clear() => g.Player.ClearText(); // tpov_00ec:2ed1; the page comes down when View returns
-    }
 
     /// <summary>View's Lay (<c>tpov_00aa:3332</c>) or Cure (<c>tpov_00aa:3455</c>) for the paladin <paramref name="who"/>
     /// (<see cref="PodPaladin"/>): the pick, the entry, its line with a key wait.</summary>
@@ -230,18 +257,18 @@ public static partial class PodHostScreens
             EffectHandlers.AddEffect(c, id, minutes, param, onRemove);
     }
 
-    /// <summary>The Items page's Trade (entry 2): PoD <c>tpov_00aa:1a95</c> (<see cref="PodViewScreens.TradeItem"/>).</summary>
+    /// <summary>The Items page's Trade (entry 2): PoD <c>tpov_00aa:1a95</c> (<see cref="PodItemTrade.TradeItem"/>).</summary>
     private static void TradeEntry(PodGame g, EclCharacter who, byte[] item, PodProgram? program)
     {
         var members = g.Memory.Party?.Members ?? [];
         var start = g.LastTraded is { } last && members.Contains(last) ? last : who;
-        g.LastTraded = PodViewScreens.TradeItem(who, item, start, new TradeCalls(g, program, members));
+        g.LastTraded = PodItemTrade.TradeItem(who, item, start, new TradeCalls(g, program, members));
     }
 
     private sealed class TradeCalls(PodGame g, PodProgram? program, IReadOnlyList<EclCharacter> members) : IPodTradeCalls
     {
         public EclCharacter? Pick(EclCharacter? start) => // tpov_00aa:1ac7: (prompt, 1, 1, var)
-            PickMember(g, Say(program, PodViewScreens.CsTradeWithWhom, "Trade with Whom?"), start, PodPickArgs.Target);
+            PickMember(g, Say(program, PodItemTrade.CsTradeWithWhom, "Trade with Whom?"), start, PodPickArgs.Target);
 
         public bool Overloaded(EclCharacter target, byte[] item)
         {
@@ -251,7 +278,7 @@ public static partial class PodHostScreens
 
         public void SayOverloaded()
         {
-            g.Player.Print(Say(program, PodViewScreens.CsOverloaded, "Overloaded"), true);
+            g.Player.Print(Say(program, PodItemTrade.CsOverloaded, "Overloaded"), true);
             g.Player.WaitKey();
         }
 

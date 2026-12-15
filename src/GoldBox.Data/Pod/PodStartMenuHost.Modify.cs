@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Data.Pod;
 
@@ -70,10 +71,11 @@ public sealed partial class PodStartMenuHost
         {
             if (h._program is not { } program)
                 return;
-            var d = PodHostScreens.PageDraws(h._g, program, c).ToList();
-            if (_lit is >= 0 and <= 5)
-                PodCharacterPage.Ability(d, c.Record, _lit, true, at => PodHostScreens.Cs(program, PodHostScreens.Unit00aa, at));
-            else if (_lit == PodModify.NameField)
+            // the engine's page with the lit field (ability, HP, name) in the page's lit colour
+            int? field = _lit is >= 0 and <= 5 ? _lit : _lit == PodModify.HpField ? ShellSheetPage.HpField
+                : _lit == PodModify.NameField ? ShellSheetPage.NameField : null;
+            var d = PodHostScreens.PageDraws(h._g, program, c, field).ToList();
+            if (_lit == PodModify.NameField)
                 foreach (var x in PodModifyField.Draw(_lit, true, c.Record, Modify?.NameCursor ?? 1))
                 {
                     if (x.Kind == "blank")
@@ -81,8 +83,6 @@ public sealed partial class PodStartMenuHost
                     else if (x.Kind == "text")
                         d.Add(new(x.Args[0], x.Args[1], x.Args[2], x.Text));
                 }
-            else if (_lit == PodModify.HpField)
-                d.Add(new(0x1F, 3, 13, c.Record[0x1FC].ToString(System.Globalization.CultureInfo.InvariantCulture))); // tpov_00ec:0baa lit: colour 13
             h.P.Page(d);
         }
 

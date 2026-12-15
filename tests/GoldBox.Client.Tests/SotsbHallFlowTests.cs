@@ -1,6 +1,7 @@
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 using GoldBox.Data.Sotsb;
@@ -92,8 +93,8 @@ public class SotsbHallFlowTests
         {
             Asked.Add(q);
             OnAsk?.Invoke(q);
-            return Answers.Count > 0 ? Answers.Dequeue() : throw new InvalidOperationException(
-                "no answer for " + q.GetType().Name + " after " + string.Join(", ", Asked.Select(a => a.GetType().Name)));
+            return HallAnswers.Answer(q, Answers.Count > 0 ? Answers.Dequeue() : throw new InvalidOperationException(
+                "no answer for " + q.GetType().Name + " after " + string.Join(", ", Asked.Select(a => a.GetType().Name))));
         }
 
         public void Dispose()
@@ -103,8 +104,6 @@ public class SotsbHallFlowTests
         }
     }
 
-    /// <summary>The menu with a party and the hall's flag: C D M T H V A R S B E.</summary>
-    private const int TrainRow = 3, ChangeRow = 4, AddRow = 6, BeginRow = 9;
 
     [SotsbDataFact]
     public void Train_in_the_hall_raises_the_level_and_begin_goes_back() => TrainRaises(false);
@@ -124,7 +123,7 @@ public class SotsbHallFlowTests
         byte before = c.Record[0x111 + cls];
         c.Record[0x1A6] = 0;
         BitConverter.GetBytes(int.MaxValue).CopyTo(c.Record, 0x12C); // far past the next level: the cap applies
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, TrainRow));
+        rig.Answers.Enqueue(HallEntry.Train);
         rig.Answers.Enqueue(0); // the gate: Select
         rig.Answers.Enqueue(0); // Do you wish to train? Yes
         for (int i = 0; i < 8; i++)
@@ -168,7 +167,7 @@ public class SotsbHallFlowTests
             if (q is ListRequest { Spell: not null } l)
                 learn ??= l;
         };
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, TrainRow));
+        rig.Answers.Enqueue(HallEntry.Train);
         rig.Answers.Enqueue(0); // the gate: Select
         rig.Answers.Enqueue(0); // Do you wish to train? Yes
         rig.Answers.Enqueue(null); // "Congratulations..."'s hold
@@ -198,10 +197,10 @@ public class SotsbHallFlowTests
         var c = g.Memory.Party.Members[0];
         c.Record[0x1A6] = 1; // not conscious
         c.Record.AsSpan(0x12C, 4).Clear();
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, TrainRow));
+        rig.Answers.Enqueue(HallEntry.Train);
         rig.Answers.Enqueue(0); // the gate
         rig.Answers.Enqueue(null); // the refusal's hold
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, BeginRow));
+        rig.Answers.Enqueue(HallEntry.Begin);
         rig.Flow.Run(); // Begin with the hall's game: back to the running script
         Assert.Equal(0, g.Memory.Read(SotsbStartMenu.HallCell)); // $7EA8 = 0 at the routine's end
         Assert.Null(rig.Flow.Started);
@@ -233,11 +232,11 @@ public class SotsbHallFlowTests
             .First(x => x.Item2.Contains(3));
         r[0x120] = (byte)choices.al;
         int row = choices.Item2.ToList().IndexOf(3);
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, ChangeRow));
+        rig.Answers.Enqueue(HallEntry.ChangeClass);
         rig.Answers.Enqueue(0); // the gate
         rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, row)); // Paladin
         rig.Answers.Enqueue(null); // the message's hold
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, BeginRow));
+        rig.Answers.Enqueue(HallEntry.Begin);
         rig.Flow.Run();
         Assert.Equal(1, r[0x111 + 3]);
         Assert.Equal(0, r[0x111 + 2]);
@@ -268,10 +267,10 @@ public class SotsbHallFlowTests
         Directory.CreateDirectory(rig.Hooks.RosterFolder);
         File.WriteAllBytes(Path.Combine(rig.Hooks.RosterFolder, "RANGERCU.GUY"), guy);
         File.WriteAllBytes(Path.Combine(rig.Hooks.RosterFolder, "RANGERCU.SWG"), new byte[0x3F]);
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, AddRow - 2)); // no hall: C D M V A R S B E
+        rig.Answers.Enqueue(HallEntry.Add); // no hall
         rig.Answers.Enqueue(1); // Curse
         rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the one row; six members end the loop
-        rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, BeginRow - 2));
+        rig.Answers.Enqueue(HallEntry.Begin);
         rig.Flow.Run();
         var added = party.Members.Last();
         Assert.Equal("RANGERCURSE", added.Name);
@@ -304,17 +303,17 @@ public class SotsbHallFlowTests
             }
             Assert.DoesNotContain(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.StartsWith("WHO", StringComparison.OrdinalIgnoreCase) == true);
         }
-        foreach (int entry in new[] { TrainRow, ChangeRow })
+        foreach (var entry in new[] { HallEntry.Train, HallEntry.ChangeClass })
         {
             using var rig = new Rig(amiga: true);
             var g = rig.Game;
             g.Memory.Write(SotsbStartMenu.HallCell, 0xFF);
             g.Memory.Party!.CurrentIndex = 0;
             g.Memory.Party.Members[0].Record[0x1A6] = 1; // not conscious: Train's refusal
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, entry));
+            rig.Answers.Enqueue(entry);
             Run(rig);
             Assert.Equal(1, g.Memory.Party.CurrentIndex);
-            if (entry == TrainRow)
+            if (entry == HallEntry.Train)
                 Assert.DoesNotContain(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.Contains("train", StringComparison.OrdinalIgnoreCase) == true);
         }
         {
@@ -322,9 +321,9 @@ public class SotsbHallFlowTests
             var party = rig.Game.Memory.Party!;
             party.CurrentIndex = 2;
             int count = party.Members.Count;
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1)); // Drop (C D M V R L S B E: six PCs, no Add)
+            rig.Answers.Enqueue(HallEntry.Delete);                                       // Drop
             rig.Answers.Enqueue(1);                                       // Drop forever? No
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 3)); // View
+            rig.Answers.Enqueue(HallEntry.View);
             Run(rig);
             Assert.Equal(count, party.Members.Count);
             Assert.Equal(2, party.CurrentIndex);                         // neither steps
@@ -341,14 +340,13 @@ public class SotsbHallFlowTests
     [SotsbDataFact]
     public void The_amiga_hall_load_asks_and_leaves_the_area_when_given_up()
     {
-        const int LoadRow = 5;
         foreach (bool yes in new[] { false, true })
         {
             using var rig = new Rig(amiga: true);
             var party = rig.Game.Memory.Party!;
             party.CurrentIndex = 0;
             int count = party.Members.Count;
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, LoadRow));
+            rig.Answers.Enqueue(HallEntry.Load);
             rig.Answers.Enqueue(yes ? 0 : 1); // load anyway?
             if (yes)
                 rig.Answers.Enqueue(null);     // the slot list given up
@@ -360,8 +358,8 @@ public class SotsbHallFlowTests
             {
                 // the scripted answers ran out on the menu
             }
-            var menu = rig.Asked.OfType<PickRequest>().First();
-            Assert.Equal(9, menu.Rows.Count);
+            var menu = rig.Asked.OfType<PartyMenuRequest>().First();
+            Assert.Equal(9, menu.Items.Count);
             var question = Assert.IsType<ChoiceRequest>(rig.Asked[1]);
             Assert.Contains("load anyway", question.MenuPrompt!, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(yes ? 0 : count, party.Members.Count);
@@ -372,12 +370,12 @@ public class SotsbHallFlowTests
             // a save loaded: the saved flag set (h0:27bde), so the next Load asks nothing; Begin enters the loaded game
             using var rig = new Rig(amiga: true, loads: true);
             rig.Game.Memory.Party!.CurrentIndex = 0;
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, LoadRow));
+            rig.Answers.Enqueue(HallEntry.Load);
             rig.Answers.Enqueue(0);                                        // load anyway? Y
             rig.Answers.Enqueue(0);                                        // slot A
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, LoadRow)); // no question now
+            rig.Answers.Enqueue(HallEntry.Load); // no question now
             rig.Answers.Enqueue(0);                                        // slot A
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 7)); // Begin (C D M V R L S B E)
+            rig.Answers.Enqueue(HallEntry.Begin);
             var begin = Assert.Throws<HallBeginLoadedException>(rig.Flow.Run);
             Assert.NotSame(rig.Game, begin.Game);
             Assert.Equal('A', begin.Slot);
@@ -400,7 +398,7 @@ public class SotsbHallFlowTests
             rig.Game.Memory.Party!.CurrentIndex = 0;
             rig.Hooks.CampLoad = true;
             rig.Answers.Enqueue(0);                                        // slot A
-            rig.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 7)); // Begin (C D M V R L S B E)
+            rig.Answers.Enqueue(HallEntry.Begin);
             var begin = Assert.Throws<HallBeginLoadedException>(rig.Flow.Run);
             Assert.NotSame(rig.Game, begin.Game);
             Assert.Equal('A', begin.Slot);
@@ -424,8 +422,8 @@ public class SotsbHallFlowTests
                 // the scripted answers ran out on the menu
             }
             Assert.Empty(party.Members);
-            var menu = Assert.IsType<PickRequest>(rig.Asked[1]);
-            Assert.True(menu.Rows.Count < 9); // nobody: the entries with no member (h0:17f80)
+            var menu = Assert.IsType<PartyMenuRequest>(rig.Asked[1]);
+            Assert.True(menu.Items.Count < 9); // nobody: the entries with no member (h0:17f80)
             Assert.True(rig.Game.Vm.LeaveArea); // as the hall's: the running game kept, DS:67F5 set
         }
     }
@@ -448,7 +446,6 @@ public class SotsbHallFlowTests
                 var p = rig.Player;
                 int calls = 0;
                 bool campOver = false;
-                p.SotsbLoadQuestion = () => "Game not saved.  Load anyway? ";
                 p.SotsbCampLoad = () =>
                 {
                     calls++;
@@ -462,7 +459,7 @@ public class SotsbHallFlowTests
                     if (q is ChoiceRequest c && c.Items.Any(i => i.Equals("FIX", StringComparison.OrdinalIgnoreCase)))
                     {
                         menus.Add(c);
-                        answer = c.Items.Count - (amiga ? 2 : 1); // Load (before Exit), or DOS's Exit
+                        answer = amiga ? 1 : c.Items.Count - 1; // the shell's LOAD (word 1), or EXIT
                     }
                     else if (q is ChoiceRequest)
                         answer = 0; // load anyway? Y

@@ -58,14 +58,16 @@ public sealed class CampContext
     public Action? SaveCount { get; init; }
 
     /// <summary>
-    /// SotSB Amiga v1.0's camp Load (<c>h0:2516</c>, docs/re/sotsb-g9-gate.md): the question's words ("Game not saved.
-    /// Load anyway?", <c>h0:2949</c>); null: no Load (DOS's camp, or no start menu to load into).
+    /// The camp's LOAD (the 1992 games', DQK; <see cref="ShellCamp"/>): picks a save and hands the game over; true when
+    /// the camp ends with it. PoR, Curse and SotSB DOS: the save list, then the running game ends and the screen loads
+    /// the save (<see cref="HallLoadException"/>, as the training hall's Load); SotSB Amiga v1.0: its own camp Load
+    /// (<c>h0:2516</c>, docs/re/sotsb-g9-gate.md, <see cref="SotsbLoadTaken"/>). Null: no LOAD.
     /// </summary>
-    public Func<string>? SotsbLoadQuestion { get; init; }
+    public Func<CampContext, bool>? Load { get; init; }
 
-    /// <summary>The Amiga camp's saved flag A4 −0x2d93 as the Client keeps it: a save written in this camp
-    /// (<c>h0:27e30</c> sets it); clear at the camp's entry.</summary>
-    public bool SotsbSaved { get; set; }
+    /// <summary>A save written in this camp (the Amiga's saved flag A4 −0x2d93, <c>h0:27e30</c> sets it; the shell's LOAD
+    /// asks first while it is clear); clear at the camp's entry.</summary>
+    public bool Saved { get; set; }
 
     /// <summary>The Amiga camp's Load was taken (the load flag A4 −0x3606 and DS:67F5 set, <c>h0:2546</c>–<c>254e</c>):
     /// the camp has ended and the host runs the removal, the load and the start-up menu.</summary>
@@ -84,7 +86,8 @@ public sealed class CampContext
     /// <summary>The camp-care options (FIX, spell sets, rest re-memorising; docs/qol-plan.md lane A); all off = PoR.</summary>
     public CampCareOptions Care { get; init; } = new();
 
-    /// <summary>The camp's FIX (Curse, <see cref="GoldBox.Core.Game.CampFix"/>) on this game; null without one.</summary>
+    /// <summary>The camp's FIX rule for PoR and Curse (Curse's, <see cref="GoldBox.Core.Game.CampFix"/>); SotSB's is
+    /// <see cref="SotsbRandom"/>'s (<see cref="CampCare.FixRulesOf"/>); null without one.</summary>
     public GoldBox.Core.Game.CampFix? Fix { get; init; }
 
     /// <summary>The game's Random(n) for SotSB's camp Fix (<see cref="GoldBox.Core.Game.SotsbCampFix"/>); null: no Fix.</summary>
@@ -169,39 +172,18 @@ public static class SpellLists
         };
 
     /// <summary>
-    /// 0x239D6's page for <paramref name="who"/>: list <paramref name="kind"/> (or a scroll's spells, kind 2, when
-    /// <paramref name="scroll"/> is given) with its level headings, the title "NAME Spells " + the list's words, the
-    /// choose-spell prompt and the action word when <paramref name="action"/> is given, then Exit (and Next / Prev).
-    /// Null when the list is empty. Ids: the spell of each row (0 on a heading).
+    /// 0x239D6's rows for <paramref name="who"/>: list <paramref name="kind"/> (or a scroll's spells, kind 2, when
+    /// <paramref name="scroll"/> is given; SotSB <c>tpov_0113:0b3e</c> mode 7 for a bundle, 2 for another scroll), and the
+    /// list's words (in memory, in the spell book, ...).
     /// </summary>
-    public static (ListRequest Request, List<int> Ids, HashSet<int> Labels)? Page(GameText text, ClientResources res,
-        CampSpells spells, EclCharacter who, CampSpells.ListKind kind, Msg? action, IReadOnlyList<ListLine>? extra = null,
-        ListPlace? place = null, IReadOnlyList<WindowLine>? box = null, byte[]? scroll = null)
+    public static (List<CampSpellRow> Rows, Msg Suffix) Rows(ClientResources res, CampSpells spells, EclCharacter who,
+        CampSpells.ListKind kind, byte[]? scroll = null)
     {
-        // SotSB: tpov_0113:0b3e mode 7 for a bundle, 2 for another scroll (tpov_0100:27b6; SotsbScrolls)
         var list = scroll is not null
             ? spells.SotsbCastable is not null
                 ? spells.SotsbScrollList(who, SotsbItemHandler.ScrollListKind(scroll), scroll, res.ItemSlot, inFight: false)
                 : CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
             : spells.List(who, kind, it => res.ItemSlot(it));
-        if (list.Count == 0)
-            return null;
-        var rows = new List<string>();
-        var labels = new HashSet<int>();
-        var ids = new List<int>();
-        foreach (var r in list)
-        {
-            if (r.HeadingLevel is { } l)
-            {
-                labels.Add(rows.Count);
-                rows.Add(AmigaView.Case(res.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}"));
-                ids.Add(0);
-            }
-            // Curse's :05b9 adds " (n)" (CS:05B4, CS:05B7) for a spell listed more than once.
-            rows.Add((r.Pending ? " *" : "  ") + SpellName(res, r.Spell)
-                + (r.Count > 1 ? " (" + r.Count.ToString(CultureInfo.InvariantCulture) + ")" : ""));
-            ids.Add(r.Spell);
-        }
         Msg suffix = scroll is not null
             ? spells.SotsbCastable is not null && SotsbItemHandler.ScrollListKind(scroll) == 7 ? Msg.SotsbInBundle : Msg.OnScroll
             : kind switch
@@ -212,36 +194,38 @@ public static class SpellLists
             CampSpells.ListKind.ToMemorise => Msg.ToBeMemorised,
             _ => Msg.ToBeScribed,
         };
-        var lines = new List<ListLine> { new(AmigaView.Case(who.Name) + " " + text[Msg.SpellsWord] + text[suffix], 11, 1) };
-        if (action is not null)
-            lines.Add(new(text[Msg.ChooseSpell], 13, 1));
-        if (extra is not null)
-            lines.AddRange(extra);
-        string[] actions = action is { } m ? [text[m], "EXIT"] : ["EXIT"];
-        var request = new ListRequest(lines, rows, actions, actions.Length - 1, FirstRow: FirstRow)
-        {
-            Labels = labels,
-            RowActions = new HashSet<int> { 0 },
-            Paging = Paging(res.CombatTexts, memorize: action == Msg.MemoriseAction, wordsAt: actions.Length - 1),
-            Selected = place?.Row ?? 0,
-            Top = place?.Top ?? 0,
-            // Curse: Memorize's book (mode 2) gets root:15c2's frame, no rule under the title (tpov_00af:347c)
-            Spell = Layout(who, text, suffix, action is not null, box) with { NoTitleRule = NoTitleRule(spells, action) },
-        };
-        return (request, ids, labels);
+        return (list, suffix);
     }
 
     /// <summary>
-    /// Whether the list page has no row-2 rule under the title. Curse: Memorize's book only (root:15c2). SotSB: every
-    /// list: tpov_0100:3b5a draws root:1ec1 (the window's frame, no rule; DOSBox-X s158) or, for its third argument 2,
-    /// root:1d8e, the same frame plus the divider on row 16 (root:1a90(0x10)). Only Memorize passes 2 (tpov_00e1:0e3d's
-    /// book list, kind 1, at :0f38, drawn while the kept row is still −1), so its page has the row-16 divider over the
-    /// slot lines' box (Memorize always passes a box) and no row-2 rule either. The 2 also goes to the list
-    /// <c>tpov_0113:0225</c>: mode 2 is Memorize's (its word, the window's last row 15 as <see cref="Paging"/>'s memorize
-    /// rows, the menu start from DS:8DBE, which only Memorize writes, 0) (read s173, sotsb13).
+    /// The camp's spell list on the shell's list page (<see cref="ShellMagic"/>'s spell list, backlog step 18b merge step
+    /// 9, as PoD's lists): the title "NAME Spells " + the list's words, the level headings, the action's word
+    /// (<paramref name="action"/>: Cast, Memorize, Scribe; null only looks), the notes under the list (Memorize's slots
+    /// left), opening on <paramref name="place"/>'s row and keeping it. Returns the spell picked (0: none) and whether the
+    /// list had rows.
     /// </summary>
-    internal static bool NoTitleRule(CampSpells spells, Msg? action) =>
-        spells.CotabCastable is not null && action == Msg.MemoriseAction || spells.SotsbCastable is not null;
+    public static (int Spell, bool NotEmpty) Choose(IShellUi ui, GameText text, ClientResources res, CampSpells spells,
+        EclCharacter who, CampSpells.ListKind kind, Msg? action, ListPlace? place = null, IReadOnlyList<string>? notes = null,
+        byte[]? scroll = null)
+    {
+        var (list, suffix) = Rows(res, spells, who, kind, scroll);
+        if (list.Count == 0)
+            return (0, false);
+        var act = action switch
+        {
+            Msg.CastAction => ShellMagic.ListAction.Cast,
+            Msg.MemoriseAction => ShellMagic.ListAction.Memorize,
+            Msg.ScribeAction => ShellMagic.ListAction.Scribe,
+            _ => ShellMagic.ListAction.Show,
+        };
+        int row = place?.Row ?? 0;
+        var picked = ShellMagic.ChooseSpell(ui, list, id => SpellName(res, id), act,
+            AmigaView.Case(who.Name) + " " + (text[Msg.SpellsWord] + text[suffix]).Trim(),
+            l => AmigaView.Case(res.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}"), ref row, notes);
+        if (place is not null)
+            place.Row = row;
+        return (picked is int i ? list[i].Spell : 0, true);
+    }
 
     /// <summary>A spell's name as the lists show it (the program's, else a placeholder).</summary>
     public static string SpellName(ClientResources res, int spell) =>
@@ -254,8 +238,8 @@ public static class SpellLists
     /// </summary>
     public static void ShowMemorised(Dialog dialog, GameText text, ClientResources res, CampSpells spells, EclCharacter? who)
     {
-        if (who is not null && Page(text, res, spells, who, CampSpells.ListKind.InMemory, null) is var (request, _, _))
-            dialog.Page(request);
+        if (who is not null)
+            Choose(dialog, text, res, spells, who, CampSpells.ListKind.InMemory, null);
     }
 
     /// <summary>
@@ -413,17 +397,17 @@ public static class CampScreens
     // ---- Camp (0x196A0) ------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// 0x196A0: DS:6DD8 and the rest time cleared, the camp message in the text window, pending memorising and scribing
-    /// cleared for the party; then the Camp menu until Exit, Escape or an interrupted rest; Home / End pick a member.
-    /// Save, then always the quit question; View; Magic; Rest (0x17FAB); Alter. On the way out the pending activities and
-    /// the remembered target (DS:6DB5) are cleared. Returns whether a rest was interrupted.
+    /// The camp: the entry of 0x196A0 (DS:6DD8 and the rest time cleared, the camp message in the text window, the party's
+    /// scroll marks reset), then the shell's camp (<see cref="ShellCamp"/>, backlog step 18b merge step 6: SAVE LOAD VIEW
+    /// MAGIC REST ALTER FIX EXIT, the member keys) with this game's rules (<see cref="CampRulesOf"/>). On the way out the
+    /// pending activities and the remembered target (DS:6DB5) are cleared. Returns whether a rest was interrupted.
     /// </summary>
-    public static bool Camp(CampContext c, string? menuLine)
+    public static bool Camp(CampContext c)
     {
         c.State.HealTicks = 0;
         Array.Clear(c.State.RestTime);
         c.State.Camping = true;
-        c.SotsbSaved = false;
+        c.Saved = false;
         c.SotsbLoadTaken = false;
         c.Dialog.Text.Clear();
         c.Trade.FrameTextBox(false); // START 0x27D9 on entry (0x196C7)
@@ -433,52 +417,7 @@ public static class CampScreens
         bool interrupted = false;
         try
         {
-            string line = menuLine ?? "Save View Magic Rest Alter Exit";
-            var (careLine, carePrompt, careColumns) = c.Sotsb ? (CampCare.SotsbMenuLine(c, line), "", null) // tpov_00e1:30df: the prompt CS:30AF is empty
-                : CampCare.MenuLine(c, line, c.Text[Msg.CampPrompt]);
-            while (!interrupted)
-            {
-                char k = Menu(c, careLine, carePrompt, columns: careColumns);
-                if (k is '<' or '>' or '=')
-                    continue;
-                // Curse's camp menu tpov_009d:242b sets DS:72AE := 1 before View, Magic, Rest and Alter (not Save, not
-                // FIX), so their first menus open on the first entry (DOSBox-X s116: '.' to Magic, then V, View on
-                // TRADE); PoR's camp leaves the cell where the camp menu's hotkey put it (cotab-fix.md).
-                if (c.Trade.Cotab && k is 'V' or 'M' or 'R' or 'A' && c.Highlight is { } hl)
-                    hl.Index = 0;
-                if (c.Sotsb)
-                {
-                    interrupted = SotsbCampEntry(c, k);
-                    if (k is 'E' or '\0' || c.SotsbLoadTaken)
-                        return false;
-                    continue;
-                }
-                switch (k)
-                {
-                    case 'S':
-                        Save(c);
-                        if (c.Dialog.YesNo(c.Text[Msg.QuitToDos], 14)) // 0x19791: prompt colour 14
-                            c.Quit?.Invoke();
-                        break;
-                    case 'V':
-                        CharacterView.Run(c.Trade, Venue.Camp);
-                        break;
-                    case 'M':
-                        interrupted = Magic(c);
-                        break;
-                    case 'R':
-                        interrupted = Rest(c);
-                        break;
-                    case 'A':
-                        Alter(c);
-                        break;
-                    case 'E' or '\0':
-                        return false;
-                    default:
-                        interrupted = CampCare.Command(c, k); // FIX, spell sets (options; unknown keys do nothing)
-                        break;
-                }
-            }
+            interrupted = ShellCamp.Run(c.Dialog, CampRulesOf(c));
             return interrupted;
         }
         finally
@@ -497,64 +436,42 @@ public static class CampScreens
     }
 
     /// <summary>
-    /// SotSB's camp menu <c>tpov_00e1:30df</c> after a key: S counts ($4C3C) then the writer and the quit question; V
-    /// View (<c>tpov_0100:0d0f</c>, the command line's); M Magic, R Rest, A Alter with the shared menu cell (DS:8A61) set
-    /// to the first entry for the call; F Fix. The cell is put back after every choice, so the camp line comes back with
-    /// the word just used lit. True when a rest (or Fix's) was interrupted.
+    /// The camp's commands on the Client (PoR, Curse, SotSB): Save (SotSB counts its saves, $4C3C + 1) then the quit
+    /// question; LOAD (<see cref="CampContext.Load"/>); View (SotSB's way out clears the text window, DOSBox-X s156);
+    /// the shell's Magic, Rest, Alter and FIX on the game's rules.
     /// </summary>
-    private static bool SotsbCampEntry(CampContext c, char k)
+    public static CampRules CampRulesOf(CampContext c) => new()
     {
-        var hl = c.Highlight;
-        int? kept = hl?.Index;
-        if (k is 'M' or 'R' or 'A' && hl is not null)
-            hl.Index = 0;
-        try
+        Save = () =>
         {
-            switch (k)
-            {
-                case 'S':
-                    c.SaveCount?.Invoke();
-                    if (Save(c))
-                        c.SotsbSaved = true; // the Amiga's save h0:27e30 sets A4 −0x2d93 (h0:27ee8)
-                    if (c.Dialog.YesNo(c.Text[Msg.QuitToDos], 14))
-                        c.Quit?.Invoke();
-                    return false;
-                case 'L' when c.SotsbLoadQuestion is { } question:
-                    // The Amiga's camp Load h0:2516: with a party and the saved flag clear "Game not saved.  Load
-                    // anyway?" (h0:2949; any answer but Y: the camp menu again); then the load flag A4 −0x3606
-                    // (h0:1dd1c(1)) and DS:67F5 (A4 −0x2d92) set and the camp left (h0:254e). The area loop then removes
-                    // every member and loads (h0:21718–2174a), and the start-up menu follows (h0:1773c): the host's part.
-                    if (c.Party.Current is not null && !c.SotsbSaved && !c.Dialog.YesNo(AmigaView.Case(question()), 14))
-                        return false;
-                    c.SotsbLoadTaken = true;
-                    return false;
-                case 'V':
-                    CharacterView.Run(c.Trade, Venue.Camp);
-                    // View's way out redraws mode 2 (tpov_0151:3031): the layout root:1c69, whose root:1d5f clears
-                    // (1, 1)–(38, 22), so the text window is empty (DOSBox-X s156).
-                    c.Dialog.Text.Clear();
-                    return false;
-                case 'M':
-                    return Magic(c);
-                case 'R':
-                    return Rest(c);
-                case 'F':
-                    return VenueScreens.SotsbFix(c);
-                case 'A':
-                    Alter(c);
-                    return false;
-                case 'T' when c.Care.SpellSets(): // SPELL SETS (ours)
-                    CampCare.Sets(c);
-                    return false;
-                default:
-                    return false;
-            }
-        }
-        finally
+            c.SaveCount?.Invoke();
+            if (Save(c))
+                c.Saved = true;
+            if (c.Dialog.YesNo(c.Text[Msg.QuitToDos], 14)) // 0x19791: prompt colour 14
+                c.Quit?.Invoke();
+        },
+        Load = c.Load is { } load ? () => load(c) : null,
+        Saved = () => c.Saved,
+        View = () =>
         {
-            if (hl is not null && kept is { } i)
-                hl.Index = i;
-        }
+            CharacterView.Run(c.Trade, Venue.Camp);
+            if (c.Sotsb)
+                c.Dialog.Text.Clear(); // tpov_0151:3031's layout root:1c69 clears (1, 1)–(38, 22)
+        },
+        Magic = () => Magic(c),
+        Rest = () => Rest(c),
+        Alter = () => Alter(c),
+        Fix = CampCare.FixOffered(c) ? () => CampCare.Fix(c) : null,
+        MemberKey = i => c.Trade.SelectMember(i),
+    };
+
+    /// <summary>The camp's LOAD on PoR, Curse and SotSB DOS: the save list (the shell's load page); a pick ends the running
+    /// game, and the screen loads it (<see cref="HallLoadException"/>). False when nothing was picked.</summary>
+    public static bool LoadFromCamp(CampContext c)
+    {
+        if (c.Saves is not { } book || SavePages.PickLoad(book, c.Dialog.Ask) is not { } slot)
+            return false;
+        throw new HallLoadException(slot);
     }
 
     // ---- Save (0x1FD3E) --------------------------------------------------------------------------------------------
@@ -864,7 +781,7 @@ public static class CampScreens
         return new MagicRules
         {
             Cast = Entry("cast", CastMenu, "cast"),
-            Memorize = Entry("memorize", Memorise, lists),
+            Memorize = Entry("memorize", c.Care.SpellSets() ? CampCare.MemorizeWithSets : Memorise, lists),
             Scribe = Entry("scribe", Scribe, lists),
             Display = Entry("display", Display, lists),
             Rest = () =>
@@ -900,13 +817,11 @@ public static class CampScreens
     }
 
     /// <summary>
-    /// The spell list page (the list builder and its menu): the name and the list's words on the first line, level headings as
-    /// labels, a pending spell marked with an asterisk. <paramref name="action"/> null = display only (Exit). Returns the spell
-    /// picked, 0 for none, and whether the list had rows. The rows are the list routine 0x2D669's window (P, s30;
-    /// 0x270A2): rows 5–22, Memorize's 5–15 (its slot lines go below), with Next / Prev on the menu line
-    /// (<see cref="ListPaging"/>). <paramref name="place"/> keeps the highlighted row and the window's top between calls,
-    /// as Memorize and Scribe keep their position word (0x181B3, 0x18404: −1 once before their loop); Cast sets it to −1
-    /// before each list (0x17CDC, 0x17D52), so its list starts afresh.
+    /// The camp's spell list (<see cref="SpellLists.Choose"/>, the shell's list page) for the current member:
+    /// <paramref name="action"/> null = display only. Returns the spell picked, 0 for none, and whether the list had rows.
+    /// <paramref name="place"/> keeps the lit row between calls, as Memorize and Scribe keep their position word (0x181B3,
+    /// 0x18404); Cast's list starts afresh (0x17CDC, 0x17D52). <paramref name="extra"/> and <paramref name="box"/> go
+    /// under the list as notes.
     /// </summary>
     private static (int Spell, bool NotEmpty) SpellPage(CampContext c, CampSpells.ListKind kind, Msg? action,
         IReadOnlyList<ListLine>? extra = null, ListPlace? place = null, IReadOnlyList<WindowLine>? box = null,
@@ -915,22 +830,15 @@ public static class CampScreens
         c.LastPage = null;
         if (c.Party.Current is not { } who)
             return (0, false);
-        if (SpellLists.Page(c.Text, c.Resources, c.Spells, who, kind, action, extra, place, box, scroll) is not var (request, ids, labels))
-            return (0, false);
-        // SotSB's list menu (tpov_0113:0225, the menu routine tpov_016b:13ee) opens on the shared cell DS:8A61 and
-        // leaves it on the word picked (DOSBox-X s158: Items' Use, entry 2, opens a scroll's list on Exit).
-        var shared = c.Trade.Sotsb ? c.Highlight : null;
-        if (shared is not null)
-            request = request with { SelectedAction = shared.Start(request.Actions.Count) };
-        c.LastPage = request;
-        var a = c.Dialog.Page(request);
-        if (shared is not null && a.Action >= 0 && a.Action < request.Actions.Count)
-            shared.Index = a.Action;
-        if (place is not null)
-            (place.Row, place.Top) = (Math.Max(0, a.Row), a.Top);
-        if (action is null || a.Action != 0 || a.Row < 0 || a.Row >= ids.Count || labels.Contains(a.Row))
-            return (0, true);
-        return (ids[a.Row], true);
+        var notes = new List<string>();
+        if (extra is not null)
+            notes.AddRange(extra.Select(l => l.Text));
+        if (box is not null)
+            notes.AddRange(box.Skip(1).Select(l => l.Text));
+        var r = SpellLists.Choose(c.Dialog, c.Text, c.Resources, c.Spells, who, kind, action, place, notes, scroll);
+        if (r.NotEmpty)
+            c.LastPage = c.Dialog.LastShellPage; // the list stays under the messages that follow (the cast's, the slots')
+        return r;
     }
 
     /// <summary>View's Spells (0x21AED → 0x239D6 kind 0, action 0): the current member's memorised list with only Exit
@@ -1609,23 +1517,8 @@ public static class CampScreens
                 rows.Add(AmigaView.Case(c.Text[Msg.NoSpellEffects]));
             rows.Add(sp);
         }
-        var paging = SpellLists.Paging(c.Resources.CombatTexts, memorize: false, wordsAt: 0) with { Rows = DisplayRows };
-        c.Dialog.Page(new ListRequest([], rows, ["EXIT"], 0, FirstRow: DisplayFirstRow)
-        {
-            Labels = labels,
-            Paging = paging,
-            // The Amiga's window routine with the raw colour 15 (hunk 1 +0x46BA–0x46D4), as Buy's "Shop": pen 30.
-            // Curse's Display tpov_009d:103a opens its window with root:1330 and no title (DOSBox-X s131).
-            Spell = new SpellPageLayout("", 15, c.Trade.Cotab || sotsb ? "" : AmigaView.Case(c.Text[Msg.DisplayTitle]))
-            {
-                CentredTitle = true,
-                // DOS: the list routine's label colour 11 from Display's call. The Amiga's list routine draws every label
-                // in its own pen 26 (hunk 13 +0x309C; plain rows 28, +0x30C0) whatever the caller passes (Display's 28 /
-                // 28 / 16 are the menu's pens): DOS colour 13's pen (FS-UAE s69: the names in the peach pen).
-                LabelColour = AmigaView.On ? (byte)13 : (byte)11,
-                AmigaTitlePen = AmigaView.On ? VenueScreens.WindowTitlePen : null,
-            },
-        });
+        // the shell's DISPLAY (merge step 9): the rows on the shell's list page, the members' names as headings
+        ShellMagic.Display(c.Dialog, c.Trade.Cotab || sotsb ? null : AmigaView.Case(c.Text[Msg.DisplayTitle]), rows, labels);
         // At its end (read s66) the list is freed (03C5:0043), then START 0x3379 redraws the camp screen as Cast's end does: the text
         // box emptied, the party list and the picture drawn again (DOSBox-X s66: the camp's opening message gone and
         // the picture's next frame after Exit).
@@ -1636,12 +1529,6 @@ public static class CampScreens
     public const int DisplayFirstRow = 4, DisplayRows = 19;
 
     // ---- Alter (the shell's, backlog step 18b merge step 3) ----------------------------------------------------------
-
-    /// <summary>SotSB's camp lines (DS:03D7, DS:0400; every prompt empty).</summary>
-    public const string SotsbCampLine = "Save View Magic Rest Alter Fix Exit", SotsbMagicLine = "Cast Memorize Scribe Display Rest Exit";
-
-    /// <summary>SotSB Amiga v1.0's camp line (<c>h0:23fe</c>, A4 −0x7429): Load before Exit (<c>h0:2516</c>).</summary>
-    public const string SotsbAmigaCampLine = "Save View Magic Rest Alt Fix Load Exit";
 
     /// <summary>
     /// Alter: the shell's (<see cref="ShellAlter"/>, ORDER DROP SPEED ICON LEVEL ANIM EXIT) on every game, with this

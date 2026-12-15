@@ -33,6 +33,20 @@ public static class StatusLine1992
         return new Fields(coords ? x : null, coords ? y : null, face, globals[7], globals[5] + 10 * globals[6], act);
     }
 
+    /// <summary>
+    /// PoD's fields (<see cref="PodPositionLine"/>, <c>tpov_00ec:301c</c>): TotSF's without the boat and the no-facing
+    /// bytes, which PoD's line does not read (global bytes 0x40 / 0x42 are other things there).
+    /// </summary>
+    public static Fields? Pod(ReadOnlySpan<byte> globals, int x, int y, int facing, byte mode)
+    {
+        if (mode == 3)
+            return null;
+        bool coords = globals[0x19] == 0;
+        string? face = facing is >= 0 and < 8 ? PodPositionLine.Facings[facing] : null;
+        var act = mode == 2 ? Activity.Camping : (globals[0x18] & 1) != 0 ? Activity.Search : Activity.None;
+        return new Fields(coords ? x : null, coords ? y : null, face, globals[7], globals[5] + 10 * globals[6], act);
+    }
+
     /// <summary>The program's text for the fields (two-digit hours and minutes with a leading 0, 40 characters at most).</summary>
     public static string Text(Fields f)
     {

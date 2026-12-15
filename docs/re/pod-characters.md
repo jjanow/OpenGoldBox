@@ -167,7 +167,7 @@ recalculations; ENCAMP-FIX through the heal `tpov_00e2:212c`; FIX DRAIN through 
 refuses a 17th unless it stacks); AUTO-AMMO arrows 0x1E, bolts 0x0C and type 0x4A (slot 12 too; a bolt: ITEM0 template 46, words 0x0C (the bolt's) and
 0x4C, two to a bundle), darts 5. GBC has no PoD level-up fix of
 its own (as for Curse and SotSB). PoD's REST re-memorising and its FIX are PoD's own camp (`qol-plan.md`;
-`tpov_00ec:186d`, the POOLS choice of CAMP FIX), not options and not party tools.
+`tpov_00ec:186d`; FIX `PodCampFix` through the shell's `ShellFix` since s198), not options and not party tools.
 
 ## 6. Load Saved Game > SECRET: a Silver Blades party
 

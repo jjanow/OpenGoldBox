@@ -433,17 +433,23 @@ public class SavesQolTests
         });
     }
 
+    /// <summary>SAVE is standard (merge step 12): a settings file from before, with the old option's key, still loads.</summary>
+    [Fact]
+    public void An_old_settings_file_with_save_anywhere_loads()
+    {
+        var settings = ClientSettings.FromJson("{\"SaveAnywhere\": true, \"Autosaves\": 3}");
+        Assert.Equal(3, settings.Autosaves);
+        Assert.DoesNotContain("SaveAnywhere", settings.ToJson());
+    }
+
     [PorFact]
-    public void Save_anywhere_saves_from_the_command_line_as_the_camp_does()
+    public void Save_saves_from_the_adventure_menu_as_the_camp_does()
     {
         InTemp(folder =>
         {
             var settings = new ClientSettings();
             var r = Start(settings, folder);
-            Key(r, Keys.F5);
-            Assert.Null(r.Runner.Pending);                 // off: F5 does nothing
-            settings.SaveAnywhere = true;
-            Key(r, Keys.F5);
+            Key(r, Keys.F5);                                // the adventure menu's SAVE, standard
             Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the program's slot menu (no page option on)
             Key(r, Keys.D);
             Assert.Null(r.Runner.Pending);                 // back at the command line, no quit question
@@ -468,7 +474,7 @@ public class SavesQolTests
     {
         InTemp(folder =>
         {
-            var settings = new ClientSettings { SaveAnywhere = true, Autosaves = 3 };
+            var settings = new ClientSettings { Autosaves = 3 };
             var r = Start(settings, folder);
             Assert.Equal(20, r.Game.Vm.CurrentScript);
             Key(r, Keys.Down);                              // face east

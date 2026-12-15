@@ -98,10 +98,10 @@ public class CotabCourtSaveTests
                     }
                     else if (lootLeft && ch is { Items: [ "YES", "NO" ] })
                     {
-                        // DOSBox-X s130 (ogres planted at 1 hit point, loot left): the question opens on YES, which goes back
-                        // to the loot menu; the second time NO goes on to the magistrate.
-                        if (++questions > 1)
-                            Press(r, GameAction.MenuRight);
+                        // DOSBox-X s130 (ogres planted at 1 hit point, loot left): YES goes back to the loot menu; the second
+                        // time NO goes on to the magistrate. The shell's question (merge step 7) opens on NO.
+                        if (++questions == 1)
+                            Press(r, GameAction.MenuLeft);
                         Press(r, GameAction.Confirm);
                         lootLeft = questions == 1;
                     }

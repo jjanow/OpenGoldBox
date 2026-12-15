@@ -8,11 +8,11 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// PoD's town screens under DOSBox-X (s176 lane H3, display :65, EGA, the <c>shop</c> save: the bowyer, stock set 3)
-/// against <see cref="PodTownScreens"/>: the private fixtures <c>pod/dosbox-v1.10/town/shop_*.txt</c> are the screens'
-/// text cells (<c>tools/scripts/pod_screen_cells.py</c>; the font folds case, so the text is upper case). Checked: the
-/// shop menu PoD <c>tpov_0052:071e</c> (empty pool, then pooled), Buy's list PoD <c>tpov_0052:00d2</c> (names PoD
-/// <c>tpov_00ec:0484</c>, prices) and funds PoD <c>tpov_0052:0020</c>, View's menu PoD <c>tpov_00aa:0c9d</c>, the
-/// Items page PoD <c>tpov_00aa:1067</c> (entries and rows), the money Take list PoD <c>tpov_00b5:0b93</c>.
+/// against <see cref="PodTownScreens"/> and <see cref="PodShop"/>: the private fixtures <c>pod/dosbox-v1.10/town/shop_*.txt</c>
+/// are the screens' text cells (<c>tools/scripts/pod_screen_cells.py</c>; the font folds case, so the text is upper
+/// case). Checked: Buy's rows PoD <c>tpov_0052:00d2</c> (names PoD <c>tpov_00ec:0484</c>, prices), View's menu PoD
+/// <c>tpov_00aa:0c9d</c>, the Items page PoD <c>tpov_00aa:1067</c> (entries and rows). The shop menu, the funds lines and
+/// the money Take list are the shell's since backlog step 18b merge step 8 (not compared).
 /// </summary>
 public class PodTownScreenTests
 {
@@ -75,18 +75,8 @@ public class PodTownScreenTests
         return Encoding.Latin1.GetString(ovr, b + 1, ovr[b]);
     }
 
-    /// <summary>PoD <c>tpov_0052:071e</c>: the menu with the pool empty and after Pool.</summary>
-    [ScreenFact]
-    public void Shop_menu_tpov_0052_071e_PoD()
-    {
-        var ds = Ds();
-        var words = PodTownScreens.Words(ds, PodTownScreens.ShopWords);
-        string Line(bool money) => Up(PodTownScreens.MenuLine("", PodTownScreens.ShopEntries(money).Select(k => words[k])));
-        Assert.Equal(Line(false), Screen("shop_menu")[24].TrimEnd());
-        Assert.Equal(Line(true), Screen("shop_pooled")[24].TrimEnd());
-    }
-
-    /// <summary>PoD <c>tpov_0052:00d2</c> / <c>:0020</c>: stock set 3's rows (last id first), price class 16, the funds.</summary>
+    /// <summary>PoD <c>tpov_0052:00d2</c>: stock set 3's rows (last id first), names and prices at class 16 (the rule
+    /// <see cref="PodShop.BuyRow"/>; the list's window and the funds lines are the shell's since merge step 8).</summary>
     [ScreenFact]
     public void Buy_list_tpov_0052_00d2_PoD()
     {
@@ -101,16 +91,9 @@ public class PodTownScreenTests
             var item = new byte[63];
             templates.AsSpan((ids[i] - 1) * 17, 17).CopyTo(item.AsSpan(0x2E));
             string name = PodItemNames.Compose(item, w => PodItemNames.Word(ds, w), detect: false);
-            Assert.Equal(Up(PodTownScreens.BuyRow(item, name, 16)), screen[1 + i].Substring(1, 30));
+            Assert.Equal(Up(PodShop.BuyRow(item, name, 16)), screen[1 + i].Substring(1, 30));
         }
         Assert.True(string.IsNullOrWhiteSpace(screen[1 + ids.Count][1..39]));
-        var binky = Member(1);
-        var (personal, pooled) = PodTownScreens.Funds(Cs52(0), Cs52(0x10), binky.Word(0x14B), 0);
-        Assert.Equal(Up(personal), screen[20].Substring(1, personal.Length));
-        Assert.Equal(Up(pooled), screen[21].Substring(1, pooled.Length));
-        var exit = PodTownScreens.Words(ds, PodTownScreens.ViewWords)[PodTownScreens.ViewExit];
-        Assert.Equal(Up(PodTownScreens.Text(ds, PodTownScreens.BuyHeading) + PodTownScreens.Text(ds, PodTownScreens.BuyWords)
-            + " " + exit), screen[24].TrimEnd());
     }
 
     /// <summary>PoD <c>tpov_00aa:0c9d</c> / <c>:1067</c>: Binky's View menu and Items page in the shop (mode 1).</summary>
@@ -132,58 +115,26 @@ public class PodTownScreenTests
         Assert.True(string.IsNullOrWhiteSpace(screen[5 + rows.Count][1..39]));
     }
 
-    /// <summary>PoD <c>tpov_00aa:0041</c>: Binky's character page (rows 1..22 inside the frame) as DOSBox-X drew it.</summary>
+    /// <summary>PoD's sheet rule (<see cref="PodSheet"/>, the engine's page since merge step 9) on Binky: its values are
+    /// the ones the program's page <c>tpov_00aa:0041</c> showed under DOSBox-X (the layout is the shell's).</summary>
     [ScreenFact]
-    public void Character_page_tpov_00aa_0041_PoD()
+    public void Pod_sheet_values_are_the_DOSBox_page_s()
     {
         var recalc = PodProgram.RecalcFor(Support.PodData.Dir!)!;
-        var ovr = File.ReadAllBytes(FileOf("GAME.OVR"));
-        var cs = PodCharacterPageProgramTests.Cs(ovr, 0x23891);
-        var ec = PodCharacterPageProgramTests.Cs(ovr, 0x33E9E);
         var binky = Member(1);
-        var draws = PodCharacterPage.Page(binky, at => PodTownScreens.Text(recalc.D, at & 0xFFFF), cs, ec(0xBA8), ec(0xB1F),
-            ec(0x1C1F), 1, x =>
+        var sheet = PodSheet.Of(binky, at => PodTownScreens.Text(recalc.D, at & 0xFFFF), 1, x =>
             {
                 recalc.Stat(x, 0);
                 return recalc.Equipment(x.Record);
             }, x => recalc.Movement(x.Record, x.Items, x.Effects, 0),
             it => PodItemNames.Compose(it, w => PodItemNames.Word(recalc.D, w), detect: false));
-        var grid = Enumerable.Range(0, 25).Select(_ => Enumerable.Repeat(' ', 40).ToArray()).ToArray();
-        foreach (var d in draws)
-        {
-            if (d.Clear)
-                continue;
-            if (d.Text is null)
-            {
-                for (int y = d.Row; y <= d.Row2; y++)
-                    for (int x = d.Col; x <= d.Col2; x++)
-                        grid[y][x] = ' ';
-                continue;
-            }
-            for (int i = 0; i < d.Text.Length && d.Col + i < 39; i++)
-                grid[d.Row][d.Col + i] = char.ToUpperInvariant(d.Text[i]);
-        }
-        var screen = Screen("shop_view");
-        for (int row = 1; row <= 22; row++)
-            Assert.Equal(screen[row].Substring(1, 38), new string(grid[row], 1, 38));
+        var screen = string.Join("\n", Screen("shop_view"));
+        string I(long v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var s in new[] { sheet.Name, sheet.Status, sheet.Race, sheet.Class, sheet.Damage, I(sheet.Hp) + "/" + I(sheet.HpMax),
+                     sheet.Weapon ?? "", sheet.Armour ?? "" })
+            Assert.Contains(s.ToUpperInvariant(), screen);
     }
 
-    /// <summary>PoD <c>tpov_00b5:0b93</c>: after Pool, the Take list shows the pooled platinum.</summary>
-    [ScreenFact]
-    public void Take_list_tpov_00b5_0b93_PoD()
-    {
-        var ds = Ds();
-        var party = Enumerable.Range(1, 6).Select(Member).ToList();
-        var pool = new uint[3];
-        PodMoney.Pool(party, pool);
-        var rows = PodTownScreens.TakeRows(pool, k => PodTownScreens.Text(ds, PodTownScreens.CoinNames + 11 * k));
-        var screen = Screen("shop_take");
-        for (int i = 0; i < rows.Count; i++)
-            Assert.Equal(Up(rows[i]), screen[2 + i].Substring(2, rows[i].Length));
-        var exit = PodTownScreens.Words(ds, PodTownScreens.ViewWords)[PodTownScreens.ViewExit];
-        Assert.Equal(Up(PodTownScreens.Text(ds, PodTownScreens.TakeHeading) + PodTownScreens.Text(ds, PodTownScreens.TakeWords)
-            + " " + exit), screen[24].TrimEnd());
-    }
 }
 
 /// <summary>

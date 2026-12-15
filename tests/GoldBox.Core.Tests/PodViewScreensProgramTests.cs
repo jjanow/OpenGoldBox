@@ -160,7 +160,7 @@ public class PodViewScreensProgramTests
         public void Recalculate(EclCharacter target) => Log.Add($"recount,{party.IndexOf(target)}");
     }
 
-    /// <summary>Trade an item, PoD <c>tpov_00aa:1a95</c> (<see cref="PodViewScreens.TradeItem"/>): the oracle's "tradei"
+    /// <summary>Trade an item, PoD <c>tpov_00aa:1a95</c> (<see cref="PodItemTrade.TradeItem"/>): the oracle's "tradei"
     /// cases, every call out in order and the member DS:82E2 after.</summary>
     [ViewFact]
     public void Trade_item_matches_PoD_tpov_00aa_1a95()
@@ -179,7 +179,7 @@ public class PodViewScreensProgramTests
             var script = k.GetProperty("script").EnumerateObject().ToDictionary(p => p.Name,
                 p => new Queue<int>(p.Value.EnumerateArray().Select(v => v.GetInt32())));
             var calls = new TradeCalls(party, items, script);
-            var after = PodViewScreens.TradeItem(party[0], items[k.GetProperty("item").GetInt32()],
+            var after = PodItemTrade.TradeItem(party[0], items[k.GetProperty("item").GetInt32()],
                 party[k.GetProperty("sel").GetInt32()], calls);
             var want = k.GetProperty("calls").EnumerateArray().Select(c => c.GetString()!).Where(c => c != "clear").ToList();
             if (!want.SequenceEqual(calls.Log))

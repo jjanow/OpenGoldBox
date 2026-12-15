@@ -84,13 +84,13 @@ public class PodShopStockTests
         Assert.Equal(GoldBox.Data.Pod.PodShopStock.Ids(p, 1), GoldBox.Data.Pod.PodShopStock.Ids(p, 0));
     }
 
-    /// <summary>s186 lane R2: the vault menu's words are DS:3196 (tpov_0046:0164), mixed case so each word is one menu
-    /// entry; the Client had the capitals "VIEW TAKE ..." (every letter an entry: "VIEW P").</summary>
+    /// <summary>The shell's vault line (merge step 8) is PoD's: the program's words DS:3196 (<c>tpov_0046:0164</c>) in the
+    /// shell's capitals.</summary>
     [PodFact]
-    public void Vault_menu_words_are_the_programs()
+    public void The_shells_vault_words_are_the_programs()
     {
         var program = GoldBox.Data.Pod.PodProgram.Open(PodData.Dir!)!;
-        string words = PodTownScreens.Text(a => program.Program.Ds[a & 0xFFFF], GoldBox.Data.Pod.PodHostScreens.VaultWordsAt);
-        Assert.Equal("View Take Pool Money Items Exit", words.Trim());
+        string words = PodTownScreens.Text(a => program.Program.Ds[a & 0xFFFF], 0x3196);
+        Assert.Equal(words.Trim().ToUpperInvariant(), string.Join(" ", GoldBox.Core.Shell.ShellVault.Words));
     }
 }

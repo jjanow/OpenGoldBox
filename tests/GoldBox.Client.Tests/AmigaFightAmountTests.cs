@@ -14,7 +14,7 @@ namespace GoldBox.Client.Tests;
 /// <summary>
 /// FS-UAE s69: the fight's View → Drop asks for the amount in the Amiga's input requester (hunk 25 +0xEC6: a box at line
 /// 184, 20 high, 8n + 4 wide, its pen-15 border over row 23's braid), as the camp's Drop does; the Client drew DOS's
-/// row-24 question under the Amiga pages, and its coin pick left out the View page's portrait and hit points. Needs GOLDBOX_POR_DIR and GOLDBOX_POR_AMIGA_DIR; returns without them.
+/// row-24 question under the Amiga pages, and its coin pick left out the View page's portrait. Needs GOLDBOX_POR_DIR and GOLDBOX_POR_AMIGA_DIR; returns without them.
 /// </summary>
 [Collection(AmigaViewStatic.Name)]
 public class AmigaFightAmountTests
@@ -30,7 +30,7 @@ public class AmigaFightAmountTests
         var r = CombatScreenGameTests.ToFight();
         var me = r.Player.FightView.Current!;
         if (!FightItemScreens.ViewEntries(me, FightItemScreens.InFight).Contains(ViewEntry.Drop)
-            || CombatSheet.MoneyKinds(me).Count == 0)
+            || SheetRules.MoneyKinds(me).Count == 0)
         {
             r.Runner.Dispose();
             return;
@@ -45,11 +45,10 @@ public class AmigaFightAmountTests
             var view = r.Player.FightView.Page!;
             Assert.NotNull(view.Portrait);                       // the rig's save has the portraits on
             CombatScreenGameTests.Key(r, Keys.D);
-            // The coin pick keeps the View page's Amiga additions (FS-UAE s69: the portrait and the hit points' pen).
+            // The coin pick keeps the View page's portrait (FS-UAE s69); the Amiga's own hit-point pens went with its
+            // sheet (merge step 9: the engine's character page).
             var coins = r.Player.FightView.Page!;
             Assert.Equal(view.Portrait, coins.Portrait);
-            Assert.Equal(view.AmigaTexts.Where(a => a.Col < 12 || a.Row < 7 || a.Row > 14), coins.AmigaTexts);
-            Assert.NotEmpty(coins.AmigaTexts);
             CombatScreenGameTests.Press(r, GameAction.Confirm);
             var t = Assert.IsType<TextRequest>(r.Runner.Pending);
             var f = new IndexedFrame(320, 200);

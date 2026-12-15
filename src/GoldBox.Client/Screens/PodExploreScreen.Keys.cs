@@ -88,11 +88,7 @@ public sealed partial class PodExploreScreen
                 _runner.Answer(((int)(menu.Answer ?? 0xFF), _menuState.Extended));
                 return true;
             }
-            case PodAmountRequest amount when _amountKeys.Count > 0 || input.LastDevice == InputDevice.Gamepad && PadAmount(amount.Input, input):
-                // the pad's amount (the Client's own mapping, s186): its keys typed one per request
-                _runner.Answer(_amountKeys.Dequeue());
-                return true;
-            case PodRawKeyRequest or PodAmountRequest:
+            case PodRawKeyRequest:
             {
                 (byte, byte)? key = null;
                 if (input.Pressed(GameAction.MenuUp)) key = (0, 0x48);
@@ -120,36 +116,29 @@ public sealed partial class PodExploreScreen
         return false;
     }
 
-    private readonly Queue<(byte, byte)> _amountKeys = new();
-
     /// <summary>
-    /// The amount question (<see cref="PodAmountInput"/>, PoD <c>tpov_00b5:019b</c>) takes digits, Backspace, Return and
-    /// Escape only; a pad has no digits, so the Client maps its directions onto those keys (our input mapping, not the
-    /// program's): Up / Down the amount one more / less (the digits typed again), Right one more digit 0 (×10), Left
-    /// Backspace. Return / Escape stay Confirm / Cancel. True when a direction queued keys.
+    /// The shell's amount (<see cref="TextRequest"/> with <see cref="TextRequest.Maximum"/>) on a pad, which has no digits:
+    /// Up / Down the amount one more / less, Right one more digit 0 (×10), Left the last digit off (our input mapping).
+    /// True when a direction changed the digits.
     /// </summary>
-    private bool PadAmount(PodAmountInput q, ActionInput input)
+    private bool PadAmount(TextRequest t, ActionInput input)
     {
+        long v = long.TryParse(_typed, out var n) ? n : 0;
         string? next = null;
         if (input.Pressed(GameAction.MenuUp))
-            next = (PodAmountInput.Val(q.Digits) + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            next = (v + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         else if (input.Pressed(GameAction.MenuDown))
-            next = PodAmountInput.Val(q.Digits) is > 1 and var v ? (v - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+            next = v > 1 ? (v - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         else if (input.Pressed(GameAction.MenuRight))
-            next = q.Digits.Length > 0 ? q.Digits + "0" : null;
+            next = _typed.Length > 0 ? _typed + "0" : null;
         else if (input.Pressed(GameAction.MenuLeft))
-        {
-            if (q.Digits.Length > 0)
-                _amountKeys.Enqueue((0x08, 0));
-            return _amountKeys.Count > 0;
-        }
-        if (next is null)
+            next = _typed.Length > 0 ? _typed[..^1] : null;
+        if (next is null || next.Length > t.MaxLength)
             return false;
-        for (int k = 0; k < q.Digits.Length; k++)
-            _amountKeys.Enqueue((0x08, 0));
-        foreach (char ch in next)
-            _amountKeys.Enqueue(((byte)ch, 0));
-        return _amountKeys.Count > 0;
+        if (t.Maximum is ushort max && long.TryParse(next, out var m) && m > max)
+            next = max.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _typed = next;
+        return true;
     }
 
     private PodListWindow ListFor(ChoiceRequest c)
@@ -367,9 +356,9 @@ public sealed partial class PodExploreScreen
         return true;
     }
 
-    /// <summary>PoD drawing steps (<see cref="PodCharacterPage.Draw"/>) on the frame: texts on black, cleared
+    /// <summary>PoD drawing steps (<see cref="PodPageDraw"/>) on the frame: texts on black, cleared
     /// rectangles, the whole-screen clear, the outer frame.</summary>
-    private void DrawSteps(IndexedFrame frame, IEnumerable<PodCharacterPage.Draw> steps)
+    private void DrawSteps(IndexedFrame frame, IEnumerable<PodPageDraw> steps)
     {
         foreach (var d in steps)
         {

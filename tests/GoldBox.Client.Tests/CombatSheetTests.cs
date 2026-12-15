@@ -1,19 +1,18 @@
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Shell;
 using Xunit;
 
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The View page's layout rules (GAME.OVR 0x21084, <see cref="CombatSheet"/>), on hand-made records with our fallback
-/// words (no game files). The page itself was checked pixel for pixel against DOSBox-X on the six members of save K
-/// (s18).
+/// PoR's and Curse's rule for the engine's character page (<see cref="SheetRules.Por"/>, backlog step 18b merge step 9:
+/// what GAME.OVR 0x21084 reads of the record), on hand-made records with our fallback words (no game files); the page's
+/// layout is the shell's (<see cref="ShellSheetPage"/>). Before the merge the program's page (CombatSheet) was checked
+/// pixel for pixel against DOSBox-X on the six members of save K (s18); its layout tests went with it.
 /// </summary>
 public class CombatSheetTests
 {
-    private static (int Col, int Row, string Text, byte Colour) At(List<(int Col, int Row, string Text, byte Colour)> l, int col, int row) =>
-        Assert.Single(l, t => t.Col == col && t.Row == row);
-
     private static EclCharacter Fighter()
     {
         var c = new EclCharacter { Name = "Tester" };
@@ -37,29 +36,26 @@ public class CombatSheetTests
     }
 
     [Fact]
-    public void The_page_puts_each_value_where_the_program_does()
+    public void The_sheet_reads_each_value_as_the_program_does()
     {
         var c = Fighter();
-        var l = CombatSheet.Build(new ClientResources(), c, null, null, _ => "X");
-
-        Assert.Equal(("TESTER", (byte)11), (At(l, 1, 1).Text, At(l, 1, 1).Colour));
-        Assert.Equal("18", At(l, 5, 7).Text);
-        Assert.Equal("(05)", At(l, 7, 7).Text);
-        Assert.Equal("9", At(l, 6, 8).Text);      // one digit: one column on
-        // Money: kinds 6 down to 0, names right-aligned to column 19, amounts at column 21.
-        var pp = CombatSheet.CoinName(new ClientResources(), 4);
-        Assert.Equal(pp, At(l, 20 - pp.Length, 7).Text);
-        Assert.Equal("300", At(l, 21, 7).Text);
-        Assert.Equal("7", At(l, 21, 8).Text);
-        Assert.Equal("3/2", At(l, 7, 15).Text);
-        Assert.Equal("-2", At(l, 4, 17).Text);
-        Assert.Equal(("4", (byte)14), (At(l, 4, 18).Text, At(l, 4, 18).Colour));
-        Assert.Equal("19", At(l, 15, 17).Text);
-        Assert.Equal("2D4-1", At(l, 15, 18).Text);
-        Assert.Equal("12", At(l, 34, 18).Text);
-        // No weapon or armour: rows 20 and 21 empty; the status on row 22.
-        Assert.DoesNotContain(l, t => t.Row is 20 or 21);
-        Assert.Contains(l, t => t.Row == 22 && t.Col == 8);
+        var s = SheetRules.Por(new ClientResources(), c, null, null, _ => "X");
+        Assert.Equal(("TESTER", (byte)11), (s.Name, s.NameColour));
+        Assert.Equal(new ShellAbility(18, 5), s.Abilities[0]);
+        Assert.Equal("18(05)", ShellSheetPage.AbilityText(s.Abilities[0]));
+        Assert.Equal(9, s.Abilities[1].Value);
+        // Money: kinds 6 down to 0.
+        Assert.Equal([(SheetRules.CoinName(new ClientResources(), 4), 300L), (SheetRules.CoinName(new ClientResources(), 0), 7L)], s.Money);
+        Assert.Equal("3/2", s.Levels);
+        Assert.Equal(-2, s.ArmourClass);
+        Assert.Equal((4, 9), (s.Hp, s.HpMax));
+        Assert.Equal(19, s.Thac0);
+        Assert.Equal("2d4-1", s.Damage);
+        Assert.Equal(12, s.Movement);
+        Assert.Null(s.Weapon);
+        Assert.Null(s.Armour);
+        // the page: HP yellow below the maximum
+        Assert.Contains(ShellSheetPage.Cells(s), x => x is { Col: 4, Row: 18, Text: "4", Colour: ShellSheetPage.Yellow });
     }
 
     [Fact]
@@ -70,14 +66,13 @@ public class CombatSheetTests
         c[0x84] = 0x80;
         c[0x10E] = 1;
         c[0x11B] = 9;
-        var l = CombatSheet.Build(new ClientResources(), c, new byte[63], new byte[63], _ => "ITEM");
-        Assert.Equal("(00)", At(l, 7, 7).Text);
-        Assert.Equal(14, At(l, 1, 1).Colour);                        // hostile: yellow
-        Assert.Equal(10, At(l, "TESTER".Length + 3, 1).Colour);      // the NPC tag, green
-        Assert.Equal(10, At(l, 4, 18).Colour);                       // full hit points: green
-        Assert.Equal("ITEM", At(l, 8, 20).Text);
-        Assert.Equal("ITEM", At(l, 8, 21).Text);
-        Assert.Equal(15, At(l, 2, 21).Colour);                       // the armour label at column 2
+        var s = SheetRules.Por(new ClientResources(), c, new byte[63], new byte[63], _ => "ITEM");
+        Assert.Equal("18(00)", ShellSheetPage.AbilityText(s.Abilities[0]));
+        Assert.Equal(14, s.NameColour); // hostile: yellow
+        Assert.True(s.Npc);
+        Assert.Equal(("ITEM", "ITEM"), (s.Weapon, s.Armour));
+        Assert.Contains(ShellSheetPage.Cells(s), x => x is { Row: 1, Text: "NPC" });
+        Assert.Contains(ShellSheetPage.Cells(s), x => x is { Col: 4, Row: 18, Colour: ShellSheetPage.Green }); // full HP
     }
 
     /// <summary>The same fighter written by field into a record of <paramref name="layout"/>.</summary>
@@ -112,14 +107,10 @@ public class CombatSheetTests
     public void A_curse_record_shows_the_same_page_as_the_same_member_in_pool()
     {
         // G8: the page reads every field through the record layout (Curse's 422-byte record had shown AC 60 / HP 0).
-        var por = CombatSheet.Build(new ClientResources(), FighterIn(CreatureLayout.Por), null, null, _ => "");
-        var curse = CombatSheet.Build(new ClientResources(), FighterIn(CreatureLayout.Cotab), null, null, _ => "");
-        Assert.Equal(por, curse);
-        Assert.Equal("-2", At(curse, 4, 17).Text);
-        Assert.Equal(("4", (byte)14), (At(curse, 4, 18).Text, At(curse, 4, 18).Colour));
-        Assert.Equal("3/2", At(curse, 7, 15).Text);
-        Assert.Equal(CharacterView.Sheet(new GameText(), FighterIn(CreatureLayout.Por)).Select(x => x.Text),
-            CharacterView.Sheet(new GameText(), FighterIn(CreatureLayout.Cotab)).Select(x => x.Text));
+        var por = ShellSheetPage.Cells(SheetRules.Por(new ClientResources(), FighterIn(CreatureLayout.Por), null, null, _ => ""));
+        var curse = SheetRules.Por(new ClientResources(), FighterIn(CreatureLayout.Cotab), null, null, _ => "");
+        Assert.Equal(por, ShellSheetPage.Cells(curse));
+        Assert.Equal((-2, 4, "3/2"), (curse.ArmourClass, curse.Hp, curse.Levels));
     }
 
     [Fact]
@@ -127,9 +118,9 @@ public class CombatSheetTests
     {
         var c = Fighter();
         c.Effects.Add([0x2A, 0, 0, 0, 0, 0, 0, 0, 0]);
-        Assert.Equal("24", At(CombatSheet.Build(new ClientResources(), c, null, null, _ => ""), 34, 18).Text);
+        Assert.Equal(24, SheetRules.Por(new ClientResources(), c, null, null, _ => "").Movement);
         c.Effects.Add([0x27, 0, 0, 0, 0, 0, 0, 0, 0]);
-        Assert.Equal("12", At(CombatSheet.Build(new ClientResources(), c, null, null, _ => ""), 34, 18).Text);
+        Assert.Equal(12, SheetRules.Por(new ClientResources(), c, null, null, _ => "").Movement);
     }
 
     [Fact]
@@ -168,9 +159,8 @@ public class CombatSheetTests
         var c = Fighter();
         c[0x9E] = 2;
         c[0x2E] = 2;
-        var l = CombatSheet.Build(ClientResources.Load(new GoldBox.Data.Por.PorGameDirectory(d)), c, null, null, _ => "");
-        Assert.Equal("COPPER", At(l, 1, 3).Text);
-        Assert.Equal("ELF", At(l, 8, 3).Text);
+        var s = SheetRules.Por(ClientResources.Load(new GoldBox.Data.Por.PorGameDirectory(d)), c, null, null, _ => "");
+        Assert.Equal(("COPPER", "ELF"), (s.Gender, s.Race));
     }
 
     [Fact]

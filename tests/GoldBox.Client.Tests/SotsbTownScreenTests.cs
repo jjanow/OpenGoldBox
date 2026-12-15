@@ -91,12 +91,12 @@ public class SotsbTownScreenTests
             },
             Care = new CampCareOptions { Level = () => level, SetLevel = l => level = l },
         };
-        Assert.False(VenueScreens.Camp(camp, CampScreens.SotsbCampLine));
+        Assert.False(VenueScreens.Camp(camp));
         Assert.Equal(0, s.Left);
         Assert.Equal(DifficultyLevel.Adept, level);
         Assert.Equal(1, counted);
         Assert.Equal(['B'], saved);
-        Assert.Equal(["the camp's Fix"], refused);
+        Assert.Empty(refused);                                   // FIX is the shell's: no refusal (no Random here: nothing)
         // The camp menu tpov_00e1:30df and Level tpov_00e1:1db0 pass extended keys to SotSB's pick tpov_0100:39ae.
         var menus = s.Asked.OfType<ChoiceRequest>().ToList();
         Assert.True(menus[0].SotsbMemberKeys && menus[0].ExtendedKeysPickFirst);
@@ -108,20 +108,18 @@ public class SotsbTownScreenTests
     }
 
     /// <summary>
-    /// SotSB Amiga v1.0's camp Load (<c>h0:2516</c>, the line "Save View Magic Rest Alt Fix Load Exit"): with a member and
-    /// no save written in this camp "Game not saved.  Load anyway?"; N: the camp goes on; Y: the camp ends with the load
-    /// taken (the host's removal, load and start-up menu). After a save in the camp (<c>h0:27e30</c> sets the flag) no
-    /// question. DOS's line has no Load.
+    /// The shell's camp LOAD with SotSB Amiga v1.0's rule (<c>h0:2516</c>): with no save written in this camp the shell asks
+    /// "GAME NOT SAVED. LOAD ANYWAY?"; N: the camp goes on; Y: the camp ends with the load taken (the host's removal, load
+    /// and start-up menu). After a save in the camp no question.
     /// </summary>
     [Fact]
     public void The_amiga_camp_load_asks_when_unsaved_and_ends_the_camp()
     {
-        Assert.DoesNotContain("Load", CampScreens.SotsbCampLine);
         foreach (var (answers, taken, questions) in new (object?[], bool, int)[]
                  {
-                     ([6, 1, 7], false, 1),   // Load, load anyway? N, Exit
-                     ([6, 0], true, 1),       // Load, Y: the camp ends
-                     ([0, 0, 1, 6], true, 0), // Save, slot A, quit? N; Load: no question
+                     ([1, 1, 7], false, 1),   // LOAD, load anyway? N, EXIT
+                     ([1, 0], true, 1),       // LOAD, Y: the camp ends
+                     ([0, 0, 1, 1], true, 0), // SAVE, slot A, quit? N; LOAD: no question
                  })
         {
             var m = new EclMemory(profile: EclProfiles.Sotsb13);
@@ -139,9 +137,9 @@ public class SotsbTownScreenTests
                 Sotsb = true,
                 SaveCount = () => { },
                 Save = _ => null,
-                SotsbLoadQuestion = () => "Game not saved.  Load anyway? ",
+                Load = c => c.SotsbLoadTaken = true, // SotSB Amiga's LOAD rule (ClientPlayer)
             };
-            Assert.False(VenueScreens.Camp(camp, CampScreens.SotsbAmigaCampLine));
+            Assert.False(VenueScreens.Camp(camp));
             Assert.Equal(0, s.Left);
             Assert.Equal(taken, camp.SotsbLoadTaken);
             Assert.Equal(2, t.Party.Members.Count); // the camp removes nobody: the host does
@@ -179,7 +177,7 @@ public class SotsbTownScreenTests
             SotsbRandom = _ => 0,
         };
         long before = GoldBox.Core.Explore.GameClock.TotalMinutes(m);
-        Assert.False(VenueScreens.Camp(camp, CampScreens.SotsbCampLine));
+        Assert.False(VenueScreens.Camp(camp));
         Assert.Empty(refused);
         Assert.Equal(0, s.Left);
         // the rest: base 240 + 2 slots × 15; capacity 27 above the 20 missing HP: ÷ (27 div 20 = 1); the second rest
@@ -202,7 +200,7 @@ public class SotsbTownScreenTests
         var sword = new byte[EclCharacter.ItemRecordSize]; // a 63-byte stock record
         sword[0x3A] = 20;
         t.Treasure.Add(sword);
-        VenueScreens.Buy(t);
+        GoldBox.Core.Shell.ShellShop.Buy(t.Dialog, VenueScreens.ShopVenueOf(t));
         var item = Assert.Single(c.Items);
         Assert.Equal(SotsbItems.RecordSize, item.Length);
         Assert.Equal(30 / 5, c.Word(CreatureField.Money + 8)); // 50 − 20 gold left
@@ -217,7 +215,7 @@ public class SotsbTownScreenTests
         c[CreatureField.HpMax] = 20;
         c[CreatureField.Hp] = 5;
         var t = Trade(s, m, c);
-        VenueScreens.HealList(t);
+        GoldBox.Core.Shell.ShellTemple.Heal(t.Dialog, VenueScreens.TempleVenueOf(t));
         Assert.Equal(6, c[CreatureField.Hp]); // 1d8 with every draw 0
         Assert.Equal(new uint[7], t.Pool);
         Assert.Equal(0, s.Left);
@@ -227,7 +225,7 @@ public class SotsbTownScreenTests
     public void The_vault_menu_offers_take_only_with_something_to_take()
     {
         var m = new EclMemory(profile: EclProfiles.Sotsb13);
-        var s = new Script(-1, 2); // Escape does nothing; then Exit (View, Pool, Exit)
+        var s = new Script(-1); // Escape: the shell's line answers EXIT (View, Pool, Exit)
         var t = Trade(s, m, Member("ANNA"));
         VenueScreens.SotsbVault(t);
         var menus = s.Asked.OfType<ChoiceRequest>().ToList();
@@ -255,49 +253,27 @@ public class SotsbTownScreenTests
         Assert.Equal(0, s.Left);
     }
 
-    /// <summary>The shop's and the temple's Take (tpov_013c:0da4 → tpov_016b:13ee): the coin list has the words "Select
-    /// Exit", Return takes the lit word, the list opens on the shared cell DS:8A61 (the lit words on the screen:
-    /// <c>SotsbCommandLineTests.The_take_lists_light_the_shared_cell</c>) and after a pick on Select.</summary>
+    /// <summary>The shop's Take (tpov_013c:0da4 → tpov_016b:13ee): the coin list has the words "Select Exit", Return
+    /// takes the lit word, the list opens on the shared cell DS:8A61 (the lit words on the screen:
+    /// <c>SotsbCommandLineTests.The_take_lists_light_the_shared_cell</c>) and after a pick on Select. (The temple's line
+    /// is HEAL VIEW REPAIR EXIT since backlog step 18b merge step 8: no Take there.)</summary>
     [Fact]
-    public void The_shop_and_temple_take_lists_coins_with_select_lit()
-    {
-        foreach (var venue in new Action<TradeContext>[] { VenueScreens.Shop, VenueScreens.Temple })
-        {
-            var m = new EclMemory(profile: EclProfiles.Sotsb13);
-            // Pool (no money yet: word 2), Take (word 2 with money), Select gold, Exit the list, Exit, No (leave)
-            var s = new Script(2, 2, new ListAnswer(0, 0), new ListAnswer(1, 0), 6, 1);
-            var c = Member("ANNA");
-            c.SetWord(CreatureField.Money + 6, 4); // 4 gold
-            var t = Trade(s, m, c);
-            venue(t);
-            var lists = s.Asked.OfType<ListRequest>().ToList();
-            Assert.Equal(2, lists.Count);
-            Assert.Equal(["SELECT", "EXIT"], lists[0].Actions);
-            Assert.False(lists[0].EnterPicks);
-            Assert.True(lists[0].ActionFromCell);         // the shared cell (the screen: SotsbCommandLineTests)
-            Assert.Equal(0, lists[1].SelectedAction);     // after a pick: Select
-            Assert.Equal(0, s.Left);
-        }
-    }
-
-    /// <summary>tpov_0072:0dee (G9 s161): the coin list opens on the shared cell, with money only as the loot's / vault's
-    /// menu left it (Take, word 2: Exit lit), from the "Take:" menu as its Money (word 1) left it (Select).</summary>
-    [Fact]
-    public void The_loot_and_vault_take_light_the_word_their_menu_left()
+    public void The_shop_take_lists_coins_with_select_lit()
     {
         var m = new EclMemory(profile: EclProfiles.Sotsb13);
-        var s = new Script(1, new ListAnswer(1, 0)); // Take; Exit the list; then no answer left
-        var t = Trade(s, m, Member("ANNA"));
-        t.Pool[3] = 4;
-        try { VenueScreens.LootMenu(t); } catch (InvalidOperationException) { }
-        Assert.True(s.Asked.OfType<ListRequest>().Single().ActionFromCell);
-
-        s = new Script(1, 0, new ListAnswer(1, 0), 2, 3); // Take; Money; Exit the list; Exit the "Take:" menu; Exit
-        t = Trade(s, m, Member("ANNA"));
-        t.Pool[3] = 4;
-        t.Treasure.Add(new byte[SotsbItems.RecordSize]);
-        VenueScreens.SotsbVault(t);
-        Assert.True(s.Asked.OfType<ListRequest>().Single().ActionFromCell);
+        // Pool (no money yet: word 2), Take (word 2 with money), Select gold, Exit the list, Exit (word 7 with money:
+        // BUY VIEW TAKE POOL SHARE APPRAISE AMMO EXIT), No (leave)
+        var s = new Script(2, 2, new ListAnswer(0, 0), new ListAnswer(1, 0), 7, 1);
+        var c = Member("ANNA");
+        c.SetWord(CreatureField.Money + 6, 4); // 4 gold
+        var t = Trade(s, m, c);
+        VenueScreens.Shop(t);
+        var lists = s.Asked.OfType<ListRequest>().ToList();
+        Assert.Equal(2, lists.Count);
+        Assert.Equal(["SELECT", "EXIT"], lists[0].Actions);
+        Assert.False(lists[0].EnterPicks);
+        Assert.True(lists[0].ActionFromCell);         // the shared cell (the screen: SotsbCommandLineTests)
+        Assert.Equal(0, lists[1].SelectedAction);     // after a pick: Select
         Assert.Equal(0, s.Left);
     }
 
@@ -324,7 +300,8 @@ public class SotsbTownScreenTests
     public void An_item_deposited_in_the_vault_goes_onto_its_list()
     {
         var m = new EclMemory(profile: EclProfiles.Sotsb13);
-        var s = new Script(new ListAnswer(3, 0), new ListAnswer(3, 1), new ListAnswer(6, 0));
+        // the vault's entries by SotSB's rule (tpov_0100:136a in mode 8: no USE there) on the shell's Items page
+        var s = new Script(new ListAnswer(2, 0), new ListAnswer(2, 1), new ListAnswer(5, 0));
         var c = Member("ANNA");
         var readied = new byte[0x43];
         readied[0x2E] = 0x0A;
@@ -336,7 +313,7 @@ public class SotsbTownScreenTests
         var t = Trade(s, m, c);
         CharacterView.Items(t, Venue.Vault);
         var pages = s.Asked.OfType<ListRequest>().ToList();
-        Assert.Equal(["READY", "USE", "TRADE", "DEPOSIT", "HALVE", "JOIN", "EXIT"], pages[0].Actions);
+        Assert.Equal(["READY", "TRADE", "DEPOSIT", "HALVE", "JOIN", "EXIT"], pages[0].Actions);
         Assert.Equal([readied], c.Items);
         Assert.Single(t.Treasure);
         Assert.Equal(kept, t.Treasure[0]);
@@ -356,7 +333,7 @@ public class SotsbTownScreenTests
         var ask = s.Ask;
         t = new TradeContext
         {
-            Dialog = new Dialog(r => { seen.Add(t.Party.CurrentIndex); return ask(r); }, new TextWindow()),
+            Dialog = new Dialog(r => { seen.Add(t.Party.CurrentIndex); return ask(r); }, new TextWindow()) { SotsbMemberKeys = () => true },
             Text = t.Text, Party = t.Party, Pool = t.Pool, Treasure = t.Treasure, Random = t.Random, Sotsb = true, Effects = t.Effects,
         };
         VenueScreens.SotsbVault(t);
@@ -364,32 +341,29 @@ public class SotsbTownScreenTests
         Assert.Equal(ChoiceRequest.PreviousMember, menu.UpAnswer);
         Assert.Equal(ChoiceRequest.NextMember, menu.DownAnswer);
         Assert.True(menu.SotsbMemberKeys);
-        Assert.False(menu.ExtendedKeysPickFirst);
         Assert.Null(menu.MemberLetters);
         Assert.Equal([0, 2, 0, 1], seen.Where((_, i) => s.Asked[i] is ChoiceRequest));
         Assert.Equal(0, s.Left);
     }
 
-    /// <summary>The temple (tpov_006c:0d4b / :0d85) and the shop (tpov_0079:096d / :0aa1): H / P's codes (Up / Down,
-    /// keypad 8 / 2) pick the member, G / O's do nothing; the other codes keep the s53 rule.</summary>
+    /// <summary>The temple (tpov_006c:0d4b / :0d85) and the shop (tpov_0079:096d / :0aa1): Up / Down pick the member
+    /// (SotSB's member keys on the shell's line); the program's other key codes are gone with its key maps (merge step 8).</summary>
     [Fact]
     public void The_shop_and_temple_take_up_and_down_as_the_member_keys()
     {
-        foreach (var venue in new Action<TradeContext>[] { VenueScreens.Shop, VenueScreens.Temple })
+        foreach (var (venue, exit) in new (Action<TradeContext>, int)[] { (VenueScreens.Shop, 5), (VenueScreens.Temple, 3) })
         {
             var m = new EclMemory(profile: EclProfiles.Sotsb13);
-            var s = new Script(ChoiceRequest.NextMember, 4); // the next member, then Exit (no money in the pool)
+            var s = new Script(ChoiceRequest.NextMember, exit); // the next member, then Exit (no money in the pool)
             var t = Trade(s, m, Member("ANNA"), Member("BORIS"));
             venue(t);
             var menu = s.Asked.OfType<ChoiceRequest>().First();
-            Assert.Equal(ChoiceRequest.PreviousMember, menu.ExtendedKeys!(0x48));
-            Assert.Equal(ChoiceRequest.NextMember, menu.ExtendedKeys!(0x50));
-            Assert.Null(menu.ExtendedKeys!(0x47));
-            Assert.Null(menu.ExtendedKeys!(0x4F));
-            Assert.Equal(1, menu.ExtendedKeys!(0x56)); // Shift-F3: View, as PoR
+            Assert.True(menu.SotsbMemberKeys);
+            Assert.Equal(ChoiceRequest.PreviousMember, menu.UpAnswer);
             Assert.Equal(ChoiceRequest.NextMember, menu.DownAnswer);
             Assert.Null(menu.MemberLetters);
             Assert.Equal(1, t.Party.CurrentIndex);
+            Assert.Equal(0, s.Left);
         }
     }
 

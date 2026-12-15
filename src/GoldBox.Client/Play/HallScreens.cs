@@ -1,12 +1,13 @@
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Play;
 
 /// <summary>An entry of the hall's menu: its text and hotkey (the first letter).</summary>
-public sealed record HallEntry(string Text, char Key);
+public sealed record HallMenuRow(string Text, char Key);
 
 /// <summary>
 /// The training hall's menu (GAME.OVR 0x19AE0): the shown entries as a vertical list (rows 12 on, column 2, the hotkey
@@ -15,7 +16,7 @@ public sealed record HallEntry(string Text, char Key);
 /// <see cref="TradeContext.MemberPick"/> − index). The program has no highlight here (keys only); the Client's
 /// highlight is for the pad and the mouse.
 /// </summary>
-public sealed record HallMenuRequest(IReadOnlyList<HallEntry> Entries, string Prompt) : PlayerRequest
+public sealed record HallMenuRequest(IReadOnlyList<HallMenuRow> Entries, string Prompt) : PlayerRequest
 {
     /// <summary>
     /// Opened while VM $4AFF was not 0 (the first hall menu after a Save or a Load) with a picture in the frame table:
@@ -114,9 +115,11 @@ public sealed class HallText(PorProgramData? program)
 public static class HallScreens
 {
     /// <summary>
-    /// The menu loop: DS:5376 (disk) := 3, the cheat flag DS:470C := 0, DS:49F3 := 0; then until Begin: the entries
-    /// shown by <see cref="TrainingHall.MenuFlags"/>; Home / End (and a click on a name) pick the member. A key whose
-    /// entry is hidden does nothing. Begin returns (DS:49F3 := 4 in the program); Exit asks the quit question.
+    /// PoR's training hall (PROGRAM 0, GAME.OVR 0x19AE0) in a running game, as the shell's hall (<see cref="ShellHall"/>,
+    /// backlog step 18b merge step 11) with PoR's rules: DS:5376 (disk) := 3, the cheat flag DS:470C := 0; the entries
+    /// offered by <see cref="TrainingHall.MenuFlags"/>; Home / End (and a click on a name) pick the member; DS:557D cleared
+    /// by every answer but SAVE and EXIT; J the program's word. Begin returns; Exit asks the quit question; a Load that
+    /// goes on in the loaded script ends the hall (<see cref="HallState.LeaveAfterLoad"/>).
     /// </summary>
     public static void Run(HallContext h)
     {
@@ -128,96 +131,133 @@ public static class HallScreens
         // DS:557D: a save written since the last key other than E and S. The camp's leaving (0x3B4D) and start-up clear it,
         // so it is 0 when the hall's PROGRAM 0 starts.
         bool saved = false;
-        while (true)
+        bool[] flags = [];
+        HallEntry? last = null;
+        Action Hook(HallEntry e, TrainingHall.Entry entry) => () =>
         {
-            if (redraw)
-                hall.PictureOver = HallPicture.None; // 0x19B07–0x19C4B: the window blanked, the list and the entries drawn
-            redraw = true; // every entry, a hidden one too, ends at 0x19E65; only a member pick skips it (0x19E69)
-            var party = camp.Party;
-            bool hasCurrent = party.Current is not null;
-            var flags = TrainingHall.MenuFlags(hasCurrent, h.Memory.Read(TrainingHall.HallMaskCell), cheat, h.Defaults);
-            var entries = new List<HallEntry>();
-            for (int i = 0; i < flags.Length; i++)
-                if (flags[i])
-                {
-                    string text = AmigaView.Case(h.Text.Entry((TrainingHall.Entry)i));   // the Amiga keeps the case
-                    entries.Add(new HallEntry(text, text.Length > 0 ? text[0] : '?'));
-                }
-            hall.Page = null;
-            var answer = camp.Dialog.Ask(new HallMenuRequest(entries, AmigaView.Case(h.Text["Hall.ChooseFunction"].TrimEnd())));
-            if (answer is int member)
+            if (h.Hooks.For(entry) is not { } run)
+            {
+                Message(h.Trainer(), $"{ShellHall.Words[(int)e]}: NOT IN THIS BUILD YET.", 14);
+                return;
+            }
+            // The roster entries move the party size $6E3E with the list (the join 0x1F42C adds one, 0x1CC10 takes one
+            // off). Load brings the save's own $6E3E with its memory.
+            int before = camp.Party.Members.Count;
+            run();
+            if (entry == TrainingHall.Entry.Load && hall.LeaveAfterLoad)
+                return;
+            int delta = camp.Party.Members.Count - before;
+            if (delta != 0 && entry != TrainingHall.Entry.Load)
+                h.Memory.Write(EclPartyRules.PartySizeCell, (ushort)(h.Memory.Read(EclPartyRules.PartySizeCell) + delta));
+            if (h.Hooks.Notice?.Invoke() is { } note)
+                Message(h.Trainer(), note, 14);
+        };
+        var rules = new HallRules
+        {
+            Before = () =>
+            {
+                if (redraw)
+                    hall.PictureOver = HallPicture.None; // 0x19B07–0x19C4B: the window blanked, the list and the entries drawn
+                redraw = true; // every entry, a hidden one too, ends at 0x19E65; only a member pick skips it (0x19E69)
+                hall.Page = null;
+                flags = TrainingHall.MenuFlags(camp.Party.Current is not null, h.Memory.Read(TrainingHall.HallMaskCell), cheat, h.Defaults);
+            },
+            Offered = e => PartyMenuFlow.PorItem(e) is { } i && flags[(int)i],
+            // 0x19CB3: any key but E and S clears DS:557D (Home / End branch off before), a hidden entry's too
+            Picked = e =>
+            {
+                last = e;
+                if (e is not (HallEntry.Save or HallEntry.Exit))
+                    saved = false;
+            },
+            Create = Hook(HallEntry.Create, TrainingHall.Entry.Create),
+            Delete = Hook(HallEntry.Delete, TrainingHall.Entry.Drop),
+            Modify = Hook(HallEntry.Modify, TrainingHall.Entry.Modify),
+            Add = Hook(HallEntry.Add, TrainingHall.Entry.Add),
+            Remove = Hook(HallEntry.Remove, TrainingHall.Entry.Remove),
+            Load = Hook(HallEntry.Load, TrainingHall.Entry.Load),
+            Train = () => Train(h.Trainer(), cheat),
+            View = () =>
+            {
+                // 0x21AED, the camp's View, with DS:49F3 = 0 (no Use on the items menu).
+                if (h.Hooks.View is { } view)
+                    view();
+                else
+                    CharacterView.Run(camp.Trade, Venue.PartyMenu);
+            },
+            Save = () => saved = CampScreens.Save(camp),
+            Begin = () => true,
+            Exit = () =>
+            {
+                if (!camp.Dialog.YesNo(AmigaView.HallQuit(AmigaView.Case(h.Text["Hall.QuitToDos"])), 14)) // 0x19DF7: 14 (Amiga hunk 10 +0xA38: 24); Workbench under Amiga (s48 fix)
+                    return false;
+                // 0x19E0E: with a party, the save (slot menu, Escape asks again) until one is written, unless one was
+                // since the last other key (DS:557D); then the quit 0899:0000.
+                while (!saved && camp.Party.Members.Count > 0 && camp.Save is not null)
+                    saved = CampScreens.Save(camp);
+                camp.Quit?.Invoke();
+                return false; // the quit ends the program; the hall stays up until it does
+            },
+            Ended = () => last == HallEntry.Load && hall.LeaveAfterLoad ? HallEnd.Begun : null,
+            MemberKey = member =>
             {
                 camp.Trade.SelectMember(member);
                 if (hall.PictureOver != HallPicture.None)
                     hall.PictureOver = HallPicture.UnderList; // 0x19CAB: START 0x1307 over the picture (DOSBox-X s43)
                 redraw = false;
-                continue;
-            }
-            if (answer is not char key)
-                continue;
-            // 0x19CB3: any key but E and S clears DS:557D (Home / End branch off before), a hidden entry's too; the menu
-            // routine returns only the hotkeys of its line DS:05F0, so other letters never get here in the program
-            if (!PartyMenuFlow.MenuHotkeys.Contains(char.ToUpperInvariant(key)) && key is not (' ' or '\0'))
-                continue; // Escape (0) and space are returned too
-            if (char.ToUpperInvariant(key) is not ('E' or 'S'))
-                saved = false;
-            if (char.ToUpperInvariant(key) == PasswordKey)
+            },
+            HiddenKey = () =>
             {
+                saved = false; // J is a key other than E and S (0x19CB3)
                 if (Password(h.Trainer()))
                     cheat = true;
-                continue;
-            }
-            var e = EntryOf(key);
-            if (e is not { } entry || !flags[(int)entry])
-                continue;
-            switch (entry)
+            },
+        };
+        ShellHall.Run(new HallList(camp.Dialog), rules);
+    }
+
+    /// <summary>
+    /// The hall's list as the explore screen draws it (<see cref="HallMenuRequest"/>, over the hall's picture): the
+    /// shell's words, their first letters as the hotkeys. Answers: the entry; a member pick
+    /// <see cref="ShellMenuKeys.Member"/>(the request's member answer); J <see cref="ShellMenuKeys.HiddenAnswer"/>;
+    /// Escape, space and a hidden entry's letter null (the menu routine returns only the hotkeys of its line DS:05F0, so
+    /// other letters are asked again).
+    /// </summary>
+    private sealed class HallList(Dialog dialog) : IShellUi
+    {
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys)
+        {
+            var rows = items.Select(w => new HallMenuRow(AmigaView.Case(w), w.Length > 0 ? w[0] : '?')).ToList();
+            while (true)
             {
-                case TrainingHall.Entry.Train:
-                    Train(h.Trainer(), cheat);
-                    break;
-                case TrainingHall.Entry.View:
-                    // 0x21AED, the camp's View, with DS:49F3 = 0 (no Use on the items menu).
-                    if (h.Hooks.View is { } view)
-                        view();
-                    else
-                        CharacterView.Run(camp.Trade, Venue.PartyMenu);
-                    break;
-                case TrainingHall.Entry.Save:
-                    saved = CampScreens.Save(camp);
-                    break;
-                case TrainingHall.Entry.Begin:
-                    return;
-                case TrainingHall.Entry.Exit:
-                    if (camp.Dialog.YesNo(AmigaView.HallQuit(AmigaView.Case(h.Text["Hall.QuitToDos"])), 14)) // 0x19DF7: 14 (Amiga hunk 10 +0xA38: 24); Workbench under Amiga (s48 fix)
-                    {
-                        // 0x19E0E: with a party, the save (slot menu, Escape asks again) until one is written, unless
-                        // one was since the last other key (DS:557D); then the quit 0899:0000.
-                        while (!saved && party.Members.Count > 0 && camp.Save is not null)
-                            saved = CampScreens.Save(camp);
-                        camp.Quit?.Invoke();
-                    }
-                    break;
-                default:
-                    if (h.Hooks.For(entry) is { } run)
-                    {
-                        // The roster entries move the party size $6E3E with the list (the join 0x1F42C adds one,
-                        // 0x1CC10 takes one off). Load brings the save's own $6E3E with its memory.
-                        int before = party.Members.Count;
-                        run();
-                        if (entry == TrainingHall.Entry.Load && hall.LeaveAfterLoad)
-                            return;
-                        int delta = camp.Party.Members.Count - before;
-                        if (delta != 0 && entry != TrainingHall.Entry.Load)
-                            h.Memory.Write(EclPartyRules.PartySizeCell,
-                                (ushort)(h.Memory.Read(EclPartyRules.PartySizeCell) + delta));
-                        if (h.Hooks.Notice?.Invoke() is { } note)
-                            Message(h.Trainer(), note, 14);
-                    }
-                    else
-                        Message(h.Trainer(), $"{h.Text.Entry(entry).ToUpperInvariant()}: NOT IN THIS BUILD YET.", 14);
-                    break;
+                var a = dialog.Ask(new HallMenuRequest(rows, prompt ?? ShellHall.Prompt));
+                if (a is int member)
+                    return ShellMenuKeys.Member(member);
+                if (a is not char key)
+                    continue;
+                key = char.ToUpperInvariant(key);
+                if (key == PasswordKey)
+                    return ShellMenuKeys.HiddenAnswer;
+                for (int i = 0; i < rows.Count; i++)
+                    if (char.ToUpperInvariant(rows[i].Key) == key)
+                        return i;
+                if (PartyMenuFlow.MenuHotkeys.Contains(key) || key is ' ' or '\0')
+                    return null;
             }
         }
+
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => VerticalMenu(prompt, items, new ShellMenuKeys());
+        public void Print(string text, bool clearFirst) => throw new NotSupportedException("the hall's list only");
+        public void WaitKey() => throw new NotSupportedException("the hall's list only");
+        public void Pause(int milliseconds) => throw new NotSupportedException("the hall's list only");
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => throw new NotSupportedException("the hall's list only");
+        public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) =>
+            throw new NotSupportedException("the hall's list only");
+        public int? ChooseMember(string prompt) => throw new NotSupportedException("the hall's list only");
+        public long? Amount(string prompt, long max) => throw new NotSupportedException("the hall's list only");
+        public bool YesNo(string prompt) => throw new NotSupportedException("the hall's list only");
+        public string InputText(string prompt, int maxLength) => throw new NotSupportedException("the hall's list only");
+        public void TextPage(IReadOnlyList<string> lines) => throw new NotSupportedException("the hall's list only");
     }
 
     /// <summary>The hidden key (0x19E2C): not an entry, never shown.</summary>

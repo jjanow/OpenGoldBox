@@ -21,12 +21,12 @@ public class AmigaCoinNameTests
         try
         {
             AmigaView.On = true;
-            Assert.Equal("electrum", CombatSheet.AmountCoinName(r, 2));
-            Assert.Equal("silver", CombatSheet.AmountCoinName(r, 1));
-            Assert.Equal("Platinum", CombatSheet.AmountCoinName(r, 4));
-            Assert.Equal("Electrum", CombatSheet.CoinName(r, 2));          // the sheet's (DS:0FFA) name, capitalised
+            Assert.Equal("electrum", SheetRules.AmountCoinName(r, 2));
+            Assert.Equal("silver", SheetRules.AmountCoinName(r, 1));
+            Assert.Equal("Platinum", SheetRules.AmountCoinName(r, 4));
+            Assert.Equal("Electrum", SheetRules.CoinName(r, 2));          // the sheet's (DS:0FFA) name, capitalised
             AmigaView.On = false;
-            Assert.Equal(CombatSheet.CoinName(r, 2), CombatSheet.AmountCoinName(r, 2));
+            Assert.Equal(SheetRules.CoinName(r, 2), SheetRules.AmountCoinName(r, 2));
         }
         finally
         {

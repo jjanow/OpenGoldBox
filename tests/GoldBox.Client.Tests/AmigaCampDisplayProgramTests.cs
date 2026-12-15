@@ -86,11 +86,9 @@ public class AmigaCampDisplayProgramTests
                 var window = log.Single(x => x.TryGetProperty("call", out var k) && k.GetString() == "window");
                 Assert.NotNull(shown);
                 string where = $"case {n}";
-                if (window.GetProperty("title").GetString() != shown!.Spell!.Title)
-                    fails.Add($"{where}: title '{window.GetProperty("title").GetString()}', Client '{shown.Spell.Title}'");
-                // The Amiga list routine's own label pen 26 (hunk 13 +0x309C) is DOS colour 13's.
-                if (shown.Spell.LabelColour != 13)
-                    fails.Add($"{where}: label colour {shown.Spell.LabelColour}");
+                // the shell's DISPLAY (merge step 9): its title line is the program's title; the window's look is the shell's
+                if (window.GetProperty("title").GetString() != shown!.Lines.FirstOrDefault()?.Text)
+                    fails.Add($"{where}: title '{window.GetProperty("title").GetString()}', Client '{shown.Lines.FirstOrDefault()?.Text}'");
                 if (call.GetProperty("position").GetInt32() != shown.Selected)
                     fails.Add($"{where}: position {call.GetProperty("position").GetInt32()}, Client {shown.Selected}");
                 if (nodes.Count != shown.Rows.Count)

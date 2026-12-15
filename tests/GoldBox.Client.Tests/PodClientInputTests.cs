@@ -192,7 +192,7 @@ public class PodClientInputTests
     }
 
     [Fact]
-    public void A_click_on_a_list_row_buys_that_row()
+    public void A_click_on_a_list_row_lights_it_and_return_buys_it()
     {
         using var r = Shop();
         if (r is null)
@@ -201,9 +201,10 @@ public class PodClientInputTests
         var list = (ChoiceRequest)r.Runner.Pending!;
         string third = list.Items[2].Trim(); // "20 Bolts ... 20": the Buy list's window starts at row 1 (DS:2AC0, 1, 1, 0x26, 0x12)
         third = third[..third.IndexOf("  ", StringComparison.Ordinal)];
-        r.Click(30, 3 * 8 + 4); // row 3: the third entry (the lit one is the first)
-        r.Until(() => r.Runner.Pending is KeyRequest, "the purchase line");
-        Assert.Contains(r.Player.Lines, l => l.Contains(third, StringComparison.OrdinalIgnoreCase));
+        r.Click(30, 3 * 8 + 4); // row 3: the third entry lit (the shell's list has its word: the row is only lit)
+        r.Step(GameAction.Confirm); // Return: the lit word Buy on the lit row
+        // the shell's purchase line (shown for its pause, then the list again)
+        r.Until(() => r.Player.Lines.Any(l => l.Contains(third, StringComparison.OrdinalIgnoreCase)), "the purchase line");
     }
 
     [Fact]
@@ -213,8 +214,8 @@ public class PodClientInputTests
         if (r is null)
             return;
         ToBuyList(r);
-        // the menu row "items : Buy Exit" (tpov_0108:1d45's words after its prompt): a click on Exit
-        int col = "items : Buy ".Length;
+        // the menu row "BUY: Buy Exit" (the shell's list page: its prompt, then the words): a click on Exit
+        int col = "BUY: Buy ".Length;
         r.Click(8 * col + 4, 24 * 8 + 4);
         r.Until(() => r.Runner.Pending is not ChoiceRequest { Vertical: true }, "the shop menu again");
         Assert.True(r.Runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false });
@@ -320,11 +321,11 @@ public class PodClientInputTests
         if (r is null)
             return;
         r.Step(GameAction.View);
-        r.Until(() => r.Player.PageDraws.Count > 0 && r.Runner.Pending is ChoiceRequest { Vertical: false }, "the View page");
+        r.Until(() => r.Player.PageDraws.Count > 0 && r.Runner.Pending is PodKeyMenuRequest, "the View page");
         r.Step(GameAction.MenuRight); // Right lights the next word: no answer
         r.Step(GameAction.MenuDown); // Down on a one-row line: an extended key the View loop ignores, not Exit
         r.Step();
-        Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        Assert.IsType<PodKeyMenuRequest>(r.Runner.Pending);
         Assert.NotEmpty(r.Player.PageDraws);
         r.Step(GameAction.Cancel); // tpov_00aa:0c9d with DS:AAE6 set: Escape is Exit
         r.Until(() => !r.Runner.Busy && r.Game.Loop.ReadsKeys, "the area loop again");
@@ -397,28 +398,24 @@ public class PodClientInputTests
         Assert.Equal(1, picked); // a = 0: Escape answers the lit member
     }
 
-    /// <summary>s186 lane C: the amount question tpov_00b5:019b on the Client: its prompt on row 24 in the caller's colour,
-    /// Return answers the digits (none: 0), Escape 0.</summary>
+    /// <summary>s186 lane C, the Client's numeric input since backlog step 18b merge step 8: PoD's amount question
+    /// (tpov_00b5:019b) asks for digits up to the maximum; Return answers the digits (none: 0), Escape 0. Its row-24 colour
+    /// (PodAmountInput's) is presentation and went with that screen.</summary>
     [Fact]
-    public void The_amount_question_shows_its_prompt_on_row_24_and_answers_return_and_escape()
+    public void The_amount_question_is_the_numeric_input_and_answers_return_and_escape()
     {
         using var r = Shop();
         if (r is null)
             return;
         long got = -1;
         r.Runner.Start(() => got = r.Player.InputAmount("Take: ", 250, 10));
-        r.Until(() => r.Runner.Pending is PodAmountRequest, "the amount question");
-        var f = r.Step();
-        bool green = false;
-        for (int y = 24 * 8; y < 25 * 8; y++)
-            for (int x = 0; x < 6 * 8; x++)
-                green |= f[x, y] == 10;
-        Assert.True(green, "the prompt in colour 10 on row 24");
+        r.Until(() => r.Runner.Pending is TextRequest { Numeric: true, Maximum: 250 }, "the amount question");
+        r.Step();
         r.Step(GameAction.Confirm);
         r.Until(() => !r.Runner.Busy, "Return");
         Assert.Equal(0, got);
         r.Runner.Start(() => got = r.Player.InputAmount("Take: ", 250, 10));
-        r.Until(() => r.Runner.Pending is PodAmountRequest, "the amount question again");
+        r.Until(() => r.Runner.Pending is TextRequest { Numeric: true }, "the amount question again");
         r.Step(GameAction.Cancel);
         r.Until(() => !r.Runner.Busy, "Escape");
         Assert.Equal(0, got);

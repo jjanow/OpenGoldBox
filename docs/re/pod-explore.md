@@ -161,7 +161,8 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
   (`AddEffectWithMessage`; the text PoD's own, `PodText.CatalogueKey` = the `PodFx.*` catalogue keys, s187), `tpov_00ec:18ef` = the list removal
   (as ROB's), the stat / class recalculations = lane R's `PodRecalc` (`PodGame.UseRecalc`); the rest
   (`EffectHandlers.PodSeams`: heal, item add, unready, DS:AB3E's pick, the level drain's) stay in `Diagnostics`.
-- **Camp.** `PodCampMenu` with Save (the Client's slot), View (the View hook), Magic (lane G2's `PodCampSpells`, its list
+- **Camp.** (Since s198 the shell's `ShellCamp` between `PodCampMenu.Enter` / `Leave`, and Alter's Drop runs PoD's
+  `PodDrop` through `PodHostScreens.Drop`; `pod-camp.md` section 7.) Until then `PodCampMenu` with Save (the Client's slot), View (the View hook), Magic (lane G2's `PodCampSpells`, its list
   window as a vertical menu, Cast refused until lane E2's camp cast), Rest (rest for preparation with PoD's rest-time
   menu and `PodRestTimeLine`), Alter (Order = `PodCampOrder`, Speed, Difficulty; Drop and word 3 refused), Fix
   (`PodCampFix`). The rest's heal is `PodRecalc.Heal(record, 1, …)` `[?]` the flag's order. Words not in the catalogue

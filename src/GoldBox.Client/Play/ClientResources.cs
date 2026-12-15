@@ -27,7 +27,6 @@ public sealed class ClientResources
     /// <summary>The ITEMS table (the stat recalculation START 0x1758 reads the readied items' base bytes), or null.</summary>
     public BaseItemTable? ItemTypes { get; init; }
     public IReadOnlyList<string>? TempleNames { get; init; }
-    public string? CampMenu { get; init; }
     public string? PagePrompt { get; init; }
 
     /// <summary>The camp's Magic and Alter menu lines and the party order lines (Select / Place), original case.</summary>
@@ -163,7 +162,6 @@ public sealed class ClientResources
                 && Enumerable.Range(0, keyed.ContainsKey(CotabTextCatalog.TempleKey + 10) ? 11 : 10)
                     .Select(k => keyed.TryGetValue(CotabTextCatalog.TempleKey + k, out var w) ? w : null).ToList()
                     is var tn && tn.All(n => n is { Length: > 0 }) ? tn.Select(n => n!).ToList() : null),
-            CampMenu = camp,
             MagicMenu = Ds(MagicMenuDs),
             AlterMenu = Ds(AlterMenuDs),
             OrderMenus = v13 && Ds(OrderMenuDs) is { } o1 && Ds(OrderMenuDs + 41) is { } o2 ? [o1, o2] : null,

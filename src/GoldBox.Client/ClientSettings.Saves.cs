@@ -24,9 +24,6 @@ public sealed partial class ClientSettings
     /// </summary>
     public int Autosaves { get; set; }
 
-    /// <summary>QoL, off = original: Save from the area's command line outside a fight (PoR saves only in camp and the hall).</summary>
-    public bool SaveAnywhere { get; set; }
-
     /// <summary>The save list page is in use: asked for, or needed by another SAVES option (slots K–Z, backups, autosaves).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool SavePageOn => SaveList || MoreSaveSlots || SaveBackups || Autosaves > 0;

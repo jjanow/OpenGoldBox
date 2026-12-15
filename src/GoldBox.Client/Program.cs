@@ -479,15 +479,15 @@ else
                 hf.Run();
             };
             if (menuContent is not null)
-                player.ViewPage = (c, entries) =>
+                player.ViewPage = (c, words) =>
                 {
                     if (game is { } g)
                         hf.GameMemory = g.Memory;
-                    return hf.ViewPage(c, entries);
+                    return hf.ViewPage(c, words);
                 };
             if (menuContent is not null)
             {
-                player.ItemsPage = (c, entries, row, name) => hf.ItemsPage(c, entries, row, name);
+                player.ItemsPage = (c, words, row, name) => hf.ItemsPage(c, words, row, name);
                 player.ItemsFrame = hf.ItemsFrameDrawn;
                 player.ItemsTalk = w => hf.TextOverPage = w;
                 player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
@@ -550,17 +550,17 @@ else
             // The camp's, loot's, shop's, temple's and vault's View call the same tpov_0100:0041 as the start menu's: its
             // page on the explore screen's PartyPages overlay (s156 Y2).
             if (menuContent is not null)
-                player.ViewPage = (c, entries) =>
+                player.ViewPage = (c, words) =>
                 {
                     if (game is { } g)
                         sotsbHall.GameMemory = g.Memory;
-                    return sotsbHall.ViewPage(c, entries);
+                    return sotsbHall.ViewPage(c, words);
                 };
             // Its Items page tpov_0100:136a (Curse's page, ItemsPages) on the same overlay; without it View's Items fell
             // back to the Client's own list (s158 B: DOSBox-X draws the framed page).
             if (menuContent is not null)
             {
-                player.ItemsPage = (c, entries, row, name) => sotsbHall.ItemsPage(c, entries, row, name);
+                player.ItemsPage = (c, words, row, name) => sotsbHall.ItemsPage(c, words, row, name);
                 player.ItemsFrame = sotsbHall.ItemsFrameDrawn;
                 player.ItemsTalk = w => sotsbHall.TextOverPage = w;
                 player.ItemsTalkFramed = on => sotsbHall.TextOverPageFramed = on;
@@ -582,7 +582,6 @@ else
             };
             // The Amiga camp's Load (h0:2516): the same menu on the running game, opening with the removal and the load
             // (SotsbMenuHooks.CampLoad), then the start-up menu's passes; its Begin hands the loaded game over.
-            player.SotsbLoadQuestion = sotsbHall.SotsbAmigaLoadQuestion;
             player.SotsbCampLoad = () =>
             {
                 sotsbHooks.CampLoad = true;
@@ -694,16 +693,16 @@ else
             // the explore screen's PartyPages overlay, so only when that exists), with the game's memory for the
             // portrait rule (disk byte and portraits flag).
             if (menuContent is not null)
-                player.ViewPage = (c, entries) =>
+                player.ViewPage = (c, words) =>
                 {
                     if (game is { } g)
                         hf.GameMemory = g.Memory;
-                    return hf.ViewPage(c, entries);
+                    return hf.ViewPage(c, words);
                 };
             if (menuContent is not null)
             {
                 // Its Items page (0x21F32) and Drop's coin list (0x234E1), on the same overlay.
-                player.ItemsPage = (c, entries, row, name) => hf.ItemsPage(c, entries, row, name);
+                player.ItemsPage = (c, words, row, name) => hf.ItemsPage(c, words, row, name);
                 player.ItemsFrame = hf.ItemsFrameDrawn;
                 player.ItemsTalk = w => hf.TextOverPage = w;
                 player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;

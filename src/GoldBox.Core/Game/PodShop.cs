@@ -2,6 +2,18 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
+/// <summary>The shop's texts (data segment Pascal strings of PoD v1.10, read by the host): Buy's lines DS:2297 (a counted
+/// item) / DS:22C0, "not enough" DS:22E9, and the two lines of the question when the pool still holds money DS:2312 /
+/// DS:2363.</summary>
+public sealed record PodShopTexts(string BuysCounted, string Buys, string NotEnough, string LeftMoney, string GoBack)
+{
+    public const int DsBuysCounted = 0x2297, DsBuys = 0x22C0, DsNotEnough = 0x22E9, DsLeftMoney = 0x2312, DsGoBack = 0x2363;
+
+    /// <summary>The texts read through <paramref name="ds"/> (a DS address).</summary>
+    public static PodShopTexts Read(Func<int, string> ds) =>
+        new(ds(DsBuysCounted), ds(DsBuys), ds(DsNotEnough), ds(DsLeftMoney), ds(DsGoBack));
+}
+
 /// <summary>
 /// Pools of Darkness v1.10's shop (unit <c>tpov_0052</c>, opened by ECL 0x3C on a stock set; docs/re/pod-town.md
 /// section 2). PoD keeps three money words on the record (platinum 0x14B, gems 0x14D, jewelry 0x14F; no copper..gold)
@@ -45,6 +57,17 @@ public static class PodShop
 
     /// <summary>A row of Buy's list: Curse's 30-column row (<see cref="CotabVenues.ListRow"/>), PoD <c>tpov_0052:00d2</c>.</summary>
     public static string ListRow(string name, ushort price) => CotabVenues.ListRow(name, price);
+
+    /// <summary>
+    /// Buy's row of a stock item (PoD <c>tpov_0052:00d2</c>): a value word of 0 set to 1 first (a rule: the item then costs
+    /// the class's price of 1), then <see cref="ListRow"/> over the name with the price by the class.
+    /// </summary>
+    public static string BuyRow(byte[] item, string name, int priceClass)
+    {
+        if (item[0x3A] == 0 && item[0x3B] == 0)
+            item[0x3A] = 1;
+        return ListRow(name, Price(item, priceClass));
+    }
 
     public enum BuyResult { Bought, Refused, NotEnoughMoney }
 

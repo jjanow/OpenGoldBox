@@ -68,105 +68,24 @@ public class CampCareTests
         };
     }
 
-    private static CampCareOptions On(bool fix = false, bool sets = false) =>
-        new() { Fix = () => fix, SpellSets = () => sets };
+    private static CampCareOptions On(bool sets = false) => new() { SpellSets = () => sets };
 
     [Fact]
-    public void Pools_fix_on_the_party_of_the_dosbox_run()
+    public void The_camp_line_is_the_shells_with_fix_standard_and_sets_before_exit()
     {
-        // The PoR counterpart of the s80 DOSBox-X run of PoD's FIX (docs/re/cotab-fix.md "Checked in DOSBox-X"): one
-        // cleric with Wisdom 18 and 3 level 1 slots; two Wisdom-3 members who know the cures (capacity only); a fighter
-        // 29 HP down; one member blind, one cursed; the fighter is the current character.
-        static EclCharacter Caster(string name, byte wis, byte l1, byte l3)
+        // The 1992 shell's Encamp line on PoR and Curse alike (backlog step 18b merge steps 5 and 6): FIX standard, no CAMP
+        // FIX option; no LOAD without a save book; SPELL SETS adds no word (the line is full: its STORE / RESTORE are under
+        // the shell's MEMORIZE)
+        foreach (bool cotab in new[] { false, true })
         {
-            var c = Member(name, 90, 90);
-            c[0x12] = wis;
-            c[CampFix.ClericLevel1Slots] = l1;
-            c[CampSpells.SlotBase + 3] = l3;
-            c[CampSpells.Known + CampFix.CureLight] = 1;
-            c[CampSpells.Known + CampFix.CureBlindness] = 1;
-            c[CampSpells.Known + CampFix.RemoveCurse] = 1;
-            return c;
+            var c = Camp(new Script(), new CampCareOptions(), cotab, Member("A"));
+            Assert.True(CampCare.FixOffered(c));
+            Assert.Equal(["SAVE", "VIEW", "MAGIC", "REST", "ALTER", "FIX", "EXIT"], ShellCamp.WordsOf(CampScreens.CampRulesOf(c)));
         }
-        var binky = Member("BINKY", 60, 89);
-        var clarissa = Member("CLARISSA", 120, 120);
-        clarissa.Effects.Add([CampFix.Blind, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
-        var paine = Member("PAINE", 96, 96);
-        paine.Effects.Add([CampFix.Cursed, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
-        var s = new Script(5, null, null, null, 6);
-        var c = Camp(s, On(fix: true), binky, Caster("GUY", 3, 2, 0), clarissa, Caster("DOMINIC", 18, 3, 0),
-            Caster("ABAGAIL", 3, 5, 4), paine);
-        c.Fix!.Pools = () => true;
-        Assert.False(VenueScreens.Camp(c, null));
-        // capacity 9 × (2 + 3 + 5) = 90 > 29 missing: 45 minutes ÷ (90 div 29 = 3) = 15; no second round needed.
-        Assert.Equal("00:15", GameClock.Format(c.Memory));
-        Assert.Equal(84, binky[EffectHandlers.Hp]);                   // 3 × 1d8 (8): PoD (capacity in the pool) filled him
-        Assert.False(clarissa.HasEffect(CampFix.Blind));               // PoD cured the current character instead
-        Assert.False(paine.HasEffect(CampFix.Cursed));                 // PoD's routine took 0x2B: the curse stayed
-        Assert.Equal(0, s.Left);
-    }
-
-    [Fact]
-    public void Camp_fix_row_steps_off_curse_pools()
-    {
-        var s = new ClientSettings();
-        int saves = 0;
-        var t = SettingToggle.Fix(s, () => saves++);
-        Assert.Equal("CAMP FIX: OFF", t.Row);
-        Assert.All(t.Help, h => Assert.True(h.Length <= 37, h));
-        t.Flip();
-        Assert.True(s.CampFix);
-        Assert.False(s.CampFixPools);
-        Assert.Equal("CAMP FIX: CURSE", t.Row);
-        t.Flip();
-        Assert.True(s.CampFix && s.CampFixPools);
-        Assert.Equal("CAMP FIX: POOLS", t.Row);
-        var o = CampCare.Options(s, new GoldBox.Data.Module.QolSaveSections());
-        Assert.True(o.Fix() && o.FixPools());
-        t.Flip();
-        Assert.False(s.CampFix || s.CampFixPools);
-        Assert.Equal(3, saves);
-    }
-
-    [Fact]
-    public void Options_off_leave_the_camp_line_and_prompt_as_they_are()
-    {
-        var c = Camp(new Script(), new CampCareOptions(), Member("A"));
-        var (line, prompt, cols) = CampCare.MenuLine(c, "Save View Magic Rest Alter Exit", "Camp: ");
-        Assert.Equal("Save View Magic Rest Alter Exit", line);
-        Assert.Equal("Camp: ", prompt);
-        Assert.Null(cols);
-    }
-
-    [Fact]
-    public void Curse_has_fix_on_its_camp_line_with_every_option_off()
-    {
-        // DOSBox-X s121 (the shipped save, Encamp): "CAMP:SAVE VIEW MAGIC REST ALTER FIX EXIT", 40 columns, the prompt
-        // (GAME.OVR 0x1B382, no trailing space) at column 0 and SAVE at column 5
-        var c = Camp(new Script(), new CampCareOptions(), true, Member("A"));
-        Assert.True(CampCare.FixOffered(c));
-        var (line, prompt, cols) = CampCare.MenuLine(c, "Save View Magic Rest Alter Exit", "Camp:");
-        Assert.Equal("Save View Magic Rest Alter Fix Exit", line);
-        Assert.Equal("Camp:", prompt);
-        Assert.Equal([-1, 4, 9, 15, 20, 26, 30], cols);
-        Assert.False(CampCare.FixOffered(Camp(new Script(), new CampCareOptions(), Member("A")))); // PoR: the option
-    }
-
-    [Fact]
-    public void Fix_goes_before_exit_and_the_line_starts_right_after_the_prompt_as_in_curse()
-    {
-        var c = Camp(new Script(), On(fix: true), Member("A"));
-        var (line, prompt, cols) = CampCare.MenuLine(c, "Save View Magic Rest Alter Exit", "Camp: ");
-        Assert.Equal("Save View Magic Rest Alter Fix Exit", line);
-        Assert.Equal("Camp:", prompt);
-        // relative to the menu start (prompt + 1): SAVE at column 5, EXIT ending at column 39 (DOSBox-X, Curse)
-        Assert.Equal([-1, 4, 9, 15, 20, 26, 30], cols);
-        Assert.Equal(39, prompt!.Length + 1 + cols![^1] + "EXIT".Length - 1);
-        var (both, p2, _) = CampCare.MenuLine(Camp(new Script(), On(fix: true, sets: true), Member("A")),
-            "Save View Magic Rest Alter Exit", "Camp: ");
-        Assert.Equal("Save View Magic Rest Alter Fix seTs Exit", both);
-        Assert.Null(p2);                                               // 40 columns: no room for the prompt
-        Assert.Equal("SVMRAFTE", CampScreens.ParseMenu(both).Hotkeys);
+        Assert.Equal(["SAVE", "VIEW", "MAGIC", "REST", "ALTER", "FIX", "EXIT"],
+            ShellCamp.WordsOf(CampScreens.CampRulesOf(Camp(new Script(), On(sets: true), Member("A")))));
+        Assert.DoesNotContain(OptionGroups.Build(new ClientSettings(), new OptionHooks()).SelectMany(g => g.Toggles),
+            t => t.Row.StartsWith("CAMP FIX", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -177,35 +96,11 @@ public class CampCareTests
         var hurt = Member("HURT", 1, 30);
         // F (index 5 of SAVE VIEW MAGIC REST ALTER FIX EXIT), then EXIT; no rest-time menu, no key polls between
         var s = new Script(5, 6);
-        var c = Camp(s, On(fix: true), cleric, hurt);
-        Assert.False(VenueScreens.Camp(c, null));
+        var c = Camp(s, On(), cleric, hurt);
+        Assert.False(VenueScreens.Camp(c));
         Assert.Equal(17, hurt[EffectHandlers.Hp]);                    // 2 slots × 1d8 (8) = 16
         Assert.Equal("04:30", GameClock.Format(c.Memory));           // 240 + 2 × 15 minutes
         Assert.Empty(s.Asked.OfType<DelayRequest>());
-        Assert.Equal(0, s.Left);
-    }
-
-    [Fact]
-    public void Pools_fix_from_the_camp_menu_heals_and_cures_the_blind()
-    {
-        var cleric = Member("CLERIC");
-        cleric[CampFix.ClericLevel1Slots] = 2;
-        cleric[CampSpells.SlotBase + 3] = 1;
-        cleric[0x12] = 12;
-        cleric[CampSpells.Known + CampFix.CureLight] = 1;
-        cleric[CampSpells.Known + CampFix.CureBlindness] = 1;
-        var blind = Member("BLIND");
-        blind.Effects.Add([CampFix.Blind, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
-        var hurt = Member("HURT", 1, 30);
-        var s = new Script(5, null, 6);                               // F, the cure message's pause, then EXIT
-        var c = Camp(s, On(fix: true), cleric, blind, hurt);
-        c.Fix!.Pools = () => true;
-        Assert.False(VenueScreens.Camp(c, null));
-        Assert.Equal(17, hurt[EffectHandlers.Hp]);                    // 2 × 1d8 (8): the capacity is not added (fixed)
-        Assert.False(blind.HasEffect(CampFix.Blind));
-        Assert.Equal("00:30", GameClock.Format(c.Memory));           // 2 × 15 minutes, no base hours
-        Assert.Null(c.Fix.Said);                                      // the message hook is taken off again
-        Assert.Single(s.Asked.OfType<DelayRequest>());                // "regains sight" (PoR's text) with its pause
         Assert.Equal(0, s.Left);
     }
 
@@ -238,17 +133,18 @@ public class CampCareTests
     }
 
     [Fact]
-    public void Spell_sets_from_the_camp_menu_store_then_restore()
+    public void Spell_sets_from_magic_memorize_store_then_restore()
     {
         var sean = Member("SEAN");
         sean[0xB2] = 1;
         sean[CampSpells.Known + 3] = 1;
         sean[CampSpells.Memorised] = 3;
-        // T (SETS: index 5 of SAVE VIEW MAGIC REST ALTER SETS EXIT), S(tore) 0, key, R(estore) 1, key, E(xit) 2, EXIT 6
-        var s = new Script(5, 0, null, 1, null, 2, 6);
+        // MAGIC (index 2), MEMORIZE (1), then the sets' line MEMORIZE STORE RESTORE EXIT: STORE 1, key, RESTORE 2, key,
+        // EXIT 3; Magic's EXIT 5, the camp's EXIT 6
+        var s = new Script(2, 1, 1, null, 2, null, 3, 5, 6);
         var care = On(sets: true);
         var c = Camp(s, care, sean);
-        Assert.False(VenueScreens.Camp(c, null));
+        Assert.False(VenueScreens.Camp(c));
         Assert.Equal([3], care.Sets.For("SEAN"));
         Assert.Equal(0, s.Left);
     }

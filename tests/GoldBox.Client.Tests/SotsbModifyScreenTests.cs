@@ -2,6 +2,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 using Microsoft.Xna.Framework.Input;
@@ -53,7 +54,7 @@ public class SotsbModifyScreenTests
             object? Ask(PlayerRequest q)
             {
                 seen.Add((q.GetType().Name, flow!.SotsbNameField, flow.SotsbNameVisited, q is ChoiceRequest { UpAnswer: ChoiceRequest.PreviousMember, DownAnswer: ChoiceRequest.NextMember }));
-                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+                return HallAnswers.Answer(q, answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name));
             }
             var ds = GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(content)!;
             var recalc = GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(content)!;
@@ -73,9 +74,9 @@ public class SotsbModifyScreenTests
                 Quit = () => { },
                 Resources = player.Resources,
             };
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Load
+            answers.Enqueue(HallEntry.Load);
             answers.Enqueue(0); // slot A
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Modify
+            answers.Enqueue(HallEntry.Modify);
             answers.Enqueue(0); // the gate: Select
             for (int i = 0; i < 4; i++)
                 answers.Enqueue(ModifyKey.Down); // Strength .. Constitution
@@ -85,7 +86,7 @@ public class SotsbModifyScreenTests
             answers.Enqueue(new ModifyNameEdit()); // the pad's A: asked with the text box
             answers.Enqueue(""); // kept
             answers.Enqueue(ModifyKey.Exit);
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 8)); // Exit
+            answers.Enqueue(HallEntry.Exit);
             answers.Enqueue(0);
             answers.Enqueue(0);
             flow.Run();
@@ -104,7 +105,7 @@ public class SotsbModifyScreenTests
     }
 
     [SotsbDataFact]
-    public void The_sheet_lights_the_hit_points_and_the_name_fields_and_greens_a_visited_name()
+    public void The_sheet_lights_the_hit_points_and_the_name_fields()
     {
         var content = new SotsbGameDirectory(Dir()!);
         var r = ClientResources.Load(content);
@@ -115,16 +116,16 @@ public class SotsbModifyScreenTests
         rec[0x1B5] = 20;
         rec[0x1A7] = 1;
         var c = new GoldBox.Core.Ecl.EclCharacter(rec, rec.Length);
-        byte ColourOf(int field, bool redrawn, int row, int col)
+        // the engine's page (merge step 9) of SotSB's rule
+        byte ColourOf(int field, int row, int col)
         {
-            var l = SotsbSheet.Build(r, c, 0, [], _ => "", field < 0 ? null : field, redrawn);
+            var l = GoldBox.Core.Shell.ShellSheetPage.Cells(SheetRules.Sotsb(r, c, 0, [], _ => ""), field < 0 ? null : field);
             return l.First(t => t.Row == row && t.Col == col).Colour;
         }
-        Assert.Equal(11, ColourOf(-1, false, 1, 1)); // the name as the page draws it
-        Assert.Equal(13, ColourOf(SotsbSheet.NameField, false, 1, 1));
-        Assert.Equal(10, ColourOf(-1, true, 1, 1)); // once visited
-        Assert.Equal(13, ColourOf(SotsbSheet.HpField, false, 3, 31));
-        Assert.Equal(10, ColourOf(-1, false, 3, 31));
+        Assert.Equal(11, ColourOf(-1, 1, 1)); // the name as the page draws it
+        Assert.Equal(13, ColourOf(GoldBox.Core.Shell.ShellSheetPage.NameField, 1, 1));
+        Assert.Equal(13, ColourOf(GoldBox.Core.Shell.ShellSheetPage.HpField, 18, 4));
+        Assert.Equal(10, ColourOf(-1, 18, 4));
     }
 
     private static ModifyNameKey? KeyOf(params Keys[] keys)
@@ -177,7 +178,7 @@ public class SotsbModifyScreenTests
                 var a = answers.Dequeue();
                 if (a is ModifyNameKey { Ascii: 0x1B } && q is ModifyRequest md)
                     nameAtEscape = md.Character.Name;
-                return a;
+                return HallAnswers.Answer(q, a);
             }
             var flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
             {
@@ -195,9 +196,9 @@ public class SotsbModifyScreenTests
                 SaveGame = (l, party, g) => null,
                 Resources = player.Resources,
             };
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Load (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(HallEntry.Load);
             answers.Enqueue(0); // slot A
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Modify (C D M V A R S B E)
+            answers.Enqueue(HallEntry.Modify);
             answers.Enqueue(0); // Pick Character: Select
             answers.Enqueue(ModifyKey.Up); // the hit points
             answers.Enqueue(ModifyKey.Up); // the name
@@ -209,7 +210,7 @@ public class SotsbModifyScreenTests
             answers.Enqueue(new ModifyNameKey(0x0D, 0)); // the hit points
             answers.Enqueue(ModifyKey.Up);
             answers.Enqueue(new ModifyNameKey(0x1B, 0)); // Escape: the old name back
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Modify again
+            answers.Enqueue(HallEntry.Modify);
             answers.Enqueue(0);
             answers.Enqueue(ModifyKey.Up);
             answers.Enqueue(ModifyKey.Up);
@@ -217,7 +218,7 @@ public class SotsbModifyScreenTests
             answers.Enqueue(new ModifyNameEdit());
             answers.Enqueue("Zed");
             answers.Enqueue(ModifyKey.Keep);
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 8)); // Exit
+            answers.Enqueue(HallEntry.Exit);
             answers.Enqueue(0); // Quit to DOS: yes
             answers.Enqueue(0); // Game NOT saved: quit anyway
             flow.Run();

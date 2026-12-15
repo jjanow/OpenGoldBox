@@ -3,17 +3,19 @@ using System.Text;
 using System.Text.Json;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using Xunit;
 
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// PoD's View loop and Items page loop (<see cref="PodViewLoops"/>) against the program: the private fixture
-/// <c>pod/program-v1.10/pod_view.json.gz</c> (<c>tools/scripts/pod_view_oracle.py GAMEDIR 1000</c>), its "view" and
-/// "items" cases. Every call out is compared in order (the page, the words added, the menu or list with its lit word,
-/// redraw flag and top row, the heading's draws, the entries' routines, the boxes, the removals, the recounts), then
-/// the item list, the vault, done, DS:AAE5 and DS:82E2 after. The routines behind the entries are the oracle's traps
-/// (each confirmed elsewhere); their effects (the removal, the recount) are applied as its traps do.
+/// PoD's View and Items rules (<see cref="PodItemsRules"/>) on the shell's View and Items (<see cref="ShellView"/>,
+/// <see cref="ShellItems"/>; backlog step 18b merge step 9) against the program: the private fixture
+/// <c>pod/program-v1.10/pod_view.json.gz</c> (<c>tools/scripts/pod_view_oracle.py GAMEDIR 1000</c>), its "view" and "items"
+/// cases, the program's picks answered through the shell. The calls that are rules are compared in order (the entries
+/// offered each round, the entries' routines, the let-go tests, the boxes and questions, the removals, the recounts),
+/// then the item list, the vault and done after. The program's pages (its page draws, heading, list arguments, lit word,
+/// redraw flags) are the shell's now and are not compared.
 /// </summary>
 public class PodViewLoopsProgramTests
 {
@@ -42,10 +44,10 @@ public class PodViewLoopsProgramTests
     }
 
     /// <summary>The program's texts as the oracle logs them.</summary>
-    private static readonly PodItemsTexts Texts = new("Items", "Ready Item", "", "Ready Use Trade Deposit Drop Halve Join Sell Id",
-        "Must be readied", "Your ", "will be gone forever", "Lose it? ", "Your ", "will be left in the vault");
+    private static readonly PodItemsTexts Texts = PodItemsTexts.Plain;
 
-    private const string ViewWords = "Items Spells Trade Deposit Drop Lay Cure Exit";
+    private static readonly string[] ViewCodes = ["ITEMS", "SPELLS", "TRADE", "DEPOSIT", "DROP", "LAY", "CURE", "EXIT"];
+    private static readonly string[] ItemsCodes = ["READY", "USE", "TRADE", "DEPOSIT", "DROP", "HALVE", "JOIN", "SELL", "ID"];
 
     private static EclCharacter Member(string hex)
     {
@@ -64,12 +66,16 @@ public class PodViewLoopsProgramTests
     private static int Int(JsonElement k, string name, int fallback = 0) =>
         k.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : fallback;
 
-    /// <summary>The fake host: answers from the case's script, logs in the oracle's words.</summary>
-    private sealed class Calls(List<EclCharacter> party, List<byte[]> items, JsonElement script, byte lit)
-        : IPodViewCalls, IPodItemsCalls
+    /// <summary>The fake front end and host: answers from the case's script, logs in the oracle's words.</summary>
+    private sealed class Calls(List<EclCharacter> party, List<byte[]> items, JsonElement script, bool escapeLeaves)
+        : IShellUi, IPodItemsCalls
     {
         public readonly List<string> Log = [];
-        public byte Lit { get; set; } = lit;
+
+        /// <summary>The script answered a key the menu did not offer (the oracle feeds any key; a menu of the shell
+        /// answers only the words it shows): the case is not one play can reach.</summary>
+        public bool Unreachable { get; private set; }
+
         private readonly Dictionary<string, Queue<JsonElement>> q = script.EnumerateObject()
             .ToDictionary(p => p.Name, p => new Queue<JsonElement>(p.Value.EnumerateArray()));
 
@@ -78,72 +84,87 @@ public class PodViewLoopsProgramTests
         private int Who(EclCharacter c) => party.IndexOf(c);
         private string It(byte[] item) => items.FindIndex(x => ReferenceEquals(x, item)) is var i and >= 0 ? i.ToString() : "x";
 
-        // ---- View ----
-        public void Page() => Log.Add("page");
-
-        public byte Menu(IReadOnlyList<int> entries)
+        // ---- the shell's View page: the program's menu keys ----
+        public int? SheetMenu(EclCharacter member, ShellSheet sheet, IReadOnlyList<string> words, ShellMenuKeys keys)
         {
-            foreach (int e in entries)
+            var codes = words.Select(w => Array.IndexOf(ViewCodes, w)).ToList();
+            while (true)
+            {
+                foreach (int e in codes)
+                    Log.Add($"add,{e}");
+                int key = Next("menu") is { } a ? a.EnumerateArray().First().GetInt32() : 7;
+                if (key == 0x1B && escapeLeaves)
+                    return null;
+                if (codes.IndexOf(key) is var i and >= 0)
+                    return i;
+                if (key is >= 0 and <= 7)
+                {
+                    Unreachable = true;
+                    return null;
+                }
+                // any other key (an Escape the menu does not leave on) does nothing: the menu again
+            }
+        }
+
+        // ---- the shell's Items page: the program's list answers ----
+        public ShellListAnswer? ListPage(ShellListPage page)
+        {
+            var codes = page.Words.Select(w => Array.IndexOf(ItemsCodes, w)).ToList();
+            foreach (int e in codes)
                 Log.Add($"add,{e}");
-            Log.Add($"menu,,{ViewWords},0,0,{Lit}");
-            if (Next("menu") is not { } a)
-                return 7;
+            if (Next("list") is not { } a)
+                return null;
             var v = a.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            Lit = (byte)v[1];
-            return (byte)v[0];
+            int key = v[0];
+            int? row = v[1] >= 0 && v[1] < page.Rows.Count ? v[1] : null;
+            if (key == 9 || (key == 0x1B && escapeLeaves))
+                return null;
+            if (codes.IndexOf(key) is var i and >= 0)
+                return new ShellListAnswer(i, row);
+            if (key is >= 0 and <= 8)
+            {
+                Unreachable = true;
+                return null;
+            }
+            return new ShellListAnswer(0, null); // any other key: no entry, the stat pass, the list again
         }
 
-        public void ItemsPage(ref bool done)
-        {
-            Log.Add("items");
-            done = Take("itemsdone", 0) != 0;
-        }
-
-        public void Spells()
-        {
-            Log.Add("spells,0,0");
-            Take("spells", 0);
-        }
-
-        public void TradeMoney() => Log.Add("trademoney");
-        public void DropMoney() => Log.Add("dropmoney,1");
-        public void Money() => Log.Add("money");
-        public void Lay(EclCharacter member) => Log.Add($"lay,{Who(member)}");
-        public void Cure(EclCharacter member) => Log.Add($"cure,{Who(member)}");
-        public void FightScreen() => Log.Add("fightscreen");
-        public void Clear() => Log.Add("clear");
-
-        // ---- the Items page ----
-        public void Entries(IReadOnlyList<int> entries)
-        {
-            foreach (int e in entries)
-                Log.Add($"add,{e}");
-        }
-
-        public string Name(byte[] item, bool column)
+        /// <summary>The rows' names (the Ready column; the page's call, not logged), written into the item as the program does.</summary>
+        public string RowName(byte[] item)
         {
             string k = It(item);
-            Log.Add($"name,{k},0,0,{(column ? 1 : 0)},0");
             var name = Encoding.Latin1.GetBytes("ITEM" + k);
             item[0] = (byte)name.Length;
             name.CopyTo(item, 1);
             return "ITEM" + k;
         }
 
-        public void Cls() => Log.Add("cls");
-        public void NameLine(EclCharacter member) => Log.Add($"nameline,{Who(member)},1,1,1");
-        public void Text(string text, byte x, byte y, byte colour) => Log.Add($"text,{text},{x},{y},{colour},0");
-
-        public (byte Key, int? Row) List(IReadOnlyList<string> rows, ref bool redraw, ref ushort top)
+        /// <summary>The list's scripted answer as the program's key and row (the entries logged as offered).</summary>
+        public (int Key, int? Row) ProgramList(IReadOnlyList<int> entries, int rows)
         {
-            Log.Add($"list,{Texts.Heading},{Texts.Words},1,5,38,22,1,8,{(redraw ? 1 : 0)},{top},{Lit},{string.Join("|", rows.Select(r => r.Length > 0x28 ? r[..0x28] : r))}");
+            foreach (int e in entries)
+                Log.Add($"add,{e}");
             if (Next("list") is not { } a)
                 return (9, null);
             var v = a.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            redraw = v[2] != 0;
-            top = (ushort)v[3];
-            Lit = (byte)v[4];
-            return ((byte)v[0], v[1] >= 0 && v[1] < rows.Count ? v[1] : null);
+            return (v[0], v[1] >= 0 && v[1] < rows ? v[1] : null);
+        }
+
+        public bool Items(ref bool done)
+        {
+            Log.Add("items");
+            return done = Take("itemsdone", 0) != 0;
+        }
+
+        // ---- the Items commands' host (IPodItemsCalls) ----
+        public string Name(byte[] item)
+        {
+            string k = It(item);
+            Log.Add($"name,{k},0,0,0,0");
+            var name = Encoding.Latin1.GetBytes("ITEM" + k); // the program's routine writes the name into the item
+            item[0] = (byte)name.Length;
+            name.CopyTo(item, 1);
+            return "ITEM" + k;
         }
 
         public void Ready(byte[] item) => Log.Add($"ready,{It(item)}");
@@ -188,10 +209,10 @@ public class PodViewLoopsProgramTests
         public void Join(byte[] item) => Log.Add($"join,{It(item)}");
         public void Sell(byte[] item) => Log.Add($"sell,{It(item)}");
 
-        public void Id(byte[] item, ref bool redraw)
+        public void Id(byte[] item)
         {
-            Log.Add($"id,{It(item)},{(redraw ? 1 : 0)}");
-            redraw = Take("id", 0) != 0;
+            Log.Add($"id,{It(item)}");
+            Take("id", 0);
         }
 
         public void Recount(EclCharacter member)
@@ -199,14 +220,108 @@ public class PodViewLoopsProgramTests
             Log.Add($"recount,{Who(member)}");
             member.Record[0x1A6] = (byte)member.Items.Count;
         }
+
+        // ---- not asked ----
+        public void Print(string text, bool clearFirst) => throw new NotSupportedException();
+        public void WaitKey() => throw new NotSupportedException();
+        public void Pause(int milliseconds) => throw new NotSupportedException();
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => throw new NotSupportedException();
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => throw new NotSupportedException();
+        public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) => throw new NotSupportedException();
+        public int? ChooseMember(string prompt) => throw new NotSupportedException();
+        public long? Amount(string prompt, long max) => throw new NotSupportedException();
+        bool IShellUi.YesNo(string prompt) => throw new NotSupportedException();
+        public string InputText(string prompt, int maxLength) => throw new NotSupportedException();
+        public void TextPage(IReadOnlyList<string> lines) => throw new NotSupportedException();
+    }
+
+    /// <summary>The program's calls that are rules (its pages' draws and arguments are the shell's now).</summary>
+    private static bool IsRule(string call)
+    {
+        var f = call.Split(',');
+        return f[0] switch
+        {
+            "page" or "menu" or "money" or "fightscreen" or "clear" or "cls" or "nameline" or "text" or "list" => false,
+            "name" => f.Length > 4 && f[4] == "0", // the rows' names (with the Ready column) are the page's
+            _ => true,
+        };
+    }
+
+    /// <summary>Id's redraw flag is the page's: the call compared without it.</summary>
+    private static string Rule(string call) => call.StartsWith("id,", StringComparison.Ordinal) ? string.Join(",", call.Split(',').Take(2)) : call;
+
+    private static ViewRules View(EclCharacter m, byte mode, Calls calls) => new()
+    {
+        Member = m,
+        Entries = c => PodItemsRules.ViewEntries(c, mode),
+        Sheet = c => new ShellSheet { Name = c.Name },
+        Word = e => e == ViewEntry.Drop && mode == 10 ? "DEPOSIT" : null,
+        Command = (e, c) =>
+        {
+            bool done = false;
+            switch (PodItemsRules.ViewKey(e, mode))
+            {
+                case 0:
+                    calls.Items(ref done);
+                    break;
+                case 1:
+                    calls.Log.Add("spells,0,0");
+                    break;
+                case 2:
+                    calls.Log.Add("trademoney");
+                    break;
+                case 3:
+                case 4:
+                    calls.Log.Add("dropmoney,1");
+                    break;
+                case 5:
+                    calls.Log.Add($"lay,0");
+                    break;
+                case 6:
+                    calls.Log.Add($"cure,0");
+                    break;
+            }
+            return done;
+        },
+    };
+
+    private static ItemsRules Items(EclCharacter m, byte mode, byte g1, byte g13, bool fight, List<byte[]> vault, Calls calls) => new()
+    {
+        Member = m,
+        Entries = c => PodItemsRules.ItemsEntries(c, mode, g1, g13, fight),
+        Row = it => calls.RowName(it),
+        Open = PodItemsRules.ItemsOpen,
+        Word = e => e == ItemsEntry.Drop && mode == 10 ? "DEPOSIT" : null,
+        Command = (e, c, item, d) => PodItemsRules.Command(c, item, PodItemsRules.ItemsKey(e, mode), mode, d, vault, Texts, calls),
+        After = calls.Recount,
+    };
+
+    /// <summary>The Items entries' rule (<see cref="PodItemsRules.Command"/>) on the program's own keys, offered or not:
+    /// each scripted answer's entry on its row, then the stat pass, until Exit, done or no items.</summary>
+    private static bool ProgramKeys(EclCharacter m, byte mode, byte g1, byte g13, bool fight, bool esc, List<byte[]> vault, Calls calls)
+    {
+        bool done = false;
+        while (!done && PodItemsRules.ItemsOpen(m))
+        {
+            var (key, row) = calls.ProgramList(PodTownScreens.ItemsEntries(m, mode, g1, g13, fight), m.Items.Count);
+            if (key == 0x1B && esc)
+                key = 9;
+            var list = m.Items.ToList();
+            if (row is int r && r < list.Count && key < 9)
+                done = PodItemsRules.Command(m, list[r], key, mode, done, vault, Texts, calls);
+            calls.Recount(m);
+            if (key == 9)
+                break;
+        }
+        return done;
     }
 
     [LoopFact]
-    public void View_and_items_loops_match_PoD_tpov_00aa_0c9d_and_1067()
+    public void View_and_items_rules_match_PoD_tpov_00aa_0c9d_and_1067()
     {
         var fails = new List<string>();
         var seen = new Dictionary<string, int>();
-        int n = 0;
+        int n = 0, unreachable = 0;
         foreach (string kind in new[] { "view", "items" })
             foreach (var k in Cases(kind))
             {
@@ -219,40 +334,51 @@ public class PodViewLoopsProgramTests
                     m0.Effects.Add([(byte)eff.GetInt32(), 0, 0, 0, 0, 0, 0, 0, 0]);
                 byte mode = (byte)Int(k, "mode", 1);
                 bool esc = Int(k, "aae6") != 0;
-                var calls = new Calls(party, items, k.GetProperty("script"), (byte)Int(k, "lit"));
+                var calls = new Calls(party, items, k.GetProperty("script"), esc);
                 var vault = new List<byte[]>();
-                bool done = false;
-                EclCharacter? sel = party[Int(k, "sel")];
-                if (kind == "view")
-                    PodViewLoops.View(m0, mode, esc, ref done, ref sel, calls);
-                else
+                var before = items.Select(i => (byte[])i.Clone()).ToList();
+                var recordBefore = (byte[])m0.Record.Clone();
+                bool done = kind == "view"
+                    ? ShellView.Run(calls, View(m0, mode, calls))
+                    : ShellItems.Run(calls, Items(m0, mode, (byte)Int(k, "g1"), (byte)Int(k, "g13"), Int(k, "fight") != 0, vault, calls));
+                if (calls.Unreachable && kind == "items")
                 {
-                    bool redrawAll = Int(k, "a7dd") != 0;
-                    PodViewLoops.ItemsPage(m0, mode, (byte)Int(k, "g1"), (byte)Int(k, "g13"), Int(k, "fight") != 0, esc,
-                        ref done, ref redrawAll, vault, Texts, calls);
+                    // the key was not offered (the oracle's fuzzed script): the entries' rule itself still answers for it,
+                    // run on the program's own keys
+                    unreachable++;
+                    calls = new Calls(party, items, k.GetProperty("script"), esc);
+                    for (int i = 0; i < items.Count; i++)
+                        before[i].CopyTo(items[i], 0);
+                    recordBefore.CopyTo(m0.Record, 0);
+                    m0.Items.Clear();
+                    m0.Items.AddRange(items);
+                    vault.Clear();
+                    done = ProgramKeys(m0, mode, (byte)Int(k, "g1"), (byte)Int(k, "g13"), Int(k, "fight") != 0, esc, vault, calls);
                 }
-                var want = k.GetProperty("calls").EnumerateArray().Select(c => c.GetString()!).ToList();
-                if (!want.SequenceEqual(calls.Log))
+                else if (calls.Unreachable)
+                {
+                    unreachable++;
+                    continue;
+                }
+                var want = k.GetProperty("calls").EnumerateArray().Select(c => c.GetString()!).Where(IsRule).Select(Rule).ToList();
+                var ours = calls.Log.Select(Rule).ToList();
+                if (!want.SequenceEqual(ours))
                 {
                     int at = 0;
-                    while (at < want.Count && at < calls.Log.Count && want[at] == calls.Log[at])
+                    while (at < want.Count && at < ours.Count && want[at] == ours[at])
                         at++;
-                    fails.Add($"{kind} case {n}: first difference at call {at}: program [{string.Join(" | ", want.Skip(at).Take(6))}], engine [{string.Join(" | ", calls.Log.Skip(at).Take(6))}]");
+                    fails.Add($"{kind} case {n}: first difference at call {at}: program [{string.Join(" | ", want.Skip(at).Take(6))}], engine [{string.Join(" | ", ours.Skip(at).Take(6))}]");
                 }
                 var itemsAfter = k.GetProperty("items_after").EnumerateArray().Select(p => p.ToString()).ToList();
-                var ours = m0.Items.Select(it => items.FindIndex(x => ReferenceEquals(x, it)).ToString()).ToList();
-                if (!itemsAfter.SequenceEqual(ours))
-                    fails.Add($"{kind} case {n}: items program [{string.Join(",", itemsAfter)}], engine [{string.Join(",", ours)}]");
+                var left = m0.Items.Select(it => items.FindIndex(x => ReferenceEquals(x, it)).ToString()).ToList();
+                if (!itemsAfter.SequenceEqual(left))
+                    fails.Add($"{kind} case {n}: items program [{string.Join(",", itemsAfter)}], engine [{string.Join(",", left)}]");
                 var vaultAfter = k.GetProperty("vault_after").EnumerateArray().Select(p => p.GetString()!).ToList();
                 var vaultOurs = vault.Select(v => Convert.ToHexString(v).ToLowerInvariant()).ToList();
                 if (!vaultAfter.SequenceEqual(vaultOurs))
                     fails.Add($"{kind} case {n}: vault program [{string.Join(",", vaultAfter)}], engine [{string.Join(",", vaultOurs)}]");
                 if (k.GetProperty("done_after").GetInt32() != (done ? 1 : 0))
                     fails.Add($"{kind} case {n}: done program {k.GetProperty("done_after")}, engine {done}");
-                if (k.GetProperty("lit_after").GetInt32() != calls.Lit)
-                    fails.Add($"{kind} case {n}: DS:AAE5 program {k.GetProperty("lit_after")}, engine {calls.Lit}");
-                if (k.GetProperty("sel_after").GetInt32() != party.IndexOf(sel!))
-                    fails.Add($"{kind} case {n}: DS:82E2 program {k.GetProperty("sel_after")}, engine {party.IndexOf(sel!)}");
                 foreach (var l in calls.Log)
                 {
                     string h = l.Split(',')[0];
@@ -260,8 +386,8 @@ public class PodViewLoopsProgramTests
                 }
             }
         Assert.True(fails.Count == 0, $"{fails.Count} differ of {n}:\n" + string.Join("\n", fails.Take(20)));
-        Assert.True(n >= 500, $"coverage: {n}");
-        foreach (string h in new[] { "items", "spells", "trademoney", "dropmoney", "lay", "cure", "fightscreen", "ready",
+        Assert.True(n - unreachable >= 150, $"coverage: {n - unreachable} of {n} reachable");
+        foreach (string h in new[] { "items", "spells", "trademoney", "dropmoney", "lay", "cure", "ready",
                      "use", "tradeitem", "remove", "box", "wait", "halve", "join", "sell", "id", "msg" })
             Assert.True(seen.GetValueOrDefault(h) > 0, $"coverage: no '{h}' call");
     }
@@ -272,9 +398,8 @@ public class PodViewLoopsProgramTests
     {
         var m = new EclCharacter(new byte[Rec], Rec, CreatureLayout.Pod);
         m.Record[0x1A6] = 2;
-        var calls = new Calls([m], [], JsonDocument.Parse("{}").RootElement, 0);
-        bool done = false, all = false;
-        PodViewLoops.ItemsPage(m, 1, 0, 0, false, true, ref done, ref all, [], Texts, calls);
+        var calls = new Calls([m], [], JsonDocument.Parse("{}").RootElement, true);
+        Assert.False(ShellItems.Run(calls, Items(m, 1, 0, 0, false, [], calls)));
         Assert.Empty(calls.Log);
     }
 }

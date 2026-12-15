@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Data.Pod;
 
@@ -164,7 +165,7 @@ public static partial class PodHostScreens
         /// </summary>
         public void SummaryScreen(PodSummaryLine line, int share, bool experienceLines, PodSummaryLootLine loot)
         {
-            var d = new List<PodCharacterPage.Draw> { PodCharacterPage.Draw.OuterFrame };
+            var d = new List<PodPageDraw> { PodPageDraw.OuterFrame };
             d.Add(new(1, 3, 10, line switch
             {
                 PodSummaryLine.NoMonsters => texts?.Treasure ?? T("Msg.FoundTreasure", "TREASURE"),
@@ -189,49 +190,22 @@ public static partial class PodHostScreens
             P.Page([]);
         }
 
-        /// <summary>A key menu of <paramref name="words"/> restricted to <paramref name="codes"/>: the code picked, or an
-        /// extended key (Escape, Up, Down) handed back as the program's DS:AAE6.</summary>
-        private PodMenuPick KeyPick(string[] words, IReadOnlyList<byte> codes)
-        {
-            var (answer, ext) = P.MemberKeyMenu(null, [.. codes.Select(k => k < words.Length ? words[k] : k.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
-            clicked = ext && answer >= PodMemberKeys.Click ? answer - PodMemberKeys.Click : null; // DS:9CF6 (s185 lane J)
-            if (ext)
-                return new PodMenuPick(clicked is null ? (byte)answer : PodMemberKeys.Up, true); // a click: to the member keys
-            return new PodMenuPick(codes[Math.Clamp(answer, 0, codes.Count - 1)], false);
-        }
-
-        private static string[] Words(string line, int n, string[] fallback)
-        {
-            var w = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return w.Length == n ? w : fallback;
-        }
-
-        public PodMenuPick LootMenu(ReadOnlySpan<bool> offered, ref byte cursor)
+        /// <summary>
+        /// PoD <c>tpov_004f:107c</c>'s loot menu, <c>:0f77</c>'s take and <c>:0d89</c>'s list as the shell's Treasure
+        /// (<see cref="ShellTreasure"/>) on the player, the member keys <c>tpov_00aa:2f7b</c> (<see cref="PodMemberKeys"/>),
+        /// the treasure-left lines DS:2525 / DS:254E. Headless (no Client chooser, <see cref="ShowLoot"/>) the loot is left
+        /// at once.
+        /// </summary>
+        public void Treasure(TreasureRules rules)
         {
             if (!(ShowLoot ?? Chooser is not null))
-                return new PodMenuPick(0x1B, true); // headless: Escape, then leave (see ShowLoot)
-            var words = Words(texts?.LootWords ?? T("Menu.Loot", "View Take Pool Share Detect Exit"), 6,
-                ["VIEW", "TAKE", "POOL", "SHARE", "DETECT", "EXIT"]);
-            var codes = new List<byte>();
-            for (byte k = 0; k < 6; k++)
-                if (offered[k])
-                    codes.Add(k);
-            P.SetMenuLit(cursor); // DS:AAE5 = the loop's cursor (tpov_004f:107c), read back after the menu
-            var pick = KeyPick(words, codes);
-            if (P.LastMenuLit() is { } lit)
-                cursor = lit;
-            return pick;
-        }
-
-        public void MarkCurrent(bool on) { } // the Client draws the party list and its current member itself
-        /// <summary>The member a click picked with the last key menu (DS:9CF6), for the member keys.</summary>
-        private int? clicked;
-
-        public void MoveCurrent(byte key)
-        {
-            if (g.Memory.Party is { } party)
-                PodMemberKeys.ApplyCode(party, clicked is { } k ? PodMemberKeys.Click + k : key);
-            clicked = null;
+                return; // headless: leave at once (see ShowLoot)
+            ShellTreasure.Run(P, rules with
+            {
+                MemberKey = code => MemberKey(g, code),
+                TreasureLeft = texts?.TreasureLeft ?? T("Msg.TreasureLeft", rules.TreasureLeft),
+                ClaimIt = texts?.ClaimIt ?? T("Msg.ClaimTreasure", rules.ClaimIt),
+            });
         }
 
         /// <summary>PoD <c>tpov_00aa:0c9d</c> on the current member, with DS:880C as the step set it (6).</summary>
@@ -261,29 +235,6 @@ public static partial class PodHostScreens
         /// member casting.</summary>
         public void DetectMagic(byte spell) => LootCast(g, spell);
 
-        /// <summary>Treasure left on Exit: DS:2525 and DS:254E in the box (047f:0498), then <c>tpov_0108:2254</c>(DS:278C,
-        /// DS:5363 'N'): leave when the answer is No (the question asks whether to go back and claim it).</summary>
-        public bool AskLeave()
-        {
-            if (!(ShowLoot ?? Chooser is not null))
-                return true;
-            // root:4c88 twice in the window (1, 0x11)..(0x26, 0x16): DS:2525 in 10, then DS:254E in 15 (DOSBox-X s185)
-            P.PrintIn(texts?.TreasureLeft ?? T("Msg.TreasureLeft", "THERE IS STILL TREASURE LEFT."), true, 10);
-            P.PrintReturn();
-            P.PrintIn(texts?.ClaimIt ?? T("Msg.ClaimTreasure", "DO YOU WANT TO GO BACK AND CLAIM IT?"), false, 15);
-            var yn = T("CombatMsg.YesNo", "Yes No").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return !YesNo(P, null, 1, yn); // DS:5363: No lit
-        }
-
-        public void ClearAsk() => P.ClearText();
-
-        public PodMenuPick TakeMenu()
-        {
-            P.Print(texts?.TakePrompt ?? T("Msg.TakePrompt", "Take: "), true);
-            var words = Words(texts?.TakeWords ?? T("Menu.LootTake", "Money Items Exit"), 3, ["MONEY", "ITEMS", "EXIT"]);
-            return KeyPick(words, [0, 1, 2]);
-        }
-
         public void TakeMoney()
         {
             if (g.Memory.Party?.Current is not { } who)
@@ -303,21 +254,6 @@ public static partial class PodHostScreens
         }
         public void RefreshCurrent() { }
 
-        /// <summary>PoD <c>tpov_004f:0d89</c>'s list: the names <see cref="NameItem"/> left in the items' +0, the heading
-        /// DS:2AC0, Exit last.</summary>
-        public bool PickTreasureItem(IReadOnlyList<byte[]> pool, ref int cursor)
-        {
-            var rows = pool.Select(it => it[0] is > 0 and <= 0x28 ? System.Text.Encoding.Latin1.GetString(it, 1, it[0]) : ItemName(it)).ToList();
-            rows.Add(T("Pick.Exit", "Exit").Trim());
-            P.SetMenuLit(state.MenuCursor); // DS:AAE5 = 1, set by tpov_004f:0e4b before the list
-            // tpov_004f:0d89: root:14f4(0), tpov_0108:00cb(0), then tpov_0108:1d45(DS:2AC0, DS:30C9, 1, 1, 0x26, 0x16, ...)
-            P.SetListWindow(new PodListWindowSpec(texts?.ListWord ?? T("Pick.Take", "Take").Trim(), 1, 1, 0x26, 0x16, true));
-            int i = P.Menu(texts?.ListHeading ?? T("Msg.TakePrompt", "Take: "), rows, true);
-            if (i >= pool.Count)
-                return true;
-            cursor = i;
-            return false;
-        }
         public bool GiveItem(byte[] item) =>
             g.Memory.Party?.Current is { } who && PodShop.Copy(who, item, PodShop.Recount);
         /// <summary>PoD <c>tpov_00ec:3e0e</c> at the step's end (<c>tpov_004f:162f</c>): the monster counters, the icon

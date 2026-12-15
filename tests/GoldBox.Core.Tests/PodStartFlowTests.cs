@@ -33,8 +33,16 @@ public class PodStartFlowTests
         {
             Prompts.Add(prompt);
             Log.Add("menu " + string.Join("/", items));
-            return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
+            if (Answers.Count > 0)
+                return Answers.Dequeue();
+            // Past the script every menu answers 0; a flow still asking after many of those loops (s198: the shop's BUY
+            // and the temple's HEAL picked forever until the test host ran out of memory): fail the test instead.
+            if (++_dry > DryMenus)
+                throw new InvalidOperationException($"the answers ran out {DryMenus} menus ago and the flow still asks: {string.Join("/", items)}");
+            return 0;
         }
+        private const int DryMenus = 500;
+        private int _dry;
         /// <summary>The amounts typed, in order (then 0).</summary>
         public Queue<int> Numbers { get; } = new();
         /// <summary>The members picked, in order (null: none; then member 0).</summary>
@@ -85,15 +93,15 @@ public class PodStartFlowTests
             var player = new FlowPlayer();
             var g = NewGame(player);
             var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
-            // title Play (0); menu Add (listed 1 of Create/Add/Load/Init/Exit); source Pools (0); pick 0; Exit (row 1);
-            // menu Begin (listed 7 of Create/Drop/Modify/View/Add/Remove/Save/Begin/Exit); the tour: No (1)
+            // title Play (0); the hall's Add (listed 1 of Create/Add/Load/Exit); source Pools (0); pick 0; Exit (row 1);
+            // the hall's Begin (listed 7 of Create/Add/Remove/Modify/View/Delete/Save/Begin/Exit); the tour: No (1)
             Answer(player, 0, 1, 0, 0, 1, 7, 1);
             flow.Enter();
             Assert.Equal("vace intro", player.Log[0]);
             Assert.Contains("intro", player.Log);
             Assert.Contains("menu Play/Demo", player.Log); // the prompt DS:27B5 on its line
             Assert.Contains("menu Play/Demo", player.Log);
-            Assert.Contains("menu Create New Character/Add Character to Party/Load Saved Game/Initialize Mouse/Joystick/Exit to DOS", player.Log);
+            Assert.Contains("menu CREATE CHARACTER/ADD CHARACTER/LOAD SAVED GAME/EXIT", player.Log); // the shell's hall (merge step 11)
             Assert.Contains("menu Pools/Secret/Exit", player.Log); // DS:2E1B
             Assert.Single(g.Memory.Party!.Members);
             Assert.Equal(1, g.Memory.PodGlobals[PodJoin.PartySizeGlobal]);
@@ -167,23 +175,9 @@ public class PodStartFlowTests
         Assert.True(g.Loaded);
         g.Memory.GameMode = 4;
         var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podr2-none"), null));
-        Answer(player, 7); // Begin (listed 7 of Create/Drop/Modify/View/Add/Remove/Save/Begin/Exit)
+        Answer(player, 7); // Begin (listed 7 of Create/Add/Remove/Modify/View/Delete/Save/Begin/Exit)
         Assert.True(new PodStartMenuHost(g, files, null).Run());
         Assert.Equal(4, g.Memory.GameMode);
-    }
-
-    /// <summary>s187: the start menu's list opens on its kept position [bp-0x20] (DOSBox-X: after Load Saved Game, row 2
-    /// lit again on the nine-row menu), not on row 0.</summary>
-    [PodFact]
-    public void The_start_menus_list_opens_on_its_kept_position()
-    {
-        var player = new FlowPlayer();
-        var g = NewGame(player);
-        var host = new PodStartMenuHost(g, new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw3-none"), null)), null);
-        int position = 2;
-        player.Answers.Enqueue(2);
-        host.Pick(["Create New Character", "Add Character to Party", "Load Saved Game", "Exit to DOS"], ref position);
-        Assert.Equal(2, player.Windows[^1].Row);
     }
 
     [PodFact]
@@ -192,7 +186,7 @@ public class PodStartFlowTests
         var player = new FlowPlayer();
         var g = NewGame(player);
         var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw2-none"), null)), null);
-        Answer(player, 0, 4, 0); // Play; Exit to DOS (listed 4); Yes
+        Answer(player, 0, 3, 0); // Play; Exit (listed 3 of Create/Add/Load/Exit); Yes
         flow.Enter();
         Assert.True(g.Quit);
         // DS:199F: tpov_0108:2254 hands it to the menu as its prompt (row 24), not the text window (s187, DOSBox-X)
@@ -222,9 +216,9 @@ public class PodStartFlowTests
             Assert.Null(g.Loop.LastStep);
             Assert.Equal(pos, (g.Memory.Position.X, g.Memory.Position.Y, g.Memory.Position.Facing));
             player.Log.Clear();
-            Answer(player, 4, 0); // Exit to DOS (listed 4 of Create/Add/Load/Initialize/Exit); Yes to "Quit to DOS"
+            Answer(player, 3, 0); // Exit (listed 3 of Create/Add/Load/Exit); Yes to "Quit to DOS"
             flow.AreaLoopEnded();
-            Assert.Contains("menu Create New Character/Add Character to Party/Load Saved Game/Initialize Mouse/Joystick/Exit to DOS", player.Log);
+            Assert.Contains("menu CREATE CHARACTER/ADD CHARACTER/LOAD SAVED GAME/EXIT", player.Log); // the shell's hall (merge step 11)
             Assert.False(g.Vm.PodPartyGone); // the reset cleared it
         }
         finally
@@ -290,7 +284,7 @@ public class PodStartFlowTests
         var who = g.Memory.Party!.Current!;
         who[CreatureField.Hp] = 1;
         who.Record[0x1ED] = 0;
-        Answer(player, 0, 2, 3); // Heal; Cure Light Wounds (row 2); Exit
+        Answer(player, 0, 2, 0, 11, 3); // Heal; Cure Light Wounds (row 2) and its word; the list again: Exit; Exit
         PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
         Assert.True(who[CreatureField.Hp] > 1);
         Assert.Contains(player.Log, l => l.StartsWith("menu Heal/View/Repair/Exit", StringComparison.Ordinal)); // DS:316D

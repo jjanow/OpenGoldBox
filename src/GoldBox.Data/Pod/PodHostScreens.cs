@@ -12,14 +12,11 @@ namespace GoldBox.Data.Pod;
 /// </summary>
 public static partial class PodHostScreens
 {
-    /// <summary>The camp menu's words (codes 0–6, <see cref="PodCampMenu"/>): the catalogue's <c>PodCamp.Menu</c> (DS:32A5);
-    /// these command names only for a module without it. Alter is the shell's (<see cref="ShellAlter"/>, its own words).</summary>
-    public static readonly string[] CampWords = ["SAVE", "VIEW", "MAGIC", "REST", "ALTER", "FIX", "EXIT"];
-
     /// <summary>Sets every hook this class builds that is still null (a lane's own hook, set first, stays).</summary>
     public static void Attach(PodHooks hooks, Action<PodGame>? save = null)
     {
         hooks.Camp ??= g => Camp(g, save);
+        hooks.Save ??= save;
         hooks.Fight ??= Fight;
     }
 
@@ -81,11 +78,13 @@ public static partial class PodHostScreens
     // ---- Camp ------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The camp hook (PoD <c>tpov_0040:1ec2</c>'s menu, PROGRAM 9 and the Encamp word): lane G's camp menu
-    /// <see cref="PodCampMenu"/> with Save (<paramref name="save"/>), View (the View hook), Rest = the rest for preparation
-    /// (<see cref="PodCampMagic.RestForPreparation"/>) with the shell's rest-time menu (<see cref="ShellRest"/>), the shell's
-    /// Alter (<see cref="AlterRules"/> for PoD: <see cref="Alter"/>), Fix (<see cref="PodCampFix"/>).
-    /// Magic is not ported (refused). Returns true when the rest was interrupted.
+    /// The camp hook (PoD <c>tpov_0040:1ec2</c>'s menu, PROGRAM 9 and the Encamp word): the shell's camp
+    /// (<see cref="ShellCamp"/>, backlog step 18b merge step 6) between PoD's entry and exit (<see cref="PodCampMenu"/>),
+    /// with Save (<paramref name="save"/>, then "Quit to DOS"), View (the View hook), the shell's Magic, Rest = the rest
+    /// for preparation (<see cref="PodCampMagic.RestForPreparation"/>) with the shell's rest-time menu, the shell's Alter
+    /// (<see cref="Alter"/>) and FIX (<see cref="Fix"/>); Rest and FIX left out where the rest encounter is certain. No
+    /// LOAD: PoD's load (<c>tpov_006e:203e</c>) runs from the start menu only, the running area script has no way back
+    /// from a load yet. Returns true when the rest was interrupted.
     /// </summary>
     public static bool Camp(PodGame g, Action<PodGame>? save = null)
     {
@@ -93,40 +92,40 @@ public static partial class PodHostScreens
         var m = g.Memory;
         var rest = NewRest(g);
         var ui = new RestUi(g);
-        var campWords = Words(g, "PodCamp.Menu", CampWords);
-        var menu = new PodCampMenu(m, g.Camp)
+        var menu = new PodCampMenu(m, g.Camp) { Readable = PodScrolls.Readable };
+        var rules = new CampRules
         {
-            OnSave = () =>
+            Save = () =>
             {
                 if (save is not null)
                     save(g);
                 else
                     p.Refused("SAVE");
+                // tpov_006b:2987: tpov_0108:2254(DS:199F "Quit to DOS ", DS:5363), No lit; Yes: root 0670:0000(0), the
+                // program halts (the game ends, as the start menu's Quit)
+                if (YesNo(p, Text(g, "PartyMsg.QuitToDos", "Quit to DOS "), 1, YesNoWords(g)))
+                    g.Vm.GameEnded = true;
             },
-            // tpov_006b:2987: tpov_0108:2254(DS:199F "Quit to DOS ", DS:5363), No lit; Yes: root 0670:0000(0), the
-            // program halts (the game ends, as the start menu's Quit)
-            AskQuit = () => YesNo(p, Text(g, "PartyMsg.QuitToDos", "Quit to DOS "), 1, YesNoWords(g)),
-            OnQuit = () => g.Vm.GameEnded = true,
-            Halted = () => g.Vm.GameEnded,
-            OnView = () =>
+            Ended = () => g.Vm.GameEnded,
+            View = () =>
             {
                 if (g.Hooks.View is { } v)
                     v(g);
                 else
                     p.Refused("VIEW");
             },
-            OnMagic = () => Magic(g, rest, ui),
-            Readable = PodScrolls.Readable,
-            OnRest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable }.RestForPreparation(rest, ui),
-            OnAlter = () => ShellAlter.Run(p, Alter(g)),
-            OnFix = () => NewFix(g, rest).Run(ui),
-            OnHotKey = c => MemberKey(g, c), // tpov_00aa:2f7b
+            Magic = () => Magic(g, rest, ui),
+            Rest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable }.RestForPreparation(rest, ui),
+            Alter = () => ShellAlter.Run(p, Alter(g)),
+            Fix = () => ShellFix.Run(p, Fix(g, rest, ui)),
+            RestOffered = () => !menu.RestCertain(),
+            MemberKey = c => MemberKey(g, c), // tpov_00aa:2f7b
         };
         // tpov_006b:2866..2892: the redraw tpov_00ec:2ed1 in mode 2 (the Client's: root:153b, PIC 0x80 at (3, 3), the party
         // list), CLEARBOX (1, 17)..(38, 22) (root:1637), DS:214F at (1, 18) in 10 on 0 (root:4b44)
         p.ClearText();
         p.PrintAt(1, 0x12, Text(g, "PodCamp.MakesCamp", "the party makes camp..."), 10);
-                bool ended = menu.Run(offered => MemberPick(p, campWords, offered));
+        bool ended = menu.Run(p, rules);
         p.ClearText();
         return ended;
     }
@@ -134,7 +133,7 @@ public static partial class PodHostScreens
     /// <summary>
     /// The shell's Alter on Pools of Darkness (backlog step 18b, merge step 3): Order (PoD <c>tpov_006b:1445</c>,
     /// <see cref="Order"/>), Drop (only with more than one member, global 0x1F, as <c>tpov_006b:172b</c>; PoD's drop
-    /// <c>tpov_0075:23ca</c> is not ported: refused), Speed on global 0x11 (<see cref="SpeedRule.Pod"/>), Icon (the icon
+    /// <c>tpov_0075:23ca</c>, <see cref="Drop"/>, the start menu's), Speed on global 0x11 (<see cref="SpeedRule.Pod"/>), Icon (the icon
     /// editor <c>tpov_0075:3d36</c>), Level on global 0x26 (<see cref="DifficultyRule.Pod"/>), Anim (the view picture's
     /// colour cycling), the member keys <c>tpov_00aa:2f7b</c>.
     /// </summary>
@@ -147,7 +146,7 @@ public static partial class PodHostScreens
             Drop = () =>
             {
                 if (m.PodGlobals[PodClock.PartySizeGlobal] > 1)
-                    g.Player.Refused("DROP");
+                    Drop(g, () => MemberGate(g, Text(g, "Pick.Select", "Select")));
             },
             Icon = () => { if (m.Party?.Current is { } who) IconEditor(g, who); },
             Speed = SpeedRule.Pod(m),
@@ -155,6 +154,62 @@ public static partial class PodHostScreens
             Animation = AnimationRule.Memory(m),
             MemberKey = c => MemberKey(g, c),
         };
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_00aa:3594</c>, the member gate of Drop and the start menu's member commands: "Pick Character " with
+    /// <paramref name="select"/>, the member keys moving the current member; true when Select was taken, false on Escape.
+    /// </summary>
+    public static bool MemberGate(PodGame g, string select)
+    {
+        var party = g.Memory.Party ??= new EclParty();
+        string prompt = Text(g, "PartyMsg.SotsbPickCharacter", "Pick Character "); // DS:2859
+        while (true)
+        {
+            var (a, ext) = g.Player.MemberKeyMenu(prompt, [select]);
+            if (!ext)
+                return a == 0;
+            if (a == 0x1B)
+                return false;
+            Core.Explore.PodMemberKeys.ApplyCode(party, a);
+        }
+    }
+
+    /// <summary>
+    /// PoD's Drop <c>tpov_0075:23ca</c> (<see cref="PodDrop"/>, oracle <c>pod_add_oracle.py</c>) on the game: the gate,
+    /// the two questions with No lit (<c>:241b</c> / <c>:243d</c>, DS:5363), the farewell or relief message, the removal
+    /// <c>tpov_0075:3770</c>(0, 1). The roster keeps every character (ROSTER DELETES removed, user s193): no erase.
+    /// The camp's Alter and the start menu both run it.
+    /// </summary>
+    public static void Drop(PodGame g, Func<bool> gate) => PodDrop.Run(new DropCalls(g, gate));
+
+    private sealed class DropCalls(PodGame g, Func<bool> gate) : IPodDropCalls
+    {
+        private EclParty Party => g.Memory.Party ??= new EclParty();
+        private string Name => Party.Current?.Name ?? "";
+        public bool HasCurrent => Party.Current is not null;
+        public byte InPlay => Party.Current?[0x1EE] ?? 0;
+        public bool Gate() => gate();
+
+        public bool Ask(PodDropText text) => YesNo(g.Player, text == PodDropText.Question
+            ? Text(g, "PartyMsg.Drop", "Drop ") + Name + Text(g, "PartyMsg.Forever", " forever?")
+            : Text(g, "PartyMsg.AreYouSure", "Are you sure?"), 1, YesNoWords(g));
+
+        public void Say(PodDropText text)
+        {
+            string s = text switch
+            {
+                PodDropText.Dumped => Text(g, "PartyMsg.YouDump", "You dump ") + Name + Text(g, "PartyMsg.OutBack", " out back."),
+                PodDropText.Farewell => Name + Text(g, "PartyMsg.BidsFarewell", " bids you farewell."),
+                _ => Name + Text(g, "PartyMsg.SighOfRelief", " breathes a sigh of relief."),
+            };
+            g.Player.Print(s, true);
+            g.Player.WaitKey();
+        }
+
+        public void Erase() { }
+        public void RemoveCurrent() => PodPartyList.Remove(Party, g.Memory.PodGlobals, false, true);
+        public void PartyRedraw() { }
     }
 
     /// <summary>PoD's rest (<see cref="PodCampRest"/>) on the game: its clock, effect removal and rolls; the rest-time menu
@@ -178,8 +233,33 @@ public static partial class PodHostScreens
         };
     }
 
+    /// <summary>
+    /// PoD's FIX rule for the shell's FIX (<see cref="ShellFix"/>): its own <c>tpov_006b:26f2</c> on the game's rest
+    /// (<see cref="PodCampFix"/>, the s80 faults fixed), not where the area forbids magic (global byte 1); each cure
+    /// named through the shell's message with the module's text (<see cref="FixText"/>).
+    /// </summary>
+    public static FixRules Fix(PodGame g, PodCampRest rest, ICampRestUi ui) => new()
+    {
+        Missing = () => NewFix(g, rest, (_, _) => { }).Missing(),
+        Allowed = () => g.Memory.PodGlobals[1] == 0,
+        Run = say => NewFix(g, rest, (c, what) => say(c, FixText(g, what))).Run(ui),
+    };
+
+    /// <summary>A FIX cure's text (<c>tpov_006b:203f</c>..<c>:20ba</c>): the module's catalogue entry where it has one,
+    /// else these words.</summary>
+    public static string FixText(PodGame g, PodCampFix.Message what) => what switch
+    {
+        PodCampFix.Message.Healed => Text(g, "Msg.SotsbFixHealed", "is made whole."),
+        PodCampFix.Message.Flesh => Text(g, "Msg.SotsbFixFlesh", "is flesh once more."),
+        PodCampFix.Message.PoisonCured => Text(g, "Msg.SotsbFixDetoxified", "is rid of poison."),
+        PodCampFix.Message.Raised => Text(g, "Msg.SotsbFixRaised", "returns to life."),
+        PodCampFix.Message.Resurrected => Text(g, "Msg.SotsbFixRaised", "returns to life."),
+        PodCampFix.Message.CurseLifted => Text(g, "Msg.SotsbFixCurse", "is freed of a curse."),
+        _ => Text(g, "Msg.SotsbFixSight", "can see once more."),
+    };
+
     /// <summary>PoD's FIX on the game's rest (lane G's <see cref="PodCampFix"/>, the s80 faults fixed).</summary>
-    public static PodCampFix NewFix(PodGame g, PodCampRest rest) => new(rest)
+    public static PodCampFix NewFix(PodGame g, PodCampRest rest, Action<EclCharacter, PodCampFix.Message> said) => new(rest)
     {
         Dice = (count, sides) =>
         {
@@ -189,7 +269,7 @@ public static partial class PodHostScreens
             return t;
         },
         Current = () => g.Memory.Party?.Current,
-        Said = (c, what) => g.Player.Print($"{c.Name} {what}", false),
+        Said = said,
     };
 
     /// <summary>PoD <c>tpov_00b2:04fd</c>(highlight) on the player: the text window cleared, then the line's pieces in

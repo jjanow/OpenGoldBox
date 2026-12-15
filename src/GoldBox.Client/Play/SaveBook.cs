@@ -147,11 +147,12 @@ public sealed class SaveBook
         }
     }
 
-    /// <summary>The qol section <c>saves</c> for the save being written, null while no SAVES option is on (the save is then
-    /// the original's, byte for byte): <c>{"kind": …, "slot": …}</c>, the slot only for K–Z and autosaves.</summary>
+    /// <summary>The qol section <c>saves</c> for the save being written, null while no SAVES option is on and the save is
+    /// not the adventure menu's (the save is then the original's, byte for byte): <c>{"kind": …, "slot": …}</c>, the slot
+    /// only for K–Z and autosaves.</summary>
     public JsonNode? QolSection()
     {
-        if (!_settings.SavePageOn && !_settings.SaveAnywhere || Writing is not var (slot, kind))
+        if (!_settings.SavePageOn && !Anywhere || Writing is not var (slot, kind))
             return null;
         var o = new JsonObject { ["kind"] = kind };
         if (!IsOriginalSlot(slot))

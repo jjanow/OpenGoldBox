@@ -64,7 +64,7 @@ public class VenueRecalcTests
     {
         var c = Stale();
         var t = Context(c, [Item()], new Queue<object?>([new ListAnswer(0, 0)]));
-        VenueScreens.TakeItems(t);
+        GoldBox.Core.Shell.ShellTreasure.TakeItems(t.Dialog, VenueScreens.TreasureRulesOf(t)); // the shell's take
         Assert.Single(c.Items);
         Assert.Equal(1, c[StatRecalc.ItemCount]);
         Assert.Equal(10, c.Word(Money.Weight));
@@ -76,7 +76,7 @@ public class VenueRecalcTests
     {
         var c = Stale(platinum: 20);
         var t = Context(c, [Item(value: 60)], new Queue<object?>([new ListAnswer(0, 0), new ListAnswer(1, 0)]));
-        VenueScreens.Buy(t);
+        GoldBox.Core.Shell.ShellShop.Buy(t.Dialog, VenueScreens.ShopVenueOf(t));
         Assert.Single(c.Items);
         Assert.Equal(8, c.Word(Money.Platinum));
         Assert.Equal(1, c[StatRecalc.ItemCount]);

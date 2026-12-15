@@ -89,7 +89,7 @@ public class CampEffectMessageTests
             new ListAnswer(0, 1), // spell 5 (row 0 is the heading)
             5, 5);                // (nothing memorised now: START 0x16EC with the pause, 0x17D82: a delay, no key)
         var c = Camp(s, w, a, speed: 2);
-        VenueScreens.Camp(c, null);
+        VenueScreens.Camp(c);
         Assert.Equal(0, s.Left);
         // The cast message (DOSBox-X s29): name and the casts word on row 19, the spell on row 20, the game-speed
         // pause and no key; then the effect message.
@@ -113,7 +113,7 @@ public class CampEffectMessageTests
     {
         var w = new TextWindow();
         var s = new Script(w, 2, 0, new ListAnswer(0, 1), 5, 5);
-        VenueScreens.Camp(Camp(s, w, Member(), speed: 0), null);
+        VenueScreens.Camp(Camp(s, w, Member(), speed: 0));
         Assert.Equal(0, s.Left);
         Assert.Empty(s.Delays);
     }
@@ -150,7 +150,7 @@ public class CampEffectMessageTests
             },
             State = c.State, Spells = c.Spells, Rest = c.Rest, Memory = c.Memory, Cast = c.Cast,
         };
-        VenueScreens.Camp(camp, null);
+        VenueScreens.Camp(camp);
         Assert.Equal(0, s.Left);
         Assert.Equal(3, seenUnder.Count);
         Assert.All(seenUnder.Take(2), p => Assert.Same(lists[0], p)); // the cast message and the effect message over the page
@@ -174,7 +174,7 @@ public class CampEffectMessageTests
         var b = Member();
         b.Name = "Ben";
         c.Party.Members.Add(b);
-        VenueScreens.Camp(c, null);
+        VenueScreens.Camp(c);
         Assert.Equal(0, s.Left);
         var d = Assert.Single(s.Delays);
         Assert.Equal(TimeSpan.FromMilliseconds(900), d.Wait);

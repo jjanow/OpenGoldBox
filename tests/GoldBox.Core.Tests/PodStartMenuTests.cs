@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Core.Tests;
 
@@ -8,8 +9,9 @@ namespace GoldBox.Core.Tests;
 /// PoD's party menu <c>tpov_0075:011f</c> against the program itself: the private fixture
 /// <c>pod/program-v1.10/menu.json</c> (<c>tools/scripts/pod_menu_oracle.py</c>, docs/re/pod-start-menu.md section 1)
 /// holds made-up states (enabled bytes, current and party, the DS cells, the global bytes 0x23 / 0x2F), a pick and the
-/// answers. <see cref="PodStartMenuLoop"/> must make the same calls in the same order (up to the next pass's list) and
-/// leave the same enabled bytes, DS cells and global byte 0x2F.
+/// answers. The shell's hall (<see cref="ShellHall"/>, backlog step 18b merge step 11) on PoD's rules (<see cref="PodHall"/>),
+/// given the program's pick, must make the same rule calls in the same order (the list, its frames and position are the
+/// shell's and left out of the comparison) and leave the same enabled bytes, DS cells and global byte 0x2F.
 /// </summary>
 public class PodStartMenuTests
 {
@@ -37,11 +39,15 @@ public class PodStartMenuTests
 
     private sealed class Stop : Exception;
 
-    private sealed class Calls(JsonElement c, List<string> log) : IPodStartMenuCalls
+    /// <summary>The program's presentation calls (the list window, its frames, the party list, the position line):
+    /// the shell's own, not compared.</summary>
+    private static readonly HashSet<string> Presentation = ["frame", "redraw", "build", "window", "list", "list2", "free",
+        "position", "p167d"];
+
+    private sealed class Calls(JsonElement c, List<string> log) : IPodHallCalls
     {
         private bool _current = c.GetProperty("current").ValueKind != JsonValueKind.Null;
         private bool _party = c.GetProperty("party").GetArrayLength() > 0;
-        private bool _listed;
         private int _asked;
 
         public bool HasCurrent => _current;
@@ -65,27 +71,6 @@ public class PodStartMenuTests
         }
 
         private void L(params object[] a) => log.Add(string.Join(",", a));
-
-        public void Frame() => L("frame");
-        public void PartyRedraw() => L("redraw");
-        public void BuildList(int count) => L("build", count);
-        public void Window(int kind) => L("window", kind);
-
-        public string? Pick(IReadOnlyList<string> names, ref int position)
-        {
-            if (_listed)
-            {
-                L("list2", position);
-                throw new Stop();
-            }
-            _listed = true;
-            L("list", string.Join("|", names), position);
-            position = c.GetProperty("position").GetInt32();
-            int pick = c.GetProperty("pick").GetInt32();
-            return pick >= 0 && pick < names.Count ? names[pick] : "Zzz";
-        }
-
-        public void FreeList() => L("free");
 
         public void Run(PodMenuEntry entry)
         {
@@ -130,8 +115,6 @@ public class PodStartMenuTests
         public void Load() => L("load", 0);
         public void Save() => L("save", 0, 0);
         public void Start(PodBeginStart start) => L(start == PodBeginStart.Root1557 ? "start1557" : "start153b");
-        public void Begun() => L("p167d");
-        public void PositionLine() => L("position");
 
         public bool Ask(int text, bool yes)
         {
@@ -151,11 +134,44 @@ public class PodStartMenuTests
         public void NewGame() => L("newgame");
     }
 
+    /// <summary>The shell's list answered with the program's pick: the picked name of the program's list (its enabled
+    /// names) found among the shell's entries; a pick of no entry answers Escape. The second list ends the case.</summary>
+    private sealed class Ui(JsonElement c, PodHall hall, IReadOnlyList<string> names) : IShellUi
+    {
+        private bool _listed;
+        public void Print(string text, bool clearFirst) { }
+        public void WaitKey() { }
+        public void Pause(int milliseconds) { }
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => null;
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => throw new InvalidOperationException();
+
+        public int? VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys)
+        {
+            if (_listed)
+                throw new Stop();
+            _listed = true;
+            var listed = PodStartMenu.Listed(hall.Enabled).Select(k => names[k]).ToList();
+            int pick = c.GetProperty("pick").GetInt32();
+            int k = PodStartMenu.Match(names, pick >= 0 && pick < listed.Count ? listed[pick] : "Zzz");
+            if (k >= PodStartMenu.Count || PodHall.Entry((PodMenuEntry)k) is not { } e)
+                return null;
+            int i = items.ToList().IndexOf(ShellHall.Words[(int)e]);
+            return i >= 0 ? i : null;
+        }
+
+        public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) => null;
+        public int? ChooseMember(string prompt) => null;
+        public long? Amount(string prompt, long max) => null;
+        public bool YesNo(string prompt) => false;
+        public string InputText(string prompt, int maxLength) => "";
+        public void TextPage(IReadOnlyList<string> lines) { }
+    }
+
     private static string Row(JsonElement l)
     {
         var parts = l.EnumerateArray().ToList();
         if (parts[0].GetString() == "list")
-            return "list," + string.Join("|", parts[1].EnumerateArray().Select(x => x.GetString())) + "," + parts[6];
+            return "list";
         return string.Join(",", parts.Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : x.ToString()));
     }
 
@@ -165,18 +181,24 @@ public class PodStartMenuTests
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var root = doc.RootElement;
         var names = root.GetProperty("names").EnumerateArray().Select(x => x.GetString()!).ToList();
-        int n = 0, bad = 0;
+        int n = 0, bad = 0, input = 0;
         string? first = null;
         foreach (var c in root.GetProperty("cases").EnumerateArray())
         {
-            n++;
             var o = c.GetProperty("out");
+            var want = o.GetProperty("log").EnumerateArray().Select(Row).Where(r => !Presentation.Contains(r.Split(',')[0])).ToList();
+            if (want.Contains("input"))
+            {
+                input++; // Initialize Mouse/Joystick: a machine setting, not in the shell's hall
+                continue;
+            }
+            n++;
             var cells = c.GetProperty("cells").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
             var globals = new byte[0x400];
             globals[0x23] = (byte)c.GetProperty("g23").GetInt32();
             globals[0x2F] = (byte)c.GetProperty("g2f").GetInt32();
             var log = new List<string>();
-            var loop = new PodStartMenuLoop(new Calls(c, log), globals, names)
+            var hall = new PodHall(new Calls(c, log), globals)
             {
                 Enabled = c.GetProperty("enabled").EnumerateArray().Select(x => x.GetInt32() != 0).ToArray(),
                 D880C = cells[0], D880D = cells[1], D880E = cells[2] != 0, D8811 = cells[3] != 0, DAAD5 = cells[4],
@@ -184,16 +206,15 @@ public class PodStartMenuTests
             };
             try
             {
-                loop.Enter();
-                while (loop.Pass() == PodStartMenuLoop.Result.Again) { }
+                hall.Enter();
+                ShellHall.Run(new Ui(c, hall, names), hall.Rules());
             }
             catch (Stop) { }
-            var want = o.GetProperty("log").EnumerateArray().Select(Row).ToList();
             var wantEnabled = o.GetProperty("enabled").EnumerateArray().Select(x => x.GetInt32() != 0).ToArray();
             var wantCells = o.GetProperty("cells").EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            int[] got = [loop.D880C, loop.D880D, loop.D880E ? 1 : 0, loop.D8811 ? 1 : 0, loop.DAAD5, loop.Saved ? 1 : 0,
-                loop.C594, loop.C5C3];
-            bool ok = want.SequenceEqual(log) && wantEnabled.SequenceEqual(loop.Enabled)
+            int[] got = [hall.D880C, hall.D880D, hall.D880E ? 1 : 0, hall.D8811 ? 1 : 0, hall.DAAD5, hall.Saved ? 1 : 0,
+                hall.C594, hall.C5C3];
+            bool ok = want.SequenceEqual(log) && wantEnabled.SequenceEqual(hall.Enabled)
                 && wantCells.SequenceEqual(got)
                 && o.GetProperty("g2f").GetInt32() == globals[0x2F];
             if (!ok)
@@ -203,7 +224,7 @@ public class PodStartMenuTests
                           $"got [{string.Join("; ", log)}] cells {string.Join(",", got)}";
             }
         }
-        Assert.True(n >= 800, $"{n} cases");
+        Assert.True(n >= 700, $"{n} cases ({input} Initialize Mouse/Joystick cases left out)");
         Assert.True(bad == 0, $"{bad} of {n} differ; {first}");
     }
 

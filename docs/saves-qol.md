@@ -17,7 +17,6 @@ from a program; what the options write is the program's own save, made at a poin
 | MORE SLOTS | OFF / ON | `MoreSaveSlots` |
 | BACKUPS | OFF / ON | `SaveBackups` |
 | AUTOSAVE | OFF / 3 / 5 / 9 FILES | `Autosaves` |
-| SAVE ANYWHERE | OFF / ON | `SaveAnywhere` |
 
 MORE SLOTS, BACKUPS and AUTOSAVE need the save list page (26 slots do not fit the program's one-line menu, the
 backups and autosaves are reached from it), so the page is used when any of the first four is on
@@ -97,11 +96,13 @@ Save's own code (wall sets into $4AFA–$4AFF, speed into $49FC, disk into $6E12
 disk bytes and the menu flag it touched are put back, so play goes on exactly as without it. The party records are
 copied (the Amiga's saved names on the copies only). No roster deletes (the player saved nothing).
 
-## Save anywhere (SAVE ANYWHERE)
+## Save from the adventure menu (SAVE)
 
-PoR saves only in camp and in the training hall. With the option on, the command line (3D and overland, outside a
-fight, nothing pending) takes **F5**, the pad's **right stick up** (the fight's up-right diagonal, not read on the command line), a **SAVE**
-word added after the program's words (mouse), and a **SAVE GAME** row on the controls screen. It runs the camp's
+PoR saves only in camp and in the training hall. The 1992 shell's SAVE (MC) is standard on every game since step 18b
+merge step 12 (the SAVE ANYWHERE option is gone; an old settings file's key is ignored): the adventure menu (3D and
+overland, outside a fight, nothing pending) has a **SAVE** word (`ShellAdventure`), and takes **F5**, the pad's
+**right stick up** (the fight's up-right diagonal, not read on the command line), and a **SAVE GAME** row on the
+controls screen. PoD's SAVE runs its camp's save (the slot menu, then the writer; `PodHooks.Save`). It runs the camp's
 Save (`CampScreens.Save`: the program's slot menu, or the save page) without the camp, then the command line's
 redraw, as after View. No time passes, no vector runs.
 
@@ -125,7 +126,7 @@ What it writes, against a camp Save:
 | `more/x.json` (K–Z) | engine saves, no slot letter | the program's slot menus and `--save` never see them |
 | `auto/auto-n.json` | autosaves | same |
 | `backups/x.n.json`, `backups/notes.json` | moved saves, their notes | the backup stays an exact copy |
-| engine save `qol.saves` | `{"kind": "camp" / "hall" / "menu" / "anywhere" / "auto-area" / "auto-fight", "slot": "K"}` (`slot` only for K–Z and autosaves) | what made the save, for the list and for diagnostics; written only while a SAVES option is on, so with all off the save is byte for byte the original's |
+| engine save `qol.saves` | `{"kind": "camp" / "hall" / "menu" / "anywhere" / "auto-area" / "auto-fight", "slot": "K"}` (`slot` only for K–Z and autosaves) | what made the save, for the list and for diagnostics; written only while a SAVES option is on or for the adventure menu's SAVE, so with all off a camp or hall save is byte for byte the original's |
 
 ## Code
 

@@ -130,6 +130,26 @@ public static partial class PodHostScreens
                 g.Player.Print(string.Join(' ', r.Cells), false);
             g.Player.WaitKey();
         }
-        public void DisplayList(IReadOnlyList<PodDisplayEntry> entries) => g.Player.WaitKey();
+        /// <summary>PoD <c>tpov_006b:0ee9</c>'s list on the shell's DISPLAY (<see cref="ShellMagic.Display"/>): the members'
+        /// names as headings, each named effect's line (its id: the names of CS:0EB5's set are not read [?]), the none line.</summary>
+        public void DisplayList(IReadOnlyList<PodDisplayEntry> entries)
+        {
+            var members = g.Memory.Party?.Members ?? [];
+            var rows = new List<string>();
+            var headings = new HashSet<int>();
+            foreach (var e in entries)
+            {
+                if (e.Heading)
+                    headings.Add(rows.Count);
+                rows.Add(e.Kind switch
+                {
+                    PodDisplayKind.Name when e.Member >= 0 && e.Member < members.Count => members[e.Member].Name,
+                    PodDisplayKind.Effect => "  EFFECT " + e.Effect.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    PodDisplayKind.None => "  " + Text(g, "Msg.NoSpellEffects", "NO SPELL EFFECTS"),
+                    _ => "",
+                });
+            }
+            ShellMagic.Display(g.Player, "DISPLAY", rows, headings);
+        }
     }
 }

@@ -5,12 +5,10 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// Pools of Darkness v1.10's town screens as Core screen models (docs/re/pod-town.md section 17): the shop menu PoD
-/// <c>tpov_0052:071e</c>, Buy's list PoD <c>tpov_0052:00d2</c> with the funds lines PoD <c>tpov_0052:0020</c>, the
-/// View menu PoD <c>tpov_00aa:0c9d</c> with its Lay and Cure tests PoD <c>tpov_00aa:3249</c> / <c>:32af</c>, the Items
-/// page's entries and rows PoD <c>tpov_00aa:1067</c>, the money Take list PoD <c>tpov_00b5:0b93</c>. The words are the
-/// program's (data segment Pascal strings); the menus' widgets (<c>tpov_0108</c>) add " Exit" where the word lists have
-/// none. Confirmed against DOSBox-X text cells (PodTownScreenTests, fixtures <c>pod/dosbox-v1.10/town</c>).
+/// Pools of Darkness v1.10's View rules (docs/re/pod-town.md section 17; until backlog step 18b merge step 8 also the
+/// shop's, temple's and vault's screen models; the name kept): the View menu's entries PoD <c>tpov_00aa:0c9d</c> with its Lay and Cure tests PoD
+/// <c>tpov_00aa:3249</c> / <c>:32af</c>, the Items page's entries and rows PoD <c>tpov_00aa:1067</c>, and the program's
+/// data-segment words. The shop, temple and vault are the shell's since merge step 8 (<c>GoldBox.Core.Shell.ShellShop</c>).
 /// </summary>
 public static class PodTownScreens
 {
@@ -39,36 +37,6 @@ public static class PodTownScreens
     /// <summary>A horizontal menu's bottom line: the heading, then the entries' words with a space between.</summary>
     public static string MenuLine(string heading, IEnumerable<string> words) => heading + string.Join(" ", words);
 
-    /// <summary>PoD <c>tpov_0052:071e</c>'s menu entries (Buy View Take Pool Share Appraise Exit): all seven while the
-    /// pool holds money (<c>tpov_00b5:0e45</c>), else without Take (2) and Share (4).</summary>
-    public static IReadOnlyList<int> ShopEntries(bool poolHasMoney) =>
-        poolHasMoney ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 3, 5, 6];
-
-    /// <summary>
-    /// PoD <c>tpov_0052:0020</c>: row 20 "Personal funds:" and row 21 "Pooled funds:  " (CS:0000 / CS:0010 of the unit,
-    /// <paramref name="personalLabel"/> / <paramref name="pooledLabel"/>), each followed by the amount right-aligned in
-    /// 10 columns (root 047F:0FF0): the member's platinum word 0x14B, the pool's platinum dword DS:A7BE (a signed
-    /// longint); at column 1, colour 15. The padding routine keeps the first 10 characters of a longer number (a pool of
-    /// -2147483643 shows "-214748364"; the oracle's).
-    /// </summary>
-    public static (string Personal, string Pooled) Funds(string personalLabel, string pooledLabel, ushort platinum, uint pool) =>
-        (personalLabel + Right(platinum.ToString(CultureInfo.InvariantCulture), 10),
-         pooledLabel + Right(unchecked((int)pool).ToString(CultureInfo.InvariantCulture), 10));
-
-    private static string Right(string s, int width) => s.Length >= width ? s[..width] : new string(' ', width - s.Length) + s;
-
-    /// <summary>
-    /// PoD <c>tpov_0052:00d2</c>'s row for a stock item (rows 1.., column 1, the list window 18..38): a value word +0x3A of
-    /// 0 is set to 1 in the item first; the price by the class global byte 0x27 (<see cref="PodShop.Price"/>); the row is
-    /// <see cref="CotabVenues.ListRow"/> over the item's name as the shop screen built it (PoD <c>tpov_00ec:0484</c>,
-    /// no Ready column). The heading line is "items : " + "Buy" + " Exit".
-    /// </summary>
-    public static string BuyRow(byte[] item, string name, int priceClass)
-    {
-        if (item[0x3A] == 0 && item[0x3B] == 0)
-            item[0x3A] = 1;
-        return PodShop.ListRow(name, PodShop.Price(item, priceClass));
-    }
 
     /// <summary>PoD <c>tpov_00aa:3249</c>: Lay on hands is offered: a paladin (class 0xAE = 3), or a paladin level
     /// 0x15B above 0 while the dual class's old classes are active (<c>tpov_0102:0c12</c>); not in a fight (DS:880C =
@@ -150,17 +118,4 @@ public static class PodTownScreens
     public static IReadOnlyList<string> ItemRows(EclCharacter c, Func<int, string> word, bool detect) =>
         c.Items.Select(it => PodItemNames.Compose(it, word, detect, column: true)).ToList();
 
-    /// <summary>
-    /// PoD <c>tpov_00b5:0b93</c>'s list (window rows 2..8 at column 2; heading "select type of coin " DS:166B, word
-    /// "Select" DS:2B8D, the widget's Exit): a row per coin kind whose pool dword DS:A7BE + 4k is above 0 (signed),
-    /// the coin's name (DS:1123 + 11k), " " and the amount; each new row goes in front, so jewelry comes first.
-    /// </summary>
-    public static IReadOnlyList<string> TakeRows(uint[] pool, Func<int, string> coinName)
-    {
-        var rows = new List<string>();
-        for (int k = 0; k <= 2; k++)
-            if (unchecked((int)pool[k]) > 0)
-                rows.Insert(0, coinName(k) + " " + unchecked((int)pool[k]).ToString(CultureInfo.InvariantCulture));
-        return rows;
-    }
 }

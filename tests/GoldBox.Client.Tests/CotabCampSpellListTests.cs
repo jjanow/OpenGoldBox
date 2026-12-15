@@ -41,21 +41,22 @@ public class CotabCampSpellListTests
     };
 
     private static List<string> Rows(CampSpells spells, CampSpells.ListKind kind) =>
-        SpellLists.Page(new GameText(), Res, spells, Mage(), kind, null)?.Request.Rows.ToList() ?? [];
+        SpellLists.Rows(Res, spells, Mage(), kind).Rows.SelectMany(r => (r.HeadingLevel is { } l
+            ? new[] { Res.LevelName(l) ?? $"LEVEL {l}" } : []).Append(GoldBox.Core.Shell.ShellMagic.RowText(r, id => SpellLists.SpellName(Res, id)))).ToList();
 
     [Fact]
     public void Memory_runs_by_level_with_counts_over_84_slots()
     {
         Assert.Equal(
-            ["LEVEL 1", "  MAGIC MISSILE (2)", "LEVEL 2", "  WEB", "LEVEL 3", "  FIREBALL", "LEVEL 5", "  CONE OF COLD"],
+            ["LEVEL 1", "MAGIC MISSILE (2)", "LEVEL 2", "WEB", "LEVEL 3", "FIREBALL", "LEVEL 5", "CONE OF COLD"],
             Rows(Curse(), CampSpells.ListKind.InMemory));
     }
 
     [Fact]
     public void Pending_and_book_lists_are_curses()
     {
-        Assert.Equal(["LEVEL 2", " *WEB", "LEVEL 3", " *FIREBALL"], Rows(Curse(), CampSpells.ListKind.ToMemorise));
-        Assert.Equal(["LEVEL 2", "  WEB", "LEVEL 7", "  DELAYED BLAST"], Rows(Curse(), CampSpells.ListKind.SpellBook));
+        Assert.Equal(["LEVEL 2", "WEB *", "LEVEL 3", "FIREBALL *"], Rows(Curse(), CampSpells.ListKind.ToMemorise));
+        Assert.Equal(["LEVEL 2", "WEB", "LEVEL 7", "DELAYED BLAST"], Rows(Curse(), CampSpells.ListKind.SpellBook));
     }
 
     [Fact]
@@ -63,8 +64,8 @@ public class CotabCampSpellListTests
     {
         // PoR's builder: slot order, no counts, 21 slots only
         var rows = Rows(new CampSpells(Table, _ => false), CampSpells.ListKind.InMemory);
-        Assert.DoesNotContain("  MAGIC MISSILE (2)", rows);
-        Assert.DoesNotContain("  CONE OF COLD", rows);
+        Assert.DoesNotContain("MAGIC MISSILE (2)", rows);
+        Assert.DoesNotContain("CONE OF COLD", rows);
     }
 
     [Fact]

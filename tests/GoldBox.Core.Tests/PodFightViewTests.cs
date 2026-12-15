@@ -94,8 +94,7 @@ public class PodFightViewTests
             Assert.NotNull(f.PodUse); // the turn menu's Use goes to the host's Items page
             f.Record(member)[CombatRecord.ItemUseAllowed] = 0;
             withoutFlag = f.PodUse!(member); // Exit at once
-            var noUse = player.Lists[^1].Shown!;
-            Assert.DoesNotContain(1, noUse);
+            Assert.DoesNotContain("Use", player.Lists[^1].Word.Split(' '));
             f.Record(member)[CombatRecord.ItemUseAllowed] = 1;
             var wand = member.Items[0].ToArray();
             wand[0x3D] = (byte)spell; // casts the spell
@@ -106,7 +105,7 @@ public class PodFightViewTests
             member[0x1F0] = 1; // computer-controlled: the AI's pick
             player.ListAnswers.Enqueue((1, member.Items.Count - 1)); // Use on the wand
             used = f.PodUse!(member);
-            Assert.Contains(1, player.Lists[^1].Shown!);
+            Assert.Contains("Use", player.Lists[^1].Word.Split(' '));
         };
         try
         {

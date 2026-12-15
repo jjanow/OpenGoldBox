@@ -168,10 +168,10 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
 
     public void Pause(int milliseconds) => runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(milliseconds)));
 
-    private IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> _page = [];
+    private IReadOnlyList<GoldBox.Core.Game.PodPageDraw> _page = [];
 
     /// <summary>The full-screen page shown now (PoD's character page; empty: none), for drawing on the UI thread.</summary>
-    public IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> PageDraws
+    public IReadOnlyList<GoldBox.Core.Game.PodPageDraw> PageDraws
     {
         get
         {
@@ -180,7 +180,7 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
         }
     }
 
-    public void Page(IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> draws)
+    public void Page(IReadOnlyList<GoldBox.Core.Game.PodPageDraw> draws)
     {
         lock (_gate)
             _page = draws.ToList();
@@ -329,14 +329,17 @@ public sealed class PodClientPlayer(ScriptRunner runner, IReadOnlyDictionary<str
     public int InputNumber() =>
         runner.Ask(new TextRequest("", Numeric: true, MaxLength: 5)) is string s && int.TryParse(s, out int n) ? n : 0;
 
-    /// <summary>PoD's amount question <c>tpov_00b5:019b</c>: the program's key loop (<see cref="PodAmountInput"/>) on
-    /// raw keys, the line drawn by the screen (<see cref="PodAmountRequest"/>).</summary>
+    /// <summary>The shell's amount (PoD <c>tpov_00b5:019b</c>'s question; since backlog step 18b merge step 8 the Client's
+    /// numeric input, <see cref="TextRequest.Maximum"/>, in place of PoD's own key loop): the amount typed, clamped to
+    /// <paramref name="max"/>; nothing typed or Escape: 0.</summary>
     public long InputAmount(string prompt, long max, byte colour)
     {
-        var q = new GoldBox.Core.Game.PodAmountInput(prompt, max, colour);
-        while (!q.Done)
-            q.Key(runner.Ask(new PodAmountRequest(q)) is ValueTuple<byte, byte> k ? k.Item1 : (byte)0x1B);
-        return q.Value;
+        int digits = Math.Max(1, Math.Max(0, max).ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
+        var s = runner.Ask(new TextRequest(prompt, Numeric: true, MaxLength: digits)
+        {
+            Maximum = max is >= 0 and <= ushort.MaxValue ? (ushort)max : null,
+        }) as string ?? "";
+        return long.TryParse(s, out long n) ? Math.Clamp(n, 0, Math.Max(0, max)) : 0;
     }
 
     public string InputString() => runner.Ask(new TextRequest("", Numeric: false, MaxLength: 40)) as string ?? "";

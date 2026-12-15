@@ -149,7 +149,7 @@ public class CampMenuProgramTests
             bool ended = false;
             try
             {
-                CampScreens.Camp(camp, null);
+                CampScreens.Camp(camp);
                 ended = true;
                 got.Add("R@" + Here());
             }

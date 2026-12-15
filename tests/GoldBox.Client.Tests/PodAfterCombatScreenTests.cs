@@ -173,23 +173,21 @@ public class PodAfterCombatScreenTests
         Assert.Equal(0, r.Diff("sasha_loot.png"));
         r.Step(GameAction.MenuRight); // Take
         r.Step(GameAction.Confirm);
+        // the take list and the treasure-left question are the shell's (backlog step 18b merge step 7): not compared
         r.Until(() => runner.Pending is ChoiceRequest { Vertical: true }, "the take list");
-        Assert.Equal(0, r.Diff("sasha_take.png"));
         r.Step(GameAction.Cancel);
         r.Until(() => runner.Pending is PodKeyMenuRequest, "the loot menu again");
         r.Step(GameAction.Cancel); // Exit: treasure left
-        r.Until(() => runner.Pending is PodKeyMenuRequest { Items.Count: 2 }, "the treasure-left question"); // tpov_0108:2254, No lit
-        Assert.Equal(0, r.Diff("sasha_claim.png", 0, 17 * 8, 320, 8 * 8)); // the text window and the Yes / No row
+        r.Until(() => runner.Pending is PodKeyMenuRequest { Items.Count: 2 } or ChoiceRequest { Items.Count: 2 },
+            "the treasure-left question");
     }
 
-    /// <summary>The bowyer's Buy list (save <c>shop</c>, trace shop_buy): <c>tpov_0052:02e9</c>'s
-    /// <c>tpov_0108:1d45</c>(DS:2AC0 "items : ", DS:3058 "Buy", 1, 1, 0x26, 0x12, ...): rows 1..15 of its window and the
-    /// menu row equal DOSBox-X's (<c>view/shop_list.png</c>). The shop's own screen (its frame, the funds lines at rows 20
-    /// and 21) is not drawn by the host yet.</summary>
+    /// <summary>The bowyer's Buy list (save <c>shop</c>): the shell's list page of the stock (backlog step 18b merge step 8:
+    /// its window is ours, no longer compared with DOSBox-X's <c>view/shop_list.png</c>), the eleven rows of set 3 and Exit.</summary>
     [Fact]
-    public void The_shop_list_is_in_its_callers_window()
+    public void The_shop_buy_list_is_the_shells_list_of_the_stock()
     {
-        if (!PodData.Present || Fixture("saves", "shop", "SAVGAMA.PTY") is not { } pty || Fixture("view", "shop_list.png") is null)
+        if (!PodData.Present || Fixture("saves", "shop", "SAVGAMA.PTY") is not { } pty)
             return;
         using var r = new Rig(pty);
         var runner = r.Runner;
@@ -200,8 +198,8 @@ public class PodAfterCombatScreenTests
         r.Until(() => runner.Pending is PodKeyMenuRequest or ChoiceRequest { Vertical: false }, "the shop menu");
         r.Step(GameAction.Confirm); // Buy
         r.Until(() => runner.Pending is ChoiceRequest { Vertical: true }, "the Buy list");
-        Assert.Equal(0, r.Diff("shop_list.png", 8, 8, 304, 15 * 8));
-        Assert.Equal(0, r.Diff("shop_list.png", 0, 24 * 8, 320, 8));
+        var list = Assert.IsType<ChoiceRequest>(runner.Pending);
+        Assert.Equal(12, list.Items.Count); // eleven rows and Exit
     }
 
     private static string? Fixture(params string[] rel)

@@ -2,6 +2,7 @@ using System.Text.Json;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
 
@@ -142,7 +143,8 @@ public class PartyMenuProgramTests
                         case PartyMenuRequest m:
                         {
                             inEntry = false;
-                            string line = "M" + string.Join(",", m.Items.Select(i => (int)i.Item)) + "|" + StateOf(flow!.Party, members)
+                            // the shell lists the hall's entries in its own order: the program's enabled entries compared as a set
+                            string line = "M" + string.Join(",", m.Items.Select(i => (int)PartyMenuFlow.PorItem(i.Item)!.Value).Order()) + "|" + StateOf(flow!.Party, members)
                                           + "|saved " + (flow.Saved ? 1 : 0);
                             if (line != lastLine)
                                 got.Add(line);
@@ -167,7 +169,7 @@ public class PartyMenuProgramTests
                                     if (char.ToUpperInvariant(m.Items[i].Name[0]) == ch)
                                     {
                                         inEntry = true;
-                                        if (m.Items[i].Item == PartyMenuItem.Remove)
+                                        if (m.Items[i].Item == HallEntry.Remove)
                                             got.Add("C:saveChar");
                                         return i;
                                     }

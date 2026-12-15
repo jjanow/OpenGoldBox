@@ -4,6 +4,7 @@ using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Pod;
 
 namespace GoldBox.Client.Screens;
@@ -27,11 +28,11 @@ public sealed partial class PodExploreScreen : IScreen
     private readonly ScriptRunner _runner;
     private readonly IScreenHost _host;
     private readonly TextFont _font;
-    private readonly string[] _words;
+    /// <summary>The adventure menu's rules on PoD (<see cref="ShellAdventure"/>).</summary>
+    private readonly AdventureRules _adventure;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly string _savesRoot;
-    private readonly char _slot;
-    private int _lit;
+    /// <summary>The adventure menu's lit word.</summary>
+    private AdventureCommand _lit = AdventureCommand.Area;
     private int _selected;
     private string _typed = "";
     private PlayerRequest? _shown;
@@ -63,13 +64,14 @@ public sealed partial class PodExploreScreen : IScreen
         _runner = runner;
         _host = host;
         _font = font;
-        _savesRoot = savesRoot;
-        _slot = slot;
-        // DS:2F3A (PoD): "Move Area Cast View Encamp Search Look"; the Move word is dropped (decision s156: one scheme,
-        // the arrows walk), so the words are entries 1–6 of the program's menu.
-        var line = client.Content.ModuleTexts()?.GetValueOrDefault("PodExplore.CommandLine");
-        var all = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        _words = all.Length == 7 ? all[1..] : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
+        // The shell's adventure menu (merge step 12); PoD's overland keeps ENCAMP only (tpov_0068:0214), no INV (no
+        // special items in PoD), SAVE through the camp's save (PodHooks.Save).
+        _adventure = new AdventureRules
+        {
+            Overland = () => !game.Loop.InView3D,
+            OverlandCommands = ShellAdventure.PodOverland,
+            Save = client.Hooks.Save is not null,
+        };
         _combat = new PodCombatClient(game, runner, font);
         // The outside engine's handler lines (exploring, the camp, its rest): tpov_00ec:1b08's out-of-fight branch (s188).
         GoldBox.Client.Play.PodOutsideEffects.Attach(game, _combat.Chooser.Text);
@@ -130,16 +132,15 @@ public sealed partial class PodExploreScreen : IScreen
             if (Idle)
             {
                 int x = 0;
-                for (int i = 0; i < _words.Length; i++)
+                foreach (var w in Line)
                 {
-                    if (!Offered(i))
-                        continue;
-                    if (col >= x && col < x + _words[i].Length)
+                    int n = ShellAdventure.Word(w).Length;
+                    if (col >= x && col < x + n)
                     {
-                        _lit = i;
+                        _lit = w;
                         return GameAction.Confirm;
                     }
-                    x += _words[i].Length + 1;
+                    x += n + 1;
                 }
             }
             return null;
@@ -269,53 +270,48 @@ public sealed partial class PodExploreScreen : IScreen
         });
 
     /// <summary>
-    /// The command line's word <paramref name="i"/> (DS:2F3A's entries 1–6: Area, Cast, View, Encamp, Search, Look) is
-    /// offered: in 3D all six; on the overland (mode 3 with $0024 ≠ 0) PoD <c>tpov_0068:0214</c> clears the entries and
-    /// adds only 0 (Move, the arrows here by s156) and 4 (Encamp), and calls no member keys (read s186; DOSBox-X shows
-    /// "MOVE ENCAMP").
+    /// The adventure menu now (<see cref="ShellAdventure.Line"/>): in 3D every word; on the overland (mode 3 with $0024 ≠
+    /// 0) PoD <c>tpov_0068:0214</c> clears the entries and adds only 0 (Move, the arrows here by s156) and 4 (Encamp), and
+    /// calls no member keys (read s186; DOSBox-X shows "MOVE ENCAMP"), so ENCAMP and the shell's SAVE.
     /// </summary>
-    private bool Offered(int i) => _game.Loop.InView3D || i == 3;
+    private IReadOnlyList<AdventureCommand> Line => ShellAdventure.Line(_adventure);
 
     private void CommandLine(ActionInput input)
     {
-        if (!Offered(_lit))
-            _lit = 3;
+        var line = Line;
+        if (!line.Contains(_lit))
+            _lit = AdventureCommand.Encamp;
         if (input.NewInput is (InputDevice.Keyboard, "OemComma" or "OemPeriod"))
         {
-            int n = _words.Length, step = input.NewInput is (InputDevice.Keyboard, "OemComma") ? n - 1 : 1;
-            for (int k = 0; k < n; k++)
-                if (Offered(_lit = (_lit + step) % n))
-                    break;
+            int n = line.Count, step = input.NewInput is (InputDevice.Keyboard, "OemComma") ? n - 1 : 1;
+            int at = Math.Max(0, IndexOf(line, _lit));
+            _lit = line[(at + step) % n];
             return;
         }
-        if (input.Pressed(GameAction.SaveAnywhere))
-        {
-            var path = PodClient.WriteSave(_game, _slot, _savesRoot);
-            Console.Error.WriteLine($"PoD save {_slot}: {path}");
-            return;
-        }
-        int? word = input.Pressed(GameAction.Confirm) ? _lit
-            : input.Pressed(GameAction.AreaMap) ? 0
-            : input.Pressed(GameAction.Cast) ? 1
-            : input.Pressed(GameAction.View) ? 2
-            : input.Pressed(GameAction.Encamp) ? 3
-            : input.Pressed(GameAction.Search) ? 4
-            : input.Pressed(GameAction.Look) ? 5
+        AdventureCommand? word = input.Pressed(GameAction.Confirm) ? _lit
+            : input.Pressed(GameAction.AreaMap) ? AdventureCommand.Area
+            : input.Pressed(GameAction.Cast) ? AdventureCommand.Cast
+            : input.Pressed(GameAction.View) ? AdventureCommand.View
+            : input.Pressed(GameAction.Encamp) ? AdventureCommand.Encamp
+            : input.Pressed(GameAction.Search) ? AdventureCommand.Search
+            : input.Pressed(GameAction.Look) ? AdventureCommand.Look
+            : input.Pressed(GameAction.SaveAnywhere) ? AdventureCommand.Save
             : null;
         bool overland = !_game.Loop.InView3D;
-        if (word is { } offeredWord && !Offered(offeredWord))
-            word = null; // the overland's menu has Move and Encamp only (tpov_0068:0214, mode 3 with $0024: entries 0 and 4)
+        if (word is { } offered && !line.Contains(offered))
+            word = null; // a word the line does not offer now (the overland's: ENCAMP and SAVE)
         if (word is { } w)
         {
             _lit = w;
             switch (w)
             {
-                case 0: if (!overland) Run(PodCommand.Area); break;
-                case 1: Hook(_client.Hooks.Cast, "CAST"); break;
-                case 2: Hook(_client.Hooks.View, "VIEW"); break;
-                case 3: Run(PodCommand.Encamp); break;
-                case 4: if (!overland) Run(PodCommand.Search); break;
-                case 5: if (!overland) Run(PodCommand.Look); break;
+                case AdventureCommand.Area: Run(PodCommand.Area); break;
+                case AdventureCommand.Cast: Hook(_client.Hooks.Cast, "CAST"); break;
+                case AdventureCommand.View: Hook(_client.Hooks.View, "VIEW"); break;
+                case AdventureCommand.Encamp: Run(PodCommand.Encamp); break;
+                case AdventureCommand.Search: Run(PodCommand.Search); break;
+                case AdventureCommand.Look: Run(PodCommand.Look); break;
+                case AdventureCommand.Save: Hook(_client.Hooks.Save, "SAVE"); break;
             }
             return;
         }
@@ -394,6 +390,13 @@ public sealed partial class PodExploreScreen : IScreen
                     _runner.Answer(_typed);
                     return;
                 }
+                if (input.Pressed(GameAction.Cancel) && t.Maximum is not null)
+                {
+                    _runner.Answer(""); // the amount left: nothing typed
+                    return;
+                }
+                if (t.Numeric && input.LastDevice == InputDevice.Gamepad && PadAmount(t, input))
+                    break;
                 if (input.NewInput is (InputDevice.Keyboard, "Back") && _typed.Length > 0)
                     _typed = _typed[..^1];
                 else if (input.NewInput is (InputDevice.Keyboard, var key) && DosKeys.Printable(key, input.NewShifted) is { } ch
@@ -468,7 +471,8 @@ public sealed partial class PodExploreScreen : IScreen
         // from PICTURE's path only)
         if (M.GameMode != 0 && (_player.Picture is null || _player.ScriptPicture) && _player.Outdoor is null
             && (M.PodLineHeld ?? (M.Position.X, M.Position.Y, M.Position.Facing)) is var (lx, ly, lf)
-            && PodPositionLine.Text(M.PodGlobals, lx, ly, lf, M.GameMode) is { } line)
+            && GoldBox.Core.Shell.Rules1992.StatusLine1992.Pod(M.PodGlobals, lx, ly, lf, M.GameMode) is { } fields
+            && ShellStatus.Line(fields) is var line)
             DrawSteps(frame, [new(PodPositionLine.Column, PodPositionLine.Row, 0, null, PodPositionLine.Right, PodPositionLine.Row),
                 new(PodPositionLine.Column, PodPositionLine.Row, PodPositionLine.Colour, line)]);
         var lines = _player.Lines;
@@ -518,27 +522,31 @@ public sealed partial class PodExploreScreen : IScreen
             case TextRequest t:
                 Chrome.Text(frame, _font, 0, MenuRow, Cut(t.Prompt + _typed + "_", 40), Chrome.White);
                 return;
-            case PodAmountRequest { Input: var a }:
-                // tpov_00b5:019b: the prompt at (0, 24) in the caller's colour, the digits after it in 15
-                Chrome.Text(frame, _font, 0, MenuRow, Cut(a.Prompt, 40), a.Colour);
-                Chrome.Text(frame, _font, a.Prompt.Length, MenuRow, Cut(a.Digits, 40 - a.Prompt.Length), Chrome.White);
-                return;
             case null when Idle && _game.Loop.ReadsKeys:
             {
                 int x = 0;
-                for (int i = 0; i < _words.Length && x < 40; i++)
+                foreach (var c in Line)
                 {
-                    if (!Offered(i))
-                        continue;
-                    byte colour = i == _lit ? Chrome.White : Chrome.Green;
-                    Chrome.Text(frame, _font, x, MenuRow, Cut(_words[i], 40 - x), colour);
-                    x += _words[i].Length + 1;
+                    if (x >= 40)
+                        break;
+                    string word = ShellAdventure.Word(c);
+                    byte colour = c == _lit ? Chrome.White : Chrome.Green;
+                    Chrome.Text(frame, _font, x, MenuRow, Cut(word, 40 - x), colour);
+                    x += word.Length + 1;
                 }
                 return;
             }
         }
     }
 
+
+    private static int IndexOf(IReadOnlyList<AdventureCommand> line, AdventureCommand c)
+    {
+        for (int i = 0; i < line.Count; i++)
+            if (line[i] == c)
+                return i;
+        return -1;
+    }
 
     private static string Cut(string s, int n) => s.Length <= n ? s : s[..Math.Max(0, n)];
 

@@ -107,7 +107,7 @@ public class CampScreenTests
         answers.Add(5);                                       // EXIT the camp
         var (t, s) = Context(new Script([.. answers]), Member("ANNA"));
         var camp = Camp(t);
-        Assert.False(VenueScreens.Camp(camp, null));
+        Assert.False(VenueScreens.Camp(camp));
         Assert.Equal("08:00", GameClock.Format(camp.Memory));
         var restMenu = s.Asked.OfType<ChoiceRequest>().ElementAt(1);
         Assert.Equal("RYHMIDE", restMenu.Hotkeys);
@@ -125,7 +125,7 @@ public class CampScreenTests
             true, 0,                    // input at the first poll (the frame after the first line); Stop resting? YES
             5), Member("ANNA"));
         var camp = Camp(t);
-        VenueScreens.Camp(camp, null);
+        VenueScreens.Camp(camp);
         Assert.Equal("00:25", GameClock.Format(camp.Memory));   // five ticks, the line, then the poll before the sixth
         Assert.Equal(0, s.Left);
     }
@@ -197,7 +197,7 @@ public class CampScreenTests
         answers.Add(5);                 // EXIT camp
         var (t, s) = Context(new Script([.. answers]), c);
         var camp = Camp(t);
-        VenueScreens.Camp(camp, null);
+        VenueScreens.Camp(camp);
         Assert.Equal(3, c[0x2B]);
         Assert.Equal("04:15", GameClock.Format(camp.Memory));
         Assert.Equal(0, s.Left);
@@ -219,7 +219,7 @@ public class CampScreenTests
             null,                       // "bids you farewell" key
             6, 5), a, b);               // EXIT alter (the shell's line: word 6), EXIT camp
         var camp = Camp(t);
-        VenueScreens.Camp(camp, null);
+        VenueScreens.Camp(camp);
         Assert.Same(b, Assert.Single(t.Party.Members));
         Assert.Equal(1, camp.Memory.Read(EclPartyRules.PartySizeCell));
         Assert.Equal(0, s.Left);
@@ -248,7 +248,7 @@ public class CampScreenTests
             Trade = c.Trade, State = c.State, Spells = c.Spells, Rest = c.Rest, Memory = c.Memory,
             EditIcon = edited.Add,
         };
-        VenueScreens.Camp(c, null);
+        VenueScreens.Camp(c);
         Assert.Same(a, Assert.Single(edited));
         Assert.All(s.Asked.OfType<ChoiceRequest>().Where(r => r.PartySelect), r => Assert.True(r.ExtendedKeysPickFirst));
         Assert.Equal(0, s.Left);
@@ -271,7 +271,7 @@ public class CampScreenTests
             Trade = c.Trade, State = c.State, Spells = c.Spells, Rest = c.Rest, Memory = c.Memory,
             EditIcon = edited.Add,
         };
-        VenueScreens.Camp(c, null);
+        VenueScreens.Camp(c);
         Assert.Same(b, Assert.Single(edited));
         Assert.Equal(0, s.Left);
     }
@@ -287,7 +287,7 @@ public class CampScreenTests
             1,                          // EXIT (SLOWER EXIT at 0)
             5,                          // ANIM (the shell's, PICS gone)
             6, 5), Member("ANNA"));     // EXIT alter, EXIT camp
-        VenueScreens.Camp(Camp(t, m), null);
+        VenueScreens.Camp(Camp(t, m));
         Assert.Equal(0, CampSettings.Speed(m));
         Assert.Equal(0, m.CotabAnimationOn);
         Assert.Equal(0, s.Left);
@@ -301,7 +301,7 @@ public class CampScreenTests
             0, 1,                       // SAVE, slot B
             1,                          // Quit to DOS? NO
             5), Member("ANNA"));
-        VenueScreens.Camp(Camp(t, saved: saved), null);
+        VenueScreens.Camp(Camp(t, saved: saved));
         Assert.Equal(['B'], saved);
         Assert.Equal(0, s.Left);
     }
@@ -345,7 +345,7 @@ public class CampScreenTests
             null,                       // START 0x2EEA's healed words, the pause
             null,                       // nothing memorised now: "has no spells memorized" pause
             5, 5), a, b);
-        VenueScreens.Camp(Camp(t), null);
+        VenueScreens.Camp(Camp(t));
         Assert.True((a[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         Assert.Equal(3, b[0x11B]);      // 1d8 with every draw 0 → 1
         Assert.Equal(0, s.Left);
@@ -362,7 +362,7 @@ public class CampScreenTests
     /// </summary>
     [Theory]
     [InlineData(true, 2)]
-    [InlineData(false, 0)]
+    [InlineData(false, 1)] // PoR starts afresh: the shell's list opens on its first spell (row 0 is the level's heading)
     public void Curses_cast_list_comes_back_on_the_row_picked(bool cotab, int secondSelected)
     {
         var a = Member("ANNA");
@@ -406,7 +406,7 @@ public class CampScreenTests
             0,                          // Lose it? YES
             null,                       // nothing memorised now: message key
             5, 5), a);
-        VenueScreens.Camp(Camp(t), null);
+        VenueScreens.Camp(Camp(t));
         Assert.True((a[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
         Assert.Equal(0, s.Left);
     }
@@ -554,7 +554,7 @@ public class CampScreenTests
         // The camp keeps it while it runs and clears it at its end (0x197E9).
         memory.SpellGlobals.Ds6DB5 = b;
         var (t3, s3) = Context(new Script(5), a, b); // EXIT
-        Assert.False(VenueScreens.Camp(Camp(t3, memory), null));
+        Assert.False(VenueScreens.Camp(Camp(t3, memory)));
         Assert.Null(memory.SpellGlobals.Ds6DB5);
         Assert.Equal(0, s3.Left);
     }

@@ -1913,7 +1913,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>View's Items page and Drop's coin list (0x21F32, 0x234E1; the party menu's, <see cref="PartyMenuFlow"/>),
     /// set with <see cref="ViewPage"/>.</summary>
-    public Func<EclCharacter, IReadOnlyList<ItemsEntry>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; set; }
+    public Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; set; }
 
     /// <summary><see cref="TradeContext.ItemsFrameDrawn"/> for <see cref="ItemsPage"/>, set with it.</summary>
     public Action? ItemsFrame { get; set; }
@@ -1929,7 +1929,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// View's page and menu as the program draws them (0x21AED; the party menu's, <see cref="PartyMenuFlow.ViewPage"/>),
     /// for the camp's, shop's, temple's and loot menu's View; null: <see cref="CharacterView"/>'s own page.
     /// </summary>
-    public Func<EclCharacter, IReadOnlyList<ViewEntry>, int>? ViewPage { get; set; }
+    public Func<EclCharacter, IReadOnlyList<string>, int>? ViewPage { get; set; }
 
     /// <summary>The screens' shared menu highlight (Program's one cell), for the camp's Curse reset; null in tests.</summary>
     public MenuHighlight? MenuHighlight { get; set; }
@@ -2204,8 +2204,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 keptCell = (hl, hl.Index);
                 hl.Index = 0;
             }
-            interrupted = VenueScreens.Camp(camp, !IsSotsb() ? Resources.CampMenu
-                : camp.SotsbLoadQuestion is not null ? CampScreens.SotsbAmigaCampLine : CampScreens.SotsbCampLine);
+            interrupted = VenueScreens.Camp(camp);
         }
         finally
         {
@@ -2245,8 +2244,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// removal and the load (<see cref="PartyMenuFlow"/>'s <c>SotsbMenuHooks.CampLoad</c>); null: no Load in the camp.</summary>
     public Action? SotsbCampLoad { get; set; }
 
-    /// <summary>SotSB Amiga: the camp Load's question words (<c>h0:2949</c>, the start menu's own wording); null: no Load.</summary>
-    public Func<string>? SotsbLoadQuestion { get; set; }
 
     /// <summary>
     /// The command line's V (0x1710F / 0x17327 → 0x21AED): the View page and menu on the current member, as the camp's,
@@ -2333,8 +2330,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Save = SaveGame,
             Saves = Saves,
             Quit = Quit,
-            // SotSB Amiga v1.0's camp Load (h0:2516); DOS's camp has none
-            SotsbLoadQuestion = IsSotsb() && AmigaView.On && SotsbCampLoad is not null ? SotsbLoadQuestion : null,
+            // The camp's LOAD (the 1992 games'): SotSB Amiga v1.0's own (h0:2516, the start menu on the running game);
+            // else the save list and the screen's load (CampScreens.LoadFromCamp)
+            Load = IsSotsb() && AmigaView.On && SotsbCampLoad is not null ? c => c.SotsbLoadTaken = true
+                : Saves is not null ? CampScreens.LoadFromCamp : null,
             // On the overland the editor's end reloads icon slots 11 and 12 (0x1D84A), one of them a marker slot.
             // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130) and needs none: Curse's
             // overland marker is no icon but an 8 x 8 cell of colour 15 (DS:8C90, tpov_0109; cotab-ecl.md "The
@@ -2351,11 +2350,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Refuse = IsSotsb() ? Refuse : null,
             SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,
             SotsbRandom = IsSotsb() ? n => random((ushort)n) : null, // SotSB's Fix tpov_00e1:2f86 (SotsbCampFix)
-            Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false))
-            {
-                Pools = () => CampCare.FixPools(), // CAMP FIX = POOLS: Pools of Darkness's FIX
-                Effects = effects,
-            },
+            Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)), // Curse's FIX rule (PoR, Curse)
         };
         // Curse: a handler run outside a fight with a pick or a cast (the specials, the rays 0x57) asks through the
         // camp's answers: the combat-only lines and yes/no, the member pick, the end's clear (CampScreens.CastHooks).

@@ -3,15 +3,15 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// The camp's FIX, ported from Curse of the Azure Bonds DOS v1.3 (tpov_009d:2338, docs/re/cotab-fix.md) onto Pool of
-/// Radiance's camp (QoL option, off = PoR's camp without it). FIX does not touch the memorised spells: it rolls the
+/// The camp's FIX, ported from Curse of the Azure Bonds DOS v1.3 (tpov_009d:2338, docs/re/cotab-fix.md): Curse's FIX rule
+/// and Pool of Radiance's (the shell's FIX, <see cref="Shell.ShellFix"/>, standard on every game, s193). FIX does not touch the memorised spells: it rolls the
 /// cures the okay members have memorised, works out a rest time from their cleric spell slots, rests that long without
 /// the rest-time menu (<see cref="CampRest.Run(ICampRestUi, bool)"/> quiet), and when the rest was not interrupted
 /// rolls one cure per cleric slot and hands the pool out in party order. Record offsets are PoR's (Curse's in brackets):
 /// status 0x10C [0x195], max HP 0x32 [0x78], HP 0x11B [0x1A4], memorised 0x17 × 21 [0x1E × 84], cleric level 1 slots
 /// 0xB2 [0x12D]; Curse's cleric level 4 and 5 slots [0x130, 0x131] have no PoR byte and count 0.
 /// </summary>
-public sealed partial class CampFix(CampRest rest, Func<ushort, ushort> random, Func<EclCharacter, byte, bool> heal)
+public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<EclCharacter, byte, bool> heal)
 {
     /// <summary>Curse's cure spell ids (its memorised bytes): Cure Light Wounds 3 (PoR's id too), Cure Serious Wounds
     /// 0x3A, Cure Critical Wounds 0x47 (beyond PoR's spells, never memorised there).</summary>
@@ -46,13 +46,10 @@ public sealed partial class CampFix(CampRest rest, Func<ushort, ushort> random, 
     /// tpov_009d:2338: nothing when no HP are missing. Else the memorised cures are rolled (1f22), the rest time set
     /// (20ed, the old rest time kept), the quiet rest run; interrupted, it returns true at once (no healing, the rest
     /// time left as the loop left it). Else the slot cures are rolled (1fdd), the pool handed out (2280), and the rest
-    /// time put back. <paramref name="healed"/> runs after the healing (the program redraws the party list). With
-    /// <see cref="Pools"/> on, Pools of Darkness's FIX runs instead (<see cref="RunPools"/>).
+    /// time put back. <paramref name="healed"/> runs after the healing (the program redraws the party list).
     /// </summary>
     public bool Run(ICampRestUi ui, Action? healed = null)
     {
-        if (Pools())
-            return RunPools(ui, healed);
         if (Missing() == 0)
             return false;
         int pool = 0;

@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
@@ -57,8 +58,8 @@ public class ItemsPageTalkTests
             {
                 // First the answer under test on row 0, then Exit.
                 if (pages++ == 0 && q.Dequeue() is ItemsEntry e)
-                    return new ListAnswer(entries.ToList().IndexOf(e), 0);
-                return new ListAnswer(entries.Count - 1, 0);
+                    return new ListAnswer(entries.ToList().IndexOf(ShellItems.Word(e)), 0);
+                return new ListAnswer(entries.Count, 0);
             },
         };
         return (t, seen, talk, c);

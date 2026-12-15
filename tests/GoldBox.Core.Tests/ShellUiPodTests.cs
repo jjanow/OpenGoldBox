@@ -17,7 +17,7 @@ public class ShellUiPodTests
         public List<string> Log { get; } = [];
         public (byte, int?) ListAnswer { get; set; } = (0x1B, null);
         public PodListWindowSpec? Spec { get; private set; }
-        public List<IReadOnlyList<PodCharacterPage.Draw>> Pages { get; } = [];
+        public List<IReadOnlyList<PodPageDraw>> Pages { get; } = [];
         public string Typed { get; set; } = "";
         public void Print(string text, bool clearFirst) => Log.Add($"print {text} {clearFirst}");
         public void PrintReturn() { }
@@ -48,7 +48,7 @@ public class ShellUiPodTests
             Log.Add($"list {prompt}|{string.Join("/", rows)}");
             return ListAnswer;
         }
-        public void Page(IReadOnlyList<PodCharacterPage.Draw> draws) => Pages.Add([.. draws]);
+        public void Page(IReadOnlyList<PodPageDraw> draws) => Pages.Add([.. draws]);
         public Queue<(int, bool)> Keys { get; } = new();
         public byte? Lit { get; private set; }
         public void SetMenuLit(byte lit) => Lit = lit;

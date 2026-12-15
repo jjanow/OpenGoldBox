@@ -26,8 +26,14 @@ public class PodGameTests
         public ushort Menu(string? prompt, IReadOnlyList<string> items, bool vertical)
         {
             Log.Add("menu " + string.Join("/", items));
-            return Answers.Count > 0 ? Answers.Dequeue() : (ushort)0;
+            if (Answers.Count > 0)
+                return Answers.Dequeue();
+            // Past the script every menu answers 0; a flow still asking long after loops (s198): fail the test instead.
+            if (++_dry > 500)
+                throw new InvalidOperationException("the answers ran out 500 menus ago and the flow still asks: " + string.Join("/", items));
+            return 0;
         }
+        private int _dry;
         public int InputNumber() => 0;
         public string InputString() => " ";
         public void WaitKey() => Log.Add("key");
@@ -53,8 +59,8 @@ public class PodGameTests
             return ListAnswers.Count > 0 ? ListAnswers.Dequeue() : ((byte)0x1B, null);
         }
         /// <summary>The last page shown.</summary>
-        public IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> PageShown { get; private set; } = [];
-        public void Page(IReadOnlyList<GoldBox.Core.Game.PodCharacterPage.Draw> draws) => PageShown = [.. draws];
+        public IReadOnlyList<GoldBox.Core.Game.PodPageDraw> PageShown { get; private set; } = [];
+        public void Page(IReadOnlyList<GoldBox.Core.Game.PodPageDraw> draws) => PageShown = [.. draws];
     }
 
     internal static string Module() =>

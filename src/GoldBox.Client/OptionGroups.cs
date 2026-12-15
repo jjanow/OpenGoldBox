@@ -55,7 +55,7 @@ public static class OptionGroups
             SettingToggle.ShrinkToFit(settings, hooks.ShrinkToFit, hooks.Saved),
             SettingToggle.Font(settings, hooks.Font, hooks.Saved)]),
         new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, hooks.Journal, hooks.Saved)]),
-        new OptionGroup("CAMP", [SettingToggle.Fix(settings, hooks.Saved), SettingToggle.SpellSets(settings, hooks.Saved)]),
+        new OptionGroup("CAMP", [SettingToggle.SpellSets(settings, hooks.Saved)]),
         new OptionGroup("COMBAT", [SettingToggle.WeaponSets(settings, hooks.Saved)]),
         new OptionGroup("INFO", [SettingToggle.PartyHud(settings, null, hooks.Saved)]),
         new OptionGroup("AUTOMAP", SettingToggle.AutomapGroup(settings, hooks.Saved)),

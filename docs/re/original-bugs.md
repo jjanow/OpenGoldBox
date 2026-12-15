@@ -246,9 +246,11 @@ Begin, Return ×4). The engine draws the layout when the loaded game starts: the
 pixel-equal to DOSBox-X on those five shots (0 in the box; the text rows equal), only the screen around them
 differs (3066 pixels in cells 1–15 outside the box, the party list and the frame). Fixed by leaving it so.
 
-## Pools of Darkness (camp FIX, POOLS choice)
+## Pools of Darkness (camp FIX)
 
-The CAMP FIX option's POOLS choice ports PoD's FIX onto PoR's camp (`cotab-fix.md` "PoD's FIX"). Addresses are
+Found while porting PoD's FIX onto PoR's camp (the CAMP FIX option's POOLS choice, removed s198: PoR now runs Curse's
+FIX). The fixes live on in PoD's own FIX on PoD's records (`PodCampFix`, run by the shell's `ShellFix`;
+`cotab-fix.md` "PoD's FIX"). Addresses are
 offsets in the PoD DOS v1.10 program (GAME.OVR overlay units, Ghidra project `pod110`).
 
 | Bug | Original behaviour | Engine | Where | Spec |
@@ -259,7 +261,7 @@ offsets in the PoD DOS v1.10 program (GAME.OVR overlay units, Ghidra project `po
 | Cure Blindness never spent | Every other cure lowers its spell count after a cure; Cure Blindness never does, so one memorisable slot cures every blind member (were the cure on the right member). | One cure per spell. | tpov_006b:25a1 (s80) | `cotab-fix.md` |
 | FIX's second round never raises without Resurrection | When no Resurrection is left, the second round counts 75 minutes of rest per dead member for Raise Dead and then clears the Raise Dead count, so the party rests for the raising and nobody is raised (the first round clears it only when a Resurrection does the raising). | The Raise Dead count is kept: the dead member is raised in the second round. | tpov_006b:1eec (s176) | `pod-camp.md` section 6 |
 
-Tests: `CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run`, `CampFixTests.Pools_heals_the_dice_only_and_cures_blind_and_cursed_members`, `CampFixTests.Pools_cures_only_as_many_as_it_has_spells_and_the_second_round_casts_the_rest`. PoD's own FIX on PoD's records (`PodCampFix`, s176) fixes the same faults and the second-round Raise Dead: `PodCampFixTests`.
+Tests: the POOLS tests (`CampCareTests.Pools_fix_on_the_party_of_the_dosbox_run`, `CampFixTests.Pools_*`) went with it in s198. PoD's own FIX on PoD's records (`PodCampFix`, s176) fixes the same faults and the second-round Raise Dead: `PodCampFixTests`.
 
 ## Pools of Darkness (camp)
 

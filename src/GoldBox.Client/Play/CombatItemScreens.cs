@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
@@ -121,7 +122,7 @@ public static class ItemsPages
             page.ListCells.ListRows([.. rows.Skip(top).Select(r => (r, TextWindow.ScriptColour))]); // green, colour 10
         }
         string name = AmigaView.Case(c.Name);
-        page.Texts.Add((1, 1, name + AmigaView.Case("'s"), CombatSheet.NameColour(c)));
+        page.Texts.Add((1, 1, name + AmigaView.Case("'s"), SheetRules.NameColour(c)));
         page.Texts.Add((name.Length + 4, 1, T(CombatMsg.ItemsTitle).Trim(), 10));
         page.Texts.Add((1, 3, T(CombatMsg.ItemsHeading).Trim(), 15));
         if (mark is not null) // ours, option WEAPON SETS: the word a click steps the selected item's mark with
@@ -451,14 +452,14 @@ public sealed partial class CombatChooser
     // ---- IItemScreenChooser: View (0x21AED) -------------------------------------------------------------------------
 
     /// <summary>
-    /// The View page (0x21084, <see cref="CombatSheet"/>): braid on rows 0 and 23, black, the program's layout, and the
-    /// menu "View:" with the program's entries on row 24.
+    /// The View page: the engine's character page (<see cref="ShellSheetPage"/> of <see cref="SheetRules.Por"/>, backlog step
+    /// 18b merge step 9) in the braid of rows 0 and 23, and the shell's View words (<see cref="ShellView"/>) on row 24.
     /// </summary>
     private CombatPage ViewPage(EclCharacter c)
     {
         // The sheet leaves rows 13–14, 16 and 19 empty: the Client's hint goes on 19, or on 16 when the WEAPON SETS
         // line (the other set's weapon) takes 19.
-        // Under the Amiga art the Amiga's page (AmigaView: name row, hit points' colours, the portrait window).
+        // Under the Amiga art the portrait window as on the party menu's page (AmigaView.Portrait).
         byte[]? weapon = null, armour = null;
         if (View.Fight is { } fight)
         {
@@ -467,27 +468,19 @@ public sealed partial class CombatChooser
             armour = eq[FightRules.SlotBodyArmour];
         }
         var spare = WeaponSetQol.Spare(c, weapon, View.Fight?.Items);
-        _viewSwapRow = spare is null ? null : CombatSheet.SpareRow;
+        _viewSwapRow = spare is null ? null : ShellSheetPage.SpareRow;
         var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16, Portrait = AmigaView.Portrait(c, PortraitsOn()) };
-        page.Texts.AddRange(AmigaView.Sheet(CombatSheet.Build(Resources(), c, weapon, armour,
+        var sheet = SheetRules.Por(Resources(), c, weapon, armour,
             i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim()),
-            spare), c, page.AmigaTexts));
+            spare);
+        page.Texts.AddRange(ShellSheetPage.Cells(sheet).Select(x => (x.Col, x.Row, x.Text, x.Colour)));
         return page;
     }
 
     /// <summary>The row of the View page's WEAPON SETS line drawn last (null: none).</summary>
     private int? _viewSwapRow;
 
-    private string ViewWord(ViewEntry e) => e == ViewEntry.Rename ? AmigaView.RenameWord ?? "RENAME" : Text[e switch
-    {
-        ViewEntry.Items => CombatMsg.ViewItems,
-        ViewEntry.Spells => CombatMsg.ViewSpells,
-        ViewEntry.Trade => CombatMsg.ViewTrade,
-        ViewEntry.Drop => CombatMsg.ViewDrop,
-        ViewEntry.Heal => CombatMsg.ViewHeal,
-        ViewEntry.Cure => CombatMsg.ViewCure,
-        _ => CombatMsg.ViewExit,
-    }].Trim();
+    private static string ViewWord(ViewEntry e) => ShellView.Word(e);
 
     /// <summary>The portraits flag (DS:49F5 bit 0; the Amiga's hunk 32 +0xBC) for the Amiga View page's portrait.</summary>
     public Func<bool> PortraitsOn { get; set; } = () => false;
@@ -522,10 +515,9 @@ public sealed partial class CombatChooser
             View.Page = redraw || _lastView is not { } prev ? ViewPage(c) : prev.Pick == ViewEntry.Drop ? MoneyRedrawn(c, prev.Page) : prev.Page;
             redraw = true;
             View.Mode = CombatMode.Page;
-            var shownEntries = AmigaView.Entries(entries, c);
+            var shownEntries = ShellView.Ordered(entries); // the shell's line (merge step 9)
             int exit = shownEntries.Count - 1;
-            // Curse's View (tpov_00af:0b70) has an empty prompt (tpov_00af:0b04, length 0).
-            string prompt = View.Fight?.Program == FightProgram.Cotab ? "" : Text[CombatMsg.ViewPrompt].Trim();
+            string prompt = "";
             var a = Ask(new PageRequest([.. shownEntries.Select(ViewWord)], prompt, exit) { SharedHighlight = true, SwapRow = _viewSwapRow }) as ListAnswer;
             if (a is { Action: WeaponSetQol.SwapSetAction })
             {
@@ -537,14 +529,6 @@ public sealed partial class CombatChooser
             }
             var pick = a is { Action: >= 0 } && a.Action < shownEntries.Count ? shownEntries[a.Action] : ViewEntry.Exit;
             _lastView = pick == ViewEntry.Exit ? null : (c, View.Page!, pick);
-            if (pick == ViewEntry.Rename)
-            {
-                // The Amiga's Rename (AmigaView): the requester, then the same page (R draws nothing again).
-                if (Ask(new TextRequest(AmigaView.RenamePrompt(c), false, AmigaView.RenameLength) { KeepsCase = true }) is string name)
-                    c.Name = name;
-                redraw = false;
-                continue;
-            }
             if (pick != ViewEntry.Spells)
                 return pick;
             // Spells (0x239D6 in show mode): the memorised list; nothing changes, the View menu comes back. S is a
@@ -745,7 +729,7 @@ public sealed partial class CombatChooser
     /// <summary>
     /// The coin pick (a coin-type prompt in colour 13, then Exit; DOSBox-X: the sheet's money lines are the list, the
     /// picked one white, the others green) and the amount (an amount question naming the coin, in green on row 24,
-    /// digits typed after it). The list rows are the page's money lines (<see cref="CombatSheet.MoneyLine"/>: kinds 6
+    /// digits typed after it). The list rows are the page's money lines (the page's money rows: kinds 6
     /// down to 0; names DS:0FFA + 11·kind). The input 0x24F1D (camp.md "Trade"): digits up to the count held, an empty
     /// answer or Escape 0, which drops nothing, and the coin list comes back.
     /// </summary>
@@ -755,19 +739,19 @@ public sealed partial class CombatChooser
         // The coin pick draws only its list over the page on screen: the View page as View last drew it (its other
         // texts keep their values; DOSBox-X s69: the encumbrance stays as it was after a drop, back on the coin list).
         var page = _lastView is { } lv && ReferenceEquals(lv.C, c) ? lv.Page : ViewPage(c);
-        var order = CombatSheet.MoneyKinds(c).Where(kinds.Contains).ToList();
-        int width = order.Count == 0 ? 0 : order.Max(k => CombatSheet.CoinName(r, k).Length);
+        var order = SheetRules.MoneyKinds(c).Where(kinds.Contains).ToList();
+        int width = order.Count == 0 ? 0 : order.Max(k => SheetRules.CoinName(r, k).Length);
         var coinPage = new CombatPage
         {
             FrameRows = [0, 23],
             HintRow = 19,
             Portrait = page.Portrait,
             // Each row: the name right-aligned to end at column 19, a space, the amount from column 21.
-            Rows = [.. order.Select(k => CombatSheet.CoinName(r, k).PadLeft(width) + " " +
+            Rows = [.. order.Select(k => SheetRules.CoinName(r, k).PadLeft(width) + " " +
                                          FightItemScreens.Coins(c, k).ToString(CultureInfo.InvariantCulture))],
-            RowCol = CombatSheet.MoneyNameEnd + 1 - width,
-            FirstRow = CombatSheet.MoneyFirstRow,
-            LastRow = Math.Max(CombatSheet.MoneyFirstRow, CombatSheet.MoneyFirstRow + order.Count - 1),
+            RowCol = ShellSheetPage.MoneyNameEnd + 1 - width,
+            FirstRow = ShellSheetPage.MoneyFirstRow,
+            LastRow = Math.Max(ShellSheetPage.MoneyFirstRow, ShellSheetPage.MoneyFirstRow + order.Count - 1),
         };
         // The sheet without its money lines (the list draws them). Under the Amiga pages the page's own additions stay
         // (FS-UAE s69: the portrait window and the hit points' pen under the coin pick and the amount requester).
@@ -780,9 +764,9 @@ public sealed partial class CombatChooser
         var a = Ask(new PageRequest([Text[CombatMsg.ViewExit].Trim()], Text[CombatMsg.SelectCoin].Trim() + " ", 0) { PickRows = true }) as ListAnswer;
         if (a is null || a.Action != PageRequest.RowPicked || a.Row < 0 || a.Row >= order.Count)
             return null;
-        int kind = CombatSheet.PickedCoin(r, order[a.Row]); // 0x234E1 → 0x2581C
+        int kind = SheetRules.PickedCoin(r, order[a.Row]); // 0x234E1 → 0x2581C
         coinPage.Selected = a.Row;
-        string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(Text[CombatMsg.HowMuch], CombatSheet.AmountCoinName(r, kind)), Text[CombatMsg.WillYouDrop]));
+        string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(Text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)), Text[CombatMsg.WillYouDrop]));
         var typed = AmigaView.Number(Ask, new TextRequest(prompt, true, AmigaView.AmountLength(AmigaView.On)) { Maximum = FightItemScreens.Coins(c, kind) });
         ushort amount = ushort.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : (ushort)0;
         return (kind, amount);

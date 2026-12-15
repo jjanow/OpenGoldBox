@@ -8,7 +8,3 @@ public sealed record PodKeyMenuRequest(string? Prompt, IReadOnlyList<string> Ite
 
 /// <summary>One raw key (root:6887's ReadKey, <see cref="Data.Pod.IPodPlayer.ReadKey"/>): answered with (ASCII, scan).</summary>
 public sealed record PodRawKeyRequest : PlayerRequest;
-
-/// <summary>One raw key for PoD's amount question <c>tpov_00b5:019b</c> (<see cref="Core.Game.PodAmountInput"/>): the
-/// screen shows <paramref name="Input"/>'s prompt and digits on row 24 and answers keys as <see cref="PodRawKeyRequest"/>.</summary>
-public sealed record PodAmountRequest(Core.Game.PodAmountInput Input) : PlayerRequest;

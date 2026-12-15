@@ -1,21 +1,19 @@
 using System.Text.Json.Nodes;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// The camp-care options (docs/qol-plan.md lane A), read live from the Client settings; all off = Pool of Radiance's
-/// camp. <see cref="Fix"/>: the camp menu's FIX, ported from Curse of the Azure Bonds (docs/re/cotab-fix.md).
-/// <see cref="SpellSets"/>: the Gold Box Companion's store / restore of memorised spells (no original has it).
+/// The camp-care options (docs/qol-plan.md lane A), read live from the Client settings. FIX is the shell's on every
+/// game (<see cref="GoldBox.Core.Shell.ShellFix"/>, s193; no option). <see cref="SpellSets"/>: the Gold Box Companion's store / restore of memorised spells (no original has it).
 /// A rest memorises again the spells cast since the last one on every game (the 1992 shell's standard, s193; backlog
 /// step 18b, merge step 2): <see cref="ShellStandards"/> keeps a cast spell pending, <see cref="CampCare.ResetParty"/>
 /// keeps the pending spells over the camp's entry and exit.
 /// </summary>
 public sealed class CampCareOptions
 {
-    public Func<bool> Fix { get; init; } = () => false;
-    public Func<bool> FixPools { get; init; } = () => false;
     public Func<bool> SpellSets { get; init; } = () => false;
 
     /// <summary>The DIFFICULTY option's level (docs/qol-plan.md lane G; null = ORIGINAL: Alter is PoR's).</summary>
@@ -90,8 +88,6 @@ public static class CampCare
     {
         var o = new CampCareOptions
         {
-            Fix = () => settings.CampFix,
-            FixPools = () => settings.CampFixPools,
             SpellSets = () => settings.CampSpellSets,
             Level = () => settings.DifficultyChoice,
             SetLevel = l =>
@@ -117,70 +113,11 @@ public static class CampCare
             c.Spells.ResetScribe(m);
     }
 
-    /// <summary>The sub-menu of the spell sets (ours): Store, Restore, Exit.</summary>
-    public const string SetsMenu = "Store Restore Exit";
-
     /// <summary>
-    /// Whether the camp menu has Fix: always on Curse (its own menu line, root:b00e, has it: DOSBox-X s121, the shipped
-    /// save, "CAMP:SAVE VIEW MAGIC REST ALTER FIX EXIT"), on PoR with the option CAMP FIX.
+    /// Whether the camp has FIX: on every game (the 1992 shell's FIX, standard, s193): Curse's rule on PoR and Curse
+    /// (<see cref="CampContext.Fix"/>), SotSB's own.
     /// </summary>
-    public static bool FixOffered(CampContext c) => c.Fix is not null && (c.CotabCast || c.Care.Fix());
-
-    /// <summary>
-    /// The camp menu line with the options on: Curse's line puts Fix before Exit ("Save View Magic Rest Alter Fix
-    /// Exit", Curse root:b00e), the spell sets add "seTs" (hotkey T) after it. Curse's prompt has no trailing space,
-    /// so its line starts one column earlier (items from column 5, the line 40 columns); with both additions the line
-    /// alone fills row 24 and the prompt is left out. Off (PoR): the program's line and prompt as they are.
-    /// </summary>
-    public static (string Line, string? Prompt, IReadOnlyList<int>? Columns) MenuLine(CampContext c, string line, string? prompt)
-    {
-        bool fix = FixOffered(c), sets = c.Care.SpellSets();
-        if (!fix && !sets)
-            return (line, prompt, null);
-        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
-        int exit = words.FindLastIndex(w => w.Length > 0 && char.ToUpperInvariant(w[0]) == 'E');
-        if (exit < 0)
-            exit = words.Count;
-        var add = new List<string>();
-        if (fix)
-            add.Add("Fix");
-        if (sets)
-            add.Add("seTs");
-        words.InsertRange(exit, add);
-        string joined = string.Join(' ', words);
-        string? p = prompt?.TrimEnd();
-        int len = joined.Length;
-        if (p is { Length: > 0 } && p.Length + 1 + len <= 40)
-            return (joined, p, null);
-        if (p is { Length: > 0 } && p.Length + len <= 40)
-        {
-            // Curse's layout: the items right after the prompt's colon (no gap); columns relative to the menu start.
-            var (items, _) = CampScreens.ParseMenu(joined);
-            var cols = new List<int>();
-            int at = -1;
-            foreach (var it in items)
-            {
-                cols.Add(at);
-                at += it.Length + 1;
-            }
-            return (joined, p, cols);
-        }
-        return (joined, null, null);
-    }
-
-    /// <summary>
-    /// SotSB's camp line (DS:03D7, Fix its own) with SPELL SETS on: "seTs" before Exit, 40 columns with SotSB's empty
-    /// prompt, so the line fills row 24. Off: the program's line.
-    /// </summary>
-    public static string SotsbMenuLine(CampContext c, string line)
-    {
-        if (!c.Care.SpellSets())
-            return line;
-        var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
-        int exit = words.FindLastIndex(w => w.Length > 0 && char.ToUpperInvariant(w[0]) == 'E');
-        words.Insert(exit < 0 ? words.Count : exit, "seTs");
-        return string.Join(' ', words);
-    }
+    public static bool FixOffered(CampContext c) => c.Fix is not null || c.Sotsb;
 
     /// <summary>SotSB's Alter > Level words (DS:0452), in its order: the level's value is the index (the Amiga spelling's
     /// source; the shell's words are <see cref="GoldBox.Core.Shell.ShellAlter.LevelWords"/>).</summary>
@@ -197,71 +134,71 @@ public static class CampCare
     public static DifficultyRule LevelRule(CampContext c) =>
         new(() => c.Care.Level() ?? DifficultyLevel.Veteran, l => c.Care.SetLevel(l));
 
-    /// <summary>The camp menu's keys of the options (F: FIX, T: spell sets); true when a FIX rest was interrupted.</summary>
-    public static bool Command(CampContext c, char key)
-    {
-        switch (key)
-        {
-            case 'F' when FixOffered(c):
-                return Fix(c);
-            case 'T' when c.Care.SpellSets():
-                Sets(c);
-                return false;
-        }
-        return false;
-    }
-
     /// <summary>
-    /// FIX (Curse tpov_009d:2338, <see cref="CampFix"/>): the rest runs as the camp's Rest does (handler messages on
-    /// rows 18–22, the position line held) but without the rest-time menu, the stop question or the rest time shown.
+    /// The camp's FIX: the shell's (<see cref="ShellFix"/>) with this game's rule (<see cref="FixRulesOf"/>). Its quiet
+    /// rests run as the camp's Rest does (handler messages on rows 18–22, the position line held) but without the
+    /// rest-time menu, the stop question or the rest time shown. True when a rest was interrupted.
     /// </summary>
     public static bool Fix(CampContext c)
     {
-        if (c.Fix!.Missing() == 0)
-            return false; // tpov_009d:2338 / PoD tpov_006b:26f2: nothing at all, the text box untouched
-        if (c.Fix.Pools() && c.Memory.Read(CampSpells.NoMagicCell(c.Memory)) != 0)
-            return false; // PoD's gate (no magic here): nothing at all either
+        if (FixRulesOf(c) is not { } rules || ShellFix.Check(rules) != ShellFix.Outcome.Done)
+            return false; // every program's FIX: nothing at all while nobody is hurt, the text box untouched
         var shown = c.OutsideMessages(resting: true);
         void OnEffect(EclCharacter t, EffectEvent e) => shown.Show(t, e, c.Effects);
         if (c.Effects is { } fx)
             fx.Event += OnEffect;
-        // PoD's FIX names each cured member with its text and a pause; ours shows PoR's spell text for the same cure.
-        c.Fix!.Said = (t, e) =>
-        {
-            if (CombatText.SpellMessage(e) is { } m)
-            {
-                string text = c.Resources.CombatTexts[m.Text];
-                shown.Message(t, text.Length > 40 ? text[..40] : text, true);
-            }
-        };
         c.Trade.HoldPositionLine(true);
         try
         {
-            bool interrupted = c.Fix!.Run(new CampScreens.RestUi(c), () => c.Trade.RosterDrawn());
-            c.Dialog.Text.Clear(); // tpov_00b6:0cef ends with the text box cleared
-            return interrupted;
+            return ShellFix.Run(c.Dialog, rules);
         }
         finally
         {
-            c.Fix!.Said = null;
             c.Trade.HoldPositionLine(false);
             if (c.Effects is { } fx2)
                 fx2.Event -= OnEffect;
         }
     }
 
-    /// <summary>The spell sets' sub-menu: Store, Restore, Exit (ours; the GBC's two commands).</summary>
-    public static void Sets(CampContext c)
+    /// <summary>
+    /// This game's FIX rule: Secret of the Silver Blades' own (<see cref="SotsbCampFix"/>, <c>tpov_00e1:2f86</c>, with
+    /// its cure texts), else Curse's (<see cref="CampFix"/>, <c>tpov_009d:2338</c>; Pool of Radiance's records give it
+    /// Cure Light Wounds only). Null: the camp has none (a test's context).
+    /// </summary>
+    public static FixRules? FixRulesOf(CampContext c)
     {
+        if (c.Sotsb)
+            return VenueScreens.SotsbFixRules(c);
+        if (c.Fix is not { } fix)
+            return null;
+        return new FixRules
+        {
+            Missing = () => fix.Missing(),
+            Run = _ => fix.Run(new CampScreens.RestUi(c), () => c.Trade.RosterDrawn()),
+        };
+    }
+
+    /// <summary>MEMORIZE's line with SPELL SETS on (ours): the spells to memorise, then the sets' Store and Restore.</summary>
+    public static readonly IReadOnlyList<string> SetsWords = ["MEMORIZE", "STORE", "RESTORE", "EXIT"];
+
+    /// <summary>
+    /// The shell's MEMORIZE with SPELL SETS on (the Gold Box Companion's store / restore; the camp's 40-column line has
+    /// no room for a word of its own): MEMORIZE (the game's Memorize), STORE, RESTORE, EXIT, each with its message.
+    /// </summary>
+    public static void MemorizeWithSets(CampContext c)
+    {
+        IShellUi ui = c.Dialog;
         while (true)
         {
-            char k = CampScreens.Menu(c, SetsMenu, "SPELLS:", partySelect: false);
-            switch (k)
+            switch (ui.MenuLine(null, SetsWords, new ShellMenuKeys { Hotkeys = "MSRE" }))
             {
-                case 'S':
+                case 0:
+                    CampScreens.Memorise(c);
+                    return;
+                case 1:
                     Say(c, Store(c.Care.Sets, c.Party.Members, c.Spells) > 0 ? "SPELLS STORED." : "NO SPELLS TO STORE.");
                     break;
-                case 'R':
+                case 2:
                     int n = Restore(c.Care.Sets, c.Party.Members, c.Spells);
                     Say(c, n > 0 ? "SPELLS RESTORED: REST TO MEMORIZE." : "NO SPELLS TO RESTORE.");
                     break;

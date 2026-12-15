@@ -415,30 +415,54 @@ public class PodCampRestOracleTests
                     log.Add("ec_2ed1");
                     log.Add("title");
                     var stop = c.GetProperty("stop");
-                    var menu = new PodCampMenu(m, state)
+                    // The shell's camp (ShellCamp.Run between PoD's entry and exit, PodCampMenu.Run) driven by the program's
+                    // picks: its words as the program's codes (no LOAD on PoD: Save 0, View 1, Magic 2, Rest 3, Alter 4,
+                    // Fix 5, Exit 6), the codes offered logged as the program's menu items; Escape leaves, another extended
+                    // key goes to the member keys (the program's hot-key handler).
+                    var menu = new PodCampMenu(m, state) { Readable = readable.Contains };
+                    bool quit = false;
+                    var codeOf = new Dictionary<string, int>
                     {
-                        Readable = readable.Contains,
-                        OnSave = () => log.Add("save"),
-                        AskQuit = () =>
+                        ["SAVE"] = PodCampMenu.Save, ["VIEW"] = PodCampMenu.View, ["MAGIC"] = PodCampMenu.Magic,
+                        ["REST"] = PodCampMenu.Rest, ["ALTER"] = PodCampMenu.Alter, ["FIX"] = PodCampMenu.Fix,
+                        ["EXIT"] = PodCampMenu.Exit,
+                    };
+                    var shell = new ScriptedShell((words, keys) =>
+                    {
+                        var offered = words.Select(w => codeOf[w]).ToList();
+                        while (true)
                         {
+                            foreach (var o in offered)
+                                log.Add($"item {o}");
+                            var (al, ext) = Next(offered);
+                            if (ext)
+                                return al == 0x1B ? null : ShellMenuKeys.Member(al);
+                            return offered.IndexOf(al);
+                        }
+                    });
+                    result = menu.Run(shell, new CampRules
+                    {
+                        Save = () =>
+                        {
+                            log.Add("save");
                             bool yes = stop[0].GetInt32() != 0;
                             log.Add($"ask {(yes ? 1 : 0)}");
-                            return yes;
+                            if (yes)
+                            {
+                                log.Add("quit");
+                                quit = true;
+                            }
                         },
-                        OnQuit = () => log.Add("quit"),
-                        OnView = () => log.Add("view"),
-                        OnMagic = () => Ends("magic"),
-                        OnRest = () => Ends("preprest"),
-                        OnAlter = () => log.Add("altermenu"),
-                        OnFix = () => Ends("fixcmd"),
-                        OnHotKey = Hot,
-                    };
-                    result = menu.Run(offered =>
-                    {
-                        foreach (var o in offered)
-                            log.Add($"item {o}");
-                        return Next(offered);
+                        Ended = () => false, // the oracle's quit stub returns: the menu goes on
+                        View = () => log.Add("view"),
+                        Magic = () => Ends("magic"),
+                        Rest = () => Ends("preprest"),
+                        Alter = () => log.Add("altermenu"),
+                        Fix = () => Ends("fixcmd"),
+                        RestOffered = () => !menu.RestCertain(),
+                        MemberKey = Hot,
                     }) ? 1 : 0;
+                    _ = quit;
                     log.Add("redrawall");
                     log.Add("pause");
                     log.Add("menuclose");

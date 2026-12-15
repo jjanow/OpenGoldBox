@@ -1,48 +1,19 @@
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Client.Play;
 
 /// <summary>
 /// The shop (GAME.OVR 0x7212), the temple (0x5280), the loot step after a fight (0x5E94, 0x644B) and the camp menu
-/// (0x196A0), run on the logic thread through a <see cref="TradeContext"/>. Menus, keys and their conditions are the
-/// program's (docs/re/shop-format.md, combat-format.md "After combat"); the screens keep the explore layout (party
-/// list on the right, text window, menu on the bottom line), lists and the character view are full-screen pages.
+/// (0x196A0), run on the logic thread through a <see cref="TradeContext"/>. Since backlog step 18b merge steps 7 and 8
+/// the menus are the shell's (<see cref="ShellTreasure"/>, <see cref="ShellShop"/>, <see cref="ShellTemple"/>,
+/// <see cref="ShellVault"/>); this class holds PoR's, Curse's and SotSB's rules for them (docs/re/shop-format.md,
+/// combat-format.md "After combat").
 /// </summary>
 public static partial class VenueScreens
 {
-    /// <summary>The shop and loot menus compare the key with G / O for the party selection (0x7415, 0x66E4).</summary>
-    private const string MemberLetters = "GO";
-
-    /// <summary>The letters G / O as Home / End where PoR's loops test them; SotSB's member keys are extended only.</summary>
-    private static string? Letters(TradeContext t) => t.Sotsb ? null : MemberLetters;
-
-    /// <summary>Answers past a shop or temple line: Take and Share, which the loop runs whatever the line shows.</summary>
-    private const int VenueOffLine = 200;
-    private static readonly string[] VenueOffLineWords = ["TAKE", "SHARE", "REDRAW"];
-
-    /// <summary>
-    /// The s53 rule (user; shop-format.md "Extended keys in the venue menus"): the shop (0x72F9–0x7426) and temple
-    /// (0x5327–0x5463) loops compare the menu routine's byte with their letters without looking at the extended flag,
-    /// except P (Pool) and the temple's H (Heal), tested only for a plain key. So an extended key whose scan code is
-    /// one of the other letters acts as it: F8 (0x42) Buy, Shift-F3 (0x56) View, Shift-F1 (0x54) Take and Del (0x53)
-    /// Share whether or not the word is on the line, F7 (0x41) Appraise, keypad 7 / 1 (Home / End, 0x47 / 0x4F) the
-    /// party selection. Keys with a Client meaning keep it (<c>ExploreScreen.MenuExtendedAnswer</c>).
-    /// </summary>
-    /// SotSB (<paramref name="sotsb"/>; the temple <c>tpov_006c:0c89</c>, the shop <c>tpov_0079:0804</c>): the same rule
-    /// with its member pick <c>tpov_0100:39ae</c> on H / P (0x48 / 0x50, Up / Down and keypad 8 / 2) where PoR has G / O.
-    private static Func<byte, int?> VenueKeys(string[] menu, string letters, bool sotsb = false) => scan => (char)scan switch
-    {
-        'G' when !sotsb => ChoiceRequest.PreviousMember,
-        'O' when !sotsb => ChoiceRequest.NextMember,
-        'H' when sotsb => ChoiceRequest.PreviousMember,
-        'P' when sotsb => ChoiceRequest.NextMember,
-        var k when letters.Contains(k) => Array.FindIndex(menu, w => w[0] == k) is var i and >= 0 ? i
-            : k == 'T' ? VenueOffLine : k == 'S' ? VenueOffLine + 1 : k == 'B' ? VenueOffLine + 2 : null,
-        _ => null,
-    };
-
     /// <summary>Runs the test seam <see cref="TradeContext.SubRoutine"/> in place of a sub-routine when it is set.</summary>
     private static bool Seam(TradeContext t, string word, int row = 0)
     {
@@ -52,187 +23,120 @@ public static partial class VenueScreens
         return true;
     }
 
-    private static string VenueWord(string[] menu, int i) =>
-        i >= VenueOffLine ? VenueOffLineWords[i - VenueOffLine] : menu[Math.Clamp(i, 0, menu.Length - 1)];
 
     // ---- Shop (0x7212) ---------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The shop: the pool and DS:6DC0 are cleared, the stock is the treasure list. Menu: Buy, View, Take, Pool, Share,
-    /// Appraise, Exit while the pool holds money (0x25C07's first answer), else Buy, View, Pool, Appraise, Exit.
+    /// The shop: the shell's shop (<see cref="ShellShop"/>, backlog step 18b merge step 8) on the game's rules
+    /// (<see cref="ShopVenueOf"/>).
     /// </summary>
-    public static void Shop(TradeContext t)
-    {
-        Array.Clear(t.Pool);
-        while (true)
-        {
-            t.RosterDrawn(); // 0x722B / 0x745A: the party list on entry and after every pass of the menu (a pick too)
-            bool money = t.PoolHasMoney;
-            string[] menu = money
-                ? ["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"]
-                : ["BUY", "VIEW", "POOL", "APPRAISE", "EXIT"];
-            int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: Letters(t),
-                extendedKeys: VenueKeys(menu, "BVTSAE", t.Sotsb), sotsbMembers: t.Sotsb);
-            if (t.SelectMember(i))
-                continue;
-            switch (VenueWord(menu, i))
-            {
-                case "BUY": if (!Seam(t, "BUY")) Buy(t); t.VenueRedrawn(); break; // 0x743C
-                case "VIEW": if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
-                // SotSB: the coin list tpov_013c:0da4 opens on the shared cell DS:8A61 (Select when past its two words)
-                // ("Select Exit"): Take (word 3) and Shift-F1 on word 3+ light Select, Shift-F1 on word 1 / 2 Select / Exit (G9 s162).
-                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t, t.Sotsb); t.VenueRedrawn(); break; // 0x743C
-                case "POOL": if (!Seam(t, "POOL")) MoneyScreens.Pool(t); break;
-                case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
-                case "APPRAISE": Appraise(t); break;
-                default:
-                    if (!MoneyScreens.StayForMoney(t, Msg.ShopMoneyLeft, Msg.ShopGoBack))
-                    {
-                        t.RosterDrawn(); // the pass's list comes before the exit test
-                        return;
-                    }
-                    break;
-            }
-        }
-    }
+    public static void Shop(TradeContext t) => ShellShop.Run(t.Dialog, ShopVenueOf(t));
 
     /// <summary>
-    /// Buy (0x7035): the stock list (0x6D04: a value 0 becomes 1; the name over the value right-aligned at column 30) on
-    /// the item page (<see cref="ItemPage"/>); B or Enter buys the highlighted item for the current character
-    /// (<see cref="ShopRules.Buy"/>), anything else leaves. The position word starts at 1 (0x7050) and keeps the row
-    /// the list routine leaves in it (P + D s46: after start-up's top 1 the window starts at the second item with Prev
-    /// shown; after a list that took the top to 0, the first window with the second row lit).
+    /// The shop's rules for PoR, Curse and SotSB: the pool cleared on entry (0x7212); Buy's rows and purchase by the game
+    /// (PoR 0x7035 / 0x6D04: <see cref="ShopRules.PriceStock"/>, <see cref="PriceRow"/>, <see cref="ShopRules.Buy"/>; Curse
+    /// <c>tpov_0048:0474</c>: <see cref="CotabVenues.Buy"/> at the shop's class; SotSB <c>tpov_0079:0469</c>:
+    /// <see cref="SotsbShop.Buy"/>, its purchase line); View, Take, Pool, Share, Appraise (<see cref="MoneyScreens"/>, the
+    /// test seam <see cref="TradeContext.SubRoutine"/>), AMMO (<see cref="AmmoShop"/>, paid in gold), the member keys.
     /// </summary>
-    public static void Buy(TradeContext t)
+    public static ShopVenue ShopVenueOf(TradeContext t) => new()
     {
-        if (t.Sotsb)
+        Enter = () =>
         {
-            SotsbBuy(t);
-            return;
-        }
-        if (t.Cotab)
+            Array.Clear(t.Pool);
+            t.RosterDrawn();
+        },
+        Leave = t.RosterDrawn,
+        PoolMoney = () => t.PoolHasMoney,
+        Stock = () => StockRows(t),
+        Buy = k => BuyRow(t, k),
+        View = () => { if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); },
+        Take = () => { if (!Seam(t, "TAKE")) MoneyScreens.Take(t, t.Sotsb); },
+        Pool = () => { if (!Seam(t, "POOL")) MoneyScreens.Pool(t); },
+        Share = () => { if (!Seam(t, "SHARE")) MoneyScreens.Share(t); },
+        Appraise = () => { if (!Seam(t, "APPRAISE")) MoneyScreens.Appraise(t); },
+        Ammo = AmmoVenueOf(t),
+        Redraw = () =>
         {
-            CotabBuy(t);
-            return;
-        }
+            t.VenueRedrawn();
+            t.RosterDrawn();
+        },
+        MemberKey = i =>
+        {
+            t.SelectMember(i);
+            t.RosterDrawn(); // the pass's party list (0x745A / 0x5497), a member pick's pass too
+        },
+        MoneyLeft = t.Text[Msg.ShopMoneyLeft],
+        GoBack = t.Text[Msg.ShopGoBack],
+    };
+
+    /// <summary>Buy's rows: the stock priced (a value 0 becomes 1) and named with its price by the game's rule.</summary>
+    private static IReadOnlyList<string> StockRows(TradeContext t)
+    {
         ShopRules.PriceStock(t.Treasure);
-        int position = 1;
-        while (t.Current is { } c && t.Treasure.Count > 0)
-        {
-            var rows = t.Treasure.Select(it => PriceRow(t.StoredItemName(it), it)).ToList();
-            var page = ItemPage(t, t.Text[Msg.ShopTitle], "BUY", rows, position);
-            var a = t.Dialog.Page(page);
-            if (a.Action != 0 || a.Row < 0 || a.Row >= t.Treasure.Count)
-                return;
-            position = a.Row;
-            var item = t.Treasure[a.Row];
-            // The copy step 0x6F0D runs START 0x1758 before the carry test and after the copy, then the price is paid
-            // with no recalculation: the weight keeps the old coins (DOSBox s11: until the items screen is drawn again).
-            switch (ShopRules.Buy(c, t.Pool, item, Carrying.StrengthAllowance(c), t.Recalculate))
-            {
-                case ShopRules.BuyResult.NotEnoughMoney:
-                    RowMessageOver(t, page, t.Text[Msg.ShopNoMoney]); // 0x7136
-                    break;
-                case ShopRules.BuyResult.CannotCarry:
-                    RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]); // the copy step's refusal, 0x6F39
-                    break;
-            }
-        }
+        int cls = t.CotabPriceClass;
+        if (t.Sotsb)
+            return [.. t.Treasure.Select(it => SotsbShop.ListRow(t.StoredItemName(it), SotsbShop.Price(SotsbShop.Value(it), cls)))];
+        if (t.Cotab)
+            return [.. t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it), CotabVenues.ListPrice(CotabVenues.Value(it), cls)))];
+        return [.. t.Treasure.Select(it => PriceRow(t.StoredItemName(it), it))];
     }
 
-    /// <summary>
-    /// SotSB's Buy (<c>tpov_0079:0469</c>, <see cref="SotsbShop"/>): Curse's with 38-column rows, the class 16, the gold
-    /// truncated and the purchase line on row 24 ("NAME buys a ITEM"). A shop of a class Buy does not know charges the
-    /// price shown (the program: its stack's residue, an original bug).
-    /// </summary>
-    private static void SotsbBuy(TradeContext t)
+    /// <summary>Buy of stock row <paramref name="k"/> by the current member: the line to show (not enough money,
+    /// overloaded, SotSB's purchase line), or null.</summary>
+    private static string? BuyRow(TradeContext t, int k)
     {
-        int position = 0, cls = t.CotabPriceClass;
-        while (t.Current is { } c && t.Treasure.Count > 0)
+        if (t.Current is not { } c || k < 0 || k >= t.Treasure.Count)
+            return null;
+        var item = t.Treasure[k];
+        int cls = t.CotabPriceClass;
+        bool Carry(EclCharacter m, byte[] it)
         {
-            ShopRules.PriceStock(t.Treasure);
-            var rows = t.Treasure.Select(it => SotsbShop.ListRow(t.StoredItemName(it),
-                SotsbShop.Price(SotsbShop.Value(it), cls))).ToList();
-            var page = ItemPage(t, t.Text[Msg.ShopTitle], "BUY", rows, position);
-            var a = t.Dialog.Page(page);
-            if (a.Action != 0 || a.Row < 0 || a.Row >= t.Treasure.Count)
-                return;
-            position = a.Row;
-            var item = t.Treasure[a.Row];
-            var r = SotsbShop.Buy(c, t.Pool, item, SotsbShop.Price(SotsbShop.Value(item), cls),
-                (m, it) =>
-                {
-                    t.Recalculate(m);
-                    return ShopRules.CanCarry(m, it, Carrying.StrengthAllowance(m));
-                }, t.Recalculate);
-            if (r == SotsbShop.BuyResult.NotEnoughMoney)
-                RowMessageOver(t, page, t.Text[Msg.ShopNoMoney]);
-            else if (r == SotsbShop.BuyResult.CannotCarry)
-                RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]);
-            else
-                RowMessageOver(t, page, AmigaView.Case(c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)));
+            t.Recalculate(m);
+            return ShopRules.CanCarry(m, it, Carrying.StrengthAllowance(m));
         }
-    }
-
-    /// <summary>
-    /// Curse's Buy (<c>tpov_0048:0474</c>, <see cref="CotabVenues"/>): the list (<c>:004e</c>: a value 0 becomes 1, the
-    /// price by the shop's class $7F6D over the name's end) from row 0; B or Return buys the lit item for the current
-    /// member at the price shown (the program charges a stale word in a shop of another class: an original bug, fixed),
-    /// anything else leaves. The carry test <c>tpov_00af:324b</c> is PoR's rule on Curse's record after the recalculation.
-    /// </summary>
-    private static void CotabBuy(TradeContext t)
-    {
-        int position = 0, cls = t.CotabPriceClass;
-        while (t.Current is { } c && t.Treasure.Count > 0)
-        {
-            CotabVenues.PriceStock(t.Treasure);
-            var rows = t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it),
-                CotabVenues.ListPrice(CotabVenues.Value(it), cls))).ToList();
-            var page = ItemPage(t, t.Text[Msg.ShopTitle], "BUY", rows, position);
-            var a = t.Dialog.Page(page);
-            if (a.Action != 0 || a.Row < 0 || a.Row >= t.Treasure.Count)
-                return;
-            position = a.Row;
-            var item = t.Treasure[a.Row];
-            var r = CotabVenues.Buy(c, t.Pool, item, CotabVenues.BuyPrice(CotabVenues.Value(item), cls),
-                (m, it) =>
-                {
-                    t.Recalculate(m);
-                    return ShopRules.CanCarry(m, it, Carrying.StrengthAllowance(m));
-                }, t.Recalculate);
-            if (r == CotabVenues.BuyResult.NotEnoughMoney)
-                RowMessageOver(t, page, t.Text[Msg.ShopNoMoney]);
-            else if (r == CotabVenues.BuyResult.CannotCarry)
-                RowMessageOver(t, page, t.Text[Msg.ShopOverloaded]);
-        }
-    }
-
-    /// <summary>
-    /// The item page of the shop's Buy (0x6D04) and the loot's item take (0x6092), P + D s46: the window (1, 1)–(38, 22)
-    /// with the title centred on row 1 in white (START 03F1:02E8), then the list routine 0x2D669 with the window
-    /// (1, 4)–(38, 22) (19 rows, paged by Next / Prev through the shared top <see cref="MenuHighlight.ListTop"/>),
-    /// colours 13 / 10 / 15, the prompt "Items: " and the caller's word, then Next / Prev and Exit (flag 1), from the
-    /// position word <paramref name="position"/> as the caller keeps it. No member switch: a key other than the word's
-    /// letter or Return leaves the list (0x706D, 0x61BC). The Amiga passes the same window and positions (hunk 22
-    /// +0x5418–0x545E, hunk 19 +0x7F0–0x86C). <paramref name="prompt"/>: the caller's own prompt as the program has it
-    /// (the Amiga's take passes "Items:" with no space, <see cref="AmigaView.LootItemsPrompt"/>, so its words start
-    /// right after the colon); null: "Items: " (DOS, and the Amiga's Buy). On Curse the list takes the whole window and
-    /// there is no title (<see cref="CotabItemPageFirstRow"/>).
-    /// </summary>
-    public static ListRequest ItemPage(TradeContext t, string title, string word, IReadOnlyList<string> rows, int position,
-        string? prompt = null) =>
-        new([], rows, [word, "EXIT"], 1, FirstRow: t.Cotab || t.Sotsb ? CotabItemPageFirstRow : ItemPageFirstRow)
-        {
-            Selected = position,
-            RowActions = new HashSet<int> { 0 },
-            Paging = new ListPaging(t.ListWords.Next, t.ListWords.Prev, t.Cotab || t.Sotsb ? CotabItemPageRows : ItemPageRows, 1),
-            Spell = new SpellPageLayout("", 15, t.Cotab || t.Sotsb ? "" : AmigaView.Case(title.Trim()))
+        if (t.Sotsb)
+            return SotsbShop.Buy(c, t.Pool, item, SotsbShop.Price(SotsbShop.Value(item), cls), Carry, t.Recalculate) switch
             {
-                CentredTitle = true,
-                AmigaTitlePen = AmigaView.On ? WindowTitlePen : null,
-                Prompt = prompt ?? AmigaView.Case(t.Text[Msg.ItemsHeader].TrimEnd()) + " ",
-            },
+                SotsbShop.BuyResult.NotEnoughMoney => t.Text[Msg.ShopNoMoney],
+                SotsbShop.BuyResult.CannotCarry => t.Text[Msg.ShopOverloaded],
+                _ => AmigaView.Case(c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)),
+            };
+        if (t.Cotab)
+            return CotabVenues.Buy(c, t.Pool, item, CotabVenues.BuyPrice(CotabVenues.Value(item), cls), Carry, t.Recalculate) switch
+            {
+                CotabVenues.BuyResult.NotEnoughMoney => t.Text[Msg.ShopNoMoney],
+                CotabVenues.BuyResult.CannotCarry => t.Text[Msg.ShopOverloaded],
+                _ => null,
+            };
+        // The copy step 0x6F0D runs START 0x1758 before the carry test and after the copy, then the price is paid with no
+        // recalculation: the weight keeps the old coins (DOSBox s11: until the items screen is drawn again).
+        return ShopRules.Buy(c, t.Pool, item, Carrying.StrengthAllowance(c), t.Recalculate) switch
+        {
+            ShopRules.BuyResult.NotEnoughMoney => t.Text[Msg.ShopNoMoney],
+            ShopRules.BuyResult.CannotCarry => t.Text[Msg.ShopOverloaded],
+            _ => null,
         };
+    }
+
+    /// <summary>
+    /// AMMO for PoR, Curse and SotSB (<see cref="AmmoShop"/>): the current member's ammunition stacks, paid in gold by the
+    /// member, the pool making up the rest (PoR and SotSB <see cref="Money.Pay"/>, Curse <see cref="CotabVenues.PayGold"/>).
+    /// </summary>
+    public static AmmoVenue AmmoVenueOf(TradeContext t) => new()
+    {
+        Rows = () => t.Current is { } c ? [.. AmmoShop.Listed(c).Select(it => AmmoShop.Row(t.StoredItemName(it), it))] : [],
+        Buy = (k, choice) =>
+        {
+            if (t.Current is not { } c || AmmoShop.Listed(c) is not { } stacks || k >= stacks.Count)
+                return "";
+            var outcome = AmmoShop.Buy(stacks[k], choice, price => price <= ushort.MaxValue && (t.Cotab
+                ? CotabVenues.PayGold(c, t.Pool, (ushort)price)
+                : Money.Pay(c, t.Pool, (ushort)price, wideCharacterTotal: false)) != Money.Payer.None);
+            return AmigaView.Case(AmmoShop.Said(c.Name, choice, outcome));
+        },
+        NoWeapons = () => AmigaView.Case(AmmoShop.NoWeapons(t.Current?.Name ?? "")),
+    };
 
     /// <summary>
     /// A refusal on a list page (START 0x2233 through 00BA:1693): the text on row 24 in green over the page, its rows
@@ -253,16 +157,6 @@ public static partial class VenueScreens
     /// read, not seen); the other callers pass empty titles (the party-killed window's "The END!" is erased by its message).
     /// </summary>
     public const int WindowTitlePen = 30;
-
-    /// <summary>The item page's list window (1, 4)–(38, 22): its first row and its rows.</summary>
-    public const int ItemPageFirstRow = 4, ItemPageRows = 19;
-
-    /// <summary>
-    /// Curse's item page: the loot's take (<c>tpov_0045:0d2b</c>: the window <c>root:1330</c>, no title) and the shop's
-    /// Buy (<c>tpov_0048:004e</c>) both pass the list routine <c>tpov_0104:0e9f</c> the window (1, 1)–(38, 22): 22 rows
-    /// from row 1 and no title row (DOSBox-X s125, the take after ECL3 block 18's fight: 23 items, 22 a page).
-    /// </summary>
-    public const int CotabItemPageFirstRow = 1, CotabItemPageRows = 22;
 
     /// <summary>
     /// A stock row (0x6D04): 30 spaces, the value right-aligned in them, then the name copied over from the first
@@ -318,60 +212,79 @@ public static partial class VenueScreens
     // ---- Temple (0x5280) -------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The temple: the shop's frame (pool cleared), menu Heal, View, Take, Pool, Share, Appraise, Exit (Heal, View,
-    /// Pool, Appraise, Exit with no money in the pool); Heal opens the heal list (0x4F4E).
+    /// The temple: the shell's temple HEAL VIEW REPAIR EXIT (<see cref="ShellTemple"/>, backlog step 18b merge step 8) on
+    /// the game's rules (<see cref="TempleVenueOf"/>).
     /// </summary>
-    public static void Temple(TradeContext t)
-    {
-        Array.Clear(t.Pool);
-        while (true)
-        {
-            t.RosterDrawn(); // 0x5298 / 0x5497: the party list on entry and after every pass of the menu (a pick too)
-            bool money = t.PoolHasMoney;
-            string[] menu = money
-                ? ["HEAL", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"]
-                : ["HEAL", "VIEW", "POOL", "APPRAISE", "EXIT"];
-            int i = t.Dialog.Menu(menu, cancel: menu.Length - 1, partySelect: true, memberLetters: Letters(t),
-                extendedKeys: VenueKeys(menu, "BVTSAE", t.Sotsb), sotsbMembers: t.Sotsb);
-            if (t.SelectMember(i))
-                continue;
-            switch (VenueWord(menu, i))
-            {
-                case "HEAL": HealList(t); t.VenueRedrawn(); break; // the heal list's end (0x51A0)
-                case "VIEW": if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); t.VenueRedrawn(); break; // View's exit
-                // SotSB: the coin list tpov_013c:0da4 opens on the shared cell DS:8A61 (Select when past its two words)
-                // ("Select Exit"): Take (word 3) and Shift-F1 on word 3+ light Select, Shift-F1 on word 1 / 2 Select / Exit (G9 s162).
-                case "TAKE": if (!Seam(t, "TAKE")) MoneyScreens.Take(t, t.Sotsb); t.VenueRedrawn(); break; // 0x5479
-                case "POOL": if (!Seam(t, "POOL")) MoneyScreens.Pool(t); break;
-                case "SHARE": if (!Seam(t, "SHARE")) MoneyScreens.Share(t); break;
-                case "APPRAISE": Appraise(t); break;
-                // F8 (scan 0x42, B): the temple shares the shop's B / T redraw test (0x5471), so the key draws the screen
-                // again and nothing else (run under emulation, VenueMenuProgramTests; shop-format.md "Extended keys in the venue menus").
-                case "REDRAW": t.VenueRedrawn(); break;
-                default:
-                    // 0x53E8 passes the clear flag 1 with the question, wiping the priest's message as soon as it is
-                    // typed: an original bug, fixed (user, s48): the question runs on after it, in the temple's colour 10.
-                    if (!MoneyScreens.StayForMoney(t, Msg.TempleMoneyLeft, Msg.TempleGoBack, goBackColour: TextWindow.ScriptColour))
-                    {
-                        t.RosterDrawn(); // the pass's list comes before the exit test
-                        return;
-                    }
-                    break;
-            }
-        }
-    }
+    public static void Temple(TradeContext t) => ShellTemple.Run(t.Dialog, TempleVenueOf(t));
 
     /// <summary>
-    /// Appraise from the shop or temple menu: 0x2663B sets its flag to 0 only when the current character has no gems and
-    /// no jewellery at the start (the message alone); with the flag set the loop draws its screen again (0x744D, 0x548A).
+    /// The temple's rules for PoR, Curse and SotSB: the pool cleared on entry (0x5280); the heal list's names (the game's
+    /// table, else ours) and each entry on the current member (PoR <see cref="Heal"/> 0x4F4E, Curse
+    /// <see cref="CotabVenues.Run"/>, SotSB <see cref="SotsbTemple.Run"/>, free); REPAIR, the 1992 temple's
+    /// (<see cref="GoldBox.Core.Shell.Rules1992.RepairRule.Totsf"/>: <see cref="TempleRules.Repair"/>,
+    /// <see cref="CotabVenues.Repair"/>, <see cref="SotsbTemple.Repair"/>).
     /// </summary>
-    private static void Appraise(TradeContext t)
+    public static TempleVenue TempleVenueOf(TradeContext t)
     {
-        bool any = t.Current is { } c && (c.Word(Money.Gems) != 0 || c.Word(Money.Jewellery) != 0);
-        if (!Seam(t, "APPRAISE"))
-            MoneyScreens.Appraise(t);
-        if (any)
-            t.VenueRedrawn();
+        var all = t.Sotsb
+            ? (t.TempleNames is { Count: SotsbTemple.Rows } own ? own : SotsbCures)
+            : t.TempleNames ?? (t.Cotab ? CotabCures : OurCures);
+        var names = all.Select(n => AmigaView.Case(n)).ToList();
+        int entries = t.Sotsb ? SotsbTemple.Rows - 1 : t.Cotab ? CotabVenues.HealRows : 9; // PoR's 10th row leaves
+        var rule = GoldBox.Core.Shell.Rules1992.RepairRule.Totsf;
+        return new TempleVenue
+        {
+            Enter = () =>
+            {
+                Array.Clear(t.Pool);
+                t.RosterDrawn();
+            },
+            Leave = t.RosterDrawn,
+            Cures = () => [.. names.Take(entries)],
+            HealTitle = () => t.Current is { } c ? AmigaView.Case(c.Name) + t.Text[Msg.HowCanWeHelp] : null,
+            Heal = i =>
+            {
+                if (t.Current is not { } c || Seam(t, "CURE", i))
+                    return;
+                string who = AmigaView.Case(c.Name);
+                if (t.Sotsb)
+                    new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)i, c);
+                else if (t.Cotab)
+                    CotabHeal(t, c, names, who, i);
+                else
+                    Heal(t, c, names, who, i);
+            },
+            View = () => { if (!Seam(t, "VIEW")) CharacterView.Run(t, Venue.Shop); },
+            Repair = () =>
+            {
+                if (Seam(t, "REPAIR"))
+                    return;
+                var party = t.Party.Members;
+                if (t.Sotsb)
+                    new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Repair(party, rule);
+                else if (t.Cotab && t.Effects is { } fx)
+                    new CotabVenues(fx, t.Random, new CotabTempleScreen(t, names, ""), t.CotabClassLevels).Repair(party, rule);
+                else if (!t.Cotab)
+                    TempleRules.Repair(party, rule, t.Random, t.Effects, (who2, e) =>
+                    {
+                        if (CombatText.SpellMessage(e) is { } m)
+                        {
+                            string text = t.CombatTexts[m.Text];
+                            MemberMessage(t, who2, AmigaView.Case(who2.Name), text.Length > 40 ? text[..40] : text, pause: true);
+                        }
+                    }, t.Training);
+            },
+            Redraw = () =>
+            {
+                t.VenueRedrawn();
+                t.RosterDrawn();
+            },
+            MemberKey = i =>
+            {
+                t.SelectMember(i);
+                t.RosterDrawn(); // the pass's party list (0x745A / 0x5497), a member pick's pass too
+            },
+        };
     }
 
     /// <summary>Our names for the heal list when the program's table is not found.</summary>
@@ -455,98 +368,14 @@ public static partial class VenueScreens
         _ => null,
     };
 
-    /// <summary>
-    /// The heal list (0x4F4E): ten names, the 10th leaves; each entry works on the current character. Absent
-    /// condition → "cure anyway?" (0x458A); then the price question (0x4636) and payment (character, else pool, else
-    /// "not enough money"); after payment the "cured" text and the effect (<see cref="TempleRules.Apply"/>).
-    /// The screen (P + D s46): row 24 blanked, the window (1, 1)–(38, 22) and the title window (1, 1)–(38, 1) once
-    /// (START 03F1:02E8, frames one cell outside); each pass the title (the name and the question) at (1, 1) in white,
-    /// the text box (1, 17)–(38, 22) blanked, and the list routine 0x2D669 (0x50E7) with the window (2, 4)–(38, 15),
-    /// colours 13 / 10 / 15, the word "Heal" and Exit: the menu line "HEAL EXIT" from column 0, the highlighted row
-    /// white, the others green, no cursor. H or Return runs the highlighted row whatever word is lit (Return is 13: with
-    /// Exit lit it still asked for the row's cure), the 10th row leaves, and so do Escape and E; the entry's texts and
-    /// questions come in the text box with the list left above it, every row unlit; at the end the screen is drawn
-    /// again (START 0x27D9: the text box empty) (DOSBox-X s46). The Amiga's heal list (hunk 25 +0x408E, shop-format.md
-    /// "The Amiga's heal list", FS-UAE s47) has DOS's layout with the name line in pen 28 (<see cref="HealTitlePen"/>);
-    /// its pay question (hunk 25 +0x3A72–0x3A84) calls the cross-hunk stub hunk 25 +0x497C, `jmp` to the yes/no routine
-    /// hunk 19 +0x58C8(prompt, 26, 16, 28), which loops on the menu routine hunk 19 +0x4DD6 with "Yes No" until Y or N
-    /// (read s173): words 16, capitals 28, the swapped pens (<see cref="AmigaView.YesNoSwappedPens"/>, used through
-    /// <see cref="PayColours"/>), as the cast-anyway question's 26 / 28 / 16 the other way round.
-    /// The position word [bp−0xC] is not stored before the first call: it is the stack word that the temple menu's call
-    /// of the menu routine left there (its 0 argument, 0x5314, pushed as AX whose AH is 0 from `mov ax, 0x28` at 0x52D6 /
-    /// 0x52EB through the two string calls), so 0 on every entry (DOSBox-X s46, residue probe: 0 after a fresh start,
-    /// after leaving the list on row 3 and after View). The list therefore starts lit on its first row and takes the
-    /// shared window top to 0 (<see cref="MenuHighlight.ListEntered"/>, done by the page's host); later passes keep the
-    /// row the list returned (DOSBox-X: Cure Light Wounds still lit after its price question was refused).
-    /// </summary>
-    public static void HealList(TradeContext t)
-    {
-        if (t.Sotsb)
-        {
-            SotsbHealList(t); // tpov_006c:09c5: free, eleven rows
-            return;
-        }
-        var names = (t.TempleNames ?? (t.Cotab ? CotabCures : OurCures)).Select(n => AmigaView.Case(n)).ToList();
-        int position = 0; // [bp−0xC]: 0 on entry (see above), then the row the list returns
-        int entries = t.Cotab ? CotabVenues.HealRows : 9; // Curse (tpov_0042:0b11): ten cures, no Leave row
-        while (t.Current is { } c)
-        {
-            string who = AmigaView.Case(c.Name);
-            var page = HealPage(t, names, who, position);
-            var a = t.Dialog.Page(page);
-            if (a.Action != 0 || a.Row < 0 || a.Row >= entries)
-            {
-                t.Dialog.Text.Clear(); // 0x51A0: START 0x27D9 draws the screen again, the text box empty
-                return;
-            }
-            int i = position = a.Row;
-            t.ShowPageUnder(page); // the list stays above the text box while the entry runs (rows unlit)
-            try
-            {
-                if (!Seam(t, "CURE", i))
-                {
-                    if (t.Cotab)
-                        CotabHeal(t, c, names, who, i);
-                    else
-                        Heal(t, c, names, who, i);
-                }
-            }
-            finally
-            {
-                t.ShowPageUnder(null);
-            }
-        }
-    }
-
-    /// <summary>The Amiga heal list's name line: the string routine at (1, 1) in pen 28 (hunk 25 +0x417E–0x4188), where
-    /// DOS draws it in white (0709:0626, colour 15).</summary>
-    public const int HealTitlePen = 28;
-
-    /// <summary>The heal list's window (2, 4)–(38, 15): its first row and its rows.</summary>
-    public const int HealFirstRow = 4, HealRows = 12;
-
     /// <summary>The pay question's word colours (0x4636 → 0x3C5:0x39 at 0x46CE with 13, 15, 10: words white, lit and hotkeys green).</summary>
     public static readonly (byte Words, byte Lit) PayColours = (15, 10);
 
-    /// <summary>One pass of the heal list's page (<see cref="HealList"/>).</summary>
-    public static ListRequest HealPage(TradeContext t, IReadOnlyList<string> names, string who, int position) =>
-        new([], names, ["HEAL", "EXIT"], 1, FirstRow: HealFirstRow)
-        {
-            Selected = position,
-            RowActions = new HashSet<int> { 0 },
-            ReturnRunsFirstAction = true, // 0x50F2: 'H' or 13 runs the row
-            // Ten rows in a twelve-row window whose top is 0: Next / Prev never show (0x2D7E6 / 0x2D854).
-            Paging = new ListPaging("NEXT", "PREV", HealRows, 1),
-            Spell = new SpellPageLayout("", 15, who + t.Text[Msg.HowCanWeHelp])
-            {
-                WholeTitle = true,
-                AmigaTitlePen = AmigaView.On ? HealTitlePen : null,
-                RowColumn = 2,
-                MenuColumn = 0,
-                Box = [],
-            },
-        };
-
+    /// <summary>
+    /// One PoR heal entry (0x4F4E's rows): absent condition → "cure anyway?" (0x458A); then the price question (0x4636)
+    /// and payment (character, else pool, else "not enough money"); after payment the "cured" text and the effect
+    /// (<see cref="TempleRules.Apply"/>).
+    /// </summary>
     internal static void Heal(TradeContext t, EclCharacter c, List<string> names, string who, int i)
     {
         var cure = (TempleRules.Cure)i;
@@ -698,150 +527,51 @@ public static partial class VenueScreens
     }
 
     /// <summary>
-    /// The loot menu (0x644B), DS:49F3 = 6. With money in the pool: View, Take, Pool, Share; with items only: View,
-    /// Take, Pool; then " Detect Exit" when there are items and the current character has spell 5 or 11 memorised
-    /// (bytes 0x17–0x2B), else " Exit"; nothing left: View, Pool, Exit (<see cref="LootRules"/>, read whole and run under
-    /// emulation s51). D casts the first of 5 / 11 found (<see cref="LootRules.Detect"/>), then the loop runs again with
-    /// no redraw. Exit with treasure left asks to go back. Extended keys (user s51, <see cref="LootRules.ExtendedKey"/>):
-    /// Del, Shift-F1 and Shift-F3 act as Share, Take and View whether or not the word is on the line, as the program;
-    /// F10 casts only when Detect is on the line.
+    /// The loot menu after a fight: the shell's Treasure (<see cref="ShellTreasure"/>, backlog step 18b merge step 7) on the
+    /// game's rules (<see cref="TreasureRulesOf"/>).
     /// </summary>
-    public static void LootMenu(TradeContext t)
-    {
-        t.VenueRedrawn(); // 0x644B: START 0x3379 case 6 loads the chest (PIC block 1) into the frame table
-        while (true)
-        {
-            bool money = t.PoolHasMoney, items = t.Treasure.Count > 0;
-            int detectSpell = LootRules.DetectSpell(t.Current, items); // 0x64A6: redone on every pass
-            var menu = LootRules.MenuWords(money, items, detectSpell != 0).Select(w => w.ToUpperInvariant()).ToList();
-            // An extended key's word: its index on the line, or past the line for a word the line lacks (Share with no
-            // money, Take with nothing left: the program's loop does not look at the line).
-            int? Extended(byte scan) => LootRules.ExtendedKey(scan, detectSpell != 0)?.ToUpperInvariant() is { } w
-                ? menu.IndexOf(w) is var k and >= 0 ? k : LootOffLine + Array.IndexOf(LootOffLineWords, w)
-                : null;
-            // 0x659D passes the animate flag 1: the loot picture (PIC 1) animates while the menu waits.
-            // SotSB's loot menu tpov_0072:0fb0 tests its letters only for a plain key: every extended key goes to its
-            // member pick tpov_0100:39ae (Up / Down the previous / next member, any other the head).
-            int i = t.Dialog.Menu(menu, cancel: menu.Count - 1, partySelect: true, memberLetters: Letters(t), animates: true,
-                extendedKeys: t.Sotsb ? null : Extended, sotsbMembers: t.Sotsb, pickFirst: t.Sotsb, zeroLeaves: true);
-            if (t.SelectMember(i))
-                continue;
-            switch (i >= LootOffLine ? LootOffLineWords[i - LootOffLine] : menu[Math.Clamp(i, 0, menu.Count - 1)])
-            {
-                case "VIEW": CharacterView.Run(t, Venue.Loot); break;
-                case "TAKE": LootTake(t); break; // SotSB, money only: the coin list lights the menu cell, Take's word 2 (Exit)
-                case "POOL": MoneyScreens.Pool(t); break;
-                case "SHARE": MoneyScreens.Share(t); break;
-                case "DETECT":
-                    // 0x65F0–0x6605: the cast 0x27C38(spell, ai 0, announce 0, var done); no redraw after it.
-                    if (t.LootDetect is { } detect)
-                        detect(detectSpell);
-                    else
-                        t.Dialog.Say("CASTING NEEDS THE SPELL TABLE.", colour: 14);
-                    break;
-                default:
-                    // E or key 0 (0x660D): with money or items left (0x25C07 asked again) the question (0x6636–0x66DB):
-                    // No leaves, anything else blanks the box and stays; with nothing left the menu just ends. The Amiga
-                    // passes its own pen for the second text (hunk 19 +0xC82: 24, red; FS-UAE s47).
-                    if ((money || items) && MoneyScreens.StayAtExit(t, Msg.TreasureLeft, Msg.ClaimTreasure,
-                            goBackColour: AmigaView.CallPen(GoldBox.Data.Module.Por.PorAmigaText.TreasureClaimPen) is int pen
-                                and >= 16 and <= 31 ? (byte)pen : null))
-                        break;
-                    return;
-            }
-        }
-    }
-
-    /// <summary>Answers past the loot line: the words an extended key reaches when the line lacks them.</summary>
-    private const int LootOffLine = 100;
-    private static readonly string[] LootOffLineWords = ["TAKE", "SHARE"];
+    public static void LootMenu(TradeContext t) => ShellTreasure.Run(t.Dialog, TreasureRulesOf(t));
 
     /// <summary>
-    /// Take (0x62B6, <see cref="LootRules.Take"/>, read whole and run under emulation s52): no money → the item take
-    /// (with nothing left either, which only Shift-F1 reaches, on the empty list: the screen redrawn, nothing else);
-    /// money only → the coin take, then the screen redrawn (START 0x3379); both → the "Take:" menu (Money, Items, Exit;
-    /// Home / End pick the member, 0x23819) with the party list drawn after every key, until Exit or until either the
-    /// money or the items are gone: then back to the loot menu.
+    /// The treasure's rules for PoR, Curse and SotSB: the pool (<see cref="TradeContext.Pool"/>, the treasure list), the
+    /// stored item names, Detect's spell (<see cref="LootRules.DetectSpell"/>: PoR 0x64A6, Curse <c>tpov_0045:10c3</c>, SotSB
+    /// <c>tpov_0072:0fb0</c>) and its cast (<see cref="TradeContext.LootDetect"/>), View, Pool, Share and the coin take
+    /// (<see cref="MoneyScreens"/>), the copy step (<see cref="ShopRules.GiveCopy"/>, 0x6F0D; refused: overloaded), the
+    /// venue's redraw and party list, the member keys (<see cref="TradeContext.SelectMember"/>).
     /// </summary>
-    public static void LootTake(TradeContext t)
+    public static TreasureRules TreasureRulesOf(TradeContext t) => new()
     {
-        LootRules.Take(new LootRules.TakeSteps
+        Money = () => t.PoolHasMoney,
+        ItemCount = () => t.Treasure.Count,
+        ItemNames = () => [.. t.Treasure.Select(t.StoredItemName)],
+        DetectSpell = () => LootRules.DetectSpell(t.Current, t.Treasure.Count > 0),
+        View = () => CharacterView.Run(t, Venue.Loot),
+        Pool = () => MoneyScreens.Pool(t),
+        Share = () => MoneyScreens.Share(t),
+        Detect = spell =>
         {
-            Flags = () => (t.PoolHasMoney, t.Treasure.Count > 0),
-            Menu = () =>
-            {
-                // 0x630A: animate flag 1. Home / End come back as the program's scan codes (0x23819's keys). The loop
-                // (0x6315–0x6354) compares the byte with M / I / E / G / O whatever the extended flag (s53 rule): PgUp
-                // and keypad 9 (0x49) take items, keypad 7 / 1 pick the member; Right (0x4D = M) keeps moving the lit word.
-                string[] words = ["MONEY", "ITEMS", "EXIT"];
-                // SotSB's Take tpov_0072:0dee: M / I / E by scan code as here, Escape leaves, every other extended
-                // key goes to its member pick tpov_0100:39ae (Up / Down, any other the head).
-                int i = t.Dialog.Menu(words, t.Text[Msg.TakePrompt], cancel: 2, partySelect: true,
-                    memberLetters: Letters(t), animates: true, extendedKeys: VenueKeys(words, "MIE", t.Sotsb),
-                    sotsbMembers: t.Sotsb, pickFirst: t.Sotsb, zeroLeaves: true);
-                return i switch
-                {
-                    0 => (byte)'M',
-                    1 => (byte)'I',
-                    ChoiceRequest.PreviousMember => PartySelection.Home,
-                    ChoiceRequest.NextMember => PartySelection.End,
-                    _ when t.SelectMember(i) => 0xFF, // a clicked name: picked already, the key does nothing
-                    _ => (byte)'E',
-                };
-            },
-            // SotSB tpov_0072:0dee: with money only the coin list tpov_013c:0da4 opens on the caller's menu cell (the loot's
-            // and the vault's Take: their word 2, Exit); from the "Take:" menu its Money word 1 leaves Select lit (G9 s161).
-            // The "Take:" menu itself (tpov_016b:03c9) opens on the same cell: Items after the loot's / vault's Take, then
-            // where the coin or item list left it (G9 s162).
-            Coins = () => MoneyScreens.Take(t, t.Sotsb),
-            Items = () => TakeItems(t),
-            // LootRules.Take passes G / O (Home / End); SotSB's pick takes Up / Down for the same walk.
-            Select = key =>
-            {
-                if (t.Sotsb)
-                    PartySelection.SelectSotsb(t.Party, key == PartySelection.Home ? PartySelection.SotsbUp : PartySelection.SotsbDown);
-                else
-                    PartySelection.Select(t.Party, key);
-            },
-            Redraw = t.VenueRedrawn,
-            PartyList = t.RosterDrawn,
-        });
-    }
-
-    /// <summary>
-    /// The item take (0x6184, <see cref="LootRules.TakeItems{T}"/>): the treasure list on the item page (<see
-    /// cref="ItemPage"/>, title "Loot"); T or Enter gives the highlighted item to the current character through the
-    /// copy step (refused: overloaded) and frees it from the list; any other key leaves; at the end the screen is
-    /// redrawn (START 0x3379). The position word starts at 0 (0x619F) and keeps the row the list routine leaves (D s46:
-    /// after a take on the second page the window stays at its top, one row shorter). On the empty list the program's
-    /// page returns at once (0x2D69C) with no key: the Client shows no page, only the redraw.
-    /// </summary>
-    public static void TakeItems(TradeContext t)
-    {
-        if (t.Current is not { } c)
-            return;
-        // The Amiga's take passes its own prompt, "Items:" with no space (hunk 19 +0x862), so its word starts a cell
-        // to the left (FS-UAE s47); DOS's is the shop's "Items: ".
-        ListRequest? page = null;
-        LootRules.TakeItems(t.Treasure, position =>
-            {
-                // The names as the naming routine leaves them, ending in a space (Amiga hunk 19 +0x800–0x828 names every
-                // treasure item before the list): the Amiga's lit bar covers that space too (FS-UAE s47); DOS draws it blank.
-                var rows = t.Treasure.Select(t.StoredItemName).ToList();
-                page = ItemPage(t, t.Text[Msg.LootTitle], "TAKE", rows, position, AmigaView.LootItemsPrompt);
-                var a = t.Dialog.Page(page);
-                return (a.Action == 0 ? (byte)'T' : (byte)0, a.Row);
-            },
-            item =>
-            {
-                // 0x6184 -> the copy step 0x6F0D: START 0x1758 before the carry test and after the copy.
-                if (ShopRules.GiveCopy(c, item, Carrying.StrengthAllowance(c), t.Recalculate))
-                    return true;
-                RowMessageOver(t, page!, t.Text[Msg.ShopOverloaded]); // the copy step's refusal, 0x6F39
-                return false;
-            },
-            t.VenueRedrawn);
-    }
+            if (t.LootDetect is { } detect)
+                detect(spell);
+            else
+                t.Dialog.Say("CASTING NEEDS THE SPELL TABLE.", colour: 14);
+        },
+        TakeMoney = () => MoneyScreens.Take(t, t.Sotsb),
+        TakeItem = k =>
+        {
+            if (t.Current is not { } c)
+                return "";
+            var item = t.Treasure[k];
+            if (!ShopRules.GiveCopy(c, item, Carrying.StrengthAllowance(c), t.Recalculate))
+                return t.Text[Msg.ShopOverloaded];
+            t.Treasure.RemoveAt(k);
+            return null;
+        },
+        Redraw = t.VenueRedrawn,
+        PartyList = t.RosterDrawn,
+        MemberKey = i => t.SelectMember(i),
+        TreasureLeft = t.Text[Msg.TreasureLeft],
+        ClaimIt = t.Text[Msg.ClaimTreasure],
+    };
 
     // ---- Camp (0x196A0) --------------------------------------------------------------------------------------------
 
@@ -849,5 +579,5 @@ public static partial class VenueScreens
     /// The camp menu (DS:49F3 = 2): Save, View, Magic, Rest, Alter, Exit from the program's line (<see cref="CampScreens"/>).
     /// Returns whether a rest was interrupted (the area loop then runs vector 3).
     /// </summary>
-    public static bool Camp(CampContext c, string? menuLine) => CampScreens.Camp(c, menuLine);
+    public static bool Camp(CampContext c) => CampScreens.Camp(c);
 }

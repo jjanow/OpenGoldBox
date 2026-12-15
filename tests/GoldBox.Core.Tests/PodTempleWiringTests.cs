@@ -33,7 +33,7 @@ public class PodTempleWiringTests
         who.Record[0x1FC] = 0;
         byte con = who.Record[0x18];
         Assert.True(con > 0 && who.Record[0xAD] != 0);
-        foreach (ushort a in new ushort[] { 0, 7, 3 }) // Heal; Raise Dead (row 7); Exit
+        foreach (ushort a in new ushort[] { 0, 7, 0, 11, 3 }) // Heal; Raise Dead (row 7) and its word; the list again: Exit; Exit
             p.Answers.Enqueue(a);
         PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
         Assert.Equal(0, who.Record[0x1ED]);
@@ -52,7 +52,7 @@ public class PodTempleWiringTests
         item[0x36] = 1; // cursed
         item[0x34] = 1; // readied
         item[0x3E] = 0;
-        foreach (ushort a in new ushort[] { 0, 8, 3 }) // Heal; Remove Curse (row 8); Exit
+        foreach (ushort a in new ushort[] { 0, 8, 0, 11, 3 }) // Heal; Remove Curse (row 8) and its word; the list again: Exit; Exit
             p.Answers.Enqueue(a);
         PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
         Assert.Equal(0, item[0x34]);
@@ -116,20 +116,21 @@ public class PodTempleWiringTests
         var entries = PodTownScreens.ViewEntries(who, g.Memory.GameMode).ToList();
         p.Answers.Enqueue((ushort)entries.IndexOf(PodTownScreens.ViewTrade));
         p.Picks.Enqueue(members.IndexOf(to));
-        p.Answers.Enqueue(0);                          // the platinum row
+        p.Answers.Enqueue(0);                          // the shell's coin list: the platinum row
+        p.Answers.Enqueue(0);                          // SELECT
         p.Numbers.Enqueue(40);
-        p.Answers.Enqueue(1);                          // Exit: back to the pick (money left)
-        p.Picks.Enqueue(null);                         // nobody: Trade ends
+        p.Answers.Enqueue(0);                          // the list again: a row, then its Exit word (Trade ends)
+        p.Answers.Enqueue(1);
         p.Answers.Enqueue((ushort)(entries.Count - 1)); // View's Exit
         PodHostScreens.View(g, PodProgram.Open(PodData.Dir!));
         Assert.Equal(60, who.Word(PodMoney.Coins));
         Assert.Equal(40, to.Word(PodMoney.Coins));
         Assert.Same(to, g.LastTraded);
-        Assert.Contains(p.Log, l => l == "amount How much Platinum will you trade?  (10)"); // tpov_00b5:019b on row 24
+        Assert.Contains(p.Log, l => l == "amount HOW MUCH PLATINUM WILL YOU TRADE? (10)"); // the shell's question (merge step 8)
     }
 
     [PodFact]
-    public void Shop_take_lists_the_pool_jewelry_first_and_takes_the_amount()
+    public void Shop_take_lists_the_pool_and_takes_the_amount()
     {
         var (g, p) = Game();
         var who = g.Memory.Party!.Current!;
@@ -138,14 +139,16 @@ public class PodTempleWiringTests
         pool[0] = 50;
         pool[1] = 0;
         pool[2] = 10;
-        p.Answers.Enqueue(1);                          // "Platinum 50" (below "Jewelry 10")
+        p.Answers.Enqueue(0);                          // the shell's coin list: "PLATINUM 50" (kind order)
+        p.Answers.Enqueue(0);                          // SELECT
         p.Numbers.Enqueue(20);
-        p.Answers.Enqueue(2);                          // Exit
+        p.Answers.Enqueue(0);                          // the list again: a row, then its Exit word
+        p.Answers.Enqueue(1);
         PodHostScreens.ShopEntry(g, 2, PodProgram.Open(PodData.Dir!));
         Assert.Equal(30u, pool[0]);
         Assert.Equal(before + 20, who.Word(PodMoney.Coins));
-        Assert.Contains(p.Log, l => l == "menu Jewelry 10/Platinum 50/Exit");
-        Assert.Contains(p.Log, l => l == "amount How much Platinum  will you take?  (10)");
+        Assert.Contains(p.Log, l => l == "menu PLATINUM 50/JEWELRY 10/Exit");
+        Assert.Contains(p.Log, l => l == "amount HOW MUCH PLATINUM WILL YOU TAKE? (10)");
     }
 
     [PodFact]

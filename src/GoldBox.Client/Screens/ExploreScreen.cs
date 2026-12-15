@@ -4,6 +4,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Screens;
@@ -27,7 +28,8 @@ public sealed class ExploreScreen : IScreen
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>The command line, read from the player's START.EXE (the first word is the area map); our stand-in when not found.</summary>
-    private readonly string[] _commands;
+    /// <summary>The adventure menu's rules on this game (<see cref="ShellAdventure"/>).</summary>
+    private readonly AdventureRules _adventure;
 
     /// <summary>
     /// The program's shared menu highlight (DS:6B2B, <see cref="MenuHighlight"/>): the command line's highlighted item
@@ -179,23 +181,19 @@ public sealed class ExploreScreen : IScreen
             // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
             kit.AltXEnabled = () => !AmigaView.On && AltXAllowed(program, player.ProgramWord);
         }
-        _commands = ExploreLine(game.Art.Program.ExploreCommands);
+        _adventure = AdventureRulesOf(game, player);
     }
 
-    /// <summary>SotSB's walk-mode word on its 3D command line (<see cref="ExploreLine"/>).</summary>
-    internal const string WalkModeWord = "MOVE";
-
     /// <summary>
-    /// The 3D command line's words: the program's line in upper case (PoR's default when it has none), without SotSB's
-    /// <see cref="WalkModeWord"/>. One scheme for every module (user, s156: "Do whatever the last Gold Box game does"):
-    /// FRUA 1993 walks and turns on the arrows at the command line, picks the member with Home / End and shows no MOVE
-    /// (DOSBox-X s156; sotsb-party.md section 4a), as PoR and Curse. SotSB 1990 lit the next member on the arrows and walked
-    /// only in a walk mode its MOVE opened; the Client drops that word and walks on the arrows there too.
+    /// The adventure menu's rules for PoR, Curse and SotSB (<see cref="ShellAdventure"/>): PoR's overland line without
+    /// AREA, no INV (no special items in these games), SAVE wherever the player has a save book.
     /// </summary>
-    internal static string[] ExploreLine(IReadOnlyList<string>? words) =>
-        words is { Count: > 0 }
-            ? [.. words.Select(w => w.ToUpperInvariant()).Where(w => w != WalkModeWord)]
-            : ["AREA", "CAST", "VIEW", "ENCAMP", "SEARCH", "LOOK"];
+    internal static AdventureRules AdventureRulesOf(PorGame game, ClientPlayer player) => new()
+    {
+        Overland = () => OverlandUi.Commands(game),
+        OverlandCommands = ShellAdventure.PorOverland,
+        Save = player.Saves is not null,
+    };
 
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
     /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>).</summary>
@@ -302,8 +300,8 @@ public sealed class ExploreScreen : IScreen
     /// <summary>The picture window's animation frame (0-based).</summary>
     public int PictureFrame => _player.HeldPictureFrame ?? _anim.Shown;
 
-    /// <summary>The command line now: the overland's (<see cref="OverlandUi.CommandLine"/>) while DS:49FA is 2–4.</summary>
-    private string[] Commands => SaveCommand.Line(OverlandUi.Commands(_game) ? OverlandUi.CommandLine(_commands) : _commands, _player);
+    /// <summary>The adventure menu now (<see cref="ShellAdventure.Line"/>): the overland's words while DS:49FA is 2–4.</summary>
+    private string[] Commands => ShellAdventure.Words(ShellAdventure.Line(_adventure));
 
     public bool ShowingAreaMap => _game.Loop.ShowAreaMap;
 
@@ -376,7 +374,7 @@ public sealed class ExploreScreen : IScreen
         AfterCommand();
     }
 
-    /// <summary>QoL SAVE ANYWHERE (docs/saves-qol.md): the camp's Save from the command line; no vector runs, no time passes.</summary>
+    /// <summary>The adventure menu's SAVE (docs/saves-qol.md): the camp's Save from the command line; no vector runs, no time passes.</summary>
     private void RunSaveAnywhere()
     {
         if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
@@ -474,15 +472,16 @@ public sealed class ExploreScreen : IScreen
         _player.Notice = "ERROR: " + e.Message.ToUpperInvariant();
     }
 
-    /// <summary>A command-line word by its first letter (the original's hotkeys).</summary>
-    private GameAction? CommandAction(string word) => word == SaveCommand.Word ? GameAction.SaveAnywhere : word[0] switch
+    /// <summary>The action of an adventure menu word (<see cref="ShellAdventure"/>).</summary>
+    private GameAction? CommandAction(string word) => ShellAdventure.Of(word) switch
     {
-        'A' => GameAction.AreaMap,
-        'E' => GameAction.Encamp,
-        'S' => GameAction.Search,
-        'L' => GameAction.Look,
-        'V' => GameAction.View,
-        'C' => GameAction.Cast,
+        AdventureCommand.Area => GameAction.AreaMap,
+        AdventureCommand.Encamp => GameAction.Encamp,
+        AdventureCommand.Search => GameAction.Search,
+        AdventureCommand.Look => GameAction.Look,
+        AdventureCommand.View => GameAction.View,
+        AdventureCommand.Cast => GameAction.Cast,
+        AdventureCommand.Save => GameAction.SaveAnywhere,
         _ => NotYet(word),
     };
 
@@ -531,7 +530,7 @@ public sealed class ExploreScreen : IScreen
     /// first entry (the Client's start menu: <c>MenuHighlight.Start(0)</c>), so the first command line has AREA lit and
     /// a fight's first menu MOVE, whatever slot was loaded (DOSBox-X s121 with slots A–D and s122 with A and D, slot D
     /// each time: AREA / MOVE lit). SotSB the same (Load back to its start menu, then Begin; DOSBox-X s156, slot C:
-    /// MOVE, its line's first word, lit; the Client's line has no MOVE, <see cref="ExploreLine"/>, so AREA is lit).
+    /// MOVE, its line's first word, lit; the shell's line has no MOVE, <see cref="ShellAdventure"/>, so AREA is lit).
     /// </summary>
     public static int SaveStartIndex(PorGame game, char slot) =>
         CotabPictures.Applies(game.Memory) || SotsbPictures.Applies(game.Memory) ? 0 : LoadMenuIndex(game.Content.SaveFolder, char.ToUpperInvariant(slot));
@@ -897,7 +896,7 @@ public sealed class ExploreScreen : IScreen
                 Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(_game.Art.Font, _host, groups) : null,
                 // phase 6 (docs/party-tools.md): the GBC party tools, out of fights, when one is on
                 PartyTools = !_combat.Active && PartyTools?.Invoke(_host) is { } tools ? () => tools : null,
-                SaveGame = !_combat.Active && _player.SaveAnywhereOn && !_runner.Busy ? RunSaveAnywhere : null,
+                SaveGame = !_combat.Active && _player.CanSave && !_runner.Busy ? RunSaveAnywhere : null,
                 Journal = Journal,
                 MainMenu = MainMenu,
             });
@@ -980,7 +979,7 @@ public sealed class ExploreScreen : IScreen
             _player.CommandPrompt(_game);
         }
         GameAction? lit = LitCommand(input);
-        if ((input.Pressed(GameAction.SaveAnywhere) || lit == GameAction.SaveAnywhere) && _player.SaveAnywhereOn)
+        if ((input.Pressed(GameAction.SaveAnywhere) || lit == GameAction.SaveAnywhere) && _player.CanSave)
         {
             RunSaveAnywhere();
             return;
@@ -1917,7 +1916,11 @@ public sealed class ExploreScreen : IScreen
 
         if (PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory))
             && !_player.PositionLineErased)
+        {
             Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
+            if (ShellStatus.Place(PlaceName(_game)) is { } place) // the status panel's place line (merge step 12)
+                Chrome.Text(f, font, 17, PlaceRow, place, Chrome.Green);
+        }
         if (pending is ChoiceRequest choice && KeyHints.Shown(input)) // the Client's lines (option KEY HINTS, s135)
         {
             Chrome.Text(f, font, 17, 12, Fit(ChoiceHint(choice, input), 22), Chrome.Grey);
@@ -2210,15 +2213,35 @@ public sealed class ExploreScreen : IScreen
     private string? _heldLine;
 
     /// <summary>
-    /// The position line (START.EXE 0x34AB, program read s11): "x,y " only where the area map is allowed ($49FB = 0),
-    /// the facing, the time as HH:MM (hours padded to two digits), then " CAMPING" in camp (DS:49F3 = 2) or " SEARCH"
-    /// while Search is on ($6DCA bit 0). Drawn at row 15, column 17, in green.
+    /// The status line (the shell's, <see cref="ShellStatus.Line"/>) from PoR's position line rule (START.EXE 0x34AB,
+    /// program read s11): "x,y " only where the area map is allowed ($49FB = 0), the facing, the time as HH:MM, then
+    /// " CAMPING" in camp (DS:49F3 = 2) or " SEARCH" while Search is on ($6DCA bit 0). Drawn at row 15, column 17.
     /// </summary>
-    public static string StatusLine(PorGame game, bool camping)
+    public static string StatusLine(PorGame game, bool camping) => ShellStatus.Line(StatusFields(game, camping));
+
+    /// <summary>The status panel's place line: the row above the status line.</summary>
+    private const int PlaceRow = StatusRow - 1;
+
+    /// <summary>
+    /// The place the party is in, from the module only (as the save list names a save's place, <see cref="SaveBook.AreaName"/>):
+    /// the running script's area; on the overland its <c>overland.name</c>, else its <c>mapNames</c> entry for the map cell
+    /// (PoR $49C5, Curse and SotSB $4BC5: 0x36 below the no-area-map cell), then its <c>name</c>. Null: no name.
+    /// </summary>
+    internal static string? PlaceName(PorGame game)
+    {
+        if (game.Content is not GoldBox.Data.Module.GameModule module || module.AreaDocument(game.Vm.CurrentScript) is not { } a)
+            return null;
+        int map = game.Memory.Read((ushort)(game.Loop.NoAreaMapCell - 0x36)) & 0xFF;
+        string? n = OverlandUi.Commands(game) ? a.Overland?.Name : a.MapNames?.GetValueOrDefault(map);
+        return n is { Length: > 0 } ? n : a.Name;
+    }
+
+    /// <summary>The status line's fields on PoR, Curse and SotSB (<see cref="StatusLine"/>).</summary>
+    public static GoldBox.Core.Shell.Rules1992.StatusLine1992.Fields StatusFields(PorGame game, bool camping)
     {
         var m = game.Memory;
         var (px, py) = Overland.StatusPosition(m); // the overland's x, y in modes 2–4 (START 0x34C2)
-        string s = game.Loop.AreaMapAllowed ? $"{px},{py} " : "";
+        (int X, int Y)? at = game.Loop.AreaMapAllowed ? (px, py) : null;
         int facing = m.Position.Facing;
         if (game.Vm.Profile.AreaLoop.AreaMapOnCell is { } pair)
         {
@@ -2226,18 +2249,17 @@ public sealed class ExploreScreen : IScreen
             // square); the facing plus $4CFF (doubled in the 3D view, $4BE6 ≠ 0), mod 8. DOSBox-X s169: "49,87 E" in
             // block 81 and "0,15 E" in block 32 with $4BFB = 1 (docs/automap.md "Stitched areas").
             int bx = m.Read(pair);
-            s = bx != 0xFF ? $"{bx & 0xFF},{m.Read((ushort)(pair + 1)) & 0xFF} " : $"{px},{py} ";
+            at = bx != 0xFF ? (bx & 0xFF, m.Read((ushort)(pair + 1)) & 0xFF) : (px, py);
             int turn = m.Read((ushort)(pair + 2)) & 0xFF;
             facing = (facing + (m.Read(m.Profile.Cells.ViewFlag) != 0 ? turn * 2 : turn)) & 0xFF;
             if (facing > 7)
                 facing -= 8;
         }
-        s += Facing.Letter(facing) + " " + GameClock.Format(m);
-        if (camping)
-            s += " CAMPING";
-        else if (game.Loop.SearchOn)
-            s += " SEARCH";
-        return s;
+        var (hours, minutes) = GameClock.HoursMinutes(m);
+        var activity = camping ? GoldBox.Core.Shell.Rules1992.StatusLine1992.Activity.Camping
+            : game.Loop.SearchOn ? GoldBox.Core.Shell.Rules1992.StatusLine1992.Activity.Search
+            : GoldBox.Core.Shell.Rules1992.StatusLine1992.Activity.None;
+        return new(at?.X, at?.Y, ShellStatus.FacingName(facing), hours, minutes, activity);
     }
 
     /// <summary>

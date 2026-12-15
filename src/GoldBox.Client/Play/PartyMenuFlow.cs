@@ -1,15 +1,20 @@
+using GoldBox.Core.Shell;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Play;
 
-/// <summary>The party menu's main screen: the entries shown (enabled ones, in order) under the party list.</summary>
-/// <param name="Items">The entries' names (the program's DS:0619 list) and which menu item each is.</param>
-public sealed record PartyMenuRequest(IReadOnlyList<(string Name, PartyMenuItem Item)> Items) : PlayerRequest
+/// <summary>The training hall's list (the shell's <see cref="GoldBox.Core.Shell.ShellHall"/>): the entries offered, in the
+/// hall's order, under the party list.</summary>
+/// <param name="Items">The entries' words and which hall entry each is.</param>
+public sealed record PartyMenuRequest(IReadOnlyList<(string Name, GoldBox.Core.Shell.HallEntry Item)> Items) : PlayerRequest
 {
     /// <summary>The bottom line's prompt (colour 13).</summary>
     public string Prompt { get; init; } = "";
+
+    /// <summary>The row lit when the list opens (the shell's hall: the entry last picked), or null: the first.</summary>
+    public int? Lit { get; init; }
     /// <summary>A message drawn in the prompt's place on the bottom line, in yellow, until the next key. PoR's Drop prints
     /// its messages through START 0x2233 instead (a timed row-24 message in colour 10, <c>PartyMenuFlow.RowMessage</c>);
     /// Curse's and SotSB's menus keep this line.</summary>
@@ -38,35 +43,11 @@ public sealed record PickRequest(IReadOnlyList<string> Rows, IReadOnlyList<strin
     /// </summary>
     public string? Title { get; init; }
 
-    /// <summary>The party list above the rows (SotSB's start menu, <c>tpov_0151:07c4</c>).</summary>
-    public bool PartyList { get; init; }
-
-    /// <summary>
-    /// SotSB's start menu under the Amiga keys: its key hook <c>h0:17a70</c> (read s163). Keypad 7 / 1 answer
-    /// <see cref="ChoiceRequest.PreviousMember"/> / <see cref="ChoiceRequest.NextMember"/> instead of moving the row (the
-    /// digits' row is no keypad key on the Amiga), as do the Client's member keys (Home / End, the pad's shoulders); J
-    /// answers <see cref="FreeTrainingKey"/>. The answer's row is the lit one.
-    /// </summary>
-    public bool SotsbAmigaKeys { get; init; }
-
-    /// <summary>The J of <see cref="SotsbAmigaKeys"/> (and its binding <c>GameAction.HallJ</c>).</summary>
-    public const int FreeTrainingKey = -5;
-
-    /// <summary>
-    /// A click on a member of the party list under <see cref="SotsbAmigaKeys"/>: the answer's row is the member's index.
-    /// The Amiga's start menu (menu kind 9, h0:17dfa) registers the party-list gadget 0x22 (h0:29aac → h0:29b50), whose
-    /// handler h0:298c6 steps the pick 0x85 until the clicked member is current (h0:29954).
-    /// </summary>
-    public const int MemberClicked = -6;
-
-    /// <summary>The row lit first (SotSB's start menu keeps its list row between passes).</summary>
+    /// <summary>The row lit first.</summary>
     public int Selected { get; init; }
 
-    /// <summary>The rows' first screen row when the list window starts lower (SotSB's start menu: row 12), else null.</summary>
-    public int? TopRow { get; init; }
-
     /// <summary>The first row's screen row.</summary>
-    public int FirstRow => TopRow ?? (Title is null ? 2 : 3);
+    public int FirstRow => Title is null ? 2 : 3;
 
     /// <summary>
     /// The pick as the list routine's page (<see cref="GoldBox.Client.Screens.ListPage"/>: its window, Next / Prev and the
@@ -307,107 +288,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             return;
         }
         DebugFlag = false;
-        while (Started is null)
-        {
-            _enabled = PartyMenu.Enabled(Party.Current is not null, trainOn: DebugFlag || HallMask > 0, _enabled);
-            var shown = new List<(string, PartyMenuItem)>();
-            for (int i = 0; i < PartyMenu.Count; i++)
-                if (_enabled[i])
-                    shown.Add((texts.MenuItem(i), (PartyMenuItem)i));
-            var answer = ask(new PartyMenuRequest(shown) { Prompt = texts.ChooseFunction, Notice = _notice });
-            _notice = null;
-            if (answer is PasswordAnswer)
-            {
-                // Not an entry: no prompt, no echo; the word's message when it matches; the menu drawn again. A key
-                // other than E and S, so DS:557D is cleared first (0x19CB3).
-                _saved = false;
-                if (Trainer() is { } h && HallScreens.Password(h))
-                    DebugFlag = true;
-                continue;
-            }
-            if (ReferenceEquals(answer, OtherKey))
-            {
-                _saved = false; // 0x19CB3, then no entry matches: the menu again
-                continue;
-            }
-            if (answer is not int pick)
-                continue;
-            if (pick == ChoiceRequest.PreviousMember || pick == ChoiceRequest.NextMember)
-            {
-                PartyMenu.Select(Party, pick == ChoiceRequest.NextMember ? 1 : -1);
-                continue;
-            }
-            if (pick < 0 || pick >= shown.Count)
-                continue;
-            // 0x19CB3: any key but E and S clears DS:557D (Home / End, extended, branch off before).
-            if (shown[pick].Item2 is not (PartyMenuItem.Save or PartyMenuItem.Exit))
-                _saved = false;
-            Highlight.Chosen((int)shown[pick].Item2);
-            switch (shown[pick].Item2)
-            {
-                case PartyMenuItem.Create:
-                    Create();
-                    break;
-                case PartyMenuItem.Drop:
-                    Drop();
-                    break;
-                case PartyMenuItem.View:
-                    View();
-                    break;
-                case PartyMenuItem.Modify:
-                    Modify();
-                    // The refusal goes through the message routine START 0x7DF8: the bottom line in yellow for game
-                    // speed × 225 ms, then the menu's prompt again without a key (DOSBox-X s25).
-                    if (_notice is { } refusal && Trainer() is { } h)
-                    {
-                        _notice = null;
-                        HallScreens.Message(h, refusal, 14);
-                    }
-                    break;
-                case PartyMenuItem.Train:
-                    if (Trainer() is { } trainer)
-                        HallScreens.Train(trainer, DebugFlag);
-                    break;
-                case PartyMenuItem.Add:
-                    Add();
-                    break;
-                case PartyMenuItem.Remove:
-                    Remove();
-                    break;
-                case PartyMenuItem.Load:
-                    Load();
-                    break;
-                case PartyMenuItem.Begin:
-                    if (Party.Members.Count > 0 && (_loaded ?? NewGame?.Invoke(Party, Random.Seed)) is { } g)
-                    {
-                        // A save loaded here with interface state 0 goes on from its memory, with the menu's party and
-                        // generator (one generator in the program).
-                        if (_loaded is not null)
-                            g.Rng.Seed = Random.Seed;
-                        Started = g;
-                        g.RunNewGameEntry(Party);
-                    }
-                    break;
-                case PartyMenuItem.Save:
-                    if (Party.Members.Count > 0)
-                        _saved = SaveMenu();
-                    break;
-                case PartyMenuItem.Exit:
-                    if (YesNo(AmigaView.HallQuit(texts.QuitToDos))) // the Amiga names the Workbench (s48 fix)
-                    {
-                        // 0x19E0E: with a party, the save (slot menu, Escape asks again) until one is written, unless
-                        // one was since the last other key (DS:557D); then the quit 0899:0000.
-                        while (!_saved && Party.Members.Count > 0 && SaveGame is not null)
-                            _saved = SaveMenu();
-                        Quit?.Invoke();
-                        return;
-                    }
-                    break;
-                default:
-                    _notice = texts.NotBuilt(shown[pick].Item1);
-                    break;
-            }
-        }
+        RunHall(PorHallRules());
     }
 
     /// <summary>VM $6DA8 as the menu reads it: a save loaded here (interface state 0) brings its memory; else 0.</summary>
@@ -752,7 +633,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// View's Items (0x21F32): its page (<see cref="ItemsPages"/>, black outside a fight) with the list routine 0x2D669,
     /// which puts the shared cell on the first entry on entry (0x2D6B9). The entry picked and the row it applies to.
     /// </summary>
-    public ListAnswer ItemsPage(EclCharacter c, IReadOnlyList<ItemsEntry> entries, int row, Func<byte[], string>? itemName = null)
+    public ListAnswer ItemsPage(EclCharacter c, IReadOnlyList<string> words, int row, Func<byte[], string>? itemName = null)
     {
         var text = CombatTexts;
         var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false, _itemsCells,
@@ -769,10 +650,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         // 0x2D766 with the position word (0 on entry, 0x21F5F; then the row, kept through 0x21F32's loop): the list
         // routine's global top goes to the row at most, so after View's Items a Create shows its list labels.
         Highlight.ListEntered(page.Selected, page.Rows.Count);
-        int exit = entries.Count - 1;
-        var answer = ask(new CharacterPageRequest(page, [.. entries.Select(e => ItemsPages.Word(text, e))], null, exit) { ItemsPage = true })
+        int exit = words.Count; // the shell's words, then EXIT
+        var answer = ask(new CharacterPageRequest(page, [.. words, "EXIT"], null, exit) { ItemsPage = true })
             as ListAnswer ?? new ListAnswer(exit, row);
-        if (Sotsb is not null && answer.Action >= 0 && answer.Action < entries.Count)
+        if (Sotsb is not null && answer.Action >= 0 && answer.Action < exit)
             _sotsbItemsWord = answer.Action;
         return answer;
     }
@@ -827,16 +708,16 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         var text = CombatTexts;
         var r = Resources ?? new ClientResources();
-        var order = CombatSheet.MoneyKinds(c).Where(kinds.Contains).ToList();
-        int width = order.Count == 0 ? 0 : order.Max(k => CombatSheet.CoinName(r, k).Length);
+        var order = SheetRules.MoneyKinds(c).Where(kinds.Contains).ToList();
+        int width = order.Count == 0 ? 0 : order.Max(k => SheetRules.CoinName(r, k).Length);
         var page = new CombatPage
         {
             FrameRows = [0, 23],
-            Rows = [.. order.Select(k => CombatSheet.CoinName(r, k).PadLeft(width) + " " +
+            Rows = [.. order.Select(k => SheetRules.CoinName(r, k).PadLeft(width) + " " +
                                          FightItemScreens.Coins(c, k).ToString(System.Globalization.CultureInfo.InvariantCulture))],
-            RowCol = CombatSheet.MoneyNameEnd + 1 - width,
-            FirstRow = CombatSheet.MoneyFirstRow,
-            LastRow = Math.Max(CombatSheet.MoneyFirstRow, CombatSheet.MoneyFirstRow + order.Count - 1),
+            RowCol = ShellSheetPage.MoneyNameEnd + 1 - width,
+            FirstRow = ShellSheetPage.MoneyFirstRow,
+            LastRow = Math.Max(ShellSheetPage.MoneyFirstRow, ShellSheetPage.MoneyFirstRow + order.Count - 1),
         };
         Highlight.ItemList();
         Highlight.ListEntered(0, order.Count); // the position word 0 before the call (Drop 0x2365B, the money Trade 0x2335A)
@@ -847,8 +728,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         }) as ListAnswer;
         if (a is null || a.Action != PageRequest.RowPicked || a.Row < 0 || a.Row >= order.Count)
             return null;
-        int kind = CombatSheet.PickedCoin(r, order[a.Row]); // 0x234E1 / 0x23190 → 0x2581C
-        string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(words?.HowMuch ?? text[CombatMsg.HowMuch], CombatSheet.AmountCoinName(r, kind)),
+        int kind = SheetRules.PickedCoin(r, order[a.Row]); // 0x234E1 / 0x23190 → 0x2581C
+        string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(words?.HowMuch ?? text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)),
             words?.WillYou ?? text[CombatMsg.WillYouDrop]));
         // The input 0x24F1D: digits up to the count held (a larger number becomes the count as it is typed), Escape 0.
         var typed = AmigaView.Number(ask, new TextRequest(prompt, true, AmigaView.AmountLength(AmigaView.On)) { Maximum = FightItemScreens.Coins(c, kind) });
@@ -857,32 +738,51 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     }
 
     /// <summary>
-    /// View's page (0x21084) and menu (prompt 0x21AC7 "View:", the words 0x21AA6–0x21AC2) on <paramref name="c"/>: the
-    /// entry picked, or the last (Exit) on Escape. The camp (0x197B3), shop (0x730D), temple (0x5341) and loot menu
-    /// (0x65B4) call the same 0x21AED (stub 0085:0039), so their View asks this page too
-    /// (<see cref="TradeContext.ViewPage"/>).
+    /// View's page: the engine's character page of <paramref name="c"/> (<see cref="Sheet"/>, drawn by the party menu's
+    /// screen) with the shell's View words under it (<see cref="GoldBox.Core.Shell.ShellView"/>, backlog step 18b merge step
+    /// 9; every caller of View: the party menu, the camp, shop, temple and loot menus). The word picked, or the last (EXIT)
+    /// on Escape.
     /// </summary>
-    public int ViewPage(EclCharacter c, IReadOnlyList<ViewEntry> entries)
+    public int ViewPage(EclCharacter c, IReadOnlyList<string> words)
     {
         _sotsbItemsWord = null;
-        return ViewSheet(c, entries);
+        return ask(new SheetRequest(c, words)
+        {
+            Prompt = "",
+            PartySelect = false,
+            CancelAction = words.Count - 1,
+            IsView = true,
+        }) is int a ? a : words.Count - 1;
     }
 
     /// <summary>SotSB's Items page <c>tpov_0100:136a</c> sets DS:8A61 back to the word its menu returned after each
     /// command (a yes/no in between moved the cell): the word, until View's page is shown again.</summary>
     private int? _sotsbItemsWord;
 
-    private int ViewSheet(EclCharacter c, IReadOnlyList<ViewEntry> entries) =>
-        ask(new SheetRequest(c, [.. entries.Select(texts.ViewWord)])
+    /// <summary>
+    /// The engine's character page of <paramref name="c"/> by the game's rule (<see cref="SheetRules"/>: SotSB's record on
+    /// SotSB, PoR's and Curse's otherwise), the readied weapon and armour from <paramref name="table"/> (ours, option WEAPON
+    /// SETS: the spare weapon).
+    /// </summary>
+    public ShellSheet Sheet(EclCharacter c, BaseItemTable? table = null)
+    {
+        var r = Resources ?? new ClientResources();
+        table ??= items ?? r.ItemTypes;
+        bool detect = Party.Members.Any(m => m.HasEffect(5));
+        if (Sotsb is not null)
+            return SheetRules.Sotsb(r, c, GameMemory?.GameMode ?? 0, SotsbEquipment?.Invoke(c) ?? [],
+                it => AmigaView.Case(ItemNames.ComposeSotsb(it, r.ItemWord, detect).Trim()));
+        byte[]? weapon = null, armour = null;
+        if (c.Items.Count > 0 && table is not null)
         {
-            // Curse's View (tpov_00af:0b70) passes the menu an empty prompt (the string at tpov_00af:0b04 has length 0):
-            // its line is the words alone, "TRADE DROP HEAL CURE EXIT".
-            Prompt = Cotab is not null || Sotsb is not null ? "" : texts.ViewPrompt, // SotSB tpov_0100:0d0f too (DOSBox-X s156)
-            // 0x21AED's loop takes I, S, T, D and Exit only: no member selection (no 0x23819 call) in View.
-            PartySelect = false,
-            CancelAction = entries.Count - 1,
-            IsView = true,
-        }) is int a ? a : entries.Count - 1;
+            var eq = FightRules.Equipment(c, table);
+            weapon = eq[FightRules.SlotWeapon];
+            armour = eq[FightRules.SlotBodyArmour];
+        }
+        return SheetRules.Por(r, c, weapon, armour,
+            it => AmigaView.Case(ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames).Trim()),
+            WeaponSetQol.Spare(c, weapon, table));
+    }
 
     /// <summary>Remove: SaveChar (0x1E684) of the current character, then 0x1CC10.</summary>
     public void Remove()
@@ -1087,7 +987,6 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
         AmigaView.On && AmigaView.Strings.TryGetValue(GoldBox.Data.Module.Por.PorAmigaText.PartyMenuKey + i, out var amiga) ? amiga
         : program?.PascalString(0x619 + 42 * i, 40) is { Length: > 0 } s ? s : ((PartyMenuItem)i).ToString();
 
-    public string ChooseFunction => T("ChooseFunction") ?? "PARTY: ";
     public string QuitToDos => T("QuitToDos") ?? "QUIT? ";
     public string KeepCharacter => T("KeepCharacter") ?? "KEEP? ";
     public string CharacterName => T("CharacterName") ?? "NAME: ";

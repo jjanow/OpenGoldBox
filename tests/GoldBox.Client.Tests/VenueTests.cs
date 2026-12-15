@@ -66,7 +66,7 @@ public class VenueTests
     }
 
     private static (TradeContext T, Script S) Context(Script s, EclParty party, List<byte[]>? treasure = null, uint[]? pool = null,
-        Action? rosterDrawn = null, Func<EclCharacter, IReadOnlyList<ViewEntry>, int>? viewPage = null) =>
+        Action? rosterDrawn = null, Func<EclCharacter, IReadOnlyList<string>, int>? viewPage = null) =>
         (new TradeContext
         {
             Dialog = new Dialog(s.Ask, new TextWindow()),
@@ -114,7 +114,7 @@ public class VenueTests
             0,                          // BUY
             new ListAnswer(0, 0),       // buy the first item
             new ListAnswer(1, 0),       // leave the list
-            4), Party(c), stock);       // EXIT (no money in the pool: BUY VIEW POOL APPRAISE EXIT)
+            5), Party(c), stock);       // EXIT (no money in the pool: BUY VIEW POOL APPRAISE AMMO EXIT)
         VenueScreens.Shop(t);
         Assert.Single(c.Items);
         Assert.Equal(200, c.Word(Money.Platinum));       // 1000 left = 200 pp
@@ -139,15 +139,15 @@ public class VenueTests
         var c = Member("ANNA", pp: 600);
         var (t, s) = Context(new Script(
             2,                          // POOL
-            6,                          // EXIT (money: BUY VIEW TAKE POOL SHARE APPRAISE EXIT)
+            7,                          // EXIT (money: BUY VIEW TAKE POOL SHARE APPRAISE AMMO EXIT)
             0,                          // go back? YES
-            6,                          // EXIT
+            7,                          // EXIT
             1), Party(c));              // NO: leave
         VenueScreens.Shop(t);
         Assert.Equal(600u, t.Pool[Money.PoolPlatinum]);
         Assert.Equal(0, c.Word(Money.Platinum));
         Assert.Equal(0, s.Left);
-        Assert.Equal(["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "EXIT"], Assert.IsType<ChoiceRequest>(s.Asked[1]).Items);
+        Assert.Equal(["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "AMMO", "EXIT"], Assert.IsType<ChoiceRequest>(s.Asked[1]).Items);
     }
 
     [Fact]
@@ -200,14 +200,13 @@ public class VenueTests
         var a = Member("ANNA");
         var b = Member("BORIS");
         var pool = new uint[] { 0, 0, 0, 0, 99, 0, 0 };
-        var (t, s) = Context(new Script(ChoiceRequest.NextMember, ChoiceRequest.NextMember, TradeContext.MemberPick - 1, 4),
+        var (t, s) = Context(new Script(ChoiceRequest.NextMember, ChoiceRequest.NextMember, TradeContext.MemberPick - 1, 5),
             Party(a, b), pool: pool);
         VenueScreens.Shop(t);
         Assert.Equal(new uint[7], pool);                 // 0x7212 zeroes the pool on entry
         Assert.Same(b, t.Current);                       // next, next (wraps to the head), then a click on BORIS
         var menu = Assert.IsType<ChoiceRequest>(s.Asked[0]);
-        Assert.True(menu.PartySelect);
-        Assert.Equal("GO", menu.MemberLetters);
+        Assert.True(menu.PartySelect);                   // the shell's member keys (the program's letters G / O gone, merge step 8)
     }
 
     [Fact]
@@ -257,8 +256,8 @@ public class VenueTests
             0,                          // HEAL
             new ListAnswer(0, 2),       // Heal on cure light wounds
             0,                          // pay: YES ("is cured" is START 0x16EC with the speed pause: no key, s47)
-            new ListAnswer(0, 9),       // the 10th entry leaves
-            4), Party(c));              // EXIT
+            new ListAnswer(1, 2),       // the list's Exit (PoR's LEAVE row)
+            3), Party(c));              // EXIT (HEAL VIEW REPAIR EXIT)
         VenueScreens.Temple(t);
         Assert.Equal(9, c[0x11B]);                       // 1 + 1d8 (8 with Random(8) = 7)
         Assert.Equal(0, c.Word(Money.Platinum));         // 3 gold left: 0 pp, 3 gp
@@ -272,26 +271,16 @@ public class VenueTests
     }
 
     [Fact]
-    public void The_heal_list_is_the_list_routine_page_lit_on_its_first_row_then_on_the_row_it_returned()
+    public void The_heal_list_is_the_shells_list_page_of_nine_cures_and_a_refused_price_costs_nothing()
     {
-        // P + D s46: the position word [bp−0xC] is 0 on every entry (the temple menu's call left its 0 argument there);
-        // the window (2, 4)–(38, 15), "HEAL EXIT" from column 0, the title the name and the question in white; the next
-        // pass keeps the returned row (DOSBox-X: Cure Light Wounds lit again after its price was refused).
+        // Backlog step 18b merge step 8: HEAL is the shell's list page (its window, lit row and title are presentation).
         var c = Member("ANNA", pp: 1000);
-        var (t, s) = Context(new Script(0, new ListAnswer(0, 2), 1, new ListAnswer(1, 2), 4), Party(c)); // HEAL, row 2, NO, Exit, EXIT
+        var (t, s) = Context(new Script(0, new ListAnswer(0, 2), 1, new ListAnswer(1, 2), 3), Party(c)); // HEAL, row 2, NO, leave, EXIT
         VenueScreens.Temple(t);
         Assert.Equal(0, s.Left);
         var pages = s.Asked.OfType<ListRequest>().ToList();
         Assert.Equal(2, pages.Count);
-        Assert.Equal(0, pages[0].Selected);
-        Assert.Equal(2, pages[1].Selected);
-        var p = pages[0];
-        Assert.Equal(["HEAL", "EXIT"], p.Actions);
-        Assert.Equal(10, p.Rows.Count);
-        Assert.Equal(VenueScreens.HealFirstRow, p.FirstRow);
-        Assert.Equal(12, p.Paging?.Rows);
-        Assert.True(p.Spell is { WholeTitle: true, RowColumn: 2, MenuStart: 0, Box: [] });
-        Assert.StartsWith("ANNA, ", p.Spell!.Title);
+        Assert.Equal(9, pages[0].Rows.Count); // PoR's nine cures; its tenth row LEAVE is the list's Exit
         Assert.Equal(1000, c.Word(Money.Platinum));
     }
 
@@ -301,11 +290,11 @@ public class VenueTests
         // P s39: 0x722B / 0x5298 on entry, 0x745A / 0x5497 at the end of every pass of the menu loop (before the exit
         // test): a held light red name shows its colour again there.
         int drawn = 0;
-        var (t, s) = Context(new Script(-2, 4), Party(Member("ANNA"), Member("BEN")), rosterDrawn: () => drawn++); // Home, EXIT
+        var (t, s) = Context(new Script(-2, 5), Party(Member("ANNA"), Member("BEN")), rosterDrawn: () => drawn++); // Home, EXIT
         VenueScreens.Shop(t);
         Assert.Equal(3, drawn);                                        // entry, the pick's pass, the exit pass
         drawn = 0;
-        (t, s) = Context(new Script(4), Party(Member("ANNA")), rosterDrawn: () => drawn++); // EXIT at once
+        (t, s) = Context(new Script(3), Party(Member("ANNA")), rosterDrawn: () => drawn++); // EXIT at once
         VenueScreens.Temple(t);
         Assert.Equal(2, drawn);                                        // entry, then the exit pass
         Assert.Equal(0, s.Left);
@@ -315,7 +304,7 @@ public class VenueTests
     public void Temple_asks_before_a_cure_that_is_not_needed()
     {
         var c = Member("ANNA", pp: 1000);
-        var (t, s) = Context(new Script(0, new ListAnswer(0, 0), 1, new ListAnswer(1, 0), 4), Party(c)); // HEAL, cure blindness, anyway? NO, Exit, EXIT
+        var (t, s) = Context(new Script(0, new ListAnswer(0, 0), 1, new ListAnswer(1, 0), 3), Party(c)); // HEAL, cure blindness, anyway? NO, Exit, EXIT
         VenueScreens.Temple(t);
         Assert.Equal(1000, c.Word(Money.Platinum));
         Assert.Equal(0, s.Left);
@@ -439,123 +428,17 @@ public class VenueTests
     }
 
     /// <summary>
-    /// The loot menu's extended keys (user s51, combat-format.md "Loot menu"): Del / Shift-F1 / Shift-F3 answer Share /
-    /// Take / View whether or not the line has the word (the program's loop does not look at it), F10 answers Detect
-    /// only with Detect on the line. Del with items and no money runs Share off the line (nothing to share).
+    /// The s53 rule (user; shop-format.md "Extended keys in the venue menus") where it still applies: Appraise's loop
+    /// compares the menu routine's byte with its letters whatever the extended flag, so Home (keypad 7) appraises a gem.
+    /// The shop's and temple's lines are the shell's since backlog step 18b merge step 8 (the program's key maps out).
     /// </summary>
     [Fact]
-    public void Loot_extended_keys_follow_the_s51_rule()
+    public void Appraise_extended_keys_follow_the_s53_rule()
     {
         var c = Member("ANNA");
-        var loot = new List<byte[]> { Item(5, 20) };
-        var pool = new uint[] { 30, 0, 0, 0, 0, 0, 0 };
-        var (t, s) = Context(new Script(4, 1), Party(c), loot, pool);  // EXIT, then No
-        VenueScreens.LootMenu(t);
-        var m = Assert.IsType<ChoiceRequest>(s.Asked[0]);
-        Assert.Equal(["VIEW", "TAKE", "POOL", "SHARE", "EXIT"], m.Items);
-        Assert.Equal(3, m.ExtendedKeys!(0x53));           // Del: Share
-        Assert.Equal(1, m.ExtendedKeys(0x54));            // Shift-F1: Take
-        Assert.Equal(0, m.ExtendedKeys(0x56));            // Shift-F3: View
-        Assert.Null(m.ExtendedKeys(0x44));                // F10 with no Detect on the line: nothing
-        Assert.Null(m.ExtendedKeys(0x3C));                // F2
-
-        c[0x17] = 11;                                     // a magic-user's Detect Magic memorised
-        pool[0] = 0;
-        int? share = null;
-        var asked = new List<ChoiceRequest>();
-        // Each pass of the menu answers through its own extended-key map: Del, then F10, then Exit and No.
-        var keys = new Queue<byte>([0x53, 0x44]);
-        object? Answer(PlayerRequest req)
-        {
-            if (req is not ChoiceRequest r)
-                return null;
-            if (!r.Items.Contains("VIEW"))
-                return 1;                                 // the exit question: No
-            asked.Add(r);
-            if (keys.Count == 0)
-                return r.Items.Count - 1;                 // EXIT
-            int? a = r.ExtendedKeys!(keys.Dequeue());
-            share ??= a;
-            return a;
-        }
-        int detected = 0;
-        var t2 = new TradeContext
-        {
-            Dialog = new Dialog(Answer, new TextWindow()), Text = new GameText(), Party = Party(c), Pool = pool,
-            Treasure = loot, Random = n => n - 1, Word = _ => null, ShowWindow = _ => { }, RosterDrawn = () => { },
-            LootDetect = _ => detected++,
-        };
-        VenueScreens.LootMenu(t2);
-        Assert.Equal(["VIEW", "TAKE", "POOL", "DETECT", "EXIT"], asked[0].Items);
-        Assert.True(share >= 100);                         // past the line
-        Assert.Equal(3, asked[1].ExtendedKeys!(0x44));
-        Assert.Equal(1, detected);
-        Assert.Single(loot);
-    }
-
-    /// <summary>
-    /// The s53 rule (user; shop-format.md "Extended keys in the venue menus"): the shop, temple, Take: and Appraise
-    /// loops compare the menu routine's byte with their letters whatever the extended flag, so F8 / Shift-F3 / Shift-F1 /
-    /// Del / F7 and keypad 7 / 1 act as B / V / T / S / A and G / O; Shift-F1 and Del reach Take and Share with no money
-    /// in the pool too; P and the temple's H only for a plain key (Down / Up do nothing); PgUp (keypad 9) takes items;
-    /// Home (keypad 7) appraises a gem.
-    /// </summary>
-    [Fact]
-    public void Venue_extended_keys_follow_the_s53_rule()
-    {
-        var c = Member("ANNA");
-        var (t, s) = Context(new Script(4), Party(c));                  // EXIT (no money: BUY VIEW POOL APPRAISE EXIT)
-        VenueScreens.Shop(t);
-        var shop = Assert.IsType<ChoiceRequest>(s.Asked[0]);
-        Assert.Equal(0, shop.ExtendedKeys!(0x42));                     // F8: Buy
-        Assert.Equal(1, shop.ExtendedKeys(0x56));                      // Shift-F3: View
-        Assert.True(shop.ExtendedKeys(0x54) >= 200);                   // Shift-F1: Take, off the line
-        Assert.True(shop.ExtendedKeys(0x53) >= 200);                   // Del: Share, off the line
-        Assert.Equal(3, shop.ExtendedKeys(0x41));                      // F7: Appraise
-        Assert.Null(shop.ExtendedKeys(0x50));                          // Down (P): Pool only for a plain key
-        Assert.Equal(ChoiceRequest.PreviousMember, shop.ExtendedKeys(0x47)); // keypad 7
-        Assert.Equal(ChoiceRequest.NextMember, shop.ExtendedKeys(0x4F));     // keypad 1
-        Assert.Null(shop.ExtendedKeys(0x3C));                          // F2
-
-        (t, s) = Context(new Script(4), Party(c));                     // the temple clears the pool: EXIT
-        VenueScreens.Temple(t);
-        var temple = Assert.IsType<ChoiceRequest>(s.Asked[0]);
-        Assert.Equal(["HEAL", "VIEW", "POOL", "APPRAISE", "EXIT"], temple.Items);
-        Assert.Null(temple.ExtendedKeys!(0x48));                       // Up (H): Heal only for a plain key
-        Assert.True(temple.ExtendedKeys(0x54) >= 200);                 // Shift-F1: Take, off the line
-        Assert.Equal(1, temple.ExtendedKeys(0x56));                    // Shift-F3: View
-        Assert.Equal(3, temple.ExtendedKeys(0x41));                    // F7: Appraise
-        Assert.True(temple.ExtendedKeys(0x42) >= 200);                 // F8: no Buy, but the shop's B / T redraw test (0x5471, shop-format.md)
-
-        // Shift-F1 at the shop with an empty pool runs the coin take (nothing to take) and the redraw, then the menu.
-        int redraws = 0;
-        var asked = new List<ChoiceRequest>();
-        var keys = new Queue<byte>([0x54]);
-        object? Ask(PlayerRequest r)
-        {
-            if (r is not ChoiceRequest q)
-                return null;
-            asked.Add(q);
-            return keys.Count > 0 ? q.ExtendedKeys!(keys.Dequeue()) : q.Items.Count - 1;
-        }
-        VenueScreens.Shop(Ctx(Ask, Party(c), redrawn: () => redraws++));
-        Assert.Equal(2, asked.Count);
-        Assert.Equal(1, redraws);                                      // 0x743C after T
-
-        // The Take: menu: PgUp / keypad 9 (0x49 = I) takes items; Right (0x4D = M) keeps the Client's meaning there
-        var loot = new List<byte[]> { Item(5, 20) };
-        ChoiceRequest? take = null;
-        VenueScreens.LootTake(Ctx(r => r is ChoiceRequest q ? (take = q).Items.Count - 1 : null, Party(c), loot,
-            [30, 0, 0, 0, 0, 0, 0]));
-        Assert.NotNull(take);
-        Assert.Equal(["MONEY", "ITEMS", "EXIT"], take!.Items);
-        Assert.Equal(1, take.ExtendedKeys!(0x49));
-        Assert.Equal(0, take.ExtendedKeys(0x4D));
-        Assert.Equal(ChoiceRequest.NextMember, take.ExtendedKeys(0x4F));
-
         // Appraise: Home / keypad 7 (0x47 = G) appraises a gem; End does nothing
         c.SetWord(Money.Gems, 1);
-        (t, s) = Context(new Script(1), Party(c));                     // EXIT
+        var (t, s) = Context(new Script(1), Party(c));                 // EXIT
         MoneyScreens.Appraise(t);
         var appraise = Assert.IsType<ChoiceRequest>(s.Asked[0]);
         Assert.Equal(0, appraise.ExtendedKeys!(0x47));
@@ -619,9 +502,9 @@ public class VenueTests
     }
 
     /// <summary>
-    /// The exit questions go through the menu helper 0x8B57 (P + D s47): no Escape answer, Return ignored on the
-    /// keyboard, Home / End pick a member and ask again; any answer but No blanks the text box and stays (0x66D6,
-    /// 0x7408, 0x5445), No leaves with the question still in the box.
+    /// The exit questions: the loot's is the shell's Treasure question (backlog step 18b merge step 7: yes goes back to the
+    /// menu, no leaves with the question still in the box). The shop's and the temple's go through the menu helper 0x8B57
+    /// (P + D s47): any answer but No blanks the text box and stays (0x7408, 0x5445), No leaves.
     /// </summary>
     [Fact]
     public void Exit_questions_stay_on_any_answer_but_no_and_take_member_keys()
@@ -630,17 +513,14 @@ public class VenueTests
             Enumerable.Range(TextWindow.Top, 6).All(r => Enumerable.Range(TextWindow.Left, 38).All(k => w.Cell(r, k).Char is '\0' or ' '));
         var a = Member("ANNA");
         var b = Member("BORIS");
-        var (t, s) = Context(new Script(4, 0, 4, ChoiceRequest.NextMember, 1), Party(a, b), new List<byte[]> { Item(5, 20) });
+        var (t, s) = Context(new Script(3, 0, ChoiceRequest.NextMember, 3, 1), Party(a, b), new List<byte[]> { Item(5, 20) });
         VenueScreens.LootMenu(t);
         var q = Assert.IsType<ChoiceRequest>(s.Asked[1]);
         Assert.Equal(["YES", "NO"], q.Items);
-        Assert.Null(q.CancelIndex);
-        Assert.Equal(0, q.Selected);                     // Return answers the lit word (s48), Yes after Exit
-        Assert.True(q.PartySelect);
         Assert.Equal(["VIEW", "TAKE", "POOL", "EXIT"], Assert.IsType<ChoiceRequest>(s.Asked[2]).Items); // Yes: the menu again
-        Assert.Same(b, t.Party.Current);                 // End during the question, then asked again
+        Assert.Same(b, t.Party.Current);                 // a member key on the line
         Assert.IsType<ChoiceRequest>(s.Asked[4]);
-        Assert.False(Empty(t.Dialog.Text));              // No: the question stays until COMBAT's START 0x3379
+        Assert.False(Empty(t.Dialog.Text));              // No: the question stays
         Assert.Equal(0, s.Left);
 
         // The shop's question runs on after the message in colour 15. The temple's runs on too, in its colour 10: the
@@ -794,10 +674,9 @@ public class VenueTests
         c.Items.Add(Item(30, 5));
         var (t, s) = Context(new Script(
             new ListAnswer(0, 0),       // ITEMS
-            new ListAnswer(6, 0),       // SELL (READY USE TRADE DROP HALVE JOIN SELL ID EXIT)
+            new ListAnswer(5, 0),       // SELL (READY TRADE DROP HALVE JOIN SELL ID EXIT: no USE in a shop, 0x21F32)
             0,                          // a deal: YES
-            null,                       // "sold" key
-            new ListAnswer(8, 0),       // EXIT the items
+            new ListAnswer(7, 0),       // EXIT the items
             new ListAnswer(2, 0)), Party(c));  // EXIT the view (TRADE DROP EXIT: the item is gone, money came)
         CharacterView.Run(t, Venue.Shop);
         Assert.Empty(c.Items);
@@ -833,11 +712,11 @@ public class VenueTests
         var c = Member("ANNA", pp: 2);
         c.Items.Add(Item(30, 5));
         c[0x17] = 5;
-        var pages = new List<IReadOnlyList<ViewEntry>>();
+        var pages = new List<IReadOnlyList<string>>();
         var answers = new Queue<int>([1, 0, 4]);          // SPELLS (not built), ITEMS, EXIT
         var (t, s) = Context(new Script(
             null,                       // the SPELLS notice's key
-            new ListAnswer(8, 0)),      // EXIT the items page (shop: … SELL ID EXIT)
+            new ListAnswer(8, 0)),      // EXIT the items page (shop: … SELL ID, then EXIT)
             Party(c), viewPage: (who, entries) =>
             {
                 Assert.Same(c, who);
@@ -846,7 +725,7 @@ public class VenueTests
             });
         CharacterView.Run(t, Venue.Shop);
         Assert.Equal(3, pages.Count);
-        Assert.Equal([ViewEntry.Items, ViewEntry.Spells, ViewEntry.Trade, ViewEntry.Drop, ViewEntry.Exit], pages[0]);
+        Assert.Equal(["ITEMS", "SPELLS", "TRADE", "DROP", "EXIT"], pages[0]);
         var note = Assert.IsType<KeyRequest>(s.Asked[0]);
         Assert.Equal("SPELLS: NOT IN THIS BUILD YET.", note.Prompt);
         Assert.IsType<ListRequest>(s.Asked[1]);
@@ -858,7 +737,7 @@ public class VenueTests
         CharacterView.Run(t, Venue.Loot);
         Assert.Equal(1, asked);
         (t, s) = Context(new Script(1, 5), Party(c), viewPage: (_, e) => { asked++; return e.Count - 1; });  // VIEW, EXIT
-        Assert.False(VenueScreens.Camp(CampScreenTests.Camp(t), null));
+        Assert.False(VenueScreens.Camp(CampScreenTests.Camp(t)));
         Assert.Equal(2, asked);
         Assert.Equal(0, s.Left);
     }
@@ -873,12 +752,12 @@ public class VenueTests
             new ListAnswer(0, 0),       // ITEMS
             new ListAnswer(6, 0),       // EXIT (no SELL / ID in camp)
             new ListAnswer(1, 0),       // EXIT the view (ITEMS EXIT)
-            5), Party(c));              // EXIT
-        Assert.False(VenueScreens.Camp(CampScreenTests.Camp(t), null));
+            null), Party(c));           // Escape leaves the camp
+        Assert.False(VenueScreens.Camp(CampScreenTests.Camp(t)));
         Assert.Equal(0, s.Left);
         var items = s.Asked.OfType<ListRequest>().ElementAt(1);
         Assert.DoesNotContain("SELL", items.Actions);
-        Assert.Equal("CAMP:", Assert.IsType<ChoiceRequest>(s.Asked[0]).MenuPrompt);
+        Assert.Equal("VIEW", Assert.IsType<ChoiceRequest>(s.Asked[0]).Items[1]); // the shell's camp line, no prompt
     }
 }
 
@@ -893,8 +772,6 @@ public class ClientResourcesTests
         var r = ClientResources.Load(dir);
         Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count, r.Texts.FromGame);
         Assert.Equal(10, r.TempleNames?.Count);
-        Assert.NotNull(r.CampMenu);
-        Assert.Equal(6, r.CampMenu!.Split(' ').Length);
         Assert.NotNull(r.PagePrompt);
         // The camp's DS strings (v1.3 offsets, trusted because DS:0508 holds the camp line).
         Assert.Equal(6, r.MagicMenu?.Split(' ').Length);

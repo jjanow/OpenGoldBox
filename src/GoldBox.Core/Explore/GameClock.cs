@@ -103,6 +103,13 @@ public static class GameClock
         return $"{h:00}:{tens * 10 + ones:00}";
     }
 
+    /// <summary>The hours and minutes <see cref="Format"/> shows.</summary>
+    public static (int Hours, int Minutes) HoursMinutes(EclMemory memory)
+    {
+        int f = First(memory) ?? FirstCell;
+        return (memory.Read((ushort)(f + Hours)), memory.Read((ushort)(f + TenMinutes)) * 10 + memory.Read((ushort)(f + Minutes)));
+    }
+
     /// <summary>Total minutes since day 0 of year 0 (for tests and displays; 30-day months, 12-month years).</summary>
     public static long TotalMinutes(EclMemory memory)
     {

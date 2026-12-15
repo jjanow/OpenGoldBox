@@ -129,6 +129,8 @@ public static class PodClientWiring
                 File.WriteAllBytes(VaultPath(savesRoot, name), bytes);
             });
         PodHostScreens.AttachTown(client.Hooks, program, vault);
+        if (program is null)
+            PodHostScreens.AttachItemWords(client.Content.ModuleTexts()); // the item names without the game folder
         // The start menu and the end game (lane W2): the roster (.pc) beside the saves, the slot menus for Load / Save,
         // slot Z (engine save "z") for PROGRAM 1's restart; Add > Secret reads SotSB's roster folder.
         if (savesRoot is not null)

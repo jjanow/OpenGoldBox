@@ -371,19 +371,6 @@ public class ShopRulesTests
         }
     }
 
-    /// <summary>The loot menu's extended keys (user s51): Del / Shift-F1 / Shift-F3 = Share / Take / View as the
-    /// program's loop compares them; F10 = Detect only with Detect on the line; others nothing.</summary>
-    [Theory]
-    [InlineData(0x53, false, "Share")]
-    [InlineData(0x54, false, "Take")]
-    [InlineData(0x56, true, "View")]
-    [InlineData(0x44, true, "Detect")]
-    [InlineData(0x44, false, null)]
-    [InlineData(0x50, true, null)]   // Down = P: the program tests the extended cell there
-    [InlineData(0x3B, true, null)]
-    public void Loot_extended_keys(int scan, bool detectOnLine, string? word) =>
-        Assert.Equal(word, LootRules.ExtendedKey((byte)scan, detectOnLine));
-
     /// <summary>The hall's tables with DS:408E as the program's (3 → −2, 4–6 → −1, 7–14 → 0, 15 → +1, 16+ → +2).</summary>
     private static TrainingTables ConTables()
     {

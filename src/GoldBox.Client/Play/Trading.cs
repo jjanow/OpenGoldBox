@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using System.Globalization;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
@@ -235,14 +236,14 @@ public sealed class TradeContext
     public bool MessagesOnBottomLine { get; init; }
 
     /// <summary>
-    /// View's page and menu as the program draws them (<see cref="PartyMenuFlow.ViewPage"/>: 0x21AED, which the camp,
-    /// shop, temple and loot menus call); null: <see cref="CharacterView"/>'s own list page.
+    /// View's page with the shell's words under it (<see cref="PartyMenuFlow.ViewPage"/>: the engine's character page,
+    /// <see cref="GoldBox.Core.Shell.ShellView"/>; every caller of View); null: <see cref="CharacterView"/>'s own list page.
     /// </summary>
-    public Func<EclCharacter, IReadOnlyList<ViewEntry>, int>? ViewPage { get; init; }
+    public Func<EclCharacter, IReadOnlyList<string>, int>? ViewPage { get; init; }
 
-    /// <summary>View's Items page as the program draws it (<see cref="PartyMenuFlow.ItemsPage"/>, 0x21F32): the entry and
-    /// the row; null: our list page.</summary>
-    public Func<EclCharacter, IReadOnlyList<ItemsEntry>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; init; }
+    /// <summary>View's Items page (<see cref="PartyMenuFlow.ItemsPage"/>) with the shell's words (its EXIT added after
+    /// them): the word (the words' count: EXIT) and the row; null: our list page.</summary>
+    public Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; init; }
 
     /// <summary>
     /// The Items page's frame is drawn again before its next <see cref="ItemsPage"/> (hunk 10 +0x5660's redraw flag: on
@@ -429,7 +430,7 @@ public static class MoneyScreens
                 return;
             position = a.Row;
             picked = sotsb; // then the list's own start, Select (SelectedAction 0)
-            int kind = CombatSheet.PickedCoin(null, kinds[a.Row]); // 0x25B45 → 0x2581C (rows from the DS:0FFA names)
+            int kind = SheetRules.PickedCoin(null, kinds[a.Row]); // 0x25B45 → 0x2581C (rows from the DS:0FFA names)
             string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), (sotsb ? " " : "") + t.Text[Msg.WillYouTake])); // SotSB: two spaces before "will" (DOSBox-X s157)
             t.ShowPageAlone(page);
             // The program caps the input at the pool's low word (0x25B89) and lets the coin word and weight wrap:

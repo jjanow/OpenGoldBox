@@ -119,7 +119,8 @@ item names, the class change, Use and the screens: sections 12-17 (s176 lane H3)
 
 The heal list `:062e`: eleven rows, each the name of spell DS:08CB + row (0x25 0x27 0x03 0x3A 0x47 0x24 0x43 0x4B 0x2B
 0x71 0x66), the member's HP "cur/max" below (colour 13 below max, 15 at max), the words "Heal Exit". The dispatch
-(rows 0..10; a twelfth value, Exit, cannot be picked):
+(rows 0..10; a twelfth value, Exit, cannot be picked). After an entry the list is shown again (`:08f8` jumps back to
+`:06e0`); it is left only on Exit or Escape (`[bp-0xd]` set at `:084b` / `:08ea` / `:08f4`; read s200 on pod110):
 
 | Row | Entry | What it does |
 |---|---|---|

@@ -142,7 +142,7 @@ public class MenuPictureTests
         Run(kind, (dir, path) =>
         {
             // DOSBox-X s44: the shop's (temple's) screen with PICTURE 2 running in the view box, a frame per pass; after
-            // Pool the last frame stays; View's exit (START 0x3379 case 1) leaves the box empty.
+            // Pool (the shell's temple has no Pool since merge step 8: Repair, with nobody to heal) the last frame stays; View's exit (START 0x3379 case 1) leaves the box empty.
             var r = Load(dir, path);
             var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
             Assert.True(menu.EveryPass);
@@ -151,7 +151,7 @@ public class MenuPictureTests
             var f = Draw(r);
             Assert.NotEqual(5, f[0, 0]);
             Assert.True(InBox(f) > 2000);
-            Key(r, Keys.P);                                      // Pool: no redraw
+            Key(r, kind == "temple" ? Keys.R : Keys.P);          // Pool (the temple's line: Repair): no redraw
             var again = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
             Assert.False(again.EveryPass);                       // the first menu cleared $4AFF
             Assert.True(r.Player.VenuePictureOver);

@@ -35,9 +35,31 @@ public interface IShellUi
     /// <summary>A vertical menu in the text window under <paramref name="prompt"/>: the item's index, or null.</summary>
     int? VerticalMenu(string? prompt, IReadOnlyList<string> items);
 
+    /// <summary>
+    /// The vertical menu with the menu's own key answers (<paramref name="keys"/>: the lit item, the member keys, the
+    /// hidden key; the training hall's list under the party): the item's index, a key's answer, or null. A front end
+    /// without such keys answers as <see cref="VerticalMenu(string?, IReadOnlyList{string})"/>.
+    /// </summary>
+    int? VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys) => VerticalMenu(prompt, items);
+
     /// <summary>A list of <paramref name="rows"/> with <paramref name="words"/> on the bottom row (the list's Exit added by
     /// the front end where it has one): the word and the lit row, or null when the player left.</summary>
     ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words);
+
+    /// <summary>
+    /// A list page with its member's heading, the row and word lit on opening (<see cref="ShellListPage"/>; merge step 9:
+    /// the Items page, the spell lists). A front end without such a page answers as
+    /// <see cref="ListPage(string?, IReadOnlyList{string}, IReadOnlyList{string})"/>.
+    /// </summary>
+    ShellListAnswer? ListPage(ShellListPage page) => ListPage(page.Prompt, page.Rows, page.Words);
+
+    /// <summary>
+    /// The engine's character page of <paramref name="member"/> (<see cref="ShellSheet"/>, laid out by
+    /// <see cref="ShellSheetPage"/>) with the menu line <paramref name="words"/> under it (merge step 9: View): the word's
+    /// index, or null. A front end without the page answers the menu line alone.
+    /// </summary>
+    int? SheetMenu(Ecl.EclCharacter member, ShellSheet sheet, IReadOnlyList<string> words, ShellMenuKeys keys) =>
+        MenuLine(null, words, keys);
 
     /// <summary>A party member picked under <paramref name="prompt"/> (the member's index), or null.</summary>
     int? ChooseMember(string prompt);
@@ -56,8 +78,25 @@ public interface IShellUi
     void TextPage(IReadOnlyList<string> lines);
 }
 
-/// <summary>A list page's answer (<see cref="IShellUi.ListPage"/>): the word's index and the lit row (null: none).</summary>
+/// <summary>A list page's answer (<see cref="IShellUi.ListPage(string?, IReadOnlyList{string}, IReadOnlyList{string})"/>):
+/// the word's index and the lit row (null: none). A front end's own answers (option marks) are negative words.</summary>
 public readonly record struct ShellListAnswer(int Word, int? Row);
+
+/// <summary>A list page (<see cref="IShellUi.ListPage(ShellListPage)"/>): its title, rows and words (the front end adds
+/// its Exit), the member whose page it is (its name and money as the heading; null: none), the row lit on opening and
+/// the word lit (null: the first).</summary>
+public sealed record ShellListPage(string? Prompt, IReadOnlyList<string> Rows, IReadOnlyList<string> Words)
+{
+    public Ecl.EclCharacter? Member { get; init; }
+    public int Row { get; init; }
+    public int? Lit { get; init; }
+
+    /// <summary>Rows that are headings (a spell level's name, a member's name), not picked.</summary>
+    public IReadOnlySet<int>? Headings { get; init; }
+
+    /// <summary>Lines under the list (Memorize's slots left).</summary>
+    public IReadOnlyList<string>? Notes { get; init; }
+}
 
 /// <summary>
 /// A menu line's own key answers (<see cref="IShellUi.MenuLine(string?, IReadOnlyList{string}, ShellMenuKeys)"/>): the
@@ -78,6 +117,13 @@ public sealed record ShellMenuKeys(int? Up = null, int? Down = null, int? Left =
     /// <see cref="Down"/> are set.
     /// </summary>
     public bool Members { get; init; }
+
+    /// <summary>The front end's hidden key answers <see cref="HiddenAnswer"/> on this menu (the training hall's J: the
+    /// programs' free training with their word).</summary>
+    public bool Hidden { get; init; }
+
+    /// <summary>The answer of the hidden key (<see cref="Hidden"/>; no item's index, no member answer).</summary>
+    public const int HiddenAnswer = -400;
 
     /// <summary>The first member answer: <see cref="Member"/>(code) is this plus the code (codes are small).</summary>
     public const int MemberBase = -1_000_000;

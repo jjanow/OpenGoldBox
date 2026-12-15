@@ -1,6 +1,7 @@
 using System.Text.Json;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
@@ -338,7 +339,8 @@ public class VenueProgramTests
                     break;
                 }
                 int spell = LootRules.DetectSpell(party.Current, items);
-                string want = string.Join(" ", LootRules.MenuWords(money, items, spell != 0));
+                // the shell's line (ShellTreasure.Offered) named as the program's words
+                string want = string.Join(" ", ShellTreasure.Offered(money, items, spell != 0));
                 if (want != line.GetString())
                     fails.Add($"{what} pass {i}: '{want}' vs '{line.GetString()}'");
                 int key = l.GetProperty("key").GetInt32();
@@ -389,9 +391,9 @@ public class VenueProgramTests
 
     /// <summary>
     /// Take 0x62B6 and the item take 0x6184 run for real by the oracle on made-up pools and treasure lists, the Take:
-    /// menu, the coin take, the list routine on a non-empty list and the copy step answered by its script: Core's <see
-    /// cref="LootRules.Take"/> / <see cref="LootRules.TakeItems{T}"/> fed the same answers make the same calls in the
-    /// same order and leave the same list and pool. The empty list (Shift-F1 with nothing left): the window, the list
+    /// menu, the coin take, the list routine on a non-empty list and the copy step answered by its script: the shell's
+    /// Take (<see cref="ShellTreasure.Take"/>, backlog step 18b merge step 7) fed the same answers makes the same calls in
+    /// the same order and leaves the same list and pool. The empty list (Shift-F1 with nothing left): the window, the list
     /// routine's immediate return and the redraw, nothing else (DS:6B2B untouched).
     /// </summary>
     [OracleFact]
@@ -433,47 +435,65 @@ public class VenueProgramTests
                     fails.Add($"{what}: {name} vs {c}");
             }
             int before = fails.Count;
-            LootRules.Take(new LootRules.TakeSteps
+            var shell = new ScriptShell
             {
-                Flags = () => (pool.Any(p => p != 0), treasure.Count > 0),
-                Menu = () =>
+                // The Take: menu (Money Items Exit in the program): M / I / E or 0, G / O the member keys, any other key
+                // nothing; the shell's words are ITEMS MONEY EXIT.
+                OnMenuLine = (_, _, _) =>
                 {
                     menus++;
                     if (Next("menu") is not { } m)
-                        return (byte)'E';
+                        return null;
                     if (m.GetProperty("menu").GetString() != "Money Items Exit")
                         fails.Add($"{what}: menu line {m}");
-                    return (byte)m.GetProperty("key").GetInt32();
+                    int key = m.GetProperty("key").GetInt32();
+                    return key switch
+                    {
+                        'M' => (int)ShellTreasure.TakeEntry.Money,
+                        'I' => (int)ShellTreasure.TakeEntry.Items,
+                        'E' or 0 => (int)ShellTreasure.TakeEntry.Exit,
+                        'G' or 'O' => ShellMenuKeys.Member(key),
+                        _ => 99,
+                    };
                 },
-                Coins = () =>
+                // The list routine: T or Return takes the lit row, any other key leaves.
+                OnListPage = (_, rows, _) =>
+                {
+                    if (Next("page") is not { } p)
+                        return null;
+                    var want = p.GetProperty("page").EnumerateArray().Select(r => r.GetInt32().ToString()).ToList();
+                    if (!rows.SequenceEqual(want))
+                        fails.Add($"{what}: page {string.Join(",", rows)} vs {p}");
+                    int key = p.GetProperty("key").GetInt32();
+                    return key is 'T' or 13 ? new ShellListAnswer(0, p.GetProperty("row").GetInt32()) : null;
+                },
+            };
+            ShellTreasure.Take(shell, new TreasureRules
+            {
+                Money = () => pool.Any(p => p != 0),
+                ItemCount = () => treasure.Count,
+                ItemNames = () => [.. treasure.Select(x => x.ToString())],
+                TakeMoney = () =>
                 {
                     if (Next("coins") is { } c && c.GetProperty("coins").GetInt32() != 0)
                         Array.Clear(pool);
                 },
-                Items = () => LootRules.TakeItems(treasure, _ =>
-                    {
-                        if (Next("page") is not { } p)
-                            return (0, -1);
-                        var rows = p.GetProperty("page").EnumerateArray().Select(r => r.GetInt32()).ToList();
-                        if (!rows.SequenceEqual(treasure))
-                            fails.Add($"{what}: page {string.Join(",", treasure)} vs {p}");
-                        return ((byte)p.GetProperty("key").GetInt32(), p.GetProperty("row").GetInt32());
-                    },
-                    item =>
-                    {
-                        copies++;
-                        if (Next("copy") is not { } c)
-                            return false;
-                        if (c.GetProperty("copy").GetInt32() != item)
-                            fails.Add($"{what}: copy {item} vs {c}");
-                        if (c.GetProperty("refused").GetInt32() != 0)
-                            return false;
-                        if (Next("free") is { } f && f.GetProperty("free").GetInt32() != item)
-                            fails.Add($"{what}: free {item} vs {f}");
-                        return true;
-                    },
-                    () => Call("redraw")),
-                Select = key =>
+                TakeItem = k =>
+                {
+                    copies++;
+                    int item = treasure[k];
+                    if (Next("copy") is not { } c)
+                        return "";
+                    if (c.GetProperty("copy").GetInt32() != item)
+                        fails.Add($"{what}: copy {item} vs {c}");
+                    if (c.GetProperty("refused").GetInt32() != 0)
+                        return "";
+                    if (Next("free") is { } f && f.GetProperty("free").GetInt32() != item)
+                        fails.Add($"{what}: free {item} vs {f}");
+                    treasure.RemoveAt(k);
+                    return null;
+                },
+                MemberKey = key =>
                 {
                     if (Next("select") is { } s && s.GetProperty("select").GetInt32() != key)
                         fails.Add($"{what}: select {key} vs {s}");

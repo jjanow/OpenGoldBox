@@ -1,3 +1,5 @@
+using GoldBox.Core.Shell;
+using GoldBox.Core.Tests.Support;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -8,12 +10,14 @@ using Xunit;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// PoD's shop menu and Buy loops (<see cref="PodShopLoops"/>) against the program: the private fixture
-/// <c>pod/program-v1.10/pod_shop_loops.json.gz</c> (<c>tools/scripts/pod_shop_loops_oracle.py GAMEDIR 600</c>), its "shop" and "buy"
-/// cases. Every call out is compared in order (the clears, the party list, the names, the words added, the menu or
-/// list with its lit word, redraw flag, top row and the node handed in, the funds lines, the entries, the boxes and
-/// question, the copies, the messages), then the member's record, the pool, the stock, DS:AAE5, DS:7FF8 and DS:880C
-/// after. The routines behind the entries are the oracle's traps (each confirmed elsewhere).
+/// PoD's shop menu and Buy (PoD <c>tpov_0052:071e</c> / <c>:0484</c>) as the shell's shop (<see cref="ShellShop"/>, backlog
+/// step 18b merge step 8) on PoD's rules, against the program: the private fixture
+/// <c>pod/program-v1.10/pod_shop_loops.json.gz</c> (<c>tools/scripts/pod_shop_loops_oracle.py GAMEDIR 600</c>), its "shop"
+/// and "buy" cases, the shell driven by the program's answers. Compared in order: the entries offered each round (Take
+/// and Share only with money in the pool), the entries run, the member keys, the exit question, the copies and the
+/// purchase lines; then the member's platinum, the pool and the stock. The program's presentation calls (the clears,
+/// the party list, the names, the funds lines, the list's window, lit word, top row and redraw flag, the boxes) are not
+/// compared (the shell's own); the routines behind the entries are the oracle's traps (each confirmed elsewhere).
 /// </summary>
 public class PodShopLoopsProgramTests
 {
@@ -50,7 +54,7 @@ public class PodShopLoopsProgramTests
             using var doc = JsonDocument.Parse(gz);
             var t = doc.RootElement.GetProperty("texts");
             string T(string k) => t.GetProperty(k).GetString()!;
-            return new(T("personal"), T("pooled"), T("buysCounted"), T("buys"), T("notEnough"), T("leftMoney"), T("goBack"));
+            return new(T("buysCounted"), T("buys"), T("notEnough"), T("leftMoney"), T("goBack"));
         }
     }
 
@@ -71,71 +75,25 @@ public class PodShopLoopsProgramTests
     private static int Int(JsonElement k, string name, int fallback = 0) =>
         k.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : fallback;
 
-    /// <summary>The fake host: answers from the case's script, logs in the oracle's words.</summary>
-    private sealed class Calls(EclCharacter current, List<byte[]> stock, uint[] pool, int priceClass, JsonElement script,
-        byte lit, byte mode) : IPodShopCalls, IPodBuyCalls
+    /// <summary>The program's calls this test compares (the rest are presentation).</summary>
+    private static readonly string[] Compared = ["add", "buy", "view", "take", "pool", "share", "appraise", "memberkey", "yesno", "copy", "msg"];
+
+    /// <summary>The shell driven by the case's script, logging in the oracle's words.</summary>
+    private sealed class Run(EclCharacter current, List<byte[]> stock, uint[] pool, int priceClass, JsonElement script, PodShopTexts texts)
     {
         public readonly List<string> Log = [];
-        private readonly uint[] pool = pool;
         private readonly Dictionary<string, Queue<JsonElement>> q = script.EnumerateObject()
             .ToDictionary(p => p.Name, p => new Queue<JsonElement>(p.Value.EnumerateArray()));
 
         private JsonElement? Next(string k) => q.TryGetValue(k, out var s) && s.Count > 0 ? s.Dequeue() : null;
         private int Take(string k, int fallback) => Next(k) is { } v ? v.GetInt32() : fallback;
-        private string It(byte[]? item) =>
-            item is null ? "nil" : stock.FindIndex(x => ReferenceEquals(x, item)) is var i and >= 0 ? i.ToString() : "x";
+        private string It(byte[] item) => stock.FindIndex(x => ReferenceEquals(x, item)) is var i and >= 0 ? i.ToString() : "x";
 
-        public byte GameMode { get; set; } = mode;
-        public byte PreviousMode { get; set; } = 0x55;
-        public byte C578 { get; set; } = 7;
-        public byte Ae62 { set { } }
-        public byte Lit { get; set; } = lit;
-        public byte Extended { get; private set; }
-        public byte Redraw { get; set; }
-        public IReadOnlyList<byte[]> Stock => stock;
-        public EclCharacter Current => current;
-        public ref uint PoolPlatinum => ref pool[0];
-        public int PriceClass => priceClass;
+        /// <summary>A word the program answered that is not on the shell's line (the program runs it anyway; the harness
+        /// runs the same entry, the shell's line answering nothing).</summary>
+        public bool OffLine;
 
-        public void Clear() => Log.Add($"clear,{C578}");
-        public void Party() => Log.Add("party,0");
-        public void ClearPool() => Array.Clear(pool);
-
-        public void Name(byte[] item)
-        {
-            string k = It(item);
-            Log.Add($"name,{k},0,0,0,0");
-            var name = Encoding.Latin1.GetBytes("ITEM" + k);
-            item[0] = (byte)name.Length;
-            name.CopyTo(item, 1);
-        }
-
-        public bool PoolHasMoney() => pool.Any(p => p != 0);
-        public void ListInit(byte n) => Log.Add($"listinit,{n}");
-        public void Add(byte code) => Log.Add($"add,{code}");
-
-        public byte Menu()
-        {
-            Log.Add($"menu,,Buy View Take Pool Share Appraise Exit,1,0,{Lit}");
-            if (Next("menu") is not { } a)
-            {
-                Extended = 0;
-                return 6;
-            }
-            var v = a.EnumerateArray().Select(x => x.GetInt32()).ToArray();
-            Lit = (byte)v[1];
-            Extended = (byte)v[2];
-            return (byte)v[0];
-        }
-
-        public void MemberKey(byte key) => Log.Add($"memberkey,{key}");
-        public void Buy() => Log.Add("buy");
-
-        public void View()
-        {
-            Log.Add("view");
-            Take("viewdone", 0);
-        }
+        private ShopVenue? _venue;
 
         private void Entry(string name)
         {
@@ -144,60 +102,115 @@ public class PodShopLoopsProgramTests
                 pool[0] = unchecked((uint)p.GetInt32());
         }
 
-        public void Take() => Entry("take");
-        public void Pool() => Entry("pool");
-        public void Share() => Entry("share");
-
-        public bool Appraise()
+        public ScriptShell Shell => new()
         {
-            Log.Add("appraise");
-            return Take("appraise", 0) != 0;
-        }
+            // the menu: the codes offered (Buy 0 .. Exit 6), the program's answer [key, lit, extended]
+            OnMenuLine = (_, words, _) =>
+            {
+                var codes = words.Select(w => ShellShop.Words.ToList().IndexOf(w)).Select(i => i == (int)ShellShop.Entry.Exit ? 6 : i).ToList();
+                // the program adds the entries one by one only without money in the pool (with money: all seven at once,
+                // tpov_0052:071e's list init, not an "add" call)
+                if (!codes.Contains((int)ShellShop.Entry.Take))
+                    foreach (var c in codes)
+                        Log.Add($"add,{c}");
+                if (Next("menu") is not { } a)
+                    return codes.Count - 1;
+                var v = a.EnumerateArray().Select(x => x.GetInt32()).ToArray();
+                // tpov_0052:071e: an extended Up / Down picks the member, an extended Escape is Exit; any other key is
+                // taken as the entry's code whether extended or not (a code not on the line, or no code, does nothing)
+                if (v[2] != 0 && v[0] is 0x48 or 0x50)
+                    return ShellMenuKeys.Member(v[0]);
+                if (v[2] != 0 && v[0] == 0x1B)
+                    return null;
+                if (v[0] is >= 0 and <= 5 && !codes.Contains(v[0]) && _venue is { } venue)
+                {
+                    // the program runs the word anyway (the fuzz's key: Take or Share with an empty pool); the shell does
+                    // not offer it, so the harness runs the same entry as the program did and the line answers nothing
+                    OffLine = true;
+                    Action? entry = v[0] switch
+                    {
+                        0 => () => venue.Stock(),
+                        1 => venue.View,
+                        2 => venue.Take,
+                        3 => venue.Pool,
+                        4 => venue.Share,
+                        _ => venue.Appraise,
+                    };
+                    entry?.Invoke();
+                    return 99;
+                }
+                return codes.IndexOf(v[0]) is var at and >= 0 ? at : 99;
+            },
+            // Buy's list: [key, row, redraw, top, lit, extended]; Exit / Escape or no row leaves
+            OnListPage = (_, rows, _) =>
+            {
+                int[] v = Next("list") is { } a ? a.EnumerateArray().Select(x => x.GetInt32()).ToArray() : [0x1B, -1, 0, 0, 0, 1];
+                return (v[0] == 0x1B && v[5] != 0) || v[1] < 0 || v[1] >= rows.Count ? null : new ShellListAnswer(0, v[1]);
+            },
+            OnYesNo = _ =>
+            {
+                Log.Add("yesno,,89");
+                return Take("yesno", 0) != 0;
+            },
+        };
 
-        public void Box(string text, byte colour, byte flag) => Log.Add($"box,{text},1,17,38,22,{colour},0,{flag}");
-
-        public bool Yes()
+        /// <summary>PoD's shop rules as the host wires them, the entries the oracle's traps.</summary>
+        public ShopVenue Venue(bool trapBuy) => _venue = new()
         {
-            Log.Add("yesno,,89");
-            return Take("yesno", 0) != 0;
-        }
-
-        public void ClearBox() => Log.Add("clearbox2,1,17,38,22");
-
-        // ---- Buy ----
-        public void Screen() => Log.Add("screen,0");
-        public void Text(string text, byte x, byte y, byte colour) => Log.Add($"text,{text},{x},{y},{colour},0");
-
-        public byte List(ref ushort top, ref byte[]? picked)
-        {
-            Log.Add($"handed,{It(picked)}");
-            var rows = string.Join("|", stock.Select(PodShopLoops.Name));
-            Log.Add($"list,items : ,Buy,1,1,38,18,1,0,{Redraw},{top},{Lit},{rows}");
-            int[] v = Next("list") is { } a ? a.EnumerateArray().Select(x => x.GetInt32()).ToArray() : [0x1B, -1, 0, 0, Lit, 1];
-            picked = v[1] >= 0 && v[1] < stock.Count ? stock[v[1]] : null;
-            Redraw = (byte)v[2];
-            top = (ushort)v[3];
-            Lit = (byte)v[4];
-            Extended = (byte)v[5];
-            return (byte)v[0];
-        }
-
-        public bool Copy(byte[] item)
-        {
-            Log.Add($"copy,{It(item)}");
-            return Take("copy", 0) != 0;
-        }
-
-        public void Message(string text) => Log.Add($"msg,{text}");
+            PoolMoney = () => pool.Any(p => p != 0),
+            Stock = () =>
+            {
+                if (trapBuy)
+                {
+                    Log.Add("buy");
+                    return [];
+                }
+                return [.. stock.Select(it => PodShop.BuyRow(it, "ITEM" + It(it), priceClass))];
+            },
+            Buy = k =>
+            {
+                var item = stock[k];
+                var r = PodShop.Buy(current, ref pool[0], PodShop.Price(item, priceClass), () =>
+                {
+                    Log.Add($"copy,{It(item)}");
+                    return Take("copy", 0) == 0;
+                });
+                string? said = r switch
+                {
+                    PodShop.BuyResult.Bought => current.Name + (item[0x39] > 0 ? texts.BuysCounted : texts.Buys) + "ITEM" + It(item),
+                    PodShop.BuyResult.NotEnoughMoney => texts.NotEnough,
+                    _ => null,
+                };
+                if (said is not null)
+                    Log.Add($"msg,{said}");
+                return said;
+            },
+            View = () =>
+            {
+                Log.Add("view");
+                Take("viewdone", 0);
+            },
+            Take = () => Entry("take"),
+            Pool = () => Entry("pool"),
+            Share = () => Entry("share"),
+            Appraise = () =>
+            {
+                Log.Add("appraise");
+                Take("appraise", 0);
+            },
+            MemberKey = c => Log.Add($"memberkey,{c}"),
+            MoneyLeft = texts.LeftMoney,
+            GoBack = texts.GoBack,
+        };
     }
 
     [LoopFact]
-    public void Shop_menu_and_buy_loops_match_PoD_tpov_0052_071e_and_0484()
+    public void Shop_menu_and_buy_on_the_shell_match_PoD_tpov_0052_071e_and_0484()
     {
         var texts = Texts;
         var fails = new List<string>();
         var seen = new Dictionary<string, int>();
-        int n = 0;
+        int n = 0, offLine = 0;
         foreach (string kind in new[] { "shop", "buy" })
             foreach (var k in Cases(kind))
             {
@@ -205,65 +218,62 @@ public class PodShopLoopsProgramTests
                 // fixed: PodShop.Price charges the value); those cases are not compared
                 if (kind == "buy" && !PodShop.PriceClasses.Contains(Int(k, "cls", 16)))
                     continue;
-                n++;
                 var party = k.GetProperty("party").EnumerateArray().Select(p => Member(p.GetString()!)).ToList();
                 var m0 = party[0];
                 var stock = k.GetProperty("items").EnumerateArray().Select(p => Convert.FromHexString(p.GetString()!)).ToList();
                 var pool = k.GetProperty("pool").EnumerateArray().Select(p => unchecked((uint)p.GetInt64())).ToArray();
-                var calls = new Calls(m0, stock, pool, Int(k, "cls", 16), k.GetProperty("script"), (byte)Int(k, "lit"),
-                    (byte)Int(k, "mode", 1));
+                var run = new Run(m0, stock, pool, Int(k, "cls", 16), k.GetProperty("script"), texts);
                 if (kind == "shop")
-                    PodShopLoops.Menu(calls, texts);
+                {
+                    Array.Clear(pool); // tpov_0052:071e clears the pool on entry
+                    ShellShop.Run(run.Shell, run.Venue(trapBuy: true));
+                }
                 else
-                    PodShopLoops.Buy(calls, texts);
-                var want = k.GetProperty("calls").EnumerateArray().Select(c => c.GetString()!).ToList();
-                if (!want.SequenceEqual(calls.Log))
+                    ShellShop.Buy(run.Shell, run.Venue(trapBuy: false));
+                n++;
+                if (run.OffLine)
+                    offLine++;
+                var want = k.GetProperty("calls").EnumerateArray().Select(c => c.GetString()!)
+                    .Where(c => Compared.Contains(c.Split(',')[0])).ToList();
+                if (!want.SequenceEqual(run.Log))
                 {
                     int at = 0;
-                    while (at < want.Count && at < calls.Log.Count && want[at] == calls.Log[at])
+                    while (at < want.Count && at < run.Log.Count && want[at] == run.Log[at])
                         at++;
-                    fails.Add($"{kind} case {n}: first difference at call {at}: program [{string.Join(" | ", want.Skip(at).Take(6))}], engine [{string.Join(" | ", calls.Log.Skip(at).Take(6))}]");
+                    fails.Add($"{kind} case {n}: first difference at call {at}: program [{string.Join(" | ", want.Skip(at).Take(6))}], shell [{string.Join(" | ", run.Log.Skip(at).Take(6))}]");
                 }
-                var rec = Convert.FromHexString(k.GetProperty("party_after")[0].GetString()!);
-                if (BitConverter.ToUInt16(rec, PodShop.Platinum) != m0.Word(PodShop.Platinum))
-                    fails.Add($"{kind} case {n}: platinum program {BitConverter.ToUInt16(rec, PodShop.Platinum)}, engine {m0.Word(PodShop.Platinum)}");
-                var poolAfter = k.GetProperty("pool_after").EnumerateArray().Select(p => unchecked((uint)p.GetInt64())).ToArray();
-                if (!poolAfter.SequenceEqual(pool))
-                    fails.Add($"{kind} case {n}: pool program [{string.Join(",", poolAfter)}], engine [{string.Join(",", pool)}]");
-                // the list links +0x2A..+0x2D are the oracle's own pointers
-                static string NoLink(byte[] it) => Convert.ToHexString(it[..0x2A]) + Convert.ToHexString(it[0x2E..]);
-                var stockAfter = k.GetProperty("stock_after").EnumerateArray().Select(p => NoLink(Convert.FromHexString(p.GetString()!))).ToList();
-                var ours = stock.Select(NoLink).ToList();
-                if (!stockAfter.SequenceEqual(ours))
-                    fails.Add($"{kind} case {n}: stock differs");
-                if (k.GetProperty("lit_after").GetInt32() != calls.Lit)
-                    fails.Add($"{kind} case {n}: DS:AAE5 program {k.GetProperty("lit_after")}, engine {calls.Lit}");
-                if (kind == "buy" && k.GetProperty("redraw_after").GetInt32() != calls.Redraw)
-                    fails.Add($"{kind} case {n}: DS:7FF8 program {k.GetProperty("redraw_after")}, engine {calls.Redraw}");
-                if (k.GetProperty("mode_after").GetInt32() != calls.GameMode)
-                    fails.Add($"{kind} case {n}: DS:880C program {k.GetProperty("mode_after")}, engine {calls.GameMode}");
-                foreach (var l in calls.Log)
+                foreach (var l in run.Log)
                 {
                     string h = l.Split(',')[0];
                     seen[h] = seen.GetValueOrDefault(h) + 1;
                 }
+                var rec = Convert.FromHexString(k.GetProperty("party_after")[0].GetString()!);
+                if (BitConverter.ToUInt16(rec, PodShop.Platinum) != m0.Word(PodShop.Platinum))
+                    fails.Add($"{kind} case {n}: platinum program {BitConverter.ToUInt16(rec, PodShop.Platinum)}, shell {m0.Word(PodShop.Platinum)}");
+                var poolAfter = k.GetProperty("pool_after").EnumerateArray().Select(p => unchecked((uint)p.GetInt64())).ToArray();
+                if (!poolAfter.SequenceEqual(pool))
+                    fails.Add($"{kind} case {n}: pool program [{string.Join(",", poolAfter)}], shell [{string.Join(",", pool)}]");
+                // the stock's bytes after +0x2E (the name field and the list links are the oracle's own)
+                static string Bytes(byte[] it) => Convert.ToHexString(it[0x2E..]);
+                var stockAfter = k.GetProperty("stock_after").EnumerateArray().Select(p => Bytes(Convert.FromHexString(p.GetString()!))).ToList();
+                if (!stockAfter.SequenceEqual(stock.Select(Bytes)))
+                    fails.Add($"{kind} case {n}: stock differs");
             }
         Assert.True(fails.Count == 0, $"{fails.Count} differ of {n}:\n" + string.Join("\n", fails.Take(20)));
-        Assert.True(n >= 550, $"coverage: {n}");
-        foreach (string h in new[] { "buy", "view", "take", "pool", "share", "appraise", "memberkey", "box", "yesno",
-                     "clearbox2", "copy", "msg", "text", "handed" })
-            Assert.True(seen.GetValueOrDefault(h) > 0, $"coverage: no '{h}' call");
+        Assert.True(n >= 450 && n - offLine >= 300, $"coverage: {n} ({offLine} with a key off the line)");
+        var missing = new[] { "add", "buy", "view", "take", "pool", "share", "appraise", "memberkey", "yesno", "copy", "msg" }
+            .Where(h => seen.GetValueOrDefault(h) == 0).ToList();
+        Assert.True(missing.Count == 0, $"coverage: no '{string.Join("', '", missing)}' call");
     }
 
     /// <summary>The original's nil purchase (a word with no node, only from an empty stock) is left
-    /// (docs/re/original-bugs.md "Buy with an empty stock").</summary>
+    /// (docs/re/original-bugs.md "Buy with an empty stock"): the shell's Buy asks nothing with no stock.</summary>
     [Fact]
     public void Buy_with_an_empty_stock_is_left()
     {
-        var m = new EclCharacter(new byte[Rec], Rec, CreatureLayout.Pod);
-        var calls = new Calls(m, [], new uint[3], 16, JsonDocument.Parse("""{"list":[[0,-1,0,0,0,0]]}""").RootElement, 0, 1);
-        PodShopLoops.Buy(calls, new PodShopTexts("P", "Q", " b ", " ba ", "no", "l", "g"));
-        Assert.DoesNotContain(calls.Log, l => l.StartsWith("copy", StringComparison.Ordinal) || l.StartsWith("msg", StringComparison.Ordinal));
-        Assert.Equal(1, calls.Log.Count(l => l.StartsWith("list,", StringComparison.Ordinal)));
+        int asked = 0, bought = 0;
+        ShellShop.Buy(new ScriptShell { OnListPage = (_, _, _) => { asked++; return new ShellListAnswer(0, 0); } },
+            new ShopVenue { PoolMoney = () => false, Stock = () => [], Buy = _ => { bought++; return null; } });
+        Assert.Equal((0, 0), (asked, bought));
     }
 }

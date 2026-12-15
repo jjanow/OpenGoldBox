@@ -1,0 +1,178 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Shell;
+
+namespace GoldBox.Client.Play;
+
+/// <summary>
+/// The rules of the engine's character page (<see cref="ShellSheet"/>, backlog step 18b merge step 9) for the games of the
+/// Client's own stack: what each program's page reads of its record. PoR and Curse (<see cref="Por"/>): GAME.OVR 0x21084
+/// and Curse's copy, read s18 (name colour START 0x1816, gender 0x9E, race 0x2E, age 0x30, alignment 0xA0, class 0x2F, the
+/// abilities and exceptional strength 0x16, the class levels 0x96.., experience 0xAC, and after the recalculation AC 60 −
+/// 0x111, HP 0x11B / 0x32, THAC0 60 − 0x110, damage 0x115 d 0x117 + 0x119, encumbrance 0x102, movement 0x11C doubled with
+/// effect 0x2A and halved with 0x27, the readied weapon and body armour, status 0x10C); SotSB (<see cref="Sotsb"/>):
+/// <c>tpov_0100:0041</c>, read s157 (its own record places and a dual-class human's class line). The names are each game's
+/// tables (<see cref="ClientResources"/>). The page's layout is the shell's (<see cref="ShellSheetPage"/>); the programs'
+/// own pages (CombatSheet, SotsbSheet, the Amiga's) went with the merge.
+/// </summary>
+public static class SheetRules
+{
+    private static readonly string[] Genders = ["MALE", "FEMALE"];
+    private static readonly string[] Statuses =
+        ["OKAY", "ANIMATED", "TEMP GONE", "RUNNING", "UNCONSCIOUS", "DYING", "DEAD", "STONED", "GONE"];
+    private static readonly string[] Coins = ["CP", "SP", "EP", "GP", "PP", "GEMS", "JEWELS"];
+
+    private static string Or(string? s, string fallback) => AmigaView.Case(s ?? fallback);
+
+    /// <summary>The name colour of START 0x1816: out of play light red, hostile yellow, else cyan.</summary>
+    public static byte NameColour(EclCharacter c) =>
+        c[CreatureField.InPlay] == 0 ? (byte)12 : c[CreatureField.Hostile] == 1 ? (byte)14 : (byte)11;
+
+    /// <summary>The coin kinds the money shows, top to bottom (0x21547: kind 6 down to 0, amount above 0).</summary>
+    public static List<int> MoneyKinds(EclCharacter c)
+    {
+        var l = new List<int>();
+        for (int k = 6; k >= 0; k--)
+            if (c.Word(CreatureField.Money + 2 * k) > 0)
+                l.Add(k);
+        return l;
+    }
+
+    /// <summary>A coin kind's name (DS:0FFA table), upper case.</summary>
+    public static string CoinName(ClientResources r, int kind) =>
+        Or(r.SheetCoin(kind), kind is >= 0 and < 7 ? Coins[kind] : "?");
+
+    /// <summary>The coin's name in Trade's and Drop's amount question (the Amiga's amount label under the Amiga art).</summary>
+    public static string AmountCoinName(ClientResources r, int kind) =>
+        AmigaView.On && kind is >= 0 and < 7 ? r.Texts.Coin(kind) : CoinName(r, kind);
+
+    /// <summary>The coin kind of a picked coin row: read back from the row's name (0x2581C,
+    /// <see cref="GoldBox.Core.Game.CoinRows.KindOf"/>); the listed kind when it reads none.</summary>
+    public static int PickedCoin(ClientResources? r, int listed) =>
+        GoldBox.Core.Game.CoinRows.KindOf(CoinName(r ?? new ClientResources(), listed)) is var k and >= 0 ? k : listed;
+
+    /// <summary>The page of PoR's or Curse's record (<paramref name="weapon"/> / <paramref name="armour"/>: equipment slots 0
+    /// and 2; <paramref name="spare"/>: ours, option WEAPON SETS).</summary>
+    public static ShellSheet Por(ClientResources r, EclCharacter c, byte[]? weapon, byte[]? armour, Func<byte[], string> itemName,
+        (string Label, byte[] Item)? spare = null)
+    {
+        var levels = new List<string>();
+        for (int k = 0; k < (c.Layout?.Count(CreatureField.Levels) ?? 8); k++)
+            if ((sbyte)c[CreatureField.Levels + k] > 0)
+                levels.Add(c[CreatureField.Levels + k].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        byte move = c[CreatureField.Movement];
+        if (c.HasEffect(0x2A))
+            move = (byte)(move << 1);
+        if (c.HasEffect(0x27))
+            move = (byte)(move >> 1);
+        byte st = c[CreatureField.Status];
+        return new ShellSheet
+        {
+            Name = AmigaView.Case(c.Name),
+            NameColour = NameColour(c),
+            Npc = c[CreatureField.Npc] > 0x7F,
+            Gender = Or(r.Gender(c[CreatureField.Gender]), c[CreatureField.Gender] < 2 ? Genders[c[CreatureField.Gender]] : "?"),
+            Race = Or(r.Race(c[CreatureField.Race]), "RACE " + c[CreatureField.Race]),
+            Age = c.Word(CreatureField.Age),
+            Alignment = Or(r.Alignment(c[CreatureField.Alignment]), "ALIGNMENT " + c[CreatureField.Alignment]),
+            Class = Or(r.ClassName(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]),
+            Abilities = [.. Enumerable.Range(0, 6).Select(i => new ShellAbility(c[CreatureField.Abilities + i],
+                i == 0 ? c[CreatureField.StrengthExceptional] : 0))],
+            Money = [.. MoneyKinds(c).Select(k => (CoinName(r, k), (long)c.Word(CreatureField.Money + 2 * k)))],
+            Levels = string.Join("/", levels),
+            Experience = c.DWord(CreatureField.Experience),
+            ArmourClass = 60 - c[CreatureField.Ac],
+            Hp = c[CreatureField.Hp],
+            HpMax = c[CreatureField.HpMax],
+            Thac0 = (byte)(60 - c[CreatureField.Thac0]),
+            Damage = ShellSheetPage.DamageText(c[CreatureField.Dice], c[CreatureField.Sides], (sbyte)c[CreatureField.DamageBonus]),
+            Encumbrance = c.Word(CreatureField.Encumbrance),
+            Movement = move,
+            Weapon = weapon is null ? null : itemName(weapon),
+            Armour = armour is null ? null : itemName(armour),
+            Spare = spare is { } s ? (s.Label, itemName(s.Item)) : null,
+            Status = Or(r.StatusName(st), st < Statuses.Length ? Statuses[st] : st.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        };
+    }
+
+    /// <summary>The page of SotSB's record (<c>tpov_0100:0041</c>'s places; <paramref name="equipment"/> the record's
+    /// equipment pointers, <paramref name="gameMode"/> DS:880C for the name's colour).</summary>
+    public static ShellSheet Sotsb(ClientResources r, EclCharacter c, byte gameMode, byte[]?[] equipment, Func<byte[], string> itemName)
+    {
+        var rec = c.Record;
+        string Up(string? s) => AmigaView.Case((s ?? "?").ToUpperInvariant());
+        string N(long v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        bool human = rec[0x6B] == 6;
+        int current = 0;
+        if (human)
+            for (int k = 0; k < 7; k++)
+                if (rec[0x111 + k] != 0 || k == 6)
+                {
+                    current = rec[0x111 + k];
+                    break;
+                }
+        string cls = Up(r.ClassName(rec[0x6C]));
+        bool dual = false;
+        if (human)
+            for (int k = 0; k <= 6; k++)
+                if ((sbyte)rec[0x118 + k] > 0)
+                {
+                    dual = true;
+                    if ((sbyte)rec[0x118 + k] < (sbyte)current)
+                    {
+                        cls = cls + "/" + Up(r.ClassName(k));
+                        break;
+                    }
+                }
+        string levels = "";
+        if (!dual)
+        {
+            for (int k = 0; k <= 6; k++)
+                if ((sbyte)rec[0x111 + k] > 0)
+                    levels = (levels.Length > 0 ? levels + "/" : "") + N((byte)(rec[0x111 + k] + rec[0x118 + k]));
+        }
+        else
+        {
+            for (int k = 0; k <= 6; k++)
+                if ((sbyte)rec[0x111 + k] > 0)
+                {
+                    levels += N(rec[0x111 + k]);
+                    break;
+                }
+            for (int k = 0; k <= 6; k++)
+                if ((sbyte)rec[0x118 + k] < (sbyte)current && (sbyte)rec[0x118 + k] > 0)
+                {
+                    levels += "/" + N(rec[0x118 + k]);
+                    break;
+                }
+        }
+        var money = new List<(string, long)>();
+        for (int k = 0; k <= 6; k++)
+            if (c.Word(0x103 + 2 * k) is var amount and > 0)
+                money.Add((Up(r.SheetCoin(k)), amount));
+        return new ShellSheet
+        {
+            Name = AmigaView.Case(c.Name),
+            NameColour = rec[0x1A7] == 0 ? (byte)12 : rec[0x1A8] == 1 && gameMode == 5 ? (byte)14 : (byte)11,
+            Gender = Up(r.Gender(rec[0x11F])),
+            Age = c.Word(0x6E),
+            Alignment = Up(r.Alignment(rec[0x120])),
+            Race = Up(r.Race(rec[0x6B])),
+            Class = cls,
+            Levels = levels,
+            Experience = (uint)(c.Word(0x12C) | c.Word(0x12E) << 16),
+            Abilities = [.. Enumerable.Range(0, 6).Select(k => new ShellAbility(rec[0x11 + 2 * k], k == 0 ? rec[0x1C] : 0,
+                rec[0x11 + 2 * k] != rec[0x10 + 2 * k] || (k == 0 && rec[0x1D] != rec[0x1C])))],
+            Money = money,
+            Hp = rec[0x1B5],
+            HpMax = rec[0x70],
+            ArmourClass = 0x3C - rec[0x1AB],
+            Encumbrance = c.Word(0x19B),
+            Thac0 = 0x3C - rec[0x1AA],
+            Movement = rec[0x1B6],
+            Damage = ShellSheetPage.DamageText(rec[0x1AF], rec[0x1B1], (sbyte)rec[0x1B3]),
+            Weapon = equipment.Length > 0 && equipment[0] is { } w ? itemName(w) : null,
+            Armour = equipment.Length > 2 && equipment[2] is { } a ? itemName(a) : null,
+            Status = Up(r.StatusName(rec[0x1A6])),
+        };
+    }
+}

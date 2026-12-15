@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
@@ -73,13 +74,13 @@ public class TradeTests
                 ViewPage = (c, entries) =>
                 {
                     ViewPages.Add(c);
-                    ViewMenus.Add([.. entries]);
+                    ViewMenus.Add([.. entries.Select(w => w == "DEPOSIT" ? ViewEntry.Drop : Enum.GetValues<ViewEntry>().First(e => ShellView.Word(e) == w))]);
                     ViewShown.Add((c.Word(Money.Weight), c[0x115], c[0x117]));
-                    return ViewAnswers.Count > 0 ? entries.ToList().IndexOf((ViewEntry)ViewAnswers.Dequeue()) : entries.Count - 1;
+                    return ViewAnswers.Count > 0 ? entries.ToList().IndexOf(ShellView.Word((ViewEntry)ViewAnswers.Dequeue())) : entries.Count - 1;
                 },
                 ItemsPage = (_, entries, row, _) => ItemsAnswers.Count > 0
-                    ? new ListAnswer(entries.ToList().IndexOf(ItemsAnswers.Dequeue()), 0)
-                    : new ListAnswer(entries.Count - 1, 0),
+                    ? new ListAnswer(entries.ToList().IndexOf(ShellItems.Word(ItemsAnswers.Dequeue())), 0)
+                    : new ListAnswer(entries.Count, 0),
                 Coins = (c, kinds, words) =>
                 {
                     CoinWords.Add(words);
@@ -200,8 +201,9 @@ public class TradeTests
     [Fact]
     public void Views_page_recalculates_each_full_draw_but_not_after_drop()
     {
-        // 0x21084 → 0x21642 → START 0x1758 on every draw of the page (entry, and after I, S, T); Drop redraws only the
-        // money lines (0x21547). An edited save's weight word (DOSBox-X s42: 1058 on the page for a stored 538).
+        // 0x21084 → 0x21642 → START 0x1758 on every full draw of the page (entry, and after I, S, T); not after Drop.
+        // An edited save's weight word (DOSBox-X s42: 1058 on the page for a stored 538). The shell's page always shows
+        // the record as it stands (merge step 9): after Drop the weight word Drop lowered (0x2568A), not the old page's.
         var a = Fighter("ANNA");
         a.SetWord(Money.Gold, 100);
         a.SetWord(Money.Weight, 538);
@@ -213,7 +215,7 @@ public class TradeTests
         rig.ViewAnswers.Enqueue((int)ViewEntry.Items);
         CharacterView.Run(rig.T, Venue.Camp);
         Assert.Equal((110, (byte)1, (byte)2), rig.ViewShown[0]);  // entry: weight and dice fresh
-        Assert.Equal(110, rig.ViewShown[1].Weight);               // after Drop: the page keeps its encumbrance
+        Assert.Equal(70, rig.ViewShown[1].Weight);                // after Drop: 0x2568A took the 40 coins' weight off
         Assert.Equal(70, rig.ViewShown[2].Weight);                // after Items: drawn (and recalculated) again
         Assert.Equal(3, rig.ViewShown.Count);
     }

@@ -1,6 +1,7 @@
 using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module.Cotab;
 using GoldBox.Data.Por;
@@ -84,7 +85,8 @@ public class CotabStartMenuFlowTests
             rig!.Asked.Add(q);
             if (screens)
                 return runner.Ask(q); // answered by the screens, on the runner's script thread
-            return rig.Answers.Count > 0 ? rig.Answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+            var a = rig.Answers.Count > 0 ? rig.Answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+            return HallAnswers.Answer(q, a);
         }
         // An engine save the menu wrote, else the program's own file (SaveA: SAVGAMA.DAT with its members' files).
         string SavePath(char l) => Path.Combine(temp.FullName, GoldBox.Data.Module.Por.PorEngineSave.FileName(l)) is var json && File.Exists(json)
@@ -125,11 +127,11 @@ public class CotabStartMenuFlowTests
     public void An_empty_menu_offers_four_entries_and_exit_quits_without_a_second_question()
     {
         using var r = Start();
-        r.Answers.Enqueue(3); // Exit (Create, Add, Load, Exit)
+        r.Answers.Enqueue(HallEntry.Exit); // Exit (Create, Add, Load, Exit)
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
-        Assert.Equal(["Create", "Add", "Load", "Exit"], Shown(r));
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "LOAD SAVED GAME", "EXIT"], Shown(r));
         Assert.Single(r.Asked.OfType<ChoiceRequest>());
     }
 
@@ -140,20 +142,20 @@ public class CotabStartMenuFlowTests
         Roster(r, 0, 1);
         // Add (index 1), source Curse (0), pick row 0, pick row 1, then the list's Exit; Save (the slot menu: C);
         // then Exit, yes: saved since, so no second question.
-        r.Answers.Enqueue(1);
+        r.Answers.Enqueue(HallEntry.Add);
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1));
         r.Answers.Enqueue(new ListAnswer(1, 0));
         // With a current member: Create Drop Modify View Add Remove Save Begin Exit.
-        r.Answers.Enqueue(6); // Save
+        r.Answers.Enqueue(HallEntry.Save); // Save
         r.Answers.Enqueue(2); // slot C (the camp's slot words A..J)
-        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
         Assert.Equal(2, r.Flow.Party.Members.Count);
-        Assert.Equal(["Create", "Drop", "Modify", "View", "Add", "Remove", "Save", "Begin", "Exit"], Shown(r));
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
         Assert.True(File.Exists(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('C'))));
         // Exit asked once: Save's slot menu and Exit's question are the only choices.
         Assert.Equal(3, r.Asked.OfType<ChoiceRequest>().Count()); // Add's source, the save slot, Exit
@@ -186,12 +188,12 @@ public class CotabStartMenuFlowTests
         var por = Fixtures("cotab", "por-import", "por")!;
         using var r = Start();
         CopyInto(por, r.Roster);
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(1); // Pool (DS:759E = 1)
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // BAKSHI
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // the second saved-game member
         r.Answers.Enqueue(new ListAnswer(1, 0)); // the list's Exit
-        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0); // yes
         r.Answers.Enqueue(0); // unsaved: yes again
         r.Flow.Run();
@@ -218,19 +220,19 @@ public class CotabStartMenuFlowTests
         CopyInto(hil, r.Roster);
         int files = Directory.EnumerateFiles(hil).Count(f => f.EndsWith(".HIL", StringComparison.OrdinalIgnoreCase) && new FileInfo(f).Length == 188);
         Assert.True(files > 0);
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(2); // Hillsfar (DS:759E = 2)
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(1, 0));
         // The program's merge leaves the hall flag $7EA8 = 0xFF (tpov_00a1:1f35; DOSBox-X s122: Train on the start
         // menu). Fixed (original-bugs.md): the flag is 0 again after the add, the menu has no Train and no H, so
         // Exit is the ninth entry.
-        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(0);
         r.Flow.Run();
         Assert.Equal(9, Shown(r).Count);
-        Assert.Equal(["Create", "Drop", "Modify", "View", "Add", "Remove", "Save", "Begin", "Exit"], Shown(r));
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
         var first = r.Asked.OfType<PickRequest>().First();
         Assert.Equal(files, first.Rows.Count);
         Assert.Single(r.Flow.Party.Members);
@@ -253,10 +255,10 @@ public class CotabStartMenuFlowTests
         Directory.CreateDirectory(r.Roster);
         File.Copy(Path.Combine(hil, "BAKSHI.HIL"), Path.Combine(r.Roster, "BAKSHI.HIL"));
         File.Copy(Path.Combine(hil, "BAKSHI.CHA"), Path.Combine(r.Roster, "OTHER.CHA"));
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(2); // Hillsfar
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
-        r.Answers.Enqueue(3); // Exit (the empty menu's fourth entry)
+        r.Answers.Enqueue(HallEntry.Exit); // Exit (the empty menu's fourth entry)
         r.Answers.Enqueue(0);
         r.Flow.Run();
         Assert.Empty(r.Flow.Party.Members);
@@ -274,15 +276,15 @@ public class CotabStartMenuFlowTests
     {
         using var r = Start();
         Roster(r, 0);
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(0); // Curse
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(1, 0)); // the list's Exit
-        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0); // quit: yes
         r.Answers.Enqueue(1); // quit unsaved: no → the save
         r.Answers.Enqueue(0); // slot A
-        r.Answers.Enqueue(8); // Exit again
+        r.Answers.Enqueue(HallEntry.Exit); // Exit again
         r.Answers.Enqueue(0); // yes: saved, so it quits
         r.Flow.Run();
         Assert.True(r.Quit);
@@ -298,16 +300,16 @@ public class CotabStartMenuFlowTests
     {
         using var r = Start();
         Roster(r, 0, 1);
-        r.Answers.Enqueue(1);
+        r.Answers.Enqueue(HallEntry.Add);
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1));
         r.Answers.Enqueue(new ListAnswer(1, 0));
-        r.Answers.Enqueue(6); // Save
+        r.Answers.Enqueue(HallEntry.Save); // Save
         r.Answers.Enqueue(2); // slot C: no room
-        r.Answers.Enqueue(6); // Save again with room
+        r.Answers.Enqueue(HallEntry.Save); // Save again with room
         r.Answers.Enqueue(2);
-        r.Answers.Enqueue(8); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0);
         bool first = true;
         var party = r.Flow.Party;
@@ -339,21 +341,21 @@ public class CotabStartMenuFlowTests
     {
         using var r = Start();
         Roster(r, 0, 2);
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1));
         r.Answers.Enqueue(new ListAnswer(1, 0));
-        r.Answers.Enqueue(6); // Save
+        r.Answers.Enqueue(HallEntry.Save); // Save
         r.Answers.Enqueue(1); // slot B
-        // Remove both (Remove = index 5), each written back to the roster (same name: overwrite? yes)
-        r.Answers.Enqueue(5);
+        // Remove both, each written back to the roster (same name: overwrite? yes)
+        r.Answers.Enqueue(HallEntry.Remove);
         r.Answers.Enqueue(0);
-        r.Answers.Enqueue(5);
+        r.Answers.Enqueue(HallEntry.Remove);
         r.Answers.Enqueue(0);
-        r.Answers.Enqueue(2); // Load (Create Add Load Exit)
+        r.Answers.Enqueue(HallEntry.Load); // Load (Create Add Load Exit)
         r.Answers.Enqueue(0); // the only slot: B
-        r.Answers.Enqueue(8); // Exit (the loaded party is up again)
+        r.Answers.Enqueue(HallEntry.Exit); // Exit (the loaded party is up again)
         r.Answers.Enqueue(0); // yes
         r.Answers.Enqueue(0); // quit unsaved: yes
         r.Flow.Run();
@@ -366,7 +368,7 @@ public class CotabStartMenuFlowTests
     public void Create_writes_the_rolled_character_to_the_roster_as_the_core_makes_it()
     {
         using var r = Start();
-        r.Answers.Enqueue(0); // Create
+        r.Answers.Enqueue(HallEntry.Create); // Create
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // human
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1)); // female
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the human's first class
@@ -378,7 +380,7 @@ public class CotabStartMenuFlowTests
         foreach (int a in new[] { 0, 0, 0, 2, 2, 4, 0 })
             r.Answers.Enqueue(a);
         r.Answers.Enqueue(0); // save TESTER: yes
-        r.Answers.Enqueue(3); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
@@ -413,15 +415,15 @@ public class CotabStartMenuFlowTests
         using var r = Start();
         Roster(r, 0);
         r.Flow.Highlight.ListPaged(5); // a top some earlier list left
-        r.Answers.Enqueue(0); // Create
+        r.Answers.Enqueue(HallEntry.Create); // Create
         r.Answers.Enqueue(new ListAnswer(0, 5)); // Select on human
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(1, 0)); // Exit on the alignment list: no character
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(0); // Curse
         r.Answers.Enqueue(new ListAnswer(1, 0)); // the list's Exit
-        r.Answers.Enqueue(3); // Exit
+        r.Answers.Enqueue(HallEntry.Exit); // Exit
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
@@ -537,12 +539,12 @@ public class CotabStartMenuFlowTests
         var g = r.MakeGame(party);
         g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
         r.Flow.Cotab!.Hall = g;
-        r.Answers.Enqueue(3); // Train (Create, Drop, Modify, Train, …)
+        r.Answers.Enqueue(HallEntry.Train); // Train (Create, Drop, Modify, Train, …)
         r.Answers.Enqueue(0); // train: yes
         r.Answers.Enqueue(null); // the message's pause
         // the answers run out at the menu after Train
         Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
-        Assert.Contains("Train", Shown(r)[3], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("TRAIN CHARACTER", Shown(r));
         Assert.Equal(level + 1, c.Record[0x10B]);
         Assert.Equal(1500 - GoldBox.Characters.CotabTraining.Fee, GoldBox.Characters.CotabTraining.Gold(c.Record, ds));
         Assert.Equal(2, r.Asked.OfType<PartyMenuRequest>().Count());
@@ -574,7 +576,7 @@ public class CotabStartMenuFlowTests
         var g = r.MakeGame(party);
         g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
         r.Flow.Cotab!.Hall = g;
-        r.Answers.Enqueue(4); // H (Create, Drop, Modify, Train, Human change, …)
+        r.Answers.Enqueue(HallEntry.ChangeClass); // H (Create, Drop, Modify, Train, Human change, …)
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(null); // the message's pause
         // the answers run out at the menu after the change
@@ -616,7 +618,7 @@ public class CotabStartMenuFlowTests
         party.CurrentIndex = 0;
         var g = r.MakeGame(party);
         r.Flow.Cotab!.Hall = g;
-        r.Answers.Enqueue(2); // Modify
+        r.Answers.Enqueue(HallEntry.Modify); // Modify
         r.Answers.Enqueue(ModifyKey.Down);
         r.Answers.Enqueue(ModifyKey.Right);
         r.Answers.Enqueue(ModifyKey.Up);
@@ -707,12 +709,12 @@ public class CotabStartMenuFlowTests
         hall.Memory.GameMode = 4;
         hall.Memory.Write(CotabStartMenu.HallCell, 0xFF);
         r.Flow.Cotab!.Hall = hall;
-        r.Answers.Enqueue(2); // Load (Create, Add, Load, Exit: nobody to train)
+        r.Answers.Enqueue(HallEntry.Load); // Load (Create, Add, Load, Exit: nobody to train)
         r.Answers.Enqueue(0); // slot A
-        r.Answers.Enqueue(7); // Begin (Create, Drop, Modify, View, Add, Remove, Save, Begin, Exit)
+        r.Answers.Enqueue(HallEntry.Begin); // Begin (Create, Drop, Modify, View, Add, Remove, Save, Begin, Exit)
         var begin = Assert.Throws<HallBeginLoadedException>(() => r.Flow.Run());
-        Assert.Equal(["Create", "Add", "Load", "Exit"], [.. r.Asked.OfType<PartyMenuRequest>().First().Items.Select(i => i.Name)]);
-        Assert.Equal("Begin", Shown(r)[7]);
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "LOAD SAVED GAME", "EXIT"], [.. r.Asked.OfType<PartyMenuRequest>().First().Items.Select(i => i.Name)]);
+        Assert.Equal("BEGIN ADVENTURING", Shown(r)[7]);
         Assert.NotSame(hall, begin.Game);
         Assert.Same(r.Game, begin.Game);
         Assert.Equal(4, begin.Mode);
@@ -734,16 +736,15 @@ public class CotabStartMenuFlowTests
         hall.Memory.GameMode = 4;
         hall.Memory.Write(CotabStartMenu.HallCell, 0xFF);
         r.Flow.Cotab!.Hall = hall;
-        r.Answers.Enqueue(1); // Add
+        r.Answers.Enqueue(HallEntry.Add);
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
         r.Answers.Enqueue(new ListAnswer(1, 0));
         Assert.Throws<InvalidOperationException>(() => r.Flow.Run()); // the answers run out at the menu with the member
-        int beginAt = Shown(r).IndexOf("Begin");
-        Assert.True(beginAt > 0);
-        Assert.Contains("Train", Shown(r));
+        Assert.Contains("BEGIN ADVENTURING", Shown(r));
+        Assert.Contains("TRAIN CHARACTER", Shown(r));
         hall.Memory.GameMode = 4; // the menu's DS:4FD3 = 0 was left by the run cut short
-        r.Answers.Enqueue(beginAt);
+        r.Answers.Enqueue(HallEntry.Begin);
         r.Flow.Run();
         Assert.Equal(4, hall.Memory.GameMode);
         Assert.Equal(0, hall.Memory.Read(CotabStartMenu.HallCell));
@@ -853,12 +854,12 @@ public class CotabStartMenuFlowTests
         Pass();
         Assert.IsType<GoldBox.Client.Screens.PartyMenuScreen>(host.Top);
         var menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.Equal(["Create", "Add", "Load", "Exit"], [.. menu.Items.Select(i => i.Name)]);
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "LOAD SAVED GAME", "EXIT"], [.. menu.Items.Select(i => i.Name)]);
         Pass(Microsoft.Xna.Framework.Input.Keys.L);
         Assert.IsNotType<PartyMenuRequest>(r.Runner.Pending);
         Pass(Microsoft.Xna.Framework.Input.Keys.A);
         menu = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        Assert.Contains("Begin", menu.Items.Select(i => i.Name));
+        Assert.Contains("BEGIN ADVENTURING", menu.Items.Select(i => i.Name));
         var loaded = r.Game!;
         Assert.NotSame(hall, loaded);
         Pass(Microsoft.Xna.Framework.Input.Keys.B);

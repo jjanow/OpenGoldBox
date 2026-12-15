@@ -503,16 +503,14 @@ public class ExploreScreenTests
         var r = Start();
         Press(r, GameAction.Encamp);
         var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-        Assert.Equal(6, menu.Items.Count);                 // the program's camp line (DS:0508 in v1.3)
-        Assert.NotNull(menu.MenuPrompt);
+        Assert.Equal("SAVE", menu.Items[0]);               // the shell's camp line (backlog step 18b merge step 6)
+        Assert.Contains("FIX", menu.Items);
+        Assert.Null(menu.MenuPrompt);
         Assert.True(r.Player.Camping);
         Assert.Contains(" CAMPING", ExploreScreen.StatusLine(r.Game, r.Player.Camping));
         Key(r, Keys.V);                                    // View: the character page
         var page = Assert.IsType<ListRequest>(r.Runner.Pending);
-        Assert.Equal(r.Game.Memory.Party!.Current!.Name.ToUpperInvariant(), page.Lines[0].Text);
-        Press(r, GameAction.NextMember);                   // the next member's page
-        page = Assert.IsType<ListRequest>(r.Runner.Pending);
-        Assert.Equal(r.Game.Memory.Party!.Members[1].Name.ToUpperInvariant(), page.Lines[0].Text);
+        Assert.StartsWith(r.Game.Memory.Party!.Current!.Name.ToUpperInvariant(), page.Lines[0].Text); // the shell's View: one member
         Press(r, GameAction.Cancel);                       // leave the view
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);
         Press(r, GameAction.Cancel);                       // Exit the camp

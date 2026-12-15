@@ -7,7 +7,9 @@ using GoldBox.Data.Module;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// SotSB's character page <c>tpov_0100:0041</c> (<see cref="SotsbSheet"/>) against the program itself: the private
+/// SotSB's rule for the engine's character page (<see cref="SheetRules.Sotsb"/>, backlog step 18b merge step 9: what the
+/// program's page <c>tpov_0100:0041</c> reads of the record) against the program itself: every value the sheet holds is
+/// among the texts the page drew (where it draws them is the shell's now). The private
 /// fixture <c>sotsb/program-v1.30/sheet.json</c> (<c>tools/scripts/sotsb_sheet_oracle.py</c>) holds made-up records
 /// (dual-class humans, multi-class levels, hit points below / at / above the maximum, Strength 18 with its exceptional
 /// part, the "*" marks, the armour class over the whole byte, the damage bonus, coins, the readied rows) with every
@@ -40,13 +42,14 @@ public class SotsbSheetProgramTests
     }
 
     [OracleFact]
-    public void The_page_draws_what_the_program_draws()
+    public void The_sheet_reads_what_the_program_page_draws()
     {
         var module = TestImportCache.Import("sotsb-module", SotsbData.Dir!,
             importer: (g, o) => GoldBox.Data.Module.Sotsb.SotsbImporter.Import(g, o)).Dir;
         var res = ClientResources.Load(GameModule.OpenContent(module));
-        int n = 0, xpFixed = 0;
+        int n = 0;
         var bad = new List<string>();
+        static string N(long v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var c in JsonDocument.Parse(File.ReadAllText(File_!)).RootElement.GetProperty("cases").EnumerateArray())
         {
             var rec = Convert.FromHexString(c.GetProperty("record").GetString()!);
@@ -58,38 +61,49 @@ public class SotsbSheetProgramTests
             foreach (var k in c.GetProperty("equipment").EnumerateObject())
                 eq[int.Parse(k.Name, System.Globalization.CultureInfo.InvariantCulture)] = Convert.FromHexString(k.Value.GetString()!);
             bool detect = c.GetProperty("detect").GetInt32() != 0;
-            // As PartyMenuScreen.DrawSotsbSheet names the readied rows (the program's trailing space is not drawn).
-            var got = SotsbSheet.Build(res, ch, (byte)c.GetProperty("mode").GetInt32(), eq,
-                    it => ItemNames.ComposeSotsb(it, res.ItemWord, detect).Trim().ToUpperInvariant())
-                .Select(t => $"{t.Col},{t.Row},{t.Colour}:{t.Text}").OrderBy(s => s, StringComparer.Ordinal).ToList();
-            var want = new List<string>();
-            foreach (var l in c.GetProperty("log").EnumerateArray())
+            var s = SheetRules.Sotsb(res, ch, (byte)c.GetProperty("mode").GetInt32(), eq,
+                it => ItemNames.ComposeSotsb(it, res.ItemWord, detect).Trim().ToUpperInvariant());
+            var drawn = c.GetProperty("log").EnumerateArray().Where(l => l[0].GetString() == "text")
+                .Select(l => l[4].GetString()!.ToUpperInvariant().Trim()).ToList();
+            var text = string.Join("|", drawn);
+            void Has(string what, string v)
             {
-                if (l[0].GetString() != "text")
-                    continue;
-                int row = l[2].GetInt32();
-                string text = l[4].GetString()!.ToUpperInvariant();
-                want.Add($"{l[1].GetInt32()},{row},{l[3].GetInt32()}:{(row >= 21 ? text.Trim() : text)}");
+                v = v.Trim().ToUpperInvariant();
+                if (v.Length > 0 && !drawn.Contains(v) && !text.Contains(v, StringComparison.Ordinal) && bad.Count < 8)
+                    bad.Add($"case {n}: {what} '{v}' not drawn: {text}");
             }
-            // Experience from 1,000,000,000 on: tpov_0151:0f32's three groups (original bug, fixed: all digits); compared
-            // apart below.
-            uint xp = BitConverter.ToUInt32(rec, 0x12C);
-            if (xp >= 1_000_000_000)
+            Has("name", s.Name);
+            Has("status", s.Status);
+            Has("gender", s.Gender);
+            Has("age", N(s.Age));
+            Has("alignment", s.Alignment);
+            Has("race", s.Race);
+            Has("class", s.Class);
+            Has("levels", s.Levels);
+            // experience: grouped by the program ("1,234"); from 1,000,000,000 on its three groups are an original bug
+            if (s.Experience < 1_000_000_000 && !text.Replace(",", "", StringComparison.Ordinal).Contains(N(s.Experience), StringComparison.Ordinal) && bad.Count < 8)
+                bad.Add($"case {n}: experience {s.Experience} not drawn");
+            foreach (var a in s.Abilities)
+                Has("ability", N(a.Value));
+            foreach (var (coin, amount) in s.Money)
             {
-                want.RemoveAll(s => s.Contains(",7,10:", StringComparison.Ordinal) && !s.EndsWith(":LEVEL", StringComparison.Ordinal)
-                    && s.Split(',')[0] is var col && int.Parse(col, System.Globalization.CultureInfo.InvariantCulture) >= 20);
-                string full = SotsbSheet.Grouped(xp);
-                Assert.Contains($"{(20 - full.Length) / 2 + 20},7,10:{full}", got);
-                got.RemoveAll(s => s.EndsWith(":" + full, StringComparison.Ordinal));
-                xpFixed++;
+                Has("coin", coin);
+                Has("amount", N(amount));
             }
-            want.Sort(StringComparer.Ordinal);
+            Has("hp", N(s.Hp));
+            Has("hp max", N(s.HpMax));
+            Has("ac", N(s.ArmourClass));
+            Has("encumbrance", N(s.Encumbrance));
+            Has("thac0", N(s.Thac0));
+            Has("movement", N(s.Movement));
+            Has("damage", s.Damage);
+            if (s.Weapon is { } w)
+                Has("weapon", w);
+            if (s.Armour is { } ar)
+                Has("armour", ar);
             n++;
-            if (!got.SequenceEqual(want) && bad.Count < 8)
-                bad.Add($"case {n - 1}: want-only [{string.Join(" | ", want.Except(got))}] got-only [{string.Join(" | ", got.Except(want))}]");
         }
         Assert.True(n >= 500, $"{n} cases");
-        Assert.True(xpFixed > 0, "no case with experience from 1,000,000,000 on");
         Assert.True(bad.Count == 0, string.Join("\n", bad));
     }
 }

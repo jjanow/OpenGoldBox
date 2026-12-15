@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Data.Pod;
 
@@ -13,7 +14,6 @@ namespace GoldBox.Data.Pod;
 public static partial class PodHostScreens
 {
     /// <summary>The temple's words (PoD <c>tpov_004c:0b3c</c>, DS:316D): Heal 0, View 1, Repair 2, Exit 3.</summary>
-    public static readonly string[] TempleWords = ["HEAL", "VIEW", "REPAIR", "EXIT"];
 
     /// <summary>The Items page's entries (PoD <c>tpov_00aa:1067</c>): the ones wired here are Halve, Join, Sell (in a shop), Id
     /// (in a shop), Ready, Use, Trade; Drop is not ported [?].</summary>
@@ -92,48 +92,31 @@ public static partial class PodHostScreens
                 p.WaitKey();
             },
         };
-        var words = Words(g, "PodTemple.Menu", TempleWords);
         var spellNames = program?.SpellNames();
-        while (true)
+        // the shell's temple (backlog step 18b merge step 8): HEAL VIEW REPAIR EXIT, PoD's cures and REPAIR as its rules
+        ShellTemple.Run(p, new TempleVenue
         {
-            // tpov_004c:0b3c: Up / Down the member (tpov_00aa:2f7b), Escape = Exit
-            var (code, ext) = MemberPick(p, words, [0, 1, 2, 3]);
-            if (ext)
+            Cures = () => [.. PodTemple.RowSpells.Select(s => spellNames is not null && s - 1 < spellNames.Count ? spellNames[s - 1] : $"SPELL {s}")],
+            HealTitle = () => m.Party?.Current is { } who ? $"{who.Name} {who[CreatureField.Hp]}/{who[CreatureField.HpMax]}" : null,
+            Heal = row =>
             {
-                if (code == 0x1B)
-                    break;
-                MemberKey(g, code);
-                continue;
-            }
-            if (code == 3)
-                break;
-            if (m.Party?.Current is not { } who)
-                continue;
-            switch (code)
+                if (m.Party?.Current is { } who)
+                    temple.Run((PodTemple.Cure)row, who);
+            },
+            View = () =>
             {
-                case 0:
-                {
-                    var rows = PodTemple.RowSpells.Select(s => spellNames is not null && s - 1 < spellNames.Count ? spellNames[s - 1] : $"SPELL {s}").ToList();
-                    rows.Add(Text(g, "Pick.Exit", "Exit").Trim());
-                    p.Print($"{who.Name} {who[CreatureField.Hp]}/{who[CreatureField.HpMax]}", true);
-                    // tpov_004c:0836: tpov_0108:1d45(DS:278C "", DS:3144 "Heal", 2, 3, 0x26, 0xF, ..., exit 1, last 0)
-                    p.SetListWindow(new PodListWindowSpec(Text(g, "PodTemple.Heal", "Heal").Trim(), 2, 3, 0x26, 0xF, false));
-                    int row = p.Menu(null, rows, true);
-                    if (row < PodTemple.RowSpells.Length)
-                        temple.Run((PodTemple.Cure)row, who);
-                    break;
-                }
-                case 1:
-                    if (g.Hooks.View is { } v)
-                        v(g);
-                    else
-                        p.Refused("VIEW");
-                    break;
-                case 2:
-                    temple.Repair(m.Party.Members);
-                    break;
-            }
-        }
+                if (g.Hooks.View is { } v)
+                    v(g);
+                else
+                    p.Refused("VIEW");
+            },
+            Repair = () =>
+            {
+                if (m.Party is { } party)
+                    temple.Repair(party.Members, GoldBox.Core.Shell.Rules1992.RepairRule.Pod);
+            },
+            MemberKey = code => MemberKey(g, code),
+        });
         m.GameMode = mode;
         p.ClearText();
     }
@@ -144,28 +127,37 @@ public static partial class PodHostScreens
     // ---- Items page ------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// The Items page (PoD <c>tpov_00aa:1067</c>, <see cref="PodViewLoops.ItemsPage"/>, ported whole) of
-    /// <paramref name="who"/> in the game's mode (the shop is mode 1); <paramref name="done"/> is View's flag (a Use in a
-    /// fight sets it). The heading (the outer frame, the name line, the title, "Ready Item") is the player's page; the
-    /// list is PoD's widget <c>tpov_0108:1d45</c> in (1, 5)..(38, 22) with the entries' words
-    /// (<see cref="PodTownScreens.ItemsEntries"/>) and Exit on the menu row (<see cref="IPodPlayer.ListKeys"/>, s186:
-    /// before, a list then a second menu of the words). The entries: Ready and Use (<c>PodHostScreens.Items.cs</c>),
-    /// Trade (<see cref="PodViewScreens.TradeItem"/>), Deposit into the vault's list and Drop (the box and "Lose it?"),
-    /// Halve (<see cref="PodItems.Halve"/>), Join (<see cref="PodItems.Join"/>), Sell (<see cref="PodItems.Sell"/>, the
-    /// question default Yes) and Id (<see cref="PodItems.Identify"/>, 20 platinum); the let-go test before Trade, Deposit,
-    /// Drop and Sell (<see cref="PodItems.CanLetGo"/> with its lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C).
-    /// <paramref name="fightFlag"/>: in a fight, the creature's combat record byte 2 (item use allowed).
+    /// The Items page of <paramref name="who"/> in the game's mode (the shop is mode 1): the shell's Items
+    /// (<see cref="ShellItems"/>, backlog step 18b merge step 9) with PoD's rules: the entries
+    /// <see cref="PodTownScreens.ItemsEntries"/> (DEPOSIT for DROP in the vault), the rows PoD's names with the Ready column,
+    /// each entry <see cref="PodItemsRules.Command"/>: Ready and Use (<c>PodHostScreens.Items.cs</c>), Trade
+    /// (<see cref="PodItemTrade.TradeItem"/>), Deposit into the vault's list and Drop (the box and "Lose it?"), Halve
+    /// (<see cref="PodItems.Halve"/>), Join (<see cref="PodItems.Join"/>), Sell (<see cref="PodItems.Sell"/>, the question
+    /// default Yes) and Id (<see cref="PodItems.Identify"/>, 20 platinum); the let-go test before Trade, Deposit, Drop and
+    /// Sell (<see cref="PodItems.CanLetGo"/> with its lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C); the stat pass after
+    /// each. <paramref name="done"/> is View's flag (a Use in a fight sets it); <paramref name="fightFlag"/>: in a fight,
+    /// the creature's combat record byte 2 (item use allowed).
     /// </summary>
     public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program, ref bool done, bool fightFlag = false)
     {
         var m = g.Memory;
-        bool redrawAll = false;
-        PodViewLoops.ItemsPage(who, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], fightFlag, escapeLeaves: true,
-            ref done, ref redrawAll, g.Vm.PodTreasureItems, ItemsTexts(program), new ItemsCalls(g, who, program));
+        var calls = new ItemsCalls(g, who, program);
+        var texts = ItemsTexts(program);
+        bool doneBefore = done;
+        done = ShellItems.Run(g.Player, new ItemsRules
+        {
+            Member = who,
+            Entries = c => PodItemsRules.ItemsEntries(c, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], fightFlag),
+            Row = it => ItemNameColumn is { } withColumn ? withColumn(it) : ItemName(it),
+            Open = PodItemsRules.ItemsOpen,
+            Word = e => e == ItemsEntry.Drop && m.GameMode == 10 ? "DEPOSIT" : null,
+            Command = (e, c, item, d) => PodItemsRules.Command(c, item, PodItemsRules.ItemsKey(e, m.GameMode), m.GameMode, d,
+                g.Vm.PodTreasureItems, texts, calls),
+            After = calls.Recount,
+        }) || doneBefore;
     }
 
-    /// <summary>The Items page without View's flag (the shop's View, the vault's Items); its heading taken down after it
-    /// (View draws its own page again).</summary>
+    /// <summary>The Items page without View's flag (the shop's View, the vault's Items); the page taken down after it.</summary>
     public static void ItemsPage(PodGame g, EclCharacter who, PodProgram? program = null)
     {
         bool done = false;
@@ -182,7 +174,7 @@ public static partial class PodHostScreens
     /// <summary>The let-go test's lines, <c>tpov_00aa</c> CS:0F04 / 0F16 / 0F3C.</summary>
     public const int CsMustBeUnreadied = 0x0F04, CsGoingToScribe = 0x0F16, CsOkayToLose = 0x0F3C;
 
-    /// <summary>The Items page's texts from the program, or the same words without it.</summary>
+    /// <summary>The Items commands' texts from the program, or the same words without it.</summary>
     public static PodItemsTexts ItemsTexts(PodProgram? program)
     {
         if (program is not null && program.Program.Overlay is not null)
@@ -190,65 +182,26 @@ public static partial class PodHostScreens
             var ds = program.Program.Ds.ToArray();
             return PodItemsTexts.Read(at => PodTownScreens.Text(a => ds[a & 0xFFFF], at), at => Cs(program, Unit00aa, at));
         }
-        return new("Items", "Ready Item", "", "Ready Use Trade Deposit Drop Halve Join Sell Id", "Must be readied",
-            "Your ", "will be gone forever", "Lose it? ", "Your ", "will be left in the vault");
+        return PodItemsTexts.Plain;
     }
 
     private sealed class ItemsCalls(PodGame g, EclCharacter who, PodProgram? program) : IPodItemsCalls
     {
         private IPodPlayer P => g.Player;
-        private IReadOnlyList<int> entries = [];
-        private readonly PodItemsTexts t = ItemsTexts(program);
 
-        private readonly List<PodCharacterPage.Draw> heading = [];
-
-        public byte Lit { get; set; }
-        public void Entries(IReadOnlyList<int> e) => entries = e;
-        public string Name(byte[] item, bool column) => column && ItemNameColumn is { } withColumn ? withColumn(item) : ItemName(item);
-
-        // the heading (s186): root 0142:01EF ((1, 1)..(38, 16) cleared, the outer frame), the name line tpov_00ec:1c22(1, 1,
-        // 1), the title and "Ready Item"; the page shows it with the list's window (1, 5)..(38, 22) over it
-        public void Cls()
-        {
-            if (g.Memory.GameMode == 5)
-                FightPage?.Invoke(true); // over the fight's screen again after an item's cast (FightRedraw)
-            heading.Clear();
-            heading.Add(PodCharacterPage.Draw.OuterFrame);
-            P.Page(heading);
-        }
-
-        public void NameLine(EclCharacter member)
-        {
-            heading.Add(new(1, 1, NameColour(g, member), member.Name));
-            P.Page(heading);
-        }
-
-        public void Text(string text, byte x, byte y, byte colour)
-        {
-            heading.Add(new(x, y, colour, text));
-            P.Page(heading);
-        }
-
-        /// <summary>PoD <c>tpov_00aa:1320</c>: the list <c>tpov_0108:1d45</c>(DS:278C "", DS:2DA1, 1, 5, 38, 22, the items, 1,
-        /// 8, var redraw, var top, var picked) with the entries' word table and its own lit word (DS:AAE5).</summary>
-        public (byte Key, int? Row) List(IReadOnlyList<string> rows, ref bool redraw, ref ushort top)
-        {
-            redraw = false;
-            P.SetMenuLit(Lit);
-            // the var index [bp-0xF] (s187): the list opens on the row last lit and hands back the row it leaves lit
-            var r = P.ListKeys(null, rows, new PodListWindowSpec(t.Words, 1, 5, 0x26, 0x16, false, entries, 8, top));
-            Lit = P.LastMenuLit() ?? Lit;
-            if (r.Row is { } row)
-                top = (ushort)row;
-            return r;
-        }
+        public string Name(byte[] item) => ItemName(item);
 
         public void Ready(byte[] item) => ReadyEntry(g, who, item, program); // PodHostScreens.Items.cs (lane W3)
 
         public void Message(string text) => MessageRow(g, text); // tpov_00ec:1aac over the Items page
 
         public bool IsScroll(byte[] item) => PodScroll.IsScroll(item);
-        public void Use(byte[] item, ref bool done) => done = UseEntry(g, who, item, done, program);
+        public void Use(byte[] item, ref bool done)
+        {
+            done = UseEntry(g, who, item, done, program);
+            if (g.Memory.GameMode == 5)
+                FightPage?.Invoke(true); // over the fight's screen again after an item's cast (FightRedraw)
+        }
 
         public bool LetGo(byte[] item)
         {
@@ -298,15 +251,15 @@ public static partial class PodHostScreens
             }
         }
 
-        public void Id(byte[] item, ref bool redraw)
+        public void Id(byte[] item)
         {
             if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IdentifyDeal", "Is It a Deal? "), 0)) // tpov_00aa:25d5: DS:5362, Yes lit
                 return;
             if (PodItems.Identify(who, g.Vm.PodTreasureMoney, item) == PodItems.IdResult.NotEnoughMoney)
                 P.Refused(PodHostScreens.Text(g, "Msg.IdentifyNoMoney", "Not Enough Money"));
-            redraw = true;
         }
 
+        /// <summary>PoD <c>tpov_00ec:0ebf</c>(member): the stat pass (the item count 0x1A6 recounted).</summary>
         public void Recount(EclCharacter member)
         {
             if (g.Recalc is { } r)

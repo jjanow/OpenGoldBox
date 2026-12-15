@@ -323,7 +323,7 @@ public class CombatScreenUnitTests
         // View: the program's prompt, then Items from it is black.
         answer = new ListAnswer(0, 0);
         Assert.Equal(ViewEntry.Items, chooser.ChooseView(c, [ViewEntry.Items, ViewEntry.Exit]));
-        Assert.Equal("VIEW:", Assert.IsType<PageRequest>(asked[^1]).Prompt);
+        Assert.Equal("", Assert.IsType<PageRequest>(asked[^1]).Prompt);
         answer = new ListAnswer(0, 0);
         chooser.ChooseItem(c, entries, [darts]);
         Assert.False(view.Page!.Grey);
@@ -786,7 +786,7 @@ public class CombatScreenGameTests
         // View (0x21AED): "VIEW:" and its entries; Items from it is drawn black; Escape twice back to the menu.
         Key(r, Keys.V);
         var view = Assert.IsType<PageRequest>(r.Runner.Pending);
-        Assert.Equal("VIEW:", view.Prompt);
+        Assert.Equal("", view.Prompt);
         Assert.Equal("ITEMS", view.Entries[0]);
         // View's keys (0x21AED, keypad flag 0): a keyboard Return gives 13, which View ignores; '.' lights the next word.
         Key(r, Keys.Enter);
@@ -798,7 +798,7 @@ public class CombatScreenGameTests
         Assert.IsType<PageRequest>(r.Runner.Pending);
         Assert.False(v.Page!.Grey);
         Press(r, GameAction.Cancel);
-        Assert.Equal("VIEW:", Assert.IsType<PageRequest>(r.Runner.Pending).Prompt);
+        Assert.Equal("", Assert.IsType<PageRequest>(r.Runner.Pending).Prompt);
         Press(r, GameAction.Cancel);
         Assert.True(AtMainMenu(r));
         Assert.Same(me, v.Current);
@@ -807,7 +807,7 @@ public class CombatScreenGameTests
         if (FightItemScreens.ViewEntries(me, FightItemScreens.InFight).Contains(ViewEntry.Drop))
         {
             // The coin list is the sheet's money lines: the highest coin kind held first (0x21547).
-            int kind = CombatSheet.MoneyKinds(me)[0];
+            int kind = SheetRules.MoneyKinds(me)[0];
             ushort before = FightItemScreens.Coins(me, kind);
             Key(r, Keys.V);
             Key(r, Keys.D);
@@ -1125,7 +1125,7 @@ public class CombatScreenGameTests
             Idle(r);
             Assert.Equal(0, r.Screen.MenuHighlight);
             Press(r, GameAction.Cancel);
-            Assert.Equal("VIEW:", Assert.IsType<PageRequest>(r.Runner.Pending).Prompt);
+            Assert.Equal("", Assert.IsType<PageRequest>(r.Runner.Pending).Prompt);
             Idle(r);
             Assert.Equal(0, r.Screen.MenuHighlight);
             Press(r, GameAction.Cancel);

@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using System.IO.Compression;
 using System.Text.Json;
 using GoldBox.Core.Ecl;
@@ -59,7 +60,7 @@ public class PodAfterCombatProgramTests
 
         private int Idx(EclCharacter? c) => c is null ? -1 : all.IndexOf(c);
         private int CurIdx => Idx(party.Current);
-        private JsonElement? Next(string kind)
+        internal JsonElement? Next(string kind)
         {
             int k = _asked.GetValueOrDefault(kind);
             _asked[kind] = k + 1;
@@ -102,51 +103,82 @@ public class PodAfterCombatProgramTests
                 Log.Add($"text,{(int)loot},10");
             Log.Add("ask,wait,0");
         }
-        public PodMenuPick LootMenu(ReadOnlySpan<bool> offered, ref byte cursor)
+        /// <summary>
+        /// The shell's Treasure (<see cref="ShellTreasure"/>) driven by the program's answers: the loot line's entries
+        /// logged as the program's codes (view 0 .. exit 5), a word not on the line (the program's 7) answered by going
+        /// round again as its loop does, Escape as EXIT, Up / Down as the member keys; the Take menu, the item list and the
+        /// exit question as the oracle's traps. The member-mark and question-box calls are presentation and not logged.
+        /// </summary>
+        public void Treasure(TreasureRules rules) =>
+            ShellTreasure.Run(new Shell(this), rules with { MemberKey = code => Log.Add($"move,{code}") });
+
+        private sealed class Shell(Calls c) : IShellUi
         {
-            for (int k = 0; k < offered.Length; k++)
-                if (offered[k])
-                    Log.Add($"entry,{k}");
-            byte v = (byte)(Next("loot")?.GetInt32() ?? 5);
-            if (v is 1 or 3 or 4 && !offered[v])
-                v = 7;
-            Log.Add($"ask,loot,{v}");
-            return new PodMenuPick(v, v is 0x1B or 0x48 or 0x50);
+            public void Print(string text, bool clearFirst) { }
+            public void WaitKey() { }
+            public void Pause(int milliseconds) { }
+            public int? MenuLine(string? prompt, IReadOnlyList<string> words) => MenuLine(prompt, words, new ShellMenuKeys());
+            public int? MenuLine(string? prompt, IReadOnlyList<string> words, ShellMenuKeys keys)
+            {
+                if (prompt == ShellTreasure.TakePrompt)
+                {
+                    c.Log.Add("menu,2");
+                    byte t = (byte)(c.Next("take")?.GetInt32() ?? 2);
+                    c.Log.Add($"ask,take,{t}");
+                    return t switch
+                    {
+                        0 => (int)ShellTreasure.TakeEntry.Money,
+                        1 => (int)ShellTreasure.TakeEntry.Items,
+                        0x48 or 0x50 => ShellMenuKeys.Member(t),
+                        0x1B => null,
+                        _ => (int)ShellTreasure.TakeEntry.Exit,
+                    };
+                }
+                var offered = words.Select(w => ShellTreasure.Words.ToList().IndexOf(w)).ToList();
+                while (true)
+                {
+                    foreach (var o in offered)
+                        c.Log.Add($"entry,{o}");
+                    byte v = (byte)(c.Next("loot")?.GetInt32() ?? 5);
+                    if (v is 1 or 3 or 4 && !offered.Contains(v))
+                        v = 7;
+                    c.Log.Add($"ask,loot,{v}");
+                    if (v is 0x48 or 0x50)
+                        return ShellMenuKeys.Member(v);
+                    if (v == 0x1B)
+                        return null;
+                    if (offered.IndexOf(v) is var at and >= 0)
+                        return at;
+                }
+            }
+            public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => null;
+            public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words)
+            {
+                c.Log.Add("menu,0");
+                var a = c.Next("pick");
+                bool exit = a is null || a.Value[0].GetInt32() != 0 || rows.Count == 0;
+                int cursor = exit ? -1 : a!.Value[1].GetInt32() % rows.Count;
+                c.Log.Add(exit ? "pick,1,-1" : $"pick,0,{cursor}");
+                return exit ? null : new ShellListAnswer(0, cursor);
+            }
+            public int? ChooseMember(string prompt) => null;
+            public long? Amount(string prompt, long max) => null;
+            public bool YesNo(string prompt)
+            {
+                c.Log.Add("yesno");
+                return !(c.Next("yes")?.GetBoolean() ?? true); // the oracle's answer: true leaves; the shell's yes goes back
+            }
+            public string InputText(string prompt, int maxLength) => "";
+            public void TextPage(IReadOnlyList<string> lines) { }
         }
-        public void MarkCurrent(bool on) => Log.Add($"mark,{(on ? 1 : 0)},{CurIdx}");
-        public void MoveCurrent(byte key) => Log.Add($"move,{key}");
+
         public void View() => Log.Add("view");
         public void PoolMoney() => Log.Add("poolmoney");
         public void ShareMoney() => Log.Add("sharemoney");
         public void DetectMagic(byte spell) => Log.Add($"detect,{spell}");
-        public bool AskLeave()
-        {
-            Log.Add($"text2,{0x2525}");
-            Log.Add($"text2,{0x254E}");
-            Log.Add("yesno");
-            return Next("yes")?.GetBoolean() ?? true;
-        }
-        public void ClearAsk() => Log.Add("clearask");
-        public PodMenuPick TakeMenu()
-        {
-            Log.Add("menu,2");
-            byte v = (byte)(Next("take")?.GetInt32() ?? 2);
-            Log.Add($"ask,take,{v}");
-            return new PodMenuPick(v, v is 0x1B or 0x48 or 0x50);
-        }
         public void TakeMoney() => Log.Add("takemoney");
         public void Redraw() => Log.Add("redraw");
         public void RefreshCurrent() => Log.Add($"refresh,{CurIdx}");
-        public bool PickTreasureItem(IReadOnlyList<byte[]> pool, ref int cursor)
-        {
-            Log.Add("menu,0");
-            var a = Next("pick");
-            bool exit = a is null || a.Value[0].GetInt32() != 0 || pool.Count == 0;
-            if (!exit)
-                cursor = a!.Value[1].GetInt32() % pool.Count;
-            Log.Add(exit ? "pick,1,-1" : $"pick,0,{cursor}");
-            return exit;
-        }
         public bool GiveItem(byte[] item)
         {
             Log.Add($"give,{CurIdx},{state.Items.IndexOf(item)}");
@@ -273,7 +305,11 @@ public class PodAfterCombatProgramTests
             case "driver": ac.Run(); break;
         }
 
-        var log = k.GetProperty("log").EnumerateArray().Select(Entry).ToList();
+        // The shell's presentation is its own (backlog step 18b merge step 7): the current member's mark, the exit
+        // question's two lines and its box cleared are not compared; every rule call and answer is.
+        var log = k.GetProperty("log").EnumerateArray().Select(Entry)
+            .Where(x => !x.StartsWith("mark,", StringComparison.Ordinal) && x is not ("clearask" or "text2,9509" or "text2,9550"))
+            .ToList();
         int d0 = log.RemoveAll(x => x == "div0");
         div0 += d0;
         if (d0 != state.Diagnostics.Count)
@@ -315,7 +351,7 @@ public class PodAfterCombatProgramTests
         {
             ["8814"] = state.PartyGone, ["7ff4"] = state.MonstersFound, ["7ff5"] = state.Fled, ["7ff6"] = state.LootMoney,
             ["7ff7"] = state.LootItems, ["c57a"] = state.OutOfPlay, ["c57f"] = state.Won, ["8815"] = state.TypesText,
-            ["880c"] = state.GameMode, ["9d92"] = state.D9D92, ["9d93"] = state.D9D93, ["aae5"] = state.MenuCursor,
+            ["880c"] = state.GameMode, ["9d92"] = state.D9D92, ["9d93"] = state.D9D93, // DS:AAE5 (the lit word): the shell's
         };
         foreach (var (name, v) in mineCells)
             if (ca.GetProperty(name).GetInt32() != v)

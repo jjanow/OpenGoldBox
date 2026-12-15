@@ -140,7 +140,7 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// <summary>
     /// The menu's own answer for an extended key, by the scan code the program would get (<see cref="Input.DosKeys.ExtendedScan"/>,
     /// Shift-F1..F10 included), or null when the key does nothing there: the loot menu, whose loop compares the menu
-    /// routine's scan codes with its letters (<see cref="GoldBox.Core.Game.LootRules.ExtendedKey"/>, user s51). Such a
+    /// routine's scan codes with its letters (user s51). Such a
     /// key wins over a Client binding only where Shift makes it another key than the bound one (Shift-F1 is not F1,
     /// the controls key).
     /// </summary>

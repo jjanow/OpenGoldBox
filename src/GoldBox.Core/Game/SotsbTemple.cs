@@ -95,6 +95,42 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
         }
     }
 
+    /// <summary>
+    /// The 1992 temple's REPAIR on SotSB's records (backlog step 18b merge step 8; docs/re/rules-1992.md section 1): free,
+    /// every member at once, PoD's steps with SotSB's own entries: blindness 0x21 and the four diseases removed where
+    /// present (the ability recalculation 0 after the diseases), poisoned (0x37): the poison entry, dead (status 6):
+    /// Raise Dead's entry, stoned (7): Stone to Flesh's, then HP := max HP where <paramref name="rule"/> restores it and
+    /// an unconscious member (4) back in play. The entries say their own lines. PoD's Restoration step has no SotSB
+    /// entry `[?]`.
+    /// </summary>
+    public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
+    {
+        foreach (var c in party)
+        {
+            if (calls.HasEffect(c, 0x21))
+                calls.RemoveEffect(c, 0x21, false);
+            if (Diseases.Any(d => calls.HasEffect(c, d)))
+            {
+                foreach (var d in Diseases)
+                    calls.RemoveEffect(c, d, true);
+                calls.Abilities(c, 0);
+            }
+            if (calls.HasEffect(c, 0x37))
+                Poison(c);
+            if (c[Status] == 6)
+                RaiseDead(c);
+            if (c[Status] == 7)
+                StoneToFlesh(c);
+            if (rule.RestoresHp(c[Status]))
+                c[Hp] = c[HpMax];
+            if (c[Status] == 4)
+            {
+                c[Status] = 0;
+                c[InPlay] = 1;
+            }
+        }
+    }
+
     /// <summary><c>:0016</c>: effect 0x21 removed (no lock): "can see!" on row 10, else "is not blind".</summary>
     public void Blindness(EclCharacter c)
     {

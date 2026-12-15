@@ -1,20 +1,9 @@
 namespace GoldBox.Client;
 
-// Lane A of phase 6: camp care (docs/qol-plan.md "Lane A"). Every option off = Pool of Radiance's camp.
+// Lane A of phase 6: camp care (docs/qol-plan.md "Lane A"). FIX is the shell's, standard on every game (s193; backlog
+// step 18b merge step 5): the CAMP FIX option and its POOLS choice are gone (old settings files with the keys load).
 public sealed partial class ClientSettings
 {
-    /// <summary>
-    /// Option, off = original: the camp menu's FIX, ported from Curse of the Azure Bonds (docs/re/cotab-fix.md): the
-    /// okay clerics' cures heal the party over a rest of game time, which an encounter can interrupt.
-    /// </summary>
-    public bool CampFix { get; set; }
-
-    /// <summary>
-    /// With <see cref="CampFix"/> on: Pools of Darkness's FIX instead of Curse's (docs/re/cotab-fix.md "PoD's FIX"): two
-    /// rests, the first heals and casts the clerics' Cure Blindness and Remove Curse, the second casts what is still needed.
-    /// </summary>
-    public bool CampFixPools { get; set; }
-
     /// <summary>
     /// Option, off = original: the camp menu's SETS (the Gold Box Companion's store / restore of memorised spells; no
     /// original has it): Store keeps each member's memorised spells in the engine save, Restore makes the missing ones

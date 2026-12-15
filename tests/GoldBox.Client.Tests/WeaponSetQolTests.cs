@@ -165,7 +165,7 @@ public class WeaponSetQolTests
         {
             var spare = WeaponSetQol.Spare(c, c.Items[0], t);
             Assert.Equal(("FIRE", c.Items[2]), spare);
-            var l = CombatSheet.Build(new ClientResources(), c, c.Items[0], null, i => i[0x2E] == LongBow ? "LONG BOW" : "SWORD", spare);
+            var l = GoldBox.Core.Shell.ShellSheetPage.Cells(SheetRules.Por(new ClientResources(), c, c.Items[0], null, i => i[0x2E] == LongBow ? "LONG BOW" : "SWORD", spare));
             Assert.Contains(l, x => x is { Row: 19, Col: 1, Text: "FIRE" });
             Assert.Contains(l, x => x is { Row: 19, Col: 8, Text: "LONG BOW" });
             Assert.Equal(("MELEE", c.Items[0]), WeaponSetQol.Spare(c, c.Items[2], t));
@@ -200,7 +200,7 @@ public class WeaponSetQolTests
             chooser.OpenMenu = new FightMenu(fight, c, chooser) { WeaponSets = WeaponSetQol.Current() };
             Assert.Equal(ViewEntry.Exit, chooser.ChooseView(c, [ViewEntry.Items, ViewEntry.Exit]));
             // Sword and shield in hand: the FIRE line is row 19 (the hint moves to 16), a click readies bow and arrows.
-            Assert.Equal(CombatSheet.SpareRow, asked[0].SwapRow);
+            Assert.Equal(GoldBox.Core.Shell.ShellSheetPage.SpareRow, asked[0].SwapRow);
             Assert.Equal(16, view.Page!.HintRow);
             Assert.Equal(3, asked.Count);
             // The second click (MELEE then) gave the sword and shield back.

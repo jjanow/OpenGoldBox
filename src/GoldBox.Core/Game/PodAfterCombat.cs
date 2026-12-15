@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
@@ -69,15 +70,9 @@ public interface IPodAfterCombatCalls
     /// experience lines (global byte 0x1E = 0) and the treasure line.</summary>
     void SummaryScreen(PodSummaryLine line, int share, bool experienceLines, PodSummaryLootLine loot);
 
-    /// <summary>PoD <c>tpov_004f:107c</c>'s menu: entries 0..5 (view, take, pool, share, detect, exit) offered as given
-    /// (<c>tpov_0108:00ab</c>), then <c>tpov_0108:1009</c>. <paramref name="cursor"/> is DS:AAE5.</summary>
-    PodMenuPick LootMenu(ReadOnlySpan<bool> offered, ref byte cursor);
-
-    /// <summary>PoD <c>tpov_00ec:0987(on, DS:9CEE)</c>: the current member's mark off / on.</summary>
-    void MarkCurrent(bool on);
-
-    /// <summary>PoD <c>tpov_00aa:2f7b(key)</c>: the current member moves up / down (0x48 / 0x50).</summary>
-    void MoveCurrent(byte key);
+    /// <summary>PoD <c>tpov_004f:107c</c>'s loot menu with its take <c>:0f77</c> and item list <c>:0d89</c>: the shell's
+    /// Treasure (<see cref="ShellTreasure.Run"/>) on <paramref name="rules"/>, the host adding its member keys and texts.</summary>
+    void Treasure(TreasureRules rules);
 
     /// <summary>PoD <c>tpov_00aa:0c9d</c>: view the current member.</summary>
     void View();
@@ -91,15 +86,6 @@ public interface IPodAfterCombatCalls
     /// <summary>PoD <c>tpov_00bb:121c(var, 0, 0, spell)</c>: detect magic with that spell.</summary>
     void DetectMagic(byte spell);
 
-    /// <summary>PoD <c>tpov_004f:107c</c>'s question on leaving treasure (two texts, <c>tpov_0108:2254</c>): true = yes, leave.</summary>
-    bool AskLeave();
-
-    /// <summary>Resident 047f:0f07: the question's box cleared (after "no").</summary>
-    void ClearAsk();
-
-    /// <summary>PoD <c>tpov_004f:0f77</c>'s menu (<c>tpov_0108:00cb(2)</c>, <c>tpov_0108:1009</c>): 0 money, 1 items, 2 exit.</summary>
-    PodMenuPick TakeMenu();
-
     /// <summary>PoD <c>tpov_00b5:0b93</c>: take money.</summary>
     void TakeMoney();
 
@@ -108,10 +94,6 @@ public interface IPodAfterCombatCalls
 
     /// <summary>PoD <c>tpov_00ec:07c0(DS:9CEE)</c>.</summary>
     void RefreshCurrent();
-
-    /// <summary>PoD <c>tpov_004f:0d89</c>'s list (<c>tpov_0108:00cb(0)</c>, <c>tpov_0108:1d45</c>): true = leave; else
-    /// <paramref name="cursor"/> is the chosen item's index in <paramref name="pool"/>.</summary>
-    bool PickTreasureItem(IReadOnlyList<byte[]> pool, ref int cursor);
 
     /// <summary>PoD <c>tpov_0052:035e(item, var fail)</c>: the current member (DS:9CEE) takes a copy of the item; true when
     /// taken (fail = 0).</summary>
@@ -584,143 +566,69 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         calls.SummaryScreen(line, share, experience, loot);
     }
 
-    /// <summary>PoD <c>tpov_004f:107c</c>, the loot menu: view, take (money or items), pool, share (money), detect magic
-    /// (items in the pool and a current member in play knowing spell 5, 0x0B or 0x4D in its bytes +0x1E..+0xAA), exit.
-    /// A key back from the menu: Esc is exit, the arrows move the current member. Exit with treasure left asks first.</summary>
+    /// <summary>
+    /// PoD <c>tpov_004f:107c</c>, the loot menu, with take <c>:0f77</c> and take items <c>:0e4b</c>: the shell's Treasure
+    /// (<see cref="ShellTreasure"/>, backlog step 18b merge step 7) on this step's pool, run by the host
+    /// (<see cref="IPodAfterCombatCalls.Treasure"/>) with <see cref="TreasureRules"/>: the pool's money and items, Detect's
+    /// spell (<see cref="DetectSpell"/>), the item names (<see cref="IPodAfterCombatCalls.NameItem"/> on every pass of the
+    /// list), the copy step (<see cref="IPodAfterCombatCalls.GiveItem"/>; taken, the item leaves the pool), view, pool,
+    /// share, detect and the coin take. DS:7FF6 / 7FF7 hold the pool's state at the end, as the program's last test.
+    /// </summary>
     public void Loot()
     {
-        bool done = false;
-        byte spell = 0;
-        calls.Redraw();
-        byte cursor = 1;
-        Span<bool> offered = stackalloc bool[6];
-        do
-        {
-            Holds();
-            bool detect = false;
-            if (state.LootItems != 0 && party.Current is { } cur)
-            {
-                for (int k = 0; k <= 0x8C && !detect; k++)
-                {
-                    byte b = cur[Spells + k];
-                    if (b is 5 or 0x0B or 0x4D && cur[InPlay] != 0)
-                    {
-                        detect = true;
-                        spell = b;
-                    }
-                }
-            }
-            offered[0] = true;
-            offered[1] = state.LootMoney != 0 || state.LootItems != 0;
-            offered[2] = true;
-            offered[3] = state.LootMoney != 0;
-            offered[4] = detect;
-            offered[5] = true;
-            state.MenuCursor = cursor;
-            var pick = calls.LootMenu(offered, ref state.MenuCursor);
-            cursor = state.MenuCursor;
-            byte v = pick.Value;
-            if (pick.IsKey)
-            {
-                if (v == 0x1B)
-                    v = 5;
-                else if (v is 0x48 or 0x50)
-                {
-                    calls.MarkCurrent(false);
-                    calls.MoveCurrent(v);
-                    calls.MarkCurrent(true);
-                    v = 0xFF;
-                }
-            }
-            switch (v)
-            {
-                case 0: calls.View(); break;
-                case 1: Take(); break;
-                case 2: calls.PoolMoney(); break;
-                case 3: calls.ShareMoney(); break;
-                case 4: calls.DetectMagic(spell); break;
-                case 5:
-                    Holds();
-                    if (state.LootMoney == 0 && state.LootItems == 0)
-                        done = true;
-                    else if (calls.AskLeave())
-                        done = true;
-                    else
-                        calls.ClearAsk();
-                    break;
-            }
-        } while (!done);
+        calls.Treasure(Rules());
+        Holds();
     }
 
-    /// <summary>PoD <c>tpov_004f:0f77</c>, take: no money: the items (<see cref="TakeItems"/>); money only: take money;
-    /// both: a Money / Items / Exit menu until exit or either runs out (a key back: Esc leaves, the arrows move).</summary>
-    public void Take()
-    {
-        state.MenuCursor = 1;
-        if (state.LootMoney == 0)
+    /// <summary>The shell's <see cref="TreasureRules"/> on this step's pool and calls (the loot menu's; the vault's Take).</summary>
+    public TreasureRules Rules() =>
+        new()
         {
-            TakeItems();
-            return;
-        }
-        if (state.LootItems == 0)
-        {
-            calls.TakeMoney();
-            calls.Redraw();
-            return;
-        }
-        bool done = false;
-        do
-        {
-            var pick = calls.TakeMenu();
-            if (pick.IsKey)
+            Money = () => state.Money.Any(m => m != 0),
+            ItemCount = () => state.Items.Count,
+            ItemNames = () =>
             {
-                if (pick.Value == 0x1B)
-                    done = true;
-                else if (pick.Value is 0x48 or 0x50)
-                    calls.MoveCurrent(pick.Value);
-            }
-            else if (pick.Value == 0)
+                calls.ClearScreen();
+                foreach (var item in state.Items.ToList())
+                    calls.NameItem(item, null);
+                return [.. state.Items.Select(ItemText)];
+            },
+            DetectSpell = () => DetectSpell(party.Current, state.Items.Count > 0),
+            View = calls.View,
+            Pool = calls.PoolMoney,
+            Share = calls.ShareMoney,
+            Detect = spell => calls.DetectMagic((byte)spell),
+            TakeMoney = calls.TakeMoney,
+            TakeItem = k =>
             {
-                calls.TakeMoney();
-                calls.Redraw();
-            }
-            else if (pick.Value == 1)
-                TakeItems();
-            else if (pick.Value == 2)
-                done = true;
-            calls.RefreshCurrent();
-            Holds();
-            if (state.LootMoney == 0 || state.LootItems == 0)
-                done = true;
-        } while (!done);
-    }
+                var item = state.Items[k];
+                if (!calls.GiveItem(item))
+                    return "";
+                state.Items.Remove(item);
+                return null;
+            },
+            Redraw = calls.Redraw,
+            PartyList = calls.RefreshCurrent,
+        };
 
-    /// <summary>PoD <c>tpov_004f:0e4b</c> (with the list <c>:0d89</c>): until leave or the pool is empty, the pool's items
-    /// named and listed; the chosen one, taken by the current member, leaves the pool.</summary>
-    public void TakeItems()
+    /// <summary>An item's name as <see cref="IPodAfterCombatCalls.NameItem"/> left it in its +0 (a Pascal string, 40 at
+    /// most); empty when none was built.</summary>
+    public static string ItemText(byte[] item) =>
+        item.Length > 0 && item[0] is > 0 and <= 0x28 && item.Length > item[0]
+            ? System.Text.Encoding.Latin1.GetString(item, 1, item[0]) : "";
+
+    /// <summary>
+    /// PoD <c>tpov_004f:107c</c>'s Detect test: only while the pool holds items, the current member's bytes +0x1E..+0xAA
+    /// walked for the first 5, 0x0B or 0x4D (the three Detect Magic spells) while the member is in play (+0x1EE); its id
+    /// is the spell Detect casts, 0 none.
+    /// </summary>
+    public static int DetectSpell(EclCharacter? current, bool items)
     {
-        int cursor = 0;
-        state.MenuCursor = 1;
-        bool done;
-        do
-        {
-            calls.ClearScreen();
-            foreach (var item in state.Items.ToList())
-                calls.NameItem(item, null);
-            if (calls.PickTreasureItem(state.Items, ref cursor))
-                done = true;
-            else
-            {
-                done = false;
-                var item = state.Items[cursor];
-                if (calls.GiveItem(item))
-                {
-                    state.Items.Remove(item);
-                    if (state.Items.Count == 0)
-                        done = true;
-                }
-            }
-        } while (!done);
-        calls.Redraw();
+        if (!items || current is null)
+            return 0;
+        for (int k = 0; k <= 0x8C; k++)
+            if (current[Spells + k] is 5 or 0x0B or 0x4D && current[InPlay] != 0)
+                return current[Spells + k];
+        return 0;
     }
 }

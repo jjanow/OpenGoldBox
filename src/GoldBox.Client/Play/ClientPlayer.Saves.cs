@@ -17,8 +17,8 @@ public sealed partial class ClientPlayer
     /// <summary>The area's command line is waiting for a command (the explore screen, once per prompt).</summary>
     public void CommandPrompt(GoldBox.Data.Por.PorGame game) => Autosaves?.Prompt(this, game);
 
-    /// <summary>Save anywhere (<see cref="ClientSettings.SaveAnywhere"/>) is on.</summary>
-    public bool SaveAnywhereOn => Saves?.Settings.SaveAnywhere == true;
+    /// <summary>The adventure menu's SAVE can write (the shell's SAVE, standard on every game): the player has a save book.</summary>
+    public bool CanSave => Saves is not null;
 
     private void BeginSave(char letter, string kind)
     {
@@ -38,7 +38,7 @@ public sealed partial class ClientPlayer
     }
 
     /// <summary>
-    /// QoL SAVE ANYWHERE (off by default; PoR saves only in camp and in the training hall): the camp's Save (0x1FD3E,
+    /// The adventure menu's SAVE (the 1992 shell's, MC; PoR saves only in camp and in the training hall): the camp's Save (0x1FD3E,
     /// <see cref="CampScreens.Save"/>: its slot menu, or the save page, then the save written as the camp writes it,
     /// interface state 2) from the area's command line, without the camp: vector 2 (the pre-camp check) does not run.
     /// The wall sets go into $4AFA–$4AFF and the game speed into $49FC as at a camp Save, which the program's Save does
@@ -46,7 +46,7 @@ public sealed partial class ClientPlayer
     /// </summary>
     public void SaveAnywhere()
     {
-        if (!SaveAnywhereOn || Trade(Game()?.Encounter.State) is not { } t)
+        if (!CanSave || Trade(Game()?.Encounter.State) is not { } t)
             return;
         var camp = CampContextFor(t, DrawInterface);
         // The camp's E is a command read, which writes $49F2 = the current block (0x40DB): without it a save at the

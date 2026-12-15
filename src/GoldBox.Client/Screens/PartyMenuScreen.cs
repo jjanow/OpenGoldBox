@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using System.Globalization;
 using GoldBox.Client.Input;
 using GoldBox.Client.Play;
@@ -13,7 +14,7 @@ namespace GoldBox.Client.Screens;
 /// its requests; this screen draws and answers them). Layouts as the program draws them (DOSBox-X, s19): the braided
 /// window (0x3F1:02E8 with 1,1,38,22), the party list (NAME / AC / HP at row 2, members from row 4), the entries from
 /// row 12 (hotkey letter white at column 2, the rest green), the prompt on the bottom line in colour 13; the creation
-/// lists from row 2; the character page as View draws it (<see cref="CombatSheet"/>) with the portrait at the top right.
+/// lists from row 2; the character page as View draws it (the engine's page, <see cref="GoldBox.Core.Shell.ShellSheetPage"/>) with the portrait at the top right.
 /// Keyboard: the hotkeys, arrows, Return, Esc, Home / End. Pad: D-pad, A, B, LB / RB. Mouse: point, click, right click
 /// backs out. When Begin or Load starts a game, the explore screen takes over (made by <paramref name="explore"/>).
 /// </summary>
@@ -186,6 +187,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         }
         if (r is CharacterPageRequest cp)
             _selected = cp.Page.Selected;
+        if (r is PartyMenuRequest { Lit: > 0 } hall)
+            _selected = Math.Min(hall.Lit.Value, Math.Max(0, hall.Items.Count - 1)); // the shell's hall: the entry last picked
         if (r is PickRequest { Selected: > 0 } pr)
             _selected = Math.Min(pr.Selected, Math.Max(0, pr.Rows.Count - 1));
         if (r is DelayRequest d)
@@ -301,17 +304,6 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case PickRequest p:
             {
                 int n = p.Rows.Count, w = p.Actions.Count;
-                // SotSB's Amiga start menu: its key hook h0:17a70 takes keypad 7 / 1 (0x107 / 0x105) for the pick and J
-                // for free training (PickRequest.SotsbAmigaKeys); the Client's member keys step there too.
-                if (p.SotsbAmigaKeys)
-                {
-                    if (input.NewInput is (InputDevice.Keyboard, "NumPad7") || input.Pressed(GameAction.PreviousMember))
-                        return new Reply(new ListAnswer(ChoiceRequest.PreviousMember, _selected));
-                    if (input.NewInput is (InputDevice.Keyboard, "NumPad1") || input.Pressed(GameAction.NextMember))
-                        return new Reply(new ListAnswer(ChoiceRequest.NextMember, _selected));
-                    if (input.Pressed(GameAction.HallJ) || input.NewInput is (InputDevice.Keyboard, "J"))
-                        return new Reply(new ListAnswer(PickRequest.FreeTrainingKey, _selected));
-                }
                 // The creation lists are 0x2D669 windows: Home / End, the keypad's and the digits' row 7 / 1 move the
                 // highlight as Up / Down (s60; wrapping inside the window, which holds the whole list).
                 bool keys = input.LastDevice == InputDevice.Keyboard;
@@ -648,8 +640,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case ListRequest l:
                 _list.Hover(l, col, row);
                 break;
-            case PartyMenuRequest m when row >= ItemsRow && row < ItemsRow + m.Items.Count:
-                _selected = row - ItemsRow;
+            case PartyMenuRequest m when row >= ItemsTop(m) && row < ItemsTop(m) + m.Items.Count:
+                _selected = row - ItemsTop(m);
                 break;
             case PickRequest p when row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23:
                 _selected = row - p.FirstRow;
@@ -691,12 +683,12 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case PartyMenuRequest m:
                 if (click.Right)
                     return null;
-                if (row >= ItemsRow && row < ItemsRow + m.Items.Count)
-                    Give(row - ItemsRow);
+                if (row >= ItemsTop(m) && row < ItemsTop(m) + m.Items.Count)
+                    Give(row - ItemsTop(m));
                 // The prompt on the bottom line: the hidden J for the mouse (the original shows no entry for it).
                 else if (row == MenuRow && m.Notice is null && col < m.Prompt.Length)
                     Give(PartyMenuFlow.PasswordAnswer);
-                else if (row >= RosterRow && row - RosterRow < flow.Party.Members.Count && row < ItemsRow)
+                else if (row >= RosterRow && row - RosterRow < flow.Party.Members.Count && row < ItemsTop(m))
                 {
                     // A click on a member makes it current: step to it.
                     int target = row - RosterRow, cur = Math.Max(0, flow.Party.CurrentIndex);
@@ -707,9 +699,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case PickRequest p:
                 if (click.Right)
                     return GameAction.Cancel;
-                if (p.SotsbAmigaKeys && p.PartyList && row >= RosterRow && row - RosterRow < flow.Party.Members.Count && row < p.FirstRow)
-                    Give(new ListAnswer(PickRequest.MemberClicked, row - RosterRow)); // the party-list gadget h0:298c6
-                else if (row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23)
+                if (row >= p.FirstRow && row - p.FirstRow < p.Rows.Count && row < 23)
                     Give(new ListAnswer(PickRequest.RowChosen, row - p.FirstRow));
                 else if (row == MenuRow && WordAt(p.Actions, col, WordsStart(p.Prompt, p.Actions.Count == 1)) is { } w)
                     Give(new ListAnswer(w, _selected));
@@ -863,7 +853,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     Array.Copy(f.Pixels, _menuPage, _menuPage.Length);
                 break;
             case PickRequest p:
-                DrawPick(f, p, input, lit: pending == p || !p.PartyList);
+                DrawPick(f, p, input);
                 break;
             case SheetRequest s:
                 // The portrait menu draws only the portrait window over the sheet the keep question left, drawn before
@@ -1016,6 +1006,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             colours: colours);
     }
 
+    /// <summary>The hall list's first row: row 12, higher when more entries than rows 12..22 hold (SotSB Amiga's twelve).</summary>
+    private static int ItemsTop(PartyMenuRequest m) => Math.Min(ItemsRow, 23 - m.Items.Count);
+
     private void DrawMenu(IndexedFrame f, PartyMenuRequest m, ActionInput input, bool active)
     {
         Chrome.Box(f, 0, 0, 39, 23);
@@ -1025,21 +1018,17 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         for (int i = 0; i < m.Items.Count; i++)
         {
             string s = AmigaView.Case(m.Items[i].Name);   // the Amiga keeps the entries' case (FS-UAE s43)
-            Chrome.Text(f, font, 2, ItemsRow + i, s[..1], Chrome.White);
-            Chrome.Whole(f, font, 3, ItemsRow + i, s[1..], Chrome.Green);   // hunk 10 +0x7EE: the rest a whole string
+            Chrome.Text(f, font, 2, ItemsTop(m) + i, s[..1], Chrome.White);
+            Chrome.Whole(f, font, 3, ItemsTop(m) + i, s[1..], Chrome.Green);   // hunk 10 +0x7EE: the rest a whole string
         }
         // The original marks no entry; for the pad and the mouse the picked one gets a pointer.
         if (active && input.LastDevice != InputDevice.Keyboard && m.Items.Count > 0)
-            Chrome.Text(f, font, 1, ItemsRow + Math.Clamp(_selected, 0, m.Items.Count - 1), ">", Chrome.Yellow);
+            Chrome.Text(f, font, 1, ItemsTop(m) + Math.Clamp(_selected, 0, m.Items.Count - 1), ">", Chrome.Yellow);
     }
 
-    /// <param name="lit">False while another request stands over the list (SotSB's start menu: the list routine drew its
-    /// rows again without the highlight when it returned; DOSBox-X s156, Load's slot question).</param>
-    private void DrawPick(IndexedFrame f, PickRequest p, ActionInput input, bool lit = true)
+    private void DrawPick(IndexedFrame f, PickRequest p, ActionInput input)
     {
         Chrome.Box(f, 0, 0, 39, 23);
-        if (p.PartyList && flow.Party.Members.Count > 0)
-            Chrome.PartyList(f, font, flow.Party, 1); // SotSB's start menu: tpov_0151:07c4 above the list
         // Under the Amiga the rows keep the program's case (FS-UAE s43: the race, gender, class and alignment lists) and the lit row
         // is the list routine's bar (Chrome.Lit).
         if (p.Title is { } title)
@@ -1047,26 +1036,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         for (int i = 0; i < p.Rows.Count && p.FirstRow + i < 23; i++)
         {
             string row = Fit(AmigaView.Case(p.Rows[i]), 38 - p.Column);
-            if (i == _selected && lit)
+            if (i == _selected)
                 Chrome.Lit(f, font, p.Column, p.FirstRow + i, row, Chrome.White, listRow: true);
             else
                 Chrome.Text(f, font, p.Column, p.FirstRow + i, row, Chrome.Green);
         }
-    }
-
-    /// <summary>SotSB's character page <c>tpov_0100:0041</c> in its frame <c>root:1e40</c> (<see cref="SotsbSheet"/>);
-    /// no portrait window: the routine draws none (run whole under the s157 oracle, sotsb-town.md Y2; its frame has no
-    /// portrait box, sotsb-start-menu.md's frame table).</summary>
-    private void DrawSotsbSheet(IndexedFrame f, GoldBox.Data.Module.LineFrameDocument line, EclCharacter c, int? field, bool hideName)
-    {
-        SotsbFrame.CharacterPage(f, line);
-        bool detect = flow.Party.Members.Any(m => m.HasEffect(5));
-        var equipment = flow.SotsbEquipment?.Invoke(c) ?? [];
-        foreach (var (col, row, text, colour) in SotsbSheet.Build(resources, c, flow.GameMemory?.GameMode ?? 0, equipment,
-                     it => AmigaView.Case(ItemNames.ComposeSotsb(it, resources.ItemWord, detect).Trim()),
-                     flow.SotsbNameField ? SotsbSheet.NameField : field, flow.SotsbNameVisited))
-            if (!(hideName && row == 1 && col == 1))
-                Chrome.Text(f, font, col, row, Fit(text, 40 - col), colour);
     }
 
     /// <summary>
@@ -1089,38 +1063,18 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         new([.. r.AsSpan(1, Math.Min((int)r[0], 15)).ToArray().Select(b => (char)b)]);
 
     /// <summary>
-    /// The character page (View 0x21084) with the portrait window at columns 27–39, rows 0–12. Modify's field cursor
-    /// (<paramref name="field"/>) draws that value in colour 13: an ability (0x2193B, with Strength's exceptional part)
-    /// or the hit points (START 0x973).
+    /// The engine's character page (<see cref="ShellSheetPage"/>, backlog step 18b merge step 9) of <paramref name="c"/> by
+    /// the game's rule (<see cref="PartyMenuFlow.Sheet"/>), with the portrait window at columns 27–39, rows 0–12. Modify's
+    /// field cursor (<paramref name="field"/>: an ability, the hit points, SotSB's name) lit.
     /// </summary>
     private void DrawSheet(IndexedFrame f, EclCharacter c, int? field = null, bool hideName = false)
     {
-        if (flow.Sotsb is not null && Chrome.LineFrame is { } line)
-        {
-            DrawSotsbSheet(f, line, c, field, hideName);
-            return;
-        }
         Chrome.Box(f, 0, 0, 39, 23);
-        byte[]? weapon = null, armour = null;
-        if (c.Items.Count > 0 && Items is { } table)
-        {
-            var eq = FightRules.Equipment(c, table);
-            weapon = eq[FightRules.SlotWeapon];
-            armour = eq[FightRules.SlotBodyArmour];
-        }
-        // Under the Amiga art the Amiga's page (AmigaView): the name on row 2, the hit points in their Amiga colours.
-        var amiga = new List<(int Col, int Row, string Text, int AmigaColour)>();
-        int nameRow = AmigaView.On ? AmigaView.NameRow : 1;
-        foreach (var (col, row, text, colour) in AmigaView.Sheet(CombatSheet.Build(resources, c, weapon, armour,
-                     it => AmigaView.Case(ItemNames.Compose(it, resources.ItemWord, cotab: resources.CotabItemNames, sotsb: resources.SotsbItemNames).Trim()),
-                     WeaponSetQol.Spare(c, weapon, Items)), c, amiga))
-            if ((c.Name.Length > 0 && !hideName) || row != nameRow)
-                Chrome.Text(f, font, col, row, Fit(text, 40 - col),
-                    field is { } h && (h < 6 ? row == 7 + h && col is >= 5 and <= 7 : row == 18 && col == 4)
-                        ? PromptColour : colour);
-        foreach (var (col, row, text, colour) in amiga)
-            if (field is 6 || !font.DrawAmiga(f, col * 8, row * 8, text, colour))
-                Chrome.Text(f, font, col, row, text, field is 6 ? PromptColour : colour == 8 ? Chrome.Yellow : Chrome.Green);
+        if (flow.Sotsb is not null && flow.SotsbNameField)
+            field = ShellSheetPage.NameField;
+        foreach (var cell in ShellSheetPage.Cells(flow.Sheet(c, Items), field))
+            if (!((hideName || c.Name.Length == 0) && cell.Row == 1 && cell.Col == 1))
+                Chrome.Text(f, font, cell.Col, cell.Row, Fit(cell.Text, 40 - cell.Col), cell.Colour);
         // The portrait window only with portraits on and the disk byte 3 (0x21530; DOSBox-X s25); the Amiga has no disk
         // test (AmigaView).
         if (!flow.PortraitShown)

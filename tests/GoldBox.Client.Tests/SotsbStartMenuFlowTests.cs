@@ -2,6 +2,7 @@ using GoldBox.Client.Play;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 
@@ -138,7 +139,7 @@ public class SotsbStartMenuFlowTests
             object? Ask(PlayerRequest q)
             {
                 asked.Add(q);
-                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+                return HallAnswers.Answer(q, answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name));
             }
             string first = PorGame.LoadSotsbSave(content, art, Path.Combine(Dir()!, "SAVGAMA.DAT"), who, 1).Memory.Party!.Members[0].Name;
             string roster = Path.Combine(temp.FullName, "characters");
@@ -159,9 +160,9 @@ public class SotsbStartMenuFlowTests
                 Quit = () => { },
                 Resources = player.Resources,
             };
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Load (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(HallEntry.Load);
             answers.Enqueue(0); // slot A
-            answers.Enqueue(new ListAnswer(0, 5)); // S on Remove (C D M V A R S B E)
+            answers.Enqueue(HallEntry.Remove);
             answers.Enqueue(0); // Pick Character: Select
             answers.Enqueue(1); // overwrite? N
             answers.Enqueue("Newbie"); // new file name (the input makes it upper case)
@@ -353,7 +354,7 @@ public class SotsbStartMenuFlowTests
             object? Ask(PlayerRequest q)
             {
                 asked.Add(q);
-                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+                return HallAnswers.Answer(q, answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name));
             }
             string roster = Path.Combine(temp.FullName, "characters");
             var flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
@@ -371,22 +372,21 @@ public class SotsbStartMenuFlowTests
                 Quit = () => quit = true,
                 Resources = player.Resources,
             };
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Load (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(HallEntry.Load);
             answers.Enqueue(0); // slot A
-            answers.Enqueue(new ListAnswer(0, 5)); // S on Remove (C D M V A R S B E)
+            answers.Enqueue(HallEntry.Remove);
             answers.Enqueue(0); // Pick Character: Select
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 4)); // Add
+            answers.Enqueue(HallEntry.Add);
             answers.Enqueue(0); // Secret
             answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the one roster row; six members end the loop
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 8)); // Exit
+            answers.Enqueue(HallEntry.Exit);
             answers.Enqueue(0); // Quit to DOS: yes
             answers.Enqueue(0); // Game NOT saved: quit anyway
             flow.Run();
             Assert.True(quit);
-            var menus = asked.OfType<PickRequest>().Where(p => p.TopRow == SotsbStartMenu.FirstRow).ToList();
-            Assert.Equal(5, menus[0].Rows.Count);
-            Assert.Equal(9, menus[1].Rows.Count);
-            Assert.Equal(2, menus[1].Selected); // the list row is kept between passes (DOSBox-X s156)
+            var menus = asked.OfType<PartyMenuRequest>().ToList();
+            Assert.Equal(HallAnswers.Empty, menus[0].Items.Select(i => i.Name)); // DOS's Initialize is no hall entry
+            Assert.Equal(9, menus[1].Items.Count);
             Assert.Single(Directory.GetFiles(roster, "*.WHO"));
             Assert.Equal(6, flow.Party.Members.Count);
             Assert.Equal(6, flow.Party.Members.Select(m => m[0x155]).Distinct().Count());
@@ -423,7 +423,7 @@ public class SotsbStartMenuFlowTests
                 // the icon editor: its Exit word, then yes
                 if (q is IconRequest ic)
                     return ic.Hotkeys is { } keys ? keys.IndexOf('E') : 0;
-                return answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name);
+                return HallAnswers.Answer(q, answers.Count > 0 ? answers.Dequeue() : throw new InvalidOperationException("no answer for " + q.GetType().Name));
             }
             string roster = Path.Combine(temp.FullName, "characters");
             var ds = GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(content)!;
@@ -445,7 +445,7 @@ public class SotsbStartMenuFlowTests
                 Quit = () => quit = true,
                 Resources = player.Resources,
             };
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // Create (Create, Add, Load, Initialize, Exit)
+            answers.Enqueue(HallEntry.Create);
             answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 5)); // human
             answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // male
             answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // the human's third class (fighter)
@@ -454,15 +454,15 @@ public class SotsbStartMenuFlowTests
             answers.Enqueue(1); // reroll: no
             answers.Enqueue("Tester");
             answers.Enqueue(0); // save Tester: yes
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 1)); // Add
+            answers.Enqueue(HallEntry.Add);
             answers.Enqueue(0); // Secret
             answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0)); // the new roster row
             answers.Enqueue(new ListAnswer(1, 0)); // Add's list: Exit
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 2)); // Modify (C D M V A R S B E)
+            answers.Enqueue(HallEntry.Modify);
             answers.Enqueue(0); // Pick Character: Select
             answers.Enqueue(ModifyKey.Right); // Add on Strength
             answers.Enqueue(ModifyKey.Keep);
-            answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 8)); // Exit
+            answers.Enqueue(HallEntry.Exit);
             answers.Enqueue(0); // Quit to DOS: yes
             answers.Enqueue(0); // Game NOT saved: quit anyway
             try
@@ -504,14 +504,13 @@ public class SotsbStartMenuFlowTests
         }
     }
 
-    /// <summary>An answer to the start menu by entry: the row is found among the Amiga's enabled entries; with
-    /// <paramref name="MakeNpc"/> the current member is made an NPC first (record 0xFF bit 7, the Amiga's +0x9a).</summary>
+    /// <summary>An answer to the hall's list by entry (<see cref="HallAnswers"/>); with <paramref name="MakeNpc"/> the
+    /// current member is made an NPC first (record 0xFF bit 7, the Amiga's +0x9a).</summary>
     private sealed record Entry(SotsbMenuEntry E, bool MakeNpc = false, string? Rename = null);
 
     /// <summary>
     /// A SotSB flow under the Amiga keys on the real game (slot A is the game folder's SAVGAM A), its questions answered
-    /// from <paramref name="answers"/>; an <see cref="Entry"/> answer picks the entry's row among
-    /// <see cref="SotsbStartMenu.AmigaEnabled"/>'s (free training told apart by the row count).
+    /// from <paramref name="answers"/>; an <see cref="Entry"/> answer picks the entry's row on the hall's list.
     /// </summary>
     private static PartyMenuFlow AmigaFlow(ScriptRunner runner, string saves, Queue<object?> answers, List<PlayerRequest> asked,
         List<(int Current, IReadOnlyList<string> Rows, string? Prompt, bool Amiga)> menus, Action quit, List<PorGame?>? gameAtMenu = null,
@@ -527,9 +526,9 @@ public class SotsbStartMenuFlowTests
         object? Ask(PlayerRequest q)
         {
             asked.Add(q);
-            if (q is PickRequest { TopRow: SotsbStartMenu.FirstRow } p)
+            if (q is PartyMenuRequest p)
             {
-                menus.Add((flow!.Party.CurrentIndex, p.Rows, p.Prompt, p.SotsbAmigaKeys));
+                menus.Add((flow!.Party.CurrentIndex, [.. p.Items.Select(i => i.Name)], p.Notice ?? p.Prompt, true));
                 gameAtMenu?.Add((PorGame?)typeof(PartyMenuFlow).GetField("_sotsbGame",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(flow));
             }
@@ -538,20 +537,14 @@ public class SotsbStartMenuFlowTests
             if (answers.Count == 0)
                 throw new InvalidOperationException("no answer for " + q.GetType().Name);
             var next = answers.Dequeue();
-            if (next is Entry e && q is PickRequest pick)
+            if (next is Entry e && q is PartyMenuRequest)
             {
                 var party = flow!.Party;
-                int pcs = party.Members.Count(c => !SotsbStartMenu.RemoveDrops(c)); // as the menu counted them
                 if (e.MakeNpc)
                     party.Current!.Record[0xFF] |= 0x80;
                 if (e.Rename is { } rename)
                     party.Current!.Name = rename;
-                var on = new[] { false, true }.Select(t => SotsbStartMenu.AmigaEnabled(party.Current is not null, t, pcs))
-                    .First(en => en.Count(b => b) == pick.Rows.Count);
-                int row = Enumerable.Range(0, SotsbStartMenu.Count).Where(i => on[i]).ToList().IndexOf((int)e.E);
-                if (row < 0)
-                    throw new InvalidOperationException($"{e.E} is off");
-                return new ListAnswer(PickRequest.RowChosen, row);
+                return HallAnswers.Answer(q, e.E);
             }
             return next;
         }
@@ -597,17 +590,15 @@ public class SotsbStartMenuFlowTests
             bool quit = false;
             using var runner = new ScriptRunner();
             var flow = AmigaFlow(runner, temp.FullName, answers, asked, menus, () => quit = true);
-            answers.Enqueue(new ListAnswer(PickRequest.FreeTrainingKey, 0));   // J with nobody: nothing (h0:17ac0)
-            answers.Enqueue(new ListAnswer(ChoiceRequest.NextMember, 0));      // keypad 1 with nobody: nothing
+            answers.Enqueue(PartyMenuFlow.PasswordAnswer);   // J with nobody: nothing (h0:17ac0)
+            answers.Enqueue(ChoiceRequest.NextMember);      // keypad 1 with nobody: nothing
             answers.Enqueue(new Entry(SotsbMenuEntry.Load));                   // nobody: no question
             answers.Enqueue(0); // slot A
-            answers.Enqueue(new ListAnswer(ChoiceRequest.NextMember, 0));      // keypad 1
-            answers.Enqueue(new ListAnswer(ChoiceRequest.PreviousMember, 0));  // keypad 7
-            answers.Enqueue(new ListAnswer(ChoiceRequest.PreviousMember, 0));  // keypad 7: the last before the head
-            answers.Enqueue(new ListAnswer(ChoiceRequest.NextMember, 0));      // keypad 1: the head after the last
-            answers.Enqueue(new ListAnswer(PickRequest.MemberClicked, 3));     // a click on the fourth member
-            answers.Enqueue(new ListAnswer(PickRequest.MemberClicked, 0));     // and on the first (0x85 steps, wrapping)
-            answers.Enqueue(new ListAnswer(PickRequest.FreeTrainingKey, 0));   // J
+            answers.Enqueue(ChoiceRequest.NextMember);      // keypad 1
+            answers.Enqueue(ChoiceRequest.PreviousMember);  // keypad 7
+            answers.Enqueue(ChoiceRequest.PreviousMember);  // keypad 7: the last before the head
+            answers.Enqueue(ChoiceRequest.NextMember);      // keypad 1: the head after the last
+            answers.Enqueue(PartyMenuFlow.PasswordAnswer);   // J
             answers.Enqueue(new Entry(SotsbMenuEntry.Modify));
             answers.Enqueue(new Entry(SotsbMenuEntry.Remove));
             answers.Enqueue(new Entry(SotsbMenuEntry.Exit));
@@ -624,16 +615,16 @@ public class SotsbStartMenuFlowTests
             Assert.True(quit);
             Assert.All(menus, m => Assert.True(m.Amiga));
             int n = 6;
-            Assert.Equal([-1, -1, -1, 0, 1, 0, n - 1, 0, 3, 0, 0, 1, 0], menus.Select(m => m.Current)); // after Remove: the removal's head
+            Assert.Equal([-1, -1, -1, 0, 1, 0, n - 1, 0, 0, 1, 0], menus.Select(m => m.Current)); // after Remove: the removal's head
             // nobody: Create, Add, Load, Exit (no Initialize, h0:17f80); J with nobody changed nothing
             Assert.Equal(4, menus[2].Rows.Count);
             Assert.Equal(menus[0].Rows, menus[2].Rows);
             int add = flow.Party.Members.Count(c => !SotsbStartMenu.RemoveDrops(c)) + 1 <= SotsbStartMenu.AmigaAddLimit ? 1 : 0;
-            Assert.Equal(9 + add, menus[9].Rows.Count);                       // free training off: no Train, no H; Load on
-            Assert.Equal(11 + add, menus[10].Rows.Count);                     // on: Train and H offered
+            Assert.Equal(9 + add, menus[7].Rows.Count);                       // free training off: no Train, no H; Load on
+            Assert.Equal(11 + add, menus[8].Rows.Count);                      // on: Train and H offered
             Assert.Equal(0, add);                                             // six player characters: Add off
             Assert.Equal(12, menus[^1].Rows.Count);                           // five left: Add on again
-            Assert.Equal("TRAINING ON", menus[10].Prompt!.ToUpperInvariant());
+            Assert.Equal("TRAINING ON", menus[8].Prompt!.ToUpperInvariant());
             // Modify opened on the current member (the head) with no gate; its Exit, then the step
             var modify = Assert.Single(asked.OfType<ModifyRequest>());
             Assert.Same(flow.Party.Members[0], modify.Character);
@@ -649,8 +640,7 @@ public class SotsbStartMenuFlowTests
     /// <summary>
     /// The Amiga's Load with a party (<c>h0:18172</c>, s163): with the game not saved "load anyway?"; N leaves all as it
     /// was; Y removes every member before the slot list (<c>h0:1bd0a</c>, no roster write), so giving the list up leaves
-    /// nobody. A load sets the saved flag (<c>h0:27bde</c>): the next Load asks nothing. A click on the current member
-    /// opens View (<c>h0:2991c</c>, answer 5); Remove of an NPC asks Drop's two questions once, with no WHO? gate
+    /// nobody. A load sets the saved flag (<c>h0:27bde</c>): the next Load asks nothing. Remove of an NPC asks Drop's two questions once, with no WHO? gate
     /// (<c>h0:18150</c>).
     /// </summary>
     [SotsbDataFact]
@@ -673,19 +663,17 @@ public class SotsbStartMenuFlowTests
             answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 1 loaded: saved, no question
             answers.Enqueue(0);                                // slot A again
             answers.Enqueue(new Entry(SotsbMenuEntry.Modify)); // 2 clears the saved flag (h0:18002), steps to the second
-            answers.Enqueue(new ListAnswer(PickRequest.MemberClicked, 1)); // 3 the current member: View
-            answers.Enqueue(null);                             // leave the page
-            answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 4 not saved: the question
+            answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 3 not saved: the question
             answers.Enqueue(1);                                // N: nothing
-            answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 5
+            answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 4
             answers.Enqueue(0);                                // Y: every member removed
             answers.Enqueue(null);                             // the slot list given up
-            answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 6 nobody: no question
+            answers.Enqueue(new Entry(SotsbMenuEntry.Load));   // 5 nobody: no question
             answers.Enqueue(0);                                // slot A
-            answers.Enqueue(new Entry(SotsbMenuEntry.Remove, MakeNpc: true)); // 7 the head as an NPC: Drop's questions
+            answers.Enqueue(new Entry(SotsbMenuEntry.Remove, MakeNpc: true)); // 6 the head as an NPC: Drop's questions
             answers.Enqueue(0);                                // drop: yes
             answers.Enqueue(0);                                // sure: yes
-            answers.Enqueue(new Entry(SotsbMenuEntry.Exit));   // 8
+            answers.Enqueue(new Entry(SotsbMenuEntry.Exit));   // 7
             answers.Enqueue(0);                                // Quit to DOS: yes
             answers.Enqueue(0);                                // Game NOT saved: quit anyway
             try
@@ -698,18 +686,17 @@ public class SotsbStartMenuFlowTests
             }
             Assert.True(quit);
             Assert.Empty(answers);
-            Assert.Equal([-1, 0, 0, 1, 1, 1, -1, 0, 0], menus.Select(m => m.Current));
-            Assert.NotNull(games[5]);
-            Assert.Null(games[6]);                             // the load given up: the game reset (h0:1dafc)
-            Assert.NotNull(games[7]);
-            // the questions in order: 2 slot lists, the page, Load's question (N), Load's question (Y), a slot list given
-            // up, a slot list, Drop's two, Exit's two
-            var questions = asked.Where(q => q is not PickRequest { TopRow: SotsbStartMenu.FirstRow } and not ModifyRequest).ToList();
-            Assert.Equal(11, questions.Count);
-            Assert.IsType<SheetRequest>(questions[2]);
-            var loadAnyway = Assert.IsType<ChoiceRequest>(questions[3]);
+            Assert.Equal([-1, 0, 0, 1, 1, -1, 0, 0], menus.Select(m => m.Current));
+            Assert.NotNull(games[4]);
+            Assert.Null(games[5]);                             // the load given up: the game reset (h0:1dafc)
+            Assert.NotNull(games[6]);
+            // the questions in order: 2 slot lists, Load's question (N), Load's question (Y), a slot list given up, a slot
+            // list, Drop's two, Exit's two
+            var questions = asked.Where(q => q is not PartyMenuRequest and not ModifyRequest).ToList();
+            Assert.Equal(10, questions.Count);
+            var loadAnyway = Assert.IsType<ChoiceRequest>(questions[2]);
             Assert.Equal("LOAD UNSAVED? ", loadAnyway.MenuPrompt!.ToUpperInvariant());
-            Assert.Equal(loadAnyway.MenuPrompt, Assert.IsType<ChoiceRequest>(questions[4]).MenuPrompt);
+            Assert.Equal(loadAnyway.MenuPrompt, Assert.IsType<ChoiceRequest>(questions[3]).MenuPrompt);
             Assert.DoesNotContain(asked.OfType<ChoiceRequest>(), c => c.MenuPrompt is "WHO? ");
             Assert.False(Directory.Exists(Path.Combine(temp.FullName, "characters"))); // Load's removal writes no roster
             Assert.Equal(5, flow.Party.Members.Count);                                   // the NPC dropped
