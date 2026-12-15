@@ -92,7 +92,7 @@ public class FightManualUseCaptureTests(ITestOutputHelper output)
     [CaptureFact]
     public void Done_quit_to_Darkstar()
     {
-        var s = FightCapture.Load(S("p04_rhiannon_menu"), new ScriptedChooser(FightCommand.Done));
+        var s = FightCapture.Load(S("p04_rhiannon_menu"), new ScriptedChooser(FightCommand.End));
         s.RunMenu();
         ContinueTo(s, "p04_rhiannon_menu", "p05_darkstar_menu", Darkstar);
     }
@@ -118,13 +118,13 @@ public class FightManualUseCaptureTests(ITestOutputHelper output)
 
     /// <summary>
     /// The whole capture as one replay from p01, as <c>fight_moves</c> is replayed: the wand, Manual with the flail,
-    /// Done / Quit, Manual with the darts, Done / Quit, one fight state carried through (remembered targets, aim and
+    /// End (the Done menu's Quit), Manual with the darts, End, one fight state carried through (remembered targets, aim and
     /// item state included); every next menu (p03–p07) matches.
     /// </summary>
     [CaptureFact]
     public void The_capture_replays_from_p01()
     {
-        var chooser = new ScriptedChooser(FightCommand.Use, FightCommand.Aim, FightCommand.Done, FightCommand.Aim, FightCommand.Done);
+        var chooser = new ScriptedChooser(FightCommand.Use, FightCommand.Aim, FightCommand.End, FightCommand.Aim, FightCommand.End);
         var s = FightCapture.Load(S("p01_phineas_menu"), chooser);
         chooser.UseItem = s.List[Phineas].Items[0];
         chooser.AimAt = s.List[Mu2];
@@ -158,7 +158,7 @@ public class FightManualUseCaptureTests(ITestOutputHelper output)
     [CaptureFact]
     public void Done_quit_to_Sean()
     {
-        var s = FightCapture.Load(S("p06_bakshi_menu"), new ScriptedChooser(FightCommand.Done));
+        var s = FightCapture.Load(S("p06_bakshi_menu"), new ScriptedChooser(FightCommand.End));
         s.RunMenu();
         ContinueTo(s, "p06_bakshi_menu", "p07_sean_menu", Sean);
     }

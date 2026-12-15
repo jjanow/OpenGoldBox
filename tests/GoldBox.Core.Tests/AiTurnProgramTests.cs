@@ -357,8 +357,7 @@ public class AiTurnProgramTests
     private sealed class MoveScript(Queue<JsonElement> keys, Queue<JsonElement> answers, List<string> log) : IFightMenuChooser
     {
         private static readonly string Scans = "HIMQPOKG";
-        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.Done;
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
+        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.End;
         public AimKey ChooseAim(FightMenu menu, AimView view) => default;
         public int? ChooseSpell(FightMenu menu, IReadOnlyList<int> castable) => null;
 

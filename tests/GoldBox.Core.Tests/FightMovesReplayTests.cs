@@ -40,7 +40,7 @@ public class FightMovesReplayTests(ITestOutputHelper output)
     public static readonly (string Name, int Draws)[] Windowed =
         [("s03_sleep_cast_1", 110), ("t01_turn_pressed", 180)];
 
-    private enum Ask { Menu, Done, Move, Aim, Spell }
+    private enum Ask { Menu, Move, Aim, Spell }
 
     /// <summary>One key: who is asked (list index), which prompt, the answer, and the state captured at that prompt.</summary>
     private sealed record Key(int Who, Ask Ask, object Answer, string? State = null);
@@ -60,15 +60,14 @@ public class FightMovesReplayTests(ITestOutputHelper output)
         new(Darkstar, Ask.Move, new MoveInput(S)),
         new(Darkstar, Ask.Move, new MoveInput(S)),
         new(Darkstar, Ask.Move, MoveInput.Return, "m06_move2_return"),
-        new(Darkstar, Ask.Menu, FightCommand.Done),
-        new(Darkstar, Ask.Done, DoneCommand.Delay, "m07_done_menu"),
+        // the program's Done then Delay: Delay on the shell's line (m07 is the Done menu, nothing changed since)
+        new(Darkstar, Ask.Menu, FightCommand.Delay, "m07_done_menu"),
         new(Thrender, Ask.Menu, FightCommand.Aim, "m08_after_delay"),
         new(Thrender, Ask.Aim, AimKey.Next, "m09_thrender_aim"),
         new(Thrender, Ask.Aim, AimKey.Target, "m10_thrender_next"),
-        new(Bakshi, Ask.Menu, FightCommand.Done, "m11_after_melee_bakshi_menu"),
-        new(Bakshi, Ask.Done, DoneCommand.Quit, "m12_bakshi_done_menu"),
-        new(Phineas, Ask.Menu, FightCommand.Done, "m13_after_quit"),
-        new(Phineas, Ask.Done, DoneCommand.Quit),
+        // Done then Quit: End on the shell's line (m12, the Done menu, is m11 with nothing changed)
+        new(Bakshi, Ask.Menu, FightCommand.End, "m11_after_melee_bakshi_menu"),
+        new(Phineas, Ask.Menu, FightCommand.End, "m13_after_quit"),
         new(Rhiannon, Ask.Menu, FightCommand.Cast, "m14_after_phineas_quit"),
         new(Rhiannon, Ask.Spell, Sleep, "s01_sleep_chosen"),
         new(Rhiannon, Ask.Aim, AimKey.Next, "s02_sleep_target"),
@@ -108,8 +107,6 @@ public class FightMovesReplayTests(ITestOutputHelper output)
 
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) =>
             (FightCommand)Answer(menu, Ask.Menu, string.Join(" ", entries));
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) =>
-            (DoneCommand)Answer(menu, Ask.Done, string.Join(" ", entries));
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) =>
             (MoveInput)Answer(menu, Ask.Move, $"{movementLeft} left");
         public AimKey ChooseAim(FightMenu menu, AimView view) =>

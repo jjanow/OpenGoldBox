@@ -8,7 +8,7 @@ screens only, every key and click as the program reads it.
 
 | Option | Values | Default | Setting (`client.json`) |
 |---|---|---|---|
-| COMBAT INFO | OFF / ON | OFF | `CombatInfo` |
+| COMBAT INFO | standard (no option since backlog step 18b merge step 10: the 1992 aim shows any combatant's details) | on | none |
 | PARTY HUD | OFF / ON | OFF | `PartyHud` |
 
 The DISPLAY group's SHRINK TO FIT (`ShrinkToFit`, "Placement" below) decides what happens when the panels don't fit.

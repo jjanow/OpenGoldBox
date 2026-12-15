@@ -334,7 +334,7 @@ public sealed class StopAtMenu(MenuController inner) : IFightController
 }
 
 /// <summary>A scripted player: main-menu commands in order, a spell id for Cast, the aim on one creature, the
-/// attack-ally question answered yes, Quit in the Done menu; Quick when the script is used up.</summary>
+/// attack-ally question answered yes; Quick when the script is used up (End ends the actions, the Done menu's Quit).</summary>
 public sealed class ScriptedChooser(params FightCommand[] commands) : IFightMenuChooser, IItemScreenChooser
 {
     /// <summary>The item the Use screen uses (once; then Exit).</summary>
@@ -358,7 +358,6 @@ public sealed class ScriptedChooser(params FightCommand[] commands) : IFightMenu
     public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) =>
         _commands.Count > 0 ? _commands.Dequeue() : FightCommand.Quick;
 
-    public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Quit;
     public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
 
     /// <summary>Cursor keys for Manual; when set, the next aim menu answers Manual (0x155F5) and the cursor follows

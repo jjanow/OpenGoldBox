@@ -67,7 +67,7 @@ public class FightMirrorImageCaptureTests(ITestOutputHelper output)
     [MirrorFact]
     public void Phineas_quits_and_the_monsters_charm_Sean_who_hits_Darkstar()
     {
-        var s = FightCapture.Load(S("c02_phineas_menu"), new ScriptedChooser(FightCommand.Done));
+        var s = FightCapture.Load(S("c02_phineas_menu"), new ScriptedChooser(FightCommand.End));
         s.RunMenu();
         var next = s.ContinueToNextMenu();
         Assert.Equal(FightCapture.Draws(S("c02_phineas_menu"), S("c05_thrender_menu")), s.Rng.Draws);

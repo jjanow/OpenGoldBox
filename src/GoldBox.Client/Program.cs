@@ -1113,7 +1113,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null, sotsbMenu?.Training)) : null,
     PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab, Sotsb: false } ck ? ck.Recalculate
         : gameKind == ClientGameKind.Sotsb ? player?.Game()?.Vm.SotsbStatRecalc ?? (_ => { }) : null), // SotSB: tpov_0151:2141, never PoR's weight word
-    Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.CombatInfo, () => settings.PartyHud)
+    Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.PartyHud)
     {
         Fight = player.FightView,
         Party = () => g.Memory.Party,

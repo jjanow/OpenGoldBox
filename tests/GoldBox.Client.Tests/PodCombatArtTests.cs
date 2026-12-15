@@ -13,7 +13,7 @@ namespace GoldBox.Client.Tests;
 /// <summary>
 /// PoD's fight start on the Client against DOSBox-X (docs/re/pod-combat.md "Hosting"): the <c>dragons</c> test save
 /// (trace fight_gate_dragons) runs its script to COMBAT; LOADMON's loader PoD <c>tpov_0055:0367</c> builds the monsters,
-/// the fight hook PoD <c>tpov_005f:010e</c> places them, and <see cref="PodCombatDrawer"/> draws the map window
+/// the fight hook PoD <c>tpov_005f:010e</c> places them, and <see cref="CombatArt.DrawPodMap"/> draws the map window
 /// (PoD <c>tpov_013e:04b3</c>'s icons, DUNGCOM 1). DOSBox-X's frame <c>dragons_fight</c> (Dominic's turn, a seed of its
 /// own) is compared cell by cell at its view origin: every cell without a party member equals the original (the
 /// ground, the allies', monsters' and members' icons (the members' built and recoloured by PoD <c>tpov_006e:07ff</c>,
@@ -21,7 +21,7 @@ namespace GoldBox.Client.Tests;
 /// placement bug changes.
 /// </summary>
 [Collection("PodHostScreens")] // the static fight hooks (PodHostScreens.RunFight / StatRecalc / Chooser)
-public class PodCombatDrawerTests
+public class PodCombatArtTests
 {
     private sealed class NoPlayer : IPodPlayer
     {
@@ -58,7 +58,7 @@ public class PodCombatDrawerTests
             ran = true;
             var map = Assert.IsType<CombatMap>(fight.Geometry);
             var dac = VgaPalette.WithEga();
-            var drawer = new PodCombatDrawer(g, module.ArtData, c => dac.Load(c.First, c.Rgb6));
+            var drawer = CombatArt.Pod(g, module.ArtData, c => dac.Load(c.First, c.Rgb6));
             var dominic = g.Memory.Party!.Members.Single(m => m.Name.StartsWith("DOMINIC", StringComparison.Ordinal));
             var (best, bestOrigin, bestBad) = (-1, (0, 0), new List<(int, int)>());
             // the view origin is the current creature's (DOSBox-X: Dominic's turn): the best fitting origin near his square
@@ -69,7 +69,7 @@ public class PodCombatDrawerTests
                     var f = new IndexedFrame(320, 200);
                     var view = new CombatView { Fight = fight, ViewX = ox, ViewY = oy, Dungeon = FightPlacement.PodDungeonArena(g.Memory),
                         Cursor = (dx0, dy0), CursorSize = map.SlotSize(map.Slot(dominic)) }; // his turn: the cursor box on his square
-                    drawer.Draw(f, view);
+                    drawer.DrawPodMap(f, view);
                     int equal = 0;
                     var bad = new List<(int, int)>();
                     for (int r = 0; r < 7; r++)
@@ -99,13 +99,13 @@ public class PodCombatDrawerTests
             // margin 2, cursor 1) leaves it there (his x 26 within 2 of the centre 28), so DOSBox-X's (24, 10) came from
             // the turns before his (its own seed)
             Assert.Equal((25, 10), ((int)map.Arena.ViewX, (int)map.Arena.ViewY));
-            map.PodScreen.Drawing = false;
-            map.PodScreen.Panel(1, 2, dominic);
+            map.PodSquares.Drawing = false;
+            map.PodSquares.Panel(1, 2, dominic);
             Assert.Equal((25, 10), ((int)map.Arena.ViewX, (int)map.Arena.ViewY));
             var follow = new CombatView { Fight = fight, ViewX = 0, ViewY = 0 };
             follow.Rebuild(dx0, dy0, 3);
             Assert.Equal((25, 10), (follow.ViewX, follow.ViewY));
-            map.PodScreen.Drawing = true;
+            map.PodSquares.Drawing = true;
             var allowed = new HashSet<(int, int)> { (26, 12) };
             Assert.True(bestBad.All(allowed.Contains), $"differ at {string.Join(" ", bestBad)} (origin {bestOrigin})");
             Assert.True(best >= 48, $"{best} of 49 cells equal at {bestOrigin}");

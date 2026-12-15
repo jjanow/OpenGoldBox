@@ -57,7 +57,7 @@ public class PodClientWiringTests
             return diff;
         }
         Assert.Equal(0, Diff());
-        // s184: a fight's stills load their colours into the DAC (PodCombatDrawer: the ground, COMSPR, a CPIC keeping
+        // s184: a fight's stills load their colours into the DAC (CombatArt.Pod: the ground, COMSPR, a CPIC keeping
         // 144..255); COMBAT's DS:D91E makes the next redraw put 32..179 back from DS:D21E (s183: the view came back
         // garbled)
         var module = (GameModule)pod.Content;

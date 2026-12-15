@@ -227,8 +227,7 @@ public class MovingIconCallerTests
     {
         private readonly Queue<AimKey> _keys = new(keys);
         public List<EclCharacter> Shown { get; } = [];
-        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.Done;
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
+        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.End;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
         public AimKey ChooseAim(FightMenu menu, AimView view)
         {

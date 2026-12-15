@@ -118,7 +118,6 @@ public class CotabAimProgramTests
         }
 
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => throw new InvalidOperationException();
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => throw new InvalidOperationException();
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => throw new InvalidOperationException();
         public bool ConfirmFlee(FightMenu menu) => throw new InvalidOperationException();
         public int? ChooseSpell(FightMenu menu, IReadOnlyList<int> castable) => throw new InvalidOperationException();

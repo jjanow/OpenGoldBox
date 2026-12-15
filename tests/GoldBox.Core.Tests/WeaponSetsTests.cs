@@ -380,8 +380,7 @@ public class WeaponSetsTests
 
     private sealed class NullChooser : IFightMenuChooser
     {
-        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.Done;
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
+        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.End;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => default;
         public AimKey ChooseAim(FightMenu menu, AimView view) => AimKey.Exit;
         public bool ConfirmFlee(FightMenu menu) => false;

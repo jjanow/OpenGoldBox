@@ -38,7 +38,7 @@ Why these:
 - Ctrl+D and Ctrl+W are GBC's own keys. No other action uses them.
 - The pad's Guide button is also the PARTY HUD's page outside a fight (`docs/info-panels.md`); with DEBUG TOOLS on, the
   monitor takes it (the party page is then on the strip beside the frame, or by keyboard / mouse). Y is the Area
-  command, which no fight screen reads, but COMBAT INFO's page in a fight: with that option on, the pad's Y stays the
+  command, which no fight screen reads, but COMBAT INFO's page in a fight (standard since step 18b merge step 10): the pad's Y stays the
   page's and the pad drops the enemies through the monitor's 1 HP command.
 - The automap screen reads none of T, E, F, Y, R3 or the right stick for anything else.
 - The monitor key and Ctrl+W are taken before the screen below sees the frame (`GoldBoxGame.Hotkeys`), so the game

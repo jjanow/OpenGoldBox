@@ -311,7 +311,7 @@ public class SotsbAiProgramTests
             var k = Build(c);
             k.Memory.Write(FightMenu.CotabNoMagicCell, (ushort)c.GetProperty("noMagic").GetInt32());
             var menu = new FightMenu(k.Fight, k.All[0], new ScriptedChooser());
-            var words = string.Join(" ", menu.Entries().Select(e => e.ToString()));
+            var words = string.Join(" ", ProgramFightLine.Main(menu.Entries()));
             string line = Log(c)[0][1].GetString()!;
             bool debug = c.GetProperty("debug").GetInt32() != 0;
             Check(fails, n, "words", words + (debug ? "*" : ""), line);
@@ -320,20 +320,6 @@ public class SotsbAiProgramTests
         }
         Assert.True(cast > 20, $"cast {cast}");
         Done(fails, n, 200);
-    }
-
-    [Fact]
-    public void Menu_keys_have_no_steps_and_alt_a_makes_all_quick()
-    {
-        IReadOnlyList<FightCommand> entries = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Quick, FightCommand.Done];
-        Assert.Null(FightMenu.SotsbMenuKey(0x48, true, entries)); // Up: Curse steps north, SotSB reads again
-        Assert.Equal(FightCommand.AllQuick, FightMenu.SotsbMenuKey(0x1E, true, entries));
-        Assert.Equal(FightCommand.AllQuick, FightMenu.SotsbMenuKey(0x10, true, entries));
-        Assert.Equal(FightCommand.ToggleQuickMagic, FightMenu.SotsbMenuKey(0x32, true, entries));
-        Assert.Equal(FightCommand.GodsIntervene, FightMenu.SotsbMenuKey(0x2D, true, entries));
-        Assert.Equal(FightCommand.Move, FightMenu.SotsbMenuKey((byte)'M', false, entries));
-        Assert.Null(FightMenu.SotsbMenuKey((byte)'T', false, entries)); // no Turn
-        Assert.Equal(FightCommand.PartyToManual, FightMenu.SotsbMenuKey(0x20, false, entries));
     }
 
     [Fact]

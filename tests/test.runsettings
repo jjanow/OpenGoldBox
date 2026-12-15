@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read through tests/Directory.Build.props. DOTNET_GCHeapHardLimit = 4 GiB per test host (the test projects' own
+     peak is a few hundred MB): a runaway test throws OutOfMemoryException within a minute and the run goes on. -->
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <DOTNET_GCHeapHardLimit>0x100000000</DOTNET_GCHeapHardLimit>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

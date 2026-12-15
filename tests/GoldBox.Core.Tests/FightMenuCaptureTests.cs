@@ -71,17 +71,6 @@ public class FightMenuCaptureTests
 
     private static int CurrentIndex(string name) => Load(name).Current;
 
-    private sealed class DoneThen(DoneCommand cmd) : IFightMenuChooser
-    {
-        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => throw new InvalidOperationException();
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => cmd;
-        public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Return;
-        public AimKey ChooseAim(FightMenu menu, AimView view) => AimKey.Exit;
-        public bool ConfirmFlee(FightMenu menu) => false;
-        public bool ConfirmAttackAlly(FightMenu menu, EclCharacter ally) => false;
-        public int? ChooseSpell(FightMenu menu, IReadOnlyList<int> castable) => null;
-    }
-
     private sealed class Pick(FightCommand cmd) : IFightMenuChooser
     {
         public List<IReadOnlyList<FightCommand>> Shown { get; } = [];
@@ -90,7 +79,6 @@ public class FightMenuCaptureTests
             Shown.Add(entries);
             return cmd;
         }
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Quit;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Return;
         public AimKey ChooseAim(FightMenu menu, AimView view) => AimKey.Exit;
         public bool ConfirmFlee(FightMenu menu) => false;
@@ -103,11 +91,10 @@ public class FightMenuCaptureTests
     {
         var darts = Load("m07_done_menu");
         var thief = darts.Fight.List[darts.Current];
-        Assert.Equal([DoneCommand.Delay, DoneCommand.Quit, DoneCommand.Speed, DoneCommand.Exit],
-            new FightMenu(darts.Fight, thief, new DoneThen(DoneCommand.Exit)).DoneEntries());
+        Assert.DoesNotContain(FightCommand.Guard, new FightMenu(darts.Fight, thief, new Pick(FightCommand.End)).Entries());
         var sword = Load("m12_bakshi_done_menu");
-        Assert.Equal([DoneCommand.Guard, DoneCommand.Delay, DoneCommand.Quit, DoneCommand.Speed, DoneCommand.Exit],
-            new FightMenu(sword.Fight, sword.Fight.List[sword.Current], new DoneThen(DoneCommand.Exit)).DoneEntries());
+        Assert.Contains(FightCommand.Guard,
+            new FightMenu(sword.Fight, sword.Fight.List[sword.Current], new Pick(FightCommand.End)).Entries());
     }
 
     [MovesFact]
@@ -115,15 +102,15 @@ public class FightMenuCaptureTests
     {
         foreach (var (from, to, cmd) in new[]
                  {
-                     ("m07_done_menu", "m08_after_delay", DoneCommand.Delay),
-                     ("m12_bakshi_done_menu", "m13_after_quit", DoneCommand.Quit),
+                     ("m07_done_menu", "m08_after_delay", FightCommand.Delay),
+                     ("m12_bakshi_done_menu", "m13_after_quit", FightCommand.End),
                  })
         {
             var s = Load(from);
             var c = s.Fight.List[s.Current];
-            Assert.True(new FightMenu(s.Fight, c, new DoneThen(cmd)).DoneMenu());
+            Assert.True(new FightMenu(s.Fight, c, new Pick(cmd)).Perform(cmd));
             Assert.Equal(s.Seed, s.Rng.Seed);
-            Assert.Equal(cmd == DoneCommand.Delay ? 1 : 0, s.Fight.Record(c).InitiativeValue);
+            Assert.Equal(cmd == FightCommand.Delay ? 1 : 0, s.Fight.Record(c).InitiativeValue);
             var next = s.Fight.NextCreature();
             Assert.Same(s.Fight.List[CurrentIndex(to)], next);
             Assert.Equal(Seed(to), s.Rng.Seed);
@@ -153,10 +140,9 @@ public class FightMenuCaptureTests
     public void The_main_menu_shows_the_entries_of_the_capture()
     {
         var s = Load("m14_after_phineas_quit"); // Rhiannon (magic-user): Move View Aim Use Cast Quick Done
-        var chooser = new Pick(FightCommand.Done);
+        var chooser = new Pick(FightCommand.End);
         new FightMenu(s.Fight, s.Fight.List[s.Current], chooser).Run();
-        Assert.Equal([FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Use, FightCommand.Cast,
-            FightCommand.Quick, FightCommand.Done], chooser.Shown[0]);
+        Assert.Equal(["Move", "View", "Aim", "Use", "Cast", "Quick", "Done"], ProgramFightLine.Main(chooser.Shown[0]));
     }
 
     [PorFact]

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Every test project runs with tests/test.runsettings: a heap cap on the test host, so a test that loops while it
+       allocates fails with OutOfMemoryException instead of filling RAM and swap (s199: two such runs, in parallel
+       lanes, set off systemd-oomd, which killed the whole terminal tab with the Claude session in it). -->
+  <PropertyGroup>
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)test.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+</Project>

@@ -228,9 +228,12 @@ public sealed class PodTemple
     /// four diseases removed (flag 0); poisoned (0x37): the poison cure of <see cref="Poison"/>; status 6 and race byte
     /// ≠ 0: Resurrection's routine (0x69); status 7: status 0, in play 1 (HP left); Restoration's routine while an
     /// ability is below its maximum; the recalculations 0..5; HP := max HP unless status 8; status 4 becomes 0, in play 1.
+    /// <paramref name="rule"/> picks the game's variant (<see cref="Shell.Rules1992.RepairRule"/>: TotSF also leaves a dead
+    /// member's HP alone); null is PoD's.
     /// </summary>
-    public void Repair(IEnumerable<EclCharacter> party)
+    public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule? rule = null)
     {
+        rule ??= Shell.Rules1992.RepairRule.Pod;
         foreach (EclCharacter c in party)
         {
             RemoveEffect(c, PodCampFix.Enfeebled, false);
@@ -250,7 +253,7 @@ public sealed class PodTemple
                 CastSpell(c, PodCampFix.Restoration);
             for (int k = 0; k <= 5; k++)
                 Recalc(c, k);
-            if (c[Status] != 8)
+            if (rule.RestoresHp(c[Status]))
                 c[Hp] = c[HpMax];
             if (c[Status] == 4)
             {

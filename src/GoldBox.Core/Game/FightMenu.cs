@@ -2,11 +2,15 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-/// <summary>The main combat menu's commands (GAME.OVR 0x9B21; docs/re/combat-menu.md "Menu").</summary>
+/// <summary>The combat menu's commands: the shell's line (backlog step 18b merge step 10; docs/reference-experience.md
+/// "Encounters and combat"), Pools of Darkness's DS:2F8C on every game: MOVE AIM USE CAST TURN GUARD QUICK DELAY BANDAGE
+/// VIEW SPEED END. PoR's and Curse's Done menu (0xA64C, Curse <c>tpov_0057:1003</c>) and SotSB's (<c>tpov_0089</c>)
+/// held Guard, Delay, Quit, Bandage and Speed: their words are on the line now (Quit is End), each with the program's
+/// rule (docs/re/combat-menu.md "Menu").</summary>
 public enum FightCommand
 {
-    // Entries (shown by 0x9E6D when their condition holds; a hidden entry can't be chosen).
-    Move, View, Aim, Use, Cast, Turn, Quick, Done,
+    // Entries (shown by Entries when their condition holds; a hidden entry can't be chosen).
+    Move, View, Aim, Use, Cast, Turn, Quick,
     /// <summary>QoL WEAPON SETS (ours, off = original; user s86): ready the missile set, then Aim. Shown right after Aim
     /// only with the option on and <see cref="WeaponSets.FireOffered"/>.</summary>
     Fire,
@@ -17,13 +21,10 @@ public enum FightCommand
     /// direction (0 N, clockwise) through Move with the key (<c>:0b26</c>), move mode staying on after it. PoR's menu
     /// drops these keys (the keypad filter), so it never accepts them.</summary>
     StepNorth, StepNorthEast, StepEast, StepSouthEast, StepSouth, StepSouthWest, StepWest, StepNorthWest,
-    /// <summary>Pools of Darkness only (PoD <c>tpov_005f:0de4</c>, <see cref="FightMenu.PodEntries"/>): the words SotSB's
-    /// Done menu held, on PoD's one line (Guard, Delay, Bandage, Speed; End ends the actions).</summary>
+    /// <summary>The words the Done menus held (PoD <c>tpov_005f:0de4</c> has them on its line,
+    /// <see cref="FightMenu.PodEntries"/>): Guard, Delay, Bandage, Speed; End ends the actions (the Done menu's Quit).</summary>
     Guard, Delay, Bandage, Speed, End,
 }
-
-/// <summary>The Done menu's entries (0xA64C).</summary>
-public enum DoneCommand { Guard, Delay, Quit, Bandage, Speed, Exit }
 
 /// <summary>The game-speed menu's entries (0xA8FD).</summary>
 public enum SpeedCommand { Slower, Faster, Exit }
@@ -75,8 +76,9 @@ public enum FightNotice
 public readonly record struct MoveInput(int Direction)
 {
     public static readonly MoveInput Return = new(-1), Escape = new(-2);
-    /// <summary>The Amiga SotSB Move's "Undo" (U, <c>h0:4564</c> → <c>h0:44c2</c>, s164): the move undone as by Escape,
-    /// then the prompt again (only SotSB's Move takes it).</summary>
+    /// <summary>The shell's UNDO in Move (standard on every game, step 18b merge step 10; first read as the Amiga SotSB
+    /// Move's "Undo", U, <c>h0:4564</c> → <c>h0:44c2</c>, s164): the move undone as by Escape, then the prompt again.
+    /// DONE is <see cref="Return"/>.</summary>
     public static readonly MoveInput Undo = new(-3);
     public bool IsDirection => Direction is >= 0 and <= 7;
 }
@@ -104,8 +106,6 @@ public interface IFightMenuChooser
 {
     /// <summary>The main menu (0x9E6D): one of <paramref name="entries"/> or an always-accepted key.</summary>
     FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries);
-    /// <summary>The Done menu (0xA64C).</summary>
-    DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries);
     /// <summary>The speed menu (0xA8FD) with the game speed DS:49E2.</summary>
     SpeedCommand ChooseSpeed(FightMenu menu, byte speed, IReadOnlyList<SpeedCommand> entries) => SpeedCommand.Exit;
     /// <summary>Move mode, with the squares of movement left (+6 shr 1).</summary>
@@ -199,7 +199,7 @@ public sealed partial class FightMenu
     public WeaponSets? WeaponSets { get; init; }
     /// <summary>Alt-X works (the program's debugging switch, set from its command line). Off = the original's normal play.</summary>
     public bool CheatEnabled { get; init; }
-    /// <summary>DS:49E2: game speed (0 fastest … 9), changed by the Done menu's Speed.</summary>
+    /// <summary>DS:49E2: game speed (0 fastest … 9), changed by Speed.</summary>
     public byte GameSpeed { get; set; }
     /// <summary>Choices the chooser made that the program would not accept (hidden entries); each is asked again.</summary>
     public int Rejected { get; private set; }
@@ -280,7 +280,7 @@ public sealed partial class FightMenu
     }
 
     /// <summary>A step command is taken in Curse's program and in SotSB's: DOS SotSB's menu never returns one (the
-    /// cursor keys are read again, <see cref="SotsbMenuKey"/>), but the Amiga's turn menu <c>h0:4080</c> does (the cursor
+    /// cursor keys are read again), but the Amiga's turn menu <c>h0:4080</c> does (the cursor
     /// keys, keypad 1–4 / 6–9 and a click on the map round the mover, <c>h0:3f58</c> → Move <c>h0:43d4</c> with the key;
     /// docs/re/sotsb-g9-gate.md, s164); the front end sends one only under the Amiga keys.</summary>
     internal bool Accepted(FightCommand cmd, IReadOnlyList<FightCommand> entries) =>
@@ -352,11 +352,17 @@ public sealed partial class FightMenu
     };
 
     /// <summary>
-    /// 0x9E6D: Move when +6 &gt; 0; View, Aim; Use when the item count 0xC7 &gt; 0; Cast when a byte of 0x17–0x2B is non-zero,
-    /// +1 ≠ 0 and VM $49E5 = 0; Turn when the cleric level 0x96 &gt; 0 (signed) and +0x11 = 0; Quick, Done.
+    /// The shell's line (PoD's DS:2F8C order on every game): Move when +6 &gt; 0; Aim (FIRE after it with option WEAPON
+    /// SETS); Use when the item count 0xC7 &gt; 0; Cast when a memorised byte is non-zero, +1 ≠ 0 and the no-magic cell
+    /// is 0; Turn by the game's rule; Guard when no ranged weapon is readied or a throwable one is; Quick; Delay; Bandage
+    /// when a party member is dying (0xA806); View; Speed; End. Each condition is the program's: the main menu 0x9E6D
+    /// (Curse <c>:0788</c>, SotSB <c>tpov_0089:0d63</c>) for Move … Turn, the Done menu 0xA64C for Guard and Bandage.
+    /// Pools of Darkness: <see cref="PodEntries"/> (its own tests, the same line).
     /// </summary>
     public IReadOnlyList<FightCommand> Entries()
     {
+        if (Fight.Pod)
+            return [.. PodEntries().Select(PodCommand)];
         var c = Creature;
         var rec = Record;
         var e = new List<FightCommand>();
@@ -367,7 +373,6 @@ public sealed partial class FightMenu
         int spellSlots = Sotsb ? SotsbSpellSlotsLast : Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
         if (rec[CombatRecord.Movement] > 0)
             e.Add(FightCommand.Move);
-        e.Add(FightCommand.View);
         e.Add(FightCommand.Aim);
         if (WeaponSets is { } sets && sets.FireOffered(Fight, c))
             e.Add(FightCommand.Fire); // ours, option WEAPON SETS
@@ -385,8 +390,15 @@ public sealed partial class FightMenu
             : (sbyte)c[TurnUndead.ClericLevel] > 0;
         if (turns && rec[CombatRecord.TriedTurning] == 0 && !Sotsb)
             e.Add(FightCommand.Turn);
+        if (!FightRules.HasRangedWeapon(c, Fight.Items) || FightRules.HasThrowableWeapon(c, Fight.Items))
+            e.Add(FightCommand.Guard);
         e.Add(FightCommand.Quick);
-        e.Add(FightCommand.Done);
+        e.Add(FightCommand.Delay);
+        if (Bandage(Fight, false) is not null)
+            e.Add(FightCommand.Bandage);
+        e.Add(FightCommand.View);
+        e.Add(FightCommand.Speed);
+        e.Add(FightCommand.End);
         return e;
     }
 
@@ -416,7 +428,8 @@ public sealed partial class FightMenu
 
     /// <summary>
     /// [Test seam] Replaces the sub-routine a main-menu command calls (Move 0xA1E6, View 0x21AED, Aim 0x15D53, Use
-    /// 0x21F32, Cast 0x14C0F, Turn 0x13965, Done 0xA64C), as the oracle's traps do: returns its "done" (Turn's is not
+    /// 0x21F32, Cast 0x14C0F, Turn 0x13965; Guard, Delay, Bandage, Speed and End stand for the Done menu 0xA64C the
+    /// programs called there), as the oracle's traps do: returns its "done" (Turn's is not
     /// read). What <see cref="Perform"/> does around the call (the recalculation after View / Use, Turn's end of
     /// actions) still runs.
     /// </summary>
@@ -471,8 +484,33 @@ public sealed partial class FightMenu
                 MakeQuick(Fight, c);
                 Ai.Act(Fight, c, true);
                 return true;
-            case FightCommand.Done:
-                return sub?.Invoke(cmd) ?? DoneMenu();
+            case FightCommand.Guard:
+                if (sub is not null)
+                    return sub(cmd);
+                Fight.Guard(c); // its message through Fight.Guarded (START 0x3226)
+                return true;
+            case FightCommand.Delay:
+                if (sub is not null)
+                    return sub(cmd);
+                Fight.Delay(c);
+                return true;
+            case FightCommand.Bandage:
+                if (sub is not null)
+                    return sub(cmd);
+                if (Bandage(Fight, true) is { } b)
+                    Notice(FightNotice.Bandaged, b);
+                Fight.EndActions(c);
+                return true;
+            case FightCommand.Speed:
+                if (sub is not null)
+                    return sub(cmd);
+                SpeedMenu();
+                return false;
+            case FightCommand.End:
+                if (sub is not null)
+                    return sub(cmd);
+                Fight.EndActions(c); // the Done menu's Quit
+                return true;
             case FightCommand.ToggleQuickMagic:
                 Fight.State.QuickMagic = !Fight.State.QuickMagic;
                 Notice(Fight.State.QuickMagic ? FightNotice.MagicOn : FightNotice.MagicOff);
@@ -509,62 +547,7 @@ public sealed partial class FightMenu
         }
     }
 
-    // ---- Done menu (0xA64C) ----------------------------------------------------------------------------------------
-
-    /// <summary>0xA64C: Guard (no ranged weapon, or a throwable one), Delay, Quit, Bandage (a party member is dying),
-    /// Speed, Exit.</summary>
-    public IReadOnlyList<DoneCommand> DoneEntries()
-    {
-        var e = new List<DoneCommand>();
-        if (!FightRules.HasRangedWeapon(Creature, Fight.Items) || FightRules.HasThrowableWeapon(Creature, Fight.Items))
-            e.Add(DoneCommand.Guard);
-        e.Add(DoneCommand.Delay);
-        e.Add(DoneCommand.Quit);
-        if (Bandage(Fight, false) is not null)
-            e.Add(DoneCommand.Bandage);
-        e.Add(DoneCommand.Speed);
-        e.Add(DoneCommand.Exit);
-        return e;
-    }
-
-    /// <summary>0xA64C: the Done menu until Exit or an entry that ends the turn. Returns "done".</summary>
-    public bool DoneMenu()
-    {
-        var c = Creature;
-        var entries = DoneEntries();
-        while (true)
-        {
-            var cmd = Chooser.ChooseDone(this, entries);
-            if (!entries.Contains(cmd))
-            {
-                if (Reject())
-                    return true;
-                continue;
-            }
-            switch (cmd)
-            {
-                case DoneCommand.Guard:
-                    Fight.Guard(c); // its message through Fight.Guarded (START 0x3226)
-                    return true;
-                case DoneCommand.Delay:
-                    Fight.Delay(c);
-                    return true;
-                case DoneCommand.Quit:
-                    Fight.EndActions(c);
-                    return true;
-                case DoneCommand.Bandage:
-                    if (Bandage(Fight, true) is { } b)
-                        Notice(FightNotice.Bandaged, b);
-                    Fight.EndActions(c);
-                    return true;
-                case DoneCommand.Speed:
-                    SpeedMenu();
-                    break;
-                default:
-                    return false;
-            }
-        }
-    }
+    // ---- Speed (the Done menu 0xA64C's Speed, on the line) ------------------------------------------------------
 
     /// <summary>0xA8FD: Slower (shown when DS:49E2 &lt; 9) adds 1, Faster (when &gt; 0) subtracts 1, until Exit.</summary>
     private void SpeedMenu()
@@ -651,6 +634,14 @@ public sealed partial class FightMenu
         while (rec[CombatRecord.Movement] > 1 && key != MoveInput.Return && key != MoveInput.Escape)
         {
             key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);
+            if (key == MoveInput.Undo)
+            {
+                // The shell's UNDO (standard, step 18b merge step 10): the move undone as by Escape, the prompt again.
+                done = UndoMove(savedMove, savedFacing, start);
+                if (done)
+                    break;
+                continue;
+            }
             if (key == MoveInput.Escape)
             {
                 rec[CombatRecord.Movement] = savedMove;
@@ -737,11 +728,13 @@ public sealed partial class FightMenu
         {
             if (key == read)
                 key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);
-            if (key == MoveInput.Escape || (key == MoveInput.Undo && Sotsb))
+            if (key == MoveInput.Escape || key == MoveInput.Undo)
             {
                 done = UndoMove(savedMove, savedFacing, start);
-                if (key == MoveInput.Undo)
-                    key = read; // the Amiga's U: undone, the prompt again (h0:4724: any key but 0 / Return / D reads)
+                if (key == MoveInput.Undo && !done)
+                    key = read; // the shell's UNDO (the Amiga SotSB's U, h0:4724): undone, the prompt again
+                else if (key == MoveInput.Undo)
+                    break;
                 continue;
             }
             if (key.IsDirection)
@@ -1485,7 +1478,7 @@ public sealed class MenuController(IFightMenuChooser chooser, IFightController? 
     public TurnUndeadTable? TurnTable { get; } = turnTable;
     /// <summary>The program's Alt-X debugging switch (off in normal play).</summary>
     public bool CheatEnabled { get; init; }
-    /// <summary>DS:49E2, the game speed the Done menu's Speed changes.</summary>
+    /// <summary>DS:49E2, the game speed Speed changes.</summary>
     public byte GameSpeed { get; set; }
     /// <summary>QoL WEAPON SETS for each menu (read at each turn, so the option applies at once); null or a null
     /// answer = off, the original menu.</summary>

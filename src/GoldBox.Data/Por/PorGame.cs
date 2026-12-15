@@ -188,6 +188,8 @@ public sealed partial class PorGame
                 var fight = kit.Create(memory, state, Rng.Next,
                     PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap), player.FightMenu,
                     time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
+                // The LEVEL's to-hit term (the 1992 rule, standard in every game): the level LOADMON's scaling reads.
+                fight.State.Difficulty = Encounter.Difficulty?.Invoke();
                 // Curse tpov_0057:09b3: no continue question while the demo runs (DS:4FD5).
                 if (kit.Program == FightProgram.Cotab)
                     fight.NoContinueQuestion = Vm.NewGameAlternate;

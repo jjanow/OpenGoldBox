@@ -57,7 +57,7 @@ public static class OptionGroups
         new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, hooks.Journal, hooks.Saved)]),
         new OptionGroup("CAMP", [SettingToggle.Fix(settings, hooks.Saved), SettingToggle.SpellSets(settings, hooks.Saved)]),
         new OptionGroup("COMBAT", [SettingToggle.WeaponSets(settings, hooks.Saved)]),
-        new OptionGroup("INFO", [SettingToggle.CombatInfo(settings, hooks.Saved), SettingToggle.PartyHud(settings, null, hooks.Saved)]),
+        new OptionGroup("INFO", [SettingToggle.PartyHud(settings, null, hooks.Saved)]),
         new OptionGroup("AUTOMAP", SettingToggle.AutomapGroup(settings, hooks.Saved)),
         new OptionGroup("DIFFICULTY", [SettingToggle.Difficulty(settings, hooks.Saved)]),
         new OptionGroup("ITEMS", [SettingToggle.ItemDetails(settings, hooks.Saved), SettingToggle.SortItems(settings, hooks.Saved)]),

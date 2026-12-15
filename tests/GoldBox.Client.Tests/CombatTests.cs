@@ -621,9 +621,11 @@ public class CombatScreenGameTests
         var r = ToFight();
         var v = r.Player.FightView;
         var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-        // The program's words in its order (0x9E6D): Move first, Quick and Done last.
+        // The shell's line (step 18b merge step 10), PoR's entries by its 0x9E6D rules: Move first, View Speed End last,
+        // on two rows split after Quick.
         Assert.Equal("MOVE", menu.Items[0]);
-        Assert.Equal(["QUICK", "DONE"], menu.Items.TakeLast(2));
+        Assert.Equal(["VIEW", "SPEED", "END"], menu.Items.TakeLast(3));
+        Assert.Equal("QUICK", menu.Items[menu.SecondRow!.Value - 1]);
         Assert.NotNull(v.Current);
         Assert.Same(v.Current, v.Shown);
 

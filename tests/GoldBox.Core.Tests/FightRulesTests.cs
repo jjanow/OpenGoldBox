@@ -129,10 +129,30 @@ public class FightRulesTests
 
     // ---- Attack roll, damage ----------------------------------------------------------------------------------
 
-    private static bool Roll(EclCharacter a, EclCharacter d, byte defense, ushort raw, EclMemory? m = null)
+    private static bool Roll(EclCharacter a, EclCharacter d, byte defense, ushort raw, EclMemory? m = null,
+        DifficultyLevel? level = null)
     {
-        var f = new FightState();
+        var f = new FightState { Difficulty = level };
         return FightRules.AttackRoll(a, d, defense, f, m ?? new EclMemory(), new Rng(raw).Next, NoFightEffects.Instance);
+    }
+
+    /// <summary>The 1992 LEVEL's to-hit term (TotSF tpov_00fb:1605, DQK, MC, as PoD), standard in PoR too: a party-side
+    /// attacker +2 at Novice … −2 at Champion on top of the party's byte; a hostile attacker none.</summary>
+    [Fact]
+    public void Attack_roll_adds_the_levels_term_for_the_party_side_only()
+    {
+        var a = Creature("A", thac0: 40); // THAC0 20: roll ≥ 10 at defense 50
+        var d = Creature("D", hostile: true);
+        Assert.False(Roll(a, d, 50, 7));                               // 8
+        Assert.True(Roll(a, d, 50, 7, level: DifficultyLevel.Novice)); // 8 + 2
+        Assert.False(Roll(a, d, 50, 8, level: DifficultyLevel.Adept)); // 9 − 1
+        Assert.True(Roll(a, d, 50, 9, level: DifficultyLevel.Veteran)); // 0
+        Assert.False(Roll(a, d, 50, 10, level: DifficultyLevel.Champion)); // 11 − 2
+        var m = new EclMemory();
+        m.Write(FightRules.PartyThac0Cell, 0xFF);                       // the party's −1 and Squire's +1
+        Assert.True(Roll(a, d, 50, 9, m, DifficultyLevel.Squire));
+        var monster = Creature("M", thac0: 40, hostile: true);
+        Assert.False(Roll(monster, a, 50, 7, level: DifficultyLevel.Novice)); // no term for a hostile attacker
     }
 
     [Fact]

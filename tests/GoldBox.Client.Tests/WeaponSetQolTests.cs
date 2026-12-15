@@ -251,19 +251,16 @@ public class WeaponSetQolTests
     }
 
     [Fact]
-    public void Menu_words_are_cut_to_three_letters_only_when_the_line_would_pass_40_columns()
+    public void Fire_stands_after_aim_on_the_first_row_of_the_line_which_fits_40_columns()
     {
-        var chooser = new CombatChooser(_ => null, new CombatView()) { Text = new CombatText() };
-        FightCommand[] fits = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Fire, FightCommand.Use,
-            FightCommand.Turn, FightCommand.Quick, FightCommand.Done];
-        Assert.Equal(fits.Select(chooser.Word), chooser.ShownWords(fits));
-        FightCommand[] full = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Fire, FightCommand.Use,
-            FightCommand.Cast, FightCommand.Turn, FightCommand.Quick, FightCommand.Done];
-        var shown = chooser.ShownWords(full);
-        Assert.Equal(["MOV", "VIE", "AIM", "FIR", "USE", "CAS", "TUR", "QUI", "DON"], shown);
-        Assert.True(string.Join(' ', shown).Length <= 40);
-        // The hotkeys (first letters) are unchanged.
-        Assert.Equal(full.Select(e => chooser.Word(e)[0]), shown.Select(w => w[0]));
-        Assert.Equal("FIRE", chooser.Word(FightCommand.Fire));
+        FightCommand[] full = [FightCommand.Move, FightCommand.Aim, FightCommand.Fire, FightCommand.Use, FightCommand.Cast,
+            FightCommand.Turn, FightCommand.Guard, FightCommand.Quick, FightCommand.Delay, FightCommand.Bandage,
+            FightCommand.View, FightCommand.Speed, FightCommand.End];
+        int second = CombatChooser.SecondRow(full)!.Value;
+        Assert.True(string.Join(' ', full[..second].Select(CombatChooser.Word)).Length <= 40);
+        Assert.True(string.Join(' ', full[second..].Select(CombatChooser.Word)).Length <= 40);
+        Assert.Equal("FIRE", CombatChooser.Word(FightCommand.Fire));
+        // the hotkeys (first letters) are all different
+        Assert.Equal(full.Length, full.Select(e => CombatChooser.Word(e)[0]).Distinct().Count());
     }
 }

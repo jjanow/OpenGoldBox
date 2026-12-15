@@ -130,7 +130,7 @@ public sealed class PodClientView
     public void PictureDown() => _pictureBlock = null;
 
     /// <summary>
-    /// A still's colours into the screen's DAC (the fight's pictures, <see cref="PodCombatDrawer"/>; the program's combat
+    /// A still's colours into the screen's DAC (the fight's pictures, <see cref="CombatArt.Pod"/>; the program's combat
     /// buffer DS:CF1E), never into the 3D screen's DS:D21E. COMBAT PoD <c>tpov_0040:11fd</c> sets DS:D91E (at
     /// <c>:121b</c>), so the first redraw after the fight puts the view's colours 32..179 back
     /// (<see cref="PodViewScreen.Redraw"/>, PoD <c>tpov_010e:007d</c>); without it the 3D view came back in the

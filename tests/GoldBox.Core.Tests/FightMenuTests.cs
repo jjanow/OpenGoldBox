@@ -128,14 +128,12 @@ public class FightMenuTests
     private sealed class Script : IFightMenuChooser
     {
         public Queue<FightCommand> Commands { get; } = new();
-        public Queue<DoneCommand> Dones { get; } = new();
         public Queue<SpeedCommand> Speeds { get; } = new();
         public Queue<MoveInput> Moves { get; } = new();
         public Queue<AimKey> Aims { get; } = new();
         public Queue<bool> Answers { get; } = new();
         public int? Spell { get; set; }
         public List<IReadOnlyList<FightCommand>> Shown { get; } = [];
-        public List<IReadOnlyList<DoneCommand>> DoneShown { get; } = [];
         public List<AimView> AimShown { get; } = [];
         public List<(FightNotice N, EclCharacter? Who)> Notices { get; } = [];
         public List<string> Questions { get; } = [];
@@ -144,11 +142,6 @@ public class FightMenuTests
         {
             Shown.Add(entries);
             return Commands.Dequeue();
-        }
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries)
-        {
-            DoneShown.Add(entries);
-            return Dones.Dequeue();
         }
         public SpeedCommand ChooseSpeed(FightMenu menu, byte speed, IReadOnlyList<SpeedCommand> entries) => Speeds.Dequeue();
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => Moves.Dequeue();
@@ -269,19 +262,20 @@ public class FightMenuTests
     // ---- Menu entries ----------------------------------------------------------------------------------------------
 
     [Fact]
-    public void Entries_follow_the_conditions_of_0x9E6D()
+    public void Entries_follow_the_conditions_of_0x9E6D_on_the_shells_line()
     {
         var hero = Creature("H");
         var s = Make([(hero, 1, 1)]);
         var menu = s.Menu(hero);
-        Assert.Equal([FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Quick, FightCommand.Done], menu.Entries());
+        Assert.Equal([FightCommand.Move, FightCommand.Aim, FightCommand.Guard, FightCommand.Quick, FightCommand.Delay,
+            FightCommand.View, FightCommand.Speed, FightCommand.End], menu.Entries());
 
         s.Fight.Record(hero)[CombatRecord.Movement] = 0;
         hero[FightMenu.ItemCount] = 2;
         hero[0x20] = 0x83; // a spell still being memorised counts (unsigned test)
         hero[TurnUndead.ClericLevel] = 1;
-        Assert.Equal([FightCommand.View, FightCommand.Aim, FightCommand.Use, FightCommand.Cast, FightCommand.Turn,
-            FightCommand.Quick, FightCommand.Done], menu.Entries());
+        Assert.Equal([FightCommand.Aim, FightCommand.Use, FightCommand.Cast, FightCommand.Turn, FightCommand.Guard,
+            FightCommand.Quick, FightCommand.Delay, FightCommand.View, FightCommand.Speed, FightCommand.End], menu.Entries());
 
         s.Fight.Memory.Write(FightMenu.NoMagicCell, 1);
         s.Fight.Record(hero)[CombatRecord.TriedTurning] = 1;
@@ -302,8 +296,7 @@ public class FightMenuTests
         var s = Make([(hero, 1, 1)]);
         s.Script.Commands.Enqueue(FightCommand.Cast); // not shown: rejected by the menu routine
         s.Script.Commands.Enqueue(FightCommand.ToggleQuickMagic); // accepted, not done
-        s.Script.Commands.Enqueue(FightCommand.Done);
-        s.Script.Dones.Enqueue(DoneCommand.Quit);
+        s.Script.Commands.Enqueue(FightCommand.End);
         var menu = s.Menu(hero);
         menu.Run();
         Assert.Equal(1, menu.Rejected);
@@ -325,7 +318,7 @@ public class FightMenuTests
         Assert.Empty(s.Script.Shown);
     }
 
-    // ---- Done menu -------------------------------------------------------------------------------------------------
+    // ---- The Done menu's words on the line --------------------------------------------------------------------------
 
     [Fact]
     public void Guard_is_offered_without_a_ranged_weapon_or_with_a_throwable_one()
@@ -333,39 +326,33 @@ public class FightMenuTests
         var hero = Creature("H");
         var s = Make([(hero, 1, 1)]);
         var menu = s.Menu(hero);
-        Assert.Equal([DoneCommand.Guard, DoneCommand.Delay, DoneCommand.Quit, DoneCommand.Speed, DoneCommand.Exit], menu.DoneEntries());
+        Assert.Contains(FightCommand.Guard, menu.Entries());
         hero.Items.Add(Item(2));
-        Assert.DoesNotContain(DoneCommand.Guard, menu.DoneEntries());
+        Assert.DoesNotContain(FightCommand.Guard, menu.Entries());
         hero.Items.Clear();
         hero.Items.Add(Item(3, 2));
-        Assert.Contains(DoneCommand.Guard, menu.DoneEntries());
+        Assert.Contains(FightCommand.Guard, menu.Entries());
     }
 
     [Fact]
-    public void Guard_Delay_Quit_and_Exit_do_what_the_done_menu_says()
+    public void Guard_Delay_Speed_and_End_do_what_the_done_menu_did()
     {
         var hero = Creature("H");
         var s = Make([(hero, 1, 1)]);
         var menu = s.Menu(hero);
-        s.Script.Dones.Enqueue(DoneCommand.Guard);
-        Assert.True(menu.DoneMenu());
+        Assert.True(menu.Perform(FightCommand.Guard));
         Assert.Equal(1, s.Fight.Record(hero)[CombatRecord.Guarding]);
         Assert.Equal(0, s.Fight.Record(hero).InitiativeValue);
 
         s.Fight.Record(hero).InitiativeValue = 5;
-        s.Script.Dones.Enqueue(DoneCommand.Delay);
-        Assert.True(menu.DoneMenu());
+        Assert.True(menu.Perform(FightCommand.Delay));
         Assert.Equal(1, s.Fight.Record(hero).InitiativeValue);
 
-        s.Script.Dones.Enqueue(DoneCommand.Exit);
-        Assert.False(menu.DoneMenu());
-
-        s.Script.Dones.Enqueue(DoneCommand.Speed);
         s.Script.Speeds.Enqueue(SpeedCommand.Faster); // hidden at speed 0: asked again
         s.Script.Speeds.Enqueue(SpeedCommand.Slower);
         s.Script.Speeds.Enqueue(SpeedCommand.Exit);
-        s.Script.Dones.Enqueue(DoneCommand.Quit);
-        Assert.True(menu.DoneMenu());
+        Assert.False(menu.Perform(FightCommand.Speed)); // back to the line
+        Assert.True(menu.Perform(FightCommand.End));
         Assert.Equal(1, menu.GameSpeed);
         Assert.Equal(0, s.Fight.Record(hero).InitiativeValue);
     }
@@ -384,9 +371,8 @@ public class FightMenuTests
             s.Fight.Record(c)[CombatRecord.Dying] = 3;
         }
         var menu = s.Menu(hero);
-        Assert.Contains(DoneCommand.Bandage, menu.DoneEntries());
-        s.Script.Dones.Enqueue(DoneCommand.Bandage);
-        Assert.True(menu.DoneMenu());
+        Assert.Contains(FightCommand.Bandage, menu.Entries());
+        Assert.True(menu.Perform(FightCommand.Bandage));
         Assert.Equal((byte)CreatureStatus.Unconscious, far[FightRules.Status]);
         Assert.Equal(0, s.Fight.Record(far)[CombatRecord.Dying]);
         Assert.Equal((byte)CreatureStatus.Dying, second[FightRules.Status]);
@@ -493,7 +479,7 @@ public class FightMenuTests
         };
         fight.Record(hero)[CombatRecord.Movement] = 12;
         var menu = new FightMenu(fight, hero, s.Script, null, null, null);
-        Assert.True(menu.Accepted(FightMenu.Step(4), [FightCommand.View, FightCommand.Done])); // Move offered or not
+        Assert.True(menu.Accepted(FightMenu.Step(4), [FightCommand.View, FightCommand.End])); // Move offered or not
         s.Script.Moves.Enqueue(MoveInput.Return);           // after the step, Move's own prompt: Return
         Assert.False(menu.Perform(FightMenu.Step(4)));      // south, from the menu line
         Assert.Equal([4], s.Moves.Steps);
@@ -525,10 +511,21 @@ public class FightMenuTests
         Assert.Empty(s.Script.Moves);
     }
 
-    /// <summary>The Amiga's turn menu offers "Turn" with no case for it in its dispatch (h0:3f1c, s164): an original
-    /// bug, fixed by offering SotSB's words only (DOS's, no Turn) under both programs.</summary>
     [Fact]
-    public void Sotsb_turn_menu_offers_no_turn() => Assert.DoesNotContain("Turn", FightMenu.SotsbWords);
+    public void Undo_puts_the_mover_back_and_stays_in_move()
+    {
+        var hero = Creature("H");
+        var s = Make([(hero, 4, 4)]);
+        var rec = s.Fight.Record(hero);
+        rec[CombatRecord.Movement] = 12;
+        s.Script.Moves.Enqueue(new MoveInput(2));
+        s.Script.Moves.Enqueue(MoveInput.Undo);
+        s.Script.Moves.Enqueue(MoveInput.Return);
+        Assert.False(s.Menu(hero).Move());
+        Assert.Equal((4, 4), s.Map.Position(hero));
+        Assert.Equal(12, rec[CombatRecord.Movement]);
+        Assert.Empty(s.Script.Moves);
+    }
 
     [Fact]
     public void Escape_undoes_the_whole_move()

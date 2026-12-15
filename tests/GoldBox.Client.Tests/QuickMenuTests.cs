@@ -240,7 +240,7 @@ public class QuickMenuGameTests
         var highlight = new MenuHighlight { Index = ExploreScreen.LoadMenuIndex(game.Content.SaveFolder, 'A') };
         var screen = new ExploreScreen(game, player, runner, host, highlight: highlight)
         {
-            Info = new InfoPanels(game.Art.Font, host, ClientResources.Load(dir), () => settings.CombatInfo, () => settings.PartyHud)
+            Info = new InfoPanels(game.Art.Font, host, ClientResources.Load(dir), () => settings.PartyHud)
             {
                 Fight = player.FightView,
                 Party = () => g.Memory.Party,

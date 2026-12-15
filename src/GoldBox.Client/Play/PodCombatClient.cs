@@ -9,14 +9,14 @@ namespace GoldBox.Client.Play;
 /// PoD <c>tpov_005f:010e</c>) gets the Client's combat chooser, so party members not on Quick get the combat menu, and
 /// runs the rounds on the logic thread while <see cref="Screen"/> (the shared combat screen, SotSB's path) shows them and
 /// answers the menu with keyboard, mouse or pad. The PoD drawing (VGA icons <c>tpov_013e</c>, the view <c>tpov_0135</c>)
-/// goes through <see cref="CombatArt"/> where the content gives the pictures.
+/// goes through <see cref="CombatArt.Pod"/> where the content gives the pictures.
 /// </summary>
 public sealed class PodCombatClient
 {
     public CombatView View { get; } = new();
     public CombatChooser Chooser { get; }
     public CombatScreen Screen { get; }
-    public PodCombatDrawer Drawer { get; }
+    public CombatArt Art { get; }
 
     /// <summary>The fights run on this Client (the smoke check's record).</summary>
     public int Fights { get; private set; }
@@ -44,19 +44,17 @@ public sealed class PodCombatClient
             TypeUnitMs = 3, // root:4bd3: Delay(global byte 0x11 × 3) a glyph (PoR's 10 typed PoD's fight lines 3.3 times slower)
             Resources = () => resources,
             Text = resources.CombatTexts,
-            // The turn menu's words DS:2F8C (tpov_005f:0de4) and its speed menu's DS:2F11 (tpov_005f:15d0)
-            PodMenuWords = CombatChooser.PodWords(keyed?.GetValueOrDefault("PodCombat.Menu"), 12),
+            // The speed menu's words DS:2F11 (tpov_005f:15d0)
             PodSpeedWords = CombatChooser.PodWords(keyed?.GetValueOrDefault("PodCamp.Speed"), 3),
             PodYesNo = true,
             SpellName = resources.SpellName, // the spell list and the SPELL: line read the chooser's (CombatItemScreens)
         };
-        Drawer = new PodCombatDrawer(game,
+        Art = CombatArt.Pod(game,
             (name, id) => game.Content is Data.Module.GameModule m ? m.ArtData(name, id) : null,
             PodClientWiring.View is { } v ? v.LoadColours : null);
-        Screen = new CombatScreen(View, new CombatArt(), font, runner, Chooser.Text, word)
+        Screen = new CombatScreen(View, Art, font, runner, Chooser.Text, word)
         {
             SotsbItemNames = true,
-            MapDrawer = Drawer.Draw,
         };
         PodHostScreens.Chooser = Chooser;
         PodHostScreens.RunFight = Run;

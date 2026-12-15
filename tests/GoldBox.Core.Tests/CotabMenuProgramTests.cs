@@ -109,7 +109,8 @@ public class CotabMenuProgramTests
     {
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries)
         {
-            string mine = string.Concat(entries.Select(e => e.ToString()[0]));
+            // the program's line (Move View Aim Use Cast Turn Quick Done) read off the shell's
+            string mine = string.Concat(ProgramFightLine.Main(entries).Select(w => w[0]));
             while (true)
             {
                 if (Take("menu") is not { } m)
@@ -120,7 +121,8 @@ public class CotabMenuProgramTests
                     Fails.Add($"{What}: menu line {letters} vs entries {mine}");
                 byte key = (byte)m[2].GetInt32();
                 bool ext = m[3].GetInt32() != 0;
-                var cmd = FightMenu.CotabMenuKey(key, ext, entries);
+                // the program's Done (its sub-routine :1003, trapped) stands for the Done words on the shell's line: End
+                var cmd = !ext && key == 'D' ? FightCommand.End : FightMenu.CotabMenuKey(key, ext, entries);
                 if (cmd is null)
                 {
                     if (Next != "menu")
@@ -142,7 +144,8 @@ public class CotabMenuProgramTests
             }
             if (cmd == FightCommand.GodsIntervene)
                 return Take("call") is { } x && x[1].GetString() == "altX" && x[2].GetInt32() == 1;
-            string name = FightMenu.StepDirection(cmd) is null ? cmd.ToString().ToLowerInvariant() : "move";
+            string name = cmd == FightCommand.End ? "done"
+                : FightMenu.StepDirection(cmd) is null ? cmd.ToString().ToLowerInvariant() : "move";
             if (Take("sub") is not { } s)
                 return true;
             if (s[1].GetString() != name)
@@ -176,7 +179,6 @@ public class CotabMenuProgramTests
         }
 
         public void Act(Fight fight, EclCharacter creature, bool auto) => Call("ai");
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
         public AimKey ChooseAim(FightMenu menu, AimView view) => AimKey.Exit;
         public bool ConfirmFlee(FightMenu menu) => false;
@@ -291,7 +293,6 @@ public class CotabMenuProgramTests
         public int Distance(EclCharacter a, EclCharacter b) => 0;
 
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.Quick;
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
         public AimKey ChooseAim(FightMenu menu, AimView view) => AimKey.Exit;
         public bool ConfirmAttackAlly(FightMenu menu, EclCharacter ally) => false;
         public int? ChooseSpell(FightMenu menu, IReadOnlyList<int> castable) => null;
@@ -342,11 +343,10 @@ public class CotabMenuProgramTests
             return (byte)m[2].GetInt32();
         }
 
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries)
-        {
-            byte key = Read(entries.Select(e => e.ToString().ToUpperInvariant()));
-            return entries.FirstOrDefault(e => e.ToString()[0] == key, DoneCommand.Exit);
-        }
+        /// <summary>The program's Done menu read (its words off the shell's line, ProgramFightLine.Done); the key as the
+        /// shell's command, null for Exit.</summary>
+        public FightCommand? NextDone(IReadOnlyList<FightCommand> entries) =>
+            ProgramFightLine.DoneKey(Read(ProgramFightLine.Done(entries).Select(w => w.ToUpperInvariant())));
 
         public SpeedCommand ChooseSpeed(FightMenu menu, byte speed, IReadOnlyList<SpeedCommand> entries)
         {
@@ -388,7 +388,11 @@ public class CotabMenuProgramTests
             var fight = CurseFight(list, k, script, new GridGeometry());
             fight.Guarded = _ => script.Guarded(); // tpov_00ed:2833's message
             var menu = new FightMenu(fight, list[0], script, script) { GameSpeed = (byte)k.GetProperty("speed").GetInt32() };
-            bool done = menu.Perform(FightCommand.Done);
+            // the program's Done menu :1003 on the shell's line: each word it chose is that word on the line, until a
+            // word ends the turn or Exit (nothing on the line)
+            bool done = false;
+            while (!done && script.NextDone(menu.Entries()) is { } cmd)
+                done = menu.Perform(cmd);
             if (log.Count > 0)
                 fails.Add($"{what}: {log.Count} program steps left ({log.Peek().GetRawText()})");
             if ((done ? 1 : 0) != k.GetProperty("done").GetInt32())
@@ -407,7 +411,8 @@ public class CotabMenuProgramTests
     [OracleFact]
     public void Curses_menu_routine_reads_the_keys_as_modelled()
     {
-        IReadOnlyList<FightCommand> entries = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Quick, FightCommand.Done];
+        // the program's line Move View Aim Quick Done: its hotkeys (Done's D as Delay's letter)
+        IReadOnlyList<FightCommand> entries = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Quick, FightCommand.Delay];
         int n = 0;
         foreach (var k in Root.Value.GetProperty("keys").EnumerateArray())
         {
@@ -430,7 +435,7 @@ public class CotabMenuProgramTests
     [Fact]
     public void Curses_menu_keys_follow_its_sets()
     {
-        IReadOnlyList<FightCommand> entries = [FightCommand.Move, FightCommand.View, FightCommand.Aim, FightCommand.Quick, FightCommand.Done];
+        IReadOnlyList<FightCommand> entries = [FightCommand.Move, FightCommand.Aim, FightCommand.Guard, FightCommand.Quick, FightCommand.Delay, FightCommand.View, FightCommand.Speed, FightCommand.End];
         Assert.Equal(FightCommand.StepSouth, FightMenu.CotabMenuKey(0x50, true, entries)); // '2' through DS:279F
         Assert.Equal(FightCommand.ToggleQuickMagic, FightMenu.CotabMenuKey(0x32, true, entries));
         Assert.Null(FightMenu.CotabMenuKey(0x32, false, entries));

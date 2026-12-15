@@ -87,7 +87,7 @@ public class CotabItemAimTests
             }
             Assert.True(player.FightView.Active && runner.Pending is ChoiceRequest, string.Join(" | ", seen.Take(6)) + " pending " + runner.Pending + " fault " + runner.Fault + " fight " + player.FightView.Active + " busy " + runner.Busy);
             var menu = Assert.IsType<ChoiceRequest>(runner.Pending);
-            Assert.Equal(["MOVE", "VIEW", "AIM", "USE"], menu.Items.Take(4));
+            Assert.Equal(["MOVE", "AIM", "USE"], menu.Items.Take(3)); // the shell's line
             Key(r, Keys.U);                                // Use: the Items page
             Assert.IsType<PageRequest>(runner.Pending);
             Key(r, Keys.U);                                // Use on the wand

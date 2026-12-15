@@ -524,13 +524,13 @@ public class PodMenuCalls(FightMenu menu)
         FightMenu.GodsIntervene(Fight);
         return true;
     }
-    /// <summary>PoD <c>tpov_0135:141f</c>(creature, margin, cursor): the creature's panel (<see cref="PodCombatScreen.Panel"/>:
+    /// <summary>PoD <c>tpov_0135:141f</c>(creature, margin, cursor): the creature's panel (<see cref="PodCombatSquares.Panel"/>:
     /// arena +4 / +5 set, the view stepped to the creature with the margin, +4 / +5 back). Ghidra lists the parameters in
     /// reverse; the creature is pushed first (s185).</summary>
     public virtual void Panel(EclCharacter c, byte a, byte b)
     {
         if (Fight.Map is CombatMap m)
-            m.PodScreen.Panel(b, a, c);
+            m.PodSquares.Panel(b, a, c);
     }
     /// <summary>PoD <c>tpov_00ec:0c95</c>(creature): the creature shown.</summary>
     public virtual void Show(EclCharacter c) { }

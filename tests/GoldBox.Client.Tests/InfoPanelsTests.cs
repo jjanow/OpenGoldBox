@@ -75,25 +75,19 @@ public class InfoPanelsUnitTests
     }
 
     [Fact]
-    public void Both_options_are_off_by_default_and_saved_in_the_settings_file()
+    public void Party_hud_is_off_by_default_and_saved_in_the_settings_file()
     {
         var s = new ClientSettings();
-        Assert.False(s.CombatInfo);
         Assert.False(s.PartyHud);
-        s.CombatInfo = s.PartyHud = true;
+        s.PartyHud = true;
         var back = ClientSettings.FromJson(s.ToJson());
-        Assert.True(back.CombatInfo);
         Assert.True(back.PartyHud);
         int saved = 0;
-        var t = SettingToggle.CombatInfo(back, () => saved++);
-        Assert.Equal("COMBAT INFO: ON", t.Row);
-        t.Flip();
-        Assert.False(back.CombatInfo);
         bool? applied = null;
         var h = SettingToggle.PartyHud(back, v => applied = v, () => saved++);
         h.Flip();
         Assert.False(applied);
-        Assert.Equal(2, saved);
+        Assert.Equal(1, saved);
     }
 
     [Theory]
@@ -184,12 +178,12 @@ public class InfoPanelsGameTests
         var input = new ActionInput(InputBindings.Defaults());
         var highlight = new MenuHighlight { Index = ExploreScreen.LoadMenuIndex(game.Content.SaveFolder, 'A') };
         var host = new StackHost();
-        var settings = new ClientSettings { CombatInfo = on, PartyHud = on };
+        var settings = new ClientSettings { PartyHud = on };
         var g = game;
         var resources = ClientResources.Load(dir);
         var screen = new ExploreScreen(game, player, runner, host, highlight: highlight)
         {
-            Info = new InfoPanels(game.Art.Font, host, resources, () => settings.CombatInfo, () => settings.PartyHud)
+            Info = new InfoPanels(game.Art.Font, host, resources, () => settings.PartyHud)
             {
                 Fight = player.FightView,
                 Party = () => g.Memory.Party,
@@ -347,14 +341,14 @@ public class InfoPanelsGameTests
         Do(() => Key(r, Keys.A));
         Do(() => Key(r, Keys.N));
         Do(() => Press(r, GameAction.Cancel));
-        // The first menus: Done, Guard (the monsters get their rounds of attacks and draws), then everyone on Quick.
+        // The first menus: Guard, or End without it (the monsters get their rounds of attacks and draws), then
+        // everyone on Quick.
         int menus = 0;
         for (int g = 0; g < 600 && v.Active; g++)
         {
             if (AtMainMenu(r))
-                Do(() => Key(r, menus++ < 12 ? Keys.D : Keys.Q));
-            else if (v.Mode == CombatMode.Done && r.Runner.Pending is ChoiceRequest done && done.Items.Any(i => i.StartsWith('G')))
-                Do(() => Key(r, Keys.G));
+                Do(() => Key(r, menus++ >= 12 ? Keys.Q
+                    : r.Runner.Pending is ChoiceRequest line && line.Items.Any(i => i.StartsWith('G')) ? Keys.G : Keys.E));
             else if (r.Runner.Pending is ChoiceRequest { CancelIndex: not null } && v.Mode is CombatMode.Question or CombatMode.Aim)
                 Do(() => Press(r, GameAction.Cancel));
             else
@@ -383,24 +377,9 @@ public class InfoPanelsGameTests
         on!.Runner.Dispose();
 
         Assert.True(openedOn >= 20 && openedOn * 2 >= stepsOn.Count, $"the page opened {openedOn} times in {stepsOn.Count} steps");
-        Assert.Contains(stepsOn, s => s.Contains(" Done ", StringComparison.Ordinal));
+        Assert.Contains(stepsOn, s => s.Contains(" Menu ", StringComparison.Ordinal));
         Assert.Equal(stepsOff, stepsOn);
         Assert.Equal(endOff, endOn);
-    }
-
-    [PorFact]
-    public void With_combat_info_off_the_keys_and_clicks_do_what_they_did()
-    {
-        Rig? r = null;
-        for (uint seed = 1; seed < 40 && r is null; seed++)
-            r = ToFight(seed, on: false);
-        Assert.NotNull(r);
-        Key(r!, Keys.Tab);
-        Pad(r!, Buttons.Y);
-        Click(r!, CombatScreen.PanelCol * 8 + 4, 12);
-        Assert.Equal(0, r!.Host.Pushes);
-        Assert.True(AtMainMenu(r));
-        r.Runner.Dispose();
     }
 
     [PorFact]

@@ -5,53 +5,66 @@ using GoldBox.Data.Pod;
 
 namespace GoldBox.Client.Play;
 
-/// <summary>
-/// PoD's fight map in VGA on the Client (docs/re/pod-combat.md "Hosting"; pod-art.md section 10): the 7 × 7 view from
-/// the view origin, each square's ground DUNGCOM 1 (WILDCOM 1 outdoors) item = the terrain's tile byte at pixel
-/// (8 + 24 · column, 8 + 24 · row), then each creature's icon by PoD <c>tpov_013e:04b3</c> (<see cref="PodCombatIcons"/>:
-/// mirrored for a facing of 4 or more, see-through 8): a monster's the CPIC block LOADMON put in its slot (record +0x19C;
-/// pose 1 = block + 0x80 while it attacks), a party member's its CBODY with the CHEAD over its top rows (record +0x19A /
-/// +0x19B, "T" (+0x40) for icon size 2, <see cref="PodCombatIcons.Loads"/>), merged and recoloured with the member's
-/// colours as PoD <c>tpov_006e:07ff</c> builds it (<see cref="PodMemberIcon"/>). The stills' colours go into the
-/// screen's DAC (<see cref="PodClientView.LoadColours"/>).
-/// </summary>
-public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> block, Action<PodColours>? colours)
+/// <summary>Pools of Darkness's VGA combat art (moved here from the PoD drawer, backlog step 18b merge step 10).</summary>
+public sealed partial class CombatArt
 {
-    public const int MapX = 8, MapY = 8, Square = 24, Squares = 7, SeeThrough = 8;
+    private const int PodMapX = 8, PodMapY = 8, PodSquare = 24, PodSquares = 7, PodSeeThrough = 8;
 
     /// <summary>The cursor icon 0x1C's still: COMSPR 0x1C − 0x0D (tpov_0065:1c1e's loads).</summary>
-    public const int CursorBlock = PodCombatScreen.CursorIcon - 0x0D;
+    public const int PodCursorBlock = PodCombatSquares.CursorIcon - 0x0D;
 
+    /// <summary>The downed picture DS:9E74 (icon slot 0x16): COMSPR 0x16 − 0x0D; DS:9E78 is its second pose (+ 0x80).</summary>
+    public const int PodDownedBlock = 0x16 - 0x0D;
+
+    private PodGame? _podGame;
+    private Func<string, int, byte[]?>? _podBlock;
+    private Action<PodColours>? _podColours;
     private readonly Dictionary<(string, int), PodStill?> _stills = [];
+
+    /// <summary>
+    /// Pools of Darkness's VGA combat art (docs/re/pod-combat.md "Hosting"; pod-art.md section 10): the ground DUNGCOM 1
+    /// (WILDCOM 1 outdoors) item = the terrain's tile byte, each creature's icon by PoD <c>tpov_013e:04b3</c>
+    /// (<see cref="PodCombatIcons"/>: mirrored for a facing of 4 or more, see-through 8): a monster's the CPIC block
+    /// LOADMON put in its slot (record +0x19C; pose 1 = block + 0x80 while it attacks), a party member's its CBODY with
+    /// the CHEAD over its top rows (record +0x19A / +0x19B, "T" (+0x40) for icon size 2, <see cref="PodCombatIcons.Loads"/>),
+    /// merged and recoloured with the member's colours as PoD <c>tpov_006e:07ff</c> builds it (<see cref="PodMemberIcon"/>).
+    /// The stills' colours go into the screen's DAC (<paramref name="colours"/>). The combat screen draws its map window
+    /// with <see cref="DrawPodMap"/>.
+    /// </summary>
+    public static CombatArt Pod(PodGame game, Func<string, int, byte[]?> block, Action<PodColours>? colours) =>
+        new() { _podGame = game, _podBlock = block, _podColours = colours };
+
+    /// <summary>The art is PoD's VGA art (<see cref="Pod"/>): the map window is <see cref="DrawPodMap"/>'s.</summary>
+    public bool IsPod => _podGame is not null;
 
     private PodStill? Still(string name, int id)
     {
         if (!_stills.TryGetValue((name, id), out var s))
         {
-            s = block(name, id) is { } b ? PodStill.TryDecode(b) : null;
+            s = _podBlock?.Invoke(name, id) is { } b ? PodStill.TryDecode(b) : null;
             _stills[(name, id)] = s;
         }
         return s;
     }
 
-    /// <summary>The map part of the combat screen for <paramref name="view"/>'s fight.</summary>
-    public void Draw(IndexedFrame f, CombatView view)
+    /// <summary>PoD's map window of the combat screen for <paramref name="view"/>'s fight.</summary>
+    public void DrawPodMap(IndexedFrame f, CombatView view)
     {
         if (view.Fight is not { Map: CombatMap map } fight)
             return;
         var ground = Still(view.Dungeon ? "DUNGCOM" : "WILDCOM", 1);
-        var box = view.Cursor is not null ? Still("COMSPR", CursorBlock) : null; // its colours 64..95 with the fight's (tpov_0065:1ca0)
+        var box = view.Cursor is not null ? Still("COMSPR", PodCursorBlock) : null; // its colours 64..95 with the fight's (tpov_0065:1ca0)
         Colours(ground, map);
-        int x1 = MapX + Squares * Square, y1 = MapY + Squares * Square;
-        for (int r = 0; r < Squares; r++)
-            for (int c = 0; c < Squares; c++)
+        int x1 = PodMapX + PodSquares * PodSquare, y1 = PodMapY + PodSquares * PodSquare;
+        for (int r = 0; r < PodSquares; r++)
+            for (int c = 0; c < PodSquares; c++)
             {
                 int x = view.ViewX + c, y = view.ViewY + r;
                 if (!CombatArena.InArena(x, y) || ground is null)
                     continue;
                 int tile = map.Tables.Tile(map.Arena[x, y]);
                 if (tile >= 0 && tile < ground.Items.Count)
-                    VgaDraw.Picture(f, MapX + c * Square, MapY + r * Square, ground.Width, ground.Height, ground.Items[tile]);
+                    VgaDraw.Picture(f, PodMapX + c * PodSquare, PodMapY + r * PodSquare, ground.Width, ground.Height, ground.Items[tile]);
             }
         // The cursor box PoD tpov_0135:02ac (PodCombatScreen.DrawCursor): over each cell of an icon of the cursor's size
         // (arena +5) in view the icon 0x1C, see-through 8, under the creature drawn next. The fight start tpov_0065:1c1e
@@ -60,8 +73,8 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
         {
             for (int k = 0; k < map.IconCells; k++)
                 if (map.IconCell(view.CursorSize, k, out int dx, out int dy) && view.InView(cur.X + dx, cur.Y + dy))
-                    VgaDraw.PictureIn(f, MapX, MapY, x1 - MapX, y1 - MapY, MapX + (cur.X + dx - view.ViewX) * Square,
-                        MapY + (cur.Y + dy - view.ViewY) * Square, box.Width, box.Height, box.Items[0], SeeThrough);
+                    VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY, PodMapX + (cur.X + dx - view.ViewX) * PodSquare,
+                        PodMapY + (cur.Y + dy - view.ViewY) * PodSquare, box.Width, box.Height, box.Items[0], PodSeeThrough);
         }
         foreach (var c in fight.List)
         {
@@ -70,12 +83,24 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
             var (x, y) = map.Position(c);
             int facing = fight.Record(c)[CombatRecord.Facing];
             bool attack = view.Attacking.Contains(c);
-            int px = MapX + (x - view.ViewX) * Square, py = MapY + (y - view.ViewY) * Square;
-            foreach (var (still, pose) in Icon(c, attack))
+            int px = PodMapX + (x - view.ViewX) * PodSquare, py = PodMapY + (y - view.ViewY) * PodSquare;
+            foreach (var (still, pose) in PodIcon(c, attack))
             {
                 var pixels = PodCombatIcons.Draw(still.Items[Math.Min(pose, still.Items.Count - 1)], still.Width, still.Height, facing, 0, 0)!.Value.Pixels;
-                VgaDraw.PictureIn(f, MapX, MapY, x1 - MapX, y1 - MapY, px, py, still.Width, still.Height, pixels, SeeThrough);
+                VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY, px, py, still.Width, still.Height, pixels, PodSeeThrough);
             }
+        }
+        // A creature leaving play (the shell's downed picture on every game; PoD tpov_0135:0f14 shows its frames DS:9E74 /
+        // DS:9E78, icon slot 0x16's two poses: COMSPR 0x16 − 0x0D = 9 and its block + 0x80) over each cell of its icon
+        // in view, see-through 8. Before step 18b merge step 10 a PoD fight drew none (a stoned or turned creature
+        // vanished unseen).
+        if (view.HitMarker is { } hm
+            && ((view.HitMarkerAlt ? Still("COMSPR", PodDownedBlock + 0x80) : null) ?? Still("COMSPR", PodDownedBlock)) is { Items.Count: > 0 } dn)
+        {
+            for (int k = 0; k < map.IconCells; k++)
+                if (map.IconCell(view.HitMarkerSize, k, out int dx, out int dy) && view.InView(hm.X + dx, hm.Y + dy))
+                    VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY, PodMapX + (hm.X + dx - view.ViewX) * PodSquare,
+                        PodMapY + (hm.Y + dy - view.ViewY) * PodSquare, dn.Width, dn.Height, dn.Items[0], PodSeeThrough);
         }
         // The moving icon of a flight (PoD tpov_00ec:1f07 drawing the frames tpov_00ec:1cbc loaded; CombatChooser's
         // DrawFlying sets view.Flying): icon slot n holds COMSPR n − 0x0D (its second picture the block + 0x80, mirrored
@@ -84,8 +109,8 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
         if (view.Flying is { } fy && Still("COMSPR", fy.Sprite) is { Items.Count: > 0 } fs)
         {
             var pixels = fy.Mirror ? PodCombatIcons.Mirror(fs.Items[0], fs.Width, fs.Height) : fs.Items[0];
-            VgaDraw.PictureIn(f, MapX, MapY, x1 - MapX, y1 - MapY, MapX + fy.Cx * (Square / 3), MapY + fy.Cy * (Square / 3),
-                fs.Width, fs.Height, pixels, SeeThrough);
+            VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY, PodMapX + fy.Cx * (PodSquare / 3), PodMapY + fy.Cy * (PodSquare / 3),
+                fs.Width, fs.Height, pixels, PodSeeThrough);
         }
     }
 
@@ -96,7 +121,7 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
     /// </summary>
     private void Colours(PodStill? ground, CombatMap map)
     {
-        if (colours is null)
+        if (_podColours is not { } colours || _podGame is not { } game)
             return;
         if (ground is not null)
             colours(ground.Colours);
@@ -108,8 +133,10 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
     }
 
     /// <summary>The stills of a creature's icon in drawing order (a member: body then head).</summary>
-    private IEnumerable<(PodStill Still, int Pose)> Icon(EclCharacter c, bool attack)
+    private IEnumerable<(PodStill Still, int Pose)> PodIcon(EclCharacter c, bool attack)
     {
+        if (_podGame is not { } game)
+            yield break;
         int slot = c[CreatureField.IconOrder];
         if (game.CombatPictures.TryGetValue(slot, out byte pic))
         {
@@ -118,22 +145,22 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
                 yield return (p, 0);
             yield break;
         }
-        if ((Member(c, attack ? 1 : 0) ?? Member(c, 0)) is { } m)
+        if ((PodMember(c, attack ? 1 : 0) ?? PodMember(c, 0)) is { } m)
             yield return (m, 0);
     }
 
-    private readonly Dictionary<(string, int), PodStill?> _members = [];
+    private readonly Dictionary<(string, int), PodStill?> _podMembers = [];
 
     /// <summary>
     /// A party member's icon pose as PoD <c>tpov_006e:07ff(1)</c> builds it into the member's slot
     /// (<see cref="PodMemberIcon.Build"/>, VGA): the CBODY pose with the CHEAD pose merged over it (the head's pixels
     /// but its see-through 8), recoloured by root <c>3051</c> with the member's six colour bytes; drawn with see-through 8.
     /// </summary>
-    private PodStill? Member(EclCharacter c, int pose)
+    private PodStill? PodMember(EclCharacter c, int pose)
     {
         var icon = c.Record.AsSpan(PodMemberIcon.Head, PodMemberIcon.Colours + 6 - PodMemberIcon.Head);
         var key = (Convert.ToHexString(icon), pose);
-        if (_members.TryGetValue(key, out var built))
+        if (_podMembers.TryGetValue(key, out var built))
             return built;
         PodStill? still = null;
         var body = PodMemberIcon.Build(2, c.Record, 1, (name, block, _, p) =>
@@ -142,11 +169,11 @@ public sealed class PodCombatDrawer(PodGame game, Func<string, int, byte[]?> blo
                 return null;
             if (name == "CBODY")
                 still = s;
-            return new PodMemberIcon.Picture((byte[])s.Items[0].Clone(), s.Height, s.Width / 8, SeeThrough, null);
+            return new PodMemberIcon.Picture((byte[])s.Items[0].Clone(), s.Height, s.Width / 8, PodSeeThrough, null);
         }, new GoldBox.Core.Ecl.TurboPascalRandom(0));
         if (still is not null && body[pose] is { } b)
             built = still with { Items = [b.Data] };
-        _members[key] = built;
+        _podMembers[key] = built;
         return built;
     }
 }

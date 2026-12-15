@@ -115,6 +115,13 @@ public sealed partial class FightSpells
         c[0x1ED] = 0;
         c[0x1EE] = 1;
         c[0x1FC] = hp;
+        // tpov_0135:141f(creature, 3, 0) with DS:AEF0 = 1: the view stepped to the creature with margin 3 (its origin
+        // the screen then shows; the port had left it out, so a creature gated in out of view was not seen)
+        if (_fight?.Geometry is CombatMap shown && shown.PodSquares.GameMode == 5)
+        {
+            shown.PodSquares.Drawing = true;
+            shown.PodSquares.Panel(0, 3, c);
+        }
         Effects.EffectMessage(c, EffectTexts.PodGatesIn); // PoD tpov_00ec:2601(creature, 1, CS:6293)
         FightRules.CountTeams(Effects.List?.Invoke() ?? [], F);
         return true;

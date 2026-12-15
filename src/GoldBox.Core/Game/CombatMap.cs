@@ -291,7 +291,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         }
         if (Pod)
         {
-            DownedPod(c, fight); // PoD tpov_0135:0f14 (CombatMap.PodScreen.cs)
+            DownedPod(c, fight); // PoD tpov_0135:0f14 (CombatMap.PodSquares.cs)
             return;
         }
         int slot = Slot(c);
@@ -324,7 +324,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     public bool TryPlace(EclCharacter c, int x, int y, bool moving, FightState fight)
     {
         if (Pod)
-            return TryPlacePod(c, x, y, moving, fight); // PoD tpov_0135:122b (CombatMap.PodScreen.cs)
+            return TryPlacePod(c, x, y, moving, fight); // PoD tpov_0135:122b (CombatMap.PodSquares.cs)
         if (Sotsb)
             return TryPlaceSotsb(c, x, y, moving, fight);
         int slot = Slot(c);

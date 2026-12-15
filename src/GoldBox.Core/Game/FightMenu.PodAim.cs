@@ -87,14 +87,14 @@ public sealed partial class FightMenu
 
     /// <summary>
     /// <see cref="IPodAimHost"/> on the menu: the view, panel and weapon calls are PoD's ports
-    /// (<see cref="PodAimHostBase"/> on the map's <see cref="CombatMap.PodScreen"/>); the menus go to the chooser with
+    /// (<see cref="PodAimHostBase"/> on the map's <see cref="CombatMap.PodSquares"/>); the menus go to the chooser with
     /// what <see cref="PodAim.MenuView"/> says they are on; the text lines are the chooser's (it draws the range line and
     /// the panel with the menu); the cursor flies by <see cref="FightState.Flight"/>; the ally question is
     /// <see cref="IFightMenuChooser.ConfirmAttackAlly"/>; the attack is <see cref="Fight.Attack"/> (the note
     /// <c>tpov_00a1:182a</c> and the attack <c>:18b9</c>).
     /// </summary>
     internal sealed class PodMenuAimHost(FightMenu menu, PodAim aim)
-        : PodAimHostBase(((CombatMap)menu.Fight.Map!).PodScreen, menu.Fight.Items)
+        : PodAimHostBase(((CombatMap)menu.Fight.Map!).PodSquares, menu.Fight.Items)
     {
         /// <summary>The walk's extended cursor keys by direction 0..7 (PoD <c>tpov_00a1:2de8</c>).</summary>
         private static readonly byte[] CursorScan = [0x48, 0x49, 0x4D, 0x51, 0x50, 0x4F, 0x4B, 0x47];

@@ -21,7 +21,7 @@ public sealed record CursorWalk(int X, int Y);
 public sealed record AimPick(int X, int Y);
 
 /// <summary>What the combat screen shows in each phase (the line on rows 23/24 and what the map highlights).</summary>
-public enum CombatMode { Watch, Menu, Move, Aim, Manual, Done, Speed, Question, Spell, Page }
+public enum CombatMode { Watch, Menu, Move, Aim, Manual, Speed, Question, Spell, Page }
 
 /// <summary>
 /// The combat screen's state: the fight, the creature whose turn it is, the one the panel shows, the view's upper-left
@@ -245,7 +245,7 @@ public sealed class CombatView
     public bool Rebuild(int x, int y, int delta)
     {
         // PoD: the program keeps the origin in the arena (+2 / +3), moved by its own scroll PoD tpov_0135:08bf on the
-        // panels, steps and turns (PodCombatScreen, PodCombatView.Scroll); the view shows that origin (s185 lane E)
+        // panels, steps and turns (PodCombatSquares, PodCombatView.Scroll); the view shows that origin (s185 lane E)
         if (Fight is { Pod: true, Map: CombatMap pm })
         {
             bool moved = ViewX != pm.Arena.ViewX || ViewY != pm.Arena.ViewY;
@@ -1412,9 +1412,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             case EffectEvent.StatusDone:
                 // 0xED2E–0xED49: CreatureDowned when still out of play (its picture and pause), then PauseOnly whatever
                 // happened, then START 0x17E3 (rows 10–21 cleared). PoD's tpov_00e2:0000 (read s191 from its bytes,
-                // :002a–:00b7) has no CreatureDowned: the line (tpov_00ec:1b08, pause flag 0), the status, the map
-                // removal, one delay root:047f:0d1a and the clear :1bef. DOSBox-X s190: an ogre's death line ~0.2 s.
-                if (c[FightRules.InPlay] == 0 && !fight.Pod)
+                // :002a–:00b7) has no CreatureDowned (the line, the status, the map removal, one delay and the clear): the
+                // shell shows the downed picture on every game (step 18b merge step 10; a PoD creature stoned or killed
+                // by an effect had vanished unseen).
+                if (c[FightRules.InPlay] == 0)
                     Downed(c);
                 Pause(MessageMs);
                 ClearMessageWindow();
@@ -1777,10 +1778,6 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     // ---- IFightMenuChooser -------------------------------------------------------------------------------------------
 
-    /// <summary>PoD's turn menu line DS:2F8C (<c>tpov_005f:0de4</c>), its twelve words by code
-    /// (<see cref="FightMenu.PodMove"/> … <see cref="FightMenu.PodEnd"/>); null outside PoD.</summary>
-    public IReadOnlyList<string>? PodMenuWords { get; set; }
-
     /// <summary>PoD's fight: its yes / no questions (<c>tpov_0108:2254</c>) ask again on Escape.</summary>
     public bool PodYesNo { get; set; }
 
@@ -1792,28 +1789,13 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     public static string[]? PodWords(string? line, int count) =>
         line?.Split([' ', '@'], StringSplitOptions.RemoveEmptyEntries) is { } w && w.Length == count ? w : null;
 
-    /// <summary>The main menu's words, per entry (the program's strings 0x9E00–0x9E21; PoD's DS:2F8C,
-    /// <see cref="PodMenuWords"/>).</summary>
-    public string Word(FightCommand c)
+    /// <summary>The shell's combat line's words (backlog step 18b merge step 10; docs/reference-experience.md
+    /// "Encounters and combat"): one word per command on every game, its first letter its hotkey.</summary>
+    public static string Word(FightCommand c) => c switch
     {
-        if (PodMenuWords is { Count: 12 } pw && FightMenu.PodCode(c) is byte code)
-            return pw[code];
-        IReadOnlyList<string> W(CombatMsg m) => Text.Words(m);
-        string Pick(CombatMsg m, int i, string ours) => W(m) is var w && w.Count > i ? w[i] : ours;
-        return c switch
-        {
-            FightCommand.Move => Pick(CombatMsg.MenuMove, 0, "MOVE"),
-            FightCommand.View => Pick(CombatMsg.MenuViewAim, 0, "VIEW"),
-            FightCommand.Aim => Pick(CombatMsg.MenuViewAim, 1, "AIM"),
-            FightCommand.Use => Pick(CombatMsg.MenuUse, 0, "USE"),
-            FightCommand.Cast => Pick(CombatMsg.MenuCast, 0, "CAST"),
-            FightCommand.Turn => Pick(CombatMsg.MenuTurn, 0, "TURN"),
-            FightCommand.Quick => Pick(CombatMsg.MenuQuickDone, 0, "QUICK"),
-            FightCommand.Done => Pick(CombatMsg.MenuQuickDone, 1, "DONE"),
-            FightCommand.Fire => FireWord, // ours, option WEAPON SETS (no program string)
-            _ => c.ToString().ToUpperInvariant(),
-        };
-    }
+        FightCommand.Fire => FireWord, // ours, option WEAPON SETS
+        _ => c.ToString().ToUpperInvariant(),
+    };
 
     /// <summary>
     /// Answers of the main menu's request beyond its entries: the keys the menu takes whether or not anything is shown
@@ -1831,30 +1813,14 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>The fight menu's word for the WEAPON SETS option's FIRE (ours; hotkey F, pad X).</summary>
     public const string FireWord = "FIRE";
 
-    /// <summary>
-    /// The menu's words as shown on row 24: the program's words, except that when the line would pass the row's 40
-    /// columns (only with option WEAPON SETS's FIRE: a fighter / cleric with spells, Turn and a bow gives MOVE VIEW AIM
-    /// FIRE USE CAST TURN QUICK DONE, 43) every word is cut to its first three letters (MOV VIE AIM FIR USE CAS TUR QUI
-    /// DON, 35), so every entry stays drawn (user, s86). The hotkeys are the first letters, so they are unchanged.
-    /// </summary>
-    public List<string> ShownWords(IReadOnlyList<FightCommand> entries)
-    {
-        var words = entries.Select(Word).ToList();
-        if (words.Sum(w => w.Length + 1) - 1 <= 40)
-            return words;
-        return [.. words.Select(w => w.Length > 3 ? w[..3] : w)];
-    }
-
     public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries)
     {
         View.Page = null;
         ShowCurrent(menu);
         _goal = null;
-        // PoD's line DS:2F8C has an '@' after Quick (always offered): the menu routine tpov_0108:1009 draws the words
-        // up to Quick on row 23 and the rest on row 24, whole (tpov_0108:025a).
-        int? second = menu.Fight.Pod ? PodSecondRow(entries) : null;
-        var words = second is null ? ShownWords(entries) : [.. entries.Select(Word)];
-        int i = Choose(CombatMode.Menu, null, words, secondRow: second);
+        // The shell's line on two rows (PoD's DS:2F8C has its '@' after Quick): the words up to Quick on row 23, the
+        // rest on row 24.
+        int i = Choose(CombatMode.Menu, null, [.. entries.Select(Word)], secondRow: SecondRow(entries));
         switch (i)
         {
             case AnswerQuickMagic: return FightCommand.ToggleQuickMagic;
@@ -1871,32 +1837,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         return cmd;
     }
 
-    /// <summary>PoD's turn menu: the index of the first word on the second row (the one after Quick, where DS:2F8C's
-    /// '@' stands; PoD <c>tpov_0108:0135</c>'s count at the '@'); null when Quick is not offered (one row).</summary>
-    public static int? PodSecondRow(IReadOnlyList<FightCommand> entries)
+    /// <summary>The combat line: the index of the first word on the second row (the one after Quick, where PoD's
+    /// DS:2F8C has its '@'); null when Quick is not offered (one row).</summary>
+    public static int? SecondRow(IReadOnlyList<FightCommand> entries)
     {
         int q = -1;
         for (int k = 0; k < entries.Count; k++)
             if (entries[k] == FightCommand.Quick)
                 q = k;
         return q >= 0 && q + 1 < entries.Count ? q + 1 : null;
-    }
-
-    public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries)
-    {
-        var t = Text;
-        string W(DoneCommand d) => d switch
-        {
-            DoneCommand.Guard => t.Words(CombatMsg.DoneGuard).FirstOrDefault() ?? "GUARD",
-            DoneCommand.Delay => t.Words(CombatMsg.DoneDelayQuit).ElementAtOrDefault(0) ?? "DELAY",
-            DoneCommand.Quit => t.Words(CombatMsg.DoneDelayQuit).ElementAtOrDefault(1) ?? "QUIT",
-            DoneCommand.Bandage => t.Words(CombatMsg.DoneBandage).FirstOrDefault() ?? "BANDAGE",
-            DoneCommand.Speed => t.Words(CombatMsg.DoneSpeedExit).ElementAtOrDefault(0) ?? "SPEED",
-            _ => t.Words(CombatMsg.DoneSpeedExit).ElementAtOrDefault(1) ?? "EXIT",
-        };
-        int exit = entries.Count - 1;
-        int i = Choose(CombatMode.Done, null, [.. entries.Select(W)], exit);
-        return entries[Math.Clamp(i, 0, exit)];
     }
 
     public SpeedCommand ChooseSpeed(FightMenu menu, byte speed, IReadOnlyList<SpeedCommand> entries)
@@ -1963,7 +1912,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         {
             if (ReferenceEquals(c, goal))
                 _goal = null;
-            else if (PodMenuWords is not null && _goalSteps > 0 && ReferenceEquals(c, _goalFrom))
+            else if (menu.Fight.Pod && _goalSteps > 0 && ReferenceEquals(c, _goalFrom))
             {
                 // PoD: the aim's list leaves out the aimer's own side (tpov_00a1:3586): a click on a creature not in it
                 // takes Manual and walks the cursor there (the keys a keyboard player would press)
@@ -2024,7 +1973,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.Mode = CombatMode.Aim;
             // PoD: its prompt DS:2A1C ("aim: ") keeps its space before the words, and the aim's own writes of DS:AAE5
             // light a word (AimView.Lit, the first ask only)
-            string aimPrompt = PodMenuWords is null ? Text[CombatMsg.AimPrompt].TrimEnd() : Text[CombatMsg.AimPrompt];
+            string aimPrompt = menu.Fight.Pod ? Text[CombatMsg.AimPrompt] : Text[CombatMsg.AimPrompt].TrimEnd();
             var r = ask(new ChoiceRequest(null, words, false, words.Count - 1)
             {
                 MenuPrompt = aimPrompt,
@@ -2058,7 +2007,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                         if (aim.TargetOffered)
                             return AimKey.Target;
                     }
-                    else if (PodMenuWords is not null)
+                    else if (menu.Fight.Pod)
                     {
                         // PoD: a click on a square with no creature walks the Manual cursor there
                         _cursorGoal = (ap.X, ap.Y);
@@ -2279,7 +2228,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             Centered(who, 3, false);
             ShowPanel(who);
             if (notice == FightNotice.Turned && View.Fight is { Pod: true })
+            {
                 HandlerMessage(who, t[CombatMsg.IsTurned], CombatView.MessageTop, true); // PoD tpov_00e2:149c's 1b08(c, CS:10AE, 10, 1)
+                if (who[FightRules.InPlay] == 0)
+                    Downed(who); // the shell's downed picture (PoD showed none: the creature vanished unseen)
+            }
             else if (notice == FightNotice.Turned)
                 ShowHit(who, t[CombatMsg.IsTurned], effect: true);
             else

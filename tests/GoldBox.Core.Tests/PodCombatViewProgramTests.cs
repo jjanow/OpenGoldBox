@@ -6,28 +6,24 @@ using static GoldBox.Core.Tests.PodCombatAiProgramTests;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// PoD's combat view and square routines of unit <c>tpov_0135</c> (<see cref="PodCombatScreen"/>, docs/re/pod-combat-ai.md
+/// PoD's combat view and square routines of unit <c>tpov_0135</c> (<see cref="PodCombatSquares"/>, docs/re/pod-combat-ai.md
 /// section 13) against the program run under emulation: <c>tools/scripts/pod_combat_view_oracle.py</c>, private
-/// fixtures <c>pod/program-v1.10/combat-view-*.json</c> (made-up fights; the program's answers, drawing calls and the
-/// world after).
+/// fixtures <c>pod/program-v1.10/combat-view-*.json</c> (made-up fights; the program's answers and the world after:
+/// view origin, squares, slots, screen offsets, bodies, combat records and the downed sound). The program's drawing
+/// calls in the fixtures are not compared (backlog step 18b merge step 10: the screen is the shell's); the routines
+/// that only draw (tile <c>:010a</c>, square <c>:0429</c>, cursor <c>:02ac</c>, redraw <c>:067c</c>) are not ported.
 /// </summary>
 public class PodCombatViewProgramTests
 {
     private static JsonElement Load(string name) => JsonDocument.Parse(File.ReadAllText(Find(name)!)).RootElement;
 
-    private sealed class Log : IPodScreenHost
+    /// <summary>The downed sounds started (root:5a00 in the program's log).</summary>
+    private sealed class Log
     {
         public List<string> Lines { get; } = [];
-        public void Blit(int picture, byte mode, byte index, int row3, int col3) => Lines.Add($"blit {picture} {mode} {index} {row3} {col3}");
-        public void BlitOver(int picture, byte mode, byte index, int row3, int col3) => Lines.Add($"blit2 {picture} {mode} {index} {row3} {col3}");
-        public void Icon(byte icon, byte mode, byte facing, byte row, byte col) => Lines.Add($"icon {icon} {mode} {facing} {row} {col}");
-        public void Flush() => Lines.Add("flush");
-        public void Delay(int n) => Lines.Add($"delay {n}");
-        public void DownedSound() => Lines.Add("sound");
-        public void SoundEnd() => Lines.Add("soundEnd");
     }
 
-    private sealed record World(PodCombatScreen Screen, CombatMap Map, List<EclCharacter> Creatures,
+    private sealed record World(PodCombatSquares Screen, CombatMap Map, List<EclCharacter> Creatures,
         List<CombatRecord> Combats, Log Log, byte[] Before);
 
     private static World Build(JsonElement root, JsonElement k)
@@ -55,10 +51,10 @@ public class PodCombatViewProgramTests
         foreach (var c in k.GetProperty("creatures").EnumerateArray())
         {
             var rec = new byte[0x1FE];
-            rec[PodCombatScreen.IconField] = (byte)c.GetProperty("icon").GetInt32();
-            rec[PodCombatScreen.SizeField] = (byte)c.GetProperty("size").GetInt32();
-            rec[PodCombatScreen.StatusField] = (byte)c.GetProperty("status").GetInt32();
-            rec[PodCombatScreen.InPlayField] = (byte)c.GetProperty("inPlay").GetInt32();
+            rec[PodCombatSquares.IconField] = (byte)c.GetProperty("icon").GetInt32();
+            rec[PodCombatSquares.SizeField] = (byte)c.GetProperty("size").GetInt32();
+            rec[PodCombatSquares.StatusField] = (byte)c.GetProperty("status").GetInt32();
+            rec[PodCombatSquares.InPlayField] = (byte)c.GetProperty("inPlay").GetInt32();
             crs.Add(new EclCharacter(rec, 0x1FE, CreatureLayout.Pod));
             var comb = new CombatRecord();
             PodCombatRecord.Load(comb, c.GetProperty("combat").EnumerateArray().Select(b => (byte)b.GetInt32()).ToArray());
@@ -88,7 +84,7 @@ public class PodCombatViewProgramTests
             map.PodClouds.Add(cloud);
         }
         var log = new Log();
-        var screen = new PodCombatScreen(map, c => combats[crs.IndexOf(c)], log)
+        var screen = new PodCombatSquares(map, c => combats[crs.IndexOf(c)], () => log.Lines.Add("sound"))
         {
             GameMode = (byte)k.GetProperty("mode").GetInt32(),
             Drawing = k.GetProperty("draw").GetInt32() != 0,
@@ -112,8 +108,8 @@ public class PodCombatViewProgramTests
                 .Select(v => string.Join(',', v.EnumerateArray().Select(b => b.GetInt32())))),
         };
         foreach (var l in w.GetProperty("log").EnumerateArray())
-            lines.Add(l[0].GetString() == "sound" ? "sound" : string.Join(' ', l.EnumerateArray().Select(v =>
-                v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetInt32().ToString())));
+            if (l[0].GetString() == "sound")
+                lines.Add("sound");
         return string.Join('\n', lines);
     }
 
@@ -189,7 +185,7 @@ public class PodCombatViewProgramTests
         {
             var w = Build(root, k);
             var a = k.GetProperty("args").EnumerateArray().Select(v => (sbyte)(byte)v.GetInt32()).ToArray(); // ty, tx, y, x
-            Assert.Equal(k.GetProperty("result").GetInt32(), PodCombatScreen.Direction(a[3], a[2], a[1], a[0]));
+            Assert.Equal(k.GetProperty("result").GetInt32(), PodCombatSquares.Direction(a[3], a[2], a[1], a[0]));
             var who = k.GetProperty("who");
             Assert.Equal(k.GetProperty("result2").GetInt32(),
                 w.Screen.Direction(w.Creatures[who[1].GetInt32()], w.Creatures[who[0].GetInt32()]));
@@ -202,26 +198,6 @@ public class PodCombatViewProgramTests
         Run("ground", (w, _, a) => w.Map.GroundPod(a[1], a[0]));
 
     /// <summary>PoD tpov_0135:010a, one square's tile.</summary>
-    [FixtureFact("combat-view-tile.json")]
-    public void Tile_tpov_0135_010a_matches_the_program() =>
-        Run("tile", (w, _, a) => { w.Screen.Tile(a[0], a[1], a[2], a[3]); return null; });
-
-    /// <summary>PoD tpov_0135:0429, one square redrawn with its creature.</summary>
-    [FixtureFact("combat-view-square.json")]
-    public void Square_tpov_0135_0429_matches_the_program() =>
-        Run("square", (w, _, a) => { w.Screen.DrawSquare(a[0], a[1]); return null; });
-
-    /// <summary>PoD tpov_0135:02ac, the cursor.</summary>
-    [FixtureFact("combat-view-cursor.json")]
-    public void Cursor_tpov_0135_02ac_matches_the_program() =>
-        Run("cursor", (w, _, a) => { w.Screen.DrawCursor(a[0], a[1]); return null; });
-
-    /// <summary>PoD tpov_0135:067c, a square or a slot's squares redrawn.</summary>
-    [FixtureFact("combat-view-redraw.json")]
-    public void Redraw_tpov_0135_067c_matches_the_program() =>
-        Run("redraw", (w, _, a) => { w.Screen.Redraw(a[0], (byte)a[1], (byte)a[2]); return null; });
-
-    /// <summary>PoD tpov_0135:0a4d, the cursor stepped with the view scroll.</summary>
     [FixtureFact("combat-view-step.json")]
     public void Step_tpov_0135_0a4d_matches_the_program() =>
         Run("step", (w, _, a) => { w.Screen.Step(a[0], a[1], a[2], a[3]); return null; });

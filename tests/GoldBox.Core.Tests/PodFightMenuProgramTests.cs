@@ -283,13 +283,13 @@ public class PodFightMenuProgramTests
             return (fight, c);
         }
         var (fight, c) = One();
-        var menu = new FightMenu(fight, c, new ScriptedChooser(FightCommand.Done, FightCommand.Cast, FightCommand.End));
+        var menu = new FightMenu(fight, c, new ScriptedChooser(FightCommand.Fire, FightCommand.Cast, FightCommand.End));
         menu.Run();
         Assert.Equal(2, menu.Rejected);
         Assert.Equal(0, fight.Record(c).InitiativeValue); // End: tpov_00ec:2cf6
 
         (fight, c) = One();
-        menu = new FightMenu(fight, c, new ScriptedChooser([.. Enumerable.Repeat(FightCommand.Done, 2000)]));
+        menu = new FightMenu(fight, c, new ScriptedChooser([.. Enumerable.Repeat(FightCommand.Fire, 2000)]));
         menu.Run();
         Assert.Equal(0, fight.Record(c).InitiativeValue);
     }

@@ -7,8 +7,8 @@ namespace GoldBox.Client.Screens;
 
 /// <summary>
 /// The explore screen's hook for the read-only info pages (phase 6 lanes C and D, docs/info-panels.md): the combat
-/// information page (<see cref="CombatInfoScreen"/>, option COMBAT INFO) and the party HUD page
-/// (<see cref="PartyHudScreen"/>, option PARTY HUD). With both options off it never acts, so play is as without it.
+/// information page (<see cref="CombatInfoScreen"/>, standard since backlog step 18b merge step 10: the 1992 shell's aim
+/// shows any combatant's details) and the party HUD page (<see cref="PartyHudScreen"/>, option PARTY HUD).
 /// <para>
 /// The screen asks it right after its own Controls check and before the combat screen or its own logic reads the frame's
 /// input (<see cref="ActionInput.ReadingKeys"/>): a press it takes opens a page and the frame ends there, so the press
@@ -16,7 +16,7 @@ namespace GoldBox.Client.Screens;
 /// logic's request, so the game waits; closing the page goes back to the same request.
 /// </para>
 /// </summary>
-public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources resources, Func<bool> combatInfo, Func<bool> partyHud)
+public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources resources, Func<bool> partyHud)
 {
     /// <summary>The fight's state (the combat screen's <see cref="CombatView"/>).</summary>
     public required CombatView Fight { get; init; }
@@ -34,7 +34,7 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
         {
             // A click asked for the page (MapClick runs inside the window's click loop, where no screen may be pushed).
             _clicked = false;
-            if (Fight.Active ? combatInfo() : partyHud())
+            if (Fight.Active || partyHud())
             {
                 if (Fight.Active)
                     OpenCombat();
@@ -45,7 +45,7 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
         }
         if (Fight.Active)
         {
-            if (!combatInfo() || !input.Pressed(GameAction.CombatInfo))
+            if (!input.Pressed(GameAction.CombatInfo))
                 return false;
             OpenCombat();
             return true;
@@ -56,7 +56,7 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
     }
 
     /// <summary>
-    /// A click that opens a page (at the screen's next update, <see cref="Open"/>): in a fight with COMBAT INFO on, a left click on the status panel's name row (columns
+    /// A click that opens a page (at the screen's next update, <see cref="Open"/>): in a fight, a left click on the status panel's name row (columns
     /// 23–38 of row 1, the creature the panel shows) while the combat screen is up (no list or page over it); outside a
     /// fight with PARTY HUD on, a right click on the party list (columns 17–39, rows 4–11) while no request waits (on
     /// the command line a right click does nothing in the program's screen).
@@ -66,7 +66,7 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
         int col = click.X / 8, row = click.Y / 8;
         if (Fight.Active)
         {
-            if (!combatInfo() || click.Right || row != 1 || col < CombatScreen.PanelCol || Fight.Page is not null
+            if (click.Right || row != 1 || col < CombatScreen.PanelCol || Fight.Page is not null
                 || Fight.KeptList is not null || pending is ListRequest)
                 return false;
             return _clicked = true;

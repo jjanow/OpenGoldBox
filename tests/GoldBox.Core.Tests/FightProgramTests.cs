@@ -403,7 +403,7 @@ public class FightProgramTests
     /// <summary>The menu routine 0x2CC8C as the oracle scripted it: each call takes the next logged (line, key, speed).</summary>
     private sealed class LoggedChooser(Queue<JsonElement> calls, string what, List<string> fails) : IFightMenuChooser
     {
-        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.Done;
+        public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.End;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
         public AimKey ChooseAim(FightMenu menu, AimView view) => default;
         public bool ConfirmFlee(FightMenu menu) => false;
@@ -423,13 +423,15 @@ public class FightProgramTests
             return (letters, c[1].GetInt32(), c[2].GetInt32());
         }
 
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries)
+        /// <summary>The program's Done menu 0xA64C read (its words off the shell's line, ProgramFightLine.Done); the key
+        /// as the shell's command, null for Exit.</summary>
+        public FightCommand? NextDone(IReadOnlyList<FightCommand> entries)
         {
-            string mine = string.Concat(entries.Select(e => e.ToString()[0]));
+            string mine = string.Concat(ProgramFightLine.Done(entries).Select(w => w[0]));
             var (letters, key, _) = Next(mine);
             if (letters != mine)
                 fails.Add($"{what}: Done line {letters} vs entries {mine}");
-            return entries.FirstOrDefault(e => e.ToString()[0] == key, DoneCommand.Exit);
+            return ProgramFightLine.DoneKey(key);
         }
 
         public SpeedCommand ChooseSpeed(FightMenu menu, byte speed, IReadOnlyList<SpeedCommand> entries)
@@ -443,7 +445,7 @@ public class FightProgramTests
     }
 
     [OracleFact]
-    public void The_Done_and_Speed_menus_match_0xA64C_and_0xA8FD()
+    public void The_Done_words_and_Speed_match_0xA64C_and_0xA8FD()
     {
         var fails = new List<string>();
         int n = 0;
@@ -456,11 +458,16 @@ public class FightProgramTests
             foreach (var cb in k.GetProperty("combat").EnumerateArray())
                 Convert.FromHexString(cb.GetString()!).CopyTo(fight.Record(list[ci++]).Bytes, 0);
             var calls = new Queue<JsonElement>(k.GetProperty("log").EnumerateArray());
-            var menu = new FightMenu(fight, list[0], new LoggedChooser(calls, what, fails))
+            var chooser = new LoggedChooser(calls, what, fails);
+            var menu = new FightMenu(fight, list[0], chooser)
             {
                 GameSpeed = (byte)k.GetProperty("speed").GetInt32(),
             };
-            bool done = menu.DoneMenu();
+            // the program's Done menu on the shell's line: each word it chose is that word on the line, until a word
+            // ends the turn or Exit (nothing on the line)
+            bool done = false;
+            while (!done && chooser.NextDone(menu.Entries()) is { } cmd)
+                done = menu.Perform(cmd);
             if ((done ? 1 : 0) != k.GetProperty("done").GetInt32() || menu.GameSpeed != k.GetProperty("speedAfter").GetInt32())
                 fails.Add($"{what}: done {done}, speed {menu.GameSpeed} vs {k.GetProperty("done")}, {k.GetProperty("speedAfter")}");
             if (calls.Count > 0)
@@ -494,7 +501,8 @@ public class FightProgramTests
     {
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries)
         {
-            string mine = string.Concat(entries.Select(e => e.ToString()[0]));
+            // the program's line (Move View Aim Use Cast Turn Quick Done) read off the shell's
+            string mine = string.Concat(ProgramFightLine.Main(entries).Select(w => w[0]));
             string line = "";
             while (log.Count > 0 && log.Peek()[0].GetString() == "menu")
                 line = log.Dequeue()[1].GetString()!;
@@ -513,7 +521,9 @@ public class FightProgramTests
                 0x32 => FightCommand.ToggleQuickMagic,
                 0x20 => FightCommand.PartyToManual,
                 0x10 => FightCommand.AllQuick,
-                _ => entries.FirstOrDefault(e => e.ToString()[0] == key, (FightCommand)(-1)),
+                // the program's Done (its sub-routine 0xA64C, trapped) stands for the Done words on the shell's line: End
+                'D' => FightCommand.End,
+                _ => entries.FirstOrDefault(e => e.ToString()[0] == key && e < FightCommand.Fire, (FightCommand)(-1)),
             };
         }
 
@@ -538,11 +548,10 @@ public class FightProgramTests
                 Expect("call turn");
                 return true;
             }
-            return Expect("sub " + cmd.ToString().ToLowerInvariant()) == "1";
+            return Expect("sub " + (cmd == FightCommand.End ? "done" : cmd.ToString().ToLowerInvariant())) == "1";
         }
 
         public void Act(Fight fight, EclCharacter creature, bool auto) => Expect("call ai");
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
         public AimKey ChooseAim(FightMenu menu, AimView view) => default;
         public bool ConfirmFlee(FightMenu menu) => false;

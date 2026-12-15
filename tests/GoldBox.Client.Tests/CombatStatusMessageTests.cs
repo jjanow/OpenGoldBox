@@ -126,10 +126,11 @@ public class CombatStatusMessageTests
     }
 
     [PorFact]
-    public void PoDs_status_end_has_no_downed_picture_one_pause_only()
+    public void PoDs_status_end_shows_the_shells_downed_picture_then_its_one_pause()
     {
         // PoD tpov_00e2:0000 (read s191): the line, the status, the map removal, one delay root:047f:0d1a and the clear;
-        // no CreatureDowned. DOSBox-X s190: an ogre's death line ~0.2 s; the Client had held it ~1.2 s.
+        // the program shows no CreatureDowned. The shell shows the downed picture on every game (step 18b merge step
+        // 10: a PoD creature stoned or killed by an effect had vanished unseen), then the line's one pause.
         var dir = Dir()!;
         var r = new Rig(dir);
         var old = r.View.Fight!;
@@ -140,8 +141,7 @@ public class CombatStatusMessageTests
         r.Chooser.EffectMessage(ogre, EffectEvent.FallsDead);
         ogre[FightRules.InPlay] = 0;
         r.Chooser.EffectMessage(ogre, EffectEvent.StatusDone);
-        Assert.Equal([225], r.Pauses.Select(p => p.Ms));
-        Assert.Null(r.Pauses[0].Marker);
+        Assert.Equal([225, 225], r.Pauses.Select(p => p.Ms));  // the downed picture's pause, then the line's (as PoR)
         Assert.True(r.MessageAreaClear);
     }
 

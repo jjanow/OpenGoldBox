@@ -271,7 +271,9 @@ public sealed partial class Fight
             State.AttackRoll = 100;
         Effects.Trigger(FightRules.TriggerAttackRollAttacker, attacker, State);
         Effects.Trigger(FightRules.TriggerAttackRollDefender, defender, State);
-        int mod = (sbyte)(byte)(Memory.Cell(attacker[FightRules.Hostile] == 0 ? CotabPartyThac0Cell : CotabMonsterThac0Cell) ?? 0);
+        // the attacker's side's byte; a party-side attacker also the LEVEL's term (Shell.Rules1992.DifficultyToHit)
+        int mod = Shell.Rules1992.DifficultyToHit.Modifier(attacker[FightRules.Hostile] == 0,
+            (byte)(Memory.Cell(CotabPartyThac0Cell) ?? 0), (byte)(Memory.Cell(CotabMonsterThac0Cell) ?? 0), State.Difficulty);
         return State.AttackRoll >= 0 && State.AttackRoll + attacker[FightRules.Thac0] + mod >= defense;
     }
 

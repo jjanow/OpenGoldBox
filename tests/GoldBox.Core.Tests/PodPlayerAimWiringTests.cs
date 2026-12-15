@@ -22,7 +22,6 @@ public class PodPlayerAimWiringTests
         public List<ManualView> Walk { get; } = [];
         public int AllyAsked { get; private set; }
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.End;
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
         public AimKey ChooseAim(FightMenu menu, AimView view)
         {

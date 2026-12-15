@@ -64,9 +64,6 @@ public sealed class CombatScreen
 
     public bool Active => _view.Active;
 
-    /// <summary>A game's own drawing of the map window (PoD's VGA ground and icons); null: the EGA map below.</summary>
-    public Action<IndexedFrame, CombatView>? MapDrawer { get; init; }
-
     /// <summary>The status words by record byte 0x10C (START DS:1047, 13 bytes each; the panel's out-of-play line).</summary>
     public Func<int, string?> StatusName { get; init; } = _ => null;
 
@@ -183,16 +180,16 @@ public sealed class CombatScreen
             {
                 if (click.Right)
                     return GameAction.Cancel;
-                if (Sotsb && row == MenuRow)
+                if (row == MenuRow)
                 {
-                    // the Amiga's "Undo Done" (h0:4c44, s164): a click on Undo undoes; elsewhere on the row, Done
-                    if (AmigaView.On && _runner.Pending is CombatMoveRequest mr && SotsbMoveMenu(mr.MovementLeft) is var mm
+                    // the shell's Move line "UNDO DONE": a click on UNDO undoes; elsewhere on the row, DONE
+                    if (_runner.Pending is CombatMoveRequest mr && MoveMenu(mr.MovementLeft) is var mm
                         && WordAt(mm.Items, col - MenuStart(mm)) == 0)
                     {
                         Answer(MoveInput.Undo);
                         return null;
                     }
-                    return GameAction.Confirm; // SotSB: its line's one word, " Done"
+                    return GameAction.Confirm;
                 }
                 // The Amiga's map areas round the mover (h0:2a1c4, s164): a click there is that direction's key.
                 if (Sotsb && AmigaView.On && AmigaSotsbAreaAt(click) is int area)
@@ -245,13 +242,13 @@ public sealed class CombatScreen
                     return c.CancelIndex is not null ? GameAction.Cancel : null;
                 if (c.SecondRow is not null)
                 {
-                    // PoD's two-row line: the words on rows 23 and 24 (ItemAt); its Alt keys in the panel (PodAltAt)
+                    // The two-row line: the words on rows 23 and 24 (ItemAt); the Alt keys in the panel (AltAt)
                     if (ItemAt(c, row, col) is { } pi)
                     {
                         _selected = pi;
                         return GameAction.Confirm;
                     }
-                    if (IsMainMenu(c) && PodAltAt(row, col) is { } pa)
+                    if (IsMainMenu(c) && AltAt(row, col) is { } pa)
                         Answer(AltKeys(AmigaView.On, Pod).Answers[pa]);
                     return null;
                 }
@@ -370,13 +367,13 @@ public sealed class CombatScreen
         return lit - 1;
     }
 
-    /// <summary>The panel rows of PoD's Alt keys for the pad and the mouse (row 23 holds the menu's first row).</summary>
-    private const int PodAltTop = 17;
+    /// <summary>The panel rows of the combat line's Alt keys for the pad and the mouse (rows 23 and 24 hold the line).</summary>
+    private const int AltTop = 17;
 
-    /// <summary>The PoD Alt key whose panel row was clicked; null: none.</summary>
-    private int? PodAltAt(int row, int col) =>
-        Pod && col >= PanelCol && row >= PodAltTop && row - PodAltTop < AltKeys(AmigaView.On, true).Words.Length
-            ? row - PodAltTop : null;
+    /// <summary>The Alt key whose panel row was clicked; null: none.</summary>
+    private int? AltAt(int row, int col) =>
+        col >= PanelCol && row >= AltTop && row - AltTop < AltKeys(AmigaView.On, Pod).Words.Length
+            ? row - AltTop : null;
 
     // ---------------------------------------------------------------------------------------------------------------
     // Update
@@ -670,14 +667,14 @@ public sealed class CombatScreen
                     answer = new MoveInput(d);
                     return true;
                 }
-                // SotSB's Move tpov_0089:1194 is a menu line with one word, " Done": D (or Return, the lit word's
-                // letter) ends it as Return does.
-                if (Sotsb && input.UsesAmigaKeys && input.NewInput is (InputDevice.Keyboard, "U"))
+                // The shell's Move line "UNDO DONE" (every game): U undoes the move and stays in Move; D (or Return)
+                // ends it as Return does; Escape undoes and leaves (the programs' own).
+                if (input.NewInput is (InputDevice.Keyboard, "U"))
                 {
-                    answer = MoveInput.Undo; // the Amiga's "Undo" (h0:4564, s164)
+                    answer = MoveInput.Undo;
                     return true;
                 }
-                if (input.Pressed(GameAction.Confirm) || (Sotsb && input.NewInput is (InputDevice.Keyboard, "D")))
+                if (input.Pressed(GameAction.Confirm) || input.NewInput is (InputDevice.Keyboard, "D"))
                 {
                     answer = MoveInput.Return;
                     return true;
@@ -710,14 +707,6 @@ public sealed class CombatScreen
     {
         answer = null;
         int n = c.Items.Count;
-        // PoD's two-row line (tpov_0108:1009): Up / Down (the arrows, the pad's D-pad; with the keypad flag also '2' /
-        // '8', which then answer as cursor keys and are read again) move the lit word to the other row.
-        if (c.SecondRow is int second && (input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.MenuDown)
-            || input.NewInput is (InputDevice.Keyboard, "D2" or "D8" or "NumPad2" or "NumPad8")))
-        {
-            _selected = OtherRow(_selected, second, n);
-            return false;
-        }
         // Curse's menu (tpov_0057:03ec): the cursor keys and the digits step (Move with the key); ',' / '.' move the lit
         // entry, as its menu routine tpov_0104:03d8 does (the arrows are no menu keys there). The pad keeps its D-pad on
         // the lit entry and steps with the right stick's diagonals; the mouse and the pad also reach every step
@@ -733,6 +722,14 @@ public sealed class CombatScreen
                 _selected = (_selected + n - 1) % n;
             if (input.NewInput is (InputDevice.Keyboard, "OemPeriod"))
                 _selected = (_selected + 1) % n;
+        }
+        // The two-row line (PoD's tpov_0108:1009): Up / Down (the arrows, the pad's D-pad; with the keypad flag also '2' /
+        // '8', which then answer as cursor keys and are read again) move the lit word to the other row.
+        if (c.SecondRow is int second && (input.Pressed(GameAction.MenuUp) || input.Pressed(GameAction.MenuDown)
+            || input.NewInput is (InputDevice.Keyboard, "D2" or "D8" or "NumPad2" or "NumPad8")))
+        {
+            _selected = OtherRow(_selected, second, n);
+            return false;
         }
         // SotSB's menu routine tpov_016b:03c9 (every menu line of its fight): Left / Right (the arrows, MenuLeft /
         // MenuRight below) and the digits '4' / '6' move the lit entry when the line has two or more; ',' and '.' do
@@ -1378,8 +1375,8 @@ public sealed class CombatScreen
         }
         f.Clear(0);
         DrawFrame(f);
-        if (MapDrawer is { } md)
-            md(f, _view); // PoD's VGA map (PodCombatDrawer)
+        if (_art.IsPod)
+            _art.DrawPodMap(f, _view); // PoD's VGA map (CombatArt.Pod)
         else
             DrawMap(f);
         DrawPanel(f);
@@ -1701,16 +1698,9 @@ public sealed class CombatScreen
                 && !AmigaView.On:
                 DrawCursorMenu(f, sc, lit);
                 break;
-            case CombatMoveRequest m when Sotsb:
-                // SotSB's Move tpov_0089:1194: the menu routine tpov_016b:03c9 with the prompt "Move/Attack, Move Left
-                // = n" in the prompt colour and the one word " Done", lit (DOSBox-X s156).
-                DrawMenu(f, SotsbMoveMenu(m.MovementLeft), AmigaView.On ? 1 : 0); // the Amiga's line: Undo, Done
-                if (input.LastDevice != InputDevice.Keyboard)
-                    Text(f, 0, StatusRow, Fit(MoveHint(input), 40), Chrome.Grey);
-                break;
             case CombatMoveRequest m:
-                // DOSBox-X: Move's prompt (0xA1BB) and the moves left in green on the menu row.
-                Text(f, 0, MenuRow, Fit(_text[CombatMsg.MoveLeft] + m.MovementLeft.ToString(CultureInfo.InvariantCulture), 40), Chrome.Green);
+                // The shell's Move line on every game: the moves left, then UNDO and DONE (DONE lit).
+                DrawMenu(f, MoveMenu(m.MovementLeft), 1);
                 if (input.LastDevice != InputDevice.Keyboard)
                     Text(f, 0, StatusRow, Fit(MoveHint(input), 40), Chrome.Grey);
                 break;
@@ -1729,7 +1719,7 @@ public sealed class CombatScreen
                     if (c.SecondRow is null)
                         Text(f, 0, StatusRow, Fit(AltHint(input, Pod), 40), Chrome.Grey);
                     else
-                        DrawPodAltHint(f, input);
+                        DrawAltHint(f, input);
                 }
                 break;
             }
@@ -1818,8 +1808,9 @@ public sealed class CombatScreen
     }
 
     /// <summary>
-    /// PoD's two-row line (<c>tpov_0108:025a</c>): each word whole at <see cref="ItemPlace"/>, a capital or digit in
-    /// white (DS:AB38), the rest green (DS:AB36), the lit word ink 0 on white; both rows cleared to column 40 first.
+    /// The combat line on two rows (the shell's; PoD's <c>tpov_0108:025a</c> layout): each word whole at
+    /// <see cref="ItemPlace"/>, its hotkey (first letter) white, the rest green, the lit word ink 0 on white; both rows
+    /// cleared to column 40 first.
     /// </summary>
     private void DrawTwoRows(IndexedFrame f, ChoiceRequest c, int selected)
     {
@@ -1835,19 +1826,18 @@ public sealed class CombatScreen
                 if (i == selected)
                     _font.Draw(f, (col + j) * 8, row * 8, ch, 0, Chrome.White);
                 else
-                    Text(f, col + j, row, ch, char.IsAsciiLetterUpper(w[j]) || char.IsAsciiDigit(w[j]) ? Chrome.White : Chrome.Green);
+                    Text(f, col + j, row, ch, j == 0 ? Chrome.White : Chrome.Green);
             }
         }
     }
 
-    /// <summary>The Amiga SotSB Move line's first word (h0:4c44 "Undo Done", s164); the module carries DOS's words only.</summary>
-    public const string AmigaUndoWord = "UNDO";
+    /// <summary>The shell's Move line's words (docs/reference-experience.md: MOVE with UNDO and DONE).</summary>
+    public const string UndoWord = "UNDO", DoneWord = "DONE";
 
-    /// <summary>SotSB's Move line as a menu (prompt and the word " Done"; <see cref="DrawLines"/>).</summary>
-    private ChoiceRequest SotsbMoveMenu(int movementLeft) =>
-        new(null, AmigaView.On ? [AmigaUndoWord, _text[CombatMsg.SotsbMoveDone].Trim()] : [_text[CombatMsg.SotsbMoveDone].Trim()], false)
+    /// <summary>The Move line as a menu: the moves left as the prompt, then UNDO and DONE (<see cref="DrawLines"/>).</summary>
+    private ChoiceRequest MoveMenu(int movementLeft) =>
+        new(null, [UndoWord, DoneWord], false)
         {
-            // the word's own leading space goes to the prompt, so the lit box starts at its hotkey
             MenuPrompt = _text[CombatMsg.MoveLeft] + movementLeft.ToString(CultureInfo.InvariantCulture) + " ",
         };
 
@@ -1888,17 +1878,18 @@ public sealed class CombatScreen
         return pod ? $"{hint} {L(GameAction.FightManual)} MANUAL" : hint;
     }
 
-    /// <summary>PoD's Alt keys for the pad (their buttons) and the mouse (words to click), one a row in the panel from
-    /// row <see cref="PodAltTop"/> (ours: rows 23 and 24 hold the menu).</summary>
-    private void DrawPodAltHint(IndexedFrame f, ActionInput input)
+    /// <summary>The Alt keys for the pad (their buttons) and the mouse (words to click), one a row in the panel from
+    /// row <see cref="AltTop"/> (rows 23 and 24 hold the combat line).</summary>
+    private void DrawAltHint(IndexedFrame f, ActionInput input)
     {
-        var words = AltKeys(AmigaView.On, true).Words;
-        GameAction[] actions = [GameAction.FightQuickMagic, GameAction.FightAllQuick, GameAction.FightAltX, GameAction.FightManual];
+        var words = AltKeys(AmigaView.On, Pod).Words;
+        GameAction[] actions = AmigaView.On ? [GameAction.FightQuickMagic, GameAction.FightAllQuick]
+            : [GameAction.FightQuickMagic, GameAction.FightAllQuick, GameAction.FightAltX, GameAction.FightManual];
         for (int k = 0; k < words.Length; k++)
         {
             string s = input.LastDevice == InputDevice.Mouse ? words[k]
                 : PromptLabels.For(input.Bindings, actions[k], InputDevice.Gamepad) + " " + words[k];
-            Text(f, PanelCol, PodAltTop + k, Fit(s, 16), Chrome.Grey);
+            Text(f, PanelCol, AltTop + k, Fit(s, 16), Chrome.Grey);
         }
     }
 

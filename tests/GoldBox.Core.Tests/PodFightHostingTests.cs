@@ -138,7 +138,7 @@ public class PodFightHostingTests
         Assert.Contains(player.Log, l => l == "key" || l.Contains("Press button", StringComparison.OrdinalIgnoreCase)); // the summary's wait
     }
 
-    /// <summary>On a PoD map the downed and place paths run PoD's tpov_0135:0f14 / :122b (lane D3's PodCombatScreen):
+    /// <summary>On a PoD map the downed and place paths run PoD's tpov_0135:0f14 / :122b (PodCombatSquares):
     /// a downed party member leaves a body square 0x1F (status not 7), not SotSB's 0x1E / 0x1C (0x1C is PoD's Cloudkill);
     /// put back on its square (PoD tpov_0135:122b, moving) its icon size returns and the ground is restored.</summary>
     [PodFact]

@@ -70,14 +70,14 @@ public class AmigaCombatPanelTests
         Assert.Null(CombatChooser.PodWords("Move Aim", 12));
     }
 
-    /// <summary>PoD's turn menu in two rows as tpov_0108:1009 draws DS:2F8C: the words up to Quick on row 23, the rest
+    /// <summary>The shell's combat line in two rows (PoD's DS:2F8C layout): the words up to Quick on row 23, the rest
     /// on row 24; Up / Down (tpov_0108:0d75) take the lit word to the other row, kept within the rows.</summary>
     [Fact]
-    public void Pods_menu_has_two_rows_split_after_quick()
+    public void The_combat_line_has_two_rows_split_after_quick()
     {
         FightCommand[] e = [FightCommand.Move, FightCommand.Aim, FightCommand.Guard, FightCommand.Quick, FightCommand.Delay,
             FightCommand.View, FightCommand.Speed, FightCommand.End];
-        Assert.Equal(4, CombatChooser.PodSecondRow(e));
+        Assert.Equal(4, CombatChooser.SecondRow(e));
         Assert.Equal(4, CombatScreen.OtherRow(0, 4, 8)); // Move -> Delay
         Assert.Equal(7, CombatScreen.OtherRow(3, 4, 8)); // Quick -> End
         Assert.Equal(1, CombatScreen.OtherRow(5, 4, 8)); // View -> Aim

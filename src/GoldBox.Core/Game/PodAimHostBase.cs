@@ -4,14 +4,14 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// The parts of <see cref="IPodAimHost"/> that are PoD's own routines, ported (docs/re/pod-combat-ai.md sections 22 and
-/// 23): the view calls on a <see cref="PodCombatScreen"/> (PoD <c>tpov_0135:0429</c>, <c>:0a4d</c>, <c>:141f</c>), the
+/// 23): the view calls on <see cref="PodCombatSquares"/> (PoD <c>tpov_0135:0a4d</c>, <c>:141f</c>; <c>:0429</c> only draws), the
 /// weapon tests (PoD <c>tpov_00ec:3280</c>, <c>:330e</c>, <c>:32c3</c> on <see cref="PodCombatRows.Readied"/>) and the
 /// distance (PoD <c>tpov_00ec:2c22</c>, <see cref="CombatMap.DistancePod"/>). The menus, the text, the creature shown,
 /// the cursor flight, the enemies count and the attack stay with the fight kit or the Client.
 /// </summary>
-public abstract class PodAimHostBase(PodCombatScreen screen, BaseItemTable items) : IPodAimHost
+public abstract class PodAimHostBase(PodCombatSquares squares, BaseItemTable items) : IPodAimHost
 {
-    public PodCombatScreen Screen { get; } = screen;
+    public PodCombatSquares Squares { get; } = squares;
     public BaseItemTable Items { get; } = items;
 
     public abstract PodAimKey Menu(IReadOnlyList<byte> entries);
@@ -25,15 +25,16 @@ public abstract class PodAimHostBase(PodCombatScreen screen, BaseItemTable items
     public abstract void PrepareAttack(EclCharacter c, EclCharacter? target);
     public abstract bool Attack(EclCharacter c, EclCharacter? target, object? ammo, bool done);
 
-    /// <summary>PoD <c>tpov_0135:0429</c>(y, x): the square redrawn with its creature (<see cref="PodCombatScreen.DrawSquare"/>).</summary>
-    public virtual void View(int x, int y) => Screen.DrawSquare(y, x);
+    /// <summary>PoD <c>tpov_0135:0429</c>(y, x): the square redrawn with its creature (drawing only: the shell's screen
+    /// draws from the state).</summary>
+    public virtual void View(int x, int y) { }
 
     /// <summary>PoD <c>tpov_0135:0a4d</c>(direction, margin, y, x): the cursor stepped with the scroll margin
-    /// (<see cref="PodCombatScreen.Step"/>; the Aim's "mode" is the margin: 0, 2, 3 or 0xFF).</summary>
-    public virtual void Draw(int x, int y, int mode, int dir) => Screen.Step(dir, mode, y, x);
+    /// (<see cref="PodCombatSquares.Step"/>; the Aim's "mode" is the margin: 0, 2, 3 or 0xFF).</summary>
+    public virtual void Draw(int x, int y, int mode, int dir) => Squares.Step(dir, mode, y, x);
 
-    /// <summary>PoD <c>tpov_0135:141f</c>(cursor 1, margin 3, creature) (<see cref="PodCombatScreen.Panel"/>).</summary>
-    public virtual void Panel(EclCharacter c) => Screen.Panel(1, 3, c);
+    /// <summary>PoD <c>tpov_0135:141f</c>(cursor 1, margin 3, creature) (<see cref="PodCombatSquares.Panel"/>).</summary>
+    public virtual void Panel(EclCharacter c) => Squares.Panel(1, 3, c);
 
     /// <summary>DS:94E2 + 16·type: the readied weapon's range (base item table byte 12).</summary>
     public virtual byte WeaponRange(EclCharacter c) =>
@@ -53,5 +54,5 @@ public abstract class PodAimHostBase(PodCombatScreen screen, BaseItemTable items
 
     public virtual bool Throwable(EclCharacter c) => PodCombatRows.HasThrowableWeapon(c, Items);
 
-    public virtual int Distance(EclCharacter a, EclCharacter b) => Screen.Map.DistancePod(a, b);
+    public virtual int Distance(EclCharacter a, EclCharacter b) => Squares.Map.DistancePod(a, b);
 }

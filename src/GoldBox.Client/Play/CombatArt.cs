@@ -36,7 +36,7 @@ public sealed record CombatPicture(int Width, int Height, byte[] Pixels, bool[]?
 /// otherwise DOS.
 /// </para>
 /// </summary>
-public sealed class CombatArt
+public sealed partial class CombatArt
 {
     /// <summary>COMSPR block of the marker drawn on a creature that is hit (DOSBox-X: a skull on red over the defender;
     /// block 11: CreatureDowned 0x315FE–0x31682 draws icon cell 24, which start-up fills from COMSPR 11 (COMSPR 0–11 into

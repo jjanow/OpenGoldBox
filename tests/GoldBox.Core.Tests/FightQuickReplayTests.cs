@@ -50,7 +50,6 @@ public class FightQuickReplayTests(ITestOutputHelper output)
     private sealed class QuickChooser : IFightMenuChooser
     {
         public FightCommand Choose(FightMenu menu, IReadOnlyList<FightCommand> entries) => FightCommand.Quick;
-        public DoneCommand ChooseDone(FightMenu menu, IReadOnlyList<DoneCommand> entries) => DoneCommand.Exit;
         public MoveInput ChooseMove(FightMenu menu, int movementLeft) => MoveInput.Escape;
         public AimKey ChooseAim(FightMenu menu, AimView view) => AimKey.Exit;
         public bool ConfirmFlee(FightMenu menu) => false;

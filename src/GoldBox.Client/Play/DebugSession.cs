@@ -67,10 +67,9 @@ public sealed class DebugSession
             host.Push(new EclMonitorScreen(this, font, host));
             return true;
         }
-        // The pad's Y in a fight is also COMBAT INFO's page (docs/info-panels.md): with that option on, Y stays the page's
-        // and the pad drops the enemies through the monitor's 1 HP command instead.
-        if (input.Pressed(GameAction.DebugEnemiesOneHp) && InFight
-            && !(input.LastDevice == InputDevice.Gamepad && _settings.CombatInfo))
+        // The pad's Y in a fight is also the combat information page's (standard, docs/info-panels.md): Y stays the
+        // page's and the pad drops the enemies through the monitor's 1 HP command instead.
+        if (input.Pressed(GameAction.DebugEnemiesOneHp) && InFight && input.LastDevice != InputDevice.Gamepad)
         {
             LastNotice = EnemiesToOneHp();
             return true;
