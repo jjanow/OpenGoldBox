@@ -29,32 +29,15 @@ public static class PageChrome
     {
         f.Clear(0);
         int top = p.FrameRows.Min(), bottom = p.FrameRows.Max();
-        if (Chrome.AmigaFrame is not null)
+        foreach (var r in p.FrameRows)
+            Chrome.HLine(f, r, 0, 39);
+        Chrome.VLine(f, 0, top, bottom);
+        Chrome.VLine(f, 39, top, bottom);
+        foreach (var r in p.FrameRows)
         {
-            // The Amiga stacks whole windows where DOS draws dividers: the Items page (hunk 10 +0x5660) blits the frame
-            // of (1, 1)–(38, 22) (+0x5878), then the window (1, 3)–(38, 22) (+0x58C8, blank and frame over row 2); View
-            // (+0x48E0) the frame alone. One window between each pair of frame rows, top to bottom, gives the same
-            // pixels (FS-UAE s41: frame cells and row 2 equal).
-            var rows = p.FrameRows.Distinct().Order().ToList();
-            for (int k = 0; k + 1 < rows.Count; k++)
-                Chrome.Box(f, 0, rows[k], 39, rows[k + 1]);
+            Chrome.Joint(f, 0, r);
+            Chrome.Joint(f, 39, r);
         }
-        else
-        {
-            foreach (var r in p.FrameRows)
-                Chrome.HLine(f, r, 0, 39);
-            Chrome.VLine(f, 0, top, bottom);
-            Chrome.VLine(f, 39, top, bottom);
-            foreach (var r in p.FrameRows)
-            {
-                Chrome.BraidCell(f, 0, r, true);
-                Chrome.BraidCell(f, 39, r, true);
-            }
-        }
-        // Pass-2 pixels of list rows the Amiga list routine blanked, left on the frame column x 312 (TextWindow.ListRows).
-        if (p.ListCells is { } cells)
-            foreach (var run in cells.FrameSpill)
-                font.DrawPassTwoFrom(f, run.Column * 8, run.Row * 8, run.Text, run.Colour, (TextWindow.Right + 1) * 8);
         foreach (var (col, row, text, colour) in p.Texts)
             Chrome.Text(f, font, col, row, Fit(text, 39 - col), colour);
         int first = PageTop(p);

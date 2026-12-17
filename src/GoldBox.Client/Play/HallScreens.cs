@@ -103,8 +103,7 @@ public sealed class HallText(PorProgramData? program)
     /// hall of PROGRAM 0): its last entry names the Workbench, not DOS (FS-UAE s47).
     /// </summary>
     public string Entry(TrainingHall.Entry e) =>
-        AmigaView.On && AmigaView.Strings.TryGetValue(GoldBox.Data.Module.Por.PorAmigaText.PartyMenuKey + (int)e, out var amiga) ? amiga
-        : PorTrainingTables.MenuEntry(Program, e) ?? OurEntries[(int)e];
+        PorTrainingTables.MenuEntry(Program, e) ?? OurEntries[(int)e];
 }
 
 /// <summary>
@@ -189,7 +188,7 @@ public static class HallScreens
             Begin = () => true,
             Exit = () =>
             {
-                if (!camp.Dialog.YesNo(AmigaView.HallQuit(AmigaView.Case(h.Text["Hall.QuitToDos"])), 14)) // 0x19DF7: 14 (Amiga hunk 10 +0xA38: 24); Workbench under Amiga (s48 fix)
+                if (!camp.Dialog.YesNo(h.Text["Hall.QuitToDos"].ToUpperInvariant(), 14)) // 0x19DF7: 14 (Amiga hunk 10 +0xA38: 24); Workbench under Amiga (s48 fix)
                     return false;
                 // 0x19E0E: with a party, the save (slot menu, Escape asks again) until one is written, unless one was
                 // since the last other key (DS:557D); then the quit 0899:0000.
@@ -223,11 +222,16 @@ public static class HallScreens
     /// Escape, space and a hidden entry's letter null (the menu routine returns only the hotkeys of its line DS:05F0, so
     /// other letters are asked again).
     /// </summary>
+    /// <summary>The hall's list asked once (<see cref="HallMenuRequest"/>): the item's index, a member answer, the hidden key's
+    /// answer, or null.</summary>
+    internal static int? Menu(Dialog dialog, string? prompt, IReadOnlyList<string> items) =>
+        new HallList(dialog).VerticalMenu(prompt, items, new ShellMenuKeys());
+
     private sealed class HallList(Dialog dialog) : IShellUi
     {
         public int? VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys)
         {
-            var rows = items.Select(w => new HallMenuRow(AmigaView.Case(w), w.Length > 0 ? w[0] : '?')).ToList();
+            var rows = items.Select(w => new HallMenuRow(w.ToUpperInvariant(), w.Length > 0 ? w[0] : '?')).ToList();
             while (true)
             {
                 var a = dialog.Ask(new HallMenuRequest(rows, prompt ?? ShellHall.Prompt));
@@ -316,12 +320,12 @@ public static class HallScreens
     /// <paramref name="ground"/> for root:57f9's pause (speed × 100 ms), then the row cleared.</para>
     public static void Message(HallTrainer h, string text, byte colour, byte ground = 0, bool cotab = false)
     {
-        h.State.Message = (AmigaView.Case(text), colour);
+        h.State.Message = (text.ToUpperInvariant(), colour);
         h.State.MessageGround = ground;
         try
         {
             // The Amiga's timed message (hunk 25 +0xE10, the hall's refusals hunk 10 +0x24FC …): speed · 100 ms.
-            h.Ask(new DelayRequest(cotab ? CampContext.CotabHold(h.GameSpeed) : AmigaView.MessagePause(h.GameSpeed)));
+            h.Ask(new DelayRequest(ShellTiming.Message(h.GameSpeed)));
         }
         finally
         {
@@ -356,24 +360,24 @@ public static class HallScreens
             Message(h, h.Text[key], 14);
             return;
         }
-        string name = AmigaView.Case(c.Name);
+        string name = c.Name.ToUpperInvariant();
         var page = new List<(int, int, string, byte)>
         {
             (4, 4, name, Chrome11),
-            (name.Length + 4, 4, AmigaView.Case(h.Text["Hall.WillBecome"]), 10),
+            (name.Length + 4, 4, h.Text["Hall.WillBecome"].ToUpperInvariant(), 10),
         };
         int row = 4;
         foreach (var (cls, level) in TrainingHall.Raised(c, offer.Train, t))
         {
             row++;
-            string words = AmigaView.Case((row == 5 ? h.Text["Hall.ALevel"] : h.Text["Hall.AndALevel"]));
-            string cname = AmigaView.Case((h.Resources.ClassName(cls) ?? $"CLASS {cls}"));
+            string words = (row == 5 ? h.Text["Hall.ALevel"] : h.Text["Hall.AndALevel"]).ToUpperInvariant();
+            string cname = (h.Resources.ClassName(cls) ?? $"CLASS {cls}").ToUpperInvariant();
             page.Add((6, row, words + level.ToString(CultureInfo.InvariantCulture) + " " + cname, 10));
         }
         h.State.Page = page;
         try
         {
-            if (!h.YesNo(AmigaView.Case(h.Text["Hall.WishToTrain"])))
+            if (!h.YesNo(h.Text["Hall.WishToTrain"].ToUpperInvariant()))
                 return;
             Message(h, h.Text["Hall.Congratulations"], 10);
         }
@@ -416,10 +420,10 @@ public static class HallScreens
                 if (r.HeadingLevel is { } l)
                 {
                     labels.Add(rows.Count);
-                    rows.Add(AmigaView.Case(h.Resources.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}"));
+                    rows.Add((h.Resources.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant());
                     ids.Add(0);
                 }
-                rows.Add("  " + AmigaView.Case(h.Resources.SpellName(r.Spell) ?? $"SPELL {r.Spell.ToString(CultureInfo.InvariantCulture)}"));
+                rows.Add("  " + (h.Resources.SpellName(r.Spell) ?? $"SPELL {r.Spell.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant());
                 ids.Add(r.Spell);
             }
             spells = [];
@@ -430,17 +434,17 @@ public static class HallScreens
             if (level != last)
             {
                 labels.Add(rows.Count);
-                rows.Add(AmigaView.Case((h.Resources.LevelName(level) ?? $"LEVEL {level}")));
+                rows.Add((h.Resources.LevelName(level) ?? $"LEVEL {level}").ToUpperInvariant());
                 ids.Add(0);
                 last = level;
             }
-            rows.Add("  " + AmigaView.Case((h.Resources.SpellName(s) ?? $"SPELL {s.ToString(CultureInfo.InvariantCulture)}")));
+            rows.Add("  " + (h.Resources.SpellName(s) ?? $"SPELL {s.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant());
             ids.Add(s);
         }
         word = cotabWord ?? word ?? h.Text["Hall.ToChooseFrom"];
         string title = cotabWord is not null
-            ? AmigaView.Case(who.Name) + " " + h.Resources.Texts[Msg.SpellsWord] + cotabWord
-            : AmigaView.Case(who.Name) + "'S " + h.Resources.Texts[Msg.SpellsWord] + AmigaView.Case(word);
+            ? who.Name.ToUpperInvariant() + " " + h.Resources.Texts[Msg.SpellsWord] + cotabWord
+            : who.Name.ToUpperInvariant() + "'S " + h.Resources.Texts[Msg.SpellsWord] + word.ToUpperInvariant();
         int row = 0, top = 0; // 0x1C8EB: the position word −1 once; the loop (back to 0x1C8F0) keeps it
         while (true)
         {
@@ -448,7 +452,7 @@ public static class HallScreens
             // list routine's entry (P, s30): row 0 is a heading, so the highlight steps up past it and wraps to the
             // window's last row (or the list's), which is what DOSBox-X showed.
             var a = h.Ask(new ListRequest([new ListLine(title, 11, 1)], rows,
-                [AmigaView.Case(h.Text["Hall.Learn"])], null, FirstRow: SpellLists.FirstRow)
+                [h.Text["Hall.Learn"].ToUpperInvariant()], null, FirstRow: SpellLists.FirstRow)
             {
                 Labels = labels,
                 RowActions = new HashSet<int> { 0 },
@@ -456,10 +460,10 @@ public static class HallScreens
                 Selected = row,
                 Top = top,
                 // the list's screen: "Spells " + the list's words for kind 4 (0x239A0), the choose-spell prompt (action 4)
-                Spell = new SpellPageLayout(AmigaView.Case(who.Name), CombatChooser.NameColour(who),
-                    AmigaView.Case((h.Resources.Texts[Msg.SpellsWord] + word)))
+                Spell = new SpellPageLayout(who.Name.ToUpperInvariant(), CombatChooser.NameColour(who),
+                    (h.Resources.Texts[Msg.SpellsWord] + word).ToUpperInvariant())
                 {
-                    Prompt = AmigaView.Case(h.Resources.Texts[Msg.ChooseSpell].TrimEnd()) + " ",
+                    Prompt = h.Resources.Texts[Msg.ChooseSpell].TrimEnd().ToUpperInvariant() + " ",
                     NoTitleRule = noTitleRule,
                 },
             }) as ListAnswer ?? new ListAnswer(-1, 0);
@@ -495,14 +499,13 @@ public static class HallScreens
                         // The Amiga blanks the box's cells only (hunk 25 +0x197A): a 38-character line's pass-2 pixels
                         // stay on the frame until the closing redraw (FS-UAE s69); DOS clears the box.
                         if (amiga)
-                            text.ClearKeepingFrameSpill();
+                            text.Clear();
                         else
                             text.Clear();
                         break;
                     case EndGameLine l:
                         // Under the Amiga pages the program's own strings (no quotation marks; FS-UAE s68).
-                        text.Put(l.Row, 1, amiga && AmigaView.On && AmigaView.Strings.TryGetValue(GoldBox.Data.Module.Por.PorAmigaText.EndLineKey + l.Text, out var own)
-                            ? own : AmigaView.Case(player.Resources.HallTexts.End(l.Text)), 10);
+                        text.Put(l.Row, 1, player.Resources.HallTexts.End(l.Text).ToUpperInvariant(), 10);
                         break;
                     case EndGamePicture p:
                         scene.Layers.RemoveAll(x => x.Animation);
@@ -512,7 +515,7 @@ public static class HallScreens
                         Animate(scene, a, speed, ask, player);
                         break;
                     case EndGamePause:
-                        ask(new DelayRequest(EndGame.Pause(speed)));
+                        ask(new DelayRequest(ShellTiming.Message(speed)));
                         break;
                     case EndGameKey k:
                         // QoL (the ending's pages wait for a key): the page prompt on row 24 until a key, a click or

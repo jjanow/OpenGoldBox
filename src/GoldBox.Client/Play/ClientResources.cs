@@ -34,24 +34,6 @@ public sealed class ClientResources
     public string? AlterMenu { get; init; }
     public IReadOnlyList<string>? OrderMenus { get; init; }
 
-    /// <summary>
-    /// The program's menu lines in their own case (the camp's, the fight's, View's and the Items page's words, the
-    /// shop's, temple's and loot's lines, the explore commands, …): what <see cref="AmigaView.LearnMenuLines"/> learns
-    /// the words' spelling from for the Amiga pages, which draw the bytes as they are. The Amiga's lines are the DOS
-    /// lines byte for byte (s43, every one compared with the Amiga <c>program</c>); its own wordings come from
-    /// <see cref="IGameContent.AmigaStrings"/>.
-    /// </summary>
-    public IReadOnlyList<string> MenuLines { get; init; } = [];
-
-    /// <summary>The catalogue keys whose texts are menu lines (<see cref="MenuLines"/>), by prefix.</summary>
-    public static readonly IReadOnlyList<string> MenuKeyPrefixes =
-    [
-        "CombatMsg.Menu", "CombatMsg.Done", "CombatMsg.SpeedExit", "CombatMsg.Aim", "CombatMsg.YesNo", "CombatMsg.View",
-        "CombatMsg.Items", "Msg.EncounterMenu", "Msg.ParleyAttitudes", "Msg.RestMenu", "Msg.Monsters", "Msg.Portraits",
-        "Msg.Faster", "Msg.Slower", "Msg.SpeedExit", "PartyMsg.KeepExit", "PartyMsg.AddExit", "PartyMsg.PortraitMenu",
-        "PartyMsg.Icon", "Menu.",
-    ];
-
     /// <summary>START's member pick's line (00BA:2C41 "Select" + 00BA:2C19 " Exit"), original case, or null.</summary>
     public string? TargetMenu { get; init; }
 
@@ -97,25 +79,6 @@ public sealed class ClientResources
     private const int CampMenuDs = 0x508, MagicMenuDs = 0x531, AlterMenuDs = 0x55A, OrderMenuDs = 0x584,
         SpellNamesDs = 0x2912, LevelNamesDs = 0xA79,
         GenderDs = 0xFEC, RaceDs = 0xF03, AlignmentDs = 0xF53, ClassDs = 0xD38, StatusDs = 0x1047, SheetCoinDs = 0xFFA;
-
-    private static List<string> MenuLinesOf(PorProgramData? program, Func<int, string?> ds, IGameContent dir)
-    {
-        var lines = new List<string?> { ds(CampMenuDs), ds(MagicMenuDs), ds(AlterMenuDs), ds(OrderMenuDs), ds(OrderMenuDs + 41) };
-        if (program?.View?.ExploreCommands is { } commands)
-            lines.Add(string.Join(' ', commands));
-        if (program is not null)
-            lines.AddRange(program.Texts.Where(kv => MenuKeyPrefixes.Any(p => kv.Key.StartsWith(p, StringComparison.Ordinal)))
-                .OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Value));
-        for (int i = 0; program is not null && i < 11; i++)
-            lines.Add(program.PascalString(PartyMenuDs + 42 * i, 40));
-        // The Amiga's own words (not its prompts, nor its messages and questions, nor the camp's whole lines, which the
-        // camp screens use as they are, nor creation's developer names and lines).
-        lines.AddRange(dir.AmigaStrings()?.Where(kv => !kv.Key.Contains("Prompt", StringComparison.Ordinal)
-            && !kv.Key.StartsWith("Msg.", StringComparison.Ordinal)
-            && !kv.Key.StartsWith(GoldBox.Data.Module.Por.PorAmigaText.CampLinePrefix, StringComparison.Ordinal)
-            && !kv.Key.StartsWith(GoldBox.Data.Module.Por.PorAmigaText.DeveloperKey, StringComparison.Ordinal)).Select(kv => kv.Value) ?? []);
-        return [.. lines.OfType<string>()];
-    }
 
     /// <summary>The party menu's entries (string[41]s from DS:0619, <see cref="PartyMenuFlow.MenuItem"/>).</summary>
     private const int PartyMenuDs = 0x619;
@@ -197,7 +160,6 @@ public sealed class ClientResources
             PagePrompt = dir.ModulePagePrompt(),
             TargetMenu = Text("Pick.Select") is { } sel && Text("Pick.Exit") is { } ex ? sel + ex : null,
             SelectMenu = Text("Pick.Select"),
-            MenuLines = MenuLinesOf(program, v13 ? Ds : _ => null, dir),
         };
     }
 }

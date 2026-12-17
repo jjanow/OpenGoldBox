@@ -106,25 +106,25 @@ public sealed partial class PartyMenuFlow
 
         public bool Ask(EclCharacter c, IReadOnlyList<(int Class, int Level)> lines)
         {
-            string name = AmigaView.Case(c.Name);
+            string name = c.Name.ToUpperInvariant();
             var page = new List<(int, int, string, byte)>
             {
                 (4, 4, name, 11),
-                ((c.Record[0] + 4) & 0xFF, 4, AmigaView.Case(HT("Hall.WillBecome")), 10),
+                ((c.Record[0] + 4) & 0xFF, 4, HT("Hall.WillBecome").ToUpperInvariant(), 10),
             };
             int row = 4;
             foreach (var (cls, level) in lines)
             {
                 row++;
-                string words = AmigaView.Case(row == 5 ? HT("Hall.ALevel") : HT("Hall.AndALevel"));
+                string words = (row == 5 ? HT("Hall.ALevel") : HT("Hall.AndALevel")).ToUpperInvariant();
                 page.Add((6, row, words + level.ToString(System.Globalization.CultureInfo.InvariantCulture) + " "
-                    + AmigaView.Case(flow.ST($"Class{cls}") ?? $"CLASS {cls}"), 10));
+                    + (flow.ST($"Class{cls}") ?? $"CLASS {cls}").ToUpperInvariant(), 10));
             }
             h.State.Page = page;
             _page = page;
             try
             {
-                return h.YesNo(AmigaView.Case(HT("Hall.WishToTrain")));
+                return h.YesNo(HT("Hall.WishToTrain").ToUpperInvariant());
             }
             finally
             {

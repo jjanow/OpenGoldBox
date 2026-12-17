@@ -34,9 +34,9 @@ public class CotabSpellMenuTests
     public void A_curse_module_supplies_its_own_texts_by_key()
     {
         var t = new CombatText(new Dictionary<string, string> { [EffectTexts.CotabHotCold] = "Hot Cold" });
-        Assert.Equal("HOT COLD", t.Effect(EffectTexts.CotabHotCold, amiga: false));
-        Assert.Equal("FUMBLES THE SPELL", t.Effect(EffectTexts.CotabMiscasts, amiga: false)); // our words otherwise
-        Assert.All(EffectTexts.CotabAll, k => Assert.NotEqual(k, new CombatText().Effect(k, amiga: false)));
+        Assert.Equal("HOT COLD", t.Effect(EffectTexts.CotabHotCold));
+        Assert.Equal("FUMBLES THE SPELL", t.Effect(EffectTexts.CotabMiscasts)); // our words otherwise
+        Assert.All(EffectTexts.CotabAll, k => Assert.NotEqual(k, new CombatText().Effect(k)));
     }
 
     [Fact]

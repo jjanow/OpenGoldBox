@@ -34,7 +34,7 @@ public class PorCommandLineTests
     }
 
     [PorFact]
-    public void Comma_and_full_stop_move_the_lit_word_and_return_runs_nothing()
+    public void Comma_and_full_stop_move_the_lit_word_and_return_runs_it()
     {
         var r = PorScriptSwitchViewTests.Start()!;
         try
@@ -44,20 +44,16 @@ public class PorCommandLineTests
             Assert.Equal(0, r.Screen.MenuHighlight);       // AREA
             Key(r, Keys.OemPeriod);
             Assert.Equal(1, r.Screen.MenuHighlight);       // CAST
-            Return(r);                                     // no page
-            Assert.Null(r.Runner.Pending);
-            Assert.False(r.Runner.Busy);
-            Assert.Equal(1, r.Screen.MenuHighlight);
             Key(r, Keys.OemPeriod);
             Assert.Equal(2, r.Screen.MenuHighlight);       // VIEW
             Key(r, Keys.OemComma);
             Key(r, Keys.OemComma);
             Assert.Equal(0, r.Screen.MenuHighlight);
-            Return(r);                                     // AREA lit: no map
+            Return(r);                                     // AREA lit: the map, then the view again
+            Assert.True(r.Screen.ShowingAreaMap);
+            Return(r);
             Assert.False(r.Screen.ShowingAreaMap);
             Key(r, Keys.OemComma);                         // wraps to LOOK
-            Assert.Equal(5, r.Screen.MenuHighlight);
-            Return(r);
             Assert.Equal(5, r.Screen.MenuHighlight);
             Assert.Null(r.Runner.Pending);
             Assert.False(r.Runner.Busy);

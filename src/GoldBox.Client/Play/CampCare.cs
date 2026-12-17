@@ -119,13 +119,6 @@ public static class CampCare
     /// </summary>
     public static bool FixOffered(CampContext c) => c.Fix is not null || c.Sotsb;
 
-    /// <summary>SotSB's Alter > Level words (DS:0452), in its order: the level's value is the index (the Amiga spelling's
-    /// source; the shell's words are <see cref="GoldBox.Core.Shell.ShellAlter.LevelWords"/>).</summary>
-    public const string LevelMenu = "Novice Squire Veteran Adept Champion";
-
-    /// <summary>SotSB's Alter word for the level menu (DS:0429), hotkey L.</summary>
-    public const string LevelWord = "Level";
-
     /// <summary>
     /// Alter > LEVEL's rule on this camp (the 1992 shell's LEVEL, standard on every game, s193): SotSB's level word $4CF4
     /// (<see cref="ClientPlayer"/>'s SotSB care), else the DIFFICULTY setting, read as VETERAN (×1, PoR's and Curse's own

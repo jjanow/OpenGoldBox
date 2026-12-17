@@ -214,7 +214,19 @@ public sealed partial class EclMemory
     /// per character (START 0x7782), both through the Crt-style Delay(ms) START 0xA69C. The new game sets 1 (0xE99A);
     /// Save copies it into $49FC (0x1FECE) and Load takes $49FC's low byte back (0x1F8F1); only then does $49FC change.
     /// </summary>
-    public byte GameSpeed { get; set; } = 1;
+    public byte GameSpeed
+    {
+        get => _pod ? PodGlobals[0x11] : _gameSpeed; // Pools of Darkness keeps it in global byte 0x11 (tpov_006b:15fa)
+        set
+        {
+            if (_pod)
+                PodGlobals[0x11] = value;
+            else
+                _gameSpeed = value;
+        }
+    }
+
+    private byte _gameSpeed = 1;
 
     /// <summary>
     /// DS:4A00 (a program byte, not the script cell $4A00): while set, the text routine START 0x77F8 types its text
@@ -236,14 +248,6 @@ public sealed partial class EclMemory
     /// saved, and a Load does not touch it.
     /// </summary>
     public bool TextWindowCleared { get; set; }
-
-    /// <summary>
-    /// The wait after each typed character while <see cref="TypesText"/> is set: PoR's START 0x777B Delay(DS:49E2 × 10)
-    /// ms; Curse's printer root:50ae Delay(DS:4FC2 × 3) ms (its flag is DS:4FE2, which its fight clears for the fight:
-    /// docs/re/cotab-fight.md "The fight, top level"); SotSB's root:57ec Delay(DS:67D6 × 3) ms while DS:67F8 (read s156;
-    /// DOSBox-X: the opening's second page typed in about 4 s, the Client at × 10 took 7).
-    /// </summary>
-    public int TypeDelayMs => GameSpeed * (Profile.Name is Profiles.EclProfiles.Cotab13Name or Profiles.EclProfiles.Sotsb13Name ? 3 : 10);
 
     /// <summary>
     /// Last value written to each special write address (writer 0x814A): $03DE → DS:84CC (sound picked by CALL

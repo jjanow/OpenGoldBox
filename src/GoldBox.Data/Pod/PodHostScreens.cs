@@ -53,7 +53,7 @@ public static partial class PodHostScreens
     /// <summary>
     /// PoD's yes / no question <c>tpov_0108:2254</c>(text, lit) on the player (s186 lane S5): DS:AAE5 := lit + 1 (the
     /// caller's default lit: DS:5362 = 0 Yes, DS:5363 = 1 No), the menu <c>tpov_0108:1009</c>(text, "Yes No") until it
-    /// answers a word; Escape asks again (<see cref="PodYesNo"/>, PodMenuWidgetTests). True: Yes. A player that keeps
+    /// answers a word; Escape asks again (<c>tpov_0108:2254</c>). True: Yes. A player that keeps
     /// answering Escape without a key (a scripted one out of answers) gets the lit word after 16 rounds.
     /// </summary>
     internal static bool YesNo(IPodPlayer p, string? text, byte lit, IReadOnlyList<string> words)
@@ -93,12 +93,18 @@ public static partial class PodHostScreens
         var rest = NewRest(g);
         var ui = new RestUi(g);
         var menu = new PodCampMenu(m, g.Camp) { Readable = PodScrolls.Readable };
+        bool saved = false;
         var rules = new CampRules
         {
+            Load = g.Hooks.CampLoad is { } load ? () => load(g) : null,
+            Saved = () => saved,
             Save = () =>
             {
                 if (save is not null)
+                {
                     save(g);
+                    saved = true;
+                }
                 else
                     p.Refused("SAVE");
                 // tpov_006b:2987: tpov_0108:2254(DS:199F "Quit to DOS ", DS:5363), No lit; Yes: root 0670:0000(0), the

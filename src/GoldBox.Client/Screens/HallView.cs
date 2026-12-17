@@ -68,7 +68,7 @@ public sealed class HallView
                     if (text.Length > 0)
                     {
                         Chrome.Text(f, font, MenuColumn, row, text[..1], Chrome.White);
-                        Chrome.Whole(f, font, MenuColumn + 1, row, text[1..], Chrome.Green);
+                        Chrome.Text(f, font, MenuColumn + 1, row, text[1..], Chrome.Green);
                     }
                 }
             }
@@ -87,12 +87,6 @@ public sealed class HallView
                     Chrome.MenuPrompt(f, font, 0, BottomRow, mp, c.MenuPromptColour ?? PromptColour);
                     col = mp.Length + 1;
                 }
-                if (AmigaView.On)
-                {
-                    // The Amiga menu routine (ExploreScreen.DrawLine): the program's words, capitals in the hotkey pen.
-                    ExploreScreen.DrawLine(f, font, c.Items, choiceSelected, col, c.HotkeyOf, scriptText: c.ScriptText);
-                    break;
-                }
                 for (int i = 0; i < c.Items.Count; i++)
                 {
                     var w = c.Items[i];
@@ -110,8 +104,7 @@ public sealed class HallView
                 break;
         }
         // The hall's timed messages (Amiga: hunk 25 +0xE10, DOS 14 in the callers' pen 24, hunk 10 +0x24F6 …).
-        if (hall.Message is { } msg
-            && !(AmigaView.TimedPen(msg.Colour) is int pen && font.DrawAmiga(f, 0, BottomRow * 8, Fit(msg.Text, 40), pen)))
+        if (hall.Message is { } msg)
             Chrome.Text(f, font, 0, BottomRow, Fit(msg.Text, 40), msg.Colour);
     }
 

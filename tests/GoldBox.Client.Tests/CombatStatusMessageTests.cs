@@ -103,7 +103,7 @@ public class CombatStatusMessageTests
         hero[FightRules.InPlay] = 0;
         hero[FightRules.Status] = 7;
         r.Chooser.EffectMessage(hero, EffectEvent.StatusDone);
-        Assert.Equal([225, 225], r.Pauses.Select(p => p.Ms));
+        Assert.Equal([100, 100], r.Pauses.Select(p => p.Ms));
         Assert.All(r.Pauses, p =>
         {
             Assert.Equal("HERO", Rig.Row(p.Rows, 10));
@@ -120,7 +120,7 @@ public class CombatStatusMessageTests
         var orc = Creature("Orc", 1);
         r.Chooser.EffectMessage(orc, EffectEvent.FallsDead);
         r.Chooser.EffectMessage(orc, EffectEvent.StatusDone); // still in play: no CreatureDowned
-        Assert.Equal([225], r.Pauses.Select(p => p.Ms));
+        Assert.Equal([100], r.Pauses.Select(p => p.Ms));
         Assert.Equal(r.T(CombatMsg.StatusFallsDead), Rig.Row(r.Pauses[0].Rows, 11));
         Assert.True(r.MessageAreaClear);
     }
@@ -141,7 +141,7 @@ public class CombatStatusMessageTests
         r.Chooser.EffectMessage(ogre, EffectEvent.FallsDead);
         ogre[FightRules.InPlay] = 0;
         r.Chooser.EffectMessage(ogre, EffectEvent.StatusDone);
-        Assert.Equal([225, 225], r.Pauses.Select(p => p.Ms));  // the downed picture's pause, then the line's (as PoR)
+        Assert.Equal([100, 100], r.Pauses.Select(p => p.Ms));  // the downed picture's pause, then the line's (as PoR)
         Assert.True(r.MessageAreaClear);
     }
 
@@ -173,7 +173,7 @@ public class CombatStatusMessageTests
         var hero = Creature("Hero", 0);
         r.Chooser.EffectMessage(hero, EffectEvent.Poisoned);
         var p = Assert.Single(r.Pauses);
-        Assert.Equal(225, p.Ms);
+        Assert.Equal(100, p.Ms);
         Assert.Equal("HERO", Rig.Row(p.Rows, 10));
         Assert.Equal(r.T(CombatMsg.Poisoned), Rig.Row(p.Rows, 11));
         Assert.Equal(r.T(CombatMsg.Poisoned), Rig.Row(r.View.Panel.Lines, 11)); // 0x101F7 is PauseOnly alone
@@ -209,7 +209,7 @@ public class CombatStatusMessageTests
         var zombie = Creature("Zombie", 1);
         zombie[FightRules.Status] = 1;
         fx.LevelDrain(zombie, count);
-        Assert.Equal([225, 225, 225], r.Pauses.Select(p => p.Ms)); // the drain's, CreatureDowned's, PauseOnly
+        Assert.Equal([100, 100, 100], r.Pauses.Select(p => p.Ms)); // the drain's, CreatureDowned's, PauseOnly
         var t = r.Chooser.Text;
         string drained = t[CombatMsg.Drained] + (count > 1 ? count + t[CombatMsg.DrainedLevels] : t[CombatMsg.DrainedOneLevel]);
         Assert.Equal("ZOMBIE", Rig.Row(r.Pauses[0].Rows, 10));
@@ -255,7 +255,7 @@ public class CombatStatusMessageTests
 
         fx.NonWeaponDamage(zombie, 20, 0, false);
 
-        Assert.Equal([70, 70, 70, 70, 225, 225], r.Pauses.Select(p => p.Ms));
+        Assert.Equal([70, 70, 70, 70, 100, 100], r.Pauses.Select(p => p.Ms));
         var downed = r.Pauses[^1];
         Assert.Equal((11, 10), downed.Marker);            // CreatureDowned's picture where it stood
         Assert.Equal("ZOMBIE", Rig.Row(downed.Rows, 10));
@@ -297,7 +297,7 @@ public class CombatStatusMessageTests
         var hero = Creature("Hero", 0);
         r.Chooser.EffectMessage(hero, EffectEvent.Diseased);
         r.Chooser.EffectMessage(hero, EffectEvent.AirClears);
-        Assert.Equal([225, 225, 225], r.Pauses.Select(p => p.Ms));
+        Assert.Equal([100, 100, 100], r.Pauses.Select(p => p.Ms));
         Assert.Equal("BOAR", Rig.Row(r.Pauses[0].Rows, 10));
         Assert.Equal(Rig.Flat(r.T(CombatMsg.StatusRevivedEnemy)), Rig.Join(r.Pauses[0].Rows, 11, 13));
         Assert.Equal("HERO", Rig.Row(r.Pauses[1].Rows, 10));
@@ -314,7 +314,7 @@ public class CombatStatusMessageTests
         var hero = Creature("Hero", 0);
         r.Chooser.FleeMessage(hero, false); // START 0x1693: row 24 only, the panel untouched
         r.Chooser.FleeMessage(hero, true);
-        Assert.Equal([225, 225], r.Pauses.Select(p => p.Ms));
+        Assert.Equal([100, 100], r.Pauses.Select(p => p.Ms));
         Assert.Equal("HERO", Rig.Row(r.Pauses[1].Rows, 10));
         Assert.Equal(r.T(CombatMsg.GotAway), Rig.Row(r.Pauses[1].Rows, 11));
         Assert.Equal("", Rig.Row(r.Pauses[0].Rows, 10));

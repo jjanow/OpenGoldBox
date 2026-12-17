@@ -232,11 +232,8 @@ public sealed class PodView3dTests
         Assert.Equal(Tables.Value.Symbols.Limits, t.Symbols.Limits);
         Assert.Equal(Tables.Value.SkySet, t.SkySet);
         Assert.Equal(Tables.Value.ExploreCommands, t.ExploreCommands);
-        // the frame lists and the colour-cycling table travel in the same file
+        // the colour-cycling table travels in the same file
         var program = PodProgram.Open(PodData.Dir!)!;
-        var layouts = PodViewImport.FrameLayouts(module)!;
-        foreach (var (name, layout) in PodFrames.Layouts(program)!)
-            Assert.Equal(layout.Pieces, layouts[name].Pieces);
         Assert.Equal(PodPictures.ColourCycles(program, 0x85), PodViewImport.ColourCycles(module, 0x85));
         Assert.Equal(4, PodViewImport.ColourCycles(module, 0x85).Count);
         Assert.Empty(PodViewImport.ColourCycles(module, 148));

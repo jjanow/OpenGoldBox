@@ -23,7 +23,7 @@ public class VenueTests
     [InlineData(Venue.Loot, false, false)]
     [InlineData(Venue.Loot, true, false)]
     public void The_position_line_stays_on_Curses_shop_and_temple_menu(Venue? venue, bool cotab, bool shown) =>
-        Assert.Equal(shown, GoldBox.Client.Screens.ExploreScreen.PositionLineShown(venue, cotab));
+        Assert.Equal(shown, GoldBox.Client.Screens.PorViewWindow.PositionLineShown(venue, cotab));
 
     /// <summary>Answers requests in order and keeps them for checks.</summary>
     private sealed class Script(params object?[] answers)
@@ -561,7 +561,7 @@ public class VenueTests
         Assert.Equal(3, s.Asked.Count);
         Assert.Equal(0, Assert.IsType<ListRequest>(s.Asked[2]).Selected); // the position word kept
         Assert.Equal((ushort?)7, Assert.IsType<TextRequest>(s.Asked[1]).Maximum);  // at most the pool's count (0x25B89)
-        Assert.False(Assert.IsType<TextRequest>(s.Asked[1]).ScriptInput); // its grid stays put under the QoL option
+        Assert.False(Assert.IsType<TextRequest>(s.Asked[1]).ScriptInput); // its grid stands on the text window
     }
 
     /// <summary>

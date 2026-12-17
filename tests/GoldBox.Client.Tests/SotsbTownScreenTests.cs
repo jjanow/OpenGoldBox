@@ -108,12 +108,12 @@ public class SotsbTownScreenTests
     }
 
     /// <summary>
-    /// The shell's camp LOAD with SotSB Amiga v1.0's rule (<c>h0:2516</c>): with no save written in this camp the shell asks
+    /// The shell's camp LOAD (<see cref="GoldBox.Core.Shell.ShellCamp"/>): with no save written in this camp the shell asks
     /// "GAME NOT SAVED. LOAD ANYWAY?"; N: the camp goes on; Y: the camp ends with the load taken (the host's removal, load
     /// and start-up menu). After a save in the camp no question.
     /// </summary>
     [Fact]
-    public void The_amiga_camp_load_asks_when_unsaved_and_ends_the_camp()
+    public void The_camp_load_asks_when_unsaved_and_ends_the_camp()
     {
         foreach (var (answers, taken, questions) in new (object?[], bool, int)[]
                  {
@@ -127,6 +127,7 @@ public class SotsbTownScreenTests
             var t = Trade(s, m, Member("ANNA"), Member("BRAN"));
             var state = new CampState();
             var spells = new CampSpells(new SpellTable(new Dictionary<int, SpellInfo>()), _ => false);
+            bool loaded = false;
             var camp = new CampContext
             {
                 Trade = t,
@@ -137,11 +138,11 @@ public class SotsbTownScreenTests
                 Sotsb = true,
                 SaveCount = () => { },
                 Save = _ => null,
-                Load = c => c.SotsbLoadTaken = true, // SotSB Amiga's LOAD rule (ClientPlayer)
+                Load = _ => loaded = true,
             };
             Assert.False(VenueScreens.Camp(camp));
             Assert.Equal(0, s.Left);
-            Assert.Equal(taken, camp.SotsbLoadTaken);
+            Assert.Equal(taken, loaded);
             Assert.Equal(2, t.Party.Members.Count); // the camp removes nobody: the host does
             Assert.Equal(questions, s.Asked.OfType<ChoiceRequest>().Count(r => (r.MenuPrompt ?? "").Contains("load anyway", StringComparison.OrdinalIgnoreCase)));
         }

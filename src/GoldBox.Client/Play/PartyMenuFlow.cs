@@ -75,7 +75,7 @@ public sealed record SheetRequest(EclCharacter Character, IReadOnlyList<string> 
     /// </summary>
     public bool IsView { get; init; }
 
-    /// <summary>Creation's portrait menu (0x1CD66): the Amiga passes its own pens (<see cref="AmigaView.PortraitMenuPens"/>).</summary>
+    /// <summary>Creation's portrait menu (0x1CD66).</summary>
     public bool IsPortraitMenu { get; init; }
 }
 
@@ -231,10 +231,6 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// are not returned.</summary>
     public static readonly object OtherKey = new();
 
-    /// <summary>An answer to Curse's start menu under the Amiga keys: J / j, which its key hook <c>h0:17230</c> takes with
-    /// no command-word test (read s164, docs/re/cotab-amiga-art.md section 7.2): free training on / off.</summary>
-    public static readonly object CotabAmigaFreeTraining = new();
-
     /// <summary>The hotkeys of the menu routine's line DS:05F0 (v1.3): the eleven entries' letters and J.</summary>
     public const string MenuHotkeys = "CDMTVARLSBEJ";
 
@@ -261,7 +257,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// 0x19AE7); a Load leaves the save's disk byte and flags (DOSBox-X s25: a state-0 save of disk 2, or with portraits
     /// off, shows Modify's page with no portrait and no box); the hall sets the disk to 3.
     /// </summary>
-    public bool PortraitShown => Cotab is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3 || AmigaView.On)));
+    public bool PortraitShown => Cotab is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3)));
 
     /// <summary>A save the hall's Load could not read (not in the original: its saves always fit).</summary>
     public void CouldNotLoad(char slot) => _notice = texts.CouldNotLoad(slot);
@@ -317,7 +313,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         if (!keepHighlight)
             Highlight.Index = 1;
-        return ask(new ChoiceRequest(null, texts.YesNo, false, 1) { MenuPrompt = prompt, MenuPromptColour = AmigaView.YesNoPrompt(promptColour) }) is 0;
+        return ask(new ChoiceRequest(null, texts.YesNo, false, 1) { MenuPrompt = prompt, MenuPromptColour = promptColour }) is 0;
     }
 
     // ---- Create ---------------------------------------------------------------------------------------------------
@@ -373,37 +369,16 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         }
         while (ask(new SheetRequest(c, texts.YesNo) { Prompt = texts.KeepCharacter }) is not 0);
 
-        // The Amiga asks through its requester with MaxChars 15 (hunk 10 +0x2114: 14 characters, DOS 15), the letters
-        // as its keymap types them (TextRequest.KeepsCase), and keeps the name as typed (strncpy, hunk 10 +0x212E) until
-        // the character save at the end; DOS upper-cases it at once. AmigaView.CreationName. Both ask again only for an
-        // empty line (DOS 0x1B7EC–0x1B7F3: the name's length byte against 0; Amiga hunk 10 +0x2136–0x2146): a name of
-        // spaces is kept as typed, spaces included (s56; the Client trimmed it before).
-        string name, typed;
+        // Asked again only for an empty line (0x1B7EC–0x1B7F3: the name's length byte against 0): a name of spaces is kept
+        // as typed, spaces included (s56).
+        string name;
         do
-        {
-            typed = ask(new TextRequest(texts.CharacterName, false, AmigaView.NameLength(AmigaView.On)) { KeepsCase = AmigaView.On }) as string ?? "";
-            name = typed;
-        }
+            name = ask(new TextRequest(texts.CharacterName, false, EclCharacter.MaxNameLength)) as string ?? "";
         while (name.Length == 0);
-        cc.SetName(AmigaView.On ? name : AmigaView.CreationName(name, false));
-        // The Amiga then compares the name with its developer names (hunk 10 +0x2148–0x2330): each match's lines on
-        // row 24, each held Delay(100), the row blanked after the block (AmigaView.DeveloperBlocks). DOS has none.
-        if (AmigaView.CallPen(GoldBox.Data.Module.Por.PorAmigaText.DeveloperPen) is int devPen)
-            foreach (var block in AmigaView.DeveloperBlocks(typed, AmigaView.On, AmigaView.Strings))
-            {
-                for (int j = 0; j < block.Count; j++)
-                {
-                    DeveloperRow = (block.GetRange(0, j + 1), devPen);
-                    ask(new DelayRequest(AmigaView.DeveloperHold));
-                }
-                DeveloperRow = null;
-            }
+        cc.SetName(name.ToUpperInvariant());
         PlaySong?.Invoke(3);
         Portrait(c);
         EditIcon(c);
-        // The Amiga's character save (hunk 10 +0x2380 → hunk 16 +0x49C) writes the name back upper case first.
-        if (AmigaView.On)
-            c.Name = AmigaView.CreationName(name, true);
         roster.Save(c, Party);
     }
 
@@ -545,20 +520,16 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         var typing = new PacedPause();
         var box = new TextWindow
         {
-            WordTyped = () =>
-            {
-                if (memory?.GameSpeed is byte s and > 0)
-                    ask(new DelayRequest(TextWindow.AmigaWordDelay(s)) { Chained = true });
-            },
             Typed = () =>
             {
                 if (memory is { TypesText: true, GameSpeed: > 0 } m)
-                    typing.Wait(TimeSpan.FromMilliseconds(m.TypeDelayMs), d => ask(new DelayRequest(d) { Chained = true }));
+                    typing.Wait(TimeSpan.FromMilliseconds(ShellTiming.TypedCharacterMs(m.GameSpeed)), d => ask(new DelayRequest(d) { Chained = true }));
             },
         };
         TradeContext t = null!;
         t = new TradeContext
         {
+            LightWord = i => Highlight.Index = i,
             Dialog = new Dialog(ask, box),
             TalkOverItemsPage = on => TextOverPage = on ? box : null,
             FrameOverItemsPage = on => TextOverPageFramed = on,
@@ -589,7 +560,6 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
                 : null,
             MessagesOnBottomLine = true,
             ItemsPage = (c, entries, row, name) => ItemsPage(c, entries, row, name),
-            ItemsFrameDrawn = ItemsFrameDrawn,
             Coins = Coins,
             Memory = memory,
             PickMenu = Resources?.TargetMenu,
@@ -621,13 +591,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     private CombatText CombatTexts => Resources?.CombatTexts ?? new CombatText();
 
     private string ItemName(byte[] item) =>
-        AmigaView.Case(ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false).Trim());
-
-    /// <summary>The Items page's list cells while its frame is not drawn again (<see cref="CombatPage.ListCells"/>).</summary>
-    private TextWindow? _itemsCells;
-
-    /// <summary>The Items page's frame is drawn again before its next rows (<see cref="TradeContext.ItemsFrameDrawn"/>).</summary>
-    public void ItemsFrameDrawn() => _itemsCells = null;
+        ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false).Trim().ToUpperInvariant();
 
     /// <summary>
     /// View's Items (0x21F32): its page (<see cref="ItemsPages"/>, black outside a fight) with the list routine 0x2D669,
@@ -636,9 +600,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public ListAnswer ItemsPage(EclCharacter c, IReadOnlyList<string> words, int row, Func<byte[], string>? itemName = null)
     {
         var text = CombatTexts;
-        var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false, _itemsCells,
+        var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false,
             WeaponSetQol.On ? it => WeaponSetQol.MarkLetter(c, it, Resources?.ItemTypes) : null);
-        _itemsCells = page.ListCells;
         if (PartyQol.ItemDetails) // ours (option ITEM DETAILS): the mark a click opens the details page with
             page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));
         // SotSB's menu tpov_016b:13ee keeps the shared cell DS:8A61 (no reset): the page opens on the entry View's menu
@@ -687,16 +650,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         set
         {
             _textOverPageFramed = value;
-            if (value)
-                _itemsCells?.DropFrameSpill(16, 23);
         }
     }
 
     private bool _textOverPageFramed;
-
-    /// <summary>Creation's developer lines drawn on row 24 so far in their block, in order, and the program's pen
-    /// (<see cref="AmigaView.DeveloperBlocks"/>), during their pauses; null otherwise.</summary>
-    public (List<string> Lines, int Pen)? DeveloperRow { get; private set; }
 
     /// <summary>
     /// Drop money's coin pick and amount (0x234E1): the coin list over View's page (the money lines are its rows, the
@@ -729,10 +686,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         if (a is null || a.Action != PageRequest.RowPicked || a.Row < 0 || a.Row >= order.Count)
             return null;
         int kind = SheetRules.PickedCoin(r, order[a.Row]); // 0x234E1 / 0x23190 → 0x2581C
-        string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(words?.HowMuch ?? text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)),
-            words?.WillYou ?? text[CombatMsg.WillYouDrop]));
+        string prompt = GameText.Cat(GameText.Cat(words?.HowMuch ?? text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)),
+            words?.WillYou ?? text[CombatMsg.WillYouDrop]).TrimEnd();
         // The input 0x24F1D: digits up to the count held (a larger number becomes the count as it is typed), Escape 0.
-        var typed = AmigaView.Number(ask, new TextRequest(prompt, true, AmigaView.AmountLength(AmigaView.On)) { Maximum = FightItemScreens.Coins(c, kind) });
+        var typed = (ask(new TextRequest(prompt, true, 6) { Maximum = FightItemScreens.Coins(c, kind) }) as string);
         ushort amount = ushort.TryParse(typed, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : (ushort)0;
         return (kind, amount);
     }
@@ -771,7 +728,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         bool detect = Party.Members.Any(m => m.HasEffect(5));
         if (Sotsb is not null)
             return SheetRules.Sotsb(r, c, GameMemory?.GameMode ?? 0, SotsbEquipment?.Invoke(c) ?? [],
-                it => AmigaView.Case(ItemNames.ComposeSotsb(it, r.ItemWord, detect).Trim()));
+                it => ItemNames.ComposeSotsb(it, r.ItemWord, detect).Trim().ToUpperInvariant());
         byte[]? weapon = null, armour = null;
         if (c.Items.Count > 0 && table is not null)
         {
@@ -780,7 +737,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             armour = eq[FightRules.SlotBodyArmour];
         }
         return SheetRules.Por(r, c, weapon, armour,
-            it => AmigaView.Case(ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames).Trim()),
+            it => ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames).Trim().ToUpperInvariant(),
             WeaponSetQol.Spare(c, weapon, table));
     }
 
@@ -789,7 +746,6 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         if (Party.Current is not { } cur)
             return;
-        AmigaView.SaveNames([cur]); // the Amiga's Remove saves through hunk 16 +0x49C (hunk 10 +0x9AC)
         roster.Save(cur, Party);
         PartyMenu.RemoveCurrent(Party, Globals);
     }
@@ -809,11 +765,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     }
 
     /// <summary>START 0x2233 (read s173 from Drop, 0x1B8B6): row 24 cleared, the text at column 0 in colour 10, PauseOnly
-    /// (<see cref="AmigaView.MessagePause(int)"/>: speed × 225 ms, the Amiga's × 100), row 24 cleared again. Speed 0 waits
+    /// (<see cref="ShellTiming.Message"/>), row 24 cleared again. Speed 0 waits
     /// nothing, so nothing is seen.</summary>
     private void RowMessage(string text)
     {
-        if (AmigaView.MessagePause((GameMemory ?? _loaded?.Memory)?.GameSpeed ?? 1) is { Ticks: > 0 } pause)
+        if (ShellTiming.Message((GameMemory ?? _loaded?.Memory)?.GameSpeed ?? 1) is { Ticks: > 0 } pause)
             ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
 
@@ -833,16 +789,16 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         int row = 0;
         var words = CombatTexts.Words(CombatMsg.AimNextPrevManual);
         var paging = new ListPaging(words.ElementAtOrDefault(0) ?? "NEXT", words.ElementAtOrDefault(1) ?? "PREV", AddRows,
-            AmigaView.On ? 1 : texts.AddExit.Count);
+            texts.AddExit.Count);
         while (true)
         {
-            var list = new ListRequest([], [.. entries.Select(AmigaView.Case)], texts.AddExit, texts.AddExit.Count - 1,
+            var list = new ListRequest([], [.. entries.Select(s => s.ToUpperInvariant())], texts.AddExit, texts.AddExit.Count - 1,
                 FirstRow: AddFirstRow)
             {
                 Selected = row,
                 RowActions = new HashSet<int> { 0 },
                 Paging = paging,
-                Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = AmigaView.Case(texts.AddPrompt) },
+                Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = texts.AddPrompt.ToUpperInvariant() },
             };
             Highlight.ListEntered(row, entries.Count); // the entry (0x2D766) as the page's own sync does it (ListPage.Shared)
             var a = ask(new PickRequest(entries, texts.AddExit, 1) { Prompt = texts.AddPrompt, List = list }) as ListAnswer;
@@ -984,8 +940,7 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
 
     /// <summary>DS:0619 + 42·i: the menu entries (v1.3).</summary>
     public string MenuItem(int i) =>
-        AmigaView.On && AmigaView.Strings.TryGetValue(GoldBox.Data.Module.Por.PorAmigaText.PartyMenuKey + i, out var amiga) ? amiga
-        : program?.PascalString(0x619 + 42 * i, 40) is { Length: > 0 } s ? s : ((PartyMenuItem)i).ToString();
+        program?.PascalString(0x619 + 42 * i, 40) is { Length: > 0 } s ? s : ((PartyMenuItem)i).ToString();
 
     public string QuitToDos => T("QuitToDos") ?? "QUIT? ";
     public string KeepCharacter => T("KeepCharacter") ?? "KEEP? ";
@@ -1035,14 +990,14 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
         return CampScreens.ParseMenu(line);
     }
     /// <summary>The lists' Exit word: the first word of the menu's Exit entry.</summary>
-    public string Exit => AmigaView.Case(MenuItem((int)PartyMenuItem.Exit).Split(' ')[0]);
+    public string Exit => MenuItem((int)PartyMenuItem.Exit).Split(' ')[0].ToUpperInvariant();
 
     /// <summary>View's prompt (0x21AC7, "View:": the words follow at once, as in the fight's View).</summary>
-    public string ViewPrompt => AmigaView.Case(program?.Text("CombatMsg.ViewPrompt") ?? "VIEW:");
+    public string ViewPrompt => (program?.Text("CombatMsg.ViewPrompt") ?? "VIEW:").ToUpperInvariant();
 
     /// <summary>View's words (0x21AA6–0x21AC2, the program's, each with its trailing space trimmed).</summary>
     public string ViewWord(ViewEntry e) =>
-        AmigaView.Case((e == ViewEntry.Rename ? AmigaView.RenameWord : null) ?? (program?.Text("CombatMsg.View" + e) ?? e.ToString()).Trim());
+        (program?.Text("CombatMsg.View" + e) ?? e.ToString()).Trim().ToUpperInvariant();
 
     public string DropForever(string name) => (T("Drop") ?? "DROP ") + name + (T("Forever") ?? "? ");
     public string DumpOutBack(string name) => (T("YouDump") ?? "") + name + (T("OutBack") ?? " IS GONE.");
@@ -1060,5 +1015,5 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
     public string Alignment(int a) => resources.Alignment(a) ?? $"ALIGNMENT {a}";
 
     private static IReadOnlyList<string> Words(string? line, string[] fallback) =>
-        line is { Length: > 0 } ? line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(AmigaView.Case).ToList() : fallback;
+        line is { Length: > 0 } ? line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => s.ToUpperInvariant()).ToList() : fallback;
 }

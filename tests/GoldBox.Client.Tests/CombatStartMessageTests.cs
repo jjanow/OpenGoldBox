@@ -39,15 +39,13 @@ public class CombatStartMessageTests
     }
 
     [Theory]
-    [InlineData(4, 900)]
-    [InlineData(1, 225)]
+    [InlineData(4, 400)]
+    [InlineData(1, 100)]
     [InlineData(0, -1)]
-    [InlineData(4, 400, FightProgram.Cotab)] // tpov_005d:1c3b: root:57f9, speed × 100 ms
-    [InlineData(9, 900, FightProgram.Cotab)]
-    public void The_battle_line_follows_a_blank_row_24_pause_and_holds_one_update(int speed, int pauseMs,
-        FightProgram program = FightProgram.Por)
+    [InlineData(9, 900)]
+    public void The_battle_line_follows_a_blank_row_24_pause_and_holds_one_update(int speed, int pauseMs)
     {
-        // 0xE430: row 24 cleared, PauseOnly (speed × 225 ms, nothing at speed 0), then the text at column 0 in colour
+        // 0xE430: row 24 cleared, the message pause (speed × 100 ms, the shell's; nothing at speed 0), then the text at column 0 in colour
         // 10 with no pause after it (the arena build and the combat screen follow).
         var seen = new List<DelayRequest>();
         var view = new CombatView { Speed = (byte)speed };
@@ -57,7 +55,7 @@ public class CombatStartMessageTests
                 seen.Add(d);
             return null;
         }, view) { Text = Texts() };
-        chooser.BattleBegins(program);
+        chooser.BattleBegins();
         var lines = seen.Select(d => d.BottomLine).ToList();
         if (pauseMs >= 0)
         {
@@ -165,7 +163,7 @@ public class CombatStartMessageTests
         var orc = Creature("Orc");
         r.Chooser.AiSays(orc, m);
         var (wait, rows, _, _) = Assert.Single(r.Pauses);
-        Assert.Equal(TimeSpan.FromMilliseconds(450), wait);
+        Assert.Equal(TimeSpan.FromMilliseconds(200), wait);
         Assert.Equal("ORC", Rig.Row(rows, 10));
         Assert.NotEqual("", Rig.Row(rows, 11));           // wrapped into columns 23–38 from row 11
         Assert.Equal(string.Join(" ", r.Chooser.Text[word].Split(' ', StringSplitOptions.RemoveEmptyEntries)),

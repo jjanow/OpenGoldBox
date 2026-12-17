@@ -163,27 +163,6 @@ public class DisplayOptionTests
     }
 
     [Fact]
-    public void The_amiga_face_draws_the_readable_glyphs_in_both_passes()
-    {
-        var face = new TextFont.TwoPassFace(Enumerable.Repeat((byte)0xFF, 256 * 8).ToArray(), [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4]);
-        var font = new TextFont(new byte[177 * 8]) { Face = face, Readable = ReadableFont.Instance };
-        var f = new IndexedFrame(320, 200);
-        font.Draw(f, 0, 0, "I~", 10);
-        // 'I' (readable): row 0 is columns 2–5 in the pen, then the second pass one pixel right in the next pen.
-        Assert.Equal((0, 3, 4, 4, 0), (f[1, 0], f[2, 0], f[3, 0], f[6, 0], f[7, 0]));
-        Assert.Equal((0, 3, 4, 0), (f[2, 1], f[3, 1], f[5, 1], f[6, 1])); // rows 1–5: the stem (columns 3–4) and its shadow
-        // Lower case draws the same capital (the Amiga font's lower-case codes are capitals too).
-        var g = new IndexedFrame(320, 200);
-        font.Draw(g, 0, 0, "i", 10);
-        for (int y = 0; y < 8; y++)
-            for (int x = 0; x < 8; x++)
-                Assert.Equal(f[x, y], g[x, y]);
-        // '~' is not in the readable font: the face's own (here a full block) in both passes.
-        Assert.Equal(3, f[8, 4]);
-    }
-
-    [Fact]
     public void The_readable_font_has_the_documented_characters()
     {
         string have = new([.. Enumerable.Range(32, 96).Select(c => (char)c).Where(ReadableFont.Instance.Has)]);

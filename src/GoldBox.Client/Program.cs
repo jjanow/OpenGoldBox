@@ -37,14 +37,11 @@ if (settings.MigrateLibrary(GameLibraryScan.AmigaGame))
     settings.Save();
 if (options.Stretch43 is not null
     || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
-    || options.AmigaAltKeys is not null || options.AmigaGridOffText is not null
     || options.DebugTools is not null || options.EndingPagesWait is not null || options.KeyHints is not null)
 {
     settings.KeyHints = options.KeyHints ?? settings.KeyHints;
     settings.EndingPagesWait = options.EndingPagesWait ?? settings.EndingPagesWait;
     settings.DebugTools = options.DebugTools ?? settings.DebugTools;
-    settings.AmigaAltKeys = options.AmigaAltKeys ?? settings.AmigaAltKeys;
-    settings.AmigaGridOffText = options.AmigaGridOffText ?? settings.AmigaGridOffText;
     if (options.AnimationSpeed is { } anim)
         settings.AnimationSpeedChoice = anim;
     if (options.ProgramWord is not null)
@@ -194,8 +191,8 @@ PartyMenuFlow? partyMenu = null;
 var sharedHighlight = new MenuHighlight();
 bool startAtMenu = options.Area is null && options.Save is null;
 bool isCotab = false;
-// The game this run plays (ClientGame): PoR, Curse, or SotSB on Curse's path where its program is Curse's.
-var gameKind = ClientGameKind.Por;
+// The game this run plays, its saves folder and family of flows (ModuleShell).
+var shell = ModuleShell.Of((GameProfile?)null);
 // The next Curse new game's start (tpov_0060:0054 at start-up; tpov_0060:06e5 after an area loop).
 var cotabNext = GoldBox.Data.Por.CotabStartState.StartUp;
 // The title menu (Play / Demo) before the next Curse start menu: START's main program shows it at start-up and after a
@@ -218,14 +215,14 @@ PartyMenuFlow? hallFlow = null;
 PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
-// Pools of Darkness (PLAN step 3; playable since s185): its own host and screen (PodClient, PodExploreScreen).
-PodClient? pod = showMainMenu ? null : PodClient.Open(options, gameDir, ClientSettings.ModuleCacheFolder);
+// Pools of Darkness: its own rules host (PodModule, PodGame) behind the same player and screens as every game.
+PodModule? pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder);
 if (showMainMenu)
 {
     // The main menu: no game loaded.
 }
 else if (pod is not null)
-    gameKind = ClientGameKind.Pod;
+    shell = ModuleShell.Of(GameProfiles.Pod);
 else if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
     problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
 else
@@ -258,38 +255,28 @@ else
         // until G8.
         bool cotab = content.Game == GoldBox.Data.Games.GameProfiles.Cotab;
         isCotab = cotab;
-        gameKind = ClientGame.Of(content.Game);
+        shell = ModuleShell.Of(content.Game);
         // Secret of the Silver Blades (PLAN step 2 G6): Curse's path where its program is Curse's (curse below), its own
         // saves (PorGame.FromSotsbSave / SaveSotsb), its start menu (PartyMenuFlow.Sotsb), --area (PorGame.EnterSotsb).
-        bool sotsb = gameKind == ClientGameKind.Sotsb;
-        bool curse = ClientGame.CurseProgram(gameKind);
+        bool sotsb = shell.Game == GameProfiles.Sotsb;
+        bool curse = shell.CurseFlows;
         // The player's own saves: each game's in a folder of its own, so a PoR save never loads into Curse or SotSB.
-        string ownSaves = ClientGame.SavesFolder(gameKind, ClientSettings.SavesFolder);
+        string ownSaves = shell.SavesFolder(ClientSettings.SavesFolder);
         var art = PorViewArt.Load(content);
         menuContent = art;
         amigaIconPairs = content.AmigaIconPairs();
-        Chrome.FrameSymbols = art.Symbols;
-        Chrome.InverseLit = curse; // Curse's lit menu entry (tpov_0104:01e9); SotSB's tpov_016b:01d0 the same (read s173: the entry's range in 0 on the lit colour)
         if (sotsb)
             EffectLabels.UseSotsb(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // SotSB's own ids
         else if (curse)
             EffectLabels.UseCotab(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // the info panels' names
         else
             EffectLabels.UsePor();
-        Chrome.CurseFrame = curse ? content.WindowFrame() : null; // Curse's stone frame (root:1330), else the braid
-        Chrome.LineFrame = sotsb ? content.LineFrame() : null; // SotSB's frame symbols (root:19d0, root:1a90)
         // The art setting (Original DOS / Best / Amiga) applies before the area entry loads its wall sets.
         clientArt = new ClientArt(content, art, palette, settings.ArtChoice);
-        Chrome.AmigaFrame = clientArt.Frame;
-        Chrome.AmigaGadget = clientArt.Gadget;
-        AmigaView.On = clientArt.Frame is not null;
         // The list routine's window top after start-up (DOS 1, Amiga 0): a change of art later keeps the running value.
-        sharedHighlight.ListTop = AmigaView.On ? MenuHighlight.AmigaListTop : MenuHighlight.DosListTop;
+        sharedHighlight.ListTop = MenuHighlight.DosListTop;
         clientArt.Changed = c =>
         {
-            Chrome.AmigaFrame = clientArt.Frame;
-            Chrome.AmigaGadget = clientArt.Gadget;
-            AmigaView.On = clientArt.Frame is not null;
             if (c == PorArtChoice.Dos && audio?.Device != ClientSoundDevice.Amiga)
                 audio?.PlaySong(0);
             settings.ArtChoice = c;
@@ -308,9 +295,6 @@ else
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
         // Then the words of SotSB's Alter > Level (DIFFICULTY on; lane G), in its program's own spelling (DS:0429 /
         // DS:0452), which PoR's lines lack: the first spelling of a word wins, so PoR's words keep theirs.
-        AmigaView.LearnMenuLines(player.Resources.MenuLines.Append(CampCare.LevelMenu).Append(CampCare.LevelWord));
-        AmigaView.CallPens = content.AmigaCallPens() ?? new Dictionary<string, int>();
-        AmigaView.Strings = content.AmigaStrings() ?? new Dictionary<string, string>();
         var endArt = clientArt;
         player.EndArt = (disk, block) => endArt.Pictures.Find("FINAL", block, disk, anyDisk: true);
         player.RecoveryArt = clientArt.Overland;
@@ -408,7 +392,6 @@ else
             // Curse ADDNPC's slot pictures belong to the game that loaded them; a Curse Load loads its NPC members' own
             player.FightView.ResetPartySlotIcons(g.CotabLoaded ? g.Memory.Party?.Members : null, g.Memory.Disk);
             // The Amiga program's INPUTSTR and text COMPARE under the Amiga pages (read live: the art may change).
-            g.Vm.AmigaTextRules = () => AmigaView.On;
             automap?.Attach(g);
             return g;
         }
@@ -488,7 +471,6 @@ else
             if (menuContent is not null)
             {
                 player.ItemsPage = (c, words, row, name) => hf.ItemsPage(c, words, row, name);
-                player.ItemsFrame = hf.ItemsFrameDrawn;
                 player.ItemsTalk = w => hf.TextOverPage = w;
                 player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
                 player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);
@@ -561,7 +543,6 @@ else
             if (menuContent is not null)
             {
                 player.ItemsPage = (c, words, row, name) => sotsbHall.ItemsPage(c, words, row, name);
-                player.ItemsFrame = sotsbHall.ItemsFrameDrawn;
                 player.ItemsTalk = w => sotsbHall.TextOverPage = w;
                 player.ItemsTalkFramed = on => sotsbHall.TextOverPageFramed = on;
             }
@@ -578,20 +559,6 @@ else
                 finally
                 {
                     sotsbHooks.Hall = null;
-                }
-            };
-            // The Amiga camp's Load (h0:2516): the same menu on the running game, opening with the removal and the load
-            // (SotsbMenuHooks.CampLoad), then the start-up menu's passes; its Begin hands the loaded game over.
-            player.SotsbCampLoad = () =>
-            {
-                sotsbHooks.CampLoad = true;
-                try
-                {
-                    player.SotsbHall?.Invoke();
-                }
-                finally
-                {
-                    sotsbHooks.CampLoad = false;
                 }
             };
             loadSlot = (slot, started) => game = WithSound(PorGame.FromSotsbSave(content, art, SlotPath(slot), who, seed, g =>
@@ -703,7 +670,6 @@ else
             {
                 // Its Items page (0x21F32) and Drop's coin list (0x234E1), on the same overlay.
                 player.ItemsPage = (c, words, row, name) => hf.ItemsPage(c, words, row, name);
-                player.ItemsFrame = hf.ItemsFrameDrawn;
                 player.ItemsTalk = w => hf.TextOverPage = w;
                 player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
                 player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);
@@ -818,8 +784,6 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
         if (audio is not null)
             audio.Instant = s == AnimationSpeed.Instant;
     },
-    AmigaAltKeys = v => { if (windowRef is not null) windowRef.Input.AmigaAltKeys = v; },
-    AmigaGridOffText = v => AmigaView.GridOffText = v,
     RunningAmigaFolder = startAmigaSetting,
     UpdateScreen = (font, host) => UpdateScreenFor(font, host),
     Scaling = v => { if (windowRef is not null) windowRef.Scaling = v; },
@@ -865,7 +829,7 @@ IScreen CharactersFor(IScreenHost host) =>
 Dictionary<string, string> GameFolders()
 {
     var d = new Dictionary<string, string>();
-    string? por = gameKind == ClientGameKind.Por && options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) ? gameDir
+    string? por = shell.Game == GameProfiles.Por && options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) ? gameDir
         : settings.ReadyFolder(GameProfiles.Por.Id);
     if (por is not null)
         d[GoldBox.Characters.PorCharacterCodec.FormatId] = por;
@@ -1026,36 +990,36 @@ static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
     p.Journal.Register(p.Qol);
 }
 // QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own.
-// Pools of Darkness (PLAN step 3): the save (--save, the player's saves/pod/ first, then the module's),
-// the game on the logic thread and its exploring screen.
-IScreen PodScreenFor(PodClient p, IScreenHost host)
+// Pools of Darkness: the save (--save, the player's saves/pod/ first, then the module's; none: a new game through the
+// introduction, title and start menu) on the shell's player and explore screen.
+IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
 {
-    var podPlayer = new PodClientPlayer(runner, p.Content.ModuleTexts());
-    // PoD's own font (8X8D0 block 201, the module's copy) for the explore and fight screens' text, as Curse and SotSB
-    // draw with their game's font; QoL FONT puts the readable glyphs on it. Without it the menu font stands in.
-    podTextFont = p.Content.ArtData(GoldBox.Data.Pod.PodFont.Container, GoldBox.Data.Pod.PodFont.Block) is { Length: > 0 } glyphs
+    // PoD's own font (8X8D0 block 201, the module's copy); QoL FONT puts the readable glyphs on it.
+    podTextFont ??= p.Content.ArtData(GoldBox.Data.Pod.PodFont.Container, GoldBox.Data.Pod.PodFont.Block) is { Length: > 0 } glyphs
         && glyphs.Length % 8 == 0 ? new GoldBox.Core.Explore.TextFont(glyphs) : null;
     ReadableFontFor(podTextFont, settings.ReadableFont);
-    if ((options.GameDirectory ?? gameDir) is { } podDir && GoldBox.Data.Pod.PodArtFiles.Open(podDir, "8X8D0")?.Block(201) is { } podFont)
-        podPlayer.UseText(podFont); // lane B2's PodText for the text window (the game folder's font)
-    audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
-    PodClientWiring.Attach(p, palette, ClientSettings.SavesFolder, ClientOptions.SlotOf(options.Save ?? "A"), audio, options.GameDirectory ?? gameDir,
-        settings.Games.TryGetValue(GoldBox.Data.Games.GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's game folder; the lanes' screens, sound and the VGA view (docs/re/pod-explore.md "Host wiring")
+    if (p.Sound is null)
+    {
+        audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
+        p.Attach(palette, ClientSettings.SavesFolder, audio, options.GameDirectory ?? gameDir,
+            settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's folder
+    }
     var podRaces = new RaceHackStore();
-    string save = options.Save ?? "A";
-    // No --save: a new game through the intro, title and start menu (PodGameFlow; Load Saved Game reads slot A).
-    var podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, options.Save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
-    podPlayer.TextColour = () => podGame.Memory.PodGlobals[0x38];
-    podPlayer.Party = () => podGame.Memory.Party; // the member pick (PickMember)
-    Console.Error.WriteLine($"PoD: save {save}, party {podGame.Memory.Party?.Members.Count ?? 0}");
-    return new PodExploreScreen(p, podGame, podPlayer, runner, host, podTextFont ?? MainMenuScreen.Font, ClientSettings.SavesFolder,
-        ClientOptions.SlotOf(save))
+    GoldBox.Data.Pod.PodGame? podGame = null;
+    var podPlayer = p.NewPlayer(runner, () => podGame, sharedHighlight);
+    var g = podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
+    Console.Error.WriteLine($"PoD: save {save ?? "none"}, party {g.Memory.Party?.Members.Count ?? 0}");
+    return p.NewScreen(g, podPlayer, runner, host, podTextFont ?? MainMenuScreen.Font, sharedHighlight, () => new ExploreScreenParts
     {
         // the GBC party tools on PoD's routines (docs/party-tools.md section 6c); RESTORE RACES lasts the session
         PartyTools = h => settings.AnyPartyTool ? new PartyToolsScreen(MainMenuScreen.Font, h,
-            PartyToolsContext.ForPod(podGame, settings, podRaces, id => podGame.Content.ModuleSpellNames() is { } n
+            PartyToolsContext.ForPod(g, settings, podRaces, id => g.Content.ModuleSpellNames() is { } n
                 && id >= 1 && id <= n.Count ? n[id - 1] : null)) : null,
-    };
+        OptionGroups = optionGroups,
+        Sound = soundSetting,
+        MainMenu = () => BackToMainMenu(host),
+        LoadSave = slot => PodScreenFor(p, host, slot.ToString()),
+    });
 }
 
 static void ReadableFontFor(GoldBox.Core.Explore.TextFont? font, bool on)
@@ -1099,7 +1063,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     HallBegin = begin => HallBeginInto(begin, host),
     // Read when the party is destroyed, so a change on the controls screen applies at once (null: quit, the original).
     PartyMenu = () => settings.AfterDefeatMenu ? NewMenu(host) : null,
-    CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : gameKind == ClientGameKind.Sotsb ? () => SotsbMenuAfter(g, host) : null,
+    CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : shell.Game == GameProfiles.Sotsb ? () => SotsbMenuAfter(g, host) : null,
     Automap = () => settings.Automap && automap is not null ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => settings.Automap && automap is not null,
     Journal = () => settings.Journal && player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
@@ -1111,7 +1075,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     MainMenu = () => BackToMainMenu(host),
     PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null, sotsbMenu?.Training)) : null,
     PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab, Sotsb: false } ck ? ck.Recalculate
-        : gameKind == ClientGameKind.Sotsb ? player?.Game()?.Vm.SotsbStatRecalc ?? (_ => { }) : null), // SotSB: tpov_0151:2141, never PoR's weight word
+        : shell.Game == GameProfiles.Sotsb ? player?.Game()?.Vm.SotsbStatRecalc ?? (_ => { }) : null), // SotSB: tpov_0151:2141, never PoR's weight word
     Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.PartyHud)
     {
         Fight = player.FightView,
@@ -1202,7 +1166,7 @@ using var window = new GoldBoxGame(
         if (showMainMenu || menuProblem is not null)
             return MainMenu(host);
         if (pod is not null)
-            return PodScreenFor(pod, host);
+            return PodScreenFor(pod, host, options.Save);
         if (partyMenu is not null && player is not null && menuContent is not null)
         {
             var menu = MenuScreen(partyMenu, host);
@@ -1225,7 +1189,7 @@ using var window = new GoldBoxGame(
             }
             // SotSB: the title tpov_0047:0571 unless ParamStr(1) is the start word (root:0000), then the title menu
             // (the flow's first request, PartyMenuFlow.SotsbTitleMenu).
-            if (gameKind == ClientGameKind.Sotsb)
+            if (shell.Game == GameProfiles.Sotsb)
             {
                 if (!GoldBox.Core.Game.CotabTitle.PlaysIntro(GoldBox.Core.Game.CotabTitle.ParamStr(player.ProgramWord, 1),
                         cotabTexts.GetValueOrDefault("PartyMsg.StartWord"))
@@ -1271,7 +1235,7 @@ using var window = new GoldBoxGame(
     ClientSettings.LoadBindings(), options.Scale)
 {
     Problem = problem,
-    GameTitle = showMainMenu ? "OpenGoldBox" : ClientGame.Title(gameKind),
+    GameTitle = showMainMenu ? "OpenGoldBox" : shell.Game.Title,
     Stretch43 = settings.Stretch43,
     Scaling = settings.ScalingChoice,
     ShrinkToFit = settings.ShrinkToFit,
@@ -1300,12 +1264,10 @@ window.Hotkeys.Add((top, input) =>
     window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? MainMenuScreen.Font, window, done.Result));
     return true;
 });
-window.Input.AmigaAltKeys = settings.AmigaAltKeys;
-AmigaView.GridOffText = settings.AmigaGridOffText;
 window.Input.ToggleSound = () =>
 {
     soundSetting.ToggleMute();
-    PodClientWiring.Sound?.ToggleSound(); // PoD root:6887's Ctrl-S on its own sound mode (null outside PoD)
+    pod?.Sound?.ToggleSound(); // PoD root:6887's Ctrl-S on its own sound mode (null outside PoD)
 };
 if (audio is not null) // does nothing but on a SotSB Amiga sound
     window.Input.ToggleMusic = audio.SotsbToggleMusic; // SotSB Amiga's Ctrl-T h0:31e56 (sound.md section 10.1)

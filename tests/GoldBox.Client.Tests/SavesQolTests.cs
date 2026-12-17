@@ -12,7 +12,6 @@ namespace GoldBox.Client.Tests;
 /// The SAVES options (docs/saves-qol.md): slot files, the qol section, backups with notes, autosave rotation and
 /// triggers, the save page, Save anywhere. The game tests skip without GOLDBOX_POR_DIR.
 /// </summary>
-[Collection(AmigaViewStatic.Name)]
 public class SavesQolTests
 {
     private static string? Dir()

@@ -79,19 +79,8 @@ public sealed class TextWindow
     /// </summary>
     public Action? Typed { get; set; }
 
-    /// <summary>
-    /// Called after each word the Amiga's print (<see cref="PrintAmiga"/>) draws, the last one (only the NUL) included:
-    /// hunk 25 +0x1286–0x1292 Delay(speed byte hunk 32 +0xA8 × 2) in AmigaDOS ticks of 1/50 s, so 40 ms per speed step
-    /// per word, with no typing-flag test (DOS's DS:4A00 has no Amiga counterpart here: every print waits). The owner
-    /// waits there; <see cref="Typed"/> is not called on that path. Null = at once.
-    /// </summary>
-    public Action? WordTyped { get; set; }
-
     /// <summary>The cells <see cref="Print"/> / <see cref="PrintIn"/> have stored so far (for a typed line's reveal).</summary>
     public int Printed { get; private set; }
-
-    /// <summary>The Amiga print's wait per word (<see cref="WordTyped"/>): speed × 2 ticks of 20 ms.</summary>
-    public static TimeSpan AmigaWordDelay(int speed) => TimeSpan.FromMilliseconds(40 * speed);
 
     public bool IsEmpty
     {
@@ -161,78 +150,7 @@ public sealed class TextWindow
         Array.Clear(_draws);
         Array.Clear(_whole);
         _outside.Clear();
-        _frameSpill.Clear();
         Home();
-    }
-
-    /// <summary>
-    /// The Amiga end game's blanking of the box (hunk 13 +0x26E0 / +0x274A / +0x27F2: hunk 25 +0x197A over cells (1, 17)–
-    /// (38, 22)): the cells go as with <see cref="Clear"/>, keeping the frame pixels as every Amiga blank of the box does
-    /// (<see cref="ClearRect"/>, <see cref="FrameSpill"/>; FS-UAE s69: the 38-character line of the second block left its
-    /// two pixels on the frame through the third block, until the sequence's closing redraw hunk 13 +0x5B16).
-    /// </summary>
-    public void ClearKeepingFrameSpill()
-    {
-        KeepFrameSpill(_top, _bottom);
-        var kept = _frameSpill.ToList();
-        Clear();
-        _frameSpill.AddRange(kept);
-    }
-
-    /// <summary>
-    /// Runs blanked by an Amiga clear of the area's cells whose pass-2 pixels stay on the frame right of it. The Amiga's
-    /// blank of cells (l, t)–(r, b) (hunk 25 +0x197A, the one routine behind PRINTCLR's clear, the print's page clear and
-    /// every box / page blank: about 50 callers, s70) is a RectFill of x 8·l to 8·(r + 1) − 1 only, while the glyph
-    /// and string routines (hunk 25 +0xA4E, +0xC3C) draw pass 2 one pixel right: a glyph with its last column set in
-    /// the area's last cell (column 38) leaves a pixel at x 312, on the frame. Only the window routine (hunk 25 +0x19F4:
-    /// blank one cell wider and the frame; START 0x16EC's frame, the full redraw hunk 13 +0x5B16) takes it away:
-    /// <see cref="DropFrameSpill"/> (<see cref="TradeContext.FrameTextBox"/>) and <see cref="Clear"/>. The Amiga's print
-    /// counts a word's space, delimiter or NUL against the edge, so printed letters end on column 37 at most and only a
-    /// fixed-cell string (<see cref="Put"/>, the end game's 38-character lines) or a word longer than the box reaches
-    /// column 38 (FS-UAE s70: a PRINTCLR after a 38-character text, 0 px). The list routine's rows do too
-    /// (<see cref="ListRows"/>, with <see cref="KeepsFrameSpill"/>; FS-UAE s71, the Items page).
-    /// </summary>
-    public IReadOnlyList<TextRun> FrameSpill => _frameSpill;
-
-    private readonly List<TextRun> _frameSpill = [];
-
-    /// <summary>The script text box's area (the only one whose frame pixels the explore screen draws).</summary>
-    private bool IsScriptBox => (_left, _top, _right, _bottom) == (Left, Top, Right, Bottom);
-
-    /// <summary>
-    /// Its Amiga blanks keep <see cref="FrameSpill"/> though it is not the script box: a list routine's window that ends
-    /// on column 38 (<see cref="ListRows"/>), whose frame column x 312 the page draws the kept pixels on.
-    /// </summary>
-    public bool KeepsFrameSpill { get; init; }
-
-    /// <summary>
-    /// The Amiga list routine's page of rows (hunk 13 +0x2B76 → +0x3006, read s71): the window's cells blanked through
-    /// the cell blank hunk 25 +0x197A (so the pass-2 pixels of rows that ended on column 38 stay on the frame:
-    /// <see cref="FrameSpill"/>, with <see cref="KeepsFrameSpill"/>), then each row from the window's top through the
-    /// string routine hunk 25 +0xC3C, cut at column 38 (its length is clamped to 0x27 − column), in its colour. The cells
-    /// record what was drawn; the page draws the rows itself.
-    /// </summary>
-    public void ListRows(IReadOnlyList<(string Text, byte Colour)> rows)
-    {
-        ClearRect(_left, _top, _right, _bottom);
-        int room = _right - _left + 1;
-        for (int i = 0; i < rows.Count && _top + i <= _bottom; i++)
-            if (rows[i].Text.Length > 0)
-                Put(_top + i, _left, rows[i].Text.Length > room ? rows[i].Text[..room] : rows[i].Text, rows[i].Colour);
-    }
-
-    /// <summary>The frame right of the area is drawn again (the Amiga's window routine): the kept pixels go.</summary>
-    public void DropFrameSpill() => _frameSpill.Clear();
-
-    /// <summary>The frame right of rows <paramref name="top"/>–<paramref name="bottom"/> only is drawn again (a window
-    /// of the window routine over part of the area): the kept pixels on those rows go.</summary>
-    public void DropFrameSpill(int top, int bottom) => _frameSpill.RemoveAll(r => r.Row >= top && r.Row <= bottom);
-
-    private void KeepFrameSpill(int top, int bottom)
-    {
-        foreach (var r in Runs(Math.Max(top, _top), Math.Min(bottom, _bottom)))
-            if (r.Column + r.Text.Length - 1 == _right && !_frameSpill.Contains(r))
-                _frameSpill.Add(r);
     }
 
     /// <summary>The cursor to the box's top-left corner without blanking (EXIT: column 1, row 17).</summary>
@@ -255,7 +173,7 @@ public sealed class TextWindow
         {
             int c = col + i;
             if (c == _right + 1 && c <= 39)
-                _outside[(row, c)] = (Glyph(text[i], AmigaView.On), colour, draw, true);
+                _outside[(row, c)] = (DosGlyph(text[i]), colour, draw, true);
             if (c < _left || c > _right)
                 continue;
             _chars[row - _top, c - _left] = text[i];
@@ -358,9 +276,6 @@ public sealed class TextWindow
     /// does not move.</summary>
     public void ClearRect(int left, int top, int right, int bottom)
     {
-        // The Amiga's blank stops at the area's last column: pass-2 pixels past it stay (FrameSpill).
-        if (AmigaView.On && (IsScriptBox || KeepsFrameSpill) && right == _right && left <= _right)
-            KeepFrameSpill(top, bottom);
         CountClears(Math.Max(top, _top), Math.Min(bottom, _bottom));
         if (_outside.Count > 0)
             foreach (var k in _outside.Keys.Where(k => k.Row >= top && k.Row <= bottom && k.Col >= left && k.Col <= right).ToList())
@@ -395,11 +310,6 @@ public sealed class TextWindow
     /// </summary>
     public void PrintIn(int left, int top, int right, int bottom, string text, bool clear, byte colour)
     {
-        if (Amiga ?? (AmigaPrint && AmigaView.On))
-        {
-            PrintAmiga(left, top, right, bottom, text, clear, colour);
-            return;
-        }
         PrintDos(left, top, right, bottom, text, clear, colour);
     }
 
@@ -541,7 +451,7 @@ public sealed class TextWindow
     {
         if (Column <= ScreenRight && Row <= ScreenBottom)
         {
-            char g = Glyph(ch, AmigaView.On);
+            char g = DosGlyph(ch);
             int draw = ++_lastDraw;
             if (Inside(Row, Column))
             {
@@ -558,68 +468,6 @@ public sealed class TextWindow
         Typed?.Invoke();
     }
 
-    /// <summary>Which machine's print <see cref="PrintIn"/> follows when set (tests); null = the Amiga's for a window
-    /// with <see cref="AmigaPrint"/> (the default) under the Amiga pages (<see cref="AmigaView.On"/>), else DOS's.</summary>
-    public bool? Amiga { get; set; }
-
-    /// <summary>
-    /// This window follows the Amiga's print under the Amiga pages (<see cref="PrintAmiga"/>): every text window does,
-    /// since the program has one print for all of them (hunk 25 +0x10EC: PRINT / PRINTCLR, venues, DAMAGE, the fight's
-    /// panel). Seen in FS-UAE s45 in the fight's panel and a paged PRINTCLR (rows 17–22 equal); false keeps DOS's cut.
-    /// </summary>
-    public bool AmigaPrint { get; init; } = true;
-
-    /// <summary>
-    /// The Amiga's print (hunk 25 +0x10EC–0x12A6, read s45; a C port of START 0x77F8 with its own word cut): with
-    /// "clear" the box is blanked and the cursor goes to its top-left corner (no check of a cursor outside the box). Each
-    /// word runs up to and including the first space or delimiter, or the string's terminating NUL, and every one of
-    /// those characters counts, the NUL too: a word goes to the next row (column left, nothing skipped) when the cursor
-    /// column plus that count passes right + 1, so a line's last word needs one cell more than on DOS (FS-UAE s45:
-    /// "Hitting for 12" / "points of" / "damage" in the fight panel, columns 23–38). Past the bottom row the cursor goes
-    /// back to the top, the page prompt waits (<see cref="Pause"/>) and the box is blanked; then the word is printed,
-    /// its space or delimiter included. Nothing moves the cursor after the text. After every word, the NUL's included,
-    /// the per-word wait (hunk 25 +0x1286: <see cref="WordTyped"/>); none per character.
-    /// </summary>
-    private void PrintAmiga(int left, int top, int right, int bottom, string text, bool clear, byte colour)
-    {
-        if (clear)
-        {
-            ClearRect(left, top, right, bottom);
-            Column = left;
-            Row = top;
-        }
-        int pos = 0;
-        char c;
-        do
-        {
-            int start = pos, count = Column;
-            do
-            {
-                c = pos < text.Length ? text[pos] : '\0';
-                pos++;
-                count++;
-            }
-            while (c != '\0' && c != ' ' && !IsDelimiter(c));
-            int end = c == '\0' ? pos - 1 : pos;   // exclusive; the NUL is not drawn
-            if (count > right + 1)
-            {
-                Row++;
-                Column = left;
-            }
-            if (Row > bottom)
-            {
-                Row = top;
-                Column = left;
-                Pause?.Invoke();
-                ClearRect(left, top, right, bottom);
-            }
-            if (end > start)
-                Put(text, start + 1, end, colour, typed: false);
-            WordTyped?.Invoke();
-        }
-        while (c != '\0');
-    }
-
     /// <summary>Characters p..i at the cursor, one cell each (the Amiga's print; DOS's is <see cref="PutDos"/>), each
     /// followed by <see cref="Typed"/> unless <paramref name="typed"/> is false (the Amiga's print waits per word);
     /// returns i + 1.</summary>
@@ -633,7 +481,7 @@ public sealed class TextWindow
             // spilling past its right edge); such a cell is kept apart, as DOS's (DrawGlyph).
             if (r >= 0 && r < _chars.GetLength(0) && c >= 0 && c < _chars.GetLength(1))
             {
-                _chars[r, c] = Glyph(text[p - 1], AmigaView.On);
+                _chars[r, c] = DosGlyph(text[p - 1]);
                 _colours[r, c] = colour;
                 _draws[r, c] = ++_lastDraw;
                 _whole[r, c] = false;
@@ -641,7 +489,7 @@ public sealed class TextWindow
             }
             else if (Column is >= 0 and <= ScreenRight && Row is >= 0 and <= ScreenBottom)
             {
-                _outside[(Row, Column)] = (Glyph(text[p - 1], AmigaView.On), colour, ++_lastDraw, false);
+                _outside[(Row, Column)] = (DosGlyph(text[p - 1]), colour, ++_lastDraw, false);
                 Printed++;
             }
             Column = (Column + 1) & 0xFF;   // a byte (hunk 25: DAT 0x777BF)
@@ -650,14 +498,6 @@ public sealed class TextWindow
         }
         return p;
     }
-
-    /// <summary>
-    /// The character a text-window cell keeps: DOS's print (START 0x7737) draws glyph UpCase(c) mod 64 (the glyph
-    /// routine 0x726F; UpCase changes a–z only), kept as the character 0x20–0x5F of that glyph (glyph 0 as '@'); the
-    /// Amiga's (hunk 25 +0x10EC, the words copied as stored, then each byte through the glyph routine) keeps it, so a
-    /// lower-case letter shows its own glyph.
-    /// </summary>
-    public static char Glyph(char c, bool amiga) => amiga ? c : DosGlyph(c);
 
     /// <summary>DOS's glyph routine's character (START 0x726F with the upper-case flag): UpCase, then mod 64, as the
     /// character 0x20–0x5F that names that glyph. Characters past 0xFF (the Client's raw glyphs) are kept.</summary>

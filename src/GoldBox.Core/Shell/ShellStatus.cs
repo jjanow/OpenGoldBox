@@ -7,7 +7,7 @@ namespace GoldBox.Core.Shell;
 /// docs/reference-experience.md "Main screen"): the 1992 status line (map coordinates, facing, time, the party's
 /// activity: <see cref="StatusLine1992"/>, TotSF's and PoD's line) in one wording on every game, and the place name
 /// under it when the module names the place (DQK's panel; its own line was not read, <c>[?]</c>). Each game's rule gives
-/// the fields: PoR's, Curse's and SotSB's position line cells, PoD's globals (<see cref="Explore.PodPositionLine"/>).
+/// the fields: PoR's, Curse's and SotSB's position line cells, PoD's globals (<c>tpov_00ec:301c</c>).
 /// Where the panel sits and how it is drawn is the front end's.
 /// </summary>
 public static class ShellStatus
@@ -28,7 +28,10 @@ public static class ShellStatus
         return s.Length > Width ? s[..Width] : s;
     }
 
+    /// <summary>The facings' names, north first, clockwise.</summary>
+    public static readonly IReadOnlyList<string> Facings = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
     /// <summary>The facing's name (N, NE, E … NW) for a facing 0–7, else null (left out).</summary>
     public static string? FacingName(int facing) =>
-        facing is >= 0 and < 8 ? Explore.PodPositionLine.Facings[facing] : null;
+        facing is >= 0 and < 8 ? Facings[facing] : null;
 }

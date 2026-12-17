@@ -95,12 +95,12 @@ public class CampEffectMessageTests
         // pause and no key; then the effect message.
         Assert.Equal(3, s.Delays.Count);                     // the cast, the effect, "no spells memorised"
         var cast = s.Delays[0];
-        Assert.Equal(TimeSpan.FromMilliseconds(450), cast.Wait);
+        Assert.Equal(TimeSpan.FromMilliseconds(200), cast.Wait);
         Assert.StartsWith("ANNA ", cast.Rows[2].Trim());
         Assert.NotEqual("", cast.Rows[3].Trim());
         Assert.Equal("", cast.Rows[1].Trim());
         var d = s.Delays[1];
-        Assert.Equal(TimeSpan.FromMilliseconds(450), d.Wait); // PauseOnly: DS:49E2 × 225 ms
+        Assert.Equal(TimeSpan.FromMilliseconds(200), d.Wait); // ShellTiming at speed 2
         Assert.Equal("", d.Rows[0].Trim());                  // row 17 (index 0) cleared
         Assert.Equal("ANNA", d.Rows[1].Trim());              // the name at (1, 18)
         Assert.Equal(11, d.NameColour);                      // in play, not hostile: cyan
@@ -177,7 +177,7 @@ public class CampEffectMessageTests
         VenueScreens.Camp(c);
         Assert.Equal(0, s.Left);
         var d = Assert.Single(s.Delays);
-        Assert.Equal(TimeSpan.FromMilliseconds(900), d.Wait);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Wait);
         Assert.Equal("", d.Rows[0].Trim());
         Assert.Equal("ANNA", d.Rows[1].Trim());
         Assert.Equal(11, d.NameColour);

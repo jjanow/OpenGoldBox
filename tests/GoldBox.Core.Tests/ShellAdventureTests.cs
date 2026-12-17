@@ -88,17 +88,19 @@ public class ShellStatusTests
     [Fact]
     public void Pods_fields_give_its_position_line_in_the_shells_case()
     {
+        // The program's lines (tpov_00ec:301c, as its routine builds them), in capitals.
         var g = new byte[0x50];
-        g[7] = 9; g[5] = 3; g[6] = 1; // 09:13
-        foreach (var (flags19, search, facing, mode) in new[] { (0, 0, 2, (byte)0), (1, 1, 5, (byte)0), (0, 1, 0, (byte)2), (0, 0, 9, (byte)1) })
-        {
-            g[0x19] = (byte)flags19;
-            g[0x18] = (byte)search;
-            g[0x40] = 1; g[0x42] = 1; // TotSF's boat and no-facing bytes: not read on PoD
-            var fields = StatusLine1992.Pod(g, 12, 7, facing, mode);
-            var program = GoldBox.Core.Explore.PodPositionLine.Text(g, 12, 7, facing, mode)!;
-            Assert.Equal(program.ToUpperInvariant().Replace("  ", " "), ShellStatus.Line(fields!.Value));
-        }
+        string Line(int x, int y, int facing, byte mode) => ShellStatus.Line(StatusLine1992.Pod(g, x, y, facing, mode)!.Value);
+        g[5] = 1;
+        Assert.Equal("0,5 W 00:01", Line(0, 5, 6, 4));
+        g[7] = 13; g[5] = 7; g[6] = 4;
+        Assert.Equal("12,3 NE 13:47 CAMPING", Line(12, 3, 1, 2));
+        g[0x18] = 1;
+        Assert.Equal("12,3 NE 13:47 SEARCH", Line(12, 3, 1, 4));
+        g[0x19] = 1; // no square
+        Assert.Equal("NE 13:47 SEARCH", Line(12, 3, 1, 4));
+        g[0x40] = 1; g[0x42] = 1; // TotSF's boat and no-facing bytes: not read on PoD
+        Assert.Equal("NE 13:47 SEARCH", Line(12, 3, 1, 4));
         Assert.Null(StatusLine1992.Pod(g, 1, 1, 0, 3)); // combat: no line
     }
 

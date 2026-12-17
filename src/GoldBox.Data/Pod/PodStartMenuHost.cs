@@ -412,13 +412,16 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             {
                 cc.Roll();
                 P.Print(cc.LevelLine(), true);
+                if (_program is { } shown) // the rolled character on the shell's page (a copy: the page's stat pass writes)
+                    P.Page(PodHostScreens.PageDraws(_g, shown, new EclCharacter([.. cc.Character.Record], cc.Character.Record.Length)));
             }
             while (YesNo(T("PartyMsg.Reroll", "Reroll stats? "), 0)); // tpov_0075:208d: DS:5362, Yes lit
+            P.Page([]);
             string name;
             do
             {
-                P.Print(T("PartyMsg.CharacterName", "Character name: "), true);
-                name = P.InputString();
+                P.ClearText();
+                name = P.InputText(T("PartyMsg.CharacterName", "Character name: "), 15);
                 if (name.Length > 15)
                     name = name[..15];
             }

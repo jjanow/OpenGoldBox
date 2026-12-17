@@ -148,12 +148,7 @@ public sealed partial class CombatChooser
     /// position, Sleep's flight (5 ticks) 7–8; the frame or so more than ticks + 1 is the A500's drawing time.
     /// </summary>
     private int FlightPositionMs(FlightAnimation a) =>
-        AmigaView.On && View.Fight is not { Program: FightProgram.Cotab }
-            ? (a.AmigaTicks > 0 ? (a.AmigaTicks + 1) * AmigaFrameMs : 0)
-            : a.DelayMs;
-
-    /// <summary>One PAL video frame / dos.library tick (50 Hz).</summary>
-    private const int AmigaFrameMs = 20;
+        a.DelayMs;
 
     /// <summary>
     /// Curse's moving icon <c>tpov_00ed:1aa4</c>(delay, frames, to, from) (read s131), every Curse flight (the missiles

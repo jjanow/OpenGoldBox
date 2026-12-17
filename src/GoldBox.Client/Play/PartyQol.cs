@@ -94,7 +94,6 @@ public static class PartyQol
         var page = DetailsPage(c, item, t.ItemName(item), t.ItemTypes);
         string exit = t.CombatTexts[CombatMsg.ViewExit].Trim();
         t.Dialog.Ask(new CharacterPageRequest(page, [exit.Length > 0 ? exit : "EXIT"], null, 0) { Details = true });
-        t.ItemsFrameDrawn();
     }
 
     /// <summary>The Items page's sort (option SORT ITEMS): <see cref="PartyTools.SortItems"/>.</summary>

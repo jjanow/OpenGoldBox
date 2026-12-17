@@ -309,6 +309,10 @@ public sealed class PodHooks
     /// <summary>The camp (<c>tpov_0040:1ec2</c>'s menu, also PROGRAM 9): returns true when the rest was interrupted
     /// (vector 3 then runs).</summary>
     public Func<PodGame, bool>? Camp { get; set; }
+
+    /// <summary>The camp's LOAD (the shell's, the 1992 games'): picks a save and hands the game over; true when the camp ends
+    /// with it. Null: no LOAD on the camp line.</summary>
+    public Func<PodGame, bool>? CampLoad { get; set; }
     /// <summary>WAITKEY's word DS:0E34 ("~Press button or enter to continue", the '~' dropped) from the program, or null
     /// (the player's own key wait).</summary>
     public string? KeyWaitWord { get; set; }
@@ -345,7 +349,7 @@ public sealed class PodHooks
 /// and the save load / write (<see cref="PodSaveGame"/>, <see cref="PodEngineSave"/>). The screens are the Client's;
 /// the ones not read yet go through <see cref="PodHooks"/>.
 /// </summary>
-public sealed class PodGame
+public sealed partial class PodGame
 {
     public IGameContent Content { get; }
     public IPodPlayer Player { get; }

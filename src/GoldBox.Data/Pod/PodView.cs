@@ -342,10 +342,6 @@ public static class PodViewImport
         return new PodViewTables(d.ToTables().Layout, new PodSymbolBlocks(b, l), set, d.ExploreCommands);
     }
 
-    /// <summary>The frame layouts from a module's <c>rules/view.json</c>, or null without its PoD frame lists.</summary>
-    public static IReadOnlyDictionary<string, PodFrame.Layout>? FrameLayouts(Module.GameModule module) =>
-        Doc(module) is { FrameOuter: { } o, FrameViewBox: { } v, FrameWide: { } w } ? PodFrame.Layouts(o, v, w) : null;
-
     /// <summary>The colour-cycling ranges of picture <paramref name="pictureId"/> from a module (empty when it does not cycle).</summary>
     public static IReadOnlyList<VgaColourCycle> ColourCycles(Module.GameModule module, int pictureId) =>
         Doc(module) is { ColourCycles: { } c } && PodColourCycling.TableIndex(pictureId) is { } k && 12 * k + 12 <= c.Length
@@ -390,18 +386,5 @@ public static class PodFrames
         var ds = program.Program.Ds;
         int e = ds.Slice(at, 64).IndexOf((byte)0xFE);
         return e >= 0 && e % 6 == 0 ? ds.Slice(at, e + 1).ToArray() : null;
-    }
-
-    /// <summary>The layouts from the program's lists (<see cref="PodFrame.Layouts"/>), or null when a list has no 0xFE end within 64 bytes.</summary>
-    public static IReadOnlyDictionary<string, PodFrame.Layout>? Layouts(PodProgram program)
-    {
-        var ds = program.Program.Ds.ToArray();
-        byte[]? L(int at)
-        {
-            int e = Array.IndexOf(ds, (byte)0xFE, at, 64);
-            return e >= 0 && (e - at) % 6 == 0 ? ds.AsSpan(at, e - at + 1).ToArray() : null;
-        }
-        byte[]? o = L(Outer), v = L(ViewBox), w = L(Wide);
-        return o is null || v is null || w is null ? null : PodFrame.Layouts(o, v, w);
     }
 }

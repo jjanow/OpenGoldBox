@@ -158,11 +158,5 @@ public class PodMenuHelpersTests
         string[] choices = ["HEAL", "TRAIN", "STORAGE", "REST", "MOVE ON"];
         var words = GoldBox.Data.Pod.PodGameHost.HmenuWords(choices);
         Assert.Equal(["Heal", "Train", "Storage", "Rest", "Move on"], words);
-        var state = GoldBox.Core.Game.PodMenuState.StartUp();
-        state.ShowFirst((byte)(words.Count - 1));
-        var menu = new GoldBox.Core.Game.PodMenu(state, "", string.Join(' ', words), false);
-        Assert.Equal(words.Count, menu.Count);
-        Assert.Equal("Heal Train Storage Rest Move on".Length,
-            menu.Draws.Count(d => d.Kind == "glyph"));
     }
 }

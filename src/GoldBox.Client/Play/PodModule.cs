@@ -1,0 +1,359 @@
+using GoldBox.Client.Screens;
+using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Pod;
+using GoldBox.Data.Module.Por;
+using GoldBox.Data.Module.Sotsb;
+using GoldBox.Data.Pod;
+
+namespace GoldBox.Client.Play;
+
+/// <summary>
+/// Pools of Darkness for the shell (docs/re/pod-explore.md section 5): its module (<c>--module DIR</c>, or a game folder
+/// imported into the module cache as <c>pod-…</c>), its saves in <c>saves/pod/</c>, and what its rules ask of the Client
+/// (the sound unit, the roster, the vault files, the slot menus). The player and the screens are the shell's
+/// (<see cref="ClientPlayer"/>, <see cref="ExploreScreen"/>); only the view window's art is its own
+/// (<see cref="PodViewWindow"/>).
+/// </summary>
+public sealed class PodModule
+{
+    /// <summary>The module cache folder prefix of a PoD game folder's import.</summary>
+    public const string CachePrefix = "pod-";
+
+    public IGameContent Content { get; }
+    public string ModuleDirectory { get; }
+    public PodHooks Hooks { get; } = new();
+
+    /// <summary>The game's own flow for a new game (introduction, title, start menu, ending), or null: straight to the map.</summary>
+    public Func<PodGame, PodGameFlow>? Flow { get; set; }
+
+    /// <summary>PoD's recalculations (the game folder's program), handed to each new game; null without the folder.</summary>
+    public PodRecalc? Recalc { get; set; }
+
+    /// <summary>The VGA view (null: the module has no view tables).</summary>
+    public PodClientView? View { get; private set; }
+
+    /// <summary>PoD's sound unit (DS:92A8 and the song state) on the Client's output; Ctrl-S toggles it.</summary>
+    public GoldBox.Core.Sound.PodSoundUnit? Sound { get; private set; }
+
+    /// <summary>PoD's roster beside the saves (null: no saves folder); it keeps every character.</summary>
+    public IPodRoster? Roster { get; private set; }
+
+    private ScreenPalette? _palette;
+
+    private PodModule(IGameContent content, string moduleDir)
+    {
+        Content = content;
+        ModuleDirectory = moduleDir;
+    }
+
+    /// <summary>
+    /// The PoD run this start asks for, or null: a PoD module (<c>--module</c>) or a PoD game
+    /// folder (<paramref name="gameDir"/>, imported once per build into <paramref name="cacheRoot"/>).
+    /// </summary>
+    public static PodModule? Open(ClientOptions options, string? gameDir, string cacheRoot)
+    {
+        string? moduleDir = options.ModuleDirectory;
+        if (moduleDir is null)
+        {
+            if (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)
+                || GameDetector.Detect(gameDir).Game != GameProfiles.Pod)
+                return null;
+            moduleDir = Path.Combine(cacheRoot, CachePrefix + PorModuleCache.Key(gameDir));
+            if (!File.Exists(Path.Combine(moduleDir, ModuleManifest.FileName)))
+            {
+                var temp = Path.Combine(cacheRoot, $".pod-import-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(cacheRoot);
+                PodImporter.Import(gameDir, temp);
+                Directory.Move(temp, moduleDir);
+            }
+        }
+        // A folder that is no module, or another game's: not PoD's, so the start goes on to the other games' module check
+        // and its message.
+        GameModule content;
+        try
+        {
+            content = GameModule.OpenContent(moduleDir);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidDataException
+                                   or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
+        return content.Game == GameProfiles.Pod ? new PodModule(content, moduleDir) : null;
+    }
+
+    // ---- Saves -----------------------------------------------------------------------------------------------------
+
+    private static string Saves(string savesRoot) => ModuleShell.Of(GameProfiles.Pod).SavesFolder(savesRoot);
+    private static string SecretSaves(string savesRoot) => ModuleShell.Of(GameProfiles.Sotsb).SavesFolder(savesRoot);
+
+    /// <summary>The vault files of PoD's saves live beside them (<c>saves/pod/VAULTx.DAT</c>, <c>tmpVault.dat</c>).</summary>
+    public static string VaultPath(string savesRoot, string name) => Path.Combine(Saves(savesRoot), name);
+
+    /// <summary>Silver Blades' roster in the Client (<c>saves/sotsb/characters</c>): Add &gt; Secret's folder DS:92D4.</summary>
+    public static string SotsbRosterFolder(string savesRoot) => Path.Combine(SecretSaves(savesRoot), "characters");
+
+    /// <summary>
+    /// The save of slot <paramref name="slot"/> (or a file path): the player's own in <c>saves/pod/</c>, else the module's
+    /// shipped one; null when there is none (a new game then).
+    /// </summary>
+    public string? SavePath(string? slot, string savesRoot)
+    {
+        if (slot is null)
+            return null;
+        if (File.Exists(slot))
+            return slot;
+        char letter = ClientOptions.SlotOf(slot);
+        var own = Path.Combine(Saves(savesRoot), PorEngineSave.FileName(letter));
+        if (File.Exists(own))
+            return own;
+        var shipped = Content.SaveFolder is { } f ? Path.Combine(f, PorEngineSave.FileName(letter)) : null;
+        return shipped is not null && File.Exists(shipped) ? shipped : null;
+    }
+
+    /// <summary>Writes <paramref name="game"/>'s save for slot <paramref name="letter"/> into <c>saves/pod/</c>; returns the path.</summary>
+    public static string WriteSave(PodGame game, char letter, string savesRoot)
+    {
+        Directory.CreateDirectory(Saves(savesRoot));
+        var path = Path.Combine(Saves(savesRoot), PorEngineSave.FileName(letter));
+        ModuleJson.Write(path, game.Save(letter));
+        return path;
+    }
+
+    /// <summary>
+    /// Load &gt; Secret's slot <paramref name="letter"/> (PoD <c>tpov_006e:203e</c>, DS:AE83 = 0: <c>savgam?.dat</c> in the
+    /// SotSB directory DS:92D4): the Client's own SotSB save (<c>saves/sotsb/x.json</c>, its original files rebuilt by
+    /// <see cref="SotsbEngineSave.ToOriginalFiles"/>), else <c>SAVGAMx.DAT</c> in SotSB's game
+    /// folder (<paramref name="sotsbGameDir"/>, the library's) with the members' files beside it; null when neither is there.
+    /// </summary>
+    public static (byte[] Savgam, Func<string, byte[]?> Read)? SecretSave(char letter, string savesRoot, string? sotsbGameDir)
+    {
+        var own = Path.Combine(SecretSaves(savesRoot), PorEngineSave.FileName(letter));
+        if (File.Exists(own))
+        {
+            try
+            {
+                var doc = PorEngineSave.Read(own);
+                if (SotsbEngineSave.IsSotsb(doc))
+                {
+                    var files = SotsbEngineSave.ToOriginalFiles(doc, letter);
+                    return (files[0].Bytes, PodSecretLoad.Reader(files));
+                }
+            }
+            catch (Exception x) when (x is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                // not a SotSB save the Client can read: the game folder's below
+            }
+        }
+        if (sotsbGameDir is null || !Directory.Exists(sotsbGameDir))
+            return null;
+        var read = PodSecretLoad.FolderReader(sotsbGameDir);
+        return read(SotsbSaveGame.FileName(letter)) is { Length: SotsbSaveGame.Size } dat ? (dat, read) : null;
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_006e:203e</c>(0), the start menu's Load Saved Game: "load from where?" and the slot menu
+    /// (<see cref="PodSaveMenus.LoadSlot"/>) over the slots that have a save: Pools the Client's PoD saves
+    /// (<see cref="SavePath"/>, the reader <see cref="PodGame.LoadSave"/>), Secret Silver Blades' saves
+    /// (<see cref="SecretSave"/>, the party import <see cref="PodSecretLoad"/>).
+    /// </summary>
+    public void LoadSaved(PodGame g, string savesRoot, string? sotsbGameDir)
+    {
+        if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
+                ? SavePath(letter.ToString(), savesRoot) is not null
+                : SecretSave(letter, savesRoot, sotsbGameDir) is not null) is not { } pick)
+            return;
+        if (pick.Source == PodSaveMenus.Secret)
+        {
+            if (SecretSave(pick.Letter, savesRoot, sotsbGameDir) is { } secret)
+                PodSecretLoad.Load(g, secret.Savgam, secret.Read);
+        }
+        else if (SavePath(pick.Letter.ToString(), savesRoot) is { } path)
+            g.LoadSave(path);
+    }
+
+    // ---- The game --------------------------------------------------------------------------------------------------
+
+    /// <summary>A new <see cref="PodGame"/> with the save loaded (when given).</summary>
+    public PodGame NewGame(IPodPlayer player, uint seed, string? savePath)
+    {
+        var game = new PodGame(Content, player, seed, Hooks);
+        game.UseRecalc(Recalc);
+        if (savePath is not null)
+            game.LoadSave(savePath);
+        return game;
+    }
+
+    /// <summary>Sets what PoD's flows ask of the Client: the sound, the save and load menus, the roster, the vault, the view.
+    /// A hook already set stays.</summary>
+    public void Attach(ScreenPalette? palette, string? savesRoot = null, Audio.ClientAudio? audio = null,
+        string? gameDir = null, string? sotsbGameDir = null)
+    {
+        _palette = palette;
+        Sound = new PodClientSound(audio, ModuleDirectory).Unit();
+        PodHostScreens.AttachSound(Hooks, Sound);
+        var roster = savesRoot is null ? null : new PodRosterFolder(Saves(savesRoot), SotsbRosterFolder(savesRoot));
+        Roster = roster;
+        Action<PodGame>? save = savesRoot is null ? null : g =>
+        {
+            // PoD tpov_006e:2989: the slot menu A..J, then the writer; a failed write shows DS:2059 and writes nothing
+            if (PodSaveMenus.SaveSlot(g) is not { } letter)
+                return;
+            try
+            {
+                var path = WriteSave(g, letter, savesRoot);
+                Console.Error.WriteLine($"PoD save {letter}: {path}");
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+            {
+                g.Player.Print(g.Content.ModuleTexts()?.GetValueOrDefault("PodSave.DiskFull") ?? "can't save.  disk is full.", true);
+                g.Player.WaitKey();
+            }
+        };
+        PodHostScreens.Attach(Hooks, save);
+        if (savesRoot is not null)
+            // The camp's LOAD: a slot of this module's saves; the running game ends and the screen opens the loaded one.
+            Hooks.CampLoad ??= g => PodSaveMenus.LoadPools(g, l => SavePath(l.ToString(), savesRoot) is not null) is { } letter
+                ? throw new HallLoadException(letter) : false;
+        // SHOP's stock tables live in GAME.EXE (not in the module yet): known when the game folder is PoD's.
+        var program = gameDir is not null && Directory.Exists(gameDir) ? PodProgram.Open(gameDir) : null;
+        Recalc ??= program is not null ? PodProgram.RecalcFor(gameDir!) : null;
+        PodVaultFiles? vault = savesRoot is null ? null : new(
+            name => File.Exists(VaultPath(savesRoot, name)) ? File.ReadAllBytes(VaultPath(savesRoot, name)) : null,
+            (name, bytes) =>
+            {
+                Directory.CreateDirectory(Saves(savesRoot));
+                File.WriteAllBytes(VaultPath(savesRoot, name), bytes);
+            });
+        PodHostScreens.AttachTown(Hooks, program, vault);
+        if (program is null)
+            PodHostScreens.AttachItemWords(Content.ModuleTexts()); // the item names without the game folder
+        if (savesRoot is not null)
+        {
+            // The start menu and the ending: slot Z (engine save "z") for PROGRAM 1's restart.
+            var files = new PodStartFiles(roster!, Load: g => LoadSaved(g, savesRoot, sotsbGameDir), Save: save);
+            Flow ??= g => new PodGameFlow(g, files, program)
+            {
+                SaveSlotZ = game => WriteSave(game, 'Z', savesRoot),
+                EraseSlotZ = path => File.Delete(path),
+            };
+        }
+        if (Content is GameModule module)
+            View = PodClientView.Open(module, palette);
+    }
+
+    /// <summary>The Client's words and names for PoD's texts: the module's.</summary>
+    public static ClientResources Resources(IGameContent content)
+    {
+        var keyed = FightTexts(content.ModuleTexts());
+        Func<int, string?> word = keyed is null ? _ => null
+            : w => keyed.TryGetValue(Data.Cotab.CotabTextCatalog.ItemWordKey + w, out var t) ? t : w is >= 1 and <= 255 ? "" : null;
+        var spells = content.ModuleSpellNames();
+        return new ClientResources
+        {
+            Texts = keyed is null ? new() : new(keyed),
+            CombatTexts = new CombatText(keyed),
+            ItemWord = word,
+            SotsbItemNames = true, // PoD's item naming tpov_00ec:0484 is not ported: SotSB's composition stands in [?]
+            SpellName = id => spells is { } sn && id >= 1 && id <= sn.Count && sn[id - 1] is { Length: > 0 } nm ? nm : null,
+        };
+    }
+
+    /// <summary>The module's texts with PoD's aim line in the fight's own keys (its program has the whole menu in one text).</summary>
+    public static IReadOnlyDictionary<string, string>? FightTexts(IReadOnlyDictionary<string, string>? keyed)
+    {
+        if (keyed is null)
+            return null;
+        var t = new Dictionary<string, string>(keyed);
+        if (CombatChooser.PodWords(keyed.GetValueOrDefault("PodCombat.AimMenu"), 6) is { } w)
+        {
+            t["CombatMsg.AimNextPrevManual"] = string.Join(' ', w[..3]);
+            t["CombatMsg.Target"] = w[3];
+            t["CombatMsg.AimCenterExit"] = string.Join(' ', w[4..]);
+        }
+        if (keyed.TryGetValue("PodCombat.AimPrompt", out var prompt))
+            t["CombatMsg.AimPrompt"] = prompt;
+        if (keyed.TryGetValue("PodCombat.WalkPrompt", out var walk))
+            t["CombatMsg.UseCursorKeys"] = walk;
+        return t;
+    }
+
+    /// <summary>A script text's colour from global byte 0x38 (PoD <c>root:4c88</c>'s callers): 0 and above 15 are the usual green.</summary>
+    internal static byte ScriptColour(byte globalByte38) => globalByte38 is 0 or > 15 ? TextWindow.ScriptColour : globalByte38;
+
+    /// <summary>A player for this module's game (<paramref name="game"/>: the running one, set once it is built).</summary>
+    public ClientPlayer NewPlayer(ScriptRunner runner, Func<PodGame?> game, MenuHighlight highlight)
+    {
+        var resources = Resources(Content);
+        var player = new ClientPlayer(runner, () => game()!.Memory)
+        {
+            Resources = resources,
+            MenuHighlight = highlight,
+            ScriptTextColour = () => ScriptColour(game()!.Memory.PodGlobals[0x38]),
+            Movies = id => VaceMovie.Open(ModuleDirectory, id, _palette, ViewColours),
+            TitlePages = intro => new TitlePagesMovie(ModuleDirectory, intro, _palette, ViewColours),
+        };
+        player.Chooser.Text = resources.CombatTexts;
+        player.Chooser.SpellName = resources.SpellName;
+        player.Chooser.PodSpeedWords = CombatChooser.PodWords(Content.ModuleTexts()?.GetValueOrDefault("PodCamp.Speed"), 3);
+        player.Chooser.PodYesNo = true;
+        player.InstallPaging();
+        return player;
+
+        void ViewColours()
+        {
+            if (View is { } v)
+                _palette?.LoadVga(v.Screen.Palette);
+        }
+    }
+
+    /// <summary>
+    /// The shell's explore screen on <paramref name="game"/>, its fights on the same combat screen as every module's, and the
+    /// game started on the logic thread: its own flow (<see cref="Flow"/>), else the map at once.
+    /// </summary>
+    public ExploreScreen NewScreen(PodGame game, ClientPlayer player, ScriptRunner runner, IScreenHost host, TextFont font,
+        MenuHighlight highlight, Func<ExploreScreenParts>? parts = null)
+    {
+        var art = CombatArt.Pod(game, (name, id) => Content is GameModule m ? m.ArtData(name, id) : null,
+            View is { } v ? v.LoadColours : null);
+        var flow = Flow?.Invoke(game);
+        var p = parts?.Invoke() ?? new ExploreScreenParts();
+        if (Hooks.Save is { } save)
+            player.ModuleSave = () => save(game);
+        var screen = new ExploreScreen(game, player, runner, host, null, new PodViewWindow(game, player, View, font), art, highlight)
+        {
+            AfterAdventure = flow is null ? () => false : flow.AreaLoopEnded,
+            PartyTools = p.PartyTools,
+            OptionGroups = p.OptionGroups,
+            Sound = p.Sound,
+            MainMenu = p.MainMenu,
+            LoadSave = p.LoadSave,
+        };
+        PodHostScreens.Chooser = player.Chooser;
+        PodHostScreens.RunFight = fight => player.RunFight(fight, FightPlacement.PodDungeonArena(fight.Memory));
+        PodHostScreens.AiKey = screen.Combat.TakeAiKey; // the AI turn's key check tpov_0062:10d1
+        PodHostScreens.FightPage = up => player.PageOverFight = up;
+        PodOutsideEffects.Attach(game, player.Chooser.Text);
+        runner.Start(() =>
+        {
+            if (flow is { } f)
+                f.Enter();
+            else
+                game.Begin();
+        });
+        return screen;
+    }
+}
+
+/// <summary>The Client's own parts on a module's explore screen (its menus and pages outside the adventure).</summary>
+public sealed record ExploreScreenParts
+{
+    public Func<IScreenHost, IScreen?>? PartyTools { get; init; }
+    public IReadOnlyList<OptionGroup>? OptionGroups { get; init; }
+    public Audio.SoundSetting? Sound { get; init; }
+    public Action? MainMenu { get; init; }
+    public Func<char, IScreen?>? LoadSave { get; init; }
+}

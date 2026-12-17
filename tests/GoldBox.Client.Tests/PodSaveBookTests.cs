@@ -52,7 +52,7 @@ public class PodSaveBookTests
         var root = Path.Combine(Path.GetTempPath(), "goldbox-pod-secret-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var dir = PodClientWiring.SotsbRosterFolder(root);
+            var dir = PodModule.SotsbRosterFolder(root);
             Directory.CreateDirectory(dir);
             var rec = new byte[0x1B7];
             rec[0] = 3;

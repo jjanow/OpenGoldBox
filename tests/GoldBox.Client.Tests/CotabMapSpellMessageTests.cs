@@ -110,8 +110,8 @@ public class CotabMapSpellMessageTests
             [EffectTexts.CotabTeleports] = "Jumps",
             [EffectTexts.CotabDeadlyCloud] = "Makes fog",
         });
-        Assert.Equal("JUMPS", t.Effect(EffectTexts.CotabTeleports, amiga: false));
-        Assert.Equal("MAKES FOG", t.Effect(EffectTexts.CotabDeadlyCloud, amiga: false));
+        Assert.Equal("JUMPS", t.Effect(EffectTexts.CotabTeleports));
+        Assert.Equal("MAKES FOG", t.Effect(EffectTexts.CotabDeadlyCloud));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public class CotabMapSpellMessageTests
             [EffectTexts.Asleep] = "Sleeps",
         });
         Assert.Equal("BEGINS CASTING", t[CombatMsg.BeginsCasting]);
-        Assert.Equal("SLEEPS", t.Effect(EffectTexts.Asleep, amiga: false));
+        Assert.Equal("SLEEPS", t.Effect(EffectTexts.Asleep));
         Assert.Equal(new CombatText()[CombatMsg.AndMisses], t[CombatMsg.AndMisses]); // absent: our words
     }
 }

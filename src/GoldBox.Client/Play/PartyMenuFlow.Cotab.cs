@@ -154,13 +154,12 @@ public sealed partial class PartyMenuFlow
         bool debug = false; // DS:75A1
         // Curse's Amiga free training (A4 -0x2484, DOS's DS:75A1; cleared at each entry, h0:176d6): set by J with no word
         // (h0:17230). Its Train (h0:168e8) skips the same tests as DOS's Train with DS:75A1 (CotabTraining.Check).
-        bool amigaFree = false;
         bool[]? enabled = null;
         var rules = new HallRules
         {
             Before = () =>
             {
-                bool hallOrDebug = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) != 0 || debug || amigaFree;
+                bool hallOrDebug = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) != 0 || debug;
                 enabled = CotabStartMenu.Enabled(Party.Current, hallOrDebug, enabled);
             },
             Offered = e => CotabItem(e) is { } k && enabled![(int)k],
@@ -176,7 +175,7 @@ public sealed partial class PartyMenuFlow
                     Highlight.Chosen((int)k);
             },
             Create = CotabCreate,
-            Train = () => CotabTrain(debug || amigaFree), // tpov_00a7:4d07 / h0:168e8 with the flag: no status, gold, fee or hall test
+            Train = () => CotabTrain(debug), // tpov_00a7:4d07 / h0:168e8 with the flag: no status, gold, fee or hall test
             Modify = CotabModifyEntry,
             ChangeClass = CotabChangeClass,
             Delete = CotabDrop,
@@ -242,17 +241,6 @@ public sealed partial class PartyMenuFlow
             MemberKey = code => PartyMenu.Select(Party, code == ChoiceRequest.NextMember ? 1 : -1),
             HiddenKey = () =>
             {
-                if (ReferenceEquals(_hallAnswer, CotabAmigaFreeTraining))
-                {
-                    // The Amiga's key hook h0:17230: nothing without a current member (h0:17266); J / j toggles A4 -0x2484
-                    // and shows "training on" / "training off" (h0:1727a); no saved-flag clear (the hook's 1 is no entry).
-                    if (Party.Current is not null)
-                    {
-                        amigaFree = !amigaFree;
-                        _notice = CT(amigaFree ? "FreeTrainingOn" : "FreeTrainingOff");
-                    }
-                    return;
-                }
                 // J (OVR 0x2064D): with ParamStr(2) equal to the word DS:8C94 it toggles DS:75A1 and shows the on / off
                 // message (tpov_00ed:172c); else nothing. Like every key but E and S, it clears DS:5D0B.
                 if (CT("DebugWord") is { } word && CotabTitle.IsDebugWord(CotabTitle.ParamStr(ProgramWord(), 2), word))
@@ -392,8 +380,8 @@ public sealed partial class PartyMenuFlow
         }
         string name = "";
         while (name.Length == 0)
-            name = AmigaView.CreationName(ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false,
-                EclCharacter.MaxNameLength)) as string ?? "", false);
+            name = (ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false,
+                EclCharacter.MaxNameLength)) as string ?? "").ToUpperInvariant();
         cc.Keep(name);
         // tpov_00a7:241d: the icon editor on the new record (its ten icon bytes 0x141..0x14A go back into Create's).
         var edited = Shown();
@@ -439,7 +427,7 @@ public sealed partial class PartyMenuFlow
                     break;
                 }
                 if (typed.Length > 0)
-                    m.SetName(AmigaView.CreationName(typed, false));
+                    m.SetName(typed.ToUpperInvariant());
                 m.Key(GoldBox.Characters.CotabModify.KeyEnter, false);
                 continue;
             }
@@ -549,24 +537,24 @@ public sealed partial class PartyMenuFlow
             HallScreens.Message(h, HT(key), 14);
             return;
         }
-        string name = AmigaView.Case(c.Name);
+        string name = c.Name.ToUpperInvariant();
         var page = new List<(int, int, string, byte)>
         {
             (4, 4, name, 11),
-            (name.Length + 4, 4, AmigaView.Case(HT("Hall.WillBecome")), 10),
+            (name.Length + 4, 4, HT("Hall.WillBecome").ToUpperInvariant(), 10),
         };
         int row = 4;
         foreach (var (cls, level) in GoldBox.Characters.CotabTraining.Lines(c.Record, ds, mask))
         {
             row++;
-            string words = AmigaView.Case(row == 5 ? HT("Hall.ALevel") : HT("Hall.AndALevel"));
+            string words = (row == 5 ? HT("Hall.ALevel") : HT("Hall.AndALevel")).ToUpperInvariant();
             page.Add((6, row, words + level.ToString(System.Globalization.CultureInfo.InvariantCulture) + " "
-                + AmigaView.Case(CT($"Class{cls}") ?? $"CLASS {cls}"), 10));
+                + (CT($"Class{cls}") ?? $"CLASS {cls}").ToUpperInvariant(), 10));
         }
         h.State.Page = page;
         try
         {
-            if (!h.YesNo(AmigaView.Case(HT("Hall.WishToTrain"))))
+            if (!h.YesNo(HT("Hall.WishToTrain").ToUpperInvariant()))
                 return;
             HallScreens.Message(h, HT("Hall.Congratulations"), 10);
         }
@@ -610,7 +598,7 @@ public sealed partial class PartyMenuFlow
         var hooks = Cotab!;
         var sources = (CT("AddSources") ?? "CURSE POR HILLSFAR EXIT").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
         Highlight.Index = 0;
-        if (ask(new ChoiceRequest(null, [.. sources.Select(AmigaView.Case)], false, sources.Count - 1)
+        if (ask(new ChoiceRequest(null, [.. sources.Select(s => s.ToUpperInvariant())], false, sources.Count - 1)
                 { MenuPrompt = CT("AddFrom") ?? "ADD FROM: ", EmptyFrame = true }) is not int src || src < 0 || src >= sources.Count - 1)
             return;
         // DS:759E = 0, 1, 2: the list tpov_00a1:0465 of that source in the save folder (the roster folder here).
@@ -622,7 +610,7 @@ public sealed partial class PartyMenuFlow
         var rows = list.Select(x => x.Shown).ToList();
         var mark = CT("AddMark") ?? "* ";
         // "Add " keeps its space: the lit word is four cells and Exit starts two cells on (DOSBox-X s122)
-        var words = new List<string> { CT("AddWord") is { Length: > 0 } aw ? aw.TrimStart() : "ADD ", AmigaView.Case(CotabEntry(CotabMenuEntry.Exit).Split(' ')[0]) };
+        var words = new List<string> { CT("AddWord") is { Length: > 0 } aw ? aw.TrimStart() : "ADD ", CotabEntry(CotabMenuEntry.Exit).Split(' ')[0].ToUpperInvariant() };
         var g = CotabGame();
         int row = 0;
         // The list menu tpov_0104:0e9f's window (rows 2..0x16) with its Next / Prev words between the caller's word and
@@ -631,12 +619,12 @@ public sealed partial class PartyMenuFlow
         var paging = new ListPaging(pageWords.ElementAtOrDefault(0) ?? "NEXT", pageWords.ElementAtOrDefault(1) ?? "PREV", AddRows, 1);
         while (Party.Members.Count < 8)
         {
-            var listRequest = new ListRequest([], [.. rows.Select(AmigaView.Case)], words, words.Count - 1, FirstRow: AddFirstRow)
+            var listRequest = new ListRequest([], [.. rows.Select(s => s.ToUpperInvariant())], words, words.Count - 1, FirstRow: AddFirstRow)
             {
                 Selected = row,
                 RowActions = new HashSet<int> { 0 },
                 Paging = paging,
-                Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = AmigaView.Case(CT("AddPrompt") ?? texts.AddPrompt) },
+                Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = (CT("AddPrompt") ?? texts.AddPrompt).ToUpperInvariant() },
             };
             Highlight.ListEntered(row, rows.Count);
             var a = ask(new PickRequest(rows, words, 1) { Prompt = CT("AddPrompt") ?? texts.AddPrompt, List = listRequest }) as ListAnswer;
@@ -677,8 +665,8 @@ public sealed partial class PartyMenuFlow
                     // "Couldn't find BAKSHI.cha. Check install."). The program writes the line through the BIOS
                     // (root:5d0a → root:5c10, the ROM's 8 × 8 letters, lower case kept, 40 characters); the Client
                     // has no ROM font and shows the words in the game's letters.
-                    string line = AmigaView.Case((CT("CouldntFind") ?? "COULDN'T FIND ")
-                        + (e.FileName ?? Path.GetFileName(list[row].File)) + (CT("CouldntFindEnd") ?? "."));
+                    string line = ((CT("CouldntFind") ?? "COULDN'T FIND ")
+                        + (e.FileName ?? Path.GetFileName(list[row].File)) + (CT("CouldntFindEnd") ?? ".")).ToUpperInvariant();
                     _notice = line.Length > 40 ? line[..40] : line;
                     break;
                 }

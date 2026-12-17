@@ -7,7 +7,7 @@ namespace GoldBox.Client.Play;
 /// <summary>
 /// PoD's VGA 3D view in the Client (docs/re/pod-view3d.md, wired s176 per docs/re/pod-explore.md "Host wiring"): lane B's
 /// <see cref="PodViewScreen"/> from the module's <c>rules/view.json</c> and art, drawn as
-/// <see cref="Screens.PodExploreScreen.ViewDrawer"/> at (24, 24) in 3D. The wall set follows DS:A9F8
+/// <see cref="Screens.PodViewWindow"/> at (24, 24) in 3D. The wall set follows DS:A9F8
 /// (<see cref="PodGame.WallSet"/>, loaded when it changes: LOADFILES' load), the window frame's BORDERS global byte 0x39,
 /// the area map DS:A9F2. The frame's indices are DAC colours: the Client's palette shows the screen's DAC
 /// (<see cref="ScreenPalette.LoadVga"/>, kept in step each frame). PoD's empty <c>skyColours</c> never reaches the EGA
@@ -19,21 +19,16 @@ public sealed class PodClientView
     public const int X = 24, Y = 24;
 
     public PodViewScreen Screen { get; }
-    private readonly PodFrame.Layout? _frame, _outer, _text;
     private readonly ScreenPalette? _palette;
     private readonly Func<string, int, byte[]?>? _block;
     private int _wallSet = -1, _borders = -1;
     private int? _pictureBlock;
     private byte[]? _picture;
 
-    private PodClientView(PodViewScreen screen, PodFrame.Layout? frame, PodFrame.Layout? outer, PodFrame.Layout? text,
-        ScreenPalette? palette, Func<string, int, byte[]?>? block, Func<int, IReadOnlyList<VgaColourCycle>>? cycles = null)
+    private PodClientView(PodViewScreen screen, ScreenPalette? palette, Func<string, int, byte[]?>? block, Func<int, IReadOnlyList<VgaColourCycle>>? cycles = null)
     {
         _cyclesOf = cycles;
         Screen = screen;
-        _frame = frame;
-        _outer = outer;
-        _text = text;
         _palette = palette;
         _block = block;
         Screen.Art.LoadAreaMapTiles();
@@ -45,29 +40,8 @@ public sealed class PodClientView
     {
         if (PodViewImport.Read(module) is not { } tables)
             return null;
-        var frames = PodViewImport.FrameLayouts(module);
-        return new PodClientView(new PodViewScreen(PodViewImport.Art(module), tables),
-            frames is not null && frames.TryGetValue("view", out var l) ? l : null,
-            frames is not null && frames.TryGetValue("clearOuter", out var o) ? o : null,
-            frames is not null && frames.TryGetValue("text", out var t) ? t : null, palette, module.ArtData,
+        return new PodClientView(new PodViewScreen(PodViewImport.Art(module), tables), palette, module.ArtData,
             id => PodViewImport.ColourCycles(module, id));
-    }
-
-    /// <summary>PoD <c>root:14f4</c>: CLEARBOX (0, 0)..(38, 22), then the outer frame <c>root:14e6</c> (BORDERS' pieces).</summary>
-    public void DrawOuterFrame(IndexedFrame f)
-    {
-        f.FillRect(0, 0, 39 * 8, 23 * 8, 0);
-        if (_outer is { } layout)
-            DrawPieces(f, layout);
-    }
-
-    private void DrawPieces(IndexedFrame f, PodFrame.Layout layout)
-    {
-        if (Screen.Art.Blocks[2] is not { Items.Count: > 0 } borders)
-            return;
-        foreach (var p in layout.Pieces)
-            if (p.Piece >= 0 && p.Piece < borders.Items.Count)
-                VgaDraw.Picture(f, 8 * p.Column, 8 * p.Row, 8, 8, borders.Items[p.Piece]);
     }
 
     /// <summary>
@@ -94,8 +68,6 @@ public sealed class PodClientView
                 StartCycling(block, Screen.Palette.Clone());
             }
         }
-        if (_frame is { } layout)
-            DrawPieces(f, layout);
         if (_picture is { } px)
             VgaDraw.Picture(f, X, Y, _pictureSize.W, _pictureSize.H, px);
         // The shell's ANIM (Alter, backlog step 18b merge step 3): animation off keeps the picture's colours still.
@@ -105,26 +77,6 @@ public sealed class PodClientView
     }
 
     private (int W, int H) _pictureSize;
-
-    /// <summary>
-    /// Modes 1 and 10 with no picture loaded (PoD <c>tpov_00ec:2ed1</c>, read s187): <c>root:153b</c> (<c>root:1557</c>:
-    /// (1, 1)..(38, 22) cleared, the frame) and <c>tpov_0111:00a8</c>(0, 1, 3, 3), which draws nothing while slot 0 holds
-    /// no picture: the frame and an empty view window. Slot 0 is emptied by <c>tpov_0111:096e</c> (the slot tables DS:AA35 /
-    /// DS:AA5D zeroed; called by the script loop <c>tpov_0040:2960</c>, COMBAT <c>:11fd</c>, <c>tpov_003d:00fc</c>,
-    /// <c>tpov_0065:1c1e</c>, <c>tpov_0068:0664</c>, <c>tpov_0111:0b1c</c>), the paths on which the Client drops its
-    /// picture; that the two agree on every path is by reading only [?]. (2ed1 skips 153b while DS:C578 = 0, the shop's
-    /// first clear, and the window then keeps what was on it [?]: the Client draws the cleared window.)
-    /// </summary>
-    public void DrawFrame(IndexedFrame f, PodGame? game = null)
-    {
-        if (game is not null && game.Memory.PodGlobals[0x39] != _borders)
-        {
-            _borders = game.Memory.PodGlobals[0x39];
-            Screen.LoadBorders(_borders);
-        }
-        if (_frame is { } layout)
-            DrawPieces(f, layout);
-    }
 
     /// <summary>The picture taken down: the next <see cref="Draw"/> is the 3D view (its colours back, DS:D91E).</summary>
     public void PictureDown() => _pictureBlock = null;
@@ -241,8 +193,6 @@ public sealed class PodClientView
             _outdoorInDac = v;
         }
         _pictureBlock = null; // :096e: the head picture freed (DS:AAD5 := 0xFF)
-        if (_text is { } layout)
-            DrawPieces(f, layout);
         if (_outdoor is { Items.Count: > 0 } pic)
             VgaDraw.Picture(f, 8, 8, pic.Width, pic.Height, pic.Items[0]);
         if (marker && Marker() is { } m)
@@ -279,8 +229,6 @@ public sealed class PodClientView
         }
         _outdoorInDac = -1; // the view's colours are back in the DAC after this redraw
         _cycles = [];
-        if (_frame is { } layout)
-            DrawPieces(f, layout);
         if (game.Map is { } map)
         {
             var pos = m.Position;

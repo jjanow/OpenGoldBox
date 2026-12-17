@@ -31,6 +31,9 @@ public enum Venue
 /// </summary>
 public sealed class TradeContext
 {
+    /// <summary>Lights the word the next menu opens on (the shared menu highlight), or null when nothing keeps it.</summary>
+    public Action<int>? LightWord { get; init; }
+
     public required Dialog Dialog { get; init; }
 
     /// <summary>The sound cues of the item handler's messages outside a fight (CreatureDowned 0x3154B's out-of-fight
@@ -246,13 +249,6 @@ public sealed class TradeContext
     public Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; init; }
 
     /// <summary>
-    /// The Items page's frame is drawn again before its next <see cref="ItemsPage"/> (hunk 10 +0x5660's redraw flag: on
-    /// entry, after Trade, after a Use of a usable item), so the Amiga list's kept frame pixels go
-    /// (<see cref="CombatPage.ListCells"/>). Other commands redraw only the rows.
-    /// </summary>
-    public Action ItemsFrameDrawn { get; init; } = () => { };
-
-    /// <summary>
     /// On while an Items command talks over <see cref="ItemsPage"/> (Sell 0x22D28, Id 0x22F8C and their check 0x21DAA:
     /// the text box (1, 21)–(38, 22) of <see cref="Dialog"/>'s window, the yes/no and row-24 messages over the page).
     /// </summary>
@@ -307,11 +303,11 @@ public sealed class TradeContext
     /// <summary>Detect magic (effect 5) on any party member: the naming routine marks magical items with "*".</summary>
     public bool Detect => Party.Members.Any(m => m.HasEffect(5));
 
-    public string ItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb).TrimEnd());
+    public string ItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb).TrimEnd().ToUpperInvariant();
 
     /// <summary>The name as the naming routine leaves it (START 0x0FE2: ending in a space), which the shop's stock rows
     /// copy whole (0x6D04).</summary>
-    public string StoredItemName(byte[] item) => AmigaView.Case(ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb));
+    public string StoredItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb).ToUpperInvariant();
 
     /// <summary>The pool holds money (0x25C07, first answer).</summary>
     public bool PoolHasMoney => Pool.Any(v => v != 0);
@@ -410,7 +406,7 @@ public static class MoneyScreens
             var kinds = Enumerable.Range(0, 7).Where(k => (int)t.Pool[k] > 0).ToList();
             if (kinds.Count == 0)
                 return;
-            var rows = kinds.Select(k => $"{AmigaView.CoinListName(k) ?? t.Text.Coin(k)} {t.Pool[k].ToString(CultureInfo.InvariantCulture)}").ToList();
+            var rows = kinds.Select(k => $"{t.Text.Coin(k)} {t.Pool[k].ToString(CultureInfo.InvariantCulture)}").ToList();
             // SotSB's list (DOSBox-X s157) has the words "Select Exit", first lit by the shared cell the menu before it left
             var page = new ListRequest([], rows, sotsb ? ["SELECT", "EXIT"] : ["EXIT"], sotsb ? 1 : 0, FirstRow: CoinKindsFirstRow)
             {
@@ -422,7 +418,7 @@ public static class MoneyScreens
                 {
                     CentredTitle = true,
                     RowColumn = CoinKindsColumn,
-                    Prompt = AmigaView.Case(t.Text[Msg.SelectCoin].TrimEnd()) + " ",
+                    Prompt = t.Text[Msg.SelectCoin].TrimEnd().ToUpperInvariant() + " ",
                 },
             };
             var a = t.Dialog.Page(page);
@@ -431,12 +427,12 @@ public static class MoneyScreens
             position = a.Row;
             picked = sotsb; // then the list's own start, Select (SelectedAction 0)
             int kind = SheetRules.PickedCoin(null, kinds[a.Row]); // 0x25B45 → 0x2581C (rows from the DS:0FFA names)
-            string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), (sotsb ? " " : "") + t.Text[Msg.WillYouTake])); // SotSB: two spaces before "will" (DOSBox-X s157)
+            string prompt = GameText.Cat(GameText.Cat(t.Text[Msg.HowMuch], t.Text.Coin(kind)), (sotsb ? " " : "") + t.Text[Msg.WillYouTake]).TrimEnd(); // SotSB: two spaces before "will" (DOSBox-X s157)
             t.ShowPageAlone(page);
             // The program caps the input at the pool's low word (0x25B89) and lets the coin word and weight wrap:
             // original bugs, fixed (user, s48, s50): the pool up to 65535, less what would wrap the character's coin
             // word or weight (shop-format.md "Take").
-            var typed = AmigaView.Number(t.Dialog.Ask, new TextRequest(prompt, true, AmigaView.AmountLength(AmigaView.On)) { Maximum = TakeMaximum(c, t.Pool[kind], kind) });
+            var typed = (t.Dialog.Ask(new TextRequest(prompt, true, 6) { Maximum = TakeMaximum(c, t.Pool[kind], kind) }) as string);
             t.ShowPageAlone(null);
             // 0x24F1D answers 0 to Escape and to Return with nothing typed (Val of an empty string), and 0x25974 calls
             // 0x25711 with it all the same (0x25BAF): its carry test then refuses a member already over the limit (the

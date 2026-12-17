@@ -110,7 +110,7 @@ public static partial class VenueScreens
                 SotsbCampFix.Said.DiseaseCured => Msg.SotsbFixDisease,
                 _ => Msg.SotsbFixSight,
             }];
-            say(m, AmigaView.Case(s));
+            say(m, s.ToUpperInvariant());
         }
 
         public bool Heal(EclCharacter m, byte amount) =>
@@ -183,7 +183,7 @@ public static partial class VenueScreens
         public void Message(EclCharacter c, SotsbTemple.Said text, int row)
         {
             string s = t.Text[Say(text)];
-            MemberMessage(t, c, AmigaView.Case(c.Name), AmigaView.Case(s.Length > 40 ? s[..40] : s), pause: true);
+            MemberMessage(t, c, c.Name.ToUpperInvariant(), (s.Length > 40 ? s[..40] : s).ToUpperInvariant(), pause: true);
         }
 
         private static Msg Say(SotsbTemple.Said text) => text switch

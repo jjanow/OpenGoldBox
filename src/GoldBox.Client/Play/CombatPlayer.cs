@@ -432,8 +432,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 (prompt, words, cancel) => Choose(CombatMode.Question, prompt, words, PodYesNo && q == 1 ? null : cancel));
             spells.Miscast = Miscast;
             // SotSB: Delayed Blast Fireball's delay, tpov_013c:02cc(10, prompt, 50): digits, above 50 → 50, Escape 0
-            spells.SotsbAskDelay = _ => int.TryParse(AmigaView.Number(Ask, new TextRequest(
-                    Text.Effect(SotsbEffectTexts.BlastDelay), true, AmigaView.AmountLength(false)) { Maximum = 50 }),
+            spells.SotsbAskDelay = _ => int.TryParse((Ask(new TextRequest(
+                    Text.Effect(SotsbEffectTexts.BlastDelay), true, 6) { Maximum = 50 }) as string),
                 NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0;
         }
         if (fight.Controller is MenuController { Ai: MonsterAi ai })
@@ -456,7 +456,6 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // 0x2C4F / 0x32E0 and the after-combat end 0x6BAF): the panel's texts through START 0x77F8 type out when the
         // fight starts with it set (after the start-up or a fight, no PRINT or ENCMENU since), else they show at once.
         View.Panel.Typed = TypeDelay;
-        View.Panel.WordTyped = WordDelay; // the Amiga's print waits after every word, set flag or not
     }
 
     /// <summary>
@@ -469,42 +468,30 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// one Client update (the runner hands it to the screen before that frame's draw). Call before <see cref="Attach"/>
     /// (the combat screen takes over drawing once attached).
     /// </summary>
-    public void BattleBegins(FightProgram program = FightProgram.Por)
+    public void BattleBegins()
     {
         if (!Pauses)
             return; // the tests' setting: no waits at all
-        // Curse's fight start tpov_005d:1c3b: row 24 cleared (tpov_0104:07ee), root:57f9 = Delay(DS:4FC2 × 100) ms,
-        // then the line (root:5029 at column 0, row 24, colour 10) and no pause after it.
-        // The Amiga's (hunk 13 +0x247A, read s132): row 24 blanked (hunk 19 +0x58A8), the line through the string routine
-        // at (0, 24) in pen 28, no Delay before or after it.
-        if (View.Speed is > 0 and <= 9 && !(AmigaView.On && program != FightProgram.Cotab))
-            ask(new DelayRequest(TimeSpan.FromMilliseconds(MessageUnit(program) * View.Speed)) { BottomLine = ("", StartLineColour) });
+        if (ShellTiming.Message(View.Speed) is { Ticks: > 0 } wait)
+            ask(new DelayRequest(wait) { BottomLine = ("", StartLineColour) });
         ask(new DelayRequest(TimeSpan.Zero) { BottomLine = (Text[CombatMsg.BattleBegins], StartLineColour) });
     }
 
     /// <summary>The fight start's line colour (0xE440: 10, light green).</summary>
     public const byte StartLineColour = 10;
 
-    /// <summary>The typing delay's unit in milliseconds a speed step: PoR's 10 (START 0x777B–0x778D); PoD's print
-    /// root:4bd3 waits Delay(global byte 0x11 × 3) a glyph while DS:8815 is set (read s186 lane R2).</summary>
-    public int TypeUnitMs { get; init; } = 10;
-
-    /// <summary>The typing delay after each character (START 0x777B–0x778D): Delay(DS:49E2 × <see cref="TypeUnitMs"/>) ms;
+    /// <summary>The typing delay after each character (START 0x777B–0x778D): <see cref="ShellTiming.TypedCharacterMs"/>;
     /// speed 0 waits nothing.</summary>
     private void TypeDelay()
     {
         if (View.Speed > 0 && Pauses && Typing())
-            _typing.Wait(TimeSpan.FromMilliseconds(TypeUnitMs * View.Speed), t => ask(new DelayRequest(t) { Chained = true }));
+            _typing.Wait(TimeSpan.FromMilliseconds(ShellTiming.TypedCharacterMs(View.Speed)), t => ask(new DelayRequest(t) { Chained = true }));
     }
 
     private readonly PacedPause _typing = new();
 
-    /// <summary>The Amiga print's wait after a word (hunk 25 +0x1286: speed × 2 ticks, no typing-flag test).</summary>
-    private void WordDelay()
-    {
-        if (View.Speed > 0 && Pauses)
-            ask(new DelayRequest(TextWindow.AmigaWordDelay(View.Speed)) { Chained = true });
-    }
+    /// <summary>The typing pace's clock (<see cref="PacedPause.Clock"/>; the tests' own).</summary>
+    public Func<TimeSpan> TypingClock { get => _typing.Clock; set => _typing.Clock = value; }
 
     public void Detach(Fight fight)
     {
@@ -562,7 +549,6 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         _goal = null;
         _cursorGoal = null;
         View.Panel.Typed = null;
-        View.Panel.WordTyped = null;
         View.Clear();
     }
 
@@ -615,47 +601,15 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         if (!type || View.Speed == 0 || !Pauses || View.Fight is not { } fight)
             return;
         var w = FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon];
-        if (AmigaView.On)
-        {
-            // The Amiga's panel (hunk 13 +0x3E84) calls the creature message routine +0x4970 with the text pointer 0x20,
-            // which the string copy (+0x50E20: a "pointer" below 0x100 is one character) makes " ": after the name the
-            // print (hunk 25 +0x10EC) waits for the space and again for the NUL, Delay(speed × 2 ticks) each, before the
-            // HP and AC rows (FS-UAE s132: 0.76 s at speed 9, 0.11 s at speed 1; s131's "0.34 s" at speed 4).
-            View.PanelNameOnly = true;
-            ask(new DelayRequest(TextWindow.AmigaWordDelay(View.Speed) * 2) { Chained = true });
-            View.PanelNameOnly = false;
-            if (w is null)
-                return;
-            foreach (int shown in WeaponWords(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames)))
-            {
-                View.WeaponTyped = shown;
-                ask(new DelayRequest(TextWindow.AmigaWordDelay(View.Speed)) { Chained = true });
-            }
-            View.WeaponTyped = null;
-            return;
-        }
         if (w is null || !Typing())
             return;
         int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames));
         for (int i = 1; i <= n; i++)
         {
             View.WeaponTyped = i;
-            ask(new DelayRequest(TimeSpan.FromMilliseconds(10 * View.Speed)) { Chained = true });
+            ask(new DelayRequest(TimeSpan.FromMilliseconds(ShellTiming.TypedCharacterMs(View.Speed))) { Chained = true });
         }
         View.WeaponTyped = null;
-    }
-
-    /// <summary>
-    /// The Amiga's print of the panel's weapon name: after each word it waits (the last word only the NUL), with the
-    /// cells shown so far; the count is of the cells <see cref="WeaponCells"/> counts, in print order.
-    /// </summary>
-    internal static List<int> WeaponWords(string name)
-    {
-        var box = new TextWindow(CombatView.PanelLeft, 7, CombatView.PanelRight, 9) { Amiga = true };
-        var shown = new List<int>();
-        box.WordTyped = () => shown.Add(box.Printed);
-        box.PrintIn(CombatView.PanelLeft, 7, CombatView.PanelRight, 9, name, true, 10);
-        return shown;
     }
 
     /// <summary>The cells the panel's weapon name fills when word-wrapped into (23, 7)–(38, 9), spaces included.</summary>
@@ -907,7 +861,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private (int X, int Y)? _stepView; // the view at the step's first half (StepDrawing), for its scroll
 
     private static readonly System.Diagnostics.Stopwatch StepClock = System.Diagnostics.Stopwatch.StartNew();
-    private TimeSpan _stepDue;
+    private TimeSpan? _stepDue; // null: no step yet (the clock may have only just started)
 
     /// <summary>
     /// The step's machine time (<see cref="CotabAiStepMs"/>, <see cref="CotabAiDrawnStepMs"/>) from the last step's due time, not from now: a pause ends on a whole frame (40 ms
@@ -919,17 +873,18 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     {
         var now = StepClock.Elapsed;
         var step = TimeSpan.FromMilliseconds(ms);
-        _stepDue = now - _stepDue > step ? now + step : _stepDue + step;
-        if (_stepDue > now + step)
-            _stepDue = now + step; // only an overrun carries, never time a faster setting or a skipped pause saved
-        var wait = _stepDue - now;
+        var due = _stepDue is { } last && now - last <= step ? last + step : now + step;
+        if (due > now + step)
+            due = now + step; // only an overrun carries, never time a faster setting or a skipped pause saved
+        _stepDue = due;
+        var wait = due - now;
         if (Pauses)
         {
             ask(new DelayRequest(wait > TimeSpan.Zero ? wait : TimeSpan.Zero) { Animation = true });
             // The pause ends on a frame, up to 16.7 ms after the due time: the step's sound, which follows at once, is
             // placed in the audio at its due time (steps 40 ms apart, not 33 / 50: a restart under the tune's 8 ticks,
             // 33.8 ms, falls before its gate-off and breaks into fragments, sound.md 6.3).
-            var late = StepClock.Elapsed - _stepDue;
+            var late = StepClock.Elapsed - due;
             GoldBox.Client.Audio.ClientAudio.NextCallLate(late > TimeSpan.Zero ? late : TimeSpan.Zero);
         }
     }
@@ -994,7 +949,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>A creature's name in a fight message: DOS upper case; the Amiga's name routine (hunk 13 +0x4AD4) draws it as stored.</summary>
-    private static string Name(EclCharacter c) => AmigaView.Case(c.Name);
+    private static string Name(EclCharacter c) => c.Name.ToUpperInvariant();
 
     /// <summary>
     /// The colour of a creature's name (START 0x23B6, read s19): out of play (0x10D = 0) light red, hostile (0x10E = 1)
@@ -1099,8 +1054,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void AttackPosed(EclCharacter attacker)
     {
         FacingDrawn(attacker, 1);
-        if (!(AmigaView.On && View.Fight is not { Program: FightProgram.Cotab }))
-            Pause(AttackPoseMs, animation: true);
+        Pause(AttackPoseMs, animation: true);
     }
 
     /// <summary>
@@ -1274,7 +1228,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // The Amiga's removal (hunk 22 +0x10FE, read s131) holds the picture with the pause hunk 25 +0xD7A,
         // Delay(speed × 5 ticks): FS-UAE s131 (goblin guards destroyed by turn undead, speed 4) 0.44–0.48 s from the
         // picture to the map without it, the drawing included; DOS's PauseOnly is 225 ms a step.
-        Pause(AmigaView.On && View.Fight is not { Program: FightProgram.Cotab } ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
+        Pause(MessageMs);
         View.HitMarker = null;
         View.HitMarkerGround = null;
         // 0x3177B–0x3179C: after the pause and the map removal, ScrollView(view centre, 3, none): no rebuild, but the
@@ -1566,7 +1520,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// </summary>
     private void ItemEffectTextWindow(EclCharacter c, string text)
     {
-        var window = new TextWindow { Typed = TypeDelay, WordTyped = WordDelay };
+        var window = new TextWindow { Typed = TypeDelay };
         View.ItemEffectText = window;
         try
         {
@@ -1647,31 +1601,19 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         PrintCreatureMessage(c, text, CombatView.MessageTop, false);
         int reps = effect ? View.Speed : 0;
         int sprite = effect ? EffectSprite : DamageSprite;
-        // The Amiga's copy (hunk 13 +0x53F2, read s131) has no Delay between the frames: each is drawn and copied
-        // (hunk 25 +0x896, which waits for the beam), so it stays one video frame; damage then waits the pause hunk 25
-        // +0xD7A, Delay(speed × 5 ticks). FS-UAE s131 (turn undead's "is turned", speed 4): the 20 frames in 0.42 s.
-        bool amiga = AmigaView.On && View.Fight is not { Program: FightProgram.Cotab };
         for (int i = 0; i <= reps; i++)
             for (int j = 0; j < 4; j++)
             {
                 if (sq is { } s)
                     View.Flash = (s.X, s.Y, j >= 2 ? sprite + 128 : sprite, j is 1 or 2);
                 View.Copied(); // START 0x2B8B: each frame is drawn into the view buffer and copied (START 0x6192)
-                if (amiga) // paced: 20 ms frames on a 60 Hz screen would each take two of its frames
-                    _hitFrames.Wait(TimeSpan.FromMilliseconds(AmigaHitFrameMs), t => Pause((int)Math.Ceiling(t.TotalMilliseconds), animation: true));
-                else
-                    Pause(HitFrameMs, animation: true);
+                Pause(HitFrameMs, animation: true);
             }
         View.Flash = null;
         sound?.EndResident(); // START 0x2D07: set auto-stop(10)
         if (!effect)
-            Pause(amiga ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
+            Pause(MessageMs);
     }
-
-    /// <summary>One frame of the Amiga's hit picture: one PAL video frame (the copy's beam wait, no Delay).</summary>
-    internal const int AmigaHitFrameMs = 20;
-
-    private readonly PacedPause _hitFrames = new();
 
     /// <summary>One frame of the hit picture (Delay(70) at START 0x2CCB).</summary>
     private const int HitFrameMs = 70;
@@ -1680,35 +1622,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>COMSPR blocks of icon cells 23 (damage) and 22 (an effect) (0xEADC: COMSPR i into cell i + 13).</summary>
     private const int DamageSprite = 10, EffectSprite = 9;
 
-    /// <summary>
-    /// PauseOnly, START 0x709:0x0DBE: Delay(DS:49E2 × 225) ms (the game speed; speed 0 does not wait), the routine the
-    /// attack messages (0x12CFB, 0x12E12), the item use and the message routine 0x1693 call.
-    /// </summary>
-    /// <summary>The Amiga's message pause (hunk 25 +0xD7A): Delay(speed × 5 ticks), a tick 20 ms.</summary>
-    public const int AmigaPauseTicks = 5;
-
-    private int AmigaTicksMs(int ticksPerSpeed) => 20 * ticksPerSpeed * View.Speed;
-
-    /// <summary>
-    /// The fight's message pause. Under the Amiga art (PoR) every one is the pause hunk 25 +0xD7A, Delay(speed × 5
-    /// ticks) (read s132: the program's only other game-speed Delay is the print's speed × 2 ticks a word; its callers
-    /// in a fight: the attack message hunk 4 +0x2636 (+0x281C, +0x284E / +0x2854 with a lost spell, +0x28F8 a defender
-    /// back in play), the creature message +0x4970 with its flag (hunk 13 +0x4A7C: status, effect and spell lines), the
-    /// row-24 message +0x4928 (Guarding), the effect message +0x5574, the removal hunk 22 +0x10FE, turn undead hunk 4
-    /// +0x3252, the item screens hunk 10 +0x6096 / +0x64A0).
-    /// </summary>
-    private int MessageMs => AmigaView.On && View.Fight is not { Program: FightProgram.Cotab }
-        ? AmigaTicksMs(AmigaPauseTicks)
-        : MessageUnit(View.Fight?.Program ?? FightProgram.Por) * View.Speed;
-
-    /// <summary>
-    /// The milliseconds of the message pause per game-speed step: PoR's PauseOnly 225; Curse's only game-speed delay
-    /// <c>root:57f9</c> = Delay(DS:4FC2 × 100) ms, which every timed line of its fight calls (read s121: the attack
-    /// message <c>tpov_008d:0318</c>, the death <c>tpov_0121:0e6f</c>, the message line <c>tpov_00ed:1788</c> with its
-    /// pause, the row-24 line <c>:172c</c>, the effect message <c>:218a</c> at speed 0, turn undead
-    /// <c>tpov_008d:1228</c>, the fight start <c>tpov_005d:1c3b</c>; timed in DOSBox-X, <c>cotab-fight.md</c> "The holds").
-    /// </summary>
-    public static int MessageUnit(FightProgram program) => program == FightProgram.Cotab ? 100 : 225;
+    /// <summary>The fight's message pause in milliseconds (<see cref="ShellTiming.Message"/>).</summary>
+    private int MessageMs => (int)ShellTiming.Message(View.Speed).TotalMilliseconds;
 
     private object? Ask(PlayerRequest request) => ask(request);
 
@@ -1760,7 +1675,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // PoD's prompts end in a space (DS:2A6E "continue battle? ", DS:2245, DS:21A1) and tpov_0108:2254 puts the words
         // after it: YES at column 17 under DOSBox-X (s190 lane F); the other games' prompts are trimmed as before
         return Choose(CombatMode.Question, PodYesNo ? prompt : prompt.TrimEnd(), words, PodYesNo ? null : 1, selected: lit,
-            promptColour is byte pc ? AmigaView.YesNoPrompt(pc) : null) == 0;
+            promptColour is byte pc ? pc : null) == 0;
     }
 
     /// <summary>
@@ -2175,16 +2090,6 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
         if (notice is FightNotice.TurnsUndead or FightNotice.NothingHappens)
         {
-            // Curse's turn undead tpov_008d:1228 (DOSBox-X s117, Shara against two Dracoliches): the cleric's line in
-            // the panel from row 10 (tpov_00ed:1788 with no pause) with row 24 blank, the hold root:57f9, and the
-            // panel is not cleared; with nothing affected tpov_00ed:172c puts its line on row 24 (column 0, colour
-            // 10), holds and clears the row, the cleric's line still in the panel; the panel goes at the end
-            // (tpov_00ed:186f). PoR's DOS routine 0x13965 does the same with its own copies of the four routines
-            // (START 0x228C(0, 10), 0x2CED7, 0x7E4E, 0x2233, 0x2383; read s125, seen in DOSBox-X s127). The Amiga's
-            // (hunk 4 +0x3252, read s127) is the same routine with the two calls after the cleric's line the other
-            // way round: the pause (hunk 25 +0xD7A) with the menu still on row 24, then the row blanked (hunk 19
-            // +0x58A8).
-            bool amiga = AmigaView.On && View.Fight is not { Program: FightProgram.Cotab };
             if (notice == FightNotice.TurnsUndead)
             {
                 View.Page = null;
@@ -2193,21 +2098,18 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 PrintCreatureMessage(who, t[CombatMsg.TurnsUndead], CombatView.MessageTop, false);
                 // The row is filled after the line has been typed (DOSBox-X s127, PoR: the menu with Turn lit
                 // stays under the typing, then row 24 blank through the hold).
-                if (!amiga)
-                    View.Row24Written();
+                View.Row24Written();
                 // FS-UAE s130 (PoR Amiga, speed 4 and 1, 50 and 25 fps grabs): the line typed, then 0.80 s (0.24 s at
                 // speed 1) before the row-24 line, which stays 0.40 s (0.12 s) and goes with the panel's line; the
                 // menu on row 24 is gone from the first typed character. After the last glyph the Amiga's print
                 // (hunk 25 +0x10EC) still waits twice speed × 2 ticks (the last word's wait and the NUL's, both made
                 // by the panel's WordTyped), then the one Delay(speed × 5 ticks) (hunk 25 +0xD7A): 9 ticks a speed
                 // step, the rest of the measured time the A500's drawing (s131).
-                Pause(amiga ? AmigaTicksMs(AmigaPauseTicks) : MessageMs);
-                if (amiga)
-                    View.Row24Written();
+                Pause(MessageMs);
             }
             else
             {
-                PageSay(t[CombatMsg.NothingHappens], amiga ? AmigaTicksMs(AmigaPauseTicks) : null);
+                PageSay(t[CombatMsg.NothingHappens], null);
                 ClearMessageWindow();
             }
             return;
@@ -2290,7 +2192,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>The fight runs PoR's DOS program (not Curse's or SotSB's routines, not the Amiga's).</summary>
-    private bool PorDos => !AmigaView.On && View.Fight is not { Program: FightProgram.Cotab };
+    private bool PorDos => View.Fight is not { Program: FightProgram.Cotab };
 
     public bool ContinueBattle()
     {

@@ -107,18 +107,10 @@ public static class EndGame
         return s;
     }
 
-    /// <summary>
-    /// How long a frame with <paramref name="delay"/> stays up: 0x206A3 draws the frame on every pass and moves on once
-    /// the DOS clock has moved <b>more than</b> (speed + 3) × delay hundredths since the last change (0x2076E: jg / ja),
-    /// so whole BIOS ticks (<see cref="DosClock.TicksAbove"/>). DOSBox-X s24 (speed 4, 3000 cycles): the dragon's
-    /// delays 2, 1, 2, 1 held 3, 2, 3, 2 ticks (one loop 0.550 s), the spirit's 4, 2, 2, 3, 2, 2 held 6, 3, 3, 4, 3, 3
-    /// (1.199 s); 15 loops each.
-    /// </summary>
+    /// <summary>How long a frame with <paramref name="delay"/> stays up: (speed + 3) × delay hundredths (0x206A3, 0x2076E;
+    /// the DOS clock's whole ticks are not kept).</summary>
     public static TimeSpan FrameTime(int gameSpeed, uint delay) =>
-        DosClock.Ticks(DosClock.TicksAbove((long)(gameSpeed + 3) * delay));
-
-    /// <summary>The Delay of START 0x7E4E: speed × 225 ms.</summary>
-    public static TimeSpan Pause(int gameSpeed) => TimeSpan.FromMilliseconds(225 * gameSpeed);
+        TimeSpan.FromMilliseconds(10L * (gameSpeed + 3) * delay);
 
     // ---- Amiga v1.0 (hunk 13 +0x26AE) ----------------------------------------------------------------------------
 

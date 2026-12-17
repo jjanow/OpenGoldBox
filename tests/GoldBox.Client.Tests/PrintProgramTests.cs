@@ -76,7 +76,6 @@ public class PrintProgramTests
             // The area: the box when it is a real one, else the whole screen.
             var (x0, y0, x1, y1) = (box[0], box[1], box[2], box[3]);
             var t = x0 <= x1 && y0 <= y1 && x1 <= 39 && y1 <= 24 ? new TextWindow(x0, y0, x1, y1) : new TextWindow(0, 0, 39, 24);
-            t.Amiga = false;
             t.OriginalWordEndHang = true; // the program's own hang (fixed in play, s48)
             t.MoveTo(cursor[0], cursor[1]);
             int typed = 0, paused = 0;
@@ -135,7 +134,7 @@ public class PrintProgramTests
         int glyphs = Math.Min(length, TextWindow.MaxText);
         foreach (bool original in new[] { false, true })
         {
-            var t = new TextWindow(0, 0, 39, 24) { Amiga = false, OriginalWordEndHang = original };
+            var t = new TextWindow(0, 0, 39, 24) { OriginalWordEndHang = original };
             bool hang = false;
             int typed = 0;
             t.Hang = () => hang = true;

@@ -20,7 +20,6 @@ namespace GoldBox.Client.Tests;
 /// turn, Down turns around, Home / End move the lit member; the pad's actions are the same actions.
 /// In the <see cref="AmigaViewStatic"/> collection: one test sets <see cref="AmigaView.On"/>.
 /// </summary>
-[Collection(AmigaViewStatic.Name)]
 public class SotsbCommandLineTests(ITestOutputHelper output)
 {
     private sealed class NoHost : IScreenHost
@@ -128,128 +127,13 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The same under the Amiga art (s161): the Amiga's ENCMENU <c>h0:1fdf8</c> and PARLEY <c>h0:20532</c> call the menu
-    /// helper <c>h0:11510</c> (at <c>h0:200f0</c> / <c>h0:20590</c>), whose flagged keys go to the pick <c>h0:24b6a</c>
-    /// (read s162): Up / keypad 8 / 7 the previous member, Down / keypad 2 / 1 the next, both wrapping; no key the head
-    /// and the digits' row picks no member.
-    /// </summary>
-    [SotsbHallFlowTests.SotsbDataFact]
-    public void Encounter_and_parley_menus_pick_a_member_under_the_amiga_art()
-    {
-        bool was = AmigaView.On;
-        var r = Start(output);
-        try
-        {
-            AmigaView.On = true;
-            var party = r.Game.Memory.Party!;
-            Assert.True(party.Members.Count > 1);
-            party.CurrentIndex = 0;
-            int? action = null, attitude = null;
-            r.Runner.Start(() =>
-            {
-                action = r.Player.ChooseEncounterAction(EncounterMenuKind.CombatWaitFleeAdvance, null, 1, EncounterMenuLook.Por);
-                attitude = r.Player.ChooseParleyAttitude();
-            });
-            void Wait(int index)
-            {
-                for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
-                    Thread.Sleep(5);
-                Assert.Equal(index, party.CurrentIndex);
-            }
-            for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
-                Thread.Sleep(5);
-            var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-            Assert.True(menu.PartySelect);
-            Assert.True(menu.SotsbMemberKeys);
-            int last = party.Members.Count - 1;
-            Key(r, Keys.Up);
-            Wait(last);
-            Key(r, Keys.Down); // next from the last: the head (no stop at the last)
-            Wait(0);
-            Key(r, Keys.NumPad7);
-            Wait(last);
-            Key(r, Keys.NumPad2);
-            Wait(0);
-            Key(r, Keys.NumPad1);
-            Wait(1);
-            Key(r, Keys.D7); // DOS: the head (the keypad flag's code); the Amiga: the digits' row picks no member
-            Thread.Sleep(50);
-            Assert.Equal(1, party.CurrentIndex);
-            Key(r, Keys.NumPad8);
-            Wait(0);
-            Key(r, Keys.Up);
-            Wait(last);
-            Assert.Null(action);
-            Press(r, GameAction.Confirm);
-            for (int k = 0; k < 400 && (action is null || r.Runner.Pending is not ChoiceRequest); k++)
-                Thread.Sleep(5);
-            Assert.Equal(0, action);
-            Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
-            Key(r, Keys.Up);
-            Wait(party.Members.Count - 2);
-            Assert.Null(attitude);
-            Press(r, GameAction.Confirm);
-            for (int k = 0; k < 400 && attitude is null; k++)
-                Thread.Sleep(5);
-            Assert.Equal(0, attitude);
-        }
-        finally
-        {
-            AmigaView.On = was;
-            r.Runner.Dispose();
-        }
-    }
-
-    /// <summary>
-    /// The Amiga command line h0:2ea50 (s163): keypad 7 / 1 (0x87 / 0x85 at h0:2ed50) pick the previous / next member,
-    /// wrapping; the digits' row and keypad 3 / 9 / 5 reach the pick with codes it ignores (h0:2ebcc, h0:2ed50): no
-    /// head, unlike DOS's command read (every other extended key the head).
-    /// </summary>
-    [SotsbHallFlowTests.SotsbDataFact]
-    public void The_amiga_command_line_picks_with_keypad_7_and_1_and_never_the_head()
-    {
-        bool was = AmigaView.On;
-        var r = Start(output);
-        try
-        {
-            AmigaView.On = true;
-            var party = r.Game.Memory.Party!;
-            Assert.True(party.Members.Count > 1);
-            int last = party.Members.Count - 1;
-            party.CurrentIndex = 1;
-            Key(r, Keys.NumPad1);
-            Assert.Equal(Math.Min(2, last + 1) % (last + 1), party.CurrentIndex);
-            party.CurrentIndex = 1;
-            Key(r, Keys.NumPad7);
-            Assert.Equal(0, party.CurrentIndex);
-            Key(r, Keys.NumPad7);                         // the previous from the head: the last
-            Assert.Equal(last, party.CurrentIndex);
-            Key(r, Keys.NumPad1);                         // the next from the last: the head
-            Assert.Equal(0, party.CurrentIndex);
-            party.CurrentIndex = 1;
-            foreach (var k in new[] { Keys.D3, Keys.D7, Keys.NumPad3, Keys.NumPad9, Keys.NumPad5 })
-            {
-                Key(r, k);
-                Assert.Equal(1, party.CurrentIndex);
-            }
-            Assert.Null(r.Runner.Pending);
-        }
-        finally
-        {
-            AmigaView.On = was;
-            r.Runner.Dispose();
-        }
-    }
-
-    /// <summary>
     /// The s53 rule (an extended key answers as the letter of its scan code: Delete's 0x53 is S) holds for DOS's SotSB
     /// menus; the Amiga ones (s163: temple h0:3ac58, shop h0:317b8, loot h0:306f0 / 3059e, vault h0:3d8aa) switch on the
     /// menu routine's byte, which for a flagged key is 0x80 + its low bits (h0:29e38), never a letter.
     /// </summary>
     [SotsbHallFlowTests.SotsbDataFact]
-    public void Extended_keys_answer_as_letters_on_dos_menus_only()
+    public void Extended_keys_answer_as_letters()
     {
-        bool was = AmigaView.On;
         var r = Start(output);
         try
         {
@@ -267,28 +151,15 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
                 for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
                     Thread.Sleep(5);
             }
-            AmigaView.On = false;
             Run();
             Key(r, Keys.Delete);
             Assert.Equal([1], answers);
             Key(r, Keys.E);
             Assert.Null(r.Runner.Pending);
 
-            answers.Clear();
-            AmigaView.On = true;
-            Run();
-            Key(r, Keys.Delete);
-            Assert.Empty(answers);
-            Key(r, Keys.S);                               // the letter itself still answers
-            Assert.Equal([1], answers);
-            Key(r, Keys.NumPad7);                         // a member answer stays (flagged keys go to the pick)
-            Assert.Equal([1, ChoiceRequest.PreviousMember], answers);
-            Key(r, Keys.E);
-            Assert.Null(r.Runner.Pending);
         }
         finally
         {
-            AmigaView.On = was;
             r.Runner.Dispose();
         }
     }
@@ -299,9 +170,8 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
     /// (h0:2e0b0), and ignores the flag (no member pick there): a flagged key's byte 0x80 + its low bits is no G (s163).
     /// </summary>
     [SotsbHallFlowTests.SotsbDataFact]
-    public void Appraise_takes_keypad_7_as_gems_on_dos_only()
+    public void Appraise_takes_keypad_7_as_gems()
     {
-        bool was = AmigaView.On;
         var r = Start(output);
         try
         {
@@ -319,27 +189,15 @@ public class SotsbCommandLineTests(ITestOutputHelper output)
                 for (int k = 0; k < 400 && r.Runner.Pending is not ChoiceRequest; k++)
                     Thread.Sleep(5);
             }
-            AmigaView.On = false;
             Run();
             Key(r, Keys.NumPad7);
             Assert.Equal([0], answers);
             Key(r, Keys.E);
             Assert.Null(r.Runner.Pending);
 
-            answers.Clear();
-            AmigaView.On = true;
-            Run();
-            Key(r, Keys.NumPad7);
-            Key(r, Keys.Home);
-            Assert.Empty(answers);
-            Key(r, Keys.G);                               // the letter itself still answers
-            Assert.Equal([0], answers);
-            Key(r, Keys.E);
-            Assert.Null(r.Runner.Pending);
         }
         finally
         {
-            AmigaView.On = was;
             r.Runner.Dispose();
         }
     }

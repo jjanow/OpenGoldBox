@@ -385,8 +385,7 @@ public sealed class GameText
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;
 
-    /// <summary>A menu line's words (spaces between, '~' before a hotkey dropped), upper case (the screens put the
-    /// program's spelling back under the Amiga, <see cref="AmigaView.MenuCase(string)"/>).</summary>
+    /// <summary>A menu line's words (spaces between, '~' before a hotkey dropped), upper case.</summary>
     public IReadOnlyList<string> Words(Msg id) =>
         [.. Raw(id).ToUpperInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Replace("~", ""))];
 
@@ -412,36 +411,25 @@ public sealed class GameText
     public bool HasSotsbDisplay => _sotsbEffectNames.Count > 0 && _sotsbNoEffects is not null;
 
     /// <summary>SotSB's Display name of effect <paramref name="id"/> (empty: none), as the screen draws it.</summary>
-    public string? SotsbEffectName(byte id) => _sotsbEffectNames.TryGetValue(id, out var s) ? Cased(s, AmigaView.On) : null;
+    public string? SotsbEffectName(byte id) => _sotsbEffectNames.TryGetValue(id, out var s) ? Cased(s) : null;
 
     /// <summary>SotSB's Display line for a member with no named effect (its own leading space).</summary>
-    public string SotsbNoEffects => Cased(_sotsbNoEffects ?? "", AmigaView.On);
+    public string SotsbNoEffects => Cased(_sotsbNoEffects ?? "");
 
     /// <summary>The Display list's text for a labelled effect id (upper case), or null when not read.</summary>
     public string? EffectLabel(byte id)
     {
         int i = Array.IndexOf(GoldBox.Core.Game.CampSpells.AllLabelledEffects, id);
-        return i >= 0 && _effectLabels[i] is { } label ? Cased(label, AmigaView.On) : null;
+        return i >= 0 && _effectLabels[i] is { } label ? Cased(label) : null;
     }
 
-    /// <summary>
-    /// The text as the screen draws it: upper case as the DOS font draws it, or under the Amiga pages in the program's
-    /// own case (<see cref="Cased"/>), the Amiga's own wording where the module holds one (<see cref="AmigaView.Strings"/>:
-    /// the money-left lines).
-    /// </summary>
-    public string this[Msg id] =>
-        AmigaView.On && AmigaView.Strings.TryGetValue("Msg." + id, out var amiga) ? amiga : Cased(Raw(id), AmigaView.On);
+    /// <summary>The text as the screen draws it, in capitals (<see cref="Cased"/>).</summary>
+    public string this[Msg id] => Cased(Raw(id));
 
-    /// <summary>
-    /// A program text as the machine draws it: DOS upper-cases every character (glyph UpCase(c) mod 64); the Amiga's
-    /// text routines draw the bytes as they are (the string routine hunk 25 +0xC3C, the text window's print hunk 25
-    /// +0x10EC, which copies each word as stored, and the menu routine's prompt, hunk 19 +0x4EEE), and its strings are
-    /// DOS's byte for byte but a few (s44: 440 of the catalogue's texts found as they are in <c>program</c>; QuitToDos
-    /// reads "to" there, the two money-left lines quote with ' ).
-    /// </summary>
-    public static string Cased(string text, bool amiga) => amiga ? text : text.ToUpperInvariant();
+    /// <summary>A program text as the DOS programs draw it: every character in capitals (glyph UpCase(c) mod 64).</summary>
+    public static string Cased(string text) => text.ToUpperInvariant();
 
-    /// <summary>A text in the program's own case (the Amiga draws its bytes as they are; <see cref="AmigaView.Case"/>).</summary>
+    /// <summary>A text in the program's own case.</summary>
     public string Raw(Msg id) => _texts.TryGetValue(id, out var s) ? s : Table[id];
 
     /// <summary>Two texts with one space between them (the program's strings often carry their own).</summary>
@@ -452,7 +440,7 @@ public sealed class GameText
     }
 
     /// <summary>A coin kind's name (pool and money index 0..6: copper, silver, electrum, gold, platinum, gems, jewellery).</summary>
-    public string Coin(int kind) => AmigaView.On ? Raw(CoinMsg(kind)).Trim() : this[CoinMsg(kind)].Trim();
+    public string Coin(int kind) => this[CoinMsg(kind)].Trim();
 
     private static Msg CoinMsg(int kind) => kind switch
     {

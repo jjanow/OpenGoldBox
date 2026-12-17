@@ -20,25 +20,6 @@ namespace GoldBox.Client.Tests;
 [Collection("PodHostScreens")] // PodClientWiring.Attach sets the host's static hooks
 public class PodContinueBattleTests
 {
-    private sealed class Host : IScreenHost
-    {
-        public void Push(IScreen screen) { }
-        public void Pop() { }
-        public void Quit() { }
-        public void SaveBindings() { }
-    }
-
-    private static string? Fixture(params string[] rel)
-    {
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
-        {
-            var p = Path.Combine([d.FullName, "tests", "fixtures-private", "pod", "dosbox-v1.10", .. rel]);
-            if (File.Exists(p))
-                return p;
-        }
-        return null;
-    }
-
     /// <summary>s187 lane K: the same by keyboard Y, the pad's route (left onto Yes, then A = Confirm) and a click on YES
     /// (row 24 after the prompt); each answers Yes and the question comes again at the next round's end.</summary>
     [Theory]
@@ -47,18 +28,10 @@ public class PodContinueBattleTests
     [InlineData("click")]
     public void The_continue_question_is_PoDs_and_Y_answers_yes(string how)
     {
-        if (!PodData.Present || Fixture("saves", "dragons", "SAVGAMA.PTY") is not { } pty)
+        if (!PodData.Present || PodRig.Fixture("saves", "dragons", "SAVGAMA.PTY") is not { } pty)
             return;
-        using var runner = new ScriptRunner();
-        var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
-        var pod = PodClient.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
-        PodClientWiring.Attach(pod, null, null, 'A', null, PodData.Dir);
-        var glyphs = ((GameModule)pod.Content).ArtData(PodFont.Container, PodFont.Block)!;
-        var player = new PodClientPlayer(runner, pod.Content.ModuleTexts());
-        var game = pod.NewGame(player, 1, null);
-        game.LoadOriginal(File.ReadAllBytes(pty), n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
-        var screen = new PodExploreScreen(pod, game, player, runner, new Host(), new TextFont(glyphs),
-            Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves"), 'A');
+        using var r = new PodRig(pty, rate: 40); // about 60 s of fight delays
+        var (runner, screen) = (r.Runner, r.Screen);
         var run = PodHostScreens.RunFight!;
         Fight? fight = null;
         int rounds = -1;
@@ -79,19 +52,10 @@ public class PodContinueBattleTests
             run(f);
             rounds = f.State.RoundCounter;
         };
-        var input = new ActionInput(InputBindings.Defaults());
-        void Step(Keys? key = null, GameAction? action = null)
-        {
-            input.Update(key is { } k ? new KeyboardState(k) : default, default, default, TimeSpan.Zero, _ => null);
-            if (action is { } a)
-                input.Inject(a);
-            screen.Update(input);
-            screen.Draw(new IndexedFrame(320, 200), input);
-        }
+        void Step(Keys? key = null, GameAction? action = null) => r.Step(action, key);
         try
         {
-            // real-time pacing (the fight's delays run on the clock): since s188 PoD's flights scroll the view as the program
-            // does (CombatChooser.FlightScroll), about 60 s here on a loaded machine; the limit only catches a hang
+            // the limit only catches a hang
             var end = DateTime.UtcNow.AddSeconds(240);
             ChoiceRequest? question = null;
             var seen = new List<string>();
@@ -102,7 +66,7 @@ public class PodContinueBattleTests
                 if (runner.Pending is ChoiceRequest { MenuPrompt: not null } c && fight is not null && c.Items.Count == 2)
                     question = c;
                 else
-                    Step(runner.Pending is KeyRequest or ChoiceRequest or PodKeyMenuRequest ? Keys.Enter : null);
+                    Step(runner.Pending is KeyRequest or ChoiceRequest ? Keys.Enter : null);
                 Step();
                 Thread.Sleep(2);
             }

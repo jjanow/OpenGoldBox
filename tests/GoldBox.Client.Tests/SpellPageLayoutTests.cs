@@ -77,11 +77,11 @@ public class SpellPageLayoutTests
         var f = Draw(List(memorize: false, prompt: "CHOOSE SPELL: "));
         Assert.Equal((byte)13, Cell(f, 1, 5));              // the heading in the label colour
         // the entry rule puts the highlight on the window's last row when row 0 is a heading: here the list's last (13)
-        Assert.Equal((byte)15, Cell(f, 3, 5 + 13));
+        Assert.Equal((byte)0, Cell(f, 3, 5 + 13));         // lit: ink 0 on the bright bar
         Assert.Equal((byte)10, Cell(f, 3, 5 + 12));
         for (int col = 0; col < 14; col++)
             Assert.Equal((byte)13, Cell(f, col, 24));       // "CHOOSE SPELL: " in 13 (the solid font fills its spaces too)
-        Assert.Equal((byte)15, Cell(f, 14, 24));            // MEMORIZE, the first word, lit
+        Assert.Equal((byte)0, Cell(f, 14, 24));             // MEMORIZE, the first word, lit (ink 0)
         Assert.Equal((byte)15, Cell(f, 23, 24));            // EXIT's hotkey letter
         Assert.Equal((byte)10, Cell(f, 24, 24));
     }
@@ -92,7 +92,7 @@ public class SpellPageLayoutTests
         // View's Spells and the pending lists: the caller's word is empty, so the line is " Next Exit" / " Exit".
         var f = Draw(List(memorize: false, prompt: null));
         Assert.Equal((byte)0, Cell(f, 0, 24));
-        Assert.Equal((byte)15, Cell(f, 1, 24));
+        Assert.Equal((byte)0, Cell(f, 1, 24));              // lit (ink 0)
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class SpellPageLayoutTests
         };
         var f = Draw(List(memorize: true, prompt: "CHOOSE SPELL: ", box));
         Assert.Null(Cell(f, 5, 16));                        // the list window's bottom frame / the text box's top
-        Assert.Equal((byte)15, Cell(f, 3, 15));             // the window ends on row 15 (11 rows): the highlight on its last row
+        Assert.Equal((byte)0, Cell(f, 3, 15));             // the window ends on row 15 (11 rows): the highlight on its last row
         Assert.Equal((byte)11, Cell(f, 1, 18));
         Assert.Equal((byte)10, Cell(f, 1, 19));
         Assert.Equal((byte)10, Cell(f, 20, 20));

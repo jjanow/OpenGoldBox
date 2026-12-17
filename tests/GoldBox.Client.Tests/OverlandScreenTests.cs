@@ -169,7 +169,7 @@ public class OverlandScreenTests
         // START 0x7DF8 (0x16FEE): row 24 in colour 14 for DS:49E2 × 225 ms, nothing else on that row.
         var d = Assert.IsType<DelayRequest>(r.Runner.Pending);
         Assert.Equal(("THE RIVER'S STENCH DRIVES YOU BACK.", (byte)14), d.BottomLine);
-        Assert.Equal(TimeSpan.FromMilliseconds(900), d.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
         Assert.Null(r.Player.Notice);
         Assert.StartsWith("18,19 E", r.Screen.ShownStatusLine()); // DOSBox-X / FS-UAE s68: the new facing on the line
         var f = new IndexedFrame(320, 200);
@@ -283,7 +283,7 @@ public class OverlandScreenTests
         Press(r, GameAction.AreaMap);
         var d = Assert.IsType<DelayRequest>(r.Runner.Pending);
         Assert.Equal(("NOT HERE", (byte)14), d.BottomLine); // cs:0x97B of the unit at 0x166CB (0x170F1)
-        Assert.Equal(TimeSpan.FromMilliseconds(450), d.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(200), d.Duration);
         r.Runner.Answer(null);
         Assert.Null(r.Runner.Pending);
         Assert.False(game.Loop.ShowAreaMap);

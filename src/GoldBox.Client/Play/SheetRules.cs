@@ -21,7 +21,7 @@ public static class SheetRules
         ["OKAY", "ANIMATED", "TEMP GONE", "RUNNING", "UNCONSCIOUS", "DYING", "DEAD", "STONED", "GONE"];
     private static readonly string[] Coins = ["CP", "SP", "EP", "GP", "PP", "GEMS", "JEWELS"];
 
-    private static string Or(string? s, string fallback) => AmigaView.Case(s ?? fallback);
+    private static string Or(string? s, string fallback) => (s ?? fallback).ToUpperInvariant();
 
     /// <summary>The name colour of START 0x1816: out of play light red, hostile yellow, else cyan.</summary>
     public static byte NameColour(EclCharacter c) =>
@@ -43,7 +43,7 @@ public static class SheetRules
 
     /// <summary>The coin's name in Trade's and Drop's amount question (the Amiga's amount label under the Amiga art).</summary>
     public static string AmountCoinName(ClientResources r, int kind) =>
-        AmigaView.On && kind is >= 0 and < 7 ? r.Texts.Coin(kind) : CoinName(r, kind);
+        CoinName(r, kind);
 
     /// <summary>The coin kind of a picked coin row: read back from the row's name (0x2581C,
     /// <see cref="GoldBox.Core.Game.CoinRows.KindOf"/>); the listed kind when it reads none.</summary>
@@ -67,7 +67,7 @@ public static class SheetRules
         byte st = c[CreatureField.Status];
         return new ShellSheet
         {
-            Name = AmigaView.Case(c.Name),
+            Name = c.Name.ToUpperInvariant(),
             NameColour = NameColour(c),
             Npc = c[CreatureField.Npc] > 0x7F,
             Gender = Or(r.Gender(c[CreatureField.Gender]), c[CreatureField.Gender] < 2 ? Genders[c[CreatureField.Gender]] : "?"),
@@ -99,7 +99,7 @@ public static class SheetRules
     public static ShellSheet Sotsb(ClientResources r, EclCharacter c, byte gameMode, byte[]?[] equipment, Func<byte[], string> itemName)
     {
         var rec = c.Record;
-        string Up(string? s) => AmigaView.Case((s ?? "?").ToUpperInvariant());
+        string Up(string? s) => (s ?? "?").ToUpperInvariant();
         string N(long v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
         bool human = rec[0x6B] == 6;
         int current = 0;
@@ -151,7 +151,7 @@ public static class SheetRules
                 money.Add((Up(r.SheetCoin(k)), amount));
         return new ShellSheet
         {
-            Name = AmigaView.Case(c.Name),
+            Name = c.Name.ToUpperInvariant(),
             NameColour = rec[0x1A7] == 0 ? (byte)12 : rec[0x1A8] == 1 && gameMode == 5 ? (byte)14 : (byte)11,
             Gender = Up(r.Gender(rec[0x11F])),
             Age = c.Word(0x6E),

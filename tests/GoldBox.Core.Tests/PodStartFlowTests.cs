@@ -310,19 +310,6 @@ public class PodStartFlowTests
         Assert.Equal(money + price, who.Word(0x14B) + g.Vm.PodTreasureMoney[0]);
     }
 
-    /// <summary>s185 lane H: PoD's menu widget (tpov_0108:0e07) takes each capital as a word's hotkey; the Order words in
-    /// the program's case make one entry each. (The camp Magic words went with the shell's Magic, step 18b merge step 4.)</summary>
-    [Fact]
-    public void The_order_words_make_one_menu_entry_each()
-    {
-        foreach (var words in new[] { PodHostScreens.OrderWords })
-        {
-            var st = new PodMenuState();
-            st.ShowFirst((byte)(words.Length - 1));
-            Assert.Equal(words.Length, new PodMenu(st, "", string.Join(' ', words), false).Count);
-        }
-    }
-
     [PodFact]
     public void The_catalogue_has_pods_camp_temple_and_start_words()
     {

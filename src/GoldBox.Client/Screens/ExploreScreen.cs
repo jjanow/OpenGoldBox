@@ -5,6 +5,7 @@ using GoldBox.Client.Play;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
+using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Screens;
@@ -18,14 +19,14 @@ namespace GoldBox.Client.Screens;
 /// </summary>
 public sealed class ExploreScreen : IScreen
 {
-    private const int ViewX = 24, ViewY = 24;
     private const int StatusRow = 15, TextRow = 17, TextRows = 6, HelpRow = 21, MenuRow = 24;
 
-    private readonly PorGame _game;
+    private readonly IGameSession _game;
+    /// <summary>The view window's content, the module's (<see cref="ViewWindow"/>).</summary>
+    private readonly ViewWindow _window;
     private readonly ClientPlayer _player;
     private readonly ScriptRunner _runner;
     private readonly IScreenHost _host;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>The command line, read from the player's START.EXE (the first word is the area map); our stand-in when not found.</summary>
     /// <summary>The adventure menu's rules on this game (<see cref="ShellAdventure"/>).</summary>
@@ -58,74 +59,36 @@ public sealed class ExploreScreen : IScreen
     /// <summary>The combat screen: it takes over drawing and input while a fight runs (<see cref="CombatView.Active"/>).</summary>
     private readonly CombatScreen _combat;
 
-    /// <summary>The art setting and the art drawn through it (combat pictures, encounter pictures).</summary>
-    private readonly ClientArt _art;
+    /// <summary>The art setting (the controls screen's ART row); null on a module with one art.</summary>
+    private readonly ClientArt? _art;
 
-    /// <summary>The picture window's animation, played while a menu with the animate flag waits.</summary>
-    private readonly PictureAnimation _anim = new();
-
-    /// <summary>
-    /// The camp's picture: on entering the camp (0x196A0 → START 0x27D9 with DS:49F3 = 2) the program loads PIC block
-    /// 0x1D (START 0x2852) and its menus animate it.
-    /// </summary>
-    public const int CampPicture = 0x1D;
-
-    /// <summary>What the picture window shows: the camp's picture while camping, else the encounter picture (or null).</summary>
-    private ViewPicture? ShownPicture =>
-        _player.Camping ? new ViewPicture(ViewPictureKind.Picture, CampPictureOf(_game.Memory), null, 0, PicDisk(_game.Memory, CampPictureOf(_game.Memory)))
-        : _player.Interface == Venue.Loot && _player.LootDrawn
-            ? new ViewPicture(ViewPictureKind.Picture, LootPictureOf(_game.Memory), null, 0, PicDisk(_game.Memory, LootPictureOf(_game.Memory)))
-        : _player.ViewPicture;
-
-    /// <summary>
-    /// The shown picture's frame delays as Curse's loader left the set: with animation off at its load
-    /// (<see cref="GoldBox.Core.Ecl.EclMemory.LoadedPictureFirstFrameOnly"/>) a PIC set has its first frame only. PoR: every frame.
-    /// </summary>
-    private IReadOnlyList<uint> ShownDelays(ViewPicture shown)
-    {
-        var delays = _art.Pictures.Delays(shown);
-        var m = _game.Memory;
-        if (!CotabPictures.Applies(m) && !SotsbPictures.Applies(m)) // SotSB's loader tpov_0178:00ec keeps Curse's rule (:0308)
-            // The shell's ANIM (Alter, backlog step 18b merge step 3) on PoR: animation off shows a picture's first frame.
-            return CotabPictures.LoadedFrames(delays, m.CotabAnimationOn == 0 && shown.Kind == ViewPictureKind.Picture);
-        bool firstOnly = shown.Kind == ViewPictureKind.Picture && m.LoadedPictureName == CotabPictures.PicFile
-            && m.LoadedPicture == shown.Id ? m.LoadedPictureFirstFrameOnly : CotabPictures.FirstFrameOnly(m, CotabPictures.PicFile);
-        return CotabPictures.LoadedFrames(delays, firstOnly);
-    }
-
-    /// <summary>
-    /// The loot menu's picture: 0x644B redraws the screen for DS:49F3 = 6 (START 0x3379, case 6 at 0x3458), which shows
-    /// PIC block 1 through the same call as the camp's (0x3D0:0x2A) and draws no position line (read s21; DOSBox-X: the
-    /// treasure chest).
-    /// </summary>
-    public const int LootPicture = 1;
-
-    /// <summary>The camp's PIC: SotSB's 0x3B (<c>tpov_0151:3031</c> mode 2), else 0x1D.</summary>
-    public static int CampPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Applies(m) ? SotsbPictures.CampPicture : CampPicture;
-
-    /// <summary>The loot's PIC: SotSB's 0x3C (<c>tpov_0151:3031</c> mode 6; DOSBox-X s156: the treasure page), else 1.</summary>
-    public static int LootPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Applies(m) ? SotsbPictures.LootPicture : LootPicture;
-
-    /// <summary>The PIC file's disk for <paramref name="id"/>: SotSB's loader's fixed files (<see cref="SotsbPictures.PicDisk"/>), else the disk byte.</summary>
-    public static int PicDisk(GoldBox.Core.Ecl.EclMemory m, int id) => SotsbPictures.Applies(m) ? SotsbPictures.PicDisk(id, m.Disk) : m.Disk;
+    /// <summary>The fight is on the screen (a full-screen page over it, View's, is shown here).</summary>
+    private bool FightShown => _combat.Active && !_player.PageOverFight;
 
     /// <summary>The combat screen this screen hands over to during a fight.</summary>
     public CombatScreen Combat => _combat;
 
+    /// <summary>The screen on Pool of Radiance, Curse or Silver Blades, their window and fights in <paramref name="art"/>.</summary>
     public ExploreScreen(PorGame game, ClientPlayer player, ScriptRunner runner, IScreenHost host, char lastLetter = 'A',
         ClientArt? art = null, MenuHighlight? highlight = null)
+        : this(game, player, runner, host, art ??= new ClientArt(game.Content, null, new ScreenPalette(), Data.Por.PorArtChoice.Dos),
+            new PorViewWindow(game, player, runner, art), art.Combat,
+            highlight ?? new MenuHighlight { Index = SaveStartIndex(game, lastLetter) })
     {
-        _highlight = highlight ?? new MenuHighlight { Index = SaveStartIndex(game, lastLetter) };
+    }
+
+    /// <summary>The screen on any module: its running adventure, its view window and its fight art.</summary>
+    public ExploreScreen(IGameSession game, ClientPlayer player, ScriptRunner runner, IScreenHost host, ClientArt? art,
+        ViewWindow window, CombatArt fightArt, MenuHighlight highlight)
+    {
+        _highlight = highlight;
+        _window = window;
+        window.PartyList = f => DrawRoster(f, window.Font);
+        window.StatusLine = f => Chrome.Text(f, window.Font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
         _list.Shared = _highlight; // the list pages enter and page the list routine's global top (MenuHighlight.ListTop)
         _game = game;
         _player = player;
         player.MenuCellFirst = () => _highlight.Index = 0; // Curse's Cast: DS:72AE := 1
-        game.Loop.Redrawn += () =>
-        {
-            player.PositionLineErased = false; // the step redraws the position line (0x17707)
-            player.ViewDrawn(); // the view replaces the picture, sprite or blank on screen
-            Interlocked.Increment(ref _viewRedraws); // and a picture kept on screen (DrawView)
-        };
         player.PositionLineSource = () => StatusLine(game, player.CampingLine);
         // Another game than the line was last taken from (Curse's next demo run or new game after its area loop ended):
         // the area loop's entry draws the screen with the new game's line (DOSBox-X s120: the second demo run shows
@@ -135,31 +98,10 @@ public sealed class ExploreScreen : IScreen
             player.PositionLineGame = game;
             player.PositionLineNow();
         }
-        game.Loop.TravelFacingSet += player.PositionLineNow; // the overland arrow's new facing on the line before the step
-        game.Loop.ViewDrawn += () =>
-        {
-            player.PositionLineNow(); // a turn draws the line after the view (0x17266); A leaves it as it was
-            player.ViewDrawn(); // a turn or the area map (0x2EEF4) draws over the picture or blank (DOSBox-X s42)
-            Interlocked.Increment(ref _viewRedraws);
-        };
-        game.Vm.ScriptSwitchStarted += player.SwitchStarted;
-        // A switch whose rule drew no view leaves the old script's view in the window until something draws it
-        // again (DOSBox-X s125, both games). PoR's overland command routine draws its screen as soon as the switch
-        // is over (START 0x36FE, AreaLoop.OverlandInterfacePending): the kept view ends there.
-        game.Vm.ScriptSwitchEnded += () =>
-        {
-            if (OverlandUi.Commands(game))
-                player.SwitchEnded();
-        };
-        game.Vm.ScriptSwitchRedrawn += () =>
-        {
-            player.SwitchRedrawn(); // 0x3FF5: the new area's view over the old script's picture or blank
-            Interlocked.Increment(ref _viewRedraws);
-        };
         _runner = runner;
         _host = host;
-        _art = art ?? new ClientArt(game.Content, null, new ScreenPalette(), Data.Por.PorArtChoice.Dos);
-        _combat = new CombatScreen(player.FightView, _art.Combat, game.Art.Font, runner, player.Chooser.Text,
+        _art = art;
+        _combat = new CombatScreen(player.FightView, fightArt, window.Font, runner, player.Chooser.Text,
             player.Resources.ItemWord)
         {
             CotabItemNames = player.Resources.CotabItemNames,
@@ -167,7 +109,7 @@ public sealed class ExploreScreen : IScreen
             StatusName = s => player.Resources.StatusName(s),
             Report = Report,
             Highlight = _highlight,
-            Pictures = _art.Pictures,
+            Pictures = art?.Pictures,
         };
         // The AI's key check (0xBB81) takes a key waiting from the AI turn's pauses (the logic thread runs only while
         // this screen's Update waits for it).
@@ -179,20 +121,18 @@ public sealed class ExploreScreen : IScreen
             var program = game.Content.Program();
             // Curse's Alt-X (tpov_008d:48d9) compares ParamStr(2) with the word DS:8C94 (the start menu's debug word,
             // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
-            kit.AltXEnabled = () => !AmigaView.On && AltXAllowed(program, player.ProgramWord);
+            kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord);
         }
         _adventure = AdventureRulesOf(game, player);
     }
 
-    /// <summary>
-    /// The adventure menu's rules for PoR, Curse and SotSB (<see cref="ShellAdventure"/>): PoR's overland line without
-    /// AREA, no INV (no special items in these games), SAVE wherever the player has a save book.
-    /// </summary>
-    internal static AdventureRules AdventureRulesOf(PorGame game, ClientPlayer player) => new()
+    /// <summary>The adventure menu's rules on <paramref name="game"/> (<see cref="ShellAdventure"/>): its overland words, no
+    /// INV (none of these modules has special items), SAVE wherever the player can save.</summary>
+    internal static AdventureRules AdventureRulesOf(IGameSession game, ClientPlayer player) => new()
     {
-        Overland = () => OverlandUi.Commands(game),
-        OverlandCommands = ShellAdventure.PorOverland,
-        Save = player.Saves is not null,
+        Overland = () => game.OnOverland,
+        OverlandCommands = game.OverlandCommands,
+        Save = player.CanSave,
     };
 
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
@@ -203,7 +143,7 @@ public sealed class ExploreScreen : IScreen
             : program?.Text("PartyMsg.DebugWord") is { Length: > 0 } debugWord
                 && CotabTitle.IsDebugWord(CotabTitle.ParamStr(tail, 2), debugWord);
 
-    public PorGame Game => _game;
+    public IGameSession Game => _game;
 
     /// <summary>The creation and roster pages over the training hall and the camp's icon editor (a <see cref="PartyMenuScreen"/>
     /// overlay), or null.</summary>
@@ -266,7 +206,7 @@ public sealed class ExploreScreen : IScreen
     /// The command line waits for a command: the automap's and the journal's keys act now (the same test for their keys
     /// and the quick menu's entries). The fight, a request the logic waits on, or this screen left: not.
     /// </summary>
-    private bool AtCommandPrompt => !_combat.Active && !_left && _runner.Pending is null;
+    private bool AtCommandPrompt => !FightShown && !_left && _runner.Pending is null;
 
     /// <summary>
     /// The quick menu's entries as this screen stands (user s77 decision 4, docs/qol-plan.md "Quick menu"): each opens
@@ -285,6 +225,12 @@ public sealed class ExploreScreen : IScreen
         return list;
     }
 
+    /// <summary>A module whose own flow goes on when its adventure is over (the ending, its start menu, a new game), run on
+    /// the logic thread; false: nothing follows, the Client quits. Null: the party menu or the end.</summary>
+    public Func<bool>? AfterAdventure { get; init; }
+
+    private volatile bool _overRun;
+
     /// <summary>This screen handed over to another game or the menu.</summary>
     private bool _left;
 
@@ -298,25 +244,36 @@ public sealed class ExploreScreen : IScreen
     public int Selected => _selected;
 
     /// <summary>The picture window's animation frame (0-based).</summary>
-    public int PictureFrame => _player.HeldPictureFrame ?? _anim.Shown;
+    public int PictureFrame => _window.PictureFrame;
 
     /// <summary>The adventure menu now (<see cref="ShellAdventure.Line"/>): the overland's words while DS:49FA is 2–4.</summary>
     private string[] Commands => ShellAdventure.Words(ShellAdventure.Line(_adventure));
 
-    public bool ShowingAreaMap => _game.Loop.ShowAreaMap;
+    public bool ShowingAreaMap => _game.ShowsAreaMap;
 
     // ---------------------------------------------------------------------------------------------------------------
     // Commands
     // ---------------------------------------------------------------------------------------------------------------
 
-    private void Run(AreaCommand command)
+    /// <summary>The overland facing (0 north, clockwise, 8 ways) of the arrow pressed, or null.</summary>
+    private int? TravelFacing(ActionInput input) =>
+        input.Pressed(GameAction.Forward) ? 0 : input.Pressed(GameAction.TurnRight) ? 2
+        : input.Pressed(GameAction.TurnAround) ? 4 : input.Pressed(GameAction.TurnLeft) ? 6
+        : !_game.TravelsDiagonally ? null
+        : input.Pressed(GameAction.StepUpRight) ? 1 : input.Pressed(GameAction.StepDownRight) ? 3
+        : input.Pressed(GameAction.StepDownLeft) ? 5 : input.Pressed(GameAction.StepUpLeft) ? 7 : null;
+
+    private static AreaCommand TravelCommand(int facing) =>
+        facing switch { 0 or 1 => AreaCommand.TravelNorth, 2 or 3 => AreaCommand.TravelEast, 4 or 5 => AreaCommand.TravelSouth, _ => AreaCommand.TravelWest };
+
+    private void Run(AreaCommand command) => Run(command, () => _game.Execute(command));
+
+    private void Run(AreaCommand command, Action run)
     {
-        if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
+        if (_runner.Busy || _game.Stopped || _player.Halted is not null)
             return;
         _promptSeen = false;
         _player.Notice = null;
-        if (_player.ViewBlanked && !OverlandUi.Shown(_game) && !CotabPictures.Applies(_game.Memory) && !SotsbPictures.Applies(_game.Memory)) // Curse's and SotSB's CLEARBOX draw the box
-            _player.ViewBoxBlank = true; // the command's redraw draws the view alone (ClientPlayer.ViewBoxBlank)
         _player.ViewBlanked = false; // CLEARBOX's blank lasts until the next command's redraw (or a script switch's, SwitchRedrawn)
         char? letter = command switch
         {
@@ -345,10 +302,10 @@ public sealed class ExploreScreen : IScreen
         // text window (1, 17)–(38, 22) when a PRINT / PRINTCLR, VMENU or ENCMENU wrote since the last clear (DS:84E4 /
         // DS:8B80 = 0, then := 1): on the keys that end the read (Up, E, L; the overland's arrows), not on a turn, A,
         // S, C or V.
-        if (_game.Loop.ReadClearsTextWindow(command))
+        if (_game.ReadClearsTextWindow(command))
             _player.Text.Clear();
         _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
-        _runner.Start(() => _game.Loop.Execute(command));
+        _runner.Start(run);
         if (_runner.Fault is { } e)
             Report(e);
         AfterCommand();
@@ -362,13 +319,13 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     private void RunMenu(AreaCommand command)
     {
-        if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
+        if (_runner.Busy || _game.Stopped || _player.Halted is not null)
             return;
         _promptSeen = false;
         _player.Notice = null;
         Took(command == AreaCommand.View ? 'V' : 'C');
         _player.PositionLineNow(); // the line on screen at the prompt, held while the command runs
-        _runner.Start(() => _game.Loop.MenuCommand(command));
+        _runner.Start(() => _game.MenuCommand(command));
         if (_runner.Fault is { } e)
             Report(e);
         AfterCommand();
@@ -377,7 +334,7 @@ public sealed class ExploreScreen : IScreen
     /// <summary>The adventure menu's SAVE (docs/saves-qol.md): the camp's Save from the command line; no vector runs, no time passes.</summary>
     private void RunSaveAnywhere()
     {
-        if (_runner.Busy || _game.Loop.Defeated || _player.Halted is not null)
+        if (_runner.Busy || _game.Stopped || _player.Halted is not null)
             return;
         _player.Notice = null;
         _runner.Start(_player.SaveAnywhere);
@@ -397,8 +354,7 @@ public sealed class ExploreScreen : IScreen
     /// line and no help there (the overland camp's Exit: row 24 blank while the map is drawn, then vector 1's menu;
     /// DOSBox-X s134, the 80-forest camp), so a frame drawn in between shows neither.
     /// </summary>
-    private bool PassDue => !_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null
-        && _game.Loop.ReadsNoKey;
+    private bool PassDue => !_runner.Busy && _player.Halted is null && _game.RunsOn;
 
     /// <summary>
     /// Curse's command loop in a game mode other than 4 (<see cref="AreaLoop.ReadsNoKey"/>): no menu, no key; the read
@@ -408,9 +364,9 @@ public sealed class ExploreScreen : IScreen
     private void RunPass()
     {
         _player.Notice = null;
-        if (_game.Loop.ReadClearsTextWindow(AreaCommand.Pass)) // tpov_0099:0b35: DS:8B80 = 0 → the window cleared, DS:8B80 := 1
+        if (_game.ReadClearsTextWindow(AreaCommand.Pass)) // tpov_0099:0b35: DS:8B80 = 0 → the window cleared, DS:8B80 := 1
             _player.Text.Clear();
-        _runner.Start(() => _game.Loop.Execute(AreaCommand.Pass));
+        _runner.Start(() => _game.Execute(AreaCommand.Pass));
         if (_runner.Fault is { } e)
             Report(e);
         AfterCommand();
@@ -420,11 +376,22 @@ public sealed class ExploreScreen : IScreen
     {
         if (_left)
             return;
-        if (_game.Loop.Ended && !_game.Loop.VmSteps && PartyMenu is not null && PartyMenu() is { } menu)
+        if (_game.Over && AfterAdventure is { } after)
+        {
+            if (_runner.Busy)
+                return;
+            if (_overRun)
+            {
+                _left = true; // nothing follows: the program ended
+                _host.Quit();
+                return;
+            }
+            _overRun = true;
+            _runner.Start(() => _overRun = !after()); // the story's next part (the ending, the start menu, a new game)
+        }
+        else if (_game.Over && (CotabMenu ?? PartyMenu)?.Invoke() is { } menu)
             Leave(menu);
-        else if (_game.Loop.Ended && _game.Loop.VmSteps && CotabMenu?.Invoke() is { } start)
-            Leave(start);
-        else if (_game.Loop.Ended)
+        else if (_game.Over)
         {
             _left = true;
             _host.Quit();
@@ -485,19 +452,21 @@ public sealed class ExploreScreen : IScreen
         _ => NotYet(word),
     };
 
-    /// <summary>A command taken by its hotkey: the shared highlight moves to it. Curse's command line
-    /// (<c>tpov_0099:08df</c>) then sets the cell DS:72AE := 1 for V (before View <c>tpov_00af:0b70</c>) and for E, so
-    /// View's menu and the camp's open on their first word (DOSBox-X s120: ITEMS lit after the area menu's V; PoR
-    /// leaves the cell on the command's word). Its C does the same when the member's status is 0, as the Cast
-    /// routine itself does (<see cref="ClientPlayer.MenuCellFirst"/>).</summary>
+    /// <summary>A command taken from the adventure menu: its word is lit again when the menu comes back, and a menu the
+    /// command opens starts on its own first word.</summary>
     private void Took(char letter)
     {
         int at = Array.FindIndex(Commands, w => w[0] == letter);
-        if (at >= 0)
-            _highlight.Chosen(at);
-        if (letter is 'V' or 'E' && CotabPictures.Applies(_game.Memory))
+        if (at < 0)
+            return;
+        _highlight.Chosen(at);
+        _commandLit = at;
+        if (letter is 'V' or 'E')
             _highlight.Index = 0;
     }
+
+    /// <summary>The word lit when the adventure menu comes back after a command (<see cref="Took"/>).</summary>
+    private int? _commandLit;
 
     /// <summary>
     /// The load menu's highlight after picking <paramref name="slot"/>: its place among the saves present (the menu
@@ -550,7 +519,9 @@ public sealed class ExploreScreen : IScreen
     {
         if (Info?.Click(click, _runner.Pending) == true)
             return null;
-        if (_combat.Active)
+        if (_runner.Pending is MovieRequest)
+            return GameAction.Confirm; // a click is a key to a film
+        if (FightShown)
             return _combat.MapClick(click);
         Sync();
         if (_runner.Pending is { } request)
@@ -558,20 +529,10 @@ public sealed class ExploreScreen : IScreen
         if (click.Right)
             return AutomapOn?.Invoke() == true && click.Y < MenuRow * 8 && click.X < 17 * 8 ? GameAction.Automap : null; // the automap (QoL)
         int col = click.X / 8, row = click.Y / 8;
-        if (CotabBigPicture() is not null)
+        if (_window.Wide)
             return row == MenuRow && WordAt(Commands, col) is { } bigCmd ? CommandAction(Commands[bigCmd]) : null; // no view or party list under it
-        if (OverlandUi.Commands(_game))
-        {
-            if (OverlandUi.Click(_game, click.X, click.Y) is { } travel)
-                return travel;
-        }
-        else if (click.X >= ViewX && click.X < ViewX + 88 && click.Y >= ViewY && click.Y < ViewY + 88)
-        {
-            int vx = click.X - ViewX, vy = click.Y - ViewY;
-            if (vx < 29) return GameAction.TurnLeft;
-            if (vx >= 59) return GameAction.TurnRight;
-            return vy >= 59 ? GameAction.TurnAround : GameAction.Forward;
-        }
+        if ((_game.OnOverland ? _window.Travel(click.X, click.Y) : ViewWindow.ViewClick(click.X, click.Y)) is { } move)
+            return move;
         if (col >= 17 && row >= 4 && _game.Memory.Party is { } party && row - 4 < Math.Min(8, party.Members.Count))
         {
             // A click on a name: the pick as Home / End would reach it (mouse stand-in for 0x173BF).
@@ -588,7 +549,7 @@ public sealed class ExploreScreen : IScreen
 
     public void Hover(int x, int y)
     {
-        if (_combat.Active)
+        if (FightShown)
         {
             _combat.Hover(x, y);
             return;
@@ -649,7 +610,7 @@ public sealed class ExploreScreen : IScreen
                     _hasClickAnswer = true;
                     return null;
                 }
-                if (c.PartySelect && CotabBigPicture() is null && RosterAt(click.X / 8, click.Y / 8) is { } m)
+                if (c.PartySelect && !_window.Wide && RosterAt(click.X / 8, click.Y / 8) is { } m)
                 {
                     _clickAnswer = TradeContext.MemberPick - m;
                     _hasClickAnswer = true;
@@ -753,15 +714,13 @@ public sealed class ExploreScreen : IScreen
         var words = ListWords(c);
         bool keys = input.LastDevice == InputDevice.Keyboard, pad = input.LastDevice == InputDevice.Gamepad;
         byte? digit = ListWindowRoutine.DigitRowKey(input);   // the digits' row 7 / 1 / 9 / 3 as the keypad's (s60)
-        bool amiga = AmigaView.On;   // keypad 8 / 2 on the Amiga (hunk 13 +0x2EBA), 7 / 1 on DOS
         // The Amiga compares the characters '8' / '2', so the top row's digits move too.
-        char? amigaDigit = amiga && keys && input.NewInput is (InputDevice.Keyboard, "D8" or "D2") && !input.NewShiftHeld
-            ? input.NewInput.Value.Name[1] : null;
-        if (n > 0 && (input.Pressed(GameAction.MenuUp) || (keys && input.Pressed(amiga ? GameAction.Forward : GameAction.StepUpLeft))
-                || (!amiga && digit == ListWindowRoutine.HomeCode) || amigaDigit == '8'))
+        char? amigaDigit = null;
+        if (n > 0 && (input.Pressed(GameAction.MenuUp) || (keys && input.Pressed(GameAction.StepUpLeft))
+                || (digit == ListWindowRoutine.HomeCode) || amigaDigit == '8'))
             _selected = ListWindowSteps.Step(_selected, _listTop, rows, n, down: false);
-        if (n > 0 && (input.Pressed(GameAction.MenuDown) || (keys && input.Pressed(amiga ? GameAction.TurnAround : GameAction.StepDownLeft))
-                || (!amiga && digit == ListWindowRoutine.EndCode) || amigaDigit == '2'))
+        if (n > 0 && (input.Pressed(GameAction.MenuDown) || (keys && input.Pressed(GameAction.StepDownLeft))
+                || (digit == ListWindowRoutine.EndCode) || amigaDigit == '2'))
             _selected = ListWindowSteps.Step(_selected, _listTop, rows, n, down: true);
         if (words.Count > 0 && input.Pressed(GameAction.MenuLeft))
             _listWord = (ListWord(c) + words.Count - 1) % words.Count;
@@ -821,22 +780,14 @@ public sealed class ExploreScreen : IScreen
     private const string Digits = "0123456789";
     private const int GridCols = CharGrid.Columns;
 
-    /// <summary>
-    /// The grid's heading row: the text window's first (the grid over the text window), or for an area script's input
-    /// with the Amiga QoL option (<see cref="GridOffText"/>) <see cref="OffTextRow"/>, over the view and the party
-    /// list, so the script's text stays shown.
-    /// </summary>
-    private static int GridTop(TextRequest t) => GridOffText(t) ? OffTextRow : TextRow;
+    /// <summary>The letter grid's heading row: over the view and the party list for a script's own question, which then stays
+    /// readable in the text window; else on the text window.</summary>
+    private static int GridTop(TextRequest t) => t.ScriptInput ? OffTextRow : TextRow;
 
-    /// <summary>The heading row of the grid placed off the text window (rows 2–7: the view and the party list).</summary>
     internal const int OffTextRow = 2;
 
     /// <summary>The columns the off-text grid's panel blanks (0–32: up to the party list's AC column).</summary>
     private const int OffTextColumns = 33;
-
-    /// <summary>The QoL placement applies: an area script's input (<see cref="TextRequest.ScriptInput"/>) under the
-    /// Amiga pages with <see cref="AmigaView.GridOffText"/> on.</summary>
-    private static bool GridOffText(TextRequest t) => t.ScriptInput && AmigaView.On && AmigaView.GridOffText;
 
     private static int GridFirstRow(TextRequest t) => GridTop(t) + 1;
 
@@ -886,17 +837,17 @@ public sealed class ExploreScreen : IScreen
         // The pad's Controls button held: the quick menu, when something in it opens here (else the release stays a tap).
         if (input.ControlsHeld && QuickMenuEntries() is var quick && QuickMenuScreen.Any(quick) && input.TakeControlsHold())
         {
-            _host.Push(new QuickMenuScreen(_game.Art.Font, _host, quick));
+            _host.Push(new QuickMenuScreen(_window.Font, _host, quick));
             return;
         }
         if (input.Pressed(GameAction.Controls) && !(_runner.Pending is ChoiceRequest pc && ShiftedMenuKey(pc, input) is not null))
         {
-            _host.Push(new ControlsScreen(_game.Art.Font, _host, _art, _player.ProgramWordSetting, Sound)
+            _host.Push(new ControlsScreen(_window.Font, _host, _art, _player.ProgramWordSetting, Sound)
             {
-                Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(_game.Art.Font, _host, groups) : null,
+                Options = OptionGroups is { Count: > 0 } groups ? () => new OptionsScreen(_window.Font, _host, groups) : null,
                 // phase 6 (docs/party-tools.md): the GBC party tools, out of fights, when one is on
-                PartyTools = !_combat.Active && PartyTools?.Invoke(_host) is { } tools ? () => tools : null,
-                SaveGame = !_combat.Active && _player.CanSave && !_runner.Busy ? RunSaveAnywhere : null,
+                PartyTools = !FightShown && PartyTools?.Invoke(_host) is { } tools ? () => tools : null,
+                SaveGame = !FightShown && _player.CanSave && !_runner.Busy ? RunSaveAnywhere : null,
                 Journal = Journal,
                 MainMenu = MainMenu,
             });
@@ -908,10 +859,10 @@ public sealed class ExploreScreen : IScreen
             Report(hallBegin);
             return;
         }
-        PartyWatch?.Invoke(_game.Memory.Party, _combat.Active); // phase 6: the item cheats (all off: nothing)
+        PartyWatch?.Invoke(_game.Memory.Party, FightShown); // phase 6: the item cheats (all off: nothing)
         if (Info?.Open(input) == true)
             return;
-        if (_combat.Active)
+        if (FightShown)
         {
             _combat.Update(input);
             if (!_runner.Busy)
@@ -919,21 +870,11 @@ public sealed class ExploreScreen : IScreen
             return;
         }
         Sync();
-        var shown = ShownPicture;
-        _anim.Show(shown);
-        if (_player.PictureRecolour?.TakeHandoff() is { } handoff) // $4CFF's menu wait ended: one index for both ways
-            _anim.Resume(handoff.Shown, handoff.Next);
-        for (int steps = _player.TakePictureFrameSteps(); steps > 0; steps--) // Curse's CALL $6803
-            _anim.CallStep(shown is null ? 0 : ShownDelays(shown).Count);
-        bool everyPass = _runner.Pending is ChoiceRequest { EveryPass: true } or HallMenuRequest { EveryPass: true }
-            or KeyRequest { EveryPass: true };
-        if ((everyPass || _runner.Pending is ChoiceRequest { Animates: true }) && shown is not null)
+        _window.Update(_runner.Pending);
+        if (_runner.Pending is MovieRequest film)
         {
-            var delays = ShownDelays(shown);
-            if (everyPass) // $4AFF ≠ 0: a frame on every pass (0x2CDD6), one Client update each (ScriptRunner.EveryPass)
-                delays = new uint[delays.Count];
-            _anim.Tick(_clock.Elapsed, delays, _runner.AnimationSpeed);
-            _player.PictureUndrawn = false; // the menu draws the frames (a camp picture loaded by START 0x3379 case 2 too)
+            UpdateMovie(film, input);
+            return;
         }
         if (_left)
             return;
@@ -952,7 +893,8 @@ public sealed class ExploreScreen : IScreen
             FollowHighlight(request, reply, input.Pressed(GameAction.Cancel));
             if (reply is { } answer)
             {
-                if (answer.Value is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember)
+                if (answer.Value is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember
+                    && !_player.RosterLitOverride(out _)) // a pick of its own (Trade, Cast) moves its lit name, not the current member
                     _memberPicked = true; // the pick (0x23819) redraws the list with the new current member
                 _bottomLineDrawn = null;
                 _runner.Answer(answer.Value);
@@ -963,7 +905,7 @@ public sealed class ExploreScreen : IScreen
             }
             return;
         }
-        if (!_runner.Busy && _game.Loop.Ended && _game.Loop.VmSteps && !_left)
+        if (!_runner.Busy && _game.Over && !_left)
         {
             AfterCommand(); // Curse: DS:4FE0 already set by the entry (no command ran to see it)
             return;
@@ -973,9 +915,11 @@ public sealed class ExploreScreen : IScreen
             RunPass(); // Curse outside game mode 4: the command read returns at once (AreaLoop.ReadsNoKey)
             return;
         }
-        if (!_promptSeen && !_runner.Busy && !_game.Loop.Ended && !_game.Loop.Defeated && _player.Halted is null)
+        if (!_promptSeen && !_runner.Busy && !_game.Stopped && _player.Halted is null)
         {
             _promptSeen = true; // QoL AUTOSAVE: once per command prompt (docs/saves-qol.md)
+            if (_commandLit is { } word)
+                (_highlight.Index, _commandLit) = (word, null);
             _player.CommandPrompt(_game);
         }
         GameAction? lit = LitCommand(input);
@@ -995,15 +939,20 @@ public sealed class ExploreScreen : IScreen
             _host.Push(journal);
             return;
         }
-        if (OverlandUi.Commands(_game))
+        if (_game.OnOverland)
         {
-            // The overland's arrows set the direction and travel (0x17390); its line has no A.
-            if (input.Pressed(GameAction.Search)) Run(AreaCommand.Search);
-            else if (input.Pressed(GameAction.Look)) Run(AreaCommand.Look);
-            else if (input.Pressed(GameAction.Encamp)) Run(AreaCommand.Encamp);
-            else if (input.Pressed(GameAction.View)) RunMenu(AreaCommand.View);
-            else if (input.Pressed(GameAction.Cast)) RunMenu(AreaCommand.Cast);
-            else if (OverlandUi.Travel(input) is { } travel) Run(travel);
+            // The overland's arrows travel; its words are the module's (IGameSession.OverlandCommands).
+            GameAction? word = lit;
+            foreach (var a in new[] { GameAction.Search, GameAction.Look, GameAction.Encamp, GameAction.View, GameAction.Cast })
+                if (word is null && input.Pressed(a) && Commands.Any(w => CommandAction(w) == a))
+                    word = a;
+            if (word is GameAction.Search) Run(AreaCommand.Search);
+            else if (word is GameAction.Look) Run(AreaCommand.Look);
+            else if (word is GameAction.Encamp) Run(AreaCommand.Encamp);
+            else if (word is GameAction.View) RunMenu(AreaCommand.View);
+            else if (word is GameAction.Cast) RunMenu(AreaCommand.Cast);
+            else if (MoveLitWord(input)) { }
+            else if (TravelFacing(input) is { } facing) Run(TravelCommand(facing), () => _game.Travel(facing));
             else PickMember(input);
             return;
         }
@@ -1032,8 +981,7 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     private GameAction? LitCommand(ActionInput input)
     {
-        if (!input.Pressed(GameAction.Confirm) || !AtCommandPrompt || _runner.Busy
-            || !(CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)) || OverlandUi.Commands(_game))
+        if (!input.Pressed(GameAction.Confirm) || !AtCommandPrompt || _runner.Busy)
             return null;
         string[] words = Commands;
         return words.Length == 0 ? null : CommandAction(words[_highlight.Start(words.Length)]);
@@ -1068,22 +1016,6 @@ public sealed class ExploreScreen : IScreen
         bool sotsb = SotsbPictures.Applies(_game.Memory);
         if (input.Pressed(GameAction.PreviousMember) || input.Pressed(GameAction.NextMember))
             GoldBox.Core.Game.PartyMenu.Select(party, input.Pressed(GameAction.NextMember) ? 1 : -1);
-        else if (sotsb && input.UsesAmigaKeys)
-        {
-            // The Amiga SotSB command line h0:2ea50 (s163, docs/re/sotsb-g9-gate.md "Result" 1): a flagged key goes to
-            // its switch h0:2ed6e, where 0x82 / 0x84 / 0x86 / 0x88 turn and step and every other code reaches the pick
-            // h0:24b6a (h0:2ed50), which moves only on 0x85 (keypad 1: the next) and 0x87 (keypad 7: the previous); a
-            // plain key no command takes reaches it too (h0:2ebcc) and moves nothing. So no key gives the head here.
-            if (AmigaSotsbCommandPick(input) is not { } code)
-                return;
-            GoldBox.Core.Game.PartySelection.SelectSotsbAmiga(party, code);
-        }
-        else if (input.UsesAmigaKeys && CotabPictures.Applies(_game.Memory))
-        {
-            if (CotabAmigaCommandPick(input) is not { } code)
-                return;
-            GoldBox.Core.Game.PartySelection.Select(party, code);
-        }
         else if (ExtendedMemberAnswer(input, sotsb) is { } a)
             // 0x17254 / 0x173C3 pass any other extended key to 0x23819 too (user s50: the keys the Client leaves free)
             GoldBox.Core.Game.PartySelection.Select(party, a switch
@@ -1109,14 +1041,7 @@ public sealed class ExploreScreen : IScreen
     {
         if (input.NewInput is not (InputDevice.Keyboard, var name))
             return null;
-        if (cotab && input.UsesAmigaKeys)
-            return cotabOverland ? null : CotabAmigaMemberAnswer(input, name);
         if (DosKeys.MemberPick(name) is not { } code)
-            return null;
-        // The Amiga's menu routine (hunk 19 +0x4DD6 → +0x57D0, read s131) flags only the digits 1-9 (either row, and the
-        // keys its table turns into them) for the party selection; the Amiga has no PgUp / PgDn / Ins, F1-F5 give 0xFF
-        // and F6-F10's codes are no hotkeys, so they do nothing (FS-UAE s131: F5 left the member as it was).
-        if (input.UsesAmigaKeys && !DosKeys.IsDigitKey(name))
             return null;
         foreach (var a in ClientMeaning)
             if (input.Pressed(a))
@@ -1130,143 +1055,6 @@ public sealed class ExploreScreen : IScreen
             _ => ChoiceRequest.FirstMember,
         };
     }
-
-    /// <summary>
-    /// Curse's Amiga member keys (read s163, docs/re/cotab-amiga-art.md section 7): the program's keymap gives only the keypad
-    /// flagged codes (0xB0–0xB9, which the key reader <c>h0:3e178</c> turns into the directions 0x100–0x109), the key
-    /// filter <c>h0:2819c</c> takes 0x101–0x108, Escape, backtick and the control codes, and the menu routine flags every
-    /// code above 0x7F or below 0x20 (Escape and backtick as 0); the pick <c>h0:237a2</c> takes 0x87 (keypad 7) as the
-    /// previous member, 0x85 (keypad 1) as the next and any other as the head. So keypad 3 / 9, Tab, Backspace and
-    /// backtick give the head, keypad 5 / 0 nothing, the digits' row no member (a plain digit). Keys with a Client
-    /// meaning keep it (the s50 rule: the arrows, keypad 8 / 2 / 4 / 6 (Forward and the turns), Return, Escape). Ctrl
-    /// with a letter (codes 1–0x1A, through the filter, flagged) gives the head too (cotab-amiga-art.md section 7,
-    /// s173), unless the Client binds that chord.
-    /// </summary>
-    private static int? CotabAmigaMemberAnswer(ActionInput input, string name)
-    {
-        int? answer = name switch
-        {
-            "NumPad7" => ChoiceRequest.PreviousMember,
-            "NumPad1" => ChoiceRequest.NextMember,
-            "NumPad2" or "NumPad3" or "NumPad4" or "NumPad6" or "NumPad8" or "NumPad9" or "Tab" or "Back" or "OemTilde"
-                => ChoiceRequest.FirstMember,
-            _ when CtrlLetter(name) => ChoiceRequest.FirstMember,
-            _ => null,
-        };
-        if (answer is null)
-            return null;
-        foreach (var a in ClientMeaning)
-            if (input.Pressed(a))
-                return null;
-        return answer;
-    }
-
-    /// <summary>
-    /// Curse's Amiga shop (<c>h0:2ea60</c>), temple (<c>h0:37004</c>), loot (<c>h0:2d8d2</c>), its "Take:" (<c>h0:2d7fc</c>),
-    /// Appraise (<c>h0:2ad94</c>) and the Select / Exit member pick (<c>h0:1be70</c>, through <c>h0:29090</c>) menus (read s164, docs/re/cotab-amiga-art.md section 7.3): their loops switch on the menu
-    /// routine's byte without the flag, and a flagged key's byte is 0x80 + its low bits (<c>h0:289c8</c>), so no
-    /// extended key answers as a letter (DOS's s51 / s53 rules are off) and plain G / O are no gadget (nothing); only
-    /// 0x85 (keypad 1: the next member) and 0x87 (keypad 7: the previous) reach the pick <c>h0:237a2</c> (not in
-    /// Appraise, whose loop has no pick), every other flagged code does nothing (no head, unlike the helper's
-    /// <see cref="CotabAmigaMemberAnswer"/>), and backtick, which the routine turns into 0 as Escape, leaves where the
-    /// loop takes 0 (<see cref="ChoiceRequest.ZeroLeaves"/>), and E in WHO's pick answers Select
-    /// (<see cref="ChoiceRequest.EndsOnE"/>). Keys with a Client meaning keep it (the s50 rule).
-    /// Null for a key that is not one of these (it then does what a plain key does).
-    /// </summary>
-    private static int? CotabAmigaVenueAnswer(ChoiceRequest c, ActionInput input)
-    {
-        if (input.NewInput is not (InputDevice.Keyboard, var name))
-            return null;
-        int? answer = name switch
-        {
-            "NumPad7" when c.PartySelect => ChoiceRequest.PreviousMember,
-            "NumPad1" when c.PartySelect => ChoiceRequest.NextMember,
-            "OemTilde" when c.ZeroLeaves => c.CancelIndex,
-            _ => null,
-        };
-        // WHO's pick h0:1be70 with b = 0: E ends with the member kept (s165). A letter in a menu is its key there, so
-        // E's Client binding (Encamp) does not stop it.
-        if (name == "E" && c.EndsOnE)
-            return 0;
-        if (answer is null)
-            return null;
-        foreach (var a in ClientMeaning)
-            if (input.Pressed(a))
-                return null;
-        return answer;
-    }
-
-    /// <summary>
-    /// The Amiga SotSB pick's keys (s162, docs/re/sotsb-g9-gate.md "Result" 1): the key reader <c>h0:42992</c> gives the
-    /// cursor keys CSI A / B (Shift: CSI T / S) the codes 0x108 / 0x104, and the keypad, whose keys the program's keymap
-    /// sets to 0xB0–0xB9 (<c>h0:42bde</c>, raw 0x0F 0x1D 0x1E 0x1F 0x2D 0x2E 0x2F 0x3D 0x3E 0x3F), the eight directions
-    /// 0x101–0x108 (8 → 0x108, 7 → 0x107, 2 → 0x104, 1 → 0x105); the menu routine <c>h0:29e38</c> hands them on as
-    /// 0x80 + the low bits with the flag, and the pick <c>h0:24b6a</c> takes 0x87 / 0x88 as the previous member and
-    /// 0x84 / 0x85 as the next. Up / Down are the menu's <see cref="ChoiceRequest.UpAnswer"/> / <see cref="ChoiceRequest.DownAnswer"/>;
-    /// here the keypad's 7 / 8 and 1 / 2. Null for any other key (the digits' row answers the menu, as the program's).
-    /// </summary>
-    private static int? AmigaSotsbMemberAnswer(ActionInput input) => input.NewInput switch
-    {
-        (InputDevice.Keyboard, "NumPad7" or "NumPad8") => ChoiceRequest.PreviousMember,
-        (InputDevice.Keyboard, "NumPad1" or "NumPad2") => ChoiceRequest.NextMember,
-        _ => null,
-    };
-
-    /// <summary>
-    /// The Amiga SotSB command line's member keys (h0:2ea50, s163): keypad 7 (0x107 → 0x87, the previous member) and
-    /// keypad 1 (0x105 → 0x85, the next). Up / Down and keypad 8 / 2 (0x88 / 0x84) step and turn there, so unlike the
-    /// menus (<see cref="AmigaSotsbMemberAnswer"/>) they pick nothing. Null for any other key.
-    /// </summary>
-    private static byte? AmigaSotsbCommandPick(ActionInput input) => input.NewInput switch
-    {
-        (InputDevice.Keyboard, "NumPad7") => GoldBox.Core.Game.PartySelection.AmigaPrevKeypad,
-        (InputDevice.Keyboard, "NumPad1") => GoldBox.Core.Game.PartySelection.AmigaNextKeypad,
-        _ => null,
-    };
-
-    /// <summary>Ctrl with a letter alone (the Amiga keymap's control codes 1–0x1A).</summary>
-    internal static bool CtrlLetter(string name) =>
-        name.Length == 6 && name.StartsWith("Ctrl+", StringComparison.Ordinal) && name[5] is >= 'A' and <= 'Z';
-
-    /// <summary>
-    /// Curse's Amiga 3D command line (h0:2bcc4, read s164, docs/re/cotab-amiga-art.md section 7.2): the menu routine h0:291fe
-    /// registers the key filter h0:2819c (0x101–0x108, Escape, backtick, 1–0x1A) and flags them; the switch h0:2bf4e
-    /// turns 0x82 / 0x84 / 0x86 / 0x88 (keypad 6 / 2 / 4 / 8, the arrows) and steps, and every other flagged code goes to
-    /// the pick h0:237a2 (h0:2bf30; DOS's shape: 0x87 the previous, 0x85 the next, any other the head). So keypad 7 /
-    /// 1 previous / next, keypad 3 / 9, Tab, Backspace and backtick the head; keypad 5 / 0 and the digits' row nothing.
-    /// Keypad 8 / 2 / 4 / 6 never pick here, even rebound. Keys with a Client meaning keep it (the s50 rule: Escape,
-    /// Return, the bound keys); Ctrl with a letter (codes 1–0x1A) the head too (s173). Null for any other key.
-    /// </summary>
-    private static byte? CotabAmigaCommandPick(ActionInput input)
-    {
-        if (input.NewInput is not (InputDevice.Keyboard, var name))
-            return null;
-        byte? code = name switch
-        {
-            "NumPad7" => GoldBox.Core.Game.PartySelection.Home,
-            "NumPad1" => GoldBox.Core.Game.PartySelection.End,
-            "NumPad3" or "NumPad9" or "Tab" or "Back" or "OemTilde" => 0,
-            _ when CtrlLetter(name) => 0,
-            _ => null,
-        };
-        if (code is null)
-            return null;
-        foreach (var a in ClientMeaning)
-            if (input.Pressed(a))
-                return null;
-        return code;
-    }
-
-    /// <summary>
-    /// Curse's Amiga Order in Place mode (<see cref="ChoiceRequest.CotabAmigaPlaceKeys"/>, h0:10b0): keypad 7 (0x87,
-    /// h0:f2e) moves the member up, keypad 1 (0x85, h0:fb2) down; no other key moves it. Null otherwise.
-    /// </summary>
-    private static int? CotabAmigaPlaceAnswer(ActionInput input) => input.NewInput switch
-    {
-        (InputDevice.Keyboard, "NumPad7") => ChoiceRequest.PreviousMember,
-        (InputDevice.Keyboard, "NumPad1") => ChoiceRequest.NextMember,
-        _ => null,
-    };
 
     /// <summary>
     /// The menu's own answer for this frame's extended key (<see cref="ChoiceRequest.ExtendedKeys"/>: the loot menu's
@@ -1334,7 +1122,7 @@ public sealed class ExploreScreen : IScreen
         _money = null;
         _hasClickAnswer = false;
         if (request is ChoiceRequest { Animates: true })
-            _anim.MenuOpened(_clock.Elapsed);
+            _window.MenuOpened();
         switch (request)
         {
             case ChoiceRequest { Vertical: false } h:
@@ -1364,7 +1152,7 @@ public sealed class ExploreScreen : IScreen
         if (request is DelayRequest d)
         {
             // A chained pause starts where the last one ended, unless that was longer ago than the pause itself.
-            var start = _clock.Elapsed;
+            var start = _runner.Clock.Elapsed;
             if (d.Chained && _delayEnd <= start && start - _delayEnd < d.Duration)
                 start = _delayEnd;
             _delayEnd = start + d.Duration;
@@ -1428,7 +1216,7 @@ public sealed class ExploreScreen : IScreen
             case DelayRequest { ReportInput: true }:
                 if (input.NewInput is not null || input.Clicks.Count > 0 || input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.Cancel))
                     return new Reply(true);
-                return _clock.Elapsed >= _delayEnd ? new Reply(false) : null;
+                return _runner.Clock.Elapsed >= _delayEnd ? new Reply(false) : null;
 
             case DelayRequest { BottomLine: not null } d when d.Duration == TimeSpan.Zero
                 && (_player.Hall is null || _player.PageUnder is not null) && !ReferenceEquals(d, _bottomLineDrawn):
@@ -1436,7 +1224,7 @@ public sealed class ExploreScreen : IScreen
                 return null;
 
             case DelayRequest:
-                return _clock.Elapsed >= _delayEnd || input.SkipsPause ? new Reply(null) : null;
+                return _runner.Clock.Elapsed >= _delayEnd || input.SkipsPause ? new Reply(null) : null;
 
             case ChoiceRequest { ListRow: not null } list:
                 return ListAnswer(list, input);
@@ -1454,41 +1242,20 @@ public sealed class ExploreScreen : IScreen
                 if (fwd) _selected = (_selected + 1) % n;
                 if (input.Pressed(GameAction.Confirm))
                     return new Reply(c.ConfirmAnswer ?? _selected);
-                // The Amiga's menu routine (hunk 19 +0x4DD6, read s131; FS-UAE s131 on a three-word HMENU): space (0x20
-                // in its table) answers the lit word; right Alt / right Amiga move it (ActionInput.AmigaMenuKeys). The
-                // Amiga shows no lit word (the gadgets' flags stay 0); the Client keeps its own.
-                if (!c.Vertical && input.UsesAmigaKeys && input.NewInput is (InputDevice.Keyboard, "Space"))
-                    return new Reply(c.ConfirmAnswer ?? _selected);
                 if (input.Pressed(GameAction.Cancel) && c.CancelIndex is { } ci)
                     return new Reply(ci);
                 if (!c.Vertical && c.UpAnswer is { } up && input.Pressed(GameAction.MenuUp))
                     return new Reply(up);
                 if (!c.Vertical && c.DownAnswer is { } down && input.Pressed(GameAction.MenuDown))
                     return new Reply(down);
-                // The menus that answer the arrows (Speed 0x193BD, the rest time 0x24535) run with the keypad flag: the
-                // digits 8 / 2 / 4 / 6 of either row are Up / Down / Left / Right there (DS:288C; s60).
-                // The Amiga SotSB pick takes the keypad's own codes (AmigaSotsbMemberAnswer), not the digits' row, and makes
-                // no key the head (h0:24b6a, s162).
-                bool amigaSotsbPick = c.SotsbMemberKeys && input.UsesAmigaKeys;
-                if (!c.Vertical && amigaSotsbPick && AmigaSotsbMemberAnswer(input) is { } amigaPick)
-                    return new Reply(amigaPick);
-                if (!c.Vertical && !amigaSotsbPick && DosKeys.KeypadFlagCode(input) is { } pad
+                if (!c.Vertical && DosKeys.KeypadFlagCode(input) is { } pad
                     && (pad switch { 0x48 => c.UpAnswer, 0x50 => c.DownAnswer, 0x4B => c.LeftAnswer, 0x4D => c.RightAnswer, _ => null }) is { } padAnswer)
                     return new Reply(padAnswer);
-                if (c.CotabAmigaPlaceKeys && input.UsesAmigaKeys && CotabAmigaPlaceAnswer(input) is { } place)
-                    return new Reply(place);
                 if (c.PartySelect && input.Pressed(GameAction.PreviousMember))
                     return new Reply(ChoiceRequest.PreviousMember);
                 if (c.PartySelect && input.Pressed(GameAction.NextMember))
                     return new Reply(ChoiceRequest.NextMember);
-                // Curse's Amiga venue menus (s164, CotabAmigaVenueAnswer): keypad 7 / 1 only, no G / O, no extended letters.
-                // They are the menus that pick (shop, temple, loot, "Take:", the Select / Exit pick MemberPick) or have a
-                // leaving 0 (Appraise).
-                bool cotabAmigaVenue = input.UsesAmigaKeys && c.ExtendedKeys is not null && (c.PartySelect || c.ZeroLeaves)
-                    && CotabPictures.Applies(_game.Memory);
-                if (!c.Vertical && cotabAmigaVenue && CotabAmigaVenueAnswer(c, input) is { } venueAnswer)
-                    return new Reply(venueAnswer);
-                if (!cotabAmigaVenue && c.MemberLetters is { Length: 2 } ml && input.NewInput is (InputDevice.Keyboard, { Length: 1 } mk))
+                if (c.MemberLetters is { Length: 2 } ml && input.NewInput is (InputDevice.Keyboard, { Length: 1 } mk))
                 {
                     if (mk[0] == ml[0])
                         return new Reply(ChoiceRequest.PreviousMember);
@@ -1504,19 +1271,31 @@ public sealed class ExploreScreen : IScreen
                                 _keptSelected = i; // the hotkey lights its entry (0x2CF48) and the row stays so
                             return new Reply(i);
                         }
-                // The Amiga SotSB menus (s163: the temple h0:3ac58, shop h0:317b8, loot h0:306f0, its Take: h0:3059e,
-                // the vault h0:3d8aa) switch on the menu routine's key byte, and a flagged key's byte is 0x80 + its low
-                // bits (h0:29e38), never a letter: no extended key answers as its letter there (their flagged-H / P
-                // branches h0:3ad06 / 3ad38 / 318bc cannot be reached). A member answer stays: their flagged keys go to
-                // the pick h0:24b6a.
-                bool amigaSotsbMenu = input.UsesAmigaKeys && SotsbPictures.Applies(_game.Memory);
-                if (!cotabAmigaVenue && MenuExtendedAnswer(c, input) is { } ea
-                    && (!amigaSotsbMenu || ea is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember))
+                if (MenuExtendedAnswer(c, input) is { } ea)
                     return new Reply(ea, KeepsCell: c.SotsbMemberKeys);
-                if (c.ExtendedKeysPickFirst && !amigaSotsbPick && ExtendedMemberAnswer(input, c.SotsbMemberKeys, CotabPictures.Applies(_game.Memory), c.CotabOverlandHelper) is { } em)
+                if (c.ExtendedKeysPickFirst && ExtendedMemberAnswer(input, c.SotsbMemberKeys, CotabPictures.Applies(_game.Memory), c.CotabOverlandHelper) is { } em)
                     return new Reply(em);
                 return null;
             }
+
+            case RawKeyRequest:
+                return input switch
+                {
+                    _ when input.Pressed(GameAction.MenuUp) => new Reply(((byte)0, (byte)0x48)),
+                    _ when input.Pressed(GameAction.MenuDown) => new Reply(((byte)0, (byte)0x50)),
+                    _ when input.Pressed(GameAction.Confirm) => new Reply(((byte)0x0D, (byte)0)),
+                    _ when input.Pressed(GameAction.Cancel) => new Reply(((byte)0x1B, (byte)0)),
+                    { NewInput: (InputDevice.Keyboard, var pressed) } => pressed switch
+                    {
+                        "Back" => new Reply(((byte)0x08, (byte)0)),
+                        "Delete" => new Reply(((byte)0, (byte)0x53)),
+                        "Home" => new Reply(((byte)0, (byte)0x47)),
+                        "Left" => new Reply(((byte)0, (byte)0x4B)),
+                        "Right" => new Reply(((byte)0, (byte)0x4D)),
+                        _ => DosKeys.Printable(pressed, input.NewShifted) is { } ch && ch < 0x80 ? new Reply(((byte)ch, (byte)0)) : null,
+                    },
+                    _ => null,
+                };
 
             case TextRequest t:
             {
@@ -1527,7 +1306,7 @@ public sealed class ExploreScreen : IScreen
                         return new Reply(_typed);
                     if (name == "Escape" && t.Maximum is not null)
                         return new Reply(""); // 0x24F1D answers 0 to Escape
-                    if (name == "Escape" && !AmigaView.On)
+                    if (name == "Escape")
                         return new Reply(_typed); // START 0x7A73: Escape ends the line as Return does (0x7B83, s52)
                     if (name == "Back")
                     {
@@ -1570,6 +1349,75 @@ public sealed class ExploreScreen : IScreen
         }
     }
 
+    // ---- Films (MovieRequest) -------------------------------------------------------------------------------------
+
+    private MovieRequest? _filmShown;
+    private IMovie? _movie;
+    private TimeSpan _filmClock;
+
+    private void UpdateMovie(MovieRequest film, ActionInput input)
+    {
+        var now = _runner.Clock.Elapsed;
+        if (!ReferenceEquals(film, _filmShown))
+            (_filmShown, _movie, _filmClock) = (film, film.Open(), now);
+        if (_movie is { } movie)
+        {
+            movie.Advance(now - _filmClock);
+            _filmClock = now;
+            if (input.NewInput is not null || input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.Cancel))
+                movie.Key();
+            if (!movie.Done)
+                return;
+            movie.Closed();
+        }
+        _movie = null;
+        _runner.Answer(null);
+    }
+
+    /// <summary>A full-screen page (<see cref="ClientPlayer.PageDraws"/>): its frame, cleared boxes and texts in order.</summary>
+    private static void DrawPage(IndexedFrame f, TextFont font, IReadOnlyList<GoldBox.Core.Game.PodPageDraw> page)
+    {
+        foreach (var d in page)
+        {
+            if (d.Clear)
+                f.Clear(0);
+            else if (d.Frame)
+                Chrome.Box(f, 0, 0, 39, 23);
+            else if (d.Text is null)
+                f.FillRect(d.Col * 8, d.Row * 8, (d.Col2 - d.Col + 1) * 8, (d.Row2 - d.Row + 1) * 8, 0);
+            else
+            {
+                Chrome.Clear(f, d.Col, d.Row, Math.Clamp(40 - d.Col, 0, d.Text.Length));
+                Chrome.Text(f, font, d.Col, d.Row, Fit(d.Text, Math.Max(0, 40 - d.Col)), (byte)d.Colour);
+            }
+        }
+    }
+
+    /// <summary>Row 24 for what the logic waits for, over a page or the hall.</summary>
+    private void DrawBottomRow(IndexedFrame f, TextFont font, PlayerRequest? pending, ActionInput input)
+    {
+        switch (pending)
+        {
+            case ChoiceRequest { Vertical: false } h:
+                if (h.MenuPrompt is { Length: > 0 } mp)
+                    Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
+                DrawLine(f, font, h.Items, _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.MenuColours);
+                break;
+            case KeyRequest k:
+                DrawKeyLine(f, font, k, input);
+                break;
+            case DelayRequest { BottomLine: not null } d:
+                DrawBottomLine(f, font, d);
+                break;
+            case TextRequest t:
+                DrawTypedLine(f, font, t);
+                break;
+        }
+    }
+
+    /// <summary>The hall of a module with no adventure running (<see cref="ViewWindow.NoAdventure"/>).</summary>
+    private readonly HallState _startHall = new();
+
     // ---------------------------------------------------------------------------------------------------------------
     // Draw
     // ---------------------------------------------------------------------------------------------------------------
@@ -1604,9 +1452,8 @@ public sealed class ExploreScreen : IScreen
             _bottomRowClearsSeen = clears;
             commandLineWasDrawn = keptMenuWasDrawn = false;
         }
-        if (_combat.Active)
+        if (FightShown)
         {
-            _player.ViewBoxBlank = false; // COMBAT's end draws the layout again (0x2635 → START 0x3379)
             _player.ReleaseRosterNames();
             _combat.Draw(f, input);
             // Row 24 as the fight left it: nothing writes the row between the fight's end and the party-destroyed
@@ -1622,8 +1469,14 @@ public sealed class ExploreScreen : IScreen
         // A request the logic thread posted after this frame's Update: take its opening highlight before drawing it (D s39:
         // Drop's yes/no drew one frame with the previous menu's Yes lit before the yes/no routine's No, 0x2D9B9).
         Sync();
-        var font = _game.Art.Font;
+        var font = _window.Font;
         var pending = _runner.Pending;
+        if (pending is MovieRequest)
+        {
+            f.Clear(0);
+            _movie?.Draw(f);
+            return;
+        }
         // A full-screen page (a list, View, the hall, a window) covers the party list; the screen drawn after it draws
         // the list again (START 0x1307; D s38: the camp's View shows the revived name's colour again).
         if (pending is ListRequest page)
@@ -1638,14 +1491,39 @@ public sealed class ExploreScreen : IScreen
             DrawOverPage(f, font, under, pending, input, keptMenuWasDrawn);
             return;
         }
+        if (_player.PageDraws is { Count: > 0 } sheet)
+        {
+            _player.ReleaseRosterNames();
+            f.Clear(0);
+            DrawPage(f, font, sheet);
+            DrawBottomRow(f, font, pending, input);
+            return;
+        }
+        if (_player.Hall is null && _window.NoAdventure)
+        {
+            _hall.Draw(f, font, _startHall, _game.Memory.Party, pending as HallMenuRequest, _selected, input);
+            if (!_player.Text.IsEmpty || pending is ChoiceRequest { Vertical: true } or TextRequest)
+            {
+                for (int r = TextWindow.Top; r <= TextWindow.Bottom; r++)
+                    Chrome.Clear(f, TextWindow.Left, r, TextWindow.Right - TextWindow.Left + 1);
+                if (pending is ChoiceRequest { Vertical: true } list)
+                    DrawVertical(f, font, list);
+                else if (pending is TextRequest typed)
+                    DrawTextEntry(f, font, typed);
+                else
+                    DrawTextWindow(f, font);
+            }
+            if (pending is not HallMenuRequest)
+                DrawBottomRow(f, font, pending, input);
+            return;
+        }
         if (_player.Hall is { } hall)
         {
             _player.ReleaseRosterNames();
             _hall.Draw(f, font, hall, _game.Memory.Party, pending, _selected, input);
             // The frames a hall menu drew over the page while $4AFF was set, left until the loop draws the page again
             // (HallState.PictureOver; DOSBox-X s43).
-            if (hall.PictureOver != HallPicture.None && hall.Page is null && ShownPicture is { } picture
-                && _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour) && hall.PictureOver == HallPicture.UnderList)
+            if (hall.PictureOver != HallPicture.None && hall.Page is null && _window.DrawPicture(f) && hall.PictureOver == HallPicture.UnderList)
                 HallView.DrawListOver(f, font, _game.Memory.Party);
             return;
         }
@@ -1662,12 +1540,12 @@ public sealed class ExploreScreen : IScreen
             Chrome.Box(f, 0, 0, 39, 23);
             foreach (var line in window)
                 if (line.Glyphs)
-                    Chrome.Glyphs(f, font, line.Column, line.Row, Fit(line.Text, 39 - line.Column), line.Colour);
+                    Chrome.Text(f, font, line.Column, line.Row, Fit(line.Text, 39 - line.Column), line.Colour);
                 else
                     Chrome.Text(f, font, line.Column, line.Row, Fit(line.Text, 39 - line.Column), line.Colour);
             // The press-enter menu with $4AFF set draws the loaded frames at cell (3, 3) over the window (KeyRequest.EveryPass).
-            if (pending is KeyRequest { EveryPass: true } && ShownPicture is { } overWindow)
-                _art.Pictures.Draw(f, ViewX, ViewY, overWindow, _anim.Frame);
+            if (pending is KeyRequest { EveryPass: true })
+                _window.DrawPicture(f);
             if (pending is KeyRequest wk)
                 DrawKeyLine(f, font, wk, input);
             else if (pending is DelayRequest { BottomLine: not null } windowDelay)
@@ -1688,8 +1566,11 @@ public sealed class ExploreScreen : IScreen
                 DrawLine(f, font, Commands, _highlight.Start(Commands.Length), 0); // the DAMAGE wipe's pause: row 24 kept (DOSBox-X s22)
             return;
         }
-        if (CotabBigPicture() is { } big)
-            DrawBigPictureLayout(f, font, big, pending);
+        if (_window.Wide)
+        {
+            ShellFrame.WideScreen(f);
+            _window.Draw(f, pending);
+        }
         else
             DrawAreaLayout(f, font, pending, input);
 
@@ -1699,8 +1580,8 @@ public sealed class ExploreScreen : IScreen
                 DrawVertical(f, font, v);
                 break;
             case TextRequest t:
-                if (GridOffText(t))
-                    DrawTextWindow(f, font); // the QoL option: the script's text stays, the grid goes above it
+                if (t.ScriptInput)
+                    DrawTextWindow(f, font); // the question stays, the grid goes above it
                 DrawTextEntry(f, font, t);
                 break;
             default:
@@ -1708,7 +1589,7 @@ public sealed class ExploreScreen : IScreen
                 if (pending is ChoiceRequest { Prompt: { } prompt })
                     Chrome.Text(f, font, 1, TextRow + TextRows - 1, Fit(prompt, 38), Chrome.White);
                 if (pending is null && _player.Text.IsEmpty && _player.Notice is null && !PassDue && KeyHints.Shown(input))
-                    DrawHelp(f, font, input, OverlandUi.Commands(_game));
+                    DrawHelp(f, font, input, _game.OnOverland);
                 break;
         }
         if (_player.Notice is { } notice)
@@ -1722,7 +1603,7 @@ public sealed class ExploreScreen : IScreen
             int start = MenuStart(h);
             if (h.MenuPrompt is { Length: > 0 } mp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.ScriptText, Pens(h), h.MenuColours);
+            DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.MenuColours);
             (_keptMenu, _keptSelected, _keptMenuDrawn) = (h, _selected, true);
         }
         else if (pending is DelayRequest { BottomLine: null } or null && _runner.Busy && _player.PagePromptStands)
@@ -1730,7 +1611,7 @@ public sealed class ExploreScreen : IScreen
             DrawKeyLine(f, font, StalePagePrompt, input);
         else if (pending is DelayRequest { BottomLine: null } keptDelay
             && (keptDelay.KeepCommandLine || _player.Camping || _player.Interface == Venue.Loot)
-            && keptMenuWasDrawn && _keptMenu is { } kept && !AmigaView.On)
+            && keptMenuWasDrawn && _keptMenu is { } kept)
             // typing keeps the row; in the camp a message's pause does too (D s33: the rest-time menu under the revive text),
             // and in the loot menu (D s51: the loot line with Detect lit under the Detect Magic cast's message).
             // The Amiga's menu routine blanks row 24 on every way out (hunk 19 +0x5372, +0x5560, +0x55DE, +0x564A, +0x56A6:
@@ -1738,7 +1619,7 @@ public sealed class ExploreScreen : IScreen
         {
             if (kept.MenuPrompt is { Length: > 0 } kp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, kp, kept.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.ScriptText, Pens(kept), kept.MenuColours);
+            DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.MenuColours);
             _keptMenuDrawn = true;
         }
         else if (pending is null && PassDue)
@@ -1756,10 +1637,7 @@ public sealed class ExploreScreen : IScreen
         {
             // Under the Amiga every line input is its input requester (hunk 25 +0xEC6: the area script's INPUTSTR at
             // hunk 16 +0x2486 and INPUTNUM through +0x1092 with an empty prompt, the amounts with theirs; s43).
-            if (AmigaView.On && Chrome.AmigaGadget is { } gadget)
-                gadget.Requester(f, font, AmigaView.Case(tr.Prompt), _typed, tr.MaxLength + 1);
-            else
-                DrawTypedLine(f, font, tr);
+            DrawTypedLine(f, font, tr);
         }
         else if (pending is KeyRequest k)
             DrawKeyLine(f, font, k, input);
@@ -1773,7 +1651,7 @@ public sealed class ExploreScreen : IScreen
         // font (Best / Amiga) draws its set bits only (JAM1, hunk 25 +0xBFC).
         foreach (var (c, r, g) in _player.ScreenGlyphs)
         {
-            if (_art.Runes?.Draw(f, c, r, g) == true)
+            if (_window.DrawGlyph(f, c, r, g))
                 continue;
             Chrome.Clear(f, c, r, 1);
             Chrome.Text(f, font, c, r, g.ToString(), Chrome.White);
@@ -1782,143 +1660,22 @@ public sealed class ExploreScreen : IScreen
         // the Amiga's menu routine blanks row 24 on its ways out (see the kept-menu case above), and its share window
         // after a COMBAT with no monsters was not seen in FS-UAE, so the Amiga keeps the blank row as before.
         _combatRow24Seen = null;
-        if (AmigaView.On)
-            _combatRow24 = null;
-        else
-        {
-            _combatRow24 ??= new byte[f.Width * 8];
-            Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
-        }
-    }
-
-    /// <summary>
-    /// Curse's big picture on the screen (<see cref="EclMemory.BigPictureShown"/>, cotab-ecl.md section 5b), or null: the
-    /// camp and the venues draw their own layouts over it (Curse's redraw <c>tpov_00ed:2a29</c> modes 2 and 6).
-    /// </summary>
-    private BigPictureDraw? CotabBigPicture() =>
-        (CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)) && _player.Interface is null && !_player.Camping && _player.Scene is null
-            ? _game.Memory.BigPictureShown : null;
-
-    /// <summary>When the horizontal menu the overland marker blinks in came up (<c>tpov_0104:03d8</c>'s start time).</summary>
-    private readonly System.Diagnostics.Stopwatch _markerClock = new();
-    private PlayerRequest? _markerMenu;
-
-    /// <summary>
-    /// Curse's big-picture screen (<c>tpov_0110:087a</c>): the full window with the divider at row 16 (<c>root:1582</c>),
-    /// BIGPIC <see cref="BigPictureDraw.Id"/> at pixel (8, 8) (an empty store or a missing block: the frame alone), a PIC
-    /// drawn since at cell (3, 3) over it (PICTURE below 0x78), and in the overland's horizontal menus the marker
-    /// blinking (<see cref="CotabPictures.MarkerBlinks"/>). No view box or position line, and no party list until
-    /// a script switch ends in another mode than 3 (<see cref="BigPictureDraw.PartyListOver"/>).
-    /// </summary>
-    private void DrawBigPictureLayout(IndexedFrame f, TextFont font, BigPictureDraw big, PlayerRequest? pending)
-    {
-        Chrome.Box(f, 0, 0, 39, 23);
-        Chrome.HLine(f, 16, 1, 38);
-        Chrome.BraidCell(f, 0, 16, true);
-        Chrome.BraidCell(f, 39, 16, true);
-        if (big.Id != 0xFF)
-            _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
-        if (big.PartyListOver)
-        {
-            // The switch's end drew the list over the picture (tpov_00ed:0798; DOSBox-X s127): cells 17–38 of each
-            // member's row cleared first (root:17fd), and of the row after the last.
-            int members = _game.Memory.Party?.Members.Count ?? 0;
-            for (int row = 4; row <= 4 + members; row++)
-                Chrome.Clear(f, 17, row, 22);
-            DrawRoster(f, font);
-        }
-        if (big.ViewOver && _game.Loop.InView3D)
-        {
-            // A 3D view redraw since (tpov_0116:0820): the view alone over the picture, no box; then the position line.
-            _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
-            f.FillRect(17 * 8, StatusRow * 8, 22 * 8, 8, 0); // the line's cells 17–38 cleared over the picture (DOSBox-X s117)
-            Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
-        }
-        if (ShownPicture is { } picture)
-            _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour);
-        if (pending is ChoiceRequest { Vertical: false } menu && CotabPictures.MarkerBlinks(_game.Memory)
-            && _game.Content.OverlandPicture() is { } places && big.Id == places.Picture)
-        {
-            if (!ReferenceEquals(menu, _markerMenu))
-            {
-                _markerMenu = menu;
-                _markerClock.Restart();
-            }
-            if (CotabPictures.MarkerOn(_markerClock.ElapsedMilliseconds / 10)
-                && CotabPictures.MarkerCell(_game.Memory, places.Columns, places.Rows) is var (col, row))
-                f.FillRect(col * 8, row * 8, 8, 8, 15);
-        }
-        else
-            _markerMenu = null;
-        if (_player.Fireworks is { } fireworks)
-        {
-            fireworks.Capture(f); // once: the screen under the bursts (the program reads it back pixel by pixel)
-            fireworks.Overlay(f);
-        }
+        _combatRow24 ??= new byte[f.Width * 8];
+        Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
     }
 
     /// <summary>The area screen's windows, view, party list and position line (START 0x3379's layouts; Curse's outdoor
     /// screen is <see cref="DrawBigPictureLayout"/>).</summary>
     private void DrawAreaLayout(IndexedFrame f, TextFont font, PlayerRequest? pending, ActionInput input)
     {
-        // The area screen is up: a later window with no fight before it (a COMBAT with no monsters straight to the NPC
-        // share, 0x6866 → 0x695E) keeps the area's row 24 instead, taken at the end of this draw (DOSBox-X s66, save E:
-        // the command line under the typed share text until the key line).
-        // Frame cells as on the original screen: outer box, the divider under the view and party list, the divider
-        // between view and party list, the view's own box, the box over the command line.
-        bool overlandBoxed = OverlandUi.Shown(_game) && OverlandBoxed;
-        // The overland's layouts have no inner box (0x2E03F; START 0x3379 case 3), also when the redraw draws the 3D
-        // view there ($49E6 != 0; PICTURE then draws no box either, 0x15B5).
-        bool viewBox = !OverlandUi.Commands(_game) || overlandBoxed;
-        bool overlandLayout = OverlandUi.Commands(_game) && (_game.Loop.OverlandInterfacePending || _game.Loop.OverlandLayout);
-        if (Chrome.AmigaFrame is not null)
-        {
-            // The Amiga frames the screen as whole windows, later ones over earlier ones' shared cells. Seen in FS-UAE
-            // (s39, the explore and camp screens after a load): the full window (1, 1)–(38, 22), the text box's
-            // (1, 17)–(38, 22), the view's (1, 1)–(15, 15) and its box (3, 3)–(13, 13): rows 0, 16 and 23 are strips from
-            // column 1, column 16 the view window's right side, the corners at (16, 0) and (16, 16) the view window's
-            // (por-art-formats.md section 4 "Window frame"). That is the 3D layout (hunk 13 +0x5A82, the copy of START 0x32CA,
-            // also under the overland's venues). The overland interface (hunk 13 +0x5E80 → hunk 25 +0x1D4E, the copy of
-            // 0x2E03F) draws three windows instead: the view's (1, 1)–(15, 15), the party list's (17, 1)–(38, 15) and the
-            // text box's (1, 17)–(38, 22), so column 16 is the party window's left side, row 0 over it that window's top
-            // and (16, 16) the text box's top edge (FS-UAE s45, block 26's overland after a Load).
-            if (overlandLayout)
-            {
-                Chrome.Box(f, 0, 0, 16, 16);
-                Chrome.Box(f, 16, 0, 39, 16);
-                Chrome.Box(f, 0, 16, 39, 23);
-            }
-            else
-            {
-                Chrome.Box(f, 0, 0, 39, 23);
-                Chrome.Box(f, 0, 16, 39, 23);
-                Chrome.Box(f, 0, 0, 16, 16);
-            }
-            if (viewBox)
-                Chrome.Box(f, 2, 2, 14, 14);
-        }
-        else
-        {
-            Chrome.Box(f, 0, 0, 39, 23);
-            Chrome.HLine(f, 16, 1, 38);
-            Chrome.VLine(f, 16, 1, 15);
-            if (viewBox)
-                Chrome.Box(f, 2, 2, 14, 14); // the 3D view's own box; the overland view fills cells 1–15
-            foreach (var (c, r) in new[] { (16, 0), (0, 16), (16, 16), (39, 16) })
-                if (!(overlandLayout && (c, r) == (16, 16))) // the overland interface's text box frame runs through it (AreaLoop.OverlandLayout)
-                    Chrome.BraidCell(f, c, r, true);
-        }
-        if (_player.TextBoxFramed && Chrome.AmigaFrame is null) // the Amiga camp keeps the view window's (16, 16) corner (seen in FS-UAE s39, por-art-formats.md section 4)
-            Chrome.Box(f, 0, 16, 39, 23); // START 0x16EC's camp branch drew the box's frame again (D s33: the joint goes)
-
-        DrawView(f, font);
+        ShellFrame.MainScreen(f, _window.ViewBox);
+        _window.Draw(f, pending);
         DrawRoster(f, font);
 
-        if (PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory))
-            && !_player.PositionLineErased)
+        if (_window.StatusShown)
         {
             Chrome.Text(f, font, 17, StatusRow, ShownStatusLine(), Chrome.Green);
-            if (ShellStatus.Place(PlaceName(_game)) is { } place) // the status panel's place line (merge step 12)
+            if (ShellStatus.Place(_game.PlaceName) is { } place) // the status panel's place line (merge step 12)
                 Chrome.Text(f, font, 17, PlaceRow, place, Chrome.Green);
         }
         if (pending is ChoiceRequest choice && KeyHints.Shown(input)) // the Client's lines (option KEY HINTS, s135)
@@ -1930,20 +1687,6 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>
-    /// Whether the interface's redraw draws the position line. PoR (START 0x3379): cases 1 (shop, temple) and 6 (loot)
-    /// draw none. Curse (<c>tpov_00ed:2a29</c>): mode 1 ends in the party list and the position line <c>:2b66</c>, so
-    /// the shop's and the temple's menu keep the line on row 15, on entry and after Buy / Heal and View (DOSBox-X s127:
-    /// "5,2 N 00:01" under the party list); mode 6 (loot) draws the list only. SotSB's <c>tpov_0151:3031</c> mode 1 the
-    /// same (DOSBox-X s156: "14,6 S 00:01" under the shop's menu).
-    /// </summary>
-    public static bool PositionLineShown(Venue? venue, bool cotab) => venue switch
-    {
-        Venue.Loot => false,
-        Venue.Shop => cotab,
-        _ => true,
-    };
-
-    /// <summary>
     /// A party menu Load's vector 4 before START 0x3379 (<see cref="ClientPlayer.PartyMenuUnder"/>, DOSBox-X s42): the
     /// party menu's page stays, the picture goes at cell (3, 3) with no view box, the text box's text over the page, and
     /// row 24 holds the menu or key prompt asked (blank otherwise).
@@ -1952,15 +1695,15 @@ public sealed class ExploreScreen : IScreen
     {
         f.Clear(0);
         Array.Copy(page, f.Pixels, page.Length);
-        if (ShownPicture is { } picture && !_player.PictureUndrawn)
-            _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour);
+        if (!_player.PictureUndrawn)
+            _window.DrawPicture(f);
         DrawTextWindow(f, font);
         switch (pending)
         {
             case ChoiceRequest { Vertical: false } h:
                 if (h.MenuPrompt is { Length: > 0 } mp)
                     Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-                DrawLine(f, font, h.Items, _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.ScriptText, Pens(h), h.MenuColours);
+                DrawLine(f, font, h.Items, _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.MenuColours);
                 break;
             case KeyRequest k:
                 DrawKeyLine(f, font, k, input);
@@ -1973,10 +1716,7 @@ public sealed class ExploreScreen : IScreen
                 break;
             case TextRequest t:
                 DrawTextEntry(f, font, t);
-                if (AmigaView.On && Chrome.AmigaGadget is { } gadget)
-                    gadget.Requester(f, font, AmigaView.Case(t.Prompt), _typed, t.MaxLength + 1);
-                else
-                    DrawTypedLine(f, font, t);
+                DrawTypedLine(f, font, t);
                 break;
         }
     }
@@ -2016,20 +1756,12 @@ public sealed class ExploreScreen : IScreen
             int start = MenuStart(h);
             if (h.MenuPrompt is { Length: > 0 } mp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.ScriptText, Pens(h), h.MenuColours);
+            DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.MenuColours);
             (_keptMenu, _keptSelected, _keptMenuDrawn) = (h, _selected, true);
-        }
-        else if (pending is DelayRequest { BottomLine: null } && _player.Interface is Venue.Shop or Venue.Camp && keptMenuWasDrawn
-            && AmigaView.On)
-        {
-            // The Amiga menu routine blanks row 24 on its way out (FS-UAE s44): the temple's "is cured." after the pay
-            // question stands over a blank row (FS-UAE s68), not the heal list's line under it.
-            Chrome.Clear(f, 0, MenuRow, 40);
-            _keptMenuDrawn = true;
         }
         else if (pending is DelayRequest { BottomLine: null } && _player.Interface is Venue.Shop or Venue.Camp or null
             && keptMenuWasDrawn
-            && _keptMenu is { } kept && !AmigaView.On)
+            && _keptMenu is { } kept)
         {
             // The temple's entries (D s51): the menu routine leaves row 24 as its question drew it, so the pay question's
             // line (the answer lit) stays under the "is cured" text and the handlers' messages after it. The camp's
@@ -2038,7 +1770,7 @@ public sealed class ExploreScreen : IScreen
             Chrome.Clear(f, 0, MenuRow, 40);
             if (kept.MenuPrompt is { Length: > 0 } kp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, kp, kept.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.ScriptText, Pens(kept), kept.MenuColours);
+            DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.MenuColours);
             _keptMenuDrawn = true;
         }
         else if (pending is KeyRequest k)
@@ -2051,15 +1783,10 @@ public sealed class ExploreScreen : IScreen
             // Take's amount over its coin list (input 0x24F1D, colour 10; DOSBox-X s46): the question in green, a
             // space, the digits typed in white, no cursor; the pick grid for the pad and the mouse below the list.
             Chrome.Clear(f, 0, MenuRow, 40);
-            if (AmigaView.On && Chrome.AmigaGadget is { } gadget)
-                gadget.Requester(f, font, AmigaView.Case(t.Prompt), _typed, t.MaxLength + 1); // the Amiga's input requester (not seen here in FS-UAE)
-            else
-            {
-                string question = Fit(AmigaView.Case(t.Prompt) + " ", 40);
-                Chrome.Text(f, font, 0, MenuRow, question, Chrome.Green);
-                // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
-                Chrome.Text(f, font, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
-            }
+            string question = Fit(t.Prompt.ToUpperInvariant() + " ", 40);
+            Chrome.Text(f, font, 0, MenuRow, question, Chrome.Green);
+            // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
+            Chrome.Text(f, font, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
             if (input.LastDevice != InputDevice.Keyboard)
                 DrawTextEntry(f, font, t);
         }
@@ -2078,37 +1805,23 @@ public sealed class ExploreScreen : IScreen
         if (delay.BottomLine is not { } line)
             return;
         // Under the Amiga pages a timed line's DOS 14 is its caller's pen 24 (hunk 25 +0xE10's callers).
-        if (!(AmigaView.On && AmigaView.TimedPen(line.Colour) is int pen && font.DrawAmiga(f, 0, MenuRow * 8, Fit(line.Text, 40), pen)))
-            Chrome.Text(f, font, 0, MenuRow, Fit(line.Text, 40), line.Colour);
+        Chrome.Text(f, font, 0, MenuRow, Fit(line.Text, 40), line.Colour);
         _bottomLineDrawn = delay;
     }
 
-    /// <summary>A key wait's line on row 24: at its column (<see cref="AmigaView.KeyColumn"/>), in the Amiga caller's own
-    /// pen when it has one (<see cref="AmigaView.KeyPen"/>), else in the key colour.</summary>
+    /// <summary>A key wait's line on row 24, in the key colour.</summary>
     private void DrawKeyLine(IndexedFrame f, TextFont font, KeyRequest k, ActionInput input)
     {
-        int col = AmigaView.KeyColumn(k);
-        string text = Fit(KeyPrompt(k, input), 40 - col);
-        if (AmigaView.KeyPen(k) is int pen && font.DrawAmiga(f, col * 8, MenuRow * 8, text, pen))
-            return;
-        // A menu-style key line under the Amiga pages: the menu routine draws its entries glyph by glyph (hunk 19
-        // +0x4FD2–0x5070: each character through the glyph routine, both passes before the next), so a character's
-        // pass 1 covers the pass-2 pixel the one before it left (FS-UAE s60: the summary's press-enter line).
-        if (AmigaView.MenuKeyPen(k) is int menuPen)
-        {
-            for (int j = 0; j < text.Length; j++)
-                AmigaMenuCharacter(f, font, col + j, text[j], new AmigaMenuPens(menuPen, menuPen));
-            return;
-        }
+        string text = Fit(KeyPrompt(k, input), 40);
         // Curse: a key wait drawn as a one-entry menu is that entry lit, colour 0 on the lit colour (tpov_0104:01e9;
         // DOSBox-X s114: the summary's press-enter line inverse).
-        if (Chrome.InverseLit && k.AsMenu && k.Colour is null && AmigaView.KeyColour(k) is null && text.TrimEnd() is { Length: > 0 } lit)
-            font.Draw(f, col * 8, MenuRow * 8, lit, 0, Chrome.White);
+        if (k.AsMenu && k.Colour is null && text.TrimEnd() is { Length: > 0 } lit)
+            font.Draw(f, 0, MenuRow * 8, lit, 0, Chrome.White);
         else
-            Chrome.Text(f, font, col, MenuRow, text, KeyColour(k));
+            Chrome.Text(f, font, 0, MenuRow, text, KeyColour(k));
     }
 
-    private static byte KeyColour(KeyRequest k) => AmigaView.KeyColour(k) ?? k.Colour ?? (k.AsMenu ? Chrome.White : MenuPromptColour);
+    private static byte KeyColour(KeyRequest k) => k.Colour ?? (k.AsMenu ? Chrome.White : MenuPromptColour);
 
     /// <summary>The menu routine's prompt colour and the page prompt's (0x2CC8C / START 0x7C85: 13).</summary>
     private const byte MenuPromptColour = 13;
@@ -2123,10 +1836,7 @@ public sealed class ExploreScreen : IScreen
             if (r <= TextWindow.Bottom + 1)
                 Chrome.Clear(f, c, r, 1); // a glyph cell is drawn whole: over the frame its background is black
         Chrome.TextRuns(f, font, t.Runs(TextWindow.Top, TextWindow.Bottom + 1),
-            (c, r, ch) => _art.Runes?.Draw(f, c, r, ch) == true); // PROTECT's glyphs in the Amiga rune font
-        // Pass-2 pixels a blanked whole string left on the frame right of the box (the Amiga end game, FS-UAE s69).
-        foreach (var run in t.FrameSpill)
-            font.DrawPassTwoFrom(f, run.Column * 8, run.Row * 8, run.Text, run.Colour, (TextWindow.Right + 1) * 8);
+            (c, r, ch) => _window.DrawGlyph(f, c, r, ch)); // PROTECT's glyphs in the module's rune font
     }
 
     /// <summary>A key wait's line: the program's prompt for the keyboard, the button or click for pad and mouse.</summary>
@@ -2134,7 +1844,7 @@ public sealed class ExploreScreen : IScreen
     {
         InputDevice.Gamepad => $"PRESS {PromptLabels.For(input.Bindings, GameAction.Confirm, InputDevice.Gamepad)} TO CONTINUE",
         InputDevice.Mouse => "CLICK TO CONTINUE",
-        _ => AmigaView.KeyText(k) ?? (k.Prompt ?? _player.Resources.PagePrompt ?? "PRESS A KEY").ToUpperInvariant(),
+        _ => (k.Prompt ?? _player.Resources.PagePrompt ?? "PRESS A KEY").ToUpperInvariant(),
     };
 
     /// <summary>How to switch the party member on the device used last (the original: Home / End).</summary>
@@ -2185,6 +1895,8 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     internal string ShownStatusLine()
     {
+        if (_game.StatusTracksDraws)
+            return StatusLine(_game, _player.CampingLine);
         if (_player.PositionLineDraws != _positionLineDrawsSeen)
         {
             _positionLineDrawsSeen = _player.PositionLineDraws;
@@ -2199,7 +1911,7 @@ public sealed class ExploreScreen : IScreen
         // Curse's tpov_0099:0b80 calls tpov_00ed:2b66 only inside its `$7EC9 (area 0x592) < 255` branch, refused steps
         // included (read s171), so the line stays as last drawn (AreaLoop.StepSkipped; DOSBox-X s169, block 32's door
         // move: "1,13 N"). PoR has no VM step (no StepGameMode), so StepSkipped stays false there.
-        bool held = _runner.Busy || _game.Loop.StepSkipped;
+        bool held = _runner.Busy || _game.StatusHeld;
         var line = _staleLine ?? (held ? _player.DrawnPositionLine : null) ?? StatusLine(_game, _player.CampingLine);
         if (!_player.PositionLineHeld)
         {
@@ -2217,291 +1929,23 @@ public sealed class ExploreScreen : IScreen
     /// program read s11): "x,y " only where the area map is allowed ($49FB = 0), the facing, the time as HH:MM, then
     /// " CAMPING" in camp (DS:49F3 = 2) or " SEARCH" while Search is on ($6DCA bit 0). Drawn at row 15, column 17.
     /// </summary>
-    public static string StatusLine(PorGame game, bool camping) => ShellStatus.Line(StatusFields(game, camping));
+    public static string StatusLine(IGameSession game, bool camping) => game.Status(camping) is { } fields ? ShellStatus.Line(fields) : "";
 
     /// <summary>The status panel's place line: the row above the status line.</summary>
     private const int PlaceRow = StatusRow - 1;
 
-    /// <summary>
-    /// The place the party is in, from the module only (as the save list names a save's place, <see cref="SaveBook.AreaName"/>):
-    /// the running script's area; on the overland its <c>overland.name</c>, else its <c>mapNames</c> entry for the map cell
-    /// (PoR $49C5, Curse and SotSB $4BC5: 0x36 below the no-area-map cell), then its <c>name</c>. Null: no name.
-    /// </summary>
-    internal static string? PlaceName(PorGame game)
-    {
-        if (game.Content is not GoldBox.Data.Module.GameModule module || module.AreaDocument(game.Vm.CurrentScript) is not { } a)
-            return null;
-        int map = game.Memory.Read((ushort)(game.Loop.NoAreaMapCell - 0x36)) & 0xFF;
-        string? n = OverlandUi.Commands(game) ? a.Overland?.Name : a.MapNames?.GetValueOrDefault(map);
-        return n is { Length: > 0 } ? n : a.Name;
-    }
 
-    /// <summary>The status line's fields on PoR, Curse and SotSB (<see cref="StatusLine"/>).</summary>
-    public static GoldBox.Core.Shell.Rules1992.StatusLine1992.Fields StatusFields(PorGame game, bool camping)
-    {
-        var m = game.Memory;
-        var (px, py) = Overland.StatusPosition(m); // the overland's x, y in modes 2–4 (START 0x34C2)
-        (int X, int Y)? at = game.Loop.AreaMapAllowed ? (px, py) : null;
-        int facing = m.Position.Facing;
-        if (game.Vm.Profile.AreaLoop.AreaMapOnCell is { } pair)
-        {
-            // SotSB tpov_0151:316a (read s169): x,y always, the big-map pair $4CFD / $4CFE unless $4CFD = 255 (then the
-            // square); the facing plus $4CFF (doubled in the 3D view, $4BE6 ≠ 0), mod 8. DOSBox-X s169: "49,87 E" in
-            // block 81 and "0,15 E" in block 32 with $4BFB = 1 (docs/automap.md "Stitched areas").
-            int bx = m.Read(pair);
-            at = bx != 0xFF ? (bx & 0xFF, m.Read((ushort)(pair + 1)) & 0xFF) : (px, py);
-            int turn = m.Read((ushort)(pair + 2)) & 0xFF;
-            facing = (facing + (m.Read(m.Profile.Cells.ViewFlag) != 0 ? turn * 2 : turn)) & 0xFF;
-            if (facing > 7)
-                facing -= 8;
-        }
-        var (hours, minutes) = GameClock.HoursMinutes(m);
-        var activity = camping ? GoldBox.Core.Shell.Rules1992.StatusLine1992.Activity.Camping
-            : game.Loop.SearchOn ? GoldBox.Core.Shell.Rules1992.StatusLine1992.Activity.Search
-            : GoldBox.Core.Shell.Rules1992.StatusLine1992.Activity.None;
-        return new(at?.X, at?.Y, ShellStatus.FacingName(facing), hours, minutes, activity);
-    }
-
-    /// <summary>
-    /// The picture the window last showed, its frame and <see cref="_viewRedraws"/> then: kept while a later one cannot
-    /// be drawn (another disk's), until the view is redrawn.
-    /// </summary>
-    private (ViewPicture Picture, int Frame, int Redraws)? _pictureOnScreen;
-    /// <summary>View redraws so far (AreaLoop.Redrawn, on the logic thread).</summary>
-    private int _viewRedraws;
-
-    /// <summary>
-    /// The overland interface's lone marker over a 3D view (<see cref="AreaLoop.InterfaceMarker"/>), or the one it will
-    /// draw before the first command (<see cref="AreaLoop.OverlandInterfacePending"/>: frame c at the party's square).
-    /// </summary>
-    private (OverlandMarkerDraw Draw, bool Covered)? OverlandMarkerOverView()
-    {
-        var loop = _game.Loop;
-        if (loop.OverlandInterfacePending)
-            return (new OverlandMarkerDraw(Overland.Position(_game.Memory), loop.MarkerCounter,
-                _game.Memory.Position.Facing), false);
-        return loop.InterfaceMarker is { } m ? (m, loop.InterfaceMarkerCovered) : null;
-    }
-
-    private void DrawOverlandMarker(IndexedFrame f, OverlandMarkerDraw m)
-    {
-        if (OverlandUi.Column(_game) is { } column)
-            _art.Overland.Art.DrawMarker(f, OverlandUi.ViewX, OverlandUi.ViewY, Overland.MarkerCell(column, m.Square.X, m.Square.Y),
-                m.Frame, m.Facing);
-    }
-
-    /// <summary>
-    /// The overland window blanked with the 3D view's box in it (<see cref="OverlandUi.Boxed"/>), and under START 0x3379's
-    /// boxed layout (0x32CA(1): cases 1, 2, 4 and 6; case 3, the overland's, has no box): the camp (case 2, its picture in
-    /// the box; DOSBox-X s43, Encamp on the overland at 10,20 of block 26), the shop and temple (case 1, the box empty) and
-    /// the loot menu (case 6, the chest in the box): DOSBox-X s44 on the same square, the window blank around the box.
-    /// </summary>
-    private bool OverlandBoxed => OverlandUi.Boxed(_player) || _player.Interface is Venue.Camp or Venue.Shop or Venue.Loot;
-
-    /// <summary>The 88 × 88 view box as last drawn from the game's state, a 3D view or the box of a mode that draws
-    /// none (kept for <see cref="ClientPlayer.ViewHeld"/>).</summary>
-    private byte[]? _viewOnScreen;
-    private const int ViewSize = 88;
-
-    /// <summary>Takes the view box's 88 × 88 pixels of <paramref name="f"/> as what the window shows now.</summary>
-    private void KeepView(IndexedFrame f)
-    {
-        var now = _viewOnScreen ??= new byte[ViewSize * ViewSize];
-        for (int y = 0; y < ViewSize; y++)
-            for (int x = 0; x < ViewSize; x++)
-                now[y * ViewSize + x] = f[ViewX + x, ViewY + y];
-    }
-
-    private void DrawView(IndexedFrame f, TextFont font)
-    {
-        if (_player.Scene is { } scene)
-        {
-            HallView.DrawScene(f, scene, _art.Pictures); // the end game (PROGRAM 8) over the view and its box
-            return;
-        }
-        if (_player.ViewHeld && _viewOnScreen is { } keptView)
-        {
-            // A script switch before its redraw, or after a switch whose rule drew none: the view the window showed
-            // stays (ClientPlayer.ViewHeld), whatever the new script's mode would draw (PoR's overland after a
-            // vector 4 that cleared $49E6, Curse's mode 3 after one that cleared $4BE6: DOSBox-X s125).
-            for (int y = 0; y < ViewSize; y++)
-                for (int x = 0; x < ViewSize; x++)
-                    f[ViewX + x, ViewY + y] = keptView[y * ViewSize + x];
-        }
-        else if (OverlandUi.Shown(_game))
-        {
-            _viewOnScreen = null; // no 3D view in the window to keep (ClientPlayer.ViewHeld)
-            // The overland view (OverlandUi); encounter pictures and the like go over it as over the 3D view
-            // (DOSBox-X: a monster sprite at the 3D view's place over the tiles).
-            if (_player.RecoveryView is { } pan && _game.Content.Overland() is { } map)
-                // The land's recovery: 0x2DE38's 25 tiles over cells 1–15, whatever the window held.
-                _art.Overland.Art.DrawTiles(f, OverlandUi.ViewX, OverlandUi.ViewY, map, pan.X, pan.Y, _game.Memory.Read);
-            else if (OverlandBoxed)
-            {
-                OverlandUi.Blank(f); // a picture in the 3D view's box over a blank window (below)
-                Chrome.Box(f, 2, 2, 14, 14);
-            }
-            else if (_player.ViewBlanked)
-                OverlandUi.Blank(f); // CLEARBOX: cells 1–15 blank, no box (DOSBox-X s41)
-            else if (!OverlandUi.Draw(f, _game, _art.Overland))
-                Chrome.Text(f, font, 3, 7, "NO OVERLAND", Chrome.Cyan);
-        }
-        else if (!_game.Loop.InView3D)
-        {
-            // No view is drawn: the box keeps what the layout left in it. Kept like a 3D view, so a switch to a 3D
-            // script whose rule draws no view (Curse's tpov_003c:36d6 with DS:47FB = 0) does not bring the new
-            // script's view up before a routine draws it (ClientPlayer.ViewHeld).
-            KeepView(f);
-            // A mode the redraw 0x2DCF4 draws nothing for (DS:49FA 0 or 5+ with $49E6 = 0), or no map in memory (a game
-            // the Client entered without one; a load always has the map buffer, PorGame.Loaded).
-            // Curse outdoors: the camp and the venues draw the 3D layout with their picture in the box (tpov_00ed:2a29
-            // modes 2 and 6; DOSBox-X s112, the loot after an overland fight: PIC 1 in the box): no view under it.
-            // The end game (DS:4FD3 = 7, tpov_00ac:111c) draws its PICs at (3, 3) whatever the view.
-            // Curse's CLEARBOX draws the 3D layout outdoors too (script 80's town entry): its box blank or a PIC in it.
-            if (!(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null
-                    || _game.Memory.GameMode == GoldBox.Core.Game.CotabEndGame.InterfaceState
-                    || _game.Memory.BigPictureShown is null)))
-            {
-                Chrome.Text(f, font, 3, 7, "NO VIEW", Chrome.Cyan);
-                return;
-            }
-        }
-        else if (OverlandUi.Commands(_game) && OverlandMarkerOverView() is { } marker)
-        {
-            // The overland interface with $49E6 != 0: the 3D view from the map buffer and the interface's lone marker
-            // over it; a later 3D redraw covers the marker's inner part (AreaLoop.InterfaceMarker, DOSBox-X s43).
-            if (marker.Covered)
-                DrawOverlandMarker(f, marker.Draw);
-            _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
-            if (!marker.Covered)
-                DrawOverlandMarker(f, marker.Draw);
-        }
-        else
-        {
-            _game.DrawView(f, ViewX, ViewY, _game.Loop.ShowAreaMap);
-            KeepView(f);
-        }
-        // SotSB's shop and temple (tpov_0151:3031 mode 1) draw the loaded PIC set's first frame at (3, 3) again, not a
-        // blank box (DOSBox-X s156: the shopkeeper's picture under the shop's menu).
-        bool venueBlank = _player.Interface == Venue.Shop && !SotsbPictures.Applies(_game.Memory);
-        if (ShownPicture is null || _player.ViewBlanked || venueBlank)
-            _pictureOnScreen = null;
-        if (_player.ViewBlanked && OverlandUi.Shown(_game))
-        {
-            // CLEARBOX blanked cells 1–15 (OverlandUi.Blank above)
-        }
-        // Shop/temple (START 0x3379 case 1): the view box blanked, a PICTURE's PIC not shown, also before CLRMON
-        // (DOSBox-X s22) and with the picture still armed (no CLRMON; DOSBox-X s24: empty on entry and after View →
-        // Exit, the 3D view back on leaving); only the loader's last head + body (ClientPlayer.VenuePortrait).
-        else if (venueBlank && _player.VenuePictureOver && ShownPicture is { } venuePicture
-            && _art.Pictures.Draw(f, ViewX, ViewY, venuePicture, _anim.Frame))
-        {
-            // The first menu after a Save or a Load drew the loaded frames in the box ($4AFF; ClientPlayer.VenuePictureOver).
-        }
-        else if (venueBlank)
-        {
-            for (int y = 0; y < 88; y++)
-                for (int x = 0; x < 88; x++)
-                    f[ViewX + x, ViewY + y] = 0;
-            // ... and the last head + body given to the loader (DS:49FD / 49FE), the parts the files have.
-            var (head, body) = _player.VenuePortrait;
-            _art.Pictures.DrawVenuePortrait(f, ViewX, ViewY, head, body, _game.Memory.Disk);
-        }
-        else if (_player.ViewBlanked && (CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)))
-        {
-            // Curse's CLEARBOX (tpov_003c:2d38): the layout root:1466 with its gold box, the inside blank (SotSB's
-            // tpov_0050:318c: its layout root:1c69, the same box).
-            for (int y = 0; y < 88; y++)
-                for (int x = 0; x < 88; x++)
-                    f[ViewX + x, ViewY + y] = 0;
-            // ... and a loaded sprite set's first frame over it (tpov_0110:000a; a PIC set clears ViewBlanked).
-            if (_player.ViewPicture is { Kind: ViewPictureKind.SpriteSetFrame } set)
-                _art.Pictures.Draw(f, ViewX, ViewY, set);
-        }
-        else if (_player.ViewBlanked)
-        {
-            // CLEARBOX blanks cells (1, 1)–(15, 15) (START 0x7E63 from 0x386D), the view's own box too; PROTECT's runes
-            // go over it (ClientPlayer.DrawGlyphs; glyph cells drawn whole).
-            for (int r = 1; r <= 15; r++)
-                Chrome.Clear(f, 1, r, 15);
-            foreach (var (c, r, g) in _player.ViewGlyphs)
-                if (_art.Runes?.Draw(f, c, r, g) != true)
-                    Chrome.Text(f, font, c, r, g.ToString(), Chrome.White);
-        }
-        else if (_player.PictureUndrawn && !_player.Camping)
-        {
-            // START 0x3379 case 2 loaded the camp's frames without drawing them: the window stays blank until a menu
-            // animates them (ClientPlayer.PictureUndrawn; DOSBox-X s41).
-            for (int y = 0; y < 88; y++)
-                for (int x = 0; x < 88; x++)
-                    f[ViewX + x, ViewY + y] = 0;
-        }
-        else if (ShownPicture is { } picture && _art.Pictures.Draw(f, ViewX, ViewY, picture, PictureFrame, _player.PictureRecolour))
-        {
-            // the encounter picture, portrait or sprite in the chosen art (ViewPictures)
-            _pictureOnScreen = (picture, PictureFrame, Volatile.Read(ref _viewRedraws));
-        }
-        else if (ShownPicture is { } elsewhere && _art.Pictures.Exists(elsewhere))
-        {
-            // On another disk only: the program's loader finds no block and draws nothing, so the window keeps what it
-            // showed: the view, or the picture drawn before (DOSBox-X s24: PICTURE 2, then PICTURE 3, which only PIC4
-            // holds, leaves picture 2 up; the step's redraw then shows the view). The kept picture does not animate
-            // in a later menu: the loader (tpov_03d0:00a2) first empties the frame table for the new block (:048f
-            // frees the frames and zeroes the 0x42 bytes, the count included), finds no block and loads nothing, so the
-            // menu has no frame to draw (read s173); it stays on the frame last drawn.
-            if (_pictureOnScreen is { } kept && kept.Redraws == Volatile.Read(ref _viewRedraws))
-                _art.Pictures.Draw(f, ViewX, ViewY, kept.Picture, kept.Frame);
-        }
-        else if (_player.ViewOverlay is { } lines)
-        {
-            for (int y = 0; y < 88; y++)
-                for (int x = 0; x < 88; x++)
-                    f[ViewX + x, ViewY + y] = 0;
-            for (int i = 0; i < lines.Length && i < 11; i++)
-                Chrome.Text(f, font, 3, 3 + i, Fit(lines[i], 11), Chrome.Yellow);
-        }
-        if (_player.Interface is not null || _player.Hall is not null)
-            _player.ViewBoxBlank = false; // these screens draw the whole layout again (START 0x3379 → 0x272A)
-        else if (_player.ViewBoxBlank && !_player.ViewBlanked && !OverlandUi.Shown(_game))
-        {
-            // A CLEARBOX blank followed by a view redraw (0x2DCF4 draws the 88 × 88 view alone): the window's cells 1–15
-            // around the view, the view's box among them, stay blank (DOSBox-X s39).
-            for (int r = 1; r <= 15; r++)
-            {
-                if (r is >= 3 and <= 13)
-                {
-                    Chrome.Clear(f, 1, r, 2);
-                    Chrome.Clear(f, 14, r, 2);
-                }
-                else
-                    Chrome.Clear(f, 1, r, 15);
-            }
-        }
-    }
 
     /// <summary>A line of words on the bottom row as the original draws its menus: the highlighted item all white, the others with a white hotkey letter.</summary>
     internal static void DrawLine(IndexedFrame f, TextFont font, IReadOnlyList<string> items, int selected, int start,
-        Func<int, char>? hotkey = null, IReadOnlyList<int>? columns = null, bool scriptText = false, AmigaMenuPens? amigaPens = null,
+        Func<int, char>? hotkey = null, IReadOnlyList<int>? columns = null,
         (byte Words, byte Lit)? colours = null)
     {
         // The menu routine's word colours (ChoiceRequest.MenuColours): the words, the lit word and the hotkey letters.
         var (green, white) = colours is var (cw, cl) ? (cw, cl) : (Chrome.Green, Chrome.White);
-        // Under Amiga the current entry is not lit: it is drawn as the others, then its gadget box complemented.
-        var gadget = Chrome.AmigaGadget;
-        int lit = selected;
-        if (gadget is not null)
-            selected = -1;
-        // The Amiga menu routine draws the program's words as they are, each capital or digit in the hotkey pen and every
-        // other character in the words' pen (hunk 19 +0x4FF6–0x5048; the routine has no script case, read s173). The
-        // area script's HMENU reaches it only through the '~' helper (hunk 4 +0x1910: capitals lowered, the hotkey
-        // raised; AmigaView.HmenuCase with its pens), so no script line is drawn all in the hotkey pen; scriptText comes
-        // only with VMENU's list (ClientPlayer.VerticalMenu), which is not drawn here.
-        bool amiga = AmigaView.On && !scriptText;
-        if (amiga)
-            items = AmigaView.MenuCase(items);
         int col = start;
         // Curse (tpov_0104:01e9): the lit entry's cells in colour 0 on the lit colour (CursePlacedWords below).
-        var placed = Chrome.InverseLit && gadget is null && !amiga ? new List<(int Col, int Cap, string Word)>() : null;
+        var placed = new List<(int Col, int Cap, string Word)>();
         for (int i = 0; i < items.Count; i++)
         {
             var w = items[i];
@@ -2515,21 +1959,10 @@ public sealed class ExploreScreen : IScreen
                 // The DOS menu lines draw character by character and the character routine skips a column past 39
                 // (PoR 0x2CAA9 → root:726f, Curse's, SotSB tpov_016b:01d0 → root:55e7: column < 0x28 and row < 0x19,
                 // read s169), so a word is cut at the screen's edge (DOSBox-X s165, Curse: a WHO with a 36-character
-                // prompt (ECL4 block 33) then Select, lit, shows "SEL" in columns 37–39). The three Amiga programs cut
-                // the same way (read s170 for Curse and SotSB; s171 for PoR: hunk 19 +0x4DD6 draws each word's
-                // characters through hunk 25 +0xA4E, which skips a column of 0x28 on: AmigaView.cs, "Menu edge").
+                // prompt (ECL4 block 33) then Select, lit, shows "SEL" in columns 37–39).
                 w = w[..(40 - col)];
             }
             placed?.Add((col, col + k, w));
-            if (amiga)
-            {
-                for (int j = 0; j < w.Length; j++)
-                    AmigaMenuCharacter(f, font, col + j, w[j], amigaPens);
-                if (i == lit)
-                    gadget?.Entry(f, col, MenuRow, w);
-                col += w.Length + 1;
-                continue;
-            }
             Chrome.Text(f, font, col, MenuRow, w, i == selected ? white : green);
             // The menu routine's entry runs from its capital (or digit) to two cells before the next one (0x2C99A, drawn
             // by 0x2CAA9; D s38, the rest-time menu "Rest   daYs": daYs lit shows "YS" white, Rest lit also lights the D;
@@ -2543,29 +1976,10 @@ public sealed class ExploreScreen : IScreen
             }
             if (k < w.Length) // a hotkey cut off at the edge is not drawn
                 Chrome.Text(f, font, col + k, MenuRow, w.Substring(k, 1), white);
-            if (i == lit)
-                gadget?.Entry(f, col, MenuRow, w);
             col += w.Length + 1;
         }
         if (placed is not null)
             Chrome.InverseEntry(f, font, MenuRow, placed, selected, white);
-    }
-
-    /// <summary>
-    /// The three pens of an Amiga menu call when they are not the usual ones (words 28, capitals 16: DOS colours 10 / 15
-    /// through the text pens): creation's portrait menu passes 16 and 28 (hunk 10 +0x3778–0x3790).
-    /// </summary>
-    internal sealed record AmigaMenuPens(int Words, int Capitals);
-
-    private static AmigaMenuPens? Pens(ChoiceRequest c) => c.AmigaPens is var (w, k) ? new AmigaMenuPens(w, k) : null;
-
-    /// <summary>One character of an Amiga menu line (<see cref="AmigaView.IsHotkeyCharacter"/>).</summary>
-    private static void AmigaMenuCharacter(IndexedFrame f, TextFont font, int col, char ch, AmigaMenuPens? pens)
-    {
-        bool hot = AmigaView.IsHotkeyCharacter(ch);
-        if (pens is not null && font.DrawAmiga(f, col * 8, MenuRow * 8, ch.ToString(), hot ? pens.Capitals : pens.Words))
-            return;
-        Chrome.Text(f, font, col, MenuRow, ch.ToString(), hot ? Chrome.White : Chrome.Green);
     }
 
     private void DrawVertical(IndexedFrame f, TextFont font, ChoiceRequest c)
@@ -2612,14 +2026,13 @@ public sealed class ExploreScreen : IScreen
     /// "_" after it is the Client's; a Curse game shows none, as its routine root:53f6 draws none.
     /// </summary>
     private void DrawTypedLine(IndexedFrame f, TextFont font, TextRequest t) =>
-        Chrome.Text(f, font, 0, MenuRow, Fit(t.Prompt + " " + _typed + (CotabPictures.Applies(_game.Memory) ? "" : "_"), 40), Chrome.White);
+        Chrome.Text(f, font, 0, MenuRow, Fit(t.Prompt + " " + _typed + "_", 40), Chrome.White);
 
     private void DrawTextEntry(IndexedFrame f, TextFont font, TextRequest t)
     {
-        if (GridOffText(t))
+        if (t.ScriptInput)
         {
-            // A black panel behind the grid (its heading, the character rows and DEL / OK), one row round, as wide as
-            // the party list's name column (the lit name's bar ends there).
+            // a black panel behind the grid (its heading, the character rows and DEL / OK), one row round
             int last = Cell(t, CellCount(t) - 1).Row;
             for (int r = GridTop(t) - 1; r <= last + 1; r++)
                 Chrome.Clear(f, 0, r, OffTextColumns);
@@ -2659,7 +2072,7 @@ public sealed class ExploreScreen : IScreen
         // fixed points, none between LOADMON and the fight: DOSBox-X s29 (a vampire loaded by a step's script) shows the
         // six members through "A battle begins". START 0x1307 (read s60) walks DS:5D96 whole with no row limit, so a redraw
         // there would list them; none comes.
-        var monsters = _game.Encounter.State.Monsters;
+        var monsters = _game.FightMonsters;
         // Where the program draws the list while exploring (D s39, GAME.OVR read): an area's entry and a script switch
         // (LOADFILES + LOADPIECES 0x1B27 or the loop's 0x40BE, the switch's end 0x402B), a member picked with Home / End
         // (0x23819 then 0x0767), DAMAGE (0x96DD), the camp's entry and the full-screen pages. Not a step (0x17438), a
@@ -2670,7 +2083,8 @@ public sealed class ExploreScreen : IScreen
         {
             _rosterScript = _game.Vm.CurrentScript;
             _rosterCount = party?.Members.Count ?? 0;
-            _player.ReleaseRosterNames();
+            if (!_player.RosterLitOverride(out _)) // a pick running in the new place keeps its lit member
+                _player.ReleaseRosterNames();
         }
         // LOADCHAR changes the current member without a redraw (the list keeps the player's pick): only the pick shown
         // counts.
@@ -2678,7 +2092,7 @@ public sealed class ExploreScreen : IScreen
         // START's member pick drew the list with its pick lit (or none); it stays so until the next redraw.
         if (_player.RosterLitOverride(out var lit) && party is not null)
             shown = lit is null ? -1 : party.Members.IndexOf(lit);
-        Chrome.PartyList(f, font, party, 17, shown, monsters.Count > 0 ? monsters.Contains : null, _player.RosterNameHeld,
+        Chrome.PartyList(f, font, party, 17, shown, monsters is { Count: > 0 } ? monsters.Contains : null, _player.RosterNameHeld,
             _player.RosterAsDrawn);
     }
 

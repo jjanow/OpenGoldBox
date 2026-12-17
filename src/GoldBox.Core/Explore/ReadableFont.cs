@@ -9,12 +9,6 @@ public sealed partial class TextFont
     /// </summary>
     public ReadableFont? Readable { get; set; }
 
-    /// <summary>A row of <paramref name="ch"/> under the Amiga face, from the readable font where it has the character.
-    /// The Amiga's font draws its lower-case codes as capitals (seen on the Client's command line under the Amiga art,
-    /// s76), so a–z take the readable capitals: the font changes, never the case.</summary>
-    private byte FaceRow(TwoPassFace face, char ch, int r) =>
-        Readable?.Row(ch is >= 'a' and <= 'z' ? (char)(ch - 32) : ch, r) ?? face.Row(ch, r);
-
     /// <summary>
     /// SotSB Amiga's own text font (<c>SECRET.FON</c>: 96 glyphs × 8 rows for 0x20–0x7F, bit 7 the left pixel), drawn
     /// instead of the DOS glyphs under the Amiga art (docs/re/sotsb-amiga-art.md section 1, s173); null = the game

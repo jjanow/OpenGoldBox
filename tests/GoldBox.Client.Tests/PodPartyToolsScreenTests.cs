@@ -40,10 +40,11 @@ public class PodPartyToolsScreenTests
         if (!PodData.Present)
             return;
         var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
-        var pod = PodClient.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
+        var pod = PodModule.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
         var save = pod.SavePath("A", Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves"));
         using var runner = new ScriptRunner();
-        var game = pod.NewGame(new PodClientPlayer(runner, pod.Content.ModuleTexts()), 1, save);
+        GoldBox.Data.Pod.PodGame game = null!;
+        game = pod.NewGame(pod.NewPlayer(runner, () => game, new MenuHighlight()), 1, save);
         Assert.NotNull(game.Recalc);
         var s = new ClientSettings
         {
@@ -105,10 +106,11 @@ public class PodPartyToolsScreenTests
         if (!PodData.Present)
             return;
         var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
-        var pod = PodClient.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
+        var pod = PodModule.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
         var save = pod.SavePath("A", Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves"))!;
         using var runner = new ScriptRunner();
-        var game = pod.NewGame(new PodClientPlayer(runner, pod.Content.ModuleTexts()), 1, save);
+        GoldBox.Data.Pod.PodGame game = null!;
+        game = pod.NewGame(pod.NewPlayer(runner, () => game, new MenuHighlight()), 1, save);
         Assert.NotNull(game.Recalc);
         var files = GoldBox.Data.Module.Por.PorEngineSave.IsEngineSave(save)
             ? PodEngineSave.ToOriginalFiles(GoldBox.Data.Module.Por.PorEngineSave.Read(save))
@@ -138,10 +140,11 @@ public class PodPartyToolsScreenTests
         if (!PodData.Present)
             return;
         var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
-        var pod = PodClient.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
+        var pod = PodModule.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath())!;
         var save = pod.SavePath("A", Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves"));
         using var runner = new ScriptRunner();
-        var game = pod.NewGame(new PodClientPlayer(runner, pod.Content.ModuleTexts()), 1, save);
+        GoldBox.Data.Pod.PodGame game = null!;
+        game = pod.NewGame(pod.NewPlayer(runner, () => game, new MenuHighlight()), 1, save);
         var x = PartyToolsContext.ForPod(game, new ClientSettings { ToolLevelUp = true }, new RaceHackStore());
         var members = game.Memory.Party!.Members;
         int who = members.FindIndex(m => m.Record[0x156] is > 0 and < 30 && m.Record[0x1ED] == 0);

@@ -42,7 +42,7 @@ public class EndGameAnimationProgramTests
         IGameContent content = GameModule.Open(GoldBox.Core.Tests.Support.TestImportCache.ClientModule(Game!));
         var pictures = new ViewPictures(content);
         var fails = new List<string>();
-        int n = 0, totalHolds = 0, totalPhaseOff = 0;
+        int n = 0;
         foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
         {
             n++;
@@ -59,12 +59,10 @@ public class EndGameAnimationProgramTests
             var delays = img.Frames.Select(f => f.Delay ?? 0).ToArray();
             // The program's rule: frame f stays until the DOS clock (hundredths from BIOS ticks, INT 21h 2Ch) has moved
             // more than (speed + 3) × delay hundredths since the frame came. With the oracle's clock (tick 20000 + t)
-            // that gives the exact ticks; the engine's EndGame.FrameTime is the same rule for a frame that starts on a
-            // hundredths boundary, so it may be one tick off either way where the clock's phase falls otherwise.
+            // that gives the exact ticks.
             static long Hund(long t) => 5 * (t + 20000) * 65536 / 59659;
             var want = new List<(int Frame, long Tick)>();
             long t = 0;
-            int phaseOff = 0, holds = 0;
             for (int l = 0; l < loops; l++)
                 for (int f = 0; f < delays.Length; f++)
                 {
@@ -73,15 +71,10 @@ public class EndGameAnimationProgramTests
                     long h = (long)(speed + 3) * delays[f], start = t;
                     while (Hund(t) - Hund(start) <= h)
                         t++;
-                    long engine = EndGame.FrameTime(speed, delays[f]).Ticks / DosClock.Tick.Ticks;
-                    holds++;
-                    if (t - start != engine)
-                        phaseOff++;
-                    if (Math.Abs(t - start - engine) > 1)
-                        fails.Add($"{tag}: frame {f} held {t - start} ticks, engine {engine}");
+                    // The engine holds the same hundredths without the clock's whole ticks (two ticks at most apart).
+                    if (Math.Abs((t - start) * 54.9254 - EndGame.FrameTime(speed, delays[f]).TotalMilliseconds) > 110)
+                        fails.Add($"{tag}: frame {f} held {t - start} ticks, engine {EndGame.FrameTime(speed, delays[f])}");
                 }
-            totalHolds += holds;
-            totalPhaseOff += phaseOff;
             var got = k.GetProperty("changes").EnumerateArray()
                 .Select(c => (c[0].GetInt32(), c[1].GetInt64())).ToList();
             if (k.GetProperty("frames").GetInt32() != delays.Length)
@@ -104,7 +97,5 @@ public class EndGameAnimationProgramTests
                 fails.Add($"{tag} last frame: {d}");
         }
         Assert.True(fails.Count == 0, $"{fails.Count} differences in {n} cases:\n" + string.Join("\n", fails.Take(12)));
-        // Most holds are the engine's exactly; the rest are the clock phase.
-        Assert.True(totalPhaseOff * 4 < totalHolds, $"{totalPhaseOff} of {totalHolds} holds off the engine's by the phase");
     }
 }

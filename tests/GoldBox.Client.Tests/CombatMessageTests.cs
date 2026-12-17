@@ -76,7 +76,7 @@ public class CombatMessageTests
         r.Chooser.AttackEnd(m, down: true);
 
         Assert.Equal(2, r.Pauses.Count);
-        Assert.All(r.Pauses, p => Assert.Equal(TimeSpan.FromMilliseconds(225), p.Wait)); // PauseOnly at speed 1
+        Assert.All(r.Pauses, p => Assert.Equal(TimeSpan.FromMilliseconds(100), p.Wait)); // PauseOnly at speed 1
         var first = r.Pauses[0].Rows;
         Assert.Equal("THRENDER", Rig.Row(first, 10));
         Assert.Equal(r.T(CombatMsg.Attacks), Rig.Row(first, 11));
@@ -149,7 +149,7 @@ public class CombatMessageTests
         s.PendingDamage = 12;
         s.DamageFlags = 8;
         r.Chooser.EffectMessage(goblin, EffectEvent.NonWeaponDamage);
-        Assert.Equal([70, 70, 70, 70, 225], r.Pauses.Select(p => (int)p.Wait.TotalMilliseconds));
+        Assert.Equal([70, 70, 70, 70, 100], r.Pauses.Select(p => (int)p.Wait.TotalMilliseconds));
         var rows = r.Pauses[0].Rows;
         Assert.Equal("GOBLIN", Rig.Row(rows, 10));
         var taken = Rig.Flat(r.T(CombatMsg.Takes) + " 12 " + r.T(CombatMsg.PointsOfDamage) + " " + r.T(CombatMsg.FromMagic));
@@ -196,7 +196,7 @@ public class CombatMessageTests
         spells.Routine(37, cleric);
 
         Assert.Null(EffectHandlers.FindEffect(target, 0x21));
-        Assert.Equal([225, 70, 70, 70, 70, 70, 70, 70, 70], r.Pauses.Select(p => (int)p.Wait.TotalMilliseconds));
+        Assert.Equal([100, 70, 70, 70, 70, 70, 70, 70, 70], r.Pauses.Select(p => (int)p.Wait.TotalMilliseconds));
         Assert.All(r.Pauses, p => Assert.Equal("TARGET", Rig.Row(p.Rows, 10)));
         Assert.Equal(r.T(CombatMsg.SpellEffectRemoved), Rig.Join(r.Pauses[0].Rows, 11, 12));
         Assert.All(r.Pauses.Skip(1), p => Assert.Equal(r.T(CombatMsg.SpellBlindnessCured), Rig.Join(p.Rows, 11, 12)));
@@ -239,7 +239,7 @@ public class CombatMessageTests
     }
 
     [PorFact]
-    public void In_a_fight_the_panel_text_is_typed_out_at_speed_times_10_ms_per_character()
+    public void In_a_fight_the_panel_text_is_typed_out_character_by_character()
     {
         // With DS:4A00 set (the start-up or a fight before, no PRINT or ENCMENU since) START 0x7737 waits
         // Delay(DS:49E2 × 10) after every character it draws (spaces too); the names written at a fixed cell
@@ -249,6 +249,7 @@ public class CombatMessageTests
         {
             var r = new Rig(dir);
             r.Chooser.Typing = () => typing;
+            r.Chooser.TypingClock = () => TimeSpan.Zero;
             r.View.Speed = 3;
             r.Chooser.Attach(r.Fight);
             r.View.Speed = 3;
@@ -256,8 +257,8 @@ public class CombatMessageTests
             var d = Creature("Goblin", 1);
             r.Chooser.AttackMessage(new AttackMessage(a, d, 0, 0, false, true, false));
             int typed = r.Chooser.Text[CombatMsg.Attacks].Length + r.Chooser.Text[CombatMsg.AndMisses].Length;
-            Assert.Equal(typing ? typed : 0, r.Pauses.Count(p => p.Wait == TimeSpan.FromMilliseconds(30)));
-            Assert.Equal(TimeSpan.FromMilliseconds(675), r.Pauses[^1].Wait); // then PauseOnly
+            Assert.Equal(typing ? typed : 0, r.Pauses.Count(p => p.Wait == TimeSpan.FromMilliseconds(9)));
+            Assert.Equal(TimeSpan.FromMilliseconds(300), r.Pauses[^1].Wait); // then PauseOnly
             r.Chooser.Detach(r.Fight);
             Assert.Null(r.View.Panel.Typed);
         }
@@ -295,7 +296,7 @@ public class CombatMessageTests
         }, view);
         chooser.Notice(notice, null);
         var (wait, line, panel) = Assert.Single(seen);
-        Assert.Equal(TimeSpan.FromMilliseconds(900), wait);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), wait);
         Assert.Equal(chooser.Text[notice switch
         {
             FightNotice.GodsIntervene => CombatMsg.GodsIntervene,
@@ -442,7 +443,7 @@ public class CombatMessageTests
         {
             // PoR's 0x13965 (read s127): the line START 0x228C(0, 10) with no pause, then the removal 0x3154B with
             // its one picture and PauseOnly (speed × 225 ms).
-            Assert.Equal([900.0], holds);
+            Assert.Equal([400.0], holds);
             Assert.DoesNotContain(seen, f => f.Animation);
         }
         else
@@ -474,7 +475,7 @@ public class CombatMessageTests
         Assert.Single(seen);                                     // the message comes with the cast's SpellAborted
         chooser.SpellEvent(Creature("Bakshi", 0), 21, EffectEvent.SpellAborted); // also an AI's failed pick
         Assert.Equal(2, seen.Count);
-        Assert.Equal(TimeSpan.FromMilliseconds(900), seen[0].Wait);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), seen[0].Wait);
         Assert.Equal(chooser.Text[CombatMsg.AlreadyTargeted].Trim(), seen[0].Line);
         Assert.Equal(chooser.Text[CombatMsg.SpellAborted].Trim(), seen[1].Line);
         Assert.All(seen, x => Assert.Equal("", x.Panel.Trim())); // nothing in the panel

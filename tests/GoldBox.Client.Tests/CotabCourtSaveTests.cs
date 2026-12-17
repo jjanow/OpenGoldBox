@@ -47,7 +47,7 @@ public class CotabCourtSaveTests
         var dir = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR")!;
         var content = new CotabGameDirectory(dir);
         var art = PorViewArt.Load(content);
-        var runner = new ScriptRunner();
+        var runner = new ScriptRunner { Clock = new RunClock { Rate = 40 } }; // about 150 s of delays
         PorGame? game = null;
         var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game, TypesText = false };
         var who = new PorPlayer(player, player, player, player, QuickFight: true,

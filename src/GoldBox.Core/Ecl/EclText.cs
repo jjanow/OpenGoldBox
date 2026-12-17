@@ -40,17 +40,6 @@ public static class EclText
     public static string Slot(string text) => text.Length > SlotLength ? text[..SlotLength] : text;
 
     /// <summary>
-    /// The Amiga's slot (read s47): the unpacker (hunk 4 +0x13E8–0x1506) joins the slot and each character in a scratch
-    /// buffer (hunk 27 +0x6F96: the first string copied for at most 255 bytes, then one byte back, the character, a NUL)
-    /// and copies the result back (strncpy, 256). Once the slot holds 255 characters the copy stops without its NUL and
-    /// the step back drops the 255th, so every later character replaces it: a longer text keeps its first 254 and its
-    /// last character (the 256-byte copy also puts its NUL on the next slot's first byte, which a later operand of the
-    /// same instruction overwrites). No v1.3 text is that long.
-    /// </summary>
-    public static string SlotAmiga(string text) =>
-        text.Length > SlotLength ? text[..(SlotLength - 1)] + text[^1] : text;
-
-    /// <summary>
     /// Packs upper-case text for synthetic scripts (tests, tools). Characters must be in 0x20–0x5F; the inverse of
     /// <see cref="Unpack"/> for such text (trailing bits are zero, i.e. code 0, which unpacks to nothing).
     /// </summary>

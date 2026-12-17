@@ -13,7 +13,6 @@ namespace GoldBox.Client.Tests;
 /// scripted answers: Train (a refusal, the page, Yes, the level), H (the class change and its effects), Initialize's
 /// notice, Begin back into the running script; Add from Curse (the import <c>tpov_00f8:13c3</c>).
 /// </summary>
-[Collection(AmigaViewStatic.Name)]
 public class SotsbHallFlowTests
 {
     private static string? Dir()
@@ -49,9 +48,8 @@ public class SotsbHallFlowTests
 
         /// <param name="fromModule">The hooks from an imported module's rebuilt data segment
         /// (<c>SotsbProgram.StartMenuSegment</c>, <c>RecalcFor</c>) in place of the folder's START.EXE.</param>
-        /// <param name="amiga">The Amiga keys (<see cref="SotsbMenuHooks.AmigaKeys"/>); DOS's otherwise, whatever the art.</param>
         /// <param name="loads">Load reads the game folder's SAVGAM files (else it fails the test).</param>
-        public Rig(bool fromModule = false, bool amiga = false, bool loads = false)
+        public Rig(bool fromModule = false, bool loads = false)
         {
             var content = new SotsbGameDirectory(Dir()!);
             var art = PorViewArt.Load(content);
@@ -79,7 +77,6 @@ public class SotsbHallFlowTests
                 Recalc = recalc,
                 ProgramDs = ds,
                 Hall = game,
-                AmigaKeys = () => amiga,
             };
             Flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(Temp.FullName, "por")), 1)
             {
@@ -278,204 +275,5 @@ public class SotsbHallFlowTests
         Assert.Equal(3, added.Record[0x111 + 4]);
         Assert.Empty(added.Items);
         Assert.True(added.HasEffect(0x69));
-    }
-
-    /// <summary>
-    /// The Amiga hall (s163, <c>h0:17e7e</c>): Train on an unconscious member is refused ("we only train conscious
-    /// people", h0:df28) with no WHO? gate and the menu steps to the next member (h0:18026); Human Change Class likewise
-    /// steps after its refusal or its list (h0:180ea); Drop asks its own questions with no gate and keeps the member on
-    /// No; View opens the current member's page with no gate.
-    /// </summary>
-    [SotsbDataFact]
-    public void The_amiga_hall_trains_the_current_member_and_steps_on()
-    {
-        static void Run(Rig rig)
-        {
-            for (int i = 0; i < 8; i++)
-                rig.Answers.Enqueue(null); // the messages' keys, the class list's Escape, then the menu's Escape
-            try
-            {
-                rig.Flow.Run();
-            }
-            catch (InvalidOperationException)
-            {
-                // the scripted answers ran out on the menu
-            }
-            Assert.DoesNotContain(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.StartsWith("WHO", StringComparison.OrdinalIgnoreCase) == true);
-        }
-        foreach (var entry in new[] { HallEntry.Train, HallEntry.ChangeClass })
-        {
-            using var rig = new Rig(amiga: true);
-            var g = rig.Game;
-            g.Memory.Write(SotsbStartMenu.HallCell, 0xFF);
-            g.Memory.Party!.CurrentIndex = 0;
-            g.Memory.Party.Members[0].Record[0x1A6] = 1; // not conscious: Train's refusal
-            rig.Answers.Enqueue(entry);
-            Run(rig);
-            Assert.Equal(1, g.Memory.Party.CurrentIndex);
-            if (entry == HallEntry.Train)
-                Assert.DoesNotContain(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.Contains("train", StringComparison.OrdinalIgnoreCase) == true);
-        }
-        {
-            using var rig = new Rig(amiga: true);
-            var party = rig.Game.Memory.Party!;
-            party.CurrentIndex = 2;
-            int count = party.Members.Count;
-            rig.Answers.Enqueue(HallEntry.Delete);                                       // Drop
-            rig.Answers.Enqueue(1);                                       // Drop forever? No
-            rig.Answers.Enqueue(HallEntry.View);
-            Run(rig);
-            Assert.Equal(count, party.Members.Count);
-            Assert.Equal(2, party.CurrentIndex);                         // neither steps
-            Assert.Contains(rig.Asked.OfType<SheetRequest>(), s => ReferenceEquals(s.Character, party.Members[2]));
-        }
-    }
-
-    /// <summary>
-    /// PROGRAM 0's Load under the Amiga keys (<c>h0:17e7e(0)</c>, s163): on with a party (six player characters: no Add,
-    /// C D M V R L S B E), "load anyway?" while not saved (the module's quit question with Load); N keeps everything;
-    /// Y removes every member (<c>h0:21724</c>, no roster write) and, the slot list given up, DS:67F5 stays set as the
-    /// Amiga set it before leaving the menu (<c>h0:181ea</c>).
-    /// </summary>
-    [SotsbDataFact]
-    public void The_amiga_hall_load_asks_and_leaves_the_area_when_given_up()
-    {
-        foreach (bool yes in new[] { false, true })
-        {
-            using var rig = new Rig(amiga: true);
-            var party = rig.Game.Memory.Party!;
-            party.CurrentIndex = 0;
-            int count = party.Members.Count;
-            rig.Answers.Enqueue(HallEntry.Load);
-            rig.Answers.Enqueue(yes ? 0 : 1); // load anyway?
-            if (yes)
-                rig.Answers.Enqueue(null);     // the slot list given up
-            try
-            {
-                rig.Flow.Run();
-            }
-            catch (InvalidOperationException)
-            {
-                // the scripted answers ran out on the menu
-            }
-            var menu = rig.Asked.OfType<PartyMenuRequest>().First();
-            Assert.Equal(9, menu.Items.Count);
-            var question = Assert.IsType<ChoiceRequest>(rig.Asked[1]);
-            Assert.Contains("load anyway", question.MenuPrompt!, StringComparison.OrdinalIgnoreCase);
-            Assert.Equal(yes ? 0 : count, party.Members.Count);
-            Assert.Equal(yes, rig.Game.Vm.LeaveArea);
-            Assert.False(Directory.Exists(rig.Hooks.RosterFolder));
-        }
-        {
-            // a save loaded: the saved flag set (h0:27bde), so the next Load asks nothing; Begin enters the loaded game
-            using var rig = new Rig(amiga: true, loads: true);
-            rig.Game.Memory.Party!.CurrentIndex = 0;
-            rig.Answers.Enqueue(HallEntry.Load);
-            rig.Answers.Enqueue(0);                                        // load anyway? Y
-            rig.Answers.Enqueue(0);                                        // slot A
-            rig.Answers.Enqueue(HallEntry.Load); // no question now
-            rig.Answers.Enqueue(0);                                        // slot A
-            rig.Answers.Enqueue(HallEntry.Begin);
-            var begin = Assert.Throws<HallBeginLoadedException>(rig.Flow.Run);
-            Assert.NotSame(rig.Game, begin.Game);
-            Assert.Equal('A', begin.Slot);
-            Assert.Equal(3, rig.Asked.OfType<ChoiceRequest>().Count());    // the question once, two slot lists
-            Assert.False(rig.Game.Vm.LeaveArea);
-        }
-    }
-
-    /// <summary>
-    /// The Amiga camp's Load (<c>h0:2516</c>, its question asked in the camp): the menu on the running game opens with
-    /// the area loop's removal and load (<c>h0:21718</c>–<c>2174a</c>), no question, then runs as the start-up menu
-    /// <c>h0:17e7e(1)</c> (<c>h0:1773c</c>): Begin enters the loaded game; the slot list given up (the Amiga's program
-    /// exit, fixed as the hall's) leaves the menu with nobody on the running game, DS:67F5 set.
-    /// </summary>
-    [SotsbDataFact]
-    public void The_amiga_camp_load_removes_loads_and_runs_the_start_up_menu()
-    {
-        {
-            using var rig = new Rig(amiga: true, loads: true);
-            rig.Game.Memory.Party!.CurrentIndex = 0;
-            rig.Hooks.CampLoad = true;
-            rig.Answers.Enqueue(0);                                        // slot A
-            rig.Answers.Enqueue(HallEntry.Begin);
-            var begin = Assert.Throws<HallBeginLoadedException>(rig.Flow.Run);
-            Assert.NotSame(rig.Game, begin.Game);
-            Assert.Equal('A', begin.Slot);
-            Assert.IsType<ChoiceRequest>(rig.Asked[0]);                    // the slot list first: no question
-            Assert.Single(rig.Asked.OfType<ChoiceRequest>());
-            Assert.False(rig.Hooks.CampLoad);
-            Assert.False(Directory.Exists(rig.Hooks.RosterFolder));        // the removal writes no roster
-        }
-        {
-            using var rig = new Rig(amiga: true);
-            var party = rig.Game.Memory.Party!;
-            party.CurrentIndex = 0;
-            rig.Hooks.CampLoad = true;
-            rig.Answers.Enqueue(null); // the slot list given up
-            try
-            {
-                rig.Flow.Run();
-            }
-            catch (InvalidOperationException)
-            {
-                // the scripted answers ran out on the menu
-            }
-            Assert.Empty(party.Members);
-            var menu = Assert.IsType<PartyMenuRequest>(rig.Asked[1]);
-            Assert.True(menu.Items.Count < 9); // nobody: the entries with no member (h0:17f80)
-            Assert.True(rig.Game.Vm.LeaveArea); // as the hall's: the running game kept, DS:67F5 set
-        }
-    }
-
-    /// <summary>
-    /// The camp's wiring (<c>ClientPlayer.Camp</c>): under the Amiga art the line has Load (<c>h0:23fe</c>) and L, Y runs
-    /// the host's camp Load once, after the camp has ended; under DOS's the line has no Load and nothing runs.
-    /// </summary>
-    [SotsbDataFact]
-    public void The_camp_runs_the_amiga_load_after_it_ends_and_dos_has_none()
-    {
-        bool was = AmigaView.On;
-        try
-        {
-            foreach (bool amiga in new[] { true, false })
-            {
-                AmigaView.On = amiga;
-                using var rig = new Rig(amiga: amiga);
-                rig.Game.Memory.Party!.CurrentIndex = 0;
-                var p = rig.Player;
-                int calls = 0;
-                bool campOver = false;
-                p.SotsbCampLoad = () =>
-                {
-                    calls++;
-                    campOver = p.Interface != Venue.Camp;
-                };
-                var menus = new List<ChoiceRequest>();
-                rig.Runner.Start(() => p.Camp());
-                for (int guard = 0; rig.Runner.Pending is { } q && guard < 50; guard++)
-                {
-                    object? answer = null;
-                    if (q is ChoiceRequest c && c.Items.Any(i => i.Equals("FIX", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        menus.Add(c);
-                        answer = amiga ? 1 : c.Items.Count - 1; // the shell's LOAD (word 1), or EXIT
-                    }
-                    else if (q is ChoiceRequest)
-                        answer = 0; // load anyway? Y
-                    rig.Runner.Answer(answer);
-                }
-                Assert.Null(rig.Runner.Fault);
-                Assert.False(rig.Runner.Busy);
-                Assert.Single(menus);
-                Assert.Equal(amiga, menus[0].Items.Any(i => i.Equals("LOAD", StringComparison.OrdinalIgnoreCase)));
-                Assert.Equal(amiga ? 1 : 0, calls);
-                Assert.Equal(amiga, campOver);
-            }
-        }
-        finally
-        {
-            AmigaView.On = was;
-        }
     }
 }

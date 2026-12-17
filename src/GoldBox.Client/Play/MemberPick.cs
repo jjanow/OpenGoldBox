@@ -35,7 +35,7 @@ public static class MemberPick
         var party = t.Party;
         var (items, keys) = CampScreens.ParseMenu(menu ?? "Select Exit");
         var pick = start;
-        bool sotsb = t.Sotsb && !AmigaView.On;
+        bool sotsb = t.Sotsb;
         while (true)
         {
             t.RosterDrawnLit(pick);

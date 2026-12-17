@@ -123,18 +123,7 @@ public sealed class SotsbTitleScreen : IScreen
     public static void DrawCredits(IndexedFrame f, TextFont font, Func<int, string?> text)
     {
         f.Clear(0);
-        SotsbFrame.NoCaps = true; // root:1bba's columns have no caps
-        try
-        {
-            Chrome.HLine(f, 1, 0, 39);
-            Chrome.HLine(f, 23, 0, 39);
-            Chrome.VLine(f, 0, 2, 22);
-            Chrome.VLine(f, 39, 2, 22);
-        }
-        finally
-        {
-            SotsbFrame.NoCaps = false;
-        }
+        Chrome.Box(f, 0, 1, 39, 23);
         foreach (var line in SotsbTitle.CreditLines)
             if (text(line.Text) is { } s)
                 Chrome.Text(f, font, line.Column, line.Row, s.Length > 40 - line.Column ? s[..(40 - line.Column)] : s, line.Colour);

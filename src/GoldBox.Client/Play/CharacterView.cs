@@ -118,6 +118,7 @@ public static class CharacterView
 
         public int? SheetMenu(EclCharacter member, ShellSheet sheet, IReadOnlyList<string> words, ShellMenuKeys keys)
         {
+            t.LightWord?.Invoke(keys.Lit ?? 0); // the menu opens on its own word, whatever the last one left lit
             int a = page is not null
                 ? page(member, words)
                 : t.Dialog.Page(new ListRequest(SheetLines(sheet), [], words, words.Count - 1) { SharedHighlight = true }).Action;
@@ -136,7 +137,7 @@ public static class CharacterView
                 // ours: the option marks (ITEM DETAILS, WEAPON SETS) answer below 0
                 return a.Action is PartyQol.DetailsAction || WeaponSetQol.IsMarkAction(a.Action) ? new ShellListAnswer(a.Action, a.Row) : null;
             }
-            var lines = new List<ListLine> { new(AmigaView.Case(c.Name), 15, 1), new(MoneyScreens.MoneyLine(t, c), 14, 1) };
+            var lines = new List<ListLine> { new(c.Name.ToUpperInvariant(), 15, 1), new(MoneyScreens.MoneyLine(t, c), 14, 1) };
             int exit = p.Words.Count;
             var r = t.Dialog.Page(new ListRequest(lines, p.Rows, [.. p.Words, "EXIT"], exit)
             {
@@ -171,7 +172,7 @@ public static class CharacterView
         var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true }; // the heal draws no random number
         var r = CotabPaladin.Heal(paladin, target, heal ?? ((who, amount) => fx.CotabRestoreHitPoints(who, amount, false)));
         if (target is not null)
-            RowMessage(t, Cut40(AmigaView.Case(target.Name)
+            RowMessage(t, Cut40(target.Name.ToUpperInvariant()
                 + x[r == CotabAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
         t.RosterDrawn();
         return r;
@@ -201,7 +202,7 @@ public static class CharacterView
                     who.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
             });
         if (r == CotabAbilityResult.Cured && target is not null)
-            RowMessage(t, Cut40(AmigaView.Case(target.Name) + x[CombatMsg.ViewCured]));
+            RowMessage(t, Cut40(target.Name.ToUpperInvariant() + x[CombatMsg.ViewCured]));
         t.RosterDrawn();
         return r;
     }
@@ -218,7 +219,7 @@ public static class CharacterView
         var r = SotsbPaladin.Heal(paladin, target, (who, amount) => fx.SotsbRestoreHitPoints(who, amount, false),
             (c, id, m, p, f) => EffectHandlers.AddEffect(c, id, m, p, f));
         if (target is not null)
-            RowMessage(t, Cut40(AmigaView.Case(target.Name)
+            RowMessage(t, Cut40(target.Name.ToUpperInvariant()
                 + x[r == SotsbAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
         t.RosterDrawn();
         return r;
@@ -253,9 +254,9 @@ public static class CharacterView
             },
             (c, id, m, p, f) => EffectHandlers.AddEffect(c, id, m, p, f));
         if (r == SotsbAbilityResult.Cured && target is not null)
-            RowMessage(t, Cut40(AmigaView.Case(target.Name) + x[CombatMsg.ViewCured]));
+            RowMessage(t, Cut40(target.Name.ToUpperInvariant() + x[CombatMsg.ViewCured]));
         else if (r == SotsbAbilityResult.CuredHealthy)
-            RowMessage(t, Cut40(AmigaView.Case(paladin.Name) + x[CombatMsg.SotsbViewCuresHealthy]));
+            RowMessage(t, Cut40(paladin.Name.ToUpperInvariant() + x[CombatMsg.SotsbViewCuresHealthy]));
         t.RosterDrawn();
         return r;
     }
@@ -275,7 +276,7 @@ public static class CharacterView
     {
         var w = t.Dialog.Text;
         w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
-        w.Put(TextWindow.Top + 1, TextWindow.Left, AmigaView.Case(who.Name), CombatChooser.NameColour(who));
+        w.Put(TextWindow.Top + 1, TextWindow.Left, who.Name.ToUpperInvariant(), CombatChooser.NameColour(who));
         w.PrintIn(TextWindow.Left, TextWindow.Top + 2, TextWindow.Right, TextWindow.Bottom, text, true, TextWindow.ScriptColour);
     }
 
@@ -364,7 +365,6 @@ public static class CharacterView
             return;
         bool deposit = ItemsPages.SotsbDeposit;
         ItemsPages.SotsbDeposit = t.Sotsb && venue == Venue.Vault;
-        t.ItemsFrameDrawn(); // hunk 10 +0x5660 enters with its redraw flag set
         try
         {
             ShellItems.Run(new ShellUi(t, t.ViewPage), new ItemsRules
@@ -428,7 +428,6 @@ public static class CharacterView
             }
             if (letGo)
                 TradeItem(t, c, item);
-            t.ItemsFrameDrawn();
             return;
         }
         t.TalkOverItemsPage(true);
@@ -464,8 +463,6 @@ public static class CharacterView
         {
             t.TalkOverItemsPage(false);
         }
-        if (e == ItemsEntry.Use && item[CombatRules.ItemEquipped] != 0 && (t.ItemTypes is not { } usable || FightSpells.IsUsable(usable, item)))
-            t.ItemsFrameDrawn(); // hunk 10 +0x5660: the frame again after the use of a readied usable item
     }
 
     // The Items page's text box (START 0x77F8 with (1, 21)–(38, 22), colour 14: 0x21E53, 0x22DF7, 0x22FE2, 0x230CC,
@@ -476,13 +473,11 @@ public static class CharacterView
     /// <summary>START 0x77F8 in the box in colour 14; under the Amiga pages the page's pen 24 (hunk 10, s69).</summary>
     private static void BoxText(TradeContext t, string text, bool clear = true) =>
         t.Dialog.Text.PrintIn(BoxLeft, BoxTop, BoxRight, BoxBottom, text, clear,
-            AmigaView.ItemBoxPen is int pen ? (byte)pen : BoxColour);
+            BoxColour);
 
     private static void BoxBlank(TradeContext t) => t.Dialog.Text.ClearRect(BoxLeft, BoxTop, BoxRight, BoxBottom);
 
-    /// <summary>START 0x2233 (0x1693): the text on row 24 in green, the game-speed pause (PauseOnly), row 24 cleared. The
-    /// Amiga's copy (hunk 13 +0x4928) draws the whole string (no per-word wait) and waits speed · 100 ms
-    /// (<see cref="AmigaView.MessagePause"/>). Curse's <c>tpov_00ed:172c</c>: row 24 cleared, the text (string[40]) at
+    /// <summary>START 0x2233 (0x1693): the text on row 24 in green, the game-speed pause (PauseOnly), row 24 cleared. Curse's <c>tpov_00ed:172c</c>: row 24 cleared, the text (string[40]) at
     /// column 0 in colour 10, <c>root:57f9</c> = Delay(DS:4FC2 × 100 ms), row 24 cleared (DOSBox-X s117: the camp
     /// View's "MATHEW FEELS BETTER" 0.40 s at speed 4; the Client held PoR's 0.9 s).</summary>
     internal static void RowMessage(TradeContext t, string text)
@@ -491,14 +486,11 @@ public static class CharacterView
             t.Dialog.Ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
 
-    /// <summary>The game-speed pause of the venue's game: PoR's PauseOnly (× 225 ms; the Amiga's × 100), Curse's only
-    /// one <c>root:57f9</c> (× 100 ms, <see cref="CampContext.CotabHold"/>); SotSB's row message <c>tpov_0151:16e3</c>
-    /// waits <c>root:5ff7</c>, Delay(DS:67D6 × 100) ms, Curse's (read s158).</summary>
+    /// <summary>The message pause (<see cref="ShellTiming.Message"/>).</summary>
     private static TimeSpan Hold(TradeContext t) =>
-        t.Cotab || t.Sotsb ? CampContext.CotabHold(t.GameSpeed) : AmigaView.MessagePause(t.GameSpeed);
+        ShellTiming.Message(t.GameSpeed);
 
-    /// <summary>PauseOnly (START 0x7E4E): DS:49E2 × 225 ms, no key (the Amiga's Sell / Id: hunk 10 +0x6096 / +0x64A0,
-    /// speed · 100 ms).</summary>
+    /// <summary>PauseOnly (START 0x7E4E): the message pause with no text and no key.</summary>
     private static void PauseOnly(TradeContext t)
     {
         if (Hold(t) is { Ticks: > 0 } pause)
@@ -543,7 +535,7 @@ public static class CharacterView
                 BoxBlank(t);
                 return false;
             case true:
-                var name = AmigaView.Case(c.Name);
+                var name = c.Name.ToUpperInvariant();
                 d.Text.ClearRect(BoxLeft, BoxTop, BoxRight, BoxBottom);
                 d.Text.Put(BoxTop, BoxLeft, name, CombatChooser.NameColour(c)); // START 0x23B6 at (1, 21)
                 d.Text.MoveTo(BoxLeft + name.Length + 1, BoxTop);               // DS:5E24 = name length + 2
@@ -569,7 +561,7 @@ public static class CharacterView
             // SotSB's handler tpov_0100:1a23 (SotsbItemHandler, sotsb-party.md section 8) needs the SotSB kit's spells: without
             // one a magic item is neither readied nor unreadied, rather than flipping +0x34 with no handler.
             Console.Error.WriteLine("(b) no-engine fallback (no SotSB kit attached): readying a magic item (its handler tpov_0100:1a23) refused");
-            RowMessage(t, ClientGame.RefusalLine("magic items"));
+            RowMessage(t, ClientPlayer.RefusalLine("magic items"));
             return;
         }
         // SotSB tpov_0100:1c0f: on the record's equipment pointers when the recalculations are attached (SotsbReady),

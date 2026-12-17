@@ -75,9 +75,9 @@ public class IntroScreenTests
         screen.Update(input);
         Assert.Equal(IntroStep.Credits, screen.Step);
         screen.Draw(f, input);
-        // The first line, colour 10 at column 5 of row 1; the frame's corner at (0, 4) with no art is the stand-in.
+        // The first line, colour 10 at column 5 of row 1; the shell's frame has its corner at (0, 4).
         Assert.Equal(10, f[5 * 8, 1 * 8]);
-        Assert.Equal(Chrome.Yellow, f[0, 4 * 8]);
+        Assert.Equal(ShellFrame.Pixel(ShellFrame.Piece.Corner, 1, 0), f[1, 4 * 8]);
         Assert.Equal(0, f[3 * 8, 1 * 8]);
 
         // The 10 seconds run out: the screen leaves once.

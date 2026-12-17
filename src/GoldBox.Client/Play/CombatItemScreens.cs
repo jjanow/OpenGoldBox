@@ -32,21 +32,9 @@ public sealed class CombatPage
     public bool ShowSelection { get; set; } = true;
     /// <summary>The row for the Client's pad / mouse hint and number buttons (not the program's): a row the page leaves empty.</summary>
     public int HintRow { get; init; } = 22;
-    /// <summary>Texts in an Amiga colour (<see cref="GoldBox.Core.Explore.TextFont.DrawAmiga"/>; the Amiga View page's
-    /// hit points, <see cref="AmigaView"/>); empty otherwise.</summary>
-    public List<(int Col, int Row, string Text, int AmigaColour)> AmigaTexts { get; } = [];
-    /// <summary>The portrait window's head and body pictures (the Amiga View page, <see cref="AmigaView"/>), or null.</summary>
-    public (int Head, int Body)? Portrait { get; init; }
     /// <summary>The box (1, 21)–(38, 22) as a text window drew it (0x21DAA's scribe warning: the name in its colour,
     /// the warning printed after it), drawn as its runs; null when none.</summary>
     public TextWindow? Box { get; set; }
-
-    /// <summary>
-    /// Under the Amiga pages, the list window's cells as the list routine drew them (<see cref="TextWindow.ListRows"/>),
-    /// carried from the page before while the frame was not drawn again: its <see cref="TextWindow.FrameSpill"/> is the
-    /// rows' pass-2 pixels left on the frame column x 312 (FS-UAE s71). Null under DOS art.
-    /// </summary>
-    public TextWindow? ListCells { get; set; }
 }
 
 /// <summary>The Items page of 0x21F32 (a fight's Use and every View's Items: the party menu, hall, camp, shop, temple,
@@ -86,14 +74,10 @@ public static class ItemsPages
     /// read s52). SotSB (a 439-byte record): braid on rows 0 and 23 only (its page's frame
     /// FUN_0000_1ec1, the whole-screen one; DOSBox-X s158).
     /// </summary>
-    /// <param name="listCells">The list window of the Items page before (<see cref="CombatPage.ListCells"/>) when the
-    /// loop draws only the rows again: hunk 10 +0x5660 draws the frame on entry, after Trade and after a Use of a usable
-    /// item (and once after start-up, flag hunk 32 +0x14E3), else only the list routine's rows; null = the frame drawn.</param>
     public static CombatPage Build(CombatText text, EclCharacter c, IReadOnlyList<byte[]> items, Func<byte[], string> itemName,
-        int selected, bool grey, TextWindow? listCells = null, Func<byte[], char>? mark = null)
+        int selected, bool grey, Func<byte[], char>? mark = null)
     {
-        // Under the Amiga pages the program's own case (AmigaView.Case: its font's lower case differs).
-        string T(CombatMsg m) => AmigaView.On ? text.Raw(m) : text[m];
+        string T(CombatMsg m) => text[m];
         var yn = T(CombatMsg.YesNo).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string yes = yn.ElementAtOrDefault(0) ?? "YES", no = yn.ElementAtOrDefault(1) ?? "NO";
         // Ours, option WEAPON SETS: the set letter (M, S, F, B) in brackets after the name.
@@ -110,19 +94,8 @@ public static class ItemsPages
             LastRow = 22,
             Selected = Math.Clamp(selected, 0, Math.Max(0, rows.Count - 1)),
         };
-        if (AmigaView.On)
-        {
-            // The Amiga list routine's rows (hunk 13 +0x3006) in the window (1, 5)–(38, 22): a row reaching column 38
-            // (the ready column and a 32-character name) leaves its pass-2 pixels on the frame when blanked.
-            page.ListCells = listCells ?? new TextWindow(page.RowCol, page.FirstRow, TextWindow.Right, page.LastRow)
-            {
-                KeepsFrameSpill = true,
-            };
-            int top = Screens.PageChrome.PageTop(page);
-            page.ListCells.ListRows([.. rows.Skip(top).Select(r => (r, TextWindow.ScriptColour))]); // green, colour 10
-        }
-        string name = AmigaView.Case(c.Name);
-        page.Texts.Add((1, 1, name + AmigaView.Case("'s"), SheetRules.NameColour(c)));
+        string name = c.Name.ToUpperInvariant();
+        page.Texts.Add((1, 1, name + "'s".ToUpperInvariant(), SheetRules.NameColour(c)));
         page.Texts.Add((name.Length + 4, 1, T(CombatMsg.ItemsTitle).Trim(), 10));
         page.Texts.Add((1, 3, T(CombatMsg.ItemsHeading).Trim(), 15));
         if (mark is not null) // ours, option WEAPON SETS: the word a click steps the selected item's mark with
@@ -189,10 +162,10 @@ public sealed partial class CombatChooser
     private bool Detect => View.Fight?.List.Any(m => m[FightRules.Hostile] == 0 && m.HasEffect(5)) ?? false;
 
     private string ItemName(byte[] item) =>
-        AmigaView.Case(ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim());
+        ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim().ToUpperInvariant();
 
     private string SpellLabel(int spell) =>
-        AmigaView.Case(SpellName(spell) ?? "SPELL " + spell.ToString(CultureInfo.InvariantCulture));   // the Amiga draws the stored case
+        (SpellName(spell) ?? "SPELL " + spell.ToString(CultureInfo.InvariantCulture)).ToUpperInvariant();   // the Amiga draws the stored case
 
     /// <summary>
     /// The memorised list (0x239D6 kind 0, as the camp's: camp.md "Spell lists"): each slot 0x17–0x2B with a byte
@@ -215,7 +188,7 @@ public sealed partial class CombatChooser
             if (level != last)
             {
                 labels.Add(rows.Count);
-                rows.Add(AmigaView.Case(Resources().LevelName(level) ?? "LEVEL " + level.ToString(CultureInfo.InvariantCulture)));
+                rows.Add((Resources().LevelName(level) ?? "LEVEL " + level.ToString(CultureInfo.InvariantCulture)).ToUpperInvariant());
                 ids.Add(0);
                 last = level;
             }
@@ -246,7 +219,7 @@ public sealed partial class CombatChooser
             {
                 labels.Add(rows.Count);
                 int level = headings[h].Level;
-                rows.Add(AmigaView.Case(Resources().LevelName(level) ?? "LEVEL " + level.ToString(CultureInfo.InvariantCulture)));
+                rows.Add((Resources().LevelName(level) ?? "LEVEL " + level.ToString(CultureInfo.InvariantCulture)).ToUpperInvariant());
                 ids.Add(0);
             }
             var (id, count) = list[i];
@@ -459,7 +432,6 @@ public sealed partial class CombatChooser
     {
         // The sheet leaves rows 13–14, 16 and 19 empty: the Client's hint goes on 19, or on 16 when the WEAPON SETS
         // line (the other set's weapon) takes 19.
-        // Under the Amiga art the portrait window as on the party menu's page (AmigaView.Portrait).
         byte[]? weapon = null, armour = null;
         if (View.Fight is { } fight)
         {
@@ -469,9 +441,9 @@ public sealed partial class CombatChooser
         }
         var spare = WeaponSetQol.Spare(c, weapon, View.Fight?.Items);
         _viewSwapRow = spare is null ? null : ShellSheetPage.SpareRow;
-        var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16, Portrait = AmigaView.Portrait(c, PortraitsOn()) };
+        var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16 };
         var sheet = SheetRules.Por(Resources(), c, weapon, armour,
-            i => AmigaView.Case(ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim()),
+            i => ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim().ToUpperInvariant(),
             spare);
         page.Texts.AddRange(ShellSheetPage.Cells(sheet).Select(x => (x.Col, x.Row, x.Text, x.Colour)));
         return page;
@@ -498,8 +470,7 @@ public sealed partial class CombatChooser
     /// <summary>The View page after a choice that does not redraw it: the old texts, the money lines new.</summary>
     private CombatPage MoneyRedrawn(EclCharacter c, CombatPage old)
     {
-        var page = new CombatPage { FrameRows = old.FrameRows, HintRow = old.HintRow, Portrait = old.Portrait };
-        page.AmigaTexts.AddRange(old.AmigaTexts);
+        var page = new CombatPage { FrameRows = old.FrameRows, HintRow = old.HintRow };
         page.Texts.AddRange(old.Texts.Where(t => !InMoneyBox(t.Col, t.Row)));
         page.Texts.AddRange(ViewPage(c).Texts.Where(t => InMoneyBox(t.Col, t.Row)));
         return page;
@@ -580,11 +551,8 @@ public sealed partial class CombatChooser
     /// <summary>The Items page shown last (its list cells are carried while it is still the page on screen).</summary>
     private CombatPage? _itemsShown;
 
-    // The loop of hunk 10 +0x5660 draws only the rows again while the page stays up (Ready, Drop, Halve, Join); after
-    // Exit, the use of a usable item or anything that put another page up, the frame is drawn again.
     private CombatPage ItemsPage(EclCharacter c, IReadOnlyList<byte[]> items) =>
         ItemsPages.Build(Text, c, items, ItemName, _itemRow, grey: !_fromView,
-            View.Page is { } shown && ReferenceEquals(shown, _itemsShown) ? shown.ListCells : null,
             WeaponSetQol.On ? it => WeaponSetQol.MarkLetter(c, it, View.Fight?.Items) : null);
 
     public ItemChoice ChooseItem(EclCharacter c, IReadOnlyList<ItemsEntry> entries, IReadOnlyList<byte[]> items)
@@ -635,11 +603,11 @@ public sealed partial class CombatChooser
         {
             // START 0x77F8 in the box (1, 21)–(38, 22), as the camp's page (CharacterView): printed, its word wrap, typed
             // per character while DS:4A00 is set (DOSBox-X s69: the fight's Drop types it as the panel's texts do).
-            var box = new TextWindow { Typed = TypeDelay, WordTyped = WordDelay };
+            var box = new TextWindow { Typed = TypeDelay };
             page.Box = box;
             page.ShowSelection = false;
             box.PrintIn(1, 21, 38, 22, Text[CombatMsg.Your] + ItemName(item) + " " + Text[CombatMsg.GoneForever].Trim(), true,
-                AmigaView.ItemBoxPen is int pen ? (byte)pen : (byte)14);
+                (byte)14);
         }
         bool yes = AskYesNo(Text[CombatMsg.DropIt], 1);
         if (page is not null)
@@ -664,13 +632,13 @@ public sealed partial class CombatChooser
         {
             // The name at once (START 0x23B6), the warning through START 0x77F8: typed per character while DS:4A00 is set
             // (DOSBox-X s69, Darkstar's flagged scroll in save D's goblin fight).
-            var box = new TextWindow { Typed = TypeDelay, WordTyped = WordDelay };
+            var box = new TextWindow { Typed = TypeDelay };
             page.Box = box;
             page.ShowSelection = false;
             string name = Name(c);
             box.Put(21, 1, name, NameColour(c));
             box.MoveTo(1 + name.Length + 1, 21);
-            box.PrintIn(1, 21, 38, 22, Text[CombatMsg.ScribeWarning], false, AmigaView.ItemBoxPen is int pen ? (byte)pen : (byte)14);
+            box.PrintIn(1, 21, 38, 22, Text[CombatMsg.ScribeWarning], false, (byte)14);
         }
         bool yes = AskYesNo(Text[CombatMsg.OkayToLose], 1);
         if (page is not null)
@@ -745,7 +713,6 @@ public sealed partial class CombatChooser
         {
             FrameRows = [0, 23],
             HintRow = 19,
-            Portrait = page.Portrait,
             // Each row: the name right-aligned to end at column 19, a space, the amount from column 21.
             Rows = [.. order.Select(k => SheetRules.CoinName(r, k).PadLeft(width) + " " +
                                          FightItemScreens.Coins(c, k).ToString(CultureInfo.InvariantCulture))],
@@ -758,7 +725,6 @@ public sealed partial class CombatChooser
         // (The kept page may show a coin kind the drop just emptied: the whole money box 0x21547 clears goes.)
         bool MoneyLine(int col, int row) => InMoneyBox(col, row);
         coinPage.Texts.AddRange(page.Texts.Where(t => !MoneyLine(t.Col, t.Row)));
-        coinPage.AmigaTexts.AddRange(page.AmigaTexts.Where(t => !MoneyLine(t.Col, t.Row)));
         View.Page = coinPage;
         View.Mode = CombatMode.Page;
         var a = Ask(new PageRequest([Text[CombatMsg.ViewExit].Trim()], Text[CombatMsg.SelectCoin].Trim() + " ", 0) { PickRows = true }) as ListAnswer;
@@ -766,8 +732,8 @@ public sealed partial class CombatChooser
             return null;
         int kind = SheetRules.PickedCoin(r, order[a.Row]); // 0x234E1 → 0x2581C
         coinPage.Selected = a.Row;
-        string prompt = AmigaView.AmountPrompt(GameText.Cat(GameText.Cat(Text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)), Text[CombatMsg.WillYouDrop]));
-        var typed = AmigaView.Number(Ask, new TextRequest(prompt, true, AmigaView.AmountLength(AmigaView.On)) { Maximum = FightItemScreens.Coins(c, kind) });
+        string prompt = GameText.Cat(GameText.Cat(Text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)), Text[CombatMsg.WillYouDrop]).TrimEnd();
+        var typed = (Ask(new TextRequest(prompt, true, 6) { Maximum = FightItemScreens.Coins(c, kind) }) as string);
         ushort amount = ushort.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : (ushort)0;
         return (kind, amount);
     }
@@ -801,7 +767,7 @@ public sealed partial class CombatChooser
             if (r.HeadingLevel is { } l)
             {
                 labels.Add(rows.Count);
-                rows.Add(AmigaView.Case(Resources().LevelName(l) ?? "LEVEL " + l.ToString(CultureInfo.InvariantCulture)));
+                rows.Add((Resources().LevelName(l) ?? "LEVEL " + l.ToString(CultureInfo.InvariantCulture)).ToUpperInvariant());
                 ids.Add(0);
             }
             rows.Add((r.Pending ? " *" : "  ") + SpellLabel(r.Spell));

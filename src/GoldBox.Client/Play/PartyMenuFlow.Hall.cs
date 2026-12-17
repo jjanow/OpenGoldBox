@@ -54,7 +54,7 @@ public sealed partial class PartyMenuFlow
                 return i;
             if (a is int m && keys.Members && m is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember)
                 return ShellMenuKeys.Member(m);
-            if (keys.Hidden && (a is char || ReferenceEquals(a, CotabAmigaFreeTraining)))
+            if (keys.Hidden && a is char)
                 return ShellMenuKeys.HiddenAnswer;
             return null;
         }
@@ -139,7 +139,7 @@ public sealed partial class PartyMenuFlow
         },
         Exit = () =>
         {
-            if (!YesNo(AmigaView.HallQuit(texts.QuitToDos))) // the Amiga names the Workbench (s48 fix)
+            if (!YesNo(texts.QuitToDos)) // the Amiga names the Workbench (s48 fix)
                 return false;
             // 0x19E0E: with a party, the save (slot menu, Escape asks again) until one is written, unless one was since
             // the last other key (DS:557D); then the quit 0899:0000.

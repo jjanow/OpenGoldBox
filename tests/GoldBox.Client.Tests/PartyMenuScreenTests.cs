@@ -67,11 +67,11 @@ public class PartyMenuScreenTests
     }
 
     private static Rig Start(uint seed, Action<PartyMenuFlow, CreationTables, BaseItemTable>? setup = null, string? saves = null,
-        string? word = null, Action<PartyMenuFlow, ScriptRunner>? script = null, bool cotab = false)
+        string? word = null, Action<PartyMenuFlow, ScriptRunner>? script = null, bool cotab = false, double rate = 1)
     {
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
-        var runner = new ScriptRunner();
+        var runner = new ScriptRunner { Clock = new RunClock { Rate = rate } };
         Rig? rig = null;
         var player = new ClientPlayer(runner, () => rig!.Game!.Memory) { Resources = ClientResources.Load(dir), Game = () => rig!.Game };
         var who = new PorPlayer(player, player, player, player, QuickFight: true);
@@ -163,7 +163,7 @@ public class PartyMenuScreenTests
             r.Act(GameAction.MenuRight);
         var icon = Drawn(r);
         // The combat palette (0x3081D, colours 0 and 8 swapped): row 24's ground and the frame's gaps are dark grey.
-        Assert.Equal([8], Cell(icon, 5, 24));
+        Assert.Equal([8], Cell(icon, 39, 24));
         Assert.Equal([8], Cell(icon, 20, 12));
         Assert.Contains((byte)8, Cell(icon, 10, 0));
         Assert.Equal([15, 15, 15, 15, 10, 15, 10], new[] { 0, 4, 6, 10, 11, 12, 15 }.Select(c => Cell(icon, c, 24).Max()));
@@ -425,7 +425,7 @@ public class PartyMenuScreenTests
         // START 0x7DF8: the refusal in yellow on the bottom line for game speed × 225 ms, then the menu again with its
         // prompt and no key (DOSBox-X s25).
         var pause = Assert.IsType<DelayRequest>(r.Runner.Pending);
-        Assert.Equal(TimeSpan.FromMilliseconds(225), pause.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), pause.Duration);
         Assert.Equal(14, r.Flow.Hall.Message!.Value.Colour);
         Assert.StartsWith("MOD", r.Flow.Hall.Message!.Value.Text);
         r.Runner.Answer(null);
@@ -896,7 +896,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.Escape);
         Assert.IsType<SheetRequest>(r.Runner.Pending);         // the page again
         r.Key(Keys.None);
-        Assert.Equal(0, r.Flow.Highlight.Index);               // the shared cell as the list left it: its first word lit
+        Assert.Equal(1, r.Flow.Highlight.Index);               // View comes back with SPELLS lit
         r.Key(Keys.S);
         Assert.IsType<ListRequest>(r.Runner.Pending);
         r.Key(Keys.E);                                         // Exit, the same
@@ -1058,7 +1058,7 @@ public class PartyMenuScreenTests
         Assert.IsType<CharacterPageRequest>(r.Runner.Pending); // the coin list again
         r.Key(Keys.Escape);
         var page = Assert.IsType<SheetRequest>(r.Runner.Pending);
-        Assert.Equal(0, r.Flow.Highlight.Index);               // View back on Items
+        Assert.Equal(2, r.Flow.Highlight.Index);               // View comes back with DROP lit
         Assert.Same(me, page.Character);                       // the shell's page shows the record as it stands
         Assert.Equal(weight - 1, page.Character.Word(0x102));
         r.Key(Keys.E);
@@ -1094,9 +1094,7 @@ public class PartyMenuScreenTests
         int kind = SheetRules.MoneyKinds(one)[0];
         ushort held = FightItemScreens.Coins(one, kind), had = FightItemScreens.Coins(two, kind);
         Assert.True(held is > 0 and < 10000);
-        // The Items page's T put the shared cell on its 2nd word; the pick (Exit lit) and View keep it: DROP lit.
-        Assert.Equal(1, r.Flow.Highlight.Index);
-        r.Act(GameAction.MenuLeft);                            // the pad: to TRADE, A
+        Assert.Equal(0, r.Flow.Highlight.Index);               // ITEMS is gone from the line: TRADE, the first word, lit
         r.Act(GameAction.Confirm);
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);
         Assert.Contains(Chrome.White, Cell(Drawn(r), 1, 5));   // the pick starts on the last one traded with
@@ -1248,7 +1246,7 @@ public class PartyMenuScreenTests
 
         r.Key(Keys.J);
         Assert.IsType<DelayRequest>(r.Runner.Pending);
-        Assert.Equal(TimeSpan.FromMilliseconds(225), ((DelayRequest)r.Runner.Pending!).Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), ((DelayRequest)r.Runner.Pending!).Duration);
         Assert.Equal((r.Flow.Hall.Message!.Value.Text, (byte)10), r.Flow.Hall.Message);
         Assert.StartsWith("I UNDERSTAND", r.Flow.Hall.Message!.Value.Text);
         WaitPause(r);
@@ -1323,7 +1321,7 @@ public class PartyMenuScreenTests
     [PorFact]
     public void Keys_typed_during_js_message_are_read_as_the_program_reads_them()
     {
-        using var r = Start(23, word: Word());
+        using var r = Start(23, word: Word(), rate: 0.2); // the message stands half a second: time to type under it
         AddHero(r);
         r.Input.Update(default, new GamePadState(default, default, new GamePadButtons(Buttons.LeftStick), default), default,
             TimeSpan.Zero, _ => null);
@@ -1370,7 +1368,7 @@ public class PartyMenuScreenTests
         using var r = Start(1, script: (_, runner) =>
         {
             name = runner.Ask(new TextRequest("NAME:", false, EclCharacter.MaxNameLength));
-            amount = runner.Ask(new TextRequest("HOW MUCH?", true, AmigaView.AmountLength(false)) { Maximum = 65535 });
+            amount = runner.Ask(new TextRequest("HOW MUCH?", true, 6) { Maximum = 65535 });
         });
         r.Key(Keys.B);
         r.Key(Keys.OemPeriod);
@@ -1436,40 +1434,5 @@ public class PartyMenuScreenTests
             Assert.False(r.Host.Quitted);
             Assert.Null(r.Game);
         }
-    }
-
-    /// <summary>
-    /// Curse's start menu under the Amiga keys (its key hook h0:17230, s164, cotab-amiga-art.md section 7.2): keypad 7 / 1
-    /// (0x107 / 0x105) answer the previous / next member, the digits' row nothing, J free training with no word; the
-    /// Client's member keys stay. Under DOS's keys the digits' row 7 / 1 pick as before (0x19C77's keypad flag, s60).
-    /// </summary>
-    [PorFact]
-    public void Cotab_amiga_start_menu_picks_with_the_keypad_only()
-    {
-        var answers = new List<object?>();
-        using var r = Start(1, cotab: true, script: (flow, runner) =>
-        {
-            for (int i = 0; i < 9; i++)
-                answers.Add(runner.Ask(new PartyMenuRequest([("CREATE", HallEntry.Create)])));
-        });
-        r.Input.AmigaKeys = true;
-        r.Key(Keys.NumPad7);                     // no current member: the hook does nothing (h0:17266)
-        Assert.Empty(answers);
-        r.Flow.Party.Members.Add(new GoldBox.Core.Ecl.EclCharacter(null, 0x1A6, GoldBox.Core.Ecl.CreatureLayout.Cotab) { Name = "ANNA" });
-        r.Flow.Party.CurrentIndex = 0;
-        r.Key(Keys.NumPad7);
-        r.Key(Keys.NumPad1);
-        r.Key(Keys.D7);                          // a plain digit: no entry, no answer
-        r.Key(Keys.D1);
-        r.Act(GameAction.PreviousMember);        // Home stays
-        r.Act(GameAction.NextMember);
-        r.Key(Keys.J);                           // the hook's J: free training, no word asked
-        r.Input.AmigaKeys = false;
-        r.Key(Keys.D7);                          // DOS's keys: the digits' row picks
-        r.Key(Keys.D1);
-        r.Key(Keys.J);                           // DOS's J: the password test
-        Assert.Equal(new object?[] { ChoiceRequest.PreviousMember, ChoiceRequest.NextMember, ChoiceRequest.PreviousMember,
-            ChoiceRequest.NextMember, PartyMenuFlow.CotabAmigaFreeTraining, ChoiceRequest.PreviousMember,
-            ChoiceRequest.NextMember, PartyMenuFlow.PasswordAnswer }, answers);
     }
 }

@@ -18,7 +18,7 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest, object?> ask, Func<int> speed,
     CombatText texts, Func<bool> resting, Action<SoundCue>? cue = null, Action? framed = null,
-    Action<EclCharacter>? revived = null, Action? listDrawn = null, Func<int, TimeSpan>? hold = null)
+    Action<EclCharacter>? revived = null, Action? listDrawn = null)
 {
     /// <summary>
     /// Shows the event's message as the program does outside a fight; false for an event this class does not draw (the
@@ -114,7 +114,7 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
         if (r == TextWindow.Top)
             framed?.Invoke(); // the box's frame drawn again (03F1:0000)
         window.ClearRect(TextWindow.Left, r, TextWindow.Right, TextWindow.Bottom);
-        window.Put(r + 1, TextWindow.Left, AmigaView.Case(c.Name), CombatChooser.NameColour(c));
+        window.Put(r + 1, TextWindow.Left, c.Name.ToUpperInvariant(), CombatChooser.NameColour(c));
         window.PrintIn(TextWindow.Left, r + 2, TextWindow.Right, TextWindow.Bottom, text, true, TextWindow.ScriptColour);
         if (pause)
         {
@@ -126,20 +126,17 @@ public sealed class OutsideEffectMessages(TextWindow window, Func<PlayerRequest,
     /// <summary>START 0x2383 outside a fight: (1, 18)–(38, 22) cleared.</summary>
     private void Clear() => window.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
 
-    /// <summary>PauseOnly (START 0x709:0x0DBE): DS:49E2 × 225 ms; speed 0 waits nothing. The Amiga's creature message
-    /// routine (hunk 13 +0x4A7C): speed · 100 ms (<see cref="AmigaView.MessagePause"/>). <c>hold</c>, when given,
-    /// replaces it (Curse's camp cast: <c>root:57f9</c>, speed × 100 ms).</summary>
+    /// <summary>The message pause (<see cref="ShellTiming.Message"/>); speed 0 waits nothing.</summary>
     private void Pause()
     {
-        if ((hold ?? AmigaView.MessagePause)(speed()) is { Ticks: > 0 } pause)
+        if (ShellTiming.Message(speed()) is { Ticks: > 0 } pause)
             ask(new DelayRequest(pause));
     }
 
-    /// <summary>START 0x1693 (0x2233): row 24 cleared, the text at column 0 in green, PauseOnly, row 24 cleared (the
-    /// Amiga's hunk 13 +0x4928: speed · 100 ms).</summary>
+    /// <summary>START 0x1693 (0x2233): row 24 cleared, the text at column 0 in green, the message pause, row 24 cleared.</summary>
     private void BottomLine(string text)
     {
-        if (AmigaView.MessagePause(speed()) is { Ticks: > 0 } pause)
+        if (ShellTiming.Message(speed()) is { Ticks: > 0 } pause)
             ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
 }

@@ -100,7 +100,7 @@ public static partial class VenueScreens
             {
                 SotsbShop.BuyResult.NotEnoughMoney => t.Text[Msg.ShopNoMoney],
                 SotsbShop.BuyResult.CannotCarry => t.Text[Msg.ShopOverloaded],
-                _ => AmigaView.Case(c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)),
+                _ => (c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)).ToUpperInvariant(),
             };
         if (t.Cotab)
             return CotabVenues.Buy(c, t.Pool, item, CotabVenues.BuyPrice(CotabVenues.Value(item), cls), Carry, t.Recalculate) switch
@@ -133,9 +133,9 @@ public static partial class VenueScreens
             var outcome = AmmoShop.Buy(stacks[k], choice, price => price <= ushort.MaxValue && (t.Cotab
                 ? CotabVenues.PayGold(c, t.Pool, (ushort)price)
                 : Money.Pay(c, t.Pool, (ushort)price, wideCharacterTotal: false)) != Money.Payer.None);
-            return AmigaView.Case(AmmoShop.Said(c.Name, choice, outcome));
+            return AmmoShop.Said(c.Name, choice, outcome).ToUpperInvariant();
         },
-        NoWeapons = () => AmigaView.Case(AmmoShop.NoWeapons(t.Current?.Name ?? "")),
+        NoWeapons = () => AmmoShop.NoWeapons(t.Current?.Name ?? "").ToUpperInvariant(),
     };
 
     /// <summary>
@@ -151,14 +151,6 @@ public static partial class VenueScreens
     }
 
     /// <summary>
-    /// The pen the Amiga's window routine (hunk 25 +0x19F4) draws a centred title in: Buy (hunk 22 +0x5404) and the take
-    /// (hunk 19 +0x7DC) pass the raw colour 15 to the string routine, the glyph routine's rule makes it 15 + 16 − 1 = 30
-    /// (FS-UAE s47: "Shop" orange, not DOS 15's usual grey pen 16). Camp Display's title passes the same (hunk 1 +0x46BA,
-    /// read, not seen); the other callers pass empty titles (the party-killed window's "The END!" is erased by its message).
-    /// </summary>
-    public const int WindowTitlePen = 30;
-
-    /// <summary>
     /// A stock row (0x6D04): 30 spaces, the value right-aligned in them, then the name copied over from the first
     /// character and the length set to 30, so a name of 30 characters or more hides the value (DOSBox-X s46: the
     /// cleric scroll's 29 letters and the naming routine's closing space cover it, the row shows the name alone).
@@ -172,39 +164,6 @@ public static partial class VenueScreens
         for (int i = 0; i < name.Length && i < PriceField; i++)
             row[i] = name[i];
         return new string(row);
-    }
-
-    /// <summary>
-    /// The Amiga's stock row as its program builds it (hunk 22 +0x531E, read s72), kept as the record of an original
-    /// bug: the Client shows <see cref="PriceRow"/> (DOS's row) under every art (docs/re/original-bugs.md). On the stack
-    /// the 30-space template (its NUL in cell 30) lies just below the value's digits (cell 31 on, then their NUL); the
-    /// digits are copied right-aligned into cells 30 − L..29 and the name then into cells 0..n − 1 with no bound, and the
-    /// row is the C string from cell 0. So a name of 30 characters or fewer gives DOS's row; a name of 31 (the naming
-    /// routine's closing space included) covers only the NUL and the row runs on into the whole value; a longer one
-    /// covers the value's first n − 31 digits as well and the row shows only the rest (FS-UAE s72). A name that also
-    /// covers the digits' NUL runs on into the digit area's later bytes up to cell 38 (the copy to the node stops at 40
-    /// bytes with a NUL; read s73): an earlier, longer value's digits of the same list, else stale stack bytes from
-    /// earlier calls. Not modelled (no PoR item reaches it; the Client shows DOS's row): null.
-    /// </summary>
-    public static string? AmigaPriceRow(string name, ushort value)
-    {
-        string v = value.ToString(CultureInfo.InvariantCulture);
-        var cells = new char[PriceField + 1 + v.Length + 1];
-        for (int i = 0; i < PriceField; i++)
-            cells[i] = ' ';
-        cells[PriceField] = '\0';
-        for (int i = 0; i < v.Length; i++)
-        {
-            cells[PriceField + 1 + i] = v[i];
-            cells[PriceField - v.Length + i] = v[i];
-        }
-        cells[^1] = '\0';
-        if (name.Length >= cells.Length)
-            return null;
-        for (int i = 0; i < name.Length; i++)
-            cells[i] = name[i];
-        int end = Array.IndexOf(cells, '\0');
-        return new string(cells, 0, end);
     }
 
     private const int PriceField = 30;
@@ -229,7 +188,7 @@ public static partial class VenueScreens
         var all = t.Sotsb
             ? (t.TempleNames is { Count: SotsbTemple.Rows } own ? own : SotsbCures)
             : t.TempleNames ?? (t.Cotab ? CotabCures : OurCures);
-        var names = all.Select(n => AmigaView.Case(n)).ToList();
+        var names = all.Select(n => n.ToUpperInvariant()).ToList();
         int entries = t.Sotsb ? SotsbTemple.Rows - 1 : t.Cotab ? CotabVenues.HealRows : 9; // PoR's 10th row leaves
         var rule = GoldBox.Core.Shell.Rules1992.RepairRule.Totsf;
         return new TempleVenue
@@ -241,12 +200,12 @@ public static partial class VenueScreens
             },
             Leave = t.RosterDrawn,
             Cures = () => [.. names.Take(entries)],
-            HealTitle = () => t.Current is { } c ? AmigaView.Case(c.Name) + t.Text[Msg.HowCanWeHelp] : null,
+            HealTitle = () => t.Current is { } c ? c.Name.ToUpperInvariant() + t.Text[Msg.HowCanWeHelp] : null,
             Heal = i =>
             {
                 if (t.Current is not { } c || Seam(t, "CURE", i))
                     return;
-                string who = AmigaView.Case(c.Name);
+                string who = c.Name.ToUpperInvariant();
                 if (t.Sotsb)
                     new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)i, c);
                 else if (t.Cotab)
@@ -270,7 +229,7 @@ public static partial class VenueScreens
                         if (CombatText.SpellMessage(e) is { } m)
                         {
                             string text = t.CombatTexts[m.Text];
-                            MemberMessage(t, who2, AmigaView.Case(who2.Name), text.Length > 40 ? text[..40] : text, pause: true);
+                            MemberMessage(t, who2, who2.Name.ToUpperInvariant(), text.Length > 40 ? text[..40] : text, pause: true);
                         }
                     }, t.Training);
             },
@@ -321,7 +280,7 @@ public static partial class VenueScreens
                 _ => CotabAbsent(cure) is { } a ? t.Text[a] : null,
             };
             if (s is not null)
-                VenueScreens.MemberMessage(t, c, AmigaView.Case(c.Name), AmigaView.Case(s.Length > 40 ? s[..40] : s), pause);
+                VenueScreens.MemberMessage(t, c, c.Name.ToUpperInvariant(), (s.Length > 40 ? s[..40] : s).ToUpperInvariant(), pause);
         }
 
         public bool YesNo(CotabVenues.Asked question, CotabVenues.Cure cure) => question == CotabVenues.Asked.CureAnyway
@@ -341,7 +300,7 @@ public static partial class VenueScreens
             if (CombatText.SpellMessage(e) is { } m)
             {
                 string text = t.CombatTexts[m.Text];
-                VenueScreens.MemberMessage(t, c, AmigaView.Case(c.Name), text.Length > 40 ? text[..40] : text, pause: true);
+                VenueScreens.MemberMessage(t, c, c.Name.ToUpperInvariant(), text.Length > 40 ? text[..40] : text, pause: true);
             }
         }
     }
@@ -385,7 +344,7 @@ public static partial class VenueScreens
             // 0x458A: START 0x16EC(member, text, 0, no pause) outside a fight: (1, 17)–(38, 22) cleared, the name at
             // (1, 18) in its colour, the text word-wrapped from (1, 19) in green (DOSBox-X s46: "THRENDER GRONE" cyan on
             // row 18, "IS NOT BLIND." on row 19), then the question (13, 10, 15).
-            MemberMessage(t, c, who, AmigaView.Case(t.Text[absent]), pause: false);
+            MemberMessage(t, c, who, t.Text[absent].ToUpperInvariant(), pause: false);
             if (!d.YesNo(t.Text[Msg.CureAnyway]))
                 return;
         }
@@ -412,7 +371,7 @@ public static partial class VenueScreens
             if (CombatText.SpellMessage(e) is { } m)
             {
                 string text = t.CombatTexts[m.Text];
-                MemberMessage(t, who2, AmigaView.Case(who2.Name), text.Length > 40 ? text[..40] : text, pause: true);
+                MemberMessage(t, who2, who2.Name.ToUpperInvariant(), text.Length > 40 ? text[..40] : text, pause: true);
             }
         }, t.Training);
     }
@@ -431,8 +390,8 @@ public static partial class VenueScreens
         if (!pause)
             return;
         int speed = t.Memory?.GameSpeed ?? 0; // a venue always has a game (ClientPlayer sets Memory)
-        if (speed is > 0 and <= 9)
-            t.Dialog.Ask(new DelayRequest(AmigaView.On ? AmigaView.TimedPause(speed) : TimeSpan.FromMilliseconds(225 * speed)));
+        if (ShellTiming.Message(speed) is { Ticks: > 0 } wait)
+            t.Dialog.Ask(new DelayRequest(wait));
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
     }
 
@@ -462,7 +421,7 @@ public static partial class VenueScreens
                 string line = outcome.Summary is null
                     ? t.Text[Msg.TakesShare]
                     : t.Text[Msg.NpcHidesShare] + t.Text[npc[CreatureField.Gender] == 0 ? Msg.NpcHis : Msg.NpcHer] + t.Text[Msg.NpcShareEnd];
-                box.PrintIn(5, 5 + k, 34, 22, AmigaView.Case(npc.Name) + line, clear: true, colour: 10);
+                box.PrintIn(5, 5 + k, 34, 22, npc.Name.ToUpperInvariant() + line, clear: true, colour: 10);
                 k += 2;
             }
             t.ShowWindow(box.WindowLines());

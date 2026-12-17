@@ -29,7 +29,6 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
 
     private PlayerRequest? _shown;
     private PlayerRequest? _background;
-    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
     private TimeSpan _delayEnd, _choiceEnd;
     /// <summary>Train's Learn list (a full-screen list page).</summary>
     private readonly ListPage _list = new() { Shared = flow.Highlight }; // the list routine's global top (MenuHighlight.ListTop)
@@ -192,9 +191,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         if (r is PickRequest { Selected: > 0 } pr)
             _selected = Math.Min(pr.Selected, Math.Max(0, pr.Rows.Count - 1));
         if (r is DelayRequest d)
-            _delayEnd = _clock.Elapsed + d.Duration;
+            _delayEnd = runner.Clock.Elapsed + d.Duration;
         if (r is ChoiceRequest { TimeOut: { } timeOut })
-            _choiceEnd = _clock.Elapsed + timeOut.After;
+            _choiceEnd = runner.Clock.Elapsed + timeOut.After;
         if (AsList(r) is { } l)
         {
             _list.Sync(l);
@@ -255,14 +254,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // {G, O}; other extended codes do nothing): the digits 7 / 1 of either row pick the member too (s60).
                 // Curse's Amiga start menu: its key hook h0:17230 (registered h0:17614, read s164, cotab-amiga-art.md §7.2)
                 // takes only the keypad's 0x107 / 0x105 (h0:17312: pick 0x87 / 0x85); the digits' row is a plain digit.
-                if (flow.Cotab is not null && input.UsesAmigaKeys)
-                {
-                    // h0:17266: the hook does nothing without a current member
-                    if (input.NewInput is (InputDevice.Keyboard, "NumPad7" or "NumPad1") && !input.Pressed(GameAction.MenuUp) && !input.Pressed(GameAction.MenuDown)
-                        && flow.Party.Current is not null)
-                        return new Reply(input.NewInput is (_, "NumPad7") ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
-                }
-                else if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
+                if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
                     return new Reply(pad == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
                 // The party menu calls the menu routine with no words (both word colours 0: PoR 0x19C8D -> 0x2CC8C,
                 // read s122 in por13: Return ends the routine only when a word colour is set; Curse tpov_00a7:01cc ->
@@ -274,7 +266,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (input.Pressed(GameAction.Cancel)) return new Reply(PartyMenuFlow.OtherKey);
                 // The hidden J (0x19E2C), from its binding (the pad's left stick) as from the J key.
                 if (input.Pressed(GameAction.HallJ))
-                    return new Reply(flow.Cotab is not null && input.UsesAmigaKeys ? PartyMenuFlow.CotabAmigaFreeTraining : PartyMenuFlow.PasswordAnswer);
+                    return new Reply(PartyMenuFlow.PasswordAnswer);
                 if (Key(input, out var k))
                 {
                     for (int i = 0; i < n; i++)
@@ -290,9 +282,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case DelayRequest { ReportInput: true }:
                 if (input.NewInput is not null || input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.Cancel))
                     return new Reply(true);
-                return _clock.Elapsed >= _delayEnd ? new Reply(false) : null;
+                return runner.Clock.Elapsed >= _delayEnd ? new Reply(false) : null;
             case DelayRequest:
-                return _clock.Elapsed >= _delayEnd || input.SkipsPause ? new Reply(null) : null;
+                return runner.Clock.Elapsed >= _delayEnd || input.SkipsPause ? new Reply(null) : null;
             case ListRequest l:
             {
                 var a = _list.Update(l, input);
@@ -345,7 +337,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (!c.Vertical && c.UpAnswer is { } up && input.Pressed(GameAction.MenuUp)) return new Reply(up);
                 if (!c.Vertical && c.DownAnswer is { } down && input.Pressed(GameAction.MenuDown)) return new Reply(down);
                 if (c.ConfirmAnswer is { } confirm && input.Pressed(GameAction.Confirm)) return new Reply(confirm);
-                if (c.TimeOut is { } over && _clock.Elapsed >= _choiceEnd) return new Reply(over.Answer);
+                if (c.TimeOut is { } over && runner.Clock.Elapsed >= _choiceEnd) return new Reply(over.Answer);
                 return Words(c.Items, c.CancelIndex, input, c.Hotkeys);
             case TextRequest t:
                 return TypeOrPick(t, input);
@@ -563,7 +555,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 return new Reply(""); // 0x24F1D answers 0 to Escape
             if (name == "Escape" && t.EscapeGivesUp)
                 return new Reply(null);
-            if (name == "Escape" && !AmigaView.On)
+            if (name == "Escape")
                 return new Reply(_typed); // creation's name (0x1B7BE → START 0x7A73): Escape ends the line as Return does
             if (name == "Back")
             {
@@ -895,8 +887,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case SheetRequest s:
                 // DOS 0x1CD66 calls the menu routine with colours 0 / 15 / 10 (0x1CDAF–0x1CDBD): the words white, their
                 // capitals and the lit word green (DOSBox-X s66).
-                Line(f, s.Prompt, PromptColour, s.Actions, _word, amigaPens: s.IsPortraitMenu ? AmigaView.PortraitMenuPens : null,
-                    colours: s.IsPortraitMenu && !AmigaView.On ? PortraitMenuColours : null);
+                Line(f, s.Prompt, PromptColour, s.Actions, _word,
+                    colours: s.IsPortraitMenu ? PortraitMenuColours : null);
                 break;
             case CharacterPageRequest cp:
                 Line(f, cp.Prompt, PromptColour, cp.Entries, _word);
@@ -912,11 +904,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Line(f, c.MenuPrompt, c.MenuPromptColour ?? PromptColour, c.Items, _word, ChoiceStart(c.MenuPrompt),
                     colours: c.MenuColours);
                 break;
-            case TextRequest t when back is CharacterPageRequest { PickRows: true } && input.LastDevice == InputDevice.Keyboard && !AmigaView.On:
+            case TextRequest t when back is CharacterPageRequest { PickRows: true } && input.LastDevice == InputDevice.Keyboard:
                 // Drop's amount (input 0x24F1D; DOSBox-X s39): the question in green, a space, the digits typed in white,
                 // no cursor.
                 Chrome.Clear(f, 0, MenuRow, 40);
-                string question = Fit(AmigaView.Case(t.Prompt) + " ", 40);
+                string question = Fit(t.Prompt.ToUpperInvariant() + " ", 40);
                 Chrome.Text(f, font, 0, MenuRow, question, Chrome.Green);
                 // the cells as 0x24F1D leaves them (old digits stay after a Backspace or a clamp: MoneyInput)
                 Chrome.Text(f, font, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
@@ -959,19 +951,6 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // s41: the page menu with Id lit under Id's offer).
                 Line(f, itemsPage.Prompt, PromptColour, itemsPage.Entries, flow.Highlight.Index);
         }
-        if (pending is DelayRequest && flow.DeveloperRow is var (devLines, devPen))
-        {
-            // Creation's developer lines under the Amiga (hunk 10 +0x2148–0x2330): each through the string routine at
-            // (0, 24) in the program's pen, over the one before it: its JAM2 pass blanks its own cells only, then the
-            // two passes (a longer line's tail and the pixel its last glyph's second pass put past it stay; FS-UAE s45).
-            Chrome.Clear(f, 0, MenuRow, 40);
-            foreach (var line in devLines)
-            {
-                string t = Fit(line, 39);
-                Chrome.Clear(f, 0, MenuRow, t.Length);
-                font.DrawAmiga(f, 0, MenuRow * 8, t, devPen);
-            }
-        }
         // The icon editor's palette, row 24 included (D s39). Curse puts the palette back when the editor ends
         // (tpov_0121:0130), so Create's save question stands over the page in the normal palette (DOSBox-X s122).
         if (back is IconRequest && (pending is IconRequest || flow.Cotab is null))
@@ -993,16 +972,16 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// (<see cref="ExploreScreen.DrawLine"/>: the hotkey is the first letter, or the word's character in
     /// <paramref name="hotkeys"/>; the lit entry runs from its hotkey to two cells before the next one).</summary>
     private void Line(IndexedFrame f, string? prompt, byte promptColour, IReadOnlyList<string> words, int selected,
-        int? start = null, string? hotkeys = null, ExploreScreen.AmigaMenuPens? amigaPens = null,
+        int? start = null, string? hotkeys = null,
         (byte Words, byte Lit)? colours = null)
     {
         Chrome.Clear(f, 0, MenuRow, 40);
         if (prompt is { Length: > 0 })
-            Chrome.MenuPrompt(f, font, 0, MenuRow, Fit(AmigaView.Case(prompt), 40), promptColour);
+            Chrome.MenuPrompt(f, font, 0, MenuRow, Fit(prompt.ToUpperInvariant(), 40), promptColour);
         // D s39: the icon editor's "Parts color-1 color-2 Size Exit" (hotkeys P 1 2 S E): Parts lit shows PARTS COLOR
         // white, the '-' green and the 1 white; color-1 lit shows its 1 and the next word's COLOR white.
         ExploreScreen.DrawLine(f, font, words, selected, start ?? WordsStart(prompt),
-            hotkeys is null ? null : i => i < hotkeys.Length ? hotkeys[i] : words[i].Length > 0 ? words[i][0] : '\0', amigaPens: amigaPens,
+            hotkeys is null ? null : i => i < hotkeys.Length ? hotkeys[i] : words[i].Length > 0 ? words[i][0] : '\0',
             colours: colours);
     }
 
@@ -1017,9 +996,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             Chrome.PartyList(f, font, party, 1);
         for (int i = 0; i < m.Items.Count; i++)
         {
-            string s = AmigaView.Case(m.Items[i].Name);   // the Amiga keeps the entries' case (FS-UAE s43)
+            string s = m.Items[i].Name.ToUpperInvariant();   // the Amiga keeps the entries' case (FS-UAE s43)
             Chrome.Text(f, font, 2, ItemsTop(m) + i, s[..1], Chrome.White);
-            Chrome.Whole(f, font, 3, ItemsTop(m) + i, s[1..], Chrome.Green);   // hunk 10 +0x7EE: the rest a whole string
+            Chrome.Text(f, font, 3, ItemsTop(m) + i, s[1..], Chrome.Green);   // hunk 10 +0x7EE: the rest a whole string
         }
         // The original marks no entry; for the pad and the mouse the picked one gets a pointer.
         if (active && input.LastDevice != InputDevice.Keyboard && m.Items.Count > 0)
@@ -1032,10 +1011,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         // Under the Amiga the rows keep the program's case (FS-UAE s43: the race, gender, class and alignment lists) and the lit row
         // is the list routine's bar (Chrome.Lit).
         if (p.Title is { } title)
-            Chrome.Text(f, font, 1, 2, Fit(AmigaView.Case(title), 38), PromptColour);
+            Chrome.Text(f, font, 1, 2, Fit(title.ToUpperInvariant(), 38), PromptColour);
         for (int i = 0; i < p.Rows.Count && p.FirstRow + i < 23; i++)
         {
-            string row = Fit(AmigaView.Case(p.Rows[i]), 38 - p.Column);
+            string row = Fit(p.Rows[i].ToUpperInvariant(), 38 - p.Column);
             if (i == _selected)
                 Chrome.Lit(f, font, p.Column, p.FirstRow + i, row, Chrome.White, listRow: true);
             else
@@ -1075,16 +1054,15 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         foreach (var cell in ShellSheetPage.Cells(flow.Sheet(c, Items), field))
             if (!((hideName || c.Name.Length == 0) && cell.Row == 1 && cell.Col == 1))
                 Chrome.Text(f, font, cell.Col, cell.Row, Fit(cell.Text, 40 - cell.Col), cell.Colour);
-        // The portrait window only with portraits on and the disk byte 3 (0x21530; DOSBox-X s25); the Amiga has no disk
-        // test (AmigaView).
+        // The portrait window only with portraits on and the disk byte 3 (0x21530; DOSBox-X s25).
         if (!flow.PortraitShown)
             return;
-        Chrome.Box(f, AmigaView.PortraitCol0, AmigaView.PortraitRow0, AmigaView.PortraitCol1, AmigaView.PortraitRow1);
+        Chrome.Box(f, 27, 0, 39, 12);
         int head = c[CharacterCreation.PortraitHead], body = c[CharacterCreation.PortraitBody];
         if (head > 0 && body > 0)
         {
             int headId = Program is { } p ? p.Ds.ElementAtOrDefault(HeadTable + head) : head;
-            int bodyId = AmigaView.BodyId(body, Program is { } q ? q.Ds.ElementAtOrDefault(BodyTable + body) : body);
+            int bodyId = Program is { } q ? q.Ds.ElementAtOrDefault(BodyTable + body) : body;
             art.Pictures.Draw(f, 28 * 8, 8, new ViewPicture(ViewPictureKind.Portrait, bodyId, headId, 0, PortraitDisk));
         }
     }
@@ -1131,10 +1109,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         {
             Chrome.Text(f, font, 8, y / 8 - 1, label, Chrome.White);
             DrawIconPair(f, art.Combat, c, y);
-            Chrome.Text(f, font, 3, y / 8 + 3, AmigaView.Case(Fit(ic.Labels?.Frames ?? Texts("IconFrames") ?? "READY   ACTION", 30)), Chrome.White);
+            Chrome.Text(f, font, 3, y / 8 + 3, Fit(ic.Labels?.Frames ?? Texts("IconFrames") ?? "READY   ACTION", 30).ToUpperInvariant(), Chrome.White);
         }
-        Pair(old, 56, AmigaView.Case(ic.Labels?.Old ?? Texts("IconOld") ?? "OLD"));
-        Pair(ic.Character, 104, AmigaView.Case(ic.Labels?.New ?? Texts("IconNew") ?? "NEW"));
+        Pair(old, 56, (ic.Labels?.Old ?? Texts("IconOld") ?? "OLD").ToUpperInvariant());
+        Pair(ic.Character, 104, (ic.Labels?.New ?? Texts("IconNew") ?? "NEW").ToUpperInvariant());
     }
 
     /// <summary>
@@ -1174,18 +1152,13 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
 
     private void DrawTextEntry(IndexedFrame f, TextRequest t, ActionInput input)
     {
-        string prompt = AmigaView.Case(t.Prompt);   // the requester draws its prompt as it is (FS-UAE s43: creation's name prompt)
+        string prompt = t.Prompt.ToUpperInvariant();   // the requester draws its prompt as it is (FS-UAE s43: creation's name prompt)
         Chrome.Clear(f, 0, MenuRow, 40);
-        if (AmigaView.On && Chrome.AmigaGadget is { } g)
-            g.Requester(f, font, prompt, _typed, t.MaxLength + 1);   // the Amiga's input requester (hunk 25 +0xEC6)
-        else
-        {
-            Chrome.Text(f, font, 0, MenuRow, Fit(prompt, 40), PromptColour);
-            // START 0x7A73 draws each typed character from the prompt's length + 1 (0x7B0E; DOSBox-X s66: creation's
-            // name from column 17); the "_" after it is the Client's. Curse's routine root:53f6 is the same and the
-            // Curse menu shows it as the program does: no cursor (its key read root:6812 draws none; DOSBox-X s122).
-            Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + (flow.Cotab is null ? "_" : ""), Math.Max(0, 39 - prompt.Length)), Chrome.White);
-        }
+        Chrome.Text(f, font, 0, MenuRow, Fit(prompt, 40), PromptColour);
+        // START 0x7A73 draws each typed character from the prompt's length + 1 (0x7B0E; DOSBox-X s66: creation's
+        // name from column 17); the "_" after it is the Client's. Curse's routine root:53f6 is the same and the
+        // Curse menu shows it as the program does: no cursor (its key read root:6812 draws none; DOSBox-X s122).
+        Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + (flow.Cotab is null ? "_" : ""), Math.Max(0, 39 - prompt.Length)), Chrome.White);
         if (input.LastDevice == InputDevice.Keyboard)
             return;
         // The pick grid for the pad and the mouse, over the page's middle rows.

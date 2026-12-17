@@ -12,7 +12,6 @@ namespace GoldBox.Client.Tests;
 /// <c>weaponSets</c> section, the Items page's mark keys, the set letters, the sheet's second weapon line and FIRE's
 /// place on the fight menu. Off: none of it shows. In the non-parallel collection: the option is static.
 /// </summary>
-[Collection(AmigaViewStatic.Name)]
 public class WeaponSetQolTests
 {
     private const byte Sword = 5, Shield = 12, LongBow = 43, Arrows = 0x49;
@@ -146,7 +145,7 @@ public class WeaponSetQolTests
         var t = Items();
         With(true, () =>
         {
-            var page = ItemsPages.Build(new CombatText(), c, c.Items, _ => "X", 0, false, null,
+            var page = ItemsPages.Build(new CombatText(), c, c.Items, _ => "X", 0, false,
                 it => WeaponSetQol.MarkLetter(c, it, t));
             Assert.Equal([" YES  X (M)", " YES  X (S)", " NO   X (F)", " YES  X"], page.Rows);
             Assert.Contains(page.Texts, x => x.Text == WeaponSetQol.SetsWord && x.Col == WeaponSetQol.SetsColumn && x.Row == 3);

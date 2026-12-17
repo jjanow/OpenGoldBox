@@ -60,20 +60,13 @@ public sealed partial class PartyMenuFlow
             if (ask(new SheetRequest(cc.Character, texts.YesNo) { Prompt = ST("Reroll") ?? "REROLL STATS? " }) is not 0)
                 break;
         }
-        // DOS (root:5b48) asks again while the name is empty. The Amiga's prompt h0:d626 (read s170) keeps the name as
-        // typed but asks again while its roster stem (h0:1714a) is empty, so a name of only spaces or the filter's
-        // characters ("...", "?") is refused; Escape there (h0:1ce04 = 0) ends the creation with nothing made (h0:f7fc
-        // → h0:f84e).
-        bool amigaName = Sotsb!.AmigaKeys();
         string name;
         while (true)
         {
             object? typed = ask(new TextRequest(ST("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)
-                { EscapeGivesUp = amigaName });
-            if (amigaName && typed is null)
-                return;
-            name = AmigaView.CreationName(typed as string ?? "", false);
-            if (amigaName ? GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem(name).Length > 0 : name.Length > 0)
+                { EscapeGivesUp = false });
+            name = (typed as string ?? "").ToUpperInvariant();
+            if (name.Length > 0)
                 break;
         }
         cc.Name(name);
@@ -84,7 +77,7 @@ public sealed partial class PartyMenuFlow
         if (ask(new ChoiceRequest(null, texts.YesNo, false, 1)
             {
                 MenuPrompt = (ST("SaveCharacter") ?? "SAVE ") + cc.Character.Name + (ST("SaveCharacterEnd") ?? "? "),
-                MenuPromptColour = AmigaView.YesNoPrompt(13),
+                MenuPromptColour = 13,
             }) is not 0)
             return;
         SotsbWriteRoster(cc.Character);
@@ -191,7 +184,7 @@ public sealed partial class PartyMenuFlow
             case ModifyNameEdit:
                 if (ask(new TextRequest(ST("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)) is string typed
                     && typed.Length > 0)
-                    m.SetName(AmigaView.CreationName(typed, false));
+                    m.SetName(typed.ToUpperInvariant());
                 break;
             case ModifyKey.Up:
                 m.Key(SotsbModify.KeyUp, true);

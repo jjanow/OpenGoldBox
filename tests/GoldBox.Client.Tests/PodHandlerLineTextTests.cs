@@ -21,10 +21,10 @@ public class PodHandlerLineTextTests
     public void A_pod_text_reads_its_pieces_joined()
     {
         var t = new CombatText(Keyed);
-        Assert.Equal("IS SILENCED", t.Effect(new PodText("ds:4025+ds:437f").CatalogueKey, amiga: false));
-        Assert.Equal("LOSES INTELLECT", t.Effect(new PodText("tpov_007c:1890").CatalogueKey, amiga: false));
+        Assert.Equal("IS SILENCED", t.Effect(new PodText("ds:4025+ds:437f").CatalogueKey));
+        Assert.Equal("LOSES INTELLECT", t.Effect(new PodText("tpov_007c:1890").CatalogueKey));
         // a spell routine's line (tpov_00bb:57b2's DS:4025 + CS:57A2, s188)
-        Assert.Equal("IS TURNED TO STONE", t.Effect(new PodText("ds:4025+tpov_00bb:57a2").CatalogueKey, amiga: false));
+        Assert.Equal("IS TURNED TO STONE", t.Effect(new PodText("ds:4025+tpov_00bb:57a2").CatalogueKey));
     }
 
     [Fact]

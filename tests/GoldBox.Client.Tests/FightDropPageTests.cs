@@ -23,13 +23,14 @@ public class FightDropPageTests
         var chooser = new CombatChooser(q => { seen.Add((q, view.Page?.Box is not null)); return q is ChoiceRequest ? 1 : null; }, view)
         {
             Typing = () => true,
+            TypingClock = () => TimeSpan.Zero,
         };
         view.Page = new CombatPage();
         Assert.False(chooser.ConfirmDrop(c, darts));
         var typing = seen.TakeWhile(s => s.Q is DelayRequest).ToList();
         Assert.True(typing.Count > 10, $"{typing.Count} typed characters");
         Assert.All(typing, s => Assert.True(s.Box));                    // the box is on the page while it types
-        Assert.All(typing, s => Assert.Equal(TimeSpan.FromMilliseconds(30), ((DelayRequest)s.Q).Duration));
+        Assert.All(typing, s => Assert.Equal(TimeSpan.FromMilliseconds(9), ((DelayRequest)s.Q).Duration));
         Assert.IsType<ChoiceRequest>(seen[typing.Count].Q);               // then the question
     }
 

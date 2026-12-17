@@ -1,61 +1,29 @@
+using GoldBox.Client.Input;
 using GoldBox.Client.Play;
-using GoldBox.Core.Ecl;
-using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Tests.Support;
-using GoldBox.Data.Games;
-using GoldBox.Data.Module.Pod;
+using GoldBox.Data.Pod;
 using Xunit;
 
 namespace GoldBox.Client.Tests;
 
-/// <summary>
-/// The Client's PoD path (PLAN step 3 G6, docs/re/pod-explore.md section 6): the game discriminator, its saves folder,
-/// the refusals, the developer switch (<see cref="PodClient.Open"/>) and the player side on the logic thread
-/// (<see cref="PodClientPlayer"/>).
-/// </summary>
+/// <summary>Pools of Darkness opening as a module and its first steps on the shell's player.</summary>
+[Collection("PodHostScreens")]
 public class PodClientTests
 {
     [Fact]
-    public void Pod_has_its_own_path_and_saves_folder()
-    {
-        Assert.Equal(ClientGameKind.Pod, ClientGame.Of(GameProfiles.Pod));
-        Assert.Equal(ClientGameKind.Pod, ClientGame.Of(new EclMemory(profile: EclProfiles.Pod110)));
-        Assert.False(ClientGame.CurseProgram(ClientGameKind.Pod));
-        string root = Path.Combine("x", "saves");
-        Assert.Equal(Path.Combine(root, "pod"), ClientGame.SavesFolder(ClientGameKind.Pod, root));
-        Assert.Equal(GameProfiles.Pod.Title, ClientGame.Title(ClientGameKind.Pod));
-        Assert.StartsWith(GameProfiles.Pod.Title + ": shop", ClientGame.NotRead(ClientGameKind.Pod, "shop"));
-        Assert.StartsWith("Secret of the Silver Blades", ClientGame.NotRead("x"));
-        Assert.Equal("SHOP: NOT READ YET", ClientGame.RefusalLine("SHOP"));
-    }
-
-    [Fact]
     public void No_pod_run_opens_without_a_module_or_a_pod_folder()
     {
-        // Playable since s185: no developer switch; no module and no game folder is no PoD run, and a module folder that
-        // is not there is no PoD run either (PodClient.Open's catch, 540741d1: Program's own module error path reports it).
-        Assert.Null(PodClient.Open(ClientOptions.Parse([]), null, Path.GetTempPath()));
-        Assert.Null(PodClient.Open(ClientOptions.Parse(["--module", "nowhere"]), null, Path.GetTempPath()));
-    }
-
-    [Fact]
-    public void The_text_window_wraps_at_38_columns_and_keeps_six_rows()
-    {
-        using var runner = new ScriptRunner();
-        var p = new PodClientPlayer(runner, null);
-        p.Print(string.Join(' ', Enumerable.Repeat("WORDS", 60)), false);
-        var lines = p.Lines;
-        Assert.Equal(PodClientPlayer.Rows, lines.Count);
-        Assert.All(lines, l => Assert.True(l.Length <= PodClientPlayer.Columns));
-        p.ClearText();
-        Assert.Empty(p.Lines);
+        // No module and no game folder is no PoD run; a module folder that is not there is none either (Program's own
+        // module error path reports it).
+        Assert.Null(PodModule.Open(ClientOptions.Parse([]), null, Path.GetTempPath()));
+        Assert.Null(PodModule.Open(ClientOptions.Parse(["--module", "nowhere"]), null, Path.GetTempPath()));
     }
 
     [Fact]
     public void A_refusal_waits_for_a_key_with_the_not_read_line()
     {
         using var runner = new ScriptRunner();
-        var p = new PodClientPlayer(runner, null);
+        var p = new ClientPlayer(runner, () => new GoldBox.Core.Ecl.EclMemory());
         runner.Start(() => p.Refused("FIGHT"));
         var k = Assert.IsType<KeyRequest>(runner.Pending);
         Assert.Equal("FIGHT: NOT READ YET", k.Prompt);
@@ -65,23 +33,59 @@ public class PodClientTests
     }
 
     [Fact]
-    public void Pod_module_opens_under_the_switch_and_save_a_is_found()
+    public void The_module_opens_and_save_a_runs_to_rolfs_welcome()
     {
         if (!PodData.Present)
             return;
-        var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
-        var pod = PodClient.Open(ClientOptions.Parse(["--module", dir, "--unplayable"]), null, Path.GetTempPath());
-        Assert.NotNull(pod);
+        var pod = PodRig.Open();
         var save = pod.SavePath("A", Path.Combine(Path.GetTempPath(), "goldbox-tests", "no-saves"));
         Assert.NotNull(save);
         using var runner = new ScriptRunner();
-        var player = new PodClientPlayer(runner, pod.Content.ModuleTexts());
-        var game = pod.NewGame(player, 1, save);
+        PodGame game = null!;
+        var player = pod.NewPlayer(runner, () => game, new MenuHighlight());
+        player.TypesText = false;
+        game = pod.NewGame(player, 1, save);
         Assert.Equal(6, game.Memory.Party!.Members.Count);
         // The area loop's entry on the logic thread: Rolf's welcome asks Yes / No (trace start_intro).
         runner.Start(() => game.Begin());
-        var c = Assert.IsType<PodKeyMenuRequest>(runner.Pending); // YESNO: tpov_0108:2254's key menu (s186)
+        var c = Assert.IsType<ChoiceRequest>(runner.Pending);
         Assert.Equal(2, c.Items.Count);
-        runner.Dispose();
+        Assert.NotEmpty(player.Text.Lines); // the welcome in the shell's text window
+    }
+
+    [Fact]
+    public void A_new_game_shows_the_intro_the_title_pages_and_the_title_menu()
+    {
+        if (!PodData.Present)
+            return;
+        using var r = new PodRig(null, savesRoot: Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-no-saves"), rate: 50);
+        Assert.Equal("intro", Assert.IsType<MovieRequest>(r.Runner.Pending).Name);
+        r.Runner.Answer(null);
+        r.Until(() => r.Runner.Pending is MovieRequest { Name: "titles" }, "the title pages");
+        var f = r.Step();
+        Assert.Contains(f.Pixels, p => p != 0); // a title picture on the screen
+        r.Runner.Answer(null);
+        Assert.Equal(["Play", "Demo"], r.NextLine(null, "the title menu").Items);
+    }
+
+    /// <summary>The start menu is the same training hall as the other games' (<see cref="HallMenuRequest"/>).</summary>
+    [Fact]
+    public void Play_opens_the_shells_training_hall()
+    {
+        if (!PodData.Present)
+            return;
+        using var r = new PodRig(null, savesRoot: Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-no-saves"), rate: 50);
+        for (int films = 0; r.Runner.Pending is MovieRequest; films++)
+        {
+            Assert.True(films < 5);
+            r.Runner.Answer(null);
+            r.Until(() => r.Runner.Pending is MovieRequest or ChoiceRequest, "the next page");
+        }
+        r.Step(GameAction.Confirm); // Play
+        r.Until(() => r.Runner.Pending is HallMenuRequest, "the hall");
+        var hall = (HallMenuRequest)r.Runner.Pending!;
+        Assert.StartsWith("CREATE", hall.Entries[0].Text);
+        var f = r.Frame();
+        Assert.Contains(Enumerable.Range(0, 37 * 8), x => f[16 + x, 12 * 8 + 3] != 0); // the list from row 12
     }
 }

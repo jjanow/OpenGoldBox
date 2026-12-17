@@ -34,70 +34,8 @@ public sealed class ActionInput(InputBindings bindings)
     private bool _newShifted;
     private bool _newShiftHeld;
 
-    /// <summary>
-    /// The Amiga program's fight keys, which take the place of the bindings' keys for these actions under the Amiga art
-    /// (the pad keeps its buttons). The Amiga reads RAWKEY codes through its own table, hunk 20 +0x629 (hunk 19
-    /// +0x4DA6: raw code to byte, the qualifiers never looked at): ';' (raw 0x29) and F8 (0x57) give 0x3B, the magic
-    /// toggle of the fight menu (hunk 1 +0x1D5A) and of the AI's key check (+0x12A2); F6 (0x55) gives 0xE6, the
-    /// all-quick key (+0x1DBA). There is no Alt-M or Alt-Q: Alt is not read, so Alt-M is M (docs/re/combat-menu.md
-    /// "The Amiga's keys").
-    /// </summary>
-    public static readonly IReadOnlyDictionary<GameAction, string[]> AmigaFightKeys = new Dictionary<GameAction, string[]>
-    {
-        [GameAction.FightQuickMagic] = ["OemSemicolon", "F8"],
-        [GameAction.FightAllQuick] = ["F6"],
-    };
-
-    /// <summary>Whether <see cref="AmigaFightKeys"/> apply: null (the default) follows <see cref="Play.AmigaView.On"/>.</summary>
-    public bool? AmigaKeys { get; set; }
-
-    private bool UseAmigaKeys => AmigaKeys ?? Play.AmigaView.On;
-
-    /// <summary>The Amiga program's keys are in force (<see cref="AmigaKeys"/>, else the Amiga art).</summary>
-    public bool UsesAmigaKeys => UseAmigaKeys;
-
-    /// <summary>
-    /// QoL (<see cref="ClientSettings.AmigaAltKeys"/>, user s48), off = original: with <see cref="AmigaFightKeys"/> in
-    /// force the bindings' keys (DOS's Alt-M / Alt-Q) trigger those actions too.
-    /// </summary>
-    public bool AmigaAltKeys { get; set; }
-
-    /// <summary>The keyboard names that trigger <paramref name="a"/>: the bindings', or the Amiga program's fixed keys
-    /// (with <see cref="AmigaAltKeys"/> both).</summary>
-    public IReadOnlyList<string> KeysOf(GameAction a) => KeysOf(Bindings, a, UseAmigaKeys, AmigaAltKeys);
-
-    private static IReadOnlyList<string> KeysOf(InputBindings bindings, GameAction a, bool amiga, bool altToo) =>
-        amiga && AmigaFightKeys.TryGetValue(a, out var k) ? altToo ? [.. k, .. bindings.Keys(a)] : k
-        : amiga && AmigaMemberKeys.TryGetValue(a, out var m) ? [.. bindings.Keys(a), .. m]
-        : amiga && AmigaMenuKeys.TryGetValue(a, out var w) ? [.. bindings.Keys(a), .. w]
-        : bindings.Keys(a);
-
-    /// <summary>
-    /// The Amiga menu routine's keys that move the lit word (hunk 19 +0x4DD6, read s131): its table (hunk 20 +0x629)
-    /// gives right Alt (raw 0x65) 0x06, the next word, and right Amiga (0x67; the host's right Windows or Menu key, as
-    /// FS-UAE maps it) 0x04, the previous, both wrapping. FS-UAE on a three-word HMENU: right Amiga lit the last word
-    /// from the first (s131; space then answered it); right Alt (s132, the host's Home mapped to it) once the second,
-    /// twice the third, three times the first. Added to the bindings' keys under the Amiga art.
-    /// </summary>
-    public static readonly IReadOnlyDictionary<GameAction, string[]> AmigaMenuKeys = new Dictionary<GameAction, string[]>
-    {
-        [GameAction.MenuRight] = ["RightAlt"],
-        [GameAction.MenuLeft] = ["RightWindows", "Apps"],
-    };
-
-    /// <summary>
-    /// The Amiga program's keys that its table (hunk 20 +0x629) turns into keypad digits besides the keypad itself:
-    /// left Shift (raw 0x60) gives '7' and left Alt (0x64) '1', which the menu routine returns with the digit flag
-    /// (hunk 19 +0x57D0), so on every menu with a party selection they are Home / End, the previous / next member
-    /// (FS-UAE s60, the 3D command line: left Shift lit the member above, from the first the last). Added to the
-    /// bindings' keys under the Amiga art. Left Alt (FS-UAE keeps the host's, so its host Insert is mapped to it) seen
-    /// on the overland's command line (s68) and the 3D command line (s69): the next member, from the first twice.
-    /// </summary>
-    public static readonly IReadOnlyDictionary<GameAction, string[]> AmigaMemberKeys = new Dictionary<GameAction, string[]>
-    {
-        [GameAction.PreviousMember] = ["LeftShift"],
-        [GameAction.NextMember] = ["LeftAlt"],
-    };
+    /// <summary>The keyboard names that trigger <paramref name="a"/>.</summary>
+    public IReadOnlyList<string> KeysOf(GameAction a) => Bindings.Keys(a);
 
     public InputBindings Bindings { get; set; } = bindings;
 
@@ -480,7 +418,7 @@ public sealed class ActionInput(InputBindings bindings)
                 read = ResolveSingle(first.Scan);
             else
             {
-                read = Resolve(_waiting, Bindings, UseAmigaKeys, AmigaAltKeys);
+                read = Resolve(_waiting, Bindings);
                 Discard();
             }
             _pressed.Clear();
@@ -533,7 +471,7 @@ public sealed class ActionInput(InputBindings bindings)
     /// A single press, or a last one with no BIOS bytes (a pad button), is read as itself; a byte no key gives reads
     /// as nothing.
     /// </summary>
-    private static Waiting? Resolve(List<Waiting> waiting, InputBindings bindings, bool amiga, bool altToo)
+    private static Waiting? Resolve(List<Waiting> waiting, InputBindings bindings)
     {
         var last = waiting[^1];
         if (waiting.Count == 1 || last.Dos is not { } l)
@@ -547,7 +485,7 @@ public sealed class ActionInput(InputBindings bindings)
             return null;
         var pressed = new HashSet<GameAction>();
         foreach (var a in Enum.GetValues<GameAction>())
-            if (KeysOf(bindings, a, amiga, altToo).Contains(name))
+            if (bindings.Keys(a).Contains(name))
                 pressed.Add(a);
         return new Waiting(pressed, (InputDevice.Keyboard, name), DosKeys.Of(name));
     }
@@ -590,17 +528,12 @@ public sealed class ActionInput(InputBindings bindings)
         if (_waiting.Count == 0)
             return 0;
         ToggleSoundIfRead(_waiting[0]);
-        bool amiga = UseAmigaKeys;
-        var read = Resolve(_waiting, Bindings, amiga, AmigaAltKeys);
+        var read = Resolve(_waiting, Bindings);
         Discard();
         if (read is null)
             return 0;
         if (read.Pressed.Contains(GameAction.FightManual)) return 0x20;
         if (read.Pressed.Contains(GameAction.FightQuickMagic)) return 0x32;
-        // The Amiga's check (hunk 1 +0x127E) compares its own key byte with 0x3B (the magic toggle, AmigaFightKeys) and
-        // space only: no Alt-X, and '2' is not the toggle there.
-        if (amiga)
-            return read.Dos is { Ascii: 0x20 } ? (byte)0x20 : (byte)0;
         if (read.Pressed.Contains(GameAction.FightAltX)) return 0x2D;
         byte code = read.Dos is { } d ? d.Ascii != 0 ? d.Ascii : d.Scan : (byte)0;
         return code is 0x20 or 0x32 or 0x2D ? code : (byte)0;

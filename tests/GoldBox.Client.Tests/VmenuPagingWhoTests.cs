@@ -233,38 +233,6 @@ public class VmenuPagingWhoTests
 /// move the highlight (the top row's 8 / 2 too: the routine compares characters), wrapping in the window; keypad 7 / 1
 /// do nothing. Skipped without GOLDBOX_POR_DIR.
 /// </summary>
-[Collection(AmigaViewStatic.Name)]
 public class AmigaVmenuKeysTests
 {
-    [PorFact]
-    public void The_amiga_vmenu_moves_with_keypad_8_and_2_not_7_and_1()
-    {
-        bool was = AmigaView.On;
-        var r = VmenuPagingWhoTests.Start(VmenuPagingWhoTests.Dir()!);
-        try
-        {
-            AmigaView.On = true;
-            r.Runner.Start(() => r.Player.VerticalMenu("PICK ONE:", VmenuPagingWhoTests.Nine));
-            Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-            VmenuPagingWhoTests.Key(r, Keys.NumPad1);
-            VmenuPagingWhoTests.Key(r, Keys.End);
-            Assert.Equal(0, r.Screen.Selected);            // keypad 1 / End: nothing on the Amiga
-            VmenuPagingWhoTests.Key(r, Keys.NumPad2);
-            Assert.Equal(1, r.Screen.Selected);
-            VmenuPagingWhoTests.Key(r, Keys.NumPad8);
-            VmenuPagingWhoTests.Key(r, Keys.NumPad8);
-            Assert.Equal(4, r.Screen.Selected);            // wrapped to the window's last row (ECHO)
-            VmenuPagingWhoTests.Key(r, Keys.NumPad7);
-            Assert.Equal(4, r.Screen.Selected);
-            VmenuPagingWhoTests.Key(r, Keys.D2);           // the top row's '2' too: wraps to the window's top
-            Assert.Equal(0, r.Screen.Selected);
-            VmenuPagingWhoTests.Key(r, Keys.D8);
-            Assert.Equal(4, r.Screen.Selected);
-        }
-        finally
-        {
-            AmigaView.On = was;
-            r.Runner.Dispose();
-        }
-    }
 }

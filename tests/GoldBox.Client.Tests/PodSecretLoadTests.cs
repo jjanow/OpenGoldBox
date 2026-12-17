@@ -34,13 +34,14 @@ public class PodSecretLoadTests
         return d;
     }
 
-    private static (PodClient Pod, ScriptRunner Runner, PodGame Game) NewGame()
+    private static (PodModule Pod, ScriptRunner Runner, PodGame Game) NewGame()
     {
         var dir = TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)).Dir;
-        var pod = PodClient.Open(ClientOptions.Parse(["--module", dir]), null, Path.GetTempPath())!;
+        var pod = PodModule.Open(ClientOptions.Parse(["--module", dir]), null, Path.GetTempPath())!;
         var runner = new ScriptRunner();
-        var player = new PodClientPlayer(runner, pod.Content.ModuleTexts());
-        return (pod, runner, pod.NewGame(player, 1, null));
+        PodGame game = null!;
+        game = pod.NewGame(pod.NewPlayer(runner, () => game, new MenuHighlight()), 1, null);
+        return (pod, runner, game);
     }
 
     /// <summary>The program's members of SotSB's shipped slot A, as <c>:10ba</c> imports them with the game's recalculations.</summary>
@@ -71,13 +72,13 @@ public class PodSecretLoadTests
         {
             Assert.NotNull(game.Recalc);
             var before = game.Memory.PodGlobals.ToArray();
-            runner.Start(() => PodClientWiring.LoadSaved(pod, game, saves, SotsbData.Dir));
-            var from = Assert.IsType<PodKeyMenuRequest>(Wait(runner));
+            runner.Start(() => pod.LoadSaved(game, saves, SotsbData.Dir));
+            var from = Assert.IsType<ChoiceRequest>(Wait(runner));
             Assert.Equal(["Pools", "Secret", "Exit"], from.Items);
-            runner.Answer((1, false)); // Secret
-            var which = Assert.IsType<PodKeyMenuRequest>(Wait(runner));
+            runner.Answer(1); // Secret
+            var which = Assert.IsType<ChoiceRequest>(Wait(runner));
             Assert.Equal(["A"], which.Items); // only SAVGAMA.DAT ships
-            runner.Answer((0, false));
+            runner.Answer(0);
             WaitDone(runner);
 
             var party = game.Memory.Party!;
@@ -120,17 +121,17 @@ public class PodSecretLoadTests
             Directory.CreateDirectory(Path.GetDirectoryName(own)!);
             ModuleJson.Write(own, doc);
 
-            Assert.NotNull(PodClientWiring.SecretSave('C', saves, null)); // found without a game folder
-            Assert.Null(PodClientWiring.SecretSave('A', saves, null));
-            Assert.NotNull(PodClientWiring.SecretSave('A', saves, SotsbData.Dir));
-            Assert.Null(PodClientWiring.SecretSave('B', saves, SotsbData.Dir));
+            Assert.NotNull(PodModule.SecretSave('C', saves, null)); // found without a game folder
+            Assert.Null(PodModule.SecretSave('A', saves, null));
+            Assert.NotNull(PodModule.SecretSave('A', saves, SotsbData.Dir));
+            Assert.Null(PodModule.SecretSave('B', saves, SotsbData.Dir));
 
-            runner.Start(() => PodClientWiring.LoadSaved(pod, game, saves, null));
+            runner.Start(() => pod.LoadSaved(game, saves, null));
             Wait(runner);
-            runner.Answer((1, false));
-            var which = Assert.IsType<PodKeyMenuRequest>(Wait(runner));
+            runner.Answer(1);
+            var which = Assert.IsType<ChoiceRequest>(Wait(runner));
             Assert.Equal(["C"], which.Items);
-            runner.Answer((0, false));
+            runner.Answer(0);
             WaitDone(runner);
             var want = Expected(game, SotsbData.Dir!);
             Assert.Equal(want.Count, game.Memory.Party!.Members.Count);
@@ -227,9 +228,9 @@ public class PodSecretLoadTests
         var (pod, runner, game) = NewGame();
         try
         {
-            runner.Start(() => PodClientWiring.LoadSaved(pod, game, saves, null));
+            runner.Start(() => pod.LoadSaved(game, saves, null));
             Wait(runner);
-            runner.Answer((1, false)); // Secret: no save anywhere, the load ends (DS:AB0E empty, no message)
+            runner.Answer(1); // Secret: no save anywhere, the load ends (DS:AB0E empty, no message)
             WaitDone(runner);
             Assert.Empty(game.Memory.Party?.Members ?? []);
         }

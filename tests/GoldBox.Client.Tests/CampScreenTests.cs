@@ -577,7 +577,7 @@ public class CampScreenTests
         CampScreens.CastMenu(camp);
         Assert.Equal(0, s.Left);
         var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), d.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
         Assert.Equal(cotab, d.KeepCommandLine);
         Assert.Equal(cotab ? 1 : 0, cellFirst);
         Assert.Equal(0, redraws);
@@ -618,7 +618,7 @@ public class CampScreenTests
         Assert.Equal(0, cellFirst);
         Assert.Equal(1, redraws);
         var hold = Assert.IsType<DelayRequest>(s.Asked.Last());
-        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), hold.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), hold.Duration);
     }
 
     /// <summary>
@@ -640,7 +640,7 @@ public class CampScreenTests
         CampScreens.CastMenu(camp);
         Assert.Equal(0, s.Left);
         var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), d.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
         Assert.Equal(cotab, d.KeepCommandLine);
         Assert.Equal(cotab ? 1 : 0, cellFirst);
         Assert.Equal(0, redraws);
@@ -667,7 +667,7 @@ public class CampScreenTests
         CampScreens.Memorise(camp);
         Assert.Equal(0, s.Left);
         var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), d.Duration);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
         Assert.Equal(expected, cellFirst);
     }
 
@@ -708,7 +708,7 @@ public class CampScreenTests
         ui.Interrupted();
         Assert.Equal(4, s.Asked.Count);
         foreach (var r in s.Asked)
-            Assert.Equal(TimeSpan.FromMilliseconds(cotab ? 400 : 900), Assert.IsType<DelayRequest>(r).Duration);
+            Assert.Equal(TimeSpan.FromMilliseconds(400), Assert.IsType<DelayRequest>(r).Duration);
     }
 
     /// <summary>
@@ -776,11 +776,11 @@ public class CampScreenTests
     [Fact]
     public void The_rest_menu_of_curse_takes_its_roles_by_position()
     {
-        var (items, keys) = CampScreens.RestUi.RestMenu("Rest Days Hours Mins Add Subtract Exit", null);
+        var (items, keys) = CampScreens.RestUi.RestMenu("Rest Days Hours Mins Add Subtract Exit");
         Assert.Equal(["REST", "DAYS", "HOURS", "MINS", "ADD", "SUBTRACT", "EXIT"], items);
         Assert.Equal("RDHMASE", keys);
         Assert.Equal(RestTimeMenu.Key.Days, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('D')));
-        (_, keys) = CampScreens.RestUi.RestMenu("Rest daYs Hrs Mins Inc Dec Exit", null);
+        (_, keys) = CampScreens.RestUi.RestMenu("Rest daYs Hrs Mins Inc Dec Exit");
         Assert.Equal("RYHMIDE", keys);
         Assert.Equal(RestTimeMenu.Key.Dec, GoldBox.Core.Shell.ShellRest.Key(keys.IndexOf('D')));
     }

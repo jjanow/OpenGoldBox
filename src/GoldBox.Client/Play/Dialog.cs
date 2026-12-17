@@ -73,11 +73,10 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
         {
             MenuPrompt = promptAsIs ? prompt : prompt?.TrimEnd(),
             PromptAsIs = promptAsIs,
-            MenuPromptColour = promptColour is byte pc ? AmigaView.YesNoPrompt(pc) : null,
+            MenuPromptColour = promptColour,
             MenuColours = colours,
             Selected = selected,
             SelectedAlways = selected != 1,
-            AmigaPens = colours is not null ? AmigaView.YesNoSwappedPens : null,
         }) is int i ? i == 0 : false;
 
     /// <summary>Print into the text window.</summary>
@@ -141,13 +140,13 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
         {
             MenuPrompt = prompt?.TrimEnd(),
             Hotkeys = keys.Hotkeys is { } h && h.Length == words.Count ? h : null,
-            UpAnswer = keys.Up,
-            DownAnswer = keys.Down,
+            UpAnswer = keys.Up ?? (keys.Members ? ChoiceRequest.PreviousMember : null), // Up / Down pick the member in every module
+            DownAnswer = keys.Down ?? (keys.Members ? ChoiceRequest.NextMember : null),
             LeftAnswer = keys.Left,
             RightAnswer = keys.Right,
             ConfirmAnswer = keys.Confirm,
             Selected = keys.Lit ?? 0,
-            SelectedAlways = keys.Lit is not null,
+            SelectedAlways = true, // the word asked for, else the first, whatever the last menu left lit
             PartySelect = keys.Members,
             ExtendedKeysPickFirst = keys.Members,
             Animates = keys.Members, // the camp's menus: the picture animates while they wait

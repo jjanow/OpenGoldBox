@@ -143,43 +143,4 @@ public sealed partial class SettingToggle
                 "FASTEST 1/4, INSTANT SKIPS THEM (LOOPS AS FASTEST). ORIGINAL IS THE ORIGINAL GAME. GAME SPEED: " +
                 "CAMP ALTER > SPEED.",
         };
-
-    /// <summary>
-    /// QoL <see cref="ClientSettings.AmigaAltKeys"/>: OFF (the Amiga program's ';' / F8 and F6 only) or ON (DOS's
-    /// Alt-M / Alt-Q too under the Amiga art). Each change is saved and handed to <paramref name="apply"/>.
-    /// </summary>
-    public static SettingToggle AmigaAltKeys(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
-        new("AMIGA ALT-M/Q", ["OFF", "ON"], () => settings.AmigaAltKeys ? 1 : 0, i =>
-        {
-            settings.AmigaAltKeys = i != 0;
-            apply?.Invoke(settings.AmigaAltKeys);
-            (saved ?? settings.Save)();
-        },
-            ["AMIGA ART: FIGHTS TAKE ALT-M / ALT-Q", "TOO (OFF: ; F8 AND F6 ONLY)"])
-        {
-            Explanation = "AMIGA ART ONLY. IN A FIGHT THE AMIGA GAME TAKES ; OR F8 FOR ALT-M (QUICK FIGHTERS USE " +
-                "MAGIC) AND F6 FOR ALT-Q (ALL QUICK). OFF: ONLY THOSE KEYS, AS THE AMIGA GAME. ON: THE DOS KEYS " +
-                "ALT-M AND ALT-Q WORK TOO. ALT-X STAYS DOS ONLY.",
-            PadExplanation = "AMIGA ART ONLY. ON ADDS THE DOS KEYS ALT-M (QUICK FIGHTERS USE MAGIC) AND ALT-Q (ALL " +
-                "QUICK) TO THE AMIGA GAME'S ; F8 AND F6 IN A FIGHT. OFF IS THE AMIGA GAME. IT CHANGES ONLY THE " +
-                "KEYBOARD: THE PAD'S LT AND RT DO NOT DEPEND ON IT.",
-        };
-
-    /// <summary>
-    /// QoL <see cref="ClientSettings.AmigaGridOffText"/>: OVER TEXT (off: the letter grid of a script's text input
-    /// covers the text window) or OFF TEXT (under the Amiga art it is drawn over the view and party list).
-    /// </summary>
-    public static SettingToggle AmigaGridOffText(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
-        new("AMIGA INPUT GRID", ["OVER TEXT", "OFF TEXT"], () => settings.AmigaGridOffText ? 1 : 0, i =>
-        {
-            settings.AmigaGridOffText = i != 0;
-            apply?.Invoke(settings.AmigaGridOffText);
-            (saved ?? settings.Save)();
-        },
-            ["AMIGA ART: THE LETTER GRID OF A TEXT", "INPUT LEAVES THE SCRIPT'S TEXT SHOWN"])
-        {
-            Explanation = "AMIGA ART ONLY. WHEN THE GAME ASKS YOU TO TYPE A WORD OR NUMBER, THE PAD AND MOUSE GET A " +
-                "LETTER GRID. OVER TEXT: THE GRID COVERS THE TEXT WINDOW, AS UNDER DOS. OFF TEXT: IT IS DRAWN OVER " +
-                "THE VIEW AND PARTY LIST, SO THE QUESTION STAYS READABLE. OVER TEXT IS THE DEFAULT.",
-        };
 }

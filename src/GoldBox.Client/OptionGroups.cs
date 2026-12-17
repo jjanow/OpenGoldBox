@@ -9,8 +9,6 @@ namespace GoldBox.Client;
 public sealed class OptionHooks
 {
     public Action<Play.AnimationSpeed>? Animation { get; init; }
-    public Action<bool>? AmigaAltKeys { get; init; }
-    public Action<bool>? AmigaGridOffText { get; init; }
     public string? RunningAmigaFolder { get; init; }
     public Func<Core.Explore.TextFont, IScreenHost, IScreen>? UpdateScreen { get; init; }
     public Action<FrameScaling>? Scaling { get; init; }
@@ -38,8 +36,6 @@ public static class OptionGroups
         SettingToggle.AfterDefeat(settings, hooks.Saved),
         SettingToggle.EndingPages(settings, hooks.Saved),
         SettingToggle.Animation(settings, hooks.Animation, hooks.Saved),
-        SettingToggle.AmigaAltKeys(settings, hooks.AmigaAltKeys, hooks.Saved),
-        SettingToggle.AmigaGridOffText(settings, hooks.AmigaGridOffText, hooks.Saved),
         // The running game's Amiga folder; at the main menu (no game) the library's ADD A GAME sets them.
         .. settings.CurrentGame is null ? Array.Empty<SettingToggle>() : [SettingToggle.AmigaFolder(settings, hooks.RunningAmigaFolder, hooks.Saved)],
         SettingToggle.CheckUpdates(settings, hooks.Saved),

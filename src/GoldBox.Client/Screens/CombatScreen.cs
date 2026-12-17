@@ -34,7 +34,6 @@ public sealed class CombatScreen
 
     /// <summary>SotSB's item names (<c>tpov_0151:0438</c>, <see cref="ItemNames.Compose"/>).</summary>
     public bool SotsbItemNames { get; init; }
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly ListPage _list = new();
 
     private PlayerRequest? _shown;
@@ -43,7 +42,7 @@ public sealed class CombatScreen
     private string _typed = "";
     /// <summary>The money input 0x24F1D's line and screen cells (<see cref="TextRequest.Maximum"/> set), else null.</summary>
     private GoldBox.Core.Game.MoneyInput? _money;
-    /// <summary>A letters input (the Amiga View's Rename, <see cref="AmigaView"/>): keyboard, the pad's / mouse's grid.</summary>
+    /// <summary>A letters input (a rename): keyboard, the pad's / mouse's grid.</summary>
     private CharGrid? _letters;
     private TimeSpan _delayEnd;
     /// <summary>The pending request's screen has been drawn at least once (a zero wait still shows one frame).</summary>
@@ -80,7 +79,7 @@ public sealed class CombatScreen
     /// <summary>A fault of the logic, for the caller's report.</summary>
     public Action<Exception>? Report { get; init; }
 
-    /// <summary>The pictures (the Amiga View page's portrait, <see cref="AmigaView"/>), or null.</summary>
+    /// <summary>The pictures (a page's), or null.</summary>
     public ViewPictures? Pictures { get; init; }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -107,58 +106,6 @@ public sealed class CombatScreen
 
     private (int X, int Y)? Position(EclCharacter? c) =>
         c is not null && _view.Fight?.Map is CombatMap m && m.OnMap(c) ? m.Position(c) : null;
-
-    /// <summary>
-    /// The Amiga SotSB fight's map areas (<c>h0:2a1c4</c>, s164; docs/re/sotsb-g9-gate.md): eight type-5 gadgets round
-    /// the mover's cell (column <paramref name="col"/>, row <paramref name="row"/> of the map window), tried in the
-    /// program's order, first match wins, each answering the cursor key of its direction (0 north, clockwise). Frame
-    /// pixels; the program's uneven edges kept (Up 4 px short, Right on the mover's last 4 px, Down 4 px low and 4 px
-    /// left). Null: no area (most of the mover's own cell, outside 0..184 / 0..188).
-    /// </summary>
-    public static int? AmigaSotsbArea(int px, int py, int col, int row)
-    {
-        int x = 24 * col, y = 24 * row;
-        ReadOnlySpan<(int X0, int X1, int Y0, int Y1, int Dir)> areas =
-        [
-            (0, x + 8, y + 8, y + 32, 6),         // its row, left (0x86)
-            (x + 8, x + 32, 0, y + 4, 0),         // its column, up (0x88)
-            (x + 28, 184, y + 8, y + 32, 2),      // its row, right (0x82)
-            (x + 4, x + 28, y + 36, 188, 4),      // its column, down (0x84)
-            (0, x + 8, 0, y + 8, 7),              // up-left (0x87, keypad 7)
-            (x + 32, 184, 0, y + 8, 1),           // up-right (0x81, keypad 9)
-            (x + 32, 184, y + 32, 184, 3),        // down-right (0x83, keypad 3)
-            (0, x + 8, y + 32, 184, 5),           // down-left (0x85, keypad 1)
-        ];
-        foreach (var a in areas)
-            if (px >= a.X0 && px < a.X1 && py >= a.Y0 && py < a.Y1)
-                return a.Dir;
-        return null;
-    }
-
-    /// <summary>The Amiga map area under a click for the current creature (<see cref="AmigaSotsbArea"/>), or null.</summary>
-    private int? AmigaSotsbAreaAt(ScreenClick click) =>
-        Position(_view.Current) is { } me && me.X - _view.ViewX is >= 0 and < Squares && me.Y - _view.ViewY is >= 0 and < Squares
-            ? AmigaSotsbArea(click.X, click.Y, me.X - _view.ViewX, me.Y - _view.ViewY)
-            : null;
-
-    /// <summary>
-    /// The Amiga SotSB turn menu's step keys (<c>h0:4080</c> keeps a flagged 0x81–0x88, its caller <c>h0:3f58</c> starts
-    /// Move with it; s164): the arrows (CSI A / B / C / D → 0x108 / 0x104 / 0x102 / 0x106) and keypad 1–4 / 6–9 (0x105 …
-    /// 0x101), as directions (0 north, clockwise). Keypad 5 / 0 (0x100 / 0x109) the filter refuses; the digits' row is
-    /// unflagged (the menu's). Null otherwise.
-    /// </summary>
-    public static int? AmigaSotsbStepKey(ActionInput input) => input.NewInput switch
-    {
-        (InputDevice.Keyboard, "Up" or "NumPad8") => 0,
-        (InputDevice.Keyboard, "NumPad9") => 1,
-        (InputDevice.Keyboard, "Right" or "NumPad6") => 2,
-        (InputDevice.Keyboard, "NumPad3") => 3,
-        (InputDevice.Keyboard, "Down" or "NumPad2") => 4,
-        (InputDevice.Keyboard, "NumPad1") => 5,
-        (InputDevice.Keyboard, "Left" or "NumPad4") => 6,
-        (InputDevice.Keyboard, "NumPad7") => 7,
-        _ => null,
-    };
 
     // ---------------------------------------------------------------------------------------------------------------
     // Mouse
@@ -190,12 +137,6 @@ public sealed class CombatScreen
                         return null;
                     }
                     return GameAction.Confirm;
-                }
-                // The Amiga's map areas round the mover (h0:2a1c4, s164): a click there is that direction's key.
-                if (Sotsb && AmigaView.On && AmigaSotsbAreaAt(click) is int area)
-                {
-                    Answer(new MoveInput(area));
-                    return null;
                 }
                 if (SquareAt(click.X, click.Y) is { } sq && Position(_view.Current) is { } me)
                 {
@@ -249,7 +190,7 @@ public sealed class CombatScreen
                         return GameAction.Confirm;
                     }
                     if (IsMainMenu(c) && AltAt(row, col) is { } pa)
-                        Answer(AltKeys(AmigaView.On, Pod).Answers[pa]);
+                        Answer(AltKeys(Pod).Answers[pa]);
                     return null;
                 }
                 if (row == MenuRow && WordAt(c.Items, col - MenuStart(c)) is { } i)
@@ -257,16 +198,9 @@ public sealed class CombatScreen
                     _selected = i;
                     return GameAction.Confirm;
                 }
-                if (row == StatusRow && IsMainMenu(c) && WordAt(AltKeys(AmigaView.On, Pod).Words, col - AltWordsStart) is { } alt)
+                if (row == StatusRow && IsMainMenu(c) && WordAt(AltKeys(Pod).Words, col - AltWordsStart) is { } alt)
                 {
-                    Answer(AltKeys(AmigaView.On, Pod).Answers[alt]);
-                    return null;
-                }
-                // The Amiga SotSB turn menu's map areas (h0:2a1c4 / h0:4080, s164): a click round the mover starts Move
-                // with that step, as its cursor key does.
-                if (Sotsb && AmigaView.On && IsMainMenu(c) && AmigaSotsbAreaAt(click) is int menuArea)
-                {
-                    Answer(CombatChooser.AnswerStepNorth - menuArea);
+                    Answer(AltKeys(Pod).Answers[alt]);
                     return null;
                 }
                 // PoD: a click on a square with no creature is read too (the chooser walks the Manual cursor there)
@@ -372,7 +306,7 @@ public sealed class CombatScreen
 
     /// <summary>The Alt key whose panel row was clicked; null: none.</summary>
     private int? AltAt(int row, int col) =>
-        col >= PanelCol && row >= AltTop && row - AltTop < AltKeys(AmigaView.On, Pod).Words.Length
+        col >= PanelCol && row >= AltTop && row - AltTop < AltKeys(Pod).Words.Length
             ? row - AltTop : null;
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -444,7 +378,7 @@ public sealed class CombatScreen
         {
             // A chained pause (typing, the moving icon) starts where the last one ended, unless that was longer ago
             // than the pause itself (as ExploreScreen).
-            var start = _clock.Elapsed;
+            var start = _runner.Clock.Elapsed;
             if (d.Chained && _delayEnd <= start && start - _delayEnd < d.Duration)
                 start = _delayEnd;
             _delayEnd = start + d.Duration;
@@ -651,7 +585,7 @@ public sealed class CombatScreen
         switch (request)
         {
             case DelayRequest:
-                return (_drawn && _clock.Elapsed >= _delayEnd) || input.SkipsPause;
+                return (_drawn && _runner.Clock.Elapsed >= _delayEnd) || input.SkipsPause;
             case KeyRequest:
                 return input.NewInput is not null || input.Pressed(GameAction.Confirm) || input.Pressed(GameAction.Cancel);
             case ListRequest l:
@@ -731,16 +665,6 @@ public sealed class CombatScreen
             _selected = OtherRow(_selected, second, n);
             return false;
         }
-        // SotSB's menu routine tpov_016b:03c9 (every menu line of its fight): Left / Right (the arrows, MenuLeft /
-        // MenuRight below) and the digits '4' / '6' move the lit entry when the line has two or more; ',' and '.' do
-        // nothing; any other cursor key is read again by its callers (the turn menu tpov_0089:0a05: no stepping from
-        // the line; Aim tpov_00c9:37db: no cursor walk). Space at the turn menu puts the party back under the player.
-        // The Amiga SotSB turn menu (h0:4080, s164): the cursor keys and keypad 1–4 / 6–9 start Move with that step.
-        if (Sotsb && input.UsesAmigaKeys && IsMainMenu(c) && AmigaSotsbStepKey(input) is int amigaStep)
-        {
-            answer = CombatChooser.AnswerStepNorth - amigaStep;
-            return true;
-        }
         if (Sotsb && SotsbMenuKey(c, input, n) is { } sotsbAnswer)
         {
             if (sotsbAnswer == PodNothing)
@@ -787,7 +711,7 @@ public sealed class CombatScreen
         {
             int? alt = input.Pressed(GameAction.FightQuickMagic) ? CombatChooser.AnswerQuickMagic
                 : input.Pressed(GameAction.FightAllQuick) ? CombatChooser.AnswerAllQuick
-                : input.Pressed(GameAction.FightAltX) && !AmigaView.On ? CombatChooser.AnswerAltX // none on the Amiga (AltKeys)
+                : input.Pressed(GameAction.FightAltX) ? CombatChooser.AnswerAltX // none on the Amiga (AltKeys)
                 : null;
             if (alt is { } a)
             {
@@ -1216,7 +1140,6 @@ public sealed class CombatScreen
         // the list routine draws its rows again without the highlight when it returns (D s33: every row green under
         // handler 131's text; D s39: the coin rows while Drop's amount is asked)
         PageChrome.DrawBody(f, _font, p, showSelection: _view.ItemEffectText is null && _runner.Pending is not TextRequest);
-        AmigaView.DrawExtras(f, _font, p, Pictures);
 
         switch (_runner.Pending)
         {
@@ -1228,15 +1151,14 @@ public sealed class CombatScreen
                 if (input.LastDevice != InputDevice.Keyboard)
                     Text(f, 1, HintRow, Fit(PageHint(input, p.Rows.Count > 0), 38), Chrome.Grey);
                 break;
-            case DelayRequest when (_view.ItemEffectText is not null || p.Box is not null) && _pageLast is ChoiceRequest kc
-                && !AmigaView.On:
+            case DelayRequest when (_view.ItemEffectText is not null || p.Box is not null) && _pageLast is ChoiceRequest kc:
                 // A yes/no answered on the page, then a box text typing (the scroll's lose-it Yes, then Drop's warning:
                 // DOSBox-X s69): the question stays with the answer lit.
                 if (kc.MenuPrompt is { Length: > 0 } kmp)
                     Chrome.MenuPrompt(f, _font, 0, MenuRow, kmp, kc.MenuPromptColour ?? PromptColour);
                 DrawEntries(f, kc.Items, MenuStart(kc), _pageChoiceEntry);
                 break;
-            case DelayRequest when (_view.ItemEffectText is not null || p.Box is not null) && _pageMenu is { } kept && !AmigaView.On:
+            case DelayRequest when (_view.ItemEffectText is not null || p.Box is not null) && _pageMenu is { } kept:
                 // Handler 131's text over the Items page (D s33), or the box text a command types (Drop's warning, the
                 // scroll's: DOSBox-X s69): the menu row stays as the pick left it, the chosen entry lit. The Amiga's
                 // menu routine blanks row 24 on every way out (hunk 19 +0x5372 … +0x5702; FS-UAE s47: row 24 blank under
@@ -1258,10 +1180,7 @@ public sealed class CombatScreen
                 // A letters input: the Amiga's requester (hunk 25 +0xEC6) under the Amiga art, else the bottom line;
                 // the grid for the pad and the mouse over the page's middle rows.
                 Chrome.Clear(f, 0, MenuRow, 40);
-                if (AmigaView.On && Chrome.AmigaGadget is { } gadget)
-                    gadget.Requester(f, _font, lt.Prompt.ToUpperInvariant(), letters.Typed, lt.MaxLength + 1);
-                else
-                    Text(f, 0, MenuRow, Fit(lt.Prompt.ToUpperInvariant() + " " + letters.Typed + "_", 40), Chrome.White);
+                Text(f, 0, MenuRow, Fit(lt.Prompt.ToUpperInvariant() + " " + letters.Typed + "_", 40), Chrome.White);
                 if (input.LastDevice != InputDevice.Keyboard)
                 {
                     for (int r = LettersRow - 1; r <= LettersRow + 4; r++)
@@ -1270,22 +1189,12 @@ public sealed class CombatScreen
                 }
                 break;
             case TextRequest t:
-                if (AmigaView.On && Chrome.AmigaGadget is { } amountGadget)
-                {
-                    // Under the Amiga every amount is the input requester (hunk 25 +0xEC6 through +0x1092; FS-UAE s69:
-                    // the fight's View → Drop asks for the electrum in it, as the camp's does), row 24 blank around it.
-                    Chrome.Clear(f, 0, MenuRow, 40);
-                    amountGadget.Requester(f, _font, AmigaView.Case(t.Prompt), _money?.Shown ?? _typed, t.MaxLength + 1);
-                }
-                else
-                {
-                    // Drop's amount (input 0x24F1D; DOSBox-X s39, the camp's View): the question in green, a space, the
-                    // digits typed in white, no cursor.
-                    string question = Fit(t.Prompt + " ", 40);
-                    Text(f, 0, MenuRow, question, Chrome.Green);
-                    // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
-                    Text(f, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
-                }
+                // Drop's amount (input 0x24F1D; DOSBox-X s39, the camp's View): the question in green, a space, the
+                // digits typed in white, no cursor.
+                string question = Fit(t.Prompt + " ", 40);
+                Text(f, 0, MenuRow, question, Chrome.Green);
+                // the typed line (0x24F1D's stale digits after a Backspace or a clamp fixed, s65: MoneyInput)
+                Text(f, question.Length, MenuRow, Fit(_money?.Shown ?? _typed, 40 - question.Length), Chrome.White);
                 // The pad / mouse number buttons (the Client's) under every art.
                 if (input.LastDevice != InputDevice.Keyboard)
                 {
@@ -1311,19 +1220,15 @@ public sealed class CombatScreen
             if (col + w.Length > 40)
                 w = w[..(40 - col)]; // cut at the screen's edge as the DOS and Amiga menu routines (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, w[..1], Chrome.White);
-            Text(f, col + 1, MenuRow, w[1..], i == selected && Chrome.AmigaGadget is null ? Chrome.White : Chrome.Green);
-            if (i == selected)
-                Chrome.AmigaGadget?.Entry(f, col, MenuRow, w);   // under Amiga: the pressed gadget, not a lit word
+            Text(f, col + 1, MenuRow, w[1..], i == selected ? Chrome.White : Chrome.Green);
             col += w.Length + 1;
         }
-        CurseLit(f, words, start, selected);
+        LitWord(f, words, start, selected);
     }
 
-    /// <summary>Curse's lit entry over a menu line of words from <paramref name="start"/>, one cell apart (tpov_0104:01e9).</summary>
-    private void CurseLit(IndexedFrame f, IReadOnlyList<string> words, int start, int selected)
+    /// <summary>The lit word of a menu line of words from <paramref name="start"/>, one cell apart (<see cref="Chrome.InverseEntry"/>).</summary>
+    private void LitWord(IndexedFrame f, IReadOnlyList<string> words, int start, int selected)
     {
-        if (!Chrome.InverseLit || Chrome.AmigaGadget is not null)
-            return;
         var placed = new List<(int, int, string)>();
         for (int i = 0, c = start; i < words.Count && words[i].Length > 0 && c < 40; c += words[i].Length + 1, i++)
             placed.Add((c, c, c + words[i].Length > 40 ? words[i][..(40 - c)] : words[i])); // cut at the edge
@@ -1401,10 +1306,9 @@ public sealed class CombatScreen
                 SwapGrey(f);
             return;
         }
-        int frameZero = Chrome.AmigaFrame?.Zero ?? -1;
         var p = f.Pixels;
         for (int i = 0; i < p.Length; i++)
-            p[i] = p[i] switch { 0 => g, 8 => 0, var v when v == frameZero => g, var v => v };
+            p[i] = p[i] switch { 0 => g, 8 => 0, var v => v };
     }
 
     private void DrawItemEffectText(IndexedFrame f)
@@ -1432,31 +1336,13 @@ public sealed class CombatScreen
 
     private static void DrawFrame(IndexedFrame f)
     {
-        if (Chrome.AmigaFrame is not null)
-        {
-            // The Amiga's combat screen is two windows, the map (1, 1)–(21, 21), then the panel (23, 1)–(38, 21) over
-            // their shared column 22 (hunk 13 +0x5EB0–0x5EF4).
-            Chrome.Box(f, 0, 0, 22, 22);
-            Chrome.Box(f, 22, 0, 39, 22);
-            return;
-        }
-        // DOSBox-X: braid on rows 0 and 22, columns 0, 22 and 39; yellow corners where they meet. Curse (root:16c7): its
-        // stone tables, the columns over row 0, row 22 over the columns (CotabFrame).
-        CotabFrame.InFight = Chrome.CurseFrame is not null;
-        try
-        {
-            Chrome.HLine(f, 0, 0, 39);
-            Chrome.HLine(f, 22, 0, 39);
-            Chrome.VLine(f, 0, 0, 22);
-            Chrome.VLine(f, 22, 0, 22);
-            Chrome.VLine(f, 39, 0, 22);
-            foreach (var (c, r) in new[] { (0, 0), (22, 0), (39, 0), (0, 22), (22, 22), (39, 22) })
-                Chrome.BraidCell(f, c, r, true);
-        }
-        finally
-        {
-            CotabFrame.InFight = false;
-        }
+        Chrome.HLine(f, 0, 0, 39);
+        Chrome.HLine(f, 22, 0, 39);
+        Chrome.VLine(f, 0, 0, 22);
+        Chrome.VLine(f, 22, 0, 22);
+        Chrome.VLine(f, 39, 0, 22);
+        foreach (var (c, r) in new[] { (0, 0), (22, 0), (39, 0), (0, 22), (22, 22), (39, 22) })
+            Chrome.Joint(f, c, r);
     }
 
     private void DrawMap(IndexedFrame f)
@@ -1603,7 +1489,7 @@ public sealed class CombatScreen
             // "Hitpoints" and "AC" at (23, 3) / (23, 5) and the AC number at column 26 (+0x3D38) through the string routine
             // in pen 28, the HP number at column 33 (+0x3DD4), the weapon name printed (+0x10EC) into (23, 7)–(38, 9) in
             // pen 28. Strings are drawn whole (Whole), the printed weapon name glyph by glyph.
-            Whole(f, PanelCol, 1, Fit(AmigaView.Case(c.Name), 16), lines.Item2);   // the Amiga draws the name as stored
+            Whole(f, PanelCol, 1, Fit(c.Name.ToUpperInvariant(), 16), lines.Item2);   // the Amiga draws the name as stored
             if (_view.PanelNameOnly) // the Amiga's space print after the name (CombatChooser.ShowPanel)
             {
                 Chrome.TextRuns(f, _font, _view.Panel.Runs(1, CombatView.PanelBottom));
@@ -1613,9 +1499,7 @@ public sealed class CombatScreen
             string hpLabel = _text[CombatMsg.PanelHitpoints].Trim() + " ";
             Whole(f, PanelCol, 3, Fit(hpLabel.TrimEnd(), 16), Chrome.Green);
             // Amiga: the party list's hit-point routine (hunk 13 +0x3EB8 → +0x3DD4): colour 8 below the maximum, else 10.
-            if (hpLabel.Length < 16
-                && !_font.DrawAmiga(f, (PanelCol + hpLabel.Length) * 8, 3 * 8,
-                    Fit(lines.Item3.ToString(CultureInfo.InvariantCulture), 16 - hpLabel.Length), lines.Item3 < c[CreatureField.HpMax] ? 8 : 10))
+            if (hpLabel.Length < 16)
                 Text(f, PanelCol + hpLabel.Length, 3, Fit(lines.Item3.ToString(CultureInfo.InvariantCulture), 16 - hpLabel.Length),
                     lines.Item3 < c[CreatureField.HpMax] ? Chrome.Yellow : Chrome.Green);
             // AC as START 0x148F draws it (read s60): |0x111 − 60| with '-' first when 0x111 > 60, at column 26 (the
@@ -1640,7 +1524,7 @@ public sealed class CombatScreen
                 for (int row = 7; row <= 9; row++)
                     for (int col = PanelCol; col <= 38; col++)
                         if (box.Cell(row, col) is ({ } ch and not '\0', var colour) && left-- > 0)
-                            Chrome.Glyphs(f, _font, col, row, ch.ToString(), colour);   // printed: one glyph at a time
+                            Chrome.Text(f, _font, col, row, ch.ToString(), colour);   // printed: one glyph at a time
             }
             // START 0x16A0–0x170D (Amiga hunk 13 +0x3F46–0x3FB4): two rows under the cursor, a fixed-cell string in
             // colour 15 (Amiga pen 16, the string routine): out of play (0x10D = 0; Amiga 0x10F) the status word of
@@ -1655,7 +1539,7 @@ public sealed class CombatScreen
                 ? (snap.InPlay, snap.Status, snap.Helpless)
                 : (c[FightRules.InPlay], c[FightRules.Status], FightRules.IsHelpless(c));
             string? status = wiped ? null : inPlay == 0
-                ? StatusName(statusByte) is { } st ? AmigaView.Case(st) : null
+                ? StatusName(statusByte) is { } st ? st.ToUpperInvariant() : null
                 : helpless ? _text[CombatMsg.PanelHelpless] : null;
             if (status is not null && statusRow <= CombatView.PanelBottom)
                 Text(f, PanelCol, statusRow, Fit(status, 16), Chrome.White);
@@ -1669,8 +1553,7 @@ public sealed class CombatScreen
     /// DOS font as before.</summary>
     private void Whole(IndexedFrame f, int col, int row, string s, byte colour)
     {
-        if (!_font.DrawString(f, col * 8, row * 8, s, colour, 0))
-            Text(f, col, row, s, colour);
+        Text(f, col, row, s, colour);
     }
 
     private void DrawLines(IndexedFrame f, ActionInput input)
@@ -1687,15 +1570,13 @@ public sealed class CombatScreen
                 // The message routine START 0x1693 over the map (Alt-M, Alt-X): row 24 in green during its pause.
                 Text(f, 0, MenuRow, Fit(msg, 40), Chrome.Green);
                 break;
-            case DelayRequest when _view.MovePrompt is null && _staleMenu is var (sm, sel, seq) && seq == _view.Row24Writes
-                && !AmigaView.On:
+            case DelayRequest when _view.MovePrompt is null && _staleMenu is var (sm, sel, seq) && seq == _view.Row24Writes:
                 // Row 24 keeps the last menu drawn (with the answered entry lit) until something else writes it
                 // (DOSBox-X s29: Aim's and Next's menus while the panel types, a Done menu through the next creature's
                 // panel until the AI's start clears the row). The Amiga's menu routine blanks the row as it returns.
                 DrawMenu(f, sm, sel);
                 break;
-            case DelayRequest when _view.MovePrompt is null && _staleCursor is var (sc, lit, cseq) && cseq == _view.Row24Writes
-                && !AmigaView.On:
+            case DelayRequest when _view.MovePrompt is null && _staleCursor is var (sc, lit, cseq) && cseq == _view.Row24Writes:
                 DrawCursorMenu(f, sc, lit);
                 break;
             case CombatMoveRequest m:
@@ -1752,12 +1633,6 @@ public sealed class CombatScreen
         Chrome.MenuPrompt(f, _font, 0, MenuRow, prompt, PromptColour);
         int col = prompt.Length;
         var items = CursorItems(cr);
-        if (AmigaView.On)
-        {
-            // The Amiga menu routine: the program's words, capitals and digits in the hotkey pen (ExploreScreen.DrawLine).
-            ExploreScreen.DrawLine(f, _font, [.. items.Select(it => it.Word)], selected, col);
-            return;
-        }
         for (int i = 0; i < items.Count; i++)
         {
             var word = items[i].Word;
@@ -1766,12 +1641,10 @@ public sealed class CombatScreen
             if (col + word.Length > 40)
                 word = word[..(40 - col)]; // cut at the screen's edge as the DOS and Amiga menu routines (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, word[..1], Chrome.White);
-            Text(f, col + 1, MenuRow, word[1..], i == selected && Chrome.AmigaGadget is null ? Chrome.White : Chrome.Green);
-            if (i == selected)
-                Chrome.AmigaGadget?.Entry(f, col, MenuRow, word);
+            Text(f, col + 1, MenuRow, word[1..], i == selected ? Chrome.White : Chrome.Green);
             col += word.Length + 1;
         }
-        CurseLit(f, [.. items.Select(it => it.Word)], prompt.Length, selected);
+        LitWord(f, [.. items.Select(it => it.Word)], prompt.Length, selected);
     }
 
     /// <summary>A horizontal menu on row 24: the prompt, then each entry with a white hotkey, the highlighted one white.</summary>
@@ -1785,11 +1658,6 @@ public sealed class CombatScreen
             DrawTwoRows(f, c, selected);
             return;
         }
-        if (AmigaView.On)
-        {
-            ExploreScreen.DrawLine(f, _font, c.Items, selected, start, scriptText: c.ScriptText);
-            return;
-        }
         int col = start;
         for (int i = 0; i < c.Items.Count; i++)
         {
@@ -1799,12 +1667,10 @@ public sealed class CombatScreen
             if (col + w.Length > 40)
                 w = w[..(40 - col)]; // cut at the screen's edge as the DOS and Amiga menu routines (ExploreScreen.DrawLine)
             Text(f, col, MenuRow, w[..1], Chrome.White);
-            Text(f, col + 1, MenuRow, w[1..], i == selected && Chrome.AmigaGadget is null ? Chrome.White : Chrome.Green);
-            if (i == selected)
-                Chrome.AmigaGadget?.Entry(f, col, MenuRow, w);   // under Amiga: the pressed gadget, not a lit word
+            Text(f, col + 1, MenuRow, w[1..], i == selected ? Chrome.White : Chrome.Green);
             col += w.Length + 1;
         }
-        CurseLit(f, c.Items, start, selected);
+        LitWord(f, c.Items, start, selected);
     }
 
     /// <summary>
@@ -1844,22 +1710,12 @@ public sealed class CombatScreen
     private bool IsMainMenu(ChoiceRequest c) => _view.Mode == CombatMode.Menu && c.MenuPrompt is null;
 
     /// <summary>Row 23's label before the words: DOS's Alt keys; the Amiga's are F8 / ';' and F6 (ActionInput.AmigaFightKeys).</summary>
-    private static string AltPrefix => AmigaView.On ? "KEYS: " : "ALT: ";
+    private static string AltPrefix => "ALT: ";
     private static int AltWordsStart => AltPrefix.Length;
 
-    /// <summary>
-    /// The main menu's Alt keys: DOS takes Alt-M, Alt-Q and Alt-X (0x9FF3–0xA057). The Amiga program has no Alt-X: its
-    /// menu key loop (hunk 1 +0x1C42–0x1DF4) takes M V A U C T Q D, the magic toggle (key 0x3B, +0x1D5A), space and the
-    /// all-quick key (−26, +0x1DBA), and its AI key check (hunk 1 +0x127E) only the magic toggle and space; there is no
-    /// Alt-X routine, so no refusal either (s45 A1, s46 A2). Under the Amiga art (<paramref name="amiga"/>, as every
-    /// Amiga-program difference) the Client offers no Alt-X. The magic toggle 0x3B is ';' or F8 and the all-quick key
-    /// F6 there (s47: the program's raw-key table, <see cref="ActionInput.AmigaFightKeys"/>), not Alt-M / Alt-Q.
-    /// PoD's DOS turn menu (<paramref name="pod"/>) also takes the extended 0x20 (Alt-D), every party member back under
-    /// the player: MANUAL for the mouse, the right-stick press (<see cref="GameAction.FightManual"/>) on the pad.
-    /// </summary>
-    internal static (string[] Words, int[] Answers) AltKeys(bool amiga, bool pod = false) => amiga
-        ? (["MAGIC", "ALL-QUICK"], [CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick])
-        : pod
+    /// <summary>The main menu's Alt commands on row 23 for the mouse (Alt-M, Alt-Q, Alt-X; <paramref name="pod"/>: PoD's
+    /// turn menu also takes Alt-D, every party member back under the player).</summary>
+    internal static (string[] Words, int[] Answers) AltKeys(bool pod = false) => pod
         ? (["MAGIC", "ALL-QUICK", "ALT-X", "MANUAL"],
             [CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick, CombatChooser.AnswerAltX, CombatChooser.AnswerPartyManual])
         : (["MAGIC", "ALL-QUICK", "ALT-X"], [CombatChooser.AnswerQuickMagic, CombatChooser.AnswerAllQuick, CombatChooser.AnswerAltX]);
@@ -1867,13 +1723,10 @@ public sealed class CombatScreen
     /// <summary>The main menu's Alt keys on row 23 for the pad (their buttons) and the mouse (words to click).</summary>
     private static string AltHint(ActionInput input, bool pod)
     {
-        bool amiga = AmigaView.On;
         if (input.LastDevice == InputDevice.Mouse)
-            return AltPrefix + string.Join(' ', AltKeys(amiga, pod).Words);
+            return AltPrefix + string.Join(' ', AltKeys(pod).Words);
         string L(GameAction a) => PromptLabels.For(input.Bindings, a, InputDevice.Gamepad);
         string hint = $"{L(GameAction.FightQuickMagic)} MAGIC {L(GameAction.FightAllQuick)} ALL QUICK";
-        if (amiga)
-            return hint;
         hint = $"{hint} {L(GameAction.FightAltX)} ALT-X";
         return pod ? $"{hint} {L(GameAction.FightManual)} MANUAL" : hint;
     }
@@ -1882,9 +1735,8 @@ public sealed class CombatScreen
     /// row <see cref="AltTop"/> (rows 23 and 24 hold the combat line).</summary>
     private void DrawAltHint(IndexedFrame f, ActionInput input)
     {
-        var words = AltKeys(AmigaView.On, Pod).Words;
-        GameAction[] actions = AmigaView.On ? [GameAction.FightQuickMagic, GameAction.FightAllQuick]
-            : [GameAction.FightQuickMagic, GameAction.FightAllQuick, GameAction.FightAltX, GameAction.FightManual];
+        var words = AltKeys(Pod).Words;
+        GameAction[] actions = [GameAction.FightQuickMagic, GameAction.FightAllQuick, GameAction.FightAltX, GameAction.FightManual];
         for (int k = 0; k < words.Length; k++)
         {
             string s = input.LastDevice == InputDevice.Mouse ? words[k]

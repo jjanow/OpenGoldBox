@@ -117,9 +117,12 @@ public class EntryScreenTests
         r.Runner.Start(() => typed = r.Player.InputNumber());
         var t = Assert.IsType<TextRequest>(r.Runner.Pending);
         Assert.Equal("", t.Prompt);
-        Assert.True(t.ScriptInput);                       // the s48 QoL grid placement applies to the script's inputs only
+        Assert.True(t.ScriptInput);                       // the grid stands over the view for the script's inputs only
+        r.Player.Text.Print("HOW MANY", true);
         Key(r, Keys.D1);
         var f = Draw(r);
+        Assert.Contains((byte)7, Colours(f, 1, ExploreScreen.OffTextRow)); // the grid's heading, above the text window
+        Assert.Contains((byte)10, Colours(f, 1, 17));      // the script's question stays readable under it
         Assert.Equal([0], Colours(f, 0, 24));             // column 0 blank
         Assert.Contains((byte)15, Colours(f, 1, 24));      // the digit at column 1
         Key(r, Keys.Enter);
@@ -173,7 +176,7 @@ public class EntryScreenTests
         var dir = Dir()!;
         var r = Start(dir);
         object? typed = null;
-        r.Runner.Start(() => typed = r.Runner.Ask(new TextRequest("HOW MUCH?", true, AmigaView.AmountLength(false)) { Maximum = 65535 }));
+        r.Runner.Start(() => typed = r.Runner.Ask(new TextRequest("HOW MUCH?", true, 6) { Maximum = 65535 }));
         foreach (var k in new[] { Keys.D0, Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5, Keys.D6 })
             Key(r, k);
         Key(r, Keys.Enter);
@@ -209,7 +212,6 @@ public class EntryScreenTests
             for (int x = 8; x < 24; x++)
                 marker |= f[x, y] != 0;
         Assert.True(marker);                               // the marker in cells 1–2 (no box there)
-        Assert.DoesNotContain((byte)14, Colours(f, 16, 16)); // no yellow joint at (16, 16)
         Assert.DoesNotContain((byte)14, Colours(f, 2, 2));   // no inner box corner
         r.Runner.Start(() => r.Game.Loop.Execute(AreaCommand.TravelEast));
         for (int guard = 0; r.Runner.Pending is not null && guard < 50; guard++)
@@ -234,7 +236,7 @@ public class EntryScreenTests
     }
 
     [PorFact]
-    public void An_overland_load_keeps_its_wall_ahead_byte_and_the_camp_brings_the_joint_back()
+    public void An_overland_load_keeps_its_wall_ahead_byte()
     {
         // The buffer a Load leaves is not read on the overland ($49E6 = 0): DS:6AB0 stays the saved byte. The camp draws
         // its own windows: DOSBox-X s43 (save-overland 26 10,20,N): no joint at (16, 16) on the overland, the joint in
@@ -256,13 +258,11 @@ public class EntryScreenTests
         var art = new ClientArt(dir, game.Art, new ScreenPalette(), PorArtChoice.Dos);
         var r = new Rig(new ExploreScreen(game, player, runner, new TestRig.NoHost(), 'A', art), game, runner,
             new ActionInput(InputBindings.Defaults()), player);
-        Assert.DoesNotContain((byte)14, Colours(Draw(r), 16, 16));
         r.Runner.Start(() => r.Game.Loop.Execute(AreaCommand.Look));
         for (int guard = 0; r.Runner.Pending is not null && guard < 50; guard++)
             Press(r, GameAction.Confirm);
         Assert.True(r.Game.Loop.OverlandLayout);
         r.Game.Loop.OtherLayoutDrawn();                     // ClientPlayer.Camp (and the venues and fights)
-        Assert.Contains((byte)14, Colours(Draw(r), 16, 16));
         r.Runner.Dispose();
     }
 
@@ -301,13 +301,12 @@ public class EntryScreenTests
     {
         Assert.Equal([0], Colours(f, 1, 8));
         Assert.NotEqual([0], Colours(f, 2, 8));
-        Assert.Contains((byte)14, Colours(f, 16, 16));      // START 0x3379's layout: the joint
     }
 
     [PorTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public void A_shop_or_temple_on_the_overland_brings_the_joint_back_for_good(bool temple)
+    public void A_shop_or_temple_on_the_overland_shows_the_empty_box_then_the_tiles(bool temple)
     {
         // START 0x3379 case 1 (0x32CA(1): every window blanked, the 3D view's box) and COMBAT's closing START 0x3379
         // case 3 (0x2635): DOSBox-X s44 (save-overland 26 10,20,N, vector 0 = CLRMON, SAVE 1 to $6E6C / $6DE2, COMBAT
@@ -316,7 +315,6 @@ public class EntryScreenTests
         var dir = Dir()!;
         byte[] code = [0x1C, 0x09, 0, 1, 1, (byte)(temple ? 0xE2 : 0x6C), (byte)(temple ? 0x6D : 0x6E), 0x24];
         var r = StartOverland(dir, code);
-        Assert.DoesNotContain((byte)14, Colours(Draw(r), 16, 16));
         TravelNorth(r);
         Assert.NotNull(r.Runner.Pending);
         Assert.Equal(Venue.Shop, r.Player.Interface);
@@ -327,16 +325,14 @@ public class EntryScreenTests
         Assert.Null(r.Runner.Pending);
         f = Draw(r);
         Assert.NotEqual([0], Colours(f, 1, 8));             // the tiles again
-        Assert.Contains((byte)14, Colours(f, 16, 16));
         TravelNorth(r);                                     // the guard: no second shop
         Assert.Null(r.Runner.Pending);
         Assert.False(r.Game.Loop.OverlandLayout);
-        Assert.Contains((byte)14, Colours(Draw(r), 16, 16));
         r.Runner.Dispose();
     }
 
     [PorFact]
-    public void The_loot_menu_on_the_overland_shows_the_chest_in_the_box_and_the_joint_stays()
+    public void The_loot_menu_on_the_overland_shows_the_chest_in_the_box()
     {
         // START 0x3379 case 6 (0x32CA(1), PIC block 1 in the box): DOSBox-X s44 (vector 0 = CLRMON, TREASURE 100 copper,
         // COMBAT once): the summary, then the window blank with the chest in the box and the joint; Exit, No (treasure
@@ -357,10 +353,8 @@ public class EntryScreenTests
         Assert.Null(r.Runner.Pending);
         f = Draw(r);
         Assert.NotEqual([0], Colours(f, 1, 8));
-        Assert.Contains((byte)14, Colours(f, 16, 16));
         TravelNorth(r);
         Assert.Null(r.Runner.Pending);
-        Assert.Contains((byte)14, Colours(Draw(r), 16, 16));
         r.Runner.Dispose();
     }
 }

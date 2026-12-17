@@ -63,7 +63,7 @@ public class TextDrawProgramTests
         var f = Patterned(k.GetProperty("seed").GetInt32());
         foreach (var ev in k.GetProperty("events").EnumerateArray())
             if (ev[0].GetString() == "s" && ev[1].GetInt32() <= 39 && ev[2].GetInt32() <= 24)
-                Chrome.FrameCell(f, ev[1].GetInt32(), ev[2].GetInt32(), (Chrome.FramePiece)(ev[3].GetInt32() - Chrome.FrameSymbol));
+                ShellFrame.Cell(f, ev[1].GetInt32(), ev[2].GetInt32(), (ShellFrame.Piece)(ev[3].GetInt32() - 0x114));
         foreach (var c in k.GetProperty("cells").EnumerateArray())
             Paint(f, c[0].GetInt32(), c[1].GetInt32(), Convert.FromHexString(c[2].GetString()!));
         return f;
@@ -247,9 +247,8 @@ public class TextDrawProgramTests
     /// <summary>
     /// The row-24 lines. START 0x7C85 (colour, text): the row blanked, the text cut to 40 at column 0 in the colour, one
     /// key read (GetKey 0x89E9). START 0x7DF8 (text, colour) and 0x2233 (text; colour 10): the same line, then the
-    /// game-speed delay 0x7E4E (Delay(DS:49E2 × 225)) with the line on screen, then the row blanked. The Client: the
-    /// line over the cleared row for the length of <see cref="AmigaView.MessagePause(int, bool)"/> (DOS), nothing at
-    /// speed 0 (the program's Delay(0) shows nothing either).
+    /// game-speed delay 0x7E4E (Delay(DS:49E2 × 225)) with the line on screen, then the row blanked. The Client draws the
+    /// same line; its time is the shell's (<see cref="ShellTiming"/>).
     /// </summary>
     [OracleFact]
     public void Row_24_lines_match_0x7C85_0x7DF8_and_0x2233()
@@ -281,8 +280,6 @@ public class TextDrawProgramTests
             int ms = events[0][1].GetInt32();
             if (ms != (225 * speed & 0xFFFF))
                 fails.Add($"{kind} case {n}: Delay {ms} at speed {speed}");
-            if (speed <= 9 && AmigaView.MessagePause(speed, false) != TimeSpan.FromMilliseconds(ms))
-                fails.Add($"{kind} case {n}: Client pause {AmigaView.MessagePause(speed, false)}, program {ms} ms");
             // The row during the Delay: every cell of row 24 as the Client's line.
             var cells = events[0][2].EnumerateArray().Select(c => Convert.FromHexString(c.GetString()!)).ToList();
             for (int c = 0; c < 40; c++)
@@ -302,44 +299,6 @@ public class TextDrawProgramTests
         }
         Assert.True(n >= 240, $"{n} cases");
         Assert.True(fails.Count == 0, string.Join("\n", fails.Take(20)));
-    }
-
-    /// <summary>START 0x7E4E: Delay(DS:49E2 × 225) ms (a 16-bit product), nothing drawn; the Client's DOS pause for the
-    /// speeds the game sets (0–9) and Core's <see cref="EndGame.Pause"/> for every byte.</summary>
-    [OracleFact]
-    public void Game_speed_delay_matches_0x7E4E()
-    {
-        foreach (var s in Root.GetProperty("speed").EnumerateArray())
-        {
-            int speed = s[0].GetInt32();
-            var delays = Ints(s[1]);
-            Assert.Equal([(225 * speed) & 0xFFFF], delays);
-            Assert.Equal(0, s[2].GetInt32());
-            Assert.Equal(TimeSpan.FromMilliseconds(delays[0]), EndGame.Pause(speed));
-            if (speed <= 9)
-                Assert.Equal(TimeSpan.FromMilliseconds(delays[0]), AmigaView.MessagePause(speed, false));
-        }
-    }
-
-    /// <summary>
-    /// START 0x7CCF GetTime: h · 360000 + (m · 6000 mod 65536) + s · 100 + hundredths. The minutes' product keeps only
-    /// its low word (0x7D02–0x7D0C: <c>mul</c>, then <c>xor dx, dx</c>), so from minute 11 the value is off and it drops
-    /// back about 655 s at minutes 11, 22, 33, 44 and 55 (an original slip; docs/re/start-menu.md "The waits").
-    /// <see cref="DosClock.GetTime"/> is the routine.
-    /// </summary>
-    [OracleFact]
-    public void GetTime_matches_0x7CCF()
-    {
-        int wrapped = 0;
-        foreach (var c in Root.GetProperty("clock").EnumerateArray())
-        {
-            var v = Ints(c);
-            long want = (uint)c[4].GetInt64();
-            Assert.Equal(want, DosClock.GetTime(v[0], v[1], v[2], v[3]));
-            if (want != v[0] * 360000L + v[1] * 6000L + v[2] * 100L + v[3])
-                wrapped++;
-        }
-        Assert.True(wrapped > 1000, $"{wrapped} readings off by the minutes' high word");
     }
 
     /// <summary>

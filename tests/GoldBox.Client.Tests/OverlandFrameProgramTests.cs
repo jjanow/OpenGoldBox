@@ -58,7 +58,7 @@ public class OverlandFrameProgramTests
             Chrome.HLine(g, 16, 1, 38);
             Chrome.VLine(g, 16, 1, 15);
             foreach (var (c, r) in new[] { (16, 0), (0, 16), (39, 16) })
-                Chrome.BraidCell(g, c, r, true);
+                Chrome.Joint(g, c, r);
             for (int r = 0; r < 25; r++)
                 for (int c = 0; c < 40; c++)
                     if (FrameCell(c, r))

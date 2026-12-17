@@ -56,7 +56,7 @@ public class OutsideEffectMessagesTests
         c[FightRules.InPlay] = 0;
         Assert.True(r.Shown.Show(c, EffectEvent.StatusDone));
         string shown = $"[TESS|{r.Texts[CombatMsg.StatusPoisonDeath].Trim()}|]";
-        Assert.Equal(["cue " + SoundCue.Body, "pause 450 " + shown, "pause 450 " + shown], r.Log);
+        Assert.Equal(["cue " + SoundCue.Body, "pause 200 " + shown, "pause 200 " + shown], r.Log);
         Assert.Equal("", r.Row(18));
         Assert.Equal("", r.Row(19));
     }
@@ -68,7 +68,7 @@ public class OutsideEffectMessagesTests
         r.Window.Put(17, 1, "REST TIME");
         Assert.True(r.Shown.Show(Creature(), EffectEvent.Rots));
         // Name on row 19, text on row 20, the pause, then (1, 18)–(38, 22) cleared; row 17 kept.
-        Assert.Equal([$"pause 450 [|TESS|{r.Texts[CombatMsg.Rots].Trim()}]"], r.Log);
+        Assert.Equal([$"pause 200 [|TESS|{r.Texts[CombatMsg.Rots].Trim()}]"], r.Log);
         Assert.Equal("REST TIME", r.Row(17));
         Assert.Equal("", r.Row(19));
     }
@@ -81,9 +81,9 @@ public class OutsideEffectMessagesTests
         r.Shown.Show(Creature(hostile: 0), EffectEvent.Revived);
         r.Shown.Show(Creature(), EffectEvent.AirClears);
         Assert.Equal([
-            $"pause 450 [TESS|{r.Texts[CombatMsg.StatusRevivedEnemy].Trim()}|]",
-            $"pause 450 [TESS|{r.Texts[CombatMsg.StatusRevived].Trim()}|]",
-            $"row24 {r.Texts[CombatMsg.HandlerAirClears]} 450",
+            $"pause 200 [TESS|{r.Texts[CombatMsg.StatusRevivedEnemy].Trim()}|]",
+            $"pause 200 [TESS|{r.Texts[CombatMsg.StatusRevived].Trim()}|]",
+            $"row24 {r.Texts[CombatMsg.HandlerAirClears]} 200",
         ], r.Log);
     }
 

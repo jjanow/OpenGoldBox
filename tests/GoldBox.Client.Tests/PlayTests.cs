@@ -221,6 +221,7 @@ public class ExploreScreenTests
         var commands = CommandRow();
         Assert.Contains(commands, pixel => pixel != 0);
         r.Player.TypesText = true;
+        r.Player.TypingClock = () => TimeSpan.Zero;
         r.Game.Memory.TypesText = true;
         r.Game.Memory.GameSpeed = 2;
         runner.Start(() =>
@@ -475,10 +476,9 @@ public class ExploreScreenTests
         }
     }
 
-    /// <summary>PoR's command line (0x17254): the menu routine 0x2CC8C answers Return with 0x0D, which is no command
-    /// (Curse's answers the lit word's letter: <see cref="CotabCommandLineTests"/>); ',' / '.' move the lit word.</summary>
+    /// <summary>The adventure menu in every module: Return runs the lit word (AREA here), ',' / '.' move it.</summary>
     [PorFact]
-    public void Return_on_the_command_line_runs_nothing_and_comma_and_full_stop_move_the_lit_word()
+    public void Return_on_the_command_line_runs_the_lit_word_and_comma_and_full_stop_move_it()
     {
         var r = Start();
         Settle(r);
@@ -486,6 +486,8 @@ public class ExploreScreenTests
         int lit = r.Screen.MenuHighlight;
         Press(r, GameAction.Confirm);
         Assert.Null(r.Runner.Pending);
+        Assert.True(r.Screen.ShowingAreaMap);
+        Press(r, GameAction.Confirm);                       // and the view again
         Assert.False(r.Screen.ShowingAreaMap);
         Assert.Equal(t0, GameClock.TotalMinutes(r.Game.Memory));
         Assert.Equal(lit, r.Screen.MenuHighlight);
@@ -552,8 +554,7 @@ public class ExploreScreenTests
 
     /// <summary>
     /// V and C on the command line (0x17054 → 0x21AED / 0x17CD2, P + D s41) by key, pad and mouse: no time passes and no
-    /// vector runs; View's exit and a Cast that showed a list draw START 0x3379 (the CLEARBOX box ring back, the text
-    /// box blank); a Cast with nothing memorised (Thrender, a fighter) draws nothing, so the ring stays blank.
+    /// vector runs; a Cast with nothing memorised (Thrender, a fighter) shows its message only.
     /// </summary>
     [PorFact]
     public void View_and_cast_on_the_command_line_by_key_pad_and_mouse()
@@ -564,22 +565,19 @@ public class ExploreScreenTests
         party.CurrentIndex = 0;
         long t0 = GameClock.TotalMinutes(r.Game.Memory);
         ushort pc = r.Game.Vm.Pc;
-        r.Player.ViewBoxBlank = true;                       // CLEARBOX, then a step's redraw (the view alone)
         Key(r, Keys.V);
         var page = Assert.IsType<ListRequest>(r.Runner.Pending);
         Assert.Equal(party.Members[0].Name.ToUpperInvariant(), page.Lines[0].Text);
         Press(r, GameAction.Cancel);
         Assert.Null(r.Runner.Pending);
-        Assert.False(r.Player.ViewBoxBlank);                // 0x21D4F → START 0x3379 case 4
         Assert.Equal(t0, GameClock.TotalMinutes(r.Game.Memory));
         Assert.Equal(pc, r.Game.Vm.Pc);
-        Assert.Equal(2, r.Screen.MenuHighlight);             // the cell moved to VIEW (3rd word)
+        Key(r, Keys.None);
+        Assert.Equal(2, r.Screen.MenuHighlight);             // the menu comes back with VIEW lit (3rd word)
 
-        r.Player.ViewBoxBlank = true;
         r.Game.Memory.GameSpeed = 0;                       // no pause after the message (speed 0 waits 0 ms)
         Key(r, Keys.C);                                    // a fighter: the no-spells message only
         Settle(r);
-        Assert.True(r.Player.ViewBoxBlank);
         Assert.Equal(1, r.Screen.MenuHighlight);
 
         Pad(r, Buttons.Start);                             // the pad's View
@@ -588,12 +586,10 @@ public class ExploreScreenTests
         Assert.Null(r.Runner.Pending);
 
         party.CurrentIndex = 3;                            // Brother Sean has spells memorised
-        r.Player.ViewBoxBlank = true;
         Pad(r, Buttons.RightStick);                        // the pad's Cast: the spell list
         Assert.IsType<ListRequest>(r.Runner.Pending);
         Pad(r, Buttons.B);
         Settle(r);
-        Assert.False(r.Player.ViewBoxBlank);               // 0x17D96 → START 0x3379
 
         // The mouse: VIEW is columns 10–13 of row 24 on the 3D line (AREA CAST VIEW …).
         Assert.Equal(GameAction.View, r.Screen.MapClick(new ScreenClick(11 * 8, 24 * 8 + 3, false)));
@@ -624,7 +620,7 @@ public class ExploreScreenTests
             r.Player.HorizontalMenu(["WAIT"]);
         });
         Assert.True(r.Player.PictureUndrawn);
-        Assert.Equal(ExploreScreen.CampPicture, r.Player.ViewPicture!.Id);
+        Assert.Equal(PorViewWindow.CampPicture, r.Player.ViewPicture!.Id);
         Assert.True(r.Player.CampingLine);
         var menu = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
         Assert.True(menu.Animates);                         // $4AFF ≠ 0 although DS:84E1 is 0 after the start-up load
@@ -739,82 +735,12 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
-    /// <summary>
-    /// HMENU under the Amiga art (helper hunk 4 +0x1910 -> hunk 10 +0x6A40, read s130): the menu takes the party
-    /// selection too; left Alt is its '1' (the next member), left Shift its '7' (the previous, wrapping).
-    /// </summary>
-    [PorFact]
-    public void Hmenu_takes_the_amiga_member_keys()
-    {
-        var r = Start();
-        Settle(r);
-        r.Input.AmigaKeys = true;
-        var party = r.Game.Memory.Party!;
-        party.CurrentIndex = 0;
-        r.Runner.Start(() => r.Player.HorizontalMenu(["WAIT"]));
-        Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
-        void Wait(int index)
-        {
-            for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
-                Thread.Sleep(5);
-            Assert.Equal(index, party.CurrentIndex);
-        }
-        Key(r, Keys.LeftAlt);
-        Wait(1);
-        Key(r, Keys.LeftShift);
-        Wait(0);
-        Key(r, Keys.LeftShift);
-        Wait(party.Members.Count - 1);
-        // FS-UAE s131 (hunk 19 +0x4DD6): any other digit makes the first member current; F5 (0xFF in its table) and
-        // PgDn (no Amiga key) do nothing, where DOS's helper takes them as extended keys.
-        Key(r, Keys.D5);
-        Wait(0);
-        Key(r, Keys.D1);
-        Wait(1);
-        Key(r, Keys.F5);
-        Key(r, Keys.PageDown);
-        Key(r, Keys.Escape); // the Amiga's stale digit flag made this the first member (original-bugs.md): fixed
-        Thread.Sleep(50);
-        Assert.Equal(1, party.CurrentIndex);
-        Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-        r.Runner.Dispose();
-    }
-
-    /// <summary>
-    /// The Amiga's menu routine (hunk 19 +0x4DD6, read s131, FS-UAE s131 / s132 on a three-word HMENU): right Alt lights
-    /// the next word (s132: once BETA, twice GAMMA, three times ALPHA) and right Amiga (the host's right Windows key) the
-    /// previous, wrapping; space answers the lit word.
-    /// </summary>
-    [PorTheory]
-    [InlineData(new[] { Keys.RightAlt }, 1)]
-    [InlineData(new[] { Keys.RightWindows }, 2)]
-    [InlineData(new[] { Keys.RightAlt, Keys.RightAlt }, 2)]
-    [InlineData(new[] { Keys.RightAlt, Keys.RightAlt, Keys.RightAlt }, 0)]
-    [InlineData(new Keys[0], 0)]
-    public void Hmenu_takes_the_amiga_menu_keys(Keys[] moves, int answer)
-    {
-        var r = Start();
-        Settle(r);
-        r.Input.AmigaKeys = true;
-        ushort? picked = null;
-        r.Runner.Start(() => picked = r.Player.HorizontalMenu(["ALPHA", "BETA", "GAMMA"]));
-        Assert.IsType<ChoiceRequest>(r.Runner.Pending);
-        foreach (var k in moves)
-            Key(r, k);
-        Key(r, Keys.Space);
-        for (int k = 0; k < 400 && picked is null; k++)
-            Thread.Sleep(5);
-        Assert.Equal((ushort)answer, picked);
-        r.Runner.Dispose();
-    }
-
     /// <summary>DOS's menu routine gives right Alt, right Windows and space no meaning there (no answer).</summary>
     [PorFact]
     public void Hmenu_on_dos_ignores_the_amiga_menu_keys()
     {
         var r = Start();
         Settle(r);
-        r.Input.AmigaKeys = false;
         ushort? picked = null;
         r.Runner.Start(() => picked = r.Player.HorizontalMenu(["ALPHA", "BETA", "GAMMA"]));
         Key(r, Keys.RightAlt);

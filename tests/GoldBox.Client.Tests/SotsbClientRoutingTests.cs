@@ -13,33 +13,24 @@ namespace GoldBox.Client.Tests;
 public class SotsbClientRoutingTests
 {
     [Fact]
-    public void Each_game_profile_has_its_own_path()
+    public void Each_game_has_its_shell_facts()
     {
-        Assert.Equal(ClientGameKind.Por, ClientGame.Of(GameProfiles.Por));
-        Assert.Equal(ClientGameKind.Por, ClientGame.Of((GameProfile?)null));
-        Assert.Equal(ClientGameKind.Cotab, ClientGame.Of(GameProfiles.Cotab));
-        Assert.Equal(ClientGameKind.Sotsb, ClientGame.Of(GameProfiles.Sotsb));
-        Assert.Equal(ClientGameKind.Sotsb, ClientGame.Of(new EclMemory(profile: EclProfiles.Sotsb13)));
-        Assert.Equal(ClientGameKind.Cotab, ClientGame.Of(new EclMemory(profile: EclProfiles.Cotab13)));
-        Assert.Equal(ClientGameKind.Por, ClientGame.Of(new EclMemory()));
-    }
-
-    [Fact]
-    public void Sotsb_runs_on_curses_program_path()
-    {
-        Assert.True(ClientGame.CurseProgram(ClientGameKind.Sotsb));
-        Assert.True(ClientGame.CurseProgram(ClientGameKind.Cotab));
-        Assert.False(ClientGame.CurseProgram(ClientGameKind.Por));
+        Assert.Equal(GameProfiles.Por, ModuleShell.Of((GameProfile?)null).Game);
+        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod })
+            Assert.Equal(g, ModuleShell.Of(g).Game);
+        Assert.Equal(GameProfiles.Sotsb, ModuleShell.Of(new EclMemory(profile: EclProfiles.Sotsb13)).Game);
+        Assert.Equal(GameProfiles.Cotab, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cotab13)).Game);
+        Assert.Equal(GameProfiles.Pod, ModuleShell.Of(new EclMemory(profile: EclProfiles.Pod110)).Game);
+        Assert.Equal(GameProfiles.Por, ModuleShell.Of(new EclMemory()).Game);
+        Assert.Equal([GameProfiles.Cotab, GameProfiles.Sotsb], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
     }
 
     [Fact]
     public void Each_game_saves_in_a_folder_of_its_own()
     {
         string root = Path.Combine("x", "saves");
-        Assert.Equal(root, ClientGame.SavesFolder(ClientGameKind.Por, root));
-        Assert.Equal(Path.Combine(root, "cotab"), ClientGame.SavesFolder(ClientGameKind.Cotab, root));
-        Assert.Equal(Path.Combine(root, "sotsb"), ClientGame.SavesFolder(ClientGameKind.Sotsb, root));
-        Assert.Equal(GameProfiles.Sotsb.Title, ClientGame.Title(ClientGameKind.Sotsb));
+        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod")],
+            ModuleShell.All.Select(x => x.SavesFolder(root)));
     }
 
     [Fact]
@@ -193,9 +184,8 @@ public class SotsbClientRoutingTests
     [Fact]
     public void A_refusal_fits_the_bottom_row()
     {
-        Assert.Equal("THE CAMP: NOT READ YET", ClientGame.RefusalLine("the camp"));
-        Assert.True(ClientGame.RefusalLine("the training hall (PROGRAM 0)").Length <= 40);
-        Assert.Contains("[?]", ClientGame.NotRead("the camp"));
+        Assert.Equal("THE CAMP: NOT READ YET", ClientPlayer.RefusalLine("the camp"));
+        Assert.True(ClientPlayer.RefusalLine("the training hall (PROGRAM 0)").Length <= 40);
     }
 
     private static readonly Lazy<(string Dir, GoldBox.Data.Module.Por.PorImportReport Report)> Module =
@@ -209,8 +199,8 @@ public class SotsbClientRoutingTests
     {
         var module = Module.Value.Dir;
         var content = GoldBox.Data.Module.GameModule.OpenContent(module);
-        Assert.Equal(ClientGameKind.Sotsb, ClientGame.Of(content.Game));
-        Assert.Equal(ClientGameKind.Sotsb, ClientGame.Of(GoldBox.Data.Module.GameModule.Open(module).Game)); // playable since s157
+        Assert.Equal(GameProfiles.Sotsb, content.Game);
+        Assert.Equal(GameProfiles.Sotsb, GoldBox.Data.Module.GameModule.Open(module).Game); // playable since s157
         string save = Path.Combine(module, "saves", "a.json");
         var doc = GoldBox.Data.Module.Por.PorEngineSave.Read(save);
         Assert.True(GoldBox.Data.Module.Sotsb.SotsbEngineSave.IsSotsb(doc));

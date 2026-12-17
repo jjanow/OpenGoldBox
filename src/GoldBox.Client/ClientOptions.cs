@@ -28,9 +28,7 @@ namespace GoldBox.Client;
 /// Amiga wherever the module has it. <c>--param WORD</c> gives the program the word the DOS game takes after
 /// <c>START</c> on its command line (remembered; <c>--no-param</c> drops it; docs/re/training.md, the hall's J).
 /// <c>--anim-speed</c> sets the QoL animation speed (remembered; also on the controls screen; original = the program's
-/// timings). <c>--amiga-alt-keys</c> / <c>--amiga-grid-off-text</c> switch on the two Amiga QoL options (remembered;
-/// <c>--no-…</c> switches each off; also on the controls screen; <see cref="ClientSettings.AmigaAltKeys"/>,
-/// <see cref="ClientSettings.AmigaGridOffText"/>).
+/// timings).
 /// <c>--key-hints</c> / <c>--no-key-hints</c> switch the Client's keyboard hints (remembered; off by default;
 /// <see cref="ClientSettings.KeyHints"/>).
 /// <c>--debug</c> / <c>--no-debug</c> switch the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).
@@ -66,10 +64,6 @@ public sealed record ClientOptions
     public Play.AnimationSpeed? AnimationSpeed { get; init; }
     /// <summary>--param WORD: the word after START on the DOS command line (remembered; --no-param clears it, as "").</summary>
     public string? ProgramWord { get; init; }
-    /// <summary>--amiga-alt-keys / --no-amiga-alt-keys: Alt-M / Alt-Q under the Amiga art (remembered; QoL).</summary>
-    public bool? AmigaAltKeys { get; init; }
-    /// <summary>--amiga-grid-off-text / --no-amiga-grid-off-text: the Amiga input grid off the text window (remembered; QoL).</summary>
-    public bool? AmigaGridOffText { get; init; }
     /// <summary>--ending-wait / --no-ending-wait: the ending's pages wait for a key (remembered; QoL, on by default;
     /// <see cref="ClientSettings.EndingPagesWait"/>).</summary>
     public bool? EndingPagesWait { get; init; }
@@ -87,7 +81,7 @@ public sealed record ClientOptions
     /// MANAGER row starts the Client again this way).</summary>
     public bool Characters { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|adlib|cms|innovation|covox|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--amiga-alt-keys|--no-amiga-alt-keys] [--amiga-grid-off-text|--no-amiga-grid-off-text] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|adlib|cms|innovation|covox|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -111,10 +105,6 @@ public sealed record ClientOptions
                 "--cotab" => o with { CotabDirectory = Next() },
                 "--param" => o with { ProgramWord = Next() },
                 "--no-param" => o with { ProgramWord = "" },
-                "--amiga-alt-keys" => o with { AmigaAltKeys = true },
-                "--no-amiga-alt-keys" => o with { AmigaAltKeys = false },
-                "--amiga-grid-off-text" => o with { AmigaGridOffText = true },
-                "--no-amiga-grid-off-text" => o with { AmigaGridOffText = false },
                 "--ending-wait" => o with { EndingPagesWait = true },
                 "--no-ending-wait" => o with { EndingPagesWait = false },
                 "--key-hints" => o with { KeyHints = true },

@@ -82,7 +82,16 @@ public static class PodSaveMenus
         }
         if (source is not { } src)
             return null;
-        var shown = Slots.Where(c => exists(src, c)).ToList();
+        return PickSlot(g, c => exists(src, c)) is { } letter ? (src, letter) : null;
+    }
+
+    /// <summary>The camp's LOAD: the slot menu over this game's own saves (no "load from where?"); null when given up.</summary>
+    public static char? LoadPools(PodGame g, Func<char, bool> exists) => PickSlot(g, exists);
+
+    private static char? PickSlot(PodGame g, Func<char, bool> exists)
+    {
+        var p = g.Player;
+        var shown = Slots.Where(exists).ToList();
         if (shown.Count == 0)
             return null;
         var words = SlotWords(g);
@@ -93,8 +102,8 @@ public static class PodSaveMenus
             var (a, ext) = p.KeyMenu(which, offered);
             if (ext && a == 0x1B)
                 return null;
-            if (!ext && a >= 0 && a < shown.Count && exists(src, shown[a]))
-                return (src, shown[a]);
+            if (!ext && a >= 0 && a < shown.Count && exists(shown[a]))
+                return shown[a];
         }
         return null;
     }

@@ -182,7 +182,7 @@ public class PartyMenuProgramTests
                         case PickRequest p:
                             got.Add(p.List is null ? "C:create" : "C:add");
                             return null;
-                        case ChoiceRequest c when c.MenuPrompt == kit.Texts.QuitToDos || c.MenuPrompt == AmigaView.HallQuit(kit.Texts.QuitToDos):
+                        case ChoiceRequest c when c.MenuPrompt == kit.Texts.QuitToDos:
                         {
                             bool yes = Pop() != 0;
                             got.Add(yes ? "Y:Y" : "Y:N");
@@ -347,7 +347,7 @@ public class PartyMenuProgramTests
                     continue;
                 }
                 var (req, members) = Assert.Single(delays);
-                Assert.Equal(TimeSpan.FromMilliseconds(225 * speed), req.Duration);
+                Assert.Equal(TimeSpan.FromMilliseconds(100 * speed), req.Duration);
                 Assert.Equal((kit.Texts.BidsFarewell("ALIAS"), TextWindow.ScriptColour), req.BottomLine);
                 Assert.Equal(2, members); // START 0x2233 runs before tpov_0078:3291 takes the member off
             }

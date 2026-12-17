@@ -114,7 +114,7 @@ public class CombatHandlerMessageTests
         var r = new Rig(dir);
         r.Chooser.EffectMessage(Creature("Dragon", 1), e);
         var p = Assert.Single(r.Pauses);
-        Assert.Equal(TimeSpan.FromMilliseconds(225), p.Wait); // PauseOnly at speed 1
+        Assert.Equal(TimeSpan.FromMilliseconds(100), p.Wait); // PauseOnly at speed 1
         Assert.Equal("DRAGON", Rig.Row(p.Rows, 10));
         Assert.Equal(r.T(text), Rig.Row(p.Rows, 11));
         Assert.All(r.View.Panel.Lines.Skip(9).Take(12), l => Assert.Equal("", l.Trim())); // START 0x2383

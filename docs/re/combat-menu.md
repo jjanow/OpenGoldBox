@@ -164,10 +164,8 @@ or **0x3B, 0xAE and 0xE6 whatever the menu**; anything else is ignored. So:
 - The **all-quick key −26 (0xE6) is F6** (raw 0x55, +0x1DBA).
 - F7 gives 0xAE, which the fight menu's loop does not test: nothing (as DOS's Alt-R).
 - There is **no Alt-M or Alt-Q**: left Alt gives '1' (a digit: the fight menu drops it), and M or Q with Alt held are
-  Move and Quick. **QoL option (user, s48; off = original)**: `ClientSettings.AmigaAltKeys` (`--amiga-alt-keys`, the
-  controls screen's AMIGA ALT-M/Q) lets the Client's fight under the Amiga art also take DOS's Alt-M / Alt-Q (the
-  bindings' keys, menu and AI key check), the Amiga's ';' / F8 and F6 still working; Alt-X stays off
-  (`ActionInput.AmigaAltKeys`).
+  Move and Quick. The Client takes the bindings' keys (DOS's Alt-M / Alt-Q)
+  under every art (s201; until then the Amiga's under the Amiga art, with an option for both).
 - Left Shift alone gives '7' and left Alt '1' (keypad digits, which the menu routine returns with the digit flag):
   on the 3D command line left Shift lit the previous member, wrapping from the first to the last (checked in FS-UAE),
   as Home; left Alt is End (checked in FS-UAE with the host's Insert mapped to the Amiga's left Alt,

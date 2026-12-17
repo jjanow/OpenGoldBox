@@ -65,7 +65,7 @@ public class AfterCombatTypingTests
         // While it types, the window is up with the fight's last row 24 (KeepsCombatRow24: 0x695E writes nothing on
         // row 24 before its menu 03C5:002A; DOSBox-X s39: "CONTINUE BATTLE:YES NO" kept), not the area command line.
         Assert.All(rowBlank, Assert.True);
-        Assert.All(typed, d => Assert.Equal(TimeSpan.FromMilliseconds(20), d.Duration)); // DS:49E2 × 10 ms
+        Assert.All(typed, d => Assert.Equal(TimeSpan.FromMilliseconds(6), d.Duration)); // speed 2 (ShellTiming)
         Assert.Equal(0, Typed(Run(typing: false, Share)));
         Assert.Equal(0, Typed(Run(typing: true, t => VenueScreens.Loot(t, Won, duel: false, [])))); // no share: summary + menu only
     }

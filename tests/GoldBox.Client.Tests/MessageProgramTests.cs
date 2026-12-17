@@ -64,7 +64,7 @@ public class MessageProgramTests
                 // The Client's camp branch (CampScreens' 0x2C540 call: Cut40, then EffectMessage = START 0x16EC with
                 // the pause): the cut text in the box under the name, one game-speed pause, then rows 18–22 blank.
                 int sp = k.GetProperty("speed").GetInt32();
-                var w = new TextWindow { Amiga = false };
+                var w = new TextWindow();
                 var asked = new List<(PlayerRequest R, string Box)>();
                 var party = new EclParty();
                 var who = new EclCharacter { Name = "ANNA", [0x10D] = 1 };
@@ -82,7 +82,7 @@ public class MessageProgramTests
                 if (sp > 0)
                 {
                     var (r, box) = Assert.Single(pauses);
-                    Assert.Equal(TimeSpan.FromMilliseconds(225 * sp), ((DelayRequest)r).Duration);
+                    Assert.Equal(TimeSpan.FromMilliseconds(100 * sp), ((DelayRequest)r).Duration);
                     // The text window's rows 17–22 (a 39- or 40-letter word runs on below the box, as 0x77F8 does).
                     string pw = Hex(only[1]).Replace(" ", ""), cw = Flat(box).Replace("ANNA", "").Replace(" ", "");
                     Assert.StartsWith(cw, pw);
@@ -158,10 +158,10 @@ public class MessageProgramTests
             Assert.Equal(!inView, (view.ViewX, view.ViewY) != before); // ScrollView(its square, 3) only when not in view
 
             // Waits: 70 ms per frame, four frames a round, DS:49E2 + 1 rounds for an effect, one for damage, then
-            // damage's PauseOnly (speed × 225; the program's Delay(0) at speed 0 is no wait).
+            // damage's message pause, at the shell's rate (the program's is speed × 225).
             var want = program.Where(w => w.Ms > 0).ToList();
             var got = waits.Where(w => w.Ms > 0).ToList();
-            Assert.Equal(want.Select(w => (w.Ms, w.Frame)), got.Select(w => (w.Ms, w.Frame)));
+            Assert.Equal(want.Select(w => (w.Ms == 225 * speed ? 100 * speed : w.Ms, w.Frame)), got.Select(w => (w.Ms, w.Frame)));
             Assert.All(got.Where(w => w.Frame is not null), w => Assert.Equal((effect ? 9 : 10) + (w.Frame >= 2 ? 128 : 0), w.Sprite));
         }
         Assert.True(n >= 150, $"{n} fight cases");
@@ -210,7 +210,7 @@ public class MessageProgramTests
                     typeof(CombatChooser).GetMethod("SayCast", BindingFlags.NonPublic | BindingFlags.Instance)!
                         .Invoke(chooser, [caster, k.GetProperty("spell").GetInt32()]);
                     var (wait, panel, status) = Assert.Single(seen);
-                    Assert.Equal(TimeSpan.FromMilliseconds(225 * speed), wait);
+                    Assert.Equal(TimeSpan.FromMilliseconds(100 * speed), wait);
                     Assert.Contains(Flat(Hex(log[0][1])).ToUpperInvariant(), Flat(panel).ToUpperInvariant());
                     Assert.Null(status);
                     Assert.StartsWith(text[CombatMsg.SpellLabel].Trim(), view.StatusLine);

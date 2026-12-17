@@ -38,7 +38,7 @@ public class PreGameSpeedTests
         Assert.Equal(1, t.GameSpeed);
         CharacterView.RowMessage(t, "CAN'T SPLIT");
         var (wait, line) = Assert.Single(seen);
-        Assert.Equal(TimeSpan.FromMilliseconds(225), wait);
+        Assert.Equal(TimeSpan.FromMilliseconds(100), wait);
         Assert.Equal("CAN'T SPLIT", line);
     }
 

@@ -15,10 +15,17 @@ public sealed partial class ClientPlayer
     public Action? FightStarting { get; set; }
 
     /// <summary>The area's command line is waiting for a command (the explore screen, once per prompt).</summary>
-    public void CommandPrompt(GoldBox.Data.Por.PorGame game) => Autosaves?.Prompt(this, game);
+    public void CommandPrompt(GoldBox.Data.Games.IGameSession game)
+    {
+        if (game is GoldBox.Data.Por.PorGame g) // Pools of Darkness has no autosave yet (its saves are PodSaveGame's)
+            Autosaves?.Prompt(this, g);
+    }
 
     /// <summary>The adventure menu's SAVE can write (the shell's SAVE, standard on every game): the player has a save book.</summary>
-    public bool CanSave => Saves is not null;
+    public bool CanSave => Saves is not null || ModuleSave is not null;
+
+    /// <summary>The SAVE of a module with its own slot menu and writer (Pools of Darkness), or null.</summary>
+    public Action? ModuleSave { get; set; }
 
     private void BeginSave(char letter, string kind)
     {
@@ -46,6 +53,11 @@ public sealed partial class ClientPlayer
     /// </summary>
     public void SaveAnywhere()
     {
+        if (ModuleSave is { } save)
+        {
+            save();
+            return;
+        }
         if (!CanSave || Trade(Game()?.Encounter.State) is not { } t)
             return;
         var camp = CampContextFor(t, DrawInterface);
@@ -53,7 +65,7 @@ public sealed partial class ClientPlayer
         // first prompt of a new area would hold the old block, and its Load would take that as the current one (0x4070).
         // (Curse's command read writes $4BF2 itself: no PoR cell is written on its memory.)
         // (SotSB: its command read tpov_00d6:08c3 writes no PoR cell either; PoR's cell is not written on its memory.)
-        if (Game() is { } g && !ClientGame.CurseProgram(ClientGame.Of(g.Content.Game)))
+        if (Game() is { } g && !ModuleShell.Of(g.Content.Game).CurseFlows)
             g.Memory.Write(GoldBox.Core.Explore.AreaLoop.PreviousScript, g.Loop.PreviousScriptAtRead);
         Saves!.Anywhere = true;
         try
@@ -77,7 +89,7 @@ public sealed partial class ClientPlayer
     {
         if (Game() is not { } g || g.Memory is not { Party: { } party } mem)
             return null;
-        if (ClientGame.CurseProgram(ClientGame.Of(g.Content.Game)))
+        if (ModuleShell.Of(g.Content.Game).CurseFlows)
             return null; // Curse: CotabSnapshot; SotSB: SotsbSnapshot
         var c4900 = mem.Cells4900.ToArray();
         var c6b00 = mem.Cells6B00.ToArray();
@@ -106,8 +118,6 @@ public sealed partial class ClientPlayer
                 m.Items.Add([.. r]);
             foreach (var r in c.Effects)
                 m.Effects.Add([.. r]);
-            if (AmigaView.On)
-                m.Name = AmigaView.SavedName(m.Name);
             copy.Members.Add(m);
         }
         copy.CurrentIndex = party.CurrentIndex;

@@ -51,7 +51,7 @@ public sealed class CampContext
     /// Alter's Level and the refusals of the screens not read (<see cref="Refuse"/>). False: PoR's or Curse's.</summary>
     public bool Sotsb { get; init; }
 
-    /// <summary>A refused SotSB sub-screen (<see cref="ClientGame.NotRead"/>); null outside SotSB.</summary>
+    /// <summary>A refused SotSB sub-screen (<see cref="ClientPlayer.Refused"/>); null outside SotSB.</summary>
     public Action<string>? Refuse { get; init; }
 
     /// <summary>SotSB's camp S before the writer (<c>tpov_00e1:30df</c>: the save word $4C3C + 1); null elsewhere.</summary>
@@ -59,19 +59,14 @@ public sealed class CampContext
 
     /// <summary>
     /// The camp's LOAD (the 1992 games', DQK; <see cref="ShellCamp"/>): picks a save and hands the game over; true when
-    /// the camp ends with it. PoR, Curse and SotSB DOS: the save list, then the running game ends and the screen loads
-    /// the save (<see cref="HallLoadException"/>, as the training hall's Load); SotSB Amiga v1.0: its own camp Load
-    /// (<c>h0:2516</c>, docs/re/sotsb-g9-gate.md, <see cref="SotsbLoadTaken"/>). Null: no LOAD.
+    /// the camp ends with it: the save list, then the running game ends and the screen loads the save
+    /// (<see cref="HallLoadException"/>, as the training hall's Load). Null: no LOAD.
     /// </summary>
     public Func<CampContext, bool>? Load { get; init; }
 
     /// <summary>A save written in this camp (the Amiga's saved flag A4 −0x2d93, <c>h0:27e30</c> sets it; the shell's LOAD
     /// asks first while it is clear); clear at the camp's entry.</summary>
     public bool Saved { get; set; }
-
-    /// <summary>The Amiga camp's Load was taken (the load flag A4 −0x3606 and DS:67F5 set, <c>h0:2546</c>–<c>254e</c>):
-    /// the camp has ended and the host runs the removal, the load and the start-up menu.</summary>
-    public bool SotsbLoadTaken { get; set; }
 
     /// <summary>Curse's Cast sets the shared menu cell to the first entry (DS:72AE := 1); null when nothing keeps it.</summary>
     public Action? MenuCellFirst { get; init; }
@@ -94,12 +89,10 @@ public sealed class CampContext
     public Func<int, int>? SotsbRandom { get; init; }
 
     /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.
-    /// Curse's cast (not resting) holds each message DS:4FC2 × 100 ms (<see cref="CotabHold"/>; DOSBox-X s116: Read Magic's
-    /// "is affected" 0.39 s at speed 4), resting or not: <c>tpov_00ed:1788</c>'s pause is <c>root:57f9</c> whatever
-    /// DS:7598 holds (s117).</summary>
+    /// Each holds <see cref="ShellTiming.Message"/>.</summary>
     public OutsideEffectMessages OutsideMessages(bool resting) =>
         new(Dialog.Text, Dialog.Ask, () => Memory.GameSpeed, Resources.CombatTexts, () => resting, Cue, BoxBeforeMessage,
-            Trade.HoldRosterName, Trade.RosterDrawn, CotabCast || Sotsb ? CotabHold : null);
+            Trade.HoldRosterName, Trade.RosterDrawn);
 
     /// <summary>The box before a message: START 0x16EC's frame; SotSB's line routine <c>tpov_0151:173f</c> outside a
     /// fight blanks (1, 17)–(38, 22) and draws no frame, so a spell list stays under it (DOSBox-X s158: Read Magic from a
@@ -111,10 +104,6 @@ public sealed class CampContext
         else if (LastPage is { } page)
             Trade.ShowPageCleared(page);
     }
-
-    /// <summary>Curse's message hold <c>root:57f9</c>: Delay(DS:4FC2 × 100) ms (PoR's PauseOnly is × 225; the Amiga's
-    /// timed pause is the same 100, <see cref="AmigaView.TimedPause"/>).</summary>
-    public static TimeSpan CotabHold(int speed) => AmigaView.TimedPause(speed);
 
     public Dialog Dialog => Trade.Dialog;
     public GameText Text => Trade.Text;
@@ -165,9 +154,9 @@ public static class SpellLists
     /// prompt (0x27053) when <paramref name="prompt"/> (actions 1–4), Memorize's slot lines in <paramref name="box"/>.
     /// </summary>
     public static SpellPageLayout Layout(EclCharacter who, GameText text, Msg list, bool prompt, IReadOnlyList<WindowLine>? box = null) =>
-        new(AmigaView.Case(who.Name), CombatChooser.NameColour(who), AmigaView.Case((text[Msg.SpellsWord] + text[list])))
+        new(who.Name.ToUpperInvariant(), CombatChooser.NameColour(who), (text[Msg.SpellsWord] + text[list]).ToUpperInvariant())
         {
-            Prompt = prompt ? AmigaView.Case(text[Msg.ChooseSpell].TrimEnd()) + " " : null,
+            Prompt = prompt ? text[Msg.ChooseSpell].TrimEnd().ToUpperInvariant() + " " : null,
             Box = box,
         };
 
@@ -220,8 +209,8 @@ public static class SpellLists
         };
         int row = place?.Row ?? 0;
         var picked = ShellMagic.ChooseSpell(ui, list, id => SpellName(res, id), act,
-            AmigaView.Case(who.Name) + " " + (text[Msg.SpellsWord] + text[suffix]).Trim(),
-            l => AmigaView.Case(res.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}"), ref row, notes);
+            who.Name.ToUpperInvariant() + " " + (text[Msg.SpellsWord] + text[suffix]).Trim(),
+            l => (res.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant(), ref row, notes);
         if (place is not null)
             place.Row = row;
         return (picked is int i ? list[i].Spell : 0, true);
@@ -229,7 +218,7 @@ public static class SpellLists
 
     /// <summary>A spell's name as the lists show it (the program's, else a placeholder).</summary>
     public static string SpellName(ClientResources res, int spell) =>
-        AmigaView.Case(res.SpellName(spell) ?? $"SPELL {spell.ToString(CultureInfo.InvariantCulture)}");
+        (res.SpellName(spell) ?? $"SPELL {spell.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant();
 
     /// <summary>
     /// View's Spells (0x21D05: 0x239D6 kind 0, action 0, the position word −1) for the current member: the memorised
@@ -253,8 +242,8 @@ public static class SpellLists
     {
         var lines = new List<WindowLine>
         {
-            new(1, 18, AmigaView.Case(who.Name), CombatChooser.NameColour(who)),
-            new(1, 19, AmigaView.Case(text[Msg.CanMemorise].Trim())) { Glyphs = true }, // printed (Amiga hunk 13 +0x4A70 → the text routine)
+            new(1, 18, who.Name.ToUpperInvariant(), CombatChooser.NameColour(who)),
+            new(1, 19, text[Msg.CanMemorise].Trim().ToUpperInvariant()) { Glyphs = true }, // printed (Amiga hunk 13 +0x4A70 → the text routine)
         };
         int row = 20;
         bool cotab = CampSpells.CotabSlots(who); // Curse tpov_009d:05d4: cleric, druid, magic-user rows, levels 1–5
@@ -263,7 +252,7 @@ public static class SpellLists
         {
             if (!Enumerable.Range(1, levels).Any(l => CampSpells.SlotsFor(who, cls, l) != 0))
                 continue;
-            lines.Add(new(1, row, AmigaView.Case(text[ClassHeading(cotab, cls)].TrimEnd()).PadLeft(18)));
+            lines.Add(new(1, row, text[ClassHeading(cotab, cls)].TrimEnd().ToUpperInvariant().PadLeft(18)));
             for (int l = 1; l <= levels; l++)
             {
                 if (CampSpells.SlotsFor(who, cls, l) == 0)
@@ -392,7 +381,7 @@ public static class CampScreens
     /// relief message cleared 0.9 s after it was typed at speed 4).
     /// </summary>
     private static void Say(CampContext c, EclCharacter who, string text, bool pause = true, bool keepRow24 = false) =>
-        PanelMessage(c, who, AmigaView.Case(text), pause, keepRow24);
+        PanelMessage(c, who, text.ToUpperInvariant(), pause, keepRow24);
 
     // ---- Camp (0x196A0) ------------------------------------------------------------------------------------------
 
@@ -408,7 +397,6 @@ public static class CampScreens
         Array.Clear(c.State.RestTime);
         c.State.Camping = true;
         c.Saved = false;
-        c.SotsbLoadTaken = false;
         c.Dialog.Text.Clear();
         c.Trade.FrameTextBox(false); // START 0x27D9 on entry (0x196C7)
         c.Trade.RosterDrawn(); // its case 2 draws the party list (00BA:286A; D s39: a held name shows cyan again)
@@ -501,21 +489,13 @@ public static class CampScreens
                 return false;
             slot = keys[i];
         }
-        // The Amiga's game save (hunk 16 +0x155A) leaves the text window alone: its saving line and the
-        // character files' disk-access line go to row 24 through the string routine for the disk's time
-        // (hunk 16 +0x1780, +0x564…; machine time, not shown, as the script load's row-24 line), and row 24 is blanked
-        // (hunk 19 +0x58A8). FS-UAE s60: the camp's text stays over the quit question.
-        // Curse's writer tpov_00a1:3f5e does the same on DOS: row 24 cleared, its saving line there (colour 10) for the
-        // disk's time, row 24 cleared again (tpov_0104:07ee); the text window is never written (DOSBox-X s131: "THE
-        // PARTY MAKES CAMP..." stays over the quit question after a camp save on the overland).
-        bool amiga = AmigaView.On;
-        bool keepsText = amiga || c.Trade.Cotab || c.Sotsb; // SotSB's writer tpov_00f8:2fab: as Curse's (display; not compared on a frame)
+        bool keepsText = c.Trade.Cotab || c.Sotsb; // SotSB's writer tpov_00f8:2fab: as Curse's (display; not compared on a frame)
         if (!keepsText)
             c.Dialog.Show(c.Text[Msg.Saving]);
         bool written = true;
         if (c.Save?.Invoke(slot) is { } problem)
         {
-            c.Dialog.Say(AmigaView.Case(problem), colour: 14);
+            c.Dialog.Say(problem.ToUpperInvariant(), colour: 14);
             written = false;
         }
         else if (keepsText)
@@ -564,7 +544,7 @@ public static class CampScreens
             t.ClearRow(17);
             var r = c.State.RestTime;
             // The Amiga draws the label's bytes as they are (hunk 1 +0x2F54: the same "Rest Time:" as DOS, pen 28).
-            t.Put(17, 1, AmigaView.On ? c.Text.Raw(Msg.RestTime) : c.Text[Msg.RestTime], 10);
+            t.Put(17, 1, c.Text[Msg.RestTime], 10);
             int x = 11;
             for (int i = CampTime.Days; i >= CampTime.Hours; i--)
             {
@@ -582,24 +562,16 @@ public static class CampScreens
         /// <summary>
         /// The rest-time menu's words and hotkeys, in the order every game's line has them (<see cref="ShellRest.Roles"/>).
         /// DOS (0x244A5, "Rest   daYs Hours Mins Inc Dec   Exit"): each word hot on its capital (Y days, I inc, D dec).
-        /// Under the Amiga pages the Amiga's line (hunk 1 +0x302C, <see cref="GoldBox.Data.Module.Por.PorAmigaText.RestMenuKey"/>):
-        /// the program's case, each word hot on its capital (D days, A add, S take off). Curse's line (CS:070A "Rest Days
-        /// Hours Mins Add Subtract Exit") the same way.
+        /// Curse's line (CS:070A "Rest Days Hours Mins Add Subtract Exit") the same way.
         /// </summary>
-        public static (List<string> Items, string Keys) RestMenu(string dosLine, string? amigaLine)
-        {
-            if (amigaLine is not null && AmigaView.ParseLine(amigaLine) is var (ai, ak) && ai.Count == ShellRest.Roles.Length)
-                return (ai, ak);
-            return ParseMenu(dosLine);
-        }
+        public static (List<string> Items, string Keys) RestMenu(string line) => ParseMenu(line);
 
         /// <summary>The shell's rest-time menu (<see cref="ShellRest"/>) on the game's words, the rest-time line
         /// (<see cref="Draw"/>) in the text window.</summary>
         public bool ChooseRestTime(RestTimeMenu menu)
         {
             c.Dialog.Text.Clear();
-            var (items, keys) = RestMenu(c.Text.Original(Msg.RestMenu),
-                AmigaView.CampLine(GoldBox.Data.Module.Por.PorAmigaText.RestMenuKey));
+            var (items, keys) = RestMenu(c.Text.Original(Msg.RestMenu));
             return ShellRest.ChooseRestTime(c.Dialog, menu, Draw, items, keys);
         }
 
@@ -648,12 +620,6 @@ public static class CampScreens
                 c.Dialog.Text.Put(19, 1, c.Text[Msg.PartyHealed], 10);
                 Hold();
             }
-            else if (AmigaView.On)
-            {
-                // Amiga (hunk 1 +0x31DE–0x3216): the line as stored, in its own pen (28), then a timed pause.
-                c.Dialog.Text.Put(19, 1, c.Text.Raw(Msg.PartyHealed), AmigaPen(GoldBox.Data.Module.Por.PorAmigaText.RestHealPen, 10));
-                c.Dialog.Ask(new DelayRequest(AmigaView.TimedPause(c.Memory.GameSpeed)));
-            }
             else
             {
                 // PoR DOS (0x2463D, read s127): the line, the party list, PauseOnly (START 0x7E4E), START 0x2383: no
@@ -664,10 +630,6 @@ public static class CampScreens
             ClearMessages();
         }
 
-        /// <summary>A text-window colour for an Amiga caller's own pen (<see cref="TextWindow.Put"/> takes pens 16–31 as
-        /// Amiga pens), else the DOS colour.</summary>
-        private static byte AmigaPen(string key, byte dos) => AmigaView.CallPen(key) is int pen and >= 16 and <= 31 ? (byte)pen : dos;
-
         public void Memorised(EclCharacter who, int spell) => SpellMessage(who, Msg.HasMemorised, spell);
         public void Scribed(EclCharacter who, int spell) => SpellMessage(who, Msg.HasScribed, spell);
 
@@ -676,7 +638,7 @@ public static class CampScreens
         /// 0x2A332 outside a fight, the interruption in 0x24A66 all call it and read no key).</summary>
         private void Hold()
         {
-            var hold = c.CotabCast ? CampContext.CotabHold(c.Memory.GameSpeed) : AmigaView.MessagePause(c.Memory.GameSpeed, amiga: false);
+            var hold = ShellTiming.Message(c.Memory.GameSpeed);
             if (hold is { Ticks: > 0 } wait)
                 c.Dialog.Ask(new DelayRequest(wait));
         }
@@ -697,7 +659,7 @@ public static class CampScreens
             ClearMessages();
             if (c.CotabCast)
             {
-                var shown = AmigaView.Case(who.Name);
+                var shown = who.Name.ToUpperInvariant();
                 c.Dialog.Text.Put(19, 1, shown, CombatChooser.NameColour(who));
                 c.Dialog.Text.Put(19, shown.Length + 2, c.Text[text], 10);
                 c.Dialog.Text.Put(20, 1, SpellName(c, spell), 10);
@@ -705,16 +667,11 @@ public static class CampScreens
                 ClearMessages();
                 return;
             }
-            // Amiga (hunk 22 +0x4FFC–0x5064): the same places, the texts as stored, then a timed pause, not a key.
-            bool amiga = AmigaView.On;
-            var name = AmigaView.Case(who.Name);
+            var name = who.Name.ToUpperInvariant();
             c.Dialog.Text.Put(19, 1, name, 11);
-            c.Dialog.Text.Put(19, name.Length + 2, amiga ? c.Text.Raw(text) : c.Text[text], 10);
-            c.Dialog.Text.Put(20, 1, amiga ? AmigaView.Case(c.Resources.SpellName(spell) ?? SpellName(c, spell)) : SpellName(c, spell), 10);
-            if (amiga)
-                c.Dialog.Ask(new DelayRequest(AmigaView.TimedPause(c.Memory.GameSpeed)));
-            else
-                Hold();
+            c.Dialog.Text.Put(19, name.Length + 2, c.Text[text], 10);
+            c.Dialog.Text.Put(20, 1, SpellName(c, spell), 10);
+            Hold();
             ClearMessages();
         }
 
@@ -728,13 +685,6 @@ public static class CampScreens
                 // colour 15, root:57f9 (speed × 100 ms, no key); the loop's end clears the box.
                 c.Dialog.Text.Put(19, 1, c.Text[Msg.Interrupted], 15);
                 Hold();
-                return;
-            }
-            if (AmigaView.On)
-            {
-                // Amiga (hunk 1 +0x3644–0x3668): the line as stored in pen 30 (orange), then a timed pause.
-                c.Dialog.Text.Put(19, 1, c.Text.Raw(Msg.Interrupted), AmigaPen(GoldBox.Data.Module.Por.PorAmigaText.RestInterruptPen, 15));
-                c.Dialog.Ask(new DelayRequest(AmigaView.TimedPause(c.Memory.GameSpeed)));
                 return;
             }
             // PoR DOS (0x24A66's interruption): the line in white, PauseOnly, no key (DOSBox-X s125: 0.90 s at speed 4).
@@ -984,17 +934,15 @@ public static class CampScreens
         // effect messages' name row), drawn at once (not typed), then the game-speed pause (no key) and the rows
         // cleared; the effect messages follow. Read s49: 0x2A332 outside a fight clears (1, 18)–(38, 22), the name at
         // (1, 19), the word at column length + 2, the spell name at (1, 20) in colour 10, PauseOnly, START 0x2383.
-        var name = AmigaView.Case(who.Name);
+        var name = who.Name.ToUpperInvariant();
         var w = c.Dialog.Text;
         // (1, 18)–(38, 22): row 17 is not blanked (START 0x4047 at 0x2A3C7; the cast message 0x2A332's camp branch, read; its fight branch run in MessageProgramTests).
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         w.Put(TextWindow.Top + 2, TextWindow.Left, name, 11);
         w.Put(TextWindow.Top + 2, TextWindow.Left + name.Length + 1, c.Text[Msg.Casts].Trim(), 10);
         w.Put(TextWindow.Top + 3, TextWindow.Left, SpellName(c, spell), 10);
-        // Curse (tpov_00c2:12e1's announce): DS:4FC2 × 100 ms (DOSBox-X s116: 0.44 s at speed 4).
-        if (c.Memory.GameSpeed > 0)
-            c.Dialog.Ask(new DelayRequest(c.CotabCast ? CampContext.CotabHold(c.Memory.GameSpeed)
-                : TimeSpan.FromMilliseconds(225 * c.Memory.GameSpeed)));
+        if (ShellTiming.Message(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
+            c.Dialog.Ask(new DelayRequest(wait));
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         WithCastMessages(c, cast, () => cast.Cast(spell, remembered => PickTarget(c, remembered)));
     }
@@ -1062,7 +1010,7 @@ public static class CampScreens
             // the box stays framed there with the item's lines and the combat-only lines after them (DOSBox-X s49; s60).
             c.Trade.FrameOverItemsPage(true);
             PanelMessage(c, user, c.Resources.CombatTexts[CombatMsg.UsesAnItem], pause: false);
-            if (!AmigaView.On && !c.CotabCast && !c.Sotsb)
+            if (!c.CotabCast && !c.Sotsb)
                 // PoR DOS 0x22AC4 outside a fight (read s173, 3886:1a8a): no label (the label at GAME.OVR 0x22ABE is
                 // drawn only in a fight, at row 23 with the name from column 5); START 0xFE2(draw, row 22, column 1).
                 w.Put(22, 1, c.Trade.ItemName(used), TextWindow.ScriptColour);
@@ -1072,7 +1020,7 @@ public static class CampScreens
                 w.Put(22, 1, label, TextWindow.ScriptColour);
                 w.Put(22, 1 + label.Length, c.Trade.ItemName(used), TextWindow.ScriptColour);
             }
-            if (AmigaView.MessagePause(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
+            if (ShellTiming.Message(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
                 c.Dialog.Ask(new DelayRequest(wait));
             w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
         }
@@ -1235,15 +1183,11 @@ public static class CampScreens
         c.BoxBeforeMessage(); // SotSB tpov_0151:173f: no frame
         var w = c.Dialog.Text;
         w.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
-        w.Put(TextWindow.Top + 1, TextWindow.Left, AmigaView.Case(who.Name), CombatChooser.NameColour(who));
+        w.Put(TextWindow.Top + 1, TextWindow.Left, who.Name.ToUpperInvariant(), CombatChooser.NameColour(who));
         w.PrintIn(TextWindow.Left, TextWindow.Top + 2, TextWindow.Right, TextWindow.Bottom, text, true, TextWindow.ScriptColour);
         if (!pause)
             return;
-        // The Amiga's creature message routine (hunk 13 +0x4A7C): speed · 100 ms (AmigaView.MessagePause). Curse's
-        // tpov_00ed:1788 mode 1 holds root:57f9, DS:4FC2 × 100 ms, not PoR's 225 (DOSBox-X s116: 0.4 s at speed 4).
-        // SotSB's tpov_0151:173f holds root:5ff7, the same Delay(DS:67D6 × 100) ms.
-        var hold = c.CotabCast || c.Sotsb ? CampContext.CotabHold(c.Memory.GameSpeed) : AmigaView.MessagePause(c.Memory.GameSpeed);
-        if (hold is { Ticks: > 0 } wait)
+        if (ShellTiming.Message(c.Memory.GameSpeed) is { Ticks: > 0 } wait)
             c.Dialog.Ask(new DelayRequest(wait) { KeepCommandLine = keepRow24 });
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
     }
@@ -1369,7 +1313,7 @@ public static class CampScreens
     /// <summary>0x17DD5: its heading and, per class with slots, its free slots of levels 1–3 (blank without a slot).</summary>
     private static List<ListLine> SlotLines(CampContext c, EclCharacter who)
     {
-        var lines = new List<ListLine> { new(AmigaView.Case(who.Name) + " " + c.Text[Msg.CanMemorise], 10, 1) };
+        var lines = new List<ListLine> { new(who.Name.ToUpperInvariant() + " " + c.Text[Msg.CanMemorise], 10, 1) };
         bool cotab = CampSpells.CotabSlots(who);
         for (int cls = 0; cls <= (cotab ? 2 : 1); cls++)
         {
@@ -1458,7 +1402,7 @@ public static class CampScreens
         c.Trade.ShowPageAlone(c.LastPage); // the list as it stands, its rows unlit, no text box over it
         try
         {
-            if (CampContext.CotabHold(c.Memory.GameSpeed) is { Ticks: > 0 } hold)
+            if (ShellTiming.Message(c.Memory.GameSpeed) is { Ticks: > 0 } hold)
                 c.Dialog.Ask(new DelayRequest(hold) { BottomLine = (text, 10) });
         }
         finally
@@ -1493,7 +1437,7 @@ public static class CampScreens
         foreach (var m in c.Party.Members)
         {
             labels.Add(rows.Count);
-            rows.Add(AmigaView.Case(m.Name));
+            rows.Add(m.Name.ToUpperInvariant());
             if (sotsb)
             {
                 int named = 0;
@@ -1510,15 +1454,15 @@ public static class CampScreens
             }
             var lines = c.Spells.Display(m, c.Trade.Cotab);
             foreach (var l in lines)
-                rows.Add(sp + AmigaView.Case(l.Spell > 0 ? SpellName(c, l.Spell)
+                rows.Add(sp + (l.Spell > 0 ? SpellName(c, l.Spell)
                     : l.Funky ? c.Text[Msg.Funky] + l.EffectId.ToString(CultureInfo.InvariantCulture)
-                    : c.Text.EffectLabel(l.EffectId) ?? $"EFFECT {l.EffectId.ToString(CultureInfo.InvariantCulture)}"));
+                    : c.Text.EffectLabel(l.EffectId) ?? $"EFFECT {l.EffectId.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant());
             if (lines.Count == 0)
-                rows.Add(AmigaView.Case(c.Text[Msg.NoSpellEffects]));
+                rows.Add(c.Text[Msg.NoSpellEffects].ToUpperInvariant());
             rows.Add(sp);
         }
         // the shell's DISPLAY (merge step 9): the rows on the shell's list page, the members' names as headings
-        ShellMagic.Display(c.Dialog, c.Trade.Cotab || sotsb ? null : AmigaView.Case(c.Text[Msg.DisplayTitle]), rows, labels);
+        ShellMagic.Display(c.Dialog, c.Trade.Cotab || sotsb ? null : c.Text[Msg.DisplayTitle].ToUpperInvariant(), rows, labels);
         // At its end (read s66) the list is freed (03C5:0043), then START 0x3379 redraws the camp screen as Cast's end does: the text
         // box emptied, the party list and the picture drawn again (DOSBox-X s66: the camp's opening message gone and
         // the picture's next frame after Exit).
@@ -1588,7 +1532,6 @@ public static class CampScreens
             {
                 MenuPrompt = c.Text[Msg.PartyOrder].TrimEnd(),
                 PartySelect = true,
-                CotabAmigaPlaceKeys = c.CotabPics && !c.Sotsb && mode == 1,
                 ExtendedKeysPickFirst = mode == 0, // Select (user s50); Place: extended keys other than Home / End only redraw the list (0x19032–0x1904F, s60)
                 Hotkeys = keys,
                 Animates = true, // 0x19006
@@ -1606,13 +1549,6 @@ public static class CampScreens
                     CampParty.MoveUp(c.Party);
                 else if (i == ChoiceRequest.NextMember)
                     CampParty.MoveDown(c.Party);
-                else if (TradeContext.MemberPick - i is var cm && cm != c.Party.CurrentIndex && c.CotabPics && !c.Sotsb && AmigaView.On)
-                {
-                    // Curse's Amiga party-list click h0:284ac in Place mode (h0:e set): h0:fb2 (down one, the last to the
-                    // head) until the clicked row is current, so the member lands on the clicked row (s164, section 7.2).
-                    for (int n = 0; n < c.Party.Members.Count && c.Party.CurrentIndex != cm; n++)
-                        CampParty.MoveDown(c.Party);
-                }
                 else if (TradeContext.MemberPick - i is var m && m != c.Party.CurrentIndex)
                 {
                     // The mouse (ours): a click on a name above the current member moves it up one, below down one.

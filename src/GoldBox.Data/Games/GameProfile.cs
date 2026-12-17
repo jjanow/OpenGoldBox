@@ -122,7 +122,7 @@ public static class GameProfiles
     /// Pools of Darkness (DOS v1.10; docs/re/survey-pod.md): detected; <c>goldbox-import pod</c> writes the whole module
     /// (<see cref="Module.Pod.PodImporter"/>: records, VGA art, rules, texts, sound data, the shipped save) and its
     /// scripts run in the headless VM (<c>ecl-pod-1.10</c>). Importable since s185 (step 3 G6 Playable): the Client hosts
-    /// it (<c>PodClient</c>) and its library lists it.
+    /// it (<c>PodModule</c>) and its library lists it.
     /// </summary>
     public static GameProfile Pod { get; } = new()
     {

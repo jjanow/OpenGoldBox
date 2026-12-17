@@ -26,7 +26,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         get
         {
             _text.Typed ??= TypeDelay;
-            _text.WordTyped ??= WordDelay;
             _text.Hang ??= HangInPrint;
             return _text;
         }
@@ -50,7 +49,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>
     /// A full-screen window's text through START 0x77F8 (the party-destroyed and party-killed messages): shown as it
-    /// grows and typed as <see cref="TypeDelay"/> (DOS) or <see cref="WordDelay"/> (the Amiga's print) says.
+    /// grows and typed as <see cref="TypeDelay"/> says.
     /// </summary>
     private void TypesInto(TextWindow box)
     {
@@ -60,33 +59,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Window = box.WindowLines();
             TypeDelay();
         };
-        box.WordTyped = () =>
-        {
-            Window = box.WindowLines();
-            WordDelay();
-        };
-    }
-
-    /// <summary>
-    /// After each word the Amiga's print draws (hunk 25 +0x1286): Delay(speed × 2 ticks), 40 ms per speed step, whatever
-    /// DS:4A00 says (the Amiga's print has no such test); speed 0 waits nothing. Off with <see cref="TypesText"/> (tests)
-    /// and for the Client's own notices.
-    /// </summary>
-    private void WordDelay()
-    {
-        if (!TypesText || _atOnce)
-            return;
-        if (memory().GameSpeed is var speed and > 0)
-            runner.Ask(new DelayRequest(TextWindow.AmigaWordDelay(speed))
-            {
-                Chained = true,
-                KeepCommandLine = true,
-            });
     }
 
     /// <summary>
     /// After each character the text routine draws (0x7737): when DS:4A00 is set (<see cref="EclMemory.TypesText"/>)
-    /// Delay(DS:49E2 × 10) ms (START 0x777B–0x778D; Curse: DS:4FE2, × 3, <see cref="EclMemory.TypeDelayMs"/>); speed 0
+    /// the shell's pause (START 0x777B–0x778D; <see cref="ShellTiming.TypedCharacterMs"/>); speed 0
     /// waits nothing. Off with <see cref="TypesText"/> (tests). Paced over the run of characters (<see cref="PacedPause"/>).
     /// </summary>
     private void TypeDelay()
@@ -95,7 +72,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return;
         var m = memory();
         if (m.TypesText && m.GameSpeed > 0)
-            _typing.Wait(TimeSpan.FromMilliseconds(m.TypeDelayMs), t => runner.Ask(new DelayRequest(t)
+            _typing.Wait(TimeSpan.FromMilliseconds(ShellTiming.TypedCharacterMs(m.GameSpeed)), t => runner.Ask(new DelayRequest(t)
             {
                 Chained = true,
                 KeepCommandLine = true,
@@ -116,15 +93,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>CLEARBOX blanked the picture window (1,1)–(15,15) until the next command, or the script switch's redraw (0x3FF5, <see cref="SwitchRedrawn"/>).</summary>
     public bool ViewBlanked { get; set; }
-
-    /// <summary>
-    /// After a CLEARBOX blank the view redraw 0x2DCF4 (a script switch's, 0x3FF5, or a command's) draws the 88 × 88 3D
-    /// view alone: the rest of cells (1, 1)–(15, 15), the view's box among them, stays blank (DOSBox-X s39: CLEARBOX;
-    /// NEWECL 20 from save A, still blank after the new script's text and two turns). The screens that draw the whole
-    /// layout again end it: START 0x3379 (the camp, shop, temple, fight, hall, View, Cast, a load's entry: <see cref="InterfaceDrawn"/>)
-    /// and EXIT's window redraw after a PROTECT (the full list: view3d.md "Text window", P s41).
-    /// </summary>
-    public bool ViewBoxBlank { get; set; }
 
     private Dialog? _dialog;
     private Dialog Dialog => _dialog ??= new Dialog(runner.Ask, Text)
@@ -284,7 +252,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public bool LootDrawn { get; private set; }
 
     private int Choose(string? prompt, IReadOnlyList<string> items, bool vertical = false, int? cancel = null,
-        bool animates = false, int? listRow = null, bool scriptText = false, (int Words, int Capitals)? amigaPens = null,
+        bool animates = false, int? listRow = null, bool scriptText = false,
         ListPaging? paging = null, bool partySelect = false, bool sotsbMembers = false, bool cotabOverland = false)
     {
         // The menu routine 0x2CC8C also animates while VM $4AFF is not 0, and clears it at its end (AreaLoop.MenuAnimateCell).
@@ -295,7 +263,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         {
             return runner.Ask(new ChoiceRequest(prompt, items, vertical, cancel)
                 {
-                    Animates = animates, EveryPass = everyPass, ListRow = listRow, Paging = paging, ScriptText = scriptText, AmigaPens = amigaPens,
+                    Animates = animates, EveryPass = everyPass, ListRow = listRow, Paging = paging, ScriptText = scriptText,
                     PartySelect = partySelect, ExtendedKeysPickFirst = partySelect, CotabOverlandHelper = cotabOverland,
                 }.SotsbMembers(sotsbMembers))
                 is int i ? i : 0;
@@ -419,7 +387,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         if (clearFirst)
             Text.Home();
-        Text.Print(text, clearFirst);
+        Text.Print(text, clearFirst, ScriptTextColour?.Invoke() ?? TextWindow.ScriptColour);
         Journal.Printed(text, clearFirst);
     }
     public void PrintReturn()
@@ -464,7 +432,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (_glyphsInWindow)
         {
             ViewGlyphs = [];
-            ViewBoxBlank = false; // the view's box is drawn again with the window (view3d.md "CLEARBOX")
             // The window (1, 1)–(15, 15) is drawn with its frame, cells 0–16 of rows 0 and 16 and columns 0 and 16.
             ScreenGlyphs = [.. ScreenGlyphs.Where(g => g.Col > 16 || g.Row > 16)];
         }
@@ -493,7 +460,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             PositionLineNow();
         Text.Clear();
         ViewGlyphs = [];
-        ViewBoxBlank = false;
         if (pic is { File: GoldBox.Core.Explore.CotabPictures.PicFile, Id: var id })
             ShowPicture(id, null);
         else if (pic is { Id: var sprite })
@@ -594,18 +560,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     }
 
     /// <summary>
-    /// DELAY (and the land's recovery's PauseOnly): game speed DS:49E2 (<see cref="EclMemory.GameSpeed"/>) × 225 ms
-    /// (START 0x7E4E); speed 0 does not wait. Under the Amiga pages the Amiga program's own (read s47 / s60): DELAY
-    /// hunk 16 +0x43DA adds 1 to the counter hunk 32 +0xB4 and calls hunk 25 +0xD7A, Delay(speed byte · 5 ticks of
-    /// 1/50 s), 100 ms a step (<see cref="AmigaView.MessagePause(int)"/>); the recovery's two pauses (hunk 13 +0x2AC8)
-    /// are the same call.
+    /// DELAY (and the land's recovery's PauseOnly): the message pause at the game speed DS:49E2
+    /// (<see cref="EclMemory.GameSpeed"/>, <see cref="ShellTiming.Message"/>); speed 0 does not wait.
     /// </summary>
     public void Delay()
     {
-        // Curse: the handler tpov_003c:290b calls root:57f9 (:2912) = Delay(DS:4FC2 × 100) ms, the program's one
-        // game-speed delay (DOSBox-X s120, the demo at speed 9: a page stands 2 of 1.8 s shots, 4 with PoR's 225 ms).
-        // SotSB's DELAY tpov_0050:2d56 is the same: PC + 1, root:5ff7 = Delay(DS:67D6 × 100) ms (read s156).
-        var wait = IsCotab() || IsSotsb() ? CampContext.CotabHold(memory().GameSpeed) : AmigaView.MessagePause(memory().GameSpeed);
+        var wait = ShellTiming.Message(memory().GameSpeed);
         if (wait > TimeSpan.Zero)
             runner.Ask(new DelayRequest(wait));
     }
@@ -661,8 +621,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public ushort HorizontalMenu(IReadOnlyList<string> choices)
     {
-        string[] items = [.. Upper(OneWordSwap(choices)).Select(AmigaView.HmenuCase)];
-        return (ushort)MenuHelperLoop(keys => Choose(null, items, animates: CloseUpAnimates, amigaPens: AmigaView.HmenuPens,
+        string[] items = [.. Upper(OneWordSwap(choices)).Select(s => s)];
+        return (ushort)MenuHelperLoop(keys => Choose(null, items, animates: CloseUpAnimates,
             partySelect: true, sotsbMembers: keys.Sotsb, cotabOverland: keys.CotabOverland));
     }
 
@@ -687,14 +647,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             int a = choose(new HelperKeys(sotsb, !sotsb && IsCotab() && memory().GameMode == 3));
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return a;
-            if (memory().Party is { Members.Count: > 0 } ap && sotsb && AmigaView.On)
-                PartySelection.SelectSotsbAmiga(ap, a switch
-                {
-                    ChoiceRequest.PreviousMember => PartySelection.AmigaPrev,
-                    ChoiceRequest.NextMember => PartySelection.AmigaNext,
-                    _ => PartySelection.AmigaHead, // no change on the Amiga
-                });
-            else if (memory().Party is { Members.Count: > 0 } sp && sotsb)
+            if (memory().Party is { Members.Count: > 0 } sp && sotsb)
                 PartySelection.SelectSotsb(sp, a switch
                 {
                     ChoiceRequest.PreviousMember => PartySelection.SotsbUp,
@@ -732,31 +685,24 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     public int InputNumber()
     {
-        // INPUTNUM (0x1697): the line input with an empty prompt (0x16B9) and 6 characters (START 0x7C1F); the Amiga's
-        // requester takes 5 digits (hunk 25 +0x1092) and asks again for an empty line (AmigaView.Number).
-        var request = new TextRequest("", true, AmigaView.On ? AmigaView.InputNumberLength : 6) { ScriptInput = true };
-        if (!AmigaView.On)
+        // INPUTNUM (0x1697): the line input with an empty prompt (0x16B9) and 6 characters (START 0x7C1F).
+        var request = new TextRequest("", true, 6) { ScriptInput = true };
+        // DOS (START 0x7BF6, s52 under emulation): asked again until Val takes the line and the value is 0..65536
+        // (an empty line too); the answer is its low word (DosLineInput.Number).
+        while (true)
         {
-            // DOS (START 0x7BF6, s52 under emulation): asked again until Val takes the line and the value is 0..65536
-            // (an empty line too); the answer is its low word (DosLineInput.Number).
-            while (true)
-            {
-                // A new request each time: the screens start a line afresh only for another request (the program's
-                // 0x7A73 starts every line empty; the same one kept the refused text, s55).
-                if (runner.Ask(request with { }) is not string line)
-                    return 0;
-                if (DosLineInput.Number(line) is { } v)
-                    return v;
-            }
+            // A new request each time: the screens start a line afresh only for another request (the program's
+            // 0x7A73 starts every line empty; the same one kept the refused text, s55).
+            if (runner.Ask(request with { }) is not string line)
+                return 0;
+            if (DosLineInput.Number(line) is { } v)
+                return v;
         }
-        var s = AmigaView.Number(runner.Ask, request) ?? "";
-        return int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
     }
 
-    /// <summary>INPUTSTR's line: DOS's line input (the VM upper-cases it); the Amiga's requester types as its keymap
-    /// does and the program keeps the case (<see cref="GoldBox.Core.Ecl.EclVm.AmigaTextRules"/>, read s47).</summary>
+    /// <summary>INPUTSTR's line: the line input (the VM upper-cases it).</summary>
     public string InputString() =>
-        runner.Ask(new TextRequest("", false, AmigaView.On ? AmigaView.InputStringLength : 40) { KeepsCase = AmigaView.On, ScriptInput = true }) as string ?? "";
+        runner.Ask(new TextRequest("", false, 40) { ScriptInput = true }) as string ?? "";
 
     /// <summary>WHO through the default host path (not used: <see cref="PickCharacter"/> answers).</summary>
     public void Who(string prompt)
@@ -778,7 +724,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (party is null || party.Members.Count == 0 || Trade(null) is not { } t)
             return null;
         Text.ClearRect(TextWindow.Left, TextWindow.Top, TextWindow.Right, TextWindow.Bottom);
-        var pick = MemberPick.Run(t, AmigaView.Case(prompt), party.Current, Resources.SelectMenu ?? "Select", who: true);
+        var pick = MemberPick.Run(t, prompt.ToUpperInvariant(), party.Current, Resources.SelectMenu ?? "Select", who: true);
         return pick is null ? IEclHost.NoCharacter : party.Members.IndexOf(pick);
     }
 
@@ -848,7 +794,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Interlocked.Increment(ref _pictureFrameSteps);
             if (FramesLoaded)
                 PictureUndrawn = false; // the call draws the frame
-            if (CampContext.CotabHold(memory().GameSpeed) is var hold && hold > TimeSpan.Zero)
+            if (ShellTiming.Message(memory().GameSpeed) is var hold && hold > TimeSpan.Zero)
                 runner.Ask(new DelayRequest(hold) { Chained = true }); // back to back: the screen's frame of delay in noticing each end does not add up
         }
         // CALL $BA03 (OVR 0x3AC6): the sound picked by the last write to $03DE (DS:84CC): 8 → step, 10 → cue 262A.
@@ -967,7 +913,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         {
             // SotSB's PROGRAM 0 (tpov_0050:3596): its start menu tpov_00ef:01a1 on the running game (PartyMenuFlow.Sotsb)
             case 0 when IsSotsb() && SotsbHall is not null: SotsbHall(); break;
-            case 0 when IsSotsb(): Refuse("the training hall"); break;
+            case 0 when IsSotsb(): Refused("the training hall"); break;
             // SotSB's PROGRAM tpov_0050:3596 acts on 0 and 9 only: any other id (8, the start script's 3) loads its
             // operand and does nothing (no end game: SotSB's scripts never use 8).
             case not 9 when IsSotsb(): break;
@@ -1004,19 +950,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     private bool IsCotab() => Game()?.Memory is { } gm && GoldBox.Core.Explore.CotabPictures.Applies(gm);
 
-    /// <summary>The running game is Secret of the Silver Blades (<see cref="ClientGame"/>). Curse-only paths stay keyed on
+    /// <summary>The running game is Secret of the Silver Blades . Curse-only paths stay keyed on
     /// <see cref="IsCotab"/>: their Core state (CotabPictures and the like) reads Curse's cells.</summary>
-    private bool IsSotsb() => ClientGame.Of(Game()?.Memory ?? memory()) == ClientGameKind.Sotsb;
-
-    /// <summary>A refused SotSB feature (<see cref="ClientGame.NotRead"/>): logged, on stderr, and shown on the bottom row
-    /// (<see cref="ClientGame.RefusalLine"/>) until a key.</summary>
-    private void Refuse(string what)
-    {
-        var why = ClientGame.NotRead(what);
-        Log.Add(why);
-        Console.Error.WriteLine(why);
-        runner.Ask(new KeyRequest(ClientGame.RefusalLine(what)));
-    }
+    private bool IsSotsb() => GoldBox.Core.Explore.SotsbPictures.Applies(Game()?.Memory ?? memory());
 
     /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
     public Action? CotabHall { get; set; }
@@ -1181,7 +1117,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         PositionLineErased = false;
         if (state == 2)
         {
-            ShowPicture((byte)Screens.ExploreScreen.CampPictureOf(memory()), null);
+            ShowPicture((byte)Screens.PorViewWindow.CampPictureOf(memory()), null);
             PictureUndrawn = true;
         }
     }
@@ -1195,7 +1131,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     private void WindowsDrawn()
     {
         ViewBlanked = false;
-        ViewBoxBlank = false;
         TextBoxFramed = false; // the joints come back with the windows (D s41: a member message, then Cast's list and Escape)
         ViewGlyphs = [];
         _glyphsInWindow = false;
@@ -1272,7 +1207,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         ViewPicture = distance == 0
             ? head != 255
                 ? new ViewPicture(ViewPictureKind.Portrait, picture, head, 0, memory().Disk)
-                : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.ExploreScreen.PicDisk(memory(), picture))
+                : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.PorViewWindow.PicDisk(memory(), picture))
             : new ViewPicture(ViewPictureKind.Sprite, sprite, null, distance, memory().Disk)
             {
                 OnOverland = memory().ViewMode != 1,
@@ -1309,7 +1244,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         ViewOverlay = head is { } h ? ["PICTURE", $"HEAD {h}", $"BODY {picture}"] : ["PICTURE", $"{picture}"];
         ViewPicture = head is { } hd
             ? new ViewPicture(ViewPictureKind.Portrait, picture, hd, 0, memory().Disk)
-            : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.ExploreScreen.PicDisk(memory(), picture));
+            : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.PorViewWindow.PicDisk(memory(), picture));
         if (head is { } last)
             VenuePortrait = (last, picture); // the head + body loader 0x79E4 (0x79EF / 0x79F5)
         else if (IsCotab() && memory().Read(RecolourCell) != 0)
@@ -1394,8 +1329,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void ViewDrawn()
     {
         _viewHeld = false;
-        if (ViewBlanked && !GoldBox.Core.Explore.Overland.Shown(memory()) && !IsCotab() && !IsSotsb()) // Curse's and SotSB's CLEARBOX draw the box
-            ViewBoxBlank = true;
         ViewBlanked = false;
         ViewOverlay = null;
     }
@@ -1458,7 +1391,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void Fight(EncounterState state)
     {
         if (IsSotsb())
-            Refuse("the fight"); // no SotSB fight kit (FightProgram is Por / Cotab); the host counts it as won
+            Refused("the fight"); // no SotSB fight kit (FightProgram is Por / Cotab); the host counts it as won
         else
             AcknowledgeFight(state);
     }
@@ -1516,7 +1449,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             CotabAmigaCommand?.Invoke(255);
             CotabAmigaCommand?.Invoke(15);
         }
-        Chooser.BattleBegins(fight.Program);
+        Chooser.BattleBegins();
         if (IsSotsb())
             CotabAmigaCommand?.Invoke(2);
         Chooser.Attach(fight);
@@ -1646,12 +1579,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             {
                 Colour = 15,
                 Original = t.Raw(Msg.DamageHitContinue),
-                AmigaPen = GoldBox.Data.Module.Por.PorAmigaText.KeyDamagePen,   // hunk 4 +0x2364–0x236E: pen 28
             });
         }
         Text.MoveTo(TextWindow.Right, Text.Row);
         // The Amiga prints the line with pen 24 (hunk 4 +0x238A), not colour 15's usual pen 30 (s45; red c00/800 in FS-UAE).
-        Text.Print(line, clear, colour: AmigaView.CallPen(GoldBox.Data.Module.Por.PorAmigaText.DamageLinePen) is int pen and >= 16 and <= 31 ? (byte)pen : (byte)15);
+        Text.Print(line, clear, colour: (byte)15);
     }
 
     /// <summary>
@@ -1685,12 +1617,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             box.PrintIn(1, 1, 38, 22, t[Msg.PartyKilled], clear: true, colour: 10);
             Window = box.WindowLines();
             // Row 24 keeps what was there: the page prompt, or else the command line (DOSBox-X s22, a one-line wipe).
-            // The Amiga has no hold (AmigaView.PartyKilledHold): its press-enter line comes at once.
-            if (AmigaView.PartyKilledHold(AmigaView.On) is { } hold)
-            {
-                (string, byte)? stale = _pagePrompted ? ((Resources.PagePrompt ?? "PRESS A KEY").ToUpperInvariant(), (byte)13) : null;
-                runner.Ask(new DelayRequest(hold) { BottomLine = stale });
-            }
+            (string, byte)? stale = _pagePrompted ? ((Resources.PagePrompt ?? "PRESS A KEY").ToUpperInvariant(), (byte)13) : null;
+            runner.Ask(new DelayRequest(ShellTiming.PartyKilled) { BottomLine = stale });
         }
         try
         {
@@ -1698,7 +1626,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             {
                 Colour = 15,
                 Original = t.Raw(Msg.DamageContinue),
-                AmigaPen = GoldBox.Data.Module.Por.PorAmigaText.KeyDamagePen,   // hunk 16 +0x46D2–0x46DC: pen 28
             });
         }
         finally
@@ -1802,6 +1729,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         TradeContext t = null!;
         t = new TradeContext
         {
+            LightWord = i => { if (MenuHighlight is { } h) h.Index = i; },
             Dialog = Dialog,
             // View's S outside a fight (0x21D05: 0x239D6 in show mode): the memorised list as the camp draws it.
             ShowMemorised = () => CampScreens.ShowMemorised(CampContextFor(t)),
@@ -1829,7 +1757,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             FrameTextBox = on =>
             {
                 TextBoxFramed = on;
-                Text.DropFrameSpill(); // the Amiga's window routine draws the frame again (TextWindow.FrameSpill)
                 if (on)
                     PageUnderBare = false; // START 0x16EC's frame (and blanked box) over the page
                 else
@@ -1887,7 +1814,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,
-            ItemsFrameDrawn = () => ItemsFrame?.Invoke(),
             TalkOverItemsPage = on => ItemsTalk?.Invoke(on ? Text : null),
             FrameOverItemsPage = on => ItemsTalkFramed?.Invoke(on),
             Coins = Coins,
@@ -1914,9 +1840,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>View's Items page and Drop's coin list (0x21F32, 0x234E1; the party menu's, <see cref="PartyMenuFlow"/>),
     /// set with <see cref="ViewPage"/>.</summary>
     public Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer>? ItemsPage { get; set; }
-
-    /// <summary><see cref="TradeContext.ItemsFrameDrawn"/> for <see cref="ItemsPage"/>, set with it.</summary>
-    public Action? ItemsFrame { get; set; }
     public Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?>? Coins { get; set; }
 
     /// <summary>The text window Sell / Id talk in over <see cref="ItemsPage"/> (null when they are done), set with it.</summary>
@@ -1990,8 +1913,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void Flash(string text, byte colour)
     {
-        // The Amiga's copy (hunk 25 +0xE10): the whole string, speed · 100 ms (AmigaView.MessagePause), DOS 14 in pen 24.
-        if (AmigaView.MessagePause(memory().GameSpeed) is { Ticks: > 0 } pause)
+        if (ShellTiming.Message(memory().GameSpeed) is { Ticks: > 0 } pause)
             runner.Ask(new DelayRequest(pause) { BottomLine = (text, colour) });
     }
 
@@ -2230,19 +2152,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             DrawInterface();
             Interlocked.Increment(ref _bottomRowClears);
         }
-        // SotSB Amiga: the camp's Load left the camp with the load flag A4 −0x3606 and DS:67F5 set (h0:2546–254e); the
-        // area loop (from the command line's Encamp, h0:21662, or the script runner h0:21296 after PROGRAM 9) then
-        // removes every member and runs the load routine (h0:21718–2174a), and the start-up loop runs the start menu
-        // h0:17e7e(1) (h0:1773c). Here the start menu on the running game, which does the removal and load first
-        // (PartyMenuFlow.Sotsb, SotsbMenuHooks.CampLoad); its Begin hands the loaded game over (HallBeginLoadedException).
-        if (camp is { SotsbLoadTaken: true } && SotsbCampLoad is { } campLoad)
-            campLoad();
         return interrupted;
     }
-
-    /// <summary>SotSB Amiga: the camp's Load (<c>h0:2516</c>): the start-up menu on the running game, opening with the
-    /// removal and the load (<see cref="PartyMenuFlow"/>'s <c>SotsbMenuHooks.CampLoad</c>); null: no Load in the camp.</summary>
-    public Action? SotsbCampLoad { get; set; }
 
 
     /// <summary>
@@ -2255,7 +2166,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             return;
         var camp = CampContextFor(t, DrawInterface);
         // SotSB: the item use tpov_0100:27b6 (CampCast.UseItemSotsb) on its spell kit; refused without one.
-        t.UseItem = IsSotsb() && Game()?.SotsbSpellKit is null ? (_, _) => Refuse("using an item")
+        t.UseItem = IsSotsb() && Game()?.SotsbSpellKit is null ? (_, _) => Refused("using an item")
             : (who, item) => CampScreens.UseItem(camp, who, item);
         CharacterView.Run(t, Venue.Explore);
         DrawInterface();
@@ -2272,7 +2183,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // docs/re/sotsb-spells.md); refused only without the rules files' spell table.
         if (IsSotsb() && Game()?.SotsbSpellKit is null)
         {
-            Refuse("cast");
+            Refused("cast");
             return;
         }
         if (Trade(Game()?.Encounter.State) is not { } t)
@@ -2332,8 +2243,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Quit = Quit,
             // The camp's LOAD (the 1992 games'): SotSB Amiga v1.0's own (h0:2516, the start menu on the running game);
             // else the save list and the screen's load (CampScreens.LoadFromCamp)
-            Load = IsSotsb() && AmigaView.On && SotsbCampLoad is not null ? c => c.SotsbLoadTaken = true
-                : Saves is not null ? CampScreens.LoadFromCamp : null,
+            Load = Saves is not null ? CampScreens.LoadFromCamp : null,
             // On the overland the editor's end reloads icon slots 11 and 12 (0x1D84A), one of them a marker slot.
             // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130) and needs none: Curse's
             // overland marker is no icon but an 8 x 8 cell of colour 15 (DS:8C90, tpov_0109; cotab-ecl.md "The
@@ -2347,7 +2257,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
             Care = IsSotsb() ? SotsbCampCare() : CampCare,
             Sotsb = IsSotsb(),
-            Refuse = IsSotsb() ? Refuse : null,
+            Refuse = IsSotsb() ? Refused : null,
             SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,
             SotsbRandom = IsSotsb() ? n => random((ushort)n) : null, // SotSB's Fix tpov_00e1:2f86 (SotsbCampFix)
             Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)), // Curse's FIX rule (PoR, Curse)
@@ -2380,7 +2290,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
             return "NO SAVE FOLDER.";
         var mem = memory();
-        AmigaView.SaveNames(party.Members); // the Amiga's Save writes each member through hunk 16 +0x49C (+0x199E)
         Game()!.Art.WallCache.WriteTo(mem); // the wall-set cache DS:6AAE + 4·slot into $4AFA–$4AFF (0x1FE70)
         mem.MenuAnimates = mem.Read(GoldBox.Core.Explore.AreaLoop.MenuAnimateCell) != 0; // the cells written (0x1FE70)
         try
@@ -2513,7 +2422,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         if (SaveFolder is null)
             return "NO SAVE FOLDER.";
-        AmigaView.SaveNames(party.Members); // as the camp's Save (hunk 16 +0x199E)
         try
         {
             char build = SaveBook.BuildLetter(letter);

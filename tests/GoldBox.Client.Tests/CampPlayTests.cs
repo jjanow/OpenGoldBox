@@ -11,7 +11,6 @@ namespace GoldBox.Client.Tests;
 
 /// <summary>The camp through the explore screen and the action layer, on save A (skipped without GOLDBOX_POR_DIR).
 /// In the <see cref="AmigaViewStatic"/> collection: one test sets <see cref="AmigaView.On"/>.</summary>
-[Collection(AmigaViewStatic.Name)]
 public class CampPlayTests
 {
     private static string? Dir()
@@ -342,29 +341,29 @@ public class CampPlayTests
     [Fact]
     public void Rest_lit_also_lights_the_D_of_days()
     {
-        // D s38: with Rest lit the menu routine lights "Rest   d" (its entry runs to two cells before the Y).
+        // With Rest lit the lit bar runs over "Rest   d" (the entry ends two cells before the Y): ink 0 in the solid font.
         var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
         var line = "Rest   daYs Hours Mins   Inc Dec   Exit";
         var (items, keys) = CampScreens.ParseMenu(line);
         var f = new IndexedFrame(320, 200);
         ExploreScreen.DrawLine(f, font, items, 0, 0, i => keys[i], CampScreens.MenuColumns(line));
-        Assert.Equal([15, 15, 15, 15, 15, 10, 15, 10, 15, 10], new[] { 0, 1, 2, 3, 7, 8, 9, 10, 12, 13 }.Select(c => CellColour(f, c, 24)));
+        Assert.Equal([0, 0, 0, 0, 0, 10, 15, 10, 15, 10], new[] { 0, 1, 2, 3, 7, 8, 9, 10, 12, 13 }.Select(c => CellColour(f, c, 24)));
     }
 
     [Fact]
     public void The_icon_editors_line_lights_from_its_digit_hotkeys()
     {
         // D s39: "Parts color-1 color-2 Size Exit" (hotkeys P 1 2 S E, 0x2C99A): Parts lit runs to two cells before the
-        // 1, so COLOR of color-1 is white too; color-1 lit runs from its 1 to the C of Size − 2 (the next COLOR white).
+        // 1, over COLOR of color-1 too; color-1 lit runs from its 1 to the next COLOR (the lit bar: ink 0).
         var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
         var (items, keys) = CampScreens.ParseMenu("Parts color-1 color-2 Size Exit");
         Assert.Equal("P12SE", keys);
         var f = new IndexedFrame(320, 200);
         ExploreScreen.DrawLine(f, font, items, 0, 0, i => keys[i]);
-        Assert.Equal("fffff.fffffaf.aaaaaaf.faaa.faaa", Row(f));
+        Assert.Equal("...........af.aaaaaaf.faaa.faaa", Row(f));
         f = new IndexedFrame(320, 200);
         ExploreScreen.DrawLine(f, font, items, 1, 0, i => keys[i]);
-        Assert.Equal("faaaa.aaaaaaf.fffffaf.faaa.faaa", Row(f));
+        Assert.Equal("faaaa.aaaaaa.......af.faaa.faaa", Row(f));
 
         static string Row(IndexedFrame f) =>
             string.Concat(Enumerable.Range(0, 31).Select(c => CellColour(f, c, 24) is var k && k == 0 ? "." : k.ToString("x")));
@@ -377,54 +376,13 @@ public class CampPlayTests
         // 37-39. PoR's (0x2CAA9 → root:726f) and SotSB's (tpov_016b:01d0 → root:55e7) draw the line character by
         // character and skip a column past 39 (read s169): the same cut. Unlit, PoR's hotkey white, the rest green.
         var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
-        bool was = Chrome.InverseLit;
-        try
-        {
-            foreach (bool curse in new[] { true, false })
-            {
-                Chrome.InverseLit = curse;
-                var f = new IndexedFrame(320, 200);
-                ExploreScreen.DrawLine(f, font, ["SELECT"], -1, 37, _ => 'S');
-                Assert.Equal([15, 10, 10], new[] { 37, 38, 39 }.Select(c => CellColour(f, c, 24)));
-            }
-            // A hotkey past the edge is not drawn (the word's start stays green); nothing past column 39.
-            Chrome.InverseLit = false;
-            var g = new IndexedFrame(320, 200);
-            ExploreScreen.DrawLine(g, font, ["reaSELECT"], -1, 37, _ => 'S');
-            Assert.Equal([10, 10, 10], new[] { 37, 38, 39 }.Select(c => CellColour(g, c, 24)));
-        }
-        finally
-        {
-            Chrome.InverseLit = was;
-        }
-    }
-
-    [Fact]
-    public void Amiga_menu_lines_cut_a_word_at_the_edge()
-    {
-        // All three Amiga programs skip a character at column 40 on: PoR's hunk 25 +0xA4E (read s171, its menu routine
-        // hunk 19 +0x4DD6 draws each word's characters through it), Curse's h0:3ec64 and SotSB's h0:43568 (read s170).
-        var font = new TextFont(Enumerable.Repeat((byte)0xFF, 177 * 8).ToArray());
-        bool on = AmigaView.On;
-        static int Lit(IndexedFrame f, int col)
-        {
-            int n = 0;
-            for (int y = 0; y < 8; y++)
-                for (int x = 0; x < 8; x++)
-                    n += f[col * 8 + x, 24 * 8 + y] != 0 ? 1 : 0;
-            return n;
-        }
-        try
-        {
-            AmigaView.On = true;
-            var f = new IndexedFrame(320, 200);
-            ExploreScreen.DrawLine(f, font, ["SELECT", "EXIT"], -1, 37, _ => 'S');
-            Assert.All(new[] { 37, 38, 39 }, c => Assert.True(Lit(f, c) > 0));
-        }
-        finally
-        {
-            AmigaView.On = on;
-        }
+        var f = new IndexedFrame(320, 200);
+        ExploreScreen.DrawLine(f, font, ["SELECT"], -1, 37, _ => 'S');
+        Assert.Equal([15, 10, 10], new[] { 37, 38, 39 }.Select(c => CellColour(f, c, 24)));
+        // A hotkey past the edge is not drawn (the word's start stays green); nothing past column 39.
+        var g = new IndexedFrame(320, 200);
+        ExploreScreen.DrawLine(g, font, ["reaSELECT"], -1, 37, _ => 'S');
+        Assert.Equal([10, 10, 10], new[] { 37, 38, 39 }.Select(c => CellColour(g, c, 24)));
     }
 
     [PorFact]
@@ -700,97 +658,31 @@ public class CampPlayTests
         r.Runner.Dispose();
     }
 
-    /// <summary>
-    /// ENCMENU's and PARLEY's menus under the Amiga art (s161): the Amiga program calls its menu helper there too (PoR
-    /// hunk 16 +0x3DBA / +0x4318 -> hunk 4 +0x1910, the same as HMENU's), so the Amiga's member keys pick a member and
-    /// the menu runs again: left Alt its '1' (the next member), left Shift its '7' (the previous).
-    /// </summary>
     [PorFact]
-    public void Encounter_and_parley_menus_take_the_amiga_member_keys()
-    {
-        bool was = AmigaView.On;
-        try
-        {
-            AmigaView.On = true;
-            var r = Start();
-            r.Input.AmigaKeys = true;
-            var party = r.Game.Memory.Party!;
-            party.CurrentIndex = 0;
-            int? action = null, attitude = null;
-            r.Runner.Start(() =>
-            {
-                action = r.Player.ChooseEncounterAction(EncounterMenuKind.CombatWaitFleeAdvance, null, 1, EncounterMenuLook.Por);
-                attitude = r.Player.ChooseParleyAttitude();
-            });
-            void Wait(int index)
-            {
-                for (int k = 0; k < 400 && (party.CurrentIndex != index || r.Runner.Pending is not ChoiceRequest); k++)
-                    Thread.Sleep(5);
-                Assert.Equal(index, party.CurrentIndex);
-            }
-            Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
-            Key(r, Keys.LeftAlt);
-            Wait(1);
-            Assert.Null(action);
-            Press(r, GameAction.Confirm);
-            Wait(1);
-            Assert.Equal(0, action);
-            Assert.True(Assert.IsType<ChoiceRequest>(r.Runner.Pending).PartySelect);
-            Key(r, Keys.LeftShift);
-            Wait(0);
-            Assert.Null(attitude);
-            Press(r, GameAction.Confirm);
-            for (int k = 0; k < 400 && attitude is null; k++)
-                Thread.Sleep(5);
-            Assert.Equal(0, attitude);
-            r.Runner.Dispose();
-        }
-        finally
-        {
-            AmigaView.On = was;
-        }
-    }
-
-    [PorTheory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Row_24_under_the_delays_after_a_camp_question_keeps_the_question_on_DOS_and_is_blank_on_the_Amiga(bool amiga)
+    public void Row_24_under_the_delays_after_a_camp_question_keeps_the_question()
     {
         // DOSBox-X s67: a combat-only spell's lose-it question answered Yes, then the no-spells message: row 24 keeps the
-        // question's line. The Amiga menu routine blanks row 24 on its way out (FS-UAE s44; s68 the temple's cure message
-        // after the pay question over a blank row): under the Amiga pages the row is blank under the delays.
-        bool was = AmigaView.On;
-        try
-        {
-            AmigaView.On = amiga;
-            var r = Start();
-            var who = r.Game.Memory.Party!.Current!;
-            for (int i = 0; i < 21; i++)
-                who[0x17 + i] = 0;
-            who[0x17] = 21; // Sleep alone: combat-only, so the cast asks whether to lose it
-            Press(r, GameAction.Encamp);
-            Key(r, Keys.M);
-            Key(r, Keys.C);
-            Assert.IsType<ListRequest>(r.Runner.Pending);
-            Key(r, Keys.Enter);
-            Assert.IsType<ChoiceRequest>(r.Runner.Pending);    // the lose-it question
-            var f = new IndexedFrame(320, 200);
-            r.Screen.Draw(f, r.Input);
-            Assert.Contains(Row(f, 24), p => p != 0);         // the question's line
-            Key(r, Keys.Y);
-            Assert.IsType<DelayRequest>(r.Runner.Pending);     // the no-spells message's pause
-            var g = new IndexedFrame(320, 200);
-            r.Screen.Draw(g, r.Input);
-            if (amiga)
-                Assert.All(Row(g, 24), p => Assert.Equal(0, p));
-            else
-                Assert.Contains(Row(g, 24), p => p != 0);
-            r.Runner.Dispose();
-        }
-        finally
-        {
-            AmigaView.On = was;
-        }
+        // question's line.
+        var r = Start();
+        var who = r.Game.Memory.Party!.Current!;
+        for (int i = 0; i < 21; i++)
+            who[0x17 + i] = 0;
+        who[0x17] = 21; // Sleep alone: combat-only, so the cast asks whether to lose it
+        Press(r, GameAction.Encamp);
+        Key(r, Keys.M);
+        Key(r, Keys.C);
+        Assert.IsType<ListRequest>(r.Runner.Pending);
+        Key(r, Keys.Enter);
+        Assert.IsType<ChoiceRequest>(r.Runner.Pending);    // the lose-it question
+        var f = new IndexedFrame(320, 200);
+        r.Screen.Draw(f, r.Input);
+        Assert.Contains(Row(f, 24), p => p != 0);         // the question's line
+        Key(r, Keys.Y);
+        Assert.IsType<DelayRequest>(r.Runner.Pending);     // the no-spells message's pause
+        var g = new IndexedFrame(320, 200);
+        r.Screen.Draw(g, r.Input);
+        Assert.Contains(Row(g, 24), p => p != 0);
+        r.Runner.Dispose();
     }
 
     [PorFact]

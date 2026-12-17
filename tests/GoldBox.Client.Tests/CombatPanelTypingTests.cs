@@ -66,7 +66,7 @@ public class CombatPanelTypingTests
         Assert.True(r.Cells > 0);
         Assert.Equal(r.Cells, typed.Count);
         Assert.Equal(Enumerable.Range(1, r.Cells), typed.Select(d => d.Typed!.Value));
-        Assert.All(typed, d => Assert.Equal(TimeSpan.FromMilliseconds(30), d.D.Duration)); // DS:49E2 × 10 ms
+        Assert.All(typed, d => Assert.Equal(TimeSpan.FromMilliseconds(9), d.D.Duration)); // speed 3 (ShellTiming)
         Assert.All(typed, d => Assert.True(d.D.Chained));
         Assert.Null(r.View.WeaponTyped);              // all shown afterwards
     }

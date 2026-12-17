@@ -102,11 +102,11 @@ public class CotabCampSaveTests(ITestOutputHelper output)
 
     private static ChoiceRequest Choice(PlayerRequest? p) => Assert.IsType<ChoiceRequest>(p);
 
-    /// <summary>The camp menu's Exit: the word is picked from where the menu opened (the shared highlight).</summary>
+    /// <summary>The camp menu's Exit: the shell's menu opens on its first word.</summary>
     private static PlayerRequest? ExitCamp(Session s)
     {
         Assert.Equal(CampItems, Choice(Settle(s)).Items);
-        Choose(s, 6 - s.Screen.MenuHighlight);
+        Choose(s, 6);
         return Settle(s);
     }
 
@@ -131,8 +131,7 @@ public class CotabCampSaveTests(ITestOutputHelper output)
             using var s = Load(name);
             Assert.Equal(Prompt, Choice(Settle(s)).Items);
             AssertOverland(s, script, location);
-            Choose(s, 2);                                // CAMP, the camp menu opens on its third word (MAGIC)
-            Assert.Equal(2, s.Screen.MenuHighlight);
+            Choose(s, 2);                                // CAMP
             Assert.Equal(Prompt, Choice(ExitCamp(s)).Items);
             Assert.Equal(0, s.Game.Memory.Read(0x4C0C));
             Choose(s, 0);
@@ -151,7 +150,7 @@ public class CotabCampSaveTests(ITestOutputHelper output)
         AssertOverland(s, 80, 4);
         Choose(s, 2);
         Assert.Equal(CampItems, Choice(Settle(s)).Items);
-        Choose(s, 6 - s.Screen.MenuHighlight);           // Exit
+        Choose(s, 6);                                    // Exit
         // DOSBox-X s134: between the camp's Exit and vector 1's menu the program reads no key and draws no command
         // line (row 24 blank while the map is drawn); the Client drew the 3D command line and its help for a frame.
         for (int guard = 0; (s.Runner.Busy || s.Runner.Pending is not null) && guard < 4000; guard++)
@@ -191,7 +190,7 @@ public class CotabCampSaveTests(ITestOutputHelper output)
             }
             Assert.Equal(CampItems, Choice(p).Items);
             Assert.EndsWith(" CAMPING", s.Screen.ShownStatusLine());
-            Choose(s, 6 - s.Screen.MenuHighlight);
+            Choose(s, 6);
             Assert.Equal(town, Choice(Settle(s)).Items);
             // DOSBox-X s132: the camp's way out (tpov_009d:242b → tpov_00ed:2b66) draws the line without CAMPING
             // while the town menu runs on in the same script run.

@@ -23,16 +23,11 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// </summary>
     public string? MenuPrompt { get; init; }
 
-    /// <summary>The items are an area script's text (MENU / HMENU / vertical menus), not the program's own menu words:
-    /// the Amiga pages keep them as they are (<see cref="AmigaView.MenuCase(string)"/> is not applied).</summary>
+    /// <summary>The items are an area script's text (MENU / HMENU / vertical menus), not the program's own menu words.</summary>
     public bool ScriptText { get; init; }
 
-    /// <summary>The Amiga menu call's own pens (words, capitals) when they are not the usual ones (HMENU's), or null.</summary>
-    public (int Words, int Capitals)? AmigaPens { get; init; }
-
     /// <summary>The prompt's colour when the caller passes another than 13 (the yes/no routine 0x3C5:0x39 takes it as an
-    /// argument: 13 or 14, e.g. 14 for the camp's keep questions 0x1818B / 0x182BA and the quit question 0x19791). Under the Amiga
-    /// pages an interface pen (16–30) the Amiga caller passes (24 for DOS's 14, AmigaView.YesNoPrompt).</summary>
+    /// argument: 13 or 14, e.g. 14 for the camp's keep questions 0x1818B / 0x182BA and the quit question 0x19791).</summary>
     public byte? MenuPromptColour { get; init; }
 
     /// <summary>
@@ -109,13 +104,6 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// no program key picks a member; the Client's Home / End and the pad's shoulders keep their meaning.
     /// </summary>
     public bool CotabOverlandHelper { get; init; }
-
-    /// <summary>
-    /// Curse's Order in Place mode (h0:1020, read s164, docs/re/cotab-amiga-art.md §7.2): with the place flag
-    /// <c>-0x5002(a4)</c> set the flagged 0x85 / 0x87 move the member down / up (h0:fb2 / h0:f2e), any other flagged
-    /// code nothing. Under the Amiga keys keypad 1 / 7 answer <see cref="NextMember"/> / <see cref="PreviousMember"/>.
-    /// </summary>
-    public bool CotabAmigaPlaceKeys { get; init; }
 
     /// <summary>
     /// A menu whose loop leaves on the menu routine's 0 (the loot menu, its "Take:" menu, Appraise): on Curse's Amiga
@@ -235,15 +223,11 @@ public sealed record KeyRequest(string? Prompt = null) : PlayerRequest
     /// </summary>
     public bool EveryPass { get; init; }
 
-    /// <summary>The prompt's text in the program's own case (the Amiga draws it so: <see cref="AmigaView"/>).</summary>
+    /// <summary>The prompt's text in the program's own case.</summary>
     public string? Original { get; init; }
 
-    /// <summary>The text window's page prompt (START 0x7A12's wait; the Amiga's own text and pen, <see cref="AmigaView.KeyPen"/>).</summary>
+    /// <summary>The text window's page prompt (START 0x7A12's wait).</summary>
     public bool PagePrompt { get; init; }
-
-    /// <summary>The Amiga caller's pen, by its name in the imported call-site pens (<see cref="GoldBox.Data.Module.Por.PorAmigaText.Calls"/>),
-    /// where DOS passes another colour; null: the DOS colour's pen.</summary>
-    public string? AmigaPen { get; init; }
 
     /// <summary>The prompt's colour when it is not 13 (START 0x7C85 takes it as an argument: DAMAGE's line is 15).</summary>
     public byte? Colour { get; init; }
@@ -372,14 +356,6 @@ public sealed record SpellPageLayout(string Name, byte NameColour, string Title)
     /// </summary>
     public bool WholeTitle { get; init; }
 
-    /// <summary>
-    /// The title's Amiga pen under the Amiga font (the string routine, hunk 25 +0xC3C), or null for the DOS colour's
-    /// usual pen. The window routine's centred title (hunk 25 +0x19F4: Buy's "Shop", the take's "Loot") passes the raw
-    /// colour 15, which the glyph routine's rule makes pen 30 (FS-UAE s47: orange, where DOS 15's usual pen 16 is grey);
-    /// the heal list's name line passes pen 28 (hunk 25 +0x417E).
-    /// </summary>
-    public int? AmigaTitlePen { get; init; }
-
     /// <summary>The list window's first column (0x2D669's x0: 1 for the spell lists, 2 for the heal list).</summary>
     public int RowColumn { get; init; } = 1;
 
@@ -418,8 +394,7 @@ public sealed record TextRequest(string Prompt, bool Numeric, int MaxLength) : P
 {
     /// <summary>
     /// An area script's line input (INPUTSTR / INPUTNUM, <see cref="ClientPlayer.InputString"/> /
-    /// <see cref="ClientPlayer.InputNumber"/>): the one whose letter grid the Amiga QoL option
-    /// <see cref="AmigaView.GridOffText"/> places off the text window. Other inputs keep the grid where it was.
+    /// <see cref="ClientPlayer.InputNumber"/>).
     /// </summary>
     public bool ScriptInput { get; init; }
 
@@ -456,7 +431,7 @@ public sealed record TextRequest(string Prompt, bool Numeric, int MaxLength) : P
     public static Action? Refused { get; set; }
 
     public bool Takes(char c) =>
-        Maximum is not null || (Numeric && AmigaView.On) ? c is >= '0' and <= '9'
+        Maximum is not null ? c is >= '0' and <= '9'
         : KeepsCase ? c is >= ' ' and <= '~'
         : GoldBox.Core.Explore.DosLineInput.Types(c);
 }
@@ -492,6 +467,18 @@ public sealed record DelayRequest(TimeSpan Duration) : PlayerRequest
 /// <summary>Thrown inside the worker when the runner is shut down while it waits.</summary>
 public sealed class RunnerCancelledException() : Exception("the game logic was stopped");
 
+/// <summary>The clock the screens measure the game's delays on (one per <see cref="ScriptRunner"/>). It runs at real time;
+/// a test that plays a long scene runs it at a higher <see cref="Rate"/>: every delay is still asked and shown.</summary>
+public sealed class RunClock
+{
+    private readonly System.Diagnostics.Stopwatch _wall = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>Clock seconds a real second (set before the clock is read).</summary>
+    public double Rate { get; init; } = 1;
+
+    public TimeSpan Elapsed => Rate == 1 ? _wall.Elapsed : _wall.Elapsed * Rate;
+}
+
 /// <summary>
 /// Runs game logic (the area loop with its ECL runs, which call the host synchronously) on a worker thread with a
 /// strict hand-off: the UI thread starts or resumes the worker and waits until the worker either finishes or parks on
@@ -500,6 +487,9 @@ public sealed class RunnerCancelledException() : Exception("the game logic was s
 /// </summary>
 public sealed class ScriptRunner : IDisposable
 {
+    /// <summary>The clock of the delays the screens hold (<see cref="DelayRequest"/>).</summary>
+    public RunClock Clock { get; init; } = new();
+
     private readonly SemaphoreSlim _toWorker = new(0), _toUi = new(0);
     private Thread? _thread;
     private object? _answer;

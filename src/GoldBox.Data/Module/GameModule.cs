@@ -77,7 +77,7 @@ public sealed class GameModule : IGameContent
     /// (<c>PorGame.FromCotabSave</c>; how far each Curse routine is ported: docs/re/cotab-routine-ledger.md, Curse St), and
     /// SotSB's since its G6 checks closed (s157: <c>PorGame.FromSotsbSave</c>, <c>SotsbNewGame</c>, the fight, town, camp
     /// and start menu; PLAN step 2), and PoD's since its G6 ledger closed (s185: no game routine P or U,
-    /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodClient</c>; PLAN step 3).
+    /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodModule</c>; PLAN step 3).
     /// </summary>
     public static bool Playable(EclProfile profile) =>
         profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod;

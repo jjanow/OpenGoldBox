@@ -32,7 +32,7 @@ public class ItemUseLabelTests
             .Invoke(chooser, [user, wand]);
 
         var (wait, panel, status) = Assert.Single(seen);
-        Assert.Equal(TimeSpan.FromMilliseconds(225 * 3), wait);           // the pause, with the words up
+        Assert.Equal(TimeSpan.FromMilliseconds(100 * 3), wait);           // the pause, with the words up
         Assert.Contains("USES AN ITEM", panel);
         Assert.Equal("ITEM:WAND", status);                                // the label is already drawn
         Assert.Equal("ITEM:WAND", view.StatusLine);                       // and stays for the cast

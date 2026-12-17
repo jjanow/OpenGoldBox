@@ -136,7 +136,7 @@ public sealed class MainMenuScreen : IScreen
 
     /// <summary>
     /// The newest save of the player's for game <paramref name="id"/>: slots A–Z and the autosaves in the game's own save
-    /// folder (<see cref="ClientGame.SavesFolder"/>: PoR's is the root itself, Curse's <c>cotab/</c>, SotSB's
+    /// folder (<see cref="ModuleShell.SavesFolder"/>: PoR's is the root itself, Curse's <c>cotab/</c>, SotSB's
     /// <c>sotsb/</c>), by the time the file was written; the backups, the module's shipped saves and unreadable files are
     /// left out. Null when there is none.
     /// </summary>
@@ -144,7 +144,7 @@ public sealed class MainMenuScreen : IScreen
     {
         if (GameProfiles.ById(id) is not { } game)
             return null;
-        var folder = ClientGame.SavesFolder(ClientGame.Of(game), savesRoot);
+        var folder = ModuleShell.Of(game).SavesFolder(savesRoot);
         if (!Directory.Exists(folder))
             return null;
         return new SaveBook(settings, folder).LoadEntries().Where(e => e.Area != "UNREADABLE")
