@@ -14,6 +14,7 @@ public sealed class ScriptShell : IShellUi
     public Func<string, long, long?>? OnAmount { get; init; }
     public Func<string, int?>? OnChooseMember { get; init; }
     public Func<string?, IReadOnlyList<string>, int?>? OnVerticalMenu { get; init; }
+    public Func<string, IReadOnlyList<string>, int?>? OnPickPage { get; init; }
 
     /// <summary>Every text printed, in order.</summary>
     public List<string> Printed { get; } = [];
@@ -26,6 +27,8 @@ public sealed class ScriptShell : IShellUi
     public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => OnVerticalMenu?.Invoke(prompt, items);
     public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) =>
         OnListPage?.Invoke(prompt, rows, words);
+    public int? PickPage(string title, IReadOnlyList<string> rows) => OnPickPage is { } pick ? pick(title, rows)
+        : VerticalMenu(title, [.. rows, "EXIT"]) is int i && i < rows.Count ? i : null;
     public int? ChooseMember(string prompt) => OnChooseMember?.Invoke(prompt);
     public long? Amount(string prompt, long max) => OnAmount?.Invoke(prompt, max);
     public bool YesNo(string prompt) => OnYesNo?.Invoke(prompt) ?? false;

@@ -85,6 +85,7 @@ public sealed partial class PartyMenuFlow
         public string InputText(string prompt, int maxLength) => flow.Ask(new TextRequest(prompt, false, maxLength)) as string ?? "";
 
         public int? PickPage(string title, IReadOnlyList<string> rows) => CharacterPages.Pick(flow.Ask, title, rows);
+        public ShellListAnswer? RosterPage(ShellListPage page) => CharacterPages.Roster(flow.Ask, flow.Highlight, page);
         public bool SheetQuestion(EclCharacter member, ShellSheet sheet, string question) =>
             CharacterPages.SheetQuestion(flow.Ask, member, sheet, question);
         public ShellModifyAnswer ModifyPage(ShellModifyPage page) => CharacterPages.Modify(flow.Ask, page);

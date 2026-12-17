@@ -86,6 +86,9 @@ public interface IShellUi
     int? PickPage(string title, IReadOnlyList<string> rows) =>
         VerticalMenu(title, [.. rows, "EXIT"]) is int i && i >= 0 && i < rows.Count ? i : null;
 
+    /// <summary>Add's page: the characters of a source with the page's words and EXIT on the bottom row.</summary>
+    ShellListAnswer? RosterPage(ShellListPage page) => ListPage(page);
+
     /// <summary>The character page of <paramref name="member"/> with the yes / no <paramref name="question"/> under it, opened
     /// on YES: true on yes.</summary>
     bool SheetQuestion(Ecl.EclCharacter member, ShellSheet sheet, string question) => YesNo(question);

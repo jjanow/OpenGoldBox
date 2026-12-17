@@ -23,7 +23,7 @@ rules and writes it back in any game's own format.
   it empty. Only PoR and Curse are decoded so far; the other games' fields are filled when their codecs come
   (phase 5), and their exact shapes may still change then (Buck Rogers' skills are mostly undecoded in the sources).
 - **Rules terms, not game text.** Races, classes, alignments, statuses and money kinds are canonical lower-case names
-  (§3). Spell, item and effect numbers stay the source game's own, tagged with the table they index (`por`, `cotab`).
+  (section 3). Spell, item and effect numbers stay the source game's own, tagged with the table they index (`por`, `cotab`).
   A transfer maps them.
 - **Original rules first.** A transfer along an original chain (PoR → Curse …) applies the sequel's own import rules,
   read from its program. Other transfers are clamped by the target's rules and shown before they apply.
@@ -47,14 +47,14 @@ One JSON file, camelCase, `null` members left out. Main members:
 | `spells` | `table`, `known`, `memorized`, `pending` (chosen, learned at the next rest), `slots` |
 | `saves`, `thiefSkills` | in the game's order |
 | `thac0Base`, `armorClassBase`, `movementBase` | real values (not the 60 − x bytes) |
-| `status` | §3 |
+| `status` | section 3 |
 | `npc` | morale and treasure share of an NPC member; absent for a player character |
 | `items` | `[{table, type, nameWords, plus, saveBonus, readied, hiddenMask, cursed, weight, count, value, props, raw}]` |
 | `effects` | `[{table, id, minutes, param, removeCallsHandler, raw}]` |
 | `appearance` | portrait head/body, combat icon head/body/size/colours |
 | `krynn` | order, deity, robe codes |
 | `buckRogers` | career, skills |
-| `edited` | true once the editor (§10) changed the character; the rules check then warns. Never cleared by a later edit; an undo brings back the earlier version with its own flag |
+| `edited` | true once the editor (section 10) changed the character; the rules check then warns. Never cleared by a later edit; an undo brings back the earlier version with its own flag |
 | `history` | `[{at, event, target, note}]`: import, export, transfer, edit, finished |
 | `native` | `{format, record}`: the last game record (base64) |
 
@@ -105,7 +105,7 @@ Re-importing a character whose record, items and effects are already in the libr
 `charlist.txt` with an LF end, as hunk 16 +0x136 writes it; copy the files onto the save disk, `poolsave:`). A
 character of another game is transferred first. A save member
 is read by a save game only under a name it stores (`SAVGAMx.DAT`'s member stems, `CHRDATxn`): the tool's `--stem`
-names it, the Client lists them (§8). The PoR roster export also adds the character's name to `CHARLIST.TXT` (made
+names it, the Client lists them (section 8). The PoR roster export also adds the character's name to `CHARLIST.TXT` (made
 when missing), as the party menu's SaveChar (0x1E684) appends it: one line, ended CR LF (the bytes PoR v1.3 itself
 wrote to the file on a Remove in DOSBox-X), the other lines left as they are, no line when the name is already
 listed (a whole-line match, as LoadCharlist compares). One code path (`CharacterExport`: the targets, a plan of the files and what is already there, the
@@ -138,7 +138,7 @@ so a character above its limit (an import) is a warning, not an error. With the 
 Curse's load recalculation (stats and class, items included, `cotab-por-import.md` "Recalculation with items") on the
 character's own record: a readied item the load would unready (its class cannot use it, not cursed) and derived bytes
 the load would rebuild differently (THAC0, AC, saves, spell slots, movement, weight, …) are warnings; thief skills
-pass with the program's +7 or without it (see §7). A character as the program's load or the manager's fixed load
+pass with the program's +7 or without it (see section 7). A character as the program's load or the manager's fixed load
 leaves it passes (`original-bugs.md`). An exceptional percentage above the race's limit is a warning: Curse's own
 import keeps one, the manager's transfer caps it.
 
@@ -161,7 +161,7 @@ parties/<name>.json        party files
 Default folder `$XDG_DATA_HOME/goldbox/characters/`. Nothing is erased: delete moves the character to its backups and
 `undo` brings back the latest earlier version.
 
-## 7. Transfer (`transfer.json`, module-format.md §14)
+## 7. Transfer (`transfer.json`, module-format.md section 14)
 
 A target (a game format or a module) ships `goldbox-transfer/1`: `{format, target, accepts: [{from, source, steps}]}`.
 A character is taken when an entry names its `native.format` (or `*`); the steps run in order and each change is
@@ -190,7 +190,7 @@ thief skill. Curse's import reads the racial effects from the PoR roster file na
 takes them from the character itself (the same records for a roster character; a save-game member's effects, which
 Curse never reads, are kept here too when racial). **Curse → SotSB is built in** (target `sotsb-dos`, `--game` = the
 SotSB folder): SotSB v1.30's own import (start menu, Add, Curse; LoadChar `tpov_00f8:1ceb`, `tpov_00f8:13c3`;
-`docs/re/sotsb-start-menu.md` §3), matched under emulation: the fields copied to SotSB's places, the name cleaned of
+`docs/re/sotsb-start-menu.md` section 3), matched under emulation: the fields copied to SotSB's places, the name cleaned of
 spaces, the race recoded (Curse's half-orc becomes code 7), known spells kept for the ids SotSB has, Strength cut to
 the race's and gender's limit; money and items dropped; a ranger gets effect 0x69, a paladin effect 8; then SotSB's
 load recalculations. A name of spaces only hangs SotSB's import (`docs/re/original-bugs.md`): here the name ends empty.
@@ -206,7 +206,7 @@ limits apply), Hillsfar's hit points; on a `.GUY` merge Hillsfar's chime, wand, 
 such character a new one is made from the `.HIL` (300 platinum, racial effects). Fixed by default
 (`original-bugs.md`): the PoR conversion's two bugs, the character's own items lost when Hillsfar items are made, the
 racial effects a `.CHA` merge loses; a character that is not okay is refused (Curse hangs on it). The result is stored
-as a `cotab-dos` character. A `.GUY` with readied gear is recalculated as Curse's load does (§9,
+as a `cotab-dos` character. A `.GUY` with readied gear is recalculated as Curse's load does (section 9,
 `CotabPorImport.RecalcLoad`). **Client:** TAKE IN A GAME FOLDER, after taking in the folder's PoR and Curse files, lists the
 folder's `.HIL` characters (HILLSFAR CHARACTERS); each is taken in AS CURSE DOES IT or INTO a library Curse or PoR
 character, with a preview (APPLY / CANCEL); a refusal (no Curse program given with `--cotab`, a character not okay,
@@ -217,7 +217,7 @@ between the two): the record's fields go to the other record's places as they ar
 Amiga's pads 0), items and effects likewise; the name as the Amiga's Save stores it (upper case, a space as 0xFF,
 `.*,?/:;|` dropped); the icon colours between EGA colours and pens by `PorAmigaArt.IconPen` (the pair bytes come from
 the player's Amiga `program`: `--game` with the Amiga folder, the Client's imported Amiga art). Back to DOS a pen with
-no EGA colour of its own takes the nearest by RGB, the user's rule for EGA 5 and 13 (module-format.md §18)
+no EGA colour of its own takes the nearest by RGB, the user's rule for EGA 5 and 13 (module-format.md section 18)
 applied the other way (a decision): pens 12 and 13 (greys 555, 777) → EGA 8. The move is lossy by design: EGA 5 and 13 (which go to pens
 6 and 7) come back as 4 and 12, and pens 12 and 13 come back from DOS as pen 4. In FS-UAE, DOS characters moved over load and show
 as on DOS, and the Amiga saves them back with the same bytes but its pointers.
@@ -226,15 +226,19 @@ as on DOS, and the Amiga saves them back with the same bytes but its pointers.
 
 `list`, `show KEY [--json]`, `import FILE|DIR…`, `export KEY OUTDIR [--format F] [--stem S] [--roster]`,
 `to-roster KEY [DIR]`, `check KEY (--game DIR | --module DIR)`, `transfer KEY --to TARGET [--game DIR] [--apply]`,
-`edit KEY FIELD=VALUE… [--apply]` (§10), `hillsfar FILE.HIL --game DIR [--into KEY] [--apply]` (below)
+`edit KEY FIELD=VALUE… [--apply]` (section 10), `hillsfar FILE.HIL --game DIR [--into KEY] [--apply]` (below)
 (`--game` = the Curse folder for `cotab-dos`, the Amiga folder with its `program` for `por-amiga` / `por-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
 `party-import FILE`, `schemas DIR`; `--library DIR` picks the library. A KEY is an id, the start of one, or a name.
 
 **Client:** the controls screen opened from the party menu has a CHARACTER MANAGER row: the library's characters,
 TAKE IN THE PARTY MENU ROSTER / THE CLIENT SAVES / A GAME FOLDER, and per character ADD TO THE PARTY MENU ROSTER,
 CHECK THE RULES, TRANSFER TO each built-in target that takes the character (COTAB-DOS and POR-AMIGA for a DOS
-character, POR-DOS for an Amiga one; preview, then APPLY), EXPORT TO GAME FILES (the Amiga's files too), HISTORY, EDIT (§10), UNDO THE LAST
+character, POR-DOS for an Amiga one; preview, then APPLY), EXPORT TO GAME FILES (the Amiga's files too), HISTORY, EDIT (section 10), UNDO THE LAST
 CHANGE, DELETE (UNDO THE DELETE on the list).
+The training hall's ADD CHARACTER takes characters straight from here (s204, `ShellAdd`, `AddRosters`): ADD FROM WHERE? lists
+the game's own roster, the roster of the game before it in the Client (Curse: also PoR's saves, and Hillsfar's files) and
+CHARACTER MANAGER, which offers the library's characters of this game and of the game before it, converted by the
+program's own import. The character stays in the library and in the other game's roster.
 Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse program (transfer and Curse rules).
 
 - **EXPORT TO GAME FILES** (`Screens/CharactersScreen.Export.cs`): the game (POOL OF RADIANCE (DOS), CURSE OF THE AZURE
@@ -292,7 +296,7 @@ Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. 
   signed byte), hit points 0..255, experience 0..2,147,483,647, age and money 0..65,535, item plus and save bonus
   −128..127, count 0..255, value and weight 0..65,535, effect minutes 0..65,535 and parameter 0..255, spell ids 1..56
   (PoR) or 1..100 (Curse). Levels are edited for the classes the character has; a class change is the class
-  conversion's (`party-tools.md`) or a transfer's. The rules check (§5) reports what breaks the game's rules.
+  conversion's (`party-tools.md`) or a transfer's. The rules check (section 5) reports what breaks the game's rules.
 - **Edits.** `str int wis dex con cha strExc` (Curse: the permanent set follows the current one), `age xp hp hpMax
   hpRolled status`, `level.CLASS`, `money.KIND`, `spell+=ID` / `spell-=ID` (known), `spells=all|none`,
   `memorized=none`, `drain=none`, `item-=N` (1-based), `item.N.plus|saveBonus|count|value|weight|readied|identified|cursed`
@@ -303,7 +307,7 @@ Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. 
 - **Marked edited.** Any change sets `edited` and is stored as a new version (the old one goes to the backups, so UNDO
   THE LAST CHANGE takes it back) with a history entry `edit` whose note lists every change (`str: 16 -> 17; …`).
   A value set to what it already was is no change.
-- **Written back losslessly.** The game record is written as for any other change (§1): only the edited fields'
+- **Written back losslessly.** The game record is written as for any other change (section 1): only the edited fields'
   bytes differ.
 - **Tool.** `goldbox-chars edit KEY FIELD=VALUE…` previews the changes; with `--apply` it stores them. A value out of
   range or an unknown field stops the whole edit (exit code 1).

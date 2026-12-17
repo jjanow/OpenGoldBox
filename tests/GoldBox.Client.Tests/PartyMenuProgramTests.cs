@@ -589,14 +589,23 @@ public class PartyMenuProgramTests
                 .Select(x => (x.GetProperty("list").GetInt32(), x.GetProperty("row").GetInt32())));
             bool ended = k.GetProperty("log").EnumerateArray().Any(x => x.TryGetProperty("end", out _));
             int used = 0;
+            var names = members.Select(m => m.Name).ToHashSet();
+            int at = 0;
+            var shown = k.GetProperty("roster").EnumerateArray().Select(h => names.Contains(Member(h).Name) ? -1 : at++).ToList();
             object? Ask(PlayerRequest r)
             {
                 if (r is not PickRequest)
                     return null;
-                if (picks.Count == 0)
-                    throw new Stop();
-                var (key, row) = picks.Dequeue();
-                used++;
+                int key, row;
+                do
+                {
+                    if (picks.Count == 0)
+                        throw new Stop();
+                    (key, row) = picks.Dequeue();
+                    used++;
+                }
+                // a member's row: the program lists it marked and takes nothing, the shell leaves it out
+                while (key is 'A' or 13 && (row = shown[row]) < 0);
                 return key switch
                 {
                     'A' => new ListAnswer(0, row),
@@ -620,8 +629,9 @@ public class PartyMenuProgramTests
                 {
                 }
                 var got = string.Join(",", party.Members.Select(m => m.Name)) + " keys " + used;
+                // a roster of party members only: the program shows it marked, the shell says nobody is there (no key read)
                 var want = string.Join(",", k.GetProperty("order").EnumerateArray().Select(x => x.GetString())) + " keys "
-                           + k.GetProperty("log").EnumerateArray().Count(x => x.TryGetProperty("list", out _));
+                           + (at == 0 ? 0 : k.GetProperty("log").EnumerateArray().Count(x => x.TryGetProperty("list", out _)));
                 if (got != want)
                     fails.Add($"case {n}{(ended ? " (script ran out)" : "")}: program {want}, client {got}");
                 joined += party.Members.Count - members.Count;

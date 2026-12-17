@@ -89,10 +89,11 @@ byte 0x1F) counts down. A nil current then takes the head.
 
 ### 1.3 Add `tpov_0075:34c0` and its scan `tpov_006e:0000`
 
-Ported whole: `PodAdd` (`Run` on `IPodAddCalls`, `Test`, `Continues`, `Scan`); oracle
+Ported: the scan `PodAdd.Scan`, the join test and join `PodAdd.Join` (`Test`, `Continues`); since s204 the source question
+and the list are the shell's (`ShellAdd`: ADD FROM WHERE with Pools, Silver Blades and the character manager). Oracle
 `tools/scripts/pod_add_oracle.py`, 600 cases with Drop, the join `tpov_006e:1ea6` and the removal run for real
-(`PodAddTests`). The record load is the host's (`IPodAddCalls.Load`: SotSB's `PodSotsbImport` for DS:AE83 = 0, PoD's
-own `.pc` for 1).
+(`PodAddTests`). The record load is `PodRosterFolder.Load` (SotSB's `PodSotsbImport` for DS:AE83 = 0, PoD's
+own `.pc` for 1). Below, the program.
 
 - root:1637(0x16, 0x26, 1, 1), `tpov_0108:00cb(2)`, the horizontal menu `tpov_0108:1009` (prompt DS:1C58, words
   DS:2E1B: Pools, Secret, Exit): 0 DS:AE83 := 1, 1 DS:AE83 := 0, 2 or an extended Escape ends Add; any other answer

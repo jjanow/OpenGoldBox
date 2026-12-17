@@ -264,6 +264,7 @@ public sealed partial class ClientPlayer : IPodPlayer
 
     // the character pages: the party menu screen over the explore screen (ExploreScreen.PartyPages)
     int? IShellUi.PickPage(string title, IReadOnlyList<string> rows) => CharacterPages.Pick(runner.Ask, title, rows);
+    ShellListAnswer? IShellUi.RosterPage(ShellListPage page) => CharacterPages.Roster(runner.Ask, MenuHighlight, page);
     bool IShellUi.SheetQuestion(EclCharacter member, ShellSheet sheet, string question) =>
         CharacterPages.SheetQuestion(runner.Ask, member, sheet, question);
     ShellModifyAnswer IShellUi.ModifyPage(ShellModifyPage page) => CharacterPages.Modify(runner.Ask, page);

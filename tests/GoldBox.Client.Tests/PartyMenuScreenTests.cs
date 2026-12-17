@@ -568,8 +568,8 @@ public class PartyMenuScreenTests
     }
 
     /// <summary>
-    /// Add's roster (0x1CA7A, P + D s46): the list routine's window (1, 2)–(38, 22) of 21 rows with "Add Exit" and then
-    /// Next / Prev, paging through the shared top. DOSBox-X with 30 names: ROSTER01–21 with "ADD EXIT NEXT"; N shows
+    /// Add's roster (0x1CA7A, P + D s46): the list routine's window (1, 2)–(38, 22) of 21 rows with ADD, NEXT / PREV and
+    /// EXIT, paging through the shared top. DOSBox-X with 30 names: ROSTER01–21 with "ADD EXIT NEXT"; N shows
     /// ROSTER10–30 with ROSTER10 lit and "ADD EXIT PREV" (top min(0 + 21, 30 − 21) = 9).
     /// </summary>
     [PorFact]
@@ -590,7 +590,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.A);
         var pick = Assert.IsType<PickRequest>(r.Runner.Pending);
         var list = Assert.IsType<ListRequest>(pick.List);
-        Assert.Equal((2, 21, 2), (list.FirstRow, list.Paging!.Rows, list.Paging.WordsAt));
+        Assert.Equal((2, 21, 1), (list.FirstRow, list.Paging!.Rows, list.Paging.WordsAt)); // the shell's: NEXT / PREV before EXIT
         Assert.Equal(["ADD", "EXIT"], list.Actions);
         Assert.Equal(0, r.Flow.Highlight.ListTop);  // position 0 (0x1CA19): the entry takes the start-up's 1 to 0
         r.Key(Keys.N);                               // Next: 0x2D502
@@ -634,6 +634,10 @@ public class PartyMenuScreenTests
                 var doc = GoldBox.Data.Module.Por.PorEngineSave.Read(Path.Combine(saves.FullName, "c.json"));
                 var sg = GoldBox.Data.Module.Por.PorEngineSave.ToSaveGame(doc);
                 Assert.Equal((3, 0, 1, 1), (sg.Disk, sg.InterfaceState, sg.LocationType, sg.PartySize));
+                // Curse's ADD FROM WHERE > POOL lists the Client's PoR saves' members with their slot
+                var pool = new AddRosters { PorSaves = saves.FullName };
+                Assert.Equal([("HERO", "from saved game C")], pool.Pool([]).Select(c => (c.Name, c.Note)));
+                Assert.Empty(pool.Pool(["HERO"]));
                 var m = new EclMemory();
                 sg.ApplyTo(m);
                 Assert.Equal((15, 1, 6), (m.Position.X, m.Position.Y, m.Position.Facing));

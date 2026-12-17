@@ -2,15 +2,18 @@ using System.Text;
 using System.Text.Json;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
+using GoldBox.Core.Tests.Support;
 
 namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// PoD's Add <c>tpov_0075:34c0</c> and Drop <c>tpov_0075:23ca</c> (with the removal <c>tpov_0075:3770</c> and the join
 /// run for real) against the program itself: the private fixture <c>pod/program-v1.10/add.json</c>
-/// (<c>tools/scripts/pod_add_oracle.py</c>, docs/re/pod-start-menu.md sections 1.1-1.3). <see cref="PodAdd"/> and
-/// <see cref="PodDrop"/> must make the same calls and leave the same party, current member, party size, DS:AE83 and
-/// display list.
+/// (<c>tools/scripts/pod_add_oracle.py</c>, docs/re/pod-start-menu.md sections 1.1-1.3). The shell's Add
+/// (<see cref="ShellAdd"/>) on <see cref="PodAdd.Join"/> must load the same files, refuse and join the same characters and
+/// leave the same party, current member and party size (its windows and lists are the shell's own); <see cref="PodDrop"/>
+/// must make the same calls too.
 /// </summary>
 public class PodAddTests
 {
@@ -49,59 +52,54 @@ public class PodAddTests
 
     private static string NameOf(EclCharacter c) => Encoding.Latin1.GetString(c.Record, 1, c.Record[0]);
 
-    private sealed class Calls(JsonElement c, List<string> log, EclParty party, byte[] globals)
-        : IPodAddCalls, IPodDropCalls
+    /// <summary>The program's picks of a case answered to the shell's Add: the answers that are no pick (an arrow, another
+    /// key) and picks of a row the program has marked are passed over, its Exit and Escape leave.</summary>
+    private static void Add(JsonElement c, List<string> log, EclParty party, byte[] globals)
     {
-        private int _picks, _asked;
+        var files = c.GetProperty("files").EnumerateArray().ToList();
+        var taken = new HashSet<int>();
+        int picks = 0;
+        IReadOnlyList<AddRow> Rows() => [.. files.Select((f, i) => new AddRow(f[0].GetString()!.Trim(), "", () =>
+        {
+            log.Add($"load,F{i},0,1");
+            return Rec(f[0].GetString()!.Trim(), f[1].GetInt32(), f[2].GetInt32(), 0xFF);
+        }))];
+        var ui = new ScriptShell
+        {
+            OnPickPage = (_, _) => c.GetProperty("source")[0].GetInt32() is var a && (a == 2 || a == 0x1B && c.GetProperty("source")[1].GetInt32() != 0)
+                ? null : 0,
+            OnListPage = (_, rows, _) =>
+            {
+                var p = c.GetProperty("picks");
+                while (picks < p.GetArrayLength())
+                {
+                    var k = p[picks++];
+                    int answer = k[0].GetInt32(), row = k[2].GetInt32();
+                    if (answer == 1 || answer == 0x1B && k[1].GetInt32() != 0)
+                        return null;
+                    if (answer == 0 && !files[row][0].GetString()!.StartsWith('*') && taken.Add(row))
+                        return new ShellListAnswer(0, row);
+                }
+                return null;
+            },
+        };
+        ShellAdd.Run(ui, new AddRules
+        {
+            Sources = [new AddSource("POOLS", Rows), new AddSource("SECRET", Rows)],
+            Join = ch => PodAdd.Join(party, ch, globals, _ => log.Add("recalc"), "rangers"),
+            Say = text =>
+            {
+                if (text != ShellAdd.Nobody)
+                    log.Add("say," + text);
+            },
+        });
+    }
+
+    private sealed class Calls(JsonElement c, List<string> log, EclParty party, byte[] globals) : IPodDropCalls
+    {
+        private int _asked;
         private void L(params object[] a) => log.Add(string.Join(",", a));
 
-        public void ClearWindow() => L("clear", 1, 1, 38, 22);
-        public void Window(int kind) => L("window", kind);
-
-        public (int Answer, bool Extended) Source()
-        {
-            L("source");
-            var s = c.GetProperty("source");
-            return (s[0].GetInt32(), s[1].GetInt32() != 0);
-        }
-
-        public IReadOnlyList<PodAdd.Entry> List(byte mode)
-        {
-            L("list", mode);
-            return c.GetProperty("files").EnumerateArray().Select((f, i) => new PodAdd.Entry(f[0].GetString()!, "F" + i))
-                .ToList();
-        }
-
-        public (int Answer, bool Extended, int Index) Pick(IReadOnlyList<string> names, int index)
-        {
-            L("pick", string.Join("|", names));
-            var p = c.GetProperty("picks");
-            if (_picks >= p.GetArrayLength())
-                return (1, false, 0);
-            var k = p[_picks++];
-            return (k[0].GetInt32(), k[1].GetInt32() != 0, k[2].GetInt32());
-        }
-
-        public void Picked() => L("picked");
-
-        public EclCharacter Load(string file, byte mode)
-        {
-            L("load", file, 0, 1);
-            var f = c.GetProperty("files")[int.Parse(file[1..])];
-            return Rec(f[0].GetString()!.Trim(), f[1].GetInt32(), f[2].GetInt32(), 0xFF);
-        }
-
-        public void Join(EclCharacter ch)
-        {
-            PodJoin.Join(party, ch, globals, _ => L("recalc"));
-            L("icon", 1);
-        }
-
-        public void TooManyRangers() => L("say", "rangers");
-        public void Free(EclCharacter ch) => L("freemem", NameOf(ch));
-        public void FreeList() => L("free");
-
-        // Drop
         public bool HasCurrent => party.Current is not null;
         public byte InPlay => (byte)(c.TryGetProperty("inplay", out var v) ? v.GetInt32() : 1);
 
@@ -163,28 +161,28 @@ public class PodAddTests
                 party.CurrentIndex = cur.GetInt32();
             var globals = new byte[0x400];
             globals[0x1F] = (byte)c.GetProperty("size").GetInt32();
-            byte ae83 = (byte)c.GetProperty("ae83").GetInt32();
             var log = new List<string>();
-            var calls = new Calls(c, log, party, globals);
-            var display = new List<string>();
-            if (c.GetProperty("routine").GetString() == "tpov_0075:34c0")
-                PodAdd.Run(calls, party, globals, ref ae83);
-            else
-                PodDrop.Run(calls);
             var want = o.GetProperty("log").EnumerateArray().Select(Row).ToList();
+            if (c.GetProperty("routine").GetString() == "tpov_0075:34c0")
+            {
+                Add(c, log, party, globals);
+                want.RemoveAll(l => !(l.StartsWith("load,") || l.StartsWith("say,") || l == "recalc"));
+            }
+            else
+                PodDrop.Run(new Calls(c, log, party, globals));
             var wantParty = o.GetProperty("party").EnumerateArray().Select(x => x.GetString()).ToList();
             string? wantCur = o.GetProperty("current").ValueKind == JsonValueKind.Null ? null : o.GetProperty("current").GetString();
             // Add leaves the joined member current (the join's DS:9CEE); a refused pick leaves it as it was.
             string? gotCur = party.Current is null ? null : NameOf(party.Current);
             var gotParty = party.Members.Select(NameOf).ToList();
             bool ok = want.SequenceEqual(log) && wantParty.SequenceEqual(gotParty) && wantCur == gotCur
-                && o.GetProperty("size").GetInt32() == globals[0x1F] && o.GetProperty("ae83").GetInt32() == ae83;
+                && o.GetProperty("size").GetInt32() == globals[0x1F];
             if (!ok)
             {
                 bad++;
                 first ??= $"case {n}: want [{string.Join("; ", want)}] party {string.Join(",", wantParty)} cur {wantCur} " +
-                          $"size {o.GetProperty("size")} ae83 {o.GetProperty("ae83")} got [{string.Join("; ", log)}] " +
-                          $"party {string.Join(",", gotParty)} cur {gotCur} size {globals[0x1F]} ae83 {ae83}";
+                          $"size {o.GetProperty("size")} got [{string.Join("; ", log)}] " +
+                          $"party {string.Join(",", gotParty)} cur {gotCur} size {globals[0x1F]}";
             }
         }
         Assert.True(n >= 600, $"{n} cases");

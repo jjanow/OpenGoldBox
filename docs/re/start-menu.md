@@ -448,7 +448,8 @@ random walks through the menus with Keep, Exit, Escape and No; `IconEditorProgra
 
 ## 4. Add, Remove, Drop, View
 
-- **Add (0x1C9EC)**: the roster list (LoadCharlist 0x1DFF6, party members' names marked with the mark string), words
+- **Add (0x1C9EC)** (the program; the Client's Add is the shell's since s204, `ShellAdd`, with the character manager as a
+  second source, and a refused character keeps its line in the roster list): the roster list (LoadCharlist 0x1DFF6, party members' names marked with the mark string), words
   key `PartyMsg.AddExit`, prompt `PartyMsg.AddPrompt`. The page (P + D): the inside of the frame cleared, the list
   routine's window (1, 2)–(38, 22) (21 rows, paged by Next / Prev after the words "Add Exit", no Exit flag; the Amiga
   "Add" with the flag: "Add Next Exit"), position word 0 once (0x1CA19) and then kept; DOSBox-X with 30 names: ROSTER01–21,

@@ -93,16 +93,16 @@ public class PodStartFlowTests
             var player = new FlowPlayer();
             var g = NewGame(player);
             var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
-            // title Play (0); the hall's Add (listed 1 of Create/Add/Load/Exit); source Pools (0); pick 0; Exit (row 1);
+            // title Play (0); the hall's Add (listed 1 of Create/Add/Load/Exit); source Pools (0); row 0, Add (0); row 0, Exit (1);
             // the hall's Begin (listed 7 of Create/Add/Remove/Modify/View/Delete/Save/Begin/Exit); the tour: No (1)
-            Answer(player, 0, 1, 0, 0, 1, 7, 1);
+            Answer(player, 0, 1, 0, 0, 0, 0, 1, 7, 1);
             flow.Enter();
             Assert.Equal("vace intro", player.Log[0]);
             Assert.Contains("intro", player.Log);
             Assert.Contains("menu Play/Demo", player.Log); // the prompt DS:27B5 on its line
             Assert.Contains("menu Play/Demo", player.Log);
             Assert.Contains("menu CREATE CHARACTER/ADD CHARACTER/LOAD SAVED GAME/EXIT", player.Log); // the shell's hall (merge step 11)
-            Assert.Contains("menu Pools/Secret/Exit", player.Log); // DS:2E1B
+            Assert.Contains("menu POOLS OF DARKNESS/SECRET OF THE SILVER BLADES/EXIT", player.Log); // DS:2E1B
             Assert.Single(g.Memory.Party!.Members);
             Assert.Equal(1, g.Memory.PodGlobals[PodJoin.PartySizeGlobal]);
             Assert.Equal(16, g.Vm.CurrentScript); // a new game's entry script
@@ -113,6 +113,26 @@ public class PodStartFlowTests
         {
             Directory.Delete(roster, true);
         }
+    }
+
+    /// <summary>Add > Manager (s204): a Silver Blades character of the character manager joins through PoD's import.</summary>
+    [PodFact]
+    public void Add_from_the_manager_joins_a_converted_character()
+    {
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        var who = new byte[0x1B7];
+        who[0] = 4;
+        "ANNA"u8.CopyTo(who.AsSpan(1));
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-none"), null))
+        {
+            Manager = names => names.Contains("ANNA") ? [] : [new PodAddCharacter("ANNA", "from Secret", 0, who, [], [])],
+        };
+        Answer(player, 2, 0, 0, 0, 1); // Manager; row 0, Add; row 0, Exit
+        new PodStartMenuHost(g, files, null).Run(PodMenuEntry.Add);
+        Assert.Contains("menu POOLS OF DARKNESS/SECRET OF THE SILVER BLADES/CHARACTER MANAGER/EXIT", player.Log);
+        Assert.Equal("ANNA", Assert.Single(g.Memory.Party!.Members).Name);
+        Assert.Equal(0x1FE, g.Memory.Party.Members[0].Record.Length);
     }
 
     [PodFact]

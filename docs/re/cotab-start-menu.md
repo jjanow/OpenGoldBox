@@ -440,7 +440,8 @@ Engine:
 **Roster erase** `tpov_00a1:0c90(record)`: `<save path><cleaned name>` + `.GUY`, `.SWG`, `.FX`, each erased (the program
 tests nothing first; a missing file is no error). Callers: the loader, the save writer, Drop.
 
-**Add** `tpov_00a7:3648`:
+**Add** `tpov_00a7:3648` (the program; since s204 the question and the list are the shell's, `ShellAdd`: Pool also lists the
+Client's own PoR roster and saves, and the character manager is a fourth source):
 1. The window cleared.
 2. The source menu: `PartyMsg.AddFrom` and the words `PartyMsg.AddSources`. C → DS:759E = 0 (Curse files), P → 1
    (Pool of Radiance), H → 2 (Hillsfar); E or Escape leaves.

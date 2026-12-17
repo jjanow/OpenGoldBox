@@ -413,7 +413,7 @@ Library segments (status L, not listed one by one):
 | START 0x2233 | row-24 message | W | pres | Pm Ex Ecl Cb Cp Sh Lv Kd | oracle, C#, spec | HallPicture.HallState, HallScreens.Password, CombatView.KeptList |
 | START 0x228C | combat / status message line | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.Notice, FightSpells.CombatCastStep |
 | START 0x2383 | clear the message window | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.Attach, CombatChooser.PrintCreatureMessage, CombatChooser.ClearMessageWindow |
-| START 0x23B6 | character name in its colour (in play, hostile) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | oracle (caller), C#, spec | PorAmigaText, CombatChooser.NameColour, CharacterView.LetGoOnPage |
+| START 0x23B6 | character name in its colour (in play, hostile) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | oracle (caller), C#, spec | CombatChooser.NameColour, CharacterView.LetGoOnPage |
 | START 0x2432 | draw an icon at a cell (picture, slot, mirror) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | FlightAnimation, FlightAnimation.SpellBlock, FlightAnimation.AimCursor |
 | START 0x257E | hit / effect icon flash with delays | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatChooser.ShowHit, FightSpells.CastNow, FightSpells.HoldPerson |
 | START 0x25C9 | moving icon (flight path) | W | pres | Pm Ex Ecl Cb Cp Sh Kd | oracle (caller), C#, spec | CombatView.Flying, CombatChooser.FlightPathMax, CombatChooser.Flight |
@@ -446,7 +446,7 @@ Library segments (status L, not listed one by one):
 |---|---|---|---|---|---|---|
 | START 0x3F10 | window frame draw | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle, C#, spec | OutsideEffectMessages.Message, TradeContext.FrameTextBox, CampContext.CotabCast |
 | START 0x4047 | window inside blank | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv End Kd | oracle, C#, spec | PartyMenuFlow.Add, CharacterView.ProgramItems, CharacterView.DropOnPage |
-| START 0x41F8 | window (frame and cleared inside) | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle, C#, spec | PorAmigaFrame, KeyRequest.WindowLine, ListRequest.SpellPageLayout |
+| START 0x41F8 | window (frame and cleared inside) | W | pres | Su Pm Ex Ecl Cb Cp Sh Lv End Kd | oracle, C#, spec | KeyRequest.WindowLine, ListRequest.SpellPageLayout |
 | START 0x4277 | empty routine (unit init or empty handler) | W | pres | Su | — | — |
 
 #### Segment 042B: start-up configuration (1 routines: W 1 (1 by execution))
@@ -494,14 +494,14 @@ Library segments (status L, not listed one by one):
 | START 0x76B6 | string draw (column, row, colour) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Tl Lv Sv End Kd | oracle, C#, spec | CombatChooser.BattleBegins, SpellPageLayout.WholeTitle, TradeContext.ShowPageBare |
 | START 0x7737 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | TextWindow.Typed, TextWindow.OriginalWordEndHang, TextWindow.PrintDos |
 | START 0x77A4 | text window helper (typing state) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | TextWindow.PrintDos |
-| START 0x77F8 | text window (typing, paging) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | Calls.KeyPagePen, Calls.ItemBoxPen, CotabProgram.PagePrompt, TextWindow.PrintDos (s48: the 255-character hang fixed, the original behind TextWindow.OriginalWordEndHang) |
+| START 0x77F8 | text window (typing, paging) | W | pres | Pm Ex Ecl Enc Cb Cp Sh Kd | oracle, C#, spec | CotabProgram.PagePrompt, TextWindow.PrintDos (s48: the 255-character hang fixed, the original behind TextWindow.OriginalWordEndHang) |
 | START 0x7A73 | line input (INPUTSTR, names) | W | pres | Su Pm Ecl | oracle, C#, spec | TextRequest.Refused, InputNumber, Answer |
 | START 0x7BF6 | number input (INPUTNUM) | W | pres | Ecl | oracle, C#, spec | AmigaView.Number, InputNumber, DosLineInput |
-| START 0x7C85 | row-24 key prompt | W | pres | Pm Ex Ecl Enc Cb Cp Sh Tl Sv Kd | oracle, C#, spec | PorAmigaText, Setup.PenSites, Calls.KeyPagePen |
+| START 0x7C85 | row-24 key prompt | W | pres | Pm Ex Ecl Enc Cb Cp Sh Tl Sv Kd | oracle, C#, spec | KeyRequest |
 | START 0x7CCF | GetTime (hundredths) | W | pres | Su Pm Ex Ecl Enc Cb Cp Sh Lv Sv End | oracle, C#, spec | PictureAnimation, EndGamePicture.EndGameAnimation, DosClock |
 | START 0x7D3B | whole-screen clear (view3d.md "Text helpers") | N | pres | Pm Ex Cb Cp Sh | spec | — |
-| START 0x7DF8 | bottom-line message for game speed × 225 ms | W | pres | Pm Ex Lv | oracle, C#, spec | Calls.TimedWarnPen, HallPicture.HallState, HallScreens.Message |
-| START 0x7E4E | game-speed delay | W | pres | Pm Ex Ecl Cb Cp Sh Lv Sv End Kd | oracle, C#, spec | CombatChooser.AmigaPauseTicks, CombatChooser.Notice, AmigaView.MessagePause |
+| START 0x7DF8 | bottom-line message for game speed × 225 ms | W | pres | Pm Ex Lv | oracle, C#, spec | HallPicture.HallState, HallScreens.Message |
+| START 0x7E4E | game-speed delay | W | pres | Pm Ex Ecl Cb Cp Sh Lv Sv End Kd | oracle, C#, spec | CombatChooser.Notice |
 | START 0x7E63 | box blank after a pick | W | pres | Pm Ex Ecl Enc Cb Cp Sh End Kd | oracle, C#, spec | TextWindow.RowClears, TextWindow.ClearRect, TextWindow.PrintDos |
 | START 0x8012 | empty routine (unit init or empty handler) | W | pres | Su | — | — |
 
@@ -627,7 +627,7 @@ Library segments (status L, not listed one by one):
 | 0x3311 | ECL PARLEY handler | W | play | Enc | golden, spec | — |
 | 0x33B0 | ECL FINDITEM handler | W | play | Ecl | golden, C#, spec | EclVm.Execute |
 | 0x3465 | ECL DELAY handler | W | play | Ecl | golden | — |
-| 0x34BB | ECL DAMAGE handler | W | play | Kd | golden, C#, spec | Calls.KeyDamagePen, CotabAmigaCommand, EclVm |
+| 0x34BB | ECL DAMAGE handler | W | play | Kd | golden, C#, spec | CotabAmigaCommand, EclVm |
 | 0x37E8 | ECL SPRITEOFF handler | W | play | Ecl | golden, C#, spec | PorTextCatalog.Image, MemberPick, RestUi.PickTarget |
 | 0x3807 | ECL CLOCK handler | W | play | Ecl | golden, C#, spec | EclVm |
 | 0x3831 | ECL PRINTRET handler | W | play | Ecl | golden, C#, spec | TextWindow.NewLine, IEclHost |
@@ -724,7 +724,7 @@ Library segments (status L, not listed one by one):
 | 0x92C3 | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | W | play | Ecl | golden, C#, spec | EclPartyRules.Rob |
 | 0x9379 | see `ecl-format.md` Instructions and control flow | W | play | Ecl | golden, C#, spec | EclVm.SkipNextInstruction, EclOpcodes.Por13, EclOpcodes.SkipCount |
 | 0x9484 | see `ecl-format.md` Encounters (program read 2026-11-17) | W | play | Enc | golden, C#, spec | EncounterRules.EffectDoubleMove, EncounterRules.PartySpeed, EclCharacter.Effects |
-| 0x959F | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | W | play | Kd | golden, C#, spec | Calls.KeyDamagePen, Calls.DamageLinePen, PorTextCatalog.Overlay |
+| 0x959F | see `ecl-format.md` Party, damage and text-box opcodes (program read s11, 2026-11-17) | W | play | Kd | golden, C#, spec | PorTextCatalog.Overlay |
 | 0x96E8 | empty routine (unit init or empty handler) | W | play | Su | golden | — |
 
 #### Unit 0x9807–0xAA85 (stub 35): the fight (top level, clean-up, round loop) (14 routines: W 13 (13 by execution), N 1)
@@ -1037,7 +1037,7 @@ Library segments (status L, not listed one by one):
 | 0x1C32D | Train Character (level up) | W | play | Lv | oracle, C#, spec | PorTextCatalog, HallText.HallScreens, HallScreens.Train |
 | 0x1C9EC | see `start-menu.md` 2. The party menu | W | play | Pm | oracle, C#, spec | HallTrainer.HallHooks, PartyMenuFlow.Add, PartyMenuItem.PartyMenu |
 | 0x1CC10 | see `start-menu.md` Remove | W | play | Pm Ecl Cb Cp Kd | oracle (caller), C#, spec | HallScreens.Run, HallTrainer.HallHooks, PartyMenuFlow.Remove |
-| 0x1CD66 | see `start-menu.md` 2. The party menu | W | play | Pm | oracle, C#, spec | SheetRequest.IsPortraitMenu, PartyMenuFlow.Portrait, Draw |
+| 0x1CD66 | see `start-menu.md` 2. The party menu | W | play | Pm | oracle, C#, spec | PartyMenuFlow.Portrait, Draw |
 | 0x1CE5E | icon editor: preview draw (recoloured icon) | W | pres | Pm | oracle, C#, spec | DrawIconPair |
 | 0x1CF3D | icon recolour into slot 12 from the record | W | pres | Pm | oracle, C# (inside), spec | CombatArt |
 | 0x1D1AC | icon editor | W | pres | Pm | oracle, C#, spec | Program, CharacterPageRequest.IconRequest, PartyMenuFlow.EditIcon |
@@ -1287,7 +1287,7 @@ Library segments (status L, not listed one by one):
 | 0x2D502 | see `combat-menu.md` The combat screen (Client) | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | MenuHighlight.ListEntered, MenuHighlight.ListPaged, ListWindowRoutine |
 | 0x2D594 | see `combat-menu.md` The combat screen (Client) | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | SpellPageLayout.ListPaging, ListWindowRoutine, ExploreScreen.ListAnswer |
 | 0x2D669 | vertical list / item list window | W | pres | Pm Ex Ecl Cb Cp Sh Lv | oracle, C#, spec | PartyMenuFlow, ScriptRunner |
-| 0x2D9A0 | yes / no question | W | pres | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | Calls.YesNoWarnPen, HallTrainer.YesNo, CombatChooser.YesNo |
+| 0x2D9A0 | yes / no question | W | pres | Pm Ex Cb Cp Sh Lv | oracle (caller), C#, spec | HallTrainer.YesNo, CombatChooser.YesNo |
 | 0x2DA0F | see `open-questions.md` 1. Pool of Radiance, DOS v1.3 | W | play | Pm Ecl Sh | oracle (caller), spec | — |
 | 0x2DAC2 | see `camp.md` Magic menu | W | play | Pm Ex Ecl Cb Cp Sh Lv | oracle (caller), C#, spec | RestUi.sp |
 | 0x2DB14 | empty routine (unit init or empty handler) | W | play | Su | — | — |
@@ -1300,7 +1300,7 @@ Library segments (status L, not listed one by one):
 | 0x2DC4E | see `view3d.md` Backdrop | W | play | Ex | oracle (caller), C#, spec | BackdropRule.Horizon1 |
 | 0x2DC82 | see `view3d.md` Backdrop | W | play | Ex | oracle (caller), C#, spec | BackdropRule.Horizon2 |
 | 0x2DCB6 | see `view3d.md` Backdrop | W | play | Ex | oracle (caller), C#, spec | BackdropRule.Ground |
-| 0x2DCF4 | 3D view / overland redraw (window, backdrop, marker) | W | pres | Ex | oracle (caller), C#, spec | ClientPlayer.ViewBoxBlank, DrawInterface, SwitchRedrawn |
+| 0x2DCF4 | 3D view / overland redraw (window, backdrop, marker) | W | pres | Ex | oracle (caller), C#, spec | DrawInterface, SwitchRedrawn |
 | 0x2DE27 | empty routine (unit init or empty handler) | W | play | Su | — | — |
 
 #### Unit 0x2DE38–0x2E0BF (stub 3CD): overland view (3 routines: W 3 (3 by execution))
@@ -1339,7 +1339,7 @@ Library segments (status L, not listed one by one):
 | 0x2ED72 | see `combat-format.md` CALL ids (handler | W | play | Ex Enc Cb Sh | oracle (caller), C#, spec | AreaLoop.ViewDrawn, AreaMap, EncounterHost.Call |
 | 0x2EE71 | see `combat-format.md` CALL ids (handler | W | play | Ex Sh | oracle (caller), C#, spec | AreaLoop.EventHere, AreaMap, EncounterHost.Call |
 | 0x2EEEA | 3D view: flush the screen buffer | W | pres | Ex | oracle (caller), spec | — |
-| 0x2EEF4 | 3D view draw (Draw3DView) | W | pres | Ex | oracle (caller), C#, spec | ExploreScreen, AmigaMenuPens.DrawRoster, AreaLoop.ViewDrawn |
+| 0x2EEF4 | 3D view draw (Draw3DView) | W | pres | Ex | oracle (caller), C#, spec | ExploreScreen, AreaLoop.ViewDrawn |
 | 0x2F6FF | wall-set loader (WALLDEF<d>) | W | pres | Ecl Enc Sv | oracle, C#, spec | WallSetCache, WallSetCache.StoresTenAsZero, WallSetCache.Loaded |
 | 0x2F9BE | see `ecl-format.md` Where the scripts live | W | play | Ecl Sv | oracle, C#, spec | Attempt.PorEncounterData, AreaLoop.LoadMap |
 | 0x2FAFD | empty routine (unit init or empty handler) | W | play | Su | — | — |

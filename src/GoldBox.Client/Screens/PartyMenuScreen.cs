@@ -785,8 +785,6 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         }
         f.Clear(0);
         var back = pending is ChoiceRequest or TextRequest or KeyRequest or DelayRequest ? _background : pending;
-        if (pending is ChoiceRequest { EmptyFrame: true })
-            back = null; // the frame alone (the switch's default)
         if (flow.Hall.Page is { } page)
         {
             // Train's page (0x1C32D) over the menu window: "NAME will become:" and the levels.

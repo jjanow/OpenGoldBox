@@ -5,7 +5,7 @@ using GoldBox.Data.Module.Cotab;
 namespace GoldBox.Characters;
 
 /// <summary>
-/// The three sources of Curse's Add (<c>tpov_00a7:3648</c>, the mode byte DS:759E; docs/re/cotab-start-menu.md §4
+/// The three sources of Curse's Add (<c>tpov_00a7:3648</c>, the mode byte DS:759E; docs/re/cotab-start-menu.md section 4
 /// "Add"): the list <c>tpov_00a1:0465</c> → <c>:008b</c> builds for each and LoadChar <c>tpov_00a1:22a0</c> in that
 /// mode. The conversions are the character manager's (<see cref="CotabPorImport"/>, <see cref="CotabHillsfarImport"/>)
 /// with the original bugs fixed as everywhere in the game (docs/re/original-bugs.md).
@@ -80,13 +80,18 @@ public static class CotabAddSources
     /// </summary>
     public static EclCharacter LoadPool(string file, CotabProgram prog, EclVm vm, ref bool recalcMissing)
     {
-        var por = PorCharacterFiles.Read(file);
+        return LoadPool(PorCharacterFiles.Read(file), prog, vm, ref recalcMissing, Path.GetDirectoryName(Path.GetFullPath(file))!);
+    }
+
+    /// <summary>The same for a PoR character held elsewhere (the Client's PoR roster and saves, the character manager):
+    /// <paramref name="dir"/> is the folder of the side files <c>NAME.swg</c> / <c>NAME.fx</c>, null for none.</summary>
+    public static EclCharacter LoadPool(NativeCharacter por, CotabProgram prog, EclVm vm, ref bool recalcMissing, string? dir = null)
+    {
         var record = CotabPorImport.ConvertRecord(por.Record, prog, fixStrength: true);
-        string dir = Path.GetDirectoryName(Path.GetFullPath(file))!;
         string clean = CotabCharacterFiles.Stem(Encoding.Latin1.GetString(record, 1, Math.Min((int)record[0], 15)));
-        byte[]? items = PorCharacterFiles.Find(dir, clean + ".swg") is { } swg ? File.ReadAllBytes(swg) : null;
+        byte[]? items = dir is not null && PorCharacterFiles.Find(dir, clean + ".swg") is { } swg ? File.ReadAllBytes(swg) : null;
         var effects = new List<byte>();
-        if (PorCharacterFiles.Find(dir, clean + ".fx") is { } fx)
+        if (dir is not null && PorCharacterFiles.Find(dir, clean + ".fx") is { } fx)
             effects.AddRange(File.ReadAllBytes(fx));
         foreach (var e in por.Effects.Where(e => CotabPorImport.KeptEffects.Contains(e[0])))
             effects.AddRange(e);

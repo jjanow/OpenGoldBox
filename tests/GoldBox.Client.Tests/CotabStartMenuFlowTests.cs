@@ -65,10 +65,13 @@ public class CotabStartMenuFlowTests
         }
     }
 
+    /// <summary>The lists asked, without ADD FROM WHERE.</summary>
+    private static IEnumerable<PickRequest> Picks(Rig r) => r.Asked.OfType<PickRequest>().Where(p => p.Title != ShellAdd.Question);
+
     /// <summary>The menu's entries as shown on the last menu request.</summary>
     private static List<string> Shown(Rig r) => [.. r.Asked.OfType<PartyMenuRequest>().Last().Items.Select(i => i.Name)];
 
-    private static Rig Start(bool screens = false)
+    private static Rig Start(bool screens = false, Func<string, AddRosters>? addFrom = null)
     {
         var content = new CotabGameDirectory(Dir()!);
         var art = PorViewArt.Load(content);
@@ -94,6 +97,7 @@ public class CotabStartMenuFlowTests
         var texts = new PartyMenuTexts(null, player.Resources);
         var flow = new PartyMenuFlow(Ask, texts, null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
         {
+            AddFrom = addFrom?.Invoke(temp.FullName),
             Cotab = new CotabMenuHooks
             {
                 NewGame = (party, st) => game = PorGame.CotabNewGame(content, art, party, who, 1, st),
@@ -158,7 +162,7 @@ public class CotabStartMenuFlowTests
         Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
         Assert.True(File.Exists(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('C'))));
         // Exit asked once: Save's slot menu and Exit's question are the only choices.
-        Assert.Equal(3, r.Asked.OfType<ChoiceRequest>().Count()); // Add's source, the save slot, Exit
+        Assert.Equal(2, r.Asked.OfType<ChoiceRequest>().Count()); // the save slot, Exit
     }
 
     /// <summary>tests/fixtures-private/&lt;name&gt;, or null.</summary>
@@ -197,10 +201,11 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(0); // yes
         r.Answers.Enqueue(0); // unsaved: yes again
         r.Flow.Run();
-        var first = r.Asked.OfType<PickRequest>().First();
+        var first = Picks(r).First();
         Assert.Equal(6, first.Rows.Count);
-        Assert.Equal(["* BAKSHI", "PHINEAS", "RHIANNON", "THRENDER GRONE"], first.Rows.Take(4).Select(x => x.TrimEnd()));
-        Assert.EndsWith("from saved game B", first.Rows[4]);
+        Assert.Equal("* BAKSHI", Picks(r).Last().Rows[0].TrimEnd()); // joined: marked
+        Assert.Equal(["BAKSHI", "PHINEAS", "RHIANNON", "THRENDER GRONE"], first.Rows.Take(4).Select(x => x.TrimEnd()));
+        Assert.EndsWith("FROM SAVED GAME B", first.Rows[4]);
         Assert.Equal(15 + "from saved game B".Length, first.Rows[4].Length);
         Assert.Equal(2, r.Flow.Party.Members.Count);
         var bakshi = r.Flow.Party.Members[0];
@@ -209,6 +214,54 @@ public class CotabStartMenuFlowTests
         Assert.Equal(0, bakshi.Record[0x143]); // the join's icon slots
         Assert.Equal(1, r.Flow.Party.Members[1].Record[0x143]);
         Assert.Empty(bakshi.Items); // PoR's items are not imported
+    }
+
+    /// <summary>ADD FROM WHERE with the other rosters (s204): POOL lists the Client's own PoR roster too, MANAGER the
+    /// library's Curse and PoR characters; PoR's go through Curse's import, and all stay where they were.</summary>
+    [CotabFixtureFact("cotab", "por-import", "por")]
+    public void Add_takes_the_clients_por_roster_and_the_managers_characters()
+    {
+        var por = Fixtures("cotab", "por-import", "por")!;
+        GoldBox.Characters.NativeCharacter Pool(string stem) => GoldBox.Characters.PorCharacterFiles.Read(Path.Combine(por, stem + ".CHA"));
+        string porSaves = "", library = "";
+        using var r = Start(addFrom: temp =>
+        {
+            porSaves = Path.Combine(temp, "por-saves");
+            library = Path.Combine(temp, "library");
+            GoldBox.Characters.PorCharacterFiles.WriteEngineRoster(Path.Combine(porSaves, "characters"), Pool("BAKSHI"));
+            var lib = new GoldBox.Characters.CharacterLibrary(library);
+            lib.Put(new GoldBox.Characters.PorCharacterCodec().Decode(Pool("PHINEAS")), "import");
+            var sg = new CotabSaveGame(File.ReadAllBytes(Path.Combine(Dir()!, "SAVGAMA.DAT")));
+            lib.Put(new GoldBox.Characters.CotabCharacterCodec().Decode(
+                GoldBox.Characters.CotabCharacterFiles.Read(Path.Combine(Dir()!, sg.PartyFileStems[0] + ".SAV"))), "import");
+            return new AddRosters { PorSaves = porSaves, Library = lib };
+        });
+        r.Answers.Enqueue(HallEntry.Add);
+        r.Answers.Enqueue(1); // Pool
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(1, 0));
+        r.Answers.Enqueue(HallEntry.Add);
+        r.Answers.Enqueue(3); // Manager
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(0, 1));
+        r.Answers.Enqueue(new ListAnswer(1, 0));
+        r.Answers.Enqueue(HallEntry.Exit);
+        r.Answers.Enqueue(0);
+        r.Answers.Enqueue(0);
+        r.Flow.Run();
+        var from = r.Asked.OfType<PickRequest>().First();
+        Assert.Equal("ADD FROM WHERE?", from.Title);
+        Assert.Equal(["CURSE OF THE AZURE BONDS", "POOL OF RADIANCE", "HILLSFAR", "CHARACTER MANAGER"], from.Rows);
+        var lists = Picks(r).ToList();
+        Assert.Equal(["BAKSHI"], lists[0].Rows);
+        Assert.Equal(2, lists[2].Rows.Count);
+        Assert.Single(lists[2].Rows, x => x.StartsWith("PHINEAS", StringComparison.Ordinal) && x.EndsWith("FROM POOL", StringComparison.Ordinal));
+        Assert.Equal(3, r.Flow.Party.Members.Count);
+        Assert.All(r.Flow.Party.Members, m => Assert.Equal(CotabSaveGame.RecordFileSize, m.Record.Length));
+        var bakshi = r.Flow.Party.Members[0];
+        Assert.Equal(300, bakshi.Record[0x103] | bakshi.Record[0x104] << 8); // Curse's import's platinum
+        Assert.Equal(2, new GoldBox.Characters.CharacterLibrary(library).List().Count());
+        Assert.Equal(["BAKSHI"], new PorRoster(Path.Combine(porSaves, "characters")).Entries(null));
     }
 
     /// <summary>Add's Hillsfar source: the folder's 188-byte .HIL files by name; a pick is LoadChar's mode 2.</summary>
@@ -233,19 +286,19 @@ public class CotabStartMenuFlowTests
         r.Flow.Run();
         Assert.Equal(9, Shown(r).Count);
         Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
-        var first = r.Asked.OfType<PickRequest>().First();
+        var first = Picks(r).First();
         Assert.Equal(files, first.Rows.Count);
         Assert.Single(r.Flow.Party.Members);
-        Assert.Equal(first.Rows[0][2..].TrimEnd(), r.Flow.Party.Members[0].Name); // the rows are the flow's own list: marked by now
+        Assert.Equal(first.Rows[0].TrimEnd(), r.Flow.Party.Members[0].Name);
         // the second list shows the pick marked
-        Assert.StartsWith("* ", r.Asked.OfType<PickRequest>().Last().Rows[0]);
+        Assert.StartsWith("* ", Picks(r).Last().Rows[0]);
     }
 
     /// <summary>
     /// Add from Hillsfar when a <c>.CHA</c> holds the Hillsfar character's stored name but the file named like the
     /// <c>.HIL</c> is not there: the open root:5eb7 names the file it wants, the <c>.HIL</c>'s stem with <c>.cha</c>
     /// (DOSBox-X s125, BAKSHI.HIL with the record under OTHER.CHA: "Couldn't find BAKSHI.cha. Check install." for
-    /// ever). The Client says it once on the menu and adds nobody (original-bugs.md).
+    /// ever). The Client says it once over the list and adds nobody (original-bugs.md).
     /// </summary>
     [CotabFixtureFact("hillsfar", "run1", "in")]
     public void Add_from_hillsfar_names_the_missing_merge_file_once_and_adds_nobody()
@@ -258,17 +311,17 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(HallEntry.Add); // Add
         r.Answers.Enqueue(2); // Hillsfar
         r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(null); // the message's time
+        r.Answers.Enqueue(new ListAnswer(1, 0)); // the list again: its Exit
         r.Answers.Enqueue(HallEntry.Exit); // Exit (the empty menu's fourth entry)
         r.Answers.Enqueue(0);
         r.Flow.Run();
         Assert.Empty(r.Flow.Party.Members);
-        Assert.Single(r.Asked.OfType<PickRequest>());
-        var menus = r.Asked.OfType<PartyMenuRequest>().ToList();
-        Assert.Equal(2, menus.Count);
-        Assert.Null(menus[0].Notice);
-        Assert.Contains("BAKSHI.CHA", menus[1].Notice, StringComparison.Ordinal);
-        Assert.DoesNotContain(".HIL", menus[1].Notice, StringComparison.OrdinalIgnoreCase);
-        Assert.True(menus[1].Notice!.Length <= 40);
+        Assert.Equal(2, Picks(r).Count());
+        string told = Assert.Single(r.Asked.OfType<DelayRequest>()).BottomLine!.Value.Text;
+        Assert.Contains("BAKSHI.CHA", told, StringComparison.Ordinal);
+        Assert.DoesNotContain(".HIL", told, StringComparison.OrdinalIgnoreCase);
+        Assert.True(told.Length <= 40);
     }
 
     [CotabDataFact]
@@ -407,10 +460,10 @@ public class CotabStartMenuFlowTests
     /// <summary>
     /// DOSBox-X s122 (Create twice, then Add): the list menu <c>tpov_0104:0e9f</c> shows each list's label every time (a
     /// list that fits takes the shared top to 0), with the words Select and Exit, and Select takes the lit row; the
-    /// save question is in colour 13; Add's source question stands in the empty frame, and its list is the paged page.
+    /// save question is in colour 13; Add's source question is a page of its own, and its list is the paged page.
     /// </summary>
     [CotabDataFact]
-    public void Creates_lists_keep_their_label_and_select_word_and_add_asks_in_the_empty_frame()
+    public void Creates_lists_keep_their_label_and_select_word_and_add_asks_on_a_page()
     {
         using var r = Start();
         Roster(r, 0);
@@ -427,7 +480,7 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
-        var picks = r.Asked.OfType<PickRequest>().ToList();
+        var picks = Picks(r).ToList();
         Assert.Equal(5, picks.Count);
         foreach (var p in picks.Take(4))
         {
@@ -436,12 +489,11 @@ public class CotabStartMenuFlowTests
             Assert.StartsWith("S", p.Actions[0], StringComparison.OrdinalIgnoreCase);
         }
         Assert.Equal(0, r.Flow.Highlight.ListTop);
-        var from = r.Asked.OfType<ChoiceRequest>().First(c => c.EmptyFrame);
-        Assert.Equal(4, from.Items.Count);
+        Assert.Equal(3, r.Asked.OfType<PickRequest>().Single(p => p.Title == ShellAdd.Question).Rows.Count);
         var add = picks[4];
         Assert.NotNull(add.List?.Paging);
-        Assert.Equal(PartyMenuFlow.AddRows, add.List!.Paging!.Rows);
-        Assert.EndsWith(" ", add.Actions[0]); // the lit word keeps its space: four cells
+        Assert.Equal(CharacterPages.RosterRows, add.List!.Paging!.Rows);
+        Assert.Equal(["ADD", "EXIT"], add.Actions);
     }
 
     /// <summary>
@@ -581,7 +633,7 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(null); // the message's pause
         // the answers run out at the menu after the change
         Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
-        Assert.Equal(choices.Count, r.Asked.OfType<PickRequest>().Single().Rows.Count);
+        Assert.Equal(choices.Count, Picks(r).Single().Rows.Count);
         Assert.Equal(choices[0], c.Record[0x75]);
         Assert.Equal(0, c.Record[0x10B]);
         Assert.Equal(level, c.Record[0x113]);

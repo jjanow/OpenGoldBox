@@ -1,47 +1,7 @@
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Shell;
 
 namespace GoldBox.Core.Game;
-
-/// <summary>What PoD's Add <c>tpov_0075:34c0</c> calls (the host draws and asks; the record loads go through
-/// <see cref="Load"/>: the SotSB import <see cref="PodSotsbImport"/> for DS:AE83 = 0, PoD's own <c>.pc</c> for 1).</summary>
-public interface IPodAddCalls
-{
-    /// <summary>root:1637(0x16, 0x26, 1, 1): the window cleared.</summary>
-    void ClearWindow();
-
-    /// <summary>PoD <c>tpov_0108 @00cb</c>(<paramref name="kind"/>).</summary>
-    void Window(int kind);
-
-    /// <summary>PoD <c>tpov_0108 @1009</c> with the prompt DS:1C58 and the words DS:2E1B (Pools, Secret, Exit):
-    /// the answer and DS:AAE6 (an extended key).</summary>
-    (int Answer, bool Extended) Source();
-
-    /// <summary>PoD <c>tpov_006e @033c</c>: the two lists of <see cref="PodAdd.Scan"/> for DS:AE83 = <paramref name="mode"/>
-    /// (empty when the drive check <c>tpov_006e @0450</c> fails or nothing is found).</summary>
-    IReadOnlyList<PodAdd.Entry> List(byte mode);
-
-    /// <summary>PoD <c>tpov_0108 @1d45</c> with the prompt DS:1C81 and the word DS:2E44 ("Add"), rows 2..0x16, right 0x26,
-    /// on the display names: the answer (0 pick, 1 exit), DS:AAE6, and the picked position (kept between calls).</summary>
-    (int Answer, bool Extended, int Index) Pick(IReadOnlyList<string> names, int index);
-
-    /// <summary>PoD <c>tpov_0108 @167d</c>.</summary>
-    void Picked();
-
-    /// <summary>PoD <c>tpov_006e @10ba</c>(file, record, 0, 1): the character read from <paramref name="file"/>.</summary>
-    EclCharacter Load(string file, byte mode);
-
-    /// <summary>PoD <c>tpov_006e @1ea6</c> (<see cref="PodJoin.Join"/>) and <c>tpov_006e @07ff</c>(1), the icon.</summary>
-    void Join(EclCharacter c);
-
-    /// <summary>PoD <c>tpov_00ec @1aac</c>: the bottom-line message CS:34A6 (too many rangers).</summary>
-    void TooManyRangers();
-
-    /// <summary>The refused record freed (root:84a4).</summary>
-    void Free(EclCharacter c);
-
-    /// <summary>PoD <c>tpov_0108 @2363</c>: the lists freed.</summary>
-    void FreeList();
-}
 
 /// <summary>
 /// Pools of Darkness's Add, PoD <c>tpov_0075:34c0</c> (docs/re/pod-start-menu.md section 1.3), with its file scan
@@ -134,70 +94,24 @@ public static class PodAdd
         return a.Record.AsSpan(1, n).SequenceEqual(b.Record.AsSpan(1, n));
     }
 
-    /// <summary>The list goes on (PoD <c>tpov_0075:3748</c>–<c>:375f</c>) while the answer is not Exit (1), at most 5
-    /// player characters were counted, and the party size global byte 0x1F is at most 7.</summary>
-    public static bool Continues(int answer, int pcs, byte partySize) => answer != 1 && pcs <= 5 && partySize <= 7;
+    /// <summary>The list goes on (PoD <c>tpov_0075:3748</c>–<c>:375f</c>) while at most 5 player characters were counted
+    /// and the party size global byte 0x1F is at most 7.</summary>
+    public static bool Continues(int pcs, byte partySize) => pcs <= 5 && partySize <= 7;
 
     /// <summary>
-    /// Add (PoD <c>tpov_0075:34c0</c>): the window, the source menu (Pools: DS:AE83 := 1; Secret: 0; Exit or an
-    /// extended Escape: done; any other answer keeps DS:AE83), the list (none: done), then picks until
-    /// <see cref="Continues"/> fails: a pick (answer 0) of a name not marked with '*' loads the file, marks its display
-    /// name "* " + name (40 characters at most), and joins it (<see cref="Test"/>) or frees it. An extended Escape is
-    /// Exit. The player-character count starts unset in the program (a stack local): the engine starts it at 0.
+    /// A loaded pick in Add (PoD <c>tpov_0075:34c0</c>): with no party the party size := 0 and the join; else the join when
+    /// <see cref="Test"/> passes (<see cref="PodJoin.Join"/>, the icon slot with it), or the refusal, with the message
+    /// CS:34A6 (<paramref name="tooManyRangers"/>) for a fourth ranger. The loop round it is the shell's
+    /// (<see cref="ShellAdd"/>).
     /// </summary>
-    public static void Run(IPodAddCalls calls, EclParty party, byte[] globals, ref byte ae83)
+    public static AddOutcome Join(EclParty party, EclCharacter c, Span<byte> globals, Action<EclCharacter>? classRecalc,
+        string tooManyRangers)
     {
-        calls.ClearWindow();
-        calls.Window(2);
-        var (src, ext) = calls.Source();
-        if (ext && src == 0x1B)
-            src = 2;
-        if (src == 0)
-            ae83 = 1;
-        else if (src == 1)
-            ae83 = 0;
-        else if (src == 2)
-            return;
-        var entries = calls.List(ae83);
-        if (entries.Count == 0)
-            return;
-        var names = entries.Select(e => e.Display).ToList();
-        int index = 0, pcs = 0;
-        int answer;
-        do
-        {
-            calls.Window(0);
-            (answer, bool extended, index) = calls.Pick(names, index);
-            if (extended && answer == 0x1B)
-                answer = 1;
-            if (answer == 0 && !(names[index].Length > 0 && names[index][0] == '*'))
-            {
-                calls.Picked();
-                var c = calls.Load(entries[index].File, ae83);
-                var marked = "* " + names[index];
-                names[index] = marked.Length > 40 ? marked[..40] : marked;
-                if (party.Members.Count == 0)
-                {
-                    globals[PodJoin.PartySizeGlobal] = 0;
-                    pcs = 0;
-                    calls.Join(c);
-                }
-                else
-                {
-                    var (joins, rangerMessage, counted) = Test(party.Members, c, globals[PodJoin.PartySizeGlobal]);
-                    pcs = counted;
-                    if (joins)
-                        calls.Join(c);
-                    else
-                    {
-                        if (rangerMessage)
-                            calls.TooManyRangers();
-                        calls.Free(c);
-                    }
-                }
-            }
-        }
-        while (Continues(answer, pcs, globals[PodJoin.PartySizeGlobal]));
-        calls.FreeList();
+        if (party.Members.Count == 0)
+            globals[PodJoin.PartySizeGlobal] = 0;
+        var (joins, rangers, pcs) = Test(party.Members, c, globals[PodJoin.PartySizeGlobal]);
+        if (joins)
+            PodJoin.Join(party, c, globals, classRecalc);
+        return new AddOutcome(joins, rangers ? tooManyRangers : null, !Continues(pcs, globals[PodJoin.PartySizeGlobal]));
     }
 }

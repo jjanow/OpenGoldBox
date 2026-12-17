@@ -7,7 +7,7 @@ namespace GoldBox.Client.Tests;
 /// <summary>
 /// Scripted answers to the shell's training hall list (<see cref="PartyMenuRequest"/>, backlog step 18b merge step 11) by
 /// entry: a <see cref="HallEntry"/> (or a SotSB / Curse start-menu entry) answers its row on the list, and the test fails
-/// when the entry is not offered. A <see cref="ModifyKey"/> answers Modify's page.
+/// when the entry is not offered. A <see cref="ModifyKey"/> answers Modify's page, an index ADD FROM WHERE.
 /// </summary>
 internal static class HallAnswers
 {
@@ -15,6 +15,8 @@ internal static class HallAnswers
     {
         if (q is ModifyRequest && a is ModifyKey key)
             return new ShellModifyAnswer(key);
+        if (q is PickRequest { Title: ShellAdd.Question } && a is int source)
+            return new ListAnswer(PickRequest.RowChosen, source);
         if (q is not PartyMenuRequest m)
             return a;
         HallEntry? e = a switch

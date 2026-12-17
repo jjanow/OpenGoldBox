@@ -402,6 +402,14 @@ else
         // (ROSTER DELETES removed, user s193).
         // Curse's roster: the program's own NAME.GUY / .SWG / .FX files in a folder of their own (beside Curse's saves).
         string cotabRoster = Path.Combine(ownSaves, "characters");
+        // ADD FROM WHERE: the other games' rosters in the Client and the character manager.
+        var addFrom = new AddRosters
+        {
+            PorSaves = ClientSettings.SavesFolder,
+            CotabRoster = Path.Combine(ModuleShell.Of(GameProfiles.Cotab).SavesFolder(ClientSettings.SavesFolder), "characters"),
+            Library = new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
+            AmigaIconPairs = amigaIconPairs,
+        };
         IReadOnlyList<char> Slots() => [.. "ABCDEFGHIJ".Where(l => ClientOptions.ResolveSave(l.ToString(), ownSaves, content.SaveFolder) is not null)];
         string SlotPath(char slot) => player.Saves.PathOf(slot)
             ?? ClientOptions.ResolveSave(slot.ToString(), ownSaves, content.SaveFolder)
@@ -431,6 +439,7 @@ else
             };
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, null, null, roster, seed)
             {
+                AddFrom = addFrom,
                 Cotab = Hooks(cotabNext),
                 ProgramWord = () => player.ProgramWord,
                 SaveSlots = Slots,
@@ -518,6 +527,7 @@ else
             };
             makeFlow = () => new PartyMenuFlow(runner.Ask, sotsbTexts, null, null, roster, seed)
             {
+                AddFrom = addFrom,
                 Sotsb = sotsbHooks,
                 SaveSlots = Slots,
                 Saves = player.Saves,
@@ -574,6 +584,7 @@ else
             var texts = new PartyMenuTexts(program, player.Resources);
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, tables, items, roster, seed)
             {
+                AddFrom = addFrom,
                 NewGame = (party, s) => game = WithSound(PorGame.NewGame(content, art, party, who, s)),
                 SaveSlots = Slots,
                 Saves = player.Saves,
@@ -997,7 +1008,8 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
         audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
         p.UseEffectLabels();
         p.Attach(palette, ClientSettings.SavesFolder, audio, options.GameDirectory ?? gameDir,
-            settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's folder
+            settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null, // Load > Secret: SotSB's folder
+            new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library)); // Add > Manager
     }
     // Each start and load has a player of its own with the engine's save features on it (the save book, autosave, journal,
     // automap), all in place before the game is made: the save it loads hands their sections back.

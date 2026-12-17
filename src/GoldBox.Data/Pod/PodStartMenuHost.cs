@@ -6,8 +6,16 @@ using GoldBox.Data.Module.Pod;
 
 namespace GoldBox.Data.Pod;
 
-/// <summary>What the start menu needs from the Client beyond the player: the slot load and save, the roster folders.</summary>
-public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = null, Action<PodGame>? Save = null);
+/// <summary>What the start menu needs from the Client beyond the player: the slot load and save, the roster folders, the
+/// character manager's characters for Add (by the names in the party; null: no such source).</summary>
+public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = null, Action<PodGame>? Save = null)
+{
+    public Func<IEnumerable<string>, IReadOnlyList<PodAddCharacter>>? Manager { get; init; }
+}
+
+/// <summary>A character of the character manager as Add takes it: its files' bytes, PoD's (<paramref name="Mode"/> 1) or
+/// Silver Blades' (0; DS:AE83).</summary>
+public sealed record PodAddCharacter(string Name, string Note, byte Mode, byte[] Record, byte[] Items, byte[] Effects);
 
 /// <summary>
 /// Pools of Darkness's training hall and start menu (PoD <c>tpov_0075:011f</c>) on a <see cref="PodGame"/>: the shell's
@@ -31,7 +39,6 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     private readonly PodStartFiles _files;
     private readonly PodProgram? _program;
     private readonly IReadOnlyDictionary<string, string>? _texts;
-    private byte _ae83 = 1;
 
     /// <summary>Exit to DOS was answered: the program's end (root:6700(0)).</summary>
     public bool Quitted { get; private set; }
@@ -263,49 +270,33 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
 
     // ---- Drop ------------------------------------------------------------------------------------------------------
     // ---- Add -------------------------------------------------------------------------------------------------------
-    /// <summary>Add on a copy of the global area (PodAdd takes an array): the party size 0x1F written back.</summary>
+    /// <summary>
+    /// The shell's Add (<see cref="ShellAdd"/>) on PoD's rules (PoD <c>tpov_0075:34c0</c>; docs/re/pod-start-menu.md section
+    /// 1.3): the scan <see cref="PodAdd.Scan"/> of PoD's roster (DS:AE83 = 1) and Silver Blades' (0), the manager's
+    /// characters, the record load <c>tpov_006e:10ba</c>, the join test and join <see cref="PodAdd.Join"/>.
+    /// </summary>
     private void Add()
     {
-        var globals = Globals.ToArray();
-        PodAdd.Run(new AddCalls(this, globals), Party, globals, ref _ae83);
-        Globals[PodJoin.PartySizeGlobal] = globals[PodJoin.PartySizeGlobal];
-    }
-
-    private sealed class AddCalls(PodStartMenuHost h, byte[] globals) : IPodAddCalls
-    {
-        public void ClearWindow() => h.P.ClearText();
-        public void Window(int kind) { }
-
-        public (int Answer, bool Extended) Source()
+        var recalcs = _g.Recalc?.ImportRecalcs(_g.PartyModifier);
+        IEnumerable<string> names = Party.Members.Select(m => m.Name);
+        AddSource Roster(string name, byte mode) => new(name, () =>
+            [.. PodAdd.Scan(mode, _files.Roster.Files(mode), names).Select(e => new AddRow(e.Display.TrimEnd(), "",
+                () => PodRosterFolder.Load(_files.Roster, e.File, mode, recalcs)))]);
+        List<AddSource> sources = [Roster(ShellAdd.Pools, 1), Roster(ShellAdd.Secret, 0)];
+        if (_files.Manager is { } manager)
+            sources.Add(new(ShellAdd.Manager, () => [.. manager(names).Select(c => new AddRow(c.Name, c.Note,
+                () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs)))]));
+        ShellAdd.Run(P, new AddRules
         {
-            var words = h.T("PodStart.AddSources", "Pools Secret Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            return (h.P.Menu(h.T("PodStart.AddFrom", "add from where? "), words, false), false);
-        }
-
-        public IReadOnlyList<PodAdd.Entry> List(byte mode) =>
-            PodAdd.Scan(mode, h._files.Roster.Files(mode), h.Party.Members.Select(m => m.Name));
-
-        public (int Answer, bool Extended, int Index) Pick(IReadOnlyList<string> names, int index)
-        {
-            var rows = names.ToList();
-            rows.Add(h.T("Pick.Exit", "Exit").Trim()); // the list's Escape (answer 1)
-            // tpov_0075:3595: tpov_0108:1d45(DS:1C81, DS:2E44 "Add", 1, 2, 0x26, 0x16, ..., exit 1, last 0)
-            h.P.SetListWindow(new PodListWindowSpec(h.T("PodStart.AddWord", "Add").Trim(), 1, 2, 0x26, 0x16, false));
-            int i = h.P.Menu(h.T("PodStart.AddPrompt", "add a character: "), rows, true);
-            return i >= names.Count ? (1, false, index) : (0, false, i);
-        }
-
-        public void Picked() => h.P.ClearText();
-        public EclCharacter Load(string file, byte mode) =>
-            PodRosterFolder.Load(h._files.Roster, file, mode, h._g.Recalc?.ImportRecalcs(h._g.PartyModifier));
-        public void Join(EclCharacter c) => PodJoin.Join(h.Party, c, globals, h._g.Recalc is { } r ? r.Class : null);
-        public void TooManyRangers()
-        {
-            h.P.Print(h.T("PartyMsg.AddRangers", "too many rangers"), true);
-            h.P.WaitKey();
-        }
-        public void Free(EclCharacter c) { }
-        public void FreeList() { }
+            Sources = sources,
+            Join = c => PodAdd.Join(Party, c, Globals, _g.Recalc is { } r ? r.Class : null,
+                T("PartyMsg.AddRangers", "too many rangers")),
+            Say = text =>
+            {
+                P.Print(text, true);
+                P.WaitKey();
+            },
+        });
     }
 
     // ---- Train -----------------------------------------------------------------------------------------------------

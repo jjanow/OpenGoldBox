@@ -81,9 +81,17 @@ public sealed class PodRosterFolder(string podDir, string? sotsbDir) : IPodRoste
     {
         var stem = Path.GetFileNameWithoutExtension(file);
         var bytes = roster.Side(mode, file) ?? throw new FileNotFoundException(file);
+        return mode == 0
+            ? Load(0, bytes, roster.Side(0, stem + ".stf"), roster.Side(0, stem + ".sfx"), recalcs)
+            : Load(1, bytes, roster.Side(1, stem + ".thg"), roster.Side(1, stem + ".efx"), recalcs);
+    }
+
+    /// <summary>The same from the files' bytes.</summary>
+    public static EclCharacter Load(byte mode, byte[] record, byte[]? items, byte[]? effects, PodSotsbRecalcs? recalcs)
+    {
         var c = mode == 0
-            ? PodSotsbImport.Import(bytes, roster.Side(0, stem + ".stf"), roster.Side(0, stem + ".sfx"), recalcs)
-            : PodSotsbImport.LoadSaved(bytes, roster.Side(1, stem + ".thg"), roster.Side(1, stem + ".efx"), recalcs);
+            ? PodSotsbImport.Import(record, items, effects, recalcs)
+            : PodSotsbImport.LoadSaved(record, items, effects, recalcs);
         var e = new EclCharacter(c.Record, PodSaveGame.RecordSize);
         e.Items.AddRange(c.Items);
         e.Effects.AddRange(c.Effects);

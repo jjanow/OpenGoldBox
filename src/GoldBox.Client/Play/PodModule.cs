@@ -1,3 +1,4 @@
+using GoldBox.Characters;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
@@ -230,7 +231,7 @@ public sealed class PodModule
     /// <summary>Sets what PoD's flows ask of the Client: the sound, the save and load menus, the roster, the vault, the view.
     /// A hook already set stays.</summary>
     public void Attach(ScreenPalette? palette, string? savesRoot = null, Audio.ClientAudio? audio = null,
-        string? gameDir = null, string? sotsbGameDir = null)
+        string? gameDir = null, string? sotsbGameDir = null, CharacterLibrary? library = null)
     {
         _palette = palette;
         Sound = new PodClientSound(audio, ModuleDirectory).Unit();
@@ -251,7 +252,13 @@ public sealed class PodModule
         if (savesRoot is not null)
         {
             // The start menu and the ending: slot Z (engine save "z") for PROGRAM 1's restart.
-            var files = new PodStartFiles(roster!, Load: g => LoadSaved(g, savesRoot, sotsbGameDir), Save: save);
+            var files = new PodStartFiles(roster!, Load: g => LoadSaved(g, savesRoot, sotsbGameDir), Save: save)
+            {
+                Manager = library is null ? null : names => [.. new AddRosters { Library = library }
+                    .Manager(PodCharacterCodec.FormatId, SotsbCharacterCodec.FormatId, "from Secret", names)
+                    .Select(c => new PodAddCharacter(c.Name, c.Note, (byte)(c.Format == PodCharacterCodec.FormatId ? 1 : 0),
+                        c.Native.Record, [.. c.Native.Items.SelectMany(i => i)], [.. c.Native.Effects.SelectMany(e => e)]))],
+            };
             Flow ??= g => new PodGameFlow(g, files, program)
             {
                 SaveSlotZ = game => WriteSave(game, 'Z', savesRoot),

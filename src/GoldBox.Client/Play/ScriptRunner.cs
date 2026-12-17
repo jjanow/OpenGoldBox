@@ -65,10 +65,6 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
     /// root:008b: root:575d(text, background, foreground, row, column)): row, column, text, foreground, background.</summary>
     public IReadOnlyList<(int Row, int Column, string Text, byte Foreground, byte Background)>? BlankLines { get; init; }
 
-    /// <summary>The question stands in the party menu's empty frame: no menu entries or party list behind it (Curse's
-    /// Add source question; DOSBox-X s122).</summary>
-    public bool EmptyFrame { get; init; }
-
     /// <summary>The menu words start right after <see cref="MenuPrompt"/> as given, its trailing spaces counted (Curse's
     /// member pick <c>tpov_00ed:2e23</c>: the prompt + " "); false: one column after the prompt.</summary>
     public bool PromptAsIs { get; init; }
@@ -100,21 +96,21 @@ public sealed record ChoiceRequest(string? Prompt, IReadOnlyList<string> Items, 
 
     /// <summary>
     /// Curse's menu helper in game mode 3 (the overland): the Amiga helper <c>h0:d74c</c> reads the menu through
-    /// <c>h0:29300</c> there and has no member pick (read s163, docs/re/cotab-amiga-art.md §7), so under the Amiga keys
+    /// <c>h0:29300</c> there and has no member pick (read s163, docs/re/cotab-amiga-art.md section 7), so under the Amiga keys
     /// no program key picks a member; the Client's Home / End and the pad's shoulders keep their meaning.
     /// </summary>
     public bool CotabOverlandHelper { get; init; }
 
     /// <summary>
     /// A menu whose loop leaves on the menu routine's 0 (the loot menu, its "Take:" menu, Appraise): on Curse's Amiga
-    /// the routine <c>h0:289c8</c> turns backtick into 0 as it does Escape (read s164, docs/re/cotab-amiga-art.md §7.3),
+    /// the routine <c>h0:289c8</c> turns backtick into 0 as it does Escape (read s164, docs/re/cotab-amiga-art.md section 7.3),
     /// so under the Amiga keys backtick answers <see cref="CancelIndex"/> there. Not the shop or temple (no 0 case).
     /// </summary>
     public bool ZeroLeaves { get; init; }
 
     /// <summary>
     /// ECL WHO's pick: on Curse's Amiga WHO (<c>h0:201bc</c>) runs the Select / Exit pick <c>h0:1be70</c> with b = 0, where
-    /// E ends the pick with the member kept (read s165, docs/re/cotab-amiga-art.md §7.3), so under the Amiga keys E answers
+    /// E ends the pick with the member kept (read s165, docs/re/cotab-amiga-art.md section 7.3), so under the Amiga keys E answers
     /// Select there. DOS's WHO line is "Select" alone and E does nothing.
     /// </summary>
     public bool EndsOnE { get; init; }
@@ -426,7 +422,7 @@ public sealed record TextRequest(string Prompt, bool Numeric, int MaxLength) : P
     /// </summary>
     /// <summary>
     /// Called when a typed key is refused (not taken, or the line is full): Curse's Amiga key beep <c>h0:39d72</c> on
-    /// the Amiga device (docs/re/sound.md §8.4, <see cref="GoldBox.Client.Audio.ClientAudio.CotabBeep"/>); null: silent.
+    /// the Amiga device (docs/re/sound.md section 8.4, <see cref="GoldBox.Client.Audio.ClientAudio.CotabBeep"/>); null: silent.
     /// </summary>
     public static Action? Refused { get; set; }
 

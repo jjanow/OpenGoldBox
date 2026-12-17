@@ -51,7 +51,8 @@ is not changed:
 - **Pools of Darkness** (s202): its redraws, turns and the end of each command that leaves the command loop (a vector may
   have moved the party after the step's redraw). The game's own limit is global byte 0x19 (`$001A`, the Area word's
   refusal). Its overland is a picture filling the window with the party's marker, so the automap has no view there (NO MAP
-  HERE in the panel). Whether any PoD area is stitched as SotSB's are has not been looked at `[?]`.
+  HERE in the panel). No PoD area needs stitching
+  (read s204, "Pools of Darkness has no stitched areas" below).
 
 What a position records (`AutomapState.Record`), per GEO map id:
 
@@ -249,6 +250,21 @@ With both off nothing changes: NO MAP HERE on the screen and the panel, as the p
     read it before the step.)
 - **Fan map:** not compared: a short search by curl (DuckDuckGo, Bing, GameBanshee, the CRPG Addict's blog) returned
   nothing usable, likely blocked pages rather than proof that none exists.
+### Pools of Darkness has no stitched areas (read s204)
+
+All 56 scripts of v1.10 (`ecl.py --vm pod dis`) searched for what makes an area stitched in SotSB and Curse: a pair of
+cells stepped by the party's facing, or a silent move that puts one 16 × 16 square under two places.
+
+- **No pair.** No script adds and subtracts 1 on two cells. The only steps by facing are block 53's walk of the party
+  itself (`L9ACD`: $0034 / $0035, the party's own x and y). GETTABLEs indexed by the facing ($0011) give a monster, a
+  direction's word or a flag (blocks 35, 48, 74).
+- **The silent moves go to squares of their own.** Block 20's eight farm entries (`$9DDF` / `$9DE7` by $00DA), block 48's
+  lift and stairs (`$9406` / `$9410` by the event and the level $00A1) and block 70's mountain path on maps 70 and 71
+  (`$98AA`–`$98C2` by the stage $017A) each write another square for each place, so the levels and sites lie side by side
+  on the map and the ordinary 16 × 16 automap shows each where it is.
+
+By reading, not walked in DOSBox-X.
+
 ### Curse's stitched areas (read s169, built s170; block 53 part 2 s173)
 
 Curse's ECL3 block 21 (a ruined city, war-torn and unconquered parts), ECL6 block 69

@@ -683,57 +683,6 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             ask(new DelayRequest(pause) { BottomLine = (text, TextWindow.ScriptColour) });
     }
 
-    /// <summary>
-    /// Add (0x1C9EC): the roster list; a picked name is marked and joins when the party rules allow. P + D s46: the
-    /// inside of (1, 1)–(38, 22) cleared (START 03F1:0137, the menu's frame stays), then the list routine 0x2D669 with the
-    /// window (1, 2)–(38, 22) (21 rows, paged by Next / Prev through the shared top), the prompt "Add a character: " and
-    /// the word "Add Exit" with no Exit flag, so DOS shows "Add Exit Next"; the Amiga passes the word "Add" with the
-    /// flag (hunk 10 +0x34BE–0x34F8: "Add Next Exit"). The position word is 0 once (0x1CA19) and then as the routine
-    /// leaves it (the loop goes back to 0x1CA2E). Return or A adds, Escape / E end, any other key shows the list again.
-    /// </summary>
-    public void Add()
-    {
-        var entries = roster.Entries(Party);
-        if (entries.Count == 0)
-            return;
-        int row = 0;
-        var words = CombatTexts.Words(CombatMsg.AimNextPrevManual);
-        var paging = new ListPaging(words.ElementAtOrDefault(0) ?? "NEXT", words.ElementAtOrDefault(1) ?? "PREV", AddRows,
-            texts.AddExit.Count);
-        while (true)
-        {
-            var list = new ListRequest([], [.. entries.Select(s => s.ToUpperInvariant())], texts.AddExit, texts.AddExit.Count - 1,
-                FirstRow: AddFirstRow)
-            {
-                Selected = row,
-                RowActions = new HashSet<int> { 0 },
-                Paging = paging,
-                Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = texts.AddPrompt.ToUpperInvariant() },
-            };
-            Highlight.ListEntered(row, entries.Count); // the entry (0x2D766) as the page's own sync does it (ListPage.Shared)
-            var a = ask(new PickRequest(entries, texts.AddExit, 1) { Prompt = texts.AddPrompt, List = list }) as ListAnswer;
-            if (a is null || a.Action is not (PickRequest.RowChosen or 0))
-                break;
-            row = a.Row;
-            int pcs = 0;
-            if (row >= 0 && row < entries.Count && !entries[row].StartsWith('*') && roster.Load(entries[row]) is { } c)
-            {
-                entries[row] = PorRoster.Mark + entries[row];
-                pcs = PartyMenu.TryAdd(Party, c, LevelStatsOf).PlayerCharacters;
-            }
-            else
-                // 0x1C9EC tests its count byte here without setting it (set only on the load path, 0x1CAEB): the
-                // previous pick's count, or stack residue on the first pick; recounted instead (original bug, fixed s53)
-                pcs = PartyMenu.CountPlayerCharacters(Party);
-            if (PartyMenu.AddFull(Party, pcs))
-                break;
-        }
-        roster.WriteEntries(entries);
-    }
-
-    /// <summary>Add's list window (1, 2)–(38, 22): its first row and its rows.</summary>
-    public const int AddFirstRow = 2, AddRows = 21;
-
     /// <summary>Load (0x1F5E8): a slot of the saves present; the game goes on from it.</summary>
     private void Load()
     {

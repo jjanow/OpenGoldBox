@@ -238,7 +238,8 @@ At the end: DS:67E7 restored; the redraw (`root:1d5f` / `root:1c69` by DS:67F0, 
 
 ## 3. Add `tpov_00ef:34d7`
 
-The window cleared (`root:1ee9`); `PartyMsg.AddFrom` with the words CS:3455
+(The program; since s204 the question and the list are the shell's, `ShellAdd`: Curse also lists the Client's own Curse
+roster, and the character manager is a third source.) The window cleared (`root:1ee9`); `PartyMsg.AddFrom` with the words CS:3455
 (`PartyMsg.SotsbAddSources`): S → DS:8DBA = 1, C → 0, E / Escape leave. The list `tpov_00f8:0397`
 → the scan `tpov_00f8:0016` (Curse's `tpov_00a1:008b`) in the save path DS:7422 with the pattern (CS:038B `*.guy`,
 CS:0390 `*.who`), the size DS:09D4 + 2·mode (422, 439), the NPC byte's offset DS:09D0 + 2·mode (**0x84**, 0xFF) and

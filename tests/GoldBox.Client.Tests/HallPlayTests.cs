@@ -652,7 +652,7 @@ public class HallPlayTests
             var pick = Assert.IsType<PickRequest>(runner.Pending);
             Frame(r);
             var overlay = Assert.IsType<PartyMenuScreen>(Assert.Single(host.Pushed));
-            int row = pick.Rows.ToList().IndexOf(name);
+            int row = pick.Rows.ToList().IndexOf(name.ToUpperInvariant());
             Assert.True(row >= 0);
             runner.Answer(new ListAnswer(PickRequest.RowChosen, row));
             Settle(r);
