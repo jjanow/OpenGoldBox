@@ -126,6 +126,13 @@ public class PodStartMenuWiringTests
         public List<byte> Lits { get; } = [];
         public void SetMenuLit(byte lit) => Lits.Add(lit);
         public (byte Ascii, byte Scan) ReadKey() => Keys.Count > 0 ? Keys.Dequeue() : ((byte)0, (byte)0x50);
+        public List<ShellModifyPage> Modified { get; } = [];
+        ShellModifyAnswer IShellUi.ModifyPage(ShellModifyPage page)
+        {
+            Modified.Add(page);
+            var (a, ext) = KeyMenu(null, page.Words);
+            return ext ? new(a == 0x48 ? ModifyKey.Up : a == 0x50 ? ModifyKey.Down : ModifyKey.Exit) : page.Answer(a);
+        }
         public void Page(IReadOnlyList<PodPageDraw> draws)
         {
             Pages++;
@@ -150,7 +157,7 @@ public class PodStartMenuWiringTests
         return (g, p, new PodStartMenuHost(g, files, PodProgram.Open(PodData.Dir!)));
     }
 
-    /// <summary>PoD tpov_0075:2668: Modify raises Strength one step and keeps it; the page is shown and taken down.</summary>
+    /// <summary>PoD tpov_0075:2668: Modify raises Strength one step and keeps it.</summary>
     [PodFact]
     public void Modify_raises_an_ability_and_keeps_it()
     {
@@ -166,9 +173,34 @@ public class PodStartMenuWiringTests
         h.Run(PodMenuEntry.Modify);
         Assert.True(r[0x11] > 12);
         Assert.Equal(r[0x11], r[0x10]); // Keep: permanent := current
-        Assert.True(p.Pages >= 2);
-        Assert.Empty(p.LastPage);
+        Assert.Equal(2, p.Modified.Count);
         Assert.Contains(p.Log, l => l.StartsWith("keymenu ", StringComparison.Ordinal) && l != "keymenu Select");
+    }
+
+    /// <summary>Create on the shell's creation: the lists, a second roll, the name (a digit first is refused), the icon
+    /// editor, SAVE: the character is in the roster with its name.</summary>
+    [PodFact]
+    public void Create_writes_the_character_to_the_roster()
+    {
+        var (g, p, _) = KeyHost();
+        string folder = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-create-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var h = new PodStartMenuHost(g, new PodStartFiles(new PodRosterFolder(folder, null)), PodProgram.Open(PodData.Dir!));
+            foreach (ushort a in new ushort[] { 0, 0, 0, 0, 0, 1 }) // the first of each list; roll again: yes, no
+                p.Answers.Enqueue(a);
+            p.KeyAnswers.Enqueue((4, false)); // the icon editor: EXIT
+            p.Answers.Enqueue(0); // the icon is ok
+            p.Answers.Enqueue(0); // SAVE TESTER?
+            h.Run(PodMenuEntry.Create);
+            var made = Directory.GetFiles(folder, "TESTER.*"); // the record, its items, its effects
+            Assert.Contains(made, f => File.ReadAllBytes(f) is { Length: > 0x1C0 } b && b.AsSpan(1, 6).SequenceEqual("TESTER"u8));
+        }
+        finally
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+        }
     }
 
     /// <summary>s186 lane S5: the quit question PoD tpov_0075:05cf, tpov_0108:2254(text, DS:5363): No lit (DS:AAE5 = 2),
@@ -199,8 +231,7 @@ public class PodStartMenuWiringTests
         Assert.Equal(2, p.Log.Count(l => l == "keymenu Select"));
     }
 
-    /// <summary>s186 lane R2: Modify's hit points field lit (Up from Strength); since merge step 9 on the engine's page:
-    /// byte +0x1FC at the page's HP place (4, 18) in its lit colour 13; Raise adds one.</summary>
+    /// <summary>Modify: Up from Strength is the hit points; Raise adds one.</summary>
     [PodFact]
     public void Modify_lights_the_hit_points()
     {
@@ -212,8 +243,9 @@ public class PodStartMenuWiringTests
         p.KeyAnswers.Enqueue((PodModify.Raise, false));
         p.KeyAnswers.Enqueue((PodModify.Keep, false));
         h.Run(PodMenuEntry.Modify);
-        Assert.Contains(p.AllPages, page => page.Any(d => d is { Col: 4, Row: 18, Colour: 13 } && d.Text == r[0x1FC].ToString(System.Globalization.CultureInfo.InvariantCulture)));
-        Assert.DoesNotContain(p.AllPages[0], d => d is { Col: 4, Row: 18, Colour: 13 });
+        Assert.Equal([0, ShellSheetPage.HpField, ShellSheetPage.HpField], p.Modified.Select(x => x.Field));
+        Assert.Equal(r[0x1FC], p.Modified[2].Sheet.Hp);
+        Assert.Equal(p.Modified[1].Sheet.Hp + 1, p.Modified[2].Sheet.Hp);
     }
 
     /// <summary>s186 lane R2: Train's refusal is root:54b0(text, 14, 0), the bottom row for global byte 0x11 × 100 ms

@@ -40,8 +40,6 @@ public static class ModuleSchemas
         ("rules-start-menu.schema.json", typeof(Sotsb.StartMenuCellsDocument)),
         ("rules-view.schema.json", typeof(ViewTablesDocument)),
         ("rules-overland-picture.schema.json", typeof(OverlandPictureDocument)),
-        ("rules-window-frame.schema.json", typeof(WindowFrameDocument)),
-        ("rules-line-frame.schema.json", typeof(LineFrameDocument)),
         ("overland.schema.json", typeof(OverlandDocument)),
         ("pcsound.schema.json", typeof(PcSoundDocument)),
         ("amiga-sound.schema.json", typeof(AmigaSoundDocument)),
@@ -52,7 +50,6 @@ public static class ModuleSchemas
         ("amiga-icon-colours.schema.json", typeof(AmigaIconColoursDocument)),
         ("cotab-amiga-palettes.schema.json", typeof(CotabAmigaPalettesDocument)),
         ("sotsb-amiga-font.schema.json", typeof(SotsbAmigaFontDocument)),
-        ("amiga-text-pens.schema.json", typeof(AmigaTextPensDocument)),
         ("amiga-overland-recovery.schema.json", typeof(AmigaOverlandRecoveryDocument)),
         ("transfer.schema.json", typeof(TransferDocument)),
     ];

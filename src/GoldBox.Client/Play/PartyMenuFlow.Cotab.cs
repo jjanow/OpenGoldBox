@@ -55,18 +55,6 @@ public sealed partial class PartyMenuFlow
 
     private string? CT(string key) => Cotab?.Texts.TryGetValue("PartyMsg." + key, out var s) == true ? s : null;
 
-    /// <summary>The icon editor's texts: Curse's, or SotSB's (its <c>tpov_00ef:3dfc</c> shows Curse's words).</summary>
-    private string? IconText(string key) => CT(key) ?? (Sotsb is not null ? ST(key) : null);
-
-    /// <summary>
-    /// Curse's icon editor line for a menu state (DS:0723 + 41·state, <c>PartyMsg.IconMenu1</c> … <c>5</c> of the
-    /// module's texts; a module imported before s117 lacks them and gets our wording with the same hotkeys), built as
-    /// <c>tpov_00a7:3ec6</c> builds it: the colour line's third word replaced by the hair or face word (Delete /
-    /// Insert at 13), the size line after the other size's word.
-    /// </summary>
-    private (List<string> Items, string Hotkeys) CotabIconMenu(IconEditor.Menu m, bool highNibble, bool offersSmall) =>
-        PartyMenuTexts.IconMenu(IconText("IconMenu" + (int)m), m, highNibble, offersSmall, IconText);
-
     private string CotabEntry(CotabMenuEntry e) => CT("MenuEntry" + (int)e) is { Length: > 0 } s ? s : e.ToString();
 
     /// <summary>
@@ -350,48 +338,35 @@ public sealed partial class PartyMenuFlow
         }
         var cc = new GoldBox.Characters.CotabCharacterCreation(ds, Random.Next, hooks.Fixes);
         string Name(string key, string fallback) => CT(key) ?? fallback;
-        if (Pick([.. GoldBox.Characters.CotabCharacterCreation.RaceCodes.Select(r => Name($"Race{r}", $"RACE {r}"))], "PickRace",
-                CT("PickRace")) is not { } race)
-            return;
-        cc.PickRace(GoldBox.Characters.CotabCharacterCreation.RaceCodes[race]);
-        if (Pick([Name("Gender0", "MALE"), Name("Gender1", "FEMALE")], "PickGender", CT("PickGender")) is not { } gender)
-            return;
-        cc.PickGender(gender);
-        var classes = cc.ClassChoices();
-        if (Pick([.. classes.Select(k => Name($"Class{k}", $"CLASS {k}"))], "PickClass", CT("PickClass")) is not { } cls)
-            return;
-        cc.PickClass(classes[cls]);
-        var aligns = cc.AlignmentChoices();
-        if (Pick([.. aligns.Select(a => Name($"Alignment{a}", $"ALIGNMENT {a}"))], "PickAlignment", CT("PickAlignment")) is not { } al)
-            return;
-        cc.PickAlignment(aligns[al]);
         EclCharacter Shown()
         {
             var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
             c.Effects.AddRange(cc.Effects.Select(e => (byte[])[.. e, 0, 0, 0, 0]));
             return c;
         }
-        while (true)
+        IReadOnlyList<int> classes = [], alignments = [];
+        ShellCreate.Run(Ui, new CreateRules
         {
-            cc.Roll();
-            Highlight.Index = 1;
-            if (ask(new SheetRequest(Shown(), texts.YesNo) { Prompt = CT("Reroll") ?? "ROLL AGAIN? " }) is not 0)
-                break;
-        }
-        string name = "";
-        while (name.Length == 0)
-            name = (ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false,
-                EclCharacter.MaxNameLength)) as string ?? "").ToUpperInvariant();
-        cc.Keep(name);
-        // tpov_00a7:241d: the icon editor on the new record (its ten icon bytes 0x141..0x14A go back into Create's).
-        var edited = Shown();
-        EditIcon(edited);
-        int icon = edited.OffsetOf(IconEditor.Head);
-        Array.Copy(edited.Record, icon, cc.Record, icon, 10);
-        // the question in colour 13 (DOSBox-X s122)
-        if (!YesNo((CT("SaveCharacter") ?? "SAVE ") + name + (CT("SaveCharacterEnd") ?? "? "), 13))
-            return;
-        CotabWriteRoster(Shown());
+            Races = [.. GoldBox.Characters.CotabCharacterCreation.RaceCodes.Select(r => Name($"Race{r}", $"RACE {r}"))],
+            PickRace = i => cc.PickRace(GoldBox.Characters.CotabCharacterCreation.RaceCodes[i]),
+            Genders = [Name("Gender0", "MALE"), Name("Gender1", "FEMALE")],
+            PickGender = cc.PickGender,
+            Classes = () => [.. (classes = [.. cc.ClassChoices()]).Select(k => Name($"Class{k}", $"CLASS {k}"))],
+            PickClass = i => cc.PickClass(classes[i]),
+            Alignments = () => [.. (alignments = [.. cc.AlignmentChoices()]).Select(a => Name($"Alignment{a}", $"ALIGNMENT {a}"))],
+            PickAlignment = i => cc.PickAlignment(alignments[i]),
+            Roll = cc.Roll,
+            Character = Shown,
+            Sheet = c => Sheet(c),
+            SetName = name => cc.Keep(name.ToUpperInvariant()),
+            IconDone = edited =>
+            {
+                // the editor's ten icon bytes 0x141..0x14A go back into Create's record
+                int icon = edited.OffsetOf(IconEditor.Head);
+                Array.Copy(edited.Record, icon, cc.Record, icon, 10);
+            },
+            Save = () => CotabWriteRoster(Shown()),
+        });
     }
 
     /// <summary>
@@ -417,50 +392,28 @@ public sealed partial class PartyMenuFlow
             return;
         }
         var m = new GoldBox.Characters.CotabModify(c.Record, ds);
-        while (!m.Done)
+        ShellModify.Run(Ui, c, new ModifyRules
         {
-            if (m.Field == GoldBox.Characters.CotabModify.NameField)
+            Field = () => m.Field, // the page's numbers: hit points 6, name 7
+            Press = key =>
             {
-                if (ask(new TextRequest(CT("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)) is not string typed)
+                // off the name first: its keys would be typed into it
+                if (key is ModifyKey.Keep && m.Field == GoldBox.Characters.CotabModify.NameField)
+                    m.Key(GoldBox.Characters.CotabModify.KeyEnter, false);
+                switch (key)
                 {
-                    m.Key(0, false); // Escape
-                    break;
+                    case ModifyKey.Up: m.Key(GoldBox.Characters.CotabModify.KeyHome, true); break;
+                    case ModifyKey.Down: m.Key(GoldBox.Characters.CotabModify.KeyEnd, true); break;
+                    case ModifyKey.Left: m.Key(GoldBox.Characters.CotabModify.KeyLeft, true); break;
+                    case ModifyKey.Right: m.Key(GoldBox.Characters.CotabModify.KeyRight, true); break;
+                    case ModifyKey.Keep: m.Key('K', false); break;
+                    case ModifyKey.Exit: m.Key(0, false); break; // Escape
                 }
-                if (typed.Length > 0)
-                    m.SetName(typed.ToUpperInvariant());
-                m.Key(GoldBox.Characters.CotabModify.KeyEnter, false);
-                continue;
-            }
-            var a = ask(new ModifyRequest(c, m.Field, texts.KeepExit) { Prompt = CT("ModifyPrompt") ?? texts.ModifyPrompt });
-            if (a is int target and >= 0 and <= GoldBox.Characters.CotabModify.HpField)
-            {
-                // A click on another field: the cursor steps down to it, as End would.
-                while (m.Field != target)
-                    m.Key(GoldBox.Characters.CotabModify.KeyEnd, true);
-                continue;
-            }
-            switch (a)
-            {
-                case ModifyKey.Up:
-                    m.Key(GoldBox.Characters.CotabModify.KeyHome, true);
-                    break;
-                case ModifyKey.Down:
-                    m.Key(GoldBox.Characters.CotabModify.KeyEnd, true);
-                    break;
-                case ModifyKey.Left:
-                    m.Key(GoldBox.Characters.CotabModify.KeyLeft, true);
-                    break;
-                case ModifyKey.Right:
-                    m.Key(GoldBox.Characters.CotabModify.KeyRight, true);
-                    break;
-                case ModifyKey.Keep:
-                    m.Key('K', false);
-                    break;
-                case ModifyKey.Exit:
-                    m.Key('E', false);
-                    break;
-            }
-        }
+                return m.Done;
+            },
+            Sheet = () => Sheet(c),
+            SetName = name => m.SetName(name.ToUpperInvariant()),
+        });
     }
 
     /// <summary>
@@ -498,7 +451,7 @@ public sealed partial class PartyMenuFlow
             return;
         }
         string ClassName(int k) => CT($"Class{k}") ?? $"CLASS {k}";
-        if (Pick([.. choices.Select(ClassName)], "ChangeHeading", CT("ChangeHeading"), CT("ChangeSelect"), column: 1) is not { } row)
+        if (Ui.PickPage(CT("ChangeHeading") ?? "PICK NEW CLASS", [.. choices.Select(ClassName)]) is not { } row)
             return;
         int cls = choices[row];
         GoldBox.Characters.CotabClassChange.Change(c.Record, c.Items, ds, cls, hooks.Fixes.ClassThiefResidue);

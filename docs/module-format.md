@@ -453,21 +453,11 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   and pen − 16 where one is; the PNG's palette is the interface colours 16–31 from `program`, no `paletteTable`.
   Without the folder the overlay has no rune font and the Client draws the DOS runes. Engine side:
   `IGameContent.Art("PROTECT", 8, choice)`; Client `RuneGlyphs` under Best / Amiga.
-- **Text font (importer 0.7.24):** with disk A's `fonts` folder the importer also reads `poolrad.font` (the font
-  start-up sets on the window for all other text; name and height from `program`, `PorAmigaText`, after checking the
-  code that draws with it) and writes `art/amiga/poolrad/0/8` (category `font`, source `poolrad.font` block 8): 256
-  items of 8 × 8 as for the rune font, 1 where a bit is set; the PNG's palette is the interface colours 16–31. With it
-  `art/amiga/text-pens.json` (`AmigaTextPensDocument`: `pens`, for each DOS text colour 0–15 the pen the program draws
-  it in; the program draws each line again in pen + 1 one pixel to the right; `highlight`, importer 0.7.27: the lit
-  entry's bar pen and its two text pens; `row24`, importer 0.7.29: row 24's colours as register, 12-bit colour pairs;
-  `source`). From importer 0.7.27 the Amiga combat art (CPIC, CHEAD, CBODY,
-  COMSPR and the ground sets) carries palette table 0, the one the combat screen loads. Engine side:
-  `IGameContent.AmigaTextPens()`; Client `AmigaText` (`TextFont.Face`) under Amiga only (docs/re/por-art-formats.md section 4
-  "Text font").
-- **Window frame (importer 0.7.26):** `art/amiga/frame/0/1`–`/5` (category `frame`, source `program`, palette
-  table 3): the top strip, bottom strip, left side, right side and corner the Amiga program's frame routine copies
-  around a window, read from the player's `program` after checking that routine (`PorAmigaFrame`). Not in the Best
-  mix. Client: `AmigaFrame` through `Chrome.Box` under Amiga only.
+- From importer 0.7.27 the Amiga combat art (CPIC, CHEAD, CBODY, COMSPR and the ground sets) carries palette table 0, the
+  one the combat screen loads.
+- **Not carried (dropped s203):** the Amiga text font, its pens and wordings (`art/amiga/poolrad/`, `text-pens.json`) and
+  the Amiga window frame (`art/amiga/frame/`). The shell draws one frame and one text font under every art; what the
+  program does with them stays in docs/re/por-art-formats.md section 4.
 - **Party-icon colours (importer 0.7.5):** `art/amiga/icon-colours.json` (`AmigaIconColoursDocument`: `pairs`, the six
   index-pair bytes the Amiga program's party-icon recolouring reads, hunk 31 +0x210F, taken from the player's
   `program` after checking the three routines that read them; `source`). Written only when the pairs hold the pens of
@@ -627,7 +617,6 @@ ints (unsigned or signed bytes as the program reads them, words, signed dwords);
 | `rules/levelStats.json`, Curse's fields | `classLevels` 3EBB, `slotGains` 42BC + 99 × class, `mageSlotRows` 44AB | `classLevels`: a byte per class 0..7 (s116); `slotGains` (s117): per casting class (0, 3, 4, 5) the slots gained at levels 2..12 for spell levels 1..5 (cell = `dsOffset` + level × 5 + spell level; the tails of the experience rows); `mageSlotRows` (s117): 641 raw bytes from 44AB as the item handler reads them. No `clericSlots` / `mageSlots` (PoR's totals). `re/cotab-program-tables.md` section 4 |
 | `rules/creation.json` (Curse only, s117) | race / class list 3FFA (14 × race) | `classesByRace`: races 1..7, each the class-combination ids the race may take (the row's count byte is their number; non-zero bytes after the ids kept as `padding`). Schema `rules-creation.schema.json` |
 | `rules/recalc.json` (SotSB only, s156) | the program's bytes 44AD..5A2D the record recalculations can reach (`SotsbRecalc.ReachStart` / `ReachEnd`) | runs (`dsOffset`, hex `bytes`) of the cells no other rules file or the class bits DS:4C92 own: what a level, race or ability outside a table reads (the tables stay in `levelStats.json` / `spells.json`). `SotsbRecalcRules` rebuilds the segment from these files and `records/itemTypes.json` (class bits, table at DS:7524); without the file those cells read 0. PoD (`pod-1.10`, s176): the cells DS:652A..7CDE + the ITEMS tail past DS:94D6 + 0x800 (`PodRecalcRules`); a PoD kit built from a module (`PodFight.Kit(GameModule)`, `PodGame.Kit`) runs its recalculation on that rebuilt segment (s185). Schema `rules-recalc.schema.json` |
-| `rules/lineFrame.json` (SotSB only, s156) | none: immediates of the frame routines in START.EXE (`root:1a90`, `root:1c69`) | the window frame's eight 8 × 8 symbols (`LineFrameDocument`: `across`, `down`, `capTop`, `capBottom` and the view box's four; v1.3 0x134–0x13B, 8X8D1 block 202 tiles 52–59), `source` the image offsets read; `re/sotsb-start-menu.md` section 6. Without the file the Client draws PoR's braid. Schema `rules-line-frame.schema.json` |
 | `rules/startMenu.json` (SotSB only, s156) | the program's bytes the start menu's routines (Create, Modify, Train, H, the Curse import) read outside 44AD..5A2D | runs (`table`, `dsOffset`, hex `bytes`): the hit dice DS:09B0 / 09B7, the class, race, alignment and gender names DS:0B8B..0E5F, Modify's keypad keys DS:341E. `SotsbStartMenuRules` writes them over the recalculations' rebuilt segment; without the file those entries refuse. Schema `rules-start-menu.schema.json` |
 | `rules/turnUndead.json` | 0447 (10 × row + column); PoD 09FB (11 × row + level) | rows 1..10 × columns 1..10, signed; PoD (`pod-1.10`, s185, optional): rows 1..13 × levels 0..10 (the creature's +0x13A row × 11 + the turning level, `tpov_00a1:11ef`; the profile's `TurnUndeadStride` / `TurnUndeadLastRow` / `TurnUndeadFirstColumn` / `TurnUndeadColumns`) |
 | `rules/aiSteps.json` | 02AE (5 × row + attempt) | rows 1..6 × attempts 1..5 |
@@ -856,9 +845,7 @@ list at PoR's position before it `[?]` (Curse's backdrop not read), the command 
 `rules/overland.json` (no tile map). The overland marker's places on BIGPIC 121 go to `rules/overlandPicture.json`
 (`OverlandPictureDocument`: the big picture's block, the index cell $4CA1, 32 columns and 32 rows in screen cells from
 the program's tables DS:0A4A / 0A6A, found through `tpov_0109:0005`; `re/cotab-ecl.md` section 5b; s112, a module needs a
-re-import for it). The stone window frame's tile tables go to `rules/windowFrame.json` (`WindowFrameDocument`: thirteen
-tables of piece numbers 0–9 over symbols 0x11E / 0x114, from DS:0B50–0C81, found through `root:1330`–`17FD`;
-`re/cotab-frame.md`; s114, a module needs a re-import for it). Sound: `audio/dos/pcsound.json` from
+re-import for it). Sound: `audio/dos/pcsound.json` from
 Curse's START.EXE (`CotabSound`, section 10a; `re/sound.md` section 6): PoR's driver data moved (origin 0x11A), `commands`
 `cotab-1.3`, the cue words in the file. The report notes a table that was not found (the race / class list, the item
 words, the slot tables). v1.3: 25 scripts and areas, 16 maps, 81 monsters, 44 item lists, 39 effect lists, 19 treasure lists,

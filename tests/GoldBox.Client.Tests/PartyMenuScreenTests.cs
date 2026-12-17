@@ -147,8 +147,8 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);                       // the first class
         r.Key(Keys.Enter);                       // the first alignment
         Assert.IsType<SheetRequest>(r.Runner.Pending);
-        r.Key(Keys.N);                           // roll again
-        r.Key(Keys.Y);
+        r.Key(Keys.Y);                           // roll again
+        r.Key(Keys.N);
         Assert.IsType<TextRequest>(r.Runner.Pending);
         foreach (var k in new[] { Keys.H, Keys.E, Keys.R, Keys.O })
             r.Key(k);
@@ -159,19 +159,17 @@ public class PartyMenuScreenTests
         Assert.IsType<IconRequest>(r.Runner.Pending);
         // D s39: the line "Parts color-1 color-2 Size Exit" lit as the menu routine does: Parts lit also lights the
         // COLOR of color-1 (its entry runs to two cells before the hotkey 1); the '-' stays green, the 1 is white.
-        for (int i = r.Flow.Highlight.Index; i % 5 != 0; i++)
-            r.Act(GameAction.MenuRight);
         var icon = Drawn(r);
-        // The combat palette (0x3081D, colours 0 and 8 swapped): row 24's ground and the frame's gaps are dark grey.
-        Assert.Equal([8], Cell(icon, 39, 24));
-        Assert.Equal([8], Cell(icon, 20, 12));
-        Assert.Contains((byte)8, Cell(icon, 10, 0));
+        Assert.Equal([0], Cell(icon, 20, 12));   // the page is black, the icons in their fight colours
+        Assert.DoesNotContain((byte)0, Cell(icon, 13, 8)); // the action square's dark grey ground
         Assert.Equal([15, 15, 15, 15, 10, 15, 10], new[] { 0, 4, 6, 10, 11, 12, 15 }.Select(c => Cell(icon, c, 24).Max()));
         r.Act(GameAction.MenuRight);             // color-1 lit: P white, COLOR- green, 1 white, the next COLOR white
         icon = Drawn(r);
         Assert.Equal([15, 10, 10, 15, 15, 15, 10, 15], new[] { 0, 1, 6, 12, 14, 18, 19, 20 }.Select(c => Cell(icon, c, 24).Max()));
         r.Key(Keys.E);                           // Exit
         r.Key(Keys.Y);                           // the icon is ok
+        Assert.StartsWith("SAVE HERO", Assert.IsType<SheetRequest>(r.Runner.Pending).Prompt);
+        r.Key(Keys.Y);
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
 
         // The record equals Core's for the same seed and picks (2 rolls), with the portrait head changed.
@@ -207,42 +205,6 @@ public class PartyMenuScreenTests
         Assert.Equal((15, 1), (r.Game!.Memory.Position.X, r.Game.Memory.Position.Y));
     }
 
-    [PorFact]
-    public void A_creation_list_shows_its_label_only_when_the_list_top_is_0()
-    {
-        // DOSBox-X s44: a fresh start (the list routine's top DS:6B29 = 1) shows the races from row 2 with no label;
-        // after camp Display (position 0, top 0) the label on row 2 and the races from row 3, the gender list
-        // likewise. The Amiga starts with the top 0 (hunk 25 +0x1540): its labels show from the start.
-        using (var r = Start(77))
-        {
-            Assert.Equal(MenuHighlight.DosListTop, r.Flow.Highlight.ListTop);
-            r.Act(GameAction.Confirm);               // Create
-            var race = Assert.IsType<PickRequest>(r.Runner.Pending);
-            Assert.Null(race.Title);
-            Assert.Equal(2, race.FirstRow);
-            Assert.Equal(1, r.Flow.Highlight.ListTop);
-        }
-        using (var r = Start(77))
-        {
-            r.Flow.Highlight.ListTop = 0;            // after a list at position 0 (camp Display), or the Amiga's start
-            r.Act(GameAction.Confirm);
-            var race = Assert.IsType<PickRequest>(r.Runner.Pending);
-            Assert.False(string.IsNullOrEmpty(race.Title));
-            Assert.Equal(3, race.FirstRow);
-            r.Act(GameAction.Confirm);               // dwarf
-            var gender = Assert.IsType<PickRequest>(r.Runner.Pending);
-            Assert.False(string.IsNullOrEmpty(gender.Title));
-            Assert.NotEqual(race.Title, gender.Title);
-        }
-        using (var r = Start(77))
-        {
-            AddHero(r);                              // Add's roster list: position 0 (0x1CA19) takes the top to 0
-            Assert.Equal(0, r.Flow.Highlight.ListTop);
-            r.Key(Keys.C);
-            Assert.False(string.IsNullOrEmpty(Assert.IsType<PickRequest>(r.Runner.Pending).Title));
-        }
-    }
-
     [Fact]
     public void The_list_routines_entry_moves_the_global_top()
     {
@@ -265,9 +227,9 @@ public class PartyMenuScreenTests
         Assert.IsType<PickRequest>(r.Runner.Pending);
         for (int k = 0; k < 4; k++)
             r.Act(GameAction.Confirm);           // dwarf, male, first class, first alignment
-        Assert.Equal(1, r.Flow.Highlight.Index); // the yes/no opens on NO (0x2D9A0 sets DS:6B2B to 2)
+        Assert.Equal(0, r.Flow.Highlight.Index); // ROLL AGAIN? opens on YES
         r.Act(GameAction.MenuLeft);
-        r.Act(GameAction.Confirm);               // YES: keep
+        r.Act(GameAction.Confirm);               // NO
         Assert.IsType<TextRequest>(r.Runner.Pending);
         r.Act(GameAction.Confirm);               // A from the grid
         r.Act(GameAction.MenuRight);
@@ -282,6 +244,7 @@ public class PartyMenuScreenTests
         r.Act(GameAction.Cancel);                // Exit
         r.Act(GameAction.MenuLeft);
         r.Act(GameAction.Confirm);               // YES
+        r.Act(GameAction.Confirm);               // SAVE AB? YES
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Equal(["AB"], new PorRoster(r.Roster.FullName).Entries(null));
 
@@ -323,13 +286,12 @@ public class PartyMenuScreenTests
         }
         Click(5, 12);                            // CREATE NEW CHARACTER (row 12)
         Assert.IsType<PickRequest>(r.Runner.Pending);
-        Click(4, 2 + 5);                         // HUMAN
-        Click(4, 2);                             // MALE
-        Click(4, 2);                             // the first class
-        Click(4, 2);                             // the first alignment
+        Click(4, 3 + 5);                         // HUMAN (rows from 3, under the title)
+        Click(4, 3);                             // MALE
+        Click(4, 3);                             // the first class
+        Click(4, 3);                             // the first alignment
         var sheet = Assert.IsType<SheetRequest>(r.Runner.Pending);
-        int yes = sheet.Prompt!.Length;          // YES right after the prompt
-        Click(yes, 24);
+        Click(sheet.Prompt!.Length + 4, 24);     // NO, after YES
         Assert.IsType<TextRequest>(r.Runner.Pending);
         Click(2, 14);                            // A on the grid (row 14, column 2)
         Click(8, 17);                            // OK
@@ -339,6 +301,7 @@ public class PartyMenuScreenTests
         Click(5, 10, right: true);               // right click: Exit
         var ok = Assert.IsType<IconRequest>(r.Runner.Pending);
         Click(ok.Prompt!.Length, 24);            // YES
+        Click(Assert.IsType<SheetRequest>(r.Runner.Pending).Prompt!.Length, 24); // SAVE A? YES
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Equal(["A"], new PorRoster(r.Roster.FullName).Entries(null));
         Click(5, 13);                            // ADD CHARACTER TO PARTY
@@ -384,22 +347,22 @@ public class PartyMenuScreenTests
         var before = (byte[])c.Record.Clone();
         r.Key(Keys.M);
         var md = Assert.IsType<ModifyRequest>(r.Runner.Pending);
-        Assert.Equal(0, md.Field);
-        Assert.Equal(["KEEP", "EXIT"], md.Actions);
+        Assert.Equal(0, md.Page.Field);
+        Assert.Equal(["RAISE", "LOWER", "KEEP", "EXIT"], md.Page.Words);
         r.Key(Keys.Right);
         r.Key(Keys.Right);
         r.Key(Keys.Down);
         r.Key(Keys.Left);
-        r.Key(Keys.Enter);                       // ignored, as in the program
+        r.Key(Keys.Enter);                       // the lit word, RAISE
         r.Key(Keys.D8);                          // the keypad flag: 8 is Up
         r.Key(Keys.Up);                          // wraps to the hit points
-        Assert.Equal(CharacterModify.HpField, Assert.IsType<ModifyRequest>(r.Runner.Pending).Field);
+        Assert.Equal(ShellSheetPage.HpField, Assert.IsType<ModifyRequest>(r.Runner.Pending).Page.Field);
         r.Key(Keys.Left);
         r.Key(Keys.Right);
         r.Key(Keys.Right);
         r.Key(Keys.K);
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
-        var want = Expected(r, before, ModifyKey.Right, ModifyKey.Right, ModifyKey.Down, ModifyKey.Left, ModifyKey.Other,
+        var want = Expected(r, before, ModifyKey.Right, ModifyKey.Right, ModifyKey.Down, ModifyKey.Left, ModifyKey.Right,
             ModifyKey.Up, ModifyKey.Up, ModifyKey.Left, ModifyKey.Right, ModifyKey.Right, ModifyKey.Keep);
         Assert.Equal(want, c.Record);
         Assert.NotEqual(before, c.Record);
@@ -459,7 +422,8 @@ public class PartyMenuScreenTests
         r.Act(GameAction.Confirm);               // Modify again: the list opens on the entry last picked
         Assert.IsType<ModifyRequest>(r.Runner.Pending);
         r.Act(GameAction.MenuRight);
-        r.Act(GameAction.NextMember);            // RB: the highlight to EXIT
+        for (int k = 0; k < 3; k++)
+            r.Act(GameAction.NextMember);        // RB: the highlight to EXIT
         r.Act(GameAction.PreviousMember);        // LB: back to KEEP
         r.Act(GameAction.Confirm);               // A: Keep
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
@@ -483,15 +447,15 @@ public class PartyMenuScreenTests
         Click(5, 15);                            // MODIFY CHARACTER (row 12 + 3)
         Assert.IsType<ModifyRequest>(r.Runner.Pending);
         Click(2, 9, right: true);                // a right click on another field moves the cursor, no Exit
-        Assert.Equal(2, Assert.IsType<ModifyRequest>(r.Runner.Pending).Field);
+        Assert.Equal(2, Assert.IsType<ModifyRequest>(r.Runner.Pending).Page.Field);
         Click(5, 9);                             // raise
         Click(5, 9, right: true);                // lower
         Click(5, 9, right: true);
         Click(2, 18);                            // hit points
         Click(4, 18);                            // raise
         var md = Assert.IsType<ModifyRequest>(r.Runner.Pending);
-        Assert.Equal(CharacterModify.HpField, md.Field);
-        Click(md.Prompt!.Length, 24);            // KEEP
+        Assert.Equal(ShellSheetPage.HpField, md.Page.Field);
+        Click("RAISE LOWER ".Length, 24);        // KEEP
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Equal(Expected(r, before, ModifyKey.Down, ModifyKey.Down, ModifyKey.Right, ModifyKey.Left, ModifyKey.Left,
             ModifyKey.Down, ModifyKey.Down, ModifyKey.Down, ModifyKey.Down, ModifyKey.Right, ModifyKey.Keep), c.Record);
@@ -508,7 +472,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         r.Key(Keys.Enter);
         r.Key(Keys.Enter);
-        r.Key(Keys.Y);
+        r.Key(Keys.N);
         foreach (var k in new[] { Keys.H, Keys.E, Keys.R, Keys.O })
             r.Key(k);
         r.Key(Keys.Enter);
@@ -528,23 +492,19 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         r.Key(Keys.Enter);
         r.Key(Keys.Enter);
-        r.Key(Keys.Y);
+        r.Key(Keys.N);
         r.Key(Keys.Enter);                        // an empty line: asked again (0x1B7F3)
         Assert.IsType<TextRequest>(r.Runner.Pending);
         r.Key(Keys.Space);
-        r.Key(Keys.Space);
-        r.Key(Keys.Enter);                        // two spaces: kept as the name (DOS checks the length only)
-        var sheet = Assert.IsType<SheetRequest>(r.Runner.Pending);
-        Assert.Equal("  ", sheet.Character.Name);
+        r.Key(Keys.Enter);                        // blanks alone are no name
+        Assert.IsType<TextRequest>(r.Runner.Pending);
+        r.Key(Keys.A);
+        r.Key(Keys.Enter);
+        Assert.Equal("A", Assert.IsType<SheetRequest>(r.Runner.Pending).Character.Name);
     }
 
-    /// <summary>
-    /// DOSBox-X s66: the name is typed by START 0x7A73 from the prompt's length + 1 (column 17); the portrait menu
-    /// (0x1CD66) redraws only the portrait over the page left from before the name, so row 1 has no name, and its line
-    /// takes the colours 15 (words) and 10 (capitals and the lit word).
-    /// </summary>
     [PorFact]
-    public void Creation_types_the_name_after_the_prompt_and_the_portrait_menu_is_the_programs()
+    public void Creation_types_the_name_after_the_prompt_and_the_portrait_page_shows_it()
     {
         using var r = Start(31);
         r.Key(Keys.C);
@@ -555,7 +515,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         r.Key(Keys.Enter);
         r.Key(Keys.Enter);
-        r.Key(Keys.Y);
+        r.Key(Keys.N);
         var name = Assert.IsType<TextRequest>(r.Runner.Pending);
         Assert.Equal(16, name.Prompt.Length);     // "CHARACTER NAME: "
         r.Key(Keys.H);
@@ -567,14 +527,12 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         Assert.IsType<SheetRequest>(r.Runner.Pending);
         var page = Drawn(r);
-        Assert.Equal([0], Cell(page, 1, 1));       // no name on row 1
-        Assert.Equal([0], Cell(page, 2, 1));
-        // "HEAD BODY KEEP", HEAD lit: H E green (lit), B green (capital), O white, K green, E white.
-        Assert.Equal([10, 10, 10, 15, 10, 15], new[] { 0, 1, 5, 6, 10, 11 }.Select(c => Cell(page, c, 24).Max()));
+        Assert.NotEqual([0], Cell(page, 1, 1));    // the name on row 1
+        Assert.NotEqual([0], Cell(page, 27, 0));   // the portrait window's frame
     }
 
     [PorFact]
-    public void The_icon_editor_has_the_programs_menus_and_colours()
+    public void The_icon_editor_steps_colours_size_and_head()
     {
         using var r = Start(31);
         CreateToIcon(r);
@@ -582,7 +540,7 @@ public class PartyMenuScreenTests
         Assert.Equal("P12SE", main.Hotkeys);     // Parts color-1 color-2 Size Exit (DS:07E8)
         r.Key(Keys.D1);                           // color-1: the low nibbles
         var colours = Assert.IsType<IconRequest>(r.Runner.Pending);
-        Assert.Equal("WBHSALE", colours.Hotkeys); // the third word is the hair word (0x1D16B)
+        Assert.Equal("BALHSWE", colours.Hotkeys);
         r.Key(Keys.B);                            // body, byte 0xC1
         Assert.Equal("NPKE", Assert.IsType<IconRequest>(r.Runner.Pending).Hotkeys);
         var c = Assert.IsType<IconRequest>(r.Runner.Pending).Character;
@@ -603,6 +561,7 @@ public class PartyMenuScreenTests
         r.Key(Keys.E);
         r.Key(Keys.E);                            // leave the editor
         r.Key(Keys.Y);
+        r.Key(Keys.Y);                            // SAVE HERO?
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         var saved = new PorRoster(r.Roster.FullName).Load("HERO")!;
         Assert.Equal((before & 0xF0) | ((before + 1) & 0x0F), saved[IconEditor.Colours]);

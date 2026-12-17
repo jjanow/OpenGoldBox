@@ -4,7 +4,7 @@ using GoldBox.Data.Module;
 
 namespace GoldBox.Core.Tests;
 
-/// <summary>The module JSON schemas (docs/module-format.md §17.5) match the document types and the importer's output.</summary>
+/// <summary>The module JSON schemas (docs/module-format.md section 17.5) match the document types and the importer's output.</summary>
 public class ModuleSchemaTests
 {
     private static string SchemaFolder()
@@ -40,7 +40,6 @@ public class ModuleSchemaTests
         AmigaSoundDocument.RelativePath => typeof(AmigaSoundDocument),
         CotabAmigaSoundDocument.RelativePath => typeof(CotabAmigaSoundDocument),
         AmigaIconColoursDocument.RelativePath => typeof(AmigaIconColoursDocument),
-        AmigaTextPensDocument.RelativePath => typeof(AmigaTextPensDocument),
         ItemTypesDocument.RelativePath => typeof(ItemTypesDocument),
         _ when GoldBox.Data.Module.Por.PorRulesTables.Files.Any(f => f.Path == rel) =>
             GoldBox.Data.Module.Por.PorRulesTables.Files.First(f => f.Path == rel).Type,

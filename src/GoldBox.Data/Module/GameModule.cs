@@ -263,39 +263,6 @@ public sealed class GameModule : IGameContent
     public IReadOnlyList<string>? ModuleSpellNames() =>
         _spellNames ??= Modules.File(TextDocument.RelativePath) is { } tp ? ModuleJson.Read<TextDocument>(tp).SpellNames : null;
 
-    /// <summary>
-    /// The 3D view's tables: <c>rules/program.json</c>'s, else <c>rules/view.json</c> (a game whose other program
-    /// tables are not located: Curse), else null.
-    /// </summary>
-    private WindowFrameDocument? _windowFrame;
-    private bool _windowFrameRead;
-
-    /// <summary><c>rules/windowFrame.json</c> (Curse's stone frame tables), or null.</summary>
-    public WindowFrameDocument? WindowFrame()
-    {
-        if (!_windowFrameRead)
-        {
-            _windowFrameRead = true;
-            _windowFrame = Modules.File(WindowFrameDocument.RelativePath) is { } p
-                ? ModuleJson.Read<WindowFrameDocument>(p) : null;
-        }
-        return _windowFrame;
-    }
-
-    private LineFrameDocument? _lineFrame;
-    private bool _lineFrameRead;
-
-    /// <summary><c>rules/lineFrame.json</c> (SotSB's frame symbols), or null.</summary>
-    public LineFrameDocument? LineFrame()
-    {
-        if (!_lineFrameRead)
-        {
-            _lineFrameRead = true;
-            _lineFrame = Modules.File(LineFrameDocument.RelativePath) is { } p ? ModuleJson.Read<LineFrameDocument>(p) : null;
-        }
-        return _lineFrame;
-    }
-
     private OverlandPictureDocument? _overlandPicture;
     private bool _overlandPictureRead;
 
@@ -311,6 +278,10 @@ public sealed class GameModule : IGameContent
         return _overlandPicture;
     }
 
+    /// <summary>
+    /// The 3D view's tables: <c>rules/program.json</c>'s, else <c>rules/view.json</c> (a game whose other program
+    /// tables are not located: Curse), else null.
+    /// </summary>
     public PorViewTables? ViewTables() =>
         Program()?.View ?? (Modules.File(ViewTablesDocument.RelativePath) is { } p ? ModuleJson.Read<ViewTablesDocument>(p).ToTables() : null);
 
@@ -448,39 +419,6 @@ public sealed class GameModule : IGameContent
         return _cotabPalettes;
     }
 
-    private int[]? _textPens, _textHighlight, _row24;
-    private Dictionary<string, int>? _callPens;
-    private Dictionary<string, string>? _amigaStrings;
-
-    /// <summary><c>art/amiga/text-pens.json</c>'s call-site pens, or null.</summary>
-    public IReadOnlyDictionary<string, int>? AmigaCallPens()
-    {
-        AmigaTextPens();
-        return _callPens;
-    }
-
-    /// <summary><c>art/amiga/text-pens.json</c>'s Amiga wordings, or null.</summary>
-    public IReadOnlyDictionary<string, string>? AmigaStrings()
-    {
-        AmigaTextPens();
-        return _amigaStrings;
-    }
-
-    /// <summary><c>art/amiga/text-pens.json</c>'s row-24 colours (register, 12-bit colour pairs), or null.</summary>
-    public int[]? AmigaRow24()
-    {
-        AmigaTextPens();
-        return _row24;
-    }
-    private bool _textPensRead;
-
-    /// <summary><c>art/amiga/text-pens.json</c>'s highlight (bar, text and pass-2 pen), or null.</summary>
-    public int[]? AmigaTextHighlight()
-    {
-        AmigaTextPens();
-        return _textHighlight;
-    }
-
     private byte[]? _sotsbAmigaFont;
     private bool _sotsbAmigaFontRead;
 
@@ -496,30 +434,6 @@ public sealed class GameModule : IGameContent
                 _sotsbAmigaFont = [.. rows.Select(v => (byte)v)];
         }
         return _sotsbAmigaFont;
-    }
-
-    /// <summary><c>art/amiga/text-pens.json</c>'s 16 pens (registers 16–30, even), or null (no Amiga text font).</summary>
-    public int[]? AmigaTextPens()
-    {
-        if (!_textPensRead)
-        {
-            _textPensRead = true;
-            if (Modules.File(AmigaTextPensDocument.RelativePath) is { } p
-                && ModuleJson.Read<AmigaTextPensDocument>(p) is { Pens: { Length: 16 } pens } doc && pens.All(v => v is >= 16 and < 31))
-            {
-                _textPens = pens;
-                if (doc.Highlight is [>= 16 and < 32, >= 0 and < 16, >= 0 and < 16] lit)
-                    _textHighlight = lit;
-                if (doc.Row24 is { Length: > 0 } r && r.Length % 2 == 0
-                    && r.Select((v, i) => i % 2 == 0 ? v is >= 0 and < 32 : v is >= 0 and <= 0xFFF).All(b => b))
-                    _row24 = r;
-                if (doc.CallPens is { Count: > 0 } cp && cp.Values.All(v => v is >= 0 and <= 30))
-                    _callPens = cp;
-                if (doc.Strings is { Count: > 0 } st)
-                    _amigaStrings = st;
-            }
-        }
-        return _textPens;
     }
 
     private readonly Dictionary<(string, int), (ArtDocument Doc, string Path)?> _art = [];

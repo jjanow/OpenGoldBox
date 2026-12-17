@@ -45,11 +45,8 @@ public sealed partial class PodStartMenuHost
             Line(c.Name + T("PartyMsg.ChangeNotQualified", " doesn't qualify."));
             return PodClassChange.None;
         }
-        var rows = list.Select(Name).ToList();
-        rows.Add(T("Pick.Exit", "Exit").Trim()); // the menu's Exit word: answer 0x11
-        int pick = P.Menu(T("PartyMsg.ChangeHeading", "Pick New Class"), rows, true);
-        if (pick >= list.Count)
-            return PodClassChange.None;
+        if (P.PickPage(T("PartyMsg.ChangeHeading", "Pick New Class"), [.. list.Select(Name)]) is not { } pick)
+            return PodClassChange.None; // Exit: answer 0x11
         int cls = change.ClassOfName(Name(list[pick]), Name);
         var stats = new PodLevelStats(_program?.Program.Ds.ToArray() ?? DsOf(recalc));
         int answer = PodClassChange.Change(c, cls, m =>

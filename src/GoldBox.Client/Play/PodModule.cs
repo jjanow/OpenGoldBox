@@ -361,13 +361,19 @@ public sealed class PodModule
         MenuHighlight highlight, Func<ExploreScreenParts>? parts = null)
     {
         var art = CombatArt.Pod(game, (name, id) => Content is GameModule m ? m.ArtData(name, id) : null,
-            View is { } v ? v.LoadColours : null);
+            View is { } v ? v.LoadIconColours : null);
         var flow = Flow?.Invoke(game);
         var p = parts?.Invoke() ?? new ExploreScreenParts();
         if (Hooks.Save is { } save)
             player.ModuleSave = () => save(game);
+        var pages = PartyMenuFlow.PagesOnly(runner.Ask, player.Resources, highlight);
         var screen = new ExploreScreen(game, player, runner, host, null, new PodViewWindow(game, player, View, font), art, highlight)
         {
+            // creation's, Modify's and the icon editor's pages: the party menu screen over this one
+            PartyPages = () => new PartyMenuScreen(pages, runner, host, font, player.Resources, null, _ => throw new NotSupportedException("pages only"))
+            {
+                Combat = art, Overlay = true, OptionGroups = p.OptionGroups, Sound = p.Sound, MainMenu = p.MainMenu,
+            },
             AfterAdventure = flow is null ? () => false : flow.AreaLoopEnded,
             PartyTools = p.PartyTools,
             OptionGroups = p.OptionGroups,

@@ -40,18 +40,12 @@ public static class SotsbProgramImport
         else
             report.Notes.Add($"text/en.json: {SotsbTextCatalog.PairedWithCotab} of Curse's " +
                              $"{CotabTextCatalog.Overlay.Count + CotabTextCatalog.Image.Count} text keys, " +
-                             $"{SotsbTextCatalog.OwnKeys.Count} of SotSB's own (the others: re/sotsb-program-tables.md §1)");
+                             $"{SotsbTextCatalog.OwnKeys.Count} of SotSB's own (the others: re/sotsb-program-tables.md section 1)");
 
         if (program.ViewTables() is { } view)
             ModuleJson.Write(im.Out(ViewTablesDocument.RelativePath), ViewTablesDocument.From(view));
         else
             report.Notes.Add("START.EXE: wall-piece table not found in the expanded image: no rules/view.json");
-
-        // The window frame's symbols (root:1a90, root:1c69; sotsb-start-menu.md §6).
-        if (SotsbWindowFrame.Read(program.Program) is { } frame)
-            ModuleJson.Write(im.Out(LineFrameDocument.RelativePath), frame);
-        else
-            report.Notes.Add("START.EXE: the frame symbols were not found: no rules/lineFrame.json (the braid is drawn)");
 
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
@@ -74,7 +68,7 @@ public static class SotsbProgramImport
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
         if (!texts.Keys.Any(k => k.StartsWith(SotsbTextCatalog.ItemWordKey, StringComparison.Ordinal)))
             report.Notes.Add("text/en.json: the item name words were not found (items show no names)");
-        report.Notes.Add("rules/turnUndead.json is not written: SotSB has no turning (re/sotsb-program-tables.md §5)");
+        report.Notes.Add("rules/turnUndead.json is not written: SotSB has no turning (re/sotsb-program-tables.md section 5)");
     }
 
     /// <summary>The decoded rules files of the tables found (each null when its table was not found or does not

@@ -1,6 +1,6 @@
 # Curse of the Azure Bonds: start menu, new game and save writer (DOS v1.3)
 
-Status: **program read** (s94, `cotab13`; Create, Train and Modify s95, the icon editor and H s117, §4a, each checked
+Status: **program read** (s94, `cotab13`; Create, Train and Modify s95, the icon editor and H s117, section 4a, each checked
 under emulation). The menu
 routine was **checked under emulation**: 600 cases, every menu state, entry routine call and ending matched
 (`tools/scripts/cotab_startmenu_oracle.py` → `tests/fixtures-private/cotab/startmenu-oracle.json`,
@@ -26,7 +26,7 @@ in Ghidra's order. Texts are named by catalogue key (`CotabTextCatalog`, importe
 ## 1. Main program (root:0130–0352)
 
 After the unit initialisers, the start-up `tpov_0060:0054` runs. Then:
-- The introduction `tpov_0039:0632` (§1a), unless ParamStr(1) equals the word at root:0000 (root:0169–0178, a string
+- The introduction `tpov_0039:0632` (section 1a), unless ParamStr(1) equals the word at root:0000 (root:0169–0178, a string
   compare; catalogue key `PartyMsg.StartWord`).
 - The title menu (root:017f–01ca): `tpov_0104:03d8` with the prompt root:0006 and the words root:0025 ("Play Demo"),
   colours 13 / 10 / 15, under a time-out: DS:72B0 = 3000 hundredths of a second (30 s), answer key D (DS:72B4). The
@@ -39,7 +39,7 @@ Then the loop:
 1. Disk: DS:5C08 = 2, or 1 and the game speed DS:4FC2 = 9 for the demo (root:01f6–0236).
 2. The start menu `tpov_00a7:01cc` (skipped by the demo).
 3. The map loader's set-up `tpov_0116:0165`.
-4. The area loop `tpov_003c:3758` (`cotab-ecl.md` §7). In the demo it starts script 82 on disk 1 with nobody in the
+4. The area loop `tpov_003c:3758` (`cotab-ecl.md` section 7). In the demo it starts script 82 on disk 1 with nobody in the
    party and runs only the script's vector 4.
 5. The new-game reset `tpov_0060:06e5`.
 6. With the demo flag still set (root:02c7–031f): the introduction again, then the title menu with DS:72B0 = 1000
@@ -258,11 +258,11 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
   the fight's line): 13.6 s in DOSBox-X at 3000 cycles, 2.5 s at 20000 cycles, 2.8 s in the Client. The other text
   pages: 6.8–7.2 s at 3000 cycles, 1.2–1.3 s at 20000, 5.8–7.2 s in the Client. The page's script bytes (script 82,
   $9AE0–$9B0B) are eleven `CALL $6803` (44 bytes; "twelve" in the s122 notes was a miscount) after the text, and no DELAY command before the fight (the other pages end in
-  four DELAYs). `cotab-ecl.md` §6 reads CALL $6803 as the next frame of the picture's animation and then
+  four DELAYs). `cotab-ecl.md` section 6 reads CALL $6803 as the next frame of the picture's animation and then
   `root:57f9` (speed × 100 ms): at the demo's speed 9 that is 11 × 0.9 s = 9.9 s of the 10.8 s the Client lacked (its
   CALL handler does nothing for $6803: no frame step, no pause). So the time is a program delay, not loading. The
-  20000-cycle figures are not usable for delays (Delay runs short there, §4a). **Not changed** (pace: the user's
-  call); what to build is CALL $6803's frame step and pause. **Built s124** (`cotab-ecl.md` §6, the handler read
+  20000-cycle figures are not usable for delays (Delay runs short there, section 4a). **Not changed** (pace: the user's
+  call); what to build is CALL $6803's frame step and pause. **Built s124** (`cotab-ecl.md` section 6, the handler read
   whole): each call draws the set's current frame, steps the index and holds speed × 100 ms. The Client on Xvfb
   (`client_xvfb.sh start :61 --module … --cotab … --seed 1 --sound off`, the title menu's 30 s time-out,
   `fight_frames.py grab :61 client OUT.npz --font 8X8D1.DAX --seconds 100`; second run of the demo's pages): the
@@ -319,7 +319,7 @@ the Client passes facing 2 and the ended game's DS:4FD7 / 4FD8.
 
 ## 3. The start menu `tpov_00a7:01cc` (OVR 0x201B3)
 
-PoR's party menu 0x19AE0 (`start-menu.md` §2) with a twelfth entry, H, the human's class change. The routine:
+PoR's party menu 0x19AE0 (`start-menu.md` section 2) with a twelfth entry, H, the human's class change. The routine:
 
 1. On entry: DS:4FD3 is kept in a local and set to 0, and DS:75A1 (the debug flag) = 0.
 2. Each redraw: the window `root:1330`; the party list `tpov_00ed:0798` when someone is current; the enabled bytes;
@@ -360,8 +360,8 @@ entry runs when its byte is set:
 - **C, D, M, T, H, V, A, L**: Create `:0752`, Drop `:25da`, Modify `:2830`, Train `:4d07`, H `tpov_00fe:0eed`,
   View `tpov_00af:0b70`, Add `:3648`, Load `tpov_00a1:37b5`.
 - **R** (with a current member): an NPC (0xF7 ≥ 0x80) goes to Drop. Anyone else goes through the roster writer
-  `tpov_00a1:0dfc` with no stem, then `tpov_00a7:3a25(1, 0)` (`cotab-ecl.md` §7: removed; $7F3E − 1).
-- **S** (and the party list not empty): the save writer `tpov_00a1:3f5e` (§5).
+  `tpov_00a1:0dfc` with no stem, then `tpov_00a7:3a25(1, 0)` (`cotab-ecl.md` section 7: removed; $7F3E − 1).
+- **S** (and the party list not empty): the save writer `tpov_00a1:3f5e` (section 5).
 - **B**: when (the list is not empty and $4CFD = 0) or the demo flag is set (`BeginAllowed`). $4CFD = 255 after the
   end game (PROGRAM 8), so a finished game cannot begin again. Begin restores DS:4FD3 from the entry. With DS:4FDB = 0
   and DS:72A4 ≠ 0x50 it redraws (`root:1582` when DS:4FD3 = 3, else `root:1466`) and calls `tpov_00ed:0798`; with
@@ -375,11 +375,11 @@ entry runs when its byte is set:
   DS:75A1 is toggled and one of two messages shown through `tpov_00ed:172c`. Train with it (read s165,
   `tpov_00a7:4d07`): no status refusal, no 1,000 test, a held class whose XP is short of its next level counts and the
   XP is raised to that level's (before the two-levels-up cap), no hall messages, the mask without the hall byte, no
-  fee; exactly the Amiga's free training (`cotab-amiga-art.md` §7.2). Ported (`PartyMenuFlow.RunCotab` →
+  fee; exactly the Amiga's free training (`cotab-amiga-art.md` section 7.2). Ported (`PartyMenuFlow.RunCotab` →
   `CotabTraining.Check` / `Train` with freeTraining); `cotab/train-debug-oracle.json` (`cotab_chargen_oracle.py …
   train-debug`, 900 cases), `CotabCharacterCreationProgramTests.Debug_train_matches_tpov_00a7_4d07_under_emulation`.
 
-The routine is also PROGRAM 0's menu (`tpov_00a7:0000`, then `:01cc`; `cotab-ecl.md` §6): the same loop on the
+The routine is also PROGRAM 0's menu (`tpov_00a7:0000`, then `:01cc`; `cotab-ecl.md` section 6): the same loop on the
 running game, where Begin returns to the script. Client: `ClientPlayer.CotabHall` runs the Curse flow on the game
 (`CotabMenuHooks.Hall`).
 
@@ -403,7 +403,7 @@ plus the calls and the ending. On 600 cases (seed 1201: 51 Begin, 49 quit, 500 k
 
 ## 4. The menu's entries
 
-**Load** `tpov_00a1:37b5` (`cotab-ecl.md` §7 "Loading a save"). It does not leave the menu: the menu stays up with the
+**Load** `tpov_00a1:37b5` (`cotab-ecl.md` section 7 "Loading a save"). It does not leave the menu: the menu stays up with the
 loaded party, and DS:4FDB = 1 makes Begin enter the loaded game. Engine: `PorGame.LoadCotabSave` loads (memory, LoadChar
 per member, map and wall sets) and runs nothing; `RunCotabBegin` then runs `EclVm.RunLoadedGame`. Load is offered only
 with nobody current. Its slot question is the routine's own string "Load Which Game: " (OVR 0x1EE80, in the constant pool
@@ -499,7 +499,7 @@ the note at column 16), the list after each End and after the pick, the Hillsfar
 menu after the Pool pick are 0 pixels apart; the two added characters show the same AC and HP on both sides.
 - **Hillsfar leaves the hall flag set.** Every Hillsfar path ends in the merge `tpov_00a1:1f35`, whose silent
   training writes $7EA8 := 0xFF and never puts it back. The start menu then offers Train (and H to a human) until
-  it ends (§3: the flag is cleared when the menu returns). Seen in DOSBox-X (CLERIC.HIL added: Train and H on the
+  it ends (section 3: the flag is cleared when the menu returns). Seen in DOSBox-X (CLERIC.HIL added: Train and H on the
   menu). An original bug, fixed in the Client (decided s123, `original-bugs.md`): `PartyMenuFlow.CotabAdd` puts the
   flag back to its value before the add, so the start menu shows no Train and no H after a Hillsfar add.
 - **A missing file.** The merge opens the `.GUY` / `.CHA` through `root:5eb7(file, 0, label, path)`. That routine
@@ -522,7 +522,7 @@ menu after the Pool pick are 0 pixels apart; the two added characters show the s
   `CotabStartMenuFlowTests.Add_from_hillsfar_names_the_missing_merge_file_once_and_adds_nobody`.
 
 **Create, Modify, Train, H, View.** Create (`:0752`), Modify (`:2830`), Train (`:4d07`), H (`tpov_00fe:0eed`) and
-the icon editor (`:3ec6`) are in §4a. View uses PoR's character pages on the Curse record (the G8 raw-offset items:
+the icon editor (`:3ec6`) are in section 4a. View uses PoR's character pages on the Curse record (the G8 raw-offset items:
 AC and HP read PoR's fields).
 
 ## 4a. Create, Train and Modify (s95)
@@ -680,7 +680,7 @@ The race limits are by race, class and level with current Str 0x11 / Int 0x13:
 - magic-user spells need Int 9. The armoured human's test applies only with DS:4FD3 = 5.
 
 The Client's hall byte is $7EA8's low byte. DS:8B89 is the end game's flag (PROGRAM 8 sets it at `tpov_003c:3169`,
-`cotab-ecl.md` §6; the inits clear it): training is free after the end sequence. Client: `EclMemory.EndGameTrainFree`.
+`cotab-ecl.md` section 6; the inits clear it): training is free after the end sequence. Client: `EclMemory.EndGameTrainFree`.
 
 ### Modify `tpov_00a7:2830` (OVR 0x22817)
 
@@ -754,7 +754,7 @@ walks of 0..60 keys with Escape and extended keys, No answers, the video byte 0 
 ### H, the class change `tpov_00fe:0eed` (OVR 0x3BB4D; s117)
 
 Called with the current character. The menu offers it only in a hall (or with the debug flag) to a human with no
-old class (§3).
+old class (section 3).
 
 1. **The list.** A heading node (`PartyMsg.ChangeHeading`), then one node for each class of the race's row DS:3FFA +
    14·race (a count, then the codes) that passes the test `:0d3e`. The loop counter is the global DS:7761.
@@ -798,13 +798,11 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
 
 - **Fix set.** Create and Train run with the fix set the loader uses (`CotabTraining.Fixes.Fixed`: thief skills
   without the stale 7, `original-bugs.md` "Thief skills +7"); the byte checks use `Faithful`.
-- **Modify.** The Client asks the whole name with its text prompt (`CotabModify.SetName`); the program edits it key by
-  key at row 1 (a Client difference).
-- **Icon editor.** `PartyMenuFlow.EditIcon` with Curse's lines and words from the module's texts
-  (`CotabIconMenu`), in Create after the name and in the camp's Alter Icon. The Client draws EGA, so the CGA refusal
-  never shows. A module imported before s117 lacks `PartyMsg.IconMenu1..5` and shows our wording with the same
-  hotkeys: import again.
-- **H.** `PartyMenuFlow.CotabChangeClass`: the list (rows at column 1, no two-space lead), then the message through
+- **Modify.** The shell's screen (`ShellModify`, s203) asks the whole name (`CotabModify.SetName`); the program edits it key
+  by key at row 1.
+- **Icon editor.** The shell's (`ShellIcon`, s203) on `IconEditor`, in Create after the name and in the camp's Alter Icon.
+  The Client draws EGA, so the CGA refusal never shows.
+- **H.** `PartyMenuFlow.CotabChangeClass`: the list (the shell's page, s203), then the message through
   the hall's bottom line for speed × 100 ms (`HallScreens.Message(…, cotab: true)`). The refusal is red on white
   cells (`HallState.MessageGround`). The thief skills' stale bonus follows the fix set.
 - **Tried on Xvfb** (s117, a fresh import, no `--save`): Create to the name, then the editor by keyboard (Parts →
@@ -834,7 +832,7 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
     (`goldbox-import cotab L/game2 L/mod2`). Keys: Play, the wheel, `l a`, `h` (MATHEW's list), `e`, End × 4, `h`
     (the refusal; frames with `fight_frames.py grab … --rule '.*=h' --presses 1 --tail 1.5`), End, `h`, End, `s`;
     then `b`, Return × 2, `e a i`.
-- J's debug flag offers Train and H everywhere; its Train is ported (s165, §3 J).
+- J's debug flag offers Train and H everywhere; its Train is ported (s165, section 3 J).
 - **Tried on Xvfb** (s95, `--module` of a fresh import, `--cotab`): Create through the four lists, roll again, the name,
   Save, then Add listing the new roster file. **The roll page shows wrong values** (AC 60, HP 0, Str 0): the character
   page still reads PoR's record offsets (PLAN step 1, G8).
@@ -862,10 +860,10 @@ matched byte for byte by `CotabClassChangeProgramTests`: the classes offered, th
    "CHRDAT" + letter + n (`cotab-character-format.md` "Save game"). The eight 41-byte slots are a stack buffer the
    program never clears: the bytes after each stem and the unused slots are stack leftovers, which no reader uses
    (written as 0 by the engine).
-6. **Members.** For each member, `0dfc(stem, record)` (§4), then the roster erase `0c90`.
+6. **Members.** For each member, `0dfc(stem, record)` (section 4), then the roster erase `0c90`.
 7. DS:5D0B = 1.
 
-DS:4FD3 when it writes: 0 at the start menu (§3), 2 in camp (the camp menu `tpov_009d:242b` sets DS:4FD3 = 2 and
+DS:4FD3 when it writes: 0 at the start menu (section 3), 2 in camp (the camp menu `tpov_009d:242b` sets DS:4FD3 = 2 and
 restores it when it leaves), the area loop's 3 / 4 elsewhere. DS:4FD4 is what the last load or mode change left.
 
 Engine:
@@ -900,13 +898,13 @@ Checked (`CotabSaveWriterTests`):
 
 ## 7. Open items (s151: all settled or gaps named)
 
-- J (OVR 0x2064D): ported (§1's second word; it toggles DS:75A1 and shows the message `PartyMsg.FreeTrainingOn` /
-  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes in training: ported s165 (§3 J).
+- J (OVR 0x2064D): ported (section 1's second word; it toggles DS:75A1 and shows the message `PartyMsg.FreeTrainingOn` /
+  `FreeTrainingOff` through `tpov_00ed:172c`). What DS:75A1 changes in training: ported s165 (section 3 J).
 - Create's, Train's and Modify's pages draw through PoR's character page (G8).
-- The icon editor and H: settled s122 (§4a "Against DOSBox-X").
-- Add's Pool and Hillsfar lists: compared s122 (§4 Add); the missing-file loop run in DOSBox-X s125 (§4 Add).
+- The icon editor and H: settled s122 (section 4a "Against DOSBox-X").
+- Add's Pool and Hillsfar lists: compared s122 (section 4 Add); the missing-file loop run in DOSBox-X s125 (section 4 Add).
 - Begin's redraw choices: display only.
-- The writer's disk-space check (§5 step 2): ported s122.
+- The writer's disk-space check (section 5 step 2): ported s122.
 - PROGRAM 0's Load: allowed by the routine only with an empty party; the Client's hall runs it as the start menu's.
   Read s120: the handler `tpov_003c:30fe` runs `tpov_00a7:0000` and `:01cc`, then the redraw `tpov_00ed:2a29` unless
   DS:72A4 = 0x50 or $4BE6 ≠ 0, and the script goes on after the PROGRAM command. The loader `tpov_00a1:37b5` is the
@@ -918,7 +916,7 @@ Checked (`CotabSaveWriterTests`):
     script loop: the next command is read at the old code pointer, from the script area the save brought.
   - A save made under the same script as the hall: the bytes are the same, the hall's script goes on after its
     PROGRAM 0 on the loaded memory and ends; the area loop then finds no NEWECL, writes $4BF2 := DS:8B78 (the same
-    id), runs its loaded-game redraw (`cotab-ecl.md` §7: DS:4FDB ≠ 0 and DS:4FD3 ≠ 3) and clears DS:4FDB. Net: the
+    id), runs its loaded-game redraw (`cotab-ecl.md` section 7: DS:4FDB ≠ 0 and DS:4FD3 ≠ 3) and clears DS:4FDB. Net: the
     loaded game at its saved place; the new script's init and vector 4 do not run, the tail of the hall's event does.
   - A save made under another script: the code pointer lands at the hall's offset inside the other script's bytes
     (anywhere, also inside a command), and the loop writes the hall's id over the save's $4BF2. What runs is

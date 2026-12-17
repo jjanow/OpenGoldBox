@@ -24,8 +24,8 @@ black. The Client draws the Curse frame's mask colour as 0, unmasked (`Chrome.Fr
 | `root:17bd` | 1330, divider row 2 from 0B78 (`tpov_00af`) |
 | `root:16c7` | the fight screen: clears (0, 0)–(39, 23); row 0 from 0B50; columns 0 / 22 / 39 rows 0–22 from DS:0C3D / 0C54 / 0C6B; row 22 from 0BA0 |
 
-Every table value is 0–9. A module carries them in `rules/windowFrame.json` (`WindowFrameDocument`, located by
-`CotabWindowFrame.Read`: the 24 `mov al,[di+imm16] / xor ah,ah / add ax,0x11E|0x114` reads in root:1330–17FD).
+Every table value is 0–9. They are located by the 24 `mov al,[di+imm16] / xor ah,ah / add ax,0x11E|0x114` reads in
+root:1330–17FD. A module does not carry them (dropped s203: the shell draws its own frame).
 The s112 note that Curse draws no inner view box was wrong: it draws it in gold stone (DOSBox-X s114, save at
 script 1).
 

@@ -384,7 +384,7 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(0); // yes
         r.Flow.Run();
         Assert.True(r.Quit);
-        Assert.Equal(2, r.Asked.OfType<SheetRequest>().Count());
+        Assert.Equal(3, r.Asked.OfType<SheetRequest>().Count()); // two rolls, SAVE TESTER?
         Assert.Equal(7, r.Asked.OfType<IconRequest>().Count());
         var files = CotabRosterFiles.Read(r.Roster, "TESTER");
         Assert.NotNull(files);
@@ -623,6 +623,7 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(ModifyKey.Right);
         r.Answers.Enqueue(ModifyKey.Up);
         r.Answers.Enqueue(ModifyKey.Up);
+        r.Answers.Enqueue(new GoldBox.Core.Shell.ShellModifyAnswer(ModifyKey.Other, Rename: true));
         r.Answers.Enqueue("wizard");
         r.Answers.Enqueue(ModifyKey.Keep);
         Assert.Throws<InvalidOperationException>(() => r.Flow.Run());
@@ -698,7 +699,7 @@ public class CotabStartMenuFlowTests
     /// <summary>
     /// The hall's menu (PROGRAM 0) with every member removed offers Load; Begin after it ends the running script
     /// (the program returns into the hall's script over the loaded script area: original-bugs.md) and hands the loaded
-    /// game on with DS:4FD3 of the menu's entry (docs/re/cotab-start-menu.md §7).
+    /// game on with DS:4FD3 of the menu's entry (docs/re/cotab-start-menu.md section 7).
     /// </summary>
     [CotabDataFact]
     public void The_halls_load_then_begin_drops_the_running_script_for_the_loaded_game()
@@ -756,7 +757,7 @@ public class CotabStartMenuFlowTests
     /// s122 shows none). The cell after the typed text stays black.
     /// </summary>
     [CotabDataFact]
-    public void The_name_prompt_shows_the_typed_text_and_no_cursor()
+    public void The_name_prompt_shows_the_typed_text_and_the_cursor()
     {
         using var r = Start(screens: true);
         var host = new Screens();
@@ -785,12 +786,14 @@ public class CotabStartMenuFlowTests
         }
         Pass();
         Assert.IsType<TextRequest>(r.Runner.Pending);
-        Assert.True(Blank(prompt.Length + 1)); // empty: nothing after the prompt
+        Assert.False(Blank(prompt.Length + 1)); // the cursor
+        Assert.True(Blank(prompt.Length + 2));
         Pass(Microsoft.Xna.Framework.Input.Keys.A);
         Pass(Microsoft.Xna.Framework.Input.Keys.B);
         Assert.False(Blank(prompt.Length + 1));
         Assert.False(Blank(prompt.Length + 2));
-        Assert.True(Blank(prompt.Length + 3)); // no cursor after the text
+        Assert.False(Blank(prompt.Length + 3)); // the cursor after the text
+        Assert.True(Blank(prompt.Length + 4));
         // Return ends the line; the runner's work is over then and the screen hands over (the test host's Quit throws).
         Assert.Throws<InvalidOperationException>(() => Pass(Microsoft.Xna.Framework.Input.Keys.Enter));
         Assert.Equal("AB", typed);

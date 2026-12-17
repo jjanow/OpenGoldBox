@@ -262,6 +262,14 @@ public sealed partial class ClientPlayer : IPodPlayer
     string IShellUi.InputText(string prompt, int maxLength) => Shell.InputText(prompt, maxLength);
     void IShellUi.TextPage(IReadOnlyList<string> lines) => Shell.TextPage(lines);
 
+    // the character pages: the party menu screen over the explore screen (ExploreScreen.PartyPages)
+    int? IShellUi.PickPage(string title, IReadOnlyList<string> rows) => CharacterPages.Pick(runner.Ask, title, rows);
+    bool IShellUi.SheetQuestion(EclCharacter member, ShellSheet sheet, string question) =>
+        CharacterPages.SheetQuestion(runner.Ask, member, sheet, question);
+    ShellModifyAnswer IShellUi.ModifyPage(ShellModifyPage page) => CharacterPages.Modify(runner.Ask, page);
+    int? IShellUi.IconMenu(ShellIconPage page) => CharacterPages.Icon(runner.Ask, page);
+    bool IShellUi.IconQuestion(ShellIconPage page, string question) => CharacterPages.IconQuestion(runner.Ask, page, question);
+
     // ---- Saves -----------------------------------------------------------------------------------------------------
 
     /// <summary>The slot a Pools of Darkness save goes into: the save list while it is on (<see cref="SaveBook.PageOn"/>), else

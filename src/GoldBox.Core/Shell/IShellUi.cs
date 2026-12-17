@@ -1,3 +1,5 @@
+using GoldBox.Core.Game;
+
 namespace GoldBox.Core.Shell;
 
 /// <summary>
@@ -76,6 +78,39 @@ public interface IShellUi
 
     /// <summary>A full-screen page of text <paramref name="lines"/>, shown until a key.</summary>
     void TextPage(IReadOnlyList<string> lines);
+
+    // ---- The character pages (creation, Modify, the icon editor). A front end without one answers with its menus. -------
+
+    /// <summary>A page of its own with <paramref name="rows"/> under <paramref name="title"/>, SELECT and EXIT on the bottom
+    /// row (creation's lists, the class change): the row, or null when the player left.</summary>
+    int? PickPage(string title, IReadOnlyList<string> rows) =>
+        VerticalMenu(title, [.. rows, "EXIT"]) is int i && i >= 0 && i < rows.Count ? i : null;
+
+    /// <summary>The character page of <paramref name="member"/> with the yes / no <paramref name="question"/> under it, opened
+    /// on YES: true on yes.</summary>
+    bool SheetQuestion(Ecl.EclCharacter member, ShellSheet sheet, string question) => YesNo(question);
+
+    /// <summary>Modify's page (<see cref="ShellModifyPage"/>): the player's next key. Escape answers Exit.</summary>
+    ShellModifyAnswer ModifyPage(ShellModifyPage page)
+    {
+        const int up = -1001, down = -1002, left = -1003, right = -1004;
+        return MenuLine(null, page.Words, new ShellMenuKeys(up, down, left, right)) switch
+        {
+            up => new(ModifyKey.Up),
+            down => new(ModifyKey.Down),
+            left => new(ModifyKey.Left),
+            right => new(ModifyKey.Right),
+            int word => page.Answer(word),
+            null => new(ModifyKey.Exit),
+        };
+    }
+
+    /// <summary>The icon editor's page (<see cref="ShellIconPage"/>: the old and the new icon) with one of its menus: the
+    /// word's index, or null on Escape.</summary>
+    int? IconMenu(ShellIconPage page) => MenuLine(null, page.Words, new ShellMenuKeys { Hotkeys = page.Hotkeys });
+
+    /// <summary>The icon editor's question over its page: true on yes.</summary>
+    bool IconQuestion(ShellIconPage page, string question) => YesNo(question);
 }
 
 /// <summary>A list page's answer (<see cref="IShellUi.ListPage(string?, IReadOnlyList{string}, IReadOnlyList{string})"/>):

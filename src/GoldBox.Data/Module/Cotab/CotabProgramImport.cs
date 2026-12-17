@@ -6,7 +6,7 @@ using GoldBox.Data.Module.Por;
 namespace GoldBox.Data.Module.Cotab;
 
 /// <summary>
-/// The program part of Curse's import (docs/module-format.md §16.1; docs/re/cotab-program-tables.md): <c>text/en.json</c>
+/// The program part of Curse's import (docs/module-format.md section 16.1; docs/re/cotab-program-tables.md): <c>text/en.json</c>
 /// (the catalogue's strings, spell names 1–100, the page prompt) and the decoded rules files Curse's program was
 /// located for, under the <c>cotab-1.3</c> rules profile. No <c>rules/program.json</c>: the engine's raw-DS readers
 /// use PoR's fixed offsets, so Curse's data segment is not handed to them.
@@ -38,7 +38,7 @@ public static class CotabProgramImport
             report.Notes.Add("GAME.OVR is not the v1.3 overlay: no program texts");
         else
             report.Notes.Add($"text/en.json: {CotabTextCatalog.PairedWithPor} of PoR's {PorTextCatalog.Overlay.Count + PorTextCatalog.Image.Count} " +
-                             "text keys (the others are PoR-only texts or have no Curse string: re/cotab-program-tables.md §1)");
+                             "text keys (the others are PoR-only texts or have no Curse string: re/cotab-program-tables.md section 1)");
 
         if (ViewTables(game) is { } view)
             ModuleJson.Write(im.Out(ViewTablesDocument.RelativePath), ViewTablesDocument.From(view));
@@ -49,11 +49,6 @@ public static class CotabProgramImport
             ModuleJson.Write(im.Out(OverlandPictureDocument.RelativePath), marker);
         else
             report.Notes.Add("GAME.OVR: the overland marker's tables not found: no rules/overlandPicture.json");
-
-        if (CotabWindowFrame.Read(program.Program) is { } frame)
-            ModuleJson.Write(im.Out(WindowFrameDocument.RelativePath), frame);
-        else
-            report.Notes.Add("START.EXE: the window frame's tables not found: no rules/windowFrame.json");
 
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
@@ -98,7 +93,7 @@ public static class CotabProgramImport
 
     /// <summary>
     /// Curse's sky list DS:0A8A (the redraw <c>tpov_010d:00ba</c> indexes it by $4BFD / $4BFE), 80 bytes before the
-    /// piece table DS:0ADA; PoR's list sits 102 bytes before its table (cotab-program-tables.md §4b). Null when out of
+    /// piece table DS:0ADA; PoR's list sits 102 bytes before its table (cotab-program-tables.md section 4b). Null when out of
     /// range or not 16 EGA colours.
     /// </summary>
     public static byte[]? SkyColours(byte[] exe, int layoutOffset)

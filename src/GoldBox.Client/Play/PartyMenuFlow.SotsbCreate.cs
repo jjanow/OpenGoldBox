@@ -1,3 +1,4 @@
+using GoldBox.Core.Shell;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 
@@ -33,54 +34,24 @@ public sealed partial class PartyMenuFlow
         var cc = new SotsbCharacterCreation(ds, n => Random.Next((ushort)n), recalc, SotsbPartyMove());
         string Name(int table, int size, int i) =>
             SotsbCharacterCreation.Name(ds, table, size, i) ?? i.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        string? select = ST("PickSelect");
-        if (Pick([.. SotsbCharacterCreation.RaceCodes.Select(r => Name(SotsbCharacterCreation.RaceNames, 9, r))], "PickRace",
-                ST("PickRace"), select) is not { } race)
-            return;
-        cc.PickRace(SotsbCharacterCreation.RaceCodes[race]);
-        if (Pick([Name(SotsbCharacterCreation.GenderNames, 7, 0), Name(SotsbCharacterCreation.GenderNames, 7, 1)], "PickGender",
-                ST("PickGender"), select) is not { } gender)
-            return;
-        cc.PickGender(gender);
-        var classes = cc.ClassChoices();
-        if (Pick([.. classes.Select(k => Name(SotsbCharacterCreation.ClassNames, 27, k))], "PickClass", ST("PickClass"), select)
-            is not { } cls)
-            return;
-        cc.PickClass(classes[cls]);
-        var aligns = cc.AlignmentChoices();
-        if (Pick([.. aligns.Select(a => Name(SotsbCharacterCreation.AlignmentNames, 17, a))], "PickAlignment",
-                ST("PickAlignment"), select) is not { } al)
-            return;
-        cc.PickAlignment(aligns[al]);
-        while (true)
+        IReadOnlyList<int> classes = [], alignments = [];
+        ShellCreate.Run(Ui, new CreateRules
         {
-            cc.Roll();
-            Highlight.Index = 0; // Yes lit (DOSBox-X s156)
-            // tpov_016b:1885: N takes the character, any other answer rolls again
-            if (ask(new SheetRequest(cc.Character, texts.YesNo) { Prompt = ST("Reroll") ?? "REROLL STATS? " }) is not 0)
-                break;
-        }
-        string name;
-        while (true)
-        {
-            object? typed = ask(new TextRequest(ST("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)
-                { EscapeGivesUp = false });
-            name = (typed as string ?? "").ToUpperInvariant();
-            if (name.Length > 0)
-                break;
-        }
-        cc.Name(name);
-        EditIcon(cc.Character);
-        cc.Keep();
-        // tpov_016b:1885(1, …): Yes lit (DOSBox-X s156), the question in colour 13
-        Highlight.Index = 0;
-        if (ask(new ChoiceRequest(null, texts.YesNo, false, 1)
-            {
-                MenuPrompt = (ST("SaveCharacter") ?? "SAVE ") + cc.Character.Name + (ST("SaveCharacterEnd") ?? "? "),
-                MenuPromptColour = 13,
-            }) is not 0)
-            return;
-        SotsbWriteRoster(cc.Character);
+            Races = [.. SotsbCharacterCreation.RaceCodes.Select(r => Name(SotsbCharacterCreation.RaceNames, 9, r))],
+            PickRace = i => cc.PickRace(SotsbCharacterCreation.RaceCodes[i]),
+            Genders = [Name(SotsbCharacterCreation.GenderNames, 7, 0), Name(SotsbCharacterCreation.GenderNames, 7, 1)],
+            PickGender = cc.PickGender,
+            Classes = () => [.. (classes = [.. cc.ClassChoices()]).Select(k => Name(SotsbCharacterCreation.ClassNames, 27, k))],
+            PickClass = i => cc.PickClass(classes[i]),
+            Alignments = () => [.. (alignments = [.. cc.AlignmentChoices()]).Select(a => Name(SotsbCharacterCreation.AlignmentNames, 17, a))],
+            PickAlignment = i => cc.PickAlignment(alignments[i]),
+            Roll = cc.Roll,
+            Character = () => cc.Character,
+            Sheet = c => Sheet(c),
+            SetName = name => cc.Name(name.ToUpperInvariant()),
+            IconDone = _ => cc.Keep(),
+            Save = () => SotsbWriteRoster(cc.Character),
+        });
     }
 
     /// <summary>
@@ -108,111 +79,33 @@ public sealed partial class PartyMenuFlow
             return true;
         }
         var m = new SotsbModify(c, ds, recalc, SotsbPartyMove());
-        SotsbNameVisited = false;
-        var words = (ST("SotsbModifyWords") ?? "Add Subtract Keep Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        while (!m.Done)
+        ShellModify.Run(Ui, c, new ModifyRules
         {
-            if (m.Field == SotsbModify.NameField)
+            Field = () => m.Field switch
             {
-                SotsbNameField = SotsbNameVisited = true;
-                SotsbModifyName(m, c, words);
-                SotsbNameField = false;
-                continue;
-            }
-            // the sheet's field numbers are PoR's (hit points 6)
-            int shown = m.Field == SotsbModify.HpField ? CharacterModify.HpField : m.Field;
-            var a = ask(new ModifyRequest(c, shown, words) { Prompt = ST("ModifyPrompt") ?? texts.ModifyPrompt });
-            if (a is int target and >= 0 and <= CharacterModify.HpField)
+                SotsbModify.NameField => ShellSheetPage.NameField,
+                SotsbModify.HpField => ShellSheetPage.HpField,
+                var f => f,
+            },
+            Press = key =>
             {
-                // a click on another field: Down until the cursor is there
-                int want = target == CharacterModify.HpField ? SotsbModify.HpField : target;
-                for (int n = 0; m.Field != want && n < 8; n++)
-                    m.Key(SotsbModify.KeyDown, true);
-                continue;
-            }
-            // a key on Constitution redraws the hit points' line, which draws the name in green (DOSBox-X)
-            if (m.Field == 4 && a is ModifyKey.Left or ModifyKey.Right)
-                SotsbNameVisited = true;
-            switch (a)
-            {
-                case ModifyKey.Up:
-                    m.Key(SotsbModify.KeyUp, true);
-                    break;
-                case ModifyKey.Down:
-                    m.Key(SotsbModify.KeyDown, true);
-                    break;
-                case ModifyKey.Left:
-                    m.Key(SotsbModify.KeySubtract, false);
-                    break;
-                case ModifyKey.Right:
-                    m.Key(SotsbModify.KeyAdd, false);
-                    break;
-                case ModifyKey.Keep:
-                    m.Key(SotsbModify.KeyKeep, false);
-                    break;
-                case ModifyKey.Exit:
-                    m.Key(SotsbModify.KeyExit, false);
-                    break;
-                case ModifyKey.Other:
+                // off the name first: its keys would be typed into it
+                if (key is ModifyKey.Keep && m.Field == SotsbModify.NameField)
                     m.Key(SotsbModify.KeyEnter, false);
-                    break;
-            }
-        }
+                switch (key)
+                {
+                    case ModifyKey.Up: m.Key(SotsbModify.KeyUp, true); break;
+                    case ModifyKey.Down: m.Key(SotsbModify.KeyDown, true); break;
+                    case ModifyKey.Left: m.Key(SotsbModify.KeySubtract, false); break;
+                    case ModifyKey.Right: m.Key(SotsbModify.KeyAdd, false); break;
+                    case ModifyKey.Keep: m.Key(SotsbModify.KeyKeep, false); break;
+                    case ModifyKey.Exit: m.Key(0, false); break; // Escape
+                }
+                return m.Done;
+            },
+            Sheet = () => Sheet(c),
+            SetName = name => m.SetName(name.ToUpperInvariant()),
+        });
         return true;
-    }
-
-    /// <summary>
-    /// One answer on Modify's name field. The program reads raw keys there (no menu; the menu line stays): each key goes
-    /// through <see cref="SotsbModify.NameKey"/> (the digits 1..9 and '\\' are keypad keys) to
-    /// <see cref="SotsbModify.Key"/>: S / A move the cursor (wrapping), Backspace and Delete remove a character,
-    /// printable keys type over the cursor (15 at most), Return and Down the next field, Up the previous, Escape puts
-    /// the old values back, K keeps (typed into the name first). The pad's A and a click on the name ask the whole name
-    /// with the text box (Escape there leaves the name as it was); the pad's and the mouse's words are taken without
-    /// typing: Keep and Exit end the routine, Add / Subtract move the cursor.
-    /// </summary>
-    private void SotsbModifyName(SotsbModify m, EclCharacter c, string[] words)
-    {
-        var a = ask(new ModifyRequest(c, -1, words) { Prompt = ST("ModifyPrompt") ?? texts.ModifyPrompt, NameCursor = m.NameCursor });
-        switch (a)
-        {
-            case ModifyNameKey k:
-            {
-                var (key, ext) = m.NameKey(k.Ascii, k.Scan);
-                m.Key(key, ext);
-                break;
-            }
-            case ModifyNameEdit:
-                if (ask(new TextRequest(ST("CharacterName") ?? texts.CharacterName, false, EclCharacter.MaxNameLength)) is string typed
-                    && typed.Length > 0)
-                    m.SetName(typed.ToUpperInvariant());
-                break;
-            case ModifyKey.Up:
-                m.Key(SotsbModify.KeyUp, true);
-                break;
-            case ModifyKey.Down:
-                m.Key(SotsbModify.KeyDown, true);
-                break;
-            case ModifyKey.Left:
-                m.Key(SotsbModify.KeySubtract, false);
-                break;
-            case ModifyKey.Right:
-                m.Key(SotsbModify.KeyAdd, false);
-                break;
-            case ModifyKey.Keep:
-                // off the name first, so K is not typed into it
-                m.Key(SotsbModify.KeyEnter, false);
-                m.Key(SotsbModify.KeyKeep, false);
-                break;
-            case ModifyKey.Exit:
-                m.Key(0, false); // Escape
-                break;
-            case int target and >= 0 and <= CharacterModify.HpField:
-            {
-                int want = target == CharacterModify.HpField ? SotsbModify.HpField : target;
-                for (int n = 0; m.Field != want && n < 8; n++)
-                    m.Key(SotsbModify.KeyDown, true);
-                break;
-            }
-        }
     }
 }

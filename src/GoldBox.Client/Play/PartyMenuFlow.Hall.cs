@@ -1,3 +1,4 @@
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
 
@@ -17,7 +18,11 @@ public sealed partial class PartyMenuFlow
     private object? Ask(PlayerRequest r) => ask(r);
 
     /// <summary>The hall run on this flow's screen: the list asked as a <see cref="PartyMenuRequest"/>.</summary>
-    private HallEnd RunHall(HallRules rules) => ShellHall.Run(new HallList(this), rules);
+    private HallEnd RunHall(HallRules rules) => ShellHall.Run(Ui, rules);
+
+    /// <summary>The shell's questions on this flow's screen.</summary>
+    private IShellUi Ui => _ui ??= new FlowUi(this);
+    private IShellUi? _ui;
 
     /// <summary>The PoR party menu's command of a hall entry (DELETE is its Drop; no HUMAN CHANGE CLASS).</summary>
     internal static PartyMenuItem? PorItem(HallEntry e) => e switch
@@ -42,7 +47,7 @@ public sealed partial class PartyMenuFlow
     /// <see cref="ShellMenuKeys.Member"/>(<see cref="ChoiceRequest.PreviousMember"/> / <see cref="ChoiceRequest.NextMember"/>);
     /// J <see cref="ShellMenuKeys.HiddenAnswer"/>; Escape and a letter no shown entry has null.
     /// </summary>
-    private sealed class HallList(PartyMenuFlow flow) : IShellUi
+    private sealed class FlowUi(PartyMenuFlow flow) : IShellUi
     {
         public int? VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys)
         {
@@ -68,17 +73,24 @@ public sealed partial class PartyMenuFlow
         }
 
         public int? VerticalMenu(string? prompt, IReadOnlyList<string> items) => VerticalMenu(prompt, items, new ShellMenuKeys());
-        public void Print(string text, bool clearFirst) => throw new NotSupportedException("the hall's list only");
-        public void WaitKey() => throw new NotSupportedException("the hall's list only");
-        public void Pause(int milliseconds) => throw new NotSupportedException("the hall's list only");
-        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => throw new NotSupportedException("the hall's list only");
+        public void Print(string text, bool clearFirst) => throw new NotSupportedException("not asked by the hall or the character pages");
+        public void WaitKey() => throw new NotSupportedException("not asked by the hall or the character pages");
+        public void Pause(int milliseconds) => throw new NotSupportedException("not asked by the hall or the character pages");
+        public int? MenuLine(string? prompt, IReadOnlyList<string> words) => throw new NotSupportedException("not asked by the hall or the character pages");
         public ShellListAnswer? ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) =>
-            throw new NotSupportedException("the hall's list only");
-        public int? ChooseMember(string prompt) => throw new NotSupportedException("the hall's list only");
-        public long? Amount(string prompt, long max) => throw new NotSupportedException("the hall's list only");
-        public bool YesNo(string prompt) => throw new NotSupportedException("the hall's list only");
-        public string InputText(string prompt, int maxLength) => throw new NotSupportedException("the hall's list only");
-        public void TextPage(IReadOnlyList<string> lines) => throw new NotSupportedException("the hall's list only");
+            throw new NotSupportedException("not asked by the hall or the character pages");
+        public int? ChooseMember(string prompt) => throw new NotSupportedException("not asked by the hall or the character pages");
+        public long? Amount(string prompt, long max) => throw new NotSupportedException("not asked by the hall or the character pages");
+        public bool YesNo(string prompt) => flow.YesNo(prompt);
+        public string InputText(string prompt, int maxLength) => flow.Ask(new TextRequest(prompt, false, maxLength)) as string ?? "";
+
+        public int? PickPage(string title, IReadOnlyList<string> rows) => CharacterPages.Pick(flow.Ask, title, rows);
+        public bool SheetQuestion(EclCharacter member, ShellSheet sheet, string question) =>
+            CharacterPages.SheetQuestion(flow.Ask, member, sheet, question);
+        public ShellModifyAnswer ModifyPage(ShellModifyPage page) => CharacterPages.Modify(flow.Ask, page);
+        public int? IconMenu(ShellIconPage page) => CharacterPages.Icon(flow.Ask, page);
+        public bool IconQuestion(ShellIconPage page, string question) => CharacterPages.IconQuestion(flow.Ask, page, question);
+        public void TextPage(IReadOnlyList<string> lines) => throw new NotSupportedException("not asked by the hall or the character pages");
     }
 
     /// <summary>

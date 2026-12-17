@@ -75,8 +75,11 @@ public sealed record SheetRequest(EclCharacter Character, IReadOnlyList<string> 
     /// </summary>
     public bool IsView { get; init; }
 
-    /// <summary>Creation's portrait menu (0x1CD66).</summary>
-    public bool IsPortraitMenu { get; init; }
+    /// <summary>The page's contents (the shell's creation), or null: the screen asks the game's rule.</summary>
+    public ShellSheet? Page { get; init; }
+
+    /// <summary>The word lit when the page opens, or null: the shared highlight's.</summary>
+    public int? Lit { get; init; }
 }
 
 /// <summary>
@@ -98,46 +101,26 @@ public sealed record CharacterPageRequest(CombatPage Page, IReadOnlyList<string>
     public bool Details { get; init; }
 }
 
-/// <summary>The icon editor's page (0x1D1AC): the old and the new combat icon, ready and action frames.</summary>
-public sealed record IconRequest(EclCharacter Character, byte[] OldRecord, IReadOnlyList<string> Actions) : PlayerRequest
+/// <summary>The icon editor's page (<see cref="ShellIconPage"/>: the old and the new combat icon, ready and action) with
+/// one of its menus, or its question.</summary>
+public sealed record IconRequest(ShellIconPage Page, IReadOnlyList<string> Actions) : PlayerRequest
 {
-    /// <summary>The page's three labels (old, new, the frames line) when they are not the PoR program's: Curse's, from
-    /// its module texts.</summary>
-    public (string Old, string New, string Frames)? Labels { get; init; }
-
-    /// <summary>The answer for Escape in the editor's menus (the menu routine's 0).</summary>
+    /// <summary>The answer for Escape in the editor's menus.</summary>
     public const int Escape = -1;
 
+    public EclCharacter Character => Page.Character;
     public string? Prompt { get; init; }
     public int? CancelAction { get; init; }
-    /// <summary>The hotkey of each word (the menu routine 0x2CC8C takes a word's first capital letter or digit:
-    /// "color-1" answers 1); null = first letters.</summary>
+
+    /// <summary>The hotkey of each word ("COLOR-1" answers 1); null: first letters.</summary>
     public string? Hotkeys { get; init; }
+
+    /// <summary>The word lit when the menu opens, or null: the shared highlight's.</summary>
+    public int? Lit { get; init; }
 }
 
-/// <summary>
-/// Modify Character's page (0x1BA1E): the character page with the field <see cref="Field"/> (0..5 an ability, 6 the
-/// hit points) drawn in colour 13, and the words (Keep, Exit) after <see cref="Prompt"/>. The answer is a
-/// <see cref="ModifyKey"/>, or an int: the field to move the cursor to (a mouse click on another field).
-/// </summary>
-public sealed record ModifyRequest(EclCharacter Character, int Field, IReadOnlyList<string> Actions) : PlayerRequest
-{
-    public string? Prompt { get; init; }
-
-    /// <summary>
-    /// SotSB's name field (<c>tpov_00ef:2653</c> field 6, drawn by <c>tpov_00ef:24e5</c>): the name's cursor (1..15),
-    /// null off the name. The name is drawn in colour 13 at row 1, the cell after it blanked and the cursor's character
-    /// in white ('%', the font's block, on a space); the menu line stays as it was. The keyboard answers a
-    /// <see cref="ModifyNameKey"/> per key; the pad's A and a click on the name a <see cref="ModifyNameEdit"/>.
-    /// </summary>
-    public int? NameCursor { get; init; }
-}
-
-/// <summary>SotSB Modify's name field: a key as the BIOS gives it (character, or 0 and the scan code).</summary>
-public sealed record ModifyNameKey(byte Ascii, byte Scan);
-
-/// <summary>SotSB Modify's name field: ask the whole name with the text box (the pad's A, a click on the name).</summary>
-public sealed record ModifyNameEdit;
+/// <summary>Modify's page (<see cref="ShellModifyPage"/>). The answer is a <see cref="ShellModifyAnswer"/>.</summary>
+public sealed record ModifyRequest(ShellModifyPage Page) : PlayerRequest;
 
 /// <summary>
 /// The party menu (GAME.OVR 0x19AE0) and what it runs: Create (0x19EEB), Drop, View, Add, Remove, Load, Begin and Exit,
@@ -152,12 +135,6 @@ public sealed record ModifyNameEdit;
 public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, PartyMenuTexts texts, CreationTables? tables,
     BaseItemTable? items, PorRoster roster, uint seed)
 {
-    /// <summary>SotSB's Modify with the cursor on the name field (the sheet draws the name in colour 13).</summary>
-    public bool SotsbNameField { get; set; }
-
-    /// <summary>The name field was visited in this Modify: its name stays green (the program's field redraw).</summary>
-    public bool SotsbNameVisited { get; set; }
-
     /// <summary>The party the entries work on: the menu's own before a game, the game's in the training hall.</summary>
     public EclParty Party { get; set; } = new();
 
@@ -257,7 +234,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// 0x19AE7); a Load leaves the save's disk byte and flags (DOSBox-X s25: a state-0 save of disk 2, or with portraits
     /// off, shows Modify's page with no portrait and no box); the hall sets the disk to 3.
     /// </summary>
-    public bool PortraitShown => Cotab is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3)));
+    public bool PortraitShown => !_pagesOnly && Cotab is null && Sotsb is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3)));
 
     /// <summary>A save the hall's Load could not read (not in the original: its saves always fit).</summary>
     public void CouldNotLoad(char slot) => _notice = texts.CouldNotLoad(slot);
@@ -318,76 +295,46 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
 
     // ---- Create ---------------------------------------------------------------------------------------------------
 
-    /// <summary>A vertical pick (0x2D669 with Exit): the list position, or null on Exit.</summary>
-    private int? Pick(IReadOnlyList<string> rows, string titleKey, string? title = null, string? selectWord = null, int column = 3)
-    {
-        // The list's entry 0 is the label, the rows 1..n, the position 1 (0x1A09B): the label shows when the list
-        // routine's global top is 0 (MenuHighlight.ListTop), on DOS and the Amiga alike.
-        // SotSB's list menu tpov_016b:13ee (H's class list) is Curse's in shape: its branch, the caller's word
-        // (frames not compared: display)
-        if (Cotab is not null || Sotsb is not null)
-        {
-            // Curse's list menu tpov_0104:0e9f (rows 2..0x16: 21 rows): a list that fits takes the shared top DS:72AC to
-            // 0, so the label always shows; the words are the caller's ("Select") and Exit, and any answer but E,
-            // Escape or 0 takes the row (DOSBox-X s122: the four Create lists, twice over).
-            Highlight.ListEnteredCotab(1, rows.Count + 1, 21);
-            var c = ask(new PickRequest(rows, [selectWord ?? CT("PickSelect") ?? CT("ChangeSelect") ?? "SELECT", texts.Exit], 1)
-                { Column = column, Title = title ?? texts.Text(titleKey) }) as ListAnswer; // H's rows have no two-space lead
-            return c is { Action: PickRequest.RowChosen or 0 } ? c.Row : null;
-        }
-        int top = Highlight.ListEntered(1, rows.Count + 1);
-        var a = ask(new PickRequest(rows, [texts.Exit], 0) { Column = 3, Title = top == 0 ? title ?? texts.Text(titleKey) : null }) as ListAnswer;
-        return a is { Action: PickRequest.RowChosen } ? a.Row : null;
-    }
-
     /// <summary>
-    /// Create (0x19EEB): race, gender, class, alignment (Exit on any list leaves without a character), the rolls until
-    /// the player keeps one, the name, the portrait and the icon, then the character is written to the roster.
+    /// Create (0x19EEB): the shell's creation (<see cref="ShellCreate"/>) on PoR's rules (<see cref="CharacterCreation"/>),
+    /// with PoR's portrait pick; the character is written to the roster.
     /// </summary>
     public void Create()
     {
         var cc = new CharacterCreation(tables!, Random.Next);
-        if (Pick([.. CharacterCreation.RaceCodes.Select(texts.Race)], "PickRace") is not { } race)
-            return;
-        cc.PickRace(CharacterCreation.RaceCodes[race]);
-        if (Pick([texts.Gender(0), texts.Gender(1)], "PickGender") is not { } gender)
-            return;
-        cc.PickGender(gender);
-        var classes = cc.ClassChoices();
-        if (Pick([.. classes.Select(texts.ClassName)], "PickClass") is not { } cls)
-            return;
-        cc.PickClass(classes[cls]);
-        var aligns = cc.AlignmentChoices();
-        if (Pick([.. aligns.Select(texts.Alignment)], "PickAlignment") is not { } al)
-            return;
-        cc.PickAlignment(aligns[al]);
-        var c = cc.Character;
-        do
+        IReadOnlyList<int> classes = [], alignments = [];
+        ShellCreate.Run(Ui, new CreateRules
         {
-            cc.Roll(items!);
-            Highlight.Index = 1;
-        }
-        while (ask(new SheetRequest(c, texts.YesNo) { Prompt = texts.KeepCharacter }) is not 0);
-
-        // Asked again only for an empty line (0x1B7EC–0x1B7F3: the name's length byte against 0): a name of spaces is kept
-        // as typed, spaces included (s56).
-        string name;
-        do
-            name = ask(new TextRequest(texts.CharacterName, false, EclCharacter.MaxNameLength)) as string ?? "";
-        while (name.Length == 0);
-        cc.SetName(name.ToUpperInvariant());
-        PlaySong?.Invoke(3);
-        Portrait(c);
-        EditIcon(c);
-        roster.Save(c, Party);
+            Races = [.. CharacterCreation.RaceCodes.Select(texts.Race)],
+            PickRace = i => cc.PickRace(CharacterCreation.RaceCodes[i]),
+            Genders = [texts.Gender(0), texts.Gender(1)],
+            PickGender = cc.PickGender,
+            Classes = () => [.. (classes = [.. cc.ClassChoices()]).Select(texts.ClassName)],
+            PickClass = i => cc.PickClass(classes[i]),
+            Alignments = () => [.. (alignments = [.. cc.AlignmentChoices()]).Select(texts.Alignment)],
+            PickAlignment = i => cc.PickAlignment(alignments[i]),
+            Roll = () => cc.Roll(items!),
+            Character = () => cc.Character,
+            Sheet = c => Sheet(c),
+            SetName = name =>
+            {
+                cc.SetName(name.ToUpperInvariant());
+                PlaySong?.Invoke(3);
+            },
+            Portrait = Portrait,
+            IconDone = _ => PlaySong?.Invoke(3),
+            Save = () => roster.Save(cc.Character, Party),
+        });
     }
 
     /// <summary>The portrait pick (0x1CD66): Head and Body step through 1..14 and 1..12; Keep is the only way out.</summary>
     internal void Portrait(EclCharacter c)
     {
+        int? lit = 0;
         while (true)
         {
-            var a = ask(new SheetRequest(c, texts.PortraitMenu) { IsPortraitMenu = true });
+            var a = ask(new SheetRequest(c, ["HEAD", "BODY", "KEEP"]) { Lit = lit });
+            lit = null;
             switch (a)
             {
                 case 0:
@@ -402,54 +349,21 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         }
     }
 
-    /// <summary>
-    /// The icon editor (0x1D1AC) with the program's menus (Core's <see cref="IconEditor"/>): Parts (head 0..13, weapon
-    /// 0..31: Next, Prev, Keep, Exit), color-1 / color-2 (the low / high nibble of a part's colour byte 0xC1..0xC6), Size,
-    /// Exit; then the IconOk question (PartyMsg.IconOk). No starts again from the icon as it is (0x1D1DE), which becomes
-    /// the old icon. The new icon is drawn from the record, so it shows each step at once. Create's last step and the
-    /// camp's Alter Icon (0x1951F, <see cref="CampContext.EditIcon"/>) run the same routine; it asks only
-    /// <see cref="IconRequest"/>s.
-    /// <para>
-    /// Curse (<see cref="Cotab"/>): the same routine at <c>tpov_00a7:3ec6</c> on the Curse record (Create's step after
-    /// the name and the camp's Alter Icon <c>tpov_009d:1dcd</c>), its lines and words from the module's texts
-    /// (<see cref="CotabIconMenu"/>). The Client draws EGA, so the CGA refusal of the colour menus (DS:5000 = 0,
-    /// <c>PartyMsg.IconNoColour</c>) never shows.
-    /// </para>
-    /// </summary>
+    /// <summary>The camp Alter's ICON (0x1951F, <see cref="CampContext.EditIcon"/>): the shell's icon editor
+    /// (<see cref="ShellIcon"/>), creation's last step too.</summary>
     public void EditIcon(EclCharacter c)
     {
-        bool curse = Cotab is not null || Sotsb is not null; // SotSB's tpov_00ef:3dfc: Curse's menu and labels (DOSBox-X s156)
-        var ed = new IconEditor(c);
-        var old = (byte[])c.Record.Clone();
-        (string, string, string)? labels = curse && IconText("IconOld") is { } lo && IconText("IconNew") is { } ln && IconText("IconFrames") is { } lf
-            ? (lo, ln, lf) : null;
-        while (true)
-        {
-            var (items, keys) = curse ? CotabIconMenu(ed.State, ed.HighNibble, ed.OffersSmall)
-                : texts.IconMenu(ed.State, ed.HighNibble, ed.OffersSmall);
-            if (ask(new IconRequest(c, old, items) { Hotkeys = keys, CancelAction = IconRequest.Escape, Labels = labels }) is not int i)
-                continue;
-            if (!ed.Key(i >= 0 && i < keys.Length ? keys[i] : '\0'))
-                continue;
-            Highlight.Index = 1;
-            if (ask(new IconRequest(c, old, texts.YesNo) { Prompt = curse ? IconText("IconOk") ?? texts.IconOk : texts.IconOk, Labels = labels }) is 0)
-            {
-                if (!curse)
-                    PlaySong?.Invoke(3);
-                return;
-            }
-            ed.Restart();
-            old = (byte[])c.Record.Clone();
-        }
+        ShellIcon.Run(Ui, c);
+        if (Cotab is null && Sotsb is null)
+            PlaySong?.Invoke(3);
     }
 
     // ---- Modify -----------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Modify Character (0x1BA1E) on the current character (<see cref="CharacterModify"/>): refused with the name and
-    /// <c>PartyMsg.CantModify</c> when it has experience; else the page with the field cursor, Up / Down move it, Left /
-    /// Right step the value, Keep keeps, Exit (or Escape) puts the old values back. Nothing is written to the roster:
-    /// the party's record changes.
+    /// Modify Character (0x1BA1E) on the current character: refused with the name and <c>PartyMsg.CantModify</c> when it has
+    /// experience; else the shell's screen (<see cref="ShellModify"/>) on PoR's rules (<see cref="CharacterModify"/>; no name
+    /// field). Nothing is written to the roster: the party's record changes.
     /// </summary>
     public void Modify()
     {
@@ -461,19 +375,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             return;
         }
         var m = new CharacterModify(tables!, items!, c);
-        while (true)
-        {
-            var a = ask(new ModifyRequest(c, m.Field, texts.KeepExit) { Prompt = texts.ModifyPrompt });
-            if (a is int target and >= 0 and < CharacterModify.FieldCount)
-            {
-                // A click on another field: the cursor steps down to it, as Down would.
-                while (m.Field != target)
-                    m.Press(ModifyKey.Down);
-                continue;
-            }
-            if (m.Press(a is ModifyKey k ? k : ModifyKey.Other))
-                return;
-        }
+        ShellModify.Run(Ui, c, new ModifyRules { Field = () => m.Field, Press = m.Press, Sheet = () => Sheet(c) });
     }
 
     // ---- the others -------------------------------------------------------------------------------------------------
@@ -712,6 +614,14 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         }) is int a ? a : words.Count - 1;
     }
 
+    private bool _pagesOnly;
+
+    /// <summary>A flow with no menu of its own, for the pages of a module whose hall runs elsewhere (Pools of Darkness's on
+    /// the explore screen): what <see cref="GoldBox.Client.Screens.PartyMenuScreen"/> needs to show them.</summary>
+    public static PartyMenuFlow PagesOnly(Func<PlayerRequest, object?> ask, ClientResources resources, MenuHighlight highlight) =>
+        new(ask, new PartyMenuTexts(null, resources), null, null, null!, 1)
+            { Resources = resources, Highlight = highlight, _pagesOnly = true };
+
     /// <summary>SotSB's Items page <c>tpov_0100:136a</c> sets DS:8A61 back to the word its menu returned after each
     /// command (a yes/no in between moved the cell): the word, until View's page is shown again.</summary>
     private int? _sotsbItemsWord;
@@ -943,52 +853,15 @@ public sealed class PartyMenuTexts(PorProgramData? program, ClientResources reso
         program?.PascalString(0x619 + 42 * i, 40) is { Length: > 0 } s ? s : ((PartyMenuItem)i).ToString();
 
     public string QuitToDos => T("QuitToDos") ?? "QUIT? ";
-    public string KeepCharacter => T("KeepCharacter") ?? "KEEP? ";
-    public string CharacterName => T("CharacterName") ?? "NAME: ";
     public string AreYouSure => T("AreYouSure") ?? "SURE? ";
     public string AddPrompt => T("AddPrompt") ?? "ADD: ";
     public string LoadWhich => T("LoadWhich") ?? "LOAD: ";
-    public string IconOk => T("IconOk") ?? "ICON OK? ";
-    public string ModifyPrompt => T("ModifyPrompt") ?? "MODIFY: ";
     /// <summary>The save's slot menu (0x1FCAB, 0x1FCBD), the camp's words.</summary>
     public string SaveWhich => resources.Texts[Msg.SaveWhich].TrimEnd();
     public (List<string> Items, string Hotkeys) SaveSlots => CampScreens.ParseMenu(resources.Texts.Original(Msg.SaveSlots));
 
     public IReadOnlyList<string> AddExit => Words(T("AddExit"), ["ADD", "EXIT"]);
-    public IReadOnlyList<string> KeepExit => Words(T("KeepExit"), ["KEEP", "EXIT"]);
-    public IReadOnlyList<string> PortraitMenu => Words(T("PortraitMenu"), ["HEAD", "BODY", "KEEP"]);
     public IReadOnlyList<string> YesNo => Words(program?.Text("CombatMsg.YesNo"), ["YES", "NO"]);
-    /// <summary>
-    /// The icon editor's menu line (<see cref="IconEditor.MenuLine"/>, DS:07BF + 41·state) as the routine builds it: the
-    /// colour line's third word (characters 13..16) replaced by the hair word (color-1) or the face word (color-2), the
-    /// size line after the other size's word; split into words and hotkeys as the menu routine reads them. Without the
-    /// program, short wordings of ours with the same hotkeys.
-    /// </summary>
-    public (List<string> Items, string Hotkeys) IconMenu(IconEditor.Menu m, bool highNibble, bool offersSmall) =>
-        IconMenu(program?.PascalString(IconEditor.MenuLine(m), 40), m, highNibble, offersSmall, T);
-
-    /// <summary><see cref="IconMenu(IconEditor.Menu, bool, bool)"/> on a given line (null or empty: our wording) with
-    /// the four words from <paramref name="word"/> (IconHair, IconFace, IconSmall, IconLarge).</summary>
-    public static (List<string> Items, string Hotkeys) IconMenu(string? programLine, IconEditor.Menu m, bool highNibble,
-        bool offersSmall, Func<string, string?> word)
-    {
-        string line = programLine is { Length: > 0 } s ? s : m switch
-        {
-            IconEditor.Menu.Main => "Parts tint-1 tint-2 Size Exit",
-            IconEditor.Menu.Parts => "Head Weapon Exit",
-            IconEditor.Menu.Colours => "Weapon Body .... Shield Arm Leg Exit",
-            IconEditor.Menu.Size => " Keep Exit",
-            _ => "Next Prev Keep Exit",
-        };
-        if (m == IconEditor.Menu.Colours && line.Length >= IconEditor.ColourWordAt - 1 + IconEditor.ColourWordLength)
-        {
-            string w = highNibble ? word("IconFace") ?? "Face" : word("IconHair") ?? "Hair";
-            line = line.Remove(IconEditor.ColourWordAt - 1, IconEditor.ColourWordLength).Insert(IconEditor.ColourWordAt - 1, w);
-        }
-        if (m == IconEditor.Menu.Size)
-            line = (offersSmall ? word("IconSmall") ?? "Small" : word("IconLarge") ?? "Large") + line;
-        return CampScreens.ParseMenu(line);
-    }
     /// <summary>The lists' Exit word: the first word of the menu's Exit entry.</summary>
     public string Exit => MenuItem((int)PartyMenuItem.Exit).Split(' ')[0].ToUpperInvariant();
 

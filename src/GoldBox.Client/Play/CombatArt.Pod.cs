@@ -176,4 +176,21 @@ public sealed partial class CombatArt
         _podMembers[key] = built;
         return built;
     }
+
+    /// <summary>The icon editor's preview of a member: the ready and the action pose on a light and a dark square, at
+    /// (32, <paramref name="y"/>) and (104, <paramref name="y"/>) as the other games' (<c>PartyMenuScreen.DrawIconPair</c>).</summary>
+    public void DrawPodIconPair(IndexedFrame f, EclCharacter c, int y)
+    {
+        for (int pose = 0; pose < 2; pose++)
+        {
+            int x = 32 + 72 * pose;
+            f.FillRect(x, y, PodSquare, PodSquare, pose == 0 ? (byte)7 : (byte)8);
+            if ((PodMember(c, pose) ?? PodMember(c, 0)) is not { } s)
+                continue;
+            foreach (var ((name, _), part) in _stills)
+                if (part is not null && name is "CBODY" or "CHEAD")
+                    _podColours?.Invoke(part!.Colours);
+            VgaDraw.PictureIn(f, x, y, PodSquare, PodSquare, x, y, s.Width, s.Height, s.Items[0], PodSeeThrough);
+        }
+    }
 }

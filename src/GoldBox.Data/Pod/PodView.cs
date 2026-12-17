@@ -326,8 +326,6 @@ public static class PodViewImport
         var d = Module.ViewTablesDocument.From(t.ToPorTables()) with
         {
             SymbolBases = [.. t.Symbols.Bases], SymbolLimits = [.. t.Symbols.Limits], SkySet = t.SkySet,
-            FrameOuter = PodFrames.List(program, PodFrames.Outer), FrameViewBox = PodFrames.List(program, PodFrames.ViewBox),
-            FrameWide = PodFrames.List(program, PodFrames.Wide),
             ColourCycles = ds.Slice(PodPictures.ColourCycleTable, 12 * PodPictures.ColourCycleEntries).ToArray(),
         };
         Module.ModuleJson.Write(output(Module.ViewTablesDocument.RelativePath), d);
@@ -372,19 +370,4 @@ public static class PodPictures
         PodColourCycling.TableIndex(pictureId) is { } k
             ? PodColourCycling.Ranges(program.Program.Ds.Slice(ColourCycleTable + 12 * k, 12))
             : [];
-}
-
-/// <summary>PoD's frame run lists in the program (docs/re/pod-view3d.md section 5).</summary>
-public static class PodFrames
-{
-    /// <summary>DS offsets of the three run lists pushed by PoD <c>root:14e6</c> (0x0DAA), <c>root:153b</c> (0x0DC4), <c>root:159b</c> (0x0DE4).</summary>
-    public const int Outer = 0x0DAA, ViewBox = 0x0DC4, Wide = 0x0DE4;
-
-    /// <summary>The run list at DS <paramref name="at"/> up to and with its 0xFE, or null when none ends within 64 bytes.</summary>
-    public static byte[]? List(PodProgram program, int at)
-    {
-        var ds = program.Program.Ds;
-        int e = ds.Slice(at, 64).IndexOf((byte)0xFE);
-        return e >= 0 && e % 6 == 0 ? ds.Slice(at, e + 1).ToArray() : null;
-    }
 }

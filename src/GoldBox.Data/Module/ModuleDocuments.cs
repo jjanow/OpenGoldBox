@@ -102,42 +102,6 @@ public sealed record AmigaOverlandRecoveryDocument
     }
 }
 
-/// <summary>
-/// <c>art/amiga/text-pens.json</c> (docs/module-format.md section 10, docs/re/por-art-formats.md section 4 "Text font"): for each DOS
-/// text colour 0–15, the screen pen the Amiga program draws that text in with its text font (<c>art/amiga/poolrad/0/8</c>);
-/// the second pass, one pixel to the right, takes the next pen. Pens are registers 16–31 (the font PNG's palette).
-/// Read from the player's <c>program</c> at import (<see cref="Por.PorAmigaText"/>).
-/// </summary>
-public sealed record AmigaTextPensDocument
-{
-    public const string RelativePath = "art/amiga/text-pens.json";
-
-    public required int[] Pens { get; init; }
-
-    /// <summary>
-    /// The highlight of a lit party member or list row: the bar's pen (16–31), then the text's pen and its pass-2 pen
-    /// (0–15, the picture half: the font PNG's palette does not hold them). Null in a module from before s39's follow-up.
-    /// </summary>
-    public int[]? Highlight { get; init; }
-
-    /// <summary>
-    /// Row 24's own colours (the Amiga's copper list changes some registers from screen line 192 on): register (0–31),
-    /// 12-bit colour, register, colour, … Null in a module from before importer 0.7.29.
-    /// </summary>
-    public int[]? Row24 { get; init; }
-
-    /// <summary>
-    /// Pens single Amiga callers pass where DOS passes another colour (<see cref="Por.PorAmigaText.Calls"/>, s43): the text
-    /// window's page prompt, DAMAGE's press-enter lines, the portrait menu's three pens. Null in an older module.
-    /// </summary>
-    public Dictionary<string, int>? CallPens { get; init; }
-
-    /// <summary>Texts the Amiga words otherwise than DOS (its page prompt, its party menu entries), read from the
-    /// player's <c>program</c>; null in an older module.</summary>
-    public Dictionary<string, string>? Strings { get; init; }
-    public SourceRef? Source { get; init; }
-}
-
 /// <summary>Where an imported resource came from (container file and block id).</summary>
 public sealed record SourceRef
 {
@@ -418,10 +382,6 @@ public sealed record ViewTablesDocument
     public int[]? SymbolLimits { get; init; }
     /// <summary>VGA games (PoD): the backdrop's 32-byte Pascal set of global byte 0x39 values (docs/re/pod-view3d.md section 4).</summary>
     public byte[]? SkySet { get; init; }
-    /// <summary>VGA games (PoD): the window frames' run lists (6-byte runs up to 0xFE; docs/re/pod-view3d.md section 5).</summary>
-    public byte[]? FrameOuter { get; init; }
-    public byte[]? FrameViewBox { get; init; }
-    public byte[]? FrameWide { get; init; }
     /// <summary>VGA games (PoD): the encounter pictures' colour-cycling table, 15 × 12 bytes (docs/re/pod-view3d.md section 7).</summary>
     public byte[]? ColourCycles { get; init; }
 }

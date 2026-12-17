@@ -8,7 +8,7 @@ using Xunit.Abstractions;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// The Amiga art overlay (docs/module-format.md §10, docs/re/por-art-formats.md): the Amiga readers on made-up data,
+/// The Amiga art overlay (docs/module-format.md section 10, docs/re/por-art-formats.md): the Amiga readers on made-up data,
 /// then the import of the player's Amiga disks (skipped without <c>GOLDBOX_POR_DIR</c> and <c>GOLDBOX_POR_AMIGA_DIR</c>).
 /// </summary>
 public class PorAmigaArtTests(ITestOutputHelper output)
@@ -142,7 +142,7 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.Null(PorAmigaArt.Category("walldef"));
     }
 
-    // ---- party icons (por-art-formats.md §4 "Party icons") ----
+    // ---- party icons (por-art-formats.md section 4 "Party icons") ----
 
     /// <summary>Pairs in the program's shape: pair k holds the pens of DOS pair k, the dark one low when <paramref name="darkLow"/>.</summary>
     private static byte[] Pairs(Func<int, bool> darkLow) =>
@@ -302,7 +302,6 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         var root = Path.Combine(Imported.Value.Dir, "art", "amiga");
         var files = Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories)
             .Where(p => !p.EndsWith(Path.GetFileName(AmigaIconColoursDocument.RelativePath), StringComparison.Ordinal)
-                && !p.EndsWith(Path.GetFileName(AmigaTextPensDocument.RelativePath), StringComparison.Ordinal)
                 && !p.EndsWith(Path.GetFileName(AmigaOverlandRecoveryDocument.RelativePath), StringComparison.Ordinal)).ToList();
         // The land's-recovery tables (s60): their own document, read strictly, with the routine's shape.
         Assert.True(Imported.Value.Report.Amiga!.OverlandRecovery);
@@ -315,17 +314,13 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.Equal(title ? PorAmigaArt.PanelCount : 0, Imported.Value.Report.Amiga!.IntroPanels);
         bool runes = Imported.Value.Report.Amiga!.RuneFont;
         Assert.Equal(PorAmigaData.RuneFont is not null, runes);
-        bool text = Imported.Value.Report.Amiga!.TextFont;
-        Assert.Equal(PorAmigaData.TextFont is not null, text);
-        Assert.True(Imported.Value.Report.Amiga!.Frame);
-        Assert.Equal(508 + (title ? 1 + PorAmigaArt.PanelCount : 0) + (runes ? 1 : 0) + (text ? 1 : 0) + 5, files.Count);
+        Assert.Equal(508 + (title ? 1 + PorAmigaArt.PanelCount : 0) + (runes ? 1 : 0), files.Count);
         foreach (var path in files)
         {
             var doc = (ArtDocument)System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(path), typeof(ArtDocument), ModuleSchemas.Strict)!;
             // The title painting carries the intro's own palette, the rune font the interface colours 16–31, not one
             // of the program's five tables.
-            Assert.Equal(doc.Source!.Container is not (PorAmigaArt.IntroContainer or PorAmigaRunes.Container + ".font"
-                    or PorAmigaText.Container + ".font"),
+            Assert.Equal(doc.Source!.Container is not (PorAmigaArt.IntroContainer or PorAmigaRunes.Container + ".font"),
                 doc.PaletteTable is not null);
             Assert.NotNull(doc.Frames);
         }
@@ -512,153 +507,6 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.Equal([75, 79, 80, 117], differ);
     }
 
-    // ---- the text font (docs/re/por-art-formats.md §4 "Text font", PorAmigaText) ----
-
-    [PorAmigaFact]
-    public void The_program_opens_the_text_font_and_draws_dos_colours_in_its_own_pens()
-    {
-        var program = File.ReadAllBytes(PorAmigaArt.Locate(PorAmigaData.Dir!).Program);
-        var s = PorAmigaText.Read(program)!;
-        Assert.Equal(("poolrad.font", 8), (s.FontName, s.YSize));
-        // Read from call sites: PRINT (DOS 10), the party list's names (DOS 11, 12, 14), the menu routine's prompt,
-        // words and hotkeys and row 24's key prompt (DOS 13, 10, 15); colours 0–9 take the glyph routine's rule [?].
-        Assert.Equal([10, 11, 12, 13, 14, 15], PorAmigaText.ReadColours);
-        Assert.Equal((28, 28, 24, 26, 18, 16), (s.Pens[10], s.Pens[11], s.Pens[12], s.Pens[13], s.Pens[14], s.Pens[15]));
-        // Row 24's copper list (hunk 1 +0x2A0–0x336) changes registers 1–3, 14, 15 and 31 below line 192: no text pen or
-        // its pass-2 pen is one of them, so the Client's row 24 needs no colours of its own.
-        Assert.DoesNotContain(s.Pens, p => p is >= 30 || p < 16);
-        // The highlight (lit party member hunk 13 +0x3B64, lit list row +0x3146): a pen-28 bar, the text in pens 14, 15.
-        Assert.Equal([28, 14, 15], s.Highlight);
-        // Row 24's colours: the copper list's six moves (registers 1, 31, 2, 3, 14, 15), each colour the word its pea
-        // pushes (hunk 1 +0x2A4, +0x2BA, …).
-        var h1 = AmigaHunks.Parse(program)[1].DataOffset!.Value;
-        Assert.Equal([1, 31, 2, 3, 14, 15], s.Row24.Where((_, i) => i % 2 == 0));
-        Assert.Equal(new[] { 0x2A4, 0x2BA, 0x2D0, 0x2E6, 0x300, 0x316 }.Select(at => (program[h1 + at + 2] << 8) | program[h1 + at + 3]),
-            s.Row24.Where((_, i) => i % 2 == 1));
-        var litDisagree = (byte[])program.Clone();
-        litDisagree[AmigaHunks.Parse(program)[13].DataOffset!.Value + 0x3219] = 0x0D;
-        Assert.Null(PorAmigaText.Read(litDisagree));
-        // Two sites of one DOS colour that disagree: nothing is taken (the key prompt's 13 against the menu's).
-        var disagree = (byte[])program.Clone();
-        disagree[AmigaHunks.Parse(program)[19].DataOffset!.Value + 0x103B] = 0x1C;
-        Assert.Null(PorAmigaText.Read(disagree));
-        foreach (int c in Enumerable.Range(0, 16).Except(PorAmigaText.ReadColours))
-            Assert.Equal(PorAmigaRunes.ScreenPen(c), s.Pens[c]);
-        var hunks = AmigaHunks.Parse(program);
-        Assert.Equal(AmigaHunks.Rgb12To24(program.AsSpan(hunks[2].DataOffset!.Value + 32), 16), s.InterfaceRgb);
-        // An odd pen (pass 2 would leave the interface pairs) or a moved routine: nothing is taken.
-        var odd = (byte[])program.Clone();
-        odd[hunks[13].DataOffset!.Value + 0x4B05] = 0x13;
-        Assert.Null(PorAmigaText.Read(odd));
-        var moved = (byte[])program.Clone();
-        moved[hunks[25].DataOffset!.Value + 0xCB9] = 0;      // the string routine's JAM2
-        Assert.Null(PorAmigaText.Read(moved));
-        Assert.Null(PorAmigaText.Read(new byte[64]));
-    }
-
-    /// <summary>
-    /// s43: the call sites whose pens or texts differ from DOS (FS-UAE s43: the portrait menu's grey words and green
-    /// capitals, the party menu's last entry), read from the program; a moved site gives nothing.
-    /// </summary>
-    [PorAmigaFact]
-    public void The_programs_own_call_pens_and_strings_are_read()
-    {
-        var program = File.ReadAllBytes(PorAmigaArt.Locate(PorAmigaData.Dir!).Program);
-        var c = PorAmigaText.ReadCalls(program)!;
-        Assert.NotNull(c);
-        Assert.Equal(18, c.Pens[PorAmigaText.KeyPagePen]);
-        Assert.Equal(28, c.Pens[PorAmigaText.KeyDamagePen]);
-        // s44: HMENU's '~' helper passes its own pens (FS-UAE s44: capitals grey, the rest green).
-        Assert.Equal((28, 16), (c.Pens[PorAmigaText.HmenuWordsPen], c.Pens[PorAmigaText.HmenuCapitalsPen]));
-        Assert.Equal((30, 28), (c.Pens[PorAmigaText.RestInterruptPen], c.Pens[PorAmigaText.RestHealPen]));
-        // s44: the camp's Amiga lines: the rest-time menu (seven entries, one space apart) and the Pics words (two words
-        // joined by 0xFF, a space after each; the exit word without).
-        var rest = c.Strings[PorAmigaText.RestMenuKey];
-        Assert.Equal(7, rest.Split(' ').Length);
-        foreach (var k in new[] { PorAmigaText.MonstersOnKey, PorAmigaText.MonstersOffKey, PorAmigaText.PortraitsOnKey, PorAmigaText.PortraitsOffKey })
-        {
-            Assert.Equal(1, c.Strings[k].Count(ch => ch == PorAmigaText.JoinedSpace));
-            Assert.EndsWith(" ", c.Strings[k]);
-        }
-        Assert.DoesNotContain(' ', c.Strings[PorAmigaText.PicsExitKey]);
-        // s45: creation's developer names (hunk 10 +0x2148–0x2330): seven strcmp blocks, upper-case names that fit the
-        // 14-character requester, 3, 1, 1, 2, 2, 1, 1 lines in pen 28, the second name again in the seventh block.
-        Assert.Equal(28, c.Pens[PorAmigaText.DeveloperPen]);
-        var names = Enumerable.Range(0, 8).Select(i => c.Strings.GetValueOrDefault(PorAmigaText.DeveloperKey + i)).ToList();
-        Assert.Null(names[7]);
-        Assert.All(names.Take(7), n => Assert.Matches("^[A-Z0-9]{1,14}$", n!));
-        Assert.Equal(names[1], names[6]);
-        Assert.Equal(6, names.Take(7).Distinct().Count());
-        var lineCounts = Enumerable.Range(0, 7).Select(i => Enumerable.Range(0, 5)
-            .Count(j => c.Strings.ContainsKey(PorAmigaText.DeveloperKey + i + "." + j))).ToArray();
-        Assert.Equal([3, 1, 1, 2, 2, 1, 1], lineCounts);
-        Assert.All(c.Strings.Where(kv => kv.Key.StartsWith(PorAmigaText.DeveloperKey, StringComparison.Ordinal)),
-            kv => Assert.InRange(kv.Value.Length, 1, 39));
-        Assert.Equal((4, 16, 28), (c.Pens[PorAmigaText.PortraitPromptPen], c.Pens[PorAmigaText.PortraitWordsPen],
-            c.Pens[PorAmigaText.PortraitCapitalsPen]));
-        Assert.Equal(13, c.Strings[PorAmigaText.PagePromptKey].Length);
-        Assert.Equal(PorAmigaText.PartyMenuEntries, c.Strings.Keys.Count(k => k.StartsWith(PorAmigaText.PartyMenuKey, StringComparison.Ordinal)));
-        Assert.True(c.Strings.ContainsKey(PorAmigaText.ViewRenameKey));
-        foreach (var key in new[] { PorAmigaText.ShopMoneyLeftKey, PorAmigaText.TempleMoneyLeftKey })
-        {
-            // s44: the Amiga's money-left lines quote with ' (DOS with ").
-            Assert.DoesNotContain('"', c.Strings[key]);
-            Assert.Equal(2, c.Strings[key].Count(ch => ch == '\''));
-        }
-        // s47: the camp's two quit questions name the Workbench (not "DOS"), with the program's trailing space / colon;
-        // the loot take's list prompt ends without the space the shop's passes; the claim question's pen is red 24.
-        foreach (var key in new[] { PorAmigaText.CampQuitKey, PorAmigaText.DropQuitKey })
-        {
-            Assert.DoesNotContain("DOS", c.Strings[key], StringComparison.OrdinalIgnoreCase);
-            Assert.EndsWith(" ", c.Strings[key]);
-        }
-        Assert.EndsWith(":", c.Strings[PorAmigaText.LootItemsPromptKey]);
-        Assert.Equal(24, c.Pens[PorAmigaText.TreasureClaimPen]);
-        Assert.DoesNotContain("DOS", c.Strings[PorAmigaText.PartyMenuKey + 10], StringComparison.OrdinalIgnoreCase);
-        // s68: the end game's 13 lines as the Amiga draws them (FS-UAE: no quotation marks), each fitting the text box.
-        var end = Enumerable.Range(0, 13).Select(i => c.Strings[PorAmigaText.EndLineKey + i]).ToList();
-        Assert.All(end, l => Assert.InRange(l.Length, 1, 38));
-        Assert.All(end, l => Assert.DoesNotContain('"', l));
-        Assert.False(c.Strings.ContainsKey(PorAmigaText.EndLineKey + 13));
-        var hunks = AmigaHunks.Parse(program);
-        var disagree = (byte[])program.Clone();
-        disagree[hunks[4].DataOffset!.Value + 0x236D] = 0x1A;   // the two DAMAGE key waits no longer agree
-        Assert.Null(PorAmigaText.ReadCalls(disagree));
-        var moved = (byte[])program.Clone();
-        moved[hunks[10].DataOffset!.Value + 0x67F] = 0;          // the party menu table's size
-        Assert.Null(PorAmigaText.ReadCalls(moved));
-        Assert.Null(PorAmigaText.ReadCalls(new byte[64]));
-    }
-
-    [PorAmigaTextFontFact]                                        // skipped, naming the files, without disk A's fonts
-    public void The_text_font_and_its_pens_reach_the_module()
-    {
-        var (dir, report) = Imported.Value;
-        Assert.True(report.Amiga!.TextFont);
-        var module = GameModule.Open(dir);
-        var r = PorAmigaArt.Check(PorAmigaData.Dir!, module);
-        Assert.Empty(r.Mismatches);
-        Assert.Equal(1, r.Checked["AMIGA TEXT FONT"]);
-        var setup = PorAmigaText.Read(File.ReadAllBytes(PorAmigaArt.Locate(PorAmigaData.Dir!).Program))!;
-        Assert.Equal(setup.Pens, module.AmigaTextPens());
-        foreach (var choice in new[] { PorArtChoice.Best, PorArtChoice.Amiga })
-            Assert.Equal(setup.InterfaceRgb, module.Art(PorAmigaText.Container, PorAmigaText.Id, choice)!.PaletteRgb);
-        Assert.Null(module.Art(PorAmigaText.Container, PorAmigaText.Id, PorArtChoice.Dos));
-        var cells = module.Art(PorAmigaText.Container, PorAmigaText.Id, PorArtChoice.Amiga)!.Frames.Single();
-        Assert.Equal((8, 8, 256), (cells.Width, cells.Height, cells.Items.Count));
-        Assert.All(cells.Items, c => Assert.All(c, v => Assert.True(v is 0 or PorAmigaText.SetBit)));
-        Assert.Contains(ModuleManifest.Load(dir).Source!.Inputs, i => i.File == "amiga/fonts/poolrad/8");
-        // A typeface of its own: no letter is the DOS text font's (8X8D1 block 201, A–Z at glyphs 1–26); of the digits
-        // (glyphs 48–57) only 0, 2, 5, 6, 8 and 9 are; the space and the characters past 127 are blank.
-        var dos = module.ArtData("8X8D1", 201)!;
-        bool Same(int ch, int glyph) => Enumerable.Range(0, 64)
-            .All(i => (cells.Items[ch][i] != 0) == ((dos[glyph * 8 + i / 8] & (0x80 >> (i % 8))) != 0));
-        Assert.DoesNotContain(Enumerable.Range('A', 26), ch => Same(ch, ch - 0x40));
-        Assert.Equal("025689", string.Concat(Enumerable.Range('0', 10).Where(ch => Same(ch, ch)).Select(ch => (char)ch)));
-        Assert.All(cells.Items[' '], v => Assert.Equal(0, v));
-        Assert.All(Enumerable.Range(128, 128), ch => Assert.All(cells.Items[ch], v => Assert.Equal(0, v)));
-    }
-
     // ---- CLEARBOX and EXIT's window redraw (docs/re/ecl-format.md "PROTECT", Amiga) ----
 
     /// <summary>
@@ -700,42 +548,5 @@ public class PorAmigaArtTests(ITestOutputHelper output)
         Assert.Equal(tables[3][3..], tables[0][3..]);
         foreach (var f in new[] { "cpic", "chead", "cbody", "comspr", "sqrpaci", "bacpac", "dungcom", "randcom", "wildcom" })
             Assert.Equal(0, PorAmigaArt.TableFor(f, 1));
-    }
-
-    // ---- the window frame (docs/re/por-art-formats.md §4 "Window frame", PorAmigaFrame) ----
-
-    [PorAmigaFact]
-    public void The_window_frame_is_the_program_s_five_images_and_reaches_the_module()
-    {
-        var program = File.ReadAllBytes(PorAmigaArt.Locate(PorAmigaData.Dir!).Program);
-        var images = PorAmigaFrame.Read(program)!;
-        // Top and bottom strips 320 × 8, the sides the 8 blitted columns of 16 × 190, the corner 8 × 8.
-        Assert.Equal([(320, 8), (320, 8), (8, 190), (8, 190), (8, 8)], images.Select(i => (i.Width, i.Height)));
-        // Pens 0 and 12–15 only, black and the same four greys in start-up's colours and every palette table.
-        Assert.All(images, i => Assert.All(i.Pixels, v => Assert.True(v is 0 or >= 12 and <= 15)));
-        var hunks = AmigaHunks.Parse(program);
-        var start = AmigaHunks.Rgb12To24(program.AsSpan(hunks[2].DataOffset!.Value), 16);
-        foreach (var table in PorAmigaArt.Palettes(program)[1..])
-            foreach (int pen in new[] { 0, 12, 13, 14, 15 })
-                Assert.Equal(start.AsSpan(3 * pen, 3).ToArray(), table.AsSpan(3 * pen, 3).ToArray());
-        var moved = (byte[])program.Clone();
-        moved[hunks[25].DataOffset!.Value + 0x172D] = 0xEE;   // the blit's minterm
-        Assert.Null(PorAmigaFrame.Read(moved));
-        Assert.Null(PorAmigaFrame.Read(new byte[64]));
-
-        var (dir, report) = Imported.Value;
-        Assert.True(report.Amiga!.Frame);
-        var module = GameModule.Open(dir);
-        var r = PorAmigaArt.Check(PorAmigaData.Dir!, module);
-        Assert.Empty(r.Mismatches);
-        Assert.Equal(1, r.Checked["AMIGA FRAME"]);
-        for (int i = 0; i < 5; i++)
-        {
-            var img = module.Art(PorAmigaFrame.Container, PorAmigaFrame.FirstId + i, PorArtChoice.Amiga)!;
-            Assert.Equal(PorAmigaArt.Palettes(program)[PorAmigaFrame.PaletteTable], img.PaletteRgb);
-            // Not in the Best mix (decided s39: Amiga only), not DOS.
-            Assert.Null(module.Art(PorAmigaFrame.Container, PorAmigaFrame.FirstId + i, PorArtChoice.Best));
-            Assert.Null(module.Art(PorAmigaFrame.Container, PorAmigaFrame.FirstId + i, PorArtChoice.Dos));
-        }
     }
 }

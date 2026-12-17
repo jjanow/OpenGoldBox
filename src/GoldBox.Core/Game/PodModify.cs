@@ -268,6 +268,17 @@ public sealed class PodModify
             Finish();
     }
 
+    /// <summary>The shell's whole-name entry (<see cref="Shell.ShellModify"/>): the record's string := <paramref name="name"/>
+    /// (at most 15 characters), the cursor on its last character. Exit puts the old name back.</summary>
+    public void SetName(string name)
+    {
+        var n = name.Length > 15 ? name[..15] : name;
+        R[0] = (byte)n.Length;
+        for (int k = 0; k < n.Length; k++)
+            R[1 + k] = (byte)n[k];
+        NameCursor = Math.Max(1, n.Length);
+    }
+
     private int Lim(int k) => (ushort)((((sbyte)R[0xAD]) << 4) + PodCharacterCreation.AbilityLimits + k);
     private int Min(int s) => (ushort)(((sbyte)R[0xAE]) * 6 + PodCharacterCreation.ClassMinimums + s);
 

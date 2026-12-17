@@ -209,24 +209,6 @@
             "null"
           ]
         },
-        "frameOuter": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "frameViewBox": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "frameWide": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "colourCycles": {
           "type": [
             "string",

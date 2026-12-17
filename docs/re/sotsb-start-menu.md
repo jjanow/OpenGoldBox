@@ -4,9 +4,9 @@ Status: read s156 (`sotsb13`, the expanded START.EXE; addresses `root:off` / `tp
 0xDE20 + xxxx). Texts are named by catalogue key (`SotsbTextCatalog`), never quoted. Checked against DOSBox-X on Xvfb
 (EGA, 3000 cycles, `sotsb_dosbox_game.py` folder): the title menu, the start menu with and without a party, Down,
 Add's source question; the Client's frames equal on rows 1–22 and row 24 by a dark / light mask of each pixel (not by colour) (the window frame's art
-differed then: the Client drew PoR's braid; stale since: SotSB's own frame symbols are imported, `rules/lineFrame.json`
-from `root:19d0` / `root:1a90`, section 6, and drawn by `Chrome.LineFrame`; s173 read `root:19d0`: the rows 0 and 23 of
-symbol 0x137 and the sides 0x134–0x136 of that file).
+differed then: the Client drew PoR's braid; the shell draws one frame for every game since s201; SotSB's
+own symbols: `root:19d0` / `root:1a90`, section 6; s173 read `root:19d0`: the rows 0 and 23 of symbol 0x137 and the
+sides 0x134–0x136).
 
 Code: Core `SotsbStartMenu`, `SotsbAddSources`, `SotsbTitle`; Data `PorModuleCache` (`sotsb-`), `PorGame.EnterSotsb`;
 Client `PartyMenuFlow.Sotsb` (`SotsbMenuHooks`, `SotsbRosterFiles`), `SotsbTitleScreen`, `ClientAudio.Sotsb`
@@ -473,8 +473,8 @@ column's first cell under a row, 0x136 its last cell over a row; the 3D view's b
 | `root:1e40` (`tpov_0100:0041`, the item page) | interior cleared, `root:1b26`, divider 8, column 19 rows 9–19 capped, dividers 16 and 20 (column 19 is not capped where row 16 crosses it) |
 | `root:1bba` (the title's credits page) | the whole screen cleared; rows 1 and 23 across; columns 0 and 39 rows 2–22 0x135, **no caps** |
 
-Carried by the import as `rules/lineFrame.json` (`SotsbWindowFrame`: the symbols read from `root:1a90`'s pushes and
-`root:1c69`'s piece picks plus `add ax,0xF1`). The Client (`SotsbFrame`, `Chrome.LineFrame`) draws its frames as lines
+The symbols are in `root:1a90`'s pushes and `root:1c69`'s piece picks plus `add ax,0xF1`; a module does not carry them
+(dropped s203: the shell draws its own frame). The Client (`SotsbFrame`, `Chrome.LineFrame`) draws its frames as lines
 in its own order: rows across, a column's run between rows capped where a row stands just above / below it (only
 while that cell still shows the row's symbol), a row or joint on column 0 or 39 capping that column's cells beside it
 (`root:1a90`), the credits page without caps. DOSBox-X s156: the credits page and the 3D layout's frame cell for cell.

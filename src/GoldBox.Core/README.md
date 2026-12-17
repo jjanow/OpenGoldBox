@@ -170,7 +170,7 @@ The Amiga tests also need `GOLDBOX_POR_AMIGA_DIR`: the unpacked disks with `prog
 (`protect.font`, `protect/8`, `poolrad.font`, `poolrad/8`) from disk A and the `.dax` files from disk B (found as the importer finds them: any
 case, up to three folders deep). A folder without `program` or `pic.dax` skips the Amiga tests, one without `intro`
 skips the intro tests, one without `fonts` the rune and text font tests, each with a reason naming the missing file
-(`PorAmigaData`, `[PorAmigaIntroFact]`, `[PorAmigaRuneFontFact]`, `[PorAmigaTextFontFact]`; the Client's `AmigaRuneTests` return without it).
+(`PorAmigaData`, `[PorAmigaIntroFact]`, `[PorAmigaRuneFontFact]`; the Client's `AmigaRuneTests` return without it).
 
 The Curse of the Azure Bonds character tests (`CotabCharacterTests`, `[CotabFact]`) need `GOLDBOX_COTAB_DIR`: a
 folder with your own CotAB v1.3 files (`START.EXE`, `ECL1.DAX`…; the WizardWorks image's `DISK1.ARJ` and `SAVE.ARJ`

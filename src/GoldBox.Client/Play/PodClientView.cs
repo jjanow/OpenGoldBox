@@ -82,7 +82,7 @@ public sealed class PodClientView
     public void PictureDown() => _pictureBlock = null;
 
     /// <summary>
-    /// A still's colours into the screen's DAC (the fight's pictures, <see cref="CombatArt.Pod"/>; the program's combat
+    /// A still's colours into the screen's DAC (the fight's pictures, <see cref="LoadIconColours"/>; the program's combat
     /// buffer DS:CF1E), never into the 3D screen's DS:D21E. COMBAT PoD <c>tpov_0040:11fd</c> sets DS:D91E (at
     /// <c>:121b</c>), so the first redraw after the fight puts the view's colours 32..179 back
     /// (<see cref="PodViewScreen.Redraw"/>, PoD <c>tpov_010e:007d</c>); without it the 3D view came back in the
@@ -95,6 +95,14 @@ public sealed class PodClientView
         _palette?.SyncVga();
         _outdoorInDac = -1;
         _cycles = [];
+    }
+
+    /// <summary>The colours of a combat still (a fight, the icon editor's page) over whatever is shown: a picture that comes
+    /// back afterwards (the camp's) loads its own again, as the 3D view does.</summary>
+    public void LoadIconColours(PodColours c)
+    {
+        LoadColours(c);
+        PictureDown();
     }
 
     // ---- Colour cycling (PoD tpov_0111:0000, the wait loop tpov_0108:1240, tpov_0111:0bd8) -------------------------

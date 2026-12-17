@@ -333,7 +333,7 @@ public class SotsbStartMenuFlowTests
                 Assert.Fail(e.Message + " after " + string.Join(", ", asked.Select(a => a.GetType().Name)));
             }
             Assert.True(quit);
-            Assert.Equal(2, asked.OfType<SheetRequest>().Count());
+            Assert.Equal(3, asked.OfType<SheetRequest>().Count()); // two rolls, SAVE TESTER?
             var file = Assert.Single(Directory.GetFiles(roster, "*.WHO"));
             var saved = File.ReadAllBytes(file);
             var rng = new TurboPascalRandom(1);

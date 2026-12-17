@@ -16,7 +16,7 @@ public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = nu
 /// Train <see cref="PodTraining"/>, Add <see cref="PodAdd"/> (with <see cref="PodSotsbImport"/> and <see cref="PodJoin"/>),
 /// Remove (<see cref="PodPartyList.Remove"/>), View (the View hook), Load / Save (the Client's slot), Begin, Exit, Modify
 /// (<c>tpov_0075:2668</c>, <c>PodStartMenuHost.Modify.cs</c>), the class change (<c>tpov_0102:0e0c</c>,
-/// <c>PodStartMenuHost.ClassChange.cs</c>), the shell's icon editor in Create (<see cref="ShellIcon"/>). The program's DS
+/// <c>PodStartMenuHost.ClassChange.cs</c>), the shell's creation (<see cref="ShellCreate"/>). The program's DS
 /// (<see cref="PodProgram"/>) is needed for Create and Train.
 /// </summary>
 public sealed partial class PodStartMenuHost : IPodHallCalls
@@ -367,10 +367,9 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
 
     // ---- Create ----------------------------------------------------------------------------------------------------
     /// <summary>
-    /// Create (PoD <c>tpov_0075:06df</c>, lane M's <see cref="PodCharacterCreation"/>): race, gender, class, alignment
-    /// lists (Exit at the end of each frees the record), the roll with the reroll question, the name, the icon
-    /// defaults and the icon editor (<see cref="PodHostScreens.IconEditor"/>), Keep, the save question; Yes: <see cref="PodCharacterCreation.Finish"/>
-    /// with ITEM0's templates and the roster write.
+    /// Create (PoD <c>tpov_0075:06df</c>): the shell's creation (<see cref="ShellCreate"/>) on PoD's rules
+    /// (<see cref="PodCharacterCreation"/>: its lists, its roll, the icon defaults with the name, Keep after the icon); on
+    /// SAVE <see cref="PodCharacterCreation.Finish"/> with ITEM0's templates and the roster write.
     /// </summary>
     private void Create()
     {
@@ -385,60 +384,40 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         try
         {
             var cc = new PodCharacterCreation(ds, n => _g.Rng.Next((ushort)n), new CreationRules(recalc, new PodLevelStats(ds)));
-            string exit = T("Pick.Exit", "Exit").Trim();
-            int? List(string promptKey, string fallback, IReadOnlyList<string> rows)
-            {
-                var all = rows.Append(exit).ToList();
-                int i = P.Menu(T(promptKey, fallback), all, true);
-                return i >= rows.Count ? null : i;
-            }
             string Nm(int table, int size, int i) => PodCharacterCreation.Name(ds, table, size, i) ?? i.ToString();
-            if (List("PartyMsg.PickRace", "Pick Race", Enumerable.Range(0, PodCharacterCreation.RaceCount)
-                    .Select(i => Nm(PodCharacterCreation.RaceNames, 9, i)).ToList()) is not { } race)
-                return;
-            cc.PickRace(race);
-            if (List("PartyMsg.PickGender", "Pick Gender", [Nm(PodCharacterCreation.GenderNames, 7, 0), Nm(PodCharacterCreation.GenderNames, 7, 1)]) is not { } gender)
-                return;
-            cc.PickGender(gender);
-            var classes = cc.ClassChoices();
-            if (List("PartyMsg.PickClass", "Pick Class", classes.Select(k => Nm(PodCharacterCreation.ClassNames, 27, k)).ToList()) is not { } cls)
-                return;
-            cc.PickClass(classes[cls]);
-            var aligns = cc.AlignmentChoices();
-            if (List("PartyMsg.PickAlignment", "Pick Alignment", aligns.Select(k => Nm(PodCharacterCreation.AlignmentNames, 17, k)).ToList()) is not { } al)
-                return;
-            cc.PickAlignment(aligns[al]);
-            do
+            IReadOnlyList<int> classes = [], alignments = [];
+            ShellCreate.Run(P, new CreateRules
             {
-                cc.Roll();
-                P.Print(cc.LevelLine(), true);
-                if (_program is { } shown) // the rolled character on the shell's page (a copy: the page's stat pass writes)
-                    P.Page(PodHostScreens.PageDraws(_g, shown, new EclCharacter([.. cc.Character.Record], cc.Character.Record.Length)));
-            }
-            while (YesNo(T("PartyMsg.Reroll", "Reroll stats? "), 0)); // tpov_0075:208d: DS:5362, Yes lit
-            P.Page([]);
-            string name;
-            do
-            {
-                P.ClearText();
-                name = P.InputText(T("PartyMsg.CharacterName", "Character name: "), 15);
-                if (name.Length > 15)
-                    name = name[..15];
-            }
-            while (!PodCharacterCreation.NameAccepted(name));
-            cc.SetName(name);
-            PodHostScreens.IconEditor(_g, cc.Character); // PoD tpov_0075:3d36: the shell's editor
-            cc.Keep();
-            if (!YesNo(T("PartyMsg.SaveCharacter", "Save ") + name + T("PartyMsg.SaveCharacterEnd", "?"), 0)) // tpov_0075:2171: DS:5362, Yes lit
-                return;
-            cc.Finish(Templates());
-            _files.Roster.Write(cc.Character);
+                Races = [.. Enumerable.Range(0, PodCharacterCreation.RaceCount).Select(i => Nm(PodCharacterCreation.RaceNames, 9, i))],
+                PickRace = cc.PickRace,
+                Genders = [Nm(PodCharacterCreation.GenderNames, 7, 0), Nm(PodCharacterCreation.GenderNames, 7, 1)],
+                PickGender = cc.PickGender,
+                Classes = () => [.. (classes = [.. cc.ClassChoices()]).Select(k => Nm(PodCharacterCreation.ClassNames, 27, k))],
+                PickClass = i => cc.PickClass(classes[i]),
+                Alignments = () => [.. (alignments = [.. cc.AlignmentChoices()]).Select(k => Nm(PodCharacterCreation.AlignmentNames, 17, k))],
+                PickAlignment = i => cc.PickAlignment(alignments[i]),
+                Roll = cc.Roll,
+                Character = () => cc.Character,
+                // on a copy: the page's stat pass writes
+                Sheet = c => PageSheet(new EclCharacter([.. c.Record], c.Record.Length, c.Layout)),
+                NameAccepted = PodCharacterCreation.NameAccepted,
+                SetName = cc.SetName,
+                IconDone = _ => cc.Keep(),
+                Save = () =>
+                {
+                    cc.Finish(Templates());
+                    _files.Roster.Write(cc.Character);
+                },
+            });
         }
         finally
         {
             Globals[PodStartMenu.TrainGlobal] = saved;
         }
     }
+
+    private ShellSheet PageSheet(EclCharacter c) =>
+        PodHostScreens.Sheet(_g, _program, c) ?? new ShellSheet { Name = c.Name };
 
     private List<byte[]> Templates()
     {

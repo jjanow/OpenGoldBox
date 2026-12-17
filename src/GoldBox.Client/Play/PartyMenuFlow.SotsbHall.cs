@@ -4,7 +4,7 @@ using GoldBox.Core.Game;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// Secret of the Silver Blades' Train (<c>tpov_00ef:4a8e</c>, <see cref="SotsbTraining"/>; docs/re/sotsb-town.md §8) on
+/// Secret of the Silver Blades' Train (<c>tpov_00ef:4a8e</c>, <see cref="SotsbTraining"/>; docs/re/sotsb-town.md section 8) on
 /// the start menu, which PROGRAM 0 runs as the training hall (<c>tpov_0050:3596</c>: DS:67F6 = 0, the start menu, DS:67F6
 /// = 1). Its tables are the program's data segment (<see cref="SotsbMenuHooks.Training"/>): without the game folder's
 /// program it is refused.
@@ -69,7 +69,7 @@ public sealed partial class PartyMenuFlow
             return true;
         }
         string ClassName(int k) => ST($"Class{k}") ?? $"CLASS {k}";
-        if (Pick([.. choices.Select(ClassName)], "ChangeHeading", ST("ChangeHeading"), ST("ChangeSelect"), column: 1) is not { } row)
+        if (Ui.PickPage(ST("ChangeHeading") ?? "PICK NEW CLASS", [.. choices.Select(ClassName)]) is not { } row)
             return true;
         int cls = choices[row];
         var g = SotsbGame();

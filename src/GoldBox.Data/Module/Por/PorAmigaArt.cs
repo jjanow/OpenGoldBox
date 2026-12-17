@@ -20,10 +20,6 @@ public sealed class PorAmigaReport
     public bool OverlandRecovery { get; set; }
     /// <summary>The rune font was imported (disk A's <c>fonts</c> folder was found; it is optional; <see cref="PorAmigaRunes"/>).</summary>
     public bool RuneFont { get; set; }
-    /// <summary>The text font and its pens were imported (disk A's <c>fonts</c> folder; optional; <see cref="PorAmigaText"/>).</summary>
-    public bool TextFont { get; set; }
-    /// <summary>The window frame's images were read from <c>program</c> (<see cref="PorAmigaFrame"/>).</summary>
-    public bool Frame { get; set; }
     /// <summary>Blocks left out on purpose (placeholders, incomplete sprites), as "file id".</summary>
     public List<string> Skipped { get; } = [];
     /// <summary>Blocks that are not pictures in a picture file, as "file id" (kept out of the overlay).</summary>
@@ -247,8 +243,6 @@ public static class PorAmigaArt
     public static string? Category(string container) =>
         container.Equals(IntroContainer, StringComparison.OrdinalIgnoreCase) ? TitleCategory
         : container.Equals(PorAmigaRunes.Container, StringComparison.OrdinalIgnoreCase) ? PorAmigaRunes.Category
-        : container.Equals(PorAmigaText.Container, StringComparison.OrdinalIgnoreCase) ? PorAmigaText.Category
-        : container.Equals(PorAmigaFrame.Container, StringComparison.OrdinalIgnoreCase) ? PorAmigaFrame.Category
         : Files.TryGetValue(container.ToLowerInvariant(), out var f) ? f.Category : null;
 
     /// <summary>The categories and the variant the "Best" mix uses for each (PLAN section 4.3: Amiga, decided s5; DOS fills the gaps).</summary>
@@ -303,8 +297,6 @@ public static class PorAmigaArt
             files.Add(intro);
         if (LocateRuneFont(amigaDir, File.ReadAllBytes(program)) is { } font)
             files.Add(font.Path);
-        if (LocateTextFont(amigaDir, File.ReadAllBytes(program)) is { } text)
-            files.Add(text.Path);
         return [.. files.Distinct().Order(StringComparer.Ordinal)];
     }
 
@@ -315,27 +307,6 @@ public static class PorAmigaArt
     public static (string Path, PorAmigaRunes.Setup Setup)? LocateRuneFont(string amigaDir, byte[] program) =>
         PorAmigaRunes.Read(program) is { } setup && PorAmigaRunes.LocateFont(amigaDir, setup.FontName, setup.YSize) is { } path
             ? (path, setup) : null;
-
-    /// <summary>
-    /// The text font the program opens (<see cref="PorAmigaText"/>) under <paramref name="amigaDir"/>, with the program's
-    /// set-up for it, or null (no fonts folder from disk A, or a program not laid out so).
-    /// </summary>
-    public static (string Path, PorAmigaText.Setup Setup)? LocateTextFont(string amigaDir, byte[] program) =>
-        PorAmigaText.Read(program) is { } setup && PorAmigaRunes.LocateFont(amigaDir, setup.FontName, setup.YSize) is { } path
-            ? (path, setup) : null;
-
-    /// <summary>The text font's cells (<see cref="PorAmigaText.Cells"/>), or null when the font cannot be drawn so.</summary>
-    public static byte[][]? TextFontCells(string fontPath)
-    {
-        try
-        {
-            return PorAmigaText.Cells(AmigaDiskFont.Parse(File.ReadAllBytes(fontPath)));
-        }
-        catch (DaxFormatException)
-        {
-            return null;
-        }
-    }
 
     /// <summary>The rune font's cells and palette (<see cref="PorAmigaRunes.Cells"/>), or null when the font cannot be drawn so.</summary>
     public static (byte[][] Cells, byte[] Palette)? RuneFont(string fontPath, PorAmigaRunes.Setup setup)
@@ -451,32 +422,6 @@ public static class PorAmigaArt
                 [DaxPicture.Create(PorAmigaRunes.Cell, PorAmigaRunes.Cell, 0, 0, cells)], false, rgb, null, 0);
             report.RuneFont = true;
         }
-        // The text font and its pens (docs/re/por-art-formats.md section 4 "Text font"), from disk A's fonts folder when present.
-        if (LocateTextFont(amigaDir, programBytes) is var (textPath, text) && TextFontCells(textPath) is { } textCells)
-        {
-            report.Inputs.Add(new ModuleInput { File = $"amiga/fonts/{PorAmigaText.Container}/{text.YSize}", Sha256 = Sha256(File.ReadAllBytes(textPath)) });
-            var calls = PorAmigaText.ReadCalls(programBytes);
-            Write(moduleRoot, PorAmigaText.Container, PorAmigaText.Id,
-                [DaxPicture.Create(PorAmigaRunes.Cell, PorAmigaRunes.Cell, 0, 0, textCells)], false, text.InterfaceRgb, null, 0);
-            ModuleJson.Write(Path.Combine(moduleRoot, AmigaTextPensDocument.RelativePath.Replace('/', Path.DirectorySeparatorChar)),
-                new AmigaTextPensDocument
-                {
-                    Pens = text.Pens, Highlight = text.Highlight, Row24 = text.Row24,
-                    CallPens = calls is null ? null : new(calls.Pens),
-                    Strings = calls is null ? null : new(calls.Strings),
-                    Source = new SourceRef { Container = "program" },
-                });
-            report.TextFont = true;
-        }
-        // The window frame (docs/re/por-art-formats.md section 4 "Window frame"), from the program's own bitmaps.
-        if (PorAmigaFrame.Read(programBytes) is { } frame)
-        {
-            for (int i = 0; i < frame.Length; i++)
-                Write(moduleRoot, PorAmigaFrame.Container, PorAmigaFrame.FirstId + i,
-                    [DaxPicture.Create(frame[i].Width, frame[i].Height, 0, 0, [frame[i].Pixels])], false,
-                    palettes[PorAmigaFrame.PaletteTable], PorAmigaFrame.PaletteTable, 0);
-            report.Frame = true;
-        }
         return report;
     }
 
@@ -529,8 +474,7 @@ public static class PorAmigaArt
             PaletteTable = table,
             Source = new SourceRef
             {
-                Container = container == IntroContainer ? container : container is PorAmigaRunes.Container or PorAmigaText.Container ? container + ".font"
-                    : container == PorAmigaFrame.Container ? "program" : container + ".dax",
+                Container = container == IntroContainer ? container : container is PorAmigaRunes.Container ? container + ".font" : container + ".dax",
                 Block = id,
             },
         });
@@ -597,32 +541,6 @@ public static class PorAmigaArt
             else if (font.Items.Count != cells.Length || !font.Items.Select((px, i) => px.AsSpan().SequenceEqual(cells[i])).All(b => b)
                 || !img.PaletteRgb.AsSpan(0, rgb.Length).SequenceEqual(rgb))
                 r.Mismatches.Add("amiga rune font: cells or colours differ from the font file and the program");
-        }
-        if (LocateTextFont(amigaDir, File.ReadAllBytes(programPath)) is var (textPath, text) && TextFontCells(textPath) is { } textCells)
-        {
-            r.Count("AMIGA TEXT FONT");
-            if (module.Art(PorAmigaText.Container, PorAmigaText.Id, GoldBox.Data.Por.PorArtChoice.Amiga) is not { Variant: Variant, Frames: [var font] } img)
-                r.Mismatches.Add("amiga text font: missing in the module");
-            else if (font.Items.Count != textCells.Length || !font.Items.Select((px, i) => px.AsSpan().SequenceEqual(textCells[i])).All(b => b)
-                || !img.PaletteRgb.AsSpan(0, text.InterfaceRgb.Length).SequenceEqual(text.InterfaceRgb))
-                r.Mismatches.Add("amiga text font: cells or colours differ from the font file and the program");
-            if (module.AmigaTextPens() is not { } pens || !pens.AsSpan().SequenceEqual(text.Pens)
-                || module.AmigaTextHighlight() is not { } lit || !lit.AsSpan().SequenceEqual(text.Highlight)
-                || module.AmigaRow24() is not { } row24 || !row24.AsSpan().SequenceEqual(text.Row24))
-                r.Mismatches.Add("amiga text pens: missing in the module or not the program's");
-            if (PorAmigaText.ReadCalls(File.ReadAllBytes(programPath)) is { } calls
-                && (module.AmigaCallPens() is not { } callPens || !calls.Pens.All(kv => callPens.TryGetValue(kv.Key, out int v) && v == kv.Value)
-                    || module.AmigaStrings() is not { } strings || !calls.Strings.All(kv => strings.TryGetValue(kv.Key, out var v) && v == kv.Value)))
-                r.Mismatches.Add("amiga call-site pens or strings: missing in the module or not the program's");
-        }
-        if (PorAmigaFrame.Read(File.ReadAllBytes(programPath)) is { } frame)
-        {
-            r.Count("AMIGA FRAME");
-            for (int i = 0; i < frame.Length; i++)
-                if (module.Art(PorAmigaFrame.Container, PorAmigaFrame.FirstId + i, GoldBox.Data.Por.PorArtChoice.Amiga) is not
-                        { Variant: Variant, Frames: [{ Items: [var px] } fi] }
-                    || fi.Width != frame[i].Width || fi.Height != frame[i].Height || !px.AsSpan().SequenceEqual(frame[i].Pixels))
-                    r.Mismatches.Add($"amiga frame piece {i}: missing in the module or not the program's image");
         }
         if (LocateIntro(amigaDir) is { } introPath)
         {

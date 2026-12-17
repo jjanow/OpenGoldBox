@@ -63,4 +63,26 @@ public class PodClientWiringTests
         view.Draw(f, game);
         Assert.Equal(0, Diff());
     }
+
+    /// <summary>The icon editor over the camp (s203): its icons' colours go to the DAC, and the camp picture that comes back
+    /// is in its own colours again.</summary>
+    [PodFact]
+    public void The_camp_picture_gets_its_colours_back_after_the_icon_page()
+    {
+        var pod = PodRig.Open();
+        var view = PodClientView.Open((GameModule)pod.Content, null)!;
+        const int camp = 0x80;
+        byte[] Colours(IndexedFrame f) => [.. Enumerable.Range(24, 88).SelectMany(y => Enumerable.Range(24, 88).SelectMany(x =>
+        {
+            var (r, g, b) = view.Screen.Palette.Colour(f[x, y]);
+            return new[] { r, g, b };
+        }))];
+        var f = new IndexedFrame(320, 200);
+        view.DrawPicture(f, camp);
+        var before = Colours(f);
+        view.LoadIconColours(new GoldBox.Data.Pod.PodColours(32, 224, new byte[224 * 3], [], []));
+        Assert.NotEqual(before, Colours(f));
+        view.DrawPicture(f, camp);
+        Assert.Equal(before, Colours(f));
+    }
 }

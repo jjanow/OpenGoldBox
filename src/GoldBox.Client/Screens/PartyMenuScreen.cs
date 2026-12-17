@@ -19,7 +19,7 @@ namespace GoldBox.Client.Screens;
 /// backs out. When Begin or Load starts a game, the explore screen takes over (made by <paramref name="explore"/>).
 /// </summary>
 public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, IScreenHost host, TextFont font,
-    ClientResources resources, ClientArt art, Func<PorGame, IScreen> explore) : IScreen
+    ClientResources resources, ClientArt? art, Func<PorGame, IScreen> explore) : IScreen
 {
     private const int MenuRow = 24, ItemsRow = 12, RosterRow = 4;
     private const byte PromptColour = 13;
@@ -39,6 +39,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     private bool _switched;
     private object? _clickAnswer;
     private bool _hasClick;
+
+    /// <summary>The combat art the icon editor draws with (null: the art setting's).</summary>
+    public CombatArt? Combat { get; init; }
 
     /// <summary>The program data the portrait tables are read from (null: the head and body ids as picked).</summary>
     public PorProgramData? Program { get; init; }
@@ -208,12 +211,15 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             // its last entry and goes back to 1 (0x2CCE7): View opens on its first word each time (DOSBox-X s39: Escape
             // with Drop lit, V again: Items lit).
             PartyMenuRequest => flow.Highlight.Start(0),
+            SheetRequest { Lit: { } sl } => flow.Highlight.Index = sl,
+            IconRequest { Lit: { } il } => flow.Highlight.Index = il,
+            ModifyRequest { Page.Lit: { } ml } => flow.Highlight.Index = ml,
             SheetRequest s => flow.Highlight.Start(s.Actions.Count),
             // The list routine 0x2D669 stores 1 in the cell on entry (0x2D6B9; the flow did): its first word. SotSB's
             // tpov_016b:13ee keeps the cell (the flow leaves it): the entry it names (s158).
             CharacterPageRequest cpr => flow.Highlight.Start(cpr.Entries.Count),
             IconRequest ic => flow.Highlight.Start(ic.Actions.Count),
-            ModifyRequest md => flow.Highlight.Start(md.Actions.Count),
+            ModifyRequest md => flow.Highlight.Start(md.Page.Words.Count),
             // The yes/no routine 0x2D9A0 first sets the cell to No (0x2D9B9), as ExploreScreen does.
             ChoiceRequest { Selected: > 0 } or ChoiceRequest { SelectedAlways: true } => flow.Highlight.Index = ((ChoiceRequest)r).Selected,
             ChoiceRequest c => flow.Highlight.Start(c.Items.Count),
@@ -252,7 +258,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 if (input.Pressed(GameAction.NextMember)) return new Reply(ChoiceRequest.NextMember);
                 // 0x19C77 runs the menu with the keypad flag and takes Home / End's codes to 0x23819 (its set CS:00F6 =
                 // {G, O}; other extended codes do nothing): the digits 7 / 1 of either row pick the member too (s60).
-                // Curse's Amiga start menu: its key hook h0:17230 (registered h0:17614, read s164, cotab-amiga-art.md §7.2)
+                // Curse's Amiga start menu: its key hook h0:17230 (registered h0:17614, read s164, cotab-amiga-art.md section 7.2)
                 // takes only the keypad's 0x107 / 0x105 (h0:17312: pick 0x87 / 0x85); the digits' row is a plain digit.
                 if (DosKeys.KeypadFlagCode(input) is { } pad && pad is 0x47 or 0x4F)
                     return new Reply(pad == 0x47 ? ChoiceRequest.PreviousMember : ChoiceRequest.NextMember);
@@ -430,73 +436,50 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     }
 
     /// <summary>
-    /// Modify's keys (0x1BA1E with the menu routine's keypad flag): Up / Down move the field, Left / Right step it, K / E
-    /// the words, Escape Exit; Home / End (LB / RB) move the word highlight (the program's ',' / '.'). The program
-    /// ignores Return here; the pad's A (and a mouse-made Confirm) take the highlighted word, so the pad can keep.
+    /// Modify's keys: Up / Down move the field, Left / Right lower and raise it (the digits 2, 8, 4, 6 as the arrows);
+    /// Home / End (LB / RB) move the lit word, Return and the pad's A take it; a word's first letter; Escape is EXIT.
     /// </summary>
     private Reply? ModifyKeys(ModifyRequest md, ActionInput input)
     {
-        int w = md.Actions.Count;
-        if (md.NameCursor is not null)
-        {
-            // SotSB's name field: the keyboard's keys go to the program's routine as the BIOS gives them.
-            if (input.NewInput is (InputDevice.Keyboard, var key))
-                return SotsbNameKey(key, input) is { } nk ? new Reply(nk) : null;
-            if (input.Pressed(GameAction.Confirm))
-                return new Reply(new ModifyNameEdit());
-        }
-        if (input.Pressed(GameAction.MenuUp)) return new Reply(ModifyKey.Up);
-        if (input.Pressed(GameAction.MenuDown)) return new Reply(ModifyKey.Down);
-        if (input.Pressed(GameAction.MenuLeft)) return new Reply(ModifyKey.Left);
-        if (input.Pressed(GameAction.MenuRight)) return new Reply(ModifyKey.Right);
-        // The keypad flag: the digits 2, 8, 4, 6 (top row or keypad) are the arrows.
+        var words = md.Page.Words;
+        int w = words.Count;
+        static Reply Give(ModifyKey k) => new(new ShellModifyAnswer(k));
+        if (input.Pressed(GameAction.MenuUp)) return Give(ModifyKey.Up);
+        if (input.Pressed(GameAction.MenuDown)) return Give(ModifyKey.Down);
+        if (input.Pressed(GameAction.MenuLeft)) return Give(ModifyKey.Left);
+        if (input.Pressed(GameAction.MenuRight)) return Give(ModifyKey.Right);
         if (input.NewInput is (InputDevice.Keyboard, var name) && name is "D2" or "D8" or "D4" or "D6" or "NumPad2"
                 or "NumPad8" or "NumPad4" or "NumPad6")
-            return new Reply(name[^1] switch
+            return Give(name[^1] switch
             {
                 '2' => ModifyKey.Down,
                 '8' => ModifyKey.Up,
                 '4' => ModifyKey.Left,
                 _ => ModifyKey.Right,
             });
-        if (w > 0 && input.Pressed(GameAction.PreviousMember)) flow.Highlight.Index = _word = (_word + w - 1) % w;
-        if (w > 0 && input.Pressed(GameAction.NextMember)) flow.Highlight.Index = _word = (_word + 1) % w;
-        if (input.Pressed(GameAction.Cancel)) return new Reply(ModifyKey.Exit);
-        if (input.Pressed(GameAction.Confirm))
-            return input.NewInput is (InputDevice.Keyboard, _) || w == 0 ? new Reply(ModifyKey.Other) : ModifyWord(_word, w);
+        if (input.Pressed(GameAction.PreviousMember)) flow.Highlight.Index = _word = (_word + w - 1) % w;
+        if (input.Pressed(GameAction.NextMember)) flow.Highlight.Index = _word = (_word + 1) % w;
+        if (input.Pressed(GameAction.Cancel)) return Give(ModifyKey.Exit);
+        if (input.Pressed(GameAction.Confirm)) return ModifyWord(md, _word);
         if (Key(input, out var k))
             for (int i = 0; i < w; i++)
-                if (md.Actions[i].Length > 0 && md.Actions[i][0] == k)
-                    return ModifyWord(i, w);
+                if (words[i][0] == k)
+                    return ModifyWord(md, i);
         return null;
     }
 
-    /// <summary>
-    /// A key on SotSB Modify's name field as the BIOS gives it: a printable key its character (a letter lower case
-    /// unless Shift or Caps Lock, as typed), Return, Backspace and Escape theirs, an extended key 0 and its scan code.
-    /// Null for keys the PC keyboard has none for.
-    /// </summary>
-    internal static ModifyNameKey? SotsbNameKey(string key, ActionInput input)
-    {
-        if (DosKeys.Printable(key, input.NewShiftHeld) is { } ch)
-            return new ModifyNameKey((byte)(char.IsAsciiLetter(ch) && !input.NewShifted ? char.ToLowerInvariant(ch) : ch), 0);
-        return DosKeys.Of(key) is { } b ? new ModifyNameKey(b.Ascii, b.Scan) : null;
-    }
-
-    /// <summary>Modify's words in the program's order: Keep, then Exit (SotSB's: Add, Subtract, Keep, Exit).</summary>
-    private Reply ModifyWord(int word, int words = 2)
+    private Reply ModifyWord(ModifyRequest md, int word)
     {
         flow.Highlight.Chosen(word);
-        if (words == 4)
-            return new Reply(word switch { 0 => ModifyKey.Right, 1 => ModifyKey.Left, 2 => ModifyKey.Keep, _ => ModifyKey.Exit });
-        return new Reply(word == 0 ? ModifyKey.Keep : ModifyKey.Exit);
+        return new Reply(md.Page.Answer(word));
     }
 
-    /// <summary>Modify's field under a cell: an ability's row (7–12) or the hit points' (18), label and value columns.</summary>
+    /// <summary>Modify's field under a cell: an ability's row (7–12), the hit points' (18) or the name's (1).</summary>
     private static int? ModifyFieldAt(int col, int row) => row switch
     {
         >= 7 and <= 12 when col is >= 1 and <= 10 => row - 7,
-        18 when col is >= 1 and <= 7 => CharacterModify.HpField,
+        18 when col is >= 1 and <= 7 => ShellSheetPage.HpField,
+        1 when col is >= 1 and <= 15 => ShellSheetPage.NameField,
         _ => null,
     };
 
@@ -647,7 +630,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             case IconRequest ic when row == MenuRow && WordAt(ic.Actions, col, WordsStart(ic.Prompt)) is { } w:
                 _word = w;
                 break;
-            case ModifyRequest md when row == MenuRow && WordAt(md.Actions, col, WordsStart(md.Prompt)) is { } w:
+            case ModifyRequest md when row == MenuRow && WordAt(md.Page.Words, col, 0) is { } w:
                 _word = w;
                 break;
             case ChoiceRequest c when row == MenuRow && WordAt(c.Items, col, ChoiceStart(c.MenuPrompt)) is { } w:
@@ -739,27 +722,22 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 return null;
             case ModifyRequest md:
             {
-                // A click on a field moves the cursor there; on the cursor's field, left raises and right lowers it.
-                // A right click off the fields is Exit.
-                var field = ModifyFieldAt(col, row);
-                // SotSB: a click on the name (row 1) asks it with the text box.
-                if (flow.Sotsb is not null && row == 1 && col is >= 1 and <= 15 && !click.Right)
+                // A click on a field moves the cursor there; on the cursor's field, left raises and right lowers it (the
+                // name is typed). A right click off the fields is Exit.
+                void Key(ModifyKey k) => Give(new ShellModifyAnswer(k));
+                if (ModifyFieldAt(col, row) is { } field)
                 {
-                    Give(new ModifyNameEdit());
-                    return null;
+                    if (field != md.Page.Field)
+                        Give(new ShellModifyAnswer(ModifyKey.Other, field));
+                    else if (md.Page.OnName)
+                        Give(new ShellModifyAnswer(ModifyKey.Other, Rename: true));
+                    else
+                        Key(click.Right ? ModifyKey.Left : ModifyKey.Right);
                 }
-                if (click.Right)
-                {
-                    if (field is not { } rf)
-                        return GameAction.Cancel;
-                    Give(rf == md.Field ? ModifyKey.Left : rf);
-                }
-                else if (field is { } fl)
-                    Give(fl == md.Field ? ModifyKey.Right : fl);
-                else if (row == MenuRow && WordAt(md.Actions, col, WordsStart(md.Prompt)) is { } mw)
-                {
-                    Give(ModifyWord(mw, md.Actions.Count).Value);
-                }
+                else if (click.Right)
+                    return GameAction.Cancel;
+                else if (row == MenuRow && WordAt(md.Page.Words, col, 0) is { } mw)
+                    Give(ModifyWord(md, mw).Value);
                 return null;
             }
             case ChoiceRequest c:
@@ -848,10 +826,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 DrawPick(f, p, input);
                 break;
             case SheetRequest s:
-                // The portrait menu draws only the portrait window over the sheet the keep question left, drawn before
-                // the name was asked: no name row. DOS 0x1CD66 → 0x21084's portrait part only (DOSBox-X s66); the Amiga
-                // hunk 10 +0x374A → hunk 19 +0x14C4 (FS-UAE s46).
-                DrawSheet(f, s.Character, hideName: s.IsPortraitMenu);
+                DrawSheet(f, s.Character, s.Page ?? flow.Sheet(s.Character, Items));
                 break;
             case CharacterPageRequest cp:
                 // The list routine draws its rows again without the highlight when it returns (DOSBox-X s39: the coin
@@ -862,9 +837,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 DrawIcons(f, ic);
                 break;
             case ModifyRequest md:
-                DrawSheet(f, md.Character, md.Field);
-                if (md.NameCursor is { } cursor)
-                    DrawSotsbModifyName(f, md.Character.Record, cursor);
+                DrawSheet(f, md.Page.Character, md.Page.Sheet, md.Page.Field);
                 break;
             case null when flow.Hall.Page is not null:
                 break;
@@ -885,10 +858,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Line(f, p.Prompt, PromptColour, p.Actions, _word, WordsStart(p.Prompt, p.Actions.Count == 1));
                 break;
             case SheetRequest s:
-                // DOS 0x1CD66 calls the menu routine with colours 0 / 15 / 10 (0x1CDAF–0x1CDBD): the words white, their
-                // capitals and the lit word green (DOSBox-X s66).
-                Line(f, s.Prompt, PromptColour, s.Actions, _word,
-                    colours: s.IsPortraitMenu ? PortraitMenuColours : null);
+                Line(f, s.Prompt, PromptColour, s.Actions, _word);
                 break;
             case CharacterPageRequest cp:
                 Line(f, cp.Prompt, PromptColour, cp.Entries, _word);
@@ -897,7 +867,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 Line(f, ic.Prompt, PromptColour, ic.Actions, _word, hotkeys: ic.Hotkeys);
                 break;
             case ModifyRequest md:
-                Line(f, md.Prompt, PromptColour, md.Actions, _word);
+                Line(f, null, PromptColour, md.Page.Words, _word);
                 break;
             case ChoiceRequest c:
                 // The caller's word colours (s60: the wand's "Use it?" over the Items page, 0x27D30 with 13, 15, 10).
@@ -951,10 +921,6 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // s41: the page menu with Id lit under Id's offer).
                 Line(f, itemsPage.Prompt, PromptColour, itemsPage.Entries, flow.Highlight.Index);
         }
-        // The icon editor's palette, row 24 included (D s39). Curse puts the palette back when the editor ends
-        // (tpov_0121:0130), so Create's save question stands over the page in the normal palette (DOSBox-X s122).
-        if (back is IconRequest && (pending is IconRequest || flow.Cotab is null))
-            CombatScreen.SwapGrey(f);
         // J's message and Train's (START 0x7DF8 / 0x2233: bottom line, during the pause).
         if (flow.Hall.Message is { } msg)
         {
@@ -1023,37 +989,14 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     }
 
     /// <summary>
-    /// SotSB Modify's name field (<c>tpov_00ef:24e5</c>, field 6 on): the name in colour 13 at row 1 column 1, the cell
-    /// after it blanked (<c>root:5712</c>), the cursor's character in white, or '%' (the font's block) on a space
-    /// (DOSBox-X s157: "GUY DE VALOIS" with the white block after it).
+    /// The engine's character page (<see cref="ShellSheetPage"/>) of <paramref name="c"/>, with PoR's portrait window at
+    /// columns 27–39, rows 0–12; <paramref name="field"/> (Modify's cursor) lit.
     /// </summary>
-    private void DrawSotsbModifyName(IndexedFrame f, byte[] r, int cursor)
-    {
-        string name = SotsbRecordName(r);
-        int len = name.Length;
-        Chrome.Text(f, font, 1, 1, name, PromptColour);
-        Chrome.Clear(f, len + 1, 1, 1);
-        char at = cursor <= len ? name[cursor - 1] : ' ';
-        Chrome.Text(f, font, cursor, 1, at == ' ' ? "%" : at.ToString(), Chrome.White);
-    }
-
-    /// <summary>The record's name string as the program prints it (bytes 1..r[0], at most 15).</summary>
-    private static string SotsbRecordName(byte[] r) =>
-        new([.. r.AsSpan(1, Math.Min((int)r[0], 15)).ToArray().Select(b => (char)b)]);
-
-    /// <summary>
-    /// The engine's character page (<see cref="ShellSheetPage"/>, backlog step 18b merge step 9) of <paramref name="c"/> by
-    /// the game's rule (<see cref="PartyMenuFlow.Sheet"/>), with the portrait window at columns 27–39, rows 0–12. Modify's
-    /// field cursor (<paramref name="field"/>: an ability, the hit points, SotSB's name) lit.
-    /// </summary>
-    private void DrawSheet(IndexedFrame f, EclCharacter c, int? field = null, bool hideName = false)
+    private void DrawSheet(IndexedFrame f, EclCharacter c, ShellSheet sheet, int? field = null)
     {
         Chrome.Box(f, 0, 0, 39, 23);
-        if (flow.Sotsb is not null && flow.SotsbNameField)
-            field = ShellSheetPage.NameField;
-        foreach (var cell in ShellSheetPage.Cells(flow.Sheet(c, Items), field))
-            if (!((hideName || c.Name.Length == 0) && cell.Row == 1 && cell.Col == 1))
-                Chrome.Text(f, font, cell.Col, cell.Row, Fit(cell.Text, 40 - cell.Col), cell.Colour);
+        foreach (var cell in ShellSheetPage.Cells(sheet, field))
+            Chrome.Text(f, font, cell.Col, cell.Row, Fit(cell.Text, 40 - cell.Col), cell.Colour);
         // The portrait window only with portraits on and the disk byte 3 (0x21530; DOSBox-X s25).
         if (!flow.PortraitShown)
             return;
@@ -1063,7 +1006,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
         {
             int headId = Program is { } p ? p.Ds.ElementAtOrDefault(HeadTable + head) : head;
             int bodyId = Program is { } q ? q.Ds.ElementAtOrDefault(BodyTable + body) : body;
-            art.Pictures.Draw(f, 28 * 8, 8, new ViewPicture(ViewPictureKind.Portrait, bodyId, headId, 0, PortraitDisk));
+            art?.Pictures.Draw(f, 28 * 8, 8, new ViewPicture(ViewPictureKind.Portrait, bodyId, headId, 0, PortraitDisk));
         }
     }
 
@@ -1082,7 +1025,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             PageChrome.DrawBody(f, font, p, lit);
             return;
         }
-        DrawSheet(f, c);
+        DrawSheet(f, c, flow.Sheet(c, Items));
         for (int r = 7; r <= 14; r++)
             Chrome.Clear(f, 12, r, 15);
         for (int i = 0; i < p.Rows.Count && p.FirstRow + i <= 14; i++)
@@ -1097,22 +1040,32 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// <summary>The item types (for the readied weapon and armour on the page), when known.</summary>
     public BaseItemTable? Items { get; init; }
 
-    /// <summary>The icon editor's page: the icon before the editor (old) and now (new), ready and action frames.</summary>
+    private CombatArt Icons => Combat ?? (art ??= new ClientArt()).Combat;
+
+    /// <summary>The icon editor's page: the icon before the editor (OLD) and now (NEW), ready and action frames.</summary>
     private void DrawIcons(IndexedFrame f, IconRequest ic)
     {
-        // The ground is colour 0 under the combat palette (0x1D1D9 → GAME.OVR 0x3081D: EGA registers 0 and 8 swapped,
-        // restored at 0x1D8A7 after the IconOk question), so it shows dark grey, row 24 and the frame's gaps too; Draw
-        // swaps the whole frame (CombatScreen.SwapGrey). The boxes below give the colours as seen, swapped back here.
         Chrome.Box(f, 0, 0, 39, 23);
-        var old = new EclCharacter(ic.OldRecord, ic.OldRecord.Length, ic.Character.Layout);
+        var now = ic.Page.Character;
+        var old = new EclCharacter(ic.Page.OldRecord, ic.Page.OldRecord.Length, now.Layout);
         void Pair(EclCharacter c, int y, string label)
         {
             Chrome.Text(f, font, 8, y / 8 - 1, label, Chrome.White);
-            DrawIconPair(f, art.Combat, c, y);
-            Chrome.Text(f, font, 3, y / 8 + 3, Fit(ic.Labels?.Frames ?? Texts("IconFrames") ?? "READY   ACTION", 30).ToUpperInvariant(), Chrome.White);
+            if (Icons.IsPod)
+                Icons.DrawPodIconPair(f, c, y);
+            else
+            {
+                DrawIconPair(f, Icons, c, y);
+                // the icons in the combat palette (colours 0 and 8 swapped), as they show in a fight
+                foreach (int x0 in (int[])[32, 104])
+                    for (int yy = y; yy < y + 24; yy++)
+                        for (int x = x0; x < x0 + 24; x++)
+                            f[x, yy] = f[x, yy] switch { 0 => 8, 8 => 0, var v => v };
+            }
+            Chrome.Text(f, font, 3, y / 8 + 3, "READY   ACTION", Chrome.White);
         }
-        Pair(old, 56, (ic.Labels?.Old ?? Texts("IconOld") ?? "OLD").ToUpperInvariant());
-        Pair(ic.Character, 104, (ic.Labels?.New ?? Texts("IconNew") ?? "NEW").ToUpperInvariant());
+        Pair(old, 56, "OLD");
+        Pair(now, 104, "NEW");
     }
 
     /// <summary>
@@ -1145,20 +1098,12 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 CombatArt.Draw(f, pic, 32 + 72 * k, y, false, (0, 0, 320, 200));
     }
 
-    private string? Texts(string key) => Program?.Text("PartyMsg." + key);
-
-    /// <summary>The portrait menu's word colours (0x1CD66: [bp+0x10] 15 for the words, [bp+0x0E] 10 for capitals and the lit word).</summary>
-    internal static readonly (byte Words, byte Lit) PortraitMenuColours = (Chrome.White, Chrome.Green);
-
     private void DrawTextEntry(IndexedFrame f, TextRequest t, ActionInput input)
     {
         string prompt = t.Prompt.ToUpperInvariant();   // the requester draws its prompt as it is (FS-UAE s43: creation's name prompt)
         Chrome.Clear(f, 0, MenuRow, 40);
         Chrome.Text(f, font, 0, MenuRow, Fit(prompt, 40), PromptColour);
-        // START 0x7A73 draws each typed character from the prompt's length + 1 (0x7B0E; DOSBox-X s66: creation's
-        // name from column 17); the "_" after it is the Client's. Curse's routine root:53f6 is the same and the
-        // Curse menu shows it as the program does: no cursor (its key read root:6812 draws none; DOSBox-X s122).
-        Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + (flow.Cotab is null ? "_" : ""), Math.Max(0, 39 - prompt.Length)), Chrome.White);
+        Chrome.Text(f, font, prompt.Length + 1, MenuRow, Fit(_typed + "_", Math.Max(0, 39 - prompt.Length)), Chrome.White);
         if (input.LastDevice == InputDevice.Keyboard)
             return;
         // The pick grid for the pad and the mouse, over the page's middle rows.

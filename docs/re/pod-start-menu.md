@@ -264,7 +264,7 @@ answers).
   the most HP (lowering) or raises it to the fewest (raising), 0x1FC := 0xB2, and redraws field 6 (the name; the
   program's choice). HP: ±1 within the fewest / most; 0x1FC := 0xB2.
 - **After each step:** `tpov_00ec:0ebf`, the page part `tpov_00aa:0791`, the field lit.
-- **The field drawing** `tpov_0075:2526(lit)` (ported whole: `PodModifyField`, oracle
+- **The field drawing** `tpov_0075:2526(lit)` (ported as `PodModifyField`, removed s203 for the shell's page; oracle
   `tools/scripts/pod_modify_field_oracle.py`, 300 cases): fields 0..5 `tpov_00aa:0ae5(field, lit)`; 7
   `tpov_00ec:0baa(record, 0x1F, 3, lit, 0)`; 6 lit: the row blanked (root:4afb(length + 1, 1, 0, 1)), the name at
   column 1 row 1 colour 13, the character under the cursor (record byte cursor; a space as CS:2524 '%') at its column

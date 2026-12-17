@@ -115,27 +115,6 @@ public class PodStartMenuScreenTests
         Assert.StartsWith("ADD FROM WHERE? POOLS SECRET EXIT", Screen("a_src")[24]);
     }
 
-    [ScreenFact]
-    public void Modify_name_field_colours_tpov_0075_2526_PoD()
-    {
-        var rec = new byte[0x1FE];
-        rec[0] = 6;
-        Encoding.Latin1.GetBytes("TESTER").CopyTo(rec, 1);
-        byte Colour(byte[] px, int row, int col) =>
-            Enumerable.Range(0, 64).Select(i => px[(row * 8 + i / 8) * 320 + col * 8 + i % 8]).Max();
-        var lit = File.ReadAllBytes(Path.Combine(Dir!, "modify_name_lit.bin"));
-        var draws = PodModifyField.Draw(PodModify.NameField, true, rec, 1);
-        Assert.Equal(13, draws[1].Args[2]);
-        Assert.Equal(15, draws[2].Args[2]);
-        Assert.Equal(15, Colour(lit, 1, 1)); // the cursor's character
-        for (int c = 2; c <= 6; c++)
-            Assert.Equal(13, Colour(lit, 1, c));
-        var unlit = File.ReadAllBytes(Path.Combine(Dir!, "modify_name_unlit.bin"));
-        Assert.Equal(10, PodModifyField.Draw(PodModify.NameField, false, rec, 1)[0].Args[2]);
-        for (int c = 1; c <= 6; c++)
-            Assert.Equal(10, Colour(unlit, 1, c));
-    }
-
     private sealed class TrainCalls : IPodTrainingCalls
     {
         public IReadOnlyList<(int Class, int Level)>? Lines;

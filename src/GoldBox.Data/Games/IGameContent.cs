@@ -82,18 +82,6 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     Module.OverlandPictureDocument? OverlandPicture() => null;
 
     /// <summary>
-    /// Curse's stone window frame tables (<see cref="Module.WindowFrameDocument"/>: a module's <c>rules/windowFrame.json</c>,
-    /// a game folder's START.EXE), or null (the frame is PoR's braid).
-    /// </summary>
-    Module.WindowFrameDocument? WindowFrame() => null;
-
-    /// <summary>
-    /// SotSB's window frame symbols (<see cref="Module.LineFrameDocument"/>: a module's <c>rules/lineFrame.json</c>, a
-    /// game folder's START.EXE), or null.
-    /// </summary>
-    Module.LineFrameDocument? LineFrame() => null;
-
-    /// <summary>
     /// Art block <paramref name="id"/> of DAX file <paramref name="file"/> (name without <c>.DAX</c>, e.g. <c>CPIC3</c>,
     /// <c>8X8D1</c>, <c>DUNGCOM</c>) as a picture's frames (one frame unless the block is an animation), or null when
     /// absent or not a picture.
@@ -132,29 +120,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     GoldBox.Core.Explore.AmigaOverlandRecoveryTables? AmigaOverlandRecovery() => null;
 
     /// <summary>
-    /// The pens the Amiga program draws each DOS text colour 0–15 in with its text font (pass 2 takes the next pen;
-    /// <see cref="Module.AmigaTextPensDocument"/>), or null without the Amiga text font.
-    /// </summary>
-    int[]? AmigaTextPens() => null;
-
-    /// <summary>
     /// SotSB Amiga's own text font (<c>SECRET.FON</c>, 96 glyphs × 8 rows for 0x20–0x7F;
     /// <see cref="Module.SotsbAmigaFontDocument"/>), or null without it.
     /// </summary>
     byte[]? SotsbAmigaFont() => null;
-
-    /// <summary>The Amiga highlight's pens (bar 16–31, then the text's two pens 0–15), or null.</summary>
-    int[]? AmigaTextHighlight() => null;
-
-    /// <summary>The Amiga's row-24 colours (register, 12-bit colour pairs; its copper list from line 192), or null.</summary>
-    int[]? AmigaRow24() => null;
-
-    /// <summary>Pens single Amiga callers pass (<see cref="Module.Por.PorAmigaText.Calls"/>: page prompt, DAMAGE's
-    /// press-enter, the portrait menu), or null without them.</summary>
-    IReadOnlyDictionary<string, int>? AmigaCallPens() => null;
-
-    /// <summary>Texts the Amiga program words otherwise than DOS (<see cref="Module.Por.PorAmigaText.Calls"/>), or null.</summary>
-    IReadOnlyDictionary<string, string>? AmigaStrings() => null;
 
     /// <summary>
     /// Whether off-map squares read 0 instead of wrapping while area script <paramref name="script"/> runs: the
