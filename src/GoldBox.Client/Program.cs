@@ -173,11 +173,13 @@ ClientArt? clientArt = null;
 // The game logic runs on its own thread (ScriptRunner); the area entry (vector 4) already runs through it.
 var runner = new ScriptRunner { AnimationSpeed = settings.AnimationSpeedChoice };
 PorGame? game = null;
+GoldBox.Data.Pod.PodGame? podGame = null; // Pools of Darkness's running game (its own rules host)
+IGameSession? Running() => (IGameSession?)game ?? podGame;
 ClientPlayer? player = null;
 ClientAudio? audio = null;
 AutomapSession? automap = null; // QoL automap (lane B): its state in the engine save's qol section
 // The debug tools (lane J, docs/debug-tools.md): read only with DEBUG TOOLS on.
-var debug = new DebugSession(settings, runner, () => game, () => player?.FightView);
+var debug = new DebugSession(settings, runner, Running, () => player?.FightView);
 debug.Apply(settings.DebugTools);
 var soundSetting = new SoundSetting(settings, device => { audio?.SetDevice(device); audio?.SetPodDevice(device); }, hasAmiga: () => audio?.HasAmigaEffects == true);
 void PlayAmigaSong(int song)
@@ -291,7 +293,7 @@ else
             PlaySong = PlayAmigaSong,
             EndingPagesWait = () => settings.EndingPagesWait,
         };
-        JournalSetup(player, () => game, settings.Journal);
+        player.Journal.Follow(Running, player.Qol, settings.Journal); // QoL JOURNAL (docs/journal.md)
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
         // Then the words of SotSB's Alter > Level (DIFFICULTY on; lane G), in its program's own spelling (DS:0429 /
         // DS:0452), which PoR's lines lack: the first spelling of a word wins, so PoR's words keep theirs.
@@ -981,14 +983,6 @@ IScreen? HallBeginInto(HallBeginLoadedException begin, IScreenHost host)
     }
     return ExploreFor(begin.Game, begin.Slot, host);
 }
-// QoL JOURNAL (docs/journal.md): the player's journal records while the option is on, with the game's place and time,
-// and is kept in the engine save's qol.journal section.
-static void JournalSetup(ClientPlayer p, Func<PorGame?> game, bool on)
-{
-    p.Journal.Recording = on;
-    p.Journal.Where = () => game() is { } g ? JournalPlace.Of(g) : null;
-    p.Journal.Register(p.Qol);
-}
 // QoL FONT: the readable glyphs on the game's one text font (every screen draws with it), or the game's own.
 // Pools of Darkness: the save (--save, the player's saves/pod/ first, then the module's; none: a new game through the
 // introduction, title and start menu) on the shell's player and explore screen.
@@ -1001,24 +995,56 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     if (p.Sound is null)
     {
         audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
+        p.UseEffectLabels();
         p.Attach(palette, ClientSettings.SavesFolder, audio, options.GameDirectory ?? gameDir,
             settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null); // Load > Secret: SotSB's folder
     }
-    var podRaces = new RaceHackStore();
-    GoldBox.Data.Pod.PodGame? podGame = null;
-    var podPlayer = p.NewPlayer(runner, () => podGame, sharedHighlight);
-    var g = podGame = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
+    // Each start and load has a player of its own with the engine's save features on it (the save book, autosave, journal,
+    // automap), all in place before the game is made: the save it loads hands their sections back.
+    GoldBox.Data.Pod.PodGame? made = null;
+    var podPlayer = p.NewPlayer(runner, () => made, sharedHighlight);
+    p.Features(podPlayer, () => made, settings, ClientSettings.SavesFolder);
+    var podRaces = RaceHackStore.For(podPlayer.Qol);
+    WeaponSetQol.Register(podPlayer.Qol, () => podPlayer.PartyMembers);
+    var podMap = new AutomapSession(settings, podPlayer.Qol);
+    var g = made = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
+    podMap.Attach(g);
+    (podGame, player, automap) = (g, podPlayer, podMap); // the side panels and the debug tools read these
+    var podFont = podTextFont ?? MainMenuScreen.Font;
     Console.Error.WriteLine($"PoD: save {save ?? "none"}, party {g.Memory.Party?.Members.Count ?? 0}");
-    return p.NewScreen(g, podPlayer, runner, host, podTextFont ?? MainMenuScreen.Font, sharedHighlight, () => new ExploreScreenParts
+    return p.NewScreen(g, podPlayer, runner, host, podFont, sharedHighlight, () => new ExploreScreenParts
     {
-        // the GBC party tools on PoD's routines (docs/party-tools.md section 6c); RESTORE RACES lasts the session
+        // the GBC party tools on PoD's routines (docs/party-tools.md section 6c)
         PartyTools = h => settings.AnyPartyTool ? new PartyToolsScreen(MainMenuScreen.Font, h,
             PartyToolsContext.ForPod(g, settings, podRaces, id => g.Content.ModuleSpellNames() is { } n
                 && id >= 1 && id <= n.Count ? n[id - 1] : null)) : null,
         OptionGroups = optionGroups,
         Sound = soundSetting,
         MainMenu = () => BackToMainMenu(host),
-        LoadSave = slot => PodScreenFor(p, host, slot.ToString()),
+        LoadSave = slot =>
+        {
+            try
+            {
+                return PodScreenFor(p, host, slot.ToString());
+            }
+            catch (Exception e) when (e is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"load {slot}: {e.Message}");
+                return null;
+            }
+        },
+        Automap = () => settings.Automap ? new AutomapScreen(podMap, g, podFont, host) { Debug = debug } : null,
+        AutomapOn = () => settings.Automap,
+        Journal = () => settings.Journal ? new JournalScreen(podFont, host, podPlayer.Journal) : null,
+        DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, podFont, host) : null,
+        DebugMonitorOn = () => debug.On,
+        Info = new InfoPanels(podFont, host, podPlayer.Resources, () => settings.PartyHud)
+        {
+            Fight = podPlayer.FightView,
+            Party = () => g.Memory.Party,
+        },
+        PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings,
+            c => { if (g.Recalc is { } r) GoldBox.Core.Game.PodPartyTools.Recalculate(c, r, g.PartyModifier); }),
     });
 }
 
@@ -1248,12 +1274,12 @@ windowRef = window;
 // The party HUD first (beside the frame), then the automap (docs/info-panels.md, docs/automap.md).
 // At the party menu (start-up or after a wipe) the strip shows that menu's party and the automap panel nothing: the
 // game in memory there is a destroyed one, or none.
-var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font, () => settings.PartyHud,
-    () => PartyHud.PartyShown(menuFlow?.Party, game?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
-    () => menuFlow is not null ? null : player?.FightView.Active == true ? player.FightView.Current : game?.Memory.Party?.Current);
+var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font ?? podTextFont, () => settings.PartyHud,
+    () => PartyHud.PartyShown(menuFlow?.Party, Running()?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
+    () => menuFlow is not null ? null : player?.FightView.Active == true ? player.FightView.Current : Running()?.Memory.Party?.Current);
 window.SidePanels.Add(partyHud.Picture);
 window.SidePanels.Add(() => menuFlow is not null ? null : automap?.Panel(clientArt?.Overland));
-window.Hotkeys.Add((top, input) => debug.Hotkey(top, input, window, menuContent?.Font ?? game?.Art.Font));
+window.Hotkeys.Add((top, input) => debug.Hotkey(top, input, window, menuContent?.Font ?? game?.Art.Font ?? podTextFont));
 window.Hotkeys.Add((top, input) =>
 {
     if (launchCheck is not { IsCompleted: true } done)
@@ -1261,7 +1287,7 @@ window.Hotkeys.Add((top, input) =>
     launchCheck = null;
     if (!done.IsCompletedSuccessfully || done.Result.Outcome != GoldBox.Client.Updates.UpdateCheckOutcome.Available)
         return false;
-    window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? MainMenuScreen.Font, window, done.Result));
+    window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? podTextFont ?? MainMenuScreen.Font, window, done.Result));
     return true;
 });
 window.Input.ToggleSound = () =>

@@ -7,47 +7,35 @@ namespace GoldBox.Core.Qol;
 /// <summary>
 /// Records the squares the party sees into an <see cref="AutomapState"/> as it explores (docs/automap.md "Recording"):
 /// it listens to the area loop's own redraw events, which the program's moves raise anyway, so the explore loop is not
-/// changed. A step and the redraws of a command (<see cref="AreaLoop.Redrawn"/>), a turn or the area map toggle
+/// changed. All of them come as <see cref="IMapWalk.Seen"/>: a step and the redraws of a command (<see cref="AreaLoop.Redrawn"/>), a turn or the area map toggle
 /// (<see cref="AreaLoop.ViewDrawn"/>), the end of a step command (<see cref="AreaLoop.StepEnded"/>) and a script switch's redraw (<see cref="EclVm.ScriptSwitchRedrawn"/>) record
 /// the party's square, only while the 3D view is up with a map in memory (<see cref="AreaLoop.InView3D"/>). A map load
 /// alone records nothing (the position is set after LOADFILES). Runs on the logic thread.
 /// </summary>
 public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
 {
-    private AreaLoop? _loop;
-    private EclVm? _vm;
+    private IMapWalk? _loop;
 
     public AutomapState State => state;
 
     /// <summary>The loop recorded now, or null.</summary>
-    public AreaLoop? Loop => _loop;
+    public IMapWalk? Loop => _loop;
 
     /// <summary>Follows <paramref name="loop"/> (a new game's), leaving the one before. The same loop again does nothing.</summary>
-    public void Attach(AreaLoop loop)
+    public void Attach(IMapWalk loop)
     {
         if (ReferenceEquals(loop, _loop))
             return;
         Detach();
         _loop = loop;
-        _vm = loop.Vm;
-        loop.Redrawn += RecordNow;
-        loop.ViewDrawn += RecordNow;
-        loop.StepEnded += RecordNow;
-        _vm.ScriptSwitchRedrawn += RecordNow;
+        loop.Seen += RecordNow;
     }
 
     public void Detach()
     {
         if (_loop is { } l)
-        {
-            l.Redrawn -= RecordNow;
-            l.ViewDrawn -= RecordNow;
-            l.StepEnded -= RecordNow;
-        }
-        if (_vm is { } vm)
-            vm.ScriptSwitchRedrawn -= RecordNow;
+            l.Seen -= RecordNow;
         _loop = null;
-        _vm = null;
         _last = null;
         _stagedScript = -1;
         _staged.Clear();
@@ -86,7 +74,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     /// script, or the pair is 255: outside the big map). The placement comes from the scripts' pair; an ordinary step
     /// (the square and the pair one square the same way, in the same area and turn) keeps the one before.
     /// </summary>
-    public (int Area, StitchPlacement Place)? StitchedPlace(AreaLoop loop)
+    public (int Area, StitchPlacement Place)? StitchedPlace(IMapWalk loop)
     {
         var rules = loop.Vm.Profile.AreaLoop;
         if (rules.StitchedScripts is not { } scripts || rules.StitchedPair is not { } pair
@@ -121,7 +109,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     /// The pair corrected for the scripts' slips (<see cref="EclAreaLoopRules.StitchedAnchors"/>): on an anchor square
     /// the correction becomes the anchor less the pair; it is added to the pair until the script changes.
     /// </summary>
-    private (int X, int Y) Fixed(AreaLoop loop, int x, int y, int bx, int by)
+    private (int X, int Y) Fixed(IMapWalk loop, int x, int y, int bx, int by)
     {
         int script = loop.Vm.CurrentScript;
         var fix = state.PairFix;
@@ -146,7 +134,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     private bool _anchored;
     private readonly Dictionary<int, AutomapStitchedRecord> _staged = [];
 
-    private void Stage(AreaLoop loop, int area)
+    private void Stage(IMapWalk loop, int area)
     {
         int script = loop.Vm.CurrentScript;
         if (_stagedScript != script)
@@ -179,7 +167,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     public (int Dx, int Dy) PairFix => _loop is { } l && state.PairFix.Script == l.Vm.CurrentScript ? (state.PairFix.Dx, state.PairFix.Dy) : (0, 0);
 
     /// <summary>The pair, or null when it is off the big map (SotSB's 255: outside it; Curse: walked off its edge).</summary>
-    private static (int X, int Y)? PairHere(AreaLoop loop, StitchedPairCells pair)
+    private static (int X, int Y)? PairHere(IMapWalk loop, StitchedPairCells pair)
     {
         int bx = loop.Memory.Read(pair.X), by = loop.Memory.Read(pair.Y);
         if (bx == pair.Outside || by == pair.Outside || bx >= AutomapStitchedRecord.Size || by >= AutomapStitchedRecord.Size)
@@ -188,7 +176,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     }
 
     /// <summary>In a stitched script, and in one of its parts that lays out a map (<see cref="StitchedLevelCell.Only"/>).</summary>
-    private static bool InStitchedScript(AreaLoop loop)
+    private static bool InStitchedScript(IMapWalk loop)
     {
         var rules = loop.Vm.Profile.AreaLoop;
         int script = loop.Vm.CurrentScript;
@@ -200,7 +188,7 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
 
     /// <summary>The stitched map's key: the script, or for a script of several big maps script × 1000 + its cell
     /// (<see cref="EclAreaLoopRules.StitchedLevels"/>), or script × 1000 + cell × 10 + its second cell.</summary>
-    private static int AreaKey(AreaLoop loop)
+    private static int AreaKey(IMapWalk loop)
     {
         int script = loop.Vm.CurrentScript;
         if (loop.Vm.Profile.AreaLoop.StitchedLevels?.GetValueOrDefault(script) is not { Word: not null } level)

@@ -90,15 +90,13 @@ public sealed class PodModule
     private static string Saves(string savesRoot) => ModuleShell.Of(GameProfiles.Pod).SavesFolder(savesRoot);
     private static string SecretSaves(string savesRoot) => ModuleShell.Of(GameProfiles.Sotsb).SavesFolder(savesRoot);
 
-    /// <summary>The vault files of PoD's saves live beside them (<c>saves/pod/VAULTx.DAT</c>, <c>tmpVault.dat</c>).</summary>
-    public static string VaultPath(string savesRoot, string name) => Path.Combine(Saves(savesRoot), name);
-
     /// <summary>Silver Blades' roster in the Client (<c>saves/sotsb/characters</c>): Add &gt; Secret's folder DS:92D4.</summary>
     public static string SotsbRosterFolder(string savesRoot) => Path.Combine(SecretSaves(savesRoot), "characters");
 
     /// <summary>
-    /// The save of slot <paramref name="slot"/> (or a file path): the player's own in <c>saves/pod/</c>, else the module's
-    /// shipped one; null when there is none (a new game then).
+    /// The save of slot <paramref name="slot"/> (or a file path): the player's own in <c>saves/pod/</c> (an extra slot's or an
+    /// autosave's in its folder there, <see cref="SaveBook.PathIn"/>), else the module's shipped one; null when there is none
+    /// (a new game then).
     /// </summary>
     public string? SavePath(string? slot, string savesRoot)
     {
@@ -106,21 +104,53 @@ public sealed class PodModule
             return null;
         if (File.Exists(slot))
             return slot;
-        char letter = ClientOptions.SlotOf(slot);
-        var own = Path.Combine(Saves(savesRoot), PorEngineSave.FileName(letter));
+        char letter = slot.Length == 1 && SaveBook.IsAutosave(slot[0]) ? slot[0] : ClientOptions.SlotOf(slot);
+        var own = SaveBook.PathIn(Saves(savesRoot), letter);
         if (File.Exists(own))
             return own;
+        if (!SaveBook.IsOriginalSlot(letter))
+            return null;
         var shipped = Content.SaveFolder is { } f ? Path.Combine(f, PorEngineSave.FileName(letter)) : null;
         return shipped is not null && File.Exists(shipped) ? shipped : null;
     }
 
-    /// <summary>Writes <paramref name="game"/>'s save for slot <paramref name="letter"/> into <c>saves/pod/</c>; returns the path.</summary>
+    /// <summary>Writes <paramref name="game"/>'s save for slot <paramref name="letter"/> into <c>saves/pod/</c>, the player's
+    /// sections with it; returns the path.</summary>
     public static string WriteSave(PodGame game, char letter, string savesRoot)
     {
         Directory.CreateDirectory(Saves(savesRoot));
         var path = Path.Combine(Saves(savesRoot), PorEngineSave.FileName(letter));
-        ModuleJson.Write(path, game.Save(letter));
+        var save = game.Save(letter);
+        ModuleJson.Write(path, game.Qol?.Attach(save) ?? save);
         return path;
+    }
+
+    /// <summary>The camp's, the start menu's and the adventure menu's Save: the save list while it is on, else PoD's slot menu
+    /// A..J (PoD <c>tpov_006e:2989</c>), then the writer; a failed write shows DS:2059 and writes nothing.</summary>
+    private static void Save(PodGame g, string savesRoot)
+    {
+        var player = g.Player as ClientPlayer;
+        char? Menu() => PodSaveMenus.SaveSlot(g);
+        if ((player is null ? Menu() : player.PickSaveSlot(Menu)) is not { } slot)
+            return;
+        try
+        {
+            var path = player is { Saves: not null } ? player.SaveModule(g, slot, g.Memory.GameMode == 0 ? "menu" : "camp")
+                : WriteSave(g, slot, savesRoot);
+            Console.Error.WriteLine($"PoD save {slot}: {path}");
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException)
+        {
+            g.Player.Print(g.Content.ModuleTexts()?.GetValueOrDefault("PodSave.DiskFull") ?? "can't save.  disk is full.", true);
+            g.Player.WaitKey();
+        }
+    }
+
+    /// <summary>One of this module's own saves to load: the save list while it is on, else PoD's slot menu; null: given up.</summary>
+    private char? PickOwnSave(PodGame g, string savesRoot)
+    {
+        char? Menu() => PodSaveMenus.LoadPools(g, l => SavePath(l.ToString(), savesRoot) is not null);
+        return g.Player is ClientPlayer player ? player.PickLoadSlot(Menu) : Menu();
     }
 
     /// <summary>
@@ -164,7 +194,7 @@ public sealed class PodModule
     {
         if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
                 ? SavePath(letter.ToString(), savesRoot) is not null
-                : SecretSave(letter, savesRoot, sotsbGameDir) is not null) is not { } pick)
+                : SecretSave(letter, savesRoot, sotsbGameDir) is not null, () => PickOwnSave(g, savesRoot)) is not { } pick)
             return;
         if (pick.Source == PodSaveMenus.Secret)
         {
@@ -172,7 +202,16 @@ public sealed class PodModule
                 PodSecretLoad.Load(g, secret.Savgam, secret.Read);
         }
         else if (SavePath(pick.Letter.ToString(), savesRoot) is { } path)
-            g.LoadSave(path);
+            try
+            {
+                g.LoadSave(path);
+            }
+            catch (Exception x) when (x is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"load {path}: {x.Message}"); // not a save this game can read: the start menu goes on
+                g.Player.Print($"Save {pick.Letter} could not be loaded.", true);
+                g.Player.WaitKey();
+            }
     }
 
     // ---- The game --------------------------------------------------------------------------------------------------
@@ -182,6 +221,7 @@ public sealed class PodModule
     {
         var game = new PodGame(Content, player, seed, Hooks);
         game.UseRecalc(Recalc);
+        game.Qol = (player as ClientPlayer)?.Qol;
         if (savePath is not null)
             game.LoadSave(savePath);
         return game;
@@ -197,38 +237,15 @@ public sealed class PodModule
         PodHostScreens.AttachSound(Hooks, Sound);
         var roster = savesRoot is null ? null : new PodRosterFolder(Saves(savesRoot), SotsbRosterFolder(savesRoot));
         Roster = roster;
-        Action<PodGame>? save = savesRoot is null ? null : g =>
-        {
-            // PoD tpov_006e:2989: the slot menu A..J, then the writer; a failed write shows DS:2059 and writes nothing
-            if (PodSaveMenus.SaveSlot(g) is not { } letter)
-                return;
-            try
-            {
-                var path = WriteSave(g, letter, savesRoot);
-                Console.Error.WriteLine($"PoD save {letter}: {path}");
-            }
-            catch (Exception x) when (x is IOException or UnauthorizedAccessException)
-            {
-                g.Player.Print(g.Content.ModuleTexts()?.GetValueOrDefault("PodSave.DiskFull") ?? "can't save.  disk is full.", true);
-                g.Player.WaitKey();
-            }
-        };
+        Action<PodGame>? save = savesRoot is null ? null : g => Save(g, savesRoot);
         PodHostScreens.Attach(Hooks, save);
         if (savesRoot is not null)
             // The camp's LOAD: a slot of this module's saves; the running game ends and the screen opens the loaded one.
-            Hooks.CampLoad ??= g => PodSaveMenus.LoadPools(g, l => SavePath(l.ToString(), savesRoot) is not null) is { } letter
-                ? throw new HallLoadException(letter) : false;
+            Hooks.CampLoad ??= g => PickOwnSave(g, savesRoot) is { } slot ? throw new HallLoadException(slot) : false;
         // SHOP's stock tables live in GAME.EXE (not in the module yet): known when the game folder is PoD's.
         var program = gameDir is not null && Directory.Exists(gameDir) ? PodProgram.Open(gameDir) : null;
         Recalc ??= program is not null ? PodProgram.RecalcFor(gameDir!) : null;
-        PodVaultFiles? vault = savesRoot is null ? null : new(
-            name => File.Exists(VaultPath(savesRoot, name)) ? File.ReadAllBytes(VaultPath(savesRoot, name)) : null,
-            (name, bytes) =>
-            {
-                Directory.CreateDirectory(Saves(savesRoot));
-                File.WriteAllBytes(VaultPath(savesRoot, name), bytes);
-            });
-        PodHostScreens.AttachTown(Hooks, program, vault);
+        PodHostScreens.AttachTown(Hooks, program);
         if (program is null)
             PodHostScreens.AttachItemWords(Content.ModuleTexts()); // the item names without the game folder
         if (savesRoot is not null)
@@ -252,8 +269,14 @@ public sealed class PodModule
         Func<int, string?> word = keyed is null ? _ => null
             : w => keyed.TryGetValue(Data.Cotab.CotabTextCatalog.ItemWordKey + w, out var t) ? t : w is >= 1 and <= 255 ? "" : null;
         var spells = content.ModuleSpellNames();
+        Func<int, string?> Names(string key) => k => keyed?.GetValueOrDefault(key + k);
         return new ClientResources
         {
+            // the info panels' words and the next level (PoD's hall's test on the module's tables)
+            Race = Names(Data.Cotab.CotabTextCatalog.RaceKey),
+            ClassName = Names(Data.Cotab.CotabTextCatalog.ClassKey),
+            StatusName = Names(Data.Cotab.CotabTextCatalog.StatusKey),
+            NextLevelOf = PodProgram.TrainingFor(content) is { } training ? c => NextLevel.OfPod(c, training) : null,
             Texts = keyed is null ? new() : new(keyed),
             CombatTexts = new CombatText(keyed),
             ItemWord = word,
@@ -310,6 +333,26 @@ public sealed class PodModule
         }
     }
 
+    /// <summary>The info panels' effect labels for this module (process-wide, so only the Client's Program calls it).</summary>
+    public void UseEffectLabels() =>
+        EffectLabels.UsePod(Content is GameModule m ? PorRulesTables.Read(m.Modules)?.Spells?.Spells : null, Content.ModuleSpellNames());
+
+    /// <summary>The engine's save features on <paramref name="player"/>, as every game has them: the save book (the SAVES
+    /// options), the autosaves and the journal. Before its game is made (<see cref="NewGame"/> hands a save's sections
+    /// back).</summary>
+    public void Features(ClientPlayer player, Func<IGameSession?> game, ClientSettings settings, string savesRoot)
+    {
+        player.Saves = new SaveBook(settings, Saves(savesRoot))
+        {
+            OriginalSlot = l => SavePath(l.ToString(), savesRoot),
+            ModuleArea = Content is GameModule m ? m.AreaDocument : null,
+        };
+        player.Saves.Register(player.Qol);
+        player.Autosaves = new Autosave(settings);
+        player.FightStarting = player.Autosaves.FightStarting;
+        player.Journal.Follow(game, player.Qol, settings.Journal);
+    }
+
     /// <summary>
     /// The shell's explore screen on <paramref name="game"/>, its fights on the same combat screen as every module's, and the
     /// game started on the logic thread: its own flow (<see cref="Flow"/>), else the map at once.
@@ -331,6 +374,13 @@ public sealed class PodModule
             Sound = p.Sound,
             MainMenu = p.MainMenu,
             LoadSave = p.LoadSave,
+            Info = p.Info,
+            PartyWatch = p.PartyWatch,
+            Automap = p.Automap,
+            AutomapOn = p.AutomapOn,
+            Journal = p.Journal,
+            DebugMonitor = p.DebugMonitor,
+            DebugMonitorOn = p.DebugMonitorOn,
         };
         PodHostScreens.Chooser = player.Chooser;
         PodHostScreens.RunFight = fight => player.RunFight(fight, FightPlacement.PodDungeonArena(fight.Memory));
@@ -356,4 +406,11 @@ public sealed record ExploreScreenParts
     public Audio.SoundSetting? Sound { get; init; }
     public Action? MainMenu { get; init; }
     public Func<char, IScreen?>? LoadSave { get; init; }
+    public InfoPanels? Info { get; init; }
+    public Action<GoldBox.Core.Ecl.EclParty?, bool>? PartyWatch { get; init; }
+    public Func<IScreen?>? Automap { get; init; }
+    public Func<bool>? AutomapOn { get; init; }
+    public Func<IScreen?>? Journal { get; init; }
+    public Func<IScreen?>? DebugMonitor { get; init; }
+    public Func<bool>? DebugMonitorOn { get; init; }
 }

@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Qol;
-using GoldBox.Data.Por;
 using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
@@ -17,7 +16,7 @@ public sealed class AutomapSession
     public const string SectionKey = "automap";
 
     private readonly ClientSettings _settings;
-    private PorGame? _game;
+    private IGameSession? _game;
     private bool _restored;
     private int _restoredRevision;
     private readonly Dictionary<int, AreaMap?> _maps = [];
@@ -39,7 +38,7 @@ public sealed class AutomapSession
     public ClientSettings Settings => _settings;
 
     /// <summary>The game recorded now, or null.</summary>
-    public PorGame? Game => _game;
+    public IGameSession? Game => _game;
 
     /// <summary>A Load handed over its section (null: none, an older save): the state becomes the save's.</summary>
     private void Read(JsonNode? node)
@@ -53,7 +52,7 @@ public sealed class AutomapSession
     /// Follows a game (every new game, load or area entry passes here, Program's WithSound): a game that a Load just
     /// gave its section keeps it; any other new game (a new party, an area entry) starts with an empty automap.
     /// </summary>
-    public void Attach(PorGame g)
+    public void Attach(IGameSession g)
     {
         if (ReferenceEquals(g, _game))
             return;
@@ -61,18 +60,18 @@ public sealed class AutomapSession
             State.Clear();
         _restored = false;
         _game = g;
-        Tracker.Attach(g.Loop);
+        Tracker.Attach(g.Walk);
     }
 
     /// <summary>The program keeps the area map where the party is (<see cref="AreaLoop.AreaMapKept"/>), or MAP EVERYWHERE is on.</summary>
-    public bool AllowedHere(PorGame g) => _settings.AutomapEverywhere || g.Loop.AreaMapKept;
+    public bool AllowedHere(IGameSession g) => _settings.AutomapEverywhere || g.Walk.AreaMapKept;
 
     /// <summary>
     /// The party's square on its stitched area's big map (docs/automap.md "Stitched areas"), or null: outside one, or
     /// MAP EVERYWHERE and REVEAL MAP off (the program refuses its map there, so the automap shows none either).
     /// </summary>
-    public (int Area, int X, int Y, int Facing)? StitchedHere(PorGame g) =>
-        ShowsStitched && ReferenceEquals(Tracker.Loop, g.Loop) ? Tracker.StitchedParty : null;
+    public (int Area, int X, int Y, int Facing)? StitchedHere(IGameSession g) =>
+        ShowsStitched && ReferenceEquals(Tracker.Loop, g.Walk) ? Tracker.StitchedParty : null;
 
     /// <summary>The stitched areas are shown only with MAP EVERYWHERE or REVEAL MAP (none of them allows the program's
     /// map; decided s159).</summary>
@@ -85,9 +84,9 @@ public sealed class AutomapSession
     /// The map to draw for <paramref name="id"/>: the one in memory (with the session's door edits) when it is the
     /// running game's, else the module's (<see cref="IAreaMapSource.LoadMap"/>), read once.
     /// </summary>
-    public AreaMap? MapOf(PorGame g, int id)
+    public AreaMap? MapOf(IGameSession g, int id)
     {
-        if (g.Loop.Map is { } live && live.Id == id)
+        if (g.Walk.Map is { } live && live.Id == id)
             return live;
         if (!ReferenceEquals(_mapsOf, g.Content))
         {
@@ -98,7 +97,7 @@ public sealed class AutomapSession
         {
             try
             {
-                m = g.Content.LoadMap(g.Content.MapDisk(id) ?? g.Memory.Disk, id);
+                m = g.LoadMap(id);
             }
             catch (Exception e) when (e is IOException or FormatException or ArgumentException)
             {
@@ -110,16 +109,7 @@ public sealed class AutomapSession
     }
 
     /// <summary>The 3D map the party is in (the map in memory while the 3D view is up), or null.</summary>
-    public static int? CurrentMap(PorGame g) => g.Loop.InView3D && g.Loop.Map is { Id: >= 0 } m ? m.Id : null;
-
-    /// <summary>The party's square on the overland map (the column of the view mode + $49C3, $49C4), or null.</summary>
-    public static (int X, int Y)? OverlandSquare(PorGame g)
-    {
-        if (!OverlandUi.Shown(g) || OverlandUi.Column(g) is not { } column)
-            return null;
-        var (x, y) = Overland.Position(g.Memory);
-        return ((sbyte)(column + x), y);
-    }
+    public static int? CurrentMap(IGameSession g) => g.Walk.InView3D && g.Walk.Map is { Id: >= 0 } m ? m.Id : null;
 
     /// <summary>The overlay setting as a value (Events only while a debug overlay is installed).</summary>
     public AutomapOverlay Overlay
@@ -170,7 +160,7 @@ public sealed class AutomapSession
         var stitched = StitchedHere(g);
         if (stitched is null && !AllowedHere(g))
             TinyFont.Draw(_panel, 8, 8, "NO MAP HERE", AutomapRender.Grey);
-        else if (OverlandSquare(g) is { } sq && g.Content.Overland() is { } om && overland is not null)
+        else if (g.OverlandSquare is { } sq && g.Content.Overland() is { } om && overland is not null)
             AutomapRender.DrawOverland(_panel, 12, 28, 4, om, t => overland.Art.Tile(t)?.Pixels, g.Memory.Read, sq,
                 Environment.TickCount64 / 400 % 2 == 0);
         else if (stitched is var (area, bx, by, bf))
@@ -254,7 +244,7 @@ public sealed class AutomapSession
     }
 
     /// <summary>Writes stitched area <paramref name="area"/> as a PNG into <see cref="ExportFolder"/>; the file's path.</summary>
-    public string ExportStitched(PorGame g, int area)
+    public string ExportStitched(IGameSession g, int area)
     {
         var here = StitchedHere(g);
         (int, int, int)? party = here is var (a, x, y, f) && a == area ? (x, y, f) : null;
@@ -268,7 +258,7 @@ public sealed class AutomapSession
     }
 
     /// <summary>Writes map <paramref name="id"/> as a PNG into <see cref="ExportFolder"/>; the file's path.</summary>
-    public string Export(PorGame g, int id)
+    public string Export(IGameSession g, int id)
     {
         var map = MapOf(g, id) ?? throw new IOException($"map {id} not found");
         var p = g.Memory.Position;

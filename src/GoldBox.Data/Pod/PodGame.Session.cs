@@ -1,6 +1,7 @@
 using GoldBox.Core.Explore;
 using GoldBox.Core.Shell;
 using GoldBox.Core.Shell.Rules1992;
+using GoldBox.Core.Game;
 using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Pod;
@@ -62,6 +63,29 @@ public sealed partial class PodGame : IGameSession
         var (x, y, facing) = Memory.PodLineHeld ?? (Memory.Position.X, Memory.Position.Y, Memory.Position.Facing);
         return StatusLine1992.Pod(Memory.PodGlobals, x, y, facing, Memory.GameMode);
     }
+
+    public IMapWalk Walk => Loop;
+
+    /// <summary>PoD's overland is the outdoor picture itself (38 x 15 squares on the whole window), not a tile map.</summary>
+    public (int X, int Y)? OverlandSquare => null;
+
+    public (int X, int Y) Square => OnOverland
+        ? (Memory.PodGlobals[PodExplore.OverlandXByte], Memory.PodGlobals[PodExplore.OverlandYByte])
+        : (Memory.Position.X, Memory.Position.Y);
+
+    public GameTime Time
+    {
+        get
+        {
+            var t = Memory.PodGlobals[PodClock.FirstGlobal..]; // PoR's order (GameClock.Minutes ...)
+            return new GameTime(t[GameClock.Years], t[GameClock.Months], t[GameClock.Days], t[GameClock.Hours],
+                10 * t[GameClock.TenMinutes] + t[GameClock.Minutes]);
+        }
+    }
+
+    /// <summary>The player's save sections: <see cref="Save"/>'s caller attaches them, each load hands them back, a new
+    /// adventure empties them (<see cref="NewAdventure"/>).</summary>
+    public Module.QolSaveSections? Qol { get; set; }
 
     /// <summary>The running script's area name; none while the module only numbers it ("Script 16").</summary>
     public string? PlaceName => Content is Module.GameModule m && m.AreaDocument(Vm.CurrentScript)?.Name is { } name

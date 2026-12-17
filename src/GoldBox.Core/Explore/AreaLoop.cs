@@ -89,7 +89,7 @@ public interface IAreaUi
 /// the VM. The party position is the VM's (<see cref="EclMemory.Position"/>): scripts move the party too.
 /// One generator (<see cref="Rng"/>) serves RANDOM and the door rolls, so the draws come in program order.
 /// </summary>
-public sealed class AreaLoop
+public sealed class AreaLoop : IMapWalk
 {
     /// <summary>VM cells the loop uses: $6DC9 (step cancel, 255), $6DCA (search/look mode), $6DD5 (left the map),
     /// $49F0/$49F1 (previous x, y), $49F2 (previous script), $49FB (no area map), $49E6 (3D view).</summary>
@@ -348,6 +348,39 @@ public sealed class AreaLoop
     /// box blank (START 0x3379 case 2), and Left drew the view there, CAMPING kept.
     /// </summary>
     public event Action? ViewDrawn;
+
+    /// <summary>Any of <see cref="Redrawn"/>, <see cref="ViewDrawn"/>, <see cref="StepEnded"/> and the VM's script
+    /// switch's redraw (<see cref="EclVm.ScriptSwitchRedrawn"/>).</summary>
+    public event Action? Seen
+    {
+        add
+        {
+            Redrawn += value;
+            ViewDrawn += value;
+            StepEnded += value;
+            Vm.ScriptSwitchRedrawn += value;
+        }
+        remove
+        {
+            Redrawn -= value;
+            ViewDrawn -= value;
+            StepEnded -= value;
+            Vm.ScriptSwitchRedrawn -= value;
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Land(int x, int y, int facing)
+    {
+        if (Map is not { } map)
+            return;
+        var p = Memory.Position;
+        (p.X, p.Y, p.Facing) = ((byte)x, (byte)y, (byte)facing);
+        p.WallAhead = (byte)map.Wall(x, y, facing);
+        p.EventByte = EventHere();
+        DoorFlags.Reset();
+        Redraw();
+    }
 
     /// <summary>
     /// An overland arrow set the party's facing: the position line shows the new facing from here on (DOSBox-X and

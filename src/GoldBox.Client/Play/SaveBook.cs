@@ -92,14 +92,20 @@ public sealed class SaveBook
     /// files are named after it). A–J saves are left as they are.
     /// </summary>
     public static EngineSaveDocument Finish(EngineSaveDocument save, char slot) =>
-        IsOriginalSlot(slot) || save.Por is null ? save : save with { Por = save.Por with { Slot = null } };
+        IsOriginalSlot(slot) ? save
+        : save.Por is { } por ? save with { Por = por with { Slot = null } }
+        : save.Pod is { } pod ? save with { Pod = pod with { Slot = null } }
+        : save;
 
     /// <summary>Where a Save into <paramref name="slot"/> writes.</summary>
-    public string WritePath(char slot) => slot switch
+    public string WritePath(char slot) => PathIn(Folder, slot);
+
+    /// <summary>The file of <paramref name="slot"/> below the save folder <paramref name="folder"/>.</summary>
+    public static string PathIn(string folder, char slot) => slot switch
     {
-        _ when IsAutosave(slot) => Path.Combine(Folder, AutoFolder, $"auto-{slot}.json"),
-        _ when IsMoreSlot(slot) => Path.Combine(Folder, MoreFolder, PorEngineSave.FileName(slot)),
-        _ => Path.Combine(Folder, PorEngineSave.FileName(slot)),
+        _ when IsAutosave(slot) => Path.Combine(folder, AutoFolder, $"auto-{slot}.json"),
+        _ when IsMoreSlot(slot) => Path.Combine(folder, MoreFolder, PorEngineSave.FileName(slot)),
+        _ => Path.Combine(folder, PorEngineSave.FileName(slot)),
     };
 
     /// <summary>The file a Load of <paramref name="slot"/> reads, or null when there is none.</summary>

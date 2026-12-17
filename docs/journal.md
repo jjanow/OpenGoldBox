@@ -45,8 +45,9 @@ texts in block order, following a GOSUB into a run of texts):
   after it (every block's PRINT texts). **Decision:** the journal lists only what the texts print, so those
   entries are never recorded; nothing is added for them and no entry's text is supplied (numbers only).
 
-Not covered: PoD and DQK's JOURNAL opcode 0x1F, which prints a numbered line of the program's own
-(survey-pod.md, survey-dqk.md). When those games are added, that opcode's handler records the entry directly.
+Pools of Darkness (s202): its JOURNAL opcode 0x1F prints the program's own line, "... journal entry n.", in the text
+window (`PodGameHost.Journal`); the same reading takes the number from it. The clock is global bytes 4–10, the overland's
+square global bytes 0x24 / 0x25. DQK's opcode is the same (survey-dqk.md) and is read when that game is added.
 
 ## What is kept
 
@@ -59,7 +60,7 @@ Each item once, the first time it is seen (a later text naming it again adds not
 
 ## Save section
 
-The engine save's `qol.journal` section (docs/module-format.md §15, `QolSaveSections`):
+The engine save's `qol.journal` section (docs/module-format.md section 15, `QolSaveSections`):
 
 ```json
 {

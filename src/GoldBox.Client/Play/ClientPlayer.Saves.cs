@@ -15,11 +15,7 @@ public sealed partial class ClientPlayer
     public Action? FightStarting { get; set; }
 
     /// <summary>The area's command line is waiting for a command (the explore screen, once per prompt).</summary>
-    public void CommandPrompt(GoldBox.Data.Games.IGameSession game)
-    {
-        if (game is GoldBox.Data.Por.PorGame g) // Pools of Darkness has no autosave yet (its saves are PodSaveGame's)
-            Autosaves?.Prompt(this, g);
-    }
+    public void CommandPrompt(GoldBox.Data.Games.IGameSession game) => Autosaves?.Prompt(this, game);
 
     /// <summary>The adventure menu's SAVE can write (the shell's SAVE, standard on every game): the player has a save book.</summary>
     public bool CanSave => Saves is not null || ModuleSave is not null;
@@ -55,7 +51,17 @@ public sealed partial class ClientPlayer
     {
         if (ModuleSave is { } save)
         {
-            save();
+            if (Saves is { } own)
+                own.Anywhere = true;
+            try
+            {
+                save();
+            }
+            finally
+            {
+                if (Saves is { } done)
+                    done.Anywhere = false;
+            }
             return;
         }
         if (!CanSave || Trade(Game()?.Encounter.State) is not { } t)
@@ -177,18 +183,17 @@ public sealed partial class ClientPlayer
         }
     }
 
-    /// <summary>Writes a Curse or SotSB snapshot (<see cref="CotabSnapshot"/>, <see cref="SotsbSnapshot"/>) into autosave
-    /// slot <paramref name="slot"/>.</summary>
+    /// <summary>Writes a Curse, SotSB or Pools of Darkness snapshot (<see cref="CotabSnapshot"/>, <see cref="SotsbSnapshot"/>,
+    /// <see cref="GoldBox.Data.Pod.PodGame.Save"/>) into autosave slot <paramref name="slot"/>.</summary>
     public string? WriteAutosave(GoldBox.Data.Module.EngineSaveDocument snapshot, char slot, string kind)
     {
-        if (Saves is not { } book || Game() is not { } g)
+        if (Saves is not { } book)
             return null;
         try
         {
             var save = SaveBook.Finish(snapshot, slot);
             book.Writing = (slot, kind);
-            if (g.Qol is { } qol)
-                save = qol.Attach(save);
+            save = (Game() is { } g ? g.Qol : Qol)?.Attach(save) ?? save;
             var path = book.Write(slot, save);
             Log.Add($"autosave {slot} ({kind}) to {path}");
             return path;

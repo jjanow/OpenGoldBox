@@ -2,7 +2,7 @@
 
 Tools for testing and for players who want them: teleport and set an event on the automap, the automap's events
 overlay, every enemy to 1 HP in a fight, and a live ECL monitor. Modelled on the Gold Box Companion (GBC,
-`docs/re/gbc-features.md` §4, §5, §10: Ctrl + click teleport, Ctrl + right click set event, the event-number overlay,
+`docs/re/gbc-features.md` sections 4, 5 and 10: Ctrl + click teleport, Ctrl + right click set event, the event-number overlay,
 debug mode's Ctrl+W, ECL_Monitor).
 
 **No original Gold Box program has any of these.** They are GBC's, which works by writing into the running DOSBox's
@@ -65,7 +65,8 @@ TELEPORT moves the party to the cursor square, facing the FACING shown. FACING s
 - Why no event: GBC only writes the position into memory, and nothing runs until the next key. The square's event
   can still be had with the game's own commands: Look (vector 1 on the square), or a step onto it. A teleport that ran
   vector 1 would be a new path into the scripts that no original takes.
-- It runs on the game-logic thread, as a command does (`DebugSession.Teleport`).
+- It runs on the game-logic thread, as a command does (`DebugSession.Teleport`). Each area loop lands the party itself
+  (`IMapWalk.Land`: `AreaLoop`, `PodAreaLoop`).
 - The automap screen stays open, with the party's arrow on the new square and the notice `AT x,y F`.
 
 ## Set event (automap)
@@ -122,7 +123,9 @@ is up. Back: Esc / B / right click, or the monitor key again.
 - **Watched cells.** Default: $C04B–$C04F (position, wall ahead, event byte), $6DC9 (step cancel), $6DCA (search
   mode), $6DD5 (left the map), $49F0–$49F2 (previous square and script), $49FB (no area map), $49E6 (3D view); on
   Curse and SotSB, whose cells sit elsewhere, the position, $7EC9 (map loaded), $4BF2 (script), $4BC5 (map) and $4BE6 (3D
-  view) (`EclMonitor.DefaultWatchFor`, the profile's cells; s160). WATCH
+  view) (`EclMonitor.DefaultWatchFor`, the profile's cells; s160); on Pools of Darkness its own position cells ($0034 x,
+  $0035 y, $0011 facing, $0032 wall ahead, $002D event byte) and $0003, $0016 (script), $0013 (map), $0022 (3D view)
+  (s202). WATCH
   asks for a hex address and adds it, or takes it off when it is watched already. The list is kept in `client.json`
   (`DebugWatch`, hex strings; null = the default). A cell is read without side effects: the stored value of a cell
   area (no character-view redirection), or the read of a special address with a defined read (the position cells).

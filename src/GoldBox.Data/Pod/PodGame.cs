@@ -492,6 +492,23 @@ public sealed partial class PodGame
     {
         Loaded = false;
         SecretLoads++;
+        NewAdventure();
+    }
+
+    /// <summary>
+    /// The party's vault now (<see cref="PodVault"/>'s file), or null while it was never used. It belongs to the save: a
+    /// load brings its own, <see cref="Save"/> writes it, a new adventure has none. (The program keeps one
+    /// <c>VAULTx.DAT</c> per slot with <c>tmpVault.dat</c> as the working copy, renamed at the save:
+    /// <see cref="PodVault.SaveStep"/>; the same result, and it holds for any number of slots.)
+    /// </summary>
+    public byte[]? VaultFile { get; set; }
+
+    /// <summary>A new adventure after another one (the area loop ended, a Silver Blades party loaded): nothing of the one
+    /// before carries over into the vault or the player's save sections.</summary>
+    public void NewAdventure()
+    {
+        VaultFile = null;
+        Qol?.Reset();
     }
 
     /// <summary>The slot letter of the save loaded (the vault's slot, DS:D925), or null.</summary>
@@ -590,6 +607,7 @@ public sealed partial class PodGame
         m.Party = party;
         var load = sg.Load(letter ?? sg.PartyFileStems.FirstOrDefault()?.ElementAtOrDefault(6) ?? 'A');
         Slot = load.VaultSlot;
+        VaultFile = files(PodVault.FileName(load.VaultSlot));
         if (load.ReloadsWallSet)
             Load3DMap(m.PodGlobals[0x12]); // PoD tpov_012a:1150
         Loaded = true;
@@ -600,10 +618,12 @@ public sealed partial class PodGame
     /// (<see cref="PodEngineSave.ToOriginalFiles"/>), then <see cref="LoadOriginal"/>.</summary>
     public void LoadEngineSave(EngineSaveDocument save)
     {
-        var files = PodEngineSave.ToOriginalFiles(save);
+        // an extra slot's or an autosave's save names no slot: read as slot A's
+        var files = PodEngineSave.ToOriginalFiles(save, save.Pod?.Slot is null ? 'A' : null);
         var pty = files[0].Bytes;
         byte[]? Read(string name) => files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).Bytes;
         LoadOriginal(pty, Read, PodSaveGame.SlotOfFile(files[0].Name));
+        Qol?.Restore(save);
     }
 
     /// <summary>Opens a save: an engine save (.json) or an original <c>SAVGAMx.PTY</c> (its members' files beside it).</summary>
@@ -618,6 +638,7 @@ public sealed partial class PodGame
         byte[]? Read(string name) => Directory.EnumerateFiles(dir)
             .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase)) is { } f ? File.ReadAllBytes(f) : null;
         LoadOriginal(File.ReadAllBytes(path), Read, PodSaveGame.SlotOfFile(Path.GetFileName(path)));
+        Qol?.Reset(); // an original save has no sections
     }
 
     /// <summary>The area loop's entry (<c>tpov_0040:2a30</c> steps 1–7): a load or a new game (script 16).</summary>
@@ -630,7 +651,8 @@ public sealed partial class PodGame
 
     /// <summary>
     /// The save writer <c>tpov_006e:2989</c> (PoD, <see cref="PodSaveGame.Build"/>) on this game as an engine save for
-    /// slot <paramref name="letter"/>: write it with <see cref="ModuleJson.Write"/>.
+    /// slot <paramref name="letter"/>, the vault with it: write it with <see cref="ModuleJson.Write"/>. The player's
+    /// sections (<see cref="Qol"/>) are the caller's to attach. Nothing of the game is changed or shared.
     /// </summary>
     public EngineSaveDocument Save(char letter)
     {
@@ -639,7 +661,8 @@ public sealed partial class PodGame
         byte[] pos = [p.X, p.Y, p.Facing, p.WallAhead, p.EventByte];
         var files = PodSaveGame.Build(m.PodGlobals.ToArray(), pos, m.PreviousGameMode, m.GameMode, (short)m.PodWallSet, 0,
             m.Party?.Members ?? [], letter);
-        return PodEngineSave.FromOriginal(files.Pty, files.Read, PorEngineSave.Identity(Content), letter,
+        string vault = PodVault.FileName(letter);
+        return PodEngineSave.FromOriginal(files.Pty, n => n == vault ? VaultFile : files.Read(n), PorEngineSave.Identity(Content), letter,
             new SourceRef { Container = files.SaveName });
     }
 }

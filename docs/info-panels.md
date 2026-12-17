@@ -137,6 +137,13 @@ STRENGTH`: spell 59's (Strength 21, Curse's 59), its line "gains" + the giant-st
 (`EffectHandlers.SotsbEmptyHandlers`: Detect Magic, Enlarge, Friends, Strength …) take the name of the SotSB spell
 that adds them; a placeholder name (`spell nn`, a slot SotSB leaves unnamed) names nothing, so those show `EFFECT nn`.
 
+**On Pools of Darkness** (`EffectLabels.PodTable`, set by `UsePod`; s202): PoD keeps SotSB's number for most ids, so
+those keep SotSB's label. 35 ids run another routine (re/pod-effects.md; `PodEffects.Handlers*.cs`) and have their own:
+weapon kinds halved (0x42, 0x43) and weapons below +3 / +4 halved (0x50, 0x51), the breaths (0x53–0x55, 0x5A, 0x60), thrown
+lightning (0x5B), the fear aura (0x64) and the fear it lays (0x78 `AFRAID`), level drains (0x65, 0x66), the eye rays
+(0x75), the fire ward (0x77), the mind shield (0x7B) and so on. Seen in the Client: a dragon's fear marks a member −1 in
+the HUD.
+
 ## PARTY HUD
 
 **The strip.** A panel 128 × 200 pixels (16 text columns) the window draws beside the frame (`GoldBoxGame.SidePanels`): "PARTY", then per member (up to 8, the fight's monsters left out) three rows:
@@ -162,6 +169,9 @@ On SotSB (s160; before, the row was empty there) by SotSB's hall test (`NextLeve
 rebuilt one); read only (the hall's experience cut is not made). Xvfb s160, save B: the paladin at 8 with 202,750
 EP shows `NEXT 147251` (350,001 for 9). The page's level line reads the layout's class count (it threw on SotSB's
 seven-class record).
+On PoD (s202) by PoD's hall test (`NextLevel.OfPod`, `PodTraining.AtRaceLimit` / `ExperienceFor`) on the module's tables;
+level 40, every class's top, shows MAX and is not given as a race limit. PoD's record has no count of drained levels: the D
+mark sums each class's level before the drain (0x15F + class) less its level now.
 
 **Placement.** The strip is the first of the window's side panels (`GoldBoxGame.SidePanels`), the
 automap panel the second. Every panel that gives a picture is drawn to the right of the frame, side by side in that

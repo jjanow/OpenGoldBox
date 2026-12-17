@@ -14,7 +14,7 @@ namespace GoldBox.Client.Tests;
 /// <see cref="ExploreScreen"/>), from a test save or a new game, driven by actions, keys and clicks.</summary>
 internal sealed class PodRig : IDisposable
 {
-    private sealed class Host : IScreenHost
+    public sealed class Host : IScreenHost
     {
         public void Push(IScreen screen) { }
         public void Pop() { }
@@ -28,6 +28,9 @@ internal sealed class PodRig : IDisposable
     public readonly PodGame Game;
     public readonly ExploreScreen Screen;
     public readonly MenuHighlight Highlight = new();
+
+    /// <summary>The automap, when the rig was given settings.</summary>
+    public readonly AutomapSession Automap = null!;
     private readonly ActionInput input = new(InputBindings.Defaults());
 
     /// <summary>The module of the test data's PoD folder.</summary>
@@ -38,8 +41,11 @@ internal sealed class PodRig : IDisposable
     /// <param name="pty">A save (<c>SAVGAMA.PTY</c>), or null: a new game through the introduction.</param>
     /// <param name="rate">The delays' clock (<see cref="RunClock.Rate"/>).</param>
     /// <param name="savesRoot">A saves folder, or null: no saving.</param>
+    /// <param name="settings">The player's settings: the engine's features on the player as the Client wires them (with
+    /// <paramref name="savesRoot"/>); null: none.</param>
     /// <param name="before">Run on the module once attached, before its screen starts.</param>
-    public PodRig(string? pty, double rate = 1, string? savesRoot = null, Action<PodModule>? before = null)
+    public PodRig(string? pty, double rate = 1, string? savesRoot = null, Action<PodModule>? before = null,
+        ClientSettings? settings = null)
     {
         Runner = new ScriptRunner { Clock = new RunClock { Rate = rate } };
         Module = Open();
@@ -47,7 +53,13 @@ internal sealed class PodRig : IDisposable
         PodGame? game = null;
         Player = Module.NewPlayer(Runner, () => game, Highlight);
         Player.TypesText = false;
+        if (settings is not null)
+        {
+            Module.Features(Player, () => game, settings, savesRoot!);
+            Automap = new AutomapSession(settings, Player.Qol, () => { });
+        }
         Game = game = Module.NewGame(Player, 1, null);
+        Automap?.Attach(Game);
         if (pty is not null)
             Game.LoadOriginal(File.ReadAllBytes(pty), Beside, 'A');
         before?.Invoke(Module);
@@ -72,11 +84,11 @@ internal sealed class PodRig : IDisposable
     }
 
     /// <summary>The rig on the test save <paramref name="name"/> at its first command read, or null without the data.</summary>
-    public static PodRig? OnSave(string name, double rate = 1, string? savesRoot = null)
+    public static PodRig? OnSave(string name, double rate = 1, string? savesRoot = null, ClientSettings? settings = null)
     {
         if (!PodData.Present || Fixture("saves", name, "SAVGAMA.PTY") is not { } pty)
             return null;
-        var r = new PodRig(pty, rate, savesRoot);
+        var r = new PodRig(pty, rate, savesRoot, settings: settings);
         r.Until(() => r.AtCommands || r.Runner.Pending is ChoiceRequest or KeyRequest, "the save's first prompt");
         return r;
     }

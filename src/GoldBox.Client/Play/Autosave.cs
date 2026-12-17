@@ -19,7 +19,7 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed class Autosave(ClientSettings settings)
 {
-    /// <summary>The last prompt's snapshot as a writer (slot, kind): PoR's bytes and party, or Curse's engine save.</summary>
+    /// <summary>The last prompt's snapshot as a writer (slot, kind): PoR's bytes and party, or the other games' engine save.</summary>
     private Action<char, string>? _snapshot;
     private object? _game;
     private int _script = -1;
@@ -30,7 +30,7 @@ public sealed class Autosave(ClientSettings settings)
     public const string AreaKind = "auto-area", FightKind = "auto-fight";
 
     /// <summary>The command line waits for a command in <paramref name="game"/>.</summary>
-    public void Prompt(ClientPlayer player, GoldBox.Data.Por.PorGame game)
+    public void Prompt(ClientPlayer player, GoldBox.Data.Games.IGameSession game)
     {
         if (settings.Autosaves <= 0 || player.Saves is not { } book)
         {
@@ -46,9 +46,12 @@ public sealed class Autosave(ClientSettings settings)
             snap = (slot, kind) => player.WriteAutosave(cotab, slot, kind);
         else if (player.SotsbSnapshot('1') is { } sotsb)
             snap = (slot, kind) => player.WriteAutosave(sotsb, slot, kind);
+        else if (game is GoldBox.Data.Pod.PodGame { Memory.Party.Members.Count: > 0 } pod && pod.Save(SaveBook.BuildLetter('1')) is var save)
+            snap = (slot, kind) => player.WriteAutosave(save, slot, kind);
         if (snap is null)
             return;
-        bool changed = ReferenceEquals(game, _game) && script != _script;        _player = player;
+        bool changed = ReferenceEquals(game, _game) && script != _script;
+        _player = player;
         _game = game;
         _script = script;
         _snapshot = snap;

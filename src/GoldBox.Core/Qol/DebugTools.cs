@@ -17,18 +17,18 @@ public static class DebugTools
 
     /// <summary>
     /// Moves the party to (<paramref name="x"/>, <paramref name="y"/>) facing <paramref name="facing"/> on the map in
-    /// memory, as the program's move 0x16E06 lands the party on a square (<see cref="AreaLoop.Move"/>: the position
+    /// memory, as the program's move 0x16E06 lands the party on a square (<see cref="AreaLoop.Land"/>; PoR: the position
     /// cells $C04B–$C04D, the wall type ahead $C04E and the event byte $C04F read again, the door-menu flags reset), but
     /// with no step sound and no clock, then the view redraw 0x2DCF4 (<see cref="AreaLoop.Redraw"/>: $C04F again,
     /// the area map switched off where $49FB ≠ 0, the Client's view and the automap follow). No vector runs, no time
     /// passes, and $49F0/$49F1 (the square before the last step) are left as they are: the square's own event runs at
     /// the next step onto it, or with the game's Look there (vector 1). Only within the current 3D map.
     /// </summary>
-    public static Refusal? Teleport(AreaLoop loop, int x, int y, int facing)
+    public static Refusal? Teleport(IMapWalk loop, int x, int y, int facing)
     {
         if (loop.Ended)
             return Refusal.Ended;
-        if (loop.Map is not { } map)
+        if (loop.Map is null)
             return Refusal.NoMap;
         if (!loop.InView3D)
             return Refusal.NotIn3D;
@@ -36,14 +36,7 @@ public static class DebugTools
             return Refusal.OffMap;
         if (!Facing.IsCardinal(facing))
             return Refusal.NotCardinal;
-        var p = loop.Memory.Position;
-        p.X = (byte)x;
-        p.Y = (byte)y;
-        p.Facing = (byte)facing;
-        p.WallAhead = (byte)map.Wall(x, y, facing);
-        p.EventByte = loop.EventHere();
-        loop.DoorFlags.Reset();
-        loop.Redraw();
+        loop.Land(x, y, facing);
         return null;
     }
 
@@ -54,7 +47,7 @@ public static class DebugTools
     /// loaded again (any LOADFILES of it, a Load, leaving the area): the program never saves the map buffer
     /// (docs/re/geo-format.md "These edits are not saved").
     /// </summary>
-    public static bool SetEvent(AreaLoop loop, int x, int y, byte value)
+    public static bool SetEvent(IMapWalk loop, int x, int y, byte value)
     {
         if (loop.Map is not { } map || !AreaMap.InMap(x, y))
             return false;

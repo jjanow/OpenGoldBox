@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace GoldBox.Data.Module;
 
 /// <summary>
-/// The QoL state an engine save carries beside the original game's (docs/module-format.md §15,
+/// The QoL state an engine save carries beside the original game's (docs/module-format.md section 15,
 /// <see cref="EngineSaveDocument.Qol"/>): one JSON section per feature (the automap's squares and notes, stored spell
 /// sets, save notes…), keyed by the feature's name. Each feature registers how to write and read its section; a game
 /// Save attaches every section (<see cref="Attach"/>) and a Load hands each feature its section back

@@ -61,8 +61,9 @@ public static class PodSaveMenus
     /// <summary>
     /// PoD <c>tpov_006e:203e</c>'s menus: the source (<see cref="Pools"/> or <see cref="Secret"/>) and the slot picked
     /// among those whose save <paramref name="exists"/>(source, letter); null when the load ends (Exit, Escape, no save).
+    /// <paramref name="pools"/>: the engine's save list in place of the slot menu for PoD's own saves.
     /// </summary>
-    public static (byte Source, char Letter)? LoadSlot(PodGame g, Func<byte, char, bool> exists)
+    public static (byte Source, char Letter)? LoadSlot(PodGame g, Func<byte, char, bool> exists, Func<char?>? pools = null)
     {
         var p = g.Player;
         p.ClearText(); // 047F:0F07(1, 1, 0x26, 0x16)
@@ -82,7 +83,7 @@ public static class PodSaveMenus
         }
         if (source is not { } src)
             return null;
-        return PickSlot(g, c => exists(src, c)) is { } letter ? (src, letter) : null;
+        return (src == Pools && pools is not null ? pools() : PickSlot(g, c => exists(src, c))) is { } letter ? (src, letter) : null;
     }
 
     /// <summary>The camp's LOAD: the slot menu over this game's own saves (no "load from where?"); null when given up.</summary>

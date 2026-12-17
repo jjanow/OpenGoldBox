@@ -36,7 +36,7 @@ public enum PodCommand
 /// inside the command loop (no vector). Drawing, the camp menu and every screen are the host's
 /// (<see cref="IEclHost"/>, <see cref="Redraw"/>).
 /// </summary>
-public sealed class PodAreaLoop(EclVm vm)
+public sealed class PodAreaLoop(EclVm vm) : IMapWalk
 {
     // PoD tpov_0040:2a30 the area loop's step 8 (Execute); steps 1–7 are the VM's RunAreaEntry
 
@@ -86,6 +86,32 @@ public sealed class PodAreaLoop(EclVm vm)
     /// <summary>The 3D command line (mode 4), as opposed to the overland's.</summary>
     public bool InView3D => Memory.GameMode == 4;
 
+    bool IMapWalk.InView3D => InView3D && Map is not null;
+
+    /// <summary>The Area word is not refused here (global byte 0x19, $001A).</summary>
+    public bool AreaMapKept => Memory.PodGlobals[NoAreaMapByte] == 0;
+
+    /// <summary>Global byte 0x19 ($001A): not 0 where the Area word is refused.</summary>
+    public const int NoAreaMapByte = 0x19;
+
+    bool IMapWalk.StepCommandRunning => false;
+
+    /// <summary>Each redraw of the loop, and the end of each command (a vector may have moved the party after the step's
+    /// redraw).</summary>
+    public event Action? Seen;
+
+    /// <inheritdoc/>
+    public void Land(int x, int y, int facing)
+    {
+        if (Map is not { } map)
+            return;
+        var p = Memory.Position;
+        (p.X, p.Y, p.Facing) = ((byte)x, (byte)y, (byte)facing);
+        p.WallAhead = PodExplore.Wall(map, Vm.CurrentScript, x, y, facing);
+        p.EventByte = PodExplore.EventByte(map, Vm.CurrentScript, x, y);
+        Drawn();
+    }
+
     /// <summary>The entry (area-loop steps 1–7): a loaded game (<see cref="EclVm.RunLoadedGame"/>) or a new one.</summary>
     public EclRunResult Begin(bool loaded)
     {
@@ -102,6 +128,7 @@ public sealed class PodAreaLoop(EclVm vm)
     {
         Memory.PodLineDrawn();
         Redraw?.Invoke();
+        Seen?.Invoke();
     }
 
     private void Read()
@@ -116,6 +143,14 @@ public sealed class PodAreaLoop(EclVm vm)
     /// the loop and return true. <paramref name="facing"/> is the overland's new facing for <see cref="PodCommand.Travel"/>.
     /// </summary>
     public bool Execute(PodCommand command, byte facing = 0)
+    {
+        bool left = Run(command, facing);
+        if (left)
+            Seen?.Invoke();
+        return left;
+    }
+
+    private bool Run(PodCommand command, byte facing)
     {
         LastStep = null;
         if (Ended)
@@ -147,7 +182,7 @@ public sealed class PodAreaLoop(EclVm vm)
                 // the view drawn.
                 if (!InView3D)
                     return false;
-                if (m.PodGlobals[0x19] != 0)
+                if (!AreaMapKept)
                 {
                     Notice?.Invoke(AreaNotHereKey, m.PodGlobals[0x11] * 100);
                     return false;

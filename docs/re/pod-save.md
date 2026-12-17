@@ -99,6 +99,8 @@ The vault is the treasure buffer saved to a file:
 - The shipped `VAULTA.DAT` is 12 zero bytes: no money, no items.
 
 The engine save keeps the slot's vault in `pod.vault` (null when the file is absent) and writes it back byte for byte.
+The running game holds it in `PodGame.VaultFile` (s202): a load brings the save's, the vault screen reads and writes it,
+each save takes it along, a new adventure has none. That is the save step's result without the working file.
 
 ## 5. Still `[?]`
 

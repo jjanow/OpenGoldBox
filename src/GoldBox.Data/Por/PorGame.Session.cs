@@ -3,6 +3,7 @@ using GoldBox.Core.Shell;
 using GoldBox.Core.Shell.Rules1992;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module;
+using GoldBox.Core.Ecl;
 
 namespace GoldBox.Data.Por;
 
@@ -15,7 +16,7 @@ public sealed partial class PorGame : IGameSession
     public bool OnOverland => Overland.Commands(Memory);
     public bool TravelsDiagonally => false;
     public IReadOnlySet<AdventureCommand> OverlandCommands => ShellAdventure.PorOverland;
-    public IReadOnlyCollection<Core.Ecl.EclCharacter>? FightMonsters => Encounter.State.Monsters;
+    public IReadOnlyCollection<EclCharacter>? FightMonsters => Encounter.State.Monsters;
     public bool ShowsAreaMap => Loop.ShowAreaMap;
     public void Execute(AreaCommand command) => Loop.Execute(command);
 
@@ -59,6 +60,37 @@ public sealed partial class PorGame : IGameSession
             : Loop.SearchOn ? StatusLine1992.Activity.Search
             : StatusLine1992.Activity.None;
         return new StatusLine1992.Fields(at?.X, at?.Y, ShellStatus.FacingName(facing), hours, minutes, activity);
+    }
+
+    public IMapWalk Walk => Loop;
+
+    public AreaMap? LoadMap(int id) => Content.LoadMap(Content.MapDisk(id) ?? Memory.Disk, id);
+
+    /// <summary>The column of the view mode's window (DS:3C76[DS:49FA]; the area's <c>overland.column</c>) + $49C3, and $49C4.</summary>
+    public (int X, int Y)? OverlandSquare
+    {
+        get
+        {
+            if (!Overland.Shown(Memory) || OverlandColumn is not { } column)
+                return null;
+            var (x, y) = Overland.Position(Memory);
+            return ((sbyte)(column + x), y);
+        }
+    }
+
+    /// <summary>The overland window's column in the view mode (<see cref="IGameContent.OverlandColumn"/>), or null.</summary>
+    public int? OverlandColumn => Content.OverlandColumn(Memory.ViewMode - Overland.FirstMode + PorOverland.FirstScript);
+
+    public (int X, int Y) Square => Overland.StatusPosition(Memory);
+
+    public GameTime Time
+    {
+        get
+        {
+            int Cell(int i) => Memory.Read((ushort)((GameClock.First(Memory) ?? GameClock.FirstCell) + i));
+            return new GameTime(Cell(GameClock.Years), Cell(GameClock.Months), Cell(GameClock.Days), Cell(GameClock.Hours),
+                10 * Cell(GameClock.TenMinutes) + Cell(GameClock.Minutes));
+        }
     }
 
     /// <summary>

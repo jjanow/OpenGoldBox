@@ -6,9 +6,6 @@ using GoldBox.Data.Module.Pod;
 
 namespace GoldBox.Data.Pod;
 
-/// <summary>Where the vault's files live for a game (the slot's <c>VAULTx.DAT</c>, <c>tmpVault.dat</c>): read a name, write one.</summary>
-public sealed record PodVaultFiles(Func<string, byte[]?> Read, Action<string, byte[]> Write);
-
 public static partial class PodHostScreens
 {
     /// <summary>The price class global byte 0x27 (VM $0028).</summary>
@@ -24,10 +21,10 @@ public static partial class PodHostScreens
 
     /// <summary>
     /// The town hooks: SHOP's stock from the program's tables (<see cref="PodShopStock.Ids"/>, when the game folder's
-    /// program is known) and its screen (<see cref="Shop"/>), the vault (<see cref="Vault"/>, when its files are known).
+    /// program is known) and its screen (<see cref="Shop"/>), the vault (<see cref="Vault"/>).
     /// A hook already set stays.
     /// </summary>
-    public static void AttachTown(PodHooks hooks, PodProgram? program, PodVaultFiles? vault)
+    public static void AttachTown(PodHooks hooks, PodProgram? program)
     {
         if (program is not null)
             hooks.ShopStock ??= (_, set) => PodShopStock.Ids(program, set);
@@ -36,8 +33,7 @@ public static partial class PodHostScreens
             hooks.KeyWaitWord ??= PodTownScreens.Text(a => program.Program.Ds[a & 0xFFFF], 0x0E34).TrimStart('~'); // WAITKEY's DS:0E34
         AttachTemple(hooks, program); // the temple and the treasure screen (lane W2)
         AttachItems(hooks, program); // item names and the View page (lane W3)
-        if (vault is not null)
-            hooks.Vault ??= g => Vault(g, vault, program);
+        hooks.Vault ??= g => Vault(g, program);
     }
 
     /// <summary>
@@ -153,13 +149,13 @@ public static partial class PodHostScreens
     /// <summary>
     /// COMBAT's vault (global byte 0x30 = 1): the shell's vault (<see cref="ShellVault"/>, backlog step 18b merge step 8)
     /// on PoD's rules (PoD <c>tpov_0046:000e</c>, pod-town.md section 4): DS:880C := 10, the treasure list emptied, the
-    /// slot's vault read into the treasure buffer (<see cref="PodVault.LoadName"/>, <see cref="PodVault.Read"/>); View the
+    /// game's vault (<see cref="PodGame.VaultFile"/>) read into the treasure buffer (<see cref="PodVault.Read"/>); View the
     /// View page (Deposit within), Take the shell's take on the vault's pool, Pool <see cref="PodMoney.Pool"/>, Money the
     /// coins deposited (<see cref="PodMoney.Drop"/> in the vault's mode), Items the Items page (Deposit); on Exit
-    /// <c>tmpVault.dat</c> written (<see cref="PodVault.Write"/>) and the treasure buffer emptied (the reset
+    /// the vault written back (<see cref="PodVault.Write"/>) and the treasure buffer emptied (the reset
     /// <c>tpov_00ec:3e0e</c>). The game mode is put back afterwards (the ECL's next step sets its own).
     /// </summary>
-    public static void Vault(PodGame g, PodVaultFiles files, PodProgram? program = null)
+    public static void Vault(PodGame g, PodProgram? program = null)
     {
         if (g.Memory.Party?.Current is null)
             return;
@@ -178,10 +174,7 @@ public static partial class PodHostScreens
                 g.Player.ClearText();
                 vm.PodTreasureItems.Clear();
                 Array.Clear(vm.PodTreasureMoney);
-                char slot = g.Slot ?? 'A';
-                bool changed = files.Read(PodVault.TempFileName) is not null; // DS:D924 [?] kept as "a temp file exists"
-                var (name, _) = PodVault.LoadName(changed, slot);
-                if (files.Read(name) is { } bytes)
+                if (g.VaultFile is { } bytes)
                 {
                     var (money, items, tail) = PodVault.Read(bytes);
                     for (int k = 0; k < 3 && k < money.Length; k++)
@@ -193,7 +186,7 @@ public static partial class PodHostScreens
             },
             Leave = () =>
             {
-                files.Write(PodVault.TempFileName, PodVault.Write(vm.PodTreasureMoney, vm.PodTreasureItems, trailing));
+                g.VaultFile = PodVault.Write(vm.PodTreasureMoney, vm.PodTreasureItems, trailing);
                 Array.Clear(vm.PodTreasureMoney);
                 vm.PodTreasureItems.Clear();
                 g.Memory.GameMode = mode;

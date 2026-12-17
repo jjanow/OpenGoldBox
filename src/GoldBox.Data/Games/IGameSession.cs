@@ -66,4 +66,28 @@ public interface IGameSession
 
     /// <summary>The place the party is in, when the module names it.</summary>
     string? PlaceName { get; }
+
+    // ---- What the engine's own features read (automap, journal, saves, debug tools; backlog step 18b) ----------------
+
+    /// <summary>The area loop as the automap and the debug tools see it.</summary>
+    IMapWalk Walk { get; }
+
+    /// <summary>The module's map <paramref name="id"/> as it was made, or null.</summary>
+    AreaMap? LoadMap(int id);
+
+    /// <summary>The party's square on the module's overland tile map (<see cref="IGameContent.Overland"/>); null off it, or
+    /// where the module has none (Pools of Darkness's overland is a picture that fills the window, with its own marker).</summary>
+    (int X, int Y)? OverlandSquare { get; }
+
+    /// <summary>The party's square as the status line counts it (the overland's on the overland).</summary>
+    (int X, int Y) Square { get; }
+
+    /// <summary>The game clock.</summary>
+    GameTime Time { get; }
+
+    /// <summary>The player's save sections (the automap, the journal...), attached to each save and handed back by a load.</summary>
+    Module.QolSaveSections? Qol { get; }
 }
+
+/// <summary>The game clock's reading: years, months and days from 0, as the clock holds them.</summary>
+public readonly record struct GameTime(int Years, int Months, int Days, int Hours, int Minutes);

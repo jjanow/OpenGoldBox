@@ -55,8 +55,7 @@ public static class OverlandUi
         : null;
 
     /// <summary>The column of the view mode's window (DS:3C76[DS:49FA]; the area's <c>overland.column</c>), or null.</summary>
-    public static int? Column(PorGame game) =>
-        game.Content.OverlandColumn(game.Memory.ViewMode - Overland.FirstMode + PorOverland.FirstScript);
+    public static int? Column(PorGame game) => game.OverlandColumn;
 
     /// <summary>The action of a click on the view: towards the clicked square from the party's marker (the longer axis).</summary>
     public static GameAction? Click(PorGame game, int x, int y)

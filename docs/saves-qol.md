@@ -96,13 +96,26 @@ Save's own code (wall sets into $4AFA–$4AFF, speed into $49FC, disk into $6E12
 disk bytes and the menu flag it touched are put back, so play goes on exactly as without it. The party records are
 copied (the Amiga's saved names on the copies only). No roster deletes (the player saved nothing).
 
+## Pools of Darkness (s202)
+
+The save page, slots K–Z, backups and autosaves work as on the other games, in `saves/pod/` (`PodModule.Features` gives
+the player its `SaveBook` and `Autosave`). The page stands in for the slot menu at the camp's SAVE and LOAD, the adventure
+menu's SAVE and the start menu's Save and Load > Pools; with it off, PoD's own menus A–J. An autosave's snapshot is
+`PodGame.Save`, which changes nothing in the game. An extra slot's save names no slot (`pod.slot` null) and loads as slot
+A's files. Every PoD save carries the sections (automap, journal, weapon marks, restored races), PROGRAM 1's slot Z too; a
+new adventure after a defeat, or a Silver Blades party loaded, empties them (`PodGame.NewAdventure`).
+
+The vault is part of the save (`pod.vault`, `PodGame.VaultFile`), so it is right for any slot, backup or autosave. Before
+s202 the Client wrote one `tmpVault.dat` for all saves and never renamed it at a save, so every save and new game shared
+one vault.
+
 ## Save from the adventure menu (SAVE)
 
 PoR saves only in camp and in the training hall. The 1992 shell's SAVE (MC) is standard on every game since step 18b
 merge step 12 (the SAVE ANYWHERE option is gone; an old settings file's key is ignored): the adventure menu (3D and
 overland, outside a fight, nothing pending) has a **SAVE** word (`ShellAdventure`), and takes **F5**, the pad's
 **right stick up** (the fight's up-right diagonal, not read on the command line), and a **SAVE GAME** row on the
-controls screen. PoD's SAVE runs its camp's save (the slot menu, then the writer; `PodHooks.Save`). It runs the camp's
+controls screen. PoD's SAVE runs its camp's save (the save page, or its slot menu, then the writer; `PodHooks.Save`). It runs the camp's
 Save (`CampScreens.Save`: the program's slot menu, or the save page) without the camp, then the command line's
 redraw, as after View. No time passes, no vector runs.
 

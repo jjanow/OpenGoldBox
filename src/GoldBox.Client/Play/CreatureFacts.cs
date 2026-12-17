@@ -355,6 +355,65 @@ public static class EffectLabels
         return t;
     }
 
+    /// <summary>Pools of Darkness's labels (<see cref="PodTable"/>) while a PoD game runs.</summary>
+    public static void UsePod(IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names) =>
+        _labels = PodTable(spells, names);
+
+    /// <summary>
+    /// PoD's labels by the routine each id runs (docs/re/pod-effects.md, <c>PodEffects.Handlers*.cs</c>,
+    /// <c>EffectHandlers.PodSpellUnit.cs</c>, <c>PodRays</c>). PoD keeps SotSB's numbers for most ids, so those keep SotSB's
+    /// label; the ids below run another routine in PoD. Ids neither names take the name of the PoD spell that adds them.
+    /// </summary>
+    public static Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> PodTable(
+        IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
+    {
+        (string, EffectKind, bool) G(string n, bool resist = false) => (n, EffectKind.Good, resist);
+        (string, EffectKind, bool) B(string n) => (n, EffectKind.Bad, false);
+        (string, EffectKind, bool) N(string n) => (n, EffectKind.Neutral, false);
+        var t = SotsbTable(null, null); // SotSB's own labels only, no spell names
+        foreach (var (id, label) in new Dictionary<byte, (string, EffectKind, bool)>
+        {
+            [0x28] = G("NO SPELLS < 8", true),    // :0ed5
+            [0x42] = G("CUT/PIERCE 1/2", true),   // :17f2: weapon kinds 0 and 1 halved
+            [0x43] = G("BLUNT 1/2", true),        // :1841: weapon kind bit 7 halved
+            [0x49] = G("NO ACID", true),          // :1b81: element 0x20
+            [0x4A] = N("NO EFFECT"),              // :1ba0: a local word doubled, nothing kept
+            [0x4C] = G("NO DISEASE", true),       // :1c1f: 0x22 does not take
+            [0x50] = G("+1/+2 WEAP 1/2", true),   // :1ec3: a weapon below +3 halved
+            [0x51] = G("BELOW +4 1/2", true),     // :1f06
+            [0x52] = B("SLAIN BY ARROW"),         // :1f52: item type 0x4A kills
+            [0x53] = N("FIRE BREATH"),            // tpov_00bb:6874
+            [0x54] = N("FIRE BREATH"),
+            [0x55] = N("COLD BREATH"),
+            [0x56] = N("POISON ATTACK"),          // :1fa3: save - 2
+            [0x5A] = N("POISON BREATH"),          // tpov_00bb:652d
+            [0x5B] = N("THROWS LIGHTNG"),         // tpov_00bb:6728
+            [0x60] = N("ACID BREATH"),            // tpov_00bb:6874
+            [0x63] = N("4 OR 8 ATTACKS"),         // :21cc
+            [0x64] = N("FEAR AURA"),              // :2209
+            [0x65] = N("DRAIN 1 LEVEL"),          // :2827
+            [0x66] = N("DRAIN 2 LEVELS"),         // :284f
+            [0x68] = N("4D6 FIRE HIT"),           // :2885
+            [0x6C] = N("2D6 FIRE HIT"),           // :2a92
+            [0x73] = N("BEHEADS"),                // :2e7e "is beheaded"
+            [0x74] = G("GIANT BLOWS"),            // :2ee2: 4 + Strength bonus + a die by the weapon kind
+            [0x75] = N("EYE RAYS"),               // tpov_00a1:4c33
+            [0x76] = B("AC -4"),                  // :30df
+            [0x77] = G("FIRE WARD", true),        // :30fe: takes 12 points of fire a count
+            [0x78] = B("AFRAID"),                 // :319d: attack and damage - 2 (0x64 adds it)
+            [0x79] = N("2D6 FIRE HIT"),           // :31bc
+            [0x7A] = G("AC +4"),                  // :3221
+            [0x7B] = G("MIND SHIELD", true),      // :3240: no charm, confusion, hold, feeblemind
+            [0x7C] = N("SPELL ATTACK"),           // tpov_00bb:6b64
+            [0x7D] = G("NEEDS +2 WEAP.", true),   // :326a
+            [0x7E] = G("SAVES VS GAZE", true),    // :3278: element 0x10 always saved against
+            [0x7F] = N("ITEM EFFECT"),            // :3294
+        })
+            t[id] = label;
+        NameBySpell(t, spells, names);
+        return t;
+    }
+
     /// <summary>The label (at most 14 characters) and kind of an effect id; unknown ids: <c>EFFECT nn</c>, neutral.</summary>
     public static (string Name, EffectKind Kind) Of(byte id) =>
         _labels.TryGetValue(id, out var e) ? (e.Name, e.Kind) : ($"EFFECT {id}", EffectKind.Neutral);
@@ -418,8 +477,11 @@ public static class CreatureFacts
     /// <summary>Not a player character (record 0x84 bit 7): a monster or an NPC.</summary>
     public static bool IsNpc(EclCharacter c) => (c[Npc] & 0x80) != 0;
 
-    /// <summary>Levels lost to energy drain (0x74; 255, as every monster record holds, counts as none).</summary>
-    public static int Drained(EclCharacter c) => c[DrainLevels] is var d && d != 255 ? d : 0;
+    /// <summary>Levels lost to energy drain (0x74; 255, as every monster record holds, counts as none). PoD keeps each class's
+    /// level before the drain instead (0x15F + class, <see cref="PodRestoration.Drained"/>).</summary>
+    public static int Drained(EclCharacter c) =>
+        PartyTools.IsPod(c) ? Enumerable.Range(0, 7).Sum(k => Math.Max(0, c.Record[0x15F + k] - c.Record[0x151 + k]))
+        : c[DrainLevels] is var d && d != 255 ? d : 0;
 
     /// <summary>Strength as the sheet writes it: "18(00)" with exceptional strength 100, "18(76)", or the number.</summary>
     public static string StrengthText(EclCharacter c)
@@ -563,6 +625,42 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int? limit = null;
         for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
             if (GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, shown, (byte)l))
+                limit = l;
+        return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
+    }
+
+    /// <summary>
+    /// PoD's next level, by its hall's own test (<see cref="PodTraining.Check"/>, <c>tpov_0075:4638</c>): a held class (0..6)
+    /// not at its limit (<see cref="PodTraining.AtRaceLimit"/>: the demi-human limits, level 40 for all) whose next level's
+    /// experience is <see cref="PodTraining.ExperienceFor"/>. The limit shown is a demi-human's; level 40 alone is none.
+    /// Read only.
+    /// </summary>
+    public static NextLevel OfPod(EclCharacter c, PodTraining t)
+    {
+        var r = c.Record;
+        long xp = CreatureFacts.Experience(c);
+        long? best = null;
+        int bestClass = -1, firstClass = -1;
+        for (int cls = 0; cls < 7; cls++)
+        {
+            byte l = c[CreatureFacts.Levels + cls];
+            if (l == 0)
+                continue;
+            if (firstClass < 0)
+                firstClass = cls;
+            if (PodTraining.AtRaceLimit(r, cls, l))
+                continue;
+            long next = t.ExperienceFor(cls, (byte)(l + 1));
+            if (best is null || next - xp < best)
+                (best, bestClass) = (next - xp, cls);
+        }
+        int shown = bestClass >= 0 ? bestClass : firstClass;
+        if (shown < 0)
+            return new(null, -1, 0, null);
+        int level = c[CreatureFacts.Levels + shown];
+        int? limit = null;
+        for (int l = Math.Max(1, level); l < PodTraining.TopLevel && limit is null; l++)
+            if (PodTraining.AtRaceLimit(r, shown, (byte)l))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }

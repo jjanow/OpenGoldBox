@@ -93,6 +93,7 @@ public sealed class PodGameFlow : IPodMainHost
             Next();
             return !_g.Quit;
         }
+        _g.NewAdventure(); // the next party's journal, automap and vault start empty
         _main.AfterAreaLoop();
         Next();
         return !_g.Quit;

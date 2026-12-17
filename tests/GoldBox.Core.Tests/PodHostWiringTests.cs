@@ -226,7 +226,7 @@ public class PodHostWiringTests
     public void Shop_stock_hook_reads_the_programs_sets()
     {
         var g = PodGameTests.ShippedA(Player());
-        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!), null);
+        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!));
         Assert.Equal(11, g.Hooks.ShopStock!(g, 3).Count);
         Assert.NotNull(g.Hooks.Shop); // PodHostScreens.Shop with the program (the coin screens' texts)
     }
@@ -260,29 +260,36 @@ public class PodHostWiringTests
     }
 
     /// <summary>The vault (COMBAT with global byte 0x30, PoD tpov_0046:000e through <see cref="PodVaultLoops"/>): Items,
-    /// an item deposited from the Items page, Exit; tmpVault.dat written with it.</summary>
+    /// an item deposited from the Items page, Exit; the game's vault holds it, the save
+    /// keeps it, and a new adventure has none.</summary>
     [PodFact]
-    public void Vault_deposits_an_item_and_writes_the_temp_file()
+    public void Vault_deposits_an_item_and_the_save_keeps_it()
     {
         var player = new LabelPlayer();
         var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
         g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
-        var files = new Dictionary<string, byte[]>();
         var who = g.Memory.Party!.Current!;
         int at = who.Items.FindIndex(it => it[0x34] == 0 && !PodScrolls.Readable(it)); // not readied: may be let go
         var first = who.Items[at];
         player.Script("ITEMS", "#" + at, "Deposit", "Yes");
         int count = who.Items.Count;
-        PodHostScreens.AttachTown(g.Hooks, null, new PodVaultFiles(n => files.GetValueOrDefault(n), (n, b) => files[n] = b));
+        PodHostScreens.AttachTown(g.Hooks, null);
         g.Hooks.Vault!(g);
         // the words DS:3196 "View Pool ... Items Exit" (mixed case: each word one entry, s186)
         Assert.Contains(player.Menus, m => m.StartsWith("View/Pool/", StringComparison.Ordinal) && m.EndsWith("/Items/Exit", StringComparison.Ordinal));
         Assert.Equal(count - 1, who.Items.Count);
-        var (_, items, _) = PodVault.Read(files[PodVault.TempFileName]);
+        var (_, items, _) = PodVault.Read(g.VaultFile!);
         Assert.Single(items);
         Assert.Equal(first.AsSpan(0x2E).ToArray(), items[0].AsSpan(0x2E).ToArray());
         Assert.Empty(g.Vm.PodTreasureItems);
-        // a second visit reads tmpVault.dat back: TAKE is offered (the vault holds the item)
+        // an extra slot's save (no letter of its own) brings the same vault back
+        var save = g.Save('C');
+        var other = new PodGame(g.Content, player, 1);
+        other.LoadEngineSave(save with { Pod = save.Pod! with { Slot = null } });
+        Assert.Equal(g.VaultFile, other.VaultFile);
+        other.NewAdventure();
+        Assert.Null(other.VaultFile);
+        // a second visit reads it back: TAKE is offered (the vault holds the item)
         player.Menus.Clear();
         g.Hooks.Vault!(g);
         Assert.StartsWith("View/Take/Pool/", player.Menus[0], StringComparison.Ordinal);
@@ -363,7 +370,7 @@ public class PodHostWiringTests
         var g = new PodGame(GoldBox.Data.Module.GameModule.OpenContent(PodGameTests.Module()), player, 1);
         g.LoadOriginal(File.ReadAllBytes(pty), n => File.Exists(Path.Combine(PodData.Dir!, n)) ? File.ReadAllBytes(Path.Combine(PodData.Dir!, n)) : null, 'A');
         PodHostScreens.Attach(g.Hooks);
-        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!), null);
+        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!));
         g.Begin();
         var who = g.Memory.Party!.Current!;
         int items = who.Items.Count;

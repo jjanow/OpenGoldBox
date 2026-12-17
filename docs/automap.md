@@ -45,6 +45,13 @@ is not changed:
 - It records only while the 3D view is up with a map in memory (`AreaLoop.InView3D`). A map load alone records
   nothing: the position is set after LOADFILES.
 - It runs on the logic thread; the state locks, and the screen and panel draw under the lock.
+- Every module is followed the same way: the recorder reads an `IMapWalk` (its event `Seen` is all of the above), which
+  PoR's, Curse's and SotSB's `AreaLoop` and Pools of Darkness's `PodAreaLoop` implement; the screen, panel and export
+  take an `IGameSession` (s202).
+- **Pools of Darkness** (s202): its redraws, turns and the end of each command that leaves the command loop (a vector may
+  have moved the party after the step's redraw). The game's own limit is global byte 0x19 (`$001A`, the Area word's
+  refusal). Its overland is a picture filling the window with the party's marker, so the automap has no view there (NO MAP
+  HERE in the panel). Whether any PoD area is stitched as SotSB's are has not been looked at `[?]`.
 
 What a position records (`AutomapState.Record`), per GEO map id:
 

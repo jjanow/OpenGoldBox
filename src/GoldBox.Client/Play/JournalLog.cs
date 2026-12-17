@@ -14,14 +14,11 @@ public sealed record JournalPlace(int Script, int? Map, int X, int Y, int Facing
     int Years, int Months, int Days, int Hours, int Minutes)
 {
     /// <summary>The place from the game's memory now.</summary>
-    public static JournalPlace Of(Data.Por.PorGame game)
+    public static JournalPlace Of(Data.Games.IGameSession game)
     {
-        var m = game.Memory;
-        var (x, y) = Core.Explore.Overland.StatusPosition(m);
-        int Cell(int i) => m.Read((ushort)((Core.Explore.GameClock.First(m) ?? Core.Explore.GameClock.FirstCell) + i));
-        return new JournalPlace(game.Vm.CurrentScript, game.Loop.Map?.Id, x, y, m.Position.Facing,
-            Cell(Core.Explore.GameClock.Years), Cell(Core.Explore.GameClock.Months), Cell(Core.Explore.GameClock.Days),
-            Cell(Core.Explore.GameClock.Hours), 10 * Cell(Core.Explore.GameClock.TenMinutes) + Cell(Core.Explore.GameClock.Minutes));
+        var ((x, y), t) = (game.Square, game.Time);
+        return new JournalPlace(game.Vm.CurrentScript, game.Walk.Map?.Id, x, y, game.Memory.Position.Facing,
+            t.Years, t.Months, t.Days, t.Hours, t.Minutes);
     }
 
     /// <summary>Days since the game's day 0 (30-day months, 12-month years, as <see cref="Core.Explore.GameClock.TotalMinutes"/>).</summary>
@@ -240,6 +237,15 @@ public sealed partial class JournalLog
                 I("years"), I("months"), I("days"), I("hours"), I("minutes"))));
         }
         return entries;
+    }
+
+    /// <summary>The journal of a player's game: records while <paramref name="on"/>, with the game's place and time, and is kept
+    /// in its saves (<see cref="Register"/>).</summary>
+    public void Follow(Func<Data.Games.IGameSession?> game, Data.Module.QolSaveSections sections, bool on)
+    {
+        Recording = on;
+        Where = () => game() is { } g ? JournalPlace.Of(g) : null;
+        Register(sections);
     }
 
     /// <summary>Registers the <c>journal</c> section: a Save keeps the list (whether the option is on or not, so

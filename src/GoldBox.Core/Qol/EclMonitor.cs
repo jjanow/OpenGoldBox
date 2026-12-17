@@ -157,7 +157,11 @@ public sealed class EclMonitor
     /// (<see cref="EclMemory.SpecialReads"/>: the position cells) the read itself. Null for any other address.
     /// </summary>
     public static ushort? Watch(EclMemory m, ushort address) =>
-        m.Cell(address) ?? (EclMemory.SpecialReads.Contains(address) ? m.Read(address) : null);
+        m.Profile.Name == EclProfiles.Pod110Name && PodPosition.Contains(address) ? m.Read(address) : m.Cell(address) ?? (EclMemory.SpecialReads.Contains(address) ? m.Read(address) : null);
+
+    /// <summary>PoD's position cells (the reader's special cells <c>tpov_0055:0929</c>): x $0034, y $0035, facing $0011, the wall
+    /// ahead $0032, the event byte $002D.</summary>
+    private static readonly ushort[] PodPosition = [0x0034, 0x0035, 0x0011, 0x0032, 0x002D];
 
     /// <summary>The cells watched by default: the position ($C04B–$C04F), the step's cells ($6DC9 cancel, $6DCA search,
     /// $6DD5 edge), the square before the step and the previous script ($49F0–$49F2), no area map ($49FB), 3D view ($49E6).</summary>
@@ -172,5 +176,7 @@ public sealed class EclMonitor
     public static IReadOnlyList<ushort> DefaultWatchFor(EclProfile? p) =>
         p is null || p.Name == EclProfiles.Por13Name || p.Cells.OldScriptId == 0x49F2
             ? DefaultWatch
+            : p.Name == EclProfiles.Pod110Name
+            ? [.. PodPosition, p.Cells.MapLoadedClear, p.Cells.OldScriptId, p.Cells.MapId, p.Cells.ViewFlag]
             : [0xC04B, 0xC04C, 0xC04D, 0xC04E, 0xC04F, p.Cells.MapLoadedClear, p.Cells.OldScriptId, p.Cells.MapId, p.Cells.ViewFlag];
 }

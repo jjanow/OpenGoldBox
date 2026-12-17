@@ -105,7 +105,7 @@ public sealed partial class AutomapScreen
         }
         if (input.Pressed(GameAction.DebugSetEvent))
         {
-            if (SetEventHere && _game.Loop.Map is { } m)
+            if (SetEventHere && _game.Walk.Map is { } m)
                 _eventEntry = new CharGrid(EclMonitorScreen.HexDigits, GridRow, 2)
                 {
                     Typed = m.Event(_cx, _cy).ToString("X2", CultureInfo.InvariantCulture),
@@ -147,7 +147,7 @@ public sealed partial class AutomapScreen
     {
         var g = _eventEntry!;
         Chrome.Text(f, _font, 1, 1, $"EVENT: MAP {Shown} SQUARE {_cx},{_cy}", Chrome.White);
-        if (_game.Loop.Map is { } m)
+        if (_game.Walk.Map is { } m)
             Chrome.Text(f, _font, 1, 3, "NOW: " + m.Event(_cx, _cy).ToString("X2", CultureInfo.InvariantCulture), Chrome.Green);
         Chrome.Text(f, _font, 1, 5, "NEW: " + g.Typed + "_", Chrome.Yellow);
         g.Draw(f, _font);

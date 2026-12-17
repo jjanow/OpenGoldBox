@@ -3,7 +3,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Qol;
-using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Play;
 
@@ -17,14 +17,14 @@ public sealed class DebugSession
 {
     private readonly ClientSettings _settings;
     private readonly ScriptRunner _runner;
-    private readonly Func<PorGame?> _game;
+    private readonly Func<IGameSession?> _game;
     private readonly Func<CombatView?> _fight;
     private readonly Action _saved;
 
     /// <param name="game">The game running now (null at the party menu).</param>
     /// <param name="fight">The fight view (its <see cref="CombatView.Fight"/> is set while a fight runs).</param>
     /// <param name="saved">Saves the settings after the monitor changes the watch list; default <see cref="ClientSettings.Save"/>.</param>
-    public DebugSession(ClientSettings settings, ScriptRunner runner, Func<PorGame?> game, Func<CombatView?> fight, Action? saved = null)
+    public DebugSession(ClientSettings settings, ScriptRunner runner, Func<IGameSession?> game, Func<CombatView?> fight, Action? saved = null)
     {
         _settings = settings;
         _runner = runner;
@@ -36,7 +36,7 @@ public sealed class DebugSession
     /// <summary>DEBUG TOOLS is on.</summary>
     public bool On => _settings.DebugTools;
 
-    public PorGame? Game => _game();
+    public IGameSession? Game => _game();
 
     public ScriptRunner Runner => _runner;
 
@@ -105,21 +105,21 @@ public sealed class DebugSession
     // ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>The party can be teleported now: on the command line (nothing running or asked), in the 3D view.</summary>
-    public static bool CanTeleport(PorGame g, ScriptRunner runner) =>
-        !runner.Busy && runner.Pending is null && !g.Loop.Defeated && g.Loop.InView3D && !OverlandUi.Shown(g);
+    public static bool CanTeleport(IGameSession g, ScriptRunner runner) =>
+        !runner.Busy && runner.Pending is null && !g.Stopped && g.Walk.InView3D;
 
     /// <summary>
     /// The party to (<paramref name="x"/>, <paramref name="y"/>) facing <paramref name="facing"/> on the current map
     /// (<see cref="DebugTools.Teleport"/>), run on the logic thread as a command; the notice.
     /// </summary>
-    public string Teleport(PorGame g, int x, int y, int facing)
+    public string Teleport(IGameSession g, int x, int y, int facing)
     {
         if (!On)
             return "";
         if (!CanTeleport(g, _runner))
             return "NO TELEPORT HERE";
         DebugTools.Refusal? refused = null;
-        _runner.Start(() => refused = DebugTools.Teleport(g.Loop, x, y, facing));
+        _runner.Start(() => refused = DebugTools.Teleport(g.Walk, x, y, facing));
         if (_runner.Fault is { } e)
         {
             Console.Error.WriteLine("teleport: " + e);
@@ -129,15 +129,15 @@ public sealed class DebugSession
     }
 
     /// <summary>The square's event byte can be set: the map in memory is the one shown, nothing runs.</summary>
-    public static bool CanSetEvent(PorGame g, ScriptRunner runner, int mapId) =>
-        !runner.Busy && runner.Pending is null && g.Loop.Map is { } m && m.Id == mapId;
+    public static bool CanSetEvent(IGameSession g, ScriptRunner runner, int mapId) =>
+        !runner.Busy && runner.Pending is null && g.Walk.Map is { } m && m.Id == mapId;
 
     /// <summary>Sets the square's event byte on the map in memory (<see cref="DebugTools.SetEvent"/>); the notice.</summary>
-    public string SetEvent(PorGame g, int mapId, int x, int y, byte value)
+    public string SetEvent(IGameSession g, int mapId, int x, int y, byte value)
     {
         if (!On || !CanSetEvent(g, _runner, mapId))
             return "NOT THIS MAP";
-        return DebugTools.SetEvent(g.Loop, x, y, value)
+        return DebugTools.SetEvent(g.Walk, x, y, value)
             ? $"EVENT {x},{y} = {value.ToString("X2", CultureInfo.InvariantCulture)}"
             : "NOT THIS MAP";
     }

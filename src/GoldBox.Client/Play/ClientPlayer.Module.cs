@@ -262,6 +262,26 @@ public sealed partial class ClientPlayer : IPodPlayer
     string IShellUi.InputText(string prompt, int maxLength) => Shell.InputText(prompt, maxLength);
     void IShellUi.TextPage(IReadOnlyList<string> lines) => Shell.TextPage(lines);
 
+    // ---- Saves -----------------------------------------------------------------------------------------------------
+
+    /// <summary>The slot a Pools of Darkness save goes into: the save list while it is on (<see cref="SaveBook.PageOn"/>), else
+    /// <paramref name="menu"/>, the program's slot menu; null: given up.</summary>
+    public char? PickSaveSlot(Func<char?> menu) =>
+        Saves is { PageOn: true } book ? SavePages.PickSave(book, runner.Ask) : menu();
+
+    /// <summary>The slot a Pools of Darkness load reads, as <see cref="PickSaveSlot"/>.</summary>
+    public char? PickLoadSlot(Func<char?> menu) =>
+        Saves is { PageOn: true } book ? SavePages.PickLoad(book, runner.Ask) : menu();
+
+    /// <summary>Writes <paramref name="game"/> into <paramref name="slot"/> of the player's save book, its sections with it;
+    /// the path.</summary>
+    public string SaveModule(PodGame game, char slot, string kind)
+    {
+        var save = SaveBook.Finish(game.Save(SaveBook.BuildLetter(slot)), slot);
+        BeginSave(slot, kind);
+        return WriteSave(slot, Qol.Attach(save));
+    }
+
     // ---- The fight -------------------------------------------------------------------------------------------------
 
     private volatile bool _pageOverFight;
@@ -276,6 +296,7 @@ public sealed partial class ClientPlayer : IPodPlayer
     public void RunFight(Fight fight, bool dungeon)
     {
         Fights++;
+        FightStarting?.Invoke(); // AUTOSAVE: the save taken at the last command prompt
         int speed = fight.Memory.GameSpeed;
         FightView.Speed = (byte)(speed <= 9 ? speed : 0);
         FightView.Dungeon = dungeon;

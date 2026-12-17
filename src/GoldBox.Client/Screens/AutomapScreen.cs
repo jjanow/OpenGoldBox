@@ -2,7 +2,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Qol;
-using GoldBox.Data.Por;
+using GoldBox.Data.Games;
 
 namespace GoldBox.Client.Screens;
 
@@ -40,7 +40,7 @@ public sealed partial class AutomapScreen : IScreen
     private const int OverlayRow = 11, NextRow = 12, PrevRow = 13, ExportRow = 14, NoteRow = 15, BackRow = 16, HelpRow = 18;
 
     private readonly AutomapSession _session;
-    private readonly PorGame _game;
+    private readonly IGameSession _game;
     private readonly TextFont _font;
     private readonly IScreenHost _host;
     private readonly OverlandArt? _overlandArt;
@@ -57,7 +57,7 @@ public sealed partial class AutomapScreen : IScreen
 
     public const int GridRow = 11;
 
-    public AutomapScreen(AutomapSession session, PorGame game, TextFont font, IScreenHost host, OverlandArt? overland = null)
+    public AutomapScreen(AutomapSession session, IGameSession game, TextFont font, IScreenHost host, OverlandArt? overland = null)
     {
         _session = session;
         _game = game;
@@ -66,7 +66,7 @@ public sealed partial class AutomapScreen : IScreen
         _overlandArt = overland;
         session.Tracker.RecordNow();
         int? current = AutomapSession.CurrentMap(game);
-        if (AutomapSession.OverlandSquare(game) is not null && session.AllowedHere(game))
+        if (game.OverlandSquare is not null && session.AllowedHere(game))
             _views.Add(OverlandView);
         foreach (int id in session.State.MapIds)
             if (session.Shows(id) && session.MapOf(game, id) is not null)
@@ -369,11 +369,11 @@ public sealed partial class AutomapScreen : IScreen
         for (int i = 0; i < titleLines.Count; i++)
             Chrome.Text(f, _font, PanelCol, i, titleLines[i], Chrome.White);
         var p = _game.Memory.Position;
-        if (Shown == OverlandView && AutomapSession.OverlandSquare(_game) is var (ox, oy) && _game.Content.Overland() is { } om)
+        if (Shown == OverlandView && _game.OverlandSquare is var (ox, oy) && _game.Content.Overland() is { } om)
         {
             AutomapRender.DrawOverland(f, 10, 28, 4, om, t => _overlandArt?.Art.Tile(t)?.Pixels, _game.Memory.Read, (ox, oy),
                 Environment.TickCount64 / 400 % 2 == 0);
-            var (sx, sy) = Overland.StatusPosition(_game.Memory);
+            var (sx, sy) = _game.Square;
             Chrome.Text(f, _font, PanelCol, 2, $"PARTY {sx},{sy}", Chrome.Green);
         }
         else if (Stitched is { } area)

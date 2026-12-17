@@ -155,7 +155,7 @@ public class PodAfterCombatHostTests
             return;
         var player = new ScriptPlayer();
         var g = PodFightHostingTests.FromSave("sasha", player);
-        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!)!, null);
+        PodHostScreens.AttachTown(g.Hooks, PodProgram.Open(PodData.Dir!)!);
         var binky = g.Memory.Party!.Members[0];
         int items = binky.Items.Count;
         uint? exp = null;
