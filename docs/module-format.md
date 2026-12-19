@@ -981,3 +981,6 @@ files only one game has; `goldbox-import detect DIR`).
 - FRUA hacks (replaced engine files, EXE patches): imported as data overrides where possible, reported otherwise.
 - Cheats in `features` (section 4): may a module forbid the player's cheats (a `cheats: false` for a competitive
   design)? The block leaves them out for now; they belong to the player. A question for the user.
+- `characterImport: false` (section 4): ADD then offers only the game's own roster, so the character manager goes too,
+  even its characters from the same game (they may come from other modules). Should the manager's same-game
+  characters stay? A question for the user.
