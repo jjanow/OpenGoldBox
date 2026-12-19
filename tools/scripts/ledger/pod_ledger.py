@@ -54,7 +54,7 @@ POD_NOTES = {
     'tpov_007c:0542': 'the fight\'s lost spell (pod110 README)',
 }
 # PoD status read by hand (s175, reviewed s177): overrides the citation pass. Every C# citation was read; a mention
-# is P. s177 put in the s176 lanes' readings (docs/plan/s176-lane-notes.md: lanes G, H3, M2, M3, U1, U2): N for
+# is P. s177 put in the s176 lanes' readings (archive/lane-notes/s176-lane-notes.md: lanes G, H3, M2, M3, U1, U2): N for
 # platform work (mouse INT 33h, joystick port 0x201, retrace waits, empty unit inits, the copy protection as Curse's
 # PROTECT, a device retry loop), W by the s149 rule for routines that run only in EGA or Tandy mode (the engine
 # draws VGA), W where the reading found the port under another citation, `—` for string data and library pieces.

@@ -87,6 +87,7 @@ DENY = [
     "docs/decisions.md",
     "docs/decisions-log.md",
     "archive/**",  # archived lane notes (private, like docs/plan)
+    "tools/scripts/wrap_check.sh",  # the private wrap's leftover check (reads PLAN.md)
     "**/__pycache__/**",
     # Hold the Amiga PoR palette values copied from the game program. Export once they are read from the player's
     # program file at import time instead (PLAN phase 1).
