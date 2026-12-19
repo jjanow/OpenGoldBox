@@ -189,18 +189,10 @@ PartyMenuFlow? partyMenu = null;
 // The program's one menu highlight cell DS:6B2B, shared by the party menu, the hall and the game's menus.
 var sharedHighlight = new MenuHighlight();
 bool startAtMenu = options.Area is null && options.Save is null;
-bool isCotab = false;
+// The PoR family game's module (PoR, Curse, SotSB): its start menu, hall, loads, recalculations and title screens.
+PorFamilyModule? module = null;
 // The game this run plays, its saves folder and family of flows (ModuleShell).
 var shell = ModuleShell.Of((GameProfile?)null);
-// The next Curse new game's start (tpov_0060:0054 at start-up; tpov_0060:06e5 after an area loop).
-var cotabNext = GoldBox.Data.Por.CotabStartState.StartUp;
-// The title menu (Play / Demo) before the next Curse start menu: START's main program shows it at start-up and after a
-// demo run (root:017f, root:02d1), by its time-out; null: none.
-TimeSpan? cotabTitle = GoldBox.Core.Game.CotabTitle.TimeOut(startUp: true, afterDemo: false);
-IReadOnlyDictionary<string, string> cotabTexts = new Dictionary<string, string>();
-// SotSB's title music (SOUND.DAX song 0, sound.md section 9.5), from the module; null: none.
-GoldBox.Core.Sound.SotsbMusicImage? sotsbMusic = null;
-SotsbMenuHooks? sotsbMenu = null; // SotSB's start menu hooks (its title time-out is set again after an area loop)
 PorViewArt? menuContent = null;
 GoldBox.Core.Explore.TextFont? podTextFont = null; // PoD's 8X8D0 font once a PoD game runs (PodScreenFor)
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
@@ -249,27 +241,16 @@ else
         // --unplayable (developer): a module the host does not play yet opened as content, for smoke tests.
         IGameContent content = options.Unplayable ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
-        // Curse of the Azure Bonds (PLAN step 1, G6): its start menu tpov_00a7:01cc (PartyMenuFlow.Cotab), a save into
-        // play on the game host (PorGame.FromCotabSave), an --area jump (PorGame.EnterCotab); its screens are PoR's
-        // until G8.
-        bool cotab = content.Game == GoldBox.Data.Games.GameProfiles.Cotab;
-        isCotab = cotab;
         shell = ModuleShell.Of(content.Game);
-        // Secret of the Silver Blades (PLAN step 2 G6): Curse's path where its program is Curse's (curse below), its own
-        // saves (PorGame.FromSotsbSave / SaveSotsb), its start menu (PartyMenuFlow.Sotsb), --area (PorGame.EnterSotsb).
-        bool sotsb = shell.Game == GameProfiles.Sotsb;
-        bool curse = shell.CurseFlows;
+        // The game's own wiring: Curse's (CotabModule), SotSB's (SotsbModule), PoR's.
+        var family = PorFamilyModule.For(shell, content, options, gameDir, gameFolderIsSotsb, CotabProgram);
+        module = family;
         // The player's own saves: each game's in a folder of its own, so a PoR save never loads into Curse or SotSB.
         string ownSaves = shell.SavesFolder(ClientSettings.SavesFolder);
         var art = PorViewArt.Load(content);
         menuContent = art;
         amigaIconPairs = content.AmigaIconPairs();
-        if (sotsb)
-            EffectLabels.UseSotsb(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // SotSB's own ids
-        else if (curse)
-            EffectLabels.UseCotab(content.RulesTables()?.Spells?.Spells, content.ModuleSpellNames()); // the info panels' names
-        else
-            EffectLabels.UsePor();
+        family.UseEffectLabels();
         // The art setting (Original DOS / Best / Amiga) applies before the area entry loads its wall sets.
         clientArt = new ClientArt(content, art, palette, settings.ArtChoice);
         // The list routine's window top after start-up (DOS 1, Amiga 0): a change of art later keeps the running value.
@@ -348,38 +329,17 @@ else
         player.Qol.Register(ClientSettings.DifficultySection, settings.WriteDifficulty, n => settings.ReadDifficulty(n),
             reset: () => { }); // a load without the section, or an area jump, keeps the chosen level
         player.Qol.NewGameStarted = () => settings.ResetDifficulty(); // a new game starts at the module's difficulty.default (s207)
-        // Curse's recalculations behind ADDNPC and the loader (CotabVmHooks) read Curse's program: --cotab DIR.
-        // Without it, the recalculations' tables come from the content (a module imported since s117, or the folder):
-        // GoldBox.Characters.CotabProgram.FromContent; the menu's Create, Modify and Train still need --cotab.
-        var cotabProgram = cotab ? CotabProgram() : null;
-        var cotabRecalc = cotab ? cotabProgram ?? GoldBox.Characters.CotabProgram.FromContent(content) : null;
-        // SotSB played from the cache: the recalculations' data segment from the game folder, else the module's rules
-        // files (SotsbProgram.RecalcFor). One instance for the VM and the start menu's hooks (its equipment table).
-        var sotsbFolderRecalc = !sotsb ? null : gameFolderIsSotsb
-            ? GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(new GoldBox.Data.Games.SotsbGameDirectory(gameDir!))
-            : GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(content);
-        Action<GoldBox.Core.Ecl.EclVm>? SotsbRecalcHook() => sotsbFolderRecalc is null ? null : vm => sotsbFolderRecalc.Attach(vm);
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
             Difficulty: () => settings.DifficultyFor(player.Features), // never null: none chosen or not allowed reads as the module's default
-            ConfigureVm: !cotab ? SotsbRecalcHook() : vm =>
-            {
-                if (cotabRecalc is not null)
-                    GoldBox.Characters.CotabVmHooks.Attach(vm, cotabRecalc);
-                else
-                    vm.Diagnostics.Add("Curse's record recalculations (ADDNPC, the loader) need its tables: re-import the module (goldbox-import cotab) or start with --cotab DIR");
-            });
+            ConfigureVm: family.ConfigureVm);
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
         GoldBox.Data.Por.PorGame.CombatSeed = options.CombatSeed;
         string? savePath = null;
-        // The party menu's pieces (the menu at start-up and after a destroyed party; the training hall's roster entries).
-        var tables = program?.CreationTables();
-        // Curse: the menu pages take the content's ITEMS table (PoR's codec, records/itemTypes.json).
-        var items = curse ? content.ItemTypes() : PorFight.Kit(content)?.Items;
-        if (startAtMenu && tables is null && !curse)
-            throw new InvalidOperationException("the party menu's tables were not found (not Pool of Radiance DOS v1.3?)");
-        if (startAtMenu && items is null && !curse)
-            throw new InvalidOperationException("no item types");
+        // The menu pages' item types (Curse and SotSB: the content's ITEMS table, PoR's codec, records/itemTypes.json),
+        // and PoR's party menu tables, checked before anything is wired.
+        var items = family.MenuItems();
+        family.Prepare(startAtMenu, program, items);
         PorGame WithSound(PorGame g)
         {
             g.Loop.Sound = player.Sound;
@@ -409,298 +369,33 @@ else
             ?? ClientOptions.ResolveSave(slot.ToString(), ownSaves, content.SaveFolder)
             ?? throw new FileNotFoundException($"save {slot} not found");
         menuItems = items;
-        if (cotab)
+        family.Wire(new PorFamilyWiring
         {
-            // Curse's start menu (tpov_00a7:01cc) on the same screen as PoR's party menu, and its hall (PROGRAM 0).
-            var texts = new PartyMenuTexts(program, player.Resources);
-            var moduleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();
-            cotabTexts = moduleTexts;
-            CotabMenuHooks Hooks(GoldBox.Data.Por.CotabStartState start) => new()
-            {
-                NewGame = (party, st) => game = WithSound(PorGame.CotabNewGame(content, art, party, who, seed, st)),
-                Load = slot =>
-                {
-                    var g = PorGame.LoadCotabSave(content, art, SlotPath(slot), who, seed);
-                    game = WithSound(g);
-                    return g;
-                },
-                Save = (slot, g) => player.SaveCotab(slot, g, "menu"),
-                RosterFolder = cotabRoster,
-                Texts = moduleTexts,
-                Start = start,
-                Program = cotabProgram,
-                TitleTimeOut = cotabTitle,
-            };
-            makeFlow = () => new PartyMenuFlow(runner.Ask, texts, null, null, roster, seed)
-            {
-                AddFrom = addFrom,
-                CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
-                Cotab = Hooks(cotabNext),
-                ProgramWord = () => player.ProgramWord,
-                SaveSlots = Slots,
-                Saves = player.Saves,
-                SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveCotab(slot, g, "menu"),
-                Highlight = sharedHighlight,
-                Resources = player.Resources,
-            };
-            hallFlow = makeFlow();
-            var hf = hallFlow;
-            // The camp's Alter Icon (tpov_009d:1dcd) runs the same icon editor tpov_00a7:3ec6 on the current character.
-            player.IconEditor = hf.EditIcon;
-            // PROGRAM 0: the same menu routine on the running game (Train and H offered while $7EA8 is set).
-            if (options.CotabDirectory is { } endDir && new GoldBox.Data.Games.CotabGameDirectory(endDir).Find("GAME.OVR") is { } ovrPath)
-            {
-                var ovr = File.ReadAllBytes(ovrPath);
-                player.CotabEndText = off => GoldBox.Core.Game.CotabEndGame.Text(ovr, off); // tpov_00ac:111c's pages
-                if (GoldBox.Core.Game.CotabEndGame.SaveQuestion(ovr) is { } endQuestion)
-                    player.CotabEndSave = () =>
-                    {
-                        if (game is not null)
-                            hf.Cotab!.Hall = game;
-                        hf.CotabEndSaveQuestion(endQuestion);
-                    };
-            }
-            player.CotabHall = () =>
-            {
-                if (game is null)
-                    return;
-                hf.Cotab!.Hall = game;
-                hf.Run();
-            };
-            if (menuContent is not null)
-                player.ViewPage = (c, words) =>
-                {
-                    if (game is { } g)
-                        hf.GameMemory = g.Memory;
-                    return hf.ViewPage(c, words);
-                };
-            if (menuContent is not null)
-            {
-                player.ItemsPage = (c, words, row, name) => hf.ItemsPage(c, words, row, name);
-                player.ItemsTalk = w => hf.TextOverPage = w;
-                player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
-                player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);
-            }
-            loadSlot = (slot, started) => game = WithSound(PorGame.FromCotabSave(content, art, SlotPath(slot), who, seed, g =>
-            {
-                game = WithSound(g);
-                started(g);
-            }));
-        }
-        else if (sotsb)
-        {
-            // SotSB: START's title menu and start menu tpov_00ef:01a1 (PartyMenuFlow.Sotsb), which PROGRAM 0 runs as the
-            // training hall. A Load in the game is SotSB's loader (tpov_00f8:2813) into the area loop. Create, Modify,
-            // Train, H and Add's Curse import read the program's data segment: the game folder's START.EXE, else the
-            // module's rebuilt one (SotsbProgram.StartMenuSegment: its rules files and rules/startMenu.json).
-            var sotsbDs = gameFolderIsSotsb
-                ? GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(new GoldBox.Data.Games.SotsbGameDirectory(gameDir!))
-                : GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(content);
-            var sotsbMenuRecalc = sotsbFolderRecalc;
-            var sotsbTexts = new PartyMenuTexts(program, player.Resources);
-            var sotsbModuleTexts = content.ModuleTexts() ?? new Dictionary<string, string>();
-            sotsbMusic = (content as GoldBox.Data.Module.GameModule)?.Music(); // a module's audio/dos/music.json
-            cotabTexts = sotsbModuleTexts;
-            var sotsbHooks = sotsbMenu = new SotsbMenuHooks
-            {
-                NewGame = (party, demo) => game = WithSound(PorGame.SotsbNewGame(content, art, party, who, seed, demo)),
-                Load = slot =>
-                {
-                    var g = PorGame.LoadSotsbSave(content, art, SlotPath(slot), who, seed);
-                    game = WithSound(g);
-                    return g;
-                },
-                Save = (slot, g) => player.SaveSotsb(slot, g, "menu"),
-                RosterFolder = cotabRoster,
-                Texts = sotsbModuleTexts,
-                TitleTimeOut = GoldBox.Core.Game.CotabTitle.StartTimeOut, // DS:8A63 = 3000 hundredths
-                Training = sotsbDs is not null && sotsbMenuRecalc is not null ? new GoldBox.Core.Game.SotsbTraining(sotsbDs) : null,
-                ChangeClass = sotsbDs is not null ? new GoldBox.Core.Game.SotsbClassChange(sotsbDs) : null,
-                Recalc = sotsbMenuRecalc,
-                ProgramDs = sotsbDs,
-                AmigaWord = w => player.CotabAmigaCommand?.Invoke(w),
-            };
-            makeFlow = () => new PartyMenuFlow(runner.Ask, sotsbTexts, null, null, roster, seed)
-            {
-                AddFrom = addFrom,
-                CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
-                Sotsb = sotsbHooks,
-                SaveSlots = Slots,
-                Saves = player.Saves,
-                SaveGame = (slot, party, g) => g is null ? sotsbTexts.NotBuilt("SAVE") : player.SaveSotsb(slot, g, "menu"),
-                Highlight = sharedHighlight,
-                Resources = player.Resources,
-                SotsbEquipment = c => (game?.SotsbRecalc ?? sotsbFolderRecalc)?.Equipment(c) ?? [],
-            };
-            // PROGRAM 0 (tpov_0050:3596): the same start menu on the running game (Train and H offered while $7EA8 is set)
-            hallFlow = makeFlow();
-            var sotsbHall = hallFlow;
-            // The camp's Alter Icon (the shell's) runs the start menu's icon editor tpov_00ef:3dfc on the current character.
-            player.IconEditor = sotsbHall.EditIcon;
-            // The camp's, loot's, shop's, temple's and vault's View call the same tpov_0100:0041 as the start menu's: its
-            // page on the explore screen's PartyPages overlay (s156 Y2).
-            if (menuContent is not null)
-                player.ViewPage = (c, words) =>
-                {
-                    if (game is { } g)
-                        sotsbHall.GameMemory = g.Memory;
-                    return sotsbHall.ViewPage(c, words);
-                };
-            // Its Items page tpov_0100:136a (Curse's page, ItemsPages) on the same overlay; without it View's Items fell
-            // back to the Client's own list (s158 B: DOSBox-X draws the framed page).
-            if (menuContent is not null)
-            {
-                player.ItemsPage = (c, words, row, name) => sotsbHall.ItemsPage(c, words, row, name);
-                player.ItemsTalk = w => sotsbHall.TextOverPage = w;
-                player.ItemsTalkFramed = on => sotsbHall.TextOverPageFramed = on;
-            }
-            player.SotsbHall = () =>
-            {
-                if (game is null)
-                    return;
-                sotsbHooks.Hall = game;
-                sotsbHall.Random = game.Rng;
-                try
-                {
-                    sotsbHall.Run();
-                }
-                finally
-                {
-                    sotsbHooks.Hall = null;
-                }
-            };
-            loadSlot = (slot, started) => game = WithSound(PorGame.FromSotsbSave(content, art, SlotPath(slot), who, seed, g =>
-            {
-                game = WithSound(g);
-                started(g);
-            }));
-        }
-        else if (tables is not null && items is not null)
-        {
-            var texts = new PartyMenuTexts(program, player.Resources);
-            makeFlow = () => new PartyMenuFlow(runner.Ask, texts, tables, items, roster, seed)
-            {
-                AddFrom = addFrom,
-                CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
-                NewGame = (party, s) => game = WithSound(PorGame.NewGame(content, art, party, who, s)),
-                SaveSlots = Slots,
-                Saves = player.Saves,
-                // DS:6DDC (the overland marker's counter) is not saved: a load goes on from the session's. The player's
-                // hosts read `game`, so it is the loaded one before vector 4 runs (the entry may open the hall).
-                LoadGame = (slot, s, started) =>
-                {
-                    try
-                    {
-                        return game = WithSound(PorGame.LoadAtPartyMenu(content, art, SlotPath(slot), who, s,
-                            game?.Memory.MarkerCounter ?? 0, g =>
-                            {
-                                game = WithSound(g);
-                                // vector 4 draws over the party menu's page until START 0x3379 runs (DOSBox-X s42)
-                                player.PartyMenuUnder = g.LoadedInterfaceState != 0;
-                                started(g);
-                            }, game?.Loop.Map)); // the map buffer keeps the session's map when the save reads none
-                    }
-                    finally
-                    {
-                        player.PartyMenuUnder = false; // the entry ended (DS:49F3 = 3: the first command draws the interface)
-                    }
-                },
-                SaveGame = (slot, party, loaded) => player.SaveAtPartyMenu(slot, party, content, loaded),
-                Highlight = sharedHighlight,
-                // J and Train at the start-up menu (the hall's, on the menu's party).
-                Resources = player.Resources,
-                ProgramWord = () => player.ProgramWord,
-                PlaySong = PlayAmigaSong,
-            };
-            // The training hall (PROGRAM 0) runs the same menu routine 0x19AE0 on the game's party: its Create, Drop,
-            // Add, Remove and Load are the party menu's, drawing from the game's generator.
-            hallFlow = makeFlow();
-            var hf = hallFlow;
-            void OnGame(Action a)
-            {
-                if (game is { } g)
-                {
-                    hf.Party = g.Memory.Party ??= new GoldBox.Core.Ecl.EclParty();
-                    hf.Random = g.Rng;
-                    hf.GameMemory = g.Memory;
-                }
-                a();
-            }
-            player.HallHooks.Create = () => OnGame(hf.Create);
-            player.HallHooks.Drop = () => OnGame(hf.Drop);
-            player.HallHooks.Modify = () => OnGame(hf.Modify);
-            player.HallHooks.Add = () => OnGame(hf.Add);
-            player.HallHooks.Remove = () => OnGame(hf.Remove);
-            player.HallHooks.View = () => OnGame(hf.View);
-            player.HallHooks.Load = () =>
-            {
-                if (hf.PickSlot() is not { } slot)
-                    return;
-                // Load copies the save over the running game (PorGame.LoadInHall). 0x19D8A: a save with interface state 0
-                // keeps the hall's menu up, and the script goes on at its PC after Begin; any other leaves the menu at
-                // once and the running script goes on at its PC in the loaded script area (DOSBox-X s39).
-                if (game is { } g && g.Memory.Party is { } party)
-                {
-                    try
-                    {
-                        // A save of another area enters it afresh (user decision s39), as HallLoadException does below.
-                        switch (g.LoadInHall(SlotPath(slot), party))
-                        {
-                            case GoldBox.Data.Por.HallLoad.StayInMenu:
-                                return;
-                            case GoldBox.Data.Por.HallLoad.CarryOn:
-                                if (player.Hall is { } hallState)
-                                    hallState.LeaveAfterLoad = true;
-                                return;
-                        }
-                    }
-                    catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
-                    {
-                        Console.Error.WriteLine($"load {slot}: {e.Message}");
-                        hf.CouldNotLoad(slot);
-                        return;
-                    }
-                }
-                throw new HallLoadException(slot);
-            };
-            player.HallHooks.Notice = hf.TakeNotice;
-            // The camp's Alter Icon runs the same icon editor 0x1D1AC on the current character.
-            player.IconEditor = hf.EditIcon;
-            // The camp's, shop's, temple's and loot menu's View call the same 0x21AED: the party menu's page (drawn by
-            // the explore screen's PartyPages overlay, so only when that exists), with the game's memory for the
-            // portrait rule (disk byte and portraits flag).
-            if (menuContent is not null)
-                player.ViewPage = (c, words) =>
-                {
-                    if (game is { } g)
-                        hf.GameMemory = g.Memory;
-                    return hf.ViewPage(c, words);
-                };
-            if (menuContent is not null)
-            {
-                // Its Items page (0x21F32) and Drop's coin list (0x234E1), on the same overlay.
-                player.ItemsPage = (c, words, row, name) => hf.ItemsPage(c, words, row, name);
-                player.ItemsTalk = w => hf.TextOverPage = w;
-                player.ItemsTalkFramed = on => hf.TextOverPageFramed = on;
-                player.Coins = (c, kinds, words) => hf.Coins(c, kinds, words);
-            }
-            loadSlot = (slot, started) =>
-            {
-                // DS:84E1 (the picture animation's arm) is not in the save and Load (0x1F5E8) does not write it: the
-                // loaded game goes on with the running one's. So does the typing flag DS:4A00 (only the start-up, PRINT,
-                // ENCMENU and the after-combat end write it).
-                bool armed = game?.Memory.PictureArmed ?? false;
-                bool typing = game?.Memory.TypesText ?? true;
-                return game = WithSound(PorGame.FromSave(content, art, SlotPath(slot), who, seed,
-                    game?.Memory.MarkerCounter ?? 0, g =>
-                    {
-                        g.Memory.PictureArmed = armed;
-                        g.Memory.TypesText = typing;
-                        game = WithSound(g);
-                        started(g);
-                    }, game?.Loop.Map));
-            };
-        }
+            Runner = runner,
+            Player = player,
+            Art = art,
+            Who = who,
+            Seed = seed,
+            Program = program,
+            Roster = roster,
+            CotabRoster = cotabRoster,
+            AddFrom = addFrom,
+            OwnSaves = ownSaves,
+            Slots = Slots,
+            SlotPath = SlotPath,
+            Highlight = sharedHighlight,
+            WithSound = WithSound,
+            Game = () => game,
+            SetGame = g => game = g,
+            PartyPages = menuContent is not null,
+            PlaySong = PlayAmigaSong,
+            ClientArt = clientArt,
+            Palette = palette,
+            Audio = () => audio,
+        });
+        makeFlow = family.MakeFlow;
+        hallFlow = family.HallFlow;
+        loadSlot = family.LoadSlot;
         if (startAtMenu)
         {
             partyMenu = makeFlow!();
@@ -716,33 +411,14 @@ else
                 ?? throw new FileNotFoundException($"save {options.Save ?? "A"} not found in {ownSaves} or {content.Origin}");
             Console.Error.WriteLine($"save: {savePath}");
         }
-        // SotSB's --area: the party of save A (the player's, else the module's shipped one), since the area loop leaves
-        // at once with nobody in play (tpov_0050:3d56); none when there is no save A.
-        GoldBox.Core.Ecl.EclParty? SotsbJumpParty() =>
-            ClientOptions.ResolveSave("A", ownSaves, content.SaveFolder) is { } a && PorGame.IsSotsbSave(a)
-                ? PorGame.LoadSotsbSave(content, art, a, who, seed).Memory.Party : null;
         // The entry runs on the logic thread, so its menus or text (if any) wait for the window; the game is handed over
         // before it runs (the player's hosts read it: an entry may open the hall).
         if (!startAtMenu)
         runner.Start(() =>
         {
             game = options.Area is { } script && options.At is var (x, y, f)
-                ? cotab
-                    ? PorGame.EnterCotab(content, art, script, x, y, f, who, seed, g => game = WithSound(g))
-                    : sotsb
-                    ? PorGame.EnterSotsb(content, art, script, x, y, f, who, seed, g => game = WithSound(g), SotsbJumpParty())
-                    : PorGame.Enter(content, art, script, x, y, f, who, seed, g => game = WithSound(g))
-                : cotab
-                    ? PorGame.FromCotabSave(content, art, savePath!, who, seed, g =>
-                    {
-                        game = WithSound(g);
-                    })
-                : sotsb
-                    ? PorGame.FromSotsbSave(content, art, savePath!, who, seed, g =>
-                    {
-                        game = WithSound(g);
-                    })
-                    : PorGame.FromSave(content, art, savePath!, who, seed, started: g => game = WithSound(g));
+                ? family.Enter(script, x, y, f)
+                : family.FromSave(savePath!);
         });
         if (runner.Fault is { } fault)
             throw fault;
@@ -889,70 +565,6 @@ GoldBox.Characters.IRulesCheck? RulesCheck()
     {
         return null;
     }
-}
-// Curse after its area loop (DS:4FE0): the new-game reset tpov_0060:06e5 (party emptied, facing east, DS:4FD7 / 4FD8
-// kept), then START's main loop shows the start menu again.
-IScreen? CotabMenuAfter(PorGame ended, IScreenHost host)
-{
-    cotabNext = new GoldBox.Data.Por.CotabStartState(Facing: 2, Pictures: ended.CotabPictures, Animation: ended.CotabAnimation);
-    // After a demo run (DS:4FD5 still set): the introduction again, then the title menu with the shorter time-out
-    // (root:02c7–031f); after a played game the start menu at once.
-    bool afterDemo = ended.Vm.NewGameAlternate;
-    cotabTitle = GoldBox.Core.Game.CotabTitle.TimeOut(startUp: false, afterDemo);
-    if (NewMenu(host) is not { } menu)
-        return null;
-    return afterDemo && CurseIntroScreen(host, () => host.Replace(menu)) is { } intro ? intro : menu;
-}
-// SotSB after its area loop (DS:67F5): the new-game reset tpov_00a1:07c2 (the next menu's new game is made fresh), then
-// START's loop: after a demo run (DS:67E9 still set) the title and the title menu with DS:8A63 = 1000 (10 s), else the
-// start menu at once (root:008b).
-IScreen? SotsbMenuAfter(PorGame ended, IScreenHost host)
-{
-    bool afterDemo = ended.Vm.NewGameAlternate;
-    if (sotsbMenu is not null)
-    {
-        sotsbMenu.TitleTimeOut = afterDemo ? GoldBox.Core.Game.CotabTitle.AfterDemoTimeOut : null;
-        sotsbMenu.TitleAfterDemo = afterDemo;
-    }
-    if (NewMenu(host) is not { } menu)
-        return null;
-    return afterDemo && SotsbTitleScreen(host, () => host.Replace(menu)) is { } title ? title : menu;
-}
-// Curse's introduction tpov_0039:0632 (TITLE blocks 1–4, tune 12, the credits page), or null when the module lacks its
-// pictures or texts (an older import).
-CotabIntroScreen? CurseIntroScreen(IScreenHost host, Action done)
-{
-    if (clientArt is null || menuContent is null || player is null)
-        return null;
-    var blocks = clientArt.CotabIntroBlocks();
-    var texts = cotabTexts;
-    var intro = new CotabIntroScreen(blocks, [.. blocks.Select(b => b is null ? 0 : palette.Base(b.PaletteRgb))], menuContent.Font,
-        i => texts.GetValueOrDefault(GoldBox.Data.Cotab.CotabTextCatalog.IntroKey + i.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-        () => player.Sound.Cue(GoldBox.Core.Sound.SoundCue.Title), done);
-    return intro.Empty ? null : intro;
-}
-// SotSB's title tpov_0047:0571 (TITLE blocks 1–4, the credits page, song 0), or null when the module lacks its
-// pictures or texts.
-SotsbTitleScreen? SotsbTitleScreen(IScreenHost host, Action done)
-{
-    if (clientArt is null || menuContent is null || player is null)
-        return null;
-    var blocks = clientArt.CotabIntroBlocks();
-    var texts = cotabTexts;
-    bool music = audio?.StartTitleMusic(sotsbMusic) == true;
-    var title = new SotsbTitleScreen(blocks, [.. blocks.Select(b => b is null ? 0 : palette.Base(b.PaletteRgb))], menuContent.Font,
-        i => texts.GetValueOrDefault("PartyMsg.SotsbCredit" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-        music, () =>
-        {
-            audio?.StopTitleMusic(); // tpov_0047:006f: function 3
-            done();
-        });
-    if (title.Empty)
-    {
-        audio?.StopTitleMusic();
-        return null;
-    }
-    return title;
 }
 IScreen? NewMenu(IScreenHost host)
 {
@@ -1103,7 +715,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     HallBegin = begin => HallBeginInto(begin, host),
     // After the party is destroyed: the party menu again (standard since s207; the program quits to DOS).
     PartyMenu = () => NewMenu(host),
-    CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : shell.Game == GameProfiles.Sotsb ? () => SotsbMenuAfter(g, host) : null,
+    CotabMenu = module?.MenuAfter(g, host, () => NewMenu(host)),
     Automap = () => automap?.On == true ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => automap?.On == true,
     Journal = () => player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
@@ -1113,9 +725,8 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     OptionGroups = optionGroups,
     Sound = soundSetting,
     MainMenu = () => BackToMainMenu(host),
-    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, isCotab ? CotabProgram() : null, sotsbMenu?.Training)) : null,
-    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, player?.Game()?.Kit is { Program: GoldBox.Core.Game.FightProgram.Cotab, Sotsb: false } ck ? ck.Recalculate
-        : shell.Game == GameProfiles.Sotsb ? player?.Game()?.Vm.SotsbStatRecalc ?? (_ => { }) : null), // SotSB: tpov_0151:2141, never PoR's weight word
+    PartyTools = h => settings.AnyPartyTool && player is not null ? new PartyToolsScreen(menuContent?.Font ?? g.Art.Font, h, PartyToolsContext.For(player, settings, raceHack, module?.PartyToolsProgram(), module?.Training)) : null,
+    PartyWatch = (party, fighting) => partyWatch.Tick(party, fighting, settings, module?.WatchRecalc(player?.Game())),
     Info = new InfoPanels(g.Art.Font, host, player!.Resources, () => settings.PartyHud)
     {
         Fight = player.FightView,
@@ -1216,51 +827,8 @@ using var window = new GoldBoxGame(
                 host.Push(menu);
                 return CharactersFor(host);
             }
-            // Curse: the introduction tpov_0039:0632 unless ParamStr(1) is the program's start word (root:0169), then
-            // the title menu (the flow's first request, PartyMenuFlow.CotabTitleMenu) on the menu's screen.
-            if (isCotab)
-            {
-                if (!GoldBox.Core.Game.CotabTitle.PlaysIntro(GoldBox.Core.Game.CotabTitle.ParamStr(player.ProgramWord, 1),
-                        cotabTexts.GetValueOrDefault(GoldBox.Data.Cotab.CotabTextCatalog.StartWordKey))
-                    || CurseIntroScreen(host, host.Pop) is not { } curseIntro)
-                    return menu;
-                host.Push(menu);
-                return curseIntro;
-            }
-            // SotSB: the title tpov_0047:0571 unless ParamStr(1) is the start word (root:0000), then the title menu
-            // (the flow's first request, PartyMenuFlow.SotsbTitleMenu).
-            if (shell.Game == GameProfiles.Sotsb)
-            {
-                if (!GoldBox.Core.Game.CotabTitle.PlaysIntro(GoldBox.Core.Game.CotabTitle.ParamStr(player.ProgramWord, 1),
-                        cotabTexts.GetValueOrDefault("PartyMsg.StartWord"))
-                    || SotsbTitleScreen(host, host.Pop) is not { } sotsbTitle)
-                    return menu;
-                host.Push(menu);
-                return sotsbTitle;
-            }
-            // The introduction first (GAME.OVR 0x6FB: logo, title, credits), as the program runs it before the code
-            // wheel and the party menu. A start from a save or an area skips it, as the program's debug start does, and
-            // so does the start word when it is the program's debugging word (START 0x116: ParamStr(1) equal skips the
-            // introduction and the code wheel; DOSBox-X s24, START STING: straight to the party menu).
-            if (clientArt is null || GoldBox.Client.Play.HallScreens.IsProgramWord(player.Resources.HallTexts, player.ProgramWord))
-                return menu;
-            // Best / Amiga with the Amiga intro's pages: the Amiga intro (its credits panels and the painting, faded).
-            if (clientArt.AmigaIntroPages() is { } pages)
-            {
-                host.Push(menu);
-                // Song 1 plays while the intro runs and stops after it (hunk 10 +0x580 / +0x59A, docs/re/sound.md section 5.3).
-                audio?.PlaySong(1);
-                return new AmigaIntroScreen(pages, palette, host) { Done = () => audio?.PlaySong(0) };
-            }
-            var logo = clientArt.IntroLogo();
-            var titlePage = clientArt.IntroTitle();
-            var intro = new IntroScreen(logo, logo is null ? 0 : palette.Base(logo.PaletteRgb),
-                titlePage, titlePage is null ? 0 : palette.Base(titlePage.PaletteRgb), menuContent.Font,
-                i => menuProgram?.Texts.GetValueOrDefault("Intro." + i.ToString(System.Globalization.CultureInfo.InvariantCulture)), host);
-            if (intro.Empty)
-                return menu;
-            host.Push(menu);
-            return intro;
+            // The game's introduction or title before its start menu (Curse's, SotSB's, PoR's: the module's).
+            return module?.StartScreen(host, menu) ?? menu;
         }
         if (game is null || player is null)
             return null;
