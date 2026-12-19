@@ -67,7 +67,7 @@ PoD evidence column:
 
 - **s175:** every C# citation then in the tree read: the PoD FIX `tpov_006b:26f2` and four of its helpers
   (`CampFix.Pools`), the pending-bit spell removal `tpov_00ec:186d` (`FightSpells`).
-- **s177 review**, from the s176 lanes' readings (`docs/plan/s176-lane-notes.md`, lanes G, H, H3, M2, M3, U1, U2):
+- **s177 review**, from the s176 lanes' readings (`archive/lane-notes/s176-lane-notes.md`, lanes G, H, H3, M2, M3, U1, U2):
   - **N, platform or by design:** the mouse unit (root segment 06DD, INT 33h) and joystick unit (segment 0716,
     port 0x201), `tpov_0108`'s 14 mouse-click helpers, `tpov_0075:5700` (joystick calibration), the retrace waits
     `root:1c30` / `:1c3f` (rule (b)), 25 empty unit inits (push bp / mov bp,sp / pop bp / retf, each read), the copy
