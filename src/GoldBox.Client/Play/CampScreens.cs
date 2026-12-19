@@ -15,6 +15,8 @@ public sealed class CampContext
     public required CampRest Rest { get; init; }
     public required EclMemory Memory { get; init; }
     public CampCast? Cast { get; init; }
+    /// <summary>The 1992 features the module allows (step 18c): FIX and Alter's LEVEL are left out where it forbids them.</summary>
+    public GoldBox.Data.Module.ModuleFeatures Features { get; init; } = GoldBox.Data.Module.ModuleFeatures.All;
     public ClientResources Resources { get; init; } = new();
     /// <summary>Writes save slot A..J; returns null when written, else what went wrong.</summary>
     public Func<char, string?>? Save { get; init; }
@@ -449,7 +451,7 @@ public static class CampScreens
         Magic = () => Magic(c),
         Rest = () => Rest(c),
         Alter = () => Alter(c),
-        Fix = CampCare.FixOffered(c) ? () => CampCare.Fix(c) : null,
+        Fix = c.Features.CampFix && CampCare.FixOffered(c) ? () => CampCare.Fix(c) : null, // features.campFix (step 18c)
         MemberKey = i => c.Trade.SelectMember(i),
     };
 
@@ -1492,7 +1494,7 @@ public static class CampScreens
         Icon = () => Icon(c),
         Speed = SpeedRule.Memory(c.Memory),
         ShowSpeed = speed => ShowSpeed(c, speed),
-        Level = CampCare.LevelRule(c),
+        Level = c.Features.DifficultyAllowed ? CampCare.LevelRule(c) : null, // features.difficulty.allowed (step 18c)
         Animation = AnimationRule.Memory(c.Memory),
         MemberKey = i => c.Trade.SelectMember(i),
     };

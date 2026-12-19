@@ -70,7 +70,11 @@ public sealed class GameModule : IGameContent
         if (playable && !Playable(VmProfile))
             throw new EclProfileNotRunnableException(VmProfile);
         Game = GameProfiles.ById(modules.Main.Manifest.Game) ?? GameProfiles.Por;
+        Features = ModuleFeatures.Resolve(modules.Chain.Select(m => m.Manifest));
     }
+
+    /// <summary>The 1992 features the module allows, its <c>dependsOn</c> chain applied (<see cref="ModuleFeatures.Resolve"/>).</summary>
+    public ModuleFeatures Features { get; }
 
     /// <summary>
     /// The handler sets the game host plays: PoR's, Curse's since its host loads a save into play

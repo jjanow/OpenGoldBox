@@ -15,6 +15,8 @@ public sealed partial class PorGame
     {
         // tpov_0050:040e: a hostile record's HP and maximum scaled when the level is below 5 (DifficultyRules: the
         // program's rule, the wrap above 255 fixed). The player's DIFFICULTY option (a PoR option) is not read here.
-        Encounter.Difficulty = () => Memory.Read(SotsbDifficultyCell) is var l and < 5 ? (DifficultyLevel)l : null;
+        // A module that forbids the level choice (features.difficulty, step 18c) plays at its default.
+        var features = Module.ModuleFeatures.Of(Content);
+        Encounter.Difficulty = () => features.Level(Memory.Read(SotsbDifficultyCell) is var l and < 5 ? (DifficultyLevel)l : null);
     }
 }

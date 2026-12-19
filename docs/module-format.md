@@ -99,7 +99,7 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
 
 ```json
 {
-  "formatVersion": "0.1",
+  "formatVersion": "0.2",
   "id": "por",
   "title": "Pool of Radiance",
   "version": "1.3.0",
@@ -110,6 +110,11 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
   "start": { "area": 0, "map": 0, "x": 0, "y": 0, "facing": 0 },
   "dependsOn": [],
   "art": { "variants": ["dos", "amiga"], "defaults": { "picture": "amiga", "portrait": "amiga", "wall": "amiga", … } },
+  "features": {
+    "campFix": true, "restMemorizes": true,
+    "difficulty": { "allowed": true, "default": "veteran" },
+    "saveAnywhere": true, "automap": true, "automapEverywhere": true, "weaponSets": true, "characterImport": true
+  },
   "source": {
     "importer": "GoldBox.Importer 0.1",
     "game": "por", "platform": "dos", "release": "1.3",
@@ -133,6 +138,27 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
   unknown name fails too (`UnknownEclProfileException`). There is no silent default.
 - `dependsOn`: `[{ "id": "frua-base", "version": ">=1.2" }]`. Resolution order is the list order, after the module
   itself.
+- `features` (format 0.2, s205; `ModuleFeatures`): which of the 1992 shell's standard features the module allows
+  (docs/reference-experience.md; they are standard in every module, a module may forbid one). The importer writes no
+  block, so an imported Gold Box game allows everything. Absent block or absent field = allowed; unknown fields are
+  ignored (forward compatible, so the block stays inside format 0.x).
+
+  | Field | Type | Default | Forbidden means |
+  |---|---|---|---|
+  | `campFix` | bool | true | No FIX on the camp menu. |
+  | `restMemorizes` | bool | true | A cast spell's slot is emptied; Memorize is needed again. |
+  | `difficulty.allowed` | bool | true | No LEVEL in camp Alter; the module plays at `difficulty.default`. |
+  | `difficulty.default` | `novice` / `squire` / `veteran` / `adept` / `champion` | `veteran` | The level of a new game. |
+  | `saveAnywhere` | bool | true | No SAVE on the adventure menu (nor the save key): save in camp (and where the module's scripts offer it). |
+  | `automap` | bool | true | No automap recording or screen (notes in a save are kept). |
+  | `automapEverywhere` | bool | true | The automap obeys the scripts' "no area map here" cell ($49FB). |
+  | `weaponSets` | bool | true | No FIRE / set swap in fights. |
+  | `characterImport` | bool | true | ADD offers the game's own roster only: no other game's roster, no character manager. |
+
+  **Chain:** a feature is allowed only if no module in the `dependsOn` chain forbids it (an add-on can tighten what its
+  base allows, never loosen it). `difficulty.default` is the main module's, else the first dependency's in lookup
+  order that sets a known word, else `veteran`. The engine resolves it once at open (`GameModule.Features`). Cheats and
+  the player's preferences are not in the block (section 18). The Client leaves a forbidden feature's menu entry out.
 - `source` records the files the import read, by hash. This is enough to say "re-import needed" when the importer
   changes, and it ties bug reports to a release.
 - `start`: for imported games, the new-game position. **PoR (`docs/re/start-menu.md` section 1):** the program's
@@ -738,6 +764,9 @@ module; `a.json` … `j.json` in the Client's save folder).
   section at a Save and hands each back at a Load (null when absent: older saves and converted originals). Sections no
   feature of this build knows are kept. Exporting to the original files drops `qol`; nothing in it changes play with
   the options off.
+- Saves carry no features (they come from the module the save names). The difficulty level (the `qol.difficulty`
+  section; SotSB's $4CF4 and PoD's global 0x26 in memory) is clamped by the module's `features.difficulty`: where the
+  module allows no choice, a save's level reads as `difficulty.default` (section 4).
 - `clock` is a read-only view of $49C6–$49CC. The memory region is what a load uses (raw is authoritative, section 11).
 - `module.contentHash` (`ModuleContentHash`): SHA-256 over `scripts/`, `maps/`, `areas/`, `events/`, `records/` and
   `rules/` of each module in the chain. Each file goes in as its lower-case relative path and its bytes, sorted. Art,
@@ -950,3 +979,5 @@ files only one game has; `goldbox-import detect DIR`).
 - Script text translation keys (section 8).
 - How a 256-colour game's screen palette is assembled from per-asset ranges (DQK, PoD art specs pending).
 - FRUA hacks (replaced engine files, EXE patches): imported as data overrides where possible, reported otherwise.
+- Cheats in `features` (section 4): may a module forbid the player's cheats (a `cheats: false` for a competitive
+  design)? The block leaves them out for now; they belong to the player. A question for the user.

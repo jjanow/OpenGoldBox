@@ -52,7 +52,8 @@ public class CampScreenTests
     /// <summary>A camp on a hand-made party: spells 3 (cleric 1, one member), 5 (cleric 1, caster), 15 (magic-user 1,
     /// combat only); every generator draw 0.</summary>
     internal static CampContext Camp(TradeContext t, EclMemory? memory = null, List<char>? saved = null,
-        bool cotab = false, Action? cellFirst = null, Action? interfaceRedraw = null)
+        bool cotab = false, Action? cellFirst = null, Action? interfaceRedraw = null,
+        GoldBox.Data.Module.ModuleFeatures? features = null)
     {
         var m = memory ?? new EclMemory();
         m.Party = t.Party;
@@ -83,6 +84,7 @@ public class CampScreenTests
             CotabCast = cotab,
             MenuCellFirst = cellFirst,
             InterfaceRedraw = interfaceRedraw,
+            Features = features ?? GoldBox.Data.Module.ModuleFeatures.All,
         };
     }
 

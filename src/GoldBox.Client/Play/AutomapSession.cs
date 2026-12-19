@@ -24,12 +24,18 @@ public sealed class AutomapSession
 
     private readonly Action _saved;
 
+    private readonly GoldBox.Data.Module.ModuleFeatures _features;
+
+    /// <param name="features">The module's features (step 18c): <c>automap</c> false turns recording and the screen off,
+    /// <c>automapEverywhere</c> false keeps the scripts' "no area map here" cell; null: all allowed.</param>
     /// <param name="saved">Saves the settings after the screen changes one (the overlay); default <see cref="ClientSettings.Save"/>.</param>
-    public AutomapSession(ClientSettings settings, GoldBox.Data.Module.QolSaveSections qol, Action? saved = null)
+    public AutomapSession(ClientSettings settings, GoldBox.Data.Module.QolSaveSections qol, Action? saved = null,
+        GoldBox.Data.Module.ModuleFeatures? features = null)
     {
         _settings = settings;
+        _features = features ?? GoldBox.Data.Module.ModuleFeatures.All;
         _saved = saved ?? settings.Save;
-        Tracker = new AutomapTracker(State, () => settings.Automap);
+        Tracker = new AutomapTracker(State, () => On);
         qol.Register(SectionKey, State.ToJson, Read);
     }
 
@@ -63,8 +69,16 @@ public sealed class AutomapSession
         Tracker.Attach(g.Walk);
     }
 
-    /// <summary>The program keeps the area map where the party is (<see cref="AreaLoop.AreaMapKept"/>), or MAP EVERYWHERE is on.</summary>
-    public bool AllowedHere(IGameSession g) => _settings.AutomapEverywhere || g.Walk.AreaMapKept;
+    /// <summary>The automap records and opens: the AUTOMAP setting on and the module allows it (<c>features.automap</c>).</summary>
+    public bool On => _settings.Automap && _features.Automap;
+
+    /// <summary>MAP EVERYWHERE: the setting on and the module allows it (<c>features.automapEverywhere</c>; forbidden, the
+    /// automap obeys the scripts' "no area map here" cell, $49FB).</summary>
+    public bool Everywhere => _settings.AutomapEverywhere && _features.AutomapEverywhere;
+
+    /// <summary>The program keeps the area map where the party is (<see cref="AreaLoop.AreaMapKept"/>), or MAP EVERYWHERE is
+    /// on (<see cref="Everywhere"/>).</summary>
+    public bool AllowedHere(IGameSession g) => Everywhere || g.Walk.AreaMapKept;
 
     /// <summary>
     /// The party's square on its stitched area's big map (docs/automap.md "Stitched areas"), or null: outside one, or
@@ -75,10 +89,10 @@ public sealed class AutomapSession
 
     /// <summary>The stitched areas are shown only with MAP EVERYWHERE or REVEAL MAP (none of them allows the program's
     /// map; decided s159).</summary>
-    public bool ShowsStitched => _settings.AutomapEverywhere || _settings.AutomapReveal;
+    public bool ShowsStitched => Everywhere || _settings.AutomapReveal;
 
     /// <summary>A recorded map is shown: it was seen where the area map is allowed, or MAP EVERYWHERE is on.</summary>
-    public bool Shows(int id) => _settings.AutomapEverywhere || State.Map(id)?.AreaMapAllowed == true;
+    public bool Shows(int id) => Everywhere || State.Map(id)?.AreaMapAllowed == true;
 
     /// <summary>
     /// The map to draw for <paramref name="id"/>: the one in memory (with the session's door edits) when it is the
@@ -154,7 +168,7 @@ public sealed class AutomapSession
     /// </summary>
     public IndexedFrame? Panel(OverlandArt? overland)
     {
-        if (!_settings.Automap || !_settings.AutomapPanel || _game is not { } g)
+        if (!On || !_settings.AutomapPanel || _game is not { } g)
             return null;
         _panel.Clear(AutomapRender.Black);
         var stitched = StitchedHere(g);

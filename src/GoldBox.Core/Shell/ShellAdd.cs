@@ -48,6 +48,14 @@ public sealed class AddRules
 /// </summary>
 public static class ShellAdd
 {
+    /// <summary>
+    /// The sources a module allows (backlog step 18c, the manifest's <c>features.characterImport</c>): all of them, or with
+    /// <paramref name="characterImport"/> false only the first, the game's own roster (no other game's roster, no
+    /// character manager), so ADD FROM WHERE is not asked.
+    /// </summary>
+    public static IReadOnlyList<AddSource> Allowed(IReadOnlyList<AddSource> sources, bool characterImport) =>
+        characterImport || sources.Count <= 1 ? sources : [sources[0]];
+
     public const string Question = "ADD FROM WHERE?", Prompt = "ADD A CHARACTER: ", AddWord = "ADD", ExitWord = "EXIT", Mark = "* ";
 
     /// <summary>The sources' names: the games', Hillsfar's and the character manager's.</summary>

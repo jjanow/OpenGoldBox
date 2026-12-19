@@ -94,6 +94,8 @@ public static partial class PodHostScreens
         var ui = new RestUi(g);
         var menu = new PodCampMenu(m, g.Camp) { Readable = PodScrolls.Readable };
         bool saved = false;
+        var features = Module.ModuleFeatures.Of(g.Content); // the module's features block (step 18c)
+        features.Enforce(DifficultyRule.Pod(m));
         var rules = new CampRules
         {
             Load = g.Hooks.CampLoad is { } load ? () => load(g) : null,
@@ -123,7 +125,7 @@ public static partial class PodHostScreens
             Magic = () => Magic(g, rest, ui),
             Rest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable }.RestForPreparation(rest, ui),
             Alter = () => ShellAlter.Run(p, Alter(g)),
-            Fix = () => ShellFix.Run(p, Fix(g, rest, ui)),
+            Fix = features.CampFix ? () => ShellFix.Run(p, Fix(g, rest, ui)) : null,
             RestOffered = () => !menu.RestCertain(),
             MemberKey = c => MemberKey(g, c), // tpov_00aa:2f7b
         };
@@ -156,7 +158,7 @@ public static partial class PodHostScreens
             },
             Icon = () => { if (m.Party?.Current is { } who) IconEditor(g, who); },
             Speed = SpeedRule.Pod(m),
-            Level = DifficultyRule.Pod(m),
+            Level = Module.ModuleFeatures.Of(g.Content).DifficultyAllowed ? DifficultyRule.Pod(m) : null, // step 18c
             Animation = AnimationRule.Memory(m),
             MemberKey = c => MemberKey(g, c),
         };

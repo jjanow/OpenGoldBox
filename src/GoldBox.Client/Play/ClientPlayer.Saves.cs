@@ -17,8 +17,10 @@ public sealed partial class ClientPlayer
     /// <summary>The area's command line is waiting for a command (the explore screen, once per prompt).</summary>
     public void CommandPrompt(GoldBox.Data.Games.IGameSession game) => Autosaves?.Prompt(this, game);
 
-    /// <summary>The adventure menu's SAVE can write (the shell's SAVE, standard on every game): the player has a save book.</summary>
-    public bool CanSave => Saves is not null || ModuleSave is not null;
+    /// <summary>The adventure menu's SAVE can write (the shell's SAVE, standard on every game): the player has a save book
+    /// and the module allows saving anywhere (<see cref="GoldBox.Data.Module.ModuleFeatures.SaveAnywhere"/>; forbidden, the
+    /// party saves in camp only).</summary>
+    public bool CanSave => (Saves is not null || ModuleSave is not null) && Features.SaveAnywhere;
 
     /// <summary>The SAVE of a module with its own slot menu and writer (Pools of Darkness), or null.</summary>
     public Action? ModuleSave { get; set; }
@@ -49,6 +51,8 @@ public sealed partial class ClientPlayer
     /// </summary>
     public void SaveAnywhere()
     {
+        if (!CanSave)
+            return;
         if (ModuleSave is { } save)
         {
             if (Saves is { } own)

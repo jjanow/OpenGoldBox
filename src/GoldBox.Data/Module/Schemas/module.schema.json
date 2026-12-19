@@ -105,6 +105,52 @@
         }
       }
     },
+    "features": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "campFix": {
+          "type": "boolean"
+        },
+        "restMemorizes": {
+          "type": "boolean"
+        },
+        "difficulty": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "default": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "saveAnywhere": {
+          "type": "boolean"
+        },
+        "automap": {
+          "type": "boolean"
+        },
+        "automapEverywhere": {
+          "type": "boolean"
+        },
+        "weaponSets": {
+          "type": "boolean"
+        },
+        "characterImport": {
+          "type": "boolean"
+        }
+      }
+    },
     "source": {
       "type": [
         "object",

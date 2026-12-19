@@ -95,6 +95,27 @@ public class WeaponSetQolTests
     }
 
     [Fact]
+    public void A_module_that_forbids_weapon_sets_turns_them_off()
+    {
+        // features.weaponSets (step 18c): the fight menu's sets (FightMenu.WeaponSets) come from Current, null when off
+        With(true, () =>
+        {
+            var old = WeaponSetQol.Allowed;
+            try
+            {
+                Assert.NotNull(WeaponSetQol.Current());
+                WeaponSetQol.Allowed = () => false;
+                Assert.False(WeaponSetQol.On);
+                Assert.Null(WeaponSetQol.Current());
+            }
+            finally
+            {
+                WeaponSetQol.Allowed = old;
+            }
+        });
+    }
+
+    [Fact]
     public void The_mark_keys_work_only_with_the_option_on()
     {
         With(false, () => Assert.Null(WeaponSetQol.MarkAction(Key(Keys.M))));

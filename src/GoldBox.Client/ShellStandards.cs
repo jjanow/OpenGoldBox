@@ -16,5 +16,15 @@ internal static class ShellStandards
     /// of Darkness's <c>tpov_00ec:186d</c> does.
     /// </summary>
     [ModuleInitializer]
-    internal static void Apply() => FightSpells.KeepCastSpells = () => true;
+    internal static void Apply() => FightSpells.KeepCastSpells = () => KeepCast(Features());
+
+    /// <summary>Whether a cast spell stays pending under <paramref name="features"/> (none: the standard, yes).</summary>
+    internal static bool KeepCast(GoldBox.Data.Module.ModuleFeatures? features) => features?.RestMemorizes ?? true;
+
+    /// <summary>
+    /// The running module's features (step 18c; the Client sets it to its player's): <c>features.restMemorizes</c> false
+    /// empties a cast spell's slot as PoR, Curse and SotSB do. Null: none running, the standard rule. <see cref="FightSpells.KeepCastSpells"/>
+    /// is one static for the process, so it follows whichever game runs (one at a time in the Client).
+    /// </summary>
+    internal static Func<GoldBox.Data.Module.ModuleFeatures?> Features { get; set; } = static () => null;
 }

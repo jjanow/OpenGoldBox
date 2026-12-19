@@ -322,6 +322,7 @@ public sealed class PodModule
         {
             Resources = resources,
             MenuHighlight = highlight,
+            Features = GoldBox.Data.Module.ModuleFeatures.Of(Content), // the manifest's features block (step 18c)
             ScriptTextColour = () => ScriptColour(game()!.Memory.PodGlobals[0x38]),
             Movies = id => VaceMovie.Open(ModuleDirectory, id, _palette, ViewColours),
             TitlePages = intro => new TitlePagesMovie(ModuleDirectory, intro, _palette, ViewColours),

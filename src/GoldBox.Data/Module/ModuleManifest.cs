@@ -68,8 +68,8 @@ public sealed record ModuleSource
 public sealed record ModuleManifest
 {
     public const string FileName = "module.json";
-    /// <summary>The format version this code writes; it reads any 0.x.</summary>
-    public const string CurrentFormatVersion = "0.1";
+    /// <summary>The format version this code writes; it reads any 0.x. 0.2 (s205) marks the <c>features</c> block.</summary>
+    public const string CurrentFormatVersion = "0.2";
 
     public required string FormatVersion { get; init; }
     public required string Id { get; init; }
@@ -90,6 +90,9 @@ public sealed record ModuleManifest
     public ModuleStart? Start { get; init; }
     public List<ModuleDependency> DependsOn { get; init; } = [];
     public ModuleArt? Art { get; init; }
+    /// <summary>The 1992 features the module allows (<see cref="ModuleFeatures"/>; null = all allowed). Use
+    /// <see cref="GameModule.Features"/>, which applies the <c>dependsOn</c> chain.</summary>
+    public ModuleFeatures? Features { get; init; }
     public ModuleSource? Source { get; init; }
     public string? Credits { get; init; }
     public string? License { get; init; }

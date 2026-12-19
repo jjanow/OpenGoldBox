@@ -91,6 +91,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The game (set once it is built): its random generator and encounter host.</summary>
     public Func<GoldBox.Data.Por.PorGame?> Game { get; set; } = () => null;
 
+    /// <summary>The 1992 features the module allows (the manifest's <c>features</c>, its chain applied; s205, backlog step
+    /// 18c): the adventure menu's SAVE, the camp's FIX and LEVEL, rest memorising, the automap, weapon sets, characters
+    /// from other modules. Everything allowed until the host sets the module's.</summary>
+    public GoldBox.Data.Module.ModuleFeatures Features { get; set; } = GoldBox.Data.Module.ModuleFeatures.All;
+
     /// <summary>CLEARBOX blanked the picture window (1,1)–(15,15) until the next command, or the script switch's redraw (0x3FF5, <see cref="SwitchRedrawn"/>).</summary>
     public bool ViewBlanked { get; set; }
 
@@ -1026,7 +1031,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             {
                 Trade = camp.Trade, State = camp.State, Spells = camp.Spells, Rest = camp.Rest, Memory = camp.Memory,
                 Cast = camp.Cast, Resources = camp.Resources, Save = l => SaveGame(l, 0), Saves = camp.Saves, Quit = camp.Quit,
-                EditIcon = camp.EditIcon, Highlight = camp.Highlight,
+                EditIcon = camp.EditIcon, Highlight = camp.Highlight, Features = camp.Features,
             },
             State = hall,
             Text = Resources.HallTexts,
@@ -2261,6 +2266,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,
             SotsbRandom = IsSotsb() ? n => random((ushort)n) : null, // SotSB's Fix tpov_00e1:2f86 (SotsbCampFix)
             Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)), // Curse's FIX rule (PoR, Curse)
+            Features = Features, // the module's campFix and difficulty (step 18c)
         };
         // Curse: a handler run outside a fight with a pick or a cast (the specials, the rays 0x57) asks through the
         // camp's answers: the combat-only lines and yes/no, the member pick, the end's clear (CampScreens.CastHooks).

@@ -288,7 +288,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
                 () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs)))]));
         ShellAdd.Run(P, new AddRules
         {
-            Sources = sources,
+            Sources = ShellAdd.Allowed(sources, Module.ModuleFeatures.Of(_g.Content).CharacterImport), // step 18c
             Join = c => PodAdd.Join(Party, c, Globals, _g.Recalc is { } r ? r.Class : null,
                 T("PartyMsg.AddRangers", "too many rangers")),
             Say = text =>

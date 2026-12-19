@@ -32,7 +32,9 @@ public sealed class Autosave(ClientSettings settings)
     /// <summary>The command line waits for a command in <paramref name="game"/>.</summary>
     public void Prompt(ClientPlayer player, GoldBox.Data.Games.IGameSession game)
     {
-        if (settings.Autosaves <= 0 || player.Saves is not { } book)
+        // A module that forbids saving anywhere (features.saveAnywhere, step 18c) gets no autosaves either: they are saves
+        // made outside camp.
+        if (settings.Autosaves <= 0 || player.Saves is not { } book || !player.Features.SaveAnywhere)
         {
             _snapshot = null;
             _game = null;

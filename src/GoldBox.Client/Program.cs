@@ -290,6 +290,7 @@ else
             MenuHighlight = sharedHighlight,
             Resources = ClientResources.Load(content),
             Game = () => game,
+            Features = GoldBox.Data.Module.ModuleFeatures.Of(content), // the manifest's features block (step 18c)
             PlaySong = PlayAmigaSong,
             EndingPagesWait = () => settings.EndingPagesWait,
         };
@@ -301,7 +302,7 @@ else
         player.EndArt = (disk, block) => endArt.Pictures.Find("FINAL", block, disk, anyDisk: true);
         player.RecoveryArt = clientArt.Overland;
         player.InstallPaging();
-        automap = new AutomapSession(settings, player.Qol);
+        automap = new AutomapSession(settings, player.Qol, features: player.Features);
         runner.Answered = player.MenuEnded; // every program menu clears VM $4AFF at its end (0x2CFAD)
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
@@ -366,7 +367,7 @@ else
             : GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(content);
         Action<GoldBox.Core.Ecl.EclVm>? SotsbRecalcHook() => sotsbFolderRecalc is null ? null : vm => sotsbFolderRecalc.Attach(vm);
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
-            Difficulty: () => settings.DifficultyChoice,
+            Difficulty: () => player.Features.Level(settings.DifficultyChoice), // a level the module does not allow reads as its default
             ConfigureVm: !cotab ? SotsbRecalcHook() : vm =>
             {
                 if (cotabRecalc is not null)
@@ -440,6 +441,7 @@ else
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, null, null, roster, seed)
             {
                 AddFrom = addFrom,
+                CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
                 Cotab = Hooks(cotabNext),
                 ProgramWord = () => player.ProgramWord,
                 SaveSlots = Slots,
@@ -528,6 +530,7 @@ else
             makeFlow = () => new PartyMenuFlow(runner.Ask, sotsbTexts, null, null, roster, seed)
             {
                 AddFrom = addFrom,
+                CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
                 Sotsb = sotsbHooks,
                 SaveSlots = Slots,
                 Saves = player.Saves,
@@ -585,6 +588,7 @@ else
             makeFlow = () => new PartyMenuFlow(runner.Ask, texts, tables, items, roster, seed)
             {
                 AddFrom = addFrom,
+                CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
                 NewGame = (party, s) => game = WithSound(PorGame.NewGame(content, art, party, who, s)),
                 SaveSlots = Slots,
                 Saves = player.Saves,
@@ -812,6 +816,9 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
 GoldBox.Client.Screens.KeyHints.Settings = settings; // option KEY HINTS (decided s135)
 PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
 WeaponSetQol.Settings = settings; // option WEAPON SETS (docs/qol-plan.md "Melee and missile weapons")
+// The running module's features (step 18c) behind the two process-wide switches: weapon sets and rest memorising.
+WeaponSetQol.Allowed = () => player?.Features.WeaponSets ?? true;
+ShellStandards.Features = () => player?.Features;
 if (player is not null)
     WeaponSetQol.Register(player.Qol, () => player.PartyMembers);
 var raceHack = player is null ? new RaceHackStore() : RaceHackStore.For(player.Qol);
@@ -1018,9 +1025,10 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     p.Features(podPlayer, () => made, settings, ClientSettings.SavesFolder);
     var podRaces = RaceHackStore.For(podPlayer.Qol);
     WeaponSetQol.Register(podPlayer.Qol, () => podPlayer.PartyMembers);
-    var podMap = new AutomapSession(settings, podPlayer.Qol);
+    var podMap = new AutomapSession(settings, podPlayer.Qol, features: podPlayer.Features);
     var g = made = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
     podMap.Attach(g);
+    podPlayer.Features.Enforce(GoldBox.Core.Game.DifficultyRule.Pod(g.Memory)); // a level the module does not allow: its default
     (podGame, player, automap) = (g, podPlayer, podMap); // the side panels and the debug tools read these
     var podFont = podTextFont ?? MainMenuScreen.Font;
     Console.Error.WriteLine($"PoD: save {save ?? "none"}, party {g.Memory.Party?.Members.Count ?? 0}");
@@ -1045,8 +1053,8 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
                 return null;
             }
         },
-        Automap = () => settings.Automap ? new AutomapScreen(podMap, g, podFont, host) { Debug = debug } : null,
-        AutomapOn = () => settings.Automap,
+        Automap = () => podMap.On ? new AutomapScreen(podMap, g, podFont, host) { Debug = debug } : null,
+        AutomapOn = () => podMap.On,
         Journal = () => settings.Journal ? new JournalScreen(podFont, host, podPlayer.Journal) : null,
         DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, podFont, host) : null,
         DebugMonitorOn = () => debug.On,
@@ -1102,8 +1110,8 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     // Read when the party is destroyed, so a change on the controls screen applies at once (null: quit, the original).
     PartyMenu = () => settings.AfterDefeatMenu ? NewMenu(host) : null,
     CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : shell.Game == GameProfiles.Sotsb ? () => SotsbMenuAfter(g, host) : null,
-    Automap = () => settings.Automap && automap is not null ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
-    AutomapOn = () => settings.Automap && automap is not null,
+    Automap = () => automap?.On == true ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
+    AutomapOn = () => automap?.On == true,
     Journal = () => settings.Journal && player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
     // The quick menu's DEBUG MONITOR (held Back): the same monitor as Ctrl+D / Guide, listed only with DEBUG TOOLS on.
     DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, g.Art.Font, host) : null,

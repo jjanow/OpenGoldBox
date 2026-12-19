@@ -20,8 +20,12 @@ public sealed partial class PartyMenuFlow
 
     private IEnumerable<string> PartyNames => Party.Members.Select(m => m.Name);
 
+    /// <summary>The module takes characters from other games and modules (<c>features.characterImport</c>, step 18c); false:
+    /// Add offers the game's own roster only.</summary>
+    public bool CharacterImport { get; init; } = true;
+
     private void RunAdd(IReadOnlyList<AddSource> sources, Func<EclCharacter, AddOutcome> join) =>
-        ShellAdd.Run(Ui, new AddRules { Sources = sources, Join = join, Say = RowMessage });
+        ShellAdd.Run(Ui, new AddRules { Sources = ShellAdd.Allowed(sources, CharacterImport), Join = join, Say = RowMessage });
 
     /// <summary>The character manager's source: <paramref name="own"/>'s characters and the ones
     /// <paramref name="imports"/> brings, each loaded by <paramref name="load"/>.</summary>

@@ -20,7 +20,10 @@ public static class WeaponSetQol
 
     public static ClientSettings? Settings { get; set; }
 
-    public static bool On => Settings?.WeaponSets == true;
+    /// <summary>The running module allows weapon sets (<c>features.weaponSets</c>, step 18c); default: allowed.</summary>
+    public static Func<bool> Allowed { get; set; } = static () => true;
+
+    public static bool On => Settings?.WeaponSets == true && Allowed();
 
     /// <summary>The session's marks (one store: a Load replaces them, a new game clears them).</summary>
     public static WeaponSetMarks Marks { get; } = new();
