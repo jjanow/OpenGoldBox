@@ -31,7 +31,8 @@ public sealed partial class PartyMenuFlow
     /// <paramref name="imports"/> brings, each loaded by <paramref name="load"/>.</summary>
     private IReadOnlyList<AddSource> ManagerSource(string own, string? imports, string from, Func<RosterCharacter, EclCharacter> load) =>
         AddFrom is { Library: not null } a
-            ? [new AddSource(ShellAdd.Manager, () => Rows(a.Manager(own, imports, from, PartyNames), load))]
+            ? [new AddSource(ShellAdd.Manager, () => [.. a.Manager(own, imports, from, PartyNames)
+                .Select(c => new AddRow(c.Name, c.Note, () => load(c), Imported: c.Format != own))])]
             : [];
 
     private static List<AddRow> Rows(IEnumerable<RosterCharacter> list, Func<RosterCharacter, EclCharacter> load) =>

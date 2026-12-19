@@ -285,7 +285,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         List<AddSource> sources = [Roster(ShellAdd.Pools, 1), Roster(ShellAdd.Secret, 0)];
         if (_files.Manager is { } manager)
             sources.Add(new(ShellAdd.Manager, () => [.. manager(names).Select(c => new AddRow(c.Name, c.Note,
-                () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs)))]));
+                () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs), Imported: c.Mode != 1))]));
         ShellAdd.Run(P, new AddRules
         {
             Sources = ShellAdd.Allowed(sources, Module.ModuleFeatures.Of(_g.Content).CharacterImport), // step 18c

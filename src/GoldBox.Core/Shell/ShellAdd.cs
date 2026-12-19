@@ -4,8 +4,9 @@ namespace GoldBox.Core.Shell;
 
 /// <summary>One character Add can take: its name, a note beside it (a saved game's letter, the game it comes from; empty:
 /// none) and its load by the game's own routine (null: the file is gone; an <see cref="AddRefusedException"/> says why it
-/// cannot be read).</summary>
-public sealed record AddRow(string Name, string Note, Func<EclCharacter?> Load)
+/// cannot be read). <paramref name="Imported"/>: a character manager row brought from another game (the game before it), not
+/// this game's own.</summary>
+public sealed record AddRow(string Name, string Note, Func<EclCharacter?> Load, bool Imported = false)
 {
     /// <summary>The row as shown: the name, then the note from the sixteenth cell, 38 cells at most.</summary>
     public string Shown
@@ -50,11 +51,18 @@ public static class ShellAdd
 {
     /// <summary>
     /// The sources a module allows (backlog step 18c, the manifest's <c>features.characterImport</c>): all of them, or with
-    /// <paramref name="characterImport"/> false only the first, the game's own roster (no other game's roster, no
-    /// character manager), so ADD FROM WHERE is not asked.
+    /// <paramref name="characterImport"/> false the first, the game's own roster, and the character manager with only this
+    /// game's characters (no other game's roster, no imported row; user, s206). With no manager ADD FROM WHERE is not asked.
     /// </summary>
-    public static IReadOnlyList<AddSource> Allowed(IReadOnlyList<AddSource> sources, bool characterImport) =>
-        characterImport || sources.Count <= 1 ? sources : [sources[0]];
+    public static IReadOnlyList<AddSource> Allowed(IReadOnlyList<AddSource> sources, bool characterImport)
+    {
+        if (characterImport || sources.Count <= 1)
+            return sources;
+        List<AddSource> kept = [sources[0]];
+        if (sources.Skip(1).FirstOrDefault(x => x.Name == Manager) is { } manager)
+            kept.Add(manager with { Rows = () => [.. manager.Rows().Where(r => !r.Imported)] });
+        return kept;
+    }
 
     public const string Question = "ADD FROM WHERE?", Prompt = "ADD A CHARACTER: ", AddWord = "ADD", ExitWord = "EXIT", Mark = "* ";
 

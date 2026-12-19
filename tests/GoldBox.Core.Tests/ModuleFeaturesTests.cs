@@ -101,10 +101,18 @@ public class ModuleFeaturesTests
     }
 
     [Fact]
-    public void Add_offers_the_own_roster_only_where_character_import_is_forbidden()
+    public void Add_offers_the_own_roster_and_same_game_manager_characters_where_character_import_is_forbidden()
     {
-        List<AddSource> sources = [new(ShellAdd.Pool, () => []), new(ShellAdd.Manager, () => [])];
-        Assert.Equal(2, ShellAdd.Allowed(sources, true).Count);
-        Assert.Equal([ShellAdd.Pool], ShellAdd.Allowed(sources, false).Select(s => s.Name));
+        List<AddSource> sources =
+        [
+            new(ShellAdd.Curse, () => []), new(ShellAdd.Pool, () => []),
+            new(ShellAdd.Manager, () => [new("OWN", "", () => null), new("OLD", "from Pool", () => null, Imported: true)]),
+        ];
+        Assert.Equal(3, ShellAdd.Allowed(sources, true).Count);
+        Assert.Equal(2, ShellAdd.Allowed(sources, true)[2].Rows().Count);
+        var allowed = ShellAdd.Allowed(sources, false);
+        Assert.Equal([ShellAdd.Curse, ShellAdd.Manager], allowed.Select(s => s.Name));
+        Assert.Equal(["OWN"], allowed[1].Rows().Select(r => r.Name));
+        Assert.Equal([ShellAdd.Curse], ShellAdd.Allowed(sources[..2], false).Select(s => s.Name));
     }
 }

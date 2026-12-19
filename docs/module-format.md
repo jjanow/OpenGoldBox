@@ -153,12 +153,13 @@ A module is a directory, or the same tree in a zip. File names are lower case, a
   | `automap` | bool | true | No automap recording or screen (notes in a save are kept). |
   | `automapEverywhere` | bool | true | The automap obeys the scripts' "no area map here" cell ($49FB). |
   | `weaponSets` | bool | true | No FIRE / set swap in fights. |
-  | `characterImport` | bool | true | ADD offers the game's own roster only: no other game's roster, no character manager. |
+  | `characterImport` | bool | true | ADD offers the game's own roster and the character manager's characters of the same game only: no other game's roster, no character brought from another game (user, s206). |
 
   **Chain:** a feature is allowed only if no module in the `dependsOn` chain forbids it (an add-on can tighten what its
   base allows, never loosen it). `difficulty.default` is the main module's, else the first dependency's in lookup
   order that sets a known word, else `veteran`. The engine resolves it once at open (`GameModule.Features`). Cheats and
-  the player's preferences are not in the block (section 18). The Client leaves a forbidden feature's menu entry out.
+  the player's preferences are not in the block: they belong to the player, and a module may not forbid cheats (the
+  engine is open source, so it could not be enforced; user, s206). The Client leaves a forbidden feature's menu entry out.
 - `source` records the files the import read, by hash. This is enough to say "re-import needed" when the importer
   changes, and it ties bug reports to a release.
 - `start`: for imported games, the new-game position. **PoR (`docs/re/start-menu.md` section 1):** the program's
@@ -979,8 +980,3 @@ files only one game has; `goldbox-import detect DIR`).
 - Script text translation keys (section 8).
 - How a 256-colour game's screen palette is assembled from per-asset ranges (DQK, PoD art specs pending).
 - FRUA hacks (replaced engine files, EXE patches): imported as data overrides where possible, reported otherwise.
-- Cheats in `features` (section 4): may a module forbid the player's cheats (a `cheats: false` for a competitive
-  design)? The block leaves them out for now; they belong to the player. A question for the user.
-- `characterImport: false` (section 4): ADD then offers only the game's own roster, so the character manager goes too,
-  even its characters from the same game (they may come from other modules). Should the manager's same-game
-  characters stay? A question for the user.
