@@ -64,11 +64,12 @@ public sealed partial class ClientSettings
     public bool Stretch43 { get; set; }
 
     /// <summary>
-    /// QoL, off = original: Confirm (or a click) ends a pause early, and keys pressed during a pause are dropped. The
-    /// original's pauses cannot be cut short and a key pressed meanwhile waits for the next key read, which keeps only
-    /// the last one (docs/re/view3d.md "Keys while the program is busy").
+    /// A player option, on by default (user, s207; OPTIONS page, GENERAL, SKIP PAUSES): Confirm (or a click) ends a
+    /// message pause early, and keys pressed during a pause are dropped. Off is the original: a pause cannot be cut
+    /// short and a key pressed meanwhile waits for the next key read, which keeps only the last one
+    /// (docs/re/view3d.md "Keys while the program is busy").
     /// </summary>
-    public bool SkipPauses { get; set; }
+    public bool SkipPauses { get; set; } = true;
 
     public static string Folder
     {

@@ -668,8 +668,9 @@ the action `FightManual` (space, the pad's right-stick press) puts the party bac
 is taken with no effect. The check compares the byte only, extended or not, so the '2' key acts as Alt-M and '-' as
 Alt-X there (0xBBB0, 0xBC5F). The mouse has no way to them during a pause (clicks are dropped). Enter does not end a
 pause. The Client types the text window's and the fight panel's texts while DS:4A00 is set, as the program does; pauses
-and typing are its busy time. QoL `SkipPauses` (settings, off = original): Enter or a click ends a pause, and keys
-pressed during it are dropped.
+and typing are its busy time. The player option `SkipPauses` (OPTIONS, SKIP PAUSES; on by default since s208, off =
+original): Enter, the pad's A or a click ends a pause, and keys pressed during it are dropped, except the AI check's
+(space / R3, Alt-M, Alt-X and the bytes that read as them), which are kept so a Quick fight can still be taken back.
 
 ## START screen, text and key helpers (read whole) — P
 

@@ -14,16 +14,38 @@ public class CampScreenTests
         private readonly Queue<object?> _answers = new(answers);
         public List<PlayerRequest> Asked { get; } = [];
 
+        /// <summary>The text window to read at each request (set by <see cref="Context"/>).</summary>
+        public TextWindow? Window { get; set; }
+
+        /// <summary>What was on screen at each request: the text window's rows, a key prompt or a bottom line, joined
+        /// with single spaces and upper-cased (where and how it shows is the shell's own, s193).</summary>
+        public List<string> Seen { get; } = [];
+
         public object? Ask(PlayerRequest r)
         {
             Asked.Add(r);
+            var parts = new List<string>();
+            if (Window is { } w)
+                for (int row = 0; row < 25; row++)
+                    parts.Add(new string(Enumerable.Range(0, 40).Select(c => w.Cell(row, c).Char is var ch && ch != '\0' ? ch : ' ').ToArray()));
+            if (r is KeyRequest { Prompt: { } prompt })
+                parts.Add(prompt);
+            if (r is DelayRequest { BottomLine: { } bottom })
+                parts.Add(bottom.Text);
+            Seen.Add(Squash(string.Join(' ', parts)));
             if (_answers.Count == 0)
                 throw new InvalidOperationException($"no answer left for {r}");
             return _answers.Dequeue();
         }
 
         public int Left => _answers.Count;
+
+        /// <summary>Whether <paramref name="text"/> was on screen at any request.</summary>
+        public bool Showed(string text) => Seen.Any(x => x.Contains(Squash(text)));
     }
+
+    private static string Squash(string s) =>
+        string.Join(' ', s.ToUpperInvariant().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static EclCharacter Member(string name)
     {
@@ -38,9 +60,10 @@ public class CampScreenTests
         var p = new EclParty();
         p.Members.AddRange(members);
         p.CurrentIndex = 0;
+        s.Window = new TextWindow();
         return (new TradeContext
         {
-            Dialog = new Dialog(s.Ask, new TextWindow()),
+            Dialog = new Dialog(s.Ask, s.Window),
             Text = new GameText(),
             Party = p,
             Pool = new uint[7],
@@ -175,49 +198,31 @@ public class CampScreenTests
     }
 
     /// <summary>
-    /// Scribe's refusal of a spell already known (s132, DOSBox-X: Philippe's scroll with Charm Person, known). Curse's
-    /// <c>tpov_009d:0bab</c> → <c>tpov_00ed:172c</c>: the line on row 24 in colour 10 for the game-speed hold
-    /// (speed × 100 ms) over the scroll list as it stands (no text box), no key, then the list again. PoR (0x18318):
-    /// the line and a key.
+    /// Scribe's refusal of a spell already known (s132, DOSBox-X: Philippe's scroll with Charm Person, known; Curse
+    /// <c>tpov_009d:0bab</c>, PoR 0x18318): the refusal line is shown, nothing is marked, and the scroll list comes
+    /// back. How the line shows (a hold or a key, over the list or alone) is the shell's own (s193).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_known_scroll_spell_flashes_its_line_over_the_list_on_curse(bool cotab)
+    public void Scribing_a_known_scroll_spell_is_refused_and_the_list_comes_back(bool cotab)
     {
         var a = Member("PHILIPPE");
         a[0x32 + 15] = 1;               // knows spell 15
         var scroll = new byte[63];
         (scroll[0x2E], scroll[0x3C]) = (99, 15); // a readable scroll of spell 15
         a.Items.Add(scroll);
-        var (t0, s) = Context(new Script(
+        var (t, s) = Context(new Script(
             new ListAnswer(0, 1),       // the scroll list: row 0 is the level heading, row 1 spell 15
-            null,                       // the refusal (Curse: the hold; PoR: the key)
+            null,                       // the refusal line
             new ListAnswer(1, 0)), a);  // EXIT
-        var under = new List<(string, bool)>();
-        var t = new TradeContext
-        {
-            Dialog = t0.Dialog, Text = t0.Text, Party = t0.Party, Pool = t0.Pool, Treasure = t0.Treasure, Random = t0.Random,
-            ShowPageUnder = p => under.Add(("framed", p is not null)),
-            ShowPageAlone = p => under.Add(("alone", p is not null)),
-        };
         var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
         CampScreens.Scribe(camp);
         Assert.Equal(0, s.Left);
         Assert.Equal(15, scroll[0x3C]); // nothing marked
-        var asked = s.Asked[1];
-        if (cotab)
-        {
-            var hold = Assert.IsType<DelayRequest>(asked);
-            Assert.Equal(TimeSpan.FromMilliseconds(400), hold.Duration);
-            Assert.Equal((camp.Text[Msg.AlreadyKnow], (byte)10), hold.BottomLine);
-            Assert.Equal([("alone", true), ("framed", false)], under);
-        }
-        else
-        {
-            Assert.Equal(camp.Text[Msg.AlreadyKnow], Assert.IsType<KeyRequest>(asked).Prompt);
-            Assert.Empty(under);
-        }
+        Assert.True(s.Showed(camp.Text[Msg.AlreadyKnow]));
+        Assert.IsType<ListRequest>(s.Asked[2]); // the list again
+        Assert.Equal(1, a[0x32 + 15]);  // known as before, nothing learned
     }
 
     [Fact]
@@ -351,25 +356,28 @@ public class CampScreenTests
     }
 
     /// <summary>
-    /// Curse's game save <c>tpov_00a1:3f5e</c> writes its line on row 24 only and never the text window (DOSBox-X s131,
-    /// the overland camp of script 80: "THE PARTY MAKES CAMP..." stays over the quit question); PoR's 0x1FD3E shows its
-    /// saving line in the text window and clears it.
+    /// The camp's save (Curse <c>tpov_00a1:3f5e</c>, PoR 0x1FD3E) writes the slot picked, then the quit question, for
+    /// every game; whether its line goes on row 24 or in the text window is the shell's own (s193).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Curses_save_leaves_the_text_window_alone(bool cotab)
+    public void The_camp_save_writes_the_slot_picked_then_asks_to_quit(bool cotab)
     {
-        var (t, _) = Context(new Script(1), Member("ANNA")); // slot B
+        var (t, s) = Context(new Script(
+            0, 1,                       // SAVE, slot B
+            1,                          // Quit to DOS? NO
+            5), Member("ANNA"));
         t = new TradeContext
         {
             Dialog = t.Dialog, Text = t.Text, Party = t.Party, Pool = t.Pool, Treasure = t.Treasure, Random = t.Random,
             Cotab = cotab,
         };
-        var camp = Camp(t, saved: []);
-        camp.Dialog.Text.Put(18, 1, "THE PARTY MAKES CAMP...", 10);
-        Assert.True(CampScreens.Save(camp));
-        Assert.Equal(cotab, !camp.Dialog.Text.IsEmpty);
+        var saved = new List<char>();
+        VenueScreens.Camp(Camp(t, saved: saved, cotab: cotab));
+        Assert.Equal(['B'], saved);
+        Assert.Equal(0, s.Left);
+        Assert.Equal(4, s.Asked.Count); // the camp menu, the slot, the quit question, the camp menu
     }
 
     [Fact]
@@ -400,17 +408,16 @@ public class CampScreenTests
     }
 
     /// <summary>
-    /// Curse's Cast <c>tpov_009d:04d5</c> keeps its list position word through the loop (−1 once before it, read s131):
-    /// after a cast the list opens on the row picked last (DOSBox-X s131, the overland camp: Cure Light Wounds cast, the
-    /// list back with Cause Light Wounds lit in its place). PoR's 0x17CD2 starts each list afresh.
+    /// Cast's loop (Curse <c>tpov_009d:04d5</c>, PoR 0x17CD2): after a cast the list comes back and the next cast works.
+    /// Which row the list opens on is one shell choice for every game (s193), not pinned here.
     /// </summary>
     [Theory]
-    [InlineData(true, 2)]
-    [InlineData(false, 1)] // PoR starts afresh: the shell's list opens on its first spell (row 0 is the level's heading)
-    public void Curses_cast_list_comes_back_on_the_row_picked(bool cotab, int secondSelected)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void After_a_cast_the_list_comes_back_and_the_next_cast_works(bool cotab)
     {
         var a = Member("ANNA");
-        a[0x17] = 3;                    // CLW memorised twice: the list keeps a row 2 after the cast
+        a[0x17] = 3;                    // CLW memorised three times
         a[0x18] = 3;
         a[0x19] = 3;
         var lists = new List<ListRequest>();
@@ -420,7 +427,8 @@ public class CampScreenTests
             {
                 case ListRequest l:
                     lists.Add(l);
-                    return lists.Count == 1 ? new ListAnswer(0, 2) : new ListAnswer(l.Actions.Count - 1, 0);
+                    // the first two lists: a CLW row (row 0 is the level's heading); then EXIT
+                    return lists.Count <= 2 ? new ListAnswer(0, 1) : new ListAnswer(l.Actions.Count - 1, 0);
                 case ChoiceRequest c when c.Items.Contains("SELECT"):
                     return 0;
                 default:
@@ -436,8 +444,9 @@ public class CampScreenTests
             Random = n => 0,
         };
         CampScreens.CastMenu(Camp(t, cotab: cotab));
-        Assert.Equal(2, lists.Count);
-        Assert.Equal(secondSelected, lists[1].Selected);
+        Assert.Equal(3, lists.Count);
+        // two of the three are cast (kept pending for the next rest, s196), one is left
+        Assert.Equal(2, new[] { a[0x17], a[0x18], a[0x19] }.Count(v => (v & 0x80) != 0));
     }
 
     [Fact]
@@ -604,146 +613,114 @@ public class CampScreenTests
     }
 
     /// <summary>
-    /// Curse's Cast <c>tpov_009d:04d5</c> with nothing memorised (s116, DOSBox-X save A, Mathew, command line C at
-    /// speed 4): "has no spells memorized" for DS:4FC2 × 100 ms (<c>tpov_00ed:1788</c> mode 1 → <c>root:57f9</c>), no key,
-    /// row 24 as it was (the command line, CAST lit), no redraw, then the command line with its first word lit
-    /// (DS:72AE := 1). PoR's 0x17CD2: 225 ms a step, row 24 not kept, the cell left.
+    /// Cast with nothing memorised (Curse <c>tpov_009d:04d5</c>, s116; PoR 0x17CD2): "has no spells memorized" is shown,
+    /// nothing is cast, and Cast returns to the camp menu. Row 24, the menu cell and the hold are the shell's (s193).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void An_empty_cast_flashes_the_no_spells_line_for_the_game_speed(bool cotab)
+    public void An_empty_cast_shows_the_no_spells_line_and_casts_nothing(bool cotab)
     {
         var (t, s) = Context(new Script(new object?[] { null }), Member("MATHEW"));
-        int cellFirst = 0, redraws = 0;
-        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++,
-            interfaceRedraw: () => redraws++);
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
         CampScreens.CastMenu(camp);
         Assert.Equal(0, s.Left);
-        var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
-        Assert.Equal(cotab, d.KeepCommandLine);
-        Assert.Equal(cotab ? 1 : 0, cellFirst);
-        Assert.Equal(0, redraws);
+        Assert.Single(s.Asked);
+        Assert.True(s.Showed(camp.Text[Msg.NoSpellsMemorised]));
     }
 
     /// <summary>
-    /// Curse's cast over the spell list (s116, DOSBox-X: Philippe's Detect Magic and Read Magic from the command line):
-    /// <c>root:17fd</c> clears (1, 17)–(38, 22) with no frame (<see cref="TradeContext.ShowPageCleared"/>; PoR frames the
-    /// box, <see cref="TradeContext.ShowPageUnder"/>); the no-spells line after the last spell holds speed × 100 ms over
-    /// the stale list the same way; a list was drawn, so the redraw runs and the cell is not reset.
+    /// A cast from the spell list (s116, DOSBox-X: Philippe's Detect Magic and Read Magic from the command line): the
+    /// cast happens, and the no-spells line follows the last one. Whether the box is cleared or framed under it is the
+    /// shell's own (s193).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_cast_over_the_list_clears_the_box_with_no_frame_on_curse(bool cotab)
+    public void A_cast_from_the_list_is_followed_by_the_no_spells_line(bool cotab)
     {
         var a = Member("ANNA");
         a[0x17] = 15;                   // a combat-only spell: the lose question, no routine
-        var (t0, s) = Context(new Script(
+        var (t, s) = Context(new Script(
             new ListAnswer(0, 1),       // spell 15
             0,                          // Lose it? YES
-            null), a);                  // nothing memorised now: the message's hold
-        var under = new List<(string, bool)>();
-        var t = new TradeContext
-        {
-            Dialog = t0.Dialog, Text = t0.Text, Party = t0.Party, Pool = t0.Pool, Treasure = t0.Treasure, Random = t0.Random,
-            ShowPageUnder = p => under.Add(("framed", p is not null)),
-            ShowPageCleared = p => under.Add(("cleared", p is not null)),
-        };
-        int cellFirst = 0, redraws = 0;
-        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++,
-            interfaceRedraw: () => redraws++);
+            null), a);                  // nothing memorised now: the line
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
         CampScreens.CastMenu(camp);
         Assert.Equal(0, s.Left);
         Assert.True((a[0x17] & 0x80) != 0); // the shell keeps the cast spell pending for the next rest (s196)
-        var kind = cotab ? "cleared" : "framed";
-        Assert.Equal([(kind, true), ("framed", false), (kind, true), ("framed", false)], under);
-        Assert.Equal(0, cellFirst);
-        Assert.Equal(1, redraws);
-        var hold = Assert.IsType<DelayRequest>(s.Asked.Last());
-        Assert.Equal(TimeSpan.FromMilliseconds(400), hold.Duration);
+        Assert.Contains(Squash(camp.Text[Msg.NoSpellsMemorised]), s.Seen[^1]);
     }
 
     /// <summary>
-    /// Curse's refusal check <c>tpov_009d:03a0</c> (s117) shows its line through <c>tpov_00ed:1788</c> mode 1: speed ×
-    /// 100 ms, row 24 kept; Cast sets DS:72AE := 1 before the check (<c>:04ec</c>), so a refused Cast still puts the
-    /// shared cell on the first word; nothing was drawn, no redraw. PoR: 225 ms × speed, the cell left.
+    /// Cast refused by the check (Curse <c>tpov_009d:03a0</c>, s117; PoR 0x17B9D) for a member not in play: the refusal
+    /// line is shown and Cast returns to the camp menu. The hold, row 24 and the menu cell are the shell's (s193).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_refused_cast_holds_the_game_speed_and_resets_the_menu_cell_on_curse(bool cotab)
+    public void A_refused_cast_shows_the_refusal_and_returns(bool cotab)
     {
         var m = Member("MATHEW");
         m[0x10D] = 0; // not in play
+        m[0x17] = 3;  // one CLW memorised: not spent
         var (t, s) = Context(new Script(new object?[] { null }), m);
-        int cellFirst = 0, redraws = 0;
-        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++,
-            interfaceRedraw: () => redraws++);
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
         CampScreens.CastMenu(camp);
         Assert.Equal(0, s.Left);
-        var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
-        Assert.Equal(cotab, d.KeepCommandLine);
-        Assert.Equal(cotab ? 1 : 0, cellFirst);
-        Assert.Equal(0, redraws);
+        Assert.Single(s.Asked);
+        Assert.True(s.Showed(camp.Text[Msg.NoCondition]));
+        Assert.Equal(3, m[0x17]);
     }
 
     /// <summary>
-    /// Curse's Memorize <c>tpov_009d:0955</c> stores DS:72AE := 1 once its check passed (<c>:0972</c>; a refusal jumps
-    /// to the end before it), so after the no-slots line (<c>tpov_00ed:1788</c> mode 1, speed × 100 ms) the Magic menu
-    /// comes back with CAST lit (DOSBox-X s134, the 80-forest camp: Mathew, a paladin 5). Scribe has no such store:
-    /// after "has no copyable scrolls" SCRIBE stays lit. PoR's 0x1813B / 0x1838C leave the cell.
+    /// Memorize with no slots (Curse <c>tpov_009d:0955</c>, DOSBox-X s134; PoR 0x1813B): the no-slots line is shown and
+    /// nothing is memorised; a member not in play gets the refusal instead. The menu cell is the shell's (s193).
     /// </summary>
     [Theory]
-    [InlineData(true, false, 1)]
-    [InlineData(false, false, 0)]
-    [InlineData(true, true, 0)]
-    public void Memorize_with_no_slots_puts_the_menu_cell_on_cast_on_curse(bool cotab, bool refused, int expected)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void Memorize_with_no_slots_shows_its_line_and_memorises_nothing(bool cotab, bool refused)
     {
         var m = Member("MATHEW");
         if (refused)
-            m[0x10D] = 0; // not in play: the check's refusal, before the store
+            m[0x10D] = 0; // not in play: the check's refusal
         var (t, s) = Context(new Script(new object?[] { null }), m);
-        int cellFirst = 0;
-        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++);
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
         CampScreens.Memorise(camp);
         Assert.Equal(0, s.Left);
-        var d = Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(TimeSpan.FromMilliseconds(400), d.Duration);
-        Assert.Equal(expected, cellFirst);
+        Assert.Single(s.Asked);
+        Assert.True(s.Showed(camp.Text[refused ? Msg.NoCondition : Msg.CannotMemorise]));
+        Assert.Equal(0, m[0x17]);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Scribe_with_no_scrolls_leaves_the_menu_cell(bool cotab)
+    public void Scribe_with_no_scrolls_shows_its_line_and_changes_nothing(bool cotab)
     {
-        var (t, s) = Context(new Script(new object?[] { null }), Member("MATHEW"));
-        int cellFirst = 0;
-        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab, cellFirst: () => cellFirst++);
+        var m = Member("MATHEW");
+        var (t, s) = Context(new Script(new object?[] { null }), m);
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
         CampScreens.Scribe(camp);
         Assert.Equal(0, s.Left);
-        Assert.IsType<DelayRequest>(Assert.Single(s.Asked));
-        Assert.Equal(0, cellFirst);
+        Assert.Single(s.Asked);
+        Assert.True(s.Showed(camp.Text[Msg.NoCopyableScrolls]));
+        Assert.Empty(m.Items);
     }
 
     /// <summary>
-    /// Curse's rest lines (s117): the finishes' "has memorized" / "has scribed" (<c>tpov_00c2:648d</c>), the heal line
-    /// (<c>tpov_00b6:08a1</c>) and the interruption (<c>tpov_00b6:0cef</c>) all hold <c>root:57f9</c>, speed × 100 ms,
-    /// and ask no key (DOSBox-X: Philippe's two spells 0.39 s each at speed 4). PoR's DOS program holds PauseOnly
-    /// (START 0x7E4E, speed × 225 ms) at the same three places and reads no key either (s127: 0x2463D, 0x2A332,
-    /// 0x24A66; DOSBox-X: the heal line 0.90 s at speed 4).
+    /// The rest lines ("has memorized", "has scribed", the heal line, the interruption) ask no key and hold
+    /// <see cref="ShellTiming.Message"/>: one shell rule for every game (s193).
     /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_rest_lines_hold_the_game_speed_with_no_key(bool cotab)
+    [Fact]
+    public void The_rest_lines_hold_the_message_time_with_no_key()
     {
         var who = Member("PHILIPPE");
         var (t, s) = Context(new Script(null, null, null, null), who);
-        var camp = Camp(t, new EclMemory { GameSpeed = 4 }, cotab: cotab);
+        var camp = Camp(t, new EclMemory { GameSpeed = 4 });
         var ui = new CampScreens.RestUi(camp);
         ui.Memorised(who, 3);
         Assert.Single(s.Asked);
@@ -752,7 +729,7 @@ public class CampScreenTests
         ui.Interrupted();
         Assert.Equal(4, s.Asked.Count);
         foreach (var r in s.Asked)
-            Assert.Equal(TimeSpan.FromMilliseconds(400), Assert.IsType<DelayRequest>(r).Duration);
+            Assert.Equal(ShellTiming.Message(4), Assert.IsType<DelayRequest>(r).Duration);
     }
 
     /// <summary>

@@ -109,4 +109,28 @@ public sealed partial class SettingToggle
                 "FASTEST 1/4, INSTANT SKIPS THEM (LOOPS AS FASTEST). NORMAL IS THE DEFAULT. GAME SPEED: " +
                 "CAMP ALTER > SPEED.",
         };
+
+    /// <summary>
+    /// <see cref="ClientSettings.SkipPauses"/>: ON (the default; Confirm or a click ends a message pause, keys pressed
+    /// during a pause are dropped) or OFF (the original: pauses run out and keys wait for the next read). Each change
+    /// is saved and handed to <paramref name="apply"/> (the window's <see cref="Input.ActionInput.SkipPauses"/>). Only
+    /// the screens that run the game's pauses read it: exploring, fights and the party menu.
+    /// </summary>
+    public static SettingToggle SkipPauses(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
+        new("SKIP PAUSES", ["OFF", "ON"], () => settings.SkipPauses ? 1 : 0, i =>
+        {
+            settings.SkipPauses = i != 0;
+            apply?.Invoke(settings.SkipPauses);
+            (saved ?? settings.Save)();
+        },
+            ["ON: ENTER OR A CLICK ENDS A PAUSE", "OFF: PAUSES RUN OUT, AS THE ORIGINAL"])
+        {
+            Explanation = "THE GAME'S MESSAGE PAUSES WHILE EXPLORING, IN FIGHTS AND AT THE PARTY MENU. ON: ENTER " +
+                "OR A CLICK ENDS A PAUSE AT ONCE, AND KEYS PRESSED DURING A PAUSE ARE DROPPED. OFF: AS THE " +
+                "ORIGINAL, A PAUSE RUNS OUT AND A KEY PRESSED MEANWHILE WAITS FOR THE NEXT KEY READ. ON IS THE " +
+                "DEFAULT. OURS.",
+            PadExplanation = "THE GAME'S MESSAGE PAUSES WHILE EXPLORING, IN FIGHTS AND AT THE PARTY MENU. ON: A " +
+                "ENDS A PAUSE AT ONCE, AND BUTTONS PRESSED DURING A PAUSE ARE DROPPED. OFF: AS THE ORIGINAL, A " +
+                "PAUSE RUNS OUT AND A BUTTON PRESSED MEANWHILE WAITS FOR THE NEXT READ. ON IS THE DEFAULT. OURS.",
+        };
 }

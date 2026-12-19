@@ -557,7 +557,7 @@ The view's picture at script 1, (1, 1) north differed from DOSBox-X (s114): Curs
     922 Client frames' stills among DOSBox-X's and all 1090 DOSBox-X stills among the Client's but two differences,
     both **fixed**: (1) after Memorize's no-slots line the Magic menu came back with MEMORIZE lit in the Client, CAST in
     DOSBox-X: `tpov_009d:0972` stores DS:72AE := 1 once the check passed (Scribe has none; SCRIBE stays lit after its
-    no-scrolls line) (`CampScreens.Memorise`, `CampScreenTests.Memorize_with_no_slots_puts_the_menu_cell_on_cast_on_curse`);
+    no-scrolls line) (`CampScreens.Memorise`, `CampScreenTests.Memorize_with_no_slots_shows_its_line_and_memorises_nothing`);
     (2) between the camp's Exit and the patrol menu the Client drew one frame of the overland command screen (the 3D
     command line and its help lines); the program's keyless command read draws neither, row 24 stays blank while the
     map is drawn (`ExploreScreen.PassDue`; `CotabCampSaveTests` forest case). Machine pace, not drawn: the holds of

@@ -26,10 +26,6 @@ public static class PodStartMenu
 {
     public const int Count = 13, Names = 0x11B9, EnabledBytes = 0x11E2, Stride = 0x2A, NameLength = 40;
 
-    /// <summary>The list window's arguments (PoD <c>tpov_0075:0289</c>–<c>:0292</c>): column 9, top row 12, right 0x26,
-    /// bottom 0x16; the word DS:2B8D ("Select") and an empty title DS:278C.</summary>
-    public const int Column = 9, FirstRow = 12, Right = 0x26, LastRow = 0x16, SelectWord = 0x2B8D;
-
     /// <summary>The global byte (in the area DS:87F8, VM $0030) that turns Train and H on.</summary>
     public const int TrainGlobal = 0x2F;
 

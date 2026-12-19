@@ -379,6 +379,9 @@ as `PodTraining.Check` / `Lines` give; Yes: the current HP + 1 (past the thief's
 classes), as `PodTraining.Train`. Train's refusal line (s176 lane M3, game speed `$0012` raised to catch it): the not-enough-experience text at
 column 0 row 0x18 in colour 14 on 0 (root:54b0(text, 14, 0): the row blanked, the text, the delay global byte 0x11
 × 100 ms (root:550a), the row blanked), equal to `PodBottomLine` (`PodMenuScreenTests`).
+Since s208 (step 18f) `PodStartMenuScreenTests` compares the party menu's and Create's lists as text in order, with
+no row or column (the positions above are the program's; the shell's layout is its own, s193), and Train's page by
+its words; the Add check (fixture text only) was retired.
 
 ## 9. The menu unit `tpov_0108` (s176 lane M3)
 

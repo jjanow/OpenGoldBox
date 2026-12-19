@@ -5,7 +5,8 @@ namespace GoldBox.Client.Tests;
 
 /// <summary>
 /// The key buffer (docs/re/view3d.md "Keys while the program is busy"): keys pressed while the program does not read
-/// keys wait, and the next read gets the last of them (GetKey START 0x89E9); the QoL SkipPauses drops them instead.
+/// keys wait, and the next read gets the last of them (GetKey START 0x89E9); the player option SkipPauses (on by
+/// default in the settings, off on a bare input) drops them instead.
 /// </summary>
 public class KeyBufferTests
 {
@@ -257,6 +258,34 @@ public class KeyBufferTests
         Assert.False(i.HasBuffered);
     }
 
+    /// <summary>With SKIP PAUSES on (the player default) a Quick fight is all pauses: the AI check's keys are still
+    /// kept for it, everything else is dropped (s208).</summary>
+    [Fact]
+    public void Skip_pauses_still_hands_the_AI_key_check_its_keys()
+    {
+        var i = new ActionInput(InputBindings.Defaults()) { SkipPauses = true };
+        Frame(i, Keys.Space);
+        i.ReadingKeys(false);
+        Assert.Equal(0x20, i.TakeAiKey());
+        Frame(i);
+        PadFrame(i, Buttons.RightStick);
+        i.ReadingKeys(false);
+        Assert.Equal(0x20, i.TakeAiKey());
+        Frame(i);
+        Frame(i, Keys.LeftAlt, Keys.M);
+        i.ReadingKeys(false);
+        Assert.Equal(0x32, i.TakeAiKey());
+        Frame(i);
+        Frame(i, Keys.T);
+        i.ReadingKeys(false);
+        Assert.False(i.HasBuffered);
+        PadFrame(i, Buttons.A);
+        i.ReadingKeys(false);
+        Assert.True(i.SkipsPause);
+        Assert.False(i.HasBuffered);
+        Assert.Equal(0, i.TakeAiKey());
+    }
+
     [Fact]
     public void The_pad_takes_control_back_through_the_AI_key_check()
     {
@@ -343,10 +372,16 @@ public class KeyBufferTests
     }
 
     [Fact]
-    public void Skip_pauses_is_a_setting_that_starts_off()
+    public void Skip_pauses_is_a_setting_that_starts_on_while_a_bare_input_keeps_the_original()
     {
-        Assert.False(new ClientSettings().SkipPauses);
-        Assert.True(ClientSettings.FromJson("{\"SkipPauses\": true}").SkipPauses);
+        // The player option is on by default (user, s207); an input built on its own (the rigs and the type-ahead
+        // oracle above) stays off, so these tests read the program's GetKey (0x89E9).
+        Assert.True(new ClientSettings().SkipPauses);
+        Assert.False(new ActionInput(InputBindings.Defaults()).SkipPauses);
+        Assert.False(ClientSettings.FromJson("{\"SkipPauses\": false}").SkipPauses);
+        Assert.True(ClientSettings.FromJson("{}").SkipPauses);
+        var s = new ClientSettings { SkipPauses = false };
+        Assert.False(ClientSettings.FromJson(s.ToJson()).SkipPauses);
     }
 }
 

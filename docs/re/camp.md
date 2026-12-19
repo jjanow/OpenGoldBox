@@ -399,7 +399,7 @@ pressed, the box cleared and the camp menu back. The Client on the same save: 58
 nothing to change. **The rest's messages read no key** (s127; the spec said "a key" and the Client waited for one):
 the heal 0x2463D, the finishes' message 0x2A332 (camp branch) and the interruption in 0x24A66 all end in START
 0x7E4E (PauseOnly, Delay(DS:49E2 × 225 ms)) and START 0x2383; `CampScreens.RestUi.Hold`, test
-`CampScreenTests.The_rest_lines_hold_the_game_speed_with_no_key`. **The Amiga's rest pace, read s127** (`poramiga10`, the loop hunk 1 +0x34BA, decompiled whole with its callees): the
+`CampScreenTests.The_rest_lines_hold_the_message_time_with_no_key`. **The Amiga's rest pace, read s127** (`poramiga10`, the loop hunk 1 +0x34BA, decompiled whole with its callees): the
 same steps in the same order and no wait: the key check hunk 1 +0x03AC is a GetMsg / ReplyMsg on the window's port
 (no Wait), the rest-time line +0x2F16 is the string routine hunk 25 +0xC3C (SetDrMd, Move, SetAPen, Text, twice) and
 the character routine +0xA4E, the tick's routines (+0x2D84, +0x2CDA, +0x3192, +0x33A8, +0x3432) call no dos Delay and

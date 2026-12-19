@@ -1271,8 +1271,8 @@ no frame (`TradeContext.ShowPageCleared`). Compared in DOSBox-X after the fix, 3
   the arrows do not move the list there; Rest): the list, "PHILIPPE CASTS / DETECT MAGIC", "PHILIPPE / IS AFFECTED"
   and the list after the cast 0 px; holds DOSBox-X 0.44 s / 0.39 s / 0.40 s (casts, is affected, no spells after Read
   Magic), Client 0.48 / 0.36 / 0.32–0.40 s; after Exit (Escape) from the list on the command line both show AREA lit.
-The same with no `--cotab` on the module: identical frames. Tests: `CampScreenTests.An_empty_cast_flashes_the_no_spells_line_for_the_game_speed`,
-`A_cast_over_the_list_clears_the_box_with_no_frame_on_curse`, `A_refused_cast_holds_the_game_speed_and_resets_the_menu_cell_on_curse`.
+The same with no `--cotab` on the module: identical frames. Tests: `CampScreenTests.An_empty_cast_shows_the_no_spells_line_and_casts_nothing`,
+`A_cast_from_the_list_is_followed_by_the_no_spells_line`, `A_refused_cast_shows_the_refusal_and_returns` (since s208 the tests pin the outcomes; the hold, row 24 and the menu cell are the shell's).
 The refusals of step 2 in DOSBox-X: s121, below (section 18 "Seen in DOSBox-X").
 
 ## 18. The rest's screens `tpov_00b6` (s117)
@@ -1305,7 +1305,7 @@ frame 0 cells apart on rows 14–24, the same rest-time values under each line (
 - The handler messages during the rest (`tpov_00ed:1788`, rows 18–22 with DS:7598 = 1) hold `57f9` too
   (`CampContext.OutsideMessages`: Curse's hold resting or not).
 Client: `CampScreens.RestUi` (`Hold`, `SpellMessage`, `PartyHealed`, `Interrupted`), tests
-`CampScreenTests.The_rest_lines_hold_the_game_speed_with_no_key_on_curse`,
+`CampScreenTests.The_rest_lines_hold_the_message_time_with_no_key`,
 `The_rest_menu_of_curse_takes_its_roles_by_position`.
 
 ### Seen in DOSBox-X (s121): the refusals, the heal line, the stop question, the interruption, the camp line

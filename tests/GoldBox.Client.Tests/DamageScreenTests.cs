@@ -5,7 +5,8 @@ namespace GoldBox.Client.Tests;
 
 /// <summary>
 /// ECL DAMAGE's lines and its end (GAME.OVR 0x959F, 0x375A–0x37E4), and the after-combat "party destroyed" window
-/// (0x6B37), as seen in DOSBox-X in s22.
+/// (0x6B37): the outcomes (who is named, which key waits come, when the window goes). Rows, colours and pause lengths
+/// are the shell's own (s193) and are not pinned here.
 /// </summary>
 public class DamageScreenTests
 {
@@ -19,8 +20,19 @@ public class DamageScreenTests
 
     private static EclCharacter Member(string name) => new() { Name = name };
 
+    private static bool Shows(TextWindow text, string word)
+    {
+        for (int row = 0; row < 25; row++)
+        {
+            var line = new string(Enumerable.Range(0, 40).Select(c => text.Cell(row, c).Char is var ch && ch != '\0' ? ch : ' ').ToArray());
+            if (line.Contains(word))
+                return true;
+        }
+        return false;
+    }
+
     [Fact]
-    public void Every_damage_ends_with_the_white_press_enter_line()
+    public void Every_damage_names_the_member_and_ends_with_a_key_wait()
     {
         var (player, runner) = Rig();
         using (runner)
@@ -29,44 +41,40 @@ public class DamageScreenTests
             {
                 var anna = Member("ANNA");
                 player.DamageReport(new EclDamageReport(anna, 1, false));
-                player.DamageApplied(anna); // the hit, then the blank and the party list (0x96BF–0x96DD)
+                player.DamageApplied(anna);
                 player.DamageEnd(false);
             });
-            var key = Assert.IsType<KeyRequest>(runner.Pending);
-            Assert.Equal((byte)15, key.Colour);
-            Assert.Null(player.Window);
-            // The line: a new row (the column was set to 38), white, the position line blanked.
-            Assert.Equal(18, player.Text.Row);
-            Assert.Equal('A', player.Text.Cell(18, 1).Char); // the wrap skips the two leading spaces
-            Assert.Equal((byte)15, player.Text.Cell(18, 1).Colour);
-            Assert.True(player.PositionLineErased);
+            Assert.IsType<KeyRequest>(runner.Pending);
+            Assert.True(Shows(player.Text, "ANNA"));
             runner.Answer(null);
             Assert.Null(runner.Pending);
+            Assert.Null(player.Window);
         }
     }
 
     [Fact]
-    public void A_wipe_shows_the_killed_window_pauses_three_seconds_then_waits()
+    public void A_wipe_shows_the_killed_message_then_waits_for_a_key()
     {
         var (player, runner) = Rig();
         using (runner)
         {
             runner.Start(() => player.DamageEnd(true));
-            var pause = Assert.IsType<DelayRequest>(runner.Pending);
-            Assert.Equal(TimeSpan.FromSeconds(3), pause.Duration);
-            var w = Assert.IsAssignableFrom<IReadOnlyList<WindowLine>>(player.Window);
-            // The title is erased by the message's clear: the message alone at column 1, row 1, colour 10.
-            var line = Assert.Single(w);
-            Assert.Equal((1, 1, (byte)10), (line.Column, line.Row, line.Colour));
+            while (runner.Pending is DelayRequest)
+            {
+                var w = Assert.IsAssignableFrom<IReadOnlyList<WindowLine>>(player.Window);
+                Assert.Contains(w, l => !string.IsNullOrWhiteSpace(l.Text));
+                runner.Answer(null);
+            }
+            Assert.IsType<KeyRequest>(runner.Pending);
+            Assert.NotNull(player.Window);
             runner.Answer(null);
-            Assert.Equal((byte)15, Assert.IsType<KeyRequest>(runner.Pending).Colour);
-            runner.Answer(null);
+            Assert.Null(runner.Pending);
             Assert.Null(player.Window);
         }
     }
 
     [Fact]
-    public void The_damage_page_prompt_stays_on_the_bottom_line_during_the_pause()
+    public void Six_damage_lines_page_with_one_prompt_before_the_sixth()
     {
         var (player, runner) = Rig();
         using (runner)
@@ -77,33 +85,32 @@ public class DamageScreenTests
                     player.DamageReport(new EclDamageReport(Member("MEMBER " + i), 200, true));
                 player.DamageEnd(true);
             });
-            // Five lines fill rows 18–22; the sixth needs a new page: the text routine's page prompt.
+            // The sixth line needs a new page: the page prompt comes first.
             Assert.IsType<KeyRequest>(runner.Pending);
-            Assert.Null(((KeyRequest)runner.Pending!).Colour);
-            runner.Answer(null);
-            var pause = Assert.IsType<DelayRequest>(runner.Pending);
-            Assert.Equal((byte)13, pause.BottomLine!.Value.Colour);
-            runner.Answer(null);
-            runner.Answer(null);
+            int keys = 0;
+            for (int i = 0; i < 20 && runner.Pending is not null; i++)
+            {
+                if (runner.Pending is KeyRequest)
+                    keys++;
+                runner.Answer(null);
+            }
             Assert.Null(runner.Pending);
+            Assert.Equal(2, keys); // the page prompt and the wipe's key wait
         }
     }
 
     [Fact]
-    public void Party_destroyed_after_a_fight_is_a_window_with_title_message_and_magenta_key_line()
+    public void Party_destroyed_after_a_fight_shows_a_title_and_a_message_then_waits()
     {
         var (player, runner) = Rig();
         using (runner)
         {
             runner.Start(() => player.PartyDestroyed(null!));
-            var key = Assert.IsType<KeyRequest>(runner.Pending);
-            Assert.Null(key.Colour);      // colour 13
-            Assert.False(key.AsMenu);
+            Assert.IsType<KeyRequest>(runner.Pending);
             var w = player.Window!;
-            Assert.Equal((byte)15, w[0].Colour);
-            Assert.Equal(1, w[0].Row);
-            Assert.All(w.Skip(1), l => Assert.True(l.Column == 2 && l.Row >= 5 && l.Column + l.Text.Length - 1 <= 37));
+            Assert.True(w.Count(l => !string.IsNullOrWhiteSpace(l.Text)) >= 2);
             runner.Answer(null);
+            Assert.Null(runner.Pending);
             Assert.Null(player.Window);
         }
     }

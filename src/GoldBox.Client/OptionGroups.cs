@@ -15,6 +15,7 @@ public sealed class OptionHooks
     public Action<bool>? ShrinkToFit { get; init; }
     public Action<bool>? Font { get; init; }
     public Action<bool>? Stretch { get; init; }
+    public Action<bool>? SkipPauses { get; init; }
     public Action<bool>? Debug { get; init; }
     public Func<IReadOnlyList<PadInfo>>? Pads { get; init; }
     public Func<int, GamePadState>? PadState { get; init; }
@@ -30,10 +31,12 @@ public sealed class OptionHooks
 /// </summary>
 public static class OptionGroups
 {
-    /// <summary>The GENERAL group: the animation speed, the running game's Amiga folder and the updater rows.</summary>
+    /// <summary>The GENERAL group: the animation speed, skip pauses, the running game's Amiga folder and the updater
+    /// rows.</summary>
     public static IReadOnlyList<SettingToggle> General(ClientSettings settings, OptionHooks hooks) =>
     [
         SettingToggle.Animation(settings, hooks.Animation, hooks.Saved),
+        SettingToggle.SkipPauses(settings, hooks.SkipPauses, hooks.Saved),
         // The running game's Amiga folder; at the main menu (no game) the library's ADD A GAME sets them.
         .. settings.CurrentGame is null ? Array.Empty<SettingToggle>() : [SettingToggle.AmigaFolder(settings, hooks.RunningAmigaFolder, hooks.Saved)],
         SettingToggle.CheckUpdates(settings, hooks.Saved),

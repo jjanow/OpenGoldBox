@@ -28,6 +28,10 @@
 # build; until the Client and play.sh exist, any SDL/X11 program). WINDOW_NAME (default "Gold Box") is the window
 # title to find. Sound goes to a PulseAudio null sink of its own (goldbox_xvfb_N), never the user's speakers; `audio`
 # records that sink's monitor. Ported from OpenPhantasie's tools/scripts/client_xvfb.sh.
+# The throwaway home starts with the player defaults, SKIP PAUSES on (s208): a key sent during a message pause is
+# dropped (Enter, pad A or a click ends the pause; the fight's space / R3 / Alt-M / Alt-X still reach the AI check).
+# Send keys after a pause, or put {"SkipPauses": false} in $CLIENT_HOME/goldbox/client.json for the original
+# type-ahead.
 #
 # Why each step: MonoGame/SDL polls key state once per frame, so a key is held HOLD seconds (default 0.12)
 # instead of xdotool's instant press+release; the window is focused before every key; metacity gives the window a

@@ -9,10 +9,10 @@ namespace GoldBox.Core.Tests;
 /// PoD's start-menu screens under DOSBox-X (s176, display :64, EGA) against what the Core produces: the private
 /// fixtures <c>pod/dosbox-v1.10/start-menu/*.txt</c> are the screens' text cells, read by
 /// <c>tools/scripts/pod_screen_cells.py</c> (each 8 × 8 cell matched with the font 8X8D0 block 201; the font folds
-/// case, so the text is upper case), and two reduced screens (<c>.bin</c>, 320 × 200 EGA indices) of Modify's name
-/// field. The DS image comes from <c>level_stats.json</c>. Checked: the party menu's list (no party; a party with the
-/// global byte 0x2F set, Train and H on), Create's race / gender / class / alignment lists, Add's marked name, Modify's
-/// name colours. (The icon editor's screens went with PoD's own editor, merge step 11: the shell's editor runs it.)
+/// case, so the text is upper case). The DS image comes from <c>level_stats.json</c>. Checked: the party menu's list
+/// (no party; a party with the global byte 0x2F set, Train and H on), Create's race / gender / class / alignment lists
+/// (as text in order: rows and columns are the shell's own, s193), and the training outcome. (The icon editor's
+/// screens went with PoD's own editor, merge step 11: the shell's editor runs it.)
 /// </summary>
 public class PodStartMenuScreenTests
 {
@@ -61,12 +61,18 @@ public class PodStartMenuScreenTests
 
     private static string Up(string s) => s.ToUpperInvariant();
 
-    private static void List(string[] screen, int row, int col, IReadOnlyList<string> items, int last)
+    /// <summary>The screen's text lines inside the frame (rows 1–22), trimmed, blank rows left out: what it lists, in
+    /// order, with no position (the layout is the shell's own, s193).</summary>
+    private static List<string> Lines(string[] screen) =>
+        screen[1..23].Select(r => r[1..39].Trim()).Where(t => t.Length > 0).ToList();
+
+    /// <summary>The screen's last text lines are <paramref name="items"/>, in order, with nothing after them (the lines
+    /// above are the title or the party list).</summary>
+    private static void Lists(string[] screen, IReadOnlyList<string> items)
     {
-        for (int i = 0; i < items.Count; i++)
-            Assert.Equal(Up(items[i]), screen[row + i].Substring(col, items[i].Length));
-        for (int r = row + items.Count; r <= last; r++)
-            Assert.True(string.IsNullOrWhiteSpace(screen[r][1..39]), $"row {r} not blank: {screen[r]}");
+        var lines = Lines(screen);
+        Assert.True(lines.Count >= items.Count, string.Join(" / ", lines));
+        Assert.Equal(items.Select(Up), lines.Skip(lines.Count - items.Count));
     }
 
     private static IReadOnlyList<string> MenuNames(byte[] ds) =>
@@ -78,14 +84,13 @@ public class PodStartMenuScreenTests
         var ds = Ds();
         var names = MenuNames(ds);
         var none = PodStartMenu.Listed(PodStartMenu.Enabled(false, 0)).Select(k => names[k]).ToList();
-        List(Screen("menu_empty"), PodStartMenu.FirstRow, PodStartMenu.Column, none, PodStartMenu.LastRow);
+        Lists(Screen("menu_empty"), none);
         var party = PodStartMenu.Listed(PodStartMenu.Enabled(true, 0)).Select(k => names[k]).ToList();
-        List(Screen("m_party"), PodStartMenu.FirstRow, PodStartMenu.Column, party, PodStartMenu.LastRow);
+        Lists(Screen("m_party"), party);
         // slot A loaded with $0030 (global byte 0x2F) = 1: Train and H on
         var train = PodStartMenu.Listed(PodStartMenu.Enabled(true, 1)).Select(k => names[k]).ToList();
         Assert.Equal(11, train.Count);
-        List(Screen("menu_train_on"), PodStartMenu.FirstRow, PodStartMenu.Column, train, PodStartMenu.LastRow);
-        Assert.StartsWith("SELECT", Screen("menu_empty")[24]);
+        Lists(Screen("menu_train_on"), train);
     }
 
     [ScreenFact]
@@ -94,25 +99,17 @@ public class PodStartMenuScreenTests
         var ds = Ds();
         var races = Enumerable.Range(0, PodCharacterCreation.RaceCount)
             .Select(i => PodCharacterCreation.Name(ds, PodCharacterCreation.RaceNames, 9, i)!).ToList();
-        List(Screen("c_race"), 3, 3, races, 22);
+        Lists(Screen("c_race"), races);
         var genders = Enumerable.Range(0, 2).Select(i => PodCharacterCreation.Name(ds, PodCharacterCreation.GenderNames, 7, i)!).ToList();
-        List(Screen("c_gender"), 3, 3, genders, 22);
+        Lists(Screen("c_gender"), genders);
         var create = new PodCharacterCreation(ds, _ => 0, new NoRules());
         create.PickRace(5); // human
         var classes = create.ClassChoices().Select(c => PodCharacterCreation.Name(ds, PodCharacterCreation.ClassNames, 27, c)!).ToList();
-        List(Screen("c_class"), 3, 3, classes, 22);
+        Lists(Screen("c_class"), classes);
         create.PickGender(0);
         create.PickClass(create.ClassChoices()[1]); // fighter, the second entry
         var aligns = create.AlignmentChoices().Select(a => PodCharacterCreation.Name(ds, PodCharacterCreation.AlignmentNames, 17, a)!).ToList();
-        List(Screen("c_align"), 3, 3, aligns, 22);
-    }
-
-    [ScreenFact]
-    public void Add_marks_the_picked_name_tpov_0075_34c0_PoD()
-    {
-        Assert.Equal("TESTER", Screen("a_list")[2].Substring(1, 6));
-        Assert.Equal("* TESTER", Screen("a_list2")[2].Substring(1, 8));
-        Assert.StartsWith("ADD FROM WHERE? POOLS SECRET EXIT", Screen("a_src")[24]);
+        Lists(Screen("c_align"), aligns);
     }
 
     private sealed class TrainCalls : IPodTrainingCalls
@@ -140,7 +137,7 @@ public class PodStartMenuScreenTests
         var c = new EclCharacter(rec, 0x1FE);
         var page = Screen("train_page");
         string name = Encoding.Latin1.GetString(c.Record, 1, c.Record[0]);
-        Assert.Equal(Up(name) + " WILL BECOME:", page[4].Substring(4, name.Length + 13));
+        Assert.Contains(Up(name) + " WILL BECOME:", page[4]);
         var calls = new TrainCalls();
         byte hp = c.Record[0x1FC];
         var rng = new TurboPascalRandom(0);
@@ -149,7 +146,7 @@ public class PodStartMenuScreenTests
         Assert.Single(calls.Lines!);
         var (cls, level) = calls.Lines![0];
         string className = Pascal(ds, PodTraining.ClassNames + 27 * cls);
-        Assert.Equal($"A LEVEL {level} {Up(className)}", page[5].Substring(10, 10 + level.ToString().Length + className.Length - 1).TrimEnd());
+        Assert.Contains($"A LEVEL {level} {Up(className)}", page[5]);
         Assert.Equal(hp + 1, c.Record[0x1FC]); // the party list after: 89 to 90
     }
 

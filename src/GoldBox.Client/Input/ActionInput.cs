@@ -355,8 +355,9 @@ public sealed class ActionInput(InputBindings bindings)
     // ---------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// QoL (<see cref="ClientSettings.SkipPauses"/>), off = original: Confirm or a click ends a pause early and keys
-    /// pressed during a pause are dropped. Off, a pause cannot be cut short and its keys wait for the next key read.
+    /// The player option <see cref="ClientSettings.SkipPauses"/> (on there by default; off here, so rigs that build an
+    /// input get the original): Confirm or a click ends a pause early and keys pressed during a pause are dropped.
+    /// Off, a pause cannot be cut short and its keys wait for the next key read.
     /// </summary>
     public bool SkipPauses { get; set; }
 
@@ -389,7 +390,9 @@ public sealed class ActionInput(InputBindings bindings)
     /// <see cref="BufferSize"/>, later ones lost) and the frame acts on nothing; mouse clicks are not keys and are
     /// dropped. A frame that reads with presses waiting (its own new press, if any, joins them last) gets what the
     /// program's GetKey (START 0x89E9) makes of them (<see cref="Resolve"/>), and the buffer is empty after it. With
-    /// <see cref="SkipPauses"/> nothing is kept and the frame's input stays (the screen ends the pause on Confirm).
+    /// <see cref="SkipPauses"/> only a key the fight's AI check takes (<see cref="TakeAiKey"/>: space, the pad's right-stick
+    /// press, Alt-M, Alt-X) is kept; anything else is dropped and the frame's input stays (the screen ends the pause on
+    /// Confirm).
     /// <paramref name="scanRead"/> false: the reader calls GetKey once and does not read an extended key's scan code
     /// (a key wait 0x7C85, line input 0x7ABB: <see cref="ResolveSingle"/>).
     /// </summary>
@@ -436,7 +439,13 @@ public sealed class ActionInput(InputBindings bindings)
             return;
         }
         if (SkipPauses)
-            return;
+        {
+            // The fight's AI key check (TakeAiKey) still gets its keys: space / R3, Alt-M and Alt-X take the party
+            // back or change Quick during a computer-run turn, which is all pauses (s208). Every other press is
+            // dropped and the frame's input stays for SkipsPause.
+            if (_injected || (_pressed.Count == 0 && _newInput is null) || AiCode(Current()) == 0)
+                return;
+        }
         if (!_injected && (_pressed.Count > 0 || _newInput is not null))
             Keep();
         _pressed.Clear();
@@ -458,8 +467,14 @@ public sealed class ActionInput(InputBindings bindings)
     {
         if (_waiting.Count >= BufferSize)
             return;
+        _waiting.Add(Current());
+    }
+
+    /// <summary>This frame's press as a waiting key.</summary>
+    private Waiting Current()
+    {
         var dos = _newInput is (InputDevice.Keyboard, var name) ? DosKeys.Of(name) : null;
-        _waiting.Add(new Waiting([.. _pressed], _newInput, dos, _newShifted, _newShiftHeld));
+        return new Waiting([.. _pressed], _newInput, dos, _newShifted, _newShiftHeld);
     }
 
     /// <summary>
@@ -530,8 +545,12 @@ public sealed class ActionInput(InputBindings bindings)
         ToggleSoundIfRead(_waiting[0]);
         var read = Resolve(_waiting, Bindings);
         Discard();
-        if (read is null)
-            return 0;
+        return read is null ? (byte)0 : AiCode(read);
+    }
+
+    /// <summary>What the AI's key check (0xBB81) makes of a read key: 0x20, 0x32, 0x2D, or 0 for no effect.</summary>
+    private static byte AiCode(Waiting read)
+    {
         if (read.Pressed.Contains(GameAction.FightManual)) return 0x20;
         if (read.Pressed.Contains(GameAction.FightQuickMagic)) return 0x32;
         if (read.Pressed.Contains(GameAction.FightAltX)) return 0x2D;

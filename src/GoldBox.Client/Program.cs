@@ -799,6 +799,7 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
     Scaling = v => { if (windowRef is not null) windowRef.Scaling = v; },
     ShrinkToFit = v => { if (windowRef is not null) windowRef.ShrinkToFit = v; },
     Stretch = v => { if (windowRef is not null) windowRef.Stretch43 = v; },
+    SkipPauses = v => { if (windowRef is not null) windowRef.Input.SkipPauses = v; },
     Font = v => { ReadableFontFor(menuContent?.Font, v); ReadableFontFor(podTextFont, v); },
     Debug = debug.Apply,
     Pads = () => windowRef?.Pads ?? [],
