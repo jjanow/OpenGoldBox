@@ -452,6 +452,7 @@ public static class CampScreens
         Rest = () => Rest(c),
         Alter = () => Alter(c),
         Fix = c.Features.CampFix && CampCare.FixOffered(c) ? () => CampCare.Fix(c) : null, // features.campFix (step 18c)
+        RestOffered = () => CampRest.RestOffered(c.Memory), // the 1992 rule on the game's cells (step 18e)
         MemberKey = i => c.Trade.SelectMember(i),
     };
 
@@ -471,7 +472,7 @@ public static class CampScreens
     public static bool Save(CampContext c)
     {
         char slot;
-        if (c.Saves is { PageOn: true } book)
+        if (c.Saves is { } book)
         {
             // QoL save list page (docs/saves-qol.md), in place of the program's slot menu
             if (SavePages.PickSave(book, c.Dialog.Ask) is not { } picked)
@@ -741,6 +742,7 @@ public static class CampScreens
                 c.MagicEntry?.Invoke("rest");
                 return Rest(c);
             },
+            RestOffered = () => CampRest.RestOffered(c.Memory),
             MemberKey = i => c.Trade.SelectMember(i),
         };
     }

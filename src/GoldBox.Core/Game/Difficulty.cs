@@ -4,7 +4,8 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// The difficulty level of Secret of the Silver Blades (camp Alter > Level, docs/re/sotsb-difficulty.md): the value
-/// is the program's own (the word at ECL $4CF4, 0–4). Pool of Radiance has no level; null means "no level" there.
+/// is the program's own (the word at ECL $4CF4, 0–4). Standard in every game since s193 (the 1992 shell's LEVEL); PoR and
+/// Curse had none, and VETERAN (×1, no to-hit term) plays them as they were.
 /// </summary>
 public enum DifficultyLevel
 {
@@ -37,8 +38,8 @@ public readonly record struct DifficultyRecord(int Hostile, int HpMax, int HpCur
 
 /// <summary>
 /// The game's difficulty level as the shell's Alter > LEVEL reads and sets it (backlog step 18b, merge step 3): SotSB's
-/// word $4CF4, PoD's global byte 0x26 (<see cref="Pod"/>), the DIFFICULTY setting on PoR and Curse (VETERAN, ×1, while
-/// it says ORIGINAL). What a level does stays the game's rule (<see cref="DifficultyRules.ScaleMonster"/>, PoD's to-hit).
+/// word $4CF4, PoD's global byte 0x26 (<see cref="Pod"/>), the DIFFICULTY setting on PoR and Curse (the module's
+/// <c>difficulty.default</c> while none is chosen). What a level does stays the game's rule (<see cref="DifficultyRules.ScaleMonster"/>, PoD's to-hit).
 /// </summary>
 public sealed record DifficultyRule(Func<DifficultyLevel> Get, Action<DifficultyLevel> Set)
 {

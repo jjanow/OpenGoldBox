@@ -2,7 +2,7 @@ namespace GoldBox.Client;
 
 /// <summary>
 /// A setting shown as a row of the controls screen (<see cref="Screens.ControlsScreen"/>): the label and the word for
-/// each value (the first, or the one the setting names, = the original's behaviour), read and written through the
+/// each value, read and written through the
 /// settings it stands for. Confirm or a click step to the next value, left / right step back and on (with two values
 /// each flips it); the change applies at once. <see cref="Help"/>, when given, is shown under the rows while the row
 /// is selected.
@@ -64,8 +64,7 @@ public sealed partial class SettingToggle
 
     /// <summary>
     /// The full explanation the OPTIONS page shows for the highlighted row (user, s86, as OpenPhantasie's descriptions):
-    /// what the option does, each value, which value is the original's behaviour, which game or the Gold Box Companion
-    /// it comes from, and the keys / buttons it uses. Upper case (the game font draws lower case as capitals), word
+    /// what the option does, each value, which value is the default, which game or the Gold Box Companion it comes from, and the keys / buttons it uses. Upper case (the game font draws lower case as capitals), word
     /// wrapped by the page; a newline starts a new line.
     /// </summary>
     public string Explanation { get; init; } = "";
@@ -81,7 +80,7 @@ public sealed partial class SettingToggle
         : Explanation.Length > 0 ? Explanation
         : string.Join(" ", Help);
 
-    /// <summary>The row as the screen shows it, e.g. <c>AFTER DEFEAT: QUIT</c>.</summary>
+    /// <summary>The row as the screen shows it, e.g. <c>KEY HINTS: ON</c>.</summary>
     public string Row => _shown is { } shown ? $"{Label}: {shown(Math.Max(4, RowWidth - Label.Length - 2))}" : $"{Label}: {_words[Index]}";
 
     /// <summary>The next value (the last wraps to the first); with two values, a flip.</summary>
@@ -91,40 +90,7 @@ public sealed partial class SettingToggle
     public void Step(bool forward) => _set((Index + (forward ? 1 : _words.Length - 1)) % _words.Length);
 
     /// <summary>
-    /// QoL <see cref="ClientSettings.AfterDefeatMenu"/>: QUIT (off, the original quits after the party is destroyed,
-    /// docs/re/start-menu.md §8) or PARTY MENU. Each change is saved.
-    /// </summary>
-    public static SettingToggle AfterDefeat(ClientSettings settings, Action? saved = null) =>
-        new("AFTER DEFEAT", "QUIT", "PARTY MENU", () => settings.AfterDefeatMenu, v =>
-        {
-            settings.AfterDefeatMenu = v;
-            (saved ?? settings.Save)();
-        })
-        {
-            Explanation = "WHAT HAPPENS WHEN THE WHOLE PARTY IS DESTROYED. QUIT: THE GAME ENDS, AS THE ORIGINAL GAME " +
-                "QUITS TO DOS. PARTY MENU: THE PARTY MENU OPENS AGAIN WITH AN EMPTY PARTY, AS AT START-UP, TO LOAD A " +
-                "SAVE OR GATHER A NEW PARTY. QUIT IS THE ORIGINAL GAME.",
-        };
-
-    /// <summary>
-    /// QoL <see cref="ClientSettings.EndingPagesWait"/>: WAIT FOR KEY (the default) or TIMED (off, the original's pages
-    /// on the clock). Each change is saved; the running game reads the setting when its ending starts.
-    /// </summary>
-    public static SettingToggle EndingPages(ClientSettings settings, Action? saved = null) =>
-        new("ENDING PAGES", "TIMED", "WAIT FOR KEY", () => settings.EndingPagesWait, v =>
-        {
-            settings.EndingPagesWait = v;
-            (saved ?? settings.Save)();
-        })
-        {
-            Explanation = "THE PAGES OF THE GAME'S ENDING. WAIT FOR KEY: EACH PAGE STAYS UNTIL A KEY, A CLICK OR A " +
-                "PAD BUTTON, SO NOTHING IS MISSED; ITS ANIMATION PLAYS ON MEANWHILE. TIMED: THE PAGES CHANGE ON " +
-                "THE CLOCK, AS IN THE ORIGINAL GAME, WHERE THEIR TIME DEPENDS ON THE GAME SPEED. TIMED IS THE " +
-                "ORIGINAL GAME.",
-        };
-
-    /// <summary>
-    /// QoL <see cref="ClientSettings.AnimationSpeed"/>: SLOWEST, SLOWER, ORIGINAL (off, the program's timings), FASTER,
+    /// <see cref="ClientSettings.AnimationSpeed"/>: SLOWEST, SLOWER, NORMAL (the default, the program's timings), FASTER,
     /// FASTEST, INSTANT. Each change is saved and handed to <paramref name="apply"/> (the running game's
     /// <see cref="Play.ScriptRunner.AnimationSpeed"/> and audio).
     /// </summary>
@@ -140,7 +106,7 @@ public sealed partial class SettingToggle
         {
             Explanation = "SPEED OF THE FIXED ANIMATIONS THE GAME SPEED DOES NOT COVER: MISSILE AND SPELL FLIGHTS, " +
                 "HIT PICTURES, ATTACK POSES, COMPUTER-RUN STEPS, PICTURE LOOPS. SLOWEST X3, SLOWER X2, FASTER 1/2, " +
-                "FASTEST 1/4, INSTANT SKIPS THEM (LOOPS AS FASTEST). ORIGINAL IS THE ORIGINAL GAME. GAME SPEED: " +
+                "FASTEST 1/4, INSTANT SKIPS THEM (LOOPS AS FASTEST). NORMAL IS THE DEFAULT. GAME SPEED: " +
                 "CAMP ALTER > SPEED.",
         };
 }

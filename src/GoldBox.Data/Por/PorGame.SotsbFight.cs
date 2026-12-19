@@ -17,6 +17,7 @@ public sealed partial class PorGame
         // program's rule, the wrap above 255 fixed). The player's DIFFICULTY option (a PoR option) is not read here.
         // A module that forbids the level choice (features.difficulty, step 18c) plays at its default.
         var features = Module.ModuleFeatures.Of(Content);
-        Encounter.Difficulty = () => features.Level(Memory.Read(SotsbDifficultyCell) is var l and < 5 ? (DifficultyLevel)l : null);
+        // A word above 4 (never written by the menu) passes through: ScaleMonster scales nothing for it, as the program.
+        Encounter.Difficulty = () => features.Level((DifficultyLevel)Memory.Read(SotsbDifficultyCell));
     }
 }

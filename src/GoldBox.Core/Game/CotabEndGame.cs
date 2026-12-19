@@ -191,10 +191,10 @@ public static class CotabEndGame
     /// The steps of <c>tpov_00ac:111c</c> at game speed DS:4FC2 = <paramref name="gameSpeed"/>, in the program's order.
     /// The program waits for a key after pages 1, 2, 3 and 5 and ends the fireworks of page 6 on a key; only page 4
     /// (the spirit's) is timed: it stands for the spirit's passes (about 10 s at speed 4) and page 5 then replaces it.
-    /// <paramref name="pagesWait"/> (QoL, not the program's; user s126, docs/qol-plan.md "The ending's pages"): page 4
-    /// waits for a key as well, after the spirit's last pass (<see cref="PageWait"/>).
+    /// Standard since s207 (not the program's; user s126, docs/qol-plan.md "The ending's pages"): page 4 waits for a
+    /// key as well, after the spirit's last pass (<see cref="PageWait"/>).
     /// </summary>
-    public static IReadOnlyList<EndGameStep> Steps(int gameSpeed, bool pagesWait = false)
+    public static IReadOnlyList<EndGameStep> Steps(int gameSpeed)
     {
         var s = new List<EndGameStep>();
         s.AddRange(Page(false, 0x0C87, 0x0CB6, 0x0CEB, 0x0D21));
@@ -207,8 +207,7 @@ public static class CotabEndGame
         s.Add(new CotabEndKey(true));
         s.AddRange(Page(false, 0x0EFF, 0x0F2D, 0x0F62, 0x0F95));
         s.Add(new CotabEndAnimation(0x4D, SpiritLoops(gameSpeed), true));
-        if (pagesWait)
-            s.Add(PageWait);
+        s.Add(PageWait);
         s.Add(new CotabEndHeadBody(0x41));
         s.AddRange(Page(true, 0x0F9B, 0x0FC2, 0x0FF7, 0x102A));
         s.Add(new CotabEndBigPicture(FinalBigPicture));

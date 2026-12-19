@@ -201,6 +201,31 @@ public class SotsbFightHostTests
     public void A_scripts_combat_starts_a_sotsb_fight_from_the_module() =>
         CombatStartsAFight(GoldBox.Data.Module.GameModule.OpenContent(ModuleDir.Value));
 
+    /// <summary>The module's <c>features.difficulty</c> on SotSB's play (step 18c, s207 lane D): the level LOADMON's
+    /// scaling reads (<see cref="GoldBox.Data.Por.PorGame.Encounter"/>'s Difficulty, from $4CF4) is the save's word where
+    /// the module allows the choice, and the module's default where it does not.</summary>
+    [SotsbHostFact]
+    public void A_module_that_forbids_the_level_plays_sotsb_at_its_default()
+    {
+        var root = Path.Combine(new TempFolder().Path, "locked");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, GoldBox.Data.Module.ModuleManifest.FileName),
+            "{ \"formatVersion\": \"0.2\", \"id\": \"locked\", \"dependsOn\": [{ \"id\": \"sotsb\" }], " +
+            "\"features\": { \"difficulty\": { \"allowed\": false, \"default\": \"novice\" } } }");
+        foreach (bool locked in new[] { false, true })
+        {
+            var content = locked
+                ? GoldBox.Data.Module.GameModule.OpenContent(root, [Path.GetDirectoryName(ModuleDir.Value)!])
+                : GoldBox.Data.Module.GameModule.OpenContent(ModuleDir.Value);
+            var player = new GoldBox.Data.Por.PorPlayer(new ScriptedEclHost { StopWhenInputMissing = true },
+                new ScriptedEncounterUi { StopWhenInputMissing = true }, new Capture(), new NoUi(), QuickFight: true);
+            var g = GoldBox.Data.Por.PorGame.FromSotsbSave(content, GoldBox.Data.Por.PorViewArt.Load(new SotsbContent(Dir)),
+                Path.Combine(Dir, "SAVGAMA.DAT"), player, 1);
+            g.SotsbLevel = DifficultyLevel.Champion; // the save's word: CHAMPION
+            Assert.Equal(locked ? DifficultyLevel.Novice : DifficultyLevel.Champion, g.Encounter.Difficulty!());
+        }
+    }
+
     private static void CombatStartsAFight(GoldBox.Data.Games.IGameContent content)
     {
         Assert.True(GoldBox.Data.Por.PorFight.Kit(content) is { Sotsb: true });

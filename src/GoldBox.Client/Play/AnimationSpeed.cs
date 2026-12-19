@@ -1,7 +1,7 @@
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// QoL "Animation speed" (<see cref="ClientSettings.AnimationSpeed"/>; off = <see cref="Original"/>): scales the fixed
+/// QoL "Animation speed" (<see cref="ClientSettings.AnimationSpeed"/>; default <see cref="Normal"/>, the program's timings): scales the fixed
 /// program delays that the original's game speed (DS:49E2, camp Alter &gt; Speed, the fight's Done &gt; Speed) does not
 /// cover. The program never scales these (docs/re/combat-menu.md "Animation speed"); the game speed's own pauses and
 /// typing stay as they are. Scaled (<see cref="DelayRequest.Animation"/>): the moving icon (missile, spell, breath and
@@ -16,7 +16,8 @@ public enum AnimationSpeed
 {
     Slowest,
     Slower,
-    Original,
+    /// <summary>The program's own timings (x1; the settings word was "original" before s207, still read).</summary>
+    Normal,
     Faster,
     Fastest,
     Instant,
@@ -25,7 +26,7 @@ public enum AnimationSpeed
 /// <summary>The scaling rules of <see cref="AnimationSpeed"/>, in one place (applied by <see cref="ScriptRunner.Ask"/>).</summary>
 public static class AnimationTiming
 {
-    /// <summary>One Client update (60 Hz): the length of a zero-delay display point at Original.</summary>
+    /// <summary>One Client update (60 Hz): the length of a zero-delay display point at Normal.</summary>
     public static readonly TimeSpan OneUpdate = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / 60);
 
     /// <summary>The factor on a fixed delay: 3, 2, 1, 0.5, 0.25, 0.</summary>
@@ -40,14 +41,14 @@ public static class AnimationTiming
     };
 
     /// <summary>
-    /// A tagged pause at speed <paramref name="s"/>: the same request at Original (untouched, so every timing stays the
+    /// A tagged pause at speed <paramref name="s"/>: the same request at Normal (untouched, so every timing stays the
     /// program's); null at Instant (the pause is skipped, not shown: the sequence runs on to its last frame, which the
     /// next request shows). A zero-length display point (one update) stays one update when faster, and is held for one
     /// update × the factor when slower. Untagged requests are returned as they are.
     /// </summary>
     public static PlayerRequest? Apply(PlayerRequest request, AnimationSpeed s)
     {
-        if (request is not DelayRequest { Animation: true } d || s == AnimationSpeed.Original)
+        if (request is not DelayRequest { Animation: true } d || s == AnimationSpeed.Normal)
             return request;
         double m = Multiplier(s);
         if (m == 0)
@@ -59,19 +60,19 @@ public static class AnimationTiming
 
     /// <summary>
     /// The hold of a looping picture frame (<see cref="PictureAnimation"/>, in centiseconds of the DOS clock): the
-    /// program's own at Original; at Instant the Fastest factor, since a loop has no last frame to jump to (changing it
+    /// program's own at Normal; at Instant the Fastest factor, since a loop has no last frame to jump to (changing it
     /// on every update would only flicker).
     /// </summary>
     public static double LoopHold(long centiseconds, AnimationSpeed s) =>
-        s == AnimationSpeed.Original ? centiseconds
+        s == AnimationSpeed.Normal ? centiseconds
         : centiseconds * Multiplier(s == AnimationSpeed.Instant ? AnimationSpeed.Fastest : s);
 
-    /// <summary>The settings word (<c>"original"</c> …), or null for an unknown word.</summary>
+    /// <summary>The settings word (<c>"normal"</c> …; the older <c>"original"</c> reads as Normal), or null for an unknown word.</summary>
     public static AnimationSpeed? Parse(string? word) => word?.Trim().ToLowerInvariant() switch
     {
         "slowest" => AnimationSpeed.Slowest,
         "slower" => AnimationSpeed.Slower,
-        "original" => AnimationSpeed.Original,
+        "normal" or "original" => AnimationSpeed.Normal,
         "faster" => AnimationSpeed.Faster,
         "fastest" => AnimationSpeed.Fastest,
         "instant" => AnimationSpeed.Instant,

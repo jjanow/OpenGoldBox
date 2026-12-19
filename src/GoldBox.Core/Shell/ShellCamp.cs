@@ -35,7 +35,8 @@ public sealed class CampRules
     public Func<bool>? Fix { get; init; }
 
     /// <summary>Whether REST and FIX are on the line this round (Pools of Darkness leaves both out where its rest
-    /// encounter is certain, <c>tpov_006b:2829</c>; the other games always offer them).</summary>
+    /// encounter is certain, <c>tpov_006b:2829</c>; PoR, Curse and SotSB the same 1992 rule on their own cells,
+    /// <see cref="Game.CampRest.RestOffered"/>). Default: always.</summary>
     public Func<bool> RestOffered { get; init; } = () => true;
 
     /// <summary>True once the game has ended (Save's quit question answered yes): the camp is not asked again.</summary>

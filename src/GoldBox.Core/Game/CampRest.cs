@@ -139,6 +139,20 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
         memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
             ? (CotabSafeTicksCell, CotabInterruptPercentCell) : (SafeTicksCell, InterruptPercentCell);
 
+    /// <summary>
+    /// Whether REST and FIX are on the shell's camp line (and REST on its Magic line): the 1992 rule
+    /// (<see cref="Shell.Rules1992.CampRules1992.RestOffered"/>) on this game's interruption cells, the rest left out
+    /// where the first tick's roll always interrupts (percent 100 or more, a roll every tick). PoR's own camp menu
+    /// (0x196A0, line DS:0508), Curse's (<c>tpov_009d:242b</c>, DS:042E) and SotSB's (<c>tpov_00e1:30df</c>, DS:03D7)
+    /// pass a fixed line and never hide Rest; the shell's 1992 rule is standard on them (s193; docs/re/rules-1992.md
+    /// section 5).
+    /// </summary>
+    public static bool RestOffered(EclMemory memory)
+    {
+        var (safe, percent) = InterruptCells(memory);
+        return Shell.Rules1992.CampRules1992.RestOffered(memory.Read(percent), memory.Read(safe));
+    }
+
     /// <summary>Rest ticks per whole-party heal (0x2463D: 0x120, a day of 5-minute ticks).</summary>
     public const int HealTicks = 288;
 

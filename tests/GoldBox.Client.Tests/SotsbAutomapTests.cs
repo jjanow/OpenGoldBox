@@ -48,8 +48,9 @@ public class SotsbAutomapTests
         var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game };
         var who = new PorPlayer(player, player, player, player, QuickFight: true);
         game = PorGame.LoadSotsbSave(content, PorViewArt.Load(content), Path.Combine(dir, "SAVGAMA.DAT"), who, 1);
-        var settings = new ClientSettings { Automap = true, AutomapPanel = true };
-        var session = new AutomapSession(settings, player.Qol, () => { });
+        var settings = new ClientSettings { AutomapPanel = true };
+        var session = new AutomapSession(settings, player.Qol, () => { },
+            new GoldBox.Data.Module.ModuleFeatures { AutomapEverywhere = false }); // the scripts' limit first
         session.Attach(game);
         // Block 81's entry from block 80 (L808E): square 0,8, pair 49,87, the program's map off.
         var m = game.Memory;
@@ -83,7 +84,7 @@ public class SotsbAutomapTests
         Assert.Equal(81, AutomapScreen.StitchedArea(new AutomapScreen(session, game, game.Art.Font, host).Shown));
         settings.AutomapReveal = false;
 
-        settings.AutomapEverywhere = true;
+        session.Features = GoldBox.Data.Module.ModuleFeatures.All;
         screen = new AutomapScreen(session, game, game.Art.Font, host);
         Assert.Equal(81, AutomapScreen.StitchedArea(screen.Shown));
         Assert.Equal((49, 87), screen.Cursor);

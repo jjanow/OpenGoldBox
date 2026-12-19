@@ -25,10 +25,10 @@ public class AnimationSpeedTests
             new KeyRequest("X"),
         ];
         foreach (var q in requests)
-            Assert.Same(q, AnimationTiming.Apply(q, AnimationSpeed.Original));
-        Assert.Equal(1.0, AnimationTiming.Multiplier(AnimationSpeed.Original));
-        Assert.Equal(AnimationSpeed.Original, new ClientSettings().AnimationSpeedChoice); // the default = off
-        Assert.Equal(AnimationSpeed.Original, new ScriptRunner().AnimationSpeed);
+            Assert.Same(q, AnimationTiming.Apply(q, AnimationSpeed.Normal));
+        Assert.Equal(1.0, AnimationTiming.Multiplier(AnimationSpeed.Normal));
+        Assert.Equal(AnimationSpeed.Normal, new ClientSettings().AnimationSpeedChoice); // the default = off
+        Assert.Equal(AnimationSpeed.Normal, new ScriptRunner().AnimationSpeed);
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class AnimationSpeedTests
             Assert.Null(view.Flying);
             return (view.ViewX, view.ViewY);
         }
-        var original = Run(AnimationSpeed.Original, out int originalParks);
+        var original = Run(AnimationSpeed.Normal, out int originalParks);
         var instant = Run(AnimationSpeed.Instant, out int instantParks);
         Assert.True(originalParks > 0);
         Assert.Equal(0, instantParks);
@@ -157,8 +157,8 @@ public class AnimationSpeedTests
             return changes;
         }
         // Original: the program's own hold (s19, DOSBox-X: a change every 0.22 s), as without the setting.
-        Assert.Equal(20, ChangesIn(AnimationSpeed.Original, 4.5));
-        Assert.Equal(ChangesIn(null, 4.5), ChangesIn(AnimationSpeed.Original, 4.5));
+        Assert.Equal(20, ChangesIn(AnimationSpeed.Normal, 4.5));
+        Assert.Equal(ChangesIn(null, 4.5), ChangesIn(AnimationSpeed.Normal, 4.5));
         Assert.Equal(10, ChangesIn(AnimationSpeed.Slower, 4.5));
         Assert.True(ChangesIn(AnimationSpeed.Fastest, 4.5) >= 60);
         // Instant on a loop is Fastest (a loop has no last frame to jump to).
@@ -171,7 +171,7 @@ public class AnimationSpeedTests
         var settings = new ClientSettings { AnimationSpeedChoice = AnimationSpeed.Instant };
         Assert.Equal("instant", settings.AnimationSpeed);
         Assert.Equal(AnimationSpeed.Instant, ClientSettings.FromJson(settings.ToJson()).AnimationSpeedChoice);
-        Assert.Equal(AnimationSpeed.Original, new ClientSettings { AnimationSpeed = "warp" }.AnimationSpeedChoice);
+        Assert.Equal(AnimationSpeed.Normal, new ClientSettings { AnimationSpeed = "warp" }.AnimationSpeedChoice);
         Assert.Equal(AnimationSpeed.Fastest, ClientOptions.Parse(["--anim-speed", "FASTEST"]).AnimationSpeed);
         Assert.Null(ClientOptions.Parse([]).AnimationSpeed);
         Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--anim-speed", "warp"]));
@@ -199,13 +199,13 @@ public class AnimationSpeedTests
         var applied = new List<AnimationSpeed>();
         int saves = 0;
         var toggle = SettingToggle.Animation(settings, applied.Add, () => saves++);
-        Assert.Equal("ANIMATION: ORIGINAL", toggle.Row);
+        Assert.Equal("ANIMATION: NORMAL", toggle.Row);
         Assert.All(toggle.Help, h => Assert.True(h.Length <= 37, h));
         Assert.Contains(toggle.Help, h => h.Contains("INSTANT") && h.Contains("SPEED 0"));
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(),
-            [new OptionGroup("GENERAL", [SettingToggle.AfterDefeat(settings, () => { }), toggle])]);
+            [new OptionGroup("GENERAL", [SettingToggle.CheckUpdates(settings, () => { }), toggle])]);
         var input = new ActionInput(InputBindings.Defaults());
-        // The page opens on AFTER DEFEAT; down to ANIMATION.
+        // The page opens on CHECK UPDATES AT START; down to ANIMATION.
         Press(screen, input, GameAction.MenuDown);
         Press(screen, input, GameAction.MenuRight);
         Press(screen, input, GameAction.Confirm);
@@ -218,6 +218,6 @@ public class AnimationSpeedTests
         Assert.Equal(AnimationSpeed.Instant, settings.AnimationSpeedChoice);
         Assert.Equal([AnimationSpeed.Faster, AnimationSpeed.Fastest, AnimationSpeed.Instant, AnimationSpeed.Slowest, AnimationSpeed.Instant], applied);
         Assert.Equal(5, saves);
-        Assert.False(settings.AfterDefeatMenu);                    // the row above is untouched
+        Assert.True(settings.CheckUpdatesAtStart);                 // the row above is untouched
     }
 }

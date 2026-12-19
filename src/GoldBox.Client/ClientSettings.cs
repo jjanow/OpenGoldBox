@@ -42,41 +42,26 @@ public sealed partial class ClientSettings
     public string Sound { get; set; } = "speaker";
 
     /// <summary>
-    /// QoL, off = original (<c>"original"</c>): the animation speed (<see cref="Play.AnimationSpeed"/>), key
-    /// <c>"AnimationSpeed"</c>: <c>"slowest"</c> (×3), <c>"slower"</c> (×2), <c>"original"</c>, <c>"faster"</c> (×0.5),
-    /// <c>"fastest"</c> (×0.25) or <c>"instant"</c>. It scales the fixed delays the game speed does not (flights, hit
-    /// pictures, the attack pose, steps, picture loops); the game speed itself is the party's, kept in the save. Changed
-    /// with <c>--anim-speed</c> or the controls screen's ANIMATION row; an unknown word reads as Original.
+    /// The animation speed (<see cref="Play.AnimationSpeed"/>), key <c>"AnimationSpeed"</c>: <c>"slowest"</c> (x3),
+    /// <c>"slower"</c> (x2), <c>"normal"</c> (default, the program's timings), <c>"faster"</c> (x0.5), <c>"fastest"</c>
+    /// (x0.25) or <c>"instant"</c>. It scales the fixed delays the game speed does not (flights, hit pictures, the attack
+    /// pose, steps, picture loops); the game speed itself is the party's, kept in the save. Changed with
+    /// <c>--anim-speed</c> or the OPTIONS page's ANIMATION row; an unknown word reads as Normal (the older word
+    /// <c>"original"</c> too).
     /// </summary>
-    public string AnimationSpeed { get; set; } = "original";
+    public string AnimationSpeed { get; set; } = "normal";
 
-    /// <summary>The animation speed as a choice (Original for an unknown word).</summary>
+    /// <summary>The animation speed as a choice (Normal for an unknown word).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public Play.AnimationSpeed AnimationSpeedChoice
     {
-        get => Play.AnimationTiming.Parse(AnimationSpeed) ?? Play.AnimationSpeed.Original;
+        get => Play.AnimationTiming.Parse(AnimationSpeed) ?? Play.AnimationSpeed.Normal;
         set => AnimationSpeed = Play.AnimationTiming.Word(value);
     }
 
-    /// <summary>QoL, off = original: show the 320×200 screen stretched to 4:3 (pixels 1.2 times taller, as on a CRT).</summary>
+    /// <summary>A display preference, off by default: show the 320×200 screen stretched to 4:3 (pixels 1.2 times taller,
+    /// as on a CRT). Changed on the OPTIONS page's STRETCH 4:3 row (DISPLAY) or with <c>--stretch</c> / <c>--no-stretch</c>.</summary>
     public bool Stretch43 { get; set; }
-
-    /// <summary>
-    /// QoL, off = original: after the party is destroyed, open the party menu again (a new menu, empty party, as at
-    /// start-up). The original's game loop then returns and the program quits to DOS (docs/re/start-menu.md section 8).
-    /// Changed on the controls screen's AFTER DEFEAT row (QUIT / PARTY MENU, <see cref="SettingToggle.AfterDefeat"/>).
-    /// </summary>
-    public bool AfterDefeatMenu { get; set; }
-
-    /// <summary>
-    /// QoL, <b>on by default</b> (user s126; the first option that ships on), off = original: the ending's timed pages
-    /// wait for a key, a click or a pad button, so nobody misses them: Pool of Radiance's three pages (the program
-    /// waits for no key in its end game: the dragon and the spirit go on looping while a page waits, and the last
-    /// page's wait stands in for its three pauses) and the spirit's page of Curse's (the only one the program does
-    /// not end on a key). Changed on the OPTIONS page's ENDING PAGES row (<see cref="SettingToggle.EndingPages"/>) or
-    /// with <c>--ending-wait</c> / <c>--no-ending-wait</c>.
-    /// </summary>
-    public bool EndingPagesWait { get; set; } = true;
 
     /// <summary>
     /// QoL, off = original: Confirm (or a click) ends a pause early, and keys pressed during a pause are dropped. The
@@ -84,13 +69,6 @@ public sealed partial class ClientSettings
     /// the last one (docs/re/view3d.md "Keys while the program is busy").
     /// </summary>
     public bool SkipPauses { get; set; }
-
-    /// <summary>
-    /// The word after <c>START</c> on the DOS command line (the program's ParamStr(1)), key <c>"ProgramWord"</c>; null =
-    /// none, as the game is normally started. The training hall's J compares it with a word in the player's files
-    /// (docs/re/training.md). Changed with <c>--param WORD</c> / <c>--no-param</c>.
-    /// </summary>
-    public string? ProgramWord { get; set; }
 
     public static string Folder
     {
@@ -162,9 +140,17 @@ public sealed partial class ClientSettings
     /// <summary>The settings file's text (indented JSON).</summary>
     public string ToJson() => JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true });
 
-    /// <summary>Settings from the file's text (keys missing in an older file keep their defaults).</summary>
-    public static ClientSettings FromJson(string json) =>
-        JsonSerializer.Deserialize<ClientSettings>(json) ?? new ClientSettings();
+    /// <summary>Settings from the file's text (keys missing in an older file keep their defaults; keys of removed settings,
+    /// such as s207's AfterDefeatMenu, EndingPagesWait, ProgramWord, SaveList, MoreSaveSlots, SaveBackups and Journal,
+    /// are ignored; the older value words read as their new names, <see cref="AnimationSpeedChoice"/>,
+    /// <see cref="ScalingChoice"/>).</summary>
+    public static ClientSettings FromJson(string json)
+    {
+        var s = JsonSerializer.Deserialize<ClientSettings>(json) ?? new ClientSettings();
+        s.AnimationSpeedChoice = s.AnimationSpeedChoice; // the older "original" (and any unknown word) as its new word
+        s.ScalingChoice = s.ScalingChoice;
+        return s;
+    }
 
     public static InputBindings LoadBindings()
     {

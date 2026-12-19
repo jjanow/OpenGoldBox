@@ -208,12 +208,12 @@ public class CotabPictureFrameCallTests
     }
 
     /// <summary>
-    /// QoL "the ending's pages wait for a key": Curse's end game asks for a key after pages 1, 2, 3 and 5 by itself;
-    /// with the option the spirit's page 4 waits too, under the same key line, after the spirit's last pass and
-    /// before the close-up. Off: the program's four waits. The fireworks end on a key either way.
+    /// "The ending's pages wait for a key" (standard since s207): Curse's end game asks for a key after pages 1, 2, 3
+    /// and 5 by itself; the spirit's page 4 waits too, under the same key line, after the spirit's last pass and before
+    /// the close-up. The fireworks end on a key.
     /// </summary>
     [CotabStartMenuFlowTests.CotabDataFact]
-    public void The_spirits_page_waits_for_a_key_with_the_option_on()
+    public void The_spirits_page_waits_for_a_key()
     {
         var dir = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR")!;
         var content = new CotabGameDirectory(dir);
@@ -227,7 +227,7 @@ public class CotabPictureFrameCallTests
         for (byte disk = 1; disk <= 8 && player.PictureDelays(0x4D).Count == 0; disk++)
             game!.Memory.Disk = disk;
 
-        List<string> Play(bool pagesWait)
+        List<string> Play()
         {
             var log = new List<string>();
             object? Ask(PlayerRequest r)
@@ -249,11 +249,11 @@ public class CotabPictureFrameCallTests
                 }
             }
             CotabEndScreens.Run(player, player.Text, Ask, game!.Memory, o => o == CotabEndScreens.KeyLine ? "KEY LINE" : "",
-                "fallback", new TurboPascalRandom(1), pagesWait);
+                "fallback", new TurboPascalRandom(1));
             return log;
         }
 
-        Assert.Equal(["key", "key", "key", "spirit", "key"], Play(false));
-        Assert.Equal(["key", "key", "key", "spirit", "key", "key"], Play(true));
+        // The spirit's page waits for a key as well (standard since s207; the program times it).
+        Assert.Equal(["key", "key", "key", "spirit", "key", "key"], Play());
     }
 }

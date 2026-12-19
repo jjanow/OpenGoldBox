@@ -191,7 +191,7 @@ public class CotabCommandLineTests
             Assert.True(r.Player.CampingLine);
             Assert.EndsWith("CAMPING", ExploreScreen.StatusLine(r.Game, r.Player.CampingLine));
             var (safe, percent) = CampRest.InterruptCells(r.Game.Memory);
-            r.Game.Memory.Write(safe, 1);
+            r.Game.Memory.Write(safe, 2); // a roll every second tick: 1 would leave REST off the line (step 18e)
             r.Game.Memory.Write(percent, 100);
             int clears = r.Player.BottomRowClears;
             ushort minutesBefore = Clock(r);
@@ -201,7 +201,7 @@ public class CotabCommandLineTests
             Settle(r);
             Key(r, Keys.A);                                // Add: 00:01:00
             Settle(r);
-            Key(r, Keys.R);                                // Rest: interrupted at the first tick
+            Key(r, Keys.R);                                // Rest: interrupted at the second tick
             for (int guard = 0; r.Player.BottomRowClears == clears && guard < 2000; guard++)
             {
                 Thread.Sleep(5);

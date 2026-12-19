@@ -26,11 +26,11 @@ public static class DifficultyToHit
 
     /// <summary>
     /// The attacker's to-hit modifier as the programs build it: a party-side attacker the party's modifier byte plus
-    /// <see cref="PartyTerm"/> (as a signed byte: the sum is kept in a byte), a hostile attacker the monsters' byte. A
-    /// null level (a module without LEVEL) adds nothing.
+    /// <see cref="PartyTerm"/> (as a signed byte: the sum is kept in a byte), a hostile attacker the monsters' byte. The
+    /// level is always set (s207; VETERAN adds nothing, as PoR's and Curse's own fights).
     /// </summary>
-    public static int Modifier(bool partySide, byte partyModifier, byte monsterModifier, DifficultyLevel? level) =>
+    public static int Modifier(bool partySide, byte partyModifier, byte monsterModifier, DifficultyLevel level) =>
         partySide
-            ? (sbyte)(byte)(partyModifier + (level is { } l ? PartyTerm(l) : 0))
+            ? (sbyte)(byte)(partyModifier + PartyTerm(level))
             : (sbyte)monsterModifier;
 }

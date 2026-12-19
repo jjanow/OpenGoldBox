@@ -81,7 +81,7 @@ public class ShrinkToFitTests
                     var on = GoldBoxGame.Layout(s, true, vw, vh, frameH, set);
                     // Original never goes below one window pixel a frame pixel: a window under the group at 1× keeps
                     // the off rule.
-                    if (s == FrameScaling.Original && (vw < 320 + set.Sum(p => p.W) || vh < frameH))
+                    if (s == FrameScaling.Sharp && (vw < 320 + set.Sum(p => p.W) || vh < frameH))
                     {
                         Assert.Equal(S76(s, vw, vh, frameH, set).Panels, on.Panels);
                         continue;
@@ -107,13 +107,13 @@ public class ShrinkToFitTests
     [Theory]
     // Original: frame and panels at one whole multiple. 1920 × 1080: alone scale 5, the strip has no room (off drops
     // it); on: 448 × 4 = 1792 across, 800 rows, centred.
-    [InlineData(FrameScaling.Original, 1920, 1080, 200, 1, 64, 140, 1280, 800, 512)]
+    [InlineData(FrameScaling.Sharp, 1920, 1080, 200, 1, 64, 140, 1280, 800, 512)]
     // Both panels at 1920 × 1080: 648 × 2 = 1296 (scale 2, 400 rows).
-    [InlineData(FrameScaling.Original, 1920, 1080, 200, 2, 312, 340, 640, 400, 256)]
+    [InlineData(FrameScaling.Sharp, 1920, 1080, 200, 2, 312, 340, 640, 400, 256)]
     // 1280 × 720, both: 648 × 1, scale 1.
-    [InlineData(FrameScaling.Original, 1280, 720, 200, 2, 316, 260, 320, 200, 128)]
+    [InlineData(FrameScaling.Sharp, 1280, 720, 200, 2, 316, 260, 320, 200, 128)]
     // 4:3 at 1024 × 768 with the strip: 448 × 2 = 896, 480 rows; the strip's 200 rows drawn 480 tall like the frame.
-    [InlineData(FrameScaling.Original, 1024, 768, 240, 1, 64, 144, 640, 480, 256)]
+    [InlineData(FrameScaling.Sharp, 1024, 768, 240, 1, 64, 144, 640, 480, 256)]
     // Smooth at 1920 × 1080, both: 648 across fills 1920 → 592 rows; parts 948 + 379 + 592 = 1919.
     [InlineData(FrameScaling.Smooth, 1920, 1080, 200, 2, 0, 244, 948, 592, 379)]
     // Fill at 1024 × 768, the strip: 448 across → 1024 × 457; parts 731 + 292.
@@ -128,7 +128,7 @@ public class ShrinkToFitTests
     }
 
     [Theory]
-    [InlineData(FrameScaling.Original, 1920, 1080)]
+    [InlineData(FrameScaling.Sharp, 1920, 1080)]
     [InlineData(FrameScaling.Smooth, 1920, 1080)]
     [InlineData(FrameScaling.Scale3x, 1024, 768)]
     public void Clicks_map_through_the_shrunk_frame_and_not_the_panels(FrameScaling s, int vw, int vh)
@@ -146,19 +146,19 @@ public class ShrinkToFitTests
     }
 
     [Fact]
-    public void Off_by_default_remembered_and_stepped_by_keys_pad_and_mouse()
+    public void On_by_default_remembered_and_stepped_by_keys_pad_and_mouse()
     {
         var settings = new ClientSettings();
-        Assert.False(settings.ShrinkToFit);
-        settings.ShrinkToFit = true;
-        Assert.True(ClientSettings.FromJson(settings.ToJson()).ShrinkToFit);
-        Assert.False(ClientSettings.FromJson("{}").ShrinkToFit);
+        Assert.True(settings.ShrinkToFit);                          // on by default since s207
+        settings.ShrinkToFit = false;
+        Assert.False(ClientSettings.FromJson(settings.ToJson()).ShrinkToFit);
+        Assert.True(ClientSettings.FromJson("{}").ShrinkToFit);
 
         settings = new ClientSettings();
         var applied = new List<bool>();
         int saves = 0;
         var shrink = SettingToggle.ShrinkToFit(settings, applied.Add, () => saves++);
-        Assert.Equal("SHRINK TO FIT: OFF", shrink.Row);
+        Assert.Equal("SHRINK TO FIT: ON", shrink.Row);
         Assert.All(shrink.Help, h => Assert.True(h.Length <= 37, h));
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(),
             [new OptionGroup("DISPLAY", [SettingToggle.Scaling(settings, saved: () => { }), shrink])]);
@@ -171,15 +171,15 @@ public class ShrinkToFitTests
         }
         Press(GameAction.MenuDown);
         Press(GameAction.Confirm);                                  // keyboard Enter / pad A
-        Assert.Equal("SHRINK TO FIT: ON", shrink.Row);
+        Assert.Equal("SHRINK TO FIT: OFF", shrink.Row);
         Press(GameAction.MenuRight);                                // arrow / D-pad right
         // Rows: DISPLAY 3, SCALING 4, SHRINK TO FIT 5.
         input.Update(default, default, default, TimeSpan.Zero, _ => null);
         if (screen.MapClick(new ScreenClick(40, 5 * 8 + 4, false)) is { } a)
             input.Inject(a);
         screen.Update(input);
-        Assert.Equal([true, false, true], applied);
-        Assert.Equal((true, 3), (settings.ShrinkToFit, saves));
+        Assert.Equal([false, true, false], applied);
+        Assert.Equal((false, 3), (settings.ShrinkToFit, saves));
     }
 
     [Fact]

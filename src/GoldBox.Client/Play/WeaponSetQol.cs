@@ -5,8 +5,8 @@ using GoldBox.Core.Game;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// The QoL option WEAPON SETS in play (user s86; docs/qol-plan.md "Melee and missile weapons"; off = original): the
-/// setting (<see cref="Settings"/>, read live; null = off, as in tests that do not set it), the session's marks
+/// WEAPON SETS in play (user s86; docs/qol-plan.md "Melee and missile weapons"; standard since s207, user s193: no
+/// switch, the running module may forbid them, <see cref="Allowed"/>), the session's marks
 /// (<see cref="Marks"/>) and their engine save section <c>weaponSets</c>:
 /// <c>{"members": [{"name": "BRIN", "missile": {"index": 2, "item": "2B00000000"}}]}</c> (per marked role the item's
 /// index in the member's pack as saved and its key: type, name words and plus as hex, <see cref="WeaponSetMarks.KeyOf"/>;
@@ -18,17 +18,15 @@ public static class WeaponSetQol
 {
     public const string SectionKey = "weaponSets";
 
-    public static ClientSettings? Settings { get; set; }
-
     /// <summary>The running module allows weapon sets (<c>features.weaponSets</c>, step 18c); default: allowed.</summary>
     public static Func<bool> Allowed { get; set; } = static () => true;
 
-    public static bool On => Settings?.WeaponSets == true && Allowed();
+    public static bool On => Allowed();
 
     /// <summary>The session's marks (one store: a Load replaces them, a new game clears them).</summary>
     public static WeaponSetMarks Marks { get; } = new();
 
-    /// <summary>The weapon sets with the session's marks, or null with the option off.</summary>
+    /// <summary>The weapon sets with the session's marks, or null where the module forbids them.</summary>
     public static WeaponSets? Current(Action<WeaponSets>? hooks = null)
     {
         if (!On)

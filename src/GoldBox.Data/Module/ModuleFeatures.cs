@@ -61,7 +61,7 @@ public sealed record ModuleFeatures
     /// The level play uses: the player's <paramref name="chosen"/> one where the module allows a choice, else
     /// <see cref="DefaultLevel"/> (a save's or a setting's level outside what is allowed reads as the default).
     /// </summary>
-    public DifficultyLevel? Level(DifficultyLevel? chosen) => DifficultyAllowed ? chosen : DefaultLevel;
+    public DifficultyLevel Level(DifficultyLevel chosen) => DifficultyAllowed ? chosen : DefaultLevel;
 
     /// <summary>
     /// A game that keeps its level in its own memory (SotSB's $4CF4, PoD's global 0x26): where the module allows no

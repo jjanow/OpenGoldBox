@@ -35,8 +35,9 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// <summary>The colours of the frame's indices (EGA 0–15 plus the art's own palettes); null = EGA only.</summary>
     public ScreenPalette? Palette { get; init; }
 
-    /// <summary>QoL option: show the frame at 4:3 (each pixel 1.2 times taller), off = square pixels.</summary>
-    public bool Stretch43 { get; init; }
+    /// <summary>Display option: show the frame at 4:3 (each pixel 1.2 times taller), off = square pixels. Set while
+    /// running by the OPTIONS page's STRETCH 4:3 row (the window keeps its size; the frame is laid out again).</summary>
+    public bool Stretch43 { get; set; }
 
     /// <summary>
     /// Docked panels (phase 6 QoL: the party HUD, docs/info-panels.md; the automap, docs/automap.md "Docked panel"):
@@ -347,7 +348,7 @@ public sealed class GoldBoxGame : Game, IScreenHost
         int across = FrameWidth + widths.Sum();
         if (shrink && shown < panels.Count)
         {
-            if (scaling == FrameScaling.Original)
+            if (scaling == FrameScaling.Sharp)
             {
                 int s = Math.Min(viewportWidth / across, viewportHeight / frameHeight);
                 if (s >= 1)

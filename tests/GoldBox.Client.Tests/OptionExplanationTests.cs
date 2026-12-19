@@ -43,7 +43,7 @@ public class OptionExplanationTests
     [Fact]
     public void The_groups_cover_every_page_heading()
     {
-        Assert.Equal(["GENERAL", "DISPLAY", "JOURNAL", "CAMP", "COMBAT", "INFO", "AUTOMAP", "DIFFICULTY", "ITEMS", "CHEATS",
+        Assert.Equal(["GENERAL", "DISPLAY", "CAMP", "INFO", "AUTOMAP", "DIFFICULTY", "ITEMS", "CHEATS",
             "SAVES", "DEBUG", "CONTROLLER"], Groups().Select(g => g.Name));
     }
 

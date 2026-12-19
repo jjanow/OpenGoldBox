@@ -13,8 +13,7 @@ namespace GoldBox.Client.Play;
 /// cref="ClientPlayer.HeldPictureFrame"/>); the spirit's (block 0x4D, $4CFF) frames turn red as they are drawn
 /// (<see cref="CotabRecolouredPicture"/>). BIGPIC 122 covers the close-up. The fireworks <c>:09f4</c> run as the program
 /// (<see cref="CotabFireworks"/>, on the game's generator) over the screen they read back (<see cref="CotabFireworksSurface"/>).
-/// With <c>pagesWait</c> (QoL <see cref="ClientSettings.EndingPagesWait"/>) the one timed page, the spirit's page 4,
-/// waits for a key under the program's key line once the spirit has turned red; the fireworks run until a key either way.
+/// The one timed page, the spirit's page 4, waits for a key (standard since s207, <see cref="CotabEndGame.Steps"/>) under the program's key line once the spirit has turned red; the fireworks run until a key either way.
 /// </summary>
 public static class CotabEndScreens
 {
@@ -22,13 +21,13 @@ public static class CotabEndScreens
     public const ushort KeyLine = 0x0D5B;
 
     public static void Run(ClientPlayer player, TextWindow text, Func<PlayerRequest, object?> ask, EclMemory memory,
-        Func<ushort, string?> unitText, string fallbackKeyLine, TurboPascalRandom? random = null, bool pagesWait = false)
+        Func<ushort, string?> unitText, string fallbackKeyLine, TurboPascalRandom? random = null)
     {
         random ??= new TurboPascalRandom((uint)Environment.TickCount);
         CotabEndGame.Begin(memory);
         try
         {
-            foreach (var step in CotabEndGame.Steps(memory.GameSpeed, pagesWait))
+            foreach (var step in CotabEndGame.Steps(memory.GameSpeed))
             {
                 CotabEndGame.Apply(memory, step);
                 switch (step)

@@ -49,6 +49,48 @@ public class CampScreenTests
         }, s);
     }
 
+    [Theory]
+    [InlineData("por")]
+    [InlineData("cotab")]
+    [InlineData("sotsb")]
+    public void Rest_and_fix_leave_the_camp_line_where_the_games_cells_make_rest_never_safe(string game)
+    {
+        // Step 18e: PoR's own camp menu (0x196A0), Curse's (tpov_009d:242b) and SotSB's (tpov_00e1:30df) always show
+        // Rest; the shell's 1992 rule (CampRules1992.RestOffered) runs on each game's interruption cells: PoR's
+        // $6DD2 / $6DD3, Curse's and SotSB's $7ED2 / $7ED3. Percent 100 with a roll every tick hides REST and FIX (and
+        // the Magic line's REST); 99 %, or 2 ticks between rolls, keeps them.
+        var profile = game switch
+        {
+            "cotab" => GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13,
+            "sotsb" => GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13,
+            _ => null,
+        };
+        var memory = profile is null ? new EclMemory() : new EclMemory(profile: profile);
+        var (safe, percent) = CampRest.InterruptCells(memory);
+        Assert.Equal(game == "por" ? (CampRest.SafeTicksCell, CampRest.InterruptPercentCell)
+            : (CampRest.CotabSafeTicksCell, CampRest.CotabInterruptPercentCell), (safe, percent));
+        var (t, _) = Context(new Script(), Member("A"));
+        var c = Camp(t, memory);
+        var rules = CampScreens.CampRulesOf(c);
+        var magic = CampScreens.MagicRulesOf(c);
+
+        void Expect(ushort ticks, ushort pct, bool offered)
+        {
+            memory.Write(safe, ticks);
+            memory.Write(percent, pct);
+            Assert.Equal(offered, ShellCamp.Offered(rules).Contains(ShellCamp.Entry.Rest));
+            if (rules.Fix is not null || !offered)
+                Assert.Equal(offered && rules.Fix is not null, ShellCamp.Offered(rules).Contains(ShellCamp.Entry.Fix));
+            Assert.Equal(offered, ShellMagic.Offered(magic).Contains(ShellMagic.Entry.Rest));
+        }
+
+        Expect(0, 0, true); // the script init's zeros: no rolls
+        Expect(1, 100, false);
+        Expect(1, 255, false);
+        Expect(1, 99, true);
+        Expect(2, 100, true);
+    }
+
     /// <summary>A camp on a hand-made party: spells 3 (cleric 1, one member), 5 (cleric 1, caster), 15 (magic-user 1,
     /// combat only); every generator draw 0.</summary>
     internal static CampContext Camp(TradeContext t, EclMemory? memory = null, List<char>? saved = null,

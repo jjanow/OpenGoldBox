@@ -11,10 +11,20 @@ whole.
 |---|---|---|---|
 | Treasures of the Savage Frontier v1.00 (`totsf/v1.00_1992_3.5in-720K`, PGPP [!]) | `GAME.EXE` + `GAME.OVR` (Turbo Pascal 6, EXEPACK) | retrore project `~/snap/ghidra/common/totsf100/proj` | `tpov_NNNN:xxxx`; DS = paragraph 0x0C3E |
 | Buck Rogers: Matrix Cubed v1.0 (`mc/v1.0_1992-01_5.25in-1.2M`) | `START.EXE` + `GAME.OVR` (Turbo Pascal 6, EXEPACK) | retrore project `~/snap/ghidra/common/mc10/proj` | `tpov_NNNN:xxxx`; DS = paragraph 0x0E87 |
-| The Dark Queen of Krynn v1.1 (`dqok/v1.1_wizardworks-ce-vol2_3.5in-1.44M`) | `DQK.EXE` (Borland C, RTLink/Plus overlays) | capstone on the file (no Ghidra project: retrore does not map RTLink overlays) | "DQK file 0x…" = offset in `DQK.EXE`; DS = file 0x63A20 (`survey-dqk.md` section 8) |
+| The Dark Queen of Krynn v1.1 (`dqok/v1.1_wizardworks-ce-vol2_3.5in-1.44M`) | `DQK.EXE` (Borland C, RTLink/Plus overlays) | capstone on the file; since s207 also retrore project `~/snap/ghidra/common/dqk/proj` (a flattened copy, below) | "DQK file 0x…" = offset in `DQK.EXE`; DS = file 0x63A20 (`survey-dqk.md` section 8) |
 
 Both retrore projects were made as `por13` / `cotab13`: `retrore load GAME.EXE --base-segment 0 --overlay GAME.OVR -o
 X.export`, then `retrore ghidra import X.export proj`. Pools of Darkness (`pod110`) was compared where TotSF matches it.
+
+DQK's project (s207): retrore has no RTLink/Plus loader, so `tools/scripts/dqk_flatten.py DQK.EXE DQKFLAT.EXE map.json`
+first writes one MZ with every overlay at a segment of its own (root as linked, data at its link segment 0x322E,
+overlay fixups turned into MZ relocations, each root stub turned into a direct `jmp far`), then `retrore load
+DQKFLAT.EXE --base-segment 0 -o dqk.export` and `retrore ghidra import dqk.export proj`. The overlay table (link
+segment, flat segment, file offset) and the address formula are in the project's `README.md`. Ghidra's segments are
+64 KB-aligned while an overlay holds several real code segments, so `jmp cs:[bx+…]` switch tables resolve wrongly and
+such routines are read with capstone on the export's `image.bin`. Overlay code that names another overlay's link
+segment directly is pointed at the overlay that can be resident beside it (overlays 4–8 → overlay 3, unique;
+overlays 1–2 → overlay 0 or 3, overlay 0 chosen: an inference `[?]`).
 
 TotSF is built on PoD's program: the same character record (status +0x1ED, in play +0x1EE, HP +0x1FC, max HP +0xB2,
 abilities +0x151 / maxima +0x15F, race +0xAD, party link +0x1E3) and the same game block (a far pointer, TotSF DS:7E10,
@@ -137,7 +147,32 @@ Drawn after each move, not in game mode 3 (combat), on row 15, cleared from colu
 ### INV
 
 TotSF's adventure menu is "Move Area Cast View Encamp Search Look" and MC's "Move Area View Look Change Save": neither
-has INV. Only DQK has it ("Move Area Cast View Encamp Search Look Inv", DS:5088); its handler was not read `[?]`.
+has INV. Only DQK has it ("Move Area Cast View Encamp Search Look Inv", DS:5088, far pointer DS:3EE2).
+
+**DQK's adventure menu** (overlay 6, DQK file 0x43DC5; project `6000:3b05`, real CS link 0x291E) shows the line through
+the menu routine (root 0BDB:1AEF) and switches on the word's index with a jump table (file 0x43E6A): 0 MOVE … 7 INV.
+INV (index 7, file 0x43F4F) calls the INV routine, then redraws the screen (root 077E:1AD1) and goes back to the menu.
+
+**INV** (DQK file 0x43CA1; project `6000:39e1`, real `291E:0241`), read whole:
+
+- **The special items are not item records.** They are 40 party-wide flag bytes in the game block (the far buffer
+  DS:B20F, which scripts see as VM addresses 0x0001–0x0400, `survey-dqk.md` "VM memory"): **game bytes 0x6F–0x96**,
+  one per special item k = 0–39 (byte 0x6F + k). A nonzero byte means the party holds item k; only ECL scripts set
+  them (no item record, character or inventory is read). The flag is the whole byte, not a bit. VM address = byte
+  offset: the VM reader (file 0x40B57) reads a plain game byte as `es:[DS:B20F + address]` with the address
+  unadjusted, the same value its classifier sorts into the 0x0001–0x0400 range.
+- The names are a fixed table of 40 far pointers at **DS:78C8** (item k at DS:78C8 + 4k): 30 named quest objects
+  (keys, passes, the Oracle pieces as one name per count held, uniforms, …) and 10 unused placeholders ("Item 30" to
+  "Item 39").
+- It counts the nonzero bytes. None: it prints "Empty!" (DS:7B8F) in the text window (root 077E:153C) and returns.
+- Otherwise it builds a list (root 0BDB:0547) of the held items' names in k order (byte 0x6F first), clears the
+  screen (root 10B2:0030 and 0BDB:0047), and shows it with the list-page routine (root 0BDB:1F25) under the one-word
+  menu "Exit" (DS:4EF8 through DS:3EE6), list box from row 1, column 1, 0x26 × 0x16 (38 × 22) `[?]`: which numbers are
+  width and height.
+- The shell's page heading and its no-items line are ours (presentation); the list rule is
+  `ShellAdventure.SpecialItemList`. No module format carries the flags or the names yet, so no game offers INV.
+- **Picks do nothing:** the routine ignores the list routine's result, frees the list (root 0BDB:05FB) and returns. INV
+  is a view; using a special item happens only where a script tests its byte.
 
 ## 5. DISPLAY and LOAD from camp
 
@@ -166,3 +201,21 @@ LOAD (file 0x476AE):
   camp ends. Where DS:AE5B is set and cleared was not read `[?]`.
 
 SAVE in the same camp saves, then asks whether to quit to DOS (DS:4776) and quits on Yes.
+
+### REST and FIX on PoR, Curse and SotSB (step 18e, s207)
+
+The three earlier games have the same two area cells, written by the area scripts' camp vectors and cleared by the
+script init: PoR's $6DD2 (ticks between interruption rolls) / $6DD3 (the roll's percent), Curse's and SotSB's
+$7ED2 / $7ED3 (Curse `tpov_00b6:0cef`, [DS:4FB6] + 0x5A4 / + 0x5A6; SotSB's rest unit `tpov_010c` on the same cells,
+`sotsb-town.md`, `sotsb-difficulty.md`). Their rest (PoR 0x24A66, `CampRest.Run`) rolls 1d100 ≤ percent each time the
+tick count reaches the safe ticks, so percent ≥ 100 with safe ticks 1 interrupts at the first tick: the 1992 "never
+safe" case. Their own camp menus never look at the cells: PoR's 0x196A0 (`tpov_0075:1e6f`) passes the fixed line
+DS:0508, Curse's `tpov_009d:242b` the fixed DS:042E ("Save View Magic Rest Alter Fix Exit"), SotSB's `tpov_00e1:30df`
+the fixed DS:03D7; each dispatches R and F unconditionally (read s207, retrore decomp). Their Magic menus (PoR 0x18C22
+DS:0531, Curse `tpov_009d:14d5`, SotSB `tpov_00e1:1757` DS:0400) pass fixed lines too. So in the originals REST is
+always offered and an unsafe area's rest is interrupted at once.
+
+By the s193 rule (1992 features standard) the shell's camp applies `CampRules1992.RestOffered` on each game's own
+cells (`CampRest.RestOffered`, wired in `CampScreens.CampRulesOf` and `MagicRulesOf`): REST and FIX leave the camp
+line, and REST the Magic line, where the rest is never safe. Test:
+`CampScreenTests.Rest_and_fix_leave_the_camp_line_where_the_games_cells_make_rest_never_safe` (por, cotab, sotsb).

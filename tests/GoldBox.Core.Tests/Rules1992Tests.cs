@@ -65,7 +65,6 @@ public class Rules1992Tests
         Assert.Equal(term, DifficultyToHit.PartyTerm(level));
         Assert.Equal(3 + term, DifficultyToHit.Modifier(true, 3, 7, level));
         Assert.Equal(7, DifficultyToHit.Modifier(false, 3, 7, level));
-        Assert.Equal(3, DifficultyToHit.Modifier(true, 3, 7, null));
     }
 
     [Fact]

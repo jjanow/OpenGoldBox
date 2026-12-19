@@ -14,7 +14,7 @@ public sealed class OptionHooks
     public Action<FrameScaling>? Scaling { get; init; }
     public Action<bool>? ShrinkToFit { get; init; }
     public Action<bool>? Font { get; init; }
-    public Action<bool>? Journal { get; init; }
+    public Action<bool>? Stretch { get; init; }
     public Action<bool>? Debug { get; init; }
     public Func<IReadOnlyList<PadInfo>>? Pads { get; init; }
     public Func<int, GamePadState>? PadState { get; init; }
@@ -30,11 +30,9 @@ public sealed class OptionHooks
 /// </summary>
 public static class OptionGroups
 {
-    /// <summary>The GENERAL group: the older QoL settings (off = original) and the updater rows.</summary>
+    /// <summary>The GENERAL group: the animation speed, the running game's Amiga folder and the updater rows.</summary>
     public static IReadOnlyList<SettingToggle> General(ClientSettings settings, OptionHooks hooks) =>
     [
-        SettingToggle.AfterDefeat(settings, hooks.Saved),
-        SettingToggle.EndingPages(settings, hooks.Saved),
         SettingToggle.Animation(settings, hooks.Animation, hooks.Saved),
         // The running game's Amiga folder; at the main menu (no game) the library's ADD A GAME sets them.
         .. settings.CurrentGame is null ? Array.Empty<SettingToggle>() : [SettingToggle.AmigaFolder(settings, hooks.RunningAmigaFolder, hooks.Saved)],
@@ -49,14 +47,13 @@ public static class OptionGroups
         new OptionGroup("DISPLAY", [
             SettingToggle.Scaling(settings, hooks.Scaling, hooks.Saved),
             SettingToggle.ShrinkToFit(settings, hooks.ShrinkToFit, hooks.Saved),
-            SettingToggle.Font(settings, hooks.Font, hooks.Saved)]),
-        new OptionGroup("JOURNAL", [SettingToggle.Journal(settings, hooks.Journal, hooks.Saved)]),
+            SettingToggle.Font(settings, hooks.Font, hooks.Saved),
+            SettingToggle.Stretch(settings, hooks.Stretch, hooks.Saved)]),
         new OptionGroup("CAMP", [SettingToggle.SpellSets(settings, hooks.Saved)]),
-        new OptionGroup("COMBAT", [SettingToggle.WeaponSets(settings, hooks.Saved)]),
         new OptionGroup("INFO", [SettingToggle.PartyHud(settings, null, hooks.Saved)]),
         new OptionGroup("AUTOMAP", SettingToggle.AutomapGroup(settings, hooks.Saved)),
         new OptionGroup("DIFFICULTY", [SettingToggle.Difficulty(settings, hooks.Saved)]),
-        new OptionGroup("ITEMS", [SettingToggle.ItemDetails(settings, hooks.Saved), SettingToggle.SortItems(settings, hooks.Saved)]),
+        new OptionGroup("ITEMS", [SettingToggle.SortItems(settings, hooks.Saved)]),
         new OptionGroup("CHEATS", [SettingToggle.AutoIdentify(settings, hooks.Saved), SettingToggle.AutoAmmo(settings, hooks.Saved),
             SettingToggle.QuickOff(settings, hooks.Saved), .. SettingToggle.PartyTools(settings, hooks.Saved)]),
         new OptionGroup("SAVES", SettingToggle.SaveOptions(settings, hooks.Saved)),

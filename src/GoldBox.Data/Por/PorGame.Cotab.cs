@@ -122,7 +122,7 @@ public sealed partial class PorGame
         CotabStartState start)
     {
         var g = new PorGame(content, art, player, seed);
-        player.Qol?.Reset(); // no save: the QoL sections start empty
+        player.Qol?.NewGame(); // no save: the QoL sections start empty, the new game's settings at their defaults
         var m = g.Memory;
         m.Write(0x4BE6, 1); // DGROUP_4fb2 + 0x1cc
         m.Write(CotabStartMenu.ScriptCell, 0); // + 0x1e4

@@ -273,14 +273,14 @@ public sealed partial class ClientPlayer : IPodPlayer
 
     // ---- Saves -----------------------------------------------------------------------------------------------------
 
-    /// <summary>The slot a Pools of Darkness save goes into: the save list while it is on (<see cref="SaveBook.PageOn"/>), else
+    /// <summary>The slot a Pools of Darkness save goes into: the save list wherever a <see cref="SaveBook"/> is set, else
     /// <paramref name="menu"/>, the program's slot menu; null: given up.</summary>
     public char? PickSaveSlot(Func<char?> menu) =>
-        Saves is { PageOn: true } book ? SavePages.PickSave(book, runner.Ask) : menu();
+        Saves is { } book ? SavePages.PickSave(book, runner.Ask) : menu();
 
     /// <summary>The slot a Pools of Darkness load reads, as <see cref="PickSaveSlot"/>.</summary>
     public char? PickLoadSlot(Func<char?> menu) =>
-        Saves is { PageOn: true } book ? SavePages.PickLoad(book, runner.Ask) : menu();
+        Saves is { } book ? SavePages.PickLoad(book, runner.Ask) : menu();
 
     /// <summary>Writes <paramref name="game"/> into <paramref name="slot"/> of the player's save book, its sections with it;
     /// the path.</summary>

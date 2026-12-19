@@ -1,13 +1,14 @@
-# The in-game journal (QoL option JOURNAL)
+# The in-game journal (JOURNAL)
 
 The Gold Box games send the player to a printed Adventurer's Journal: a text says to read an entry, and the entry's
-text is on paper. The game files hold no journal text, only the numbers the area texts print. The option JOURNAL
+text is on paper. The game files hold no journal text, only the numbers the area texts print. The JOURNAL
 keeps a list of those numbers, with where and when the party saw them, so the player can look them up in their own
 printed journal (user decision: numbers only, no page table).
 
 No original game keeps such a list; it is ours. Gold Box Companion shows journal entries over the game window (by
-number, from the manual PDFs), which is a different thing. Option off (the default) = the original: nothing is
-recorded and the journal key does nothing.
+number, from the manual PDFs), which is a different thing. Built as an option (off by default); standard since s207
+(backlog step 18d, the s193 rule): every played game records (`JournalLog.Recording`), the `Journal` setting and its
+OPTIONS row are gone (an older settings file's key is ignored). No module `features` switch forbids it (none asked).
 
 ## How entries are detected (PoR)
 
@@ -73,8 +74,7 @@ The engine save's `qol.journal` section (docs/module-format.md section 15, `QolS
 
 `kind` is `entry`, `tale` or `proclamation` (missing reads as `entry`); `n` is the number (a proclamation's value,
 shown in Roman numerals); `map` is null where the area has none. The section is written only when the list is not
-empty, so a game with the option never on saves exactly as without it. Turning the option off keeps the list (it is still
-saved). A Load takes the save's list (empty for a save without the section); a new game and an area jump start empty
+empty, so a save made before any entry was seen has no section. A Load takes the save's list (empty for a save without the section); a new game and an area jump start empty
 (`QolSaveSections.Reset`, added for this: every section gets null). Exporting to the DOS game's own files drops it.
 
 ## Screen and keys
@@ -87,7 +87,7 @@ Controls or a right click go back.
   stick's directions are the fight's diagonals, J is the hall's J. Rebindable on the controls screen.
 - Mouse: the controls screen's OPEN JOURNAL row.
 - Pad: also the JOURNAL entry of the quick menu (hold Back, `qol-plan.md` Lane I "Quick menu"), where F2 would open it.
-- Only on the command line (3D view or overland) with no question pending, and only with the option on.
+- Only on the command line (3D view or overland) with no question pending.
 
 ## Checked
 

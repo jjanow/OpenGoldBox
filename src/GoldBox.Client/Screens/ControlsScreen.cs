@@ -546,7 +546,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     }
 }
 
-/// <summary>A remembered text setting the controls screen edits (the start word, <see cref="ClientSettings.ProgramWord"/>).</summary>
+/// <summary>A text setting the controls screen edits (the start word, <see cref="Play.ClientPlayer.ProgramWord"/>).</summary>
 public sealed class WordSetting(Func<string?> get, Action<string?> set)
 {
     public string? Value

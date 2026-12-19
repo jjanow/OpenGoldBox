@@ -363,12 +363,22 @@ public class HallWordTests
         Assert.Equal(first, Play.HallScreens.ParamStr1(tail));
 
     [Fact]
-    public void The_param_option_is_given_and_cleared()
+    public void The_start_word_is_a_session_flag_and_its_row_needs_the_debug_tools()
     {
-        Assert.Equal("W", ClientOptions.Parse(["--param", "W"]).ProgramWord);
-        Assert.Equal("", ClientOptions.Parse(["--no-param"]).ProgramWord);
-        Assert.Null(ClientOptions.Parse([]).ProgramWord);
-        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--param"]));
+        // s207: the setting and --no-param are gone; the word is the session's: --param WORD (dev flag, never
+        // remembered) or the controls screen's START WORD row, which is there only with DEBUG TOOLS on.
+        Assert.Equal("W", ClientOptions.Parse(["--param", "W"]).StartWord);
+        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--no-param"]));
+        using var runner = new Play.ScriptRunner();
+        var player = new Play.ClientPlayer(runner, () => new Core.Ecl.EclMemory());
+        Assert.Null(player.ProgramWordSetting);
+        bool debug = true;
+        player.DebugOn = () => debug;
+        var row = Assert.IsType<Screens.WordSetting>(player.ProgramWordSetting);
+        row.Value = "STING";
+        Assert.Equal("STING", player.ProgramWord);
+        debug = false;
+        Assert.Null(player.ProgramWordSetting);
     }
 
     [Fact]

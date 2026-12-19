@@ -73,7 +73,7 @@ public class ModuleFeatureChecksTests
     [Fact]
     public void Automap_forbidden_turns_the_automap_off_and_everywhere_forbidden_keeps_the_scripts_limit()
     {
-        var settings = new ClientSettings { Automap = true, AutomapEverywhere = true };
+        var settings = new ClientSettings();
         var qol = new QolSaveSections();
         var open = new AutomapSession(settings, qol, () => { });
         Assert.True(open.On);

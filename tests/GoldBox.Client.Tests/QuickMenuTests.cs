@@ -221,7 +221,11 @@ public class QuickMenuGameTests
         public void Draw(IndexedFrame frame, ActionInput input) { }
     }
 
-    private sealed record Rig(ExploreScreen Screen, StackHost Host, ActionInput Input, ClientSettings Settings, ScriptRunner Runner);
+    private sealed record Rig(ExploreScreen Screen, StackHost Host, ActionInput Input, ClientSettings Settings, ScriptRunner Runner)
+    {
+        /// <summary>Stands for the running module allowing the automap (standard since s207, no setting).</summary>
+        public bool AutomapOn { get; set; }
+    }
 
     private static Rig? Start(bool debug)
     {
@@ -235,7 +239,8 @@ public class QuickMenuGameTests
         game = PorGame.FromSave(dir, art, dir.Find("SAVGAMA.DAT")!,
             new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true), 1);
         var host = new StackHost();
-        var settings = new ClientSettings();
+        var settings = new ClientSettings { PartyHud = false }; // on by default since s207
+        Rig? rig = null;
         var g = game;
         var highlight = new MenuHighlight { Index = ExploreScreen.LoadMenuIndex(game.Content.SaveFolder, 'A') };
         var screen = new ExploreScreen(game, player, runner, host, highlight: highlight)
@@ -245,14 +250,14 @@ public class QuickMenuGameTests
                 Fight = player.FightView,
                 Party = () => g.Memory.Party,
             },
-            Automap = () => settings.Automap ? new Dummy() : null,
-            AutomapOn = () => settings.Automap,
-            Journal = () => settings.Journal ? new Dummy() : null,
+            Automap = () => rig!.AutomapOn ? new Dummy() : null,
+            AutomapOn = () => rig!.AutomapOn,
+            Journal = () => new Dummy(),                         // the journal is standard since s207
             DebugMonitor = () => debug ? new Dummy() : null,
             DebugMonitorOn = () => debug,
         };
         host.Screens.Push(screen);
-        return new Rig(screen, host, new ActionInput(InputBindings.Defaults()), settings, runner);
+        return rig = new Rig(screen, host, new ActionInput(InputBindings.Defaults()), settings, runner);
     }
 
     private static void Frame(Rig r, bool back, int ms)
@@ -273,14 +278,14 @@ public class QuickMenuGameTests
     {
         var r = Start(debug: false)!;
         using var _ = r.Runner;
-        // Every option off, no debug tools: nothing to offer, so the hold falls back to the tap (Controls) on release.
+        // Party HUD and automap off, no debug tools: the journal alone (standard since s207) is on offer.
         Hold(r, 0);
-        Assert.Same(r.Screen, r.Host.Screens.Peek());
+        Assert.Equal(["JOURNAL"], Assert.IsType<QuickMenuScreen>(r.Host.Screens.Peek()).Entries
+            .Where(e => e.Open is not null).Select(e => e.Label));
         Frame(r, false, 500);
-        Assert.IsType<ControlsScreen>(r.Host.Screens.Peek());
         r.Host.Pop();
 
-        r.Settings.Automap = r.Settings.Journal = r.Settings.PartyHud = true;
+        r.AutomapOn = r.Settings.PartyHud = true;
         Frame(r, true, 1000);
         Frame(r, false, 1100);                                  // a tap
         Assert.IsType<ControlsScreen>(r.Host.Screens.Peek());
@@ -302,7 +307,7 @@ public class QuickMenuGameTests
         Assert.Same(r.Screen, r.Host.Screens.Peek());
 
         // The automap off: greyed, and the menu starts on the next entry that opens.
-        r.Settings.Automap = false;
+        r.AutomapOn = false;
         r.Settings.PartyHud = false;
         Hold(r, 3000);
         menu = Assert.IsType<QuickMenuScreen>(r.Host.Screens.Peek());

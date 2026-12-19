@@ -155,18 +155,15 @@ public class JournalTests(ITestOutputHelper output)
         Assert.True(keys.Pressed(GameAction.Journal));
     }
 
+    /// <summary>The journal is standard since s207: no OPTIONS row, a new log records, an old settings file's key is ignored.</summary>
     [Fact]
-    public void The_option_is_off_by_default_and_remembered()
+    public void The_journal_has_no_switch_and_records_by_default()
     {
-        var settings = new ClientSettings();
-        Assert.False(settings.Journal);
-        bool? applied = null;
-        var t = SettingToggle.Journal(settings, v => applied = v, () => { });
-        Assert.Equal("JOURNAL: OFF", t.Row);
-        Assert.All(t.Help, h => Assert.True(h.Length <= 37, h));
-        t.Flip();
-        Assert.True(applied);
-        Assert.True(ClientSettings.FromJson(settings.ToJson()).Journal);
+        Assert.True(new JournalLog().Recording);
+        var groups = OptionGroups.Build(new ClientSettings(), new OptionHooks { Saved = () => { } });
+        Assert.DoesNotContain(groups, g => g.Name == "JOURNAL");
+        Assert.DoesNotContain(groups.SelectMany(g => g.Toggles), t => t.Label == "JOURNAL");
+        Assert.DoesNotContain("Journal", ClientSettings.FromJson("{\"Journal\": false}").ToJson());
     }
 
     /// <summary>
@@ -243,7 +240,8 @@ public class JournalTests(ITestOutputHelper output)
         var place = JournalPlace.Of(game);
         Assert.Equal((20, 15, 4, Facing.West, 10, 50), (place.Script, place.X, place.Y, place.Facing, place.Hours, place.Minutes));
         player.Journal.Where = () => JournalPlace.Of(game);
-        player.Print("SEE ENTRY 9.", true);                     // off: nothing
+        player.Journal.Recording = false;                       // (tests only since s207) off: nothing
+        player.Print("SEE ENTRY 9.", true);
         Assert.Empty(player.Journal.Entries);
         player.Journal.Recording = true;
         player.Print("WRITE DOWN ENTRY ", true);

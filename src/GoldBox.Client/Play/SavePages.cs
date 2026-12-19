@@ -4,7 +4,8 @@ namespace GoldBox.Client.Play;
 /// The save list pages (phase 6 lane F, docs/saves-qol.md), run on the logic thread through the screen's requests:
 /// a <see cref="ListRequest"/> page (keyboard, mouse and pad as every list page) and a <see cref="TextRequest"/> for a
 /// backup's note (typed, or picked from the letter grid with the pad or mouse). Used in place of the program's slot
-/// menus while <see cref="SaveBook.PageOn"/>; with it off the callers ask the program's menus as before.
+/// menus wherever a <see cref="SaveBook"/> is set (standard since s207); without one (a test host) the callers ask the
+/// program's menus.
 /// </summary>
 public static class SavePages
 {
@@ -48,8 +49,7 @@ public static class SavePages
                 at.Add(e);
             }
             var actions = new List<string> { LoadWord };
-            if (book.Settings.SaveBackups)
-                actions.Add(BackupsWord);
+            actions.Add(BackupsWord);
             actions.Add(ExitWord);
             int exit = actions.Count - 1;
             var a = ask(new ListRequest(Header("LOAD WHICH GAME?"), rows, actions, exit)
@@ -85,7 +85,7 @@ public static class SavePages
             return null;
         char slot = slots[a.Row];
         book.PendingNote = null;
-        if (book.Settings.SaveBackups && book.PathOf(slot) is not null
+        if (book.PathOf(slot) is not null
             && ask(new TextRequest(NotePrompt, false, NoteLength) { KeepsCase = false }) is string note)
             book.PendingNote = note.Trim() is { Length: > 0 } t ? t : null;
         return slot;

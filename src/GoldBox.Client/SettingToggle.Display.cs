@@ -1,10 +1,10 @@
 namespace GoldBox.Client;
 
-/// <summary>Lane I's rows on the OPTIONS page (groups DISPLAY and JOURNAL).</summary>
+/// <summary>The DISPLAY group's rows on the OPTIONS page.</summary>
 public sealed partial class SettingToggle
 {
     /// <summary>
-    /// QoL <see cref="ClientSettings.ScalingChoice"/>: ORIGINAL (off), FILL, SMOOTH, SCALE2X, SCALE3X. Each change is
+    /// <see cref="ClientSettings.ScalingChoice"/>: SHARP (the default), FILL, SMOOTH, SCALE2X, SCALE3X. Each change is
     /// saved and handed to <paramref name="apply"/> (the window's <see cref="GoldBoxGame.Scaling"/>).
     /// </summary>
     public static SettingToggle Scaling(ClientSettings settings, Action<FrameScaling>? apply = null, Action? saved = null) =>
@@ -17,14 +17,14 @@ public sealed partial class SettingToggle
             },
             ["FILL FITS THE WINDOW, SMOOTH FILTERS;", "SCALE2X/3X: PIXEL-ART SCALER + FILTER"])
         {
-            Explanation = "HOW THE 320X200 PICTURE FILLS THE WINDOW. ORIGINAL: THE LARGEST WHOLE MULTIPLE, SHARP " +
+            Explanation = "HOW THE 320X200 PICTURE FILLS THE WINDOW. SHARP: THE LARGEST WHOLE MULTIPLE, SHARP " +
                 "PIXELS, BLACK BARS. FILL: AS LARGE AS FITS, SHARP BUT UNEVEN PIXELS. SMOOTH: FILL, FILTERED. " +
-                "SCALE2X, SCALE3X: A PIXEL-ART SCALER, THEN SMOOTH. ORIGINAL IS THE GAME'S LOOK. OURS: NO GOLD BOX " +
+                "SCALE2X, SCALE3X: A PIXEL-ART SCALER, THEN SMOOTH. SHARP IS THE DEFAULT. OURS: NO GOLD BOX " +
                 "GAME HAS IT.",
         };
 
     /// <summary>
-    /// QoL <see cref="ClientSettings.ShrinkToFit"/>: OFF (a panel with no room is left out) or ON (frame and panels
+    /// <see cref="ClientSettings.ShrinkToFit"/>: OFF (a panel with no room is left out) or ON (frame and panels
     /// shrink together until all fit). Each change is saved and handed to <paramref name="apply"/> (the window's
     /// <see cref="GoldBoxGame.ShrinkToFit"/>).
     /// </summary>
@@ -39,15 +39,15 @@ public sealed partial class SettingToggle
         {
             Explanation = "WHEN THE SIDE PANELS (PARTY HUD, AUTOMAP PANEL) DO NOT FIT BESIDE THE GAME AT ITS SCALE. " +
                 "OFF: A PANEL WITH NO ROOM IS LEFT OUT, SO THE GAME NEVER GETS SMALLER. ON: GAME AND PANELS SHRINK " +
-                "TOGETHER UNTIL EVERY PANEL FITS. OFF IS THE DEFAULT. OURS: NO GOLD BOX GAME HAS PANELS.",
+                "TOGETHER UNTIL EVERY PANEL FITS. ON IS THE DEFAULT. OURS: NO GOLD BOX GAME HAS PANELS.",
         };
 
     /// <summary>
-    /// QoL <see cref="ClientSettings.ReadableFont"/>: ORIGINAL (off, the game's font) or READABLE. Each change is saved
+    /// <see cref="ClientSettings.ReadableFont"/>: GAME (the default, the game's font) or READABLE. Each change is saved
     /// and handed to <paramref name="apply"/> (the fonts' <see cref="Core.Explore.TextFont.Readable"/>).
     /// </summary>
     public static SettingToggle Font(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
-        new("FONT", ["ORIGINAL", "READABLE"], () => settings.ReadableFont ? 1 : 0, i =>
+        new("FONT", ["GAME", "READABLE"], () => settings.ReadableFont ? 1 : 0, i =>
         {
             settings.ReadableFont = i != 0;
             apply?.Invoke(settings.ReadableFont);
@@ -55,29 +55,26 @@ public sealed partial class SettingToggle
         },
             ["READABLE: A CLEARER FONT IN THE SAME", "8X8 CELLS (RUNES KEEP THE GAME'S)"])
         {
-            Explanation = "ORIGINAL: THE GAME'S OWN FONT. READABLE: A CLEARER FONT DRAWN FOR THIS PROJECT, IN THE " +
+            Explanation = "GAME: THE GAME'S OWN FONT. READABLE: A CLEARER FONT DRAWN FOR THIS PROJECT, IN THE " +
                 "SAME 8X8 CELLS, SO NOTHING MOVES. IT REPLACES LETTERS, DIGITS AND PUNCTUATION ONLY; RUNES, BOX " +
-                "LINES AND OTHER GRAPHIC SIGNS KEEP THE GAME'S. ORIGINAL IS THE ORIGINAL GAME. OURS.",
+                "LINES AND OTHER GRAPHIC SIGNS KEEP THE GAME'S. GAME IS THE DEFAULT. OURS.",
         };
 
     /// <summary>
-    /// QoL <see cref="ClientSettings.Journal"/>: OFF (the original) or ON (entries recorded, the journal key opens the
-    /// list). Each change is saved and handed to <paramref name="apply"/>.
+    /// <see cref="ClientSettings.Stretch43"/>: OFF (square pixels, the default) or ON (the picture 1.2 times taller, as on
+    /// a 4:3 CRT). Each change is saved and handed to <paramref name="apply"/> (the window's <see cref="GoldBoxGame.Stretch43"/>).
     /// </summary>
-    public static SettingToggle Journal(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
-        new("JOURNAL", ["OFF", "ON"], () => settings.Journal ? 1 : 0, i =>
+    public static SettingToggle Stretch(ClientSettings settings, Action<bool>? apply = null, Action? saved = null) =>
+        new("STRETCH 4:3", ["OFF", "ON"], () => settings.Stretch43 ? 1 : 0, i =>
         {
-            settings.Journal = i != 0;
-            apply?.Invoke(settings.Journal);
+            settings.Stretch43 = i != 0;
+            apply?.Invoke(settings.Stretch43);
             (saved ?? settings.Save)();
         },
-            ["ON: LISTS THE ENTRIES THE TEXTS NAME,", "WHERE AND WHEN; KEY ON CONTROLS PAGE"])
+            ["ON: PIXELS 1.2 TIMES TALLER, AS ON", "A 4:3 MONITOR OF THE TIME"])
         {
-            Explanation = "THE TEXTS SEND YOU TO NUMBERED ENTRIES OF THE PRINTED ADVENTURER'S JOURNAL. ON: EACH " +
-                "ENTRY, TAVERN TALE AND PROCLAMATION A TEXT NAMES IS LISTED WITH WHERE AND WHEN SEEN; F2 ON THE " +
-                "COMMAND LINE OPENS THE LIST. NUMBERS ONLY. OFF IS THE ORIGINAL GAME. OURS: NO GOLD BOX GAME HAS IT.",
-            PadExplanation = "THE TEXTS SEND YOU TO NUMBERED ENTRIES OF THE PRINTED ADVENTURER'S JOURNAL. ON: EACH " +
-                "ENTRY, TAVERN TALE AND PROCLAMATION A TEXT NAMES IS LISTED WITH WHERE AND WHEN SEEN; RSTICK DOWN " +
-                "(OR HOLD BACK: QUICK MENU) OPENS THE LIST. NUMBERS ONLY. OFF IS THE ORIGINAL GAME. OURS.",
+            Explanation = "THE 320X200 PICTURE WAS SHOWN ON 4:3 MONITORS, WHERE EACH PIXEL WAS TALLER THAN WIDE. ON: " +
+                "THE PICTURE IS STRETCHED 1.2 TIMES IN HEIGHT, AS IT LOOKED THEN. OFF: SQUARE PIXELS. OFF IS THE " +
+                "DEFAULT. ALSO --STRETCH / --NO-STRETCH ON THE COMMAND LINE.",
         };
 }

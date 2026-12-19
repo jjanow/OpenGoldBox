@@ -20,13 +20,14 @@ namespace GoldBox.Data.Por;
 /// (<see cref="PorGame.Camp"/>).</param>
 /// <param name="Qol">The session's QoL save sections (<see cref="Module.QolSaveSections"/>): each Load hands them the
 /// save's sections; null = no QoL state.</param>
-/// <param name="Difficulty">Option DIFFICULTY, read at each LOADMON (<see cref="EncounterHost.Difficulty"/>); null = off.</param>
+/// <param name="Difficulty">The player's difficulty LEVEL, read at each LOADMON (<see cref="EncounterHost.Difficulty"/>);
+/// null = the module's default level (<c>difficulty.default</c>, VETERAN unless it says otherwise).</param>
 /// <param name="ConfigureVm">Wires the VM once it is built, before anything runs: a later game's hooks that live in a
 /// project this one cannot reference (Curse: GoldBox.Characters <c>CotabVmHooks.Attach</c>, ADDNPC's recalculations).
 /// Null: nothing.</param>
 public sealed record PorPlayer(IEclHost Host, IEncounterUi Encounter, ICombatRunner Combat, IAreaUi Area,
     IFightMenuChooser? FightMenu = null, bool QuickFight = false, CampState? Camp = null, Module.QolSaveSections? Qol = null,
-    Func<DifficultyLevel?>? Difficulty = null, Action<EclVm>? ConfigureVm = null);
+    Func<DifficultyLevel>? Difficulty = null, Action<EclVm>? ConfigureVm = null);
 
 /// <summary>
 /// A running PoR game in a 3D area: the VM with the encounter host and the explore loop (<see cref="AreaLoop"/>), the
@@ -177,7 +178,7 @@ public sealed partial class PorGame
         Encounter = new EncounterHost(memory, AreaHost, player.Encounter, player.Combat, new PorEncounterData(content))
         {
             CurrentBlock = () => Vm.CurrentScript,
-            Difficulty = SotsbDifficulty(content, memory) ?? player.Difficulty,
+            Difficulty = SotsbDifficulty(content, memory) ?? player.Difficulty ?? DefaultDifficulty(content),
         };
         // DS:49FF: the after-combat step sets it on the VM when the party is destroyed; the area loop clears it.
         Encounter.Vm = Vm;
@@ -189,7 +190,7 @@ public sealed partial class PorGame
                     PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap), player.FightMenu,
                     time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
                 // The LEVEL's to-hit term (the 1992 rule, standard in every game): the level LOADMON's scaling reads.
-                fight.State.Difficulty = Encounter.Difficulty?.Invoke();
+                fight.State.Difficulty = Encounter.Difficulty();
                 // Curse tpov_0057:09b3: no continue question while the demo runs (DS:4FD5).
                 if (kit.Program == FightProgram.Cotab)
                     fight.NoContinueQuestion = Vm.NewGameAlternate;
@@ -562,7 +563,7 @@ public sealed partial class PorGame
     public static PorGame NewGame(IGameContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed)
     {
         var g = new PorGame(content, art, player, seed);
-        player.Qol?.Reset(); // no save: the QoL sections start empty
+        player.Qol?.NewGame(); // no save: the QoL sections start empty, the new game's settings at their defaults
         NewGameState(content, g.Memory, party);
         return g;
     }

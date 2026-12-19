@@ -504,8 +504,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         var text = CombatTexts;
         var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false,
             WeaponSetQol.On ? it => WeaponSetQol.MarkLetter(c, it, Resources?.ItemTypes) : null);
-        if (PartyQol.ItemDetails) // ours (option ITEM DETAILS): the mark a click opens the details page with
-            page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));
+        // ours (ITEM DETAILS, standard since s207): the mark a click opens the details page with
+        page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));
         // SotSB's menu tpov_016b:13ee keeps the shared cell DS:8A61 (no reset): the page opens on the entry View's menu
         // left lit and, after a command, on that command (DOSBox-X s158: Use on an unreadied item leaves USE lit).
         if (Sotsb is null)
@@ -727,7 +727,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public char? PickSlot()
     {
         bool loads = LoadGame is not null || Cotab is not null || Sotsb is not null;
-        if (Saves is { PageOn: true } book && loads)
+        if (Saves is { } book && loads)
         {
             // QoL save list page (docs/saves-qol.md), in place of the letter menu
             if (book.LoadEntries().Count == 0)
@@ -762,7 +762,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             return false;
         }
         char slot;
-        if (Saves is { PageOn: true } book)
+        if (Saves is { } book)
         {
             // QoL save list page (docs/saves-qol.md), in place of the slot menu
             if (SavePages.PickSave(book, ask) is not { } picked)

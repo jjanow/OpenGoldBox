@@ -8,7 +8,8 @@ debug mode's Ctrl+W, ECL_Monitor).
 **No original Gold Box program has any of these.** They are GBC's, which works by writing into the running DOSBox's
 memory. Here they read and write the engine's state instead. Nothing is ported from a game program.
 
-All of them sit behind one switch. With it off, no debug key is read and nothing changes.
+All of them sit behind one switch, a cheats option under the s193 rule (`qol-plan.md` "Rules for every item"): off by
+default. With it off, no debug key is read and nothing changes.
 
 ## The switch
 
@@ -19,7 +20,9 @@ All of them sit behind one switch. With it off, no debug key is read and nothing
 | Command line | `--debug` / `--no-debug` (remembered, like the other flags) | |
 
 The switch is not on the controls screen. The debug keys have no rows there either (they cannot be rebound on screen;
-the saved bindings file can).
+the saved bindings file can). Since s207 the controls screen's START WORD row (the program's start word: the hall's J,
+Alt-X, the intro skips; formerly the `ProgramWord` setting and `--no-param`) is shown only with DEBUG
+TOOLS on; the word is session state, not saved (`--param WORD` sets it for one run: a dev flag, never remembered).
 
 ## Keys
 

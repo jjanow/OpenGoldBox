@@ -135,46 +135,15 @@ public class HallPlayTests
         Assert.False(r.Runner.Busy);
     }
 
-    [PorFact]
-    public void End_game_plays_its_steps_and_clears_the_scene()
-    {
-        var r = Start();
-        r.Game.Memory.GameSpeed = 9;   // 2 loops per animation
-        r.Input.SkipPauses = true;     // QoL: Enter ends a pause early (the original's cannot be cut short)
-        r.Runner.Start(() => r.Player.EndGameSequence());
-        bool sawScene = false, sawSpirit = false;
-        int frames = 0;
-        for (int guard = 0; r.Runner.Busy && guard < 20000; guard++)
-        {
-            if (r.Player.Scene is { } s)
-            {
-                sawScene = true;
-                sawSpirit |= s.Layers.Any(l => l.Block == 7);
-            }
-            Thread.Sleep(1);
-            if (r.Runner.Pending is DelayRequest)
-            {
-                frames++;
-                Press(r, GameAction.Confirm);   // Enter ends the pause (QoL SkipPauses)
-            }
-        }
-        Assert.False(r.Runner.Busy);
-        Assert.True(sawScene && sawSpirit);
-        Assert.Equal(2 * 4 + 2 * 6 + 6 + 3, frames);   // dragon 2 × 4 frames, spirit 2 × 6, block 8 once, three pauses
-        Assert.Null(r.Player.Scene);
-    }
-
     /// <summary>
-    /// QoL "the ending's pages wait for a key" on: each of the three pages stands under the page prompt until a key
-    /// (or pad button: Confirm), a click or any other key; the dragon and the spirit loop on the scene's clock
-    /// meanwhile, and the three closing pauses are gone. Off is the test above (the player's default).
+    /// The end game's steps (standard since s207, the timed pages gone with their switch): each of the three pages stands
+    /// under the page prompt until a key (or pad button: Confirm), a click or any other key; the dragon and the spirit
+    /// loop on the scene's clock meanwhile, the scene is cleared after, and the program's three closing pauses are gone.
     /// </summary>
     [PorFact]
-    public void End_game_pages_wait_for_a_key_a_click_or_a_pad_button_with_the_option_on()
+    public void End_game_pages_wait_for_a_key_a_click_or_a_pad_button()
     {
         var r = Start();
-        Assert.False(r.Player.EndingPagesWait());                 // a bare player: the program's timed pages
-        r.Player.EndingPagesWait = () => true;
         r.Game.Memory.GameSpeed = 9;   // 2 loops per animation
         r.Input.SkipPauses = true;
         r.Runner.Start(() => r.Player.EndGameSequence());
@@ -267,6 +236,12 @@ public class HallPlayTests
                 Assert.Equal((EndGame.AmigaColumn, EndGame.AmigaRow), (l.Column, l.Row));
                 shown.Add((l.Block, l.Frame));
                 Press(r, GameAction.Confirm);
+            }
+            else if (r.Runner.Pending is KeyRequest k)
+            {
+                Press(r, GameAction.Confirm);                     // each page waits for a key (standard since s207)
+                for (int g = 0; ReferenceEquals(r.Runner.Pending, k) && g < 2000; g++)
+                    Thread.Sleep(1);
             }
         }
         Assert.False(r.Runner.Busy);

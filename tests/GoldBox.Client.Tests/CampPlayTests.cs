@@ -509,7 +509,8 @@ public class CampPlayTests
             Assert.Equal(ShellCamp.Words, line.Items);                 // LOAD on the line: the save book is there
             runner.Answer(0);                                          // SAVE
             Sync(r);
-            runner.Answer(0);                                          // slot A (the program's slot menu)
+            Assert.IsType<ListRequest>(runner.Pending);                // the save page (standard since s207)
+            runner.Answer(new ListAnswer(0, 0));                       // SAVE into slot A
             Sync(r);
             Assert.Equal(["YES", "NO"], Assert.IsType<ChoiceRequest>(runner.Pending).Items);
             runner.Answer(1);                                          // quit? NO

@@ -926,7 +926,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
                 CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey],
-                    Game()?.Rng, EndingPagesWait());
+                    Game()?.Rng);
                 if (CotabEndSave is { } endSave)
                 {
                     // tpov_003c:3169..: the writes (DS:8B89 too), the hall tpov_00a7:01cc, the save question; the VM then
@@ -984,11 +984,6 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public bool AmigaEndGame { get; set; } = true;
 
-    /// <summary>
-    /// QoL <see cref="ClientSettings.EndingPagesWait"/>: the ending's timed pages wait for a key (PoR's three pages,
-    /// Curse's page 4). Unset: off, the program's timed pages.
-    /// </summary>
-    public Func<bool> EndingPagesWait { get; set; } = () => false;
 
     /// <summary>The frame delays of <c>PIC</c> block <paramref name="block"/> of the current disk (DS:5376), or empty.</summary>
     public IReadOnlyList<uint> PictureDelays(int block)
@@ -1177,18 +1172,16 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public bool CampingLine => Camping || (Interface is null && Hall is null && memory().InterfaceState == 2
         && Game()?.Loop.OverlandInterfacePending != true);
 
-    /// <summary>The word after START on the DOS command line (ParamStr(1); the hall's J), or null.</summary>
+    /// <summary>The word after START on the DOS command line (ParamStr(1); the hall's J, Alt-X, the intro skips), or null.
+    /// Since s207 a session value only (no setting): <c>--param WORD</c> (dev flag) or the controls screen's START WORD row,
+    /// which is there only with DEBUG TOOLS on (<see cref="DebugOn"/>).</summary>
     public string? ProgramWord { get; set; }
 
-    /// <summary>The start word as a setting the controls screen edits (remembered through <see cref="ProgramWordChanged"/>).</summary>
-    public Screens.WordSetting ProgramWordSetting => new(() => ProgramWord, w =>
-    {
-        ProgramWord = w;
-        ProgramWordChanged?.Invoke(w);
-    });
+    /// <summary>Whether DEBUG TOOLS is on (<see cref="ClientSettings.DebugTools"/>); false for a bare player.</summary>
+    public Func<bool> DebugOn { get; set; } = () => false;
 
-    /// <summary>Called when the controls screen changes the start word (the settings file keeps it).</summary>
-    public Action<string?>? ProgramWordChanged { get; set; }
+    /// <summary>The start word as a row the controls screen edits, or null (no row) with DEBUG TOOLS off.</summary>
+    public Screens.WordSetting? ProgramWordSetting => DebugOn() ? new(() => ProgramWord, w => ProgramWord = w) : null;
 
     /// <summary>The hall entries other screens provide (character creation, the roster); empty ones show a notice.</summary>
     public HallHooks HallHooks { get; } = new();

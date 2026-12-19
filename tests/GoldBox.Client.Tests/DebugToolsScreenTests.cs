@@ -91,7 +91,7 @@ public class DebugToolsScreenTests
     private static Rig Start(bool debug)
     {
         var dir = new PorGameDirectory(TestRig.PorDir()!);
-        var settings = new ClientSettings { Automap = true, DebugTools = debug };
+        var settings = new ClientSettings { DebugTools = debug };
         var runner = new ScriptRunner();
         PorGame? game = null;
         var player = TestRig.Player(runner, () => game!.Memory);

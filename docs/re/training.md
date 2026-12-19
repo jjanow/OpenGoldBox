@@ -59,9 +59,9 @@ start-up (START 0x10C, string at the main unit's CS:0: equal skips the two overl
 introduction and the code wheel, start-menu.md section 1; **D**: `START STING` boots straight to the party menu). No game text:
 the Client reads the word by offset (`PorTextCatalog` `Hall.Password`).
 
-Client: the word after `START` is the Client's start word: `--param WORD` (remembered in client.json as
-`ProgramWord`; `--no-param` drops it) or the controls screen's START WORD row (typed, or picked on the character grid
-with the pad or the mouse); its first word is used, as ParamStr(1). J in the hall (`HallScreens.Password`) compares it with
+Client: the word after `START` is the Client's start word: the controls screen's START WORD row, shown only with
+DEBUG TOOLS on (s207; typed, or picked on the character grid with the pad or the mouse; session state, not saved;
+`--param WORD` sets it for one run (dev flag); `--no-param` and the `ProgramWord` setting were removed s207); its first word is used, as ParamStr(1). J in the hall (`HallScreens.Password`) compares it with
 the files' word, sets the cheat and shows the message as above; without the game files J does nothing. J has no entry
 on screen in the original; the Client binds it as the action `HallJ` (key J, the pad's left-stick press, rebindable on
 the controls screen) and a click on the hall's prompt (bottom line) is J for the mouse. Alt-X in a fight reads the word

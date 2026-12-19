@@ -6,8 +6,10 @@ records), `src/GoldBox.Client/Screens/PartyToolsScreen.cs` (the PARTY TOOLS page
 `ClientSettings.Party.cs`, rows in `SettingToggle.Party.cs`. The character editor of the character manager is in
 `character-format.md` section 10.
 
-Every item here is an option, **off by default; off = the original game**. With all of them off nothing reads or writes
-the party. No Gold Box program has any of these: the tools and cheats come from the Gold Box Companion (GBC 2.65,
+Under the s193 rule (`docs/qol-plan.md` "Rules for every item"): the cheats and GBC party tools are options, **off
+by default**; with all of them off nothing reads or writes the party. Our own item tools follow the s207 cleanup
+(backlog step 18d, `docs/plan/options-survey.md` section 2.5): ITEM DETAILS standard (its switch removed), SORT ITEMS
+a preference, on by default. No setting is "the original game"; the rules stay the source game's either way. No Gold Box program has any of these: the tools and cheats come from the Gold Box Companion (GBC 2.65,
 `re/gbc-features.md` sections 2, 3, 6 and 9), which edits the running game's memory; item details and sorting are
 ours. Where a tool repeats a rule of the program, it runs the engine's port of that routine, not a formula of its own.
 
@@ -97,8 +99,8 @@ The Client checks the party on every update while the game logic waits (`PartyWa
 - Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC's
   defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`): amount 50, highest plus per game 0 for PoR
   and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the
-  Buck Rogers games (−1). Ours keeps PoR's 0 (`AutoAmmoMaxPlus`) for PoR and Curse and GBC's 1 for SotSB
-  (`AutoAmmoMaxPlusSotsb`, settings file, default 1; section 6b). The later games' ammunition types and their plus come with
+  Buck Rogers games (−1). Ours has one highest plus for every game since s207 (`AutoAmmoMaxPlus`, settings file, default 0; the per-game
+  `AutoAmmoMaxPlusSotsb`, default 1, was merged into it; section 6b). The later games' ammunition types and their plus come with
   each game (phase 5).
 - Auto-identify notes each pack's count the first time it sees it and acts from the next change on.
 
@@ -193,7 +195,8 @@ RESTORE RACES save section). Open: the PoD game has no engine-save QoL section y
 After each tool the member is recalculated by PoD's stat recalculation `tpov_00ec:0ebf`, the class recalculation and,
 when that unreadied an item, the stat pass again. AUTO-AMMO tops up PoD's ammunition types: arrows 0x1E (the stat
 recalculation's slot 11), bolts 0x0C and type 0x4A (both slot 12, so a launcher adds their plus; 0x4A's ITEMS row is the bolt's but for bytes 8 and 12; ITEM0 template 46 names it a kind of bolt, words 0x0C and 0x4C, two to a bundle) and darts 5 (the item word
-of type 5), up to GBC's highest plus for PoD, 2 (`PodPartyTools.AutoAmmoMaxPlus`). PoD's REST re-memorising and its
+of type 5), up to the one highest plus (`AutoAmmoMaxPlus`, default 0, since s207; GBC's value for PoD, 2, stays as
+`PodPartyTools.AutoAmmoMaxPlus` in the tests). PoD's REST re-memorising and its
 camp FIX are its own camp, not party tools (`qol-plan.md`).
 
 ## 7. Later games

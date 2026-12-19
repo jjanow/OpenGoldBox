@@ -57,7 +57,7 @@ public class CotabAutomapTests
             new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new AreaUi(),
             ConfigureVm: vm => GoldBox.Characters.CotabVmHooks.Attach(vm, GoldBox.Characters.CotabProgram.Open(dir), faithful: true));
         game = PorGame.FromCotabSave(content, PorViewArt.Load(content), Save(save)!, who, 1);
-        var settings = new ClientSettings { Automap = true, AutomapPanel = true, AutomapEverywhere = true };
+        var settings = new ClientSettings { AutomapPanel = true };
         var session = new AutomapSession(settings, player.Qol, () => { });
         session.Attach(game);
         return (game, session, settings);
@@ -85,7 +85,7 @@ public class CotabAutomapTests
         screen.Draw(f, new ActionInput(InputBindings.Defaults()));
 
         // With the options off the program's NO MAP HERE stands (the init sets $4BFB = 1).
-        settings.AutomapEverywhere = false;
+        session.Features = new GoldBox.Data.Module.ModuleFeatures { AutomapEverywhere = false };
         screen = new AutomapScreen(session, game, game.Art.Font, host);
         Assert.Null(screen.Shown);
         Assert.Equal("NO MAP HERE", screen.Notice);
@@ -118,8 +118,9 @@ public class CotabAutomapTests
             new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new AreaUi(),
             ConfigureVm: vm => GoldBox.Characters.CotabVmHooks.Attach(vm, GoldBox.Characters.CotabProgram.Open(dir), faithful: true));
         game = PorGame.FromCotabSave(content, PorViewArt.Load(content), Save()!, who, 1);
-        var settings = new ClientSettings { Automap = true, AutomapPanel = true };
-        var session = new AutomapSession(settings, player.Qol, () => { });
+        var settings = new ClientSettings { AutomapPanel = true };
+        var session = new AutomapSession(settings, player.Qol, () => { },
+            new GoldBox.Data.Module.ModuleFeatures { AutomapEverywhere = false }); // the scripts' limit first
         session.Attach(game);
         for (int i = 0; i < 4; i++)
             game.Loop.Execute(AreaCommand.Forward); // 8,12 E → 12,12, pair 1,20 → 5,20 (DOSBox-X's walk)
@@ -134,7 +135,7 @@ public class CotabAutomapTests
         Assert.Equal([21000], session.State.StitchedIds);    // recorded all the same
         Assert.Null(session.State.Map(game.Loop.Map!.Id));     // not on the 16 × 16 map's record
 
-        settings.AutomapEverywhere = true;
+        session.Features = GoldBox.Data.Module.ModuleFeatures.All;
         screen = new AutomapScreen(session, game, game.Art.Font, host);
         Assert.Equal(21000, AutomapScreen.StitchedArea(screen.Shown));
         Assert.Equal((5, 20), screen.Cursor);

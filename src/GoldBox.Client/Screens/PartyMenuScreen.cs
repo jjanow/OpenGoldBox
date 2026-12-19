@@ -67,7 +67,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// <summary>Opens the character manager from the controls screen (<see cref="CharactersScreen"/>), or null.</summary>
     public Func<IScreen>? Characters { get; init; }
 
-    /// <summary>The start word the controls screen edits (the hall's J, <see cref="ClientSettings.ProgramWord"/>), or null.</summary>
+    /// <summary>The start word the controls screen edits (the hall's J, <see cref="Play.ClientPlayer.ProgramWord"/>), or null (DEBUG TOOLS off).</summary>
     public WordSetting? StartWord { get; init; }
 
     /// <summary>A message for the bottom line (a fault of the game logic).</summary>
@@ -397,8 +397,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     {
         int n = cp.Page.Rows.Count, w = cp.Entries.Count;
         bool keys = input.LastDevice == InputDevice.Keyboard;
-        // Ours (option ITEM DETAILS, docs/party-tools.md): L or the pad's X opens the selected item's details page.
-        if (cp.ItemsPage && PartyQol.ItemDetails && n > 0 && input.NewInput is (InputDevice.Keyboard, "L") or (InputDevice.Gamepad, "X"))
+        // Ours (ITEM DETAILS, standard since s207, docs/party-tools.md): L or the pad's X opens the selected item's details page.
+        if (cp.ItemsPage && n > 0 && input.NewInput is (InputDevice.Keyboard, "L") or (InputDevice.Gamepad, "X"))
             return new Reply(new ListAnswer(PartyQol.DetailsAction, _selected));
         // Ours (option WEAPON SETS, docs/qol-plan.md): M, F or the pad's L3 mark the selected item's set.
         if (cp.ItemsPage && n > 0 && WeaponSetQol.MarkAction(input) is int mark)
@@ -683,7 +683,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
             {
                 if (click.Right)
                     return GameAction.Cancel;
-                if (cp.ItemsPage && PartyQol.ItemDetails && row == 3 && col >= PartyQol.DetailsColumn && cp.Page.Rows.Count > 0)
+                if (cp.ItemsPage && row == 3 && col >= PartyQol.DetailsColumn && cp.Page.Rows.Count > 0)
                     Give(new ListAnswer(PartyQol.DetailsAction, _selected)); // ours: the DETAILS mark
                 else if (cp.ItemsPage && WeaponSetQol.On && row == 3 && col >= WeaponSetQol.SetsColumn
                          && col < WeaponSetQol.SetsColumn + WeaponSetQol.SetsWord.Length && cp.Page.Rows.Count > 0)

@@ -16,7 +16,8 @@ public sealed class CampCareOptions
 {
     public Func<bool> SpellSets { get; init; } = () => false;
 
-    /// <summary>The DIFFICULTY option's level (docs/qol-plan.md lane G; null = ORIGINAL: Alter is PoR's).</summary>
+    /// <summary>The chosen difficulty level; null = none chosen, play and Alter > LEVEL read the module's
+    /// <c>difficulty.default</c> (<see cref="CampCare.LevelRule"/>; s207).</summary>
     public Func<DifficultyLevel?> Level { get; init; } = () => null;
 
     /// <summary>Alter > Level's pick: the new level becomes the setting (saved; it travels with the next Save).</summary>
@@ -121,11 +122,11 @@ public static class CampCare
 
     /// <summary>
     /// Alter > LEVEL's rule on this camp (the 1992 shell's LEVEL, standard on every game, s193): SotSB's level word $4CF4
-    /// (<see cref="ClientPlayer"/>'s SotSB care), else the DIFFICULTY setting, read as VETERAN (×1, PoR's and Curse's own
-    /// fights) while it says ORIGINAL; a pick sets it.
+    /// (<see cref="ClientPlayer"/>'s SotSB care), else the DIFFICULTY setting, read as the module's
+    /// <c>difficulty.default</c> while none is chosen (s207); a pick sets it.
     /// </summary>
     public static DifficultyRule LevelRule(CampContext c) =>
-        new(() => c.Care.Level() ?? DifficultyLevel.Veteran, l => c.Care.SetLevel(l));
+        new(() => c.Care.Level() ?? c.Features.DefaultLevel, l => c.Care.SetLevel(l));
 
     /// <summary>
     /// The camp's FIX: the shell's (<see cref="ShellFix"/>) with this game's rule (<see cref="FixRulesOf"/>). Its quiet

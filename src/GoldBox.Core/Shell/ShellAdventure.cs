@@ -27,9 +27,10 @@ public sealed class AdventureRules
     public IReadOnlySet<AdventureCommand>? OverlandCommands { get; init; }
 
     /// <summary>
-    /// INV's list: the party's special items and artifacts (DQK's INV, DS:5088; its handler not read <c>[?]</c>). Null: the
-    /// module has none, so the line has no INV. No Gold Box game before 1992 marks items as special (no such flag in
-    /// PoR's, Curse's, SotSB's or PoD's item records; docs/plan/options-survey.md), so none of the four brings a list.
+    /// INV's list: the party's special items (DQK's INV, DQK file 0x43CA1, docs/re/rules-1992.md "INV"). DQK keeps them
+    /// as party-wide flag bytes that scripts set, not as item records; <see cref="ShellAdventure.SpecialItemList"/> is its
+    /// rule. Null: the module has none, so the line has no INV. PoR, Curse, SotSB and PoD have no such flags, so none of
+    /// the four brings a list.
     /// </summary>
     public Func<IReadOnlyList<string>>? SpecialItems { get; init; }
 
@@ -127,8 +128,7 @@ public static class ShellAdventure
 
     /// <summary>
     /// INV: the party's special items on a text page under <see cref="InvPrompt"/>, shown until a key; nothing to list: a
-    /// line in the text window. What the 1992 INV lets the party do with an item was not read (DQK's handler, <c>[?]</c>), so the
-    /// list only shows.
+    /// line in the text window. DQK's INV (file 0x43CA1) is a view too: its list page has only EXIT and the pick is ignored.
     /// </summary>
     public static void Inv(IShellUi ui, IReadOnlyList<string> items)
     {
@@ -139,6 +139,20 @@ public static class ShellAdventure
             return;
         }
         ui.TextPage([InvPrompt, "", .. items]);
+    }
+
+    /// <summary>
+    /// DQK's INV list (file 0x43CA1): special item k (0 to <paramref name="names"/>.Count − 1) is held when game byte
+    /// <paramref name="firstByte"/> + k is nonzero (DQK: bytes 0x6F–0x96, 40 items, names at DS:78C8); the held items'
+    /// names in k order.
+    /// </summary>
+    public static IReadOnlyList<string> SpecialItemList(Func<int, int> gameByte, IReadOnlyList<string> names, int firstByte)
+    {
+        var held = new List<string>();
+        for (var k = 0; k < names.Count; k++)
+            if (gameByte(firstByte + k) != 0)
+                held.Add(names[k]);
+        return held;
     }
 
     /// <summary>INV's heading.</summary>

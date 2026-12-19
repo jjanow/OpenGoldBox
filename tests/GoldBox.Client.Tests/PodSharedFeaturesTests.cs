@@ -59,7 +59,7 @@ public class PodSharedFeaturesTests
     public void The_automap_records_steps_and_turns_and_the_save_keeps_it()
     {
         using var f = new Folder();
-        var settings = new ClientSettings { Automap = true, AutomapEverywhere = true, AutomapPanel = true };
+        var settings = new ClientSettings { AutomapPanel = true };
         using var r = Start(settings, f.Path);
         FreeAhead(r);
         var p = r.Game.Memory.Position;
@@ -93,7 +93,7 @@ public class PodSharedFeaturesTests
     public void The_journal_takes_the_JOURNAL_opcodes_entry_with_the_place_and_the_clock()
     {
         using var f = new Folder();
-        using var r = Start(new ClientSettings { Journal = true }, f.Path);
+        using var r = Start(new ClientSettings(), f.Path);
         var g = r.Game;
         byte[] clock = [0, 5, 3, 14, 2, 1, 0];
         clock.CopyTo(g.Memory.PodGlobals[PodClock.FirstGlobal..]);
@@ -111,7 +111,7 @@ public class PodSharedFeaturesTests
     public void The_save_page_writes_and_loads_extra_slots()
     {
         using var f = new Folder();
-        using var r = Start(new ClientSettings { SaveList = true, MoreSaveSlots = true, SaveBackups = true }, f.Path);
+        using var r = Start(new ClientSettings(), f.Path);
         r.Runner.Start(r.Player.SaveAnywhere);
         var page = Assert.IsType<ListRequest>(r.Runner.Pending);
         Assert.Equal(26, page.Rows.Count);
@@ -201,7 +201,7 @@ public class PodSharedFeaturesTests
     public void A_new_area_is_autosaved_and_the_overland_has_no_automap()
     {
         using var f = new Folder();
-        using var r = PodRig.OnSave("gate", 20, f.Path, new ClientSettings { Autosaves = 3, Automap = true, AutomapPanel = true })!;
+        using var r = PodRig.OnSave("gate", 20, f.Path, new ClientSettings { Autosaves = 3, AutomapPanel = true })!;
         while (!r.AtCommands)
         {
             r.Step(GameAction.Confirm);

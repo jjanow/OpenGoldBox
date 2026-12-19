@@ -376,10 +376,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         if (fight.Controller is MenuController mc)
         {
             mc.GameSpeed = View.Speed;
-            // Ours, option WEAPON SETS (off = original): FIRE and the melee swap; a swap's refusal is Ready's own
-            // message (START 0x1693) and the panel is drawn again as after the AI's readying.
+            // Ours, WEAPON SETS (standard, the module may forbid them): FIRE and the melee swap; a swap's refusal is Ready's own
+            // message (START 0x1693) and the panel is drawn again as after the AI's readying. Not on PoD yet: its menu
+            // has no FIRE and the melee swap is not checked there (s207).
             var handler = (mc.Ai as MonsterAi)?.ItemHandler;
-            mc.WeaponSets = () => WeaponSetQol.Current(ws =>
+            mc.WeaponSets = fight.Pod ? null : () => WeaponSetQol.Current(ws =>
             {
                 ws.ItemHandler = handler;
                 ws.Notice = (c, n, item) => Notice(n, c, item);

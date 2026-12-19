@@ -25,8 +25,8 @@ Its only branch is START 0x116: ParamStr(1) (START 0xC63C) compared with the Pas
 0x40A3 before 0x40C8; the backdrop's one reader 0x2EA6B is reached only from the 3D draw 0x2EEF4), so these start
 values are never drawn (view3d.md "Horizon"). Then START 0x142 (0899:0000, the quit below) and Halt(0) (START 0x14C).
 Client (`Program.cs`): the same order with the code wheel left out (copy protection, not ported); the debug word as
-the start word (`--param`, the controls screen's START WORD) skips the introduction; Exit and the end of the game loop
-close the window (or the party menu with AFTER DEFEAT on, an option, off = the original). The word compare is
+the start word (the controls screen's START WORD, with DEBUG TOOLS on since s207) skips the introduction; Exit and the
+end of the game loop open the party menu (standard since s207; the program quits to DOS there). The word compare is
 case-sensitive and the command tail's spaces and tabs delimit the word (run under emulation over 15 command tails,
 `por_main_oracle.py` from the entry point with a made-up PSP at DS:4422, every far call trapped and logged, ParamStr and
 the compare run; `MainProgramProgramTests`, against `HallScreens.IsProgramWord`).
@@ -726,8 +726,9 @@ v1.3 does **not** go back to the party menu: the program ends (D: both paths end
     the typing pace not compared).
 - So after either screen and its key the ECL run stops, 0x403E returns and the program exits to DOS (D). Starting again
   means running the program again; the party is gone with the program's memory, the roster and save files on disk are
-  as they were. A return to the party menu is an engine option (off = quit, as the original): Client
-  `ClientSettings.AfterDefeatMenu`, the controls screen's AFTER DEFEAT row (QUIT / PARTY MENU).
+  as they were. The Client returns to the party menu (standard since s207; it was the option
+  `ClientSettings.AfterDefeatMenu`, the AFTER DEFEAT row, QUIT / PARTY MENU, until then): quitting to DOS is a program
+  artifact under the s193 rule.
 
 ## Return on the party menu (read s122)
 

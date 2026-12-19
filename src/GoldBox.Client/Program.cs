@@ -9,7 +9,7 @@
 // - the view colours 0x2EA4C(11, 0, 7, 6) (START 0x138): never drawn, the loop's script init recomputes them
 //   (BackdropRule);
 // - the game loop 0x403E; when it returns (the party destroyed) 0899:0000 and Halt(0) (START 0x142, 0x14C): the window
-//   closes, or the party menu when the AFTER DEFEAT option is on (off = the original).
+//   closes; the Client opens the party menu again instead (standard since s207).
 using GoldBox.Data.Module;
 using GoldBox.Client;
 using GoldBox.Client.Audio;
@@ -36,16 +36,13 @@ var settings = ClientSettings.Load();
 if (settings.MigrateLibrary(GameLibraryScan.AmigaGame))
     settings.Save();
 if (options.Stretch43 is not null
-    || options.Art is not null || options.Sound is not null || options.ProgramWord is not null || options.AnimationSpeed is not null
-    || options.DebugTools is not null || options.EndingPagesWait is not null || options.KeyHints is not null)
+    || options.Art is not null || options.Sound is not null || options.AnimationSpeed is not null
+    || options.DebugTools is not null || options.KeyHints is not null)
 {
     settings.KeyHints = options.KeyHints ?? settings.KeyHints;
-    settings.EndingPagesWait = options.EndingPagesWait ?? settings.EndingPagesWait;
     settings.DebugTools = options.DebugTools ?? settings.DebugTools;
     if (options.AnimationSpeed is { } anim)
         settings.AnimationSpeedChoice = anim;
-    if (options.ProgramWord is not null)
-        settings.ProgramWord = options.ProgramWord.Length > 0 ? options.ProgramWord : null;
     if (options.Sound is not null)
         settings.Sound = options.Sound;
     if (options.Art is { } choice)
@@ -292,9 +289,9 @@ else
             Game = () => game,
             Features = GoldBox.Data.Module.ModuleFeatures.Of(content), // the manifest's features block (step 18c)
             PlaySong = PlayAmigaSong,
-            EndingPagesWait = () => settings.EndingPagesWait,
+            ProgramWord = options.StartWord, // --param (dev flag, this session only)
         };
-        player.Journal.Follow(Running, player.Qol, settings.Journal); // QoL JOURNAL (docs/journal.md)
+        player.Journal.Follow(Running, player.Qol); // the journal (docs/journal.md), standard since s207
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
         // Then the words of SotSB's Alter > Level (DIFFICULTY on; lane G), in its program's own spelling (DS:0429 /
         // DS:0452), which PoR's lines lack: the first spelling of a word wins, so PoR's words keep theirs.
@@ -329,7 +326,7 @@ else
         player.CampCare = CampCare.Options(settings, player.Qol); // lane A: FIX, spell sets, rest re-memorising
         // CLASS CONVERSIONS: a converted paladin or ranger sweeps as a fighter of its level (docs/party-tools.md).
         GoldBox.Core.Game.PartyTools.ConvertedSweeps = () => settings.ToolClassConversion;
-        // The SAVES options (docs/saves-qol.md; all off = the original's slots A–J and menus).
+        // The saves (docs/saves-qol.md): the save list page, slots A–Z, backups and autosaves.
         player.Saves = new SaveBook(settings, ownSaves)
         {
             OriginalSlot = l => ClientOptions.ResolveSave(l.ToString(), ownSaves, content.SaveFolder),
@@ -338,12 +335,7 @@ else
         player.Saves.Register(player.Qol);
         player.Autosaves = new Autosave(settings);
         player.FightStarting = player.Autosaves.FightStarting;
-        player.ProgramWord = settings.ProgramWord;
-        player.ProgramWordChanged = w =>
-        {
-            settings.ProgramWord = w;
-            settings.Save();
-        };
+        player.DebugOn = () => settings.DebugTools; // the START WORD row only with DEBUG TOOLS (s207)
         var program = content.Program();
         menuProgram = program;
         // A game without PoR's program (Curse): the module's texts by key (EffectTexts.CotabAll) and its spell names
@@ -354,7 +346,8 @@ else
             player.Chooser.SpellName = id => spells[id];
         }
         player.Qol.Register(ClientSettings.DifficultySection, settings.WriteDifficulty, n => settings.ReadDifficulty(n),
-            reset: () => { }); // lane G; a new game keeps the level chosen (docs/qol-plan.md lane G)
+            reset: () => { }); // a load without the section, or an area jump, keeps the chosen level
+        player.Qol.NewGameStarted = () => settings.ResetDifficulty(); // a new game starts at the module's difficulty.default (s207)
         // Curse's recalculations behind ADDNPC and the loader (CotabVmHooks) read Curse's program: --cotab DIR.
         // Without it, the recalculations' tables come from the content (a module imported since s117, or the folder):
         // GoldBox.Characters.CotabProgram.FromContent; the menu's Create, Modify and Train still need --cotab.
@@ -367,7 +360,7 @@ else
             : GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(content);
         Action<GoldBox.Core.Ecl.EclVm>? SotsbRecalcHook() => sotsbFolderRecalc is null ? null : vm => sotsbFolderRecalc.Attach(vm);
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
-            Difficulty: () => player.Features.Level(settings.DifficultyChoice), // a level the module does not allow reads as its default
+            Difficulty: () => settings.DifficultyFor(player.Features), // never null: none chosen or not allowed reads as the module's default
             ConfigureVm: !cotab ? SotsbRecalcHook() : vm =>
             {
                 if (cotabRecalc is not null)
@@ -805,8 +798,8 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
     UpdateScreen = (font, host) => UpdateScreenFor(font, host),
     Scaling = v => { if (windowRef is not null) windowRef.Scaling = v; },
     ShrinkToFit = v => { if (windowRef is not null) windowRef.ShrinkToFit = v; },
+    Stretch = v => { if (windowRef is not null) windowRef.Stretch43 = v; },
     Font = v => { ReadableFontFor(menuContent?.Font, v); ReadableFontFor(podTextFont, v); },
-    Journal = v => { if (player is not null) player.Journal.Recording = v; },
     Debug = debug.Apply,
     Pads = () => windowRef?.Pads ?? [],
     PadState = i => windowRef?.PadState(i) ?? default,
@@ -815,9 +808,9 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
 });
 GoldBox.Client.Screens.KeyHints.Settings = settings; // option KEY HINTS (decided s135)
 PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
-WeaponSetQol.Settings = settings; // option WEAPON SETS (docs/qol-plan.md "Melee and missile weapons")
 // The running module's features (step 18c) behind the two process-wide switches: weapon sets and rest memorising.
 WeaponSetQol.Allowed = () => player?.Features.WeaponSets ?? true;
+SettingToggle.DifficultyModule = () => player?.Features; // the OPTIONS row's default and fixed level (s207)
 ShellStandards.Features = () => player?.Features;
 if (player is not null)
     WeaponSetQol.Register(player.Qol, () => player.PartyMembers);
@@ -1055,7 +1048,7 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
         },
         Automap = () => podMap.On ? new AutomapScreen(podMap, g, podFont, host) { Debug = debug } : null,
         AutomapOn = () => podMap.On,
-        Journal = () => settings.Journal ? new JournalScreen(podFont, host, podPlayer.Journal) : null,
+        Journal = () => new JournalScreen(podFont, host, podPlayer.Journal),
         DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, podFont, host) : null,
         DebugMonitorOn = () => debug.On,
         Info = new InfoPanels(podFont, host, podPlayer.Resources, () => settings.PartyHud)
@@ -1107,12 +1100,12 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
         : null,
     LoadSave = slot => LoadInto(slot, host),
     HallBegin = begin => HallBeginInto(begin, host),
-    // Read when the party is destroyed, so a change on the controls screen applies at once (null: quit, the original).
-    PartyMenu = () => settings.AfterDefeatMenu ? NewMenu(host) : null,
+    // After the party is destroyed: the party menu again (standard since s207; the program quits to DOS).
+    PartyMenu = () => NewMenu(host),
     CotabMenu = isCotab ? () => CotabMenuAfter(g, host) : shell.Game == GameProfiles.Sotsb ? () => SotsbMenuAfter(g, host) : null,
     Automap = () => automap?.On == true ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => automap?.On == true,
-    Journal = () => settings.Journal && player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
+    Journal = () => player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
     // The quick menu's DEBUG MONITOR (held Back): the same monitor as Ctrl+D / Guide, listed only with DEBUG TOOLS on.
     DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, g.Art.Font, host) : null,
     DebugMonitorOn = () => debug.On,

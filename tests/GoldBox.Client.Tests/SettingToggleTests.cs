@@ -7,8 +7,9 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// The general on/off settings (the OPTIONS page's GENERAL group): AFTER DEFEAT (<see cref="ClientSettings.AfterDefeatMenu"/>,
-/// off = QUIT as the original) flips with keys, pad and mouse, is saved on each change, and leaves the rows under it reachable.
+/// The on/off rows of the OPTIONS page: KEY HINTS (<see cref="ClientSettings.KeyHints"/>, on by default since s207),
+/// STRETCH 4:3 (<see cref="ClientSettings.Stretch43"/>) flipping with keys, pad and mouse, saved on each change, the rows
+/// under them reachable; the switches removed in s207 (AFTER DEFEAT, ENDING PAGES, JOURNAL, the SAVES switches) are gone.
 /// </summary>
 public class SettingToggleTests
 {
@@ -36,65 +37,27 @@ public class SettingToggleTests
         s.Update(input);
     }
 
+    /// <summary>KEY HINTS (<see cref="ClientSettings.KeyHints"/>, s135; on by default since s207): the pad's and the
+    /// mouse's hints are drawn either way; a settings file without the key reads as on.</summary>
     [Fact]
-    public void After_defeat_is_off_by_default_and_reads_quit()
+    public void Key_hints_are_on_by_default_and_always_on_for_pad_and_mouse()
     {
         var settings = new ClientSettings();
-        Assert.False(settings.AfterDefeatMenu);
-        var t = SettingToggle.AfterDefeat(settings, () => { });
-        Assert.Equal("AFTER DEFEAT: QUIT", t.Row);
-        t.Flip();
-        Assert.True(settings.AfterDefeatMenu);
-        Assert.Equal("AFTER DEFEAT: PARTY MENU", t.Row);
-        // The settings file keeps it.
-        Assert.True(ClientSettings.FromJson(settings.ToJson()).AfterDefeatMenu);
-    }
-
-    /// <summary>ENDING PAGES (<see cref="ClientSettings.EndingPagesWait"/>): the first option that ships on; a settings
-    /// file from before it reads as on; TIMED is the original.</summary>
-    [Fact]
-    public void Ending_pages_wait_for_a_key_by_default_and_can_be_timed()
-    {
-        var settings = new ClientSettings();
-        Assert.True(settings.EndingPagesWait);
-        Assert.True(ClientSettings.FromJson("{}").EndingPagesWait);
-        int saves = 0;
-        var t = SettingToggle.EndingPages(settings, () => saves++);
-        Assert.Equal("ENDING PAGES: WAIT FOR KEY", t.Row);
-        Assert.Contains("TIMED IS THE ORIGINAL GAME.", t.Explanation);
-        t.Flip();
-        Assert.False(settings.EndingPagesWait);
-        Assert.Equal("ENDING PAGES: TIMED", t.Row);
-        Assert.False(ClientSettings.FromJson(settings.ToJson()).EndingPagesWait);
-        t.Flip();
-        Assert.True(settings.EndingPagesWait);
-        Assert.Equal(2, saves);
-        Assert.Contains(OptionGroups.General(settings, new OptionHooks { Saved = () => { } }), o => o.Label == "ENDING PAGES");
-        Assert.True(ClientOptions.Parse(["--ending-wait"]).EndingPagesWait);
-        Assert.False(ClientOptions.Parse(["--no-ending-wait"]).EndingPagesWait);
-        Assert.Null(ClientOptions.Parse([]).EndingPagesWait);
-    }
-
-    /// <summary>KEY HINTS (<see cref="ClientSettings.KeyHints"/>, s135): off = the original (no keyboard hints); the pad's
-    /// and the mouse's hints are drawn either way; a settings file from before it reads as off.</summary>
-    [Fact]
-    public void Key_hints_are_off_for_the_keyboard_by_default_and_always_on_for_pad_and_mouse()
-    {
-        var settings = new ClientSettings();
-        Assert.False(settings.KeyHints);
-        Assert.False(ClientSettings.FromJson("{}").KeyHints);
-        Assert.False(KeyHints.Shown(InputDevice.Keyboard, settings));
+        Assert.True(settings.KeyHints);
+        Assert.True(ClientSettings.FromJson("{}").KeyHints);
+        Assert.True(KeyHints.Shown(InputDevice.Keyboard, settings));
         Assert.False(KeyHints.Shown(InputDevice.Keyboard, null));
-        Assert.True(KeyHints.Shown(InputDevice.Gamepad, settings));
-        Assert.True(KeyHints.Shown(InputDevice.Mouse, settings));
         int saves = 0;
         var t = SettingToggle.KeyHints(settings, () => saves++);
-        Assert.Equal("KEY HINTS: OFF", t.Row);
-        Assert.Contains("OFF IS THE ORIGINAL GAME", t.Explanation);
+        Assert.Equal("KEY HINTS: ON", t.Row);
+        Assert.Contains("ON IS THE DEFAULT", t.Explanation);
+        Assert.DoesNotContain("ORIGINAL", t.Explanation);
         t.Flip();
-        Assert.True(settings.KeyHints);
-        Assert.True(KeyHints.Shown(InputDevice.Keyboard, settings));
-        Assert.True(ClientSettings.FromJson(settings.ToJson()).KeyHints);
+        Assert.False(settings.KeyHints);
+        Assert.False(KeyHints.Shown(InputDevice.Keyboard, settings));
+        Assert.True(KeyHints.Shown(InputDevice.Gamepad, settings));
+        Assert.True(KeyHints.Shown(InputDevice.Mouse, settings));
+        Assert.False(ClientSettings.FromJson(settings.ToJson()).KeyHints);
         Assert.Equal(1, saves);
         Assert.Contains(OptionGroups.Build(settings, new OptionHooks { Saved = () => { } }).Single(g => g.Name == "CONTROLLER").Toggles,
             o => o.Label == "KEY HINTS");
@@ -103,34 +66,46 @@ public class SettingToggleTests
         Assert.Null(ClientOptions.Parse([]).KeyHints);
     }
 
+    /// <summary>The flags of the removed switches are gone with them (s207).</summary>
+    [Theory]
+    [InlineData("--ending-wait")]
+    [InlineData("--no-ending-wait")]
+    [InlineData("--no-param")]
+    public void Removed_switch_flags_are_unknown(string flag) =>
+        Assert.Throws<ArgumentException>(() => ClientOptions.Parse([flag]));
+
     [Fact]
-    public void The_options_page_flips_after_defeat_with_keys_pad_and_mouse()
+    public void The_options_page_flips_stretch_with_keys_pad_and_mouse()
     {
         var settings = new ClientSettings();
         int saves = 0;
-        var toggle = SettingToggle.AfterDefeat(settings, () => saves++);
+        bool? applied = null;
+        var toggle = SettingToggle.Stretch(settings, v => applied = v, () => saves++);
         var host = new Host();
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), host,
-            [new OptionGroup("GENERAL", [toggle, SettingToggle.EndingPages(settings, () => { })])]);
+            [new OptionGroup("DISPLAY", [toggle, SettingToggle.ShrinkToFit(settings, null, () => { })])]);
         var input = new ActionInput(InputBindings.Defaults());
 
-        // The page opens on the group's first row, AFTER DEFEAT; up wraps to ENDING PAGES and back.
+        // The page opens on the group's first row, STRETCH 4:3; up wraps to SHRINK TO FIT and back.
+        Assert.Equal("STRETCH 4:3: OFF", toggle.Row);
         Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.MenuUp);
         Press(screen, input, GameAction.Confirm);                // keyboard Enter / pad A
-        Assert.True(settings.AfterDefeatMenu);
+        Assert.True(settings.Stretch43);
+        Assert.True(applied);
         Press(screen, input, GameAction.MenuRight);              // arrow / d-pad
-        Assert.False(settings.AfterDefeatMenu);
+        Assert.False(settings.Stretch43);
         Press(screen, input, GameAction.MenuLeft);
-        Assert.True(settings.AfterDefeatMenu);
-        Assert.True(settings.EndingPagesWait);                   // the row under it is untouched
-        // The rows: GENERAL 3, AFTER DEFEAT 4, ENDING PAGES 5. The mouse flips it back.
+        Assert.True(settings.Stretch43);
+        Assert.True(settings.ShrinkToFit);                       // the row under it is untouched (on by default)
+        // The rows: DISPLAY 3, STRETCH 4:3 4, SHRINK TO FIT 5. The mouse flips it back.
         Click(screen, input, 4);
-        Assert.False(settings.AfterDefeatMenu);
+        Assert.False(settings.Stretch43);
         Assert.Equal(4, saves);
         Click(screen, input, 5);
-        Assert.False(settings.EndingPagesWait);
-        Assert.False(settings.AfterDefeatMenu);
+        Assert.False(settings.ShrinkToFit);
+        Assert.False(settings.Stretch43);
+        Assert.True(ClientSettings.FromJson(new ClientSettings { Stretch43 = true }.ToJson()).Stretch43);
         Assert.Equal(0, host.Pops);
         Press(screen, input, GameAction.Cancel);                 // back
         Assert.Equal(1, host.Pops);
@@ -164,5 +139,61 @@ public class SettingToggleTests
     {
         Assert.DoesNotContain("--roster-deletes", ClientOptions.Usage);
         Assert.NotNull(ClientSettings.FromJson("{\"RosterDeletes\": true}"));
+    }
+
+    /// <summary>An old client.json (before s207): the removed switches' keys are ignored and the older value words read
+    /// as their new names, while every other setting in the file is kept (nothing resets to the defaults).</summary>
+    [Fact]
+    public void An_old_settings_file_with_removed_keys_and_original_words_keeps_its_other_settings()
+    {
+        const string old = """
+            {
+              "Art": "dos",
+              "Sound": "adlib",
+              "AnimationSpeed": "original",
+              "Stretch43": true,
+              "AfterDefeatMenu": true,
+              "EndingPagesWait": false,
+              "SkipPauses": true,
+              "ProgramWord": "STING",
+              "Scaling": "original",
+              "ShrinkToFit": false,
+              "ReadableFont": true,
+              "Journal": true,
+              "SaveList": true,
+              "MoreSaveSlots": false,
+              "SaveBackups": true,
+              "SaveAnywhere": true,
+              "Autosaves": 5,
+              "KeyHints": false,
+              "DebugTools": true
+            }
+            """;
+        var s = ClientSettings.FromJson(old);
+        Assert.Equal("dos", s.Art);
+        Assert.Equal("adlib", s.Sound);
+        Assert.Equal(AnimationSpeed.Normal, s.AnimationSpeedChoice);
+        Assert.Equal(FrameScaling.Sharp, s.ScalingChoice);
+        Assert.True(s.Stretch43);
+        Assert.True(s.SkipPauses);
+        Assert.False(s.ShrinkToFit);
+        Assert.True(s.ReadableFont);
+        Assert.Equal(5, s.Autosaves);
+        Assert.False(s.KeyHints);
+        Assert.True(s.DebugTools);
+        // Saved again: the new words, none of the removed keys.
+        var json = s.ToJson();
+        Assert.Contains("\"normal\"", json);
+        Assert.Contains("\"sharp\"", json);
+        foreach (var gone in new[] { "AfterDefeatMenu", "EndingPagesWait", "ProgramWord", "\"Journal\"", "SaveList", "MoreSaveSlots",
+                     "SaveBackups", "SaveAnywhere", "\"AnimationSpeed\": \"original\"", "\"Scaling\": \"original\"" })
+            Assert.DoesNotContain(gone, json);
+        // A file without these keys: the s207 defaults.
+        var d = ClientSettings.FromJson("{}");
+        Assert.True(d.ShrinkToFit && d.KeyHints);
+        Assert.Equal(3, d.Autosaves);
+        Assert.Equal(AnimationSpeed.Normal, d.AnimationSpeedChoice);
+        Assert.Equal(FrameScaling.Sharp, d.ScalingChoice);
+        Assert.False(d.Stretch43);
     }
 }

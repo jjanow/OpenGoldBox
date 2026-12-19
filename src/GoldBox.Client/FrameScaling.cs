@@ -6,8 +6,8 @@ namespace GoldBox.Client;
 /// </summary>
 public enum FrameScaling
 {
-    /// <summary>Off: the largest whole multiple that fits, square sharp pixels (nearest neighbour), black bars around.</summary>
-    Original,
+    /// <summary>The default (settings word "sharp"; "original" before s207, still read): the largest whole multiple that fits, square sharp pixels (nearest neighbour), black bars around.</summary>
+    Sharp,
     /// <summary>The largest size that fits with the frame's aspect kept, nearest neighbour: pixels of uneven size.</summary>
     Fill,
     /// <summary>As <see cref="Fill"/>, with linear filtering (soft edges, no uneven pixels).</summary>
@@ -26,6 +26,7 @@ public static class FrameScalers
 
     /// <summary>The value of a settings word, or null for an unknown one.</summary>
     public static FrameScaling? Parse(string? word) =>
+        string.Equals(word?.Trim(), "original", StringComparison.OrdinalIgnoreCase) ? FrameScaling.Sharp :
         Enum.TryParse<FrameScaling>(word, ignoreCase: true, out var s) && Enum.IsDefined(s) ? s : null;
 
     /// <summary>The options row's word.</summary>
@@ -34,18 +35,18 @@ public static class FrameScalers
     /// <summary>The scaler's factor (1: none).</summary>
     public static int Factor(FrameScaling s) => s switch { FrameScaling.Scale2x => 2, FrameScaling.Scale3x => 3, _ => 1 };
 
-    /// <summary>Linear filtering when drawn (point sampling for Original and Fill).</summary>
-    public static bool Filtered(FrameScaling s) => s is not (FrameScaling.Original or FrameScaling.Fill);
+    /// <summary>Linear filtering when drawn (point sampling for Sharp and Fill).</summary>
+    public static bool Filtered(FrameScaling s) => s is not (FrameScaling.Sharp or FrameScaling.Fill);
 
     /// <summary>
-    /// The frame's place in a <paramref name="viewWidth"/> × <paramref name="viewHeight"/> window, centred: Original a
+    /// The frame's place in a <paramref name="viewWidth"/> × <paramref name="viewHeight"/> window, centred: Sharp a
     /// whole multiple of <paramref name="width"/> × <paramref name="height"/> (at least 1), the others the largest size
     /// with that aspect. <paramref name="height"/> is 240 under the 4:3 stretch.
     /// </summary>
     public static (int X, int Y, int W, int H) Place(FrameScaling s, int viewWidth, int viewHeight, int width, int height)
     {
         int w, h;
-        if (s == FrameScaling.Original)
+        if (s == FrameScaling.Sharp)
         {
             int k = Math.Max(1, Math.Min(viewWidth / width, viewHeight / height));
             (w, h) = (width * k, height * k);

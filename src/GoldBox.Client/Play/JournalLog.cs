@@ -59,7 +59,7 @@ public sealed record JournalEntry(JournalKind Kind, int Number, JournalPlace Pla
 /// the tavern tales, "TAVERN TALE n", and the proclamations by Roman numeral, "PROCLAMATION CI"); the player reads the
 /// entry in the printed journal. Ours: no original keeps such a list (PoD's and DQK's JOURNAL
 /// opcode 0x1F only prints a numbered line, docs/re/survey-pod.md). Fed every script text (<see cref="Printed"/>);
-/// records only while <see cref="Recording"/> (the option on); kept in the engine save's <c>qol.journal</c> section.
+/// records while <see cref="Recording"/> (always for a played game since s207, the journal is standard); kept in the engine save's <c>qol.journal</c> section.
 /// </summary>
 public sealed partial class JournalLog
 {
@@ -80,8 +80,9 @@ public sealed partial class JournalLog
     /// <summary>The entries in the order first seen (each number once).</summary>
     public IReadOnlyList<JournalEntry> Entries => _entries;
 
-    /// <summary>The option is on: texts are read for entries. Off: nothing is recorded, the list is kept as it is.</summary>
-    public bool Recording { get; set; }
+    /// <summary>Texts are read for entries (the default). Off (tests only since s207): nothing is recorded, the list is kept
+    /// as it is.</summary>
+    public bool Recording { get; set; } = true;
 
     /// <summary>Where and when the party is now (null: no game, nothing is recorded).</summary>
     public Func<JournalPlace?> Where { get; set; } = () => null;
@@ -239,11 +240,11 @@ public sealed partial class JournalLog
         return entries;
     }
 
-    /// <summary>The journal of a player's game: records while <paramref name="on"/>, with the game's place and time, and is kept
-    /// in its saves (<see cref="Register"/>).</summary>
-    public void Follow(Func<Data.Games.IGameSession?> game, Data.Module.QolSaveSections sections, bool on)
+    /// <summary>The journal of a player's game: records with the game's place and time, and is kept in its saves
+    /// (<see cref="Register"/>).</summary>
+    public void Follow(Func<Data.Games.IGameSession?> game, Data.Module.QolSaveSections sections)
     {
-        Recording = on;
+        Recording = true;
         Where = () => game() is { } g ? JournalPlace.Of(g) : null;
         Register(sections);
     }

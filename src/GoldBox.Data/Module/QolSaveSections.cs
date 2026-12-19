@@ -55,6 +55,18 @@ public sealed class QolSaveSections
         }
     }
 
+    /// <summary>Runs on a new game only (after <see cref="Reset"/>), never on a load or an area jump: what a new game
+    /// sets that a load keeps (the Client's difficulty choice goes back to the module's <c>difficulty.default</c>).</summary>
+    public Action? NewGameStarted { get; set; }
+
+    /// <summary>A new game (the party menu's Begin on a new game, Curse's and SotSB's start): <see cref="Reset"/>, then
+    /// <see cref="NewGameStarted"/>.</summary>
+    public void NewGame()
+    {
+        Reset();
+        NewGameStarted?.Invoke();
+    }
+
     /// <summary>Hands each registered feature its section of <paramref name="save"/> (null where the save has none).</summary>
     public void Restore(EngineSaveDocument save)
     {

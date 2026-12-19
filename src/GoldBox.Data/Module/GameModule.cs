@@ -69,7 +69,9 @@ public sealed class GameModule : IGameContent
         VmProfile = EclProfiles.ForVm(modules.Vm) ?? throw new ModuleHasNoVmException(modules.Main.Manifest.Id);
         if (playable && !Playable(VmProfile))
             throw new EclProfileNotRunnableException(VmProfile);
-        Game = GameProfiles.ById(modules.Main.Manifest.Game) ?? GameProfiles.Por;
+        // An add-on that names no game plays its base's (the first module in the dependsOn chain that names one).
+        Game = GameProfiles.ById(modules.Chain.Select(m => m.Manifest.Game).FirstOrDefault(g => g is not null))
+            ?? GameProfiles.Por;
         Features = ModuleFeatures.Resolve(modules.Chain.Select(m => m.Manifest));
     }
 

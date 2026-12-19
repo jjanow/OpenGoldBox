@@ -1,26 +1,25 @@
-# Saves: QoL options
+# Saves: the save page, slots, backups, autosave
 
-The Client's save options. With every one off, Save and Load are the original's: slots A–J, the program's slot menus
-(camp, training hall, party menu), engine saves `x.json` in the save folder (docs/re/save-format.md,
-docs/module-format.md section 15). Nothing here changes an original file format.
+The Client's saves. Since s207 (backlog step 18d, the s193 rule) the save list page, slots K–Z and backups are
+standard wherever the player has a save book, and AUTOSAVE is the one option left (3 files by default). A–J are the
+original's slots, engine saves `x.json` in the save folder (docs/re/save-format.md, docs/module-format.md section 15);
+without a save book (a test host) the callers ask the program's own slot menus. Nothing here changes an original
+file format.
 
 **Source.** No Gold Box game has any of these. The save list and backups with a note come from the Gold Box
 Companion (GBC 8, docs/re/gbc-features.md: "save list in chronological order with the map name", "backup save with
 a description"); the extra slots, autosave and save anywhere are the Client's own (PLAN section 6). So nothing is ported
-from a program; what the options write is the program's own save, made at a point the program could make it.
+from a program; what they write is the program's own save, made at a point the program could make it.
 
-## Options (OPTIONS page, group SAVES; all off by default)
+## Options (OPTIONS page, group SAVES)
 
 | Row | Values | Setting (`ClientSettings.Saves.cs`) |
 |---|---|---|
-| SAVE LIST | OFF / ON | `SaveList` |
-| MORE SLOTS | OFF / ON | `MoreSaveSlots` |
-| BACKUPS | OFF / ON | `SaveBackups` |
-| AUTOSAVE | OFF / 3 / 5 / 9 FILES | `Autosaves` |
+| AUTOSAVE | OFF / 3 / 5 / 9 FILES (3 by default since s207) | `Autosaves` |
 
-MORE SLOTS, BACKUPS and AUTOSAVE need the save list page (26 slots do not fit the program's one-line menu, the
-backups and autosaves are reached from it), so the page is used when any of the first four is on
-(`ClientSettings.SavePageOn`).
+SAVE LIST, MORE SLOTS and BACKUPS were rows until s207; they are standard now (`SaveList`, `MoreSaveSlots`,
+`SaveBackups` in an older settings file are ignored). Backups are pruned: per slot the newest ten without a note are
+kept, a backup with a note is always kept (`SaveBook.BackupsKept`).
 
 ## The save list page
 
@@ -29,10 +28,10 @@ the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A
 (`ListRequest`; keyboard arrows / Enter / Esc, mouse, pad D-pad / A / B), `Play/SavePages.cs`:
 
 - **Load:** one row per save present, A–Z, then the autosaves under an AUTOSAVES heading, newest first. Row: slot,
-  area, game time. Actions LOAD, BACKUPS (with BACKUPS on), EXIT. A–J are found as the program's Load finds them
+  area, game time. Actions LOAD, BACKUPS, EXIT. A–J are found as the program's Load finds them
   (the player's folder, then the module's shipped saves; engine save before an original `SAVGAMx.DAT`).
-- **Save:** every slot A–J (A–Z with MORE SLOTS), the save there or EMPTY. Actions SAVE, EXIT. Over a save with
-  BACKUPS on, `NOTE:` is asked (24 characters; typed, or the letter grid for pad and mouse; Enter alone: no note).
+- **Save:** every slot A–Z, the save there or EMPTY. Actions SAVE, EXIT. Over a save,
+  `NOTE:` is asked (24 characters; typed, or the letter grid for pad and mouse; Enter alone: no note).
 - **Game time:** the clock cells $49C6–$49CC as `Y.MM.DD HH:MM` (years elapsed, month and day from 0 as the cells
   count; the program shows no date).
 - **Area names:** from the module only: the area of the save's script ($49F2), `areas/<script>.json`
@@ -57,7 +56,7 @@ SAVED GAME, then on the lit row A, loads A (a click on the lit row runs the firs
   loop starts at script 17, so the row names script 17's area (`SaveBook.NewGameScript`; was `AREA 0`). SotSB's areas
   carry our own names since s169 (`SotsbAreaNames`, `re/sotsb-program-tables.md` section 4c). Saves, backups (with their note) and the qol sections as on PoR.
 
-## Slots K–Z (MORE SLOTS)
+## Slots K–Z
 
 Engine saves only, in `more/k.json` … `more/z.json`. The program's save routine only takes A–J (its stems are
 `CHRDATxn`), so such a save is built with the letter A and stored with **no slot letter** (`por.slot` null). The
@@ -65,13 +64,15 @@ stems inside are never used (a Load reads the party from the save itself). **Exp
 SAVE.json OUTDIR SLOT` must name a slot A–J for it (without one: "engine save has no slot letter: give one"); the
 member files are then named after that slot. A–J saves export as before.
 
-## Backups (BACKUPS)
+## Backups
 
 A Save over a slot that holds a save (any of A–Z; not an autosave) first moves the old file to
 `backups/<slot>.<N>.json`, N one more than that slot's highest. The file is moved as it is (byte for byte, its write
 time kept: when that save was made). The note goes in **`backups/notes.json`** (file name → note) beside the
 backups, not into the save: the backup stays an exact copy, and the note is only known when it is overwritten.
-Nothing is ever deleted automatically.
+Since s207 a slot keeps its newest ten backups without a note; older ones without a note are removed when a new
+backup is made (`SaveBook.PruneBackups`); a backup with a note is never removed (test
+`SavesQolTests.Old_backups_without_a_note_are_pruned_to_the_newest_ten`).
 
 Load's BACKUPS lists the highlighted slot's backups, newest first (area, game time; under each the file's date and
 the note). RESTORE copies the picked one back into its slot; the slot's save at that moment becomes a backup first
@@ -100,7 +101,7 @@ copied (the Amiga's saved names on the copies only). No roster deletes (the play
 
 The save page, slots K–Z, backups and autosaves work as on the other games, in `saves/pod/` (`PodModule.Features` gives
 the player its `SaveBook` and `Autosave`). The page stands in for the slot menu at the camp's SAVE and LOAD, the adventure
-menu's SAVE and the start menu's Save and Load > Pools; with it off, PoD's own menus A–J. An autosave's snapshot is
+menu's SAVE and the start menu's Save and Load > Pools (PoD's own menus A–J only without a save book). An autosave's snapshot is
 `PodGame.Save`, which changes nothing in the game. An extra slot's save names no slot (`pod.slot` null) and loads as slot
 A's files. Every PoD save carries the sections (automap, journal, weapon marks, restored races), PROGRAM 1's slot Z too; a
 new adventure after a defeat, or a Silver Blades party loaded, empties them (`PodGame.NewAdventure`).
@@ -139,7 +140,7 @@ What it writes, against a camp Save:
 | `more/x.json` (K–Z) | engine saves, no slot letter | the program's slot menus and `--save` never see them |
 | `auto/auto-n.json` | autosaves | same |
 | `backups/x.n.json`, `backups/notes.json` | moved saves, their notes | the backup stays an exact copy |
-| engine save `qol.saves` | `{"kind": "camp" / "hall" / "menu" / "anywhere" / "auto-area" / "auto-fight", "slot": "K"}` (`slot` only for K–Z and autosaves) | what made the save, for the list and for diagnostics; written only while a SAVES option is on or for the adventure menu's SAVE, so with all off a camp or hall save is byte for byte the original's |
+| engine save `qol.saves` | `{"kind": "camp" / "hall" / "menu" / "anywhere" / "auto-area" / "auto-fight", "slot": "K"}` (`slot` only for K–Z and autosaves) | what made the save, for the list and for diagnostics; written with every save made through the save book (since s207) |
 
 ## Code
 

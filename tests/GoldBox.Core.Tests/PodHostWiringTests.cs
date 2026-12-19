@@ -90,6 +90,36 @@ public class PodHostWiringTests
         Assert.Empty(player.Answers);
     }
 
+    /// <summary>The module's <c>features</c> block on PoD's camp (step 18c, s207 lane D): an add-on with <c>campFix:
+    /// false</c> over the imported PoD module leaves FIX off the camp line where REST is offered; without the block FIX is
+    /// there. (Live, save A's Phlan is rest-certain on every load, so REST and FIX are both gone there either way.)</summary>
+    [PodFact]
+    public void Camp_fix_forbidden_by_the_module_leaves_fix_off_pods_camp_line()
+    {
+        var dir = new TempFolder().Path;
+        var root = Path.Combine(dir, "nofix");
+        Directory.CreateDirectory(root);
+        File.WriteAllText(Path.Combine(root, GoldBox.Data.Module.ModuleManifest.FileName),
+            "{ \"formatVersion\": \"0.2\", \"id\": \"nofix\", \"dependsOn\": [{ \"id\": \"pod\" }], \"features\": { \"campFix\": false } }");
+        string pod = PodGameTests.Module();
+        foreach (bool forbidden in new[] { false, true })
+        {
+            var player = Player();
+            var content = forbidden
+                ? GoldBox.Data.Module.GameModule.OpenContent(root, [Path.GetDirectoryName(pod)!])
+                : GoldBox.Data.Module.GameModule.OpenContent(pod);
+            Assert.Equal(!forbidden, GoldBox.Data.Module.ModuleFeatures.Of(content).CampFix);
+            var g = new PodGame(content, player, 1);
+            g.LoadSave(Path.Combine(pod, "saves", "a.json"));
+            g.Memory.PodGlobals[PodClock.SafeTicksGlobal] = 0; // REST offered (not rest-certain)
+            player.Answers.Enqueue((ushort)(forbidden ? 5 : 6)); // camp EXIT
+            Assert.False(PodHostScreens.Camp(g));
+            Assert.Contains(forbidden ? "menu Save/View/Magic/Rest/Alter/Exit" : "menu Save/View/Magic/Rest/Alter/Fix/Exit",
+                player.Log);
+            Assert.Empty(player.Answers);
+        }
+    }
+
     [PodFact]
     public void Camp_rest_runs_the_rest_time_menu_and_the_clock_on_the_camp_state()
     {

@@ -23,9 +23,6 @@ public sealed record EndGamePicture(int Block, int Column, int Row) : EndGameSte
 /// </summary>
 public sealed record EndGameAnimation(int Block, int Column, int Row, int Loops) : EndGameStep;
 
-/// <summary>The program's Delay (START 0x7E4E): game speed × 225 milliseconds.</summary>
-public sealed record EndGamePause : EndGameStep;
-
 /// <summary>
 /// Not the program's: the QoL option "the ending's pages wait for a key" (user, s126; docs/qol-plan.md "The ending's
 /// pages"). The page stands until a key, a click or a pad button. <paramref name="Looping"/>: the animation that
@@ -62,12 +59,13 @@ public static class EndGame
     /// The steps of 0x20941 for a party of <paramref name="partySize"/> ($6E3E) at game speed DS:49E2: lines 0–2 at
     /// rows 17–19; picture 1 at (1, 1); the dragon (block 2) at (3, 5); picture 3 at (1, 1), the party figures 4 at
     /// (1, 12) when more than one member, 5 at (14, 10) when more than two, 6 at (1, 10) when more than three; lines 3–8
-    /// at rows 17–22; the spirit (block 7) at (3, 1); lines 9–12 at rows 17–20; block 8 at (3, 1) once; three pauses.
-    /// <paramref name="pagesWait"/> (QoL, not the program's): each of the three pages then waits for a key
-    /// (<see cref="EndGameKey"/>) once its animation has played its loops: the dragon's and the spirit's go on
-    /// looping meanwhile, and the last page's wait stands in for the three pauses.
+    /// at rows 17–22; the spirit (block 7) at (3, 1); lines 9–12 at rows 17–20; block 8 at (3, 1) once; the program
+    /// then pauses three times (the program's Delay, START 0x7E4E: game speed × 225 ms each). Standard since s207 (the 1992 rule set's "nothing missed";
+    /// not the program's): each of the three pages waits for a key (<see cref="EndGameKey"/>) once its animation has
+    /// played its loops: the dragon's and the spirit's go on looping meanwhile, and the last page's wait stands in for
+    /// the three pauses.
     /// </summary>
-    public static IReadOnlyList<EndGameStep> Steps(int partySize, int gameSpeed, bool pagesWait = false)
+    public static IReadOnlyList<EndGameStep> Steps(int partySize, int gameSpeed)
     {
         int loops = Loops(gameSpeed);
         var s = new List<EndGameStep> { new EndGameClearText() };
@@ -76,8 +74,7 @@ public static class EndGame
         s.Add(new EndGamePicture(1, 1, 1));
         var dragon = new EndGameAnimation(2, 3, 5, loops);
         s.Add(dragon);
-        if (pagesWait)
-            s.Add(new EndGameKey(dragon));
+        s.Add(new EndGameKey(dragon));
         s.Add(new EndGamePicture(3, 1, 1));
         if (partySize > 1)
             s.Add(new EndGamePicture(4, 1, 12));
@@ -90,20 +87,12 @@ public static class EndGame
             s.Add(new EndGameLine(17 + i, 3 + i));
         var spirit = new EndGameAnimation(7, 3, 1, loops);
         s.Add(spirit);
-        if (pagesWait)
-            s.Add(new EndGameKey(spirit));
+        s.Add(new EndGameKey(spirit));
         s.Add(new EndGameClearText());
         for (int i = 0; i < 4; i++)
             s.Add(new EndGameLine(17 + i, 9 + i));
         s.Add(new EndGameAnimation(8, 3, 1, 1));
-        if (pagesWait)
-        {
-            s.Add(new EndGameKey());
-            return s;
-        }
-        s.Add(new EndGamePause());
-        s.Add(new EndGamePause());
-        s.Add(new EndGamePause());
+        s.Add(new EndGameKey());
         return s;
     }
 
@@ -131,29 +120,26 @@ public static class EndGame
     /// own three blocks, in the picture window: the dragon (2) first to last, the spirit (7) first to last, block 8
     /// last to first (the call's step −1: the spirit fades and the pool dries); no arena, no party figures, no loops
     /// by game speed and no closing pauses. The state byte is 7 meanwhile and restored after, then the screen is
-    /// redrawn, as on DOS. <paramref name="pagesWait"/> (QoL, not the program's): each page waits for a key
-    /// (<see cref="EndGameKey"/>) after its block's last frame, which stays up meanwhile.
+    /// redrawn, as on DOS. Standard since s207 (not the program's): each page waits for a key (<see cref="EndGameKey"/>)
+    /// after its block's last frame, which stays up meanwhile.
     /// </summary>
-    public static IReadOnlyList<EndGameStep> AmigaSteps(bool pagesWait = false)
+    public static IReadOnlyList<EndGameStep> AmigaSteps()
     {
         var s = new List<EndGameStep> { new EndGameClearText() };
         for (int i = 0; i < 3; i++)
             s.Add(new EndGameLine(17 + i, i));
         s.Add(new EndGameFrames(2, AmigaColumn, AmigaRow, false));
-        if (pagesWait)
-            s.Add(new EndGameKey());
+        s.Add(new EndGameKey());
         s.Add(new EndGameClearText());
         for (int i = 0; i < 6; i++)
             s.Add(new EndGameLine(17 + i, 3 + i));
         s.Add(new EndGameFrames(7, AmigaColumn, AmigaRow, false));
-        if (pagesWait)
-            s.Add(new EndGameKey());
+        s.Add(new EndGameKey());
         s.Add(new EndGameClearText());
         for (int i = 0; i < 4; i++)
             s.Add(new EndGameLine(17 + i, 9 + i));
         s.Add(new EndGameFrames(8, AmigaColumn, AmigaRow, true));
-        if (pagesWait)
-            s.Add(new EndGameKey());
+        s.Add(new EndGameKey());
         return s;
     }
 

@@ -52,8 +52,9 @@ public class WeaponSetQolTests
 
     private static void With(bool on, Action body)
     {
-        var old = WeaponSetQol.Settings;
-        WeaponSetQol.Settings = new ClientSettings { WeaponSets = on };
+        // Weapon sets are standard (s207); off is a module that forbids them (features.weaponSets).
+        var old = WeaponSetQol.Allowed;
+        WeaponSetQol.Allowed = () => on;
         WeaponSetQol.Marks.Load([]);
         try
         {
@@ -61,7 +62,7 @@ public class WeaponSetQolTests
         }
         finally
         {
-            WeaponSetQol.Settings = old;
+            WeaponSetQol.Allowed = old;
             WeaponSetQol.Marks.Load([]);
         }
     }

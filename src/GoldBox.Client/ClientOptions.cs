@@ -25,11 +25,11 @@ namespace GoldBox.Client;
 /// the environment variable <c>GOLDBOX_POR_AMIGA_DIR</c> also works): their art is imported with the game folder as the
 /// module's Amiga overlay (the cache key covers the Amiga files). <c>--art dos|best|amiga</c> sets the art (remembered;
 /// also on the controls screen): Original DOS, Best (default: the module's mix, PoR: Amiga with DOS filling the gaps) or
-/// Amiga wherever the module has it. <c>--param WORD</c> gives the program the word the DOS game takes after
-/// <c>START</c> on its command line (remembered; <c>--no-param</c> drops it; docs/re/training.md, the hall's J).
-/// <c>--anim-speed</c> sets the QoL animation speed (remembered; also on the controls screen; original = the program's
+/// Amiga wherever the module has it. The start word (the word the DOS game takes after <c>START</c>; docs/re/training.md,
+/// the hall's J) is the controls screen's START WORD row with DEBUG TOOLS on (no flag since s207).
+/// <c>--anim-speed</c> sets the QoL animation speed (remembered; also on the controls screen; normal = the program's
 /// timings).
-/// <c>--key-hints</c> / <c>--no-key-hints</c> switch the Client's keyboard hints (remembered; off by default;
+/// <c>--key-hints</c> / <c>--no-key-hints</c> switch the Client's keyboard hints (remembered; on by default;
 /// <see cref="ClientSettings.KeyHints"/>).
 /// <c>--debug</c> / <c>--no-debug</c> switch the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).
 /// <c>--unplayable</c> (developer, not remembered) opens a module the game host does not play yet
@@ -49,6 +49,10 @@ public sealed record ClientOptions
     public uint? Seed { get; init; }
     /// <summary>--combat-seed N: RandSeed := N at every ECL COMBAT (tests: one seed with DOSBox-X's seedprobe_cotab.s).</summary>
     public uint? CombatSeed { get; init; }
+    /// <summary>--param WORD: the start word (the DOS command tail: the training hall's J, Alt-X, intro skips) for this
+    /// session only, never remembered; for scripted runs and traces (docs/re/dosbox-trace-method.md). In play the START
+    /// WORD row with DEBUG TOOLS on sets it (s207).</summary>
+    public string? StartWord { get; init; }
     /// <summary>--stretch / --no-stretch: 4:3 display (remembered).</summary>
     public bool? Stretch43 { get; init; }
     /// <summary>--amiga DIR: the unpacked Amiga disks for the overlay (remembered).</summary>
@@ -60,15 +64,10 @@ public sealed record ClientOptions
     public Data.Por.PorArtChoice? Art { get; init; }
     /// <summary>--sound speaker|tandy|tandy-early|amiga|off (remembered).</summary>
     public string? Sound { get; init; }
-    /// <summary>--anim-speed slowest|slower|original|faster|fastest|instant (remembered; QoL, original = off).</summary>
+    /// <summary>--anim-speed slowest|slower|normal|faster|fastest|instant (remembered; normal is the default).</summary>
     public Play.AnimationSpeed? AnimationSpeed { get; init; }
-    /// <summary>--param WORD: the word after START on the DOS command line (remembered; --no-param clears it, as "").</summary>
-    public string? ProgramWord { get; init; }
-    /// <summary>--ending-wait / --no-ending-wait: the ending's pages wait for a key (remembered; QoL, on by default;
-    /// <see cref="ClientSettings.EndingPagesWait"/>).</summary>
-    public bool? EndingPagesWait { get; init; }
-    /// <summary>--key-hints / --no-key-hints: the Client's key hints while the keyboard is the input (remembered; QoL, off
-    /// by default; <see cref="ClientSettings.KeyHints"/>).</summary>
+    /// <summary>--key-hints / --no-key-hints: the Client's key hints while the keyboard is the input (remembered; on by
+    /// default; <see cref="ClientSettings.KeyHints"/>).</summary>
     public bool? KeyHints { get; init; }
     /// <summary>--debug / --no-debug: the debug tools (remembered; off by default; <see cref="ClientSettings.DebugTools"/>).</summary>
     public bool? DebugTools { get; init; }
@@ -81,7 +80,7 @@ public sealed record ClientOptions
     /// MANAGER row starts the Client again this way).</summary>
     public bool Characters { get; init; }
 
-    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|adlib|cms|innovation|covox|off] [--anim-speed slowest|slower|original|faster|fastest|instant] [--param WORD|--no-param] [--ending-wait|--no-ending-wait] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N]";
+    public const string Usage = "usage: GoldBox.Client [--game DIR | --last] [--amiga DIR] [--cotab DIR] [--module DIR] [--art dos|best|amiga] [--save A|FILE] [--area N --at X,Y,F] [--scale K] [--stretch|--no-stretch] [--sound speaker|tandy|tandy-early|amiga|adlib|cms|innovation|covox|off] [--anim-speed slowest|slower|normal|faster|fastest|instant] [--key-hints|--no-key-hints] [--debug|--no-debug] [--unplayable] [--characters] [--seed N] [--combat-seed N] [--param WORD]";
 
     public static ClientOptions Parse(IReadOnlyList<string> args)
     {
@@ -98,15 +97,12 @@ public sealed record ClientOptions
                 "--at" => o with { At = ParseAt(Next()) },
                 "--scale" => o with { Scale = int.Parse(Next(), CultureInfo.InvariantCulture) },
                 "--seed" => o with { Seed = uint.Parse(Next(), CultureInfo.InvariantCulture) },
+                "--param" => o with { StartWord = Next() },
                 "--combat-seed" => o with { CombatSeed = uint.Parse(Next(), CultureInfo.InvariantCulture) },
                 "--stretch" => o with { Stretch43 = true },
                 "--no-stretch" => o with { Stretch43 = false },
                 "--amiga" => o with { AmigaDirectory = Next() },
                 "--cotab" => o with { CotabDirectory = Next() },
-                "--param" => o with { ProgramWord = Next() },
-                "--no-param" => o with { ProgramWord = "" },
-                "--ending-wait" => o with { EndingPagesWait = true },
-                "--no-ending-wait" => o with { EndingPagesWait = false },
                 "--key-hints" => o with { KeyHints = true },
                 "--no-key-hints" => o with { KeyHints = false },
                 "--debug" => o with { DebugTools = true },
@@ -119,7 +115,7 @@ public sealed record ClientOptions
                     : throw new ArgumentException($"--sound {sw}: use speaker, adlib, cms, innovation, covox, tandy, tandy-early, amiga or off"),
                 "--anim-speed" => Next() is var aw && Play.AnimationTiming.Parse(aw) is { } anim
                     ? o with { AnimationSpeed = anim }
-                    : throw new ArgumentException($"--anim-speed {aw}: use slowest, slower, original, faster, fastest or instant"),
+                    : throw new ArgumentException($"--anim-speed {aw}: use slowest, slower, normal, faster, fastest or instant"),
                 "--art" => Next() is var w && Play.ClientArt.Parse(w) is { } art
                     ? o with { Art = art }
                     : throw new ArgumentException($"--art {w}: use dos, best or amiga"),

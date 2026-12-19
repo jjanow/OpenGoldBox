@@ -37,13 +37,13 @@ public class DisplayOptionTests
     public void Both_are_off_by_default_and_remembered()
     {
         var settings = new ClientSettings();
-        Assert.Equal(FrameScaling.Original, settings.ScalingChoice);
+        Assert.Equal(FrameScaling.Sharp, settings.ScalingChoice);
         Assert.False(settings.ReadableFont);
         settings.ScalingChoice = FrameScaling.Scale3x;
         settings.ReadableFont = true;
         var back = ClientSettings.FromJson(settings.ToJson());
         Assert.Equal((FrameScaling.Scale3x, true), (back.ScalingChoice, back.ReadableFont));
-        Assert.Equal(FrameScaling.Original, ClientSettings.FromJson("""{ "Scaling": "blurry" }""").ScalingChoice);
+        Assert.Equal(FrameScaling.Sharp, ClientSettings.FromJson("""{ "Scaling": "blurry" }""").ScalingChoice);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public class DisplayOptionTests
         int saves = 0;
         var scaling = SettingToggle.Scaling(settings, scalings.Add, () => saves++);
         var font = SettingToggle.Font(settings, fonts.Add, () => saves++);
-        Assert.Equal(("SCALING: ORIGINAL", "FONT: ORIGINAL"), (scaling.Row, font.Row));
+        Assert.Equal(("SCALING: SHARP", "FONT: GAME"), (scaling.Row, font.Row));
         Assert.All(scaling.Help.Concat(font.Help), h => Assert.True(h.Length <= 37, h));
         var screen = new OptionsScreen(new TextFont(new byte[177 * 8]), new Host(), [new OptionGroup("DISPLAY", [scaling, font])]);
         var input = new ActionInput(InputBindings.Defaults());
@@ -71,14 +71,14 @@ public class DisplayOptionTests
         Click(screen, input, 4);
         Assert.Equal([true, false], fonts);
         Assert.Equal((FrameScaling.Smooth, false, 6), (settings.ScalingChoice, settings.ReadableFont, saves));
-        Assert.Equal(["ORIGINAL", "FILL", "SMOOTH", "SCALE2X", "SCALE3X"], Enum.GetValues<FrameScaling>().Select(FrameScalers.Label));
+        Assert.Equal(["SHARP", "FILL", "SMOOTH", "SCALE2X", "SCALE3X"], Enum.GetValues<FrameScaling>().Select(FrameScalers.Label));
     }
 
     [Theory]
     // Original: whole multiples, centred (as the Client always drew it); 4:3 on a 240-row basis.
-    [InlineData(FrameScaling.Original, 1000, 700, 200, 20, 50, 960, 600)]
-    [InlineData(FrameScaling.Original, 1000, 700, 240, 180, 110, 640, 480)]
-    [InlineData(FrameScaling.Original, 100, 100, 200, -110, -50, 320, 200)]
+    [InlineData(FrameScaling.Sharp, 1000, 700, 200, 20, 50, 960, 600)]
+    [InlineData(FrameScaling.Sharp, 1000, 700, 240, 180, 110, 640, 480)]
+    [InlineData(FrameScaling.Sharp, 100, 100, 200, -110, -50, 320, 200)]
     // The others: the largest size with the aspect kept.
     [InlineData(FrameScaling.Fill, 1000, 700, 200, 0, 37, 1000, 625)]
     [InlineData(FrameScaling.Smooth, 1000, 500, 200, 100, 0, 800, 500)]

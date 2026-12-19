@@ -1,10 +1,12 @@
 # Info panels: COMBAT INFO and PARTY HUD
 
-Two read-only options in the OPTIONS page's **INFO** group. Both come from the Gold Box Companion (GBC 5 "Combat
+Two read-only panels (the OPTIONS page's **INFO** group). Both come from the Gold Box Companion (GBC 5 "Combat
 aids" and GBC 1 "HUD", `docs/re/gbc-features.md`). **No original Gold Box game has either**: no program was ported, the
 behaviour and layout are ours, modelled on GBC's lists. Both only read the engine's live records; they never write a
-byte, draw a random number or answer a request of the game. Off (the default) is the original: the program's own
-screens only, every key and click as the program reads it.
+byte, draw a random number or answer a request of the game. Under the s193 rule (`qol-plan.md` "Rules for every
+item") COMBAT INFO is standard (the 1992 aim); PARTY HUD is a layout preference (it widens the window), the party
+page (Tab) itself standard. With the HUD off the program's screens are shown alone; the rules are the game's either
+way.
 
 | Option | Values | Default | Setting (`client.json`) |
 |---|---|---|---|
@@ -186,13 +188,13 @@ start's scale; only ever wider, SHRINK TO FIT or not. Nothing else widens it, so
 stays so until a panel appears again. Panels side
 by side rather than stacked: both are 200 rows tall at the frame's scale, so stacking would halve one of them.
 
-**At the party menu** (the start-up menu, and the one AFTER DEFEAT: PARTY MENU opens after a wipe) the strip shows
+**At the party menu** (the start-up menu, and the one that opens after a wipe, standard since s207) the strip shows
 that menu's party, and the automap panel nothing (decision, ours): the game in memory there is none, or the
 destroyed one, whose dead party the strip must not show. An empty menu party shows no strip; each Add
 or Create shows the member at once; Begin or a Load shows the game's party again (`PartyHud.PartyShown`, the menu's
 flow kept in `Program.cs` while that menu is in front). The training hall shows the game's own party and map.
 
-**SHRINK TO FIT** (OPTIONS page, DISPLAY group; setting `ShrinkToFit`, OFF / ON, default OFF; user decision; ours,
+**SHRINK TO FIT** (OPTIONS page, DISPLAY group; setting `ShrinkToFit`, OFF / ON, default ON since s207; user decision; ours,
 no original has panels): with it off, the placement above. With it on, when the rule above already shows
 every panel that is switched on, nothing changes either. Otherwise the frame and **all** those panels are scaled down
 together, as one picture 320 + the panels' widths across and the frame's height (200, or 240 under the 4:3 stretch)

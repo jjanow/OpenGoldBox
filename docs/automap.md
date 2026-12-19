@@ -8,17 +8,21 @@ automap (`docs/re/gbc-features.md` section 4).
 "DrawAreaMap": an 11 × 11 window of the whole map, no record of what was seen). Everything below is ours, after GBC.
 Nothing here changes play: the automap reads the game's state and writes only its own section of the engine save.
 
-## Options (OPTIONS page, group AUTOMAP)
+## Standard, and the options left (OPTIONS page, group AUTOMAP)
+
+Under the s193 rule the automap is part of the 1992 shell: **standard** since s207 (backlog step 18d), the AUTOMAP
+and MAP EVERYWHERE switches removed. A module may forbid either in its manifest's `features` block
+(`ModuleFeatures.Automap`: no recording, no screen, no panel; `ModuleFeatures.AutomapEverywhere`: only where the
+program allows its Area map). The text below still says "with AUTOMAP off" / "MAP EVERYWHERE on" where it describes
+those two module cases. What stays on the OPTIONS page:
 
 | Row | Values | Default | What it does |
 |---|---|---|---|
-| AUTOMAP | OFF / ON | OFF | Records the squares seen and opens the automap screen. Off: nothing is recorded, the key does nothing. |
-| MAP EVERYWHERE | OFF / ON | OFF | Shows the automap also where the program refuses its Area map. |
 | REVEAL MAP | OFF / ON | OFF | Cheat: draws every square of the map, seen or not. Records nothing. |
-| AUTOMAP PANEL | OFF / ON | OFF | In a wide window, draws the automap beside the 320 × 200 frame. |
+| AUTOMAP PANEL | OFF / ON | `docs/plan/options-survey.md` section 2.4 | A layout preference: in a wide window, draws the automap beside the 320 × 200 frame. |
 | EXPORT FOLDER | DEFAULT / a path | DEFAULT | Where EXPORT PNG writes; Confirm opens the folder picker (see "Export"). |
 
-Settings in `client.json` (`ClientSettings.Automap.cs`): `Automap`, `AutomapEverywhere`, `AutomapReveal`,
+Settings in `client.json` (`ClientSettings.Automap.cs`): `AutomapReveal`,
 `AutomapPanel`, `AutomapOverlay` (`"notes"` or `"none"`; the screen changes it) and `AutomapExportFolder` (null = the
 default below; set with the folder picker, or by hand). Toggles in `SettingToggle.Automap.cs`.
 
@@ -619,5 +623,5 @@ Hook points in shared files:
 - In `Program.cs`: the session, `Attach` in `WithSound`, the AUTOMAP group, the explore screen's hook and the panel.
 
 Tests: `tests/GoldBox.Core.Tests/AutomapStateTests.cs` (recording, JSON, tracker),
-`tests/GoldBox.Client.Tests/AutomapScreenTests.cs` (binding, off = original, keys / pad / mouse, limit, export, save
+`tests/GoldBox.Client.Tests/AutomapScreenTests.cs` (binding, forbidden by the module, keys / pad / mouse, limit, export, save
 and load).

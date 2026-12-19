@@ -5,6 +5,7 @@ using GoldBox.Client.Screens;
 using GoldBox.Client.Tests.Support;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Qol;
+using GoldBox.Data.Module;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Tests;
@@ -50,16 +51,16 @@ public class AutomapScreenTests : IDisposable
     }
 
     [Fact]
-    public void The_options_group_has_four_rows_all_off_by_default_and_the_export_folder()
+    public void The_options_group_has_reveal_off_and_the_panel_on_by_default_and_the_export_folder()
     {
         var settings = new ClientSettings();
         int saves = 0;
         var rows = SettingToggle.AutomapGroup(settings, () => saves++);
-        Assert.Equal(["AUTOMAP: OFF", "MAP EVERYWHERE: OFF", "REVEAL MAP: OFF", "AUTOMAP PANEL: OFF", "EXPORT FOLDER: DEFAULT"],
-            rows.Select(r => r.Row));
+        // The automap and MAP EVERYWHERE are no switches since s207 (the module's features.automap / automapEverywhere).
+        Assert.Equal(["REVEAL MAP: OFF", "AUTOMAP PANEL: ON", "EXPORT FOLDER: DEFAULT"], rows.Select(r => r.Row));
         rows[0].Flip();
-        rows[2].Flip();
-        Assert.True(settings.Automap && settings.AutomapReveal && !settings.AutomapEverywhere && !settings.AutomapPanel);
+        rows[1].Flip();
+        Assert.True(settings.AutomapReveal && !settings.AutomapPanel);
         Assert.Equal(2, saves);
         Assert.All(rows, r => Assert.All(r.Help, h => Assert.True(h.Length <= 37, h)));
     }
@@ -92,14 +93,17 @@ public class AutomapScreenTests : IDisposable
         var folder = Path.Combine(Path.GetTempPath(), "goldbox-tests", "automap-" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
         _folders.Add(folder);
-        var settings = new ClientSettings { Automap = on, AutomapExportFolder = Path.Combine(folder, "png") };
+        var settings = new ClientSettings { AutomapExportFolder = Path.Combine(folder, "png") };
         var runner = new ScriptRunner();
         PorGame? game = null;
         var player = TestRig.Player(runner, () => game!.Memory);
         player.Resources = ClientResources.Load(dir);
         player.Game = () => game;
         player.SaveFolder = folder;
-        var session = new AutomapSession(settings, player.Qol, () => { });
+        // The automap is standard (s207); "off" is a module that forbids it, and the scripts' limit is kept unless a test
+        // lifts it (features.automapEverywhere).
+        var session = new AutomapSession(settings, player.Qol, () => { },
+            new ModuleFeatures { Automap = on, AutomapEverywhere = false });
         var who = new PorPlayer(player, player, player, player, Qol: player.Qol);
         var art = PorViewArt.Load(dir);
         void Started(PorGame g)
@@ -126,8 +130,8 @@ public class AutomapScreenTests : IDisposable
         var clientArt = new ClientArt(dir, game.Art, new ScreenPalette(), PorArtChoice.Dos);
         var screen = new ExploreScreen(game, player, runner, host, 'A', clientArt)
         {
-            Automap = () => settings.Automap ? new AutomapScreen(session, game, game.Art.Font, host) : null,
-            AutomapOn = () => settings.Automap,
+            Automap = () => session.On ? new AutomapScreen(session, game, game.Art.Font, host) : null,
+            AutomapOn = () => session.On,
         };
         return new Rig(screen, game, runner, player, session, settings, host, new ActionInput(InputBindings.Defaults()), folder);
     }
@@ -248,7 +252,7 @@ public class AutomapScreenTests : IDisposable
         var screen = new AutomapScreen(r.Session, r.Game, r.Game.Art.Font, r.Host);
         Assert.Null(screen.Shown);
         Assert.Equal("NO MAP HERE", screen.Notice);
-        r.Settings.AutomapEverywhere = true;
+        r.Session.Features = ModuleFeatures.All;
         screen = new AutomapScreen(r.Session, r.Game, r.Game.Art.Font, r.Host);
         Assert.Equal(r.Game.Loop.Map!.Id, screen.Shown);
     }
@@ -266,7 +270,7 @@ public class AutomapScreenTests : IDisposable
         var json = JsonNode.Parse(File.ReadAllText(path))!;
         Assert.Equal(saved, json["qol"]!["automap"]!.ToJsonString());
         // Off, a save still keeps what was loaded (turning the option off for a while loses nothing).
-        r.Settings.Automap = false;
+        r.Session.Features = new ModuleFeatures { Automap = false };
         Assert.Null(r.Player.SaveGame('D'));
         Assert.Equal(saved, JsonNode.Parse(File.ReadAllText(Path.Combine(r.Folder, "d.json")))!["qol"]!["automap"]!.ToJsonString());
         // A Load into a new session brings the state back.

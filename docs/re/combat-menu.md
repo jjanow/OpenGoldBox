@@ -114,7 +114,7 @@ stale grid. Core `FightMenu.GodsIntervene` with `CombatMap.ClearIconSize` / `Slo
 also play the body tune per creature and rebuild the grid). **D** (DOSBox-X, START 0x0006's branch: `START` with the
 word goes straight to the party menu; `por_test_saves.py` save D, one step into the goblin fight, Alt-X at Phineas's
 menu): the message on row 24, then the goblin in view gone with no body on its square, the party's icons kept, the
-cursor box gone, and the continue question. The Client (`--save D --param` with the word, the same step, Alt-X at the
+cursor box gone, and the continue question. The Client (`--save D` with the word as its start word (`--param WORD`, or the START WORD row with DEBUG TOOLS on), the same step, Alt-X at the
 first menu) shows the same sequence: the line on row 24 in green, the goblins and the cursor box gone, the continue
 question. Small icons on the ground where goblins stood are the ground under them (they show at a fight's start in
 DOSBox-X too), not bodies.
@@ -123,7 +123,7 @@ Client: the Alt keys are actions with modifier bindings (`Alt+M`, `Alt+Q`, `Alt+
 "Alt+" / "Ctrl+" prefixes, and a bare key does not count while Alt or Ctrl is held): `FightQuickMagic` (left
 trigger), `FightAllQuick` (right trigger), `FightAltX` (left-stick press, the hall J button); with the mouse or pad,
 row 23 shows them under the main menu ("ALT: MAGIC ALL-QUICK ALT-X", click a word). Alt-X works when the start word
-(`--param`, the controls screen's START WORD) equals the program's word (Core `FightKit.AltXEnabled`). Alt-R is not
+(`--param WORD`, or the controls screen's START WORD with DEBUG TOOLS on since s207) equals the program's word (Core `FightKit.AltXEnabled`). Alt-R is not
 offered (it does nothing).
 **The Amiga program has no Alt-X** (read in A1 and A2; por-art-formats.md "Fight texts"): its menu key loop (hunk 1
 +0x1C42–0x1DF4) takes M V A U C T Q D, its magic toggle (key 0x3B, "Magic On" / "Magic Off"), space and its all-quick

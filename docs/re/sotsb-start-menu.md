@@ -28,7 +28,7 @@ After the unit initialisers, the start-up `tpov_00a1:0027`. Then:
   `tpov_017e:015a`; the area loop `tpov_0050:3db9`; the new-game reset `tpov_00a1:07c2`; after a demo run the title
   again, then the title menu with DS:8A63 = 1000 and the prompt root:006E (`PartyMsg.SotsbDemoPrompt`).
 
-Client: `Program.cs` shows `SotsbTitleScreen` unless `--param` names the start word, then the start menu's flow
+Client: `Program.cs` shows `SotsbTitleScreen` unless the start word is set (START WORD, with DEBUG TOOLS on), then the start menu's flow
 asks the title menu first (`PartyMenuFlow.SotsbTitleMenu`: `ChoiceRequest.BlankLines` carry the two lines). The
 demo starts `SotsbNewGame(demo: true)` (script 3). The area loop `tpov_0050:3db9` runs only the script's entry with
 DS:67E9 set (the command loop at :3e95 runs with it clear) and returns; START then shows the title again and the title

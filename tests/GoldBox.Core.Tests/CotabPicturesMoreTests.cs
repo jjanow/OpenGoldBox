@@ -45,7 +45,10 @@ public class CotabPicturesMoreTests
     [Fact]
     public void End_game_steps_follow_the_program()
     {
-        var steps = CotabEndGame.Steps(gameSpeed: 4);
+        // The program's steps: the spirit's page wait (standard since s207, not the program's) taken out.
+        var all = CotabEndGame.Steps(gameSpeed: 4);
+        Assert.Single(all, s => ReferenceEquals(s, CotabEndGame.PageWait));
+        var steps = all.Where(s => !ReferenceEquals(s, CotabEndGame.PageWait)).ToList();
         Assert.Equal(34, steps.Count); // 24 texts (6 pages), 4 key lines, 3 animations, the close-up, the big picture, the bursts
         var texts = steps.OfType<CotabEndText>().ToList();
         Assert.Equal(24, texts.Count);
@@ -57,7 +60,7 @@ public class CotabPicturesMoreTests
         Assert.True(steps.OfType<CotabEndAnimation>().Last().AreaFlag);
         Assert.Equal([false, true, true, true], steps.OfType<CotabEndKey>().Select(k => k.ClearRow));
         Assert.IsType<CotabEndBursts>(steps[^1]);
-        int big = steps.ToList().FindIndex(s => s is CotabEndBigPicture);
+        int big = steps.FindIndex(s => s is CotabEndBigPicture);
         Assert.Equal(CotabEndGame.FinalBigPicture, ((CotabEndBigPicture)steps[big]).Id);
         Assert.IsType<CotabEndKey>(steps[big - 1]); // the fourth page's key line, then BIGPIC 122
         Assert.Equal(0, CotabEndGame.SpiritLoops(10));

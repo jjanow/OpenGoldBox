@@ -56,7 +56,7 @@ public class StitchedAutomapCoverTests(ITestOutputHelper output)
     private static readonly string? Out = Environment.GetEnvironmentVariable("GOLDBOX_AUTOMAP_COVER_OUT") is { Length: > 0 } o ? o : null;
 
     private static AutomapSession Session(QolSaveSections qol) =>
-        new(new ClientSettings { Automap = true, AutomapEverywhere = true, AutomapExportFolder = Out ?? Path.GetTempPath() }, qol, () => { });
+        new(new ClientSettings { AutomapExportFolder = Out ?? Path.GetTempPath() }, qol, () => { });
 
     /// <summary>SotSB areas: key, the entries (fixture folder/slot, lift menu answer, keys after the entry, cells), the
     /// big squares stood on: the cover model's (`sotsb_stitch_check.py cover`, from the same entries), except blocks 32

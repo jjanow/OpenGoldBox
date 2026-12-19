@@ -116,4 +116,15 @@ public class ShellStatusTests
         Assert.Equal("NEW PHLAN", ShellStatus.Place("New Phlan"));
         Assert.Equal(ShellStatus.Width, ShellStatus.Place(new string('x', 30))!.Length);
     }
+
+    [Fact]
+    public void Special_items_are_the_nonzero_flag_bytes_in_order()
+    {
+        // DQK's INV (file 0x43CA1): byte 0x6F + k nonzero = item k held; any nonzero value counts, the list is in k order.
+        var bytes = new Dictionary<int, int> { [0x6F] = 1, [0x71] = 0, [0x72] = 0xFF, [0x96] = 2, [0x97] = 1 };
+        string[] names = [.. Enumerable.Range(0, 40).Select(k => $"N{k}")];
+        var list = ShellAdventure.SpecialItemList(a => bytes.GetValueOrDefault(a), names, 0x6F);
+        Assert.Equal(["N0", "N3", "N39"], list);
+        Assert.Empty(ShellAdventure.SpecialItemList(_ => 0, names, 0x6F));
+    }
 }

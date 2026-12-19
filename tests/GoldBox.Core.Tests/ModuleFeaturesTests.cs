@@ -75,7 +75,6 @@ public class ModuleFeaturesTests
     {
         var locked = new ModuleFeatures { Difficulty = new ModuleDifficulty { Allowed = false, Default = "squire" } };
         Assert.Equal(DifficultyLevel.Squire, locked.Level(DifficultyLevel.Champion));
-        Assert.Equal(DifficultyLevel.Squire, locked.Level(null));
         Assert.Equal(DifficultyLevel.Champion, ModuleFeatures.All.Level(DifficultyLevel.Champion));
         Assert.Null(ModuleFeatures.ParseLevel("novice,squire")); // one of the five words, nothing else
         Assert.Null(ModuleFeatures.ParseLevel("2"));

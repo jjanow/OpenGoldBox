@@ -2,17 +2,14 @@ namespace GoldBox.Client;
 
 /// <summary>
 /// The item options and the Gold Box Companion's party tools and cheats (phase 6 lanes E and H, docs/party-tools.md).
-/// Every one is off by default (off = the original game). The OPTIONS page shows them under ITEMS and CHEATS
-/// (<see cref="SettingToggle.ItemDetails"/> …).
+/// SORT ITEMS is a preference, on by default; the cheats are off by default. The OPTIONS page shows them under ITEMS
+/// and CHEATS (<see cref="SettingToggle.SortItems"/> …). The item details page is standard since s207 (no switch).
 /// </summary>
 public sealed partial class ClientSettings
 {
-    /// <summary>ITEMS: the item details page (the record's numbers, read-only) on the Items page. Ours.</summary>
-    public bool ItemDetails { get; set; }
-
     /// <summary>ITEMS: the Items page shows a member's items sorted (readied, slot, type, plus). Ours: no original or
-    /// GBC sorts.</summary>
-    public bool SortItems { get; set; }
+    /// GBC sorts. A preference, on by default (s207).</summary>
+    public bool SortItems { get; set; } = true;
 
     /// <summary>CHEATS (GBC): identify every item in a member's pack when the pack's item count changes.</summary>
     public bool AutoIdentify { get; set; }
@@ -20,13 +17,10 @@ public sealed partial class ClientSettings
     /// <summary>CHEATS (GBC): keep stacks of arrows, bolts and darts at <see cref="AutoAmmoAmount"/>; 0 = off.</summary>
     public int AutoAmmoAmount { get; set; }
 
-    /// <summary>The highest plus auto-ammo tops up; 0 (plain ammunition only) is GBC's own default for PoR
-    /// (GBC 2.65 Data/Configuration.txt, docs/party-tools.md §3).</summary>
+    /// <summary>The highest plus auto-ammo tops up, one value for every game (s207; GBC kept one per game, 0 for PoR and
+    /// 1 for SotSB, GBC 2.65 Data/Configuration.txt, docs/party-tools.md section 3); default 0, plain ammunition only.
+    /// An old file's <c>AutoAmmoMaxPlusSotsb</c> is ignored.</summary>
     public int AutoAmmoMaxPlus { get; set; }
-
-    /// <summary>The highest plus auto-ammo tops up on a Secret of the Silver Blades game: 1, GBC's own default for SotSB
-    /// (GBC 2.65 Data/Configuration.txt, docs/party-tools.md §3 and "On SotSB").</summary>
-    public int AutoAmmoMaxPlusSotsb { get; set; } = 1;
 
     /// <summary>CHEATS (GBC): Quick off for the party after each fight.</summary>
     public bool QuickOffAfterFight { get; set; }

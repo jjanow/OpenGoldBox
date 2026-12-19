@@ -358,7 +358,7 @@ public sealed class PodModule
         player.Saves.Register(player.Qol);
         player.Autosaves = new Autosave(settings);
         player.FightStarting = player.Autosaves.FightStarting;
-        player.Journal.Follow(game, player.Qol, settings.Journal);
+        player.Journal.Follow(game, player.Qol);
     }
 
     /// <summary>

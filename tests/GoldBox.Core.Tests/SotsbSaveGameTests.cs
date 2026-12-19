@@ -347,6 +347,27 @@ public sealed class SotsbSaveGameTests
         Assert.Equal((3, 1), (demo.Vm.CurrentScript, (int)demo.Memory.Disk));
     }
 
+    /// <summary>A new game's level word $4CF4 is the module's <c>difficulty.default</c> (the level's number 0-4, as camp
+    /// Alter stores it; s207): SQUIRE 1 where the module sets it, fixed or not; the shipped game's VETERAN 2 above.</summary>
+    [SotsbHostFact]
+    public void A_new_game_takes_the_modules_default_level()
+    {
+        foreach (var (allowed, word, level) in new[] { (true, "squire", 1), (false, "champion", 4) })
+        {
+            var root = Path.Combine(new TempFolder().Path, "sotsb");
+            Directory.CreateDirectory(root);
+            new ModuleManifest
+            {
+                FormatVersion = "0.2", Id = "sotsb", Vm = EclProfiles.Sotsb13Name,
+                Features = new ModuleFeatures { Difficulty = new ModuleDifficulty { Allowed = allowed, Default = word } },
+            }.Save(root);
+            var content = GameModule.OpenContent(root);
+            var g = PorGame.SotsbNewGame(content, StandInArt(), new EclParty(), Player(), 1);
+            Assert.Equal(level, g.Memory.Read(0x4CF4));
+            Assert.Equal((DifficultyLevel)level, g.Encounter.Difficulty());
+        }
+    }
+
     [SotsbHostFact]
     public void The_area_jump_enters_the_script_on_its_disk_at_the_square()
     {

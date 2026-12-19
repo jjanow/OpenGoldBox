@@ -494,7 +494,7 @@ public sealed class ScriptRunner : IDisposable
     /// <summary>UI services that need to advance during a synchronous command. Must not read game state.</summary>
     internal Action? ServiceWhileWaiting { get; set; }
 
-    private volatile AnimationSpeed _animationSpeed = AnimationSpeed.Original;
+    private volatile AnimationSpeed _animationSpeed = AnimationSpeed.Normal;
 
     /// <summary>
     /// QoL animation speed (<see cref="ClientSettings.AnimationSpeed"/>; Original = the program's timings): applied here

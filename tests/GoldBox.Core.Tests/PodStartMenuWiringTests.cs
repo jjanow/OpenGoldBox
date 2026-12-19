@@ -25,6 +25,34 @@ public class PodStartMenuWiringTests
         return (g, p, new PodStartMenuHost(g, files, PodProgram.Open(PodData.Dir!)));
     }
 
+    /// <summary>The start menu's new game: the program's reset puts 3 (VETERAN) in global 0x26; the module's
+    /// <c>difficulty.default</c> then stands there (s207), fixed or not. The shipped module keeps 3.</summary>
+    [PodFact]
+    public void A_new_game_takes_the_modules_default_level()
+    {
+        var (g, _, h) = Host();
+        g.Memory.PodGlobals[PodDifficulty.DifficultyGlobal] = 5;
+        h.NewGame();
+        Assert.Equal(3, g.Memory.PodGlobals[PodDifficulty.DifficultyGlobal]);
+
+        var podId = ModuleManifest.Load(PodGameTests.Module()).Id;
+        foreach (var (allowed, word, cell) in new[] { (true, "squire", 2), (false, "champion", 5) })
+        {
+            var root = Path.Combine(new TempFolder().Path, "pod-level");
+            Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, ModuleManifest.FileName),
+                $"{{ \"formatVersion\": \"0.2\", \"id\": \"pod-level\", \"dependsOn\": [{{ \"id\": \"{podId}\" }}], " +
+                $"\"features\": {{ \"difficulty\": {{ \"allowed\": {(allowed ? "true" : "false")}, \"default\": \"{word}\" }} }} }}");
+            var p = new PodStartFlowTests.FlowPlayer();
+            var content = GameModule.OpenContent(root, [Path.GetDirectoryName(PodGameTests.Module())!]);
+            Assert.Equal(word, ModuleFeatures.Of(content).DefaultLevel.ToString().ToLowerInvariant());
+            var lg = new PodGame(content, p, 1);
+            var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw3-none"), null));
+            new PodStartMenuHost(lg, files, PodProgram.Open(PodData.Dir!)).NewGame();
+            Assert.Equal(cell, lg.Memory.PodGlobals[PodDifficulty.DifficultyGlobal]);
+        }
+    }
+
     /// <summary>A human fighter of level 5 with every ability 18 and status 0 (the first member made so).</summary>
     private static EclCharacter Human(PodGame g)
     {

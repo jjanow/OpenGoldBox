@@ -90,7 +90,7 @@ public sealed class PictureAnimation
     /// frame moves on when the DOS clock has advanced by its delay × 10 centiseconds (scaled by the QoL
     /// <paramref name="speed"/>, <see cref="AnimationTiming.LoopHold"/>; Original = the program's hold).
     /// </summary>
-    public void Tick(TimeSpan now, IReadOnlyList<uint> delays, AnimationSpeed speed = AnimationSpeed.Original)
+    public void Tick(TimeSpan now, IReadOnlyList<uint> delays, AnimationSpeed speed = AnimationSpeed.Normal)
     {
         _drawn = null; // the menu's pass draws the current frame
         if (delays.Count < 2)

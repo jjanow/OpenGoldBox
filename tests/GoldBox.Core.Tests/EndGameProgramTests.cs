@@ -10,7 +10,9 @@ namespace GoldBox.Core.Tests;
 /// speeds 0..9 (DS:49E2): the text window cleared (START 0x7E63, rows 17–22), the text lines (START 0x76B6: row,
 /// column, colour), each block loaded (START 0x4751) and drawn (START 0x53B1, 0-based column / row), the animations
 /// 0x206A3 (block, column, row, loop count) and the pauses (START 0x7E4E). <see cref="EndGame.Steps"/> must give the
-/// same sequence (the screen redraws START 0x3379 at both ends are the Client's own frame and are not steps).
+/// same sequence (the screen redraws START 0x3379 at both ends are the Client's own frame and are not steps), with the
+/// page waits it adds (standard since s207, not the program's) taken out: the first two dropped, the last one read as
+/// the three pauses it stands in for.
 /// </summary>
 public class EndGameProgramTests
 {
@@ -66,14 +68,17 @@ public class EndGameProgramTests
                 }
             }
             var got = new List<string>();
-            foreach (var s in EndGame.Steps(size, speed))
-                got.Add(s switch
+            var steps = EndGame.Steps(size, speed);
+            foreach (var s in steps)
+                if (s is EndGameKey && ReferenceEquals(s, steps[^1]))
+                    got.AddRange(["pause", "pause", "pause"]);
+                else if (s is not EndGameKey)
+                    got.Add(s switch
                 {
                     EndGameClearText => "clear",
                     EndGameLine l => $"line {l.Row} c10 col1",
                     EndGamePicture p => $"pic {p.Block} {p.Column},{p.Row}",
                     EndGameAnimation an => $"anim {an.Block} {an.Column},{an.Row} x{an.Loops}",
-                    EndGamePause => "pause",
                     _ => s.ToString()!,
                 });
             // the program's first clear comes before its lines, as the engine's first step

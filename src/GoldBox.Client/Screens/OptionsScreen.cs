@@ -130,7 +130,6 @@ public sealed class OptionsScreen(TextFont font, IScreenHost host, IReadOnlyList
         f.Clear(0);
         Chrome.Box(f, 0, 0, 39, 24);
         Chrome.Text(f, font, 2, 1, "OPTIONS", Chrome.White);
-        Chrome.Text(f, font, 12, 1, "(FIRST VALUE = ORIGINAL)", Chrome.Grey);
         if (_lines.Length == 0)
             Chrome.Text(f, font, 2, FirstRow, "NO OPTIONS YET.", Chrome.Grey);
         for (int l = 0; l < PageRows && _top + l < _lines.Length; l++)

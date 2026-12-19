@@ -75,18 +75,18 @@ public class InfoPanelsUnitTests
     }
 
     [Fact]
-    public void Party_hud_is_off_by_default_and_saved_in_the_settings_file()
+    public void Party_hud_is_on_by_default_and_saved_in_the_settings_file()
     {
         var s = new ClientSettings();
-        Assert.False(s.PartyHud);
-        s.PartyHud = true;
+        Assert.True(s.PartyHud); // a layout preference, on by default since s207
+        s.PartyHud = false;
         var back = ClientSettings.FromJson(s.ToJson());
-        Assert.True(back.PartyHud);
+        Assert.False(back.PartyHud);
         int saved = 0;
         bool? applied = null;
         var h = SettingToggle.PartyHud(back, v => applied = v, () => saved++);
         h.Flip();
-        Assert.False(applied);
+        Assert.True(applied);
         Assert.Equal(1, saved);
     }
 

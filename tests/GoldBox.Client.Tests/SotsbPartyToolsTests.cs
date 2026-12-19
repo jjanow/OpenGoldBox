@@ -186,16 +186,22 @@ public class SotsbPartyToolsTests(ITestOutputHelper output)
             it[0x37] = 1;
             return it;
         }
-        c.Items.Add(Item(0x1E, 3, 1));                       // arrows +1 (GBC's highest plus for SotSB: 1)
+        c.Items.Add(Item(0x1E, 3, 1));                       // arrows +1 (the highest plus set here: 1)
         c.Items.Add(Item(0x0C, 2, 0));                       // bolts
         c.Items.Add(Item(0x05, 1, 0));                       // darts
         c.Items.Add(Item(0x49, 1, 0));                       // PoR's arrow type: not SotSB's ammunition
         c.Items.Add(Item(0x1E, 4, 2));                       // arrows +2: above the plus
+        var plain = new EclParty();
+        var c0 = Member(recalc, 2, 1, 0);
+        foreach (var it in c.Items) c0.Items.Add((byte[])it.Clone());
+        plain.Members.Add(c0);
+        new PartyWatch().Tick(plain, false, new ClientSettings { AutoAmmoAmount = 50 }, _ => { }); // default plus 0
+        Assert.Equal([3, 50, 50, 1, 4], c0.Items.Select(i => (int)i[0x39])); // +1 arrows left alone since s207
         var party = new EclParty();
         party.Members.Add(c);
         int recalcs = 0;
         var watch = new PartyWatch();
-        watch.Tick(party, false, new ClientSettings { AutoAmmoAmount = 50 }, _ => recalcs++);
+        watch.Tick(party, false, new ClientSettings { AutoAmmoAmount = 50, AutoAmmoMaxPlus = 1 }, _ => recalcs++); // one maximum since s207
         Assert.Equal(3, watch.ToppedUp);
         Assert.Equal([50, 50, 50, 1, 4], c.Items.Select(i => (int)i[0x39]));
         Assert.Equal(1, recalcs);                            // SotSB's tpov_0151:2141, not PoR's weight word

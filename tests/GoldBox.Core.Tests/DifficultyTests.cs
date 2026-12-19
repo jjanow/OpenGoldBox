@@ -139,24 +139,29 @@ public class DifficultyTests
         public IReadOnlyList<byte[]>? ItemList(int disk, int id) => null;
     }
 
-    private static EncounterHost Host(IEncounterData data, Func<DifficultyLevel?>? difficulty) =>
-        new(new EclMemory { Party = new EclParty() }, new ScriptedEclHost(), new ScriptedEncounterUi(),
-            new RecordingCombatRunner(), data) { Difficulty = difficulty };
+    private static EncounterHost Host(IEncounterData data, Func<DifficultyLevel>? difficulty)
+    {
+        var h = new EncounterHost(new EclMemory { Party = new EclParty() }, new ScriptedEclHost(), new ScriptedEncounterUi(),
+            new RecordingCombatRunner(), data);
+        if (difficulty is not null)
+            h.Difficulty = difficulty;
+        return h;
+    }
 
     [Fact]
-    public void Loadmon_scales_the_first_record_and_its_copies_only_with_a_level()
+    public void Loadmon_scales_the_first_record_and_its_copies_by_the_level_veteran_by_default()
     {
-        var off = Host(new Data(60, 1), null);
+        var off = Host(new Data(60, 1), null); // never null since s207: VETERAN, x1
         off.LoadMonster(1, 3, 0);
         Assert.All(off.State.Monsters, m => Assert.Equal((60, 60), (m[0x32], m[0x11B])));
 
-        DifficultyLevel? level = DifficultyLevel.Squire;
+        var level = DifficultyLevel.Squire;
         var on = Host(new Data(60, 1), () => level);
         on.LoadMonster(1, 3, 0);
         Assert.Equal(3, on.State.Monsters.Count);
         Assert.All(on.State.Monsters, m => Assert.Equal((45, 45, 60), (m[0x32], m[0x11B], m[0xB1])));
         // Read at each LOADMON: a change applies to the next load.
-        level = null;
+        level = DifficultyLevel.Veteran;
         on.LoadMonster(1, 1, 0);
         Assert.Equal((60, 60), (on.State.Monsters[^1][0x32], on.State.Monsters[^1][0x11B]));
 
@@ -199,5 +204,71 @@ public class DifficultyTests
                     Assert.Equal(hp, c[0x32]);
             }
         Assert.True(n > 150, $"{n} monsters");
+    }
+
+    // ---- s207: the level is always set; VETERAN is PoR's and Curse's own fights ------------------------------------
+
+    /// <summary>Before s207, a null level (the ORIGINAL word) skipped the scaling. VETERAN scales by (2 + 2) / 4 and then
+    /// floors a 0 HP or maximum at 1: the same records only if no hostile monster has 0 there. Every shipped PoR
+    /// monster (MON1-8 through the loader) comes out of VETERAN byte for byte as it went in.</summary>
+    [PorFact]
+    public void Veteran_is_PoR_without_a_level_for_every_monster()
+    {
+        var game = PorData.Open();
+        int n = 0;
+        for (int disk = 1; disk <= 8; disk++)
+            for (int id = 0; id < 256; id++)
+            {
+                if (new PorEncounterData(game).Monster(disk, id) is not { } m)
+                    continue;
+                n++;
+                AssertVeteranKeeps(new EclCharacter(m.Record), $"PoR MON{disk} {id}");
+            }
+        Assert.True(n > 150, $"{n} monsters");
+    }
+
+    /// <summary>As <see cref="Veteran_is_PoR_without_a_level_for_every_monster"/> for Curse: every record of
+    /// MON1-6CHA.DAX through Curse's own loader (<c>tpov_00a1:329c</c>, Curse's record layout).</summary>
+    [CotabFact]
+    public void Veteran_is_Curse_without_a_level_for_every_monster()
+    {
+        int n = 0;
+        for (int disk = 1; disk <= 6; disk++)
+        {
+            var cha = GoldBox.Data.Dax.DaxFile.Open(Path.Combine(CotabData.Dir!, $"MON{disk}CHA.DAX"));
+            foreach (var e in cha.Entries)
+            {
+                var c = GoldBox.Data.Module.Cotab.CotabNpcLoader.Load(CotabFile, disk, e.Id);
+                Assert.NotNull(c);
+                Assert.NotNull(c.Layout);
+                n++;
+                AssertVeteranKeeps(c, $"Curse MON{disk} {e.Id}");
+            }
+        }
+        Assert.Equal(81, n); // the MON CHA blocks of the six disks
+    }
+
+    /// <summary>The to-hit term: VETERAN's modifier is the old null path's (the party's or the monsters' byte, signed)
+    /// for every pair of bytes and both sides.</summary>
+    [Fact]
+    public void Veteran_adds_no_to_hit_term_for_any_modifier()
+    {
+        for (int p = 0; p < 256; p++)
+            for (int m = 0; m < 256; m++)
+            {
+                Assert.Equal((sbyte)(byte)p, GoldBox.Core.Shell.Rules1992.DifficultyToHit.Modifier(true, (byte)p, (byte)m, DifficultyLevel.Veteran));
+                Assert.Equal((sbyte)(byte)m, GoldBox.Core.Shell.Rules1992.DifficultyToHit.Modifier(false, (byte)p, (byte)m, DifficultyLevel.Veteran));
+            }
+        Assert.Equal(DifficultyLevel.Veteran, new FightState().Difficulty);
+    }
+
+    private static byte[]? CotabFile(string name) =>
+        File.Exists(Path.Combine(CotabData.Dir!, name)) ? File.ReadAllBytes(Path.Combine(CotabData.Dir!, name)) : null;
+
+    private static void AssertVeteranKeeps(EclCharacter c, string what)
+    {
+        var before = (byte[])c.Record.Clone();
+        DifficultyRules.ScaleMonster(c, DifficultyLevel.Veteran, DifficultyRecord.For(c));
+        Assert.True(before.AsSpan().SequenceEqual(c.Record), $"{what}: VETERAN changed the record");
     }
 }

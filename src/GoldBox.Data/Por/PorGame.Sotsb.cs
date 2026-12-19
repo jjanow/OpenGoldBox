@@ -21,10 +21,18 @@ public sealed partial class PorGame
 
     /// <summary>On SotSB, LOADMON's level is the game's own word $4CF4 (<c>tpov_0050:046f</c>), not the DIFFICULTY option;
     /// null for the other games.</summary>
-    private static Func<Core.Game.DifficultyLevel?>? SotsbDifficulty(IGameContent content, EclMemory memory) =>
+    private static Func<Core.Game.DifficultyLevel>? SotsbDifficulty(IGameContent content, EclMemory memory) =>
         content.Game == GameProfiles.Sotsb
             ? () => Module.ModuleFeatures.Of(content).Level((Core.Game.DifficultyLevel)SotsbSaveGame.Stored(memory, SotsbLevelCell))
             : null;
+
+    /// <summary>With no player level (a front end without one, the tests): the module's <c>difficulty.default</c>
+    /// (VETERAN unless the module says otherwise; s207).</summary>
+    private static Func<Core.Game.DifficultyLevel> DefaultDifficulty(IGameContent content)
+    {
+        var level = Module.ModuleFeatures.Of(content).DefaultLevel;
+        return () => level;
+    }
 
     /// <summary>The level word $4CF4 as the camp's Alter > Level reads and writes it (<c>tpov_00e1:1db0</c>).</summary>
     public Core.Game.DifficultyLevel SotsbLevel
@@ -117,9 +125,11 @@ public sealed partial class PorGame
         bool demo = false)
     {
         var g = new PorGame(content, art, player, seed);
-        player.Qol?.Reset();
+        player.Qol?.NewGame();
         var m = g.Memory;
-        SotsbSaveGame.Store(m, 0x4CF4, 2); // raw stores, as tpov_00a1:07c2 makes them
+        // raw stores, as tpov_00a1:07c2 makes them; the level word $4CF4 (the program's 2, VETERAN) is the module's
+        // difficulty.default (s207; VETERAN for the shipped game), the word being the level's own number 0-4
+        SotsbSaveGame.Store(m, SotsbLevelCell, (ushort)Module.ModuleFeatures.Of(content).DefaultLevel);
         SotsbSaveGame.Store(m, 0x4BE6, 1);
         SotsbSaveGame.Store(m, 0x4BF2, 0);
         m.Position.X = 7;

@@ -266,7 +266,13 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         _g.Vm.GameEnded = true; // root:6700(0): the program halts
     }
 
-    public void NewGame() => PodStart.Apply(_g.Vm, PodStartKind.Reset); // tpov_0079:08a7
+    /// <summary>The start menu's new game (<c>tpov_0079:08a7</c>): the program's reset (global 0x26 := 3, VETERAN), then
+    /// the module's <c>difficulty.default</c> in global 0x26 (s207; VETERAN for the shipped game, so 3 stands).</summary>
+    public void NewGame()
+    {
+        PodStart.Apply(_g.Vm, PodStartKind.Reset);
+        DifficultyRule.Pod(_g.Memory).Set(Module.ModuleFeatures.Of(_g.Content).DefaultLevel);
+    }
 
     // ---- Drop ------------------------------------------------------------------------------------------------------
     // ---- Add -------------------------------------------------------------------------------------------------------

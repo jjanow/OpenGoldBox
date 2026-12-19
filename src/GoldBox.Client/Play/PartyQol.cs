@@ -14,7 +14,6 @@ public static class PartyQol
     /// <summary>The Client's settings (read live, so an OPTIONS change applies at once); null = all off.</summary>
     public static ClientSettings? Settings { get; set; }
 
-    public static bool ItemDetails => Settings?.ItemDetails == true;
     public static bool SortItems => Settings?.SortItems == true;
 
     /// <summary>The Items page's answer for the details page (not an entry of the program's menu).</summary>
@@ -147,7 +146,7 @@ public sealed class PartyWatch
             _counts.Clear();
         if (s.AutoAmmoAmount > 0 && !inCombat)
             foreach (var c in party.Members)
-                if (PartyTools.TopUpAmmo(c, s.AutoAmmoAmount, PartyTools.IsSotsb(c) ? s.AutoAmmoMaxPlusSotsb : s.AutoAmmoMaxPlus) is var n and > 0)
+                if (PartyTools.TopUpAmmo(c, s.AutoAmmoAmount, s.AutoAmmoMaxPlus) is var n and > 0)
                 {
                     ToppedUp += n;
                     if (recalculate is not null)

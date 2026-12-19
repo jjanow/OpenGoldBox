@@ -52,7 +52,7 @@ root:5516 does not wait either, so the demo's script runs through its pages by t
 
 Client: `Program.cs` shows the introduction (`CotabIntroScreen`) and then the title menu
 (`PartyMenuFlow.CotabTitleMenu`, a `ChoiceRequest` with `TimeOut` and `BlankScreen`) before the first start menu of
-a Curse module without `--save` / `--area`; `--param WORD` is the command tail (ParamStr(1) / (2)). The code wheel is
+a Curse module without `--save` / `--area`; the start word (`--param WORD`, a session-only dev flag since s207; in play the START WORD row with DEBUG TOOLS on) is the command tail (ParamStr(1) / (2)). The code wheel is
 dropped (copy protection, as for PoR). D or the time-out starts the demo (`CotabStartState.Demo`,
 `EclVm.NewGameAlternate`). When the area loop ends (DS:4FE0: PROGRAM 3 or a wipe; `AreaLoop.Ended`), the explore
 screen goes to a new start menu with the reset's start state (`ExploreScreen.CotabMenu` → `CotabMenuAfter`): after a
@@ -88,7 +88,7 @@ The demo against DOSBox-X (s120; EGA, 3000 cycles, `START STING`, D at the menu;
   debug port e9 = true\n[log]\nlogfile = L/e9.log' dosbox_xvfb.sh start :89 G $'SEEDPRB\nSTART STING'`,
   `fight_frames.py until :89 dosbox DEMO --font G/8X8D1.DAX` (waits for the title; with the probe resident the boot took longer than the 12 s without it, not measured), then `fight_frames.py
   grab :89 dosbox D.npz --font G/8X8D1.DAX --step '.*=d' --presses 1 --tail 140 --seconds 150`. The Client:
-  `client_xvfb.sh start :90 --module MOD --cotab G0 --seed 0 --combat-seed 12345 --sound off --param STING`, 8 s,
+  `client_xvfb.sh start :90 --module MOD --cotab G0 --seed 0 --combat-seed 12345 --sound off --param STING` (`--param` is a session-only dev flag since s207), 8 s,
   the same grab (`client`, `--tail 100 --seconds 110`). `fight_frames.py ocr` of both from "A BATTLE BEGINS".
   - **No draw before the fight's COMBAT on either side**: RandSeed at COMBAT was 0 in DOSBox-X (`--seed0`, port E9
     `S 0000 0000`) and in the Client (`--seed 0`, `S 0000 0000`). Without `--seed0` the probe read `S 291A 1211`:

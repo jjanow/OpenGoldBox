@@ -508,7 +508,7 @@ public static class FightRules
         effects.Trigger(TriggerAttackRollAttacker, attacker, fight);
         effects.Trigger(TriggerAttackRollDefender, defender, fight);
         // the modifier byte of the attacker's side; a party-side attacker also the LEVEL's term (the 1992 rule,
-        // Shell.Rules1992.DifficultyToHit; null: none)
+        // Shell.Rules1992.DifficultyToHit; VETERAN: none)
         int mod = Shell.Rules1992.DifficultyToHit.Modifier(attacker[Hostile] == 0, (byte)memory.Read(PartyThac0Cell),
             (byte)memory.Read(MonsterThac0Cell), fight.Difficulty);
         return fight.AttackRoll >= 0 && fight.AttackRoll + attacker[Thac0] + mod >= defense;

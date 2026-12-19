@@ -8,7 +8,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Play;
 
 /// <summary>One save on the save list: its slot, file, area, game time and when the file was written.</summary>
-/// <param name="Slot">A–J (the original's), K–Z (<see cref="ClientSettings.MoreSaveSlots"/>), 1–9 (autosaves).</param>
+/// <param name="Slot">A–J (the original's), K–Z (the Client's own), 1–9 (autosaves).</param>
 /// <param name="Note">A backup's note (<see cref="SaveBook.Backups"/>), else null.</param>
 /// <param name="Number">A backup's number, else 0.</param>
 public sealed record SaveEntry(char Slot, string Path, string Area, string Time, DateTime Written, string? Note = null, int Number = 0)
@@ -71,8 +71,6 @@ public sealed class SaveBook
         return name.Length > AreaWidth ? name[..AreaWidth] : name;
     }
 
-    /// <summary>The save list page replaces the program's slot menus (<see cref="ClientSettings.SavePageOn"/>).</summary>
-    public bool PageOn => _settings.SavePageOn;
 
     public static bool IsOriginalSlot(char c) => char.ToUpperInvariant(c) is >= 'A' and <= 'J';
     public static bool IsMoreSlot(char c) => char.ToUpperInvariant(c) is >= 'K' and <= 'Z';
@@ -131,8 +129,7 @@ public sealed class SaveBook
     public bool Anywhere { get; set; }
 
     /// <summary>
-    /// Writes <paramref name="save"/> into <paramref name="slot"/>. With BACKUPS on, a file already there (not an
-    /// autosave) first moves to <c>backups/x.N.json</c> (N one more than the slot's highest) with <see cref="PendingNote"/>.
+    /// Writes <paramref name="save"/> into <paramref name="slot"/>. A file already there (not an autosave) first moves to <c>backups/x.N.json</c> (N one more than the slot's highest) with <see cref="PendingNote"/>.
     /// Returns the path written.
     /// </summary>
     public string Write(char slot, EngineSaveDocument save)
@@ -141,7 +138,7 @@ public sealed class SaveBook
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (_settings.SaveBackups && !IsAutosave(slot) && File.Exists(path))
+            if (!IsAutosave(slot) && File.Exists(path))
                 Backup(slot, path, PendingNote);
             PorEngineSave.Write(path, save);
             return path;
@@ -153,12 +150,11 @@ public sealed class SaveBook
         }
     }
 
-    /// <summary>The qol section <c>saves</c> for the save being written, null while no SAVES option is on and the save is
-    /// not the adventure menu's (the save is then the original's, byte for byte): <c>{"kind": …, "slot": …}</c>, the slot
+    /// <summary>The qol section <c>saves</c> for the save being written (null when no write is under way): <c>{"kind": …, "slot": …}</c>, the slot
     /// only for K–Z and autosaves.</summary>
     public JsonNode? QolSection()
     {
-        if (!_settings.SavePageOn && !Anywhere || Writing is not var (slot, kind))
+        if (Writing is not var (slot, kind))
             return null;
         var o = new JsonObject { ["kind"] = kind };
         if (!IsOriginalSlot(slot))
@@ -195,9 +191,9 @@ public sealed class SaveBook
 
     // ---- the list ---------------------------------------------------------------------------------------------------
 
-    /// <summary>The slots a Save may write: A–J, and K–Z with MORE SLOTS on.</summary>
+    /// <summary>The slots a Save may write: A–Z (K–Z standard since s207; an export to the DOS game names an A–J slot).</summary>
     public IEnumerable<char> SaveSlots() =>
-        Enumerable.Range('A', _settings.MoreSaveSlots ? 26 : 10).Select(i => (char)i);
+        Enumerable.Range('A', 26).Select(i => (char)i);
 
     /// <summary>A slot's row for the Save page: the save there, or null when the slot is empty.</summary>
     public SaveEntry? Entry(char slot) => PathOf(slot) is { } p ? Describe(slot, p) : null;
@@ -342,18 +338,42 @@ public sealed class SaveBook
             JsonSerializer.Serialize(notes, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    /// <summary>Moves <paramref name="path"/> (the slot's save) to the slot's next numbered backup, with its note.</summary>
+    /// <summary>The backups a slot keeps without a note (s207 pruning rule): the newest ten; older ones without a note
+    /// are removed when a new backup is made. A backup with a note is always kept (the player marked it).</summary>
+    public const int BackupsKept = 10;
+
+    /// <summary>Moves <paramref name="path"/> (the slot's save) to the slot's next numbered backup, with its note, then
+    /// prunes the slot's backups (<see cref="BackupsKept"/>).</summary>
     private void Backup(char slot, string path, string? note)
     {
         Directory.CreateDirectory(BackupDir);
         int n = (BackupNumbers(slot) is [.., var last] ? last : 0) + 1;
         var name = BackupName(slot, n);
         File.Move(path, Path.Combine(BackupDir, name)); // keeps the old save's write time: when it was made
+        var notes = Notes();
         if (note is { Length: > 0 })
         {
-            var notes = Notes();
             notes[name] = note;
             WriteNotes(notes);
+        }
+        PruneBackups(slot, notes);
+    }
+
+    /// <summary>Removes the slot's backups without a note older than its newest <see cref="BackupsKept"/>.</summary>
+    private void PruneBackups(char slot, SortedDictionary<string, string> notes)
+    {
+        var plain = BackupNumbers(slot).Where(k => !notes.ContainsKey(BackupName(slot, k))).ToList();
+        foreach (int k in plain.Take(Math.Max(0, plain.Count - BackupsKept)))
+        {
+            var old = BackupName(slot, k);
+            try
+            {
+                File.Delete(Path.Combine(BackupDir, old));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"old backup {old} not removed ({e.Message})");
+            }
         }
     }
 

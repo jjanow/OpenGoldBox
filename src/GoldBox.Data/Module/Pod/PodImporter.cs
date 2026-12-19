@@ -139,8 +139,8 @@ public static class PodImporter
     }
 
     /// <summary>
-    /// <c>areas/&lt;id&gt;.json</c> for ECL block <paramref name="id"/> (docs/module-format.md section 6): named by the script
-    /// id (no area names read yet), maps from the LOADFILES operands (<see cref="PorImporter.LoadedMaps"/>, one disk),
+    /// <c>areas/&lt;id&gt;.json</c> for ECL block <paramref name="id"/> (docs/module-format.md section 6): named by
+    /// <see cref="PodAreaNames"/>, else by the script id ("Script n": the shell shows no place), maps from the LOADFILES operands (<see cref="PorImporter.LoadedMaps"/>, one disk),
     /// <c>3d</c> when the script loads a map. Off-map squares: PoD's no-wrap set is not read, so none is marked <c>[?]</c>.
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, Dictionary<int, int> mapDisk)
@@ -164,7 +164,7 @@ public static class PodImporter
         return new AreaDocument
         {
             Id = id,
-            Name = $"Script {id}",
+            Name = PodAreaNames.Area(id) ?? $"Script {id}", // our own short names where the text names the place
             Views = views,
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,

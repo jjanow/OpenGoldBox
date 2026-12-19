@@ -168,8 +168,9 @@ public sealed class ExploreScreen : IScreen
     private HallBeginLoadedException? _hallBegun;
 
     /// <summary>
-    /// The party menu after the party is destroyed (QoL <see cref="ClientSettings.AfterDefeatMenu"/>); null: as the
-    /// original, whose game loop returns and the program quits to DOS (START 0x142, docs/re/start-menu.md section 8).
+    /// The party menu after the party is destroyed (standard since s207: a new menu, empty party, as at start-up); null
+    /// (a test host): the window closes, as the program's game loop returns and it quits to DOS (START 0x142,
+    /// docs/re/start-menu.md section 8).
     /// </summary>
     public Func<IScreen?>? PartyMenu { get; init; }
 

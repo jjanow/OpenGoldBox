@@ -46,8 +46,8 @@ loop's first instruction to hook, and patch test code into a save's script area.
   (start-menu.md section 1a); then L, the slot letter, and Up (one step: vector 0 runs the test code). The slower path is
   three Returns for the intro and the code wheel, L, the letter (about 15 s at 3000 cycles). The Client gets
   `--game GAMEDIR --save X` on the same folder (its module is imported from it) and the same Up. To start on the
-  party menu instead, give both the debug word: DOSBox-X `START STING`, the Client `--param STING` (the introduction
-  and the code wheel are skipped); for party-menu and creation checks use one game copy per side, so their roster
+  party menu instead, give both the debug word: DOSBox-X `START STING`, the Client `--param STING` (session only; in play the START WORD
+  row with DEBUG TOOLS on) (the introduction and the code wheel are skipped); for party-menu and creation checks use one game copy per side, so their roster
   files stay apart.
 - **Deadline.** `dosbox_xvfb.sh` runs DOSBox-X under `timeout -s KILL $DEADLINE` (seconds, default 3600) with nice 19
   and ionice idle: set `DEADLINE` to the run's length.

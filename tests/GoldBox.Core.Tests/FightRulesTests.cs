@@ -132,7 +132,7 @@ public class FightRulesTests
     private static bool Roll(EclCharacter a, EclCharacter d, byte defense, ushort raw, EclMemory? m = null,
         DifficultyLevel? level = null)
     {
-        var f = new FightState { Difficulty = level };
+        var f = new FightState { Difficulty = level ?? DifficultyLevel.Veteran };
         return FightRules.AttackRoll(a, d, defense, f, m ?? new EclMemory(), new Rng(raw).Next, NoFightEffects.Instance);
     }
 

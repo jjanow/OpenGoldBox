@@ -490,8 +490,7 @@ public static class HallScreens
         int speed = memory.GameSpeed;
         try
         {
-            bool wait = player.EndingPagesWait();
-            foreach (var step in amiga ? EndGame.AmigaSteps(wait) : EndGame.Steps(memory.Read(0x6E3E), speed, wait))
+            foreach (var step in amiga ? EndGame.AmigaSteps() : EndGame.Steps(memory.Read(0x6E3E), speed))
             {
                 switch (step)
                 {
@@ -513,9 +512,6 @@ public static class HallScreens
                         break;
                     case EndGameAnimation a:
                         Animate(scene, a, speed, ask, player);
-                        break;
-                    case EndGamePause:
-                        ask(new DelayRequest(ShellTiming.Message(speed)));
                         break;
                     case EndGameKey k:
                         // QoL (the ending's pages wait for a key): the page prompt on row 24 until a key, a click or

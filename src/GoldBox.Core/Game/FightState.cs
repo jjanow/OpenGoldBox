@@ -74,8 +74,8 @@ public sealed class FightState
 
     /// <summary>The difficulty LEVEL the fight runs at (the 1992 shell's LEVEL, standard in every game, s193): a party-side
     /// attacker's to-hit gets its term (<see cref="Shell.Rules1992.DifficultyToHit"/>; TotSF <c>tpov_00fb:1605</c>, DQK,
-    /// MC, as PoD). Null: no term (VETERAN's 0; PoD's fight adds its own from global 0x26).</summary>
-    public DifficultyLevel? Difficulty { get; set; }
+    /// MC, as PoD). Always set (s207): VETERAN by default, whose term is 0 (PoD's fight adds its own from global 0x26).</summary>
+    public DifficultyLevel Difficulty { get; set; } = DifficultyLevel.Veteran;
 
     /// <summary>The program's sound calls in a fight (docs/re/sound.md section 2.4); none by default.</summary>
     public Sound.ISoundSink Sound { get; set; } = GoldBox.Core.Sound.NoSound.Instance;

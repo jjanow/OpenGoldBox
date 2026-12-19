@@ -49,16 +49,18 @@ public class PartyToolsScreenTests
     }
 
     [Fact]
-    public void The_options_are_off_by_default_and_their_help_fits()
+    public void The_cheats_are_off_and_sort_items_on_by_default_and_their_help_fits()
     {
         var s = new ClientSettings();
-        var all = new[] { SettingToggle.ItemDetails(s, () => { }), SettingToggle.SortItems(s, () => { }), SettingToggle.AutoIdentify(s, () => { }),
+        var sort = SettingToggle.SortItems(s, () => { });
+        Assert.Equal("SORT ITEMS: ON", sort.Row); // a preference, on by default (s207); ITEM DETAILS is standard (no row)
+        var all = new[] { sort, SettingToggle.AutoIdentify(s, () => { }),
             SettingToggle.AutoAmmo(s, () => { }), SettingToggle.QuickOff(s, () => { }) }.Concat(SettingToggle.PartyTools(s, () => { })).ToList();
-        Assert.All(all, t => Assert.Equal(0, t.Index));
+        Assert.All(all.Skip(1), t => Assert.Equal(0, t.Index));
         Assert.All(all, t => Assert.All(t.Help, h => Assert.True(h.Length <= 37, h)));
         Assert.All(all, t => Assert.True(t.Row.Length <= 35, t.Row));
         Assert.False(s.AnyPartyTool);
-        all[3].Step(true);
+        all[2].Step(true);
         Assert.Equal(20, s.AutoAmmoAmount);
         all[^1].Step(true);
         Assert.True(s.ToolInventoryCopy && s.AnyPartyTool);

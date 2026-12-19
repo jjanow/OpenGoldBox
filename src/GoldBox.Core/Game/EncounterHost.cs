@@ -280,11 +280,13 @@ public sealed class EncounterHost : IEclHost
     public void ClearMonsters() => State.Clear();
 
     /// <summary>
-    /// Option DIFFICULTY (docs/qol-plan.md lane G, from SotSB's Alter > Level): read at each LOADMON; null, or a null
-    /// result, = PoR's own fights (no level). A level scales a hostile monster's HP before its copies are made
-    /// (<see cref="DifficultyRules.ScaleMonster"/>).
+    /// The difficulty LEVEL (the 1992 shell's Alter > LEVEL, standard in every game, s193; never null since s207): read at
+    /// each LOADMON. A level scales a hostile monster's HP before its copies are made
+    /// (<see cref="DifficultyRules.ScaleMonster"/>); the default, VETERAN, scales by 1 and so gives PoR's and Curse's own
+    /// fights (DifficultyTests.Veteran_is_PoR_without_a_level_for_every_monster, the Curse twin). A value outside the five levels (SotSB's word
+    /// $4CF4 above 4, never written by its menu) scales nothing, as the program.
     /// </summary>
-    public Func<DifficultyLevel?>? Difficulty { get; set; }
+    public Func<DifficultyLevel> Difficulty { get; set; } = static () => DifficultyLevel.Veteran;
 
     /// <summary>
     /// LOADMON (PoR GAME.OVR 0x1196, <c>tpov_001f:0450</c>; Curse <c>tpov_003c:0465</c>, the same steps): below the cap of 63 the monster
@@ -310,8 +312,7 @@ public sealed class EncounterHost : IEclHost
         }
         else
             first = LoadMonsterRecord((byte)monster);
-        if (Difficulty?.Invoke() is { } level)
-            DifficultyRules.ScaleMonster(first, level, DifficultyRecord.For(first));
+        DifficultyRules.ScaleMonster(first, Difficulty(), DifficultyRecord.For(first));
         int n = (byte)count == 0 ? 1 : (byte)count;
         Ui.LoadCombatIcon((byte)picture, State.IconSlot);
         Append(first);

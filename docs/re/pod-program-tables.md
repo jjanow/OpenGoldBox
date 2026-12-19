@@ -130,6 +130,29 @@ PoD has seven class slots (+0x151..0x157, the druid's included) but no druid in 
 - **Not found** by PoR's and Curse's forms: the random-item array (`mov di,ax / shl di,1 / mov dl,[di+imm]`: no hit) and the temple's heal list (no string[40]
   array of ten names). Their files are not written and the `pod-1.10` profile does not require them.
 
+## 7. Area names (s207)
+
+Neither the program nor the scripts hold a name per area (as in PoR, Curse and SotSB). By Curse's rule (s87 / s119),
+held strictly here, the importer writes our own short names (`PodAreaNames`, at most 19 characters) only where the
+script's own text names the place, read from each script's decoded texts (an `EclAnalysis` dump under `ecl-pod-1.10`):
+16 and 24 Phlan (both load maps 16 and 17), 18 Elminster's Camp (in Limbo), 19 Zhentil Keep, 21 Hill Giant Steading,
+22 Taydome's Keep, 33 Dragon Aerie, 34 Thorne's Lair, 36 Arcam's Caves, 50 Temple of Tyr, 51 / 52 / 53 / 55 Moander's
+Body (its side, mouth and brain, heart, tissues), 65 / 73 / 74 Gothmenes' Palace, 66 Myth Drannor Glen, 70 Red Tower,
+81 Testing Grounds, 82 Kalistes' Parlor. 21 of 56 named.
+
+Left unnamed ("Script n", no place line in the shell), with why:
+- 1, 2, 3: the developers' jumper and test-fight scripts; 4: the opening (Elminster's speech).
+- 17, 25, 27: travel between places (several towns and sites each, no one place).
+- 20 (an abandoned village, a farmhouse, a keep's last knights), 32, 37 (caves, giants digging), 35 (drow and slave
+  wagons), 38 (keeps map 36: likely Arcam's caves, not named in its text), 39, 40, 41 (a test domain on an island,
+  rooms of ice and mist), 42 (no map: the companions' quest board), 48 (the wagon gate and levels; Manshoon's chamber),
+  49 (no map: the pilgrims' questions at Zhentil Keep's gate), 54 (keeps map 50: the temple's cells, Tyr not named),
+  64 (an iron wall, Cadorna), 67 (the Temple of Transformation: 24 characters, too long; the wizard gate), 68, 69, 71,
+  72 (drow corridors, pens and prisons of Kalistes'), 75, 76, 77 (Moander's vessel, the black hand mosaic, Marcus's
+  rooms), 80 (outside a web and stone structure), 83, 84, 85, 86 (Kalistes' web plane, the handservants, the dwarf).
+- 23 and 26 talk in a town (Phlan's friends; a city with an arena and Bane's temple on map 19) without naming it.
+  `[?]` whether 26 is Zhentil Keep (it keeps map 19) and 23 Phlan: a name for them needs a source beyond their text.
+
 ## Hand-off
 
 - Ghidra: `~/snap/ghidra/common/pod110/proj` (the README there). Units used: `tpov_0102` (level stats, experience),

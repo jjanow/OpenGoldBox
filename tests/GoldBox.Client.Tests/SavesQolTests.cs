@@ -57,8 +57,7 @@ public class SavesQolTests
         Assert.Equal('C', SaveBook.BuildLetter('C'));
         Assert.Equal('A', SaveBook.BuildLetter('K'));
         Assert.Equal('A', SaveBook.BuildLetter('1'));
-        Assert.Equal(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'], book.SaveSlots());
-        Assert.False(book.PageOn);
+        Assert.Equal(Enumerable.Range('A', 26).Select(i => (char)i), book.SaveSlots()); // K–Z standard since s207
     }
 
     [Fact]
@@ -73,15 +72,15 @@ public class SavesQolTests
     }
 
     [Fact]
-    public void The_qol_section_is_left_out_with_every_option_off()
+    public void The_qol_section_names_the_kind_and_any_slot_beyond_A_to_J()
     {
         var settings = new ClientSettings();
         var book = new SaveBook(settings, "/s");
         var qol = new QolSaveSections();
         book.Register(qol);
         book.Writing = ('A', "camp");
-        Assert.Null(qol.Attach(Blank()).Qol); // the engine save as before the options
-        settings.SaveList = true;
+        Assert.Equal("camp", (string?)qol.Attach(Blank()).Qol![SaveBook.QolKey]!["kind"]); // standard since s207
+        Assert.Null(qol.Attach(Blank()).Qol![SaveBook.QolKey]!["slot"]);
         book.Writing = ('K', "camp");
         var section = qol.Attach(Blank()).Qol![SaveBook.QolKey]!;
         Assert.Equal("camp", (string?)section["kind"]);
@@ -95,7 +94,7 @@ public class SavesQolTests
     {
         InTemp(folder =>
         {
-            var settings = new ClientSettings { SaveBackups = true };
+            var settings = new ClientSettings();
             var book = new SaveBook(settings, folder) { ModuleArea = Areas };
             book.Write('B', Blank(hour: 1));
             book.PendingNote = "BEFORE THE KEEP";
@@ -116,9 +115,28 @@ public class SavesQolTests
             Assert.Equal("0.00.00 03:00", after[0].Time);
             Assert.StartsWith("BEFORE RESTORE", after[0].Note);
 
-            settings.SaveBackups = false;
-            book.Write('B', Blank(hour: 4));
-            Assert.Equal(3, book.Backups('B').Count); // off: overwritten as the original does
+        });
+    }
+
+    /// <summary>The s207 pruning rule: a slot keeps its newest <see cref="SaveBook.BackupsKept"/> backups without a note;
+    /// older ones without a note go when a new backup is made; a backup with a note is always kept.</summary>
+    [Fact]
+    public void Old_backups_without_a_note_are_pruned_to_the_newest_ten()
+    {
+        InTemp(folder =>
+        {
+            var book = new SaveBook(new ClientSettings(), folder) { ModuleArea = Areas };
+            book.Write('B', Blank(hour: 0));
+            book.PendingNote = "KEEP ME";
+            book.Write('B', Blank(hour: 1));                       // backup 1, with a note
+            book.Write('C', Blank(hour: 0));
+            book.Write('C', Blank(hour: 1));                       // C's backup 1
+            for (int h = 2; h <= 14; h++)
+                book.Write('B', Blank(hour: (byte)h));                    // backups 2..14
+            var numbers = book.Backups('B').Select(b => b.Number).ToList();
+            Assert.Equal([.. Enumerable.Range(5, SaveBook.BackupsKept).Reverse(), 1], numbers);
+            Assert.Equal("KEEP ME", book.Backups('B')[^1].Note);
+            Assert.Single(book.Backups('C'));                       // other slots untouched
         });
     }
 
@@ -147,7 +165,7 @@ public class SavesQolTests
     {
         InTemp(folder =>
         {
-            var settings = new ClientSettings { MoreSaveSlots = true, SaveBackups = true, Autosaves = 3 };
+            var settings = new ClientSettings { Autosaves = 3 };
             var book = new SaveBook(settings, folder) { ModuleArea = Areas };
             book.Write('A', Blank(1));
             book.Write('A', Blank(2));
@@ -187,7 +205,7 @@ public class SavesQolTests
     {
         InTemp(folder =>
         {
-            var settings = new ClientSettings { SaveBackups = true };
+            var settings = new ClientSettings();
             var book = new SaveBook(settings, folder) { ModuleArea = Areas };
             book.Write('C', Blank(1));
             var asked = new List<PlayerRequest>();
@@ -198,7 +216,7 @@ public class SavesQolTests
                 return answers.Dequeue();
             }));
             var page = Assert.IsType<ListRequest>(asked[0]);
-            Assert.Equal(10, page.Rows.Count); // A–J (MORE SLOTS off)
+            Assert.Equal(26, page.Rows.Count); // A–Z (standard since s207)
             Assert.Equal("A  EMPTY", page.Rows[0]);
             Assert.StartsWith("C  SLUMS", page.Rows[2]);
             Assert.Equal(SavePages.NotePrompt, Assert.IsType<TextRequest>(asked[1]).Prompt);
@@ -329,31 +347,11 @@ public class SavesQolTests
         System.Text.Json.JsonSerializer.Deserialize<EngineSaveDocument>(File.ReadAllText(path), ModuleSchemas.Strict)!;
 
     [PorFact]
-    public void With_every_option_off_a_camp_save_is_the_originals()
-    {
-        InTemp(folder =>
-        {
-            var r = Start(new ClientSettings(), folder);
-            Press(r, GameAction.Encamp);
-            Key(r, Keys.S);
-            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the program's slot menu
-            Key(r, Keys.C);
-            Key(r, Keys.N);
-            Press(r, GameAction.Cancel);
-            r.Runner.Dispose();
-            var doc = Read(Path.Combine(folder, "c.json"));
-            Assert.Null(doc.Qol);
-            Assert.Equal("C", doc.Por!.Slot);
-            Assert.Equal(["c.json"], Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName));
-        });
-    }
-
-    [PorFact]
     public void A_camp_save_into_slot_K_on_the_save_page_loads_back()
     {
         InTemp(folder =>
         {
-            var settings = new ClientSettings { MoreSaveSlots = true };
+            var settings = new ClientSettings();
             var r = Start(settings, folder);
             Press(r, GameAction.Encamp);
             Key(r, Keys.S);
@@ -449,8 +447,10 @@ public class SavesQolTests
             var settings = new ClientSettings();
             var r = Start(settings, folder);
             Key(r, Keys.F5);                                // the adventure menu's SAVE, standard
-            Assert.IsType<ChoiceRequest>(r.Runner.Pending); // the program's slot menu (no page option on)
-            Key(r, Keys.D);
+            Assert.IsType<ListRequest>(r.Runner.Pending);   // the save list page (standard since s207)
+            for (int i = 0; i < 3; i++)
+                Press(r, GameAction.MenuDown);              // to D
+            Press(r, GameAction.Confirm);                   // SAVE (D is empty: no note asked)
             Assert.Null(r.Runner.Pending);                 // back at the command line, no quit question
             r.Runner.Dispose();
             var doc = Read(Path.Combine(folder, "d.json"));

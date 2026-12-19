@@ -19,7 +19,8 @@ public static class CampRules1992
     /// <summary>
     /// REST (and DQK's FIX) are left out of the camp and Magic lines when the area's rest is never safe: the rest roll's
     /// percent (TotSF global byte 0x2B, DQK game byte 0x2C) at 100 or more and the safe ticks byte (TotSF 0x2A, DQK
-    /// 0x2B) = 1.
+    /// 0x2B) = 1. PoR, Curse and SotSB, whose own camp lines always hold REST, get it on their own cells
+    /// (<see cref="Game.CampRest.RestOffered"/>; docs/re/rules-1992.md section 5).
     /// </summary>
-    public static bool RestOffered(byte restPercent, byte safeTicks) => !(restPercent >= 100 && safeTicks == 1);
+    public static bool RestOffered(int restPercent, int safeTicks) => !(restPercent >= 100 && safeTicks == 1);
 }

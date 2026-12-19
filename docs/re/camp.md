@@ -68,6 +68,9 @@ Speed and Drop menus and View were run under emulation (`por_campmenu_oracle.py`
 `CampScreens` driven by a fake `ask`; the tests skip Return in the camp, Magic and Alter menus). Limits: in Magic,
 Cast / Memorize / Scribe open a spell list or a refusal by character, so which of the three ran is not told apart
 (only that each raised a request); Alter's Drop is told only as "a question"; the other entries by their first request.
+The menu line is fixed: Rest is offered whatever the rest-interrupt cells $6DD2 / $6DD3 hold (read s207); the
+shell's camp hides REST and FIX by the 1992 rule on those cells (`rules-1992.md` section 5, "REST and FIX on PoR, Curse
+and SotSB").
 
 Menu lines (the menu routine, START): every capital letter or digit starts an item and is its hotkey, so a word with
 its capital in the middle has that letter as hotkey and a lower-case word joins the item before it; Escape answers 0.
