@@ -18,7 +18,7 @@ public class PodEndGameFlowTests
 
     private static string Temp(string tag)
     {
-        var d = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"podend-{tag}-{Guid.NewGuid():N}"[..30]);
+        var d = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", $"podend-{tag}-{Guid.NewGuid():N}"[..30]));
         Directory.CreateDirectory(d);
         return d;
     }

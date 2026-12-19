@@ -29,7 +29,7 @@ public class PodSecretLoadTests
 
     private static string Scratch(string what)
     {
-        var d = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-secret-" + what + "-" + Guid.NewGuid().ToString("N")[..8]);
+        var d = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-secret-" + what + "-" + Guid.NewGuid().ToString("N")[..8]));
         Directory.CreateDirectory(d);
         return d;
     }

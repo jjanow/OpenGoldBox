@@ -45,7 +45,7 @@ public class PodClientInputTests
     [Fact]
     public void Save_is_on_the_adventure_menu_and_writes_the_slot()
     {
-        var saves = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-save-" + Guid.NewGuid().ToString("N")[..8]);
+        var saves = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-save-" + Guid.NewGuid().ToString("N")[..8]));
         Directory.CreateDirectory(saves);
         try
         {
@@ -120,16 +120,20 @@ public class PodClientInputTests
         var page = r.Frame();
         Assert.Contains(Enumerable.Range(8, 100), x => page[x, 8 + 3] != 0); // the name on row 1
         r.Step(GameAction.Confirm); // Items
-        r.Until(() => r.Runner.Pending is ListRequest, "the Items list");
+        // the shell's Items page (s210: PoD's is the one page of every game)
+        r.Until(() => r.Runner.Pending is CharacterPageRequest { ItemsPage: true }, "the Items page");
         byte ready = who.Items[0][0x34];
-        var first = r.Runner.Pending;
-        r.Step(GameAction.Confirm); // Ready (the lit word) on the first row
-        r.Until(() => r.Runner.Pending is KeyRequest || (r.Runner.Pending is ListRequest l && !ReferenceEquals(l, first)), "Ready's answer");
+        var first = (CharacterPageRequest)r.Runner.Pending!;
+        int readyEntry = Array.FindIndex(first.Entries.ToArray(), e => e.Trim().StartsWith("READY", StringComparison.OrdinalIgnoreCase));
+        Assert.True(readyEntry >= 0, $"no READY on the page: {string.Join(",", first.Entries)}");
+        r.Runner.Answer(new ListAnswer(readyEntry, 0)); // Ready on the first row
+        r.Until(() => r.Runner.Pending is KeyRequest || (r.Runner.Pending is CharacterPageRequest p && !ReferenceEquals(p, first)), "Ready's answer");
         Assert.True(r.Runner.Pending is KeyRequest || who.Items[0][0x34] != ready, "Ready did not act on the first item");
         if (r.Runner.Pending is KeyRequest)
             r.Step(GameAction.Confirm);
-        r.Until(() => r.Runner.Pending is ListRequest, "the list again");
-        r.Step(GameAction.Cancel);
+        r.Until(() => r.Runner.Pending is CharacterPageRequest { ItemsPage: true }, "the page again");
+        var again = (CharacterPageRequest)r.Runner.Pending!;
+        r.Runner.Answer(new ListAnswer(again.CancelEntry, 0)); // EXIT leaves the page
         r.NextLine(menu, "the View menu again");
         r.Step(GameAction.Cancel);
         r.Until(() => r.AtCommands, "the adventure menu again");
@@ -168,7 +172,7 @@ public class PodClientInputTests
     [Fact]
     public void The_camps_load_hands_the_slot_to_the_screen()
     {
-        var saves = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-camp-load-" + Guid.NewGuid().ToString("N")[..8]);
+        var saves = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-camp-load-" + Guid.NewGuid().ToString("N")[..8]));
         Directory.CreateDirectory(saves);
         try
         {

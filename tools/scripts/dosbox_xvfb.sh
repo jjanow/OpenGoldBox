@@ -29,6 +29,8 @@ shift 2
 num=${disp#:}
 out=${OUT:-/tmp/goldbox-dosbox-$num}
 sink=goldbox_dosbox_$num
+(( ${disp#:} >= 10 )) || { echo "display $disp refused: rigs use :10 and up, never the user's desktop" >&2; exit 1; }
+[[ ${DISPLAY:-} && ${disp#:} == $(d=${DISPLAY#*:}; echo "${d%%.*}") ]] && { echo "display $disp is this session's own display: refused" >&2; exit 1; }
 export DISPLAY=$disp
 
 xvfb_pid() { pgrep -x Xvfb -a | awk -v d="$disp" '$3 == d { print $1 }'; }

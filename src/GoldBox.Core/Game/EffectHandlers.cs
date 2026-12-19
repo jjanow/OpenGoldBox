@@ -704,7 +704,7 @@ public sealed partial class EffectHandlers : IFightEffects
                 // Curse's tpov_00e3:1fba removes the memorised copy from the damaged creature (tpov_00ed:1520 on
                 // its own record); PoR's START 0x202B from the current character (SpellLost's default)
                 if (Cotab)
-                    FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast]);
+                    FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast], KeepCastSpells);
                 else
                     SpellLost?.Invoke(c, rec[CombatRecord.SpellCast]);
                 rec[CombatRecord.SpellCast] = 0;
@@ -922,6 +922,7 @@ public sealed partial class EffectHandlers : IFightEffects
     {
         List = () => rules.Memory.Party?.Members ?? [];
         CurrentCharacter = () => rules.Memory.Party?.Current;
+        Session ??= rules.Memory;
         if (Cotab)
             rules.CotabEffectTrigger = (m, cls, roll) => EclTrigger(m, cls, roll, rules.LastSaveType);
         else if (Sotsb)

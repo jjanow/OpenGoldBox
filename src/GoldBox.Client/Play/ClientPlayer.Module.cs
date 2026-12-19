@@ -248,7 +248,42 @@ public sealed partial class ClientPlayer : IPodPlayer
 
     ShellListAnswer? IShellUi.ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) =>
         Shell.ListPage(new ShellListPage(prompt, rows, words));
-    ShellListAnswer? IShellUi.ListPage(ShellListPage page) => Shell.ListPage(page);
+    ShellListAnswer? IShellUi.ListPage(ShellListPage page) =>
+        page.Member is { } c && page.Prompt == ShellItems.Title && ItemsPage is { } itemsPage && !PageOverFight
+            ? ItemsListPage(c, page, itemsPage)
+            : Shell.ListPage(page);
+
+    /// <summary>
+    /// PoD's Items page (<see cref="PodHostScreens.ItemsPage(PodGame, EclCharacter, PodProgram?, ref bool, bool)"/>) on the
+    /// page every game's Items uses (<see cref="ItemsPage"/>, backlog step 18d), with the shell's marks (ours): SORT ITEMS
+    /// before the page, DETAILS (<see cref="PartyQol.DetailsAction"/>) and the WEAPON SETS marks taken here, the page then
+    /// shown again. The entries' commands stay PoD's (the word goes back to <see cref="ShellItems"/>). The fight's Items
+    /// (a page over the fight) keeps the shell's list page.
+    /// </summary>
+    private ShellListAnswer? ItemsListPage(EclCharacter c, ShellListPage page, Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer> itemsPage)
+    {
+        var types = Resources.ItemTypes;
+        int row = page.Row;
+        while (true)
+        {
+            if (PartyQol.SortItems && types is not null)
+                PartyTools.SortItems(c, types); // ours, option SORT ITEMS (off: the pack's own order)
+            var a = itemsPage(c, page.Words, row, PodHostScreens.ItemName);
+            int? at = a.Row >= 0 && a.Row < c.Items.Count ? a.Row : null;
+            if (a.Action >= 0 && a.Action < page.Words.Count)
+                return new ShellListAnswer(a.Action, at);
+            if (at is not int r)
+                return null;
+            row = r;
+            if (a.Action == PartyQol.DetailsAction)
+                Dialog.Ask(new CharacterPageRequest(PartyQol.DetailsPage(c, c.Items[r], PodHostScreens.ItemName(c.Items[r]), types),
+                    ["EXIT"], null, 0) { Details = true }); // ours, ITEM DETAILS
+            else if (WeaponSetQol.IsMarkAction(a.Action) && types is not null)
+                WeaponSetQol.Apply(c, c.Items[r], a.Action, types); // ours, WEAPON SETS: no record byte changes
+            else
+                return null;
+        }
+    }
 
     int? IShellUi.SheetMenu(EclCharacter member, ShellSheet sheet, IReadOnlyList<string> words, ShellMenuKeys keys)
     {

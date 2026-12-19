@@ -322,7 +322,7 @@ public sealed partial class Fight
             rec[CombatRecord.CastAllowed] = 0;
             if (rec[CombatRecord.SpellCast] != 0)
             {
-                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast]); // tpov_00ed:1520 (84 slots)
+                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast], Memory.KeepCastSpells); // tpov_00ed:1520 (84 slots)
                 rec[CombatRecord.SpellCast] = 0;
             }
         }

@@ -331,7 +331,8 @@ else
         player.Qol.NewGameStarted = () => settings.ResetDifficulty(); // a new game starts at the module's difficulty.default (s207)
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
             Difficulty: () => settings.DifficultyFor(player.Features), // never null: none chosen or not allowed reads as the module's default
-            ConfigureVm: family.ConfigureVm);
+            ConfigureVm: family.ConfigureVm,
+            KeepCastSpells: ShellStandards.KeepCast(player.Features)); // rest re-memorising, the game's own state (step 18c)
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
         GoldBox.Data.Por.PorGame.CombatSeed = options.CombatSeed;
@@ -485,10 +486,13 @@ IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new Optio
 });
 GoldBox.Client.Screens.KeyHints.Settings = settings; // option KEY HINTS (decided s135)
 PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
-// The running module's features (step 18c) behind the two process-wide switches: weapon sets and rest memorising.
+// The running module's features (step 18c) behind the process-wide weapon sets switch (rest memorising is per game).
 WeaponSetQol.Allowed = () => player?.Features.WeaponSets ?? true;
 SettingToggle.DifficultyModule = () => player?.Features; // the OPTIONS row's default and fixed level (s207)
-ShellStandards.Features = () => player?.Features;
+// SotSB and PoD: the row reads and sets the running game's own level (camp Alter > LEVEL's), one value (s210)
+SettingToggle.DifficultyGame = () => podGame is { } pg ? GoldBox.Core.Game.DifficultyRule.Pod(pg.Memory)
+    : game is { } sg && sg.Content.Game == GameProfiles.Sotsb ? new GoldBox.Core.Game.DifficultyRule(() => sg.SotsbLevel, l => sg.SotsbLevel = l)
+    : null;
 if (player is not null)
     WeaponSetQol.Register(player.Qol, () => player.PartyMembers);
 var raceHack = player is null ? new RaceHackStore() : RaceHackStore.For(player.Qol);
@@ -505,10 +509,13 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
         MainMenu = () => BackToMainMenu(host),
     };
 IScreen CharactersFor(IScreenHost host) =>
+    CharactersScreenFor(host, SotsbTransfer());
+IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.SotsbRecalc? Recalc)? sotsbTransfer) =>
     new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
         Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
     {
-        Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs() },
+        Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs(),
+            SotsbDs = sotsbTransfer?.Ds, SotsbRecalc = sotsbTransfer?.Recalc },
         SpellName = player!.Resources.SpellName,
         ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
@@ -535,6 +542,23 @@ GoldBox.Core.Game.PodSotsbRecalcs? PodRecalcs()
     {
         var content = pod?.Content ?? (settings.ReadyFolder(GameProfiles.Pod.Id) is { } d ? new GoldBox.Data.Games.PodGameDirectory(d) : null);
         return content is null ? null : GoldBox.Data.Pod.PodProgram.RecalcFor(content)?.ImportRecalcs();
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
+    {
+        return null;
+    }
+}
+// SotSB's program for the character manager's Curse → SotSB move (s210: the context had none, so the move always
+// asked for START.EXE): this run's folder when it is SotSB's, else the library's.
+(byte[] Ds, GoldBox.Core.Game.SotsbRecalc? Recalc)? SotsbTransfer()
+{
+    string? dir = gameFolderIsSotsb ? gameDir : settings.ReadyFolder(GameProfiles.Sotsb.Id);
+    if (dir is null)
+        return null;
+    try
+    {
+        var game = new GoldBox.Data.Games.SotsbGameDirectory(dir);
+        return GoldBox.Data.Sotsb.SotsbProgram.Open(game) is { } p ? (p.Program.Ds.ToArray(), GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(game)) : null;
     }
     catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
     {
@@ -634,6 +658,7 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     var podMap = new AutomapSession(settings, podPlayer.Qol, features: podPlayer.Features);
     var g = made = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
     podMap.Attach(g);
+    g.Memory.KeepCastSpells = ShellStandards.KeepCast(podPlayer.Features); // rest re-memorising, false empties the slot on PoD too
     podPlayer.Features.Enforce(GoldBox.Core.Game.DifficultyRule.Pod(g.Memory)); // a level the module does not allow: its default
     (podGame, player, automap) = (g, podPlayer, podMap); // the side panels and the debug tools read these
     var podFont = podTextFont ?? MainMenuScreen.Font;

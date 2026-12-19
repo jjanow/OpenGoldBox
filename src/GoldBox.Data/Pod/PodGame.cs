@@ -532,7 +532,7 @@ public sealed partial class PodGame
         Rng = new TurboPascalRandom(seed);
         Memory = new EclMemory(profile: EclProfiles.Pod110);
         Memory.PodCamp = Camp;
-        Effects = new EffectHandlers(r => r == 0 ? (ushort)0 : Rng.Next(r)) { PodRolls = true };
+        Effects = new EffectHandlers(r => r == 0 ? (ushort)0 : Rng.Next(r)) { PodRolls = true, Session = Memory };
         EffectUnit = Effects.UsePodEngine();
         EffectUnit.Party = () => Memory.Party?.Members ?? [];
         EffectUnit.ItemsOf = c => c.Items;

@@ -136,6 +136,8 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 || (viewPages && r is KeyRequest { Prompt.Length: > 0 } or TextRequest)
                 // the money Trade's refusal (0x250D5: START 0x1693 on row 24) over its coin list
                 || (_background is CharacterPageRequest { PickRows: true } && r is DelayRequest { BottomLine: not null })
+                // a command's row-24 line over the Items page (PoD's Ready refusal, PodHostScreens.MessageRow, step 18d)
+                || (_background is CharacterPageRequest { ItemsPage: true } && r is DelayRequest { BottomLine: not null })
                 || (_background is CharacterPageRequest && flow.TextOverPage is not null
                     && r is ChoiceRequest { Vertical: false } or DelayRequest or KeyRequest)
                 || (!viewPages && r is TextRequest or ChoiceRequest or KeyRequest && _background is not null and not IconRequest)
@@ -871,6 +873,11 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // The caller's word colours (s60: the wand's "Use it?" over the Items page, 0x27D30 with 13, 15, 10).
                 Line(f, c.MenuPrompt, c.MenuPromptColour ?? PromptColour, c.Items, _word, ChoiceStart(c.MenuPrompt),
                     colours: c.MenuColours);
+                break;
+            case DelayRequest { BottomLine: { } ibl } when back is CharacterPageRequest { ItemsPage: true } && flow.TextOverPage is null:
+                // PoD's row-24 lines over its Items page (tpov_00ec:1aac: Ready's "already using ...", step 18d)
+                Chrome.Clear(f, 0, MenuRow, 40);
+                Chrome.Text(f, font, 0, MenuRow, Fit(ibl.Text, 40), ibl.Colour);
                 break;
             case TextRequest t when back is CharacterPageRequest { PickRows: true } && input.LastDevice == InputDevice.Keyboard:
                 // Drop's amount (input 0x24F1D; DOSBox-X s39): the question in green, a space, the digits typed in white,

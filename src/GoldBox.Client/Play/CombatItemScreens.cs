@@ -71,8 +71,8 @@ public static class ItemsPages
     /// them from the yes/no menu's words ("Yes No", GAME.OVR 0x2D979), the same cells (DOS's glyphs upper case, the
     /// Amiga's as stored). The "'S" is the name routine's (root:23b6, the "START 0x1816" of older notes: START numbers here are
     /// root − 0xBA0), called with its flag 1 at 0x22206 (read s173), which adds the word just before the routine (CS:0x1813,
-    /// read s52). SotSB (a 439-byte record): braid on rows 0 and 23 only (its page's frame
-    /// FUN_0000_1ec1, the whole-screen one; DOSBox-X s158).
+    /// read s52). The frame is the shell's one on every game (rows 0, 2, 23); SotSB's own page has braid on rows 0 and 23
+    /// only (FUN_0000_1ec1, the whole-screen one; DOSBox-X s158).
     /// </summary>
     public static CombatPage Build(CombatText text, EclCharacter c, IReadOnlyList<byte[]> items, Func<byte[], string> itemName,
         int selected, bool grey, Func<byte[], char>? mark = null)
@@ -85,8 +85,9 @@ public static class ItemsPages
         var rows = items.Select(i => " " + (i[CombatRules.ItemEquipped] != 0 ? yes : no).PadRight(5) + itemName(i) + Mark(i)).ToList();
         var page = new CombatPage
         {
-            // SotSB's page tpov_0100:136a draws the whole-screen frame FUN_0000_1ec1: no braid on row 2 (DOSBox-X s158)
-            FrameRows = c.Record.Length == EclCharacter.SotsbRecordSize ? [0, 23] : [0, 2, 23],
+            // The shell's one items frame on every game (s210, presentation): a rule under the title. SotSB's own page
+            // tpov_0100:136a draws the whole-screen frame FUN_0000_1ec1 with no row 2 (DOSBox-X s158).
+            FrameRows = [0, 2, 23],
             Grey = grey,
             Rows = rows,
             RowCol = 1,

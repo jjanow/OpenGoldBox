@@ -16,6 +16,16 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 public class PodTownScreenTests
 {
+    // The program's screen text, to compare the rules' lists with the DOSBox-X dumps (moved from PodTownScreens s210:
+    // only this test used them; the shell draws its own menus and pages).
+    /// <summary>A horizontal menu's bottom line: the heading, then the entries' words with a space between.</summary>
+    private static string MenuLine(string heading, IEnumerable<string> words) => heading + string.Join(" ", words);
+
+    /// <summary>The Items page's item rows (from row 5, column 1): each item's name with the Ready column (PoD
+    /// <c>tpov_00ec:0484</c> with the column flag), in list order.</summary>
+    private static IReadOnlyList<string> ItemRows(EclCharacter c, Func<int, string> word, bool detect) =>
+        c.Items.Select(it => PodItemNames.Compose(it, word, detect, column: true)).ToList();
+
     private static readonly string? Dir = Find();
 
     private static string? Find()
@@ -103,13 +113,13 @@ public class PodTownScreenTests
         var ds = Ds();
         var binky = Member(1);
         var view = PodTownScreens.Words(ds, PodTownScreens.ViewWords);
-        Assert.Equal(Up(PodTownScreens.MenuLine("", PodTownScreens.ViewEntries(binky, 1).Select(k => view[k]))),
+        Assert.Equal(Up(MenuLine("", PodTownScreens.ViewEntries(binky, 1).Select(k => view[k]))),
             Screen("shop_view")[24].TrimEnd());
         var items = PodTownScreens.Words(ds, PodTownScreens.ItemsWords).Append(view[PodTownScreens.ViewExit]).ToArray();
         var entries = PodTownScreens.ItemsEntries(binky, 1, 0, 0, false).Append(items.Length - 1);
         var screen = Screen("shop_items");
-        Assert.Equal(Up(PodTownScreens.MenuLine("", entries.Select(k => items[k]))), screen[24].TrimEnd());
-        var rows = PodTownScreens.ItemRows(binky, w => PodItemNames.Word(ds, w), detect: false);
+        Assert.Equal(Up(MenuLine("", entries.Select(k => items[k]))), screen[24].TrimEnd());
+        var rows = ItemRows(binky, w => PodItemNames.Word(ds, w), detect: false);
         for (int i = 0; i < rows.Count; i++)
             Assert.Equal(Up(rows[i]).TrimEnd(), screen[5 + i].Substring(1, rows[i].Length).TrimEnd());
         Assert.True(string.IsNullOrWhiteSpace(screen[5 + rows.Count][1..39]));

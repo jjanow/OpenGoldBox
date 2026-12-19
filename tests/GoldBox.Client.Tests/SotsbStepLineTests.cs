@@ -9,10 +9,12 @@ using Xunit;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// SotSB's position line after a step that vector 0 cancels (docs/automap.md "Stitched areas"): block 32's door move at
-/// 12,0 N writes the square, redraws (CALL $2DCB, the old pair) and cancels the step; the pair is counted after that and
-/// nothing draws the line again (tpov_00d6:0c3b draws it only when $7EC9 &lt; 255). DOSBox-X s169 from save J: "1,13 N"
-/// after the door move, "1,11 N" after the next step. Needs GOLDBOX_SOTSB_DIR and the private saves-stitch fixtures.
+/// SotSB's step that vector 0 cancels (docs/automap.md "Stitched areas"): block 32's door move at 12,0 N writes the
+/// square, redraws (CALL $2DCB, the old pair) and cancels the step; the pair is counted after that. The rule kept here:
+/// the step is skipped (<c>AreaLoop.StepSkipped</c>) and the party stands on the counted square. The program draws no
+/// line after it (tpov_00d6:0c3b draws only when $7EC9 &lt; 255; DOSBox-X s169 from save J: "1,13 N" stays shown); the
+/// shell does not keep that stale line (decided s210) and shows the real square. Needs GOLDBOX_SOTSB_DIR and the private
+/// saves-stitch fixtures.
 /// </summary>
 public class SotsbStepLineTests
 {
@@ -118,7 +120,7 @@ public class SotsbStepLineTests
     }
 
     [DataFact]
-    public void A_door_move_keeps_the_line_drawn_before_the_pair_is_counted()
+    public void A_door_move_skips_the_step_and_shows_the_counted_square()
     {
         var content = new SotsbGameDirectory(Dir()!);
         var art = PorViewArt.Load(content);
@@ -171,7 +173,8 @@ public class SotsbStepLineTests
             Press(GameAction.Forward);                                     // the door move (event 28 at 12,0 N)
             Assert.True(game!.Loop.StepSkipped);
             Assert.Equal((1, 12), (game.Memory.Read(0x4CFD) & 0xFF, game.Memory.Read(0x4CFE) & 0xFF)); // counted after
-            Assert.StartsWith("1,13 N ", screen.ShownStatusLine());     // the program's line: drawn before the count
+            Assert.Equal(32, game.Vm.CurrentScript);
+            Assert.StartsWith("1,12 N ", screen.ShownStatusLine());     // the shell: the party's real square (s210)
             Press(GameAction.Forward);
             Assert.StartsWith("1,11 N ", screen.ShownStatusLine());
         }

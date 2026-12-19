@@ -648,7 +648,7 @@ public static class FightRules
             if (rec[CombatRecord.SpellCast] > 0)
             {
                 if (fight.Current is { } cur)
-                    FightSpells.RemoveSpell(cur, rec[CombatRecord.SpellCast]);
+                    FightSpells.RemoveSpell(cur, rec[CombatRecord.SpellCast], fight.KeepCastSpells());
                 rec[CombatRecord.SpellCast] = 0;
             }
         }

@@ -295,7 +295,7 @@ public sealed partial class Fight
             rec[CombatRecord.CastAllowed] = 0;
             if (rec[CombatRecord.SpellCast] != 0)
             {
-                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast]); // tpov_0151:149f
+                FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast], Memory.KeepCastSpells); // tpov_0151:149f
                 FightRules.EndActions(rec); // tpov_0151:2dec
             }
         }

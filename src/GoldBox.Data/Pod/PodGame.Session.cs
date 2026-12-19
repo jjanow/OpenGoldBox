@@ -50,8 +50,6 @@ public sealed partial class PodGame : IGameSession
     /// <summary>PoD's command read leaves the text window.</summary>
     public bool ReadClearsTextWindow(AreaCommand command) => false;
 
-    public bool StatusHeld => false;
-
     /// <summary>A script's position writes show at the next draw point only (<see cref="Core.Ecl.EclMemory.PodLineHeld"/>).</summary>
     public bool StatusTracksDraws => true;
 

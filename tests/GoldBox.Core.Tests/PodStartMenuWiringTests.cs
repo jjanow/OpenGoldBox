@@ -211,7 +211,7 @@ public class PodStartMenuWiringTests
     public void Create_writes_the_character_to_the_roster()
     {
         var (g, p, _) = KeyHost();
-        string folder = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-create-" + Guid.NewGuid().ToString("N"));
+        string folder = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-create-" + Guid.NewGuid().ToString("N")));
         try
         {
             var h = new PodStartMenuHost(g, new PodStartFiles(new PodRosterFolder(folder, null)), PodProgram.Open(PodData.Dir!));

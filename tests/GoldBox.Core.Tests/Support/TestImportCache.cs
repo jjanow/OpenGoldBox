@@ -139,16 +139,20 @@ public static class TestImportCache
     }
 
     // Every name the tests create under Root: the Import() folders (name + game key + build key), the scratch folders of
-    // TestTemp.Create (prefix + guid), the import / release work folders and the reports. Exact patterns only.
+    // TestTemp.Create (prefix + guid), the tests' own guid folders (prefix [+ tag] + guid; s210: these were missing and
+    // 822 old folders, 4.2 GB, piled up), the import / release work folders and the reports. Exact patterns only: a new
+    // prefix + guid folder goes through TestTemp.Create / Track and its prefix goes here.
     private static readonly System.Text.RegularExpressions.Regex TestEntry = new(
         @"^(\.import-|\.release-|test-|rules-|sotsb-sound-empty-|sotsb-sound-|setup-|update-|picker-|detect-|automap-|sotsb-savebook-|cotab-menu-save-|amiga-export-|"
-        + @"por-module-|por-module-again-|por-amiga-module-|por-release-|cotab-module-|cotab-amiga-art-|sotsb-module-|client-module-|client-amiga-module-)[0-9a-f-]+(\.report\.json(\.[0-9a-f]+)?)?$");
+        + @"por-module-|por-module-again-|por-amiga-module-|por-release-|cotab-module-|cotab-amiga-art-|sotsb-module-|sotsb-amiga-art-|pod-module-|pod-amiga-art-sound-|client-module-|client-amiga-module-|"
+        + @"pod-save-|pod-camp-load-|pod-chars-|pod-roster-|pod-create-|podprog-|podsnd-|podfileops-|mainmenu-|"
+        + @"(?:pod-secret|podend|podw2)-[a-z]+(?:-[a-z]+)?-)[0-9a-f-]+(\.report\.json(\.[0-9a-f]+)?)?$");
 
     /// <summary>How long a folder of an older build of the same game files is kept once a newer build's exists.</summary>
     public static readonly TimeSpan KeepSupersededFor = TimeSpan.FromMinutes(30);
 
     private static readonly System.Text.RegularExpressions.Regex ImportEntry = new(
-        @"^(?<name>por-module-again|por-amiga-module|por-module|cotab-module|cotab-amiga-art|sotsb-module|client-amiga-module|client-module)-(?<game>[0-9a-f]{16})-[0-9a-f]{12}-(?<build>[0-9a-f]{12})(?<run>-[0-9a-f]+)?(?<report>\.report\.json)?$");
+        @"^(?<name>por-module-again|por-amiga-module|por-module|cotab-module|cotab-amiga-art|sotsb-module|sotsb-amiga-art|pod-module|pod-amiga-art-sound|client-amiga-module|client-module)-(?<game>[0-9a-f]{16})-[0-9a-f]{12}-(?<build>[0-9a-f]{12})(?<run>-[0-9a-f]+)?(?<report>\.report\.json)?$");
 
     /// <summary>
     /// A rebuild imports ~4,300 files again under a new <see cref="BuildKey"/>. When another build's folder of the same

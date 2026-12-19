@@ -200,7 +200,7 @@ public class CotabStartMenuTests
         Assert.Equal(4, sg.Cell(0x4BFC));
         Assert.Equal(3, sg.Cell(0x4BFF)); // pictures and animation on
 
-        string dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", "cotab-menu-save-" + Guid.NewGuid().ToString("N"));
+        string dir = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "cotab-menu-save-" + Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(dir);
         try
         {

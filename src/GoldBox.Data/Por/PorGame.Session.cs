@@ -32,8 +32,6 @@ public sealed partial class PorGame : IGameSession
     public void MenuCommand(AreaCommand command) => Loop.MenuCommand(command);
     public bool ReadClearsTextWindow(AreaCommand command) => Loop.ReadClearsTextWindow(command);
 
-    /// <summary>Curse and Silver Blades: a step command whose step was not taken draws no line (<see cref="AreaLoop.StepSkipped"/>).</summary>
-    public bool StatusHeld => Loop.StepSkipped;
     public bool StatusTracksDraws => false;
 
     /// <summary>The status line's fields on PoR, Curse and Silver Blades.</summary>

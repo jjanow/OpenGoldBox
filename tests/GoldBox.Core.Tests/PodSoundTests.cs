@@ -108,7 +108,7 @@ public class PodSoundTests
     [PodFact]
     public void The_module_plays_what_the_game_folder_plays()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", "podsnd-" + Guid.NewGuid().ToString("N")[..8]);
+        var dir = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podsnd-" + Guid.NewGuid().ToString("N")[..8]));
         try
         {
             PodProgramImport.Import(PodData.Dir!, dir);

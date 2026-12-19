@@ -447,6 +447,16 @@ public sealed partial class EclMemory
     /// </summary>
     public System.Runtime.CompilerServices.StrongBox<byte> SotsbAgeChanged { get; } = new();
 
+    /// <summary>
+    /// Rest re-memorising for this session (step 18c, the manifest's <c>features.restMemorizes</c>): whether a cast
+    /// spell's slot stays pending (bit 7) for the next camp rest instead of being emptied
+    /// (<see cref="GoldBox.Core.Game.FightSpells.RemoveSpell(EclCharacter, int, bool?)"/>). Null: the program's own rule
+    /// (Pools of Darkness keeps it, <c>tpov_00ec:186d</c>; PoR's START 0x202B, Curse and SotSB empty it), what Core's
+    /// oracles run on. True / false: the module's override; the Client sets it for every game it runs (the shell's
+    /// standard is true). Not saved: it comes from the module each session.
+    /// </summary>
+    public bool? KeepCastSpells { get; set; }
+
     /// <summary>Region name of an address in this memory's profile ("4B00", "7C00", "script", … or "special").</summary>
     public string Region(ushort a)
     {

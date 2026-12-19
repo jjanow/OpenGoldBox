@@ -268,7 +268,7 @@ public class PorAmigaCharacterTests
     {
         var src = Path.Combine(Fixtures!, "roster");
         var doc = Amiga.Decode(PorAmigaCharacterFiles.Read(Path.Combine(src, "THRENDER-export.cha")));
-        var dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", $"amiga-export-{Guid.NewGuid()}");
+        var dir = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", $"amiga-export-{Guid.NewGuid()}"));
         Directory.CreateDirectory(dir);
         try { ExportIntoAndCheck(doc, src, dir); }
         finally { Directory.Delete(dir, recursive: true); }

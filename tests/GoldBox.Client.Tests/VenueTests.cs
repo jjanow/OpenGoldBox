@@ -479,7 +479,7 @@ public class VenueTests
         {
             [5] = new(0, 1, 3, 0, 10, 0, 0, 1, 0, 4, 5, 2, 1, 0, 0, 0), // v1.3's row: target 1 (caster), effect 5, 10 minutes
         });
-        var fx = new EffectHandlers(_ => 0) { List = () => t.Party.Members, CurrentCharacter = () => t.Party.Current };
+        var fx = new EffectHandlers(_ => 0) { List = () => t.Party.Members, CurrentCharacter = () => t.Party.Current, KeepCastDefault = true }; // the shell keeps cast spells (s196)
         var camp = new CampContext
         {
             Trade = t,

@@ -57,6 +57,18 @@ public sealed partial class EffectHandlers
 
     private Fight? _attached;
 
+    /// <summary>The session's game state outside a fight (camp, the area's effects; a fight's own is its
+    /// <see cref="Fight.Memory"/>): where <see cref="KeepCastSpells"/> is read. Null: none, the program's rule.</summary>
+    public EclMemory? Session { get; set; }
+
+    /// <summary>The session's rest re-memorising (<see cref="EclMemory.KeepCastSpells"/>) for the slot removals this
+    /// engine makes; null = the program's own rule.</summary>
+    public bool? KeepCastSpells => (_attached?.Memory ?? Session)?.KeepCastSpells ?? KeepCastDefault;
+
+    /// <summary>What <see cref="KeepCastSpells"/> gives when the session's state sets none (or there is none): a host's
+    /// own standard (the Client's shell keeps cast spells, s196). Null: the program's rule.</summary>
+    public bool? KeepCastDefault { get; set; }
+
     /// <summary>Experience for <paramref name="cls"/> at <paramref name="level"/> (DS:409B), or 0 without the table.</summary>
     public int Experience(int cls, int level)
     {

@@ -93,7 +93,7 @@ public sealed partial class EffectHandlers
         if (rec[CombatRecord.SpellCast] == 0)
             return;
         CotabLine(c, EffectTexts.CotabLostSpell, 12, true);
-        FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast]);
+        FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast], KeepCastSpells);
         rec[CombatRecord.SpellCast] = 0;
     }
 }

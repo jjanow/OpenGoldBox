@@ -1907,12 +1907,11 @@ public sealed class ExploreScreen : IScreen
             _staleLine = _lineAtCommand;
         // While a command runs, the line as the program last drew it (ClientPlayer.DrawnPositionLine): a script's own
         // writes to the position or the clock show at the next draw point only (DOSBox-X / FS-UAE s68, block 26).
-        // Curse and SotSB: a step command whose step was not taken ($7EC9 ≥ 255 from vector 0, or another game mode)
-        // draws no line: SotSB's tpov_00d6:0c3b calls tpov_0151:316a only inside its `$7EC9 < 255` branch (read s170),
-        // Curse's tpov_0099:0b80 calls tpov_00ed:2b66 only inside its `$7EC9 (area 0x592) < 255` branch, refused steps
-        // included (read s171), so the line stays as last drawn (AreaLoop.StepSkipped; DOSBox-X s169, block 32's door
-        // move: "1,13 N"). PoR has no VM step (no StepGameMode), so StepSkipped stays false there.
-        bool held = _runner.Busy || _game.StatusHeld;
+        // Curse and SotSB: a step command whose step was not taken ($7EC9 ≥ 255 from vector 0) draws no line in the
+        // programs (SotSB tpov_00d6:0c3b, Curse tpov_0099:0b80, read s170/s171; DOSBox-X s169 "1,13 N" after block 32's
+        // door move). The shell does not keep that stale line (decided s210, presentation): once the command ends it
+        // shows the party's real square. AreaLoop.StepSkipped (the rule: no step, no step events) is unchanged.
+        bool held = _runner.Busy;
         var line = _staleLine ?? (held ? _player.DrawnPositionLine : null) ?? StatusLine(_game, _player.CampingLine);
         if (!_player.PositionLineHeld)
         {

@@ -160,7 +160,7 @@ public sealed partial class EffectHandlers : IPodTerrainCalls
     void IPodTerrainCalls.SpellLost(EclCharacter c)
     {
         var rec = F.Record(c);
-        FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast]);
+        FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast], KeepCastSpells);
         FightRules.EndActions(rec);
     }
 

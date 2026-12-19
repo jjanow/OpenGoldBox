@@ -9,12 +9,14 @@ using Xunit;
 namespace GoldBox.Client.Tests;
 
 /// <summary>
-/// Curse's position line after a step that vector 0 cancels (docs/automap.md "Curse's stitched areas", s171): the step
-/// <c>tpov_0099:0b80</c> calls the line's draw <c>tpov_00ed:2b66</c> only inside its <c>$7EC9 &lt; 255</c> branch, so the
-/// line stays as last drawn. Test save L (tests/fixtures-private/cotab/stitched, from the shipped save A:
+/// Curse's step that vector 0 cancels (docs/automap.md "Curse's stitched areas", s171): the rule kept here is that the
+/// step is skipped (<c>AreaLoop.StepSkipped</c>) and the party stands where the vector put it. The program's step
+/// <c>tpov_0099:0b80</c> calls the line's draw <c>tpov_00ed:2b66</c> only inside its <c>$7EC9 &lt; 255</c> branch, so its
+/// line stays as last drawn; the shell does not keep that stale line (decided s210) and shows the real square. Test save L (tests/fixtures-private/cotab/stitched, from the shipped save A:
 /// <c>cotab_test_save.py … --script 1 --pos 7,13,2 --code 0x9D00=09000901 --code 0x9D04=4bc00900 --code
 /// 0x9D08=ff01c97e --code 0x9D0C=00 --vector 0=0x9D00</c>; vector 0 = SAVE #9, [$C04B]; SAVE #255, [$7EC9]; EXIT).
-/// DOSBox-X s171 (EGA, Xvfb), keys Up, Right, Up: "7,13 E", "7,13 E" (the party is on 9,13 now), "9,13 S", "9,13 S".
+/// DOSBox-X s171 (EGA, Xvfb), keys Up, Right, Up: "7,13 E", "7,13 E" (the party is on 9,13 now), "9,13 S", "9,13 S"
+/// (the program's lines; the shell shows "9,13 E", "9,13 S", "9,13 S").
 /// </summary>
 public class CotabStepLineTests
 {
@@ -38,7 +40,7 @@ public class CotabStepLineTests
     }
 
     [CotabStartMenuFlowTests.CotabFixtureFact("cotab", "stitched")]
-    public void A_step_cancelled_by_vector_0_keeps_the_line_drawn_before() => Walk('L');
+    public void A_step_cancelled_by_vector_0_is_skipped_and_shows_the_real_square() => Walk('L');
 
     /// <summary>
     /// Save M: the same with CALL $2E10 between the two SAVEs (code at $9DD0, past script 1's end), as the real door
@@ -99,7 +101,8 @@ public class CotabStepLineTests
                 return;
             }
             Assert.True(game.Loop.StepSkipped);
-            Assert.StartsWith("7,13 E ", screen.ShownStatusLine());     // the program's line: not drawn again
+            Assert.Equal(1, game.Vm.CurrentScript);
+            Assert.StartsWith("9,13 E ", screen.ShownStatusLine());     // the shell: the party's real square (s210)
             Press(GameAction.TurnRight);
             Assert.StartsWith("9,13 S ", screen.ShownStatusLine());
             Press(GameAction.Forward);

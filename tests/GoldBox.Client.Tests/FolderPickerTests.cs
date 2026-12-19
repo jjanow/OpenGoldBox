@@ -13,7 +13,7 @@ namespace GoldBox.Client.Tests;
 /// </summary>
 public class FolderPickerTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "goldbox-tests", "picker-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _root = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "picker-" + Guid.NewGuid().ToString("N")[..8]));
 
     public FolderPickerTests()
     {

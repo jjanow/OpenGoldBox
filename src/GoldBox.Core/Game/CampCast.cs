@@ -122,7 +122,7 @@ public sealed class CampCast
                     if (item)
                         done = true; // 0x27D3C
                     else
-                        FightSpells.RemoveSpell(caster, spell, spells.Pod || FightSpells.KeepCastSpells()); // 0x27CD7: START 0x202B; PoD tpov_00ec:186d keeps it pending (bit 7)
+                        FightSpells.RemoveSpell(caster, spell, spells.Effects.KeepCastSpells ?? spells.Pod); // 0x27CD7: START 0x202B; PoD tpov_00ec:186d keeps it pending (bit 7)
                 }
                 // Curse's miscast test follows the refusal too (its draw is made, its message shown on a 1); SotSB's
                 // effect-0x44 test draws nothing
@@ -147,7 +147,7 @@ public sealed class CampCast
                 return Outcome.NoTarget;
             spells.Effects.RemoveInvisibility(caster);
             if (!item)
-                FightSpells.RemoveSpell(caster, spell, spells.Pod || FightSpells.KeepCastSpells()); // PoD tpov_00bb:121c → tpov_00ec:186d: bit 7
+                FightSpells.RemoveSpell(caster, spell, spells.Effects.KeepCastSpells ?? spells.Pod); // PoD tpov_00bb:121c → tpov_00ec:186d: bit 7
             spells.Effects.Cells.Spell = (byte)spell;
             if (hooks.Routine is { } routine)
                 routine(spell);
@@ -219,7 +219,7 @@ public sealed class CampCast
     public void Lose(int spell)
     {
         if (_party.Current is { } c)
-            FightSpells.RemoveSpell(c, spell);
+            FightSpells.RemoveSpell(c, spell, Spells.Effects.KeepCastSpells ?? Spells.Pod);
     }
 
     /// <summary>

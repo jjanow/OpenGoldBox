@@ -51,9 +51,6 @@ public interface IGameSession
     /// <summary>The read that ends with <paramref name="command"/> clears the text window.</summary>
     bool ReadClearsTextWindow(AreaCommand command);
 
-    /// <summary>The status line stays as last drawn (a step that was not taken).</summary>
-    bool StatusHeld { get; }
-
     /// <summary><see cref="Status"/> itself gives the line as last drawn while a script moves the party unseen; false: the
     /// screen keeps the last line while a command runs.</summary>
     bool StatusTracksDraws { get; }

@@ -410,7 +410,7 @@ public sealed partial class EffectHandlers
         public void HealedMessage(EclCharacter c) => fx.Emit(c, EffectEvent.Healed);
         public void Panel(EclCharacter c) { }
         public void Status(EclCharacter c, byte isCurrent) { }
-        public void ForgetSpell(EclCharacter c, byte spell) => FightSpells.RemoveSpell(c, spell); // PoD tpov_00ec:186d
+        public void ForgetSpell(EclCharacter c, byte spell) => FightSpells.RemoveSpell(c, spell, fx.KeepCastSpells); // PoD tpov_00ec:186d
         public byte Distance(EclCharacter a, EclCharacter b)
         {
             if (fx.Geometry is CombatMap { Pod: true } map)

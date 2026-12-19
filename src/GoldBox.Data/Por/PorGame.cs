@@ -25,9 +25,11 @@ namespace GoldBox.Data.Por;
 /// <param name="ConfigureVm">Wires the VM once it is built, before anything runs: a later game's hooks that live in a
 /// project this one cannot reference (Curse: GoldBox.Characters <c>CotabVmHooks.Attach</c>, ADDNPC's recalculations).
 /// Null: nothing.</param>
+/// <param name="KeepCastSpells">The session's rest re-memorising (<see cref="EclMemory.KeepCastSpells"/>, the module's
+/// <c>features.restMemorizes</c>); null = the program's own rule (PoR, Curse and SotSB empty a cast spell's slot).</param>
 public sealed record PorPlayer(IEclHost Host, IEncounterUi Encounter, ICombatRunner Combat, IAreaUi Area,
     IFightMenuChooser? FightMenu = null, bool QuickFight = false, CampState? Camp = null, Module.QolSaveSections? Qol = null,
-    Func<DifficultyLevel>? Difficulty = null, Action<EclVm>? ConfigureVm = null);
+    Func<DifficultyLevel>? Difficulty = null, Action<EclVm>? ConfigureVm = null, bool? KeepCastSpells = null);
 
 /// <summary>
 /// A running PoR game in a 3D area: the VM with the encounter host and the explore loop (<see cref="AreaLoop"/>), the
@@ -87,7 +89,7 @@ public sealed partial class PorGame
             Rng.Drawn = (n, v) => Console.Error.WriteLine($"R {n} {v}");
         Camp = player.Camp ?? new CampState();
         Qol = player.Qol;
-        var memory = new EclMemory(profile: content.VmProfile);
+        var memory = new EclMemory(profile: content.VmProfile) { KeepCastSpells = player.KeepCastSpells };
         // Curse: CotabFight's kit runs the fight as Curse's (FightProgram.Cotab: its start, arena, loop, menu and AI,
         // docs/re/cotab-fight.md); the routines those call outside their units run PoR's ports where the code is the
         // same, each graded in docs/re/cotab-routine-ledger.md (Curse St).
@@ -99,6 +101,7 @@ public sealed partial class PorGame
         {
             List = () => memory.Party?.Members ?? [],
             CurrentCharacter = () => memory.Party?.Current,
+            Session = memory,
             ExperienceTable = kit?.Experience,
             // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them SotSB's own engine (Sotsb) serves it.
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },

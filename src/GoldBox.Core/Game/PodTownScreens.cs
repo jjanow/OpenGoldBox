@@ -34,8 +34,6 @@ public static class PodTownScreens
     /// <summary>The words of a menu's word string, by index.</summary>
     public static string[] Words(Func<int, byte> ds, int at) => Text(ds, at).Split(' ');
 
-    /// <summary>A horizontal menu's bottom line: the heading, then the entries' words with a space between.</summary>
-    public static string MenuLine(string heading, IEnumerable<string> words) => heading + string.Join(" ", words);
 
 
     /// <summary>PoD <c>tpov_00aa:3249</c>: Lay on hands is offered: a paladin (class 0xAE = 3), or a paladin level
@@ -112,10 +110,4 @@ public static class PodTownScreens
             list.Add(8);
         return list;
     }
-
-    /// <summary>The Items page's item rows (from row 5, column 1): each item's name with the Ready column (PoD
-    /// <c>tpov_00ec:0484</c> with the column flag), in list order.</summary>
-    public static IReadOnlyList<string> ItemRows(EclCharacter c, Func<int, string> word, bool detect) =>
-        c.Items.Select(it => PodItemNames.Compose(it, word, detect, column: true)).ToList();
-
 }

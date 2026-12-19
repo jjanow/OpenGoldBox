@@ -1947,6 +1947,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             List = () => party.Members,
             CurrentCharacter = () => party.Current,
             ExperienceTable = kit?.Experience,
+            Session = game?.Memory, // the session's rest re-memorising (EclMemory.KeepCastSpells)
+            KeepCastDefault = ShellStandards.KeepCast(Features), // the shell's standard where the session sets none
             // Curse: its handlers, effect add and ability recalculation (docs/re/cotab-spells.md)
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false }, // SotSB's camp handlers are its own (Sotsb), not Curse's
             SotsbSpellTable = game?.SotsbSpellKit?.SotsbSpellBytes, // SotSB's casting level (docs/re/sotsb-spells.md)

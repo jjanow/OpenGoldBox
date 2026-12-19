@@ -36,6 +36,18 @@ in the private fixtures; `fight_ranged` as scratch states). Checked facts are ma
 
 ## Menu (0x9B21) — P
 
+**The shell's combat line (since s198, every game).** The Client shows one line, not each program's menu and Done
+menu: Core `FightMenu.Entries` gives MOVE AIM USE CAST TURN GUARD QUICK DELAY BANDAGE VIEW SPEED END (PoD's DS:2F8C
+order; FIRE after AIM with the option WEAPON SETS), and `FightMenu.Perform` runs Guard / Delay / Bandage / Speed / End
+as the Done menu below does (its Quit is END; its Exit has no word, the line being the menu). Which entries are shown
+stays each game's rule: Move … Turn as 0x9E6D below (Curse `:0788`, SotSB `tpov_0089:0d63`, which has no Turn), Guard
+and Bandage as the Done menu 0xA64C. The Client (`CombatChooser.Choose`) draws the shell's words on rows 23 and 24,
+split after QUICK (`SecondRow`), hotkeys the first letters, the Alt keys' hints and clicks in the panel (`AltAt`).
+Move's own line is "MOVES LEFT n UNDO DONE" on every game (`MoveInput.Undo`; Escape keeps the programs'
+undo-and-leave). The combat information page (Tab, pad Y, a click on the panel's name) is standard (was the option
+COMBAT INFO). Record: `docs/plan/lanes/s198-combat.md`. What follows is the program's menu, the source of those rules
+and of the oracles.
+
 Run under emulation (`por_fight_oracle.py`, `FightProgramTests`): "menu", 400 cases of 0x9B21 with 0x9E6D
 (`The_player_menu_matches_0x9B21_and_0x9E6D`: the key dispatch M V A U C T Q D, Alt-M as '2' and as the extended 0x32,
 space, Alt-Q, filtered arrows / letters on no entry; which sub-routine runs, its done, the AI after Quick, records,
@@ -122,7 +134,8 @@ DOSBox-X too), not bodies.
 Client: the Alt keys are actions with modifier bindings (`Alt+M`, `Alt+Q`, `Alt+X`; the bindings file takes
 "Alt+" / "Ctrl+" prefixes, and a bare key does not count while Alt or Ctrl is held): `FightQuickMagic` (left
 trigger), `FightAllQuick` (right trigger), `FightAltX` (left-stick press, the hall J button); with the mouse or pad,
-row 23 shows them under the main menu ("ALT: MAGIC ALL-QUICK ALT-X", click a word). Alt-X works when the start word
+row 23 showed them under the one-row menu ("ALT: MAGIC ALL-QUICK ALT-X", click a word; since s198 the two-row line
+puts them in the panel, `AltAt`). Alt-X works when the start word
 (`--param WORD`, or the controls screen's START WORD with DEBUG TOOLS on since s207) equals the program's word (Core `FightKit.AltXEnabled`). Alt-R is not
 offered (it does nothing).
 **The Amiga program has no Alt-X** (read in A1 and A2; por-art-formats.md "Fight texts"): its menu key loop (hunk 1
@@ -194,7 +207,8 @@ then the end of the fight asks the continue question. DOSBox-X (test save with e
 message about 0.9 s on row 24, the refusal and Alt-M the same. Client: `CombatChooser.Notice` / `AiSays` →
 `PageSay` (row 24 over the map in `CombatScreen.DrawLines`), the cursor box dropped after Alt-X's message.
 
-**Done menu** (0xA64C), loop until Exit / Escape or done:
+**Done menu** (0xA64C), loop until Exit / Escape or done (the shell has no second menu: Guard, Delay, Bandage,
+Speed and Quit as END are entries of the one line, above):
 
 | Entry | Shown when | Effect |
 |---|---|---|

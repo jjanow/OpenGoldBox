@@ -14,7 +14,7 @@ namespace GoldBox.Client.Tests;
 /// <summary>The self-updater (docs/updates.md): the release check, the download, putting a build over the install, the screen, the options; and the AMIGA FOLDER row.</summary>
 public sealed class UpdateTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", "update-" + Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _dir = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "update-" + Guid.NewGuid().ToString("N")[..8]));
 
     public UpdateTests() => Directory.CreateDirectory(_dir);
 

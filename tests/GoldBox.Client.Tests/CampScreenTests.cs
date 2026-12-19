@@ -132,7 +132,7 @@ public class CampScreenTests
         var table = new SpellTable(d);
         var spells = new CampSpells(table, it => it[0x2E] == 99);
         var state = new CampState();
-        var fx = new EffectHandlers(_ => 0) { List = () => t.Party.Members, CurrentCharacter = () => t.Party.Current };
+        var fx = new EffectHandlers(_ => 0) { List = () => t.Party.Members, CurrentCharacter = () => t.Party.Current, KeepCastDefault = true }; // the shell keeps cast spells (s196)
         return new CampContext
         {
             Trade = t,

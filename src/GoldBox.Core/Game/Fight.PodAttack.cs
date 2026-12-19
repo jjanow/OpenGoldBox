@@ -502,7 +502,7 @@ internal class PodAttackCalls(Fight fight)
     /// <summary>PoD <c>tpov_00ec:18ef</c>(item, creature): the item leaves the creature.</summary>
     public virtual void FreeItem(EclCharacter c, byte[] item) => c.Items.Remove(item);
     /// <summary>PoD <c>tpov_00ec:186d</c>(creature, spell): the spell leaves the memorised ones.</summary>
-    public virtual void ForgetSpell(EclCharacter c, byte spell) => FightSpells.RemoveSpell(c, spell);
+    public virtual void ForgetSpell(EclCharacter c, byte spell) => FightSpells.RemoveSpell(c, spell, fight.Memory.KeepCastSpells);
     /// <summary>PoD <c>tpov_00e2:15a0</c>(creature), the drop list.</summary>
     public virtual void Drop(EclCharacter c) => Fight.PodDropEffects(c, fight.Effects);
     /// <summary>PoD <c>tpov_0135:0f14</c>(creature), the map removal (a body on its square; SotSB's

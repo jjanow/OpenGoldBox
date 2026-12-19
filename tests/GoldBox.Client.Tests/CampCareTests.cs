@@ -154,11 +154,10 @@ public class CampCareTests
     {
         // The shell's standard (s193, step 18b merge step 2): the Client keeps a cast spell pending, the camp's entry
         // keeps the pending spells (PoD's tpov_006b:0221), with no option.
-        _ = new ClientSettings();                                     // the Client's assembly loaded: its standards on
-        Assert.True(FightSpells.KeepCastSpells());
+        Assert.True(ShellStandards.KeepCast(null));                   // the value the Client puts on every game's state
         var sean = Member("SEAN");
         sean[CampSpells.Memorised] = 3;
-        FightSpells.RemoveSpell(sean, 3, keep: true);                 // PoD tpov_00ec:186d
+        FightSpells.RemoveSpell(sean, 3, keepCast: ShellStandards.KeepCast(null)); // PoD tpov_00ec:186d
         Assert.Equal(3 + 0x80, sean[CampSpells.Memorised]);
         var c = Camp(new Script(), new CampCareOptions(), sean);
         CampCare.ResetParty(c);

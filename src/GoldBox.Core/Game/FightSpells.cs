@@ -94,7 +94,7 @@ public sealed partial class FightSpells : IFightSpells
         Effects = effects;
         _random = random;
         Effects.CasterLevel ??= s => CasterLevel(s);
-        Effects.SpellLost ??= (_, spell) => { if (Current is { } cur) RemoveSpell(cur, spell); };
+        Effects.SpellLost ??= (_, spell) => { if (Current is { } cur) RemoveSpell(cur, spell, Effects.KeepCastSpells); };
         Effects.SpellTable ??= table;
     }
 
@@ -210,17 +210,12 @@ public sealed partial class FightSpells : IFightSpells
         return ids;
     }
 
-    /// <summary>START 0x202B: the first memorised slot holding <paramref name="spell"/> (exact byte) is cleared; with
-    /// the rest re-memorising option (<see cref="KeepCastSpells"/>) it is kept pending instead.</summary>
-    public static void RemoveSpell(EclCharacter c, int spell) =>
-        RemoveSpell(c, spell, KeepCastSpells() || ReferenceEquals(c.Layout, CreatureLayout.Pod)); // PoD tpov_00ec:186d always keeps it (bit 7)
-
-    /// <summary>
-    /// QoL option (phase 6 lane A, off = PoR): a cast spell's slot stays as a pending spell (bit 7), as Pools of Darkness
-    /// does (tpov_00ec:186d, docs/re/cotab-fix.md), so the next camp rest memorises it again. Set by the Client from its
-    /// settings; tests use the <see cref="RemoveSpell(EclCharacter, int, bool)"/> overload.
-    /// </summary>
-    public static Func<bool> KeepCastSpells { get; set; } = () => false;
+    /// <summary>START 0x202B: the first memorised slot holding <paramref name="spell"/> (exact byte) is cleared, or kept
+    /// pending (bit 7) for the next rest. <paramref name="keepCast"/>: the session's rest re-memorising
+    /// (<see cref="EclMemory.KeepCastSpells"/>); null = the program's rule, PoD's creatures keep it (tpov_00ec:186d,
+    /// bit 7), the others' slot is emptied.</summary>
+    public static void RemoveSpell(EclCharacter c, int spell, bool? keepCast) =>
+        RemoveSpell(c, spell, keepCast ?? ReferenceEquals(c.Layout, CreatureLayout.Pod));
 
     /// <summary>START 0x202B (<paramref name="keep"/> false) or PoD's tpov_00ec:186d (true): the first memorised slot
     /// holding <paramref name="spell"/> (exact byte, so a pending one never matches) is cleared, or gets bit 7.</summary>
@@ -446,7 +441,7 @@ public sealed partial class FightSpells : IFightSpells
             {
                 Event?.Invoke(caster, spell, EffectEvent.SpellAborted);
                 if (!UsingItem)
-                    RemoveSpell(caster, spell);
+                    RemoveSpell(caster, spell, Effects.KeepCastSpells);
                 CastDone?.Invoke(caster); // 0x27F41 → 0x27F44: the way out is the same as after a routine
                 return false;
             }
@@ -488,7 +483,7 @@ public sealed partial class FightSpells : IFightSpells
             }
             Effects.RemoveInvisibility(caster);
             if (!UsingItem)
-                RemoveSpell(caster, spell);
+                RemoveSpell(caster, spell, Effects.KeepCastSpells);
             Event?.Invoke(caster, spell, EffectEvent.SpellCast);
             Effects.Cells.Spell = (byte)spell;
             // Curse: the flight's dead frame is what the cone's range word reads (CotabConeResidue)

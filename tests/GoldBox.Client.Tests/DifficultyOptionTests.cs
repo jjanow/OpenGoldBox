@@ -154,6 +154,48 @@ public class DifficultyOptionTests
     }
 
     [Fact]
+    public void On_SotSB_and_PoD_the_row_reads_and_sets_the_games_own_level_the_camp_alter_level_one_value()
+    {
+        var s = new ClientSettings { DifficultyChoice = DifficultyLevel.Adept };
+        var (oldModule, oldGame) = (SettingToggle.DifficultyModule, SettingToggle.DifficultyGame);
+        try
+        {
+            int saves = 0;
+            SettingToggle.DifficultyModule = () => Squire;
+            var row = SettingToggle.Difficulty(s, () => saves++);
+            // PoD: global 0x26 (1 Novice .. 5 Champion), what camp Alter > LEVEL reads and sets (DifficultyRule.Pod)
+            var m = new GoldBox.Core.Ecl.EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Pod110);
+            var pod = DifficultyRule.Pod(m);
+            pod.Set(DifficultyLevel.Squire);
+            SettingToggle.DifficultyGame = () => pod;
+            Assert.Equal("DIFFICULTY: SQUIRE", row.Row);
+            row.Flip();
+            Assert.Equal(DifficultyLevel.Veteran, pod.Get());
+            Assert.Equal(3, m.PodGlobals[PodDifficulty.DifficultyGlobal]);
+            pod.Set(DifficultyLevel.Champion); // camp Alter > LEVEL
+            Assert.Equal("DIFFICULTY: CHAMPION", row.Row);
+            // SotSB: the level word $4CF4 (a stand-in cell here)
+            var word = DifficultyLevel.Novice;
+            SettingToggle.DifficultyGame = () => new DifficultyRule(() => word, l => word = l);
+            Assert.Equal("DIFFICULTY: NOVICE", row.Row);
+            row.Step(false);
+            Assert.Equal(DifficultyLevel.Champion, word);
+            // the setting is not those games' level: untouched and not saved
+            Assert.Equal(DifficultyLevel.Adept, s.DifficultyChoice);
+            Assert.Equal(0, saves);
+            // a module that fixes the level: fixed there too
+            SettingToggle.DifficultyModule = () => Fixed;
+            Assert.Equal("DIFFICULTY: ADEPT (FIXED)", row.Row);
+            row.Flip();
+            Assert.Equal(DifficultyLevel.Champion, word);
+        }
+        finally
+        {
+            (SettingToggle.DifficultyModule, SettingToggle.DifficultyGame) = (oldModule, oldGame);
+        }
+    }
+
+    [Fact]
     public void The_level_travels_in_the_save_section_an_old_save_keeps_the_setting_and_a_new_game_takes_the_default()
     {
         var s = new ClientSettings { DifficultyChoice = DifficultyLevel.Adept };

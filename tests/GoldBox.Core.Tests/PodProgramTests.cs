@@ -97,7 +97,7 @@ public class PodProgramTests
     [PodFact]
     public void Import_writes_text_rules_and_sound()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "goldbox-tests", "podprog-" + Guid.NewGuid().ToString("N")[..8]);
+        var dir = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podprog-" + Guid.NewGuid().ToString("N")[..8]));
         try
         {
             var r = PodProgramImport.Import(PodData.Dir!, dir);

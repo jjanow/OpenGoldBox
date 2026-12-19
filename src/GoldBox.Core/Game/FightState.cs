@@ -77,6 +77,10 @@ public sealed class FightState
     /// MC, as PoD). Always set (s207): VETERAN by default, whose term is 0 (PoD's fight adds its own from global 0x26).</summary>
     public DifficultyLevel Difficulty { get; set; } = DifficultyLevel.Veteran;
 
+    /// <summary>The session's rest re-memorising (<see cref="EclMemory.KeepCastSpells"/>; <see cref="Fight"/> reads its
+    /// memory's): null = the program's rule.</summary>
+    public Func<bool?> KeepCastSpells { get; set; } = static () => null;
+
     /// <summary>The program's sound calls in a fight (docs/re/sound.md section 2.4); none by default.</summary>
     public Sound.ISoundSink Sound { get; set; } = GoldBox.Core.Sound.NoSound.Instance;
 

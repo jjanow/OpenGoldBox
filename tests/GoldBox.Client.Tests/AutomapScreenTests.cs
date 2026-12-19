@@ -90,7 +90,7 @@ public class AutomapScreenTests : IDisposable
     private Rig Start(bool on, string? savePath = null, params (ushort Cell, ushort Value)[] cells)
     {
         var dir = new PorGameDirectory(TestRig.PorDir()!);
-        var folder = Path.Combine(Path.GetTempPath(), "goldbox-tests", "automap-" + Guid.NewGuid().ToString("N")[..8]);
+        var folder = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "automap-" + Guid.NewGuid().ToString("N")[..8]));
         Directory.CreateDirectory(folder);
         _folders.Add(folder);
         var settings = new ClientSettings { AutomapExportFolder = Path.Combine(folder, "png") };

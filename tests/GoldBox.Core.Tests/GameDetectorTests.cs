@@ -8,7 +8,7 @@ namespace GoldBox.Core.Tests;
 /// <summary>Game detection (docs/multi-game.md "Build order" 1): each folder named by its files, the importers refusing another game's.</summary>
 public sealed class GameDetectorTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "goldbox-tests", "detect-" + Guid.NewGuid().ToString("N"));
+    private readonly string _root = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "detect-" + Guid.NewGuid().ToString("N")));
 
     public void Dispose()
     {

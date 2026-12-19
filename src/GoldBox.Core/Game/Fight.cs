@@ -41,6 +41,7 @@ public sealed partial class Fight
         Controller = controller;
         Geometry = geometry;
         Effects = effects ?? NoFightEffects.Instance;
+        State.KeepCastSpells = () => Memory.KeepCastSpells;
     }
 
     public EclMemory Memory { get; }

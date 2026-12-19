@@ -288,6 +288,7 @@ public sealed class PodModule
             CombatTexts = new CombatText(keyed),
             ItemWord = word,
             SotsbItemNames = true, // PoD's item naming tpov_00ec:0484 is not ported: SotSB's composition stands in [?]
+            ItemTypes = content.ItemTypes(), // the Items page's DETAILS, SORT ITEMS and WEAPON SETS marks (step 18d)
             SpellName = id => spells is { } sn && id >= 1 && id <= sn.Count && sn[id - 1] is { Length: > 0 } nm ? nm : null,
         };
     }
@@ -375,6 +376,8 @@ public sealed class PodModule
         if (Hooks.Save is { } save)
             player.ModuleSave = () => save(game);
         var pages = PartyMenuFlow.PagesOnly(runner.Ask, player.Resources, highlight);
+        // the Items page every game's Items uses, on the same overlay (its marks: ClientPlayer.ItemsListPage, step 18d)
+        player.ItemsPage = (c, words, row, name) => pages.ItemsPage(c, words, row, name);
         var screen = new ExploreScreen(game, player, runner, host, null, new PodViewWindow(game, player, View, font), art, highlight)
         {
             // creation's, Modify's and the icon editor's pages: the party menu screen over this one

@@ -95,7 +95,7 @@ public class PodCharacterTests
         Assert.Contains(party, c => c.Name == "BINKY" && c.HitPoints.Max == 89);
         Assert.All(party, c => Assert.Equal(200, c.Money["platinum"]));
         var codec = new PodCharacterCodec();
-        var tmp = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-chars-" + Guid.NewGuid().ToString("N")[..8]);
+        var tmp = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-chars-" + Guid.NewGuid().ToString("N")[..8]));
         try
         {
             for (int n = 1; n <= 6; n++)
@@ -169,7 +169,7 @@ public class PodCharacterTests
     [Fact]
     public void Pod_roster_writer_tpov_006e_0ad8_names_the_record_pc()
     {
-        var tmp = Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-roster-" + Guid.NewGuid().ToString("N")[..8]);
+        var tmp = GoldBox.Core.Tests.Support.TestTemp.Track(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-roster-" + Guid.NewGuid().ToString("N")[..8]));
         try
         {
             var r = PodCharacterCodec.Template();
