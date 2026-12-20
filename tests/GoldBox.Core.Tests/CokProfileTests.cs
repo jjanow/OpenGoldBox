@@ -168,9 +168,8 @@ public class CokProfileTests(ITestOutputHelper output)
 
     /// <summary>
     /// Every vector of every block, headless from the shipped save with the scripted host (menu choice 0, random 0) and
-    /// a step budget: no fault, no unhandled opcode, no PoR-only address. The handlers G3 has still to read go to the
-    /// host (ADDNPC, DAMAGE) or are skipped with a trace entry only (DESTROYITEMS, ADDEP), each with a diagnostic; their
-    /// set is pinned so a new one shows up here.
+    /// a step budget: no fault, no unhandled opcode, no PoR-only address. ADDNPC, DAMAGE, DESTROYITEMS and ADDEP run
+    /// CoK's own bodies since s219 (CokEclRules), so no "(G6)" host-call diagnostic is left; a new one shows up here.
     /// </summary>
     [CokFact]
     public void Every_vector_runs_headless_without_faults()
@@ -225,6 +224,6 @@ public class CokProfileTests(ITestOutputHelper output)
         Assert.Equal(new Dictionary<EclStopReason, int> { [EclStopReason.Exit] = 104, [EclStopReason.NewScript] = 5, [EclStopReason.Budget] = 1 }, reasons);
         Assert.Single(budget, b => b.StartsWith("ECL1 block 17 vector 4:", StringComparison.Ordinal));
         Assert.Empty(leaked);
-        Assert.Equal(["ADDEP", "ADDNPC", "DAMAGE", "DESTROYITEMS"], hostDiags);
+        Assert.Empty(hostDiags);
     }
 }

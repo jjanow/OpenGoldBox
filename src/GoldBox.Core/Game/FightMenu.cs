@@ -370,7 +370,7 @@ public sealed partial class FightMenu
         // the cleric level 0x109 > 0 or the old cleric level 0x111 > 0 with the second class past the first
         // (tpov_00fe:13d1), and +0x11 = 0.
         // SotSB (tpov_0089:0d63): slots 0..0x4A (75); no Turn (SotSB has no turning).
-        int spellSlots = Sotsb ? SotsbSpellSlotsLast : Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
+        int spellSlots = Sotsb ? SotsbSpellSlotsLast : Fight.Cok ? CokSpellSlotsLast : Cotab ? 83 : SpellsLast.Index - SpellsFirst.Index;
         if (rec[CombatRecord.Movement] > 0)
             e.Add(FightCommand.Move);
         e.Add(FightCommand.Aim);
@@ -388,7 +388,7 @@ public sealed partial class FightMenu
             ? (sbyte)c[TurnUndead.ClericLevel] > 0 ||
               (sbyte)c[CreatureField.LevelsOld] > 0 && EclMemory.CotabSecondClassActive(c) != 0
             : (sbyte)c[TurnUndead.ClericLevel] > 0;
-        if (turns && rec[CombatRecord.TriedTurning] == 0 && !Sotsb)
+        if (turns && (Fight.Cok ? CokTurnOffered(Fight, rec) : rec[CombatRecord.TriedTurning] == 0) && !Sotsb) // CoK tpov_0058:08d5 (Fight.CokMenu.cs)
             e.Add(FightCommand.Turn);
         if (!FightRules.HasRangedWeapon(c, Fight.Items) || FightRules.HasThrowableWeapon(c, Fight.Items))
             e.Add(FightCommand.Guard);

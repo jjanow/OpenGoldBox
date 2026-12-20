@@ -140,7 +140,7 @@ public sealed class CampCast
             if (announce && !item)
                 hooks.Announce?.Invoke(caster, spell);
             if (hooks.Routine is null && !(spells.Pod ? FightSpells.PodModelled(spell) : spells.Sotsb ? spells.SotsbModelled(spell)
-                    : spells.Cotab ? spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
+                    : spells.Cok ? spells.CokModelled(spell) : spells.Cotab ? spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
                 return Outcome.NotModelled;
             done = hooks.Pick is { } scripted ? scripted(spell) : PickFor(spells, spell, caster, list, hooks.PickMember);
             if (!done)

@@ -715,6 +715,8 @@ public sealed partial class FightSpells : IFightSpells
             PodRoutine(spell, caster);
         else if (Sotsb)
             SotsbRoutine(spell, caster);
+        else if (Cok)
+            CokRoutine(spell, caster);
         else if (Cotab)
             CotabRoutine(spell, caster);
         else

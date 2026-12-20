@@ -239,6 +239,8 @@ public sealed partial class Fight
         bool done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
         if (Pod)
             StartRoundsPod(); // PoD tpov_005f:010e: trigger 0x18 for every creature, after the teams are judged (Fight.Pod.cs)
+        else if (Cok)
+            StartRoundsCok(); // CoK tpov_0058:0172: the same trigger 0x18 before its first round (Fight.Cok.cs)
         while (!done && Rounds < maxRounds)
         {
             Round(out done);
@@ -257,6 +259,11 @@ public sealed partial class Fight
         if (Pod)
         {
             RoundPod(out done); // Fight.Pod.cs: PoD tpov_005f:010e's round
+            return;
+        }
+        if (Cok)
+        {
+            RoundCok(out done); // Fight.Cok.cs: tpov_0058:0172's round
             return;
         }
         if (Sotsb)

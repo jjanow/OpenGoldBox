@@ -49,6 +49,7 @@ public class MenuPictureTests
         {
             var copy = Path.Combine(folder.FullName, Path.GetFileName(f));
             File.Copy(f, copy);
+            File.SetAttributes(copy, FileAttributes.Normal);     // a read-only game folder's mode comes along with the copy
             if (quick && copy.EndsWith(".SAV", StringComparison.OrdinalIgnoreCase))
             {
                 var record = File.ReadAllBytes(copy);

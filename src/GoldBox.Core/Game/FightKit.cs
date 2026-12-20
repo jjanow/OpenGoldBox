@@ -125,8 +125,8 @@ public sealed partial class FightKit
         IFightMenuChooser? chooser = null, IFightItemScreens? screens = null, CampState? time = null,
         bool deferStartEffects = false)
     {
-        var map = new CombatMap(Tables) { Sotsb = Sotsb, Pod = Pod, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        var map = new CombatMap(Tables) { Sotsb = Sotsb, Pod = Pod, Cok = Cok, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Cok = Cok, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
         if (Pod)
             effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)
         effects.SotsbSpellTable = SotsbSpellBytes;
@@ -161,6 +161,7 @@ public sealed partial class FightKit
             Program = Program,
             Sotsb = Sotsb,
             Pod = Pod,
+            Cok = Cok,
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
@@ -169,6 +170,7 @@ public sealed partial class FightKit
         {
             Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, CotabExperienceRows = CotabExperienceRows,
             Pod = Pod, // PoD's spell unit tpov_00bb (FightSpells.Pod*.cs)
+            Cok = Cok,
         };
         effects.Attach(fight);
         if (Pod)

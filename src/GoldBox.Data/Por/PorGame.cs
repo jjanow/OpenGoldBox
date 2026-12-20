@@ -114,7 +114,7 @@ public sealed partial class PorGame
         };
         // Curse's class recalculation tpov_00fe:03c6 (Restoration): the VM's, which CotabVmHooks sets with --cotab DIR
         Action<EclCharacter>? cotabClassRecalc = null, cotabThiefSkills = null;
-        if (kit is { Program: FightProgram.Cotab, Sotsb: false })
+        if (kit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false })
             kit.CotabThiefSkills = cotabThiefSkills = c =>
             {
                 if (Vm.CotabThiefSkills is { } t)
@@ -122,7 +122,7 @@ public sealed partial class PorGame
                 else
                     Vm.Diagnostics.Add("(b) a host without that part (a module run): Curse's thief skills tpov_00fe:0aea need its program (--cotab DIR); skipped");
             };
-        if (kit is { Program: FightProgram.Cotab, Sotsb: false })
+        if (kit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false })
             kit.CotabClassRecalc = cotabClassRecalc = c =>
             {
                 if (Vm.CotabClassRecalc is { } r)
@@ -145,9 +145,10 @@ public sealed partial class PorGame
         Vm = new EclVm(memory, front) { Scripts = content };
         // ADDNPC runs the level stats 0x2AA87 on the joined record (and DAMAGE's handlers see the race limit).
         FightKit.WireLevels(Vm.Effects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
+        // CoK (Cok) keeps its own recalculation tpov_00e6:0d20 / tpov_00f7:0433 (CokRecalc, set by CokFight.Kit).
         // Curse's recalculation tpov_00ed:0c20 (EclVm.CotabStatRecalc, set by CotabVmHooks with --cotab DIR); without
         // Curse's program (a module run) PoR's START 0x1758 stands in (rule (b): a game folder attaches Curse's own).
-        if (kit is { Program: FightProgram.Cotab, Sotsb: false })
+        if (kit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false })
             kit.Recalculate = c =>
             {
                 if (Vm.CotabStatRecalc is { } r)

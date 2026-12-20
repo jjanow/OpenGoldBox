@@ -8,7 +8,8 @@ namespace GoldBox.Data.Module.Cok;
 /// The program part of CoK's import (docs/re/cok-program-tables.md), as SotSB's <c>SotsbProgramImport</c>:
 /// <c>text/en.json</c> (the item name words, spell names 1–107, the page prompt; the catalogue of the overlay's
 /// messages is not built yet, <c>[?]</c>) and the decoded rules files located so far, under the <c>cok-1.2</c> rules
-/// profile. No <c>rules/program.json</c>, <c>rules/turnUndead.json</c> or <c>rules/combatMap.json</c> yet.
+/// profile, the turn-undead table and the combat map's tables included (<see cref="CokFightTables"/>, s219). No
+/// <c>rules/program.json</c> yet.
 /// </summary>
 public static class CokProgramImport
 {
@@ -52,8 +53,6 @@ public static class CokProgramImport
         var missing = PorRulesProfiles.Cok12.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
         if (missing.Count > 0)
             report.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
-        report.Notes.Add("rules/turnUndead.json and rules/combatMap.json are not written: their tables are not located " +
-                         "(re/cok-program-tables.md section 2)");
     }
 
     /// <summary>The decoded rules files of the tables found (each null when its table was not found or does not have
@@ -77,6 +76,11 @@ public static class CokProgramImport
             AiSteps = o.AiSteps is { } ai && ai + 5 * 7 <= ds.Length ? PorRulesTables.DecodeAiSteps(ds, ai, Profile) : null,
             RandomItems = o.RandomItems is { } ri ? Guarded(() => PorRulesTables.DecodeRandomItems(ds, ri, Profile)) : null,
             Creation = Creation(ds, o.ClassesByRace),
+            TurnUndead = CokFightTables.TurnUndeadBase(program.Program) is { } tu
+                         && tu + CokFightTables.TurnUndeadLength <= ds.Length
+                ? PorRulesTables.DecodeTurnUndead(ds, tu, Profile) : null,
+            CombatMap = CokFightTables.CombatMap(program.Program) == shape.CombatMap
+                ? Guarded(() => PorRulesTables.DecodeCombatMap(ds, Profile)) : null,
         };
     }
 

@@ -1,0 +1,12 @@
+{
+  "tpov_005b:0743": ["P", "MonsterAi.CanStepCok; CokFightAiTests (oracle cok_ai_oracle.py, ai_step.json); fight runs only in tests until the CoK host"],
+  "tpov_005b:095a": ["P", "step order through SotSB's order (MonsterAi.Cok.cs); CokFightAiTests; fight runs only in tests until the CoK host"],
+  "tpov_005b:024b": ["P", "MonsterAi.TryTurnUndeadCok; CokFightAiTests (ai_gate.json); turn itself still Curse's (CokTurnTarget/CokTurn seams unfilled); fight runs only in tests until the CoK host"],
+  "tpov_005b:004b": ["P", "read: differs from Curse only in constants/tables the CoK kit holds (docs/plan/lanes/s219-B2.md); fight runs only in tests until the CoK host"],
+  "tpov_005b:0d49": ["P", "read: differs from Curse only in constants/tables the CoK kit holds (docs/plan/lanes/s219-B2.md); fight runs only in tests until the CoK host"],
+  "tpov_005b:1608": ["P", "read: differs from Curse only in constants/tables the CoK kit holds (docs/plan/lanes/s219-B2.md); fight runs only in tests until the CoK host"],
+  "tpov_005e:1379": ["P", "read: differs from Curse only in constants/tables the CoK kit holds (docs/plan/lanes/s219-B2.md); fight runs only in tests until the CoK host"],
+  "tpov_005e:17f7": ["P", "FightPlacement.AfterPlacedCok (status 9 out of play); CokFightAiTests; fight runs only in tests until the CoK host"],
+  "tpov_005e:1c58": ["P", "fight start zeroes combat record +0x11 (Fight.CokPlacement.cs); fight runs only in tests until the CoK host"],
+  "tpov_0058:08d5": ["P", "Fight.CokMenu.cs: spells over slots 0..0x39, Turn while +0x11 < DS:8859 (CokUndeadLoaded stands in [?]); fight runs only in tests until the CoK host"]
+}

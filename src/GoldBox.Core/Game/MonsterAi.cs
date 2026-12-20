@@ -267,8 +267,9 @@ public sealed partial class MonsterAi : IFightController
     {
         var rec = f.Record(c);
         rec[Fleeing] = 0;
-        // SotSB (tpov_0090:12ac): its removal tpov_0145:144b is an empty routine.
-        if (!f.Sotsb)
+        // SotSB (tpov_0090:12ac): its removal tpov_0145:144b is an empty routine; so is CoK's tpov_00db:14a2
+        // (tpov_005b:1316, s219 lane B), which still removes 0x4A/0x4B on fleeing below.
+        if (!f.Sotsb && !f.Cok)
             foreach (var id in f.Program == FightProgram.Cotab ? MoraleEffectsCotab : MoraleEffects)
                 FightRules.RemoveFirstEffect(c, id, f.Effects);
         if (rec[ForcedFlee] != 0)
@@ -816,8 +817,9 @@ public sealed partial class MonsterAi : IFightController
         {
             // Curse (tpov_005a:060b) takes record bytes 0x1E + 1 .. 0x1E + 0x53: its first slot byte (0x1E) is not read.
             // SotSB (tpov_0090:0544) the same loop over its 75 slots, 0x1E + 1 .. 0x1E + 0x4A: the layout's count.
+            // CoK (tpov_005b:0613) the same loop over its 58 slots, 0x1E + 1 .. 0x1E + 0x39 (s219 lane K seam).
             int first = f.Program == FightProgram.Cotab ? 1 : 0,
-                end = f.Sotsb ? FightSpells.SlotCount(c) : f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
+                end = f.Sotsb || f.Cok ? FightSpells.SlotCount(c) : f.Program == FightProgram.Cotab ? CotabSpellsEnd : SpellsCount;
             for (int i = first; i < end; i++)
                 if (c[SpellsFirst + i] is > 0 and < 0x80)
                     spells.Add(c[SpellsFirst + i]);
@@ -839,6 +841,8 @@ public sealed partial class MonsterAi : IFightController
     /// call site 0xAE01).</summary>
     public bool TryTurnUndead(Fight f, EclCharacter c)
     {
+        if (f.Cok)
+            return TryTurnUndeadCok(f, c); // tpov_005b:024b (MonsterAi.Cok.cs)
         bool cleric = f.Program == FightProgram.Cotab ? IsClericCotab(c) : (sbyte)c[ClericLevel] > 0;
         if (f.Record(c)[NoTurning] != 0 || !cleric || TurnUndead.NextTarget(f, c) is null)
             return false;

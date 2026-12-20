@@ -46,7 +46,7 @@ view is `cok-view.md`, and the VM handlers are `cok-ecl.md` section 4.1. Anythin
 | **spell-study countdown** (0 none, 4 pending, 6 a pending spell above level 2) | 0x58 | set at `tpov_009a:015f`, cleared at `:0635`, counted down by the rest clock `tpov_00af:0d52` (SotSB 0x69; section 5) |
 | base THAC0 (60 − x) | 0x59 | SotSB's place (0x6A); creation `tpov_00a4:0f35` and the recalc `tpov_00f7:046e` store the max of DS:3882[13·class + level] |
 | race | 0x5A | sheet (DS:1140); view 0x72; the human test `tpov_00f7:0eab` (race 6) |
-| class | 0x5B | sheet (DS:0F5A); view 0x73; PSURPRISE |
+| class | 0x5B | sheet (DS:0F5A, 17 names: `cok-ecl.md` section 7.13); view 0x73; PSURPRISE |
 | **knight order** (1 Crown, 2 Sword, 3 Rose; 0 none) | 0x5C | sheet when knight level > 0; view 0x61 |
 | **deity** (DS:1259: 0 None, 1 Paladine, 2 Majere, 3 Kiri-Jolith, 4 Mishakal, 5 Sirrion, 6 Reorx, 7 Shinare) | 0x5D | sheet when cleric level > 0 |
 | **robe** (DS:12B9: 1 White, 2 Red, 3 Black; 0 none) | 0x5E | sheet when magic-user level > 0 |
@@ -141,7 +141,7 @@ bit of each class with a level (0xF9 + k > 0, or an old level 0x101 + k > 0 coun
 the usability mask 0x11A; creation does the same at `tpov_00a4:0eef`. `records/itemTypes.json` carries them as
 `classBits`.
 
-**The ready check (`tpov_00a8:1ea8`, messages at `:1e41`):**
+**The ready check (`tpov_00a8:1ea7`, messages at `:1e41`; priority order in `cok-items.md` section 1):**
 1. "Wrong Class": ITEMS mask (DS:5893 + 16·type) AND rec 0x11A is 0.
 2. "already using": the slot class (DS:5886) is taken.
 3. "hands are full": hands (DS:5887) + rec 0x17B > 2.

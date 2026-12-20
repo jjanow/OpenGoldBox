@@ -1,0 +1,58 @@
+{
+  "tpov_00a8:1ea7": [
+    "P",
+    "CokItems.Ready; CokItemsProgramTests (oracle cok_ready_oracle.py, 600 cases); docs/re/cok-items.md section 1; needs the CoK host (no live caller: Trading/PartyMenuFlow pick CotabItemRules for a Cotab kit, a CoK branch is not wired)"
+  ],
+  "tpov_00a8:1d96": [
+    "P",
+    "CokItems.Handler via ICokItemsCalls; CokItemsProgramTests (same oracle); docs/re/cok-items.md section 2; needs the CoK host and the effect engine seam (ItemEffect / Strength / RemoveEffect not bound to EffectHandlers yet)"
+  ],
+  "tpov_00a8:1e49": [
+    "—",
+    "not a routine: Ready's message strings (:1e41..:1ea6) before :1ea7"
+  ],
+  "tpov_00a8:2822": [
+    "P",
+    "CokShop.SellPrice / CokShop.Sell (steel 0xF3, pool DS:6B1C); CokShopProgramTests (oracle cok_sell_oracle.py, 400 cases); docs/re/cok-items.md section 3; needs the CoK host (no live caller)"
+  ],
+  "tpov_00b3:0019": [
+    "P",
+    "CokShop.CarryLimit (allowance + 1500); covered by CokShopProgramTests; tpov_00e6:153b allowance not re-read; needs the CoK host"
+  ],
+  "tpov_00b3:006d": [
+    "P",
+    "CokShop.Overloaded (room clamped at 0, unlike Curse); covered by CokShopProgramTests; needs the CoK host"
+  ],
+  "tpov_00b3:0155": [
+    "P",
+    "CokShop.SetSteel, read (docs/re/cok-items.md section 4), no oracle; needs the CoK host"
+  ],
+  "tpov_00b3:018f": [
+    "P",
+    "CokShop.SetPoolSteel, read (docs/re/cok-items.md section 4), no oracle; needs the CoK host"
+  ],
+  "tpov_00b3:01f2": [
+    "P",
+    "CokShop.AddSteel, read (docs/re/cok-items.md section 4), no oracle of its own (overload check oracle-covered via Sell); needs the CoK host"
+  ],
+  "tpov_00b3:1917": [
+    "—",
+    "not a routine: the appraiser's strings before :1929"
+  ],
+  "tpov_00a8:3652": [
+    "P",
+    "read: stub returning 0 (far pointer arg), docs/re/cok-items.md section 5; not ported, callers not traced"
+  ],
+  "tpov_00a8:3665": [
+    "P",
+    "read: stub returning 0 (far pointer arg), docs/re/cok-items.md section 5; not ported, callers not traced"
+  ],
+  "tpov_00a8:3678": [
+    "P",
+    "read: empty procedure (far pointer arg), docs/re/cok-items.md section 5"
+  ],
+  "tpov_00a8:3684": [
+    "P",
+    "read: empty procedure (far pointer arg), docs/re/cok-items.md section 5"
+  ]
+}

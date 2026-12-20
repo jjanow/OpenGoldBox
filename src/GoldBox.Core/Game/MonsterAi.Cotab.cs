@@ -204,7 +204,7 @@ public sealed partial class MonsterAi
             faced(c, before); // tpov_005a:0d03 (DS:7600), tpov_0121:0b3f(0, 0, newDir, c)
         else
             f.State.Posed?.Invoke(c);
-        if (f.Sotsb)
+        if (f.Sotsb || f.Cok) // CoK tpov_005b:095a: the same order as SotSB's (helpless before the terrain)
         {
             // tpov_0090:08ce: the out-of-play / helpless end comes before the terrain check, inside the step
             // (FightMoves.StepCotab with SotsbAiStepping); nothing is tested after the terrain.
@@ -258,6 +258,8 @@ public sealed partial class MonsterAi
     {
         if (f.Sotsb)
             return CanStepSotsb(f, c, dir, probe, cost, out edge); // tpov_0090:06bb
+        if (f.Cok)
+            return CanStepCok(f, c, dir, probe, cost, out edge); // tpov_005b:0743 (MonsterAi.Cok.cs)
         edge = false;
         var rec = f.Record(c);
         if (probe.Terrain == 0)

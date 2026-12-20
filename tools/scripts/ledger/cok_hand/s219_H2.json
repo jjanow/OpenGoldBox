@@ -1,0 +1,62 @@
+{
+  "tpov_0044:0045": [
+    "P",
+    "CokTemple.Run (cure-anyway question); CokTempleProgramTests (cok_temple_oracle.py, 400 cures); docs/re/cok-items.md section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:00f2": [
+    "P",
+    "CokTemple.Pay / CokShop.Pay (pool remainder kept 32-bit, original bug fixed); CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:027f": [
+    "P",
+    "CokTemple.Run Blindness; CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:0323": [
+    "P",
+    "CokTemple.Run Disease; CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:044c": [
+    "P",
+    "CokTemple.Run CureLight/Serious/Critical/Heal (Heal disease lock fixed); CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:0688": [
+    "P",
+    "CokTemple.Run RaiseDead (race refusal, max-HP rule on CoK offsets; Curse s61/s105 Con fixes not applied [?]); CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:0924": [
+    "P",
+    "CokTemple.Run Poison; CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:0a44": [
+    "P",
+    "CokTemple.Run RemoveCurse (tpov_00ba:35f5 through ICokTempleCalls); CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_0044:0b32": [
+    "P",
+    "CokTemple.Run StoneToFlesh; CokTempleProgramTests; section 7; needs the CoK host (no live caller)"
+  ],
+  "tpov_00a8:3424": [
+    "P",
+    "CokShop.CharacterSteel; CokTempleProgramTests (100 totals); section 4; needs the CoK host (no live caller)"
+  ],
+  "tpov_00b3:00d3": [
+    "P",
+    "CokShop.PoolSteelTotal (coin worth DS:0F46 = 1,5,10,25,50, DS:0F56 = 50); CokTempleProgramTests (100 totals); section 4; needs the CoK host (no live caller)"
+  ],
+  "tpov_004a:0484": [
+    "P",
+    "CokShop.ClassPrice/BuyPrice/Buy (other-class stale price fixed); CokShopBuyProgramTests (cok_buy_oracle.py, 400 cases); section 8; needs the CoK host (no live caller)"
+  ],
+  "tpov_004a:034c": [
+    "P",
+    "CokShop.Buy copy step (carry check tpov_00a8:32b0 a seam); CokShopBuyProgramTests; section 8; needs the CoK host (no live caller)"
+  ],
+  "tpov_004a:004e": [
+    "P",
+    "CokShop.ListPrice (value 0 -> 1); trapped in cok_buy_oracle.py (nested list procedure), read; section 8; needs the CoK host (no live caller)"
+  ],
+  "tpov_00a8:1d96": [
+    "P",
+    "CokItems.Handler; Client Trading.ItemHandler picks it for a CoK kit (CokItemRules, CokItemCalls: 00db:01a8 item effect and 00db:1743 Strength not ported [?]); needs the CoK host (no CoK kit built in the Client yet)"
+  ]
+}

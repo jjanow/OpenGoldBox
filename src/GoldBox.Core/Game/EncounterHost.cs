@@ -530,7 +530,10 @@ public sealed class EncounterHost : IEclHost
         // texts print whole, with no wait after each character (root:50ae, docs/re/cotab-fight.md)
         // SotSB: DS:67F8 = 0, the first store of tpov_0097:1564 (the same flag: root:5838 waits per character while set)
         bool laterGame = Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
-            or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+            // CoK: DS:4B59 = 0, the first store of tpov_005e:1c58 (read by the text printer root:563e); no clamp there
+            // either (s219 lane B, docs/re/cok-combat.md)
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
         if (laterGame)
             Memory.TypesText = false;
         // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0); nor has

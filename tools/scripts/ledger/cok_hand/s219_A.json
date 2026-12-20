@@ -1,0 +1,14 @@
+{
+  "tpov_003e:136c": ["P", "1D PARTYSTR: EclVm.CotabPartyStrength (CoK offsets); CokEclPartyProgramTests (oracle cok_ecl_party_oracle.py); EclVm Cok set; runs only in tests until the CoK host (CoK Importable=false)"],
+  "tpov_003e:1517": ["P", "1E CHKPARTY: CokEclRules.CheckParty; CokEclPartyProgramTests (oracle cok_ecl_party_oracle.py); EclVm Cok set; runs only in tests until the CoK host"],
+  "tpov_003e:17b6": ["P", "22 PSURPRISE: shared EclVm handler; CokEclPartyProgramTests; EclVm Cok set; runs only in tests until the CoK host"],
+  "tpov_003e:229e": ["P", "28 ROB: CokEclRules.Rob; CokEclPartyProgramTests (oracle); EclVm Cok set; runs only in tests until the CoK host; Unready seam unbound"],
+  "tpov_003e:2c80": ["P", "2E DAMAGE: CokEclRules.Damage; CokEclPartyProgramTests (oracle); EclVm Cok set; runs only in tests until the CoK host; ToHit/Save seams unbound"],
+  "tpov_003e:311c": ["P", "36 ADDNPC: EclVm.DoAddNpcCotab with CoK seams (no icon load [?]); EclVm Cok set; runs only in tests until the CoK host"],
+  "tpov_003e:318b": ["P", "3B SPELL: CokEclRules.Spell; CokEclPartyProgramTests (oracle); EclVm Cok set; runs only in tests until the CoK host"],
+  "tpov_003e:35a3": ["P", "40 DESTROY ITEMS: CokEclRules.DestroyItems; CokEclPartyProgramTests (oracle); EclVm Cok set; runs only in tests until the CoK host; Unready/Recalc seams unbound"],
+  "tpov_003e:36dc": ["P", "41 ADD EP: CokEclRules.AddEp (k=0 divide fixed, original-bugs.md); CokEclPartyProgramTests (oracle); EclVm Cok set; runs only in tests until the CoK host"],
+  "tpov_003e:0465": ["P", "0B LOADMON: EncounterHost.LoadMonster + CokEclMonsters (undead DS:8859, level word 1-5); CokEclMonsterProgramTests (oracle cok_ecl_monster_oracle.py, 400 cases); EclVm's LOADMON/CLRMON/TREASURE still go to the shared EncounterHost (CokEcl* not wired); runs only in tests until the CoK host"],
+  "tpov_003e:12fe": ["P", "1C CLRMON: CokEclMonsters.ClearMonsters; CokEclMonsterProgramTests (oracle cok_ecl_monster_oracle.py, 400 cases); EclVm's LOADMON/CLRMON/TREASURE still go to the shared EncounterHost (CokEcl* not wired); runs only in tests until the CoK host"],
+  "tpov_003e:1d21": ["P", "27 TREASURE: CokEclTreasure.Run/RollType; item maker tpov_00b3:1039 and naming pass tpov_00e6:0488 are seams; CokEclMonsterProgramTests (oracle cok_ecl_monster_oracle.py, 400 cases); EclVm's LOADMON/CLRMON/TREASURE still go to the shared EncounterHost (CokEcl* not wired); runs only in tests until the CoK host"]
+}

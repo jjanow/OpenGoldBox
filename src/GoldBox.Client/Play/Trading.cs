@@ -200,6 +200,10 @@ public sealed class TradeContext
     /// (<see cref="SotsbItemHandler.Ready"/>), which SotSB's Ready <c>tpov_0100:1c0f</c> runs outside a fight as in one;
     /// null: no SotSB kit (a magic item's Ready is refused).</summary>
     public (SpellTable Spells, byte[]? MageGains)? SotsbItemRules { get; init; }
+    /// <summary>CoK's item handler <c>tpov_00a8:1d96</c> (<see cref="CokItems.Handler"/> through <see cref="CokItemCalls"/>)
+    /// in place of Curse's for a CoK kit (FightKit.Cok); false: not CoK.</summary>
+    public bool CokItemRules { get; init; }
+
 
     /// <summary>
     /// The item handler 0x2AEEA (kind 0x3E &gt; 0x7F) run by the Items page's Ready outside a fight (0x2250A): the
@@ -215,7 +219,9 @@ public sealed class TradeContext
         fx.Event += (who, e) => shown.Show(who, e, fx);
         try
         {
-            if (CotabItemRules is { } cotab)
+            if (CokItemRules)
+                CokItems.Handler(c, !removed, item, new CokItemCalls(fx));
+            else if (CotabItemRules is { } cotab)
                 CotabItemHandler.Ready(fx, c, item, removed, cotab.Spells, cotab.MageSlotRows);
             else if (SotsbItemRules is { } sotsb)
                 SotsbItemHandler.Ready(fx, c, item, removed, sotsb.Spells, sotsb.MageGains);

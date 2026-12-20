@@ -397,7 +397,7 @@ public static class EclProfiles
             [0x6803] = "next frame of the loaded picture set",
             [0xB203] = "sound picked by $03DE (8 or 10)",
             [0xC018] = "wall ahead read again, only while $4BE6 = 0",
-            [0xC01E] = "tpov_004e:1bed [?] (body not read)",
+            [0xC01E] = "one square forward, DS:8850 := 1 (tpov_004e:1bed)",
         }.ToFrozenDictionary(),
         // PROGRAM OVR 0x3E20 compares the low byte.
         ProgramIds = new Dictionary<ushort, string>

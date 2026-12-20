@@ -32,9 +32,25 @@ Spell names 57, 59..65 and 95..99 are empty strings (unused ids); 101..107 have 
 | `rules/randomItems.json` | 0x0B88 | PoR's |
 | `rules/creation.json` | 0x3A50 | race × **15** (count + up to 14 class ids; Curse 14), races **0..6** (Curse 1..7) |
 
-Not written: `rules/turnUndead.json` (no ×10/×11 table reader found [?]) and `rules/combatMap.json` (SotSB's terrain,
-direction, icon-cell and feature-step readers find DS 0x1EE4, 0x1ED6, 0x1FE4, 0x042A, but the placement table is not
-located [?]; the offsets are kept in `CokProgramOffsets.CombatMapTables`).
+| `rules/turnUndead.json` | 0x0444 | **13 bytes a row** (Curse 10), rows 1..12, columns 0..12, signed (s219) |
+| `rules/combatMap.json` | directions 0x1ED6, terrain 0x1EE4 (66 entries), icon cells 0x1FE4, placement 0x03BA.. , feature steps 0x042A, wild class 0x0432 | Curse's shapes; the placement and feature-step bytes equal Curse's (s219) |
+
+**Turn undead (s219).** One reader, `tpov_0088:1397` (OVR 0x160F7: `mov al,es:[di+0DAh] / cbw / mov dx,0Dh / mul dx /
+mov di,ax / add di,cx / mov al,[di+0444h]`): row = the target's record byte 0xDA, column = the cleric level the routine
+computes (0xF9 + 0x101 × `tpov_00f7:0efb`, + 2 when +0x5D is 2; no clamp seen). Row 1 = 32 10 7 4 1 1 0 0 -1 -1 -1 -1 -1,
+row 11 = 10 99 99 99 99 99 99 20 16 13 10 10 10, row 12 = 10 then 99s. Row 0 is not indexed; its bytes are the wild class
+table's tail and row 1 column 0 is the wild class table's last byte (DS:0451), as in Curse. The turning also rolls 1d12
+(`tpov_00db:1216(0x0C,1)`) and 1d20 and calls `tpov_0088:14a2` for the next target [?: the port is a later lane's].
+Located by `CokFightTables.TurnUndeadBase` (the instruction pattern, one hit). Core's `TurnUndeadTable` is Curse's 10-byte
+rows, so a CoK kit carries the table raw (`FightKit.CokTurnUndead`) and leaves `FightKit.TurnUndead` null.
+
+**Combat map (s219).** Placement tables at CoK DS 0x03BA..0x042A (= AI steps 0x0396 + 0x24, as Curse's 0x02DC = 0x02B8 +
+0x24); the 0x70 bytes equal Curse's DS 0x02DC..0x034C, and 0x042A..0x0452 (feature steps, wild class) equal Curse's
+0x034C... Readers in `tpov_005e` (Curse's `tpov_005d` + 5): ring direction 0x03BA at `:167d`, `:1739`; ring start 0x03CA at
+`:13c9`; quadrant direction 0x03DA at `:115d`; start x 0x03DE at `:1444`; start y 0x03E6 at `:1476`; row band 0x03EE at
+`:193c` (and `tpov_0092:0cf3`); wild class 0x0432 at `:09a0`; feature steps' y half 0x042D at `:0272`. Terrain 64/65
+(0x1EE4 + 256) equal Curse's fords. `CokFightTables.CombatMap` checks every reader's immediate before the import writes
+the file. Kit: `GoldBox.Data.Cok.CokFight.Kit` (program, rules files or module).
 
 ### Experience rows
 
@@ -75,7 +91,7 @@ Read by the creation routine `tpov_00a4:06dd`; there is no document shape for th
 
 ## 5. Open ([?])
 
-Turn undead table; combat map placement table; overlay text catalogue; ranger spell slots; documents for section 3's
+Overlay text catalogue; ranger spell slots; documents for section 3's
 tables; thief race rows vs. CoK races.
 
 ## s218 result

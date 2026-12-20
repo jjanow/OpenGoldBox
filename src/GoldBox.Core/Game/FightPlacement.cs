@@ -122,8 +122,8 @@ public static partial class FightPlacement
         {
             foreach (var c in fight.List.ToList())
             {
-                if (fight.Sotsb)
-                    fight.Record(c)[SotsbStartCleared] = 0; // tpov_0097:1564: combat +0x11 = 0 before trigger 8
+                if (fight.Sotsb || fight.Cok)
+                    fight.Record(c)[SotsbStartCleared] = 0; // tpov_0097:1564 / CoK tpov_005e:1c58: combat +0x11 = 0 before trigger 8
                 fight.Effects.Trigger(TriggerFightStart, c, fight.State);
                 if (fight.Program == FightProgram.Cotab && !fight.Sotsb) // SotSB (tpov_0097:1564): trigger 8 only
                     fight.Effects.Trigger(Fight.CotabTriggerFightStart, c, fight.State); // tpov_005d:1c3b
@@ -242,6 +242,8 @@ public static partial class FightPlacement
                         }
                     }
                 }
+                if (fight.Cok)
+                    AfterPlacedCok(c, map, slot); // tpov_005e:17f7 (Fight.CokPlacement.cs)
                 map.Rebuild();
                 slot++;
                 map.SlotCount++;

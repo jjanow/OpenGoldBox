@@ -1,0 +1,14 @@
+{
+  "tpov_0088:2df3": [
+    "P",
+    "FightRules.UpdateHostileHpPercent on CreatureLayout.Cok (same code, CoK offsets 0x18A/0x189/0x197/0x62); CokOracleTests (oracle cok_oracle.py example, 60 cases, fixture hostile_hp.json); called by Fight.EndOfRound and FightPlacement for a CoK kit, but no non-test caller builds a CoK fight yet (CokFight.Kit has no host)"
+  ],
+  "tpov_0065:38ea": [
+    "P",
+    "the effect-handler table DS:6B94 (ids 1..120, 112 set here) as EffectHandlers.CokHandlers with CokDispatch (CoK ids mapped to Curse's handlers, CoK-own ids as named Missing stubs, variants run Curse's partner after a [?] note); CokDispatchTests (oracle cok_oracle_tables.py, fixture dispatch.json); docs/re/cok-effects.md section 2; the handlers it points at are mostly not ported; needs the CoK host"
+  ],
+  "tpov_00ba:58ed": [
+    "P",
+    "the spell-routine table DS:6E3A (ids 0..107) as FightSpells.CokRoutines with CokRoutine / CokModelled, plus the other 8 handler ids of DS:6B94; CokDispatchTests (same oracle); docs/re/cok-effects.md sections 2-3; byte DS:6B3A it writes not modelled [?]; needs the CoK host"
+  ]
+}

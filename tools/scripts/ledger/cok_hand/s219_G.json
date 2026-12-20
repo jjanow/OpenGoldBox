@@ -1,0 +1,162 @@
+{
+ "tpov_009a:0032": [
+  "P",
+  "CampSpells.SlotCount (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:0195": [
+  "P",
+  "SotSB-variant row, not read for CoK; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:088b": [
+  "\u2014",
+  "not a routine: Cast/Memorize/Scribe refusal strings before :08d8"
+ ],
+ "tpov_009a:08d8": [
+  "P",
+  "CampSpells.Check (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:1098": [
+  "P",
+  "CokCampSpells.CanMark/MarkMemorise (marks when :0700 leaves a slot or a mage has DS:7144's moon bonus; :0700 and :0b24 oracle-checked in CokCampProgramTests, cok_camp_oracle.py); the sort :0fb2 not read [?] (Curse's CampSpells.Sort); needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:12be": [
+  "\u2014",
+  "not a routine: Scribe's message strings before :132b"
+ ],
+ "tpov_009a:132b": [
+  "P",
+  "CampScreens.ScribeMessage (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:16f0": [
+  "\u2014",
+  "not a routine: effect-name strings before Display :17ae"
+ ],
+ "tpov_009a:17ae": [
+  "P",
+  "CampScreens Display / CampSpells (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:1cea": [
+  "P",
+  "Alter (PoR port) (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:1e42": [
+  "P",
+  "Alter (PoR port) (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:1fc1": [
+  "P",
+  "RestUi.Order (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:2126": [
+  "P",
+  "Drop (PoR port) (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:2272": [
+  "P",
+  "SotSB-variant row, not read for CoK; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:2384": [
+  "P",
+  "Speed (CotabLoadResult.Ds4FD7) (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:270e": [
+  "P",
+  "CampFix.CanCast (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:272e": [
+  "P",
+  "CampFix.RollMemorised (1 constant differs, not read [?]) (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:27e9": [
+  "P",
+  "CampFix.RollSlots (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:289b": [
+  "P",
+  "CampFix.Missing (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:28f9": [
+  "P",
+  "CampFix.RestMinutes (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:2a8c": [
+  "P",
+  "CampFix.HandOut (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:2b44": [
+  "P",
+  "CampCare.Fix / CampFix.Run (Curse's port) on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_009a:2e48": [
+  "P",
+  "empty routine (PoR port); needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:001e": [
+  "P",
+  "CokMoons.Step; CokCampProgramTests.Midnight_advance_matches_the_program (cok_camp_oracle.py); no live caller: the CoK ECL profile has no clock (EclProfiles.Cok12, area loop not read [?]), so no midnight reaches it; also needs the CoK host"
+ ],
+ "tpov_00af:0143": [
+  "P",
+  "CokMoons.Midnight; CokCampProgramTests.Midnight_advance_matches_the_program; no live caller (no CoK clock, needs the CoK host)"
+ ],
+ "tpov_00af:0459": [
+  "P",
+  "CokMoons.Normalise; CokCampProgramTests.Clock_carry_matches_the_program; GameClock has no CoK hook yet (ClockFirstCell for CoK, the hour carry's moon step) and no CoK host"
+ ],
+ "tpov_00af:0171": [
+  "P",
+  "IEclHost rest/clock (Curse tpov_00b6:001e) reused, 5 instructions fewer not read [?]; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0517": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0549": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:05ee": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:06d9": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0764": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:08a0": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:09f0": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0aaf": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0b71": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0c9c": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0d52": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:0e3e": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ],
+ "tpov_00af:102b": [
+  "P",
+  "Curse's tpov_00b6 partner port reused on CoK's layout, no CoK oracle yet; needs the CoK host (Importable=false: no CoK camp runs)"
+ ]
+}

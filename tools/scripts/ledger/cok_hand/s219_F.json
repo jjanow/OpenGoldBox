@@ -1,0 +1,46 @@
+{
+  "tpov_0092:0275": [
+    "P",
+    "DoorMember.HasThief / OldThiefActive (CoK human race 6, first of seven levels); docs/re/cok-explore.md section 1; CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py); caller AreaLoop.DoorMenu runs once a CoK area plays through AreaLoop (Cok12 profile Doors rule set not checked) [?]"
+  ],
+  "tpov_0092:02f3": [
+    "P",
+    "DoorRules.Bash with DoorRuleSet.Cotab (same tables in CoK); docs/re/cok-explore.md section 1; CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py); same caller note"
+  ],
+  "tpov_0092:05b6": [
+    "P",
+    "DoorRules.Pick (open locks rec 0xDC via CreatureLayout.Cok); docs/re/cok-explore.md section 1; CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py); same caller note"
+  ],
+  "tpov_0092:06c6": [
+    "P",
+    "DoorMember.SlotOf (58 slots at rec 0x1E); docs/re/cok-explore.md section 1; CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py); same caller note"
+  ],
+  "tpov_0092:0720": [
+    "P",
+    "DoorRules.Knock; docs/re/cok-explore.md section 1; CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py); same caller note"
+  ],
+  "tpov_00db:0ffb": [
+    "W",
+    "CokExploreRolls.ToHit; CokExploreProgramTests (265 cases); docs/re/cok-explore.md section 2; live caller EclVm.Cok CokRules.ToHit seam (DAMAGE); effect dispatcher :057c still a seam (diagnostic)"
+  ],
+  "tpov_00db:113a": [
+    "W",
+    "CokExploreRolls.Save (moon word $4CF8 + robe = area +0x1F0 + 2 robe); CokExploreProgramTests (330 cases); docs/re/cok-explore.md section 2; live caller EclVm.Cok CokRules.Save seam; :057c still a seam"
+  ],
+  "tpov_00db:1216": [
+    "P",
+    "EclPartyRules.Dice (same as Curse's); exercised by CokExploreProgramTests through ToHit/Save"
+  ],
+  "tpov_00db:057c": [
+    "P",
+    "not ported: CoK's effect dispatcher (classes 12/16 seen); CokExploreRolls takes a trigger delegate and raises a [?] diagnostic without one"
+  ],
+  "tpov_00f7:0b9f": [
+    "P",
+    "CokRaceThiefSkills.Recalc; CokExploreProgramTests.Thief_skills_match_the_program (cok_race_oracle.py, 600 cases); docs/re/cok-explore.md section 3; no live caller (CoK character recalculation not wired)"
+  ],
+  "tpov_00f7:0efb": [
+    "P",
+    "CokRaceThiefSkills.PairFlag; covered through the thief oracle's Python model only (trapped) [?]"
+  ]
+}

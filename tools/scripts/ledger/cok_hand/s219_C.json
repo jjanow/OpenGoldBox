@@ -1,0 +1,54 @@
+{
+  "tpov_00e6:0d20": [
+    "P",
+    "CokRecalc.Stat; CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00e6:0023": [
+    "P",
+    "CokRecalc.Weapon (via Stat); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00e6:0240": [
+    "P",
+    "CokRecalc.ArmourMove (via Stat); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00e6:02c8": [
+    "P",
+    "CokRecalc.Armour (via Stat); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00e6:03e6": [
+    "P",
+    "CokRecalc.Encumbrance (via Stat); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00f7:0433": [
+    "P",
+    "CokRecalc.Class; CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only); ADDNPC's EclVm.CokStatRecalc / CokClassRecalc set by CokRecalc.Attach, which no host calls yet"
+  ],
+  "tpov_00f7:000f": [
+    "P",
+    "CokRecalc.Slots (via Class); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00f7:0722": [
+    "P",
+    "CokRecalc.ClericWisdom (via Class); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only); character creation's caller not ported for CoK"
+  ],
+  "tpov_00f7:08a6": [
+    "P",
+    "CokRecalc.SavesOf (via Class); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00f7:0b9f": [
+    "P",
+    "CokRecalc.ThiefSkills (via Class; stray bonus 7 fixed to 0); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00f7:0eab": [
+    "P",
+    "CokRecalc.SecondClassActive (inline); CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_00f7:0efb": [
+    "P",
+    "CokRecalc.SecondClassActive; CokRecalcTests (oracle cok_recalc_oracle.py, 900 cases); needs the CoK host: CokFight.Kit sets FightKit.Recalculate / FightKit.CokRecalc, but no non-test code builds a CoK kit yet (CokFightFixture only)"
+  ],
+  "tpov_0088:12b7": [
+    "P",
+    "CokTurnUndead.Column / Value (the table read at :1397); CokTurnUndeadTests (unit + program bytes, no oracle); the loop (failed roll lowers the row limit, tpov_0088:14a2 search, tpov_0116:12ef turn) not ported, FightKit.TurnUndead null on CoK"
+  ]
+}

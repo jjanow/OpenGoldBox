@@ -1809,7 +1809,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Cue = cue => Sound.Cue(cue),
             Sotsb = IsSotsb(),
             SotsbItemRules = game?.Kit is { Sotsb: true } sk ? (sk.Spells, sk.SotsbMageGains) : null,
-            CotabItemRules = game?.Kit is { Program: FightProgram.Cotab, Sotsb: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
+            CotabItemRules = game?.Kit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
+            CokItemRules = game?.Kit is { Cok: true }, // CoK: tpov_00a8:1d96 (CokItems.Handler)
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,

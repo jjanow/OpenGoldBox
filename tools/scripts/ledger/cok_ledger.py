@@ -89,6 +89,12 @@ for _a in '0914 0f9d 116d 23e5 30b6 3516 386d'.split():
     COK_STATUS_HAND['tpov_003e:' + _a] = _DIFF
 COK_STATUS_HAND['tpov_003e:02e9'] = ('W', 'LOADCHAR on EclPartyRules (Curse rule, record offsets moved; s216)')
 COK_STATUS_HAND['tpov_003e:0cf4'] = ('W', 'DoLoadPiecesCok (EclVm; CokProfileTests, s216)')
+# G6 hand readings (s219 on): one file per lane, cok_hand/*.json, {label: [status, evidence]}; later files override
+# earlier ones and the table above. A W there names the C#, its oracle test and its non-test caller on the live path
+# (FightKit.Create's fight, the `Cok` handler set of EclVm, the camp or a shop); an oracle with no live caller is P.
+for _f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cok_hand', '*.json'))):
+    for _k, _v in json.load(open(_f)).items():
+        COK_STATUS_HAND[_k] = (_v[0], _v[1])
 
 
 def cok_citations(root, cok_units, overlap):
@@ -134,6 +140,9 @@ def build(a):
         if r['verdict'] == 'reuse + PoD layout':
             r['verdict'] = 'reuse + CoK layout'
         r['rules'] = is_rules(r)
+        # s219 (the PoD s185 lesson): a C# citation alone is not W; only a hand reading (cok_hand) grades W
+        if r['st'] == 'W' and r['pod'] not in COK_STATUS_HAND:
+            r['st'], r['ev'] = 'P', 'cited in C# / tests, not hand-checked (cok_hand)'
     for r in gone:
         r['rules'] = r['cverdict'] not in ('library', 'none (unit head)', 'inner entry', 'not ported (N)') and \
             is_rules({'pod': r['curse'], 'verdict': r['cverdict'], 'role': r['role'], 'area': r['area']})

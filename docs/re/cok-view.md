@@ -67,7 +67,9 @@ No other k changes the record or the flags (oracle: k 0–0x12F and the four cel
 
 LOADCHAR's removal (`tpov_003e:037d`, OVR 0xCE9) needs DS:883A ≠ 0 and DS:883B ≠ 0. DS:883A has three
 references in the project, a read there and two clears (`tpov_003e:03bb`, `tpov_004e:01f8`), so the removal is
-unreachable as in SotSB (G9 s160). A store through a computed address is not ruled out `[?]`.
+unreachable as in SotSB (G9 s160). The script memory writer cannot reach it either (s219, tpov_004e:0e06
+decompiled): its region-4 cells are word stores to DS:8834 / 8836 / 8838 (none spans 883A), regions 0, 2 and 3 store
+into the far buffers DS:4B28 / 4B30 / 4B34. A computed store elsewhere in the program is not ruled out `[?]`.
 
 ## Differences
 

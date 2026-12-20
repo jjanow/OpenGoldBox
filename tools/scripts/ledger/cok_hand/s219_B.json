@@ -1,0 +1,74 @@
+{
+  "tpov_0058:0172": [
+    "P",
+    "Fight.StartRoundsCok/RoundCok (Fight.cs seam); CokFightLoopTests.A_round_gives_each_creature_one_turn_at_most; docs/re/cok-combat.md section 1; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_0058:02a0": [
+    "P",
+    "FightRules.TurnOrderSotsb reused from RoundCok (same rule, 0x41/0x48); docs/re/cok-combat.md section 1; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_0058:040b": [
+    "P",
+    "Fight.Turn (Curse :0281 unchanged); docs/re/cok-combat.md section 1; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_0058:0b6d": [
+    "P",
+    "Fight.EndOfRound (Curse :09b3 unchanged); docs/re/cok-combat.md section 1; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005b:024b": [
+    "P",
+    "not ported [?]: gate +0x11 < DS:8859, goes with the CoK turn-undead table; docs/re/cok-combat.md section 6"
+  ],
+  "tpov_005b:02b7": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005b:03b9": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005b:04b2": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005b:1200": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005b:1316": [
+    "P",
+    "MonsterAi.CheckMorale (!f.Cok: start removal tpov_00db:14a2 empty); CokFightLoopTests.The_morale_check_removes_no_effect_at_its_start; docs/re/cok-combat.md section 3; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005b:14ca": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:00d3": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:0388": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:0991": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:0b0b": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:0fc8": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:10d9": [
+    "P",
+    "constants/table bases only (normalised diff against Curse), Curse code with the CoK kit; no own assertion yet; docs/re/cok-combat.md section 5; fight runs only in the fixture until the CoK host"
+  ],
+  "tpov_005e:1c58": [
+    "P",
+    "EncounterHost.StartFight: CoK is a later game (typing flag DS:4B59, no morale clamp); rest of the set-up not read [?]; docs/re/cok-combat.md section 4; fight runs only in the fixture until the CoK host"
+  ]
+}

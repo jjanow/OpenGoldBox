@@ -1,0 +1,81 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Tests.Support;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>
+/// CoK v1.2's fight loop (<c>tpov_0058:0172</c>, s219 lane B; docs/re/cok-combat.md "The fight's loop"): one slot a
+/// creature in the round's order (<c>tpov_0058:02a0</c>), trigger 0x18 before the first round, and the death throes
+/// <c>tpov_00db:2375</c> after a turn. On the fixture's fight (<see cref="CokFightFixture"/>); the fight runs only in the
+/// fixture until the CoK host is wired.
+/// </summary>
+public sealed class CokFightLoopTests
+{
+    [CokFact]
+    public void A_round_gives_each_creature_one_turn_at_most()
+    {
+        var fight = new CokFightFixture(monster: 9, count: 4, seed: 3).Create();
+        for (int round = 0; round < 3; round++)
+        {
+            var turns = new Dictionary<EclCharacter, int>();
+            fight.TurnStarted = c => turns[c] = turns.GetValueOrDefault(c) + 1;
+            fight.Round(out bool done);
+            Assert.All(turns.Values, n => Assert.Equal(1, n));
+            if (done)
+                break;
+        }
+    }
+
+    [CokFact]
+    public void Death_throes_hurt_the_neighbours_and_kill_the_creature()
+    {
+        var f = new CokFightFixture(monster: 4, count: 2, seed: 11);
+        var fight = f.Create();
+        var map = Assert.IsAssignableFrom<IFightMap>(fight.Geometry);
+        var dying = f.Monsters[0];
+        var around = map.Search(fight, dying, 1);
+        Assert.Same(dying, around[0]);
+        var hp = around.Skip(1).ToDictionary(o => o, o => (int)o[FightRules.Hp]);
+
+        Assert.False(fight.QueueCokDeathThroes(dying)); // still in play: nothing
+        dying[FightRules.InPlay] = 0;
+        Assert.True(fight.QueueCokDeathThroes(dying));
+        Assert.Equal(Fight.CokStatusDeathThroes, dying[FightRules.Status]);
+        var shown = new List<EclCharacter>();
+        fight.CokDeathThroesShown = shown.Add;
+        fight.RunCokDeathThroes();
+
+        Assert.Equal([dying], shown);
+        Assert.Equal((byte)CreatureStatus.Dead, dying[FightRules.Status]);
+        Assert.Empty(fight.CokDeathThroes);
+        foreach (var (o, before) in hp)
+            Assert.InRange(before - o[FightRules.Hp], 1, 6);
+    }
+
+    [CokFact]
+    public void The_list_keeps_twenty_creatures()
+    {
+        var f = new CokFightFixture(monster: 9, count: 1);
+        var fight = f.Create();
+        var c = f.Monsters[0];
+        c[FightRules.InPlay] = 0;
+        for (int i = 0; i < 25; i++)
+            fight.QueueCokDeathThroes(c);
+        Assert.Equal(Fight.CokDeathThroesSlots, fight.CokDeathThroes.Count);
+    }
+    [CokFact]
+    public void The_morale_check_removes_no_effect_at_its_start()
+    {
+        // tpov_005b:1316: the start's removal tpov_00db:14a2 is an empty routine in CoK (as in SotSB)
+        var f = new CokFightFixture(monster: 9, count: 1);
+        var fight = f.Create();
+        var gob = f.Monsters[0];
+        gob.Effects.Clear();
+        foreach (byte id in new byte[] { 0x0D, 0x3A, 0x4A, 0x4B, 0x8B, 0x90 })
+            gob.Effects.Add([id, 0, 0, 0xFF, 0, 0, 0, 0, 0]);
+        fight.Record(gob)[MonsterAi.ForcedFlee] = 1; // forced to flee: nothing else removes an effect
+        Assert.False(new MonsterAi([6, 8, 1, 7, 2]).CheckMorale(fight, gob));
+        Assert.Equal(new byte[] { 0x0D, 0x3A, 0x4A, 0x4B, 0x8B, 0x90 }, gob.Effects.Select(e => e[0]).ToArray());
+    }
+}

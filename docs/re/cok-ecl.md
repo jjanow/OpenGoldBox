@@ -162,7 +162,8 @@ Default (1F, 42–FF): :3adb.
 
 LOADFILES / LOADPIECES (21 / 37, tpov_003e:0cf4, OVR 0x1660) use Curse's cells but differ in shape: Curse's extra
 picture call (byte 0x79 to tpov_0105:07ed under $4BE6 = 0) is absent, and CoK resets DS:6D8A/6D8C and DS:6D92/6D94
-to 0xFFFF on the wall-set loads. `[?]` what those two pairs are.
+to 0xFFFF on the wall-set loads: they are wall-set slots 1 and 3 of the table at DS:6D86 + 4k (next paragraph;
+s219).
 
 LOADPIECES' wall-set rule (tpov_003e:0cf4, decompiled s216): o1 = 127 loads set 0 into slot 1 and nothing else.
 With $4BE7 = 0 or $4BE8 = 0, each slot k gets o_k, and o_k = 255 sets DS:6D86 + 4k / 6D88 + 4k to 0xFFFF (empties the
@@ -178,7 +179,7 @@ raw field values (the profile's form):
 |---|---|---|
 | 0x2E10 | view refresh: event byte (tpov_010b:07a5 → DS:6D89); if any of DS:884A, 884D, 884F, 8850, 8852 is set, redraw (tpov_0102:00ba, tpov_00e6:2d75), clear them, read the wall ahead (tpov_010b:06a2 → DS:6D88) | 0x2DCB |
 | 0xB203 | sound picked by $03DE (DS:8834): 8 → DS:1E5C, 10 → DS:1E5E, else DS:1E5C | 0xB203 |
-| 0xC01E | tpov_004e:1bed, one square forward (pairs SAME with Curse's; section 7.13) | 0xC01E |
+| 0xC01E | tpov_004e:1bed, one square forward on the 16 × 16 wrap, event byte DS:6D89 and wall DS:6D88 read again, then **DS:8850 := 1** (Curse's DS:8B82, the view redraw owed to the next 0x2E10; read s219) | 0xC01E |
 | 0xC018 | wall ahead read again, only while $4BE6 = 0 | 0xC018 |
 | 0x6803 | next frame of the loaded picture set (DS:6DA3 counts up to DS:6DA2, wraps to 1), tpov_0105:000a | 0x6803 |
 
@@ -221,7 +222,7 @@ Memory writer (tpov_004e:0e06, OVR 0x9847):
   DS:72E0 and 72E1 := 1. Curse-same.
 - 0x40 DESTROY ITEMS (:35a3, OVR 0x3F0F): 1 operand; walks each member (next pointer +0x17F) and its item list
   (+0x143, next +0x2A) and drops the items whose byte +0x2E equals the operand. Differs from Curse in shape (66
-  against 50 instructions): the extra test of item byte +0x34 calls tpov_0116:06e7 (section 7.10).
+  against 50 instructions): the extra test of item byte +0x34 calls the unready routine tpov_00a8:1ea7 (section 7.10).
 - 0x41 ADDEP (:36dc, OVR 0x4048): 2 operands; **SotSB's shape on CoK's record**: class-level bytes from +0xF9,
   8 bytes +0xF9..+0x100, exp dword at +0x116/+0x118 (SotSB +0x12C), flag byte +0x189 (SotSB +0x1A7), next
   member +0x17F (SotSB +0x19D). The amount is split by the class count (section 7.11).
@@ -303,8 +304,17 @@ in the disassembly where the decompiler was unclear. Members are walked from the
 Offsets are raw record offsets (409-byte record); the field names belong to `cok-records.md`. The dice routine
 tpov_00db:1216 (Curse tpov_00e3:1381) takes (sides, count): TREASURE uses (6, 1) for a 1–6 table, (100, 1) for a
 percentage; the pairing grades it SAME with Curse's tpov_00e3:1381, whose order `cotab-ecl.md` gives
-(sides 6, count 1). The `Cok` VM sends these handlers to the host with a diagnostic, except PSURPRISE, which writes 0
-with a diagnostic.
+(sides 6, count 1).
+
+Port (s219-A): `src/GoldBox.Core/Ecl/CokEclRules.cs` (built by `EclVm.CokRules`, `EclVm.Cok.cs`) and the `Cok`
+branches in `EclVm.cs`. Ported and checked against the program under unicorn (`tools/scripts/cok_ecl_party_oracle.py`,
+fixture `tests/fixtures-private/cok/program-v1.2/party.json`, `CokEclPartyProgramTests`): 1D PARTYSTR
+(`EclVm.CotabPartyStrength` with CoK's offsets), 1E CHKPARTY (`CokEclRules.CheckParty`), 22 PSURPRISE (shared),
+28 ROB (`Rob`), 2E DAMAGE (`Damage`), 36 ADDNPC (`DoAddNpcCotab` with the CoK seams, no icon load `[?]`), 3B SPELL
+(`Spell`), 40 DESTROY ITEMS (`DestroyItems`), 41 ADD EP (`AddEp`). Seams the CoK host must bind (no caller binds them
+yet; CoK is not importable, so nothing plays CoK scripts): `CokEclRules.ToHit` (tpov_00db:0ffb), `Save`
+(tpov_00db:113a), `Unready` (tpov_00a8:1ea7), `Recalc` (tpov_00e6:0d20), `EclVm.CokStatRecalc`,
+`EclVm.CokClassRecalc`.
 
 ### 7.1 1D PARTYSTR (tpov_003e:136c)
 
@@ -316,8 +326,10 @@ tpov_00fe:13d1). The sum goes to the cell of operand 1. Port: `EclVm.CotabPartyS
 
 6 operands: op1 selector (the raw operand address when DS:736E = 1, else its value), op2 v, ops 3–6 output cells
 (min, max, average, found flag; written by helper :14b9). k = selector − 0x7C00:
-- k = 0: walk the members until tpov_00e6:2447 (find effect by id v) answers nonzero; min/max/average are zeroed;
-  found → op6.
+- selector 0 (k = 0x8400): walk the members until tpov_00e6:2447 (find effect by id v) answers nonzero;
+  min/max/average are zeroed; found → op6. The disassembly is `SUB [BP-2],0x7C00; CMP AX,0x8400` at
+  tpov_003e:15b6–15be, so the effect branch answers selector 0, not $7C00 ($7C00 writes nothing; checked by the
+  program oracle, s219). Kept as the program has it; whether a script asks with 0 is not checked `[?]`.
 - k = 0x19: byte +0x1B per member (min, max, sum div count). k = 0x9F: byte +0x198, the same three values.
 - k = 0xA5–0xAC: byte +0xDA + (k − 0xA4), that is +0xDB..+0xE2, the same three values.
 - anything else: nothing written.
@@ -335,8 +347,9 @@ flag := 1 if any member's byte +0x5B is 4 or 10. Cell of operand 1 := flag, cell
 
 8 operands. Operands 1–7 go to the seven money dwords at DS:6B0C (high words 0). Operand 8 = k:
 - k < 0x80: item block k of the item file (name built with the disk byte DS:5782, read by root:724e) is cut into
-  0x3F-byte items, each prepended to the list DS:6B28 (next +0x2A/+0x2C). An empty block prints a constant
-  message and calls root:6140 `[?]`.
+  0x3F-byte items, each prepended to the list DS:6B28 (next +0x2A/+0x2C); the items already on the list stay. An
+  empty block prints a constant message (root:5b7c) and calls root:6140, the shutdown that quits the program; the
+  money is already written then.
 - k = 0xFF: no items.
 - k = 0x80–0xFE: n = k − 0x80 random items (none when n = 0). Each item rolls r = 1d100 and gets a type id:
 
@@ -350,10 +363,16 @@ flag := 1 if any member's byte +0x5B is 4 or 10. Cell of operand 1 := flag, cell
 | 86–95 | 1d20: 1–3: 0x1F, 4–11: 0x23, 12–16: 0x24, 17: 0x20, 18: 0x21, 19–20: 0x22 |
 | 96–100 | 1d6: 1–2: 0x32, 3–4: 0x30, 5: 0x34, 6: 0x35 |
 
-  Ranges are from the decompile (the jb/jbe boundaries were not checked in the disassembly). The item is built by tpov_00b3:1039(buffer, type id) and prepended to DS:6B28. What the ids name is the item
+  The ranges were checked by running the handler: 60 emulated k = 0xFE cases (7560 rolls) reach every one of the
+  38 type ids, and the port replays each roll (test below). The item is built by tpov_00b3:1039(buffer, type id) and prepended to DS:6B28. What the ids name is the item
   table's business (`cok-records.md`) `[?]`.
 - For k ≥ 0x80 (not for k < 0x80), every item on the list then goes through tpov_00e6:0488(0, 0, 0, 0, item,
   DS:6096) `[?]` (not read; the ledger counts it as item name text by pairing only).
+
+Port (s219-A2): `CokEclTreasure.Run` (money, the block prepend, the empty-block stop as a `false` return and a
+diagnostic, the random items) and `CokEclTreasure.RollType` (the table above); the item maker tpov_00b3:1039 and the
+naming pass are seams (`make`), not ported here. Oracle `tools/scripts/cok_ecl_monster_oracle.py` (private fixture
+program-v1.2/monster.json), test `CokEclMonsterProgramTests`.
 
 ### 7.5 28 ROB (tpov_003e:229e)
 
@@ -395,12 +414,15 @@ nonzero).
 
 DS:4B43 += 1, DS:4B4E := 0; root:14c2; tpov_00e6:07ba(current); tpov_00e6:2d75 (position line); when DS:4B4B = 0,
 tpov_0105:000a(DS:6DA8/6DAA, 1, 3, 3) (picture frame); tpov_00e6:2d75 again; DS:8856 := 0, DS:8848 := 1.
+Curse's tpov_003c:2d38 step for step (`cotab-ecl.md` opcode table, 3D): DS:8856 is Curse's DS:8B88 (the area loop's
+"whole layout owed"), DS:8848 Curse's DS:8B7A; the one addition, DS:4B4E := 0, clears the flag 0E PICTURE sets
+(section 4). All of it is drawing and redraw flags, no rule: the host's `ClearBox` covers it (s219, no port).
 
 ### 7.10 40 DESTROY ITEMS (tpov_003e:35a3)
 
 1 operand v1. For each member: walk the items at +0x143 (next +0x2A/+0x2C); an item whose byte +0x2E = v1 sets
-DS:6096 := member, calls tpov_0116:06e7 (inside tpov_0116:06be) when the item's byte +0x34 ≠ 0 `[?]` (not read;
-presumably undoes the item's effect while it is readied), then tpov_00e6:1697(item, member) (unlink and free). After
+DS:6096 := member, calls the unready routine tpov_00a8:1ea7 (OVR 0x28C12, `CALLF 3000:f9f7`; the s217 note's
+tpov_0116:06e7 was wrong) when the item's byte +0x34 (readied) ≠ 0, then tpov_00e6:1697(item, member) (unlink and free). After
 each member tpov_00e6:0d20(member). DS:6096 is restored at the end.
 
 ### 7.11 41 ADD EP (tpov_003e:36dc)
@@ -409,7 +431,9 @@ v1 (0: the current record; else the whole party), v2 amount. A constant message 
 record's name) in window (1,0x11)–(0x26,0x16), cursor DS:6134 := 1, DS:6135 := 0x11, root:5d5b. For each record:
 k = number of the **8** signed bytes +0xF9..+0x100 that are > 0 (classes with a level); when byte +0x189 ≠ 0, the
 dword +0x116/+0x118 += v2 div k (unsigned 16-bit). So the amount is **split by the class count**, no multiplier.
-k = 0 would divide by zero `[?]` (no guard read).
+k = 0 divides by zero: tpov_003e:377e–37a7 does the 16-bit `DIV CX` by k **before** the +0x189 test, so a record
+with no class level crashes the program even when it is out of play. Fixed in `CokEclRules.AddEp` (a diagnostic,
+nothing added; `docs/re/original-bugs.md`).
 
 ### 7.12 0B LOADMON block (tpov_003e:0465)
 
@@ -424,16 +448,32 @@ Runs only while DS:43BE (monster count) < 0x3F. tpov_004e:0437 loads monster v1 
   (0x3F bytes each, next +0x2A) and affects (9 bytes each, next +0x5), appended to DS:609A (next +0x17F), +0x137 :=
   DS:72EB, DS:43BE += 1. v3 goes to tpov_011f:01d0(DS:72EB, v3, a 12-character name copy).
 - Then DS:72EB += 1, DS:8851 := 1, DS:6096 restored.
+- The undead count DS:8859 goes up once per LOADMON (not per copy), and not at all when the cap stops the load.
+
+Port (s219-A2): the shared `EncounterHost.LoadMonster` (Curse's shape) plus `CokEclMonsters` (the undead count;
+`Level` maps the word 1–5 onto the shared five levels, so `DifficultyRules.ScaleMonster` gives (hp · (n + 1)) >> 2).
+The program keeps the low byte where the product passes 255; the port stops at 255, as for SotSB
+(`original-bugs.md`, "Scaled HP past 255"). Test `CokEclMonsterProgramTests` (same oracle).
 
 ### 7.13 Not read
 
-- 24 COMBAT, 1C CLRMON beyond section 4: Curse's shape with the changes listed there `[?]`.
-- CALL 0xC01E (tpov_004e:1bed): pairs SAME with Curse's tpov_004c:1b01 (one square forward, `cotab-ecl.md`
-  CALL table); CoK's address for Curse's redraw flag DS:8B82 not read `[?]`.
+- 24 COMBAT: Curse's shape with the changes listed in section 4 `[?]`.
 - PROGRAM 0: tpov_00a4:0000 pairs SAME with Curse's tpov_00a7:0000, tpov_00a4:01b4 with Curse's start menu /
   party hall tpov_00a7:01cc (`cotab-start-menu.md`); CoK's bodies not read `[?]`.
-- The area loop tpov_003e:3c28 (Curse tpov_003c:3758, CHANGED logic) and the class list order (string table at
-  DS:0F5A) `[?]`.
+- The area loop tpov_003e:3c28 (Curse tpov_003c:3758, CHANGED logic) `[?]`.
+
+The class list (s219, read from START.EXE's data): DS:0F5A holds 17 names of 27 bytes each (String[26]), index =
+the class byte +0x5B: 0 cleric, 1 druid, 2 fighter, 3 paladin, 4 ranger, 5 mage, 6 thief, 7 knight; the
+multi-classes 8 cleric/fighter, 9 cleric/fighter/mage, 0x0A cleric/ranger, 0x0B cleric/mage, 0x0C cleric/thief,
+0x0D fighter/mage, 0x0E fighter/thief, 0x0F fighter/mage/thief, 0x10 mage/thief. The first eight are the order of
+the level bytes +0xF9..+0x100 (cleric +0xF9, mage +0xFE, knight +0x100, as the sheet tests them,
+`cok-records.md`).
+
+### 7.14 1C CLRMON (tpov_003e:12fe)
+
+DS:4B43 (the script PC) += 1, DS:8859 := 0, DS:43BE := 0, DS:8851 := 0, DS:72EB := 8, FillChar(DS:6B0C, 0x1C, 0)
+(the money) and the treasure list DS:6B28 freed node by node. The monster records stay on the party list. Port:
+`CokEclMonsters.ClearMonsters` (the shared `EncounterState.Clear` plus the undead count); same test.
 
 ## Profile values
 

@@ -736,7 +736,8 @@ public sealed partial class EclVm
 
     /// <summary>
     /// The party opcodes run on the attached party for PoR, Curse (read for the 422-byte record, docs/re/cotab-ecl.md
-    /// section 5) and SotSB (read for the 439-byte record, docs/re/sotsb-party.md; each opcode has its SotSB branch); without
+    /// section 5), SotSB (read for the 439-byte record, docs/re/sotsb-party.md; each opcode has its SotSB branch) and CoK
+    /// (the 409-byte record, docs/re/cok-ecl.md section 7: <see cref="CokEclRules"/>, EclVm.Cok.cs); without
     /// a party they go to the host, with a diagnostic.
     /// </summary>
     private bool PartyRulesFor(string opcode)
@@ -746,9 +747,8 @@ public sealed partial class EclVm
             Diag($"{opcode} with no party attached: host call");
             return false;
         }
-        if (!PorHandlers && !CotabHandlers && !SotsbHandlers)
+        if (!PorHandlers && !CotabHandlers && !SotsbHandlers && !CokHandlers)
         {
-            // CoK: its handlers' record reads are specified (docs/re/cok-ecl.md section 7) but not ported yet (G6).
             Diag($"{opcode}: the {Profile.Name} profile has no handlers ported for its {Profile.RecordSize}-byte record; host call");
             return false;
         }
@@ -962,6 +962,7 @@ public sealed partial class EclVm
                 if (PartyRulesFor("PARTYSTR"))
                     r = CotabHandlers ? CotabPartyStrength(Memory.Party!, EclMemory.CotabSecondClassActive)
                         : SotsbHandlers ? CotabPartyStrength(Memory.Party!, EclMemory.SotsbSecondClassActive)
+                        : CokHandlers ? CotabPartyStrength(Memory.Party!, EclMemory.CokSecondClassActive) // tpov_003e:136c
                         : PartyStrength(Memory.Party!);
                 else
                     HostCall("PartyStrength", [], () => Num(r), () => r = Host.PartyStrength());
@@ -1199,7 +1200,7 @@ public sealed partial class EclVm
                 }
                 if (PartyRulesFor("CHKPARTY"))
                 {
-                    if (PartyRules.CheckParty(field, effect) is not { } c)
+                    if ((CokHandlers ? CokCheckParty(field, effect) : PartyRules.CheckParty(field, effect)) is not { } c)
                         return null; // other selectors write nothing
                     r = c;
                 }
@@ -1231,7 +1232,12 @@ public sealed partial class EclVm
                 var v = three ? Values(1, 3) : Values(1, 2);
                 ushort chance = three ? v[2] : v[1];
                 if (PartyRulesFor("ROB"))
-                    PartyRules.Rob(v[0] & 0xFF, v[1] & 0xFF, chance & 0xFF);
+                {
+                    if (CokHandlers)
+                        CokRules.Rob(v[0] & 0xFF, v[1] & 0xFF, chance & 0xFF); // tpov_003e:229e: money +0xEB, readied items unreadied
+                    else
+                        PartyRules.Rob(v[0] & 0xFF, v[1] & 0xFF, chance & 0xFF);
+                }
                 else
                     HostCall("Rob", [Num(v[0]), Num(v[1]), Num(chance)], null, () => Host.Rob(v[0], v[1], chance));
                 return null;
@@ -1244,8 +1250,11 @@ public sealed partial class EclVm
                 {
                     bool killed = SotsbHandlers
                         ? PartyRules.SotsbDamage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF)
+                        : CokHandlers ? CokRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF)
                         : PartyRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF);
-                    if (SotsbHandlers)
+                    if (CokHandlers)
+                        LeaveArea = killed; // CoK tpov_003e:2c80: DS:4B57 = 1 when no list member has +0x189 set
+                    else if (SotsbHandlers)
                         LeaveArea = killed; // SotSB tpov_0050:2d82: DS:67F5 = 1 when no list member has 0x1A7 set, else 0
                     else if (CotabHandlers)
                         LeaveArea = killed; // Curse OVR 0x3505: DS:4FE0 = 1 when no list member is in play (0x196), else 0
@@ -1280,6 +1289,7 @@ public sealed partial class EclVm
                 if (PartyRulesFor("SPELL"))
                 {
                     var (index, count) = CotabHandlers ? PartyRules.CotabSpell(spell)
+                        : CokHandlers ? CokRules.Spell(spell) // tpov_003e:318b: slots +0x1E..+0x57
                         : SotsbHandlers ? PartyRules.SotsbSpell(spell)
                         : PartyRules.Spell(spell, Policy.SpellFoundResidue);
                     r = (index, count);
@@ -1429,23 +1439,14 @@ public sealed partial class EclVm
                 return null;
             }
             case EclOpcodes.DestroyItems when CokHandlers:
-            {
-                byte type = (byte)Value(1);
-                Diag("DESTROYITEMS: CoK's handler (cok-ecl.md 7.10) not ported (G6); nothing removed");
-                _step?.HostCalls.Add(new EclTraceHostCall("DestroyItems", [Num(type)], null));
+                DoDestroyItemsCok(); // tpov_003e:35a3
                 return null;
-            }
             case EclOpcodes.DestroyItems:
                 DoDestroyItems();
                 return null;
             case EclOpcodes.AddEp when CokHandlers:
-            {
-                ushort amount = Value16(2);
-                int who = Value(1) & 0xFF;
-                Diag("ADDEP: CoK's handler (cok-ecl.md 7.11: amount split by the classes with a level) not ported (G6); nothing added");
-                _step?.HostCalls.Add(new EclTraceHostCall("AddExperience", [Num(who), Num(amount)], null));
+                DoAddEpCok(); // tpov_003e:36dc
                 return null;
-            }
             case EclOpcodes.AddEp:
                 DoAddEp();
                 return null;
@@ -1611,9 +1612,9 @@ public sealed partial class EclVm
             HostCall("AddNpc", v.Select(Num).ToArray(), null, () => Host.AddNpc(v[0], v[1]));
             return;
         }
-        if (CotabHandlers || SotsbHandlers)
+        if (CotabHandlers || SotsbHandlers || CokHandlers)
         {
-            DoAddNpcCotab(party, monster); // SotSB tpov_0050:3247 → tpov_00f8:25c3: the same steps (sotsb-party.md section 3)
+            DoAddNpcCotab(party, monster); // CoK tpov_003e:311c → tpov_009e:18fc; SotSB tpov_0050:3247 → tpov_00f8:25c3: the same steps (sotsb-party.md section 3)
             return;
         }
         if (ReadMem(EclPartyRules.PartySizeCell) <= 7)
@@ -1748,10 +1749,12 @@ public sealed partial class EclVm
                 Memory.Write(size, (ushort)(ReadMem(size) + 1));
                 if (npc[CreatureField.Npc] > 0x7F)
                 {
-                    if ((SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
+                    if ((CokHandlers ? CokClassRecalc : SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
                         classRecalc(npc);
                     else
-                        Diag(SotsbHandlers
+                        Diag(CokHandlers
+                            ? "ADDNPC: CoK class recalculation (inside tpov_009e:18fc, not read [?]) not wired; the record keeps its loaded bytes"
+                            : SotsbHandlers
                             ? "ADDNPC: tpov_0164:0366 (class recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its loaded bytes"
                             : "ADDNPC: tpov_00fe:03c6 (class recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its loaded bytes");
                 }
@@ -1766,10 +1769,12 @@ public sealed partial class EclVm
         if (party.Current is { } cur)
         {
             cur[CreatureField.Npc] = (byte)((morale >> 1) | 0x80);
-            if ((SotsbHandlers ? SotsbStatRecalc : CotabStatRecalc) is { } statRecalc)
+            if ((CokHandlers ? CokStatRecalc : SotsbHandlers ? SotsbStatRecalc : CotabStatRecalc) is { } statRecalc)
                 statRecalc(cur);
             else
-                Diag(SotsbHandlers
+                Diag(CokHandlers
+                    ? "ADDNPC: tpov_00e6:0d20 (stat recalculation) not wired; the record keeps its bytes"
+                    : SotsbHandlers
                     ? "ADDNPC: tpov_0151:2141 (stat recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its bytes"
                     : "ADDNPC: tpov_00ed:0c20 (stat recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its bytes");
             Host.ShowPartyList(cur); // tpov_00ed:0798, display only

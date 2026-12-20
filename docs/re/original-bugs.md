@@ -562,3 +562,30 @@ Test: `PodAiReadyLoopTests.A_kept_ranged_weapon_with_an_enemy_adjacent_ends_the_
 | CoK thief race rows (candidate, unconfirmed `[?]`) | The thief skill race adjustment DS:3970 (indexed by the record's race 0x5A, `× 8`) holds Curse's rows for dwarf .. human in rows 0..6, while CoK's races 0..6 start with the Silvanesti elf: the adjustments land on other races | Kept as read (the table is decoded as is); not fixed until the race order and the rules port (G6) confirm it | `CokProgram.LevelTables` | re/cok-program-tables.md section 4 |
 
 Test: `CokProgramTests.Thief_race_rows_are_curses_dwarf_to_human_rows`.
+
+## Champions of Krynn (record recalculation, s219)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK thief skills read a stray bonus | `tpov_00f7:0b9f` adds a local to every thief skill that only an item of kind 0x0B sets (Curse's "Thief skills +7"); on LoadChar the local holds stack residue: 7 under emulation, and the shipped CHRDATA4 thief's skills are 7 above the table sums. | The bonus is 0 (`CokRecalc.ThiefResidue`); the oracle test sets 7. | `CokRecalc.ThiefSkills` | `cok-rules.md` section 1 |
+| CoK thief-skill bonus of a special item | The same routine keeps an item of kind 0x0B's +5 for the six skills after the first two (Curse's bug, unchanged in CoK). | First two skills only, unless `CokRecalc.FaithfulSpecialBonus`. | `CokRecalc.ThiefSkills` | `cok-rules.md` section 1 |
+
+Test: `CokRecalcTests.Thief_skill_bonuses_are_fixed_unless_faithful` (the oracle test runs faithful with residue 7).
+
+## Champions of Krynn (temple and shop)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK pool paid down to 16 bits | When the pool pays a temple price or a Buy (`tpov_0044:00f2`, `tpov_004a:0484`), `tpov_00b3:018f` takes the remainder as a word: a pool worth more than 65535 steel after paying loses the rest | The whole 32-bit remainder stays in the pool's steel | `CokShop.Pay`, `CokShop.Buy` (`asProgram` keeps the word) | re/cok-items.md sections 7 and 8 |
+| CoK Heal removes diseases without the lock | Heal (`tpov_0044:044c`(4)) removes the six diseases with the effect lock DS:6B38 at 0, while the disease cure `:0323` sets it (Curse's bug, kept in CoK) | Removed under the lock, as the disease cure | `CokTemple` (`AsProgram` keeps it) | re/cok-items.md section 7 |
+| CoK Buy price for another class | For a shop price class outside 1, 2, 4 .. 128, Buy charges an uninitialized local while the list shows the value (Curse's bug) | Charges the value the list shows | `CokShop.BuyPrice` | re/cok-items.md section 8 |
+
+Tests: `CokTempleProgramTests`, `CokShopBuyProgramTests` (the program's way under `AsProgram` / `asProgram`), `CokShopBuyProgramTests.Other_price_class_charges_the_value_shown`.
+
+## Champions of Krynn (ECL)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| ADD EP with no class level | 41 ADD EP (tpov_003e:377e–37a7) divides the amount by k, the number of class-level bytes +0xF9..+0x100 above 0, with a 16-bit `DIV CX` before it tests +0x189 (in play): a record with k = 0 stops the program with a divide error, in play or not | The record gets nothing and a diagnostic is logged; the others get their share | `CokEclRules.AddEp` | re/cok-ecl.md section 7.11 |
+
+Test: `CokEclPartyProgramTests.Add_ep_with_no_levels_adds_nothing`.

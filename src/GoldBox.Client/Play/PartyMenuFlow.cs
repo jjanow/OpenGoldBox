@@ -447,7 +447,9 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
                 CurrentCharacter = () => Party.Current,
             },
             // Curse: its own item handler tpov_00af:1b04 (CotabItemHandler.Ready), not PoR's 0x2AEEA.
-            CotabItemRules = cotabKit is { Program: FightProgram.Cotab, Sotsb: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
+            CotabItemRules = cotabKit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
+            // CoK: its own item handler tpov_00a8:1d96 (CokItems.Handler), not Curse's.
+            CokItemRules = cotabKit is { Cok: true },
             Treasure = [],
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),

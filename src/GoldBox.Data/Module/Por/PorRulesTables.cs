@@ -137,17 +137,21 @@ public static class PorRulesProfiles
     /// 12, THAC0 13 bytes per class, saves 0x3C to level 12, thief levels 1..12) with CoK's own: 107 spell ids, ten
     /// experience rows (by class, deity, knight order and robe; the slot gains are their tails, levels 2..12 × 5),
     /// classes 0..7 in the THAC0 and saves tables, thief races and the race / class list races 0..6 (CoK's codes:
-    /// 0 Silvanesti elf … 6 human), the list's rows 15 bytes. No turn-undead or combat-map file yet (<c>[?]</c>).
+    /// 0 Silvanesti elf … 6 human), the list's rows 15 bytes. The combat map at <see cref="GoldBox.Data.Cok.CokFightTables.CombatMap12"/>
+    /// and the turn-undead table DS:0444 (13 bytes a row, rows 1..12, columns 0..12; <see cref="GoldBox.Data.Cok.CokFightTables"/>, s219).
     /// </summary>
     public static PorRulesProfile Cok12 { get; } = new("cok-1.2",
     [
         SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
         AiStepsDocument.RelativePath, RandomItemsDocument.RelativePath, CreationDocument.RelativePath,
+        TurnUndeadDocument.RelativePath, CombatMapDocument.RelativePath,
     ], SpellCount: 107)
     {
         ExperienceStride = 0x63, ExperienceLastLevel = 12, ExperienceRows = 10, Thac0Levels = 13, SaveStride = 0x3C,
         SaveLastLevel = 12, ThiefLastLevel = 12, Classes = 8, ThiefFirstRace = 0, ThiefLastRace = 6, CreationFirstRace = 0,
-        CreationLastRace = 6, CreationRowSize = 15,
+        CreationLastRace = 6, CreationRowSize = 15, CombatMap = GoldBox.Data.Cok.CokFightTables.CombatMap12,
+        TurnUndeadStride = GoldBox.Data.Cok.CokFightTables.TurnUndeadStride, TurnUndeadLastRow = GoldBox.Data.Cok.CokFightTables.TurnUndeadLastRow,
+        TurnUndeadFirstColumn = 0, TurnUndeadColumns = GoldBox.Data.Cok.CokFightTables.TurnUndeadColumns,
     };
 
     public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12];

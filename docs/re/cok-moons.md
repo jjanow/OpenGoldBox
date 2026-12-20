@@ -27,7 +27,8 @@ The moons are global script variables in region 0 (words at DS:4B28 far, `cok-ec
 | Nuitari (3 Black) | $4CFB, +0x3F6 | $4CFE, +0x3FC | 7 (limit 6) | base 0x0E, x 0x1E |
 
 The readers index the phase by robe: word at area offset 0x3F0 + 2·robe (`tpov_009a:0ccd`, `tpov_00db:1185`,
-`tpov_00e6:2b90`).
+`tpov_00e6:2b90`). Area offsets are bytes and ECL addresses count words from $4B00, so this is ECL $4CF8 + robe
+(0x3F0 / 2 = 0x1F8).
 
 Phase values, from what the readers do: **0 low sanction (new), 1 waxing, 2 high sanction (full), 3 waning**. The
 step runs 0 → 1 → 2 → 3 → 0, so a full cycle is 36 days (Solinari), 8 (Lunitari) and 28 (Nuitari). `[?]` Dragonlance

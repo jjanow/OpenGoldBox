@@ -146,7 +146,7 @@ public sealed class CokProgramTests
     public void The_import_writes_the_rules_and_texts()
     {
         var (dir, report) = TestImportCache.Import("cok-module", CokData.Dir!, importer: (g, o) => CokImporter.Import(g, o));
-        Assert.Equal(6, report.RulesTables);
+        Assert.Equal(8, report.RulesTables); // s219: turnUndead and combatMap added
         Assert.Equal(125, report.Texts);
         Assert.DoesNotContain(report.Notes, n => n.Contains("does not rebuild") || n.Contains("not found in the program"));
         Assert.Equal("cok-1.2", ModuleManifest.Load(dir).Rules);
