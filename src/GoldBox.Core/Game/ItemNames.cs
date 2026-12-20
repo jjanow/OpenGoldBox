@@ -18,9 +18,12 @@ public static class ItemNames
     /// shows as "#id". The result ends in a space as the program's does, and is cut to 40 characters.
     /// <paramref name="cotab"/>: Curse's routine (<c>tpov_00ed:0466</c>, docs/re/cotab-items.md "Item names"), whose one
     /// new branch keeps the two ammunition types' plural off for word 0x87 as well as 0xB1.
+    /// <paramref name="pod"/>: PoD's routine <c>tpov_00ec:0484</c> (<see cref="PodItemNames.Compose"/>; a missing word is empty).
     /// </summary>
-    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false, bool sotsb = false)
+    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false, bool sotsb = false, bool pod = false)
     {
+        if (pod)
+            return PodItemNames.Compose(item, w => word(w) ?? "", detect);
         if (sotsb)
             return ComposeSotsb(item, word, detect);
         var s = new StringBuilder();

@@ -113,6 +113,40 @@ public class PodVmTests(ITestOutputHelper output)
         m.Party = party;
     }
 
+    [Theory]
+    [InlineData(1, 0)] // inside: the predecessor becomes current
+    [InlineData(0, 0)] // at the head: the next member becomes head and current
+    public void Dump_removes_the_current_member_as_tpov_0075_3770_with_keep_count_0(int current, int expected)
+    {
+        // DUMP (tpov_0040:1fe6) pushes 3770(keepCount 0, freeIcon 1): $0020 counts down; DS:7DE9 := DS:9CEE.
+        var (vm, _) = Rig(0x3E, 0x00);
+        var party = new EclParty();
+        foreach (var n in new[] { "ANNA", "BORIS", "CARLA" })
+            party.Members.Add(new EclCharacter(null, P.RecordSize) { Name = n });
+        var removed = party.Members[current];
+        var keep = party.Members.Where(c => c != removed).ToList();
+        party.CurrentIndex = current;
+        vm.Memory.Party = party;
+        vm.Memory.PodGlobals[Game.PodJoin.PartySizeGlobal] = 3;
+        Assert.Equal(EclStopReason.Exit, vm.RunVector(0).Reason);
+        Assert.Equal(keep, party.Members);
+        Assert.Same(keep[expected], party.Current);
+        Assert.Same(party.Current, party.Selected);
+        Assert.Equal(2, vm.Memory.ReadTyped(0x0020, 0));
+    }
+
+    [Theory]
+    [InlineData(Game.PodStartKind.StartUp)]
+    [InlineData(Game.PodStartKind.Reset)]
+    public void Start_values_clear_the_year_carried_flag(Game.PodStartKind kind)
+    {
+        // DS:9CFE := 0 at tpov_0079:076c (start-up) and :0a4c (reset); the next fight end's ageing would read it.
+        var (vm, _) = Rig(0x00);
+        vm.Memory.PodYearCarried = true;
+        Game.PodStart.Apply(vm, kind);
+        Assert.False(vm.Memory.PodYearCarried);
+    }
+
     /// <summary>A made-up monster record for LOADMON (in play, hostile, 10 HP), so its append, copies and cap run.</summary>
     private static EclCharacter Monster(byte id)
     {
@@ -226,5 +260,79 @@ public class PodVmTests(ITestOutputHelper output)
         // NEWECL to the id in $00C0, which nothing set in this run; the program's loader would retry block 0 for ever.
         Assert.All(noReturn, x => Assert.StartsWith("block 1 ", x, StringComparison.Ordinal));
         Assert.Empty(budget); // every run ends by itself within the budget
+    }
+
+    /// <summary>DESTROY ITEMS tpov_0040:2066 with bit 0x80: only type-5 items with a plus go; a readied one is unreadied
+    /// on its member first (tpov_00aa:1845), and each member is recounted (tpov_00ec:0ebf: weight 0x1E1); the current
+    /// character comes back.</summary>
+    [Fact]
+    public void Destroy_items_unreadies_removes_and_recounts()
+    {
+        static byte[] Item(byte type, byte plus, byte readied, byte weight)
+        {
+            var it = new byte[EclCharacter.ItemRecordSize];
+            it[0x2E] = type;
+            it[0x32] = plus;
+            it[0x34] = readied;
+            it[0x37] = weight;
+            return it;
+        }
+        var (vm, _) = Rig(EclOpcodes.DestroyItems, 0x00, 0x85);
+        var a = new EclCharacter(null, P.RecordSize);
+        var b = new EclCharacter(null, P.RecordSize);
+        var plain = Item(5, 0, 0, 10);
+        var magic = Item(5, 1, 1, 20);
+        var other = Item(6, 2, 0, 7);
+        a.Items.AddRange([plain, magic, other]);
+        b.Items.Add(Item(5, 3, 0, 4));
+        var party = new EclParty();
+        party.Members.AddRange([a, b]);
+        party.CurrentIndex = 1;
+        vm.Memory.Party = party;
+        var unreadied = new List<(EclCharacter, byte[])>();
+        vm.PodUnready = (m, it) => unreadied.Add((m, it));
+        vm.PodRecalcSource = () => new Game.PodRecalc(new byte[0x10000]);
+        vm.RunVector(0);
+        Assert.Equal([plain, other], a.Items);
+        Assert.Empty(b.Items);
+        Assert.Equal([(a, magic)], unreadied);
+        Assert.Equal(17, a.Record[0x1E1] | a.Record[0x1E2] << 8); // 10 + 7, no money
+        Assert.Equal(0, b.Record[0x1E1] | b.Record[0x1E2] << 8);
+        Assert.Same(b, party.Current);
+    }
+
+    /// <summary>ROB tpov_0040:1556 / tpov_0055:1399: with chance 100 every light item goes, a readied one through the
+    /// unready (tpov_00aa:1845) first, then the removal tpov_00ec:18ef; neither routine calls the recount tpov_00ec:0ebf
+    /// (unlike DESTROY ITEMS), so the item count 0x1A6 and the weight 0x1E1 stay as they were.</summary>
+    [Fact]
+    public void Rob_takes_items_without_a_recount()
+    {
+        static byte[] Item(byte type, byte readied, byte weight)
+        {
+            var it = new byte[EclCharacter.ItemRecordSize];
+            it[0x2E] = type;
+            it[0x34] = readied;
+            it[0x37] = weight;
+            return it;
+        }
+        var (vm, _) = Rig(EclOpcodes.Rob, 0x00, 0x00, 0x00, 0x00, 0x00, 100);
+        var a = new EclCharacter(null, P.RecordSize);
+        var plain = Item(5, 0, 10);
+        var worn = Item(6, 1, 20);
+        a.Items.AddRange([plain, worn]);
+        a.Record[0x1A6] = 2;
+        a.Record[0x1E1] = 99;
+        var party = new EclParty();
+        party.Members.Add(a);
+        party.CurrentIndex = 0;
+        vm.Memory.Party = party;
+        var unreadied = new List<(EclCharacter, byte[])>();
+        vm.PodUnready = (m, it) => unreadied.Add((m, it));
+        vm.PodRecalcSource = () => new Game.PodRecalc(new byte[0x10000]);
+        vm.RunVector(0);
+        Assert.Empty(a.Items);
+        Assert.Equal([(a, worn)], unreadied);
+        Assert.Equal(2, a.Record[0x1A6]);
+        Assert.Equal(99, a.Record[0x1E1] | a.Record[0x1E2] << 8);
     }
 }

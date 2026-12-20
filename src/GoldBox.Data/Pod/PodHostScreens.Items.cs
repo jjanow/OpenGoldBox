@@ -326,6 +326,23 @@ public static partial class PodHostScreens
         recalc.Stat(who, g.PartyModifier);
     }
 
+    /// <summary>ROB's unready (<c>tpov_0055:1399</c> calls PoD <c>tpov_00aa:1845</c> on a readied item it takes): +0x34
+    /// cleared and, for a kind +0x3E above 0x7F, the item handler <c>tpov_00aa:1675</c>, on the member robbed (the
+    /// program works on DS:9CEE: original bug, fixed). No stat pass before or after: ROB has none. A cursed item (+0x36)
+    /// keeps +0x34 and is taken all the same; the routine itself prints its "It's Cursed!" line, so ROB shows it too.</summary>
+    internal static void RobUnready(PodGame g, EclCharacter who, byte[] item)
+    {
+        if (g.Recalc is not { } recalc)
+        {
+            item[0x34] = 0;
+            return;
+        }
+        var result = PodReady.Ready(who, item, recalc.Equipment(who.Record), (t, b) => recalc.D(PodRecalc.ItemTable + t * 16 + b),
+            g.Memory.GameMode, (readied, it) => PodReady.Handler(who, readied, it, recalc.D, new HandlerCalls(g, recalc, who)));
+        if (result.Message == PodReady.Message.Cursed)
+            MessageRow(g, Say(null, CsCursed, "It's Cursed!"));
+    }
+
     /// <summary>
     /// PoD <c>tpov_00ec:1aac</c>(text) (read s186): row 24 blanked (root <c>0142:0217</c>(0, 0x18, 0x27, 0x18)), the text
     /// at column 0 of row 24 in colour 10 (root <c>047F:0354</c>), the game-speed delay <c>root:550a</c> (global byte 0x11

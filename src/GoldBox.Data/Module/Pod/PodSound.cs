@@ -7,7 +7,7 @@ namespace GoldBox.Data.Module.Pod;
 /// (0 the music driver, the same bytes as SOUND.COM, kept for the round trip; 1..8 the songs, <c>GLBR</c> part files,
 /// written as they are) and ZOUNDS.DAX's digitised effects (blocks 1..11; every byte stored + 0x80, written back as the
 /// IFF <c>8SVX</c> files they are, or as signed 8-bit samples when a block has no header). Every block's bytes come back
-/// with <see cref="PodSound.Restore"/>. Nothing plays them yet <c>[?]</c>.
+/// with <see cref="PodSound.Restore"/>. Nothing plays them yet (presentation, not chased: s193).
 /// </summary>
 public sealed record PodSoundDocument
 {

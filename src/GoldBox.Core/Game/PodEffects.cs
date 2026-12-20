@@ -111,12 +111,12 @@ public interface IPodEffectCalls
     byte MapX(EclCharacter c);
     /// <summary>PoD tpov_0135:0cca(creature): its map y.</summary>
     byte MapY(EclCharacter c);
-    /// <summary>PoD tpov_0135:0cf2(creature): its icon byte <c>[?]</c>.</summary>
+    /// <summary>PoD tpov_0135:0cf2(creature): its icon byte (wired in EffectHandlers.Pod.cs: the slot's size byte).</summary>
     byte MapIcon(EclCharacter c);
     /// <summary>PoD tpov_0130:08d7(x, y, range, filter, size): the area search (<see cref="CombatMap.PodAreaSearch"/>),
     /// its list DS:A6E2 + 3k (slot, distance, direction; count DS:A6E4); the handlers read entry 2's slot DS:A6E8.</summary>
     void DrawIcon(byte x, byte y, ushort a, byte b, byte icon);
-    /// <summary>PoD tpov_0102:1276(creature, n) <c>[?]</c> (a NEW routine of the item unit; handlers 0x69 and 0x6E).</summary>
+    /// <summary>PoD tpov_0102:1276(creature, n) the class level, wired to PodRecalc.Level in EffectHandlers.Pod.cs (a NEW routine of the item unit; handlers 0x69 and 0x6E).</summary>
     byte Roll1276(EclCharacter c, byte n);
     /// <summary>PoD root 047f:0498(7 bytes, text): a text shown in a window (handler 0x74's damage line).</summary>
     void WindowText(byte a, byte b, byte d, byte e, byte f, byte g, byte h, PodText text);
@@ -136,7 +136,7 @@ public interface IPodEffectCalls
     void ReadyItem(byte[] item);
     /// <summary>PoD tpov_0102:12d1(creature, level, class): the experience for a level (a long).</summary>
     int LevelXp(EclCharacter c, byte level, byte cls);
-    /// <summary>PoD tpov_00aa:36ba(creature, class byte, classes, 0): a drained level's other bookkeeping <c>[?]</c>.</summary>
+    /// <summary>PoD tpov_00aa:36ba(creature, class byte, classes, 0): a drained level's other bookkeeping (PodTraining.HitPointsLower, wired at EffectHandlers.PodWireLevelDrain).</summary>
     void LevelLost(EclCharacter c, byte classByte, byte classes, byte z);
     /// <summary>PoD tpov_0102:02f5(creature): the class-derived recalculation (THAC0 base, levels, attacks, slots, saves).</summary>
     void ClassRecalc(EclCharacter c);
@@ -156,9 +156,9 @@ public sealed partial class PodEffects(IPodEffectCalls calls)
     public IPodEffectCalls Calls { get; } = calls;
 
     /// <summary>The cells DS:A7D0..A7E9 (PoD; SotSB's DS:87D2.. with PoD's own order): A7D0 save roll, A7D1 pending effect,
-    /// A7D2 element mask, A7D3 / A7D4 <c>[?]</c>, A7D5 spell, A7D6 <c>[?]</c>, A7D8 damage (word), A7DA target blocked,
+    /// A7D2 element mask, A7D3 / A7D4, A7D5 spell, A7D6 (cells kept as the program's), A7D8 damage (word), A7DA target blocked,
     /// A7DB effect lock, A7DC several targets, A7DE attack roll, A7E1 morale, A7E2..A7E5 the other creature
-    /// (<see cref="Other"/>), A7E6 save type, A7E7 / A7E9 <c>[?]</c>.</summary>
+    /// (<see cref="Other"/>), A7E6 save type, A7E7 / A7E9 (cells kept as the program's).</summary>
     public byte[] Cells { get; } = new byte[0x1A];
 
     public const int CellBase = 0xA7D0;

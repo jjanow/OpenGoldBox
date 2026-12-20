@@ -489,21 +489,28 @@ public sealed class GameModule : IGameContent
     {
         file = file.ToUpperInvariant();
         var (container, bank) = ArtDocument.SplitName(file);
-        bool amiga = choice switch
-        {
-            PorArtChoice.Amiga => true,
-            PorArtChoice.Best => ArtCategory(container) is { } c
-                && Modules.Main.Manifest.Art?.Defaults.GetValueOrDefault(c) == PorAmigaArt.Variant,
-            _ => false,
-        };
+        bool amiga = AmigaChosen(container, choice);
         if (amiga && (AmigaArt(container, bank, id) ?? (bank != 0 ? AmigaArt(container, 0, id) : null)) is { } a)
             return a;
         return Picture(file, id) is { } f ? new PorArtImage("dos", f, IndexedPng.EgaPalette) : null;
     }
 
+    /// <summary>
+    /// Whether <paramref name="choice"/> asks for the Amiga variant of <paramref name="container"/>'s art: Amiga always,
+    /// Best when <c>module.json</c> <c>art.defaults</c> names it for the container's category (a missing default is DOS).
+    /// </summary>
+    public bool AmigaChosen(string container, PorArtChoice choice) => choice switch
+    {
+        PorArtChoice.Amiga => true,
+        PorArtChoice.Best => ArtCategory(container) is { } c
+            && Modules.Main.Manifest.Art?.Defaults.GetValueOrDefault(c) == PorAmigaArt.Variant,
+        _ => false,
+    };
+
     /// <summary>The art category of a container in this game (<c>art.defaults</c>' keys), or null.</summary>
     private string? ArtCategory(string container) =>
-        Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container)
+        Game == GameProfiles.Pod ? Pod.PodAmigaArtImport.Category(container)
+        : Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container)
         : Game == GameProfiles.Sotsb ? Cotab.CotabAmigaArtImport.Category(container, Cotab.CotabAmigaArtImport.Sotsb)
         : PorAmigaArt.Category(container);
 

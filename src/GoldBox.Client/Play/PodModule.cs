@@ -8,6 +8,7 @@ using GoldBox.Data.Module.Pod;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Module.Sotsb;
 using GoldBox.Data.Pod;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Play;
 
@@ -22,6 +23,8 @@ public sealed class PodModule
 {
     /// <summary>The module cache folder prefix of a PoD game folder's import.</summary>
     public const string CachePrefix = "pod-";
+    /// <summary>Written in the cached module after the Amiga art import ends (<see cref="Open"/>).</summary>
+    public const string AmigaArtDone = ".amiga-art.done";
 
     public IGameContent Content { get; }
     public string ModuleDirectory { get; }
@@ -32,6 +35,13 @@ public sealed class PodModule
 
     /// <summary>PoD's recalculations (the game folder's program), handed to each new game; null without the folder.</summary>
     public PodRecalc? Recalc { get; set; }
+
+    /// <summary>The art setting (Original DOS / Best / Amiga) the view and the fights draw PoD's blocks in: read at each
+    /// block's first load (<see cref="PodAmigaArtBlocks"/>; Best is DOS for PoD, pod-amiga-art.md section 4).</summary>
+    public Func<PorArtChoice> ArtChoice { get; set; } = () => PorArtChoice.Dos;
+
+    /// <summary>The blocks in the chosen variant (set by <see cref="Attach"/> for a module).</summary>
+    public PodAmigaArtBlocks? Art { get; private set; }
 
     /// <summary>The VGA view (null: the module has no view tables).</summary>
     public PodClientView? View { get; private set; }
@@ -59,7 +69,8 @@ public sealed class PodModule
     /// The PoD run this start asks for, or null: a PoD module (<c>--module</c>) or a PoD game
     /// folder (<paramref name="gameDir"/>, imported once per build into <paramref name="cacheRoot"/>). With
     /// <paramref name="amigaDir"/> (PoD Amiga v1.0's unpacked disks) the cached module also gets the Amiga sound
-    /// (<c>audio/amiga/pod-sound.json</c>, <see cref="PodAmigaSoundImport"/>) when it lacks it; a <c>--module</c> is
+    /// (<c>audio/amiga/pod-sound.json</c>, <see cref="PodAmigaSoundImport"/>) and the Amiga art (<c>art/amiga</c>,
+    /// <see cref="PodAmigaArtImport"/>) when it lacks them; a <c>--module</c> is
     /// read as it is.
     /// </summary>
     public static PodModule? Open(ClientOptions options, string? gameDir, string cacheRoot, string? amigaDir = null)
@@ -90,6 +101,23 @@ public sealed class PodModule
                                            or GoldBox.Data.Dax.DaxFormatException)
                 {
                     Console.Error.WriteLine($"Amiga sound not imported ({e.Message}): DOS sound only");
+                }
+            }
+            // The Amiga art (art/amiga, PodAmigaArtImport) the same way: drawn when the art setting asks for it. The
+            // marker is written last, so an import cut off part way is done again.
+            var artDone = Path.Combine(moduleDir, AmigaArtDone);
+            if (amigaDir is not null && !File.Exists(artDone))
+            {
+                try
+                {
+                    var art = PodAmigaArtImport.Import(amigaDir, moduleDir);
+                    File.WriteAllText(artDone, $"{art.Pictures}\n");
+                    Console.Error.WriteLine($"Amiga art: {art.Pictures} pictures from {amigaDir}");
+                }
+                catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException
+                                           or GoldBox.Data.Dax.DaxFormatException)
+                {
+                    Console.Error.WriteLine($"Amiga art not imported ({e.Message}): DOS art only");
                 }
             }
         }
@@ -325,7 +353,14 @@ public sealed class PodModule
             };
         }
         if (Content is GameModule module)
-            View = PodClientView.Open(module, palette);
+        {
+            // The choice is taken once: blocks already drawn and new ones never mix the two variants (no live toggle).
+            var chosen = ArtChoice();
+            Art = new PodAmigaArtBlocks(module, () => chosen);
+            if (chosen == PorArtChoice.Amiga && !Directory.Exists(Path.Combine(module.Origin, "art", PodAmigaArtImport.Variant)))
+                Console.Error.WriteLine("no Amiga art in the module (start with --amiga DIR): DOS art");
+            View = PodClientView.Open(module, palette, Art.Block, Art.IsAmiga);
+        }
     }
 
     /// <summary>The Client's words and names for PoD's texts: the module's.</summary>
@@ -346,7 +381,7 @@ public sealed class PodModule
             Texts = keyed is null ? new() : new(keyed),
             CombatTexts = new CombatText(keyed),
             ItemWord = word,
-            SotsbItemNames = true, // PoD's item naming tpov_00ec:0484 is not ported: SotSB's composition stands in [?]
+            PodItemNames = true, // PoD's item naming tpov_00ec:0484 (PodItemNames, pod_names_oracle.py)
             ItemTypes = content.ItemTypes(), // the Items page's DETAILS, SORT ITEMS and WEAPON SETS marks (step 18d)
             SpellName = id => spells is { } sn && id >= 1 && id <= sn.Count && sn[id - 1] is { Length: > 0 } nm ? nm : null,
         };
@@ -428,8 +463,8 @@ public sealed class PodModule
     public ExploreScreen NewScreen(PodGame game, ClientPlayer player, ScriptRunner runner, IScreenHost host, TextFont font,
         MenuHighlight highlight, Func<ExploreScreenParts>? parts = null)
     {
-        var art = CombatArt.Pod(game, (name, id) => Content is GameModule m ? m.ArtData(name, id) : null,
-            View is { } v ? v.LoadIconColours : null);
+        var art = CombatArt.Pod(game, (name, id) => Art?.Block(name, id) ?? (Content is GameModule m ? m.ArtData(name, id) : null),
+            View is { } v ? v.LoadIconColours : null, Art is { } a ? a.IsAmiga : null);
         var flow = Flow?.Invoke(game);
         var p = parts?.Invoke() ?? new ExploreScreenParts();
         if (Hooks.Save is { } save)

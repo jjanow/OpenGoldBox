@@ -85,7 +85,7 @@ public sealed partial class EffectHandlers
     /// PoD tpov_00e2:0487(creature), class 6's last step: element bit 0x80 (DS:A7D2) with the record's bit 0x10 of 0x1A5,
     /// or element bit 0x40 with its bit 8 → the damage DS:A7D8 = 0 and the effect DS:A7D1 = 0. Bit 8 is immunity to death
     /// magic (element 0x40: Slay Living, Power Word Kill and the other death routines test it too); bit 0x10's element
-    /// 0x80 is set by no spell routine `[?]`.
+    /// 0x80 is set by no spell routine but Cloudkill's terrain (DS:A7D2 := 0x88, pod-spells.md).
     /// </summary>
     private void PodImmunity(EclCharacter c)
     {

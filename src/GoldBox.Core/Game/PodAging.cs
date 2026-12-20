@@ -18,7 +18,7 @@ public static class PodAging
     public static readonly ushort[] Limits = [0x640, 0x145, 0x20D, 0x20D, 0xC7, 0x78, 0x708, 0x106];
 
     /// <summary>The ageing test of one creature (PoD <c>tpov_005f:03e1</c>); a race outside 0..7 reads past the table
-    /// in the program (<c>[?]</c>: no verdict here).</summary>
+    /// in the program (machine artifact by rule, s193: no race is outside 0..7 in play).</summary>
     public static SotsbAging.Verdict Test(EclCharacter c, CombatRecord rec)
     {
         if ((sbyte)c[CreatureField.Status] >= 6 || rec[CombatRecord.NotParty] == 1)

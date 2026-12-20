@@ -170,7 +170,7 @@ public sealed record PodSaveLayout
     public int Mode { get; init; }
     /// <summary>Bytes 1031–1032: DS:A9F8, the loaded wall-set block.</summary>
     public int WallSetBlock { get; init; }
-    /// <summary>Bytes 1033–1034: DS:A9FA, the wall-set loader's second argument ([?] meaning).</summary>
+    /// <summary>Bytes 1033–1034: DS:A9FA, the wall-set loader's second argument: the wall slot, always 0 (LOADFILES passes 0; settled, docs/re/pod-ecl.md section 6).</summary>
     public int WallSetArgument { get; init; }
     /// <summary>Byte 1035: the member count as written.</summary>
     public int PartySize { get; init; }

@@ -1,0 +1,62 @@
+{
+ "tpov_00bb:6cf9": [
+  "W",
+  "cast announce outside a fight: PodHostScreens.CampCastSpell (the name, DS:14A8 \"casts\", the spell name DS:53CD + 0x23·id), live from the camp's Cast; PodCampCastHostTests.Camp_cast_announces_picks_the_target_and_spends_the_spell. s215 lane D: the 4 changed constants against Curse tpov_00c2:648d are the spell-name record (0x23 for Curse's 0x29, twice) and moved addresses (game-mode byte, CS strings, table base DS:53CD for DS:27BF): no play change"
+ ],
+ "tpov_00e2:2039": [
+  "W",
+  "EffectHandlers.AddEffectWithMessage (Cotab + PodRolls, PodTrigger), live through PodHost.AddEffectText with the text's PodFx key (PodTextCatalog, s187); PodHandlerTextTests. s215 lane D: the +3 / -2 instructions against Curse tpov_00e3:22e1 are the class dispatch's creature passed as a var (lea di,[bp+16]; push ss; push di; call tpov_00e2:04dd) for Curse's by-value push (call tpov_00e3:0414); :04dd never writes it (passes it to :026d / :0406 / :0487): the same play. Camp check s215 (Xvfb): Resist Fire says IS FIRE RESISTANT"
+ ],
+ "tpov_00ec:1b08": [
+  "W",
+  "the AI's lines through MonsterAi.Message (s186 lane B); the handler unit's lines through PodHost.Message -> EffectHandlers.CotabLine (HandlerLine with the PodFx key, row, pause; s187 62471efc) and the camp cast's TempleLine (PodHostScreens.CampCastSpell); PodHandlerTextTests.Feeblemind_says_its_two_lines_tpov_00ec_1b08. The two-row layout (name row 0x12, text row 0x13) is presentation, the shell's own (s193)"
+ ],
+ "tpov_00ec:2601": [
+  "W",
+  "effect message: PodHost.EffectMessage -> EffectHandlers.CotabEffectMessage (EffectGained with the PodFx key; s187); outside a fight PodOutsideEffects / the camp cast's TempleLine (FightSpells.PodLineText); PodHandlerTextTests.The_snakes_effect_message_tpov_00ec_2601; Xvfb s215: the camp's Resist Fire on Guy de Valois says IS FIRE RESISTANT"
+ ],
+ "tpov_00ec:296e": [
+  "W",
+  "healed message (\"is fully healed\" CS:294A when HP 0x1FC = max 0xB2, else \"is partially healed\" CS:295A): PodHost.HealedMessage -> EffectEvent.Healed, worded by CombatPlayer.HealedWords (fight), PodOutsideEffects (outside) and, since s215 lane D, the camp cast's TempleLine (PodHostScreens.HealedKey; it showed the event's name \"Healed\"); PodCampCastHostTests.Cure_light_wounds_says_partially_or_fully_healed_tpov_00ec_296e, PodHandlerTextTests; Xvfb s215: GUY DE VALOIS IS PARTIALLY HEALED"
+ ],
+ "tpov_0111:096e": [
+  "N",
+  "machine artifact (s215 lane D): the loaded pictures freed (heap) and the picture cache emptied: DS:AAC3 is the last loaded PIC's name (string[8], written by the PIC loader tpov_0111:01f0 at :02ad, compared with the request at :0239 with DS:AAD5 the block: equal = redraw from the buffer DS:CC1E, no disk read), so DS:AAC3 := 0 / DS:AAD5 := 0xFF force the next load. The Client loads each picture itself (PodClientView.DrawOutdoor drops the view picture); the seam is presentation, the shell's own (s193)"
+ ],
+ "tpov_00ec:0987": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): member line lit / unlit; seams PodAfterCombat MarkCurrent, PodVaultLoops, PodHost.Status (empty); drawing only (root:4b44, :1c22, :0b21, :0baa, root:1637)"
+ ],
+ "tpov_00ec:0c95": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): the AI's readying panel; seam MonsterAi.PanelRedrawn (PodKitAiCalls.Panel), PodHost.Panel empty; the Client draws its own panel"
+ ],
+ "tpov_00ec:1bef": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): the message area's clear; seams MonsterAi.Starting (MonsterAi.ActPod), PodHost.ClearMessages empty"
+ ],
+ "tpov_00ec:1cbc": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): icon frame draw; seams in PodAimRules / PodBurst"
+ ],
+ "tpov_00ec:1e6d": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): icon flash; seams PodHost.IconFlash (empty), PodAimRules / PodRays"
+ ],
+ "tpov_00ec:1f07": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): flight; its end clamp (:1eb8) is CombatFlight's; the path and frames are the Client's (PodHost.Ray empty)"
+ ],
+ "tpov_00ec:2ed1": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): screen redraw by game mode (s186 lane O: mode 2 the camp picture PIC 0x80 at (3, 3), PodClientView.DrawPicture(0x80); mode 3 tpov_010e:0000); hosts' own redraws"
+ ],
+ "tpov_00ec:324c": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): fight screen redraw; seams FightMenu.Pod.Redraw / PodUse / PodCast"
+ ],
+ "tpov_00ec:3e76": [
+  "N",
+  "presentation, the shell's own (s193) (s215 lane D): arrow picture turned to the direction; seams PodAimRules / FightSpells.Pod5eb8"
+ ]
+}

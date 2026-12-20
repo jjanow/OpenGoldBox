@@ -402,9 +402,13 @@ public sealed partial class EffectHandlers
         public void Message(EclCharacter c, PodText text, byte row, byte pause) => fx.CotabLine(c, text.CatalogueKey, row, pause != 0);
         public void ClearMessages() { }
         // PoD tpov_00ec:2601(creature, flag, text): the line from row 10 with the effect frames (Curse's tpov_00ed:218a);
-        // the handler unit always passes flag 1 (the effect picture 0x15, speed + 1 rounds; flag 0 would take the
-        // damage picture 0x17 once)
-        public void EffectMessage(EclCharacter c, byte flag, PodText text) => fx.CotabEffectMessage(c, text.CatalogueKey);
+        // the handler unit always passes flag 1 (the effect picture 0x15, speed + 1 rounds); flag 0 (the damage picture
+        // 0x17 once) comes only from the non-weapon damage tpov_00e2:1d19 (PodNonWeaponDamage)
+        public void EffectMessage(EclCharacter c, byte flag, PodText text)
+        {
+            fx.PodEffectMessageSound(flag);
+            fx.CotabEffectMessage(c, text.CatalogueKey);
+        }
         // PoD tpov_00ec:296e(creature): "fully" when HP 0x1FC = the maximum 0xB2, else "partially" (CS:294A / CS:295A,
         // the catalogue's CombatMsg.FullyHealed / PartiallyHealed), tpov_00ec:1b08(creature, text, 10, 1)
         public void HealedMessage(EclCharacter c) => fx.Emit(c, EffectEvent.Healed);
@@ -462,8 +466,9 @@ public sealed partial class EffectHandlers
         }
         public void IconFlash(byte n) { }
         public void Ray(ushort x1, ushort y1, ushort x2, ushort y2, byte a, byte b) { }
-        // PoD tpov_00ec:18ef the item off the member's list, as ROB's port takes it (PodRob.Items; the weight recount
-        // around it is the caller's [?]).
+        // PoD tpov_00ec:18ef the item off the member's list: unlinked, its link cleared, freed; no count or weight
+        // change. The callers recount with tpov_00ec:0ebf (the hammer tpov_007c:068b, DESTROY ITEMS tpov_0040:2066);
+        // 111's loop tpov_00bb:5545 does not (read s215).
         public void RemoveItem(EclCharacter c, byte[] item) => c.Items.Remove(item);
         public void AddItem(EclCharacter c, byte[] item)
         {

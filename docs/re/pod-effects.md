@@ -33,9 +33,9 @@ Each is called (creature var, node, removed) and returns with `retf 0Ah`. The no
 duration, param +3, …); for id 0x7F (`:3294`, the item-effect routine) it is an item (its effect id at +0x3D).
 
 **Cells** DS:A7D0..A7E9 (SotSB's DS:87D2.. in PoD's order): A7D0 save roll, A7D1 pending effect, A7D2 element mask,
-A7D3 / A7D4 `[?]` (doubled by 0x27, halved by 0x2A), A7D5 spell, A7D6 a floor for 0x3D's damage loop `[?]`, A7D8 damage
+A7D3 / A7D4 (unnamed; doubled by 0x27, halved by 0x2A), A7D5 spell, A7D6 a floor for 0x3D's damage loop (name only), A7D8 damage
 (word), A7DA target blocked, A7DB effect lock, A7DC several targets, A7DE attack roll (A7DF the byte above it: 0x29's
-dodge decrements it), A7E1 morale, A7E2 the other creature (far pointer), A7E6 save type, A7E7 / A7E9 `[?]`.
+dodge decrements it), A7E1 morale, A7E2 the other creature (far pointer), A7E6 save type, A7E7 / A7E9 (unnamed; the handlers move them as read).
 Other program bytes: DS:880C mode (5 a fight), DS:9CEE the current character, DS:9CF2 the party list, DS:9CFE
 (0x27 sets it), DS:94D5 (0x36), DS:AE8D (0x59), DS:A6E8 + the combatant list DS:A583 + 4·i (0x4D, 0x6B), DS:AE80
 (0x7F clears it), DS:AED7 (0x74's damage kind), DS:B16C / DS:AD3B with the routine pointer DS:AB3E (the gazes),
@@ -91,7 +91,8 @@ the front end joins the pieces. The display calls, read from the program:
   flag holds (root 047f:0d1a), then clears (`:1bef`). The handlers pass row 10 or 12 (`Message(c, text, 10, 1)`).
 - `tpov_00ec:2601`(creature, flag, text): in a fight the picture `:1e6d`(flag 1: 0x15, the effect's; 0: 0x17, the
   damage's), the line `:1b08`(text, 10, 0), then the picture's frames on the creature (DS:87F8 + 0x11 rounds for flag
-  1, once for 0). The handler unit always passes 1.
+  1, once for 0). The handler unit always passes 1. After the picture (`:2676`, read s215) `root:5a00` with DS:3DF6
+  (effect 6) for flag ≠ 0, DS:3DFC (effect 9) for 0 (docs/re/sound.md section 11; PoD Amiga words 5 / 4, section 12).
 - Out of a fight (read s188 from the bytes, `:1b76`–`:1be6`): `:1b08` takes R = 0x12 while resting (DS:AE7D ≠ 0), else
   0x11; root 4201:0217(1, R, 0x26, 0x16) clears, the name at (1, R + 1) (`:1c22`), the text by root 047f:0498 from
   (1, R + 2) to (0x26, 0x16) in colour 10; the pause flag runs root 047f:0d1a (global byte 0x11 × 100 ms) and `:1bef`,
@@ -125,5 +126,5 @@ the front end joins the pieces. The display calls, read from the program:
 
 - Id 0x75: `tpov_00a1:4c33` (the combat unit) is not part of this unit.
 - `tpov_0102:1276(creature, n)` (0x69, 0x6E), `tpov_00aa:36ba` (the drain) and `tpov_0135:0cf2` are named by role
-  only `[?]`.
+  at first; since ported: `PodRecalc.Level`, `PodTraining.HitPointsLower`, the slot's size byte (`EffectHandlers.Pod.cs` `MapIcon`).
 - The level drain on a creature with no class level reads a residue class (original-bugs.md; the port drains nothing).

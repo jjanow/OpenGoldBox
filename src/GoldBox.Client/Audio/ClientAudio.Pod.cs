@@ -94,7 +94,7 @@ public sealed partial class ClientAudio
     /// PoD Amiga's dispatcher word for DOS effect <paramref name="effect"/> (2–12, ZOUNDS.DAX block effect − 1): the
     /// handler <c>h0:20640</c> pushes operand + 1 for 2 ≤ operand ≤ 14 (<c>h0:2066c</c>: <c>addq.w #1</c>; read s214),
     /// the dispatcher plays sample word − 3. The program's own sample calls are taken to be the DOS words + 1 as well
-    /// (SotSB's rule, section 10.1); PoD's 18 call sites not compared one by one `[?]`.
+    /// (SotSB's rule, section 10.1); PoD's 18 call sites not compared one by one (sound: presentation, not chased: s193).
     /// </summary>
     public static int PodAmigaEffectWord(int effect) => effect + 1;
 

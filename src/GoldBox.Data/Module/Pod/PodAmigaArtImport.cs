@@ -17,8 +17,8 @@ namespace GoldBox.Data.Module.Pod;
 /// pens 1–3 and 19–31 from its own palette entry (PoD <c>h0:1c57e</c> + <c>h0:1c5e8</c>,
 /// <see cref="PodAmigaArt.PicturePens"/>). The 3D view, the icons and the combat grounds show in the game palette
 /// (the view's <c>h0:3b374</c> clears the picture palette; the libraries' own palette entries are not set). Pens 6 and
-/// 16 are <c>ALWAYS.TLB</c> 0's here; every in-game library carries others there and who sets them in play is not
-/// found <c>[?]</c> (pod-amiga-art.md section 2).</item>
+/// 16 are a presentation choice (s193, <see cref="SetPens6And16"/>): who sets them in play is not found
+/// (pod-amiga-art.md section 2).</item>
 /// <item>Sprites: SPRIT tile k (cropped) is DOS frame k, placed at minus its column and row offsets in DOS's 88 × 88
 /// frame (the draw <c>h0:2da52</c> puts tile k at text cell (3, 3) less the offsets; 86 of 87 tiles fit DOS's frame
 /// there exactly by mask).</item>
@@ -104,9 +104,11 @@ public static class PodAmigaArtImport
                         continue;
                     }
                     var palette = (byte[])game.Clone();
-                    if (lib.Own && OwnPalette(e, library.Type) is { Length: >= 96 } own)
+                    var own = OwnPalette(e, library.Type) is { Length: >= 96 } o ? o : null;
+                    if (lib.Own && own is not null)
                         foreach (int k in PodAmigaArt.PicturePens)
                             own.AsSpan(3 * k, 3).CopyTo(palette.AsSpan(3 * k));
+                    SetPens6And16(palette, lib.Category == "combatGround" ? own : null);
                     var frames = lib.Shape switch
                     {
                         Shape.Still => Still(tiles, dosFrames),
@@ -122,6 +124,21 @@ public static class PodAmigaArtImport
                 }
             }
         return (blocks, skipped, read);
+    }
+
+    /// <summary>The grey every in-game library's palette has in pen 6 (<c>ALWAYS.TLB</c> 0 has 0x88 there).</summary>
+    public static readonly byte[] Pen6 = [0xAA, 0xAA, 0xAA];
+
+    /// <summary>
+    /// Pens 6 and 16, a presentation choice (s193; who sets them in play is not found, pod-amiga-art.md section 2): pen 6
+    /// is <see cref="Pen6"/>, the grey every in-game library carries; pen 16 is a combat ground's own (its library
+    /// entry's palette: a ground colour per set, as Curse's ground pen 8), else <c>ALWAYS.TLB</c> 0's.
+    /// </summary>
+    internal static void SetPens6And16(byte[] palette, byte[]? groundOwn)
+    {
+        Pen6.CopyTo(palette.AsSpan(3 * 6));
+        if (groundOwn is { Length: >= 96 })
+            groundOwn.AsSpan(3 * 16, 3).CopyTo(palette.AsSpan(3 * 16));
     }
 
     /// <summary>A still: the id's tiles are the DOS frame's items (same size, same count), stacked top to bottom.</summary>

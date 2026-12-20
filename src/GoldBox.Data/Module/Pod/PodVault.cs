@@ -80,7 +80,7 @@ public static class PodVault
     /// <summary>
     /// The file <c>tpov_006e:30b1</c> reads: <c>tmpVault.dat</c> when DS:D924 ≠ 0, else slot DS:D925's
     /// <c>VAULTx.DAT</c> (directory DS:8750 for slot Z, else DS:93D4). A missing file reads nothing (<c>root:618e</c>
-    /// fails: the treasure keeps what it held <c>[?]</c>). With DS:D925 = 'Z' the file is erased after reading
+    /// fails: the treasure keeps what it held; file handling, s193). With DS:D925 = 'Z' the file is erased after reading
     /// (<c>:32aa</c>–<c>:32b7</c>).
     /// </summary>
     public static (string Name, bool EraseAfter) LoadName(bool changed, char currentSlot) =>

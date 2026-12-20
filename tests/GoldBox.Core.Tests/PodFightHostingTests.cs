@@ -108,7 +108,13 @@ public class PodFightHostingTests
         var effects = new List<int>();
         g.Hooks.Sound = (music, n) => { if (!music) effects.Add(n); }; // root:5a00 (s192: the fight had no sink)
         Fight? seen = null;
-        PodHostScreens.RunFight = f => { seen = f; f.Run(); };
+        int fled = 0;
+        PodHostScreens.RunFight = f =>
+        {
+            seen = f;
+            f.Run();
+            fled = f.List.Count(c => c[FightRules.Hostile] == 1 && c[FightRules.Status] == 3 && c[FightRules.Hp] > 0);
+        };
         try
         {
             g.Begin();
@@ -122,9 +128,12 @@ public class PodFightHostingTests
         Assert.NotNull(fx.PodEngine);
         // the fight ends by the program's own rules: a side out, or 15 rounds with no attack (the round limit,
         // Fight.Pod.cs); headless every member acts through PoD's AI tpov_0062 with its stand-ins (pod-combat-ai.md
-        // section 21), so this run ends on the idle limit with two members standing
+        // section 21); seed 1 ends with the hostile side out: the hostiles' +0x147 = 0x80 and global byte 0x1A = 0 make
+        // the morale tpov_0062:11e7 send them fleeing once their side is hurt (pod-combat.md "Headless"), so most flee
         Assert.True(seen.Rounds < 1000);
-        Assert.True(seen.State.TeamCount[0] == 0 || seen.State.TeamCount[1] == 0 || seen.State.RoundLimit <= seen.State.RoundCounter);
+        Assert.Equal(0, seen.State.TeamCount[1]);
+        Assert.True(seen.State.TeamCount[0] > 0);
+        Assert.True(fled > 0);
         Assert.DoesNotContain(fx.Diagnostics, d => d.Contains("tpov_00ec:2c22", StringComparison.Ordinal));
         // the fight's sounds are PoD's own effects (PodSoundWords): hits DS:3DF8 among them, nothing outside the table
         Assert.IsType<PodFightSound>(seen.State.Sound);
@@ -136,6 +145,55 @@ public class PodFightHostingTests
         Assert.Equal(0, after.PartyGone);
         Assert.Empty(g.Vm.PodMonsters);
         Assert.Contains(player.Log, l => l == "key" || l.Contains("Press button", StringComparison.OrdinalIgnoreCase)); // the summary's wait
+    }
+
+    /// <summary>The gate (spell 126, PoD <c>tpov_00bb:62b4</c>) cast by a party member from save <c>gate_summon</c>: two
+    /// of the ten great basilisks waiting (status 9, COMBAT's terrain fighters <c>tpov_0055:1740</c>) come in on the
+    /// caster's side (+0x1EF := 0), and from the next round each takes its own turn through PoD's AI and attacks the
+    /// hostiles. Seed 1's black mages kill the 45-HP basilisks within round 0, so the test gives them 250 HP once in.</summary>
+    [PodFact]
+    public void Gated_basilisks_take_party_side_turns_and_attack_the_hostiles()
+    {
+        if (Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "gate_summon", "SAVGAMA.PTY")) is null)
+            return;
+        var g = FromSave("gate_summon", new PodGameTests.QueuePlayer());
+        bool cast = false, ran = false;
+        var gated = new List<EclCharacter>();
+        var turns = new HashSet<EclCharacter>();
+        var targets = new List<EclCharacter>();
+        PodHostScreens.RunFight = f =>
+        {
+            f.TurnStarted = c =>
+            {
+                if (gated.Contains(c))
+                    turns.Add(c);
+                if (cast || !c.Name.StartsWith("CLARISSA", StringComparison.Ordinal))
+                    return;
+                cast = true;
+                ran = ((FightSpells)f.Spells).PodCastNowAi(f, c, 126);
+                foreach (var b in f.List.Where(b => b.Name.StartsWith("GREAT BASILISK", StringComparison.Ordinal) && b[FightRules.Status] == 0))
+                {
+                    gated.Add(b);
+                    b[FightRules.Hp] = 250;
+                }
+            };
+            f.AttackStarting = (a, d) => { if (gated.Contains(a)) targets.Add(d); };
+            f.Run();
+        };
+        try
+        {
+            g.Begin();
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
+        Assert.True(ran);
+        Assert.Equal(2, gated.Count);
+        Assert.All(gated, b => Assert.Equal(0, b[FightRules.Hostile]));
+        Assert.Equal(2, turns.Count);
+        Assert.NotEmpty(targets);
+        Assert.All(targets, d => Assert.Equal(1, d[FightRules.Hostile]));
     }
 
     /// <summary>On a PoD map the downed and place paths run PoD's tpov_0135:0f14 / :122b (PodCombatSquares):

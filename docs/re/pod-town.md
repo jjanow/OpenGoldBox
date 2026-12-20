@@ -75,7 +75,7 @@ read s176, `PodVaultRules.DepositItem`): the let-go test `tpov_00aa:0f54` (a rea
 asks), a 63-byte copy at the **end** of DS:A7CA with its link cleared, the item off the member, the recount. The save
 step renames `tmpVault.dat` (pod-save.md). DOSBox-X: 75 platinum
 and one item deposited, `TMPVAULT.DAT` equal but the item's name field (rebuilt by the naming routine for display).
-(The list position and the readied case, `[?]` until s176, are read: end of the list, refused.)
+(The list position and the readied case, open until s176, are read: end of the list, refused.)
 
 **The loop, ported whole (s183):** `PodVaultLoops.Menu` against `tools/scripts/pod_vault_oracle.py` (fixture
 `pod/program-v1.10/pod_vault.json.gz`, 400 / 400 equal, `PodVaultLoopsProgramTests`; read with capstone over GAME.OVR,
@@ -90,13 +90,13 @@ picked (`tpov_00aa:2f7b`), the line lit; any other extended key does nothing. Mo
 box) then the box cleared (root `047F:0F07`(1, 17, 38, 22)); Items is followed by the clear. View's and the Items page's
 redraw flag [bp-0Bh] is written and never read. Exit: DS:93D4 + CS:0001 "tmpvault.dat" to the writer `tpov_006e:3314`,
 then the treasure reset. On the host (`PodHostScreens.Vault`): Take is the loot's take (`PodAfterCombat.Take`), the
-folder test always passes (a machine check on the save folder), the game mode is put back after the visit `[?]` (the program leaves DS:880C at 10; who sets it next after COMBAT's vault is not read; the host restores it so a later View is not in the vault's Deposit mode).
+folder test always passes (a machine check on the save folder), the game mode is put back after the visit: the vault leaves DS:880C at 10 and COMBAT's tail (`tpov_0040:12d8`) sets it to 3 while global byte 0x21 = 0, else 4 (`EclVm.PodCombat`, `CombatEndGameModes`; s215 W3); the host's restore keeps a later View out of the vault's Deposit mode.
 
 ## 5. ROB (0x28, `tpov_0040:1556`)
 
 Sorted s176 (`PodRob`): money `tpov_0055:1314` = Trunc(word × (100 − pct) / 100.0) in TP Real (`root:9352` is
 Trunc: CH = 0 into `root:92cc`; Round would be `root:935a`), the same as Curse's (`EclPartyRules.RobMoney`); the
-pod-ecl.md `[?]` "Trunc or Round" is closed. Items `tpov_0055:1399`: the chance is a by-value byte, so it **starts
+pod-ecl.md's old question "Trunc or Round" is closed. Items `tpov_0055:1399`: the chance is a by-value byte, so it **starts
 again from operand 3 for each member** (the VM had carried it across members: fixed) and is lowered in place over
 one member's items. **The per-item carry-over is ported as is**: PoR, Curse and SotSB do the same, the ports keep it,
 and it plays as a rule (each heavy or bulky item lowers the chance for itself and the member's later items), not a
@@ -104,6 +104,14 @@ fault. A readied
 item goes through the unready `tpov_00aa:1845`, which works on the current character DS:9CEE (its hands, slots and the
 item handler `tpov_00aa:1675` for +0x3E ≥ 0x80): a whole-party ROB unreadies on the wrong member (original bug,
 fixed: the VM calls `PodUnready(member, item)`, default clears +0x34). Then the removal `tpov_00ec:18ef`.
+No recount (s215 lane W4): neither the handler `tpov_0040:1556`, nor `tpov_0055:1399` (callees `tpov_00e2:1374`,
+`tpov_00aa:1845`, `tpov_00ec:18ef` only), nor `tpov_0055:1314` or the unready calls `tpov_00ec:0ebf`, so the item
+count 0x1A6 and the weight 0x1E1 keep their old values until the next recount (DESTROY ITEMS does recount). The VM
+matches (test `PodVmTests.Rob_takes_items_without_a_recount`). Since s215 W4 the game attaches `PodUnready` to the
+program's unready with its item handler (`PodHostScreens.RobUnready`, `PodReady.Ready` / `Handler`), before only +0x34
+was cleared, so a taken effect item (kind 0x80 and above) left its effect behind; test
+`PodHostWiringTests.Rob_unready_runs_the_item_handler_on_the_member`. A cursed readied item keeps +0x34 and goes all
+the same; the program's "It's Cursed!" line on that path is not shown.
 
 ## 6. Not ported yet
 
@@ -276,7 +284,7 @@ read s186). DS:AE61 := 0; in a fight a spell with table byte 11 (DS:6525 + 16 ×
 `tpov_00ec:2cf6`(record), which ends the turn (combat record bytes 0, 3, 5, 6 cleared) and answers 1, so a scroll a
 thief failed to read in a fight loses that spell anyway (kept as the program; a question for the user). Done: a
 scroll loses the spell (`tpov_00bb:6c6b`); an item with charges +0x3C loses one of its count +0x39 when above 1, else
-a charge, and leaves the list at 0 (`tpov_00ec:18ef`). The first call in a fight is `tpov_00ec:324c` (not read `[?]`);
+a charge, and leaves the list at 0 (`tpov_00ec:18ef`). The first call in a fight is `tpov_00ec:324c` (52 bytes: `tpov_0135:00e5`, then `tpov_0135:0a4d`(8, 0xFF, the active creature's cell + 3): the view centred on it; presentation, s215);
 the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
 
 ## 17. Town screens (`PodTownScreens`)

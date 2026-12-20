@@ -131,7 +131,7 @@ public static partial class PodHostScreens
             g.Player.WaitKey();
         }
         /// <summary>PoD <c>tpov_006b:0ee9</c>'s list on the shell's DISPLAY (<see cref="ShellMagic.Display"/>): the members'
-        /// names as headings, each named effect's line (its id: the names of CS:0EB5's set are not read [?]), the none line.</summary>
+        /// names as headings, each named effect's line (its id: the names of CS:0EB5's set are not read: display text, presentation, s193), the none line.</summary>
         public void DisplayList(IReadOnlyList<PodDisplayEntry> entries)
         {
             var members = g.Memory.Party?.Members ?? [];

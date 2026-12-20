@@ -539,7 +539,14 @@ public sealed partial class Fight
     {
         byte type = item.Length > 0x2E ? item[0x2E] : (byte)0;
         if (Pod) // PoD tpov_00a1:27fa: one sound before the flight, DS:3E02 for an arrow, DS:3DFC for anything else
-            State.Sound.PodEffect(PodAimRules.Arrows.Contains(type) ? Sound.PodSoundWords.Arrow : Sound.PodSoundWords.Thrown);
+        {
+            if (PodAimRules.Arrows.Contains(type))
+                State.Sound.PodEffect(Sound.PodSoundWords.Arrow);
+            else if (PodAimRules.Set14.Contains(type)) // DOS :28b8 DS:3DFC; PoD Amiga h0:a05c word 7 (sound.md section 12)
+                State.Sound.PodEffect(Sound.PodSoundWords.Thrown, 7);
+            else
+                State.Sound.PodEffect(Sound.PodSoundWords.Thrown);
+        }
         else
         {
             State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry

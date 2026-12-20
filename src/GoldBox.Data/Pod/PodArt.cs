@@ -6,7 +6,7 @@ namespace GoldBox.Data.Pod;
 /// <summary>
 /// The colours a Pools of Darkness VGA block owns (docs/re/pod-art.md sections 2–4): <see cref="Count"/> colours from
 /// <see cref="First"/> of the 256-entry screen palette, their 6-bit RGB, the EGA remap nibbles the EGA / Tandy modes
-/// draw them with, and the tail the loaders skip <c>[?]</c>.
+/// draw them with, and the tail the loaders skip (machine bytes, s193).
 /// </summary>
 public sealed record PodColours(int First, int Count, byte[] Rgb6, byte[] Remap, byte[] Tail)
 {
@@ -133,7 +133,7 @@ public sealed record PodStill(int Width, int Height, int X, int Y, PodColours Co
     }
 }
 
-/// <summary>One frame of a <see cref="PodAnimation"/>: the delay byte <c>[?]</c> and the unpacked bytes as stored (the
+/// <summary>One frame of a <see cref="PodAnimation"/>: the delay byte (presentation, not chased: s193) and the unpacked bytes as stored (the
 /// base frame whole, every other frame an XOR delta against it).</summary>
 public sealed record PodAnimationFrame(int Delay, byte[] Pixels);
 

@@ -82,7 +82,7 @@ public static class PodProgramImport
                 result.Notes.Add("rules tables not found in the program: " + string.Join(", ", missing));
             if (set.TurnUndead is null)
                 result.Notes.Add("rules/turnUndead.json: the turn-undead table's reader tpov_00a1:11ef not found");
-            result.Notes.Add("not located in PoD's program [?]: random items, temple (re/pod-program-tables.md section 6)");
+            result.Notes.Add("no table in PoD's program: random items are code (tpov_0055:1abe, PodTreasureMaker), the temple lists spell names (re/pod-program-tables.md section 6)");
         }
 
         PodSound.Import(gameDir, moduleDir, result, Out);

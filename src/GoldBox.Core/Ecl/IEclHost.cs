@@ -250,8 +250,8 @@ public interface IEclHost
     void Journal(byte entry) { }
 
     /// <summary>
-    /// PoD YESNO (0x22, <c>tpov_0040:1677</c>): the "Yes No" menu with the prompt DS:278C (whatever was last put there
-    /// `[?]`). True for Yes. Default: the horizontal menu's first choice.
+    /// PoD YESNO (0x22, <c>tpov_0040:1677</c>): the "Yes No" menu with the prompt DS:278C (whatever was last put there: the
+    /// prompt text is presentation, s193; pod-ecl.md section 3). True for Yes. Default: the horizontal menu's first choice.
     /// </summary>
     bool YesNo() => HorizontalMenu(["Yes", "No"]) == 0;
 
@@ -260,7 +260,8 @@ public interface IEclHost
 
     /// <summary>
     /// PoD SOUND (0x2C, <c>tpov_0040:24cd</c>): <paramref name="music"/> = piece n (<c>root:5a31</c>, v &gt;= 0x80, n = v &amp;
-    /// 0x7F), else sound effect n (<c>root:5a00</c>, 2 &lt;= v &lt;= 14). Which routine is music is read from their shape `[?]`.
+    /// 0x7F), else sound effect n (<c>root:5a00</c>, 2 &lt;= v &lt;= 14). <c>root:5a31</c> loads and plays a song block, <c>root:5a00</c>
+    /// an effect (docs/re/sound.md, PoD songs; <c>PodSoundUnit</c>); sound is presentation (s193).
     /// </summary>
     void Sound(bool music, byte number) { }
 
@@ -301,7 +302,9 @@ public interface IEclHost
 
     /// <summary>
     /// PoD DAMAGE's apply <c>tpov_0055:157f</c> (OVR 0x7B6A) on a member in play: the line and the hit. Default: the HP
-    /// byte (0x1FC) lowered, floored at 0; what the routine does at 0 is not read `[?]`.
+    /// byte (0x1FC) lowered, floored at 0, a stand-in for hosts without PoD's rules. The game's host ports the routine (read
+    /// s186: <c>PodGameHost.PodApplyDamage</c>, the hit <c>tpov_00ec:2851</c> making a member at 0 unconscious, past it dying or
+    /// dead).
     /// </summary>
     void PodApplyDamage(EclCharacter member, int damage) =>
         member[CreatureField.Hp] = (byte)Math.Max(0, member[CreatureField.Hp] - damage);

@@ -10,7 +10,7 @@ public sealed partial class PodEffects
     /// PoD DS:A7E6 + 4·id after the builder tpov_007c:32f6: each id's handler, as its tpov_007c offset (four hex digits)
     /// or a full unit:offset outside the unit (id 0x75: tpov_00a1:4c33, the combat unit). Ids 0x53, 0x54, 0x55, 0x5A,
     /// 0x5B, 0x60 and 0x7C stay nil after this builder (SotSB's spell-table builder sets two such ids: the PoD
-    /// spell unit's builder tpov_00bb:6dfb is lane E's; <c>[?]</c> until it is run); ids above 0x7F are nil.
+    /// spell unit's builder tpov_00bb:6dfb is lane E's); ids above 0x7F are nil.
     /// </summary>
     public static readonly IReadOnlyDictionary<int, string> Table = new Dictionary<int, string>
     {

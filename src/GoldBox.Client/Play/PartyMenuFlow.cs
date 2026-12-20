@@ -452,6 +452,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
             CotabNames = Resources?.CotabItemNames ?? false,
+            PodNames = Resources?.PodItemNames ?? false,
             IsScroll = Resources?.IsScroll ?? (_ => false),
             ItemTypes = items ?? Resources?.ItemTypes,
             Halt = Halt,
@@ -493,7 +494,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     private CombatText CombatTexts => Resources?.CombatTexts ?? new CombatText();
 
     private string ItemName(byte[] item) =>
-        ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false).Trim().ToUpperInvariant();
+        ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false, Resources?.PodItemNames ?? false).Trim().ToUpperInvariant();
 
     /// <summary>
     /// View's Items (0x21F32): its page (<see cref="ItemsPages"/>, black outside a fight) with the list routine 0x2D669,
@@ -647,7 +648,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             armour = eq[FightRules.SlotBodyArmour];
         }
         return SheetRules.Por(r, c, weapon, armour,
-            it => ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames).Trim().ToUpperInvariant(),
+            it => ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames, pod: r.PodItemNames).Trim().ToUpperInvariant(),
             WeaponSetQol.Spare(c, weapon, table));
     }
 

@@ -292,7 +292,7 @@ items, 81 monsters, 137 monster items, 119 monster effects, 128 item types, 390 
   wall-set slots** (three × WALLDEF id word, slot word; −1 = empty) at 12,808, the party count at 12,820 and eight
   41-byte member stems at 12,821. Full table: `cotab-character-format.md` "Save game"; writer/reader
   `tpov_00a1:3f5e` / `:37b5` (OVR 0x1F68F / 0x1EEE6). PoR is 13,137 (the 12 slot bytes are the whole difference).
-  SotSB (5,469) is the first game that drops the script bytes.
+  SotSB (5,469) drops the script bytes; Champions of Krynn (1990, the same 5,469) already did (`survey-cok.md` section 6).
 - The shipped slot A: disk 2, party 6 at (7, 13) facing N, **$4BF2 = 0 and an empty script area**, slot 1 = WALLDEF
   id 0, $4BE6 = 1, game speed $4BFC = 4. So it is a fresh-start save: loading it starts script 1 (section 1.1).
 - **Member files**: `CHRDATxn.SAV` (422), `.SWG` (63-byte items, absent when empty) and `.FX` (9-byte effects); PoR's

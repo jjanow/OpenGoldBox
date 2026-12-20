@@ -39,8 +39,17 @@ public sealed partial class EffectHandlers : IPodTerrainCalls
     /// <summary>The calls out of <see cref="TerrainPod"/>; null = this engine's own.</summary>
     public IPodTerrainCalls? PodTerrainCalls { get; set; }
 
-    /// <summary>PoD DS:A7DC: set while the terrain check runs (<c>tpov_00e2:0caf</c>), <c>[?]</c> its readers.</summary>
-    public bool PodInTerrain { get; private set; }
+    /// <summary>PoD DS:A7DC: set while the terrain check runs (<c>tpov_00e2:0caf</c>: 1 at <c>:0cc3</c>, 0 at
+    /// <c>:1121</c>). It is the multi-target cell (<see cref="EffectCells.MultiTarget"/>, set by the spells' area
+    /// routines), and its one reader is Mirror Image's handler <c>tpov_007c:0903</c> (<c>:093a</c>; a scan of every
+    /// overlay unit finds no other): with it set, an image takes the terrain's damage only when the cloud's spell
+    /// (DS:A7D5: 34, 91, 101) has table byte DS:6528 + 16·spell = 0. The check also leaves the cell 0, clearing a cast's
+    /// flag, as the program does.</summary>
+    public bool PodInTerrain
+    {
+        get => Cells.MultiTarget != 0;
+        private set => Cells.MultiTarget = (byte)(value ? 1 : 0);
+    }
 
     /// <summary>PoD's record bytes the terrain check reads: +0x13A (Stinking Cloud passes a creature with it set) and the
     /// kind byte +0x1A5 (bits 0x18: no Stinking Cloud; bit 0x10: no Cloudkill).</summary>

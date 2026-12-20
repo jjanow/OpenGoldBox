@@ -60,7 +60,7 @@ public static class PodExplore
     /// <summary>
     /// DS:6D0A (PoD v1.10): the clock counters' limits, counters $0005–$000B (global bytes 4–10). Unit 1 is the minute
     /// (the effect countdown counts in it), 2 ten minutes, 3 the hour, 4 the day, 5 the month, 6 the year; unit 0 a tenth
-    /// of a minute by its limit [?] (no caller in the exploring code advances it).
+    /// of a minute by its limit (no play effect) (no caller in the exploring code advances it).
     /// </summary>
     public static readonly ushort[] ClockLimits = [10, 10, 6, 24, 30, 12, 100];
 
@@ -112,7 +112,7 @@ public static class PodExplore
     }
 
     /// <summary><c>tpov_012a:05b9</c>(facing, y, x) (PoD): the wall type 0–15 of a face (planes 0 and 1); 0 for a facing that
-    /// is not cardinal (the program leaves its local unset there [?]).</summary>
+    /// is not cardinal (the program leaves its local unset there: stack residue, s193).</summary>
     public static byte Wall(AreaMap map, int script, int x, int y, int facing) =>
         Facing.IsCardinal(facing) ? (byte)Rule(map, script).Wall(x, y, facing) : (byte)0;
 
@@ -339,7 +339,7 @@ public static class PodExplore
     /// taken in passes of at most 10 minutes; each pass walks the list's members (1-based k) whose flag is set,
     /// clears the flag and walks the member's effects (9 bytes: id, the word duration at +1): duration 0 never runs
     /// out; above the pass the duration goes down by it and the flag is set again; else the effect ends
-    /// (<c>tpov_00e2:0104</c>, the spells' removal: <paramref name="expired"/>; null removes it from the list only [?]).
+    /// (<c>tpov_00e2:0104</c>, the spells' removal: <paramref name="expired"/>; null removes it from the list only: a port fallback, PodGame always passes PodGame.ExpireEffect).
     /// </summary>
     public static void CountDownEffects(EclMemory m, int unit, int count, IReadOnlyList<EclCharacter> party,
         Action<EclCharacter, byte[]>? expired = null)

@@ -55,4 +55,25 @@ public class PodItemNamesProgramTests
         }
         Assert.Equal(1000, n);
     }
+    /// <summary>The Client's shared entry <see cref="ItemNames.Compose"/> with <c>pod</c> set is PoD's routine
+    /// <c>tpov_00ec:0484</c> (the names the Client's pages show for a PoD module).</summary>
+    [OracleFact]
+    public void The_shared_name_entry_takes_pod_names()
+    {
+        var recalc = GoldBox.Data.Pod.PodProgram.RecalcFor(Support.PodData.Dir!)!;
+        using var doc = JsonDocument.Parse(File.ReadAllText(FixturePath!));
+        int n = 0;
+        foreach (var c in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            if (c.GetProperty("column").GetInt32() != 0)
+                continue;
+            var item = Convert.FromHexString(c.GetProperty("item").GetString()!);
+            int party = c.GetProperty("party").GetInt32();
+            bool detect = c.GetProperty("detect").EnumerateArray().Any(x => x.GetInt32() < party);
+            string want = PodItemNames.Compose((byte[])item.Clone(), w => PodItemNames.Word(recalc.D, w), detect);
+            Assert.Equal(want, ItemNames.Compose((byte[])item.Clone(), w => PodItemNames.Word(recalc.D, w), detect, pod: true));
+            n++;
+        }
+        Assert.True(n > 0);
+    }
 }

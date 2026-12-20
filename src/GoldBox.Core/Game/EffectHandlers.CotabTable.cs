@@ -30,6 +30,21 @@ public sealed partial class EffectHandlers
         }
     }
 
+    /// <summary>
+    /// PoD <c>tpov_00ec:2601</c>'s sound (bytes read s215): in a fight (DS:880C = 5), after the picture, flag ≠ 0 plays
+    /// DS:3DF6 (effect 6), flag 0 DS:3DFC (effect 9) through root:5a00; PoD Amiga's h0:1a510 plays words 5 / 4 there
+    /// (docs/re/sound.md section 12). Before s215 the engine played nothing here.
+    /// </summary>
+    internal void PodEffectMessageSound(byte flag)
+    {
+        if (!InCombat)
+            return;
+        if (flag != 0)
+            _fight.Sound.PodEffect(6, 5);
+        else
+            _fight.Sound.PodEffect(Sound.PodSoundWords.Thrown, 4);
+    }
+
     /// <summary>PoD <c>tpov_00ec:1b08</c>(creature, text, pause 1, row 10) from a spell routine: the message line, as
     /// Curse's <see cref="CotabLine"/>.</summary>
     internal void PodLine(EclCharacter c, string key) => CotabLine(c, key, 10, true);

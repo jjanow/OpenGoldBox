@@ -12,7 +12,7 @@ public sealed partial class PodEffects
     /// <summary>PoD DS:6DB9 + class: the class bit (PodTraining.ClassBits) the drain hands tpov_00aa:36ba as its mask.</summary>
     public byte[]? ClassTable { get; set; }
 
-    /// <summary>PoD DS:AE8A: spare memorised spells of class 2 the drain's spell trim keeps <c>[?]</c>.</summary>
+    /// <summary>PoD DS:AE8A: spare memorised spells of class 2 the drain's spell trim keeps; only ever zeroed (camp <c>tpov_006b:05c9</c>) and lowered while above 0, so it stays 0 (docs/re/pod-camp.md, slot table).</summary>
     public byte CellAE8A { get; set; }
 
     private bool RunDrain(string routine, EclCharacter c)

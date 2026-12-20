@@ -19,7 +19,7 @@ string[40] at DS:11B9 + 0x2A·k with its enabled byte at DS:11E2 + 0x2A·k; the 
 (`tpov_0108:22b0` / `:1d45`) of the enabled names, and the picked name is matched back to k. Each pass (when the list
 is rebuilt): with no current character (DS:9CEE nil) the class change is off; else `tpov_00ec:07c0(0x42, record)` and
 Train and the class change are on when the global byte [DS:87F8] + 0x2F is above 0 (Create holds it at 0xFF while
-it trains; Begin Adventuring clears it: training is offered only before the party sets out `[?]`); Drop, Modify, View, Remove,
+it trains; Begin Adventuring clears it: training is offered only before the party sets out, as read); Drop, Modify, View, Remove,
 Save and Begin are on with a current character; Load and Initialize only without one.
 
 | k | Word (DS:11B9 + 0x2A·k) | On at start | Routine |
@@ -188,7 +188,7 @@ SotSB's routine (`sotsb-start-menu.md` "Create") on PoD's record:
   cleared; a cleric: slot 0x17D := 2, `tpov_0102:0594`, every spell of the table DS:651A (16 bytes a spell: class,
   level) with class 0 and level 1. Platinum 0x14B := 200; 0xB2, 0x17C, 0x1FC := 0; the hit points
   `tpov_00aa:36ba(1, classes, 0xFF)`; then Train in creation mode until nothing rises (the global byte [DS:87F8] +
-  0x2F is 0xFF meanwhile, read by none of the ported routines `[?]`). The line of levels (level + old level for each
+  0x2F is 0xFF meanwhile, read by none of the ported routines: no effect here). The line of levels (level + old level for each
   class held, or with an old level below the human's first class level, joined by "/") at column 7, row 7, colour 15;
   the page parts `tpov_00aa:0791`, `:063d`.
 - **Name:** the name prompt (`root:4f01`, 15 characters) until not empty and not starting with 1..9 (CS:06B6);
@@ -357,7 +357,7 @@ slot 0x193. Byte adds throughout.
   `:02ae`, `:12e6` (movement 0x1FD), the AC sum into 0x1F2 and 0x1F3. It reaches the effect and item handlers
   (lanes E and the items' lane); its callers here (Create, Modify, the import) take it through their interfaces.
 - **The menu unit** `tpov_0108`: ported in section 9 (s176 lane M3); the mouse-click pairs stay N there.
-- **The ability line** `tpov_00aa:0ae5(lit, ability)` (lane M's `[?]`, read s176 lane M2): drawing only (no record
+- **The ability line** `tpov_00aa:0ae5(lit, ability)` (read s176 lane M2): drawing only (no record
   write, no Random): the row 9 + ability cleared (root:1637), the value (`tpov_00ec:142f`) and the line drawn
   (root:4b44) in colour 13 lit, 10 unlit; Strength 18 adds the exceptional "(nn)"; a current value unlike the
   permanent one adds the permanent. With the page `tpov_00aa:0041`: the Client's character page.
@@ -422,7 +422,7 @@ be in rising order.
    drops when the last frame DS:AA33 is below 2; each pass with the flag and DS:AA33 above 0, once DS:AA16 + frame
    tenths (× 10 GetTime hundredths) have passed since the last turn, the next frame (past DS:AA33 back to the loop
    frame DS:AA32) is drawn and the turn time restarts; a frame whose delay byte is 99 stops the animation (this closes
-   `VgaAnimation`'s `[?]` on DS:AA16); with DS:AA08 the four colour cycles (`VgaPictures`, PoD
+   `VgaAnimation`'s open question on DS:AA16); with DS:AA08 the four colour cycles (`VgaPictures`, PoD
    `:1240` / `:1309`); with DS:AAE8 / AAEA set, the answer DS:AAEC once that many hundredths have passed (the timer
    starts at the menu's entry).
 5. Keys (root:6977 / root:6887; the Client's input):
@@ -472,7 +472,7 @@ Arguments: prompt, words, left, top, right, bottom, the list (0x2E-byte nodes: t
 - Dead code: the second 0x50 test (a page up) and the DS:AAE5 step at `:1f2f`–`:1f44` (both flags are cleared just
   before). The Exit word's index is compared without the flag: with the flag on it is set on every pass; with it off it is
 unwritten stack (whatever the frame held), which the model takes as no match.
-- `[?]` A lit row on no node (an index below the list's end when the window has only labels or empty rows) reads the
+- (Machine artifact, s193.) A lit row on no node (an index below the list's end when the window has only labels or empty rows) reads the
   text through a nil pointer (memory 0000:0000); not reached by the game's callers that we know of, left out.
 - Mouse (N, the Client's own): with DS:C5C5 and DS:AAE7 a click on a row of the row table lights that row (the same
   row again accepts it, `:1cfe`).
@@ -569,7 +569,7 @@ their own segment 047F (base 0x47F0): CS:070F is the one-space string, CS:09EA t
   until a key waits or the device answers: mouse `root:67e8` (buttons 1 Return, 2 Escape, DS:C5C5 := 1), joystick
   `root:6735` (`root:72ed`: a direction below 8 is the keypad digit DS:7D72 = 8 9 6 3 2 1 4 7, else button 1 Return,
   2 Escape); then a waiting key is read over it. Other mouse buttons (3) or a joystick with no direction and a third
-  button value end the wait with **no key**: the routine returns its key byte unset (stack leftover) `[?]`; the
+  button value end the wait with **no key**: the routine returns its key byte unset (stack leftover; machine artifact, s193); the
   Client maps its pad and mouse itself.
 - **Str of a byte `root:57a2`** (`PodInput.Str` (removed s194), all 256 equal). `root:5887` is the glyph routine's Tandy pixel
   write (DS:8834 = 1): N, the engine draws EGA / VGA.

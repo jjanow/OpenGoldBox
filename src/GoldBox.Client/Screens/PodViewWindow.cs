@@ -23,7 +23,7 @@ public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientVi
 
     /// <summary>
     /// The outdoor picture on the screen: the script's while it is up, else on the overland the map DS:7D08[$003A]
-    /// (<see cref="PodViewRedraw.OutdoorPictures"/>; a $003A past the table is the program data after it [?]: none).
+    /// (<see cref="PodViewRedraw.OutdoorPictures"/>; a $003A past the table is the program data after it: machine artifact, s193; none).
     /// </summary>
     private int? Outdoor
     {

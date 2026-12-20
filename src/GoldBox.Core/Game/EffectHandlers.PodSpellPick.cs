@@ -6,6 +6,12 @@ namespace GoldBox.Core.Game;
 // start tpov_005f:010e sets to tpov_00a1:0057 = PoD tpov_00a1:1f46; s176 lane E3, docs/re/pod-spells.md section 8).
 public sealed partial class EffectHandlers
 {
+    /// <summary>A pick's aim on the fight's spells: the range PoD <c>tpov_00bb:0d5b</c> (<see cref="FightSpells.Range"/>)
+    /// and the casting level <c>tpov_00ec:2d90</c>(0, spell) (<see cref="FightSpells.CasterLevel"/>, no cap), 0x4F's
+    /// budget in <see cref="PodAim.Pick"/>'s mode 5 (wired s215).</summary>
+    internal static PodAim PodPickAim(Fight f, FightSpells s) =>
+        new(f, s.Table) { RangeSeam = s.Range, CastLevelSeam = s.CasterLevel };
+
     /// <summary>[Test seam] The fight pick (spells, spell) → found; the oracle answers it from the case.</summary>
     internal Func<FightSpells, int, bool>? PodSpellPickSeam { get; set; }
 
@@ -18,7 +24,7 @@ public sealed partial class EffectHandlers
     {
         if (PodSpellPickSeam is { } seam)
             return seam(s, spell);
-        var aim = new PodAim(f, s.Table) { RangeSeam = s.Range }; // PoD tpov_00bb:0d5b (FightSpells.PodRange)
+        var aim = PodPickAim(f, s);
         bool found = aim.Pick(spell, ai: true);
         s.Targets.Clear();
         s.Targets.AddRange(aim.Targets);

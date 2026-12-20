@@ -22,14 +22,14 @@ public interface IPodCreationRules
     /// <summary>PoD <c>tpov_0102 @02f5(record)</c>: the class recalculation (inside Train).</summary>
     void ClassRecalc(EclCharacter c);
 
-    /// <summary>PoD <c>tpov_00aa @0041</c>: the character page of DS:9CEE (drawn; its recalculations `[?]`).</summary>
+    /// <summary>PoD <c>tpov_00aa @0041</c>: the character page of DS:9CEE (drawn; its one recalculation is the stat recalculation <c>tpov_00ec:0ebf</c> at <c>:0791</c>'s head, the rest of its callees draw: s215 W3).</summary>
     void Page(EclCharacter c);
 
     /// <summary>PoD <c>tpov_00aa @0ae5(0, ability)</c>: after ability <paramref name="ability"/> (0 Str .. 5 Cha) is
     /// rolled, on DS:9CEE: the ability's line drawn unlit, nothing written (read s176, pod-start-menu.md section 7).</summary>
     void AbilityRolled(EclCharacter c, int ability);
 
-    /// <summary>PoD <c>tpov_00ec @0ebf(record)</c>: after the starting items are given `[?]`.</summary>
+    /// <summary>PoD <c>tpov_00ec @0ebf(record)</c>: after the starting items are given (the stat recalculation, PodRecalc.Stat: PodStartMenuHost).</summary>
     void ItemsGiven(EclCharacter c);
 }
 
@@ -302,8 +302,10 @@ public sealed class PodCharacterCreation
     /// spell slots 0x17D..0x197 cleared; a cleric's slot 1 := 2, the slots <c>tpov_0102 @0594</c> and every cleric
     /// spell of level 1 in the spell table DS:651A (known: 0xB2 + id);</item>
     /// <item>platinum 0x14B := 200; 0xB2, 0x17C, 0x1FC := 0; the hit points <c>tpov_00aa @36ba(1, classes, 0xFF)</c>;</item>
-    /// <item>then Train in creation mode (DS:AE87 = 1) until DS:AE84 is set; the program sets the global byte
-    /// [DS:87F8] + 0x2F to 0xFF meanwhile `[?]`.</item>
+    /// <item>then Train in creation mode (DS:AE87 = 1) until DS:AE84 is set; the program saves the global byte
+    /// [DS:87F8] + 0x2F, sets it to 0xFF meanwhile and puts it back after (<c>tpov_0075:1f10</c>-<c>:1f40</c>); Train
+    /// (<c>tpov_0075:4638</c>) does not read it and the only other readers are the start menu's gate (<c>:0177</c>) and
+    /// Begin's clear (<c>:059b</c>), so the byte has no effect inside Create (s215 W3; the host holds it the same way).</item>
     /// </list>
     /// </summary>
     public void Roll()

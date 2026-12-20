@@ -16,13 +16,13 @@ public sealed partial class EclMemory
     public const int PodGlobalSize = 0x400;
 
     private readonly bool _pod;
-    /// <summary>The global area plus the byte a word access at $0400 touches (a heap neighbour in the program `[?]`).</summary>
+    /// <summary>The global area plus the byte a word access at $0400 touches (a heap neighbour in the program: machine artifact, s193).</summary>
     private readonly byte[] _podGlobals = [];
 
     /// <summary>PoD's global area (byte n = VM n + 1); empty for the other dialects.</summary>
     public Span<byte> PodGlobals => _pod ? _podGlobals.AsSpan(0, PodGlobalSize) : Span<byte>.Empty;
 
-    /// <summary>PoD DS:A9F2, cleared by the $001A and $0022 writes (a $001A write with it set redraws the view) `[?]` meaning.</summary>
+    /// <summary>PoD DS:A9F2, cleared by the $001A and $0022 writes (a $001A write with it set redraws the view): the Area view toggle (pod-explore.md section 3, mode 4).</summary>
     public byte PodA9F2 { get; set; }
 
     /// <summary>PoD DS:A9F8: the loaded wall-set block (LOADFILES; a $0022 write of 0 forgets it).</summary>
@@ -37,7 +37,8 @@ public sealed partial class EclMemory
     public Game.CampState? PodCamp { get; set; }
 
     /// <summary>PoD DS:9CFE: a clock carry passed a year (set by <c>tpov_00b2:01e9</c>); the after-fight ageing test reads
-    /// it; where the program clears it is not read yet [?].</summary>
+    /// it and clears it at its end (tpov_005f:06fe := 0); the start-up and the reset clear it (tpov_0079:076c / :0a4c := 0,
+    /// <see cref="Game.PodStart.Apply"/>); tpov_00b2:02a1 := 1 is the clock carry (s215 W3).</summary>
     public bool PodYearCarried
     {
         get => SotsbAgeChanged.Value != 0; // one cell with the ageing's flag (PoD tpov_005f:03e1 reads it; s176 merge)
@@ -124,7 +125,7 @@ public sealed partial class EclMemory
                     }
                     case 0x0011: return (ushort)(_podGlobals[0x21] != 0 ? Position.Facing >> 1 : Position.Facing);
                     case 0x0023: return Position.Facing;
-                    case 0x002D: return Position.EventByte;   // DS:A9F7 (tpov_012a:06bc) [?] meaning
+                    case 0x002D: return Position.EventByte;   // DS:A9F7 (tpov_012a:06bc): the event byte
                     case 0x0032: return Position.WallAhead;   // DS:A9F6 (tpov_012a:05b9)
                     case 0x0034: return (ushort)(sbyte)Position.X;
                     case 0x0035: return (ushort)(sbyte)Position.Y;
@@ -336,7 +337,7 @@ public sealed partial class EclMemory
             case 2:
             {
                 bool globals = a < 0x8000;
-                // The index is a byte: without a 0 in 256 bytes the program loops for ever [?]; cut at 256 here.
+                // The index is a byte: without a 0 in 256 bytes the program loops for ever (machine artifact, s193); cut at 256 here.
                 for (int i = 0; i < 256; i++)
                 {
                     int at = (globals ? a - 1 : a - 0x8000) + i;

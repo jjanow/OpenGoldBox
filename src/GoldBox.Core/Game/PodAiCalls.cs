@@ -17,7 +17,7 @@ public enum PodAiText
 
 /// <summary>
 /// The calls Pools of Darkness's AI unit (<c>tpov_0062</c>, <see cref="PodAi"/>) makes out of the unit, one virtual per
-/// routine, each with its PoD address. The defaults are stand-ins (marked <c>[?]</c> where nothing is wired yet) until the
+/// routine, each with its PoD address. The defaults are stand-ins (all overridden by PodKitAiCalls in FightKit.PodWiring.cs) until the
 /// fight kit wires the other units' ports; the oracle test (PodAiProgramTests) overrides every one with the program's
 /// scripted answers and logs the calls.
 /// </summary>
@@ -65,10 +65,10 @@ public class PodAiCalls
     public virtual void CastBegun(EclCharacter c, byte spell) { }
 
     /// <summary>PoD <c>tpov_0102:1276</c>(creature, class): the creature's level in a class (0 cleric, 2 fighter, 3
-    /// paladin, 4 ranger: PoD's class order); <c>[?]</c> not wired.</summary>
+    /// paladin, 4 ranger: PoD's class order); wired: PodKitAiCalls (PodRecalc.Level).</summary>
     public virtual byte ClassLevel(EclCharacter c, byte cls) => 0;
 
-    /// <summary>PoD <c>tpov_00a1:1329</c>(creature, var a, var b): someone to heal (b = 0x0D in); <c>[?]</c> lane C2's
+    /// <summary>PoD <c>tpov_00a1:1329</c>(creature, var a, var b): someone to heal (b = 0x0D in); wired in PodKitAiCalls; lane C2's
     /// unit, not wired.</summary>
     public virtual bool HealTarget(EclCharacter c, ref byte b) => false;
 
@@ -86,10 +86,10 @@ public class PodAiCalls
     /// trigger 0x11 may change the morale cell DS:A7E1, <see cref="PodAi.Morale"/>).</summary>
     public virtual void Trigger(EclCharacter c, int trigger) => Fight.Effects.Trigger(trigger, c, Fight.State);
 
-    /// <summary>PoD <c>tpov_00a1:29d4</c>(creature): the fastest enemy's movement / 2; <c>[?]</c> not wired.</summary>
+    /// <summary>PoD <c>tpov_00a1:29d4</c>(creature): the fastest enemy's movement / 2; wired: PodKitAiCalls.</summary>
     public virtual byte FastestEnemy(EclCharacter c) => 0;
 
-    /// <summary>PoD <c>tpov_00ec:12e6</c>(creature): its movement; <c>[?]</c> not wired.</summary>
+    /// <summary>PoD <c>tpov_00ec:12e6</c>(creature): its movement; wired: PodKitAiCalls.</summary>
     public virtual byte Movement(EclCharacter c) => 0;
 
     /// <summary>PoD <c>tpov_00e2:149c</c>(creature, 4, text): the creature surrenders (status 4).</summary>

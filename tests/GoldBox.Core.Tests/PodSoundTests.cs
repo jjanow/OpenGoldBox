@@ -18,6 +18,36 @@ public class PodSoundTests
         public void LoadSong(int block) => Calls.Add($"load {block}");
         public void MusicCall(int function) => Calls.Add($"fn {function}");
         public void PlaySample(int block) => Calls.Add($"sample {block}");
+        public bool AmigaWords { get; set; }
+        public void AmigaWord(int word) => Calls.Add($"amiga {word}");
+    }
+
+    [Theory] // PoD Amiga h0:2066c: ECL effects 13 / 14 pass words 14 / 15 (tracks 0 / 1); DOS root:6c90 plays nothing
+    [InlineData(13, false, new string[0])]
+    [InlineData(14, false, new string[0])]
+    [InlineData(13, true, new[] { "amiga 14" })]
+    [InlineData(14, true, new[] { "amiga 15" })]
+    [InlineData(7, true, new[] { "sample 6" })]
+    public void Ecl_effects_13_and_14_start_the_amiga_tracks(int effect, bool amiga, string[] expected)
+    {
+        var o = new Output { AmigaWords = amiga };
+        new PodSoundUnit(o).PlayEffect(effect);
+        Assert.Equal(expected, o.Calls);
+    }
+
+    [Fact] // docs/re/sound.md section 12: the sites where PoD Amiga plays another word, or one DOS does not have
+    public void Amiga_sites_play_their_own_words_only_on_the_amiga_device()
+    {
+        var dos = new Output();
+        var u = new PodSoundUnit(dos);
+        u.PlayEffect(PodSoundWords.Thrown, 7);
+        u.AmigaOnly(9);
+        Assert.Equal(["sample 8"], dos.Calls);
+        var amiga = new Output { AmigaWords = true };
+        u = new PodSoundUnit(amiga);
+        u.PlayEffect(PodSoundWords.Thrown, 7);
+        u.AmigaOnly(9);
+        Assert.Equal(["amiga 7", "amiga 9"], amiga.Calls);
     }
 
     [Fact]
@@ -156,5 +186,40 @@ public class PodSoundTests
         sink.PodEffect(PodSoundWords.Hit);
         sink.EndResident();
         Assert.Equal(["effect 7"], calls);
+    }
+
+    /// <summary>PoD's non-weapon damage <c>tpov_00e2:1d19</c> prints its message through <c>tpov_00ec:2601</c> with flag 0
+    /// (<c>:1eac</c>-<c>:1eb5</c>, the routine's only flag-0 caller): in a fight DS:3DFC, effect 9 (Amiga word 4); outside
+    /// a fight no sound.</summary>
+    [Fact]
+    public void Non_weapon_damage_plays_the_flag_0_effect_message_sound_in_a_fight()
+    {
+        foreach (bool fighting in new[] { true, false })
+        {
+            var me = new GoldBox.Core.Ecl.EclCharacter(new byte[0x1FE], 0x1FE, GoldBox.Core.Ecl.CreatureLayout.Pod);
+            me[GoldBox.Core.Ecl.CreatureField.InPlay] = 1;
+            me[GoldBox.Core.Ecl.CreatureField.Hp] = 50;
+            var tables = new GoldBox.Core.Game.CombatTables(new byte[66 * GoldBox.Core.Game.CombatTables.TerrainEntrySize],
+                new byte[64], new byte[16], new byte[16], new byte[4], new byte[8], new byte[8], new byte[60]);
+            var map = new GoldBox.Core.Game.CombatMap(tables);
+            map.SetSlotCreature(1, me);
+            map.SetSlotPosition(1, 5, 5);
+            map.SetSlotSize(1, 1);
+            map.SlotCount = 2;
+            map.Rebuild();
+            var memory = new GoldBox.Core.Ecl.EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Pod110)
+                { Party = new GoldBox.Core.Ecl.EclParty { CurrentIndex = 0 } };
+            memory.Party.Members.Add(me);
+            var fx = new GoldBox.Core.Game.EffectHandlers(_ => 0) { Cotab = true, PodRolls = true };
+            var fight = new GoldBox.Core.Game.Fight(memory, new GoldBox.Core.Game.EncounterState(),
+                new GoldBox.Core.Game.BaseItemTable(new byte[16 * 128]), _ => 0, new GoldBox.Core.Game.EndActionsController(), map, fx);
+            fx.Attach(fight);
+            fx.InCombat = fighting; // DS:880C = 5 or not (Attach sets it)
+            var log = new SoundLog();
+            fight.State.Sound = log;
+            fx.PodNonWeaponDamage(me, 7, 0, false);
+            Assert.Equal(43, me[GoldBox.Core.Ecl.CreatureField.Hp]);
+            Assert.Equal(fighting ? ["pod9/a4"] : [], log.Calls);
+        }
     }
 }

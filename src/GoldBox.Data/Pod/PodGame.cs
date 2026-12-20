@@ -327,6 +327,11 @@ public sealed class PodHooks
     /// <summary>A song stopped (PoD <c>root:5a98</c> at the top of each main-loop pass, <c>root:5a1b</c> after the demo's
     /// introduction): the sound unit's stop.</summary>
     public Action? StopMusic { get; set; }
+    /// <summary>A program sound site where PoD Amiga plays another word: (DOS effect, Amiga word)
+    /// (<see cref="GoldBox.Core.Sound.PodSoundUnit.PlayEffect(int, int)"/>).</summary>
+    public Action<int, int>? EffectOrAmiga { get; set; }
+    /// <summary>A sound only PoD Amiga's program plays (<see cref="GoldBox.Core.Sound.PodSoundUnit.AmigaOnly"/>).</summary>
+    public Action<int>? AmigaOnly { get; set; }
     /// <summary>CAST from the command line (word 2, <c>tpov_006b:04f2</c>).</summary>
     public Action<PodGame>? Cast { get; set; }
     /// <summary>SAVE from the adventure menu (the shell's, MC's SAVE): the camp's Save (<c>tpov_006e:2989</c>: the slot menu,
@@ -445,15 +450,16 @@ public sealed partial class PodGame
 
     /// <summary>
     /// TREASURE's and SHOP's item template (PoD <c>tpov_0040:13e0</c> / <c>:251f</c>): the 17 bytes at DS:9CFF + (id − 1)
-    /// × 17, ITEM0's block 1 (<c>records/itemTemplates.json</c>); null for id 0 (the bytes before the table [?]); id 255
+    /// × 17, ITEM0's block 1 (<c>records/itemTemplates.json</c>); null for id 0 (the bytes before the table: machine artifact, s193); id 255
     /// (the random scroll <c>tpov_0055:1abe</c>: <see cref="PodTreasureMaker.RandomItem"/>) or a module without the file.
     /// </summary>
     public byte[]? ItemTemplate(byte id)
     {
         if (id == 0)
             return null;
-        if (id == 255) // the random scroll tpov_0055:1abe (lane H2's PodTreasureMaker); the d126's RNG call [?] as Random(126) + 1
-            return PodTreasureMaker.RandomItem(() => Rng.Next(126) + 1, s => (byte)SpellClass(s));
+        if (id == 255) // the random scroll tpov_0055:1abe (lane H2's PodTreasureMaker); each spell is the dice
+            // tpov_00e2:1374 pushed (1, 0x7E) = 1d126 on the game's Random, re-rolled until the class byte is 2 (read s215)
+            return PodTreasureMaker.RandomItem(() => FightRules.Dice(r => Rng.Next(r), 1, 0x7E), s => (byte)SpellClass(s));
         _templates ??= Content is GameModule gm && gm.Modules.File(PodImporter.ItemTemplatesPath) is { } f
             ? PorModuleCodec.Records(ModuleJson.Read<RecordListDocument>(f)) : [];
         return id - 1 < _templates.Count ? _templates[id - 1] : null;
@@ -551,6 +557,7 @@ public sealed partial class PodGame
         Effects.PodRecalcs = Recalc; // lane R's recalculations for the handlers and the effect removal (s176 merge)
         Effects.PodRecalculate = (flag, c) => Recalc?.Abilities(c, (byte)flag); // PoD tpov_00e2:186e for the spell routines (s176 W3)
         Vm = new EclVm(Memory, new PodGameHost(this)) { Scripts = content, PodRecalcSource = () => Recalc };
+        Vm.PodUnready = (m, it) => PodHostScreens.RobUnready(this, m, it); // ROB's unready tpov_00aa:1845 with its handler (s215 W4)
         Loop = new PodAreaLoop(Vm) { EffectExpired = (c, e) => ExpireEffect(c, e) };
         // The 3D move's step sound: the word DS:3DFE = effect 10 (ZOUNDS block 9) through root:5a00 (PoD tpov_0068:00ab,
         // docs/re/sound.md section 11.3).

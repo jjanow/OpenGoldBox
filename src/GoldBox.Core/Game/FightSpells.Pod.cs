@@ -544,7 +544,8 @@ public sealed partial class FightSpells
     /// above 16; 20 → 100; the caster's class 10 and the target's class 0x10 effects (which may change the roll); the
     /// modifier: for a caster on the party side (0x1EF = 0) the global byte DS:87F8 + 0x2E (signed) adjusted by the byte
     /// + 0x26 (the difficulty, VM $0027: 1: +2, 2: +1, 4: −1, 5: −2; + 0x2E is VM $002F, the party's to-hit modifier as
-    /// Curse's $7F71, its setter not read `[?]`), for a hostile caster the byte + 0x00 (VM $0001, Curse's $7F70); a hit
+    /// Curse's $7F71, set only by the scripts: ECL SAVE to $002F in ECL1 blocks 35, 39, 40, 50, 53, 54, 75, values 0,
+    /// −1, −6, −7, −11), for a hostile caster the byte + 0x00 (VM $0001, Curse's $7F70); a hit
     /// when the roll is not negative and the AC (unsigned) is at most roll + the caster's THAC0 0x1F1 (unsigned) +
     /// modifier. DS:A7E9 stays set only on a hit (<see cref="PodTouchHigh"/>).
     /// </summary>

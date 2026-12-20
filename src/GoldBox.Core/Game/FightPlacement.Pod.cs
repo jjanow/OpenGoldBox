@@ -94,7 +94,7 @@ public static partial class FightPlacement
     /// poll PoD <c>root:6a2e</c>: nothing for the host to do). No random draws. The party's facing DS:A9F5 is put back at
     /// the end. With a side mask a new facing leaves the program's team variable 1 (original bug, fixed:
     /// <see cref="PodKeepPlacementTeamBug"/>). The program's side search never ends for a mask with only bits 4..7 set (SETUPMON gives such a mask
-    /// only if a script does; <c>[?]</c> whether one does): here such a mask counts as 0.
+    /// only if a script does; original bug fixed, original-bugs.md "PoD side mask without a side"): here such a mask counts as 0.
     /// </summary>
     public static void PlaceAllPod(Fight fight, CombatMap map, FightStartArea area)
     {

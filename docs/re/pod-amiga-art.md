@@ -51,12 +51,14 @@ keep four planes), `PaletteRgb` 32 colours for E8. `PodAmigaArt.IsPod(dir)` (dis
   (no picture palette: `h0:1c5e8` then loads the game palette alone). The wall, BACK and SKYGRND tiles use only pens 0
   and 4–18; their libraries' own palette entries (one per id) differ from the game palette in nearly every pen and
   are not set by any path read (against DOS, the game palette is also the closer: walls mean difference 39.5 against
-  44.5 with their own). **Pens 6 and 16 `[?]`:** `ALWAYS.TLB` 0 has (0x88, 0x88, 0x88) and (0x77, 0x55, 0x55) there,
+  44.5 with their own). **Pens 6 and 16:** `ALWAYS.TLB` 0 has (0x88, 0x88, 0x88) and (0x77, 0x55, 0x55) there,
   while every in-game library's palette has (0xAA, 0xAA, 0xAA) in pen 6 and its own pen 16 (DUNGCOM 1–6: 775555,
   665533, 444444, 444455, 775566, 552200; WILDCOM 335533, 553333; FRAME 777777, 77FF77, 7711FF: a ground / frame
   colour per set, as Curse's ground pen 8). Who sets them in play was not found (the one-pen setter `h0:43dee`, which
-  writes A4 −0x4672[pen] and reloads, has no caller and no stub); the import keeps `ALWAYS.TLB` 0's, so the view's
-  and the fight's pens 6 and 16 may differ in play. Whether an area changes other pens of the view is not read `[?]`.
+  writes A4 −0x4672[pen] and reloads, has no caller and no stub). **Settled as presentation (s193 rule, s215):** every
+  imported document's pen 6 is (0xAA, 0xAA, 0xAA), the in-game libraries' grey, and pen 16 is the combat ground's own
+  (DUNGCOM / WILDCOM entry for that id), else `ALWAYS.TLB` 0's (`PodAmigaArtImport.SetPens6And16`).
+  Whether an area changes other pens of the view is not read `[?]`.
 - No fight palette (as SotSB's).
 
 ## 3. The libraries
@@ -139,5 +141,25 @@ then a key, then D on the title menu.
 "dos"`: DOS's frames, sizes, items, positions, delays, base and loop frame) with `"format": "amiga-32"`: 8-bit indexed
 PNGs whose 33 palette entries are the document's 32 pens (the game palette, PIC / BIGPIC / SPRIT with their pens 1–3
 and 19–31) and index 32, see-through (tRNS), every animation frame whole (no XOR delta), `paletteRange` [0, 31].
-Round trip: 551 identical. Left to DOS: the four PIC ids of section 4. The Client does not draw them yet (PoD is not
-playable; G7 / G8 Client work): Best = DOS for every category.
+Round trip: 551 identical. Left to DOS: the four PIC ids of section 4. Best = DOS for every category; the Client
+draws them with `--art amiga` (section 7).
+
+## 7. In the Client (s215)
+
+`--art amiga` (default and Best: DOS) draws the Amiga documents in PoD's Client. `PodModule.Open` imports them into
+the cached module beside `pod-sound.json` when `--amiga DIR` is given and `art/amiga` is missing ("Amiga art: 551
+pictures"). `PodAmigaArtBlocks` (GoldBox.Data, Module/Pod) turns each document back into the DOS block shape the PoD
+drawers read (`PodStill` / `PodAnimation`), so no drawer changed:
+- The DOS block's header, position, colour range and delays stay; pixels become `first + pen` in DOS's range (32
+  pens; the range needs 32 colours or more, else the block stays DOS), its colours the document's palette (6-bit).
+- The see-through hole (index 32): 13 for walls (8X8D1–6), 8 for icons (CPIC, CBODY, CHEAD), else the range's first
+  pen. PIC frames after 0 fill their holes from frame 0, then are XORed against the DOS base frame as DOS stores them.
+- **Member icons (CBODY, CHEAD)** are recoloured per character, so they go back to EGA colours 0–15 through the Amiga
+  program's own EGA-to-pen table, 16 bytes at file offset 0x4FD16 of `Pools of Darkness` v1.0 (00 11 05 1F 19 0D 13 06
+  04 12 0B 0A 1C 1B 09 0F; every icon pen co-occurs 1:1 with that DOS colour). The fight recolours them as DOS
+  (`PodMemberIcon`), then `PodAmigaArtBlocks.MemberPens` maps EGA c (not 8, the see-through) to `first + table[c]`, so
+  the member colours land on the Amiga pens of the icon's palette.
+- Stay DOS: 8X8D0 202 (the area map's 16-colour pieces), SPRIT (not drawn by the PoD Client), the four PIC ids of
+  section 4, anything whose size differs. The choice is read when a block first loads (no live toggle for PoD yet).
+- Seen on Xvfb (s215): save `final_fights` with `--art amiga` against `--art dos` (same seeds): every pixel outside the
+  view window equal; pictures, the explore view and the fight (ground, member icons) in Amiga colours.

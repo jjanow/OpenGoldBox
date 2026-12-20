@@ -42,7 +42,7 @@ Read by `root:1CE9` (= `01C3:00B9`), called only from the still loader `01C3:035
 flags; it fetches the block through `05C3:0915`). Its callers, by the name string loaded before each call: `title`
 (`tpov_003d`, three calls), `cursor` (`tpov_0079`, transparent 13), `bigpic1` (`tpov_0111`), `skygrnd` and `back1`
 (`tpov_012a`), `CBODY`, `CHEAD`, `CPIC1` (`tpov_013e`, transparent 8 or 0), `8x8d1` / `8x8d0` / `borders`
-(`tpov_017e:004B`, transparent 13, flag 1). `DungCom` (and by the same path `WildCom` `[?]`, its name not traced) goes
+(`tpov_017e:004B`, transparent 13, flag 1). `DungCom` (and by the same path `WildCom`, its name not traced: presentation, not chased s193) goes
 through `tpov_013e:0022` and `COMSPR` through `tpov_013e:0182`, which reach `01C3:0352` in the same unit.
 Little-endian:
 
@@ -57,14 +57,14 @@ Little-endian:
 | 9 | u8 | colour count − 1 (n = value + 1, so 256 fits) |
 | 10 | 3n | palette: 6-bit R, G, B for colours f..f+n−1, copied to the screen palette shadow DS:D51E + 3f |
 | 10+3n | n/2 | EGA remap: byte k gives colour f+2k (high nibble) and f+2k+1 (low nibble) an EGA colour, stored in DS:D81E[f..] |
-| 10+3n+n/2 | 4 (32 when f = 32 and n = 112) | tail, skipped by the loader `[?]` |
+| 10+3n+n/2 | 4 (32 when f = 32 and n = 112) | tail, skipped by the loader (presentation, not chased: s193) |
 | … | count × height × width | items, chunky 8-bit, row by row, items back to back |
 
 - The tail is skipped, not read: the loader advances 5 past the last remap byte, or 0x21 when `f = 0x20` and
-  `n = 0x70` (exactly the `8X8D1` wall-tile blocks, which is the survey's "28 bytes longer" `[?]`). Its values: all
+  `n = 0x70` (exactly the `8X8D1` wall-tile blocks, which is the survey's "28 bytes longer"). Its values: all
   zero except `CURSOR` (`4E 22 2D 9F`) and the six 8X8D1 blocks (32 bytes each, varied).
   `00 55 AA FF` in the animations' tail reads as a 2-bit-per-colour ramp, so the tail may be a CGA map (PoD has no
-  CGA mode) `[?]`. The module keeps it as-is.
+  CGA mode; presentation, not chased: s193). The module keeps it as-is.
 - VGA mode (DS:8834 = 2): `01C3:03FF` copies each item's `height × width` bytes unchanged (`01C3:0752`).
 - Every still block of the 16 art files matches this layout to the byte (no bytes left over).
 
@@ -84,10 +84,10 @@ flag). Little-endian:
 | 10 | u8 | colour count n (not n − 1) |
 | 11 | 3n | palette, as for stills (DS:D51E + 3f) |
 | 11+3n | n/2 | EGA remap, as for stills |
-| … | 4 | tail, skipped `[?]` (`00 55 AA FF`, `08 95 AA FF`, `00 55 AA FC`) |
+| … | 4 | tail, skipped (presentation, not chased: s193; `00 55 AA FF`, `08 95 AA FF`, `00 55 AA FC`) |
 | … | u8 | base frame b (DS:AA31) |
 | … | u8 | loop frame (DS:AA32): after the last frame the animation goes on from this one (`tpov_0040:1E4A`) |
-| … | (frames) × 3 | per frame: u16 packed size (DS:AA1F[i]), u8 delay (DS:AA16[i]; where it is read was not traced, unit `[?]`) |
+| … | (frames) × 3 | per frame: u16 packed size (DS:AA1F[i]), u8 delay (DS:AA16[i]; where it is read was not traced, unit not chased: presentation, s193) |
 | … | sizes | the frames' packed bytes, back to back |
 
 - Each frame unpacks (`0116:00FF`) to exactly `height × width` bytes. The base frame is the picture; every other
@@ -114,7 +114,7 @@ The colours 0–15 map to themselves (`CURSOR`'s remap is `01 23 … EF`). The m
   different (`PodEgaTable` (removed s194), `PodEgaTests`, frame `ega_welcome`). The text window and the menu row are the same cells
   as in VGA (the glyph routine's EGA branch root `5827` takes EGA colours). The window frame (layout `root:153b`,
   BORDERS 0) through its remap equals DOSBox-X's EGA frame cells, every pixel. Before any load DS:D81E holds 0..15
-  for 0..15 (CURSOR) and 0 elsewhere (BSS) `[?]`. Tandy mode (1) was not run.
+  for 0..15 (CURSOR) and 0 elsewhere (BSS) (presentation, not chased: s193). Tandy mode (1) was not run.
 
 ## 5. The font (`8X8D0` block 201)
 
@@ -251,7 +251,7 @@ for them (they are not EGA frames).
   (`PodMemberIconProgramTests`). DOSBox-X (`dragons_fight`): the members' icons built with the flag set equal the
   original's cells (`PodCombatDrawerTests`).
 
-## Open `[?]`
+## Open (presentation, not chased: s193)
 
 - The tail after the remap (4 bytes; 32 in 8X8D1): skipped by every loader read so far; a CGA-like 2-bit map.
 - `INTRO.BMA`/`.ACF` and `FINAL.BMA`/`.ACF` (VACE animations, played by `VACE.EXE`): not decoded, out of scope here.

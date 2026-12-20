@@ -175,6 +175,7 @@ public static class PodStart
         m.Position.EventByte = 0;
         m.PodWallSet = 0;
         m.PodA9F2 = 0;
+        m.PodYearCarried = false; // DS:9CFE := 0 (tpov_0079:076c start-up, :0a4c reset)
         m.GameMode = 4;
         m.PreviousGameMode = 0;
         m.Party = new EclParty();

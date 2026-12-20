@@ -53,7 +53,7 @@ public sealed class PodCampFix(PodCampRest rest)
     /// <summary>PoD <c>tpov_00bb:3336</c> on DS:AD3B = member (the Remove Curse spell's routine).</summary>
     public Action<EclCharacter> RemoveCurseRoutine { get; init; } = _ => { };
 
-    /// <summary>PoD <c>tpov_00e2:186e</c>(member, k), called with k = 1 then 2 after Heal `[?]` (a recalculation).</summary>
+    /// <summary>PoD <c>tpov_00e2:186e</c>(member, k), called with k = 1 then 2 after Heal (a recalculation: PodRecalc.Abilities, wired in PodHostScreens.Temple.cs).</summary>
     public Action<EclCharacter, int> Recalc { get; init; } = (_, _) => { };
 
     /// <summary>A member message (its name and text, <c>tpov_00ec:1b08</c>(1, 10): the pause).</summary>

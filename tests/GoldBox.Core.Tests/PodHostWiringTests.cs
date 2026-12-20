@@ -37,6 +37,46 @@ public class PodHostWiringTests
         return t;
     }
 
+    /// <summary>ROB's unready on the game (<c>tpov_0055:1399</c> → <c>tpov_00aa:1845</c>, s215 W4): a readied item of kind
+    /// 0x89 taken from a member is unreadied and its handler <c>tpov_00aa:1675</c> (kind 9) removes effect 0x17 from that
+    /// member, not only +0x34 cleared.</summary>
+    [PodFact]
+    public void Rob_unready_runs_the_item_handler_on_the_member()
+    {
+        var g = PodGameTests.ShippedA(Player());
+        var who = g.Memory.Party!.Members[^1];
+        var item = new byte[63];
+        item[0x2E] = 5;
+        item[0x34] = 1;
+        item[0x3E] = 0x89;
+        who.Items.Add(item);
+        var effect = new byte[10];
+        effect[0] = 0x17;
+        who.Effects.Add(effect);
+        Assert.NotNull(g.Vm.PodUnready);
+        g.Vm.PodUnready!(who, item);
+        Assert.Equal(0, item[0x34]);
+        Assert.DoesNotContain(who.Effects, e => e[0] == 0x17);
+    }
+
+    /// <summary>ROB taking a cursed readied item (+0x36): PoD <c>tpov_00aa:1845</c> prints its "It's Cursed!" line itself,
+    /// leaves +0x34 set, and ROB takes the item all the same.</summary>
+    [PodFact]
+    public void Rob_unready_of_a_cursed_item_shows_its_line()
+    {
+        var p = new PodGameTests.QueuePlayer();
+        var g = PodGameTests.ShippedA(p);
+        var who = g.Memory.Party!.Members[^1];
+        var item = new byte[63];
+        item[0x2E] = 5;
+        item[0x34] = 1;
+        item[0x36] = 1;
+        who.Items.Add(item);
+        g.Vm.PodUnready!(who, item);
+        Assert.Equal(1, item[0x34]);
+        Assert.Contains(p.Log, l => l.StartsWith("bottom It's Cursed!"));
+    }
+
     /// <summary>The camp's Alter DROP on PoD (backlog step 18b, leftover of merge step 3): offered with more than one
     /// member (<c>tpov_006b:172b</c>), PoD's Drop <c>tpov_0075:23ca</c> (<see cref="PodDrop"/>, its oracle in
     /// <c>PodAddTests</c>): the gate, both questions Yes, the current member out and the party size down; a No keeps it.</summary>
@@ -139,6 +179,42 @@ public class PodHostWiringTests
         Assert.False(g.Camp.RestTimeLeft);
         Assert.Same(g.Camp, m.PodCamp);
         Assert.Contains(player.Log, l => l.StartsWith("menu Rest/", StringComparison.Ordinal) || l.StartsWith("menu REST/", StringComparison.Ordinal));
+    }
+
+    /// <summary>A key during the rest (PoD <c>tpov_00b2:0b81</c> at <c>:0c4a</c>-<c>:0c8f</c>: root:6977, then
+    /// <c>tpov_0108:2254</c>("Stop Resting?", Yes lit)): Yes stops the rest short of its time, No rests on.</summary>
+    [PodFact]
+    public void Camp_rest_stops_on_a_key_and_a_yes()
+    {
+        foreach (bool yes in new[] { true, false })
+        {
+            var player = Player();
+            var g = PodGameTests.ShippedA(player);
+            var m = g.Memory;
+            m.PodGlobals[PodClock.SafeTicksGlobal] = 0; // no interruption roll
+            var magic = new PodCampMagic(_ => 0, g.SpellLevel);
+            int prep = m.Party!.Members.Max(magic.PrepMinutes);
+            long before = Minutes(m);
+            int asked = yes ? 1 : 2; // an hour and the preparation: two drawn lines, so two asks
+            for (int i = 0; i < asked; i++)
+                player.KeysWaiting.Enqueue(true); // a key at the first polls after a drawn line
+            // camp REST (3); rest-time menu HOURS (2), ADD (4), REST (0); Stop Resting? Yes (0) once / No (1) twice;
+            // camp EXIT (6)
+            foreach (var a in new ushort[] { 3, 2, 4, 0 })
+                player.Answers.Enqueue(a);
+            for (int i = 0; i < asked; i++)
+                player.Answers.Enqueue((ushort)(yes ? 0 : 1));
+            player.Answers.Enqueue(6);
+            PodHostScreens.Camp(g);
+            long rested = Minutes(m) - before;
+            long full = (prep + 60 + 4) / 5 * 5;
+            Assert.Equal(asked, player.Log.Count(l => l == "menu Yes/No"));
+            Assert.Empty(player.Answers);
+            if (yes)
+                Assert.True(rested > 0 && rested < full, $"rested {rested} of {full}");
+            else
+                Assert.Equal(full, rested);
+        }
     }
 
     [PodFact]

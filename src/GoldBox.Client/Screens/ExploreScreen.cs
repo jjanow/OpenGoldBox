@@ -106,6 +106,7 @@ public sealed class ExploreScreen : IScreen
         {
             CotabItemNames = player.Resources.CotabItemNames,
             SotsbItemNames = player.Resources.SotsbItemNames,
+            PodItemNames = player.Resources.PodItemNames,
             StatusName = s => player.Resources.StatusName(s),
             Report = Report,
             Highlight = _highlight,

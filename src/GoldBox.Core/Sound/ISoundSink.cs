@@ -58,6 +58,12 @@ public interface ISoundSink
     /// ZOUNDS.DAX block effect − 1). PoD has no cue table, so its fight passes the program's effect numbers here.
     /// </summary>
     void PodEffect(int effect) { }
+
+    /// <summary>
+    /// Pools of Darkness: a site where PoD Amiga's program plays another word (<paramref name="amigaWord"/>) than DOS's
+    /// effect <paramref name="effect"/> (docs/re/sound.md section 12); DOS sound plays the effect.
+    /// </summary>
+    void PodEffect(int effect, int amigaWord) => PodEffect(effect);
 }
 
 /// <summary>No sound (headless runs, tests).</summary>
@@ -79,4 +85,6 @@ public sealed class SoundLog : ISoundSink
     public void OverlayLoadBegin() => Calls.Add("load(");
     public void OverlayLoadEnd() => Calls.Add("load)");
     public void PodEffect(int effect) => Calls.Add($"pod{effect}");
+    public void PodEffect(int effect, int amigaWord) => Calls.Add($"pod{effect}/a{amigaWord}");
+    public void AmigaWord(int word) => Calls.Add($"amiga{word}");
 }

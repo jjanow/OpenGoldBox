@@ -113,10 +113,32 @@ public class PodAttackWiringTests
         Assert.Equal(["class 9", "save 4 0", "cut"], log);
     }
 
+    /// <summary>PoD DS:A7DC is the multi-target cell: the terrain check <c>tpov_00e2:0caf</c> sets it (<c>:0cc3</c>) for
+    /// Mirror Image's handler <c>tpov_007c:0903</c> and leaves it 0 (<c>:1121</c>).</summary>
+    [Fact]
+    public void The_terrain_check_sets_and_clears_the_multi_target_cell_PoD_DS_A7DC()
+    {
+        var fx = new EffectHandlers(_ => 0) { Cotab = true, PodRolls = true };
+        var calls = new ScriptedTerrain([]) { Kind = 0 };
+        byte seen = 0xEE;
+        calls.OnScan = () => seen = fx.Cells.MultiTarget;
+        fx.PodTerrainCalls = calls;
+        fx.Cells.MultiTarget = 0;
+        fx.TerrainPod(Creature(1), new FightState(), false, false);
+        Assert.Equal(1, seen);
+        Assert.Equal(0, fx.Cells.MultiTarget);
+        Assert.False(fx.PodInTerrain);
+    }
+
     private sealed class ScriptedTerrain(List<string> log) : IPodTerrainCalls
     {
         public byte Kind;
-        public byte Scan(EclCharacter c) => Kind;
+        public Action? OnScan;
+        public byte Scan(EclCharacter c)
+        {
+            OnScan?.Invoke();
+            return Kind;
+        }
         public bool Save(EclCharacter c, int type, int modifier)
         {
             log.Add($"save {type} {modifier}");
@@ -268,5 +290,21 @@ public class PodAttackWiringTests
         f.PodHighRoll = high;
         fx.PodRun(0x73, Creature(1), null, false);
         Assert.Equal(status, t[0x1ED]);
+    }
+
+    /// <summary>The fight pick's aim carries the casting level PoD tpov_00ec:2d90(0, spell) (FightSpells.CasterLevel),
+    /// the budget of 0x4F in the pick's mode 5: a character with no cleric, magic-user or ranger level casts at 6.</summary>
+    [PodFact]
+    public void The_pick_aim_carries_the_casting_level()
+    {
+        var f = KitFight(new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } });
+        var fx = (EffectHandlers)f.Effects;
+        var s = Assert.IsType<FightSpells>(f.Spells);
+        var c = Creature(1);
+        fx.CurrentCharacter = () => c;
+        var aim = EffectHandlers.PodPickAim(f, s);
+        Assert.NotNull(aim.CastLevelSeam);
+        Assert.Equal(6, aim.CastLevelSeam!(0x4F));
+        Assert.Equal(s.CasterLevel(0x4F), aim.CastLevelSeam(0x4F));
     }
 }

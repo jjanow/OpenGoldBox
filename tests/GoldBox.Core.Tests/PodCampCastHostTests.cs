@@ -102,6 +102,52 @@ public class PodCampCastHostTests
         }
     }
 
+    /// <summary>Cure Light Wounds (<c>tpov_00bb:1dd6</c>) ends in <c>tpov_00ec:296e</c>: "is partially healed" below the
+    /// maximum, "is fully healed" at it (CS:295A / CS:294A); the camp showed the event's name until s215.</summary>
+    [PodFact]
+    public void Cure_light_wounds_says_partially_or_fully_healed_tpov_00ec_296e()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, p, restore) = s;
+        try
+        {
+            var party = g.Memory.Party!;
+            party.CurrentIndex = 0;
+            var caster = party.Current!; // the pick (0) is the caster
+            caster[0x1EE] = 1;
+            g.Memory.PodGlobals[0x11] = 3;
+            caster[0xB2] = 100;
+            caster[0x1FC] = 50; // 1d8 leaves it below the maximum
+            Memorise(caster, 3);
+            Assert.Equal(CampCast.Outcome.Cast, PodHostScreens.CampCastSpell(g, 3));
+            Assert.Contains("print " + caster.Name + " is partially healed", p.Log);
+            Assert.DoesNotContain(p.Log, l => l.EndsWith(" Healed", StringComparison.Ordinal));
+            p.Log.Clear();
+            caster[0x1FC] = 99; // 1d8 reaches the maximum
+            Memorise(caster, 3);
+            Assert.Equal(CampCast.Outcome.Cast, PodHostScreens.CampCastSpell(g, 3));
+            Assert.Equal(100, caster[0x1FC]);
+            Assert.Contains("print " + caster.Name + " is fully healed", p.Log);
+            Assert.DoesNotContain(p.Log, l => l.EndsWith(" Healed", StringComparison.Ordinal));
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
+    [Fact]
+    public void HealedKey_picks_by_hit_points()
+    {
+        var c = new EclCharacter(new byte[0x1FE], 0x1FE, CreatureLayout.Pod);
+        c[0xB2] = 40;
+        c[0x1FC] = 40;
+        Assert.Equal("CombatMsg.FullyHealed", PodHostScreens.HealedKey(c));
+        c[0x1FC] = 39;
+        Assert.Equal("CombatMsg.PartiallyHealed", PodHostScreens.HealedKey(c));
+    }
+
     [PodFact]
     public void Combat_only_spell_asks_lose_it_and_yes_spends_it()
     {

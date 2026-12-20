@@ -198,7 +198,7 @@ meaning from PoR. A matching count alone does not prove the same meaning; those 
 | 09 | SAVE 2 | 2 | 2 | 2 | 0x44D | Store value or text; width = destination type | checked | 4389 |
 | 0A | LOADCHAR 1 | 1 | 1 | 1 | 0x49F | Select party member | same `[?]` details | 57 |
 | 0B | LOADMON 3 | 3 | 3 | 3 | 0x5C2 | Load monster + combat icon (`CPIC`); list cap 48 (DS:C595), PoR 63 | same, cap changed | 979 |
-| 0C | SETUPMON 3 | 3 | **4** | 4 | 0x529 | Sprite, distance (area 0x37), close-up picture, **4th → DS:AEE8** `[?]` | changed | 486 |
+| 0C | SETUPMON 3 | 3 | **4** | 4 | 0x529 | Sprite, distance (area 0x37), close-up picture, **4th → DS:AEE8**, the side mask (read in `tpov_0065:184c`; `pod-combat.md` section 2, settled s215) | changed | 486 |
 | 0D | APPROACH 0 | 0 | 0 | 0 | 0x9E6 | Close in | same | 92 |
 | 0E | PICTURE 1 | 1 | 1 | 1 | 0xB2E | Show picture | same | 272 |
 | 0F | INPUTNUM 2 | 2 | 2 | 2 | 0xB49 | Number input | same | 43 |

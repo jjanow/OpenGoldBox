@@ -23,7 +23,7 @@ public sealed record PodMusicCode(int TempoTicks, int TempoStep)
 public sealed partial class SotsbMusicDriver
 {
     private bool IsPod => _image.Pod is not null;
-    private byte _podSaved61; // PoD DS:04D9 [?]: port 61h as the init read it (the Tandy's init and shutdown)
+    private byte _podSaved61; // PoD DS:04D9 (machine, s193): port 61h as the init read it (the Tandy's init and shutdown)
 
     // PoD CS:03F4 + CS:02F0 + CS:225C + CS:0726 (function 0): the output's init (CS:2131: every voice off, then the
     // output's own), the voices cleared, PIT channel 0 at the divisor, the output's instruments, the song library.

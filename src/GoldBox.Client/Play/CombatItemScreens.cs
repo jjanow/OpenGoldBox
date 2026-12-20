@@ -170,7 +170,7 @@ public sealed partial class CombatChooser
     private bool Detect => View.Fight?.List.Any(m => m[FightRules.Hostile] == 0 && m.HasEffect(5)) ?? false;
 
     private string ItemName(byte[] item) =>
-        ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim().ToUpperInvariant();
+        ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames, Resources().PodItemNames).Trim().ToUpperInvariant();
 
     private string SpellLabel(int spell) =>
         (SpellName(spell) ?? "SPELL " + spell.ToString(CultureInfo.InvariantCulture)).ToUpperInvariant();   // the Amiga draws the stored case
@@ -451,7 +451,7 @@ public sealed partial class CombatChooser
         _viewSwapRow = spare is null ? null : ShellSheetPage.SpareRow;
         var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16 };
         var sheet = SheetRules.Por(Resources(), c, weapon, armour,
-            i => ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames).Trim().ToUpperInvariant(),
+            i => ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames, Resources().PodItemNames).Trim().ToUpperInvariant(),
             spare);
         page.Texts.AddRange(ShellSheetPage.Cells(sheet).Select(x => (x.Col, x.Row, x.Text, x.Colour)));
         return page;

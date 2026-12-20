@@ -226,8 +226,9 @@ public static partial class PodHostScreens
     {
         return g.Rest = new PodCampRest(g.Memory, g.Camp, g.SpellLevel)
         {
-            // tpov_00e2:212c(0, 1, c): one point, no maximum test [?] the flag's order; lane R's PodRecalc.Heal
-            Heal = c => g.Recalc is not null && PodRecalc.Heal(c.Record, 1, false, false),
+            // tpov_00b2:0705 → tpov_00e2:212c(c, 1, 0) (pushed at :0734-:073e, s215 W3): one point, flag 0 = no maximum test;
+            // 212c's own fight test is DS:880C = 5 (PodRecalc.Heal's inFight)
+            Heal = c => g.Recalc is not null && PodRecalc.Heal(c.Record, 1, false, g.Memory.GameMode == 5),
             Dice = (count, sides) =>
             {
                 int t = 0;
@@ -314,7 +315,7 @@ public static partial class PodHostScreens
         string.Concat(words.Select(w => w.FirstOrDefault(ch => ch is >= 'A' and <= 'Z' or >= '0' and <= '9') is var k and not '\0'
             ? k : char.ToUpperInvariant(w[0])));
 
-    /// <summary>The rest's display calls on the player (the messages' own texts not read for PoD yet [?]).</summary>
+    /// <summary>The rest's display calls on the player (the messages' own texts: presentation, not chased: s193).</summary>
     private sealed class RestUi(PodGame g) : ICampRestUi
     {
         /// <summary>The shell's rest-time menu (<see cref="ShellRest"/>) on PoD's words <c>Msg.RestMenu</c> and its rest-time

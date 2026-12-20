@@ -80,7 +80,7 @@ public sealed class PodSaveGame
     public short WallSetBlock => BinaryPrimitives.ReadInt16LittleEndian(_data.AsSpan(OffWallSetBlock));
 
     /// <summary>Bytes 1033–1034: DS:A9FA, the wall-set loader's second argument (<c>tpov_012a:0fdc</c> stores it at
-    /// <c>:111c</c>; LOADFILES passes 0). Meaning <c>[?]</c>.</summary>
+    /// <c>:111c</c>; LOADFILES passes 0). The wall slot: always 0 (pod-ecl.md).</summary>
     public short WallSetArgument => BinaryPrimitives.ReadInt16LittleEndian(_data.AsSpan(OffWallSetArgument));
 
     /// <summary>Byte 1035: the members written (counted along the party list, at most 8).</summary>
@@ -100,7 +100,7 @@ public sealed class PodSaveGame
     /// when present, 63-byte items from <c>.THG</c> (<c>:15f9</c>, <c>:167b</c>) and 9-byte effects from <c>.EFX</c>
     /// (<c>:18e4</c>, <c>:1956</c>) while whole records come; the program relinks the lists in memory, the stale pointers
     /// in the file stay as they are here). A missing <c>.SAV</c> is skipped here; the program's handling of one is not
-    /// read <c>[?]</c>. <paramref name="readFile"/>: file name → bytes, null when absent.
+    /// read (file handling: machine, s193). <paramref name="readFile"/>: file name → bytes, null when absent.
     /// </summary>
     public IReadOnlyList<PodMemberFiles> ReadMembers(Func<string, byte[]?> readFile)
     {

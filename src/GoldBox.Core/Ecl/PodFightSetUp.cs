@@ -4,8 +4,9 @@ namespace GoldBox.Core.Ecl;
 /// PoD <c>tpov_0055:1740</c>: COMBAT's set-up of the terrain's extra fighters (docs/re/pod-explore.md section 13),
 /// called by COMBAT <c>tpov_0040:11fd</c> whenever monsters are present (DS:C58A), after <c>tpov_0111:096e</c> and
 /// before the fight. t := the global byte 0x39 ($003A); the monster DS:08D8[t] is loaded (<c>tpov_0055:0367</c>: its
-/// record with its own item and effect lists), its status 0x1ED := 9 and its byte 0x147 |= 0x32 (`[?]` their meaning
-/// here), the combat icon DS:08DD[t] into slot DS:B029 (<c>tpov_013e:0182</c>(picture, slot)), 0x19C := DS:B029; the
+/// record with its own item and effect lists), its status 0x1ED := 9 (a fighter held off the map until spell 126
+/// <c>tpov_00bb:62b4</c> brings it in) and its byte 0x147 |= 0x32 (every MON1CHA record has 0x80 or 0xB2 there, so 0xB2:
+/// computer-run, morale 0x32, which the morale test <c>tpov_0062:11e7</c> doubles to 100), the combat icon DS:08DD[t] into slot DS:B029 (<c>tpov_013e:0182</c>(picture, slot)), 0x19C := DS:B029; the
 /// record goes on the end of the party list (DS:9CF2, next at 0x1E3), DS:C595 + 1. Then while fewer than ten and
 /// DS:C595 &lt; 63: a copy (GetMem 0x1FE, the whole record moved) whose item list (63-byte items) and effect list
 /// (9-byte records) are copied from the first's by putting each new copy at the head: <b>the copies' lists come out in
@@ -29,7 +30,7 @@ public static class PodFightSetUp
     public const int MaxFighters = 10;
 
     /// <param name="party">The party list (the records are appended to it).</param>
-    /// <param name="terrain">The global byte 0x39. Past 4 the tables run into the next DS bytes `[?]`: nothing added.</param>
+    /// <param name="terrain">The global byte 0x39. Past 4 the tables run into the next DS bytes (machine artifact, s193): nothing added.</param>
     /// <param name="loaded">DS:C595.</param>
     /// <param name="slot">DS:B029.</param>
     /// <param name="load">The loader <c>tpov_0055:0367</c> and the icon <c>tpov_013e:0182</c>: (monster, picture,
@@ -41,7 +42,7 @@ public static class PodFightSetUp
         var added = new List<EclCharacter>();
         if (terrain >= Monsters.Length)
         {
-            diag?.Invoke($"PoD tpov_0055:1740: terrain {terrain} past the DS:08D8 table `[?]`; no fighters added");
+            diag?.Invoke($"PoD tpov_0055:1740: terrain {terrain} past the DS:08D8 table (machine artifact); no fighters added");
             return added;
         }
         var saved = party.Current;

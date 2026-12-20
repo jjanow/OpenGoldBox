@@ -478,7 +478,7 @@ public sealed class CreatureLayout
     /// (<c>tpov_00ec:186d</c>: memorised spells) and the monster loader (<c>tpov_006e:1cf0</c>: the item list). Fields
     /// the import does not copy and no read routine places are absent: money (three words, platinum / gems / jewelry,
     /// not the seven coin kinds <see cref="CreatureField.Money"/> indexes), the drain bytes, the strength-bonus byte,
-    /// the sweep level (SotSB 0xE6 lands on 0x128, inside the known spells), the portraits, the monster XP fields, the
+    /// the sweep level (SotSB 0xE6 lands on 0x128, the known-spell byte of spell 0x76), the portraits, the monster XP fields, the
     /// undead type byte 0x13A (<see cref="PodRecord.Undead"/>).
     /// </summary>
     public static CreatureLayout Pod { get; } = new("PoD", 0x1FE, new Dictionary<CreatureField, CreatureSlot>
@@ -496,7 +496,7 @@ public sealed class CreatureLayout
         [CreatureField.CureDiseaseUses] = S(0x0AF),   // import: SotSB 0x6D
         [CreatureField.Age] = S(0x0B0, 2),            // import: SotSB 0x6E
         [CreatureField.HpMax] = S(0x0B2),             // import: SotSB 0x70; the import's HP recount reads 0xB2 (:14c4)
-        [CreatureField.SpellsKnown] = S(0x0B2, 0x76), // spell i at 0xB2 + i, i = 1..0x75 (import: SotSB 0x70 + i); GBC runs it to 0x130 [?]
+        [CreatureField.SpellsKnown] = S(0x0B2, 0x7F), // spell i at 0xB2 + i, i = 1..0x7E (import: SotSB 0x70 + i, i = 1..0x75; the magic-user's book tpov_0075:21ee writes ids up to 0x7E, 0x128 / 0x129 for 0x76 / 0x77, as GBC has it)
         [CreatureField.Size] = S(0x131),              // import: SotSB 0xE7–0xEF → 0x131 (9 bytes)
         [CreatureField.Saves] = S(0x132, 5),          // import: SotSB 0xE8
         [CreatureField.MovementBase] = S(0x137),      // import: SotSB 0xED
@@ -522,7 +522,7 @@ public sealed class CreatureLayout
         [CreatureField.HpRolled] = S(0x17C),          // the import adds the HP recount's loss here (:1503)
         [CreatureField.ClericSlots] = S(0x17D, 7),    // SotSB 0x132, 5 + levels 6 / 7 (0x137–0x138)
         [CreatureField.DruidSlots] = S(0x186, 5),     // import: SotSB 0x139–0x13F → 0x186 (7 bytes)
-        [CreatureField.MageSlots] = S(0x18F, 7),      // import: SotSB 0x147–0x14E → 0x18F (8 bytes; 0x196 = SotSB 0x14E [?])
+        [CreatureField.MageSlots] = S(0x18F, 7),      // import: SotSB 0x147–0x14E → 0x18F (8 bytes; 0x196 = SotSB 0x14E, the level-8 slot byte: MageCut tpov_0102:06d7 clears it, nothing reads it (s215 byte scan); name only)
         [CreatureField.IconHead] = S(0x19A),          // import: SotSB 0x153–0x15E → 0x19A (12 bytes)
         [CreatureField.IconBody] = S(0x19B),
         [CreatureField.IconOrder] = S(0x19C),

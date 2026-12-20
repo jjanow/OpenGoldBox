@@ -6,11 +6,11 @@ namespace GoldBox.Core.Game;
 // under emulation (tools/scripts/pod_handler_oracle.py, PodEffectHandlerTests). Record offsets are PoD's 510-byte
 // record (docs/re/pod-records.md): 0x147 the hostile / control byte, 0x167 alignment, 0x1A4 / 0x1A5 the creature-type
 // flags, 0x1EF / 0x1F0 the side and autocombat bytes, 0x1F2 / 0x1F3 AC and rear AC (60 − x), 0x1F4 / 0x1F5 the
-// regeneration pair [?], 0x1FC HP.
+// regeneration pair (bytes read as the program's), 0x1FC HP.
 public sealed partial class PodEffects
 {
     /// <summary>PoD's spell table from DS:6518 (16 bytes a spell; lane E's spell unit owns its meaning): handler 0x1C
-    /// reads DS:6528 + 16·spell, handlers 0x28 and 0x39 DS:651B + 16·spell (<c>[?]</c> which fields). Null: read 0.</summary>
+    /// reads DS:6528 + 16·spell, handlers 0x28 and 0x39 DS:651B + 16·spell (the same bytes the program reads). Null: read 0.</summary>
     public byte[]? SpellTable { get; set; }
 
     /// <summary>PoD DS:9CFE, an age changed: set by handler 0x27 (PoD tpov_007c:0eb6 in tpov_007c:0e5b); the fight end runs

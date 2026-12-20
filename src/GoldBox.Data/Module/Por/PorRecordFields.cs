@@ -409,7 +409,7 @@ public static class PorRecordFields
         new("age", 0xB0, FieldType.U16),
         U8("hp.max", 0xB2),
         new("spells.known", 0xB3, FieldType.Bytes, 0x75),   // spells 1..0x75 (import: SotSB 0x71–0xE5)
-        new("gbc.spells.known_tail", 0x128, FieldType.Bytes, 9), // 0x128 = SotSB's sweep level in the import; GBC: spells [?]
+        new("gbc.spells.known_tail", 0x128, FieldType.Bytes, 9), // known spells 0x76..0x7E (tpov_0075:21ee writes them; key kept); 0x128 = SotSB's sweep level in the import
         U8("size", 0x131),
         U8("saves.paralyzation_poison_death", 0x132), U8("saves.petrification_polymorph", 0x133),
         U8("saves.rod_staff_wand", 0x134), U8("saves.breath_weapon", 0x135), U8("saves.spell", 0x136),
@@ -470,7 +470,8 @@ public static class PorRecordFields
     /// Pools of Darkness' 17-byte item record in the DAX files (<c>MON1ITM</c>, <c>ITEM0</c>): bytes 0x2E–0x3E of the
     /// 63-byte item, no name and no pointer. The monster loader (<c>tpov_006e:1d23</c>) moves the 17 bytes to +0x2E of a
     /// new 63-byte item and clears 0x29–0x2D; the template loader (<c>tpov_0079:0024</c>) copies ITEM0's records 1..254
-    /// into one table. Field names as <see cref="Item"/>'s, 0x2E lower (the meanings are PoR's, not re-read <c>[?]</c>).
+    /// into one table. Field names as <see cref="Item"/>'s, 0x2E lower (the meanings read for PoD in docs/re/pod-records.md, s215: the value
+    /// is the word +0x3A, the props the bytes +0x3C charges, +0x3D power, +0x3E kind).
     /// </summary>
     public static RecordFieldCodec PodItem { get; } = new(17,
     [

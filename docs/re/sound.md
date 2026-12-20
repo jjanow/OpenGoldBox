@@ -1763,14 +1763,18 @@ song's end (also checked against a `--full` run), the stops and the restarts equ
   | 3DEA / 3DEC | 0 / 1 (nothing) | — | Ctrl-S off / on (`root:6887`), start-up `root:02ee` |
   | 3DEE | 2 | 1 | `tpov_00bb:142c` (cast), `tpov_00bb:1b52` (spell unit) |
   | 3DF4 | 5 | 4 (bare samples) | `tpov_0135:0f25`, `:0fc4` (combat attack messages) |
+  | 3DF6 | 6 | 5 | `tpov_00ec:2676` (the effect message `tpov_00ec:2601` with flag ≠ 0, in a fight; read s215) |
   | 3DF8 | 7 | 6 | `tpov_00a1:145a`, `:16f1` (combat attacks) |
   | 3DFA | 8 | 7 | `tpov_00bb:1421` (cast) |
-  | 3DFC | 9 | 8 | `tpov_00a1:17a7`, `:2877`, `:28b8`, `:28ed` (missile flight) |
+  | 3DFC | 9 | 8 | `tpov_00a1:17a7`, `:2877`, `:28b8`, `:28ed` (missile flight), `tpov_00ec:2601` with flag 0 (in a fight) |
   | 3DFE | 10 | 9 | `tpov_0068:00ab` (step, `tpov_0068:00a4`), `tpov_00a1:093d` (combat move) |
   | 3E00 | 11 | 10 | `tpov_00bb:1412` (cast), the spell bursts `tpov_00ec:3b46` (from `tpov_00bb:121c`, `:5eb8`) |
   | 3E02 | 12 | 11 | `tpov_00a1:284f` (missile flight) |
 
-  Effects 3, 4 and 6 (blocks 2, 3, 5) only through ECL PARLEY. What each event is beyond the routine's area
+  Effects 3 and 4 (blocks 2, 3) only through ECL PARLEY. `tpov_00ec:2601` (the effect message with its frames;
+  Ghidra left the bytes undefined, read s215): only in a fight (DS:880C = 5), after the picture (0x15 for flag ≠ 0,
+  0x17 for flag 0), `root:5a00` with DS:3DF6 (flag ≠ 0) or DS:3DFC (flag 0). Before s215 the engine played nothing
+  there (`EffectHandlers.PodEffectMessageSound`). What each event is beyond the routine's area
   (ledger) is not read `[?]`.
 - **The fight's effects** (read s192 in `pod110`; `PodSoundWords`): the cast `tpov_00bb:121c` plays, after the
   facing and before the flight `tpov_00ec:1f07` (`:144c`), DS:3E00 for spell 0x2F, DS:3DFA for 0x33, DS:3DEE for any
@@ -1828,7 +1832,8 @@ track word − 14** (`h0:2fa6c`, SotSB's `h0:31bb0`), 255 Curse's song stop (`h0
 a started track (`h0:2fa40`). Callers by pushed word (a scan of every `jsr -$79c8(a4)`): 14 at the title
 (`h0:20934`), 16 at `h0:1f810`, 255 at `h0:17504` / `175ce` / `2ea2c`, the samples 3–13 at 18 sites, and the ECL
 sound handler `h0:20640`: an operand with bit 7 plays **word (operand & 0x7F) + 13**, so track k is DOS's `MUSIC.DAX`
-song k + 1 (section 11: DOS plays song `operand & 0x7F`). `h0:1b6fa` passes a word from its argument `[?]`.
+song k + 1 (section 11: DOS plays song `operand & 0x7F`). `h0:1b6fa` (the burst `h0:1b6c6`) plays the word its
+callers push: 12 at all five (`h0:33efc`, `363a6`, `363bc`, `363e0`, `363f4`, `36408`), DOS's burst effect 11.
 
 **`pod.mx`** (35,542 bytes): "MXTX", tempo 0x82, flags 0 (the filter off during a track, velocity off), **8 tracks**
 (1830, 442, 383, 43, 72, 118, 260, 46 events; 48800, 9600, 11176, 3064, 3064, 3856, 8920, 3064 ticks to the end:
@@ -1864,9 +1869,51 @@ the track count (20 for SotSB, 21 for PoD); `CotabAmigaSoundImage` accepts no so
 Ctrl-S, mode 5) is kept and its output (`PodClientSound`) sends the Amiga words: song k → word k + 13 (track k − 1),
 the song stop → 255, effect e (2–12) → word e + 1 (sample e − 2). E (s214): the ECL handler's effect branch
 `h0:2066c` pushes operand + 1 (`addq.w #1`) for 2 ≤ operand ≤ 14; the program's own 18 sample sites are taken as DOS
-word + 1 (SotSB's rule), not compared one by one `[?]`. Amiga ECL effects 13 / 14 push words 14 / 15, which start
-tracks 0 / 1, where DOS only stops the music: kept DOS's (no music) `[?]`. Other devices, or no Amiga folder: the DOS
+word + 1 (SotSB's rule). Other devices, or no Amiga folder: the DOS
 sound (section 11). Checked live on Xvfb (s214): the title's word 14 and the steps' word 11 heard on the sink's monitor.
+
+**The sample sites compared (s215, B).** Each `jsr -$79c8(a4)` of the Amiga program (scan
+`h0` image, word pushed read before the call) against the DOS site (`root:5a00` callers, `PodSoundWords`):
+
+| Amiga site (h0) | Amiga word | DOS site | DOS effect | Event |
+|---|---|---|---|---|
+| `3633a` / `36346` / `36352` | 12 / 9 / 3 | `tpov_00bb:1412` / `:1421` / `:142c` | 11 / 8 / 2 | the cast |
+| `36a76` | 3 | `tpov_00bb:1b52` | 2 | the spell unit |
+| `397dc` / `3986e` | 6 | `tpov_0135:0f25` / `:0fc4` | 5 | combat attack messages (downed) |
+| `8efa` / `9180` | 8 | `tpov_00a1:145a` / `:16f1` | 7 | combat attacks (hit) |
+| `9230` | 10 | `tpov_00a1:17a7` | 9 | missile |
+| `85a0` / `2c8c4` | 11 | `tpov_0068:00ab` / `tpov_00a1:093d` | 10 | step, combat move |
+| `a010` (missile `h0:9fd4`, arrow types) | 13 | `tpov_00a1:284f` | 12 | arrow flight |
+| `a02a` (types 2, 3, 6) | 10 | `tpov_00a1:2877` | 9 | spun missile |
+| `a090` (any other type) | 10 | `tpov_00a1:28ed` | 9 | thrown |
+| **`a05c` (types 0x1C, 0x1D, 0x43)** | **7** | `tpov_00a1:28b8` | 9 | **differs** (DOS-equivalent effect 6) |
+| `1b6fa` (burst `h0:1b6c6`) | 12 (pushed by its callers) | `tpov_00ec:3b46` | 11 | spell burst |
+| **`1a57c` / `1a588`** (`h0:1a510`, in a fight) | **5** (flag 1) / **4** (flag 0) | `tpov_00ec:2676` (`:2601`) | 6 / 9 | **differs**: the effect message |
+| **`34a5e`** (lightning breath, string `h0:34ac2`) | **9** | `tpov_00bb:6728` | none (bytes 67aa…6858 read: no `root:5a00`) | **Amiga only** |
+| `20640` / `2066c` (ECL) | operand + 1 | `tpov_0040:24cd` | operand | ECL effects 2–12 alike; **13 / 14: tracks 0 / 1** on the Amiga, DOS only stops the music |
+| `20934` / `1f810` | 14 / 16 | title (song 1) / song 3 | — | tracks, = song + 13 |
+| `17504` / `175ce` / `2ea2c` | 255 | `root:5a98` / `root:5a1b` | — | the track stopped |
+
+`h0:1a510` (jump table `h0:4d526`, `jsr -$7db8(a4)`) is DOS's `tpov_00ec:2601`: the picture 0x17 / 0x19 (DOS 0x15 /
+0x17), then the word; its callers `h0:138ba` (flag 0), `13b7c`, `13ca2`, `140b0`, `14990`, `149f0`, `3148c`, `316c0`,
+`31898`, `31918`, `32120`, `32f6a` (flag 1). DOS's flag-0 caller (linear 0x4f095) is `tpov_00e2:1eb5`, inside the
+non-weapon damage `tpov_00e2:1d19` (`:1eac`-`:1eb5`: the record, flag 0, the message string, `call 4f78:2601`; its
+only caller in Ghidra's xrefs, s215 W6): the damage message, DOS effect 9 / Amiga word 4 in a fight
+(`EffectHandlers.PodNonWeaponDamage` calls `PodEffectMessageSound(0)`; `PodSoundTests`).
+
+**Ported (s215, B; decision: with Amiga sound the Amiga program's sites are followed, DOS sound stays DOS):**
+`IPodSoundOutput.AmigaWords` / `AmigaWord` (`PodClientSound`: on the Amiga device), `PodSoundUnit.PlayEffect`: ECL 13 /
+14 → words 14 / 15 on the Amiga; `PodSoundUnit.PlayEffect(effect, amigaWord)` and `AmigaOnly(word)` for the three
+differences, reached from Core through `ISoundSink.PodEffect(effect, amigaWord)` / `AmigaWord` (`PodFightSound`,
+`PodHooks.EffectOrAmiga` / `AmigaOnly`): the 0x1C/0x1D/0x43 missile (`Fight.MissileFlightCotab`, 9 / Amiga 7), the
+lightning breath (`EffectHandlers.PodThrownLightning`, Amiga 9), the effect message
+(`EffectHandlers.PodEffectMessageSound`, 6 / 9, Amiga 5 / 4; the DOS sound was missing before s215, a gap, not an
+original bug). The song state after a track ECL 13 / 14 started agrees with the Amiga program (settled s215 W6):
+`PodSoundUnit.PlayEffect` stops the song first (DS:92C0 := 0, function 3 = word 255), so the next song call loads
+and starts its song (`LoadSong`, function 1 = word song + 13), and the Amiga dispatcher does the same, as every word
+but 2 stops a started track (`h0:2fa40`) before the new track starts; the Amiga program keeps no song state of its
+own between its song words (the title `h0:20934`, `h0:1f810` and the ECL handler push the word straight to the
+dispatcher). Tests: `PodSoundTests`.
 
 **E (s176):** `tools/scripts/pod_amiga_music_oracle.py` (SotSB's oracle with PoD's addresses; the oracle now labels an
 instrument's later blocks `i<slot>b<k>+<offset>`) runs PoD's own init, load, select, start and 6,200 ticks of each

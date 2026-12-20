@@ -32,14 +32,14 @@ planes from offset 2.
   `:06bc(y, x)` event byte. Off the grid each returns 0 **only while DS:C580 (the running script) is 0 or 0x50**;
   otherwise the coordinate wraps (above 15 → 0, below 0 → 15). That is `AreaMap.Bounded` set per script
   (`PodExplore.Bounded`); the importer's area note "off-map wrapping not read" is settled by this rule.
-- A facing that is not 0, 2, 4, 6 leaves `:05b9`'s result unset `[?]` (0 here).
+- A facing that is not 0, 2, 4, 6 leaves `:05b9`'s result unset (machine artifact, s193; 0 here).
 
 ## 3. The command loop `tpov_0068:0214`
 
 First statement: global byte 0x02 ($0003) := 0 (`PodExplore.CommandRead`). Then by game mode:
 
 - **Mode 4 (3D).** A menu of DS:2F3A's words. Word 0 (Move) enters the move mode (DS:C591 := 1); 1 (Area): with
-  global byte 0x19 ($001A) ≠ 0 a message `[?]` (not read), else DS:A9F2 toggled, DS:C612 := 1 and the view drawn
+  global byte 0x19 ($001A) ≠ 0 the notice DS:2178 (read below, after section 11's handlers), else DS:A9F2 toggled, DS:C612 := 1 and the view drawn
   (`tpov_012a:0737`); 2 (Cast) `tpov_006b:04f2` when record byte 0x1ED = 0; 3 (View) `tpov_00aa:0c9d`; 4 (Encamp)
   returns 4; 5 (Search) byte 0x18 ^= 1 and the status line `tpov_00ec:301c`; 6 (Look) byte 0x18 |= 2, the status line, ten minutes on the
   clock (`tpov_00b2:02e7(2, 1)`), DS:880A := vector 1, returns. A key the menu does not take (DS:AAE6 ≠ 0) goes to the member keys
@@ -50,7 +50,7 @@ First statement: global byte 0x02 ($0003) := 0 (`PodExplore.CommandRead`). Then 
   4; in the move mode every extended key returns, the keypad's eight directions setting the facing first (Up 0, PgUp 1,
   Right 2, PgDn 3, Down 4, End 5, Left 6, Home 7; `PodExplore.OverlandFacing`).
 - **Any other mode, or mode 3 with $0024 = 0:** no key is read; the loop returns at once (its return value is a
-  stale local `[?]`) and the area loop steps (`PodCommand.Pass`).
+  stale local, machine artifact s193) and the area loop steps (`PodCommand.Pass`).
 
 The Client follows decision s156 (one scheme for every module, the last Gold Box game's): no Move word; Up steps,
 Down / Left / Right turn, Home / End pick the member, the six other words by their letters or ',' / '.' and Return.
@@ -89,7 +89,7 @@ Counters $0005–$000B (global bytes 4–10) are copied to words; `count` times:
 `tpov_00b2:01e9` (counters 0–6 in order: at or above DS:6D0A[k], k < 6: counter[k + 1] + 1, counter[k] − limit; k = 6:
 every list member's word at record +0xB0 (age) + 1, counter 6 − DS:6D16 (100), DS:9CFE := 1); stored back as bytes.
 Unit 1 is the minute (the countdown's unit), 2 ten minutes, 3 the hour, 4 the day, 5 the month, 6 the year; unit 0 a
-tenth of a minute `[?]` (nothing in the exploring code advances it).
+tenth of a minute (nothing to port: in the exploring code advances it).
 
 The countdown: outside game mode 2 the per-member flags DS:82E6.. (0x48 bytes) are all set (FillChar 1); in mode 2
 they stand and nothing is counted unless one of the first global byte 0x1F + 1 is set. Minutes = count × the limits
@@ -97,7 +97,7 @@ of the units below `unit` down to unit 1, a 16-bit product that wraps (oracle: u
 20,864; a month or more of rest counts only the remainder: an original quirk, kept). In passes of at most 10 minutes,
 each flagged member (list order) has its flag cleared and its effects walked: duration 0 never ends; a duration above
 the pass goes down by it and sets the flag again; otherwise the effect ends through `tpov_00e2:0104` (the spells
-lane's; the host's default takes it off the list, `[?]` the rest of that routine).
+lane's; the host's default takes it off the list, the rest of that routine is `EffectHandlers`'s PoD end, `PodGame.ExpireEffect`).
 
 CLOCK (opcode, `tpov_0040:1b23`) calls the same routine (`IEclHost.AdvanceClock` → `PodExplore.AdvanceClock`).
 
@@ -114,7 +114,7 @@ step 200; all equal.
 - CALL 1 (`tpov_0055:16b9`): the event byte read again; the wall ahead only when a redraw flag was set
   (`PodViewFlags.LastRefresh`; every setter of C584 / C586 is tracked since s176, section 15). CALL 2 (`tpov_0055:1285`): the VM's square forward, then
   the event byte and the wall ahead. The script switch reads the event byte (`tpov_0040:2960`).
-- JOURNAL (`tpov_0040:23fd`): the cursor homed (no clear; run s176, section 14), "…journal entry N." printed, then the key wait (section 12's menu, then `tpov_0108:167d`, which is `root:4afb`(0x28, 0, 0x18, 0): the bottom row cleared `[?]` its arguments, not the text window); the entries are
+- JOURNAL (`tpov_0040:23fd`): the cursor homed (no clear; run s176, section 14), "…journal entry N." printed, then the key wait (section 12's menu, then `tpov_0108:167d`, which is `root:4afb`(0x28, 0, 0x18, 0): the bottom row cleared (presentation, s193) its arguments, not the text window); the entries are
   kept for the Client's journal list (`PodGameHost.JournalEntries`).
 - PROGRAM 0 → `PodHooks.StartMenu`; 1 → `PodHooks.AutoSave` (slot Z), then the game ends; 2 ends it; 9 and Encamp →
   `PodHooks.Camp` (true = interrupted, vector 3 runs).
@@ -154,7 +154,10 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
   (CLOCK, Look's ten minutes, the 3D and overland moves) runs as lane G's `PodClock.Advance` (`tpov_00b2:02e7`), so
   DS:82E6's flags are the camp's. `PodExploreOracleTests` runs its 1,000 cases both ways. DS:9CFE is
   `EclMemory.PodYearCarried` (`PodGame.YearCarried`, `PodCampRest.YearCarried`), set by both clock ports and the
-  rest-time carry; who clears it is not read `[?]`.
+  rest-time carry. Its other writers (s215 xrefs): `tpov_005f:06fe` (the fight's `:03e1`), `tpov_0079:076c` / `:0a4c` (the game
+  loaders), `tpov_00b2:02a1`; read by the fight `tpov_005f:0261`. The values (s215 W3): `:06fe` := 0 at the end of the after-fight
+  ageing `tpov_005f:03e1` (`Fight.EndPod` clears the cell), the start-up `:076c` and the reset `:0a4c` := 0 (`PodStart.Writes`
+  and `PodStart.Apply`), the clock carry `tpov_00b2:02a1` := 1 (every member's age word +0xB0 += 1).
 - **Effects.** `PodGame.Effects`: an `EffectHandlers` with `PodRolls` and `UsePodEngine()` (lane F's `tpov_007c`); an
   effect's end goes through its removal `tpov_00e2:0104`. `FightKit.Create` does the same for a PoD fight. The handler
   unit's calls out: `tpov_0102:1276` = `FightSpells.PodClassLevel`, `tpov_00e2:2039` = Curse's effect add with message
@@ -165,17 +168,17 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
   `PodDrop` through `PodHostScreens.Drop`; `pod-camp.md` section 7.) Until then `PodCampMenu` with Save (the Client's slot), View (the View hook), Magic (lane G2's `PodCampSpells`, its list
   window as a vertical menu, Cast refused until lane E2's camp cast), Rest (rest for preparation with PoD's rest-time
   menu and `PodRestTimeLine`), Alter (Order = `PodCampOrder`, Speed, Difficulty; Drop and word 3 refused), Fix
-  (`PodCampFix`). The rest's heal is `PodRecalc.Heal(record, 1, …)` `[?]` the flag's order. Words not in the catalogue
+  (`PodCampFix`). The rest's heal is `PodRecalc.Heal(record, 1, false, mode = 5)`: the rest tick `tpov_00b2:0705` pushes `tpov_00e2:212c`(record, 1, 0), flag 0 = no maximum test (s215 W3). Words not in the catalogue
   (camp, Alter, Magic) are the command names.
 - **Sound.** The SOUND hook: music → `PodSoundUnit.PlaySong`, effect → `PlayEffect`. The step's word DS:3DFE is effect
   10 (block 9; lane A had sent 0). Client: `PodClientSound` (songs `PodMusic.FromModule` on SotSB's driver player, effects
   `EffectFromModule` at 9,000 Hz, waiting for the one playing), `ClientAudio.OpenPod` / `RenderPod`; Ctrl-S also
-  toggles the unit (mode 3 when sound is on, 5 when silent: POOL4.CFG's mapping not read `[?]`). Song 1 at the title is
+  toggles the unit (mode 3 when sound is on, 5 when silent: POOL4.CFG's mapping not read; sound presentation, s193). Song 1 at the title is
   `PodHostScreens.TitleMusic`, not called (no title screen yet). The Amiga sound is not wired (no Amiga import here).
 - **Town.** SHOP's stock = `PodShopStock.Ids` from GAME.EXE (the game folder, `--game` with `--module`); item templates
   from ITEM0 (`records/itemTemplates.json`), id 255 = `PodTreasureMaker.RandomItem`. The shop screen (`tpov_0052:071e`
   not ported): Buy lists the stock (`PodShop.ListRow` / `Price` by $0028) and buys with `PodShop.Buy` / `Copy`, no
-  recount after paying; item names are the type byte until `tpov_00ec:0484` is ported. The vault: the slot's file
+  recount after paying; item names `tpov_00ec:0484` = `PodItemNames` (`PodHostScreens.AttachItems`; the Client's pages through `ItemNames.Compose(pod)`, s215). The vault: the slot's file
   (`PodVault.LoadName`) into the treasure buffer, Money / Items deposits (`PodVaultRules`, the let-go test), Exit writes
   `tmpVault.dat` (`saves/pod/`); View, Take, Pool refused; the save step's rename not wired.
 - **Fight.** The hook builds lanes C / D's kit fight (start area from the VM: square, facing, 3D planes, dungeon arena,
@@ -189,23 +192,25 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
   (`PodMainProgram`, its pass split into `BeforeAreaLoop` / `AfterAreaLoop` because the Client runs the area loop one
   command at a time): with no `--save` the VACE intro (`PodVacePlayer` on `art/dos/vace/intro.*`, keys only end it after
   op 13), `PodIntro`'s TITLE pages with song 1, the title menu (the version line DS:27B5, Play / Demo; its time-out not
-  run `[?]`), the start menu, the area loop; `--save` enters the area loop at once as before. PROGRAM 1: the AutoSave
+  run: the attract demo, presentation s193), the start menu, the area loop; `--save` enters the area loop at once as before. PROGRAM 1: the AutoSave
   hook writes slot Z (engine save `z`, no trimming); when the area loop sees the program ended, FINAL plays (no key),
   CONTROL restarts GAME with "1": the start-up values, slot Z loaded and erased, mode := the previous mode, no title or
   start menu. PROGRAM 2 and Exit to DOS end the run.
 - **Start menu.** `PodStartMenuHost` (`IPodStartMenuCalls`) for `PodStartMenuLoop`: the thirteen names from the
   catalogue (MenuEntry0..10, the input entry, MenuEntry11), the questions as Yes / No, Create (`PodCharacterCreation`:
   the four lists, roll and reroll, name, Keep, save question, `Finish` with ITEM0's templates, the roster write; the
-  icon editor not driven, the defaults kept `[?]`), Drop (`PodDrop`), Train (`PodTraining` with `PodPartyTools.Learnable`
+  icon editor not driven, the defaults kept: presentation, s193), Drop (`PodDrop`), Train (`PodTraining` with `PodPartyTools.Learnable`
   for the learn list), Add (`PodAdd` over `PodRosterFolder`: PoD `.pc` in `saves/pod/`, SotSB `.who` through
-  `PodSotsbImport` when a SotSB folder is given: none in the Client yet `[?]`; the join `PodJoin`), Remove, View (the
-  View hook), Load / Save (the Client's slot), Begin, Exit. Modify is refused (the field input not driven `[?]`); the
-  class change answers none (`tpov_0102:0e0c` not wired `[?]`). The VM's DS:880C / 880D follow the loop; after Load
-  the loaded modes stay (which cells the loader writes for Begin is not read `[?]`).
+  `PodSotsbImport` when a SotSB folder is given: the Client passes its SotSB saves folder, `PodModule.SecretSaves`; the join `PodJoin`), Remove, View (the
+  View hook), Load / Save (the Client's slot), Begin, Exit. Modify runs (`PodStartMenuHost.Modify.cs`); the
+  class change runs (`tpov_0102:0e0c`, `PodStartMenuHost.ClassChange.cs`). The VM's DS:880C / 880D follow the loop; after Load
+  the loaded modes stay: the load `tpov_006e:203e` takes DS:880D / 880C from the .PTY (`:23b7`, `:23d1`), then sets
+  DS:8811 := 1 for Pools (0 for Secret) and DS:880C := 0 (`:2818`), so Begin's DS:880C := DS:880D enters the saved
+  previous mode (read s187, `PodStartMenuHost.After`).
 - **Town (lane H2's ports).** The temple hook (`tpov_004c:0b3c`: Heal's eleven rows by spell name, Repair, View; the
   heal `PodTemple.HealRoutine`, Restoration `PodRestoration`; Raise Dead / Resurrection, Remove Curse and the
-  recalculation `tpov_00e2:186e` are seams `[?]`; the temple's lines show the text's name until their strings are in
-  the catalogue `[?]`); the treasure hook: COMBAT `tpov_0040:11fd` with no fight (DS:C58A = 0, neither the vault's
+  recalculation `tpov_00e2:186e` are wired (`PodHostScreens.Temple.cs`, `TempleRoutine`, `PodRecalc.Abilities`); the temple's lines show the text's name until their strings are in
+  the catalogue (they are now: `PodTextCatalog` "PodTemple.*")); the treasure hook: COMBAT `tpov_0040:11fd` with no fight (DS:C58A = 0, neither the vault's
   +0x30 nor the temple's +0x13) runs the step after combat `tpov_004f:145f` whole (`PodHostScreens.AfterCombat`(g, null):
   the summary, the award, the loot menu; s184, before a Money / Items / Exit stand-in that gave no experience);
   the shop's View = the Items page (`PodHostScreens.ItemsPage`: Halve, Join, Sell, Id; Ready, Use, Trade, Drop refused
@@ -215,10 +220,10 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
   `.AddFrom` DS:1C58, `.AddSources` DS:2E1B, `.AddPrompt` DS:1C81, `.AddWord` DS:2E44, `.Version` DS:27B5.
 - **Client.** The bottom-line menus through lane M3's `PodMenu` (one `PodMenuState`, keys as ReadKey gives them, cells
   drawn from `PodScreen`); the text window through lane B2's `PodText` (font 8X8D0 block 201 from the game folder,
-  PRINT's colour global byte 0x38); vertical lists scroll with the selection (`PodListWindow` not wired yet `[?]`); the
+  PRINT's colour global byte 0x38); vertical lists scroll with the selection (`PodListWindow`; presentation, s193); the
   full-screen pictures (`PodVaceRequest`, `PodIntroRequest`) with their DAC on the Client's palette.
 
-## 7. Still `[?]`
+## 7. Formerly open (settled)
 
 - Counter $0006 above its limit (the smoke run's 18 on Rolf's tour): **settled s176 (lane A3)**. The tour itself does
   it: ECL1 block 16 at $9DB7, `ADD #1, [$0006], [$0006]` once per tour step (after CALL 2, CALL 1 and DELAY), with
@@ -227,8 +232,8 @@ The lanes' Core ports put behind `PodHooks` and the Client. Data side: `PodHostS
   clock step, as the C# does; the status line shows the bytes as they are.
 - The effect end `tpov_00e2:0104` (the spells lanes'): read s176, it finds the record by id when passed nil, calls
   the effect's handler off (`tpov_00e2:00bd(1, …)`) when the record's byte 4 is not 0, unlinks it, frees it (9
-  bytes), then for id 0x0E `tpov_00e2:186e(5, member)` and for ids 0x0C / 0x26 `tpov_00e2:186e(0, member)`. The
-  exploring host's default (off the list only) stays until the spells lanes' `PodHooks.EffectExpired` is set.
+  bytes), then for id 0x0E `tpov_00e2:186e(5, member)` and for ids 0x0C / 0x26 `tpov_00e2:186e(0, member)`. Ported:
+  `PodGame.ExpireEffect` runs the engine's removal with PoD's handler and those recalculations (`EffectHandlers.cs`).
 - The text window's size and place, the status line, the view's place: PoD's VGA layout is not read (the Client's
   placeholder uses PoR's rows).
 
@@ -257,7 +262,7 @@ Halt(1); its letters: sound device '1'–'5' → DS:92A8, video 'E' / 'T' / 'V' 
   41 s, the demo at 71 s.
 
 The loop, for ever: `root:5a98` (a song stopped; `IPodMainHost.StopSong`, also `root:5a1b` after the demo's introduction), the palette; the demo sets the delay factor global byte 0x11 := 9,
-else DS:8816 := 1 `[?]`; unless the demo or a resume (DS:C5C0, never cleared): the start menu `tpov_0075:011f`, the
+else DS:8816 := 1 (name only); unless the demo or a resume (DS:C5C0, never cleared): the start menu `tpov_0075:011f`, the
 copy protection `tpov_0049:00f4` (Halt(0) when it fails) and its four flags DS:C5BB–C5BE checked (Halt(0) when one is
 0), then the overland's frame `root:1557` (mode 3 with $0024 = 1) or the 3D frame `root:153b`, and the party list
 `tpov_00ec:07c0`; the view window `tpov_012a:0156`; the area loop `tpov_0040:2a30`; the reset `tpov_0079:08a7`. After a
@@ -282,7 +287,7 @@ again; 0 for the time out, 1 for a key. Port: `PodIntro`.
 Both: the global area cleared, then bytes 0x11 := 4, 0x15 := 0, 0x1F := 0, 0x21 := 1, 0x26 := 3, 0x38 := 10; the script
 area cleared; DS:A9F3–A9F7 := 7, 13, facing (0 at start-up, **2** after the reset), 0, 0; the wall set DS:A9F8 := 0;
 game mode 4, previous mode 0; the party list empty; DS:880A := $8000 and the variables of `PodStart.Writes` (DS:8811,
-8814, C58A, C591 … cleared; DS:AAD5 / AAD6 / AADB := 0xFF; DS:B012 / B013 := 0xDB / 0xE8 `[?]` meaning). The start-up
+8814, C58A, C591 … cleared; DS:AAD5 / AAD6 / AADB := 0xFF; DS:B012 / B013 := 0xDB / 0xE8, meaning unnamed; `PodStart` writes the same). The start-up
 alone also clears the demo flag DS:880E, the treasure items DS:A7CA, DS:D92A (0x21F6 bytes) and more tables, sets DS:8810 := 1, AB36–AB38 :=
 10, 13, 15, and DS:C5C3 := 1 only with a mouse; the reset alone sets DS:C5C3 := 1, DS:C593 := 0 and clears the text
 window (`tpov_0108:167d`), and keeps DS:880E (the demo). The start-up also allocates the heap blocks, loads
@@ -308,7 +313,7 @@ Flags: DS:AE7E (full redraw), D91E (frame copy), C584 (a picture is up: PICTURE 
 `tpov_0055:046d` set it; the script init, EXIT, COMBAT, the area loop after its step and the closing PICTURE clear
 it), C588 (the script init sets it), C589 (`EclMemory.PodMoved`), C586 (set only by the encounter draw `tpov_0055:046d`, section 15; s176 lane A3
 corrects "never set") and C58B (tested and cleared, never set: dead; every write scanned s176),
-C56E `[?]` / C56F (a picture on), AA08 `[?]`, 880F (an outdoor picture outside mode 3).
+C56E / C56F (a picture on), AA08 (picture flags; presentation, s193), 880F (an outdoor picture outside mode 3).
 
 - The redraw `tpov_010e:0000` (section 6) leaves AE7E set when it returns early outside mode 4 (the 3D path); the 3D
   path copies the frame (`root:3b54`(DS:D21E, 0x94, 0x20)) when D91E is set and clears it. The outdoor picture is
@@ -419,12 +424,15 @@ calls it whenever monsters are present, after `tpov_0111:096e`). Oracle `tools/s
 `fight-setup.json` (300 cases, `PodFightSetUpTests`).
 
 t := the global byte 0x39 ($003A). The monster DS:08D8[t] (0x3B, 6, 2, 8, 0x3B) is loaded (`tpov_0055:0367`: the
-record with its own item and effect lists); status 0x1ED := 9, byte 0x147 |= 0x32 (`[?]` their meaning here); the
+record with its own item and effect lists); status 0x1ED := 9 (held off the map until spell 126
+brings it in: docs/re/pod-combat.md, the fight start), byte 0x147 |= 0x32: every MON1CHA record has 0x147 = 0x80 or
+0xB2, so the byte comes out 0xB2, the computer-run bit 0x80 with morale 0x32 (the morale test `tpov_0062:11e7` /
+`:124e` doubles the low seven bits, 100: it never breaks) (s215); the
 combat icon DS:08DD[t] (the same five bytes) into slot DS:B029 (`tpov_013e:0182`(picture, slot)), 0x19C := B029; the
 record goes on the end of the party list, DS:C595 + 1 (a byte). Then while fewer than ten and C595 < 63 a copy (the
 whole record moved) whose item and effect lists are copied by putting each new node at the head, **so a copy's lists
 are in the reverse order**; appended, C595 + 1. B029 + 1 once; the current member restored. No difficulty scaling,
-no undead count, C58A untouched. A $003A past 4 reads past the tables `[?]` (the port adds nothing). The C# hands the
+no undead count, C58A untouched. A $003A past 4 reads past the tables (machine artifact, s193: the port adds nothing). The C# hands the
 records to the host's LOADMON entry (`PodLoadMonster`) and adds them to `PodMonsters`. LOADMON `tpov_0040:037c` copies its
 records' lists the same way (`:05dd`–`:06a4`): its C# copies were in list order before s176 and are reversed now.
 
@@ -455,7 +463,7 @@ records' lists the same way (`:05dd`–`:06a4`): its C# copies were in list orde
   1), returns 6; Encamp returns 4; an extended key in the menu: `tpov_00ec:0987`(0) / the member keys / (1) and the
   status line; in the move mode Left / Right / Down turn by 6 / 2 / 4 with the wall read (`tpov_012a:05b9`), the view
   and the status line, Up the forward key (`tpov_012a:048a` logged) and returns 0xFF, Escape or word 0 back to the
-  menu. Every exit runs `root:1637` (`0142:0217`) `[?]` (a window call; the host's). The C# words leave the same
+  menu. Every exit runs `root:1637` (`0142:0217`) (a window call; presentation, s193). The C# words leave the same
   A9F2, byte 0x18 and facing.
 
 ## 15. The encounter draw `tpov_0055:046d` (s176, lane A3)

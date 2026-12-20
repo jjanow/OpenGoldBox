@@ -116,7 +116,8 @@ public static class PodImporter
     /// <summary>
     /// <c>ITEMS</c> → <c>records/itemTypes.json</c>. The program reads the whole file into DS:94D6 (<c>tpov_0079:0837</c>):
     /// 2,048 bytes, 128 × 16 with no header (PoR's file has 2 more bytes in front; PoD's type 0 is all zero). PoR's codec
-    /// names the entries (the dice bytes line up; the meanings are not re-read for PoD <c>[?]</c>), plus the usability
+    /// names the entries (the dice bytes line up; the bytes the recount <c>tpov_00ec:0ebf</c> reads are settled in
+    /// docs/re/pod-records.md, s215: every byte's readers, +8 and +15 with none), plus the usability
     /// mask's labels from GAME.EXE (<see cref="PodItemClassBits"/>).
     /// </summary>
     private static void ItemTypes(DaxImport im, PodGameDirectory game)
@@ -135,13 +136,13 @@ public static class PodImporter
         ModuleJson.Write(im.Out(ItemTypesDocument.RelativePath), doc);
         im.Report.ItemTypes = doc.Types.Count;
         im.Read.Add(Path.GetFileName(itemsPath).ToUpperInvariant());
-        im.Report.Notes.Add("itemTypes.json: 128 types, no header; PoR's field names, PoD's meanings not re-read [?]");
+        im.Report.Notes.Add("itemTypes.json: 128 types, no header; PoR's field names (PoD's readers of every byte: docs/re/pod-records.md; +8 and +15 have none)");
     }
 
     /// <summary>
     /// <c>areas/&lt;id&gt;.json</c> for ECL block <paramref name="id"/> (docs/module-format.md section 6): named by
     /// <see cref="PodAreaNames"/>, else by the script id ("Script n": the shell shows no place), maps from the LOADFILES operands (<see cref="PorImporter.LoadedMaps"/>, one disk),
-    /// <c>3d</c> when the script loads a map. Off-map squares: PoD's no-wrap set is not read, so none is marked <c>[?]</c>.
+    /// <c>3d</c> when the script loads a map. Off-map squares: none is marked here; the play rule is <c>PodExplore.Bounded</c> (AreaMap.Bounded).
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, Dictionary<int, int> mapDisk)
     {
@@ -160,7 +161,7 @@ public static class PodImporter
             notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
         if (views.Count == 0)
             notes.Add("loads no map: keeps the map of the script that started it, or a view not derived (an importer summary)");
-        notes.Add("off-map wrapping not read for PoD [?]");
+        notes.Add("off-map squares: PodExplore.Bounded at play");
         return new AreaDocument
         {
             Id = id,

@@ -106,7 +106,7 @@ public sealed partial class Fight
     }
     private PodTurnCalls? _podTurn;
 
-    /// <summary>PoD DS:AE8C: set when the party attacked an ally (PoD <c>tpov_00a1:2a57</c>), <c>[?]</c> its readers.</summary>
+    /// <summary>PoD DS:AE8C: set when the party attacked an ally (PoD <c>tpov_00a1:2a57</c>), no reader in the program (s215 xrefs: only this write).</summary>
     public bool PodAllyAttacked { get; set; }
 
     /// <summary>

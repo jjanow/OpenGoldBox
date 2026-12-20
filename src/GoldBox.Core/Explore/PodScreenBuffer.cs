@@ -15,7 +15,7 @@ namespace GoldBox.Core.Explore;
 /// DS:8B96 := 0 (DS:88F6 kept); the mouse hidden around it (root <c>6e21</c> / <c>6e00</c>).</item>
 /// </list>
 /// A span shorter than the segment (a 320 × 200 frame) reads 0 past its end and drops writes there (the VGA memory
-/// past the screen holds whatever was put there last `[?]`). A nil picture makes 28f4 / 2b1b do nothing. EGA (DS:8834 = 0, the planes through ports 3C4 / 3CE) and Tandy (1)
+/// past the screen holds whatever was put there last; presentation, s193). A nil picture makes 28f4 / 2b1b do nothing. EGA (DS:8834 = 0, the planes through ports 3C4 / 3CE) and Tandy (1)
 /// branches: not ported (the Client draws VGA). The Client redraws whole frames, so the flush's effect is that the
 /// buffer's marked spans reach the screen; the dirty marks are made by the masked draws (root <c>4355</c>, EGA, and the
 /// VGA composers).
@@ -58,7 +58,7 @@ public static class PodScreenBuffer
 
     /// <summary>PoD <c>root:2d2d</c> (VGA) on the buffer's pixels <paramref name="buffer"/> (DS:8836 + 0x1B) and the
     /// tables: count = DS:8B96[r] − DS:8A46[r] + 1 (16-bit) bytes per marked row; then the tables reset. A count past the
-    /// buffer reads what follows it in the program `[?]`: here the copy stops at the buffer's end.</summary>
+    /// buffer reads what follows it in the program (machine artifact, s193): here the copy stops at the buffer's end.</summary>
     public static void Flush(Span<byte> vram, ReadOnlySpan<byte> buffer, Span<byte> dirty, ReadOnlySpan<ushort> startX,
         Span<ushort> from, Span<ushort> to)
     {

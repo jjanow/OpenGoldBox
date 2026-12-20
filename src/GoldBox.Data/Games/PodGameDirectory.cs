@@ -18,7 +18,7 @@ public sealed class PodGameDirectory(string root) : DaxGameDirectory(root, GameP
     // TODO(program lane): PodProgramImport reads GAME.EXE / GAME.OVR's tables, texts and sound; answer them here.
     public override PorProgramData? Program() => null;
 
-    /// <summary>PoD's off-map rule is not read: no script is marked as reading 0 off the map <c>[?]</c>.</summary>
+    /// <summary>No script is marked as reading 0 off the map here; PoD's off-map rule is <c>PodExplore.Bounded</c> at play.</summary>
     public override bool NoWrapOffMap(int script) => false;
 
     /// <summary>

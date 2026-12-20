@@ -37,7 +37,7 @@ public sealed partial class FightMenu
     /// </summary>
     private (bool Picked, List<EclCharacter> Targets, (int X, int Y)? Square) PodAimSpell(FightSpells fs, int spell)
     {
-        var aim = new PodAim(Fight, fs.Table) { RangeSeam = fs.Range }; // PoD tpov_00bb:0d5b (FightSpells.PodRange)
+        var aim = EffectHandlers.PodPickAim(Fight, fs); // PoD tpov_00bb:0d5b range, tpov_00ec:2d90 casting level
         var host = new PodMenuAimHost(this, aim);
         aim.PlayerAim = (_, area, takes, range) =>
             aim.PlayerAimRun(host, Creature, range, 0, area, takes, out var r) ? (r.Creature, (r.X, r.Y)) : null;

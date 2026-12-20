@@ -317,7 +317,7 @@ public static partial class PodHostScreens
     public static CampCast.Outcome? LootCast(PodGame g, int spell) =>
         CastOutside(g, spell, announce: false, item: false, new CampCast.Hooks
         {
-            CombatOnly = (_, _) => false, // [?] the "lose it" lines: the loot's spells 5, 0x0B, 0x4D all have mode 1
+            CombatOnly = (_, _) => false, // the "lose it" lines never apply: the loot's spells 5, 0x0B, 0x4D all have mode 1
             PickMember = _ => g.Memory.Party?.Current,
         });
 }

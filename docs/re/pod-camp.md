@@ -126,7 +126,7 @@ HP, 16-bit signed: a negative sum also lets FIX run), `:1b93` (rest time), `:1d6
 `:1f85` (HP handed out), `:20c8` (cures), `:25bd` (needs). The rests are `PodCampRest.Run(display: false)` with
 `Fix` (DS:AE64). Confirmed whole under unicorn (300 FIX cases of the fixture, `AsProgram`): the rests run for real,
 the effect test `tpov_00ec:27c1`, the spell dispatcher [DS:ACD6] (Restoration 0x66 on DS:AD3B), the remove-curse
-routine `tpov_00bb:3336`, `tpov_00e2:186e` (called with 1 then 2 after Heal `[?]`, a recalculation), the member
+routine `tpov_00bb:3336`, `tpov_00e2:186e` (called with 1 then 2 after Heal: the ability recalculation `PodRecalc.Abilities`, wired in `PodHostScreens.Temple.cs`), the member
 messages `tpov_00ec:1b08` and the heal `tpov_00e2:212c` as seams. Details the spec left open, read here: the
 Constitution loss and the HP loss of Raise Dead apply only from Constitution 14 on (after the loss); the second
 round's Raise Dead count is cleared when no Resurrection is left (`:1eec`).

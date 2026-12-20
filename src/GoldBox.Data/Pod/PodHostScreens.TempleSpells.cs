@@ -44,10 +44,18 @@ public static partial class PodHostScreens
         // a routine's own line (FightSpells.PodLineText, its pieces joined; s188 lane T), else the event's key
         string text = podLine is { } key
             ? string.Concat(key.Split('+').Select(k => Text(g, k, "")))
-            : Text(g, $"CombatMsg.{ev}", ev.ToString());
+            : ev == EffectEvent.Healed
+                ? Text(g, HealedKey(c), "is healed")
+                : Text(g, $"CombatMsg.{ev}", ev.ToString());
         g.Player.Print(c.Name + " " + text, true);
         g.Player.WaitKey();
     }
+
+    /// <summary>PoD <c>tpov_00ec:296e</c>(creature), the heals' message (spell routines 3 <c>tpov_00bb:1dd6</c>, 58, 71, 62,
+    /// 99, …): "is fully healed" (CS:294A) when HP 0x1FC equals the maximum 0xB2, else "is partially healed" (CS:295A),
+    /// through <c>:1b08</c>(10, 1). The camp cast showed the event's name ("Healed") until s215.</summary>
+    public static string HealedKey(EclCharacter c) =>
+        c[0x1FC] == c[0xB2] ? "CombatMsg.FullyHealed" : "CombatMsg.PartiallyHealed";
 
     /// <summary>PoD <c>tpov_00e2:0104</c>(nil, effect, member) with the lock DS:A7DB as the temple sets it.</summary>
     private static void TempleRemoveEffect(PodGame g, EclCharacter c, byte id, bool locked)

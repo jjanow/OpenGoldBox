@@ -29,11 +29,11 @@ As `pod-ecl.md` section 4.1; the BlockWrite order was re-read (`:2c77` 0x400 fro
 | Offset | Size | Field (codec) |
 |---|---|---|
 | 0 | 1024 | `Globals`: cells $0001–$0400 (engine save region `globals`); `ScriptId` = byte 0x15 |
-| 1024 | 5 | `Position`: x, y, facing, DS:A9F6 (wall ahead), DS:A9F7 (the engine save's `eventByte` slot `[?]` meaning) |
+| 1024 | 5 | `Position`: x, y, facing, DS:A9F6 (wall ahead), DS:A9F7 (the engine save's `eventByte` slot: the square's event byte, `pod-ecl.md`) |
 | 1029 | 1 | `PreviousMode` (DS:880D) |
 | 1030 | 1 | `Mode` (DS:880C) |
 | 1031 | 2 | `WallSetBlock` (DS:A9F8, signed) |
-| 1033 | 2 | `WallSetArgument` (DS:A9FA) `[?]` meaning |
+| 1033 | 2 | `WallSetArgument` (DS:A9FA) : the wall slot, always 0 (`pod-view3d.md`) |
 | 1035 | 1 | `MemberCount` (at most 8) |
 | 1036 | 328 | `NameSlots`: 8 × string[40], stack leftovers after each stem kept raw |
 
@@ -65,7 +65,7 @@ the list heads 0x1A7 / 0x143 and the pointers 0x1E3 / 0x1E7 (`:1571`–`:15a8`),
 (`:15ad`–`:15c8`), then reads `.thg` when it is there (`:15f9`) in 63-byte reads while whole ones come (`:167b`,
 `:1680`) and `.efx` likewise in 9-byte reads (`:1956`, `:195b`), relinking each list. The record's item count 0x1A6
 equals the `.THG` items in the shipped save. What the program does with a missing `.sav` (the open at `:11f3` and
-its disk prompt) was not followed `[?]`; the codec skips such a member.
+its disk prompt) was not followed (file handling, machine artifact s193); the codec skips such a member.
 
 `tpov_006e:09f2(record)`, called per member by the writer and the loader, erases the member's **roster** files:
 DS:93D4 + the stem of the character's name (`0x5c3:0677`) + `.pc`, `.thg`, `.efx` (CS:09E4 / 09E8 / 09ED;
@@ -85,12 +85,12 @@ The vault is the treasure buffer saved to a file:
 
 - The names: `tpov_004f:02d6`–`:02fd` adds the record's money word 0x14B + 2k to dword DS:A7BE + 4k, k = 0..2, and
   0x14B / 0x14D / 0x14F are platinum, gems and jewellery in `PorRecordFields.PodCreature`. TREASURE (`tpov_0040:13e0`)
-  adds its three values in the same order. `tpov_004f:044d`–`:048c` weighs them 2, 250 and 2,200 (a value total `[?]`).
+  adds its three values in the same order. `tpov_004f:044d`–`:048c` weighs them 2, 250 and 2,200: the after-combat experience share (`tpov_004f:0247`, ported as `PodAfterCombat.Share`; the award `:051d` adds it to each member's +0x172).
 - Writer `tpov_006e:3314(name)`: a room check (12 + 63 per item), then BlockWrite 12 bytes from DS:A7BE and each item's
   0x3F bytes (`:33fd`–`:3467`); sets DS:D924 := 1.
 - Reader `tpov_006e:30b1`: the name is `tmpVault.dat` (CS:3099, directory DS:93D4) when DS:D924 ≠ 0, else directory +
   `vault` + DS:D925 + `.dat` (DS:8750 for slot Z). If the file is there: 12 bytes to DS:A7BE, then 63-byte reads while
-  whole ones come, each appended to DS:A7CA. A missing file reads nothing: the treasure keeps what it held `[?]`
+  whole ones come, each appended to DS:A7CA. A missing file reads nothing: the treasure keeps what it held (file handling, machine artifact s193)
   (not run). Slot Z's vault is erased after reading (`:32aa`–`:32b7`).
 - The vault menu `tpov_0046:000e` (COMBAT's no-monster branch with global byte 0x30 = 1) loads it with `:30b1` and
   writes it back as `tmpVault.dat` (`:025e`–`:026d`).
@@ -102,9 +102,10 @@ The engine save keeps the slot's vault in `pod.vault` (null when the file is abs
 The running game holds it in `PodGame.VaultFile` (s202): a load brings the save's, the vault screen reads and writes it,
 each save takes it along, a new adventure has none. That is the save step's result without the working file.
 
-## 5. Still `[?]`
+## 5. Formerly open
 
-- DS:A9F7 (position byte 5) and DS:A9FA (the wall-set argument): meanings.
-- The loader with a missing `.sav` (`:11f3`).
-- The vault reader with a missing file (the treasure's state then); the value weights 2 / 250 / 2,200.
+- DS:A9F7 (position byte 5): the square's event byte; DS:A9FA (the wall-set argument): the wall slot, always 0.
+- The loader with a missing `.sav` (`:11f3`) and the vault reader with a missing file: file handling (machine
+  artifact, s193).
+- The value weights 2 / 250 / 2,200 (`tpov_004f:044d`): the after-combat experience share, `PodAfterCombat.Share` (s215).
 - (Closed s176: the Silver Blades import path of `:10ba`, DS:AE83 = 0: `pod-characters.md` section 2.)

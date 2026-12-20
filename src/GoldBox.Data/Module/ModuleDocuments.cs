@@ -319,7 +319,7 @@ public sealed record ArtDocument
     public int[]? PaletteRange { get; init; }
     /// <summary>256-colour art: the EGA colour the EGA / Tandy modes draw colour <c>paletteRange[0]</c> + i with.</summary>
     public int[]? EgaFallback { get; init; }
-    /// <summary>PoD: the bytes after the EGA remap that the loaders skip (4, or 32 in the 8X8D1 wall tiles) <c>[?]</c>.</summary>
+    /// <summary>PoD: the bytes after the EGA remap that the loaders skip (4, or 32 in the 8X8D1 wall tiles; machine bytes, s193).</summary>
     public byte[]? PaletteTail { get; init; }
     /// <summary><c>xor</c>: every frame but <see cref="BaseFrame"/> is stored as its XOR against the base frame.</summary>
     public string? Delta { get; init; }

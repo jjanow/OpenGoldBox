@@ -31,8 +31,13 @@ public sealed partial class CombatArt
     /// The stills' colours go into the screen's DAC (<paramref name="colours"/>). The combat screen draws its map window
     /// with <see cref="DrawPodMap"/>.
     /// </summary>
-    public static CombatArt Pod(PodGame game, Func<string, int, byte[]?> block, Action<PodColours>? colours) =>
-        new() { _podGame = game, _podBlock = block, _podColours = colours };
+    /// <paramref name="amigaMember"/>: whether a CBODY block is the Amiga's (<see cref="Data.Module.Pod.PodAmigaArtBlocks"/>):
+    /// its built icon's EGA colours then go back to the Amiga pens (<see cref="Data.Module.Pod.PodAmigaArtBlocks.MemberPens"/>).
+    public static CombatArt Pod(PodGame game, Func<string, int, byte[]?> block, Action<PodColours>? colours,
+        Func<string, int, bool>? amigaMember = null) =>
+        new() { _podGame = game, _podBlock = block, _podColours = colours, _podAmigaMember = amigaMember };
+
+    private Func<string, int, bool>? _podAmigaMember;
 
     /// <summary>The art is PoD's VGA art (<see cref="Pod"/>): the map window is <see cref="DrawPodMap"/>'s.</summary>
     public bool IsPod => _podGame is not null;
@@ -124,7 +129,7 @@ public sealed partial class CombatArt
 
     /// <summary>
     /// The DAC as the fight leaves it: the ground's colours, the members' stills', then the CPIC of the last icon slot
-    /// LOADMON filled (each CPIC load keeps 144..255 for the fight, PoD <c>root:3acd</c>: the last load's stand) `[?]`
+    /// LOADMON filled (each CPIC load keeps 144..255 for the fight, PoD <c>root:3acd</c>: the last load's stand; presentation, s193)
     /// (the order of the program's loads at the fight start not read).
     /// </summary>
     private void Colours(PodStill? ground, CombatMap map)
@@ -171,16 +176,20 @@ public sealed partial class CombatArt
         if (_podMembers.TryGetValue(key, out var built))
             return built;
         PodStill? still = null;
+        bool amiga = false;
         var body = PodMemberIcon.Build(2, c.Record, 1, (name, block, _, p) =>
         {
             if (p != pose || Still(name, block) is not { Items.Count: > 0 } s)
                 return null;
             if (name == "CBODY")
+            {
                 still = s;
+                amiga = _podAmigaMember?.Invoke(name, block) == true;
+            }
             return new PodMemberIcon.Picture((byte[])s.Items[0].Clone(), s.Height, s.Width / 8, PodSeeThrough, null);
         }, new GoldBox.Core.Ecl.TurboPascalRandom(0));
         if (still is not null && body[pose] is { } b)
-            built = still with { Items = [b.Data] };
+            built = still with { Items = [amiga ? Data.Module.Pod.PodAmigaArtBlocks.MemberPens(b.Data, still.Colours.First) : b.Data] };
         _podMembers[key] = built;
         return built;
     }

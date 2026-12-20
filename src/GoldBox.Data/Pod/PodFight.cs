@@ -19,7 +19,7 @@ namespace GoldBox.Data.Pod;
 /// imported before s185); the recalculation (<see cref="FightKit.PodRecalc"/>) from the program's segment or, built from
 /// a module (<see cref="Kit(GameModule)"/>), from the segment its files rebuild (<see cref="PodRecalcRules"/>, with
 /// <c>rules/recalc.json</c>). Not carried yet: SotSB's item-handler gains and
-/// class table (PoD's own tables are other lanes' ports). The item table is used as given (PoD's item types <c>[?]</c>).
+/// class table (PoD's own tables are other lanes' ports). The item table is used as given (every field PoD reads is settled, docs/re/pod-records.md "Item"; +8 and +15 have no reader).
 /// The host's <c>PodCombat</c> hook builds its fights with <see cref="FightKit.Create"/> on this kit (LANE-NOTES).
 /// </remarks>
 public static class PodFight

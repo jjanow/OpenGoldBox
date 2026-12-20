@@ -52,8 +52,8 @@ walk `tpov_0130:03ec` on made-up arenas and terrain rows (`pod_combat_ai_oracle.
 
 - The half-width table is program data: DS:0A92..0AAA is what r 0..3 reads (r 1: 1, 1, 1; r 2: 1, 2, 2, 2, 1; r 3:
   1, 2, 3, 3, 3, 2, 1); the kit must carry it (`PodAim.AreaShape`). The game's area spells have byte 6 = 9..0x0B
-  (r 1..3); `[?]` r 4..6 (byte 6 = 0x0C..0x0E, no game spell) would read past the table into text.
-- `[?]` A byte 6 of 8 on 0x2F or 0x73 would make r = −1 and read past the grid; the game's rows are 0x0B (r 3), so
+  (r 1..3); (machine artifact, s193) r 4..6 (byte 6 = 0x0C..0x0E, no game spell) would read past the table into text.
+- (Machine artifact, s193.) A byte 6 of 8 on 0x2F or 0x73 would make r = −1 and read past the grid; the game's rows are 0x0B (r 3), so
   the port only guards the index.
 
 ## 4. The target pick (`tpov_00a1:1f46`, aim `:1e3e`, AI creature aim `:1cf8`)
@@ -100,7 +100,7 @@ class's level) and a status (+0x1ED) of 0, each party NPC still under the AI, wi
 
 (own side, range, creature): the area search round the creature's square (radius the range, no cone, its icon size)
 kept to the other side (own side: the creature's), in order; the count is the answer and the slots go to DS:AE8E.
-For a carrier of effect 0x5B the first entry that is the lure (DS:AEEA) changes places with the first. `[?]` Its one
+For a carrier of effect 0x5B the first entry that is the lure (DS:AEEA) changes places with the first. (Read, not open.) Its one
 reference in GAME.OVR is this compare and the expanded GAME.EXE has none, so nothing writes it (SotSB's DS:8E23 is the
 same): the lure never acts. Ported as `PodAim.NearList`, the default of the worth's and the search's
 list; 700 cases.
@@ -136,7 +136,7 @@ the probes, the target list) reads six cells per icon (`IconCells`), PoR, Curse 
   the direction DS:3DAE by (dy + 1) · 3 + dx + 1, the same nine bytes). 200 lines walked to their end.
 - `:0549`(x, y, tx, ty, dir), the cone test: Curse's (`CombatMap.IsDirToward`; 0 when either square is off the map
   x 0..0x31, y 0..0x18; 0xFF counts as 8, always yes; DS:3EAC / 3EB5 are the step tables, the
-  dy table's last four bytes being the terrain table's row 0, DS:3EBA = 01 00 FF 00). 600 cases. `[?]` a
+  dy table's last four bytes being the terrain table's row 0, DS:3EBA = 01 00 FF 00). 600 cases. (Machine artifact, s193:) a
   direction 9..0xFE returns a stack byte (no caller passes one; no here).
 - `:03ec`(x, y, var tx, var ty, var range), the sight walk: the line from (x, y) to (tx, ty); the height is the sight
   height (terrain byte 1, DS:3EBB + 4t) of the start square. A second line from (0, height) to (the longer side,
@@ -182,7 +182,7 @@ the probes, the target list) reads six cells per icon (`IconCells`), PoR, Curse 
   - The step `:3344`(step): the entry's creature (nil: the aimer) and slot square (DS:9EF1 + 4 · slot); the index +
     step (a byte), 0 → the count, past the count → 1; the new entry's creature unless it is nil or its square has x
     or y below 0 (then the old stays), the cursor flown from the old square to the new (`tpov_00ec:1f07`). An empty
-    list calls the run-time halt (`[?]` unreachable: the aimer always lists itself; the port keeps the aimer).
+    list calls the run-time halt (machine artifact, s193, unreachable: the aimer always lists itself; the port keeps the aimer).
   - The menu `:2abb`: the distance is the sight walk from the aimer to the square with the line mode set to 1 for
     it (walls ignored, range 0xFF) halved; in attack mode the range line (root 047F:0354, row 0x17). Entries Next,
     Prev, Manual, [Target], Center, Exit; Target when range ≥ distance, the square allowed and: attack mode 0, a
@@ -245,7 +245,7 @@ the probes, the target list) reads six cells per icon (`IconCells`), PoR, Curse 
   4BF7, 4C13); ray 4: DS:A7D5 := 0x42 and damage 2d8 + 1 (`tpov_00e2:13bf`, `:1d19`); then a search (not a new
   target). No ray in reach: the first of the spells 0x54, 0x37, 0x15 not yet cast is cast (`tpov_00bb:121c` with the
   not-in-sight byte as its done; DS:A7D5 := the spell). The rounds go on while some are left and there is a target.
-  `[?]` The first search's walk range is the frame's uninitialised word (the caller's leftover). The 500 cases answer
+  (Machine artifact, s193.) The first search's walk range is the frame's uninitialised word (the caller's leftover). The 500 cases answer
   alike with the stack filled 0x03, 0x7F or 0xEE (words 0x0303, 0x7F7F, 0xEEEE); filled 0 (range 0) 75 of them differ
   (the first target counts as out of sight). The walk stops past 2 · range + 1 (16 bits): a word whose limit lies
   below the longest walk on the map (small words, or one near 0x8000 / 0xFFFF where the limit wraps) would play
@@ -293,7 +293,7 @@ section 14); the menus, texts, flight, enemies count and the attack stay with th
 PoD's AI unit (Curse `tpov_005a`, SotSB `tpov_0090`), ported whole in `GoldBox.Core.Game.PodAi` (`PodAi.cs`,
 `PodAi.Moves.cs`) on the 510-byte record (raw offsets) and the 0x16-byte combat record (raw offsets below, our offsets
 through `PodCombatRecord`). Every call out of the unit goes through `PodAiCalls` (one virtual per routine, its PoD
-address in the comment; the defaults are stand-ins, `[?]` where nothing is wired: the class level `tpov_0102:1276`, the
+address in the comment; the defaults are stand-ins, all now wired by `PodKitAiCalls` (`FightKit.PodWiring.cs`): the class level `tpov_0102:1276`, the
 heal target `tpov_00a1:1329`, the fastest enemy `tpov_00a1:29d4`, the movement `tpov_00ec:12e6`, the gods
 `tpov_00a1:3d7e`, `tpov_00ec:33e6`). Confirmed by `tools/scripts/pod_ai_oracle.py` (every routine of the unit run as it
 is, every call out of it trapped, logged and answered from a script; the dice, the effect search `tpov_00ec:27c1`, the
@@ -302,7 +302,7 @@ by `pod_step_oracle.py`) → `PodAiProgramTests`: 9 kinds, 4,200 cases, the call
 cells and RandSeed equal. The unit's initialiser `:1b2a` and `tpov_0065:1e18` are empty.
 
 Combat record raw bytes read: +0 spell begun, +1 cast allowed, +3 initiative, +5 movement, +6 guarding, +8 facing,
-+9 target, +0x0F forced to flee, +0x10 (the heal's count `[?]`), +0x13 fleeing, +0x14 step row. Record: +0x13 Int,
++9 target, +0x0F forced to flee, +0x10 (the heal's count; name only, the port keeps the byte), +0x13 fleeing, +0x14 step row. Record: +0x13 Int,
 +0x1E + k memorised spells (k 1..0x8C), +0xAE class byte, +0xB2 max HP, +0x147 NPC byte, +0x167 alignment, +0x16A /
 +0x16C / +0x16E natural dice, sides, bonus, +0x17B class mask, +0x1A7 items, +0x1AB / +0x1AF / +0x1D7 / +0x1DB readied
 weapon, off hand, arrows, bolts, +0x1DF hands used, +0x1ED status, +0x1EE in play, +0x1EF side, +0x1F0 under the AI,
@@ -371,7 +371,7 @@ would read another stale byte for the direction (rows are 1..6 in play; the port
 ## 19. Move / attack (`:0c1a`)
 
 DS:7FFA = 8, DS:7FFB = DS:7FFC = 0, trigger 0x0E; a party-side creature for which `tpov_00ec:33e6`(1) holds loses its
-initiative `[?]`. While not done and going on: a fleeing creature steps while movement > 0 and initiative 1..19;
+initiative (33e6(1) is the bandage, `PodKitAiCalls.PartyHolds`). While not done and going on: a fleeing creature steps while movement > 0 and initiative 1..19;
 initiative 0 or 20 stops; past 20 rounds the round is finished. DS:AEEE = 0; range = the readied weapon's base byte 12
 (**no − 1**, unlike PoR / SotSB; 0 or 0xFF → 1). The target (in play, side ≠ 0) in reach when it may be targeted
 (`tpov_00a1:0fae`), the obstacle byte [DS:A6E0] + 6 = 0, and the line `tpov_0130:03ec` reaches it with length / 2 ≤

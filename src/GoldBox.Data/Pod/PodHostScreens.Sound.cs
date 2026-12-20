@@ -24,6 +24,8 @@ public static partial class PodHostScreens
                 unit.PlayEffect(n);
         };
         hooks.StopMusic ??= unit.StopMusic; // PoD root:5a98 / root:5a1b
+        hooks.EffectOrAmiga ??= unit.PlayEffect; // the sites where PoD Amiga differs (docs/re/sound.md section 12)
+        hooks.AmigaOnly ??= unit.AmigaOnly;
     }
 
     /// <summary>
@@ -46,4 +48,12 @@ public sealed class PodFightSound(PodHooks hooks) : ISoundSink
     public void BeginResident() { }
     public void EndResident() { }
     public void PodEffect(int effect) => hooks.Sound?.Invoke(false, (byte)effect);
+    public void PodEffect(int effect, int amigaWord)
+    {
+        if (hooks.EffectOrAmiga is { } h)
+            h(effect, amigaWord);
+        else
+            PodEffect(effect);
+    }
+    public void AmigaWord(int word) => hooks.AmigaOnly?.Invoke(word);
 }

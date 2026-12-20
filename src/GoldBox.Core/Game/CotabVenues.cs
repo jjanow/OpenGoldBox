@@ -184,7 +184,7 @@ public sealed class CotabVenues
     /// every member at once, PoD's steps with Curse's own cures (no payment, no question, no message): blindness 0x21,
     /// the six diseases (under the lock) and poison removed where present, a dead member raised (status 6 or 1: Raise
     /// Dead), a stoned one (7) back in play with 1 HP, HP := max HP where <paramref name="rule"/> restores it, an
-    /// unconscious one (4) back in play. PoD's Restoration step has no Curse cure `[?]`.
+    /// unconscious one (4) back in play. PoD's Restoration step is PodRestoration.
     /// </summary>
     public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
     {

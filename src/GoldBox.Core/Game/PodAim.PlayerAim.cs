@@ -209,7 +209,7 @@ public sealed partial class PodAim
     /// PoD <c>tpov_00a1:3344</c>(step) with its tail PoD <c>tpov_00a1:349f</c>: the entry's creature (nil: the aimer) and square
     /// (the slot's, DS:9EF1 + 4·slot); the index moves by <paramref name="step"/> (a byte: 0xFF back), 0 wrapping to the
     /// count and past the count to 1; the new entry's creature, unless it is nil or its square has x or y below 0
-    /// (then the old one stays), with the cursor flown from the old square to the new. `[?]` An empty list halts the
+    /// (then the old one stays), with the cursor flown from the old square to the new. An empty list halts the
     /// program (it cannot be: the aimer always lists itself on ground it can see from); here the aimer stays.
     /// </summary>
     private EclCharacter? AimStep(IPodAimHost host, EclCharacter creature, byte step)

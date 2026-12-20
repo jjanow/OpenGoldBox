@@ -592,7 +592,7 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// PoD tpov_00bb:4365 Entangle: DS:A7DC = 1; nothing more when the global area byte DS:87F8 + 0x21 is set (outdoors
-    /// [?]). Each target (nil skipped): a saving throw (type 4), then the effect add
+    /// presumably; the byte's name only, the test is ported). Each target (nil skipped): a saving throw (type 4), then the effect add
     /// <c>tpov_00e2:2039</c> of **0x1B** (Curse 0x88) for the duration of id 0x4E, strength 0, no removal call, save byte
     /// 1. DS:A7DC = 0 at the end.
     /// </summary>
@@ -1024,7 +1024,8 @@ public sealed partial class FightSpells
     /// done. Else the first item (list 0x1A7, link +0x2A) with its cursed byte +0x36 set: unreadied (+0x34 = 0); when
     /// its power +0x3E is above 0x7F, DS:AE80 = 1 and the item handler (DS:A9E2, PoD tpov_007c's id 0x7F with the item)
     /// runs removed, then the recalculation <c>tpov_00e2:186e</c>(target, k) for k = 0..5; the message. (Curse removed
-    /// 0x24 first.) The item path is not in the oracle's cases (no items) `[?]`.
+    /// 0x24 first.) The item path is read (s215): the walk stops at the first cursed item, and tpov_00e2:00bd(1, item,
+    /// target, +0x3E) with DS:AE80 set calls [DS:A9E2]; the oracle's cases carry no items.
     /// </summary>
     private void PodRemoveCurse(EclCharacter t, int spell)
     {
@@ -1146,8 +1147,8 @@ public sealed partial class FightSpells
     /// PoD tpov_00bb:54d9 (111; DS:A7D2 = 0x48, status 6, the items lost) and :57b2 (114; 0x40, status 7) on the first
     /// target (no count test): DS:A7D8 = 0xFF, class 9 on it; still damage → a saving throw (type 4): failed → the status
     /// through <c>tpov_00e2:0000</c>, and for 111 every item leaves its list (<c>tpov_00ec:18ef</c>(target, item) on the
-    /// first until none: its other steps `[?]`, the oracle's creatures carry no items); saved (111) or no damage → the
-    /// line.
+    /// head until none, tpov_00bb:5545..556c, no other step and no recalculation; read s215, the oracle's creatures
+    /// carry no items); saved (111) or no damage → the line.
     /// </summary>
     private void PodSaveOrStatus(EclCharacter t, int spell, byte element, byte status, bool items)
     {
@@ -1177,8 +1178,12 @@ public sealed partial class FightSpells
     /// <summary>
     /// PoD tpov_00bb:560d (113, SotSB's tpov_0113:5ad5) on the first target (no count test): a statue (0x1ED = 7) → status
     /// 0, in play, 1 hit point, the line; in a fight its body (DS:A6A0 + 7·k) puts its square's terrain back and leaves
-    /// the list, and the creature is placed again (<c>tpov_0135:122b</c>; SotSB's port, not compared `[?]`). Then,
-    /// statue or not, the plain resolution.
+    /// the list, and the creature is placed again. Read off <c>:5675</c>..<c>:5776</c> (s215): with DS:880C = 5 the body
+    /// whose creature is t (the program walks from 1 until it finds it) writes its terrain byte back into the map cell
+    /// (DS:A6E0 + 0x32·y + x + 7), the later entries move down one (7 bytes each) and the count DS:A6DF drops; then
+    /// <c>tpov_0135:122b</c>(1, y, x, t) at t's square (<c>tpov_0135:0ca2</c> / <c>:0cca</c>; <see cref="CombatMap.TryPlace"/>
+    /// with moving set, PodCombatSquares.Place), and when it places, the arena redraw around the cursor
+    /// (<c>tpov_0135:0a4d</c>(DS:AE5B, DS:AE5C, 0, 8): presentation, ours). Then, statue or not, the plain resolution.
     /// </summary>
     private void PodStoneToFlesh(EclCharacter t, int spell, EclCharacter caster)
     {

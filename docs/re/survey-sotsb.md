@@ -287,8 +287,8 @@ The total is **5,469 bytes = the shipped `SAVGAMA.DAT`**, whose party count (6) 
 loader seeks to in a SotSB save (`survey-pod.md` section 5), which confirms the layout from the other side.
 
 - **No script bytes are saved.** PoR saves its 7,680-byte script area (13,137 bytes). Curse v1.2's `SAVGAMA.DAT` is
-  13,149 = 5,469 + 7,680, and its writer has a 0x1E00-byte block write (Curse OVR 0x1FD44). So **SotSB is the first
-  game that reloads the script by id**.
+  13,149 = 5,469 + 7,680, and its writer has a 0x1E00-byte block write (Curse OVR 0x1FD44). So **SotSB reloads the script by id**; Champions of Krynn
+  (1990, the same 5,469 bytes) already did, so it is the first game found (`survey-cok.md` section 6).
 - **The script id is kept in VM word $4BF2.** NEWECL stores the old id there (OVR 0x184E) and the area loop stores the
   running id after each run (OVR 0x48D3, 0x4AEE). On entry the area loop loads script $4BF2 (OVR 0x4A50). If $4BF2 = 0
   (a new game), it starts **script 3 on disk 1 or script 17 on disk 2**, chosen by DS:67E9 (OVR 0x4A1C): the

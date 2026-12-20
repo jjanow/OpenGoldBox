@@ -57,7 +57,7 @@ public static class PodRays
     /// type 0, status 6): the message, the ray flown, the target saves (type 0) or takes the status; d ≤ 5 ray 4: the
     /// message, the ray, DS:A7D5 := 0x42, damage 2d8 + 1; after each a new search (not a new target). When no ray is
     /// left in reach, the next of the spells 0x54, 0x37, 0x15 not yet cast is cast (DS:A7D5 := it) with the flag. The
-    /// rounds go on while some are left and the creature has a target. `[?]` The first search's walk range is the
+    /// rounds go on while some are left and the creature has a target. The first search's walk range is the
     /// frame's uninitialised word: the walk's limit 2 · word + 1 wraps at 16 bits (0x8000 gives 1), so it is unknown;
     /// the port takes 0xFFFF (a limit past any line).
     /// </summary>

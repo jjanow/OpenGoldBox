@@ -43,7 +43,7 @@ public static partial class PodHostScreens
             return;
         }
         // PoD tpov_0040:11fd before the fight: the placement distance global byte 0x36 lowered to the free squares ahead
-        // (PoD tpov_0055:03d7); tpov_0111:096e is not ported [?] (pod-combat.md section 7); the terrain fighters
+        // (PoD tpov_0055:03d7); tpov_0111:096e is not ported (sprites freed: presentation, s193) (pod-combat.md section 7); the terrain fighters
         // tpov_0055:1740 ran in the VM's COMBAT (PodFightSetUp)
         if (FreeAhead(g) is { } free && free < m.PodGlobals[FightPlacement.PodDistanceByte])
             m.PodGlobals[FightPlacement.PodDistanceByte] = free;

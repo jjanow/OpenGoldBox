@@ -103,7 +103,7 @@ public sealed class PodBackdrop
     /// non-zero global byte 0x3A makes it 3; outside the set it is 4. A new kind frees and loads SKYGRND (see-through
     /// 13, flags 0) and keeps its colours; then DS:C612 := 1 / DS:C613 := 0 when C613 was set. Indoors BACK1 block
     /// <paramref name="wallSet"/> is loaded when none is (see-through DS:A9EE, flags 0), and DS:C612 := DS:C613 := 1
-    /// when C613 was clear. The global-byte meanings are not read <c>[?]</c>.
+    /// when C613 was clear. The global-byte meanings are not chased (presentation, s193).
     /// </summary>
     public Draw Redraw(int eventByte, bool inSkySet, int globalByte7, int globalByte3A, int wallSet)
     {

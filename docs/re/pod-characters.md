@@ -36,7 +36,7 @@ the record step by step (`:1226`–`:1516`):
 1. The record (0x1FE) zeroed; a 0x1B7 buffer allocated, zeroed, and the `.WHO` read into it (a short file leaves
    zeros).
 2. Thirteen Moves SotSB → PoD (`:1289`–`:13e8`; `PodSotsbImport.Moves`, the table in `pod-records.md` section 1).
-3. Race byte 0xAD − 1; the far pointers 0x1A7, 0x143, 0x1E7, 0x1E3 zeroed; 0x1A4 := 2, 0x1A5 := 2 `[?]` meaning; the
+3. Race byte 0xAD − 1; the far pointers 0x1A7, 0x143, 0x1E7, 0x1E3 zeroed; 0x1A4 := 2, 0x1A5 := 2 (meaning unnamed; the import writes the same bytes); the
    buffer freed.
 4. 0x139 := 0; for a human (race 5 after the shift) 0x139 := the highest old level 0x158 + i, i = 0..6 (unsigned).
 5. The HP recount: old := 0xB2; `tpov_00e2:186e(record, 4)`; if 0xB2 is now below old, the loss is added (byte
@@ -45,10 +45,10 @@ the record step by step (`:1226`–`:1516`):
 6. The `.stf` items (when the file exists, root:618e): 0x3F bytes read (a short read ends the list), then the file
    position moves 4 on (SotSB's contents pointer). A **bundle** (type +0x2E = 0x49) is skipped together with its
    +0x39 contents (the position moves 0x43 × count): bundles never come over. Otherwise type 0x2D gets +0x32 := 2 and
-   type 0x3A gets +0x3D := 0x59 `[?]` meanings; the item is copied into a node from the **item pool** root:6a7f
+   type 0x3A gets +0x3D := 0x59 (meanings unnamed; the import writes the same bytes); the item is copied into a node from the **item pool** root:6a7f
    (DS:D8EB + 0x3F·k, k = 1..0x8A, the first whose type byte +0x2E is 0) and appended (next +0x2A cleared). The pool
    test means an item of type 0 leaves its slot free: the next item is put in the same slot and replaces it. A full
-   pool returns nil and the program writes through it `[?]` (not reached by the party's 8 × items; not ported).
+   pool returns nil and the program writes through it (machine artifact, s193: not reached by the party's 8 × items; not ported).
 7. The `.sfx` effects (when the file exists): 9-byte reads while whole ones come, each into a GetMem node appended to
    0x143 (next +5 cleared). **Original bug:** the tail pointer is a local set only when 0x143 is nil, so when step 5
    gave effect 0x3E the file's effects are chained onto a stale stack pointer and lost; the port appends them after
@@ -110,7 +110,7 @@ recalculations. Slot Z's files are erased after each read (`:156c`, `:18a7`, `:1
   from Drop `tpov_0075:24a5`) is not followed: the roster keeps every character (user s193; s188–s192 it ran under the ROSTER DELETES
   option, removed s193; `PodRosterFolder.Erase` erases nothing). Every load sets DS:8811 := (DS:AE83 = 1) (`:2352`): a Secret load clears it, so the
   area loop's entry `tpov_0040:2a30` (a reader of DS:8811, with `tpov_0055:01c1` and the start menu `tpov_0075:011f`)
-  starts a new game with the imported party (`PodGame.SecretLoaded`). DS:8810 := 1 is not modelled `[?]`.
+  starts a new game with the imported party (`PodGame.SecretLoaded`). DS:8810 := 1 is not modelled: nothing reads it (s215 xrefs on pod110: only the writes `tpov_006e:24b4` and `tpov_0079:0652`).
 
 ### 3b. The monster loader and ADDNPC (s176, read from the disassembly; Ghidra's decompile stops at the string copies)
 
@@ -130,7 +130,7 @@ recalculations. Slot Z's files are erased after each read (`:156c`, `:18a7`, `:1
   the stat pass hit the current member (original bug, fixed: nothing happens; `original-bugs.md`). `PodNpcLoader.AddNpc`,
   called by the VM's ADDNPC (`EclVm.PodAddNpc`, the recalculations from `PodGame.Recalc`); host `PodGameHost.CreateNpc`.
   Tests `PodNpcLoaderTests` (every `MON1CHA` block loads, the module's equal to the folder's). Read from the
-  disassembly; not yet confirmed by a DOSBox-X capture `[?]`.
+  disassembly; not yet confirmed by a DOSBox-X capture (a check, not unread behaviour).
 
 ## 4. Save rules and the G6 units (files & saves)
 
@@ -175,10 +175,14 @@ Load Saved Game asks POOLS / SECRET / EXIT (`tpov_006e:20a3`): POOLS sets DS:AE8
 SECRET DS:AE83 = 0 and DS:92D4 (`:2110`). From a SotSB `SAVGAMx.DAT` the load seeks to byte 0x1414 (`:2421`) and
 reads only the member count and the eight string[40] stems (`:242d`–`:245e`: SotSB's globals, position and modes are
 not read), then imports each member by section 2's branch and frees, without joining, one whose record is then an NPC
-(0x147 at 0x80 or above; `:25a3`–`:268b`). A count above 8 would read stems past the 0x148-byte buffer `[?]` (not
+(0x147 at 0x80 or above; `:25a3`–`:268b`). A count above 8 would read stems past the 0x148-byte buffer (machine artifact, s193: not
 followed). Port: `PodSotsbImport.LoadDrops`, the manager's `PodSotsbTransfer.FromSotsbSaveGame` (SotSB's shipped slot
-A: six members, `PodCharacterTests`). The game state after such a load (the globals kept from the start menu) is the
-host's load step `[?]` (not run in DOSBox-X).
+A: six members, `PodCharacterTests`). The game state after such a load (read s215 W3 from `tpov_006e:2352`–`:2818`):
+the global area is kept from the start menu except byte 0x1F (the party size), set to 0 (`:24bd`) and counted up by each
+join; DS:8811 := 0, DS:8810 := 1; current := the list head (`:275a`); the map and wall-set reloads (`:2768`–`:27b4`)
+are skipped; the borders are reloaded only when global byte 0x39 differs from its value before the load (`:27b8`,
+never for Secret, which reads no globals); the text window cleared (`:2813`) and DS:880C := 0. `PodSecretLoad.Load`
+does the same; Begin then starts a new game with the party (DS:8811 = 0). Not yet confirmed in DOSBox-X.
 
 ## 7. The recalculations
 
@@ -302,4 +306,4 @@ lost the old 0x176 when higher. Last 0x1EC := the can-train test `tpov_00ec:38fa
 byte to 0 and divide by zero (rule (b): nothing). Port `PodRestoration`; **confirmed** on 300 oracle cases (the
 oracle's `restore` mode, Constitution 3..19). Used by FIX DRAIN (section 5). The drain itself (Energy Drain 103 and the
 level-drain handlers) is lane F's (`PodEffects.Drain.cs`); its calls out to the experience `tpov_0102:12d1` and the
-class pass are wired (section 7), `tpov_00aa:36ba`'s lowering path is still `[?]`.
+class pass are wired (section 7), `tpov_00aa:36ba`'s lowering is `PodTraining.HitPointsLower` (`PodHpDrainTests`, 600 cases), wired at `EffectHandlers.PodWireLevelDrain`.

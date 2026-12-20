@@ -255,7 +255,7 @@ public sealed class PodViewScreen(PodViewArt art, PodViewTables tables)
     /// Draw3DView (PoD <c>tpov_012a:0737</c>): the 88×88 view with its top-left pixel at (x, y), the 3D view
     /// (<paramref name="areaMap"/> false) or the area map. <paramref name="eventByte"/> is the party square's event byte
     /// (DS:A9F7); the global bytes are 7, 0x39 and 0x3A of the 1,024-byte global area (the backdrop's choice, meanings
-    /// <c>[?]</c>). At its end the backdrop's colours 144..175 go to the DAC and DS:D21E when they changed.
+    /// presentation, not chased: s193). At its end the backdrop's colours 144..175 go to the DAC and DS:D21E when they changed.
     /// </summary>
     public void Draw(IndexedFrame f, int x, int y, AreaMap map, int px, int py, int facing, bool areaMap,
         int eventByte, int globalByte7, int globalByte39, int globalByte3A)

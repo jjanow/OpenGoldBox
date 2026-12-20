@@ -22,10 +22,10 @@ public sealed class PodViewFlags
     public bool ScriptInit { get; set; }
     /// <summary>DS:C58B: tested by CALL 1 and cleared, never set (a dead flag).</summary>
     public bool C58B { get; set; }
-    /// <summary>DS:C56E `[?]` and DS:C56F (a picture is on), cleared together (FillChar 2).</summary>
+    /// <summary>DS:C56E (presentation, not chased: s193) and DS:C56F (a picture is on), cleared together (FillChar 2).</summary>
     public bool C56E { get; set; }
     public bool PictureOn { get; set; }
-    /// <summary>DS:AA08 `[?]`: the closing PICTURE clears it before its redraw.</summary>
+    /// <summary>DS:AA08 (presentation, not chased: s193): the closing PICTURE clears it before its redraw.</summary>
     public byte Aa08 { get; set; }
     /// <summary>DS:880F: an outdoor picture was put up outside game mode 3 (COMBAT clears it).</summary>
     public bool OutdoorPictureUp { get; set; }
@@ -94,7 +94,7 @@ public static class PodViewRedraw
     // PoD tpov_010e:0000 the view redraw (Run); PoD tpov_010e:0090 the unit's empty initialisation (nothing to port)
 
     /// <summary>DS:7D08 (PoD v1.10): the outdoor pictures of $003A = 0–4. A larger $003A reads the program data after
-    /// the table `[?]` (no script was seen to set one).</summary>
+    /// the table (machine artifact, s193) (no script was seen to set one).</summary>
     public static readonly byte[] OutdoorPictures = [0xF0, 0xF1, 0xF2, 0xF2, 0xF5];
 
     /// <summary>The global byte the outdoor picture is chosen by ($003A).</summary>

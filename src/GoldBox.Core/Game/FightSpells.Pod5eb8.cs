@@ -20,7 +20,7 @@ public sealed partial class FightSpells
     /// (<see cref="CombatMap.PodSightWalk"/>: a blocked walk moves t to where it stopped), range := range shr 1, its
     /// result returned. After four failures the last t stands.</item>
     /// <item>Display: the facing toward the aim (<c>tpov_0130:0549</c> from a direction byte the routine never sets
-    /// <c>[?]</c>), DS:AEF0 = 1, the caster's icon (<c>tpov_0135:0baf</c>), the sound 0x1E, the arrow picture
+    /// presentation, s193), DS:AEF0 = 1, the caster's icon (<c>tpov_0135:0baf</c>), the sound 0x1E, the arrow picture
     /// <c>tpov_00ec:3e76</c>, the flight <c>tpov_00ec:1f07</c> from c to t. The aim DS:AE5B / AE5C := t. The picture
     /// <c>tpov_00ec:3b46</c>(DS:3E00, 0x17, 1).</item>
     /// <item>The cone <c>:1736</c>(length range (a byte), width 1, t, c) (<see cref="PodCone"/>): its targets the line
@@ -52,7 +52,7 @@ public sealed partial class FightSpells
             for (int mode = 1; mode <= 4 && !seen; mode++)
                 seen = PodBurstSquare(map, n, mode, cx, cy, ax, ay, ref tx, ref ty, ref range);
             // :5f59–:5fbc (s211): the flight from c to t (slot 0x1E turned to the cone search's direction toward the
-            // aim as it stands; the search starts from a byte the routine never sets [?], the shell from 0), the aim
+            // aim as it stands; the search starts from a byte the routine never sets: stack residue, s193; the shell from 0), the aim
             // := t, the burst (1, 0x17, DS:3E00) with its Random draws
             var (px, py) = Aim;
             F.Flight?.Invoke(FlightAnimation.PodTurnedFlight(cx, cy, (sbyte)(byte)tx, (sbyte)(byte)ty,

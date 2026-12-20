@@ -32,6 +32,14 @@ public interface IPodSoundOutput
     /// ZOUNDS.DAX block <paramref name="block"/> at <see cref="PodEffect.Rate"/> Hz (<see cref="PodEffect.Samples"/>).
     /// </summary>
     void PlaySample(int block);
+
+    /// <summary>The device plays PoD Amiga's own sound words (h0:2faf0; docs/re/sound.md section 12): the Amiga program's
+    /// sound sites are followed where they differ from DOS's (s215).</summary>
+    bool AmigaWords => false;
+
+    /// <summary>PoD Amiga h0:2faf0 with word <paramref name="word"/> (3–13 sample word − 3, 14–21 track word − 14, 255 the
+    /// track stopped; every word but 2 stops the track first, h0:3efdc).</summary>
+    void AmigaWord(int word) { }
 }
 
 /// <summary>
@@ -49,7 +57,7 @@ public sealed class PodSoundUnit(IPodSoundOutput output)
     public byte SavedMode { get; private set; }
 
     /// <summary>PoD DS:92C0: 0 no song loaded, 2 a song loaded and started (it stays 2 when the song has ended: the
-    /// program never asks the driver's function 2). 1 is tested but never set by the program `[?]`.</summary>
+    /// program never asks the driver's function 2). 1 is tested but never set by the program (dead value).</summary>
     public byte MusicState { get; private set; }
 
     /// <summary>PoD DS:92CA: the song (MUSIC.DAX block) loaded.</summary>
@@ -93,7 +101,39 @@ public sealed class PodSoundUnit(IPodSoundOutput output)
     public void PlayEffect(int effect)
     {
         StopMusic();
+        // PoD Amiga's ECL handler (h0:20640, h0:2066c) passes v + 1 for 2 <= v <= 14: words 3..13 the samples as on DOS,
+        // 14 / 15 tracks 0 / 1 (DOS plays nothing for 13 / 14). Amiga sound follows the Amiga program (s215).
+        if (output.AmigaWords && effect is >= 13 and <= 14)
+        {
+            output.AmigaWord(effect + 1);
+            return;
+        }
         Effect(effect);
+    }
+
+    /// <summary>
+    /// A program sound site where PoD Amiga plays another word than DOS's (docs/re/sound.md section 12): DOS effect
+    /// <paramref name="effect"/> (root:5a00), or on the Amiga device the Amiga word <paramref name="amigaWord"/>.
+    /// </summary>
+    public void PlayEffect(int effect, int amigaWord)
+    {
+        if (!output.AmigaWords)
+        {
+            PlayEffect(effect);
+            return;
+        }
+        StopMusic();
+        output.AmigaWord(amigaWord);
+    }
+
+    /// <summary>A sound only PoD Amiga's program plays (DOS has no call there): the Amiga word on the Amiga device, else
+    /// nothing (docs/re/sound.md section 12).</summary>
+    public void AmigaOnly(int word)
+    {
+        if (!output.AmigaWords)
+            return;
+        StopMusic();
+        output.AmigaWord(word);
     }
 
     /// <summary>PoD root:5a1b: a song stopped, then root:6d5c (empty).</summary>
@@ -112,7 +152,7 @@ public sealed class PodSoundUnit(IPodSoundOutput output)
     /// "played", which is nothing), or, with the sound off, back on only when the saved mode is 3 or 4 (PoD root:6918:
     /// the set test root:8f74 against the set {3, 4} at 0670:0167; DS:3DEC = 1, nothing); any other saved mode stays
     /// off. A song already playing goes on (the toggle does not stop it; the next <see cref="PlaySong"/> is refused
-    /// while off). Which set-up answer gives modes 3 and 4 is not read `[?]`.
+    /// while off). Which set-up answer gives modes 3 and 4 is not read (sound set-up: presentation, not chased: s193).
     /// </summary>
     public void ToggleSound()
     {
@@ -131,7 +171,7 @@ public sealed class PodSoundUnit(IPodSoundOutput output)
     private byte _savedState;
 
     /// <summary>PoD root:5c30: the music state saved in DS:92BF (state 1 would stop an effect: never set, nothing),
-    /// PoD root:5c50: put back (no caller found by Ghidra `[?]`).</summary>
+    /// PoD root:5c50: put back (no caller found by Ghidra: sound, presentation, not chased: s193).</summary>
     public void SaveState() => _savedState = MusicState;
 
     /// <inheritdoc cref="SaveState"/>

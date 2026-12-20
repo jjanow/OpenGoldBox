@@ -32,7 +32,7 @@ public sealed partial class FightKit
             // PoD tpov_00aa:1845 for the WEAPON SETS swaps (ours; the refusal shown as the menu's Ready shows it)
             fight.ReadyItem = (c, item) =>
             {
-                if (fight.Effects is not EffectHandlers fx) // [?] no PoD effects wired: nothing readied, so a refusal
+                if (fight.Effects is not EffectHandlers fx) // a port-only fallback: no PoD effects wired: nothing readied, so a refusal
                     return new ReadyResult(ReadyRefusal.WrongClass, null, false);
                 var r = PodReady.ReadyInFight(c, item, stats, fx);
                 return new ReadyResult(r.Refusal, r.InTheWay, r.Message != PodReady.Message.None);

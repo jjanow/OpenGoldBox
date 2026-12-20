@@ -7,7 +7,7 @@ namespace GoldBox.Core.Game;
 public sealed partial class PodEffects
 {
     /// <summary>PoD DS:94DD + 16·type: the item-type table (byte 0 read by handlers 0x42 and 0x43, a missile class
-    /// <c>[?]</c>). Null: read 0.</summary>
+    /// the byte the program reads). Null: read 0.</summary>
     public byte[]? ItemTable { get; set; }
 
     private byte ItemTypeByte(int type) => ItemTable is { } t && type * 16 < t.Length ? t[type * 16] : (byte)0;

@@ -154,7 +154,7 @@ public static class PodCamp
     public static void TimeOutEffects(IList<EclCharacter> party, byte[] flags, bool camping, int partySize, int count, int unit,
         Action<EclCharacter, byte[]> removeEffect)
     {
-        bool Flag(int pos) => pos >= 1 && pos <= flags.Length && flags[pos - 1] != 0; // beyond 72: other DS bytes [?], read 0
+        bool Flag(int pos) => pos >= 1 && pos <= flags.Length && flags[pos - 1] != 0; // beyond 72: other DS bytes (machine artifact, s193), read 0
         if (camping)
         {
             int p = 0;
@@ -215,7 +215,7 @@ public static class PodCamp
                     break;
                 i = list.FindIndex(x => ReferenceEquals(x, next));
                 if (i < 0)
-                    break; // the saved link names a record the removal took off too: freed memory in the program [?]
+                    break; // the saved link names a record the removal took off too: freed memory in the program (machine artifact, s193)
             }
         }
         return flag;

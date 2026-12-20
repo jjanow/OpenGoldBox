@@ -38,7 +38,8 @@ public sealed partial class PodAim
     /// (the caster itself), false for CS:1F19 (another).</summary>
     public Action<bool>? PickRepeated { get; set; }
 
-    /// <summary>[Seam] PoD <c>tpov_00ec:2d90</c>(0, spell), the casting level (the budget of 0x4F). Null = 0 `[?]`.</summary>
+    /// <summary>[Seam] PoD <c>tpov_00ec:2d90</c>(0, spell), the casting level (the budget of 0x4F); fights wire
+    /// <see cref="FightSpells.CasterLevel"/> (<see cref="EffectHandlers.PodPickAim"/>). Null = 0.</summary>
     public Func<int, byte>? CastLevelSeam { get; set; }
 
     /// <summary>PoD <c>tpov_00e2:1374</c>(sides, n): n dice of the sides, Random(sides) + 1 each.</summary>
@@ -208,7 +209,7 @@ public sealed partial class PodAim
             return null;
         var t = Fight.Record(cur).Other;
         if (t is null)
-            return null; // [?] the program reads a nil record's side here (a found search always sets the target)
+            return null; // machine artifact (s193): the program reads a nil record's side here (a found search always sets the target)
         byte side = TargetSide(cur, spell);
         if (Worth(t, spell, side) <= 0)
             return null;

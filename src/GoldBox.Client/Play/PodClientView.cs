@@ -1,5 +1,6 @@
 using GoldBox.Core.Explore;
 using GoldBox.Data.Module;
+using GoldBox.Data.Module.Pod;
 using GoldBox.Data.Pod;
 
 namespace GoldBox.Client.Play;
@@ -25,7 +26,7 @@ public sealed class PodClientView
     private int? _pictureBlock;
     private byte[]? _picture;
 
-    private PodClientView(PodViewScreen screen, ScreenPalette? palette, Func<string, int, byte[]?>? block, Func<int, IReadOnlyList<VgaColourCycle>>? cycles = null)
+    private PodClientView(PodViewScreen screen, ScreenPalette? palette, Func<string, int, byte[]?>? block, Func<string, int, IReadOnlyList<VgaColourCycle>>? cycles = null)
     {
         _cyclesOf = cycles;
         Screen = screen;
@@ -35,13 +36,18 @@ public sealed class PodClientView
         palette?.LoadVga(Screen.Palette);
     }
 
-    /// <summary>The view of a PoD module, or null when its view tables are missing.</summary>
-    public static PodClientView? Open(GameModule module, ScreenPalette? palette)
+    /// <summary>The view of a PoD module, or null when its view tables are missing. Its blocks come from
+    /// <paramref name="block"/> (the art choice's, <see cref="PodAmigaArtBlocks"/>), else the module's DOS art. The DOS
+    /// program's colour cycles name DOS's DAC colours, so a block <paramref name="amiga"/> says is Amiga art does not
+    /// cycle (the Amiga program's own cycling is not read <c>[?]</c>; docs/re/pod-amiga-art.md section 7).</summary>
+    public static PodClientView? Open(GameModule module, ScreenPalette? palette, Func<string, int, byte[]?>? block = null,
+        Func<string, int, bool>? amiga = null)
     {
         if (PodViewImport.Read(module) is not { } tables)
             return null;
-        return new PodClientView(new PodViewScreen(PodViewImport.Art(module), tables), palette, module.ArtData,
-            id => PodViewImport.ColourCycles(module, id));
+        block ??= module.ArtData;
+        return new PodClientView(new PodViewScreen(new PodViewArt(block), tables), palette, block,
+            (file, id) => amiga?.Invoke(file, id) == true ? [] : PodViewImport.ColourCycles(module, id));
     }
 
     /// <summary>
@@ -65,7 +71,7 @@ public sealed class PodClientView
                 _picture = a.Compose(0);
                 _pictureSize = (a.Width, a.Height);
                 LoadColours(a.Colours);
-                StartCycling(block, Screen.Palette.Clone());
+                StartCycling("PIC1", block, Screen.Palette.Clone());
             }
         }
         if (_picture is { } px)
@@ -107,7 +113,7 @@ public sealed class PodClientView
 
     // ---- Colour cycling (PoD tpov_0111:0000, the wait loop tpov_0108:1240, tpov_0111:0bd8) -------------------------
 
-    private readonly Func<int, IReadOnlyList<VgaColourCycle>>? _cyclesOf;
+    private readonly Func<string, int, IReadOnlyList<VgaColourCycle>>? _cyclesOf;
     private IReadOnlyList<VgaColourCycle> _cycles = [];
     private VgaPalette? _cycled; // DS:CC1E, the picture's colours the ranges turn in
     private readonly long[] _lastTurn = new long[4];
@@ -118,11 +124,11 @@ public sealed class PodClientView
 
     /// <summary>PoD <c>tpov_0111:0000</c>(id): the picture's ranges (DS:0CB0 + 12k into DS:AA09; none: DS:AA08 := 0),
     /// turning in <paramref name="colours"/> (DS:CC1E).</summary>
-    private void StartCycling(int id, VgaPalette colours)
+    private void StartCycling(string file, int id, VgaPalette colours)
     {
-        _cycles = _cyclesOf?.Invoke(id) ?? [];
+        _cycles = _cyclesOf?.Invoke(file, id) ?? [];
         _cycled = colours;
-        Array.Fill(_lastTurn, Hundredths); // [?] the times the wait loop starts from
+        Array.Fill(_lastTurn, Hundredths); // the times the wait loop starts from (timing: presentation, s193)
     }
 
     /// <summary>
@@ -197,7 +203,7 @@ public sealed class PodClientView
                 _outdoorColours = Screen.Palette.Clone();
                 _outdoorColoursOf = v;
             }
-            StartCycling(v, _outdoorColours!);
+            StartCycling(OutdoorFile, v, _outdoorColours!);
             _outdoorInDac = v;
         }
         _pictureBlock = null; // :096e: the head picture freed (DS:AAD5 := 0xFF)

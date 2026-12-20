@@ -8,7 +8,7 @@ namespace GoldBox.Client.Play;
 /// The Client's <see cref="IPodSoundOutput"/> (docs/re/sound.md section 11, wired s176): the song images from the module
 /// (<see cref="PodMusic.FromModule"/>) on <see cref="ClientAudio.StartPodSong"/>, the effects
 /// (<see cref="PodMusic.EffectFromModule"/>) on <see cref="ClientAudio.PlayPodEffect"/>. DigPak counts as resident when
-/// the sound setting is not silent. The sound mode DS:92A8's mapping from POOL4.CFG is not read [?]: the unit starts in
+/// the sound setting is not silent. The sound mode DS:92A8's mapping from POOL4.CFG is not read (sound set-up: presentation, not chased: s193): the unit starts in
 /// mode 3 (one of the two Ctrl-S can turn back on), or 5 when silent.
 /// On the Amiga device with PoD Amiga's sound in the module (<see cref="ClientAudio.PodAmiga"/>) the same calls go to
 /// the Amiga program's dispatcher as its words (docs/re/sound.md section 12): a song started as track song − 1, a
@@ -45,6 +45,11 @@ public sealed class PodClientSound(ClientAudio? audio, string moduleDir) : IPodS
 
     public bool DigPakPresent => audio?.PodDevice is not null;
 
+    /// <summary>PoD Amiga's sound selected: the Amiga program's own words where it differs from DOS (s215).</summary>
+    public bool AmigaWords => audio is { PodAmiga: true };
+
+    public void AmigaWord(int word) => audio?.PodAmigaCommand(word);
+
     /// <summary>PoD root:6c90: waits while the previous effect plays (DigPak 689h), then plays ZOUNDS block <paramref name="block"/>.</summary>
     public void PlaySample(int block)
     {
@@ -61,6 +66,6 @@ public sealed class PodClientSound(ClientAudio? audio, string moduleDir) : IPodS
         audio.PlayPodEffect(e);
     }
 
-    /// <summary>The sound unit on this output, in mode 3 (sound on) or 5 (silent) [?].</summary>
+    /// <summary>The sound unit on this output, in mode 3 (sound on) or 5 (silent) (our setting stands in: presentation, s193).</summary>
     public PodSoundUnit Unit() => new(this) { Mode = audio?.PodDevice is null ? (byte)5 : (byte)3 };
 }

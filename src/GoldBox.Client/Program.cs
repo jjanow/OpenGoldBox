@@ -111,7 +111,7 @@ bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhit
 // recalculations their data segment (SotsbProgram.RecalcFor: a module does not carry it).
 bool gameFolderIsSotsb = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GoldBox.Data.Games.GameProfiles.Sotsb;
-// Pools of Darkness's folder: its Amiga disks give the Amiga sound (PodModule.Open imports it into the cache).
+// Pools of Darkness's folder: its Amiga disks give the Amiga sound and art (PodModule.Open imports them into the cache).
 bool gameFolderIsPod = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GameProfiles.Pod;
 var startAmigaSetting = settings.CurrentAmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
@@ -137,10 +137,11 @@ else
     }
     else if (gameFolderIsPod)
     {
-        // PoD's Amiga disks (s214): the Amiga sound (docs/re/sound.md section 12); the Client draws DOS art for PoD.
+        // PoD's Amiga disks: the Amiga sound (s214, docs/re/sound.md section 12) and the Amiga art (s215, drawn when the
+        // art setting asks for it: --art amiga; Best is DOS for PoD, pod-amiga-art.md section 4).
         if (SettingToggle.LooksLikePodAmiga(amigaDir) is { } why)
         {
-            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS sound only");
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
             amigaDir = null;
         }
     }
@@ -531,7 +532,7 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
         Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs(),
             SotsbDs = sotsbTransfer?.Ds, SotsbRecalc = sotsbTransfer?.Recalc },
         SpellName = player!.Resources.SpellName,
-        ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames).Trim(),
+        ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
         GameFolders = GameFolders(),
     };
@@ -664,6 +665,8 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
         if (audio is not null)
             runner.ServiceWhileWaiting = audio.Update;
         p.UseEffectLabels();
+        p.ArtChoice = () => settings.ArtChoice; // the art setting (--art): Amiga draws the module's art/amiga blocks
+        Console.Error.WriteLine($"art: {ClientArt.Label(settings.ArtChoice)}");
         p.Attach(palette, ClientSettings.SavesFolder, audio, options.GameDirectory ?? gameDir,
             settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null, // Load > Secret: SotSB's folder
             new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library), // Add > Manager

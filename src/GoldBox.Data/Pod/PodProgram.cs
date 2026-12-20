@@ -232,7 +232,7 @@ public sealed class PodProgram
 
     /// <summary>The last id of the string array at <paramref name="b"/> that names something: the entries 1.. are read
     /// while they are strings of the entry size, and trailing empty ones are not counted (v1.10's item words: 125, before
-    /// two empty entries and other data; the reader's own bound is not read <c>[?]</c>).</summary>
+    /// two empty entries and other data; the reader's own bound is not read: machine, s193).</summary>
     private static int StringCount(PorProgram p, int b, int size)
     {
         int last = 0;

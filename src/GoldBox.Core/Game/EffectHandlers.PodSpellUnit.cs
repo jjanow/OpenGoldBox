@@ -121,7 +121,7 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// PoD tpov_00bb:652d (0x5A), the poison breath (its line CS:651D is "breathes poison"; damage flags 0x20 as the
     /// acid cone 0x60's, read s189): DS:A7DC = 1; in the first round (DS:AE8D = 0) the count (node +3) := 3;
-    /// 0 → nothing. The pick (spell 0x3D); picked → the cone <c>:1736</c> with length 3 and width 0xFF `[?]` (as read); no
+    /// 0 → nothing. The pick (spell 0x3D); picked → the cone <c>:1736</c> with length 3 and width 0xFF (as read); no
     /// target → nothing; DS:A7D2 = 0x20, the line, the flight, each target saves (type 3) and takes the breather's maximum
     /// hit points (halved when saved); the count − 1; the actions end. DS:A7DC = 0.
     /// </summary>
@@ -172,6 +172,7 @@ public sealed partial class EffectHandlers
         if (PodSpecialPick(0x5B, 0x33) is not var (s, done) || !done)
             return;
         PodLine(c, new PodText("tpov_00bb:6715").CatalogueKey); // :67b5, row 10, pause 1 (s188 lane T)
+        F.Sound.AmigaWord(9); // PoD Amiga h0:34a5e: word 9 before the flight; DOS :6728 plays nothing (sound.md section 12)
         s.PodBoltFor(9, c[0xB2], false); // PoD tpov_00bb:3783
         node[3]--;
         FightRules.EndActions(F.Record(c));

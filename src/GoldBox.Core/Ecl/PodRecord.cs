@@ -18,8 +18,11 @@ public static class PodRecord
 
     /// <summary>Item byte 0x2E: the item type (FINDITEM, DESTROY ITEMS; TREASURE's template lands at 0x2E–0x3E).</summary>
     public const int ItemType = 0x2E;
-    /// <summary>Item byte 0x32: DESTROY ITEMS' bit-0x80 test; presumably the magic bonus `[?]`.</summary>
+    /// <summary>Item byte 0x32: the plus (signed; the name routine <c>tpov_00ec:0484</c>, the recount's weapon
+    /// <c>tpov_00ec:0029</c>, AC <c>:02ae</c> and armour movement <c>:0226</c>, read s215); DESTROY ITEMS' bit-0x80 test is
+    /// "plus ≠ 0".</summary>
     public const int ItemMagic = 0x32;
-    /// <summary>Item word 0x37: ROB's value test (≥ 256, &gt; 24).</summary>
-    public const int ItemValue = 0x37;
+    /// <summary>Item word 0x37: the weight (the recount <c>tpov_00ec:0ebf</c> sums it, times the count 0x39 when not 0,
+    /// into 0x1E1; body armour's movement <c>:0226</c>); ROB's test (≥ 256, &gt; 24) is on it (read s215).</summary>
+    public const int ItemWeight = 0x37;
 }

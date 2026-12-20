@@ -1779,6 +1779,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Random = n => game is null ? 0 : game.Rng.Next((ushort)n),
             Word = Resources.ItemWord,
             CotabNames = Resources.CotabItemNames,
+            PodNames = Resources.PodItemNames,
             IsScroll = Resources.IsScroll,
             ItemTypes = Resources.ItemTypes,
             TempleNames = Resources.TempleNames,

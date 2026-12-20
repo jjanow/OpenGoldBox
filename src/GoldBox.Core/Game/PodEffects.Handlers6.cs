@@ -9,7 +9,7 @@ public sealed partial class PodEffects
     /// <summary>PoD DS:AE80: the item-effect flag; handler 0x7F (tpov_007c:3294) clears it.</summary>
     public byte CellAE80 { get; set; }
 
-    /// <summary>PoD DS:AED7: handler 0x74's damage kind (1..6) <c>[?]</c>.</summary>
+    /// <summary>PoD DS:AED7: handler 0x74's damage kind (1..6): the phase-1 attacks made, wired at EffectHandlers.Pod.cs (CellAED7).</summary>
     public byte CellAED7 { get; set; }
 
     private bool Run6(string routine, EclCharacter c, byte[] node, bool removed)

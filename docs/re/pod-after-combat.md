@@ -108,7 +108,7 @@ the fight's combat records; the screens go to the player (`AfterCombatPlayer`):
   (no announce, not an item): the target mode byte DS:6521 + 16·id (the kit's `Target`; read by both `:121c` and the
   pick `tpov_00bb:10e6`), the pick, the invisibility removed, the spell kept with bit 7 (`tpov_00ec:186d`), DS:A7D5,
   the spell's routine (5, 0x0B, 0x4D: `tpov_00bb:1e55`, the plain resolution), `tpov_00ec:1bef`. The mode-0 question
-  ("lose it") is answered No `[?]`: the three detect spells all have mode 1, so the loot menu never reaches it.
+  ("lose it") is answered No (read, not open): the three detect spells all have mode 1, so the loot menu never reaches it.
 - Exit with treasure left: DS:2525 and DS:254E, then the yes / no `tpov_0108:2254`(DS:278C, DS:5363): the step is left
   when the answer is DS:5363 (No: the question asks whether to go back and claim it). Before s183 the host left on Yes.
 - The program's texts (`PodHostScreens.AfterCombatTextsOf`, read when `AttachItems` sees the program): the loot words

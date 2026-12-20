@@ -99,7 +99,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     /// <summary>
     /// JOURNAL <c>tpov_0040:23fd</c> (PoD): the operand fetched (<c>tpov_0055:0000(1)</c>, <c>tpov_0055:0136(1)</c>),
     /// the cursor homed (DS:9D93 := 0x11, DS:9D92 := 1), then the line "…journal entry " + the number + "." printed in
-    /// the text window (rows 0x11–0x16, columns 1–0x26, colour 10 [?] not passed to the player) from the catalogue's
+    /// the text window (rows 0x11–0x16, columns 1–0x26, colour 10, presentation, not passed to the player) from the catalogue's
     /// PodExplore.JournalEntry / JournalEnd; no clear. The key wait follows (<see cref="WaitKey"/>, the VM's next host
     /// call). The journal book itself is the player's.
     /// </summary>

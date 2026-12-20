@@ -113,7 +113,9 @@ less a miss; DS:A7E9 := roll > 16 (kept only on a hit: **a hit on a natural 17 o
 `:112c`; read by effect 0x73's handler `tpov_007c:2e7e`, which in a fight gives the struck target without bit 0x20 of
 0x1A5 its line); 20 → 100; class 10 (caster), 0x10
 (target); the modifier: a party-side caster (0x1EF = 0) the global byte DS:87F8 + 0x2E (VM $002F, signed: **the party's
-to-hit modifier**, Curse's $7F71 by its use; what sets it in PoD not read `[?]`) adjusted by the difficulty + 0x26 (VM $0027, as LOADMON reads it: 1: +2, 2: +1, 4: −1, 5: −2), a hostile caster
+to-hit modifier**, Curse's $7F71 by its use; in PoD only the scripts set it: ECL SAVE to $002F in ECL1
+blocks 35, 39, 40, 50, 53, 54 and 75 with 0, −1 (0xFF), −6, −7 and −11 (0xFA, 0xF9, 0xF5), block 53 by SUB; block 83
+reads it; s215) adjusted by the difficulty + 0x26 (VM $0027, as LOADMON reads it: 1: +2, 2: +1, 4: −1, 5: −2), a hostile caster
 the byte + 0x00 (VM $0001, the monsters' to-hit modifier, Curse's $7F70); a hit when roll ≥ 0
 and AC ≤ roll + THAC0 0x1F1 + modifier.
 
@@ -187,14 +189,18 @@ trapped and their calls compared). Run as Curse's port unchanged (`PodAsCurse`, 
   param of the target walk) for the level, an original bug, fixed (`FightSpells.PodDispelClouds`; confirmed with the
   program's read under `pod_spell_fight_oracle.py`'s "cloud" cases, s185). 43 / 89 `:3336` Remove Curse: 0x2B (its
   line), else the first cursed item (+0x36): unreadied, power +0x3E above 0x7F → the item handler (DS:AE80 = 1, id
-  0x7F's slot) and `:186e`(t, 0..5) (no items in the oracle's cases `[?]`).
+  0x7F's slot) and `:186e`(t, 0..5) (ported as read, s215: the walk stops at the first cursed item; `tpov_00e2:00bd`(1,
+  item, target, +0x3E) with AE80 set calls [DS:A9E2]; the oracle's cases carry no items, the read settles it).
 - 51 `:3a62`, 60 `:3c8b`: DS:A7D2 = 0x0C, the bolt `:3783`(length, damage, bonus) — 51 (level)d6 / 7, 60 20 / 3
-  (Curse's 60 first hit the aim with 1d6 + 20); the bolt is in-fight (Curse's `CotabBolt`, not compared `[?]`).
+  (Curse's 60 first hit the aim with 1d6 + 20); the bolt is in-fight (`FightSpells.PodBolt`, read off `:3783`: Curse's walk without the
+  last-slot test in the hit `:3716`; compared with the program by `pod_spell_fight_oracle.py`, spells 51 and 60 and
+  handler 0x5B, `PodSpellFightTests`).
 - 68 `:3f73` Poison: Curse's (the class 9 on the combat record's creature; outside a fight nil, not compared).
 - 75 `:41d1` Raise Dead (race not 0, only 0x37 removed, `:186e`(t, 4)); 105 `:51d1` (status 6 only, hit points =
   maximum, no Constitution loss).
 - 76 `:429b` Slay Living, 104 `:5142`, 110 `:5382` Death Spell (4d20 × 2 budget by level 0x138), 111 `:54d9`
-  (items lost), 114 `:57b2` (status 7), 125 `:617e`: class 9 with DS:A7D8 set, bit 8 of 0x1A5, the status through
+  (items lost: after the status, `tpov_00bb:5545` loops `tpov_00ec:18ef` on the head 0x1A7 until the list is empty, no
+  recalculation after; s215 read of the bytes Ghidra left undefined), 114 `:57b2` (status 7), 125 `:617e`: class 9 with DS:A7D8 set, bit 8 of 0x1A5, the status through
   `tpov_00e2:0000` (PoD's status routine: its drop list `:15a0` is DS:0C6E, 16 ids).
 - 78 `:4365` Entangle: nothing outdoors (global byte 0x21), effect **0x1B** for the duration of 0x4E.
 - 85 `:47df` Fire Shield: AI 1d2 − 1, effects 0x32 / 0x36 with **0x70**. 86 `:495e` Fumble. 93 `:4bce` Feeblemind:
@@ -226,7 +232,7 @@ size, the aim after, DS:A7D2 / A7DC):**
   neighbours (DS:0C65 / 0C69 + n), each square cut by the sight walk (modes 1..4, modes 2 / 4 keep the last walk's y);
   the aim := that square; a cone of width 1 and length (walk range shr 1); then the area search radius 1 appends its
   creatures; 10d4 each: line targets no save, area targets a type 4 save for half. The facing it draws starts from a
-  byte it never sets `[?]` (display only).
+  byte it never sets (display only: presentation, s193).
 - 126 `:62b4` with `tpov_00e2:21fc` (`FightSpells.Pod62b4.cs`): up to two creatures of status 9 from the creature list
   enter beside a creature on the map, on a square of type 0x17 (outdoors) or 0x45; the one entering takes the caster's
   side, size +0x131 AND 7, then `:21fc` places it (lay 1), status 0, in play, hit points := +0xB2, "gates in", the
@@ -262,7 +268,12 @@ compared; the ids not modelled or reaching a lane-R call listed).
 The ids each class runs in order, each through `:026d` (the effect on the creature, else, for the aura ids 0x15, 0x2D,
 0x2E, 0x31, the first party member that carries it: outside a fight found, in a fight within 6 squares for 0x31, else
 1; then the handler call `:00bd`(id, creature, node, 0): the handler table DS:A7E6 + 4·id for ids below 0x7F, or [DS:A9E2]
-when DS:AE80 is set `[?]`). `EffectHandlers.PodClasses`: 1 19 45 25; 2 56 65 66 79 41 73 20 58; 3 40 65 66 79 41 20 68
+when DS:AE80 is set (DS:A9E2 := far 007C:0241 by `tpov_007c:32f6`, with DS:A9D2..A9E0 := 007C:022D, :0232, :0237: 5-byte steps, so overlay
+stub entries: the export's stub table maps 0241 to `tpov_007c:3294` (and 022D, 0232, 0237, 023C to `:3240`, `:326a`,
+`:3278`, `:328d`); `:3294` is the item-effect handler, id 0x7F, `PodEffects` "3294": DS:AE80 := 0, then the effect
+added (`tpov_00e2:13e5`) or removed (`:0104`) on the item's +0x3D. AE80 := 1 by the item ready / unready handler
+`tpov_00aa:169b` and Remove Curse `tpov_00bb:33b8`; := 0 by the game's state reset `tpov_0079:01d1` (`:072c`) and
+`tpov_0079:08a7` (`:0a1f`) and by `:3294` itself (`:329a`); read only at `tpov_00e2:00c0`. s215). `EffectHandlers.PodClasses`: 1 19 45 25; 2 56 65 66 79 41 73 20 58; 3 40 65 66 79 41 20 68
 6C; 4 1D 69 78 4B 74; 5 1C 29 3C 42 43 50 51 70 52 67 7D; 6 (MR first) 0A 11 14 1C 3F 39 06 28 32 36 3D 49 4F 5D 62 77
 (then :0487); 7 03 1B 1F 34 35 6A 33; 8 38 59 64; 9 (MR first) 12 1C 28 39 3F 4C 4F 5C 5F 7B; 0x0A 01 02 1A 21 24 31 78;
 0x0B 04 08 09 0D 11 1E 21 2D 2E 76 47 7A; 0x0C 08 09 0A 0D 11 14 21 24 2D 2E 31 32 36 3D 5E 61 7E; 0x0E 46 53 54 55 5A
@@ -274,7 +285,7 @@ Magic resistance `:0406`(creature): record 0x1EB (unsigned) not 0 and an effect 
 effect is 0x5B or 0x52, DS:A7D1 = 0. Immunity `:0487`(creature), class 6's last step: element bit 0x80 with record
 0x1A5 bit 0x10, or bit 0x40 with bit 8 → DS:A7D8 = 0 and DS:A7D1 = 0. **Bit 8 is immunity to death magic**: element 0x40 is the death
 spells' (Slay Living, Death Spell 110, 104, 111, 114), and those routines test bit 8 themselves too; bit 0x10 with
-element 0x80: no routine of tpov_00bb sets element 0x80 `[?]`. Other bits read: 2 (id 120's "affected"), 0x20 (handler
+element 0x80: no routine of tpov_00bb sets element 0x80; the terrain check's Cloudkill does (DS:A7D2 = 0x88, `tpov_00e2:0caf`, `EffectHandlers.TerrainPod`). Other bits read: 2 (id 120's "affected"), 0x20 (handler
 0x73). Confirmed: 600 cases
 outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1, DS:A7D8, RandSeed).
 
@@ -292,5 +303,6 @@ outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1
   is length 3, width 0xFF as read. `:652d` (0x5A) is the poison breath: its line CS:651D reads "breathes poison" (GAME.OVR
   0x30251), its damage flags DS:A7D2 = 0x20 as the acid cone 0x60's (s189; it was called the fire breath before).
 - 0x1A5 bit 0x10 (element 0x80); what sets the global $002F.
-- `tpov_00e2:186e` (recalculation) and `:212c` (heal) are lane R's; `tpov_00ec:18ef` (an item leaves) is wired as a plain
-  list removal.
+- `tpov_00e2:186e` (recalculation) and `:212c` (heal) are lane R's; `tpov_00ec:18ef` (an item leaves) is a plain
+  list removal: the item unlinked (head 0x1A7 or the previous item's +0x2A), its link cleared, its 0x3F bytes freed;
+  no count or weight change (the callers' `tpov_00ec:0ebf` recounts 0x1A6 and 0x1E1; s215).

@@ -15,9 +15,9 @@ public static partial class PodHostScreens
 {
     /// <summary>The temple's words (PoD <c>tpov_004c:0b3c</c>, DS:316D): Heal 0, View 1, Repair 2, Exit 3.</summary>
 
-    /// <summary>The Items page's entries (PoD <c>tpov_00aa:1067</c>): the ones wired here are Halve, Join, Sell (in a shop), Id
-    /// (in a shop), Ready, Use, Trade; Drop is not ported [?].</summary>
-    public static readonly string[] ItemsWords = ["READY", "USE", "TRADE", "DROP", "HALVE", "JOIN", "SELL", "ID", "EXIT"];
+    // The Items page's entries (PoD tpov_00aa:1067) are the program's words DS:2DA1 (PodTownScreens.ItemsWords); every
+    // entry, Drop included (PodItemsRules.Command key 4: the box and "Lose it?"), runs through ItemsPage below, checked
+    // against the program in PodViewLoopsProgramTests (s215: the old word array here was unused).
 
     /// <summary>The town hooks of this file (a hook already set stays): the temple, and COMBAT's treasure path: PoD
     /// <c>tpov_0040:11fd</c> with no fight runs the step after combat <c>tpov_004f:145f</c> (<see cref="AfterCombat"/>).</summary>

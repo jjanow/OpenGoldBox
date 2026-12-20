@@ -334,7 +334,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         {
             // root:54b0(text, 14, 0) on the bottom row for global byte 0x11 × 100 ms (DOSBox-X menu-widgets/
             // train_refusal; s186 lane R2: it was the text window and a key wait). The program leaves the list up under
-            // it; the Client draws the frame and party only while no list is asked [?]
+            // it; the Client draws the frame and party only while no list is asked (presentation, s193)
             h.P.BottomLine(why == PodTraining.Refusal.NotConscious ? h.T("Hall.NotConscious", "not conscious")
                 : h.T("Hall.NotEnoughXp", "not enough experience"), 14, PodBottomLine.DelayMs(h.Globals[0x11]));
         }
@@ -390,7 +390,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         Globals[PodStartMenu.TrainGlobal] = 0xFF; // tpov_0075:1f10–1f3c: held while Create trains
         try
         {
-            var cc = new PodCharacterCreation(ds, n => _g.Rng.Next((ushort)n), new CreationRules(recalc, new PodLevelStats(ds)));
+            var cc = new PodCharacterCreation(ds, n => _g.Rng.Next((ushort)n), new CreationRules(recalc, new PodLevelStats(ds), () => _g.PartyModifier));
             string Nm(int table, int size, int i) => PodCharacterCreation.Name(ds, table, size, i) ?? i.ToString();
             IReadOnlyList<int> classes = [], alignments = [];
             ShellCreate.Run(P, new CreateRules
@@ -434,15 +434,16 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         return list;
     }
 
-    private sealed class CreationRules(PodRecalc recalc, PodLevelStats stats) : IPodCreationRules
+    private sealed class CreationRules(PodRecalc recalc, PodLevelStats stats, Func<sbyte> partyModifier) : IPodCreationRules
     {
         public void AddEffect(EclCharacter c, byte id) => EffectHandlers.AddEffect(c, id, 0, 0xFF, false);
         public void ThiefSkills(EclCharacter c) => recalc.ThiefSkills(c.Record);
         public void Saves(EclCharacter c) => recalc.SavesOf(c.Record, c.Items);
         public void ClericSlots(EclCharacter c) => stats.ClericSlots(c.Record);
         public void ClassRecalc(EclCharacter c) => recalc.Class(c);
-        public void Page(EclCharacter c) { }
+        // tpov_00aa @0041 → :0791 → tpov_00ec:0ebf(DS:9CEE): the page's only recalculation (s215 W3)
+        public void Page(EclCharacter c) => recalc.Stat(c, partyModifier());
         public void AbilityRolled(EclCharacter c, int ability) { }
-        public void ItemsGiven(EclCharacter c) => recalc.Stat(c, 0);
+        public void ItemsGiven(EclCharacter c) => recalc.Stat(c, partyModifier());
     }
 }

@@ -37,7 +37,7 @@ public static class PodRob
         var taken = new List<byte[]>();
         foreach (var it in m.Items.ToList())
         {
-            int w = it.Length > PodRecord.ItemValue + 1 ? it[PodRecord.ItemValue] | it[PodRecord.ItemValue + 1] << 8 : 0;
+            int w = it.Length > PodRecord.ItemWeight + 1 ? it[PodRecord.ItemWeight] | it[PodRecord.ItemWeight + 1] << 8 : 0;
             if (w >= 256)
                 chance = chance < 91 ? (byte)0 : (byte)(chance - 90);
             else if (w > 24)

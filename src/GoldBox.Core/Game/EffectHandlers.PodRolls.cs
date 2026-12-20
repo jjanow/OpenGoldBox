@@ -94,6 +94,7 @@ public sealed partial class EffectHandlers
         // 1d4, tpov_00bb:3ad0) does nothing
         if ((short)dmg <= 0 || c[InPlay] == 0)
             return;
+        PodEffectMessageSound(0); // the message is tpov_00ec:2601(creature, 0, text) at :1eb5, its only flag-0 caller
         Emit(c, EffectEvent.NonWeaponDamage);
         PodInflictDamage(c, dmg, InCombat ? F : null); // PoD tpov_00ec:2851 (a word)
         if (InCombat)

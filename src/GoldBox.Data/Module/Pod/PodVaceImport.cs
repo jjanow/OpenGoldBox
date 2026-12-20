@@ -88,7 +88,7 @@ public static class PodVaceImport
             }
             var seqs = script.Sequences();
             if (seqs.Count != bitmaps.Sequences.Count || seqs.Sum(q => q.Frames) != bitmaps.FrameCount)
-                result.Notes.Add($"{name}: the script's sequences do not match {name}.BMA's [?]");
+                result.Notes.Add($"{name}: the script's sequences do not match {name}.BMA's (presentation, not chased: s193)");
             doc.Animations.Add(new PodVaceAnimation
             {
                 Id = id,

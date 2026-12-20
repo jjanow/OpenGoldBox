@@ -156,4 +156,79 @@ public sealed class PodAmigaArtTests
         Assert.Contains(px, p => p == PodAmigaArtImport.Hole);
         Assert.Contains(px, p => p < 32);
     }
+
+    [Fact]
+    public void Member_pens_follow_the_amiga_programs_ega_table_both_ways()
+    {
+        // The table at file offset 0x4FD16 of "Pools of Darkness": EGA colour c → pen EgaPens[c]; 8 is the see-through.
+        for (int c = 0; c < 16; c++)
+            if (c != 8)
+                Assert.Equal((byte)c, PodAmigaArtBlocks.Ega(PodAmigaArtBlocks.EgaPens[c]));
+        Assert.Null(PodAmigaArtBlocks.Ega(4)); // pen 4 is EGA 8's: never the see-through colour
+        Assert.Null(PodAmigaArtBlocks.Ega(16));
+        // after the recolour: EGA colours → the range's pens, the see-through 8 and range colours kept
+        Assert.Equal(new byte[] { 96 + 17, 8, 96 + 15, 120 }, PodAmigaArtBlocks.MemberPens([1, 8, 15, 120], 96));
+        // a member icon's pens go to EGA colours, a hole to 8, a pen outside the table into the range
+        Assert.Equal(new byte[] { 1, 8, 96 + 16, 0 }, PodAmigaArtBlocks.Pixels("CBODY", [17, PodAmigaArtImport.Hole, 16, 0], 96));
+        // a wall tile's hole is 13, a ground's (drawn whole) pen 0
+        Assert.Equal(new byte[] { 13, 32 + 5 }, PodAmigaArtBlocks.Pixels("8x8d", [PodAmigaArtImport.Hole, 5], 32));
+        Assert.Equal(new byte[] { 32, 32 + 31 }, PodAmigaArtBlocks.Pixels("dungcom", [PodAmigaArtImport.Hole, 31], 32));
+    }
+
+    [PodAmigaFact(dos: true)]
+    public void Pens_6_and_16_are_the_libraries_grey_and_a_grounds_own()
+    {
+        var (dir, _) = Module();
+        byte[] Pal(string rel) => IndexedPng.Palette(File.ReadAllBytes(Path.Combine(dir, rel.Replace('/', Path.DirectorySeparatorChar))))!;
+        var game = CotabAmigaArt.GamePalette(PodAmigaData.Dir!)!;
+        var wall = Pal("art/amiga/8x8d/1/1.png");
+        Assert.Equal(PodAmigaArtImport.Pen6, wall[18..21]);
+        Assert.Equal(game[48..51], wall[48..51]); // pen 16: ALWAYS.TLB 0's outside the grounds
+        // DUNGCOM 2's own pen 16 (665533), not the game palette's (775555)
+        Assert.Equal(new byte[] { 0x66, 0x55, 0x33 }, Pal("art/amiga/dungcom/0/2.png")[48..51]);
+    }
+
+    [PodAmigaFact(dos: true)]
+    public void The_client_blocks_are_dos_blocks_with_the_amiga_pixels_in_the_dos_range()
+    {
+        var (dir, _) = Module();
+        var module = GameModule.OpenContent(dir);
+        var choice = GoldBox.Data.Por.PorArtChoice.Amiga;
+        var art = new PodAmigaArtBlocks(module, () => choice);
+        // a wall set: 8X8D1 1, the DOS still's size, items and range (32..143), pen p → 32 + p, hole → 13
+        var dos = GoldBox.Data.Pod.PodStill.TryDecode(module.ArtData("8X8D1", 1)!)!;
+        var wall = GoldBox.Data.Pod.PodStill.TryDecode(art.Block("8X8D1", 1)!)!;
+        Assert.True(art.IsAmiga("8x8d1", 1));
+        Assert.Equal((dos.Width, dos.Height, dos.Items.Count, dos.Colours.First, dos.Colours.Count),
+            (wall.Width, wall.Height, wall.Items.Count, wall.Colours.First, wall.Colours.Count));
+        var (_, _, pens) = IndexedPng.Decode(File.ReadAllBytes(Path.Combine(dir, "art", "amiga", "8x8d", "1", "1.png")));
+        var flat = wall.Items.SelectMany(x => x).ToArray();
+        Assert.All(pens.Zip(flat), p => Assert.Equal(p.First == PodAmigaArtImport.Hole ? 13 : 32 + p.First, p.Second));
+        var pal = IndexedPng.Palette(File.ReadAllBytes(Path.Combine(dir, "art", "amiga", "8x8d", "1", "1.png")))!;
+        Assert.Equal(pal[..96].Select(v => (byte)(v >> 2)), wall.Colours.Rgb6[..96]);
+        Assert.Equal(dos.Colours.Rgb6[96..], wall.Colours.Rgb6[96..]);
+        // an encounter picture: DOS's frames, delays and base frame, every frame in 32..63
+        var pic = GoldBox.Data.Pod.PodAnimation.TryDecode(art.Block("PIC1", 26)!)!;
+        var dosPic = GoldBox.Data.Pod.PodAnimation.TryDecode(module.ArtData("PIC1", 26)!)!;
+        Assert.Equal(dosPic.Frames.Select(f => f.Delay), pic.Frames.Select(f => f.Delay));
+        Assert.Equal(dosPic.BaseFrame, pic.BaseFrame);
+        for (int i = 0; i < pic.Frames.Count; i++)
+            Assert.All(pic.Compose(i), v => Assert.InRange(v, 32, 63));
+        // member icons: EGA colours (recoloured later) and the see-through 8
+        var body = GoldBox.Data.Pod.PodStill.TryDecode(art.Block("CBODY", 0)!)!;
+        Assert.All(body.Items[0], v => Assert.True(v < 16));
+        // left to DOS: the 16-colour area map tiles, the sprites, a PIC the import skipped
+        Assert.Equal(module.ArtData("8X8D0", 202), art.Block("8X8D0", 202));
+        Assert.False(art.IsAmiga("SPRIT1", 5));
+        Assert.False(art.IsAmiga("PIC1", 43));
+        // Original DOS and Best (DOS for PoD: the manifest names no Amiga default) give the DOS blocks
+        foreach (var c in new[] { GoldBox.Data.Por.PorArtChoice.Dos, GoldBox.Data.Por.PorArtChoice.Best })
+        {
+            var other = new PodAmigaArtBlocks(module, () => c);
+            Assert.Equal(module.ArtData("8X8D1", 1), other.Block("8X8D1", 1));
+            Assert.False(other.IsAmiga("CPIC1", 1));
+            Assert.False(module.AmigaChosen("cpic", c));
+        }
+        Assert.True(module.AmigaChosen("cpic", GoldBox.Data.Por.PorArtChoice.Amiga));
+    }
 }

@@ -123,7 +123,7 @@ public sealed class PodGameFlow : IPodMainHost
     }
 
     /// <summary>The title menu <c>tpov_0108:1009</c>: the version line DS:27B5 and the words DS:2B3B (Play, Demo); the
-    /// time-out is not run (its unit and answer not read [?]).</summary>
+    /// time-out is not run (the demo: presentation, not chased: s193).</summary>
     public int TitleMenu(int timeout)
     {
         var texts = _g.Content.ModuleTexts();

@@ -308,7 +308,7 @@ public sealed partial class FightMenu
             order[t - 1] = c;
         else if (t - 1 == order.Count)
             order.Add(c); // outside the turns (an empty order): the creature alone
-        // else: a slot past the order's end (no fight reaches it; the program writes past its first nil) [?]
+        // else: a slot past the order's end (no fight reaches it; the program writes past its first nil: machine artifact, s193)
     }
 
     /// <summary>
@@ -320,7 +320,7 @@ public sealed partial class FightMenu
     /// <c>tpov_0108:1009</c>); Escape and the cursor keys are no word and the menu is read again.
     /// Only a BIOS key 0 with scan code 0..2 would count as Faster / Slower / Exit (Ctrl-Break's 0x0000; the 101-key
     /// Alt-Esc 0x0100 needs INT 16h function 0x10): whether the key read root:6887 ever passes one is not read
-    /// <c>[?]</c>; the Client gives none.
+    /// (machine key codes, s193); the Client gives none.
     /// </summary>
     public void PodSpeed()
     {

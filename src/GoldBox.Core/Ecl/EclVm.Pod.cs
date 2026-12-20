@@ -32,7 +32,7 @@ public sealed partial class EclVm
     public List<byte[]> PodTreasureItems { get; } = [];
     /// <summary>The monster records LOADMON appended to the party list (the fight takes them off, the VM at COMBAT's end).</summary>
     public List<EclCharacter> PodMonsters { get; } = [];
-    /// <summary>DS:B027 (sprite), DS:B028 (close-up picture), DS:AEE8 (`[?]`): SETUPMON's operands 1, 3, 4.</summary>
+    /// <summary>DS:B027 (sprite), DS:B028 (close-up picture), DS:AEE8 (the side mask, FightPlacement.Pod): SETUPMON's operands 1, 3, 4.</summary>
     public (byte Sprite, byte Picture, byte Extra) PodSetup { get; set; }
     /// <summary>DS:C58E: LOADCHAR reached no record (WHO clears it).</summary>
     public bool PodNoCharacter { get; set; }
@@ -227,7 +227,7 @@ public sealed partial class EclVm
             {
                 // tpov_0040:0963: v1 is the input routine 047f:0711's length; the line is cut to 40 (string[40]) and an
                 // empty one becomes " "; stored by tpov_0055:0a94. The line editor's own rules (case, characters) are
-                // the host's `[?]`.
+                // the host's (presentation, s193).
                 PodValue(1);
                 var dst = RawWord(2);
                 string r = "";
@@ -635,7 +635,7 @@ public sealed partial class EclVm
             HostCall("LoadWallSet", [Num(0), Num(walls)], null, () => Host.LoadWallSet(0, walls));
         }
         // tpov_0040:0cfd: the position line when the party comes in from the overland (DS:880D = 3, DS:880C ≠ 3;
-        // DS:C58F ≠ 0 too, not modelled [?])
+        // DS:C58F ≠ 0 too, not modelled: presentation, s193)
         if (Memory.PreviousGameMode == 3 && Memory.GameMode != 3)
             Memory.PodLineDrawn();
     }
@@ -716,7 +716,7 @@ public sealed partial class EclVm
         if (id != 255 && t[0] == 0xFF)
             return;
         var item = new byte[EclCharacter.ItemRecordSize];
-        // Bytes 0x00–0x28 (the name) are the handler's uninitialised stack in the program [?]: left 0 here.
+        // Bytes 0x00–0x28 (the name) are the handler's uninitialised stack in the program (machine artifact, s193): left 0 here.
         t.AsSpan(0, 17).CopyTo(item.AsSpan(PodRecord.ItemType));
         if (clearReadyBits)
             item[0x35] &= 0xF8;
@@ -740,7 +740,7 @@ public sealed partial class EclVm
         foreach (var m in members)
         {
             Ecl.PodRob.Money(m, pct);
-            Ecl.PodRob.Items(m, chance, () => PartyRules.Random(100) + 1, PodUnreadyOrClear); // d100 [?] RNG mapping
+            Ecl.PodRob.Items(m, chance, () => PartyRules.Random(100) + 1, PodUnreadyOrClear); // d100 via the dice routine tpov_00e2:1374 (Random(100) + 1; the sequence itself is machine, s193)
         }
     }
 
@@ -814,7 +814,7 @@ public sealed partial class EclVm
         }
         int Roll()
         {
-            // tpov_00e2:1374 pushed (n, s): n dice of s sides [?] (each Random(s) + 1 here)
+            // tpov_00e2:1374 pushed (n, s): n dice of s sides, each System Random(s) + 1 (read s215: root:97e7 per die)
             int sum = 0;
             for (int k = 0; k < n; k++)
                 sum += s == 0 ? 0 : PartyRules.Random(s) + 1;
@@ -865,7 +865,7 @@ public sealed partial class EclVm
             else
             {
                 int size = Math.Max(1, (int)G(0x1F));
-                int k = PartyRules.Random(size); // a roll 1..party size [?] RNG mapping
+                int k = PartyRules.Random(size); // a roll 1..party size (the runtime's Random; the sequence itself is machine, s193)
                 if (k < party.Members.Count)
                     Saved(party.Members[k], bonus, type, half);
             }
@@ -1020,7 +1020,10 @@ public sealed partial class EclVm
         PodClearMonsters();
     }
 
-    /// <summary>DUMP <c>tpov_0040:1fe6</c>: the current character removed (<c>tpov_0075:3770</c> pushed (0, 1)).</summary>
+    /// <summary>DUMP <c>tpov_0040:1fe6</c>: DS:880A + 1 (not modelled), the current character removed (<c>tpov_0075:3770</c>
+    /// (keepCount 0, freeIcon 1) = <see cref="Game.PodPartyList.Remove"/>: at the head the next member becomes current,
+    /// inside the predecessor; global byte 0x1F ($0020) counts down; the icon slot freed), DS:7DE9 := DS:9CEE, then the
+    /// party list redrawn (<c>tpov_00ec:07c0</c>, the host's).</summary>
     private void PodDump()
     {
         if (Memory.Party is not { } party)
@@ -1028,21 +1031,37 @@ public sealed partial class EclVm
             Diag("DUMP with no party attached: nothing removed");
             return;
         }
-        // tpov_0075:3770 is not read: which record becomes current and whether $0020 counts down are PoR's rule here [?].
-        var removed = PartyRules.RemoveCurrent(countDown: false);
+        var removed = Game.PodPartyList.Remove(party, Memory.PodGlobals, keepCount: false, freeIcon: true);
         if (removed is not null)
             _step?.HostCalls.Add(new EclTraceHostCall("RemoveFromParty", [removed.Name], null));
         party.Selected = party.Current; // DS:7DE9 := DS:9CEE
     }
 
-    /// <summary>DESTROY ITEMS <c>tpov_0040:2066</c>: items with byte 0x2E = v &amp; 0x7F (and, with bit 0x80, byte 0x32 ≠ 0) removed.</summary>
+    /// <summary>DESTROY ITEMS <c>tpov_0040:2066</c>: items with byte 0x2E = v &amp; 0x7F (and, with bit 0x80, the plus 0x32 ≠ 0):
+    /// current := that member, unready when readied (+0x34 ≠ 0, <c>tpov_00aa:1845</c>), removed (<c>tpov_00ec:18ef</c>);
+    /// after each member the recount <c>tpov_00ec:0ebf</c> (<see cref="PodRecalcSource"/>; none attached: skipped). The current
+    /// character is restored.</summary>
     private void PodDestroyItems()
     {
         byte v = PodByte(1);
         if (Memory.Party is not { } party)
             return;
-        foreach (var m in party.Members)
-            m.Items.RemoveAll(it => it.Length > PodRecord.ItemMagic && it[PodRecord.ItemType] == (v & 0x7F) && ((v & 0x80) == 0 || it[PodRecord.ItemMagic] != 0));
+        var saved = party.Current;
+        var recalc = PodRecalcSource?.Invoke();
+        foreach (var m in party.Members.ToList())
+        {
+            foreach (var it in m.Items.ToList())
+            {
+                if (it.Length <= PodRecord.ItemMagic || it[PodRecord.ItemType] != (v & 0x7F) || ((v & 0x80) != 0 && it[PodRecord.ItemMagic] == 0))
+                    continue;
+                party.SetCurrent(m);
+                if (it.Length > 0x34 && it[0x34] != 0)
+                    PodUnreadyOrClear(m, it);
+                m.Items.Remove(it);
+            }
+            recalc?.Stat(m, (sbyte)Memory.PodGlobals[0x1B]);
+        }
+        party.SetCurrent(saved);
     }
 
     /// <summary>
@@ -1067,7 +1086,7 @@ public sealed partial class EclVm
                     classes++;
             if (classes == 0)
             {
-                Diag($"(b) ADD EXP: {m.Name} has no level: the program divides by 0 [?]; skipped");
+                Diag($"(b) ADD EXP: {m.Name} has no level: the program divides by 0 (no real member has no level); skipped");
                 continue;
             }
             m.SetDWord(CreatureField.Experience, m.DWord(CreatureField.Experience) + amount / (uint)classes);

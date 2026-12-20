@@ -23,6 +23,9 @@ public sealed class ClientResources
 
     /// <summary>SotSB's name routine (<c>tpov_0151:0438</c>, <see cref="GoldBox.Core.Game.ItemNames.ComposeSotsb"/>).</summary>
     public bool SotsbItemNames { get; init; }
+
+    /// <summary>PoD's name routine (<c>tpov_00ec:0484</c>, <see cref="GoldBox.Core.Game.PodItemNames"/>).</summary>
+    public bool PodItemNames { get; init; }
     public Func<byte, bool> IsScroll { get; init; } = _ => false;
     /// <summary>The ITEMS table (the stat recalculation START 0x1758 reads the readied items' base bytes), or null.</summary>
     public BaseItemTable? ItemTypes { get; init; }
@@ -118,6 +121,7 @@ public sealed class ClientResources
             CotabItemNames = program is null && keyed is not null
                 && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)),
             SotsbItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Sotsb,
+            PodItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Pod,
             IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
             TempleNames = program?.TempleNames() ?? (keyed is not null

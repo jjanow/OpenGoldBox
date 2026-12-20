@@ -142,7 +142,7 @@ public sealed partial class PodAim
 {
     /// <summary>The first DS offset of <see cref="AreaShape"/>: DS:0A92, so that DS:0A9E + 3j + r (r 0..3, j −r..r) lands
     /// in its 25 bytes. The game's area spells have r 1..3 (byte 6 = 9..0x0B); r 4..6 would read past the table (text)
-    /// `[?]`, here a half-width of 0.</summary>
+    /// (machine artifact, s193), here a half-width of 0.</summary>
     public const int AreaShapeDs = 0xA92, AreaShapeCentre = 0xA9E - AreaShapeDs, AreaShapeLength = 25;
 
     /// <summary>The spells PoD <c>tpov_00a1:4334</c> boxes by the area's own radius (the set at CS:42F4).</summary>
@@ -152,7 +152,7 @@ public sealed partial class PodAim
     public static readonly byte[] OneWay = [0x22, 0x5B];
 
     /// <summary>The area shape table DS:0A92..0AAA (signed half-widths at DS:0A9E + 3·row + radius); program data the
-    /// kit must carry (rule (b)); null = every half-width 0 `[?]`.</summary>
+    /// kit must carry (rule (b)); null = every half-width 0 (a test fallback).</summary>
     public byte[]? AreaShape { get; set; }
 
     /// <summary>[Seam] PoD <c>tpov_0130:03ec</c>(x, y, var tx, var ty, var range): the line from the square (x, y) to

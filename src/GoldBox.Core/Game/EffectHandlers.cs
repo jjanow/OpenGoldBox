@@ -588,6 +588,8 @@ public sealed partial class EffectHandlers : IFightEffects
     /// fight, START 0x16EC's camp branch outside one (the front end's <see cref="EffectText"/> path).</summary>
     public void EffectMessage(EclCharacter c, string key)
     {
+        if (PodRolls)
+            PodEffectMessageSound(1); // PoD tpov_00ec:2601(creature, 1, text)
         EffectText = key;
         try
         {

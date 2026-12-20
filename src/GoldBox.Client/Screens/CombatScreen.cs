@@ -34,6 +34,8 @@ public sealed class CombatScreen
 
     /// <summary>SotSB's item names (<c>tpov_0151:0438</c>, <see cref="ItemNames.Compose"/>).</summary>
     public bool SotsbItemNames { get; init; }
+    /// <summary>PoD's name routine <c>tpov_00ec:0484</c>.</summary>
+    public bool PodItemNames { get; init; }
     private readonly ListPage _list = new();
 
     private PlayerRequest? _shown;
@@ -1528,7 +1530,7 @@ public sealed class CombatScreen
             if (gear.Item3 is { } w)
             {
                 var box = new TextWindow(PanelCol, 7, 38, 9);
-                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames), true, Chrome.Green);
+                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames, pod: PodItemNames), true, Chrome.Green);
                 cursorRow = box.Row;
                 int left = _view.WeaponTyped ?? int.MaxValue; // typed while DS:4A00 is set (CombatChooser.ShowPanel)
                 for (int row = 7; row <= 9; row++)

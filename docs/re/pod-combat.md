@@ -108,7 +108,7 @@ creatures) → `PodRoundProgramTests` (slots and RandSeed). The end of round: se
   loaded); the program writes it only in Create `tpov_0075:213a` and the SotSB import `tpov_006e:1264` (2, with +0x1A4
   = 2; a sweep of every unit's stores at +0x1A4 / +0x1A5). Its bits as read:
   2 for the hold spells 0x17 / 0x31 and the tests of 0x5E / 0x78 / 0x51 (`tpov_00a1:3e58`), 8 and 0x10 immunity to
-  the Stinking Cloud / Cloudkill squares (the terrain check and the step test), 8 for 0x4C / 0x6E; their names `[?]`.
+  the Stinking Cloud / Cloudkill squares (the terrain check and the step test), 8 for 0x4C / 0x6E; their names not needed (the bits are ported).
 - Confirmed: `tools/scripts/pod_step_oracle.py` (the step test with the scan `tpov_0135:0d94` and the slot grid
   `tpov_0135:04f4`, 1000 made-up arenas) → `PodStepProgramTests`.
 - Not ported yet (differences found, see LANE-NOTES): the AI's step `:07e7` (SotSB `tpov_0090:08ce`; its class-5 test
@@ -145,7 +145,7 @@ creatures) → `PodRoundProgramTests` (slots and RandSeed). The end of round: se
   is 0 (on entering: the step's call; the end of round passes 1): unless +0x13A, effect 0x1F or bit 0x18 of +0x1A5, a
   save `tpov_00e2:12c9`(0, 0): made → effect 0x1E, failed → effect 0x1F, both through `:2039` with 1d4 + 1 (a caster's
   spell is lost under 0x1E); 0x1C Cloudkill (91): unless bit 0x10 of +0x1A5, by the highest level +0x138 (below 5; 5
-  with a save at −4; 6 with a save; above: `:1d19` with 1d10, DS:A7D2 = 0x88; outcomes `[?]` not read past the
+  with a save at −4; 6 with a save; above: `:1d19` with 1d10, DS:A7D2 = 0x88; outcomes as ported in `EffectHandlers.TerrainPod` (`EffectHandlers.PodTerrain.cs`): 0..4 die, 5 / 6 with a save, else 1d10; not past the
   branches); 0x1B Blade Barrier (101): damage through class 9 (DS:A7D2 = 8, DS:A7D8 = 0xFF), with a save `:12c9`(0, 4)
   only when the second flag is set (the cast `tpov_00bb:2860` passes (0, 1), the menu's Move `tpov_005f:11d4` (0, 0),
   the end of round (1, 0)).
@@ -215,8 +215,8 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   combat +0x0D; nothing left unconscious; an animated creature with nothing left dead); damage above 0 clears cast
   allowed (+1) and a spell being cast is lost (`tpov_00ec:186d`, actions end `:2cf6`); a defender out of play: the drop
   list `tpov_00e2:15a0` (`Fight.PodDropEffects`), **then the class 0x0D effects on it** (SotSB runs none), then, still
-  out of play and of status other than 0x0A, the map removal `tpov_0135:0f14` (here `CombatMap.Downed`, SotSB's,
-  `[?]` PoD's own not compared). The kind byte +0x1A5 bit 8 skips two message lines; the shown number is printed as a
+  out of play and of status other than 0x0A, the map removal `tpov_0135:0f14` (`CombatMap.Downed`, which on a PoD map runs PoD's own
+  `PodCombatSquares.Down`, compared with the program by `PodCombatViewProgramTests` kind "down", s215). The kind byte +0x1A5 bit 8 skips two message lines; the shown number is printed as a
   byte (`tpov_00ec:142f`): the engine's message shows the low byte capped at 255 (display, open).
 - Attack `:18b9`(attacker, defender, from behind, ammo, var done) (`Fight.MakeAttackPod`; mode `attack`, 600): SotSB's
   `:16c7` step for step (the round limit DS:AE8E = round + 15, the facings, the panel `tpov_00ec:0c95`, Delay(100),
@@ -229,7 +229,7 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   (original-bugs.md "PoD attack, a defender out of view faces away").
 - Guards `:067f`(mover) and the move `:076d`(mover, direction): SotSB's `:060e` / `:06f7` instruction for instruction
   but for PoD's record and data offsets (normalised disassembly compared, s176); PoD runs SotSB's ports
-  (`FightMoves.GuardsAttack`, `MoveOneCotab`). No oracle of their own `[?]`.
+  (`FightMoves.GuardsAttack`, `MoveOneCotab`). No oracle of their own (the normalised comparison stands).
 - Free attacks `:0979`(mover, direction) (`FightMoves.FreeAttacksPod`; mode `free`, 600): SotSB's `:0902` with PoD's
   count `tpov_00ec:2a6f`(mover, 1, 0) and target test `:0fae`(attacker, mover, 0) (lane D's `PodAim`), **an adjacent
   enemy carrying effect 0x1B left out** (`tpov_00ec:27c1`, after the helpless and the forced-to-flee +0x0F tests), the
@@ -249,7 +249,7 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   **roll below |v|: the limit − 1 and the search goes on** (Curse stops); nothing affected → the line; teams counted,
   DS:AEDB = the end of actions. Wired to the menu's Turn (`tpov_005f:0b14`) and the AI (`tpov_0062:02b4` / `:02c7`,
   `PodKitAiCalls.HealTarget` / `Heal`); the table comes from the program's DS or, in a kit built from a module, `rules/turnUndead.json` (s185).
-- Move `tpov_005f:11d4`(creature, var done) (read, no oracle `[?]`): SotSB's `tpov_0089:1194` loop (until Return,
+- Move `tpov_005f:11d4`(creature, var done) (read whole, no oracle): SotSB's `tpov_0089:1194` loop (until Return,
   Escape or done; Escape `:111a` undoes, below), with PoD's square scan, the flee question and `:0daa`, the cost DS:3EBA + 4 ×
   terrain × 3 (diagonal) or × 2 (0xFF stays 0xFF), above the movement → the message; else the free attacks `:0979`,
   out of play → done = `:2cf6`; else the move `:076d` while the movement is not 0, out of play → done; the terrain
@@ -303,7 +303,7 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   compared with 2 (`:15db`, the loop), 0 (`:169c`) and 1 (`:16aa`). The routine does return extended answers here
   (keypad flag 0: an extended key's scan code, Escape 0x1B): Escape and the cursor keys are no word and the menu is
   read again (the Client offers no Escape there). Only a BIOS key 0 with scan code 0..2 (Ctrl-Break's 0x0000) would
-  count as Faster / Slower / Exit; whether the key read root:6887 passes one is not read `[?]`.
+  count as Faster / Slower / Exit; whether the key read root:6887 passes one is not read (machine artifact, s193).
 - Make quick `:16bd`(creature): +0x1F0 = 1; a target (combat +9) on the creature's own side (+0x1EF) is forgotten.
   PoR's 0xAA32 with PoD's offsets (`FightMenu.MakeQuick`).
 - Undo `:111a` (nested in the Move, reads its frame): combat +5 = the movement at the Move's start, the icon off
@@ -356,8 +356,11 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   ×4, (22, 6) ×3, (30, 9) ×3) and are not drawn. That is the program's way: in the fight start oracle's 600 cases
   (`PodFightStartProgramTests`) 97 status 9 creatures entering in play are placed, all left with size 0, and 28 of their
   squares taken again by a later creature; pinned by
-  `PodFightHostingTests.Dragons_save_starts_the_gate_fight_with_loadmons_monsters` (s183). What status 9 fighters do
-  later in the fight is not read `[?]`. Not ported `[?]`: PoD `tpov_0111:096e` (the sprites freed); after the fight,
+  `PodFightHostingTests.Dragons_save_starts_the_gate_fight_with_loadmons_monsters` (s183). Later in the fight (a scan of every
+  overlay unit for `cmp [rec+0x1ED], 9`, s215) status 9 is a fighter held off the map: placement leaves it out of play
+  (`tpov_0065:1b33`), the enemies' hit-point share DS:AED9 skips it (`tpov_00a1:296c`, `Fight.UpdateHostileHpPercentPod`),
+  the after-combat share skips it (`tpov_004f:02a3`, `PodAfterCombat.Share`), and only spell 126 (`tpov_00bb:62b4`,
+  `:6300` / `:633d` / `:64ca`, `FightSpells.Pod62b4`) brings up to two of them in; `tpov_0055:1794` is the one writer. Not ported (presentation, not chased: s193): PoD `tpov_0111:096e` (the sprites freed); after the fight,
   outdoors, PoD `tpov_0111:0b1c`(DS:7D08[global byte 0x39]).
 - **The combat record view** (`PodEffects.CombatOf`, record +0x1E7): `EffectHandlers.UsePodCombatView` (the host's
   choice) gives the handlers PoD's 0x16 raw bytes of the fight's `CombatRecord` (raw r at our `ToModel(r)`, the far
@@ -378,7 +381,7 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
 - **The Client** (`PodCombatClient`): the shared combat screen (SotSB's path) with the menu answered by keyboard, mouse
   and pad (checked on Xvfb: Done / Guard by each), the map window drawn by `PodCombatDrawer` (PoD `tpov_013e:04b3`'s
   rules: CPIC by the icon slot, pose + 0x80 attacking, mirrored for a facing of 4 or more, see-through 8; members by
-  `tpov_006e:07ff(1)`: CHEAD merged into CBODY, "T" for icon size 2, recoloured by root `3051`); the fight's texts and item words from the module. Not PoD's yet `[?]`: the frame
+  `tpov_006e:07ff(1)`: CHEAD merged into CBODY, "T" for icon size 2, recoloured by root `3051`); the fight's texts and item words from the module. Not PoD's (presentation, s193): the frame
   and panel (PoR's / SotSB's chrome), the two-line menu of PoD's `tpov_005f` (SotSB's menu runs), the weapon line
   (SotSB's readied slot; PoD's `tpov_00ec:0ebf` slots differ), item naming PoD `tpov_00ec:0484`,
   the palette order of the CPIC loads (the last slot's CPIC colours stand for all).
@@ -394,11 +397,20 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
   Gods word (creature, 3, 0)), the AI's (creature, 3, 1) (`PodAimHostBase.Panel`). The aim routines `tpov_00a1:2ca5`,
   `:2de8`, `:310d`, `:3713` set and clear it around the target cursor; one more store of 0 at image offset 0x299E2
   (code Ghidra has not analysed). `PodMenuCalls.Panel` (the turn menu's) is still a no-op on the host, so the arena's
-  view origin does not follow the turns there `[?]` (lane E notes s185); the gate fight's frame now equals
+  view origin does not follow the turns there (presentation, s193) (lane E notes s185); the gate fight's frame now equals
   DOSBox-X in Dominic's cell (`PodCombatDrawerTests`).
 - **After the fight** (s184): the fight's stills load their colours into the DAC (DS:CF1E's), never into the 3D
   screen's DS:D21E; COMBAT `tpov_0040:11fd` sets DS:D91E (`:121b`), so the first redraw puts 32..179 back
   (`PodClientView.LoadColours` sets `ViewColoursDue`). Before, the 3D view came back in the fight's colours (s183).
-- **Headless** the gate fight ends on the program's idle rule (no attack for 15 rounds) with two members standing; why
-  no side attacks for those rounds is not read (the AI's stand-ins, pod-combat-ai.md section 21, are the first
-  suspects) `[?]`.
+- **Headless** (s215 lane A2; save `dragons`, seed 1) the gate fight no longer reaches the idle rule: both sides attack
+  from round 0 and it ends in round 6 with the hostile side out (TeamCount[1] = 0), most black mages and white dragons
+  fled (status 3) at full or part HP, the rest dead; Guy, Clarissa, Paine and three Phlanarian warriors stand. The
+  flight is the program's morale `tpov_0062:11e7` (pod-combat-ai.md section 16, re-read in pod110 s215: the port
+  `PodAi.CheckMorale` matches it line for line): the hostiles' MON1 records carry +0x147 = 0x80 (LOADMON's loader
+  `tpov_0055:0367`, confirmed by PodMonsterLoaderProgramTests), so DS:A7E1 = 0 and the first test always falls
+  through; the second needs the hostile side's HP % DS:AED9 not below 100 − global byte 0x1A, and that byte is 0 in
+  the save and in the DOSBox-X trace `trace_fight_gate_dragons` (its G0001 row), so once any hostile is hurt each
+  hostile whose own move / 2 is not below the fastest enemy's move is set fleeing (and runs, `tpov_00a1:0daa`), a
+  slower one with Int above 5 surrenders. The earlier idle-limit end (two
+  members standing, lane A s215) is not reproduced on main 0f074f5f; the AI's stand-ins it suspected are all wired
+  (pod-combat-ai.md section 21). No DOSBox-X play-out of the fight to its end exists (the trace stops at COMBAT).

@@ -5,7 +5,7 @@
   ],
   "tpov_0108:2254": [
     "W",
-    "every caller read s186 lane C (31 call sites by a byte search of the image, 15 more than Ghidra's xrefs), each with its lit word DS:5362 (Yes) / DS:5363 (No), all on PodHostScreens.YesNo (Escape asks again): ECL YESNO (PodGameHost.YesNo), the shop's go-back, scribe, Lose it / Use it, Abort Spell and Fire Shield's give-up (CombatPlayer lit Yes for PoD), Stop Resting [?] (the rest's key poll not wired), sell, identify, cure anyway, cast cure anyway, drop / are you sure, reroll, save character, icon ok, train, the camp's Quit to DOS after Save (new: AskQuit, the game halts), the scroll and drop Lose it; disk prompts (006e:05a4 / :05e1) rule (b); PodYesNoCallersTests"
+    "every caller read s186 lane C (31 call sites by a byte search of the image, 15 more than Ghidra's xrefs), each with its lit word DS:5362 (Yes) / DS:5363 (No), all on PodHostScreens.YesNo (Escape asks again): ECL YESNO (PodGameHost.YesNo), the shop's go-back, scribe, Lose it / Use it, Abort Spell and Fire Shield's give-up (CombatPlayer lit Yes for PoD), Stop Resting (the rest tpov_00b2:0b81's key poll root:6977 at :0c4a-:0c8f: PodHostScreens.RestUi.StopAsked on IPodPlayer.KeyWaiting, the Client's ClientPlayer.Module KeyWaiting; Yes stops the rest; PodHostWiringTests.Camp_rest_stops_on_a_key_and_a_yes), sell, identify, cure anyway, cast cure anyway, drop / are you sure, reroll, save character, icon ok, train, the camp's Quit to DOS after Save (new: AskQuit, the game halts), the scroll and drop Lose it; disk prompts (006e:05a4 / :05e1) rule (b); PodYesNoCallersTests"
   ],
   "tpov_006e:033c": [
     "W",

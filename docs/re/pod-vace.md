@@ -17,7 +17,7 @@ large model.
 `VACE.EXE VideoMode AceFile VideoFlag SoundFlag` (CONTROL: `vace <2|3|4> INTRO|FINAL 1 <0|1>`). VACE loads
 `<mode>.DRV` (VGA.DRV for mode 4), the `.ACF` script and streams the `.BMA` bitmaps. Only the VGA path is ported
 (the Client's art is VGA); EGA / Tandy remap each sequence's first frame through driver entry 62 (`[8A0]`,
-`vace:23d3`, video mode < 4) `[?]` (not read).
+`vace:23d3`, video mode < 4) (not read: presentation, s193).
 
 ## 2. The ACF script (P)
 
@@ -37,7 +37,7 @@ every op 5 up to the first op 1.
 | 9 | — | sound on only: starts the song (`vace:221d`, music function 1) |
 | 10 | — | sound on only: stops it (`vace:223e`) |
 | 11 | — | fade to black and clear (section 5) |
-| 12 | — | nothing (`vace:277c`) `[?]` (a marker of the authoring tool) |
+| 12 | — | nothing (`vace:277c`) (presentation, s193: a marker of the authoring tool) |
 | 13 | — | a key ends the animation from here on (`[89E]` = 1, `vace:277f`; the check `vace:2829`: kbhit, getch, end) |
 | 14 | — | keys ignored (`[89E]` = 0, `vace:2788`) |
 
@@ -121,8 +121,8 @@ fit, fixture).
 
 ## 7. What is left
 
-- EGA / Tandy (driver entry 62's remap of each sequence's first frame, the EGA.DRV / TGA.DRV decoders) `[?]`: the
+- EGA / Tandy (driver entry 62's remap of each sequence's first frame, the EGA.DRV / TGA.DRV decoders) (presentation, s193): the
   Client uses VGA.
-- Op 12's purpose `[?]` (it does nothing in VACE 1.1).
+- Op 12's purpose (presentation, s193) (it does nothing in VACE 1.1).
 - The authoring parts of VACE (script compiler, LBM grabber: "Error in script file", "Bitmap grab compression
   error") are not used by PoD and not read.

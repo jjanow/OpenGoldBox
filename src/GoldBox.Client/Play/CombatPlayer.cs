@@ -610,7 +610,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         var w = FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon];
         if (w is null || !Typing())
             return;
-        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames));
+        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames, pod: Resources().PodItemNames));
         for (int i = 1; i <= n; i++)
         {
             View.WeaponTyped = i;

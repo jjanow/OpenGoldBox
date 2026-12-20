@@ -55,7 +55,7 @@ has no sky colour list), `exploreCommands`, and the PoD fields `symbolBases`, `s
 - `tpov_017e:004b(set, slot)` loads the tiles; `:0f5f(set)` loads BACK1 block `set` (DS:C616, flags 0, its colours
   kept in DS:C91E, DS:C612 := 1); `root:3acd(DS:D21E, first 0x20, count 0x73)` copies the loaded colours 32..146 to
   the screen copy; DS:D91E := 1 (the screen colours are due: read by the redraw `tpov_010e:0069`, section 4); DS:A9F8 := set,
-  **DS:A9FA := slot** (pod-save.md's `[?]` second argument: it is the wall slot, always 0).
+  **DS:A9FA := slot** (pod-save.md's once-open second argument: it is the wall slot, always 0).
 
 **The tile loader PoD `tpov_017e:004b(block, slot)`** (slot in 0..2, the Pascal set at `tpov_017e:0000`): file
 `8x8d1` (slot 0), `8x8d0` (1) or `borders` (2), through the still loader `root:1f82` with see-through colour 13 and
@@ -96,7 +96,7 @@ unmasked (`tpov_017e:0157(0, 1, …)`); then the flush. Symbols 0x100..0x113 are
 4. At the end of Draw3DView, when DS:C612 ≠ 0: `root:3b54` loads colours 144..175 into the DAC from DS:C91E
    (C613 set) or DS:C61E, `root:3b11` copies them into DS:D21E, DS:C612 := 0.
 
-What the kinds mean (global bytes 7, 0x39, 0x3A) was not read `[?]`; the DOSBox-X frames show 1 a day sky, 2 a
+What the kinds mean (global bytes 7, 0x39, 0x3A) was not read (presentation, s193); the DOSBox-X frames show 1 a day sky, 2 a
 night sky with stars (byte 7 = 14), 3 dark clouds, 4 a red sky (with BORDERS 1's frame).
 
 **Palette buffers** (callers found by the far-call bytes; first / count as pushed):
@@ -176,9 +176,9 @@ section 7): the welcome picture with its colours, then the view with its own aga
 - Not ported: the loader `tpov_0111:01f1` beyond the decode (`pod-art.md` section 3), `:00a8`,
   `:096e` (frees), `:0b1c` / `:0baf` (the big picture).
 
-## Open `[?]`
+## Open (presentation, not chased: s193)
 
 - Global byte 7 is the clock's hour (the fourth clock byte, carry limit 24; `pod-camp.md` section 2): the stars from
   hour 14 on as the program tests it (`< 0x0E`). Global byte 0x39 ($003A) is the region's art set: a script write
   below 5 reloads the frame (BORDERS 0x39, 0 for 4) and the backdrop (`pod-ecl.md` $003A, `tpov_0055:0766`). Global
-  byte 0x3A ($003B): only read here (clouds when non-zero); who sets it not traced `[?]`.
+  byte 0x3A ($003B): only read here (clouds when non-zero); who sets it not traced (presentation, s193).

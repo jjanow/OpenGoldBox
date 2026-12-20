@@ -37,6 +37,9 @@ public class PodGameTests
         public int InputNumber() => 0;
         public string InputString() => " ";
         public void WaitKey() => Log.Add("key");
+        /// <summary>The rest's key polls (<see cref="IPodPlayer.KeyWaiting"/>): each poll takes one; out of them, no key.</summary>
+        public Queue<bool> KeysWaiting { get; } = new();
+        public bool KeyWaiting() => KeysWaiting.Count > 0 && KeysWaiting.Dequeue();
         public void BottomLine(string text, byte ink, int milliseconds) => Log.Add($"bottom {text} {ink} {milliseconds}");
         public int? PickMember(string prompt) => 0;
         public void Refused(string what) => Log.Add("refused " + what);

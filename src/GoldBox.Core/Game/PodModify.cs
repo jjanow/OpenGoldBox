@@ -12,13 +12,13 @@ public interface IPodModifyCalls
     /// <summary>PoD <c>tpov_0075 @2526(lit)</c>: field <paramref name="field"/> redrawn, lit or not.</summary>
     void Draw(int field, bool lit);
 
-    /// <summary>PoD <c>tpov_00ec @0ebf(record)</c>: after each change and at the end `[?]`.</summary>
+    /// <summary>PoD <c>tpov_00ec @0ebf(record)</c>: after each change and at the end (the stat recalculation, PodRecalc.Stat).</summary>
     void Recalc(EclCharacter c);
 
     /// <summary>PoD <c>tpov_00aa @0791</c>: the page's lower part redrawn.</summary>
     void PagePart();
 
-    /// <summary>PoD <c>tpov_0102 @0000(record)</c>: on Keep, before the spells and hit points `[?]`.</summary>
+    /// <summary>PoD <c>tpov_0102 @0000(record)</c>: on Keep, before the spells and hit points (PodLevelStats.Recalc).</summary>
     void Kept(EclCharacter c);
 }
 
