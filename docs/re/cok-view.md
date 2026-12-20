@@ -40,10 +40,11 @@ to 1 first; an offset with no case clears it (the VM then reads the cell). A cas
 **f** (OVR 0x3AE0B, `tpov_00f7:0efb`): 1 when L > rec 0xD7 (signed bytes), else 0. **L** (OVR 0x3ADBB,
 `tpov_00f7:0eab`): 0 unless rec 0x5A = 6; then the first non-zero of rec **0xF9–0xFF** (seven bytes), rec 0x100 when
 all seven are 0. The oracle's trial 6 (0xF9–0xFF zero, 0x100 = 9) gives f = 1, so the scan is seven bytes, not six.
-By the twins (SotSB: race 6 = human, 0x111.. the class levels, 0xEF the level at the class change; Curse: race 7,
-0x109.., 0xE6), rec 0x5A is the race, rec 0xF9–0x100 the current class levels (eight bytes), 0x101–0x108 the levels
-before a class change and rec 0xD7 the level at the change `[?]` (names by analogy only; CoK's class list is not read
-here). 0xC9 pairs class byte 5 (0xFE, 0x106) like SotSB's 0xC9 (0x116, 0x11D).
+Read in s217 (`cok-records.md`): rec 0x5A is the race (DS:1140, 6 = Human), rec 0xF9–0x100 the current class levels
+(eight bytes, cleric … thief, knight last), 0x101–0x108 the levels before a class change, and rec 0xD7 the level at
+the change (the SotSB / Curse twins' place; no CoK writer read `[?]`). So L is the first class level of a human, and
+f is 1 once that level has passed the level of the change. The money words 0xBB–0xC3 are the first five coins
+(silver, copper, bronze, platinum, steel); gems and jewelry are not in the view. 0xC9 pairs class byte 5 (0xFE, 0x106) like SotSB's 0xC9 (0x116, 0x11D).
 
 ## Writer
 

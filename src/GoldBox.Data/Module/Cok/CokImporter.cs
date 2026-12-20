@@ -1,0 +1,119 @@
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module.Por;
+
+namespace GoldBox.Data.Module.Cok;
+
+/// <summary>
+/// Champions of Krynn (DOS v1.2; v1.1 detected as a variant) → module, the records part of step 4 G4
+/// (docs/re/survey-cok.md, docs/re/cok-records.md): scripts (ECL1–3), maps (GEO1–3) and areas under <c>ecl-cok-1.2</c>,
+/// the monsters (MON1–3CHA / ITM / SPC, banked by disk: their ids repeat across disks, docs/re/cok-ecl.md section 5)
+/// with the 409-byte creature fields (<see cref="PorRecordFields.CokCreature"/>), the placed treasure (ITEM1–3) and
+/// <c>ITEMS</c> → <c>records/itemTypes.json</c>. Not here (G5): the art, the shipped save, the program's tables and
+/// texts, the sound. Content only: <see cref="GameProfiles.Cok"/> is not importable from the Client.
+/// </summary>
+public static class CokImporter
+{
+    private static EclProfile Vm => EclProfiles.Cok12;
+
+    /// <summary>
+    /// The scripts whose off-map squares read 0 instead of wrapping. [?] CoK's accessors are not read yet (G5): none.
+    /// </summary>
+    public static readonly IReadOnlySet<int> NoWrapScripts = new HashSet<int>();
+
+    /// <summary>
+    /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a
+    /// folder that is not CoK's (<see cref="WrongGameFolderException"/>).
+    /// </summary>
+    public static PorImportReport Import(string gameDir, string outDir)
+    {
+        var detected = GameDetector.Require(gameDir, GameProfiles.Cok);
+        var game = new CokGameDirectory(gameDir);
+        var im = DaxImport.Begin(game, outDir);
+        var report = im.Report;
+
+        im.Scripts();
+        im.Maps();
+        foreach (var (id, block) in im.ScriptBlocks.OrderBy(kv => kv.Key))
+        {
+            ModuleJson.Write(im.Out(ResourceKey.Area(id).RelativePath(".json")), Area(id, block, im.ScriptDisk[id], im.MapDisk));
+            report.Areas++;
+        }
+        im.Records(PorRecordFields.CokCreature);
+        ItemTypes(im, game);
+        report.Notes.Add("records part only (step 4 G4): no art, shipped save, program tables, texts or sound yet (G5)");
+
+        im.Inputs();
+        new ModuleManifest
+        {
+            FormatVersion = ModuleManifest.CurrentFormatVersion,
+            Id = GameProfiles.Cok.Id,
+            Title = GameProfiles.Cok.Title,
+            Kind = "game",
+            Game = GameProfiles.Cok.Id,
+            Rules = GameProfiles.Cok.Rules,
+            Vm = Vm.Name,
+            Source = new ModuleSource
+            {
+                Importer = PorImporter.ImporterName,
+                Game = GameProfiles.Cok.Id,
+                Platform = "dos",
+                Release = detected.Release,
+                Inputs = report.Inputs,
+            },
+        }.Save(outDir);
+        return report;
+    }
+
+    /// <summary>
+    /// <c>ITEMS</c> → <c>records/itemTypes.json</c> with PoR's codec (2,050 bytes: a 2-byte header and 128 records of 16,
+    /// PoR's layout). [?] No usability-bit labels: CoK's class bits (eight classes with the knight) are not read yet.
+    /// </summary>
+    private static void ItemTypes(DaxImport im, CokGameDirectory game)
+    {
+        if (game.Find("ITEMS") is not { } itemsPath)
+        {
+            im.Report.Notes.Add("no ITEMS file: records/itemTypes.json not written");
+            return;
+        }
+        var doc = PorModuleCodec.ItemTypes(File.ReadAllBytes(itemsPath));
+        ModuleJson.Write(im.Out(ItemTypesDocument.RelativePath), doc);
+        im.Report.ItemTypes = doc.Types.Count;
+        im.Read.Add(Path.GetFileName(itemsPath).ToUpperInvariant());
+        im.Report.Notes.Add("records/itemTypes.json has no classBits: CoK's usability bits are not read yet [?]");
+    }
+
+    /// <summary>
+    /// <c>areas/&lt;id&gt;.json</c> for CoK's ECL block <paramref name="id"/> (docs/module-format.md section 6), as SotSB's:
+    /// maps from the LOADFILES operands (<see cref="PorImporter.LoadedMaps"/>) with the disk cell $7F12, view <c>3d</c>
+    /// when the script loads a map, named "Script N" (no place names read yet).
+    /// </summary>
+    private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk)
+    {
+        var an = new EclAnalysis(block, Vm);
+        var (maps, computed, unresolved) = PorImporter.LoadedMaps(an, disk, mapDisk, Vm.DiskCell!.Value);
+        var views = new List<string>();
+        if (maps.Count > 0 || computed)
+            views.Add("3d");
+        var notes = new List<string>();
+        if (unresolved.Count > 0)
+            notes.Add("LOADFILES with a computed map operand not fixed by the code before it (" +
+                      string.Join(", ", unresolved.Select(i => $"${i.Address:X4} [${i.Operands[0].Word:X4}]")) +
+                      "): maps may miss what it loads (an importer summary; play runs the script)");
+        else if (computed)
+            notes.Add("maps includes the values of computed LOADFILES operands, found from the code before them");
+        if (views.Count == 0)
+            notes.Add("loads no map: keeps the map of the script that started it, or a view not derived (an importer summary; play runs the script)");
+        return new AreaDocument
+        {
+            Id = id,
+            Name = $"Script {id}",
+            Views = views,
+            Script = KeyRef.Of(ResourceKey.Script(id)),
+            Maps = maps,
+            NoWrapOffMap = NoWrapScripts.Contains(id),
+            Notes = notes.Count > 0 ? string.Join("; ", notes) : null,
+        };
+    }
+}

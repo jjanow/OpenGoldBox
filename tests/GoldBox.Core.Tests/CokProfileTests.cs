@@ -209,7 +209,7 @@ public class CokProfileTests(ITestOutputHelper output)
                             + string.Join(" ", trace.Steps.TakeLast(12).Select(s => $"{s.Script}:{s.Pc:X4}")));
                     leaked.UnionWith(trace.Steps.SelectMany(s => s.Reads).Select(x => x.Address).Where(SotsbVmTests.PorOnly));
                     foreach (var d in trace.Steps.SelectMany(s => s.Diagnostics).Concat(vm.Diagnostics))
-                        if (d.Contains("G3", StringComparison.Ordinal) || d.Contains("no handlers read", StringComparison.Ordinal))
+                        if (d.Contains("(G6)", StringComparison.Ordinal) || d.Contains("no handlers ported", StringComparison.Ordinal))
                             hostDiags.Add(d.Split(':')[0]);
                 }
             }

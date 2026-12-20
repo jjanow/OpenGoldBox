@@ -144,7 +144,33 @@ public static class GameProfiles
         Importable = true,
     };
 
-    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod];
+    /// <summary>
+    /// Champions of Krynn (DOS v1.2; docs/re/survey-cok.md): detected; <c>goldbox-import cok</c> writes the records part
+    /// (<see cref="Module.Cok.CokImporter"/>: scripts, maps, areas, monsters, items, the item types) and its scripts run in
+    /// the headless VM (<c>ecl-cok-1.2</c>). Not importable for play: the Client's library shows it as coming (step 4 G6
+    /// flips it). Its folder also holds TILES.DAX and SOUND.DAX (Curse's and SotSB's marker files): START.EXE naming
+    /// KRYNN.CFG decides (<see cref="GameDetector"/>).
+    /// </summary>
+    public static GameProfile Cok { get; } = new()
+    {
+        Id = "cok",
+        Title = "Champions of Krynn",
+        Vm = EclProfiles.Cok12Name,
+        Disks = 3,                 // ECL1–3, GEO1–3 … (survey-cok.md section 1)
+        ConfigFile = "KRYNN.CFG",  // START.EXE's text; an unconfigured folder has none until setup runs
+        MarkerFiles = ["KRYNN.CFG"],
+        RecordSize = 0x199,        // CHRDATAn.SAV (docs/re/cok-records.md)
+        SaveSize = 5469,           // SAVGAMA.DAT as shipped (survey-cok.md)
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["e087c20258cc87a06fb9db62a3898896b47c0b94796f748f72eb8986919ee384"] = "1.2",
+            // v1.1: the same data files, an older program (survey-cok.md "Versions"); named only, the rules are v1.2's.
+            ["b709319b9d4fc3c82153cc5864f606e8944bf670eb3415cc757bdd36fa0aaca9"] = "1.1",
+        },
+        Importable = false,
+    };
+
+    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok];
 
     /// <summary>The profile with this id, or null; a module without <c>game</c> is PoR's (written before s84).</summary>
     public static GameProfile? ById(string? id) =>

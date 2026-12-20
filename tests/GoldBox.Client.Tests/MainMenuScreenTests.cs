@@ -138,6 +138,22 @@ public class MainMenuScreenTests : IDisposable
     }
 
     [Fact]
+    public void Champions_of_krynn_is_named_but_not_offered()
+    {
+        var cok = Game("gog/krynn", "krynn.cfg"); // detected since s217 (step 4 G4); not playable: content import only
+        var scan = GameLibraryScan.Scan(_root);
+        Assert.Empty(scan.Found);
+        var (folder, why) = Assert.Single(scan.NotMatched);
+        Assert.Equal(cok, folder);
+        Assert.Contains("Champions of Krynn", why);
+        Assert.DoesNotContain(MainMenuScreen.Listed, g => g.Id == "cok");
+        Assert.Equal("CHAMPIONS OF KRYNN", MainMenuScreen.Coming);
+        var s = new ClientSettings();
+        GameLibraryScan.Apply(scan, s);
+        Assert.Null(s.ReadyFolder("cok"));
+    }
+
+    [Fact]
     public void A_second_copy_of_a_game_is_reported_not_used()
     {
         var first = Game("a", "pool.cfg");

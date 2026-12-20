@@ -41,7 +41,7 @@ public static class PorRoundTrip
     /// </summary>
     public static RoundTripReport Check(DaxGameDirectory game, GameModule module, bool art = true)
     {
-        bool por = game.Game == GameProfiles.Por, pod = game.Game == GameProfiles.Pod;
+        bool por = game.Game == GameProfiles.Por, pod = game.Game == GameProfiles.Pod, cok = game.Game == GameProfiles.Cok;
         var itemCodec = pod ? PorRecordFields.PodItem : PorRecordFields.Item;
         var r = new RoundTripReport();
         var m = module.Modules.Main;
@@ -104,6 +104,7 @@ public static class PorRoundTrip
             if (doc is not null)
                 Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature
                     : game.Game == GameProfiles.Sotsb ? PorRecordFields.SotsbCreature
+                    : cok ? PorRecordFields.CokCreature
                     : pod ? PorRecordFields.PodCreature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
             Compare($"MON{d}CHA block {e.Id} via GameModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
         });
@@ -138,7 +139,7 @@ public static class PorRoundTrip
             Compare("ITEM0 block 1", doc is null ? null : PorModuleCodec.Block(doc), templates, "ITEM0");
             List("ITEM0 block 1", doc, itemCodec);
         }
-        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb || pod) && game.Find("ITEMS") is { } items)
+        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb || pod || cok) && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();
@@ -269,7 +270,10 @@ public static class PorRoundTrip
             }
         }
 
-        // ---- shipped saves (§15): the module keeps them only as engine saves; each saves/<slot>.json writes the original
+        // CoK's import has no shipped save yet (step 4 G5): its records part ends here.
+        if (cok)
+            return r;
+        // ---- shipped saves (section 15): the module keeps them only as engine saves; each saves/<slot>.json writes the original
         // SAVGAM and party files back byte for byte, and exactly the files the game folder has for that save ----
         var gameFiles = Directory.EnumerateFiles(game.Root)
             .ToDictionary(f => Path.GetFileName(f).ToUpperInvariant(), f => f, StringComparer.Ordinal);

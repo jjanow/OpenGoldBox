@@ -23,7 +23,8 @@ public sealed class WrongGameFolderException(string message, GameDetection detec
 /// Tells the Gold Box games' DOS folders apart (docs/multi-game.md "Build order" 1). By files, not by the program's
 /// hash, so other releases of a known game still import: <c>ECL1.DAX</c>… must be there, then each game's signs count:
 /// the configuration file named in START.EXE's text (<see cref="GameProfile.ConfigFile"/>; every program reads its own),
-/// and the files only that game has (<see cref="GameProfile.MarkerFiles"/>). The hash only names the release.
+/// and the files only that game has (<see cref="GameProfile.MarkerFiles"/>). When signs of several games are
+/// there, the one START.EXE names wins (Champions of Krynn's folder holds Curse's TILES.DAX and SotSB's SOUND.DAX). The hash only names the release.
 /// </summary>
 public static class GameDetector
 {
@@ -52,6 +53,9 @@ public static class GameDetector
         if (signs.Count == 0)
             return new GameDetection(null, null,
                 $"{folder} has Gold Box scripts but no sign of {string.Join(", ", GameProfiles.All.Select(g => g.Title))}");
+        if (signs.Count > 1 && text is not null
+            && signs.Where(kv => kv.Value.Contains($"START.EXE names {kv.Key.ConfigFile}")).ToList() is [var named])
+            signs = new Dictionary<GameProfile, List<string>> { [named.Key] = named.Value }; // the program decides: CoK's folder holds TILES.DAX and SOUND.DAX too
         if (signs.Count > 1)
             return new GameDetection(null, null, $"{folder} mixes games' files: " +
                 string.Join("; ", signs.Select(kv => $"{kv.Key.Title} ({string.Join(", ", kv.Value)})")));

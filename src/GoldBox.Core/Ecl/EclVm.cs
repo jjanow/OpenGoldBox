@@ -729,7 +729,7 @@ public sealed partial class EclVm
     private bool CotabHandlers => Profile.Handlers == EclHandlerSet.Cotab;
     /// <summary>True for SotSB's handler set (docs/re/survey-sotsb.md section 10, docs/re/sotsb-party.md).</summary>
     private bool SotsbHandlers => Profile.Handlers == EclHandlerSet.Sotsb;
-    /// <summary>True for CoK's handler set (docs/re/cok-ecl.md): headless only, its record handlers not read (G3).</summary>
+    /// <summary>True for CoK's handler set (docs/re/cok-ecl.md): headless only; its record handlers are read (cok-ecl.md section 7, s217) but not ported yet (G6).</summary>
     private bool CokHandlers => Profile.Handlers == EclHandlerSet.Cok;
 
     /// <summary>
@@ -746,8 +746,8 @@ public sealed partial class EclVm
         }
         if (!PorHandlers && !CotabHandlers && !SotsbHandlers)
         {
-            // CoK (docs/re/cok-ecl.md section 4): its handlers' reads of the 409-byte record are not read yet (G3).
-            Diag($"{opcode}: the {Profile.Name} profile has no handlers read for its {Profile.RecordSize}-byte record; host call");
+            // CoK: its handlers' record reads are specified (docs/re/cok-ecl.md section 7) but not ported yet (G6).
+            Diag($"{opcode}: the {Profile.Name} profile has no handlers ported for its {Profile.RecordSize}-byte record; host call");
             return false;
         }
         return true;
@@ -1429,7 +1429,7 @@ public sealed partial class EclVm
             case EclOpcodes.DestroyItems when CokHandlers:
             {
                 byte type = (byte)Value(1);
-                Diag("DESTROYITEMS: CoK's own handler not read (G3); nothing removed");
+                Diag("DESTROYITEMS: CoK's handler (cok-ecl.md 7.10) not ported (G6); nothing removed");
                 _step?.HostCalls.Add(new EclTraceHostCall("DestroyItems", [Num(type)], null));
                 return null;
             }
@@ -1440,7 +1440,7 @@ public sealed partial class EclVm
             {
                 ushort amount = Value16(2);
                 int who = Value(1) & 0xFF;
-                Diag("ADDEP: CoK's multiplier on the 409-byte record not read (G3); nothing added");
+                Diag("ADDEP: CoK's handler (cok-ecl.md 7.11: amount split by the classes with a level) not ported (G6); nothing added");
                 _step?.HostCalls.Add(new EclTraceHostCall("AddExperience", [Num(who), Num(amount)], null));
                 return null;
             }

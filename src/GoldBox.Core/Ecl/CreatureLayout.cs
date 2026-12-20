@@ -207,6 +207,7 @@ public sealed class CreatureLayout
     {
         0x11D => Por,
         0x1A6 => Cotab,
+        0x199 => Cok,
         0x1B7 => Sotsb,
         0x1FE => Pod,
         _ => null,
@@ -469,6 +470,88 @@ public sealed class CreatureLayout
         [CreatureField.DamageBonus] = S(0x1B3, 2),    // :014c (0x1B2 + phase); import: Curse 0x1A2
         [CreatureField.Hp] = S(0x1B5),                // PARTYSTR; tpov_0151:2953; view 0x119; import: Curse 0x1A4
         [CreatureField.Movement] = S(0x1B6),          // CHKPARTY 0x9F; view 0x11B; import: Curse 0x1A5
+    });
+
+    /// <summary>
+    /// Champions of Krynn v1.2, 409 bytes (docs/re/cok-records.md section 1). Placed by the character sheet
+    /// <c>tpov_00a8:00a3</c> (status, gender, alignment, race, class, the Krynn bytes, the levels, XP, the readied
+    /// pointers), the money panel <c>:0667</c>, the combat panel <c>:07bb</c>, the abilities <c>:0b50</c> and the $7C00
+    /// view (docs/re/cok-view.md); fields only SotSB's order places are marked "by SotSB". Eight class levels (knight
+    /// last) and eight old levels. Absent (no CoK routine read yet places them, <c>[?]</c>): the spell-prep byte, the
+    /// cure-disease count, the random byte, the known spells, the druid slots, and money (seven words at 0xEB, but CoK's
+    /// coin kinds, silver first, not the kinds <see cref="CreatureField.Money"/> indexes).
+    /// </summary>
+    public static CreatureLayout Cok { get; } = new("CoK", 0x199, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.Name] = S(0x000, 16),          // the sheet; CHRDATA names
+        [CreatureField.AbilitiesPermanent] = S(0x010, 6, 2), // the abilities tpov_00a8:0b50
+        [CreatureField.Abilities] = S(0x011, 6, 2),   // :0b50
+        [CreatureField.StrengthExceptional] = S(0x01C), // :0b50
+        [CreatureField.StrengthExceptionalPermanent] = S(0x01D), // :0b50
+        [CreatureField.SpellsMemorised] = S(0x01E, 58), // view writer k 0x20–0x59 → 0x1E–0x57
+        [CreatureField.Thac0Base] = S(0x059),         // by SotSB (0x6A − 17)
+        [CreatureField.Race] = S(0x05A),              // the sheet (× 0x10 + DS:1140); view 0x72
+        [CreatureField.Class] = S(0x05B),             // the sheet (× 0x1B + DS:0F5A); view 0x73
+        [CreatureField.Age] = S(0x060, 2),            // by SotSB (0x6E − 14); CHRDATA ages 22–350
+        [CreatureField.HpMax] = S(0x062),             // view 0x76
+        [CreatureField.SweepLevel] = S(0x0CE),        // by SotSB (0xE6 − 24)
+        [CreatureField.Size] = S(0x0CF),              // by SotSB
+        [CreatureField.Saves] = S(0x0D0, 5),          // by SotSB
+        [CreatureField.MovementBase] = S(0x0D5),      // by SotSB
+        [CreatureField.LevelHighest] = S(0x0D6),      // by SotSB
+        [CreatureField.LevelAtChange] = S(0x0D7),     // by SotSB
+        [CreatureField.DrainLevels] = S(0x0D8),       // by SotSB
+        [CreatureField.DrainHp] = S(0x0D9),           // by SotSB
+        [CreatureField.ThiefSkills] = S(0x0DB, 8),    // view 0xA5–0xAC
+        [CreatureField.EffectListPointer] = S(0x0E3, 4), // by SotSB
+        [CreatureField.Npc] = S(0x0E7),               // view 0xB8
+        [CreatureField.TreasureShare] = S(0x0E8),     // by SotSB
+        [CreatureField.Reserved86] = S(0x0E9, 2),     // by SotSB
+        [CreatureField.Levels] = S(0x0F9, 8),         // the sheet's level loop 0xF9 + i; view 0xCC / 0xCD / 0xD0
+        [CreatureField.LevelsOld] = S(0x101, 8),      // the sheet's loop 0x101 + i; view 0xC9 pairs (0xFE, 0x106)
+        [CreatureField.Gender] = S(0x109),            // the sheet; view 0xD6
+        [CreatureField.Alignment] = S(0x10A),         // the sheet; view 0xD8
+        [CreatureField.BaseAttacks] = S(0x10B, 2),    // by SotSB (0x121 − 22)
+        [CreatureField.BaseDice] = S(0x10D, 2),       // by SotSB
+        [CreatureField.BaseSides] = S(0x10F, 2),      // by SotSB
+        [CreatureField.BaseBonus] = S(0x111, 2),      // by SotSB
+        [CreatureField.AcBase] = S(0x113),            // by SotSB
+        [CreatureField.StrBonusAllowed] = S(0x114),   // by SotSB
+        [CreatureField.Experience] = S(0x116, 4),     // the sheet (U32); ADD EP +0x116
+        [CreatureField.ItemUsability] = S(0x11A),     // by SotSB
+        [CreatureField.HpRolled] = S(0x11B),          // by SotSB
+        [CreatureField.ClericSlots] = S(0x11C, 5),    // by SotSB; CHRDATA clerics hold 4 at 0x11C
+        [CreatureField.MageSlots] = S(0x12B, 5),      // CHRDATA mages hold 2 at 0x12B (SotSB 0x147 − 28) [?] count
+        [CreatureField.XpBase] = S(0x130, 2),         // view 0xF7
+        [CreatureField.XpPerRolledHp] = S(0x132),     // view 0xF9
+        [CreatureField.PortraitHead] = S(0x133),      // by SotSB (0x151 − 30)
+        [CreatureField.PortraitBody] = S(0x134),      // by SotSB
+        [CreatureField.IconHead] = S(0x135),          // by SotSB
+        [CreatureField.IconBody] = S(0x136),          // by SotSB
+        [CreatureField.IconOrder] = S(0x137),         // by SotSB
+        [CreatureField.IconSize] = S(0x138),          // by SotSB
+        [CreatureField.IconColours] = S(0x139, 6),    // by SotSB; CHRDATA 91 a2 b3 c4 e6 f7
+        [CreatureField.ItemCount] = S(0x142),         // by SotSB
+        [CreatureField.ItemListPointer] = S(0x143, 4), // by SotSB
+        [CreatureField.ReadiedPointers] = S(0x147, 52), // the sheet reads 0x147 and 0x14F
+        [CreatureField.HandsUsed] = S(0x17B),         // by SotSB
+        [CreatureField.SaveBonus] = S(0x17C),         // by SotSB
+        [CreatureField.Encumbrance] = S(0x17D, 2),    // the combat panel tpov_00a8:07bb
+        [CreatureField.NextPointer] = S(0x17F, 4),    // by SotSB
+        [CreatureField.CombatPointer] = S(0x183, 4),  // by SotSB
+        [CreatureField.Status] = S(0x188),            // the sheet (× 13 + DS:1330); view 0x100
+        [CreatureField.InPlay] = S(0x189),            // view 0x100
+        [CreatureField.Hostile] = S(0x18A),           // view 0x10C
+        [CreatureField.AutoCombat] = S(0x18B),        // view 0x10C
+        [CreatureField.Thac0] = S(0x18C),             // the combat panel
+        [CreatureField.Ac] = S(0x18D),                // the combat panel
+        [CreatureField.AcRear] = S(0x18E),            // by SotSB
+        [CreatureField.Attacks] = S(0x18F, 2),        // by SotSB
+        [CreatureField.Dice] = S(0x191, 2),           // the combat panel
+        [CreatureField.Sides] = S(0x193, 2),          // the combat panel
+        [CreatureField.DamageBonus] = S(0x195, 2),    // the combat panel
+        [CreatureField.Hp] = S(0x197),                // view 0x119
+        [CreatureField.Movement] = S(0x198),          // the combat panel; view 0x11B
     });
 
     /// <summary>

@@ -104,7 +104,7 @@ public sealed class MainMenuScreen : IScreen
             row += 2;
         }
         if (Coming is not null)
-            row += 2; // the COMING row and its state
+            row++; // the COMING row: one line, so four games, it, and the four last rows end above the note (NoteRow)
         rows.Add((Kind.Add, null, row++));
         rows.Add((Kind.Characters, null, row++));
         if (options is not null)
@@ -394,8 +394,7 @@ public sealed class MainMenuScreen : IScreen
         if (Coming is { } next)
         {
             int coming = _rows.Last(r => r.Kind == Kind.Game).Row + 2;
-            Text(f, 3, coming, next, Chrome.Grey);
-            Text(f, 5, coming + 1, "COMING", Chrome.Grey);
+            Text(f, 3, coming, next + " (COMING)", Chrome.Grey);
         }
         var lines = _report.Count > 0 ? _report : SetupWrap(Explanation(_rows[_selected]));
         byte colour = _report.Count == 0 ? Chrome.Cyan : _reportIsProblem ? Chrome.LightRed : Chrome.Yellow;

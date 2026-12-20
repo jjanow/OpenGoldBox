@@ -364,8 +364,8 @@ public static class EclProfiles
     /// <summary>
     /// Champions of Krynn DOS v1.2 (docs/re/cok-ecl.md, cok-view.md; survey-cok.md). SotSB's regions, opcode table,
     /// dispatcher, IF-skip and RETURN-exits; Curse's two wall flags and writer list; its own CALL ids, LOADPIECES and the
-    /// $7C00 view of the 409-byte record. Headless only (<see cref="EclHandlerSet.Cok"/>): the record handlers and the
-    /// area loop are not read (G3), and <c>GameModule.Playable</c> leaves it out. v1.1 not compared [?]. Offsets are CoK
+    /// $7C00 view of the 409-byte record. Headless only (<see cref="EclHandlerSet.Cok"/>): the record handlers are read
+    /// (cok-ecl.md section 7) but not ported (G6), the area loop is not read [?], and <c>GameModule.Playable</c> leaves it out. v1.1 not compared [?]. Offsets are CoK
     /// v1.2 GAME.OVR file offsets; <c>tpov_NNNN:off</c> are the cok12 Ghidra project's.
     /// </summary>
     public static EclProfile Cok12 { get; } = new()
@@ -426,8 +426,8 @@ public static class EclProfiles
         RecordSize = 0x199,
         ScriptBytesSaved = false, // the save drops the script bytes (survey-cok.md section 6)
         DiskCell = 0x7F12,        // view case 0x312: the disk byte DS:5782
-        // [?] Every name builder read (ECL, GEO, WALLDEF, ITEM, MON, 8X8D) uses the disk byte DS:5782, as Curse's: Curse's
-        // sets until the importer (G4) checks them against the files.
+        // Every name builder (ECL, GEO, WALLDEF, ITEM, MON, 8X8D) uses the disk byte DS:5782 and none asks for a disk; the
+        // ids decide (cok-ecl.md section 5, s217): ECL and GEO ids are unique, WALLDEF, ITEM and MON repeat. Add "tile" with art (8X8D repeats).
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
         // The area loop is not read (G3): the defaults, with the writer's mode switch (OVR 0x9875, DS:4B49).

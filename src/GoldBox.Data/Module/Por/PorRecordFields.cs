@@ -388,6 +388,87 @@ public static class PorRecordFields
     ]);
 
     /// <summary>
+    /// Champions of Krynn v1.2's 409-byte creature record (docs/re/cok-records.md section 1), with SotSB's keys
+    /// (<see cref="SotsbCreature"/>) where the character sheet (<c>tpov_00a8:00a3</c>), the money and combat panels
+    /// (<c>tpov_00a8:0667</c>, <c>:07bb</c>), the abilities (<c>:0b50</c>) or the $7C00 view (docs/re/cok-view.md) read the
+    /// field. Krynn's own: the knight order 0x5C, the deity 0x5D, the robe 0x5E, eight class levels (knight last) and the
+    /// coin kinds silver, copper, bronze, platinum, steel, gems, jewelry (the sheet's order, DS:12E3). Raw only: the far
+    /// pointers 0xE3, 0x143–0x17A, 0x17F, 0x183, and the bytes nothing read so far names (<c>[?]</c>): 0x58, 0x5F,
+    /// 0xDA, 0x115, 0x121–0x12A, 0x13F–0x141, 0x187. The known-spell bytes 0x63–0xCD are placed by the gap between hp.max
+    /// and the sweep level only (<c>[?]</c> how many ids).
+    /// </summary>
+    public static RecordFieldCodec CokCreature { get; } = new(0x199,
+    [
+        new("name", 0x00, FieldType.PString, 16),
+        U8("abilities.base.str", 0x10), U8("abilities.str", 0x11), U8("abilities.base.int", 0x12), U8("abilities.int", 0x13),
+        U8("abilities.base.wis", 0x14), U8("abilities.wis", 0x15), U8("abilities.base.dex", 0x16), U8("abilities.dex", 0x17),
+        U8("abilities.base.con", 0x18), U8("abilities.con", 0x19), U8("abilities.base.cha", 0x1A), U8("abilities.cha", 0x1B),
+        U8("abilities.str_exc", 0x1C), U8("abilities.base.str_exc", 0x1D),
+        new("spells.memorized", 0x1E, FieldType.Bytes, 58),
+        new("thac0_base", 0x59, FieldType.Sixty),
+        U8("race", 0x5A), U8("class", 0x5B),
+        U8("knight_order", 0x5C), U8("deity", 0x5D), U8("robe", 0x5E),
+        new("age", 0x60, FieldType.U16),
+        U8("hp.max", 0x62),
+        new("spells.known", 0x63, FieldType.Bytes, 0x6B),
+        U8("derived.sweep_level", 0xCE),
+        U8("size", 0xCF),
+        U8("saves.paralyzation_poison_death", 0xD0), U8("saves.petrification_polymorph", 0xD1),
+        U8("saves.rod_staff_wand", 0xD2), U8("saves.breath_weapon", 0xD3), U8("saves.spell", 0xD4),
+        U8("movement_base", 0xD5),
+        U8("level_highest", 0xD6),
+        U8("level_at_change", 0xD7),
+        U8("drain.levels", 0xD8), U8("drain.hp", 0xD9),
+        U8("thief_skills.pick_pockets", 0xDB), U8("thief_skills.open_locks", 0xDC),
+        U8("thief_skills.find_remove_traps", 0xDD), U8("thief_skills.move_silently", 0xDE),
+        U8("thief_skills.hide_in_shadows", 0xDF), U8("thief_skills.hear_noise", 0xE0),
+        U8("thief_skills.climb_walls", 0xE1), U8("thief_skills.read_languages", 0xE2),
+        U8("npc.raw", 0xE7),
+        U8("npc.share_raw", 0xE8),
+        new("reserved", 0xE9, FieldType.Bytes, 2),
+        new("money.silver", 0xEB, FieldType.U16), new("money.copper", 0xED, FieldType.U16),
+        new("money.bronze", 0xEF, FieldType.U16), new("money.platinum", 0xF1, FieldType.U16),
+        new("money.steel", 0xF3, FieldType.U16), new("money.gems", 0xF5, FieldType.U16),
+        new("money.jewelry", 0xF7, FieldType.U16),
+        S8("levels.cleric", 0xF9), S8("levels.druid", 0xFA), S8("levels.fighter", 0xFB), S8("levels.paladin", 0xFC),
+        S8("levels.ranger", 0xFD), S8("levels.magic-user", 0xFE), S8("levels.thief", 0xFF), S8("levels.knight", 0x100),
+        S8("levels_old.cleric", 0x101), S8("levels_old.druid", 0x102), S8("levels_old.fighter", 0x103),
+        S8("levels_old.paladin", 0x104), S8("levels_old.ranger", 0x105), S8("levels_old.magic-user", 0x106),
+        S8("levels_old.thief", 0x107), S8("levels_old.knight", 0x108),
+        U8("gender", 0x109),
+        U8("alignment", 0x10A),
+        U8("attacks.primary.attacks_x2", 0x10B), U8("attacks.secondary.attacks_x2", 0x10C),
+        U8("attacks.primary.dice", 0x10D), U8("attacks.secondary.dice", 0x10E),
+        U8("attacks.primary.sides", 0x10F), U8("attacks.secondary.sides", 0x110),
+        S8("attacks.primary.bonus", 0x111), S8("attacks.secondary.bonus", 0x112),
+        new("ac_base", 0x113, FieldType.Sixty),
+        U8("attacks.str_bonus_allowed", 0x114),
+        new("xp", 0x116, FieldType.U32),
+        U8("item_usability_mask", 0x11A),
+        U8("hp.rolled", 0x11B),
+        new("spells.slots.cleric", 0x11C, FieldType.Bytes, 5),
+        new("spells.slots.magic-user", 0x12B, FieldType.Bytes, 5),
+        new("monster.xp_base", 0x130, FieldType.U16),
+        U8("monster.xp_per_rolled_hp", 0x132),
+        U8("portrait.head", 0x133), U8("portrait.body", 0x134),
+        U8("icon.head", 0x135), U8("icon.body", 0x136), U8("icon.order", 0x137), U8("icon.size", 0x138),
+        new("icon.colors", 0x139, FieldType.Bytes, 6),
+        U8("item_count", 0x142),
+        U8("derived.hands_used", 0x17B), S8("derived.save_bonus", 0x17C),
+        new("derived.encumbrance", 0x17D, FieldType.U16),
+        U8("combat.status", 0x188), U8("combat.in_play", 0x189), S8("combat.hostile", 0x18A),
+        U8("combat.autocombat", 0x18B),
+        new("derived.thac0", 0x18C, FieldType.Sixty), new("derived.ac", 0x18D, FieldType.Sixty),
+        new("derived.ac_rear", 0x18E, FieldType.Sixty),
+        U8("derived.attacks.primary.attacks_x2", 0x18F), U8("derived.attacks.secondary.attacks_x2", 0x190),
+        U8("derived.attacks.primary.dice", 0x191), U8("derived.attacks.secondary.dice", 0x192),
+        U8("derived.attacks.primary.sides", 0x193), U8("derived.attacks.secondary.sides", 0x194),
+        S8("derived.attacks.primary.bonus", 0x195), S8("derived.attacks.secondary.bonus", 0x196),
+        U8("hp.current", 0x197),
+        U8("derived.movement", 0x198),
+    ]);
+
+    /// <summary>
     /// Pools of Darkness' 510-byte creature record (docs/re/pod-records.md section 1), with SotSB's keys
     /// (<see cref="SotsbCreature"/>) wherever the program's import of a Silver Blades character (<c>tpov_006e:10ba</c>)
     /// moves the field, the memorised spells from the cast (<c>tpov_00ec:186d</c>). Keys under <c>gbc.</c> are placed

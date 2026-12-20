@@ -95,10 +95,10 @@ EGA 16 only. The 3D view tables are G2 `[?]`.
 | Item, in DAX and `.STF` | 63 | 63 | **63** | 63 in DAX, 67 in `.STF` | `ITEM1–3`, `MON*ITM` and `.STF` sizes (189/315/252 = 3/5/4 items × 63) |
 | Effect | 9 | 9 | **9** | 9 | `.SFX` 9/18/27 |
 
-Character record: name as a Pascal string[15] at 0, stats from 0x10 (as Curse / SotSB). Aligned against SotSB's
-439 by matching runs in the shipped characters: CoK 0x5D ↔ SotSB 0x6A (−13), CoK 0xCE ↔ 0xE6 (−24), CoK 0x12C ↔ 0x14B
-(−31), the tail at −30. The full field map, including where the Krynn fields sit (deity, robe colour, Knight order,
-moon bonus state), is `[?]` (G2/G3).
+Character record: name as a Pascal string[15] at 0, stats from 0x10 (as Curse / SotSB). The full map is `cok-records.md`
+(s217). Against SotSB's 439 the shift runs 0, −17, −14, −24, −23, −22, −28, −30; the "0x5D ↔ 0x6A (−13)" and
+"0x12C ↔ 0x14B (−31)" runs above were chance matches (base THAC0 is 0x59 ↔ 0x6A; 0x12B ↔ 0x147 are the magic-user
+slots). Krynn fields: knight order 0x5C, deity 0x5D, robe 0x5E. No moon byte in the record `[?]` (G3).
 
 ### 5.1 New for Krynn (from the program's tables)
 
@@ -107,11 +107,11 @@ moon bonus state), is `[?]` (G2/G3).
   (DS:0921); Knight orders "Knight Of The Sword / Rose" with "too inexperienced" / "does not qualify"
   (OVR 0x25980–0x25A08, `tpov_00a4:57c9`).
 - **Races** (string[15] from DS:1140): Silvanesti Elf, Qualinesti Elf, Half-elf, Mountain Dwarf, Hill Dwarf,
-  Kender, Human, Monster. Which index is 0 `[?]`. "Usable Only By Kender" (OVR 0x28BFD).
+  Kender, Human, Monster; index 0 is Silvanesti (the character sheet, s217). "Usable Only By Kender" (OVR 0x28BFD).
 - **Deities** (string[11] from DS:1259): None, Paladine, Majere, Kiri-Jolith, Mishakal, Sirrion, Reorx, Shinare.
   Creation asks Race, Gender, Class, God, Alignment (OVR 0x20857).
-- **Mage robes** (string[5], DS:12C0): White, Red, Black; "Wrong Magical Order" (OVR 0x28BE9).
-- **Money**: coin names around DS:12E4–1326; steel is the currency ("steel pieces"). The exact list `[?]`.
+- **Mage robes** (string[5], DS:12B9 base, 1 White, 2 Red, 3 Black; rec 0x5E): "Wrong Magical Order" (OVR 0x28BE9).
+- **Money** (DS:12E3, s217): Silver, Copper, Bronze, Platinum, Steel, Gems, Jewelry, words at rec 0xEB + 2i; steel is the currency ("steel pieces").
 - **Moons**: no moon name (Solinari, Lunitari, Nuitari) found in the program's strings; how the moon phase
   bonus is kept and applied is `[?]` (G3, the manual first).
 - Spell names: string[40] from DS:20A0.

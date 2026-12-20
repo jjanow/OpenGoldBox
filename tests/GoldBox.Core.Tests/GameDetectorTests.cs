@@ -42,6 +42,19 @@ public sealed class GameDetectorTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_whose_program_names_krynn_cfg_is_cok_despite_curse_and_blades_markers()
+    {
+        // CoK's folder holds TILES.DAX (Curse's sign) and SOUND.DAX (SotSB's): START.EXE naming KRYNN.CFG decides.
+        var d = Folder("cok", "ECL1.DAX", "TILES.DAX", "SOUND.DAX");
+        File.WriteAllBytes(Path.Combine(d, "START.EXE"), "x krynn.cfg y"u8.ToArray());
+        var r = GameDetector.Detect(d);
+        Assert.Same(GameProfiles.Cok, r.Game);
+        Assert.Null(r.Release); // not a known START.EXE
+        Assert.False(r.Game!.Importable);
+        Assert.Same(GameProfiles.Cok, GameProfiles.ById("cok"));
+    }
+
+    [Fact]
     public void A_module_without_game_is_pors()
     {
         Assert.Equal(GameProfiles.Por, GameProfiles.ById(null));
