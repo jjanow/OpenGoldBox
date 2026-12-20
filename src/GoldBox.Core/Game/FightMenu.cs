@@ -24,6 +24,9 @@ public enum FightCommand
     /// <summary>The words the Done menus held (PoD <c>tpov_005f:0de4</c> has them on its line,
     /// <see cref="FightMenu.PodEntries"/>): Guard, Delay, Bandage, Speed; End ends the actions (the Done menu's Quit).</summary>
     Guard, Delay, Bandage, Speed, End,
+    /// <summary>Champions of Krynn's kender taunt (<c>tpov_0058:08d5</c> "Yell", key 'Y' in <c>:0573</c>):
+    /// <see cref="Fight.CokYell"/>, then the actions end.</summary>
+    Yell,
 }
 
 /// <summary>The game-speed menu's entries (0xA8FD).</summary>
@@ -390,6 +393,8 @@ public sealed partial class FightMenu
             : (sbyte)c[TurnUndead.ClericLevel] > 0;
         if (turns && (Fight.Cok ? CokTurnOffered(Fight, rec) : rec[CombatRecord.TriedTurning] == 0) && !Sotsb) // CoK tpov_0058:08d5 (Fight.CokMenu.cs)
             e.Add(FightCommand.Turn);
+        if (Fight.Cok && CokYellOffered(Fight, c)) // CoK tpov_0058:08d5 (Fight.CokMenu.cs)
+            e.Add(FightCommand.Yell);
         if (!FightRules.HasRangedWeapon(c, Fight.Items) || FightRules.HasThrowableWeapon(c, Fight.Items))
             e.Add(FightCommand.Guard);
         e.Add(FightCommand.Quick);
@@ -471,11 +476,17 @@ public sealed partial class FightMenu
             }
             case FightCommand.Cast:
                 return sub?.Invoke(cmd) ?? Cast();
+            case FightCommand.Yell: // CoK tpov_0058:0573 'Y': tpov_00db:0023, then the end of actions tpov_00e6:2964
+                Fight.CokYell(c);
+                Fight.EndActions(c);
+                return true;
             case FightCommand.Turn:
                 if (sub is not null)
                     sub(cmd);
                 else if (Fight.Pod)
                     PodTurnUndead.Run(Fight, c, Fight.PodTurn); // PoD tpov_005f:0b14 → tpov_00a1:10d8
+                else if (Fight.Cok)
+                    CokTurnUndead.Run(Fight, c, Fight.CokTurn); // CoK tpov_0058:08d5 → tpov_0088:12b7
                 else
                     TurnUndead.Run(Fight, c, TurnTable, Notice);
                 Fight.EndActions(c);
@@ -724,7 +735,9 @@ public sealed partial class FightMenu
         var key = first is int d ? new MoveInput(d) : read;
         // SotSB (tpov_0089:1194): no movement test (the prompt stays until Return, Escape or D, or a step ends the
         // turn); a step the movement cannot pay is refused with its message as in Curse.
-        while ((Sotsb ? !done : rec[CombatRecord.Movement] > 1) && key != MoveInput.Return && key != MoveInput.Escape)
+        // CoK (tpov_0058:0d9c) is SotSB's loop: ends on Escape (0), Return, 'D' or done; Escape's restore is the nested
+        // tpov_0058:0cad (SotSB tpov_0089:10a0), UndoMove.
+        while ((Sotsb || Fight.Cok ? !done : rec[CombatRecord.Movement] > 1) && key != MoveInput.Return && key != MoveInput.Escape)
         {
             if (key == read)
                 key = Chooser.ChooseMove(this, rec[CombatRecord.Movement] >> 1);

@@ -322,10 +322,11 @@ public sealed partial class FightSpells
     }
 
     /// <summary><c>tpov_00fe:1306</c> (levels +0x109) / <c>:12aa</c> (old levels +0x111): for a human (+0x74 = 7) the
-    /// index of the first non-zero level byte (0..7), 0x11 when that byte is not above 0; 0x11 for other races.</summary>
+    /// index of the first non-zero level byte (0..7), 0x11 when that byte is not above 0; 0x11 for other races. A CoK
+    /// record (its layout) is human at race 6 (<c>tpov_00f7:0e4f</c> / <c>:0df3</c>, <see cref="CokRecordRules.FirstClass"/>).</summary>
     public static int FirstClassCotab(EclCharacter c, CreatureField levels)
     {
-        if (c[CreatureField.Race] != 7)
+        if (c[CreatureField.Race] != (ReferenceEquals(c.Layout, CreatureLayout.Cok) ? 6 : 7))
             return 0x11;
         int k = 0;
         while (k < 7 && c[levels + k] == 0)

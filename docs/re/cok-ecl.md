@@ -77,9 +77,11 @@ loop; the VM's `Unread` switch shape now does so. The rest of the area loop (tpo
 switch, the event re-reads, view modes) is still not read [?]; no trace yet walks, fights or runs ADD EP (route in the
 fixtures README) [?].
 A third trace, `walk_fight_addep` (LEAVE, the overland, the caravan fight won on Auto, ADDEP 8798, NEWECL 17),
-matches 197 of 304: after the switch the program runs vectors 4, 0 and 1 of the new block (the `Unread` shape), but the
-overland step moves the map square **$4BC3 / $4BC4** (program code, not read [?]), outside the hook's `P:` cells, so
-vector 1's COMPARE [$4BC3] at 8387 differs.
+matched 197 of 304 at first: after the switch the program runs vectors 4, 0 and 1 of the new block (the `Unread`
+shape), and the overland step moves the map square **$4BC3 / $4BC4**, outside the hook's `P:` cells. That step is read
+and ported (s220 lane Q): `tpov_0092:08d5`, `CokOverland.Step` / `TryStep` (the overland branch of `tpov_0092:0e77`;
+cok-explore.md section 4); the replay now matches 291 of 304 and stops at ROB 9CFC (script 17), where its roll search
+runs out.
 
 ## 2. Dispatcher
 

@@ -105,6 +105,8 @@ public sealed partial class PorGame
             ExperienceTable = kit?.Experience,
             // SotSB's kit (Sotsb) runs Curse's routines in its fights only; outside them SotSB's own engine (Sotsb) serves it.
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },
+            // CoK's kit runs Curse's engine with CoK's handler table DS:6B94 (EffectHandlers.CokTable) outside fights too.
+            Cok = kit is { Cok: true },
             CotabClassLevels = kit?.CotabClassLevels,
             Sotsb = content.Game == Games.GameProfiles.Sotsb, // SotSB's handler table and heal (the temple's removals, the camp)
             // SotSB's ability recalculation tpov_0145:16c0 reads its class table DS:4CA9 (the temple, the item handler).
@@ -214,6 +216,8 @@ public sealed partial class PorGame
         front.Target = Encounter;
         if (content.Game == GameProfiles.Cotab)
             WireCotab();
+        if (content.Game == GameProfiles.Cok || kit is { Cok: true })
+            WireCok(kit); // the level word, CoK's recalculations and item handler (PorGame.Cok.cs)
         // SotSB's LoadChar / ADDNPC / DESTROY ITEMS recalculations read the program's data segment: a game folder's
         // START.EXE, or an imported module's rules files (SotsbRecalcRules; without them the hooks stay unset).
         if (content.Game == GameProfiles.Sotsb)

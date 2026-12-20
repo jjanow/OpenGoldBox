@@ -165,3 +165,31 @@ CokShopBuyProgramTests (400 cases).
   91–100 → 1000 + R(5000) (R: root:b5d9 `[?]` its range). Keep (K) when not overloaded by 1 (`:006d`) and fewer than
   16 items 0x142: a new item 0x2E = 0x2F, 0x31 = 0x7A gem / 0x7B jewel, value 0x3A, word 0x37 = 1; else
   `:01f2`(value). `tpov_00e6:0d20` after each.
+
+## 10. Ability recount (`tpov_00db:1743`, helpers `:15db`, `:1543`, `:1628`)
+
+`tpov_00db:1743(ability, creature)` is SotSB's `tpov_0145:16c0` on CoK's 409-byte record. It starts from the
+permanent ability (rec 0x10 + 2·ability) and, for Strength, the permanent exceptional byte; every readied item (+0x34)
+with kind +0x3E above 0x80 adds by kind & 0x7F and power +0x3D:
+- Strength: kind 3 gives 18/100; kind 5 gives 18/100 at power 0, 18 + power at 1..6; kind 8 at power 0 gives the
+  permanent value + 1 when below 18; kind 0x0D fixes Strength at 3. `:15db` keeps the better value (higher, or 18
+  with a higher exceptional) after every readied magic item. Then the effects: 0x26 (added to the value below 19;
+  past 18 a warrior, classes 2, 4 or 7 with a current or old level, turns the excess into exceptional points from
+  the current exceptional byte rec 0x1C, ten a point, at most 100), 0x71 and 0x0C (the Strength of their code,
+  `:1543`), each through `:15db`. Stored in rec 0x1C / Strength, or 3 and 0 when fixed.
+- Constitution: kind 6 +1, kind 8 power 4 +1 below 18. Maximum HP (rec 0x62) = rolled HP (rec 0x11B) + the bonus
+  `:1628` summed over eight classes (old levels rec 0x101 whole; current levels rec 0xF9 capped at DS:3903 =
+  [10, 15, 10, 10, 11, 12, 11, 10], above the level at the class change rec 0xD7) divided by the classes with a
+  current level; current HP (rec 0x197) follow the change, down to 0. Both are bytes: a sum past 255 wraps in the
+  program (HP over 255: see the wide-HP decision, s220). Effect 0x3E removed below 20, added (60 minutes, 255,
+  removal on) at 20 and above when missing. No class level: the program divides by zero (rule (b): nothing done).
+- Intelligence and Wisdom: worked out (kind 8 power 1 / 2, kind 0x0C fixes Int at 7, kind 0x0D at 3) and never
+  stored: the routine has no write for abilities 1 and 2 `[?]` whether meant.
+- Dexterity: kind 2 gives +4 below 7, +2 up to 13, +1 above; kind 8 power 3 +1 below 18; kind 0x0D fixes it at 3.
+- Charisma: kind 6 −1, kind 8 power 5 +1 below 18, kind 10 −2; then effect 0x0E adds its value.
+- Abilities past 5: nothing.
+Differences from SotSB: effect 0x71 counts as a Strength code; Constitution walks eight classes with DS:3903 and its
+sum starts at 0; 0x3E is added only when missing (SotSB's two bugs are not in CoK).
+Code: `CokAbilities.Recalculate` (src/GoldBox.Core/Game/CokAbilities.cs). Oracle: `tools/scripts/cok_effects_oracle.py`
+(fixture `effects.json`, 800 cases), `CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743`. Callers (item
+handler kinds 3 and 5, temple) are not wired yet.

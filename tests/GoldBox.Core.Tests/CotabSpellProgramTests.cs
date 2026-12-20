@@ -74,7 +74,7 @@ public partial class CotabSpellProgramTests
         public bool InFight => Case.TryGetProperty("fight", out var f) && f.GetInt32() != 0;
     }
 
-    private static Run Build(JsonElement k, Func<List<EclCharacter>, IFightGeometry>? geometry = null)
+    private static Run Build(JsonElement k, Func<List<EclCharacter>, IFightGeometry>? geometry = null, bool cok = false)
     {
         var kit = Kit.Value;
         var all = k.GetProperty("creatures").EnumerateArray().Select(Load).ToList();
@@ -88,7 +88,7 @@ public partial class CotabSpellProgramTests
         }
         var fx = new EffectHandlers(rng.Next, kit.Names)
         {
-            Cotab = true, CotabClassLevels = kit.CotabClassLevels, CotabHammerAsProgram = true,
+            Cotab = true, CotabClassLevels = kit.CotabClassLevels, CotabHammerAsProgram = true, Cok = cok,
         };
         var fight = new Fight(memory, new EncounterState(), kit.Items, rng.Next, new EndActionsController(),
             geometry?.Invoke(all) ?? new GridGeometry(), fx)
@@ -97,7 +97,7 @@ public partial class CotabSpellProgramTests
         };
         var spells = new FightSpells(kit.Spells, fx, rng.Next)
         {
-            Cotab = true, Globals = memory.SpellGlobals, CotabExperienceRows = kit.CotabExperienceRows,
+            Cotab = true, Globals = memory.SpellGlobals, CotabExperienceRows = kit.CotabExperienceRows, Cok = cok,
         };
         fight.Spells = spells;
         int current = k.GetProperty("current").GetInt32();

@@ -36,6 +36,14 @@ public sealed record CokProgramOffsets
     /// <summary>The cleric's known-spell lists (spell level × 10 + i, i 1..10, spell levels 1..4, ids, 0 ends; DS:4230).
     /// Not written to a rules file (no document has the shape yet).</summary>
     public int? ClericSpellLists { get; init; }
+    /// <summary>The Constitution hit-point class table (8 bytes by class 0..7, knight last; DS:3903, v1.2: 10 15 10 10
+    /// 11 12 11 10): the level from which a class gains no more Constitution hit points, Curse's DS:3EBB
+    /// (<c>FightKit.CotabClassLevels</c>) with the knight's byte. Its reader is the ability recalculation
+    /// <c>tpov_00db:1743</c>'s Constitution branch and its nested <c>:1628</c> (Curse's <c>tpov_00e3:17be</c>), which
+    /// differs from Curse's (the fighter-type rows are classes 2, 4, 7, not 2, 3, 4; the ranger's extra level tests rec
+    /// 0x105): Curse's <c>CotabAbilities.ConstitutionHitPoints</c> does not fit, so a CoK kit leaves
+    /// <c>CotabClassLevels</c> null until that routine is ported (docs/re/cok-program-tables.md section 2).</summary>
+    public int? ClassLevels { get; init; }
 }
 
 /// <summary>
@@ -86,6 +94,7 @@ public sealed class CokProgram
             CombatMapTables = SotsbProgram.CombatMapTables(program),
             ClericSpellLists = Agreed(program, [0x98, 0xBA, 0x0A, 0x00, 0xF7, 0xE2, 0x8B, 0xF8, 0x03, 0xF9, 0x8A, 0x85],
                 (b, i) => i >= 3 && b[i - 3] == 0x8A && b[i - 2] == 0x46),
+            ClassLevels = ClassLevelsBase(program),
         };
     }
 
@@ -199,6 +208,15 @@ public sealed class CokProgram
     public static int? AiStepsBase(PorProgram p) =>
         Agreed(p, [0x26, 0x8A, 0x45, 0x15, 0x30, 0xE4, 0x8B, 0xF8, 0x8B, 0xF7, 0xD1, 0xE7, 0xD1, 0xE7, 0x01, 0xF7, 0x03, 0xFA,
             0x8A, 0x85], min: 2);
+
+    /// <summary>
+    /// The Constitution hit-point class table: the immediate of <c>mov al,[bp+0Ah] / cbw / mov di,ax / mov al,[di+imm] /
+    /// cmp al,[bp+8]</c> (the class argument's row against the level argument), the only reader being
+    /// <c>tpov_00db:1628</c> (OVR: DS:3903).
+    /// </summary>
+    public static int? ClassLevelsBase(PorProgram p) =>
+        Agreed(p, [0x8A, 0x46, 0x0A, 0x98, 0x8B, 0xF8, 0x8A, 0x85],
+            (b, i) => i + 13 <= b.Length && b[i + 10] == 0x3A && b[i + 11] == 0x46 && b[i + 12] == 0x08);
 
     /// <summary>
     /// The level-stats tables, each the agreed immediate of its readers in GAME.OVR (unit <c>tpov_00f7</c>, Curse's

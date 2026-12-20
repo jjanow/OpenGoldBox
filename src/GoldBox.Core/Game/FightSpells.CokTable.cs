@@ -142,6 +142,8 @@ public sealed partial class FightSpells
                 CokSpellOwn(spell, e, caster);
                 return;
             case CokEffectKind.Variant:
+                if (CokVariant(spell, e, caster)) // FightSpells.CokE.cs (lane E, s220)
+                    return;
                 Diag($"[?] CoK spell routine {spell} ({e.Address}): a CoK variant not ported; Curse's tpov_00c2:{e.Curse:x4} runs");
                 break;
         }
@@ -176,47 +178,4 @@ public sealed partial class FightSpells
 
     private void CokSpellMissing(int spell, string address) =>
         Diag($"Missing: CoK spell routine {spell} ({address}): CoK's own routine, not ported [?]; nothing done");
-
-    /// <summary><c>tpov_00ba:3000</c> (CoK spell 36, 90): not ported [?].</summary>
-    private void CokSpell_00BA3000(int spell) => CokSpellMissing(spell, "tpov_00ba:3000");
-
-    /// <summary><c>tpov_00ba:3d8c</c> (CoK spell 56): not ported [?].</summary>
-    private void CokSpell_00BA3D8C(int spell) => CokSpellMissing(spell, "tpov_00ba:3d8c");
-
-    /// <summary><c>tpov_00ba:42b1</c> (CoK spell 72): not ported [?].</summary>
-    private void CokSpell_00BA42B1(int spell) => CokSpellMissing(spell, "tpov_00ba:42b1");
-
-    /// <summary><c>tpov_00ba:42b6</c> (CoK spell 73): not ported [?].</summary>
-    private void CokSpell_00BA42B6(int spell) => CokSpellMissing(spell, "tpov_00ba:42b6");
-
-    /// <summary><c>tpov_00ba:42bb</c> (CoK spell 74): not ported [?].</summary>
-    private void CokSpell_00BA42BB(int spell) => CokSpellMissing(spell, "tpov_00ba:42bb");
-
-    /// <summary><c>tpov_00ba:42c0</c> (CoK spell 75): not ported [?].</summary>
-    private void CokSpell_00BA42C0(int spell) => CokSpellMissing(spell, "tpov_00ba:42c0");
-
-    /// <summary><c>tpov_00ba:42ca</c> (CoK spell 76): not ported [?].</summary>
-    private void CokSpell_00BA42CA(int spell) => CokSpellMissing(spell, "tpov_00ba:42ca");
-
-    /// <summary><c>tpov_00ba:42d4</c> (CoK spell 78): not ported [?].</summary>
-    private void CokSpell_00BA42D4(int spell) => CokSpellMissing(spell, "tpov_00ba:42d4");
-
-    /// <summary><c>tpov_00ba:42de</c> (CoK spell 79): not ported [?].</summary>
-    private void CokSpell_00BA42DE(int spell) => CokSpellMissing(spell, "tpov_00ba:42de");
-
-    /// <summary><c>tpov_00ba:42e3</c> (CoK spell 80): not ported [?].</summary>
-    private void CokSpell_00BA42E3(int spell) => CokSpellMissing(spell, "tpov_00ba:42e3");
-
-    /// <summary><c>tpov_00ba:4984</c> (CoK spell 91): not ported [?].</summary>
-    private void CokSpell_00BA4984(int spell) => CokSpellMissing(spell, "tpov_00ba:4984");
-
-    /// <summary><c>tpov_00ba:498e</c> (CoK spell 92): not ported [?].</summary>
-    private void CokSpell_00BA498E(int spell) => CokSpellMissing(spell, "tpov_00ba:498e");
-
-    /// <summary><c>tpov_00ba:4998</c> (CoK spell 93): not ported [?].</summary>
-    private void CokSpell_00BA4998(int spell) => CokSpellMissing(spell, "tpov_00ba:4998");
-
-    /// <summary><c>tpov_00ba:4a2c</c> (CoK spell 98): not ported [?].</summary>
-    private void CokSpell_00BA4A2C(int spell) => CokSpellMissing(spell, "tpov_00ba:4a2c");
-
 }

@@ -1,0 +1,26 @@
+{
+  "tpov_003e:0465": [
+    "W",
+    "0B LOADMON: live caller EclVm LOADMON -> EncounterHost.LoadMonster (CoK profile) -> CokEclMonsters.LoadMonster (undead DS:8859); CokEclMonsterProgramTests (oracle, 400 cases) + CokEncounterHostTests (shipped blocks: 0x199 CoK records; host LOADMON counts undead); the level word $4CF4 through PorGame.WireCok is not run by a test (no PorGame on CoK content yet) [?]"
+  ],
+  "tpov_003e:12fe": [
+    "W",
+    "1C CLRMON: live caller EclVm CLRMON -> EncounterHost.ClearMonsters (CoK profile) -> CokEclMonsters.ClearMonsters (undead count DS:8859 = 0); CokEclMonsterProgramTests (oracle, 400 cases) + CokEncounterHostTests.Host_loadmon_counts_undead_and_clrmon_clears_the_count"
+  ],
+  "tpov_003e:1d21": [
+    "W",
+    "27 TREASURE: live caller EclVm TREASURE -> EncounterHost.Treasure (CoK profile) -> CokEclTreasure.Run; CokEncounterHostTests (every shipped TREASURE, 49 runs) + CokEclMonsterProgramTests (oracle); item maker tpov_00b3:1039 is the EncounterHost.CokItemMaker seam (unbound: a bare item of the rolled type + diagnostic [?]), naming pass tpov_00e6:0488 skipped [?]"
+  ],
+  "tpov_004e:0437": [
+    "W",
+    "monster loader (tpov_009e:161b read from the program, not oracle-checked: the oracle stubs the loader): CokEclMonsters.Load, the EncounterHost.Loader default for the CoK profile (LOADMON, ADDNPC); 0x199 record from MON CHA, pointer words zeroed, SPC 9-byte and ITM 0x3F chains; CokEclMonsterProgramTests.Load_copies_the_record_zeroes_its_pointers_and_splits_the_chains + CokEncounterHostTests"
+  ],
+  "tpov_00a8:1ea7": [
+    "W",
+    "CokItems.Unready (the routine's unready path): live caller EclVm.Cok CokRules.Unready seam (ROB, DESTROY ITEMS) -> CokItems.Unready with the item handler; CokItemsProgramTests (oracle, 600 cases); the ready path (refusals) still has no live caller (Trading/PartyMenuFlow have no CoK branch)"
+  ],
+  "tpov_00a8:1d96": [
+    "W",
+    "CokItems.Handler: live caller CokItems.Unready from EclVm.Cok's default CokItemHandler with CokItemCalls over the VM's EffectHandlers (effects removed; 00db:01a8 item effect and 00db:1743 Strength not ported: diagnostics [?], so an unready is half applied until they are); CokItemsProgramTests (oracle, own calls)"
+  ]
+}

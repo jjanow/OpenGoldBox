@@ -65,11 +65,18 @@ public static class CampTime
     /// <summary>
     /// 0x2416F: the rest time carried (0x240BE, the game clock's carry; a year overflow ages the party, as for the
     /// clock); then any months fold into days, 30 each (DS:363A[4]), months := 0, days capped at 99.
+    /// CoK's <c>tpov_00af:0517</c> carries the rest time with the clock's carry <c>tpov_00af:0459</c>, which also runs the
+    /// moons' midnight advance whenever the rest time's hours carry into days: typing a rest time of a day or more moves
+    /// the moons before any time passes (original bug, fixed: docs/re/original-bugs.md, CoK). <paramref name="faithfulKrynnMoons"/>:
+    /// the game memory whose moons the program's carry steps (the 1992 behaviour); null: the plain carry.
     /// </summary>
-    public static void Validate(CampState s, EclParty? party)
+    public static void Validate(CampState s, EclParty? party, EclMemory? faithfulKrynnMoons = null)
     {
         var t = s.RestTime;
-        GameClock.Normalise(t, party);
+        if (faithfulKrynnMoons is not null)
+            CokMoons.Normalise(t, party, faithfulKrynnMoons);
+        else
+            GameClock.Normalise(t, party);
         if (t[Months] > 0)
         {
             t[Days] = (ushort)(t[Days] + GameClock.Limits[Days] * t[Months]);

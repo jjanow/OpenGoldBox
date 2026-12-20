@@ -265,6 +265,13 @@ public sealed class EclAreaLoopRules
     public bool ClockYearWraps { get; init; }
 
     /// <summary>
+    /// CoK: the clock's carry is <c>tpov_00af:0459</c> (<see cref="Game.CokMoons.Normalise"/>), whose hours' carry runs the
+    /// moons' midnight advance (<see cref="Game.CokMoons.Midnight"/>); the clock advance <c>tpov_00af:0549</c> calls it after
+    /// each add (s220 lane W). False: <see cref="Explore.GameClock.Normalise(ushort[], EclParty?, ushort, bool)"/>.
+    /// </summary>
+    public bool ClockKrynnMoons { get; init; }
+
+    /// <summary>
     /// Each top-of-loop command read stores the running script id into the old-script cell while no switch is pending
     /// (Curse: $4BF2 := DS:8B78 when DS:47F9 = 0). PoR's <c>AreaLoop</c> does its own write ($49F2, 0x40DB–0x40FA), so
     /// its profile leaves this false.

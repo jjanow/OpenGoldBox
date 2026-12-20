@@ -183,19 +183,24 @@ public static class CokItems
 }
 
 /// <summary>
-/// <see cref="ICokItemsCalls"/> on the effect engine outside a fight (the Items page's Ready, Trading's ItemHandler):
-/// the effect removal <c>tpov_00db:01e9</c> is <see cref="EffectHandlers.RemoveEffect"/>. <c>[?]</c> The item effect
-/// <c>tpov_00db:01a8</c> and CoK's Strength recalculation <c>tpov_00db:1743</c>(0) are not read or ported yet (another
-/// lane's effect engine): <see cref="NotPorted"/> hears of them, and nothing else happens.
+/// <see cref="ICokItemsCalls"/> on a CoK effect engine (<see cref="EffectHandlers.Cok"/>; outside a fight: the Items
+/// page's Ready, Trading's ItemHandler, the VM). The item effect <c>tpov_00db:01a8</c> runs with DS:713C set, which
+/// sends it to the item power, handler 120 <c>tpov_0065:3888</c>, whatever the id (the kind byte; Curse's DS:759C and
+/// 0x93, <see cref="CotabItemHandler.ItemPowerHandler"/>); the Strength recalculation is <c>tpov_00db:1743</c>(0)
+/// (<see cref="CokAbilities.Recalculate"/> with the engine's class table); the effect removal <c>tpov_00db:01e9</c> is
+/// <see cref="EffectHandlers.RemoveEffect"/>. <see cref="NotPorted"/>: kept for callers, nothing reports through it now.
 /// </summary>
 public sealed class CokItemCalls(EffectHandlers effects, Action<string>? notPorted = null) : ICokItemsCalls
 {
+    /// <summary>CoK's item power, handler 120 (<c>tpov_0065:3888</c>, DS:6B94 + 4 × 119).</summary>
+    public const byte ItemPowerHandler = 120;
+
     public Action<string>? NotPorted { get; } = notPorted;
 
     public void ItemEffect(EclCharacter c, byte[] item, byte id, bool removed) =>
-        NotPorted?.Invoke($"CoK item effect tpov_00db:01a8 (id {id:X2}, {(removed ? "unready" : "ready")}) not ported");
+        effects.CallHandler(ItemPowerHandler, c, item, removed);
 
-    public void Strength(EclCharacter c) => NotPorted?.Invoke("CoK Strength recalculation tpov_00db:1743(0) not ported");
+    public void Strength(EclCharacter c) => CokAbilities.Recalculate(0, c, effects.CotabClassLevels, effects);
 
     public void RemoveEffect(EclCharacter c, byte id) => effects.RemoveEffect(c, id);
 }

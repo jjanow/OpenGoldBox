@@ -4,8 +4,10 @@ namespace GoldBox.Core.Ecl;
 /// Champions of Krynn v1.2's to-hit <c>tpov_00db:0ffb</c> and saving throw <c>tpov_00db:113a</c> on the 409-byte record
 /// (docs/re/cok-explore.md section 2). Both roll CoK's dice <c>tpov_00db:1216</c> (Curse's, <see cref="EclPartyRules.Dice"/>)
 /// and run the effect dispatcher <c>tpov_00db:057c</c> (class 16 for the to-hit, 12 for the save) on the roll; that
-/// dispatcher is CoK's own (a variant of Curse's <c>tpov_00e3:0414</c>) and is a seam here: without it the roll is left
-/// as it is `[?]`, with a diagnostic when the member carries effects. Oracle: tools/scripts/cok_explore_oracle.py.
+/// dispatcher is CoK's own (a variant of Curse's <c>tpov_00e3:0414</c>, <see cref="Game.EffectHandlers.CokClasses"/>):
+/// the <c>trigger</c> argument, else the hook the attached effect engine set (<see cref="EclPartyRules.CotabEffectTrigger"/>,
+/// <see cref="Game.EffectHandlers.AttachTo"/>); with neither the roll is left as it is, with a diagnostic when the member
+/// carries effects. Oracle: tools/scripts/cok_explore_oracle.py.
 /// </summary>
 public static class CokExploreRolls
 {
@@ -28,7 +30,7 @@ public static class CokExploreRolls
             return false;
         if (roll == 20)
             roll = 100;
-        roll = (sbyte)(byte)Trigger(m, 16, roll, trigger, diagnostic);
+        roll = (sbyte)(byte)Trigger(m, 16, roll, trigger ?? rules.CotabEffectTrigger, diagnostic);
         return roll >= 0 && m[Ac] < roll + (byte)t;
     }
 
@@ -56,7 +58,8 @@ public static class CokExploreRolls
                 b++;
         }
         int total = (byte)(roll + (sbyte)m[SaveBonus] + (sbyte)b);
-        total = (byte)Trigger(m, 12, total, trigger, diagnostic);
+        rules.LastSaveType = type; // DS:6B43, the type the class-12 effects read
+        total = (byte)Trigger(m, 12, total, trigger ?? rules.CotabEffectTrigger, diagnostic);
         return total >= m[Saves + (sbyte)(byte)type];
     }
 
@@ -70,7 +73,7 @@ public static class CokExploreRolls
         if (trigger is not null)
             return trigger(m, cls, roll);
         if (m.Effects.Count > 0)
-            diagnostic?.Invoke($"{m.Name}: CoK's effect dispatcher tpov_00db:057c (class {cls}) not ported; roll unchanged [?]");
+            diagnostic?.Invoke($"{m.Name}: no effect engine attached for CoK's dispatcher tpov_00db:057c (class {cls}); roll unchanged");
         return roll;
     }
 }

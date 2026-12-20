@@ -208,6 +208,8 @@ public static partial class VenueScreens
                 string who = c.Name.ToUpperInvariant();
                 if (t.Sotsb)
                     new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)i, c);
+                else if (t.CokItemRules) // CoK's kit: its own temple tpov_0044 on CoK's record (VenueScreens.Cok.cs)
+                    CokHeal(t, c, names, who, i);
                 else if (t.Cotab)
                     CotabHeal(t, c, names, who, i);
                 else

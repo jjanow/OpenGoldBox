@@ -33,8 +33,8 @@ Class recalculation `tpov_00f7:0433` and callees:
   when that slot is already nonzero.
 - `:08a6` saves 0xD0..0xD4: the lowest of the class rows (DS:4056 + 60k + 5·level), the knight's old row (DS:41FA)
   when 0x108 is below 0x100, and the Constitution bonus.
-- `:0b9f` thief skills 0xDB..0xE2: level row DS:3908, race row DS:3970 (race index signed; see the candidate race
-  row bug in `original-bugs.md`), Dexterity DS:397B for the first five; the level is a wrapping signed byte; an item
+- `:0b9f` thief skills 0xDB..0xE2: level row DS:3908, race row DS:3970 (race index signed; the program reads row = race, fixed to each
+  race's Curse row, `original-bugs.md` "CoK thief race rows"), Dexterity DS:397B for the first five; the level is a wrapping signed byte; an item
   of kind 2 adds 10 even when the skill was zeroed. The routine's bonus local is unset unless an item of kind 0x0B
   is readied: 7 under emulation and in the shipped CHRDATA4 (fixed to 0; `original-bugs.md`, CoK recalculation).
 - `:0eab` second-class index: race 6 skips the zero level bytes from 0xF9 (i < 7). `:0efb` whether the second class
@@ -57,8 +57,23 @@ level +0x101 when `tpov_00f7:0efb` says the second class counts, as a signed byt
 clamp (Curse clamps to its 9 / 10 bands). Port of the read: `src/GoldBox.Core/Game/CokTurnUndead.cs`, tests
 `CokTurnUndeadTests`.
 
-The loop differs from Curse's `TurnUndead.Run`: count = `tpov_00db:1216(12, 1)`, then per target a roll
-`(20, 1)`, the target search `tpov_0088:14a2` with a row limit starting at 13; a failed roll (roll below |value|)
-lowers the row limit by one and goes on; a success calls `tpov_0116:12ef(0, 3, target)`, a value below 1 destroys
-(`tpov_0116:0e08`, +0x188 = 8, +0x189 = 0), else the turned message (`tpov_00db:133c`). The loop is not ported
-`[?]`, so `FightKit.TurnUndead` stays null on CoK and CoK fights have no turning yet.
+The loop (`tpov_0088:12b7`, ported s220 in `CokTurnUndead.Run`) differs from Curse's `TurnUndead.Run`. In order:
+the line "turns undead" (`tpov_00e6:1883`), a pause, the cleric's combat record +0x11 **incremented**, then the count
+`tpov_00db:1216(12, 1)` and **one** roll `(20, 1)`, both drawn once before the loop; row limit 13, at most 6
+targets. Each pass asks the search `tpov_0088:14a2` (below) for a target and stops at count 0. Value v = DS:0444[13
+x row + column]. A roll below |v| lowers the row limit by one and goes on (that target is not marked). Otherwise
+the target is affected: `tpov_0116:12ef(0, 3, target)`, DS:71AC = 1, the panel; v below 1 destroys it ("is
+destroyed", `tpov_0116:0e08`, +0x188 = 8, +0x189 = 0), else `tpov_00db:133c` (Curse's `tpov_00e3:14a7`,
+`FightMoves.PutOutOfPlay`): the turned undead leaves the fight with status 3 (Fled), its effects dropped by
+`tpov_00db:1440`; combat record +0x10 is never set. After each affected target the left count and the count drop by
+one, and a count that reaches 0 with targets left and v below 0 goes back to 1 (a negative value keeps the turning going, up to 6 targets).
+Nothing affected: "nothing happens" (`tpov_00e6:1827`). Then the teams are counted (`tpov_00e6:268a`) and the
+cleric's actions end (`tpov_00e6:2964`).
+
+The search `tpov_0088:14a2` (`CokTurnUndead.Target`) takes the enemies of `tpov_00e6:26e2(0xFF, cleric)` and
+picks the one with the **highest** row in 1 .. limit whose combat record +0x10 is 0; the limit becomes that row (0
+when none). Oracle `tools/scripts/cok_turn_oracle.py` runs both for real (1200 cases, `turn.json`), test
+`CokTurnUndeadTests.The_turning_matches_tpov_0088_12b7_with_its_search_14a2`. Bounds: the highest +0xDA in
+MON1..3CHA is 12 (Skeletal Dragon), so row 13 is never read; a column above 12 on row 12 reads past the table
+(DS:04ED on), which the kit does not carry `[?]` (the port throws there). Wired: the CoK kit fills
+`MonsterAi.CokTurnTarget` / `CokTurn` (`FightKit.CokTurn.cs`) and the menu's Turn calls `CokTurnUndead.Run`.

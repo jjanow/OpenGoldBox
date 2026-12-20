@@ -24,7 +24,7 @@ public sealed partial class MonsterAi
     /// after the probe (<c>tpov_0116:0c9d</c>): terrain 0 = the edge (no); cost (DS:1EE4, 4 bytes a row) 0xFF: no; need
     /// = cost × 2, × 3 diagonally (byte); a creature there or need ≥ movement (+6): no. A cell of 0x1E needs movement + 1
     /// unless the creature has one of <see cref="CokCross1E"/>, is forced to flee (+0x10), or makes the saving throw
-    /// (type 0, no modifier, <c>tpov_00db:113a</c>, rolled last); a cell of 0x1C needs movement + 1 when the highest level
+    /// (type 0, no modifier, <c>tpov_00db:113a</c>, rolled last); a cell of 0x1D (the probe's second flag, <see cref="CombatMap.CokProbeSecond"/>) needs movement + 1 when the highest level
     /// (+0xD6, signed) is under 7, the creature lacks <see cref="CokCross1C"/> and is not forced to flee (CoK has no
     /// 0x7D test here). Yes when need ≤ movement. Oracle: <c>cok_ai_oracle.py --step</c>.
     /// </summary>
@@ -62,7 +62,7 @@ public sealed partial class MonsterAi
     {
         if (f.Record(c)[NoTurning] >= f.CokUndeadLoaded || !IsClericCotab(c))
             return false;
-        // [?] stand-in: CoK's target test and turn are lane C's (CokTurnUndead); unbound, Curse's port runs.
+        // The CoK kit binds both seams (FightKit.CokTurn.cs, s220); unbound (a bare test fight), Curse's port runs.
         if (!(CokTurnTarget is { } target ? target(f, c) : TurnUndead.NextTarget(f, c) is not null))
             return false;
         if (CokTurn is { } turn)

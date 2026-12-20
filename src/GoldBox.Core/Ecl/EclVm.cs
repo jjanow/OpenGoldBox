@@ -210,11 +210,17 @@ public sealed partial class EclVm
         // lists and handlers through tpov_00e3:0414).
         Effects = new Game.EffectHandlers(n => (ushort)PartyRules.Random(n))
         {
-            Cotab = Profile.Handlers == Profiles.EclHandlerSet.Cotab,
+            // CoK runs Curse's engine with its own handler table DS:6B94 and dispatcher tpov_00db:057c (as its kit does).
+            Cotab = Profile.Handlers is Profiles.EclHandlerSet.Cotab or Profiles.EclHandlerSet.Cok,
+            Cok = Profile.Handlers == Profiles.EclHandlerSet.Cok,
             Sotsb = Profile.Handlers == Profiles.EclHandlerSet.Sotsb,
             SotsbAgeChanged = Memory.SotsbAgeChanged, // SotSB DS:7D44: one program global (Haste, the year carry)
         };
         Effects.AttachTo(PartyRules);
+        // CoK's to-hit tpov_00db:0ffb and save :113a run the dispatcher tpov_00db:057c on the roll (CokExploreRolls):
+        // the VM's effect engine, whichever engine Effects is when the roll runs.
+        if (Profile.Handlers == Profiles.EclHandlerSet.Cok)
+            CokRollTrigger = (m, cls, roll) => Effects.EclTrigger(m, cls, roll, PartyRules.LastSaveType);
         PartyRules.Damaged += d => HostCall("DamageReport", [d.Target.Name, Num(d.Damage), d.Dies ? "dies" : "hit"], null,
             () => Host.DamageReport(d));
         PartyRules.DamageApplied += m => Host.DamageApplied(m); // drawing only: not a traced host call

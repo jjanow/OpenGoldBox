@@ -27,9 +27,10 @@ public sealed partial class AfterCombat
     /// <summary>Curse's step, and SotSB's: <c>tpov_0072:17b8</c> is Curse's <c>tpov_0045:17a2</c> in shape (survey-sotsb.md
     /// section 11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); run whole under
     /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md section 3).</summary>
-    private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name;
+    private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name or EclProfiles.Cok12Name;
 
-    private byte[] EndedEffects => _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
+    private byte[] EndedEffects => IsCok ? CokEndedEffects
+        : _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
 
     /// <summary>Curse DS:4FD5, the demo flag: the step then only removes the monsters (<c>:17a2</c>).</summary>
     public bool Demo { get; init; }
@@ -62,6 +63,8 @@ public sealed partial class AfterCombat
     /// </summary>
     private AfterCombatOutcome RunCotab()
     {
+        if (IsCok)
+            ReturnHeldCok(); // CoK tpov_0047:1968 calls :185f first
         Set(CombatResult, ResultWon);
         _hostileFound = false;
         bool defeated = false, fled = false, won = false;
@@ -117,8 +120,9 @@ public sealed partial class AfterCombat
             }
             if (won)
             {
-                _state.CotabLastShare = IsSotsb ? ShareSotsb((byte)notInPlay) : ShareCotab((byte)notInPlay);
-                if (IsSotsb)
+                _state.CotabLastShare = IsCok ? ShareCok((byte)notInPlay)
+                    : IsSotsb ? ShareSotsb((byte)notInPlay) : ShareCotab((byte)notInPlay);
+                if (IsSotsb || IsCok) // CoK tpov_0047:0379 is SotSB's award
                     AwardSotsb(list, _state.CotabLastShare);
                 else
                     AwardCotab(list, _state.CotabLastShare);
@@ -180,8 +184,9 @@ public sealed partial class AfterCombat
                 if (c[CombatRules.InPlay] == 1 && StatusOf(c) == CreatureStatus.Okay && c[CombatRules.Hostile] != 1)
                 {
                     won = true;
-                    _state.CotabLastShare = IsSotsb ? ShareSotsb((byte)notInPlay) : ShareCotab((byte)notInPlay);
-                    if (IsSotsb)
+                    _state.CotabLastShare = IsCok ? ShareCok((byte)notInPlay)
+                        : IsSotsb ? ShareSotsb((byte)notInPlay) : ShareCotab((byte)notInPlay);
+                    if (IsSotsb || IsCok)
                         AwardSotsb(list, _state.CotabLastShare);
                     else
                         AwardCotab(list, _state.CotabLastShare);
@@ -331,10 +336,10 @@ public sealed partial class AfterCombat
                 if (c[CombatRules.InPlay] != 1)
                 {
                     count++;
-                    if (IsSotsb && first)
+                    if ((IsSotsb || IsCok) && first) // CoK tpov_0047:1493 is SotSB's removal
                         _memory.Cells4900[SotsbFirstOutCell - 0x4B00] = 1; // tpov_0072:1319 (no reader: s160)
                 }
-                if (IsSotsb && StatusOf(c) == CreatureStatus.Fled && Get(CombatResult) == 0)
+                if ((IsSotsb || IsCok) && StatusOf(c) == CreatureStatus.Fled && Get(CombatResult) == 0)
                     Set(CombatResult, 1); // tpov_0072:1324: a fled creature leaves $7EC7 = 1 (scripts only test 128: s160)
                 first = false;
                 RemoveCotab(i, decrementPartySize: !notParty);
@@ -410,5 +415,7 @@ public sealed partial class AfterCombat
         _memory.TypesText = true;
         foreach (var a in ClearedAtEnd)
             Set(a, 0);
+        if (IsCok)
+            _memory.Cells4900[SotsbNoExperienceCell - 0x4B00] = 0; // CoK :1968 also clears $4CF5 (DS:4B59 = 1: TypesText [?])
     }
 }

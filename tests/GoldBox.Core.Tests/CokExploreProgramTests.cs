@@ -101,7 +101,7 @@ public class CokExploreProgramTests
                     got = cls == 6
                         ? party.Any(m => m.HasThief) ? 1 : 0
                         : records.Any(r => (sbyte)r[0xF9 + cls] > 0
-                            || ((sbyte)r[0x101 + cls] > 0 && CokRaceThiefSkills.PairFlag(r) != 0)) ? 1 : 0;
+                            || ((sbyte)r[0x101 + cls] > 0 && CokRecalc.SecondClassActive(r))) ? 1 : 0;
                     break;
                 }
                 case "spell":
@@ -166,7 +166,12 @@ public class CokExploreProgramTests
         {
             var r = Hex(k.GetProperty("record"));
             var items = k.GetProperty("items").EnumerateArray().Select(Hex).ToList();
-            CokRaceThiefSkills.Recalc(r, items, ds => program.Ds[ds], k.GetProperty("residue").GetInt32());
+            var recalc = new CokRecalc(program.Ds)
+            {
+                ThiefResidue = (byte)k.GetProperty("residue").GetInt32(), FaithfulSpecialBonus = true,
+                FaithfulThiefRaceRows = true,
+            };
+            recalc.ThiefSkills(r, items);
             string got = Convert.ToHexString(r, 0xDB, 8).ToLowerInvariant();
             string want = k.GetProperty("skills").GetString()!;
             if (got != want)

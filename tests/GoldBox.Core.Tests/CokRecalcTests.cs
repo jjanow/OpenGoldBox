@@ -53,7 +53,8 @@ public class CokRecalcTests
             dump.CopyTo(ds, dsBase);
             foreach (var t in k.GetProperty("table").EnumerateObject())
                 Convert.FromHexString(t.Value.GetString()!).CopyTo(ds, CokRecalc.ItemTable + 16 * int.Parse(t.Name));
-            var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true }; // the stack word the program leaves there
+            // ThiefResidue 7: the stack word the program leaves there
+            var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true };
             var before = Convert.FromHexString(k.GetProperty("record").GetString()!);
             var c = new EclCharacter(before.ToArray(), Rec, CreatureLayout.Cok);
             foreach (var it in k.GetProperty("items").EnumerateArray())
@@ -113,7 +114,8 @@ public class CokRecalcTests
             var before = c.Record.ToArray();
             fx.Kit.Recalculate!(c);
             var diffs = Enumerable.Range(0, Rec).Where(i => i is not (>= 0x143 and < 0x17B) && c.Record[i] != before[i]
-                    && !(i is >= 0xDB and <= 0xE2 && (c.Record[i] == (byte)(before[i] - 7) || c.Record[i] == 0))
+                    && !(i is >= 0xDB and <= 0xE2 && (c.Record[i] == (byte)(before[i] - 7 + RowFix(c, i - 0xDA))
+                                                      || c.Record[i] == 0))
                     // a known-spell flag the slot pass sets (the shipped cleric CHRDATA5 lacks spell 8, which the
                     // game's own LoadChar gives it too)
                     && !(i is >= 0x63 and < 0xCE && before[i] == 0 && c.Record[i] == 1))
@@ -121,6 +123,50 @@ public class CokRecalcTests
             Assert.True(diffs.Count == 0, $"{c.Name}: {string.Join("; ", diffs)}");
             Assert.Equal(c.Items.Any(it => it[0x34] != 0), fx.Kit.CokRecalc!.Equipment(c).Any(e => e is not null));
         }
+    }
+
+    /// <summary>What the race-row fix changes in thief skill <paramref name="k"/> (1..8) of a shipped member: the kender
+    /// MOLLY reads the halfling row instead of the half-orc row (DS:3970 rows 4 and 5, Curse's values); the others are
+    /// no thieves or read rows the shipped data never shows.</summary>
+    private static int RowFix(EclCharacter c, int k)
+    {
+        sbyte[] halfOrc = [-5, 5, 5, 0, 0, 5, 5, -10], halfling = [5, 5, 5, 10, 15, 5, -15, -5];
+        return c.Record[0x5A] == 5 ? halfling[k - 1] - halfOrc[k - 1] : 0;
+    }
+
+    /// <summary>The CoK thief race rows (original bug, docs/re/original-bugs.md "CoK thief race rows"): DS:3970 holds
+    /// Curse's rows (dwarf, elf, gnome, half-elf, halfling, half-orc, human); each CoK race reads its Curse row unless
+    /// <see cref="CokRecalc.FaithfulThiefRaceRows"/>, which reads row = race as the program does.</summary>
+    [Theory]
+    [InlineData(0, false, 1)] // Silvanesti: elf
+    [InlineData(1, false, 1)] // Qualinesti: elf
+    [InlineData(2, false, 3)] // half-elf
+    [InlineData(3, false, 0)] // mountain dwarf: dwarf
+    [InlineData(4, false, 0)] // hill dwarf: dwarf
+    [InlineData(5, false, 4)] // kender: halfling
+    [InlineData(6, false, 6)] // human
+    [InlineData(7, false, 7)] // monster: as read [?]
+    [InlineData(0, true, 0)]
+    [InlineData(5, true, 5)]
+    [InlineData(6, true, 6)]
+    public void Thief_race_rows_read_the_matching_curse_row_unless_faithful(int race, bool faithful, int row)
+    {
+        var ds = new byte[0x10000];
+        for (int off = 1; off <= 8 * 8; off++)
+            ds[CokRecalc.ThiefRace + off] = (byte)off; // row r, skill k: 8r + k
+        for (int k = 1; k <= 8; k++)
+            ds[CokRecalc.ThiefBase + 8 * 3 + k] = 100; // level 3's base (below the race table)
+        var r = new byte[Rec];
+        r[0x5A] = (byte)race;
+        r[0xFF] = 3;
+        r[0x17] = 100; // a Dexterity row past the tables: all zero here
+        var c = new EclCharacter(r, Rec, CreatureLayout.Cok);
+        new CokRecalc(ds) { FaithfulThiefRaceRows = faithful }.Class(c);
+        for (int k = 1; k <= 8; k++)
+        {
+            Assert.Equal(100 + 8 * row + k, c.Record[0xDA + k]);
+        }
+        Assert.Equal(row, faithful ? race : CokRecalc.ThiefRaceRow((sbyte)race));
     }
 
     /// <summary>Original bugs (Curse's, in CoK too): the stray bonus (7 in the program, 0 here) and an item of kind 0x0B's

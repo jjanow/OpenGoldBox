@@ -1,0 +1,38 @@
+{
+  "tpov_0065:3881": [
+    "P",
+    "EffectHandlers.CokD1 (empty handler (ids 5/19/24/92)) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:0208": [
+    "P",
+    "EffectHandlers.CokD1 (weapon blow, id 7) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:04c2": [
+    "P",
+    "EffectHandlers.CokD1 (goes mad, id 13) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:0bc9": [
+    "P",
+    "EffectHandlers.CokD1 (new form, id 32) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:15cd": [
+    "P",
+    "EffectHandlers.CokD1 (immolates, id 48) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:17ea": [
+    "P",
+    "EffectHandlers.CokD1 (form ends on removal, id 58) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:18b9": [
+    "P",
+    "EffectHandlers.CokD1 (explodes on removal, id 60 (3d6 per creature, save 4, stun effect 0x6A, death throes)) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:1c54": [
+    "P",
+    "EffectHandlers.CokD1 (zapped, id 66 (EndActions)) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ],
+  "tpov_0065:1f97": [
+    "P",
+    "EffectHandlers.CokD1 (death throes, id 68 (Fight.QueueCokDeathThroes, then RemoveEffect 0x44)) via CokDispatch on CreatureLayout.Cok; CokEffectD1Tests (hand-derived from the decompilation, no oracle); no non-test caller builds a CoK fight yet (CokFight.Kit is test-only)"
+  ]
+}

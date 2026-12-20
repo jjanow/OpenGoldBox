@@ -15,6 +15,11 @@ public sealed class CampContext
     public required CampRest Rest { get; init; }
     public required EclMemory Memory { get; init; }
     public CampCast? Cast { get; init; }
+    /// <summary>CoK's Memorize rules (tpov_009a: slots, the knight's count, the moons' bonus spells); null on the other games.</summary>
+    public CokCampSpells? CokSpells { get; init; }
+    /// <summary>The game's rules profile (<see cref="GoldBox.Data.Games.GameProfile.Rules"/>): CoK's "cok-1.2" gets MOONS
+    /// (<see cref="CokMoonsShell"/>).</summary>
+    public string? RulesProfile { get; init; }
     /// <summary>The 1992 features the module allows (step 18c): FIX and Alter's LEVEL are left out where it forbids them.</summary>
     public GoldBox.Data.Module.ModuleFeatures Features { get; init; } = GoldBox.Data.Module.ModuleFeatures.All;
     public ClientResources Resources { get; init; } = new();
@@ -269,6 +274,37 @@ public static class SpellLists
         return lines;
     }
 
+    /// <summary>
+    /// CoK's slot lines (s220 lane W, on <see cref="CokCampSpells"/>, <c>tpov_009a:0700</c>): the cleric, druid and
+    /// magic-user rows (slot bytes 0x11B + 5·class + level, classes 0, 1, 3) at levels 1–5, in Curse's box.
+    /// <c>[?]</c> CoK's own box (<c>tpov_009a:0b24</c>) is not read: the knight's row (class 2) and the moons' bonus
+    /// line are not drawn, though both count in <see cref="CokCampSpells.HasSlots"/> and the marking.
+    /// </summary>
+    public static IReadOnlyList<WindowLine> CokSlotBox(EclCharacter who, GameText text, CokCampSpells cok)
+    {
+        var lines = new List<WindowLine>
+        {
+            new(1, 18, who.Name.ToUpperInvariant(), CombatChooser.NameColour(who)),
+            new(1, 19, text[Msg.CanMemorise].Trim().ToUpperInvariant()) { Glyphs = true },
+        };
+        int row = 20;
+        foreach (int cls in (int[])[0, 1, CokCampSpells.MageClass])
+        {
+            if (!Enumerable.Range(1, 5).Any(l => who[CokCampSpells.SlotBase + 5 * cls + l] != 0))
+                continue;
+            lines.Add(new(1, row, text[ClassHeading(true, cls == CokCampSpells.MageClass ? 2 : cls)].TrimEnd().ToUpperInvariant().PadLeft(18)));
+            for (int l = 1; l <= 5; l++)
+            {
+                if (who[CokCampSpells.SlotBase + 5 * cls + l] == 0)
+                    continue;
+                string n = (cok.SlotsLeft(who, cls, l, out _) ?? 0).ToString(CultureInfo.InvariantCulture);
+                lines.Add(new(20 + 3 * (l - 1), row, n.Length > 2 ? n[..2] : n));
+            }
+            row++;
+        }
+        return lines;
+    }
+
     /// <summary>The slot row's heading: PoR cleric / magic-user; Curse cleric / druid / magic-user (CS:059B, :05AE, :05C1).</summary>
     public static Msg ClassHeading(bool cotab, int cls) =>
         cls == 0 ? Msg.ClericSpells : cotab && cls == 1 ? Msg.DruidSpells : Msg.MageSpells;
@@ -452,6 +488,8 @@ public static class CampScreens
         Rest = () => Rest(c),
         Alter = () => Alter(c),
         Fix = c.Features.CampFix && CampCare.FixOffered(c) ? () => CampCare.Fix(c) : null, // features.campFix (step 18c)
+        // CoK: MOONS (hotkey O), the moons' phases and what they do to the mages (CokMoonsShell, docs/re/cok-camp.md)
+        Ruleset = CokMoonsShell.CampCommands(c.RulesProfile, c.Dialog, c.Memory),
         RestOffered = () => CampRest.RestOffered(c.Memory), // the 1992 rule on the game's cells (step 18e)
         MemberKey = i => c.Trade.SelectMember(i),
     };
@@ -1224,18 +1262,23 @@ public static class CampScreens
         var place = new ListPlace(); // 0x181B3: the position word −1 once, kept through the loop
         while (!done)
         {
-            if (!CampSpells.HasSlots(who))
+            // CoK (s220 lane W): its slots, knight count and moons' bonus spells (CokCampSpells, tpov_009a)
+            if (!(c.CokSpells is { } cokHas ? cokHas.HasSlots(who, c.Memory) : CampSpells.HasSlots(who)))
             {
                 Say(c, who, c.Text[Msg.CannotMemorise]);
                 break;
             }
-            var box = SpellLists.SlotBox(who, c.Text, (l, cls) => CampSpells.CotabSlots(who) ? c.Spells.SlotsLeftWord(who, l, cls) : c.Spells.SlotsLeft(who, l, cls));
+            var box = c.CokSpells is { } cokBox ? SpellLists.CokSlotBox(who, c.Text, cokBox)
+                : SpellLists.SlotBox(who, c.Text, (l, cls) => CampSpells.CotabSlots(who) ? c.Spells.SlotsLeftWord(who, l, cls) : c.Spells.SlotsLeft(who, l, cls));
             SlotMessage(c, box, shown ? c.LastPage : null);
             shown = drawn = true;
             var (spell, _) = SpellPage(c, CampSpells.ListKind.SpellBook, Msg.MemoriseAction, SlotLines(c, who), place, box);
             if (spell == 0)
                 break;
-            c.Spells.MarkMemorise(who, spell);
+            if (c.CokSpells is { } cokMark)
+                cokMark.MarkMemorise(who, c.Memory, spell); // tpov_009a:1098
+            else
+                c.Spells.MarkMemorise(who, spell);
         }
         if (shown && SpellPage(c, CampSpells.ListKind.ToMemorise, null).NotEmpty && !PageQuestion(c, Msg.MemoriseTheseAgain))
             CampSpells.ResetMemorise(who);

@@ -342,7 +342,12 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                         at.Stop = vm.RunCampCommand().Last.Reason;
                         break;
                     case CokStepAction:
-                        at.Stop = vm.RunStepCommand(mem => CokTraceDump.SetPosition(mem, dump.PositionAt(sink.Steps.Count))).Last.Reason;
+                        // The overland step tpov_0092:08d5 (CokOverland, cok-explore.md section 4) after the 3D position.
+                        at.Stop = vm.RunStepCommand(mem =>
+                        {
+                            CokTraceDump.SetPosition(mem, dump.PositionAt(sink.Steps.Count));
+                            GoldBox.Core.Explore.CokOverland.TryStep(mem, host);
+                        }).Last.Reason;
                         break;
                     default:
                         throw new ArgumentException($"{a.GetType().Name} is not a CoK trace action");

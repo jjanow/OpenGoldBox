@@ -69,14 +69,18 @@ public sealed partial class PartyToolsContext
             SpellName = sotsb ? SotsbSpellNames(running!.Content) ?? player.Resources.SpellName : player.Resources.SpellName,
             Races = races,
             Cotab = cotab,
-            CotabHall = cotab && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
+            // CoK (s220 lane W): a CoK kit has Cotab's shape but Curse's program's training would be Curse's tables, so
+            // no LEVEL UP hall from a --cotab program on a CoK game [?] (CoK's training is not ported).
+            CotabHall = cotab && kit is { Cok: false } && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
             // SotSB: its stat recalculation tpov_0151:2141 (the VM's, from the folder's program or the module's rules
             // files); without it the record is kept as it is (PoR's START 0x1758 would write PoR's offsets).
             Recalculate = cotab ? kit!.Recalculate
                 : sotsb ? running!.Vm.SotsbStatRecalc ?? (_ => { })
                 : null,
             // SotSB: its class recalculation tpov_0164:0366 (the VM's: it reads the equipment table the stat pass filled)
-            ClassRecalc = cotab ? kit!.CotabClassRecalc : sotsb ? running!.Vm.SotsbClassRecalc : null,
+            // CoK: its class recalculation tpov_00f7:0433 (CokRecalc, attached by PorGame.WireCok)
+            ClassRecalc = kit is { Cok: true } ? running!.Vm.CokClassRecalc
+                : cotab ? kit!.CotabClassRecalc : sotsb ? running!.Vm.SotsbClassRecalc : null,
             CotabExperienceRows = cotab ? kit!.CotabExperienceRows : null,
             Sotsb = sotsb,
             SotsbHall = sotsb && running!.Vm.SotsbClassRecalc is not null ? sotsbTraining : null,

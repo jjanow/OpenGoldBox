@@ -164,6 +164,8 @@ public sealed partial class FightKit
             Cok = Cok,
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
+        if (CokRecalc is { } cokRecalc)
+            effects.CokWeapon = c => cokRecalc.Equipment(c)[0]; // CoK's readied weapon (record +0x147; handler 7)
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
         effects.Recalculate = fight.Recalculate;
         fight.Spells = new FightSpells(Spells, effects, random)
@@ -175,6 +177,8 @@ public sealed partial class FightKit
         effects.Attach(fight);
         if (Pod)
             AttachPod(fight, ai); // FightKit.PodWiring.cs: PoD's AI unit tpov_0062
+        if (Cok)
+            WireCokTurn(fight, ai); // FightKit.CokTurn.cs: tpov_0088:12b7 / :14a2
         WireClock(fight, effects, time ?? new CampState());
         if (Pod)
             WirePodClock(fight, effects, time ?? new CampState());

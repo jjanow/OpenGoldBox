@@ -14,7 +14,8 @@ public sealed partial class EffectHandlers
 
     /// <summary>
     /// Curse's class table DS:3EBB (8 bytes, by class; <see cref="CotabAbilities.ClassLevelsDs"/>): the level from which
-    /// a class gains no more Constitution hit points, read by <c>tpov_00e3:18d9</c>'s Constitution branch. Null: not
+    /// a class gains no more Constitution hit points, read by <c>tpov_00e3:18d9</c>'s Constitution branch. On a CoK
+    /// engine CoK's DS:3903 (<see cref="CokAbilities.ClassLevelsDs"/>, read by <c>tpov_00db:1743</c>). Null: not
     /// carried (a module imported without the table; Curse's own import always carries it), that branch does nothing
     /// (rule (b), module without the table).
     /// </summary>
@@ -26,9 +27,16 @@ public sealed partial class EffectHandlers
     public Action<EclCharacter>? CotabThiefSkills { get; set; }
 
     /// <summary><c>tpov_00e3:18d9(ability, c)</c> with this engine's class table and effect removal
-    /// (<see cref="CotabAbilities.Recalculate"/>).</summary>
-    public void CotabRecalculate(int ability, EclCharacter c) =>
-        CotabAbilities.Recalculate(ability, c, CotabClassLevels, this);
+    /// (<see cref="CotabAbilities.Recalculate"/>). A CoK engine (<see cref="Cok"/>) runs CoK's partner
+    /// <c>tpov_00db:1743</c> (<see cref="CokAbilities.Recalculate"/>) with CoK's table DS:3903 in
+    /// <see cref="CotabClassLevels"/>.</summary>
+    public void CotabRecalculate(int ability, EclCharacter c)
+    {
+        if (Cok)
+            CokAbilities.Recalculate(ability, c, CotabClassLevels, this);
+        else
+            CotabAbilities.Recalculate(ability, c, CotabClassLevels, this);
+    }
 
     /// <summary>
     /// Curse's trigger classes as <c>tpov_00e3:0414</c> runs them (each id through <c>tpov_00e3:027a</c>, in this order;

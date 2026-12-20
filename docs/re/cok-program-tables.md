@@ -67,6 +67,21 @@ the journal (clerics of good, white robe, knights of the Sword from level 6).
 THAC0 locator: OVR 0x160F7 has the same `× 13` reader shape but indexes DS 0x0444 from another byte; only readers whose
 class comes from a local (`mov al,[bp-n]`, OVR 0x21134, 0x3A374 …) count.
 
+### Curse's other kit tables in CoK (s220)
+
+- Constitution hit-point class table DS:0x3903, 8 bytes by class (v1.2: 10 15 10 10 11 12 11 10; Curse's DS:3EBB with
+  the knight's 10 in the monk's place), located by its one reader `tpov_00db:1628` (`CokProgramOffsets.ClassLevels`,
+  `CokProgramTests.Constitution_class_table_is_located`). Read only by the ability recalculation `tpov_00db:1743`
+  (Constitution branch), whose bonus step differs from Curse's `tpov_00e3:17be`: the fighter-type rows are classes 2, 4
+  and 7 (Curse 2, 3, 4) and the ranger's extra level compares rec 0x105 with 0xD7. Curse's `ConstitutionHitPoints`
+  does not fit, so a CoK kit leaves `FightKit.CotabClassLevels` null; the port of `:1743` reads this table `[?]`.
+- Magic-user slot rows (Curse's DS:44AB, `FightKit.CotabMageSlotRows`): no CoK reader. Curse's item handler
+  `tpov_00af:1b04` has no CoK partner (ledger "GONE"); CoK's handler `tpov_00a8:1d96` has no magic-user slot cases
+  (`cok-items.md` section 2). Not applicable.
+- Curse's experience table for Restoration (DS:4293, `FightKit.CotabExperienceRows`): Restoration `tpov_00c2:3d68` has
+  no CoK partner (ledger "GONE"). CoK's own experience rows DS:0x3C65 are `FightKit.CokExperienceRows` (above). Not
+  applicable.
+
 ## 3. Krynn-only creation tables (spec only, no document)
 
 Read by the creation routine `tpov_00a4:06dd`; there is no document shape for them yet [?]:
@@ -84,8 +99,9 @@ Read by the creation routine `tpov_00a4:06dd`; there is no document shape for th
 ## 4. Data notes
 
 - Thief race adjustments DS:0x3970 rows 0..6 hold Curse's dwarf..human values while CoK's races 0..6 are the Krynn
-  races (Silvanesti elf first): the rows do not line up with CoK's race numbers. Kept as read (rule: data is data);
-  likely an original bug [?], not fixed here.
+  races (Silvanesti elf first, race names DS:1140): the rows do not line up with CoK's race numbers. The table is
+  decoded as read (rule: data is data); the rules routine maps each race to its Curse row (original bug, fixed s220:
+  `CokRecalc.ThiefRaceRow`, docs/re/original-bugs.md "CoK thief race rows").
 - Camp menu strings at DS:0x04EE (not catalogued).
 - No moon table was seen among the tables above.
 

@@ -23,8 +23,18 @@ Pascal order (who, t) and (who, type, bonus): the last parameter is lowest on th
   (byte)(roll + signed rec 0x17C + signed bonus); class 12 effects (type in DS:6B43); saves unless total < rec
   0xD0 + signed type. The emulator confirms +0x1F0 relative to DS:4B28 (docs/re/cok-moons.md writes 0x3F0 + 2·robe,
   apparently from another base; `[?]` reconcile there).
-- `:057c` is CoK's own effect dispatcher and is not ported: `CokExploreRolls` takes a trigger delegate and, without
-  one, leaves the roll unchanged with a `[?]` diagnostic when the member carries effects.
+- `:057c(var creature, class)` is CoK's effect dispatcher (Curse's `tpov_00e3:0414`): each class runs a fixed list of
+  effect ids through the per-id trigger `:0352`; classes 0, 22, 23 and past 24 run nothing, 24 (the fight begun)
+  runs 0x52 only, 12 is the save roll, 16 the to-hit roll. Classes 6 and 9 first run the magic resistance `:04f3`:
+  with rec 0x187 (signed) not 0, an effect pending (DS:6B2F) and no damage (DS:6B30) or element bit 3 (DS:6B31),
+  the casting level of spell DS:6B33 (`tpov_00e6:29fe`), then 1d100 at most rec 0x187 + (11 − level)·5 (a byte sum,
+  compared unsigned) clears the damage and, unless the effect is 0x5B or 0x52, the effect.
+  The creature is a Pascal var parameter: `:057c` receives a pointer to the far pointer, hands the same pointer to
+  `:0352` and the record itself to `:04f3` (`:071e`).
+  Code: `EffectHandlers.CokClasses` / `CokTrigger` / `CokMagicResistance` (EffectHandlers.CokI.cs), reached through
+  `EffectHandlers.Trigger` when `Cok`; the explore rolls go through `rules.CotabEffectTrigger`. Oracle:
+  `tools/scripts/cok_effects_oracle.py`, `CokEffectsProgramTests`. The casting level is not wired in the fight
+  (`CasterLevel` unset: level 0 with a diagnostic) `[?]`.
 Code: `CokExploreRolls.ToHit` / `.Save`, wired into the `CokEclRules` seams in `EclVm.Cok.cs`.
 
 ## 3. Thief skills tpov_00f7:0b9f
@@ -34,11 +44,43 @@ the race table DS:3970 (race rec 0x5A ·8 + k) and, for k < 6, Dexterity DS:397B
 0xFF + rec 0x107 × pair flag `:0efb`. The first readied item (+0x34) with kind +0x3E > 0x80 and kind & 0x7F of 0xB or
 2 decides as in Curse. The bonus byte is [bp-2] (Ghidra local_4): uninitialised unless a 0xB item sets it, so it is
 the caller's stack residue (the oracle traps `:0efb` to place a chosen residue there).
-`[?]` The race rows are Curse's (dwarf, elf, gnome, half-elf, halfling, half-orc, human) while CoK's races 0..6 are
-Silvanesti, Qualinesti, half-elf, two dwarf kinds, kender, human: a Silvanesti gets the dwarf row, a kender the
-half-orc row. The manuals give no racial thief table, so the program's values are kept. Question for the user.
-Code: `CokRaceThiefSkills.Recalc` (no live caller yet). Oracle: `tools/scripts/cok_race_oracle.py`.
+The race rows are Curse's (dwarf, elf, gnome, half-elf, halfling, half-orc, human) while CoK's races 0..6 are
+Silvanesti, Qualinesti, half-elf, mountain dwarf, hill dwarf, kender, human (race names DS:1140, 16 bytes each, s220):
+the program gives a Silvanesti the dwarf row and a kender the half-orc row. Fixed as an original bug (user, s220): each
+race reads its Curse row (elves 1, half-elf 3, dwarves 0, kender 4, human 6); `FaithfulThiefRaceRows` keeps the
+program's way for the oracles (docs/re/original-bugs.md "CoK thief race rows").
+Code: `CokRecalc.ThiefSkills` (the one port; `CokRaceThiefSkills` folded into it s220), called by `CokRecalc.Class`.
+Oracle: `tools/scripts/cok_race_oracle.py` (`CokExploreProgramTests.Thief_skills_match_the_program`).
 
 ## 4. Overland step $4BC3
 
-Not done this lane (budget): `[?]` still open; see docs/plan/lanes/s219-F.md.
+Read s220 (lane Q) from the cok12 project; checked against the DOSBox-X trace `walk_fight_addep` (s218).
+- ECL cells: region 0 ($4B00–$4EFF) is words at the area block (far pointer DS:4B28), so $4BC3 / $4BC4 are block
+  +0x186 / +0x188 (the party's overland square, x and y) and $4BF0 / $4BF1 are +0x1E0 / +0x1E2 (where it stood).
+- The area loop `tpov_003e:3c28` (at :3e5c–:3e73, with DS:43B9 = 0 and DS:4B57 = 0) writes the 3D x, y (DS:6D85 /
+  6D86, sign-extended) to +0x1E0 / +0x1E2, then calls the movement routine `tpov_0092:0e77`. Afterwards it compares
+  DS:6D85 / 6D86 with the cells it wrote (a change calls START 0x7EA0(DS:1E5C) `[?]`; the exact test is not
+  read) and goes on to vector 1 (Curse's shape, `EclVm.RunStepAfterRead`).
+- `tpov_0092:0e77`: game mode DS:4B49 = 4 (3D) with $7EC9 (view block +0x592) below 0xFF takes the wall/door test
+  `tpov_010b:0573` and the door menu (section 1); 4 with $7EC9 at 0xFF or above clears it. Mode 3 (overland) with
+  $7EC9 below 0xFF calls the step `:08d5`; with 0xFF or above nothing happens (the cell is kept). Any other mode clears
+  $7EC9. After the step it calls `tpov_00e6:2d75`, and the area loop then `tpov_0102:00ba` (both not read `[?]`).
+- The step `tpov_0092:08d5`: the party marker is taken off the map (`tpov_0096:00d6`, the map cell at (x+1, y+1)
+  drawn back); +0x1E0 / +0x1E2 := +0x186 / +0x188; x := (signed byte)(x + DS:1ED6[facing]), y := (signed
+  byte)(y + DS:1EDF[facing]) with the facing DS:6D87; x clamped to 0–0x25 (37), y to 0–0x0E (14); stored as words;
+  the marker drawn at (x+1, y+1) (`tpov_0096:0005`); then `tpov_00af:0549`(3, 12): the hours word $4BC6 + 3 counted
+  up 12 times, each carried by `tpov_00af:0459` (cok-camp.md section 2), then `tpov_00af:0171`(3, 12) (the effect
+  timeout, Curse's `tpov_00b6:001e`). So every overland step is 12 hours, and nothing in the step refuses a square: there is
+  no terrain test in it, only the clamp at the map's edge. FUN_0000_7460 after the marker is likely the mouse
+  hide/show pair `[?]`.
+- Tables (START DGROUP): DS:1ED6 dx = 0, 1, 1, 1, 0, −1, −1, −1, 0 and DS:1EDF dy = −1, −1, 0, 1, 1, 1, 0, −1, 0
+  (facing 0 north, 2 east, 4 south, 6 west; the ninth entry does not move). Facings above 8 index past the table `[?]`;
+  the port treats them as 8.
+- Code: `CokOverland.TryStep` / `.Step` (src/GoldBox.Core/Explore/CokOverland.cs; the clock through
+  `IEclHost.AdvanceClock(12, 3)`); `CokOverlandTests`. The trace replay (`CokTraceReplay`, step action) applies it
+  after the 3D position: `walk_fight_addep` now matches 291 of 304 lines (was 197; vector 1's COMPARE [$4BC3] at 8387,
+  the caravan encounter, the fight's aftermath, ADDEP and NEWECL 17). It stops at ROB 9CFC, whose roll search runs out
+  of replays `[?]` (not this step).
+- `[?]` No new DOSBox-X run: the trace covers the step itself; the edge clamp and the 12-hour clock are covered by
+  unit tests only. No live caller yet: CoK's game host does not run its area loop; wiring `TryStep` into the step delegate is
+  part of the CoK host. What START 0x7EA0(DS:1E5C) does after a 3D move is not read.

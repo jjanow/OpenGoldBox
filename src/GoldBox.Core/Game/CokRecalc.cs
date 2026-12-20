@@ -34,6 +34,23 @@ public sealed class CokRecalc
     /// special item", docs/re/original-bugs.md). The oracle tests run with true.</summary>
     public bool FaithfulSpecialBonus { get; init; }
 
+    /// <summary>True: the thief race adjustment reads row rec 0x5A of DS:3970 as the program does, though that table
+    /// holds Curse's rows (dwarf, elf, gnome, half-elf, halfling, half-orc, human) while CoK's races 0..6 are
+    /// Silvanesti, Qualinesti, half-elf, mountain dwarf, hill dwarf, kender, human (the race names DS:1140): a
+    /// Silvanesti thief gets the dwarf's adjustments, a kender the half-orc's. False (the default): each CoK race reads
+    /// its Curse row (<see cref="ThiefRaceRow"/>; docs/re/original-bugs.md "CoK thief race rows"). The oracle tests run
+    /// with true.</summary>
+    public bool FaithfulThiefRaceRows { get; init; }
+
+    /// <summary>The row of DS:3970 (Curse's race order) for CoK race 0..6: both elves the elf (1), half-elf the
+    /// half-elf (3), both dwarves the dwarf (0), kender the halfling (4), human the human (6, all 0).</summary>
+    private static readonly sbyte[] CurseThiefRow = [1, 1, 3, 0, 0, 4, 6];
+
+    /// <summary>The DS:3970 row the fixed thief skills read for <paramref name="race"/> (rec 0x5A, signed): the matching
+    /// Curse row for races 0..6; any other value (7 Monster, garbage) is read as the program does `[?]` (no matching
+    /// row exists).</summary>
+    public static int ThiefRaceRow(sbyte race) => race is >= 0 and <= 6 ? CurseThiefRow[race] : race;
+
     private readonly byte[] _ds = new byte[0x10000];
     private readonly ConditionalWeakTable<EclCharacter, byte[]?[]> _equipment = new();
 
@@ -530,11 +547,14 @@ public sealed class CokRecalc
     /// <summary><c>tpov_00f7:0b9f</c>: the eight thief skills 0xDB..0xE2 from the level row (DS:3908), the race row
     /// (DS:3970) and, for the first five, Dexterity (DS:397B); items of kind 0x0B (skills 1 and 2 at least level 5 /
     /// 7, else + 5) and 2 (level at least 4, else + 10).</summary>
-    private void ThiefSkills(EclCharacter c)
+    private void ThiefSkills(EclCharacter c) => ThiefSkills(c.Record, c.Items);
+
+    /// <summary><c>tpov_00f7:0b9f</c> on a bare record <paramref name="r"/> and its items in list order (readied +0x34,
+    /// kind +0x3E).</summary>
+    public void ThiefSkills(byte[] r, IReadOnlyList<byte[]> items)
     {
-        var r = c.Record;
         bool s0b = false, s02 = false;
-        foreach (var it in c.Items)
+        foreach (var it in items)
             if (it[0x34] != 0 && it[0x3E] > 0x80)
             {
                 int sp = it[0x3E] & 0x7F;
@@ -563,7 +583,8 @@ public sealed class CokRecalc
             {
                 if (level < 7) { lv = 7; bonus = 0; } else bonus = 5;
             }
-            sbyte radj = S(D(ThiefRace + 8 * S(r[0x5A]) + i)); // the race signed
+            int row = FaithfulThiefRaceRows ? S(r[0x5A]) : ThiefRaceRow(S(r[0x5A])); // the race signed
+            sbyte radj = S(D(ThiefRace + 8 * row + i));
             byte b = D(ThiefBase + 8 * lv + i);
             if (radj < 0 && b < -radj + bonus)
                 r[0xDA + i] = 0;

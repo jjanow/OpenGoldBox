@@ -340,6 +340,11 @@ public sealed partial class EffectHandlers : IFightEffects
             PodTrigger(trigger, c); // PoD tpov_00e2:04dd (EffectHandlers.PodDispatch.cs)
             return;
         }
+        if (Cok)
+        {
+            CokTrigger(trigger, c); // CoK tpov_00db:057c (EffectHandlers.CokI.cs)
+            return;
+        }
         if (trigger == FightRules.TriggerDefenderAc && !Cotab && !Sotsb)
             RecalculateStats(c);
         if (Sotsb && SotsbResistClasses.Contains(trigger))

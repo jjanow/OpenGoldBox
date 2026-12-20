@@ -19,12 +19,14 @@ namespace GoldBox.Data.Cok;
 /// Carried: the combat map (<see cref="CokFightTables.CombatMap12"/>: directions, terrain, icon cells, placement rings,
 /// feature steps, wild class), the spells (107 ids), the AI step pattern (DS:0396, 40 bytes), CoK's turn-undead table
 /// raw (<see cref="FightKit.CokTurnUndead"/>, 13 bytes a row) and experience rows (<see cref="FightKit.CokExperienceRows"/>).
-/// Null, <c>[?]</c>: <see cref="FightKit.TurnUndead"/> (Core's table is Curse's 10-byte rows; CoK's turning routine
-/// <c>tpov_0088:1397</c> is another lane's port), <see cref="FightKit.CotabExperienceRows"/>,
-/// <see cref="FightKit.CotabClassLevels"/> and <see cref="FightKit.CotabMageSlotRows"/> (CoK's partners of Curse's
-/// DS:3EBB and DS:44AB are not located).
+/// Null by design: <see cref="FightKit.TurnUndead"/> (Core's table is Curse's 10-byte rows; CoK turns through its own
+/// <c>tpov_0088:12b7</c> / <c>:14a2</c>, <see cref="CokTurnUndead"/>, on <see cref="FightKit.CokTurnUndead"/>'s rows),
+/// <see cref="FightKit.CotabExperienceRows"/> and
+/// <see cref="FightKit.CotabMageSlotRows"/> (their readers, Curse's Restoration and item handler, have no CoK partner).
+/// <see cref="FightKit.CotabClassLevels"/> carries CoK's own table DS:3903 (<see cref="ClassLevels"/>), read by CoK's
+/// <c>tpov_00db:1743</c> (<see cref="CokAbilities"/>), never by Curse's routine.
 /// </remarks>
-public static class CokFight
+public static partial class CokFight
 {
     private const int DsSize = 0x10000;
 
@@ -77,6 +79,9 @@ public static class CokFight
             // segment. A module's rules files do not carry its tables (THAC0 DS:3882, saves DS:4056, slot gains DS:3C8E,
             // thief rows DS:3908..) [?]: there the records keep the values the game stored (PoR's StatRecalc reads PoR's
             // money words, which a CoK record does not have).
+            // CoK's class table DS:3903 for its ability recalculation tpov_00db:1743 (CokAbilities, through
+            // EffectHandlers.CotabRecalculate on a CoK engine; CokFight.ClassLevels.cs).
+            CotabClassLevels = ClassLevels(rules, programDs),
             CokRecalc = recalc,
             Recalculate = recalc is null ? NoRecalculation : c =>
             {

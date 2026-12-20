@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Champions of Krynn v1.2: the thief skills routine tpov_00f7:0b9f (GAME.OVR 0x3AAAF) run by the program itself
-(por_emu.py, unicorn) on made-up 409-byte records, for CokRaceThiefSkillsTests (docs/re/cok-explore.md section 3).
+(por_emu.py, unicorn) on made-up 409-byte records, for CokExploreProgramTests.Thief_skills_match_the_program (CokRecalc
+with its Faithful switches; docs/re/cok-explore.md section 3).
 
 Usage: python3 -P -E cok_race_oracle.py GAMEDIR OUT.json [N]   (needs unicorn 2.x; inputs are untrusted data)
 

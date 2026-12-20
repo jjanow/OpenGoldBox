@@ -22,7 +22,7 @@ who wants to look in their own copy. "s" numbers are the work sessions in which 
 | Curse FIX's divide error | (Curse, ported as the camp's FIX option.) The rest time is divided by the cure capacity over the missing HP taken as a byte; when that quotient is 256, 512… the byte is 0 and the program stops with a divide-by-zero error. | The rest time is left undivided. | tpov_009d:2242 (s75) | `cotab-fix.md` |
 | Curse effect 0x8D's divide error | (Curse.) When effect 0x8D leaves a creature, its handler divides a sum of two level bytes minus 1 by 5 as an unsigned number; with both levels 0 the sum is negative and the program stops with a divide error. | The division is signed: the result is 1. | tpov_0064:2923 (s107) | `cotab-spells.md` section 10 |
 | Curse's self-removing effect handler | (Curse.) The effect removal runs a flagged record's handler before it unlinks the record and has no stack check; a handler that removes the first record of its own id again (the lightning breath 0x58 ignores the removal flag and does) finds the same record and recurses until the stack overflows. The shipped game never sets the flag on such a record (no monster carries 0x58, and Confusion adds 0x23 without it; s112): only a module's edited monster data can. | The nesting stops at a depth of 32 (the innermost call skipped). | tpov_00e3:010a, tpov_00c2:5a5d (s110) | `cotab-spells.md` section 10 "Nested handlers" |
-| Experience shared by nobody | (PoR and Curse.) When the party wins a fight but every member counts as out of play (each one out of the fight or animated), the experience is divided by the party size minus those members, which is 0, and the program stops with run-time error 200. | The share is 0: nobody gains experience, the loot step goes on. | GAME.OVR 0x557E (PoR, s173); tpov_0045:0355 (Curse, s104) | `combat-format.md`, `cotab-after-combat.md` |
+| Experience shared by nobody | (PoR, Curse and CoK.) When the party wins a fight but every member counts as out of play (each one out of the fight or animated), the experience is divided by the party size minus those members, which is 0, and the program stops with run-time error 200. | The share is 0: nobody gains experience, the loot step goes on. | GAME.OVR 0x557E (PoR, s173); tpov_0045:0355 (Curse, s104); CoK tpov_0047:0037 (s220) | `combat-format.md`, `cotab-after-combat.md` |
 | Level drain on a creature with no class levels | Handlers 85 and 86 (the level-draining touch) divide the victim's maximum hit points by the sum of its eight class levels; a victim whose class levels are all 0 makes that a division by 0, and the program stops with run-time error 200. | The drain takes no hit points for that level and goes on with the rest of the routine. | GAME.OVR 0x10D7D (s173) | `spells-effects.md` |
 | Empty wall slot with the castle flags | A script that empties a wall slot (LOADPIECES 255) while both wall-set flags $49E7 / $49E8 are set hands the 255 to the wall-set loader, which finds no such set and stops the game with a fatal load error. No shipped script does this. | The slot is marked empty, as without the flags. | handler 0x19BA (s68) | `ecl-format.md` |
 | PoD: long text hang | (PoD, as PoR's long text hang.) The text-window print loops forever when a word ends at character 255 (its byte counter wraps). | The word ends and the text is drawn. | PoD root:4c88 / root:4bd3 (s176) | `pod-art.md` section 8 |
@@ -559,9 +559,12 @@ Test: `PodAiReadyLoopTests.A_kept_ranged_weapon_with_an_enemy_adjacent_ends_the_
 
 | Bug | What the original does | What we do | Code | Spec |
 |---|---|---|---|---|
-| CoK thief race rows (candidate, unconfirmed `[?]`) | The thief skill race adjustment DS:3970 (indexed by the record's race 0x5A, `× 8`) holds Curse's rows for dwarf .. human in rows 0..6, while CoK's races 0..6 start with the Silvanesti elf: the adjustments land on other races | Kept as read (the table is decoded as is); not fixed until the race order and the rules port (G6) confirm it | `CokProgram.LevelTables` | re/cok-program-tables.md section 4 |
+| CoK thief race rows | The thief skill race adjustment DS:3970 (indexed by the record's race 0x5A, `× 8`, in tpov_00f7:0b9f) holds Curse's rows dwarf, elf, gnome, half-elf, halfling, half-orc, human in rows 0..6, while CoK's races 0..6 are Silvanesti, Qualinesti, half-elf, mountain dwarf, hill dwarf, kender, human (the race names DS:1140, 16 bytes each): a Silvanesti thief gets the dwarf's adjustments, a Qualinesti the elf's, a half-elf the gnome's, a mountain dwarf the half-elf's, a hill dwarf the halfling's, a kender the half-orc's (user decision s220: a bug) | Each race reads its own Curse row: both elves the elf row, half-elf the half-elf row, both dwarves the dwarf row, kender the halfling row, human the human row (all 0); race 7 (Monster) and other values as read `[?]`. `FaithfulThiefRaceRows` gives the program's way (the oracle tests). The decoded table keeps the program's bytes | `CokRecalc.ThiefRaceRow` (tpov_00f7:0b9f), the table `CokProgram.LevelTables` | re/cok-explore.md section 3, re/cok-program-tables.md section 4 |
 
-Test: `CokProgramTests.Thief_race_rows_are_curses_dwarf_to_human_rows`.
+Tests: `CokRecalcTests.Thief_race_rows_read_the_matching_curse_row_unless_faithful`,
+`CokProgramTests.Thief_race_rows_are_curses_dwarf_to_human_rows` (the table as read); the oracles
+(`CokRecalcTests.Recalculations_match_the_program`, `CokExploreProgramTests.Thief_skills_match_the_program`) run with
+`FaithfulThiefRaceRows`.
 
 ## Champions of Krynn (record recalculation, s219)
 
@@ -572,12 +575,23 @@ Test: `CokProgramTests.Thief_race_rows_are_curses_dwarf_to_human_rows`.
 
 Test: `CokRecalcTests.Thief_skill_bonuses_are_fixed_unless_faithful` (the oracle test runs faithful with residue 7).
 
+## Champions of Krynn (turn undead, s220)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK AI turn gate reads an uninitialised limit | The AI's "can turn" test (`tpov_005b:024b`) calls the target search `tpov_0088:14a2` with the row limit in an unset stack byte ([BP-6]): whether a monster cleric sees a target to turn depends on stack residue | The limit is 13, as the turn itself starts (`tpov_0088:12b7`) | `FightKit.WireCokTurn` (`MonsterAi.CokTurnTarget`) | re/cok-combat.md section 6 |
+
+No Faithful switch: the residue is not a value an oracle can choose (the gate oracle passes the limit it is given).
+
 ## Champions of Krynn (temple and shop)
 
 | Bug | What the original does | What we do | Code | Spec |
 |---|---|---|---|---|
 | CoK pool paid down to 16 bits | When the pool pays a temple price or a Buy (`tpov_0044:00f2`, `tpov_004a:0484`), `tpov_00b3:018f` takes the remainder as a word: a pool worth more than 65535 steel after paying loses the rest | The whole 32-bit remainder stays in the pool's steel | `CokShop.Pay`, `CokShop.Buy` (`asProgram` keeps the word) | re/cok-items.md sections 7 and 8 |
 | CoK Heal removes diseases without the lock | Heal (`tpov_0044:044c`(4)) removes the six diseases with the effect lock DS:6B38 at 0, while the disease cure `:0323` sets it (Curse's bug, kept in CoK) | Removed under the lock, as the disease cure | `CokTemple` (`AsProgram` keeps it) | re/cok-items.md section 7 |
+| CoK Raise Dead's lost Constitution comes back | Raise Dead (`tpov_0044:0688`) lowers only the current Constitution 0x19; the permanent 0x18 stays, so the next recalculation `tpov_00db:1743`(4) gives the point and its hit points back (Curse's bug, kept in CoK) | The permanent Constitution drops by one too | `CokTemple` (`AsProgram` keeps it) | re/cok-items.md section 7 |
+| CoK Raise Dead's max HP | The lost point takes max HP minus rolled HP divided by PoR's per-class sum (Curse's bug, kept in CoK) | Max HP loses what the point gave by CoK's own Constitution rule (`CokAbilities.ConstitutionHitPoints` with DS:3903, old minus new), never below 1; without the table it is left as it is | `CokTemple` (`AsProgram` keeps it) | re/cok-items.md section 7 |
+| CoK weapon blow without a weapon | Effect id 7 (`tpov_0065:0208`) reads the readied weapon's plus (item byte 0x32) into a stack byte only when a weapon is readied; with none it compares an uninitialised byte | No weapon counts as plus 0; no Faithful switch (the residue can't be reproduced) | `EffectHandlers.CokWeaponBlow` | re/cok-effects.md section 2, id 7 |
 | CoK Buy price for another class | For a shop price class outside 1, 2, 4 .. 128, Buy charges an uninitialized local while the list shows the value (Curse's bug) | Charges the value the list shows | `CokShop.BuyPrice` | re/cok-items.md section 8 |
 
 Tests: `CokTempleProgramTests`, `CokShopBuyProgramTests` (the program's way under `AsProgram` / `asProgram`), `CokShopBuyProgramTests.Other_price_class_charges_the_value_shown`.
@@ -589,3 +603,28 @@ Tests: `CokTempleProgramTests`, `CokShopBuyProgramTests` (the program's way unde
 | ADD EP with no class level | 41 ADD EP (tpov_003e:377e–37a7) divides the amount by k, the number of class-level bytes +0xF9..+0x100 above 0, with a 16-bit `DIV CX` before it tests +0x189 (in play): a record with k = 0 stops the program with a divide error, in play or not | The record gets nothing and a diagnostic is logged; the others get their share | `CokEclRules.AddEp` | re/cok-ecl.md section 7.11 |
 
 Test: `CokEclPartyProgramTests.Add_ep_with_no_levels_adds_nothing`.
+
+## Champions of Krynn (camp rest time, s220)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK rest time moves the moons | The rest-time check `tpov_00af:0517` carries the typed rest time with the clock's carry `tpov_00af:0459`, which runs the moons' midnight advance whenever the hours carry into days (retrore, cok12): a rest time of 24 hours or more steps the moons once more before any time passes, and the rest itself steps them again at each midnight | The rest time is carried with the plain carry; only the clock's midnights move the moons | `CampTime.Validate` (`faithfulKrynnMoons` keeps the program's way) | re/cok-camp.md |
+
+Test: `CokHostWiringTests.Rest_time_carry_leaves_the_moons_unless_faithful`.
+
+## Champions of Krynn (character sheet, s220)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK paladin loses the Con 17+ HP bonus | The Con HP adjustment (`tpov_00a4:257c`) gives Con − 14 at Con 17–19 to classes 2, 4 and 7 (fighter, ranger, knight), 2 to the rest: CoK swapped Curse's paladin (3, `tpov_00a7:24ee`) for the knight instead of adding it | Classes 2, 3, 4 and 7 get Con − 14 | `CokModify.ConAdjust` (`faithfulConClasses`, FaithfulConClasses, keeps the program's) | docs/plan/lanes/s220-M.md |
+
+Test: `CokMapProgramTests.Paladin_gets_the_con_bonus_unless_faithful` (the oracle test runs the faithful switch).
+
+## Champions of Krynn (effect handlers D2, s220)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK Constitution save bonus outside its table | Handler 94 (`tpov_0065:32a8`) adds 1–5 to the saving throw (types 0, 2, 4) by Constitution 4–6, 7–10, 11–13, 14–17, 18–20; below 4 or above 20 it adds an unset local (stack residue; 0xEE, that is −18, under the oracle) | Below 4 adds 0 (PoR's s50 fix), above 20 adds 5 | `EffectHandlers.CokD2`, `CokConSaveBonus` (`CokFaithfulConResidue` adds the given residue, the program's way) | docs/re/cok-effects.md |
+| CoK level sum divided unsigned | Handler 110 (`tpov_0065:3643`, on removal) sets +0x5F to (level +0x100 + level +0x108 × second class active − 1) div 5 + 1, sign-extending the sum and dividing DX:AX unsigned: a sum below 0 overflows the quotient, a divide error that stops the game | The signed quotient | `EffectHandlers.CokD2` (`CokFaithfulLevelDivide` throws, the program's way) | docs/re/cok-effects.md |
+
+Tests: `CokEffectsD2Tests.D2_handlers_match_the_program` (oracle, faithful switches on), `CokEffectsD2Tests.Con_bonus_outside_the_table_is_fixed`, `CokEffectsD2Tests.Negative_level_sum_divides_signed`.

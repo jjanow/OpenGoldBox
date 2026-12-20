@@ -1,0 +1,54 @@
+{
+ "tpov_0088:12b7": [
+  "P",
+  "CokTurnUndead.Run (turn loop: count 1d12 and roll 1d20 drawn once, table DS:0444 stride 13, destroyed status 8 / turned out of play status 3); CokTurnUndeadTests (oracle cok_turn_oracle.py, turn.json, 1200 cases); seams FightKit.WireCokTurn → MonsterAi.CokTurn and FightMenu Turn; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:14a2": [
+  "P",
+  "CokTurnUndead.Target (highest table row <= limit among untried enemies, limit := row); CokTurnUndeadTests (oracle cok_turn_oracle.py runs it for real under :12b7); AI gate via MonsterAi.CokTurnTarget with limit 13 (original passes an uninitialised byte, docs/re/original-bugs.md); fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:014d": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets and DS cells only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:068f": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets, DS cells and the renamed callees only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:0dc7": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): string and DS offsets only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:0f9e": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): one DS cell moved; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:0fce": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets, DS cells and strings only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:11d4": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets and DS cells only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:19b6": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets only (the decompiler's long/int cast differs, same arithmetic); the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:2e82": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets and DS cells only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:3219": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets, DS cells and renamed callees only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:41e2": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): record offsets, DS cells and the message only; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ],
+ "tpov_0088:42bc": [
+  "P",
+  "read (s220 T, normalised decomp diff against Curse's partner): empty routine; the record offsets go through CreatureLayout.Cok and the DS cells are fight state the C# fight holds; Curse's port runs on the CoK kit; fight runs only in tests until the CoK host"
+ ]
+}

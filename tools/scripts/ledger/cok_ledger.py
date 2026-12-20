@@ -81,7 +81,8 @@ for _a in '136c 1517 17b6 229e 2c80 311c 318b'.split():
     COK_STATUS_HAND['tpov_003e:' + _a] = _HOST
 for _a in '35a3 36dc'.split():
     COK_STATUS_HAND['tpov_003e:' + _a] = _SKIP
-for _a in '0465 1d21 3063 329b 3473'.split():
+# tpov_003e:3063 CLEARBOX is Curse's handler plus a drawing flag (cok-ecl.md section 7.9): no port, graded in cok_hand/s220_M.json.
+for _a in '0465 1d21 329b 3473'.split():
     COK_STATUS_HAND['tpov_003e:' + _a] = _PART
 for _a in '12fe 191c 3c28'.split():
     COK_STATUS_HAND['tpov_003e:' + _a] = _LISTED

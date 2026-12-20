@@ -38,8 +38,58 @@ public sealed partial class Fight
     /// <summary>The creatures waiting in the death-throes list (DS:6B41, count DS:6B95).</summary>
     public IReadOnlyList<EclCharacter> CokDeathThroes => _cokDeathThroes;
 
+    /// <summary>
+    /// DS:71A7, the kender who yelled this fight (<see cref="CokYell"/>): cleared when the fight starts
+    /// (<c>tpov_005e:1c58</c>), compared by <c>tpov_0088:3f9f</c> and <c>tpov_00e6:2666</c> (not read [?]). While it is
+    /// set the menu offers no Yell (<c>tpov_0058:08d5</c>).
+    /// </summary>
+    public EclCharacter? CokYeller { get; set; }
+
+    /// <summary>The effect a yell gives (<c>tpov_00db:0023</c>: id 0x5B, permanent, parameter 0xFF; its handler, CoK's
+    /// <c>tpov_0065:2cad</c>, is the effect table's).</summary>
+    public const byte CokYellEffect = 0x5B;
+
+    /// <summary>The kender race (+0x5A = 5): the race the menu offers Yell to.</summary>
+    public const byte CokKenderRace = 5;
+
+    /// <summary>
+    /// The yell (<c>tpov_00db:0023</c>, the menu's 'Y' in <c>tpov_0058:0573</c>; the caller then ends the actions):
+    /// DS:71A7 = the yeller; every creature in list order that is okay (status 0), has Intelligence (+0x13) above 3, is
+    /// on the other side (+0x18A differs), is not helpless (<c>tpov_00e6:0cdb</c>) and fails its saving throw
+    /// (<c>tpov_00db:113a</c>(bonus 0, type 4)) gets effect 0x5B through the effect add <c>tpov_00db:20f7</c> (permanent,
+    /// parameter 0xFF, no save test) with the text "wants to kill " + the yeller's name (the shell composes it from
+    /// <see cref="CokYelled"/>). Returns the creatures that got it.
+    /// </summary>
+    public List<EclCharacter> CokYell(EclCharacter yeller)
+    {
+        CokYeller = yeller;
+        var got = new List<EclCharacter>();
+        foreach (var c in List.ToList())
+        {
+            if (c[FightRules.Status] != 0 || c[CombatRules.Int] <= 3 || c[FightRules.Hostile] == yeller[FightRules.Hostile]
+                || FightRules.IsHelpless(c))
+                continue;
+            if (Effects is not EffectHandlers h)
+            {
+                Diagnostics.Add($"(b) a host without the effect engine: {c.Name} not taunted");
+                continue;
+            }
+            if (h.SavingThrow(c, 4, 0)) // CoK's save tpov_00db:113a through the engine's save [?]
+                continue;
+            h.AddEffectWithMessage(c, CokYellEffect, 0, 0xFF, false, 0, false, EffectEvent.EffectGained);
+            CokYelled?.Invoke(c, yeller);
+            got.Add(c);
+        }
+        return got;
+    }
+
+    /// <summary>Display hook (no game state): a creature got the yell's effect; the program's text is the creature's
+    /// name, "wants to kill " and the yeller's name (<c>tpov_00db:0023</c>, CS:0014).</summary>
+    public Action<EclCharacter, EclCharacter>? CokYelled { get; set; }
+
     private void StartRoundsCok()
     {
+        CokYeller = null; // tpov_005e:1c58: DS:71A7 = nil
         foreach (var c in List.ToList())
             Effects.Trigger(CokTriggerFightBegun, c, State);
     }
@@ -51,7 +101,11 @@ public sealed partial class Fight
     /// slots from 1, a new creature searched for among slots 1..0x40: placed before the first of lower initiative or, on
     /// an equal one, 1d2 = 1; <see cref="FightRules.TurnOrderSotsb"/>, the same rule), then per slot until an empty one
     /// (DS:72CE from 1, below 0x49) the turn <c>tpov_0058:040b</c> and the death throes <c>tpov_00db:2375</c>, then the
-    /// end of round <c>tpov_0058:0b6d</c>. Unlike Curse a creature has one slot a round: nothing picks it again.
+    /// end of round <c>tpov_0058:0b6d</c>. Unlike Curse nothing picks a creature again: the slots run through SotSB's loop
+    /// (<see cref="TurnsSotsb"/>), so the menu's Delay (<c>tpov_0058:121c</c> 'D': initiative 1, the creature to the end of
+    /// the order, DS:72CE − 1) and the quick keys (<c>tpov_0058:0573</c> Alt 0x10 / 0x1E: initiative 0x14, DS:72CE − 1)
+    /// run the slot again. The turn <c>tpov_0058:040b</c> is SotSB's <c>tpov_0089:089e</c> (0x14 lowered to 0x13 first;
+    /// compared s220), <see cref="TurnSotsb"/>.
     /// </summary>
     private void RoundCok(out bool done)
     {
@@ -60,11 +114,7 @@ public sealed partial class Fight
             FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
         EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // tpov_0058:0172: [DS:4B2C] + 0x596 := 0
         var order = FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random);
-        for (int slot = 0; slot < order.Count && slot < FightRules.SotsbOrderSlots; slot++)
-        {
-            Turn(order[slot]);
-            RunCokDeathThroes();
-        }
+        TurnsSotsb(order, RunCokDeathThroes);
         EndOfRound(out done);
     }
 

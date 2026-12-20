@@ -224,4 +224,55 @@ public class CokEclMonsterProgramTests
         Assert.Equal(60, c.Record[0x197]); // 40 * 6 >> 2
         Assert.Equal(60, c.Record[0x62]);
     }
+
+    [Fact]
+    public void Load_copies_the_record_zeroes_its_pointers_and_splits_the_chains()
+    {
+        Assert.Null(CokEclMonsters.Load(null));
+
+        var record = Enumerable.Repeat((byte)0xAA, 0x199).ToArray();
+        var itemsPart = Enumerable.Repeat((byte)0xBB, 2 * 0x3F).ToArray();
+        var effectsPart = Enumerable.Repeat((byte)0xCC, 9 + 5).ToArray();
+        var monster = new MonsterData(record, new List<byte[]> { itemsPart }, new List<byte[]> { effectsPart });
+        var result = CokEclMonsters.Load(monster);
+        Assert.NotNull(result);
+        Assert.Equal(CokEclMonsters.RecordSize, result.Record.Length);
+        Assert.Same(CreatureLayout.Cok, result.Layout);
+        Assert.Equal(0xAA, result.Record[0x10]);
+
+        foreach (int o in new[] { 0x143, 0x145, 0xE3, 0xE5, 0x17F, 0x181, 0x183, 0x185 })
+        {
+            Assert.Equal(0, result.Record[o]);
+            Assert.Equal(0, result.Record[o + 1]);
+        }
+
+        Assert.Equal(2, result.Items.Count);
+        for (int i = 0; i < result.Items.Count; i++)
+        {
+            var it = result.Items[i];
+            Assert.Equal(0x3F, it.Length);
+            Assert.Equal(0xBB, it[0]);
+            for (int j = 0x2A; j < 0x2E; j++)
+                Assert.Equal(0, it[j]);
+        }
+
+        Assert.Equal(2, result.Effects.Count);
+        for (int i = 0; i < result.Effects.Count; i++)
+        {
+            var ef = result.Effects[i];
+            Assert.Equal(9, ef.Length);
+            for (int j = 5; j < 9; j++)
+                Assert.Equal(0, ef[j]);
+        }
+        Assert.Equal(0xCC, result.Effects[0][0]);
+        Assert.Equal(0xCC, result.Effects[1][0]);
+        for (int j = 0; j < 5; j++)
+            Assert.Equal(0xCC, result.Effects[1][j]);
+
+        var shortRecord = Enumerable.Repeat((byte)0xAA, 0x100).ToArray();
+        var shortResult = CokEclMonsters.Load(new MonsterData(shortRecord, Array.Empty<byte[]>(), Array.Empty<byte[]>()));
+        Assert.NotNull(shortResult);
+        Assert.Equal(CokEclMonsters.RecordSize, shortResult.Record.Length);
+        Assert.Equal(0, shortResult.Record[0x150]);
+    }
 }

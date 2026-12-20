@@ -371,6 +371,13 @@ public sealed class CombatText
         [EffectTexts.SotsbDigested] = "IS GONE FOR GOOD",
         [EffectTexts.PodGatesIn] = "GATES IN",
         [EffectTexts.PodNotAnswered] = "SUMMONS IS NOT ANSWERED",
+        // CoK's own handler texts, group D1 (our words)
+        [CokEffectTexts.GoesMad] = "GOES WILD",
+        [CokEffectTexts.NewForm] = "RISES IN ANOTHER SHAPE",
+        [CokEffectTexts.Immolates] = "BURSTS INTO FLAME",
+        [CokEffectTexts.Explodes] = "BLOWS APART",
+        [CokEffectTexts.Stunned] = "IS DAZED",
+        [CokEffectTexts.Zapped] = "IS JOLTED",
         // SotSB's own handler texts (our words; a SotSB module's text/en.json holds the program's)
         ["EffectMsg.SotsbTurnedToStone"] = "TURNS TO STONE",
         ["EffectMsg.SotsbParalyzedByPoison"] = "IS FROZEN BY VENOM",

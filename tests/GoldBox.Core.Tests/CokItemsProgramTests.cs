@@ -104,4 +104,33 @@ public class CokItemsProgramTests
         }
         Assert.Equal(728, n);
     }
+
+    /// <summary>The handler's calls on a CoK engine (<see cref="CokItemCalls"/>): kind 0x80 readied adds the item's power
+    /// (+0x3D) through handler 120 <c>tpov_0065:3888</c> and unreadied removes it; kind 3 runs the Strength
+    /// recalculation <c>tpov_00db:1743</c>(0) as <see cref="CokAbilities.Recalculate"/> does.</summary>
+    [Fact]
+    public void Item_calls_run_the_item_power_and_the_strength_recalculation()
+    {
+        var fx = new EffectHandlers(_ => 0) { Cok = true, Cotab = true, CotabClassLevels = [10, 15, 10, 10, 11, 12, 11, 10] };
+        var calls = new CokItemCalls(fx, m => Assert.Fail(m));
+        var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+        var item = new byte[0x3F];
+        item[0x3E] = 0x80;
+        item[0x3D] = 0x2A;
+        CokItems.Handler(c, true, item, calls);
+        Assert.NotNull(EffectHandlers.FindEffect(c, 0x2A));
+        CokItems.Handler(c, false, item, calls);
+        Assert.Null(EffectHandlers.FindEffect(c, 0x2A));
+
+        c[CreatureField.AbilitiesPermanent] = 12;
+        var gauntlets = new byte[0x3F];
+        gauntlets[0x3E] = 0x03;
+        gauntlets[0x34] = 1;
+        c.Items.Add(gauntlets);
+        var want = new EclCharacter((byte[])c.Record.Clone(), 0x199, CreatureLayout.Cok);
+        want.Items.Add(gauntlets);
+        CokAbilities.Recalculate(0, want, fx.CotabClassLevels, fx);
+        CokItems.Handler(c, true, gauntlets, calls);
+        Assert.Equal(want.Record, c.Record);
+    }
 }

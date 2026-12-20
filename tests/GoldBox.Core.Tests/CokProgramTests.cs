@@ -112,6 +112,29 @@ public sealed class CokProgramTests
         static (int, int, int, int, int) Save(SaveLevel l) => (l.Paralyzation, l.Petrification, l.RodStaffWand, l.Breath, l.Spell);
     }
 
+    /// <summary>The Constitution hit-point class table DS:3903 (tpov_00db:1628's reader): Curse's DS:3EBB bytes for
+    /// classes 0..6 and 10 for the knight.</summary>
+    [CokFact]
+    public void Constitution_class_table_is_located()
+    {
+        var p = CokProgram.Open(CokData.Open())!;
+        Assert.Equal(0x3903, p.Offsets.ClassLevels);
+        Assert.Equal([10, 15, 10, 10, 11, 12, 11, 10], p.Program.Ds.Slice(0x3903, 8).ToArray());
+    }
+
+    /// <summary>CoK's race order, the index rec 0x5A: the race names string[15] at DS:1140 (16 bytes each, a length byte
+    /// first), the list the character sheet and creation read. With CokItems.Kender = 5 (the ready check) and human = 6
+    /// (tpov_00f7:0eab) it fixes the thief race-row mapping (CokRecalc.ThiefRaceRow).</summary>
+    [CokFact]
+    public void Race_names_run_silvanesti_to_human()
+    {
+        var ds = CokProgram.Open(CokData.Open())!.Program.Ds.ToArray();
+        var names = Enumerable.Range(0, 8)
+            .Select(i => System.Text.Encoding.ASCII.GetString(ds, 0x1140 + 16 * i + 1, ds[0x1140 + 16 * i])).ToArray();
+        Assert.Equal(["Silvanesti Elf", "Qualinesti Elf", "Half-elf", "Mountain Dwarf", "Hill Dwarf", "Kender", "Human",
+            "Monster"], names);
+    }
+
     [CokFact]
     public void Thief_race_rows_are_curses_dwarf_to_human_rows()
     {

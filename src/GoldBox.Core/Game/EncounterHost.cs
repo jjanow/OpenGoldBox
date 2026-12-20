@@ -277,7 +277,25 @@ public sealed class EncounterHost : IEclHost
             CloseIn();
     }
 
-    public void ClearMonsters() => State.Clear();
+    /// <summary>CLRMON: the shared clear; CoK (<c>tpov_003e:12fe</c>) also clears its undead count DS:8859
+    /// (<see cref="CokEclMonsters.ClearMonsters"/>).</summary>
+    public void ClearMonsters()
+    {
+        if (IsCok)
+            CokMonsters.ClearMonsters();
+        else
+            State.Clear();
+    }
+
+    /// <summary>True when the scripts run CoK's handler set (<c>ecl-cok-1.2</c>): LOADMON, CLRMON and TREASURE take
+    /// CoK's bodies (<see cref="CokMonsters"/>, <see cref="CokEclTreasure"/>).</summary>
+    private bool IsCok => Memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok;
+
+    private CokEclMonsters? _cokMonsters;
+
+    /// <summary>CoK's LOADMON / CLRMON (<c>tpov_003e:0465</c> / <c>:12fe</c>) with the undead count DS:8859, on this
+    /// host (made at first use; used only on CoK).</summary>
+    public CokEclMonsters CokMonsters => _cokMonsters ??= new CokEclMonsters(this);
 
     /// <summary>
     /// The difficulty LEVEL (the 1992 shell's Alter > LEVEL, standard in every game, s193; never null since s207): read at
@@ -297,10 +315,21 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public void LoadMonster(ushort monster, ushort count, ushort picture)
     {
+        if (IsCok)
+            CokMonsters.LoadMonster(monster, count, picture); // tpov_003e:0465: these steps, then DS:8859
+        else
+            LoadMonsterShared(monster, count, picture);
+    }
+
+    /// <summary>The steps of <see cref="LoadMonster"/> every game shares (CoK's <see cref="CokEclMonsters"/> adds its
+    /// undead count around them). HP is stored here: the loader's record (+0x197 / +0x62 on CoK) and
+    /// <see cref="DifficultyRules.ScaleMonster"/>'s scaled values, copied unchanged into each copy.</summary>
+    public void LoadMonsterShared(ushort monster, ushort count, ushort picture)
+    {
         if (State.MonsterCount >= EncounterState.MaxMonsters)
             return;
         EclCharacter first;
-        if (MonsterLoader is { } load)
+        if (Loader is { } load)
         {
             if (load(monster) is not { } loaded)
             {
@@ -456,7 +485,11 @@ public sealed class EncounterHost : IEclHost
                 Set(Distance, (ushort)view);
             StartFight();
             if (FightBuilder?.Invoke(State) is { } fight)
+            {
+                if (IsCok)
+                    fight.CokUndeadLoaded = CokMonsters.UndeadCount; // DS:8859, the AI's and menu's turning gate
                 CombatRunner.Fight(State, fight);
+            }
             else
                 CombatRunner.Fight(State);
             // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3); SotSB's
@@ -572,7 +605,10 @@ public sealed class EncounterHost : IEclHost
     /// <summary>The after-combat step (GAME.OVR 0x6AA5): <see cref="AfterCombat"/>, then the loot or defeat screen.</summary>
     private void AfterCombatStep()
     {
-        if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
+        // CoK's tpov_0047:1968 is Curse's tpov_0045:17a2 in shape (docs/re/cok-combat.md section 8): its share
+        // tpov_0047:0037 (AfterCombat.ShareCok), not PoR's (which reads a money field the CoK record does not have).
+        if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name)
         {
             AfterCombatStepCotab(); // SotSB's tpov_0072:17b8: Curse's in shape (docs/re/sotsb-town.md section 3)
             return;
@@ -607,7 +643,8 @@ public sealed class EncounterHost : IEclHost
         {
             Demo = demo,
             RemoveEffect = Vm is { } vm ? (c, id) => vm.Effects.RemoveEffect(c, id) : null,
-            Recalculate = Explore.SotsbPictures.Applies(Memory) ? Vm?.SotsbStatRecalc : Vm?.CotabStatRecalc,
+            Recalculate = Explore.SotsbPictures.Applies(Memory) ? Vm?.SotsbStatRecalc
+                : IsCok ? Vm?.CokStatRecalc : Vm?.CotabStatRecalc, // CoK: tpov_00e6:0d20 (CokRecalc)
         };
         var outcome = step.Run();
         if (demo)
@@ -870,6 +907,13 @@ public sealed class EncounterHost : IEclHost
 
     public void Treasure(IReadOnlyList<ushort> values)
     {
+        if (IsCok)
+        {
+            // tpov_003e:1d21: CoK's 38-type roll; its item maker tpov_00b3:1039 is a seam (CokItemMaker).
+            CokEclTreasure.Run(State, values, k => Data?.ItemList(Memory.Disk, k), MakeCokItem,
+                n => Random((ushort)n), Diagnostics.Add);
+            return;
+        }
         for (int i = 0; i < 7; i++)
             State.Money[i] = values[i]; // set, not added (0x270B)
         byte id = (byte)values[7];
@@ -922,6 +966,23 @@ public sealed class EncounterHost : IEclHost
     /// <see cref="IEncounterData.RandomItemTable"/>.
     /// </summary>
     public TreasureMaker? ItemMaker { get; set; }
+
+    /// <summary>
+    /// CoK's random item maker <c>tpov_00b3:1039</c>(buffer, type) for TREASURE's random items (not ported: Curse's
+    /// partner is <see cref="TreasureMaker.MakeCotab"/>, CoK's branches differ). Null: a bare 0x3F-byte item of that type
+    /// (+0x2E) with a diagnostic <c>[?]</c>.
+    /// </summary>
+    public Func<byte, Func<int, int>, byte[]>? CokItemMaker { get; set; }
+
+    private byte[] MakeCokItem(byte type)
+    {
+        if (CokItemMaker is { } make)
+            return make(type, n => Random((ushort)n));
+        Diagnostics.Add($"TREASURE: CoK's item maker tpov_00b3:1039 not ported: a bare item of type {type:X2} [?]");
+        var item = new byte[CokEclTreasure.ItemSize];
+        item[CokEclRules.ItemType] = type;
+        return item;
+    }
 
     /// <summary>SotSB's random item maker (<c>tpov_013c:10f2</c>), built at the first random TREASURE on SotSB.</summary>
     public SotsbTreasureMaker? SotsbItemMaker { get; set; }
@@ -1099,6 +1160,11 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public Func<ushort, EclCharacter?>? MonsterLoader { get; set; }
 
+    /// <summary><see cref="MonsterLoader"/>, or on CoK without one CoK's own loader <c>tpov_004e:0437</c> →
+    /// <c>tpov_009e:161b</c> on the current disk's monster (<see cref="CokEclMonsters.Load"/>).</summary>
+    private Func<ushort, EclCharacter?>? Loader => MonsterLoader
+        ?? (IsCok ? id => CokEclMonsters.Load(Data?.Monster(Memory.Disk, (byte)id)) : null);
+
     /// <summary>
     /// ADDNPC's record (GAME.OVR 0x1F248, docs/re/ecl-format.md "Party, damage and text-box opcodes"): the monster
     /// loader (five 1d6), record 0xAB = Random(256), then the portrait: one of the classes with a level above 0
@@ -1108,7 +1174,7 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public EclCharacter? CreateNpc(ushort monster)
     {
-        if (MonsterLoader is { } load)
+        if (Loader is { } load)
             return load(monster);
         var c = LoadMonsterRecord((byte)monster);
         c[CreatureField.RandomByte] = (byte)Random(256);

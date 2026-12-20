@@ -12,4 +12,9 @@ public sealed partial class FightMenu
     /// DS:8859 (<see cref="Fight.CokUndeadLoaded"/>; Curse: +0x11 = 0), as in the AI's gate <c>tpov_005b:024b</c>.
     /// </summary>
     public static bool CokTurnOffered(Fight fight, CombatRecord rec) => rec[CombatRecord.TriedTurning] < fight.CokUndeadLoaded;
+
+    /// <summary>CoK <c>tpov_0058:08d5</c>'s "Yell " entry: a kender (race +0x5A = 5) while nobody has yelled this fight
+    /// (the far pointer DS:71A7 nil, <see cref="Fight.CokYeller"/>).</summary>
+    public static bool CokYellOffered(Fight fight, Ecl.EclCharacter c) =>
+        c[Ecl.CreatureField.Race] == Fight.CokKenderRace && fight.CokYeller is null;
 }

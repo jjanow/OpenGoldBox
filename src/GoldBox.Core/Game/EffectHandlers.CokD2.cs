@@ -1,0 +1,263 @@
+using GoldBox.Core.Ecl;
+
+namespace GoldBox.Core.Game;
+
+// CoK v1.2's effect handlers of group D2 (docs/re/cok-effects.md section 4, "D2"): the higher ids of tpov_0065 and
+// their helpers. Each is read from CoK's own routine (cok12 Ghidra project); the DS cells are Curse's moved by
+// −0x47E (DS:6B2E save roll … DS:6B44 save result, EffectCells / FightState). Handler arguments as Curse's (Pascal):
+// (var c, node, removed). The oracle is tools/scripts/cok_effects_d2_oracle.py (CokEffectsD2Tests).
+public sealed partial class EffectHandlers
+{
+    /// <summary>
+    /// The D2 handlers, run by <see cref="CokDispatch"/> before its kind switch: true when <paramref name="routine"/>
+    /// is one of them (then it ran); false leaves the entry to the table's kind (Curse's port or a stub).
+    /// </summary>
+    /// <summary>
+    /// The program's way for <c>tpov_0065:32a8</c> (id 94): a Constitution below 4 or above 20 adds this byte (the
+    /// unset local's stack residue; 0xEE under the oracle) instead of the fixed 0 / 5. Null: the fix. Oracle tests only.
+    /// </summary>
+    public byte? CokFaithfulConResidue { get; init; }
+
+    /// <summary>
+    /// The program's way for <c>tpov_0065:3643</c> (id 110): a level sum below 0 is a divide error (thrown as
+    /// <see cref="DivideByZeroException"/>) instead of the signed quotient. Oracle tests only.
+    /// </summary>
+    public bool CokFaithfulLevelDivide { get; init; }
+
+    private bool CokD2(uint routine, EclCharacter c, byte[]? node, bool removed)
+    {
+        switch (routine)
+        {
+            case 0x0065363C: // tpov_0065:363c (id 109): empty
+            case 0x006537E8: // tpov_0065:37e8 (id 116): empty
+            case 0x00653258: // tpov_0065:3258 (id 91): empty (Curse's 0x5D did work; CoK's does none)
+            case 0x00653449: // tpov_0065:3449 (id 102): empty
+                return true;
+            case 0x0065386A: // tpov_0065:386a (id 118): attack roll DS:6B3B − 2
+                F.AttackRoll -= 2;
+                return true;
+            case 0x00653876: // tpov_0065:3876 (id 119): attack roll DS:6B3B − 1
+                F.AttackRoll -= 1;
+                return true;
+            case 0x006537FC: // tpov_0065:37fc (id 117)
+                CokDisrupt(c);
+                return true;
+            case 0x00653009: // tpov_0065:3009 (id 81): damage DS:6B30 = 0, then :000d(c, 100 minutes)
+                F.PendingDamage = 0;
+                ParalysingHit(c, 100);
+                return true;
+            case 0x006531BC: // tpov_0065:31bc (id 86): :1b55(c, −2)
+                CokPoisonAttack(c, unchecked((sbyte)0xFE));
+                return true;
+            case 0x006531CF: // tpov_0065:31cf (id 87): :1b55(c, 1)
+                CokPoisonAttack(c, 1);
+                return true;
+            case 0x006531E2: // tpov_0065:31e2 (id 88): DS:6B3F = the other creature (+0x0A); its race +0x5A above 1
+                             // (signed) → :000d(c, 100 minutes)
+            {
+                var o = CotabOther(c);
+                if (o is null)
+                    Diag("(b) degenerate: CoK handler 88 with no other creature reads 0000:005A; nothing done");
+                else if ((sbyte)o[0x5A] > 1)
+                    ParalysingHit(c, 100);
+                return true;
+            }
+            case 0x0065325F: // tpov_0065:325f (id 93): PoR's 94 on CoK's item table (DS:588D = base byte 7)
+                if (Current is { } a93 && MissileOf(a93) is { } w93 && Items is { } it93 && (it93[w93[0x2E], 7] & 0x81) != 0)
+                    F.PendingDamage >>= 1;
+                return true;
+            case 0x006532A8: // tpov_0065:32a8 (id 94): save types 4, 2 and 0 → save + 1..5 by Constitution (+0x19)
+                if (Cells.SaveType is 4 or 2 or 0)
+                    Cells.SaveRoll = (byte)(Cells.SaveRoll + (CokFaithfulConResidue is { } res && c[0x19] is < 4 or > 20
+                        ? res : CokConSaveBonus(c)));
+                return true;
+            case 0x006533A7: // tpov_0065:33a7 (id 100): PoR's 115 (base byte 7 = 0 or bit 0 → damage halved)
+                if (Current is { } a100 && MissileOf(a100) is { } w100 && Items is { } it100)
+                {
+                    byte f = it100[w100[0x2E], 7];
+                    if (f == 0 || (f & 1) != 0)
+                        F.PendingDamage >>= 1;
+                }
+                return true;
+            case 0x00653406: // tpov_0065:3406 (id 101): the current character's weapon (+0x147) of type 0x36 →
+                             // damage = 1d6 + 1 (tpov_00db:1261, the dice count to DS:6B34)
+                if (Current is { } a101 && WeaponOf(a101) is { } w101 && w101[0x2E] == 0x36)
+                    F.PendingDamage = (byte)(DamageDiceRoll(1, 6) + 1);
+                return true;
+            case 0x00653450: // tpov_0065:3450 (id 103): PoR's 119: no missile/weapon or plus 0, and the current
+                             // character's +0x5A below 7 or +0xD6 below 4 (signed) → damage 0
+            {
+                if (Current is not { } a103)
+                    return true;
+                var w = MissileOf(a103);
+                if ((w is null || w[0x32] == 0) && ((sbyte)a103[0x5A] < 7 || (sbyte)a103[0xD6] < 4))
+                    F.PendingDamage = 0;
+                return true;
+            }
+            case 0x0065349C: // tpov_0065:349c (id 105): Curse's 0x86 with +0xFD: DS:6B3F = the other creature; its
+                             // +0x13F bit 3 → damage + the signed byte +0xFD
+                if (CotabOther(c) is { } o105 && (o105[CreatureField.CreatureTypeFlags] & 8) != 0)
+                    F.PendingDamage = (byte)(F.PendingDamage + (sbyte)c[0xFD]);
+                return true;
+            case 0x006534DB: // tpov_0065:34db (id 106): the creature's actions end (tpov_00e6:2964, Curse's
+                             // tpov_00ed:27e4); Curse's 0x88 zeroed the movement instead
+                FightRules.EndActions(F.Record(c));
+                return true;
+            case 0x006534F9: // tpov_0065:34f9 (id 107): Curse's berserk tpov_0064:27e0 on the CoK layout (the search
+                             // tpov_0111:08d8 is Curse's tpov_011c:08d8)
+                CotabBerserk(c, node, removed);
+                return true;
+            case 0x00653619: // tpov_0065:3619 (id 108): Invisibility 0x19 (255 minutes, param 255, no removal call)
+                AddEffect(c, 0x19, 0xFF, 0xFF, false);
+                return true;
+            case 0x00653643: // tpov_0065:3643 (id 110): on removal +0x5F = (level +0x100 + level +0x108 × second
+                             // class active − 1) div 5 + 1 (Curse's 0x8D on the CoK layout). The program divides DX:AX
+                             // unsigned after a sign extension: a sum below 0 is a divide error. Original bug, fixed:
+                             // the signed quotient (docs/re/original-bugs.md)
+                if (removed)
+                {
+                    short v = (short)((sbyte)c[0x100] + (short)((sbyte)c[0x108] * EclMemory.CokSecondClassActive(c)) - 1);
+                    if (v < 0 && CokFaithfulLevelDivide)
+                        throw new DivideByZeroException("tpov_0065:3643: divide error (level sum below 0)");
+                    c[0x5F] = (byte)(v / 5 + 1);
+                }
+                return true;
+            case 0x00653692: // tpov_0065:3692 (id 111): Curse's 0x8E on the CoK layout (fear's removal)
+                if (removed)
+                {
+                    if (c[CreatureField.Npc] == 0xB3)
+                    {
+                        c[CreatureField.Npc] = 0;
+                        c[CreatureField.AutoCombat] = 0;
+                    }
+                    F.Record(c)[CombatRecord.Turned] = 0;
+                }
+                return true;
+            case 0x006536E1: // tpov_0065:36e1 (id 112): Curse's Fire Shield 0x8F (CS:36D5 "gets zapped", Curse's
+                             // CotabZapped wording; distance tpov_00e6:2888, damage tpov_00db:1db7)
+                CotabFireShield(c);
+                return true;
+            case 0x0065376F: // tpov_0065:376f (id 114): the other creature's +0x140 bit 0 → damage = the carrier's HP
+            {
+                var o = F.Record(c).Other;
+                if (o is null)
+                    Diag("(b) degenerate: CoK handler 114 with no other creature reads 0000:0140; nothing done");
+                else if ((o[0x140] & 1) != 0)
+                    F.PendingDamage = c[CreatureField.Hp];
+                return true;
+            }
+            case 0x006537B0: // tpov_0065:37b0 (id 115): the other creature's +0x13F bit 5 → damage + 3
+            {
+                var o = F.Record(c).Other;
+                if (o is null)
+                    Diag("(b) degenerate: CoK handler 115 with no other creature reads 0000:013F; nothing done");
+                else if ((o[CreatureField.CreatureTypeFlags] & 0x20) != 0)
+                    F.PendingDamage = (byte)(F.PendingDamage + 3);
+                return true;
+            }
+            case 0x00653888: // tpov_0065:3888 (id 120): an item's power, its effect at node +0x3D
+                CokItemPower(c, node, removed);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// <c>tpov_0065:37fc</c> (id 117): in a fight (DS:4B49 = 5), against an other creature (+0x0A) with +0x13F bit 1:
+    /// undead index +0xDA 0 → damage DS:6B30 doubled; else "is disrupted" (CS:37EF) and it is gone (status 8,
+    /// <c>tpov_00db:00eb</c>, Curse's <c>tpov_00e3:0014</c>).
+    /// </summary>
+    private void CokDisrupt(EclCharacter c)
+    {
+        if (!InCombat)
+            return;
+        var o = F.Record(c).Other;
+        if (o is null)
+        {
+            Diag("(b) degenerate: CoK handler 117 with no other creature reads 0000:013F; nothing done");
+            return;
+        }
+        if ((o[CreatureField.CreatureTypeFlags] & 2) == 0)
+            return;
+        if (o[0xDA] == 0)
+            F.PendingDamage = (byte)(F.PendingDamage << 1);
+        else
+            CotabDies(o, 8, CokDisrupted);
+    }
+
+    /// <summary>
+    /// <c>tpov_0065:1b55</c>(c, modifier): PoR's poison attack (0x101A0) with CoK's effect 0x74 on the other creature
+    /// (DS:6B3F = +0x0A): a negative modifier becomes 0, else the effect's param (+3) is added (a byte). The other
+    /// creature failing its save (type 0, tpov_00db:113a): "is Poisoned" (CS:1B3F, row 10), poisoned 0x37 (minutes 0,
+    /// param 255) and "is killed" (CS:1B4B, status 6).
+    /// </summary>
+    private void CokPoisonAttack(EclCharacter c, sbyte modifier)
+    {
+        var other = F.Record(c).Other;
+        Cells.Other = other;
+        if (other is null)
+        {
+            Diag("(b) degenerate: CoK tpov_0065:1b55 with no other creature reads 0000:xxxx; nothing done");
+            return;
+        }
+        if (FindEffect(other, 0x74) is { } n74)
+            modifier = modifier < 0 ? (sbyte)0 : unchecked((sbyte)(byte)(modifier + n74[3]));
+        if (SavingThrow(other, 0, modifier))
+            return;
+        Emit(other, EffectEvent.Poisoned);
+        AddEffect(other, 0x37, 0, 0xFF, false);
+        InflictStatus(other, 6, EffectEvent.PoisonKilled);
+    }
+
+    /// <summary>
+    /// <c>tpov_0065:1330</c>(c, chance): CoK's missile dodge (PoR 0xFC07): the current character with a weapon (+0x147)
+    /// at a distance above 1 (<c>tpov_00e6:2888</c>) and 1d100 ≤ <paramref name="chance"/>: "Avoids it" (CS:1326,
+    /// row 10, pause), damage 0, attack roll 0xFF, DS:6B3C − 1. Same code as <see cref="DodgeMissile"/>.
+    /// </summary>
+    internal void CokDodgeMissile(EclCharacter c, byte chance) => DodgeMissile(c, chance);
+
+    /// <summary>
+    /// <c>tpov_0065:00ba</c>(c, id, param, minutes): the effect added with "removal runs the handler" unless the lock
+    /// DS:6B38 is set; true when added (Curse's 0xEC7A, <see cref="AddEffectIfNoLock"/>).
+    /// </summary>
+    internal bool CokAddEffectIfNoLock(EclCharacter c, byte id, byte param, ushort minutes) =>
+        AddEffectIfNoLock(c, id, param, minutes);
+
+    /// <summary>
+    /// <c>tpov_0065:32a8</c>'s Constitution (+0x19) bonus: 4–6 → 1, 7–10 → 2, 11–13 → 3, 14–17 → 4, 18–20 → 5.
+    /// Outside those the program adds an unset local (stack residue). Original bug, fixed as PoR's (s50): below 4 → 0,
+    /// above 20 → 5 (docs/re/original-bugs.md).
+    /// </summary>
+    private static int CokConSaveBonus(EclCharacter c) => c[0x19] switch
+    {
+        >= 4 and <= 6 => 1,
+        >= 7 and <= 10 => 2,
+        >= 11 and <= 13 => 3,
+        >= 14 and <= 17 => 4,
+        >= 18 => 5,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// <c>tpov_0065:3888</c> (id 120): DS:713C = 0 ([?] a cell Core does not model yet); not removed: the item's effect
+    /// (node +0x3D) added (minutes 0, param 255, removal call), with no handler run (Curse's 0x93 runs it outside a
+    /// fight); removed: that effect removed (<c>tpov_00db:01e9</c>, Curse's <c>tpov_00e3:010a</c>).
+    /// </summary>
+    private void CokItemPower(EclCharacter c, byte[]? node, bool removed)
+    {
+        if (node is not { Length: >= 0x3E })
+        {
+            Diag("(b) degenerate: CoK handler 120 with no item record reads 0000:003D; nothing done");
+            return;
+        }
+        byte e = node[0x3D];
+        if (!removed)
+            AddEffect(c, e, 0, 0xFF, true);
+        else
+            RemoveEffect(c, e);
+    }
+
+    /// <summary>CoK's handler text "is disrupted" (tpov_0065 CS:37EF). [?] No CoK text catalog resolves it yet.</summary>
+    public const string CokDisrupted = "EffectMsg.CokDisrupted";
+}

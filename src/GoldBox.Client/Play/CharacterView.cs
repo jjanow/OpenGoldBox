@@ -578,6 +578,7 @@ public static class CharacterView
         // SotSB tpov_0100:1c0f: on the record's equipment pointers when the recalculations are attached (SotsbReady),
         // else on pointers rebuilt from the readied items.
         var r = t.SotsbReady is { } sotsb ? sotsb(c, item, Context(venue), t.ItemHandler)
+            : t.CokItemRules ? CokReady(t, c, item, types, venue)
             : t.Sotsb
             ? ItemCommands.Ready(types, c, item, Context(venue), t.ItemHandler,
                 GoldBox.Core.Game.SotsbRecalc.ArrowType, GoldBox.Core.Game.SotsbRecalc.BoltType) // tpov_0100:1c0f
@@ -592,6 +593,20 @@ public static class CharacterView
             ReadyRefusal.HandsFull => x[CombatMsg.HandsFull],
             _ => x[CombatMsg.AlreadyUsing] + (r.InTheWay is { } w ? t.StoredItemName(w) : ""),
         });
+    }
+
+    /// <summary>
+    /// CoK's Ready <c>tpov_00a8:1ea7</c> (<see cref="CokItems.Ready"/>, s220 lane W): Curse's tests plus "Wrong Magical
+    /// Order" (type 0x27 and the robe 0x5E) and "Usable Only By Kender" (type 0x43, race 0x5A), with its handler
+    /// <c>tpov_00a8:1d96</c> through <see cref="TradeContext.ItemHandler"/>. <c>[?]</c> The two Krynn refusals print the
+    /// "Wrong Class" words here (CoK's CS strings at <c>tpov_00a8:1e41</c> are not in the shell's texts yet).
+    /// </summary>
+    internal static ReadyResult CokReady(TradeContext t, EclCharacter c, byte[] item, BaseItemTable types, Venue venue)
+    {
+        var handler = t.ItemHandler;
+        var r = CokItems.Ready(c, item, CokItems.Equipment(c, types), (ty, b) => types[ty, b], Context(venue),
+            handler is null ? null : (readied, it) => handler(c, it, !readied));
+        return new(r.Refusal, r.InTheWay, r.Message != CokItems.Message.None);
     }
 
     /// <summary>

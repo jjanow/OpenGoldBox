@@ -1,0 +1,11 @@
+{
+  "tpov_00e6:0d20": ["W", "CokRecalc.Stat; CokRecalcTests (oracle cok_recalc_oracle.py); live: PorFight.Kit (CoK folder) → CokFight.Kit; PorGame.WireCok → CokRecalc.Attach, OutsideEffects.Recalculate; ClientPlayer.CampEffects Recalculate = Vm.CokStatRecalc; CokHostWiringTests. CoK still not startable in the Client (Importable=false; a module lacks rules/view.json)"],
+  "tpov_00f7:0433": ["W", "CokRecalc.Class; CokRecalcTests (oracle); live: PorGame.WireCok → CokRecalc.Attach (Vm.CokClassRecalc), PartyToolsScreen.For ClassRecalc; CoK not startable in the Client yet"],
+  "tpov_00a8:1ea7": ["W", "CokItems.Ready; CokItemsProgramTests (oracle cok_ready_oracle.py); live: CharacterView.Ready → CharacterView.CokReady when TradeContext.CokItemRules (ClientPlayer, PartyMenuFlow); CokHostWiringTests.Coks_ready_keeps_the_kender_only_type; the two Krynn refusals print the Wrong Class words [?]"],
+  "tpov_00a8:1d96": ["W", "CokItems.Handler; live: Trading.ItemHandler (CokItemRules) and PorGame.WireCok (Vm.CokItemHandler); 00db:01a8 item effect and 00db:1743 Strength not ported [?] (CokItemCalls NotPorted)"],
+  "tpov_009a:1098": ["W", "CokCampSpells.CanMark/MarkMemorise; CokCampProgramTests (oracle cok_camp_oracle.py); live: CampScreens Memorize (CampContext.CokSpells from ClientPlayer.CampContextFor); sort :0fb2 not read [?]; CoK's own slot box :0b24 not drawn (SpellLists.CokSlotBox, knight row and moon line [?])"],
+  "tpov_00af:001e": ["W", "CokMoons.Step; CokCampProgramTests.Midnight_advance_matches_the_program; live: GameClock.Advance (EclAreaLoopRules.ClockKrynnMoons on EclProfiles.Cok12) → CokMoons.Normalise → Midnight → Step; CokHostWiringTests.Coks_clock_runs_on_its_cells_and_moves_the_moons_at_midnight"],
+  "tpov_00af:0143": ["W", "CokMoons.Midnight; CokCampProgramTests; live: GameClock.Advance → CokMoons.Normalise (hours carry)"],
+  "tpov_00af:0459": ["W", "CokMoons.Normalise; CokCampProgramTests.Clock_carry_matches_the_program; live: GameClock.Advance (ClockKrynnMoons); the rest-time caller tpov_00af:0517 keeps the plain carry (original bug fixed, CampTime.Validate faithfulKrynnMoons)"],
+  "tpov_00af:0549": ["P", "GameClock.Advance on $4BC6 (EclProfiles.Cok12 ClockFirstCell, read s220 with retrore: 7 words, unit stepped count times through :0459, then :0171 effect timeout); no CoK oracle yet"]
+}

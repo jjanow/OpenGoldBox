@@ -67,7 +67,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
     public Func<EclCharacter, int, int, int>? SotsbEffectTrigger { get; set; }
 
     /// <summary>DS:682A: the save type of the saving throw being rolled (read by class-12 handlers).</summary>
-    public int LastSaveType { get; private set; }
+    public int LastSaveType { get; internal set; }
 
     public event Action<string>? Diagnostic;
     /// <summary>DAMAGE applied to one creature (0x959F), for the text box.</summary>

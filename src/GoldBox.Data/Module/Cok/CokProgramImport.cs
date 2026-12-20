@@ -71,7 +71,7 @@ public static class CokProgramImport
                 ? PorRulesTables.DecodeExperience(ds, xp, Profile) : null,
             LevelStats = o.LevelTables is { } l && SlotGainTables(o, ds.Length) is { } gains
                 ? Guarded(() => PorRulesTables.DecodeLevelStats(ds, l.Thac0, null, null, l.Saves, l.ThiefBase, l.ThiefRace,
-                    l.ThiefDex, Profile, slotGains: gains))
+                    l.ThiefDex, Profile, classLevels: o.ClassLevels, slotGains: gains))
                 : null,
             AiSteps = o.AiSteps is { } ai && ai + 5 * 7 <= ds.Length ? PorRulesTables.DecodeAiSteps(ds, ai, Profile) : null,
             RandomItems = o.RandomItems is { } ri ? Guarded(() => PorRulesTables.DecodeRandomItems(ds, ri, Profile)) : null,

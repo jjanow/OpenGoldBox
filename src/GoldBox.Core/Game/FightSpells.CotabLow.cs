@@ -367,8 +367,8 @@ public sealed partial class FightSpells
                 case 8: y = ay - 1; break;
             }
             int terrain = map.Contents(x, y).Terrain;
-            if (terrain is not (0x1C or 0x1E))
-                continue;
+            if (terrain is not (0x1C or 0x1E) || (Cok && terrain == 0x1C))
+                continue; // CoK (tpov_00ba:320f) tests 0x1E squares only: it has one cloud list
             bool second = terrain == 0x1C;
             var list = second ? Effects.CotabClouds2 : Effects.CotabClouds;
             int cells = second ? 9 : 4;
@@ -405,6 +405,8 @@ public sealed partial class FightSpells
                 int ni = next is null ? -1 : list.IndexOf(next);
                 at = ni >= 0 ? ni : list.Count;
             }
+            if (Cok)
+                CokDispelRedrawSeen?.Invoke((byte)Aim.X, (byte)Aim.Y); // tpov_00ba:320f: tpov_0116:096b(8, 3, aim y, aim x)
         }
     }
 
@@ -663,10 +665,12 @@ public sealed partial class FightSpells
         rebound = terrain != 0 && map.Tables.Cost(terrain) == 0xFF && _fight.Memory.Read(CotabFireballRangeCell) == 1 && !rebound;
         if (slot != 0 && slot != lastSlot && map.SlotCreature(slot) is { } c)
         {
-            F.DamageFlags = 0x0C;
+            if (!Cok) // CoK's tpov_00ba:39bb leaves DS:6B31 to the spell routine (FightSpells.CokE.cs)
+                F.DamageFlags = 0x0C;
             bool saved = Effects.SavingThrow(c, saveType, 0);
             Effects.NonWeaponDamage(c, damage, 2, saved);
-            F.DamageFlags = 0;
+            if (!Cok)
+                F.DamageFlags = 0;
         }
     }
 

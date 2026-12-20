@@ -275,4 +275,45 @@ public partial class CotabSpellProgramTests
             Assert.Equal(asProgram ? 1 : 0, r.All[1].Effects.Count);
         }
     }
+
+    /// <summary>CoK's Dispel Magic (<c>tpov_00ba:320f</c>, hand reading): only 0x1E squares are tested (a cloudkill of
+    /// Curse's second list on a 0x1C square stays), and the view is redrawn on the aim after each 0x1E square; with
+    /// Curse's rules (<c>tpov_00c2:31e4</c>) both clouds go.</summary>
+    [OracleFact]
+    public void Cok_dispel_magic_tests_0x1e_squares_only()
+    {
+        foreach (bool cok in new[] { true, false })
+        {
+            var rec = new byte[0x1A6];
+            rec[0x109] = 20; // a cleric of level 20: chance 150 against a cloud caster with no magic-user level
+            string hex = Convert.ToHexString(rec);
+            var cells = new byte[1250];
+            Array.Fill(cells, (byte)23);
+            cells[10 * 50 + 10] = 0x1E; // the aim (step 0)
+            cells[10 * 50 + 9] = 0x1C;  // west of it (step 7)
+            string json = $$"""
+                {"kind":"lowroutine","spell":41,"current":0,"seed":7,"targets":[],"aim":[10,10],
+                 "creatures":[{"record":"{{hex}}","effects":[],"items":[]},{"record":"{{hex}}","effects":["2805001101","5b05002101"],"items":[]}],
+                 "cells":"{{Convert.ToHexString(cells)}}","places":[[3,3,1],[20,20,1]],
+                 "clouds1":[{"caster":1,"x":10,"y":10,"index":1,"tried":0,"under":[23,23,23,23,23,23,23,23,23],"used":[1,1,1,1,1,1,1,1,1]}],
+                 "clouds2":[{"caster":1,"x":9,"y":10,"index":2,"tried":0,"under":[23,23,23,23,23,23,23,23,23],"used":[1,1,1,1,1,1,1,1,1]}]}
+                """;
+            using var doc = JsonDocument.Parse(json);
+            var k = doc.RootElement;
+            var map = new CombatMap(Kit.Value.Tables);
+            var r = Build(k, _ => map, cok);
+            SetUpMap(k, r, map, []);
+            r.All[1][CreatureField.Levels + 5] = 0;
+            r.Spells.CotabDispelCellsAsProgram = false;
+            var redraws = new List<(int, int)>();
+            r.Spells.CokDispelRedrawSeen = (x, y) => redraws.Add((x, y));
+            r.Spells.Aim = (10, 10);
+            r.Effects.Cells.Spell = 41;
+            r.Spells.Routine(41, r.Current);
+            Assert.Empty(r.Effects.CotabClouds);
+            Assert.Equal(cok ? 1 : 0, r.Effects.CotabClouds2.Count);
+            Assert.Equal(cok ? [0x5B] : Array.Empty<byte>(), r.All[1].Effects.Select(e => e[0]).ToArray());
+            Assert.Equal(cok ? [(10, 10)] : Array.Empty<(int, int)>(), redraws.ToArray());
+        }
+    }
 }

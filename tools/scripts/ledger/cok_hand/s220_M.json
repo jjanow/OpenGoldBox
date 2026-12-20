@@ -1,0 +1,198 @@
+{
+  "tpov_003e:3f30": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_0044:10da": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_004a:0a40": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_004e:21f5": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_005b:1b60": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_0111:0ba8": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_0116:1359": [
+    "N",
+    "empty procedure (4 instructions, a bare return; the unit-init / empty-handler slot): nothing to port"
+  ],
+  "tpov_0116:00f2": [
+    "N",
+    "NEW in CoK but empty (4 instructions, a bare return; SotSB has the same pair at tpov_018b:00e3/:00ea): nothing to port"
+  ],
+  "tpov_0116:00f7": [
+    "N",
+    "NEW in CoK but empty (4 instructions, a bare return; SotSB has the same pair at tpov_018b:00e3/:00ea): nothing to port"
+  ],
+  "tpov_004e:04a9": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); view distance, EclVm's Curse rule (test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:0538": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); EncounterHost.DrawCotab / PictureCotab (display) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:0575": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); EncounterHost.DrawCotab (encounter draw; test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:06cc": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); lo/hi to word in EclVm (oracle) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:06f0": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); operand encoding in EclVm (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1138": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); SAVE of text in EclMemory (test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1354": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); operand encoding in EclVm (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:14fc": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); operand encoding in EclVm (test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:176e": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); the Pascal-string helper the menus call (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1885": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); ClientPlayer.HorizontalMenu, the HMENU helper (presentation; the party selection it calls is tpov_00a8:3334) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1a27": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); EclVm instructions and control flow (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1afd": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); EclVm instructions and control flow (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1b63": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); the GOSUB push in EclVm (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1f8b": [
+    "P",
+    "Curse's encounter routine with CoK's record offsets only (+0x198 for Curse's 0x1A5, next 0x17F; decompile diff s220); EclVm's port reads through the profile ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1990": [
+    "P",
+    "VMENU's menu call (caller tpov_003e:0f9d): Curse's code, except that CoK hands the menu routine tpov_00fd:1368 a fixed six-letter prompt (CS:1989) where Curse hands it the script's text; the choices and the result are unchanged, so presentation only: the CoK host's vertical menu shows the fixed prompt [?] (which line it lands on not read) ; runs only in tests until the CoK host"
+  ],
+  "tpov_004e:1bed": [
+    "P",
+    "CALL 0xC01E: Curse's step forward (16 x 16 wrap, event byte DS:6D89 and wall DS:6D88 read again) as EncounterHost.StepForward (PoR port, DOSBox-X capture edge_exit_east), plus DS:8850 := 1, the view redraw owed to the next CALL 0x2E10 (cok-ecl.md section 3.2; EncounterHost's ViewKept / view redraw); decompile diff s220: layout moves only ; runs only in tests until the CoK host"
+  ],
+  "tpov_005b:118e": [
+    "P",
+    "Curse's fight routine with one record offset moved (0x183, the combat-record pointer; decompile diff s220); the fight port reads it through CreatureLayout.Cok ; runs only in tests until the CoK host"
+  ],
+  "tpov_0111:0005": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); handler 73-139 dispatch stub (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0111:0033": [
+    "P",
+    "SortTargets: the same sort (list base DS:6A30 / count 6A32 for Curse's 6EAE / 6EB0; the modulo difference in the decompile is a decompiler artefact, the instructions match); Curse's targets oracle ; runs only in tests until the CoK host"
+  ],
+  "tpov_0111:03f1": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); Aim: EffectHandlers.CotabRays, FightSpells.SightWalk (Curse oracle) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0111:054a": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); Cast from the menu with no spell: FightMoves.FreeAttacksCotab (Curse oracle) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0077": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); combat map helper (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:00fc": [
+    "P",
+    "combat icon draw: Curse's code on CoK's record and DS offsets (decompile diff s220); CombatArt, display only ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0375": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); the map rebuild: FightMoves.MoveOneCotab (Curse oracle + test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0493": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); FightSpells.SlotAt (Curse oracle) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0500": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); FightSpells.CotabDimensionDoor (Curse oracle) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:096b": [
+    "P",
+    "the redraw of a creature's icon after a step: CoK draws it when status 0x188 = 10 (death throes pending, cok-combat.md section 2) or in play 0x189 is set, Curse only when in play; display only, so no rules port: a note for the CoK combat view (lanes/s220-M.md) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0ad8": [
+    "P",
+    "Curse's step-faced code on CoK's record offsets only (decompile diff s220): CombatChooser.CotabStepFaced / Fight.MakeAttackCotab through CreatureLayout.Cok (Curse oracle + test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0bcb": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); EffectHandlers caller helper (Curse oracle) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0bf3": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); combat-menu caller helper (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0c1b": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); trigger helper (PoR port) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:0c43": [
+    "P",
+    "same code as Curse's partner (decompile diff s220: data / string moves only); EffectHandlers.CotabGrab (Curse oracle + test) ; runs only in tests until the CoK host"
+  ],
+  "tpov_0116:10f3": [
+    "P",
+    "Curse's placement code on CoK's record and DS offsets (icon size +0xCF for Curse's +0xDE; decompile diff s220): CombatMap.PlaceCotab reads through the layout ; runs only in tests until the CoK host"
+  ],
+  "tpov_0044:0ea9": [
+    "P",
+    "the temple loop (cok-items.md section 7): a menu shell; its effects are CokTemple's entries (CokTempleProgramTests). Against Curse's loop the one change is the party selection: an extended H or P key (scan 0x48 Up, 0x50 Down) runs tpov_00a8:3334 where Curse took G / O (Home / End) to tpov_00af:32cf; the Client keeps its own arrows (standing decision, shop-format.md Party selection); not ported, needs the CoK host"
+  ],
+  "tpov_00a4:4d9e": [
+    "P",
+    "Train Character: CoK's body differs from Curse's tpov_00a7:4d07 (718 against 900 instructions: race 5 fighter / ranger caps by Strength 0x10, eight classes with the knight 7, level gains through tpov_00e6:11c7, the yes / no and the recalc tpov_00f7:0433); skimmed s220, not ported [?]: CoK has no training port (CotabHillsfarImport is Curse's), its own item"
+  ],
+  "tpov_003e:3063": [
+    "P",
+    "CLEARBOX: Curse's EclVm handler (tpov_003c:2d38) step for step; CoK only adds DS:4B4E := 0, a drawing flag (cok-ecl.md section 7.9), so nothing to port: the `Cok` handler set runs Curse's handler (CokProfileTests); P only because no CoK host runs it yet"
+  ],
+  "tpov_0116:0c9d": [
+    "P",
+    "the step probe: Curse's walk with the second flag on terrain 0x1D (Curse 0x1C), so 0x1C counts by its cost in CoK: CombatMap.ProbeCotab with Cok (CombatMap.CokProbeSecond), read by MonsterAi.CanStepCok; CokMapProgramTests.Probe_matches_tpov_0116_0c9d (oracle cok_map_oracle.py, 400 cases, fixture map.json); FightKit sets Cok for a CoK kit, but no CoK host yet; who lays 0x1D in CoK not read [?]"
+  ],
+  "tpov_00a4:257c": [
+    "P",
+    "the Constitution HP adjustment (effect handler 90): CokModify.ConAdjust, classes 2 / 4 / 7 (fighter, ranger, knight) where Curse has 2 / 3 / 4, so the paladin loses Con - 14 at 17+; CokMapProgramTests.ConAdjust_matches_tpov_00a4_257c (oracle cok_map_oracle.py, Con 3..19 x classes 0..9); its callers (CoK's Modify / Train / level HP) are not ported, so nothing calls it yet"
+  ],
+  "tpov_009a:0032": [
+    "P",
+    "CampSpells.PrepMinutes on CoK's layout, a memorised level 0 counts 1 (s220 fix); oracle cok_campprep_oracle.py, CokCampPrepProgramTests (300 cases); needs the CoK host for W"
+  ],
+  "tpov_009a:0fb2": [
+    "P",
+    "CampSpells.Sort with 58 slots; oracle cok_campprep_oracle.py, CokCampPrepProgramTests (300 cases)"
+  ]
+}

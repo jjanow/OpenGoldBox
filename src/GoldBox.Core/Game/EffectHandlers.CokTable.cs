@@ -167,7 +167,11 @@ public sealed partial class EffectHandlers
             Diag($"CoK effect handler {id}: outside the table DS:6B94 (ids 1..120); nothing done");
             return true;
         }
+        if (CokD1(id, c, node, removed) is { } d1) // group D1's own handlers (EffectHandlers.CokD1.cs)
+            return d1;
         var e = CokHandlers[id - 1];
+        if (CokD2(e.Routine, c, node, removed)) // group D2 (EffectHandlers.CokD2.cs)
+            return true;
         switch (e.Kind)
         {
             case CokEffectKind.Own:
@@ -188,27 +192,13 @@ public sealed partial class EffectHandlers
     {
         switch (e.Routine)
         {
-            case 0x00650208: CokEffect_00650208(id); return;
-            case 0x006504C2: CokEffect_006504C2(id); return;
-            case 0x00650BC9: CokEffect_00650BC9(id); return;
-            case 0x006515CD: CokEffect_006515CD(id); return;
-            case 0x006517EA: CokEffect_006517EA(id); return;
-            case 0x006518B9: CokEffect_006518B9(id); return;
-            case 0x00651C54: CokEffect_00651C54(id); return;
             case 0x00651DC5: CokEffect_00651DC5(id); return;
-            case 0x00651F97: CokEffect_00651F97(id); return;
             case 0x00652037: CokEffect_00652037(id); return;
             case 0x006523A4: CokEffect_006523A4(id); return;
             case 0x006524F4: CokEffect_006524F4(id); return;
             case 0x0065272A: CokEffect_0065272A(id); return;
             case 0x00652B5F: CokEffect_00652B5F(id); return;
             case 0x0065303C: CokEffect_0065303C(id); return;
-            case 0x0065363C: CokEffect_0065363C(id); return;
-            case 0x006537E8: CokEffect_006537E8(id); return;
-            case 0x006537FC: CokEffect_006537FC(id); return;
-            case 0x0065386A: CokEffect_0065386A(id); return;
-            case 0x00653876: CokEffect_00653876(id); return;
-            case 0x00653881: CokEffect_00653881(id); return;
             case 0x00BA4AB8: CokEffect_00BA4AB8(id); return;
             case 0x00BA4EEA: CokEffect_00BA4EEA(id); return;
             default:
@@ -220,32 +210,8 @@ public sealed partial class EffectHandlers
     private void CokEffectMissing(byte id, string address) =>
         Diag($"Missing: CoK effect handler {id} ({address}): CoK's own routine, not ported [?]; nothing done");
 
-    /// <summary><c>tpov_0065:0208</c> (CoK effect id 7): not ported [?].</summary>
-    private void CokEffect_00650208(byte id) => CokEffectMissing(id, "tpov_0065:0208");
-
-    /// <summary><c>tpov_0065:04c2</c> (CoK effect id 13): not ported [?].</summary>
-    private void CokEffect_006504C2(byte id) => CokEffectMissing(id, "tpov_0065:04c2");
-
-    /// <summary><c>tpov_0065:0bc9</c> (CoK effect id 32): not ported [?].</summary>
-    private void CokEffect_00650BC9(byte id) => CokEffectMissing(id, "tpov_0065:0bc9");
-
-    /// <summary><c>tpov_0065:15cd</c> (CoK effect id 48): not ported [?].</summary>
-    private void CokEffect_006515CD(byte id) => CokEffectMissing(id, "tpov_0065:15cd");
-
-    /// <summary><c>tpov_0065:17ea</c> (CoK effect id 58): not ported [?].</summary>
-    private void CokEffect_006517EA(byte id) => CokEffectMissing(id, "tpov_0065:17ea");
-
-    /// <summary><c>tpov_0065:18b9</c> (CoK effect id 60): not ported [?].</summary>
-    private void CokEffect_006518B9(byte id) => CokEffectMissing(id, "tpov_0065:18b9");
-
-    /// <summary><c>tpov_0065:1c54</c> (CoK effect id 66): not ported [?].</summary>
-    private void CokEffect_00651C54(byte id) => CokEffectMissing(id, "tpov_0065:1c54");
-
     /// <summary><c>tpov_0065:1dc5</c> (CoK effect id 67): not ported [?].</summary>
     private void CokEffect_00651DC5(byte id) => CokEffectMissing(id, "tpov_0065:1dc5");
-
-    /// <summary><c>tpov_0065:1f97</c> (CoK effect id 68): not ported [?].</summary>
-    private void CokEffect_00651F97(byte id) => CokEffectMissing(id, "tpov_0065:1f97");
 
     /// <summary><c>tpov_0065:2037</c> (CoK effect id 70): not ported [?].</summary>
     private void CokEffect_00652037(byte id) => CokEffectMissing(id, "tpov_0065:2037");
@@ -264,24 +230,6 @@ public sealed partial class EffectHandlers
 
     /// <summary><c>tpov_0065:303c</c> (CoK effect id 82): not ported [?].</summary>
     private void CokEffect_0065303C(byte id) => CokEffectMissing(id, "tpov_0065:303c");
-
-    /// <summary><c>tpov_0065:363c</c> (CoK effect id 109): not ported [?].</summary>
-    private void CokEffect_0065363C(byte id) => CokEffectMissing(id, "tpov_0065:363c");
-
-    /// <summary><c>tpov_0065:37e8</c> (CoK effect id 116): not ported [?].</summary>
-    private void CokEffect_006537E8(byte id) => CokEffectMissing(id, "tpov_0065:37e8");
-
-    /// <summary><c>tpov_0065:37fc</c> (CoK effect id 117): not ported [?].</summary>
-    private void CokEffect_006537FC(byte id) => CokEffectMissing(id, "tpov_0065:37fc");
-
-    /// <summary><c>tpov_0065:386a</c> (CoK effect id 118): not ported [?].</summary>
-    private void CokEffect_0065386A(byte id) => CokEffectMissing(id, "tpov_0065:386a");
-
-    /// <summary><c>tpov_0065:3876</c> (CoK effect id 119): not ported [?].</summary>
-    private void CokEffect_00653876(byte id) => CokEffectMissing(id, "tpov_0065:3876");
-
-    /// <summary><c>tpov_0065:3881</c> (CoK effect ids 5, 19, 24, 92): not ported [?].</summary>
-    private void CokEffect_00653881(byte id) => CokEffectMissing(id, "tpov_0065:3881");
 
     /// <summary><c>tpov_00ba:4ab8</c> (CoK effect id 4): not ported [?].</summary>
     private void CokEffect_00BA4AB8(byte id) => CokEffectMissing(id, "tpov_00ba:4ab8");

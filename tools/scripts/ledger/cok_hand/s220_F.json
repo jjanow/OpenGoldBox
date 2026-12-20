@@ -1,0 +1,21 @@
+{
+  "tpov_0047:0037": ["P", "AfterCombat.ShareCok (AfterCombat.Cok.cs; coins +0xEB only from non-party, PoolExperienceCok); CokAfterCombatTests.Share_matches_tpov_0047_0037 (cok_after_oracle.py --share, 600 cases); docs/re/cok-combat.md section 7; dispatched from AfterCombat.RunCotab (IsCok), live AfterCombat path for CoK wired by another lane"],
+  "tpov_0047:0379": ["P", "AfterCombat.AwardSotsb (= SotSB tpov_0072:032b); CokAfterCombatTests.Award_matches_tpov_0047_0379 (cok_after_oracle.py --award, 800 cases); docs/re/cok-combat.md section 7"],
+  "tpov_0047:0574": ["P", "AfterCombat.ResultsCotab with CokEndedEffects (list DS:038F, SotSB's eleven + 0x1F); hand reading against tpov_0072:0518 / tpov_0045:0556; no oracle of its own"],
+  "tpov_0047:0b23": ["P", "AfterCombat.CotabSummary on CoK; hand reading against tpov_0045:0abc; the CoK summary lines and DS:4B59 = 1 (taken as TypesText) [?]; no oracle"],
+  "tpov_0047:0df1": ["P", "VenueScreens.CotabItemPageFirstRow (same as tpov_0045:0d2b); hand reading"],
+  "tpov_0047:1493": ["P", "AfterCombat.CleanupCotab, SotSB's removal (tpov_0072:12b1; IsSotsb || IsCok); hand reading"],
+  "tpov_0047:1618": ["P", "Curse's NPC share tpov_0045:150e (FightRules.NpcTreasureShare); hand reading, CoK coin words [?]"],
+  "tpov_0047:185f": ["P", "AfterCombat.ReturnHeldCok (EncounterState.CokHeldItems, CokCanCarry seam for tpov_004a:034c); hand reading; the lost-item message text [?]; DS:609E filled by effect 67 tpov_0065:1dc5 (not ported)"],
+  "tpov_0047:1968": ["P", "AfterCombat.RunCotab on CoK (ReturnHeldCok first, FinishCotab clears $4CF5); hand reading against tpov_0045:17a2 / tpov_0072:17b8"],
+  "tpov_0058:040b": ["P", "Fight.RoundCok -> TurnsSotsb(order, RunCokDeathThroes) (= SotSB tpov_0089:089e, death throes after each turn); hand reading; Fight.Cok set by CokFight.Kit (ClientPlayer kit), CoK not startable in the Client yet"],
+  "tpov_0058:08d5": ["P", "FightMenu entries: Fight.CokYellOffered (race 5, no yeller DS:71A7) -> FightCommand.Yell -> Fight.CokYell (tpov_00db:0023); hand reading"],
+  "tpov_0058:0cad": ["P", "FightMenu.UndoMove on CoK (= SotSB tpov_0089:10a0); hand reading"],
+  "tpov_0058:0d9c": ["P", "FightMenu.MoveCotab loop (Sotsb || Fight.Cok; = SotSB tpov_0089); hand reading"],
+  "tpov_0058:1117": ["P", "PoR / Curse port with the CoK layout (tpov_0057:0f03); hand reading"],
+  "tpov_0058:121c": ["P", "FightMenu Done/Guard/Delay (Delay Sotsb || Cok, key 'D'); hand reading against tpov_0057:1003"],
+  "tpov_0058:14cf": ["P", "CotabLoadResult.Ds4FD7 (same as tpov_0057:11fa); hand reading"],
+  "tpov_0058:1604": ["P", "PoR / Curse port with the CoK layout (tpov_0057:132f); hand reading"],
+  "tpov_0058:1653": ["P", "empty routine (4 bytes), nothing to port"],
+  "tpov_00db:0023": ["P", "Fight.CokYell (kender yell: DS:71A7, Int > 3, other side, not helpless, save type 4, effect 0x5B, hook CokYelled); cleared in StartRoundsCok (tpov_005e:1c58); hand reading, no oracle (save tpov_00db:113a); the effect 0x5B handler belongs to the effect lane [?]"]
+}

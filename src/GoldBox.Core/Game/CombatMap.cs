@@ -140,13 +140,15 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// <param name="Terrain">0 when a cell is off the arena (and stays 0); else the terrain of highest move cost so
     /// far among the cells that are neither 0x1E nor 0x1C (ties: the later cell), starting from 23 with cost 1.</param>
     /// <param name="Has1E">A cell (met while the terrain was not yet 0) of terrain 0x1E.</param>
-    /// <param name="Has1C">A cell (met while the terrain was not yet 0) of terrain 0x1C.</param>
+    /// <param name="Has1C">A cell (met while the terrain was not yet 0) of terrain 0x1C (CoK: 0x1D, <see cref="CokProbeSecond"/>).</param>
     public readonly record struct CotabProbe(int Slot, int Terrain, bool Has1E, bool Has1C);
 
     /// <summary>
     /// Curse's <c>tpov_0121:0d04</c> (PoR 0x313F3, <see cref="Probe"/>): the same walk over the footprint cells, but
     /// terrain 0x1E and 0x1C set a flag each (its two extra out-arguments) instead of entering the terrain test; PoR's
-    /// 0x1E overrides the result instead. Confirmed under emulation (<c>cotab_ai_oracle.py</c>, "probe").
+    /// 0x1E overrides the result instead. Confirmed under emulation (<c>cotab_ai_oracle.py</c>, "probe"). CoK's
+    /// <c>tpov_0116:0c9d</c> is the same walk with its second flag on terrain 0x1D (<see cref="CokProbeSecond"/>), so
+    /// 0x1C enters the cost test there (<c>cok_map_oracle.py</c>, CokMapProgramTests).
     /// </summary>
     public CotabProbe ProbeCotab(EclCharacter c, int dir)
     {
@@ -156,6 +158,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
             return ProbeSotsb(c, dir); // tpov_018b:0c80 with four out bytes
         int crIdx = 0, terr = 23, best = 1;
         bool has1E = false, has1C = false;
+        int second = Cok ? CokProbeSecond : 0x1C;
         int slot = Slot(c);
         int x = (sbyte)_x[slot], y = (sbyte)_y[slot];
         for (int i = 0; i < IconCells; i++)
@@ -171,7 +174,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
                 terr = 0;
             else if (t == 0x1E)
                 has1E = true;
-            else if (t == 0x1C)
+            else if (t == second)
                 has1C = true;
             else if (Tables.Cost(t) >= best)
             {

@@ -1,0 +1,4 @@
+{
+  "tpov_0092:08d5": ["P", "overland step: CokOverland.Step (from-cells $4BF0/$4BF1, DS:1ED6/1EDF tables, clamp 0-37 / 0-14, 12 hours via AdvanceClock); CokOverlandTests; DOSBox-X trace walk_fight_addep 197 -> 291 lines (CokTraceReplayTests, vector 1's COMPARE [$4BC3] now matches); no live CoK caller yet (CoK host not wired)"],
+  "tpov_0092:0e77": ["P", "movement routine, overland branch only: CokOverland.TryStep (DS:4B49 = 3, $7EC9 < 0xFF); the 3D branch (mode 4: wall/door test tpov_010b:0573, door menu) is the area loop's step with Curse's door rules [?] not checked here; no live CoK caller yet"]
+}

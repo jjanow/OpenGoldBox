@@ -33,7 +33,7 @@ public sealed class CokEclMonsters(EncounterHost host)
     public void LoadMonster(ushort monster, ushort count, ushort picture)
     {
         int before = Host.State.Monsters.Count;
-        Host.LoadMonster(monster, count, picture);
+        Host.LoadMonsterShared(monster, count, picture);
         if (Host.State.Monsters.Count > before && Host.State.Monsters[before][Undead] != 0)
             UndeadCount = (UndeadCount + 1) & 0xFF; // a byte in the program
     }
@@ -42,7 +42,48 @@ public sealed class CokEclMonsters(EncounterHost host)
     /// money (DS:6B0C, 0x1C bytes) and the treasure list cleared.</summary>
     public void ClearMonsters()
     {
-        Host.ClearMonsters();
+        Host.State.Clear();
         UndeadCount = 0;
+    }
+
+    /// <summary>The record size CoK's loader allocates (GetMem 0x199, <c>tpov_004e:0437</c>).</summary>
+    public const int RecordSize = 0x199;
+
+    /// <summary>
+    /// CoK's monster loader <c>tpov_004e:0437</c> → <c>tpov_009e:161b</c>(record, id) (Curse's <c>tpov_00a1:329c</c>
+    /// with CoK's offsets, read s220): the MON block (disk DS:5782) copied as 0x199 bytes (a missing block: a message
+    /// and the program quits, <c>root:6140</c>; null here), the list pointers +0x143/+0x145, +0xE3/+0xE5 and
+    /// +0x17F..+0x186 zeroed, then with DS:5884 = 1 the SPC block as 9-byte effects (next +5) and the ITM block as
+    /// 0x3F-byte items (next +0x2A). No rolls. <paramref name="monster"/> is the content's record and its item and
+    /// effect lists (<see cref="IEncounterData.Monster"/>). HP (+0x197 current, +0x62 maximum) is stored as the block
+    /// has it.
+    /// </summary>
+    public static EclCharacter? Load(MonsterData? monster)
+    {
+        if (monster?.Record is not { Length: > 0 } block)
+            return null;
+        // (b) heap residue: a block shorter than 0x199 bytes makes the program copy past its end; zero here.
+        var record = new byte[RecordSize];
+        block.AsSpan(0, Math.Min(block.Length, RecordSize)).CopyTo(record);
+        foreach (int o in (int[])[0x143, 0x145, 0xE3, 0xE5, 0x17F, 0x181, 0x183, 0x185])
+            record[o] = record[o + 1] = 0;
+        var c = new EclCharacter(record, RecordSize, CreatureLayout.Cok);
+        c.Effects.AddRange(Chain(monster.Effects, EclCharacter.EffectRecordSize, 5));
+        c.Items.AddRange(Chain(monster.Items, EclCharacter.ItemRecordSize, 0x2A));
+        return c;
+    }
+
+    /// <summary>The loader's chain: the block's bytes cut into records of <paramref name="size"/> (a partial last one
+    /// zero-filled, (b) heap residue), each next pointer (4 bytes at <paramref name="link"/>) zeroed.</summary>
+    private static IEnumerable<byte[]> Chain(IReadOnlyList<byte[]> parts, int size, int link)
+    {
+        var bytes = parts.SelectMany(p => p).ToArray();
+        for (int o = 0; o < bytes.Length; o += size)
+        {
+            var r = new byte[size];
+            bytes.AsSpan(o, Math.Min(size, bytes.Length - o)).CopyTo(r);
+            r.AsSpan(link, 4).Clear();
+            yield return r;
+        }
     }
 }

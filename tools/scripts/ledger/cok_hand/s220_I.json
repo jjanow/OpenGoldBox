@@ -1,0 +1,21 @@
+{
+  "tpov_00db:057c": ["W", "EffectHandlers.CokClasses / CokTrigger (EffectHandlers.CokI.cs); CokEffectsProgramTests.Cok_dispatcher_lists_match_tpov_00db_057c (oracle cok_effects_oracle.py, 400 cases, all 32 classes); live: CokFight.Kit (Cok = true) → FightKit EffectHandlers { Cok } → Fight.Cok (class 0x18) and every fight Trigger → CokTrigger. The creature is a var parameter (pointer to the far pointer). CoK not startable in the Client yet"],
+  "tpov_00db:04f3": ["P", "EffectHandlers.CokMagicResistance; CokEffectsProgramTests.Cok_magic_resistance_matches_tpov_00db_04f3 (213 class 6/9 cases, 49 resisted); runs from CokTrigger, but the casting level tpov_00e6:29fe (EffectHandlers.CasterLevel) is set nowhere outside tests: level 0 with a diagnostic [?]"],
+  "tpov_00db:1743": ["P", "CokAbilities.Recalculate; CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743 (800 cases, records and effect 0x3E adds/removals); no live caller: CokItemCalls (item kinds 3/5) and CokTemple still to bind it"],
+  "tpov_00db:15db": ["P", "CokAbilities.Recalculate Better() (nested in :1743); checked through CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743; no live caller (as :1743)"],
+  "tpov_00db:1543": ["P", "EffectHandlers.StrengthFromCode via CokAbilities.Recalculate FromCode() (nested in :1743, effects 0x26/0x71/0x0C); checked through CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743; no live caller (as :1743)"],
+  "tpov_00db:1628": ["P", "CokAbilities.ConstitutionHitPoints Add() (nested in :1743, table DS:3903); checked through CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743; no live caller (as :1743); the HP bytes wrap past 255 (wide HP: lane Q)"],
+  "tpov_00db:0352": ["U", "the per-id trigger: CoK reaches EffectHandlers.TriggerEffect (Curse's tpov_00e3:027a), but the oracle scripts :0352 (logs the id only); its CoK body (143 vs 140 instructions) not compared"],
+  "tpov_00db:1285": ["U", "effect add: CokAbilities calls EffectHandlers.AddEffect; the 1743 oracle scripts :1285 and checks only its arguments (id 0x3E, 60 minutes, 255, removal on), not its body"],
+  "tpov_00db:0023": ["U", "effect handler 99: not read by lane I (handler lanes)"],
+  "tpov_00db:0c95": ["U", "effect handler 126: not read by lane I (handler lanes)"],
+  "tpov_00db:1062": ["U", "fight attack roll: not read by lane I"],
+  "tpov_00db:1261": ["U", "not read by lane I (spell damage helper)"],
+  "tpov_00db:1440": ["U", "effect removal at 0 HP: not read by lane I"],
+  "tpov_00db:14b7": ["U", "remove curse helper: not read by lane I (temple lane)"],
+  "tpov_00db:151a": ["U", "not read by lane I"],
+  "tpov_00db:1592": ["U", "Enlarge / Strength spell helper: not read by lane I"],
+  "tpov_00db:22b7": ["U", "not read by lane I"],
+  "tpov_00db:2510": ["U", "empty routine (unit init): not read by lane I"],
+  "tpov_00a8:22e4": ["U", "Join (cok-items.md section 9): read, not ported (backlog)"]
+}

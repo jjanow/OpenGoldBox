@@ -1,0 +1,30 @@
+{
+  "tpov_00db:057c": [
+    "W",
+    "CoK's effect dispatcher (EffectHandlers.CokI.cs CokTrigger, lane I; the 32 classes checked by hand against cok_effects_oracle.py's logs, its program test class not landed yet [?]); live caller: EclVm's CoK effect engine (Cok flag, EclVm.cs:215) and CokRollTrigger (EclVm.cs:223) -> EffectHandlers.EclTrigger -> Trigger -> CokTrigger, run by DAMAGE's to-hit / save (CokExploreRolls via CokEclRules, EclVm.Cok.cs:27-28); CokEncounterHostTests.A_cok_vm_binds_its_roll_trigger_to_coks_dispatcher"
+  ],
+  "tpov_0047:1968": [
+    "W",
+    "AfterCombat.RunCotab / FinishCotab on CoK; live caller EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep -> AfterCombatStepCotab for the CoK profile (EncounterHost.cs:611-613) -> AfterCombat.Run -> RunCotab; CokEncounterHostTests.A_cok_fight_that_ends_runs_coks_after_combat_share"
+  ],
+  "tpov_0047:0037": [
+    "W",
+    "AfterCombat.ShareCok (CokAfterCombatTests, 600 oracle cases); live caller EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep -> AfterCombatStepCotab for the CoK profile (EncounterHost.cs:611-613) -> AfterCombat.Run -> RunCotab -> ResultsCotab -> ShareCok (AfterCombat.Cotab.cs:123/187); CokEncounterHostTests.A_cok_fight_that_ends_runs_coks_after_combat_share (coins +0xEB into the pool)"
+  ],
+  "tpov_0047:0379": [
+    "W",
+    "AfterCombat.AwardSotsb (CokAfterCombatTests, 800 oracle cases); live caller EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep -> AfterCombatStepCotab for the CoK profile (EncounterHost.cs:611-613) -> AfterCombat.Run -> RunCotab -> ResultsCotab (award after ShareCok)"
+  ],
+  "tpov_0047:0574": [
+    "W",
+    "AfterCombat.ResultsCotab with CokEndedEffects (hand reading, lane F); live caller EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep -> AfterCombatStepCotab for the CoK profile (EncounterHost.cs:611-613) -> AfterCombat.Run -> RunCotab"
+  ],
+  "tpov_0047:1493": [
+    "W",
+    "AfterCombat.CleanupCotab, SotSB's removal (hand reading, lane F); live caller EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep -> AfterCombatStepCotab for the CoK profile (EncounterHost.cs:611-613) -> AfterCombat.Run -> RunCotab"
+  ],
+  "tpov_0047:185f": [
+    "W",
+    "AfterCombat.ReturnHeldCok (hand reading, lane F; CokCanCarry unbound on the host: every item fits [?]); live caller EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep -> AfterCombatStepCotab for the CoK profile (EncounterHost.cs:611-613) -> AfterCombat.Run -> RunCotab (AfterCombat.Cotab.cs:67)"
+  ]
+}

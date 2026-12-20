@@ -18,17 +18,22 @@ public sealed partial class EclVm
             {
                 _cokRules = new CokEclRules(PartyRules);
                 _cokRules.Diagnostic += Diag;
-                // ROB / DESTROY ITEMS unready a readied item through tpov_00a8:1ea7 (CokItems.Unready); the item's
-                // effect handler tpov_00a8:1d96 runs through CokItemHandler once the game binds it.
+                // ROB / DESTROY ITEMS unready a readied item through tpov_00a8:1ea7 (CokItems.Unready); its item
+                // handler tpov_00a8:1d96 (CokItems.Handler) runs on the VM's effect engine (CokItemCalls) unless the
+                // game binds its own (CokItemHandler).
                 _cokRules.Unready = (m, item) =>
+                    Game.CokItems.Unready(m, item, (on, it) => (CokItemHandler ?? DefaultCokItemHandler)(m, on, it));
+                // tpov_00db:0ffb / :113a ported (CokExploreRolls); the effect dispatcher :057c is CokRollTrigger.
+                _cokRules.ToHit = (m, t) => CokExploreRolls.ToHit(PartyRules, m, t, CokRollTrigger, Diag);
+                _cokRules.Save = (m, type, bonus) => CokExploreRolls.Save(PartyRules, m, type, bonus, CokRollTrigger, Diag);
+                // DESTROY ITEMS' tpov_00e6:0d20 per member: CoK's stat pass (CokRecalc, attached by the game).
+                _cokRules.Recalc = c =>
                 {
-                    if (CokItemHandler is null && item[0x3E] > 0x7F && item[0x36] == 0)
-                        Diag($"{m.Name}'s magic item unreadied without CoK's item handler tpov_00a8:1d96 (not wired)");
-                    Game.CokItems.Unready(m, item, CokItemHandler is { } h ? (on, it) => h(m, on, it) : null);
+                    if (CokStatRecalc is { } r)
+                        r(c);
+                    else
+                        Diag($"DESTROY ITEMS: {c.Name}'s stats not recalculated (CoK's tpov_00e6:0d20 needs the program's data segment: not attached)");
                 };
-                // tpov_00db:0ffb / :113a ported (CokExploreRolls); the effect dispatcher :057c is still a seam.
-                _cokRules.ToHit = (m, t) => CokExploreRolls.ToHit(PartyRules, m, t, null, Diag);
-                _cokRules.Save = (m, type, bonus) => CokExploreRolls.Save(PartyRules, m, type, bonus, null, Diag);
             }
             return _cokRules;
         }
@@ -38,6 +43,21 @@ public sealed partial class EclVm
     /// (<see cref="Game.CokItems.Handler"/> with the game's <see cref="Game.ICokItemsCalls"/>). Null: skipped with a
     /// diagnostic.</summary>
     public Action<EclCharacter, bool, byte[]>? CokItemHandler { get; set; }
+
+    /// <summary>The item handler without a game's: <see cref="Game.CokItems.Handler"/> through
+    /// <see cref="Game.CokItemCalls"/> on <see cref="Effects"/> (the effect removal; the item effect tpov_00db:01a8 and
+    /// the Strength pass tpov_00db:1743 are not ported and give a diagnostic [?]).</summary>
+    private void DefaultCokItemHandler(EclCharacter m, bool readied, byte[] item) =>
+        Game.CokItems.Handler(m, readied, item, _cokItemCalls ??= new Game.CokItemCalls(Effects, Diag));
+
+    private Game.CokItemCalls? _cokItemCalls;
+
+    /// <summary>CoK's effect dispatcher <c>tpov_00db:057c</c>(member, class, roll) → roll, for the to-hit (class 16)
+    /// and saving throw (class 12) of DAMAGE (<see cref="Game.EffectHandlers"/>' CokTrigger, EffectHandlers.CokI.cs): set
+    /// by the constructor for the CoK profile to <see cref="Effects"/>' <see cref="Game.EffectHandlers.EclTrigger"/>; a
+    /// game may bind another. Null: the rules' attached hook, else the roll stays (a diagnostic when the member carries
+    /// effects).</summary>
+    public Func<EclCharacter, int, int, int>? CokRollTrigger { get; set; }
 
     /// <summary>CoK ADDNPC's stat recalculation tpov_00e6:0d20 (null: skipped with a diagnostic).</summary>
     public Action<EclCharacter>? CokStatRecalc { get; set; }

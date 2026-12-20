@@ -1,0 +1,118 @@
+{
+  "tpov_0065:3009": [
+    "P",
+    "id 81: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:31bc": [
+    "P",
+    "id 86: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:31cf": [
+    "P",
+    "id 87: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:31e2": [
+    "P",
+    "id 88: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3258": [
+    "P",
+    "id 91: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:32a8": [
+    "P",
+    "id 94: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); Con outside 4..20 fixed (original-bugs.md), CokFaithfulConResidue for the oracle; runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3449": [
+    "P",
+    "id 102: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:349c": [
+    "P",
+    "id 105: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3619": [
+    "P",
+    "id 108: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:363c": [
+    "P",
+    "id 109: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3643": [
+    "P",
+    "id 110: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); negative level sum fixed as the signed quotient (original-bugs.md), CokFaithfulLevelDivide; runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3692": [
+    "P",
+    "id 111: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:376f": [
+    "P",
+    "id 114: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:37b0": [
+    "P",
+    "id 115: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:37e8": [
+    "P",
+    "id 116: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:37fc": [
+    "P",
+    "id 117: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:386a": [
+    "P",
+    "id 118: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3876": [
+    "P",
+    "id 119: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); runs only in tests until the CoK host"
+  ],
+  "tpov_0065:3888": [
+    "P",
+    "id 120: EffectHandlers.CokD2; CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); DS:713C not modelled [?]; runs only in tests until the CoK host"
+  ],
+  "tpov_0065:000d": [
+    "P",
+    "ParalysingHit (same code); reached by ids 81/88 in CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json)"
+  ],
+  "tpov_0065:1b55": [
+    "P",
+    "EffectHandlers.CokPoisonAttack; reached by ids 86/87 in CokEffectsD2Tests (oracle cok_effects_d2_oracle.py, effects_d2.json); effect 0x74's param never set in the trials [?]"
+  ],
+  "tpov_0065:00ba": [
+    "P",
+    "EffectHandlers.CokAddEffectIfNoLock = Curse's AddEffectIfNoLock (0xEC7A), hand reading s220 lane D2/D2F (cok12 decompile vs the port); no CoK caller yet"
+  ],
+  "tpov_0065:1330": [
+    "P",
+    "EffectHandlers.CokDodgeMissile = DodgeMissile (PoR 0xFC07), hand reading s220 lane D2/D2F (cok12 decompile vs the port): weapon +0x147, distance tpov_00e6:2888 > 1, 1d100 <= chance, CS:1326 row 10, DS:6B30=0, 6B3B=0xFF, 6B3C-1"
+  ],
+  "tpov_0065:325f": [
+    "P",
+    "id 93: EffectHandlers.CokD2, hand reading s220 lane D2/D2F (cok12 decompile vs the port): PoR's 94: missile (288d:13a9) item table DS:588D byte 7 & 0x81 -> damage halved; not in the oracle trials"
+  ],
+  "tpov_0065:33a7": [
+    "P",
+    "id 100: EffectHandlers.CokD2, hand reading s220 lane D2/D2F (cok12 decompile vs the port): PoR's 115: item byte 7 == 0 or bit 0 -> damage halved; not in the oracle trials"
+  ],
+  "tpov_0065:3406": [
+    "P",
+    "id 101: EffectHandlers.CokD2, hand reading s220 lane D2/D2F (cok12 decompile vs the port): weapon +0x147 type 0x36 -> damage 1d6+1 (tpov_00db:1261); weapon segment dropped by Ghidra [?]; not in the oracle trials"
+  ],
+  "tpov_0065:3450": [
+    "P",
+    "id 103: EffectHandlers.CokD2, hand reading s220 lane D2/D2F (cok12 decompile vs the port): PoR's 119: no missile or +0x32 == 0, and +0x5A < 7 or +0xD6 < 4 (signed) -> damage 0; not in the oracle trials"
+  ],
+  "tpov_0065:34f9": [
+    "P",
+    "id 107: EffectHandlers.CokD2, hand reading s220 lane D2/D2F (cok12 decompile vs the port): Curse's berserk tpov_0064:27e0 on the CoK layout (EffectHandlers.CotabBerserk); not in the oracle trials"
+  ],
+  "tpov_0065:36e1": [
+    "P",
+    "id 112: EffectHandlers.CokD2, hand reading s220 lane D2/D2F (cok12 decompile vs the port): Curse's Fire Shield 0x8F (CotabFireShield): distance < 2, damage doubled, flags 8, CS:36D5, tpov_00db:1db7; not in the oracle trials"
+  ]
+}

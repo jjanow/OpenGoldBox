@@ -186,9 +186,12 @@ public static class FightRules
     public static bool HasRangedWeapon(EclCharacter c, BaseItemTable items) =>
         Equipment(c, items)[SlotWeapon] is { } w && items[w[0x2E], BaseItemTable.Range] > 1;
 
-    /// <summary>START 0x39E6: a ranged weapon whose flags have both bit 2 and bit 4 (0x14).</summary>
+    /// <summary>START 0x39E6: a ranged weapon whose flags have both bit 2 and bit 4 (0x14). A CoK record (its layout)
+    /// also takes the weapon type 0x43 whatever its flags (<c>tpov_00e6:30bd</c>, <see cref="CokRecordRules.HasThrowableWeapon"/>).</summary>
     public static bool HasThrowableWeapon(EclCharacter c, BaseItemTable items) =>
-        HasRangedWeapon(c, items) && (items[Equipment(c, items)[SlotWeapon]![0x2E], BaseItemTable.Flags] & 0x14) == 0x14;
+        ReferenceEquals(c.Layout, CreatureLayout.Cok)
+            ? CokRecordRules.HasThrowableWeapon(Equipment(c, items)[SlotWeapon], items)
+            : HasRangedWeapon(c, items) && (items[Equipment(c, items)[SlotWeapon]![0x2E], BaseItemTable.Flags] & 0x14) == 0x14;
 
     /// <summary>
     /// START 0x3A2B: the item a ranged attack uses up. Weapon flags bit 4 (thrown) → the weapon; then, when bit 3 is

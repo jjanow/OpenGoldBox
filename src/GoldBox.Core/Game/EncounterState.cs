@@ -53,6 +53,11 @@ public sealed class EncounterState
     /// </summary>
     public byte[]? LastThrownItem { get; set; }
 
+    /// <summary>CoK DS:609E: items held away from their owners during a fight (0x47-byte nodes: the item, the owner's far
+    /// pointer +0x3F), filled by effect 67's routine <c>tpov_0065:1dc5</c> [?] (not ported) and given back after combat
+    /// by <c>tpov_0047:185f</c> (<see cref="AfterCombat"/>).</summary>
+    public List<(EclCharacter Owner, byte[] Item)> CokHeldItems { get; } = [];
+
     /// <summary>
     /// Display bookkeeping: DS:84E3, the sprite on screen (the picture's DS:84E0 is <see cref="Ecl.EclMemory.PictureShown"/>,
     /// which the VM clears too). Not compared with captures.

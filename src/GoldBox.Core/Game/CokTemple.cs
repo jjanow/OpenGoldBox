@@ -42,7 +42,7 @@ public interface ICokTempleCalls
 /// and the poison cure sets HP 1 when 0 and puts the member back in play (status 0). Confirmed under emulation:
 /// <c>tools/scripts/cok_temple_oracle.py</c>, <c>CokTempleProgramTests</c>. Original bugs fixed (docs/re/original-bugs.md;
 /// <see cref="AsProgram"/> keeps the program's way): Heal removes the diseases
-/// without the lock; a pool worth more than 65535 steel keeps only 16 bits after paying (<see cref="CokShop.Pay"/>).
+/// without the lock; Raise Dead keeps the permanent Constitution and takes max HP by PoR's rule (see RaiseDead); a pool worth more than 65535 steel keeps only 16 bits after paying (<see cref="CokShop.Pay"/>).
 /// </summary>
 public sealed class CokTemple(ICokTempleCalls calls)
 {
@@ -60,10 +60,14 @@ public sealed class CokTemple(ICokTempleCalls calls)
     public static readonly byte[] Diseases = [0x1F, 0x22, 0x2B, 0x2C, 0x32, 0x39];
 
     public const int Status = 0x188, InPlay = 0x189, Hp = 0x197, HpMax = 0x62, HpRolled = 0x11B, Con = 0x19,
-        Levels = 0xF9, LevelAtChange = 0xD7, Race = 0x5A, ItemCursed = 0x36;
+        ConPermanent = 0x18, Levels = 0xF9, LevelAtChange = 0xD7, Race = 0x5A, ItemCursed = 0x36;
 
     /// <summary>[Test seam] The program's way for the bugs fixed here (see the class summary).</summary>
     public bool AsProgram { get; init; }
+
+    /// <summary>CoK's class table DS:3903 (<see cref="CokAbilities.ClassLevels"/>) for the fixed Raise Dead's max HP;
+    /// null (a module without it): max HP is left as it is (rule (b)).</summary>
+    public byte[]? ClassLevels { get; init; }
 
     /// <summary>Prices in steel (the immediates the entries pass to <c>:00f2</c>).</summary>
     public static ushort Price(Cure cure) => cure switch
@@ -215,8 +219,12 @@ public sealed class CokTemple(ICokTempleCalls calls)
     /// unlock; HP 1, status 0, in play 1; Constitution 0x19 − 1 when above 0. Max HP: d = max HP − rolled HP (0 when
     /// not above); from Constitution 14 up s = Σ over levels &gt; 0 (index 2: (Con − 14) × level, else level, × 2 from
     /// Con 16), bytes; d div s when s ≠ 0; max HP − d when Con &lt; 17, the index-2 level is above 0, or 0xD7 is below
-    /// it. <c>[?]</c> Curse's fixes (user s105 / s61: the permanent Constitution, max HP by the Constitution rule) are not
-    /// applied: CoK's permanent Constitution byte and Constitution table were not read.
+    /// it. <b>Original bugs, fixed as Curse's (user s105 / s61, <see cref="CotabVenues"/>; docs/re/original-bugs.md CoK
+    /// section; <see cref="AsProgram"/> keeps the program's way):</b> the permanent Constitution 0x18 − 1 too, when
+    /// above 0 (the program keeps it, so the next recalculation <c>tpov_00db:1743</c>(4) gives the point and its hit
+    /// points back), and max HP loses what the lost point gave by CoK's own Constitution rule
+    /// (<see cref="CokAbilities.ConstitutionHitPoints"/> at the old minus at the new Constitution), never below 1; without
+    /// the class table (<see cref="ClassLevels"/>) max HP is left as it is (rule (b)).
     /// </summary>
     private void RaiseDead(EclCharacter c)
     {
@@ -226,9 +234,19 @@ public sealed class CokTemple(ICokTempleCalls calls)
         r[Hp] = 1;
         r[Status] = 0;
         r[InPlay] = 1;
+        byte oldCon = r[Con];
         if (r[Con] != 0)
             r[Con]--;
         byte con = r[Con];
+        if (!AsProgram)
+        {
+            if (r[ConPermanent] != 0)
+                r[ConPermanent]--;
+            if (CokAbilities.ConstitutionHitPoints(c, oldCon, ClassLevels) is { } before
+                && CokAbilities.ConstitutionHitPoints(c, con, ClassLevels) is { } after && before > after)
+                r[HpMax] = (byte)Math.Max(1, r[HpMax] - (before - after));
+            return;
+        }
         byte d = r[HpRolled] < r[HpMax] ? (byte)(r[HpMax] - r[HpRolled]) : (byte)0;
         if (con <= 0x0D)
             return;

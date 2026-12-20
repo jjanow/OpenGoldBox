@@ -1,0 +1,17 @@
+{
+  "tpov_00f7:0b9f": ["P", "CokRecalc.ThiefSkills (CokRaceThiefSkills folded in; race rows fixed as an original bug, FaithfulThiefRaceRows keeps the program's reading); CokExploreProgramTests.Thief_skills_match_the_program (cok_race_oracle.py, 600 cases) + CokRecalcTests (cok_recalc_oracle.py) + CokRecalcTests.Thief_race_rows_read_the_matching_curse_row_unless_faithful; no live caller until the CoK host builds a kit"],
+  "tpov_00f7:0efb": ["P", "CokRecalc.SecondClassActive; runs untrapped inside cok_recalc_oracle.py's :0433 and cok_race_oracle.py's :0b9f (CokRecalcTests, CokExploreProgramTests); no live caller until the CoK host"],
+  "tpov_00f7:0df3": ["P", "CokRecordRules.FirstClass(r, OldLevels) (human = race 6; Curse's FightSpells.FirstClassCotab hardcodes 7); CokRecordRulesTests (cok_record_oracle.py, 600 cases); no CoK caller yet"],
+  "tpov_00f7:0e4f": ["P", "CokRecordRules.FirstClass(r, Levels); CokRecordRulesTests (cok_record_oracle.py, 600 cases); no CoK caller yet"],
+  "tpov_00f7:0f24": ["N", "empty routine (4 bytes, returns at once): nothing to port"],
+  "tpov_00e6:1276": ["P", "SotsbRecalc.DexAc via CokRecalc.Stat and CokRecordRules.DexAc; CokRecalcTests (cok_recalc_oracle.py) + CokRecordRulesTests (cok_record_oracle.py); no live caller until the CoK host"],
+  "tpov_00e6:12f8": ["P", "SotsbRecalc.DexMissile via CokRecalc and CokRecordRules.DexMissile; CokRecalcTests + CokRecordRulesTests (cok_record_oracle.py); no live caller until the CoK host"],
+  "tpov_00e6:137a": ["P", "Carrying.StrengthCode via CokRecalc.Code (encumbrance); CokRecalcTests (cok_recalc_oracle.py runs it untrapped; the stray-stack-byte case is not exercised [?]); no live caller until the CoK host"],
+  "tpov_00e6:1412": ["P", "CokRecalc.StrHit (CoK layout); CokRecalcTests (cok_recalc_oracle.py runs it untrapped); no live caller until the CoK host"],
+  "tpov_00e6:14b5": ["P", "CokRecalc.StrDamage (CoK layout); CokRecalcTests (cok_recalc_oracle.py runs it untrapped); no live caller until the CoK host"],
+  "tpov_00e6:2666": ["P", "CokRecordRules.SideZero (rec 0x18A == 0); CokRecordRulesTests (cok_record_oracle.py, 600 cases); the Curse callers (EffectHandlers.CotabConeBreath) are not CoK-bound"],
+  "tpov_00e6:3043": ["P", "CokRecordRules.HasRangedWeapon (ITEMS +0x0C >= 2); CokRecordRulesTests (cok_record_oracle.py, 600 cases); FightRules.HasRangedWeapon (Curse) is the fight's caller, same test, not switched to CoK"],
+  "tpov_00e6:30bd": ["P", "CokRecordRules.HasThrowableWeapon (CoK adds type 0x43, which FightRules.HasThrowableWeapon lacks); CokRecordRulesTests (cok_record_oracle.py, 600 cases); the fight still calls Curse's version [?]"],
+  "tpov_00e6:0cdb": ["P", "same code as Curse 00ed:0bdb (ledger SAME): Curse's port (Fight.RollAttacksCotab ...) oracle-checked on Curse only; no CoK oracle; CoK's effect ids not checked [?]"],
+  "tpov_00e6:2888": ["P", "same code as Curse 00ed:2708 (ledger SAME): Curse's distance port, oracle-checked on Curse only; no CoK oracle"]
+}

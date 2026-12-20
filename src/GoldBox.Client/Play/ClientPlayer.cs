@@ -1027,6 +1027,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 Trade = camp.Trade, State = camp.State, Spells = camp.Spells, Rest = camp.Rest, Memory = camp.Memory,
                 Cast = camp.Cast, Resources = camp.Resources, Save = l => SaveGame(l, 0), Saves = camp.Saves, Quit = camp.Quit,
                 EditIcon = camp.EditIcon, Highlight = camp.Highlight, Features = camp.Features,
+                CokSpells = camp.CokSpells, RulesProfile = camp.RulesProfile,
             },
             State = hall,
             Text = Resources.HallTexts,
@@ -1960,7 +1961,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // the callouts, clouds, breath, swallow, blast; sotsb-party.md section 6, s156 / s157; settled s164)
             Sotsb = IsSotsb(),
             // SotSB: the touch spells' recalculation tpov_0151:2141 (FightSpells.SotsbTouch)
-            Recalculate = IsSotsb() ? game?.Vm.SotsbStatRecalc : null,
+            Recalculate = IsSotsb() ? game?.Vm.SotsbStatRecalc
+                : kit is { Cok: true } ? game?.Vm.CokStatRecalc // CoK: its stat pass tpov_00e6:0d20 (CokRecalc, PorGame.WireCok)
+                : null,
+            // CoK: its dispatch (EffectHandlers.CokTable) over Curse's handlers (s220 lane W)
+            Cok = kit is { Cok: true },
         };
         if (game is not null)
             effects.SotsbAgeChanged = game.Memory.SotsbAgeChanged; // SotSB DS:7D44: Haste outside a fight counts at the next fight's end
@@ -2227,6 +2232,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         {
             Trade = t,
             Highlight = MenuHighlight,
+            // CoK (s220 lane W): Memorize's rules tpov_009a (CokCampSpells) and MOONS (the rules profile "cok-1.2")
+            CokSpells = game?.Kit is { Cok: true } ? new CokCampSpells(table) : null,
+            RulesProfile = game?.Content.Game.Rules,
             State = state,
             Spells = spells,
             Rest = rest,

@@ -96,6 +96,42 @@ public class CokTempleProgramTests
         Assert.Equal(400, n);
     }
 
+    /// <summary>The fixed Raise Dead (docs/re/original-bugs.md CoK section): the permanent Constitution 0x18 drops with
+    /// the current one, and max HP loses what the point gave by CoK's Constitution rule (DS:3903, Con 17 to 16 on a
+    /// level-5 class 2 warrior); the program's way keeps 0x18 and takes PoR's per-class sum.</summary>
+    [Fact]
+    public void Fixed_raise_dead_lowers_permanent_con_and_max_hp_by_cok_rule()
+    {
+        byte[] table = [10, 15, 10, 10, 11, 12, 11, 10];
+        EclCharacter Dead()
+        {
+            var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+            c.Record[CokTemple.Status] = 6;
+            c.Record[CokTemple.Race] = 6;
+            c.Record[CokTemple.Con] = 17;
+            c.Record[CokTemple.ConPermanent] = 17;
+            c.Record[CokTemple.Levels + 2] = 5;
+            c.Record[CokTemple.HpRolled] = 30;
+            c.Record[CokTemple.HpMax] = (byte)(30 + CokAbilities.ConstitutionHitPoints(c, 17, table)!.Value);
+            CokShop.SetSteel(c, 6000);
+            return c;
+        }
+        var fixedC = Dead();
+        byte lost = (byte)(CokAbilities.ConstitutionHitPoints(fixedC, 17, table)!.Value - CokAbilities.ConstitutionHitPoints(fixedC, 16, table)!.Value);
+        Assert.True(lost > 0);
+        byte maxBefore = fixedC.Record[CokTemple.HpMax];
+        Assert.True(new CokTemple(new Calls([], "Y", 1)) { ClassLevels = table }.Run(CokTemple.Cure.RaiseDead, fixedC, new uint[16]));
+        Assert.Equal(16, fixedC.Record[CokTemple.Con]);
+        Assert.Equal(16, fixedC.Record[CokTemple.ConPermanent]);
+        Assert.Equal(maxBefore - lost, fixedC.Record[CokTemple.HpMax]);
+        Assert.Equal(1, fixedC.Record[CokTemple.Hp]);
+
+        var program = Dead();
+        Assert.True(new CokTemple(new Calls([], "Y", 1)) { AsProgram = true, ClassLevels = table }.Run(CokTemple.Cure.RaiseDead, program, new uint[16]));
+        Assert.Equal(16, program.Record[CokTemple.Con]);
+        Assert.Equal(17, program.Record[CokTemple.ConPermanent]);
+    }
+
     private sealed class Calls(HashSet<byte> effects, string answers, byte dice) : ICokTempleCalls
     {
         public readonly List<string> Log = [];

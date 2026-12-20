@@ -123,6 +123,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// bit 7, then bytes of readable items above 0x7F). The base hours go to record 0x2C.
     /// SotSB (<c>tpov_00e1:0023</c>, record 0x69): a memorised level 0 counts 1, and a bundle (type 0x49) is read through
     /// its pieces (the whole +0x3F chain), not its own bytes (<c>sotsb_scribe_oracle.py</c>).
+    /// CoK (<c>tpov_009a:0032</c>, record 0x58): a memorised level 0 counts 1 as in SotSB (<c>cok_camp_oracle.py</c>).
     /// </summary>
     public ushort PrepMinutes(EclCharacter c)
     {
@@ -132,8 +133,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             if (c[Memorised + i] > 0x7F)
             {
                 byte l = (byte)Level(c[Memorised + i]);
-                if (l == 0 && SotsbSlots(c))
-                    l = 1; // SotSB tpov_00e1:0023: a memorised spell of level 0 counts 1 (its scroll bytes do not)
+                if (l == 0 && (SotsbSlots(c) || ReferenceEquals(c.Layout, CreatureLayout.Cok)))
+                    l = 1; // SotSB tpov_00e1:0023, CoK tpov_009a:0032: a memorised level 0 counts 1 (scroll bytes do not)
                 if (l > maxMem) maxMem = l;
                 sumMem += l;
             }

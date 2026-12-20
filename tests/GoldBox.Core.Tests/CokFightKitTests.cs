@@ -80,15 +80,26 @@ public sealed class CokFightKitTests
             Assert.True(get(prog.Tables!)!.SequenceEqual(get(kit.Tables!)!), name);
         for (int id = 1; id <= 107; id++)
             Assert.Equal(prog.Spells![id], kit.Spells![id]);
+        Assert.Equal(prog.CotabClassLevels, kit.CotabClassLevels);
+    }
+
+    /// <summary>The kit carries CoK's class table DS:3903 (located through its reader) for <c>tpov_00db:1743</c>, and a
+    /// CoK engine's ability recalculation runs CoK's routine (<see cref="CokAbilities"/>) with it.</summary>
+    [CokFact]
+    public void Kit_carries_cok_class_levels_for_the_ability_recalculation()
+    {
+        var kit = FromProgram.Value;
+        Assert.Equal(CokAbilities.ClassLevelsDs, CokProgram.ClassLevelsBase(Krynn.Value.Program));
+        Assert.Equal(CokAbilities.ClassLevels(Krynn.Value.Program.Ds), kit.CotabClassLevels);
+        Assert.Equal(new byte[] { 10, 15, 10, 10, 11, 12, 11, 10 }, kit.CotabClassLevels);
     }
 
     [CokFact]
     public void Curse_shaped_tables_stay_null()
     {
-        // [?] CoK's partners of Curse's DS:3EBB (class levels), DS:44AB (magic-user slot rows) are not located, and
-        // Restoration's CoK reading of the experience rows is not checked.
+        // [?] CoK's partner of Curse's DS:44AB (magic-user slot rows) is not located, and Restoration's CoK reading of
+        // the experience rows is not checked.
         var kit = FromProgram.Value;
-        Assert.Null(kit.CotabClassLevels);
         Assert.Null(kit.CotabMageSlotRows);
         Assert.Null(kit.CotabExperienceRows);
         Assert.Equal(10 * FightKit.CokExperienceStride, kit.CokExperienceRows!.Length);
@@ -125,4 +136,25 @@ public sealed class CokFightKitTests
     [Fact]
     public void Rules_of_another_profile_give_no_kit() =>
         Assert.Null(CokFight.Kit(new PorRulesSet(), new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count])));
+
+    /// <summary>A CoK engine's <see cref="EffectHandlers.CotabRecalculate"/> runs <c>tpov_00db:1743</c>
+    /// (<see cref="CokAbilities.Recalculate"/>), not Curse's <c>tpov_00e3:18d9</c>: a level-3 class 3 (a warrior to
+    /// Curse, not to CoK) with Constitution 17.</summary>
+    [Fact]
+    public void Cok_engine_recalculates_abilities_with_cok_routine()
+    {
+        byte[] table = [10, 15, 10, 10, 11, 12, 11, 10];
+        EclCharacter Make()
+        {
+            var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+            c[CreatureField.AbilitiesPermanent + 4] = 17;
+            c[CreatureField.Levels + 3] = 3;
+            return c;
+        }
+        var viaEngine = Make();
+        new EffectHandlers(_ => 0) { Cok = true, Cotab = true, CotabClassLevels = table }.CotabRecalculate(4, viaEngine);
+        var viaCok = Make();
+        CokAbilities.Recalculate(4, viaCok, table, new EffectHandlers(_ => 0) { Cok = true, Cotab = true });
+        Assert.Equal(viaCok.Record, viaEngine.Record);
+    }
 }

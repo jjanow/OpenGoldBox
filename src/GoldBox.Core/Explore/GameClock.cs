@@ -49,6 +49,11 @@ public static class GameClock
         for (int k = 1; k <= count; k++)
         {
             t[unit & 0xFF]++;
+            if (rules.ClockKrynnMoons)
+            {
+                Game.CokMoons.Normalise(t, memory.Party, memory); // CoK tpov_00af:0549 → :0459 (the moons at midnight)
+                continue;
+            }
             // SotSB tpov_010c:0240: the year carry also sets DS:7D44 (the next fight's end runs the ageing test)
             if (Normalise(t, memory.Party, rules.ClockYearLimit, rules.ClockYearWraps) && rules.ClockYearWraps)
                 memory.SotsbAgeChanged.Value = 1;

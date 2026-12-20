@@ -78,7 +78,7 @@ public sealed partial class AfterCombat
 
     /// <summary><c>tpov_0072:032b</c>: only while $4CF5 = 0, every creature in play and not animated gets its part
     /// (+0x12C).</summary>
-    private void AwardSotsb(List<EclCharacter> list, int share)
+    internal void AwardSotsb(List<EclCharacter> list, int share)
     {
         if (_memory.Read(SotsbNoExperienceCell) != 0)
             return;

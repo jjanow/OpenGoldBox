@@ -37,7 +37,7 @@ public sealed partial class Fight
     /// so the same slot runs again (its turn lowers 0x14 to 0x13); Delay (<c>tpov_0089:1614</c>, <see cref="Delay"/>)
     /// moves the creature to the end of the order and DS:8F4A − 1, so the next creature takes its slot.
     /// </summary>
-    internal void TurnsSotsb(List<EclCharacter> order)
+    internal void TurnsSotsb(List<EclCharacter> order, Action? afterTurn = null)
     {
         _sotsbOrder = order;
         int again = 0;
@@ -46,6 +46,7 @@ public sealed partial class Fight
             var c = _sotsbOrder[_sotsbSlot];
             _sotsbDelayed = false;
             TurnSotsb(c);
+            afterTurn?.Invoke(); // CoK tpov_0058:0172: the death throes tpov_00db:2375 after every turn
             bool repeat = _sotsbDelayed || Record(c).InitiativeValue == SotsbQuickInitiative; // keys 0x10 / 0x1E
             if (repeat && ++again > MaxSotsbRepeats)
             {

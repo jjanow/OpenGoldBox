@@ -49,6 +49,15 @@ public static class PorFight
         // (tpov_0097:09bf; docs/re/sotsb-party.md §4c).
         if (content.Game == GameProfiles.Sotsb)
             return content.RulesTables() is { } sotsbRules ? Sotsb.SotsbFight.Kit(sotsbRules, items) : null;
+        // CoK (s220 lane W): Curse's routines with CoK's variants (Cok.CokFight.Kit, FightKit.Cok): a game folder's
+        // program (its data segment: CoK's recalculation, CokRecalc) or a module's rules files under cok-1.2.
+        if (content.Game == GameProfiles.Cok)
+            return content switch
+            {
+                DaxGameDirectory dir => Cok.CokFight.Kit(dir),
+                Module.GameModule module => Cok.CokFight.Kit(module),
+                _ => null,
+            };
         return content.Program()?.FightKit(items);
     }
 

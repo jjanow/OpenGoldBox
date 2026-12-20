@@ -438,6 +438,11 @@ public static class EclProfiles
         {
             ScriptSwitch = EclScriptSwitchShape.Unread,
             ViewFlagGameModes = (3, 4),
+            // tpov_00af:0549 (the clock advance, s220 lane W): the seven words at $4BC6.. (Curse's cells), unit param_1
+            // stepped count times, each add carried by tpov_00af:0459 (the moons' midnight on the hours' carry); then
+            // tpov_00af:0171(unit, count), the effect timeout. Year limit 256 (DS:3874), no wrap.
+            ClockFirstCell = 0x4BC6,
+            ClockKrynnMoons = true,
         },
     };
 

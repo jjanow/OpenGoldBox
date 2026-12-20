@@ -52,10 +52,10 @@ public class CokTraceReplayTests(ITestOutputHelper output)
         // Load A, Return × 7, LEAVE (5: NEWECL 16, the overland), N (don't enter), M, Right × 3 (the caravan: COMBAT 8612,
         // won on Auto), the treasure left, Returns through ADDEP 8798 and NEWECL 17 (87B7) to HMENU 9D78.
         new("walk_fight_addep", "Load A, Return × 7, L, N, M, Right × 3, the fight on Auto, Returns",
-            [Returns(7), new AnswersAction([5, 1]), Start, Step], ["trace_walk_fight_addep/trace.txt"],
-            ExpectedMatch: 197,
-            Why: "the overland step (program code, not read [?]) moves the party's map square $4BC3/$4BC4, which the "
-                + "hook's P: lines (DS:6D85–6D89) do not carry: vector 1's COMPARE [$4BC3] at 8387 differs"),
+            [Returns(7), new AnswersAction([5, 1]), Start, Returns(20), Step], ["trace_walk_fight_addep/trace.txt"],
+            ExpectedMatch: 291,
+            Why: "the overland step is CokOverland (cok-explore.md section 4); the replay stops at ROB 9CFC (script 17), whose "
+                + "roll search (range 100 per roll) runs out of its 20,000 replays [?]"),
     ];
 
     public static IEnumerable<object[]> Names => All.Select(s => new object[] { s.Name });

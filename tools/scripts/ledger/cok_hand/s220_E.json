@@ -1,0 +1,122 @@
+{
+  "tpov_00ba:3000": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA3000; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:3d8c": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA3D8C; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42b1": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42B1; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42b6": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42B6; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42bb": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42BB; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42c0": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42C0; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42ca": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42CA; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42d4": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42D4; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42de": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42DE; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42e3": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA42E3; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:4984": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA4984; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:498e": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA498E; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:4998": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA4998; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:4a2c": [
+    "P",
+    "CoK own routine, empty frame: FightSpells.CokE.cs CokSpell_00BA4A2C; CokSpellEmptyRoutineTests (oracle cok_spells_oracle.py, spells.json); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:1f57": [
+    "P",
+    "variant id 3 Cure Light Wounds, Mishakal bonus: CokCureLight (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:26eb": [
+    "P",
+    "variant id 26 Slow Poison (status): CokSlowPoison (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:3d04": [
+    "P",
+    "variant id 51 Lightning Bolt element: CokBoltSpell (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:3ddc": [
+    "P",
+    "variant id 58 Cure Serious, Mishakal 1d8: CokCureSerious (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:3e53": [
+    "P",
+    "variant id 59 Strength 21: CokStrength21 (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:3ed8": [
+    "P",
+    "variant id 60 (1d6+20, element 4, 3-square bolt): CokBoltSpell (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:4026": [
+    "P",
+    "variant id 66 Cause Serious Wounds, Mishakal 3 dice: CotabDamage (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:42a7": [
+    "P",
+    "variant id 71, an empty body in CoK: CokSpellEmpty (FightSpells.CokE.cs CokVariant, hooked from FightSpells.CokTable.cs Variant case); CokSpellVariantTests (oracle cok_spells_oracle.py); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:39bb": [
+    "P",
+    "bolt hit: FightSpells.CotabBoltHit (CotabLow.cs) leaves F.DamageFlags (DS:6B31) alone when Cok, else Curse's code; CokSpellVariantTests via the bolt variants; fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:17aa": [
+    "P",
+    "read: instruction diff vs Curse is empty (same code); Curse's port CotabCone.cs:118 runs for CoK; no oracle of its own; fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:17eb": [
+    "P",
+    "read: instruction diff vs Curse is empty (same code); Curse's port CotabCone.cs:152 runs for CoK; no oracle of its own; fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:1836": [
+    "P",
+    "read: instruction diff vs Curse is empty (same code); Curse's port CotabCone.cs:217 runs for CoK; no oracle of its own; fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:5eed": [
+    "P",
+    "read: instruction diff vs Curse is empty (same code); Curse's port CotabCone.cs:284 runs for CoK; no oracle of its own; fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:3151": [
+    "P",
+    "read: same code as Curse tpov_00c2:3126 but record offsets 0xFE/0x106 for 0x10E/0x116; FightSpells.CotabDispelCloudRoll reads CreatureField.Levels+5 / LevelsOld+5, which CreatureLayout.Cok maps to 0xF9+5=0xFE and 0x101+5=0x106; no oracle of its own; fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:279a": [
+    "P",
+    "variant id 27 Snake Charm: FightSpells.CokE.cs CokSnakeCharm (snake flag +0x13F bit 0x10, in play, not charmed by 0x33; Curse took type 0x0E); CokSpellVariantTests.Snake_charm_takes_the_creatures_the_program_takes (oracle cok_spells_oracle.py, 40 list cases); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ],
+  "tpov_00ba:320f": [
+    "P",
+    "read: Dispel Magic ids 41/46 = Curse's CotabDispelMagic with a Cok branch in CotabDispelClouds (FightSpells.CotabLow.cs): 0x1C squares skipped (one cloud list; CoK cells DS:2091+i = Curse's Cells1Extended, read off the program), redraw tpov_0116:096b after each 0x1E square (display seam CokDispelRedrawSeen); CokVariant case; CotabSpellProgramTests.Cok_dispel_magic_tests_0x1e_squares_only (no oracle: the combat map and cloud list are not in the emulator); fight runs only in tests until the CoK host (CokFight.Kit has no non-test caller)"
+  ]
+}

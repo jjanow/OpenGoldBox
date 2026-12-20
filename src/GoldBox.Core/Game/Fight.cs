@@ -437,8 +437,8 @@ public sealed partial class Fight
     /// <summary>Done menu, Delay: initiative 1 (acts again after everyone else this round).</summary>
     public void Delay(EclCharacter c)
     {
-        if (Sotsb)
-            DelaySotsb(c); // tpov_0089:1614: to the end of the turn order
+        if (Sotsb || Cok)
+            DelaySotsb(c); // tpov_0089:1614 (CoK tpov_0058:121c 'D'): to the end of the turn order
         Record(c).InitiativeValue = 1;
         _delayed = true;
     }
