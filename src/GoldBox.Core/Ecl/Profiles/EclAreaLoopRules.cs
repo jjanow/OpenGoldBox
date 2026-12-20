@@ -13,7 +13,7 @@ public enum EclScriptSwitchShape
     /// written after vector 4 only (when it did not switch again), then vectors 0 and 1 while no NEWECL ran.
     /// </summary>
     Cotab,
-    /// <summary>A dialect whose area loop has not been read (CoK: tpov_003e:3c28 not read [?]); the VM runs vectors 4, 0 and 1.</summary>
+    /// <summary>A dialect whose area loop has not been read (CoK: tpov_003e:3c28 not read [?]); the VM runs vectors 4, 0 and 1; a NEWECL in vector 4 runs the new block's vector 4 first (CoK trace s218).</summary>
     Unread,
 }
 

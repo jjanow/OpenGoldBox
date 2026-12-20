@@ -427,8 +427,11 @@ public static class EclProfiles
         ScriptBytesSaved = false, // the save drops the script bytes (survey-cok.md section 6)
         DiskCell = 0x7F12,        // view case 0x312: the disk byte DS:5782
         // Every name builder (ECL, GEO, WALLDEF, ITEM, MON, 8X8D) uses the disk byte DS:5782 and none asks for a disk; the
-        // ids decide (cok-ecl.md section 5, s217): ECL and GEO ids are unique, WALLDEF, ITEM and MON repeat. Add "tile" with art (8X8D repeats).
-        BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
+        // ids decide (cok-ecl.md section 5, s217): ECL and GEO ids are unique, WALLDEF, ITEM and MON repeat. The art
+        // (s218, survey-cok.md section 4): 8X8D repeats ids 11 and 23 ("tile"), PIC and CPIC ("picture"), SPRIT
+        // ("sprite"); HEAD/BODY repeat too (no kind name). Art is banked by the file's digit in its path (art/dos/pic/2/…).
+        // [?] PIC, CPIC and SPRIT's name builders are not read (8X8D's is): picture and sprite rest on the repeated ids.
+        BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList", "tile", "picture", "sprite" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
         // The area loop is not read (G3): the defaults, with the writer's mode switch (OVR 0x9875, DS:4B49).
         AreaLoop = new EclAreaLoopRules

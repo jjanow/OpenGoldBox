@@ -554,3 +554,11 @@ Tests: `PodRecalcTests.Pod_con_effect_0x3E_is_added_once`, `PodRecalcTests.Pod_i
 | PoD AI readying loop | The move / attack `tpov_0062:0c1a`, holding a ranged weapon that is not thrown (range byte 2 or more, `tpov_00ec:3280`) with an enemy adjacent, readies (`tpov_0062:14e5`) and leaves with "not done"; the turn `tpov_0062:000f` calls it again while not done. When the readying keeps the ranged weapon (cursed, a swap the class or slots refuse, a range-2 weapon without flag bit 3 that the readying counts as melee) the same branch runs forever: the screen freezes, keys are not read, the CPU spins (seen in s211 on an allied creature's turn). | Two calls in a row that did nothing but ready end the creature's actions (`Finish`). | `PodAi.Turn`, `PodAi.ReadiedOnly` (s212) | `pod-combat-ai.md` sections 14, 19 |
 
 Test: `PodAiReadyLoopTests.A_kept_ranged_weapon_with_an_enemy_adjacent_ends_the_actions`.
+
+## Champions of Krynn (rules tables)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK thief race rows (candidate, unconfirmed `[?]`) | The thief skill race adjustment DS:3970 (indexed by the record's race 0x5A, `× 8`) holds Curse's rows for dwarf .. human in rows 0..6, while CoK's races 0..6 start with the Silvanesti elf: the adjustments land on other races | Kept as read (the table is decoded as is); not fixed until the race order and the rules port (G6) confirm it | `CokProgram.LevelTables` | re/cok-program-tables.md section 4 |
+
+Test: `CokProgramTests.Thief_race_rows_are_curses_dwarf_to_human_rows`.

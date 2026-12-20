@@ -217,6 +217,9 @@ public sealed record EngineSaveDocument
     public SotsbSaveLayout? Sotsb { get; init; }
     /// <summary>The rest of PoD's original layout and its vault (VM profile <c>ecl-pod-1.10</c>); null for other games.</summary>
     public PodSaveLayout? Pod { get; init; }
+    /// <summary>The rest of Champions of Krynn's original layout (VM profile <c>ecl-cok-1.2</c>): SotSB's layout and offsets
+    /// (docs/re/cok-save.md; CoK's data-segment addresses differ, see <c>CokSaveGame</c>); null for other games.</summary>
+    public SotsbSaveLayout? Cok { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
     /// <summary>

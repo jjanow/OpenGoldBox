@@ -477,9 +477,10 @@ public sealed class CreatureLayout
     /// <c>tpov_00a8:00a3</c> (status, gender, alignment, race, class, the Krynn bytes, the levels, XP, the readied
     /// pointers), the money panel <c>:0667</c>, the combat panel <c>:07bb</c>, the abilities <c>:0b50</c> and the $7C00
     /// view (docs/re/cok-view.md); fields only SotSB's order places are marked "by SotSB". Eight class levels (knight
-    /// last) and eight old levels. Absent (no CoK routine read yet places them, <c>[?]</c>): the spell-prep byte, the
-    /// cure-disease count, the random byte, the known spells, the druid slots, and money (seven words at 0xEB, but CoK's
-    /// coin kinds, silver first, not the kinds <see cref="CreatureField.Money"/> indexes).
+    /// last) and eight old levels. The spell-prep byte, the cures, the known spells, the undead index, the random byte,
+    /// the druid slots and the creature-type flags are placed by their CoK routines (s218, cok-records.md section 5).
+    /// Absent: money (seven words at 0xEB, but CoK's coin kinds, silver first, not the kinds
+    /// <see cref="CreatureField.Money"/> indexes).
     /// </summary>
     public static CreatureLayout Cok { get; } = new("CoK", 0x199, new Dictionary<CreatureField, CreatureSlot>
     {
@@ -489,11 +490,14 @@ public sealed class CreatureLayout
         [CreatureField.StrengthExceptional] = S(0x01C), // :0b50
         [CreatureField.StrengthExceptionalPermanent] = S(0x01D), // :0b50
         [CreatureField.SpellsMemorised] = S(0x01E, 58), // view writer k 0x20–0x59 → 0x1E–0x57
+        [CreatureField.SpellPrepHours] = S(0x058),    // SotSB's 0x69: set by tpov_009a:0032 (0 / 4 / 6), cleared by :0635, counted down by tpov_00af:0d52
         [CreatureField.Thac0Base] = S(0x059),         // by SotSB (0x6A − 17)
         [CreatureField.Race] = S(0x05A),              // the sheet (× 0x10 + DS:1140); view 0x72
         [CreatureField.Class] = S(0x05B),             // the sheet (× 0x1B + DS:0F5A); view 0x73
+        [CreatureField.CureDiseaseUses] = S(0x05F),   // SotSB's 0x6D: effect 0x6E's routine tpov_0065:3643, (knight level − 1) / 5 + 1
         [CreatureField.Age] = S(0x060, 2),            // by SotSB (0x6E − 14); CHRDATA ages 22–350
         [CreatureField.HpMax] = S(0x062),             // view 0x76
+        [CreatureField.SpellsKnown] = S(0x062, 0x6C), // spell i at 0x62 + i, i = 1..0x6B (the slot gain sets them, tpov_00f7:0141)
         [CreatureField.SweepLevel] = S(0x0CE),        // by SotSB (0xE6 − 24)
         [CreatureField.Size] = S(0x0CF),              // by SotSB
         [CreatureField.Saves] = S(0x0D0, 5),          // by SotSB
@@ -502,6 +506,7 @@ public sealed class CreatureLayout
         [CreatureField.LevelAtChange] = S(0x0D7),     // by SotSB
         [CreatureField.DrainLevels] = S(0x0D8),       // by SotSB
         [CreatureField.DrainHp] = S(0x0D9),           // by SotSB
+        [CreatureField.UndeadTurnIndex] = S(0x0DA),   // Curse's 0xE9: LOADMON counts it (tpov_003e:0559), turning compares it (tpov_0088:1518)
         [CreatureField.ThiefSkills] = S(0x0DB, 8),    // view 0xA5–0xAC
         [CreatureField.EffectListPointer] = S(0x0E3, 4), // by SotSB
         [CreatureField.Npc] = S(0x0E7),               // view 0xB8
@@ -518,10 +523,12 @@ public sealed class CreatureLayout
         [CreatureField.AcBase] = S(0x113),            // by SotSB
         [CreatureField.StrBonusAllowed] = S(0x114),   // by SotSB
         [CreatureField.Experience] = S(0x116, 4),     // the sheet (U32); ADD EP +0x116
-        [CreatureField.ItemUsability] = S(0x11A),     // by SotSB
+        [CreatureField.RandomByte] = S(0x115),        // SotSB's 0x12B: Random(256) at creation (tpov_00a4:078a), the monster id on load (tpov_009e:1933)
+        [CreatureField.ItemUsability] = S(0x11A),     // tpov_00f7:0555: the sum of DS:38EA[class] (CokItemClassBits)
         [CreatureField.HpRolled] = S(0x11B),          // by SotSB
         [CreatureField.ClericSlots] = S(0x11C, 5),    // by SotSB; CHRDATA clerics hold 4 at 0x11C
-        [CreatureField.MageSlots] = S(0x12B, 5),      // CHRDATA mages hold 2 at 0x12B (SotSB 0x147 − 28) [?] count
+        [CreatureField.DruidSlots] = S(0x121, 5),     // the ranger's gain 0x120 + i (tpov_00f7:02a9); 0x126–0x12A [?]
+        [CreatureField.MageSlots] = S(0x12B, 5),      // CHRDATA mages hold 2 at 0x12B; the slot gain 0x12A + i, i = 1..5 (tpov_00f7:03a4); rangers 1–2 (:02ea)
         [CreatureField.XpBase] = S(0x130, 2),         // view 0xF7
         [CreatureField.XpPerRolledHp] = S(0x132),     // view 0xF9
         [CreatureField.PortraitHead] = S(0x133),      // by SotSB (0x151 − 30)
@@ -531,6 +538,7 @@ public sealed class CreatureLayout
         [CreatureField.IconOrder] = S(0x137),         // by SotSB
         [CreatureField.IconSize] = S(0x138),          // by SotSB
         [CreatureField.IconColours] = S(0x139, 6),    // by SotSB; CHRDATA 91 a2 b3 c4 e6 f7
+        [CreatureField.CreatureTypeFlags] = S(0x13F), // Curse's 0x14B place; combat tests bits 0x80, 0x04, 0x02 (tpov_0065:0a0c, :15ad, :3825)
         [CreatureField.ItemCount] = S(0x142),         // by SotSB
         [CreatureField.ItemListPointer] = S(0x143, 4), // by SotSB
         [CreatureField.ReadiedPointers] = S(0x147, 52), // the sheet reads 0x147 and 0x14F

@@ -156,6 +156,7 @@ public static class GameProfiles
         Id = "cok",
         Title = "Champions of Krynn",
         Vm = EclProfiles.Cok12Name,
+        Rules = "cok-1.2",         // the tables located so far (PorRulesProfiles.Cok12; re/cok-program-tables.md)
         Disks = 3,                 // ECL1–3, GEO1–3 … (survey-cok.md section 1)
         ConfigFile = "KRYNN.CFG",  // START.EXE's text; an unconfigured folder has none until setup runs
         MarkerFiles = ["KRYNN.CFG"],

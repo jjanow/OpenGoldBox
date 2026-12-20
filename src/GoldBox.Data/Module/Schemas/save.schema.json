@@ -395,6 +395,44 @@
         }
       }
     },
+    "cok": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "slot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "disk": {
+          "type": "integer"
+        },
+        "previousMode": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "integer"
+        },
+        "wallSets": {
+          "$ref": "#/properties/sotsb/properties/wallSets"
+        },
+        "partySize": {
+          "type": "integer"
+        },
+        "nameSlots": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "wallSets"
+      ]
+    },
     "source": {
       "type": [
         "object",

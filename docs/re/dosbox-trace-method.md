@@ -327,6 +327,26 @@ unit's file offset, e.g. `tpov_0040` starts at OVR 0x246); DS = image paragraph 
   `tests/fixtures-private/pod/dosbox-v1.10/README.md`. `tools/scripts/ecl.py dis GAMEDIR 1 BLOCK --vm pod`
   disassembles the scripts (PoD table, CLRTEXT_EXIT 0x23 as a terminator; `check --vm pod` decodes all 56 blocks with 0 errors and 0 unhandled opcodes: 33,721 instructions, 5,510 strings, the survey's figures).
 
+## Champions of Krynn (v1.2)
+
+The same trace for CoK (s218; `cok-ecl.md` section 1.5):
+
+- **Hook.** The run loop `tpov_003e:3add` stores the opcode DS:72E7 into DS:72E6 at **GAME.OVR 0x446E** (6 bytes,
+  after its two stop tests DS:43B8 / DS:4B57). `tools/scripts/cok_dosbox_game.py GAMEDIR OUTDIR --trace` replaces it
+  with `INT 66h` + 4 NOPs; the same script builds the test copy from the installed v1.2 files, puts the shipped party
+  into `SAVE\` as slot A and applies two copy-protection patches.
+- **Handler.** `tools/dosbox/ecltrace_cok.s`: SotSB's format and dump with CoK's cells (PC DS:4B43, buffer DS:4B34,
+  flags DS:72E0–72E5, script DS:8846, disk DS:5782; areas through DS:4B28 / 4B2C / 4B30; party list DS:609A, current
+  DS:6096; `P:` = DS:6D85–6D89). CoK's DS cells sit at SotSB's minus about 0x1C9E.
+- **Replay.** `CokTraceReplayTests` (`Support/CokTraceReplay.cs`) starts the VM from the dump, copies the running
+  block in (CoK's save holds no script bytes), runs `RunLoadedGame` and, after a NEWECL, the profile's switch
+  (`EclScriptSwitchShape.Unread`); menu answers queued; steps take the square from the `P:` lines; rolls searched.
+  s218: `start_intro` 80 / 80, `outpost_shop_temple` 133 / 133, `walk_fight_addep` 197 / 304 (the overland square
+  $4BC3 / $4BC4 is not in the `P:` lines [?]).
+- **Recording.** `tools/scripts/cok_trace_record.sh NAME :N [SAVEDIR] -- KEYS` (env `WORK`, `GOLDBOX_COK_DIR`; boot keys
+  in its header); `cok_trace_boot.sh` / `cok_trace_keys.sh` drive a run by hand. Menus take upper-case letters
+  (shift+x). Traces, keys and the open walk/fight route: `tests/fixtures-private/cok/dosbox-v1.2/README.md`.
+
 ## Stack residue probe
 
 Three routines read a local byte before writing it: TREASURE's item type ([bp−0x65], a second roll of 48/49),

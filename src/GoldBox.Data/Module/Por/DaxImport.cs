@@ -166,8 +166,11 @@ internal sealed class DaxImport
             Report.Notes.Add($"{rawOnly} monsters kept raw only: no {Game.Game.RecordSize}-byte creature field set yet");
     }
 
-    /// <summary><c>art/dos/</c>: every DAX block that is not a script, map or record, as a picture or a data block.</summary>
-    public void Art()
+    /// <summary>
+    /// <c>art/dos/</c>: every DAX block that is not a script, map or record, as a picture or a data block. DAX names
+    /// (no extension) <paramref name="skip"/> holds are left out (CoK's dead TILES and its sound files).
+    /// </summary>
+    public void Art(IReadOnlySet<string>? skip = null)
     {
         foreach (var path in Directory.EnumerateFiles(Game.Root).Order(StringComparer.Ordinal))
         {
@@ -175,12 +178,17 @@ internal sealed class DaxImport
             if (!file.EndsWith(".DAX", StringComparison.Ordinal))
                 continue;
             var name = file[..^4];
-            if (PorImporter.IsNotArt(name))
+            if (PorImporter.IsNotArt(name) || skip?.Contains(name) == true)
                 continue;
             var dax = Dax(file)!;
             bool data = name.StartsWith("WALLDEF", StringComparison.Ordinal);
+            // A file may list an id twice (CoK: PIC1 34 and SPRIT3 35 identical, SPRIT2 14 two sprites): the first entry is kept, as DaxFile.Block
+            // reads it. [?] Which one the program's DAX loader takes is not read (survey-cok.md section 4, s218).
+            var seen = new HashSet<int>();
             foreach (var e in dax.Entries)
-                if (PorArtCodec.Write(OutDir, "dos", name, e.Id, dax.Decode(e), tryPicture: !data))
+                if (!seen.Add(e.Id))
+                    Report.Notes.Add($"{file} lists block {e.Id} twice: the first kept");
+                else if (PorArtCodec.Write(OutDir, "dos", name, e.Id, dax.Decode(e), tryPicture: !data))
                     Report.Pictures++;
                 else
                     Report.ArtData++;

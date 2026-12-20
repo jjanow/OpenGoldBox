@@ -165,12 +165,16 @@ public static class PorRoundTrip
         foreach (var path in art ? Directory.EnumerateFiles(game.Root).Order(StringComparer.Ordinal) : Enumerable.Empty<string>())
         {
             var file = Path.GetFileName(path).ToUpperInvariant();
-            if (!file.EndsWith(".DAX", StringComparison.Ordinal) || PorImporter.IsNotArt(file[..^4]))
+            if (!file.EndsWith(".DAX", StringComparison.Ordinal) || PorImporter.IsNotArt(file[..^4])
+                || (cok && Cok.CokArtImport.Skipped.Contains(file[..^4])))
                 continue;
             var name = file[..^4];
             var f = game.Dax(file)!;
+            var seen = new HashSet<int>();
             foreach (var e in f.Entries)
             {
+                if (!seen.Add(e.Id))
+                    continue; // a second entry of an id (CoK): the import keeps the first, as DaxFile.Block
                 var b = f.Decode(e);
                 Compare($"{name} block {e.Id}", module.ArtData(name, e.Id), b, "ART");
                 if (game.Picture(name, e.Id) is { } frames)

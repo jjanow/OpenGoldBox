@@ -10,8 +10,10 @@ namespace GoldBox.Data.Module.Cok;
 /// (docs/re/survey-cok.md, docs/re/cok-records.md): scripts (ECL1–3), maps (GEO1–3) and areas under <c>ecl-cok-1.2</c>,
 /// the monsters (MON1–3CHA / ITM / SPC, banked by disk: their ids repeat across disks, docs/re/cok-ecl.md section 5)
 /// with the 409-byte creature fields (<see cref="PorRecordFields.CokCreature"/>), the placed treasure (ITEM1–3) and
-/// <c>ITEMS</c> → <c>records/itemTypes.json</c>. Not here (G5): the art, the shipped save, the program's tables and
-/// texts, the sound. Content only: <see cref="GameProfiles.Cok"/> is not importable from the Client.
+/// <c>ITEMS</c> → <c>records/itemTypes.json</c>, the program's tables and texts (<see cref="CokProgramImport"/>,
+/// <c>cok-1.2</c>), the DOS EGA art (<see cref="CokArtImport"/>), the shipped save → <c>saves/a.json</c>
+/// (<see cref="CokEngineSave"/>) and the title music (<see cref="CokSound"/>). Content only:
+/// <see cref="GameProfiles.Cok"/> is not importable from the Client.
 /// </summary>
 public static class CokImporter
 {
@@ -42,7 +44,12 @@ public static class CokImporter
         }
         im.Records(PorRecordFields.CokCreature);
         ItemTypes(im, game);
-        report.Notes.Add("records part only (step 4 G4): no art, shipped save, program tables, texts or sound yet (G5)");
+        CokProgramImport.Run(game, im);
+        CokArtImport.Run(im);
+        // The title music (docs/re/sound.md section 13): MIDI.DAX's drivers and SOUND.DAX's song, audio/dos/cokSound.json.
+        report.Sound = CokSound.Import(im);
+        report.Notes.Add("records, program tables and texts, art, the shipped save and the title music (step 4 G4, G5)");
+        CokEngineSave.MarkInputs(im, gameDir);
 
         im.Inputs();
         new ModuleManifest
@@ -54,6 +61,7 @@ public static class CokImporter
             Game = GameProfiles.Cok.Id,
             Rules = GameProfiles.Cok.Rules,
             Vm = Vm.Name,
+            Art = new ModuleArt { Variants = ["dos"] },
             Source = new ModuleSource
             {
                 Importer = PorImporter.ImporterName,
@@ -63,12 +71,14 @@ public static class CokImporter
                 Inputs = report.Inputs,
             },
         }.Save(outDir);
+        report.EngineSaves += CokEngineSave.WriteShipped(gameDir, outDir); // the shipped party: saves/a.json (docs/re/cok-save.md)
         return report;
     }
 
     /// <summary>
     /// <c>ITEMS</c> → <c>records/itemTypes.json</c> with PoR's codec (2,050 bytes: a 2-byte header and 128 records of 16,
-    /// PoR's layout). [?] No usability-bit labels: CoK's class bits (eight classes with the knight) are not read yet.
+    /// PoR's layout), with the usability mask's labels from START.EXE (<see cref="CokItemClassBits"/>: eight classes,
+    /// the knight last).
     /// </summary>
     private static void ItemTypes(DaxImport im, CokGameDirectory game)
     {
@@ -77,11 +87,15 @@ public static class CokImporter
             im.Report.Notes.Add("no ITEMS file: records/itemTypes.json not written");
             return;
         }
-        var doc = PorModuleCodec.ItemTypes(File.ReadAllBytes(itemsPath));
+        var bits = game.Find("START.EXE") is { } exe ? CokItemClassBits.Read(File.ReadAllBytes(exe)) : null;
+        if (bits is null)
+            im.Report.Notes.Add("START.EXE not read as CoK v1.2's: records/itemTypes.json has no classBits");
+        else
+            im.Read.Add(Path.GetFileName(game.Find("START.EXE")!).ToUpperInvariant());
+        var doc = PorModuleCodec.ItemTypes(File.ReadAllBytes(itemsPath)) with { ClassBits = bits };
         ModuleJson.Write(im.Out(ItemTypesDocument.RelativePath), doc);
         im.Report.ItemTypes = doc.Types.Count;
         im.Read.Add(Path.GetFileName(itemsPath).ToUpperInvariant());
-        im.Report.Notes.Add("records/itemTypes.json has no classBits: CoK's usability bits are not read yet [?]");
     }
 
     /// <summary>

@@ -1919,3 +1919,101 @@ dispatcher). Tests: `PodSoundTests`.
 instrument's later blocks `i<slot>b<k>+<offset>`) runs PoD's own init, load, select, start and 6,200 ticks of each
 of the 8 tracks (past track 0's end at tick 5,899); fixture `pod/amiga-v1.0/mx_player.json`. `SotsbMxPlayer` on
 `pod.mx` asks the same, request for request, on all 8 tracks (`PodAmigaSoundTests`). Not checked in FS-UAE `[?]`.
+
+## 13. Champions of Krynn DOS v1.2 (P)
+
+Read from the program only (cok12 Ghidra project, s218 lane D); no emulator check yet `[?]`. Module import:
+`CokSound` (`src/GoldBox.Data/Module/Cok/CokSound.cs`), tests `CokSoundTests`.
+
+### 13.1 What CoK plays, and the device pick
+
+- **Music: the title only, one song.** The title routine `tpov_003b:0641` (GAME.OVR 0x71b): when DS:577A != 5 it
+  calls LoadDriver(DS:577A) (`:0661`), InstallTimer (`:0666`), LoadSong(1, slot 2) (`:0671`), Play(2) (`:067a`),
+  and sets DS:5780 = 1 for the title. The title's end `tpov_003b:006d` (GAME.OVR 0x147) calls Stop and Shutdown
+  and clears DS:5780. No other caller (image 0x18a5c / 0x19041 are Ghidra-image copies of the same code, tpov_0088).
+- **Device:** START reads `krynn.cfg` (text file at DS:4844) at `root:26c7`; its first letter is the sound type,
+  stored in DS:577A. The setup menu (`root:1dbb`) offers "[1] C/MS [2] Roland LAPC [3] AdLib [4] Tandy 1000 [5] PC
+  [6] Silent". The next letter is J / M / N (joystick, mouse, neither; DS:89CE / DS:8986).
+
+| Letter | DS:577A | Device | MIDI.DAX block | Ports in the driver |
+|---|---|---|---|---|
+| C | 0 | C/MS | 1 (2,045 bytes) | 220h-223h |
+| R | 1 | Roland LAPC | 2 (889 bytes, holds "*ELECTRONIC ARTS*") | 330h / 331h (MPU-401) |
+| A | 2 | AdLib | 3 (2,151 bytes) | 388h |
+| T | 3 | Tandy 1000 | 4 (1,617 bytes) | C0h |
+| P | 4 | PC speaker | 5 (1,066 bytes) | 42h, 43h, 61h |
+| other | 5 | Silent | none | |
+
+The block is the sound byte + 1.
+
+### 13.2 The music unit (root segment 0x661, image 0x6610)
+
+The strings "midi" (CS:0000) and ".dax" (CS:0005) open the segment; Ghidra had not analysed it (read raw).
+
+- `0661:000A` LoadDriver(b): loads MIDI.DAX block b + 1 with the DAX loader `069c:088e`, clears DS:89D4 (0x70
+  bytes), GetMem(size + 16), keeps the pointer in DS:4A7A/7C and the size in DS:4A7E, normalises it to seg:0000 in
+  DS:4A76/78 and copies the block there.
+- `0661:014D` LoadSong(block, slot): SOUND.DAX block into slot (pointer DS:89E8[slot], size DS:89D0[slot],
+  paragraph DS:8A24[slot]).
+- `0661:02B3` Play(slot): when loaded, `CS:0343` calls the driver far through DS:4A76 with AH = 1, CX = the song's
+  paragraph. `0661:0353` Stop: AH = 2.
+- `0661:02E6` InstallTimer: INT 8 to `CS:035A`, PIT divisor 0x5555 (about 54.6 Hz). Each tick calls the driver with
+  AH = 0 (re-entry guard CS:02E5) and chains to the BIOS handler every third tick (counter CS:02E3).
+- `0661:00DA` Shutdown: restores INT 8 (`CS:0321`), frees the driver and the song slots 2..15.
+
+### 13.3 Driver jump tables
+
+Each MIDI.DAX block starts with six near jumps (`e9`). Slot 0 is the far entry: it saves the registers, sets DS = CS
+and dispatches on AH through a three-word table (AdLib's at 0x355: 0 tick 0x3EE, 1 start 0x376, 2 stop 0x3E3).
+Slot 1 is start (CX = song segment); slots 2-5 all point to stop. Slots 1-5 end in a near `ret`, so only the
+dispatcher reaches them.
+
+| Block | Slot targets |
+|---|---|
+| 1 | 2CE, 2E9, 3E3 x4 |
+| 2 | B4, CF, 134 x4 |
+| 3 | 35B, 376, 3E3 x4 |
+| 4 | 203, 21E, 292 x4 |
+| 5 | 120, 13B, 19D x4 |
+
+### 13.4 The song (SOUND.DAX block 1, 14,064 bytes)
+
+Header, as the drivers read it at start:
+
+| Offset | Size | Meaning | Value in CoK |
+|---|---|---|---|
+| 0x00 | word | event list start, also the loop point | 0x7D |
+| 0x02 | 16 | Roland channel enable (1 = sent) | 0,1,1,1,1,1,0... |
+| 0x12 | 16 | Roland channel volume, sent as CC 7 | 0,120,114,119,118,127,0... |
+| 0x22 | 9 | AdLib voice to channel (9 = rhythm, no program changes) | 1,2,2,3,3,4,4,5,9 |
+| 0x2B | 12 | C/MS voice to channel (FF unused, 9 rhythm) | 1,2,9,2,3,9,4,5,9,6,FF,FF |
+| 0x37 | 12 signed | C/MS octave offset, added to (note - 9) / 12 | -1,-1,0,-1,-1,0,-1,-1,0,-1,-1,1 |
+| 0x43 | 4 | Tandy voice to channel | 1,3,2,9 |
+| 0x47 | 4 signed | Tandy transpose (semitones) | -48,-60,-48,0 |
+| 0x4B | 1 | speaker channel | 1 |
+| 0x4C | 1 signed | speaker transpose | -24 |
+| 0x4D-0x7C | 48 | read by no driver `[?]` | |
+
+Events: a MIDI status byte (bit 7 set), or running status when a data byte comes first; two data bytes for 8x / 9x /
+Ax / Bx / Ex, one for Cx / Dx; then a delay byte in timer ticks (0 = the next event at once). 0xFC ends the list: a
+following 0x80 loops to the start word, anything else stops. AdLib handles C0 / 90 / 80 / E0 and skips the data of
+the rest; Roland skips B0 and D0, maps C0 through its table at driver offset 0x14 and sends the rest.
+
+CoK's song: 3,699 events (C0 x7, 90 x1,846, 80 x1,846; channels 1-5), 7,860 ticks (about 143.9 s at 54.6 Hz),
+ending `FC 81` at exactly byte 14,064: it plays once and stops. Roland program map and C/MS rhythm voices in detail
+`[?]`.
+
+### 13.5 Effects `[?]` (not imported)
+
+START also holds PoR's PC speaker / Tandy effect driver (timer divisor 5041 at `root:916f`, ports 42h / C0h around
+`root:9145`-`9340`) and a Curse / SotSB-style command unit at `root:7EA0` (install `root:7F5A`), gated by DS:5780 (no
+effects during the title): command 0 off, 1 on, 255 uninstall, 2..12 = tune command - 1 (the Tandy programmer in
+mode 3, the speaker otherwise, nothing in mode 5), 15 = a countdown of 1388h. ECL 0xB203 (cok-ecl.md) picks the
+sound words DS:1E5C / 1E5E. Whether `SotsbSound.FromProgram` reads CoK's tune table was not tried: a follow-up.
+
+### 13.6 Module (s218)
+
+`CokSound.Import` (called from `CokImporter`, sets `report.Sound`) writes `audio/dos/music/driver{1..5}.bin`,
+`audio/dos/music/song1.bin` and `audio/dos/cokSound.json` (`CokSoundDocument`: timer divisor, drivers with device,
+letter, sound byte, size and the six slot targets, songs with the header and the walk's events, ticks and loop
+flag). Playback in the Client is G8.

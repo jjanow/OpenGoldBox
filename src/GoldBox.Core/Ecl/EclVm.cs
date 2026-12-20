@@ -559,13 +559,15 @@ public sealed partial class EclVm
             }
             if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Unread)
             {
-                // A profile whose area loop was not read (none ships: PoR's, Curse's and SotSB's are read): vectors 4,
-                // 0 and 1 run as in PoR, without PoR's event re-reads, edge cell and view-mode rules.
+                // A profile whose area loop was not read (CoK): vectors 4, 0 and 1, without PoR's event re-reads, edge
+                // cell and view-mode rules. A NEWECL in vector 4 runs the new block's vector 4 next, as Curse's loop
+                // (CoK DOSBox-X trace s218: block 36's and block 16's vector 4 each switch, block 17's vector 4 runs).
+                ScriptChanged = false;
                 last = RunVector(Profile.InitVector, maxStepsPerRun);
                 if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
                     return last;
-                LoadPending();
-                ScriptChanged = false;
+                if (ScriptChanged)
+                    continue;
                 last = RunVector(0, maxStepsPerRun);
                 if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
                     return last;

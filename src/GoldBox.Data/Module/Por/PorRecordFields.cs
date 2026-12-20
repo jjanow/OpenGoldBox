@@ -392,10 +392,13 @@ public static class PorRecordFields
     /// (<see cref="SotsbCreature"/>) where the character sheet (<c>tpov_00a8:00a3</c>), the money and combat panels
     /// (<c>tpov_00a8:0667</c>, <c>:07bb</c>), the abilities (<c>:0b50</c>) or the $7C00 view (docs/re/cok-view.md) read the
     /// field. Krynn's own: the knight order 0x5C, the deity 0x5D, the robe 0x5E, eight class levels (knight last) and the
-    /// coin kinds silver, copper, bronze, platinum, steel, gems, jewelry (the sheet's order, DS:12E3). Raw only: the far
-    /// pointers 0xE3, 0x143–0x17A, 0x17F, 0x183, and the bytes nothing read so far names (<c>[?]</c>): 0x58, 0x5F,
-    /// 0xDA, 0x115, 0x121–0x12A, 0x13F–0x141, 0x187. The known-spell bytes 0x63–0xCD are placed by the gap between hp.max
-    /// and the sweep level only (<c>[?]</c> how many ids).
+    /// coin kinds silver, copper, bronze, platinum, steel, gems, jewelry (the sheet's order, DS:12E3). The s218 reads
+    /// (docs/re/cok-records.md section 5): the spell-study countdown 0x58 (<c>tpov_009a:0032</c>), the knight's cures
+    /// 0x5F (effect 0x6E, <c>tpov_0065:3643</c>), the undead turn index 0xDA, the random byte 0x115, the druid slots 0x121
+    /// (the ranger's gain <c>tpov_00f7:02a9</c>), the creature-type flags 0x13F / 0x140 (combat, <c>tpov_0065</c>) and the
+    /// magic resistance 0x187 (<c>tpov_00db:04fc</c>). The known-spell bytes are one flag per spell id: 0x62 + id, ids
+    /// 1..0x6B (<c>tpov_00f7:0141</c>). Raw only: the far pointers 0xE3, 0x143–0x17A, 0x17F, 0x183, and the bytes nothing
+    /// reads (<c>[?]</c>): 0x126–0x12A, 0x141.
     /// </summary>
     public static RecordFieldCodec CokCreature { get; } = new(0x199,
     [
@@ -405,9 +408,10 @@ public static class PorRecordFields
         U8("abilities.base.con", 0x18), U8("abilities.con", 0x19), U8("abilities.base.cha", 0x1A), U8("abilities.cha", 0x1B),
         U8("abilities.str_exc", 0x1C), U8("abilities.base.str_exc", 0x1D),
         new("spells.memorized", 0x1E, FieldType.Bytes, 58),
+        U8("spells.camp_hours_code", 0x58),
         new("thac0_base", 0x59, FieldType.Sixty),
         U8("race", 0x5A), U8("class", 0x5B),
-        U8("knight_order", 0x5C), U8("deity", 0x5D), U8("robe", 0x5E),
+        U8("knight_order", 0x5C), U8("deity", 0x5D), U8("robe", 0x5E), U8("cure_disease_uses", 0x5F),
         new("age", 0x60, FieldType.U16),
         U8("hp.max", 0x62),
         new("spells.known", 0x63, FieldType.Bytes, 0x6B),
@@ -419,6 +423,7 @@ public static class PorRecordFields
         U8("level_highest", 0xD6),
         U8("level_at_change", 0xD7),
         U8("drain.levels", 0xD8), U8("drain.hp", 0xD9),
+        S8("monster.undead_turn_index", 0xDA),
         U8("thief_skills.pick_pockets", 0xDB), U8("thief_skills.open_locks", 0xDC),
         U8("thief_skills.find_remove_traps", 0xDD), U8("thief_skills.move_silently", 0xDE),
         U8("thief_skills.hide_in_shadows", 0xDF), U8("thief_skills.hear_noise", 0xE0),
@@ -443,19 +448,22 @@ public static class PorRecordFields
         S8("attacks.primary.bonus", 0x111), S8("attacks.secondary.bonus", 0x112),
         new("ac_base", 0x113, FieldType.Sixty),
         U8("attacks.str_bonus_allowed", 0x114),
+        U8("byte_0xAB", 0x115),
         new("xp", 0x116, FieldType.U32),
         U8("item_usability_mask", 0x11A),
         U8("hp.rolled", 0x11B),
-        new("spells.slots.cleric", 0x11C, FieldType.Bytes, 5),
+        new("spells.slots.cleric", 0x11C, FieldType.Bytes, 5), new("spells.slots.druid", 0x121, FieldType.Bytes, 5),
         new("spells.slots.magic-user", 0x12B, FieldType.Bytes, 5),
         new("monster.xp_base", 0x130, FieldType.U16),
         U8("monster.xp_per_rolled_hp", 0x132),
         U8("portrait.head", 0x133), U8("portrait.body", 0x134),
         U8("icon.head", 0x135), U8("icon.body", 0x136), U8("icon.order", 0x137), U8("icon.size", 0x138),
         new("icon.colors", 0x139, FieldType.Bytes, 6),
+        U8("creature_type_flags", 0x13F), U8("creature_type_flags2", 0x140),
         U8("item_count", 0x142),
         U8("derived.hands_used", 0x17B), S8("derived.save_bonus", 0x17C),
         new("derived.encumbrance", 0x17D, FieldType.U16),
+        U8("magic_resistance", 0x187),
         U8("combat.status", 0x188), U8("combat.in_play", 0x189), S8("combat.hostile", 0x18A),
         U8("combat.autocombat", 0x18B),
         new("derived.thac0", 0x18C, FieldType.Sixty), new("derived.ac", 0x18D, FieldType.Sixty),

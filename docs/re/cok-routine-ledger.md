@@ -709,8 +709,8 @@ JSON for later steps. `cite.py` skips this file like every `*routine-ledger.md`.
 
 | CoK | GAME.OVR | Insns | Curse | Grade | Role (Curse ledger) | Curse St | Curse port (evidence) | SotSB | SotSB grade | Verdict | Note (diff against Curse) | CoK St | CoK evidence |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| tpov_00af:001e | 0x2A87C | 99 | — | NEW |  |  |  | — |  | new port |  | U |  |
-| tpov_00af:0143 | 0x2A9A1 | 27 | — | NEW |  |  |  | — |  | new port |  | U |  |
+| tpov_00af:001e | 0x2A87C | 99 | — | NEW | moon step (day counter vs limit, phase up), see `cok-moons.md` |  |  | — |  | new port |  | U |  |
+| tpov_00af:0143 | 0x2A9A1 | 27 | — | NEW | midnight moon advance (three 001e calls), see `cok-moons.md` |  |  | — |  | new port |  | U |  |
 | tpov_00af:0171 | 0x2A9CF | 243 | tpov_00b6:001e | CHANGED-logic | see `camp.md` The camp: rest, magic, save and alter (Pool of Radiance, DOS v1.3) | W | IEclHost | tpov_010c:0000 | CHANGED-logic med | variant | 248 → 243 instructions (+0 / −5) | U |  |
 | tpov_00af:0459 | 0x2ACB7 | 74 | tpov_00b6:0317 | CHANGED-logic | see `camp.md` Rest-time arithmetic | W | IEclHost, EclAreaLoopRules.ClockFirstCell | tpov_010c:0240 | CHANGED-logic med | variant | 69 → 74 instructions (+6 / −1), 2 new branches, calls +1 (1 to Curse-only routines) | U |  |
 | tpov_00af:0517 | 0x2AD75 | 19 | tpov_00b6:03c8 | SAME | see `camp.md` Rest → | W | PoR port (same code) | tpov_010c:0307 | CHANGED-minor | reuse | data / strings moved (8) | U |  |

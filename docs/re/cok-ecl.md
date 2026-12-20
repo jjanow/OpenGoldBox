@@ -68,6 +68,19 @@ Type 2 and the others were not read `[?]`.
 - **RETURN** (13, tpov_003e:0b6b, OVR 0x14D7): pops the linked gosub stack DS:72D8; **an empty stack calls EXIT**
   (:0b78, OVR 0x14E4). Curse-same.
 
+**s218 (DOSBox-X traces, lane E).** Two port-E9 traces of v1.2 (`tests/fixtures-private/cok/dosbox-v1.2`, method
+`dosbox-trace-method.md` "Champions of Krynn (v1.2)") replay in full on `EclProfiles.Cok12` (`CokTraceReplayTests`):
+`start_intro` 80 / 80 instructions (block 36 → NEWECL 16 → NEWECL 17, HMENU 9D78) and `outpost_shop_temple`
+133 / 133 (block 17's menu, ARMOURY's shop COMBAT 87A6, NEXT, TEMPLE COMBAT 87B2). One area-loop fact read off them:
+**a NEWECL in vector 4 runs the new block's vector 4 next** (block 36's and block 16's vector 4 each switch), as Curse's
+loop; the VM's `Unread` switch shape now does so. The rest of the area loop (tpov_003e:3c28: vectors 0 / 1 after a
+switch, the event re-reads, view modes) is still not read [?]; no trace yet walks, fights or runs ADD EP (route in the
+fixtures README) [?].
+A third trace, `walk_fight_addep` (LEAVE, the overland, the caravan fight won on Auto, ADDEP 8798, NEWECL 17),
+matches 197 of 304: after the switch the program runs vectors 4, 0 and 1 of the new block (the `Unread` shape), but the
+overland step moves the map square **$4BC3 / $4BC4** (program code, not read [?]), outside the hook's `P:` cells, so
+vector 1's COMPARE [$4BC3] at 8387 differs.
+
 ## 2. Dispatcher
 
 ### 2.1 Range (tpov_003e:386d, OVR 0x41D9)
@@ -274,7 +287,8 @@ with the digit, and all of them go through root:724e: ECL `tpov_004e:0361`, GEO 
 around the ECL load) clears a window; it is not a disk check. So the split follows the ids. ECL and GEO ids are unique
 across the three disks, so script and map are disk-checked. WALLDEF (id 23 on disks 1 and 3), ITEM (id 52 on disks 2
 and 3) and MON CHA / ITM / SPC repeat ids, so they are banked. This matches Curse's sets, and the import round trip is
-clean with them. When art is imported (G5), add "tile": 8X8D repeats ids 11 and 23.
+clean with them. s218 (art imported, G5): "tile" (8X8D repeats ids 11 and 23), "picture" (PIC, CPIC) and "sprite"
+(SPRIT) added; see survey-cok.md section 4 "Art (s218)".
 
 ## 6. v1.1
 

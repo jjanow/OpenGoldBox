@@ -36,6 +36,13 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     /// <summary>Classes in the experience, THAC0 and saving-throw tables (PoR and Curse 8, SotSB 7: its routines loop
     /// over classes 0..6 and the next table follows class 6's row).</summary>
     public int Classes { get; init; } = 8;
+    /// <summary>Rows of the experience table (default <see cref="Classes"/>; CoK 10: its rows are not classes but the
+    /// "experience rows" <c>tpov_00e6:371e</c> picks by class, deity, knight order and robe, docs/re/cok-program-tables.md
+    /// section 3). The slot-gain tables are the tails of these rows, so their <c>class</c> is the row too.</summary>
+    public int ExperienceRows { get => experienceRows ?? Classes; init => experienceRows = value; }
+    private readonly int? experienceRows;
+    /// <summary>Bytes per race in the race / class list (count, then class ids): PoR to PoD 14, CoK 15.</summary>
+    public int CreationRowSize { get; init; } = CreationDocument.RowSize;
     /// <summary>The last race of the thief race table (PoR and Curse 7, SotSB 6: its Dexterity table follows race 6's row).</summary>
     public int ThiefLastRace { get; init; } = ThiefRaceTable.LastRace;
     /// <summary>The last race of the race / class list (<c>rules/creation.json</c>; Curse 7, SotSB 6: its row 7 is
@@ -125,7 +132,25 @@ public static class PorRulesProfiles
         TurnUndeadStride = 11, TurnUndeadLastRow = 13, TurnUndeadFirstColumn = 0, TurnUndeadColumns = 11,
     };
 
-    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110];
+    /// <summary>
+    /// Champions of Krynn DOS v1.2 (docs/re/cok-program-tables.md): Curse's shapes (experience rows of 0x63 bytes to level
+    /// 12, THAC0 13 bytes per class, saves 0x3C to level 12, thief levels 1..12) with CoK's own: 107 spell ids, ten
+    /// experience rows (by class, deity, knight order and robe; the slot gains are their tails, levels 2..12 × 5),
+    /// classes 0..7 in the THAC0 and saves tables, thief races and the race / class list races 0..6 (CoK's codes:
+    /// 0 Silvanesti elf … 6 human), the list's rows 15 bytes. No turn-undead or combat-map file yet (<c>[?]</c>).
+    /// </summary>
+    public static PorRulesProfile Cok12 { get; } = new("cok-1.2",
+    [
+        SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
+        AiStepsDocument.RelativePath, RandomItemsDocument.RelativePath, CreationDocument.RelativePath,
+    ], SpellCount: 107)
+    {
+        ExperienceStride = 0x63, ExperienceLastLevel = 12, ExperienceRows = 10, Thac0Levels = 13, SaveStride = 0x3C,
+        SaveLastLevel = 12, ThiefLastLevel = 12, Classes = 8, ThiefFirstRace = 0, ThiefLastRace = 6, CreationFirstRace = 0,
+        CreationLastRace = 6, CreationRowSize = 15,
+    };
+
+    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12];
 
     /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> (as a module with no <c>vm</c>; whether module format 1.0 requires the name is backlog step 11).</summary>
     /// <exception cref="UnknownRulesProfileException">No such profile.</exception>
@@ -252,7 +277,7 @@ public static class PorRulesTables
     {
         Profile = shape.Name,
         DsOffset = b,
-        Classes = [.. Enumerable.Range(0, shape.Classes).Select(c => new ExperienceClass
+        Classes = [.. Enumerable.Range(0, shape.ExperienceRows).Select(c => new ExperienceClass
         {
             Class = c,
             Levels = [.. Span(ExperienceDocument.FirstLevel, shape.ExperienceLastLevel)
@@ -355,26 +380,31 @@ public static class PorRulesTables
         };
     }
 
-    /// <summary>The race / class list at <paramref name="b"/> (race × 14: count, ids), races 1..the profile's last
-    /// (Curse 7, SotSB 6), in the game's race codes.</summary>
-    /// <exception cref="FormatException">A row's count is over 13.</exception>
-    public static CreationDocument DecodeCreation(byte[] ds, int b, string profile) => new()
+    /// <summary>The race / class list at <paramref name="b"/> (race × the profile's row size, 14 or CoK's 15: count,
+    /// ids), races first..last of the profile (Curse 1..7, SotSB 1..6, CoK 0..6), in the game's race codes.</summary>
+    /// <exception cref="FormatException">A row's count does not fit its row.</exception>
+    public static CreationDocument DecodeCreation(byte[] ds, int b, string profile)
     {
+        var shape = PorRulesProfiles.ForRules(profile);
+        int size = shape.CreationRowSize;
+        return new()
+        {
         Profile = profile,
         ClassesByRace = new ClassesByRaceTable
         {
             DsOffset = b,
-            Races = [.. Span(PorRulesProfiles.ForRules(profile).CreationFirstRace, PorRulesProfiles.ForRules(profile).CreationLastRace).Select(r =>
+            Races = [.. Span(shape.CreationFirstRace, shape.CreationLastRace).Select(r =>
             {
-                int at = b + CreationDocument.RowSize * r, n = ds[at];
-                if (n >= CreationDocument.RowSize)
+                int at = b + size * r, n = ds[at];
+                if (n >= size)
                     throw new FormatException($"race {r}: {n} classes");
-                var pad = U8s(ds, at + 1 + n, CreationDocument.RowSize - 1 - n);
+                var pad = U8s(ds, at + 1 + n, size - 1 - n);
                 return new RaceClasses { Race = r, Classes = U8s(ds, at + 1, n), Padding = pad.Any(v => v != 0) ? pad : null };
             })],
         },
         Source = StartExe,
-    };
+        };
+    }
 
     public static TurnUndeadDocument DecodeTurnUndead(byte[] ds, int b, string profile)
     {
@@ -521,10 +551,10 @@ public static class PorRulesTables
                 break;
             case ExperienceDocument x:
                 var xs = PorRulesProfiles.ForRules(x.Profile);
-                w.Count("classes", x.Classes.Count, xs.Classes);
+                w.Count("classes", x.Classes.Count, xs.ExperienceRows);
                 foreach (var c in x.Classes)
                 {
-                    w.Range("class", c.Class, 0, xs.Classes - 1);
+                    w.Range("class", c.Class, 0, xs.ExperienceRows - 1);
                     w.Count($"class {c.Class} levels", c.Levels.Length, xs.ExperienceLastLevel - ExperienceDocument.FirstLevel + 1);
                     for (int i = 0; i < c.Levels.Length; i++)
                         w.I32(x.DsOffset + xs.ExperienceStride * c.Class + 4 * (ExperienceDocument.FirstLevel + i), c.Levels[i]);
@@ -573,14 +603,15 @@ public static class PorRulesTables
             case CreationDocument cr:
                 int lastRace = PorRulesProfiles.ForRules(cr.Profile).CreationLastRace;
                 int firstRace = PorRulesProfiles.ForRules(cr.Profile).CreationFirstRace;
+                int rowSize = PorRulesProfiles.ForRules(cr.Profile).CreationRowSize;
                 w.Count("races", cr.ClassesByRace.Races.Count, lastRace - firstRace + 1);
                 foreach (var r in cr.ClassesByRace.Races)
                 {
                     w.Range("race", r.Race, firstRace, lastRace);
-                    int room = CreationDocument.RowSize - 1 - r.Classes.Length;
+                    int room = rowSize - 1 - r.Classes.Length;
                     if (room < 0 || r.Padding is { } rp && rp.Length != room)
-                        throw w.Error($"race {r.Race}: {r.Classes.Length} classes and {r.Padding?.Length ?? 0} padding bytes do not fill {CreationDocument.RowSize - 1}");
-                    int at = cr.ClassesByRace.DsOffset + CreationDocument.RowSize * r.Race;
+                        throw w.Error($"race {r.Race}: {r.Classes.Length} classes and {r.Padding?.Length ?? 0} padding bytes do not fill {rowSize - 1}");
+                    int at = cr.ClassesByRace.DsOffset + rowSize * r.Race;
                     w.Put(at, (byte)r.Classes.Length);
                     w.U8s(at + 1, r.Classes, $"race {r.Race} classes");
                     w.U8s(at + 1 + r.Classes.Length, r.Padding ?? new int[room], $"race {r.Race} padding");
@@ -674,7 +705,7 @@ public static class PorRulesTables
         var gainShape = PorRulesProfiles.ForRules(l.Profile);
         foreach (var t in l.SlotGains ?? [])
         {
-            w.Range("slotGains class", t.Class, 0, 7);
+            w.Range("slotGains class", t.Class, 0, Math.Max(7, gainShape.ExperienceRows - 1));
             w.Count($"slotGains class {t.Class} levels", t.Levels.Count, gainShape.SlotGainLastLevel - gainShape.SlotGainFirstLevel + 1);
             foreach (var g in t.Levels)
             {

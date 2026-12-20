@@ -50,7 +50,9 @@ public sealed class CokImporterTests
         Assert.Equal((22, 15, 22, 88), (report.Scripts, report.Maps, report.Areas, report.Monsters));
         Assert.Equal((35, 44, 32), (report.ItemLists, report.EffectLists, report.TreasureLists));
         Assert.Equal(128, report.ItemTypes);
-        Assert.Equal(0, report.Pictures); // art is G5
+        Assert.True(report.Pictures > 0); // the art (CokArtTests)
+        var types = ModuleJson.Read<ItemTypesDocument>(Path.Combine(dir, ItemTypesDocument.RelativePath));
+        Assert.Equal([2, 0x20, 8, 0x40, 0x80, 1, 4, 0x10], types.ClassBits!.Classes.Select(c => c.Bit)); // DS:38EA
         Assert.DoesNotContain(report.Notes, n => n.Contains("raw only"));
         var manifest = ModuleManifest.Load(dir);
         Assert.Equal(("cok", "cok", "ecl-cok-1.2", "1.2"), (manifest.Id, manifest.Game, manifest.Vm, manifest.Source!.Release));

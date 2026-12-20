@@ -79,12 +79,30 @@ Every picture family is **PoR's DOS EGA format**: `gbpic.py` decodes every block
 `RANDCOM`, `SKY`, `TILES`, `TITLE`, `CURSOR` and `8X8D1–3` with no error (`8X8D1` font block skipped as in PoR).
 EGA 16 only. The 3D view tables are G2 `[?]`.
 
+**Art (s218).** `CokArtImport` (step 4 G5) writes every art block through PoR's codec (`DaxImport.Art`, as SotSB) to
+`art/dos/<container>/<digit>/<id>`; the manifest's art is `["dos"]`. 534 blocks: 518 pictures, 16 data (WALLDEF1–3's
+15 and the font, 8X8D1 201). Per family: 8X8D 8/9/9, BIGPIC 4/2/3, PIC 17/26/24, CPIC 52/60/44, SPRIT 5/17/12,
+HEAD2–3 2/2, BODY2–3 1/1, WALLDEF 3/5/7, CHEAD 56, CBODY 128, COMSPR 26, SKY 3, TITLE 4, CURSOR, DUNGCOM, WILDCOM,
+RANDCOM 1 each.
+- Banked (ids repeated across the disk digits, kept apart by the digit in the path): 8X8D (11, 23: `tile`), PIC and
+  CPIC (`picture`), SPRIT (`sprite`), HEAD and BODY (68, 69; no kind name), WALLDEF (23: `wallset`). BIGPIC repeats
+  none. The profile `ecl-cok-1.2` lists `tile`, `picture`, `sprite`. `[?]` Only 8X8D's name builder is read to use the
+  disk byte DS:5782; PIC, CPIC and SPRIT's are not read (banked here by their file digits and repeated ids). No art
+  lookup goes through the profile's banks today (`GameModule` reads them for monsters and treasure only).
+- Three ids appear twice inside one file: PIC1 34 and SPRIT3 35 (both entries byte-identical, compressed), SPRIT2 14
+  (two different sprites, 4,028 and 3,968 bytes). The import keeps the first, as `DaxFile.Block` reads it, with a report note; `[?]` which entry the program's
+  DAX loader takes is not read.
+- Not imported: `TILES.DAX` (byte-identical to Curse's `TILES`, no program use: a dead leftover; report note) and the
+  sound files `MIDI.DAX` / `SOUND.DAX` (section 4.1, another G5 part). Tests: `CokArtTests` (counts per family, round
+  trip of every block and picture through `GameModule`).
+
 ### 4.1 Sound (new against Curse)
 
 - `MIDI.DAX`: 5 driver blocks (2,045 / 889 / 2,151 / 1,617 / 1,066), each starting with a 6-entry `e9` jump
-  table; block 2 holds "*ELECTRONIC ARTS*". Which block serves which device `[?]`.
+  table; block 2 holds "*ELECTRONIC ARTS*". Block = krynn.cfg sound byte + 1 (C/MS, Roland, AdLib, Tandy, speaker; s218,
+  sound.md section 13).
 - `SOUND.DAX`: one block of 14,064 bytes, song data without GLBR/SLBR (SotSB's `SOUND` is a driver plus a GLBR/SLBR
-  song). Its format `[?]`.
+  song). A MIDI-like event list with a 0x7D-byte per-device header, the title song only (s218, sound.md section 13).
 - The root code names both files (image 0x6610 "midi" + ".dax", 0x6752 "sound" + ".dax"). Curse has neither file.
 
 ## 5. Records
@@ -98,7 +116,7 @@ EGA 16 only. The 3D view tables are G2 `[?]`.
 Character record: name as a Pascal string[15] at 0, stats from 0x10 (as Curse / SotSB). The full map is `cok-records.md`
 (s217). Against SotSB's 439 the shift runs 0, −17, −14, −24, −23, −22, −28, −30; the "0x5D ↔ 0x6A (−13)" and
 "0x12C ↔ 0x14B (−31)" runs above were chance matches (base THAC0 is 0x59 ↔ 0x6A; 0x12B ↔ 0x147 are the magic-user
-slots). Krynn fields: knight order 0x5C, deity 0x5D, robe 0x5E. No moon byte in the record `[?]` (G3).
+slots). Krynn fields: knight order 0x5C, deity 0x5D, robe 0x5E. No moon byte in the record (s218: the moons are script globals, `cok-moons.md`).
 
 ### 5.1 New for Krynn (from the program's tables)
 
@@ -112,8 +130,10 @@ slots). Krynn fields: knight order 0x5C, deity 0x5D, robe 0x5E. No moon byte in 
   Creation asks Race, Gender, Class, God, Alignment (OVR 0x20857).
 - **Mage robes** (string[5], DS:12B9 base, 1 White, 2 Red, 3 Black; rec 0x5E): "Wrong Magical Order" (OVR 0x28BE9).
 - **Money** (DS:12E3, s217): Silver, Copper, Bronze, Platinum, Steel, Gems, Jewelry, words at rec 0xEB + 2i; steel is the currency ("steel pieces").
-- **Moons**: no moon name (Solinari, Lunitari, Nuitari) found in the program's strings; how the moon phase
-  bonus is kept and applied is `[?]` (G3, the manual first).
+- **Moons** (s218, `cok-moons.md`): phases are script globals $4CF9–$4CFB (save offsets 0x3F3–0x3F7), stepped once
+  a day by `tpov_00af:0143`; saves, bonus spells and caster level read them by robe.
+- **Class bits** (s218, DS:38EA, `cok-records.md` section 5): "Wrong Magical Order" and "Usable Only By Kender" are
+  item-type code in the ready check `tpov_00a8:1ea8` (types 0x27 and 0x43), not item bits.
 - Spell names: string[40] from DS:20A0.
 
 ## 6. Save game
