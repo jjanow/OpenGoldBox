@@ -8,8 +8,8 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// The Champions of Krynn v1.2 VM profile <c>ecl-cok-1.2</c> (docs/re/cok-ecl.md, PLAN step 4 G2): its data, and (with
-/// <c>GOLDBOX_COK_DIR</c>) every CoK script block decoded and every vector run headless. CoK is headless only until G3
-/// (the record handlers) and G4 (importer, GameProfile): the host does not play it.
+/// <c>GOLDBOX_COK_DIR</c>) every CoK script block decoded and every vector run headless. CoK is headless only until G6
+/// (the record handlers read in cok-ecl.md section 7 ported): the host does not play it.
 /// </summary>
 public class CokProfileTests(ITestOutputHelper output)
 {
