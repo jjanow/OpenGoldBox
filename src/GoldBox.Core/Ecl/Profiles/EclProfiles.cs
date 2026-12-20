@@ -359,6 +359,85 @@ public static class EclProfiles
         },
     };
 
+    public const string Cok12Name = "ecl-cok-1.2";
+
+    /// <summary>
+    /// Champions of Krynn DOS v1.2 (docs/re/cok-ecl.md, cok-view.md; survey-cok.md). SotSB's regions, opcode table,
+    /// dispatcher, IF-skip and RETURN-exits; Curse's two wall flags and writer list; its own CALL ids, LOADPIECES and the
+    /// $7C00 view of the 409-byte record. Headless only (<see cref="EclHandlerSet.Cok"/>): the record handlers and the
+    /// area loop are not read (G3), and <c>GameModule.Playable</c> leaves it out. v1.1 not compared [?]. Offsets are CoK
+    /// v1.2 GAME.OVR file offsets; <c>tpov_NNNN:off</c> are the cok12 Ghidra project's.
+    /// </summary>
+    public static EclProfile Cok12 { get; } = new()
+    {
+        Name = Cok12Name,
+        // Loader tpov_004e:036e / :03fb (OVR 0x8DAF, 0x8E3C); init :027f–:02ea (OVR 0x8CC0–0x8D2B), vector 4 first
+        // (tpov_003e:3b8c, OVR 0x44F8).
+        ScriptBase = 0x8000,
+        ScriptPrefix = 2,
+        ScriptAreaSize = 0x1E00,
+        VectorCount = 5,
+        InitVector = 4,
+        // Classifier tpov_004e:0718 (OVR 0x9159): SotSB's regions.
+        Regions =
+        [
+            new("4B00", 0x4B00, 0x4EFF, 16, Saved: true),
+            new("7A00", 0x7A00, 0x7BFF, 16, Saved: true),
+            new("7C00", 0x7C00, 0x7FFF, 16, Saved: true),
+            new("script", 0x8000, 0x9DFF, 8, Saved: false),
+        ],
+        OperandWidth = EclOperandWidthRule.FromAddressRegion,  // value fetch OVR 0x8BA9
+        UnmappedRead = EclUnmappedRead.StackResidue,           // reader OVR 0x9A0B
+        Opcodes = EclOpcodes.Sotsb,                            // dispatcher OVR 0x41D9, IF-skip OVR 0xA8B5: SotSB's tables
+        ReturnOnEmptyStack = EclReturnOnEmptyStack.Exits,      // RETURN OVR 0x14E4 → EXIT OVR 0x9BC
+        // CALL OVR 0x3C28 compares field − 0x7FFF (cok-ecl.md section 3.2).
+        CallIds = new Dictionary<ushort, string>
+        {
+            [0x2E10] = "view refresh (event byte read; when DS:884A/884D/884F/8850/8852 is set: redraw, flags cleared, wall ahead read again)",
+            [0x6803] = "next frame of the loaded picture set",
+            [0xB203] = "sound picked by $03DE (8 or 10)",
+            [0xC018] = "wall ahead read again, only while $4BE6 = 0",
+            [0xC01E] = "tpov_004e:1bed [?] (body not read)",
+        }.ToFrozenDictionary(),
+        // PROGRAM OVR 0x3E20 compares the low byte.
+        ProgramIds = new Dictionary<ushort, string>
+        {
+            [0] = "the start-menu slot tpov_00a4:0000 / :01b4 [?]",
+            [9] = "camp: vector 2, the camp, vector 3 when it returns a flag",
+        }.ToFrozenDictionary(),
+        ProgramIdsThatExit = new HashSet<ushort> { 9 }.ToFrozenSet(), // OVR 0x3E54
+        ProgramExitGuardCell = 0x4C38, // OVR 0x3E6C: EXIT only when $4C38 = 0
+        CharacterView = EclCharacterView.Cok7C00Redirection, // reader OVR 0x921A, writer OVR 0x9641 (cok-view.md)
+        Handlers = EclHandlerSet.Cok,
+        Cells = new EclCells
+        {
+            OldScriptId = 0x4BF2,      // NEWECL OVR 0x161D
+            ViewFlag = 0x4BE6,         // LOADFILES OVR 0x16B3
+            MapId = 0x4BC5,            // OVR 0x16C4
+            MapLoadedClear = 0x7EC9,   // OVR 0x16D8
+            WallFlags = [0x4BE7, 0x4BE8], // LOADPIECES OVR 0x16FD, 0x1709 (Curse's two)
+            PartySize = 0x7F3E,        // view case 0x33E (cok-view.md)
+            SurpriseResult = 0x02CB,   // SURPRISE OVR 0x2275 (lost, as SotSB's)
+            InitWrites = [(0x7EE1, 255), (0x7ED2, 0), (0x7ED3, 0), (0x4BE5, 0)], // init OVR 0x8C98–0x8CBB
+            InitSetsViewFlag = false,  // no $4BE6 write (OVR 0x8D2E)
+            InitClears = [(0x4C00, 0x4C1F), (0x7F79, 0x7F82)], // OVR 0x8D4F, 0x8D74, unless DS:4B52 (a save is being loaded)
+            CharacterView = 0x7C00,
+        },
+        RecordSize = 0x199,
+        ScriptBytesSaved = false, // the save drops the script bytes (survey-cok.md section 6)
+        DiskCell = 0x7F12,        // view case 0x312: the disk byte DS:5782
+        // [?] Every name builder read (ECL, GEO, WALLDEF, ITEM, MON, 8X8D) uses the disk byte DS:5782, as Curse's: Curse's
+        // sets until the importer (G4) checks them against the files.
+        BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList" }.ToFrozenSet(),
+        DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
+        // The area loop is not read (G3): the defaults, with the writer's mode switch (OVR 0x9875, DS:4B49).
+        AreaLoop = new EclAreaLoopRules
+        {
+            ScriptSwitch = EclScriptSwitchShape.Unread,
+            ViewFlagGameModes = (3, 4),
+        },
+    };
+
     public const string Pod110Name = "ecl-pod-1.10";
 
     /// <summary>
@@ -452,6 +531,7 @@ public static class EclProfiles
         [Por13.Name] = Por13,
         [Sotsb13.Name] = Sotsb13,
         [Cotab13.Name] = Cotab13,
+        [Cok12.Name] = Cok12,
         [Pod110.Name] = Pod110,
     };
 

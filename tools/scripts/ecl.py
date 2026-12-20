@@ -11,6 +11,8 @@ Usage (run with ``python3 -I``; inputs are untrusted data):
     section 3, the same tables as the C# profile ecl-sotsb-1.3).
     --vm cotab: Curse of the Azure Bonds v1.2-v1.3 (base $8000, its opcode and
     IF-skip tables; docs/re/cotab-ecl.md, the C# profile ecl-cotab-1.3).
+    --vm cok: Champions of Krynn v1.2 (SotSB's tables exactly; docs/re/cok-ecl.md
+    section 2, the C# profile ecl-cok-1.2).
 
 GAMEDIR holds ECL1.DAX .. ECL8.DAX (any case).  ECLn may be given as "ECL3",
 "ECL3.DAX" or "3".  BLOCK is the DAX block id (= map/script id).
@@ -194,9 +196,9 @@ POD_SKIP.update({0x0C: 4, 0x1F: 1, 0x21: 2, 0x2C: 1, 0x34: 1, 0x36: 1, 0x37: 2, 
 
 
 def use_vm(name):
-    """Switch the module's tables to another dialect ("por", "sotsb", "cotab" or "pod")."""
+    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "cok" or "pod")."""
     global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME, TERMINATORS
-    if name == "sotsb":
+    if name in ("sotsb", "cok"):      # CoK v1.2: SotSB's dispatcher and IF-skip chain (docs/re/cok-ecl.md 2.1-2.2)
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, SOTSB_OPS, SOTSB_SKIP, SOTSB_UNHANDLED_NAME
     elif name == "cotab":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, COTAB_OPS, COTAB_SKIP, COTAB_UNHANDLED_NAME
@@ -204,7 +206,7 @@ def use_vm(name):
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, POD_OPS, POD_SKIP, POD_UNHANDLED_NAME
         TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (handler OVR 0x26F4)
     elif name != "por":
-        raise SystemExit("unknown --vm %s (por, sotsb, cotab, pod)" % name)
+        raise SystemExit("unknown --vm %s (por, sotsb, cotab, cok, pod)" % name)
 
 
 IFS = range(0x16, 0x1C)
@@ -835,7 +837,7 @@ def main(argv):
     if "--vm" in argv:
         i = argv.index("--vm")
         if i + 1 >= len(argv):
-            raise SystemExit("--vm needs a name (por, sotsb, cotab)")
+            raise SystemExit("--vm needs a name (por, sotsb, cotab, cok, pod)")
         use_vm(argv[i + 1])
         del argv[i:i + 2]
     if len(argv) < 3:

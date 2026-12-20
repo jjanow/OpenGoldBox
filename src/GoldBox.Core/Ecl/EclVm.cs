@@ -729,6 +729,8 @@ public sealed partial class EclVm
     private bool CotabHandlers => Profile.Handlers == EclHandlerSet.Cotab;
     /// <summary>True for SotSB's handler set (docs/re/survey-sotsb.md section 10, docs/re/sotsb-party.md).</summary>
     private bool SotsbHandlers => Profile.Handlers == EclHandlerSet.Sotsb;
+    /// <summary>True for CoK's handler set (docs/re/cok-ecl.md): headless only, its record handlers not read (G3).</summary>
+    private bool CokHandlers => Profile.Handlers == EclHandlerSet.Cok;
 
     /// <summary>
     /// The party opcodes run on the attached party for PoR, Curse (read for the 422-byte record, docs/re/cotab-ecl.md
@@ -744,8 +746,8 @@ public sealed partial class EclVm
         }
         if (!PorHandlers && !CotabHandlers && !SotsbHandlers)
         {
-            // Not reached by a shipped profile: PoR, Curse and SotSB each carry one of the three handler sets.
-            Diag($"{opcode}: the {Profile.Name} profile has no handler set for its {Profile.RecordSize}-byte record; host call");
+            // CoK (docs/re/cok-ecl.md section 4): its handlers' reads of the 409-byte record are not read yet (G3).
+            Diag($"{opcode}: the {Profile.Name} profile has no handlers read for its {Profile.RecordSize}-byte record; host call");
             return false;
         }
         return true;
@@ -838,7 +840,7 @@ public sealed partial class EclVm
                     Memory.Write(Profile.Cells.OldScriptId, (byte)CurrentScript);
                     script = Value(1) & 0xFF;
                 }
-                if (!CotabHandlers) // Curse's DS:47FB is cleared by the area loop's start only (tpov_003c:3785)
+                if (!CotabHandlers && !CokHandlers) // Curse's DS:47FB (and CoK's, Curse-same) is cleared by the area loop's start only (tpov_003c:3785)
                     Memory.FilesLoadedSinceSwitch = false; // DS:4431 := 0 (0x19AA)
                 HostCall("ScriptChanging", [Num(script)], null, () => Host.ScriptChanging((ushort)script));
                 if (Scripts is null)
@@ -1137,6 +1139,8 @@ public sealed partial class EclVm
             case EclOpcodes.LoadChar:
             {
                 // P (0x1026): select list member v AND 0x7F; bit 0x80 with DS:84D2/84D3 removes it (EclPartyRules).
+                // CoK (tpov_003e:02e9) is Curse's with the next pointer at +0x17F (cok-ecl.md section 4.1); its removal arm
+                // tests DS:883A / 883B, which nothing sets (cok-view.md), so it is unreachable as in SotSB.
                 var v = Value16(1);
                 if (Memory.Party is not null)
                 {
@@ -1221,7 +1225,7 @@ public sealed partial class EclVm
             {
                 // P (0x2AF7): v1 who, v2 the money percentage and the item chance (operand 2 fetched twice); v3 unused.
                 // Curse (OVR 0x287F) and SotSB (tpov_0050:23d1, OVR 0x2FDC): v3 is the item chance (fetched after v2).
-                bool three = CotabHandlers || SotsbHandlers;
+                bool three = CotabHandlers || SotsbHandlers || CokHandlers; // CoK: Curse's handler, record offsets moved
                 var v = three ? Values(1, 3) : Values(1, 2);
                 ushort chance = three ? v[2] : v[1];
                 if (PartyRulesFor("ROB"))
@@ -1264,9 +1268,9 @@ public sealed partial class EclVm
                 int spell = Value(1) & 0xFF;
                 ushort d1 = (ushort)(RawWord(2) & 0xFF), d2 = (ushort)(RawWord(3) & 0xFF);
                 (ushort, ushort)? r = null;
-                if (CotabHandlers || SotsbHandlers)
+                if (CotabHandlers || SotsbHandlers || CokHandlers)
                 {
-                    // Curse (tpov_003c:2e33, OVR 0x373C) and SotSB (tpov_0050:32ba, OVR 0x3EC5): real destinations
+                    // CoK: SotSB's shape (cok-ecl.md). Curse (tpov_003c:2e33, OVR 0x373C) and SotSB (tpov_0050:32ba, OVR 0x3EC5): real destinations
                     // (tpov_004c:06d7 / tpov_007d:06b4), the whole list searched.
                     d1 = DestWord(2);
                     d2 = DestWord(3);
@@ -1307,7 +1311,7 @@ public sealed partial class EclVm
                     LoadPairEndCotab();
                 }
                 else
-                    DoLoadFilesSotsb();
+                    DoLoadFilesSotsb(); // CoK tpov_003e:0cf4: the same body (no outdoor call)
                 return null;
             case EclOpcodes.LoadPieces:
                 Memory.FilesLoadedSinceSwitch = true;
@@ -1322,6 +1326,8 @@ public sealed partial class EclVm
                     DoLoadPiecesCotab();
                     LoadPairEndCotab();
                 }
+                else if (CokHandlers)
+                    DoLoadPiecesCok();
                 else
                     DoLoadPiecesSotsb();
                 return null;
@@ -1359,7 +1365,8 @@ public sealed partial class EclVm
                 var v = PorHandlers ? Value16(1) : (ushort)(Value(1) & 0xFF);
                 // Curse's 9 (OVR 0x3A07 -> tpov_003c:3094) is PoR's camp routine: vector 2, camp menu, vector 3 when a
                 // rest was interrupted. Curse's 3 sets DS:4FE0, which ends the area loop (OVR 0x4061), then EXIT.
-                if ((PorHandlers || CotabHandlers) && v == 9)
+                // CoK's 9 (OVR 0x3E20): vector 2, the camp, vector 3 when it returns a flag (cok-ecl.md).
+                if ((PorHandlers || CotabHandlers || CokHandlers) && v == 9)
                     HostCall("Program", [Num(v)], null, ProgramCamp);
                 else
                     HostCall("Program", [Num(v)], null, () => Host.Program(v));
@@ -1419,9 +1426,24 @@ public sealed partial class EclVm
                 Flags[has ? FlagEq : FlagNe] = true;
                 return null;
             }
+            case EclOpcodes.DestroyItems when CokHandlers:
+            {
+                byte type = (byte)Value(1);
+                Diag("DESTROYITEMS: CoK's own handler not read (G3); nothing removed");
+                _step?.HostCalls.Add(new EclTraceHostCall("DestroyItems", [Num(type)], null));
+                return null;
+            }
             case EclOpcodes.DestroyItems:
                 DoDestroyItems();
                 return null;
+            case EclOpcodes.AddEp when CokHandlers:
+            {
+                ushort amount = Value16(2);
+                int who = Value(1) & 0xFF;
+                Diag("ADDEP: CoK's multiplier on the 409-byte record not read (G3); nothing added");
+                _step?.HostCalls.Add(new EclTraceHostCall("AddExperience", [Num(who), Num(amount)], null));
+                return null;
+            }
             case EclOpcodes.AddEp:
                 DoAddEp();
                 return null;
@@ -1921,6 +1943,32 @@ public sealed partial class EclVm
                 WallSet(1, o[0]);
             if (o[2] != 255)
                 WallSet(3, o[2]);
+            return;
+        }
+        for (int k = 1; k <= 3; k++)
+            WallSet(k, o[k - 1] == 255 ? null : o[k - 1]);
+    }
+
+    /// <summary>
+    /// CoK LOADPIECES (<c>tpov_003e:0cf4</c>, shared with LOADFILES): o1 = 127 loads set 0 into slot 1 only. Else with
+    /// $4BE7 or $4BE8 = 0, each slot k gets o_k and 255 empties it (127 is loaded as a set here). With both ≠ 0, slot 1
+    /// gets o1 (255 empties it: DS:6D8A/6D8C := 0xFFFF) and slot 3 o3 (255 or 127 empties it: DS:6D92/6D94); slot 2
+    /// keeps its set. Curse's rule, except that a 255 here empties the slot where Curse leaves it. The handler's end (a
+    /// redraw once both ran with DS:4B4A = 3) is display only.
+    /// </summary>
+    private void DoLoadPiecesCok()
+    {
+        int[] o = [.. Values(1, 3).Select(x => x & 0xFF)];
+        if (o[0] == 127)
+        {
+            WallSet(1, 0);
+            return;
+        }
+        var f = Profile.Cells.WallFlags;
+        if (ReadMem(f[0]) != 0 && ReadMem(f[1]) != 0)
+        {
+            WallSet(1, o[0] == 255 ? null : o[0]);
+            WallSet(3, o[2] is 255 or 127 ? null : o[2]);
             return;
         }
         for (int k = 1; k <= 3; k++)

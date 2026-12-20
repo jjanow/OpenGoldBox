@@ -21,7 +21,7 @@ namespace GoldBox.Tools;
 /// game's VM state, runs the vector(s) headless with the scripted host and writes the JSONL trace (stdout by default).
 /// With <c>--vm ecl-pod-1.10</c> it runs a Pools of Darkness block (ECL1.DAX); <c>--cell</c> writes a byte there.
 /// ecl-check decodes every ECL block of GAMEDIR with the VM profile PROFILE (default ecl-por-1.3; ecl-pod-1.10 reads a Pools of Darkness folder; ecl-sotsb-1.3 reads a
-/// Secret of the Silver Blades folder, ecl-cotab-1.3 a Curse of the Azure Bonds one).
+/// Secret of the Silver Blades folder, ecl-cotab-1.3 a Curse of the Azure Bonds one, ecl-cok-1.2 a Champions of Krynn v1.2 one).
 /// </summary>
 public static class Program
 {
@@ -60,7 +60,7 @@ public static class Program
               goldbox-tools ecl-run   GAMEDIR SCRIPT [--vector N|all] [--save SAVGAMx.DAT] [--steps N] [--follow]
                                       [--menu 0,1,..] [--random 3,5,..] [--seed N] [--randseed HEX] [--out FILE.jsonl]
                                       [--vm PROFILE] [--cell ADDR=VALUE …]
-              goldbox-tools ecl-check GAMEDIR [--vm PROFILE]   (ecl-por-1.3, ecl-sotsb-1.3, ecl-cotab-1.3)
+              goldbox-tools ecl-check GAMEDIR [--vm PROFILE]   (ecl-por-1.3, ecl-sotsb-1.3, ecl-cotab-1.3, ecl-cok-1.2, ecl-pod-1.10)
               goldbox-tools ecl-compare GAMEDIR [FIXTURES] [--capture NAME] [--trace-out DIR] [--vm ecl-cotab-1.3]
               goldbox-tools view-compare GAMEDIR SAVGAMx.DAT REF.bin [--map] [--dump] [--keys ULRDSK]
               goldbox-tools save-area    GAMEDIR SAVGAMx.DAT OUT.DAT SCRIPT X,Y,F [--flag0 N] [--walls A,B,C]

@@ -762,7 +762,7 @@ public class SotsbVmTests(ITestOutputHelper output)
         m.Party = party;
     }
 
-    private static bool PorOnly(ushort a) => a is (>= 0x4900 and <= 0x4AFF) or (>= 0x6B00 and <= 0x6EFF);
+    internal static bool PorOnly(ushort a) => a is (>= 0x4900 and <= 0x4AFF) or (>= 0x6B00 and <= 0x6EFF);
 
     /// <summary>
     /// Collects every access to PoR's areas that SotSB does not have ($4900–$4AFF, $6B00–$6EFF): stored writes (the
@@ -770,7 +770,7 @@ public class SotsbVmTests(ITestOutputHelper output)
     /// is what such an address is under SotSB, also outside a traced step (script init, party rules). The caller adds
     /// the traced reads.
     /// </summary>
-    private static void WatchPorAddresses(EclMemory m, ISet<ushort> leaked)
+    internal static void WatchPorAddresses(EclMemory m, ISet<ushort> leaked)
     {
         m.Written += w =>
         {

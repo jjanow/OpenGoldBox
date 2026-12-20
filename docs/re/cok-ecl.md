@@ -1,0 +1,281 @@
+# Champions of Krynn v1.2: the ECL VM (s216-A)
+
+Read from the CoK v1.2 program (Ghidra project `cok12`, Turbo Pascal 6.0 overlays, DS paragraph 0x0BC6). Every
+address is `tpov_UNIT:off` with its GAME.OVR file offset (`~/snap/ghidra/common/cok12/bin/cokaddr`). Pairings with
+Curse v1.3 (`cotab13`) and SotSB v1.3 (`sotsb13`) come from `retrore compare` and a normalised per-handler diff
+(the TP 5.5 / 6.0 code differences and DS shifts were factored out; callees were mapped through the pairing, not
+compared). Anything not read is `[?]`. The $7C00 character view belongs to lane s216-B: only its entry points are
+named here. The area loop is out of scope (not read).
+
+## 1. VM core: unit tpov_004e
+
+The unit pairs one to one with Curse's tpov_004c and SotSB's tpov_007d.
+
+| Routine | CoK v1.2 | GAME.OVR | Curse v1.3 | SotSB v1.3 | Body |
+|---|---|---|---|---|---|
+| operand loader | tpov_004e:0032 | 0x8A73 | tpov_004c:0032 | tpov_007d:0000 | changed |
+| value fetch | :0168 | 0x8BA9 | :0168 | :0138 | changed |
+| script init | :01e8 | 0x8C29 | :01e8 | :01b9 | changed |
+| ECL loader | :0361 | 0x8DA2 | :036c | :032c | changed |
+| raw word | :06cc | | :06d7 | :06b4 | same as Curse |
+| address classifier | :0718 | 0x9159 | :0723 | :0701 | same as both |
+| view reader (lane B) | :07d9 | 0x921A | :07e4 | :07bd | 0x427 bytes (Curse 0x36B) |
+| view writer (lane B) | :0c00 | 0x9641 | :0b4f | :0cad | 0x1C4 bytes |
+| memory writer | :0e06 | 0x9847 | :0d52 | :0ec7 | changed |
+| memory reader | :0fca | 0x9A0B | :0f16 | :107e | changed |
+| IF-skip | :1e74 | 0xA8B5 | | | see section 2.2 |
+
+### 1.1 Loader (tpov_004e:0361, OVR 0x8DA2)
+
+- Clears 0x1E00 bytes of the script buffer (far pointer DS:4B34) at :036e (OVR 0x8DAF).
+- Shows "Loading...Please Wait", builds the name `ECL` + the disk byte DS:5782 + `.dax` (strings at
+  tpov_004e:0342–0360, OVR 0x8D83), then loads the block given as the argument (tpov_0034-area resource loader
+  `0x69c:0x88e`).
+- A result shorter than 2 bytes loops back to the load (:03fb, OVR 0x8E3C); otherwise it copies size − 2 bytes
+  from the data + 2 into the buffer. **Script prefix 2, area size 0x1E00.** Same as Curse and SotSB.
+
+### 1.2 Address classifier (tpov_004e:0718, OVR 0x9159)
+
+The body is byte-identical to Curse's and SotSB's: region 0 = $4B00–$4EFF (words, base DS:4B28), 1 = $7C00–$7FFF
+(the view, base DS:4B2C), 2 = $7A00–$7BFF (words, base DS:4B30), 3 = $8000–$9DFF (script bytes, DS:4B34 − 0x8000),
+4 = anything else (specials). The script area ends at $9DFF.
+
+### 1.3 Value fetch (tpov_004e:0168, OVR 0x8BA9)
+
+Operand type (DS:736D[i]) 0 is an immediate byte; 1, 3 and 0x80 take the two bytes as an address and call the memory
+reader. The width therefore follows the region (byte for the script area, word elsewhere), Curse's and SotSB's rule.
+Type 2 and the others were not read `[?]`.
+
+### 1.4 Script init (tpov_004e:01e8, OVR 0x8C29)
+
+- DS bytes 884A, 884C, 883A, 883B := 0; DS:72D0 := 0x41, DS:72D1 := 9 (the cells $C059 / $C05F write, section 3.3);
+  DS:884F := 1; DS:8830 (2 bytes) := 0; DS:72EB := 8; PC DS:4B43 := $8000; DS:742E := 0; the gosub stack
+  DS:72D8–72DF := nil; the six IF flags DS:72E0–72E5 := 0.
+- VM cells, at :0257–:027a (OVR 0x8C98–0x8CBB): **$7EE1 := 255, $7ED2 := 0, $7ED3 := 0, $4BE5 := 0** (Curse's four).
+- Reads **five vector words** into DS:4B39, 4B3B, 4B3D, 4B3F, 4B41 (vectors 0–4).
+- **No $4BE6 write.** Curse writes $4BE6 := 1 right after the vectors (tpov_004c:02ed); CoK goes straight on
+  (:02ed, OVR 0x8D2E), as SotSB.
+- Unless DS:4B52 is set (Curse's DS:4FDB, the save-loading flag): clears **$4C00–$4C1F** (:030e, OVR 0x8D4F) and
+  **$7F79–$7F82** (:0333, OVR 0x8D74).
+- **Init vector 4:** the script switch runs DS:4B41 first (tpov_003e:3b8c, OVR 0x44F8), then vectors 0 and 1 while
+  no NEWECL happened (DS:43B9 = 0). The rest of that routine is area-loop territory (not read).
+
+### 1.5 Run loop, EXIT, RETURN
+
+- Run loop tpov_003e:3add (OVR 0x4449): runs while DS:43B8 = 0 and DS:4B57 = 0; each pass stores the old opcode
+  (DS:72E6), fetches the byte at the PC and calls the dispatcher.
+- **EXIT** (00, tpov_003e:0050, OVR 0x9BC): sets the stop flag DS:43B8 := 1, frees the whole gosub stack.
+- **RETURN** (13, tpov_003e:0b6b, OVR 0x14D7): pops the linked gosub stack DS:72D8; **an empty stack calls EXIT**
+  (:0b78, OVR 0x14E4). Curse-same.
+
+## 2. Dispatcher
+
+### 2.1 Range (tpov_003e:386d, OVR 0x41D9)
+
+A compare chain on DS:72E7. **0x00–0x41 except 0x1F** have a handler (65 opcodes, 53 handlers); 0x1F and 0x42–0xFF
+go to tpov_003e:3adb, which does nothing (the PC does not move). Same range as SotSB; Curse ends at 0x40.
+
+- **0x3C** (tpov_003e:3516, OVR 0x3E82) is an empty frame (push bp / mov bp,sp / pop bp / retf): it loads nothing
+  and does not move the PC, identical to SotSB's stub. Curse's 0x3C is PROTECT.
+- The operand-loader count of every handler (the `mov al,N` before each call to tpov_004e:0032) equals SotSB's for
+  every opcode; against Curse only 0x3C (Curse 1, CoK none) and 0x41 (no Curse handler) differ. **Operand table:
+  `EclOpcodes.Sotsb`.** Handlers that read their operands another way (00, 0D, 33, 3E) load nothing through the
+  loader in all three games.
+
+### 2.2 IF-skip (tpov_004e:1e74, OVR 0xA8B5)
+
+Called by the IF handler (16–1B, tpov_003e:0c24) when the condition fails. It reads the next opcode into DS:72E7 and
+runs the operand loader with N operands (case_chain, listed whole):
+
+| N | Opcodes |
+|---|---|
+| 1 | 01, 02, 0A, 0E, 11, 12, 1D, 20, 2D, 32, 34, 36, 38, 39, 3C, 3F, 40 |
+| 2 | 03, 08, 09, 0F, 10, 1F, 22, 41 |
+| 3 | 04–07, 0B, 0C, 21, 28, 2A, 2F, 30, 35, 37, 3B |
+| 4 | 14, 23 |
+| 5 | 2E |
+| 6 | 1E, 2C |
+| 8 | 27 |
+| 14 | 29 |
+| 0 (PC + 1, :1f85, OVR 0xA9C6) | 00, 0D, 13, 15–1C, 24–26, 2B, 31, 33, 3A, 3D, 3E, 42–FF |
+
+This is **SotSB's chain exactly** (OVR 0xAFB0); Curse's is the same without 0x41. The mis-skips, against the
+handlers' loader counts, are therefore SotSB's: 15 VMENU, 25 ONGOTO, 26 ONGOSUB, 2B HMENU skip 0 operands though
+their handlers load some (a fixed count, then a counted list); 34 CLOCK and 36 ADDNPC skip 1 where the handler
+loads 2. Every other opcode skips what its handler loads.
+
+## 3. Cells, ids, specials
+
+### 3.1 Cells read from handlers
+
+| Cell | Value | Where |
+|---|---|---|
+| NEWECL old id | **$4BF2** := current id DS:8846, then the loader and init, stop flags DS:43B8/43B9 := 1 | tpov_003e:0c9a / :0cb1 (OVR 0x1606 / 0x161D) |
+| LOADFILES view flag | **$4BE6** (globals word 0x1CC) | tpov_003e:0d47 (OVR 0x16B3) |
+| LOADFILES map id | **$4BC5** (0x18A) | :0d58 (OVR 0x16C4) |
+| map-loaded clear | **$7EC9** (view offset 0x592) | :0d6c (OVR 0x16D8) |
+| LOADPIECES wall flags | **two: $4BE7, $4BE8** (0x1CE, 0x1D0), as Curse; SotSB has three | :0d91, :0d9d (OVR 0x16FD, 0x1709) |
+| SURPRISE result | **$02CB**, a constant written through the memory writer: region 4, no case, lost | tpov_003e:1909 (OVR 0x2275) |
+| party size | $7F3E: view case 0x33E reads the stored word itself (lane B) | tpov_004e:0bdd (OVR 0x961E) |
+| DiskCell | **$7F12**: view case 0x312 returns the disk byte DS:5782 | tpov_004e:0bce (OVR 0x960F) |
+| program exit guard | **$4C38** (0x270): PROGRAM 9 exits only when it is 0 | tpov_003e:3500 (OVR 0x3E6C) |
+
+LOADFILES / LOADPIECES (21 / 37, tpov_003e:0cf4, OVR 0x1660) use Curse's cells but differ in shape: Curse's extra
+picture call (byte 0x79 to tpov_0105:07ed under $4BE6 = 0) is absent, and CoK resets DS:6D8A/6D8C and DS:6D92/6D94
+to 0xFFFF on the wall-set loads. `[?]` what those two pairs are.
+
+LOADPIECES' wall-set rule (tpov_003e:0cf4, decompiled s216): o1 = 127 loads set 0 into slot 1 and nothing else.
+With $4BE7 = 0 or $4BE8 = 0, each slot k gets o_k, and o_k = 255 sets DS:6D86 + 4k / 6D88 + 4k to 0xFFFF (empties the
+slot); 127 in o2 or o3 is loaded as a set. With both ≠ 0: slot 1 gets o1 (255 empties DS:6D8A/6D8C), slot 3 gets o3
+(255 or 127 empties DS:6D92/6D94), slot 2 is left alone. The C# rule is `EclVm.DoLoadPiecesCok`.
+
+### 3.2 CALL and PROGRAM
+
+**CALL** (2D, tpov_003e:329b, OVR 0x3C07) subtracts 0x7FFF from the word operand (:32bc, OVR 0x3C28) and compares;
+raw field values (the profile's form):
+
+| Field | CoK action | SotSB key |
+|---|---|---|
+| 0x2E10 | view refresh: event byte (tpov_010b:07a5 → DS:6D89); if any of DS:884A, 884D, 884F, 8850, 8852 is set, redraw (tpov_0102:00ba, tpov_00e6:2d75), clear them, read the wall ahead (tpov_010b:06a2 → DS:6D88) | 0x2DCB |
+| 0xB203 | sound picked by $03DE (DS:8834): 8 → DS:1E5C, 10 → DS:1E5E, else DS:1E5C | 0xB203 |
+| 0xC01E | tpov_004e:1bed `[?]` (SotSB's one-square-forward slot; body not read) | 0xC01E |
+| 0xC018 | wall ahead read again, only while $4BE6 = 0 | 0xC018 |
+| 0x6803 | next frame of the loaded picture set (DS:6DA3 counts up to DS:6DA2, wraps to 1), tpov_0105:000a | 0x6803 |
+
+Only the view-refresh key moved (0x2E10 against SotSB's 0x2DCB); the other four are SotSB's.
+
+**PROGRAM** (38, tpov_003e:3473, OVR 0x3DDF) compares the **low byte** of the fetched value (`cmp al`, :34b4,
+OVR 0x3E20):
+- 0: tpov_00a4:0000 then tpov_00a4:01b4 `[?]` (SotSB's start-menu slot), then tpov_00e6:2c17 when DS:6E00 ≠ 9,
+  $4BE6 = 0 and $4C38 = 0.
+- 9 (:34e8, OVR 0x3E54): the camp routine tpov_003e:3403 (tpov_009a:0000, vector 2 DS:4B3D, and vector 3 DS:4B3F
+  when the camp returns a flag), then **EXIT only when $4C38 = 0**.
+- Other values do nothing. Ids that exit: {9}, guarded by $4C38 (SotSB's rule; Curse exits on 3 and 9 unguarded).
+
+### 3.3 Specials and region-0 side effects
+
+Memory reader (tpov_004e:0fca, OVR 0x9A0B), SotSB's shape:
+- region 0: **$4BEA reads the facing byte DS:6D87** (:0fe5, OVR 0x9A26), as SotSB; Curse reads the word.
+- region 4 below $C04B (:1076, OVR 0x9AB7): $00B1 → DS:72D6, $00FB → DS:72D2, $00FC → DS:72D4, $033D → facing
+  DS:6D87, $035F → nothing.
+- $C04B → x DS:6D85 (signed), $C04C → y DS:6D86 (signed), **$C04D → facing when $4BE6 = 0, facing >> 1 otherwise**
+  (:10e5, OVR 0x9B26; SotSB's rule, Curse always >> 1), $C04E → DS:6D88, $C04F → DS:6D89, $C059 → nothing.
+- Every "nothing" case leaves the result local unset: **unmapped read = stack residue**.
+
+Memory writer (tpov_004e:0e06, OVR 0x9847):
+- region 0 (:0e23, OVR 0x9864): **$4BFD / $4BFE set DS:8852 := 1** (the sky flag); **$4BE6** written with a new
+  value (:0e34, OVR 0x9875) sets DS:4B4A := DS:4B49, then DS:4B49 := **3 for 0, 4 otherwise** (Curse's game modes
+  (3, 4)); then the word is stored.
+- region 1 stores the word and calls the view writer :0c00 (lane B); regions 2 and 3 store.
+- region 4 (:0ed2, OVR 0x9913): $00FB, $00FC, $00B1 ignored; **$03DE → DS:8834**, **$00B8 → DS:8836**,
+  **$00B9 → DS:8838**; $C04B → x DS:6D85 and DS:8850 := 1; $C04C → y DS:6D86 and DS:8850 := 1; $C04D → facing
+  0/1/2/3 → DS:6D87 = 0/2/4/6 (values above 3 reduced by 4 until they fit), DS:8850 := 1; **$C059 → DS:72D0,
+  $C05F → DS:72D1** (each sets DS:884F := 1); $D022 → nothing. The same list as Curse.
+
+### 3.4 Opcodes 0x3C, 0x1F, 0x3E–0x41
+
+- 0x1F: no handler, IF-skip 2. 0x3C: stub (section 2.1), IF-skip 1.
+- 0x3E DUMP (tpov_003e:351b, OVR 0x3E87): PC + 1, tpov_00a4:3b0a, then tpov_00e6:07ba on the selected member.
+  Curse-same.
+- 0x3F FIND SPECIAL (:354f, OVR 0x3EBB): 1 operand, tpov_00e6:2447 on the selected member, then IF flags
+  DS:72E0 and 72E1 := 1. Curse-same.
+- 0x40 DESTROY ITEMS (:35a3, OVR 0x3F0F): 1 operand; walks each member (next pointer +0x17F) and its item list
+  (+0x143, next +0x2A) and drops the items whose byte +0x2E equals the operand. Differs from Curse in shape (66
+  against 50 instructions) `[?]` what the extra test of item byte +0x34 does.
+- 0x41 ADDEP (:36dc, OVR 0x4048): 2 operands; **SotSB's shape on CoK's record**: class-level bytes from +0xF9,
+  loop bound 7 (SotSB 6), exp dword at +0x116/+0x118 (SotSB +0x12C), flag byte +0x189 (SotSB +0x1A7), next
+  member +0x17F (SotSB +0x19D). The multiplier/split constants were not separated from the record offsets `[?]`.
+
+## 4. Handler sameness
+
+Against Curse v1.3 (65 CoK opcodes):
+
+| Class | Count | Opcodes |
+|---|---|---|
+| Curse-same (DS shifts only) | 39 | 00–09, 0C, 0D, 0F, 10, 11, 12, 13, 14, 16–1B, 20, 23, 25, 26, 2A, 2C, 2F, 30, 31, 33, 34, 35, 3A, 3E, 3F (02, 23, 34 byte-identical) |
+| Curse-same, record offsets only | 6 | 0A, 1D, 22, 28, 32, 36 |
+| one constant | 1 | 29 ENCMENU: `cmp DS:6E00, 9` where Curse has `cmp DS:72A4, 0x50` |
+| SotSB-same shape (not Curse) | 6 | 15 (adds DS:6E0F := 1), 2B, 39, 3B (spell loop bound 0x39, SotSB 0x4A), 3C (stub), 41 |
+| own | 13 | 0B, 0E, 1C, 1E, 21/37, 24, 27, 2D, 2E, 38, 3D, 40 |
+
+Own handlers, one line each:
+- 0B LOADMON (tpov_003e:0465, OVR 0xDD1): extra block: when monster byte +0x18A ≠ 1 and the word at globals +0x3E8
+  ($4CF4) is 1–5, bytes +0x197 and +0x62 are scaled by (n + 1) / 4 (at least 1), then +0xDA is tested and DS:8859
+  counted. `[?]` meaning (looks like a difficulty or party-size scale).
+- 0E PICTURE: extra test of picture 0x79 → tpov_0096:0005, and DS:4B4E := 1.
+- 1C CLRMON: also clears DS:8859 (the 0B counter).
+- 1E CHKPARTY: different body (234 against Curse's 194 instructions), reads member byte +0x1B per member `[?]`.
+- 21/37 LOADFILES/LOADPIECES: section 3.1.
+- 24 COMBAT: keeps and restores DS:8858 around the fight, clears DS:4B4E, ends with tpov_0096:0005 when $4BE6 = 0,
+  DS:4B57 = 0 and $4C38 = 0; Curse's tpov_0116 calls are tpov_010b here `[?]` (map unit renumbered).
+- 27 TREASURE: CoK has random-roll tables Curse lacks (tpov_00db:1216 rolls of 1d10, 1d20 and 1d4 mapped through
+  compare chains to item types such as 8, 0x46, 0x0F, 0x1D); Curse's tests of 0x32–0x3B and 0x2D are absent `[?]`
+  what they generate.
+- 2D CALL, 38 PROGRAM: section 3.2.
+- 2E DAMAGE, 3D CLEARBOX, 40 DESTROY ITEMS: not read beyond the operand counts `[?]` (40: section 3.4).
+
+Against SotSB v1.3 the same-shape set (numbers not classified) is 01–09, 0C, 0D, 0F–13, 15–1B, 22, 28, 2A, 2B, 2C,
+2F, 30, 31, 33, 34, 35, 39, 3A, 3B, 3C, 41 (42 opcodes); the rest differ in shape.
+
+### 4.1 Record offsets (409-byte record, 0x199)
+
+| Opcode | Offsets read | Curse / SotSB |
+|---|---|---|
+| 0A LOADCHAR | next +0x17F | Curse 0x189 |
+| 0B LOADMON | +0x18A, +0x197, +0x62, +0xDA | (own block) |
+| 1D PARTYSTR | +0x197, +0x18D, +0x18C, +0x106, +0xFE, +0x101, +0xF9, +0x17F | Curse +0x1A4, 0x19A, 0x199, 0x116, 0x10E, 0x111, 0x109, 0x189 |
+| 1E CHKPARTY | +0x1B, +0x17F; others `[?]` | |
+| 22 PSURPRISE | +0x5B, +0x17F | Curse +0x75, SotSB +0x6C |
+| 28 ROB | items +0x143, +0x17F | Curse +0x14D, SotSB +0x161 / +0x19D |
+| 2E DAMAGE | `[?]` (G3) | |
+| 36 ADDNPC | +0xE7 | Curse +0xF7 |
+| 3B SPELL | loop bound 0x39; offsets `[?]` (G3) | SotSB 0x4A |
+| 41 ADDEP | +0xF9 (7 bytes), +0x116, +0x189, +0x17F | SotSB +0x111, 0x12C, 0x1A7, 0x19D |
+
+## 5. Resource names and the disk digit
+
+ECL (tpov_004e:0361), GEO (tpov_010b:12e3), WALLDEF (tpov_010b:0fd8), the ITEM loader (tpov_003e:1cff), the MON
+loader (tpov_009e:15ef) and 8X8D (tpov_01c3:0030) all build their names with the disk byte DS:5782. Which of them
+ask for a disk and which only keep the digit was not read `[?]` (the ECL loader calls tpov_00fd:0c7b before and after
+the load; the others call `0x27f:0xff` after it; neither was read). The shipped files carry digits 1–3 (8X8D1–3,
+BIGPIC1–3, ...).
+
+## 6. v1.1
+
+Not compared `[?]` (v1.1 is TP 5.5 and needs a scratch import with sotsb13's loader script; survey-cok.md
+section 7).
+
+## Profile values
+
+| Field | Value | Offset |
+|---|---|---|
+| ScriptBase / Regions | $4B00–$4EFF, $7A00–$7BFF, $7C00–$7FFF (words), $8000–$9DFF (bytes) | classifier tpov_004e:0718, OVR 0x9159 |
+| ScriptPrefix | 2 | loader :03fb, OVR 0x8E3C |
+| ScriptAreaSize | 0x1E00 | loader :036e, OVR 0x8DAF |
+| VectorCount | 5 (DS:4B39–4B41) | init :027f–:02ea, OVR 0x8CC0–0x8D2B |
+| InitVector | 4 | tpov_003e:3b8c, OVR 0x44F8 |
+| OperandWidth | from address region | value fetch :0168, OVR 0x8BA9 |
+| UnmappedRead | stack residue | reader :0fca, OVR 0x9A0B |
+| Opcodes | `EclOpcodes.Sotsb` (dispatcher and IF-skip both SotSB's) | OVR 0x41D9, 0xA8B5 |
+| ReturnOnEmptyStack | exits | RETURN OVR 0x14E4 → EXIT OVR 0x9BC |
+| CallIds | 0x2E10, 0xB203, 0xC01E (`[?]`), 0xC018, 0x6803 | CALL OVR 0x3C28 |
+| ProgramIds | 0 (start-menu slot `[?]`), 9 camp; low byte | PROGRAM OVR 0x3E20 |
+| ProgramIdsThatExit | {9} | OVR 0x3E54 |
+| ProgramExitGuardCell | $4C38 | OVR 0x3E6C |
+| Cells.OldScriptId | $4BF2 | NEWECL OVR 0x161D |
+| Cells.ViewFlag | $4BE6 | LOADFILES OVR 0x16B3 |
+| Cells.MapId | $4BC5 | OVR 0x16C4 |
+| Cells.MapLoadedClear | $7EC9 | OVR 0x16D8 |
+| Cells.WallFlags | [$4BE7, $4BE8] | OVR 0x16FD, 0x1709 |
+| Cells.PartySize | $7F3E (lane B to confirm) | view case OVR 0x961E |
+| Cells.SurpriseResult | $02CB (lost) | SURPRISE OVR 0x2275 |
+| Cells.InitWrites | ($7EE1, 255), ($7ED2, 0), ($7ED3, 0), ($4BE5, 0) | init OVR 0x8C98–0x8CBB |
+| Cells.InitSetsViewFlag | false | init OVR 0x8D2E (no write) |
+| Cells.InitClears | ($4C00, $4C1F), ($7F79, $7F82) unless DS:4B52 | OVR 0x8D4F, 0x8D74 |
+| ViewFlagGameModes | (3, 4) via DS:4B49 | writer OVR 0x9875 |
+| RecordSize | 0x199 | survey-cok.md section 6 |
+| ScriptBytesSaved | false (survey: the save drops the script bytes) | survey-cok.md section 6 |
+| DiskCell | $7F12 (disk byte DS:5782) | view case OVR 0x960F |
+| BankedKinds / DiskCheckedKinds | `[?]`: every builder read uses DS:5782 | section 5 |
+| CharacterView / Handlers | lane B / not set here | |
+| AreaLoop | not read | |

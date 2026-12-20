@@ -70,6 +70,12 @@ public enum EclCharacterView
     Cotab7C00Redirection,
 
     /// <summary>
+    /// CoK: SotSB's case set re-pointed into the 409-byte record (reader GAME.OVR 0x921A, writer OVR 0x9641;
+    /// docs/re/cok-view.md). The case list is code in <see cref="EclMemory"/> (<c>EclMemory.CokView.cs</c>).
+    /// </summary>
+    Cok7C00Redirection,
+
+    /// <summary>
     /// PoD: the current character's 510-byte record mapped whole at $0401–$0800 (byte addr − $401; reader GAME.OVR
     /// 0x6BEA), writes through a per-field whitelist (OVR 0x6C3F; docs/re/survey-pod.md section 3.3).
     /// </summary>
@@ -105,6 +111,14 @@ public enum EclHandlerSet
     /// host does not play it yet (<c>GameModule.Playable</c>).
     /// </summary>
     Pod,
+    /// <summary>
+    /// Champions of Krynn v1.2 (docs/re/cok-ecl.md): SotSB's opcode table, dispatcher and IF-skip, RETURN-exits, Curse's
+    /// two wall flags and LOADFILES without the outdoor call (SotSB's), its own LOADPIECES (<c>tpov_003e:0cf4</c>), camp
+    /// as PROGRAM 9 and the $7C00 view of the 409-byte record (docs/re/cok-view.md). Headless only: the opcodes on the
+    /// record (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC, LOADCHAR, DESTROY ITEMS, ADD EP) are not read for
+    /// CoK's record yet and go to the host with a diagnostic (G3); <c>GameModule.Playable</c> leaves it out.
+    /// </summary>
+    Cok,
 }
 
 /// <summary>

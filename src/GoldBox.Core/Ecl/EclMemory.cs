@@ -50,8 +50,11 @@ public sealed partial class EclMemory
     private readonly bool _sotsb;
     /// <summary>Curse's handler set (docs/re/cotab-ecl.md): its own $7C00 view, PoR's special cells.</summary>
     private readonly bool _cotab;
-    /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text.</summary>
-    private bool LateText => _sotsb || _cotab;
+    /// <summary>CoK's handler set (docs/re/cok-ecl.md): SotSB's reader specials, Curse's writer list.</summary>
+    private readonly bool _cok;
+    /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text. CoK: as its
+    /// siblings [?] (its text store not read).</summary>
+    private bool LateText => _sotsb || _cotab || _cok;
 
     public EclVmPolicy Policy { get; }
     public EclPartyPosition Position { get; } = new();
@@ -296,6 +299,7 @@ public sealed partial class EclMemory
         Profile = profile ?? EclProfiles.Default;
         _sotsb = Profile.Handlers == EclHandlerSet.Sotsb;
         _cotab = Profile.Handlers == EclHandlerSet.Cotab;
+        _cok = Profile.Handlers == EclHandlerSet.Cok;
         _pod = Profile.Handlers == EclHandlerSet.Pod;
         if (_pod)
         {
@@ -509,12 +513,14 @@ public sealed partial class EclMemory
     {
         if (_pod)
             return ReadTyped(a, 0);
-        if (InView(a) && (_sotsb ? TryRedirectReadSotsb(a, out var r)
+        if (InView(a) && (CokView ? TryRedirectReadCok(a, out var r)
+                : _sotsb ? TryRedirectReadSotsb(a, out r)
                 : _cotab ? TryRedirectReadCotab(a, out r)
                 : TryRedirectRead(a, out r)))
             return r;
         // SotSB OVR 0xA10C: a read of $4BEA gives the facing byte DS:89D9 instead of the cell.
-        if (_sotsb && a == 0x4BEA)
+        // CoK (tpov_004e:0fca, OVR 0x9A0B): the same.
+        if ((_sotsb || _cok) && a == 0x4BEA)
             return Position.Facing;
         if (Cell(a) is { } c)
             return c;
@@ -525,7 +531,7 @@ public sealed partial class EclMemory
             case 0xC04C: return (ushort)(sbyte)Position.Y;
             // SotSB OVR 0xA20C: the raw facing while $4BE6 = 0, facing / 2 otherwise; PoR always halves it.
             case 0xC04D:
-                return _sotsb && _cells4900[Profile.Cells.ViewFlag - _globals.Start] == 0
+                return (_sotsb || _cok) && _cells4900[Profile.Cells.ViewFlag - _globals.Start] == 0
                     ? Position.Facing
                     : (ushort)(Position.Facing / 2);
             case 0xC04E: return Position.WallAhead;
@@ -579,7 +585,9 @@ public sealed partial class EclMemory
             }
             if (InView(a))
             {
-                if (_sotsb)
+                if (CokView)
+                    WriteSideEffectsCok(a, value);
+                else if (_sotsb)
                     WriteSideEffectsSotsb(a, value);
                 else if (_cotab)
                     WriteSideEffectsCotab(a, value);

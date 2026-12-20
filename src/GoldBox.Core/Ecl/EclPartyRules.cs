@@ -103,8 +103,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         bool found = n < party.Members.Count;
         if (found)
             party.CurrentIndex = n;
-        if (Memory.Profile.Handlers is Profiles.EclHandlerSet.Sotsb or Profiles.EclHandlerSet.Cotab)
-            Memory.MemberMissing = !found; // OVR 0xF20 / 0xF27 (Curse OVR 0xBF2: DS:8B87)
+        if (Memory.Profile.Handlers is Profiles.EclHandlerSet.Sotsb or Profiles.EclHandlerSet.Cotab or Profiles.EclHandlerSet.Cok)
+            Memory.MemberMissing = !found; // OVR 0xF20 / 0xF27 (Curse OVR 0xBF2: DS:8B87; CoK DS:8855)
         if ((v & 0x80) == 0 || !Memory.Ds84D2 || !Memory.Ds84D3)
             return null;
         if (ReferenceEquals(party.Current, party.Selected))
