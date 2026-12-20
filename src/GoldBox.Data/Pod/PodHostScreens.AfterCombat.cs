@@ -146,14 +146,17 @@ public static partial class PodHostScreens
         public void ClearScreen() => P.ClearText();
 
         /// <summary>PoD <c>tpov_004f:145f</c>'s defeat: the screen cleared (0142:00d4(0)), CS:140E in the window
-        /// (047f:0498(1, 0, 10, 0x16, 0x25, 5, 2)), CS:1445 on row 13 (047f:0b2e(0, 13)) and its key wait.</summary>
+        /// (047f:0498(1, 0, 10, 0x16, 0x25, 5, 2): rows 5..22, columns 2..37, colour 10), CS:1445 on row 13
+        /// (047f:0b2e(0, 13)) and its key wait. Drawn as a full-screen page (<see cref="DefeatPage"/>): s214, the shell
+        /// had printed the lines in the text window under the fight's last picture (Xoham's, garbled) and the party
+        /// panel, the second line run on after the first.</summary>
         public void PartyGoneScreen()
         {
             P.ClearText();
-            P.Print(texts?.Defeat ?? T("Msg.PartyKilled", "THE PARTY IS DEAD"), true);
-            P.PrintReturn();
-            P.Print(texts?.PressKey ?? T("Msg.PressAnyKey", "PRESS A KEY"), false);
+            P.Page(DefeatPage(texts?.Defeat ?? T("Msg.PartyKilled", "THE PARTY IS DEAD"),
+                texts?.PressKey ?? T("Msg.PressAnyKey", "PRESS A KEY")));
             P.WaitKey();
+            P.Page([]);
         }
 
         /// <summary>
@@ -265,6 +268,40 @@ public static partial class PodHostScreens
             g.Vm.PodClearMonsters();
             P.ViewPicture(null);
         }
+    }
+
+    /// <summary>
+    /// The defeat page of PoD <c>tpov_004f:145f</c>: the whole screen cleared (<c>0142:00d4</c>(0)), the defeat line
+    /// word-wrapped in the window from row 5, columns 2..37 (<c>047f:0498</c>(1, 0, 10, 0x16, 0x25, 5, 2)), in colour 10,
+    /// and the key line on row 13 (<c>047f:0b2e</c>(0, 13); placed at column 2 with the window's text).
+    /// </summary>
+    public static List<PodPageDraw> DefeatPage(string defeat, string pressKey)
+    {
+        const int left = 2, right = 0x25, top = 5, keyRow = 13, colour = 10;
+        var d = new List<PodPageDraw> { new(0, 0, 0, null, Clear: true) };
+        int row = top;
+        foreach (var line in WrapWords(defeat, right - left + 1))
+            d.Add(new(left, row++, colour, line));
+        d.Add(new(left, Math.Max(keyRow, row + 1), colour, pressKey));
+        return d;
+    }
+
+    private static IEnumerable<string> WrapWords(string text, int width)
+    {
+        var line = new System.Text.StringBuilder();
+        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line.Length > 0 && line.Length + 1 + word.Length > width)
+            {
+                yield return line.ToString();
+                line.Clear();
+            }
+            if (line.Length > 0)
+                line.Append(' ');
+            line.Append(word);
+        }
+        if (line.Length > 0)
+            yield return line.ToString();
     }
 
     /// <summary>The treasure picture: PIC block 0x81, loaded by PoD <c>tpov_00ec:2ed1</c> in DS:880C = 6.</summary>

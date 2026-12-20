@@ -8,6 +8,10 @@ namespace GoldBox.Client.Audio;
 /// DOS device, and the digitized effects (ZOUNDS.DAX at <see cref="PodEffect.Rate"/> Hz, played clean: rule (b), no
 /// DigPak card emulation). PoD has no PoR-style effect table, so the output opens without one (<see cref="OpenPod"/>) and
 /// keeps its own device (the setting's; the shared <c>_device</c> stays null without that table).
+/// With PoD Amiga v1.0's sound in the module (docs/re/sound.md section 12) the Amiga device plays it through SotSB's
+/// dispatcher (<see cref="SotsbAmigaSound"/>, PoD's <c>h0:2faf0</c>: words 0–21): the song and effect calls the
+/// program's sound unit makes go to it as the Amiga program's words (<see cref="PodAmigaSongWord"/>,
+/// <see cref="PodAmigaEffectWord"/>); without it, or on any other device, the DOS sound above.
 /// </summary>
 public sealed partial class ClientAudio
 {
@@ -18,13 +22,15 @@ public sealed partial class ClientAudio
     private float[] _podLeft = new float[Chunk], _podRight = new float[Chunk];
 
     /// <summary>The audio output for PoD (no PoR sound table), or null when audio is unavailable.</summary>
-    public static ClientAudio? OpenPod(ClientSoundDevice? device)
+    /// <param name="amiga">PoD Amiga's samples and <c>pod.mx</c> (<c>audio/amiga/pod-sound.json</c>): the Amiga device plays them.</param>
+    public static ClientAudio? OpenPod(ClientSoundDevice? device, (CotabAmigaSoundImage Samples, SotsbMxImage Music)? amiga = null)
     {
         Microsoft.Xna.Framework.Audio.DynamicSoundEffectInstance? output = null;
         try
         {
+            IAmigaGameSound? cotab = amiga is { } pa ? new SotsbAmigaSound(pa.Samples, pa.Music, SampleRate) : null;
             output = new Microsoft.Xna.Framework.Audio.DynamicSoundEffectInstance(SampleRate, Microsoft.Xna.Framework.Audio.AudioChannels.Stereo);
-            var a = new ClientAudio(null, device, null, output, Environment.CurrentManagedThreadId);
+            var a = new ClientAudio(null, device, null, output, Environment.CurrentManagedThreadId, cotab);
             a.SetPodDevice(device);
             return a;
         }
@@ -42,6 +48,12 @@ public sealed partial class ClientAudio
     {
         lock (_lock)
         {
+            if (device == ClientSoundDevice.Amiga && _cotab is not null)
+            {
+                // the Amiga program's players instead of the DOS ones (the shared device plays and renders them)
+                _podSong = null;
+                _podEffect = null;
+            }
             _podDevice = device;
             if (device is null)
             {
@@ -60,6 +72,34 @@ public sealed partial class ClientAudio
                 return _podDevice;
         }
     }
+
+    /// <summary>The Amiga device plays PoD Amiga's sound (the module has it): the unit's calls go to <see cref="PodAmigaCommand"/>.</summary>
+    public bool PodAmiga
+    {
+        get
+        {
+            lock (_lock)
+                return _cotab is not null && _podDevice == ClientSoundDevice.Amiga && _device == ClientSoundDevice.Amiga;
+        }
+    }
+
+    /// <summary>
+    /// PoD Amiga's dispatcher word for MUSIC.DAX song <paramref name="song"/> (1–8): the ECL sound handler
+    /// <c>h0:20640</c> pushes (operand &amp; 0x7F) + 13 where DOS plays song operand &amp; 0x7F, so song k is track k − 1
+    /// (docs/re/sound.md section 12).
+    /// </summary>
+    public static int PodAmigaSongWord(int song) => song + 13;
+
+    /// <summary>
+    /// PoD Amiga's dispatcher word for DOS effect <paramref name="effect"/> (2–12, ZOUNDS.DAX block effect − 1): the
+    /// handler <c>h0:20640</c> pushes operand + 1 for 2 ≤ operand ≤ 14 (<c>h0:2066c</c>: <c>addq.w #1</c>; read s214),
+    /// the dispatcher plays sample word − 3. The program's own sample calls are taken to be the DOS words + 1 as well
+    /// (SotSB's rule, section 10.1); PoD's 18 call sites not compared one by one `[?]`.
+    /// </summary>
+    public static int PodAmigaEffectWord(int effect) => effect + 1;
+
+    /// <summary>A word to PoD Amiga's dispatcher (<see cref="CotabCommand"/>: only on the Amiga device with the data).</summary>
+    public void PodAmigaCommand(int word) => CotabCommand(word);
 
     /// <summary>A PoD song started from its beginning (driver functions 0 and 1) on the setting's device; false when none plays.</summary>
     public bool StartPodSong(SotsbMusicImage? image)

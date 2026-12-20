@@ -375,6 +375,22 @@ public sealed class GameModule : IGameContent
         return _sotsbAmigaSound;
     }
 
+    private (GoldBox.Core.Sound.CotabAmigaSoundImage, GoldBox.Core.Sound.SotsbMxImage)? _podAmigaSound;
+    private bool _podAmigaSoundRead;
+
+    /// <summary><c>audio/amiga/pod-sound.json</c> (PoD Amiga v1.0's sound in SotSB's shape, docs/re/sound.md section 12;
+    /// <c>PodAmigaSoundImport</c>), or null.</summary>
+    public (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? PodAmigaSound()
+    {
+        if (!_podAmigaSoundRead)
+        {
+            _podAmigaSoundRead = true;
+            if (Modules.File(SotsbAmigaSoundDocument.PodRelativePath) is { } p)
+                _podAmigaSound = ModuleJson.Read<SotsbAmigaSoundDocument>(p).ToImages();
+        }
+        return _podAmigaSound;
+    }
+
     // ---- art -------------------------------------------------------------------------------------------------------
 
     private GoldBox.Core.Explore.AmigaOverlandRecoveryTables? _amigaRecovery;

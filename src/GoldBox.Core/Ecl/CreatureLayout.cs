@@ -479,7 +479,7 @@ public sealed class CreatureLayout
     /// the import does not copy and no read routine places are absent: money (three words, platinum / gems / jewelry,
     /// not the seven coin kinds <see cref="CreatureField.Money"/> indexes), the drain bytes, the strength-bonus byte,
     /// the sweep level (SotSB 0xE6 lands on 0x128, inside the known spells), the portraits, the monster XP fields, the
-    /// undead-turn byte 0x13A <c>[?]</c>.
+    /// undead type byte 0x13A (<see cref="PodRecord.Undead"/>).
     /// </summary>
     public static CreatureLayout Pod { get; } = new("PoD", 0x1FE, new Dictionary<CreatureField, CreatureSlot>
     {

@@ -286,7 +286,11 @@ pinned by `tools/scripts/pod_attack_oracle.py MODE` (private fixtures `pod/progr
     (OVR 0x6C2) and CLRMON `tpov_00ec:3e0e`'s `mov byte [C592], 0`; no root code touches it, the terrain fighters
     `tpov_0055:1740` do not count. Readers: the menu (`:0de4` at `:0eb7`, `:09c4` at `:0b08`) and the AI's heal step
     `tpov_0062:024f`. The host copies the VM's count into `Fight.PodC592` (s185), which both read: Turn is offered
-    against loaded undead (byte 0x13A, undead by analogy `[?]`).
+    against loaded undead (byte 0x13A, the undead type row 1..13 of the turning table, 0 = not undead; settled s214:
+    its readers are LOADMON `tpov_0040:0474`, Turn `tpov_00a1:11e0` / `:13a2`-`:13ca` and the Stinking Cloud skip
+    `tpov_00e2:0d4b`, no code writes it, and shipped MON1CHA sets it only on the undead: skeleton 1, Cadorna 2,
+    skeletal animal 4, wight and giant skeleton 5, giant zombie 6, wraith 7, spectre and Brimwulf 9, vampire 10,
+    the three vampire classes 11, lich 12, death tyrant 13; the other 107 records 0).
   - The Client (s185): Alt-D, the digit '5' (DS:5364 with the keypad flag, `FightMenu.PodMenuRead`), the pad's
     right-stick press and MANUAL (mouse) give the extended 0x20; plain space is read again (nothing). The words are
     DS:2F8C's (`PodCombat.Menu` in the text catalogue) in the menu routine's two rows (`tpov_0108:025a`): the offered

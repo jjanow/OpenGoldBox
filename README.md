@@ -57,7 +57,7 @@ game to the next, all reached from one main menu that finds your games. The Kryn
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
 - **Amiga art and sound** for Pool of Radiance, Curse and Silver Blades when you also have the game's Amiga v1.0 version (`--art amiga` or
-  `--art best`; checked against FS-UAE).
+  `--art best`; checked against FS-UAE); Amiga sound for Pools of Darkness (its art stays DOS for now).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
   listed in [docs/re/original-bugs.md](docs/re/original-bugs.md).

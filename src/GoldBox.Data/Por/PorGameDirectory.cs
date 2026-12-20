@@ -81,9 +81,13 @@ public abstract class DaxGameDirectory : IGameContent
 
     public int? ScriptDisk(int script) => DiskOf(script);
 
-    /// <summary>GEO&lt;disk&gt; block <paramref name="id"/>, or null when absent or not a 1026-byte map.</summary>
+    /// <summary>GEO&lt;disk&gt; block <paramref name="id"/>, or null when absent or not a 1026-byte map. PoD's loader reads
+    /// the planes from offset 2 with the prefix ignored (its blocks' first word is not 0x0400; the importer's
+    /// <c>MapFromGeo</c> ignores it too).</summary>
     public AreaMap? LoadMap(int disk, int id) =>
-        Dax($"GEO{disk}.DAX")?.Block(id) is { Length: PorGeo.BlockSize } b ? PorGeo.Parse(b, id) : null;
+        Dax($"GEO{disk}.DAX")?.Block(id) is { Length: PorGeo.BlockSize } b
+            ? Game == Games.GameProfiles.Pod ? new AreaMap(b.AsSpan(2), id) : PorGeo.Parse(b, id)
+            : null;
 
     public int? MapDisk(int id) => PorGeo.DiskOf(this, id);
 

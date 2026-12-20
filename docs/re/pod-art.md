@@ -239,6 +239,13 @@ for them (they are not EGA frames).
   match) becomes to[i]; mode 2 (VGA): each byte equal to from[i] becomes to[i] unless from[i] equals the copy's +0x16,
   which is 0: colour 0 is never recoloured; no random draws. DS:B16D := the index when some entry differs. Curse's
   `root:3853` had CGA, EGA and Tandy; PoD drops CGA and adds VGA.
+- **Flight picture** root `3d50(slot)` / `3ba2(mirror, item, pose, slot)` (`PodCombatIcons.Compose`): neither tests
+  a nil pose or a pose of another size than DS:AEE0's items, and shipped data never gives one (s214): `3d50` is called
+  only for slots 0x11 (`tpov_00bb:137d`, `:1b57`), 0x12 (`:3775`, `:3789`) and 0x1E (`:1373`, `:5f73`); the fight start
+  `tpov_0065:1c1e` (loop `:1c64`-`:1c92`) loads COMSPR block i and i + 0x80 into slot 0x0D + i for i = 0..0x15; DS:AEE0
+  is made at `:1d43`-`:1d57` as 4 items of 24 rows × 3 groups (576 bytes each), and all 44 shipped COMSPR blocks are
+  24 × 3, one item. Not an original bug in play (a latent missing check); the port's nil / short-pose handling is
+  defined behaviour for module data.
 - Oracle `pod_member_icon_oracle.py` (GetMem handing out 0xEE-filled memory): 400 recolours (modes 0..2, random on /
   off, negative indices on pictures of 1..3 items) and 200 builds (modes 0..2, flags, masks) equal
   (`PodMemberIconProgramTests`). DOSBox-X (`dragons_fight`): the members' icons built with the flag set equal the

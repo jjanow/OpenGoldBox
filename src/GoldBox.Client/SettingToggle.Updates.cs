@@ -57,7 +57,7 @@ public sealed partial class SettingToggle
             ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"])
         {
             Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE, CURSE OR SILVER BLADES), FOR THE " +
-                "AMIGA ART. CONFIRM OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND ART. " +
+                "AMIGA ART (POOLS OF DARKNESS: ITS AMIGA SOUND). CONFIRM OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND ART. " +
                 "NONE: DOS ART ONLY. IMPORTED ON THE NEXT START. THE SAME AS --AMIGA.",
         };
 
@@ -73,7 +73,30 @@ public sealed partial class SettingToggle
         {
             // Curse of the Azure Bonds' and Secret of the Silver Blades' Amiga disks have no PIC.DAX: their program and
             // art libraries.
-            return LooksLikeCotabAmiga(dir) is null || LooksLikeSotsbAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+            return LooksLikeCotabAmiga(dir) is null || LooksLikeSotsbAmiga(dir) is null || LooksLikePodAmiga(dir) is null
+                ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+        }
+    }
+
+    /// <summary>
+    /// Null when <paramref name="dir"/> holds Pools of Darkness Amiga v1.0's unpacked disks as the Client reads them (the
+    /// program <c>Pools of Darkness</c>, disk 1's <c>SOUNDS.GLB</c> and <c>pod.mx</c>: its sound, docs/re/sound.md
+    /// section 12); else why not.
+    /// </summary>
+    public static string? LooksLikePodAmiga(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir))
+                return "NO POOLS OF DARKNESS HERE";
+            foreach (var name in Data.Module.Pod.PodAmigaSoundImport.InputFiles)
+                if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
+                    return "NO " + name.ToUpperInvariant() + " HERE";
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "FOLDER NOT READABLE";
         }
     }
 

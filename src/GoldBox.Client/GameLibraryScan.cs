@@ -23,9 +23,9 @@ public static class GameLibraryScan
     public const int MaxFolders = 20000;
 
     /// <summary>The Amiga programs whose folders are tried as Amiga disks (any case).</summary>
-    private static readonly string[] AmigaPrograms = ["program", "Curse", "Secret"];
+    private static readonly string[] AmigaPrograms = ["program", "Curse", "Secret", "Pools of Darkness"];
 
-    /// <summary>The id of the game whose unpacked Amiga disks <paramref name="dir"/> holds (SotSB, Curse, PoR are tried
+    /// <summary>The id of the game whose unpacked Amiga disks <paramref name="dir"/> holds (SotSB, Curse, PoD, PoR are tried
     /// in that order, as their checks look for their own programs), or null.</summary>
     public static string? AmigaGame(string dir)
     {
@@ -35,6 +35,8 @@ public static class GameLibraryScan
             return GameProfiles.Sotsb.Id;
         if (SettingToggle.LooksLikeCotabAmiga(dir) is null)
             return GameProfiles.Cotab.Id;
+        if (SettingToggle.LooksLikePodAmiga(dir) is null)
+            return GameProfiles.Pod.Id;
         try
         {
             Data.Module.Por.PorAmigaArt.Locate(dir);

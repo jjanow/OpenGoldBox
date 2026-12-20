@@ -4,7 +4,11 @@
 #   client_xvfb.sh start  :N [game args…]     Xvfb :N (XVFB_SCREEN, default 1920x1080) + metacity + the Client (via play.sh, or CLIENT_PROGRAM)
 #   client_xvfb.sh key    :N KEY…             press each key: focus the window, keydown, hold, keyup
 #                                             (xdotool names: space Return Escape 1 a F5 Up …; "sleep:0.5" waits)
-#   client_xvfb.sh shot   :N OUT.png          screenshot of the game window
+#   client_xvfb.sh shot   :N OUT.png [--settle MAX_S]
+#                                             screenshot of the game window; --settle: shoot every 0.5 s until the
+#                                             frame has not changed for SETTLE_STABLE s (default 1.5) or MAX_S passes,
+#                                             keep the last (prints how long it took): for fights, walks and fades in
+#                                             place of a guessed sleep and a second shot
 #   client_xvfb.sh frames :N OUTDIR COUNT [INTERVAL_S]
 #                                             COUNT screenshots INTERVAL_S apart (default 0.1): for animations
 #   client_xvfb.sh audio  :N OUT.wav SECONDS  record the Client's sound for SECONDS (runs in the background: start it,
@@ -198,7 +202,28 @@ PY
     done
     ;;
   shot)
-    shoot "$(window)" "${1:?out file}"
+    out=${1:?out file}; settle=0
+    if [[ ${2:-} == --settle ]]; then settle=${3:?--settle takes a time in seconds}; shift 3; else shift 1; fi
+    (($# == 0)) || { echo "shot: unknown arguments: $* (usage: shot :N OUT.png [--settle MAX_S])" >&2; exit 1; }
+    [[ $settle =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "--settle takes seconds, e.g. 30" >&2; exit 1; }
+    w=$(window)
+    shoot "$w" "$out"
+    if [[ $settle != 0 ]]; then
+      # Item 17 (agent-efficiency s22): identical frames give identical PNG bytes (xwd + ffmpeg), so a hash compare
+      # is enough. The one output file is rewritten in place each round, as a plain shot does. Timed by the clock
+      # (ms), so MAX_S bounds the whole call, shot time included. "Settled" means unchanged for SETTLE_STABLE s, not
+      # just between two shots: a screen that changes once a second gives two equal frames 0.5 s apart.
+      ms() { local t=${EPOCHREALTIME/[.,]/}; echo $((10#$t / 1000)); }
+      t0=$(ms); stable_ms=$(awk -v s="${SETTLE_STABLE:-1.5}" 'BEGIN { print int(s * 1000) }')
+      end=$((t0 + $(awk -v s="$settle" 'BEGIN { print int(s * 1000) }')))
+      last=$(md5sum < "$out"); since=$t0; ok=0
+      while (( $(ms) + 500 < end )); do
+        sleep 0.5; shoot "$w" "$out"; now=$(md5sum < "$out"); t=$(ms)
+        if [[ $now != "$last" ]]; then last=$now; since=$t; elif ((t - since >= stable_ms)); then ok=1; break; fi
+      done
+      took=$(awk -v d="$(($(ms) - t0))" 'BEGIN { printf "%.1f", d / 1000 }')
+      if ((ok)); then echo "settled after $took s"; else echo "not settled after $took s (last frame kept)"; fi
+    fi
     ;;
   frames)
     out=${1:?out dir}; count=${2:?count}; step=${3:-0.1}

@@ -492,6 +492,29 @@ public sealed class UpdateTests : IDisposable
         Assert.NotNull(SettingToggle.LooksLikeCotabAmiga(amiga));
     }
 
+    // docs/re/sound.md section 12: the program, DISK1's SOUNDS.GLB and pod.mx.
+    [Fact]
+    public void AmigaFolder_TakesPoolsOfDarknessDisks()
+    {
+        var amiga = Path.Combine(_dir, "pod-amiga");
+        Directory.CreateDirectory(Path.Combine(amiga, "a", "DISK1"));
+        Assert.Equal("NO POOLS OF DARKNESS HERE", SettingToggle.LooksLikePodAmiga(amiga));
+        File.WriteAllText(Path.Combine(amiga, "a", "Pools of Darkness"), "");
+        Assert.Equal("NO SOUNDS.GLB HERE", SettingToggle.LooksLikePodAmiga(amiga));
+        File.WriteAllText(Path.Combine(amiga, "a", "DISK1", "SOUNDS.GLB"), "");
+        Assert.Equal("NO POD.MX HERE", SettingToggle.LooksLikePodAmiga(amiga));
+        Assert.NotNull(SettingToggle.LooksLikeAmiga(amiga));
+        File.WriteAllText(Path.Combine(amiga, "a", "DISK1", "pod.mx"), "");
+        Assert.Null(SettingToggle.LooksLikePodAmiga(amiga));
+        Assert.Null(SettingToggle.LooksLikeAmiga(amiga));
+        Assert.Equal(GoldBox.Data.Games.GameProfiles.Pod.Id, GameLibraryScan.AmigaGame(amiga));
+        // the Amiga program's dispatcher words (h0:20640): song k is word k + 13, effect e word e + 1
+        Assert.Equal(14, GoldBox.Client.Audio.ClientAudio.PodAmigaSongWord(1));
+        Assert.Equal(21, GoldBox.Client.Audio.ClientAudio.PodAmigaSongWord(8));
+        Assert.Equal(3, GoldBox.Client.Audio.ClientAudio.PodAmigaEffectWord(2));
+        Assert.Equal(13, GoldBox.Client.Audio.ClientAudio.PodAmigaEffectWord(12));
+    }
+
     [Fact]
     public void AmigaFolder_RefusesAFolderWithoutTheDisks_AndSaysNextStartOnceChanged()
     {

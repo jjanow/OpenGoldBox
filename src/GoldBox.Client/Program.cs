@@ -111,6 +111,9 @@ bool gameFolderIsCotab = options.ModuleDirectory is null && !string.IsNullOrWhit
 // recalculations their data segment (SotsbProgram.RecalcFor: a module does not carry it).
 bool gameFolderIsSotsb = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GoldBox.Data.Games.GameProfiles.Sotsb;
+// Pools of Darkness's folder: its Amiga disks give the Amiga sound (PodModule.Open imports it into the cache).
+bool gameFolderIsPod = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
+    && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GameProfiles.Pod;
 var startAmigaSetting = settings.CurrentAmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
 var amigaDir = showMainMenu ? null : settings.CurrentAmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
@@ -125,10 +128,19 @@ else
     // Amiga program "Curse" or ALWAYS.TLB) leaves DOS art.
     if (gameFolderIsSotsb)
     {
-        // SotSB's Amiga disks (s160): the art overlay (docs/re/sotsb-amiga-art.md); no Amiga sound yet.
+        // SotSB's Amiga disks (s160): the art overlay (docs/re/sotsb-amiga-art.md) and the Amiga sound (sound.md section 10).
         if (SettingToggle.LooksLikeSotsbAmiga(amigaDir) is { } why)
         {
             Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art only");
+            amigaDir = null;
+        }
+    }
+    else if (gameFolderIsPod)
+    {
+        // PoD's Amiga disks (s214): the Amiga sound (docs/re/sound.md section 12); the Client draws DOS art for PoD.
+        if (SettingToggle.LooksLikePodAmiga(amigaDir) is { } why)
+        {
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS sound only");
             amigaDir = null;
         }
     }
@@ -207,7 +219,8 @@ PartyMenuFlow? menuFlow = null;
 // A load in the game: the slot and the hook called with the loaded game before its entry runs.
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 // Pools of Darkness: its own rules host (PodModule, PodGame) behind the same player and screens as every game.
-PodModule? pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder);
+PodModule? pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder,
+    gameFolderIsPod ? amigaDir : null);
 if (showMainMenu)
 {
     // The main menu: no game loaded.
@@ -643,7 +656,9 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     ReadableFontFor(podTextFont, settings.ReadableFont);
     if (p.Sound is null)
     {
-        audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
+        // PoD Amiga's sound on the Amiga device: a game folder's needs its Amiga folder set (the cache keeps the file);
+        // a --module plays its own.
+        audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound), gameFolderIsPod && amigaDir is null ? null : p.AmigaSound);
         // The effect a sound call waits out (PodClientSound.PlaySample) ends only as buffers are filled, so the UI thread
         // keeps the audio serviced while it waits on the worker; without it every AI step waited its 3 s cap (s213).
         if (audio is not null)

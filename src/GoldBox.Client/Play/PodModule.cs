@@ -39,6 +39,11 @@ public sealed class PodModule
     /// <summary>PoD's sound unit (DS:92A8 and the song state) on the Client's output; Ctrl-S toggles it.</summary>
     public GoldBox.Core.Sound.PodSoundUnit? Sound { get; private set; }
 
+    /// <summary>PoD Amiga v1.0's sound in the module (<c>audio/amiga/pod-sound.json</c>, docs/re/sound.md section 12), or
+    /// null: the Client's Amiga device plays it (<see cref="Audio.ClientAudio.OpenPod"/>).</summary>
+    public (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? AmigaSound
+        => (Content as GameModule)?.PodAmigaSound();
+
     /// <summary>PoD's roster beside the saves (null: no saves folder); it keeps every character.</summary>
     public IPodRoster? Roster { get; private set; }
 
@@ -52,9 +57,12 @@ public sealed class PodModule
 
     /// <summary>
     /// The PoD run this start asks for, or null: a PoD module (<c>--module</c>) or a PoD game
-    /// folder (<paramref name="gameDir"/>, imported once per build into <paramref name="cacheRoot"/>).
+    /// folder (<paramref name="gameDir"/>, imported once per build into <paramref name="cacheRoot"/>). With
+    /// <paramref name="amigaDir"/> (PoD Amiga v1.0's unpacked disks) the cached module also gets the Amiga sound
+    /// (<c>audio/amiga/pod-sound.json</c>, <see cref="PodAmigaSoundImport"/>) when it lacks it; a <c>--module</c> is
+    /// read as it is.
     /// </summary>
-    public static PodModule? Open(ClientOptions options, string? gameDir, string cacheRoot)
+    public static PodModule? Open(ClientOptions options, string? gameDir, string cacheRoot, string? amigaDir = null)
     {
         string? moduleDir = options.ModuleDirectory;
         if (moduleDir is null)
@@ -69,6 +77,20 @@ public sealed class PodModule
                 Directory.CreateDirectory(cacheRoot);
                 PodImporter.Import(gameDir, temp);
                 Directory.Move(temp, moduleDir);
+            }
+            if (amigaDir is not null && !File.Exists(Path.Combine(moduleDir,
+                    SotsbAmigaSoundDocument.PodRelativePath.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                try
+                {
+                    PodAmigaSoundImport.Import(amigaDir, moduleDir);
+                    Console.Error.WriteLine($"Amiga sound: {SotsbAmigaSoundDocument.PodRelativePath} from {amigaDir}");
+                }
+                catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException
+                                           or GoldBox.Data.Dax.DaxFormatException)
+                {
+                    Console.Error.WriteLine($"Amiga sound not imported ({e.Message}): DOS sound only");
+                }
             }
         }
         // A folder that is no module, or another game's: not PoD's, so the start goes on to the other games' module check

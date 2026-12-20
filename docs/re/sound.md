@@ -1856,7 +1856,17 @@ the track count (20 for SotSB, 21 for PoD); `CotabAmigaSoundImage` accepts no so
 `SOUNDS.GLB`, `pod.mx` and the program's tables (the hardware tone's waves and periods at A4 −0x418E / −0x417C /
 −0x4146 / −0x41A8, read at `h0:470e4` / 47106 / 4712c / 47434; the pitch table) into `audio/amiga/pod-sound.json`
 (`SotsbAmigaSoundDocument`, driver `amiga-pod-1.0`), written by `goldbox-import pod … --amiga DIR`;
-`goldbox-tools sotsb-amiga-sound` takes PoD's disks. The Client does not play it yet (PoD not playable).
+`goldbox-tools sotsb-amiga-sound` takes PoD's disks.
+
+**Client (s214):** with an Amiga folder holding PoD's disks (`SettingToggle.LooksLikePodAmiga`: the program,
+`SOUNDS.GLB`, `pod.mx`) the cached module gets `pod-sound.json` (`PodModule.Open`), and on the Amiga sound device
+`ClientAudio.OpenPod` plays it through `SotsbAmigaSound`; the program's sound unit (`PodSoundUnit`, the DOS logic:
+Ctrl-S, mode 5) is kept and its output (`PodClientSound`) sends the Amiga words: song k → word k + 13 (track k − 1),
+the song stop → 255, effect e (2–12) → word e + 1 (sample e − 2). E (s214): the ECL handler's effect branch
+`h0:2066c` pushes operand + 1 (`addq.w #1`) for 2 ≤ operand ≤ 14; the program's own 18 sample sites are taken as DOS
+word + 1 (SotSB's rule), not compared one by one `[?]`. Amiga ECL effects 13 / 14 push words 14 / 15, which start
+tracks 0 / 1, where DOS only stops the music: kept DOS's (no music) `[?]`. Other devices, or no Amiga folder: the DOS
+sound (section 11). Checked live on Xvfb (s214): the title's word 14 and the steps' word 11 heard on the sink's monitor.
 
 **E (s176):** `tools/scripts/pod_amiga_music_oracle.py` (SotSB's oracle with PoD's addresses; the oracle now labels an
 instrument's later blocks `i<slot>b<k>+<offset>`) runs PoD's own init, load, select, start and 6,200 ticks of each

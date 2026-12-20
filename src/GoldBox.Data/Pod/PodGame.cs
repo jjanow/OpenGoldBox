@@ -393,8 +393,9 @@ public sealed partial class PodGame
     private FightKit? _kit;
     private bool _kitTried;
 
-    /// <summary>The fight kit from the module's rules (<see cref="PodFight.Kit(PorRulesSet, BaseItemTable, byte[])"/>: the
-    /// turn-undead table from <c>rules/turnUndead.json</c>, the recalculation on the content's segment), or null.</summary>
+    /// <summary>The fight kit: a game folder's from its program (<see cref="PodFight.Kit(PodProgram, BaseItemTable)"/>), a
+    /// module's from its rules (<see cref="PodFight.Kit(PorRulesSet, BaseItemTable, byte[])"/>: the turn-undead table from
+    /// <c>rules/turnUndead.json</c>, the recalculation on the content's segment), or null.</summary>
     public FightKit? Kit
     {
         get
@@ -403,7 +404,14 @@ public sealed partial class PodGame
             {
                 _kitTried = true;
                 // GameModule.RulesTables answers Curse and SotSB only: PoD's rules files are read here.
-                var rules = Content.RulesTables() ?? (Content is GameModule gm ? PorRulesTables.Read(gm.Modules) : null);
+                // A game folder (s214): no rules files, so the kit is built from its program (GAME.EXE's data segment,
+                // ITEMS) as PodFight.Kit(PodProgram, BaseItemTable) does; the folder answered no RulesTables, so a
+                // PodGame on an installed folder had no kit and every fight was refused.
+                if (Content is GoldBox.Data.Por.DaxGameDirectory dir && Content.Game == GameProfiles.Pod && PodProgram.Open(dir.Root) is { } program
+                    && Content.ItemTypes() is { } folderItems)
+                    _kit = PodFight.Kit(program, folderItems);
+                var rules = _kit is not null ? null
+                    : Content.RulesTables() ?? (Content is GameModule gm ? PorRulesTables.Read(gm.Modules) : null);
                 if (Content.ItemTypes() is { } items && rules is not null)
                     // the recalculation on the content's segment (a folder's program DS, a module's rebuilt one: s185)
                     try { _kit = PodFight.Kit(rules, items, PodProgram.SegmentFor(Content)); } catch (RulesTablesException) { _kit = null; }

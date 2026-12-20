@@ -45,7 +45,7 @@ XP fields (0x14F–0x150), the portraits (0x151–0x152), 0x15F.
 | known spells (spell i at 0xB2 + i) | 0xB3–0x127 | import, i = 1..0x75 |
 | 0x128–0x130 | 9 | Gold Box Companion (GBC) calls them more known spells; the import puts SotSB's sweep level on 0x128 `[?]` |
 | size, saves, base movement, highest level, level at change | 0x131, 0x132–0x136, 0x137, 0x138, 0x139 | import; 0x139 also the human test |
-| 0x13A | 1 | SotSB's unnamed 0xF2; GBC "level undead" `[?]` |
+| 0x13A | 1 | SotSB's unnamed 0xF2; the undead type, the row of the turning table DS:09FB (1..13, 0 = not undead): read by LOADMON's count `tpov_0040:0474`, Turn `tpov_00a1:11e0` / `:13a2`-`:13ca` and the Stinking Cloud skip `tpov_00e2:0d4b`; no code writes it (s214) |
 | thief skills | 0x13B, 8 | import |
 | effect list pointer (stale) | 0x143, 4 | import zeroes it |
 | NPC, treasure share, reserved | 0x147, 0x148, 0x149–0x14A | import; NPC also by the handlers (survey section 5) |

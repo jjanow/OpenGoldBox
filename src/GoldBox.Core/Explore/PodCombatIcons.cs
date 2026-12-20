@@ -113,9 +113,13 @@ public static class PodCombatIcons
     /// width), s bytes of the scratch to item · s; the see-through byte from the pose; the scratch's mask (always nil
     /// in VGA) tested, so no mask is copied; the scratch freed (<c>root:36b3</c>).</item>
     /// </list>
-    /// A nil pose is read through (the program does not test it: it reads low memory) `[?]`: here it leaves the item and
-    /// the see-through byte as they were. A pose larger than the scratch overruns it in the program `[?]`: not reached by
-    /// the 24 × 24 icons. Returns the see-through byte.
+    /// The program tests neither a nil pose nor a pose of another size; shipped data never gives one (s214): root:3d50 is
+    /// called only for slots 0x11, 0x12 and 0x1E (<c>tpov_00bb:137d</c>/<c>:1b57</c>, <c>:3775</c>/<c>:3789</c>,
+    /// <c>:1373</c>/<c>:5f73</c>), which the fight start <c>tpov_0065:1c64</c>..<c>:1c92</c> fills with COMSPR blocks
+    /// i / i + 0x80 (slot 0x0D + i, i = 0..0x15); DS:AEE0 is made at <c>tpov_0065:1d43</c> as 4 items of 24 rows × 3
+    /// groups (s = 576), and all 44 shipped COMSPR blocks are 24 × 3 × 1 item. Here a nil pose leaves the item and the
+    /// see-through byte as they were and a short pose is padded with zeros (defined for module data). Returns the
+    /// see-through byte.
     /// </summary>
     public static byte ComposeItem(byte[] destData, byte[]? destMask, int itemSize, bool mirror, int item,
         PodMemberIcon.Picture? pose, byte seeThrough)
@@ -138,8 +142,8 @@ public static class PodCombatIcons
         return pose.SeeThrough;
     }
 
-    // s bytes from the pose: a pose shorter than s is read on past its end in the program `[?]` (what follows it in
-    // memory); here zeros, as the oracle lays them
+    // s bytes from the pose: a pose shorter than s would be read on past its end in the program (what follows it in
+    // memory), but no shipped pose is shorter (see ComposeItem); here zeros, as the oracle lays them
     private static void CopyItem(byte[] src, byte[] dest, int at, int size)
     {
         for (int i = 0; i < size && at + i < dest.Length; i++)

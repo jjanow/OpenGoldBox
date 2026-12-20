@@ -24,7 +24,7 @@ public sealed partial class EclVm
     public int PodIconSlot { get; set; } = 8;
     /// <summary>DS:C58A: monsters are present (LOADMON sets it, CLRMON clears it): COMBAT fights instead of the vault / temple / treasure.</summary>
     public bool PodMonstersPresent { get; set; }
-    /// <summary>DS:C592: LOADMON's count of records with byte 0x13A set (undead, by analogy `[?]`).</summary>
+    /// <summary>DS:C592: LOADMON's count of records with byte 0x13A set (the undead type row, <see cref="PodRecord.Undead"/>).</summary>
     public int PodC592 { get; set; }
     /// <summary>DS:A7BE / A7C2 / A7C6: the treasure pool's money dwords (platinum, gems, jewelry).</summary>
     public uint[] PodTreasureMoney { get; } = new uint[3];
