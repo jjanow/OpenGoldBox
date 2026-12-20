@@ -26,6 +26,11 @@ public sealed partial class Fight
     /// <see cref="IFightItemScreens.Use(Fight, EclCharacter, FightMenu)"/>.</summary>
     public Func<EclCharacter, bool>? PodUse { get; set; }
 
+    /// <summary>The game's in-fight Ready where it is not PoR's 0x2250A (<see cref="ItemCommands.Ready"/>): PoD
+    /// <c>tpov_00aa:1845</c> (<see cref="PodReady.ReadyInFight"/>), set by a PoD kit. The WEAPON SETS swaps
+    /// (<see cref="WeaponSets"/>) ready through it; null: PoR's.</summary>
+    public Func<EclCharacter, byte[], ReadyResult>? ReadyItem { get; set; }
+
     /// <summary>The turn menu that runs <see cref="PodView"/> / <see cref="PodUse"/> now (the aim of an item's cast,
     /// <see cref="PodItemCast"/>); null outside them.</summary>
     public FightMenu? PodMenu { get; internal set; }

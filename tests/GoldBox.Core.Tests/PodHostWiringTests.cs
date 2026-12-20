@@ -614,4 +614,12 @@ public class PodHostWiringTests
         Assert.Equal(17, g.Vm.Host.PodItemTemplate(1)!.Length);
         Assert.Null(g.Vm.Host.PodItemTemplate(0));
     }
+
+    /// <summary>PoD's rest-time menu is hot on each word's capital (menu routine tpov_0108:1009, pod-start-menu.md 9.2).</summary>
+    [Fact]
+    public void RestMenuWordsAreHotOnTheirCapitals()
+    {
+        Assert.Equal("RDHMASE", PodHostScreens.RestHotkeys(["Rest", "Days", "Hours", "Mins", "Add", "Subtract", "Exit"]));
+        Assert.Equal("RYH", PodHostScreens.RestHotkeys(["Rest", "daYs", "hours"]));
+    }
 }

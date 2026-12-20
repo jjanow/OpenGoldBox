@@ -461,15 +461,16 @@ public sealed partial class FightSpells : IFightSpells
                 // 0x27E37–0x27E4D: the moving icon (cell 0x12 = COMSPR 5, built by 0x257E at 0x27DA9) from the caster's
                 // square to the aimed one, 4 frames, 30 ms. Aimed at its own square the icon draws nothing and the
                 // bracket closes before the driver's first tick: no cast tune (DOSBox-X s43).
-                var flight = FlightAnimation.Spell(cx, cy, ax, ay);
+                var flight = Pod ? FlightAnimation.PodCast(spell, cx, cy, ax, ay, fight.Record(caster)[CombatRecord.Facing])
+                    : FlightAnimation.Spell(cx, cy, ax, ay);
                 if (Pod)
                 {
                     // PoD tpov_00bb:1407–:144c: the sound by spell (DS:3E00 / DS:3DFA / DS:3DEE; DigPak, no resident
-                    // bracket), then the flight; the burst spells' tpov_00ec:3b46 (:1451–:14cb) starts with DS:3E00
+                    // bracket), then the flight (its own pictures, FlightAnimation.PodCast); the burst spells'
+                    // tpov_00ec:3b46 (:1451–:14cb), which starts with DS:3E00 and draws Random per cell
                     fight.State.Sound.PodEffect(Sound.PodSoundWords.CastFor(spell));
                     fight.State.Flight?.Invoke(flight);
-                    if (Sound.PodSoundWords.CastBursts(spell))
-                        fight.State.Sound.PodEffect(Sound.PodSoundWords.Burst);
+                    PodCastBurst(spell, (sbyte)(byte)ax, (sbyte)(byte)ay);
                 }
                 else if (flight.DrawsNothing)
                     fight.State.Sound.EmptyResident(cue);

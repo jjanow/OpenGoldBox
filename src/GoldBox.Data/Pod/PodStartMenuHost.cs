@@ -11,6 +11,12 @@ namespace GoldBox.Data.Pod;
 public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = null, Action<PodGame>? Save = null)
 {
     public Func<IEnumerable<string>, IReadOnlyList<PodAddCharacter>>? Manager { get; init; }
+
+    /// <summary>The members of Silver Blades' saved games (mode 0) Add lists after the Secret roster's files, by the names in
+    /// the party (null: none). The program's Add scans only <c>*.who</c> (DS:92D4); its Load &gt; Secret imports a saved
+    /// game's members with the same record load <c>tpov_006e:10ba</c>. Listing them in Add is the shell's (s211 lane G), as
+    /// Curse's ADD lists Pool's saved games.</summary>
+    public Func<IEnumerable<string>, IReadOnlyList<PodAddCharacter>>? SecretSaves { get; init; }
 }
 
 /// <summary>A character of the character manager as Add takes it: its files' bytes, PoD's (<paramref name="Mode"/> 1) or
@@ -288,10 +294,14 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         AddSource Roster(string name, byte mode) => new(name, () =>
             [.. PodAdd.Scan(mode, _files.Roster.Files(mode), names).Select(e => new AddRow(e.Display.TrimEnd(), "",
                 () => PodRosterFolder.Load(_files.Roster, e.File, mode, recalcs)))]);
-        List<AddSource> sources = [Roster(ShellAdd.Pools, 1), Roster(ShellAdd.Secret, 0)];
+        AddRow Row(PodAddCharacter c) => new(c.Name, c.Note,
+            () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs), Imported: c.Mode != 1);
+        var secret = Roster(ShellAdd.Secret, 0);
+        if (_files.SecretSaves is { } saves)
+            secret = secret with { Rows = () => [.. Roster(ShellAdd.Secret, 0).Rows(), .. saves(names).Select(Row)] };
+        List<AddSource> sources = [Roster(ShellAdd.Pools, 1), secret];
         if (_files.Manager is { } manager)
-            sources.Add(new(ShellAdd.Manager, () => [.. manager(names).Select(c => new AddRow(c.Name, c.Note,
-                () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs), Imported: c.Mode != 1))]));
+            sources.Add(new(ShellAdd.Manager, () => [.. manager(names).Select(Row)]));
         ShellAdd.Run(P, new AddRules
         {
             Sources = ShellAdd.Allowed(sources, Module.ModuleFeatures.Of(_g.Content).CharacterImport), // step 18c

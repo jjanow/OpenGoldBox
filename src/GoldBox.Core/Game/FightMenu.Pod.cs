@@ -18,6 +18,10 @@ public sealed partial class FightMenu
     public const byte PodMove = 0, PodAim = 1, PodUse = 2, PodCast = 3, PodTurn = 4, PodGuard = 5, PodQuick = 6,
         PodDelay = 7, PodBandage = 8, PodView = 9, PodSpeedWord = 10, PodEnd = 11;
 
+    /// <summary>Ours (option WEAPON SETS, standard on every game since s193): FIRE's code on PoD's line, past the
+    /// program's twelve words (the program has no such word).</summary>
+    public const byte PodFire = 12;
+
     /// <summary>The speed menu's words (DS:2F11 "Faster Slower Exit").</summary>
     public const byte PodFaster = 0, PodSlower = 1, PodSpeedExit = 2;
 
@@ -53,6 +57,8 @@ public sealed partial class FightMenu
         if (rec[CombatRecord.Movement] > 0)
             e.Add(PodMove);
         e.Add(PodAim);
+        if (WeaponSets is { } sets && sets.FireOffered(Fight, c))
+            e.Add(PodFire); // ours, option WEAPON SETS
         if (r[0x1A6] > 0)
             e.Add(PodUse);
         bool spells = false;
@@ -97,7 +103,7 @@ public sealed partial class FightMenu
             first = false;
             if (ext && Array.IndexOf(PodMenuKeys, key) < 0)
                 key = 0xFF;
-            if (key < 0x0C)
+            if (key < 0x0C || (!ext && key == PodFire && entries.Contains(PodFire))) // FIRE: ours, offered only
                 break;
             if (ext && Array.IndexOf(PodMenuKeys, key) >= 0)
                 break;
@@ -180,7 +186,15 @@ public sealed partial class FightMenu
                         done = k.Move(c);
                         break;
                     case PodAim:
+                        MeleeSetIfCornered(); // ours, option WEAPON SETS
                         done = k.Aim(c);
+                        break;
+                    case PodFire:
+                        // Ours (option WEAPON SETS), as on the other games: the missile set readied through PoD's Ready
+                        // tpov_00aa:1845 (Fight.ReadyItem), attacks left, then the menu's Aim; a refusal leaves
+                        // everything as it was and the menu comes back.
+                        if (WeaponSets is { } ws && ws.ReadyMissile(Fight, c))
+                            done = k.Aim(c);
                         break;
                     case PodUse:
                         k.Lit = 2;
@@ -335,7 +349,7 @@ public sealed partial class FightMenu
         FightCommand.Move => PodMove, FightCommand.Aim => PodAim, FightCommand.Use => PodUse, FightCommand.Cast => PodCast,
         FightCommand.Turn => PodTurn, FightCommand.Guard => PodGuard, FightCommand.Quick => PodQuick,
         FightCommand.Delay => PodDelay, FightCommand.Bandage => PodBandage, FightCommand.View => PodView,
-        FightCommand.Speed => PodSpeedWord, FightCommand.End => PodEnd, _ => null,
+        FightCommand.Speed => PodSpeedWord, FightCommand.End => PodEnd, FightCommand.Fire => PodFire, _ => null,
     };
 
     /// <summary>The <see cref="FightCommand"/> of a word on PoD's line.</summary>
@@ -344,7 +358,7 @@ public sealed partial class FightMenu
         PodMove => FightCommand.Move, PodAim => FightCommand.Aim, PodUse => FightCommand.Use, PodCast => FightCommand.Cast,
         PodTurn => FightCommand.Turn, PodGuard => FightCommand.Guard, PodQuick => FightCommand.Quick,
         PodDelay => FightCommand.Delay, PodBandage => FightCommand.Bandage, PodView => FightCommand.View,
-        PodSpeedWord => FightCommand.Speed, _ => FightCommand.End,
+        PodSpeedWord => FightCommand.Speed, PodFire => FightCommand.Fire, _ => FightCommand.End,
     };
 
     // For PodMenuCalls' defaults.

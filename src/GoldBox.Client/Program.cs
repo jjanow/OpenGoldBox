@@ -361,6 +361,7 @@ else
         var addFrom = new AddRosters
         {
             PorSaves = ClientSettings.SavesFolder,
+            PorModuleSaves = AddRosters.ModuleSaves(ClientSettings.ModuleCacheFolder, GameProfiles.Por.Id),
             CotabRoster = Path.Combine(ModuleShell.Of(GameProfiles.Cotab).SavesFolder(ClientSettings.SavesFolder), "characters"),
             Library = new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
             AmigaIconPairs = amigaIconPairs,
@@ -643,16 +644,23 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     if (p.Sound is null)
     {
         audio ??= ClientAudio.OpenPod(ClientAudio.Parse(settings.Sound));
+        // The effect a sound call waits out (PodClientSound.PlaySample) ends only as buffers are filled, so the UI thread
+        // keeps the audio serviced while it waits on the worker; without it every AI step waited its 3 s cap (s213).
+        if (audio is not null)
+            runner.ServiceWhileWaiting = audio.Update;
         p.UseEffectLabels();
         p.Attach(palette, ClientSettings.SavesFolder, audio, options.GameDirectory ?? gameDir,
             settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null, // Load > Secret: SotSB's folder
-            new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library)); // Add > Manager
+            new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library), // Add > Manager
+            AddRosters.ModuleSaves(ClientSettings.ModuleCacheFolder, GameProfiles.Sotsb.Id)); // Add / Load > Secret: imported SotSB saves
     }
     // Each start and load has a player of its own with the engine's save features on it (the save book, autosave, journal,
     // automap), all in place before the game is made: the save it loads hands their sections back.
     GoldBox.Data.Pod.PodGame? made = null;
     var podPlayer = p.NewPlayer(runner, () => made, sharedHighlight);
     p.Features(podPlayer, () => made, settings, ClientSettings.SavesFolder);
+    podPlayer.DebugOn = () => settings.DebugTools; // the START WORD row only with DEBUG TOOLS (s207; PoD s211)
+    podPlayer.ProgramWord = player is { } before ? before.ProgramWord : options.StartWord; // kept over a Load
     var podRaces = RaceHackStore.For(podPlayer.Qol);
     WeaponSetQol.Register(podPlayer.Qol, () => podPlayer.PartyMembers);
     var podMap = new AutomapSession(settings, podPlayer.Qol, features: podPlayer.Features);

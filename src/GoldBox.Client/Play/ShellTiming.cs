@@ -13,6 +13,10 @@ public static class ShellTiming
     /// <summary>The pause after each typed character at <paramref name="speed"/>, in milliseconds.</summary>
     public static int TypedCharacterMs(int speed) => speed is <= 0 or > 9 ? 0 : 3 * speed;
 
+    /// <summary>How long the shell's own row-24 notes stand (ADD's NO CHARACTERS THERE and THE PARTY IS FULL): the
+    /// programs' message pause is 100 ms per speed step, too short to read a line they never showed.</summary>
+    public static readonly TimeSpan ShellNote = TimeSpan.FromMilliseconds(1500);
+
     /// <summary>How long the party's end stands before the key prompt.</summary>
     public static readonly TimeSpan PartyKilled = TimeSpan.FromSeconds(3);
 }

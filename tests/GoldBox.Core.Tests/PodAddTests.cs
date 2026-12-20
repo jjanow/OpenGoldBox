@@ -89,7 +89,7 @@ public class PodAddTests
             Join = ch => PodAdd.Join(party, ch, globals, _ => log.Add("recalc"), "rangers"),
             Say = text =>
             {
-                if (text != ShellAdd.Nobody)
+                if (text is not (ShellAdd.Nobody or ShellAdd.PartyFull)) // the shell's, not the program's
                     log.Add("say," + text);
             },
         });

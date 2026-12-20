@@ -38,7 +38,7 @@ in the private fixtures; `fight_ranged` as scratch states). Checked facts are ma
 
 **The shell's combat line (since s198, every game).** The Client shows one line, not each program's menu and Done
 menu: Core `FightMenu.Entries` gives MOVE AIM USE CAST TURN GUARD QUICK DELAY BANDAGE VIEW SPEED END (PoD's DS:2F8C
-order; FIRE after AIM with the option WEAPON SETS), and `FightMenu.Perform` runs Guard / Delay / Bandage / Speed / End
+order; FIRE after AIM, weapon sets being standard unless the module forbids them), and `FightMenu.Perform` runs Guard / Delay / Bandage / Speed / End
 as the Done menu below does (its Quit is END; its Exit has no word, the line being the menu). Which entries are shown
 stays each game's rule: Move … Turn as 0x9E6D below (Curse `:0788`, SotSB `tpov_0089:0d63`, which has no Turn), Guard
 and Bandage as the Done menu 0xA64C. The Client (`CombatChooser.Choose`) draws the shell's words on rows 23 and 24,
@@ -84,7 +84,7 @@ keypad filter CS:0x626 and the exit set CS:0x646 of the unit at 0x9807; run unde
 `FightProgramTests`).
 **D**: `fight_moves` shows Move View Aim Use Cast Quick Done for a magic-user and no Turn after a cleric's turn.
 
-QoL (ours, option WEAPON SETS, off = this table): **Fire** after Aim (hotkey F, no program entry has it), shown when
+Weapon sets (the 1992 shell's, standard since s193; a module may forbid them, `ModuleFeatures.WeaponSets`, and then this table holds): **Fire** after Aim (hotkey F, no program entry has it), shown when
 the character's missile set can shoot; it readies that set through 0x2250A and runs Aim. Aim and a move into an enemy
 ready the melee set when a non-throwable missile weapon is in hand next to an enemy (`docs/qol-plan.md` "Melee and
 missile weapons").
@@ -133,18 +133,16 @@ DOSBox-X too), not bodies.
 
 Client: the Alt keys are actions with modifier bindings (`Alt+M`, `Alt+Q`, `Alt+X`; the bindings file takes
 "Alt+" / "Ctrl+" prefixes, and a bare key does not count while Alt or Ctrl is held): `FightQuickMagic` (left
-trigger), `FightAllQuick` (right trigger), `FightAltX` (left-stick press, the hall J button); with the mouse or pad,
-row 23 showed them under the one-row menu ("ALT: MAGIC ALL-QUICK ALT-X", click a word; since s198 the two-row line
-puts them in the panel, `AltAt`). Alt-X works when the start word
+trigger), `FightAllQuick` (right trigger), `FightAltX` (left-stick press, the hall J button), on PoD also
+`FightManual` (Alt-D). With the mouse or pad the shell's line lists them in the panel, one a row from row 17
+(`CombatScreen.DrawAltHint`, click a word: `AltAt`). Alt-X works when the start word
 (`--param WORD`, or the controls screen's START WORD with DEBUG TOOLS on since s207) equals the program's word (Core `FightKit.AltXEnabled`). Alt-R is not
 offered (it does nothing).
 **The Amiga program has no Alt-X** (read in A1 and A2; por-art-formats.md "Fight texts"): its menu key loop (hunk 1
 +0x1C42–0x1DF4) takes M V A U C T Q D, its magic toggle (key 0x3B, "Magic On" / "Magic Off"), space and its all-quick
 key (−26), and its AI key check (hunk 1 +0x127E) the magic toggle and space; no Alt-X routine, no refusal, no Alt-R.
-Client: under the Amiga art (`AmigaView.On`; the Client keys every Amiga-program difference on the art, the
-module having no program-version flag for the fight) the menu takes no Alt-X, row 23's hint reads "ALT: MAGIC
-ALL-QUICK" (`CombatScreen.AltKeys`), and `FightKit.AltXEnabled` is false, so the AI's key check ignores it too. Not
-tried in FS-UAE.
+Client: the shell's keys on every art (steps 13 and 15 took the Amiga presentation out); Alt-X follows the start
+word alone (`ExploreScreen.AltXAllowed`). Not tried in FS-UAE.
 
 **The Amiga's keys** (P). The Amiga program reads keys as Intuition RAWKEY messages (class 0x400, codes below
 0x80 only: key presses) and turns the raw code into its own byte through a 0x70-byte table at hunk 20 +0x629 (hunk 19
@@ -177,25 +175,23 @@ or **0x3B, 0xAE and 0xE6 whatever the menu**; anything else is ignored. So:
 - The **all-quick key −26 (0xE6) is F6** (raw 0x55, +0x1DBA).
 - F7 gives 0xAE, which the fight menu's loop does not test: nothing (as DOS's Alt-R).
 - There is **no Alt-M or Alt-Q**: left Alt gives '1' (a digit: the fight menu drops it), and M or Q with Alt held are
-  Move and Quick. The Client takes the bindings' keys (DOS's Alt-M / Alt-Q)
-  under every art (s201; until then the Amiga's under the Amiga art, with an option for both).
+  Move and Quick. The Client takes the bindings' keys (DOS's Alt-M / Alt-Q) under every art (s201).
 - Left Shift alone gives '7' and left Alt '1' (keypad digits, which the menu routine returns with the digit flag):
   on the 3D command line left Shift lit the previous member, wrapping from the first to the last (checked in FS-UAE),
   as Home; left Alt is End (checked in FS-UAE with the host's Insert mapped to the Amiga's left Alt,
   `keyboard_key_insert = action_key_alt_left`: the next member on the overland's and the 3D command line, disk A's
-  save A: Sarwan, Stonebeard, Goldleaf, then left Shift back to Stonebeard; the Client the same). The Client adds both to Previous / Next member
-  under the Amiga art (`ActionInput.AmigaMemberKeys`, test
-  `KeyBufferTests.Amiga_left_shift_and_left_alt_pick_the_previous_and_next_member`). In a fight '7' / '1' are digits,
-  which the fight menu drops. The cursor keys give the keypad's digits.
+  save A: Sarwan, Stonebeard, Goldleaf, then left Shift back to Stonebeard).
+  The Client's Previous / Next member are the shell's bindings on every art (the Amiga-art extra keys went with steps
+  13 and 15). In a fight '7' / '1' are digits, which the fight menu
+  drops. The cursor keys give the keypad's digits.
 
 FS-UAE (disk A's party in a fight from a test save: vector 0 = CLRMON, LOADMON 2, 8, 2, COMBAT on block 26's
 overland; keys sent by bare keycode through XTEST, as xdotool adds Alt_L to function keys on Xvfb): at the menu F8 printed "Magic On" on row 24 and ';' "Magic Off"
 (then the menu typed again); right Alt + M gave Move ("MOVE/ATTACK, MOVE LEFT = 12"), as did Ctrl + M; F6 made the
 current member computer-controlled (it moved and guarded by itself); during the AI's turns ';' printed "Magic Off" and
-space brought the menu back. (Left Alt + M is FS-UAE's own mute key, so it never reaches the Amiga there.) Client: under
-the Amiga art `ActionInput.AmigaFightKeys` replaces the keyboard keys of `FightQuickMagic` (';', F8) and `FightAllQuick`
-(F6) in the menu and in the AI's key check (`TakeAiKey`: the toggle and space only, no '2', no '-'); the pad keeps its
-triggers, the bindings file is not changed, and row 23's mouse hint reads "KEYS: MAGIC ALL-QUICK" (DOS: "ALT: …").
+space brought the menu back. (Left Alt + M is FS-UAE's own mute key, so it never reaches the Amiga there.) The Client
+takes the bindings' keys (`FightQuickMagic`, `FightAllQuick`) on every art; the AI's key check (`TakeAiKey`) the
+same.
 
 **Messages of the Alt keys (P + D):** Alt-M's two messages (0x9CD1 / 0x9CE7), Alt-X's refusal (0x9DC0) and
 Alt-X's own message (0x1637A in 0x1638E) all go through the message routine START 0x1693 (0x2233): row 24 cleared

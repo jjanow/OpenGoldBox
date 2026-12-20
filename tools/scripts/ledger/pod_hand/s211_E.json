@@ -1,0 +1,98 @@
+{
+ "tpov_0108:0000": [
+  "N",
+  "list node k: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:0067": [
+  "N",
+  "list length: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:00ab": [
+  "W",
+  "the word table add: the words a caller offers, as rules: FightMenu.Pod (tpov_005f:0de4's words, each an :00ab; pod_fight_menu_oracle; PodFightMenuProgramTests) and the shell's list pages' words (IShellUi.ListPage, every word offered; PoD's default IPodPlayer.ListKeys keeps the table as PodListWindowSpec.Shown for the test players: ShellUiPodTests.A_list_page_is_pods_list_with_the_words_as_its_word_table). The drawing is the shell's (s193); PodMenuState went with ee474049 (s211 lane E)"
+ ],
+ "tpov_0108:00cb": [
+  "W",
+  "the word table reset (words 0..a shown): PodMemberPick (Select, Exit with a; PodMemberPickTests), PodStartMenuHost (:00cb(1)), PodSaveMenus (:00cb(9), :00cb(2)), PodMenuHelpers (pod_menu_helpers_oracle; PodMenuHelpersTests). PodMenuState went with ee474049 (s211 lane E)"
+ ],
+ "tpov_0108:0135": [
+  "N",
+  "menu entries / text ranges: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:025a": [
+  "N",
+  "menu line: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:043c": [
+  "N",
+  "menu Return: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:0d0f": [
+  "N",
+  "menu left: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:0d42": [
+  "N",
+  "menu right: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:0d75": [
+  "N",
+  "menu other row: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:0e07": [
+  "N",
+  "menu shown words: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:0f5d": [
+  "N",
+  "menu answer: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1009": [
+  "N",
+  "the horizontal menu: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1693": [
+  "N",
+  "list (result unused): presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1726": [
+  "N",
+  "list rows: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:189b": [
+  "N",
+  "list first non-space: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:18e7": [
+  "N",
+  "list last non-space: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:192d": [
+  "N",
+  "list row lit: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:19cb": [
+  "N",
+  "list row unlit: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1ac4": [
+  "N",
+  "list past labels: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1be8": [
+  "N",
+  "list page: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1c80": [
+  "N",
+  "list row step: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1cfe": [
+  "N",
+  "list pick: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ],
+ "tpov_0108:1d45": [
+  "N",
+  "the vertical list: presentation, the shell's own (s193): the shell draws its menus and lists (ShellUi; the Client answers IShellUi itself). The C# widget models (PodMenu, PodListWindow, PodText) went with the one-shell merge (ee474049, s198 steps 13-15); the oracle script pod_menu_widgets_oracle and the spec stay"
+ ]
+}

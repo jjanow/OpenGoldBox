@@ -895,6 +895,12 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // Our notices over a page (View's commands not built yet): the bottom line, then a key.
                 Line(f, kp, k.Colour ?? PromptColour, [], -1);
                 break;
+            case DelayRequest { BottomLine: { } dbl } when back is PickRequest:
+                // A timed row-24 line over any other page: ADD's refusals and notes over its list (START 0x2233; s211
+                // Curse check F4: the line was not drawn there, so a refused pick seemed to do nothing)
+                Chrome.Clear(f, 0, MenuRow, 40);
+                Chrome.Text(f, font, 0, MenuRow, Fit(dbl.Text, 40), dbl.Colour);
+                break;
         }
         if (back is CharacterPageRequest && flow.TextOverPage is { } box && pending is not CharacterPageRequest)
         {

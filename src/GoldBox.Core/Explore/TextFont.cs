@@ -12,6 +12,21 @@ public sealed partial class TextFont
 
     public int GlyphCount => _glyphs.Length / 8;
 
+    /// <summary>
+    /// True when the capitals (glyphs 1-26) draw in their top pixel row (PoD's 8X8D0 block 201: 'D' is .######.): drawn
+    /// inverted, such a word has no paper edge above it (the Client's Chrome.InverseEntry adds one).
+    /// </summary>
+    public bool CapitalsFillTopRow
+    {
+        get
+        {
+            for (int g = 1; g <= 26 && g < GlyphCount; g++)
+                if (_glyphs[g * 8] != 0)
+                    return true;
+            return false;
+        }
+    }
+
     public TextFont(byte[] glyphs)
     {
         if (glyphs.Length == 0 || glyphs.Length % 8 != 0)

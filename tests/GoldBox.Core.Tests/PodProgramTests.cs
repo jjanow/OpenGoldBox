@@ -90,6 +90,19 @@ public class PodProgramTests
         Assert.Equal("Create New Character", texts["PartyMsg.MenuEntry0"]);
         Assert.Equal("Battle Axe", texts["Item.Word1"]);
         Assert.Equal("not here", texts["PodExplore.AreaNotHere"]); // PoD tpov_0068:0214's Area refusal
+        // the temple tpov_004c's lines (s211 lane E): DS strings and the unit's own CS strings
+        Assert.Equal("is not blind.", texts["PodTemple.NotBlind"]);
+        Assert.Equal("has no lost levels.", texts["PodTemple.NotDrained"]);
+        Assert.Equal("cannot be raised.", texts["PodTemple.CannotBeRaised"]);
+        Assert.Equal("is beyond our help", texts["PodTemple.Gone"]);
+        Assert.Equal("is not dead.", texts["PodTemple.NotDead"]);
+        Assert.Equal("is not cursed.", texts["PodTemple.NotCursed"]);
+        Assert.Equal("is not stoned.", texts["PodTemple.NotStone"]);
+        Assert.Equal("is not Diseased", texts["PodTemple.NotDiseased"]);
+        Assert.Equal("is cured", texts["PodTemple.Cured"]);
+        Assert.Equal("is not poisoned.", texts["PodTemple.NotPoisoned"]);
+        Assert.Equal("cast cure anyway? ", texts["PodTemple.CastAnyway"]);
+        Assert.Equal("Helm", texts["Fight.PodAltXWord"]); // tpov_00a1 CS:3D65, Alt-X's word (s211)
         Assert.Equal("Bless", p.SpellNames()![0]);
         Assert.Equal("Monster Summoning", p.SpellNames()![125]);
     }

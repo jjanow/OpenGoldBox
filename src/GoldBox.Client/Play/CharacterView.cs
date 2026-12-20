@@ -321,8 +321,7 @@ public static class CharacterView
     internal static EclCharacter DropMoney(TradeContext t, EclCharacter c, Venue venue,
         Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?> coins, EclCharacter shownBefore)
     {
-        var shown = new EclCharacter(shownBefore.Record);
-        shown.Items.AddRange(shownBefore.Items);
+        var shown = Shown(shownBefore);
         void Money()
         {
             for (int i = 0; i < 2 * FightItemScreens.CoinKinds; i++)
@@ -338,6 +337,18 @@ public static class CharacterView
             FightItemScreens.DropCoins(c, pick.Kind, amount, Context(venue), t.Pool);
         }
         Money();
+        return shown;
+    }
+
+    /// <summary>
+    /// The copy of <paramref name="c"/> the page keeps showing under the coin list: the same record size and layout (a
+    /// default copy took PoR's: a Curse or SotSB member read as a garbage sheet, s211 Curse check F2), items and effects.
+    /// </summary>
+    internal static EclCharacter Shown(EclCharacter c)
+    {
+        var shown = new EclCharacter(c.Record, c.Record.Length, c.Layout);
+        shown.Items.AddRange(c.Items);
+        shown.Effects.AddRange(c.Effects);
         return shown;
     }
 
@@ -675,8 +686,7 @@ public static class CharacterView
             if (MemberPick.Run(t, t.Text[Msg.TradeTo], t.TradeTarget, t.PickMenu) is not { } pick)
                 return;
             t.Recalculate(c); // the page 0x21084 recalculates DS:5D92 (0x21642 → START 0x1758)
-            var shown = new EclCharacter(c.Record);
-            shown.Items.AddRange(c.Items);
+            var shown = Shown(c);
             t.TradeTarget = pick;
             while (true)
             {

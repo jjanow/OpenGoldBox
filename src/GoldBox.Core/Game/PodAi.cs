@@ -56,6 +56,10 @@ public sealed partial class PodAi
     /// <summary>DS:AED9, the enemy side's hit points in percent.</summary>
     public byte HostileHp { get => Fight.State.HostileHpPercent; set => Fight.State.HostileHpPercent = value; }
 
+    /// <summary>Ours: the last <see cref="MoveAttack"/> did nothing but ready (its first pass took the readying branch);
+    /// <see cref="Turn"/> uses it to break the original's readying loop.</summary>
+    public bool ReadiedOnly { get; private set; }
+
     /// <summary>DS:AEEE, set while the move / attack has a target in reach (Curse's DS:75FE).</summary>
     public byte Attacking { get => Fight.State.CotabAttacking; set => Fight.State.CotabAttacking = value; }
 
@@ -151,9 +155,25 @@ public sealed partial class PodAi
         {
             Ready(c, Target(c));
             done = Keys(c);
-            while (!done)
+            int readyings = 0;
+            for (int guard = 0; !done; guard++)
+            {
+                if (guard > 200) // not the program's: a seam that never ends the turn (as in MonsterAi)
+                {
+                    Fight.Diagnostics.Add($"PoD AI loop for {c.Name} did not end; actions ended");
+                    Finish(c);
+                    return;
+                }
                 done = (sbyte)Cb(c, RawInitiative) > 0 && c[InPlay] != 0 && Calls.Search(c, 0xFF, true, false, false)
                     ? MoveAttack(c) : Finish(c);
+                // Original bug (docs/re/original-bugs.md, "PoD AI readying loop"): 0c1a's readying branch (a non-thrown
+                // ranged weapon, an enemy adjacent) answers "not done" with nothing else done, so this loop calls it
+                // again; when the readying kept the ranged weapon (cursed, a class that can't swap, a range-2 weapon
+                // counted as melee) the program loops forever. Two such calls in a row: the actions end instead.
+                readyings = !done && ReadiedOnly ? readyings + 1 : 0;
+                if (readyings >= 2)
+                    done = Finish(c);
+            }
         }
     }
 

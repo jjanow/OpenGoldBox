@@ -549,7 +549,9 @@ public sealed partial class Fight
         {
             var (ax, ay) = fm.Position(attacker);
             var (dx, dy) = fm.Position(defender);
-            fly(Sotsb ? FlightAnimation.MissileSotsb(ax, ay, dx, dy, type, SotsbDirection(attacker, defender))
+            // PoD: its own pictures by its own item types (tpov_00a1:27fa; before s211 Curse's by Curse's types)
+            fly(Pod ? FlightAnimation.MissilePod(ax, ay, dx, dy, type, PodDirection(attacker, defender))
+                : Sotsb ? FlightAnimation.MissileSotsb(ax, ay, dx, dy, type, SotsbDirection(attacker, defender))
                 : FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)));
         }
     }

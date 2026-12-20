@@ -546,3 +546,11 @@ Tests: `PodRecalcTests.Pod_con_effect_0x3E_is_added_once`, `PodRecalcTests.Pod_i
 | Bug | What the original does | What we do | Code | Spec |
 |---|---|---|---|---|
 | PoD load menu stray key | Load Saved Game's "load from where?" (`tpov_006e:203e`) sets the folder and file kind only for Pools and Secret; any other key that is not Escape (an arrow, a function key) goes on to the slot list with whatever folder the last load or Add left, or none set at all, so the list can show another game's saves or nothing. | The question is asked again. | `PodSaveMenus.LoadSlot` (s186) | `pod-start-menu.md` section 1 |
+
+## Pools of Darkness (combat AI)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| PoD AI readying loop | The move / attack `tpov_0062:0c1a`, holding a ranged weapon that is not thrown (range byte 2 or more, `tpov_00ec:3280`) with an enemy adjacent, readies (`tpov_0062:14e5`) and leaves with "not done"; the turn `tpov_0062:000f` calls it again while not done. When the readying keeps the ranged weapon (cursed, a swap the class or slots refuse, a range-2 weapon without flag bit 3 that the readying counts as melee) the same branch runs forever: the screen freezes, keys are not read, the CPU spins (seen in s211 on an allied creature's turn). | Two calls in a row that did nothing but ready end the creature's actions (`Finish`). | `PodAi.Turn`, `PodAi.ReadiedOnly` (s212) | `pod-combat-ai.md` sections 14, 19 |
+
+Test: `PodAiReadyLoopTests.A_kept_ranged_weapon_with_an_enemy_adjacent_ends_the_actions`.

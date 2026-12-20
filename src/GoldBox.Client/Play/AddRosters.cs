@@ -1,5 +1,6 @@
 using GoldBox.Characters;
 using GoldBox.Core.Shell;
+using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
@@ -16,6 +17,11 @@ public sealed record AddRosters
 {
     /// <summary>Pool of Radiance's saves in the Client: its roster is <c>characters/</c> there.</summary>
     public string? PorSaves { get; init; }
+
+    /// <summary>The <c>saves/</c> folders of the imported Pool of Radiance modules, newest first: the game folder's own
+    /// saved games, which PoR's Load in the Client offers when the player's own save of that letter is absent
+    /// (<c>ClientOptions.ResolveSave</c>); Add takes a slot from them the same way.</summary>
+    public IReadOnlyList<string> PorModuleSaves { get; init; } = [];
 
     /// <summary>Curse's roster in the Client (<c>NAME.GUY</c>).</summary>
     public string? CotabRoster { get; init; }
@@ -34,7 +40,7 @@ public sealed record AddRosters
     public List<RosterCharacter> Pool(IEnumerable<string> partyNames)
     {
         var list = new List<RosterCharacter>();
-        if (PorSaves is null || !Directory.Exists(PorSaves))
+        if ((PorSaves is null || !Directory.Exists(PorSaves)) && PorModuleSaves.Count == 0)
             return list;
         var party = partyNames.ToHashSet(StringComparer.Ordinal);
         void Take(NativeCharacter n, string note)
@@ -43,14 +49,20 @@ public sealed record AddRosters
             if (n.Record.Length == PorCharacterCodec.RecordSize && n.Record[PorNpc] < 0x80 && !party.Contains(name))
                 list.Add(new RosterCharacter(name, note, PorCharacterCodec.FormatId, n));
         }
-        var roster = new PorRoster(Path.Combine(PorSaves, "characters"));
-        foreach (var name in roster.Entries(null))
-            if (Read(roster.Folder, () => PorCharacterFiles.ReadEngineRoster(roster.Folder, name)) is { } n)
-                Take(n, "");
+        if (PorSaves is not null && Directory.Exists(PorSaves))
+        {
+            var roster = new PorRoster(Path.Combine(PorSaves, "characters"));
+            foreach (var name in roster.Entries(null))
+                if (Read(roster.Folder, () => PorCharacterFiles.ReadEngineRoster(roster.Folder, name)) is { } n)
+                    Take(n, "");
+        }
         for (char slot = 'A'; slot <= 'J'; slot++)
-            if (Path.Combine(PorSaves, PorEngineSave.FileName(slot)) is var f && File.Exists(f))
+        {
+            var folders = PorSaves is null ? PorModuleSaves : [PorSaves, .. PorModuleSaves];
+            if (folders.Select(d => Path.Combine(d, PorEngineSave.FileName(slot))).FirstOrDefault(File.Exists) is { } f)
                 foreach (var n in Read(f, () => PorCharacterFiles.ReadEngineSaveParty(f)) ?? [])
                     Take(n, "from saved game " + slot);
+        }
         return list;
     }
 
@@ -76,6 +88,21 @@ public sealed record AddRosters
             list.Add(new RosterCharacter(c.Name, format == own ? "" : importsFrom, format, n));
         }
         return list;
+    }
+
+    /// <summary>
+    /// The <c>saves/</c> folders of the modules below <paramref name="cacheRoot"/> (the Client's module cache) whose
+    /// manifest names <paramref name="game"/>, the most recently written first. Unreadable manifests are skipped.
+    /// </summary>
+    public static IReadOnlyList<string> ModuleSaves(string cacheRoot, string game)
+    {
+        if (!Directory.Exists(cacheRoot))
+            return [];
+        return [.. Directory.EnumerateDirectories(cacheRoot)
+            .Where(d => Directory.Exists(Path.Combine(d, "saves"))
+                        && Read(d, () => ModuleManifest.Load(d)) is { } m && m.Game == game)
+            .OrderByDescending(d => Directory.GetLastWriteTimeUtc(Path.Combine(d, "saves")))
+            .Select(d => Path.Combine(d, "saves"))];
     }
 
     /// <summary>A damaged file is reported and left out, the rest of the list stands.</summary>

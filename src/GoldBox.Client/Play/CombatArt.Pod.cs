@@ -106,6 +106,14 @@ public sealed partial class CombatArt
         // DrawFlying sets view.Flying): icon slot n holds COMSPR n − 0x0D (its second picture the block + 0x80, mirrored
         // by root 263c), drawn over the map at its third-of-a-square cell, see-through 8. Unwired before s188: no PoD
         // flight (missiles, casts, the eye rays) was drawn.
+        // PoD's burst (tpov_00ec:3b46, CombatChooser.Burst): each item at its 8-pixel cell from the aimed square's
+        // upper-left one, the picture set's frame (slot n = COMSPR n − 0x0D), see-through 8, kept to the map window.
+        if (view.Burst is { } bu)
+            foreach (var (c, r, sprite, mirror) in bu.Cells)
+                if (Still("COMSPR", sprite) is { Items.Count: > 0 } bs)
+                    VgaDraw.PictureIn(f, PodMapX, PodMapY, x1 - PodMapX, y1 - PodMapY,
+                        PodMapX + ((bu.X - view.ViewX) * 3 + c) * (PodSquare / 3), PodMapY + ((bu.Y - view.ViewY) * 3 + r) * (PodSquare / 3),
+                        bs.Width, bs.Height, mirror ? PodCombatIcons.Mirror(bs.Items[0], bs.Width, bs.Height) : bs.Items[0], PodSeeThrough);
         if (view.Flying is { } fy && Still("COMSPR", fy.Sprite) is { Items.Count: > 0 } fs)
         {
             var pixels = fy.Mirror ? PodCombatIcons.Mirror(fs.Items[0], fs.Width, fs.Height) : fs.Items[0];

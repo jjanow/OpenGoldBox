@@ -42,6 +42,20 @@ public class PodTempleWiringTests
         Assert.Equal(con - 1, who.Record[0x18]);
     }
 
+    /// <summary>s211 lane E: tpov_004c:0000's question on a member who needs no cure: the member and DS:25F2 printed,
+    /// then the yes / no line with DS:2577 as its prompt (No lit).</summary>
+    [PodFact]
+    public void Temple_cure_blindness_on_a_member_not_blind_asks_with_pods_lines()
+    {
+        var (g, p) = Game();
+        var who = g.Memory.Party!.Current!;
+        foreach (ushort a in new ushort[] { 0, 0, 0, 1, 11, 3 }) // Heal; Cure Blindness (row 0) and its word; No; Exit; Exit
+            p.Answers.Enqueue(a);
+        PodHostScreens.Temple(g, PodProgram.Open(PodData.Dir!));
+        Assert.Contains("print " + who.Name + " is not blind.", p.Log);
+        Assert.Contains("cast cure anyway? ", p.Prompts);
+    }
+
     [PodFact]
     public void Temple_remove_curse_unreadies_the_cursed_item()
     {

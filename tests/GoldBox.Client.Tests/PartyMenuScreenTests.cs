@@ -638,6 +638,22 @@ public class PartyMenuScreenTests
                 var pool = new AddRosters { PorSaves = saves.FullName };
                 Assert.Equal([("HERO", "from saved game C")], pool.Pool([]).Select(c => (c.Name, c.Note)));
                 Assert.Empty(pool.Pool(["HERO"]));
+                // ... and the imported PoR modules' saves/ (the game folder's saved games; s211 Curse check F3), a
+                // slot once: the player's own save of that letter first, as PoR's Load resolves it
+                var cache = Path.Combine(saves.FullName, "cache");
+                foreach (var (dir, game, slot) in new[] { ("por-1", "por", "c"), ("cotab-1", "cotab", "d") })
+                {
+                    Directory.CreateDirectory(Path.Combine(cache, dir, "saves"));
+                    new GoldBox.Data.Module.ModuleManifest { FormatVersion = "0.2", Id = game, Game = game }.Save(Path.Combine(cache, dir));
+                    File.Copy(Path.Combine(saves.FullName, "c.json"), Path.Combine(cache, dir, "saves", slot + ".json"));
+                }
+                var modules = AddRosters.ModuleSaves(cache, "por");
+                Assert.Equal([Path.Combine(cache, "por-1", "saves")], modules);
+                Assert.Equal([("HERO", "from saved game C")],
+                    new AddRosters { PorModuleSaves = modules }.Pool([]).Select(c => (c.Name, c.Note)));
+                Assert.Equal([("HERO", "from saved game C")],
+                    new AddRosters { PorSaves = saves.FullName, PorModuleSaves = modules }.Pool([]).Select(c => (c.Name, c.Note)));
+                Assert.Empty(AddRosters.ModuleSaves(Path.Combine(saves.FullName, "none"), "por"));
                 var m = new EclMemory();
                 sg.ApplyTo(m);
                 Assert.Equal((15, 1, 6), (m.Position.X, m.Position.Y, m.Position.Facing));

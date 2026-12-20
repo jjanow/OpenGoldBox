@@ -121,7 +121,10 @@ public sealed class ExploreScreen : IScreen
             var program = game.Content.Program();
             // Curse's Alt-X (tpov_008d:48d9) compares ParamStr(2) with the word DS:8C94 (the start menu's debug word,
             // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
-            kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord);
+            // PoD's (tpov_00a1:3d7e) compares GAME.EXE's ParamStr(3) with the word at CS:3D65; START.BAT's CONTROL runs
+            // "game.exe 0 %1 %2", so that is the second word after START (s211).
+            var podWord = game.Content.ModuleTexts()?.GetValueOrDefault(PodAltXWordKey); // only PoD has it
+            kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord, podWord);
         }
         _adventure = AdventureRulesOf(game, player);
     }
@@ -135,10 +138,15 @@ public sealed class ExploreScreen : IScreen
         Save = player.CanSave,
     };
 
+    /// <summary>PoD's Alt-X word in the module's texts (tpov_00a1 CS:3D65).</summary>
+    internal const string PodAltXWordKey = "Fight.PodAltXWord";
+
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
-    /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>).</summary>
-    internal static bool AltXAllowed(PorProgramData? program, string? tail) =>
-        program?.Text("Fight.Password") is { Length: > 0 } word
+    /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>); PoD
+    /// (<c>tpov_00a1:3d7e</c>, <paramref name="podWord"/>) GAME.EXE's ParamStr(3), the second word after START.</summary>
+    internal static bool AltXAllowed(PorProgramData? program, string? tail, string? podWord = null) =>
+        podWord is { Length: > 0 } ? CotabTitle.IsDebugWord(CotabTitle.ParamStr(tail, 2), podWord)
+        : program?.Text("Fight.Password") is { Length: > 0 } word
             ? HallScreens.ParamStr1(tail) == word
             : program?.Text("PartyMsg.DebugWord") is { Length: > 0 } debugWord
                 && CotabTitle.IsDebugWord(CotabTitle.ParamStr(tail, 2), debugWord);

@@ -322,6 +322,31 @@ public sealed partial class CombatChooser
         View.Scroll(x, y, margin);
     }
 
+    /// <summary>The shell's pause after each ring of a PoD burst: the program has none (its pace is the machine's Real
+    /// arithmetic between the flushes) [?]; ours shows each ring.</summary>
+    private const int BurstRingMs = 25;
+
+    /// <summary>
+    /// PoD's burst <c>tpov_00ec:3b46</c> (<see cref="PodBurstPicture"/>): the view on the aimed square
+    /// (<c>tpov_0135:0a4d</c>), the rings drawn one after the other and left standing until the end, then the view again
+    /// (which wipes them). Display only: the Random draws were made in Core.
+    /// </summary>
+    internal void Burst(PodBurstPicture b)
+    {
+        if (!View.InView(b.X, b.Y))
+            FlightScroll(b.X, b.Y, 3);
+        var cells = new List<(int, int, int, bool)>();
+        View.Burst = (b.X, b.Y, cells);
+        foreach (var ring in b.Rings)
+        {
+            foreach (var (c, r, f) in ring)
+                cells.Add((c, r, f.Block + (f.Second ? 128 : 0), f.Mirror));
+            if (Pauses)
+                ask(new DelayRequest(TimeSpan.FromMilliseconds(BurstRingMs)) { Chained = true, Animation = true });
+        }
+        View.Burst = null;
+    }
+
     private void DrawFlying(int c1, int c2, FlightFrame f, int ms)
     {
         View.Flying = (c1, c2, f.Block + (f.Second ? 128 : 0), f.Mirror);

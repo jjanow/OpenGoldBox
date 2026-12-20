@@ -160,14 +160,19 @@ public sealed class PodModule
     /// <see cref="SotsbEngineSave.ToOriginalFiles"/>), else <c>SAVGAMx.DAT</c> in SotSB's game
     /// folder (<paramref name="sotsbGameDir"/>, the library's) with the members' files beside it; null when neither is there.
     /// </summary>
-    public static (byte[] Savgam, Func<string, byte[]?> Read)? SecretSave(char letter, string savesRoot, string? sotsbGameDir)
+    public static (byte[] Savgam, Func<string, byte[]?> Read)? SecretSave(char letter, string savesRoot, string? sotsbGameDir,
+        IReadOnlyList<string>? moduleSaves = null)
     {
-        var own = Path.Combine(SecretSaves(savesRoot), PorEngineSave.FileName(letter));
-        if (File.Exists(own))
+        // the player's own save, then the imported SotSB modules' saves (their game folders' saved games, written at
+        // import: AddRosters.ModuleSaves, newest first), as SotSB's Load in the Client resolves a slot (s211 lane G)
+        foreach (var folder in (IEnumerable<string>)[SecretSaves(savesRoot), .. moduleSaves ?? []])
         {
+            var path = Path.Combine(folder, PorEngineSave.FileName(letter));
+            if (!File.Exists(path))
+                continue;
             try
             {
-                var doc = PorEngineSave.Read(own);
+                var doc = PorEngineSave.Read(path);
                 if (SotsbEngineSave.IsSotsb(doc))
                 {
                     var files = SotsbEngineSave.ToOriginalFiles(doc, letter);
@@ -176,7 +181,7 @@ public sealed class PodModule
             }
             catch (Exception x) when (x is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
             {
-                // not a SotSB save the Client can read: the game folder's below
+                // not a SotSB save the Client can read: the next folder's
             }
         }
         if (sotsbGameDir is null || !Directory.Exists(sotsbGameDir))
@@ -186,20 +191,50 @@ public sealed class PodModule
     }
 
     /// <summary>
+    /// Add &gt; Secret's saved-game rows (the shell's, <see cref="PodStartFiles.SecretSaves"/>): for each slot A..J the save
+    /// <see cref="SecretSave"/> finds, the members PoD's Load &gt; Secret would read (the stems after the member count, each
+    /// <c>stem.SAV</c> of SotSB's 0x1B7 bytes with its <c>.STF</c> / <c>.SFX</c>), less NPCs (byte 0xFF above 0x7F, as the
+    /// scan) and the names in the party; the note says the slot. One save per letter, the player's own first.
+    /// </summary>
+    public static List<PodAddCharacter> SecretSaveMembers(string savesRoot, string? sotsbGameDir, IReadOnlyList<string>? moduleSaves,
+        IEnumerable<string> partyNames)
+    {
+        var party = partyNames.Select(n => n.TrimEnd()).ToHashSet(StringComparer.Ordinal);
+        var list = new List<PodAddCharacter>();
+        for (char slot = 'A'; slot <= 'J'; slot++)
+        {
+            if (SecretSave(slot, savesRoot, sotsbGameDir, moduleSaves) is not { } save)
+                continue;
+            foreach (var stem in new SotsbSaveGame(save.Savgam).PartyFileStems)
+            {
+                if (save.Read(stem + SotsbSaveGame.RecordExtension) is not { Length: 0x1B7 } who
+                    || who[SotsbAddSources.NpcByte(SotsbAddSources.Mode.Secret)] > 0x7F)
+                    continue;
+                var name = System.Text.Encoding.Latin1.GetString(who, 1, Math.Min((int)who[0], 15)).TrimEnd();
+                if (party.Contains(name))
+                    continue;
+                list.Add(new PodAddCharacter(name, "from saved game " + slot, 0, who,
+                    save.Read(stem + SotsbSaveGame.ItemExtension) ?? [], save.Read(stem + SotsbSaveGame.EffectExtension) ?? []));
+            }
+        }
+        return list;
+    }
+
+    /// <summary>
     /// PoD <c>tpov_006e:203e</c>(0), the start menu's Load Saved Game: "load from where?" and the slot menu
     /// (<see cref="PodSaveMenus.LoadSlot"/>) over the slots that have a save: Pools the Client's PoD saves
     /// (<see cref="SavePath"/>, the reader <see cref="PodGame.LoadSave"/>), Secret Silver Blades' saves
     /// (<see cref="SecretSave"/>, the party import <see cref="PodSecretLoad"/>).
     /// </summary>
-    public void LoadSaved(PodGame g, string savesRoot, string? sotsbGameDir)
+    public void LoadSaved(PodGame g, string savesRoot, string? sotsbGameDir, IReadOnlyList<string>? sotsbModuleSaves = null)
     {
         if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
                 ? SavePath(letter.ToString(), savesRoot) is not null
-                : SecretSave(letter, savesRoot, sotsbGameDir) is not null, () => PickOwnSave(g, savesRoot)) is not { } pick)
+                : SecretSave(letter, savesRoot, sotsbGameDir, sotsbModuleSaves) is not null, () => PickOwnSave(g, savesRoot)) is not { } pick)
             return;
         if (pick.Source == PodSaveMenus.Secret)
         {
-            if (SecretSave(pick.Letter, savesRoot, sotsbGameDir) is { } secret)
+            if (SecretSave(pick.Letter, savesRoot, sotsbGameDir, sotsbModuleSaves) is { } secret)
                 PodSecretLoad.Load(g, secret.Savgam, secret.Read);
         }
         else if (SavePath(pick.Letter.ToString(), savesRoot) is { } path)
@@ -231,7 +266,8 @@ public sealed class PodModule
     /// <summary>Sets what PoD's flows ask of the Client: the sound, the save and load menus, the roster, the vault, the view.
     /// A hook already set stays.</summary>
     public void Attach(ScreenPalette? palette, string? savesRoot = null, Audio.ClientAudio? audio = null,
-        string? gameDir = null, string? sotsbGameDir = null, CharacterLibrary? library = null)
+        string? gameDir = null, string? sotsbGameDir = null, CharacterLibrary? library = null,
+        IReadOnlyList<string>? sotsbModuleSaves = null)
     {
         _palette = palette;
         Sound = new PodClientSound(audio, ModuleDirectory).Unit();
@@ -252,8 +288,9 @@ public sealed class PodModule
         if (savesRoot is not null)
         {
             // The start menu and the ending: slot Z (engine save "z") for PROGRAM 1's restart.
-            var files = new PodStartFiles(roster!, Load: g => LoadSaved(g, savesRoot, sotsbGameDir), Save: save)
+            var files = new PodStartFiles(roster!, Load: g => LoadSaved(g, savesRoot, sotsbGameDir, sotsbModuleSaves), Save: save)
             {
+                SecretSaves = names => SecretSaveMembers(savesRoot, sotsbGameDir, sotsbModuleSaves, names),
                 Manager = library is null ? null : names => [.. new AddRosters { Library = library }
                     .Manager(PodCharacterCodec.FormatId, SotsbCharacterCodec.FormatId, "from Secret", names)
                     .Select(c => new PodAddCharacter(c.Name, c.Note, (byte)(c.Format == PodCharacterCodec.FormatId ? 1 : 0),

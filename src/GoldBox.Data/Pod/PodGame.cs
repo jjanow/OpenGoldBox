@@ -93,7 +93,10 @@ public interface IPodPlayer : IShellUi
     (byte Ascii, byte Scan) ReadKey() => (0x1B, 0);
 
     /// <summary>The window, word and screen of the next vertical list (<c>tpov_0108:1d45</c>'s left, top, right, bottom and
-    /// words, as its caller passes them), set before <see cref="Menu"/>. Default: ignored (the text window and "Select").</summary>
+    /// words, as its caller passes them), set before <see cref="Menu"/>. Default: ignored (the text window and "Select"). Only
+    /// the default <see cref="IShellUi.VerticalMenu(string?, IReadOnlyList{string}, ShellMenuKeys)"/> sets it (and only
+    /// the default ListPage paths call <see cref="ListKeys"/>): the Client answers the shell's lists itself (s211 lane E),
+    /// so both model PoD's widget for the test players.</summary>
     void SetListWindow(PodListWindowSpec spec) { }
 
     /// <summary>

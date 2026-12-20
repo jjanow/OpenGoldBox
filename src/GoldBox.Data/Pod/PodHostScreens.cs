@@ -309,14 +309,25 @@ public static partial class PodHostScreens
         return s.ToString();
     }
 
+    /// <summary>The rest-time menu: each word's hotkey: its first capital or digit (the word's first character, upper-cased, when none).</summary>
+    public static string RestHotkeys(IReadOnlyList<string> words) =>
+        string.Concat(words.Select(w => w.FirstOrDefault(ch => ch is >= 'A' and <= 'Z' or >= '0' and <= '9') is var k and not '\0'
+            ? k : char.ToUpperInvariant(w[0])));
+
     /// <summary>The rest's display calls on the player (the messages' own texts not read for PoD yet [?]).</summary>
     private sealed class RestUi(PodGame g) : ICampRestUi
     {
         /// <summary>The shell's rest-time menu (<see cref="ShellRest"/>) on PoD's words <c>Msg.RestMenu</c> and its rest-time
-        /// line (<c>tpov_00b2:04fd</c>, <see cref="ShowRestTimeLine"/>) in the text window's first row.</summary>
-        public bool ChooseRestTime(RestTimeMenu menu) =>
-            ShellRest.ChooseRestTime(g.Player, menu, highlight => ShowRestTimeLine(g, highlight),
-                Text(g, "Msg.RestMenu", "Rest Days Hours Mins Add Subtract Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        /// line (<c>tpov_00b2:04fd</c>, <see cref="ShowRestTimeLine"/>) in the text window's first row. Each word is hot on
+        /// its first capital or digit: PoD's menu routine <c>tpov_0108:1009</c> answers any key, upper-cased, that is a
+        /// word's hotkey (docs/re/pod-start-menu.md section 9.2, step 5).</summary>
+        public bool ChooseRestTime(RestTimeMenu menu)
+        {
+            var words = Text(g, "Msg.RestMenu", "Rest Days Hours Mins Add Subtract Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            return ShellRest.ChooseRestTime(g.Player, menu, highlight => ShowRestTimeLine(g, highlight), words,
+                RestHotkeys(words));
+        }
+
 
         private bool _lineDrawn;
 

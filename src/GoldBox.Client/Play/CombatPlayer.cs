@@ -81,6 +81,9 @@ public sealed class CombatView
     /// the COMSPR picture (+ 128 for a cell's second picture) and mirrored. Null = none.
     /// </summary>
     public (int Cx, int Cy, int Sprite, bool Mirror)? Flying { get; set; }
+    /// <summary>PoD's burst on screen (<c>tpov_00ec:3b46</c>): the aimed square and the items drawn so far, each at an
+    /// 8-pixel cell from the square's upper-left one, the COMSPR picture (+ 128 second) and mirrored. Null = none.</summary>
+    public (int X, int Y, List<(int C, int R, int Sprite, bool Mirror)> Cells)? Burst { get; set; }
     /// <summary>Creatures drawn in their attack pose.</summary>
     public HashSet<EclCharacter> Attacking { get; } = new(ReferenceEqualityComparer.Instance);
     /// <summary>
@@ -322,6 +325,7 @@ public sealed class CombatView
         HitMarkerGround = null;
         Flash = null;
         Flying = null;
+        Burst = null;
         CursorSize = 1;
         Attacking.Clear();
         Panel.Clear();
@@ -377,10 +381,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         {
             mc.GameSpeed = View.Speed;
             // Ours, WEAPON SETS (standard, the module may forbid them): FIRE and the melee swap; a swap's refusal is Ready's own
-            // message (START 0x1693) and the panel is drawn again as after the AI's readying. Not on PoD yet: its menu
-            // has no FIRE and the melee swap is not checked there (s207).
+            // message (START 0x1693) and the panel is drawn again as after the AI's readying. PoD (s211): FIRE on its
+            // line past the program's words, its own Ready tpov_00aa:1845 (Fight.ReadyItem) for the swaps.
             var handler = (mc.Ai as MonsterAi)?.ItemHandler;
-            mc.WeaponSets = fight.Pod ? null : () => WeaponSetQol.Current(ws =>
+            mc.WeaponSets = () => WeaponSetQol.Current(ws =>
             {
                 ws.ItemHandler = handler;
                 ws.Notice = (c, n, item) => Notice(n, c, item);
@@ -405,6 +409,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.FrontEndPlaysDowned = true;
         fight.State.FleeMessage = FleeMessage;
         fight.State.Flight = Flight;
+        fight.State.Burst = Burst; // PoD's bursts (s211 lane D)
         fight.State.Posed = Posed;
         fight.State.CotabStepFaced = CotabStepFaced;
         fight.State.StepFaced = StepFaced;
@@ -518,6 +523,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.FrontEndPlaysDowned = false;
         fight.State.FleeMessage = null;
         fight.State.Flight = null;
+        fight.State.Burst = null;
         fight.State.Posed = null;
         fight.State.CotabStepFaced = null;
         fight.State.StepFaced = null;

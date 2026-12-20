@@ -195,7 +195,9 @@ the first command that leaves the command loop (a step, Look, Encamp) ends both 
 is set), and the reset and the start menu follow (root `:01f1`, C5C0 = 0). A wipe in vector 0 or 1 (inside step 8)
 or in a script switch's init (2.4, then the loop test) leaves at once. Broken screen (rule c), logged in
 `original-bugs.md`: the port tests DS:8814 before every command (`PodAreaLoop.Ended`), so the start menu comes
-straight after the defeat line.
+straight after the defeat line. That start menu is the shell hall (CREATE CHARACTER / ADD CHARACTER / LOAD SAVED
+GAME / EXIT, no party strip), the same hall every game shows after a wipe (s211, user decision; Client on Xvfb,
+save `final_fights`).
 
 **Camp** `tpov_0040:1ec2` (OVR 0x2108), also PROGRAM 9: run **vector 2** (pre-camp); the camp menu
 `tpov_006b:2829(&interrupted)`; if interrupted ≠ 0: `tpov_00ec:2ed1`, run **vector 3** (camp interrupted). Then

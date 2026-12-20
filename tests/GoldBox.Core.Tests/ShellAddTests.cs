@@ -68,6 +68,18 @@ public class ShellAddTests
         r.Picks.Enqueue(0);
         r.Run(_ => new(true, null, true), Row("ANNA", r.Loaded), Row("BO", r.Loaded));
         Assert.Single(r.Lists);
+        Assert.Empty(r.Said);
+    }
+
+    [Fact]
+    public void A_pick_into_a_full_party_says_why_and_ends_the_list()
+    {
+        var r = new Rig();
+        r.Picks.Enqueue(1);
+        r.Run(_ => new(false, null, true), Row("ANNA", r.Loaded), Row("BO", r.Loaded));
+        Assert.Single(r.Lists);
+        Assert.Empty(r.Party);
+        Assert.Equal([ShellAdd.PartyFull], r.Said);
     }
 
     [Fact]

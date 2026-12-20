@@ -115,6 +115,95 @@ public class PodStartFlowTests
         }
     }
 
+    /// <summary>
+    /// s211 lane G: SotSB characters added from the Secret roster (<c>*.who</c>, the shipped CHRDATA records) and the hall's
+    /// Begin: the new game starts with them (the s211 PoD check saw the hall come back empty after Begin).
+    /// </summary>
+    [PodFact]
+    public void Begin_after_adding_silver_blades_characters_starts_the_game_with_them()
+    {
+        if (!SotsbData.Present)
+            return;
+        var pod = Temp("pod");
+        var secret = Temp("secret");
+        try
+        {
+            foreach (var n in new[] { 1, 2, 3 })
+                foreach (var (from, to) in new[] { (".SAV", ".WHO"), (".SFX", ".SFX"), (".STF", ".STF") })
+                    if (File.Exists(Path.Combine(SotsbData.Dir!, $"CHRDATA{n}{from}")))
+                        File.Copy(Path.Combine(SotsbData.Dir!, $"CHRDATA{n}{from}"), Path.Combine(secret, $"CHR{n}{to}"));
+            var player = new FlowPlayer();
+            var g = NewGame(player);
+            var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(pod, secret)), PodProgram.Open(PodData.Dir!));
+            // title Play (0); the hall's Add (1); source Secret (1); row 0 Add, row 1 Add, row 2 Add (the list keeps its rows),
+            // then Exit (1); the hall's Begin (7); the tour: No (1)
+            Answer(player, 0, 1, 1, 0, 0, 1, 0, 2, 0, 0, 1, 7, 1);
+            flow.Enter();
+            Assert.Equal(3, g.Memory.Party!.Members.Count);
+            Assert.Equal(16, g.Vm.CurrentScript); // a new game's entry script
+            Assert.False(g.Quit);
+            Assert.Equal(PodControlStep.Game, flow.Control.Step);
+            Assert.False(g.Over);
+        }
+        finally
+        {
+            Directory.Delete(pod, true);
+            Directory.Delete(secret, true);
+        }
+    }
+
+    /// <summary>
+    /// s211 lane G: after a wipe (the after-combat step sets DS:8814 and the run loop's stop) the reset clears both, so
+    /// the next party's Begin starts a game instead of ending its area loop at once (the hall came back empty).
+    /// </summary>
+    [PodFact]
+    public void Begin_after_a_wipe_starts_the_next_party_s_game()
+    {
+        var roster = Temp("wipe");
+        try
+        {
+            File.Copy(Path.Combine(PodData.Dir!, "CHRDATA1.SAV"), Path.Combine(roster, "ONE.pc"));
+            var player = new FlowPlayer();
+            var g = NewGame(player);
+            var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
+            Answer(player, 0, 1, 0, 0, 0, 0, 1, 7, 1);
+            flow.Enter();
+            Assert.False(g.Loop.Ended);
+            g.Vm.PodPartyGone = g.Vm.ExternalStop = true; // the wipe (PodHostScreens.AfterCombat)
+            Assert.True(g.Over);
+            // the empty hall: Add (1), Pools (0), row 0 Add, row 0 Exit; Begin (7); the tour: No (1)
+            Answer(player, 1, 0, 0, 0, 0, 1, 7, 1);
+            Assert.True(flow.AreaLoopEnded());
+            Assert.Single(g.Memory.Party!.Members);
+            Assert.False(g.Loop.Ended);
+            Assert.False(g.Over);
+            Assert.Equal(16, g.Vm.CurrentScript);
+        }
+        finally
+        {
+            Directory.Delete(roster, true);
+        }
+    }
+
+    /// <summary>s211 lane G: Add > Secret lists the SotSB saved games' members after the roster's files.</summary>
+    [PodFact]
+    public void Add_from_secret_lists_the_saved_games_members()
+    {
+        var player = new FlowPlayer();
+        var g = NewGame(player);
+        var who = new byte[0x1B7];
+        who[0] = 4;
+        "ANNA"u8.CopyTo(who.AsSpan(1));
+        var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "pod-none"), null))
+        {
+            SecretSaves = names => names.Contains("ANNA") ? [] : [new PodAddCharacter("ANNA", "from saved game A", 0, who, [], [])],
+        };
+        Answer(player, 1, 0, 0, 0, 1); // Secret; row 0, Add; row 0, Exit
+        new PodStartMenuHost(g, files, null).Run(PodMenuEntry.Add);
+        Assert.Equal("ANNA", Assert.Single(g.Memory.Party!.Members).Name);
+        Assert.Equal(0x1FE, g.Memory.Party.Members[0].Record.Length);
+    }
+
     /// <summary>Add > Manager (s204): a Silver Blades character of the character manager joins through PoD's import.</summary>
     [PodFact]
     public void Add_from_the_manager_joins_a_converted_character()

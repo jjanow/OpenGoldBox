@@ -155,6 +155,7 @@ public static class PodTextCatalog
         ["CombatMsg.CampOnlySpell"] = 0x20AF0, // content
         ["CombatMsg.BeginsCasting"] = 0x20B00, // content
         ["CombatMsg.GodsIntervene"] = 0x223AC, // content
+        ["Fight.PodAltXWord"] = 0x223A7, // tpov_00a1 CS:3D65 ("Helm"): Alt-X's word, compared with ParamStr(3) (s211)
         ["Msg.SotsbSheetStatus"] = 0x23891, // content
         ["Msg.SotsbSheetYears"] = 0x23899, // content
         ["Msg.SotsbSheetLevel"] = 0x238A2, // content
@@ -398,6 +399,10 @@ public static class PodTextCatalog
         ["EffectMsg.CotabRayStoned"] = 0x23239, // tpov_00a1:4bf7
         ["EffectMsg.CotabDeathRay"] = 0x23243, // tpov_00a1:4c01
         ["EffectMsg.CotabWoundsYou"] = 0x2325F, // tpov_00a1:4c1d (PoD's wording differs from Curse's)
+        // s211 lane E: the temple tpov_004c's own lines in its code segment (GAME.OVR file offsets; the unit at 0x386C)
+        ["PodTemple.NotDiseased"] = 0x3917, // CS:00AB, tpov_004c:010d (copied, then Say)
+        ["PodTemple.Cured"] = 0x3927, // CS:00BB, tpov_004c:016a (copied, then Say)
+        ["PodTemple.NotPoisoned"] = 0x3C39, // CS:03CD, tpov_004c:0416
     };
 
     /// <summary>Strings in GAME.EXE's unpacked image (its data segment), by key (image offsets).</summary>
@@ -598,6 +603,15 @@ public static class PodTextCatalog
         ["PodFx.ds:40ad"] = 0xDF1D, // DS:40AD, s190 lane T: 2 Curse after DS:4025
         ["CombatMsg.Flee"] = 0xC0B5, // DS:2245, tpov_005f:137e's yes / no question (tpov_0108:2254)
         ["CombatMsg.Blocked"] = 0xC0DE, // DS:226E, tpov_005f:1411 by tpov_00ec:1aac (row 24); its spelling kept
+        // s211 lane E: the temple tpov_004c's questions (:0000 prints the member and the line, then the yes / no)
+        ["PodTemple.CastAnyway"] = 0xC3E7, // DS:2577, tpov_004c:0000's yes / no prompt (DS:5363 No lit)
+        ["PodTemple.NotBlind"] = 0xC462, // DS:25F2, tpov_004c:007a
+        ["PodTemple.CannotBeRaised"] = 0xC4B4, // DS:2644, tpov_004c:036a
+        ["PodTemple.Gone"] = 0xC4DD, // DS:266D, tpov_004c:037e
+        ["PodTemple.NotDead"] = 0xC506, // DS:2696, tpov_004c:038c
+        ["PodTemple.NotCursed"] = 0xC558, // DS:26E8, tpov_004c:0522
+        ["PodTemple.NotStone"] = 0xC581, // DS:2711, tpov_004c:0566
+        ["PodTemple.NotDrained"] = 0xC5AA, // DS:273A, tpov_004c:05fc
     };
 
     /// <summary>The keys SotSB's catalogue also has (PoD's name-table keys with the same names included).</summary>

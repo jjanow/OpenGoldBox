@@ -180,6 +180,9 @@ public static class PodStart
         m.Party = new EclParty();
         vm.LoadingSave = false;
         vm.PodPartyGone = false;
+        // DS:8814's other half: the wipe (DAMAGE, the after-combat step) also sets the run loop's stop, which PodAreaLoop.Ended
+        // reads; left set, the next adventure's area loop ended at once and its Begin went back to an empty start menu (s211 G).
+        vm.ExternalStop = false;
         vm.PodMonstersPresent = false;
         m.PodView.PictureShown = m.PodView.C586 = false; // DS:C584, C586
         m.PodView.OutdoorPictureUp = false;              // DS:880F

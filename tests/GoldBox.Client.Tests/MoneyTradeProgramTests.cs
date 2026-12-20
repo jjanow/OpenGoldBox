@@ -212,4 +212,50 @@ public class MoneyTradeProgramTests
         }
         Assert.True(n >= 200 && lists > 1000, $"{n} cases, {lists} lists");
     }
+
+    /// <summary>
+    /// The page under Drop's coin list keeps the member's own record size and layout (s211 Curse check F2: a Curse or
+    /// SotSB member was copied into PoR's 0x11D-byte layout and the page read a garbage sheet: MONSTER, AC 60, HP 6/0).
+    /// </summary>
+    [Theory]
+    [InlineData(0x11D)]
+    [InlineData(0x1A6)]
+    [InlineData(0x1B7)]
+    public void Drop_s_page_copy_keeps_the_members_layout(int size)
+    {
+        var ch = new EclCharacter(null, size) { Name = "BAKSHI" };
+        ch.SetWord(CreatureField.Encumbrance, 123);
+        ch.SetWord(CreatureField.Money + 2 * 6, 300);
+        ch.Items.Add(new byte[EclCharacter.ItemRecordSize]);
+        ch.Effects.Add(new byte[EclCharacter.EffectRecordSize]);
+        var party = new EclParty();
+        party.Members.Add(ch);
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(r => throw new InvalidOperationException($"unexpected {r}"), new TextWindow()),
+            Text = new GameText(),
+            Party = party,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = _ => 0,
+            Memory = new EclMemory { GameSpeed = 2 },
+        };
+        EclCharacter? seen = null;
+        var shown = CharacterView.DropMoney(t, ch, Venue.PartyMenu, (who, kinds, words) =>
+        {
+            seen = who;
+            return null;
+        }, ch);
+        Assert.NotNull(seen);
+        foreach (var page in new[] { seen!, shown })
+        {
+            Assert.Equal(size, page.Record.Length);
+            Assert.Same(ch.Layout, page.Layout);
+            Assert.Equal("BAKSHI", page.Name);
+            Assert.Equal(123, page.Word(CreatureField.Encumbrance));
+            Assert.Equal(300, page.Word(CreatureField.Money + 2 * 6));
+            Assert.Single(page.Items);
+            Assert.Single(page.Effects);
+        }
+    }
 }

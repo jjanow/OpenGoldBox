@@ -25,7 +25,16 @@ public sealed partial class PartyMenuFlow
     public bool CharacterImport { get; init; } = true;
 
     private void RunAdd(IReadOnlyList<AddSource> sources, Func<EclCharacter, AddOutcome> join) =>
-        ShellAdd.Run(Ui, new AddRules { Sources = ShellAdd.Allowed(sources, CharacterImport), Join = join, Say = RowMessage });
+        ShellAdd.Run(Ui, new AddRules { Sources = ShellAdd.Allowed(sources, CharacterImport), Join = join, Say = AddMessage });
+
+    /// <summary>The programs' refusals at their own pause; the shell's notes long enough to read (<see cref="ShellTiming.ShellNote"/>).</summary>
+    private void AddMessage(string text)
+    {
+        if (text is ShellAdd.Nobody or ShellAdd.PartyFull)
+            ask(new DelayRequest(ShellTiming.ShellNote) { BottomLine = (text, TextWindow.ScriptColour) });
+        else
+            RowMessage(text);
+    }
 
     /// <summary>The character manager's source: <paramref name="own"/>'s characters and the ones
     /// <paramref name="imports"/> brings, each loaded by <paramref name="load"/>.</summary>

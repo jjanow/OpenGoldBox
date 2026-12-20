@@ -139,6 +139,52 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
     }
 
     /// <summary>
+    /// PoD <c>tpov_00ec:3e76</c>(direction, slot) (read s211): one frame of icon slot <paramref name="slot"/> turned to
+    /// direction d through <c>tpov_00ec:1cbc</c>(slot', second, item, mirror): d even → slot + d mod 4, the second picture
+    /// for d ≥ 4; d odd → slot + 1, the second picture for 3 and 5, mirrored for 5 and 7 (Curse's arrow, on any slot).
+    /// Icon slot n holds COMSPR n − 0x0D (<c>tpov_0065:1c1e</c>).
+    /// </summary>
+    public static FlightFrame PodTurned(int slot, int direction)
+    {
+        int d = direction & 7, block = slot - 0x0D;
+        return (d & 1) != 0 ? new(block + 1, d is 3 or 5, d is 5 or 7) : new(block + d % 4, d >= 4, false);
+    }
+
+    /// <summary>The spells whose cast flight is the turned picture of slot 0x1E (PoD's set CS:11FC).</summary>
+    public static bool PodTurnedCast(int spell) => spell is 0x2F or 0x40 or 0x4A or 0x73;
+
+    /// <summary>
+    /// PoD's cast flight (<c>tpov_00bb:13c7</c>–<c>:144c</c>, read s211): the spells of CS:11FC (0x2F, 0x40, 0x4A, 0x73)
+    /// one frame of slot 0x1E turned to the caster's new facing (<c>:3e76</c>, <see cref="PodTurned"/>), any other the
+    /// four items root <c>3d50</c>(0x11) built (COMSPR 4: first, first mirrored, second mirrored, second); the flight
+    /// <c>tpov_00ec:1f07</c> with delay 0x1E.
+    /// </summary>
+    public static FlightAnimation PodCast(int spell, int fromX, int fromY, int toX, int toY, int facing) =>
+        new(fromX, fromY, toX, toY, PodTurnedCast(spell) ? [PodTurned(0x1E, facing)] : Burst(0x11 - 0x0D), 30);
+
+    /// <summary>PoD <c>tpov_00bb:5eb8</c>'s flight to each burst square (<c>:5f73</c>–<c>:5fa1</c>): slot 0x1E turned to
+    /// the direction, one frame, delay 0x1E.</summary>
+    public static FlightAnimation PodTurnedFlight(int fromX, int fromY, int toX, int toY, int facing) =>
+        new(fromX, fromY, toX, toY, [PodTurned(0x1E, facing)], 30);
+
+    /// <summary>
+    /// PoD's missile <c>tpov_00a1:27fa</c> (<see cref="PodAimRules.Missile"/>, its oracle the program's): by PoD's own item
+    /// types (+0x2E) an arrow (<see cref="PodAimRules.Arrows"/>) slot 0x0D turned to the direction, one frame, delay 10;
+    /// <see cref="PodAimRules.Spun"/> the four items of slot 0x10 (COMSPR 3), delay 0x32; <see cref="PodAimRules.Set14"/>
+    /// slot 0x14's first and second pictures (COMSPR 7), delay 10; any other slot 0x13's (COMSPR 6), delay 0x14.
+    /// </summary>
+    public static FlightAnimation MissilePod(int fromX, int fromY, int toX, int toY, byte itemType, int direction)
+    {
+        if (PodAimRules.Arrows.Contains(itemType))
+            return new(fromX, fromY, toX, toY, [PodTurned(0x0D, direction)], 10);
+        if (PodAimRules.Spun.Contains(itemType))
+            return new(fromX, fromY, toX, toY, Burst(0x10 - 0x0D), 50);
+        bool set14 = PodAimRules.Set14.Contains(itemType);
+        int block = (set14 ? 0x14 : 0x13) - 0x0D;
+        return new(fromX, fromY, toX, toY, [new(block, false, false), new(block, true, false)], set14 ? 10 : 20);
+    }
+
+    /// <summary>
     /// SotSB's missile <c>tpov_00c9:2872</c> (read s156, lane Z): Curse's pictures and holds by SotSB's own item types
     /// (+0x2E): 0x42, 5, 7, 0x0C, 0x1E one arrow picture (cell 0x0D + block, as Curse's), 10 ms; 2, 3, 6 the four frames of
     /// COMSPR 3 (<c>tpov_0151:1a11</c>(0x10)), 50 ms; 0x1C, 0x1D COMSPR 8 (cell 0x15), 10 ms; any other COMSPR 7 (0x14),

@@ -145,6 +145,44 @@ public class PodSecretLoadTests
         }
     }
 
+    /// <summary>s211 lane G: Load and Add &gt; Secret read the imported SotSB modules' saves (modules/sotsb-*/saves) after the
+    /// player's own; Add lists each save's members (NPCs and party names left out) with the slot in the note.</summary>
+    [PodAndSotsbFact]
+    public void Secret_reads_the_imported_modules_saves_and_add_lists_their_members()
+    {
+        var saves = Scratch("modsaves");
+        try
+        {
+            var dat = PodSecretLoad.FolderReader(SotsbData.Dir!)("SAVGAMA.DAT")!;
+            var doc = SotsbEngineSave.FromFolders(dat, "SAVGAMA.DAT", new SaveModuleRef { Id = "sotsb" }, SotsbData.Dir!);
+            var module = Path.Combine(saves, "modules", "sotsb-x", "saves");
+            Directory.CreateDirectory(module);
+            ModuleJson.Write(Path.Combine(module, "a.json"), doc);
+            Directory.CreateDirectory(Path.Combine(saves, "sotsb"));
+            ModuleJson.Write(Path.Combine(saves, "sotsb", "c.json"), doc); // the player's own, slot C
+
+            Assert.Null(PodModule.SecretSave('A', saves, null));
+            Assert.NotNull(PodModule.SecretSave('A', saves, null, [module]));
+            Assert.NotNull(PodModule.SecretSave('C', saves, null, [module]));
+
+            var read = PodSecretLoad.FolderReader(SotsbData.Dir!);
+            var names = new SotsbSaveGame(dat).PartyFileStems
+                .Select(stem => read(stem + ".SAV")).OfType<byte[]>()
+                .Where(b => b.Length == 0x1B7 && b[0xFF] < 0x80)
+                .Select(b => System.Text.Encoding.Latin1.GetString(b, 1, Math.Min((int)b[0], 15)).TrimEnd()).ToList();
+            Assert.NotEmpty(names);
+            var rows = PodModule.SecretSaveMembers(saves, null, [module], [names[0]]);
+            Assert.Equal([.. names.Skip(1).Select(n => (n, "from saved game A")), .. names.Skip(1).Select(n => (n, "from saved game C"))],
+                rows.Select(r => (r.Name, r.Note)));
+            Assert.All(rows, r => Assert.Equal((0, 0x1B7), (r.Mode, r.Record.Length)));
+            Assert.DoesNotContain(PodModule.SecretSaveMembers(saves, null, null, []), r => r.Note.EndsWith('A'));
+        }
+        finally
+        {
+            Directory.Delete(saves, true);
+        }
+    }
+
     [PodAndSotsbFact]
     public void An_npc_is_dropped_and_a_missing_member_file_skipped()
     {

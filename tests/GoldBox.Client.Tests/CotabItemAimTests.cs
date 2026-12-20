@@ -45,8 +45,7 @@ public class CotabItemAimTests
     /// <summary>DOSBox-X s127 (a readied wand): Use, then U on the wand, and the Aim menu "NEXT PREV
     /// MANUAL TARGET CENTER EXIT" comes up with PREV lit; the Items menu's lit entry, Use, was its second. The Client
     /// matches (the cell stays on the second entry).</summary>
-    [CotabStartMenuFlowTests.CotabFixtureFact("cotab", "wand-fight")]
-    public void An_items_aim_menu_opens_on_prev_because_use_left_the_cell_on_the_second_entry()
+    private static void OnTheFightsItemsPage(Action<Rig, ExploreScreen, IndexedFrame> then)
     {
         var dir = Environment.GetEnvironmentVariable("GOLDBOX_COTAB_DIR")!;
         var temp = Directory.CreateTempSubdirectory("cotab-wand");
@@ -90,6 +89,21 @@ public class CotabItemAimTests
             Assert.Equal(["MOVE", "AIM", "USE"], menu.Items.Take(3)); // the shell's line
             Key(r, Keys.U);                                // Use: the Items page
             Assert.IsType<PageRequest>(runner.Pending);
+            then(r, screen, frame);
+        }
+        finally
+        {
+            runner.Dispose();
+            temp.Delete(true);
+        }
+    }
+
+    [CotabStartMenuFlowTests.CotabFixtureFact("cotab", "wand-fight")]
+    public void An_items_aim_menu_opens_on_prev_because_use_left_the_cell_on_the_second_entry() =>
+        OnTheFightsItemsPage((r, screen, frame) =>
+        {
+            var runner = r.Runner;
+            var input = r.Input;
             Key(r, Keys.U);                                // Use on the wand
             for (int g = 0; g < 400 && !(runner.Pending is ChoiceRequest c && c.Items.Contains("PREV")); g++)
             {
@@ -106,11 +120,29 @@ public class CotabItemAimTests
             Assert.Equal(["NEXT", "PREV"], aim.Items.Take(2));
             Idle(r);
             Assert.Equal(1, r.Screen.MenuHighlight);       // PREV lit (DOSBox-X s127, the Client s130)
-        }
-        finally
+        });
+
+    /// <summary>Ours (ITEM DETAILS, s211): the fight's Items page is the shell's Items page, DETAILS mark included; L opens
+    /// the details page over the fight and Escape brings the Items page back.</summary>
+    [CotabStartMenuFlowTests.CotabFixtureFact("cotab", "wand-fight")]
+    public void The_fights_items_page_has_the_shells_details_page() =>
+        OnTheFightsItemsPage((r, screen, frame) =>
         {
-            runner.Dispose();
-            temp.Delete(true);
-        }
-    }
+            var page = Assert.IsType<PageRequest>(r.Runner.Pending);
+            Assert.True(page.ItemDetails);
+            Assert.Contains(r.Player.FightView.Page!.Texts, t => t.Text == PartyQol.DetailsWord);
+            Key(r, Keys.L);
+            var details = Assert.IsType<PageRequest>(r.Runner.Pending);
+            Assert.Single(details.Entries);
+            Assert.Contains(r.Player.FightView.Page!.Texts, t => t.Text.StartsWith("ITEM DETAILS", StringComparison.Ordinal));
+            Key(r, Keys.Escape);
+            Assert.True(Assert.IsType<PageRequest>(r.Runner.Pending).ItemDetails); // the Items page again
+            // the pad's X opens it as well
+            r.Input.Update(default, new GamePadState(default, default, new GamePadButtons(Buttons.X), default), default, TimeSpan.Zero, _ => null);
+            r.Screen.Update(r.Input);
+            r.Input.Update(default, default, default, TimeSpan.Zero, _ => null);
+            Assert.Single(Assert.IsType<PageRequest>(r.Runner.Pending).Entries);
+            Key(r, Keys.Escape);
+            Assert.True(Assert.IsType<PageRequest>(r.Runner.Pending).ItemDetails);
+        });
 }

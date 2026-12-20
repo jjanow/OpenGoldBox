@@ -447,6 +447,49 @@ public sealed partial class FightSpells
     /// outside a fight; in a fight the fight's own memory.</summary>
     public EclMemory? PodMemory { get; set; }
 
+    /// <summary>
+    /// The game's Random (PoD's one RandSeed DS:7DD8) that the bursts <c>tpov_00ec:3b46</c> draw from (θ per cell, the
+    /// item): set by the play host, so the draws come in the program's order before the routine's dice. Null (the
+    /// oracles, which stub the burst): no burst is drawn and no Random taken, only its sound DS:3E00.
+    /// </summary>
+    public TurboPascalRandom? PodRandom { get; set; }
+
+    /// <summary>
+    /// PoD <c>tpov_00ec:3b46</c>(rings, set, DS:3E00) on (<paramref name="x"/>, <paramref name="y"/>)
+    /// (<see cref="PodBurst.Run"/>): the sound, the Random draws, then the picture to <see cref="FightState.Burst"/>.
+    /// </summary>
+    private void PodBurstAt(byte rings, byte set, int x, int y)
+    {
+        if (PodRandom is not { } random)
+        {
+            F.Sound.PodEffect(Sound.PodSoundWords.Burst);
+            return;
+        }
+        var host = new PodBurstRecorder(s => F.Sound.PodEffect(s));
+        PodBurst.Run(host, random, Sound.PodSoundWords.Burst, set, rings, (byte)x, (byte)y);
+        F.Burst?.Invoke(host.Picture);
+    }
+
+    /// <summary>
+    /// PoD <c>tpov_00bb:1451</c>–<c>:14cb</c> (read s211): the cast's burst after the flight, by spell: 0x22 (1, 0x19);
+    /// 0x5B (1, 0x1A); 0x40, 0x2F, 0x73 (3, 0x17) when the global byte 0x21 ([DS:87F8]) is set and the spell is not
+    /// 0x40, else (2, 0x17); 0x57 (2, 0x18); every one with the sound DS:3E00, on the aim DS:AE5B / AE5C.
+    /// </summary>
+    private void PodCastBurst(int spell, int x, int y)
+    {
+        (byte Rings, byte Set)? b = spell switch
+        {
+            0x22 => (1, 0x19),
+            0x5B => (1, 0x1A),
+            0x40 or 0x2F or 0x73 => ((PodMemory ?? _fight?.Memory) is { } mem && mem.PodGlobals.Length > 0x21
+                && mem.PodGlobals[0x21] != 0 && spell != 0x40 ? (byte)3 : (byte)2, 0x17),
+            0x57 => (2, 0x18),
+            _ => null,
+        };
+        if (b is { } burst)
+            PodBurstAt(burst.Rings, burst.Set, x, y);
+    }
+
     /// <summary>The fight state the PoD routines write (DS:A7DE the touch roll, DS:A7D6 the dice count; tests).</summary>
     internal FightState PodState => F;
 

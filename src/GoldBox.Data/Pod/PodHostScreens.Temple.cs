@@ -85,10 +85,16 @@ public static partial class PodHostScreens
             RemoveCurseRoutine = c => TempleRoutine(g, c, RemoveCurseSpell),
             Recalc = (c, k) => g.Recalc?.Abilities(c, (byte)k),
             RemoveEffect = (c, id, locked) => TempleRemoveEffect(g, c, id, locked),
-            Ask = (c, t) => YesNo(g, c.Name + " " + TempleText(t), 1), // tpov_004c:0000: DS:5363, No lit
+            // tpov_004c:0000: the member and the line by tpov_00ec:0084, then DS:2577 "cast cure anyway? " on the
+            // yes / no line, DS:5363 (No lit)
+            Ask = (c, t) =>
+            {
+                p.Print(c.Name + " " + TempleText(g, t), true);
+                return YesNo(p, Text(g, "PodTemple.CastAnyway", "CAST CURE ANYWAY?"), 1, YesNoWords(g));
+            },
             Say = (c, t) =>
             {
-                p.Print(c.Name + " " + TempleText(t), true);
+                p.Print(c.Name + " " + TempleText(g, t), true);
                 p.WaitKey();
             },
         };
@@ -121,8 +127,11 @@ public static partial class PodHostScreens
         p.ClearText();
     }
 
-    /// <summary>The temple's lines: their DS strings are not in the catalogue yet [?], so the text's name stands in.</summary>
-    private static string TempleText(PodTemple.Text t) => t.ToString().ToUpperInvariant();
+    /// <summary>
+    /// The temple's lines from the catalogue (<c>PodTemple.*</c> keys: DS:25F2..273A and tpov_004c's own CS:00AB,
+    /// CS:00BB, CS:03CD; docs/re/pod-town.md section 7); the text's name stands in when no game data is loaded.
+    /// </summary>
+    private static string TempleText(PodGame g, PodTemple.Text t) => Text(g, "PodTemple." + t, t.ToString().ToUpperInvariant());
 
     // ---- Items page ------------------------------------------------------------------------------------------------
 

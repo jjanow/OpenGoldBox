@@ -153,7 +153,9 @@ public class CotabTitleFlowTests
         screen.Update(input);
         var f = new IndexedFrame(320, 200);
         screen.Draw(f, input);
-        Assert.All(f.Pixels.Take(320 * 192), p => Assert.Equal(0, p));
+        // Rows 0-190 black; row 191 may carry the lit word's top paper edge (Chrome.InverseEntry, shell presentation s211:
+        // Curse's capitals fill their top row too).
+        Assert.All(f.Pixels.Take(320 * 191), p => Assert.Equal(0, p));
         Assert.Contains(f.Pixels.Skip(320 * 192), p => p == 13); // the prompt's colour
         Assert.Contains(f.Pixels.Skip(320 * 192), p => p == 10);
         Assert.Null(r.Flow.Started);

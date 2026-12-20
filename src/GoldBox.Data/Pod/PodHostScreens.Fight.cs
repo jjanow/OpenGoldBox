@@ -61,6 +61,8 @@ public static partial class PodHostScreens
             kit.AiKey = key;
         kit.PodRecalcs = g.Recalc; // the spell unit's recalculation, heal and Restoration (lane E3)
         var fight = kit.Create(m, state, r => r == 0 ? (ushort)0 : g.Rng.Next(r), area, chooser: Chooser, time: g.Camp);
+        if (fight.Spells is GoldBox.Core.Game.FightSpells spells)
+            spells.PodRandom = g.Rng; // the bursts' Random draws tpov_00ec:3b46 (s211)
         fight.PodC592 = (byte)vm.PodC592; // DS:C592, LOADMON's count: Turn's and the AI heal's limit
         WireEffects(g, fight);
         if (g.Hooks.FightView is { } view)

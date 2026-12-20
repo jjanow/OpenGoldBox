@@ -96,14 +96,16 @@ public static class WeaponSetQol
 
     /// <summary>The letter beside an item on the Items page: M the melee weapon, S its shield, F the missile weapon
     /// (B: one weapon in both sets, a thrown one), of the sets in force (marks or the defaults); a blank otherwise or
-    /// with the option off.</summary>
+    /// with the option off. Upper case: the player's mark; lower case: the default set's pick (s211, so a mark on a
+    /// member's only weapon, which the default already picks, still shows; <see cref="ItemsPages.Build"/>).</summary>
     public static char MarkLetter(EclCharacter c, byte[] item, BaseItemTable? types)
     {
         if (!On || types is null)
             return ' ';
         var sets = new WeaponSets(Marks).Sets(types, c);
         bool melee = ReferenceEquals(item, sets.Melee), missile = ReferenceEquals(item, sets.Missile);
-        return melee && missile ? 'B' : melee ? 'M' : missile ? 'F' : ReferenceEquals(item, sets.Shield) ? 'S' : ' ';
+        char letter = melee && missile ? 'B' : melee ? 'M' : missile ? 'F' : ReferenceEquals(item, sets.Shield) ? 'S' : ' ';
+        return letter == ' ' || Marks.Role(item) != WeaponRole.None ? letter : char.ToLowerInvariant(letter);
     }
 
     /// <summary>The character sheet's second weapon line (rows 19 / 20): the set not in hand, labelled MELEE or FIRE;

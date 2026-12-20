@@ -120,11 +120,9 @@ public sealed partial class ClientPlayer : IPodPlayer
     // ---- Menus -----------------------------------------------------------------------------------------------------
 
     private int _menuLit = -1;
-    private PodListWindowSpec? _nextList;
 
     void IPodPlayer.SetMenuLit(byte lit) => _menuLit = lit - 1;
     byte? IPodPlayer.LastMenuLit() => MenuHighlight is { } h ? (byte)(h.Index + 1) : null;
-    void IPodPlayer.SetListWindow(PodListWindowSpec spec) => _nextList = spec;
 
     private ChoiceRequest WordLine(string? prompt, IReadOnlyList<string> words, int? cancel)
     {
@@ -148,20 +146,9 @@ public sealed partial class ClientPlayer : IPodPlayer
             int? exit = items[^1].Trim().Equals("Exit", StringComparison.OrdinalIgnoreCase) ? items.Count - 1 : null;
             return runner.Ask(WordLine(prompt, items, exit)) is int i && i >= 0 && i < items.Count ? (ushort)i : (ushort)0;
         }
-        if (_nextList is not { } spec)
-            return VerticalMenu(prompt ?? "", items);
-        _nextList = null;
-        // a list page with the caller's word; its last row Exit is the page's own
-        bool last = items.Count > 1 && items[^1].Trim().Equals("Exit", StringComparison.OrdinalIgnoreCase);
-        IReadOnlyList<string> rows = last ? [.. items.Take(items.Count - 1)] : items;
-        while (true)
-        {
-            var a = Shell.ListPage(new ShellListPage(prompt?.Trim(), rows, [spec.Word.ToUpperInvariant()]) { Row = spec.Row });
-            if (a is { Word: 0, Row: int row })
-                return (ushort)row;
-            if (a is null && last)
-                return (ushort)(items.Count - 1);
-        }
+        // PoD's list windows (PodListWindowSpec) are the test players' model only: the shell's lists come through
+        // IShellUi (VerticalMenu, ListPage) on this player, so a vertical Menu is the plain list
+        return VerticalMenu(prompt ?? "", items);
     }
 
     private const int KeyEscape = -1001, KeyHome = -1002;
@@ -249,7 +236,7 @@ public sealed partial class ClientPlayer : IPodPlayer
     ShellListAnswer? IShellUi.ListPage(string? prompt, IReadOnlyList<string> rows, IReadOnlyList<string> words) =>
         Shell.ListPage(new ShellListPage(prompt, rows, words));
     ShellListAnswer? IShellUi.ListPage(ShellListPage page) =>
-        page.Member is { } c && page.Prompt == ShellItems.Title && ItemsPage is { } itemsPage && !PageOverFight
+        page.Member is { } c && page.Prompt == ShellItems.Title && ItemsPage is { } itemsPage
             ? ItemsListPage(c, page, itemsPage)
             : Shell.ListPage(page);
 
@@ -258,7 +245,7 @@ public sealed partial class ClientPlayer : IPodPlayer
     /// page every game's Items uses (<see cref="ItemsPage"/>, backlog step 18d), with the shell's marks (ours): SORT ITEMS
     /// before the page, DETAILS (<see cref="PartyQol.DetailsAction"/>) and the WEAPON SETS marks taken here, the page then
     /// shown again. The entries' commands stay PoD's (the word goes back to <see cref="ShellItems"/>). The fight's Items
-    /// (a page over the fight) keeps the shell's list page.
+    /// (a page over the fight) is the same page (s211), without the sort: the other games' fight page doesn't sort.
     /// </summary>
     private ShellListAnswer? ItemsListPage(EclCharacter c, ShellListPage page, Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer> itemsPage)
     {
@@ -266,8 +253,8 @@ public sealed partial class ClientPlayer : IPodPlayer
         int row = page.Row;
         while (true)
         {
-            if (PartyQol.SortItems && types is not null)
-                PartyTools.SortItems(c, types); // ours, option SORT ITEMS (off: the pack's own order)
+            if (PartyQol.SortItems && types is not null && !PageOverFight)
+                PartyTools.SortItems(c, types); // ours, option SORT ITEMS (off: the pack's own order; never in a fight)
             var a = itemsPage(c, page.Words, row, PodHostScreens.ItemName);
             int? at = a.Row >= 0 && a.Row < c.Items.Count ? a.Row : null;
             if (a.Action >= 0 && a.Action < page.Words.Count)

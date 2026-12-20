@@ -72,6 +72,10 @@ public static class ShellAdd
 
     public const string Nobody = "NO CHARACTERS THERE";
 
+    /// <summary>Ours: the programs refuse a pick into a full party without a word (cotab-start-menu.md section 4, "none
+    /// for a full party") and end the list; the shell says why (s211 Curse check F4).</summary>
+    public const string PartyFull = "THE PARTY IS FULL";
+
     public static void Run(IShellUi ui, AddRules rules)
     {
         int s = 0;
@@ -111,6 +115,8 @@ public static class ShellAdd
             joined[row] = outcome.Joined;
             if (outcome.Refusal is { Length: > 0 } why)
                 rules.Say(why);
+            else if (!outcome.Joined && outcome.Full)
+                rules.Say(PartyFull);
             if (outcome.Full)
                 return;
         }

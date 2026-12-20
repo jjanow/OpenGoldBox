@@ -40,6 +40,14 @@ public static class PodBurst
     /// <summary>2.0 and π as the program's constants (CS-immediate Reals at <c>tpov_00ec:3c81</c> / <c>:3c8d</c>).</summary>
     public static readonly Real48 Two = new(0x0082, 0, 0), Pi = new(0x2182, 0xDAA2, 0x490F);
 
+    /// <summary>The cells the view's 7 × 7 squares are off from centring on column <paramref name="x"/> (step 2).</summary>
+    public static sbyte OffsetX(byte x) =>
+        (sbyte)x < 3 ? (sbyte)(((sbyte)x - 3) * 3) : (sbyte)x > 0x2E ? (sbyte)(((sbyte)x - 0x31 + 3) * 3) : (sbyte)0;
+
+    /// <summary>The cells the view is off from centring on row <paramref name="y"/> (step 2).</summary>
+    public static sbyte OffsetY(byte y) =>
+        (sbyte)y < 3 ? (sbyte)(((sbyte)y - 3) * 3) : (sbyte)y > 0x15 ? (sbyte)(((sbyte)y - 0x18 + 3) * 3) : (sbyte)0;
+
     /// <summary>PoD <c>tpov_00ec:3b46(rings, set, sound)</c> on the aimed square (<paramref name="x"/>, <paramref name="y"/>).</summary>
     public static void Run(IPodBurstHost host, TurboPascalRandom random, byte sound, byte set, byte rings, byte x, byte y)
     {
@@ -49,15 +57,7 @@ public static class PodBurst
         host.Frame(set, 0, 1, 1);
         host.Frame(set, 1, 2, 0);
         host.Frame(set, 1, 3, 1);
-        sbyte offX = 0, offY = 0;
-        if ((sbyte)x < 3)
-            offX = (sbyte)(((sbyte)x - 3) * 3);
-        else if ((sbyte)x > 0x2E)
-            offX = (sbyte)(((sbyte)x - 0x31 + 3) * 3);
-        if ((sbyte)y < 3)
-            offY = (sbyte)(((sbyte)y - 3) * 3);
-        else if ((sbyte)y > 0x15)
-            offY = (sbyte)(((sbyte)y - 0x18 + 3) * 3);
+        sbyte offX = OffsetX(x), offY = OffsetY(y);
         byte last = (byte)(rings * 3 + 1);
         for (int r = 1; r <= last; r++)
         {
@@ -77,4 +77,51 @@ public static class PodBurst
         }
         host.View(x, y);
     }
+}
+
+/// <summary>
+/// What a front end draws of one PoD burst (<see cref="PodBurst.Run"/>): the aimed square the view is put on
+/// (<see cref="X"/>, <see cref="Y"/>), then ring by ring (each ends with the program's flush) the items drawn, each at an
+/// 8-pixel cell (column, row) counted from the aimed square's upper-left cell (the program's screen cell less 9 and the
+/// view's offset <see cref="PodBurst.OffsetX"/> / <see cref="PodBurst.OffsetY"/>, so a front end with its own view
+/// places it the same), as the frame of the picture set loaded into that item. The view on (x, y) again afterwards
+/// wipes them.
+/// </summary>
+public sealed record PodBurstPicture(int X, int Y, IReadOnlyList<IReadOnlyList<(int Column, int Row, FlightFrame Frame)>> Rings);
+
+/// <summary>
+/// The play side's host of <see cref="PodBurst.Run"/>: the sound to the fight's sink, the frames loaded
+/// (<c>tpov_00ec:1cbc</c>(set, second, item, mirror), the same argument order <see cref="FlightAnimation.PodTurned"/>
+/// reads; set n is COMSPR n − 0x0D) and the draws recorded per ring into a <see cref="PodBurstPicture"/>.
+/// </summary>
+public sealed class PodBurstRecorder(Action<int> play) : IPodBurstHost
+{
+    private readonly FlightFrame[] _items = new FlightFrame[4];
+    private readonly List<IReadOnlyList<(int, int, FlightFrame)>> _rings = [];
+    private List<(int, int, FlightFrame)> _ring = [];
+    private int _x = -1, _y = -1;
+
+    private int _offX, _offY;
+
+    public void View(byte x, byte y)
+    {
+        if (_x >= 0)
+            return;
+        (_x, _y, _offX, _offY) = ((sbyte)x, (sbyte)y, PodBurst.OffsetX(x), PodBurst.OffsetY(y));
+    }
+    public void Sound(byte sound) => play(sound);
+    public void Frame(byte set, byte a, byte b, byte c)
+    {
+        if (b < _items.Length)
+            _items[b] = new FlightFrame(set - 0x0D, a != 0, c != 0);
+    }
+    public void Draw(int column, int row, byte item) => _ring.Add((column - 9 - _offX, row - 9 - _offY, _items[item & 3]));
+    public void Flush()
+    {
+        _rings.Add(_ring);
+        _ring = [];
+    }
+
+    /// <summary>The burst as drawn.</summary>
+    public PodBurstPicture Picture => new(_x, _y, _rings);
 }

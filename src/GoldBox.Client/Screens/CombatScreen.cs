@@ -951,6 +951,11 @@ public sealed class CombatScreen
             Answer(new ListAnswer(WeaponSetQol.SwapSetAction, page.Selected)); // ours, option WEAPON SETS
             return null;
         }
+        if (pr.ItemDetails && row == 3 && col >= PartyQol.DetailsColumn && page.Rows.Count > 0)
+        {
+            Answer(new ListAnswer(PartyQol.DetailsAction, page.Selected)); // ours: the DETAILS mark
+            return null;
+        }
         if (pr.WeaponMarks && row == 3 && col >= WeaponSetQol.SetsColumn && col < WeaponSetQol.SetsColumn + WeaponSetQol.SetsWord.Length
             && page.Rows.Count > 0)
         {
@@ -1008,6 +1013,11 @@ public sealed class CombatScreen
         if (input.Pressed(GameAction.Cancel))
         {
             answer = new ListAnswer(pr.CancelEntry, page.Selected);
+            return true;
+        }
+        if (pr.ItemDetails && n > 0 && input.NewInput is (InputDevice.Keyboard, "L") or (InputDevice.Gamepad, "X"))
+        {
+            answer = new ListAnswer(PartyQol.DetailsAction, page.Selected); // ours, ITEM DETAILS
             return true;
         }
         if (pr.WeaponMarks && n > 0 && WeaponSetQol.MarkAction(input) is int mark)

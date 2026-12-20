@@ -376,7 +376,7 @@ initiative 0 or 20 stops; past 20 rounds the round is finished. DS:AEEE = 0; ran
 (**no − 1**, unlike PoR / SotSB; 0 or 0xFF → 1). The target (in play, side ≠ 0) in reach when it may be targeted
 (`tpov_00a1:0fae`), the obstacle byte [DS:A6E0] + 6 = 0, and the line `tpov_0130:03ec` reaches it with length / 2 ≤
 range. Else the other side within range (`tpov_00ec:2a6f`): none → search (range 0xFF, strict) and a step (a spell begun
-stops), or finish; some → 1d(count); a ranged weapon not thrown with an enemy adjacent → readying, done; else in reach
+stops), or finish; some → 1d(count); a ranged weapon not thrown with an enemy adjacent → readying, done (going-on left set, so the turn calls again: when the readying kept the weapon the program loops forever, `original-bugs.md` "PoD AI readying loop"; ours ends the actions after two such calls); else in reach
 at distance 1 or when it may be targeted. In reach: view scrolled toward it (`tpov_0135:0a4d`), `tpov_00a1:182a`, the
 ammunition (DS:AEEE = found; none for a thrown weapon at distance 1), the attack `tpov_00a1:18b9`: done → stops; else a
 target out of play → done. The answer: stopped going on.

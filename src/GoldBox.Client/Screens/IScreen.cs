@@ -117,6 +117,8 @@ public static class Chrome
     /// Curse's lit entry (<c>tpov_0104:01e9</c>) over a drawn menu line: the cells from entry <paramref name="selected"/>'s
     /// hotkey (<c>Cap</c>) to two cells before the next entry's (the gap and the next word's letters before its hotkey
     /// included), the last entry to its word's end, in colour 0 on <paramref name="lit"/>. A lit colour 0 lights nothing.
+    /// With a font whose capitals fill their top row (<see cref="TextFont.CapitalsFillTopRow"/>) the lit cells also get
+    /// one paper row above (shell presentation, s211).
     /// </summary>
     public static void InverseEntry(IndexedFrame f, TextFont font, int row, IReadOnlyList<(int Col, int Cap, string Word)> placed,
         int selected, byte lit)
@@ -132,6 +134,11 @@ public static class Chrome
         int last = selected + 1 < placed.Count ? placed[selected + 1].Cap - 2 : col + word.Length - 1;
         for (int c = cap; c <= last && c < Columns; c++)
             font.Draw(f, c * 8, row * 8, line[c].ToString(), 0, lit);
+        // Shell presentation (s211): a font whose capitals fill their top row (PoD's) leaves the lit word without a top
+        // edge, so the lit cells get one paper row above them.
+        if (row > 0 && font.CapitalsFillTopRow)
+            for (int x = cap * 8; x <= Math.Min(last, Columns - 1) * 8 + 7; x++)
+                f[x, row * 8 - 1] = lit;
     }
 
     /// <summary>

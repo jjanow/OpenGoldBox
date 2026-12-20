@@ -134,7 +134,26 @@ The heal list `:062e`: eleven rows, each the name of spell DS:08CB + row (0x25 0
 | 9 | `:054e` | status 7 → 0, in play 1, HP 1; else the question, Yes does nothing |
 | 10 | `:05a9` | an ability byte 0x151 + k below its maximum 0x15F + k (k 0..6): Restoration's routine (0x66 through [DS:ACD6]); else the question, Yes runs it |
 
-The question `:0000`: the member's name and text, then the yes / no menu `tpov_0108:2254` (default No). **Repair**
+The question `:0000`: the member's name and text (`tpov_00ec:0084`(member, text, 0, 0)), then the yes / no menu
+`tpov_0108:2254` with the prompt DS:2577 (default No, DS:5363). The lines (s211 lane E, read on pod110; catalogue keys
+`PodTemple.*`, `src/GoldBox.Data/Pod/PodTextCatalog.cs`):
+
+| Key | String | Read at | Row |
+|---|---|---|---|
+| `CastAnyway` | DS:2577 (image 0xC3E7), the yes / no prompt | `:0000` | every question |
+| `NotBlind` | DS:25F2 (0xC462) | `:007a` | 0 |
+| `NotDiseased` | CS:00AB (GAME.OVR 0x3917), said, no question | `:010d` | 1 |
+| `Cured` | CS:00BB (GAME.OVR 0x3927), said | `:016a` | 1 |
+| `NotPoisoned` | CS:03CD (GAME.OVR 0x3C39) | `:0416` | 6 |
+| `CannotBeRaised` | DS:2644 (0xC4B4) | `:036a` | 7, race below 1 |
+| `Gone` | DS:266D (0xC4DD) | `:037e` | 7, status 8 |
+| `NotDead` | DS:2696 (0xC506) | `:038c` | 7, alive |
+| `NotCursed` | DS:26E8 (0xC558) | `:0522` | 8 |
+| `NotStone` | DS:2711 (0xC581) | `:0566` | 9 |
+| `NotDrained` | DS:273A (0xC5AA) | `:05fc` | 10 |
+
+The CS strings sit in `tpov_004c` itself (the unit starts at GAME.OVR 0x386C); SotSB's catalogue had already paired
+the first two as `Msg.SotsbNotDiseased` / `Msg.SotsbIsCured`. **Repair**
 `:0921`, every party member: 0x44, 0x21 and the diseases removed; the poison cure of row 6; status 6 with race ≠ 0:
 Resurrection (0x69 through [DS:ACE2]); status 7 → 0, in play 1; Restoration while an ability is below its maximum
 (the engine stops after 64 casts: the program would hang if the routine raised none); recalculations 0..5; HP := max

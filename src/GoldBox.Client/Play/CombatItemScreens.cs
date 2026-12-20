@@ -80,8 +80,10 @@ public static class ItemsPages
         string T(CombatMsg m) => text[m];
         var yn = T(CombatMsg.YesNo).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string yes = yn.ElementAtOrDefault(0) ?? "YES", no = yn.ElementAtOrDefault(1) ?? "NO";
-        // Ours, option WEAPON SETS: the set letter (M, S, F, B) in brackets after the name.
-        string Mark(byte[] i) => mark?.Invoke(i) is char m && m != ' ' ? " (" + m + ")" : "";
+        // Ours, option WEAPON SETS: the set letter (M, S, F, B) after the name, "(M)" for the default set's pick and "<M>"
+        // for the player's mark (s211: marking a member's only weapon changes the brackets, not the letter).
+        string Mark(byte[] i) => mark?.Invoke(i) is char m && m != ' '
+            ? char.IsLower(m) ? " (" + char.ToUpperInvariant(m) + ")" : " <" + m + ">" : "";
         var rows = items.Select(i => " " + (i[CombatRules.ItemEquipped] != 0 ? yes : no).PadRight(5) + itemName(i) + Mark(i)).ToList();
         var page = new CombatPage
         {
@@ -120,6 +122,11 @@ public sealed record PageRequest(IReadOnlyList<string> Entries, string? Prompt, 
 
     /// <summary>Ours, option WEAPON SETS: the Items page takes the mark keys (M, F, the pad's L3, a click on SETS).</summary>
     public bool WeaponMarks { get; init; }
+
+    /// <summary>Ours (ITEM DETAILS, standard since s207, docs/party-tools.md): the Items page takes L, the pad's X and a
+    /// click on DETAILS, answering <see cref="PartyQol.DetailsAction"/> with the selected row (the shell's Items page in a
+    /// fight too, s211).</summary>
+    public bool ItemDetails { get; init; }
 
     /// <summary>Ours, option WEAPON SETS: the fight's View page row of the other set's weapon (FIRE / MELEE, row 19); a
     /// click on it answers <see cref="WeaponSetQol.SwapSetAction"/> (that set readied, free as the in-fight Ready).
@@ -552,25 +559,51 @@ public sealed partial class CombatChooser
     /// <summary>The Items page shown last (its list cells are carried while it is still the page on screen).</summary>
     private CombatPage? _itemsShown;
 
-    private CombatPage ItemsPage(EclCharacter c, IReadOnlyList<byte[]> items) =>
-        ItemsPages.Build(Text, c, items, ItemName, _itemRow, grey: !_fromView,
+    private CombatPage ItemsPage(EclCharacter c, IReadOnlyList<byte[]> items)
+    {
+        var page = ItemsPages.Build(Text, c, items, ItemName, _itemRow, grey: !_fromView,
             WeaponSetQol.On ? it => WeaponSetQol.MarkLetter(c, it, View.Fight?.Items) : null);
+        // ours (ITEM DETAILS): the shell's Items page has the DETAILS mark in a fight as well (s211)
+        page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));
+        return page;
+    }
+
+    /// <summary>Ours (ITEM DETAILS): the selected item's details page over the fight until Exit; the Items page then
+    /// comes back whole (<see cref="PartyQol.DetailsPage"/>, the page the party menu shows).</summary>
+    private void ShowItemDetails(EclCharacter c, byte[] item)
+    {
+        View.Page = PartyQol.DetailsPage(c, item, ItemName(item), View.Fight?.Items);
+        View.Mode = CombatMode.Page;
+        Ask(new PageRequest([ViewWord(ViewEntry.Exit)], null, 0));
+        _itemsShown = null;
+    }
 
     public ItemChoice ChooseItem(EclCharacter c, IReadOnlyList<ItemsEntry> entries, IReadOnlyList<byte[]> items)
     {
         int exit = entries.Count - 1;
         ListAnswer? a;
+        bool fromDetails = false; // the page again after DETAILS: not a new entry (SotSB keeps its lit word)
         while (true)
         {
-            bool entering = _itemsShown is null;
+            bool entering = _itemsShown is null && !fromDetails;
             var page = _itemsShown = ItemsPage(c, items);
             View.Page = page;
             View.Mode = CombatMode.Page;
             // SotSB (tpov_00c9 turn menu U: DS:8A61 = 2; View's I leaves 1): the shared cell, not reset by 13ee
             int? start = View.Fight?.Sotsb == true ? entering ? (_fromView ? 0 : 1) : _sotsbItemsLit : null;
-            a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit) { WeaponMarks = WeaponSetQol.On, StartEntry = start }) as ListAnswer;
+            a = Ask(new PageRequest([.. entries.Select(ItemsWord)], null, exit)
+                { WeaponMarks = WeaponSetQol.On, ItemDetails = true, StartEntry = start }) as ListAnswer;
             if (a is { Action: >= 0 })
                 _sotsbItemsLit = a.Action;
+            // Ours (ITEM DETAILS): the details page, then the Items page again; no rule byte changes.
+            if (a is { Action: PartyQol.DetailsAction })
+            {
+                _itemRow = a.Row;
+                if (a.Row >= 0 && a.Row < items.Count)
+                    ShowItemDetails(c, items[a.Row]);
+                fromDetails = true;
+                continue;
+            }
             // Ours, option WEAPON SETS: a mark (M, F, L3, a click on SETS) changes no rule byte; the page again.
             if (a is null || !WeaponSetQol.IsMarkAction(a.Action))
                 break;

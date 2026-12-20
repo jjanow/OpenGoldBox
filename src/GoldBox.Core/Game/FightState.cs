@@ -176,6 +176,12 @@ public sealed class FightState
     public Action<FlightAnimation>? Flight { get; set; }
 
     /// <summary>
+    /// Display hook (no game state): PoD's burst round the aimed square (<c>tpov_00ec:3b46</c>, <see cref="PodBurst"/>),
+    /// after its Random draws were made. A front end draws the rings over the view, then redraws the view.
+    /// </summary>
+    public Action<PodBurstPicture>? Burst { get; set; }
+
+    /// <summary>
     /// Display hook (no game state): 0x31232(creature, direction, frame 1, 0) after the creature's facing changed: its
     /// cell is drawn again (a cursor box there goes) with the action picture (icon frame 1), which stays until the cell is
     /// next drawn. The cast calls it at 0x27E00 before its flight.

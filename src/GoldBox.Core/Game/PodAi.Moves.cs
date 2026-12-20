@@ -140,6 +140,7 @@ public sealed partial class PodAi
         LastDir = 8;
         Blocked = 0;
         Cell7FFC = 0;
+        ReadiedOnly = false;
         int loops = 0;
         bool cont = true, done = false;
         Calls.Trigger(c, 0x0E);
@@ -202,6 +203,7 @@ public sealed partial class PodAi
                     {
                         Ready(c, Target(c));
                         done = true;
+                        ReadiedOnly = loops == 1;
                     }
                     else if (Calls.Distance(c, target) == 1 || Calls.CanTarget(c, target, false))
                         Attacking = 1;

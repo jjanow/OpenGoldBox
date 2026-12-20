@@ -154,11 +154,16 @@ public static class ShellTreasure
         }
     }
 
-    /// <summary>EXIT with treasure left: the two lines, yes goes back (true), no leaves.</summary>
+    /// <summary>
+    /// EXIT with treasure left: both lines in the text window (the question running on, as PoR tpov_0025:10dc-1120
+    /// and PoD tpov_0108 DS:2525/DS:254E print them), then yes/no with an empty prompt (the 47-character question
+    /// would be cut at column 40 on the prompt row, s211); yes goes back (true), no leaves.
+    /// </summary>
     public static bool StayAtExit(IShellUi ui, TreasureRules rules)
     {
         ui.Print(rules.TreasureLeft, true);
-        if (!ui.YesNo(rules.ClaimIt))
+        ui.Print(" " + rules.ClaimIt, false);
+        if (!ui.YesNo(""))
             return false;
         ui.Print("", true);
         return true;

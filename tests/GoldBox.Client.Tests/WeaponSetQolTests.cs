@@ -177,6 +177,25 @@ public class WeaponSetQolTests
         Assert.DoesNotContain(off.Texts, x => x.Text == WeaponSetQol.SetsWord);
     }
 
+    /// <summary>s211: a member's only melee weapon is the default's pick already, so its mark shows in the brackets
+    /// (&lt;M&gt; marked, (M) the default), and M again clears it back to (M).</summary>
+    [Fact]
+    public void A_mark_on_the_only_weapon_shows_in_angle_brackets()
+    {
+        var c = Fighter();
+        var t = Items();
+        With(true, () =>
+        {
+            string Row(int i) => ItemsPages.Build(new CombatText(), c, c.Items, _ => "X", 0, false,
+                it => WeaponSetQol.MarkLetter(c, it, t)).Rows[i];
+            Assert.Equal(" YES  X (M)", Row(0));
+            WeaponSetQol.Apply(c, c.Items[0], WeaponSetQol.MarkMeleeAction, t);
+            Assert.Equal(" YES  X <M>", Row(0));
+            WeaponSetQol.Apply(c, c.Items[0], WeaponSetQol.MarkMeleeAction, t);
+            Assert.Equal(" YES  X (M)", Row(0));
+        });
+    }
+
     [Fact]
     public void The_sheet_shows_the_other_sets_weapon_on_row_19()
     {

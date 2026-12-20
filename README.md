@@ -7,12 +7,16 @@ An open-source engine for SSI's "Gold Box" turn-based party CRPGs (1988–1993),
 - **Play any module**: modules converted from original games you own, and new modules made by the community.
 - **Bring your own files.** OpenGoldBox ships no original game data. A built-in importer converts your own copy of
   a game into the open module format, on your machine.
-- **Faithful first.** Imported games play 1:1 with the DOS originals. The original program is studied routine by
-  routine and its behaviour ported whole, checked against the original running in DOSBox-X (and FS-UAE for Amiga
-  art and sound). Anything not yet confirmed is marked `[?]` in the specs and the code; nothing is guessed.
-- **Quality of life as options.** Features from the later games and from companion tools (heal-the-party FIX,
-  automap, faster animation, better menus, the Gold Box Companion's aids) are settings you switch on. Off means
-  the original.
+- **One player for every module.** Every game and module plays in one shell, modelled on the last Gold Box games of
+  1992 (Dark Queen of Krynn, Treasures of the Savage Frontier, Matrix Cubed): their menus, their camp with FIX and
+  REST that re-memorises spells, their difficulty levels, their status panel. The screens are ours; a module may
+  switch off one of those features, never add its own interface.
+- **Faithful rules.** Each imported game keeps its own rules and outcomes: combat math, spells, saving throws,
+  scripts, treasure and prices match the original program, which was studied routine by routine and checked against
+  it running in DOSBox-X (and FS-UAE for Amiga art and sound). Anything not yet confirmed is marked `[?]` in the specs
+  and the code; nothing is guessed.
+- **Our additions on sensible defaults**: automap, journal, more saves, display scaling, fonts, key bindings, pad
+  support; the Gold Box Companion's party tools and cheats are options, off by default.
 - **Keyboard, mouse and gamepad**: each one plays the whole game on its own.
 - **Best-looking art**: each game can use the art of its best-looking port (for Pool of Radiance, the Amiga version),
   read from your own copy of that port.
@@ -22,57 +26,56 @@ An open-source engine for SSI's "Gold Box" turn-based party CRPGs (1988–1993),
 
 ## Screenshots
 
-Everything below is drawn from a player's own copy of Pool of Radiance (DOS v1.3, with the Amiga v1.0 art laid over
-it, `--art best`). None of the game's pictures or text ship with OpenGoldBox.
+Everything below is drawn from a player's own copies of the games (DOS v1.3, Pools of Darkness v1.10; Pool of
+Radiance with its Amiga v1.0 art laid over it, `--art best`). None of the games' pictures or text ship with OpenGoldBox.
 
 | | |
 |---|---|
-| ![The Amiga title painting](docs/images/title.png) | ![The city tour in Phlan: a portrait and the game's text](docs/images/phlan-tour.png) |
-| The title painting, Amiga art | The tour of Phlan at the start of a new game |
-| ![A fight: the party against orcs](docs/images/combat.png) | ![The OPTIONS page: every option's first value is the original](docs/images/options.png) |
-| Tactical combat | The OPTIONS page: every option starts on its first value, the original |
+| ![The city tour in Phlan: a portrait and the game's text](docs/images/phlan-tour.png) | ![A Curse of the Azure Bonds fight in a stone hall](docs/images/curse-fight.png) |
+| Pool of Radiance: the tour of Phlan, Amiga art | Curse of the Azure Bonds: tactical combat, the party panel and the automap |
+| ![A Secret of the Silver Blades fight against winged beasts and robed casters](docs/images/silver-blades-fight.png) | ![A Pools of Darkness fight: the FIRE command of a party with bows](docs/images/pools-of-darkness-fight.png) |
+| Secret of the Silver Blades: a fight against winged beasts and casters | Pools of Darkness: AIM and FIRE in one fight menu |
 
-![The main menu: the three games, each ready with its Amiga art, then ADD A GAME, the character manager and the options](docs/images/main-menu.png)
+![The OPTIONS page: each option with its explanation under the list](docs/images/options.png)
 
-The main menu, the Client's first screen: pick a game, add games, move characters between them
+The OPTIONS page: player preferences and the Companion's tools, each with its explanation
 
 ## Status
 
-**3.3: Pool of Radiance, Curse of the Azure Bonds and Secret of the Silver Blades**, each playable from the
-introduction to the ending, with the character manager and the quality-of-life options, all reached from one main
-menu that finds your games (3.1). Later Gold Box games follow one at a time, each in its own release (Pools of
-Darkness next).
+**4.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades and Pools of Darkness**, all four
+playing in one shell, from the introduction to the ending, with the character manager carrying a party from one
+game to the next, all reached from one main menu that finds your games. The Krynn and Savage Frontier games follow.
 
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
   treasure, the camp, saving and the ending. The original program was ported routine by routine
   ([docs/re/routine-ledger.md](docs/re/routine-ledger.md)), and screens were compared pixel for pixel and frame by
   frame against the original running in DOSBox-X.
-- **Curse of the Azure Bonds (DOS v1.3)** (2.0) and **Secret of the Silver Blades (DOS v1.3)** (3.0) play the same
-  way, each ported from its own program and checked against it in DOSBox-X; each brings in the previous game's
-  characters as the original does.
-- **Amiga art and sound** for all three games when you also have the game's Amiga v1.0 version (`--art amiga` or
+- **Curse of the Azure Bonds (DOS v1.3)** (2.0), **Secret of the Silver Blades (DOS v1.3)** (3.0) and **Pools of
+  Darkness (DOS v1.10)** (4.0) play the same way, each ported from its own program and checked against it in
+  DOSBox-X; each brings in the previous game's characters as the original does.
+- **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
+  temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
+- **Amiga art and sound** for Pool of Radiance, Curse and Silver Blades when you also have the game's Amiga v1.0 version (`--art amiga` or
   `--art best`; checked against FS-UAE).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
   listed in [docs/re/original-bugs.md](docs/re/original-bugs.md).
-- **Quality-of-life options**, each off by default (off plays as the original), on the controls screen's OPTIONS page,
-  where the highlighted option's full explanation shows under the list:
-  camp FIX (ported from Curse of the Azure Bonds, or Pools of Darkness's version), REST that re-memorises cast spells
-  (from Pools of Darkness), stored spell sets, an automap with notes and PNG export, combat information and a party
-  HUD, a save list with more slots, backups and autosave, save anywhere, the difficulty levels of Secret of the
-  Silver Blades, item details and sorting, melee and missile weapons both ready (FIRE in the fight menu), display scaling (Scale2x/3x, smooth, shrink to fit), a readable font, a
-  journal of the entry numbers the game names, extra key bindings, a pad selector, and the Gold Box Companion's party
-  tools and debug tools. Specs: [docs/automap.md](docs/automap.md), [docs/saves-qol.md](docs/saves-qol.md),
-  [docs/info-panels.md](docs/info-panels.md), [docs/party-tools.md](docs/party-tools.md),
-  [docs/journal.md](docs/journal.md), [docs/debug-tools.md](docs/debug-tools.md).
+- **Options** on the controls screen's OPTIONS page, where the highlighted option's full explanation shows under the
+  list: an automap with notes and PNG export, combat information and a party HUD, a save list with more slots,
+  backups and autosave, stored spell sets, item details and sorting, display scaling (Scale2x/3x, smooth, shrink to
+  fit), a readable font, a journal of the entry numbers the game names, extra key bindings, a pad selector, and the
+  Gold Box Companion's party tools and debug tools (off by default). Specs: [docs/automap.md](docs/automap.md),
+  [docs/saves-qol.md](docs/saves-qol.md), [docs/info-panels.md](docs/info-panels.md),
+  [docs/party-tools.md](docs/party-tools.md), [docs/journal.md](docs/journal.md),
+  [docs/debug-tools.md](docs/debug-tools.md).
 - **Character manager**: a canonical character file; Pool of Radiance (DOS and Amiga), Curse of the Azure Bonds and
-  Secret of the Silver Blades import and export, Curse's own Pool of Radiance and Hillsfar imports and Silver Blades'
-  own Curse import, a roster library with undo, rules checks
+  Secret of the Silver Blades and Pools of Darkness import and export, Curse's own Pool of Radiance and Hillsfar
+  imports, Silver Blades' own Curse import and Pools of Darkness's own Silver Blades import, a roster library with undo, rules checks
   read from each game's program, an editor, the `goldbox-chars` tool and the Client's CHARACTER MANAGER screen
   ([docs/character-format.md](docs/character-format.md)).
 - **Keyboard, mouse and gamepad** each play every screen.
-- **Not yet**: the later games (Pools of Darkness, the Krynn and Savage Frontier games, Buck Rogers), the module
+- **Not yet**: the later games (the Krynn and Savage Frontier games, Buck Rogers), the module
   editor and community module import.
 
 ## Download and play
@@ -86,7 +89,7 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 | macOS (Apple silicon / Intel) | `OpenGoldBox-<version>-osx-arm64.tar.gz` / `-osx-x64.tar.gz` | unpack, open `OpenGoldBox.app` (not notarised: right-click → Open the first time) |
 
 You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
-v1.3** (other versions are refused with a message). The Client opens on its main menu, one row per game. On the
+v1.3, or Pools of Darkness for DOS, v1.10** (other versions are refused with a message). The Client opens on its main menu, one row per game. On the
 first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
 under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`), so one folder holding all your
 games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game

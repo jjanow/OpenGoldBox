@@ -28,6 +28,15 @@ public sealed partial class FightKit
             if (fight.Effects is EffectHandlers fx)
                 fx.Recalculate = fight.Recalculate;
         }
+        if ((PodRecalcs ?? PodRecalc) is { } stats)
+            // PoD tpov_00aa:1845 for the WEAPON SETS swaps (ours; the refusal shown as the menu's Ready shows it)
+            fight.ReadyItem = (c, item) =>
+            {
+                if (fight.Effects is not EffectHandlers fx) // [?] no PoD effects wired: nothing readied, so a refusal
+                    return new ReadyResult(ReadyRefusal.WrongClass, null, false);
+                var r = PodReady.ReadyInFight(c, item, stats, fx);
+                return new ReadyResult(r.Refusal, r.InTheWay, r.Message != PodReady.Message.None);
+            };
         var aim = new PodAim(fight, Spells);
         // PoD tpov_00bb:0d5b, the spell's range the aim reads (the AI's search, the area worth, the player's aim):
         // FightSpells.PodRange on the fight's spell unit (unwired it was 1 for every spell)

@@ -157,7 +157,9 @@ public sealed class WeaponSets(WeaponSetMarks marks)
         byte flags = items[weapon[0x2E], BaseItemTable.Flags];
         ammo = null;
         toReady = null;
-        byte[]? Pack(int type) => c.Items.FirstOrDefault(i => i[0x2E] == type && i[CombatRules.ItemEquipped] == 0);
+        // The game's arrow and bolt types (PoR / Curse 0x49 / 0x1C; SotSB 0x1E / 0x0C; PoD 0x1E / 0x0C or 0x4A).
+        byte[]? Pack(bool arrows) => c.Items.FirstOrDefault(i => (arrows ? i[0x2E] == items.ArrowType : items.IsBolt(i[0x2E], items.BoltType))
+                                                               && i[CombatRules.ItemEquipped] == 0);
         if ((flags & 0x10) != 0)
             ammo = weapon;
         if ((flags & 8) != 0)
@@ -165,13 +167,13 @@ public sealed class WeaponSets(WeaponSetMarks marks)
             if ((flags & 1) != 0)
             {
                 ammo = eq[FightRules.SlotArrows];
-                toReady = ammo is null ? Pack(0x49) : null;
+                toReady = ammo is null ? Pack(true) : null;
                 ammo ??= toReady;
             }
             if ((flags & 0x80) != 0)
             {
                 ammo = eq[FightRules.SlotBolts];
-                toReady = ammo is null ? Pack(0x1C) : null;
+                toReady = ammo is null ? Pack(false) : null;
                 ammo ??= toReady;
             }
         }
@@ -266,7 +268,7 @@ public sealed class WeaponSets(WeaponSetMarks marks)
     public bool ReadyMissile(Fight f, EclCharacter c)
     {
         var sets = Sets(f.Items, c);
-        return sets.Missile is { } m && InFight(f, c, () => Swap(f.Items, c, m, null, true, f.RecalculateStats, FightItemScreens.InFight));
+        return sets.Missile is { } m && InFight(f, c, () => Swap(f.Items, c, m, null, true, f.RecalculateStats, FightItemScreens.InFight, f.ReadyItem));
     }
 
     /// <summary>The melee set readied in a fight (Aim or a move into an enemy with a missile weapon in hand). False when
@@ -277,7 +279,7 @@ public sealed class WeaponSets(WeaponSetMarks marks)
         var eq = FightRules.Equipment(c, f.Items);
         if (sets.Melee is null && eq[FightRules.SlotWeapon] is null)
             return false;
-        return InFight(f, c, () => Swap(f.Items, c, sets.Melee, sets.Shield, false, f.RecalculateStats, FightItemScreens.InFight));
+        return InFight(f, c, () => Swap(f.Items, c, sets.Melee, sets.Shield, false, f.RecalculateStats, FightItemScreens.InFight, f.ReadyItem));
     }
 
     private bool InFight(Fight f, EclCharacter c, Func<bool> swap)
@@ -286,7 +288,7 @@ public sealed class WeaponSets(WeaponSetMarks marks)
         bool ok = swap();
         if (!ReferenceEquals(before, FightRules.Equipment(c, f.Items)[FightRules.SlotWeapon]))
         {
-            FightRules.RecalcAttacksLeft(c, f.Record(c), f.Items, f.State, f.Effects, f.Program == FightProgram.Cotab);
+            FightRules.RecalcAttacksLeft(c, f.Record(c), f.Items, f.State, f.Effects, f.Program == FightProgram.Cotab || f.Pod);
             PanelRedrawn?.Invoke(c);
         }
         return ok;
@@ -304,8 +306,10 @@ public sealed class WeaponSets(WeaponSetMarks marks)
     /// and off-hand item back. Returns whether the wanted weapon is in hand.
     /// </summary>
     public bool Swap(BaseItemTable items, EclCharacter c, byte[]? weapon, byte[]? shield, bool missile,
-        Action<EclCharacter> recalc, byte context)
+        Action<EclCharacter> recalc, byte context, Func<EclCharacter, byte[], ReadyResult>? ready = null)
     {
+        // The game's own Ready where it is not PoR's 0x2250A (PoD tpov_00aa:1845, Fight.ReadyItem).
+        ReadyResult Do(byte[] it) => ready?.Invoke(c, it) ?? ItemCommands.Ready(items, c, it, context, ItemHandler);
         recalc(c);
         var eq = FightRules.Equipment(c, items);
         var cur = eq[FightRules.SlotWeapon];
@@ -325,7 +329,7 @@ public sealed class WeaponSets(WeaponSetMarks marks)
         }
         bool Ready(byte[] it)
         {
-            var r = ItemCommands.Ready(items, c, it, context, ItemHandler);
+            var r = Do(it);
             recalc(c);
             if (r.Message)
                 Notice?.Invoke(c, FightItemScreens.Notice(r.Refusal), r.Refusal == ReadyRefusal.SlotTaken ? r.InTheWay : it);
@@ -341,10 +345,10 @@ public sealed class WeaponSets(WeaponSetMarks marks)
             {
                 // Put back what was in hand (each was readied a moment ago, so it fits again).
                 if (freeOff && off![ItemCommands.Readied] == 0)
-                    ItemCommands.Ready(items, c, off, context, ItemHandler);
+                    Do(off);
                 recalc(c);
                 if (cur is not null && cur[ItemCommands.Readied] == 0)
-                    ItemCommands.Ready(items, c, cur, context, ItemHandler);
+                    Do(cur);
                 recalc(c);
                 return false;
             }

@@ -32,4 +32,14 @@ public class CotabAltXWordTests
         Assert.False(ExploreScreen.AltXAllowed(por, "X STING"));
         Assert.False(ExploreScreen.AltXAllowed(Program(), "STING"));
     }
+
+    [Fact]
+    public void PodAltXNeedsTheSecondWord()
+    {
+        // tpov_00a1:3d7e: GAME.EXE's ParamStr(3) against CS:3D65 ("Helm"); CONTROL passes "0 %1 %2", so START's second word.
+        Assert.True(ExploreScreen.AltXAllowed(null, "X Helm", "Helm"));
+        Assert.False(ExploreScreen.AltXAllowed(null, "Helm", "Helm"));
+        Assert.False(ExploreScreen.AltXAllowed(null, "X HELM", "Helm")); // Pascal's = on strings: case counts
+        Assert.False(ExploreScreen.AltXAllowed(null, null, "Helm"));
+    }
 }

@@ -51,7 +51,14 @@ public sealed partial class FightSpells
             bool seen = false;
             for (int mode = 1; mode <= 4 && !seen; mode++)
                 seen = PodBurstSquare(map, n, mode, cx, cy, ax, ay, ref tx, ref ty, ref range);
+            // :5f59–:5fbc (s211): the flight from c to t (slot 0x1E turned to the cone search's direction toward the
+            // aim as it stands; the search starts from a byte the routine never sets [?], the shell from 0), the aim
+            // := t, the burst (1, 0x17, DS:3E00) with its Random draws
+            var (px, py) = Aim;
+            F.Flight?.Invoke(FlightAnimation.PodTurnedFlight(cx, cy, (sbyte)(byte)tx, (sbyte)(byte)ty,
+                map.DirectionToward(cx, cy, (sbyte)(byte)px, (sbyte)(byte)py)));
             Aim = ((byte)tx, (byte)ty);
+            PodBurstAt(1, 0x17, (sbyte)(byte)tx, (sbyte)(byte)ty);
             PodCone((byte)range, 1, (cx, cy));
             int lineCount = Targets.Count;
             map.PodAreaSearch((sbyte)(byte)tx, (sbyte)(byte)ty, 1, 0xFF, 1);

@@ -55,9 +55,11 @@ public class WeaponSetsTests
         return it;
     }
 
-    private static EclCharacter Fighter(string name, params byte[][] items)
+    private static EclCharacter Fighter(string name, params byte[][] items) => Fighter(false, name, items);
+
+    private static EclCharacter Fighter(bool pod, string name, params byte[][] items)
     {
-        var c = new EclCharacter { Name = name };
+        var c = pod ? new EclCharacter(new byte[0x1FE], 0x1FE, CreatureLayout.Pod) { Name = name } : new EclCharacter { Name = name };
         c[FightRules.InPlay] = 1;
         c[FightRules.BaseAttacksPrimary] = 2;
         c[CreatureField.ItemUsability] = 0xFF;
@@ -68,7 +70,9 @@ public class WeaponSetsTests
         return c;
     }
 
-    private static (Fight F, GridGeometry G) FightWith(params (EclCharacter C, int X, int Y)[] who)
+    private static (Fight F, GridGeometry G) FightWith(params (EclCharacter C, int X, int Y)[] who) => FightWith(false, who);
+
+    private static (Fight F, GridGeometry G) FightWith(bool pod, params (EclCharacter C, int X, int Y)[] who)
     {
         var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
         var geo = new GridGeometry();
@@ -80,7 +84,7 @@ public class WeaponSetsTests
             if (c[FightRules.Hostile] != 0)
                 state.NotParty.Add(c);
         }
-        var f = new Fight(memory, state, Items(), _ => 0, new EndActionsController(), geo);
+        var f = new Fight(memory, state, Items(), _ => 0, new EndActionsController(), geo) { Pod = pod };
         foreach (var (c, _, _) in who)
             f.RecalculateStats(c);
         return (f, geo);
@@ -319,6 +323,36 @@ public class WeaponSetsTests
         var on = new FightMenu(f, c, new NullChooser()) { WeaponSets = new WeaponSets(new WeaponSetMarks()) };
         var e = on.Entries();
         Assert.Equal(e.ToList().IndexOf(FightCommand.Aim) + 1, e.ToList().IndexOf(FightCommand.Fire));
+    }
+
+    /// <summary>PoD (s211): FIRE sits right after Aim on PoD's line too, as our code 12 past the program's twelve words,
+    /// only with the option; picking it readies the missile set.</summary>
+    [Fact]
+    public void Pod_shows_fire_after_aim_only_with_the_option()
+    {
+        var bow = Item(LongBow, false);
+        var c = Fighter(true, "A", Item(Sword, true), bow, Item(Arrows, true, 20));
+        var (f, _) = FightWith(true, (c, 1, 1), (Orc(), 7, 7));
+        Assert.DoesNotContain(FightMenu.PodFire, new FightMenu(f, c, new NullChooser()).PodEntries());
+        var on = new FightMenu(f, c, new NullChooser()) { WeaponSets = new WeaponSets(new WeaponSetMarks()) };
+        var e = on.PodEntries();
+        Assert.Equal(e.IndexOf(FightMenu.PodAim) + 1, e.IndexOf(FightMenu.PodFire));
+        Assert.Equal(FightMenu.PodFire, FightMenu.PodCode(FightCommand.Fire));
+    }
+
+    /// <summary>A game with its own in-fight Ready (PoD's tpov_00aa:1845, set as <see cref="Fight.ReadyItem"/>) does the
+    /// swap's readying through it, not through PoR's 0x2250A.</summary>
+    [Fact]
+    public void The_swap_readies_through_the_games_own_ready()
+    {
+        var bow = Item(LongBow, false);
+        var c = Fighter("A", Item(Sword, true), bow, Item(Arrows, true, 20));
+        var (f, _) = FightWith((c, 1, 1), (Orc(), 7, 7));
+        var seen = new List<byte[]>();
+        f.ReadyItem = (who, it) => { seen.Add(it); return ItemCommands.Ready(f.Items, who, it, FightItemScreens.InFight, null); };
+        Assert.True(new WeaponSets(new WeaponSetMarks()).ReadyMissile(f, c));
+        Assert.Contains(bow, seen);
+        Assert.True(Readied(bow));
     }
 
     [Fact]
