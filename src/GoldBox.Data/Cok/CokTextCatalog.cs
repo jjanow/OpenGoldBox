@@ -7,7 +7,8 @@ namespace GoldBox.Data.Cok;
 /// only offsets, no text). So far the after-combat summary (<c>tpov_0047:0b23</c>) and the Ready refusals of the Items page, <c>tpov_00a8:1e41</c>..<c>1e91</c> (Ready
 /// <c>tpov_00a8:1ea7</c>, <see cref="Core.Game.CokItems.Ready"/>): Curse's four keys at CoK's offsets and CoK's two own
 /// (<c>CombatMsg.CokWrongOrder</c>, <c>CombatMsg.CokKenderOnly</c>), and the yell's line <c>tpov_00db:0014</c>
-/// (<c>CombatMsg.CokWantsToKill</c>), and the start menu's Drop, Add and roster writer lines (<c>PartyMsg.*</c>). The rest of the overlay's messages are not
+/// (<c>CombatMsg.CokWantsToKill</c>), the "is Cured" line <c>tpov_00db:14ae</c> of <c>tpov_00db:14b7</c>
+/// (<c>CombatMsg.SpellEffectRemoved</c>), Remove Curse's two lines <c>tpov_00ba:35d2</c>/<c>35df</c>, and the start menu's Drop, Add and roster writer lines (<c>PartyMsg.*</c>). The rest of the overlay's messages are not
 /// catalogued yet (docs/re/cok-program-tables.md section 1).
 /// </summary>
 public static class CokTextCatalog
@@ -24,6 +25,9 @@ public static class CokTextCatalog
         ["CombatMsg.CokWrongOrder"] = 0x28BE8, // tpov_00a8:1e7d
         ["CombatMsg.CokKenderOnly"] = 0x28BFC, // tpov_00a8:1e91
         ["CombatMsg.CokWantsToKill"] = 0x33FBF, // tpov_00db:0014, the yell tpov_00db:0023 (Fight.CokYelled)
+        ["CombatMsg.SpellEffectRemoved"] = 0x35459, // tpov_00db:14ae, the line of tpov_00db:14b7 (FightSpells.RemoveWithMessage)
+        ["CombatMsg.SpellCurseLifted"] = 0x311DD,  // tpov_00ba:35d2, Remove Curse tpov_00ba:35f5 after 14b7's line
+        ["CombatMsg.SpellItemUncursed"] = 0x311EA, // tpov_00ba:35df, Remove Curse on a cursed item
         // The after-combat summary tpov_0047:0b23 (GAME.OVR 0x6E21; its strings just before it in the unit's code
         // segment, read s221): Curse's keys (tpov_0045:0abc) and CoK's two bank lines shown while $4CF5 is set.
         ["Msg.PartyFled"] = 0x6CFE,

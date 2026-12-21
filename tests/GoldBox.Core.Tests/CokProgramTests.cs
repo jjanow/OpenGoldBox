@@ -60,6 +60,9 @@ public sealed class CokProgramTests
         Assert.All(CokTextCatalog.Overlay.Keys, k => Assert.False(string.IsNullOrEmpty(texts.GetValueOrDefault(k)), k));
         Assert.Equal("Wrong Class", texts["CombatMsg.WrongClass"]);
         Assert.Equal("wants to kill ", texts["CombatMsg.CokWantsToKill"]); // the yell tpov_00db:0014
+        Assert.Equal("is Cured", texts["CombatMsg.SpellEffectRemoved"]); // tpov_00db:14b7
+        Assert.Equal("is un-cursed", texts["CombatMsg.SpellCurseLifted"]); // tpov_00ba:35d2
+        Assert.Equal("has an item un-cursed", texts["CombatMsg.SpellItemUncursed"]); // tpov_00ba:35df
         Assert.Equal(" bids you farewell.", texts["PartyMsg.BidsFarewell"]); // Drop tpov_00a4:2668
         Assert.Equal("? ", texts["PartyMsg.OverwriteEnd"]); // the roster writer tpov_009e:0bed
         // Take's coin labels by kind (tpov_00b3:0b95): CoK's kinds 0..6 in the Client's coin slots.

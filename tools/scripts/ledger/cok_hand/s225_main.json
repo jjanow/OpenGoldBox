@@ -1,0 +1,18 @@
+{
+ "tpov_00db:0352": [
+  "W",
+  "s225 EffectHandlers.TriggerEffect (own effect first, else the aura walk of DS:609A for ids 0x15/0x2D/0x2E/0x31 from CS:0332, out of a fight the first carrier, in a fight the area list tpov_0111:08d8 with range 6 for 0x31 else 1, then handler 01a8 flag 0) vs the program (cok_effect_rows_oracle.py, effectrows.json, 800 trials + the 256-id aura sweep; CokEffectRowsProgramTests.Trigger; 08d8 trapped and answered, the range itself is its own row); live: Fight.Effects.Trigger -> EffectHandlers.Trigger -> CokTrigger (EffectHandlers.CokI.cs:67) -> TriggerEffect"
+ ],
+ "tpov_00db:1062": [
+  "W",
+  "s225 Fight.AttackRollCotab on CoK (1408 invisibility, d20 to DS:6B3B, 1 or less misses, 20 -> 100, triggers 10/16, hit if roll >= 0 and roll + thac0 + the side's byte [DS:4B2C]+0x6E2/0x6E0 = $7F71/$7F70 >= defense; the program's difficulty switch on the constant 500 is dead, so the trials run at Veteran, where the port's level term is 0; at the other levels the port adds the shell's standard difficulty LEVEL term on top, decisions s193) vs the program (cok_effect_rows_oracle.py, effectrows.json, 600 trials with the triggers moving DS:6B3B; CokEffectRowsProgramTests.Attack_roll); live: Fight.RollAttacksCotab -> RollAttacksCok -> AttackRollCotab (Fight.CokAttack.cs:135)"
+ ],
+ "tpov_00db:1261": [
+  "W",
+  "s225 EffectHandlers.DamageDiceRoll (DS:6B34 = count, 1216 dice) vs the program (cok_effect_rows_oracle.py, effectrows.json, 300 trials: AL, DS:6B34, RandSeed; CokEffectRowsProgramTests.Damage_dice); live: CallHandler -> CokDispatch -> the CoK handlers (EffectHandlers.CokD2.cs:83, CokD1, CokD4)"
+ ],
+ "tpov_00db:14b7": [
+  "W",
+  "s225 FightSpells.RemoveWithMessage (first record with the id; 'is Cured' line tpov_00db:14ae, now CokTextCatalog CombatMsg.SpellEffectRemoved 0x35459; the removal 01e9 with handler, unlink, recalc; AL 1 when found) vs the program (cok_effect_rows_oracle.py, effectrows.json, 300 trials: AL, call order, list after; CokEffectRowsProgramTests.Removal_with_message); live: FightSpells.CokE (DS:6E3A 0x00BA35F5) -> CokRemoveCurse (FightSpells.CokS4.cs:21) -> RemoveWithMessage"
+ ]
+}

@@ -835,7 +835,7 @@ public sealed partial class FightSpells : IFightSpells
     }
 
     /// <summary>0x2BF6B: the first record of the effect leaves (with a message) when the creature has one.</summary>
-    private bool RemoveWithMessage(EclCharacter c, byte id)
+    internal bool RemoveWithMessage(EclCharacter c, byte id)
     {
         if (EffectHandlers.FindEffect(c, id) is not { } n)
             return false;
