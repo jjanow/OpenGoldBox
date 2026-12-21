@@ -79,6 +79,12 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public Func<EclCharacter, int, bool>? SotsbCastable { get; init; }
 
+    /// <summary>
+    /// CoK (set by the Client on a CoK game): modes 0, 1, 5 are <see cref="CokSpellLists"/> (<c>tpov_00ba:0b21</c>,
+    /// the camp's lists, outside a fight); it wins over <see cref="CotabCastable"/>, which still serves the scroll lists.
+    /// </summary>
+    public bool Cok { get; init; }
+
     /// <summary>SotSB's learn table DS:5851 (<see cref="SotsbSpellLists.LearnDsOffset"/>), null = not carried.</summary>
     public IReadOnlyList<byte>? SotsbLearn { get; init; }
 
@@ -372,6 +378,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
         // SotSB: tpov_0113:0b3e modes 0, 1, 5 (:05d3); its scroll modes 3 / 6 below (SotsbScrolls).
         if (SotsbCastable is { } sc && kind is ListKind.InMemory or ListKind.SpellBook or ListKind.ToMemorise)
             return SotsbSpellLists.Build((int)kind, c, Table, id => sc(c, id), SotsbLearn);
+        // CoK: tpov_00ba:0b21 modes 0, 1, 5.
+        if (Cok && kind is ListKind.InMemory or ListKind.SpellBook or ListKind.ToMemorise)
+            return CokSpellLists.Build((int)kind, c, Table, inFight: false);
         // Curse: tpov_00c2:0a74 modes 0, 1, 5 (:05b9); the scroll modes 3 / 6 below with Curse's identification.
         if (CotabCastable is { } castable && kind is ListKind.InMemory or ListKind.SpellBook or ListKind.ToMemorise)
             return CotabSpellLists.Build((int)kind, c, Table, id => castable(c, id));

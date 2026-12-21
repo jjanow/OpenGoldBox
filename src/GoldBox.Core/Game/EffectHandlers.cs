@@ -631,12 +631,16 @@ public sealed partial class EffectHandlers : IFightEffects
     /// <summary>0xEC5B: with 0 or the effect being added (DS:6817), damage DS:6818 and DS:6817 become 0.</summary>
     private void Nullify(byte id)
     {
-        if (id == 0 || Cells.PendingEffect == id)
+        if (NullifyClears(id, Cells.PendingEffect))
         {
             F.PendingDamage = 0;
             Cells.PendingEffect = 0;
         }
     }
+
+    /// <summary><see cref="Nullify"/>'s test (CoK <c>tpov_0065:009b</c>, checked by CokNullifyProgramTests): 0, or the
+    /// effect being added.</summary>
+    internal static bool NullifyClears(byte id, byte pending) => id == 0 || pending == id;
 
     // ---- Rolls ----------------------------------------------------------------------------------------------------
 

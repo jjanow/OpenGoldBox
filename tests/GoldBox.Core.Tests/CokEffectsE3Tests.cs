@@ -11,7 +11,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// CoK's effect handlers (table DS:6B94, <c>tpov_0065</c>) against the program: tools/scripts/cok_effects_e3_oracle.py
-/// runs each handler's routine on random records, cells and nodes (20 trials per id) with the calls it makes trapped
+/// runs each handler's routine on random records, cells and nodes (40 trials per id) with the calls it makes trapped
 /// and logged; Core runs <see cref="EffectHandlers.CallHandler"/> (the CoK dispatch) on the same input with its
 /// Random fed the program's draws in order. The ids in <see cref="Checked"/> must match on every trial; the report
 /// (test output) lists every id's first mismatch.

@@ -125,6 +125,9 @@ public sealed partial class FightSpells
     /// </summary>
     public List<(int Id, int Count)> CotabCastList(EclCharacter c, bool inFight)
     {
+        // CoK: its own list tpov_00ba:0b21 mode 0 (58 slots, castable test :0083; CokSpellLists)
+        if (Cok)
+            return [.. CokSpellLists.Build(0, c, Table, inFight).Select(r => (r.Spell, r.Count))];
         var rows = new List<(int Id, int Count)>();
         int n = c.Layout?.Slot(CreatureField.SpellsMemorised)?.Count ?? MemorisedSlots;
         for (int i = 0; i < n; i++)

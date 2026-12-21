@@ -2234,6 +2234,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         {
             CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
             SotsbCastable = effects.Sotsb ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
+            // CoK: its own lists tpov_00ba:0b21 (CokSpellLists; record offsets of its own, ids to 0x6B).
+            Cok = effects.Cok || game?.Kit is { Cok: true },
         };
         var state = CampState;
         var rest = new CampRest(mem, state, spells, random, (c, e) => effects.RemoveEffect(c, e[0], e),

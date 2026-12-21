@@ -263,7 +263,7 @@ public sealed partial class FightSpells
 
     /// <summary><c>tpov_00e3:1728</c>: the permanent Strength (+0x10) below <paramref name="str"/>, or 18 with the
     /// permanent exceptional (+0x1D) below <paramref name="exc"/>.</summary>
-    private static bool CotabRaises(EclCharacter t, byte str, byte exc) =>
+    internal static bool CotabRaises(EclCharacter t, byte str, byte exc) =>
         t[CreatureField.AbilitiesPermanent] < str || (str == 0x12 && t[CreatureField.StrengthExceptionalPermanent] < exc);
 
     /// <summary>

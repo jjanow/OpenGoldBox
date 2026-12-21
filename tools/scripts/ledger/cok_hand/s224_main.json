@@ -1,0 +1,46 @@
+{
+ "tpov_00ba:0b21": [
+  "W",
+  "s224 CokSpellLists.Build modes 0, 1, 5 (mode 4 CokTraining.Learnable; modes 2, 3, 6 dispatch to :0981 / :0a6f, their own rows) vs the program (cok_spelllist_oracle.py, spelllist.json, 240 cases: rows, stars, counts, headings; CokSpellListProgramTests); live: camp ClientPlayer.CampContextFor -> CampSpells{Cok}.List -> CokSpellLists.Build; View S PartyMenuFlow.ViewSpells(cok); fight FightSpells.CotabCastList (Cok)"
+ ],
+ "tpov_00ba:0083": [
+  "W",
+  "s224 CokSpellLists.CanCast (classes 0/2 WIS and cleric levels, 1 druid, 3 INT with the race-6 armour test in a fight, others false) checked through 0b21 (spelllist.json, fights 0 and 5); live: as 0b21"
+ ],
+ "tpov_00ba:001e": [
+  "W",
+  "s224 CokSpellLists.KnightMemorised (class 2, slots 1..0x39: the first slot is not looked at, as in the program) checked through 0b21 mode 1 (spelllist.json); live: as 0b21"
+ ],
+ "tpov_00ba:0628": [
+  "W",
+  "s224 CokSpellLists.Build's Add (a repeat counts, a new id before the first of a higher level, the '*' row for bytes above 0x7F) checked through 0b21 (ids DS:473A, counts, node text); live: as 0b21"
+ ],
+ "tpov_0065:3e9f": [
+  "N",
+  "empty routine (PUSH BP/MOV BP,SP/POP BP/RETF), nothing to port"
+ ],
+ "tpov_00db:2510": [
+  "N",
+  "empty routine (PUSH BP/MOV BP,SP/POP BP/RETF; the unit's init), nothing to port"
+ ],
+ "tpov_00ba:5eed": [
+  "N",
+  "empty routine (PUSH BP/MOV BP,SP/POP BP/RETF; the unit's init, called from root:00c1), nothing to port"
+ ],
+ "tpov_00db:1592": [
+  "W",
+  "s224: program oracle cok_strength_oracle.py (1600 cases: record Str/exc x spell Str/exc, the answer and the out byte) = FightSpells.CotabRaises + EffectHandlers.StrengthCode (CokStrengthProgramTests); live: PorFight -> FightKit EffectHandlers{Cok} -> FightSpells{Cok} id 59 CokStrength21 (FightSpells.CokE.cs) -> CotabRaises; the grid stops at Str 25, so signed vs unsigned compares above 0x7F are not shown (no stat in play reaches them)"
+ ],
+ "tpov_00db:151a": [
+  "W",
+  "s224: run untrapped inside tpov_00db:1592 in cok_strength_oracle.py; the out byte = EffectHandlers.StrengthCode (CokStrengthProgramTests); live: PorFight -> FightKit EffectHandlers{Cok} -> FightSpells{Cok} id 59 CokStrength21 (FightSpells.CokE.cs) -> CotabRaises -> StrengthCode"
+ ],
+ "tpov_0065:009b": [
+  "W",
+  "s224: program oracle cok_nullify_oracle.py (81 cases, id x pending effect DS:6B2F, neighbours watched) = EffectHandlers.NullifyClears (CokNullifyProgramTests); also run untrapped in cok_effects_e3_oracle.py as 009b(0) by id 59 (38 of 40 trials) and id 63; non-zero ids from 065d, 3328, 334c, 336f, 3386; live: PorFight.cs:57 -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce -> CokDispatch -> CokE3 id 59 (:1891) -> Nullify"
+ ],
+ "tpov_0065:0115": [
+  "W",
+  "s224: runs untrapped inside cok_effects_e3_oracle.py via its only caller tpov_0065:16ef (id 49; 17 of 40 trials take the branch: DS:6B2E and DS:6B3B + 1), CokEffectsE3Tests; Core: Curse's handler 0x31 port, EffectHandlers.CotabTable.cs (SaveRoll++, AttackRoll++); live: PorFight.cs:57 -> FightKit.cs:129 EffectHandlers{Cok} -> CokDispatch -> CokVariantsAsCurse (16ef) -> Curse handler 0x31"
+ ]
+}

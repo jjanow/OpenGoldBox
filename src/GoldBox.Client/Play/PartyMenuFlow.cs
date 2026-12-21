@@ -468,7 +468,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             // S (0x21D05: 0x239D6 kind 0, action 0), the call every caller of 0x21AED makes: the memorised list on the
             // list's own screen with Exit; S is in the redraw set, so the page comes back after it.
             ShowMemorised = Resources is { } r && spellTable is { } table
-                ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, ViewSpells(table, r), t.Current)
+                ? () => SpellLists.ShowMemorised(t.Dialog, t.Text, r, ViewSpells(table, r, cok: cotabKit is { Cok: true } || Cok is not null), t.Current)
                 : null,
             MessagesOnBottomLine = true,
             ItemsPage = (c, entries, row, name) => ItemsPage(c, entries, row, name),
@@ -492,10 +492,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// <summary>
     /// View's spell lists (S): Curse's castable test <c>tpov_00c2:0a74</c> mode 0 outside a fight (CotabSpellLists);
     /// SotSB's own <c>tpov_0113:0b3e</c> with <c>:0000</c> (<see cref="FightSpells.SotsbCanCast"/>, as the camp's), which
-    /// the lists test before Curse's.
+    /// the lists test before Curse's; CoK's own <c>tpov_00ba:0b21</c> (<see cref="CokSpellLists"/>) when <paramref name="cok"/>.
     /// </summary>
-    internal CampSpells ViewSpells(SpellTable table, ClientResources r) => new(table, it => r.ItemSlot(it) is > 10 and < 14)
+    internal CampSpells ViewSpells(SpellTable table, ClientResources r, bool cok = false) => new(table, it => r.ItemSlot(it) is > 10 and < 14)
     {
+        Cok = cok,
         CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
         SotsbCastable = Sotsb is not null ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
     };
