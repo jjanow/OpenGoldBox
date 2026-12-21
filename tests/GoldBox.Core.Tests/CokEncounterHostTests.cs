@@ -275,4 +275,56 @@ public class CokEncounterHostTests(ITestOutputHelper output)
         Assert.Equal(17, vm.CokRollTrigger!(m, 16, 17)); // no effects: the roll stays
         Assert.False(new EclVm(new EclMemory(profile: EclProfiles.Cotab13), new ScriptedEclHost()).Effects.Cok);
     }
+
+    /// <summary>
+    /// CoK's CALL $2E10 (tpov_003e:329b, read s222): with no redraw flag up nothing is drawn; with the picture flag DS:884A
+    /// up (outdoors: $4BE6 and $4C38 are 0) DS:8830-8831 are zeroed, DS:713A := 1, the view redraw tpov_0102:00ba draws
+    /// the big picture and clears DS:713A, and the five flags are cleared (SotSB's $2DCB body, no DS:47FB test).
+    /// </summary>
+    [Fact]
+    public void Cok_call_2E10_redraws_the_view_when_a_flag_is_up()
+    {
+        var memory = new EclMemory(profile: K);
+        var ui = new ScriptedEncounterUi();
+        var host = new EncounterHost(memory, new ScriptedEclHost(), ui, new KillAll(), new TwoMonsters());
+        host.Call(0x2E10);
+        Assert.DoesNotContain("ViewRedrawn", ui.Calls);
+
+        memory.PictureShown = true;
+        memory.CloseUpUp = true;
+        memory.ViewRedrawFlags = ViewRedraw.Position;
+        Assert.False(memory.FilesLoadedSinceSwitch); // CoK has no DS:47FB test
+        host.Call(0x2E10);
+        Assert.Contains("RestoreView", ui.Calls);
+        Assert.Contains("ViewRedrawn", ui.Calls);
+        Assert.False(memory.PictureShown);
+        Assert.False(memory.CloseUpUp);
+        Assert.False(memory.BigPictureRedraw);
+        Assert.Equal(ViewRedraw.None, memory.ViewRedrawFlags);
+    }
+
+    /// <summary>
+    /// CoK's COMBAT tpov_003e:191c's fight branch: DS:4B4E := 0 first, outdoors the overland's big picture 0x79 loaded
+    /// after the fight (tpov_0105:07ed), and DS:4B49 := 3 outdoors ($4BE6 = 0), else 4.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(1, 4)]
+    public void A_cok_fight_ends_in_coks_game_mode_and_loads_the_overland_picture(ushort viewFlag, byte mode)
+    {
+        var memory = new EclMemory(profile: K) { Party = new EclParty { CurrentIndex = 0 } };
+        var member = new EclCharacter(new byte[CokEclMonsters.RecordSize], CokEclMonsters.RecordSize, CreatureLayout.Cok);
+        member[CombatRules.Status] = (byte)CreatureStatus.Okay;
+        member[CombatRules.InPlay] = 1;
+        memory.Party.Members.Add(member);
+        EncounterHost.WriteCell(memory, AfterCombat.PartySize, 1);
+        memory.Write(K.Cells.ViewFlag, viewFlag);
+        memory.BigPictureCovers = true;
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), new KillAll(), new TwoMonsters());
+        host.LoadMonster(8, 2, 0);
+        host.Combat();
+        Assert.Equal(mode, memory.GameMode);
+        Assert.False(memory.BigPictureCovers);
+        Assert.Equal(viewFlag == 0 ? 0x79 : 0xFF, memory.BigPicture);
+    }
 }

@@ -544,7 +544,9 @@ public static partial class VenueScreens
             if (t.Current is not { } c)
                 return "";
             var item = t.Treasure[k];
-            if (!ShopRules.GiveCopy(c, item, Carrying.StrengthAllowance(c), t.Recalculate))
+            // CoK: the after-combat Take loop tpov_0047:0ec5 gives through tpov_004a:034c (its own carry check)
+            if (t.CokItemRules ? !CokShop.GiveCopy(c, item, it => CokShop.CanCarry(c, it, t.Recalculate), () => t.Recalculate(c))
+                : !ShopRules.GiveCopy(c, item, Carrying.StrengthAllowance(c), t.Recalculate))
                 return t.Text[Msg.ShopOverloaded];
             t.Treasure.RemoveAt(k);
             return null;

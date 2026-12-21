@@ -442,6 +442,7 @@ public static class EclProfiles
             NewGameScript = 36,                  // $4BF2 = 0: script 0x24 (DS:8846), the party picked by tpov_00e6:07ba
             NewGameAlternateScript = 57,         // with DS:4B4B set: 0x39, vector 4 only, then the party removed
             EntryGameModes = (4, 3),             // DS:4B49 := 4, then 3 while $4BE6 = 0
+            CombatEndGameModes = (3, 4),         // COMBAT tpov_003e:191c's end: DS:4B49 := 3 while $4BE6 = 0, else 4 (s222)
             EntryRedraw = true,                  // a loaded game (DS:4B52) redraws after vector 4 unless DS:4B49 = 3
             InitKeepsLoadingFlag = true,         // DS:4B52 := 0 after vector 4 and the switch
             PartyRemovedAtEnd = true,            // tpov_00a4:3b0a(1, 0) per member when the loop ends

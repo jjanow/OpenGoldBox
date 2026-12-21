@@ -89,7 +89,7 @@ public class CokS1OracleTests
     }
 
     private sealed record Seen(List<string> Resolves, List<string> Heals, List<string> Recalcs, List<EclCharacter> Recs, Script Script,
-        FightSpells Spells);
+        FightSpells Spells, List<string> Handlers);
 
     private static Seen Run(JsonElement t)
     {
@@ -119,7 +119,7 @@ public class CokS1OracleTests
         }
         // the oracle traps the effect add tpov_00db:20f7 (log "addmsg"), whose class 9 runs CoK's magic resistance
         // tpov_00db:04f3 (a d100): with the trap the program rolls none, so the port's records carry none
-        if (t.GetProperty("routine").GetString() == "464d")
+        if (t.GetProperty("routine").GetString() is "464d" or "4382" or "4801")
             foreach (var r in recs)
                 r.Record[EffectHandlers.CokMagicResistanceField] = 0;
         foreach (var r in recs)
@@ -130,6 +130,9 @@ public class CokS1OracleTests
         }
         foreach (var e in t.GetProperty("effects").EnumerateArray())
             EffectHandlers.AddEffect(recs[e[1].GetInt32()], (byte)e[0].GetInt32(), 0, 0, false);
+        if (t.TryGetProperty("items", out var items)) // 35f5: the item lists +0x143, in list order
+            foreach (var it in items.EnumerateArray())
+                recs[it[0].GetInt32()].Items.Add(Convert.FromHexString(it[1].GetString()!));
         var script = new Script(t);
         var spells = Spells(t, script, caster, recs, out var fx, resolveTrapped: true);
         var scratch = (FightState)typeof(FightSpells).GetField("_scratch", BindingFlags.NonPublic | BindingFlags.Instance)!
@@ -140,13 +143,24 @@ public class CokS1OracleTests
         var resolves = new List<string>();
         spells.ResolveObserver = (sp, str, rem, dmg, el) =>
             resolves.Add($"extra {script.Extra}|" + $"{el},{dmg},{(rem ? 1 : 0)},{str},{sp} [{string.Join(",", spells.Targets.Select(x => x is null ? "null" : recs.IndexOf(x).ToString()))}]");
+        // the item effect tpov_00db:01a8 is trapped in the oracle (log "handler"): the port's call is seen, not run
+        var handlers = new List<string>();
+        if (t.GetProperty("routine").GetString() == "35f5")
+        {
+            fx.HandlersObservedOnly = true;
+            fx.HandlerObserver = (id, c, node, removed) =>
+                handlers.Add($"{(removed ? 1 : 0)} R{recs.IndexOf(c)} {(node is null ? "-" : Convert.ToHexString(node))}");
+        }
         var recalcs = new List<string>();
         fx.RecalcObserver = (a, c) => recalcs.Add($"{a} R{recs.IndexOf(c)}");
         var before = recs.Select(r => r.Hp).ToList();
         spells.Routine(I(t, "spell"), caster);
         var heals = recs.Select((r, k) => (r, k)).Where(p => p.r.Hp > before[p.k]).Select(p => $"{p.k}+{p.r.Hp - before[p.k]}").ToList();
-        return new Seen(resolves, heals, recalcs, recs, script, spells);
+        return new Seen(resolves, heals, recalcs, recs, script, spells, handlers);
     }
+
+    /// <summary>The first target's record (DS:6FEB, the list's first slot); 0 when the list is empty.</summary>
+    private static int recs1(JsonElement t) => I(t, "n") > 0 ? 1 : 0;
 
     private static string Want(JsonElement l) =>
         $"{l[1]},{l[2]},{l[3]},{l[4]},{l[5]} [{string.Join(",", l[6].EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Null ? "null" : x.GetInt32().ToString()))}]";
@@ -176,9 +190,11 @@ public class CokS1OracleTests
                     set.Add((l[4].GetInt32(), R(l[5])));
                     break;
                 case "addmsg" when l.GetArrayLength() > 9 && l[9].ValueKind == JsonValueKind.String:
-                    // the add with its message tpov_00db:20f7 (trapped: the program adds what it is asked to)
+                    // the add with its message tpov_00db:20f7 (trapped: the program adds what it is asked to, unless
+                    // the target saved, l[3], and a save negates, l[4]: then nothing is added)
                     ids.Add(l[8].GetInt32());
-                    set.Add((l[8].GetInt32(), R(l[9])));
+                    if (l[3].GetInt32() == 0 || l[4].GetInt32() == 0)
+                        set.Add((l[8].GetInt32(), R(l[9])));
                     break;
             }
         }
@@ -211,7 +227,7 @@ public class CokS1OracleTests
         ["1efb"], ["1f2c"], ["1fc2"], ["2004"], ["203e"], ["207d"], ["20ab"], ["21d7"], ["230c"], ["23ac"], ["23f3"],
         ["2456"], ["2484"], ["2679"], ["26b2"], ["28c7"], ["2900"], ["293b"], ["2999"], ["300d"], ["3053"], ["3107"],
         ["3124"], ["358a"], ["3705"], ["373e"], ["3991"], ["3d5e"], ["3d9b"], ["3f2c"], ["3f63"], ["3fbd"], ["3feb"],
-        ["4914"], ["4957"], ["49a3"], ["49d1"], ["49ff"], ["4a40"], ["2e4e"], ["4098"], ["4214"], ["464d"],
+        ["4914"], ["4957"], ["49a3"], ["49d1"], ["49ff"], ["4a40"], ["2e4e"], ["4098"], ["4214"], ["464d"], ["35f5"], ["4382"], ["24d8"], ["4801"],
     ];
 
     /// <summary>The routine's resolution calls (arguments and the target list at the call), the dice drawn (all of the
@@ -256,6 +272,29 @@ public class CokS1OracleTests
             Assert.True(heals.SequenceEqual(s.Heals), $"{what}\nheals: {string.Join(" ", s.Heals)}");
             var recalcs = ProgramRecalcs(t).ToList();
             Assert.True(recalcs.SequenceEqual(s.Recalcs), $"{what}\nrecalcs: {string.Join(" | ", s.Recalcs)}");
+            if (routine == "35f5")
+            {
+                // tpov_00ba:35f5 with DS:713C set: the item power (handler 120 whatever the id pushed, the kind byte) on
+                // the target with the first cursed item, removed; that item unreadied (+0x34 := 0)
+                var items = t.GetProperty("items").EnumerateArray().ToList();
+                var wantH = Log(t, "handler").Select(l =>
+                {
+                    int who = recs1(t);
+                    var item = items.Where(i => i[0].GetInt32() == who).Select(i => Convert.FromHexString(i[1].GetString()!))
+                        .First(b => b[0x36] != 0);
+                    item[0x34] = 0;
+                    Assert.Equal(item[0x3E], l[6].GetInt32() & 0xFF);
+                    return $"{l[1].GetInt32() & 0xFF} R{who} {Convert.ToHexString(item)}";
+                }).ToList();
+                Assert.True(wantH.SequenceEqual(s.Handlers), $"{what}\nhandlers: {string.Join(" | ", s.Handlers)}");
+                // the item the program unreadied: the first cursed one of the first target's list (all items compared)
+                int first = recs1(t);
+                var progItems = items.Where(i => i[0].GetInt32() == first).Select(i => Convert.FromHexString(i[1].GetString()!)).ToList();
+                if (Log(t, "has").Any(l => l[3].GetInt32() == 0) && progItems.FirstOrDefault(b => b[0x36] != 0) is { } cursed)
+                    cursed[0x34] = 0;
+                Assert.True(progItems.Count == s.Recs[first].Items.Count
+                    && progItems.Zip(s.Recs[first].Items).All(p => p.First.AsSpan().SequenceEqual(p.Second)), $"{what}\nitems");
+            }
             if (routine is "3991" or "3d5e")
             {
                 // tpov_00ba:3865: class 0x12 (tpov_00db:057c) on each slot left after the resolution; the port runs

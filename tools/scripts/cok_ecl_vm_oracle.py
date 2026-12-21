@@ -21,6 +21,8 @@ Routines (GAME.OVR offset = 0x8A41 + the tpov_004e offset):
   init      :01e8 script init: the vectors, PC and the cells / program bytes it sets, with DS:4B52 (a save loading)
             0 or 1
   savetext  :1138 SAVE of a text (addr, Pascal string): the region array by class, or the name at $7C00
+  view      :04a9 the view distance (COMBAT's cap on $7EC1), the wall reader tpov_010b:06a2 trapped
+  speed     :1f8b fastest and slowest movement over the list at DS:609A (ENCMENU's PartySpeed)
   step      :1bed CALL $C01E one square forward (the map readers tpov_010b:0034 / :002a trapped), x, y and DS:8850
 
 Region arrays: words at DS:4B28 (0x400 cells), DS:4B2C (0x400), DS:4B30 (0x200); script bytes at DS:4B34 (0x1E00);
@@ -432,6 +434,76 @@ def main(game, out):
             got = dict(cells=[])
         saves.append(dict(addr=a, text=text.hex(), **got))
     res['savetext'] = saves
+
+    # view: the view distance tpov_004e:04a9(x, y, facing) (COMBAT's cap on $7EC1). Outdoors ($4BE6 = 0) $7EC1 := 2
+    # and AL = 2; else up to two squares ahead while the wall reader tpov_010b:06a2(x, y, facing) answers 0. The reader
+    # is trapped (its edge wrap is EncounterRules.WallAt's, checked elsewhere): it answers from a random wall table and
+    # the part checks it is asked for on-map squares only (the start square stays 2..13). Own seed (222001).
+    vrng = random.Random(222001)
+    asked = []
+    walls = {}
+
+    def wall6a2(em):
+        x, y, f = em.arg(4) & 0xFF, em.arg(2) & 0xFF, em.arg(0) & 0xFF
+        asked.append((x, y, f))
+        em.pop_ret(6, walls.get((x, y, f), 0))
+
+    e.trap_start(0x10B, 0x2A, wall6a2)  # the call stub 0x10B:0x2A (the step's wall reader, tpov_010b:06a2)
+    views = []
+    for i in range(240):
+        vm.setup()
+        x, y = vrng.randrange(2, 14), vrng.randrange(2, 14)
+        f = vrng.choice([0, 2, 4, 6])
+        flag = vrng.choice([0, 1, 1, 1, vrng.randrange(1, 0x10000)])
+        walls = {(wx, wy, wf): vrng.choice([0, 0, 0, vrng.randrange(1, 16)])
+                 for wx in range(16) for wy in range(16) for wf in (0, 2, 4, 6)
+                 if abs(wx - x) <= 2 and abs(wy - y) <= 2}
+        asked.clear()
+        vm.store(0x4BE6, flag)
+        e.wb(vm.buf[0x4B2C] + (0x7EC1 - 0x7C00) * 2, struct.pack('<H', 0x1234))
+        al = e.call(BASE + 0x4A9, [x, y, f])[0] & 0xFF
+        dist = struct.unpack('<H', e.rb(vm.buf[0x4B2C] + (0x7EC1 - 0x7C00) * 2, 2))[0]
+        if any(not (0 <= a <= 15 and 0 <= b <= 15) for a, b, _ in asked):
+            raise RuntimeError('view %d asked off the map: %r' % (i, asked))
+        views.append(dict(x=x, y=y, facing=f, viewflag=flag, walls=[[a, b, c, walls.get((a, b, c), 0)] for a, b, c in asked],
+                          al=al, distance=dist))
+    res['view'] = views
+
+    # speed: tpov_004e:1f8b(var fastest, var slowest) over the list at DS:609A (next far pointer rec 0x17F): movement
+    # rec 0x198, doubled with effect 0x27, else halved with 0x2A (the effect finder tpov_00e6:2447 runs, the effect
+    # list at rec 0xE3, nodes linked through +5); both start from the first record's raw byte. Own seed (222002).
+    prng = random.Random(222002)
+    speeds = []
+    for i in range(200):
+        vm.setup()
+        recs = []
+        for _ in range(prng.randrange(1, 9)):
+            rec = bytearray(0x199)
+            rec[0x198] = prng.choice([prng.randrange(256), prng.randrange(0, 16), 0, 255, 128])
+            ids = [prng.choice([0x27, 0x2A, prng.randrange(256)]) for _ in range(prng.randrange(0, 4))]
+            ptrs = []
+            for k in ids:
+                seg, off = e.alloc(9)
+                e.wb(seg * 16 + off, bytes([k]) + bytes(prng.randrange(256) for _ in range(8)))
+                ptrs.append((seg, off))
+            for k, (seg, off) in enumerate(ptrs):
+                nxt = ptrs[k + 1] if k + 1 < len(ptrs) else (0, 0)
+                e.wb(seg * 16 + off + 5, struct.pack('<HH', nxt[1], nxt[0]))
+            head = ptrs[0] if ptrs else (0, 0)
+            rec[0xE3:0xE7] = struct.pack('<HH', head[1], head[0])
+            seg, off = e.alloc(0x199)
+            recs.append([seg, off, rec, ids])
+        for k, r in enumerate(recs):
+            nxt = recs[k + 1][:2] if k + 1 < len(recs) else (0, 0)
+            r[2][0x17F:0x183] = struct.pack('<HH', nxt[1], nxt[0])
+            e.wb(r[0] * 16 + r[1], r[2])
+        e.set_dsptr(0x609A, (recs[0][0], recs[0][1]))
+        oseg, ooff = e.alloc(2)
+        e.wb(oseg * 16 + ooff, b'\xaa\xaa')
+        e.call(BASE + 0x1F8B, [oseg, ooff + 1, oseg, ooff])
+        slow, fast = e.rb(oseg * 16 + ooff, 2)
+        speeds.append(dict(records=[dict(move=r[2][0x198], effects=r[3]) for r in recs], slowest=slow, fastest=fast))
+    res['speed'] = speeds
 
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w') as f:

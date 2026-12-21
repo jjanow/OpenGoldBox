@@ -1,0 +1,12 @@
+{
+  "tpov_00a4:06dd": ["P", "Create ported (CokCharacterCreation), CokCharacterCreationProgramTests matches 400 oracle cases (create.json); Client still NotRead (PartyMenuFlow.Cok.cs:68), no live caller"],
+  "tpov_00a4:28fa": ["P", "Modify ported (CokCharacterModify), oracle modify mode + modify.json, CokCharacterModifyProgramTests matches 400 cases; Client still NotRead (PartyMenuFlow.Cok.cs:70)"],
+  "tpov_00a4:3c61": ["P", "Icon colours ported (CokCharacterCreation.Keep), oracle-tested inside Create; no live caller"],
+  "tpov_00a4:5534": ["P", "Knight's gear ported (CokCharacterCreation.Save), oracle-tested inside Create; no live caller"],
+  "tpov_00a4:408b": ["P", "Icon editor: trapped in the oracle, not ported (presentation, Client ShellIcon planned)"],
+  "tpov_00a4:4808": ["P", "MinHp ported (CokCharacterModify.MinHp), oracle-tested via Modify; no live caller"],
+  "tpov_00a4:48e9": ["P", "MaxHp ported (CokCharacterModify.MaxHp), oracle-tested via Modify; no live caller"],
+  "tpov_00a4:257c": ["P", "CokModify.ConAdjust, now used by CokCharacterModify Keep/MaxHp (oracle-tested); no live caller"],
+  "tpov_00a4:4d9e": ["W", "unchanged (Train); Create's creating loop also runs it (CokCharacterCreation.Roll)"],
+  "tpov_00db:1216": ["P", "Dice: CokCharacterCreation.Dice matches the program inside Create"]
+}

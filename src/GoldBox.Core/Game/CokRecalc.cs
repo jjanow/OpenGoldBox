@@ -478,7 +478,7 @@ public sealed class CokRecalc
     }
 
     /// <summary><c>tpov_00f7:0722</c>: the cleric's slots again from the deity row, then Wisdom's bonus slots.</summary>
-    private void ClericWisdom(byte[] r)
+    public void ClericWisdom(byte[] r)
     {
         sbyte lvl = S(r[0xF9]);
         if (lvl <= 0)
@@ -499,7 +499,7 @@ public sealed class CokRecalc
     /// <summary><c>tpov_00f7:08a6</c>: the five saves 0xD0..0xD4 the best (lowest) of the class rows (DS:4056 + 60k +
     /// 5·level), the knight's old row (DS:41FA) when 0x108 is below 0x100, and the Constitution bonus on the first
     /// (races 3..5 or a readied item of kind 6).</summary>
-    private void SavesOf(EclCharacter c)
+    public void SavesOf(EclCharacter c)
     {
         var r = c.Record;
         bool con6 = false;

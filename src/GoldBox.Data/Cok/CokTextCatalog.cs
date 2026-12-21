@@ -52,6 +52,17 @@ public static class CokTextCatalog
         ["PartyMsg.Overwrite"] = 0x1E2A0,     // tpov_009e:0bed
         ["PartyMsg.OverwriteEnd"] = 0x1E2AB,
         ["PartyMsg.NewFileName"] = 0x1E2AE,
+        // Take's coin labels: the coin row parser tpov_00b3:0b95 (read s222) copies kind k's label for the amount
+        // question. CoK's kinds are 0 silver, 1 Copper, 2 bronze, 3 platinum, 4 steel, 5 Gems, 6 Jewelry (START.EXE's
+        // name table in the same order). The keys are the Client's coin slots by kind (GameText.Coin: slot k is
+        // Msg.Coin{Copper, Silver, Electrum, Gold, Platinum, Gems, Jewelry}[k], PoR's names), so each holds CoK's kind k.
+        ["Msg.CoinCopper"] = 0x2C467,   // kind 0: "silver " (tpov_00b3:0b75)
+        ["Msg.CoinSilver"] = 0x2C476,   // kind 1: "Copper " (:0b84)
+        ["Msg.CoinElectrum"] = 0x2C45F, // kind 2: "bronze " (:0b6d)
+        ["Msg.CoinGold"] = 0x2C455,     // kind 3: "platinum " (:0b63)
+        ["Msg.CoinPlatinum"] = 0x2C46F, // kind 4: "steel " (:0b7d)
+        ["Msg.CoinGems"] = 0x2C44F,     // kind 5: "Gems " (:0b5d)
+        ["Msg.CoinJewelry"] = 0x2C47E,  // kind 6: "Jewelry " (:0b8c)
     };
 
     private static ProgramTextCatalog? _cok12;

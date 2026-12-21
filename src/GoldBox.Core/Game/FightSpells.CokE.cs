@@ -134,6 +134,25 @@ public sealed partial class FightSpells
                 // caster's auto byte +0x18B; checked under emulation (cok_s1_oracle.py, CokS1OracleTests 464d, s221 S3)
                 CotabFireShield(spell);
                 return true;
+            case 0x00BA24D8: // id 21 Sleep (Curse tpov_00c2:2306, PoR's 0x28533): the same logic on CoK's level byte
+                // +0xD6, a level-5 target costing 10 for race +0x5A = 7 (Curse: race 0); checked under emulation
+                // (cok_s1_oracle.py, CokS1OracleTests 24d8, s222 S1)
+                Sleep(spell, caster);
+                return true;
+            case 0x00BA4801: // id 86 (Curse tpov_00c2:4df6, CotabFumble): the same logic, decompiles compared; checked
+                // under emulation (cok_s1_oracle.py, CokS1OracleTests 4801, s222 S1)
+                CotabFumble(spell, caster);
+                return true;
+            case 0x00BA4446: // id 83 Dimension Door (Curse tpov_00c2:4931) without its 0x3A part (FightSpells.CotabMap.cs)
+                CokDimensionDoor(spell, caster);
+                return true;
+            case 0x00BA29DE: // id 34 Stinking Cloud (Curse tpov_00c2:27eb): decompiles equal but for the DS addresses; CoK's
+                // cell lists DS:2091 and directions DS:1ED6 / 1EDF hold Curse's values (read under emulation, s222 S1)
+                CotabStinkingCloud(spell, caster);
+                return true;
+            case 0x00BA44ED: // id 84 Fear (Curse tpov_00c2:4ae2) on CoK's cone and effect 0x6F (FightSpells.CotabCone.cs)
+                CokFear(spell);
+                return true;
             case 0x00BA42A7: // id 71 (Curse tpov_00c2:4777)
                 CokSpellEmpty(spell, "tpov_00ba:42a7");
                 return true;

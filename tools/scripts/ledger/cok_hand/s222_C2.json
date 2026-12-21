@@ -1,0 +1,114 @@
+{
+ "tpov_0058:0172": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok (the loop itself); CokFightLoopTests; whole-round program oracle missing; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:02a0": [
+  "W",
+  "FightRules.TurnOrderSotsb (Fight.Cok.cs:151); tools/scripts/cok_c2_fight_oracle.py (unicorn, CoK v1.2 program), fixture c2_fight.json, CokFightProgramTests.Turn_order_matches_tpov_0058_02a0 (600 cases, 444 with ties, order and seed); live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Cok.cs:151"
+ ],
+ "tpov_0058:040b": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> TurnsSotsb (Fight.Sotsb.cs:40) with RunCokDeathThroes; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:0573": [
+  "P",
+  "FightMenu.CokMenuKey (CokMenuKeyTests); live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) (menu side, not auto); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:08d5": [
+  "P",
+  "Fight.CokYellOffered -> FightCommand.Yell -> Fight.CokYell; menu reached via Fight.Sotsb.cs:150 -> FightMenu (live chain as tpov_0058:0172); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:0b6d": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.EndOfRound (Curse :09b3 unchanged); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:0cad": [
+  "P",
+  "FightMenu.UndoMove on CoK (= SotSB tpov_0089:10a0); menu live via Fight.Sotsb.cs:150; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:0d9c": [
+  "P",
+  "FightMenu.MoveCotab loop (Sotsb || Cok); menu live via Fight.Sotsb.cs:150; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:1117": [
+  "P",
+  "PoR / Curse port with the CoK layout (tpov_0057:0f03); live via FightMenu (Fight.Sotsb.cs:150); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:121c": [
+  "P",
+  "FightMenu Done/Guard/Delay (Delay Sotsb || Cok, key 'D'); live via Fight.Sotsb.cs:150; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:14cf": [
+  "P",
+  "CotabLoadResult.Ds4FD7 (same as tpov_0057:11fa); fight-end path of the live chain (tpov_0058:0172); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_0058:1604": [
+  "P",
+  "PoR / Curse port with the CoK layout (tpov_0057:132f); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:004b": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn; differs from Curse only in kit constants (docs/plan/lanes/s219-B2.md); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:02b7": [
+  "W",
+  "MonsterAi.AreaBlockedCotab (MonsterAi.Cotab.cs:39; CoK save tpov_00db:113a = EffectHandlers.SavingThrow without effects); tools/scripts/cok_c2_fight_oracle.py (unicorn, CoK v1.2 program), fixture c2_fight.json, CokFightProgramTests.Area_test_matches_tpov_005b_02b7 (600 cases, 271 blocked, result and seed); live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn -> :166 CastSpell (MonsterAi.cs:811, Sotsb false) -> DecideCast :792/:835 -> :746 AreaBlockedCotab"
+ ],
+ "tpov_005b:03b9": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn -> :166 CastSpell -> MonsterAi.DecideCast (MonsterAi.cs:726); decompile read s222 (priority DS:31C0, area test per enemy = tpov_005b:02b7, which has its oracle); the routine itself has no oracle (needs range tpov_00ba:0ecb and count tpov_00e6:26e2 in the harness)"
+ ],
+ "tpov_005b:04b2": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn -> CastSpell; decompile read s222, Curse code with the CoK kit; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:0613": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn -> CastSpell (spell pick loop, Curse code with the CoK kit; decompile read s222); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:095a": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn; step order through SotSB's order (MonsterAi.Cok.cs); CokFightAiTests; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:0d49": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn; differs from Curse only in kit constants (docs/plan/lanes/s219-B2.md); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:118e": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn; Curse routine with record offset 0x183 (decompile s222: finish 00e6:196a, helpless 00e6:0cdb, 00e6:3043, 00e6:29b3/2964); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:1200": [
+  "P",
+  "autocombat key check (decompile s222: '2' toggles DS:7198, ' ' clears +0x18B for non-NPC party, '-' tpov_0088:41e2) = Curse code with the CoK layout; menu live via Fight.Sotsb.cs:150; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:1316": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn -> :155 CheckMorale (!f.Cok: start removal tpov_00db:14a2 empty); CokFightLoopTests; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005b:14ca": [
+  "W",
+  "MonsterAi.WeaponPriority (MonsterAi.cs:871; s222 port: CoK's undead weapon type is 0x36, Curse 0x55, CokUndeadWeaponType); tools/scripts/cok_c2_fight_oracle.py (unicorn, CoK v1.2 program), fixture c2_fight.json, CokFightProgramTests.Weapon_worth_matches_tpov_005b_14ca (600 cases, 154 non-zero, undead branch hit); live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn -> :168 EquipWeapon -> MonsterAi.Cotab.cs:95 EquipWeaponCotab -> ReadyBestWeapon -> MonsterAi.cs:957 -> :863 (f.Cok)"
+ ],
+ "tpov_005b:1608": [
+  "P",
+  "live (s222 C2): EncounterHost.cs:487-492 StartFight -> PorGame.cs:193-196 FightBuilder -> FightKit.Create (FightKit.cs:154-190) -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:243/266 StartRoundsCok/Round -> Fight.Cok.cs:138 RoundCok -> Fight.Sotsb.cs:150 Controller.Act -> FightMenu.cs:1509 MenuController.Act(auto) -> MonsterAi.cs:118 Act -> :142 Turn; differs from Curse only in kit constants (docs/plan/lanes/s219-B2.md); no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005e:122c": [
+  "P",
+  "TeamGrid.TryPlaceAt (FightPlacement.cs:397) read line for line s221; live via FightKit.cs:190 FightPlacement.Start; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005e:1379": [
+  "P",
+  "FightPlacement placement, Curse tpov_005d:1380 with kit constants; live via FightKit.cs:190 FightPlacement.Start; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005e:17f7": [
+  "P",
+  "FightPlacement.AfterPlacedCok (status 9 out of play); CokFightAiTests; live via FightKit.cs:190; no program oracle yet (hand reading against Curse only)"
+ ],
+ "tpov_005e:1c58": [
+  "P",
+  "fight start: DS:4B59 = 0 (EncounterHost.cs:572), combat +0x11 = 0 before trigger 8 (FightPlacement.Start, FightKit.cs:190); no program oracle yet (hand reading against Curse only)"
+ ]
+}

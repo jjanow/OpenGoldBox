@@ -607,6 +607,9 @@ public static class FightRules
             c.Hp = 0;
             if (fight is not null)
             {
+                // The program decrements DS:6B2C[(signed) side] for any side byte (CoK tpov_00e6:24d7; Curse and PoR
+                // the same shape): a side other than 0 / 1 lowers a byte beside the two counts (original-bugs.md,
+                // s222); every shipped record holds 0 or 1, and the counts are left alone here.
                 int side = (sbyte)c[Hostile];
                 if (side is 0 or 1)
                     fight.TeamCount[side]--;
@@ -829,6 +832,11 @@ public static class FightRules
     /// </summary>
     public static void DropSpentWeapon(EclCharacter attacker, byte[] weapon, FightState fight, EncounterState state, BaseItemTable items)
     {
+        if (ReferenceEquals(attacker.Layout, CreatureLayout.Cok))
+        {
+            DropSpentWeaponCok(attacker, weapon, fight, state, items);
+            return;
+        }
         if (weapon[0x39] > 0)
             weapon[0x39] = (byte)(weapon[0x39] - fight.AttacksMade[1]);
         if (weapon[0x39] != 0)
@@ -843,6 +851,36 @@ public static class FightRules
         }
         else
             attacker.Items.Remove(weapon);
+    }
+
+    /// <summary>
+    /// CoK's thrown-weapon part of the attack (<c>tpov_0088:1a45</c>, after the attack body <c>:1579</c>): nothing when
+    /// the attacker's readied weapon (rec 0x147) is of type 0x43 (<c>tpov_00e6:3086</c>). Else the count 0x39, when
+    /// not 0, drops by the phase-1 attacks made (DS:7195); at 0 the item leaves the attacker (<c>tpov_00e6:1697</c>),
+    /// and when the attacker has a throwable weapon (<c>:30bd</c>) and the item's byte 0x3D is not 0x17 a copy with
+    /// readied 0x34 = 0 goes into the treasure list DS:6B28 after the last thrown item DS:60A2 when that is in the list
+    /// (the walk stops there), else at its end; DS:60A2 then points to the copy. Curse (<c>tpov_008d:19db</c>) has no
+    /// type-0x43 gate, refuses 0x89 at 0x3E and puts the copy at the head.
+    /// </summary>
+    public static void DropSpentWeaponCok(EclCharacter attacker, byte[] weapon, FightState fight, EncounterState state, BaseItemTable items)
+    {
+        if (Equipment(attacker, items)[SlotWeapon] is { } readied && readied[0x2E] == CokRecordRules.ThrowableType)
+            return;
+        if (weapon[0x39] != 0)
+            weapon[0x39] = (byte)(weapon[0x39] - fight.AttacksMade[1]);
+        if (weapon[0x39] != 0)
+            return;
+        if (!HasThrowableWeapon(attacker, items) || weapon[0x3D] == 0x17)
+        {
+            attacker.Items.Remove(weapon);
+            return;
+        }
+        var copy = (byte[])weapon.Clone();
+        int at = state.LastThrownItem is { } last ? state.TreasureItems.FindIndex(t => ReferenceEquals(t, last)) : -1;
+        state.TreasureItems.Insert(at >= 0 ? at + 1 : state.TreasureItems.Count, copy);
+        copy[CombatRules.ItemEquipped] = 0;
+        attacker.Items.Remove(weapon);
+        state.LastThrownItem = copy;
     }
 
     // ---- Teams, end of round ---------------------------------------------------------------------------------------

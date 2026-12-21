@@ -452,8 +452,8 @@ public sealed class EncounterHost : IEclHost
         // Curse tpov_003c:17e4 reads its units in overlay-load brackets (sound.md section 6.2): one before the shop, temple,
         // after-combat step or fight, one after it; in the fight branch the after-combat step itself runs inside the
         // second bracket (timer out: a cue there never ticks, the install's tune 0 replaces it) and the third follows it.
-        if (Explore.SotsbPictures.Applies(Memory))
-            Memory.BigPictureCovers = false; // SotSB's COMBAT tpov_0050:1a66, its first store: DS:67EC := 0
+        if (Explore.SotsbPictures.Rules(Memory))
+            Memory.BigPictureCovers = false; // SotSB's COMBAT tpov_0050:1a66, its first store: DS:67EC := 0 (CoK tpov_003e:191c: DS:4B4E := 0)
         OverlayLoad();
         if (!State.MonstersLoaded && !State.Duel)
         {
@@ -505,7 +505,8 @@ public sealed class EncounterHost : IEclHost
             OverlayLoad();
             // Curse tpov_003c:17e4: outdoors ($4BE6 = 0) the overland's big picture 121 is drawn after every fight
             // (tpov_0110:080c(0x79), no DS:72A4 test as in LOADFILES); PoR reloads its art there, not followed.
-            if (Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name && Outdoors)
+            // CoK's COMBAT tpov_003e:191c the same: outdoors the big-picture load tpov_0105:07ed(0x79) after the fight.
+            if ((Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name || IsCok) && Outdoors)
             {
                 Explore.CotabPictures.Load(Memory, Explore.CotabPictures.Overland); // load only: the redraw below draws it
                 Inner.LoadOutdoorPicture();
@@ -700,9 +701,10 @@ public sealed class EncounterHost : IEclHost
                 if (Explore.CotabPictures.Applies(Memory) || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name)
                     Memory.ViewRedrawFlags |= ViewRedraw.Position;
                 break;
-            case CallWallAhead when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
+            case CallWallAhead when Explore.SotsbPictures.Rules(Memory):
                 // SotSB tpov_0050:33c6 (read s155): the wall ahead DS:89DA read again (tpov_017e:0697) when the word
-                // $4BE6 ([DS:67C6] + 0x1CC) is 0, not PoR's view-mode test.
+                // $4BE6 ([DS:67C6] + 0x1CC) is 0, not PoR's view-mode test. CoK's CALL tpov_003e:329b the same
+                // (DS:6D88 read again while [DS:4B28] + 0x1CC is 0; read s222).
                 if (Memory.Read(0x4BE6) != 0)
                     break;
                 if (Map is null)
@@ -762,6 +764,11 @@ public sealed class EncounterHost : IEclHost
                 }
                 Inner.Call(routine);
                 break;
+            case CallRedrawCotab when Explore.SotsbPictures.IsCok(Memory):
+            // CoK's CALL tpov_003e:329b, $2E10 (read s222, cok12): SotSB's $2DCB body on CoK's bytes. The event byte
+            // DS:6D89 read again, always; with DS:884A / 884D / 884F / 8850 / 8852 any set (no DS:47FB test):
+            // DS:8830-8831 zeroed, DS:713A := 1, the view redraw tpov_0102:00ba, the position line tpov_00e6:2d75,
+            // the five flags cleared and the wall ahead DS:6D88 read again.
             case CallRedrawSotsb when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
                 // SotSB tpov_0050:33c6 (read s155): the event byte DS:89DB ($C04F) read again (tpov_017e:079a), always;
                 // with a redraw flag up (DS:A4C6 picture, A4C9 sprite, A4CB / A4CC / A4CE: Curse's five, without

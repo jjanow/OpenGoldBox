@@ -62,6 +62,9 @@ public sealed class CokProgramTests
         Assert.Equal("wants to kill ", texts["CombatMsg.CokWantsToKill"]); // the yell tpov_00db:0014
         Assert.Equal(" bids you farewell.", texts["PartyMsg.BidsFarewell"]); // Drop tpov_00a4:2668
         Assert.Equal("? ", texts["PartyMsg.OverwriteEnd"]); // the roster writer tpov_009e:0bed
+        // Take's coin labels by kind (tpov_00b3:0b95): CoK's kinds 0..6 in the Client's coin slots.
+        Assert.Equal(["silver ", "Copper ", "bronze ", "platinum ", "steel ", "Gems ", "Jewelry "],
+            new[] { "Copper", "Silver", "Electrum", "Gold", "Platinum", "Gems", "Jewelry" }.Select(k => texts["Msg.Coin" + k]));
         Assert.Equal(texts.Count, new CokGameDirectory(CokData.Dir!).ModuleTexts()!.Count);
     }
 

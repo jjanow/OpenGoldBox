@@ -138,15 +138,11 @@ public static partial class CokShop
                 return Bought.NoMoney;
             }
         }
-        if (!canCarry(stock))
+        if (!GiveCopy(c, stock, canCarry, recalc))
         {
             message(Bought.CannotCarry);
             return Bought.CannotCarry;
         }
-        var copy = (byte[])stock.Clone();
-        Array.Clear(copy, 0x2A, 4); // the next pointer
-        c.Items.Add(copy);
-        recalc();
         if (!fromPool)
             SetSteel(c, (ushort)(mine - price));
         else

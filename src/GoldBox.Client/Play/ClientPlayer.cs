@@ -922,6 +922,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // SotSB's PROGRAM tpov_0050:3596 acts on 0 and 9 only: any other id (8, the start script's 3) loads its
             // operand and does nothing (no end game: SotSB's scripts never use 8).
             case not 9 when IsSotsb(): break;
+            case 0 when CokHall is not null && IsCok(): CokHall(); break; // CoK: tpov_003e:3473 -> tpov_00a4:01b4
             case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
@@ -958,6 +959,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The running game is Secret of the Silver Blades . Curse-only paths stay keyed on
     /// <see cref="IsCotab"/>: their Core state (CotabPictures and the like) reads Curse's cells.</summary>
     private bool IsSotsb() => GoldBox.Core.Explore.SotsbPictures.Applies(Game()?.Memory ?? memory());
+
+    /// <summary>CoK's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cok"/>); null for the others.</summary>
+    public Action? CokHall { get; set; }
+
+    private bool IsCok() => (Game()?.Memory ?? memory()).Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
 
     /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
     public Action? CotabHall { get; set; }
@@ -2250,6 +2256,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 // Curse's casting level, castable test, miscast, routines; SotSB's own through Curse's (FightSpells.Sotsb)
                 Globals = mem.SpellGlobals, Cotab = effects.Cotab || effects.Sotsb, SotsbMemory = mem, // the touch roll's $7F70 / $7F71
                 CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)
+                Cok = effects.Cok, // CoK: its routine table DS:6E3A (FightSpells.CokTable.cs), as the fight's (FightKit)
             }, t.Party),
             Resources = Resources,
             Save = SaveGame,

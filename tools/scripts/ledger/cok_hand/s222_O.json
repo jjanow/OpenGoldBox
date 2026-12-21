@@ -1,0 +1,14 @@
+{
+  "tpov_004e:04a9": ["W", "EncounterHost.ViewDistance -> EncounterRules.ViewDistance; CokEclVmProgramTests.View_distance_matches_the_program (cok_ecl_vm_oracle.py part view, wall reader stub 0x10B:0x2A trapped); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> :664 Step -> :688 Execute -> EclVm.cs:1205 COMBAT -> EncounterHost.cs:484 Combat -> EncounterHost.cs:106 ViewDistance"],
+  "tpov_004e:1f8b": ["W", "EncounterRules.PartySpeed (CoK Movement 0x198); CokEclVmProgramTests.Movement_range_matches_the_program (part speed); live: ... EclVm.cs:688 Execute -> EclVm.cs:1123 ENCMENU -> EncounterHost.cs:403 EncounterMenu -> EncounterRules.PartySpeed"],
+  "tpov_003e:329b": ["P", "CALL: $2E10 now SotSB's body on CoK (EncounterHost.Call, s222), $C018 the $4BE6 test; CokEncounterHostTests.Cok_call_2E10_redraws_the_view_when_a_flag_is_up (C# unit test, no program oracle); live: EclVm.cs Call -> EncounterHost.Call"],
+  "tpov_003e:191c": ["P", "COMBAT: DS:4B4E clear, outdoor 0x79 load, DS:4B49 3/4 (Cok12 CombatEndGameModes) added s222; CokEncounterHostTests.A_cok_fight_ends_in_coks_game_mode_and_loads_the_overland_picture (C# only); missing: program oracle; sprite flag / 2c17 skip after shop outdoors are presentation"],
+  "tpov_003e:3516": ["N", "the opcode 0x3C handler: empty frame (cok-ecl.md section 2.1), nothing to port"],
+  "tpov_003e:0f9d": ["N", "VMENU: menu UI; presentation is ours, s193"],
+  "tpov_003e:116d": ["N", "HMENU: menu UI; presentation is ours, s193"],
+  "tpov_004e:0575": ["N", "encounter draw: presentation is ours, s193"],
+  "tpov_004e:176e": ["N", "art load path: presentation is ours, s193"],
+  "tpov_004e:1990": ["N", "VMENU menu call (string copy + tpov_00fd:1368): presentation is ours, s193"],
+  "tpov_004e:1885": ["N", "menu key read (tpov_00fd:03e2, key list index, Enter -> 0, else index-1 / 0xFF): UI, presentation is ours, s193"],
+  "tpov_004e:0538": ["N", "shop entry: DS:884B := 0, DS:4B55/4B56 := picture args, picture load/draw tpov_0105:05b9 / :06bd(1,3,3): presentation is ours, s193"]
+}

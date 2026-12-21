@@ -53,6 +53,8 @@ public sealed partial class FightMoves
             FreeAttacksPod(fight, c, direction); // PoD tpov_00a1:0979 (FightMoves.Pod.cs)
         else if (fight.Sotsb)
             FreeAttacksSotsb(fight, c, direction); // tpov_00c9:0902
+        else if (fight.Cok)
+            FreeAttacksCok(fight, c, direction); // tpov_0088:0986 (FightMoves.Cok.cs)
         else
             AttacksOfOpportunity(fight, c, direction);
     }

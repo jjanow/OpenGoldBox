@@ -1,0 +1,90 @@
+{
+ "tpov_00ba:35f5": [
+  "W",
+  "FightSpells.CokS4.cs CokRemoveCurse; CokS1OracleTests.Routine_matches_the_program(35f5) (cok_s1_oracle.py, item lists, trapped handler 120); live: FightMenu.cs:1399 Fight.Spells.Cast -> FightSpells.cs:734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> CokE.cs:129; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:4382": [
+  "W",
+  "Curse CotabConfusion (CotabHigh.cs:314), decompiles equal; CokS1OracleTests(4382) (the extra die was CoK's MR in the trapped 20f7); live: FightMenu.cs:1399 Fight.Spells.Cast -> FightSpells.cs:734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant false -> :150 CotabRoutineAt(0x486D) -> CotabHigh.cs:86; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:24d8": [
+  "W",
+  "FightSpells.cs:892 Sleep with CoK's race 7 at level 5; CokS1OracleTests(24d8) (late trials, biased levels/race/status); live: FightMenu.cs:1399 Fight.Spells.Cast -> FightSpells.cs:734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> CokE.cs:137; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:4801": [
+  "W",
+  "CotabFumble (CotabHigh.cs), decompiles equal; no target still resolves; CokS1OracleTests(4801); live: FightMenu.cs:1399 Fight.Spells.Cast -> FightSpells.cs:734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> CokE.cs:142; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:29de": [
+  "W",
+  "CotabStinkingCloud (CotabLow.cs:573): decompile equal but DS addresses, CoK tables DS:2091/1ED6/1EDF read equal to Curse's; Curse program oracle CotabSpellProgramTests (lowroutine, map); live: FightMenu.cs:1399 Fight.Spells.Cast -> FightSpells.cs:734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> CokE.cs:149; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:376c": [
+  "W",
+  "SAME: Curse CotabFireball runs; Curse program oracle CotabSpellProgramTests (lowroutine, map); live: FightMenu.cs:1399 Fight.Spells.Cast -> FightSpells.cs:734 CokRoutine -> FightSpells.CokTable.cs:145 CotabRoutineAt(0x3782) (:150) -> CotabLow.cs:35; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:17aa": [
+  "W",
+  "SAME: Curse's cone line set-up in CotabCone; CotabPlayerConeTests (Curse program, playercone); live: FightSpells.CokE.cs:153 CokFear -> FightSpells.CotabCone.cs:440 -> CokE CokCone -> CotabCone.cs:108; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:17eb": [
+  "W",
+  "SAME: CotabCone Clamp; CotabPlayerConeTests (Curse program); live: FightSpells.CokE.cs:153 CokFear -> FightSpells.CotabCone.cs:440 -> CokE CokCone -> CotabCone.cs:108; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:1836": [
+  "W",
+  "SAME: FightSpells.Side in CotabCone; CotabPlayerConeTests (Curse program); live: FightSpells.CokE.cs:153 CokFear -> FightSpells.CotabCone.cs:440 -> CokE CokCone -> CotabCone.cs:108; kit PorGame.cs:96 -> PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:180 FightSpells {Cok}"
+ ],
+ "tpov_00ba:44ed": [
+  "P",
+  "ported s222 S1: CokFear (CotabCone.cs:440, effect 0x6F, CokCone) live via CokE.cs:153; no program oracle (the cone walks the map, which cok_s1_oracle.py does not build)"
+ ],
+ "tpov_00ba:4446": [
+  "P",
+  "ported s222 S1: CokDimensionDoor (CotabMap.cs, no 0x3A part) live via CokE.cs:146; no oracle (tpov_0116 map routines not loaded in the emulator)"
+ ],
+ "tpov_00ba:320f": [
+  "P",
+  "no oracle: walks the effect list +0xE3 the oracle does not build; removals trapped"
+ ],
+ "tpov_00ba:3151": [
+  "P",
+  "layout-only, mapped by CreatureLayout.Cok; no oracle (runs only under 320f); live chain exists (PorFight.cs:57), the old 'no non-test caller' reason is stale"
+ ],
+ "tpov_00ba:39bb": [
+  "P",
+  "bolt hit CotabBoltHit Cok branch; no program oracle of its own"
+ ],
+ "tpov_00ba:5eed": [
+  "P",
+  "SAME empty routine; caller not traced in s222 S1"
+ ],
+ "tpov_00ba:001e": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ],
+ "tpov_00ba:0083": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ],
+ "tpov_00ba:0628": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ],
+ "tpov_00ba:0981": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ],
+ "tpov_00ba:0a6f": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ],
+ "tpov_00ba:1415": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ],
+ "tpov_00ba:546e": [
+  "P",
+  "cited in a spec only; not examined in s222 S1 (lane stopped)"
+ ]
+}

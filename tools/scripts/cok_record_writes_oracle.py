@@ -8,7 +8,8 @@ list), run by the program itself (por_emu.py, unicorn) on made-up 409-byte recor
                                AL = found, p = the node (nil when absent)
   tpov_00e6:24d7 (OVR 0x38A7D) (rec, damage): what a hit does to HP rec 0x197 and status 0x188 (in play 0x189, the
                                side 0x18A, the team count DS:6B2C[side] and the combat record rec 0x183 +3 / +0x0E in
-                               game mode DS:4B49 = 5)
+                               game mode DS:4B49 = 5); a side byte other than 0 / 1 decrements DS:6B2C + (signed)
+                               side, outside the two counts (checked here; the counts stay)
   tpov_00e6:2964 (OVR 0x38F0A) (rec): the actions end: combat record +3, +0, +7, +6 := 0; AL = 1
 
 Usage: python3 -P -E cok_record_writes_oracle.py GAMEDIR OUT.json [N]   (needs unicorn 2.x; inputs are untrusted data)
@@ -56,7 +57,9 @@ def main():
         spell = rng.choice(spells + [rng.randrange(256)])
         rec[0x188] = rng.choice([0, 0, 0, 1, 1, rng.randrange(0, 8), rng.randrange(256)])
         rec[0x197] = rng.choice([rng.randrange(0, 20), rng.randrange(0, 60), rng.randrange(256), 0])
-        rec[0x18A] = rng.choice([0, 1])
+        # the side byte: 0 / 1 in every CoK record (MON*CHA: 80 at 1, 8 at 0; party 0); other values are the
+        # program's out-of-array decrement of DS:6B2C + (signed) side (original-bugs.md, s222), kept off the counts
+        rec[0x18A] = rng.choice([0, 1, 0, 1, rng.randrange(2, 256)])
         damage = rng.choice([0, rng.randrange(0, 12), rng.randrange(0, 40), rec[0x197], rec[0x197] + rng.randrange(0, 12),
                              rng.randrange(256)]) & 0xFF
         mode = rng.choice([5, 5, 4, rng.randrange(8)])
@@ -102,6 +105,9 @@ def main():
         case['found'] = ax & 0xFF
         case['foundIndex'] = ptrs.index((pseg2, poff2)) if (pseg2, poff2) in ptrs else -1
         load()
+        side = rec[0x18A] - 256 if rec[0x18A] >= 0x80 else rec[0x18A]
+        stray = TEAMS + side
+        stray_before = e.dsb(stray)
         e.call(HIT, [rseg, roff, damage])
         r2 = e.rb(rseg * 16 + roff, REC)
         changed = [k for k in range(REC) if r2[k] != rec[k]]
@@ -109,6 +115,8 @@ def main():
             raise RuntimeError('the hit wrote record bytes %s' % changed)
         case['hit'] = {'status': r2[0x188], 'inPlay': r2[0x189], 'hp': r2[0x197],
                        'node': bytes(e.rb(nseg * 16 + noff, NODE)).hex(), 'teams': [e.dsb(TEAMS), e.dsb(TEAMS + 1)]}
+        if side not in (0, 1) and mode == 5 and r2[0x188] not in (0, 1) and e.dsb(stray) != (stray_before - 1) & 0xFF:
+            raise RuntimeError('side %d: DS:%04X not decremented' % (side, stray))
         load()
         ax, _ = e.call(END, [rseg, roff])
         case['end'] = {'al': ax & 0xFF, 'node': bytes(e.rb(nseg * 16 + noff, NODE)).hex()}

@@ -33,8 +33,8 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content) : PorFami
                 return g;
             },
             Save = (slot, g) => player.SaveCok(slot, g, "menu"),
-            // Add / Remove before a Load: the new game's state (CoK's cells are SotSB's, cok-save.md section 1)
-            NewGame = party => w.Use(PorGame.SotsbNewGame(Content, w.Art, party, w.Who, w.Seed)),
+            // Add / Remove before a Load: the start-up's new game (tpov_0061:005b); Begin then runs script 36
+            NewGame = party => w.Use(PorGame.CokNewGame(Content, w.Art, party, w.Who, w.Seed)),
             RosterFolder = w.CotabRoster,
             Texts = Content.ModuleTexts() ?? new Dictionary<string, string>(),
         };
@@ -46,6 +46,25 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content) : PorFami
             SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveCok(slot, g, "menu"),
             Highlight = w.Highlight,
             Resources = player.Resources,
+        };
+        // PROGRAM 0 (tpov_003e:3473 -> tpov_00a4:01b4): the same start menu on the running game (Train and K offered
+        // while $7EA8 is set, a training hall)
+        HallFlow = MakeFlow();
+        var hall = HallFlow;
+        player.CokHall = () =>
+        {
+            if (w.Game() is not { } running)
+                return;
+            hooks.Hall = running;
+            hall.Random = running.Rng;
+            try
+            {
+                hall.Run();
+            }
+            finally
+            {
+                hooks.Hall = null;
+            }
         };
         LoadSlot = (slot, started) => w.Use(PorGame.FromCokSave(Content, w.Art, w.SlotPath(slot), w.Who, w.Seed, g =>
         {

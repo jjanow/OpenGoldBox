@@ -50,11 +50,15 @@ ROUTINES = {
     # 320f (Dispel Magic) is left out: it walks the target's effect list +0xE3, which the oracle does not build (random
     # bytes), and its removals tpov_00db:01e9 are trapped, so later passes re-roll records the port has removed
 }
+# s222 lane S1: run after every other trial on their own rng (Random(2222)), so the trials above stay as they were
+LATE = {'24d8': [21], '4801': [86]}
+# 44ed (Fear) is left out: its cone tpov_00ba:1903 walks the map, which the oracle does not build (no targets);
+# 4446 and 29de reach video / map code (int 0x10) the oracle does not trap
 # routines whose odd trial still leaves the emulator (an unmapped read): the trial is dropped and counted
 STOPS = {}
 # routines that read more of the targets' records (2e4e: levels, current Strength): the whole records go in
 ITEMS, ITEM_LEN = 0x143, 0x40  # a record's item list (far pointer); the bytes placed per item
-RAW = {'2e4e', '4098', '4214', '464d', '35f5', '4382'}
+RAW = {'2e4e', '4098', '4214', '464d', '35f5', '4382', '24d8', '4801'}
 # effect ids the routines ask about (14b7 / 2447)
 ASKED = [0x0C, 0x21, 0x22, 0x27, 0x2A, 0x2B, 0x32]
 # and per routine: 4098 Neutralize Poison asks 0x37 (and removes 0x16, 0x0F), 4214 Sticks to Snakes 0x03
@@ -154,13 +158,18 @@ class S1Oracle:
     def spell(self, rng, routine):
         e = self.e
         self.rng = rng
-        spell = rng.choice(ROUTINES[routine])
+        spell = rng.choice(ROUTINES.get(routine) or LATE[routine])
         n = rng.choice([0, 1, 1, 2, 3, 4])
         recs = [bytearray(rng.randbytes(REC)) for _ in range(n + 2)]  # caster, targets, other
         for r in recs:
             r[HOSTILE] = rng.choice([0, 0, 1, 1, rng.randrange(256)])
             r[STR] = rng.choice([3, 12, 18, 18, 19, 20, 21, 22, rng.randrange(256)])
             r[EXC] = rng.choice([0, 1, 50, 51, 76, 91, 99, 100, rng.randrange(256)])
+        if routine == '24d8':  # Sleep: the level byte +0xD6 (costs 1..20), race +0x5A (7 at level 5), status +0x188
+            for r in recs:
+                r[0xD6] = rng.choice([0, 1, 2, 3, 4, 5, 5, 5, 6, 0xFF, rng.randrange(256)])
+                r[0x5A] = rng.choice([7, 7, 0, rng.randrange(256)])
+                r[0x188] = rng.choice([0, 0, 1, rng.randrange(256)])
         c = recs[0]
         c[0xF9:0x111] = bytes(0x18)
         for o in (0xF9, 0xFD, 0xFE, 0x100):
@@ -297,6 +306,10 @@ def main():
     trials += [o.duration(rng, s) for s in range(1, 108) for _ in range(3)]
     trials += [o.range_(rng, s) for s in range(1, 108) for _ in range(2)]
     trials += [o.pick(rng, rng.randrange(1, 108)) for _ in range(120)]
+    late = random.Random(2222)
+    for r in LATE:
+        for _ in range(40):
+            trials.append(o.spell(late, r))
     with open(out, 'w') as f:
         json.dump(dict(source='cok_s1_oracle.py', trials=trials), f, separators=(',', ':'))
     print(len(trials), 'trials')

@@ -17,6 +17,11 @@ Kinds:
   guards tpov_0088:068f run for real with the note tpov_0088:19b6 and the attack tpov_0088:1a45 trapped (logged; the
   attack scribbles the attacker's combat +0x0A..+0x0D; with "kill" it drops the mover); the display tpov_0116:06be /
   096b / 0500 trapped; the helpless test tpov_00e6:0cdb and the effect search run.
+- free: tpov_0088:0986(dir, creature), the free attacks before a step (s222 lane C1): the same scene, each record's
+  readied weapon +0x147 nil or a made-up 63-byte item (type +0x2E of the weapon slot, readied +0x34 = 1, also the
+  record's item list +0x143) so the weapon tests tpov_00e6:3043 / :30bd run; combat +0x10 mostly 0, facing +9 0..7;
+  the attack :1a45 trapped as in move, the
+  mover's panel tpov_00e6:0af6 trapped (logged).
 The seed is fixed. Nothing from the game is stored: inputs are random, the output is the program's answers.
 """
 import json
@@ -32,6 +37,8 @@ REC, COMBAT, NODE = 0x199, 0x20, 9
 U0088, U0116, U00E6 = 0x14D6A, 0x3F310, 0x365A6
 MOVE, NOTE, ATTACK = U0088 + 0x077A, U0088 + 0x19B6, U0088 + 0x1A45
 COUNT = U00E6 + 0x26E2
+FREE, PANEL = U0088 + 0x0986, U00E6 + 0x0AF6
+ITEM, ITEMS = 0x3F, 0x5886
 IN_VIEW, DRAW, REDRAW = U0116 + 0x06BE, U0116 + 0x096B, U0116 + 0x0500
 SOUND = (0, 0x7EA0)
 ARENA_PTR, SLOTS, PTRS, LIST, YELLER, SHOWN = 0x6A2E, 0x623F, 0x68D1, 0x714C, 0x71A7, 0x71AD
@@ -65,6 +72,15 @@ class Oracle:
         e.trap_start(*SOUND, Emu.ret(2))
         e.trap_ovr(NOTE, self._note)
         e.trap_ovr(ATTACK, self._attack)
+        e.trap_ovr(PANEL, self._panel)
+        with open(find(gamedir, 'ITEMS'), 'rb') as f:
+            self.table = f.read()[2:]  # the ITEMS file past its two-byte header, as the game loads it to DS:5886
+        e.wb(e.ds(ITEMS), self.table)
+        self.weapon_types = [t for t in range(len(self.table) // 16) if self.table[16 * t] == 0]
+
+    def _panel(self, em):
+        self.log.append(['panel', self.who(em.arg(2), em.arg(0))])
+        em.pop_ret(4)
 
     def who(self, seg, off):
         for i, (rp, _cp) in enumerate(self.ptrs):
@@ -187,6 +203,50 @@ def move_case(o, rng):
     return case
 
 
+def free_case(o, rng):
+    n = rng.randint(2, 6)
+    case = o.scene(rng, n)
+    e = o.e
+    weapons = {}
+    for i in range(n):
+        rp = o.ptrs[i][0]
+        w = (0, 0)
+        if i > 0 and rng.random() < 0.6:
+            w = e.alloc(ITEM)
+            item = bytearray(rng.randrange(256) for _ in range(ITEM))
+            item[0x2E] = rng.choice([0x43] + o.weapon_types) if rng.random() < 0.8 else rng.choice(o.weapon_types)
+            item[0x34] = 1
+            item[0x2A:0x2E] = bytes(4)
+            e.wb(lin(w), item)
+            weapons[str(i)] = bytes(item).hex()
+        for off in (0x143, 0x147):
+            e.wb(lin(rp) + off, struct.pack('<HH', w[1], w[0]))
+        c = bytearray.fromhex(case['combats'][i])
+        c[0x10] = rng.choice([0, 0, 0, 1])  # turned (forced to flee)
+        c[0x09] = rng.randrange(8)
+        e.wb(lin(o.ptrs[i][1]), c)
+        case['combats'][i] = bytes(c).hex()
+        r = bytearray.fromhex(case['records'][i])
+        r[0x143:0x147] = r[0x147:0x14B] = struct.pack('<HH', w[1], w[0])
+        case['records'][i] = bytes(r).hex()
+    case['weapons'] = weapons
+    case['types'] = {str(t): e.rb(e.ds(ITEMS + 16 * t), 16).hex() for t in
+                     sorted({int(h[0x2E * 2:0x2E * 2 + 2], 16) for h in weapons.values()})}
+    d = rng.randrange(8)
+    case['dir'] = d
+    if rng.random() < 0.2:
+        o.state['kill'] = case['kill'] = rng.randrange(1, n)
+    recs = [bytes.fromhex(h) for h in case['records']]
+    combats = [bytes.fromhex(h) for h in case['combats']]
+    p = o.ptrs[0][0]
+    e.call(FREE, [p[0], p[1], d])
+    case['recordsAfter'] = {str(i): o.rec(i).hex() for i in range(n) if o.rec(i) != recs[i]}
+    case['combatsAfter'] = {str(i): o.combat(i).hex() for i in range(n) if o.combat(i) != combats[i]}
+    case['placesAfter'] = [[e.dsb(SLOTS + 4 * k), e.dsb(SLOTS + 4 * k + 1)] for k in range(1, n + 1)]
+    case['log'] = o.log
+    return case
+
+
 def main():
     gamedir, outp = sys.argv[1], sys.argv[2]
     count = int(sys.argv[3]) if len(sys.argv) > 3 else 600
@@ -195,9 +255,12 @@ def main():
     costs = [o.e.dsb(0x1EE4 + 4 * t) for t in range(16)]
     counts = [count_case(o, rng) for _ in range(count)]
     moves = [move_case(o, rng) for _ in range(count)]
+    frees = [free_case(o, rng) for _ in range(count)]
     with open(outp, 'w') as f:
-        json.dump({'program': 'CoK v1.2 GAME.OVR tpov_00e6:26e2, tpov_0088:077a (guards tpov_0088:068f)',
-                   'costs': costs, 'count': counts, 'move': moves}, f, indent=0)
+        json.dump({'program': 'CoK v1.2 GAME.OVR tpov_00e6:26e2, tpov_0088:077a (guards tpov_0088:068f), tpov_0088:0986',
+                   'costs': costs, 'count': counts, 'move': moves, 'free': frees}, f, indent=0)
+    print('free %d (attacks %d, weapons %d)' % (len(frees), sum(1 for m in frees for x in m['log'] if x[0] == 'attack'),
+                                               sum(len(m['weapons']) for m in frees)))
     print('count %d (front swaps %d), move %d (guarded %d, attacks %d), costs %s' % (
         len(counts), sum(1 for c in counts if c['yeller'] >= 0 and c['result'] > 1), len(moves),
         sum(1 for m in moves if m['log']), sum(1 for m in moves for x in m['log'] if x[0] == 'attack'), costs))

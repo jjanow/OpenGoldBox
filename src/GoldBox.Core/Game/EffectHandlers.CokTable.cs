@@ -176,6 +176,8 @@ public sealed partial class EffectHandlers
             return true;
         if (CokE3(e.Routine, c, node, removed)) // group E3 (EffectHandlers.CokE3.cs)
             return true;
+        if (CokS2(e.Routine, c, node, removed)) // lane S2's (EffectHandlers.CokS2.cs)
+            return true;
         switch (e.Kind)
         {
             case CokEffectKind.Own:

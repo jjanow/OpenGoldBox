@@ -11,7 +11,7 @@ namespace GoldBox.Core.Tests;
 /// <summary>
 /// CoK's camp rules against the program (tools/scripts/cok_camp_oracle.py, fixture cok/program-v1.2/camp.json): the
 /// moons' midnight step <c>tpov_00af:0143</c>, the clock carry <c>tpov_00af:0459</c>, the slots left
-/// <c>tpov_009a:0700</c> and Memorize's moon bonus <c>tpov_009a:0b24</c>.
+/// <c>tpov_009a:0700</c>, Memorize's moon bonus <c>tpov_009a:0b24</c> and the refusal check <c>tpov_009a:08d8</c>.
 /// </summary>
 public class CokCampProgramTests
 {
@@ -171,5 +171,30 @@ public class CokCampProgramTests
         }
         Assert.True(k >= 150, $"{k} trials");
         Assert.True(bad.Count == 0, string.Join("\n", bad.Take(30)));
+    }
+
+    /// <summary>tpov_009a:08d8: Cast is refused while the area word [DS:4B28]+0x1CA ($4BE5) is non-zero; any activity
+    /// when status +0x188 is 1 or in play +0x189 is 0 (s222: this used to read PoR's $49E5).</summary>
+    [OracleFact]
+    public void Refusal_check_matches_the_program()
+    {
+        var bad = new List<string>();
+        int k = 0;
+        foreach (var t in Section("check"))
+        {
+            var m = new EclMemory(profile: EclProfiles.Cok12);
+            m.Write(CampSpells.NoMagicCell(m), (ushort)t.GetProperty("area").GetInt32());
+            var rec = new byte[EclProfiles.Cok12.RecordSize];
+            rec[0x188] = (byte)t.GetProperty("status").GetInt32();
+            rec[0x189] = (byte)t.GetProperty("inPlay").GetInt32();
+            var c = new EclCharacter(rec, EclProfiles.Cok12.RecordSize);
+            var r = CampSpells.Check((CampActivity)t.GetProperty("activity").GetInt32(), c, m);
+            bool ok = t.GetProperty("al").GetInt32() == 1;
+            if ((r == CampRefusal.None) != ok || (t.GetProperty("line").GetInt32() == 1) == ok)
+                bad.Add($"{k}: activity {t.GetProperty("activity")} area {t.GetProperty("area")} -> {r}, program al {(ok ? 1 : 0)}");
+            k++;
+        }
+        Assert.Equal(CampSpells.CotabAntiMagicCell, CampSpells.NoMagicCell(new EclMemory(profile: EclProfiles.Cok12)));
+        Assert.True(bad.Count == 0, string.Join("\n", bad.Take(10)));
     }
 }

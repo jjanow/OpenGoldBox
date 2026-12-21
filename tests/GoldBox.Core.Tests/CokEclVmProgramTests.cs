@@ -362,6 +362,75 @@ public class CokEclVmProgramTests
         Done(fails, n, 200);
     }
 
+    private sealed class Walls(Dictionary<(int, int, int), int> walls) : IWallMap
+    {
+        public int WallType(int x, int y, int face) => walls.GetValueOrDefault((x, y, face));
+    }
+
+    /// <summary>
+    /// The view distance <c>tpov_004e:04a9</c> (COMBAT's cap on $7EC1) through <see cref="EncounterHost.ViewDistance"/>:
+    /// outdoors ($4BE6 = 0) $7EC1 := 2 and 2; else the squares ahead up to two while no wall faces the party (the wall
+    /// reader tpov_010b:06a2 trapped in the oracle, answering from the case's table), $7EC1 untouched.
+    /// </summary>
+    [OracleFact]
+    public void View_distance_matches_the_program()
+    {
+        var fails = new List<string>();
+        int n = 0;
+        foreach (var c in Part("view").EnumerateArray())
+        {
+            n++;
+            var walls = new Dictionary<(int, int, int), int>();
+            foreach (var w in c.GetProperty("walls").EnumerateArray())
+                walls[(w[0].GetInt32(), w[1].GetInt32(), w[2].GetInt32())] = w[3].GetInt32();
+            var m = new EclMemory(profile: EclProfiles.Cok12) { Party = new EclParty { CurrentIndex = 0 } };
+            var host = new EncounterHost(m, new ScriptedEclHost(), new ScriptedEncounterUi(), new RecordingCombatRunner())
+            {
+                CurrentBlock = () => 1,
+                Map = new Walls(walls),
+            };
+            m.Position.X = (byte)I(c, "x");
+            m.Position.Y = (byte)I(c, "y");
+            m.Position.Facing = (byte)I(c, "facing");
+            m.StoreRaw(0x4BE6, (ushort)I(c, "viewflag"));
+            EncounterHost.WriteCell(m, EncounterHost.Distance, 0x1234);
+            int d = host.ViewDistance();
+            int cell = EncounterHost.ReadCell(m, EncounterHost.Distance);
+            Check(fails, n, d == I(c, "al") && cell == I(c, "distance"),
+                $"({I(c, "x")}, {I(c, "y")}) facing {I(c, "facing")} flag {I(c, "viewflag")}: {d} / {cell:X}, program {I(c, "al")} / {I(c, "distance"):X}");
+        }
+        Done(fails, n, 240);
+    }
+
+    /// <summary>
+    /// The movement range <c>tpov_004e:1f8b</c> (ENCMENU's fastest and slowest over the list at DS:609A) against
+    /// <see cref="EncounterRules.PartySpeed"/>: movement rec 0x198, doubled (byte shift) with effect 0x27, else halved
+    /// with 0x2A, both ends starting from the first record's raw byte.
+    /// </summary>
+    [OracleFact]
+    public void Movement_range_matches_the_program()
+    {
+        var fails = new List<string>();
+        int n = 0;
+        foreach (var c in Part("speed").EnumerateArray())
+        {
+            n++;
+            var list = new List<EclCharacter>();
+            foreach (var r in c.GetProperty("records").EnumerateArray())
+            {
+                var ch = new EclCharacter(new byte[CokEclMonsters.RecordSize], CokEclMonsters.RecordSize, CreatureLayout.Cok);
+                ch[CreatureField.Movement] = (byte)I(r, "move");
+                foreach (var id in r.GetProperty("effects").EnumerateArray())
+                    ch.Effects.Add([(byte)id.GetInt32(), 0, 0, 0, 0, 0, 0, 0, 0]);
+                list.Add(ch);
+            }
+            var (fast, slow) = EncounterRules.PartySpeed(list);
+            Check(fails, n, fast == I(c, "fastest") && slow == I(c, "slowest"),
+                $"{fast}/{slow}, program {I(c, "fastest")}/{I(c, "slowest")}");
+        }
+        Done(fails, n, 200);
+    }
+
     /// <summary>
     /// SAVE of a text (<c>tpov_004e:1138</c>): the bytes go to addr, addr+1, ... and a 0 after them in the region's
     /// array, $7C00 itself takes the current character's name (at most 15), other addresses store nothing.

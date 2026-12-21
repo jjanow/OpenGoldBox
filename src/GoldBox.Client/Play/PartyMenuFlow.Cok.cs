@@ -20,6 +20,10 @@ public sealed class CokMenuHooks
     /// <summary>The roster folder (<c>NAME.WHO</c> / <c>.STF</c> / <c>.SFX</c>) Add lists and Remove writes.</summary>
     public string? RosterFolder { get; init; }
 
+    /// <summary>PROGRAM 0 (<c>tpov_003e:3473</c> → <c>tpov_00a4:01b4</c>): set while the menu runs on the running game
+    /// (a training hall: Train and K offered while $7EA8 is set); Begin then goes back to the running script.</summary>
+    public PorGame? Hall { get; set; }
+
     /// <summary>The module's texts (<see cref="Data.Cok.CokTextCatalog"/>).</summary>
     public IReadOnlyDictionary<string, string> Texts { get; init; } = new Dictionary<string, string>();
 }
@@ -30,7 +34,7 @@ public sealed class CokMenuHooks
 /// Train <c>:4d9e</c> and K <c>:5812</c> are
 /// <see cref="CokTrain"/> / <see cref="CokKnight"/>; Add <c>:37a2</c>, Remove and Drop <c>:2668</c> are
 /// <see cref="CokAdd"/>, <see cref="CokRemove"/> and <see cref="CokDrop"/>. Create <c>FUN_3738_06dd</c>, Modify
-/// <c>:28fa</c> and I <c>:5cc7</c> are not read [?]: those say so. A new game starts from a Load of a save whose $4BF2 is 0 (the shipped SAVGAMA.DAT: the area loop's script 36).
+/// <c>:28fa</c> and I <c>:5cc7</c> are not read [?]: those say so. A new game starts from Add with no Load (<see cref="PorGame.CokNewGame"/>, the start-up's state) or a Load of a save whose $4BF2 is 0 (the shipped SAVGAMA.DAT); Begin's area loop then starts script 36.
 /// </summary>
 public sealed partial class PartyMenuFlow
 {
@@ -38,11 +42,22 @@ public sealed partial class PartyMenuFlow
     public CokMenuHooks? Cok { get; init; }
 
     private PorGame? _cokGame;
+    private char _cokLoadedSlot = 'A';
 
     private void RunCok()
     {
         var hooks = Cok!;
-        byte modeAtEntry = 4; // DS:4B49 at start-up [?]: SotSB's 4 taken (the start-up's value not read)
+        if (hooks.Hall is { } running)
+        {
+            // PROGRAM 0 (tpov_003e:3473): the same routine on the running game
+            _cokGame = running;
+            Party = running.Memory.Party ??= new EclParty();
+            GameMemory = running.Memory;
+        }
+        // DS:4B49 kept in a local and set to 0 (the start-up tpov_0061:005b stores 4; CokGame() makes Add's new game at 0)
+        byte modeAtEntry = hooks.Hall?.Memory.GameMode ?? 4;
+        if (hooks.Hall is { } h0)
+            h0.Memory.GameMode = 0;
         bool saved = false; // DS:5885
         bool[]? enabled = null;
         void NotRead(CokMenuEntry e) => _notice = texts.NotBuilt(e.ToString()); // the entry's routine not read [?]
@@ -90,10 +105,16 @@ public sealed partial class PartyMenuFlow
             {
                 if (!CokStartMenu.BeginAllowed(Party.Members.Count, demo: false) || _cokGame is not { } g)
                     return false;
+                // PROGRAM 0's menu after a Load: the loaded game entered as the start menu's Begin enters it (the running
+                // script ends here; HallBeginLoadedException, SotSB's path: CoK's loader and entry are SotSB's)
+                if (hooks.Hall is { } hallGame && !ReferenceEquals(g, hallGame))
+                    throw new HallBeginLoadedException(g, modeAtEntry, _cokLoadedSlot, sotsb: true);
                 g.Memory.GameMode = modeAtEntry; // DS:4B49 restored
                 g.Memory.Write(CokStartMenu.HallCell, 0); // $7EA8 := 0 at the routine's end
+                if (hooks.Hall is not null)
+                    return true; // PROGRAM 0: back to the running script
                 Started = g;
-                g.RunSotsbBegin(); // the loaded game's entry, as PorGame.FromCokSave enters it
+                g.RunSotsbBegin(); // after a Load the loaded game's entry; after Add with no Load CokNewGame's: script 36
                 return true;
             },
             Exit = () =>
@@ -158,6 +179,7 @@ public sealed partial class PartyMenuFlow
             return;
         }
         _cokGame = g;
+        _cokLoadedSlot = slot;
         Party.Members.Clear();
         if (g.Memory.Party is { } p)
             Party.Members.AddRange(p.Members);

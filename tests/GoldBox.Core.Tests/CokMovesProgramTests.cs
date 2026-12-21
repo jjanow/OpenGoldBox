@@ -166,6 +166,43 @@ public class CokMovesProgramTests
         Assert.True(guarded > 10 && attacks > 10, $"only {guarded} guarded moves, {attacks} attacks");
     }
 
+    [OracleFact]
+    public void Free_attacks_match_tpov_0088_0986()
+    {
+        var fails = new List<string>();
+        int n = 0, attacks = 0;
+        foreach (var c in Root.Value.GetProperty("free").EnumerateArray())
+        {
+            n++;
+            var k = Build(c);
+            var all = k.All;
+            foreach (var w in c.GetProperty("weapons").EnumerateObject())
+                all[int.Parse(w.Name)].Items.Add(Convert.FromHexString(w.Value.GetString()!));
+            int kill = c.TryGetProperty("kill", out var kl) ? kl.GetInt32() : -1;
+            k.Fight.MakeAttackSeam = (a, d, behind) =>
+            {
+                int i = all.IndexOf(a);
+                k.Log.Add($"attack {i} {all.IndexOf(d)} {(behind ? 1 : 0)} {k.Fight.Record(a)[CombatRecord.AttackPhase]} " +
+                          $"{a.Record[0x18F]} {a.Record[0x190]}");
+                k.Fight.Record(a).Other = Scribble;
+                if (kill == i)
+                    all[0][FightRules.InPlay] = 0;
+                return new FightRules.AttackOutcome(false, d[FightRules.InPlay] == 0, false, 0, 0);
+            };
+            k.Fight.PanelShown = m => k.Log.Add($"panel {all.IndexOf(m)}");
+            var moves = new FightMoves(k.Map);
+            k.Fight.Moves = moves;
+            moves.FreeAttacksCotab(k.Fight, all[0], c.GetProperty("dir").GetInt32());
+            attacks += k.Log.Count(l => l.StartsWith("attack"));
+            string want = string.Join("; ", c.GetProperty("log").EnumerateArray()
+                .Select(e => string.Join(' ', e.EnumerateArray().Select(x => x.ToString()))));
+            Check(fails, n, "log", string.Join("; ", k.Log), want);
+            Compare(fails, n, c, k);
+        }
+        Done(fails, n, 400);
+        Assert.True(attacks > 20, $"only {attacks} free attacks");
+    }
+
     /// <summary>The CoK record's far pointers (effect list +0xE3, next +0x17F, items and combat record to +0x187) are the
     /// program's heap: left out.</summary>
     private static readonly (int From, int To)[] Pointers = [(0xE3, 0xE8), (0x17F, 0x188)];

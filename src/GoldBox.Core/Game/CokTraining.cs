@@ -260,6 +260,9 @@ public sealed class CokTraining
         return S((byte)b);
     }
 
+    /// <summary>Create's HP roll: <c>:4b3a(classes, 0xFF, record)</c> (every class held, the creation case).</summary>
+    public void CreateHp(EclCharacter c, int classes, Func<int, int, int> roll) => Hp(c, classes, 0xFF, roll);
+
     /// <summary><c>:4b3a(classes, trained, record)</c>.</summary>
     private void Hp(EclCharacter c, int classes, byte trained, Func<int, int, int> roll)
     {

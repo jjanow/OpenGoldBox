@@ -97,4 +97,22 @@ public static partial class CokShop
     /// is not null (<paramref name="hasStock"/>).
     /// </summary>
     public static (bool Money, bool Items) Loot(uint[] pool, bool hasStock) => (PoolHasMoney(pool), hasStock);
+
+    /// <summary>
+    /// The copy step tpov_004a:034c (Buy's, and the after-combat item Take's, tpov_0047:0ec5): the carry check
+    /// tpov_00a8:32b0 (<paramref name="canCarry"/>, <see cref="CanCarry(EclCharacter, byte[], Action{EclCharacter}?)"/>
+    /// live; refused: false, nothing moves), else a copy of the item (its next pointer +0x2A..+0x2D cleared) appended at
+    /// the end of the character's list and the recalculation tpov_00e6:0d20 (<paramref name="recalc"/>). The loot then
+    /// unlinks and frees the original from the treasure list; the shop keeps it.
+    /// </summary>
+    public static bool GiveCopy(EclCharacter c, byte[] item, Func<byte[], bool> canCarry, Action recalc)
+    {
+        if (!canCarry(item))
+            return false;
+        var copy = (byte[])item.Clone();
+        Array.Clear(copy, 0x2A, 4); // the next pointer
+        c.Items.Add(copy);
+        recalc();
+        return true;
+    }
 }

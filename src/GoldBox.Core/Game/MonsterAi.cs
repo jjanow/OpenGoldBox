@@ -860,12 +860,16 @@ public sealed partial class MonsterAi : IFightController
     /// the creature's 0xA0, when 0x3D = 0x53, or when cursed (0x36).
     /// </summary>
     public static byte WeaponPriority(Fight f, EclCharacter c, byte[] item) =>
-        WeaponPriority(f.Items, c, item, f.Record(c).Other, c[HandsUsed]);
+        WeaponPriority(f.Items, c, item, f.Record(c).Other, c[HandsUsed], f.Cok);
 
     /// <summary>0xBE4D over the base item table: <paramref name="target"/> is the combat record's +0x0A (null outside a
     /// fight), <paramref name="handsUsed"/> the 0x100 the test reads (0xBF8A has taken the weapon's and off-hand's hands
-    /// off it). The weapon sets option (<see cref="WeaponSets"/>) uses it for its default sets.</summary>
-    public static byte WeaponPriority(BaseItemTable items, EclCharacter c, byte[] item, EclCharacter? target, byte handsUsed)
+    /// off it). The weapon sets option (<see cref="WeaponSets"/>) uses it for its default sets. CoK's
+    /// <c>tpov_005b:14ca</c> (<paramref name="cok"/>) is the same code with its own item type for the undead branch,
+    /// 0x36 where Curse has 0x55 (the target's +0xDA, <see cref="CreatureField.UndeadTurnIndex"/>; s222 C2,
+    /// CokFightProgramTests).</summary>
+    public static byte WeaponPriority(BaseItemTable items, EclCharacter c, byte[] item, EclCharacter? target, byte handsUsed,
+        bool cok = false)
     {
         if (items.Sotsb)
             return WeaponPrioritySotsb(items, c, item, handsUsed);
@@ -876,7 +880,7 @@ public sealed partial class MonsterAi : IFightController
             p = (byte)(p + (sbyte)item[CombatRules.ItemPlus] * 8);
         if ((sbyte)B(11) > 0)
             p = (byte)(p + (sbyte)B(11) * 2);
-        if (t == 0x55 && target is { } o && (sbyte)o[CreatureField.UndeadTurnIndex] > 0)
+        if (t == (cok ? CokUndeadWeaponType : 0x55) && target is { } o && (sbyte)o[CreatureField.UndeadTurnIndex] > 0)
             p = 8;
         if ((B(BaseItemTable.Flags) & 8) != 0)
             p = (byte)(p + (B(BaseItemTable.RateOfFire) - 1) * 2);
@@ -892,6 +896,9 @@ public sealed partial class MonsterAi : IFightController
             p = 0;
         return p;
     }
+
+    /// <summary>CoK's item type that is worth 8 against a turnable target (<c>tpov_005b:14ca</c>; Curse's 0x55).</summary>
+    public const int CokUndeadWeaponType = 0x36;
 
     /// <summary>The hands-used byte 0x100 as START 0x1758 rebuilds it: Σ base byte 1 of the readied items (byte).</summary>
     public static void RecalcHands(Fight f, EclCharacter c)

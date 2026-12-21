@@ -1,0 +1,10 @@
+{
+  "tpov_0116:0077": ["N", "display: writes only screen/view cells and sounds (C4 s221 reading); presentation is ours, s193"],
+  "tpov_0116:00fc": ["N", "display: writes only screen/view cells and sounds (C4 s221 reading); presentation is ours, s193"],
+  "tpov_0116:0500": ["N", "redraw of the combat view (C4 s221 reading, trapped in cok_c4_moves_oracle.py); presentation is ours, s193"],
+  "tpov_0116:096b": ["N", "icon draw (C4 s221 reading, trapped in cok_c4_moves_oracle.py); presentation is ours, s193"],
+  "tpov_0116:12ef": ["N", "display; arena +4/+5 reset after (C4 s221 reading); presentation is ours, s193"],
+  "tpov_0088:2beb": ["N", "missile flight drawing (called from :1a45 with the ammo, and with the readied weapon for types 0x1C/0x1D); presentation is ours, s193"],
+  "tpov_0088:0986": ["P", "ported FightMoves.Cok.cs FreeAttacksCok (routed FightMoves.Cotab.cs FreeAttacksCotab when fight.Cok); oracle kind 'free' in cok_c4_moves_oracle.py, fixture c4_moves.json; C# fact not written yet (s222 C1 stopped)"],
+  "tpov_0088:1a45": ["P", "spent-ammo part ported FightRules.DropSpentWeaponCok (gate 3086 type 0x43, +0x3D 0x17 refusal, copy after DS:60A2); CokDropProgramTests passes vs cok_c1_drop_oracle.py; attack body :1579 not compared"]
+}

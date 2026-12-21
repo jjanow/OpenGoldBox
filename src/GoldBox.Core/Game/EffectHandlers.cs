@@ -511,7 +511,8 @@ public sealed partial class EffectHandlers : IFightEffects
 
     /// <summary>0x2BEF4: the first instance of each effect in DS:0C14 leaves a creature that drops. Curse
     /// (<c>tpov_00e3:15ab</c>): its own 19 ids (<see cref="Fight.CotabDroppedEffects"/>), then a creature with 0x4D
-    /// whose NPC byte is 0xB3 goes to the party side.</summary>
+    /// whose NPC byte is 0xB3 goes to the party side. CoK (<c>tpov_00db:1440</c>): its 16 ids
+    /// (<see cref="CokDroppedEffects"/>), then the same side change (+0xE7, +0x18A).</summary>
     public void RemoveEffectsHp0(EclCharacter c)
     {
         if (PodRolls)
@@ -519,7 +520,7 @@ public sealed partial class EffectHandlers : IFightEffects
             RemoveEffectsHp0Pod(c); // PoD tpov_00e2:15a0 (EffectHandlers.PodDrop.cs)
             return;
         }
-        foreach (var id in Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
+        foreach (var id in Cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
         if ((Cotab || Sotsb) && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
             c[Hostile] = 0;

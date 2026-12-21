@@ -19,7 +19,7 @@ public sealed partial class EffectHandlers
     public void CallHandler(byte id, EclCharacter c, byte[]? node, bool removed)
     {
         HandlerObserver?.Invoke(id, c, node, removed);
-        if (HandlersObservedOnly)
+        if (HandlersObservedOnly || (NestedHandlersObservedOnly && _handlerDepth > 0))
             return;
         // A handler whose removal call removes its own record again (the program unlinks it after the call) recurses
         // until the stack runs out, in the program as here: stopped at a depth no real chain reaches.
@@ -48,6 +48,10 @@ public sealed partial class EffectHandlers
     /// <summary>[Test seam] Handlers are only told to <see cref="HandlerObserver"/>, not run (the oracle of
     /// <c>tpov_00db:01e9</c> traps the handler call <c>tpov_00db:01a8</c>).</summary>
     internal bool HandlersObservedOnly { get; set; }
+
+    /// <summary>[Test seam] Handlers called from a handler are only told to <see cref="HandlerObserver"/>, not run (the
+    /// E3 oracle traps the nested call <c>tpov_00db:01a8</c>); the outer one runs.</summary>
+    internal bool NestedHandlersObservedOnly { get; set; }
 
     private void CallHandlerOnce(byte id, EclCharacter c, byte[]? node, bool removed)
     {

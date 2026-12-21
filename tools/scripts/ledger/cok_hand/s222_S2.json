@@ -1,0 +1,74 @@
+{
+ "tpov_0065:05c3": [
+  "P",
+  "s222 S2: EffectHandlers.CokS2.cs CokSlowDrain/CokOnePoint (id 15) = program on every trial of CokEffectsE3Tests (oracle cok_effects_e3_oracle.py, fixture effects_e3.json); live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:35; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:07b5": [
+  "P",
+  "s222 S2: EffectHandlers.CokS2.cs CokSpiritualHammer (id 23, type 6 / 0x79 / kind 0x80); CokEffectsE3Tests with CokHammerAsProgram (oracle now traps GetMem/FreeMem, logs the appended item bytes); original bug fixed (hammer never readied: the second search steps past it), not yet logged in docs/re/original-bugs.md [?]; live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:38; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:0d19": [
+  "P",
+  "s222 S2: CokS2 id 34: CoK handlers 43, 44 via CallHandler; CokEffectsE3Tests compares the nested handler ids (NestedHandlersObservedOnly seam); live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:41; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:0d7c": [
+  "P",
+  "s222 S2: EffectHandlers.CokS2.cs CokConfusion (id 35, CoK ids 0x6F / 0x4D, handler 77; Curse used 0x8E / 0x89, outside CoK's table); CokEffectsE3Tests all trials; live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:46; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:1504": [
+  "P",
+  "s222 S2: CokS2 id 44 (00ba(10, 0x2C), HP<2: 0x1F if not found, else 1 point); CokEffectsE3Tests; live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:49; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:1acd": [
+  "P",
+  "s222 S2: CokS2 id 62 (00ba(0x3C, 0x3E), heal 21ea(1,1), healed 25f9); CokEffectsE3Tests; live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:61; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:1b18": [
+  "P",
+  "s222 S2: CokS2 id 63 (spell level DS:31B4 + 16 x spell < 4 -> 009b(0)); CokEffectsE3Tests with the CoK kit's spell table (spells past the table skipped: random cell); live: EffectHandlers.Handlers.cs:64 CokDispatch -> EffectHandlers.CokTable.cs:179 CokS2 -> EffectHandlers.CokS2.cs:66; the fight-side chain above CallHandler not re-traced this lane (stopped early) -> still P"
+ ],
+ "tpov_0065:009b": [
+  "P",
+  "s222 S2: decompile = Curse tpov_0064:0019 (cells moved) = EffectHandlers.cs Nullify; exercised by id 63 in CokEffectsE3Tests; no own oracle"
+ ],
+ "tpov_0065:0115": [
+  "P",
+  "s222 S2: decompile = Curse tpov_0064:0087 (DS:6B2E++, DS:6B3B++), Prayer's sub-call; id 49 (16ef) checked in CokEffectsE3Tests"
+ ],
+ "tpov_0065:3e9f": [
+  "P",
+  "s222 S2: empty routine (RETF), as Curse's partner; nothing to port"
+ ],
+ "tpov_00db:2510": [
+  "P",
+  "s222 S2: empty unit init, as Curse's; nothing to port"
+ ],
+ "tpov_00db:1440": [
+  "P",
+  "s222 S2: EffectHandlers.RemoveEffectsHp0 now uses EffectHandlers.CokDroppedEffects (16 ids from DS:0DB4, was Curse's 19) + 0x4D/0xB3 side change; CokDropEffectsProgramTests (new oracle tools/scripts/cok_drop_oracle.py, fixture drop.json, 60 trials); Fight.Cotab.cs:43/341 (C2) still use Curse's list -> note for main; live chain not traced"
+ ],
+ "tpov_00db:0352": [
+  "P",
+  "s222 S2: decompile = Curse tpov_00e3:027a on the CoK layout (list DS:609A, next +0x17F, range 6 for 0x31) = EffectHandlers.TriggerEffect; no oracle"
+ ],
+ "tpov_00db:1062": [
+  "P",
+  "s222 S2: decompile = Curse 1245 on CoK cells; port in Fight.CokAttack.cs (C2); not re-checked here"
+ ],
+ "tpov_00db:1261": [
+  "P",
+  "s222 S2: decompile = Curse 13cc (DS:6B34 = count; 1216 dice); equal, used as dice trap in E3 oracle"
+ ],
+ "tpov_00db:14b7": [
+  "P",
+  "s222 S2: decompile = Curse 164d (find, message, remove); equal by reading; no oracle"
+ ],
+ "tpov_00db:151a": [
+  "P",
+  "s222 S2: decompile = Curse 16b0 (param2 + 100, or param1 + 1 when param2 = 0x12); equal by reading; no oracle"
+ ],
+ "tpov_00db:22b7": [
+  "P",
+  "s222 S2: differs from Curse 24c7 (text first, +0x188=0, +0x189=1, +0x197=hp, DS:71AD around 0116:12ef in a fight); Core side is the CanRevive / CokEnterFight seams (CokD1/CokD6); not ported here [?]"
+ ]
+}

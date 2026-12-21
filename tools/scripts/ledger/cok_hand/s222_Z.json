@@ -1,0 +1,42 @@
+{
+ "tpov_009a:08d8": [
+  "W",
+  "s222 main: NoMagicCell now gives $4BE5 on EclHandlerSet.Cok; CokCampProgramTests.Refusal_check_matches_the_program (cok_camp_oracle.py check, 200 cases); live: CampScreens.cs:797 -> CampSpells.Check"
+ ],
+ "tpov_00db:1440": [
+  "W",
+  "s222 main: Fight.CokDropEffects (CoK's 16 ids from DS:0DB4 + 0x4D/0xB3 side change) on the attack down path and Fight.DropEffects; CokDropEffectsProgramTests checks both RemoveEffectsHp0 and Fight.CokDropEffects against cok_drop_oracle.py (60 trials); live: Fight.Cotab.cs attack path"
+ ],
+ "tpov_0088:0986": [
+  "W",
+  "s222 main: FightMoves.FreeAttacksCok; CokMovesProgramTests.Free_attacks_match_tpov_0088_0986 (cok_c4_moves_oracle.py free, 600 cases, 32 attacks, CanTarget and weapon tests run for real); live: MoveOneCotab -> FreeAttacksCotab -> FreeAttacksCok"
+ ],
+ "tpov_0065:05c3": [
+  "W",
+  "s222 S2: EffectHandlers.CokS2.cs CokSlowDrain/CokOnePoint (id 15) = program on every trial of CokEffectsE3Tests (oracle cok_effects_e3_oracle.py, fixture effects_e3.json); live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ],
+ "tpov_0065:07b5": [
+  "W",
+  "s222 S2: EffectHandlers.CokS2.cs CokSpiritualHammer (id 23, type 6 / 0x79 / kind 0x80); CokEffectsE3Tests with CokHammerAsProgram (oracle now traps GetMem/FreeMem, logs the appended item bytes); original bug fixed (hammer never readied: the second search steps past it), not yet logged in docs/re/original-bugs.md [?]; live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ],
+ "tpov_0065:0d19": [
+  "W",
+  "s222 S2: CokS2 id 34: CoK handlers 43, 44 via CallHandler; CokEffectsE3Tests compares the nested handler ids (NestedHandlersObservedOnly seam); live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ],
+ "tpov_0065:0d7c": [
+  "W",
+  "s222 S2: EffectHandlers.CokS2.cs CokConfusion (id 35, CoK ids 0x6F / 0x4D, handler 77; Curse used 0x8E / 0x89, outside CoK's table); CokEffectsE3Tests all trials; live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ],
+ "tpov_0065:1504": [
+  "W",
+  "s222 S2: CokS2 id 44 (00ba(10, 0x2C), HP<2: 0x1F if not found, else 1 point); CokEffectsE3Tests; live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ],
+ "tpov_0065:1acd": [
+  "W",
+  "s222 S2: CokS2 id 62 (00ba(0x3C, 0x3E), heal 21ea(1,1), healed 25f9); CokEffectsE3Tests; live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ],
+ "tpov_0065:1b18": [
+  "W",
+  "s222 S2: CokS2 id 63 (spell level DS:31B4 + 16 x spell < 4 -> 009b(0)); CokEffectsE3Tests with the CoK kit's spell table (spells past the table skipped: random cell); live chain traced s222 main: PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers{Cok} -> CallHandlerOnce (EffectHandlers.Handlers.cs:64) -> CokDispatch -> CokS2 (EffectHandlers.CokTable.cs:179)"
+ ]
+}

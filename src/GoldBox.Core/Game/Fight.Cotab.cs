@@ -30,6 +30,17 @@ public sealed partial class Fight
             c[FightRules.Hostile] = 0;
     }
 
+    /// <summary>CoK's drop (<c>tpov_00db:1440</c>): the first record of each of
+    /// <see cref="EffectHandlers.CokDroppedEffects"/> leaves the creature, then the same 0x4D / 0xB3 side change
+    /// (CokDropEffectsProgramTests, cok_drop_oracle.py).</summary>
+    public static void CokDropEffects(EclCharacter c, IFightEffects effects)
+    {
+        foreach (var id in EffectHandlers.CokDroppedEffects)
+            FightRules.RemoveFirstEffect(c, id, effects);
+        if (c.HasEffect(CotabDropSideEffect) && c[CreatureField.Npc] == CotabDropSideNpc)
+            c[FightRules.Hostile] = 0;
+    }
+
     /// <summary>The drop list of a creature leaving play outside the attack (flee, surrender: PoR's 0x2BDF0, Curse's
     /// <c>tpov_00e3:14a7</c>): PoR's 0x2BEF4 (<see cref="FightRules.DroppedEffects"/>, with the miscast 74), Curse's
     /// <c>tpov_00e3:15ab</c> (<see cref="CotabDropEffects"/>).</summary>
@@ -39,6 +50,8 @@ public sealed partial class Fight
             PodDropEffects(c, f.Effects); // PoD tpov_00e2:15a0, run by PoD's out-of-play tpov_00e2:149c (s186 lane S3)
         else if (f.Sotsb)
             SotsbDropEffects(c, f.Effects); // tpov_0145:13e9
+        else if (f.Cok)
+            CokDropEffects(c, f.Effects); // tpov_00db:1440
         else if (f.Program == FightProgram.Cotab)
             CotabDropEffects(c, f.Effects);
         else
@@ -338,7 +351,10 @@ public sealed partial class Fight
         if (def[FightRules.InPlay] == 0)
         {
             down = true;
-            CotabDropEffects(def, Effects);
+            if (Cok)
+                CokDropEffects(def, Effects); // tpov_00db:1440
+            else
+                CotabDropEffects(def, Effects);
             Effects.Trigger(FightRules.TriggerHpZero, def, State);
             if (def[FightRules.InPlay] == 0 && Geometry is CombatMap map && map.OnMap(def))
                 map.Downed(def, State, sound: !State.FrontEndPlaysDowned);

@@ -1,0 +1,23 @@
+{
+"tpov_0044:0be1": ["N", "the heal list drawing (presentation is ours, s193): its cures and prices are CokTemple.Cure / Run, oracle-checked (CokTempleProgramTests); CoK's own list names (START.EXE image 0xBE2C, 41-byte rows) are not catalogued, the Client shows Curse's [?]"],
+"tpov_0044:0ea9": ["N", "the temple loop: a menu shell (presentation, s193); its effects are CokTemple's entries (W rows tpov_0044:0045..0b32) via VenueScreens.cs:220-222 CokHeal"],
+"tpov_0047:0df1": ["N", "the item page's first row (presentation, s193), as Curse's tpov_0045:0d2b"],
+"tpov_0047:0ec5": ["P", "after-combat treasure Take loop: its give step now runs CoK's tpov_004a:034c through CokShop.GiveCopy (s222 K; VenueScreens.cs TakeItem on CokItemRules), 034c oracle-checked through Buy (CokShopBuyProgramTests); the loop itself has no oracle; chain ClientPlayer.cs:1492 -> VenueScreens.Loot -> LootMenu VenueScreens.cs:448 -> ShellTreasure.Run -> TakeItem VenueScreens.cs:542"],
+"tpov_0047:1618": ["W", "FightRules.NpcTreasureShare on CreatureLayout.Cok (NPC 0xE7, share 0xE8, status 0x188, pool DS:6B0C); CokNpcShareProgramTests (oracle cok_npcshare_oracle.py, 400 cases, 256 takes); live: EclVm COMBAT -> EncounterHost.Combat (EncounterHost.cs:477/501) -> AfterCombatStep (:607) -> AfterCombatStepCotab (:611-613) -> NpcTreasureShare (:657); the window line is presentation"],
+"tpov_004a:07da": ["N", "the loot menu shell (B/V/T/P/S/A/E/H dispatch to tpov_00b3:0d01/0511/063a/1929/0fb1): presentation (s193); its entries are graded on their own rows"],
+"tpov_00b3:0b95": ["N", "coin row parser: the kind it returns equals the listed kind (G5 P3 B2 SI0 S4 C1 J6); the labels are now CoK's own (CokTextCatalog Msg.Coin*, CokProgramTests, s222 K)"],
+"tpov_00b3:0d01": ["N", "the Take menu (presentation, s193); its maximum (pool's low word, the original bug, fixed) is CokShop.TakeMaximum, its add is tpov_00b3:0a81 (W)"],
+"tpov_009a:0195": ["N", "builds a glyph string from DS tables 0x73E/0x65D or 0x718/0x591 for display: presentation"],
+"tpov_009a:08d8": ["P", "read s222 K: CampSpells.Check's body (Cast refused when the area word [DS:4B28]+0x1CA is non-zero; any activity when status +0x188 = 1 or +0x189 = 0). [?] bug in our port: NoMagicCell returns PoR's $49E5 for EclHandlerSet.Cok, CoK's cell is $4BE5 (region 0 base DS:4B28); no oracle yet"],
+"tpov_009a:1cea": ["P", "read s222 K: move up = CampParty.MoveUp (head goes to the tail, else swap with the previous) by hand; no CoK oracle"],
+"tpov_009a:1e42": ["P", "read s222 K: move down = CampParty.MoveDown (tail goes to the head, else swap with the next) by hand; no CoK oracle"],
+"tpov_009a:1fc1": ["P", "read s222 K: Order's loop (Select toggles, Up 0x48 -> :1cea, Down 0x50 -> :1e42, redraw tpov_00e6:07ba); no CoK oracle"],
+"tpov_009a:2126": ["P", "read s222 K: Drop (alone: quit question; else confirm, message by +0x189, remove, redraw); CampParty.Drop by hand; no CoK oracle"],
+"tpov_009a:2272": ["P", "read s222 K: difficulty menu Novice/Squire/Veteran/Adept/Champion sets the word [DS:4B28]+1000 (VM $4CF4) to 1..5; whether the Client ports it not checked [?]"],
+"tpov_009a:2384": ["P", "read s222 K: Speed on DS:4B38 (F and Down lower it while above 0, S and Up raise it while below 9); CampSettings.Faster/Slower by hand; no CoK oracle"],
+"tpov_00a8:0736": ["N", "pads a string with spaces to a length: presentation"],
+"tpov_00a8:36cc": ["N", "the Pick Character / Select Exit menu (returns 1 on S): presentation"],
+"tpov_00af:06d9": ["N", "rest-time number text: presentation"],
+"tpov_00af:0764": ["N", "rest-time display: presentation"],
+"tpov_00af:08a0": ["N", "rest-time menu drawing: presentation"]
+}

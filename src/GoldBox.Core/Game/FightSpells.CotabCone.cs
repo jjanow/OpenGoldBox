@@ -428,6 +428,24 @@ public sealed partial class FightSpells
     {
         if (!CotabCone(6, 3, range: CotabConeResidue(84), sideDir: CotabConeSideResidue(84)))
             return;
+        FearTargets(spell, 0x8E);
+    }
+
+    /// <summary>
+    /// <c>tpov_00ba:44ed</c> (id 84) Fear, CoK: Curse's <c>tpov_00c2:4ae2</c> instruction for instruction (decompiles
+    /// compared, s222 S1) on CoK's cone <c>tpov_00ba:1903</c>(6, 3, the aim DS:710F, the caster's square)
+    /// (<see cref="CokCone"/>, no stack residue: the fix as in Curse) and CoK's effect 0x6F (Curse 0x8E); the
+    /// combat record +0x10, auto byte +0x18B, NPC byte +0xE7 and last target +0x0A are the layout's fields.
+    /// </summary>
+    private void CokFear(int spell)
+    {
+        if (!CokCone(6, 3))
+            return;
+        FearTargets(spell, 0x6F);
+    }
+
+    private void FearTargets(int spell, byte effect)
+    {
         foreach (var t in Targets.ToList())
         {
             if (t is null)
@@ -438,7 +456,7 @@ public sealed partial class FightSpells
                 Event?.Invoke(t, spell, EffectEvent.Unaffected);
                 continue;
             }
-            Effects.AddEffectWithMessage(t, 0x8E, Duration(0x54), 0, true, 1, saved, EffectEvent.EffectGained,
+            Effects.AddEffectWithMessage(t, effect, Duration(0x54), 0, true, 1, saved, EffectEvent.EffectGained,
                 SpellText(spell));
             var rec = F.Record(t);
             rec[CombatRecord.Turned] = 1;

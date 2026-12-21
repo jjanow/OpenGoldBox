@@ -12,6 +12,9 @@ Usage: python3 -P cok_camp_oracle.py GAMEDIR OUT.json   (GAMEDIR: the CoK v1.2 f
 - ``slots``: tpov_009a:0700 (OVR 0x1AD6E)(level, class, var count) on random records: AL and the count byte.
 - ``bonus``: tpov_009a:0b24 (OVR 0x1B192), the Memorize screen's table: its flag (AL) and the moon bonus DS:7144, on
   random records and moon phases.
+- ``check``: tpov_009a:08d8 (OVR 0x1AF46)(activity), the camp's refusal check, on random records (status +0x188,
+  in play +0x189) and area words [DS:4B28]+0x1CA: AL and whether the refusal line tpov_00e6:1883 (OVR 0x37E29,
+  trapped) was shown. Added s222; its own seed (222) after the other parts, so their cases are unchanged.
 The seed is fixed (1). Nothing from the game is stored: inputs are random and the output is the program's answers.
 """
 import json
@@ -26,7 +29,8 @@ from por_emu import Emu  # noqa: E402
 REC, NEXT = 0x199, 0x17F
 AREA_PTR, CUR, HEAD = 0x4B28, 0x6096, 0x609A
 ADVANCE, NORMALISE, ICON = 0x2A9A1, 0x2ACB7, 0x4195A
-SLOTS_LEFT, TABLE = 0x1AD6E, 0x1B192
+SLOTS_LEFT, TABLE, CHECK = 0x1AD6E, 0x1B192, 0x1AF46
+LINE = 0x365A6 + 0x1883
 COUNT_CELL = 0xFF00  # a DS byte for 0700's near var count; the routines run here do not read it
 BONUS = 0x7144
 PHASE, COUNTER = 0x3F2, 0x3F8
@@ -132,7 +136,30 @@ def main(game, out):
         ax, _ = e.call(TABLE)
         bonus.append({'record': rec.hex(), 'phases': ph, 'al': ax & 0xFF, 'bonus': e.dsb(BONUS)})
 
-    json.dump({'moons': moons, 'clock': clock, 'slots': slots, 'bonus': bonus}, open(out, 'w'), indent=0)
+    lines = []
+
+    def line_trap(em):
+        lines.append(1)
+        em.pop_ret(12)
+    e.trap_ovr(LINE, line_trap)
+    rng2 = random.Random(222)
+    check = []
+    for _ in range(200):
+        a = area()
+        word = rng2.choice([0, 0, 1, 0x8000, 0xFFFF, rng2.randrange(0x10000)])
+        e.wb(a + 0x1CA, struct.pack('<H', word))
+        rec = bytearray(REC)
+        rec[0x188] = rng2.choice([0, 1, 1, 2, 3, rng2.randrange(256)])
+        rec[0x189] = rng2.choice([0, 1, 1, 1, rng2.randrange(256)])
+        member(rec)
+        act = rng2.choice([0, 1, 1, 1, 2, 2, 3, 3, 4])
+        lines.clear()
+        ax, _ = e.call(CHECK, args=(act,))
+        check.append({'activity': act, 'area': word, 'status': rec[0x188], 'inPlay': rec[0x189],
+                      'al': ax & 0xFF, 'line': len(lines)})
+
+    json.dump({'moons': moons, 'clock': clock, 'slots': slots, 'bonus': bonus, 'check': check}, open(out, 'w'),
+              indent=0)
 
 
 if __name__ == '__main__':

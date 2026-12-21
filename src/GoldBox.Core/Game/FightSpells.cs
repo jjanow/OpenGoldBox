@@ -907,7 +907,7 @@ public sealed partial class FightSpells : IFightSpells
                 2 => 2,
                 3 => 4,
                 4 => 6,
-                5 => t[EffectHandlers.Race] == 0 ? (byte)10 : (byte)20,
+                5 => t[EffectHandlers.Race] == (Cok ? 7 : 0) ? (byte)10 : (byte)20, // CoK tpov_00ba:24d8: race 7
                 _ => 20,
             };
             if (t[EffectHandlers.Status] != 1 && EffectHandlers.FindEffect(t, 0x35) is null && Globals.Ds4844 >= Ds4845)

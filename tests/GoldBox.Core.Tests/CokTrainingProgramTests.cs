@@ -15,11 +15,11 @@ public class CokTrainingProgramTests
     private const int Rec = 0x199;
     private static readonly string? File_ = Find();
 
-    private static string? Find()
+    private static string? Find(string name = "train.json")
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
-            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "cok", "program-v1.2", "train.json");
+            var p = Path.Combine(d.FullName, "tests", "fixtures-private", "cok", "program-v1.2", name);
             if (File.Exists(p))
                 return p;
         }
@@ -35,9 +35,9 @@ public class CokTrainingProgramTests
         }
     }
 
-    private static (byte[] Ds, JsonDocument Doc) Load()
+    private static (byte[] Ds, JsonDocument Doc) Load(string? file = null)
     {
-        var doc = JsonDocument.Parse(File.ReadAllBytes(File_!));
+        var doc = JsonDocument.Parse(File.ReadAllBytes(file ?? File_!));
         var root = doc.RootElement;
         var ds = new byte[0x10000];
         Convert.FromHexString(root.GetProperty("ds").GetString()!).CopyTo(ds, root.GetProperty("ds_base").GetInt32());
@@ -63,9 +63,24 @@ public class CokTrainingProgramTests
     }
 
     [OracleFact]
-    public void Train_matches_the_program()
+    public void Train_matches_the_program() => CheckTrain(null, 200, 50);
+
+    /// <summary>
+    /// Train in the scripts' training halls: ECL1 blocks 16, 17 and 18 store 127 into $7EA8 (the area +0x550) before
+    /// PROGRAM 0 (tpov_003e:3473 -> the start menu), so every class trains there; fixture
+    /// <c>cok/program-v1.2/train-hall127.json</c> (<c>cok_party_oracle.py GAMEDIR 600 hall127</c>).
+    /// </summary>
+    [OracleFact]
+    public void Train_in_the_scripts_hall_127_matches_the_program()
     {
-        var (ds, doc) = Load();
+        var file = Find("train-hall127.json");
+        Assert.NotNull(file);
+        CheckTrain(file, 200, 50);
+    }
+
+    private static void CheckTrain(string? file, int minCases, int minTrained)
+    {
+        var (ds, doc) = Load(file);
         using var _ = doc;
         var failures = new List<string>();
         int n = 0, skipped = 0, trained = 0;
@@ -145,7 +160,7 @@ public class CokTrainingProgramTests
             if (plan.Trains)
                 trained++;
         }
-        Assert.True(n >= 200 && trained >= 50, $"{n} cases, {trained} trained, {skipped} skipped");
+        Assert.True(n >= minCases && trained >= minTrained, $"{n} cases, {trained} trained, {skipped} skipped");
         Assert.True(failures.Count == 0, $"{failures.Count} of {n} differ:\n" + string.Join("\n", failures.Take(12)));
     }
 

@@ -4,6 +4,7 @@ unicorn) on made-up 409-byte records, for GoldBox.Core's CokTrainingProgramTests
 
 Usage (``python3 -P -E``; needs unicorn 2.x; the game files are untrusted data):
     cok_party_oracle.py GAMEDIR [N] > party.json
+    cok_party_oracle.py GAMEDIR N hall127 > train-hall127.json   (Train only, hall byte 127 as the scripts' halls)
 
 Modes, N cases each (default 300):
 - ``train``: Train tpov_00a4:4d9e (OVR 0x24FA7) on the current record DS:6096 with DS:4B58 (Create's flag) 0 or 1,
@@ -173,7 +174,8 @@ def record(rng):
     return r
 
 
-def train_cases(n, xp, seed):
+def train_cases(n, xp, seed, hall=None):
+    forced = hall
     rng = random.Random(seed)
     out = []
     for _ in range(n):
@@ -189,6 +191,8 @@ def train_cases(n, xp, seed):
         r[0x116:0x11A] = struct.pack('<i', max(0, x))
         bits = [2, 2, 8, 16, 32, 1, 4, 16]
         hall = rng.choice([0xFF, 0, bits[k], bits[k] | rng.randrange(256), rng.randrange(256)])
+        if forced is not None:
+            hall = forced
         creating = 1 if rng.random() < 0.25 else 0
         out.append({'mode': 'train', 'record': r.hex(), 'hall': hall, 'creating': creating,
                     'debug': 1 if rng.random() < 0.15 else 0,
@@ -436,7 +440,11 @@ def main():
     n = int(sys.argv[2]) if len(sys.argv) > 2 else 300
     o = Oracle(gamedir)
     xp = xp_table(o.e)
-    cases = train_cases(n, xp, 0x4D9E) + knight_cases(n, 0x5812) + advance_cases(n, 0x567F)
+    if len(sys.argv) > 3 and sys.argv[3] == 'hall127':
+        # Train only, in the scripts' training halls: ECL1 blocks 16-18 store 127 into $7EA8 before PROGRAM 0
+        cases = train_cases(n, xp, 0x7EA8, hall=0x7F)
+    else:
+        cases = train_cases(n, xp, 0x4D9E) + knight_cases(n, 0x5812) + advance_cases(n, 0x567F)
     out = [o.run(c) for c in cases]
     # the tables the routines read (dice DS:0B6E-0B89; class bits, XP rows, Con table and the recalculation's tables
     # in DS:3000-47FF), as cok_recalc_oracle.py dumps them

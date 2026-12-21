@@ -32,7 +32,29 @@ public sealed partial class PorGame
         CokMoons.Start(m);
     }
 
-    /// <summary>CoK's camp-save count limit: <c>tpov_009a:2c31</c> asks its question once $4C3C passes 9 (SotSB's 29).</summary>
+    /// <summary>
+    /// The new game's state on CoK (the start-up <c>tpov_0061:005b</c>, before the start menu <c>tpov_00a4:01b4</c>;
+    /// START's loop <c>root:01f8</c> then sets the disk DS:5782 := 1, or 2 and the speed DS:4B38 := 9 for the demo): the
+    /// 0x800-byte globals cleared, then $4BE6 = 1, $4BF2 = 0 (so Begin's area loop starts script 36, or the demo's 57),
+    /// the level word $4CF4 = 3 (the module's default level + 1, <see cref="CokEclMonsters.Level"/>; 3 = VETERAN for the
+    /// shipped game) and the moons $4CF9-$4CFB = 2 (<see cref="CokStartCells"/>); the square DS:6D85 = 7, 13 facing 0;
+    /// the wall-set slots (0, 1), (−1, −1), (−1, −1); speed 4, game mode DS:4B49 = 4, DS:4B4A = 0. SotSB's routine
+    /// (<see cref="SotsbNewGame"/>) with CoK's level word, facing, moons and demo disk. The shipped <c>SAVGAMA.DAT</c>
+    /// holds this state with six members (<c>CokNewGameTests</c>). Nothing runs: <see cref="RunSotsbBegin"/>.
+    /// </summary>
+    public static PorGame CokNewGame(IGameContent content, PorViewArt art, EclParty party, PorPlayer player, uint seed,
+        bool demo = false)
+    {
+        var g = SotsbNewGame(content, art, party, player, seed, demo);
+        var m = g.Memory;
+        m.Position.Facing = 0; // DS:6D87 := 0 (SotSB's start-up stores 2)
+        m.Disk = demo ? (byte)2 : (byte)1; // root:01f8: DS:5782 := 2 with the demo flag DS:4B4B
+        CokStartCells(m);
+        SotsbSaveGame.Store(m, CokDifficultyCell, (ushort)((int)Module.ModuleFeatures.Of(content).DefaultLevel + 1));
+        return g;
+    }
+
+    /// <summary>CoK's camp-save count limit:<c>tpov_009a:2c31</c> asks its question once $4C3C passes 9 (SotSB's 29).</summary>
     public const int CokCampSaveLimit = 9;
 
     /// <summary>
@@ -110,8 +132,7 @@ public sealed partial class PorGame
         Module.Por.PorEngineSave.IsEngineSave(savePath) && CokEngineSave.IsCok(Module.Por.PorEngineSave.Read(savePath));
 
     /// <summary>
-    /// <c>--area</c> on CoK (a test start): the new game's state (<see cref="SotsbNewGame"/>: CoK's loader and cells are
-    /// SotSB's, cok-save.md section 1) with <paramref name="party"/>, the square and the script's disk, then the block
+    /// <c>--area</c> on CoK (a test start): the new game's state (<see cref="CokNewGame"/>) with <paramref name="party"/>, the square and the script's disk, then the block
     /// entered as a NEWECL from no area does it (tpov_003e:0c9a: $4BF2 := the old id, here 0; the loader; the init
     /// vector), not through the area loop's entry: CoK's inits skip their LOADFILES when $4BF2 already names the block
     /// (block 32: <c>COMPARE [$4BF2],#32 / IFEQ / EXIT</c>, the loaded-game case whose map the loader brings). Without a
@@ -122,7 +143,7 @@ public sealed partial class PorGame
         uint seed, Action<PorGame>? started = null, EclParty? party = null)
     {
         int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
-        var g = SotsbNewGame(content, art, party ?? new EclParty(), player, seed);
+        var g = CokNewGame(content, art, party ?? new EclParty(), player, seed);
         g.Memory.Disk = (byte)disk;
         g.Memory.Position.X = (byte)x;
         g.Memory.Position.Y = (byte)y;

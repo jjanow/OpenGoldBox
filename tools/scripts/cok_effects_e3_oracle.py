@@ -12,7 +12,8 @@ wait or change state elsewhere are trapped and logged in order with their argume
 effect), :113a (saving throw, answers the trial's "save"), :00eb (status with text), :01e9 (remove effect), :1db7
 (non-weapon damage), :1216 (dice: answers the sum of the trial's scripted draws, logged), tpov_00e6:1883 / :228c (text
 lines), :2964 (actions end), :2888 (distance, answers 3), :2447 (effect search, answers not found), tpov_00db:01a8 (handler call), :20f7 (add with message), :21ea (heal,
-answers 1), :1261 (dice as :1216), tpov_00e6:25f9 / :0d20 / :196a / :0af6 / :1697 / :178b / :07ba, tpov_00db:22b7 and
+answers 1), :1261 (dice as :1216), tpov_00e6:25f9 / :0d20 / :196a / :0af6 / :1697 / :07ba, :178b (append item: the item's bytes), System GetMem /
+FreeMem (a private heap), tpov_00db:22b7 and
 tpov_0116:0bcb / :0bf3 / :0c1b (display and list calls, logged). Anything else runs for
 real; a trial that stops (an interrupt, no return) is kept with its error. The DS bytes 6B45..6BFF are watched too
 (writes there are cells Core may not model). Nothing from the game is stored: records are random bytes, the output is
@@ -27,6 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cok_oracle import CokEmu  # noqa: E402
 from por_emu import STACKSEG  # noqa: E402
+from unicorn.x86_const import UC_X86_REG_DX  # noqa: E402
 
 U65 = 0x10BE8   # GAME.OVR file offset of unit tpov_0065
 UDB = 0x33FAB   # tpov_00db
@@ -116,6 +118,9 @@ def trial(e, rng, rid):
             elif name == 'handler':
                 calls.append([name, a[5] & 0xFF, a[0] & 0xFF])
                 em.pop_ret(nbytes, 0)
+            elif name == 'drop2':  # tpov_00e6:178b(item, var record): the appended item's 0x3F bytes (s222 S2)
+                calls.append([name, em.rb(a[1] * 16 + a[0], 0x3F).hex(), who(a[3], a[2])])
+                em.pop_ret(nbytes, 0)
             elif name in ('status', 'remove', 'damage'):
                 calls.append([name] + a + [who(a[-1], a[-2])])
                 em.pop_ret(nbytes, 0)
@@ -135,6 +140,20 @@ def trial(e, rng, rid):
         em.pop_ret(4, sum(d) & 0xFF)
     for unit, off in DICE:
         e.trap_ovr(e.stubs[unit][0] + off, dice)
+
+    # System GetMem / FreeMem (START 0:A69F / 0:A6B4, as cok_effects_d5_oracle.py): a private heap, the block zeroed
+    # (no draw, so the other trials keep their random stream); FreeMem logged (s222 S2, Spiritual Hammer id 23).
+    def getmem(em):
+        seg, off = em.alloc(em.arg(0))
+        em.wb(seg * 16, bytes(em.arg(0)))
+        em.uc.reg_write(UC_X86_REG_DX, seg)
+        em.pop_ret(2, off)
+
+    def freemem(em):
+        calls.append(['free', em.arg(0)])
+        em.pop_ret(6)
+    e.trap_start(0, 0xA69F, getmem)
+    e.trap_start(0, 0xA6B4, freemem)
     out = dict(id=rid, removed=removed, fight=fight, save=save,
                recs=[bytes(x).hex() for x in recs], combat=bytes(combat).hex(), node=bytes(node).hex(),
                cells=bytes(cells).hex(), round=e.dsb(0x714B), dsb713c=e.dsb(0x713C))

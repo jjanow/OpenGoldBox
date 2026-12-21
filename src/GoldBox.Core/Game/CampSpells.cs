@@ -55,9 +55,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     public const ushort CotabAntiMagicCell = 0x4BE5;
 
     /// <summary>The game's no-magic cell: Curse's $4BE5 under Curse's and SotSB's handlers (SotSB <c>tpov_00e1:089c</c>:
-    /// the word [DS:67C6]+0x1CA), else PoR's $49E5.</summary>
+    /// the word [DS:67C6]+0x1CA) and CoK's (<c>tpov_009a:08d8</c>: the word [DS:4B28]+0x1CA), else PoR's $49E5.</summary>
     public static ushort NoMagicCell(EclMemory memory) =>
         memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
+            or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok
             ? CotabAntiMagicCell : AntiMagicCell;
 
     public SpellTable Table { get; } = table;

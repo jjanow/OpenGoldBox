@@ -359,7 +359,12 @@ public sealed partial class FightSpells
     private void CotabFumble(int spell, EclCharacter caster)
     {
         if (First is not { } t)
+        {
+            // No target: the program saves, adds and searches on the nil DS:744F (CoK DS:6FEB) all the same (low
+            // memory, rule (b): skipped), then still runs the resolution (CoK tpov_00ba:4801 under emulation, s222 S1)
+            Resolve(spell, 0, true, 0, 0, caster);
             return;
+        }
         F.DamageFlags = 0x40;
         byte id = Effects.SavingThrow(t, 4, 0) ? (byte)0x2A : (byte)0x1B;
         Effects.AddEffectWithMessage(t, id, Duration(0x56), 0, false, 0, false, EffectEvent.EffectGained,
