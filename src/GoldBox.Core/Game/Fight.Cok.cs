@@ -40,10 +40,21 @@ public sealed partial class Fight
 
     /// <summary>
     /// DS:71A7, the kender who yelled this fight (<see cref="CokYell"/>): cleared when the fight starts
-    /// (<c>tpov_005e:1c58</c>), compared by <c>tpov_0088:3f9f</c> and <c>tpov_00e6:2666</c> (not read [?]). While it is
-    /// set the menu offers no Yell (<c>tpov_0058:08d5</c>).
+    /// (<c>tpov_005e:1c58</c>), compared by <c>tpov_0088:3f9f</c> (not read [?]) and the enemy count <c>tpov_00e6:26e2</c>. While it is
+    /// set the menu offers no Yell (<c>tpov_0058:08d5</c>). Kept on the map too (<see cref="CombatMap.CokYeller"/>):
+    /// the enemy count <c>tpov_00e6:26e2</c> puts it first for a creature with effect 0x5B.
     /// </summary>
-    public EclCharacter? CokYeller { get; set; }
+    public EclCharacter? CokYeller
+    {
+        get => _cokYeller;
+        set
+        {
+            _cokYeller = value;
+            if (Geometry is CombatMap map)
+                map.CokYeller = value;
+        }
+    }
+    private EclCharacter? _cokYeller;
 
     /// <summary>The effect a yell gives (<c>tpov_00db:0023</c>: id 0x5B, permanent, parameter 0xFF; its handler, CoK's
     /// <c>tpov_0065:2cad</c>, is the effect table's).</summary>
@@ -64,23 +75,40 @@ public sealed partial class Fight
     {
         CokYeller = yeller;
         var got = new List<EclCharacter>();
-        foreach (var c in List.ToList())
+        if (Effects is not EffectHandlers h)
         {
-            if (c[FightRules.Status] != 0 || c[CombatRules.Int] <= 3 || c[FightRules.Hostile] == yeller[FightRules.Hostile]
-                || FightRules.IsHelpless(c))
-                continue;
-            if (Effects is not EffectHandlers h)
-            {
-                Diagnostics.Add($"(b) a host without the effect engine: {c.Name} not taunted");
-                continue;
-            }
-            if (h.SavingThrow(c, 4, 0)) // CoK's save tpov_00db:113a through the engine's save [?]
-                continue;
+            Diagnostics.Add("(b) a host without the effect engine: nobody taunted");
+            return got;
+        }
+        // CoK's save tpov_00db:113a(creature, type 4, bonus 0) through the engine's save [?]
+        foreach (var c in CokYellTargets(List.ToList(), yeller, c => h.SavingThrow(c, 4, 0)))
+        {
             h.AddEffectWithMessage(c, CokYellEffect, 0, 0xFF, false, 0, false, EffectEvent.EffectGained);
             CokYelled?.Invoke(c, yeller);
             got.Add(c);
         }
         return got;
+    }
+
+    /// <summary>
+    /// <c>tpov_00db:0023</c>'s walk: in list order, each creature that is okay (status 0), has Intelligence above 3, is on
+    /// another side than <paramref name="yeller"/> and is not helpless (<c>tpov_00e6:0cdb</c>, the ids DS:200C..200F =
+    /// <see cref="FightRules.HelplessEffects"/>) rolls its save (<paramref name="saves"/>, called in that order, only for
+    /// those); one that fails is yielded, before the next creature's save (the caller adds the effect there).
+    /// Oracle: tools/scripts/cok_yell_oracle.py (CokYellTests).
+    /// </summary>
+    public static IEnumerable<EclCharacter> CokYellTargets(IEnumerable<EclCharacter> list, EclCharacter yeller,
+        Func<EclCharacter, bool> saves)
+    {
+        foreach (var c in list)
+        {
+            if (c[FightRules.Status] != 0 || c[CombatRules.Int] <= 3 || c[FightRules.Hostile] == yeller[FightRules.Hostile]
+                || FightRules.IsHelpless(c))
+                continue;
+            if (saves(c))
+                continue;
+            yield return c;
+        }
     }
 
     /// <summary>Display hook (no game state): a creature got the yell's effect; the program's text is the creature's
@@ -110,8 +138,15 @@ public sealed partial class Fight
     private void RoundCok(out bool done)
     {
         FightRules.CountTeams(List, State);
+        var map = Geometry as CombatMap;
         foreach (var c in List)
+        {
             FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
+            // tpov_0088:0000 sets cast allowed (+1) from the probe before the rest: Curse's steps otherwise (the dex
+            // adjustment tpov_00e6:12f8, the movement tpov_0088:014d; compared s221 C3).
+            if (map is not null && map.CastBlockedCok(c))
+                Record(c)[CombatRecord.CastAllowed] = 0;
+        }
         EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // tpov_0058:0172: [DS:4B2C] + 0x596 := 0
         var order = FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random);
         TurnsSotsb(order, RunCokDeathThroes);
@@ -150,6 +185,22 @@ public sealed partial class Fight
             return;
         var list = _cokDeathThroes.ToList();
         _cokDeathThroes.Clear();
+        var h0 = Effects as EffectHandlers;
+        if (h0 is not null)
+            h0.CokInDeathThroes = true; // DS:6B96 := 1 (tpov_00db:237d), read by handler 67
+        try
+        {
+            RunCokDeathThroesList(list);
+        }
+        finally
+        {
+            if (h0 is not null)
+                h0.CokInDeathThroes = false; // DS:6B96 := 0 (tpov_00db:2509)
+        }
+    }
+
+    private void RunCokDeathThroesList(List<EclCharacter> list)
+    {
         foreach (var c in list)
         {
             CokDeathThroesShown?.Invoke(c);

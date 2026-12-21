@@ -14,6 +14,12 @@ Curse's partner is tpov_0057:0100. CoK differs in three ways, all ported in `Fig
   `FightRules.TurnOrderSotsb` (search limit 0x41, 0x48 slots), not Curse's per-turn pick. Each slot until the first
   empty one: the turn (tpov_0058:040b, Curse's :0281 unchanged), then the death throes (section 2).
 - **End of round** tpov_0058:0b6d is Curse's tpov_0057:09b3 unchanged.
+  Its first call is the clock tpov_00af:0549(1, 1): one minute, cell index 1 of the seven words from $4BC6, so the
+  word $4BC7 (area block DS:4B28 + 0x18E) counts the fight's rounds (three after the caravan fight). No instruction
+  names +0x18E through DS:4B28 (s221 F2 sweep of GAME.OVR and START.EXE: one read, tpov_00e6 near :2dfc, the time
+  text); the cells are written by index in :0549 / :0459. Ported: `Fight.EndOfRound` (Fight.cs) `MinutePassed` ->
+  `FightKit.WireClock` -> `CampTime.AdvanceOutsideCamp` -> `GameClock.Advance` (CoK moons);
+  `CokFightLoopTests.Each_round_adds_a_minute_to_4BC7`.
 
 `Fight.Round` branches to `RoundCok` and `Fight.Run` to `StartRoundsCok` when `Cok` is set (seam in `Fight.cs`).
 
@@ -75,7 +81,22 @@ Read in s220 (lane F) against SotSB tpov_0089 and Curse tpov_0057.
 - **Yell** tpov_00db:0023 (`Fight.CokYell`): DS:71A7 = the yeller; every creature on the other side that is not
   helpless and has Intelligence above 3 saves (type 4); a failed save gets effect 0x5B (hook `CokYelled`). DS:71A7 is
   cleared at the fight start (tpov_005e:1c58). The actions end after the yell. The effect 0x5B handler belongs to the
-  effects unit [?]; no oracle of the yell (its save tpov_00db:113a is ported, `CokExploreRolls`).
+  effects unit [?]. Oracle (s221 F2): `tools/scripts/cok_yell_oracle.py` runs :0023 with tpov_00e6:0cdb and :2447 for
+  real (`CokYellTests`, the target pick `Fight.CokYellTargets`).
+- **Menu keys** tpov_0058:0573 (read s221 lane F2; Curse :03ec): rec+0x189 = 0 ends the actions (tpov_00e6:2964);
+  combat record byte 0 non-zero runs tpov_00ba:1415 and ends. Else the loop: DS:6E0F = 1, the menu :08d5, then on the
+  extended flag DS:6E10. Plain: M Move :0d9c(0x20); V View (tpov_00a8:0d74, tpov_0088:0e80, not done: tpov_00e6:300f);
+  A Aim tpov_0088:3b80(..., 1, 0, 1, 0xFF); U Use (DS:6E0F = 2, tpov_00a8:17f9, 0088:0e80, 00e6:300f); C Cast
+  tpov_0088:28bd; T Turn tpov_0088:12b7, Y Yell tpov_00db:0023, each then ends the actions; D the Done menu :121c;
+  space: every creature with +0xE7 (npc) below 0x80 gets +0x18B (auto) = 0. Extended: 0x32 Alt-M toggles DS:7198
+  (texts CS:054E / CS:0557 through tpov_00e6:1827); 0x10 Alt-Q **and 0x1E Alt-A**: DS:72CE--, combat record +3 = 0x14,
+  :1604 on every creature, tpov_00fd:0c7b, delay 200, done; 0x2D Alt-X: tpov_0088:41e2 false prints CS:0561, true
+  tpov_0116:12ef(0, 3) and done. Not done: tpov_0116:12ef(1, 2), DS:71AC = 1, tpov_00e6:0af6, loop.
+  **Differences from Curse**: no cursor-key steps at the menu (Curse's :03ec steps through Move with the key), no
+  Alt-R (0x13), Alt-A is Alt-Q. C#: `FightMenu.CokMenuKey` (Fight.CokMenu.cs, `CokMenuKeyTests`); the Client's
+  CombatScreen takes no step keys at a CoK menu and answers Alt-A as Alt-Q. Whether :08d5's menu routine maps the
+  digits to cursor keys as Curse's does is not read [?] (moot at the menu: no extended key but 0x10/0x1E/0x2D/0x32
+  does anything).
 
 ## 8. After combat (tpov_0047)
 
@@ -93,14 +114,19 @@ ended-effect list and held-item hand-back (`AfterCombat.Cok.cs`). Oracle: `tools
   creature's highest level. Divisor ($7F3E - DS:883F) unsigned; 0 halts the original (run-time error 200), we give
   share 0 as Curse. 600 oracle cases match (share, pool, DS:43C4, treasure count).
 - **Award** :0379 is SotSB's tpov_0072:032b (`AwardSotsb`): 800 oracle cases match.
-- **Removal** :1493 is SotSB's tpov_0072:12b1. Summary :0b23 and NPC share :1618 as Curse (the CoK summary lines
-  not checked [?]).
+- **Removal** :1493 is SotSB's tpov_0072:12b1. NPC share :1618 as Curse.
+- **Summary** :0b23 (read and run under emulation s221, `AfterCombat.CokSummary`, `cok_after_oracle.py --summary`):
+  Curse's tpov_0045:0abc lines and state (row 3: fled / lost, $7EC7 = 0x80 / won the duel / the party won when a
+  hostile was found or a duel ran, else found treasure; fled frees the treasure list and zeroes the pool, share 0)
+  with SotSB's $4CF5 (globals +0x3EA) on top: while it is set, the found-treasure line gives way to the bank's two
+  lines on rows 5 and 7 (a withdrawal, a small bank fee) and the experience lines (row 5: the share each character, or the duelist,
+  receives; row 7) are left out. Then the press-enter menu.
 - **Hand-back** :185f (new): every item held away (DS:609E, `EncounterState.CokHeldItems`) goes back to its owner
   with bytes +0x2A..+0x2D cleared through tpov_004a:034c: the carry check tpov_00a8:32b0 (`CokCanCarry` seam), and an
-  item that does not fit is lost (the original prints a line, text not decoded [?]). DS:609E is filled by effect 67
+  item that does not fit is lost after the shop's "OverLoaded" line (tpov_004a CS:0341, shown through
+  tpov_00e6:007a; read s221). The temporary copy :185f makes is freed either way. DS:609E is filled by effect 67
   (tpov_0065:1dc5), not ported [?].
 
 ## 9. Not read yet
 
-Logic variants left: AI tpov_005b:004b, :0743, :095a, :0d49, :1608; placement tpov_005e:1379, :17f7; menu
-tpov_0058:0573. Normalised diff sizes are in `docs/plan/lanes/s219-B.md`.
+Logic variants left: AI tpov_005b:004b, :0743, :095a, :0d49, :1608; placement tpov_005e:1379, :17f7. Normalised diff sizes are in `docs/plan/lanes/s219-B.md`.

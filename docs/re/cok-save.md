@@ -55,9 +55,11 @@ wall set whose id is above 0 (`tpov_010b:1025`); last DS:4B4A := DS:4B49, DS:4B4
 
 **LoadChar** `tpov_009e:11e5`: the record cleared, then (with DS:713E = 0) read whole; the list pointers zeroed:
 0x143 items, 0xE3 effects, 0x183 (unnamed `[?]`), 0x17F next (four bytes each); then `.stf` and `.sfx` as above; then
-`tpov_00e6:0d20(record)` and `tpov_00f7:0433(record)` (the recalculations, not read `[?]`). Unlike SotSB's there is
+`tpov_00e6:0d20(record)` and `tpov_00f7:0433(record)` (the stat and class recalculations; `CokSaveGame.LoadChar`
+runs `EclVm.CokStatRecalc` and `CokClassRecalc`). Unlike SotSB's there is
 no 0x6D (paladin) step. **Join** `tpov_009e:1989`: +0x137 := 0xFF, appended to the list at DS:609A, made current
-(DS:6096), +0x137 := the lowest icon slot 0..7 no member holds.
+(DS:6096), +0x137 := the lowest icon slot 0..7 no member holds, $7F3E + 1, and `tpov_00f7:0433` again for an NPC (+0xE7 at
+least 0x80); read s221 (`CokSaveGame.Join`, also Add's join).
 
 The member writer `:0bed` sums 0x199 + 0x3F per item + 9 per effect for the room count; an empty list's file is left
 out (the shipped CHRDATA1 has no `.sfx`).

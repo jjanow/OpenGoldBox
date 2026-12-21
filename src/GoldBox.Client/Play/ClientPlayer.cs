@@ -2039,7 +2039,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             {
                 drawn = new Dictionary<EclCharacter, EclCharacter>(ReferenceEqualityComparer.Instance);
                 foreach (var m in p.Members.ToArray())
-                    drawn[m] = new EclCharacter(m.Record, m.Record.Length);
+                {
+                    var d = new EclCharacter(m.Record, m.Record.Length);
+                    d.CopyHpFrom(m);
+                    drawn[m] = d;
+                }
                 current = ShownCurrent();
             }
         }
@@ -2298,6 +2302,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // SotSB: its own writer (tpov_00f8:2fab) with the camp's mode 2 (SaveSotsb).
         if (Game() is { Content.Game: var sp } sg && sp == GoldBox.Data.Games.GameProfiles.Sotsb)
             return SaveSotsb(letter, sg, interfaceState == 0 ? "hall" : "camp");
+        // CoK: its own writer (tpov_009e:22de, SotSB's layout) with the camp's mode 2 (tpov_009a:2c3e), never PoR's.
+        if (Game() is { Content.Game: var kp } kg && kp == GoldBox.Data.Games.GameProfiles.Cok)
+            return SaveCok(letter, kg, interfaceState == 0 ? "hall" : "camp");
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
             return "NO SAVE FOLDER.";
         var mem = memory();
@@ -2344,6 +2351,38 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             var save = SaveBook.Finish(GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam, files.Read,
                 GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
                 new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), letter);
+            save = GoldBox.Data.Module.SavedHitPoints.Attach(save, g.Memory.Party?.Members); // HP above 255 (the files hold 255)
+            BeginSave(letter, kind);
+            if (Qol is { } qol)
+                save = qol.Attach(save);
+            var path = WriteSave(letter, save);
+            Log.Add($"saved slot {letter} ({kind}) to {path}");
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return "SAVE FAILED: " + e.Message;
+        }
+    }
+
+    /// <summary>
+    /// CoK's save writer (<see cref="GoldBox.Data.Por.PorGame.SaveCok"/>, <c>tpov_009e:22de</c>) on <paramref name="g"/>,
+    /// kept as an engine save <c>x.json</c> in <see cref="SaveFolder"/> (<see cref="GoldBox.Data.Module.Cok.CokEngineSave"/>);
+    /// a camp save holds game mode 2 (<c>tpov_009a:2c3e</c>). The writer's room test and roster erase are machine side:
+    /// neither is made, as SotSB's.
+    /// </summary>
+    public string? SaveCok(char letter, GoldBox.Data.Por.PorGame g, string kind)
+    {
+        if (SaveFolder is null)
+            return "NO SAVE FOLDER.";
+        try
+        {
+            // The camp's Save is tpov_009a:2c31 (the save count $4C3C, then the writer with game mode 2).
+            var files = kind == "camp" ? g.CampSaveCok(SaveBook.BuildLetter(letter)) : g.SaveCok(SaveBook.BuildLetter(letter));
+            var save = SaveBook.Finish(GoldBox.Data.Module.Cok.CokEngineSave.FromOriginal(files.Savgam, files.Read,
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName }),
+                letter);
+            save = GoldBox.Data.Module.SavedHitPoints.Attach(save, g.Memory.Party?.Members); // HP above 255 (the files hold 255)
             BeginSave(letter, kind);
             if (Qol is { } qol)
                 save = qol.Attach(save);
@@ -2386,6 +2425,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             var save = SaveBook.Finish(GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(files.Savgam, files.Read,
                 GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName }),
                 letter);
+            save = GoldBox.Data.Module.SavedHitPoints.Attach(save, g.Memory.Party?.Members); // HP above 255 (the files hold 255)
             BeginSave(letter, kind);
             if (Qol is { } qol)
                 save = qol.Attach(save);

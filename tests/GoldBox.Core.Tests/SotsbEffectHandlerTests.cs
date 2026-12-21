@@ -159,7 +159,7 @@ public class SotsbEffectHandlerTests
                     o.Effects.Add(Convert.FromHexString(e.GetString()!));
             var fx = new EffectHandlers(_ => { rolls++; return (ushort)(dice.Dequeue() - 1); })
             {
-                Sotsb = true, CurrentCharacter = () => u, List = () => same ? [c, o] : [c, u, o], Items = items,
+                Sotsb = true, CurrentCharacter = () => u, List = () => same ? [c, o] : [c, u, o], Items = items, HealWrapsAsProgram = true,
                 SotsbSpellTable = spells,
                 InCombat = k.TryGetProperty("mode", out var mode) && mode.GetInt32() == 5,
             };

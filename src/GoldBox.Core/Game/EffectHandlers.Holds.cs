@@ -518,7 +518,7 @@ public sealed partial class EffectHandlers
         if (t[Status] == 1)
         {
             InflictStatus(t, 8, EffectEvent.DeadForever); // 0x10E15, text CS:20FB
-            t[HpMax] = 0;
+            t.HpMax = 0;
             return;
         }
         for (int k = 1; k <= count; k++)
@@ -533,21 +533,24 @@ public sealed partial class EffectHandlers
             if (total == 0)
                 Diag("level drain with no class levels: the original divides by 0 (run-time error 200); no HP lost");
             else
-                per = (byte)(t[HpMax] / total);
+                per = t.HpMax / total;
             for (int j = 1; j <= per; j++)
             {
-                if (t[HpMax] > 0)
-                    t[HpMax]--;
-                if (t[HpRolled] > 0)
-                    t[HpRolled]--;
-                if (t[Hp] > 0)
-                    t[Hp]--;
-                t[CreatureField.DrainHp]++;
+                if (t.HpMax > 0)
+                    t.HpMax--;
+                if (t.HpRolled > 0)
+                    t.HpRolled--;
+                if (t.Hp > 0)
+                    t.Hp--;
+                // The counter is a byte; it sums HP lost since the last Restoration, at most the maximum, so 255 in the
+                // programs. Above 255 HP (wide-hp.md section 6) it saturates at 255 instead of wrapping [?] whole value.
+                if (t[CreatureField.DrainHp] < 0xFF)
+                    t[CreatureField.DrainHp]++;
             }
             if ((sbyte)t[CreatureField.LevelHighest] < 2)
             {
                 InflictStatus(t, 8, EffectEvent.DeadForever); // 0x10F35, text CS:20FB
-                t[HpMax] = 0;
+                t.HpMax = 0;
                 int cls = TopClass(t, out _);
                 if ((sbyte)t[ClassLevels + cls] > 0 && count == 2)
                     t[ClassLevels + cls] = 0;
@@ -556,7 +559,7 @@ public sealed partial class EffectHandlers
             {
                 int cls = TopClass(t, out _);
                 t[ClassLevels + cls]--;
-                if (t[Hp] == 0 && t[Status] != 6)
+                if (t.Hp == 0 && t[Status] != 6)
                     InflictStatus(t, 6, EffectEvent.DrainKilled); // 0x10FAB, text CS:2118
                 CallLevelStats(t);
             }

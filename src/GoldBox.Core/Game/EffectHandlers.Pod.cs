@@ -378,7 +378,7 @@ public sealed partial class EffectHandlers
                 Missing("tpov_00e2:212c");
                 return false;
             }
-            return PodRecalc.Heal(c.Record, amount, flag != 0, fx.PodInFight?.Invoke() ?? true);
+            return PodRecalc.Heal(c, amount, flag != 0, fx.PodInFight?.Invoke() ?? true);
         }
         // PoD tpov_00e2:0000(creature, status, text): the status set (EffectHandlers.PodInflictStatus)
         public void CombatLine(EclCharacter c, byte a, PodText text) =>

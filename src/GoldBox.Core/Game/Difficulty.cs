@@ -58,24 +58,27 @@ public static class DifficultyRules
     /// maximum and current HP each become HP · (level + 2) / 4 (integer division: NOVICE ½, SQUIRE ¾, VETERAN ×1,
     /// ADEPT 5/4, CHAMPION 6/4); then, when either is 0, both are set to 1.
     /// Fixed original bug (docs/re/original-bugs.md): the program stores the low byte of the result, so above 255
-    /// (ADEPT from 205 HP, CHAMPION from 171) it wraps; here it stops at 255. No shipped SotSB or PoR monster gets there.
+    /// (ADEPT from 205 HP, CHAMPION from 171) it wraps; here HP has no cap (wide HP, backlog step 20,
+    /// docs/re/wide-hp.md): the scaled values go through <see cref="EclCharacter.Hp"/> / <see cref="EclCharacter.HpMax"/>
+    /// (above 255 the record byte holds 255). No shipped SotSB or PoR monster gets there. <paramref name="at"/> must be
+    /// <paramref name="c"/>'s own layout (<see cref="DifficultyRecord.For"/>); its HP offsets are the properties'.
     /// </summary>
     public static void ScaleMonster(EclCharacter c, DifficultyLevel level, DifficultyRecord at)
     {
         int l = (int)level;
         if (c[at.Hostile] != 1 || l is < 0 or >= 5)
             return;
-        c[at.HpCurrent] = Scale(c[at.HpCurrent], l);
-        c[at.HpMax] = Scale(c[at.HpMax], l);
-        if (c[at.HpCurrent] == 0 || c[at.HpMax] == 0)
+        c.Hp = Scale(c.Hp, l);
+        c.HpMax = Scale(c.HpMax, l);
+        if (c.Hp == 0 || c.HpMax == 0)
         {
-            c[at.HpCurrent] = 1;
-            c[at.HpMax] = 1;
+            c.Hp = 1;
+            c.HpMax = 1;
         }
     }
 
-    /// <summary>HP · (level + 2) / 4, capped at 255 (the program wraps instead: <see cref="ScaleMonster"/>).</summary>
-    public static byte Scale(byte hp, int level) => (byte)Math.Min(255, hp * (level + 2) / 4);
+    /// <summary>HP · (level + 2) / 4 with no cap (the program wraps instead: <see cref="ScaleAsProgram"/>).</summary>
+    public static int Scale(int hp, int level) => hp * (level + 2) / 4;
 
     /// <summary>The program's own result (the low byte, wrapping above 255), for comparison with it.</summary>
     public static byte ScaleAsProgram(byte hp, int level) => (byte)(hp * (level + 2) / 4);

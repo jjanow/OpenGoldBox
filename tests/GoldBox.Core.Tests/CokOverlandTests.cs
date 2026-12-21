@@ -1,3 +1,5 @@
+using GoldBox.Core.Doors;
+using GoldBox.Core.Tests.Support;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Explore;
@@ -152,5 +154,84 @@ public class CokOverlandTests
         Assert.Equal((ushort)10, m.Cell(0x4BF0) ?? 0);
         Assert.Equal((ushort)7, m.Cell(0x4BF1) ?? 0);
         Assert.Contains("AdvanceClock 12 3", host.Calls);
+    }
+
+    private sealed class NoUi : IAreaUi
+    {
+        public DoorAction? ChooseDoorAction(DoorBarrier barrier, IReadOnlyList<DoorAction> choices) => null;
+        public void Bump() { }
+        public void Message(AreaMessage message) { }
+        public bool Camp() => false;
+    }
+
+    /// <summary>
+    /// The game host's step (AreaLoop.Execute → Vm.RunStepAfterRead → VmStep, the live path PorGame runs for CoK) takes
+    /// tpov_0092:0e77's overland branch in game mode 3: the Down arrow sets facing 4 (tpov_0092:09ec), the square moves,
+    /// the from-cells are written and 12 hours pass on CoK's clock words (hours $4BC9), as the DOSBox-X trace
+    /// overland_walk's first step (1, 3) south to (1, 4).
+    /// </summary>
+    [Fact]
+    public void The_area_loop_down_key_takes_the_overland_step_in_game_mode_3()
+    {
+        var m = NewMemory();
+        var vm = new EclVm(m, new ScriptedEclHost());
+        vm.LoadScriptBlock(new EclAsm().Op(EclOpcodes.Exit).Build(), 1, 1);
+        m.GameMode = 3;
+        m.StoreRaw(0x4BC3, (ushort)1);
+        m.StoreRaw(0x4BC4, (ushort)3);
+        m.StoreRaw(0x4CF7, (ushort)1);
+        m.StoreRaw(0x7EC9, (ushort)0xFF); // the read clears it
+        m.Position.Facing = 0;
+        var loop = new AreaLoop(vm, new TurboPascalRandom(1), new NoUi());
+        int effectTimeouts = 0;
+        loop.EffectTimeout = (count, unit) => effectTimeouts += count == 12 && unit == 3 ? 1 : 100;
+        Assert.True(loop.CokOverlandMode);
+        Assert.False(loop.ReadsNoKey);
+        Assert.True(loop.EndsRead(AreaCommand.TurnAround));
+
+        loop.Execute(AreaCommand.TurnAround);
+
+        Assert.Equal((byte)4, m.Position.Facing);
+        Assert.Equal((ushort)1, m.Cell(0x4BC3) ?? 0);
+        Assert.Equal((ushort)4, m.Cell(0x4BC4) ?? 0);
+        Assert.Equal((ushort)1, m.Cell(0x4BF0) ?? 0);
+        Assert.Equal((ushort)3, m.Cell(0x4BF1) ?? 0);
+        Assert.Equal((ushort)12, m.Cell(0x4BC9) ?? 0);
+        Assert.Equal(1, effectTimeouts);
+
+        loop.Execute(AreaCommand.TravelNorthEast); // PgUp: facing 1, dx +1, dy -1
+        Assert.Equal((byte)1, m.Position.Facing);
+        Assert.Equal((ushort)2, m.Cell(0x4BC3) ?? 0);
+        Assert.Equal((ushort)3, m.Cell(0x4BC4) ?? 0);
+
+        loop.Execute(AreaCommand.AreaMap); // not on the mode-3 line: nothing
+        Assert.Equal((ushort)2, m.Cell(0x4BC3) ?? 0);
+
+        m.StoreRaw(0x4CF7, (ushort)0); // $4CF7 = 0: the mode-3 read takes no key
+        Assert.True(loop.ReadsNoKey);
+    }
+
+    /// <summary>
+    /// tpov_0092:0e77 after the vector-0 run: mode 3 with $7EC9 = 255 (the overland script's move vector cancels)
+    /// takes no step and keeps the cell; mode 4 with 255 clears it; other modes clear it and take no step.
+    /// </summary>
+    [Theory]
+    [InlineData(3, 0xFF, false, 0xFF)]
+    [InlineData(3, 0, true, 0)]
+    [InlineData(4, 0xFF, false, 0)]
+    [InlineData(4, 0, true, 0)]
+    [InlineData(2, 0xFF, false, 0)]
+    [InlineData(0, 7, false, 0)]
+    public void The_step_after_the_read_follows_the_game_mode_and_the_cancel_cell(int mode, int cancel, bool steps, int after)
+    {
+        var m = NewMemory();
+        var vm = new EclVm(m, new ScriptedEclHost());
+        vm.LoadScriptBlock(new EclAsm().Op(EclOpcodes.Exit).Build(), 1, 1);
+        m.GameMode = (byte)mode;
+        m.StoreRaw(0x7EC9, (ushort)cancel);
+        bool stepped = false;
+        vm.RunStepAfterRead(_ => stepped = true);
+        Assert.Equal(steps, stepped);
+        Assert.Equal((ushort)after, m.Cell(0x7EC9) ?? 0);
     }
 }

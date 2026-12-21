@@ -42,6 +42,14 @@ public enum AreaCommand
     /// <c>tpov_0099:08df</c>), and the loop runs vector 0, the step's mode test (no step), the redraw and vector 1.
     /// </summary>
     Pass,
+    /// <summary>
+    /// CoK's overland diagonals (<c>tpov_0092:09ec</c> in game mode 3: PgUp / PgDn / End / Home set the facing to
+    /// 1 / 3 / 5 / 7 and end the read, as the four arrows set 0 / 2 / 4 / 6). Ignored everywhere else.
+    /// </summary>
+    TravelNorthEast,
+    TravelSouthEast,
+    TravelSouthWest,
+    TravelNorthWest,
 }
 
 /// <summary>Messages the explore loop itself shows (the program's own fixed texts are not reproduced).</summary>
@@ -210,7 +218,23 @@ public sealed class AreaLoop : IMapWalk
     /// The next command read takes no key (<see cref="EclAreaLoopRules.CommandLineGameMode"/>: Curse outside game mode
     /// 4): the front end runs <see cref="AreaCommand.Pass"/> instead of waiting at a command line.
     /// </summary>
-    public bool ReadsNoKey => Vm.Profile.AreaLoop.CommandLineGameMode is { } mode && Memory.GameMode != mode;
+    public bool ReadsNoKey => Vm.Profile.AreaLoop.CommandLineGameMode is { } mode && Memory.GameMode != mode
+        && !(CokOverlandMode && Vm.Profile.AreaLoop.OverlandReadCell is { } read && (Memory.Cell(read) ?? 0) != 0);
+
+    /// <summary>
+    /// CoK's overland game mode (DS:4B49 = <see cref="EclAreaLoopRules.OverlandStepGameMode"/>, 3): the command read
+    /// <c>tpov_0092:09ec</c> takes the eight directions (the arrows are the same keys: Up / Right / Down / Left set the
+    /// facing 0 / 2 / 4 / 6, so <see cref="AreaCommand.Forward"/> and the turns count as travel there) and Encamp, while
+    /// <see cref="EclAreaLoopRules.OverlandReadCell"/> is set (<see cref="ReadsNoKey"/>).
+    /// </summary>
+    public bool CokOverlandMode => Vm.Profile.AreaLoop.OverlandStepGameMode is { } mode && Memory.GameMode == mode;
+
+    /// <summary>The overland command line takes the commands: PoR's view modes 2–4, or CoK's game mode 3.</summary>
+    public bool OverlandCommands => Overland.Commands(Memory) || CokOverlandMode;
+
+    private static bool IsTravel(AreaCommand c) => c is AreaCommand.TravelNorth or AreaCommand.TravelEast
+        or AreaCommand.TravelSouth or AreaCommand.TravelWest or AreaCommand.TravelNorthEast or AreaCommand.TravelSouthEast
+        or AreaCommand.TravelSouthWest or AreaCommand.TravelNorthWest;
 
     /// <summary>
     /// The keys that end the command read (PoR 0x17054, read s127; Curse <c>tpov_0099:08df</c>, s125): in the 3D view
@@ -221,8 +245,11 @@ public sealed class AreaLoop : IMapWalk
     public bool EndsRead(AreaCommand command) => command switch
     {
         AreaCommand.Pass or AreaCommand.Look or AreaCommand.Encamp => true,
+        AreaCommand.Forward or AreaCommand.TurnLeft or AreaCommand.TurnRight or AreaCommand.TurnAround when CokOverlandMode => true,
         AreaCommand.Forward => !Overland.Commands(Memory),
-        AreaCommand.TravelNorth or AreaCommand.TravelEast or AreaCommand.TravelSouth or AreaCommand.TravelWest => Overland.Commands(Memory),
+        AreaCommand.TravelNorthEast or AreaCommand.TravelSouthEast or AreaCommand.TravelSouthWest
+            or AreaCommand.TravelNorthWest => CokOverlandMode,
+        AreaCommand.TravelNorth or AreaCommand.TravelEast or AreaCommand.TravelSouth or AreaCommand.TravelWest => OverlandCommands,
         _ => false,
     };
 
@@ -425,7 +452,7 @@ public sealed class AreaLoop : IMapWalk
     {
         // SotSB's 3D view draw tpov_017e:0815 (read s173, sotsb13) is Curse's shape: the backdrop :017b, the pieces :0429
         // at depths 2, 1, 0 and the flush root:3cc4, or the area map :0000; the same 88 x 88 pixels alone.
-        if ((CotabPictures.Applies(Memory) || SotsbPictures.Applies(Memory)) && Memory.Read(Memory.Profile.Cells.ViewFlag) != 0
+        if ((CotabPictures.Applies(Memory) || SotsbPictures.Rules(Memory)) && Memory.Read(Memory.Profile.Cells.ViewFlag) != 0
             && Memory.BigPictureShown is { ViewOver: false } big)
             Memory.BigPictureShown = big with { ViewOver = true };
     }
@@ -531,8 +558,8 @@ public sealed class AreaLoop : IMapWalk
         // modes draw their own layout over it.
         if (CotabPictures.Applies(Memory))
             CotabPictures.InterfaceRedraw(Memory, Memory.Read(Memory.Profile.Cells.ViewFlag) == 0, Vm.LeaveArea);
-        else if (SotsbPictures.Applies(Memory))
-            SotsbPictures.InterfaceRedraw(Memory, Vm.LeaveArea); // SotSB's tpov_0151:3031
+        else if (SotsbPictures.Rules(Memory))
+            SotsbPictures.InterfaceRedraw(Memory, Vm.LeaveArea); // SotSB's tpov_0151:3031, CoK's tpov_00e6:2c17
         InterfaceDrawn?.Invoke(state);
         if (state is 3 or 4)
             Redraw();
@@ -642,7 +669,25 @@ public sealed class AreaLoop : IMapWalk
             Vm.CommandRead();
             Memory.Write(CancelStep, 0); // 0x17060: every command read starts with $6DC9 = 0
         }
-        bool overland = Overland.Commands(Memory);
+        if (CokOverlandMode)
+        {
+            // CoK tpov_0092:09ec, mode 3: the arrows set the facing (Up 0, Right 2, Down 4, Left 6) as PgUp / PgDn / End
+            // / Home do the diagonals; besides them only E (Encamp) is on the line.
+            command = command switch
+            {
+                AreaCommand.Forward => AreaCommand.TravelNorth,
+                AreaCommand.TurnRight => AreaCommand.TravelEast,
+                AreaCommand.TurnAround => AreaCommand.TravelSouth,
+                AreaCommand.TurnLeft => AreaCommand.TravelWest,
+                _ => command,
+            };
+            if (!IsTravel(command) && command is not (AreaCommand.Encamp or AreaCommand.Pass))
+                return;
+        }
+        else if (command is AreaCommand.TravelNorthEast or AreaCommand.TravelSouthEast or AreaCommand.TravelSouthWest
+                 or AreaCommand.TravelNorthWest)
+            return; // CoK's overland only
+        bool overland = OverlandCommands;
         if (overland ? command is AreaCommand.Forward or AreaCommand.TurnLeft or AreaCommand.TurnRight
                 or AreaCommand.TurnAround or AreaCommand.AreaMap
             : command is AreaCommand.TravelNorth or AreaCommand.TravelEast or AreaCommand.TravelSouth
@@ -655,8 +700,12 @@ public sealed class AreaLoop : IMapWalk
             case AreaCommand.TravelEast: Memory.Position.Facing = Facing.East; break;
             case AreaCommand.TravelSouth: Memory.Position.Facing = Facing.South; break;
             case AreaCommand.TravelWest: Memory.Position.Facing = Facing.West; break;
+            case AreaCommand.TravelNorthEast: Memory.Position.Facing = 1; break;
+            case AreaCommand.TravelSouthEast: Memory.Position.Facing = 3; break;
+            case AreaCommand.TravelSouthWest: Memory.Position.Facing = 5; break;
+            case AreaCommand.TravelNorthWest: Memory.Position.Facing = 7; break;
         }
-        if (command is AreaCommand.TravelNorth or AreaCommand.TravelEast or AreaCommand.TravelSouth or AreaCommand.TravelWest)
+        if (IsTravel(command))
             TravelFacingSet?.Invoke();
         switch (command)
         {
@@ -933,6 +982,14 @@ public sealed class AreaLoop : IMapWalk
     /// </summary>
     public void VmStep()
     {
+        if (CokOverlandMode)
+        {
+            // CoK tpov_0092:0e77, mode 3 (the VM checked $7EC9 < 0xFF): the overland step :08d5, the clock
+            // tpov_00af:0549(3, 12) and the effect timeout through AdvanceClock (cok-explore.md section 4), the redraw.
+            CokOverland.Step(Memory, Memory.Position.Facing, AdvanceClock);
+            Redraw();
+            return;
+        }
         if (Map is null)
             return;
         var p = Memory.Position;

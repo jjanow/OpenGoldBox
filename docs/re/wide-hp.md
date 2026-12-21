@@ -1,4 +1,4 @@
-# Wide hit points (design, s220 lane Q; not implemented)
+# Wide hit points (design s220 lane Q; implemented s221 lanes A-A3, section 6)
 
 User decision (s220): **no caps on HP anywhere**. Every Gold Box program keeps current, maximum and rolled hit
 points in one byte of the creature record, so above 255 the programs wrap (and the port caps in one place). This note
@@ -170,3 +170,101 @@ Smallest change that never wraps or clamps, keeps the record bytes the programs'
 - Not HP caps, unchanged: `CotabHandlerTableTests.cs:371-376` (the electricity heal near 255 in the program's byte),
   `PodDamageProgramTests.cs:11, :110` (damage above 255 left out of the oracle sweep), `FightRulesTests.cs:64`
   (attack rate byte), `CampTests.cs:218`.
+
+## 6. Implemented s221 (lane A)
+
+Landed (order steps 2 and 3, part of 4):
+- Difficulty: `DifficultyRules.Scale` is an int with no cap; `ScaleMonster` writes through the properties (CHAMPION
+  200 becomes 300); `ScaleAsProgram` keeps the byte wrap. PoD LOADMON scales in int; `EclVm.PodLoadMonWraps` keeps
+  the program's wrap for oracles.
+- Copies: `CopyHpFrom` after every `EclCharacter` record copy (EncounterHost monster and mirror copies, PoD LOADMON
+  and fight setup, Client save/sheet/drawn copies, PoD start-menu sheet).
+- Damage and heal: `FightRules.InflictDamage(c, int, fight)`, `EffectHandlers.RestoreHitPoints` /
+  `CotabRestoreHitPoints` / `SotsbRestoreHitPoints` take an int amount and add in int up to max HP;
+  `EffectHandlers.HealWrapsAsProgram` keeps the programs' byte sum for the oracle tests (Curse venue, SotSB paladin).
+- ECL windows: the SotSB and CoK views (0x76 max, 0x119 current) and PoD's record window (0x1FC) read `Hp` / `HpMax`
+  (word, at most 0xFFFF); writes there and PoR's $6B3A (max HP; PoR reads it from the cell, not the record) store
+  the word whole through `EclParty.SetHpAt` (the program keeps the low byte; the PoD, CoK and SotSB memory oracle
+  tests expect 255 in the byte and the word in the property). Curse has no HP window.
+- Saves: `SavedCharacter.hitPoints {current, max, rolled}`, written only when one is above 255 and applied after `raw`
+  (PoR engine save and roster); save schema regenerated. Saves at 255 or below stay byte-identical.
+- Export: every DOS codec writes 255 for HP above 255 (`PorCharacterCodec.PutHp`); `ExportPlan.Cuts` and
+  `SavedHitPoints.Cuts` give one line per cut ("NAME: HP 300 written as 255"), shown by `goldbox-chars export`, the
+  Client's export screen and `goldbox-import save-export`.
+- Editor: `EditLimits.HpMax` is `int.MaxValue`. AI morale percentages (MonsterAi, PodAi) in int.
+- Tests: WideHpTests (damage, heal, CHAMPION scaling, copy, engine save round trip, export cut), DifficultyTests,
+  CokEclMonsterProgramTests, CharacterEditorTests.
+
+Lane A2 (s221): `EclCharacter.WideHpGuard` is on in Debug (so in every test): a raw `Record[...]` write at an HP
+offset while a side value is set throws. Every play site moved to the int properties: ECL damage
+(`EclPartyRules`, `IEclHost.PodApplyDamage`), Curse/SotSB Constitution recalculation, heals, raise and revive in
+`EffectHandlers*` / `FightSpells*`, venues, temples and camps (Curse, SotSB, PoD), `PodRecalc`, training (PoD, SotSB,
+Curse, TrainingHall) and the displays (SheetRules, PodSheet, PartyToolsScreen, PartyHud, CombatInfoScreen,
+CombatPlayer, CombatScreen, IScreen, OutsideEffectMessages, PodOutsideEffects, PodHostScreens). Oracle switches keep
+the programs' byte sums: `HealWrapsAsProgram`, `PodTraining.ByteHp` / `SotsbTraining.ByteHp`,
+`RestorationAsProgram`; `CharacterModify` stays on bytes (new characters, values up to 255).
+
+Lane A3 (s221):
+- **ECL scan (closed).** Method: `tools/scripts/ecl.py list` / `dis` over every block of PoR (29 blocks), Curse
+  (25), SotSB (22) and CoK (22), grep for the HP cells as operands (PoR $6B3A; SotSB / CoK view $7C00 + key: $7C76
+  max, $7D19 current); PoD through the C# decoder (`EclAnalysis` with `EclProfiles.Pod110` over the 56 blocks of
+  `PodData.Open().EclFiles()`, cells $05FC-$05FE current and $04B2-$04B4 max), pinned by
+  `WideHpTests.Pod_ecl_hp_cell_uses_are_the_scanned_ones`. Results:
+  - PoR never names $6B3A; Curse has no HP window.
+  - Writes of a word to an HP cell: SotSB one, CoK three (`SAVE [$7C76],[$7D19]`, a full heal: max into current,
+    kept whole), PoD `SAVE #6,[$05FD]` (literal) and two full heals `SAVE [$04B3],[$05FD]`. No script writes a value
+    that can pass 255 or go below 0 into an HP cell, so word writes there match the program on every shipped path.
+  - Scripts that copy HP into a byte cell (closed s221 A4: the byte saturates at 255 instead of wrapping; the
+    program's HP never passes 255, so 0-255 stay as the program has them). CoK `$7F79` / `$7F7A` (byte cells, cok-ecl.md) take current HP at 8B8B (then COMPARE #8, DIV 2),
+    8C30 (COMPARE #3), 8D13, 8E12 (`ADD #1,[$7D19],[$7F79]` then DAMAGE by it: HP + 1), 9010 (DAMAGE by HP: a kill)
+    and 998C (DIV 2, DAMAGE: half HP); PoD block 75 $882A `SUB [$00BF],[$05FD],[$00C6]` (HP minus 1d16 into a byte
+    global, then `DAMAGE` by it: leaves 1-16 HP). Before A4, HP above 255 gave wrapped numbers there (a kill became a
+    scratch). Now `EclMemory` marks an HP read above 255 for the current instruction (`WideHpRead`, reset in
+    `EclVm.Step`). Word cells stored from such a value keep it whole, and a later read of them marks again. Every cut
+    to a byte saturates (`EclMemory.HpByte`: PoD byte globals and script bytes, script byte cells of the other
+    profiles), and so do the DAMAGE operand bytes (`EclVm.Values(first, count, out bytes)`, PoD `PodByte`). In the port
+    CoK $7F79 is a word cell: ADD/DIV stay whole (HP 300: DIV 2 gives 150) and only DAMAGE's byte saturates (HP 300
+    + 1: 255). Tests: `WideHpTests.Pod_hp_copied_into_a_byte_global_saturates_above_255`,
+    `Cok_hp_copied_into_7F79_saturates_as_a_damage_byte`. `[?]` A whole value past DAMAGE needs a word damage cell
+    (the HP-as-damage point below).
+- **Cut reports and kept HP (closed).** Instead of only reporting, the engine's own paths now keep the value:
+  `PorCharacterFiles.WriteEngineRoster(folder, CharacterDocument)` (Characters screen, `goldbox-chars`) applies
+  `SavedHitPoints.Wide`; the manager Add rows (`AddRosters.RosterCharacter.WideHp`, `PodAddCharacter.WideHp`) put it
+  back with `SavedHitPoints.RestoreCuts` (only fields that arrived as 255); `TransferRules.KeepWideHp` does the same for
+  every transfer and the Hillsfar merge (a field the conversion changed keeps the conversion's value). `RulesCheck`
+  (PoR and Curse files) warns with the cut lines ("NAME: HP 300 written as 255 in a PoR file (the engine and its saves
+  keep it whole)").
+- **Saves (closed).** `SavedHitPoints.Attach` adds `hitPoints` to the Curse, SotSB, CoK and PoD engine saves built
+  from the original files (ClientPlayer save sites and snapshots, `PodGame.Save`); a save with nobody above 255 is the
+  same document (byte-identical JSON). `SavedHitPoints.Restore` puts it back after the original files are loaded
+  (`PorGame.RestoreWideHp` for Curse and SotSB, `PodGame.LoadEngineSave`). Schema unchanged (the field existed).
+  Test: `WideHpTests.Engine_save_keeps_hp_above_255_and_is_unchanged_without` (one case per game).
+  CoK's load (`PorGame.LoadCokSave`) restores it too (A4, `CokImporterTests.An_engine_save_load_restores_hp_above_255`).
+  PoD Load/Add > Secret on a Client SotSB save reads it (`PodModule.SecretSave` hands the document to
+  `PodSecretLoad.Load` and the Add rows). The import's byte HP recount (tpov_006e:14c4) adds a lost HP max to the
+  rolled byte, which wraps a cut record, so a SotSB import puts all three values back whole
+  (`SavedHitPoints.RestoreAfterSotsbImport`; test `PodSecretLoadTests.Secret_load_and_add_keep_hp_above_255_from_a_client_sotsb_save`).
+  `[?]` What the recount would give on a whole value is unread; the import keeps the SotSB values.
+- **HP as damage (closed by reading).** CoK handler 114 (tpov_0065:37a2-37a7: `MOV AL,[DI+0x197]; MOV [0x6B30],AL`)
+  and PoR's lightning breath (byte 0x32 passed as the damage parameter) put HP into a byte damage cell; a creature
+  above 255 HP deals the saturated byte, 255 (point 2). A whole value needs a word damage cell for every fight path.
+
+Byte paths left as bytes (checked s221 A4, one line each):
+- Snake Charm (PoR `FightSpells.SnakeCharm`, CoK `CokSnakeCharmTargets`): the DS:4844 budget is a byte. A caster
+  above 255 HP reads 255 through the record byte, which saturates rather than wraps. Snake HP stays at or below 255:
+  `Difficulty.Scale` caps it and monster data is bytes.
+- Drain HP counter (PoR/Curse/CoK `CreatureField.DrainHp`, `EffectHandlers.LevelDrain`): it sums the HP drained
+  since the last Restoration. That sum is at most the maximum, so at most 255 in the programs. Above 255 HP it now
+  saturates at 255 instead of wrapping (`WideHpTests.Level_drain_hp_counter_saturates_above_255`). `[?]` A whole
+  value needs a saved side value: a character drained of more than 255 HP gets back at most 255 by Restoration.
+  The readers (`RestoreLevel`, Curse's `FightSpells.CotabLow`, `TrainingHall`) only divide and subtract it.
+- PoD drain and `PodRestoration.Restore` (byte[]): the old maximum 0x17A is a byte (`PodEffects.Drain` sets it
+  from 0xB2). With HP max above 255 both bytes read 255, so Restoration's HP share is 0. It gives back levels but no
+  HP: its HP branch is skipped, so the wide values stay as they are. `[?]` A whole HP give-back needs a
+  wide 0x17A (a new saved field).
+- Modify screens and character creation: these make new characters, at most 255.
+- `CotabHillsfarImport`: HP comes from the Hillsfar record (bytes). `CotabPorImport` and the Hillsfar merge: a field
+  the conversion leaves at 255 gets its whole value back (`KeepWideHp`). `[?]` A field the conversion recomputes
+  from a cut 255 keeps the conversion's number.
+- CokTemple and CokAbilities AsProgram paths: owned by lanes E2 / C2, oracle-only, not changed here.
+- `EclVm.PodLoadMonWraps` has a test (A2) but the PoD LOADMON oracle reaches no product above 255.

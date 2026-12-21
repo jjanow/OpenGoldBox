@@ -54,6 +54,22 @@ public static class SotsbPictures
     public static bool Applies(EclMemory m) => m.Profile.Name == Ecl.Profiles.EclProfiles.Sotsb13Name;
 
     /// <summary>
+    /// True for the memories whose picture rules are SotSB's: SotSB and Champions of Krynn v1.2 (read s221, cok12).
+    /// CoK's PICTURE <c>tpov_003e:0914</c> sends ids from 0x70 to the big-picture load <c>tpov_0105:07ed</c> and draw
+    /// <c>:085b</c>, then 0x79 calls the overland marker <c>tpov_0096:0005</c> and any other id sets DS:4B4E (SotSB's
+    /// DS:67EC); its view redraw <c>tpov_0102:00ba</c> keeps the screen for PIC 9 (DS:6E00), draws the big picture while
+    /// $4BE6 and $4C38 are 0 and else latches the sky (area 0x1FA / 0x1FC + 0xDC4); its interface redraw
+    /// <c>tpov_00e6:2c17</c> loads the camp's PIC 0x3B (mode 2) and the loot's PIC 0x3C (mode 6) and skips mode 3's
+    /// view redraw while PIC 9 is loaded or $4C38 ≠ 0. CoK's PIC files follow the disk byte (no fixed PIC4 / PIC5
+    /// as <see cref="PicDisk"/>) and it has no Amiga port (<see cref="AmigaWord"/>). [?] the overland marker
+    /// <c>tpov_0096:0005</c> (the party's square at area 0x186 / 0x188) is not drawn by the Client yet.
+    /// </summary>
+    public static bool Rules(EclMemory m) => Applies(m) || IsCok(m);
+
+    /// <summary>True for Champions of Krynn's memory.</summary>
+    public static bool IsCok(EclMemory m) => m.Profile.Name == Ecl.Profiles.EclProfiles.Cok12Name;
+
+    /// <summary>
     /// The view redraw <c>tpov_0174:0034</c>'s sky store (read s173, sotsb13): with the 3D view up (not
     /// <see cref="Outdoors"/>), DS:89D2 := the sky list at $4BFD, or $4BFE on an event byte ≥ 0x80, on every redraw;
     /// the backdrop <c>tpov_017e:017b</c> fills from DS:89D2, so a store into the cells between two redraws shows only
@@ -62,7 +78,7 @@ public static class SotsbPictures
     /// </summary>
     public static void LatchSky(EclMemory m)
     {
-        if (Applies(m) && !Outdoors(m))
+        if (Rules(m) && !Outdoors(m))
             m.SkyLatched = (byte)m.Read((ushort)(m.SkyCell + (m.Position.EventByte >= 0x80 ? 1 : 0)));
     }
 
@@ -150,7 +166,7 @@ public static class SotsbPictures
     /// The Amiga port's big-picture draw <c>h0:2fbba</c> sends word 19 when the loaded BIGPIC is 117 (0x75) and 20 when
     /// it is 118 (0x76): tracks 5 and 6 of <c>SECRET.MX</c> (docs/re/sound.md section 10.1); null for any other.
     /// </summary>
-    public static int? AmigaWord(EclMemory m) => m.BigPicture switch { 0x75 => 19, 0x76 => 20, _ => null };
+    public static int? AmigaWord(EclMemory m) => !Applies(m) ? null : m.BigPicture switch { 0x75 => 19, 0x76 => 20, _ => null };
 
     /// <summary>
     /// The big-picture part of PICTURE <c>tpov_0050:08a8</c> for v ≥ 0x70 with no head: the load <c>tpov_0178:08a2</c>

@@ -441,7 +441,7 @@ else
         if (game is null && runner.Pending is null && !startAtMenu)
             throw new InvalidOperationException("the area entry did not finish");
         if (game is not null)
-            Console.Error.WriteLine($"area: script {game.Vm.CurrentScript} map {game.Loop.Map?.Id} at {game.Memory.Position.X},{game.Memory.Position.Y}; entry {(runner.Pending is null ? game.EntryRun.Reason.ToString() : "waiting for the player")}");
+            Console.Error.WriteLine($"area: script {game.Vm.CurrentScript} map {game.Loop.Map?.Id} at {game.Memory.Position.X},{game.Memory.Position.Y}; entry {(runner.Pending is null ? game.EntryRun.Reason.ToString() + (game.EntryRun.Message is { } em ? ": " + em : "") : "waiting for the player")}");
     }
     catch (Exception e) when (e is IOException or FormatException or ArgumentException or InvalidOperationException
                                    or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException

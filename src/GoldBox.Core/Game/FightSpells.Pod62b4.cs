@@ -114,7 +114,7 @@ public sealed partial class FightSpells
         }
         c[0x1ED] = 0;
         c[0x1EE] = 1;
-        c[0x1FC] = hp;
+        c.Hp = hp;
         // tpov_0135:141f(creature, 3, 0) with DS:AEF0 = 1: the view stepped to the creature with margin 3 (its origin
         // the screen then shows; the port had left it out, so a creature gated in out of view was not seen)
         if (_fight?.Geometry is CombatMap shown && shown.PodSquares.GameMode == 5)

@@ -93,7 +93,10 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
         c[Money + 2 * kind + 1] = (byte)(v >> 8);
     }
 
-    private static bool HasMoney(EclCharacter c) => Enumerable.Range(0, CoinKinds).Any(k => Coins(c, k) > 0);
+    /// <summary>Any coins. CoK's record has no <see cref="CreatureField.Money"/> (seven coin words at 0xEB, other kinds):
+    /// false there until its View entries routine tpov_00a8:0d74 is read [?].</summary>
+    private static bool HasMoney(EclCharacter c) =>
+        c.Layout?.Has(CreatureField.Money) == true && Enumerable.Range(0, CoinKinds).Any(k => Coins(c, k) > 0);
 
     /// <summary>Not an NPC in play (0x21BFA / 0x22031): 0x84 &lt; 0x80, or out of play (0x10D = 0), or status 1.</summary>
     private static bool MayDeal(EclCharacter c) =>

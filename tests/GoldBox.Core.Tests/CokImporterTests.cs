@@ -1,9 +1,14 @@
+using GoldBox.Core.Doors;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Games;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Cok;
 using GoldBox.Data.Module.Por;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Core.Tests;
 
@@ -38,7 +43,8 @@ public sealed class CokImporterTests
         Assert.Same(GameProfiles.Cok, content.Game);
         Assert.Equal([1, 2, 3], dir.EclFiles().Select(f => f.Disk));
         Assert.Null(dir.Program());
-        Assert.False(dir.NoWrapOffMap(0));
+        Assert.True(dir.NoWrapOffMap(0)); // blocks 0 and 0x50 read 0 off the map (tpov_010b:07a5)
+        Assert.False(dir.NoWrapOffMap(10));
         Assert.Contains("monster", EclProfiles.Cok12.BankedKinds); // MON ids repeat across disks (cok-ecl.md section 5)
         Assert.Equal(["map", "script"], EclProfiles.Cok12.DiskCheckedKinds.Order());
     }
@@ -63,5 +69,72 @@ public sealed class CokImporterTests
         Assert.Equal(22, rt.Checked["ECL (engine)"]);
         Assert.Equal(15, rt.Checked["GEO (engine)"]);
         Assert.Equal(1, rt.Checked["ITEMS"]);
+    }
+
+    [CokFact]
+    public void The_view_tables_come_from_start_exe_and_the_overlay()
+    {
+        var (dir, _) = Module.Value;
+        var view = GameModule.OpenContent(dir).ViewTables()!;
+        Assert.Equal([0, 2, 6, 10, 22, 38, 54, 110, 132, 154], view.Layout.Start); // DS:0DF4, PoR's layout value for value
+        // the sky list DS:0DC4 (GAME.OVR 0x3C8D4 / 0x3C8E6 mov al,[di+0DC4])
+        Assert.Equal([0, 15, 4, 11, 13, 2, 9, 14, 0, 15, 4, 11, 13, 2, 9, 14], view.SkyColours);
+        // the 3D area's command line, GAME.OVR 0x19C70
+        Assert.Equal(["Move", "Area", "Cast", "View", "Encamp", "Search", "Look"], view.ExploreCommands);
+    }
+
+    [CokFact]
+    public void The_shipped_save_loads_six_members_through_cok_loader()
+    {
+        var (dir, _) = Module.Value;
+        var content = GameModule.OpenContent(dir);
+        var player = new PorPlayer(new ScriptedEclHost { StopWhenInputMissing = true },
+            new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new NoUi());
+        var g = PorGame.LoadCokSave(content, PorViewArt.Load(content), Path.Combine(CokData.Dir!, "SAVGAMA.DAT"), player, 1);
+        var party = g.Memory.Party!;
+        Assert.Equal(6, party.Members.Count);
+        Assert.Equal(0, party.CurrentIndex);
+        Assert.Equal([0, 1, 2, 3, 4, 5], party.Members.Select(m => (int)m[0x137])); // the join's icon slots +0x137
+        Assert.All(party.Members, m => Assert.True(m.Hp > 0 && m.Hp <= m.HpMax));
+        Assert.All(party.Members, m => Assert.False(string.IsNullOrWhiteSpace(m.Name)));
+    }
+
+    /// <summary>docs/re/wide-hp.md section 6: a CoK engine save's <c>hitPoints</c> (HP above 255; the files rebuilt from it
+    /// hold 255) go back on the loaded member; the others keep their record bytes.</summary>
+    [CokFact]
+    public void An_engine_save_load_restores_hp_above_255()
+    {
+        var (dir, _) = Module.Value;
+        var content = GameModule.OpenContent(dir);
+        var doc = PorEngineSave.Read(Path.Combine(dir, "saves", "a.json"));
+        var first = doc.Party![0];
+        var wide = doc with { Party = [first with { HitPoints = new() { Current = 300, Max = 320, Rolled = 310 } }, .. doc.Party.Skip(1)] };
+        string tmp = Path.Combine(Path.GetTempPath(), "goldbox-tests", "cok-widehp-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmp);
+        try
+        {
+            string path = Path.Combine(tmp, "save.json");
+            PorEngineSave.Write(path, wide);
+            var player = new PorPlayer(new ScriptedEclHost { StopWhenInputMissing = true },
+                new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new NoUi());
+            var g = PorGame.LoadCokSave(content, PorViewArt.Load(content), path, player, 1);
+            var members = g.Memory.Party!.Members;
+            Assert.Equal(EclCharacter.NameOf(first.Raw), members[0].Name);
+            Assert.Equal((300, 320, 310), (members[0].Hp, members[0].HpMax, members[0].HpRolled));
+            Assert.All(members.Skip(1), m => Assert.False(m.HasWideHp));
+        }
+        finally
+        {
+            Directory.Delete(tmp, recursive: true);
+        }
+    }
+
+    private sealed class NoUi : IAreaUi
+    {
+        public DoorAction? ChooseDoorAction(DoorBarrier barrier, IReadOnlyList<DoorAction> choices) => null;
+        public void Bump() { }
+        public void Hold(TimeSpan time) { }
+        public void Message(AreaMessage message) { }
+        public bool Camp() => false;
     }
 }

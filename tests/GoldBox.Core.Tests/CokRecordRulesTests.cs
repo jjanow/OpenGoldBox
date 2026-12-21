@@ -63,6 +63,18 @@ public class CokRecordRulesTests
             var c = new EclCharacter(r, r.Length, CreatureLayout.Cok);
             Check("oldclass", FightSpells.FirstClassCotab(c, CreatureField.LevelsOld));
             Check("class", FightSpells.FirstClassCotab(c, CreatureField.Levels));
+            // The fight's own callers (MonsterAi's move-attack, the throw test) on the same weapon, readied in the
+            // weapon slot (ITEMS +0 = 0) of the CoK character: tpov_00e6:3043 / :30bd as the fight runs them.
+            if (weapon is not null)
+            {
+                table[(weapon[0x2E] & 0x7F) * BaseItemTable.EntrySize + BaseItemTable.Slot] = (byte)FightRules.SlotWeapon;
+                var readied = (byte[])weapon.Clone();
+                readied[CombatRules.ItemEquipped] = 1;
+                c.Items.Add(readied);
+            }
+            var slotted = new BaseItemTable(table);
+            Check("ranged", FightRules.HasRangedWeapon(c, slotted) ? 1 : 0);
+            Check("throwable", FightRules.HasThrowableWeapon(c, slotted) ? 1 : 0);
             n++;
         }
         Assert.True(n >= 600, $"{n} cases");

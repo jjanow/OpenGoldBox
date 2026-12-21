@@ -70,7 +70,8 @@ public static class PorEngineSave
     {
         var sg = new PorSaveGame(savgam);
         var members = party?.Members.Select((c, i) => Member(i < sg.PartyFileStems.Count ? sg.PartyFileStems[i] : null,
-            c.Record, c.Items.Count > 0 ? [.. c.Items] : null, c.Effects.Count > 0 ? [.. c.Effects] : null)).ToList();
+            c.Record, c.Items.Count > 0 ? [.. c.Items] : null, c.Effects.Count > 0 ? [.. c.Effects] : null)
+            with { HitPoints = SavedHitPoints.Of(c) }).ToList();
         return FromSaveGame(savgam, sg, members, module, scriptBlock, null, profile, null);
     }
 
@@ -308,6 +309,7 @@ public static class PorEngineSave
                 c.Items.Add([.. r.Raw]);
             foreach (var r in m.Effects ?? [])
                 c.Effects.Add([.. r.Raw]);
+            SavedHitPoints.Apply(m, c);
             party.Members.Add(c);
         }
         party.CurrentIndex = party.Members.Count > 0 ? 0 : -1;
@@ -317,7 +319,8 @@ public static class PorEngineSave
     /// <summary>One character as a save's party entry holds it (record, items, effects; null lists when empty, as the
     /// program writes no file for them). Used by the party menu's roster (<see cref="Por.PorRoster"/>).</summary>
     public static SavedCharacter Character(EclCharacter c, string? stem) =>
-        Member(stem, c.Record, c.Items.Count > 0 ? [.. c.Items] : null, c.Effects.Count > 0 ? [.. c.Effects] : null);
+        Member(stem, c.Record, c.Items.Count > 0 ? [.. c.Items] : null, c.Effects.Count > 0 ? [.. c.Effects] : null)
+            with { HitPoints = SavedHitPoints.Of(c) };
 
     /// <summary>A party entry back as the VM's character (raw bytes are authoritative).</summary>
     public static EclCharacter Character(SavedCharacter m)
@@ -327,6 +330,7 @@ public static class PorEngineSave
             c.Items.Add([.. r.Raw]);
         foreach (var r in m.Effects ?? [])
             c.Effects.Add([.. r.Raw]);
+        SavedHitPoints.Apply(m, c);
         return c;
     }
 

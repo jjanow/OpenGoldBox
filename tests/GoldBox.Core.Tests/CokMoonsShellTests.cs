@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Core.Tests;
 
@@ -91,5 +92,21 @@ public class CokMoonsShellTests
         Assert.All(page, l => Assert.True(l.Length <= 40, l));
         Assert.Contains(page, l => l.Contains("CHANGES IN 1 DAY") && !l.Contains("DAYS"));
         Assert.Contains(page, l => l.Contains(CokMoonsShell.Effect(0)));
+    }
+
+    /// <summary>
+    /// The new game (tpov_0061:005b / :0843): on Curse's cells, CoK adds the level word $4CF4 = 3 and the three moons at
+    /// high sanction with their day counters 0 (<see cref="PorGame.CokStartCells"/>, which <see cref="PorGame.CotabNewGame"/>
+    /// runs for a CoK folder).
+    /// </summary>
+    [Fact]
+    public void A_cok_new_game_starts_at_level_3_with_full_moons()
+    {
+        var m = new EclMemory(profile: GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12);
+        m.Write(0x4CFC, 5); // a counter left over: the new game's clear leaves 0, Start writes it
+        PorGame.CokStartCells(m);
+        Assert.Equal(3, m.Read(PorGame.CokDifficultyCell));
+        Assert.Equal([2, 2, 2], new[] { 1, 2, 3 }.Select(r => (int)CokMoons.Phase(m, r)));
+        Assert.Equal([0, 0, 0], new[] { 1, 2, 3 }.Select(n => (int)CokMoons.Counter(m, n)));
     }
 }

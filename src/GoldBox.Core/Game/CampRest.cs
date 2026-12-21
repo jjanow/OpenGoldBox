@@ -134,9 +134,11 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// its camp vectors write them, e.g. ECL2 block 2 $8108: 96 ticks, 10 %, and the script init clears both).</summary>
     public const ushort CotabSafeTicksCell = 0x7ED2, CotabInterruptPercentCell = 0x7ED3;
 
-    /// <summary>The game's interruption cells: Curse's $7ED2 / $7ED3 under Curse's handlers, else PoR's $6DD2 / $6DD3.</summary>
+    /// <summary>The game's interruption cells: Curse's $7ED2 / $7ED3 under Curse's, SotSB's and CoK's handlers (CoK
+    /// <c>tpov_00af:0e3e</c>: [DS:4B2C] + 0x5A4 / +0x5A6, the $7C00 area; s221 K1), else PoR's $6DD2 / $6DD3.</summary>
     public static (ushort SafeTicks, ushort Percent) InterruptCells(EclMemory memory) =>
         memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
+            or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok
             ? (CotabSafeTicksCell, CotabInterruptPercentCell) : (SafeTicksCell, InterruptPercentCell);
 
     /// <summary>
@@ -159,8 +161,10 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     public EclMemory Memory { get; } = memory;
 
     /// <summary>Curse's handlers, and SotSB's (its rest unit <c>tpov_010c</c> is Curse's <c>tpov_00b6</c> on its offsets,
-    /// docs/re/sotsb-town.md §2): the camp follows Curse's rest routines where they differ (<see cref="PrepTick"/>).</summary>
-    private bool Cotab => Memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb;
+    /// docs/re/sotsb-town.md section 2) and CoK's (<c>tpov_00af</c>, the same routines on its offsets; checked by
+    /// CokCampRestProgramTests, s221 K1): the camp follows Curse's rest routines where they differ (<see cref="PrepTick"/>).</summary>
+    private bool Cotab => Memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
+        or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok;
 
     public CampState State { get; } = state;
     public CampSpells Spells { get; } = spells;

@@ -80,6 +80,123 @@ public sealed record SavedCharacter
     public byte[]? ItemsTrailing { get; init; }
     /// <summary>Bytes after the last whole effect record of the file.</summary>
     public byte[]? EffectsTrailing { get; init; }
+    /// <summary>
+    /// Wide hit points (backlog step 20, docs/re/wide-hp.md section 3 point 7): written only when current, maximum or
+    /// rolled HP is above 255 (the record byte then holds 255), so every save with HP up to 255 stays as it was; applied
+    /// after <see cref="Raw"/> on load. Null = the record bytes are the HP.
+    /// </summary>
+    public SavedHitPoints? HitPoints { get; init; }
+}
+
+/// <summary>A member's three HP values with no cap (<see cref="SavedCharacter.HitPoints"/>).</summary>
+public sealed record SavedHitPoints
+{
+    public int Current { get; init; }
+    public int Max { get; init; }
+    public int Rolled { get; init; }
+
+    /// <summary>The values of <paramref name="c"/> when any is above 255, else null (nothing written).</summary>
+    public static SavedHitPoints? Of(Core.Ecl.EclCharacter c) =>
+        c.HasWideHp ? new() { Current = c.Hp, Max = c.HpMax, Rolled = c.HpRolled } : null;
+
+    /// <summary>
+    /// The export report's lines for a character whose HP a one-byte original format cannot hold: one per field above
+    /// 255, "<c>NAME: HP 300 written as 255</c>" (max HP, rolled HP the same way; decided s220: never silent).
+    /// </summary>
+    public static List<string> Cuts(string name, int current, int max, int rolled)
+    {
+        var lines = new List<string>();
+        foreach (var (label, v) in new[] { ("HP", current), ("max HP", max), ("rolled HP", rolled) })
+            if (v > 255)
+                lines.Add($"{name}: {label} {v} written as 255");
+        return lines;
+    }
+
+    /// <summary>The cut lines of every member of an engine save written to the original files
+    /// (<c>ToOriginalFiles</c>: the record bytes hold 255).</summary>
+    public static List<string> Cuts(EngineSaveDocument save) =>
+        [.. (save.Party ?? []).Where(m => m.HitPoints is not null)
+            .SelectMany(m => Cuts(Core.Ecl.EclCharacter.NameOf(m.Raw), m.HitPoints!.Current, m.HitPoints.Max, m.HitPoints.Rolled))];
+
+    /// <summary>
+    /// A save built from the original files (Curse, SotSB, CoK, PoD: the record bytes hold 255) with each member's HP
+    /// above 255 added as <c>hitPoints</c>; the save is returned unchanged when nobody has any (byte-identical JSON).
+    /// Members are matched by party position, by name when the names there differ.
+    /// </summary>
+    public static EngineSaveDocument Attach(EngineSaveDocument save, IEnumerable<Core.Ecl.EclCharacter>? members)
+    {
+        if (save.Party is not { } party || members is null)
+            return save;
+        var list = members.ToList();
+        if (!list.Any(m => m.HasWideHp))
+            return save;
+        var copy = party.ToList();
+        for (int i = 0; i < copy.Count; i++)
+            if (Match(list, i, copy[i]) is { } m && Of(m) is { } wide)
+                copy[i] = copy[i] with { HitPoints = wide };
+        return save with { Party = copy };
+    }
+
+    /// <summary>After a save's original files were loaded into <paramref name="members"/>: each entry's <c>hitPoints</c>
+    /// back on its member (the loaded record holds 255).</summary>
+    public static void Restore(EngineSaveDocument save, IEnumerable<Core.Ecl.EclCharacter>? members)
+    {
+        if (save.Party is not { } party || members is null || !party.Any(m => m.HitPoints is not null))
+            return;
+        var list = members.ToList();
+        for (int i = 0; i < party.Count; i++)
+            if (party[i].HitPoints is not null && Match(list, i, party[i]) is { } m)
+                Apply(party[i], m);
+    }
+
+    private static Core.Ecl.EclCharacter? Match(List<Core.Ecl.EclCharacter> members, int i, SavedCharacter saved)
+    {
+        string name = Core.Ecl.EclCharacter.NameOf(saved.Raw);
+        return i < members.Count && members[i].Name == name ? members[i] : members.FirstOrDefault(m => m.Name == name);
+    }
+
+    /// <summary>The <c>hitPoints</c> of the member named <paramref name="name"/> in <paramref name="save"/> (trailing blanks
+    /// ignored), null when there is none (an original file, nobody above 255).</summary>
+    public static SavedHitPoints? Of(EngineSaveDocument? save, string name) =>
+        save?.Party?.FirstOrDefault(m => m.HitPoints is not null
+            && Core.Ecl.EclCharacter.NameOf(m.Raw).TrimEnd() == name.TrimEnd())?.HitPoints;
+
+    /// <summary>Applies a saved entry's wide HP (if any) to the character built from its raw bytes.</summary>
+    public static void Apply(SavedCharacter m, Core.Ecl.EclCharacter c) => m.HitPoints?.ApplyTo(c);
+
+    /// <summary>The three values when any is above 255 (what a one-byte record cannot hold), else null.</summary>
+    public static SavedHitPoints? Wide(int current, int max, int rolled) =>
+        current > 255 || max > 255 || rolled > 255 ? new() { Current = current, Max = max, Rolled = rolled } : null;
+
+    /// <summary>
+    /// After a one-byte record was loaded (the game's own loader, an import conversion): each field above 255 here that
+    /// arrived as the cut 255 gets its whole value back; a field the loader changed is left as the loader made it.
+    /// </summary>
+    public void RestoreCuts(Core.Ecl.EclCharacter c)
+    {
+        if (Max > 255 && c.HpMax == 255)
+            c.HpMax = Max;
+        if (Rolled > 255 && c.HpRolled == 255)
+            c.HpRolled = Rolled;
+        if (Current > 255 && c.Hp == 255)
+            c.Hp = Current;
+    }
+
+    /// <summary>
+    /// After PoD's import of a Silver Blades record (<c>PodSotsbImport</c>, tpov_006e:10ba): its HP recount (:14c4, a
+    /// byte routine: a lost HP max is added to the rolled byte) cannot run on a record cut to 255 (it wraps the rolled
+    /// byte), so a member whose save held HP above 255 gets the saved values whole; the recount's adjustment for that
+    /// member is not made ([?] a whole-value recount; the program never sees HP above 255).
+    /// </summary>
+    public void RestoreAfterSotsbImport(Core.Ecl.EclCharacter c) => ApplyTo(c);
+
+    /// <summary>Sets the character's HP to these values (max and rolled first, then current).</summary>
+    public void ApplyTo(Core.Ecl.EclCharacter c)
+    {
+        c.HpMax = Max;
+        c.HpRolled = Rolled;
+        c.Hp = Current;
+    }
 }
 
 /// <summary>

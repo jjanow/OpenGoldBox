@@ -216,7 +216,7 @@ public sealed partial class Fight
         AttackPosed?.Invoke(attacker);
         aRec.Other = defender;
         var outcome = new FightRules.AttackOutcome(false, defender[FightRules.InPlay] == 0, true, 0, 0);
-        int hpBefore = defender[FightRules.Hp];
+        int hpBefore = defender.Hp;
         if (ammo is not null)
             calls.Missile(attacker, defender, ammo); // tpov_00a1:27fa
         if (calls.Weapon(attacker) is { Length: > 0x2E } weapon && weapon[0x2E] is 0x1C or 0x1D)
@@ -351,7 +351,7 @@ public sealed partial class Fight
             State.AttacksMade[aRec[CombatRecord.AttackPhase]]++;
             attacks++;
             hits++;
-            calls.Hit(att, def, true, 3, def[FightRules.Hp] + 5, 1);
+            calls.Hit(att, def, true, 3, def.Hp + 5, 1);
             calls.RemoveInvisibility(att); // tpov_00e2:1568
             att[CreatureField.Attacks] = 0;
             att[CreatureField.Attacks + 1] = 0;
@@ -417,11 +417,11 @@ public sealed partial class Fight
     public static void InflictDamagePod(EclCharacter c, ushort damage, FightState? fight)
     {
         int over = 0;
-        byte remain = 0;
-        if (c[FightRules.Hp] >= damage)
-            remain = (byte)(c[FightRules.Hp] - damage);
+        int remain = 0;
+        if (c.Hp >= damage)
+            remain = c.Hp - damage;
         else
-            over = (ushort)(damage - c[FightRules.Hp]);
+            over = (ushort)(damage - c.Hp);
         if (over > 9 || (remain == 0 && c[FightRules.Status] == (byte)CreatureStatus.Animated))
             c[FightRules.Status] = (byte)CreatureStatus.Dead;
         else if (over > 0)
@@ -435,7 +435,7 @@ public sealed partial class Fight
         if (c[FightRules.Status] is not ((byte)CreatureStatus.Okay or (byte)CreatureStatus.Animated))
         {
             c[FightRules.InPlay] = 0;
-            c[FightRules.Hp] = 0;
+            c.Hp = 0;
             if (fight is not null)
             {
                 int side = (sbyte)c[FightRules.Hostile];
@@ -445,7 +445,7 @@ public sealed partial class Fight
             }
         }
         else
-            c[FightRules.Hp] = remain;
+            c.Hp = remain;
     }
 
     /// <summary>PoD <c>tpov_00e2:15a0</c>(creature): the first effect of each id of PoD's list DS:0C6E

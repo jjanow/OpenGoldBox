@@ -257,7 +257,7 @@ public sealed partial class FightSpells
             SotsbAbility(2, t);
         }
         byte d = Dice(1, 4);
-        int max = t[CreatureField.HpMax], hp = t[CreatureField.Hp];
+        int max = t.HpMax, hp = t.Hp;
         d = max < hp + d ? (byte)0 : (byte)(max - hp - d);
         if (Effects.RestoreHitPoints(t, d, false))
             SotsbSay(t, spell, SotsbEffectTexts.Healed36); // tpov_0151:173f(0, 10, DS:1B4D + DS:1C4D), not the Healed event's words
@@ -311,8 +311,8 @@ public sealed partial class FightSpells
             SotsbSay(t, spell, SotsbEffectTexts.Unaffected67); // tpov_0113:43b1: tpov_0151:173f(1, 10, DS:1B4D + CS:42D4)
             return;
         }
-        if (t[CreatureField.Hp] == 0)
-            t[CreatureField.Hp] = 1;
+        if (t.Hp == 0)
+            t.Hp = 1;
         Effects.RemoveEffect(t, 0x37);
         Effects.RemoveEffect(t, 0x16);
         Effects.RemoveEffect(t, 0x0F);
@@ -335,7 +335,7 @@ public sealed partial class FightSpells
         t[CreatureField.InPlay] = 1;
         t[0x18] = (byte)(t[0x18] - 1);
         SotsbAbility(4, t);
-        t[CreatureField.Hp] = 1;
+        t.Hp = 1;
         SotsbSay(t, spell, SotsbEffectTexts.Raised75);
     }
 
@@ -350,7 +350,7 @@ public sealed partial class FightSpells
         if (EffectHandlers.FindEffect(t, 0x37) is null)
             return;
         if (t[0x1B5] == 0)
-            t[0x1B5] = 1;
+            t.Hp = 1;
         t[0x1A6] = 0;
         t[0x1A7] = 1;
         Resolve(spell, 0xFF, true, 0, 0, caster);
@@ -465,7 +465,7 @@ public sealed partial class FightSpells
         {
             t[0x1A6] = 0;
             t[0x1A7] = 1;
-            t[0x1B5] = 1;
+            t.Hp = 1;
             SotsbSay(t, spell, SotsbEffectTexts.NoLongerStatue113);
             if (InCombat && _fight?.Geometry is CombatMap map)
             {

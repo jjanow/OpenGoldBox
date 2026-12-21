@@ -102,7 +102,7 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
     {
         ushort n = 0;
         foreach (var c in party)
-            n = (ushort)(n + c[HpMax] - c[Hp]);
+            n = (ushort)(n + c.HpMax - c.Hp);
         return n;
     }
 
@@ -286,14 +286,14 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
             {
                 c[Status] = 0;
                 c[InPlay] = 1;
-                c[Hp] = 1;
+                c.Hp = 1;
                 calls.Message(c, Said.Flesh);
                 f.Stone--;
             }
             if (f.Poison != 0 && calls.HasEffect(c, 0x37))
             {
-                if (c[Hp] == 0)
-                    c[Hp] = 1;
+                if (c.Hp == 0)
+                    c.Hp = 1;
                 calls.RemoveEffect(c, 0x37, true);
                 calls.RemoveEffect(c, 0x16, true);
                 calls.RemoveEffect(c, 0x0F, true);
@@ -351,7 +351,7 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
     private void RaiseDead(EclCharacter c)
     {
         calls.RemoveEffect(c, 0x37, true);
-        c[Hp] = 1;
+        c.Hp = 1;
         c[Status] = 0;
         c[InPlay] = 1;
         byte oldCon = c[Con];
@@ -364,7 +364,7 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
             SotsbTemple.RaiseDeadMaxHp(c, oldCon, ClassLevels); // original bug fixed, as the temple's
             return;
         }
-        byte bonus = c[HpRolled] < c[HpMax] ? (byte)(c[HpMax] - c[HpRolled]) : (byte)0;
+        byte bonus = c.HpRolled < c.HpMax ? (byte)(c.HpMax - c.HpRolled) : (byte)0;
         if (c[Con] <= 13)
             return;
         byte sum = 0;
@@ -385,7 +385,7 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
             bonus = (byte)(bonus / sum);
         sbyte fighter = (sbyte)c[levels + 2];
         if (c[Con] < 17 || fighter > 0 || (sbyte)c[LevelAtChange] < fighter)
-            c[HpMax] = (byte)(c[HpMax] - bonus);
+            c.HpMax = (byte)(c.HpMax - bonus);
     }
 
     /// <summary><c>:27c2</c>: in party order every member below its maximum is healed min(missing, pool)
@@ -394,9 +394,9 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
     {
         foreach (var c in party)
         {
-            if (c[Hp] >= c[HpMax])
+            if (c.Hp >= c.HpMax)
                 continue;
-            int n = c[HpMax] - c[Hp];
+            int n = c.HpMax - c.Hp;
             if (f.Pool < n)
                 n = f.Pool;
             if (n != 0 && calls.Heal(c, (byte)n) && n <= f.Pool)

@@ -1,5 +1,8 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module.Cok;
+using GoldBox.Data.Module.Sotsb;
 
 namespace GoldBox.Data.Por;
 
@@ -13,6 +16,67 @@ public sealed partial class PorGame
 {
     /// <summary>CoK's level word $4CF4 (globals +0x3E8; <c>tpov_009a:2272</c>'s menu writes 1–5), read by LOADMON.</summary>
     public const ushort CokDifficultyCell = 0x4CF4;
+
+    /// <summary>The level word a new game starts with (<c>tpov_0061:005b</c> / <c>:0843</c> store 3: the menu's middle).</summary>
+    public const ushort CokStartLevel = 3;
+
+    /// <summary>
+    /// CoK's new-game cells on top of Curse's (<see cref="CotabNewGame"/>): start-up <c>tpov_0061:005b</c> and the reset
+    /// after the area loop <c>tpov_0061:0843</c> both clear the 0x800-byte globals and then store the level word
+    /// $4CF4 := 3 and the three moon phases := 2 (<c>:0413</c>, <c>:0980</c>; <see cref="CokMoons.Start"/>); the day
+    /// counters stay 0 from the clear. $4BE6 = 1, $4BF2 = 0 and the square 7, 13 are Curse's.
+    /// </summary>
+    public static void CokStartCells(EclMemory m)
+    {
+        m.Write(CokDifficultyCell, CokStartLevel);
+        CokMoons.Start(m);
+    }
+
+    /// <summary>CoK's camp-save count limit: <c>tpov_009a:2c31</c> asks its question once $4C3C passes 9 (SotSB's 29).</summary>
+    public const int CokCampSaveLimit = 9;
+
+    /// <summary>
+    /// CoK's save writer <c>tpov_009e:22de</c> on this game (<see cref="CokSaveGame.Build"/>); <paramref name="gameMode"/>
+    /// is the DS:4B49 the file holds (the camp menu <c>tpov_009a:2c3e</c> sets 2 while it runs).
+    /// </summary>
+    public SotsbSaveFiles SaveCok(char letter, byte? gameMode = null)
+    {
+        byte mode = Memory.GameMode;
+        if (gameMode is { } gm)
+            Memory.GameMode = gm;
+        try
+        {
+            return CokSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, Memory.CotabPicturesOn,
+                Memory.CotabAnimationOn, Art.WallCache.Slots);
+        }
+        finally
+        {
+            Memory.GameMode = mode;
+        }
+    }
+
+    /// <summary>
+    /// The camp menu's Save (<c>tpov_009a:2c31</c>, key S): the save count $4C3C + 1; past 9 the program asks its
+    /// copy-protection question (<c>FUN_31d1_0376</c>, left out as Curse's PROTECT and SotSB's), redraws the screen
+    /// (<c>tpov_00e6:2c17</c>, display) and sets $4C3C back to 0; then the writer (<see cref="SaveCok"/>) with game mode 2,
+    /// so the file holds the new count. The quit question after it is the shell's.
+    /// </summary>
+    public SotsbSaveFiles CampSaveCok(char letter)
+    {
+        CokCampSaveCount(Memory);
+        return SaveCok(letter, 2);
+    }
+
+    /// <summary><c>tpov_009a:2c31</c>'s count before the writer: $4C3C + 1, 0 once past <see cref="CokCampSaveLimit"/>
+    /// (straight into the cells, not the ECL writer). Returns the new count.</summary>
+    public static ushort CokCampSaveCount(EclMemory m)
+    {
+        ushort count = (ushort)(SotsbSaveGame.Stored(m, 0x4C3C) + 1);
+        if (count > CokCampSaveLimit)
+            count = 0;
+        SotsbSaveGame.Store(m, 0x4C3C, count);
+        return count;
+    }
 
     /// <summary>
     /// CoK's host parts, the one entry point (s220 lanes X and W, joined by Z1): the level word LOADMON reads; LoadChar's /
@@ -32,7 +96,143 @@ public sealed partial class PorGame
             recalc.Attach(Vm);
             OutsideEffects.Recalculate = c => Vm.CokStatRecalc?.Invoke(c);
         }
+        // The magic resistance tpov_00db:04f3 (classes 6 and 9) reads the casting level tpov_00e6:29fe of spell DS:6B33,
+        // through the spell table: the explore engine has no FightSpells, so it is given the kit's (FightSpells.CokCasterLevel).
+        if (kit?.Spells is { } spells)
+            OutsideEffects.SpellTable ??= spells;
         Vm.CokItemHandler = (c, readied, item) => CokItems.Handler(c, readied, item,
             new CokItemCalls(OutsideEffects, m => Vm.Diagnostics.Add("(b) " + m)));
+    }
+
+    /// <summary>True when <paramref name="savePath"/> is a CoK save: an engine save for <c>ecl-cok-1.2</c>. An original
+    /// <c>SAVGAMx.DAT</c> is SotSB's size (5,469 bytes), so the caller's game picks it (the Client's CokModule).</summary>
+    public static bool IsCokEngineSave(string savePath) =>
+        Module.Por.PorEngineSave.IsEngineSave(savePath) && CokEngineSave.IsCok(Module.Por.PorEngineSave.Read(savePath));
+
+    /// <summary>
+    /// <c>--area</c> on CoK (a test start): the new game's state (<see cref="SotsbNewGame"/>: CoK's loader and cells are
+    /// SotSB's, cok-save.md section 1) with <paramref name="party"/>, the square and the script's disk, then the block
+    /// entered as a NEWECL from no area does it (tpov_003e:0c9a: $4BF2 := the old id, here 0; the loader; the init
+    /// vector), not through the area loop's entry: CoK's inits skip their LOADFILES when $4BF2 already names the block
+    /// (block 32: <c>COMPARE [$4BF2],#32 / IFEQ / EXIT</c>, the loaded-game case whose map the loader brings). Without a
+    /// NEWECL $4BF2 := the block (the loop's store), then the first command read. A NEWECL in the init is left pending
+    /// (PoR's <see cref="Enter"/>; whether CoK's loop follows it at once here is not read [?]).
+    /// </summary>
+    public static PorGame EnterCok(IGameContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player,
+        uint seed, Action<PorGame>? started = null, EclParty? party = null)
+    {
+        int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
+        var g = SotsbNewGame(content, art, party ?? new EclParty(), player, seed);
+        g.Memory.Disk = (byte)disk;
+        g.Memory.Position.X = (byte)x;
+        g.Memory.Position.Y = (byte)y;
+        g.Memory.Position.Facing = (byte)facing;
+        SotsbSaveGame.Store(g.Memory, 0x4BF2, 0);
+        g.Vm.LoadScript(script, disk);
+        started?.Invoke(g);
+        g.EntryRun = g.Vm.RunVector(g.Vm.Profile.InitVector);
+        if (!g.Vm.ScriptChanged)
+            SotsbSaveGame.Store(g.Memory, 0x4BF2, (ushort)script);
+        g.Vm.CommandRead();
+        if (g.Loop.Map is { } m)
+        {
+            m.Bounded = content.NoWrapOffMap(script);
+            var p = g.Memory.Position;
+            p.WallAhead = (byte)m.Wall(p.X, p.Y, p.Facing);
+            p.EventByte = (byte)m.Event(p.X, p.Y);
+        }
+        return g;
+    }
+
+    /// <summary>
+    /// CoK's main-menu Load of <paramref name="savePath"/> (<see cref="LoadCokSave"/>), <paramref name="started"/>, then
+    /// the area loop's entry as a load (<see cref="RunSotsbBegin"/>: <see cref="EclVm.RunLoadedGame"/>; CoK's area loop
+    /// entry not read [?], SotSB's order taken).
+    /// </summary>
+    public static PorGame FromCokSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
+        Action<PorGame>? started = null)
+    {
+        var g = LoadCokSave(content, art, savePath, player, seed);
+        started?.Invoke(g);
+        g.RunSotsbBegin();
+        return g;
+    }
+
+    /// <summary>
+    /// CoK's loader <c>tpov_009e:1b34</c> up to the area loop (docs/re/cok-save.md section 1, "SotSB's order step for
+    /// step"): the memory as SotSB's (<see cref="SotsbSaveGame.ApplyTo(EclMemory)"/>: the three word areas, the position,
+    /// the modes, DS:4B4D / 4B4F from $4BFF, the speed from $4BFC, $7F3E := 0, the disk from $7F12, the same offsets in
+    /// the 5,469-byte file); per name slot whose <c>.sav</c> is found, LoadChar <c>tpov_009e:11e5</c>
+    /// (<see cref="CokSaveGame.LoadRecord"/>, <see cref="CokSaveGame.ReadItems"/>, <see cref="CokSaveGame.ReadEffects"/>,
+    /// the stat recalculation <c>tpov_00e6:0d20</c> and the class step <c>tpov_00f7:0433</c>: <see cref="CokSaveGame.LoadChar"/>)
+    /// and the join <c>tpov_009e:1989</c> (<see cref="CokSaveGame.Join"/>: +0x137 the lowest free icon slot, appended, made
+    /// current, $7F3E + 1); then the map $4BC5 and the wall
+    /// sets (<see cref="CokSaveGame.Load"/>). Nothing runs.
+    /// </summary>
+    public static PorGame LoadCokSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed)
+    {
+        var (savgam, read, problem) = ReadCokSave(content, savePath);
+        var cg = new CokSaveGame(savgam);
+        var g = new PorGame(content, art, player, seed);
+        RestoreQol(player, savePath);
+        if (problem is not null)
+            g.Vm.Diagnostics.Add(problem);
+        new SotsbSaveGame(savgam).ApplyTo(g.Memory); // the same file layout and cells (cok-save.md section 1)
+        var party = new EclParty();
+        bool recalcMissing = false;
+        SotsbSaveGame.Store(g.Memory, CokSaveGame.PartySizeCell, 0); // the loader zeroes $7F3E; each join adds 1
+        foreach (var stem in cg.PartyFileStems)
+        {
+            if (read(stem + CokSaveGame.RecordExtension) is not { } sav)
+                continue;
+            var c = CokSaveGame.LoadChar(g.Vm, sav, read(stem + CokSaveGame.ItemExtension),
+                read(stem + CokSaveGame.EffectExtension), ref recalcMissing);
+            CokSaveGame.Join(g.Vm, party, c, ref recalcMissing);
+        }
+        if (recalcMissing)
+            g.Vm.Diagnostics.Add("load: members not recalculated (tpov_00e6:0d20 / tpov_00f7:0433 not attached)");
+        party.CurrentIndex = party.Members.Count > 0 ? 0 : -1;
+        g.Memory.Party = party;
+        RestoreWideHp(g, savePath); // an engine save's hitPoints (HP above 255; the rebuilt files hold 255)
+        if (party.Members.Count < cg.PartyFileStems.Count)
+            g.Vm.Diagnostics.Add($"load: {cg.PartyFileStems.Count - party.Members.Count} of the save's {cg.PartyFileStems.Count} members not found");
+        g.Vm.SetCurrentScript(cg.ScriptId, g.Memory.Disk);
+        g.SotsbLoaded = true; // Begin enters as a load
+        var load = cg.Load();
+        art.WallCache.StoresTenAsZero = false;
+        art.WallCache.Restore([.. cg.WallSets]);
+        if (load.ReadsMap)
+            g.Loop.LoadMap(cg.MapId); // tpov_010b:130d
+        foreach (var (id, slot) in load.WallSetLoads)
+            g.AreaHost.LoadWallSet(slot, id); // tpov_010b:1025
+        return g;
+    }
+
+    private static (byte[] Savgam, Func<string, byte[]?> Read, string? Problem) ReadCokSave(IGameContent content, string savePath)
+    {
+        if (Module.Por.PorEngineSave.IsEngineSave(savePath))
+        {
+            var doc = Module.Por.PorEngineSave.Read(savePath);
+            if (!CokEngineSave.IsCok(doc))
+                throw new FormatException($"{Path.GetFileName(savePath)} is a save for {doc.Vm}, not Champions of Krynn");
+            var problem = doc.Module?.Id is { } id && id != Module.Por.PorEngineSave.Identity(content).Id
+                ? $"save made with module {id}, playing {Module.Por.PorEngineSave.Identity(content).Id}" : null;
+            var files = CokEngineSave.ToOriginalFiles(doc, letter: doc.Cok?.Slot is { Length: 1 } ? null : 'A')
+                .ToDictionary(f => f.Name.ToUpperInvariant(), f => f.Bytes);
+            var savgam = files.First(f => f.Key.StartsWith("SAVGAM", StringComparison.Ordinal)).Value;
+            return (savgam, name => files.TryGetValue(name.ToUpperInvariant(), out var b) ? b : null, problem);
+        }
+        var bytes = File.ReadAllBytes(savePath);
+        if (bytes.Length != CokSaveGame.Size)
+            throw new FormatException($"{Path.GetFileName(savePath)} is {bytes.Length} bytes, not a CoK save ({CokSaveGame.Size})");
+        string dir = Path.GetDirectoryName(Path.GetFullPath(savePath))!;
+        var folders = new[] { dir, content.SaveFolder }.OfType<string>().Where(Directory.Exists)
+            .Select(d => Directory.EnumerateFiles(d).GroupBy(f => Path.GetFileName(f).ToUpperInvariant())
+                .ToDictionary(x => x.Key, x => x.First()))
+            .ToList();
+        byte[]? Read(string name) =>
+            folders.Select(m => m.TryGetValue(name.ToUpperInvariant(), out var p) ? p : null).FirstOrDefault(p => p is not null)
+                is { } path ? File.ReadAllBytes(path) : null;
+        return (bytes, Read, null);
     }
 }

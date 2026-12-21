@@ -1,0 +1,4 @@
+{
+  "tpov_0088:077a": ["W", "read s221 C4 (decomp): FightMoves.MoveOneCotab (FightMoves.Cotab.cs:69) with guards tpov_0088:068f = FightMoves.GuardsAttack (FightMoves.cs:118; its count tpov_00e6:26e2 = CombatMap.CountTargets with CoK's yeller-first step, CombatMap.CokC4.cs); CokMovesProgramTests.Move_matches_tpov_0088_077a (oracle cok_c4_moves_oracle.py, 600 moves, 40 guarded) and Kit_costs_are_the_programs (DS:1EE4); live: CokFight.cs:75 Program Cotab -> FightMenu.cs:820 / MonsterAi.Cotab.cs:214,222 Moves.StepCotab -> FightMoves.Cotab.cs:31 MoveOneCotab"],
+  "tpov_0111:08d8": ["W", "the target list by range and sight, run for real inside the enemy count tpov_00e6:26e2: CombatMap.CountTargets (CombatMap.cs:657); CokMovesProgramTests.Count_matches_tpov_00e6_26e2 (oracle cok_c4_moves_oracle.py 'count', 600 cases, ranges 0/1/2/3/0xFF); live: FightMoves.cs:120 GuardsAttack <- FightMoves.Cotab.cs MoveOneCotab <- FightMenu.cs:820"]
+}

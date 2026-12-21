@@ -224,6 +224,43 @@ public class CokEncounterHostTests(ITestOutputHelper output)
         Assert.Equal(100u, host.State.Money[0]);
     }
 
+    /// <summary>
+    /// tpov_0047:185f on the live host: an item held away in the fight (DS:609E, <see cref="EncounterState.CokHeldItems"/>)
+    /// goes back to its owner through the carry check tpov_00a8:32b0 the host binds (<see cref="AfterCombat.CokCanCarry"/>
+    /// = <see cref="CokShop.CanCarry(EclCharacter, byte[], Action{EclCharacter})"/>, EncounterHost.AfterCombatStepCotab):
+    /// one that fits is appended with +0x2A..+0x2D cleared, one heavier than the limit (allowance + 1500) is lost.
+    /// </summary>
+    [Fact]
+    public void A_cok_fight_that_ends_returns_held_items_that_fit_and_loses_the_rest()
+    {
+        var memory = new EclMemory(profile: K) { Party = new EclParty { CurrentIndex = 0 } };
+        var member = new EclCharacter(new byte[CokEclMonsters.RecordSize], CokEclMonsters.RecordSize, CreatureLayout.Cok);
+        member[CombatRules.Status] = (byte)CreatureStatus.Okay;
+        member[CombatRules.InPlay] = 1;
+        memory.Party.Members.Add(member);
+        EncounterHost.WriteCell(memory, AfterCombat.PartySize, 1);
+        var runner = new KillAll();
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), runner, new TwoMonsters());
+        host.LoadMonster(8, 2, 0);
+        int limit = Carrying.StrengthAllowance(member) + 1500;
+        Assert.InRange(limit, 2, 0x7FFF);
+        byte[] Item(int weight, byte tag)
+        {
+            var it = new byte[GoldBox.Data.Module.Cok.CokSaveGame.ItemFileRecordSize];
+            BitConverter.GetBytes((ushort)weight).CopyTo(it, 0x37);
+            it[0x2A] = it[0x2B] = it[0x2C] = it[0x2D] = 0xEE; // the held-away bytes
+            it[0x10] = tag;
+            return it;
+        }
+        host.State.CokHeldItems.Add((member, Item(1, 1)));
+        host.State.CokHeldItems.Add((member, Item(limit + 1, 2)));
+        host.Combat();
+        Assert.Empty(host.State.CokHeldItems);
+        var back = Assert.Single(member.Items);
+        Assert.Equal(1, back[0x10]);
+        Assert.Equal(0, back[0x2A] | back[0x2B] | back[0x2C] | back[0x2D]);
+    }
+
     /// <summary>The CoK VM's effect engine is CoK's (handler table DS:6B94 on Curse's engine), and DAMAGE's to-hit and
     /// save run its dispatcher tpov_00db:057c (CokRollTrigger) without a game binding one.</summary>
     [Fact]

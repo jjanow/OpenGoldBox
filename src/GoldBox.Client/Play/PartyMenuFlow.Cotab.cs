@@ -519,7 +519,7 @@ public sealed partial class PartyMenuFlow
         // headings over the program's spell table, on the record after the level-up; titled "Spells to Choose"
         GoldBox.Characters.CotabTraining.Train(c.Record, ds, Random.Next, mask, hooks.Fixes,
             list => HallScreens.Learn(h, c, list, s => ds.S8(GoldBox.Characters.CotabProgram.Spells + s * 16 + 1),
-                CotabLearnRows(c, ds, list), HT("Hall.ToChooseFrom")), free || freeTraining);
+                CotabLearnRows(c, ds, list), HT("Hall.ToChooseFrom")), free || freeTraining, c);
     }
 
     /// <summary>
@@ -571,5 +571,5 @@ public sealed partial class PartyMenuFlow
     }
 
     /// <summary>The game the menu's Save writes (<see cref="SaveMenu"/>): Curse's, made when needed.</summary>
-    private PorGame? SaveTarget => Cotab is not null ? CotabGame() : Sotsb is not null ? SotsbGame() : _loaded;
+    private PorGame? SaveTarget => Cotab is not null ? CotabGame() : Sotsb is not null ? SotsbGame() : Cok is not null ? _cokGame : _loaded;
 }

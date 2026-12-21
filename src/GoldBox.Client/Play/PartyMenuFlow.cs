@@ -260,6 +260,11 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             RunSotsb();
             return;
         }
+        if (Cok is not null)
+        {
+            RunCok();
+            return;
+        }
         DebugFlag = false;
         RunHall(PorHallRules());
     }
@@ -449,7 +454,9 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             // Curse: its own item handler tpov_00af:1b04 (CotabItemHandler.Ready), not PoR's 0x2AEEA.
             CotabItemRules = cotabKit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             // CoK: its own item handler tpov_00a8:1d96 (CokItems.Handler), not Curse's.
-            CokItemRules = cotabKit is { Cok: true },
+            CokItemRules = cotabKit is { Cok: true } || Cok is not null,
+            // CoK's start menu: its stat pass tpov_00e6:0d20 on the loaded game (PoR's StatRecalc would read PoR's offsets)
+            CotabRecalculate = Cok is not null ? _cokGame?.Vm.CokStatRecalc ?? (_ => { }) : null,
             Treasure = [],
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
@@ -468,7 +475,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             Coins = Coins,
             Memory = memory,
             PickMenu = Resources?.TargetMenu,
-            Cotab = Cotab is not null, // Curse's View entries (tpov_00af:0b70: Heal, Cure)
+            Cotab = Cotab is not null || Cok is not null, // CoK too (as the camp: ClientPlayer Cotab). Curse's View entries (tpov_00af:0b70: Heal, Cure)
             Sotsb = Sotsb is not null, // SotSB's (tpov_0100:0d0f: Heal, Cure; DOSBox-X s156, the start menu's View)
             // Trade's START 0x3379 with DS:49F3 = 0 (case 0: everything inside the outer frame blanked); the member pick
             // then draws the party list in the party menu's layout with its pick lit (DOSBox-X s42, the hall of slot C).
@@ -729,7 +736,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// ("Load Which Game: ", module key PartyMsg.LoadWhich; DOSBox-X s120). The slot, or null (none, Escape).</summary>
     public char? PickSlot()
     {
-        bool loads = LoadGame is not null || Cotab is not null || Sotsb is not null;
+        bool loads = LoadGame is not null || Cotab is not null || Sotsb is not null || Cok is not null;
         if (Saves is { } book && loads)
         {
             // QoL save list page (docs/saves-qol.md), in place of the letter menu

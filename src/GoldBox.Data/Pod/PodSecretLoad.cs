@@ -25,8 +25,11 @@ public static class PodSecretLoad
 {
     /// <summary>The members PoD reads from <paramref name="savgam"/> (a SotSB <c>SAVGAMx.DAT</c>), their files by
     /// <paramref name="read"/> (name → bytes, any case; null = absent), joined into <paramref name="g"/>'s party.
-    /// Returns the members joined. More than 8 stems (a broken file: the program reads past its stem buffer) are cut to 8.</summary>
-    public static IReadOnlyList<EclCharacter> Load(PodGame g, byte[] savgam, Func<string, byte[]?> read)
+    /// Returns the members joined. More than 8 stems (a broken file: the program reads past its stem buffer) are cut to 8.
+    /// <paramref name="save"/>: the Client's SotSB engine save the files were rebuilt from, whose <c>hitPoints</c> (HP above
+    /// 255; the rebuilt records hold 255) go back on the converted members (wide HP, docs/re/wide-hp.md section 6).</summary>
+    public static IReadOnlyList<EclCharacter> Load(PodGame g, byte[] savgam, Func<string, byte[]?> read,
+        Module.EngineSaveDocument? save = null)
     {
         var sg = new SotsbSaveGame(savgam);
         var m = g.Memory;
@@ -45,6 +48,7 @@ public static class PodSecretLoad
             var e = new EclCharacter(c.Record, PodSaveGame.RecordSize);
             e.Items.AddRange(c.Items);
             e.Effects.AddRange(c.Effects);
+            Module.SavedHitPoints.Of(save, e.Name)?.RestoreAfterSotsbImport(e);
             PodJoin.Join(party, e, globals, g.Recalc is { } r ? r.Class : null);
             joined.Add(e);
         }

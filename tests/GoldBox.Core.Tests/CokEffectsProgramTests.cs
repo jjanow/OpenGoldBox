@@ -114,7 +114,7 @@ public class CokEffectsProgramTests
         using var doc = JsonDocument.Parse(File.ReadAllText(FixturePath!));
         var classLevels = doc.RootElement.GetProperty("classLevels")
             .EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
-        int n = 0, added = 0, removed = 0;
+        int n = 0, added = 0, removed = 0, fixedStored = 0, wideHp = 0;
         foreach (var caseEl in doc.RootElement.GetProperty("abilities").EnumerateArray())
         {
             string record = caseEl.GetProperty("record").GetString()!;
@@ -158,9 +158,33 @@ public class CokEffectsProgramTests
                     added++;
                 }
             }
+            var fixedRun = new EclCharacter((byte[])c.Record.Clone(), 0x199, CreatureLayout.Cok);
+            foreach (var it in c.Items)
+                fixedRun.Items.Add((byte[])it.Clone());
+            foreach (var e in c.Effects)
+                fixedRun.Effects.Add((byte[])e.Clone());
             var fx = new EffectHandlers(_ => 0) { Cok = true, Cotab = true };
-            CokAbilities.Recalculate(ability, c, classLevels, fx);
+            CokAbilities.Recalculate(ability, c, classLevels, fx, asProgram: true);
+            CokAbilities.Recalculate(ability, fixedRun, classLevels, new EffectHandlers(_ => 0) { Cok = true, Cotab = true });
             var after = Convert.FromHexString(recordAfter);
+            // The fixed path (original bug: Int / Wis never stored) differs only in the recounted ability's byte, and
+            // only for Int and Wis; everything else is the program's (HP sums here stay under 256).
+            Array.Copy(after, 0x143, fixedRun.Record, 0x143, 4);
+            int abilityAt = ability is 1 or 2 ? c.OffsetOf(CreatureField.Abilities + ability) : -1;
+            // Max HP or the Constitution sum past 255: the program's bytes wrap, the fixed path keeps ints (no cap,
+            // decision s220).
+            byte conNow = fixedRun[CreatureField.Abilities + 4];
+            bool wide = fixedRun.HpMax > 255 || fixedRun.Hp > 255 || (ability == 4
+                && CokAbilities.ConstitutionHitPoints(fixedRun, conNow, classLevels)
+                    != CokAbilities.ConstitutionHitPoints(fixedRun, conNow, classLevels, asProgram: true));
+            if (wide)
+                wideHp++;
+            int hpAt = c.OffsetOf(CreatureField.Hp), hpMaxAt = c.OffsetOf(CreatureField.HpMax);
+            for (int i = 0; i < after.Length; i++)
+                if (i != abilityAt && !(wide && (i == hpAt || i == hpMaxAt)))
+                    Assert.True(fixedRun.Record[i] == after[i], $"case {n} ability {ability} (fixed path): diff at 0x{i:X2}");
+            if (ability is 1 or 2 && fixedRun.Record[abilityAt] != after[abilityAt])
+                fixedStored++;
             Array.Copy(after, 0x143, c.Record, 0x143, 4);
             bool equal = true;
             int diff = -1;
@@ -189,6 +213,7 @@ public class CokEffectsProgramTests
             n++;
         }
         Assert.Equal(800, n);
+        Assert.True(fixedStored >= 10 && wideHp >= 1, $"{fixedStored} Int / Wis recounts stored, {wideHp} wide HP cases");
         Assert.True(added >= 20 && removed >= 80, $"{added} adds, {removed} removals of effect 0x3E");
     }
 }

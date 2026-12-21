@@ -276,7 +276,7 @@ public sealed partial class CharactersScreen : IScreen
     {
         try
         {
-            PorCharacterFiles.WriteEngineRoster(_partyRoster, new PorCharacterCodec().Encode(c));
+            PorCharacterFiles.WriteEngineRoster(_partyRoster, c);
             _lib.Put(c, "export", "por-party-roster");
             Refresh(c.Id);
             _note = $"{c.Name.ToUpperInvariant()} IS IN THE PARTY MENU ROSTER.";

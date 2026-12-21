@@ -20,6 +20,9 @@ public sealed record CokProgramOffsets
     public int? ItemWords { get; init; }
     public int ItemWordCount { get; init; }
     public int? RandomItems { get; init; }
+    /// <summary>The scroll spell lists of the random item maker <c>tpov_00b3:1039</c> (DS:423A, 0x73 bytes: the cleric's
+    /// known-spell lists from level 1, then the mage's by robe), or null.</summary>
+    public int? ScrollSpells { get; init; }
     /// <summary>The experience table (row 0's level 0; DS:3C65) and its bytes per row (0x63): ten rows, not classes.</summary>
     public int? Experience { get; init; }
     public int ExperienceStride { get; init; }
@@ -86,6 +89,7 @@ public sealed class CokProgram
             ItemWords = words?.Base,
             ItemWordCount = words?.Count ?? 0,
             RandomItems = program.RandomItemBase(),
+            ScrollSpells = ScrollSpellsBase(program),
             Experience = exp?.Base,
             ExperienceStride = exp?.Stride ?? 0,
             LevelTables = LevelTables(program),
@@ -115,6 +119,16 @@ public sealed class CokProgram
         return words;
     }
 
+    /// <summary>The program's texts by key: the item name words (<see cref="ItemWords"/>) and the catalogued messages
+    /// (<see cref="CokTextCatalog"/>; none unless GAME.OVR is v1.2's).</summary>
+    public Dictionary<string, string> Texts()
+    {
+        var texts = ItemWords();
+        foreach (var (key, s) in CokTextCatalog.Cok12.Read(Program))
+            texts[key] = s;
+        return texts;
+    }
+
     /// <summary>Spell names 1..<see cref="CokProgramOffsets.SpellCount"/> (empty for the ids without one), or null.</summary>
     public List<string>? SpellNames()
     {
@@ -127,6 +141,45 @@ public sealed class CokProgram
     }
 
     public string? PagePrompt() => Program.PagePrompt();
+
+    /// <summary>The sky list sits this many bytes before the wall-piece table (DS:0DC4 / DS:0DF4, SotSB's spacing).</summary>
+    public const int SkyListBefore = 0x0DF4 - 0x0DC4;
+
+    /// <summary>
+    /// GAME.OVR offset of the 3D area's command line (a Pascal string, 38 characters, "Move Area ... Look"), pushed by
+    /// <c>mov di,09aa / push cs / push di</c> at OVR 0x19CE4, 0x19E57, 0x19FD0 and 0x1A03D (the unit's code at OVR
+    /// 0x192C6). PoR's structure search finds none (the overland line that follows is not the same line less its first word).
+    /// </summary>
+    public const int ExploreCommandLine = 0x19C70;
+
+    /// <summary>
+    /// The 3D view's tables (docs/re/cok-view3d.md): the wall-piece table found by PoR's structure in the expanded image
+    /// (DS:0DF4, read by <c>mov al,[di+0DF4]</c> at OVR 0x3D6D7, displacement at 0x3D6D9), the sky list <see cref="SkyListBefore"/> bytes before it
+    /// (DS:0DC4, read by <c>mov al,[di+0DC4]</c> at OVR 0x3C8D2 and 0x3C8E4, displacements at 0x3C8D4 / 0x3C8E6), the explore command line at
+    /// <see cref="ExploreCommandLine"/> (null when it does not read as capitalised words). Null when the table is missing or
+    /// the sky list is not 16 EGA colours.
+    /// </summary>
+    public PorViewTables? ViewTables()
+    {
+        try
+        {
+            var (layout, at) = PorStartExe.FindLayout(Program.Image);
+            if (at < SkyListBefore)
+                return null;
+            var sky = Program.Image.AsSpan(at - SkyListBefore, 16).ToArray();
+            if (sky.Any(c => c > 15))
+                return null;
+            var line = Program.Overlay is { Length: > ExploreCommandLine } ? Program.OverlayString(ExploreCommandLine, 60) : null;
+            var words = line?.Split(' ');
+            if (words is not null && (words.Length < 3 || words.Any(w => w.Length == 0 || !char.IsUpper(w[0]))))
+                words = null;
+            return new PorViewTables(layout, sky, words);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
+    }
 
     // ---- locators ----------------------------------------------------------------------------------------------------
 
@@ -149,6 +202,24 @@ public sealed class CokProgram
         var hits = All(o, pat).Where(i => i + pat.Length + 2 <= o.Length && (before is null || before(o, i))).ToList();
         var found = hits.Select(i => (int)BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(i + pat.Length))).Distinct().ToList();
         return hits.Count >= min && found.Count == 1 ? found[0] : null;
+    }
+
+    /// <summary>
+    /// The scroll spell lists (<see cref="CokProgramOffsets.ScrollSpells"/>): the maker's twelve list reads
+    /// <c>xor ah,ah / mov di,ax / mov al,[di+imm] / mov [bp-5],al</c> after a die (<c>tpov_00b3:15a4</c> …); the lowest
+    /// immediate, null unless there are twelve, all within <see cref="Core.Game.CokTreasureMaker.ScrollBytes"/> of it.
+    /// </summary>
+    public static int? ScrollSpellsBase(PorProgram p)
+    {
+        if (p.Overlay is not { } o)
+            return null;
+        byte[] pat = [0x30, 0xE4, 0x8B, 0xF8, 0x8A, 0x85];
+        var imms = All(o, pat).Where(i => i + pat.Length + 5 <= o.Length && o[i + 8] == 0x88 && o[i + 9] == 0x46 && o[i + 10] == 0xFB)
+            .Select(i => (int)BinaryPrimitives.ReadUInt16LittleEndian(o.AsSpan(i + pat.Length))).Distinct().ToList();
+        if (imms.Count != 12)
+            return null;
+        int b = imms.Min();
+        return imms.All(v => v - b < Core.Game.CokTreasureMaker.ScrollBytes) ? b : null;
     }
 
     /// <summary>

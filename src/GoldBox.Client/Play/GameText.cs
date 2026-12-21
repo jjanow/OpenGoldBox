@@ -8,6 +8,10 @@ public enum Msg
     // Temple (0x4577–0x4F44, 0x5205)
     CureAnyway, WillOnlyCost, GoldPieces, PayForCure, TempleNoMoney, IsCured, HowCanWeHelp,
     NotBlind, NotDiseased, NotDead, NotPoisoned, NotCursed, NotStoned, TempleMoneyLeft, TempleGoBack,
+    // CoK's temple where it differs (tpov_0044 CS:00B9 the price's coin, CS:065F Raise Dead's race refusal)
+    CokSteelPieces, CokCannotBeRaised,
+    // CoK's after-combat summary with $4CF5 set (tpov_0047:0b23): the bank's two lines on rows 5 and 7
+    CokBankWithdrawal, CokBankFee,
     // SotSB's temple (tpov_006c, free) and Buy's purchase line (tpov_0079:0469)
     SotsbCanSee, SotsbHealed, SotsbMustBeRaised, SotsbStonemason, SotsbNotHere, SotsbNoNeed, SotsbFullyHealed,
     SotsbCannotBeRaised, SotsbResurrected, SotsbNoLongerPoisoned, SotsbCurseLifted, SotsbStoneCured, SotsbBuys, SotsbBuysA,
@@ -92,11 +96,20 @@ public sealed class GameText
     public static readonly IReadOnlySet<Msg> SotsbOnly =
         Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Sotsb", StringComparison.Ordinal)).ToHashSet();
 
+    /// <summary>Keys only CoK's program has (the after-combat summary's are catalogued, CokTextCatalog.Overlay; the rest use the Client's wording): PoR, Curse and SotSB
+    /// find none.</summary>
+    public static readonly IReadOnlySet<Msg> CokOnly =
+        Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Cok", StringComparison.Ordinal)).ToHashSet();
+
     private static readonly Dictionary<Msg, string> Table = new()
     {
         [Msg.CureAnyway] = "CAST THE CURE ANYWAY:",
         [Msg.WillOnlyCost] = " COSTS",
         [Msg.GoldPieces] = " GOLD.",
+        [Msg.CokSteelPieces] = " STEEL.",
+        [Msg.CokCannotBeRaised] = "CANNOT BE RAISED.",
+        [Msg.CokBankWithdrawal] = "THE PARTY DRAWS ON ITS FUNDS.",
+        [Msg.CokBankFee] = "THE BANK CHARGES A SMALL FEE.",
         [Msg.PayForCure] = "PAY:",
         [Msg.TempleNoMoney] = "NOT ENOUGH MONEY.",
         [Msg.IsCured] = " IS HEALED.",

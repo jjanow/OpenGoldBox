@@ -523,7 +523,7 @@ public sealed partial class EclMemory
         if ((_sotsb || _cok) && a == 0x4BEA)
             return Position.Facing;
         if (Cell(a) is { } c)
-            return c;
+            return TrackCellRead(a, c);
         switch (a)
         {
             // P (reader 0x82DF): x and y are both sign-extended bytes (DS:6AAD / DS:6AAE).
@@ -649,6 +649,7 @@ public sealed partial class EclMemory
         {
             old = _cells4900[a - _globals.Start];
             _cells4900[a - _globals.Start] = value;
+            TrackCellStore(a, value);
             Written?.Invoke(new EclMemoryWrite(a, _globals.Name, old, value));
             return true;
         }
@@ -656,6 +657,7 @@ public sealed partial class EclMemory
         {
             old = _cells6B00[a - _view.Start];
             _cells6B00[a - _view.Start] = value;
+            TrackCellStore(a, value);
             Written?.Invoke(new EclMemoryWrite(a, _view.Name, old, value));
             return true;
         }
@@ -663,15 +665,17 @@ public sealed partial class EclMemory
         {
             old = _cells9700[a - _third.Start];
             _cells9700[a - _third.Start] = value;
+            TrackCellStore(a, value);
             Written?.Invoke(new EclMemoryWrite(a, _third.Name, old, value));
             return true;
         }
         if (a >= _scriptRegion.Start && a <= _scriptRegion.End)
         {
             // P: the 16-bit result goes through the writer and a script-area destination keeps the low byte.
+            // A value from an HP read above 255 saturates (wide HP, EclMemory.WideHp.cs).
             old = _script[a - _scriptRegion.Start];
-            _script[a - _scriptRegion.Start] = (byte)value;
-            Written?.Invoke(new EclMemoryWrite(a, "script", old, (byte)value));
+            _script[a - _scriptRegion.Start] = HpByte(value);
+            Written?.Invoke(new EclMemoryWrite(a, "script", old, _script[a - _scriptRegion.Start]));
             return true;
         }
         return false;
@@ -789,7 +793,7 @@ public sealed partial class EclMemory
         switch (a)
         {
             case >= 0x6B20 and <= 0x6B70:
-                SetRecordByte(c, a, 0x18 + (a - 0x6B20), (byte)value);
+                SetRecordCell(c, a, 0x18 + (a - 0x6B20), value); // HP max 0x32 at $6B3A: the whole word (wide HP)
                 return;
             case 0x6BB8:
                 SetRecordByte(c, a, 0x84, (byte)(value > 0xB2 ? value - 0x32 : value));
@@ -830,6 +834,22 @@ public sealed partial class EclMemory
         c[field] = value;
         Written?.Invoke(new EclMemoryWrite(a, "char", old, value));
     }
+
+    /// <summary>A record-window write of one record byte: at one of the HP fields the whole cell value goes through
+    /// the int HP property (wide HP, docs/re/wide-hp.md section 3 point 6; the program keeps the low byte), else the low byte.</summary>
+    private void SetRecordCell(EclCharacter c, ushort a, int field, ushort value)
+    {
+        if (c.HpAt(field) is { } old)
+        {
+            c.SetHpAt(field, value);
+            Written?.Invoke(new EclMemoryWrite(a, "char", (ushort)Math.Min(old, 0xFFFF), value));
+            return;
+        }
+        SetRecordByte(c, a, field, (byte)value);
+    }
+
+    /// <summary>A record-window read of an HP field: the int property (wide HP), at most 0xFFFF (a word cell).</summary>
+    private static ushort HpCell(int hp) => (ushort)Math.Min(hp, 0xFFFF);
 
     private void SetRecordWord(EclCharacter c, ushort a, int field, ushort value)
     {
@@ -892,7 +912,7 @@ public sealed partial class EclMemory
             0x19 => c[0x1B],
             0x72 => (ushort)(sbyte)c[0x6B],
             0x73 => (ushort)(sbyte)c[0x6C],
-            0x76 => c[0x70],
+            0x76 => HpRead(c.HpMax), // record 0x70 (wide HP)
             0x9B => c[0xE9],
             0xA0 => (ushort)(sbyte)c[0xEE],
             >= 0xA5 and <= 0xAC => c[0xF3 + (k - 0xA5)], // OVR 0x98FA: record 0xF2 + (k − 0xA4)
@@ -913,7 +933,7 @@ public sealed partial class EclMemory
             0x100 => c[0x1A6] switch { 0 => 1, 3 => 6, 4 => 5, 5 => 4, 6 => 3, 7 => 7, 8 => 2, _ => 0 },
             // OVR 0x9BB1: as PoR's $6C0C, from record 0x1A8 / 0x1A9.
             0x10C => (ushort)(c[0x1A8] == 0 && c[0x1A9] != 0 ? 0x80 : c[0x1A8] == 1 ? 0x81 : 0),
-            0x119 => c[0x1B5],
+            0x119 => HpRead(c.Hp), // record 0x1B5 (wide HP)
             0x11B => c[0x1B6],
             _ => SotsbAgeTable(a, c), // 0x2CF
         };
@@ -993,7 +1013,7 @@ public sealed partial class EclMemory
         switch (k)
         {
             case >= 0x1B and <= 0x65:
-                SetRecordByte(c, a, 0x1E + (k - 0x1B), (byte)value); // OVR 0x9D4F
+                SetRecordCell(c, a, 0x1E + (k - 0x1B), value); // OVR 0x9D4F
                 return;
             case 0xB8:
                 SetRecordByte(c, a, 0xFF, (byte)(value > 0xB2 ? value - 0x32 : value)); // OVR 0x9D72
@@ -1023,7 +1043,7 @@ public sealed partial class EclMemory
                 }
                 return;
             case 0x119:
-                SetRecordByte(c, a, 0x1B5, (byte)value);
+                SetRecordCell(c, a, 0x1B5, value); // the whole word (wide HP; the program keeps the low byte)
                 return;
         }
     }
@@ -1134,6 +1154,8 @@ public sealed partial class EclMemory
     {
         if (ReferenceEquals(c.Layout, CreatureLayout.Sotsb))
             return SotsbSecondClassActive(c); // SotSB's tpov_0164:0d6b on its own record (Curse's callers in a SotSB fight)
+        if (ReferenceEquals(c.Layout, CreatureLayout.Cok))
+            return CokSecondClassActive(c); // CoK's tpov_00f7:0efb on its own record (Curse's callers in a CoK fight)
         int level = 0;
         if (c[0x74] == 7)
         {
@@ -1177,7 +1199,7 @@ public sealed partial class EclMemory
         switch (k)
         {
             case >= 0x20 and <= 0x70:
-                SetRecordByte(c, a, 0x1E + (k - 0x1F), (byte)value); // OVR 0x8C56: record k − 1
+                SetRecordCell(c, a, 0x1E + (k - 0x1F), value); // OVR 0x8C56: record k − 1
                 return;
             case 0xB8:
                 SetRecordByte(c, a, 0xF7, (byte)(value > 0xB2 ? value - 0x32 : value)); // OVR 0x8C79

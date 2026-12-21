@@ -33,6 +33,10 @@ public sealed class PorEncounterData(IGameContent content) : IEncounterData
 
     public IReadOnlyList<byte[]>? ItemList(int disk, int id) => content.TreasureList(disk, id);
 
+    /// <summary>CoK's scroll spell lists from <c>rules/randomItems.json</c>, or null.</summary>
+    public IReadOnlyList<byte>? CokScrollSpells =>
+        content.RulesTables()?.RandomItems?.ScrollSpells is { } s ? [.. s.Select(b => (byte)b)] : null;
+
     /// <summary>The random item array rebuilt from <c>rules/randomItems.json</c> when the content has no program data
     /// segment (SotSB's game folder and modules): words from the document's base, as the program indexes them.</summary>
     private ushort[]? RulesRandomItems()

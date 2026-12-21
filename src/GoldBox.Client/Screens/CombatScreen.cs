@@ -444,6 +444,10 @@ public sealed class CombatScreen
     /// and Move).</summary>
     private bool Sotsb => _view.Fight?.Sotsb == true;
 
+    /// <summary>The fight runs Champions of Krynn's program (<see cref="Fight.Cok"/>: Curse's routines with CoK's menu
+    /// <c>tpov_0058:0573</c>, <see cref="FightMenu.CokMenuKey"/>: no cursor-key steps, Alt-A as Alt-Q).</summary>
+    private bool Cok => _view.Fight?.Cok == true;
+
     /// <summary>The fight runs Pools of Darkness's program (<see cref="Fight.Pod"/>; SotSB's path with PoD's turn menu
     /// <c>tpov_005f:09c4</c>).</summary>
     private bool Pod => _view.Fight?.Pod == true;
@@ -647,7 +651,14 @@ public sealed class CombatScreen
         // entry, as its menu routine tpov_0104:03d8 does (the arrows are no menu keys there). The pad keeps its D-pad on
         // the lit entry and steps with the right stick's diagonals; the mouse and the pad also reach every step
         // through MOVE (the same routine, reading the key itself).
-        if (IsMainMenu(c) && Curse && !Sotsb)
+        // CoK's menu (tpov_0058:0573, FightMenu.CokMenuKey) has no cursor-key steps (Move is its M entry only), and its
+        // Alt-A (0x1E) is Alt-Q.
+        if (IsMainMenu(c) && Cok && input.NewInput is (InputDevice.Keyboard, "Alt+A"))
+        {
+            answer = CombatChooser.AnswerAllQuick;
+            return true;
+        }
+        if (IsMainMenu(c) && Curse && !Sotsb && !Cok)
         {
             if (CotabStep(input) is int d)
             {
@@ -1492,7 +1503,7 @@ public sealed class CombatScreen
     {
         if (PanelCreature() is { } c)
         {
-            var lines = _view.ShownLines is { } sl && ReferenceEquals(sl.Creature, c) ? sl : (c, CombatChooser.NameColour(c), (int)c[FightRules.Hp]);
+            var lines = _view.ShownLines is { } sl && ReferenceEquals(sl.Creature, c) ? sl : (c, CombatChooser.NameColour(c), (int)c.Hp);
             // AC and the weapon line as START 0x1583 drew them (CombatView.ShownGear), else live.
             var gear = _view.ShownGear is { } sg && ReferenceEquals(sg.Creature, c) ? sg
                 : (c, c[FightRules.Ac], _view.Fight is { } lf ? FightRules.Equipment(c, lf.Items)[FightRules.SlotWeapon] : null);
@@ -1513,7 +1524,7 @@ public sealed class CombatScreen
             // Amiga: the party list's hit-point routine (hunk 13 +0x3EB8 → +0x3DD4): colour 8 below the maximum, else 10.
             if (hpLabel.Length < 16)
                 Text(f, PanelCol + hpLabel.Length, 3, Fit(lines.Item3.ToString(CultureInfo.InvariantCulture), 16 - hpLabel.Length),
-                    lines.Item3 < c[CreatureField.HpMax] ? Chrome.Yellow : Chrome.Green);
+                    lines.Item3 < c.HpMax ? Chrome.Yellow : Chrome.Green);
             // AC as START 0x148F draws it (read s60): |0x111 − 60| with '-' first when 0x111 > 60, at column 26 (the
             // party list's routine, in the panel without its column shift); DOSBox-X: Darkstar 7, Thrender 1.
             // The label and the number are two strings (Amiga +0x3EC8 / +0x3D38), one cell apart.

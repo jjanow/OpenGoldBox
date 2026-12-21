@@ -307,7 +307,7 @@ public interface IEclHost
     /// dead).
     /// </summary>
     void PodApplyDamage(EclCharacter member, int damage) =>
-        member[CreatureField.Hp] = (byte)Math.Max(0, member[CreatureField.Hp] - damage);
+        member.Hp = Math.Max(0, member.Hp - damage);
 
     /// <summary>PoD ADD EXP: <c>tpov_00ec:38fa(member)</c>, the "can train" byte (record 0x1EC). Default 0.</summary>
     byte PodCanTrain(EclCharacter member) => 0;

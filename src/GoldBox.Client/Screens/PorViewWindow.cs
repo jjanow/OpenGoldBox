@@ -57,7 +57,7 @@ public sealed class PorViewWindow : ViewWindow
     public override bool Wide => CotabBigPicture() is not null;
     public override bool ViewBox => !OverlandUi.Commands(_game) || (OverlandUi.Shown(_game) && OverlandBoxed);
     public override bool StatusShown =>
-        PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory))
+        PositionLineShown(_player.Interface, CotabPictures.Applies(_game.Memory) || SotsbPictures.Rules(_game.Memory))
         && !_player.PositionLineErased;
     public override int PictureFrame => _player.HeldPictureFrame ?? _anim.Shown;
 
@@ -122,7 +122,7 @@ public sealed class PorViewWindow : ViewWindow
     {
         var delays = _art.Pictures.Delays(shown);
         var m = _game.Memory;
-        if (!CotabPictures.Applies(m) && !SotsbPictures.Applies(m)) // SotSB's loader tpov_0178:00ec keeps Curse's rule (:0308)
+        if (!CotabPictures.Applies(m) && !SotsbPictures.Rules(m)) // SotSB's loader tpov_0178:00ec keeps Curse's rule (:0308)
             // The shell's ANIM (Alter, backlog step 18b merge step 3) on PoR: animation off shows a picture's first frame.
             return CotabPictures.LoadedFrames(delays, m.CotabAnimationOn == 0 && shown.Kind == ViewPictureKind.Picture);
         bool firstOnly = shown.Kind == ViewPictureKind.Picture && m.LoadedPictureName == CotabPictures.PicFile
@@ -137,11 +137,11 @@ public sealed class PorViewWindow : ViewWindow
     /// </summary>
     public const int LootPicture = 1;
 
-    /// <summary>The camp's PIC: SotSB's 0x3B (<c>tpov_0151:3031</c> mode 2), else 0x1D.</summary>
-    public static int CampPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Applies(m) ? SotsbPictures.CampPicture : CampPicture;
+    /// <summary>The camp's PIC: SotSB's and CoK's 0x3B (<c>tpov_0151:3031</c> / CoK <c>tpov_00e6:2c17</c> mode 2), else 0x1D.</summary>
+    public static int CampPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Rules(m) ? SotsbPictures.CampPicture : CampPicture;
 
     /// <summary>The loot's PIC: SotSB's 0x3C (<c>tpov_0151:3031</c> mode 6; DOSBox-X s156: the treasure page), else 1.</summary>
-    public static int LootPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Applies(m) ? SotsbPictures.LootPicture : LootPicture;
+    public static int LootPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Rules(m) ? SotsbPictures.LootPicture : LootPicture;
 
     /// <summary>The PIC file's disk for <paramref name="id"/>: SotSB's loader's fixed files (<see cref="SotsbPictures.PicDisk"/>), else the disk byte.</summary>
     public static int PicDisk(GoldBox.Core.Ecl.EclMemory m, int id) => SotsbPictures.Applies(m) ? SotsbPictures.PicDisk(id, m.Disk) : m.Disk;
@@ -151,7 +151,7 @@ public sealed class PorViewWindow : ViewWindow
     /// camp and the venues draw their own layouts over it (Curse's redraw <c>tpov_00ed:2a29</c> modes 2 and 6).
     /// </summary>
     private BigPictureDraw? CotabBigPicture() =>
-        (CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)) && _player.Interface is null && !_player.Camping && _player.Scene is null
+        (CotabPictures.Applies(_game.Memory) || SotsbPictures.Rules(_game.Memory)) && _player.Interface is null && !_player.Camping && _player.Scene is null
             ? _game.Memory.BigPictureShown : null;
 
     /// <summary>When the horizontal menu the overland marker blinks in came up (<c>tpov_0104:03d8</c>'s start time).</summary>
@@ -369,7 +369,7 @@ public sealed class PorViewWindow : ViewWindow
             var (head, body) = _player.VenuePortrait;
             _art.Pictures.DrawVenuePortrait(f, X, Y, head, body, _game.Memory.Disk);
         }
-        else if (_player.ViewBlanked && (CotabPictures.Applies(_game.Memory) || SotsbPictures.Applies(_game.Memory)))
+        else if (_player.ViewBlanked && (CotabPictures.Applies(_game.Memory) || SotsbPictures.Rules(_game.Memory)))
         {
             // Curse's CLEARBOX (tpov_003c:2d38): the layout root:1466 with its gold box, the inside blank (SotSB's
             // tpov_0050:318c: its layout root:1c69, the same box).

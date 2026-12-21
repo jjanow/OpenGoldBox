@@ -28,8 +28,8 @@ public static class PodFightRules
             if (c.Record[Side] != 1 || c.Record[Status] == StatusGone)
                 continue;
             if (c.Record[InPlay] != 0)
-                cur = (ushort)(cur + c.Record[Hp]);
-            max = (ushort)(max + c.Record[HpMax]);
+                cur = (ushort)(cur + c.Hp);
+            max = (ushort)(max + c.HpMax);
         }
         return max > 0 ? (byte)((ushort)(20 * cur) / max * 5) : null;
     }

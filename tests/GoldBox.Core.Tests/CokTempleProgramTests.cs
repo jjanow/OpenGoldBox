@@ -132,6 +132,80 @@ public class CokTempleProgramTests
         Assert.Equal(17, program.Record[CokTemple.ConPermanent]);
     }
 
+    private static EclCharacter Member(byte status, int hp, int hpMax, byte race = 6)
+    {
+        var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+        c.Record[CokTemple.Status] = status;
+        c.Record[CokTemple.InPlay] = (byte)(status == 0 ? 1 : 0);
+        c.Record[CokTemple.Race] = race;
+        c.Record[CokTemple.Con] = 12;
+        c.HpMax = hpMax;
+        c.HpRolled = hpMax;
+        c.Hp = hp;
+        return c;
+    }
+
+    /// <summary>REPAIR (rules-1992.md section 1) on CoK's record: CoK's own entries at CoK's offsets (status 0x188, in
+    /// play 0x189, HP 0x197, max HP 0x62), free (no question, no price), HP to max as int HP (above 255 kept).</summary>
+    [Fact]
+    public void Repair_runs_cok_entries_on_cok_offsets()
+    {
+        var rule = GoldBox.Core.Shell.Rules1992.RepairRule.Totsf;
+        var poisoned = Member(0, 0, 300);
+        var calls = new Calls([0x21, 0x2B, 0x37], "", 1) { Owner = poisoned };
+        var dead = Member(6, 0, 40);
+        var elf = Member(6, 0, 40, race: 1); // a race Raise Dead refuses: stays dead, HP kept (TotSF rule)
+        var stoned = Member(7, 0, 20);
+        var asleep = Member(4, 3, 20);
+        var party = new[] { poisoned, dead, elf, stoned, asleep };
+        var bytesBefore = party.Select(c => (byte[])c.Record.Clone()).ToList();
+        new CokTemple(calls).Repair(party, rule);
+        Assert.DoesNotContain(calls.Log, l => l.StartsWith("yesno") || l.StartsWith("price") || l.StartsWith("member"));
+        Assert.Equal(["remove 33 0", "remove 31 1", "remove 34 1", "remove 43 1", "remove 44 1", "remove 50 1", "remove 57 1",
+            "recalc 0", "remove 55 1", "remove 22 1", "remove 15 1"], calls.Log.Take(11));
+        Assert.Equal(300, poisoned.Hp);
+        Assert.Equal(255, poisoned.Record[CokTemple.Hp]);
+        Assert.Equal(0, poisoned.Record[CokTemple.Status]);
+        Assert.Equal(1, poisoned.Record[CokTemple.InPlay]);
+        Assert.Equal((0, 1, 40), (dead.Record[CokTemple.Status], dead.Record[CokTemple.InPlay], dead.Hp));
+        Assert.Equal((6, 0), (elf.Record[CokTemple.Status], elf.Hp));
+        Assert.Equal((0, 1, 20), (stoned.Record[CokTemple.Status], stoned.Record[CokTemple.InPlay], stoned.Hp));
+        Assert.Equal((0, 1, 20), (asleep.Record[CokTemple.Status], asleep.Record[CokTemple.InPlay], asleep.Hp));
+        // Curse's offsets (HP 0x1A4, status 0x195, in play 0x196) are not CoK fields: untouched.
+        for (int k = 0; k < party.Length; k++)
+            foreach (int off in new[] { 0x195, 0x196 })
+                Assert.Equal(bytesBefore[k][off], party[k].Record[off]);
+    }
+
+    /// <summary>The fixed Heal reads the int HP: a member with 300 of 400 gets 400 − 300 − 1d4 (no byte wrap); the
+    /// program's way takes the record bytes (255 and 255: amount 0).</summary>
+    [Fact]
+    public void Fixed_heal_amount_uses_int_hit_points()
+    {
+        var c = Member(0, 300, 400);
+        CokShop.SetSteel(c, 6000);
+        var calls = new Calls([], "Y", 2);
+        Assert.True(new CokTemple(calls).Run(CokTemple.Cure.Heal, c, new uint[16]));
+        Assert.Contains("heal 98", calls.Log);
+        var p = Member(0, 300, 400);
+        CokShop.SetSteel(p, 6000);
+        var pc = new Calls([], "Y", 2);
+        Assert.True(new CokTemple(pc) { AsProgram = true }.Run(CokTemple.Cure.Heal, p, new uint[16]));
+        Assert.Contains("heal 0", pc.Log);
+    }
+
+    /// <summary>Raise Dead sets HP 1 through the int property: a wide current HP left from before is cleared, not
+    /// left in the side store behind a byte write.</summary>
+    [Fact]
+    public void Raise_dead_sets_hp_through_int_property()
+    {
+        var c = Member(6, 300, 400);
+        CokShop.SetSteel(c, 6000);
+        Assert.True(new CokTemple(new Calls([], "Y", 1)).Run(CokTemple.Cure.RaiseDead, c, new uint[16]));
+        Assert.Equal(1, c.Hp);
+        Assert.Equal(400, c.HpMax);
+    }
+
     private sealed class Calls(HashSet<byte> effects, string answers, byte dice) : ICokTempleCalls
     {
         public readonly List<string> Log = [];
@@ -147,10 +221,12 @@ public class CokTempleProgramTests
         public void ClearBox() => Log.Add("clear");
         public void PriceText(CokTemple.Cure cure, ushort price) => Log.Add($"price {price}");
         public void NoMoney() => Log.Add("message");
-        public bool HasEffect(EclCharacter c, byte id) => effects.Contains(id);
+        /// <summary>The member whose effects <c>effects</c> are; null: every member's.</summary>
+        public EclCharacter? Owner { get; init; }
+        public bool HasEffect(EclCharacter c, byte id) => (Owner is null || Owner == c) && effects.Contains(id);
         public void RemoveEffect(EclCharacter c, byte id, bool locked) => Log.Add($"remove {id} {(locked ? 1 : 0)}");
         public void Recalculate(EclCharacter c, int which) => Log.Add($"recalc {which}");
-        public void RestoreHitPoints(EclCharacter c, byte amount) => Log.Add($"heal {amount}");
+        public void RestoreHitPoints(EclCharacter c, int amount) => Log.Add($"heal {amount}");
         public void RemoveCurse(EclCharacter c) => Log.Add("curse True");
         public byte Dice(int sides, int count)
         {

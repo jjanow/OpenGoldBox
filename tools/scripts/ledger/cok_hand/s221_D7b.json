@@ -1,0 +1,18 @@
+{
+  "tpov_0065:13a9": [
+    "W",
+    "blow weapon EffectHandlers.CokMissileOf (EffectHandlers.CokD1.cs:329; slots via CokEquipment, FightKit.cs:172); CokEffectsD8Tests.Blow_weapon_13a9_matches_the_program (oracle cok_effects_d8_oracle.py, effects_d8.json, 200 trials, tpov_00e6:3111 run for real); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:172 CokEquipment) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> MonsterAi.cs:563 f.Attack -> Fight.cs:604 MakeAttackCotab -> Fight.Cotab.cs:113 RollAttacksCotab -> Fight.Cotab.cs:145 RollAttacksCok -> Fight.CokAttack.cs:144 HitCok -> Fight.CokAttack.cs:190 HitCotab -> Fight.Cotab.cs:342 Trigger(0x0D, class 13 holds 0x43, EffectHandlers.CokI.cs:33) -> EffectHandlers.cs:345 CokTrigger -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:170 CokD1 -> EffectHandlers.CokD1.cs:80 CokLosesWeapon -> EffectHandlers.CokD1.cs:363 CokMissileOf"
+  ],
+  "tpov_0065:1dc5": [
+    "W",
+    "id 67 EffectHandlers.CokLosesWeapon (EffectHandlers.CokD1.cs:360); CokEffectsD8Tests.Loses_weapon_1dc5_matches_the_program (oracle cok_effects_d8_oracle.py, effects_d8.json, 300 trials, 10 disarms: calls line / unready / unlink, the roll, the held list DS:609E bytes and owner, +0x147; unready traced as the oracle traps it); live: as tpov_0065:13a9 to Fight.Cotab.cs:342 Trigger(0x0D, class 13 holds 0x43) -> EffectHandlers.CokD1.cs:80 CokLosesWeapon; held items handed back by AfterCombat.Cok.cs:113"
+  ],
+  "tpov_0065:23a4": [
+    "P",
+    "id 71 EffectHandlers.CokReflects (EffectHandlers.CokD1.cs:408); CokEffectsD8Tests.Reflects_23a4_matches_the_program (oracle cok_effects_d8_oracle.py, effects_d8.json, 150 trials: roll, line, target list DS:6FEA, aim DS:710F/7110, sound) passes; s221 D8 fixed the live spell table (FightKit.cs:134, it read area 0). Missing: the handler's creature is a var that the program sets to the caster, and the trigger tpov_00db:057c passes its caller's var on (decompile: FUN_4a3d_0352(id, param_1) with param_1 the far address), so after 0x47 the rest of class 6/9 and the caller's damage (EffectHandlers.cs:686) or effect (EffectHandlers.cs:550) land on the caster; Core's Trigger has no such variable and goes on with the carrier [?]. Live chain otherwise: EffectHandlers.cs:686 / :550 Trigger(6 / 9, classes hold 0x47, EffectHandlers.CokI.cs:26 / :29) -> EffectHandlers.cs:345 CokTrigger -> EffectHandlers.CokD1.cs:83"
+  ],
+  "tpov_00db:01e9": [
+    "W",
+    "EffectHandlers.RemoveEffect (EffectHandlers.cs:459, its Cok tail 0x0E -> recount 5, 0x0C / 0x26 -> recount 0); CokEffectsD8Tests.Remove_01e9_matches_the_program (oracle cok_effects_d8_oracle.py, effects_d8.json, 200 trials on chains of 0..5 records: handler call tpov_00db:01a8 when byte 4 is set (id, record, removed), FreeMem, recount tpov_00db:1743 mode, the chain left); live: as tpov_0065:13a9 to Fight.Cotab.cs:342 Trigger(0x0D, class 13 holds 0x44) -> EffectHandlers.CokD1.cs:300 CokDeathThroes -> EffectHandlers.CokD1.cs:311 RemoveEffect(c, 0x44) -> EffectHandlers.cs:459"
+  ]
+}

@@ -103,7 +103,7 @@ public class PodTrainingTests
         var root = doc.RootElement;
         Assert.Equal(0, root.GetProperty("ds_base").GetInt32());
         var ds = Convert.FromHexString(root.GetProperty("ds").GetString()!);
-        var training = new PodTraining(ds) { CutBeforeQuestion = true, FaithfulConDivision = true }; // the program's order
+        var training = new PodTraining(ds) { CutBeforeQuestion = true, FaithfulConDivision = true, ByteHp = true }; // the program's order
         var fails = new List<string>();
         int n = 0, trained = 0;
         foreach (var k in root.GetProperty("cases").EnumerateArray())

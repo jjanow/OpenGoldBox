@@ -1,0 +1,326 @@
+{
+  "tpov_00ba:1efb": [
+    "W",
+    "ids 1,105: Curse port tpov_00c2:1d60 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(1efb) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1d60) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:1f2c": [
+    "W",
+    "ids 2: Curse port tpov_00c2:1d91 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(1f2c) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1d91) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:1fc2": [
+    "W",
+    "ids 4: Curse port tpov_00c2:1df8 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(1fc2) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1df8) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2004": [
+    "W",
+    "ids 5,11,18,22,29,77,103: Curse port tpov_00c2:1e3a run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(2004) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1e3a) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:203e": [
+    "W",
+    "ids 6,7,16,17,52,53,54,69,101: Curse port tpov_00c2:1e74 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(203e) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1e74) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:207d": [
+    "W",
+    "ids 8: Curse port tpov_00c2:1eb3 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(207d) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1eb3) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:20ab": [
+    "W",
+    "ids 9,107: Curse port tpov_00c2:1ee1 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(20ab) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1ee1) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:21d7": [
+    "W",
+    "ids 12: Curse port tpov_00c2:2005 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(21d7) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x2005) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:230c": [
+    "W",
+    "ids 13: Curse port tpov_00c2:213a run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(230c) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x213a) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:23ac": [
+    "W",
+    "ids 14: Curse port tpov_00c2:21da run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(23ac) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x21da) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:23f3": [
+    "W",
+    "ids 15: Curse port tpov_00c2:2221 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(23f3) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x2221) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2456": [
+    "W",
+    "ids 19: Curse port tpov_00c2:2284 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(2456) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x2284) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2484": [
+    "W",
+    "ids 20: Curse port tpov_00c2:22b2 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(2484) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x22b2) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2679": [
+    "W",
+    "ids 24: Curse port tpov_00c2:24a7 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(2679) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x24a7) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:26b2": [
+    "W",
+    "ids 25,102: Curse port tpov_00c2:24e0 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(26b2) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x24e0) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:28c7": [
+    "W",
+    "ids 30,50: Curse port tpov_00c2:26d4 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(28c7) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x26d4) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2900": [
+    "W",
+    "ids 31: Curse port tpov_00c2:270d run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(2900) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x270d) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:293b": [
+    "W",
+    "ids 32: Curse port tpov_00c2:2748 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(293b) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x2748) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2999": [
+    "W",
+    "ids 33: Curse port tpov_00c2:27a6 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(2999) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x27a6) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:300d": [
+    "W",
+    "ids 37: Curse port tpov_00c2:2fc4 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(300d) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x2fc4) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3053": [
+    "W",
+    "ids 38: Curse port tpov_00c2:300a run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3053) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x300a) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3107": [
+    "W",
+    "ids 39: Curse port tpov_00c2:30dc run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3107) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x30dc) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3124": [
+    "W",
+    "ids 40: Curse port tpov_00c2:30f9 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3124) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x30f9) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:358a": [
+    "W",
+    "ids 42: Curse port tpov_00c2:359a run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(358a) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x359a) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3705": [
+    "W",
+    "ids 44,100: Curse port tpov_00c2:371b run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3705) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x371b) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:373e": [
+    "W",
+    "ids 45: Curse port tpov_00c2:3754 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(373e) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x3754) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3991": [
+    "W",
+    "ids 48: Curse port tpov_00c2:395c run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3991) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x395c) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3d5e": [
+    "W",
+    "ids 55: Curse port tpov_00c2:3d2e run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3d5e) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x3d2e) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3d9b": [
+    "W",
+    "ids 57: Curse port tpov_00c2:3f2c run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3d9b) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x3f2c) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3f2c": [
+    "W",
+    "ids 61: Curse port tpov_00c2:408b run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3f2c) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x408b) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3f63": [
+    "W",
+    "ids 62: Curse port tpov_00c2:40c2 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3f63) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x40c2) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3fbd": [
+    "W",
+    "ids 63: Curse port tpov_00c2:411c run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3fbd) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x411c) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3feb": [
+    "W",
+    "ids 65: Curse port tpov_00c2:414a run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(3feb) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x414a) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4914": [
+    "W",
+    "ids 87: Curse port tpov_00c2:4f0b run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(4914) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x4f0b) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4957": [
+    "W",
+    "ids 88: Curse port tpov_00c2:4f4e run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(4957) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x4f4e) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:49a3": [
+    "W",
+    "ids 95: Curse port tpov_00c2:569e run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(49a3) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x569e) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:49d1": [
+    "W",
+    "ids 96: Curse port tpov_00c2:56cc run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(49d1) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x56cc) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:49ff": [
+    "W",
+    "ids 97: Curse port tpov_00c2:56fa run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(49ff) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x56fa) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4a40": [
+    "W",
+    "ids 99: Curse port tpov_00c2:57f1 run as CoK (Cok, CotabAsProgram off in play; CoK fixes: duration 26 FightSpells.cs:296, Bless id 105 enemy-beside FightSpells.cs:697, Cure Disease recalc FightSpells.Routines.cs:304); CokS1OracleTests.Routine_matches_the_program(4a40) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x57f1) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3080": [
+    "W",
+    "Cure Disease body called by :3107 (id 39): FightSpells.Routines.cs:291 CureDisease (CoK: recalculation tpov_00db:1743(0, target) after 0x2B, no rot 0x32 removal); CokS1OracleTests.Routine_matches_the_program(3107) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32), the helper run untrapped; live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x30dc) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:1e34": [
+    "W",
+    "enemy-beside count for Bless (ids 1, 105): FightSpells.cs:704 EnemiesBeside, asked at :697; CokS1OracleTests.Routine_matches_the_program(1efb) (oracle tools/scripts/cok_s1_oracle.py, fixture cok/program-v1.2/s1.json, 40 trials: resolution arguments and target list, every die drawn, heals, recalculations tpov_00db:1743 (and 01e9's), effects asked/added/removed incl. 0x32) (the near answer: the port asks the combat map, checked by its diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x1d60) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3865": [
+    "W",
+    "one-side rate (Haste 48, Slow 55): FightSpells.Routines.cs:476 OneSideRate (class 0x12 trigger on targets left); CokS1OracleTests.Routine_matches_the_program(3991, 3d5e) compares the triggers; live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x395c) (FightSpells.Cotab.cs:249); kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:0f78": [
+    "W",
+    "duration: FightSpells.cs:291 Duration -> :296 CokDuration; CokS1OracleTests.Duration_matches_the_program (every id 1..107, fight flag 0/5, 321 trials); live: FightSpells.cs:678 resolution AddEffectWithMessage(Duration), FightSpells.Cotab.cs:364; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:0ecb": [
+    "W",
+    "range: FightSpells.cs:272 Range(int) via :324 Range(Fight, caster, spell); CokS1OracleTests.Range_matches_the_program (every id, item flag 0/1, 214 trials); live: FightMenu.cs:1424 aim range, MonsterAi.cs:738; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3000": [
+    "W",
+    "ids 36,90: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3d8c": [
+    "W",
+    "ids 56: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42b1": [
+    "W",
+    "ids 72: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42b6": [
+    "W",
+    "ids 73: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42bb": [
+    "W",
+    "ids 74: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42c0": [
+    "W",
+    "ids 75: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42ca": [
+    "W",
+    "ids 76: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42d4": [
+    "W",
+    "ids 78: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42de": [
+    "W",
+    "ids 79: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42e3": [
+    "W",
+    "ids 80: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4984": [
+    "W",
+    "ids 91: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:498e": [
+    "W",
+    "ids 92: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4998": [
+    "W",
+    "ids 93: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4a2c": [
+    "W",
+    "ids 98: CoK own routine, an empty frame in the program (55 89 E5 [sub sp] [89 EC] 5D CB): CokSpellEmptyRoutineTests.Empty_routines_are_empty_frames_in_GAME_OVR reads it from GAME.OVR, Own_table_entries_are_the_empty_routines; Core does nothing (a diagnostic); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:142 CokSpellOwn -> FightSpells.CokE.cs:24 CokSpellEmpty; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:1f57": [
+    "W",
+    "ids 3: FightSpells.CokE.cs CokCureLight (Mishakal die first); CokSpellVariantTests.Cure_wounds_draw_and_heal_as_the_program (oracle cok_spells_oracle.py, spells.json: dice drawn, heal); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:83; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3ddc": [
+    "W",
+    "ids 58: FightSpells.CokE.cs CokCureSerious; CokSpellVariantTests.Cure_wounds_draw_and_heal_as_the_program (oracle cok_spells_oracle.py: dice drawn, heal); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:86; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3e53": [
+    "W",
+    "ids 59: FightSpells.CokE.cs CokStrength21 (effect 0x71); CokSpellVariantTests.Strength_21_adds_effect_0x71 (oracle cok_spells_oracle.py: dice, the add's id, minutes, removal); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:101; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:26eb": [
+    "W",
+    "ids 26: FightSpells.CokE.cs CokSlowPoison; CokSpellVariantTests.Slow_poison_record_changes_match (oracle cok_spells_oracle.py, every case: resolution arguments, status/in play/HP bytes, effect 0x0F id, minutes, param, removal); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:92; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:42a7": [
+    "W",
+    "ids 71: FightSpells.CokE.cs CoK's body empty (the oracle logs no call); CokSpellVariantTests.Id_71_does_nothing (oracle cok_spells_oracle.py: no die, no change); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:120; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:279a": [
+    "W",
+    "ids 27: FightSpells.CokE.cs CokSnakeCharm -> CokSnakeCharmTargets; CokSpellVariantTests.Snake_charm_takes_the_creatures_the_program_takes (oracle cok_spells_oracle.py, 40 lists: creatures taken, budget DS:4839, resolution arguments); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:104; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:4026": [
+    "W",
+    "ids 66: FightSpells.CokE.cs CotabDamage 2d8 + 3 (Mishakal) or + 1, element 8; CokSpellVariantTests.Cause_serious_wounds_resolves_as_the_program (oracle cok_spells_oracle.py, 12 cases: dice, resolution arguments); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:89; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3d04": [
+    "W",
+    "ids 51: FightSpells.CokE.cs CokBoltSpell(0x0C, casting level, bonus, 7); CokSpellVariantTests.Bolt_variants_call_the_bolt_as_the_program (oracle cok_spells_oracle.py, 12 cases: dice, bolt hit :39bb and bolt :3a6f arguments with DS:6B31, through FightSpells.BoltObserver; the bolt bodies are rows 39bb/3a6f); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:95; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:3ed8": [
+    "W",
+    "ids 60: FightSpells.CokE.cs CokBoltSpell(4, 1, no bonus, 3, +20); CokSpellVariantTests.Bolt_variants_call_the_bolt_as_the_program (oracle cok_spells_oracle.py, 12 cases: die, bolt hit and bolt arguments with the element); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:98; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:2e4e": [
+    "W",
+    "id 35 Strength: Curse port tpov_00c2:2c5b run as CoK (FightSpells.CotabLow.cs:219 CotabStrength; CotabAsProgram not read; the no-class gain is the s108 fix, never drawn here); CokS1OracleTests.Routine_matches_the_program(2e4e) (oracle tools/scripts/cok_s1_oracle.py with the targets' whole records, fixture cok/program-v1.2/s1.json, 40 trials, 25 raised: dice 1d4/1d6/1d8 by the target's current and old levels, effect 0x26 added with its minutes (CokDuration), param gain+100 and removal, recalculation 0; 7 with no target: the program works on the null first slot, the port on nobody, docs/re/original-bugs.md 'Single-target spells with no target'); live: FightMenu.cs:1399 Spells.Cast -> FightSpells.cs:506 Routine -> :734 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt(0x2c5b) (FightSpells.Cotab.cs:249) -> FightSpells.CotabLow.cs:54; kit src/GoldBox.Data/Por/PorGame.cs:96 -> src/GoldBox.Data/Por/PorFight.cs:57 Cok.CokFight.Kit -> FightKit.cs:174 FightSpells { Cok = Cok }"
+  ],
+  "tpov_00ba:127e": [
+    "W",
+    "DS:6E3A entry 0, the camp pick (Curse tpov_00c2:114d): CampCast.PickFor (src/GoldBox.Core/Game/CampCast.cs:184), as a routine FightSpells.CokE.cs CokVariant case 0x00BA127E; oracle cok_s1_oracle.py part pick (120 trials, modes 1/2/4/other, nil and record answers), CokS1OracleTests.Pick_matches_the_program + Routine_0_is_the_pick. live: src/GoldBox.Client/Play/CampScreens.cs:908 CastOne -> :989 CampCast.Cast -> src/GoldBox.Core/Game/CampCast.cs:105 RunFor -> :145 PickFor on the CoK kit's table (camp Cast menu, CoK kit Program=Cotab). [?] the camp's FightSpells (ClientPlayer.cs:2248) has no Cok=true, so the routine after the pick is Curse's (lane G wiring); the pick is the same either way"
+  ],
+  "tpov_00ba:4098": [
+    "W",
+    "id 67, Curse neutralize poison layout: FightSpells.CotabHigh.cs:59 CotabNeutralizePoison; oracle cok_s1_oracle.py (RAW records), CokS1OracleTests.Routine_matches_the_program(4098) (asks 0x37 0x16 0x0F). live: src/GoldBox.Core/Game/FightMenu.cs:1399 Fight.Spells.Cast -> src/GoldBox.Core/Game/FightSpells.cs:506 Routine -> :734 CokRoutine -> src/GoldBox.Core/Game/FightSpells.CokTable.cs:150 CotabRoutineAt(0x41DA) -> CotabNeutralizePoison"
+  ],
+  "tpov_00ba:4214": [
+    "W",
+    "id 70, sticks to snakes: FightSpells.CokE.cs CokVariant case 0x00BA4214 -> CotabSticksToSnakes; oracle cok_s1_oracle.py (RAW records), CokS1OracleTests.Routine_matches_the_program(4214) (handler 00db:01a8 trapped, effect 03 not compared when it runs). live: src/GoldBox.Core/Game/FightMenu.cs:1399 Fight.Spells.Cast -> src/GoldBox.Core/Game/FightSpells.cs:506 Routine -> :734 CokRoutine -> src/GoldBox.Core/Game/FightSpells.CokTable.cs:145 CokVariant"
+  ],
+  "tpov_00ba:464d": [
+    "W",
+    "id 85, fire shield: FightSpells.CokE.cs CokVariant case 0x00BA464D -> FightSpells.CotabHigh.cs CotabFireShield (CoK second effect 0x70 as SotSB, not Curse 0x8F); oracle cok_s1_oracle.py (RAW records), CokS1OracleTests.Routine_matches_the_program(464d) (MR zeroed: 20f7 trapped). [?] the menu path for auto byte 0 (tpov_00fd:03e2) not run. live: src/GoldBox.Core/Game/FightMenu.cs:1399 Fight.Spells.Cast -> src/GoldBox.Core/Game/FightSpells.cs:506 Routine -> :734 CokRoutine -> src/GoldBox.Core/Game/FightSpells.CokTable.cs:145 CokVariant"
+  ],
+  "tpov_00ba:320f": [
+    "P",
+    "walks the target's effect list at +0xE3, which the oracle does not build, and its removals (00db:01e9) are trapped: no oracle trials; C# falls back to Curse"
+  ],
+  "tpov_00ba:29de": [
+    "P",
+    "id 34, cloud: calls tpov_0116:0493 (combat map cell) and builds DS:7111 with System_GetMem; tpov_0116 not loaded in the emulator (stops in the overlay loader at int 0x21)"
+  ],
+  "tpov_00ba:4446": [
+    "P",
+    "calls tpov_0116 combat-map routines (0500 096b 0bcb 0bf3 0c43 10f3), unloaded in the emulator, then a wild jump ends at int 0x10"
+  ],
+  "tpov_00ba:44ed": [
+    "P",
+    "calls tpov_0116 combat-map routines (0500 096b 0bcb 0bf3 0c43 10f3), unloaded in the emulator, then a wild jump ends at int 0x10"
+  ],
+  "tpov_00ba:35f5": [
+    "P",
+    "ids 43 89 104, Variant not ported (falls back to Curse tpov_00c2:3605). Oracle runs it (fixture s1.json, 40 trials) but C# draws one die more than the program: not in Routine_matches_the_program yet"
+  ],
+  "tpov_00ba:4382": [
+    "P",
+    "id 82, reuse of Curse 486d: d8x2 caps DS:6FEA, per target save 113a(0,4) then 20f7 adds effect 0x23 duration 0f78(0x52). Oracle runs it (s1.json, 40 trials); C# recalcs where the program logs none: not in Routine_matches_the_program yet"
+  ],
+  "tpov_00ba:376c": [
+    "P",
+    "oracle stops on an invalid instruction (call into an unloaded unit); not looked into"
+  ],
+  "tpov_00ba:24d8": [
+    "P",
+    "never returns in the oracle (loop on state the emulator does not build); not looked into"
+  ],
+  "tpov_00ba:4801": [
+    "P",
+    "never returns in the oracle (loop on state the emulator does not build); not looked into"
+  ]
+}

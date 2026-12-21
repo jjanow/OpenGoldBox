@@ -78,6 +78,8 @@ public enum CombatMsg
     SotsbMoveDone, SotsbViewCuresHealthy, SotsbViewDeposit, SotsbItemsDeposit, SotsbWillYouDeposit, SotsbLeftInVault,
     // SotSB's pick at the caster itself (tpov_00c9 CS:1F8A, s173)
     SotsbCannotTargetSelf,
+    // CoK's two own Ready refusals (tpov_00a8:1e7d, 1e91; CokTextCatalog)
+    CokWrongOrder, CokKenderOnly, CokWantsToKill,
 }
 
 /// <summary>
@@ -244,6 +246,9 @@ public sealed class CombatText
         [CombatMsg.SotsbWillYouDeposit] = "TO DEPOSIT? ",
         [CombatMsg.SotsbLeftInVault] = "WILL BE LEFT IN THE VAULT",
         [CombatMsg.SotsbCannotTargetSelf] = "NOT ON YOURSELF",
+        [CombatMsg.CokWrongOrder] = "NOT FOR THIS ORDER OF MAGIC",
+        [CombatMsg.CokKenderOnly] = "FOR KENDER ONLY",
+        [CombatMsg.CokWantsToKill] = "WANTS TO KILL ",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
         [CombatMsg.HandlerRakes] = "CLAWS AGAIN",
@@ -378,6 +383,18 @@ public sealed class CombatText
         [CokEffectTexts.Explodes] = "BLOWS APART",
         [CokEffectTexts.Stunned] = "IS DAZED",
         [CokEffectTexts.Zapped] = "IS JOLTED",
+        [CokEffectTexts.BreathesPoison] = "EXHALES A POISON CLOUD",
+        [CokEffectTexts.ThrowsFireball] = "HURLS A FIREBALL",
+        [CokEffectTexts.LosesWeapon] = "IS DISARMED",
+        [CokEffectTexts.Reflects] = "TURNS THE SPELL BACK",
+        // CoK's own handler texts, group D4 (our words)
+        [CokD4Texts.Stench] = "GIVES OFF A FOUL REEK",
+        [CokD4Texts.Terrified] = "IS SEIZED BY TERROR",
+        [CokD4Texts.Afraid] = "IS SHAKEN",
+        [CokD4Texts.EnergyBolt] = "LOOSES A BOLT OF ENERGY",
+        [CokD5Texts.Acid] = "MELTS INTO A POOL OF ACID",
+        [CokD5Texts.AcidGone] = "- ITS POOL OF ACID SOAKS AWAY",
+        [CokD5Texts.GatesIn] = "IS CALLED INTO THE FIGHT",
         // SotSB's own handler texts (our words; a SotSB module's text/en.json holds the program's)
         ["EffectMsg.SotsbTurnedToStone"] = "TURNS TO STONE",
         ["EffectMsg.SotsbParalyzedByPoison"] = "IS FROZEN BY VENOM",
@@ -513,6 +530,10 @@ public sealed class CombatText
         CombatMsg.SotsbCannotTargetSelf,
         CombatMsg.SotsbWillYouDeposit, CombatMsg.SotsbScrollOops,
     };
+
+    /// <summary>Keys only CoK's program has (<c>CokTextCatalog</c>): the others find none.</summary>
+    public static readonly IReadOnlySet<CombatMsg> CokOnly =
+        Enum.GetValues<CombatMsg>().Where(m => m.ToString().StartsWith("Cok", StringComparison.Ordinal)).ToHashSet();
 
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;

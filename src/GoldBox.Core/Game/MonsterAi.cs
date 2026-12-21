@@ -286,7 +286,8 @@ public sealed partial class MonsterAi : IFightController
         f.State.Morale = m;
         f.Effects.Trigger(TriggerMorale, c, f.State);
         // Max HP 0 would be a divide error in the program (rule (b): a halt in the original); 0 % here.
-        int pct = c[FightRules.HpMax] == 0 ? 0 : (short)(c[FightRules.Hp] * 100) / c[FightRules.HpMax];
+        // The program's 16-bit product never overflows for byte HP (255 * 100 < 0x8000); wide HP keeps the int.
+        int pct = c.HpMax == 0 ? 0 : c.Hp * 100 / c.HpMax;
         if (f.State.Morale >= 100 - pct && f.State.Morale != 0)
             return false;
         f.State.Morale = f.State.HostileHpPercent;
@@ -338,7 +339,7 @@ public sealed partial class MonsterAi : IFightController
         Message?.Invoke(c, AiMessage.Surrenders);
         c[FightRules.InPlay] = 0;
         c[FightRules.Status] = (byte)CreatureStatus.Unconscious;
-        c[FightRules.Hp] = 0;
+        c.Hp = 0;
         f.Map?.Remove(c);
         f.EndActions(c);
         Fight.DropEffects(f, c); // PoR 0x2BEF4, Curse tpov_00e3:15ab (via tpov_00e3:14a7 from tpov_005a:137f)

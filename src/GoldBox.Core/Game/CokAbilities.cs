@@ -8,8 +8,9 @@ namespace GoldBox.Core.Game;
 /// and <c>:1628</c> (Constitution's hit points per class level): SotSB's <c>tpov_0145:16c0</c>
 /// (<see cref="SotsbAbilities"/>) on CoK's 409-byte record, with these differences (docs/re/cok-items.md section 10):
 /// effect 0x71 gives the Strength of its code (as 0x26 and 0x0C do); Intelligence and Wisdom (1, 2) are worked out
-/// and never written (the routine has no store for them; the item bonuses of kinds 8, 0x0C and 0x0D to those two do
-/// nothing in the game) `[?]` whether that was meant; Constitution walks eight classes with the table DS:3903 and
+/// and never written in the program (it has no store for them, so the item bonuses of kinds 8, 0x0C and 0x0D to those
+/// two do nothing): an original bug, fixed here (they are stored as Dexterity is; docs/re/original-bugs.md, CoK
+/// ability recount), the program's way under <c>asProgram</c> (the oracle test); Constitution walks eight classes with the table DS:3903 and
 /// counts classes 2, 4 and 7 as warriors (Strength's exceptional rule reads the same three); its sum starts at 0 and
 /// effect 0x3E is added only when missing (SotSB's two bugs are not in CoK).
 /// Called by the item handler <c>tpov_0065:3888</c>'s kinds (<see cref="CokItemCalls"/>) and the temple
@@ -33,9 +34,11 @@ public static class CokAbilities
     /// <c>tpov_00db:1743</c>. <paramref name="classLevels"/> is the program's table DS:3903 (by class), which only the
     /// Constitution branch reads; without it (a module imported without the table) that branch does nothing (rule
     /// (b)). <paramref name="effects"/> adds and removes the Constitution branch's effect 0x3E (null: not touched).
-    /// Abilities past 5 change nothing (the routine has no branch for them).
+    /// Abilities past 5 change nothing (the routine has no branch for them). <paramref name="asProgram"/> keeps the
+    /// program's way (the oracle test): Intelligence and Wisdom not stored, hit points as record bytes that wrap past 255.
     /// </summary>
-    public static void Recalculate(int ability, EclCharacter c, byte[]? classLevels = null, EffectHandlers? effects = null)
+    public static void Recalculate(int ability, EclCharacter c, byte[]? classLevels = null, EffectHandlers? effects = null,
+        bool asProgram = false)
     {
         if (ability is < 0 or > 5)
             return;
@@ -186,10 +189,13 @@ public static class CokAbilities
                 break;
             }
             case Con:
-                RecalculateConstitution(c, cur, classLevels, effects);
+                RecalculateConstitution(c, cur, classLevels, effects, asProgram);
                 break;
             case Int or Wis:
-                break; // worked out above and not stored (see the summary)
+                // The program works these out and never stores them (original bug); stored as Dexterity is.
+                if (!asProgram)
+                    c[CreatureField.Abilities + ability] = fixedTo == 0xFF ? cur : fixedTo;
+                break;
             case Dex:
                 c[CreatureField.Abilities + Dex] = fixedTo == 0xFF ? cur : fixedTo;
                 break;
@@ -203,22 +209,33 @@ public static class CokAbilities
 
     /// <summary>
     /// 1743's Constitution branch: the maximum HP (0x62) = rolled HP (0x11B) + <see cref="ConstitutionHitPoints"/>; the
-    /// current HP (0x197) follow the change (down to 0). Both are record bytes, so a sum past 255 wraps as in the
-    /// program. Then the Constitution byte, and effect 0x3E removed below 20 or added (60 minutes, 255, removal on) at 20
+    /// current HP (0x197) follow the change (down to 0). The program keeps both in record bytes, so a sum past 255
+    /// wraps there (<c>asProgram</c>); otherwise they are the int HP (<see cref="EclCharacter.HpMax"/>, no cap). Then the Constitution byte, and effect 0x3E removed below 20 or added (60 minutes, 255, removal on) at 20
     /// and above when missing. With no class level the program divides by zero (a run-time error; rule (b), a
     /// degenerate record): nothing changes here.
     /// </summary>
-    private static void RecalculateConstitution(EclCharacter c, byte con, byte[]? classLevels, EffectHandlers? effects)
+    private static void RecalculateConstitution(EclCharacter c, byte con, byte[]? classLevels, EffectHandlers? effects,
+        bool asProgram)
     {
-        if (ConstitutionHitPoints(c, con, classLevels) is not { } acc)
+        if (ConstitutionHitPoints(c, con, classLevels, asProgram) is not { } acc)
             return;
-        byte before = c[CreatureField.HpMax];
-        byte after = (byte)(c[CreatureField.HpRolled] + acc);
-        c[CreatureField.HpMax] = after;
-        if (after > before)
-            c[CreatureField.Hp] = (byte)(c[CreatureField.Hp] + (after - before));
-        if (after < before)
-            c[CreatureField.Hp] = c[CreatureField.Hp] > before - after ? (byte)(c[CreatureField.Hp] - (before - after)) : (byte)0;
+        if (asProgram)
+        {
+            byte before = c[CreatureField.HpMax];
+            byte after = (byte)(c[CreatureField.HpRolled] + acc);
+            c[CreatureField.HpMax] = after;
+            if (after > before)
+                c[CreatureField.Hp] = (byte)(c[CreatureField.Hp] + (after - before));
+            if (after < before)
+                c[CreatureField.Hp] = c[CreatureField.Hp] > before - after ? (byte)(c[CreatureField.Hp] - (before - after)) : (byte)0;
+        }
+        else
+        {
+            int before = c.HpMax, after = c.HpRolled + acc;
+            c.HpMax = after;
+            if (after != before)
+                c.Hp = Math.Max(0, c.Hp + (after - before));
+        }
         c[CreatureField.Abilities + Con] = con;
         if (effects is null)
             return;
@@ -235,13 +252,14 @@ public static class CokAbilities
     /// at 15..19, 5 at 20, 6 at 21..23, 7 at 24..25 (nothing above); the others 2 above 15, 1 at 15. A count reaching
     /// DS:3903 counts DS:3903 − 1; class 4 takes one more when no class change was made or its old level is the level
     /// at the change. Null without the class table or with no class level (the program divides by zero there). The
-    /// temple's fixed Raise Dead takes the difference between two Constitutions (<see cref="CokTemple"/>).
+    /// temple's fixed Raise Dead takes the difference between two Constitutions (<see cref="CokTemple"/>). The program
+    /// sums in a byte (<paramref name="asProgram"/>); otherwise the sum is an int (no wrap).
     /// </summary>
-    public static byte? ConstitutionHitPoints(EclCharacter c, byte con, byte[]? classLevels)
+    public static int? ConstitutionHitPoints(EclCharacter c, byte con, byte[]? classLevels, bool asProgram = false)
     {
         if (classLevels is not { Length: >= ClassLevelsLength })
             return null;
-        byte acc = 0;
+        int acc = 0;
         int classes = 0;
         byte atChange = c[CreatureField.LevelAtChange];
 
@@ -254,18 +272,20 @@ public static class CokAbilities
             if (Warrior(cls))
             {
                 if (con is >= 0x0F and <= 0x13)
-                    acc += (byte)((con - 0x0E) * n);
+                    acc += (con - 0x0E) * n;
                 else if (con == 0x14)
-                    acc += (byte)(n * 5);
+                    acc += n * 5;
                 else if (con is >= 0x15 and <= 0x17)
-                    acc += (byte)(n * 6);
+                    acc += n * 6;
                 else if (con is >= 0x18 and <= 0x19)
-                    acc += (byte)(n * 7);
+                    acc += n * 7;
             }
             else if (con > 0x0F)
-                acc += (byte)(n * 2);
+                acc += n * 2;
             else if (con == 0x0F)
                 acc += n;
+            if (asProgram)
+                acc &= 0xFF; // the program's byte sum
         }
 
         for (int i = 0; i < ClassLevelsLength; i++)
@@ -281,6 +301,6 @@ public static class CokAbilities
             if (n > atChange)
                 Add((byte)(n - atChange), i);
         }
-        return classes == 0 ? null : (byte)(acc / classes);
+        return classes == 0 ? null : acc / classes;
     }
 }

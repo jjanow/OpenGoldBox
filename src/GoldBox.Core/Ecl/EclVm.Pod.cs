@@ -65,7 +65,13 @@ public sealed partial class EclVm
         }
     }
 
-    private byte PodByte(int i) => (byte)PodValue(i);
+    /// <summary>An operand's low byte; 255 when it came from an HP read above 255 (wide HP, EclMemory.WideHp.cs).</summary>
+    private byte PodByte(int i)
+    {
+        int before = Memory.WideHpReads;
+        int v = PodValue(i);
+        return Memory.WideHpReads != before && v > 0xFF ? (byte)0xFF : (byte)v;
+    }
 
     /// <summary>A write through the writer pushed (address, value, type).</summary>
     private void PodWrite(ushort address, int value, byte type) => Memory.WriteTyped(address, (ushort)value, type);
@@ -506,6 +512,10 @@ public sealed partial class EclVm
             party.CurrentIndex = n;
     }
 
+    /// <summary>LOADMON's difficulty scaling as the program does it: the low byte of each product (oracle
+    /// comparisons only; off, the engine keeps HP above 255).</summary>
+    public bool PodLoadMonWraps { get; set; }
+
     /// <summary>
     /// LOADMON <c>tpov_0040:037c</c>: nothing at 48 monsters; else the record (host: the loader <c>tpov_0055:0367</c>),
     /// the difficulty scaling of HP (0x1FC) and HP max (0xB2) by global byte 0x26, the icon slot, then count − 1
@@ -533,10 +543,15 @@ public sealed partial class EclVm
         int g = G(0x26);
         if (rec[CreatureField.Hostile] == 1 && g is >= 1 and <= 5)
         {
-            rec[CreatureField.Hp] = (byte)(rec[CreatureField.Hp] * (g + 1) >> 2);
-            rec[CreatureField.HpMax] = (byte)(rec[CreatureField.HpMax] * (g + 1) >> 2);
-            if (rec[CreatureField.Hp] == 0 || rec[CreatureField.HpMax] == 0)
-                rec[CreatureField.Hp] = rec[CreatureField.HpMax] = 1;
+            // The program keeps the low byte of each product (a wrap above 255, original-bugs.md "Scaled HP past
+            // 255"); the engine keeps the whole product (wide HP, docs/re/wide-hp.md) unless PodLoadMonWraps.
+            int hp = rec.Hp * (g + 1) >> 2, max = rec.HpMax * (g + 1) >> 2;
+            if (PodLoadMonWraps)
+                (hp, max) = (hp & 0xFF, max & 0xFF);
+            rec.Hp = hp;
+            rec.HpMax = max;
+            if (rec.Hp == 0 || rec.HpMax == 0)
+                rec.Hp = rec.HpMax = 1;
         }
         if (rec[PodRecord.Undead] != 0)
             PodC592++;
@@ -551,6 +566,7 @@ public sealed partial class EclVm
             // PoD tpov_0040:05dd–:06a4: each node copied to the head of the copy's list, so a copy's items and effects
             // are in the reverse order (as tpov_0055:1740's copies, s176 lane A3).
             var copy = new EclCharacter(rec.Record, rec.Record.Length);
+            copy.CopyHpFrom(rec);
             copy.Items.AddRange(Enumerable.Reverse(rec.Items).Select(i => (byte[])i.Clone()));
             copy.Effects.AddRange(Enumerable.Reverse(rec.Effects).Select(e => (byte[])e.Clone()));
             party.Members.Add(copy);

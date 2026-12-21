@@ -603,6 +603,8 @@ public static class PorRulesTables
                     for (int f = 0; f < words.Length; f++)
                         w.U16(ri.DsOffset + 2 * (e.Magic + f), words[f]);
                 }
+                if (ri is { ScrollSpellsDsOffset: { } so, ScrollSpells: { } ss })
+                    w.U8s(so, ss, "scroll spells");
                 break;
             case CreationDocument cr:
                 int lastRace = PorRulesProfiles.ForRules(cr.Profile).CreationLastRace;

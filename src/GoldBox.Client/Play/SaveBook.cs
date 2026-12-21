@@ -222,6 +222,8 @@ public sealed class SaveBook
                 return DescribeCotab(slot, path, doc, written, note, number);
             if (doc is not null && GoldBox.Data.Module.Sotsb.SotsbEngineSave.IsSotsb(doc))
                 return DescribeSotsb(slot, path, doc, written, note, number);
+            if (doc is not null && GoldBox.Data.Module.Cok.CokEngineSave.IsCok(doc))
+                return DescribeCok(slot, path, doc, written, note, number);
             if (doc is not null && GoldBox.Data.Module.Pod.PodEngineSave.IsPod(doc))
                 return DescribePod(slot, path, doc, written, note, number);
             var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
@@ -274,6 +276,19 @@ public sealed class SaveBook
         // $4BF2 = 0 is a new game (the shipped save A): the area loop starts script 17 (SotsbSaveGame.ScriptId), so the
         // row names that area, not "AREA 0" (s160).
         int block = sg.ScriptId == 0 ? NewGameScript : sg.ScriptId;
+        return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
+            Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
+    }
+
+    /// <summary>
+    /// A CoK save's row (the engine save of <c>ecl-cok-1.2</c>; SotSB's file layout, cok-save.md section 1): the module
+    /// area of the map $4BC5 and the current block $4BF2 ($4BF2 = 0: a new game, the area loop's script 36 from the
+    /// profile, tpov_003e:3c28), the time the clock words $4BC6–$4BCC (cok-explore.md, <c>tpov_00af:0549</c>).
+    /// </summary>
+    private SaveEntry DescribeCok(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
+    {
+        var sg = new GoldBox.Data.Module.Cok.CokSaveGame(GoldBox.Data.Module.Cok.CokEngineSave.ToSavgam(doc));
+        int block = sg.ScriptId == 0 ? GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12.AreaLoop!.NewGameScript ?? 0 : sg.ScriptId;
         return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
             Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
     }

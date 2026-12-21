@@ -10,11 +10,10 @@ public enum EclScriptSwitchShape
     Por13,
     /// <summary>
     /// Curse (<c>tpov_003c:3677</c>, OVR 0x3F80; cotab-ecl.md section 7): every pass runs vector 4; the old-script cell is
-    /// written after vector 4 only (when it did not switch again), then vectors 0 and 1 while no NEWECL ran.
+    /// written after vector 4 only (when it did not switch again), then vectors 0 and 1 while no NEWECL ran. CoK's
+    /// <c>tpov_003e:3b47</c> is the same switch (cok-ecl.md section 7.13, s221).
     /// </summary>
     Cotab,
-    /// <summary>A dialect whose area loop has not been read (CoK: tpov_003e:3c28 not read [?]); the VM runs vectors 4, 0 and 1; a NEWECL in vector 4 runs the new block's vector 4 first (CoK trace s218).</summary>
-    Unread,
 }
 
 /// <summary>
@@ -206,6 +205,30 @@ public sealed class EclAreaLoopRules
     /// <c>AreaLoop.Step</c>), Curse $7EC9 (area offset 0x592). Null: not read (SotSB).
     /// </summary>
     public ushort? StepCancelCell { get; init; }
+
+    /// <summary>
+    /// CoK: the game mode (DS:4B49 = 3) in which the movement routine <c>tpov_0092:0e77</c> takes the overland step
+    /// <c>tpov_0092:08d5</c> (<see cref="Explore.CokOverland"/>) while <see cref="StepCancelCell"/> is below 0xFF (at
+    /// 0xFF or above nothing happens and the cell is kept). The VM checks the mode and the cell
+    /// (<see cref="EclVm.RunStepAfterRead"/>); the host's step (<c>AreaLoop.VmStep</c>) runs the move. Null: no
+    /// such branch (the other games' overland is PoR's <c>Overland.Step</c> on the view modes).
+    /// </summary>
+    public byte? OverlandStepGameMode { get; init; }
+
+    /// <summary>
+    /// CoK: in <see cref="OverlandStepGameMode"/> the command read <c>tpov_0092:09ec</c> takes keys only while this cell
+    /// is not 0 ($4CF7, area block +0x3EE; the overland script ECL1 block 16 sets it to 1 in its init and to 0 where
+    /// it moves the party itself). Its keys there are the eight directions (they set the facing and end the read) and
+    /// Encamp. With the cell at 0, and in any mode but 3 and 4, the read takes no key. Null: no such read.
+    /// </summary>
+    public ushort? OverlandReadCell { get; init; }
+
+    /// <summary>
+    /// CoK <c>tpov_0092:0e77</c>: in a game mode that is neither <see cref="StepGameMode"/> nor
+    /// <see cref="OverlandStepGameMode"/> the movement routine clears <see cref="StepCancelCell"/> (Curse's
+    /// <c>tpov_0099:0b80</c> leaves it). False: the cell is kept there.
+    /// </summary>
+    public bool StepCancelClearedInOtherModes { get; init; }
 
     /// <summary>
     /// Curse: the VM applies the step rules of <c>tpov_0099:0b80</c> itself (<see cref="EclVm.RunStepCommand"/>): the

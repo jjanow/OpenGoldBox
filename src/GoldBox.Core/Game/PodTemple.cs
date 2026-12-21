@@ -130,7 +130,7 @@ public sealed class PodTemple
             case 3: HealHp(c, (byte)(Dice(8, 3) + 3)); break;
             case 4:
                 int roll = (byte)Dice(4, 1);
-                int amount = c[HpMax] < c[Hp] + roll ? 0 : (byte)(c[HpMax] - c[Hp] - roll);
+                int amount = c.HpMax < c.Hp + roll ? 0 : c.HpMax - c.Hp - roll; // the program's byte; int for wide HP
                 HealHp(c, amount);
                 RemoveEffect(c, PodCampFix.Blind, false);
                 RemoveEffect(c, PodCampFix.Enfeebled, false);
@@ -168,8 +168,8 @@ public sealed class PodTemple
 
     private void CurePoison(EclCharacter c)
     {
-        if (c[Hp] == 0)
-            c[Hp] = 1;
+        if (c.Hp == 0)
+            c.Hp = 1;
         RemoveEffect(c, PodCampFix.Poisoned, true);
         RemoveEffect(c, PodCampFix.SlowPoison2, true);
         RemoveEffect(c, PodCampFix.SlowPoison1, true);
@@ -197,7 +197,7 @@ public sealed class PodTemple
         }
         c[Status] = 0;
         c[InPlay] = 1;
-        c[Hp] = 1;
+        c.Hp = 1;
     }
 
     /// <summary>Any of the seven ability bytes 0x151.. below its maximum 0x15F.. (unsigned).</summary>
@@ -254,7 +254,7 @@ public sealed class PodTemple
             for (int k = 0; k <= 5; k++)
                 Recalc(c, k);
             if (rule.RestoresHp(c[Status]))
-                c[Hp] = c[HpMax];
+                c.Hp = c.HpMax;
             if (c[Status] == 4)
             {
                 c[Status] = 0;
@@ -276,12 +276,12 @@ public sealed class PodTemple
     /// </summary>
     public static bool HealRoutine(EclCharacter c, int flag, int amount, int screen, bool asProgram = false)
     {
-        if (!Healable(c[Status]) || (flag != 0 && c[Hp] >= c[HpMax]))
+        if (!Healable(c[Status]) || (flag != 0 && c.Hp >= c.HpMax))
             return false;
-        int hp = c[Hp] + (byte)amount;
+        int hp = c.Hp + (asProgram ? (byte)amount : amount);
         if (asProgram)
             hp &= 0xFF;
-        c[Hp] = (byte)Math.Min(hp, c[HpMax]);
+        c.Hp = Math.Min(hp, c.HpMax);
         if (c[InPlay] == 0)
         {
             if (c[Status] == 5)

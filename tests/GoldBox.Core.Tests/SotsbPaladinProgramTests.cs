@@ -57,7 +57,7 @@ public class SotsbPaladinProgramTests
             EclCharacter? target = k.GetProperty("target").ValueKind == JsonValueKind.Null ? null : all[k.GetProperty("target").GetInt32()];
             bool answer = k.GetProperty("answer").GetInt32() != 0;
             var log = new List<string>();
-            var fx = new EffectHandlers(_ => 0) { Sotsb = true };
+            var fx = new EffectHandlers(_ => 0) { Sotsb = true, HealWrapsAsProgram = true };
             void Add(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove)
             {
                 log.Add($"add {(onRemove ? 1 : 0)} {param} {minutes} {id} {all.IndexOf(c)}");

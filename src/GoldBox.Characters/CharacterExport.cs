@@ -62,6 +62,10 @@ public sealed record ExportPlan(CharacterDocument? Character, ExportTarget Targe
     public IEnumerable<string> Existing => Files.Where(f => f.Existing is not null).Select(f => f.Existing!).Concat(Stale);
 
     public bool Overwrites => Existing.Any();
+
+    /// <summary>The export report's lines for values the format cannot hold (HP above 255 written as 255,
+    /// <see cref="CharacterExport.HpCuts"/>); empty when nothing was cut.</summary>
+    public IReadOnlyList<string> Cuts { get; init; } = [];
 }
 
 /// <summary>
@@ -127,8 +131,13 @@ public static class CharacterExport
         var target = Target(format);
         var native = CharacterFormats.Get(format).Encode(c);
         stem ??= target.Kind(kind).StemOf is { } of ? of(native) : target.DefaultStem(c);
-        return PlanNative(native, format, kind, folder, stem, c.Name) with { Character = c };
+        return PlanNative(native, format, kind, folder, stem, c.Name) with { Character = c, Cuts = HpCuts(c) };
     }
+
+    /// <summary>The report lines for HP above 255, which every DOS format writes as 255 (one byte; wide HP,
+    /// docs/re/wide-hp.md section 3 point 8, decided s220: written, never silent).</summary>
+    public static List<string> HpCuts(CharacterDocument c) =>
+        GoldBox.Data.Module.SavedHitPoints.Cuts(c.Name, c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled);
 
     /// <summary>A plan for a game record as it is (no document; test fixtures, the codec's own output). The list name
     /// is <paramref name="name"/>, else the record's own.</summary>

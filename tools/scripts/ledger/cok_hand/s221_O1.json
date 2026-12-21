@@ -1,0 +1,206 @@
+{
+ "tpov_003e:0914": [
+  "P",
+  "PICTURE: presentation (picture load/draw); no oracle on the CoK +5 branch this lane"
+ ],
+ "tpov_003e:0f9d": [
+  "P",
+  "VMENU: menu UI, no oracle this lane"
+ ],
+ "tpov_003e:116d": [
+  "P",
+  "HMENU: menu UI, no oracle this lane"
+ ],
+ "tpov_003e:136c": [
+  "W",
+  "PARTYSTR = CotabPartyStrength with CoK second-class check; CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 PARTYSTR cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:944 PARTYSTR -> EclVm.cs:951"
+ ],
+ "tpov_003e:1517": [
+  "W",
+  "CHKPARTY = CokEclRules.CheckParty (CokEclRules.cs:58); CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 CHKPARTY cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1189 -> EclVm.Cok.cs:70 -> CokEclRules.cs:58"
+ ],
+ "tpov_003e:17b6": [
+  "W",
+  "PSURPRISE = shared handler (class 4/10 via CreatureField.Class on the CoK record); CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 PSURPRISE cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:958 PSURPRISE"
+ ],
+ "tpov_003e:191c": [
+  "P",
+  "COMBAT: +21 instructions / 5 branches not checked against a program run this lane"
+ ],
+ "tpov_003e:229e": [
+  "W",
+  "ROB = CokEclRules.Rob (CokEclRules.cs:131); CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 ROB cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1213 ROB -> EclVm.cs:1223 -> CokEclRules.cs:131"
+ ],
+ "tpov_003e:23e5": [
+  "P",
+  "ENCMENU: menu UI, 1 constant moved; no oracle this lane"
+ ],
+ "tpov_003e:2c80": [
+  "W",
+  "DAMAGE = CokEclRules.Damage (CokEclRules.cs:181), LeaveArea on no +0x189; CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 DAMAGE cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1231 DAMAGE -> EclVm.cs:1241 -> CokEclRules.cs:181"
+ ],
+ "tpov_003e:3063": [
+  "P",
+  "CLEARBOX: text-box UI, no oracle this lane"
+ ],
+ "tpov_003e:30b6": [
+  "P",
+  "WHO: selection UI, no oracle this lane"
+ ],
+ "tpov_003e:311c": [
+  "P",
+  "ADDNPC: DoAddNpcCotab with CoK seams (EclVm.cs:1605) but no oracle drives tpov_003e:311c (monster record load needs the CoK files)"
+ ],
+ "tpov_003e:318b": [
+  "W",
+  "SPELL = CokEclRules.Spell (CokEclRules.cs:98), DestWord destinations; CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 SPELL cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1263 SPELL -> EclVm.cs:1280 -> CokEclRules.cs:98"
+ ],
+ "tpov_003e:329b": [
+  "P",
+  "CALL: CoK's own block read; covered by CokDispatchTests for ids only, the handler itself not run"
+ ],
+ "tpov_003e:3403": [
+  "P",
+  "camp handler: camp.md only, not driven this lane"
+ ],
+ "tpov_003e:3473": [
+  "P",
+  "PROGRAM: ids 0/9 and $4C38 guard (EclVm.cs:1361) not driven by a program oracle this lane"
+ ],
+ "tpov_003e:3516": [
+  "P",
+  "SotSB-variant handler: not identified or driven this lane [?]"
+ ],
+ "tpov_003e:35a3": [
+  "W",
+  "DESTROY ITEMS = CokEclRules.DestroyItems (CokEclRules.cs:252); CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 DESTROY cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1429 -> EclVm.Cok.cs:85 -> CokEclRules.cs:252"
+ ],
+ "tpov_003e:36dc": [
+  "W",
+  "ADD EP = CokEclRules.AddEp (CokEclRules.cs:284; k=0 divide fixed, original-bugs.md); CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 ADDEP cases);  and Add_ep_with_no_levels_adds_nothing; live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1435 -> EclVm.Cok.cs:121 -> CokEclRules.cs:284"
+ ],
+ "tpov_003e:386d": [
+  "P",
+  "opcode dispatcher: CoK +5 instructions / 2 calls not checked; opcode table only through EclProfiles.Cok12"
+ ],
+ "tpov_004e:0032": [
+  "W",
+  "operand loader = EclVm.LoadOperands (EclVm.cs:2116), PC advance per type; CokEclVmProgramTests.Operand_values_match_the_value_fetch (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 300 cases); and If_skips_and_packed_texts_match_the_program (500); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:860 ADD -> EclVm.cs:2116 LoadOperands"
+ ],
+ "tpov_004e:0168": [
+  "W",
+  "value fetch: type 0 low byte, 1/3/0x80 read of the word, 2/0x81 raw word = EclVm.Value (EclVm.cs:2209); CokEclVmProgramTests.Operand_values_match_the_value_fetch (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 300 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:860 ADD -> EclVm.cs:2209 Value"
+ ],
+ "tpov_004e:01e8": [
+  "W",
+  "script init: vectors, PC, flags, cells and program bytes = EclVm.InitScript (EclVm.cs:302); DS:72EB := 8 is the text handler's (tpov_003e:0465) and not modelled [?]; CokEclVmProgramTests.Script_init_matches_the_program (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 16 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:131 LoadScript -> EclVm.cs:259 -> EclVm.cs:285 LoadScriptBlock -> EclVm.cs:302 InitScript"
+ ],
+ "tpov_004e:0361": [
+  "P",
+  "ECL file loader: file I/O, not driven (the loaded block is the importer's)"
+ ],
+ "tpov_004e:04a9": [
+  "P",
+  "view distance: not driven this lane"
+ ],
+ "tpov_004e:0538": [
+  "P",
+  "shop entry: not driven this lane"
+ ],
+ "tpov_004e:0575": [
+  "P",
+  "encounter draw: presentation, not driven"
+ ],
+ "tpov_004e:06cc": [
+  "W",
+  "lo/hi to word = RawWord in LoadOperands; run inside every fetch case of CokEclVmProgramTests.Operand_values_match_the_value_fetch (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 300 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2116 LoadOperands"
+ ],
+ "tpov_004e:06f0": [
+  "W",
+  "6-bit text char map (c<0x20 -> c+0x40) = EclText.Unpack; CokEclVmProgramTests.If_skips_and_packed_texts_match_the_program (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 500 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2145 EclText.Unpack"
+ ],
+ "tpov_004e:0718": [
+  "W",
+  "Region class = EclMemory.Region (EclMemory.cs:465) on Cok12; CokEclVmProgramTests.Region_classes_match_the_classifier (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 96 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2252 ReadMem -> EclMemory.cs:512 Read -> :465 Region"
+ ],
+ "tpov_004e:0773": [
+  "W",
+  "party position (list length when absent) = EclMemory.CokView.cs:28; run by the reader in CokViewProgramTests.Every_handled_read_matches_the_program / Every_unhandled_read_is_the_cell / Every_write_matches_the_program (oracle cok_view_oracle.py, view.json, 12 trials); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclMemory.cs:516 -> EclMemory.CokView.cs:28"
+ ],
+ "tpov_004e:07d9": [
+  "W",
+  "$7C00 reader = EclMemory.TryRedirectReadCok (EclMemory.CokView.cs:15); CokViewProgramTests.Every_handled_read_matches_the_program / Every_unhandled_read_is_the_cell / Every_write_matches_the_program (oracle cok_view_oracle.py, view.json, 12 trials); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2252 ReadMem -> EclMemory.cs:516 -> EclMemory.CokView.cs:15"
+ ],
+ "tpov_004e:0c00": [
+  "W",
+  "$7C00 writer = EclMemory.Write's CokView branch (EclMemory.cs:588); CokViewProgramTests.Every_handled_read_matches_the_program / Every_unhandled_read_is_the_cell / Every_write_matches_the_program (oracle cok_view_oracle.py, view.json, 12 trials); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:850 SAVE -> EclVm.cs:856 -> EclMemory.cs:564 Write -> :588"
+ ],
+ "tpov_004e:0e06": [
+  "W",
+  "writer = EclMemory.Write (3DE/B8/B9, C04B-C04D position + redraw, C059/C05F colours, $4BE6 game mode, $4BFD/$4BFE sky); CokEclVmProgramTests.Writes_match_the_writer (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 400 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:850 SAVE -> EclVm.cs:856 -> EclMemory.cs:564 Write"
+ ],
+ "tpov_004e:0fca": [
+  "W",
+  "reader = EclMemory.Read (CoK branches, special addresses); CokEclVmProgramTests.Reads_match_the_reader (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 300 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2252 ReadMem -> EclMemory.cs:512 Read"
+ ],
+ "tpov_004e:1138": [
+  "P",
+  "SAVE of text: not in the oracle this lane"
+ ],
+ "tpov_004e:1354": [
+  "W",
+  "packed 6-bit text decode = EclText.Unpack + Slot; CokEclVmProgramTests.If_skips_and_packed_texts_match_the_program (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 500 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2116 LoadOperands -> EclVm.cs:2145 EclText.Unpack"
+ ],
+ "tpov_004e:14fc": [
+  "W",
+  "type-0x81 text read (regions 0/2 words to 0, region 3 bytes, $7C00 name) = EclMemory.ReadText; CokEclVmProgramTests.Texts_match_the_type_81_reader (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 120 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:2136 Memory.ReadText"
+ ],
+ "tpov_004e:176e": [
+  "P",
+  "art load path: not driven"
+ ],
+ "tpov_004e:1885": [
+  "P",
+  "after combat: not driven this lane"
+ ],
+ "tpov_004e:1990": [
+  "P",
+  "VMENU menu call (string copy + tpov_00fd_1368): UI, not driven"
+ ],
+ "tpov_004e:1a27": [
+  "W",
+  "string compare (Pascal order) = EclVm.CompareText; CokEclVmProgramTests.Compare_flags_match_the_number_and_string_compares (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 240 cases); (160 text cases) driven through tpov_003e:011d; live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:786 COMPARE -> EclVm.cs:2275 DoCompare"
+ ],
+ "tpov_004e:1afd": [
+  "W",
+  "number compare (unsigned, operand 1 against operand 2; flags eq ne lt gt le ge) = EclVm.DoCompare/SetFlags (EclVm.cs:2275, 2328); CokEclVmProgramTests.Compare_flags_match_the_number_and_string_compares (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 240 cases); driven through tpov_003e:011d; live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:786 COMPARE -> EclVm.cs:2275 DoCompare"
+ ],
+ "tpov_004e:1b63": [
+  "W",
+  "GOSUB push: saved PC = next instruction, PC := raw word = EclVm GOSUB (GosubStack); CokEclVmProgramTests.Gosub_pushes_the_next_pc_and_jumps_to_the_raw_word (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 60 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:771 GOSUB"
+ ],
+ "tpov_004e:1bed": [
+  "P",
+  "CALL 0xC01E step forward: not in the oracle this lane"
+ ],
+ "tpov_004e:1c7c": [
+  "W",
+  "the robbery (coin words, items) run untrapped by the ROB cases = CokEclRules.Rob; CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 ROB cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1223 -> CokEclRules.cs:131"
+ ],
+ "tpov_004e:1da9": [
+  "W",
+  "run untrapped by the ROB cases (item unready) = CokEclRules.Rob; CokEclPartyProgramTests.Party_handlers_match_the_program (oracle cok_ecl_party_oracle.py, party.json, 30 ROB cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:1223 -> CokEclRules.cs:131"
+ ],
+ "tpov_004e:1e74": [
+  "W",
+  "IF-false skip table = EclVm.SkipNextInstruction (EclVm.cs:2344); CokEclVmProgramTests.If_skips_and_packed_texts_match_the_program (oracle cok_ecl_vm_oracle.py, ecl_vm.json, 500 cases); live: CokModule.cs:54 -> PorGame.Cok.cs:133 RunVector -> EclVm.cs:429 -> EclVm.cs:664 Step -> EclVm.cs:688 Execute -> EclVm.cs:789 IF -> EclVm.cs:2344 SkipNextInstruction"
+ ],
+ "tpov_004e:1f8b": [
+  "P",
+  "encounter routine with CoK offsets: not driven this lane"
+ ],
+ "tpov_004e:20a6": [
+  "P",
+  "DAMAGE's notice (+0x188 status, messages): trapped in the party oracle, never run against C#"
+ ]
+}

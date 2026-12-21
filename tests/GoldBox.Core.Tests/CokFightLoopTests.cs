@@ -27,6 +27,25 @@ public sealed class CokFightLoopTests
         }
     }
 
+    /// <summary>The end of round <c>tpov_0058:0b6d</c> first calls the clock <c>tpov_00af:0549</c>(1, 1): one minute,
+    /// the word cell $4BC7 (area block DS:4B28 + 0x18E; cells from $4BC6), so a three-round fight leaves $4BC7 at 3
+    /// from 0 (s221 F2; the cell main saw set after the caravan fight).</summary>
+    [CokFact]
+    public void Each_round_adds_a_minute_to_4BC7()
+    {
+        var fight = new CokFightFixture(monster: 9, count: 4, seed: 3).Create();
+        Assert.Equal((ushort)0x4BC6, Explore.GameClock.First(fight.Memory));
+        for (int i = 0; i < Explore.GameClock.Cells; i++)
+            fight.Memory.Write((ushort)(0x4BC6 + i), 0);
+        int rounds = 0;
+        for (bool done = false; !done && rounds < 3;)
+        {
+            fight.Round(out done);
+            rounds++;
+        }
+        Assert.Equal(rounds, fight.Memory.Read(0x4BC7));
+    }
+
     [CokFact]
     public void Death_throes_hurt_the_neighbours_and_kill_the_creature()
     {

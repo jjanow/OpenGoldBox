@@ -402,7 +402,7 @@ public static class EclProfiles
         // PROGRAM OVR 0x3E20 compares the low byte.
         ProgramIds = new Dictionary<ushort, string>
         {
-            [0] = "the start-menu slot tpov_00a4:0000 / :01b4 [?]",
+            [0] = "the start menu / party hall tpov_00a4:01b4 (cok-ecl.md section 7.13)",
             [9] = "camp: vector 2, the camp, vector 3 when it returns a flag",
         }.ToFrozenDictionary(),
         ProgramIdsThatExit = new HashSet<ushort> { 9 }.ToFrozenSet(), // OVR 0x3E54
@@ -433,10 +433,42 @@ public static class EclProfiles
         // [?] PIC, CPIC and SPRIT's name builders are not read (8X8D's is): picture and sprite rest on the repeated ids.
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList", "tile", "picture", "sprite" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
-        // The area loop is not read (G3): the defaults, with the writer's mode switch (OVR 0x9875, DS:4B49).
+        // The area loop tpov_003e:3c28 and the switch tpov_003e:3b47 (s221 B, cok-ecl.md section 1.5): Curse's
+        // tpov_003c:3758 / :3677 on CoK's cells, step for step. The command read tpov_0092:09ec, its cancel cell and the
+        // doors are tpov_0092's (cok-explore.md); DS:4B57, the loop's stop, has no PROGRAM id here [?].
         AreaLoop = new EclAreaLoopRules
         {
-            ScriptSwitch = EclScriptSwitchShape.Unread,
+            ScriptSwitch = EclScriptSwitchShape.Cotab,
+            NewGameScript = 36,                  // $4BF2 = 0: script 0x24 (DS:8846), the party picked by tpov_00e6:07ba
+            NewGameAlternateScript = 57,         // with DS:4B4B set: 0x39, vector 4 only, then the party removed
+            EntryGameModes = (4, 3),             // DS:4B49 := 4, then 3 while $4BE6 = 0
+            EntryRedraw = true,                  // a loaded game (DS:4B52) redraws after vector 4 unless DS:4B49 = 3
+            InitKeepsLoadingFlag = true,         // DS:4B52 := 0 after vector 4 and the switch
+            PartyRemovedAtEnd = true,            // tpov_00a4:3b0a(1, 0) per member when the loop ends
+            EdgeStepCell = 0x7ED5,               // area offset 0x5AA, cleared by the switch (:3b47)
+            SearchModeCell = 0x7ECA,             // area offset 0x594: above 1 the loop runs vector 1 with it at 1
+            StepFromCells = (0x4BF0, 0x4BF1),    // globals offsets 0x1E0, 0x1E2, (int)(char) of the position bytes
+            StepFromSignExtended = true,
+            // The command read tpov_0092:09ec is Curse's tpov_0099:08df (cok-ecl.md section 7.13): $7EC9 := 0, keys only
+            // in mode 4 (A tests $4BFB, C, V, E, S, L, the turns, the forward key :0765 = Curse's) and in mode 3 while
+            // $4CF7 is set (the eight directions set the facing, E). The movement routine tpov_0092:0e77 is Curse's
+            // tpov_0099:0b80 in mode 4 (the face test, the door menu :02f3 / :05b6 / :0720 and the move :0813 all
+            // Curse's), the overland step :08d5 in mode 3 while $7EC9 < 0xFF (cell kept at 0xFF), and $7EC9 := 0 in any
+            // other mode.
+            StepGameMode = 4,
+            CommandLineGameMode = 4,
+            OverlandStepGameMode = 3,
+            OverlandReadCell = 0x4CF7,
+            StepCancelClearedInOtherModes = true,
+            StepCancelCell = 0x7EC9,
+            Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab,
+            NoAreaMapCell = 0x4BFB,              // area block +0x1F6 (tpov_0092:09ec's A)
+            // DS:4B57, Curse's DS:4FE0: the run loop tpov_003e:3add runs while it is 0, the redraw tpov_0102:00ba draws
+            // only while it is 0, the area loop ends on it. Set by the after-combat defeat tpov_0047:0574 and the party
+            // wipe test tpov_003e:2c80; no PROGRAM id sets it (tpov_003e:3473 handles 0 and 9 only).
+            RunLoopStopsOnLeaveArea = true,
+            RedrawSkippedOnLeaveArea = true,
+            CommandReadWritesScriptId = true,    // $4BF2 := DS:8846 at each top-of-loop read while DS:43B9 = 0
             ViewFlagGameModes = (3, 4),
             // tpov_00af:0549 (the clock advance, s220 lane W): the seven words at $4BC6.. (Curse's cells), unit param_1
             // stepped count times, each add carried by tpov_00af:0459 (the moons' midnight on the hours' carry); then

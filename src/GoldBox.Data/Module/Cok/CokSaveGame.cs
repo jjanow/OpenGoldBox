@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
+using GoldBox.Core.Ecl;
+using GoldBox.Data.Module.Sotsb;
 
 namespace GoldBox.Data.Module.Cok;
 
@@ -135,7 +137,7 @@ public sealed class CokSaveGame
     /// <summary>
     /// The 409-byte record as LoadChar <c>tpov_009e:11e5</c> leaves it before the lists are attached: the file's bytes
     /// with <see cref="ListPointers"/> zeroed. Unlike SotSB's LoadChar there is no 0x6D (paladin) step; the two
-    /// recalculations after it (<c>tpov_00e6:0d20</c>, <c>tpov_00f7:0433</c>) are not ported [?].
+    /// recalculations after it are <see cref="LoadChar"/>'s.
     /// </summary>
     public static byte[] LoadRecord(byte[] record)
     {
@@ -145,6 +147,58 @@ public sealed class CokSaveGame
         foreach (int o in ListPointers)
             r.AsSpan(o, 4).Clear();
         return r;
+    }
+
+    /// <summary>
+    /// LoadChar <c>tpov_009e:11e5</c>: <see cref="LoadRecord"/>, the <c>.stf</c> and <c>.sfx</c> lists, then the stat
+    /// recalculation <c>tpov_00e6:0d20</c> (<see cref="EclVm.CokStatRecalc"/>) and the class step <c>tpov_00f7:0433</c>
+    /// (<see cref="EclVm.CokClassRecalc"/>) for every member. A hook not attached sets <paramref name="recalcMissing"/>.
+    /// </summary>
+    public static EclCharacter LoadChar(EclVm vm, byte[] record, byte[]? items, byte[]? effects, ref bool recalcMissing)
+    {
+        var c = new EclCharacter(LoadRecord(record), vm.Profile.RecordSize);
+        if (items is not null)
+            c.Items.AddRange(ReadItems(items));
+        if (effects is not null)
+            c.Effects.AddRange(ReadEffects(effects));
+        if (vm.CokStatRecalc is { } stat)
+            stat(c);
+        else
+            recalcMissing = true;
+        if (vm.CokClassRecalc is { } cls)
+            cls(c);
+        else
+            recalcMissing = true;
+        return c;
+    }
+
+    /// <summary>The icon slot byte (+0x137) and the party size cell $7F3E.</summary>
+    public const int IconSlot = 0x137;
+    public const ushort PartySizeCell = 0x7F3E;
+
+    /// <summary>
+    /// The join <c>tpov_009e:1989</c> (the loader's and Add's): +0x137 := 0xFF, the record appended and made current,
+    /// +0x137 := the lowest of 0..7 no member holds, $7F3E + 1, and the class step <c>tpov_00f7:0433</c> again when the
+    /// NPC byte +0xE7 is 0x80 or above (<see cref="EclVm.CokClassRecalc"/>; not attached: <paramref name="recalcMissing"/>).
+    /// </summary>
+    public static void Join(EclVm vm, EclParty party, EclCharacter c, ref bool recalcMissing)
+    {
+        c[IconSlot] = 0xFF;
+        var used = party.Members.Select(m => (int)m[IconSlot]).Where(x => x < 8).ToHashSet();
+        byte slot = 0;
+        while (slot < 8 && used.Contains(slot))
+            slot++;
+        c[IconSlot] = slot;
+        party.Members.Add(c);
+        party.CurrentIndex = party.Members.Count - 1;
+        SotsbSaveGame.Store(vm.Memory, PartySizeCell, (ushort)(SotsbSaveGame.Stored(vm.Memory, PartySizeCell) + 1));
+        if (c[0xE7] >= 0x80)
+        {
+            if (vm.CokClassRecalc is { } cls)
+                cls(c);
+            else
+                recalcMissing = true;
+        }
     }
 
     /// <summary>The <c>.stf</c> list as LoadChar reads it: 63-byte records while a whole one is read (no container rule,
@@ -173,6 +227,19 @@ public sealed class CokSaveGame
         }
         return list;
     }
+
+    /// <summary>
+    /// The save writer <c>tpov_009e:22de</c> after its slot menu, disk gate and room test: $4BFC := DS:4B38 (game speed),
+    /// $4BFF := DS:4B4D × 2 + DS:4B4F (<paramref name="pictures"/>, <paramref name="animation"/>), $7F12 := DS:5782 (the
+    /// disk), then the file, then per member <c>:0bed(stem, record)</c> (the 409-byte record, 63-byte items, 9-byte
+    /// effects, an empty list's file left out) and <c>:0a80</c>, the roster erase. SotSB's writer <c>tpov_00f8:2fab</c>
+    /// step for step on the same layout (cok-save.md section 1), so <see cref="SotsbSaveGame.Build"/> writes it: its
+    /// member files take the record and lists as they are, whatever their size. The erase's names use Curse's roster stem
+    /// (<c>:0a72</c> not read [?]); the name slots' stack leftovers are written as 0.
+    /// </summary>
+    public static SotsbSaveFiles Build(EclMemory m, EclParty party, char letter, byte pictures, byte animation,
+        IReadOnlyList<(short Id, short Slot)> wallSets) =>
+        SotsbSaveGame.Build(m, party, letter, pictures, animation, wallSets);
 
     /// <summary>The save file name of a slot (<c>SAVGAM&lt;letter&gt;.DAT</c>; the loader tries A..J, the writer offers
     /// "A B C D E F G H I J").</summary>

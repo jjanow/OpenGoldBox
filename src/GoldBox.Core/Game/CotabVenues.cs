@@ -172,7 +172,7 @@ public sealed class CotabVenues
                 {
                     c.Record[Status] = 0;
                     c.Record[InPlay] = 1;
-                    c.Record[Hp] = 1;
+                    c.Hp = 1;
                 }
                 break;
         }
@@ -208,10 +208,10 @@ public sealed class CotabVenues
             {
                 r[Status] = 0;
                 r[InPlay] = 1;
-                r[Hp] = 1;
+                c.Hp = 1;
             }
             if (rule.RestoresHp(r[Status]))
-                r[Hp] = r[HpMax];
+                c.Hp = c.HpMax;
             if (r[Status] == 4)
             {
                 r[Status] = 0;
@@ -269,8 +269,8 @@ public sealed class CotabVenues
     {
         var r = c.Record;
         byte d = Dice(4, 1);
-        int amount = r[HpMax] - r[Hp] - d;
-        effects.CotabRestoreHitPoints(c, AsProgram ? (byte)amount : (byte)Math.Max(0, amount), false);
+        int amount = c.HpMax - c.Hp - d;
+        effects.CotabRestoreHitPoints(c, AsProgram ? (byte)amount : Math.Max(0, amount), false);
         effects.RemoveEffect(c, 0x21);
         if (!AsProgram)
             effects.Cells.Lock = 1;
@@ -316,7 +316,7 @@ public sealed class CotabVenues
         effects.RemoveEffect(c, 0x20);
         effects.RemoveEffect(c, 0x37);
         effects.Cells.Lock = 0;
-        r[Hp] = 1;
+        c.Hp = 1;
         r[Status] = 0;
         r[InPlay] = 1;
         byte oldCon = r[Con];
@@ -343,7 +343,7 @@ public sealed class CotabVenues
         {
             if (CotabAbilities.ConstitutionHitPoints(c, oldCon, classLevels) is { } before
                 && CotabAbilities.ConstitutionHitPoints(c, con, classLevels) is { } after && before > after)
-                r[HpMax] = (byte)Math.Max(1, r[HpMax] - (before - after));
+                c.HpMax = Math.Max(1, c.HpMax - (before - after));
             return;
         }
         byte d = r[HpRolled] < r[HpMax] ? (byte)(r[HpMax] - r[HpRolled]) : (byte)0;

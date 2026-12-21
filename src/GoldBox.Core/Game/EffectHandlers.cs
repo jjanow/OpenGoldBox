@@ -504,8 +504,8 @@ public sealed partial class EffectHandlers : IFightEffects
         {
             if (id == 0x0E)
                 CotabRecalculate(5, c);
-            else if (id is 0x0C or 0x26 or 0x92)
-                CotabRecalculate(0, c);
+            else if (id is 0x0C or 0x26 || (id == 0x92 && !Cok))
+                CotabRecalculate(0, c); // CoK's tpov_00db:01e9 tests 0x0E, 0x0C and 0x26 only (no 0x92; s221 B3)
         }
     }
 
@@ -547,7 +547,7 @@ public sealed partial class EffectHandlers : IFightEffects
         bool saved, EffectEvent? message = null, string? text = null)
     {
         Cells.PendingEffect = id;
-        Trigger(9, c, F);
+        c = TriggerVar(9, c); // CoK: handler 71 may turn the effect onto the caster (EffectHandlers.CokS4.cs)
         if (Cells.PendingEffect == 0 || (saved && saveNegates == 1))
         {
             Emit(c, EffectEvent.Unaffected);
@@ -683,7 +683,7 @@ public sealed partial class EffectHandlers : IFightEffects
             return;
         }
         F.PendingDamage = damage;
-        Trigger(6, c, F);
+        c = TriggerVar(6, c); // CoK: handler 71 may turn the damage onto the caster (EffectHandlers.CokS4.cs)
         if (!saved)
         {
             // Curse's tpov_00e3:1fba runs trigger class 0x14 (0x32, 0x36: the elemental weaknesses) on a failed save
@@ -758,7 +758,7 @@ public sealed partial class EffectHandlers : IFightEffects
             return;
         c[Status] = status;
         c[InPlay] = 0;
-        c[Hp] = 0;
+        c.Hp = 0;
         RemoveEffectsHp0(c);
         Trigger(FightRules.TriggerHpZero, c, F);
         if (c[InPlay] == 0)
@@ -769,31 +769,37 @@ public sealed partial class EffectHandlers : IFightEffects
     /// <summary>The count the level drain 0x10D7D was last called with (its message shows it; handlers 85 → 1, 86 → 2).</summary>
     public int DrainCount { get; private set; }
 
+    /// <summary>The heals' HP + amount as the programs add it, in a byte (<see cref="HealSum"/>), for the oracle tests;
+    /// off, the sum is an int (wide HP, docs/re/wide-hp.md; original-bugs.md "Heal past 255").</summary>
+    public bool HealWrapsAsProgram { get; set; }
+
+    private int HealSum(EclCharacter c, int amount) => HealWrapsAsProgram ? (c.Hp + amount) & 0xFF : c.Hp + amount;
+
     /// <summary>
     /// 0x2C647: healing. Nothing for a status outside <see cref="HealableStatus"/>. Below full HP with
     /// <paramref name="bypass"/>: healed. Otherwise a creature with rot (0x32) is not healed, nor one at full HP with
-    /// <paramref name="bypass"/>. Healing adds to HP (byte), at most the maximum 0x32; then a creature out of play that is
+    /// <paramref name="bypass"/>. Healing adds to HP (an int with no cap, wide HP: the program's byte wraps), at most the maximum 0x32; then a creature out of play that is
     /// dying (5) becomes unconscious (4), and an unconscious one outside a fight runs handler 0x4E (removed set, no
     /// record). True when healed.
     /// </summary>
-    public bool RestoreHitPoints(EclCharacter c, byte hp, bool bypass)
+    public bool RestoreHitPoints(EclCharacter c, int hp, bool bypass)
     {
+        if (Cok)
+            return CokRestoreHitPoints(c, hp, bypass);
         if (Cotab)
             return CotabRestoreHitPoints(c, hp, bypass);
         if (Sotsb)
             return SotsbRestoreHitPoints(c, hp, bypass);
         if (!HealableStatus.Contains(c[Status]))
             return false;
-        if (!(c[Hp] < c[HpMax] && bypass))
+        if (!(c.Hp < c.HpMax && bypass))
         {
             if (FindEffect(c, 0x32) is not null)
                 return false;
             if (bypass)
                 return false;
         }
-        c[Hp] = (byte)(c[Hp] + hp);
-        if (c[Hp] > c[HpMax])
-            c[Hp] = c[HpMax];
+        c.Hp = Math.Min(HealSum(c, hp), c.HpMax);
         if (c[InPlay] == 0)
         {
             if (c[Status] == 5)
@@ -807,20 +813,21 @@ public sealed partial class EffectHandlers : IFightEffects
     /// <summary>
     /// Curse's heal <c>tpov_00e3:23d5(flag, amount, c)</c>, the one routine of its spells (Cure Light Wounds 3, 58, 62,
     /// 71, 99), its temple and its camp: only for status 0, 1, 4 or 5 (the set constant 0x33); with the flag only below
-    /// full HP; HP + amount (a byte), at most max HP. Unlike PoR's 0x2C647 there is no rot test: Curse's 0x32 is the hot
+    /// full HP; HP + amount (a byte in the program; an int here, wide HP), at most max HP. Unlike PoR's 0x2C647 there is no rot test: Curse's 0x32 is the hot
     /// Fire Shield (cotab-spells.md section 10), which does not stop a heal. Then, out of play: dying (5) becomes unconscious
     /// (4), and an unconscious creature outside a fight (DS:4FD3 ≠ 5) runs handler 0x4E (removed set, no record). True
     /// when healed. <see cref="RestoreHitPoints"/> runs this one when <see cref="Cotab"/>.
     /// </summary>
-    public bool CotabRestoreHitPoints(EclCharacter c, byte amount, bool flag)
+    public bool CotabRestoreHitPoints(EclCharacter c, int amount, bool flag)
     {
+        // CoK's kit sets Cotab too: its callers of Curse's heal (temple, camp, reused spell ports) reach tpov_00db:21ea
+        if (Cok)
+            return CokRestoreHitPoints(c, amount, flag);
         if (!HealableStatus.Contains(c[Status]))
             return false;
-        if (flag && c[Hp] >= c[HpMax])
+        if (flag && c.Hp >= c.HpMax)
             return false;
-        c[Hp] = (byte)(c[Hp] + amount);
-        if (c[Hp] > c[HpMax])
-            c[Hp] = c[HpMax];
+        c.Hp = Math.Min(HealSum(c, amount), c.HpMax);
         if (c[InPlay] == 0)
         {
             if (c[Status] == 5)

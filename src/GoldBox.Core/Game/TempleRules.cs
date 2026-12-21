@@ -118,7 +118,7 @@ public static class TempleRules
                 {
                     c[Status] = 0;
                     c[InPlay] = 1;
-                    c[Hp] = 1;
+                    c.Hp = 1;
                 }
                 break;
         }
@@ -143,7 +143,7 @@ public static class TempleRules
             if (c[Status] == 7)
                 Apply(Cure.StoneToFlesh, c, random, effects, said, tables);
             if (rule.RestoresHp(c[Status]))
-                c[Hp] = c[MaxHp];
+                c.Hp = c.HpMax;
             if (c[Status] == 4)
             {
                 c[Status] = 0;
@@ -159,15 +159,15 @@ public static class TempleRules
     /// status 0: <see cref="EffectHandlers.RestoreHitPoints"/>, which <see cref="Apply"/> uses when given the engine);
     /// this fallback leaves it out. Returns whether it healed.
     /// </summary>
-    public static bool Heal(EclCharacter c, byte amount)
+    public static bool Heal(EclCharacter c, int amount)
     {
         if (c[Status] is not (0 or 1 or 4 or 5))
             return false;
         if (c.HasEffect(50))
             return false;
-        c[Hp] = unchecked((byte)(c[Hp] + amount));
-        if (c[Hp] > c[MaxHp])
-            c[Hp] = c[MaxHp];
+        c.Hp += amount; // the program adds in a byte (original bug "Heal past 255", fixed)
+        if (c.Hp > c.HpMax)
+            c.Hp = c.HpMax;
         if (c[InPlay] == 0 && c[Status] == 5)
             c[Status] = 4;
         return true;
@@ -196,7 +196,7 @@ public static class TempleRules
         }
         else
             RemoveEffects(c, 32, 55);
-        c[Hp] = 1;
+        c.Hp = 1;
         c[Status] = 0;
         c[InPlay] = 1;
         byte oldCon = c[Con];
@@ -206,7 +206,7 @@ public static class TempleRules
             return;
         int loss = RaiseDeadLoss(c, oldCon, c[Con], tables);
         if (loss > 0)
-            c[MaxHp] = (byte)Math.Max(1, c[MaxHp] - loss);
+            c.HpMax = Math.Max(1, c.HpMax - loss);
     }
 
     /// <summary>

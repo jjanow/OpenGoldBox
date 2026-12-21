@@ -56,7 +56,13 @@ public class CharacterEditorTests
 
         Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["str=26"]));
         Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["level.cleric=2"]));   // no such class
-        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["hp=256"]));
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["hp=-1"]));
+        // Wide HP (docs/re/wide-hp.md): no cap in the engine's document; the export writes 255 and reports it.
+        var (wide, _) = CharacterEditor.Apply(c, ["hpMax=300", "hp=300"]);
+        Assert.Equal((300, 300), (wide.HitPoints.Max, wide.HitPoints.Current));
+        Assert.Equal(255, Por.Encode(wide).Record[0x11B]);
+        Assert.Equal([$"{wide.Name}: HP 300 written as 255", $"{wide.Name}: max HP 300 written as 255"],
+            CharacterExport.HpCuts(wide));
         Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["item-=3"]));
         Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["nonsense=1"]));
         var (same, none) = CharacterEditor.Apply(c, ["str=16"]);

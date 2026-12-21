@@ -82,6 +82,7 @@ public static class PorFight
     /// <c>tpov_0097:0939</c> is empty (docs/re/sotsb-party.md §4b), so an outdoor SotSB fight would build no arena: (b) unreachable, SotSB has no outdoor fight (sotsb-party.md section 4c).</remarks>
     public static bool DungeonArena(EclMemory memory) =>
         memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name // CoK tpov_005e:1029: the area word 0x1CC ($4BE6) as Curse
             ? memory.Read(memory.Profile.Cells.ViewFlag) != 0
             : memory.ViewMode == 1;
 
@@ -89,7 +90,8 @@ public static class PorFight
     {
         var p = memory.Position;
         bool cotab = memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
-        bool flagArena = cotab || memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
+        bool flagArena = cotab || memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
         return new FightStartArea
         {
             ViewMode = flagArena ? (DungeonArena(memory) ? 1 : 0) : memory.ViewMode,

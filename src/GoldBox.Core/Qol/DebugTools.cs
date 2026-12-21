@@ -66,9 +66,9 @@ public static class DebugTools
     {
         int n = 0;
         foreach (var c in combatants)
-            if (c[FightRules.Hostile] == 1 && c[FightRules.InPlay] != 0 && c[FightRules.Hp] > 1)
+            if (c[FightRules.Hostile] == 1 && c[FightRules.InPlay] != 0 && c.Hp > 1)
             {
-                c[FightRules.Hp] = 1;
+                c.Hp = 1;
                 n++;
             }
         return n;

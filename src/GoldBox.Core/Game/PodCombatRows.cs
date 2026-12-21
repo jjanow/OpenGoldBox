@@ -112,12 +112,12 @@ public static class PodCombatRows
     {
         var r = c.Record;
         int over = 0;
-        byte left = 0;
+        int left = 0;
         damage = (ushort)damage;
-        if (r[Hp] < damage)
-            over = damage - r[Hp];
+        if (c.Hp < damage)
+            over = damage - c.Hp;
         else
-            left = (byte)(r[Hp] - damage);
+            left = c.Hp - damage;
         if (over < 10 && (left != 0 || r[Status] != 1))
         {
             if (over == 0)
@@ -136,11 +136,11 @@ public static class PodCombatRows
             r[Status] = 6;
         if (r[Status] is 0 or 1)
         {
-            r[Hp] = left;
+            c.Hp = left;
             return;
         }
         r[InPlay] = 0;
-        r[Hp] = 0;
+        c.Hp = 0;
         if (inFight)
         {
             int side = (sbyte)r[Side];

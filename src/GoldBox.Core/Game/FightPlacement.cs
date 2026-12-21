@@ -74,6 +74,7 @@ public static partial class FightPlacement
             eh.Clouds.Clear();
             eh.CotabClouds.Clear(); // Curse tpov_005d:1c3b: DS:7575 and DS:7579 = nil
             eh.CotabClouds2.Clear();
+            eh.CokPools.Clear(); // CoK DS:7119 [?]: the fight start's reset of it not read; pools never outlive a fight
         }
         map.Arena.ResetHeader();
         if (fight.Sotsb)
@@ -97,7 +98,7 @@ public static partial class FightPlacement
                 ArenaBuilder.BuildDungeonCotab(map.Arena, map.Tables, area.Map ?? (fight.Sotsb ? NoMap
                     : throw new ArgumentException("a 3D fight needs the map", nameof(area))), area.PartyX, area.PartyY, fight.Random);
             else
-                ArenaBuilder.BuildWildernessCotab(map.Arena, map.Tables, area.WildKind, fight.Random);
+                ArenaBuilder.BuildWildernessCotab(map.Arena, map.Tables, CotabWildKind(fight.Cok, area), fight.Random, fight.Cok);
         }
         else if (area.ViewMode == 1)
             ArenaBuilder.BuildDungeon(map.Arena, map.Tables, area.Map ?? throw new ArgumentException("a 3D fight needs the map", nameof(area)),
@@ -386,7 +387,7 @@ public static partial class FightPlacement
     }
 
     /// <summary>0xD9D4: true only when the square is off the grid on both axes.</summary>
-    private static bool FullyOff(int qx, int qy) => !(qx is >= 0 and < 11 || qy is >= 0 and < 6); // also PoD tpov_0065:1090 (same code)
+    internal static bool FullyOff(int qx, int qy) => !(qx is >= 0 and < 11 || qy is >= 0 and < 6); // also PoD tpov_0065:1090, CoK tpov_005e:11fb (same code)
 
     /// <summary>
     /// 0xDA05: square (qx, qy) of the grid based at 3D offset (bqx, bqy): free in this ring's grid → the slot's cell

@@ -7,7 +7,8 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Play;
 
 /// <summary>A character held outside the running game: its name, the note Add shows beside it, and its own records.</summary>
-public sealed record RosterCharacter(string Name, string Note, string Format, NativeCharacter Native);
+public sealed record RosterCharacter(string Name, string Note, string Format, NativeCharacter Native,
+    SavedHitPoints? WideHp = null);
 
 /// <summary>
 /// Where the hall's ADD FROM WHERE finds characters besides the game's own roster (<see cref="ShellAdd"/>): the Client's
@@ -85,7 +86,8 @@ public sealed record AddRosters
             string? format = from == own || por && from is null or PorAmigaCharacterCodec.FormatId ? own : from is not null && from == imports ? imports : null;
             if (format is null || party.Contains(c.Name) || Read(c.Name, () => context.Codec(format).Encode(c)) is not { } n)
                 continue;
-            list.Add(new RosterCharacter(c.Name, format == own ? "" : importsFrom, format, n));
+            list.Add(new RosterCharacter(c.Name, format == own ? "" : importsFrom, format, n,
+                SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled))); // the record holds 255
         }
         return list;
     }

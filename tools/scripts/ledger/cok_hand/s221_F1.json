@@ -1,0 +1,186 @@
+{
+ "tpov_005e:0046": [
+  "W",
+  "the arena cell plot; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:00d3": [
+  "W",
+  "ArenaBuilder.CotabSquareFeatures (room features, CoK's step table DS:042A); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0306": [
+  "W",
+  "ArenaBuilder.WallBetween (wall kind, off-map rule; map readers with CoK's no-wrap blocks 0/0x50, CokImporter.NoWrapScripts); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0388": [
+  "W",
+  "ArenaBuilder.WallBetween (both faces, CoK direction table DS:1ED6/1EDF); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:03fc": [
+  "W",
+  "BuildDungeonCotab floor and west wall; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:04a1": [
+  "W",
+  "BuildDungeonCotab north band; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:051e": [
+  "W",
+  "ArenaBuilder.CornerNorthWest; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:06f6": [
+  "W",
+  "ArenaBuilder.CornerNorthEast (cotab case); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:08cd": [
+  "W",
+  "ArenaBuilder.BuildDungeonCotab (party square DS:6D85/6D86); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0991": [
+  "W",
+  "CombatTables.WildClassOf on CoK's table DS:0432 at class index 15; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:09ac": [
+  "W",
+  "ArenaBuilder.CotabRiver ford; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0a00": [
+  "W",
+  "ArenaBuilder.CotabRiver; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0b0b": [
+  "W",
+  "ArenaBuilder.CotabTrees with cok: CoK's tall tree 0x1F+1d6 / 0x25+1d4 (its 3 constants, ported s221 F1); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0ca2": [
+  "W",
+  "ArenaBuilder.CotabFeature; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0e4a": [
+  "W",
+  "ArenaBuilder.CotabFeatures; CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:0fc8": [
+  "W",
+  "ArenaBuilder.BuildWildernessCotab(kind = ArenaBuilder.CokWildKind 15: CoK stores DS:45EC = 15 itself, FightPlacement.CotabWildKind; ported s221 F1); CokArenaProgramTests.Arena_builders_match_the_program (tools/scripts/cok_arena_oracle.py runs CoK's own tpov_005e:08cd / :0fc8 under emulation, 450 cases: 300 dungeon incl. off-map blocks 0/0x50 and others, 150 wild; every cell and RandSeed equal); live: PorGame.cs:194 Encounter.FightBuilder -> FightKit.Create (FightKit.cs:187) -> FightPlacement.Start (FightPlacement.cs:97/100, fight.Program Cotab on the CoK kit from PorFight.Kit -> CokFight.Kit)"
+ ],
+ "tpov_005e:1029": [
+  "W",
+  "read s221 F1: the 3D arena while area word 0x1CC ($4BE6) != 0, else the wilderness (Curse's test; tile files DUNGCOM/WILDCOM are presentation); PorFight.Area / DungeonArena now take CoK's view flag (Cok12 profile, ViewFlag 0x4BE6); CokArenaProgramTests.Cok_fight_start_takes_the_arena_from_the_view_flag (branch test, no emulation); live: PorGame.cs:196 PorFight.Area -> FightPlacement.Start"
+ ],
+ "tpov_0088:304c": [
+  "—",
+  "not a routine: Ghidra's FUN_2c78_304c is a false entry inside tpov_0088:3026 (prologue 55 89 E5 at :3026, undefined in Ghidra). Its only 'caller' tpov_0047:1a50 is E8 39 F7 = a near call to tpov_0047:118c (1a53+F739 wraps in segment 1e64); Ghidra added it linearly across the 64K wrap (2000:f7cc). Read s221 F1"
+ ],
+ "tpov_0088:34d8": [
+  "—",
+  "not a routine: Ghidra's FUN_2c78_34d8 is a false entry inside tpov_0088:33ce (the ledger's :33ce has no Ghidra function). Its only 'caller' tpov_0047:1a40 is E8 D5 FB = a near call to tpov_0047:1618 (1a43+FBD5 wraps in segment 1e64), placed linearly across the 64K wrap (2000:fc58). Read s221 F1"
+ ],
+ "tpov_0088:2af0": [
+  "W",
+  "Fight.IsBackstabCok (Fight.CokAttack.cs; CoK weapon types 0x43/3/4/0x11-0x13, extra distance < 2 test, CoK second class tpov_00f7:0efb); CokBackstabProgramTests (cok_backstab_oracle.py, 600 cases); live: PorGame.cs:194 FightBuilder -> FightKit.Create (FightKit.cs:164 Cok = Cok) -> Fight.cs:604 MakeAttackCotab -> Fight.Cotab.cs:113 RollAttacksCotab :167 IsBackstabCotab -> Fight.Cotab.cs:249"
+ ],
+ "tpov_0088:01ba": [
+  "W",
+  "Fight.WeaponDamageCok (Fight.CokAttack.cs; triggers 4/5 before the backstab multiply, DS:6B31 = 0 after them, no dice cell); CokBackstabProgramTests (cok_backstab_oracle.py, 600 cases: damage, flags, RandSeed, trigger order); live: PorGame.cs:194 FightBuilder -> FightKit.Create (FightKit.cs:164 Cok = Cok) -> Fight.cs:604 MakeAttackCotab -> Fight.Cotab.cs:113 RollAttacksCotab :194 WeaponDamageCotab -> Fight.Cotab.cs:291"
+ ],
+ "tpov_0088:1ddc": [
+  "W",
+  "FightRules.RangePenalty (PoR's code: distance, band (range-1)/3 with a ranged weapon tpov_00e6:3043, +2 then +3); CokBackstabProgramTests (cok_backstab_oracle.py, 400 cases on CoK records and the ITEMS range byte DS:5892); live: PorGame.cs:194 FightBuilder -> FightKit.Create (FightKit.cs:164 Cok = Cok) -> Fight.cs:604 MakeAttackCotab -> Fight.Cotab.cs:113 RollAttacksCotab :176"
+ ],
+ "tpov_0088:1579": [
+  "W",
+  "Fight.RollAttacksCok (Fight.CokAttack.cs; differences from Curse's tpov_008d:14eb, all decoded: the hit tpov_0088:033e only while the defender is in play, trigger phase+1 needs DS:6B30 != 0, death throes tpov_00db:2375 after every roll, no ammo 0x64 clause, helpless branch then tpov_00db:1408 = FightRules.RemoveInvisibility, done step tpov_00e6:2964 = FightRules.EndActions returning 1); CokAttacksProgramTests (tools/scripts/cok_attacks_oracle.py, 800 cases, callees trapped and logged); live: src/GoldBox.Data/Por/PorGame.cs:193 FightBuilder -> Fight.cs:604 MakeAttackCotab -> Fight.Cotab.cs:113 RollAttacksCotab -> Fight.Cotab.cs:145 RollAttacksCok. Callees 033e/1062 run as the Curse ports; their rows are graded separately"
+ ],
+ "tpov_0088:014d": [
+  "W",
+  "FightRules.CreatureMovement (Curse's port; +0x198 Movement, +0x18A Hostile, party modifier VM $7F72 = far DS:4B2C+0x6E4, trigger 0x12 with DS:6B36); CokReusedPortsProgramTests (tools/scripts/cok_reuse_oracle.py, 600 cases on CoK records, CreatureLayout.Cok; s220 T normalised decomp diff against Curse); live: src/GoldBox.Data/Por/PorGame.cs:193 FightBuilder (kit CokFight.cs:75 Program Cotab, :77 Cok) -> Fight.cs:266 RoundCok -> Fight.Cok.cs:131 FightRules.BeginRound -> FightRules.cs:334, and FightMoves.cs:255 (flee)"
+ ],
+ "tpov_0088:0f9e": [
+  "W",
+  "FightRules.AttacksFromRate (Curse's port, round counter DS:714B); CokReusedPortsProgramTests (tools/scripts/cok_reuse_oracle.py, 600 cases on CoK records, CreatureLayout.Cok; s220 T normalised decomp diff against Curse); live: src/GoldBox.Data/Por/PorGame.cs:193 FightBuilder (kit CokFight.cs:75 Program Cotab, :77 Cok) -> Fight.cs:266 RoundCok -> Fight.Cok.cs:131 FightRules.BeginRound -> FightRules.cs:331"
+ ],
+ "tpov_0088:19b6": [
+  "W",
+  "Fight.NoteAttackDirectionCotab (Curse's port; combat +0x0F, +0x09, +0x12; direction tpov_00e6:34e9 from the defender); CokReusedPortsProgramTests (tools/scripts/cok_reuse_oracle.py, 600 cases on CoK records, CreatureLayout.Cok; s220 T normalised decomp diff against Curse); live: src/GoldBox.Data/Por/PorGame.cs:193 FightBuilder (CoK kit) -> src/GoldBox.Core/Game/Fight.cs:479 (Fight.Attack)"
+ ],
+ "tpov_0088:2e82": [
+  "W",
+  "FightMoves.HighestEnemyMovement and MonsterAi.HighestEnemyMovement (Curse's ports; list +0x17F, side test tpov_00e6:2666 = +0x18A, in play +0x189, movement :014d), both checked; CokReusedPortsProgramTests (tools/scripts/cok_reuse_oracle.py, 600 cases on CoK records, CreatureLayout.Cok; s220 T normalised decomp diff against Curse); live: FightMoves.cs:256 (flee :0dc7, FightMenu.cs:805 / MonsterAi.Cotab.cs:165) and MonsterAi.cs:301, on the CoK fight from PorGame.cs:193"
+ ],
+ "tpov_0088:11d4": [
+  "W",
+  "FightMoves.CanTarget and MonsterAi.CanTarget (Curse's ports; trigger 1 on the target, trigger 0 on the attacker with combat +0x0A set to the target and put back, DS:6B37 = FightState.TargetBlocked), both checked; CokReusedPortsProgramTests (tools/scripts/cok_reuse_oracle.py, 600 cases on CoK records, CreatureLayout.Cok; s220 T normalised decomp diff against Curse); live: MonsterAi.cs:400 / :418 (AI target choice) and FightMoves.cs:175, on the CoK fight from PorGame.cs:193"
+ ],
+ "tpov_0088:2df3": [
+  "W",
+  "FightRules.UpdateHostileHpPercent on CreatureLayout.Cok (same code, CoK offsets 0x18A/0x189/0x197/0x62); CokOracleTests (cok_oracle.py example, 60 cases, hostile_hp.json); live: PorGame.cs:193 FightBuilder -> Fight.cs:266 RoundCok -> Fight.Cok.cs:135 EndOfRound -> Fight.cs:366, and FightPlacement.cs:134 at the fight start (FightKit.cs:187)"
+ ],
+ "tpov_0088:12b7": [
+  "W",
+  "CokTurnUndead.Run (turn loop: count 1d12 and roll 1d20 drawn once, table DS:0444 stride 13, destroyed status 8 / turned out of play status 3); CokTurnUndeadTests (cok_turn_oracle.py, turn.json, 1200 cases); live: FightMenu.cs:489 Turn (CoK tpov_0058:08d5) and FightKit.CokTurn.cs:20 MonsterAi.CokTurn, on the CoK fight from PorGame.cs:193 (kit CokFight.cs:77 Cok)"
+ ],
+ "tpov_0088:14a2": [
+  "W",
+  "CokTurnUndead.Target (highest table row <= limit among untried enemies, limit := row); CokTurnUndeadTests (cok_turn_oracle.py runs it for real under :12b7); live: under :12b7 (FightMenu.cs:489) and the AI gate FightKit.CokTurn.cs:18 MonsterAi.CokTurnTarget (limit 13; the original passes an uninitialised byte, docs/re/original-bugs.md), on the CoK fight from PorGame.cs:193"
+ ],
+ "tpov_0088:0dc7": [
+  "W",
+  "FightMoves.Flee, Curse path (CoK is neither Pod nor Sotsb; FightMoves.cs:243): s220 T normalised decomp diff against Curse's tpov_008d:0d1b (string and DS offsets only); its record reads are :014d and :2e82, checked on CoK records in CokReusedPortsProgramTests, and the put-out-of-play tpov_00db:133c (Curse's PutOutOfPlay, InPlay/Status through CreatureLayout.Cok 0x189/0x188); live: FightMenu.cs:805 and MonsterAi.Cotab.cs:165 on the CoK fight from PorGame.cs:193"
+ ],
+ "tpov_0088:068f": [
+  "W",
+  "FightMoves.GuardsAttack (FightMoves.cs:118, Curse's port): s220 T normalised decomp diff against Curse's tpov_008d:065d (record offsets, DS cells, renamed callees only), re-read s221 F1b: targets in range 1 (tpov_00e6:26e2), mover in play +0x189, guard combat +7 and not helpless (tpov_00e6:0cdb), scroll, +7 := 0, the note :19b6 (checked on CoK records, CokReusedPortsProgramTests) and the attack :1a45 through Fight.Attack; fields through CreatureLayout.Cok; live: FightMoves.cs:107 / FightMoves.Cotab.cs:94 (a move step) on the CoK fight from PorGame.cs:193. The attack :1a45 is its own row"
+ ],
+ "tpov_0088:0fce": [
+  "W",
+  "SweepAttack.Try (SweepAttack.cs, Curse's port): s220 T normalised decomp diff against Curse's tpov_008d:0f3d (record offsets, DS cells, strings only), re-read s221 F1b: attacker Attacks +0x18F < combat +5, defender +0xD6 = 0 (CreatureLayout.Cok LevelHighest 0x0D6, SweepAttack.HitDice), distance tpov_00e6:2888 = 1, enemies in range 1 (26e2), the defender first, +0x18F := 1 and the note + attack per entry; live: FightMenu.cs:848 / :1303 and MonsterAi.cs:548 on the CoK fight from PorGame.cs:193. The original's unset-index bug stays fixed (docs/re/original-bugs.md)"
+ ],
+ "tpov_0088:42bc": [
+  "N",
+  "empty routine (retf only), nothing to port; s220 T read"
+ ],
+ "tpov_005e:10d9": [
+  "W",
+  "Curse's split, as tpov_005d:10e0: the morale clause in EncounterHost.StartFight (EncounterHost.cs:558; MoraleThreshold 0x6DC6 = area +0x58C, party size 0x6E3E = area +0x67C, CoK's [DS:4B2C]+0x58C / +0x67C; no clamp to 100 on CoK) and the combat records in FightPlacement.InitRecords (FightPlacement.cs:144: recalculation tpov_00e6:0d20 in list order, +0x13 not-party past the party size, facing from the CoK kit's quadrant table DS:03DA, +4 for side 1); CokStartProgramTests.Fight_start_records_match_the_program (tools/scripts/cok_start_oracle.py, fixture cok/program-v1.2/start.json, 400 cases on 1..8 random CoK records: every record byte, the 0x16-byte combat records, the recalculation order); live: src/GoldBox.Core/Game/EncounterHost.cs:487 StartFight, :488 FightBuilder = src/GoldBox.Data/Por/PorGame.cs:193 (CoK kit) -> kit.Create, src/GoldBox.Core/Game/FightKit.cs:190 FightPlacement.Start -> src/GoldBox.Core/Game/FightPlacement.cs:112 InitRecords"
+ ],
+ "tpov_005e:11fb": [
+  "W",
+  "FightPlacement.FullyOff (PoR's 0xD9D4, same code: 1 only when the column (first pushed) is outside 0..10 and the row outside 0..5, signed bytes); CokStartProgramTests.Off_grid_test_matches_the_program (cok_start_oracle.py, 200 'bounds' cases); live: src/GoldBox.Core/Game/EncounterHost.cs:487 StartFight, :488 FightBuilder = src/GoldBox.Data/Por/PorGame.cs:193 (CoK kit) -> kit.Create, src/GoldBox.Core/Game/FightKit.cs:190 FightPlacement.Start -> FightPlacement.cs:113 PlaceAll -> :225 FindPlacement -> :347 / :363 FullyOff"
+ ],
+ "tpov_005e:122c": [
+  "P",
+  "read s221 F1b (decomp): TeamGrid.TryPlaceAt (FightPlacement.cs:397) line for line: off-grid or not free in grid DS:43CC (team DS:45EA x 0x108, ring x 0x42, row x 0xB) -> 0; else the slot's cell (DS:623F/6240 + 4 x slot) = (col + 6 bx + 5 by + 0x16, row + 5 by + 10) before the test; probe tpov_0116:0c9d(centre 8) -> placed when no creature, terrain != 0 and cost DS:1EE4 != 0xFF, grid cell := 0. Live through PlaceAll (FightPlacement.cs:113, reached from PorGame.cs:193). Missing for W: an oracle (the probe tpov_0116:0c9d needs the CoK combat map state under emulation) [?]"
+ ],
+ "tpov_005e:1e65": [
+  "N",
+  "empty routine (retf only), nothing to port; read s221 F1b"
+ ],
+ "tpov_005e:1379": [
+  "P",
+  "read (docs/plan/lanes/s219-B2.md): differs from Curse's tpov_005d:1380 only in constants/tables the CoK kit holds; FightPlacement placement (FindPlacement / PlaceAll) runs it on the live path (src/GoldBox.Data/Por/PorGame.cs:193 -> FightKit.cs:190 -> FightPlacement.cs:113); missing for W: an oracle on CoK's own routine [?]"
+ ],
+ "tpov_005e:17f7": [
+  "P",
+  "FightPlacement.AfterPlacedCok (status 9 out of play); CokFightAiTests (no program oracle); live: src/GoldBox.Data/Por/PorGame.cs:193 -> FightKit.cs:190 FightPlacement.Start; missing for W: an oracle on CoK's own routine [?]"
+ ],
+ "tpov_005e:1c58": [
+  "P",
+  "fight start: DS:4B59 = 0 (EncounterHost.StartFight, EncounterHost.cs:572), combat record +0x11 = 0 before trigger 8 (FightPlacement.Start, StartEffects); live: EncounterHost.cs:487 StartFight and PorGame.cs:193 -> FightKit.cs:190; the 130 -> 182 instruction body not checked whole; missing for W: an oracle [?]"
+ ],
+ "tpov_0088:3219": [
+  "P",
+  "read s221 F1c (decomp against Curse's tpov_008d:31d8, same code): FightMenu.TargetAttack (FightMenu.cs:1298) and the Target branch of the cursor walk (FightMenu.cs:1271): ally question :2f12 when attacking, the target's square into the aim, view +4 = 0 and redraw, sweep :0fce (W) else note :19b6 (W), ranged ammunition tpov_00e6:3043/3111/30bd, throwable at distance 1 (tpov_00e6:2888) -> no ammunition, the attack :1a45; done := tpov_00e6:2964 after a sweep. Missing for W: a CoK aim oracle (Curse's is cotab_aim_oracle.py, 362 lines on Curse's kit), and its callee :1a45 is a CoK variant not yet graded W (:2f12 is W since F1c) [?]"
+ ],
+ "tpov_0088:41e2": [
+  "P",
+  "read s221 F1c (decomp): the body is FightMenu.GodsIntervene (FightMenu.cs:420): message, then in list order every creature on side 1 (+0x18A) gets +0x189 = 0, +0x188 = 6 and its slot's icon size DS:6242 + 4 x slot = 0, every creature's actions end (tpov_00e6:2964), redraw tpov_0116:096b. The gate compares a string with the word at 0BC6:896A (root:bad5 / root:b029, which ParamStr not read [?]); the Client's AltXAllowed (src/GoldBox.Client/Screens/ExploreScreen.cs:148) has no CoK word (no PartyMsg.DebugWord in CoK's texts), so Alt-X answers 'does not work' on CoK, as the original does without the word. Missing for W: CoK's debug word wired (lane G's Client CoK wiring) and an oracle"
+ ],
+ "tpov_0088:0e80": [
+  "P",
+  "read s221 F1c (decomp; Curse tpov_008d:0dd4 is FightRules.RecalcAttacksLeft(cotab: true)): +0x18F := +0x10B; ranged (tpov_00e6:3043 and :3111) -> DS:6B32 = rate of fire (base table DS:588B + 16 x type, at least 2), else +0x18F; DS:6B36 = 0, trigger 0x12, attacks :0f9e; ammunition cap only when its +0x39 != 0 (limit max(1, +0x39)). Then +0x18F = attacks when combat +8 = 0 or attacks < the entry value, else the entry value: CoK's program already has the s86 fix's rule (min(attacks, entry) once attacked; Curse's 'attacks < 2 x entry and not ranged' clause and the raw base fallback are gone), so RecalcAttacksLeft(cotab: true, asOriginal: false) is CoK's rule. Missing for W: an oracle (ranged paths need CoK item records) [?]"
+ ],
+ "tpov_0088:2f12": [
+  "W",
+  "oracle s221 F1c: tools/scripts/cok_ally_oracle.py -> fixture cok/program-v1.2/ally.json (600 cases, 263 asked), CokAllyProgramTests 1/1. Curse's tpov_008d:2f1f (FightMenu.CanAttack) plus CoK's one new test: on yes, records with +0xE7 = 0xB3 stay on their side (FightMenu.CokAllyKept, meaning [?]). live: src/GoldBox.Data/Por/PorGame.cs:193 FightBuilder (CoK kit, Program Cotab, Sotsb false) -> src/GoldBox.Core/Game/FightMenu.cs:1512 (player turn) -> :1306 TargetAttack and :847 move-attack -> :867 CanAttack"
+ ]
+}

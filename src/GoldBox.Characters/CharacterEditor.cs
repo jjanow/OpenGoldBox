@@ -339,13 +339,14 @@ public static class CharacterEditor
 /// What a game's character record can hold, which bounds the editor (not the rules: the rules check reports those).
 /// Abilities stop at 25, the end of the program's ability tables (the Constitution hit-point table DS:408E and the
 /// others are indexed by the ability up to 25); levels at 40, GBC's own top (its Levels.txt), below the signed byte the
-/// record holds.
+/// record holds. Hit points have no bound here (wide HP, docs/re/wide-hp.md section 3 point 9): the engine keeps any
+/// value; exporting to a one-byte DOS format writes 255 and reports it (<see cref="CharacterExport.HpCuts"/>).
 /// </summary>
 public sealed record EditLimits(int AbilityMin, int AbilityMax, int LevelMax, int HpMax, int AgeMax, int MoneyMax,
     int MoneyKinds, int SpellCount)
 {
-    public static readonly EditLimits Por = new(1, 25, 40, 255, 65535, 65535, 7, PorCharacterCodec.SpellCount);
-    public static readonly EditLimits Cotab = new(1, 25, 40, 255, 65535, 65535, 7, CotabCharacterCodec.SpellCount);
+    public static readonly EditLimits Por = new(1, 25, 40, int.MaxValue, 65535, 65535, 7, PorCharacterCodec.SpellCount);
+    public static readonly EditLimits Cotab = new(1, 25, 40, int.MaxValue, 65535, 65535, 7, CotabCharacterCodec.SpellCount);
 }
 
 /// <summary>What "not identified" means for an item the editor marks so.</summary>

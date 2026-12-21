@@ -61,6 +61,7 @@ public static class PodFightSetUp
         for (int k = 2; k <= MaxFighters && loaded < 63; k++)
         {
             var copy = new EclCharacter(rec.Record, rec.Record.Length, rec.Layout);
+            copy.CopyHpFrom(rec);
             for (int i = rec.Items.Count - 1; i >= 0; i--)
                 copy.Items.Add((byte[])rec.Items[i].Clone());
             for (int i = rec.Effects.Count - 1; i >= 0; i--)

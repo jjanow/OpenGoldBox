@@ -76,6 +76,10 @@ public sealed class PodTraining
     /// false (the engine): a signed division (original-bugs.md).</summary>
     public bool FaithfulConDivision { get; init; }
 
+    /// <summary>The program's byte HP sums (a maximum past 255 wraps), for the oracle tests; off, the HP are int
+    /// (wide-hp.md section 3).</summary>
+    public bool ByteHp { get; init; }
+
     private byte D(int at) => at >= 0 && at < _ds.Length ? _ds[at] : (byte)0;
 
     private int Long(int at) => D(at) | D(at + 1) << 8 | D(at + 2) << 16 | D(at + 3) << 24;
@@ -363,9 +367,9 @@ public sealed class PodTraining
         }
         if (count == 0)
         {
-            r[0x1FC] = 0;
-            r[0x17C] = 0;
-            r[0xB2] = 0;
+            c.Hp = 0;
+            c.HpRolled = 0;
+            c.HpMax = 0;
             return;
         }
         hp = (byte)(hp / count);
@@ -374,23 +378,48 @@ public sealed class PodTraining
         // the program divides the summed Constitution bonus as an unsigned byte: a multi-class with a negative bonus
         // (Con 3..6) gains about 127 hit points (0xFE / 2); fixed: a signed division (original-bugs.md, PoD
         // tpov_00aa @36ba)
-        byte conAdd = FaithfulConDivision ? (byte)(con / count) : (byte)(sbyte)((sbyte)con / count);
-        byte gap = (byte)(r[0xB2] - r[0x1FC]);
+        if (ByteHp)
+        {
+            byte bAdd = FaithfulConDivision ? (byte)(con / count) : (byte)(sbyte)((sbyte)con / count);
+            byte bGap = (byte)(r[0xB2] - r[0x1FC]);
+            if (most is not null)
+            {
+                r[0x17C] = hp < r[0x17C] ? (byte)(r[0x17C] - hp) : (byte)0;
+                byte bLoss = (byte)(hp + bAdd);
+                byte bFloor = most(r);
+                if (bFloor < r[0xB2] - bLoss)
+                    bLoss = (byte)(r[0xB2] - bFloor);
+                r[0xB2] = r[0xB2] < bLoss ? (byte)0 : (byte)(r[0xB2] - bLoss);
+            }
+            else
+            {
+                r[0x17C] += hp;
+                r[0xB2] = (byte)(r[0xB2] + hp + bAdd);
+            }
+            r[0x1FC] = r[0xB2] < bGap ? (byte)0 : (byte)(r[0xB2] - bGap);
+            return;
+        }
+        // The program's sums are bytes; the engine's HP are int (wide-hp.md section 3), so the signed bonus is added as a
+        // number, where the program adds its byte and wraps (the same result up to 255).
+        int conAdd = FaithfulConDivision ? (byte)(con / count) : (sbyte)con / count;
+        int gap = c.HpMax - c.Hp;
+        if (gap < 0)
+            gap &= 0xFF; // HP above the maximum: the program's byte difference wraps (kept)
         if (most is not null)
         {
-            r[0x17C] = hp < r[0x17C] ? (byte)(r[0x17C] - hp) : (byte)0;
-            byte loss = (byte)(hp + conAdd);
+            c.HpRolled = hp < c.HpRolled ? c.HpRolled - hp : 0;
+            int loss = (byte)(hp + conAdd);
             byte floor = most(r);
-            if (floor < r[0xB2] - loss)
-                loss = (byte)(r[0xB2] - floor);
-            r[0xB2] = r[0xB2] < loss ? (byte)0 : (byte)(r[0xB2] - loss);
+            if (floor < c.HpMax - loss)
+                loss = c.HpMax - floor;
+            c.HpMax = c.HpMax < loss ? 0 : c.HpMax - loss;
         }
         else
         {
-            r[0x17C] += hp;
-            r[0xB2] = (byte)(r[0xB2] + hp + conAdd);
+            c.HpRolled += hp;
+            c.HpMax = Math.Max(0, c.HpMax + hp + conAdd);
         }
-        r[0x1FC] = r[0xB2] < gap ? (byte)0 : (byte)(r[0xB2] - gap);
+        c.Hp = c.HpMax < gap ? 0 : c.HpMax - gap;
     }
 
     /// <summary>PoD <c>tpov_00e2:1374(sides, count)</c>: count × (Random(sides) + 1), a byte.</summary>

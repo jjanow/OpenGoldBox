@@ -83,6 +83,7 @@ public static partial class CokFight
             // EffectHandlers.CotabRecalculate on a CoK engine; CokFight.ClassLevels.cs).
             CotabClassLevels = ClassLevels(rules, programDs),
             CokRecalc = recalc,
+            CokTraining = programDs is null || recalc is null ? null : new CokTraining(programDs, recalc),
             Recalculate = recalc is null ? NoRecalculation : c =>
             {
                 if (c.Record.Length == 0x199)

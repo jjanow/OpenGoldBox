@@ -278,7 +278,7 @@ public sealed partial class EffectHandlers
         // the breather's square (tpov_0121:0c32 / 0c5a) is read before the pick; only the cone uses it
         var map = Geometry as CombatMap;
         var origin = map is not null && map.OnMap(c) ? map.Position(c) : ((int X, int Y)?)null;
-        bool done = CotabSpecialPick(f, s, 0x3D);
+        bool done = Cok ? BreathPick(f, s, 0x3D) : CotabSpecialPick(f, s, 0x3D);
         if (done)
         {
             if (origin is not { } o0)
@@ -297,17 +297,27 @@ public sealed partial class EffectHandlers
         }
         if (!done || s.Targets.Count == 0)
             return;
+        if (Cok)
+            CokD4Trace?.Invoke("line", c, [key, 10, true]);
         CotabLine(c, key, 10, true);
         CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         foreach (var t in s.Targets.ToList())
         {
             if (t is null)
                 continue;
+            if (Cok)
+            {
+                BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // CoK tpov_00ba:5227: the byte +0x62
+                continue;
+            }
             bool saved = SavingThrow(t, 3, 0);
             NonWeaponDamage(t, c[HpMax], 2, saved);
         }
         node[3]--;
-        FightRules.EndActions(F.Record(c));
+        if (Cok)
+            D4End(c);
+        else
+            FightRules.EndActions(F.Record(c));
     }
 
     /// <summary>

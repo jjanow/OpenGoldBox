@@ -26,12 +26,23 @@ public sealed partial class EffectHandlers
     /// program attached; play attaches it), reported in <see cref="Diagnostics"/> and skipped (rule (b)).</summary>
     public Action<EclCharacter>? CotabThiefSkills { get; set; }
 
+    /// <summary>Told of every <see cref="CotabRecalculate"/> call (ability, creature) before it runs; the oracle tests
+    /// compare the calls with the program's (<c>CokS1OracleTests</c>). Null in play.</summary>
+    public Action<int, EclCharacter>? RecalcObserver { get; set; }
+
+    /// <summary>[Test seam] The recalculation is only told to <see cref="RecalcObserver"/>, not run (the oracle of
+    /// <c>tpov_00db:01e9</c> traps <c>tpov_00db:1743</c>).</summary>
+    internal bool CotabRecalcObservedOnly { get; set; }
+
     /// <summary><c>tpov_00e3:18d9(ability, c)</c> with this engine's class table and effect removal
     /// (<see cref="CotabAbilities.Recalculate"/>). A CoK engine (<see cref="Cok"/>) runs CoK's partner
     /// <c>tpov_00db:1743</c> (<see cref="CokAbilities.Recalculate"/>) with CoK's table DS:3903 in
     /// <see cref="CotabClassLevels"/>.</summary>
     public void CotabRecalculate(int ability, EclCharacter c)
     {
+        RecalcObserver?.Invoke(ability, c);
+        if (CotabRecalcObservedOnly)
+            return;
         if (Cok)
             CokAbilities.Recalculate(ability, c, CotabClassLevels, this);
         else

@@ -153,8 +153,8 @@ public sealed partial class FightSpells
             Event?.Invoke(t, spell, EffectEvent.Unaffected);
             return;
         }
-        if (t[CreatureField.Hp] == 0)
-            t[CreatureField.Hp] = 1;
+        if (t.Hp == 0)
+            t.Hp = 1;
         if (CotabAsProgram)
         {
             Effects.Cells.Lock = 1;
@@ -239,7 +239,7 @@ public sealed partial class FightSpells
         t[CreatureField.InPlay] = 1;
         t[CreatureField.AbilitiesPermanent + 4]--;
         Effects.CotabRecalculate(4, t);
-        t[CreatureField.Hp] = 1;
+        t.Hp = 1;
         Event?.Invoke(t, spell, EffectEvent.Revived);
     }
 
@@ -329,7 +329,7 @@ public sealed partial class FightSpells
     /// <summary>
     /// tpov_00c2:4c42 Fire Shield, on the current character, until done: a player-run caster (+0x198 = 0) picks from the
     /// letter menu <c>tpov_0104:03d8</c> (<see cref="CotabMenu"/>), others by 1d10 (≤ 5 cold, else hot). Hot: effect 0x32;
-    /// cold: 0x36; either then 0x8F (SotSB's :4bc9: 0x70); each for the spell's duration (param 0, no removal call, no save). Another letter:
+    /// cold: 0x36; either then 0x8F (SotSB's :4bc9 and CoK's tpov_00ba:464d: 0x70); each for the spell's duration (param 0, no removal call, no save). Another letter:
     /// the second menu, whose Y ends the cast with no shield.
     /// </summary>
     private void CotabFireShield(int spell)
@@ -343,7 +343,7 @@ public sealed partial class FightSpells
             {
                 Effects.AddEffectWithMessage(c, k == 'H' ? (byte)0x32 : (byte)0x36, Duration(0x55), 0, false, 0, false,
                     EffectEvent.EffectGained, SpellText(spell));
-                Effects.AddEffectWithMessage(c, Sotsb ? (byte)0x70 : (byte)0x8F, Duration(0x55), 0, false, 0, false); // SotSB tpov_0113:4bc9: 0x70
+                Effects.AddEffectWithMessage(c, Sotsb || Cok ? (byte)0x70 : (byte)0x8F, Duration(0x55), 0, false, 0, false); // SotSB tpov_0113:4bc9, CoK tpov_00ba:464d: 0x70
                 return;
             }
             if ((CotabMenu?.Invoke(c, 1) ?? 'Y') == 'Y')

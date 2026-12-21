@@ -20,9 +20,11 @@ public static class CokImporter
     private static EclProfile Vm => EclProfiles.Cok12;
 
     /// <summary>
-    /// The scripts whose off-map squares read 0 instead of wrapping. [?] CoK's accessors are not read yet (G5): none.
+    /// The scripts whose off-map squares read 0 instead of wrapping: CoK's map readers <c>tpov_010b:0573</c> / <c>:06a2</c> /
+    /// <c>:07a5</c> give 0 off the map while the ECL block DS:8846 (area word 0x1E4, set by <c>tpov_003e:3c28</c>) is 0 or
+    /// 0x50, else wrap (SotSB's pair; read s221 lane F1; checked by the arena, CokArenaProgramTests).
     /// </summary>
-    public static readonly IReadOnlySet<int> NoWrapScripts = new HashSet<int>();
+    public static readonly IReadOnlySet<int> NoWrapScripts = new HashSet<int> { 0, 0x50 };
 
     /// <summary>
     /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a

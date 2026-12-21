@@ -189,7 +189,7 @@ public sealed partial class PartyToolsScreen : IScreen
         for (int k = 0; k < classes; k++)
             if ((sbyte)c[PartyTools.Levels + k] > 0)
                 lv.Add(N((sbyte)c[PartyTools.Levels + k]));
-        return $"{Fit(c.Name.ToUpperInvariant(), 13),-14}{Fit("L" + string.Join("/", lv), 9),-10}HP {N(c[PartyTools.Hp])}/{N(c[PartyTools.HpMax])}";
+        return $"{Fit(c.Name.ToUpperInvariant(), 13),-14}{Fit("L" + string.Join("/", lv), 9),-10}HP {N(c.Hp)}/{N(c.HpMax)}";
     }
 
     private void Recalc(EclCharacter c)

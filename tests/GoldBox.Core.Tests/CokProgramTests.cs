@@ -1,3 +1,4 @@
+using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Cok;
 using GoldBox.Data.Cotab;
@@ -27,6 +28,11 @@ public sealed class CokProgramTests
         Assert.Equal((0x31B3, 0x2077, 107), (o.Spells, o.SpellNames, o.SpellCount));
         Assert.Equal((0x1390, 125), (o.ItemWords, o.ItemWordCount));
         Assert.Equal(0x0B88, o.RandomItems);
+        Assert.Equal(0x423A, o.ScrollSpells);
+        Assert.Equal(o.ClericSpellLists + 10, o.ScrollSpells); // the cleric's level-1 list comes first
+        var ri = Rules.Value.RandomItems!;
+        Assert.Equal(0x423A, ri.ScrollSpellsDsOffset);
+        Assert.Equal(Krynn.Value.Program.Ds.Slice(0x423A, CokTreasureMaker.ScrollBytes).ToArray().Select(b => (int)b), ri.ScrollSpells!);
         Assert.Equal((0x3C65, 0x63), (o.Experience, o.ExperienceStride));
         Assert.Equal(0x3A50, o.ClassesByRace);
         Assert.Equal(0x0396, o.AiSteps);
@@ -49,6 +55,14 @@ public sealed class CokProgramTests
         var names = Krynn.Value.SpellNames()!;
         Assert.Equal(107, names.Count);  // ids 1..107
         Assert.Equal(["Bless", "Curse", "Cure Light Wounds"], names.Take(3));
+        // The catalogued messages (CokTextCatalog: the Ready refusals tpov_00a8:1e41..1e91) all read, on a folder too.
+        var texts = Krynn.Value.Texts();
+        Assert.All(CokTextCatalog.Overlay.Keys, k => Assert.False(string.IsNullOrEmpty(texts.GetValueOrDefault(k)), k));
+        Assert.Equal("Wrong Class", texts["CombatMsg.WrongClass"]);
+        Assert.Equal("wants to kill ", texts["CombatMsg.CokWantsToKill"]); // the yell tpov_00db:0014
+        Assert.Equal(" bids you farewell.", texts["PartyMsg.BidsFarewell"]); // Drop tpov_00a4:2668
+        Assert.Equal("? ", texts["PartyMsg.OverwriteEnd"]); // the roster writer tpov_009e:0bed
+        Assert.Equal(texts.Count, new CokGameDirectory(CokData.Dir!).ModuleTexts()!.Count);
     }
 
     [CokFact]
@@ -112,6 +126,21 @@ public sealed class CokProgramTests
         static (int, int, int, int, int) Save(SaveLevel l) => (l.Paralyzation, l.Petrification, l.RodStaffWand, l.Breath, l.Spell);
     }
 
+    /// <summary>The after-combat summary's texts (tpov_0047:0b23, GAME.OVR 0x6CFE–0x6DFE): all eleven read, the
+    /// bank's two lines among them, each the Pascal string the next one follows.</summary>
+    [CokFact]
+    public void Summary_texts_are_catalogued()
+    {
+        var summary = CokTextCatalog.Overlay.Where(kv => kv.Value is >= 0x6CFE and <= 0x6DFE).ToList();
+        Assert.Equal(11, summary.Count);
+        var texts = Krynn.Value.Texts();
+        Assert.Contains("Msg.CokBankWithdrawal", texts.Keys);
+        Assert.Contains("Msg.CokBankFee", texts.Keys);
+        var ordered = summary.OrderBy(kv => kv.Value).ToList();
+        for (int i = 0; i + 1 < ordered.Count; i++)
+            Assert.Equal(ordered[i + 1].Value, ordered[i].Value + 1 + texts[ordered[i].Key].Length);
+    }
+
     /// <summary>The Constitution hit-point class table DS:3903 (tpov_00db:1628's reader): Curse's DS:3EBB bytes for
     /// classes 0..6 and 10 for the knight.</summary>
     [CokFact]
@@ -170,12 +199,31 @@ public sealed class CokProgramTests
     {
         var (dir, report) = TestImportCache.Import("cok-module", CokData.Dir!, importer: (g, o) => CokImporter.Import(g, o));
         Assert.Equal(8, report.RulesTables); // s219: turnUndead and combatMap added
-        Assert.Equal(125, report.Texts);
+        Assert.Equal(125 + CokTextCatalog.Overlay.Count, report.Texts); // the item words and the Ready refusals
         Assert.DoesNotContain(report.Notes, n => n.Contains("does not rebuild") || n.Contains("not found in the program"));
         Assert.Equal("cok-1.2", ModuleManifest.Load(dir).Rules);
         var set = PorRulesTables.Read(ModuleResolver.Open(dir));
         Assert.Equal(Rules.Value.Present().Select(p => p.Path).Order(), set.Present().Select(p => p.Path).Order());
         Assert.All(set.Present(), p => Assert.Equal("cok-1.2", p.Doc.Profile));
         Assert.True(File.Exists(Path.Combine(dir, TextDocument.RelativePath)));
+    }
+    /// <summary>The live maker's data (EncounterHost.MakeCokItem: <see cref="GoldBox.Data.Por.PorEncounterData"/>): a CoK
+    /// folder and an imported module both answer the random item table and the scroll spell lists, so the table copies
+    /// (types 0x07, 0x30, 0x34, 0x35) and scroll spells are filled, with no diagnostic.</summary>
+    [CokFact]
+    public void The_live_maker_reads_the_tables_on_a_folder_and_a_module()
+    {
+        var (dir, _) = TestImportCache.Import("cok-module", CokData.Dir!, importer: (g, o) => CokImporter.Import(g, o));
+        foreach (IGameContent content in new IGameContent[] { new CokGameDirectory(CokData.Dir!), GameModule.OpenContent(dir) })
+        {
+            Assert.NotNull(content.RulesTables()?.RandomItems);
+            var data = new GoldBox.Data.Por.PorEncounterData(content);
+            Assert.NotNull(data.RandomItemTable);
+            Assert.Equal(Krynn.Value.Program.Ds.Slice(0x423A, CokTreasureMaker.ScrollBytes).ToArray(), data.CokScrollSpells!);
+            var maker = new CokTreasureMaker(data.RandomItemTable, data.CokScrollSpells);
+            foreach (byte type in new byte[] { 0x07, 0x30, 0x34, 0x35 })
+                maker.Make(type, _ => 0);
+            Assert.Empty(maker.Diagnostics);
+        }
     }
 }

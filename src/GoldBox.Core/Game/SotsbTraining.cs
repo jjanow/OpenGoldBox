@@ -62,6 +62,10 @@ public sealed class SotsbTraining
     /// </summary>
     public bool CutBeforeQuestion { get; init; }
 
+    /// <summary>The program's byte HP sums (a maximum past 255 wraps), for the oracle tests; off, the HP are int
+    /// (wide-hp.md section 3).</summary>
+    public bool ByteHp { get; init; }
+
     private byte D(int at) => at >= 0 && at < _ds.Length ? _ds[at] : (byte)0;
 
     private int Xp(int cls, int index) =>
@@ -384,10 +388,19 @@ public sealed class SotsbTraining
         hp = (byte)(hp / count);
         if (hp == 0)
             hp = 1;
-        r[0x131] += hp;
-        byte old70 = r[0x70], old1B5 = r[0x1B5];
-        r[0x70] = (byte)(r[0x70] + hp + con / count);
-        r[0x1B5] = (byte)(r[0x70] - (byte)(old70 - old1B5));
+        if (ByteHp)
+        {
+            r[0x131] += hp;
+            byte old70 = r[0x70], old1B5 = r[0x1B5];
+            r[0x70] = (byte)(r[0x70] + hp + con / count);
+            r[0x1B5] = (byte)(r[0x70] - (byte)(old70 - old1B5));
+            return;
+        }
+        // the program's sums are bytes; the engine's HP are int (wide-hp.md section 3), the same up to 255
+        int gap = c.HpMax - c.Hp; // signed: HP above the maximum stay above it, as the program's byte sums give
+        c.HpRolled += hp;
+        c.HpMax += hp + con / count;
+        c.Hp = Math.Max(0, c.HpMax - gap);
     }
 
     /// <summary><c>tpov_0145:11c6(sides, count)</c>: count × (Random(sides) + 1), a byte.</summary>

@@ -243,13 +243,13 @@ public static class TrainingHall
         int per = rolls / n;
         if (per == 0)
             per = 1;
-        c[RolledHp] = (byte)(c[RolledHp] + per);
+        c.HpRolled += per; // the program's bytes; int for wide HP (wide-hp.md section 3)
         int per2 = (rolls + ConBonus(c, t)) / n;
         if (per2 < 1)
             per2 = 1;
-        byte below = (byte)(c[MaxHp] - c[Hp]);
-        c[MaxHp] = (byte)(c[MaxHp] + per2);
-        c[Hp] = (byte)(c[MaxHp] - below);
+        int below = c.HpMax - c.Hp;
+        c.HpMax += per2;
+        c.Hp = Math.Max(0, c.HpMax - below);
     }
 
     /// <summary>

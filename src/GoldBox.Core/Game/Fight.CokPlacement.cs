@@ -23,6 +23,11 @@ public sealed partial class Fight
 
 public static partial class FightPlacement
 {
+    /// <summary>The wilderness class the fight start's outdoor arena uses: Curse's area kind (VM $4CA1), CoK's constant
+    /// 15 (<c>tpov_005e:0fc8</c> stores DS:45EC = 15 before the river, trees and features read DS:0432[DS:45EC];
+    /// <see cref="ArenaBuilder.CokWildKind"/>).</summary>
+    public static int CotabWildKind(bool cok, FightStartArea area) => cok ? ArenaBuilder.CokWildKind : area.WildKind;
+
     /// <summary>CoK status 9: past the end of the status names (DS:1330 holds 0..8). As in PoD
     /// (<see cref="FightPlacement"/>'s PoD placement, status 0x1ED = 9 for summons waiting to come in) the placement
     /// takes it out of play; what sets it in CoK is [?].</summary>

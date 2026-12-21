@@ -364,10 +364,11 @@ public sealed partial class PodAi
             return false;
         Morale = (byte)((c[Npc] & 0x7F) << 1);
         Calls.Trigger(c, 0x11);
-        // HP × 100 as 16 bits, sign-extended (cwd) and divided unsigned: below 0x8000 for byte hit points. Max HP 0 is
-        // a divide error in the program (rule (b)): 0 here.
-        ushort q = c[MaxHp] == 0 ? (ushort)0 : (ushort)((ushort)(c[Hp] * 100) / c[MaxHp]);
-        if (!(Morale < (short)(100 - q) || Morale == 0))
+        // HP × 100 as 16 bits, sign-extended (cwd) and divided unsigned: below 0x8000 for byte hit points, so the int
+        // product is the same there; wide HP (docs/re/wide-hp.md) keeps the int. Max HP 0 is a divide error in the
+        // program (rule (b)): 0 here.
+        int q = c.HpMax == 0 ? 0 : c.Hp * 100 / c.HpMax;
+        if (!(Morale < 100 - q || Morale == 0))
             return false;
         Morale = HostileHp;
         Calls.Trigger(c, 0x11);

@@ -20,13 +20,30 @@ public static partial class VenueScreens
     }
 
     /// <summary>
+    /// The 1992 temple's REPAIR on CoK's records (<see cref="CokTemple.Repair"/>: CoK's own entries on CoK's offsets,
+    /// not Curse's <see cref="CotabVenues.Repair"/>), with CoK's class table DS:3903 for the fixed Raise Dead. No engine
+    /// (a test's context): nothing runs.
+    /// </summary>
+    private static void CokRepair(TradeContext t, List<string> names, GoldBox.Core.Shell.Rules1992.RepairRule rule)
+    {
+        if (t.Effects is not { } fx)
+            return;
+        new CokTemple(new CokTempleScreen(t, fx, names, "")) { ClassLevels = fx.CotabClassLevels }
+            .Repair(t.Party.Members, rule);
+    }
+
+    /// <summary>
     /// The Client's side of <see cref="ICokTempleCalls"/> on the game's outside engine (<see cref="EffectHandlers.Cok"/>):
-    /// texts and questions as Curse's temple (<see cref="CotabTempleScreen"/>); the ability recalculation
-    /// <c>tpov_00db:1743</c> through <see cref="EffectHandlers.CotabRecalculate"/> (CoK's <see cref="CokAbilities"/>).
-    /// <c>[?]</c> not compared with CoK's own: the HP restore <c>tpov_00db:21ea</c> runs Curse's
-    /// (<see cref="EffectHandlers.CotabRestoreHitPoints"/>); Remove Curse <c>tpov_00ba:35f5</c> runs Curse's temple
-    /// routine (<see cref="CotabVenues.RemoveCurse"/>, its item removal is CoK's handler 120's removal); the race
-    /// refusal shows SotSB's "cannot rise again" and the price says gold pieces (CoK's texts are not carried).
+    /// texts and questions as Curse's temple (<see cref="CotabTempleScreen"/>) with CoK's own where they differ (the
+    /// price in steel pieces, tpov_0044 CS:00B9; the race refusal "cannot be raised", CS:065F; CoK's "not enough money"
+    /// CS:00D6 is Curse's wording); the ability recalculation <c>tpov_00db:1743</c> through
+    /// <see cref="EffectHandlers.CotabRecalculate"/> (CoK's <see cref="CokAbilities"/>). The HP restore
+    /// <c>tpov_00db:21ea</c> goes through the engine's <see cref="EffectHandlers.CokRestoreHitPoints"/> (an unconscious
+    /// member outside a fight is set to status 0, in play 1 inline where Curse calls handler 0x4E). Remove Curse <c>tpov_00ba:35f5</c> was compared with
+    /// Curse's <c>tpov_00c2:3605</c> (s221): the same code on CoK's record (effect 0x24 through <c>tpov_00db:14b7</c>,
+    /// else the first cursed item unreadied, a kind above 0x7F through the item handler <c>tpov_00db:01a8</c> and the
+    /// six recalculations <c>:1743</c>), so it runs <see cref="CotabVenues.RemoveCurse"/>, whose record reads are
+    /// item fields and effects only (no Curse creature offset) and whose recalculation is CoK's here.
     /// </summary>
     private sealed class CokTempleScreen(TradeContext t, EffectHandlers fx, List<string> names, string who) : ICokTempleCalls
     {
@@ -35,7 +52,7 @@ public static partial class VenueScreens
         public void MemberMessage(EclCharacter c, CokTemple.Cure cure, bool paid, bool refused)
         {
             if (refused)
-                VenueScreens.MemberMessage(t, c, c.Name.ToUpperInvariant(), t.Text[Msg.SotsbCannotBeRaised].ToUpperInvariant(), pause: false);
+                VenueScreens.MemberMessage(t, c, c.Name.ToUpperInvariant(), t.Text[Msg.CokCannotBeRaised].ToUpperInvariant(), pause: false);
             else
                 _screen.MemberMessage(c, paid ? CotabVenues.Said.Cured : CotabVenues.Said.Absent, (CotabVenues.Cure)(int)cure, 0, paid);
         }
@@ -46,7 +63,8 @@ public static partial class VenueScreens
 
         public void ClearBox() => _screen.ClearBox();
 
-        public void PriceText(CokTemple.Cure cure, ushort price) => _screen.PriceText((CotabVenues.Cure)(int)cure, price);
+        public void PriceText(CokTemple.Cure cure, ushort price) =>
+            t.Dialog.Show(GameText.Cat(names[(int)cure] + t.Text[Msg.WillOnlyCost], price) + t.Text[Msg.CokSteelPieces]);
 
         public void NoMoney() => _screen.NoMoney();
 
@@ -63,7 +81,8 @@ public static partial class VenueScreens
 
         public void Recalculate(EclCharacter c, int which) => fx.CotabRecalculate(which, c);
 
-        public void RestoreHitPoints(EclCharacter c, byte amount) => fx.CotabRestoreHitPoints(c, amount, false);
+        // CoK's heal tpov_00db:21ea on the int HP (lane s221-D): no byte cap on the amount
+        public void RestoreHitPoints(EclCharacter c, int amount) => fx.CokRestoreHitPoints(c, amount, false);
 
         public void RemoveCurse(EclCharacter c) =>
             new CotabVenues(fx, t.Random, _screen, fx.CotabClassLevels).RemoveCurse(c);

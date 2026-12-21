@@ -158,6 +158,8 @@ public sealed partial class CharactersScreen
         Refresh(c.Id); // back on the character's page, its history showing the export
         var lines = new List<string> { "WRITTEN TO", FolderBrowser.Shorten(plan.Folder, 36) };
         lines.AddRange(Wrap(string.Join(" ", written)));
+        foreach (var cut in plan.Cuts)
+            lines.AddRange(Wrap(cut.ToUpperInvariant()));
         if (plan.Kind.ListFile is { } list && written.Contains(list))
             lines.AddRange(Wrap($"{c.Name} ADDED TO {list}: THE PARTY MENU'S ADD LISTS IT.".ToUpperInvariant()));
         if (ownName && plan.Kind.Hint is { } hint)

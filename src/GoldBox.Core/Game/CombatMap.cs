@@ -547,6 +547,14 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// <summary>Target list entry <paramref name="i"/> (1-based; entries past the count keep older values).</summary>
     public Target TargetAt(int i) => _targets[i];
 
+    /// <summary>Tests: the entries 1.. of the target list and its count.</summary>
+    internal void SetTargets(IReadOnlyList<Target> list)
+    {
+        for (int i = 0; i < list.Count; i++)
+            _targets[i + 1] = list[i];
+        TargetCount = list.Count;
+    }
+
     /// <summary>The entries 1..<see cref="TargetCount"/> of the target list.</summary>
     public IReadOnlyList<Target> Targets => _targets.AsSpan(1, TargetCount).ToArray();
 
@@ -625,7 +633,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// 0x2FB80: an exchange sort, i = 1..n−1, j = i+1..n: entry j moves before entry i when it is nearer, or as near
     /// with a lower direction that is not diagonal while i's is straight.
     /// </summary>
-    private void SortTargets()
+    internal void SortTargets()
     {
         for (int i = 1; i <= TargetCount - 1; i++)
             for (int j = i + 1; j <= TargetCount; j++)
@@ -664,6 +672,8 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         PotentialTargets.Clear();
         for (int i = 1; i <= n; i++)
             PotentialTargets.Add(_targets[i].Slot);
+        if (Cok)
+            CokYellerFirst(c); // tpov_00e6:26e2's tail (CombatMap.CokC4.cs)
         return n;
     }
 
@@ -697,7 +707,39 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     {
         var (x1, y1) = Position(from);
         var (x2, y2) = Position(to);
-        return DirectionTowardCotab(x1, y1, x2, y2);
+        return Cok ? DirectionTowardCok(x1, y1, x2, y2) : DirectionTowardCotab(x1, y1, x2, y2);
+    }
+
+    /// <summary>
+    /// CoK's <c>tpov_00e6:34e9</c> (Curse <c>tpov_008d:29bc</c>, <see cref="DirectionTowardCotab(int, int, int, int)"/>):
+    /// the same slope tests, except that the four diagonals need strict sides (1: ty &lt; y and tx &gt; x; 3: ty &gt; y
+    /// and tx &gt; x; 5: ty &gt; y and tx &lt; x; 7: ty &lt; y and tx &lt; x). So a creature one or two squares straight
+    /// east or west (dy = 0, b = 0) gets 2 or 6 in CoK where Curse's ≤ tests give the diagonal 1 or 5 first.
+    /// Oracle: CokCombatMapProgramTests (cok_c3_map_oracle.py).
+    /// </summary>
+    public static int DirectionTowardCok(int x, int y, int tx, int ty)
+    {
+        x = (sbyte)(byte)x; y = (sbyte)(byte)y; tx = (sbyte)(byte)tx; ty = (sbyte)(byte)ty;
+        int dx = Math.Abs(tx - x), dy = Math.Abs(ty - y);
+        int a = (short)(dx * 0x26A) / 0x100, b = (short)(dx * 0x6A) / 0x100;
+        bool diag = b <= dy && dy <= a;
+        for (int d = 0; d < 8; d++)
+        {
+            bool ok = d switch
+            {
+                0 => ty <= y && dy >= a,
+                1 => ty < y && tx > x && diag,
+                2 => tx >= x && dy <= b,
+                3 => ty > y && tx > x && diag,
+                4 => ty >= y && dy >= a,
+                5 => ty > y && tx < x && diag,
+                6 => tx <= x && dy <= b,
+                _ => ty < y && tx < x && diag,
+            };
+            if (ok)
+                return d;
+        }
+        return 0; // not reached: the eight tests cover every pair of cells
     }
 
     public static int DirectionTowardCotab(int x, int y, int tx, int ty)
@@ -827,6 +869,16 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     {
         var (x, y) = Position(from);
         BuildTargetList(x, y, range, 255, IconSize(from));
+        return ListedCreatures();
+    }
+
+    /// <summary>The area search 0x3045B (CoK <c>tpov_0111:08d8</c>) from the creature's cell with the given range, cone
+    /// filter and icon size (CoK's breath <c>tpov_00ba:4ab8</c> passes size 1 whatever the creature's): the listed
+    /// creatures, the searcher first.</summary>
+    public IReadOnlyList<EclCharacter> Search(EclCharacter from, int range, int filter, int size)
+    {
+        var (x, y) = Position(from);
+        BuildTargetList(x, y, range, filter, size);
         return ListedCreatures();
     }
 

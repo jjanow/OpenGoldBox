@@ -7,7 +7,7 @@ namespace GoldBox.Core.Game;
 /// five coin words at record 0xEB (0xF3 the fifth, "steel", which is what shops pay in) and the pool as five dwords
 /// at DS:6B0C (steel DS:6B1C, index 4); the weight word is 0x17D.
 /// </summary>
-public static class CokShop
+public static partial class CokShop
 {
     /// <summary>Record offsets: the steel word (tpov_00b3:0155 sets it after clearing 0xEB..0xF1), the weight word.</summary>
     public const int Steel = 0xF3, Weight = 0x17D;
@@ -168,6 +168,35 @@ public static class CokShop
     public static ushort CarryLimit(int strengthAllowance) => unchecked((ushort)(strengthAllowance + 1500));
 
     /// <summary>
+    /// Whether the character can take <paramref name="item"/> (tpov_00a8:32b0, true = it fits; the program returns
+    /// AL = 1 for "cannot"). It first recalculates (tpov_00e6:0d20), then refuses at more than 15 items (0x142), or
+    /// when the weight word 0x17D + the item's weight (word 0x37, times its count 0x39 when that is above 0, a 16-bit
+    /// product) as a word is above the limit allowance + 1500; the limit is a signed word widened to a long, so a
+    /// negative limit (allowance + 1500 above 0x7FFF) refuses everything.
+    /// </summary>
+    public static bool CanCarry(EclCharacter c, byte[] item, Action? recalc, int strengthAllowance) =>
+        CanCarry(c, item, recalc, () => strengthAllowance);
+
+    /// <summary>The live form: the allowance is read after the recalculation, as the program calls :153b then
+    /// (<see cref="Carrying.StrengthAllowance"/>, the same table CoK's tpov_00e6:153b reads).</summary>
+    public static bool CanCarry(EclCharacter c, byte[] item, Action<EclCharacter>? recalc) =>
+        CanCarry(c, item, recalc is null ? null : () => recalc(c), () => Carrying.StrengthAllowance(c));
+
+    private static bool CanCarry(EclCharacter c, byte[] item, Action? recalc, Func<int> allowance)
+    {
+        recalc?.Invoke();
+        if (c.Record[0x142] > 15)
+            return false;
+        ushort w = BitConverter.ToUInt16(item, 0x37);
+        if (item[0x39] > 0)
+            w = unchecked((ushort)(item[0x39] * w));
+        short limit = unchecked((short)(allowance() + 1500));
+        if (limit < 0)
+            return false;
+        return unchecked((ushort)(c.Word(Weight) + w)) <= (ushort)limit;
+    }
+
+    /// <summary>
     /// Whether <paramref name="add"/> more would overload the character (tpov_00b3:006d): weight + add (word) above the
     /// limit. The room left is limit − weight, or 0 when the weight is already above the limit (Curse's 0x24CA6 lets
     /// that subtraction wrap; CoK does not).
@@ -203,6 +232,50 @@ public static class CokShop
         c.SetWord(Steel, unchecked((ushort)(c.Word(Steel) + amount)));
         c.SetWord(Weight, unchecked((ushort)(c.Word(Weight) + amount)));
         return false;
+    }
+
+    /// <summary>Record offsets: the gems word and the jewelry word Appraise reads (tpov_00b3:1929).</summary>
+    public const int Gems = 0xF5, Jewelry = 0xF7;
+
+    /// <summary>
+    /// One pass of Appraise (tpov_00b3:1929, the temple's tpov_0044:0fc5 and the shop's tpov_004a:0925; the menu
+    /// "Gems Jewelry Exit" of the current character, each pass ending in the recount tpov_00e6:0d20; with no gems and no
+    /// jewelry the screen says so and is not entered). The gems word 0xF5 (or jewelry 0xF7) goes down by one and the
+    /// value is rolled (<paramref name="d100"/> = tpov_00db:1216(100, 1), <paramref name="random"/> = Random root:b5d9):
+    /// the bands are PoD's and SotSB's (<see cref="PodItems.GemValue"/>, <see cref="PodItems.JewelryValue"/>). Keep is
+    /// possible when one more coin does not overload the character (<see cref="Overloaded"/>, tpov_00b3:006d) and the
+    /// item count byte 0x142 is below 16; Keep then adds a 63-byte item (type 0x2F, name word 0x7A gem / 0x7B jewelry,
+    /// value word 0x3A, count word 0x37 = 1) at the end of the list; any other answer (or Keep when not possible) sells
+    /// it for its whole value in steel (<see cref="AddSteel"/>, tpov_00b3:01f2). Returns the value, or null with none of
+    /// that kind; <paramref name="toPool"/>: some of the sale went to the pool. <b>Original bug, fixed</b> (as Curse's,
+    /// SotSB's and PoD's, docs/re/original-bugs.md): with no items the program puts the new item in a local and loses
+    /// it; <paramref name="asProgram"/> keeps that.
+    /// </summary>
+    public static ushort? Appraise(EclCharacter c, uint[] pool, bool jewelry, Func<int> d100, Func<ushort, ushort> random,
+        Func<ushort, bool, bool> keep, int strengthAllowance, out bool toPool, bool asProgram = false)
+    {
+        toPool = false;
+        int at = jewelry ? Jewelry : Gems;
+        if (c.Word(at) == 0)
+            return null;
+        c.SetWord(at, (ushort)(c.Word(at) - 1));
+        int roll = d100();
+        ushort value = jewelry ? PodItems.JewelryValue(roll, random) : PodItems.GemValue(roll);
+        bool canKeep = !Overloaded(c, 1, strengthAllowance, out _) && c[0x142] < 16;
+        if (keep(value, canKeep) && canKeep)
+        {
+            var it = new byte[0x3F];
+            it[0x2E] = 0x2F;
+            it[0x31] = (byte)(jewelry ? 0x7B : 0x7A);
+            it[0x3A] = (byte)value;
+            it[0x3B] = (byte)(value >> 8);
+            it[0x37] = 1;
+            if (!asProgram || c.Items.Count > 0)
+                c.Items.Add(it);
+        }
+        else
+            toPool = AddSteel(c, pool, value, strengthAllowance);
+        return value;
     }
 
     /// <summary>Set the current character's money to <paramref name="steel"/> steel (tpov_00b3:0155): the four other

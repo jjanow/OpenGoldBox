@@ -20,6 +20,28 @@ public sealed partial class AfterCombat
 
     private bool IsCok => _memory.Profile.Name == EclProfiles.Cok12Name;
 
+    /// <summary>
+    /// CoK's summary <c>tpov_0047:0b23</c> (read s221 F2; oracle <c>cok_after_oracle.py --summary</c>): Curse's
+    /// <c>tpov_0045:0abc</c> lines and state (<see cref="CotabSummary"/>: a hostile found or a duel picks fled / won /
+    /// won the duel / lost, else found treasure), with SotSB's $4CF5 (globals +0x3EA, <see cref="SotsbNoExperienceCell"/>)
+    /// on top: while set, the found-treasure line gives way to the bank's two lines on rows 5 and 7
+    /// (<see cref="AfterCombatSummary.BankFee"/>) and the experience lines (rows 5, 7) are left out.
+    /// </summary>
+    public AfterCombatOutcome CokSummary(AfterCombatOutcome outcome)
+    {
+        var shown = CotabSummary(outcome);
+        var (line, experience) = CokSummaryLines(shown.Summary ?? AfterCombatSummary.None,
+            _memory.Read(SotsbNoExperienceCell));
+        return shown with { Summary = line, ExperienceShown = experience };
+    }
+
+    /// <summary><c>tpov_0047:0b23</c>'s use of $4CF5 (<paramref name="noExperience"/>) on Curse's pick
+    /// <paramref name="line"/>: the line shown and whether the experience lines are.</summary>
+    public static (AfterCombatSummary Line, bool ExperienceShown) CokSummaryLines(AfterCombatSummary line,
+        ushort noExperience) =>
+        (line == AfterCombatSummary.FoundTreasure && noExperience != 0 ? AfterCombatSummary.BankFee : line,
+            noExperience == 0);
+
     /// <summary>CoK's carry check <c>tpov_00a8:32b0</c> for the hand-back <c>tpov_004a:034c</c>: false loses the item.
     /// Null: every item fits.</summary>
     public Func<EclCharacter, byte[], bool>? CokCanCarry { get; init; }
@@ -83,7 +105,8 @@ public sealed partial class AfterCombat
     /// <c>tpov_0047:185f</c>, the first thing CoK's step <c>:1968</c> does: every item held away (DS:609E,
     /// <see cref="EncounterState.CokHeldItems"/>) goes back to its owner, bytes +0x2A..+0x2D cleared, through
     /// <c>tpov_004a:034c</c>: the carry check <see cref="CokCanCarry"/>, and when it fails the item is lost (the original
-    /// prints a line [?] not decoded); else it is added at the end of the owner's items and the owner recalculated.
+    /// first shows the shop's "OverLoaded" line, tpov_004a CS:0341 through tpov_00e6:007a: a diagnostic here, the step
+    /// has no text sink); else it is added at the end of the owner's items and the owner recalculated.
     /// </summary>
     private void ReturnHeldCok()
     {
@@ -93,7 +116,7 @@ public sealed partial class AfterCombat
             Array.Clear(copy, 0x2A, 4);
             if (CokCanCarry is { } can && !can(owner, copy))
             {
-                _diagnostics.Add("after combat: a held item does not fit its owner and is lost (tpov_004a:034c)");
+                _diagnostics.Add("after combat: OverLoaded: a held item does not fit its owner and is lost (tpov_004a:034c)");
                 continue;
             }
             owner.Items.Add(copy);

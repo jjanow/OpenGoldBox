@@ -57,18 +57,21 @@ public class DifficultyTests
             var lv = (DifficultyLevel)(level & 0xFFFF);
             bool wraps = hostile == 1 && level < 5 && Math.Max(max, cur) * (level + 2) / 4 > 255;
             DifficultyRules.ScaleMonster(c, lv, DifficultyRecord.Sotsb); // 5 and up: nothing, as the program
-            (int Max, int Cur) want = (c[0x70], c[0x1B5]);
+            (int Max, int Cur) want = (c.HpMax, c.Hp);
             if (wraps)
             {
-                // The program keeps the low byte (then 0 → both 1); the port stops at 255.
+                // The program keeps the low byte (then 0 → both 1); the port keeps the whole product (wide HP).
                 wrapped++;
                 int pm = DifficultyRules.ScaleAsProgram((byte)max, level), pc = DifficultyRules.ScaleAsProgram((byte)cur, level);
                 if (pm == 0 || pc == 0)
                     pm = pc = 1;
                 if (got[0] != (pm, pc))
                     bad.Add($"L{level} {max}/{cur}: the program's wrap {got[0]} vs {(pm, pc)}");
-                if (want.Max < Math.Min(255, max * (level + 2) / 4) || want.Cur < Math.Min(255, cur * (level + 2) / 4))
-                    bad.Add($"L{level} {max}/{cur}: port {want} not capped at 255");
+                int um = max * (level + 2) / 4, uc = cur * (level + 2) / 4;
+                if (um == 0 || uc == 0)
+                    um = uc = 1;
+                if (want != (um, uc))
+                    bad.Add($"L{level} {max}/{cur}: port {want}, not the unwrapped product {(um, uc)}");
                 continue;
             }
             foreach (var g in got)
@@ -100,9 +103,10 @@ public class DifficultyTests
         var hurt = Hostile(40, 0);
         DifficultyRules.ScaleMonster(hurt, DifficultyLevel.Veteran, at);
         Assert.Equal((1, 1), (hurt[at.HpMax], hurt[at.HpCurrent]));
-        // The original wraps above 255; the port stops there.
+        // The original wraps above 255; the port has no cap (wide HP): 300, with the record byte at 255.
         var big = Hostile(200, 200);
         DifficultyRules.ScaleMonster(big, DifficultyLevel.Champion, at);
+        Assert.Equal((300, 300), (big.HpMax, big.Hp));
         Assert.Equal(255, big[at.HpMax]);
         Assert.Equal(44, DifficultyRules.ScaleAsProgram(200, 4));
         // Friendly (0) and any other side byte (2) are left as they are.

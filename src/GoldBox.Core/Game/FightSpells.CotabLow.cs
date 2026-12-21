@@ -138,6 +138,9 @@ public sealed partial class FightSpells
     /// byte +8; a target of type +0x11A or size +0xDE above 1 counts as saved, except for id 0x5E; then the table's
     /// effect +10 with its message for the duration (drawn first), the casting level, no removal call.
     /// </summary>
+    /// <summary>CoK's race byte (+0x5A, docs/re/cok-records.md).</summary>
+    private const int CokRace = 0x5A;
+
     internal void CotabHoldTargets(int spell, sbyte mod)
     {
         if (Sotsb)
@@ -177,7 +180,14 @@ public sealed partial class FightSpells
                 saved = Effects.SavingThrow(t, info.SaveType, mod);
                 saveByte = info.Save;
             }
-            if ((t[EffectHandlers.CreatureType] > 1 || t[EffectHandlers.Size] > 1) && spell != 0x5E)
+            if (Cok)
+            {
+                // CoK's tpov_00ba:1cbd: no type / size test; race (+0x5A) 7 counts as saved against ids 0x17 and 0x31
+                // (Hold Person); checked under emulation (cok_d3_oracle.py, CokD3OracleTests)
+                if (t[CokRace] == 7 && spell is 0x17 or 0x31)
+                    saved = true;
+            }
+            else if ((t[EffectHandlers.CreatureType] > 1 || t[EffectHandlers.Size] > 1) && spell != 0x5E)
                 saved = true;
             ushort minutes = Duration(spell);
             Effects.AddEffectWithMessage(t, info.Effect, minutes, CasterLevel(spell), false, saveByte, saved,
@@ -248,7 +258,7 @@ public sealed partial class FightSpells
         if (!CotabRaises(t, str, exc))
             return;
         EffectHandlers.AddEffect(t, 0x26, Duration(spell), (byte)(gain + 100), true);
-        CotabAbilities.Recalculate(0, t);
+        Effects.CotabRecalculate(0, t);
     }
 
     /// <summary><c>tpov_00e3:1728</c>: the permanent Strength (+0x10) below <paramref name="str"/>, or 18 with the
@@ -277,7 +287,7 @@ public sealed partial class FightSpells
         if (t is null)
             return; // the program adds to a stale DS:744F; nobody here
         EffectHandlers.AddEffect(t, 0x92, minutes, code, true);
-        CotabAbilities.Recalculate(0, t);
+        Effects.CotabRecalculate(0, t);
     }
 
     /// <summary>
@@ -470,9 +480,9 @@ public sealed partial class FightSpells
             return false;
         }
         byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
-        t[EffectHandlers.HpMax] += g;
-        t[FightRules.Hp] += g;
-        t[EffectHandlers.HpRolled] += g;
+        t.HpMax += g;
+        t.Hp += g;
+        t.HpRolled += g;
         t[CreatureField.DrainHp] -= g;
         t[CreatureField.DrainLevels]--;
         int best = 0x0D, cls = -1, min = 0x989680;
@@ -648,6 +658,11 @@ public sealed partial class FightSpells
         }
     }
 
+    /// <summary>Told of each <see cref="CotabBoltHit"/> ("hit": element DS:6FAF, last slot, save type, damage, x, y) and
+    /// <see cref="CotabBolt"/> ("bolt": element, bonus, save type, damage, length) call on entry; the oracle tests
+    /// compare them with the program's (<c>CokSpellVariantTests</c>). Null in play.</summary>
+    internal Action<string, int[]>? BoltObserver { get; set; }
+
     /// <summary>
     /// <c>tpov_00c2:3986</c>(var rebound, last slot, save type, damage, y, x), Curse's bolt hit: the cell
     /// (<c>tpov_0121:0505</c>); rebound := a terrain that is not 0, whose move cost is 0xFF, with VM $4BE6 = 1 and
@@ -656,6 +671,7 @@ public sealed partial class FightSpells
     /// </summary>
     internal void CotabBoltHit(ref bool rebound, int lastSlot, int saveType, byte damage, int x, int y)
     {
+        BoltObserver?.Invoke("hit", [F.DamageFlags, lastSlot, saveType, damage, x, y]);
         if (_fight?.Geometry is not CombatMap map)
         {
             Diag("(b) a host without that part (play wires it): Curse's Lightning Bolt needs the combat map; skipped");
@@ -689,6 +705,7 @@ public sealed partial class FightSpells
     /// </summary>
     internal void CotabBolt(bool bonus, int saveType, byte damage, int length)
     {
+        BoltObserver?.Invoke("bolt", [F.DamageFlags, bonus ? 1 : 0, saveType, damage, length]);
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {
             Diag("(b) a host without that part (play wires it): Curse's Lightning Bolt needs the combat map; skipped");

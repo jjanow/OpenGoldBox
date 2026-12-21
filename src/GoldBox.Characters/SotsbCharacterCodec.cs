@@ -158,7 +158,7 @@ public sealed class SotsbCharacterCodec : ICharacterCodec
             }
         if (c.Experience != was.Experience)
             BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(0x12C), (uint)c.Experience);
-        Put(r, 0x70, c.HitPoints.Max); Put(r, 0x1B5, c.HitPoints.Current); Put(r, 0x131, c.HitPoints.Rolled);
+        PutHp(r, 0x70, c.HitPoints.Max); PutHp(r, 0x1B5, c.HitPoints.Current); PutHp(r, 0x131, c.HitPoints.Rolled); // above 255: 255 (CharacterExport.HpCuts reports it)
         Put(r, 0xF0, c.Drain?.Levels ?? 0); Put(r, 0xF1, c.Drain?.HitPoints ?? 0);
         for (int i = 0; i < 7; i++)
             PutU16(r, 0x103 + 2 * i, c.Money.GetValueOrDefault(CharacterTerms.Money[i]));

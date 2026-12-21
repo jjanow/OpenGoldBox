@@ -10,7 +10,13 @@ under unicorn (cok_oracle.CokEmu) on random lists (AfterCombat.Cok.cs, docs/re/c
 - ``--award``: the award tpov_0047:0379 (GAME.OVR 0x6677; SotSB tpov_0072:032b, AfterCombat.AwardSotsb). Random
   records (class, abilities, in play, status) and $4CF5. Output: every record's experience dword (+0x116) after.
 
-Usage: python3 -P -E cok_after_oracle.py --share|--award OUT.json [GAMEDIR]
+- ``--summary`` (lane F2, s221): the summary tpov_0047:0b23 (GAME.OVR 0x6E21; Curse tpov_0045:0abc,
+  AfterCombat.CokSummary). The text line root 0521:0353 (each line's row and text logged), the menu 00fd:002a
+  (answered 0) and FreeMem are trapped; System's string copy, concat and Str run. Random DS:43C4 (a hostile found),
+  DS:43C5 (fled), DS:883E (duel), DS:8844 (won), $6DE6 (view +0x5CC), $4CF5 (globals +0x3EA), a treasure list and
+  a pool. Output: the lines, $6DC7 (view +0x58E) after, the treasure list head and the pool after.
+
+Usage: python3 -P -E cok_after_oracle.py --share|--award|--summary OUT.json [GAMEDIR]
 Nothing from the game is stored: records and items are random bytes, the output is the program's answers.
 """
 import json
@@ -155,6 +161,60 @@ def award(out, game):
     dump(out, 'tpov_0047:0379', AWARD, cases)
 
 
+SUMMARY = 0x6E21     # tpov_0047:0b23(share longint), retf 4
+FLED, WON = 0x43C5, 0x8844
+UNIT0 = 0x62FE        # tpov_0047 in GAME.OVR
+
+
+def summary(out, game):
+    e = CokEmu(game)
+    rng = random.Random(0x2210B23)
+    lines = []
+    with open(os.path.join(game or os.environ['GOLDBOX_COK_DIR'], 'GAME.OVR'), 'rb') as f:
+        ovr = f.read()
+
+    def text(em):
+        # root 0521:0353(1, row, 10, 0, s far): the far pointer is the last argument pushed
+        off, seg = em.arg(0), em.arg(2)
+        # logged as the constant's offset in the unit (-1 for a built line) and the number a built line ends with
+        n = em.rb(seg * 16 + off, 1)[0]
+        txt = em.rb(seg * 16 + off, 1 + n)
+        at = ovr.find(txt, UNIT0, UNIT0 + 0x1B50)
+        digits = txt[1:].split(b' ')[-1]
+        lines.append([em.arg(8) & 0xFF, at - UNIT0 if at >= 0 else -1,
+                      int(digits) if at < 0 and digits.isdigit() else None])
+        em.pop_ret(12)
+    e.trap_start(0, 0x521 * 16 + 0x353, text)
+    e.trap_start(0, 0xFD * 16 + 0x2A, lambda em: em.pop_ret(22, 0))   # the press-enter menu
+    e.trap_start(0, 0xA6B4, lambda em: em.pop_ret(6))                 # System FreeMem: kept
+    cases = []
+    for t in range(800):
+        e.reset_heap()
+        view, glob = blocks(e)
+        found, fled, duel, won = (rng.choice([0, 1]) for _ in range(4))
+        mirror = rng.choice([0, 0, 1, rng.randrange(0x10000)])
+        noexp = rng.choice([0, 0, 1, rng.randrange(0x10000)])
+        e.set_dsb(FOUND, found)
+        e.set_dsb(FLED, fled)
+        e.set_dsb(DUEL, duel)
+        e.set_dsb(WON, won)
+        e.wb(view + 0x5CC, struct.pack('<H', mirror))
+        e.wb(view + 0x58E, struct.pack('<H', 7))
+        e.wb(glob + 0x3EA, struct.pack('<H', noexp))
+        head, _ = chain(e, [item(rng) for _ in range(rng.choice([0, 1, 2]))])
+        e.set_dsptr(TREASURE, head)
+        pool = [rng.choice([0, rng.randrange(1000)]) for _ in range(7)]
+        e.wb(e.ds(POOL), struct.pack('<7I', *pool))
+        sh = rng.choice([0, rng.randrange(100), rng.randrange(40000), rng.randrange(1 << 31)])
+        lines.clear()
+        e.call(SUMMARY, [(sh >> 16) & 0xFFFF, sh & 0xFFFF])
+        cases.append(dict(found=found, fled=fled, duel=duel, won=won, mirror=mirror, noexp=noexp, share=sh,
+                          lines=list(lines), result=struct.unpack('<H', e.rb(view + 0x58E, 2))[0],
+                          treasure=e.dsw(TREASURE) | e.dsw(TREASURE + 2),
+                          poolafter=list(struct.unpack('<7I', e.rb(e.ds(POOL), 28)))))
+    dump(out, 'tpov_0047:0b23', SUMMARY, cases)
+
+
 def dump(out, name, off, cases):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w') as f:
@@ -164,6 +224,6 @@ def dump(out, name, off, cases):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if len(a) not in (2, 3) or a[0] not in ('--share', '--award'):
+    if len(a) not in (2, 3) or a[0] not in ('--share', '--award', '--summary'):
         raise SystemExit(__doc__)
-    (share if a[0] == '--share' else award)(a[1], a[2] if len(a) == 3 else None)
+    {'--share': share, '--award': award, '--summary': summary}[a[0]](a[1], a[2] if len(a) == 3 else None)

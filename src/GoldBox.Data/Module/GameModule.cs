@@ -218,11 +218,14 @@ public sealed class GameModule : IGameContent
     private PorRulesSet? _rules;
 
     /// <summary>
-    /// The decoded rules files (<c>rules/*.json</c>) of a game read without <c>rules/program.json</c> (Curse, SotSB), or null
-    /// for the others (theirs are laid over the program's data segment in <see cref="Program"/>).
+    /// The decoded rules files (<c>rules/*.json</c>) of a game read without <c>rules/program.json</c> (Curse, SotSB, CoK), or
+    /// null for the others (theirs are laid over the program's data segment in <see cref="Program"/>). CoK's are read for
+    /// its random item maker (<c>rules/randomItems.json</c>: the table and the scroll spell lists); its fight kit reads
+    /// its own (<see cref="Cok.CokFight.Kit(GameModule)"/>), so every other caller gates on Curse or SotSB.
     /// </summary>
     public PorRulesSet? RulesTables() =>
-        Game == GameProfiles.Cotab || Game == GameProfiles.Sotsb ? _rules ??= PorRulesTables.Read(Modules) : null;
+        Game == GameProfiles.Cotab || Game == GameProfiles.Sotsb || Game == GameProfiles.Cok
+            ? _rules ??= PorRulesTables.Read(Modules) : null;
 
     /// <summary><c>rules/program.json</c> with <c>text/en.json</c>, or null when the module has no program rules.</summary>
     public PorProgramData? Program()

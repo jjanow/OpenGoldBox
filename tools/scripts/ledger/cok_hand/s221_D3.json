@@ -1,0 +1,38 @@
+{
+  "tpov_00db:21ea": [
+    "W",
+    "EffectHandlers.Cok.cs:22 CokRestoreHitPoints (int HP; the byte-wrap bug fixed, docs/re/original-bugs.md 'CoK heal byte wrap'); CokD3OracleTests.Heal_matches_the_program (oracle cok_d3_oracle.py, d3.json, 200 trials: answer, status, in play, HP as the program except a sum past 255, checked as the wrap and as the fix); live: RestoreHitPoints EffectHandlers.cs:788 and CotabRestoreHitPoints :825 forward to it under Cok (heal spells FightSpells.CotabLow.cs:76 and :88), Client temple VenueScreens.Cok.cs:85"
+  ],
+  "tpov_00ba:20f8": [
+    "W",
+    "FightSpells.CokE.cs:164 CokCharmPerson (ids 10, 106); CokD3OracleTests.Resolution_routines_match_the_program(20f8) (40 trials: resolution arguments, strength less the casting level, the unaffected line, handler 0x0B on charmed targets); live: fight cast FightSpells.cs:501 Routine -> :728 CokRoutine -> FightSpells.CokTable.cs:145 CokVariant -> FightSpells.CokE.cs:111; kit PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129"
+  ],
+  "tpov_00ba:2877": [
+    "W",
+    "FightSpells.CokE.cs:113 routes id 28 to Curse's port (tpov_00c2:2681) without the variant diagnostic; CokD3OracleTests.Resolution_routines_match_the_program(2877) (40 trials: resolution (removal on), handler 0x17 on the first target); with no target the program calls 0x17 on the list's first slot whatever it holds (docs/re/original-bugs.md 'Single-target spells with no target', not compared); live: FightSpells.cs:501 -> :728 -> FightSpells.CokTable.cs:145 -> FightSpells.CokE.cs:118"
+  ],
+  "tpov_00ba:418e": [
+    "W",
+    "FightSpells.CokE.cs:114 routes id 68 to Curse's port FightSpells.CotabPoison (tpov_00c2:42d0; other +0x183 on CoK's combat record) without the variant diagnostic; CokD3OracleTests.Resolution_routines_match_the_program(418e) (40 trials: resolution element 8, handler 0x40 on the caster); live: FightSpells.cs:501 -> :728 -> FightSpells.CokTable.cs:145 -> FightSpells.CokE.cs:118; the trigger call 057c(class 9) is trapped in the oracle and not compared, so its branch that clears the pending effect and skips 0x40 is unexercised"
+  ],
+  "tpov_00ba:42f3": [
+    "W",
+    "FightSpells.CokE.cs:115 routes id 81 to Curse's port FightSpells.CotabCharmMonsters (tpov_00c2:47dc) on the CoK hold loop (tpov_00ba:1cbd, FightSpells.CotabLow.cs:144 CotabHoldTargets under Cok); CokD3OracleTests.Hold_routines_match_the_program(42f3) (40 trials, 1..4 targets: saves drawn, effect held per target, handler 0x0B on holders); live: FightSpells.cs:501 -> :728 -> FightSpells.CokTable.cs:145 -> FightSpells.CokE.cs:118. Tested with CotabAsProgram (the 0x51 last target dropped); live the same drop comes from the budget pick (CoK id 81 table area 5 = CotabBudgetMode: FightMenu.cs:1451 / FightSpells.Ai.cs:194 CotabBudgetPick sets CotabPickOverBudget, FightSpells.CotabLow.cs:153)"
+  ],
+  "tpov_00ba:2616": [
+    "W",
+    "Curse's port FightSpells.CotabHoldPerson (tpov_00c2:2444) on the CoK hold loop :1cbd; CokD3OracleTests.Hold_routines_match_the_program(2616) (40 trials, ids 23, 49, 94 incl. race-7 targets: saves drawn, effect held per target); its own part, the save modifier by count (0xFE/0xFD/0xFF/0), is in the oracle's log but not compared (dice answer 1 or 20): that part rests on the reuse grade (FightSpells.CokTable.cs:38, the same code as Curse 2444, Curse oracle); live: FightSpells.cs:501 -> :728 CokRoutine -> FightSpells.CokTable.cs:150 CotabRoutineAt (Kind Curse, ids 23, 49, 94)"
+  ],
+  "tpov_00ba:1cbd": [
+    "W",
+    "FightSpells.CotabLow.cs:144 CotabHoldTargets under Cok: CoK's hold loop (Curse 1b24 without the type/size rule; race +0x5A = 7 saved against spells 0x17 and 0x31, FightSpells.CotabLow.cs:187); CokD3OracleTests.Hold_routines_match_the_program (42f3, 2616) runs it for real in the oracle; live: as tpov_00ba:2616 and :42f3"
+  ],
+  "tpov_00db:0c95": [
+    "W",
+    "EffectHandlers.Clouds.Cotab.cs:170 CotabCloudCaster (the cell pairing fixed; the program pairs flag +0x10+i with DS:2092+i, the same bug as Curse, docs/re/original-bugs.md 'Curse's cloud caster'); CokD3OracleTests.Cloud_search_matches_the_program (150 trials: the seam CotabCloudSearchAsOriginal answers as the program; the fix differs on some); live: CoK terrain FightMoves.Cotab.cs:37 -> EffectHandlers.cs:394 -> EffectHandlers.Clouds.Cotab.cs:124. [?] CoK's terrain tpov_00db:0dc3 tests effects 0x1F and 99 (+0xDA zero) where Core's Curse port tests 0x1F, 0x20, 0x6F, 0x7D: not this row"
+  ],
+  "tpov_0065:26a5": [
+    "P",
+    "EffectHandlers.CokD1.cs:434 CokDispelChance (id 74: 1d20 = 1 -> spell routine 41, FightSpells.CokDispelFromEffect -> CotabDispelMagic); CokDispelChanceTests (s221 D3: a FightKit.Create CoK fight, CokFightFixture: roll 1 dispels the targets set, roll 1 with no targets runs Dispel on nothing, roll 2 does nothing) and CokEffectsC1Tests (dice and call against the oracle); live: as tpov_0065:2665 (EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokD1.cs:93). Still P: the tests set Targets by hand; FightSpells.cs:507 zeroes Cells.Spell after a cast while the program keeps DS:6B33 and DS:6FEA/6FEB as they stand. [?] when handler 74 fires (during a cast or not) and what DS:6B33 / DS:6FEA hold then"
+  ]
+}

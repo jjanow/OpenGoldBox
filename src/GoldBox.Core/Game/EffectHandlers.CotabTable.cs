@@ -179,9 +179,9 @@ public sealed partial class EffectHandlers
                     Nullify(0);
                     byte heal = Dice(1, 8);
                     if (CotabElectricityAsProgram)
-                        c[Hp] = (byte)(c[Hp] + 8);
+                        c.Hp = (byte)(c.Hp + 8);
                     else
-                        c[Hp] = (byte)Math.Min(c[Hp] + heal, Math.Max((int)c[Hp], c[HpMax]));
+                        c.Hp = Math.Min(c.Hp + heal, Math.Max(c.Hp, c.HpMax));
                 }
                 return true;
             case 0x55: // tpov_0064:1a14 (PoR's 96 routine): the attacker's weapon of base byte 7 = 1 → damage 1
@@ -226,7 +226,7 @@ public sealed partial class EffectHandlers
                 {
                     c[Status] = 8;
                     c[InPlay] = 0;
-                    c[Hp] = 0;
+                    c.Hp = 0;
                     RemoveEffectsHp0(c);
                     Trigger(FightRules.TriggerHpZero, c, F);
                     if (c[InPlay] == 0)

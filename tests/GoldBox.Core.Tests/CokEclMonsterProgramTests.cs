@@ -125,8 +125,8 @@ public class CokEclMonsterProgramTests
             {
                 var got = st.Monsters[k];
                 var wr = Hex(want[k].GetProperty("record"));
-                // The program keeps the low byte of the scaled HP; the port stops at 255 (original-bugs.md, SotSB
-                // "Scaled HP past 255"). Where the product passes 255 the HP bytes are checked against that rule.
+                // The program keeps the low byte of the scaled HP; the port keeps the whole product (original-bugs.md,
+                // SotSB "Scaled HP past 255"; wide HP). Where the product passes 255 the HP values are checked against that rule.
                 var raw = Convert.FromHexString(record);
                 int lvl = level - 1;
                 bool wrap = raw[0x18A] == 1 && lvl is >= 0 and < 5
@@ -136,12 +136,12 @@ public class CokEclMonsterProgramTests
                 {
                     wraps++;
                     skip = i => RecordPointer(i) || i is 0x197 or 0x62;
-                    // Both capped, then both 1 when either is 0 (the program's zero rule, kept).
+                    // Both scaled with no cap, then both 1 when either is 0 (the program's zero rule, kept).
                     bool zero = DifficultyRules.Scale(raw[0x197], lvl) == 0 || DifficultyRules.Scale(raw[0x62], lvl) == 0;
                     foreach (int o in new[] { 0x197, 0x62 })
                         if (wr[o] != DifficultyRules.ScaleAsProgram(raw[o], lvl) && wr[o] != 1
-                            || got.Record[o] != (zero ? 1 : DifficultyRules.Scale(raw[o], lvl)))
-                            fails.Add($"case {n}: copy {k} HP +{o:X} {got.Record[o]} (program {wr[o]}, raw {raw[o]})");
+                            || (o == 0x197 ? got.Hp : got.HpMax) != (zero ? 1 : DifficultyRules.Scale(raw[o], lvl)))
+                            fails.Add($"case {n}: copy {k} HP +{o:X} {(o == 0x197 ? got.Hp : got.HpMax)} (program {wr[o]}, raw {raw[o]})");
                 }
                 if (Show(got.Record, skip) != Show(wr, skip))
                     fails.Add($"case {n} {kind}: copy {k} record differs");

@@ -45,7 +45,7 @@ public class CokSpellVariantTests
     }
 
     private static (EclCharacter Caster, EclCharacter Target, FightSpells Spells, Script Script) Run(JsonElement c,
-        Action<EclCharacter>? setup = null)
+        Action<EclCharacter>? setup = null, Action<FightSpells>? spells = null, bool level = false, bool table = false)
     {
         var caster = new EclCharacter(new byte[Rec], Rec, CreatureLayout.Cok);
         var target = new EclCharacter(new byte[Rec], Rec, CreatureLayout.Cok);
@@ -59,11 +59,23 @@ public class CokSpellVariantTests
         setup?.Invoke(target);
         var script = new Script(c.GetProperty("log"));
         var fx = new EffectHandlers(script.Next) { Cotab = true, Cok = true };
-        var spells = new FightSpells(new SpellTable(new Dictionary<int, SpellInfo>()), fx, script.Next) { Cotab = true, Cok = true };
+        int spell = c.GetProperty("spell").GetInt32();
+        var bytes = new Dictionary<int, SpellInfo>();
+        if (table)
+            bytes[spell] = SpellInfo.From(new byte[16]); // no save, no effect: the resolution's own work is the oracle's trap
+        if (level)
+        {
+            // the casting level tpov_00e6:29fe answered: a magic-user of that level, casting class 3, no robe
+            bytes[spell] = SpellInfo.From(new byte[16]) with { CastClass = 3 };
+            caster.Record[0xFE] = (byte)c.GetProperty("level").GetInt32();
+            fx.CurrentCharacter = () => caster;
+        }
+        var sp = new FightSpells(new SpellTable(bytes, 108), fx, script.Next) { Cotab = true, Cok = true };
+        spells?.Invoke(sp);
         if (c.GetProperty("count").GetInt32() != 0)
-            spells.Targets.Add(target);
-        spells.Routine(c.GetProperty("spell").GetInt32(), caster);
-        return (caster, target, spells, script);
+            sp.Targets.Add(target);
+        sp.Routine(spell, caster);
+        return (caster, target, sp, script);
     }
 
     private static IEnumerable<JsonElement> Log(JsonElement c, string name) =>
@@ -88,6 +100,48 @@ public class CokSpellVariantTests
             n++;
         }
         Assert.True(n >= 20);
+    }
+
+    /// <summary>tpov_00ba:4026 (id 66): 2d8 + 3 (caster of Mishakal, deity 4) or + 1, drawn with or without a target,
+    /// then the resolution (element 8, the damage, no removal, strength 0).</summary>
+    [OracleFact]
+    public void Cause_serious_wounds_resolves_as_the_program()
+    {
+        int n = 0;
+        foreach (var c in Cases("4026"))
+        {
+            var seen = new List<string>();
+            var (_, _, _, s) = Run(c, spells: sp => sp.ResolveObserver = (_, str, rem, dmg, el) => seen.Add($"{el},{dmg},{(rem ? 1 : 0)},{str}"));
+            string what = $"4026 deity {c.GetProperty("deity")} count {c.GetProperty("count")}";
+            Assert.True(s.Expected == s.Drawn, what);
+            Assert.Equal(Log(c, "dice").Select(l => $"{l[1]}d{l[2]}"), [$"2d8"]);
+            Assert.Equal(Log(c, "resolve").Select(l => $"{l[1]},{l[2]},{l[3]},{l[4]}"), seen);
+            n++;
+        }
+        Assert.True(n >= 10, $"{n} cases");
+    }
+
+    /// <summary>tpov_00ba:3d04 (id 51: (casting level)d6, element 0x0C, the bolt with the bonus, 7 squares) and :3ed8
+    /// (id 60: 1d6 + 20 on the aimed square, element 4, a 3-square bolt doing 20, no bonus): the dice, then the bolt hit
+    /// <c>:39bb</c> and the bolt <c>:3a6f</c> with the element DS:6B31 at each call and their arguments, as the
+    /// program (the oracle traps both; Core's <see cref="FightSpells.BoltObserver"/> sees them on entry). The casting
+    /// level the oracle answered is the caster's magic-user level here (<see cref="FightSpells.CokCasterLevel"/>).</summary>
+    [OracleFact]
+    public void Bolt_variants_call_the_bolt_as_the_program()
+    {
+        int n = 0;
+        foreach (var c in Cases("3d04", "3ed8"))
+        {
+            var seen = new List<string>();
+            var (_, _, _, s) = Run(c, spells: sp => sp.BoltObserver = (k, a) => seen.Add($"{k} {string.Join(",", a)}"), level: true);
+            string what = $"{c.GetProperty("routine")} level {c.GetProperty("level")}";
+            Assert.True(s.Expected == s.Drawn, what);
+            var want = c.GetProperty("log").EnumerateArray().Where(l => l[0].GetString() is "hit" or "bolt")
+                .Select(l => $"{l[0].GetString()} {string.Join(",", l.EnumerateArray().Skip(1).Select(x => x.GetInt32()))}");
+            Assert.True(want.SequenceEqual(seen), $"{what}: {string.Join(" | ", seen)}");
+            n++;
+        }
+        Assert.True(n >= 20, $"{n} cases");
     }
 
     /// <summary>tpov_00ba:3e53 (id 59): effect 0x71 (Curse's 0x92) for 1d4 × 10 + 40 minutes.</summary>
@@ -119,18 +173,32 @@ public class CokSpellVariantTests
     [OracleFact]
     public void Slow_poison_record_changes_match()
     {
+        int n = 0;
         foreach (var c in Cases("26eb"))
         {
             if (c.GetProperty("count").GetInt32() == 0)
                 continue; // the program reads its stale DS:6FEB; Core has no target
-            bool resolves = Log(c, "resolve").Any();
-            if (resolves)
-                continue; // the resolution needs a fight; its arguments are checked in the oracle
-            var (_, t, sp, _) = Run(c);
-            Assert.Equal(c.GetProperty("first_cleared").GetBoolean(), sp.Targets.Count > 0 && sp.Targets[0] is null);
-            Assert.Equal(c.GetProperty("hp").GetInt32(), t[Hp]);
-            Assert.Null(EffectHandlers.FindEffect(t, 0x0F));
+            var seen = new List<string>();
+            var (_, t, sp, _) = Run(c, spells: x => x.ResolveObserver = (_, str, rem, dmg, el) => seen.Add($"{el},{dmg},{(rem ? 1 : 0)},{str}"),
+                table: true);
+            string what = $"26eb status {c.GetProperty("status")} hp {c.GetProperty("hp")} poisoned {c.GetProperty("poisoned")}";
+            Assert.True(c.GetProperty("first_cleared").GetBoolean() == (sp.Targets.Count > 0 && sp.Targets[0] is null), what);
+            // the resolution's arguments (element, damage, removal, strength), as the program's tpov_00ba:1071 call
+            Assert.True(Log(c, "resolve").Select(l => $"{l[1]},{l[2]},{l[3]},{l[4]}").SequenceEqual(seen), $"{what}: {string.Join(" ", seen)}");
+            // the record bytes the program changed (status 0x188, in play 0x189, HP 0x197), the rest as they were
+            var changed = c.GetProperty("target").EnumerateArray().ToDictionary(x => x[0].GetInt32(), x => x[1].GetInt32());
+            Assert.True((changed.TryGetValue(Hp, out var hp) ? hp : c.GetProperty("hp").GetInt32()) == t[Hp], what);
+            Assert.True((changed.TryGetValue(Status, out var st) ? st : c.GetProperty("status").GetInt32()) == t[Status], what);
+            Assert.True((changed.TryGetValue(InPlay, out var ip) ? ip : 1) == t[InPlay], what);
+            // the effect tpov_00db:1285 added (removal, param, minutes, id)
+            var add = Log(c, "add").SingleOrDefault();
+            var e = EffectHandlers.FindEffect(t, 0x0F);
+            Assert.True((add.ValueKind == JsonValueKind.Undefined) == (e is null), what);
+            if (e is not null)
+                Assert.True(add[4].GetInt32() == e[0] && add[3].GetInt32() == (e[1] | e[2] << 8) && add[2].GetInt32() == e[3] && add[1].GetInt32() == e[4], what);
+            n++;
         }
+        Assert.True(n >= 8, $"{n} cases");
     }
 
     /// <summary>tpov_00ba:42a7 (id 71): empty in CoK (Curse's :4777 holds the targets).</summary>

@@ -143,7 +143,10 @@ public sealed partial class EffectHandlers
                 if (o is null)
                     Diag("(b) degenerate: CoK handler 114 with no other creature reads 0000:0140; nothing done");
                 else if ((o[0x140] & 1) != 0)
-                    F.PendingDamage = c[CreatureField.Hp];
+                    // tpov_0065:37a2-37a7: MOV AL,[DI+0x197]; MOV [0x6B30],AL: the HP byte into the byte damage cell
+                    // (handler 115 then adds 3 to it as a byte). A carrier with HP above 255 deals the saturated byte, 255
+                    // (docs/re/wide-hp.md section 3 point 2); a wider hit needs a word damage cell for the whole fight.
+                    F.PendingDamage = (byte)Math.Min(c.Hp, 255);
                 return true;
             }
             case 0x006537B0: // tpov_0065:37b0 (id 115): the other creature's +0x13F bit 5 → damage + 3
@@ -155,6 +158,19 @@ public sealed partial class EffectHandlers
                     F.PendingDamage = (byte)(F.PendingDamage + 3);
                 return true;
             }
+            case 0x00BA4EEA: // tpov_00ba:4eea (id 84): the poison breath
+                CokPoisonBreath(c, node);
+                return true;
+            case 0x00BA4DC2: // tpov_00ba:4dc2 (id 78): the thrown fireball (Curse's acid spit 0x56 before s221)
+                CokThrownFireball(c);
+                return true;
+            case 0x00BA50CF: // tpov_00ba:50cf (id 85): the lightning breath, CoK's own count and aim
+                CokLightningBreath(c, node);
+                return true;
+            case 0x00BA5227: // tpov_00ba:5227 (id 90): Curse's acid cone tpov_00c2:5d24 on CoK's layout (element 0x30,
+                             // spell 0x3D, cone :1903 length 6 width 1 = Curse's :17cf, side byte +0x18A, max HP +0x62)
+                CotabConeBreath(c, node, 0x30, 6, 1, enemiesOnly: true, EffectTexts.CotabBreathesAcid);
+                return true;
             case 0x00653888: // tpov_0065:3888 (id 120): an item's power, its effect at node +0x3D
                 CokItemPower(c, node, removed);
                 return true;
@@ -256,6 +272,146 @@ public sealed partial class EffectHandlers
             AddEffect(c, e, 0, 0xFF, true);
         else
             RemoveEffect(c, e);
+    }
+
+    /// <summary>
+    /// <c>tpov_00ba:4eea</c> (id 84), the poison breath (CS:4EDA "breathes poison"; PoD's 0x5A, Curse's acid cone
+    /// <c>tpov_00c2:5d24</c> without its side test): in the first round (DS:714B = 0) the count (node +3) := 3; 0 →
+    /// nothing. The breather's square is read, the pick (spell 0x24, ai 1); picked → the cone <c>:1903</c>(length 3,
+    /// width 0xFF) (<see cref="FightSpells.CokCone"/>); with a target (DS:6FEA): DS:6B31 = 0x20, the line (row 10,
+    /// pause), the breather turned to the first target (display), the flight (cell 0x12, 1 frame, 30 ms) to it; each
+    /// target saves (type 3) and takes the breather's maximum hit points (the byte +0x62), halved when saved
+    /// (<c>tpov_00db:1db7</c>); the count − 1; the actions end (<c>tpov_00e6:2964</c>). DS:6B39 is not touched.
+    /// </summary>
+    private void CokPoisonBreath(EclCharacter c, byte[]? node)
+    {
+        if (node is not { Length: > 3 })
+        {
+            Diag("(b) degenerate: CoK handler 84 with a nil record reads 0000:0003; nothing done");
+            return;
+        }
+        if (F.RoundCounter == 0)
+            node[3] = 3;
+        if (node[3] == 0)
+            return;
+        if (CotabSpecialFight(84) is not var (f, s))
+            return;
+        var map = Geometry as CombatMap;
+        var origin = map is not null && map.OnMap(c) ? map.Position(c) : ((int X, int Y)?)null;
+        if (!BreathPick(f, s, 0x24))
+            return;
+        if (origin is not { } o0)
+        {
+            Diag("(b) a host without that part (play wires it): CoK's poison breath needs the combat map; skipped");
+            return;
+        }
+        s.CokCone(3, 0xFF, o0);
+        if (s.Targets.Count == 0)
+            return;
+        F.DamageFlags = 0x20;
+        D4Line(c, CokEffectTexts.BreathesPoison, true);
+        CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
+        foreach (var t in s.Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // the program passes the byte +0x62
+        }
+        node[3]--;
+        D4End(c);
+    }
+
+    /// <summary>[Test seam] The breath handlers' pick <c>CALLF [DS:6E3A]</c>(spell, ai 1, var done) (spells, spell) →
+    /// done: the oracle answers it from the case (the list DS:6FEA, the aim DS:710F / 7110).</summary>
+    internal Func<FightSpells, int, bool>? CokBreathPick { get; set; }
+
+    private bool BreathPick(Fight? f, FightSpells s, int spell)
+    {
+        CokD4Trace?.Invoke("pick", null, [spell, 1]);
+        return CokBreathPick is { } pick ? pick(s, spell) : CotabSpecialPick(f, s, spell);
+    }
+
+    /// <summary>The damage <c>tpov_00db:1db7</c>(saved, reduction 2 = halved when saved, damage, target), traced.</summary>
+    private void BreathDamage(EclCharacter t, byte damage, bool saved)
+    {
+        CokD4Trace?.Invoke("damage", t, [(int)damage, 2, saved]);
+        if (!CokD4DamageTraced)
+            NonWeaponDamage(t, damage, 2, saved);
+    }
+
+    /// <summary>
+    /// <c>tpov_00ba:50cf</c> (id 85), CoK's lightning breath (CS:50C5 "Breathes!"), Curse's <c>tpov_00c2:5a5d</c>
+    /// (<see cref="CotabLightningBreath"/>) reworked: in the first round (DS:714B = 0) the count (node +3) := 3; 0 →
+    /// nothing (Curse: a 50 % skip after the first round and the count only below 0xFE). DS:6B31 = 0x24; the breather's
+    /// square, the pick (spell 0x33, ai 1, done DS:742E); not picked → nothing more. Picked: the line (row 10, pause;
+    /// Curse printed it before the pick), the breather turned to the first target (display), the flight (cell 0x13, 4
+    /// frames, 50 ms) to the aim DS:710F / 7110 as picked (Curse moved the aim next to the breather first and removed
+    /// its invisibility; CoK does neither), the bolt hit <c>:39bb</c> on the aim and the bolt <c>:3a6f</c> (length 10, no
+    /// bonus), both save type 3 and damage the byte +0x62 (maximum HP); the count − 1; the actions end.
+    /// </summary>
+    private void CokLightningBreath(EclCharacter c, byte[]? node)
+    {
+        if (node is not { Length: > 3 })
+        {
+            Diag("(b) degenerate: CoK handler 85 with a nil record reads 0000:0003; nothing done");
+            return;
+        }
+        if (F.RoundCounter == 0)
+            node[3] = 3;
+        if (node[3] == 0)
+            return;
+        F.DamageFlags = 0x24;
+        if (CotabSpecialFight(85) is not var (f, s))
+            return;
+        var map = Geometry as CombatMap;
+        if (!CotabArenaNil && (map is null || !map.OnMap(c)))
+        {
+            Diag("(b) a host without that part (play wires it): CoK's lightning breath needs the combat map; skipped");
+            return;
+        }
+        if (!BreathPick(f, s, 0x33))
+            return;
+        D4Line(c, EffectTexts.CotabBreathes, true);
+        if (CotabArenaNil)
+            return; // outside a fight the flight reads the nil arena: stopped there (fixed, as Curse's)
+        var (px, py) = map!.Position(c);
+        F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)s.Aim.X, (sbyte)(byte)s.Aim.Y));
+        bool rebound = false;
+        byte hp = (byte)c.HpMax; // the program passes the byte +0x62
+        CokD4Trace?.Invoke("hit", null, [(int)F.DamageFlags, 0, 3, (int)hp, s.Aim.Y, s.Aim.X]);
+        if (!CokD4DamageTraced)
+            s.CotabBoltHit(ref rebound, 0, 3, hp, s.Aim.X, s.Aim.Y);
+        CokD4Trace?.Invoke("bolt", null, [(int)F.DamageFlags, 0, 3, (int)hp, 10]);
+        if (!CokD4DamageTraced)
+            s.CotabBolt(false, 3, hp, 10);
+        node[3]--;
+        D4End(c);
+    }
+
+    /// <summary>
+    /// <c>tpov_00ba:4dc2</c> (id 78), the thrown fireball (CS:4DAF "throws a fireball"): DS:6B39 = 1 (left set); the
+    /// pick (spell 0x2F, ai 1); picked → DS:6B33 = 0x2F, the view redrawn on the thrower (display), the line (row 10,
+    /// pause), the flight (cell 0x12, 1 frame, 30 ms) to the first target (DS:6FEB), the resolution
+    /// <c>:1071</c>(spell 0x2F, strength 0, no removal, damage 15d6 (<c>tpov_00db:1261</c>, the count to DS:6B34),
+    /// element 9) (<see cref="FightSpells.Resolve"/>), then the effect 0x4E removed (<c>tpov_00db:01e9</c>). Not picked:
+    /// nothing more (the effect stays). Before s221 Core ran Curse's acid spit 0x56 here.
+    /// </summary>
+    private void CokThrownFireball(EclCharacter c)
+    {
+        Cells.MultiTarget = 1;
+        if (CotabSpecialFight(78) is not var (f, s))
+            return;
+        if (!BreathPick(f, s, 0x2F))
+            return;
+        D4Line(c, CokEffectTexts.ThrowsFireball, true);
+        if (s.Targets.Count > 0)
+            CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
+        byte damage = DamageDiceRoll(15, 6);
+        CokD4Trace?.Invoke("resolve", null, [(int)F.DamageFlags, 9, (int)damage, 0, 0, 0x2F]);
+        if (!CokD4DamageTraced)
+            s.Resolve(0x2F, 0, false, damage, 9, c);
+        CokD4Trace?.Invoke("remove", c, [0x4E]);
+        RemoveEffect(c, 0x4E);
     }
 
     /// <summary>CoK's handler text "is disrupted" (tpov_0065 CS:37EF). [?] No CoK text catalog resolves it yet.</summary>

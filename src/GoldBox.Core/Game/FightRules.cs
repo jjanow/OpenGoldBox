@@ -583,27 +583,28 @@ public static class FightRules
     /// dying (5), and in a fight (DS:49F3 = 5) combat record +0x0E = over. Else remain 0: unconscious (4). A status other
     /// than okay/animated: in play 0, HP 0, and in a fight the team count of its side − 1 and initiative 0. Else HP = remain.
     /// </summary>
-    public static void InflictDamage(EclCharacter c, byte damage, FightState? fight)
+    public static void InflictDamage(EclCharacter c, int damage, FightState? fight)
     {
-        byte over = 0, remain = 0;
-        if (c[Hp] >= damage)
-            remain = (byte)(c[Hp] - damage);
+        // Int arithmetic through the HP property (wide HP, docs/re/wide-hp.md): the program's bytes are the same below 256.
+        int over = 0, remain = 0;
+        if (c.Hp >= damage)
+            remain = c.Hp - damage;
         else
-            over = (byte)(damage - c[Hp]);
+            over = damage - c.Hp;
         if (over > 9 || (remain == 0 && c[Status] == (byte)CreatureStatus.Animated))
             c[Status] = (byte)CreatureStatus.Dead;
         else if (over > 0)
         {
             c[Status] = (byte)CreatureStatus.Dying;
             if (fight is not null)
-                fight.Record(c)[CombatRecord.Dying] = over;
+                fight.Record(c)[CombatRecord.Dying] = (byte)over; // 1..9 here
         }
         else if (remain == 0)
             c[Status] = (byte)CreatureStatus.Unconscious;
         if (c[Status] is not ((byte)CreatureStatus.Okay or (byte)CreatureStatus.Animated))
         {
             c[InPlay] = 0;
-            c[Hp] = 0;
+            c.Hp = 0;
             if (fight is not null)
             {
                 int side = (sbyte)c[Hostile];
@@ -613,7 +614,7 @@ public static class FightRules
             }
         }
         else
-            c[Hp] = remain;
+            c.Hp = remain;
     }
 
     /// <summary>START 0x31D7: the creature's actions end: initiative, spell, guarding and movement 0.</summary>

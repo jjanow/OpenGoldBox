@@ -183,6 +183,47 @@ public class PodSecretLoadTests
         }
     }
 
+    /// <summary>docs/re/wide-hp.md section 6: a Client SotSB save's <c>hitPoints</c> (HP above 255; its rebuilt records hold
+    /// 255) come over in Load &gt; Secret and Add &gt; Secret; an original SAVGAMx.DAT has none.</summary>
+    [PodAndSotsbFact]
+    public void Secret_load_and_add_keep_hp_above_255_from_a_client_sotsb_save()
+    {
+        var saves = Scratch("widehp");
+        var (_, runner, game) = NewGame();
+        try
+        {
+            var dat = PodSecretLoad.FolderReader(SotsbData.Dir!)("SAVGAMA.DAT")!;
+            var doc = SotsbEngineSave.FromFolders(dat, "SAVGAMA.DAT", new SaveModuleRef { Id = "sotsb" }, SotsbData.Dir!);
+            doc = doc with
+            {
+                Party = [.. doc.Party!.Select(m =>
+                {
+                    var c = new GoldBox.Core.Ecl.EclCharacter(m.Raw, 0x1B7) { HpMax = 320, Hp = 300, HpRolled = 310 };
+                    return m with { Raw = [.. c.Record], HitPoints = SavedHitPoints.Of(c) };
+                })],
+            };
+            var own = Path.Combine(saves, "sotsb", "c.json");
+            Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+            ModuleJson.Write(own, doc);
+
+            var secret = PodModule.SecretSave('C', saves, null)!.Value;
+            Assert.NotNull(secret.Doc);
+            var joined = PodSecretLoad.Load(game, secret.Savgam, secret.Read, secret.Doc);
+            Assert.NotEmpty(joined);
+            Assert.All(joined, m => Assert.Equal((300, 320, 310), (m.Hp, m.HpMax, m.HpRolled)));
+
+            var rows = PodModule.SecretSaveMembers(saves, null, null, []);
+            Assert.NotEmpty(rows);
+            Assert.All(rows, r => Assert.Equal((300, 320, 310), (r.WideHp!.Current, r.WideHp.Max, r.WideHp.Rolled)));
+            Assert.Null(PodModule.SecretSave('A', saves, SotsbData.Dir)!.Value.Doc); // the original file: none
+        }
+        finally
+        {
+            runner.Dispose();
+            Directory.Delete(saves, true);
+        }
+    }
+
     [PodAndSotsbFact]
     public void An_npc_is_dropped_and_a_missing_member_file_skipped()
     {

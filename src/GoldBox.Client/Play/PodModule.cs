@@ -210,7 +210,7 @@ public sealed class PodModule
     /// <see cref="SotsbEngineSave.ToOriginalFiles"/>), else <c>SAVGAMx.DAT</c> in SotSB's game
     /// folder (<paramref name="sotsbGameDir"/>, the library's) with the members' files beside it; null when neither is there.
     /// </summary>
-    public static (byte[] Savgam, Func<string, byte[]?> Read)? SecretSave(char letter, string savesRoot, string? sotsbGameDir,
+    public static (byte[] Savgam, Func<string, byte[]?> Read, EngineSaveDocument? Doc)? SecretSave(char letter, string savesRoot, string? sotsbGameDir,
         IReadOnlyList<string>? moduleSaves = null)
     {
         // the player's own save, then the imported SotSB modules' saves (their game folders' saved games, written at
@@ -226,7 +226,7 @@ public sealed class PodModule
                 if (SotsbEngineSave.IsSotsb(doc))
                 {
                     var files = SotsbEngineSave.ToOriginalFiles(doc, letter);
-                    return (files[0].Bytes, PodSecretLoad.Reader(files));
+                    return (files[0].Bytes, PodSecretLoad.Reader(files), doc); // doc: its hitPoints (wide HP)
                 }
             }
             catch (Exception x) when (x is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
@@ -237,7 +237,7 @@ public sealed class PodModule
         if (sotsbGameDir is null || !Directory.Exists(sotsbGameDir))
             return null;
         var read = PodSecretLoad.FolderReader(sotsbGameDir);
-        return read(SotsbSaveGame.FileName(letter)) is { Length: SotsbSaveGame.Size } dat ? (dat, read) : null;
+        return read(SotsbSaveGame.FileName(letter)) is { Length: SotsbSaveGame.Size } dat ? (dat, read, null) : null;
     }
 
     /// <summary>
@@ -264,7 +264,8 @@ public sealed class PodModule
                 if (party.Contains(name))
                     continue;
                 list.Add(new PodAddCharacter(name, "from saved game " + slot, 0, who,
-                    save.Read(stem + SotsbSaveGame.ItemExtension) ?? [], save.Read(stem + SotsbSaveGame.EffectExtension) ?? []));
+                    save.Read(stem + SotsbSaveGame.ItemExtension) ?? [], save.Read(stem + SotsbSaveGame.EffectExtension) ?? [],
+                    SavedHitPoints.Of(save.Doc, name)));
             }
         }
         return list;
@@ -285,7 +286,7 @@ public sealed class PodModule
         if (pick.Source == PodSaveMenus.Secret)
         {
             if (SecretSave(pick.Letter, savesRoot, sotsbGameDir, sotsbModuleSaves) is { } secret)
-                PodSecretLoad.Load(g, secret.Savgam, secret.Read);
+                PodSecretLoad.Load(g, secret.Savgam, secret.Read, secret.Doc);
         }
         else if (SavePath(pick.Letter.ToString(), savesRoot) is { } path)
             try
@@ -344,7 +345,7 @@ public sealed class PodModule
                 Manager = library is null ? null : names => [.. new AddRosters { Library = library }
                     .Manager(PodCharacterCodec.FormatId, SotsbCharacterCodec.FormatId, "from Secret", names)
                     .Select(c => new PodAddCharacter(c.Name, c.Note, (byte)(c.Format == PodCharacterCodec.FormatId ? 1 : 0),
-                        c.Native.Record, [.. c.Native.Items.SelectMany(i => i)], [.. c.Native.Effects.SelectMany(e => e)]))],
+                        c.Native.Record, [.. c.Native.Items.SelectMany(i => i)], [.. c.Native.Effects.SelectMany(e => e)], c.WideHp))],
             };
             Flow ??= g => new PodGameFlow(g, files, program)
             {

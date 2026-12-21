@@ -1,0 +1,38 @@
+{
+  "tpov_0044:0045": [
+    "W",
+    "CokTemple.Run (condition absent: the text, the cure-anyway question, the box cleared; Raise Dead's race text Msg.CokCannotBeRaised, CoK's 'cannot be raised' CS:065F); CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures); live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:00f2": [
+    "W",
+    "CokTemple.Pay -> CokShop.Pay (pool remainder kept 32-bit, original bug fixed); price line in steel (CS:00A8 ' will only cost ' / CS:00B9 ' steel pieces.', Msg.CokSteelPieces); CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures), VenueTests.Cok_temple_price_is_in_steel; live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:027f": [
+    "W",
+    "CokTemple.Run Blindness (0x21 removed, no lock); also CokTemple.Repair (VenueScreens.cs:227 -> CokRepair, VenueScreens.Cok.cs:31); CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures), Repair_runs_cok_entries_on_cok_offsets; live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:0323": [
+    "W",
+    "CokTemple.Run Disease (six effects under the lock, recalculation 0); also CokTemple.Repair; CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures); live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:044c": [
+    "W",
+    "CokTemple.Run CureLight/Serious/Critical/Heal (dice, Heal amount max HP - HP - 1d4 in int HP on the fixed path, Heal disease lock fixed); CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures), Fixed_heal_amount_uses_int_hit_points; live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run). The callee tpov_00db:21ea is lane D's row: the Client calls fx.RestoreHitPoints (Curse's 23d5 port, byte add, clamped to 255) [?] until a CoK 21ea exists"
+  ],
+  "tpov_0044:0924": [
+    "W",
+    "CokTemple.Run Poison / CurePoison (HP 1 when 0; 0x37, 0x16, 0x0F under the lock; in play 1, status 0); also CokTemple.Repair; CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures), Repair_runs_cok_entries_on_cok_offsets; live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:0a44": [
+    "W",
+    "CokTemple.Run RemoveCurse (DS:6FEB := member, then tpov_00ba:35f5 through ICokTempleCalls); the Client's CokTempleScreen.RemoveCurse runs CotabVenues.RemoveCurse, Curse's tpov_00c2:3605, compared in s221 E2 as the same code as CoK's 35f5 (item fields and effects only, recalc through CoK's CotabRecalculate); CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures); live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:0b32": [
+    "W",
+    "CokTemple.Run StoneToFlesh / StoneToFlesh (status 0, in play 1, HP 1 int); also CokTemple.Repair; CokTempleProgramTests.Cok_temple_matches_the_program (cok_temple_oracle.py, 400 cures), Repair_runs_cok_entries_on_cok_offsets; live: ClientPlayer.cs:1814 (CokItemRules for a CoK kit) -> VenueScreens.cs:212 TempleVenueOf Heal -> CokHeal (VenueScreens.Cok.cs:18, new CokTemple(...).Run)"
+  ],
+  "tpov_0044:0be1": [
+    "P",
+    "the heal list: CokTemple.Cure (ten rows, prices in steel) and Run's row dispatch are oracle-checked (CokTempleProgramTests), but the list screen itself is the Client's shared temple list (VenueScreens.TempleVenueOf), not this routine's drawing: a menu shell, not ported"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+ "tpov_004a:004e": [
+  "W",
+  "C# CokShop.ListPrice + CotabVenues.ListRow; CokShopListProgramTests (oracle cok_shoplist_oracle.py); live: src/GoldBox.Client/Play/VenueScreens.cs:81 StockRows → CokShop.ListPrice"
+ ],
+ "tpov_00a8:2822": [
+  "W",
+  "C# CokShop.Sell/SellPrice; CokShopProgramTests (oracle cok_sell_oracle.py); live: src/GoldBox.Client/Play/CharacterView.cs:524 SellOnPage → CokShop.SellPrice/Sell (CokItemRules set at ClientPlayer.cs:1814)"
+ ],
+ "tpov_00a8:2a2b": [
+  "—",
+  "not a routine: inside Id's strings tpov_00a8:29ce..2a58 (cok-items.md section 12)"
+ ],
+ "tpov_00a8:2a59": [
+  "W",
+  "C# CokShop.Identify; CokShopIdentifyProgramTests (oracle cok_identify_oracle.py); live: src/GoldBox.Client/Play/CharacterView.cs:758 IdentifyOnPage → CokShop.Identify"
+ ],
+ "tpov_00b3:0a81": [
+  "W",
+  "C# CokShop.Take; CokShopTakeProgramTests (oracle cok_take_oracle.py); live: src/GoldBox.Client/Play/Trading.cs:450 MoneyScreens.Take → CokShop.Take (t.CokItemRules)"
+ ],
+ "tpov_00b3:0b95": [
+  "P",
+  "read only, not ported (K2 wound down s221): coin row parser: the picked row's coin kind and its amount-question label"
+ ],
+ "tpov_00b3:0fb1": [
+  "W",
+  "C# CokShop.PoolHasMoney/Loot; CokShopTakeProgramTests (oracle cok_take_oracle.py); live: src/GoldBox.Client/Play/Trading.cs:321 PoolHasMoney → CokShop.PoolHasMoney"
+ ],
+ "tpov_00b3:1005": [
+  "W",
+  "C# CokTreasureMaker.PlusRoll (CokTreasureMaker.cs:38); CokTreasureMakerProgramTests (oracle cok_maker_oracle.py runs it inside :1039); live: EncounterHost.cs:917 → CokTreasureMaker.Make"
+ ]
+}

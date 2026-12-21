@@ -165,6 +165,8 @@ public sealed partial class FightMenu
     /// <summary>Curse's: no magic $4BE5 (word [DS:4FB2]+0x1CA, read by <c>tpov_0057:0788</c>), attacked an ally $7F33
     /// (word [DS:4FB6]+0x666, written by <c>tpov_008d:2f1f</c>; the fight start clears it).</summary>
     public const ushort CotabNoMagicCell = 0x4BE5, CotabAttackedAlliesCell = 0x7F33;
+    /// <summary>CoK <c>tpov_0088:2f12</c>: the NPC byte value the attack-ally answer leaves on its side (meaning [?]).</summary>
+    public const byte CokAllyKept = 0xB3;
     /// <summary>Creature bytes: memorised spells 0x17–0x2B, item count 0xC7.</summary>
     public static readonly CreatureRef SpellsFirst = CreatureField.SpellsMemorised,
         SpellsLast = CreatureField.SpellsMemorised + 20,
@@ -859,6 +861,8 @@ public sealed partial class FightMenu
     /// yes: VM $6E33 = 1 (DS:6DE2 = 1 too, a byte nothing reads), every okay NPC (status 0, 0x84 &gt; 0x7F) becomes
     /// hostile and forgets its target, the teams are counted again. Run under emulation (AiTurnProgramTests; combat-menu.md "Attack-ally check"): the program
     /// tests the attacker's 0x10F, not the defender's (Core had attacked a Quick ally without the question).
+    /// CoK (<c>tpov_0088:2f12</c>, CokAllyProgramTests): the same on CoK offsets, save that a record whose NPC byte
+    /// (+0xE7) is <see cref="CokAllyKept"/> is not turned.
     /// </summary>
     public bool CanAttack(EclCharacter defender)
     {
@@ -874,7 +878,8 @@ public sealed partial class FightMenu
         Fight.Memory.Write(Cotab ? CotabAttackedAlliesCell : AttackedAlliesCell, 1);
         foreach (var x in Fight.List)
         {
-            if (x[FightRules.Status] == 0 && x[CombatRules.Npc] > 0x7F)
+            // CoK tpov_0088:2f12 adds one test: a record whose +0xE7 is 0xB3 stays on its side (what 0xB3 marks: [?])
+            if (x[FightRules.Status] == 0 && x[CombatRules.Npc] > 0x7F && !(Fight.Cok && x[CombatRules.Npc] == CokAllyKept))
             {
                 x[FightRules.Hostile] = 1;
                 Fight.Record(x).Other = null;

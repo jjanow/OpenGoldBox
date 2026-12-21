@@ -563,27 +563,6 @@ public sealed partial class EclVm
                     Memory.PreviousGameMode = Memory.GameMode; // tpov_003c:3753, DS:4FD4 := DS:4FD3 once no NEWECL is pending
                 continue;
             }
-            if (Profile.AreaLoop.ScriptSwitch == EclScriptSwitchShape.Unread)
-            {
-                // A profile whose area loop was not read (CoK): vectors 4, 0 and 1, without PoR's event re-reads, edge
-                // cell and view-mode rules. A NEWECL in vector 4 runs the new block's vector 4 next, as Curse's loop
-                // (CoK DOSBox-X trace s218: block 36's and block 16's vector 4 each switch, block 17's vector 4 runs).
-                ScriptChanged = false;
-                last = RunVector(Profile.InitVector, maxStepsPerRun);
-                if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
-                    return last;
-                if (ScriptChanged)
-                    continue;
-                last = RunVector(0, maxStepsPerRun);
-                if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
-                    return last;
-                if (ScriptChanged)
-                    continue;
-                last = RunVector(1, maxStepsPerRun);
-                if (last.Reason is not (EclStopReason.Exit or EclStopReason.NewScript))
-                    return last;
-                continue;
-            }
             if (ScriptSwitchEventByte?.Invoke(false) is { } ev)
                 Memory.Position.EventByte = ev;
             Memory.Write(EdgeStepCell, 0);
@@ -694,6 +673,7 @@ public sealed partial class EclVm
         };
         Array.Copy(Flags, step.FlagsIn, 6);
         _step = step;
+        Memory.BeginInstruction();
         _loaded.Clear();
         _textOperands = 0;
         EclRunResult? result = null;
@@ -1251,13 +1231,15 @@ public sealed partial class EclVm
             case EclOpcodes.Damage:
             {
                 // P (0x34BB): flags, dice count, sides, bonus, to-hit / save type (low bytes); EclPartyRules.Damage.
-                var v = Values(1, 5);
+                // An operand from an HP read above 255 saturates at 255 instead of wrapping (wide HP: CoK 9010
+                // "DAMAGE by HP", 8E12 HP + 1 via $7F79; EclMemory.WideHp.cs).
+                var v = Values(1, 5, out var b);
                 if (PartyRulesFor("DAMAGE"))
                 {
                     bool killed = SotsbHandlers
-                        ? PartyRules.SotsbDamage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF)
-                        : CokHandlers ? CokRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF)
-                        : PartyRules.Damage(v[0] & 0xFF, v[1] & 0xFF, v[2] & 0xFF, v[3] & 0xFF, v[4] & 0xFF);
+                        ? PartyRules.SotsbDamage(b[0], b[1], b[2], b[3], b[4])
+                        : CokHandlers ? CokRules.Damage(b[0], b[1], b[2], b[3], b[4])
+                        : PartyRules.Damage(b[0], b[1], b[2], b[3], b[4]);
                     if (CokHandlers)
                         LeaveArea = killed; // CoK tpov_003e:2c80: DS:4B57 = 1 when no list member has +0x189 set
                     else if (SotsbHandlers)
@@ -2060,7 +2042,7 @@ public sealed partial class EclVm
         foreach (var m in party.Members)
         {
             // PoR 0x11B HP, 0x111 AC, 0x110 THAC0, 0x9B magic-user level, 0x96 cleric level
-            int s = m[CreatureField.Hp] + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)
+            int s = m.Hp + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)
                     + 8 * m[CreatureField.Levels + 5] + 4 * m[CreatureField.Levels];
             total += s / 10;
         }
@@ -2084,7 +2066,7 @@ public sealed partial class EclVm
             int f = secondClassActive(m);
             int mage = (byte)((sbyte)m[CreatureField.Levels + 5] + (sbyte)m[CreatureField.LevelsOld + 5] * f);
             int cleric = (byte)((sbyte)m[CreatureField.Levels] + (sbyte)m[CreatureField.LevelsOld] * f);
-            int s = m[CreatureField.Hp] + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)
+            int s = m.Hp + 5 * Math.Max(m[CreatureField.Ac] - 60, 0) + 5 * Math.Max(m[CreatureField.Thac0] - 39, 0)
                     + 8 * mage + 4 * cleric;
             total = (total + s / 10) & 0xFF;
         }
@@ -2249,6 +2231,21 @@ public sealed partial class EclVm
         var v = new ushort[count];
         for (int k = 0; k < count; k++)
             v[k] = (ushort)Value(first + k);
+        return v;
+    }
+
+    /// <summary>The operands and their low bytes; a byte saturates at 255 when its operand came from an HP read above
+    /// 255 (<see cref="EclMemory.HpByte"/>).</summary>
+    private ushort[] Values(int first, int count, out int[] bytes)
+    {
+        var v = new ushort[count];
+        bytes = new int[count];
+        for (int k = 0; k < count; k++)
+        {
+            int before = Memory.WideHpReads;
+            v[k] = (ushort)Value(first + k);
+            bytes[k] = Memory.WideHpReads != before && v[k] > 0xFF ? 0xFF : v[k] & 0xFF;
+        }
         return v;
     }
 

@@ -138,7 +138,7 @@ public sealed class PodCampFix(PodCampRest rest)
     {
         short sum = 0;
         foreach (var c in Party)
-            sum += (short)(c.Record[HpMax] - c.Record[Hp]);
+            sum += (short)(c.HpMax - c.Hp);
         return sum;
     }
 
@@ -255,12 +255,12 @@ public sealed class PodCampFix(PodCampRest rest)
         foreach (var c in Party)
         {
             var r = c.Record;
-            if (r[Hp] >= r[HpMax])
+            if (c.Hp >= c.HpMax)
                 continue;
-            int k = r[HpMax] - r[Hp];
+            int k = c.HpMax - c.Hp;
             if ((ushort)n.Pool < k)
                 k = (ushort)n.Pool;
-            if (k != 0 && HealHp(c, (byte)k) && k <= (ushort)n.Pool)
+            if (k != 0 && HealHp(c, k) && k <= (ushort)n.Pool)
                 n.Pool -= k;
         }
     }
@@ -371,14 +371,14 @@ public sealed class PodCampFix(PodCampRest rest)
             {
                 r[Status] = 0;
                 r[InPlay] = 1;
-                r[Hp] = 1;
+                c.Hp = 1;
                 Said(c, Message.Flesh);
                 n.StoneToFlesh--;
             }
             if ((ushort)n.NeutralizePoison > 0 && HasEffect(c, Poisoned))
             {
-                if (r[Hp] == 0)
-                    r[Hp] = 1;
+                if (c.Hp == 0)
+                    c.Hp = 1;
                 RemoveEffect(c, Poisoned, true);
                 RemoveEffect(c, SlowPoison2, true);
                 RemoveEffect(c, SlowPoison1, true);
@@ -390,7 +390,7 @@ public sealed class PodCampFix(PodCampRest rest)
             if (((ushort)n.Resurrection > 0 || (ushort)n.RaiseDead > 0) && r[Status] == 6 && r[Race] != 0)
             {
                 RemoveEffect(c, Poisoned, true);
-                r[Hp] = 1;
+                c.Hp = 1;
                 r[Status] = 0;
                 r[InPlay] = 1;
                 if ((ushort)n.Resurrection > 0)
@@ -440,7 +440,7 @@ public sealed class PodCampFix(PodCampRest rest)
         var r = c.Record;
         if (r[Constitution] > 0)
             r[Constitution]--;
-        byte d = r[HpMax] > r[HpRolled] ? (byte)(r[HpMax] - r[HpRolled]) : (byte)0;
+        int d = Math.Max(0, c.HpMax - c.HpRolled);
         if (r[Constitution] < 14)
             return;
         byte sum = 0;
@@ -457,8 +457,8 @@ public sealed class PodCampFix(PodCampRest rest)
                 sum += lv;
         }
         if (sum > 0)
-            d = (byte)(d / sum);
+            d /= sum;
         if (r[Constitution] < 17 || r[Levels + 2] > 0 || r[Levels + 4] > 0 || r[Levels + 3] > 0)
-            r[HpMax] -= d;
+            c.HpMax -= d;
     }
 }

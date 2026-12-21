@@ -81,13 +81,13 @@ public class CokDispatchTests
     private static EffectHandlers CokEffects() => new(_ => 0) { Cotab = true, Cok = true };
 
     [Fact]
-    public void Own_handler_reports_missing_and_does_nothing()
+    public void Own_handler_76_is_ported_and_full_hp_does_nothing()
     {
         var fx = CokEffects();
         var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
         var before = c.Record.ToArray();
-        fx.CallHandler(4, c, null, false); // tpov_00ba:4ab8, CoK's own
-        Assert.Contains(fx.Diagnostics, d => d.StartsWith("Missing: CoK effect handler 4 (tpov_00ba:4ab8)"));
+        fx.CallHandler(76, c, null, false); // tpov_0065:272a, the gate-in (CokEffectsD6Tests): 0 HP of 0 is not below half
+        Assert.DoesNotContain(fx.Diagnostics, d => d.StartsWith("Missing"));
         Assert.Equal(before, c.Record);
     }
 

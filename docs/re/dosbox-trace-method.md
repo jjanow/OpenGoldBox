@@ -337,12 +337,13 @@ The same trace for CoK (s218; `cok-ecl.md` section 1.5):
   into `SAVE\` as slot A and applies two copy-protection patches.
 - **Handler.** `tools/dosbox/ecltrace_cok.s`: SotSB's format and dump with CoK's cells (PC DS:4B43, buffer DS:4B34,
   flags DS:72E0–72E5, script DS:8846, disk DS:5782; areas through DS:4B28 / 4B2C / 4B30; party list DS:609A, current
-  DS:6096; `P:` = DS:6D85–6D89). CoK's DS cells sit at SotSB's minus about 0x1C9E.
+  DS:6096; `P:` = DS:6D85–6D89; s221: `O:` = the ten words $4BC3–$4BCC at DS:4B28 +0x186, the overland square and the
+  clock, when they change). CoK's DS cells sit at SotSB's minus about 0x1C9E.
 - **Replay.** `CokTraceReplayTests` (`Support/CokTraceReplay.cs`) starts the VM from the dump, copies the running
   block in (CoK's save holds no script bytes), runs `RunLoadedGame` and, after a NEWECL, the profile's switch
   (`EclScriptSwitchShape.Unread`); menu answers queued; steps take the square from the `P:` lines; rolls searched.
-  s218: `start_intro` 80 / 80, `outpost_shop_temple` 133 / 133, `walk_fight_addep` 197 / 304 (the overland square
-  $4BC3 / $4BC4 is not in the `P:` lines [?]).
+  s218: `start_intro` 80 / 80, `outpost_shop_temple` 133 / 133, `walk_fight_addep` 197 / 304; s221: all four match
+  (`walk_fight_addep` 304, `overland_walk` 782 with its `O:` cells checked after each instruction).
 - **Recording.** `tools/scripts/cok_trace_record.sh NAME :N [SAVEDIR] -- KEYS` (env `WORK`, `GOLDBOX_COK_DIR`; boot keys
   in its header); `cok_trace_boot.sh` / `cok_trace_keys.sh` drive a run by hand. Menus take upper-case letters
   (shift+x). Traces, keys and the open walk/fight route: `tests/fixtures-private/cok/dosbox-v1.2/README.md`.

@@ -154,7 +154,7 @@ public sealed class PodCharacterCodec : ICharacterCodec
             }
         if (c.Experience != was.Experience)
             BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(0x172), (uint)c.Experience);
-        Put(r, 0xB2, c.HitPoints.Max); Put(r, 0x1FC, c.HitPoints.Current); Put(r, 0x17C, c.HitPoints.Rolled);
+        PutHp(r, 0xB2, c.HitPoints.Max); PutHp(r, 0x1FC, c.HitPoints.Current); PutHp(r, 0x17C, c.HitPoints.Rolled); // above 255: 255 (CharacterExport.HpCuts reports it)
         for (int i = 0; i < 3; i++)
             PutU16(r, 0x14B + 2 * i, c.Money.GetValueOrDefault(MoneyKinds[i]));
         if (c.Spells is { } sp)

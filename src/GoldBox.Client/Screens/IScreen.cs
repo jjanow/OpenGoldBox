@@ -171,10 +171,10 @@ public static class Chrome
             else
                 Text(f, font, col, row, name.ToUpperInvariant(), nameColour);
             TextRight(f, font, 34, row, (60 - m[CreatureField.Ac]).ToString(CultureInfo.InvariantCulture), Green);
-            var hp = m[CreatureField.Hp].ToString(CultureInfo.InvariantCulture);
+            var hp = m.Hp.ToString(CultureInfo.InvariantCulture);
             // Amiga (hunk 13 +0x3DF6–0x3E0A): hit points below the maximum in colour 8, else 10 (pens 24 / 26), not
             // the DOS colours' usual pens.
-            TextRight(f, font, 38, row, hp, m[CreatureField.Hp] < m[CreatureField.HpMax] ? Yellow : Green);
+            TextRight(f, font, 38, row, hp, m.Hp < m.HpMax ? Yellow : Green);
             row++;
         }
     }

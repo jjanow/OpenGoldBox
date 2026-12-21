@@ -17,6 +17,9 @@ public interface IEncounterData
     /// words; docs/re/item-format.md), or null when not available.
     /// </summary>
     IReadOnlyList<ushort>? RandomItemTable => null;
+    /// <summary>CoK's scroll spell lists for its item maker (DS:423A, <see cref="CokTreasureMaker.ScrollBytes"/>
+    /// bytes), or null when not available.</summary>
+    IReadOnlyList<byte>? CokScrollSpells => null;
     /// <summary>
     /// A byte of the NPC portrait tables in START.EXE's data segment (DS:08C7 heads, DS:08D7/08E1/08EB/08F5 bodies;
     /// ADDNPC, GAME.OVR 0x1F248), or null when not available.

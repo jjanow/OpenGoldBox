@@ -33,7 +33,7 @@ public sealed partial class EffectHandlers
         CotabLine(victim, EffectTexts.SotsbSwallowed, 10, true);
         victim[FightRules.Status] = (byte)CreatureStatus.Dead;
         victim[FightRules.InPlay] = 0;
-        victim[FightRules.Hp] = 0;
+        victim.Hp = 0;
         Fight.SotsbDropEffects(victim, this);
         var map = fight.Geometry as CombatMap;
         if (map is not null && map.Bodies.Any(b => b is not null && ReferenceEquals(b.Creature, victim)))

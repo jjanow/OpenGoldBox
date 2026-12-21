@@ -318,7 +318,7 @@ public sealed class TradeContext
     public string StoredItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb && !PodNames, PodNames).ToUpperInvariant();
 
     /// <summary>The pool holds money (0x25C07, first answer).</summary>
-    public bool PoolHasMoney => Pool.Any(v => v != 0);
+    public bool PoolHasMoney => CokItemRules ? CokShop.PoolHasMoney(Pool) : Pool.Any(v => v != 0); // CoK tpov_00b3:0fb1
 
     /// <summary>Apply a member answer of a menu (previous / next: the program's 0x23819 with Home / End,
     /// <see cref="PartySelection.Select"/>; or a clicked name). Returns false for other answers. SotSB: its pick
@@ -440,14 +440,15 @@ public static class MoneyScreens
             // The program caps the input at the pool's low word (0x25B89) and lets the coin word and weight wrap:
             // original bugs, fixed (user, s48, s50): the pool up to 65535, less what would wrap the character's coin
             // word or weight (shop-format.md "Take").
-            var typed = (t.Dialog.Ask(new TextRequest(prompt, true, 6) { Maximum = TakeMaximum(c, t.Pool[kind], kind) }) as string);
+            var typed = (t.Dialog.Ask(new TextRequest(prompt, true, 6) { Maximum = t.CokItemRules ? CokShop.TakeMaximum(c, t.Pool[kind], kind) : TakeMaximum(c, t.Pool[kind], kind) }) as string);
             t.ShowPageAlone(null);
             // 0x24F1D answers 0 to Escape and to Return with nothing typed (Val of an empty string), and 0x25974 calls
             // 0x25711 with it all the same (0x25BAF): its carry test then refuses a member already over the limit (the
             // message), else every write adds 0 (P + D s47, shop-format.md "Take").
             if (!ushort.TryParse(typed, NumberStyles.None, CultureInfo.InvariantCulture, out var amount))
                 amount = 0;
-            if (!ShopRules.Take(c, t.Pool, kind, amount, Carrying.StrengthAllowance(c)))
+            if (!(t.CokItemRules ? CokShop.Take(c, t.Pool, kind, amount, Carrying.StrengthAllowance(c)) // CoK tpov_00b3:0a81
+                    : ShopRules.Take(c, t.Pool, kind, amount, Carrying.StrengthAllowance(c))))
                 VenueScreens.RowMessageOver(t, page, t.Text[Msg.Overloaded]); // 0x2573C: START 0x2233
         }
     }
@@ -475,7 +476,9 @@ public static class MoneyScreens
         var d = t.Dialog;
         for (bool first = true; ; first = false)
         {
-            int gems = c.Word(Money.Gems), jewels = c.Word(Money.Jewellery);
+            // CoK keeps gems and jewelry at 0xF5 / 0xF7 (tpov_00b3:1929, CokShop.Appraise).
+            int gems = t.CokItemRules ? c.Word(CokShop.Gems) : c.Word(Money.Gems),
+                jewels = t.CokItemRules ? c.Word(CokShop.Jewelry) : c.Word(Money.Jewellery);
             if (gems == 0 && jewels == 0)
             {
                 // The row-24 message with the game's pause, no key (read s173): PoR 0x26661 → root:2233, Curse
@@ -509,6 +512,20 @@ public static class MoneyScreens
                 return;
             }
             bool jewellery = gems == 0 || pick == 1;
+            if (t.CokItemRules)
+            {
+                // CoK tpov_00b3:1929: d100 tpov_00db:1216, Random root:b5d9; a sale is paid in steel (tpov_00b3:01f2).
+                CokShop.Appraise(c, t.Pool, jewellery, () => t.Random(100) + 1, n => (ushort)t.Random(n), (value, canKeep) =>
+                {
+                    d.Show(GameText.Cat(t.Text[jewellery ? Msg.JewelValued : Msg.GemValued], value));
+                    string[] choices = canKeep ? ["SELL", "KEEP"] : ["SELL"];
+                    return d.Menu(choices, t.Text[Msg.YouCan], cancel: 0) == 1;
+                }, Carrying.StrengthAllowance(c), out bool toPool);
+                if (toPool)
+                    CharacterView.RowMessage(t, t.Text[Msg.MoneyToPool]);
+                t.Recalculate(c);
+                continue;
+            }
             ShopRules.Appraise(c, t.Pool, jewellery, t.Random, (value, canKeep) =>
             {
                 d.Show(GameText.Cat(t.Text[jewellery ? Msg.JewelValued : Msg.GemValued], value));

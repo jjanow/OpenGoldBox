@@ -71,7 +71,7 @@ public sealed partial class FightSpells
     {
         var training = recalc.Training();
         PodRecalc ??= (mode, c) => recalc.Abilities(c, (byte)mode);
-        PodHeal ??= (c, amount, flag) => GoldBox.Core.Game.PodRecalc.Heal(c.Record, amount, flag != 0, InCombat);
+        PodHeal ??= (c, amount, flag) => GoldBox.Core.Game.PodRecalc.Heal(c, amount, flag != 0, InCombat);
         PodRestore ??= c => PodRestoration.Restore(c, training, recalc);
         PodWireEffects(Effects, recalc, training);
     }
@@ -83,7 +83,7 @@ public sealed partial class FightSpells
         training ??= recalc.Training();
         var s = fx.PodSeams;
         fx.PodRecalculate ??= (mode, c) => recalc.Abilities(c, (byte)mode);
-        s.Heal ??= (c, amount, flag) => GoldBox.Core.Game.PodRecalc.Heal(c.Record, amount, flag != 0, fx.InCombat);
+        s.Heal ??= (c, amount, flag) => GoldBox.Core.Game.PodRecalc.Heal(c, amount, flag != 0, fx.InCombat);
         s.ClassRecalc ??= recalc.Class;
         s.LevelXp ??= (c, level, cls) => training.ExperienceFor(cls, level);
         s.AddItem ??= (c, item) => c.Items.Add((byte[])item.Clone());

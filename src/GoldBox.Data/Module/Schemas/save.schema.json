@@ -176,6 +176,23 @@
               "string",
               "null"
             ]
+          },
+          "hitPoints": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "current": {
+                "type": "integer"
+              },
+              "max": {
+                "type": "integer"
+              },
+              "rolled": {
+                "type": "integer"
+              }
+            }
           }
         },
         "required": [

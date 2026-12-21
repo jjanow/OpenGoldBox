@@ -152,8 +152,8 @@ public sealed partial class PodEffects
         if ((ElementMask & 1) != 0 && (ElementMask & 8) != 0)
         {
             Calls.Message(c, T("ds:4025+ds:403b"), 10, 1);
-            ushort hp = (ushort)(c[0x1FC] + (ushort)Damage);
-            c[0x1FC] = c[0xB2] < hp ? c[0xB2] : (byte)hp;
+            int hp = c.Hp + (ushort)Damage; // the program's word sum, then its byte; int HP here (wide-hp.md section 3)
+            c.Hp = c.HpMax < hp ? c.HpMax : hp;
         }
         else if ((ElementMask & 4) != 0)
         {

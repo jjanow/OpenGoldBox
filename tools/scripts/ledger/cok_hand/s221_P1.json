@@ -1,0 +1,8 @@
+{
+  "tpov_00a4:4d9e": ["W", "CokTraining.Begin/Lines/LevelUp; CokTrainingProgramTests.Train_matches_the_program (oracle cok_party_oracle.py); live: PartyMenuFlow.Cok.cs:62 Train = CokTrain -> PartyMenuFlow.CokParty.cs CokTrain -> CokTraining.Begin, LevelUp"],
+  "tpov_00a4:4b3a": ["W", "CokTraining.Hp (via LevelUp); CokTrainingProgramTests.Train_matches_the_program (oracle cok_party_oracle.py, dice logged); live: PartyMenuFlow.Cok.cs:62 -> CokTrain -> CokTraining.LevelUp -> Hp"],
+  "tpov_00a4:4789": ["W", "CokTraining.ConBonus; CokTrainingProgramTests.Train_matches_the_program + CokTrainingTests.Negative_con_bonus_divides_signed (oracle cok_party_oracle.py); live: PartyMenuFlow.Cok.cs:62 -> CokTrain -> LevelUp -> Hp -> ConBonus"],
+  "tpov_00a4:5812": ["W", "CokTraining.Knight; CokTrainingProgramTests.Knighthood_matches_the_program (oracle cok_party_oracle.py); live: PartyMenuFlow.Cok.cs:63 ChangeClass = CokKnight -> PartyMenuFlow.CokParty.cs CokKnight -> CokTraining.Knight"],
+  "tpov_00a4:567f": ["W", "CokTraining.Advance; CokTrainingProgramTests.Knighthood_matches_the_program (oracle cok_party_oracle.py, advance mode); live: PartyMenuFlow.Cok.cs:63 -> CokKnight (Change) -> CokTraining.Advance"],
+  "tpov_00ba:0b21": ["P", "CokTraining.Learnable (mode 4 only, read, no oracle test); live: PartyMenuFlow.CokParty.cs CokTrain learn list"]
+}

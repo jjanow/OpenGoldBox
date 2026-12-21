@@ -95,7 +95,7 @@ public sealed class PartyHud(Func<TextFont?> font, Func<bool> on, Func<IReadOnly
             Chrome.Text(f, tf, 12, row, "+" + N(Math.Min(good, 9)), Chrome.Green);
         if (bad > 0)
             Chrome.Text(f, tf, 14, row, "-" + N(Math.Min(bad, 9)), Chrome.LightRed);
-        int hp = c[CreatureFacts.Hp], max = c[CreatureFacts.HpMax];
+        int hp = c.Hp, max = c.HpMax;
         int y = (row + 1) * 8;
         const int barWidth = 48;
         f.FillRect(0, y + 1, barWidth, 5, 8);
@@ -141,7 +141,7 @@ public sealed class PartyHudScreen(TextFont font, IScreenHost host, IReadOnlyLis
             int row = 1 + i * 3;
             Chrome.Text(f, font, 1, row, Fit(c.Name, 15), c[CreatureFacts.InPlay] == 0 ? Chrome.LightRed : Chrome.Cyan);
             Chrome.Text(f, font, 17, row, Fit(CreatureFacts.LevelsText(c), 8), Chrome.White);
-            int hp = c[CreatureFacts.Hp], max = c[CreatureFacts.HpMax];
+            int hp = c.Hp, max = c.HpMax;
             Chrome.Text(f, font, 26, row, $"HP {N(hp)}/{N(max)}", PartyHud.BarColour(hp, max));
             Chrome.Text(f, font, 1, row + 1, $"AC {CreatureFacts.SixtyMinus(c[CreatureFacts.Ac])}", Chrome.Green);
             Chrome.Text(f, font, 7, row + 1, Fit($"EXP {N(CreatureFacts.Experience(c))}", 13), Chrome.Green);

@@ -15,6 +15,81 @@ public class CokAfterCombatTests
     private const int Rec = 0x199;
     private static readonly string? Share_ = CokOracleTests.Find("after_share.json");
     private static readonly string? Award_ = CokOracleTests.Find("after_award.json");
+    private static readonly string? Summary_ = CokOracleTests.Find("after_summary.json");
+
+    public sealed class SummaryFactAttribute : FactAttribute
+    {
+        public SummaryFactAttribute()
+        {
+            if (Summary_ is null)
+                Skip = "needs the private fixture cok/program-v1.2/after_summary.json";
+        }
+    }
+
+    /// <summary>The summary <c>tpov_0047:0b23</c>'s line constants by their offset in the unit (CS:0A00 ...).</summary>
+    private static readonly Dictionary<int, AfterCombatSummary> SummaryLines = new()
+    {
+        [0xA00] = AfterCombatSummary.PartyFled, [0xA14] = AfterCombatSummary.Lost, [0xA2D] = AfterCombatSummary.WonDuel,
+        [0xA44] = AfterCombatSummary.PartyWon, [0xAA0] = AfterCombatSummary.FoundTreasure,
+    };
+
+    private const int BankLine1 = 0xA57, BankLine2 = 0xA7D, ExperienceLine = 0xAED;
+
+    /// <summary>
+    /// <see cref="AfterCombat.CokSummary"/> against <c>tpov_0047:0b23</c> run under emulation (800 cases of random
+    /// DS:43C4, 43C5, 883E, 8844, $7EE6, $4CF5 and share): the same lines on the same rows, the share shown, $7EC7 = 0x80
+    /// after the lost line, and the treasure list and pool emptied after the fled line.
+    /// </summary>
+    [SummaryFact]
+    public void Summary_matches_tpov_0047_0b23()
+    {
+        using var doc = JsonDocument.Parse(File.ReadAllBytes(Summary_!));
+        var fails = new List<string>();
+        int n = 0;
+        foreach (var k in doc.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            var memory = new EclMemory(profile: EclProfiles.Cok12) { Party = new EclParty { CurrentIndex = 0 } };
+            var state = new EncounterState { Duel = k.GetProperty("duel").GetInt32() != 0 };
+            int share = k.GetProperty("share").GetInt32();
+            state.CotabLastShare = share;
+            state.TreasureItems.Add(new byte[0x3F]);
+            var pool = k.GetProperty("poolafter").EnumerateArray().Select(v => v.GetUInt32()).ToArray();
+            state.Money[0] = 5;
+            EncounterHost.WriteCell(memory, AfterCombat.MirrorDuel, (ushort)k.GetProperty("mirror").GetInt32());
+            EncounterHost.WriteCell(memory, AfterCombat.CombatResult, 7);
+            memory.Cells4900[AfterCombat.SotsbNoExperienceCell - 0x4B00] = (ushort)k.GetProperty("noexp").GetInt32();
+            var step = new AfterCombat(memory, state, _ => 0, [])
+            {
+                Flags = new AfterCombat.CotabFlags(HostileFound: k.GetProperty("found").GetInt32() != 0,
+                    Fled: k.GetProperty("fled").GetInt32() != 0, Won: k.GetProperty("won").GetInt32() != 0),
+            };
+            var outcome = step.CokSummary(new AfterCombatOutcome(false, false, false, false, share, 0));
+            var got = new List<string>();
+            if (outcome.Summary == AfterCombatSummary.BankFee)
+                got.AddRange([$"5 {BankLine1:X}", $"7 {BankLine2:X}"]);
+            else
+                got.Add($"3 {SummaryLines.First(p => p.Value == outcome.Summary).Key:X}");
+            if (outcome.ExperienceShown)
+                got.AddRange([$"5 = {outcome.ExperienceShare}", $"7 {ExperienceLine:X}"]);
+            var want = k.GetProperty("lines").EnumerateArray().Select(l =>
+            {
+                var a = l.EnumerateArray().ToArray();
+                return a[1].GetInt32() < 0 ? $"{a[0].GetInt32()} = {a[2].GetInt64()}" : $"{a[0].GetInt32()} {a[1].GetInt32():X}";
+            }).ToList();
+            if (!got.SequenceEqual(want))
+                fails.Add($"case {n}: [{string.Join(", ", got)}] want [{string.Join(", ", want)}]");
+            int result = EncounterHost.ReadCell(memory, AfterCombat.CombatResult);
+            if (result != k.GetProperty("result").GetInt32())
+                fails.Add($"case {n}: $7EC7 {result:X} want {k.GetProperty("result").GetInt32():X}");
+            // the program frees the list's nodes (FreeMem, trapped) and leaves DS:6B28 as it was; the pool is zeroed
+            bool cleared = pool.All(v => v == 0);
+            if (outcome.Summary == AfterCombatSummary.PartyFled && (state.TreasureItems.Count > 0 || state.Money[0] != 0 || !cleared))
+                fails.Add($"case {n}: fled, the treasure list and pool are emptied (program {cleared})");
+            n++;
+        }
+        Assert.True(n >= 800);
+        Assert.True(fails.Count == 0, $"{fails.Count} of {n}:\n" + string.Join("\n", fails.Take(25)));
+    }
 
     public sealed class ShareFactAttribute : FactAttribute
     {

@@ -103,7 +103,7 @@ public static partial class PodHostScreens
         ShellTemple.Run(p, new TempleVenue
         {
             Cures = () => [.. PodTemple.RowSpells.Select(s => spellNames is not null && s - 1 < spellNames.Count ? spellNames[s - 1] : $"SPELL {s}")],
-            HealTitle = () => m.Party?.Current is { } who ? $"{who.Name} {who[CreatureField.Hp]}/{who[CreatureField.HpMax]}" : null,
+            HealTitle = () => m.Party?.Current is { } who ? $"{who.Name} {who.Hp}/{who.HpMax}" : null,
             Heal = row =>
             {
                 if (m.Party?.Current is { } who)

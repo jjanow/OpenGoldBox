@@ -1,0 +1,126 @@
+{
+ "tpov_00e6:34e9": [
+  "W",
+  "CoK's AI direction: Curse's slope tests with strict sides on the four diagonals, so a creature 1-2 squares straight east/west gets 2/6 (Curse 1/5); ported as CombatMap.DirectionTowardCok, taken by DirectionTowardCotab when Cok; CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Slot_cell_and_direction_match_tpov_00e6_34e9 (2400 pairs); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:146 m.DirectionTowardCotab -> CombatMap.cs:708 DirectionTowardCok"
+ ],
+ "tpov_0116:0bcb": [
+  "W",
+  "a record's x: slot (tpov_0116:0c43) entry DS:623F + 4 x slot = CombatMap.Position; CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Slot_cell_and_direction_match_tpov_00e6_34e9; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:146 -> CombatMap.cs:706 Position"
+ ],
+ "tpov_0116:0bf3": [
+  "W",
+  "a record's y: DS:6240 + 4 x slot = CombatMap.Position; CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Slot_cell_and_direction_match_tpov_00e6_34e9; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:146 -> CombatMap.cs:706 Position"
+ ],
+ "tpov_0116:0c43": [
+  "W",
+  "the slot of a record (pointer search DS:68D1 + 4k, k = 1.. until the count DS:6242; 0 if none) = CombatMap.Slot; CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Slot_cell_and_direction_match_tpov_00e6_34e9 (count 0 wraps as CombatMap.Slot's doc says); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:146 -> CombatMap.cs:706 Position -> :62 Slot"
+ ],
+ "tpov_0116:0c1b": [
+  "W",
+  "a record's icon size DS:6242 + 4 x slot = CombatMap.IconSize (slotted records; with no slot the program reads slot 0's byte = the count DS:6242, the port 0: no caller asks for an unplaced record's size); CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Slot_cell_and_direction_match_tpov_00e6_34e9; live: FightMoves.cs:154 CountTargets (from the step chain below) -> CombatMap.cs:660 IconSize; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:222 f.Moves.StepCotab -> FightMoves.Cotab.cs:24 FreeAttacksCotab -> :57 AttacksOfOpportunity -> FightMoves.cs:154"
+ ],
+ "tpov_0116:0493": [
+  "W",
+  "a cell's slot (grid DS:63F3) and terrain (arena DS:6A2E +7), 0/0 off x 0..49 / y 0..24 (signed) = CombatMap.Contents; CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Cell_contents_match_tpov_0116_0493; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:161 CanStepCotab -> :252 ProbeCotab -> CombatMap.cs:168 Contents"
+ ],
+ "tpov_0111:0033": [
+  "W",
+  "the target sort (list DS:6A30, 3-byte entries slot/distance/direction from 1, count DS:6A32): Curse's exchange sort = CombatMap.SortTargets; CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Target_sort_matches_tpov_0111_0033; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:222 f.Moves.StepCotab -> FightMoves.Cotab.cs:24 FreeAttacksCotab -> :57 AttacksOfOpportunity -> FightMoves.cs:154 CountTargets -> CombatMap.cs:660 BuildTargetList -> :621 SortTargets"
+ ],
+ "tpov_0116:0c9d": [
+  "W",
+  "the step probe (Curse's walk, second flag on terrain 0x1D): CombatMap.ProbeCotab with Cok (CombatMap.cs:161 CokProbeSecond); CokMapProgramTests.Probe_matches_tpov_0116_0c9d (cok_map_oracle.py, 400 cases); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:161 CanStepCotab -> :252 map.ProbeCotab -> :262 CanStepCok. Who lays 0x1D in CoK not read [?]"
+ ],
+ "tpov_0116:0375": [
+  "W",
+  "the grid rebuild from the slots (Curse tpov_0121:03e7, data moves only) = CombatMap.Rebuild; run by the program before every probe in cok_map_oracle.py, so CokMapProgramTests.Probe_matches_tpov_0116_0c9d (400 cases, grid rebuilt by C# Rebuild) checks it; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:222 f.Moves.StepCotab -> FightMoves.Cotab.cs:31 MoveOneCotab -> :83 Map.Rebuild"
+ ],
+ "tpov_0088:0000": [
+  "P",
+  "start of round per creature: CoK's one new step is cast allowed (+1) = 0 when the probe tpov_0116:0c9d(rec, 8, one byte for slot and terrain) flags terrain 0x1E: ported as CombatMap.CastBlockedCok, oracle CokCombatMapProgramTests (tools/scripts/cok_c3_map_oracle.py, fixture cok/program-v1.2/c3_map.json, 400 cases each).Cast_block_matches_tpov_0088_0000_probe (400 scenes, 83 blocked); live Fight.cs:266 RoundCok -> Fight.Cok.cs:136 CastBlockedCok. The rest read equal to Curse's FightRules.BeginRound (Fight.Cok.cs:133): dex adjustment tpov_00e6:12f8 = FightRules.DexAdjust (same table), movement tpov_0088:014d = CreatureMovement (base 0x198 + party cell [4B2C]+0x6E4, 1..0x60, x2, trigger 0x12), initiative and surprise mask [4B2C]+0x596 as Initiative; the whole routine is not run under emulation (trigger/attack callees)"
+ ],
+ "tpov_0088:077a": [
+  "P",
+  "one-square move (cost, step), read s221 C3 (decomp) equal to FightMoves.MoveOneCotab (FightMoves.Cotab.cs:69): cost DS:1EE4[terrain x 4] x 3 odd dir / x 2, byte; above +6 then +6 = 0 and the creature still moves; slot moved, rebuild tpov_0116:0375, +0x0F/+0x12 = 0, sound, guards 2c78:068f, out of play or helpless (00e6:0cdb) +6 = 0; no oracle (display callees 06be/096b/0500 untrapped)"
+ ],
+ "tpov_0088:0986": [
+  "P",
+  "role: the free attacks before a step (Curse tpov_008d:0954 = FightMoves.FreeAttacksCotab / AttacksOfOpportunity, FightMoves.Cotab.cs:24/57); CoK variant +57/-19, 8 new branches, not compared [?]"
+ ],
+ "tpov_0088:1a45": [
+  "P",
+  "role: the attack (Curse tpov_008d:19db: the swing on a target, map shown DS:7600 = 1, CombatPlayer.cs:1019); CoK variant +48/-8, 7 new branches, one call to a Curse-only routine, not compared [?]"
+ ],
+ "tpov_0088:1eed": [
+  "P",
+  "role: the AI's cure target search (Curse tpov_008d:1dfe = FightSpells.CureTarget / FindCureTarget); same code on CoK's record offsets (9) per the ledger diff, not hand-checked"
+ ],
+ "tpov_0088:210b": [
+  "P",
+  "role: the first aim of a spell (Curse tpov_008d:201c: FightMenu.cs:1116/1428, FightSpells.Ai.cs:104 the AI's aim with one search tpov_0088:3f9f); same code with 2 array bases and 3 record offsets, not hand-checked"
+ ],
+ "tpov_0088:2337": [
+  "P",
+  "role: the spell's targets by mode (Curse tpov_008d:2231: FightSpells.PickAuto, mode 5 budget pick FightSpells.cs:588); CoK variant +26, 6 new branches, 2 new calls, not compared [?]"
+ ],
+ "tpov_0088:2beb": [
+  "P",
+  "role: a missile's flight (Curse tpov_008d:2bf1 = FlightAnimation / CombatFlight.cs:155, presentation); CoK variant +1/-6, not compared"
+ ],
+ "tpov_0088:3026": [
+  "P",
+  "role: the Aim menu (Curse tpov_008d:3027: FightMenu.cs:1015 range test and _cotabAimTakesCreature); CoK variant +35/-13, 3 new branches, not compared [?]"
+ ],
+ "tpov_0088:33ce": [
+  "P",
+  "role: the manual cursor walk of an aim (Curse tpov_008d:3395 = FightMenu.Manual, FightMenu.Cotab.cs:32); CoK variant +91/-100, not compared [?]"
+ ],
+ "tpov_0088:38d2": [
+  "P",
+  "role: the aim's candidate list (Curse tpov_008d:388f = FightMenu.AimAt, PoR port); CoK variant +27/-6, 2 new branches, 1 new call, not compared [?]"
+ ],
+ "tpov_0088:39ad": [
+  "P",
+  "role: the Aim's step through the candidate list (Curse tpov_008d:3932 = FightMenu.AimStepIndex, FightMenu.cs:1095); same code, data moves only; no CoK oracle"
+ ],
+ "tpov_0088:3f9f": [
+  "P",
+  "role: the target search by range (Curse tpov_008d:3e44, used by the AI's aim FightSpells.Ai.cs:104 and EffectHandlers.CotabArenaNil); CoK variant +28, 4 new branches, 1 new call, not compared [?]"
+ ],
+ "tpov_00e6:31e9": [
+  "P",
+  "role: Bandage with its message (Curse tpov_00ed:335f(1) = PoR's 0xA806 + the 'bandaged' line, MonsterAi.Cotab.cs:70, CombatItemScreens.cs:417); same code on CoK's record offsets (7), not hand-checked"
+ ],
+ "tpov_0047:0ec5": [
+  "P",
+  "role: the after-combat treasure Take loop (Curse tpov_0045:0dfc, loot screen mode 6; calls tpov_0047:0df1 and 004a:034c); same code, data moves only; UI, no oracle"
+ ],
+ "tpov_0047:1b4b": [
+  "N",
+  "empty routine (unit init or empty handler, Curse tpov_0045:1973): nothing to port"
+ ],
+ "tpov_0058:1653": [
+  "N",
+  "empty routine (4 bytes, Curse tpov_0057:137e): nothing to port"
+ ],
+ "tpov_005b:0743": [
+  "W",
+  "the AI's step test: MonsterAi.CanStepCok (MonsterAi.Cok.cs); CokFightAiTests.The_step_test_matches_tpov_005b_0743 (cok_ai_oracle.py, ai_step.json); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:128 CombatMap Cok = Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:484 MoveStep -> MonsterAi.cs:585 MoveStepCotab -> MonsterAi.Cotab.cs:161 CanStepCotab -> :262 CanStepCok"
+ ],
+ "tpov_005b:024b": [
+  "W",
+  "the AI's turn undead gate: MonsterAi.TryTurnUndeadCok (MonsterAi.Cok.cs:61); CokFightAiTests.The_turn_undead_gate_matches_tpov_005b_024b (cok_ai_oracle.py, ai_gate.json); live: PorGame.cs:96 ... Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:161 TryTurnUndead -> :846 TryTurnUndeadCok"
+ ],
+ "tpov_0116:0077": [
+  "P",
+  "display: the view-relative offsets DS:6362/63AA of a slot (x/y less arena +2/+3); same code as Curse's tpov_0121:0077, presentation is ours"
+ ],
+ "tpov_0116:12ef": [
+  "P",
+  "display: sets the arena view +4/+5, draws through tpov_0116:096b, resets; Curse's code, presentation is ours"
+ ],
+ "tpov_0116:0500": [
+  "P",
+  "display: a square's redraw (calls 0493, 06be, 011f:00f7); same code as Curse's tpov_0121:0572, presentation is ours"
+ ]
+}

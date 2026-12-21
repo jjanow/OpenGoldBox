@@ -46,7 +46,7 @@ public sealed partial class AfterCombat
     public Action<EclCharacter>? Recalculate { get; init; }
 
     /// <summary>What Curse's step set that the screens read (DS:4804, 4805, 8B71, 8B76).</summary>
-    public CotabFlags Flags { get; private set; } = new();
+    public CotabFlags Flags { get; internal set; } = new();
 
     /// <summary>Curse's after-combat flags: DS:4804 any monster removed or counted, 4805 fled, 8B71 out of play, 8B76 won, 4FE0 destroyed.</summary>
     public sealed record CotabFlags(bool HostileFound = false, bool Fled = false, int NotInPlay = 0, bool Won = false,
@@ -145,7 +145,7 @@ public sealed partial class AfterCombat
                             case CreatureStatus.Dying:
                                 c[CombatRules.Status] = (byte)CreatureStatus.Unconscious;
                                 break;
-                            case CreatureStatus.Unconscious when c[CombatRules.HpCurrent] != 0:
+                            case CreatureStatus.Unconscious when c.Hp != 0:
                                 SetOkay(c);
                                 break;
                             case CreatureStatus.Unconscious when nonLethal:
@@ -207,7 +207,7 @@ public sealed partial class AfterCombat
     private static void Revive(EclCharacter c)
     {
         SetOkay(c);
-        c[CombatRules.HpCurrent] = 1;
+        c.Hp = 1;
     }
 
     private void RemoveEndedEffect(EclCharacter c, byte id)

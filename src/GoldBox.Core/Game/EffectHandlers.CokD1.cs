@@ -13,10 +13,15 @@ public static class CokEffectTexts
         Immolates = "EffectMsg.CokImmolates", // CS:15C3 (handler 48)
         Explodes = "EffectMsg.CokExplodes", // CS:18A4 (handler 60)
         Stunned = "EffectMsg.CokStunned", // CS:18AE (handler 60)
-        Zapped = "EffectMsg.CokZapped"; // CS:1C47 (handler 66)
+        Zapped = "EffectMsg.CokZapped", // CS:1C47 (handler 66)
+        LosesWeapon = "EffectMsg.CokLosesWeapon", // CS:1DB4 (handler 67)
+        Reflects = "EffectMsg.CokReflects", // CS:2391 (handler 71)
+        BreathesPoison = "EffectMsg.CokBreathesPoison", // tpov_00ba CS:4EDA (handler 84)
+        ThrowsFireball = "EffectMsg.CokThrowsFireball"; // tpov_00ba CS:4DAF (handler 78)
 
     /// <summary>Every key of this group.</summary>
-    public static readonly IReadOnlyList<string> All = [GoesMad, NewForm, Immolates, Explodes, Stunned, Zapped];
+    public static readonly IReadOnlyList<string> All = [GoesMad, NewForm, Immolates, Explodes, Stunned, Zapped, LosesWeapon, Reflects,
+        BreathesPoison, ThrowsFireball];
 }
 
 // CoK's own effect handlers of group D1 (table DS:6B94, ids below 70; docs/re/cok-effects.md sections 2 and 4), read
@@ -70,6 +75,25 @@ public sealed partial class EffectHandlers
                 return true;
             case 0x00651F97:
                 CokDeathThroes(c);
+                return true;
+            case 0x00651DC5:
+                CokLosesWeapon(c);
+                return true;
+            case 0x006523A4:
+                CokReflects(c);
+                return true;
+            case 0x00652665: // id 73: Curse's 0x49 (tpov_0064:16d2), the same code on CoK's cells (DS:6B31, 6B30, 6B2F)
+                if ((F.DamageFlags & 0x20) != 0)
+                {
+                    Nullify(0); // tpov_0065:009b(0)
+                    CotabLine(c, EffectTexts.CotabUnaffected, 10, true); // CS:2657 "is unaffected", row 10, pause
+                }
+                return true;
+            case 0x006526A5:
+                CokDispelChance();
+                return true;
+            case 0x006526BF:
+                CokDragonBane(c);
                 return true;
             default:
                 return null;
@@ -126,7 +150,7 @@ public sealed partial class EffectHandlers
             return false;
         c[Status] = 0;
         c[InPlay] = 1;
-        c[Hp] = hp;
+        c.Hp = hp;
         CotabEffectMessage(c, key);
         FightRules.CountTeams(List?.Invoke() ?? [], F);
         return true;
@@ -285,5 +309,168 @@ public sealed partial class EffectHandlers
             Diag("(b) a host without that part (play wires it): CoK handler 68's death-throes list needs the fight");
         }
         RemoveEffect(c, 0x44);
+    }
+
+    /// <summary>The equipment slots CoK keeps on the record (+0x147 + 4·k, k = 0 the readied weapon, 11 and 12 the
+    /// ammunition slots +0x173 / +0x177), the live array (a handler that clears +0x147 clears slot 0). <c>FightKit</c>
+    /// sets it from <see cref="CokRecalc.Equipment"/>; unset: <see cref="CokWeapon"/> alone, no ammunition.</summary>
+    public Func<EclCharacter, byte[]?[]>? CokEquipment { get; set; }
+
+    /// <summary>DS:6B96: set while the death throes run (<c>tpov_00db:2375</c> stores 1 at <c>:237d</c>, 0 at <c>:2509</c>;
+    /// the fight start and two more places clear it). Only handler 67 reads it (<c>tpov_0065:1e24</c>).</summary>
+    internal bool CokInDeathThroes { get; set; }
+
+    /// <summary>
+    /// <c>tpov_0065:13a9</c>(record): the weapon a blow is made with: nil without a readied weapon (+0x147); else
+    /// <c>tpov_00e6:3111</c>'s pick by the weapon type's item-table byte 14 (DS:5894 + 16·type): bit 0x10 the weapon
+    /// itself, with bit 8 bit 0x01 the ammunition slot +0x173 and bit 0x80 the slot +0x177 (the later wins); none
+    /// picked: the weapon.
+    /// </summary>
+    internal byte[]? CokMissileOf(EclCharacter a)
+    {
+        var eq = CokEquipment?.Invoke(a);
+        var w = eq is not null ? eq[0] : CokWeapon?.Invoke(a);
+        if (w is null)
+            return null;
+        byte flags = Items is { } t ? t[w[0x2E], 14] : (byte)0;
+        byte[]? r = null;
+        if ((flags & 0x10) != 0)
+            r = w;
+        if ((flags & 8) != 0 && eq is not null)
+        {
+            if ((flags & 1) != 0)
+                r = eq[11];
+            if ((flags & 0x80) != 0)
+                r = eq[12];
+        }
+        return r ?? w;
+    }
+
+    /// <summary>
+    /// <c>tpov_0065:1dc5</c> (id 67), the creature disarms the one striking it (the current character DS:6096, not
+    /// the carrier): its blow weapon (<see cref="CokMissileOf"/>), then 1d20 (always rolled); the roll at least the
+    /// striker's Dexterity (+0x17) − 3 (signed), no spell being cast (DS:6B33), a weapon whose +0x36 is 0, not in the
+    /// death throes (DS:6B96) and the two at distance 1 (<c>tpov_00e6:2888</c>): "loses his weapon" (CS:1DB4, row 10,
+    /// pause) on the striker. Unless the weapon's type +0x2E is 6 with +0x31 = 'y': the ready / unready routine
+    /// <c>tpov_00a8:1ea7</c> on it (<see cref="CokItems.Unready"/>), a copy of its 0x3F bytes goes to the end of the
+    /// held-items list DS:609E with the striker as owner (<see cref="EncounterState.CokHeldItems"/>, given back after
+    /// the fight by <c>tpov_0047:185f</c>), the item is unlinked (<c>tpov_00e6:1697</c>) and +0x147 := nil; then the
+    /// striker's panel (<c>tpov_00e6:0af6</c>, display only).
+    /// </summary>
+    private void CokLosesWeapon(EclCharacter c)
+    {
+        var a = Current;
+        var w = a is null ? null : CokMissileOf(a);
+        int roll = Dice(1, 20);
+        if (a is null)
+        {
+            Diag("(b) degenerate: CoK handler 67 with no current character reads 0000:0017; nothing done");
+            return;
+        }
+        if (roll < a[0x17] - 3 || Cells.Spell != 0 || w is null || w[0x36] != 0 || CokInDeathThroes)
+            return;
+        if (Geometry is null)
+        {
+            Diag("(b) a host without that part (play wires it): CoK handler 67's distance needs the combat map; skipped");
+            return;
+        }
+        if (Geometry.Distance(c, a) != 1)
+            return;
+        CokD4Trace?.Invoke("line", a, [CokEffectTexts.LosesWeapon, 10, true]);
+        CotabLine(a, CokEffectTexts.LosesWeapon, 10, true);
+        if (w[0x2E] == 6 && w[0x31] == 0x79)
+            return;
+        CokD4Trace?.Invoke("unready", a, [w]);
+        if (!CokD8UnreadyTraced)
+            CokItems.Unready(a, w, (readied, item) => CokItems.Handler(a, readied, item, new CokItemCalls(this)));
+        if (_attached is { } fight)
+            fight.Encounter.CokHeldItems.Add((a, (byte[])w.Clone()));
+        else
+            Diag("(b) a host without that part (play wires it): CoK handler 67's held-items list needs the fight; the weapon is lost");
+        CokD4Trace?.Invoke("unlink", a, [w]);
+        a.Items.Remove(w);
+        if (CokEquipment?.Invoke(a) is { } eq)
+            eq[0] = null; // +0x147 := nil
+        else
+            Diag("(b) a host without that part (play wires it): CoK handler 67 has no equipment slots to clear");
+    }
+
+    /// <summary>
+    /// <c>tpov_0065:23a4</c> (id 71), spell turning: 1d10 (always rolled); with 1 and the spell's table byte 6
+    /// (DS:31B9 + 16·DS:6B33, <see cref="SpellInfo.Area"/>) below 8, or that byte above 14: "reflects the spell"
+    /// (CS:2391, row 10, no pause) on the carrier, the aim DS:710F / DS:7110 := the caster's (DS:6096) square, every
+    /// entry of the target list (DS:6FEA count, far pointers from DS:6FEB) that is the carrier becomes the caster, the
+    /// sound <c>tpov_00e6:1b5b</c>(0x12) and the bolt <c>tpov_00e6:1ba6</c>(0x1E, 1, carrier square, first target's
+    /// square) (display, <see cref="CokReflected"/>). The program then sets its caller's creature variable to the
+    /// caster (the handler's record is a var parameter): the rest of the class and the caller's damage or effect land
+    /// on the caster (<see cref="CokSetVar"/>, EffectHandlers.CokS4.cs).
+    /// </summary>
+    private void CokReflects(EclCharacter c)
+    {
+        int roll = Dice(1, 10);
+        byte area = SpellTable is { } t ? t[Cells.Spell].Area : (byte)0;
+        if (!((roll == 1 && area < 8) || area > 14))
+            return;
+        var a = Current;
+        CokD4Trace?.Invoke("line", c, [CokEffectTexts.Reflects, 10, false]);
+        CotabLine(c, CokEffectTexts.Reflects, 10, false);
+        if (_attached is not { Spells: FightSpells s } || a is null)
+        {
+            Diag("(b) a host without that part (play wires it): CoK handler 71's target list needs the fight's spells; skipped");
+            return;
+        }
+        if (Map is { } m)
+            s.Aim = m.Position(a);
+        for (int i = 0; i < s.Targets.Count; i++)
+            if (ReferenceEquals(s.Targets[i], c))
+                s.Targets[i] = a;
+        CokD4Trace?.Invoke("sound", c, [0x12]);
+        CokReflected?.Invoke(c, s.Targets.Count > 0 ? s.Targets[0] : null);
+        CokSetVar(a); // tpov_0065:24d0: *var = DS:6096 (the caster)
+    }
+
+    /// <summary>[Test seam] Handler 67's ready / unready call (<c>tpov_00a8:1ea7</c>) is only traced, as the oracle
+    /// traps it (cok_effects_d8_oracle.py).</summary>
+    internal bool CokD8UnreadyTraced { get; set; }
+
+    /// <summary>Display hook (no game state): handler 71's sound and bolt from the carrier to the (new) first target
+    /// (<c>tpov_00e6:1b5b</c>(0x12), <c>tpov_00e6:1ba6</c>(0x1E, 1, ...)).</summary>
+    public Action<EclCharacter, EclCharacter?>? CokReflected { get; set; }
+
+    /// <summary>
+    /// <c>tpov_0065:26a5</c> (id 74): on 1d20 = 1 the spell routine table's entry 41 (<c>CALLF [DS:6EDE]</c>, no
+    /// arguments; DS:6E3A + 4·41 = <c>tpov_00ba:320f</c>, Dispel Magic) runs on the spell state as it stands. Curse's
+    /// 0x4A, which Core ran before, is an empty routine.
+    /// </summary>
+    private void CokDispelChance()
+    {
+        if (Dice(1, 20) != 1)
+            return;
+        if (_attached is { Spells: FightSpells s })
+            s.CokDispelFromEffect();
+        else
+            Diag("(b) a host without that part (play wires it): CoK handler 74's Dispel Magic needs the fight's spells; skipped");
+    }
+
+    /// <summary>
+    /// <c>tpov_0065:26bf</c> (id 75): DS:6B3F := the other creature of the carrier's combat record (+0x183 → +0x0A);
+    /// when its +0x140 bit 0 is set: damage DS:6B30 := 1d12 × 3 + 4 + the carrier's Strength damage
+    /// (<c>tpov_00e6:14b5</c>, <see cref="CokRecalc.StrDamage"/>, read first; a byte) and the attack roll DS:6B3B + 2.
+    /// Curse's 0x4B tests the creature type (= 3) and PoR's Strength table instead.
+    /// </summary>
+    private void CokDragonBane(EclCharacter c)
+    {
+        var o = F.Record(c).Other;
+        Cells.Other = o;
+        if (o is null)
+        {
+            Diag("(b) degenerate: CoK handler 75 with no other creature reads 0000:0140; nothing done");
+            return;
+        }
+        if ((o[0x140] & 1) == 0)
+            return;
+        sbyte bonus = CokRecalc.StrDamage(c);
+        F.PendingDamage = (byte)(Dice(1, 12) * 3 + 4 + bonus);
+        F.AttackRoll += 2;
     }
 }

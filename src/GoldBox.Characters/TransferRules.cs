@@ -134,7 +134,7 @@ public static class TransferRules
             case "encode":
             {
                 var codec = context.Codec(step.Codec ?? throw new FormatException("encode needs codec"));
-                var back = codec.Decode(codec.Encode(c), c.Id) with { History = c.History, Edited = c.Edited };
+                var back = KeepWideHp(c, codec.Decode(codec.Encode(c), c.Id) with { History = c.History, Edited = c.Edited });
                 if (c.Native?.Format != codec.Format)
                     changes.AddRange(Differences(c, back).Select(d => d + why));
                 else
@@ -153,7 +153,7 @@ public static class TransferRules
                     FixStrength = step.Fixes.Contains(CotabPorImport.StrengthFix),
                     ThiefResidue = step.Fixes.Contains(CotabPorImport.ThiefResidueFix) ? 0 : 7,
                 });
-                var after = new CotabCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited };
+                var after = KeepWideHp(c, new CotabCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 if (after.Abilities.StrExc < c.Abilities.StrExc)
                     changes.Add($"exceptional Str capped at Curse's {c.Race} limit {after.Abilities.StrExc}{why}");
@@ -167,7 +167,7 @@ public static class TransferRules
                     "the Curse → SotSB transfer needs the player's Secret of the Silver Blades program (START.EXE): give its folder");
                 var curse = new CotabCharacterCodec().Encode(c);
                 var native = SotsbCurseTransfer.Convert(curse.Record, ds, context.SotsbRecalc);
-                var after = new SotsbCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited };
+                var after = KeepWideHp(c, new SotsbCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 if (c.Items.Count > 0)
                     changes.Add($"{c.Items.Count} items left behind (SotSB reads no Curse items){why}");
@@ -179,7 +179,7 @@ public static class TransferRules
                     throw new ArgumentException($"{c.Name}: PoD imports SotSB characters only");
                 var sotsb = new SotsbCharacterCodec().Encode(c);
                 var native = PodSotsbTransfer.Convert(sotsb, context.PodRecalcs);
-                var after = new PodCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited };
+                var after = KeepWideHp(c, new PodCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 int bundles = c.Items.Count(i => i.Raw is { Length: > 0x2E } raw && raw[0x2E] == 0x49);
                 if (bundles > 0)
@@ -189,6 +189,19 @@ public static class TransferRules
             default:
                 throw new FormatException($"unknown transfer step '{step.Op}'");
         }
+    }
+
+    /// <summary>
+    /// HP above 255 through a one-byte record (wide HP, docs/re/wide-hp.md section 6): each field the record could only
+    /// hold as 255 and that came out of the step as 255 keeps its whole value, so a transfer never cuts it; a field
+    /// the step changed (a conversion's own rule) stays as the step made it.
+    /// </summary>
+    public static CharacterDocument KeepWideHp(CharacterDocument before, CharacterDocument after)
+    {
+        var (b, a) = (before.HitPoints, after.HitPoints);
+        static int Keep(int was, int now) => was > 255 && now == 255 ? was : now;
+        var hp = a with { Current = Keep(b.Current, a.Current), Max = Keep(b.Max, a.Max), Rolled = Keep(b.Rolled, a.Rolled) };
+        return hp == a ? after : after with { HitPoints = hp };
     }
 
     /// <summary>The changes between two versions of a character, in words (the transfer preview).</summary>

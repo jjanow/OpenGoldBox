@@ -144,6 +144,9 @@ public sealed partial class EclMemory
                 }
                 if (PodRecord(a) is not { } r)
                     return 0;
+                // A byte read of an HP field gives the int property (wide HP, docs/re/wide-hp.md section 3 point 6).
+                if (!word && Party?.Current?.HpAt(off) is { } hp)
+                    return HpRead(hp);
                 return word ? (ushort)(r[off] | (r[off + 1] << 8)) : r[off];
             }
             case 2:
@@ -188,7 +191,7 @@ public sealed partial class EclMemory
             case 2:
             {
                 int off = a - 0x8000;
-                PodStore(_script, off, (byte)value, "script", a);
+                PodStore(_script, off, word ? (byte)value : HpByte(value), "script", a);
                 if (word)
                 {
                     if (off + 1 < _script.Length)
@@ -260,7 +263,8 @@ public sealed partial class EclMemory
                 }
                 break;
         }
-        PodStore(_podGlobals, a - 1, (byte)value, "globals", a);
+        // A byte store of a value from an HP read above 255 saturates (wide HP, EclMemory.WideHp.cs: block 75 $882A).
+        PodStore(_podGlobals, a - 1, word ? (byte)value : HpByte(value), "globals", a);
         if (word)
         {
             if (a == 0x0400)
@@ -300,8 +304,16 @@ public sealed partial class EclMemory
                 PodStore(r, 0x1ED, (byte)value, "record", a);
                 PodStore(r, 0x1EE, (byte)((byte)value == 0 ? 1 : 0), "record", (ushort)(a + 1));
                 return;
+            case 0x1FC when Party?.Current is { } c:
+            {
+                // HP: the whole word through the int property (wide HP; the program keeps the low byte).
+                int old = c.Hp;
+                c.Hp = value;
+                Written?.Invoke(new EclMemoryWrite(a, "record", HpCell(old), value));
+                return;
+            }
             default:
-                PodStore(r, off, (byte)value, "record", a);
+                PodStore(r, off, HpByte(value), "record", a);
                 return;
         }
     }

@@ -1,0 +1,58 @@
+{
+  "tpov_00ba:4eea": [
+    "W",
+    "id 84 CokPoisonBreath (EffectHandlers.CokD2.cs:286; cone FightSpells.CokE.cs:294 CokCone); CokEffectsD7Tests.Breath_handlers_match_the_program (oracle cok_effects_d7_oracle.py, effects_d7.json, 80 trials per handler: calls, saves, damage, count, DS:6B31, DS:6B39; pick answered from the case, cone run for real); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:464 Trigger(0x0E, class 14 holds ids 0x4E 0x54 0x55 0x5A, EffectHandlers.CokI.cs:34) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 -> EffectHandlers.CokD2.cs:161 CokPoisonBreath; pick in play: CotabSpecialPick (FightSpells.PickAuto)"
+  ],
+  "tpov_00ba:4dc2": [
+    "W",
+    "id 78 CokThrownFireball (EffectHandlers.CokD2.cs:399); CokEffectsD7Tests.Breath_handlers_match_the_program (oracle cok_effects_d7_oracle.py, effects_d7.json, 80 trials per handler: calls, saves, damage, count, DS:6B31, DS:6B39; pick answered from the case, cone run for real), 15d6 per die, resolution and removal 0x4E traced; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:464 Trigger(0x0E, class 14 holds ids 0x4E 0x54 0x55 0x5A, EffectHandlers.CokI.cs:34) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 -> EffectHandlers.CokD2.cs:164 CokThrownFireball"
+  ],
+  "tpov_00ba:50cf": [
+    "W",
+    "id 85 CokLightningBreath (EffectHandlers.CokD2.cs:352); CokEffectsD7Tests.Breath_handlers_match_the_program (oracle cok_effects_d7_oracle.py, effects_d7.json, 80 trials per handler: calls, saves, damage, count, DS:6B31, DS:6B39; pick answered from the case, cone run for real), bolt hit :39bb and bolt :3a6f traced with DS:6B31 and the aim; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:464 Trigger(0x0E, class 14 holds ids 0x4E 0x54 0x55 0x5A, EffectHandlers.CokI.cs:34) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 -> EffectHandlers.CokD2.cs:167 CokLightningBreath"
+  ],
+  "tpov_00ba:5227": [
+    "W",
+    "id 90 CotabConeBreath under Cok (EffectHandlers.CotabSpecials.cs:263, element 0x30, spell 0x3D, cone length 6 width 1, side test tpov_00e6:2666 = FightSearch.EnemySide matched); CokEffectsD7Tests.Breath_handlers_match_the_program (oracle cok_effects_d7_oracle.py, effects_d7.json, 80 trials per handler: calls, saves, damage, count, DS:6B31, DS:6B39; pick answered from the case, cone run for real); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:464 Trigger(0x0E, class 14 holds ids 0x4E 0x54 0x55 0x5A, EffectHandlers.CokI.cs:34) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 -> EffectHandlers.CokD2.cs:172 CotabConeBreath"
+  ],
+  "tpov_00ba:1903": [
+    "W",
+    "FightSpells.CokE.cs:294 CokCone (CotabCone, FightSpells.CotabCone.cs:108, plus the width-0xFF area search overwriting the list start); CokEffectsD7Tests.Cone_1903_matches_the_program (effects_d7.json, 300 trials, widths 1/2/3/0xFF, lengths 1..8, big icons, obstacles: all match but the program's stack residues, rule (b): the aim on the caster's own square, and widths 2/3 with nothing on the main line (side direction BP-0x76 never set; Core takes the main line's direction, Curse's fix)); callers live: EffectHandlers.CokD2.cs:308 (id 84 chain as tpov_00ba:4eea) and CotabSpecials.cs:289 (id 90, width 1 = the same code); tpov_00ba:44ed and :546e call it too (not this lane's rows)"
+  ],
+  "tpov_00ba:2877": [
+    "P",
+    "read s221 D: the same logic as Curse tpov_00c2:2681 (Resolve with the same text arguments, AddEffect 0x17 on the first target), CoK cells; runs Curse's port through CokVariant (FightSpells.CokTable.cs:43) with the variant diagnostic; missing: a CoK oracle"
+  ],
+  "tpov_00ba:418e": [
+    "P",
+    "read s221 D: the same logic as Curse tpov_00c2:42d0 (FightSpells.CotabPoison): the record's other pointer +0x183 (Curse +0x18D), trigger class 9 via 057c, effect 0x40; runs through CokVariant (FightSpells.CokTable.cs:83); missing: a CoK oracle"
+  ],
+  "tpov_00ba:42f3": [
+    "P",
+    "read s221 D: the same logic as Curse tpov_00c2:47dc (FightSpells.CotabCharmMonsters) on CoK's target list DS:6FEA and its 2447 check; runs through CokVariant (FightSpells.CokTable.cs:96); missing: a CoK oracle"
+  ],
+  "tpov_00ba:575d": [
+    "P",
+    "read s221 D: Curse tpov_00c2:63ff with charges at +0x2F (Curse +0x30) and threshold 100 (Curse 0xD2); no C# port of 63ff exists; callers tpov_00a8:24d7, tpov_00af:0b71 [?]"
+  ],
+  "tpov_0065:0082": [
+    "N",
+    "unit initialisation only (8 instructions), nothing to port"
+  ],
+  "tpov_00db:0c95": [
+    "P",
+    "read s221 D: the same logic as Curse tpov_00e3:0d03, with CoK's direction tables DS:1ED6/1EDF and default DS:609A; called from tpov_00db:0dc3 (CoK's terrain, = Curse 0e47) at :0e9f and :0f5a; Core's EffectHandlers.CotabCloudCaster (Curse port, its cell pairing fixed); missing: a CoK caller test"
+  ],
+  "tpov_00ba:4ab8": [
+    "P",
+    "not ported (stub EffectHandlers.CokTable.cs CokEffect_00BA4AB8); reading in LANE-NOTES-D.md (lane C1's plus D2's)"
+  ],
+  "tpov_00db:21ea": [
+    "P",
+    "EffectHandlers.Cok.cs:22 CokRestoreHitPoints (int HP, the byte-wrap bug fixed, docs/re/original-bugs.md); RestoreHitPoints (EffectHandlers.cs:788) and CotabRestoreHitPoints (:825) forward to it under Cok, so CotabVenues and the heal spells FightSpells.CotabLow.cs:76 and :88 reach it; Client temple VenueScreens.Cok.cs:85; CokEffectsE2Tests (hand-reading, no oracle); missing: an oracle on CoK offsets"
+  ],
+  "tpov_00ba:20f8": [
+    "P",
+    "FightSpells.CokE.cs:157 CokCharmPerson (from the CoK spell switch FightSpells.CokE.cs:111); CokEffectsE2Tests Charm_person_* (hand-reading, no oracle); missing: an oracle"
+  ]
+}

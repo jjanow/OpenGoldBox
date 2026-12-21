@@ -26,8 +26,9 @@ public interface ICokTempleCalls
     void RemoveEffect(EclCharacter c, byte id, bool locked);
     /// <summary><c>tpov_00db:1743</c>(n, member): an ability recalculation (0 after the disease cure, 1 and 2 after Heal) <c>[?]</c> which ability each is.</summary>
     void Recalculate(EclCharacter c, int which);
-    /// <summary><c>tpov_00db:21ea</c>(0, n, member): hit points restored.</summary>
-    void RestoreHitPoints(EclCharacter c, byte amount);
+    /// <summary><c>tpov_00db:21ea</c>(0, n, member): hit points restored. The program's amount is a byte; the fixed
+    /// Heal's can be above 255 on a member with more hit points (int HP, backlog step 20).</summary>
+    void RestoreHitPoints(EclCharacter c, int amount);
     /// <summary><c>tpov_00ba:35f5</c> with DS:6FEB := the member: the Remove Curse spell routine.</summary>
     void RemoveCurse(EclCharacter c);
     /// <summary><c>tpov_00db:1216</c>(sides, count): the dice.</summary>
@@ -145,15 +146,7 @@ public sealed class CokTemple(ICokTempleCalls calls)
                 break;
             case Cure.Poison: // :0924
                 if (applies)
-                {
-                    if (r[Hp] == 0)
-                        r[Hp] = 1;
-                    calls.RemoveEffect(c, 0x37, true);
-                    calls.RemoveEffect(c, 0x16, true);
-                    calls.RemoveEffect(c, 0x0F, true);
-                    r[InPlay] = 1;
-                    r[Status] = 0;
-                }
+                    CurePoison(c);
                 break;
             case Cure.RaiseDead:
                 if (applies)
@@ -164,14 +157,69 @@ public sealed class CokTemple(ICokTempleCalls calls)
                 break;
             case Cure.StoneToFlesh: // :0b32
                 if (r[Status] == 7)
-                {
-                    r[Status] = 0;
-                    r[InPlay] = 1;
-                    r[Hp] = 1;
-                }
+                    StoneToFlesh(c);
                 break;
         }
         return true;
+    }
+
+    /// <summary>The poison entry's effect (<c>:0924</c>, poisoned): HP 1 when 0; 0x37, 0x16, 0x0F removed under the
+    /// lock; in play 1, status 0.</summary>
+    private void CurePoison(EclCharacter c)
+    {
+        if (c.Hp == 0)
+            c.Hp = 1;
+        calls.RemoveEffect(c, 0x37, true);
+        calls.RemoveEffect(c, 0x16, true);
+        calls.RemoveEffect(c, 0x0F, true);
+        c.Record[InPlay] = 1;
+        c.Record[Status] = 0;
+    }
+
+    /// <summary>Stone to Flesh's effect (<c>:0b32</c>, status 7): status 0, in play 1, HP 1.</summary>
+    private static void StoneToFlesh(EclCharacter c)
+    {
+        c.Record[Status] = 0;
+        c.Record[InPlay] = 1;
+        c.Hp = 1;
+    }
+
+    /// <summary>
+    /// The 1992 temple's REPAIR on CoK's records (backlog step 18b merge step 8; docs/re/rules-1992.md section 1; CoK's
+    /// program has no REPAIR): free, every member at once, PoD's steps with CoK's own entries (no payment, no question,
+    /// no message): blindness 0x21 removed (<c>:027f</c>); any of the six diseases: all six under the lock and the
+    /// recalculation 0 (<c>:0323</c>); poisoned (0x37): the poison entry's effect (<c>:0924</c>); dead (status 6 or 1)
+    /// and of a race Raise Dead takes (0x5A signed 2 or more): Raise Dead's effect (<c>:0688</c>); stoned (7): Stone to
+    /// Flesh's (<c>:0b32</c>); then HP := max HP where <paramref name="rule"/> restores it (int HP) and an unconscious
+    /// member (4) back in play. PoD's Restoration step has no CoK temple entry <c>[?]</c>.
+    /// </summary>
+    public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
+    {
+        foreach (var c in party)
+        {
+            var r = c.Record;
+            if (Applies(Cure.Blindness, c))
+                calls.RemoveEffect(c, 0x21, false);
+            if (Applies(Cure.Disease, c))
+            {
+                foreach (var d in Diseases)
+                    calls.RemoveEffect(c, d, true);
+                calls.Recalculate(c, 0);
+            }
+            if (Applies(Cure.Poison, c))
+                CurePoison(c);
+            if (Applies(Cure.RaiseDead, c))
+                RaiseDead(c);
+            if (r[Status] == 7)
+                StoneToFlesh(c);
+            if (rule.RestoresHp(r[Status]))
+                c.Hp = c.HpMax;
+            if (r[Status] == 4)
+            {
+                r[Status] = 0;
+                r[InPlay] = 1;
+            }
+        }
     }
 
     /// <summary>
@@ -196,7 +244,8 @@ public sealed class CokTemple(ICokTempleCalls calls)
 
     /// <summary>
     /// Heal (<c>:044c(4)</c>): HP restored by max HP − HP − 1d4, then blindness 0x21, the six diseases and 0x44
-    /// removed, recalculations 1 and 2. The amount is 0 when HP + 1d4 is above max HP (CoK checks; Curse's wraps).
+    /// removed, recalculations 1 and 2. The amount is 0 when HP + 1d4 is above max HP (CoK checks; Curse's wraps); the
+    /// program's is a byte of the record bytes, ours an int of the int HP (no wrap above 255).
     /// <b>Original bug, fixed (as Curse's):</b> the diseases go without the lock DS:6B38 the disease entry sets; here
     /// under it (<see cref="AsProgram"/> keeps the program's way).
     /// </summary>
@@ -204,7 +253,9 @@ public sealed class CokTemple(ICokTempleCalls calls)
     {
         var r = c.Record;
         byte d = calls.Dice(4, 1);
-        byte amount = r[HpMax] < r[Hp] + d ? (byte)0 : (byte)(r[HpMax] - r[Hp] - d);
+        int amount = AsProgram
+            ? (r[HpMax] < r[Hp] + d ? (byte)0 : (byte)(r[HpMax] - r[Hp] - d))
+            : Math.Max(0, c.HpMax - c.Hp - d);
         calls.RestoreHitPoints(c, amount);
         calls.RemoveEffect(c, 0x21, false);
         foreach (var x in Diseases)
@@ -231,7 +282,7 @@ public sealed class CokTemple(ICokTempleCalls calls)
         var r = c.Record;
         calls.RemoveEffect(c, 0x20, true);
         calls.RemoveEffect(c, 0x37, true);
-        r[Hp] = 1;
+        c.Hp = 1;
         r[Status] = 0;
         r[InPlay] = 1;
         byte oldCon = r[Con];
@@ -244,7 +295,7 @@ public sealed class CokTemple(ICokTempleCalls calls)
                 r[ConPermanent]--;
             if (CokAbilities.ConstitutionHitPoints(c, oldCon, ClassLevels) is { } before
                 && CokAbilities.ConstitutionHitPoints(c, con, ClassLevels) is { } after && before > after)
-                r[HpMax] = (byte)Math.Max(1, r[HpMax] - (before - after));
+                c.HpMax = Math.Max(1, c.HpMax - (before - after));
             return;
         }
         byte d = r[HpRolled] < r[HpMax] ? (byte)(r[HpMax] - r[HpRolled]) : (byte)0;

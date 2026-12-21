@@ -1,3 +1,4 @@
+using GoldBox.Core.Game;
 using GoldBox.Data.Cok;
 using GoldBox.Data.Por;
 using GoldBox.Data.Module.Por;
@@ -28,7 +29,7 @@ public static class CokProgramImport
         if (program.Program.Overlay is not null)
             im.Read.Add("GAME.OVR");
 
-        var texts = program.ItemWords();
+        var texts = program.Texts();
         ModuleJson.Write(im.Out(TextDocument.RelativePath), new TextDocument
         {
             Strings = new Dictionary<string, string>(texts.OrderBy(kv => kv.Key, StringComparer.Ordinal)),
@@ -38,8 +39,13 @@ public static class CokProgramImport
         report.Texts = texts.Count;
         if (texts.Count == 0)
             report.Notes.Add("text/en.json: the item name words were not found (items show no names)");
-        report.Notes.Add("text/en.json: item words, spell names and the page prompt only; the overlay's messages are not " +
-                         "catalogued yet (re/cok-program-tables.md section 1)");
+        report.Notes.Add("text/en.json: item words, spell names, the page prompt, the after-combat summary, the Ready refusals and the start menu's Drop/Add/roster lines " +
+                         "(CokTextCatalog) only; the overlay's other messages are not catalogued yet (re/cok-program-tables.md section 1)");
+
+        if (program.ViewTables() is { } view)
+            ModuleJson.Write(im.Out(ViewTablesDocument.RelativePath), ViewTablesDocument.From(view));
+        else
+            report.Notes.Add("START.EXE: wall-piece table not found in the expanded image: no rules/view.json");
 
         var set = Decode(program);
         var ds = program.Program.Ds.ToArray();
@@ -74,7 +80,12 @@ public static class CokProgramImport
                     l.ThiefDex, Profile, classLevels: o.ClassLevels, slotGains: gains))
                 : null,
             AiSteps = o.AiSteps is { } ai && ai + 5 * 7 <= ds.Length ? PorRulesTables.DecodeAiSteps(ds, ai, Profile) : null,
-            RandomItems = o.RandomItems is { } ri ? Guarded(() => PorRulesTables.DecodeRandomItems(ds, ri, Profile)) : null,
+            RandomItems = o.RandomItems is { } ri ? Guarded(() => PorRulesTables.DecodeRandomItems(ds, ri, Profile) with
+            {
+                ScrollSpellsDsOffset = o.ScrollSpells is { } ss && ss + CokTreasureMaker.ScrollBytes <= ds.Length ? ss : null,
+                ScrollSpells = o.ScrollSpells is { } s2 && s2 + CokTreasureMaker.ScrollBytes <= ds.Length
+                    ? [.. ds.AsSpan(s2, CokTreasureMaker.ScrollBytes).ToArray().Select(b => (int)b)] : null,
+            }) : null,
             Creation = Creation(ds, o.ClassesByRace),
             TurnUndead = CokFightTables.TurnUndeadBase(program.Program) is { } tu
                          && tu + CokFightTables.TurnUndeadLength <= ds.Length

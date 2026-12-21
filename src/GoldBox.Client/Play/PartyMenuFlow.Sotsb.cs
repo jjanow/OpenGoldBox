@@ -373,13 +373,17 @@ public sealed partial class PartyMenuFlow
     /// character's name (h0:2861c), the new file name up to 15 characters (h0:1d39a); both stems by h0:1714a (<see cref="GoldBox.Data.Module.Sotsb.SotsbSaveGame.AmigaRosterStem"/>)
     /// and never copied over the record's name; Escape there (the line input h0:3e136 returns 0) writes nothing: false.
     /// </summary>
-    private bool SotsbWriteRoster(EclCharacter c)
+    private bool SotsbWriteRoster(EclCharacter c) => WriteWho(Sotsb!.RosterFolder, ST, c);
+
+    /// <summary>SotSB's roster writer <c>tpov_00f8:0da0</c> (<see cref="SotsbWriteRoster"/>); CoK's <c>tpov_009e:0bed</c>
+    /// is the same routine (read s221), with its module's texts (<paramref name="text"/>: a <c>PartyMsg.</c> key).</summary>
+    private bool WriteWho(string folder, Func<string, string?> text, EclCharacter c)
     {
-        var hooks = Sotsb!;
+        var ST = text;
         // The Amiga's writer strips seven more characters than DOS's (h0:1714a, s169).
         Func<string, string> stemOf = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem;
         string stem = stemOf(c.Name);
-        while (stem.Length > 0 && File.Exists(Path.Combine(hooks.RosterFolder, stem + ".WHO")))
+        while (stem.Length > 0 && File.Exists(Path.Combine(folder, stem + ".WHO")))
         {
             string question = (ST("Overwrite") ?? "OVERWRITE ") + stem + (ST("OverwriteEnd") ?? "? ");
             if (YesNo(question))
@@ -401,7 +405,7 @@ public sealed partial class PartyMenuFlow
         }
         try
         {
-            SotsbRosterFiles.Write(hooks.RosterFolder, stem, c);
+            SotsbRosterFiles.Write(folder, stem, c);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -450,22 +454,27 @@ public static class SotsbRosterFiles
     /// (a 16-byte Pascal string); a file is left out when the NPC byte (<see cref="SotsbAddSources.NpcByte"/>) is above
     /// 0x7F or its name, padded to 15, is a member's. The row is the name padded to 15 with spaces.
     /// </summary>
-    public static List<(string File, string Shown)> List(string folder, SotsbAddSources.Mode mode, IEnumerable<string> members)
+    public static List<(string File, string Shown)> List(string folder, SotsbAddSources.Mode mode, IEnumerable<string> members) =>
+        List(folder, mode == SotsbAddSources.Mode.Curse ? ".GUY" : ".WHO", SotsbAddSources.Size(mode), SotsbAddSources.NpcByte(mode), members);
+
+    /// <summary>The scan for files of <paramref name="ext"/> and <paramref name="size"/> bytes whose
+    /// <paramref name="npcByte"/> is below 0x80 (CoK's <c>tpov_009e:0453</c>: <c>.WHO</c>, 409 bytes,
+    /// <see cref="Core.Game.CokStartMenu.RosterNpcByte"/>).</summary>
+    public static List<(string File, string Shown)> List(string folder, string ext, int size, int npcByte, IEnumerable<string> members)
     {
         var list = new List<(string, string)>();
         if (!Directory.Exists(folder))
             return list;
         var names = members.Select(n => n.PadRight(15)).ToHashSet();
-        string ext = mode == SotsbAddSources.Mode.Curse ? ".GUY" : ".WHO";
         foreach (var f in Directory.EnumerateFiles(folder).Where(f => Path.GetExtension(f).Equals(ext, StringComparison.OrdinalIgnoreCase))
                      .Order(StringComparer.OrdinalIgnoreCase))
         {
             var b = File.ReadAllBytes(f);
-            if (b.Length != SotsbAddSources.Size(mode))
+            if (b.Length != size)
                 continue;
             int n = Math.Min(b[0], (byte)15);
             var name = System.Text.Encoding.Latin1.GetString(b, 1, n);
-            if (b[SotsbAddSources.NpcByte(mode)] > 0x7F || names.Contains(name.PadRight(15)))
+            if (b[npcByte] > 0x7F || names.Contains(name.PadRight(15)))
                 continue;
             list.Add((Path.GetFileName(f), name.PadRight(15)));
         }

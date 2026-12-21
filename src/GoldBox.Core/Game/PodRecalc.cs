@@ -210,13 +210,24 @@ public sealed class PodRecalc
     {
         if (ConstitutionHitPoints(r, con) is not { } acc)
             return; // PoD :1b2a divides by zero (no current class level): a run-time error; the record is left as it is
-        byte old = r[0xB2];
-        r[0xB2] = (byte)(r[0x17C] + acc);
-        byte now = r[0xB2];
-        if (now > old)
-            r[0x1FC] = (byte)(r[0x1FC] + (now - old));
-        if (now < old)
-            r[0x1FC] = r[0x1FC] > old - now ? (byte)(r[0x1FC] - (old - now)) : (byte)0;
+        if (_owners.TryGetValue(r, out var who))
+        {
+            // the record's character: HP through its int properties (wide-hp.md section 3), the program's sums in bytes
+            int before = who.HpMax, after = who.HpRolled + acc;
+            who.HpMax = after;
+            if (after != before)
+                who.Hp = Math.Max(0, who.Hp + (after - before));
+        }
+        else
+        {
+            byte old = r[0xB2];
+            r[0xB2] = (byte)(r[0x17C] + acc);
+            byte now = r[0xB2];
+            if (now > old)
+                r[0x1FC] = (byte)(r[0x1FC] + (now - old));
+            if (now < old)
+                r[0x1FC] = r[0x1FC] > old - now ? (byte)(r[0x1FC] - (old - now)) : (byte)0;
+        }
         r[0x19] = con;
         if (r[0x19] < 0x14)
             RemoveEffect(r, items, effects, ConEffect);
@@ -879,6 +890,30 @@ public sealed class PodRecalc
         r[0x1FC] = (byte)(r[0x1FC] + amount);
         if (r[0x1FC] > r[0xB2])
             r[0x1FC] = r[0xB2];
+        AfterHeal(r, inFight);
+        return true;
+    }
+
+    /// <summary>
+    /// <see cref="Heal(byte[], byte, bool, bool)"/> on a character: HP through the int properties, so HP above 255 heal
+    /// whole and a sum past 255 does not wrap (original bug "Heal past 255", fixed; wide-hp.md section 3).
+    /// </summary>
+    public static bool Heal(EclCharacter c, int amount, bool flag, bool inFight)
+    {
+        var r = c.Record;
+        if (r[0x1ED] is not (0 or 1 or 4 or 5))
+            return false;
+        if (flag && c.Hp >= c.HpMax)
+            return false;
+        c.Hp += amount;
+        if (c.Hp > c.HpMax)
+            c.Hp = c.HpMax;
+        AfterHeal(r, inFight);
+        return true;
+    }
+
+    private static void AfterHeal(byte[] r, bool inFight)
+    {
         if (r[0x1EE] == 0)
         {
             if (r[0x1ED] == 5)
@@ -889,7 +924,6 @@ public sealed class PodRecalc
                 r[0x1EE] = 1;
             }
         }
-        return true;
     }
 
     // ---- the callers ---------------------------------------------------------------------------------------------

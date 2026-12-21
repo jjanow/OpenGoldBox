@@ -1,0 +1,110 @@
+{
+  "tpov_00db:1743": [
+    "W",
+    "CokAbilities.Recalculate (Int/Wis stored: original bug fixed s221, asProgram keeps the program; Constitution HP in ints); CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743 (cok_effects_oracle.py effects.json, program path byte for byte, fixed path all bytes but Int/Wis and wide HP) + CokAbilitiesFixTests; live: Client temple VenueScreens.cs:212 -> VenueScreens.Cok.cs:64 -> EffectHandlers.Cotab.cs:36; item handler CokItems.cs:203 (PorGame.Cok.cs:35); spells FightSpells.CokE.cs:206 (Strength 21, routed to CoK's recount s221), FightSpells.Cotab.cs:304/321/359, FightSpells.CotabLow.cs:251/280; effect removal EffectHandlers.cs:506/508"
+  ],
+  "tpov_00db:15db": [
+    "W",
+    "CokAbilities.Recalculate Better() (nested in :1743, runs inside the oracle); CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743; live as :1743 (EffectHandlers.Cotab.cs:36, CokItems.cs:203)"
+  ],
+  "tpov_00db:1628": [
+    "W",
+    "CokAbilities.ConstitutionHitPoints Add() (DS:3903, int sum; asProgram keeps the byte wrap); CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743 (program path) + CokAbilitiesFixTests.Constitution_hit_points_past_255_do_not_wrap; live as :1743 (Constitution recount EffectHandlers.Cotab.cs:36 via FightSpells.CotabHigh.cs:241 / temple)"
+  ],
+  "tpov_00db:1285": [
+    "P",
+    "EffectHandlers.AddEffect (EffectHandlers.cs:437): body hand-checked against the decompile s221 (9-byte node at rec 0xE3: id, minutes, value, flag); the 1743 oracle traps :1285 and checks only its arguments, no oracle on the body"
+  ],
+  "tpov_00db:14a2": [
+    "N",
+    "empty routine (returns at once), called only from tpov_005b:1333 (morale); MonsterAi.CheckMorale skips it for CoK"
+  ],
+  "tpov_00db:1592": [
+    "P",
+    "Strength raise helper (permanent Str + 0x10 < Str, or 18 with exceptional + 0x1D, then :151a); ported as FightSpells.CotabRaises (FightSpells.CotabLow.cs) reused on a CoK record; callers tpov_00ba:2280/2fbc/3e6c; no CoK oracle"
+  ],
+  "tpov_00db:2375": [
+    "P",
+    "Fight.RunCokDeathThroes (Fight.Cok.cs:147; DS:6B95 list, status 10 -> dead, neighbours 1d6); live Fight.Cok.cs:117 (TurnsSotsb after-turn hook), EffectHandlers.CokD1.cs:250; CokFightLoopTests.Death_throes_hurt_the_neighbours_and_kill_the_creature is a hand test, no oracle"
+  ],
+  "tpov_00db:0023": [
+    "P",
+    "Fight.CokYell (kender yell); live FightMenu.cs:480 (offered FightMenu.cs:396); hand reading, no oracle"
+  ],
+  "tpov_00e6:0023": [
+    "W",
+    "CokRecalc.Weapon (CokRecalc.cs:205, nested in :0d20 at CokRecalc.cs:176); CokRecalcTests.Recalculations_match_the_program (cok_recalc_oracle.py runs :0d20 untrapped); live: PorGame.WireCok -> CokRecalc.Attach (Vm.CokStatRecalc), EclVm.cs:1778, EncounterHost.cs:647, OutsideEffects.Recalculate (PorGame.Cok.cs:33)"
+  ],
+  "tpov_00e6:0240": [
+    "W",
+    "CokRecalc.ArmourMove (CokRecalc.cs:238, nested in Stat at :180); CokRecalcTests (untrapped in the :0d20 oracle); live as tpov_00e6:0d20 (EclVm.cs:1778, EncounterHost.cs:647)"
+  ],
+  "tpov_00e6:02c8": [
+    "W",
+    "CokRecalc.Armour (CokRecalc.cs:249, nested in Stat at :181); CokRecalcTests (untrapped in the :0d20 oracle); live as tpov_00e6:0d20 (EclVm.cs:1778, EncounterHost.cs:647)"
+  ],
+  "tpov_00e6:1276": [
+    "W",
+    "SotsbRecalc.DexAc via CokRecalc.Stat (CokRecalc.cs:170); CokRecalcTests (untrapped in the :0d20 oracle) + CokRecordRulesTests; live as tpov_00e6:0d20 (EclVm.cs:1778, EncounterHost.cs:647)"
+  ],
+  "tpov_00e6:12f8": [
+    "W",
+    "SotsbRecalc.DexMissile via CokRecalc.Weapon (CokRecalc.cs:214); CokRecalcTests (untrapped in the :0d20 oracle) + CokRecordRulesTests; live as tpov_00e6:0d20"
+  ],
+  "tpov_00e6:137a": [
+    "W",
+    "Carrying.StrengthCode via CokRecalc.Code (CokRecalc.cs:292, Encumbrance); CokRecalcTests (untrapped in the :0d20 oracle); undefined code only for an impossible Strength (> 25, or 18/>100): rule (b), returns 0; live as tpov_00e6:0d20"
+  ],
+  "tpov_00e6:1412": [
+    "W",
+    "CokRecalc.StrHit (CokRecalc.cs:295; called at :173/:218); CokRecalcTests (untrapped in the :0d20 oracle); live as tpov_00e6:0d20"
+  ],
+  "tpov_00e6:14b5": [
+    "W",
+    "CokRecalc.StrDamage (CokRecalc.cs:314; called at :174/:219); CokRecalcTests (untrapped in the :0d20 oracle); live as tpov_00e6:0d20"
+  ],
+  "tpov_00e6:153b": [
+    "W",
+    "Carrying.AllowanceForCode via CokRecalc.Encumbrance (CokRecalc.cs:284, Stat :185); CokRecalcTests (untrapped in the :0d20 oracle); also CokShop.CarryLimit; live as tpov_00e6:0d20"
+  ],
+  "tpov_00f7:0433": [
+    "W",
+    "CokRecalc.Class (CokRecalc.cs:352); CokRecalcTests (cok_recalc_oracle.py, :0433 untrapped); live: PorGame.WireCok -> CokRecalc.Attach (Vm.CokClassRecalc), EclVm.cs:1758, PartyToolsScreen.cs:82, ClientPlayer.cs:1965"
+  ],
+  "tpov_00f7:000f": [
+    "W",
+    "CokRecalc.Slots (CokRecalc.cs:427, Class :369); CokRecalcTests (untrapped in the :0433 oracle); live as tpov_00f7:0433 (EclVm.cs:1758)"
+  ],
+  "tpov_00f7:0722": [
+    "W",
+    "CokRecalc.ClericWisdom (CokRecalc.cs:481, Slots :442); CokRecalcTests (untrapped in the :0433 oracle); live as tpov_00f7:0433 (EclVm.cs:1758)"
+  ],
+  "tpov_00f7:08a6": [
+    "W",
+    "CokRecalc.SavesOf (CokRecalc.cs:502, Class :370); CokRecalcTests (untrapped in the :0433 oracle); live as tpov_00f7:0433 (EclVm.cs:1758)"
+  ],
+  "tpov_00f7:0b9f": [
+    "W",
+    "CokRecalc.ThiefSkills (CokRecalc.cs:554, Class :372/:397; race rows fixed as an original bug, FaithfulThiefRaceRows keeps the program); CokRecalcTests + CokExploreProgramTests.Thief_skills_match_the_program (cok_race_oracle.py); live as tpov_00f7:0433 (EclVm.cs:1758)"
+  ],
+  "tpov_00f7:0eab": [
+    "W",
+    "folded into CokRecalc.SecondClassActive (CokRecalc.cs:332-342: race 6, first non-zero level of 0xF9.., at most 7 tested); CokRecalcTests + CokExploreProgramTests (untrapped in the :0433 and :0b9f oracles); live as tpov_00f7:0433 (EclVm.cs:1758)"
+  ],
+  "tpov_00f7:0efb": [
+    "W",
+    "CokRecalc.SecondClassActive (CokRecalc.cs:332; Class :383, Stat :190); CokRecalcTests + CokExploreProgramTests (untrapped in :0433 and :0b9f oracles); live as tpov_00f7:0433 / tpov_00e6:0d20"
+  ],
+  "tpov_00f7:0df3": [
+    "W",
+    "CokRecordRules.FirstClass(r, OldLevels); CokRecordRulesTests (cok_record_oracle.py); live: FightSpells.FirstClassCotab (CoK human = race 6)"
+  ],
+  "tpov_00f7:0e4f": [
+    "W",
+    "CokRecordRules.FirstClass(r, Levels); CokRecordRulesTests (cok_record_oracle.py); live: FightSpells.FirstClassCotab (CoK human = race 6)"
+  ],
+  "tpov_00f7:0f24": [
+    "N",
+    "empty routine (4 bytes, returns at once): nothing to port"
+  ]
+}

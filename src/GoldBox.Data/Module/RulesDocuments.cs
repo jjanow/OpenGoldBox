@@ -343,6 +343,10 @@ public sealed record RandomItemsDocument : IRulesDocument
     /// <summary>The base the code indexes from (word 0 is not part of an entry).</summary>
     public required int DsOffset { get; init; }
     public required List<RandomItemEntry> Items { get; init; }
+    /// <summary>CoK: where the scroll spell lists of the item maker <c>tpov_00b3:1039</c> start (DS:423A), or null.</summary>
+    public int? ScrollSpellsDsOffset { get; init; }
+    /// <summary>CoK: those lists' bytes (spell ids; 0x73), or null.</summary>
+    public int[]? ScrollSpells { get; init; }
     public SourceRef? Source { get; init; }
 }
 

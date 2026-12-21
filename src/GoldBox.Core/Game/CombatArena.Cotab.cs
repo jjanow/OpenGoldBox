@@ -104,12 +104,15 @@ public static partial class ArenaBuilder
     /// VM $4CA1, which the overland scripts set); then the river (<c>:0a00</c>), trees (<c>:0b0b</c>) and features
     /// (<c>:0e4a</c>), each drawing in that order. No rare features.
     /// </summary>
-    public static void BuildWildernessCotab(CombatArena arena, CombatTables t, int kind, Func<ushort, ushort> random)
+    /// <param name="cok">CoK's <c>tpov_005e:0fc8</c>: the same code with CoK's tall trees (<see cref="CotabTrees"/>);
+    /// its caller passes <see cref="CokWildKind"/>.</param>
+    public static void BuildWildernessCotab(CombatArena arena, CombatTables t, int kind, Func<ushort, ushort> random,
+        bool cok = false)
     {
         Array.Fill(arena.Bytes, Floor, CombatArena.HeaderSize, CombatArena.Width * CombatArena.Height);
         byte cls = t.WildClassOf(kind & 0xFF);
         CotabRiver(arena, cls, random);
-        CotabTrees(arena, t, cls, random);
+        CotabTrees(arena, t, cls, random, cok);
         CotabFeatures(arena, t, cls, random);
     }
 
@@ -152,9 +155,10 @@ public static partial class ArenaBuilder
     /// <c>:0b0b</c>: none with class bit 0x80. Otherwise density 10 %, 5 % with bit 2, then −2 with bit 4, +5 with 0x40,
     /// +10 with 8 (a negative result becomes 1). Columns 0–49 outer, rows 1–24 inner: a cell of tile 22 with tile 22
     /// above rolls 1d100 ≤ density (only then); a second 1d100 above the density makes a tall tree (the cell above
-    /// 0x1F + 1d5, the cell 0x24 + 1d5), else a small one (the cell 0x29 + 1d2).
+    /// 0x1F + 1d5, the cell 0x24 + 1d5), else a small one (the cell 0x29 + 1d2). CoK's <c>tpov_005e:0b0b</c>
+    /// (<paramref name="cok"/>): a tall tree is the cell above 0x1F + 1d6 and the cell 0x25 + 1d4 (its three constants).
     /// </summary>
-    private static void CotabTrees(CombatArena a, CombatTables t, byte cls, Func<ushort, ushort> random)
+    private static void CotabTrees(CombatArena a, CombatTables t, byte cls, Func<ushort, ushort> random, bool cok)
     {
         if ((cls & 0x80) != 0)
             return;
@@ -171,8 +175,8 @@ public static partial class ArenaBuilder
                     continue;
                 if (FightRules.Dice(random, 1, 100) > dens)
                 {
-                    a[col, row - 1] = (byte)(0x1F + FightRules.Dice(random, 1, 5));
-                    a[col, row] = (byte)(0x24 + FightRules.Dice(random, 1, 5));
+                    a[col, row - 1] = (byte)(0x1F + FightRules.Dice(random, 1, (byte)(cok ? 6 : 5)));
+                    a[col, row] = (byte)((cok ? 0x25 : 0x24) + FightRules.Dice(random, 1, (byte)(cok ? 4 : 5)));
                 }
                 else
                     a[col, row] = (byte)(0x29 + FightRules.Dice(random, 1, 2));

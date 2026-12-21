@@ -1,3 +1,4 @@
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Module;
@@ -116,5 +117,47 @@ public sealed class CokSaveGameTests
         var effects = CokSaveGame.ReadEffects(Enumerable.Repeat((byte)0x22, 18).ToArray());
         Assert.Equal(2, effects.Count);
         Assert.All(effects, e => { Assert.All(e[5..9], b => Assert.Equal(0, b)); Assert.Equal(0x22, e[4]); });
+    }
+
+    /// <summary>
+    /// The writer <c>tpov_009e:22de</c> (<see cref="CokSaveGame.Build"/>) on the shipped save's state writes the shipped
+    /// SAVGAMA.DAT back byte for byte up to the name slots (whose stack leftovers it writes as 0), the same stems, and
+    /// each member's <c>.sav</c> (and <c>.sfx</c>) as shipped.
+    /// </summary>
+    [CokFact]
+    public void The_writer_rebuilds_the_shipped_save()
+    {
+        var shipped = File.ReadAllBytes(SaveA);
+        var sg = new CokSaveGame(shipped);
+        var m = new EclMemory(profile: EclProfiles.Cok12);
+        CokProfileTests.ApplyShippedSave(m, Dir);
+        m.GameSpeed = (byte)sg.Cell(0x4BFC);
+        int view = sg.Cell(0x4BFF);
+        var files = CokSaveGame.Build(m, m.Party!, 'a', (byte)(view >> 1), (byte)(view & 1), sg.WallSets);
+        Assert.Equal("SAVGAMA.DAT", files.SaveName);
+        Assert.Equal(CokSaveGame.Size, files.Savgam.Length);
+        Assert.Equal(shipped[..CokSaveGame.OffNames], files.Savgam[..CokSaveGame.OffNames]);
+        Assert.Equal(sg.PartyFileStems, new CokSaveGame(files.Savgam).PartyFileStems);
+        foreach (var (name, bytes) in files.Files.Where(f => !f.Name.EndsWith(CokSaveGame.ItemExtension)))
+            Assert.Equal(ReadDir(name), bytes);
+        Assert.Contains(files.Files, f => f.Name == "CHRDATA1.SAV");
+    }
+
+    /// <summary>
+    /// The camp menu's Save <c>tpov_009a:2c31</c> (<see cref="GoldBox.Data.Por.PorGame.CampSaveCok"/>): the count $4C3C
+    /// goes up by one and back to 0 once past 9 (SotSB's limit is 29), and the file holds it and the camp's game mode 2
+    /// (<see cref="GoldBox.Data.Por.PorGame.SaveCok"/> sets it for the writer).
+    /// </summary>
+    [CokFact]
+    public void The_camp_save_counts_to_9_and_writes_mode_2()
+    {
+        var m = new EclMemory(profile: EclProfiles.Cok12) { Party = new EclParty() };
+        GoldBox.Data.Module.Sotsb.SotsbSaveGame.Store(m, 0x4C3C, 8);
+        Assert.Equal(9, GoldBox.Data.Por.PorGame.CokCampSaveCount(m));
+        m.GameMode = 2;
+        var nine = new CokSaveGame(CokSaveGame.Build(m, m.Party!, 'b', 1, 1, [(0, 1), (-1, -1), (-1, -1)]).Savgam);
+        Assert.Equal((9, 2), (nine.Cell(0x4C3C), (int)nine.Mode));
+        Assert.Equal(0, GoldBox.Data.Por.PorGame.CokCampSaveCount(m));
+        Assert.Equal(1, GoldBox.Data.Por.PorGame.CokCampSaveCount(m));
     }
 }

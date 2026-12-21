@@ -1,0 +1,150 @@
+{
+  "tpov_003e:0914": [
+    "P",
+    "PICTURE: presentation (picture load/draw); no oracle on the CoK +5 branch this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:0f9d": [
+    "P",
+    "VMENU: menu UI, no oracle this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:116d": [
+    "P",
+    "HMENU: menu UI, no oracle this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:191c": [
+    "P",
+    "COMBAT: +21 instructions / 5 branches not checked against a program run this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:23e5": [
+    "P",
+    "ENCMENU: menu UI, 1 constant moved; no oracle this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:3063": [
+    "P",
+    "CLEARBOX: text-box UI, no oracle this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:30b6": [
+    "P",
+    "WHO: selection UI, no oracle this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:311c": [
+    "P",
+    "ADDNPC: DoAddNpcCotab with CoK seams (EclVm.cs:1605) but no oracle drives tpov_003e:311c (monster record load needs the CoK files); missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:329b": [
+    "P",
+    "CALL: CoK's own block read; covered by CokDispatchTests for ids only, the handler itself not run; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:3403": [
+    "P",
+    "camp handler: camp.md only, not driven this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:3473": [
+    "P",
+    "PROGRAM: ids 0/9 and $4C38 guard (EclVm.cs:1361) not driven by a program oracle this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:3516": [
+    "P",
+    "SotSB-variant handler: not identified or driven this lane [?]; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_003e:386d": [
+    "P",
+    "opcode dispatcher: CoK +5 instructions / 2 calls not checked; opcode table only through EclProfiles.Cok12; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:0361": [
+    "P",
+    "ECL file loader: file I/O, not driven (the loaded block is the importer's); missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:04a9": [
+    "P",
+    "view distance: not driven this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:0538": [
+    "P",
+    "shop entry: not driven this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:0575": [
+    "P",
+    "encounter draw: presentation, not driven; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:1138": [
+    "W",
+    "SAVE of a text: EclMemory.WriteText (regions 0-3 by class, $7C00 = current character's name, max 15; other classes nothing); CokEclVmProgramTests.Text_saves_match_the_program (cok_ecl_vm_oracle.py part savetext, 240 cases; commit a9c88df3); live: CoK area loop -> EclVm SAVE case src/GoldBox.Core/Ecl/EclVm.cs:854; strings running past their region's end not compared (the program indexes past its array) [?]"
+  ],
+  "tpov_004e:176e": [
+    "P",
+    "art load path: not driven; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:1885": [
+    "P",
+    "after combat: not driven this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:1990": [
+    "P",
+    "VMENU menu call (string copy + tpov_00fd_1368): UI, not driven; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:1bed": [
+    "W",
+    "CALL $C01E one square forward: EncounterHost.StepForward + DS:8850 := 1 as ViewRedraw.Position (CoK added, src/GoldBox.Core/Game/EncounterHost.cs:699); CokEclVmProgramTests.Step_forward_matches_the_program (cok_ecl_vm_oracle.py part step, 200 cases, map readers trapped and checked to get the new square; commit 6da63306); live: CoK area loop -> EclVm CALL src/GoldBox.Core/Ecl/EclVm.cs:1358 -> EncounterHost.Call src/GoldBox.Core/Game/EncounterHost.cs:689 (host made at src/GoldBox.Data/Por/PorGame.cs:184); the flag's consumer, CoK's CALL $2E10 redraw, is not ported [?]"
+  ],
+  "tpov_004e:1f8b": [
+    "P",
+    "encounter routine with CoK offsets: not driven this lane; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_004e:20a6": [
+    "P",
+    "DAMAGE's notice (+0x188 status, messages): trapped in the party oracle, never run against C#; missing: a program oracle driving this routine against its C# (not reached in s221 O2)"
+  ],
+  "tpov_0092:0275": [
+    "W",
+    "CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py, CoK records, DoorRuleSet.Cotab); DoorMember.HasThief / OldThiefActive (CoK human race 6, 58 slots); live: src/GoldBox.Core/Explore/AreaLoop.cs:816 (Execute -> EclVm.RunStepAfterRead) -> AreaLoop.VmStep :983 -> DoorMenu src/GoldBox.Core/Explore/AreaLoop.cs:1010 (DoorMember.FromCharacter :1014, DoorRules.MenuChoices :1015, Bash :1030, Pick :1033, Knock :1038); the loop is PorGame's (src/GoldBox.Data/Por/PorGame.cs:172) on Cok12 with Doors = DoorRuleSet.Cotab (src/GoldBox.Core/Ecl/Profiles/EclProfiles.cs:464) (s221 O2)"
+  ],
+  "tpov_0092:02f3": [
+    "W",
+    "CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py, CoK records, DoorRuleSet.Cotab); DoorRules.Bash; live: src/GoldBox.Core/Explore/AreaLoop.cs:816 (Execute -> EclVm.RunStepAfterRead) -> AreaLoop.VmStep :983 -> DoorMenu src/GoldBox.Core/Explore/AreaLoop.cs:1010 (DoorMember.FromCharacter :1014, DoorRules.MenuChoices :1015, Bash :1030, Pick :1033, Knock :1038); the loop is PorGame's (src/GoldBox.Data/Por/PorGame.cs:172) on Cok12 with Doors = DoorRuleSet.Cotab (src/GoldBox.Core/Ecl/Profiles/EclProfiles.cs:464) (s221 O2)"
+  ],
+  "tpov_0092:05b6": [
+    "W",
+    "CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py, CoK records, DoorRuleSet.Cotab); DoorRules.Pick (open locks via CreatureLayout.Cok); live: src/GoldBox.Core/Explore/AreaLoop.cs:816 (Execute -> EclVm.RunStepAfterRead) -> AreaLoop.VmStep :983 -> DoorMenu src/GoldBox.Core/Explore/AreaLoop.cs:1010 (DoorMember.FromCharacter :1014, DoorRules.MenuChoices :1015, Bash :1030, Pick :1033, Knock :1038); the loop is PorGame's (src/GoldBox.Data/Por/PorGame.cs:172) on Cok12 with Doors = DoorRuleSet.Cotab (src/GoldBox.Core/Ecl/Profiles/EclProfiles.cs:464) (s221 O2)"
+  ],
+  "tpov_0092:06c6": [
+    "W",
+    "CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py, CoK records, DoorRuleSet.Cotab); DoorMember.SlotOf (58 slots at rec 0x1E); live: src/GoldBox.Core/Explore/AreaLoop.cs:816 (Execute -> EclVm.RunStepAfterRead) -> AreaLoop.VmStep :983 -> DoorMenu src/GoldBox.Core/Explore/AreaLoop.cs:1010 (DoorMember.FromCharacter :1014, DoorRules.MenuChoices :1015, Bash :1030, Pick :1033, Knock :1038); the loop is PorGame's (src/GoldBox.Data/Por/PorGame.cs:172) on Cok12 with Doors = DoorRuleSet.Cotab (src/GoldBox.Core/Ecl/Profiles/EclProfiles.cs:464) (s221 O2)"
+  ],
+  "tpov_0092:0720": [
+    "W",
+    "CokExploreProgramTests.Door_and_roll_routines_match_the_program (cok_explore_oracle.py, CoK records, DoorRuleSet.Cotab); DoorRules.Knock; live: src/GoldBox.Core/Explore/AreaLoop.cs:816 (Execute -> EclVm.RunStepAfterRead) -> AreaLoop.VmStep :983 -> DoorMenu src/GoldBox.Core/Explore/AreaLoop.cs:1010 (DoorMember.FromCharacter :1014, DoorRules.MenuChoices :1015, Bash :1030, Pick :1033, Knock :1038); the loop is PorGame's (src/GoldBox.Data/Por/PorGame.cs:172) on Cok12 with Doors = DoorRuleSet.Cotab (src/GoldBox.Core/Ecl/Profiles/EclProfiles.cs:464) (s221 O2)"
+  ],
+  "tpov_00e6:161b": [
+    "W",
+    "remove spell: FightSpells.RemoveSpell(c, spell, false); CokRecordWritesProgramTests.Record_writes_match_the_program (cok_record_writes_oracle.py, 600 cases, commit 8aac101a); live: src/GoldBox.Core/Game/Fight.Cotab.cs:331 from the CoK fight chain: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:563 f.Attack -> Fight.cs:604 -> Fight.Cotab.cs:145 RollAttacksCok -> Fight.CokAttack.cs:144/158/171 HitCok -> :190 HitCotab (the shell standard KeepCastSpells may set bit 7 instead; the program's rule keep=false is what the oracle checks)"
+  ],
+  "tpov_00e6:178b": [
+    "P",
+    "item read/append (GetMem + Move, = c.Items.Add(clone)); missing: an oracle and a ported caller (tpov_0065:07b5, tpov_00a8:2178)"
+  ],
+  "tpov_00e6:2447": [
+    "W",
+    "find effect: EffectHandlers.FindEffect / EclCharacter.HasEffect on CoK 9-byte effect nodes (head 0xE3); CokRecordWritesProgramTests.Record_writes_match_the_program (cok_record_writes_oracle.py); live: FIND SPECIAL src/GoldBox.Core/Ecl/EclVm.cs:1423 (CoK area loop -> EclVm.Step -> Execute)"
+  ],
+  "tpov_00e6:24d7": [
+    "W",
+    "hit/damage: FightRules.InflictDamage (status 0x188, in play 0x189, hp 0x197, team count DS:6B2C in mode 5); CokRecordWritesProgramTests.Record_writes_match_the_program (oracle checks no other record byte is written); live: src/GoldBox.Core/Game/Fight.Cotab.cs:325 from the CoK fight chain: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:563 f.Attack -> Fight.cs:604 -> Fight.Cotab.cs:145 RollAttacksCok -> Fight.CokAttack.cs:144/158/171 HitCok -> :190 HitCotab; [?] the program decrements DS:6B2C[side] for any side byte, C# for sides 0/1 only (other sides not reachable)"
+  ],
+  "tpov_00e6:2666": [
+    "P",
+    "CokRecordRules.SideZero oracle-checked (CokRecordRulesTests); missing: a CoK-bound live caller (the Curse callers EffectHandlers.CotabConeBreath are not on the CoK chain)"
+  ],
+  "tpov_00e6:2888": [
+    "P",
+    "distance (calls the 0111:3e path routine); same code as Curse 00ed:2708, oracle-checked on Curse only; missing: a CoK oracle run"
+  ],
+  "tpov_00e6:2964": [
+    "W",
+    "end actions: FightRules.EndActions(CombatRecord); CokRecordWritesProgramTests.Record_writes_match_the_program (oracle checks the record is not written, AL=1); live: src/GoldBox.Core/Game/Fight.CokAttack.cs:181 from the CoK fight chain: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:563 f.Attack -> Fight.cs:604 -> Fight.Cotab.cs:145 RollAttacksCok -> Fight.CokAttack.cs:144/158/171 HitCok -> :190 HitCotab"
+  ],
+  "tpov_00e6:3043": [
+    "W",
+    "ranged weapon: FightRules.HasRangedWeapon (and HasThrowableWeapon) on a CoK EclCharacter with the readied weapon; CokRecordRulesTests.Record_routines_match_the_program (cok_record_oracle.py, 600 cases, now also through FightRules on CoK records, commit 8aac101a); live: src/GoldBox.Core/Game/MonsterAi.cs:530 and :555 from the CoK fight chain (MonsterAi.cs:181 MoveAttack); the weapon comes from Equipment, not rec 0x147 (the recalc fills it)"
+  ]
+}

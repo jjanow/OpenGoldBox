@@ -1,0 +1,286 @@
+{
+  "tpov_0065:00f7": [
+    "W",
+    "ids [27, 31, 51, 52, 53] (checked through [27, 31, 51, 52, 53]): Curse port, handler 0x1B; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0124": [
+    "W",
+    "ids [1] (checked through [1]): Curse port, handler 0x01; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0134": [
+    "W",
+    "ids [2] (checked through [2]): Curse port, handler 0x02; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:016a": [
+    "W",
+    "ids [3] (checked through [3]): Curse port, handler 0x03; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0208": [
+    "P",
+    "id 7: DS:6B30 = local + 1d4 + 1 where the local is unset without a weapon (tpov_0124:093e frame residue; original bug, docs/re/original-bugs.md); oracle mismatch without weapon records [?]"
+  ],
+  "tpov_0065:0344": [
+    "W",
+    "ids [8, 45] (checked through [8]): Curse port, handler 0x08; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0379": [
+    "W",
+    "ids [9, 46] (checked through [9]): Curse port, handler 0x09; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:03ae": [
+    "W",
+    "ids [10] (checked through [10]): Curse port, handler 0x0A; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:03cd": [
+    "W",
+    "ids [11] (checked through [11]): Curse port, handler 0x0B; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:04b1": [
+    "W",
+    "ids [12, 38] (checked through [12]): Curse port, handler 0x0C; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:04c2": [
+    "W",
+    "ids [13] (checked through [13]): EffectHandlers.CokD1/CokD2 port; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:05bc": [
+    "W",
+    "ids [14] (checked through [14]): Curse port, handler 0x0E; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:05c3": [
+    "P",
+    "id 15: calls the damage routine DB:1DB7, not reachable in the oracle (trapped); Curse port runs, unchecked"
+  ],
+  "tpov_0065:0625": [
+    "W",
+    "ids [16] (checked through [16]): Curse port, handler 0x10; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:062c": [
+    "W",
+    "ids [17] (checked through [17]): Curse port, handler 0x11; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:065d": [
+    "W",
+    "ids [18] (checked through [18]): Curse port, handler 0x7C; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0681": [
+    "W",
+    "ids [20] (checked through [20]): Curse port, handler 0x14; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:06b2": [
+    "W",
+    "ids [21] (checked through [21]): Curse port, handler 0x15; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0725": [
+    "W",
+    "ids [22] (checked through [22]): Curse port, handler 0x16; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:07b5": [
+    "P",
+    "id 23: the program errors in the oracle (int 21 through GetMem); unchecked"
+  ],
+  "tpov_0065:09b3": [
+    "W",
+    "ids [25] (checked through [25]): Curse port, handler 0x19; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:09e8": [
+    "W",
+    "ids [26] (checked through [26]): EffectHandlers.CokE3 case 0x006509E8; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0a2f": [
+    "W",
+    "ids [28] (checked through [28]): EffectHandlers.CokE3 case 0x00650A2F; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0ab8": [
+    "W",
+    "ids [29] (checked through [29]): Curse port, handler 0x1D; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0ae0": [
+    "W",
+    "ids [30] (checked through [30]): Curse port, handler 0x1E; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0bc9": [
+    "W",
+    "ids [32] (checked through [32]): EffectHandlers.CokD1/CokD2 port; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0cf0": [
+    "W",
+    "ids [33] (checked through [33]): Curse port, handler 0x21; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0d19": [
+    "P",
+    "id 34: calls handlers 43 and 44 through DB:01A8; 44 unchecked"
+  ],
+  "tpov_0065:0d7c": [
+    "P",
+    "id 35: needs the spell table in the oracle"
+  ],
+  "tpov_0065:0f3f": [
+    "W",
+    "ids [36] (checked through [36]): Curse port, handler 0x24; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0f50": [
+    "W",
+    "ids [37] (checked through [37]): Curse port, handler 0x25; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0f78": [
+    "W",
+    "ids [39] (checked through [39]): Curse port, handler 0x27; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:0ff7": [
+    "W",
+    "ids [40] (checked through [40]): Curse port, handler 0x28; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1412": [
+    "W",
+    "ids [41] (checked through [41]): Curse port, handler 0x29; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:144c": [
+    "W",
+    "ids [42] (checked through [42]): Curse port, handler 0x2A; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1469": [
+    "W",
+    "ids [43] (checked through [43]): Curse port, handler 0x2B; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1504": [
+    "P",
+    "id 44: calls the damage routine DB:1DB7 (trapped in the oracle); unchecked"
+  ],
+  "tpov_0065:15a3": [
+    "W",
+    "ids [47] (checked through [47]): EffectHandlers.CokE3 case 0x006515A3; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:15cd": [
+    "P",
+    "ids [48]: area search over the combat map, not modelled in the oracle"
+  ],
+  "tpov_0065:16ef": [
+    "W",
+    "ids [49] (checked through [49]): Curse port, handler 0x31; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:173a": [
+    "W",
+    "ids [50] (checked through [50]): Curse port, handler 0x32; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:176b": [
+    "P",
+    "id 54: reads DS:5885 (undecoded, beside the item table at 5886) where Curse reads the save result [?]"
+  ],
+  "tpov_0065:179c": [
+    "W",
+    "ids [55] (checked through [55]): Curse port, handler 0x37; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:17a3": [
+    "W",
+    "ids [56] (checked through [56]): Curse port, handler 0x38; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:17c6": [
+    "W",
+    "ids [57] (checked through [57]): EffectHandlers.CokE3 case 0x006517C6; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:17ea": [
+    "W",
+    "ids [58] (checked through [58]): EffectHandlers.CokD1/CokD2 port; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1891": [
+    "W",
+    "ids [59] (checked through [59]): EffectHandlers.CokE3 case 0x00651891; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:18b9": [
+    "P",
+    "ids [60]: area search over the combat map, not modelled in the oracle"
+  ],
+  "tpov_0065:1a72": [
+    "W",
+    "ids [61] (checked through [61]): Curse port, handler 0x3D; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1acd": [
+    "P",
+    "id 62: heal path (AddEffectIfNoLock 0x3E, heal(c,1,1), healed message) not modelled in the oracle host"
+  ],
+  "tpov_0065:1b18": [
+    "P",
+    "id 63: Minor Globe, needs the spell table"
+  ],
+  "tpov_0065:1c21": [
+    "W",
+    "ids [64] (checked through [64]): EffectHandlers.CokE3 case 0x00651C21; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1c34": [
+    "W",
+    "ids [65] (checked through [65]): EffectHandlers.CokE3 case 0x00651C34; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1c54": [
+    "P",
+    "ids [66]: area search over the combat map, not modelled in the oracle"
+  ],
+  "tpov_0065:1f97": [
+    "P",
+    "id 68: death-throes list, not modelled in the oracle"
+  ],
+  "tpov_0065:200b": [
+    "W",
+    "ids [69] (checked through [69]): EffectHandlers.CokE3 case 0x0065200B; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokE3. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:320f": [
+    "W",
+    "ids [89] (checked through [89]): Curse port, handler 0x59; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:325f": [
+    "W",
+    "ids [93] (checked through [93]): Curse port, handler 0x5E; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3328": [
+    "W",
+    "ids [95] (checked through [95]): Curse port, handler 0x6B; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:334c": [
+    "W",
+    "ids [96] (checked through [96]): Curse port, handler 0x6C; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3361": [
+    "W",
+    "ids [97] (checked through [97]): Curse port, handler 0x6D; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:336f": [
+    "W",
+    "ids [98] (checked through [98]): Curse port, handler 0x6E; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3386": [
+    "W",
+    "ids [99] (checked through [99]): Curse port, handler 0x6F; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:33a7": [
+    "W",
+    "ids [100] (checked through [100]): Curse port, handler 0x73; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3406": [
+    "W",
+    "ids [101] (checked through [101]): Curse port, handler 0x75; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3450": [
+    "W",
+    "ids [103] (checked through [103]): Curse port, handler 0x77; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:34db": [
+    "W",
+    "ids [106] (checked through [106]): Curse port, handler 0x88; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:34f9": [
+    "P",
+    "ids [107]: area search over the combat map, not modelled in the oracle"
+  ],
+  "tpov_0065:36e1": [
+    "W",
+    "ids [112] (checked through [112]): Curse port, handler 0x8F; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3768": [
+    "W",
+    "ids [113] (checked through [113]): Curse port, handler 0x05; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:188 Curse port (Variant routines via CokVariantsAsCurse, EffectHandlers.CokE3.cs). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:3881": [
+    "W",
+    "ids [5, 19, 24, 92] (checked through [5]): EffectHandlers.CokD1/CokD2 port; CokEffectsE3Tests.E3_handlers_match_the_program (oracle cok_effects_e3_oracle.py, effects_e3.json, 40 trials per id: DS:6B2E cells, records, combat bytes, statuses, line calls); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2. CoK still not startable in the Client (Importable=false)"
+  ]
+}

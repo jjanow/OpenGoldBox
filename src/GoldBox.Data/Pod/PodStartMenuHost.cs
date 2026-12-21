@@ -21,7 +21,8 @@ public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = nu
 
 /// <summary>A character of the character manager as Add takes it: its files' bytes, PoD's (<paramref name="Mode"/> 1) or
 /// Silver Blades' (0; DS:AE83).</summary>
-public sealed record PodAddCharacter(string Name, string Note, byte Mode, byte[] Record, byte[] Items, byte[] Effects);
+public sealed record PodAddCharacter(string Name, string Note, byte Mode, byte[] Record, byte[] Items, byte[] Effects,
+    GoldBox.Data.Module.SavedHitPoints? WideHp = null);
 
 /// <summary>
 /// Pools of Darkness's training hall and start menu (PoD <c>tpov_0075:011f</c>) on a <see cref="PodGame"/>: the shell's
@@ -287,6 +288,16 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     /// 1.3): the scan <see cref="PodAdd.Scan"/> of PoD's roster (DS:AE83 = 1) and Silver Blades' (0), the manager's
     /// characters, the record load <c>tpov_006e:10ba</c>, the join test and join <see cref="PodAdd.Join"/>.
     /// </summary>
+    /// <summary>HP above 255 the manager's record could only hold as 255, back whole on the loaded character.</summary>
+    private static EclCharacter Wide(EclCharacter loaded, GoldBox.Data.Module.SavedHitPoints? wide, bool sotsbImport)
+    {
+        if (sotsbImport)
+            wide?.RestoreAfterSotsbImport(loaded); // the import's byte HP recount cannot run on a cut record
+        else
+            wide?.RestoreCuts(loaded);
+        return loaded;
+    }
+
     private void Add()
     {
         var recalcs = _g.Recalc?.ImportRecalcs(_g.PartyModifier);
@@ -295,7 +306,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             [.. PodAdd.Scan(mode, _files.Roster.Files(mode), names).Select(e => new AddRow(e.Display.TrimEnd(), "",
                 () => PodRosterFolder.Load(_files.Roster, e.File, mode, recalcs)))]);
         AddRow Row(PodAddCharacter c) => new(c.Name, c.Note,
-            () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs), Imported: c.Mode != 1);
+            () => Wide(PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs), c.WideHp, c.Mode == 0), Imported: c.Mode != 1);
         var secret = Roster(ShellAdd.Secret, 0);
         if (_files.SecretSaves is { } saves)
             secret = secret with { Rows = () => [.. Roster(ShellAdd.Secret, 0).Rows(), .. saves(names).Select(Row)] };
@@ -406,7 +417,12 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
                 Roll = cc.Roll,
                 Character = () => cc.Character,
                 // on a copy: the page's stat pass writes
-                Sheet = c => PageSheet(new EclCharacter([.. c.Record], c.Record.Length, c.Layout)),
+                Sheet = c =>
+                {
+                    var copy = new EclCharacter([.. c.Record], c.Record.Length, c.Layout);
+                    copy.CopyHpFrom(c);
+                    return PageSheet(copy);
+                },
                 NameAccepted = PodCharacterCreation.NameAccepted,
                 SetName = cc.SetName,
                 IconDone = _ => cc.Keep(),

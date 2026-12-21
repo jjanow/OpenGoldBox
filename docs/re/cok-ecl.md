@@ -44,12 +44,19 @@ The body is byte-identical to Curse's and SotSB's: region 0 = $4B00–$4EFF (wor
 
 Operand type (DS:736D[i]) 0 is an immediate byte; 1, 3 and 0x80 take the two bytes as an address and call the memory
 reader. The width therefore follows the region (byte for the script area, word elsewhere), Curse's and SotSB's rule.
-Type 2 and the others were not read `[?]`.
+Type 2 and 0x81 return the raw operand word (no read); 0x81 is a text address, its text read by :14fc into the slot
+(s221-O1: regions 0 and 2 word cells up to a 0 word, region 3 bytes, $7C00 the name at DS:6096). Checked against
+EclVm.Value / EclMemory.ReadText by CokEclVmProgramTests (oracle `tools/scripts/cok_ecl_vm_oracle.py`, which also
+runs the reader :0fca, the writer :0e06, the IF-skip :1e74 with packed texts :1354 / :06f0, GOSUB :1b63, the init
+:01e8 and COMPARE tpov_003e:011d with :1afd / :1a27: no difference from the shared C# on the Cok12 profile).
+COMPARE: numbers unsigned, operand 1 against operand 2, flags DS:72E0–72E5 = eq, ne, lt, gt, le, ge; texts in Pascal
+string order. tpov_004e:0773 (member position) returns the list length when the record is not listed.
 
 ### 1.4 Script init (tpov_004e:01e8, OVR 0x8C29)
 
 - DS bytes 884A, 884C, 883A, 883B := 0; DS:72D0 := 0x41, DS:72D1 := 9 (the cells $C059 / $C05F write, section 3.3);
-  DS:884F := 1; DS:8830 (2 bytes) := 0; DS:72EB := 8; PC DS:4B43 := $8000; DS:742E := 0; the gosub stack
+  DS:884F := 1; DS:8830 (2 bytes) := 0; DS:72EB := 8 (read only by the
+  text handler tpov_003e:0465; not modelled in C# `[?]`); PC DS:4B43 := $8000; DS:742E := 0; the gosub stack
   DS:72D8–72DF := nil; the six IF flags DS:72E0–72E5 := 0.
 - VM cells, at :0257–:027a (OVR 0x8C98–0x8CBB): **$7EE1 := 255, $7ED2 := 0, $7ED3 := 0, $4BE5 := 0** (Curse's four).
 - Reads **five vector words** into DS:4B39, 4B3B, 4B3D, 4B3F, 4B41 (vectors 0–4).
@@ -73,15 +80,16 @@ Type 2 and the others were not read `[?]`.
 `start_intro` 80 / 80 instructions (block 36 → NEWECL 16 → NEWECL 17, HMENU 9D78) and `outpost_shop_temple`
 133 / 133 (block 17's menu, ARMOURY's shop COMBAT 87A6, NEXT, TEMPLE COMBAT 87B2). One area-loop fact read off them:
 **a NEWECL in vector 4 runs the new block's vector 4 next** (block 36's and block 16's vector 4 each switch), as Curse's
-loop; the VM's `Unread` switch shape now does so. The rest of the area loop (tpov_003e:3c28: vectors 0 / 1 after a
-switch, the event re-reads, view modes) is still not read [?]; no trace yet walks, fights or runs ADD EP (route in the
-fixtures README) [?].
+loop. s221: the whole loop is read (section 7.13): Curse's switch, so the s218 `Unread` shape is gone.
 A third trace, `walk_fight_addep` (LEAVE, the overland, the caravan fight won on Auto, ADDEP 8798, NEWECL 17),
-matched 197 of 304 at first: after the switch the program runs vectors 4, 0 and 1 of the new block (the `Unread`
-shape), and the overland step moves the map square **$4BC3 / $4BC4**, outside the hook's `P:` cells. That step is read
+matched 197 of 304 at first: after the switch the program runs vectors 4, 0 and 1 of the new block (Curse's
+switch), and the overland step moves the map square **$4BC3 / $4BC4**, outside the hook's `P:` cells. That step is read
 and ported (s220 lane Q): `tpov_0092:08d5`, `CokOverland.Step` / `TryStep` (the overland branch of `tpov_0092:0e77`;
-cok-explore.md section 4); the replay now matches 291 of 304 and stops at ROB 9CFC (script 17), where its roll search
-runs out.
+cok-explore.md section 4); the replay matched 291 of 304 and stopped at ROB 9CFC (script 17). s221 (lane H): ROB was
+not at fault (it draws one d100 per item, 3 here); the replay counted a VM running on past the trace's last line
+(spare menu answers) as a difference, so every roll was searched without end. With that fixed and five answers it
+matches 304 / 304. A fourth trace, `overland_walk` (the hook's new `O:` lines, $4BC3–$4BCC), takes eight overland
+steps after the fight and matches 782 / 782 with the square and the clock checked at every step.
 
 ## 2. Dispatcher
 
@@ -189,7 +197,7 @@ Only the view-refresh key moved (0x2E10 against SotSB's 0x2DCB); the other four 
 
 **PROGRAM** (38, tpov_003e:3473, OVR 0x3DDF) compares the **low byte** of the fetched value (`cmp al`, :34b4,
 OVR 0x3E20):
-- 0: tpov_00a4:0000 then tpov_00a4:01b4 (start menu / party hall by pairing; section 7.13), then tpov_00e6:2c17 when DS:6E00 ≠ 9,
+- 0: tpov_00a4:0000 then tpov_00a4:01b4 (the overlay loads and the start menu / party hall; section 7.13), then tpov_00e6:2c17 when DS:6E00 ≠ 9,
   $4BE6 = 0 and $4C38 = 0.
 - 9 (:34e8, OVR 0x3E54): the camp routine tpov_003e:3403 (tpov_009a:0000, vector 2 DS:4B3D, and vector 3 DS:4B3F
   when the camp returns a flag), then **EXIT only when $4C38 = 0**.
@@ -457,12 +465,60 @@ Port (s219-A2): the shared `EncounterHost.LoadMonster` (Curse's shape) plus `Cok
 The program keeps the low byte where the product passes 255; the port stops at 255, as for SotSB
 (`original-bugs.md`, "Scaled HP past 255"). Test `CokEclMonsterProgramTests` (same oracle).
 
-### 7.13 Not read
+### 7.13 Area loop and PROGRAM 0 (read s221 lane B)
 
 - 24 COMBAT: Curse's shape with the changes listed in section 4 `[?]`.
-- PROGRAM 0: tpov_00a4:0000 pairs SAME with Curse's tpov_00a7:0000, tpov_00a4:01b4 with Curse's start menu /
-  party hall tpov_00a7:01cc (`cotab-start-menu.md`); CoK's bodies not read `[?]`.
-- The area loop tpov_003e:3c28 (Curse tpov_003c:3758, CHANGED logic) `[?]`.
+- **The area loop** tpov_003e:3c28 is Curse's tpov_003c:3758 step for step, and its switch tpov_003e:3b47 is Curse's
+  :3677 (every pass vector 4, then 0 and 1 while no NEWECL ran). $4BF2 = 0 starts script 0x24 (36); with the demo flag
+  DS:4B4B set it starts 0x39 (57), vector 4 only, then the party is removed (tpov_00a4:3b0a(1, 0) per member). Port:
+  `EclProfiles.Cok12.AreaLoop` (Curse's shape, `EclScriptSwitchShape.Cotab`, NewGameScript 36, NewGameAlternateScript
+  57); the s218 `Unread` shape is gone. Test `CokProfileTests.Area_entry_starts_script_36_and_the_demo_script_57`.
+  After a step the loop calls FUN_0000_7ea0(DS:1E5C) when x or y is negative or differs from the words at globals
+  +0x1E0 / +0x1E2 ($4BF0 / $4BF1, which the overland step overwrote): FUN_0000_7ea0 is the sound player (Curse's
+  FUN_0000_69b0; DS:577A the device type, 0xFF stop) and DS:1E5C the step sound, so the port's `SoundCue.Step`
+  (s221 B3). **DS:4B57** is Curse's DS:4FE0 (leave the area / defeat): written by tpov_003e:2c80 (the party-wipe test:
+  1 unless a member has +0x189), tpov_0047:0574 (after-combat defeat, from 0047:1968) and cleared by tpov_0061:05d3 /
+  :0a0b; read by the run loop tpov_003e:3add (runs while 0), this loop, tpov_003e:191c and the redraw tpov_0102:00ba
+  (draws only while 0). No PROGRAM id sets it (tpov_003e:3473 handles 0 and 9 only). Port: `Vm.LeaveArea`
+  (EncounterHost sets it on a defeat), `RunLoopStopsOnLeaveArea` and `RedrawSkippedOnLeaveArea` on Cok12.
+- **The command read tpov_0092:09ec** (s221 B3) is Curse's tpov_0099:08df with a "Move" sub-mode (DS:8858, UI only):
+  $7EC9 := 0 first; in game mode 4 the 3D line (A area map, tests globals +0x1F6 = $4BFB; C cast, tests +0x188; V; E;
+  S xors $7ECA with 1; L ors 2 into it, clock (2, 1), DS:4B43 := DS:4B3B) and the move keys Up forward
+  (tpov_0092:0765, Curse's :0765), Down turn around (no sound), Left / Right turn with the step sound. In mode 3 the
+  line is M / E and the keys Up, PgUp, Right, PgDn, Down, End, Left, Home set the facing 0..7 and end the read, but
+  only while $4CF7 != 0 (the overland script ECL1 block 16 sets it, cok-moons.md); in any other mode, or with $4CF7 = 0, no key is
+  read. It ends by clearing the text window (DS:884E, Curse's 8B80). Port: Cok12 `StepGameMode = 4`,
+  `CommandLineGameMode = 4`, `OverlandReadCell = 0x4CF7`; `AreaLoop.CokOverlandMode` / `ReadsNoKey` / `EndsRead` and
+  the travel commands (`AreaCommand.TravelNorthEast` .. `TravelNorthWest` for the diagonals). Tests
+  `CokOverlandTests.The_area_loop_down_key_takes_the_overland_step_in_game_mode_3`.
+- **PROGRAM 0, tpov_00a4:0000**: calls the entry stub :0000 of eleven units (tpov_00e6, 00a8, 00ba, 00db, 0105, 011f,
+  009e, 00fd, 0116, 0124, 00f7) and nothing else: the overlay loads, no game state.
+- **PROGRAM 0, tpov_00a4:01b4** (CoK's start menu / party hall; Curse's `tpov_00a7:01cc`, `cotab-start-menu.md`
+  section 3). DS:4B49 is kept in a local and set to 0, DS:8985 := 0, DS:7140 (the debug flag) := 0. Thirteen
+  entries: string[40]s at DS:0878 + 42·i, enabled bytes DS:08A1 + 42·i, letters C D M T K V A R L S B I E (and J):
+  0 Create, 1 Drop, 2 Modify, 3 Train, 4 K, 5 View, 6 Add, 7 Remove, 8 Load, 9 Save, 10 Begin, 11 I, 12 Exit.
+  Enabled bytes, each redraw:
+
+  | Entry | With a current member (DS:6096/6098) | Without |
+  |---|---|---|
+  | 0 Create, 6 Add, 12 Exit | never written | same |
+  | 1 Drop, 2 Modify, 5 View, 7 Remove, 9 Save, 10 Begin | on | off |
+  | 4 K, and 3 Train (a copy of K's byte) | on when $7EA8 (area +0x550 of $7C00) ≠ 0 or DS:7140 | off |
+  | 8 Load, 11 I | off | on |
+
+  The menu is `tpov_00fd:1368` (rows 0x16 / 0x26, colours 0x0C / 9 / 0x0F / 10 / 0x0D). Keys: C `FUN_3738_06dd`
+  (when DS:08A1), D `:2668`, M `:28fa`, T `:4d9e`, K `:5812`, A `:37a2`, I `:5cc7` (sizes, Curse pairs, K and I read: `cok-party.md`);
+  V `tpov_00a8:0d74` after `tpov_00a8:36cc`; R: an NPC (+0xE7 ≥ 0x80) goes to Drop, anyone else through the roster
+  writer `tpov_009e:0bed` then `tpov_00a4:3b0a(1, 0)`; L `tpov_009e:1b34`; S `tpov_009e:22de` (save, when the list is
+  not empty); E: the yes / no `tpov_00fd:177f`, on Y with a party and DS:5885 = 0 a second yes / no whose N saves
+  (`tpov_009e:22de`), then on Y the quit `FUN_0000_6140`; J: the command-line word compare, then DS:7140 toggled with
+  one of two messages (`tpov_00e6:1827`). Any key other than E clears DS:5885 (Curse's DS:5D0B, "saved since").
+  B leaves the loop when Begin is on and then (DS:8985 := 1) the party list is not empty or the demo flag DS:4B4B is
+  set: **no $4CFD test** (Curse refuses Begin after the end game). On the way out: DS:4B49 restored; when DS:4B52 = 0 or
+  DS:6E00 = 9, the redraw (`FUN_0000_15c4` when DS:4B49 = 3 and area +0x270 = 0, else `:14c2`) and the selected
+  member's `tpov_00e6:07ba`; otherwise the redraw only when area +0x1E4 = 0 or +0x270 ≠ 0; then `tpov_00fd:0c7b`
+  and $7EA8 := 0. Ported s221 G4: `CokStartMenu` (enabled bytes, Begin gate; test `CokStartMenuTests`); the
+  Create / Drop / Modify / Train / K / Add / I routines are not `[?]` (`cok-party.md`).
 
 The class list (s219, read from START.EXE's data): DS:0F5A holds 17 names of 27 bytes each (String[26]), index =
 the class byte +0x5B: 0 cleric, 1 druid, 2 fighter, 3 paladin, 4 ranger, 5 mage, 6 thief, 7 knight; the

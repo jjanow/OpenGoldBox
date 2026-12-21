@@ -75,7 +75,7 @@ public sealed partial class CharactersScreen
         }
         var after = new CotabCharacterCodec().Decode(result.Character, target?.Id);
         if (target is not null)
-            after = after with { History = target.History, Edited = target.Edited };
+            after = TransferRules.KeepWideHp(target, after with { History = target.History, Edited = target.Edited }); // HP above 255
         var lines = new List<string>
         {
             result.Path switch

@@ -99,6 +99,7 @@ public sealed partial class PorGame
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.SotsbLoad = sg.ApplyTo(g.Vm, read);
+        RestoreWideHp(g, savePath);
         g.SotsbLoaded = true;
         if (g.Memory.Party?.Members.Count is var n && n < sg.PartyFileStems.Count)
             g.Vm.Diagnostics.Add($"load: {sg.PartyFileStems.Count - n} of the save's {sg.PartyFileStems.Count} members not found " +
@@ -211,6 +212,14 @@ public sealed partial class PorGame
             count = 0;
         SotsbSaveGame.Store(Memory, 0x4C3C, count);
         return SaveSotsb(letter);
+    }
+
+    /// <summary>An engine save's <c>hitPoints</c> (HP above 255; the original files it was rebuilt into hold 255) back on
+    /// the loaded members (Curse, SotSB, CoK).</summary>
+    internal static void RestoreWideHp(PorGame g, string savePath)
+    {
+        if (Module.Por.PorEngineSave.IsEngineSave(savePath))
+            Module.SavedHitPoints.Restore(Module.Por.PorEngineSave.Read(savePath), g.Memory.Party?.Members);
     }
 
     /// <summary>The save's <c>SAVGAMx.DAT</c> bytes and a reader of its member files (name → bytes, any case).</summary>

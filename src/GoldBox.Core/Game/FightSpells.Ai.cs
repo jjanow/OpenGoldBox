@@ -354,10 +354,16 @@ public sealed partial class FightSpells
 
     /// <summary>
     /// 0x2A2A2: the last of the scroll's spell bytes 0x3C–0x3E whose low 7 bits are the spell's (low 7 bits) is cleared
-    /// and name word 0x30 drops by one; below 0xD2 the scroll leaves the list (START 0x20A9).
+    /// and name word 0x30 drops by one; below 0xD2 the scroll leaves the list (START 0x20A9). A CoK user
+    /// (<see cref="CreatureLayout.Cok"/>): <see cref="CokRemoveScrollSpell"/>.
     /// </summary>
     public static void RemoveScrollSpell(EclCharacter user, byte[] scroll, int spell)
     {
+        if (ReferenceEquals(user.Layout, CreatureLayout.Cok))
+        {
+            CokRemoveScrollSpell(user, scroll, (byte)spell);
+            return;
+        }
         int found = 0;
         for (int i = 1; i <= 3; i++)
             if ((scroll[0x3B + i] & 0x7F) == (spell & 0x7F))
@@ -367,6 +373,25 @@ public sealed partial class FightSpells
         scroll[0x3B + found] = 0;
         scroll[0x30]--;
         if (scroll[0x30] < 0xD2)
+            user.Items.Remove(scroll);
+    }
+
+    /// <summary>
+    /// CoK's <c>tpov_00ba:575d</c>(spell, item, creature), Curse's 0x2A2A2 with its item layout: the last of the spell
+    /// bytes +0x3C..+0x3E whose low 7 bits equal the spell byte is cleared and the byte +0x2F drops by one; below 100
+    /// the item leaves the list (<c>tpov_00e6:1697</c>, as Sell's). No match: nothing.
+    /// </summary>
+    public static void CokRemoveScrollSpell(EclCharacter user, byte[] scroll, byte spell)
+    {
+        int found = 0;
+        for (int i = 1; i <= 3; i++)
+            if ((scroll[0x3B + i] & 0x7F) == spell)
+                found = i;
+        if (found == 0)
+            return;
+        scroll[0x3B + found] = 0;
+        scroll[0x2F]--;
+        if (scroll[0x2F] < 100)
             user.Items.Remove(scroll);
     }
 }

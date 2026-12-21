@@ -1,0 +1,26 @@
+{
+  "tpov_0065:2665": [
+    "W",
+    "EffectHandlers.CokD1 case 0x00652665 (id 73: DS:6B31 bit 0x20 -> tpov_0065:009b(0) + 'is unaffected' row 10 pause; EffectHandlers.CokD1.cs); CokEffectsC1Tests.C1_handlers_match_the_program (oracle cok_effects_c1_oracle.py, effects_c1.json, 40 trials: cells, records, line calls; every DS cell written is one Core models); live: PorGame.cs:96 -> PorFight.cs:57 CokFight.Kit -> FightKit.cs:129 EffectHandlers (Cok) -> EffectHandlers.Handlers.cs:49 CokDispatch -> EffectHandlers.CokTable.cs:170 CokD1. CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:26a5": [
+    "P",
+    "EffectHandlers.CokDispelChance (id 74: 1d20 = 1 -> CALLF [DS:6EDE] = spell routine 41 by reading (DS:6E3A + 4*41; the oracle stubs DS:6EDE, its loaded value is 0), FightSpells.CokDispelFromEffect -> CotabDispelMagic; EffectHandlers.CokD1.cs); CokEffectsC1Tests.C1_handlers_match_the_program checks the dice and that the call is made, but its host has no fight attached, so the Dispel call itself is not run by a test; live dispatch as tpov_0065:2665. Missing: a FightKit.Create CoK fight test with the roll scripted to 1 (spell 0, empty and stale targets). [?] the spell level (DS:6B33 as it stands; Core passes Cells.Spell, 0 outside a cast) and whether Core's Targets lifetime matches DS:6FEA/6FEB between casts"
+  ],
+  "tpov_0065:26bf": [
+    "W",
+    "EffectHandlers.CokDragonBane (id 75: DS:6B3F := other; other +0x140 bit 0: damage 1d12*3 + 4 + CokRecalc.StrDamage, attack + 2; EffectHandlers.CokD1.cs); CokEffectsC1Tests.C1_handlers_match_the_program (oracle runs tpov_00e6:14b5 for real on random Str / exceptional / +0x114; trials with a non-zero bonus asserted; every DS cell written is one Core models); live: as tpov_0065:2665 (FightKit.cs:129 -> EffectHandlers.Handlers.cs:49 -> EffectHandlers.CokTable.cs:170). CoK still not startable in the Client (Importable=false)"
+  ],
+  "tpov_0065:1dc5": [
+    "P",
+    "EffectHandlers.CokLosesWeapon (id 67, EffectHandlers.CokD1.cs), wired on the live kit (FightKit.cs:170 CokEquipment, Fight.Cok.cs death throes DS:6B96); hand-ported from the decompilation, no oracle (item table, held list DS:609E, distance 2888 and unready 00a8:1ea7 not set up in an oracle yet)"
+  ],
+  "tpov_0065:23a4": [
+    "P",
+    "EffectHandlers.CokReflects (id 71, EffectHandlers.CokD1.cs); hand-ported, no oracle; the program sets its caller's var creature to the caster, not modelled [?]"
+  ],
+  "tpov_0065:13a9": [
+    "P",
+    "EffectHandlers.CokMissileOf (the blow weapon by item-table byte 14, EffectHandlers.CokD1.cs), used by id 67 only; hand-ported, no oracle"
+  ]
+}

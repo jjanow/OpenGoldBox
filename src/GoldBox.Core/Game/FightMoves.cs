@@ -299,7 +299,7 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
         c[FightRules.InPlay] = 0;
         c[FightRules.Status] = (byte)status;
         if (status != CreatureStatus.Fled)
-            c[FightRules.Hp] = 0;
+            c.Hp = 0;
         Map.TakeOff(c);
         FightRules.EndActions(fight.Record(c));
         Fight.DropEffects(fight, c); // PoR 0x2BEF4, Curse tpov_00e3:15ab (19 ids, keeps the miscast 0x4A)

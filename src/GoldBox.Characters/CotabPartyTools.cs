@@ -46,7 +46,7 @@ public static class CotabPartyTools
         int n = 0;
         while (n < 40 && Trainable(r, ds) is var mask and not 0)
         {
-            int mageBefore = CotabTraining.LevelUp(r, ds, random, mask, creating: false, fixes);
+            int mageBefore = CotabTraining.LevelUp(r, ds, random, mask, creating: false, fixes, c);
             if ((sbyte)mageBefore < (sbyte)r[0x10E] || (sbyte)r[0x10D] > 8)
             {
                 var list = CotabTraining.Learnable(r, ds);

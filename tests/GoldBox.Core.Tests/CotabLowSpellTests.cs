@@ -285,7 +285,9 @@ public partial class CotabSpellProgramTests
         foreach (bool cok in new[] { true, false })
         {
             var rec = new byte[0x1A6];
-            rec[0x109] = 20; // a cleric of level 20: chance 150 against a cloud caster with no magic-user level
+            // a cleric of level 20: chance 150 against a cloud caster with no magic-user level. CoK's casting level
+            // (tpov_00e6:29fe, FightSpells.CokCasterLevel) reads its own layout, cleric level at +0xF9; Curse's at +0x109.
+            rec[cok ? 0xF9 : 0x109] = 20;
             string hex = Convert.ToHexString(rec);
             var cells = new byte[1250];
             Array.Fill(cells, (byte)23);

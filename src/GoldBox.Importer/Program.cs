@@ -57,6 +57,8 @@ if (args is ["save-export", var saveJson, var exportDir, ..] && args.Length <= 4
         foreach (var (name, bytes) in files)
             File.WriteAllBytes(Path.Combine(exportDir, name), bytes);
         Console.WriteLine($"{files.Count} files written to {Path.GetFullPath(exportDir)}: {string.Join(", ", files.Select(f => f.Name))}");
+        foreach (var cut in GoldBox.Data.Module.SavedHitPoints.Cuts(engineSave))
+            Console.WriteLine(cut); // HP above 255 written as 255 (wide HP; the DOS files hold one byte)
         return 0;
     }
     catch (Exception e) when (e is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)

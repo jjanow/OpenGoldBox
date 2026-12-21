@@ -124,6 +124,7 @@ public sealed partial class ClientPlayer
         foreach (var c in party.Members)
         {
             var m = new EclCharacter([.. c.Record], c.Record.Length);
+            m.CopyHpFrom(c);
             foreach (var r in c.Items)
                 m.Items.Add([.. r]);
             foreach (var r in c.Effects)
@@ -148,9 +149,9 @@ public sealed partial class ClientPlayer
         try
         {
             var files = g.SaveCotab(SaveBook.BuildLetter(slot), 2);
-            return GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam, files.Read,
-                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
-                new GoldBox.Data.Module.SourceRef { Container = files.SaveName });
+            return GoldBox.Data.Module.SavedHitPoints.Attach(GoldBox.Data.Module.Cotab.CotabEngineSave.FromOriginal(files.Savgam,
+                files.Read, GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), g.Content.LoadBlock,
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), g.Memory.Party.Members);
         }
         finally
         {
@@ -176,8 +177,9 @@ public sealed partial class ClientPlayer
         try
         {
             var files = g.SaveSotsb(SaveBook.BuildLetter(slot));
-            return GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(files.Savgam, files.Read,
-                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName });
+            return GoldBox.Data.Module.SavedHitPoints.Attach(GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(files.Savgam,
+                files.Read, GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content),
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), g.Memory.Party.Members);
         }
         finally
         {

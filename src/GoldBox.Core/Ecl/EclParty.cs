@@ -52,14 +52,139 @@ public sealed class EclCharacter
     public byte this[int offset]
     {
         get => Record[offset];
-        set => Record[offset] = value;
+        set
+        {
+            if (_wide is not null)
+                ByteWriteAt(offset);
+            Record[offset] = value;
+        }
     }
 
     /// <summary>A record byte by field (<see cref="CreatureField"/>, or <c>field + i</c> for element i).</summary>
     public byte this[CreatureRef field]
     {
         get => Record[OffsetOf(field)];
-        set => Record[OffsetOf(field)] = value;
+        set => this[OffsetOf(field)] = value;
+    }
+
+    // ---- Wide hit points (backlog step 20, docs/re/wide-hp.md section 3) ----
+    // Every Gold Box program keeps current, maximum and rolled HP in one record byte. The engine has no cap
+    // (decided s220): a value above 255 lives in this side store and the record byte holds 255 (a saturated
+    // mirror), so code still reading the byte sees "at least 255", never a wrapped number.
+
+    /// <summary>PoR's offsets, used when a record has no layout (current, maximum, rolled).</summary>
+    private const int PorHp = 0x11B, PorHpMax = 0x32, PorHpRolled = 0xB1;
+
+    /// <summary>Side values above 255, by slot 0 current, 1 maximum, 2 rolled; null when every slot fits its byte.</summary>
+    private int?[]? _wide;
+
+    /// <summary>
+    /// When set, a byte write at an HP offset while that field holds a wide value throws instead of clearing it (and a
+    /// read after a raw <see cref="Record"/> write there throws): a missed site then fails loudly instead of losing hit
+    /// points (wide-hp.md section 3, point 2). On by default in Debug builds (tests, development runs), off in Release.
+    /// </summary>
+    public static bool WideHpGuard { get; set; } = GuardDefault;
+
+#if DEBUG
+    private const bool GuardDefault = true;
+#else
+    private const bool GuardDefault = false;
+#endif
+
+    /// <summary>True when any of the three HP fields holds a value above 255.</summary>
+    public bool HasWideHp => _wide is not null && (GetHp(0) > 255 || GetHp(1) > 255 || GetHp(2) > 255);
+
+    private int HpOffset(int slot)
+    {
+        var f = slot switch { 0 => CreatureField.Hp, 1 => CreatureField.HpMax, _ => CreatureField.HpRolled };
+        if (Layout is { } l && l.Has(f))
+            return l.Offset(f);
+        return slot switch { 0 => PorHp, 1 => PorHpMax, _ => PorHpRolled };
+    }
+
+    private void ByteWriteAt(int offset)
+    {
+        for (int slot = 0; slot < 3; slot++)
+        {
+            if (_wide![slot] is null || HpOffset(slot) != offset)
+                continue;
+            if (WideHpGuard)
+                throw new InvalidOperationException(
+                    $"byte write at HP offset 0x{offset:X} while it holds {_wide[slot]} (use the int HP properties)");
+            _wide[slot] = null;
+        }
+    }
+
+    private int GetHp(int slot)
+    {
+        int off = HpOffset(slot);
+        if (_wide?[slot] is not { } w)
+            return Record[off];
+        if (Record[off] == 255)
+            return w;
+        // The byte changed under the side value: a raw write to Record (program-faithful ports write the array). The
+        // byte is then the truth, as a byte write through the indexer makes it; under the guard it is a missed site.
+        if (WideHpGuard)
+            throw new InvalidOperationException(
+                $"raw record write at HP offset 0x{off:X} ({Record[off]}) while it held {w} (use the int HP properties)");
+        _wide[slot] = null;
+        return Record[off];
+    }
+
+    private void SetHp(int slot, int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        int off = HpOffset(slot);
+        if (value <= 255)
+        {
+            if (_wide is not null)
+                _wide[slot] = null;
+            Record[off] = (byte)value;
+            return;
+        }
+        (_wide ??= new int?[3])[slot] = value;
+        Record[off] = 255;
+    }
+
+    /// <summary>Current hit points, with no cap (the record byte holds 255 above 255).</summary>
+    public int Hp { get => GetHp(0); set => SetHp(0, value); }
+
+    /// <summary>Maximum hit points, with no cap.</summary>
+    public int HpMax { get => GetHp(1); set => SetHp(1, value); }
+
+    /// <summary>Rolled hit points (maximum without Constitution), with no cap.</summary>
+    public int HpRolled { get => GetHp(2); set => SetHp(2, value); }
+
+    /// <summary>Which HP field (0 current, 1 maximum, 2 rolled) sits at a record offset, or -1 for none.</summary>
+    private int HpSlotAt(int offset)
+    {
+        for (int slot = 0; slot < 3; slot++)
+            if (HpOffset(slot) == offset)
+                return slot;
+        return -1;
+    }
+
+    /// <summary>The HP value of the field at <paramref name="offset"/> (wide when set), or null when the offset is
+    /// not one of the three HP fields (ECL record windows, wide-hp.md section 3 point 6).</summary>
+    public int? HpAt(int offset) => HpSlotAt(offset) is var s and >= 0 ? GetHp(s) : null;
+
+    /// <summary>Sets the HP field at <paramref name="offset"/> through its int property (no wrap); false when the
+    /// offset is not one of the three HP fields.</summary>
+    public bool SetHpAt(int offset, int value)
+    {
+        int s = HpSlotAt(offset);
+        if (s < 0)
+            return false;
+        SetHp(s, value);
+        return true;
+    }
+
+    /// <summary>Copies the three HP fields, wide values included (record copies: monsters, loaders).</summary>
+    public void CopyHpFrom(EclCharacter other)
+    {
+        Hp = other.Hp;
+        HpMax = other.HpMax;
+        HpRolled = other.HpRolled;
     }
 
     public ushort Word(int offset) => (ushort)(Record[offset] | (Record[offset + 1] << 8));
@@ -81,6 +206,16 @@ public sealed class EclCharacter
 
     public void SetDWord(CreatureRef field, uint value) =>
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(Record.AsSpan(OffsetOf(field), 4), value);
+
+    /// <summary>The name of a raw record (Pascal string at offset 0), as <see cref="Name"/>.</summary>
+    public static string NameOf(byte[] record)
+    {
+        int n = record.Length == 0 ? 0 : Math.Min(Math.Min((int)record[0], MaxNameLength), record.Length - 1);
+        var c = new char[n];
+        for (int i = 0; i < n; i++)
+            c[i] = (char)record[1 + i];
+        return new string(c);
+    }
 
     /// <summary>Name: Pascal string at offset 0 (length byte ≤ 15, then the characters, rest zero).</summary>
     public string Name

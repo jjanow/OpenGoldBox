@@ -37,7 +37,7 @@ public sealed partial class EffectHandlers
         new(0x00650124, CokEffectKind.Curse, 0x01), // 1 reuse (Curse tpov_0064:0096)
         new(0x00650134, CokEffectKind.Curse, 0x02), // 2 reuse (Curse tpov_0064:00a6)
         new(0x0065016A, CokEffectKind.Variant, 0x03), // 3 variant (Curse tpov_0064:00dc)
-        new(0x00BA4AB8, CokEffectKind.Own, 0x00), // 4 new port
+        new(0x00BA4AB8, CokEffectKind.Own, 0x00), // 4 new port (EffectHandlers.CokD4.cs)
         new(0x00653881, CokEffectKind.Own, 0x00), // 5 new port
         new(0x00BA546E, CokEffectKind.Variant, 0x80), // 6 variant (Curse tpov_00c2:5f04)
         new(0x00650208, CokEffectKind.Own, 0x00), // 7 new port
@@ -103,27 +103,27 @@ public sealed partial class EffectHandlers
         new(0x00651DC5, CokEffectKind.Own, 0x00), // 67 new port
         new(0x00651F97, CokEffectKind.Own, 0x00), // 68 new port
         new(0x0065200B, CokEffectKind.Variant, 0x46), // 69 variant (Curse tpov_0064:1671)
-        new(0x00652037, CokEffectKind.Own, 0x00), // 70 new port
+        new(0x00652037, CokEffectKind.Own, 0x00), // 70 new port (EffectHandlers.CokD5.cs)
         new(0x006523A4, CokEffectKind.Own, 0x00), // 71 SotSB variant
         new(0x006524F4, CokEffectKind.Own, 0x00), // 72 SotSB variant
         new(0x00652665, CokEffectKind.Variant, 0x49), // 73 variant (Curse tpov_0064:16d2)
         new(0x006526A5, CokEffectKind.Variant, 0x4A), // 74 variant (Curse tpov_0064:170e)
         new(0x006526BF, CokEffectKind.Variant, 0x4B), // 75 variant (Curse tpov_0064:171a)
-        new(0x0065272A, CokEffectKind.Own, 0x00), // 76 new port
-        new(0x006529D5, CokEffectKind.Variant, 0x4D), // 77 variant (Curse tpov_0064:17b3)
-        new(0x00BA4DC2, CokEffectKind.Variant, 0x56), // 78 variant (Curse tpov_00c2:5bee)
+        new(0x0065272A, CokEffectKind.Own, 0x00), // 76 new port (EffectHandlers.CokD6.cs)
+        new(0x006529D5, CokEffectKind.Variant, 0x4D), // 77 variant (Curse tpov_0064:17b3); runs CoK's own (EffectHandlers.CokD4.cs)
+        new(0x00BA4DC2, CokEffectKind.Variant, 0x56), // 78 variant (Curse tpov_00c2:5bee); runs CoK's own (EffectHandlers.CokD2.cs)
         new(0x00652B5F, CokEffectKind.Own, 0x00), // 79 new port
-        new(0x00652CAD, CokEffectKind.Variant, 0x5B), // 80 variant (Curse tpov_0064:1ab9)
+        new(0x00652CAD, CokEffectKind.Variant, 0x5B), // 80 variant (Curse tpov_0064:1ab9; CoK's own run, EffectHandlers.CokD5.cs)
         new(0x00653009, CokEffectKind.Variant, 0x4E), // 81 variant (Curse tpov_0064:18d9)
         new(0x0065303C, CokEffectKind.Own, 0x00), // 82 new port
         new(0x00BA546E, CokEffectKind.Variant, 0x80), // 83 variant (Curse tpov_00c2:5f04)
-        new(0x00BA4EEA, CokEffectKind.Own, 0x00), // 84 new port
-        new(0x00BA50CF, CokEffectKind.Variant, 0x58), // 85 variant (Curse tpov_00c2:5a5d)
+        new(0x00BA4EEA, CokEffectKind.Own, 0x00), // 84 new port (EffectHandlers.CokD2.cs)
+        new(0x00BA50CF, CokEffectKind.Variant, 0x58), // 85 variant (Curse tpov_00c2:5a5d); runs CoK's own (EffectHandlers.CokD2.cs)
         new(0x006531BC, CokEffectKind.Variant, 0x4F), // 86 variant (Curse tpov_0064:1919)
         new(0x006531CF, CokEffectKind.Variant, 0x50), // 87 variant (Curse tpov_0064:194c)
         new(0x006531E2, CokEffectKind.Variant, 0x43), // 88 variant (Curse tpov_0064:155c)
         new(0x0065320F, CokEffectKind.Curse, 0x59), // 89 reuse (Curse tpov_0064:1a55)
-        new(0x00BA5227, CokEffectKind.Variant, 0x5A), // 90 variant (Curse tpov_00c2:5d24)
+        new(0x00BA5227, CokEffectKind.Variant, 0x5A), // 90 variant (Curse tpov_00c2:5d24); Curse's port on CoK's layout (EffectHandlers.CokD2.cs)
         new(0x00653258, CokEffectKind.Variant, 0x5D), // 91 variant (Curse tpov_0064:1d98)
         new(0x00653881, CokEffectKind.Own, 0x00), // 92 new port
         new(0x0065325F, CokEffectKind.Variant, 0x5E), // 93 small variant (Curse tpov_0064:1db2)
@@ -172,12 +172,16 @@ public sealed partial class EffectHandlers
         var e = CokHandlers[id - 1];
         if (CokD2(e.Routine, c, node, removed)) // group D2 (EffectHandlers.CokD2.cs)
             return true;
+        if (CokD4(e.Routine, c, node, removed)) // group D4 (EffectHandlers.CokD4.cs)
+            return true;
+        if (CokE3(e.Routine, c, node, removed)) // group E3 (EffectHandlers.CokE3.cs)
+            return true;
         switch (e.Kind)
         {
             case CokEffectKind.Own:
                 CokEffectOwn(id, e);
                 return true;
-            case CokEffectKind.Variant:
+            case CokEffectKind.Variant when !CokVariantsAsCurse.Contains(e.Routine):
                 Diag($"[?] CoK effect handler {id} ({e.Address}): a CoK variant not ported; Curse's handler {e.Curse} runs");
                 break;
         }
@@ -187,54 +191,8 @@ public sealed partial class EffectHandlers
         return false;
     }
 
-    /// <summary>CoK's own handlers (<see cref="CokEffectKind.Own"/>): each a named stub until its lane ports it.</summary>
-    private void CokEffectOwn(byte id, CokDispatchEntry e)
-    {
-        switch (e.Routine)
-        {
-            case 0x00651DC5: CokEffect_00651DC5(id); return;
-            case 0x00652037: CokEffect_00652037(id); return;
-            case 0x006523A4: CokEffect_006523A4(id); return;
-            case 0x006524F4: CokEffect_006524F4(id); return;
-            case 0x0065272A: CokEffect_0065272A(id); return;
-            case 0x00652B5F: CokEffect_00652B5F(id); return;
-            case 0x0065303C: CokEffect_0065303C(id); return;
-            case 0x00BA4AB8: CokEffect_00BA4AB8(id); return;
-            case 0x00BA4EEA: CokEffect_00BA4EEA(id); return;
-            default:
-                Diag($"Missing: CoK effect handler {id} ({e.Address}) has no stub");
-                return;
-        }
-    }
-
-    private void CokEffectMissing(byte id, string address) =>
-        Diag($"Missing: CoK effect handler {id} ({address}): CoK's own routine, not ported [?]; nothing done");
-
-    /// <summary><c>tpov_0065:1dc5</c> (CoK effect id 67): not ported [?].</summary>
-    private void CokEffect_00651DC5(byte id) => CokEffectMissing(id, "tpov_0065:1dc5");
-
-    /// <summary><c>tpov_0065:2037</c> (CoK effect id 70): not ported [?].</summary>
-    private void CokEffect_00652037(byte id) => CokEffectMissing(id, "tpov_0065:2037");
-
-    /// <summary><c>tpov_0065:23a4</c> (CoK effect id 71): not ported [?].</summary>
-    private void CokEffect_006523A4(byte id) => CokEffectMissing(id, "tpov_0065:23a4");
-
-    /// <summary><c>tpov_0065:24f4</c> (CoK effect id 72): not ported [?].</summary>
-    private void CokEffect_006524F4(byte id) => CokEffectMissing(id, "tpov_0065:24f4");
-
-    /// <summary><c>tpov_0065:272a</c> (CoK effect id 76): not ported [?].</summary>
-    private void CokEffect_0065272A(byte id) => CokEffectMissing(id, "tpov_0065:272a");
-
-    /// <summary><c>tpov_0065:2b5f</c> (CoK effect id 79): not ported [?].</summary>
-    private void CokEffect_00652B5F(byte id) => CokEffectMissing(id, "tpov_0065:2b5f");
-
-    /// <summary><c>tpov_0065:303c</c> (CoK effect id 82): not ported [?].</summary>
-    private void CokEffect_0065303C(byte id) => CokEffectMissing(id, "tpov_0065:303c");
-
-    /// <summary><c>tpov_00ba:4ab8</c> (CoK effect id 4): not ported [?].</summary>
-    private void CokEffect_00BA4AB8(byte id) => CokEffectMissing(id, "tpov_00ba:4ab8");
-
-    /// <summary><c>tpov_00ba:4eea</c> (CoK effect id 84): not ported [?].</summary>
-    private void CokEffect_00BA4EEA(byte id) => CokEffectMissing(id, "tpov_00ba:4eea");
-
+    /// <summary>CoK's own handlers (<see cref="CokEffectKind.Own"/>) that no group file (D1, D2, D4 and its D5 / D6
+    /// parts) ran: reported as missing, nothing done.</summary>
+    private void CokEffectOwn(byte id, CokDispatchEntry e) =>
+        Diag($"Missing: CoK effect handler {id} ({e.Address}): CoK's own routine, no group file runs it [?]; nothing done");
 }

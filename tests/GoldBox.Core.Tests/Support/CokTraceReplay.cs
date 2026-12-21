@@ -35,7 +35,8 @@ public sealed record CokTraceScenario(
     IReadOnlyList<CaptureAction> Actions,
     IReadOnlyList<string> TraceFiles,
     int? ExpectedMatch = null,
-    string? Why = null);
+    string? Why = null,
+    IReadOnlyList<ushort>? OverlandUnchecked = null);
 
 /// <summary>
 /// The hook's one-time state dump (tools/dosbox/ecltrace_cok.s): "B:" DS bytes, "Maaaa:" the three word areas,
@@ -53,6 +54,10 @@ public sealed class CokTraceDump
     public List<E9TraceLine> Lines { get; } = [];
     /// <summary>(index of the E line it precedes, x, y, facing, wall, event).</summary>
     public List<(int At, byte[] Pos)> Positions { get; } = [];
+    /// <summary>"O:" lines (hook s221): the index of the E line they precede and the words $4BC3–$4BCC (overland x, y, the clock).</summary>
+    public List<(int At, ushort[] Cells)> Overland { get; } = [];
+    /// <summary>The first ECL cell an "O:" line holds.</summary>
+    public const ushort OverlandFirst = 0x4BC3;
 
     public byte Disk => DsBytes[0];
     public byte GameMode => DsBytes[1];
@@ -81,6 +86,11 @@ public sealed class CokTraceDump
                 }
                 else if (l.StartsWith("P:", StringComparison.Ordinal))
                     d.Positions.Add((d.Lines.Count, Convert.FromHexString(l[2..])));
+                else if (l.StartsWith("O:", StringComparison.Ordinal))
+                {
+                    var b = Convert.FromHexString(l[2..]);
+                    d.Overland.Add((d.Lines.Count, Enumerable.Range(0, b.Length / 2).Select(i => (ushort)(b[2 * i] | (b[2 * i + 1] << 8))).ToArray()));
+                }
                 else if (!first)
                     continue; // a continuation file's dump would be its own boot's: not used
                 else if (l.StartsWith("B:", StringComparison.Ordinal))
@@ -224,6 +234,34 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
         public void Event(string kind, IReadOnlyDictionary<string, string> fields) { }
     }
 
+    /// <summary>
+    /// The hook's "O:" lines: after instruction n the VM's $4BC3–$4BCC against the line that precedes E line n (the
+    /// program's cells before that instruction), the cells instruction n wrote left out. Catches the overland step's
+    /// square and clock (CokOverland) where the control flow alone would not.
+    /// </summary>
+    private sealed class OverlandCheck(EclMemory memory, CokTraceDump dump, Func<int> count, List<string> diffs,
+        IReadOnlyList<ushort>? unchecked_) : IEclTraceSink
+    {
+        public void Step(EclTraceStep step)
+        {
+            int n = count() - 1;
+            foreach (var (at, cells) in dump.Overland)
+            {
+                if (at != n)
+                    continue;
+                var written = step.Writes.Select(w => (int)w.Address).ToHashSet();
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    var a = (ushort)(CokTraceDump.OverlandFirst + i);
+                    if (!written.Contains(a) && unchecked_?.Contains(a) != true && memory.Read(a) != cells[i])
+                        diffs.Add($"before E {n}: ${a:X4} VM {memory.Read(a):X} DOSBox {cells[i]:X}");
+                }
+            }
+        }
+
+        public void Event(string kind, IReadOnlyDictionary<string, string> fields) { }
+    }
+
     private sealed class Tee(IEclTraceSink a, IEclTraceSink b) : IEclTraceSink
     {
         public void Step(EclTraceStep step) { a.Step(step); b.Step(step); }
@@ -239,6 +277,7 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
         public ushort? RollNeeded { get; set; }
         public string? Error { get; set; }
         public List<string> StartDiffs { get; } = [];
+        public List<string> OverlandDiffs { get; } = [];
     }
 
     /// <summary>
@@ -296,7 +335,8 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
             Trace = new Tee(new Tee(sink, disks), new MapReads(memory, dump, () => sink.Steps.Count)),
         };
         var at = new Attempt { Sink = sink, Disks = disks };
-        vm.Trace = new Tee(vm.Trace, new StartCheck(memory, dump, at));
+        vm.Trace = new Tee(new Tee(vm.Trace, new StartCheck(memory, dump, at)),
+            new OverlandCheck(memory, dump, () => sink.Steps.Count, at.OverlandDiffs, s.OverlandUnchecked));
         dump.ApplyTo(vm);
         // No NpcFactory: CoK's ADDNPC monster loader is not read [?]; none of the traces adds an NPC.
         // The event byte the switch reads again: the one the program held then (P: lines), no map needed.
@@ -346,14 +386,17 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                         at.Stop = vm.RunStepCommand(mem =>
                         {
                             CokTraceDump.SetPosition(mem, dump.PositionAt(sink.Steps.Count));
-                            GoldBox.Core.Explore.CokOverland.TryStep(mem, host);
+                            // The scripted host only logs AdvanceClock; the game's host counts the clock words
+                            // (AreaHost.AdvanceClock → GameClock.Advance), done here so the O: lines can check them.
+                            if (GoldBox.Core.Explore.CokOverland.TryStep(mem, host))
+                                GoldBox.Core.Explore.GameClock.Advance(mem, GoldBox.Core.Explore.CokOverland.ClockUnit,
+                                    GoldBox.Core.Explore.CokOverland.ClockCount);
                         }).Last.Reason;
                         break;
                     default:
                         throw new ArgumentException($"{a.GetType().Name} is not a CoK trace action");
                 }
-                // CoK's area loop (tpov_003e:3c28) is not read [?]: a NEWECL is followed by the VM's Unread shape
-                // (vectors 4, 0, 1 of the new block), the program's order as far as the traces show.
+                // CoK's area loop tpov_003e:3c28 runs Curse's switch (s221, cok-ecl.md section 7.13).
                 if (at.Stop == EclStopReason.NewScript && vm.ScriptChanged)
                     at.Stop = vm.FollowScriptChanges().Reason;
             }
@@ -393,7 +436,11 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
             mismatch = false;
             foreach (var st in at.Sink.Steps)
             {
-                if (n >= trace.Count || !Same(trace[n], st, at.Disks.Before[n]))
+                // The recording stops where the keys stopped: a VM that runs on past the trace's last line (spare menu
+                // answers) has matched all of it, not diverged.
+                if (n >= trace.Count)
+                    break;
+                if (!Same(trace[n], st, at.Disks.Before[n]))
                 {
                     mismatch = true;
                     break;
@@ -413,6 +460,8 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                 best = (at, n);
             if (mismatch)
                 return false;
+            if (n == trace.Count)
+                return true;
             if (at.RollNeeded is not { } range)
                 return n == trace.Count;
             for (ushort v = 0; v < range; v++)
@@ -443,6 +492,8 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
         };
         foreach (var d in bestAt.StartDiffs)
             rep.Notes.Add("start state differs: " + d);
+        foreach (var d in bestAt.OverlandDiffs)
+            rep.Notes.Add("overland cells differ: " + d);
         foreach (var (range, value) in bestAt.Rolls)
             rep.Rolls.Add($"{range}→{value}");
         if (attempts > MaxAttempts)

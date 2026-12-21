@@ -710,8 +710,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             return;
         if (Sotsb && m[CreatureField.Status] == 7)
             return; // SotSB tpov_007d:210d also skips status 7
-        Damaged?.Invoke(new EclDamageReport(m, damage, m[CreatureField.Hp] + 10 < damage));
-        int d = damage & 0xFF, hp = m[CreatureField.Hp], over = 0, left = 0;
+        Damaged?.Invoke(new EclDamageReport(m, damage, m.Hp + 10 < damage));
+        int d = damage & 0xFF, hp = m.Hp, over = 0, left = 0;
         if (hp >= d)
             left = hp - d;
         else
@@ -723,11 +723,11 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         else if (left == 0)
             m[CreatureField.Status] = 4;
         if (m[CreatureField.Status] is 0 or 1)
-            m[CreatureField.Hp] = (byte)left;
+            m.Hp = left;
         else
         {
             m[CreatureField.InPlay] = 0;
-            m[CreatureField.Hp] = 0;
+            m.Hp = 0;
         }
         DamageApplied?.Invoke(m);
     }

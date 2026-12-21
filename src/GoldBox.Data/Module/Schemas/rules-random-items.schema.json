@@ -45,6 +45,21 @@
         ]
       }
     },
+    "scrollSpellsDsOffset": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "scrollSpells": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "integer"
+      }
+    },
     "source": {
       "type": [
         "object",

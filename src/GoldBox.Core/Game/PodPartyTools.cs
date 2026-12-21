@@ -119,7 +119,7 @@ public static class PodPartyTools
     /// flag), outside a fight (<see cref="PartyTools.EncampFix"/>): statuses 0, 1, 4 and 5 only. No time passes and
     /// none of PoD's camp FIX cures (memorised spells) run. Returns the hit points healed.</summary>
     public static int EncampFix(EclCharacter c) =>
-        PartyTools.EncampFix(c, m => PodRecalc.Heal(m.Record, 1, flag: true, inFight: false));
+        PartyTools.EncampFix(c, m => PodRecalc.Heal(m, 1, flag: true, inFight: false));
 
     /// <summary>
     /// FIX DRAIN on PoD: Restoration <c>tpov_00bb:4eb8</c> (<see cref="PodRestoration"/>, spell 102) while a class is

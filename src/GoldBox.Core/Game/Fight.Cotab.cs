@@ -58,7 +58,7 @@ public sealed partial class Fight
     /// <summary>
     /// <c>tpov_008d:194d</c> (PoR 0x13FF1): <see cref="NoteAttackDirection"/> with Curse's direction <c>29bc</c>.
     /// </summary>
-    private void NoteAttackDirectionCotab(EclCharacter attacker, EclCharacter defender)
+    internal void NoteAttackDirectionCotab(EclCharacter attacker, EclCharacter defender)
     {
         var d = Record(defender);
         d[CombatRecord.FlankCount]++;
@@ -141,6 +141,8 @@ public sealed partial class Fight
     /// </summary>
     private FightRules.AttackOutcome RollAttacksCotab(EclCharacter att, EclCharacter def, bool fromBehind, byte[]? ammo)
     {
+        if (Cok)
+            return RollAttacksCok(att, def, fromBehind);
         var aRec = Record(att);
         var dRec = Record(def);
         State.HitsMade[1] = State.HitsMade[2] = 0;
@@ -245,6 +247,8 @@ public sealed partial class Fight
     /// </summary>
     public bool IsBackstabCotab(EclCharacter attacker, EclCharacter defender)
     {
+        if (Cok)
+            return IsBackstabCok(attacker, defender);
         bool thief = (sbyte)attacker[FightRules.ThiefLevel] > 0 ||
                      ((sbyte)attacker[CreatureField.LevelsOld + 6] > 0 && EclMemory.CotabSecondClassActive(attacker) != 0);
         if (!thief)
@@ -285,6 +289,8 @@ public sealed partial class Fight
     /// </summary>
     internal byte WeaponDamageCotab(EclCharacter attacker, EclCharacter defender, int phase)
     {
+        if (Cok)
+            return WeaponDamageCok(attacker, defender, phase);
         State.DamageDice = attacker[FightRules.DamageDice + phase];
         byte roll = FightRules.Dice(Random, attacker[FightRules.DamageDice + phase], attacker[FightRules.DamageSides + phase]);
         State.PendingDamage = (byte)(roll + attacker[FightRules.DamageBonus + phase]);

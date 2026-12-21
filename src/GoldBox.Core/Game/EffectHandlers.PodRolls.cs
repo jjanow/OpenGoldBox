@@ -35,7 +35,7 @@ public sealed partial class EffectHandlers
             return;
         c[0x1ED] = status;
         c[0x1EE] = 0;
-        c[0x1FC] = 0;
+        c.Hp = 0;
         RemoveEffectsHp0(c);
         Trigger(FightRules.TriggerHpZero, c, F);
         if (c[0x1EE] == 0 && c[0x1ED] != 10)

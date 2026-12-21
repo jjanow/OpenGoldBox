@@ -272,7 +272,7 @@ public sealed partial class FightSpells
             if (InCombat)
                 F.Record(p).Other = null;
             budget--;
-            if (Effects.Revive(p, p[EffectHandlers.HpMax]))
+            if (Effects.Revive(p, p.HpMax))
             {
                 Effects.AddEffectWithMessage(p, 0x20, 0, param, true, 0, false, EffectEvent.EffectGained,
                     EffectTexts.Animated); // 0x291FF
@@ -301,12 +301,15 @@ public sealed partial class FightSpells
             any = true;
             Effects.RemoveEffect(t, 0x2C);
             Effects.RemoveEffect(t, 0x1F);
+            if (Cok) // CoK tpov_00ba:3080 recalculates the target here (tpov_00db:1743(0, target)); Curse and PoR do not
+                Effects.CotabRecalculate(0, t);
         }
+        // CoK's copy (tpov_00ba:3080) has no rot removal at all.
         // Curse's copy tpov_00c2:3037 still takes 0x32 and 0x39, which in Curse are the hot Fire Shield and the
         // engulf special (no Curse monster carries rot): Cure Disease on a hot Fire Shield's carrier ended the
         // shield's hot half. An original bug, fixed (original-bugs.md "Curse: Cure Disease ends a hot Fire Shield");
         // CotabAsProgram keeps the program's way for the oracle.
-        if ((!Cotab || CotabAsProgram) && RemoveWithMessage(t, 0x32))
+        if ((!Cotab || (CotabAsProgram && !Cok)) && RemoveWithMessage(t, 0x32))
         {
             any = true;
             Effects.RemoveEffect(t, 0x39);
@@ -467,8 +470,8 @@ public sealed partial class FightSpells
     /// <summary>
     /// 0x2977C: DS:6820 = 1, budget = casting level. In list order a target on <paramref name="side"/> while the budget
     /// lasts uses one: when it loses <paramref name="cancels"/> (message) it leaves the list; every other target leaves
-    /// too. The resolution runs; then the rate effects (class 0x12) run on each target left (PoR only: Curse's
-    /// <c>tpov_00c2:387b</c> stops after the resolution).
+    /// too. The resolution runs; then the rate effects (class 0x12) run on each target left (PoR, and CoK's
+    /// <c>tpov_00ba:3865</c> through <c>tpov_00db:057c</c>; Curse's <c>tpov_00c2:387b</c> stops after the resolution).
     /// </summary>
     private void OneSideRate(int spell, byte cancels, byte side, EclCharacter caster)
     {
@@ -488,8 +491,9 @@ public sealed partial class FightSpells
                 Targets[i] = null;
         }
         Resolve(spell, 0, false, 0, 0, caster);
-        // Curse's tpov_00c2:387b ends with the resolution: no class 0x12 run on the targets
-        if (_fight is { Program: FightProgram.Cotab })
+        // Curse's tpov_00c2:387b ends with the resolution: no class 0x12 run on the targets. CoK's tpov_00ba:3865
+        // (ids 48, 55) runs it again: tpov_00db:057c class 0x12 on each non-null slot of DS:6FEB after tpov_00ba:1071.
+        if (_fight is { Program: FightProgram.Cotab } && !Cok)
             return;
         foreach (var t in Targets.ToList())
             if (t is not null)
@@ -625,7 +629,9 @@ public sealed partial class FightSpells
         Aim = (ax, ay);
         Effects.RemoveInvisibility(c); // 0x2A1C1
         F.Flight?.Invoke(FlightAnimation.Bolt(px, py, ax, ay)); // 0x2A1C6–0x2A1E4
-        byte damage = c[MaxHp];
+        // The program passes the byte 0x32 as the damage of both calls (byte parameters, as BoltHit / Bolt here): a
+        // breather with max HP above 255 breathes the saturated byte, 255 (docs/re/wide-hp.md section 3 point 2).
+        byte damage = (byte)Math.Min(c.HpMax, 255);
         BoltHit(ax, ay, damage, 3); // 0x2A202
         Bolt(10, damage, 3, false); // 0x2A217
     }
@@ -695,9 +701,18 @@ public sealed partial class FightSpells
         if (t[CreatureField.DrainLevels] == 0)
             return;
         byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
-        t[EffectHandlers.HpMax] += g;
-        t[FightRules.Hp] += g;
-        t[EffectHandlers.HpRolled] += g;
+        if (RestorationAsProgram) // the program's byte sums (a maximum past 255 wraps)
+        {
+            t[EffectHandlers.HpMax] += g;
+            t[FightRules.Hp] += g;
+            t[EffectHandlers.HpRolled] += g;
+        }
+        else
+        {
+            t.HpMax += g;
+            t.Hp += g;
+            t.HpRolled += g;
+        }
         t[CreatureField.DrainHp] -= g;
         t[CreatureField.DrainLevels]--;
         int best = 0x0D, cls = -1, min = 0x989680;

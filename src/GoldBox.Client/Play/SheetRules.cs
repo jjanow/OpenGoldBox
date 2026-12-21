@@ -31,6 +31,8 @@ public static class SheetRules
     public static List<int> MoneyKinds(EclCharacter c)
     {
         var l = new List<int>();
+        if (c.Layout?.Has(CreatureField.Money) == false)
+            return l; // CoK: no money field in the record (coins at 0xEB [?], tpov_00a8:0d74 unread)
         for (int k = 6; k >= 0; k--)
             if (c.Word(CreatureField.Money + 2 * k) > 0)
                 l.Add(k);
@@ -81,8 +83,8 @@ public static class SheetRules
             Levels = string.Join("/", levels),
             Experience = c.DWord(CreatureField.Experience),
             ArmourClass = 60 - c[CreatureField.Ac],
-            Hp = c[CreatureField.Hp],
-            HpMax = c[CreatureField.HpMax],
+            Hp = c.Hp,
+            HpMax = c.HpMax,
             Thac0 = (byte)(60 - c[CreatureField.Thac0]),
             Damage = ShellSheetPage.DamageText(c[CreatureField.Dice], c[CreatureField.Sides], (sbyte)c[CreatureField.DamageBonus]),
             Encumbrance = c.Word(CreatureField.Encumbrance),
@@ -163,8 +165,8 @@ public static class SheetRules
             Abilities = [.. Enumerable.Range(0, 6).Select(k => new ShellAbility(rec[0x11 + 2 * k], k == 0 ? rec[0x1C] : 0,
                 rec[0x11 + 2 * k] != rec[0x10 + 2 * k] || (k == 0 && rec[0x1D] != rec[0x1C])))],
             Money = money,
-            Hp = rec[0x1B5],
-            HpMax = rec[0x70],
+            Hp = c.Hp,
+            HpMax = c.HpMax,
             ArmourClass = 0x3C - rec[0x1AB],
             Encumbrance = c.Word(0x19B),
             Thac0 = 0x3C - rec[0x1AA],

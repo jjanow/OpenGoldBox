@@ -174,6 +174,8 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         var plan = CharacterExport.Plan(c, format, a.Contains("--roster") ? ExportKind.Roster : ExportKind.Save, dir, Opt(a, "--stem"));
         var written = CharacterExport.Write(plan, overwrite: false, lib);
         output.WriteLine($"{string.Join(", ", written)} written to {Path.GetFullPath(dir)}");
+        foreach (var cut in plan.Cuts)
+            output.WriteLine(cut);
         if (plan.Kind.ListFile is { } list && written.Contains(list))
             output.WriteLine($"'{c.Name}' added to {list} (the party menu's Add lists it)");
         return 0;
@@ -182,7 +184,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
     private int ToRoster(CharacterLibrary lib, string key, string dir)
     {
         var c = One(lib, key);
-        PorCharacterFiles.WriteEngineRoster(dir, new PorCharacterCodec().Encode(c));
+        PorCharacterFiles.WriteEngineRoster(dir, c);
         lib.Put(c, "export", "por-party-roster", dir);
         output.WriteLine($"{c.Name} added to the party-menu roster in {Path.GetFullPath(dir)}");
         return 0;

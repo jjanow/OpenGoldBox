@@ -82,6 +82,7 @@ public sealed partial class PorGame
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.CotabLoad = sg.ApplyTo(g.Vm, read);
+        RestoreWideHp(g, savePath);
         g.CotabPictures = load.Ds4FD7;
         g.CotabAnimation = load.Ds4FD8;
         g.CotabLoaded = true;
@@ -138,6 +139,8 @@ public sealed partial class PorGame
         g.CotabPictures = start.Pictures;
         g.CotabAnimation = start.Animation;
         g.Vm.NewGameAlternate = start.Demo;
+        if (content.Game == GameProfiles.Cok)
+            CokStartCells(m);
         g.SetCotabParty(party);
         return g;
     }

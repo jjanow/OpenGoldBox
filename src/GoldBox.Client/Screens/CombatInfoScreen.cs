@@ -226,7 +226,7 @@ public sealed class CombatInfoScreen : IScreen
         if (Map is { } m && m.OnMap(c) && m.Position(c) is var (px, py))
             Chrome.Text(f, _font, 30, row, $"AT {N(px)},{N(py)}", Chrome.Grey);
         row += 2;
-        int hp = c[CreatureFacts.Hp], max = c[CreatureFacts.HpMax];
+        int hp = c.Hp, max = c.HpMax;
         Label(f, 1, row, "HP", $"{N(hp)}/{N(max)}", hp < max ? Chrome.Yellow : Chrome.Green);
         Label(f, 12, row, "AC", CreatureFacts.SixtyMinus(c[CreatureFacts.Ac]), Chrome.Green);
         Label(f, 19, row, "REAR", CreatureFacts.SixtyMinus(c[CreatureFacts.AcRear]), Chrome.Green);
@@ -325,7 +325,7 @@ public sealed class CombatInfoScreen : IScreen
         if (Selected is { } s)
         {
             Chrome.Text(f, _font, sc, 1, Fit(NameOf(s), 39 - sc), SideColour(s));
-            Chrome.Text(f, _font, sc, 2, $"HP {N(s[CreatureFacts.Hp])}/{N(s[CreatureFacts.HpMax])}", Chrome.Green);
+            Chrome.Text(f, _font, sc, 2, $"HP {N(s.Hp)}/{N(s.HpMax)}", Chrome.Green);
             Chrome.Text(f, _font, sc, 3, $"AC {CreatureFacts.SixtyMinus(s[CreatureFacts.Ac])}", Chrome.Green);
             if (CreatureFacts.Mark(s) is var mk && mk != ' ')
                 Chrome.Text(f, _font, sc, 4, mk switch { 'H' => "HELD", 'S' => "ASLEEP", _ => "HELPLESS" }, HelplessColour);
@@ -346,7 +346,7 @@ public sealed class CombatInfoScreen : IScreen
             if (sel)
                 Chrome.Text(f, _font, col, row, ">", Chrome.Yellow);
             Chrome.Text(f, _font, col + 1, row, Fit(NameOf(c), 10), sel ? Chrome.White : SideColour(c));
-            Chrome.Text(f, _font, col + 12, row, N(c[CreatureFacts.Hp]), c[CreatureFacts.Hp] < c[CreatureFacts.HpMax] ? Chrome.Yellow : Chrome.Green);
+            Chrome.Text(f, _font, col + 12, row, N(c.Hp), c.Hp < c.HpMax ? Chrome.Yellow : Chrome.Green);
             char mark = c[CreatureFacts.InPlay] == 0 ? '-' : CreatureFacts.Mark(c);
             if (mark != ' ')
                 Chrome.Text(f, _font, col + 16, row, mark.ToString(), mark == '-' ? OutColour : HelplessColour);

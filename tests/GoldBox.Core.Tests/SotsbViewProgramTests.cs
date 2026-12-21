@@ -119,6 +119,15 @@ public class SotsbViewProgramTests
                 // The oracle's records carry the list's next pointers at 0x19D–0x1A0 (its setup); they are no field.
                 var want = w[2].EnumerateArray().Where(d => d[0].GetInt32() is < 0x19D or > 0x1A0)
                     .Select(d => $"{d[0].GetInt32():X3}={d[1].GetInt32():X2}");
+                // Wide HP (docs/re/wide-hp.md): a word above 255 written to an HP field is kept whole (the record byte
+                // holds 255); the program keeps its low byte.
+                foreach (int hpOff in new[] { 0x1B5, 0x70, 0x131 })
+                    if (party.Current!.HpAt(hpOff) is > 0xFF and var wide)
+                    {
+                        if (wide != v)
+                            bad.Add($"k {k:X3} v {v:X4}: wide HP {wide} at {hpOff:X3}");
+                        want = want.Select(d => d.StartsWith($"{hpOff:X3}=", StringComparison.Ordinal) ? $"{hpOff:X3}=FF" : d);
+                    }
                 string got = $"{string.Join(",", diff)} disk {m.Disk}/{m.PreviousDisk} a4b7 {(m.Ds84D3 ? 1 : 0)} walls {string.Join(";", walls)}";
                 string exp = $"{string.Join(",", want)} disk {w[3].GetInt32()}/{w[4].GetInt32()} a4b7 {w[5].GetInt32()} walls " +
                              string.Join(";", w[6].EnumerateArray().Select(x => (x[0].GetInt32(), x[1].GetInt32())));

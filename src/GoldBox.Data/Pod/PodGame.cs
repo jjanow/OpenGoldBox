@@ -641,6 +641,7 @@ public sealed partial class PodGame
         var pty = files[0].Bytes;
         byte[]? Read(string name) => files.FirstOrDefault(f => string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)).Bytes;
         LoadOriginal(pty, Read, PodSaveGame.SlotOfFile(files[0].Name));
+        SavedHitPoints.Restore(save, Memory.Party?.Members); // HP above 255 (the files hold 255)
         Qol?.Restore(save);
     }
 
@@ -680,7 +681,7 @@ public sealed partial class PodGame
         var files = PodSaveGame.Build(m.PodGlobals.ToArray(), pos, m.PreviousGameMode, m.GameMode, (short)m.PodWallSet, 0,
             m.Party?.Members ?? [], letter);
         string vault = PodVault.FileName(letter);
-        return PodEngineSave.FromOriginal(files.Pty, n => n == vault ? VaultFile : files.Read(n), PorEngineSave.Identity(Content), letter,
-            new SourceRef { Container = files.SaveName });
+        return SavedHitPoints.Attach(PodEngineSave.FromOriginal(files.Pty, n => n == vault ? VaultFile : files.Read(n),
+            PorEngineSave.Identity(Content), letter, new SourceRef { Container = files.SaveName }), m.Party?.Members); // HP above 255
     }
 }

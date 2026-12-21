@@ -115,7 +115,7 @@ public class CotabVenueProgramTests
     private static (EffectHandlers Fx, TurboPascalRandom Rng) Engine(JsonElement k, EclCharacter c)
     {
         var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
-        var fx = new EffectHandlers(rng.Next, Kit.Value.Names) { Cotab = true, CotabClassLevels = Kit.Value.CotabClassLevels };
+        var fx = new EffectHandlers(rng.Next, Kit.Value.Names) { Cotab = true, CotabClassLevels = Kit.Value.CotabClassLevels, HealWrapsAsProgram = true };
         fx.List = () => [c];
         return (fx, rng);
     }
@@ -322,7 +322,7 @@ public class CotabVenueProgramTests
             c.Record[0x78] = 40;
             c.Record[0x1A4] = 39;
             Money.SetCharacterGold(c, 6000);
-            var fx = new EffectHandlers(_ => 3) { Cotab = true };
+            var fx = new EffectHandlers(_ => 3) { Cotab = true, HealWrapsAsProgram = program };
             var v = new CotabVenues(fx, _ => 3, new Quiet(), null) { AsProgram = program };
             Assert.True(v.Run(CotabVenues.Cure.Heal, c, new uint[7]));
             // the die is 4: 40 − 39 − 4 wraps to 253 in the program, HP 39 + 253 = 36 (byte)

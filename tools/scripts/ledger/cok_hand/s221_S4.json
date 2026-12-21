@@ -1,0 +1,98 @@
+{
+ "tpov_0065:3009": [
+  "W",
+  "id 81 EffectHandlers.CokD2.cs CokD2 (damage 0, ParalysingHit(c,100)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:146 Trigger(phase + 1) (attacker classes 2/3); Fight.CokAttack.cs:146 Trigger(phase + 1), class list holds 0x51 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:31bc": [
+  "W",
+  "id 86 EffectHandlers.CokD2.cs CokD2 (CokPoisonAttack(c,-2)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:146 Trigger(phase + 1) (attacker classes 2/3); Fight.CokAttack.cs:146 Trigger(phase + 1), class list holds 0x56 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:31cf": [
+  "W",
+  "id 87 EffectHandlers.CokD2.cs CokD2 (CokPoisonAttack(c,1)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:146 Trigger(phase + 1) (attacker classes 2/3); Fight.CokAttack.cs:146 Trigger(phase + 1), class list holds 0x57 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:31e2": [
+  "W",
+  "id 88 EffectHandlers.CokD2.cs CokD2 (other's +0x5A > 1 -> ParalysingHit(c,100)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:146 Trigger(phase + 1) (attacker classes 2/3), class list holds 0x58 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:3258": [
+  "W",
+  "id 91 EffectHandlers.CokD2.cs CokD2 (empty routine); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:478 RemoveEffect / FightRules.cs:711 -> EffectHandlers.cs:369 Removed (node byte 4 set) -> CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 (no class list holds 0x5B: the handler runs when its effect is removed)"
+ ],
+ "tpov_0065:32a8": [
+  "W",
+  "id 94 EffectHandlers.CokD2.cs CokD2 (save + Con bonus for save types 4/2/0 (residue bug fixed, original-bugs.md)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:664 Trigger(12) (the save roll), class list holds 0x5E (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:3449": [
+  "W",
+  "id 102 EffectHandlers.CokD2.cs CokD2 (empty routine); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:686 Trigger(6) (damage with a save), class list holds 0x66 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:349c": [
+  "W",
+  "id 105 EffectHandlers.CokD2.cs CokD2 (other's +0x13F bit 3 -> damage + signed +0xFD); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:45 Trigger(4) (WeaponDamageCok, from RollAttacksCok Fight.Cotab.cs:145), class list holds 0x69 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:3619": [
+  "W",
+  "id 108 EffectHandlers.CokD2.cs CokD2 (AddEffect 0x19 (255, 255, no removal call)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:478 RemoveEffect / FightRules.cs:711 -> EffectHandlers.cs:369 Removed (node byte 4 set) -> CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 (no class list holds 0x6C: the handler runs when its effect is removed)"
+ ],
+ "tpov_0065:363c": [
+  "W",
+  "id 109 EffectHandlers.CokD2.cs CokD2 (empty routine); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:478 RemoveEffect / FightRules.cs:711 -> EffectHandlers.cs:369 Removed (node byte 4 set) -> CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 (no class list holds 0x6D: the handler runs when its effect is removed)"
+ ],
+ "tpov_0065:3643": [
+  "W",
+  "id 110 EffectHandlers.CokD2.cs CokD2 (on removal +0x5F = level sum div 5 + 1 (divide error fixed, original-bugs.md)); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:478 RemoveEffect / FightRules.cs:711 -> EffectHandlers.cs:369 Removed (node byte 4 set) -> CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 (no class list holds 0x6E: the handler runs when its effect is removed)"
+ ],
+ "tpov_0065:3692": [
+  "W",
+  "id 111 EffectHandlers.CokD2.cs CokD2 (fear's removal: NPC byte 0xB3 -> 0, auto 0, combat +0x10 = 0); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:478 RemoveEffect / FightRules.cs:711 -> EffectHandlers.cs:369 Removed (node byte 4 set) -> CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2 (no class list holds 0x6F: the handler runs when its effect is removed)"
+ ],
+ "tpov_0065:376f": [
+  "W",
+  "id 114 EffectHandlers.CokD2.cs CokD2 (other's +0x140 bit 0 -> damage = carrier HP byte); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:45 Trigger(4) (WeaponDamageCok, from RollAttacksCok Fight.Cotab.cs:145), class list holds 0x72 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:37b0": [
+  "W",
+  "id 115 EffectHandlers.CokD2.cs CokD2 (other's +0x13F bit 5 -> damage + 3); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:45 Trigger(4) (WeaponDamageCok, from RollAttacksCok Fight.Cotab.cs:145), class list holds 0x73 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:37e8": [
+  "W",
+  "id 116 EffectHandlers.CokD2.cs CokD2 (empty routine); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> EffectHandlers.cs:550 Trigger(9) (effect with a save), class list holds 0x74 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:37fc": [
+  "W",
+  "id 117 EffectHandlers.CokD2.cs CokD2 (CokDisrupt); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:45 Trigger(4) (WeaponDamageCok, from RollAttacksCok Fight.Cotab.cs:145), class list holds 0x75 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:386a": [
+  "W",
+  "id 118 EffectHandlers.CokD2.cs CokD2 (attack roll DS:6B3B - 2); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:135 AttackRollCotab -> Fight.Cotab.cs:276 Trigger(0x0A), class list holds 0x76 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:3876": [
+  "W",
+  "id 119 EffectHandlers.CokD2.cs CokD2 (attack roll DS:6B3B - 1); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> Fight.CokAttack.cs:135 AttackRollCotab -> Fight.Cotab.cs:276 Trigger(0x0A), class list holds 0x77 (EffectHandlers.CokI.cs:19 CokClasses) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2"
+ ],
+ "tpov_0065:3888": [
+  "W",
+  "id 120 CokItemPower (EffectHandlers.CokD2.cs:263: not removed AddEffect(node +0x3D, 0, 255, removal call), removed RemoveEffect); CokEffectsD2Tests.D2_handlers_match_the_program (oracle cok_effects_d2_oracle.py, effects_d2.json, 12 trials per id: DS cells 6B2E..6B44, all three records, effects added/removed); DS:713C, which the handler zeroes, only routes tpov_00db:01a8 to this handler: Core calls handler 120 directly (CokItems.cs:201 CokItemCalls.ItemEffect), so the cell has no other reader to model; live: Client CharacterView.cs:613 CokReady -> CokItems.Ready -> CokItems.Handler -> CokItems.cs:201 CallHandler(120) -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokTable.cs:173 CokD2; also EclVm.Cok.cs:51 (ROB / DESTROY ITEMS)"
+ ],
+ "tpov_0065:000d": [
+  "W",
+  "ParalysingHit (Curse's tpov_0064 code, same instructions) run by ids 81 and 88 (EffectHandlers.CokD2.cs CokD2); CokEffectsD2Tests.D2_handlers_match_the_program checks its effects (the last target saves type 0; failing: effect 0x34 for 100 minutes, param 12) for both ids; live as tpov_0065:3009 / :31e2 (Fight.CokAttack.cs:146 Trigger classes 2/3 -> CokTrigger -> CokDispatch -> CokD2)"
+ ],
+ "tpov_0065:1b55": [
+  "W",
+  "EffectHandlers.CokPoisonAttack, run by ids 86 (-2) and 87 (+1) (EffectHandlers.CokD2.cs CokD2); CokEffectsD2Tests.D2_handlers_match_the_program (24 trials over both ids: save, status, effects); live as tpov_0065:31bc / :31cf (Fight.CokAttack.cs:146 Trigger classes 2/3 -> CokTrigger -> CokDispatch -> CokD2)"
+ ],
+ "tpov_0065:23a4": [
+  "W",
+  "id 71 EffectHandlers.CokD1.cs:408 CokReflects with the creature variable (EffectHandlers.CokS4.cs: CokTrigger keeps tpov_00db:057c's var, the handler's write tpov_0065:24d0 turns the rest of the class and the caller onto the caster; TriggerVar at EffectHandlers.cs:550 / :686); CokEffectsD8Tests.Reflects_23a4_matches_the_program (oracle cok_effects_d8_oracle.py, effects_d8.json, 150 trials: roll, line, target list DS:6FEA, aim DS:710F/7110, sound, and now the caller's cell) and Reflected_damage_lands_on_the_caster; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok) -> EncounterHost.cs:488 -> ClientPlayer.cs:1458 fight.Run -> the spell damage EffectHandlers.cs:686 NonWeaponDamage Trigger(6) / effect add EffectHandlers.cs:550 Trigger(9), classes hold 0x47 (EffectHandlers.CokI.cs:19) -> CokTrigger -> TriggerEffect -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:60 CokDispatch -> EffectHandlers.CokD1.cs:83 CokReflects"
+ ],
+ "tpov_00ba:35f5": [
+  "P",
+  "Remove Curse ported for CoK (FightSpells.CokS4.cs CokRemoveCurse: handler 120 on the item, recalcs 0..5); oracle trials walk an unset item list +0x143, so cok_s1_oracle.py now places item lists for 35f5 (s221 S4) but s1.json is not regenerated: regenerate, add 35f5 to CokS1OracleTests.Routines(), then W"
+ ],
+ "tpov_00ba:4382": [
+  "P",
+  "CokS1OracleTests with 4382: port draws one die more than the program (dice left 0, extra 1); Curse tpov_00c2:486d port runs, CoK variant not read"
+ ]
+}

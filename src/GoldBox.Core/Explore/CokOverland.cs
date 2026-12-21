@@ -37,16 +37,27 @@ public static class CokOverland
     /// <c>tpov_0092:0e77</c>'s overland branch: steps when DS:4B49 = 3 and $7EC9 &lt; 0xFF. Returns whether the step ran
     /// (a step clamped at the edge still ran: the from-cells and the clock are written).
     /// </summary>
-    public static bool TryStep(EclMemory m, IEclHost? host)
+    public static bool TryStep(EclMemory m, IEclHost? host) =>
+        TryStep(m, host is null ? null : (unit, count) => host.AdvanceClock((byte)count, (byte)unit));
+
+    /// <summary>
+    /// <see cref="TryStep(EclMemory, IEclHost?)"/> with the clock routine given as (unit, count): the game host's
+    /// <see cref="AreaLoop.AdvanceClock"/> (<c>tpov_00af:0549</c>, then the effect timeout <c>tpov_00af:0171</c>).
+    /// </summary>
+    public static bool TryStep(EclMemory m, Action<int, int>? clock)
     {
         if (m.GameMode != GameMode || (m.Cell(CancelCell) ?? 0) >= 0xFF)
             return false;
-        Step(m, m.Position.Facing, host);
+        Step(m, m.Position.Facing, clock);
         return true;
     }
 
     /// <summary><c>tpov_0092:08d5</c>: the move along <paramref name="facing"/>, the clamp and the 12 hours.</summary>
-    public static void Step(EclMemory m, int facing, IEclHost? host)
+    public static void Step(EclMemory m, int facing, IEclHost? host) =>
+        Step(m, facing, host is null ? null : (unit, count) => host.AdvanceClock((byte)count, (byte)unit));
+
+    /// <summary><c>tpov_0092:08d5</c> with the clock routine given as (unit, count).</summary>
+    public static void Step(EclMemory m, int facing, Action<int, int>? clock)
     {
         ushort x = m.Cell(CellX) ?? 0, y = m.Cell(CellY) ?? 0;
         m.StoreRaw(FromX, x);
@@ -58,6 +69,6 @@ public static class CokOverland
         int ny = Math.Clamp((int)(sbyte)(byte)(y + Dy[f]), 0, MaxY);
         m.StoreRaw(CellX, (ushort)nx);
         m.StoreRaw(CellY, (ushort)ny);
-        host?.AdvanceClock(ClockCount, ClockUnit);
+        clock?.Invoke(ClockUnit, ClockCount);
     }
 }

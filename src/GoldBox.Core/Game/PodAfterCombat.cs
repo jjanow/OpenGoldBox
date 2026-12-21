@@ -297,14 +297,14 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
                                 break;
                             case 5:
                                 SetOkay(c);
-                                c[Hp] = 1;
+                                c.Hp = 1;
                                 break;
-                            case 4 when c[Hp] != 0:
+                            case 4 when c.Hp != 0:
                                 SetOkay(c);
                                 break;
                             case 4 when G[GNonLethal] != 0:
                                 SetOkay(c);
-                                c[Hp] = 1;
+                                c.Hp = 1;
                                 break;
                         }
                         i++;

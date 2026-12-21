@@ -351,7 +351,7 @@ public sealed class CharacterCreation
             }
         }
 
-        c[HpCurrent] = c[HpMax];
+        c.Hp = c.HpMax;
         c[PrimaryAttacks] = 2;
         c[PrimaryDice] = 1;
         c[PrimarySides] = 2;
@@ -387,15 +387,15 @@ public sealed class CharacterCreation
         }
         c.SetWord(Gold, (ushort)(goldSum * 10 / classes));
 
-        c[HpRolled] = RollFirstLevelHp(c, 0xFF);
-        c[HpMax] = c[HpRolled];
+        c.HpRolled = RollFirstLevelHp(c, 0xFF);
+        c.HpMax = c.HpRolled;
         int bonus = ConHpBonus(c);
         if (bonus < 0)
-            c[HpMax] = c[HpMax] > Math.Abs(bonus) + classes ? (byte)((c[HpMax] + bonus) / classes) : (byte)1;
+            c.HpMax = c.HpMax > Math.Abs(bonus) + classes ? (byte)((c.HpMax + bonus) / classes) : (byte)1;
         else
-            c[HpMax] = (byte)((c[HpMax] + bonus) / classes);
-        c[HpCurrent] = c[HpMax];
-        c[HpRolled] = (byte)(c[HpRolled] / classes);
+            c.HpMax = (byte)((c.HpMax + bonus) / classes);
+        c.Hp = c.HpMax;
+        c.HpRolled = (byte)(c.HpRolled / classes);
 
         StatRecalc.Recalculate(c, items);
     }

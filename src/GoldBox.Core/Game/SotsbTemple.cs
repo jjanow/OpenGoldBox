@@ -122,7 +122,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             if (c[Status] == 7)
                 StoneToFlesh(c);
             if (rule.RestoresHp(c[Status]))
-                c[Hp] = c[HpMax];
+                c.Hp = c.HpMax;
             if (c[Status] == 4)
             {
                 c[Status] = 0;
@@ -185,7 +185,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             kind = 0;
             said = Said.NotHere;
         }
-        if (c[Hp] == c[HpMax])
+        if (c.Hp == c.HpMax)
         {
             full = true;
             said = Said.NoNeed;
@@ -198,7 +198,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             case 4:
                 if (!full)
                 {
-                    int left = c[HpMax] - c[Hp] - (byte)Dice(4, 1);
+                    int left = c.HpMax - c.Hp - (byte)Dice(4, 1);
                     amount = AsProgram ? (byte)left : Math.Max(0, left);
                 }
                 foreach (var id in (byte[])[0x21, 0x44, .. Diseases])
@@ -218,18 +218,19 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
         // kind 0 (dead, stoned, gone) heals with an amount the program never set (a stack byte); the heal refuses those
         // statuses (6, 7, 8 are outside its set), so it changes nothing
         if (!full && kind != 0)
-            HealHp(c, (byte)amount);
+            HealHp(c, AsProgram ? (byte)amount : amount, AsProgram);
         calls.Message(c, said, 0);
     }
 
-    /// <summary><c>tpov_0145:21bf</c>(0, amount, c), the heal on SotSB's offsets.</summary>
-    private static void HealHp(EclCharacter c, byte amount)
+    /// <summary><c>tpov_0145:21bf</c>(0, amount, c), the heal on SotSB's offsets. The program adds in a byte (original
+    /// bug "Heal past 255", fixed: the engine adds in int); <paramref name="asProgram"/> keeps the wrap.</summary>
+    private static void HealHp(EclCharacter c, int amount, bool asProgram)
     {
         if (!EffectHandlers.HealableStatus.Contains(c[Status]))
             return;
-        c[Hp] = (byte)(c[Hp] + amount);
-        if (c[Hp] > c[HpMax])
-            c[Hp] = c[HpMax];
+        c.Hp = asProgram ? (byte)(c.Hp + amount) : c.Hp + amount;
+        if (c.Hp > c.HpMax)
+            c.Hp = c.HpMax;
         if (c[InPlay] == 0)
         {
             if (c[Status] == 5)
@@ -266,7 +267,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             return;
         }
         calls.RemoveEffect(c, 0x37, true);
-        c[Hp] = 1;
+        c.Hp = 1;
         c[Status] = 0;
         c[InPlay] = 1;
         byte oldCon = c[Con];
@@ -282,7 +283,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             calls.Message(c, Said.Resurrected, 0);
             return;
         }
-        byte bonus = c[HpRolled] < c[HpMax] ? (byte)(c[HpMax] - c[HpRolled]) : (byte)0;
+        byte bonus = c.HpRolled < c.HpMax ? (byte)(c.HpMax - c.HpRolled) : (byte)0;
         if (c[Con] > 13)
         {
             byte sum = 0;
@@ -303,7 +304,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
                 bonus = (byte)(bonus / sum);
             sbyte fighter = (sbyte)c[levels + 2];
             if (c[Con] < 17 || fighter > 0 || (sbyte)c[LevelAtChange] < fighter)
-                c[HpMax] = (byte)(c[HpMax] - bonus);
+                c.HpMax = (byte)(c.HpMax - bonus);
             calls.Recalculate(c);
         }
         calls.Message(c, Said.Resurrected, 0);
@@ -318,7 +319,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
     {
         if (SotsbAbilities.ConstitutionHitPoints(c, oldCon, classLevels) is { } before
             && SotsbAbilities.ConstitutionHitPoints(c, c[Con], classLevels) is { } after && before > after)
-            c[HpMax] = (byte)Math.Max(1, c[HpMax] - (before - after));
+            c.HpMax = Math.Max(1, c.HpMax - (before - after));
     }
 
     /// <summary><c>:0732</c>: with effect 0x37, HP 0 becomes 1, then 0x37, 0x16 and 0x0F removed under the lock, in play
@@ -330,8 +331,8 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
             calls.Message(c, Said.NotPoisoned, 0);
             return;
         }
-        if (c[Hp] == 0)
-            c[Hp] = 1;
+        if (c.Hp == 0)
+            c.Hp = 1;
         calls.RemoveEffect(c, 0x37, true);
         calls.RemoveEffect(c, 0x16, true);
         calls.RemoveEffect(c, 0x0F, true);
@@ -360,7 +361,7 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
         {
             c[Status] = 0;
             c[InPlay] = 1;
-            c[Hp] = 1;
+            c.Hp = 1;
             calls.Message(c, Said.StoneCured, 0);
         }
         else

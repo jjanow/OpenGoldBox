@@ -17,4 +17,34 @@ public sealed partial class FightMenu
     /// (the far pointer DS:71A7 nil, <see cref="Fight.CokYeller"/>).</summary>
     public static bool CokYellOffered(Fight fight, Ecl.EclCharacter c) =>
         c[Ecl.CreatureField.Race] == Fight.CokKenderRace && fight.CokYeller is null;
+
+    /// <summary>
+    /// CoK's menu keys (<c>tpov_0058:0573</c>: the key <c>:08d5</c> returns, then the dispatch on the extended-key flag
+    /// DS:6E10): what the key does, or null when the program does nothing and shows the menu again. Not extended: the
+    /// hotkey of a shown entry or space (every creature with +0xE7 &lt; 0x80 gets +0x18B = 0). Extended: Alt-M (0x32)
+    /// toggles quick magic (DS:7198), Alt-Q (0x10) and Alt-A (0x1E) both make everyone quick, Alt-X (0x2D) asks the gods.
+    /// The letters :0573 dispatches are M V A U C T Y and D; any other plain key is read again.
+    /// Unlike Curse's <see cref="CotabMenuKey"/> there are no cursor-key steps (Move is the M entry only) and no Alt-R.
+    /// </summary>
+    public static FightCommand? CokMenuKey(byte key, bool extended, IReadOnlyList<FightCommand> entries) =>
+        !extended ? key switch
+        {
+            0x20 => FightCommand.PartyToManual,
+            (byte)'D' => FightCommand.End, // :121c, the Done menu (the shell's words are on the line)
+            _ => CokLetters.Where(p => p.Key == key && entries.Contains(p.Cmd)).Select(p => (FightCommand?)p.Cmd).FirstOrDefault(),
+        }
+        : key switch
+        {
+            0x32 => FightCommand.ToggleQuickMagic,
+            0x10 or 0x1E => FightCommand.AllQuick,
+            0x2D => FightCommand.GodsIntervene,
+            _ => null,
+        };
+
+    private static readonly (byte Key, FightCommand Cmd)[] CokLetters =
+    [
+        ((byte)'M', FightCommand.Move), ((byte)'V', FightCommand.View), ((byte)'A', FightCommand.Aim),
+        ((byte)'U', FightCommand.Use), ((byte)'C', FightCommand.Cast), ((byte)'T', FightCommand.Turn),
+        ((byte)'Y', FightCommand.Yell),
+    ];
 }

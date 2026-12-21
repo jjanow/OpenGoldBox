@@ -152,6 +152,15 @@ public class PodVmMemoryOracleTests
                 {
                     var got = Diff(before, after);
                     var want = Expected(c.GetProperty(name));
+                    // Wide HP (docs/re/wide-hp.md): a word above 255 written to current HP is kept whole (the record byte
+                    // holds 255); the program keeps its low byte. The rest of the case is compared as recorded.
+                    if (name == "record" && c.GetProperty("value").GetInt32() is var hpWord and > 0xFF
+                        && want.TryGetValue("1fc", out var hpCell) && m.Party.Members[0].HasWideHp)
+                    {
+                        if (m.Party.Members[0].Hp != hpWord)
+                            failures.Add($"{id} = {hpWord}: wide HP {m.Party.Members[0].Hp}");
+                        want["1fc"] = (hpCell.Item1, 0xFF);
+                    }
                     if (got.Count != want.Count || got.Any(kv => !want.TryGetValue(kv.Key, out var w) || w != kv.Value))
                         failures.Add($"{id} = {c.GetProperty("value").GetInt32()}: {name} " +
                                      $"[{string.Join(" ", got.Select(kv => $"{kv.Key}:{kv.Value}"))}] program " +

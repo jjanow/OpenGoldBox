@@ -26,8 +26,9 @@ public sealed record AfterCombatOutcome(bool PartyDefeated, bool PartyFled, bool
     public bool ExperienceShown { get; init; } = true;
 }
 
-/// <summary>The summary screen's result line (Curse <c>tpov_0045:0abc</c>).</summary>
-public enum AfterCombatSummary { FoundTreasure, PartyWon, WonDuel, Lost, PartyFled, None }
+/// <summary>The summary screen's result line (Curse <c>tpov_0045:0abc</c>; <see cref="BankFee"/>: CoK
+/// <c>tpov_0047:0b23</c>'s two bank lines on rows 5 and 7 in place of the found-treasure line, $4CF5 set).</summary>
+public enum AfterCombatSummary { FoundTreasure, PartyWon, WonDuel, Lost, PartyFled, None, BankFee }
 
 /// <summary>
 /// The after-combat step (GAME.OVR 0x6AA5, docs/re/combat-format.md "After combat"): outcome, experience, removal

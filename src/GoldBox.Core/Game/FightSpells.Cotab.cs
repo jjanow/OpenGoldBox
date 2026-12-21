@@ -253,6 +253,12 @@ public sealed partial class FightSpells
             Resolve(spell, 0, false, 0, 0, caster);
             return;
         }
+        if (r == 0x1D60 && spell != 1)
+        {
+            // Bless's routine under another id (CoK 105, tpov_00ba:1efb): PoR's case is keyed by id 1
+            CastOneSide(caster[FightRules.Hostile], caster);
+            return;
+        }
         if (CotabAsPor.Contains(r))
         {
             PorRoutine(spell, caster);
@@ -301,7 +307,7 @@ public sealed partial class FightSpells
     {
         byte add = Dice(2, 4);
         Resolve(spell, add, true, 0, 0, caster);
-        CotabAbilities.Recalculate(5, Current ?? caster);
+        Effects.CotabRecalculate(5, Current ?? caster);
     }
 
     /// <summary>
@@ -318,7 +324,7 @@ public sealed partial class FightSpells
         if (EffectHandlers.FindEffect(t, 0x0C) is null)
             return;
         Effects.RemoveEffect(t, 0x0C);
-        CotabAbilities.Recalculate(0, t);
+        Effects.CotabRecalculate(0, t);
         Event?.Invoke(t, spell, EffectEvent.SpellReduced);
     }
 
@@ -356,7 +362,7 @@ public sealed partial class FightSpells
             Event?.Invoke(t, spell, EffectEvent.SpellStrengthened);
             byte code = EffectHandlers.StrengthCode(str, exc);
             EffectHandlers.AddEffect(t, 0x0C, Duration(spell), code, true);
-            CotabAbilities.Recalculate(0, t);
+            Effects.CotabRecalculate(0, t);
         }
         else
             Event?.Invoke(t, spell, EffectEvent.Unaffected);

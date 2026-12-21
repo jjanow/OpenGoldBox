@@ -16,20 +16,21 @@ public class SotsbClientRoutingTests
     public void Each_game_has_its_shell_facts()
     {
         Assert.Equal(GameProfiles.Por, ModuleShell.Of((GameProfile?)null).Game);
-        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod })
+        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod, GameProfiles.Cok })
             Assert.Equal(g, ModuleShell.Of(g).Game);
         Assert.Equal(GameProfiles.Sotsb, ModuleShell.Of(new EclMemory(profile: EclProfiles.Sotsb13)).Game);
         Assert.Equal(GameProfiles.Cotab, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cotab13)).Game);
         Assert.Equal(GameProfiles.Pod, ModuleShell.Of(new EclMemory(profile: EclProfiles.Pod110)).Game);
+        Assert.Equal(GameProfiles.Cok, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cok12)).Game);
         Assert.Equal(GameProfiles.Por, ModuleShell.Of(new EclMemory()).Game);
-        Assert.Equal([GameProfiles.Cotab, GameProfiles.Sotsb], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
+        Assert.Equal([GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Cok], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
     }
 
     [Fact]
     public void Each_game_saves_in_a_folder_of_its_own()
     {
         string root = Path.Combine("x", "saves");
-        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod")],
+        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod"), Path.Combine(root, "cok")],
             ModuleShell.All.Select(x => x.SavesFolder(root)));
     }
 

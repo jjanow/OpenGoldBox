@@ -1,0 +1,10 @@
+{
+  "tpov_00a4:06dd": ["P", "Create: oracle cok_chargen_oracle.py + fixture tests/fixtures-private/cok/program-v1.2/create.json (400 cases); no C# port yet (CokCharacterCreation planned), Client still NotRead (PartyMenuFlow.Cok.cs:68)"],
+  "tpov_00a4:28fa": ["P", "Modify: decoded (fields 0..5 abilities, 6 name, 7 HP; XP-set gate; 'K' keeps, 'E'/Esc restore); no oracle mode, no C# port; Client still NotRead (PartyMenuFlow.Cok.cs:70)"],
+  "tpov_00a4:3c61": ["P", "Create's icon colours 0x135/0x136: run inside the Create oracle; no C# port yet"],
+  "tpov_00a4:5534": ["P", "Knight's gear (3 items into +0x143, 0x142=3): run inside the Create oracle; no C# port yet"],
+  "tpov_00a4:408b": ["P", "Icon editor: trapped in the oracle; Client would use ShellIcon; not ported"],
+  "tpov_00a4:4808": ["P", "Modify Min HP: decoded (sum of levels, +1 for classes 4/7, ConBonus :4789 = CokTraining.ConBonus); not ported"],
+  "tpov_00a4:48e9": ["P", "Modify Max HP: decoded (per-class dice x level below DS:3903 cap, assigned values above); not ported"],
+  "tpov_00db:1216": ["P", "Dice(sides, count) = sum of count x (Random(sides)+1), byte; read s221 P4 (decompile); used by CokParty lambdas"]
+}

@@ -13,9 +13,14 @@ public sealed partial class PorGame : IGameSession
     public bool Over => Loop.Ended;
     public bool Stopped => Loop.Ended || Loop.Defeated;
     public bool RunsOn => !Loop.Ended && !Loop.Defeated && Loop.ReadsNoKey;
-    public bool OnOverland => Overland.Commands(Memory);
-    public bool TravelsDiagonally => false;
-    public IReadOnlySet<AdventureCommand> OverlandCommands => ShellAdventure.PorOverland;
+    /// <summary>PoR's view modes 2–4, or CoK's game mode 3 (<see cref="AreaLoop.CokOverlandMode"/>, command read
+    /// <c>tpov_0092:09ec</c>).</summary>
+    public bool OnOverland => Overland.Commands(Memory) || Loop.CokOverlandMode;
+    /// <summary>CoK's overland (game mode 3) takes PgUp / PgDn / End / Home as the diagonals (<c>tpov_0092:09ec</c>).</summary>
+    public bool TravelsDiagonally => Loop.CokOverlandMode;
+    /// <summary>CoK's mode-3 line has ENCAMP only besides the moves (<c>tpov_0092:09ec</c>, cok-ecl.md section 7.13), as PoD's.</summary>
+    public IReadOnlySet<AdventureCommand> OverlandCommands =>
+        Loop.Vm.Profile.AreaLoop.OverlandStepGameMode is not null ? ShellAdventure.PodOverland : ShellAdventure.PorOverland;
     public IReadOnlyCollection<EclCharacter>? FightMonsters => Encounter.State.Monsters;
     public bool ShowsAreaMap => Loop.ShowAreaMap;
     public void Execute(AreaCommand command) => Loop.Execute(command);
@@ -26,6 +31,10 @@ public sealed partial class PorGame : IGameSession
         2 => AreaCommand.TravelEast,
         4 => AreaCommand.TravelSouth,
         6 => AreaCommand.TravelWest,
+        1 when Loop.CokOverlandMode => AreaCommand.TravelNorthEast,
+        3 when Loop.CokOverlandMode => AreaCommand.TravelSouthEast,
+        5 when Loop.CokOverlandMode => AreaCommand.TravelSouthWest,
+        7 when Loop.CokOverlandMode => AreaCommand.TravelNorthWest,
         _ => throw new ArgumentOutOfRangeException(nameof(facing), facing, "this overland has no diagonal moves"),
     });
 

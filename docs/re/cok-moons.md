@@ -31,9 +31,10 @@ The readers index the phase by robe: word at area offset 0x3F0 + 2·robe (`tpov_
 (0x3F0 / 2 = 0x1F8).
 
 Phase values, from what the readers do: **0 low sanction (new), 1 waxing, 2 high sanction (full), 3 waning**. The
-step runs 0 → 1 → 2 → 3 → 0, so a full cycle is 36 days (Solinari), 8 (Lunitari) and 28 (Nuitari). `[?]` Dragonlance
+step runs 0 → 1 → 2 → 3 → 0, so a full cycle is 36 days (Solinari), 8 (Lunitari) and 28 (Nuitari). Dragonlance
 lore gives Lunitari 28 and Nuitari 8; the program has them the other way round (no Black Robe joins the party, so only
-Lunitari's short cycle shows in play). Kept as the program has it.
+Lunitari's short cycle shows in play). Kept as the program has it: lore is not a rule source, so this is settled
+(s221 B3), not open.
 
 **In the save:** `SAVGAMx.DAT` is one byte (DS:5782) and then the 0x800-byte area (`tpov_009e:1d51` writes,
 `:2576` reads), so the phases are the words at **file offsets 0x3F3, 0x3F5, 0x3F7** and the day counters at 0x3F9,
@@ -54,7 +55,7 @@ looked at `[?]`).
 (index 3, limit 24) carries into the days, it calls `tpov_00af:0143`, which steps each moon once:
 `tpov_00af:001e(var, limit)`: if the day counter is below the limit it is incremented; otherwise the phase goes up by
 one (3 wraps to 0), the moon's icon is redrawn (`576b:01ab`) and the counter is cleared. So the moons move once per
-game day, at midnight. Script writes to $4CF9–$4CFE are not ruled out `[?]`.
+game day, at midnight. No script writes or reads $4CF9–$4CFE (scan s221 B3, below).
 
 ## 4. Where the bonus applies
 
@@ -75,3 +76,20 @@ All three readers skip a character with no magic-user level (rec 0xFE) or no rob
 Phases and day counters found ($4CF9–$4CFE, save offsets 0x3F3–0x3FD), the daily step and the three bonus sites
 read. Not ported (rules porting is a later step); labels only. `[?]`: the INT 15 test, script writes, the over-bonus
 case in memorise, and the Lunitari / Nuitari cycle lengths against lore.
+
+s221 (lane B):
+- The INT 15 test: there is none. `tpov_00e6:29fe` reads no INT 15; its callers take the phase result as it is.
+- The over-bonus case in memorise: the memorise box `tpov_009a:0b24` removes nothing when a bonus ends (spells kept
+  past the new limit stay; `cok-camp.md` section 3, `CokCampSpells.MoonBonus`).
+- The new-game hook is ported: `PorGame.CokStartCells` (tpov_0061:005b / :0843) calls `CokMoons.Start` from
+  `CotabNewGame` on CoK (test `CokMoonsShellTests.A_cok_new_game_starts_at_level_3_with_full_moons`).
+- Still `[?]` after lane B: script writes, the cycle lengths (both settled by B3, below).
+
+s221 (lane B3):
+- Script scan: every operand of every instruction in the 22 ECL blocks (`tools/scripts/ecl.py --vm cok`, operands
+  decoded as cell addresses): no script reads or writes $4CF9–$4CFE, so the phases and day counters change only in
+  the daily step and the new-game hook. Neighbours: $4CF7 is the overland key flag, written by ECL1 block 16 (the
+  overland script: `SAVE #1,[$4CF7]` at its init 8020, `SAVE #0` at 80BA, 814B, 8365 and 87B0, the forced travel)
+  and read by the command read `tpov_0092:09ec` in game mode 3 (cok-ecl.md section 7.13); $4CF8 is written and
+  compared by ECL2 blocks 50 and 64 (their own flag, not a moon cell).
+- The cycle lengths: the program's 36 / 8 / 28 days are the rule (lore is not a rule source); nothing open.

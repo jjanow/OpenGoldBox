@@ -1,0 +1,4 @@
+{
+  "tpov_0092:08d5": ["P", "overland step: CokOverland.Step; CokOverlandTests; DOSBox-X traces (CokTraceReplayTests): walk_fight_addep 304/304 and overland_walk 782/782, the second with the hook's O: lines checking $4BC3/$4BC4 and the clock words after each of 8 steps (south, east, west, the west-edge clamp at x 0 with 12 hours still passing, the hours-to-day carry); no live CoK caller yet (grep: no src caller of CokOverland; CoK host not wired)"],
+  "tpov_0092:0e77": ["P", "movement routine, overland branch: CokOverland.TryStep, seen in DOSBox-X trace overland_walk (8 steps, mode 3); the 3D branch not traced; no live CoK caller yet"]
+}

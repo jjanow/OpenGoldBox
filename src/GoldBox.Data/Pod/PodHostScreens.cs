@@ -228,7 +228,7 @@ public static partial class PodHostScreens
         {
             // tpov_00b2:0705 → tpov_00e2:212c(c, 1, 0) (pushed at :0734-:073e, s215 W3): one point, flag 0 = no maximum test;
             // 212c's own fight test is DS:880C = 5 (PodRecalc.Heal's inFight)
-            Heal = c => g.Recalc is not null && PodRecalc.Heal(c.Record, 1, false, g.Memory.GameMode == 5),
+            Heal = c => g.Recalc is not null && PodRecalc.Heal(c, 1, false, g.Memory.GameMode == 5),
             Dice = (count, sides) =>
             {
                 int t = 0;

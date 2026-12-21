@@ -146,9 +146,12 @@ public static class CotabTraining
     /// level (2: 15; 3: 34, 10; 4: 31; 5: 47); then, while the highest level 0xE5 is above the level at a class change
     /// 0xE6, the hit points: <see cref="HitDice"/> of the mask over the classes held (at least 1) onto the rolled HP
     /// 0x12C, and that with <see cref="ConBonus"/> over the classes (at least 1) onto max and current HP. Returns the
-    /// magic-user level before (the caller's spell pick compares it).
+    /// magic-user level before (the caller's spell pick compares it). With <paramref name="who"/> (the record's
+    /// character) the hit points go through its int properties, so HP above 255 rise whole (wide-hp.md section 3);
+    /// without it the program's bytes.
     /// </summary>
-    public static int LevelUp(byte[] r, CotabProgram ds, Func<ushort, ushort> random, int mask, bool creating, Fixes fixes)
+    public static int LevelUp(byte[] r, CotabProgram ds, Func<ushort, ushort> random, int mask, bool creating, Fixes fixes,
+        GoldBox.Core.Ecl.EclCharacter? who = null)
     {
         int held = 0;
         int mageBefore = r[0x10E];
@@ -184,14 +187,25 @@ public static class CotabTraining
             int t = hp / held;
             if (t == 0)
                 t = 1;
-            r[0x12C] = (byte)(r[0x12C] + t);
-            int con = ConBonus(r, ds);
-            t = (hp + con) / held;
-            if (t < 1)
-                t = 1;
-            byte cur = r[0x1A4], max = r[0x78];
-            r[0x78] = (byte)(r[0x78] + t);
-            r[0x1A4] = (byte)(r[0x78] - (byte)(max - cur));
+            int t2 = (hp + ConBonus(r, ds)) / held;
+            if (t2 < 1)
+                t2 = 1;
+            if (who is not null)
+            {
+                int gap = who.HpMax - who.Hp;
+                if (gap < 0)
+                    gap &= 0xFF; // HP above the maximum: the program's byte difference wraps (kept)
+                who.HpRolled += t;
+                who.HpMax += t2;
+                who.Hp = Math.Max(0, who.HpMax - gap);
+            }
+            else
+            {
+                r[0x12C] = (byte)(r[0x12C] + t);
+                byte cur = r[0x1A4], max = r[0x78];
+                r[0x78] = (byte)(r[0x78] + t2);
+                r[0x1A4] = (byte)(r[0x78] - (byte)(max - cur));
+            }
         }
         return mageBefore;
     }
@@ -427,14 +441,14 @@ public static class CotabTraining
     /// when the list is empty. Returns the spell learnt, or 0.
     /// </summary>
     public static int Train(byte[] r, CotabProgram ds, Func<ushort, ushort> random, int mask, Fixes fixes,
-        Func<IReadOnlyList<int>, int> pick, bool free = false)
+        Func<IReadOnlyList<int>, int> pick, bool free = false, GoldBox.Core.Ecl.EclCharacter? who = null)
     {
         if (!free)
             Pay(r, ds, Fee);
         int mageBefore = r[0x10E];
         // the pick comes between the class recalculation and the hit points; it draws nothing, so taking it after
         // LevelUp gives the same bytes
-        LevelUp(r, ds, random, mask, creating: false, fixes);
+        LevelUp(r, ds, random, mask, creating: false, fixes, who);
         if (S8((byte)mageBefore) < S8(r[0x10E]) || S8(r[0x10D]) > 8)
         {
             var list = Learnable(r, ds);

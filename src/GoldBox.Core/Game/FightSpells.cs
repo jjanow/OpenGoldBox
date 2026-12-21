@@ -111,6 +111,8 @@ public sealed partial class FightSpells : IFightSpells
             _usingItem = value;
             if (Effects.Sotsb)
                 Effects.SotsbCell8D99 = (byte)(value ? 1 : 0);
+            if (Effects.Cok)
+                Effects.CokCell711D = value; // CoK's DS:711D, read by its casting level outside the fight too
         }
     }
 
@@ -247,6 +249,8 @@ public sealed partial class FightSpells : IFightSpells
             return PodCasterLevel(cur, Table[spell].CastClass, UsingItem);
         if (Sotsb)
             return SotsbCasterLevel(cur, Table[spell].CastClass, UsingItem);
+        if (Cok) // tpov_00e6:29fe (the moons, the knight; Curse's would read PoR's level bytes)
+            return CokCasterLevel(cur, Table[spell].CastClass, UsingItem, _fight?.Memory ?? Effects.Session);
         if (Cotab)
             return CotabCasterLevel(cur, Table[spell].CastClass, UsingItem);
         byte lvl = Table[spell].CastClass switch
@@ -284,7 +288,12 @@ public sealed partial class FightSpells : IFightSpells
     /// 0x277EE: duration in minutes. Spell 40: 1d6 × 10; 57 and 61: 5d4; 59: 1d4 × 10 + 40; 63: in a fight 2d10 × 10,
     /// else (1d10 + 10) × 10; 67: 1440; else fixed + per-level × casting level (16-bit).
     /// </summary>
-    public ushort Duration(int spell) => Pod ? PodDuration(spell) : Sotsb ? SotsbDuration(spell) : PorDuration(spell);
+    public ushort Duration(int spell) =>
+        Pod ? PodDuration(spell) : Sotsb ? SotsbDuration(spell) : Cok ? CokDuration(spell) : PorDuration(spell);
+
+    /// <summary>CoK's <c>tpov_00ba:0f78</c>: PoR's cases plus spell 26 → 3780 minutes (0xEC4, as SotSB's). Oracle:
+    /// tools/scripts/cok_s1_oracle.py (CokS1OracleTests.Duration_matches_the_program).</summary>
+    private ushort CokDuration(int spell) => spell == 0x1A ? (ushort)0xEC4 : PorDuration(spell);
 
     private ushort PorDuration(int spell) => spell switch
     {
@@ -608,6 +617,10 @@ public sealed partial class FightSpells : IFightSpells
 
     // ---- Resolution (0x278DB) -----------------------------------------------------------------------------------
 
+    /// <summary>Called at each <see cref="Resolve"/> with its arguments (spell, strength, removal, damage, element):
+    /// an observer for the oracle tests; nothing in play sets it.</summary>
+    public Action<int, byte, bool, byte, byte>? ResolveObserver { get; set; }
+
     /// <summary>
     /// 0x278DB: element mask DS:6819 = <paramref name="element"/> (0 when there is no damage); nothing without targets.
     /// Effect strength = <paramref name="strength"/> or, when 0, the casting level. For each target still in the list:
@@ -620,6 +633,7 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     public void Resolve(int spell, byte strength, bool onRemove, byte damage, byte element, EclCharacter caster)
     {
+        ResolveObserver?.Invoke(spell, strength, onRemove, damage, element);
         if (Pod)
         {
             PodResolve(spell, strength, onRemove, damage, element, caster);
@@ -668,7 +682,8 @@ public sealed partial class FightSpells : IFightSpells
     }
 
     /// <summary>0x27F67: Bless / Curse on one side: DS:6820 = 1; targets not on <paramref name="side"/> leave the list,
-    /// and for Bless (spell 1) in a fight also those with an enemy beside them (START 0x2FD3 radius 1); then
+    /// and for Bless (spell 1; on CoK also 105, tpov_00ba:1e34 calling tpov_00e6:26e2) in a fight also those with an
+    /// enemy beside them (START 0x2FD3 radius 1); then
     /// <see cref="Resolve"/> with nothing extra.</summary>
     private void CastOneSide(int side, EclCharacter caster)
     {
@@ -679,7 +694,7 @@ public sealed partial class FightSpells : IFightSpells
             if (t is null)
                 continue;
             if (t[FightRules.Hostile] != (byte)side ||
-                (Effects.Cells.Spell == 1 && InCombat && EnemiesBeside(t) > 0))
+                ((Effects.Cells.Spell is 1 || (Cok && Effects.Cells.Spell == 0x69)) && InCombat && EnemiesBeside(t) > 0))
                 Targets[i] = null;
         }
         Resolve(Effects.Cells.Spell, 0, false, 0, 0, caster);
@@ -958,8 +973,8 @@ public sealed partial class FightSpells : IFightSpells
         }
         if (EffectHandlers.FindEffect(t, 0x37) is null)
             return;
-        if (t[FightRules.Hp] == 0)
-            t[FightRules.Hp] = 1;
+        if (t.Hp == 0)
+            t.Hp = 1;
         Resolve(spell, 0xFF, true, 0, 0, caster);
         Effects.CallHandler(0x4E, t, null, true);
         EffectHandlers.AddEffect(t, 0x0F, 10, 0xFF, true);
@@ -976,9 +991,9 @@ public sealed partial class FightSpells : IFightSpells
         Targets.Clear();
         foreach (var p in Effects.List())
         {
-            if (p[EffectHandlers.CreatureType] == 0x0E && Globals.Ds4844 >= p[FightRules.Hp])
+            if (p[EffectHandlers.CreatureType] == 0x0E && Globals.Ds4844 >= p.Hp)
             {
-                Globals.Ds4844 = (byte)(Globals.Ds4844 - p[FightRules.Hp]);
+                Globals.Ds4844 = (byte)(Globals.Ds4844 - p.Hp);
                 Targets.Add(p);
             }
         }

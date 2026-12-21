@@ -90,7 +90,7 @@ public sealed class CokHostWiringTests
     }
 
     [Theory]
-    [InlineData(0, false)] // a human: "Usable Only By Kender" (the Wrong Class words)
+    [InlineData(0, false)] // a human: "Usable Only By Kender" (tpov_00a8:1e91; our wording without the program)
     [InlineData(CokItems.Kender, true)]
     public void Coks_ready_keeps_the_kender_only_type(byte race, bool readied)
     {
@@ -105,7 +105,10 @@ public sealed class CokHostWiringTests
         var r = CharacterView.CokReady(Trade(c), c, item, types, Venue.Camp);
         Assert.Equal(readied, item[0x34] == 1);
         Assert.Equal(readied ? ReadyRefusal.None : ReadyRefusal.WrongClass, r.Refusal);
-        Assert.Equal(!readied, r.Message);
+        Assert.Equal(readied ? CokItems.Message.None : CokItems.Message.KenderOnly, r.Message);
+        var x = new CombatText(new Dictionary<string, string> { ["CombatMsg.CokKenderOnly"] = "the module's words" });
+        Assert.Equal(readied ? null : "THE MODULE'S WORDS", CharacterView.CokReadyMessage(x, r, _ => ""));
+        Assert.Equal(readied ? null : "FOR KENDER ONLY", CharacterView.CokReadyMessage(new CombatText(), r, _ => ""));
     }
 
     [Fact]

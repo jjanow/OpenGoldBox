@@ -259,7 +259,7 @@ public static class CotabEndGame
         m.Write(CotabStartMenu.HallCell, 255);
         foreach (var c in m.Party?.Members ?? [])
         {
-            c.Record[0x1A4] = c.Record[0x78];
+            c.Hp = c.HpMax;
             c.Record[0x195] = 0;
             c.Record[0x196] = 1;
         }

@@ -69,7 +69,7 @@ public sealed partial class EffectHandlers
                 StrengthEffect(c, node!);
                 return;
             case 78: // 0x10634: back in play with its HP (0x2C753); failing that re-added for 1 minute (lock permitting)
-                if (!Revive(c, c[Hp]))
+                if (!Revive(c, c.Hp))
                     AddEffectIfNoLock(c, 0x4E, param, 1);
                 return;
             case 79: // 0x10674: element 9, the last target takes 2d10 (0x2BD18, dice count to DS:681C) non-weapon damage
@@ -147,10 +147,10 @@ public sealed partial class EffectHandlers
                 if (Cells.SaveType is 4 or 2)
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + ConSaveBonus(c));
                 return;
-            case 98: // 0x1135B Regeneration: HP + 3 (byte), at most the maximum
-                c[Hp] = (byte)(c[Hp] + 3);
-                if (c[Hp] > c[HpMax])
-                    c[Hp] = c[HpMax];
+            case 98: // 0x1135B Regeneration: HP + 3 (the program's byte wraps from 253 up; the engine adds in int), at most the maximum
+                c.Hp = HealSum(c, 3);
+                if (c.Hp > c.HpMax)
+                    c.Hp = c.HpMax;
                 return;
             case 99: // 0x1138B: dying with combat record +0x0E < 6 → n = 6 − it; unconscious → n = 6; with n > 0 and
                      // back in play with n HP: effect 0x5F for 1d4 + 1 minutes (param 255, removal runs the handler),
@@ -178,7 +178,7 @@ public sealed partial class EffectHandlers
                     AddEffect(c, 0x3B, 3, 0xFF, true);
                 return;
             case 102: // 0x114C1: back in play with full HP (0x32); failing that 0x66 re-added for 1 minute (lock permitting)
-                if (!Revive(c, c[HpMax]))
+                if (!Revive(c, c.HpMax))
                     AddEffectIfNoLock(c, 0x66, param, 1);
                 return;
             case 103: // 0x1151A: byte 4 cleared, 0x319D2(creature, 3, 0) (the view, done again by 0x2BDF0), out of play
@@ -423,13 +423,13 @@ public sealed partial class EffectHandlers
     /// START 0x16EC(creature, text, row 10, pause 1), the text by the hostile byte 0x10E) and the teams are counted
     /// (START 0x2F7B). True then.
     /// </summary>
-    public bool Revive(EclCharacter c, byte hp)
+    public bool Revive(EclCharacter c, int hp)
     {
         if (!PutBackOnSquare(c))
             return false;
         c[Status] = 0;
         c[InPlay] = 1;
-        c[Hp] = hp;
+        c.Hp = hp;
         Emit(c, EffectEvent.Revived);
         FightRules.CountTeams(List(), F);
         return true;
@@ -450,7 +450,7 @@ public sealed partial class EffectHandlers
         c[InPlay] = 0;
         c[Status] = status;
         if (c[Status] != 3)
-            c[Hp] = 0;
+            c.Hp = 0;
         if (InCombat)
             Map?.TakeOff(c);
         FightRules.EndActions(F.Record(c));
@@ -574,7 +574,7 @@ public sealed partial class EffectHandlers
             AddEffect(c, 0x3E, 0x3C, 0xFF, true);
             return;
         }
-        byte gain = (byte)(c[HpMax] - c[HpRolled]);
+        byte gain = (byte)(c.HpMax - c.HpRolled);
         byte bonus = 0;
         if (c[Con] < 0x0F)
             return;
@@ -595,8 +595,8 @@ public sealed partial class EffectHandlers
         gain = (byte)(gain / bonus);
         if (c[Con] < 0x11 || (sbyte)c[FighterLevel] > 0)
         {
-            c[HpMax] = (byte)(c[HpMax] + gain);
-            c[Hp] = (byte)(c[Hp] + gain);
+            c.HpMax += gain;
+            c.Hp += gain;
         }
     }
 }

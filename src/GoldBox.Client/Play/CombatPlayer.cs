@@ -111,7 +111,7 @@ public sealed class CombatView
     public void ShowLines(EclCharacter c)
     {
         Shown = c;
-        ShownLines = (c, CombatChooser.NameColour(c), c[FightRules.Hp]);
+        ShownLines = (c, CombatChooser.NameColour(c), c.Hp);
         ShownGear = (c, c[FightRules.Ac], Fight is { } fight && FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon] is { } w
             ? (byte[])w.Clone() : null);
         ShownStatus = (c, c[FightRules.InPlay], c[FightRules.Status], FightRules.IsHelpless(c),
@@ -416,6 +416,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.PartyMemberDying = () => PageSay(Text[CombatMsg.TeammateDying]); // 0xA134 (DOSBox-X s29: row 24, pause)
         fight.PanelShown = c => ShowPanel(c);
         fight.Guarded = _ => PageSay(Text[CombatMsg.Guarding]); // START 0x3226 (DOSBox-X s30: row 24, pause, cleared)
+        // CoK's yell tpov_00db:0023: the effect add tpov_00db:20f7 shows "NAME wants to kill " + the yeller's name as an
+        // effect message (EffectTextMessage's form; the frames and row of CoK's own are not compared [?])
+        fight.CokYelled = (c, yeller) => { ShowHit(c, Text[CombatMsg.CokWantsToKill] + Name(yeller), effect: true); ClearMessageWindow(); };
         fight.Moves = new ShownMoves(fight.Moves, Stepping);
         fight.StepDrawing = StepDrawing;
         fight.StepDrawn = Stepped;
@@ -529,6 +532,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.StepFaced = null;
         fight.PartyMemberDying = null;
         fight.Guarded = null;
+        fight.CokYelled = null;
         fight.StepDrawing = null;
         fight.StepDrawn = null;
         fight.GuardAttacking = null;
@@ -993,7 +997,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     /// <summary>A creature and a text in the panel from row 10 with the pause (START 0x16EC with pause on).</summary>
     /// <summary>START 0x2EEA's words: fully healed when HP 0x11B equals the maximum 0x32 (00BA:2353), else partially.</summary>
-    private string HealedWords(EclCharacter c) => Text[c[CreatureField.Hp] == c[CreatureField.HpMax] ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
+    private string HealedWords(EclCharacter c) => Text[c.Hp == c.HpMax ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
 
     private void Say(EclCharacter? who, string text)
     {

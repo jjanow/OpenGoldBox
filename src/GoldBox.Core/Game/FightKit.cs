@@ -130,6 +130,8 @@ public sealed partial class FightKit
         if (Pod)
             effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)
         effects.SotsbSpellTable = SotsbSpellBytes;
+        if (Cok)
+            effects.SpellTable = Spells; // DS:31B9..: handler 71 (tpov_0065:23a4) reads the spell's area byte (s221 D8: unset, it read 0)
         effects.SotsbAgeChanged = memory.SotsbAgeChanged; // SotSB DS:7D44 is the game's (a year carried before the fight)
         effects.ExperienceTable = Experience;
         WireLevels(effects, LevelTables, CotabClassRecalc, CotabThiefSkills);
@@ -165,7 +167,10 @@ public sealed partial class FightKit
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
         if (CokRecalc is { } cokRecalc)
+        {
             effects.CokWeapon = c => cokRecalc.Equipment(c)[0]; // CoK's readied weapon (record +0x147; handler 7)
+            effects.CokEquipment = cokRecalc.Equipment; // the slots +0x147.. (handler 67's blow weapon and its +0x147 := nil)
+        }
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
         effects.Recalculate = fight.Recalculate;
         fight.Spells = new FightSpells(Spells, effects, random)

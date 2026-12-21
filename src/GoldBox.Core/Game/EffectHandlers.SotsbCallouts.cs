@@ -290,9 +290,9 @@ public sealed partial class EffectHandlers
                 else
                 {
                     x.Line(c, SotsbEffectTexts.Absorbs4F, 10, true);
-                    c[CreatureField.Hp] = (byte)(c[CreatureField.Hp] + F.PendingDamage);
-                    if (c[CreatureField.HpMax] < c[CreatureField.Hp])
-                        c[CreatureField.Hp] = c[CreatureField.HpMax];
+                    c.Hp = HealSum(c, F.PendingDamage);
+                    if (c.HpMax < c.Hp)
+                        c.Hp = c.HpMax;
                 }
                 Nullify(0);
                 return true;
@@ -491,7 +491,7 @@ public sealed partial class EffectHandlers
             }
             case 0x0F: // tpov_00a4:05d5: re-added as 0x1A for 10 minutes (lock permitting, tpov_00a4:00a0); then above 1
                        // HP: 1 point of damage (element 0), outside a fight the panel
-                if (SotsbAddIfNoLock(c, 10, Param(node), 0x1A) && c[CreatureField.Hp] > 1)
+                if (SotsbAddIfNoLock(c, 10, Param(node), 0x1A) && c.Hp > 1)
                 {
                     F.DamageFlags = 0;
                     x.Damage(c, 1, 0, false);
@@ -530,7 +530,7 @@ public sealed partial class EffectHandlers
             case 0x2C: // tpov_00a4:14f4: re-added for 10 minutes; below 2 HP effect 0x1F, else 1 point (as 0x0F)
                 if (SotsbAddIfNoLock(c, 10, Param(node), 0x2C))
                 {
-                    if (c[CreatureField.Hp] < 2)
+                    if (c.Hp < 2)
                         x.Add(c, 0x1F, 0, 0xFF, false);
                     else
                     {

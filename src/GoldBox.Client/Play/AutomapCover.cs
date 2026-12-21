@@ -133,7 +133,7 @@ public sealed class AutomapCover
                 Game.Memory.Write(cell, value);
             if (Hardy && Game.Memory.Party is { } party)
                 foreach (var member in party.Members)
-                    member[CreatureField.Hp] = 255;
+                    member.Hp = 255;
             if (Trace is not null)
             {
                 var g = Game;

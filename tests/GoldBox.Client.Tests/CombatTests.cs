@@ -1085,7 +1085,7 @@ public class CombatScreenGameTests
     {
         var program = new PorGameDirectory(Dir()!).Program()!;
         var t = new CombatText(program);
-        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count - CombatText.SotsbOnly.Count, t.FromGame);
+        Assert.Equal(Enum.GetValues<CombatMsg>().Length - CombatText.CotabOnly.Count - CombatText.SotsbOnly.Count - CombatText.CokOnly.Count, t.FromGame);
         Assert.Equal(["MOVE", "VIEW", "AIM", "USE", "CAST", "TURN", "QUICK", "DONE"],
             [.. t.Words(CombatMsg.MenuMove), .. t.Words(CombatMsg.MenuViewAim), .. t.Words(CombatMsg.MenuUse),
              .. t.Words(CombatMsg.MenuCast), .. t.Words(CombatMsg.MenuTurn), .. t.Words(CombatMsg.MenuQuickDone)]);

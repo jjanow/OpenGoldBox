@@ -242,7 +242,7 @@ public static partial class PodHostScreens
         }
 
         // tpov_00e2:212c(target, amount, 0) outside a fight
-        public bool Heal(EclCharacter target, byte amount) => PodRecalc.Heal(target.Record, amount, false, g.Memory.GameMode == 5);
+        public bool Heal(EclCharacter target, byte amount) => PodRecalc.Heal(target, amount, false, g.Memory.GameMode == 5);
 
         public void HpLine(EclCharacter target) { } // the page is drawn again when the entry ends
 

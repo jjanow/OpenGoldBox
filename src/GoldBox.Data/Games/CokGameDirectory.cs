@@ -12,9 +12,41 @@ public sealed class CokGameDirectory(string root) : DaxGameDirectory(root, GameP
 {
     public override PorProgramData? Program() => null;
 
+    private Dictionary<string, string>? _texts;
+    private bool _textsRead;
+
+    /// <summary>The program's texts by key as the importer writes them (<see cref="Cok.CokProgram.Texts"/>: the item
+    /// words and the catalogued messages, <see cref="Cok.CokTextCatalog"/>); null without START.EXE.</summary>
+    public IReadOnlyDictionary<string, string>? ModuleTexts()
+    {
+        if (!_textsRead)
+        {
+            _textsRead = true;
+            _texts = Cok.CokProgram.Open(this)?.Texts();
+        }
+        return _texts;
+    }
+
+    private Module.Por.PorRulesSet? _rules;
+    private bool _rulesRead;
+
+    /// <summary>The rules tables decoded from START.EXE / GAME.OVR as the importer writes them
+    /// (<see cref="Module.Cok.CokProgramImport.Decode"/>), or null without START.EXE. The random item maker reads its
+    /// table and scroll spell lists here (<see cref="Por.PorEncounterData.CokScrollSpells"/>); the fight kit reads the
+    /// program itself (<see cref="Cok.CokFight.Kit(DaxGameDirectory)"/>), and every other caller of
+    /// <see cref="IGameContent.RulesTables"/> gates on Curse, SotSB or PoD.</summary>
+    public Module.Por.PorRulesSet? RulesTables()
+    {
+        if (!_rulesRead)
+        {
+            _rulesRead = true;
+            _rules = Cok.CokProgram.Open(this) is { } p ? Module.Cok.CokProgramImport.Decode(p) : null;
+        }
+        return _rules;
+    }
+
     /// <summary>
-    /// <c>[?]</c> Which scripts read off-map squares as 0 instead of wrapping is not read from CoK's map accessors yet: none
-    /// (Curse's and PoD's answer) until G5 reads them (<see cref="Module.Cok.CokImporter.NoWrapScripts"/>).
+    /// The scripts whose off-map squares read 0 instead of wrapping (blocks 0 and 0x50, <see cref="Module.Cok.CokImporter.NoWrapScripts"/>).
     /// </summary>
     public override bool NoWrapOffMap(int script) => Module.Cok.CokImporter.NoWrapScripts.Contains(script);
 }

@@ -351,6 +351,7 @@ public sealed class EncounterHost : IEclHost
             // head (PoR tpov_001f:0450, Curse tpov_003c:0465: the new node's next pointer = the old head), so a copy
             // holds its items and effects in reverse order; the first record keeps the loader's.
             var copy = new EclCharacter(first.Record, first.Record.Length, first.Layout);
+            copy.CopyHpFrom(first);
             copy.Items.AddRange(Enumerable.Reverse(first.Items).Select(i => (byte[])i.Clone()));
             copy.Effects.AddRange(Enumerable.Reverse(first.Effects).Select(e => (byte[])e.Clone()));
             Append(copy);
@@ -645,6 +646,7 @@ public sealed class EncounterHost : IEclHost
             RemoveEffect = Vm is { } vm ? (c, id) => vm.Effects.RemoveEffect(c, id) : null,
             Recalculate = Explore.SotsbPictures.Applies(Memory) ? Vm?.SotsbStatRecalc
                 : IsCok ? Vm?.CokStatRecalc : Vm?.CotabStatRecalc, // CoK: tpov_00e6:0d20 (CokRecalc)
+            CokCanCarry = IsCok ? (c, item) => CokShop.CanCarry(c, item, Vm?.CokStatRecalc) : null, // tpov_00a8:32b0
         };
         var outcome = step.Run();
         if (demo)
@@ -654,7 +656,8 @@ public sealed class EncounterHost : IEclHost
             if (Explore.SotsbPictures.Applies(Memory))
                 step.SotsbSweepAmmunition(); // tpov_0072:13e9 before the NPC share (sotsb_after_oracle.py)
             NpcsTakingShare = FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money);
-            CombatRunner.Loot(State, Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome) : step.CotabSummary(outcome));
+            CombatRunner.Loot(State, Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome)
+                : IsCok ? step.CokSummary(outcome) : step.CotabSummary(outcome)); // CoK tpov_0047:0b23
         }
         else
             CombatRunner.PartyDestroyed(State);
@@ -693,7 +696,8 @@ public sealed class EncounterHost : IEclHost
                 StepForward();
                 // Curse's tpov_004c:1b01 ends with DS:8B82 := 1 (read s122): the next CALL $2E10 redraws the view and
                 // the position line (DOSBox-X: script 67's walk shows each square; "6,13", then "0,13").
-                if (Explore.CotabPictures.Applies(Memory))
+                // CoK's tpov_004e:1bed ends the same way with DS:8850 := 1 (CokEclVmProgramTests.Step_forward_matches_the_program).
+                if (Explore.CotabPictures.Applies(Memory) || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name)
                     Memory.ViewRedrawFlags |= ViewRedraw.Position;
                 break;
             case CallWallAhead when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
@@ -891,6 +895,7 @@ public sealed class EncounterHost : IEclHost
         {
             Ui.LoadCombatIcon(MirrorIcon, State.IconSlot);
             var copy = new EclCharacter(cur.Record, cur.Record.Length, cur.Layout);
+            copy.CopyHpFrom(cur);
             copy.Items.AddRange(cur.Items.Select(i => (byte[])i.Clone()));
             copy[CombatRules.InPlay] = 1;
             copy[CombatRules.AutoCombat] = 1;
@@ -909,9 +914,15 @@ public sealed class EncounterHost : IEclHost
     {
         if (IsCok)
         {
-            // tpov_003e:1d21: CoK's 38-type roll; its item maker tpov_00b3:1039 is a seam (CokItemMaker).
+            // tpov_003e:1d21: CoK's 38-type roll; its item maker tpov_00b3:1039 (CokTreasureMaker, or the CokItemMaker seam).
             CokEclTreasure.Run(State, values, k => Data?.ItemList(Memory.Disk, k), MakeCokItem,
                 n => Random((ushort)n), Diagnostics.Add);
+            if (CokMaker is { } m)
+            {
+                foreach (var d in m.Diagnostics)
+                    Diagnostics.Add(d);
+                m.Diagnostics.Clear();
+            }
             return;
         }
         for (int i = 0; i < 7; i++)
@@ -968,20 +979,20 @@ public sealed class EncounterHost : IEclHost
     public TreasureMaker? ItemMaker { get; set; }
 
     /// <summary>
-    /// CoK's random item maker <c>tpov_00b3:1039</c>(buffer, type) for TREASURE's random items (not ported: Curse's
-    /// partner is <see cref="TreasureMaker.MakeCotab"/>, CoK's branches differ). Null: a bare 0x3F-byte item of that type
-    /// (+0x2E) with a diagnostic <c>[?]</c>.
+    /// A stand-in for CoK's random item maker <c>tpov_00b3:1039</c>(type, buffer) (tests); null: <see cref="CokMaker"/>.
     /// </summary>
     public Func<byte, Func<int, int>, byte[]>? CokItemMaker { get; set; }
+
+    /// <summary>CoK's random item maker (<see cref="CokTreasureMaker"/>), built at the first random TREASURE on CoK from
+    /// <see cref="IEncounterData.RandomItemTable"/> and <see cref="IEncounterData.CokScrollSpells"/>.</summary>
+    public CokTreasureMaker? CokMaker { get; set; }
 
     private byte[] MakeCokItem(byte type)
     {
         if (CokItemMaker is { } make)
             return make(type, n => Random((ushort)n));
-        Diagnostics.Add($"TREASURE: CoK's item maker tpov_00b3:1039 not ported: a bare item of type {type:X2} [?]");
-        var item = new byte[CokEclTreasure.ItemSize];
-        item[CokEclRules.ItemType] = type;
-        return item;
+        CokMaker ??= new CokTreasureMaker(Data?.RandomItemTable, Data?.CokScrollSpells);
+        return CokMaker.Make(type, n => Random((ushort)n));
     }
 
     /// <summary>SotSB's random item maker (<c>tpov_013c:10f2</c>), built at the first random TREASURE on SotSB.</summary>
@@ -998,7 +1009,7 @@ public sealed class EncounterHost : IEclHost
     public void Picture(ushort picture)
     {
         byte v = (byte)picture;
-        if (Explore.CotabPictures.Applies(Memory) || Explore.SotsbPictures.Applies(Memory))
+        if (Explore.CotabPictures.Applies(Memory) || Explore.SotsbPictures.Rules(Memory))
         {
             PictureCotab(v);
             return;
@@ -1047,7 +1058,7 @@ public sealed class EncounterHost : IEclHost
     private void PictureCotab(byte v)
     {
         var m = Memory;
-        bool sotsb = Explore.SotsbPictures.Applies(m);
+        bool sotsb = Explore.SotsbPictures.Rules(m); // CoK's PICTURE tpov_003e:0914 too
         if (v == 255)
         {
             if ((m.PreviousGameMode != 4 || m.GameMode == 4) && (m.PictureShown || State.SpriteShown))

@@ -58,7 +58,7 @@ public sealed partial class EclMemory
             0x61 => c[0x5C],
             0x72 => (ushort)(sbyte)c[0x5A],
             0x73 => (ushort)(sbyte)c[0x5B],
-            0x76 => c[0x62],
+            0x76 => HpRead(c.HpMax), // record 0x62 (wide HP)
             0x9B => c[0xD1],
             0xA0 => (ushort)(sbyte)c[0xD6],
             >= 0xA5 and <= 0xAC => c[0xDB + (k - 0xA5)], // record 0xDA + (k − 0xA4)
@@ -75,7 +75,7 @@ public sealed partial class EclMemory
             0xF9 => c[0x132],
             0x100 => c[0x188] switch { 0 => 1, 3 => 6, 4 => 5, 5 => 4, 6 => 3, 7 => 7, 8 => 2, _ => 0 },
             0x10C => (ushort)(c[0x18A] == 0 && c[0x18B] != 0 ? 0x80 : c[0x18A] == 1 ? 0x81 : 0),
-            0x119 => c[0x197],
+            0x119 => HpRead(c.Hp), // record 0x197 (wide HP)
             0x11B => c[0x198],
             _ => SotsbAgeTable(a, c), // 0x2CF: PoR's $6DCF table keyed by record 0x1B, as SotSB
         };
@@ -130,7 +130,7 @@ public sealed partial class EclMemory
         switch (k)
         {
             case >= 0x20 and <= 0x59:
-                SetRecordByte(c, a, 0x1E + (k - 0x20), (byte)value);
+                SetRecordCell(c, a, 0x1E + (k - 0x20), value);
                 return;
             case 0xB8:
                 SetRecordByte(c, a, 0xE7, (byte)(value > 0xB2 ? value - 0x32 : value));
@@ -160,7 +160,7 @@ public sealed partial class EclMemory
                 }
                 return;
             case 0x119:
-                SetRecordByte(c, a, 0x197, (byte)value);
+                SetRecordCell(c, a, 0x197, value); // the whole word (wide HP; the program keeps the low byte)
                 return;
         }
     }

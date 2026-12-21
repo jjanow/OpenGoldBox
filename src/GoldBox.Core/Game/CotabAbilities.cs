@@ -192,13 +192,24 @@ public static class CotabAbilities
     {
         if (ConstitutionHitPoints(c, con, nameLevels) is not { } acc)
             return;
-        byte before = c[CreatureField.HpMax];
-        byte after = (byte)(c[CreatureField.HpRolled] + acc);
-        c[CreatureField.HpMax] = after;
-        if (after > before)
-            c[CreatureField.Hp] = (byte)(c[CreatureField.Hp] + (after - before));
-        if (after < before)
-            c[CreatureField.Hp] = c[CreatureField.Hp] > before - after ? (byte)(c[CreatureField.Hp] - (before - after)) : (byte)0;
+        // The program sums in bytes (a maximum past 255 wraps); the engine's HP have no cap (wide-hp.md section 3).
+        // The oracle tests (effects.HealWrapsAsProgram) keep the program's byte sums.
+        if (effects?.HealWrapsAsProgram == true)
+        {
+            byte b0 = c[CreatureField.HpMax], a0 = (byte)(c[CreatureField.HpRolled] + acc);
+            c[CreatureField.HpMax] = a0;
+            if (a0 > b0)
+                c[CreatureField.Hp] = (byte)(c[CreatureField.Hp] + (a0 - b0));
+            if (a0 < b0)
+                c[CreatureField.Hp] = c[CreatureField.Hp] > b0 - a0 ? (byte)(c[CreatureField.Hp] - (b0 - a0)) : (byte)0;
+        }
+        else
+        {
+            int before = c.HpMax, after = c.HpRolled + acc;
+            c.HpMax = after;
+            if (after != before)
+                c.Hp = Math.Max(0, c.Hp + (after - before));
+        }
         c[CreatureField.Abilities + Con] = con;
         if (effects is null)
             return;

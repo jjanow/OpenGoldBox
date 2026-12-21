@@ -127,6 +127,33 @@ public class CokProfileTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The area loop's entry <c>tpov_003e:3c28</c> (s221 B): save A is a new game ($4BF2 = 0), so the loop starts
+    /// script 0x24 (36, the trace start_intro's first block) and writes the running id back after vector 4; with
+    /// DS:4B4B (the demo) script 0x39 (57) runs vector 4 only and the party is removed.
+    /// </summary>
+    [CokFact]
+    public void Area_entry_starts_script_36_and_the_demo_script_57()
+    {
+        var source = new SotsbVmTests.AnyDisk(CokData.Open());
+        var memory = new EclMemory(profile: K);
+        var trace = new ListTraceSink();
+        var vm = new EclVm(memory, new ScriptedEclHost { AnswerFallback = new Random(1) }) { Scripts = source, Trace = trace };
+        ApplyShippedSave(memory, CokData.Dir!);
+        Assert.Equal(0, memory.Read(0x4BF2));
+        var r = vm.RunAreaEntry(5000);
+        Assert.Equal("36", trace.Events.First(e => e.Kind == "restore").Fields["script"]);
+        Assert.NotEqual(EclStopReason.Fault, r.Reason);
+
+        memory = new EclMemory(profile: K);
+        vm = new EclVm(memory, new ScriptedEclHost { AnswerFallback = new Random(2) }) { Scripts = source, NewGameAlternate = true };
+        ApplyShippedSave(memory, CokData.Dir!);
+        r = vm.RunAreaEntry(5000);
+        Assert.Equal(57, vm.CurrentScript);
+        Assert.True(vm.DemoEntryRan);
+        Assert.Empty(memory.Party!.Members);
+    }
+
+    /// <summary>
     /// The shipped SAVGAMA.DAT, SotSB's 5,469-byte layout (survey-cok.md section 6): disk byte, the three word areas, position, mode
     /// bytes; the party from CHRDATA1-6.SAV as raw 409-byte records with their .SFX effects.
     /// </summary>

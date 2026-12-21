@@ -22,6 +22,18 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
 
     public CampRest Rest { get; } = rest;
 
+    /// <summary>
+    /// The two stale values of the rest time (<see cref="RestMinutes"/>) as the program has them: the capacity starts
+    /// at 14 (the stack word the rest-time copy left; CoK <c>tpov_009a:28f9</c> and Curse alike) and a member that is
+    /// not okay re-uses the slot times of the member before. Off (the default): both fixed (docs/re/original-bugs.md).
+    /// The oracle tests set it to compare with the program.
+    /// </summary>
+    public bool AsProgram { get; init; }
+
+    /// <summary>The quiet rest FIX runs (default <see cref="CampRest.Run(ICampRestUi, bool)"/> with quiet); a test
+    /// standing in for the program's trapped rest loop sets it.</summary>
+    public Func<ICampRestUi, bool>? QuietRest { get; init; }
+
     private IReadOnlyList<EclCharacter> Party => Rest.Memory.Party?.Members ?? [];
 
     /// <summary>Okay to cure with (tpov_009d:1f02): status 0.</summary>
@@ -62,7 +74,7 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
         }
         var kept = (ushort[])Rest.State.RestTime.Clone();
         SetRestTime();
-        if (Rest.Run(ui, quiet: true))
+        if (QuietRest is { } quiet ? quiet(ui) : Rest.Run(ui, quiet: true))
             return true;
         RollSlots(ref pool);
         HandOut(ref pool);
@@ -122,13 +134,21 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
     /// </summary>
     public ushort RestMinutes()
     {
-        ushort longest = 0, capacity = 0;
+        ushort longest = 0, capacity = (ushort)(AsProgram ? 14 : 0);
+        int t1 = 0, t4 = 0, t5 = 0;
         foreach (var c in Party)
         {
             if (!CanCast(c))
-                continue;
-            var (l1, l4, l5) = CureSlots(c);
-            int t1 = l1 * 15, t4 = l4 * 60, t5 = l5 * 75, @base = 0;
+            {
+                if (!AsProgram)
+                    continue;
+            }
+            else
+            {
+                var (l1, l4, l5) = CureSlots(c);
+                (t1, t4, t5) = (l1 * 15, l4 * 60, l5 * 75);
+            }
+            int @base = 0;
             if (t1 != 0)
             {
                 @base = 240;
@@ -163,10 +183,12 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
         t[CampTime.Minutes] = (ushort)(m % 10);
     }
 
-    /// <summary>tpov_009d:1fdd: the level 1 cures (1d8 each), then the level 4 (2d8+1), then the level 5 (3d8+3).</summary>
+    /// <summary>tpov_009d:1fdd (CoK tpov_009a:27e9): the level 1 cures (1d8 each), then the level 4 (2d8+1), then the
+    /// level 5 (3d8+3); each count is read as a byte (the low byte of 20ed's word sum).</summary>
     public void RollSlots(ref int pool)
     {
-        var (l1, l4, l5) = CureCounts();
+        var (w1, w4, w5) = CureCounts();
+        int l1 = (byte)w1, l4 = (byte)w4, l5 = (byte)w5;
         for (int i = 0; i < l1; i++)
             pool += FightRules.Dice(random, 1, 8);
         for (int i = 0; i < l4; i++)

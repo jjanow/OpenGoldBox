@@ -45,18 +45,32 @@ public sealed partial class EffectHandlers
     /// <summary>The classes that run <see cref="CokMagicResistance"/> before their list.</summary>
     public static readonly IReadOnlySet<int> CokResistClasses = new HashSet<int> { 6, 9 };
 
+    /// <summary>CoK's item-in-use byte DS:711D (set through <see cref="FightSpells.UsingItem"/>): its casting level
+    /// <c>tpov_00e6:29fe</c> gives 6 while it is set.</summary>
+    public bool CokCell711D { get; set; }
+
     /// <summary>CoK's 409-byte record: the magic resistance byte (signed).</summary>
     public const int CokMagicResistanceField = 0x187;
 
     /// <summary><c>tpov_00db:057c(creature, class)</c>: <see cref="Trigger"/>'s CoK branch.</summary>
     private void CokTrigger(int trigger, EclCharacter c)
     {
-        if (CokResistClasses.Contains(trigger))
-            CokMagicResistance(c);
-        if (!CokClasses.TryGetValue(trigger, out var ids))
-            return;
-        foreach (var id in ids)
-            TriggerEffect(c, id);
+        // the creature variable (EffectHandlers.CokS4.cs): each id reads it again, a handler may change it
+        var outer = _cokVar;
+        _cokVar = c;
+        try
+        {
+            if (CokResistClasses.Contains(trigger))
+                CokMagicResistance(_cokVar);
+            if (CokClasses.TryGetValue(trigger, out var ids))
+                foreach (var id in ids)
+                    TriggerEffect(_cokVar, id);
+            _cokVarOut = _cokVar;
+        }
+        finally
+        {
+            _cokVar = outer;
+        }
     }
 
     /// <summary>
@@ -71,11 +85,13 @@ public sealed partial class EffectHandlers
         if (mr == 0 || Cells.PendingEffect == 0 || !(F.PendingDamage == 0 || (F.DamageFlags & 8) != 0))
             return;
         byte level;
-        if (CasterLevel is { } cl)
+        if (CasterLevel is { } cl) // a fight's or camp's spells (FightSpells.CasterLevel, its CoK branch)
             level = cl(Cells.Spell);
+        else if (SpellTable is { } table) // an engine with no spells attached (the explore engine): the same routine
+            level = FightSpells.CokCasterLevel(CurrentCharacter(), table[Cells.Spell].CastClass, CokCell711D, Session);
         else
         {
-            Diag("CoK magic resistance without the casting level tpov_00e6:29fe: level 0");
+            Diag("CoK magic resistance without the spell table for the casting level tpov_00e6:29fe: level 0");
             level = 0;
         }
         byte roll = Dice(1, 100);

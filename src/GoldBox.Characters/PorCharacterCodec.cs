@@ -147,7 +147,7 @@ public sealed class PorCharacterCodec(byte[]? amigaIconPairs = null) : ICharacte
                 Put(r, 0x96 + s, (byte)(sbyte)cl.Level);
         if (c.Experience != was.Experience)
             BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(0xAC), (uint)c.Experience);
-        Put(r, 0x32, c.HitPoints.Max); Put(r, 0x11B, c.HitPoints.Current); Put(r, 0xB1, c.HitPoints.Rolled);
+        PutHp(r, 0x32, c.HitPoints.Max); PutHp(r, 0x11B, c.HitPoints.Current); PutHp(r, 0xB1, c.HitPoints.Rolled); // above 255: 255 (CharacterExport.HpCuts reports it)
         Put(r, 0x74, c.Drain?.Levels ?? 0); Put(r, 0x75, c.Drain?.HitPoints ?? 0);
         for (int i = 0; i < 7; i++)
             PutU16(r, 0x88 + 2 * i, c.Money.GetValueOrDefault(CharacterTerms.Money[i]));
@@ -320,6 +320,10 @@ public sealed class PorCharacterCodec(byte[]? amigaIconPairs = null) : ICharacte
         if (b[o] != (byte)v)
             b[o] = (byte)v;
     }
+
+    /// <summary>An HP byte: the games keep HP in one byte, so a value above 255 (wide HP, docs/re/wide-hp.md) is written
+    /// as 255; <see cref="CharacterExport.HpCuts"/> names every such cut in the export report (decided s220).</summary>
+    internal static void PutHp(byte[] b, int o, int v) => Put(b, o, Math.Min(v, 255));
 
     internal static void PutU16(byte[] b, int o, int v)
     {

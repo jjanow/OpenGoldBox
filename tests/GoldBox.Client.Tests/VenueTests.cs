@@ -311,6 +311,80 @@ public class VenueTests
         Assert.Contains(s.Asked, r => r is ChoiceRequest { Items: ["YES", "NO"] });
     }
 
+    private static (TradeContext T, Script S) CokTempleContext(Script s, params EclCharacter[] members)
+    {
+        var party = Party(members);
+        return (new TradeContext
+        {
+            Dialog = new Dialog(s.Ask, new TextWindow()),
+            Text = new GameText(),
+            Party = party,
+            Pool = new uint[7],
+            Treasure = [],
+            Random = n => n - 1,
+            Word = _ => null,
+            ShowWindow = _ => { },
+            RosterDrawn = () => { },
+            Cotab = true,
+            CokItemRules = true,
+            Effects = new EffectHandlers(_ => 0) { Cotab = true, Cok = true, List = () => party.Members },
+        }, s);
+    }
+
+    private static EclCharacter CokMember(string name, byte status, int hp, int hpMax, ushort steel = 0)
+    {
+        var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok) { Name = name };
+        c.Record[CokTemple.Status] = status;
+        c.Record[CokTemple.InPlay] = (byte)(status == 0 ? 1 : 0);
+        c.Record[CokTemple.Race] = 6;
+        c.HpMax = hpMax;
+        c.HpRolled = hpMax;
+        c.Hp = hp;
+        CokShop.SetSteel(c, steel);
+        return c;
+    }
+
+    /// <summary>CoK's REPAIR runs CoK's own entries on CoK's 0x199-byte record (CokTemple.Repair), not Curse's on
+    /// Curse's offsets (HP 0x1A4 lies past the end of a CoK record): an unconscious member back in play at full HP.</summary>
+    [Fact]
+    public void Cok_temple_repair_heals_on_cok_record()
+    {
+        var a = CokMember("ANNA", 4, 3, 300);
+        var b = CokMember("BEN", 0, 5, 20);
+        var (t, s) = CokTempleContext(new Script(2, 3), a, b); // REPAIR, EXIT
+        VenueScreens.Temple(t);
+        Assert.Equal(0, s.Left);
+        Assert.Equal((0, 1, 300), (a.Record[CokTemple.Status], a.Record[CokTemple.InPlay], a.Hp));
+        Assert.Equal(20, b.Hp);
+    }
+
+    /// <summary>CoK's price line says steel (tpov_0044 CS:00B9), not Curse's gold.</summary>
+    [Fact]
+    public void Cok_temple_price_is_in_steel()
+    {
+        var c = CokMember("ANNA", 0, 5, 20, steel: 1000);
+        var shown = new List<string>();
+        var window = new TextWindow();
+        var s = new Script(0, new ListAnswer(0, 2), 1, new ListAnswer(1, 2), 3); // HEAL, cure light, NO, Exit, EXIT
+        var (t, _) = CokTempleContext(new Script(), c);
+        var ctx = new TradeContext
+        {
+            Dialog = new Dialog(r =>
+            {
+                if (r is ChoiceRequest { Items: ["YES", "NO"] })
+                    shown.AddRange(window.Lines);
+                return s.Ask(r);
+            }, window),
+            Text = t.Text, Party = t.Party, Pool = t.Pool, Treasure = t.Treasure, Random = t.Random, Word = t.Word,
+            ShowWindow = t.ShowWindow, RosterDrawn = t.RosterDrawn, Cotab = true, CokItemRules = true, Effects = t.Effects,
+        };
+        VenueScreens.Temple(ctx);
+        Assert.Equal(0, s.Left);
+        Assert.Contains(shown, l => l.Contains("50") && l.Contains("STEEL"));
+        Assert.DoesNotContain(shown, l => l.Contains("GOLD"));
+        Assert.Equal(1000u, CokShop.CharacterSteel(c));
+    }
+
     [Fact]
     public void Loot_shows_the_summary_and_takes_an_item()
     {
@@ -770,7 +844,7 @@ public class ClientResourcesTests
         var d = PorData.Dir!;
         var dir = new PorGameDirectory(d);
         var r = ClientResources.Load(dir);
-        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count, r.Texts.FromGame);
+        Assert.Equal(Enum.GetValues<Msg>().Length - GameText.CotabOnly.Count - GameText.SotsbOnly.Count - GameText.CokOnly.Count, r.Texts.FromGame);
         Assert.Equal(10, r.TempleNames?.Count);
         Assert.NotNull(r.PagePrompt);
         // The camp's DS strings (v1.3 offsets, trusted because DS:0508 holds the camp line).

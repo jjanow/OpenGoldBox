@@ -51,6 +51,15 @@ public static class PorCharacterFiles
     /// <summary>Adds the character to the engine's roster folder as the party menu's Remove does (list line + file).</summary>
     public static void WriteEngineRoster(string folder, NativeCharacter c) => new PorRoster(folder).Save(ToEcl(c), null);
 
+    /// <summary>A manager character into the engine's roster folder: its PoR record, with HP above 255 kept whole (the
+    /// roster file is an engine save entry, <c>hitPoints</c>), so nothing is cut.</summary>
+    public static void WriteEngineRoster(string folder, CharacterDocument c)
+    {
+        var e = ToEcl(new PorCharacterCodec().Encode(c));
+        SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled)?.ApplyTo(e);
+        new PorRoster(folder).Save(e, null);
+    }
+
     public static NativeCharacter FromSaved(SavedCharacter m) => FromEcl(PorEngineSave.Character(m));
 
     public static NativeCharacter FromEcl(EclCharacter c) => new([.. c.Record], [.. c.Items.Select(i => i.ToArray())],

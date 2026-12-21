@@ -230,7 +230,25 @@ public sealed partial class EclVm
             else
                 Memory.StoreRaw(cancel, 0);
         }
-        bool moved = (sbyte)p.X < 0 || (sbyte)p.X != x0 || (sbyte)p.Y < 0 || (sbyte)p.Y != y0;
+        else if (rules.OverlandStepGameMode is { } overland && Memory.GameMode == overland
+                 && rules.StepCancelCell is { } overlandCancel)
+        {
+            // CoK tpov_0092:0e77, DS:4B49 = 3: $7EC9 < 255 takes the overland step tpov_0092:08d5 (the host's), else
+            // nothing: the cell is kept.
+            if (Memory.Cells6B00[overlandCancel - Profile.Cells.CharacterView] < 0xFF)
+                step(Memory);
+        }
+        else if (rules.StepCancelClearedInOtherModes && rules.StepCancelCell is { } other)
+            Memory.StoreRaw(other, 0); // CoK tpov_0092:0e77: any other mode clears $7EC9
+        // The step sound's test (Curse OVR 0x4215 area, CoK tpov_003e:3e80): x or y negative, or not the word the loop
+        // stored before the step ($4BF0 / $4BF1, which CoK's overland step overwrites with the overland square).
+        int fromX = x0, fromY = y0;
+        if (rules.StepFromCells is { } fromCells)
+        {
+            fromX = (short)Memory.Read(fromCells.X);
+            fromY = (short)Memory.Read(fromCells.Y);
+        }
+        bool moved = (sbyte)p.X < 0 || (sbyte)p.X != fromX || (sbyte)p.Y < 0 || (sbyte)p.Y != fromY;
         Memory.PictureShown = false; // DS:8B7C = 0
         Memory.PictureArmed = true;  // DS:8B7D = 1
         last = RunVector(1, maxSteps);

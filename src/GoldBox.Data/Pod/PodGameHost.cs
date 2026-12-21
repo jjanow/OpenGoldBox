@@ -262,7 +262,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
         string T(string key) => texts?.GetValueOrDefault(key) ?? "";
         // the program says "dies" only above HP + 10, while the hit kills from HP + 10 on: an original bug, fixed
         // (docs/re/original-bugs.md "a script's damage that kills reads as a hit")
-        string line = member[CreatureField.Hp] + 10 <= dmg
+        string line = member.Hp + 10 <= dmg
             ? "  " + member.Name + T("Msg.DamageDies")
             : "  " + member.Name + T("Msg.DamageHitFor") + dmg.ToString(System.Globalization.CultureInfo.InvariantCulture)
               + T("Msg.DamagePoints");

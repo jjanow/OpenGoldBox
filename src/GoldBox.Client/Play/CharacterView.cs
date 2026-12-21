@@ -347,6 +347,7 @@ public static class CharacterView
     internal static EclCharacter Shown(EclCharacter c)
     {
         var shown = new EclCharacter(c.Record, c.Record.Length, c.Layout);
+        shown.CopyHpFrom(c);
         shown.Items.AddRange(c.Items);
         shown.Effects.AddRange(c.Effects);
         return shown;
@@ -520,12 +521,13 @@ public static class CharacterView
         var d = t.Dialog;
         if (!LetGoOnPage(t, c, item))
             return;
-        ushort price = ShopRules.SellPrice(item);
+        ushort price = t.CokItemRules ? CokShop.SellPrice(item) : ShopRules.SellPrice(item); // CoK tpov_00a8:2822
         BoxText(t, GameText.Cat(GameText.Cat(t.Text[Msg.IllGiveYou], price) + t.Text[Msg.GoldPiecesForYour], t.ItemName(item)));
         if (d.YesNo(t.Text[Msg.IsItADeal]))
         {
             RowMessage(t, t.Text[Msg.Sold]);
-            if (ShopRules.Sell(c, t.Pool, item, Carrying.StrengthAllowance(c)))
+            if (t.CokItemRules ? CokShop.Sell(c, t.Pool, item, Carrying.StrengthAllowance(c)) // all of it in steel
+                    : ShopRules.Sell(c, t.Pool, item, Carrying.StrengthAllowance(c)))
                 RowMessage(t, t.Text[Msg.SoldOverloaded]);
         }
         BoxBlank(t);
@@ -577,8 +579,14 @@ public static class CharacterView
         }
         // SotSB tpov_0100:1c0f: on the record's equipment pointers when the recalculations are attached (SotsbReady),
         // else on pointers rebuilt from the readied items.
+        if (t.SotsbReady is null && t.CokItemRules)
+        {
+            var k = CokReady(t, c, item, types, venue);
+            if (CokReadyMessage(t.CombatTexts, k, t.StoredItemName) is { } line)
+                RowMessage(t, line);
+            return;
+        }
         var r = t.SotsbReady is { } sotsb ? sotsb(c, item, Context(venue), t.ItemHandler)
-            : t.CokItemRules ? CokReady(t, c, item, types, venue)
             : t.Sotsb
             ? ItemCommands.Ready(types, c, item, Context(venue), t.ItemHandler,
                 GoldBox.Core.Game.SotsbRecalc.ArrowType, GoldBox.Core.Game.SotsbRecalc.BoltType) // tpov_0100:1c0f
@@ -598,16 +606,28 @@ public static class CharacterView
     /// <summary>
     /// CoK's Ready <c>tpov_00a8:1ea7</c> (<see cref="CokItems.Ready"/>, s220 lane W): Curse's tests plus "Wrong Magical
     /// Order" (type 0x27 and the robe 0x5E) and "Usable Only By Kender" (type 0x43, race 0x5A), with its handler
-    /// <c>tpov_00a8:1d96</c> through <see cref="TradeContext.ItemHandler"/>. <c>[?]</c> The two Krynn refusals print the
-    /// "Wrong Class" words here (CoK's CS strings at <c>tpov_00a8:1e41</c> are not in the shell's texts yet).
+    /// <c>tpov_00a8:1d96</c> through <see cref="TradeContext.ItemHandler"/>.
     /// </summary>
-    internal static ReadyResult CokReady(TradeContext t, EclCharacter c, byte[] item, BaseItemTable types, Venue venue)
+    internal static CokItems.Result CokReady(TradeContext t, EclCharacter c, byte[] item, BaseItemTable types, Venue venue)
     {
         var handler = t.ItemHandler;
-        var r = CokItems.Ready(c, item, CokItems.Equipment(c, types), (ty, b) => types[ty, b], Context(venue),
+        return CokItems.Ready(c, item, CokItems.Equipment(c, types), (ty, b) => types[ty, b], Context(venue),
             handler is null ? null : (readied, it) => handler(c, it, !readied));
-        return new(r.Refusal, r.InTheWay, r.Message != CokItems.Message.None);
     }
+
+    /// <summary>The row-24 line of CoK's Ready (<c>tpov_00a8:1ea7</c>), or null for none: its six strings
+    /// <c>tpov_00a8:1e41</c>..<c>1e91</c> (<see cref="GoldBox.Data.Cok.CokTextCatalog"/>), "already using " followed by
+    /// the item in the slot's name.</summary>
+    internal static string? CokReadyMessage(CombatText x, CokItems.Result r, Func<byte[], string> name) => r.Message switch
+    {
+        CokItems.Message.Cursed => x[CombatMsg.Cursed],
+        CokItems.Message.WrongClass => x[CombatMsg.WrongClass],
+        CokItems.Message.AlreadyUsing => x[CombatMsg.AlreadyUsing] + (r.InTheWay is { } w ? name(w) : ""),
+        CokItems.Message.HandsFull => x[CombatMsg.HandsFull],
+        CokItems.Message.WrongOrder => x[CombatMsg.CokWrongOrder],
+        CokItems.Message.KenderOnly => x[CombatMsg.CokKenderOnly],
+        _ => null,
+    };
 
     /// <summary>
     /// Drop after 0x21DAA let the item go (0x223A9–0x2244A): the item's name (START 0xFE2), "Your " + the name + "will
@@ -735,7 +755,7 @@ public static class CharacterView
         BoxText(t, GameText.Cat(t.Text[Msg.IdentifyOffer], t.ItemName(item)));
         if (t.Dialog.YesNo(t.Text[Msg.IdentifyDeal]))
         {
-            switch (ShopRules.Identify(c, t.Pool, item))
+            switch (t.CokItemRules ? CokShop.Identify(c, t.Pool, item) : ShopRules.Identify(c, t.Pool, item)) // CoK tpov_00a8:2a59
             {
                 case ShopRules.IdentifyResult.NotEnoughMoney:
                     RowMessage(t, t.Text[Msg.IdentifyNoMoney]);

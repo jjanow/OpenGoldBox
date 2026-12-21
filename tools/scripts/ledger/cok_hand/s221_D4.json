@@ -1,0 +1,38 @@
+{
+ "tpov_00ba:4ab8": [
+  "W",
+  "id 4 CokBlindOrBolt (EffectHandlers.CokD4.cs:248); CokEffectsD4Tests.D4_handlers_match_the_program (oracle cok_effects_d4_oracle.py, effects_d4.json, 440 trials); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:464 Trigger(0x0E, class 14 holds id 4) -> EffectHandlers.cs:344 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect, class list CokI.cs:19) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4; pick unset in play: CotabSpecialPick (spell 0x3D)"
+ ],
+ "tpov_0065:24f4": [
+  "W",
+  "id 72 CokTerrify (EffectHandlers.CokD4.cs:123); CokEffectsD4Tests.D4_handlers_match_the_program (oracle cok_effects_d4_oracle.py, effects_d4.json, 440 trials); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:144 Trigger(0x0F) (class 15 holds 0x48) -> EffectHandlers.cs:344 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect, class list CokI.cs:19) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4; area search CokAroundOf -> CombatMap.Search on the attached map (EffectHandlers.CokD1.cs:220)"
+ ],
+ "tpov_0065:29d5": [
+  "W",
+  "id 77 CokBerserk (EffectHandlers.CokD4.cs:196); CokEffectsD4Tests.D4_handlers_match_the_program (oracle cok_effects_d4_oracle.py, effects_d4.json, 440 trials); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:144 Trigger(0x0F) (class 15 holds 0x4D) -> EffectHandlers.cs:344 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect, class list CokI.cs:19) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4; removal through EffectHandlers.cs:478; far list unset in play: the combat map's search; [?] one listed: the program reads a stale DS:6A36 slot (edge case, noted in code)"
+ ],
+ "tpov_0065:2b5f": [
+  "W",
+  "id 79 CokStench (EffectHandlers.CokD4.cs:171; original bug fixed: 0x76 on the victim, docs/re/original-bugs.md, CokFaithfulStenchOnCarrier for the oracle); CokEffectsD4Tests.D4_handlers_match_the_program (oracle cok_effects_d4_oracle.py, effects_d4.json, 440 trials) + Stench_marks_the_victim_not_the_carrier; live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:144 Trigger(0x0F) (class 15 holds 0x4F) -> EffectHandlers.cs:344 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect, class list CokI.cs:19) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4"
+ ],
+ "tpov_0065:303c": [
+  "W",
+  "id 82 CokFrighten (EffectHandlers.CokD4.cs:144); CokEffectsD4Tests.D4_handlers_match_the_program (oracle cok_effects_d4_oracle.py, effects_d4.json, 440 trials); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> FightPlacement.cs:127 Trigger(8) at the fight start and Fight.cs:243 StartRoundsCok -> Fight.Cok.cs:111 Trigger(0x18) (classes 8 and 24 hold 0x52) -> EffectHandlers.cs:344 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect, class list CokI.cs:19) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4"
+ ],
+ "tpov_00ba:575d": [
+  "W",
+  "FightSpells.CokRemoveScrollSpell (FightSpells.Ai.cs:384); CokEffectsD4Tests.Scroll_spell_removal_matches_575d (80 trials); live: PorGame.cs:195 kit.Create(player.FightMenu) -> FightKit.cs:154 FightItemScreens (Client CombatChooser is the IItemScreenChooser, CombatPlayer.cs:348) -> FightMenu.cs:473 Screens.Use -> FightItemScreens.cs:216/303/318 UseItemNow -> FightSpells.Ai.cs:302 SpendItem -> :345 RemoveScrollSpell -> :364 CokRemoveScrollSpell on a CoK record (CreatureLayout.Cok); camp use CampCast.cs:275 the same SpendItem"
+ ],
+ "tpov_0065:2037": [
+  "W",
+  "id 70 CokAcidPool (EffectHandlers.CokD5.cs:47, dispatched from EffectHandlers.CokD4.cs:101); CokEffectsD5Tests (oracle cok_effects_d5_oracle.py, effects_d5.json, 150 trials); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:150 Controller.Act -> MonsterAi.cs:181 MoveAttack -> MonsterAi.cs:563 f.Attack (player: FightMenu.cs:855 Fight.Attack) -> Fight.cs:510 MakeAttack -> Fight.Cotab.cs:113 RollAttacksCotab -> :145 RollAttacksCok -> Fight.CokAttack.cs:144 HitCok -> :190 HitCotab -> Fight.Cotab.cs:342 Trigger(0x0D) (class 13 holds 0x46, EffectHandlers.CokI.cs:33) -> EffectHandlers.cs:344 CokTrigger -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4"
+ ],
+ "tpov_0065:272a": [
+  "W",
+  "id 76 CokGateIn (EffectHandlers.CokD6.cs:37, dispatched from EffectHandlers.CokD4.cs:106); CokEffectsD6Tests (oracle cok_effects_d6_oracle.py, effects_d6.json, 300 trials, 282 compared; 3 fixed original bugs tested apart); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Sotsb.cs:144 Trigger(0x0F) (class 15 holds 0x4C, EffectHandlers.CokI.cs:35) -> EffectHandlers.cs:345 CokTrigger (EffectHandlers.CokI.cs:63 TriggerEffect) -> EffectHandlers.cs:428 CallHandler -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4; map from FightKit Attach (Geometry), entry via CokEnterFight (EffectHandlers.CokD1.cs:147)"
+ ],
+ "tpov_0065:2cad": [
+  "W",
+  "id 80 CokAcidGone (EffectHandlers.CokD5.cs:93, dispatched from EffectHandlers.CokD4.cs:104); CokEffectsD5Tests (oracle cok_effects_d5_oracle.py, effects_d5.json, 150 trials); live: PorGame.cs:96 PorFight.Kit -> PorFight.cs:57 CokFight.Kit -> PorGame.cs:195 kit.Create (FightKit.cs:129 EffectHandlers Cok, FightKit.cs:180 Attach) -> EncounterHost.cs:488/492 -> ClientPlayer.cs:1458 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:134 TurnsSotsb -> Fight.Cok.cs:135 EndOfRound -> Fight.cs:364 MinutePassed (set by FightKit.cs:185 WireClock, :201) -> CampTime.cs:144 AdvanceOutsideCamp -> TimeOutEffects -> FightKit.cs:202 effects.RemoveEffect(c, 0x50, node) (byte 4 set by CokD5.cs:60 AddEffect(onRemove: true)) -> EffectHandlers.cs:478 CallHandler(removed) -> EffectHandlers.Handlers.cs:54 CokDispatch -> EffectHandlers.CokTable.cs:175 CokD4"
+ ]
+}

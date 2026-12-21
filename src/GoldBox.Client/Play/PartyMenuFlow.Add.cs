@@ -41,8 +41,15 @@ public sealed partial class PartyMenuFlow
     private IReadOnlyList<AddSource> ManagerSource(string own, string? imports, string from, Func<RosterCharacter, EclCharacter> load) =>
         AddFrom is { Library: not null } a
             ? [new AddSource(ShellAdd.Manager, () => [.. a.Manager(own, imports, from, PartyNames)
-                .Select(c => new AddRow(c.Name, c.Note, () => load(c), Imported: c.Format != own))])]
+                .Select(c => new AddRow(c.Name, c.Note, () => Wide(load(c), c), Imported: c.Format != own))])]
             : [];
+
+    /// <summary>HP above 255 the manager's record could only hold as 255, back whole on the loaded character.</summary>
+    private static EclCharacter Wide(EclCharacter loaded, RosterCharacter c)
+    {
+        c.WideHp?.RestoreCuts(loaded);
+        return loaded;
+    }
 
     private static List<AddRow> Rows(IEnumerable<RosterCharacter> list, Func<RosterCharacter, EclCharacter> load) =>
         [.. list.Select(c => new AddRow(c.Name, c.Note, () => load(c)))];

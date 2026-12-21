@@ -557,7 +557,7 @@ public sealed partial class FightSpells
         t[0x1EE] = 1;
         t[0x18]--;
         PodRecalcCall(4, t);
-        t[0x1FC] = 1;
+        t.Hp = 1;
         PodSay(t, spell, EffectEvent.Revived, "tpov_00bb:41c7", true); // :427b
     }
 
@@ -777,7 +777,7 @@ public sealed partial class FightSpells
         if (EffectHandlers.FindEffect(t, 0x37) is null)
             return;
         if (t[0x1FC] == 0)
-            t[0x1FC] = 1;
+            t.Hp = 1;
         t[0x1ED] = 0;
         t[0x1EE] = 1;
         Resolve(spell, 0xFF, true, 0, 0, caster);
@@ -1087,7 +1087,7 @@ public sealed partial class FightSpells
         Effects.RemoveEffect(t, 0x37);
         t[0x1ED] = 0;
         t[0x1EE] = 1;
-        t[0x1FC] = t[0xB2];
+        t.Hp = t.HpMax;
         PodSay(t, spell, EffectEvent.Revived, "ds:4025+tpov_00bb:51c5", true); // :5261
     }
 
@@ -1191,7 +1191,7 @@ public sealed partial class FightSpells
         {
             t[0x1ED] = 0;
             t[0x1EE] = 1;
-            t[0x1FC] = 1;
+            t.Hp = 1;
             PodSay(t, spell, EffectEvent.Revived, "ds:4025+tpov_00bb:55f9", false); // :5670, no pause
             if (InCombat && _fight?.Geometry is CombatMap map)
             {

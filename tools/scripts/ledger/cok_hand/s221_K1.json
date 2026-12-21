@@ -1,0 +1,182 @@
+{
+ "tpov_009a:0032": [
+  "W",
+  "CampSpells.PrepMinutes on CoK's layout = program; CokCampPrepProgramTests (cok_campprep_oracle.py, 300 cases); live: CampScreens.cs:488 camp Rest -> CampScreens.cs:562 CampRest.RestForPreparation (ClientPlayer.cs:2233) -> PrepMinutes; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:0195": [
+  "P",
+  "SotSB variant, not read for CoK; no CoK oracle"
+ ],
+ "tpov_009a:08d8": [
+  "P",
+  "CampSpells.Check: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:132b": [
+  "P",
+  "CampScreens.ScribeMessage: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:17ae": [
+  "P",
+  "Display: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:1cea": [
+  "P",
+  "Alter: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:1e42": [
+  "P",
+  "Alter: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:1fc1": [
+  "P",
+  "RestUi.Order: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:2126": [
+  "P",
+  "Drop: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:2272": [
+  "P",
+  "SotSB variant, not read for CoK; no CoK oracle"
+ ],
+ "tpov_009a:2384": [
+  "P",
+  "Speed: no CoK oracle yet (not reached in lane s221 K1); Curse's port on CoK's layout"
+ ],
+ "tpov_009a:270e": [
+  "W",
+  "CampFix.CanCast (status +0x188 = 0) = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:272e": [
+  "W",
+  "CampFix.RollMemorised (cures 3/0x3A/0x47 over 58 slots: 1d8, 2d8+1, 3d8+3) = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:27e9": [
+  "W",
+  "CampFix.RollSlots, slot counts +0x11C/+0x11F/+0x120 read as bytes (s221 K1 fix) = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:289b": [
+  "W",
+  "CampFix.Missing (sum of +0x62 - +0x197) = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:28f9": [
+  "W",
+  "CampFix.RestMinutes with AsProgram (capacity starts at 14, a non-okay member re-uses the previous slot times; original-bugs.md 'CoK FIX's capacity, stale slot times and divide error') = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:2a8c": [
+  "W",
+  "CampFix.HandOut through CoK's heal tpov_00db:21ea = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:2b44": [
+  "W",
+  "CampFix.Run (rest time saved/restored, quiet rest, hand-out) = program; CokCampFixProgramTests (oracle cok_campfix_oracle.py, fixture campfix.json, 460 trials); live: ClientPlayer.cs:2277 CampFix on CoK records (CreatureLayout.Cok; heal CampEffects Cok=true ClientPlayer.cs:1943 -> EffectHandlers.CokRestoreHitPoints) <- CampScreens.cs:490 camp FIX -> CampCare.cs:147 ShellFix.Run -> CampCare.cs:171 fix.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_009a:2e48": [
+  "N",
+  "empty procedure (a bare return; read s221 K1 with retrore): nothing to port"
+ ],
+ "tpov_00a8:00a3": [
+  "P",
+  "not reached in lane s221 K1 (no CoK oracle)"
+ ],
+ "tpov_00a8:0736": [
+  "P",
+  "SotSB variant, not read for CoK"
+ ],
+ "tpov_00a8:0b50": [
+  "P",
+  "not reached in lane s221 K1 (no CoK oracle)"
+ ],
+ "tpov_00a8:17f9": [
+  "P",
+  "not reached in lane s221 K1 (no CoK oracle)"
+ ],
+ "tpov_00a8:2822": [
+  "P",
+  "CokShop.SellPrice / Sell = program (CokShopProgramTests, cok_sell_oracle.py) but no non-test caller (grep CokShop.Sell in src: none)"
+ ],
+ "tpov_00a8:2a2b": [
+  "P",
+  "not reached in lane s221 K1 (no CoK oracle)"
+ ],
+ "tpov_00a8:2a59": [
+  "P",
+  "not reached in lane s221 K1 (no CoK oracle)"
+ ],
+ "tpov_00a8:34ec": [
+  "P",
+  "not reached in lane s221 K1 (no CoK oracle)"
+ ],
+ "tpov_00a8:3652": [
+  "N",
+  "stub returning 0 (far pointer arg; read s221 K1 with retrore): SotSB's feature cut in CoK, nothing to port; callers not traced [?]"
+ ],
+ "tpov_00a8:3665": [
+  "N",
+  "stub returning 0 (far pointer arg; read s221 K1 with retrore): SotSB's feature cut in CoK, nothing to port; callers not traced [?]"
+ ],
+ "tpov_00a8:3678": [
+  "N",
+  "empty procedure (far pointer arg; read s221 K1 with retrore): nothing to port; callers not traced [?]"
+ ],
+ "tpov_00a8:3684": [
+  "N",
+  "empty procedure (far pointer arg; read s221 K1 with retrore): nothing to port; callers not traced [?]"
+ ],
+ "tpov_00a8:36cc": [
+  "P",
+  "SotSB variant, not read for CoK"
+ ],
+ "tpov_00af:0171": [
+  "P",
+  "effect timeout: cok_camprest_oracle.py runs it with empty effect lists only; 5 instructions fewer than Curse's not read [?]"
+ ],
+ "tpov_00af:0517": [
+  "W",
+  "rest-time carry (:0459 on DS:7120, days to 99) = program, inside :05ee; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:0549": [
+  "W",
+  "CampTime.Advance / GameClock.Advance on $4BC6 with CokMoons = program (clock, moons, ages); CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:05ee": [
+  "W",
+  "CampTime.Decrement (rest time DS:7120 - 5 minutes with borrow) = program; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:06d9": [
+  "P",
+  "rest-time number text (display): not driven by an oracle"
+ ],
+ "tpov_00af:0764": [
+  "P",
+  "rest-time display: trapped in cok_camprest_oracle.py, not compared"
+ ],
+ "tpov_00af:08a0": [
+  "P",
+  "rest-time menu (display 1): not driven by an oracle"
+ ],
+ "tpov_00af:09f0": [
+  "W",
+  "CampRest.HealTick (DS:7136 to 0x120, heal 1 through tpov_00db:21ea, message, list) = program; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:0aaf": [
+  "W",
+  "CampSpells.FinishMemorise (58 slots, levels from DS:31B4 via the CoK kit) = program; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:0b71": [
+  "P",
+  "CampSpells.FinishScribe: only the no-items path is driven by cok_camprest_oracle.py (scroll items, tpov_00ba:5728/:575d, not driven)"
+ ],
+ "tpov_00af:0c9c": [
+  "W",
+  "CampRest.PrepTick without the byte wrap (Curse's rule, now taken on CoK) = program; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:0d52": [
+  "W",
+  "CampRest.PrepBaseTick (+0x58 hourly) = program; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ],
+ "tpov_00af:0e3e": [
+  "W",
+  "CampRest.Run (display 0: FIX's quiet rest) = program once CoK takes Curse's branches: interrupt cells [DS:4B2C]+0x5A4/+0x5A6 = $7ED2/$7ED3 (was PoR's $6DD2/$6DD3), interval DS:4B53, heal count DS:7136; CokCampRestProgramTests (oracle cok_camprest_oracle.py runs tpov_00af:0e3e(0) whole, fixture camprest.json, 300 trials); display-1 menu/poll/redraw are the UI rows 08a0/0764; live: ClientPlayer.cs:2233 CampRest on CoK records (handlers Cok take Curse's branches, CampRest.cs InterruptCells/Cotab, s221 K1) <- CampFix.cs:77 Rest.Run(quiet) (FIX) and CampScreens.cs:488 Rest -> CampScreens.cs:562 RestForPreparation -> CampRest.Run; CoK not yet startable in the Client (Importable=false)"
+ ]
+}
