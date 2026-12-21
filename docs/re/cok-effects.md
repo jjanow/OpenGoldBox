@@ -39,7 +39,7 @@ CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine
 | 3 | `tpov_0065:016a` | 0x10D52 | `tpov_0064:00dc` | 3 | variant | [?] stub note, then Curse handler 0x03 | tpov_0065 |
 | 4 | `tpov_00ba:4ab8` | 0x326C3 | — | — | ported s221 D4 | `EffectHandlers.CokD4.cs` CokBlindOrBolt: three blindings (node +3 at round 0), 1d100 ≤ 75 and 1d100 ≤ 25 breathes on the last adjacent foe ("Breathes!", save 3: 20 damage + 0x21 "is blinded", saved 10), else up to two energy bolts (pick spell 0x3D, 1d8 + 2 each) (CokEffectsD4Tests, oracle cok_effects_d4_oracle.py) | tpov_00ba |
 | 5 | `tpov_0065:3881` | 0x14469 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
-| 6 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | variant | [?] stub note, then Curse handler 0x80 | tpov_00ba |
+| 6 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | ported s226 | `EffectHandlers.CokConeBreath` (program oracle `cok_effects_d7_oracle.py` 546e trials) | tpov_00ba |
 | 7 | `tpov_0065:0208` | 0x10DF0 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
 | 8 | `tpov_0065:0344` | 0x10F2C | `tpov_0064:0224` | 8, 45 | reuse + CoK layout | Curse handler 0x08 | tpov_0065 |
 | 9 | `tpov_0065:0379` | 0x10F61 | `tpov_0064:0259` | 9, 46 | reuse + CoK layout | Curse handler 0x09 | tpov_0065 |
@@ -116,7 +116,7 @@ CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine
 | 80 | `tpov_0065:2cad` | 0x13895 | `tpov_0064:1ab9` | 91 | ported s221 D5 | `EffectHandlers.CokD5.cs` CokAcidGone (effect 0x50's): the creature's pool numbered node[3] goes: a line saying the acid is gone (`tpov_00e6:1827`), its square 0x1F under a body else the kept ground, every cloud cell redrawn 0x1E and every other pool 0x1D; Curse's 0x5B no longer runs (CokEffectsD5Tests) | tpov_0065 |
 | 81 | `tpov_0065:3009` | 0x13BF1 | `tpov_0064:18d9` | 78 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
 | 82 | `tpov_0065:303c` | 0x13C24 | — | — | ported s221 D4 | `EffectHandlers.CokD4.cs` CokFrighten: foes without 0x5C/0x6F/0x77: level 0..3 get 0x6F "is terrified" and panic, others failing save 4 get 0x77 "is afraid" (CokEffectsD4Tests) | tpov_0065 |
-| 83 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | variant | [?] stub note, then Curse handler 0x80 | tpov_00ba |
+| 83 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | ported s226 | `EffectHandlers.CokConeBreath` (program oracle `cok_effects_d7_oracle.py` 546e trials) | tpov_00ba |
 | 84 | `tpov_00ba:4eea` | 0x32AF5 | — | — | oracle s221 D7 | `EffectHandlers.CokD2.cs` CokPoisonBreath: three uses (node +3 set in round 0, DS:714B), pick spell 0x24, cone `FightSpells.CokCone` (tpov_00ba:1903, width 0xFF end area), DS:6B31 = 0x20, "breathes poison" (CS:4EDA), save type 3, damage the breather's max HP byte +0x62, halved on a save (`CokBreathTests`); oracle-checked s221 D7 (`CokEffectsD7Tests`, `cok_effects_d7_oracle.py`); the cone `tpov_00ba:1903` matches the program on 300 made-up maps but its stack residues (aim on the caster's own square; widths 2 / 3 with nothing on the main line) | tpov_00ba |
 | 85 | `tpov_00ba:50cf` | 0x32CDA | `tpov_00c2:5a5d` | 88 | oracle s221 D7 | `EffectHandlers.CokD2.cs` CokLightningBreath: three uses, DS:6B31 = 0x24, pick spell 0x33, "Breathes!" (CS:50C5), bolt to the aim with rebound (Curse's bolt helpers); no invisibility removal and no 50% skip, unlike Curse 5a5d (`CokBreathTests`); oracle-checked s221 D7 (`CokEffectsD7Tests`, `cok_effects_d7_oracle.py`) | tpov_00ba |
 | 86 | `tpov_0065:31bc` | 0x13DA4 | `tpov_0064:1919` | 79 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
@@ -137,7 +137,7 @@ CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine
 | 101 | `tpov_0065:3406` | 0x13FEE | `tpov_0064:22f9` | 117 | small variant | ported s220 D2: `EffectHandlers.CokD2.cs` (hand reading, no oracle trial) | tpov_0065 |
 | 102 | `tpov_0065:3449` | 0x14031 | `tpov_0064:233c` | 118 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
 | 103 | `tpov_0065:3450` | 0x14038 | `tpov_0064:2356` | 119 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (hand reading, no oracle trial) | tpov_0065 |
-| 104 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | variant | [?] stub note, then Curse handler 0x80 | tpov_00ba |
+| 104 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | ported s226 | `EffectHandlers.CokConeBreath` (program oracle `cok_effects_d7_oracle.py` 546e trials) | tpov_00ba |
 | 105 | `tpov_0065:349c` | 0x14084 | `tpov_0064:277c` | 134 | small variant | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
 | 106 | `tpov_0065:34db` | 0x140C3 | `tpov_0064:27cc` | 136 | variant | [?] stub note, then Curse handler 0x88 | tpov_0065 |
 | 107 | `tpov_0065:34f9` | 0x140E1 | `tpov_0064:27e0` | 137 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (hand reading, no oracle trial) | tpov_0065 |
@@ -166,6 +166,16 @@ tpov_005e:1cce); DS:742E the pick's done flag. Dispel Magic (`tpov_00ba:320f`) r
 `FightSpells.CokDispelRedrawSeen` (FightSpells.CokE.cs). The routine's dispeller level is CoK's casting level
 tpov_00e6:29fe (`FightSpells.CokCasterLevel`, cleric level at +0xF9); the cloud caster's magic-user level in the cloud
 roll goes through the layout-aware `CreatureField.Levels` / `LevelsOld` (CoK +0xFE / +0x106).
+
+**Entering the fight, `tpov_00db:22b7`(creature far, hp, text far), `RETF 0xA` (s226):** used by handlers 13 (goes
+mad), 32 (takes a new form) and 76 (gates in). It places the creature with `tpov_0116:10f3`(c, `0bcb`(c) x, `0bf3`(c)
+y, 1); refused, nothing is written and nothing is shown. Placed: the message (creature name + text), +0x188 = 0,
++0x189 = 1, +0x197 = hp; in a fight (DS:4B49 = 5) DS:71AD is saved, set to 1 around the icon redraw `0116:12ef`(c, 3,
+0) and restored (presentation only). Outside a fight `10f3` always succeeds. `10f3` probes with `tpov_0116:0c9d`,
+Curse's probe (`CombatMap.ProbeCotab`: 0x1E and 0x1D set flags and stay out of the terrain test), not PoR's walk:
+Core's `CombatMap.TryPlace` uses it when `Cok` (sizes 3/4 next to a cloud were wrongly accepted before). Program
+oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), fixture `enterfight.json`,
+`CokEnterFightProgramTests`; sizes past the cell table are rule (b), as for Dimension Door.
 
 ## 3. Spell routines (DS:6E3A + 4·id)
 

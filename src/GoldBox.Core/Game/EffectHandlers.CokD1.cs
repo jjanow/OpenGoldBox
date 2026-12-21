@@ -17,11 +17,12 @@ public static class CokEffectTexts
         LosesWeapon = "EffectMsg.CokLosesWeapon", // CS:1DB4 (handler 67)
         Reflects = "EffectMsg.CokReflects", // CS:2391 (handler 71)
         BreathesPoison = "EffectMsg.CokBreathesPoison", // tpov_00ba CS:4EDA (handler 84)
-        ThrowsFireball = "EffectMsg.CokThrowsFireball"; // tpov_00ba CS:4DAF (handler 78)
+        ThrowsFireball = "EffectMsg.CokThrowsFireball", // tpov_00ba CS:4DAF (handler 78)
+        BreathesCold = "EffectMsg.CokBreathesCold"; // tpov_00ba CS:5464 + CS:545A (handlers 6 and 83)
 
     /// <summary>Every key of this group.</summary>
     public static readonly IReadOnlyList<string> All = [GoesMad, NewForm, Immolates, Explodes, Stunned, Zapped, LosesWeapon, Reflects,
-        BreathesPoison, ThrowsFireball];
+        BreathesPoison, ThrowsFireball, BreathesCold];
 }
 
 // CoK's own effect handlers of group D1 (table DS:6B94, ids below 70; docs/re/cok-effects.md sections 2 and 4), read
@@ -144,7 +145,7 @@ public sealed partial class EffectHandlers
     /// drawn in a fight (presentation), the effect message (<c>tpov_00e6:228c</c>(c, 1, text)) and the sides counted
     /// (<c>tpov_00e6:268a</c>); true.
     /// </summary>
-    private bool CokEnterFight(EclCharacter c, byte hp, string key)
+    internal bool CokEnterFight(EclCharacter c, byte hp, string key)
     {
         if (!PutBackOnSquare(c))
             return false;

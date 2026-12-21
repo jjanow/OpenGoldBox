@@ -178,7 +178,9 @@ public static class SpellLists
         var list = scroll is not null
             ? spells.SotsbCastable is not null
                 ? spells.SotsbScrollList(who, SotsbItemHandler.ScrollListKind(scroll), scroll, res.ItemSlot, inFight: false)
-                : CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
+                : spells.Cok
+                    ? CokSpellLists.Scrolls(2, who, spells.Table, scroll, res.ItemSlot)
+                    : CampSpells.ScrollList(spells.Table, who, scroll, res.ItemSlot(scroll), spells.CotabCastable is not null)
             : spells.List(who, kind, it => res.ItemSlot(it));
         Msg suffix = scroll is not null
             ? spells.SotsbCastable is not null && SotsbItemHandler.ScrollListKind(scroll) == 7 ? Msg.SotsbInBundle : Msg.OnScroll

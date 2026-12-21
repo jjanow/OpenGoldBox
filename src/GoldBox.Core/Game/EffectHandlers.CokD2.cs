@@ -171,6 +171,9 @@ public sealed partial class EffectHandlers
                              // spell 0x3D, cone :1903 length 6 width 1 = Curse's :17cf, side byte +0x18A, max HP +0x62)
                 CotabConeBreath(c, node, 0x30, 6, 1, enemiesOnly: true, EffectTexts.CotabBreathesAcid);
                 return true;
+            case 0x00BA546E: // tpov_00ba:546e (ids 6, 83, 104): the cold and fire breaths, CoK's own count and cones
+                CokConeBreath(c, node);
+                return true;
             case 0x00653888: // tpov_0065:3888 (id 120): an item's power, its effect at node +0x3D
                 CokItemPower(c, node, removed);
                 return true;
@@ -316,6 +319,73 @@ public sealed partial class EffectHandlers
             if (t is null)
                 continue;
             BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // the program passes the byte +0x62
+        }
+        node[3]--;
+        D4End(c);
+    }
+
+    /// <summary>
+    /// <c>tpov_00ba:546e</c> (ids 6, 83 and 104 by the node's byte 0), the cone breaths: in the first round (DS:714B = 0)
+    /// or with a count (node +3) above 3 the count := 1 for id 6, else 3; 0 → nothing. Ids 6 and 83 ("breathes" CS:5464
+    /// + "cold" CS:545A): DS:6B31 = 0x22, the cone length 8 (id 6) or 7 (id 83); id 104 ("Fire" CS:545F): 0x21,
+    /// length 9; width 3. The breather's square is read, the pick (spell 0x3D, ai 1); picked → the cone
+    /// <c>:1903</c>(length, 3); any listed target whose side (+0x18A) is not the breather's enemy side
+    /// (<c>tpov_00e6:2666</c>) clears the pick (Curse's acid test, here for every id). Picked with a target: the line
+    /// (row 10, pause), the breather turned, the flight (cell 0x12, 1 frame, 30 ms) to the first target; each target
+    /// saves (type 3) and takes the breather's maximum HP byte (+0x62), halved when saved; the count − 1; the actions
+    /// end. Curse's fire breath <c>tpov_00c2:5f04</c> (length 9, no side test, count 3) is what ran before s226.
+    /// </summary>
+    private void CokConeBreath(EclCharacter c, byte[]? node)
+    {
+        if (node is not { Length: > 3 })
+        {
+            Diag("(b) degenerate: CoK's breath tpov_00ba:546e with a nil record reads 0000:0003; nothing done");
+            return;
+        }
+        byte id = node[0];
+        if (F.RoundCounter == 0 || node[3] > 3)
+            node[3] = id == 6 ? (byte)1 : (byte)3;
+        if (node[3] == 0)
+            return;
+        (byte element, int length, string key) = id switch
+        {
+            6 => ((byte)0x22, 8, CokEffectTexts.BreathesCold),
+            0x53 => ((byte)0x22, 7, CokEffectTexts.BreathesCold),
+            0x68 => ((byte)0x21, 9, EffectTexts.CotabBreathesFire),
+            _ => ((byte)0, 0, ""),
+        };
+        if (length == 0)
+        {
+            Diag($"(b) degenerate: CoK's breath tpov_00ba:546e on node id {id}: the cone and text are stack bytes never set; nothing done");
+            return;
+        }
+        F.DamageFlags = element;
+        if (CotabSpecialFight(id) is not var (f, s))
+            return;
+        var map = Geometry as CombatMap;
+        var origin = map is not null && map.OnMap(c) ? map.Position(c) : ((int X, int Y)?)null;
+        bool done = BreathPick(f, s, 0x3D);
+        if (!done)
+            return;
+        if (origin is not { } o0)
+        {
+            Diag("(b) a host without that part (play wires it): CoK's breath tpov_00ba:546e needs the combat map; skipped");
+            return;
+        }
+        s.CokCone(length, 3, o0);
+        byte side = FightSearch.EnemySide(c);
+        foreach (var t in s.Targets)
+            if (t is null || t[Hostile] != side)
+                done = false;
+        if (!done || s.Targets.Count == 0)
+            return;
+        D4Line(c, key, true);
+        CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
+        foreach (var t in s.Targets.ToList())
+        {
+            if (t is null)
+                continue;
+            BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // the byte +0x62
         }
         node[3]--;
         D4End(c);

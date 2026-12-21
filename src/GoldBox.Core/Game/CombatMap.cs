@@ -322,7 +322,9 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// and when <paramref name="moving"/> and the creature is a party member: its own body entries are emptied (the
     /// last one's terrain, unless it was 0x1F, is the terrain to put back) and the cell gets that terrain back unless
     /// another body lies there; the grid is rebuilt. The terrain put back defaults to the probe's terrain (read s173:
-    /// the probe's terrain local is what the body loop overwrites).
+    /// the probe's terrain local is what the body loop overwrites). CoK's <c>tpov_0116:10f3</c> probes with
+    /// <see cref="ProbeCotab"/> (<c>tpov_0116:0c9d</c>); Curse's <c>tpov_0121:115a</c> with argument 1 is not checked
+    /// against the program here [?].
     /// </summary>
     public bool TryPlace(EclCharacter c, int x, int y, bool moving, FightState fight)
     {
@@ -334,7 +336,9 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         _size[slot] = (byte)(c[FightRules.Size] & 0x7F);
         _x[slot] = (byte)x;
         _y[slot] = (byte)y;
-        var (cr, t) = Probe(c, CombatTables.Center);
+        // CoK's tpov_0116:10f3 probes with tpov_0116:0c9d (ProbeCotab: 0x1E and 0x1D set flags and stay out of the
+        // terrain test), not PoR's walk (CokEnterFightProgramTests, s226)
+        var (cr, t) = Cok ? ProbeCok(c) : Probe(c, CombatTables.Center);
         if (cr != 0 || t == 0 || Tables.Cost(t) == 255)
         {
             _size[slot] = 0;
@@ -355,6 +359,13 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         }
         Rebuild();
         return true;
+    }
+
+    // CoK's probe tpov_0116:0c9d is Curse's (ProbeCotab) on the centre cell
+    private (int Slot, int Terrain) ProbeCok(EclCharacter c)
+    {
+        var p = ProbeCotab(c, CombatTables.Center);
+        return (p.Slot, p.Terrain);
     }
 
     /// <summary>

@@ -788,9 +788,12 @@ public sealed partial class CombatChooser
         // tpov_00af:347c(kind 2, page 1) at :24b9 (DS:72B6 := the scroll) → :0a74 mode 2 → :0912(0).
         // SotSB (tpov_0100:27b6 → tpov_0100:3b5a): tpov_0113:0b3e mode 7 for a bundle, 2 for another scroll, with
         // DS:67E7 = 5 (SotsbScrolls)
+        // CoK: tpov_00ba:0b21 mode 2 → :0981(0) on DS:6E36 (CokSpellLists.Scrolls).
         var list = View.Fight?.Spells is FightSpells { Sotsb: true }
             ? CampSpells.SotsbScrollList(table, c, SotsbItemHandler.ScrollListKind(scroll), scroll, Resources().ItemSlot, inFight: true)
-            : CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll), View.Fight?.Spells is FightSpells { Cotab: true });
+            : View.Fight?.Spells is FightSpells { Cok: true }
+                ? CokSpellLists.Scrolls(2, c, table, scroll, Resources().ItemSlot)
+                : CampSpells.ScrollList(table, c, scroll, Resources().ItemSlot(scroll), View.Fight?.Spells is FightSpells { Cotab: true });
         if (list.Count == 0)
             return 0;
         var rows = new List<string>();

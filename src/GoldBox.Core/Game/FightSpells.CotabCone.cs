@@ -435,7 +435,8 @@ public sealed partial class FightSpells
     /// <c>tpov_00ba:44ed</c> (id 84) Fear, CoK: Curse's <c>tpov_00c2:4ae2</c> instruction for instruction (decompiles
     /// compared, s222 S1) on CoK's cone <c>tpov_00ba:1903</c>(6, 3, the aim DS:710F, the caster's square)
     /// (<see cref="CokCone"/>, no stack residue: the fix as in Curse) and CoK's effect 0x6F (Curse 0x8E); the
-    /// combat record +0x10, auto byte +0x18B, NPC byte +0xE7 and last target +0x0A are the layout's fields.
+    /// combat record +0x10, auto byte +0x18B, NPC byte +0xE7 and last target +0x0A are the layout's fields. Program
+    /// oracle: <c>cok_effects_d7_oracle.py</c>'s fear trials (s226; CokEffectsD7Tests.Fear_44ed_matches_the_program).
     /// </summary>
     private void CokFear(int spell)
     {

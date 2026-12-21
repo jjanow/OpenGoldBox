@@ -1,0 +1,66 @@
+{
+ "tpov_00ba:44ed": [
+  "W",
+  "program oracle s226: cok_effects_d7_oracle.py 'fear' trials (300 on made-up maps, Random(2226)): cone list, save 4 per target, 20f7 (0x6F, 6 minutes, param 0, removal 1, negates 1, 'runs in terror') or 'is unaffected', combat +0x10, +0x18B, +0xE7 (0xB3 under 0x80), +0x0A nil; CokEffectsD7Tests.Fear_44ed_matches_the_program: all match but 38 cone stack residues (rule (b), as Cone_1903); mutation 0xB3->0xB2 fails 45; live: CokE.cs:153 via FightSpells.Routine(84)"
+ ],
+ "tpov_00ba:4446": [
+  "W",
+  "program oracle s226: cok_dimdoor_oracle.py (400 cases on made-up maps, Random(2261); 4446 and tpov_0116:10f3 live, redraw :0500, draw :096b, line 1883 trapped): slot table after, redraw slot, draw at the aim, line 'teleports' row 10; CokDimensionDoorProgramTests: all match as the program (CotabAsProgram) but caster sizes past the 8-size cell table (rule (b), no record holds one); the blocked-square fix keeps the caster on its square in all 201 blocked cases; mutation (no AND 0x7F) fails 37 and 67; live: FightSpells.CokE.cs:147 via FightSpells.Routine(83)"
+ ],
+ "tpov_0116:10f3": [
+  "W",
+  "program oracle s226: cok_dimdoor_oracle.py (400 cases on made-up maps, Random(2261); 4446 and tpov_0116:10f3 live, redraw :0500, draw :096b, line 1883 trapped): slot table after, redraw slot, draw at the aim, line 'teleports' row 10; CokDimensionDoorProgramTests: all match as the program (CotabAsProgram) but caster sizes past the 8-size cell table (rule (b), no record holds one); the blocked-square fix keeps the caster on its square in all 201 blocked cases; mutation (no AND 0x7F) fails 37 and 67; live: CombatMap.PlaceCotab from FightSpells.CokDimensionDoor (CoK fight host)"
+ ],
+ "tpov_00ba:0981": [
+  "W",
+  "program oracle s226: cok_spelllist_oracle.py scroll modes (320 cases, Random(226): mode 2 60, 3 100, 6 160; reader's items +0x143, effects +0xE3, +0x5E, ITEMS class byte per type; 2447, 5728, 045c live): nodes, row ids DS:473A, row items DS:4774, every item's +0x35 after; CokSpellListProgramTests.Scroll_lists_match_tpov_00ba_0981_and_0a6f: all match; mutation (+0x35 := 0 as Curse) fails 105; port CokSpellLists.Scrolls; live: CampScreens.Rows (scroll given) and CombatItemScreens.ChooseScrollSpell (FightSpells Cok) call CokSpellLists.Scrolls(2)"
+ ],
+ "tpov_00ba:0a6f": [
+  "W",
+  "program oracle s226: cok_spelllist_oracle.py scroll modes (320 cases, Random(226): mode 2 60, 3 100, 6 160; reader's items +0x143, effects +0xE3, +0x5E, ITEMS class byte per type; 2447, 5728, 045c live): nodes, row ids DS:473A, row items DS:4774, every item's +0x35 after; CokSpellListProgramTests.Scroll_lists_match_tpov_00ba_0981_and_0a6f: all match; mutation (+0x35 := 0 as Curse) fails 105; port CokSpellLists.Scrolls; live: CampSpells.List OnScrolls / ToScribe with Cok (camp Scribe pages, CampScreens.cs:1392/1405) call CokSpellLists.Scrolls(3 / 6)"
+ ],
+ "tpov_00ba:546e": [
+  "W",
+  "program oracle s226: cok_effects_d7_oracle.py '546e' trials (240 on made-up maps, Random(2227); ids 6, 83, 104, count 0..7, pick through 6E3A, cone 1903, line 1883, flight, save 113a, damage 1db7 traced): pick, side test (any listed target on the caster's side: nothing), 'breathes cold' (6, 83) / 'breathes Fire' (104), save 3, damage +0x62, count after (reset to 1 for id 6, 3 otherwise when the round is 0 or count > 3), element 0x22 / 0x21; CokEffectsD7Tests.Breath_handlers_match_the_program: all match but 11 cone stack residues (rule (b), as Cone_1903); mutation (count reset 3 for id 6) fails; port EffectHandlers.CokConeBreath; live: EffectHandlers.CallHandler ids 6, 83, 104 (CoK table)"
+ ],
+ "tpov_00ba:1415": [
+  "W",
+  "s226 decompile side by side with Curse's cast tpov_00c2:12e1 (W, its oracle + test): the same code, only the data addresses differ: the combat-only byte is the spell table's byte 7 (DS:31B3 + 16 x spell + 7 = DS:31BA, Curse DS:37E3), the spell names DS:2077 + 0x29 x spell (Curse 27BF), the caster's map link +0x183 (Curse +0x18D), DS:6E3A routines, DS:6B33 spell, 711D AI flag, the flight sounds 1E5E/1E58/1E4C for spells 0x2F/0x33/else; Core's shared cast reads CoK's own spell table (CokProgram Spells DS:31B3 -> Spells.Table[spell].Target) and CoK's routines (FightSpells.Routine through the CoK table); live: CampCast.Run / FightSpells.CastNow / CombatChooser.FlightCotab with CoK loaded"
+ ],
+ "tpov_00db:22b7": [
+  "W",
+  "s226 program oracle tools/scripts/cok_enterfight_oracle.py (400 cases: 376 entered, 24 refused, 70 outside a fight) -> enterfight.json; CokEnterFightProgramTests.Enter_fight_22b7_matches_the_program compares answer, +0x188/+0x189/+0x197, the slots and the message (mutation: skipping the HP write fails it); placement tpov_0116:10f3 probes with 0c9d = CombatMap.ProbeCotab, now used by TryPlace for CoK (3 cases had been wrongly accepted); live: EffectHandlers.CokEnterFight from handlers 13 CokGoesMad, 32 CokNewForm and 76 CokGateIn (CokD6.cs:88)"
+ ],
+ "tpov_0116:0e08": [
+  "W",
+  "s226 instruction diff (capstone, CoK GAME.OVR against Curse's, a scratch script): one instruction differs from Curse's tpov_0121:0e6f (W, its oracle + test): CoK's idiv cx for Curse's div cx at +0x167, on a byte zero-extended (xor ah,ah; cwd) divided by 2, so both give the same quotient and remainder; the removal from the map is Core's (CombatMap / Fight.Cok.cs:180, CokTurnUndead.cs:155), live in CoK's fight and turn undead"
+ ],
+ "tpov_0116:0ad8": [
+  "W",
+  "s226 instruction diff (capstone, CoK GAME.OVR against Curse's, a scratch script): Curse's tpov_0121:0b3f with only addresses moved: the map link +0x183 (Curse +0x18D), the icon field +0x137 (Curse +0x143), DS:71AD (Curse DS:7600), the cell tables DS:6362/63AA (Curse 67E0/6828); presentation (the step's facing scroll); Core's CombatChooser.CotabStepFaced / CombatPlayer.CotabStepFaced read through CreatureField and run for CoK, whose CokFight uses FightProgram.Cotab"
+ ],
+ "tpov_0111:0005": [
+  "W",
+  "s226 instruction diff (capstone, CoK GAME.OVR against Curse's, a scratch script): same instructions as Curse's tpov_011c:0005 up to addresses; 03f1/054a read the direction tables DS:1ED6.. (Curse DS:2696..), whose 0x18 bytes are identical in both START.EXE images (Curse's DS base found at 0xABE0 by that match); the handler 73-139 dispatch stub (EffectHandlers dispatch, as Curse's); live through Core's CoK host (CokFight.Kit, s220)"
+ ],
+ "tpov_0111:03f1": [
+  "W",
+  "s226 instruction diff (capstone, CoK GAME.OVR against Curse's, a scratch script): same instructions as Curse's tpov_011c:03f1 up to addresses; 03f1/054a read the direction tables DS:1ED6.. (Curse DS:2696..), whose 0x18 bytes are identical in both START.EXE images (Curse's DS base found at 0xABE0 by that match); the aim walk (EffectHandlers.CotabRays, FightSpells.SightWalk, Curse oracle); live through Core's CoK host (CokFight.Kit, s220)"
+ ],
+ "tpov_0111:054a": [
+  "W",
+  "s226 instruction diff (capstone, CoK GAME.OVR against Curse's, a scratch script): same instructions as Curse's tpov_011c:054a up to addresses; 03f1/054a read the direction tables DS:1ED6.. (Curse DS:2696..), whose 0x18 bytes are identical in both START.EXE images (Curse's DS base found at 0xABE0 by that match); the free attacks' cone test (FightMoves.Cok.cs FreeAttacksCok cites it; Curse oracle); live through Core's CoK host (CokFight.Kit, s220)"
+ ],
+ "tpov_004e:20a6": [
+  "W",
+  "program oracle cok_record_writes_oracle.py notice part (600 cases, traps 0521:04AC/096C/0B60, 00E6:002A) against EclPartyRules.Apply and its Damaged report in CokRecordWritesProgramTests (s226): the line (dies when HP + 10 < the damage word, else hit FOR the word), no line for status 6, status/in play/HP after the hit; mutation (<= for <) fails 4 cases; live caller EclVm DAMAGE (EclVm.cs:224) -> Client DamageReport (prompt when the row is past 22, as 0xABA9)"
+ ],
+ "tpov_003e:3403": [
+  "W",
+  "camp 3403 driven through PROGRAM 9 by cok_program_oracle.py (program.json, 400 cases): camp setup, vector 2, the camp, vector 3 only when its answer byte is non-zero, DS:4B43 put back; CokProgramProgramTests against EclVm.ProgramCamp on Cok12 (s226 main); the redraws (e6:2c17, 102:00ba, 96:0005) are presentation"
+ ],
+ "tpov_003e:3473": [
+  "W",
+  "cok_program_oracle.py (program.json, 400 cases): low byte of the operand, 9 = camp then EXIT only while $4C38 = 0, 0 = hall (host), others nothing; DS:8858 kept; CokProgramProgramTests against EclVm PROGRAM on Cok12, guard mutation caught (s226 main)"
+ ]
+}

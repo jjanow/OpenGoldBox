@@ -52,8 +52,10 @@ ROUTINES = {
 }
 # s222 lane S1: run after every other trial on their own rng (Random(2222)), so the trials above stay as they were
 LATE = {'24d8': [21], '4801': [86]}
-# 44ed (Fear) is left out: its cone tpov_00ba:1903 walks the map, which the oracle does not build (no targets);
-# 4446 and 29de reach video / map code (int 0x10) the oracle does not trap
+# 44ed (Fear) is left out: its cone tpov_00ba:1903 walks the map, which this oracle does not build (no targets);
+# cok_effects_d7_oracle.py runs it on made-up maps (s226, the 'fear' trials);
+# 4446 reaches video / map code: cok_dimdoor_oracle.py runs it with the redraw, draw and line traps (s226);
+# 29de reaches video / map code (int 0x10) the oracle does not trap
 # routines whose odd trial still leaves the emulator (an unmapped read): the trial is dropped and counted
 STOPS = {}
 # routines that read more of the targets' records (2e4e: levels, current Strength): the whole records go in

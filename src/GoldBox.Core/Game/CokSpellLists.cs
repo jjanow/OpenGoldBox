@@ -7,8 +7,8 @@ namespace GoldBox.Core.Game;
 /// knight's "already memorised" test <c>:001e</c> and the row add <c>:0628</c>, as the list page <c>tpov_00a8:34ec</c>
 /// calls it (the fight's Cast <c>tpov_0088:28bd</c>, camp <c>tpov_009a:0a0d</c> / <c>:1098</c> Memorize / <c>:132b</c>,
 /// training <c>tpov_00a4:4d9e</c>). Modes 0 (in memory), 1 (in the book) and 5 (to memorise) are here; mode 4 (to
-/// choose) is <see cref="CokTraining.Learnable"/>; the scroll modes 2, 3, 6 (<c>:0981</c>, <c>:0a6f</c>) are not
-/// ported <c>[?]</c>. Checked against the program by tools/scripts/cok_spelllist_oracle.py.
+/// choose) is <see cref="CokTraining.Learnable"/>; the scroll modes 2, 3, 6 (<c>:0981</c>, <c>:0a6f</c>) are
+/// <see cref="Scrolls"/>. Checked against the program by tools/scripts/cok_spelllist_oracle.py.
 /// </summary>
 public static class CokSpellLists
 {
@@ -119,6 +119,64 @@ public static class CokSpellLists
             for (; h < headings.Count && headings[h].Before == i; h++)
                 heading = headings[h].Level;
             result.Add(new CampSpellRow(rows[i].Id, rows[i].Pending, null, heading) { Count = rows[i].Count });
+        }
+        return result;
+    }
+
+    /// <summary>The item bytes the scroll lists read: type +0x2E, the hidden bits +0x35 (low 3), the spells +0x3C..+0x3E.</summary>
+    public const int ItemType = 0x2E, Hidden = 0x35, ScrollBytes = 0x3C;
+
+    /// <summary>
+    /// <c>tpov_00ba:5728</c> with <c>:0a6f</c>'s own test: an item of type 0x27 or 0x28 that the reader's +0x5E lets
+    /// them read: +0x5E 1 with the item's +0x35 bit 0x20, or +0x5E 2 with bit 0x10.
+    /// </summary>
+    public static bool Readable(EclCharacter c, byte[] item) =>
+        item[ItemType] is 0x27 or 0x28
+        && ((c.Record[0x5E] == 1 && (item[Hidden] & 0x20) != 0) || (c.Record[0x5E] == 2 && (item[Hidden] & 0x10) != 0));
+
+    /// <summary>
+    /// <c>tpov_00ba:0b21</c>(mode) for the scroll modes: 2 <c>:0981</c>(0) on <paramref name="item"/> (DS:6E36, no
+    /// readable test); 3 / 6 <c>:0a6f</c>(0 / 1) on each item of the reader that is <see cref="Readable"/>, in list order.
+    /// <c>:0981</c>(p) on one item: it identifies itself (+0x35 AND 0xF8, the hidden bits only) when the reader carries
+    /// effect 0x10 or, with an item whose class byte (ITEMS byte 0, DS:5886 + 16·type, <paramref name="itemClass"/>) is
+    /// 12, has a cleric level above 0 or a level at the change below the old cleric level
+    /// (<see cref="CotabSpellLists.Identifies"/>, signed); still hidden (+0x35 AND 7) it adds nothing; else each byte
+    /// +0x3C..+0x3E in order (p = 1: above 0x80; p = 0: not 0) is a row through <c>:045c</c>: the spell is the byte AND
+    /// 0x7F, pending above 0x7F, no count and no castable test, a heading before it when its level differs from the
+    /// row before's (0 before the first). Each row carries its item (DS:4774).
+    /// </summary>
+    public static List<CampSpellRow> Scrolls(int mode, EclCharacter c, SpellTable table, byte[]? item,
+        Func<byte[], int> itemClass)
+    {
+        var result = new List<CampSpellRow>();
+        int last = 0;
+        void Read(byte[] it, bool above)
+        {
+            if (CotabSpellLists.Identifies(c, itemClass(it)))
+                it[Hidden] &= 0xF8;
+            if ((it[Hidden] & 7) != 0)
+                return;
+            for (int k = 0; k < 3; k++)
+            {
+                byte b = it[ScrollBytes + k];
+                if (above ? b <= 0x80 : b == 0)
+                    continue;
+                int level = (sbyte)table[b & 0x7F].Level;
+                result.Add(new CampSpellRow(b & 0x7F, b > 0x7F, it, level != last ? level : null));
+                last = level;
+            }
+        }
+        switch (mode)
+        {
+            case 2 when item is not null:
+                Read(item, false);
+                break;
+            case 3:
+            case 6:
+                foreach (var it in c.Items)
+                    if (Readable(c, it))
+                        Read(it, mode == 6);
+                break;
         }
         return result;
     }

@@ -11,6 +11,11 @@ list), run by the program itself (por_emu.py, unicorn) on made-up 409-byte recor
                                game mode DS:4B49 = 5); a side byte other than 0 / 1 decrements DS:6B2C + (signed)
                                side, outside the two counts (checked here; the counts stay)
   tpov_00e6:2964 (OVR 0x38F0A) (rec): the actions end: combat record +3, +0, +7, +6 := 0; AL = 1
+  tpov_004e:20a6 (OVR 0xAAE7) (damage, rec): ECL DAMAGE's notice: status 6 returns at once; else the line "  " +
+                               name + " dies. " (HP + 10 below the damage word) or " is hit FOR " n " points of
+                               Damage.", the press-enter prompt first when the row DS:6135 is past 22 (row := 17),
+                               then the hit above on the damage's low byte (the print 0521:04AC, prompt 0521:096C,
+                               clears 0521:0B60 and redraw 00E6:002A are trapped; the line and flag are read there)
 
 Usage: python3 -P -E cok_record_writes_oracle.py GAMEDIR OUT.json [N]   (needs unicorn 2.x; inputs are untrusted data)
 
@@ -29,6 +34,7 @@ from por_emu import Emu  # noqa: E402
 REC, NODE, EFFECT = 0x199, 0x16, 9
 REMOVE, FIND, HIT, END = 0x37BC1, 0x389ED, 0x38A7D, 0x38F0A
 MODE, TEAMS = 0x4B49, 0x6B2C
+NOTICE, ROW, COL = 0xAAE7, 0x6135, 0x6134
 
 
 def find(dirpath, name):
@@ -47,6 +53,24 @@ def main():
         ovr = f.read()
     e = Emu(exe, ovr)
     rng = random.Random(0xC0C9)
+    nrng = random.Random(0x20A6)   # the notice's own draws, so the earlier cases stay as they were
+    seen = {}
+
+    def printed(em):
+        off, seg, flag = em.arg(0), em.arg(2), em.arg(4)
+        n = em.rb(seg * 16 + off, 1)[0]
+        seen['text'] = bytes(em.rb(seg * 16 + off + 1, n)).decode('latin-1')
+        seen['clear'] = flag
+        em.pop_ret(18)
+
+    def prompt(em):
+        seen['prompt'] = True
+        em.pop_ret(8)
+
+    e.trap_start(0, 0x521 * 16 + 0x4AC, printed)
+    e.trap_start(0, 0x521 * 16 + 0x96C, prompt)
+    e.trap_start(0, 0x521 * 16 + 0xB60, Emu.ret(8))
+    e.trap_start(0, 0xE6 * 16 + 0x2A, Emu.ret(4))
     cases = []
     for _ in range(count):
         e.reset_heap()
@@ -122,11 +146,30 @@ def main():
         case['end'] = {'al': ax & 0xFF, 'node': bytes(e.rb(nseg * 16 + noff, NODE)).hex()}
         if e.rb(rseg * 16 + roff, REC) != rec:
             raise RuntimeError('the end of actions wrote the record')
+        # the notice: a readable name, a damage word (high byte too, which only the dies test reads), a text row
+        name = ''.join(nrng.choice('ABCDEFGHIJKLMNOPQRSTUVWXYZ') for _ in range(nrng.randrange(1, 16)))
+        nrec = bytearray(rec)
+        nrec[0] = len(name)
+        nrec[1:1 + len(name)] = name.encode()
+        word = damage | (nrng.choice([0, 0, 0, 1, nrng.randrange(256)]) << 8)
+        row = nrng.choice([nrng.randrange(17, 23), 22, 23, nrng.randrange(0, 0x30)])
+        load()
+        e.wb(rseg * 16 + roff, nrec)
+        e.set_dsb(ROW, row)
+        e.set_dsb(COL, 0)
+        seen.clear()
+        e.call(NOTICE, [word, rseg, roff])
+        r3 = e.rb(rseg * 16 + roff, REC)
+        case['notice'] = {'name': name, 'damage': word, 'row': row, 'text': seen.get('text'),
+                          'clear': seen.get('clear'), 'prompt': seen.get('prompt', False),
+                          'rowAfter': e.dsb(ROW), 'colAfter': e.dsb(COL),
+                          'status': r3[0x188], 'inPlay': r3[0x189], 'hp': r3[0x197]}
         cases.append(case)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'w') as f:
         json.dump({'program': 'CoK v1.2 GAME.OVR',
-                   'routines': {'remove': hex(REMOVE), 'find': hex(FIND), 'hit': hex(HIT), 'end': hex(END)},
+                   'routines': {'remove': hex(REMOVE), 'find': hex(FIND), 'hit': hex(HIT), 'end': hex(END),
+                                'notice': hex(NOTICE)},
                    'cases': cases}, f, indent=0)
     print(len(cases), 'cases')
 

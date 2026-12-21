@@ -202,6 +202,9 @@ OVR 0x3E20):
 - 9 (:34e8, OVR 0x3E54): the camp routine tpov_003e:3403 (tpov_009a:0000, vector 2 DS:4B3D, and vector 3 DS:4B3F
   when the camp returns a flag), then **EXIT only when $4C38 = 0**.
 - Other values do nothing. Ids that exit: {9}, guarded by $4C38 (SotSB's rule; Curse exits on 3 and 9 unguarded).
+- Before the operand: DS:43BA set copies the saved record DS:43BF into DS:6096 (the selected-character restore);
+  DS:8858 is saved, cleared and put back around the command. The camp keeps DS:4B43 across its two vector runs.
+  Driven by `tools/scripts/cok_program_oracle.py` (program.json) against EclVm on Cok12 in CokProgramProgramTests (s226).
 
 ### 3.3 Specials and region-0 side effects
 
@@ -396,6 +399,12 @@ a hit even when the save is made.
 - f & 0x40 clear: a random member index, 1d(member count) (the count byte at DS:4B2C far + 0x67C).
 - f & 0x80 clear: f times: a random member; the to-hit tpov_00db:0ffb(v5, member) (Curse tpov_00e3:11dd); on
   success the hit tpov_004e:20a6(member, dmg) (Curse tpov_004c:2200).
+  20a6 (args: the damage word, then the record far): nothing for status 6; else the line "  " name " dies. " when
+  HP + 10 < the word (unsigned), else " is hit FOR " word " points of Damage."; when the row DS:6135 > 22 it goes to
+  row 17 and the press-enter prompt (0521:096C) comes first and the print clears; column DS:6134 := 38; print
+  0521:04AC; the hit tpov_00e6:24d7 on the word's low byte. The dies test is one short of the hit's (over > 9 kills),
+  the same as PoD's (original-bugs.md, fixed there in the PoD host only). Program oracle: the notice part of
+  `cok_record_writes_oracle.py` against `EclPartyRules.Apply` (s226).
 - f & 0x80 set: save type f & 0x1F, k = v5 & 7; save tpov_00db:113a(type, k, member) (Curse tpov_00e3:12f1).
   - f & 0x40 set: every member. f & 0x20: hit without a save; else a failed save hits, a made one only with 0x10.
   - f & 0x40 clear, v5 & 0x80 clear: the random member, the same save rule.

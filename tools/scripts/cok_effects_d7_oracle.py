@@ -18,6 +18,13 @@ built by tpov_0116:0375. Records get a side (+0x18A) and a maximum HP byte (+0x6
   count byte, DS:6B31, DS:6B39.
 The sight walk's range is a word the cone never sets (its frame's BP - 0x78): the emulator's stack fill 0xEEEE, no
 limit. Nothing from the game is stored but the texts the handlers print.
+- fear (s226): tpov_00ba:44ed (id 84 Fear, no arguments) with the aim DS:710F / 7110; the cone 1903(6, 3) and the
+  duration tpov_00ba:0f78 run for real; every record gets a combat record (+0x183, random bytes) and random bytes
+  +0xE7 / +0x18B; the save :113a (answered), the add with its message tpov_00db:20f7 (logged: creature, the words)
+  and the line :1883 are trapped. Out: the calls, the list, and per record +0xE7, +0x18B and the combat record's
+  +0x0A..+0x0D and +0x10. Its own rng (Random(2226)) after the other trials, so those stay as they were.
+- 546e (s226): tpov_00ba:546e, the breath of ids 6, 83 and 104 (node byte 0 = the id, the count byte 3 from 0..7),
+  as the handlers above; its own rng (Random(2227)) after the fear trials.
 """
 import json
 import os
@@ -59,7 +66,7 @@ class Oracle:
         traps = {UE6 + 0x1883: 'line', UDB + 0x113A: 'save', UDB + 0x1DB7: 'damage', UE6 + 0x2964: 'end',
                  UDB + 0x1261: 'dice', UBA + 0x1071: 'resolve', UBA + 0x39BB: 'hit', UBA + 0x3A6F: 'bolt',
                  UDB + 0x01E9: 'remove', UE6 + 0x34E9: None, UE6 + 0x0AF6: None, U116 + 0x0AD8: None,
-                 UE6 + 0x1B5B: None, UE6 + 0x1BA6: None, U116 + 0x096B: None}
+                 UE6 + 0x1B5B: None, UE6 + 0x1BA6: None, U116 + 0x096B: None, UDB + 0x20F7: 'addmsg'}
         for off, name in traps.items():
             self.e.trap_ovr(off, self.make(name, retf_bytes(self.ovr, off)))
         self.case = None
@@ -89,6 +96,10 @@ class Oracle:
                 self.calls.append(['resolve', e.dsb(ELEMENT)] + [x & 0xFF for x in w[2:]])
             elif name in ('hit', 'bolt'):
                 self.calls.append([name, e.dsb(ELEMENT)] + [x & 0xFF for x in (w[2:] if name == 'hit' else w)])
+            elif name == 'addmsg':
+                # creature (far), id, minutes, param, on-remove, save negates, saved, text (far)
+                self.calls.append(['addmsg', self.who(w[9], w[8]), w[7] & 0xFF, w[6], w[5] & 0xFF, w[4] & 0xFF,
+                                   w[3] & 0xFF, w[2] & 0xFF, pstr(e, w[1], w[0])])
             elif name == 'remove':
                 self.calls.append(['remove', self.who(w[4], w[3]), w[2] & 0xFF, w[1], w[0]])
             e.pop_ret(nbytes, ret)
@@ -169,6 +180,8 @@ class Oracle:
         t = self.lay(rng)
         t['kind'] = kind
         (cx, cy, _), (ax, ay) = t['places'][0], t['aim']
+        if kind == 'fear':
+            return self.fear(rng, t)
         if kind == 'cone':
             length, width = rng.choice([1, 2, 3, 3, 4, 6, 6, 8]), rng.choice([1, 1, 2, 3, 0xFF, 0xFF])
             t['length'], t['width'] = length, width
@@ -193,14 +206,54 @@ class Oracle:
         e.set_dsb(DONE, 0x77)
         t['round'], t['count'] = rnd, count
         e.set_dsptr(PICK, self.stub)
+        nid = rng.choice([6, 0x53, 0x68]) if kind == '546e' else 0
+        if kind == '546e':
+            count = rng.choice([0, 1, 2, 3, 3, 4, 7])
+            t['count'], t['nid'] = count, nid
         node, _ = e.alloc(16)
-        e.wb(node * 16, bytes([0, 0, 0, count]))
+        e.wb(node * 16, bytes([nid, 0, 0, count]))
         cell, _ = e.alloc(4)
         e.wb(cell * 16, struct.pack('<HH', self.ptrs[0][1], self.ptrs[0][0]))
         e.run(UBA + int(kind, 16), args=[cell, 0, node, 0, 0], limit=50_000_000)
         t['out'] = dict(calls=self.calls, count=e.rb(node * 16 + 3)[0], element=e.dsb(ELEMENT), multi=e.dsb(MULTI),
                         listed=self.listed())
         return t
+
+
+FEAR_ID = 84
+
+
+def fear_trial(o, rng, t):
+    """tpov_00ba:44ed on the laid arena (see the module notes)."""
+    e = o.e
+    o.saves = [rng.randrange(2) for _ in range(10)]
+    t['saves'] = o.saves[:]
+    combat = []
+    for k, (seg, off) in enumerate(o.ptrs):
+        cs, co = e.alloc(0x20)
+        cb = bytes(rng.randrange(256) for _ in range(0x16))
+        e.wb(cs * 16 + co, cb)
+        e.wb(seg * 16 + off + 0x183, struct.pack('<HH', co, cs))
+        npc, auto = rng.choice([rng.randrange(0x80), rng.randrange(0x80, 0x100)]), rng.choice([0, 0, 1, 2])
+        e.wb(seg * 16 + off + 0xE7, bytes([npc]))
+        e.wb(seg * 16 + off + 0x18B, bytes([auto]))
+        combat.append((cs, co))
+        t.setdefault('combat', []).append(cb.hex())
+        t.setdefault('npc', []).append(npc)
+        t.setdefault('auto', []).append(auto)
+    e.set_dsb(AIMX, t['aim'][0])
+    e.set_dsb(AIMY, t['aim'][1])
+    e.set_dsb(TCOUNT, 0)
+    e.run(UBA + 0x44ED, limit=50_000_000)
+    after = []
+    for (seg, off), (cs, co) in zip(o.ptrs, combat):
+        cb = e.rb(cs * 16 + co, 0x16)
+        after.append([e.rb(seg * 16 + off + 0xE7, 1)[0], e.rb(seg * 16 + off + 0x18B, 1)[0], cb[0x0A:0x0E].hex(), cb[0x10]])
+    t['out'] = dict(calls=o.calls, listed=o.listed(), after=after)
+    return t
+
+
+Oracle.fear = lambda self, rng, t: fear_trial(self, rng, t)
 
 
 def main():
@@ -211,9 +264,13 @@ def main():
     trials = [o.trial(rng, 'cone') for _ in range(300)]
     for kind in HANDLERS:
         trials += [o.trial(rng, kind) for _ in range(80)]
+    rng = random.Random(2226)
+    trials += [o.trial(rng, 'fear') for _ in range(300)]
+    rng = random.Random(2227)
+    trials += [o.trial(rng, '546e') for _ in range(240)]
     with open(out, 'w') as f:
         json.dump(dict(source='cok_effects_d7_oracle.py', trials=trials), f, separators=(',', ':'))
-    for kind in ['cone'] + list(HANDLERS):
+    for kind in ['cone'] + list(HANDLERS) + ['fear', '546e']:
         ts = [t for t in trials if t['kind'] == kind]
         print(kind, len(ts), 'trials,', sum(1 for t in ts if t['out']['listed']), 'with a list,',
               sum(1 for t in ts if any(c[0] == 'damage' for c in t['out'].get('calls', []))), 'with damage')

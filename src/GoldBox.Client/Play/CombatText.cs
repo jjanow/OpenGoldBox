@@ -385,6 +385,7 @@ public sealed class CombatText
         [CokEffectTexts.Zapped] = "IS JOLTED",
         [CokEffectTexts.BreathesPoison] = "EXHALES A POISON CLOUD",
         [CokEffectTexts.ThrowsFireball] = "HURLS A FIREBALL",
+        [CokEffectTexts.BreathesCold] = "BREATHES A CONE OF FROST",
         [CokEffectTexts.LosesWeapon] = "IS DISARMED",
         [CokEffectTexts.Reflects] = "TURNS THE SPELL BACK",
         // CoK's own handler texts, group D4 (our words)

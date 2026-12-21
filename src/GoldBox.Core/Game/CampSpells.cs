@@ -80,8 +80,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     public Func<EclCharacter, int, bool>? SotsbCastable { get; init; }
 
     /// <summary>
-    /// CoK (set by the Client on a CoK game): modes 0, 1, 5 are <see cref="CokSpellLists"/> (<c>tpov_00ba:0b21</c>,
-    /// the camp's lists, outside a fight); it wins over <see cref="CotabCastable"/>, which still serves the scroll lists.
+    /// CoK (set by the Client on a CoK game): <see cref="CokSpellLists"/> (<c>tpov_00ba:0b21</c>, the camp's lists,
+    /// outside a fight), modes 0, 1, 5 and the scroll modes 3, 6 (<see cref="CokSpellLists.Scrolls"/>); it wins over
+    /// <see cref="CotabCastable"/>.
     /// </summary>
     public bool Cok { get; init; }
 
@@ -407,6 +408,9 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                 bool forScribe = kind == ListKind.ToScribe;
                 if (SotsbCastable is not null)
                     return SotsbScrollList(c, forScribe ? 6 : 3, null, itemSlot, inFight: false);
+                // CoK: tpov_00ba:0b21 modes 3 / 6 (:0a6f), its own readable test and identification.
+                if (Cok)
+                    return CokSpellLists.Scrolls(forScribe ? 6 : 3, c, Table, null, it => itemSlot?.Invoke(it) ?? 0);
                 foreach (var it in c.Items)
                 {
                     if (!Readable(it))

@@ -28,8 +28,8 @@ public sealed partial class FightSpells
     /// <c>tpov_00ba:4446</c> (id 83) Dimension Door, CoK: Curse's <see cref="CotabDimensionDoor"/> without the 0x3A part
     /// (read s222 S1): the caster's slot (<c>tpov_0116:0c43</c>) has its old cells drawn again (<c>:0500</c>), is put on
     /// the aimed square DS:710F / 7110 (<c>tpov_0116:10f3</c>(c, x, y, 0), CoK's <see cref="CombatMap.PlaceCotab"/>),
-    /// drawn there (<c>:096b</c>) and its line shown (row 10). The tpov_0116 map routines are not loaded in the oracle's
-    /// emulator: read only, with Curse's blocked-square fix.
+    /// drawn there (<c>:096b</c>) and its line shown (row 10). Program oracle tools/scripts/cok_dimdoor_oracle.py (s226,
+    /// 4446 and 10f3 run live) and CokDimensionDoorProgramTests; Curse's blocked-square fix applies.
     /// </summary>
     private void CokDimensionDoor(int spell, EclCharacter caster) => DimensionDoorOn(spell, caster, held: false);
 

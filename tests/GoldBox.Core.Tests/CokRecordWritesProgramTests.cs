@@ -10,7 +10,8 @@ namespace GoldBox.Core.Tests;
 /// made-up records) against the shared ports the CoK fight and script VM call: <see cref="FightSpells.RemoveSpell(EclCharacter, int, bool)"/>
 /// (<c>tpov_00e6:161b</c>, 58 slots), <see cref="EffectHandlers.FindEffect"/> / <see cref="EclCharacter.HasEffect"/>
 /// (<c>:2447</c>), <see cref="FightRules.InflictDamage"/> (<c>:24d7</c>) and <see cref="FightRules.EndActions"/>
-/// (<c>:2964</c>).
+/// (<c>:2964</c>), and ECL DAMAGE's notice <c>tpov_004e:20a6</c> against <see cref="EclPartyRules.Apply"/> and its
+/// <see cref="EclPartyRules.Damaged"/> report.
 /// </summary>
 public class CokRecordWritesProgramTests
 {
@@ -100,6 +101,27 @@ public class CokRecordWritesProgramTests
             var end = k.GetProperty("end");
             Check("end node", Convert.ToHexString(r.Bytes).ToLowerInvariant(), end.GetProperty("node").GetString()!);
             Check("end al", "1", end.GetProperty("al").GetInt32().ToString());
+
+            // tpov_004e:20a6, ECL DAMAGE's notice: no line for status 6; "dies" when HP + 10 is below the damage word,
+            // else "is hit FOR" the whole word; then the hit on its low byte
+            var t = k.GetProperty("notice");
+            var nrec = (byte[])rec.Clone();
+            string name = t.GetProperty("name").GetString()!;
+            nrec[0] = (byte)name.Length;
+            System.Text.Encoding.ASCII.GetBytes(name).CopyTo(nrec, 1);
+            c = Cok(nrec);
+            int word = t.GetProperty("damage").GetInt32();
+            var rules = new EclPartyRules(new EclMemory(), _ => 0);
+            EclDamageReport? report = null;
+            rules.Damaged += x => report = x;
+            rules.Apply(c, word);
+            string? text = t.GetProperty("text").GetString();
+            string? said = report is null ? null
+                : "  " + report.Value.Target.Name + (report.Value.Dies ? " dies. " : " is hit FOR " + report.Value.Damage + " points of Damage.");
+            Check("notice text", said ?? "(none)", text ?? "(none)");
+            Check("notice status", c[CreatureField.Status].ToString(), t.GetProperty("status").GetInt32().ToString());
+            Check("notice inPlay", c[CreatureField.InPlay].ToString(), t.GetProperty("inPlay").GetInt32().ToString());
+            Check("notice hp", c.Hp.ToString(), t.GetProperty("hp").GetInt32().ToString());
             n++;
         }
         Assert.True(n >= 600, $"{n} cases");
