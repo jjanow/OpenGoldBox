@@ -11,7 +11,7 @@ namespace GoldBox.Client.Play;
 /// </summary>
 public sealed partial class PartyMenuFlow
 {
-    private CokTraining? CokTrainer() => _cokGame?.Kit?.CokTraining;
+    private CokTraining? CokTrainer() => _cokGame?.Kit?.CokTraining ?? Cok?.Program?.Invoke()?.Training;
 
     private string CokClassName(CokTraining tr, int cls) => (tr.ClassName(cls) ?? $"CLASS {cls}").ToUpperInvariant();
 

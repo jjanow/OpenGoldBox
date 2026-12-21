@@ -658,7 +658,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         }
         return SheetRules.Por(r, c, weapon, armour,
             it => ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames, pod: r.PodItemNames).Trim().ToUpperInvariant(),
-            WeaponSetQol.Spare(c, weapon, table));
+            WeaponSetQol.Spare(c, weapon, table), CokSheetNames());
     }
 
     /// <summary>Remove: SaveChar (0x1E684) of the current character, then 0x1CC10.</summary>

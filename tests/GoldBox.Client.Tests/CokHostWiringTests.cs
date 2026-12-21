@@ -54,6 +54,33 @@ public sealed class CokHostWiringTests
         new(new byte[CreatureLayout.Cok.RecordSize], CreatureLayout.Cok.RecordSize, CreatureLayout.Cok) { Name = name };
 
     [CokDataFact]
+    public void A_module_run_given_coks_folder_gets_train_from_its_program()
+    {
+        // s223: a module's rules files carry no CokTraining (CokFight.Kit with no data segment), so the hall's Train said
+        // "needs the game folder's program"; CokModule reads it from the folder's START.EXE.
+        var t = CokModule.FolderTables(Dir());
+        Assert.NotNull(t);
+        Assert.True(t.Ds.Length > CokCharacterCreation.ClericSpells, "the data segment reaches Create's tables");
+        Assert.Null(CokModule.FolderTables(null));
+        Assert.Null(CokModule.FolderTables(Path.Combine(Dir()!, "no-such-folder")));
+    }
+
+    [CokDataFact]
+    public void A_cok_sheet_names_race_class_and_alignment_from_the_program()
+    {
+        // s223: the CoK module's texts carry no race / class / alignment names, so Create's roll sheet read "RACE 6".
+        var t = CokModule.FolderTables(Dir())!;
+        var c = new EclCharacter();
+        c[CreatureField.Race] = 6;
+        c[CreatureField.Class] = 7; // the record's class byte 0x5B of a created knight (s223, STURM.WHO)
+        c[CreatureField.Alignment] = 0;
+        var sheet = SheetRules.Por(new ClientResources(), c, null, null, _ => "", names: PartyMenuFlow.CokNames(t.Ds));
+        Assert.Equal("HUMAN", sheet.Race);
+        Assert.Equal("KNIGHT", sheet.Class);
+        Assert.Equal("LAWFUL GOOD", sheet.Alignment);
+    }
+
+    [CokDataFact]
     public void A_cok_folder_gets_coks_kit_and_the_game_its_recalculation()
     {
         var content = new GoldBox.Data.Games.CokGameDirectory(Dir()!);

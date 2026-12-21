@@ -1,0 +1,34 @@
+{
+  "tpov_00a4:06dd": [
+    "W",
+    "s223 Client: start menu C -> PartyMenuFlow.CokCreate (PartyMenuFlow.CokCreate.cs) -> ShellCreate.Run -> CokCharacterCreation (program DS from the game folder's START.EXE, CokModule.FolderTables); race, gender, class, deity (cleric: 7 gods), alignment (the god's mask), roll, name, icon, Save writes NAME.WHO; checked on Xvfb with keys and pad"
+  ],
+  "tpov_00a4:28fa": [
+    "W",
+    "s223 Client: start menu M -> PartyMenuFlow.CokModifyEntry -> CokCharacterModify.Allowed -> ShellModify.Run (keys as SotSB); WIS raised and kept on the party member, seen again in Modify"
+  ],
+  "tpov_00a4:3c61": [
+    "W",
+    "s223 Client: Create's icon page, IconDone -> CokCharacterCreation.Keep (live caller PartyMenuFlow.CokCreate)"
+  ],
+  "tpov_00a4:5534": [
+    "W",
+    "s223 Client: Create's Save -> CokCharacterCreation.Save; a knight saved with the long sword (STURM.STF written, sheet shows it); the sheet's encumbrance 1 for that knight is a separate [?] (backlog G6 wave 6)"
+  ],
+  "tpov_00a4:4808": [
+    "W",
+    "s223: oracle-checked port (s222, 400 cases) with its live caller now wired: Modify's HP field -> CokCharacterModify.MinHp via PartyMenuFlow.CokModifyEntry; the Client check edited WIS, not HP"
+  ],
+  "tpov_00a4:48e9": [
+    "W",
+    "s223: oracle-checked port (s222, 400 cases) with its live caller now wired: Modify's HP field -> CokCharacterModify.MaxHp via PartyMenuFlow.CokModifyEntry; the Client check edited WIS, not HP"
+  ],
+  "tpov_00a4:257c": [
+    "W",
+    "s223: oracle-checked port (s222) live through CokCharacterModify Keep/MaxHp -> CokModify.ConAdjust (PartyMenuFlow.CokModifyEntry); the Client check edited WIS, not CON"
+  ],
+  "tpov_00db:1216": [
+    "W",
+    "s223 Client: CokCharacterCreation.Dice inside Create's Roll, live through PartyMenuFlow.CokCreate"
+  ]
+}

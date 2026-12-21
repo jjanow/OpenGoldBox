@@ -14,6 +14,11 @@ public sealed record CreateRules
     public required Func<IReadOnlyList<string>> Classes { get; init; }
     public required Action<int> PickClass { get; init; }
 
+    /// <summary>The deities the class may serve (CoK's cleric, between class and alignment), then the pick's index in
+    /// them; null or an empty list: not asked.</summary>
+    public Func<IReadOnlyList<string>>? Deities { get; init; }
+    public Action<int>? PickDeity { get; init; }
+
     /// <summary>The alignments the class may have, then the pick's index in them.</summary>
     public required Func<IReadOnlyList<string>> Alignments { get; init; }
     public required Action<int> PickAlignment { get; init; }
@@ -39,15 +44,15 @@ public sealed record CreateRules
 }
 
 /// <summary>
-/// The shell's character creation (backlog step 18b; <c>docs/reference-experience.md</c> "Town"): race, gender, class and
-/// alignment, each a page of its own; the roll on the character page until it is taken; the name; the portrait where the
+/// The shell's character creation (backlog step 18b; <c>docs/reference-experience.md</c> "Town"): race, gender, class, the
+/// deity where the game asks one (CoK) and alignment, each a page of its own; the roll on the character page until it is taken; the name; the portrait where the
 /// game has one; the icon (<see cref="ShellIcon"/>); SAVE. EXIT on a list leaves without a character. The new character
 /// goes to the roster, never straight into the party.
 /// </summary>
 public static class ShellCreate
 {
     public const string PickRace = "PICK RACE", PickGender = "PICK GENDER", PickClass = "PICK CLASS",
-        PickAlignment = "PICK ALIGNMENT", RollAgain = "ROLL AGAIN? ";
+        PickAlignment = "PICK ALIGNMENT", PickDeity = "PICK DEITY", RollAgain = "ROLL AGAIN? ";
 
     /// <summary>The last question.</summary>
     public static string SaveQuestion(string name) => "SAVE " + name.ToUpperInvariant() + "? ";
@@ -64,6 +69,12 @@ public static class ShellCreate
         if (ui.PickPage(PickClass, rules.Classes()) is not { } cls)
             return false;
         rules.PickClass(cls);
+        if (rules.Deities?.Invoke() is { Count: > 0 } deities)
+        {
+            if (ui.PickPage(PickDeity, deities) is not { } deity)
+                return false;
+            rules.PickDeity?.Invoke(deity);
+        }
         if (ui.PickPage(PickAlignment, rules.Alignments()) is not { } alignment)
             return false;
         rules.PickAlignment(alignment);

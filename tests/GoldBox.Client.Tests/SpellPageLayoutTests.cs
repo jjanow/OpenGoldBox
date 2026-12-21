@@ -124,6 +124,26 @@ public class SpellPageLayoutTests
     }
 
     [Fact]
+    public void A_roster_page_framed_to_row_23_puts_the_device_hint_inside_the_frame_on_row_22()
+    {
+        // s223: CoK's Add list (CharacterPages, CentredTitle) has its border on row 23; the hint drew over it.
+        ListRequest Roster(bool inFrame) => new([new ListLine("TITLE")], ["SIR STRONGSWORD", "TANIS"], ["ADD", "EXIT"], 1,
+            FirstRow: 3)
+        {
+            Paging = new ListPaging("NEXT", "PREV", 18, 1),
+            Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, HintInFrame = inFrame, Prompt = "CHOOSE: " },
+        };
+        var k = Draw(Roster(true));
+        var g = Draw(Roster(true), mouse: true);
+        Assert.Equal((byte)0, Cell(k, 5, 22));                             // the keyboard: no hint
+        Assert.NotEqual((byte)0, Cell(g, 5, 22) ?? 0);                     // the mouse: inside the frame
+        Assert.Equal(Cell(k, 5, 23), Cell(g, 5, 23));                      // the border row left alone
+        var o = Draw(Roster(false), mouse: true);
+        Assert.Equal((byte)0, Cell(o, 5, 22));                             // other pages: row 23 as before
+        Assert.NotEqual(Cell(k, 5, 23), Cell(o, 5, 23));
+    }
+
+    [Fact]
     public void Slot_lines_follow_the_program_columns_and_skip_a_class_with_no_slot()
     {
         // 0x17DD5: per class with any slot byte, its line at column 1 from row 20, the free slots at 20, 23, 26 as Str

@@ -55,8 +55,10 @@ public static class SheetRules
     /// <summary>The page of PoR's or Curse's record (<paramref name="weapon"/> / <paramref name="armour"/>: equipment slots 0
     /// and 2; <paramref name="spare"/>: ours, option WEAPON SETS).</summary>
     public static ShellSheet Por(ClientResources r, EclCharacter c, byte[]? weapon, byte[]? armour, Func<byte[], string> itemName,
-        (string Label, byte[] Item)? spare = null)
+        (string Label, byte[] Item)? spare = null, SheetNames? names = null)
     {
+        Func<int, string?> race = k => names?.Race(k) ?? r.Race(k), gender = k => names?.Gender(k) ?? r.Gender(k),
+            alignment = k => names?.Alignment(k) ?? r.Alignment(k), className = k => names?.ClassName(k) ?? r.ClassName(k);
         var levels = new List<string>();
         for (int k = 0; k < (c.Layout?.Count(CreatureField.Levels) ?? 8); k++)
             if ((sbyte)c[CreatureField.Levels + k] > 0)
@@ -72,11 +74,11 @@ public static class SheetRules
             Name = c.Name.ToUpperInvariant(),
             NameColour = NameColour(c),
             Npc = c[CreatureField.Npc] > 0x7F,
-            Gender = Or(r.Gender(c[CreatureField.Gender]), c[CreatureField.Gender] < 2 ? Genders[c[CreatureField.Gender]] : "?"),
-            Race = Or(r.Race(c[CreatureField.Race]), "RACE " + c[CreatureField.Race]),
+            Gender = Or(gender(c[CreatureField.Gender]), c[CreatureField.Gender] < 2 ? Genders[c[CreatureField.Gender]] : "?"),
+            Race = Or(race(c[CreatureField.Race]), "RACE " + c[CreatureField.Race]),
             Age = c.Word(CreatureField.Age),
-            Alignment = Or(r.Alignment(c[CreatureField.Alignment]), "ALIGNMENT " + c[CreatureField.Alignment]),
-            Class = Or(r.ClassName(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]),
+            Alignment = Or(alignment(c[CreatureField.Alignment]), "ALIGNMENT " + c[CreatureField.Alignment]),
+            Class = Or(className(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]),
             Abilities = [.. Enumerable.Range(0, 6).Select(i => new ShellAbility(c[CreatureField.Abilities + i],
                 i == 0 ? c[CreatureField.StrengthExceptional] : 0))],
             Money = [.. MoneyKinds(c).Select(k => (CoinName(r, k), (long)c.Word(CreatureField.Money + 2 * k)))],
@@ -178,3 +180,10 @@ public static class SheetRules
         };
     }
 }
+
+/// <summary>
+/// Name lookups that stand in for <see cref="ClientResources"/>' own on a sheet: CoK's race, gender, class and alignment
+/// names from its program's tables (the module's texts carry none).
+/// </summary>
+public sealed record SheetNames(Func<int, string?> Race, Func<int, string?> Gender, Func<int, string?> ClassName,
+    Func<int, string?> Alignment);

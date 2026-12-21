@@ -65,6 +65,21 @@ public class ShellCharacterPagesTests
     }
 
     [Fact]
+    public void A_deity_list_is_asked_between_class_and_alignment_when_the_game_gives_one()
+    {
+        // CoK's cleric (tpov_00a4:0ec8): the deity page after the class, before the alignment; an empty list skips it
+        var log = new List<string>();
+        var rules = Rules(log, Character()) with { Deities = () => ["MISHAKAL", "PALADINE"], PickDeity = i => log.Add("deity " + i) };
+        var ui = new Ui(1, 0, 0, 1, 0, false, "Ann", null, true, true);
+        Assert.True(ShellCreate.Run(ui, rules));
+        Assert.Equal(["race 1", "gender 0", "class 0", "deity 1", "alignment 0", "roll", "name Ann", "portrait", "icon", "save"], log);
+        Assert.Equal(ShellCreate.PickDeity, ui.Asked[3]);
+        log.Clear();
+        Assert.True(ShellCreate.Run(new Ui(1, 0, 0, 0, false, "Ann", null, true, true), Rules(log, Character()) with { Deities = () => [] }));
+        Assert.DoesNotContain(log, l => l.StartsWith("deity", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Exit_on_a_list_or_no_to_save_writes_nothing()
     {
         var log = new List<string>();

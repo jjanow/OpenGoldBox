@@ -26,15 +26,22 @@ public sealed class CokMenuHooks
 
     /// <summary>The module's texts (<see cref="Data.Cok.CokTextCatalog"/>).</summary>
     public IReadOnlyDictionary<string, string> Texts { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The game folder's program tables (Create, Modify, Train and K need its data segment, which a module's
+    /// rules files do not carry: <c>CokFight.Kit</c>); null: no CoK folder.</summary>
+    public Func<CokProgramTables?>? Program { get; init; }
 }
+
+/// <summary>CoK's program data segment and the routines on it (<see cref="CokRecalc"/>, <see cref="CokTraining"/>).</summary>
+public sealed record CokProgramTables(byte[] Ds, CokRecalc Recalc, CokTraining Training);
 
 /// <summary>
 /// Champions of Krynn's start menu <c>tpov_00a4:01b4</c> (docs/re/cok-ecl.md section 7.13) on the shell's hall: the
 /// enabled bytes (<see cref="CokStartMenu.Enabled"/>), Load (the loader), Save, View, Begin into the area loop and Exit.
 /// Train <c>:4d9e</c> and K <c>:5812</c> are
 /// <see cref="CokTrain"/> / <see cref="CokKnight"/>; Add <c>:37a2</c>, Remove and Drop <c>:2668</c> are
-/// <see cref="CokAdd"/>, <see cref="CokRemove"/> and <see cref="CokDrop"/>. Create <c>FUN_3738_06dd</c>, Modify
-/// <c>:28fa</c> and I <c>:5cc7</c> are not read [?]: those say so. A new game starts from Add with no Load (<see cref="PorGame.CokNewGame"/>, the start-up's state) or a Load of a save whose $4BF2 is 0 (the shipped SAVGAMA.DAT); Begin's area loop then starts script 36.
+/// <see cref="CokAdd"/>, <see cref="CokRemove"/> and <see cref="CokDrop"/>; Create <c>:06dd</c> and Modify <c>:28fa</c> are
+/// <see cref="CokCreate"/> and <see cref="CokModifyEntry"/>. I <c>:5cc7</c> is not read [?]: it says so. A new game starts from Add with no Load (<see cref="PorGame.CokNewGame"/>, the start-up's state) or a Load of a save whose $4BF2 is 0 (the shipped SAVGAMA.DAT); Begin's area loop then starts script 36.
 /// </summary>
 public sealed partial class PartyMenuFlow
 {
@@ -80,9 +87,9 @@ public sealed partial class PartyMenuFlow
                 if (CokStartMenu.ClearsSaved(CokStartMenu.Hotkeys[(int)k]))
                     saved = false;
             },
-            Create = () => NotRead(CokMenuEntry.Create),
+            Create = CokCreate,
             Delete = CokDrop,
-            Modify = () => NotRead(CokMenuEntry.Modify),
+            Modify = () => CokModifyEntry(),
             Train = CokTrain,
             ChangeClass = CokKnight,
             Add = CokAdd,

@@ -12,12 +12,37 @@ namespace GoldBox.Client.Play;
 /// A start at the menu runs CoK's start menu <c>tpov_00a4:01b4</c> (<see cref="PartyMenuFlow"/>'s <c>Cok</c> hooks): Load,
 /// Save, View, Add, Remove, Drop, Train, K, Begin and Exit; Create, Modify and I (routines not read) say so [?].
 /// </summary>
-public sealed class CokModule(GoldBox.Data.Games.IGameContent content) : PorFamilyModule(content)
+public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? gameDir = null) : PorFamilyModule(content)
 {
-    // The info panels' effect names: Curse's table, CoK's spell names for the ids it leaves unnamed. CoK's own effect ids
-    // (docs/re/cok-effects.md) are not labelled by routine yet [?].
+    // Create, Modify, Train and K need the program's data segment, which a module's rules files do not carry: the game
+    // folder's START.EXE when this run was given CoK's folder (s223: the hall's Train said "needs the game folder's
+    // program" with --game pointing at it).
+    private readonly Lazy<CokProgramTables?> _tables = new(() => FolderTables(gameDir));
+
+    internal static CokProgramTables? FolderTables(string? dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)
+            || GoldBox.Data.Games.GameDetector.Detect(dir).Game != GoldBox.Data.Games.GameProfiles.Cok)
+            return null;
+        try
+        {
+            var game = new GoldBox.Data.Games.CokGameDirectory(dir);
+            if (GoldBox.Data.Cok.CokProgram.Open(game) is not { } program)
+                return null;
+            var kit = GoldBox.Data.Cok.CokFight.Kit(game);
+            return kit?.CokRecalc is { } recalc && kit.CokTraining is { } training
+                ? new CokProgramTables(program.Program.Ds.ToArray(), recalc, training) : null;
+        }
+        catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    // The info panels' effect names: by the Curse routine each CoK id runs (docs/re/cok-effects.md section 2), CoK's
+    // spell names for the ids it leaves unnamed.
     public override void UseEffectLabels() =>
-        EffectLabels.UseCotab(Content.RulesTables()?.Spells?.Spells, Content.ModuleSpellNames());
+        EffectLabels.UseCok(Content.RulesTables()?.Spells?.Spells, Content.ModuleSpellNames());
 
     protected override void WireMenus()
     {
@@ -37,6 +62,7 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content) : PorFami
             NewGame = party => w.Use(PorGame.CokNewGame(Content, w.Art, party, w.Who, w.Seed)),
             RosterFolder = w.CotabRoster,
             Texts = Content.ModuleTexts() ?? new Dictionary<string, string>(),
+            Program = () => _tables.Value,
         };
         MakeFlow = () => new PartyMenuFlow(w.Runner.Ask, texts, null, null, w.Roster, w.Seed)
         {

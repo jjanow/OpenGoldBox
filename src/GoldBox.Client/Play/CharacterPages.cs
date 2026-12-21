@@ -31,7 +31,7 @@ public static class CharacterPages
             Selected = page.Row,
             RowActions = Enumerable.Range(0, exit).ToHashSet(),
             Paging = new ListPaging("NEXT", "PREV", RosterRows, exit),
-            Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = page.Prompt },
+            Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, HintInFrame = true, Prompt = page.Prompt },
         };
         highlight?.ListEntered(page.Row, rows.Count);
         return ask(new PickRequest(rows, words, exit) { Prompt = page.Prompt, List = list }) is ListAnswer a

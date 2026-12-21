@@ -243,6 +243,60 @@ public static class EffectLabels
         }
     }
 
+    /// <summary>CoK's labels (<see cref="CokTable"/>) while a CoK game runs.</summary>
+    public static void UseCok(IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names) =>
+        _labels = CokTable(spells, names);
+
+    /// <summary>
+    /// CoK's labels by the routine each id runs (its handler table DS:6B94 + 4·id, docs/re/cok-effects.md section 2).
+    /// CoK numbers its effects its own way: where an id runs Curse's routine of another id (the table's "Curse ids"
+    /// column, the first listed), that id's Curse label (<see cref="CotabTable"/>); a routine new in CoK gets a label of
+    /// what it does where section 2 says so. Ids neither names take the name of the CoK spell that adds them (spell table
+    /// +0x0A), else <c>EFFECT nn</c>. s223: the shipped save's kender carries id 7 (a weapon blow routine, no Curse
+    /// partner), which Curse's table and CoK's spell names had shown as a bad FAERIE FIRE.
+    /// </summary>
+    public static Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> CokTable(
+        IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names)
+    {
+        var curse = CotabTable(null, null);
+        (string, EffectKind, bool) G(string n, bool resist = false) => (n, EffectKind.Good, resist);
+        (string, EffectKind, bool) N(string n) => (n, EffectKind.Neutral, false);
+        // CoK id -> the Curse id whose routine it runs (section 2's "Curse ids", the first listed)
+        var partner = new Dictionary<byte, byte>
+        {
+            [1] = 1, [2] = 2, [3] = 3, [6] = 128, [8] = 8, [9] = 9, [10] = 10, [11] = 11, [12] = 12, [14] = 14,
+            [15] = 15, [16] = 16, [17] = 17, [18] = 124, [20] = 20, [21] = 21, [22] = 22, [23] = 23, [25] = 25,
+            [26] = 26, [27] = 27, [28] = 28, [29] = 29, [30] = 30, [31] = 27, [33] = 33, [34] = 34, [35] = 35,
+            [36] = 36, [37] = 37, [38] = 12, [39] = 39, [40] = 40, [41] = 41, [42] = 42, [43] = 43, [44] = 44,
+            [45] = 8, [46] = 9, [47] = 48, [49] = 49, [50] = 50, [51] = 27, [52] = 27, [53] = 27, [54] = 54,
+            [55] = 55, [56] = 56, [57] = 58, [59] = 59, [61] = 61, [62] = 62, [63] = 63, [64] = 65, [65] = 66,
+            [69] = 70, [73] = 73, [74] = 74, [75] = 75, [77] = 77, [78] = 86, [80] = 91, [81] = 78, [83] = 128,
+            [85] = 88, [86] = 79, [87] = 80, [88] = 67, [89] = 89, [90] = 90, [91] = 93, [93] = 94, [94] = 97,
+            [95] = 107, [96] = 108, [97] = 109, [98] = 110, [99] = 111, [100] = 115, [101] = 117, [102] = 118,
+            [103] = 119, [104] = 128, [105] = 134, [106] = 136, [107] = 137, [108] = 138, [110] = 141, [111] = 142,
+            [112] = 143, [113] = 5, [114] = 4, [115] = 18, [120] = 147,
+        };
+        var t = new Dictionary<byte, (string, EffectKind, bool)>();
+        foreach (var (id, c) in partner)
+            if (curse.TryGetValue(c, out var l))
+                t[id] = l;
+        // routines new in CoK, by section 2's descriptions. 7 is the kenders' weapon blow (tpov_0065:0208: next to the
+        // other 1d6 + Strength, else 1d4 + 1 + Dexterity), carried for good; CoK's spell table also gives 7 as Faerie
+        // Fire's effect (spell 79, offensive), which would show the kender as cursed. [?] what Faerie Fire adds in CoK.
+        t[7] = N("WEAPON BLOW");
+        t[4] = N("BLINDS/BOLTS");
+        t[67] = N("DISARMS");
+        t[70] = N("ACID POOL");
+        t[71] = G("SPELL TURNING", true);
+        t[72] = N("TERRIFIES");
+        t[76] = N("GATES IN");
+        t[79] = N("STENCH");
+        t[82] = N("FRIGHTENS");
+        t[84] = N("POISON BREATH");
+        NameBySpell(t, spells, names);
+        return t;
+    }
+
     /// <summary>SotSB's labels (<see cref="SotsbTable"/>) while a SotSB game runs.</summary>
     public static void UseSotsb(IReadOnlyList<GoldBox.Data.Module.SpellEntry>? spells, IReadOnlyList<string>? names) =>
         _labels = SotsbTable(spells, names);

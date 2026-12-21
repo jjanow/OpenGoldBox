@@ -128,6 +128,6 @@ public abstract class PorFamilyModule
         bool gameFolderIsSotsb, Func<GoldBox.Characters.CotabProgram?> cotabProgram) =>
         shell.Game == GameProfiles.Cotab ? new CotabModule(content, options.CotabDirectory, cotabProgram)
         : shell.Game == GameProfiles.Sotsb ? new SotsbModule(content, gameDir, gameFolderIsSotsb)
-        : shell.Game == GameProfiles.Cok ? new CokModule(content)
+        : shell.Game == GameProfiles.Cok ? new CokModule(content, gameDir)
         : new PorModule(content);
 }
