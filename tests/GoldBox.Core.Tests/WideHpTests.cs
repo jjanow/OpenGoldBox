@@ -66,8 +66,9 @@ public class WideHpTests
     [Fact]
     public void A_byte_write_clears_the_wide_value_or_throws_under_the_guard()
     {
+        bool was = EclCharacter.WideHpGuard; // on in Debug builds, off in Release (CI)
+        EclCharacter.WideHpGuard = true;
         var c = new EclCharacter { Hp = 400 };
-        Assert.True(EclCharacter.WideHpGuard); // on in Debug builds (the tests)
         Assert.Throws<InvalidOperationException>(() => c[CreatureField.Hp] = 1);
         Assert.Equal(400, c.Hp);
         try
@@ -78,13 +79,15 @@ public class WideHpTests
         }
         finally
         {
-            EclCharacter.WideHpGuard = true;
+            EclCharacter.WideHpGuard = was;
         }
     }
 
     [Fact]
     public void A_raw_record_write_makes_the_byte_the_truth_or_throws_under_the_guard()
     {
+        bool was = EclCharacter.WideHpGuard; // on in Debug builds, off in Release (CI)
+        EclCharacter.WideHpGuard = true;
         var c = new EclCharacter { Hp = 400, HpMax = 500 };
         c.Record[0x11B] = 1; // a program-faithful port writing the array
         Assert.Throws<InvalidOperationException>(() => c.Hp);
@@ -98,7 +101,7 @@ public class WideHpTests
         }
         finally
         {
-            EclCharacter.WideHpGuard = true;
+            EclCharacter.WideHpGuard = was;
         }
     }
 

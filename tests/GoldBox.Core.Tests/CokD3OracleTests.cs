@@ -25,6 +25,15 @@ public class CokD3OracleTests
         }
     }
 
+    public sealed class OracleTheoryAttribute : TheoryAttribute
+    {
+        public OracleTheoryAttribute()
+        {
+            if (File_ is null)
+                Skip = "needs the private fixture cok/program-v1.2/d3.json";
+        }
+    }
+
     private const int Rec = 0x199, Status = 0x188, InPlay = 0x189, Hostile = 0x18A, Race = 0x5A;
 
     private static IEnumerable<JsonElement> Trials(string part) =>
@@ -146,7 +155,7 @@ public class CokD3OracleTests
 
     /// <summary>The resolution's arguments (for 20f8 the strength less the casting level, as both read their own
     /// level), the handler calls and the unaffected line of 20f8, 2877 and 418e.</summary>
-    [Theory]
+    [OracleTheory]
     [InlineData("20f8")]
     [InlineData("2877")]
     [InlineData("418e")]
@@ -184,7 +193,7 @@ public class CokD3OracleTests
     /// <summary>:42f3 (Charm Monsters) and :2616 (Hold Person) on CoK's hold loop :1cbd: the same saves drawn (the 0x51
     /// last target takes none), each target holding the effect exactly when the program's add would leave it (not
     /// saved with a negating save byte; race 7 saved against 0x17 / 0x31), and the charm handlers on those holding it.</summary>
-    [Theory]
+    [OracleTheory]
     [InlineData("42f3")]
     [InlineData("2616")]
     public void Hold_routines_match_the_program(string routine)
