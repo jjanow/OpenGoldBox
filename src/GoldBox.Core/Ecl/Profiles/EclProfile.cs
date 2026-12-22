@@ -87,6 +87,12 @@ public enum EclCharacterView
     /// 0x6BEA), writes through a per-field whitelist (OVR 0x6C3F; docs/re/survey-pod.md section 3.3).
     /// </summary>
     PodRecordWindow,
+
+    /// <summary>
+    /// Dark Queen: Pools' window offsets at $0401-$0800, each mapped to its field of the 414-byte record (reader DQK.EXE
+    /// 0x406CD, writer 0x41E1E; docs/re/dqk-ecl.md section 2). Offsets it does not list read 0 and ignore writes.
+    /// </summary>
+    DqkRecordWindow,
 }
 
 /// <summary>The opcode handlers (code). A profile names its set; the VM runs only the sets it has.</summary>
@@ -129,6 +135,12 @@ public enum EclHandlerSet
     /// LOADFILES / LOADPIECES, Champions' addresses with one byte of storage each, the width from the operand type.
     /// </summary>
     Dkk,
+    /// <summary>
+    /// The Dark Queen of Krynn v1.1 (docs/re/dqk-ecl.md): Pools of Darkness' VM rewritten in C. The memory model and the
+    /// handlers are Pools' (<c>EclMemory.Pod.cs</c>, <c>EclVm.Pod.cs</c>) with the differences in <c>EclMemory.Dqk.cs</c> and
+    /// <c>EclVm.Dqk.cs</c>.
+    /// </summary>
+    Dqk,
 }
 
 /// <summary>

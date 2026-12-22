@@ -15,6 +15,8 @@ public enum FieldType
     Sixty,
     /// <summary>Pascal string: length byte + characters, field size = capacity + 1.</summary>
     PString,
+    /// <summary>C string: characters up to a 0, field size = capacity + 1.</summary>
+    CString,
     /// <summary>A byte array (field size = length).</summary>
     Bytes,
 }
@@ -48,6 +50,7 @@ public sealed class RecordFieldCodec(int recordSize, IReadOnlyList<FieldSpec> fi
                 FieldType.U32 => JsonValue.Create((long)BinaryPrimitives.ReadUInt32LittleEndian(span)),
                 FieldType.Sixty => JsonValue.Create(60 - span[0]),
                 FieldType.PString => JsonValue.Create(Latin1(span[1..(1 + Math.Min(span[0], span.Length - 1))])),
+                FieldType.CString => JsonValue.Create(Latin1(CText(span))),
                 FieldType.Bytes => new JsonArray([.. span.ToArray().Select(b => (JsonNode)JsonValue.Create((int)b))]),
                 _ => throw new InvalidOperationException(),
             };
@@ -98,6 +101,17 @@ public sealed class RecordFieldCodec(int recordSize, IReadOnlyList<FieldSpec> fi
                     }
                     break;
                 }
+                case FieldType.CString:
+                {
+                    var s = Encoding.Latin1.GetBytes(node.GetValue<string>());
+                    s = s[..Math.Min(s.Length, span.Length - 1)];
+                    if (!CText(span).SequenceEqual(s)) // an unchanged text keeps the bytes after its 0
+                    {
+                        span.Clear();
+                        s.CopyTo(span);
+                    }
+                    break;
+                }
                 case FieldType.Bytes:
                 {
                     var a = node.AsArray();
@@ -114,9 +128,16 @@ public sealed class RecordFieldCodec(int recordSize, IReadOnlyList<FieldSpec> fi
     {
         FieldType.U16 => 2,
         FieldType.U32 => 4,
-        FieldType.PString or FieldType.Bytes => f.Size,
+        FieldType.PString or FieldType.CString or FieldType.Bytes => f.Size,
         _ => 1,
     };
+
+    /// <summary>The text of a C string field: at most its capacity.</summary>
+    private static ReadOnlySpan<byte> CText(ReadOnlySpan<byte> field)
+    {
+        int end = field[..^1].IndexOf((byte)0);
+        return end < 0 ? field[..^1] : field[..end];
+    }
 
     private static string Latin1(ReadOnlySpan<byte> b) => Encoding.Latin1.GetString(b);
 
@@ -553,6 +574,66 @@ public static partial class PorRecordFields
         S8("derived.attacks.primary.bonus", 0x1FA), S8("derived.attacks.secondary.bonus", 0x1FB),
         U8("hp.current", 0x1FC),
         U8("derived.movement", 0x1FD),
+    ]);
+
+    /// <summary>
+    /// The Dark Queen of Krynn's 414-byte character record (<see cref="GoldBox.Core.Ecl.CreatureLayout.Dqk"/>, docs/re/dqk-ecl.md
+    /// section 2), names as <see cref="PodCreature"/>'s. The run-time pointers (0x00-0x43) are raw only.
+    /// </summary>
+    public static RecordFieldCodec DqkCreature { get; } = new(0x19E,
+    [
+        new("xp", 0x044, FieldType.U32),
+        new("money.steel", 0x04C, FieldType.U16), new("money.gems", 0x04E, FieldType.U16), new("money.jewelry", 0x050, FieldType.U16),
+        new("age", 0x052, FieldType.U16),
+        new("gbc.monster.xp_base", 0x054, FieldType.U16),
+        new("derived.encumbrance", 0x056, FieldType.U16),
+        new("race", 0x058, FieldType.U16), new("class", 0x05A, FieldType.U16), new("undead_turn_index", 0x05C, FieldType.U16),
+        new("gender", 0x060, FieldType.U16), new("alignment", 0x062, FieldType.U16),
+        new("combat.status", 0x064, FieldType.U16), new("combat.hostile", 0x066, FieldType.U16),
+        new("name", 0x068, FieldType.CString, 16),
+        U8("abilities.base.str", 0x078), U8("abilities.str", 0x079), U8("abilities.base.int", 0x07A), U8("abilities.int", 0x07B),
+        U8("abilities.base.wis", 0x07C), U8("abilities.wis", 0x07D), U8("abilities.base.dex", 0x07E), U8("abilities.dex", 0x07F),
+        U8("abilities.base.con", 0x080), U8("abilities.con", 0x081), U8("abilities.base.cha", 0x082), U8("abilities.cha", 0x083),
+        U8("abilities.str_exc", 0x084), U8("abilities.base.str_exc", 0x085),
+        new("thac0_base", 0x087, FieldType.Sixty),
+        U8("cure_disease_uses", 0x088),
+        U8("hp.max", 0x089),
+        U8("size", 0x08A),
+        U8("saves.paralyzation_poison_death", 0x08B), U8("saves.petrification_polymorph", 0x08C),
+        U8("saves.rod_staff_wand", 0x08D), U8("saves.breath_weapon", 0x08E), U8("saves.spell", 0x08F),
+        U8("movement_base", 0x090),
+        U8("level_highest", 0x091), U8("level_at_change", 0x092),
+        U8("thief_skills.pick_pockets", 0x093), U8("thief_skills.open_locks", 0x094),
+        U8("thief_skills.find_remove_traps", 0x095), U8("thief_skills.move_silently", 0x096),
+        U8("thief_skills.hide_in_shadows", 0x097), U8("thief_skills.hear_noise", 0x098),
+        U8("thief_skills.climb_walls", 0x099), U8("thief_skills.read_languages", 0x09A),
+        U8("npc.raw", 0x09B),
+        S8("levels.cleric", 0x0A5), S8("levels.knight", 0x0A6), S8("levels.fighter", 0x0A7), S8("levels.paladin", 0x0A8),
+        S8("levels.ranger", 0x0A9), S8("levels.magic-user", 0x0AA), S8("levels.thief", 0x0AB),
+        S8("levels_old.cleric", 0x0AC), S8("levels_old.knight", 0x0AD), S8("levels_old.fighter", 0x0AE), S8("levels_old.paladin", 0x0AF),
+        S8("levels_old.ranger", 0x0B0), S8("levels_old.magic-user", 0x0B1), S8("levels_old.thief", 0x0B2),
+        U8("attacks.primary.attacks_x2", 0x0B3), U8("attacks.secondary.attacks_x2", 0x0B4),
+        U8("attacks.primary.dice", 0x0B5), U8("attacks.secondary.dice", 0x0B6),
+        U8("attacks.primary.sides", 0x0B7), U8("attacks.secondary.sides", 0x0B8),
+        S8("attacks.primary.bonus", 0x0B9), S8("attacks.secondary.bonus", 0x0BA),
+        new("ac_base", 0x0BB, FieldType.Sixty),
+        U8("npc.monster", 0x0BD),
+        U8("gbc.hp_highest", 0x0BE), U8("item_usability_mask", 0x0BF), U8("hp.rolled", 0x0C0),
+        U8("icon.body", 0x0C4), U8("icon.order", 0x0C5),
+        U8("item_count", 0x0C9), U8("derived.hands_used", 0x0CA), S8("derived.save_bonus", 0x0CB),
+        U8("gbc.magic_resistance", 0x0CC), U8("gbc.able_to_train", 0x0CD),
+        new("spells.memorized", 0x0CE, FieldType.Bytes, 137),
+        new("spells.known_bits", 0x157, FieldType.Bytes, 16), // one bit per spell id
+        new("spells.slots.cleric", 0x167, FieldType.Bytes, 7), new("spells.slots.druid", 0x170, FieldType.Bytes, 3),
+        new("spells.slots.magic-user", 0x179, FieldType.Bytes, 9),
+        U8("combat.in_play", 0x18B), U8("combat.autocombat", 0x18C),
+        new("derived.thac0", 0x18D, FieldType.Sixty), new("derived.ac", 0x18E, FieldType.Sixty), new("derived.ac_rear", 0x18F, FieldType.Sixty),
+        U8("derived.attacks.primary.attacks_x2", 0x190), U8("derived.attacks.secondary.attacks_x2", 0x191),
+        U8("derived.attacks.primary.dice", 0x192), U8("derived.attacks.secondary.dice", 0x193),
+        U8("derived.attacks.primary.sides", 0x194), U8("derived.attacks.secondary.sides", 0x195),
+        S8("derived.attacks.primary.bonus", 0x196), S8("derived.attacks.secondary.bonus", 0x197),
+        U8("hp.current", 0x198), U8("derived.movement", 0x199),
+        U8("knight_order", 0x19A), new("deity", 0x19B, FieldType.U16), U8("robe", 0x19D),
     ]);
 
     /// <summary>

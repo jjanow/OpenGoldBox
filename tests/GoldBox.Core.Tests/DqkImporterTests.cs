@@ -1,0 +1,85 @@
+using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Core.Tests.Support;
+using GoldBox.Data.Dqk;
+using GoldBox.Data.Games;
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Dqk;
+using GoldBox.Data.Module.Por;
+using Xunit;
+
+namespace GoldBox.Core.Tests;
+
+/// <summary>The Dark Queen's detection and <c>goldbox-import dqk</c>'s content part (PLAN step 6 G4).</summary>
+public sealed class DqkImporterTests : IDisposable
+{
+    private readonly string _out = Directory.CreateTempSubdirectory("goldbox-dqk-").FullName;
+
+    public void Dispose() => Directory.Delete(_out, true);
+
+    [DqkFact]
+    public void The_folder_is_detected_and_other_importers_refuse_it()
+    {
+        var d = GameDetector.Detect(DqkData.Dir!);
+        Assert.Equal((GameProfiles.Dqk, "1.1"), (d.Game, d.Release));
+        Assert.Throws<WrongGameFolderException>(() => GameDetector.Require(DqkData.Dir!, GameProfiles.Pod));
+        Assert.False(GameProfiles.Dqk.Importable); // not offered before the Client hosts it
+    }
+
+    [DqkFact]
+    public void The_module_holds_every_script_map_monster_and_item_unchanged()
+    {
+        var report = DqkImporter.Import(DqkData.Dir!, _out);
+        Assert.Empty(report.Warnings);
+        Assert.Equal((47, 20, 98, 128), (report.Scripts, report.Maps, report.Monsters, report.ItemTypes));
+        var module = GameModule.OpenContent(_out);
+        Assert.Equal(GameProfiles.Dqk, module.Game);
+        var check = DqkImporter.Check(DqkData.Open(), module);
+        Assert.Empty(check.Mismatches);
+        Assert.Equal(167, check.Total);
+        // The engine gets the folder's maps: same size, walls and barriers.
+        var files = DqkData.Open();
+        foreach (int id in files.MapIds)
+        {
+            var (a, b) = (module.LoadMap(1, id)!, files.Map(id)!.ToAreaMap());
+            Assert.Equal((b.Width, b.Height, true), (a.Width, a.Height, a.OneBitBarriers));
+            for (int y = 0; y < b.Height; y++)
+                for (int x = 0; x < b.Width; x++)
+                    Assert.Equal(b.Event(x, y), a.Event(x, y));
+        }
+        var names = ModuleJson.Read<SpecialItemsDocument>(Path.Combine(_out, "rules", "specialItems.json"));
+        Assert.Equal((0x6F, 40, 10), (names.FirstCell, names.Names.Length, names.Names.Count(n => n.StartsWith("Item ", StringComparison.Ordinal))));
+        Assert.Throws<EclProfileNotRunnableException>(() => GameModule.Open(_out));
+    }
+
+    /// <summary>A map of any size goes through the document and back (no game files).</summary>
+    [Fact]
+    public void A_map_of_its_own_size_rebuilds()
+    {
+        const int w = 13, h = 5;
+        var block = new byte[8 + 4 * w * h];
+        new Random(6).NextBytes(block);
+        var doc = PorModuleCodec.MapFromPlanes(block, 8, w, h, 1, new SourceRef { Container = "GEO.GLB", Block = 2 });
+        Assert.Equal((w, h), (doc.Width, doc.Height));
+        Assert.Equal(block, PorModuleCodec.GeoBlock(doc));
+        Assert.Throws<FormatException>(() => PorModuleCodec.MapFromPlanes(block, 8, w + 1, h, 1, new SourceRef { Container = "GEO.GLB", Block = 2 }));
+    }
+
+    /// <summary>INV's names are found by their shape: forty far pointers, the strings right behind them.</summary>
+    [Fact]
+    public void Special_item_names_are_found_by_shape()
+    {
+        var names = Enumerable.Range(0, DqkSpecialItems.Count).Select(i => $"Thing {i}").ToList();
+        var table = new List<byte>();
+        int offset = 0x1234;
+        foreach (var n in names)
+        {
+            table.AddRange([(byte)offset, (byte)(offset >> 8), 0x2E, 0x32]);
+            offset += n.Length + 1;
+        }
+        foreach (var n in names)
+            table.AddRange([.. System.Text.Encoding.ASCII.GetBytes(n), 0]);
+        Assert.Equal(names, DqkSpecialItems.Read([.. new byte[33], .. table, 0]));
+        table[4]++; // one pointer off
+        Assert.Null(DqkSpecialItems.Read([.. new byte[33], .. table, 0]));
+    }
+}

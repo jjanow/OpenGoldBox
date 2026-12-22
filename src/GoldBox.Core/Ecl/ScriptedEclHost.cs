@@ -169,7 +169,16 @@ public sealed class ScriptedEclHost : IEclHost
     public void ClearTextWindow() => Log("ClearTextWindow");
     public void Sound(bool music, byte number) => Log($"{(music ? "Music" : "Sound")} {number}");
     public void Shop(byte set) => Log($"Shop {set}");
-    public void PodCombat(string screen) => Log($"Combat {screen}");
+    public void PodCombat(string screen)
+    {
+        Log($"Combat {screen}");
+        if (screen == "fight")
+            PodFightEnded?.Invoke();
+    }
+
+    /// <summary>Runs after a fight: the game host sets the compare flags there (= won, != fled), which scripts branch on.</summary>
+    public Action? PodFightEnded { get; set; }
+
     /// <summary>PoD LOADMON's record builder for tests (null: no record).</summary>
     public Func<byte, EclCharacter?>? PodMonsterFactory { get; set; }
     public EclCharacter? PodLoadMonster(byte monster, byte picture, int iconSlot)

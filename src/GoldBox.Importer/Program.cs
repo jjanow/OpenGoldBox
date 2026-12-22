@@ -9,6 +9,7 @@ const string usage = """
            goldbox-import pod GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import cok GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import dkk GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
+           goldbox-import dqk GAMEDIR OUTDIR [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the six games)
@@ -37,6 +38,8 @@ const string usage = """
              templates (ITEM0), the item table, the DOS art, the shipped save with its vault, the program's tables and
              texts and the sound data. Playable. AMIGADIR holds the unpacked Amiga v1.0 disks: their art and sound
              are added (docs/re/dkk-amiga-art.md).
+      dqk    The Dark Queen of Krynn (DOS v1.1), content part: scripts, maps, areas, monsters with their items and
+             effects, the item templates and types, INV's names. Not playable yet (no art, sound, texts or save).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -339,6 +342,21 @@ if (args.Length >= 3 && args[0] == "pod")
     if (podAmiga is not null)
         podCheck.Add(GoldBox.Data.Module.Pod.PodAmigaArtImport.Check(podAmiga, GameModule.OpenContent(args[2])));
     return PrintRoundTrip(podCheck);
+}
+if (args is ["dqk", _, _] or ["dqk", _, _, "--no-verify"])
+{
+    string dqkGame = args[1], dqkOut = args[2];
+    try
+    {
+        PrintReport(GoldBox.Data.Module.Dqk.DqkImporter.Import(dqkGame, dqkOut), dqkOut);
+        return args.Length > 3 ? 0
+            : PrintRoundTrip(GoldBox.Data.Module.Dqk.DqkImporter.Check(new GoldBox.Data.Dqk.DqkFiles(dqkGame), GameModule.OpenContent(dqkOut)));
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine($"import failed: {e.Message}");
+        return 1;
+    }
 }
 if (args is ["schemas", var schemaDir])
 {

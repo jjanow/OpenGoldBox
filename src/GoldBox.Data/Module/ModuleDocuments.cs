@@ -408,6 +408,18 @@ public sealed record OverlandPictureDocument
     public OverlandPictureSource? Source { get; init; }
 }
 
+/// <summary>
+/// <c>rules/specialItems.json</c> (Dark Queen's INV, docs/module-format.md section 12): the party's special items are game
+/// cells, not item records: item k is held while the VM cell <see cref="FirstCell"/> + k is not 0.
+/// </summary>
+public sealed record SpecialItemsDocument
+{
+    public const string RelativePath = "rules/specialItems.json";
+    public required int FirstCell { get; init; }
+    /// <summary>The names in cell order.</summary>
+    public required string[] Names { get; init; }
+}
+
 public sealed record OverlandPictureSource
 {
     public required string Container { get; init; }

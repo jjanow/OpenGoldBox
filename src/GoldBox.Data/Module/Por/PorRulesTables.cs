@@ -66,6 +66,22 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     public int TurnUndeadLastRow { get; init; } = 10;
     public int TurnUndeadFirstColumn { get; init; } = 1;
     public int TurnUndeadColumns { get; init; } = 10;
+    /// <summary>DQK's spell entries are 22 bytes: class, target, save, save type, use and side are words, and the bytes
+    /// keep the 16-byte entries' order. False: 16 bytes.</summary>
+    public bool WideSpells { get; init; }
+    /// <summary>The race / class list's ids are words (DQK), the count stays a byte.</summary>
+    public bool CreationWordIds { get; init; }
+    /// <summary>The AI step table: base + stride x row + first attempt + n; rows from <see cref="AiFirstRow"/>, six of them.
+    /// PoR to DKoK 5, 1 and row 1; DQK 6, 0 (attempt 0 is a real cell) and row 0.</summary>
+    public int AiStride { get; init; } = 5;
+    public int AiFirstAttempt { get; init; } = 1;
+    public int AiFirstRow { get; init; } = 1;
+    public int AiAttempts => AiStride == 6 ? 6 : 5;
+    /// <summary>Classes in the hit dice cap table (DQK 7).</summary>
+    public int ClassLevelCount { get; init; } = ClassLevelTable.Classes;
+    /// <summary>Rows of the experience increments (default <see cref="Classes"/>).</summary>
+    public int IncrementRows { get => incrementRows ?? Classes; init => incrementRows = value; }
+    private readonly int? incrementRows;
 }
 
 public static class PorRulesProfiles
@@ -174,7 +190,27 @@ public static class PorRulesProfiles
         TurnUndeadFirstColumn = 0, TurnUndeadColumns = GoldBox.Data.Dkk.DkkFightTables.TurnUndeadColumns,
     };
 
-    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12, Dkk110];
+    /// <summary>
+    /// The Dark Queen of Krynn DOS v1.1 (docs/re/dqk-program-tables.md): 127 spell ids of 22 bytes, seven classes (the knight
+    /// is 1, no druid), DKoK's eleven experience rows to level 18 with increments past it, whole slot counts for levels
+    /// 1..29 x 9 spell levels, THAC0 and saves to level 21.
+    /// </summary>
+    public static PorRulesProfile Dqk11 { get; } = new("dqk-1.1",
+    [
+        SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
+        AiStepsDocument.RelativePath, CreationDocument.RelativePath, TurnUndeadDocument.RelativePath,
+        CombatMapDocument.RelativePath,
+    ], SpellCount: GoldBox.Data.Dqk.DqkProgram.SpellCount)
+    {
+        WideSpells = true, ExperienceStride = 0x4C, ExperienceLastLevel = 18, ExperienceRows = 11, IncrementRows = 11,
+        Thac0Levels = 22, SaveStride = 0x6E, SaveLastLevel = 21, ThiefLastLevel = 18, Classes = 7, ClassLevelCount = 7,
+        ThiefFirstRace = 0, ThiefLastRace = 6, CreationFirstRace = 0, CreationLastRace = 6, CreationRowSize = 29,
+        CreationWordIds = true, SlotGainFirstLevel = 1, SlotGainLastLevel = 29, SlotGainSpellLevels = 9,
+        CombatMap = GoldBox.Data.Dqk.DqkProgram.CombatMap11, TurnUndeadStride = 11, TurnUndeadLastRow = 13,
+        TurnUndeadFirstColumn = 0, TurnUndeadColumns = 11, AiStride = 6, AiFirstAttempt = 0, AiFirstRow = 0,
+    };
+
+    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12, Dkk110, Dqk11];
 
     /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> (as a module with no <c>vm</c>; whether module format 1.0 requires the name is backlog step 11).</summary>
     /// <exception cref="UnknownRulesProfileException">No such profile.</exception>
@@ -284,7 +320,7 @@ public static class PorRulesTables
         DsOffset = b,
         Spells = [.. Enumerable.Range(1, PorRulesProfiles.ForRules(profile).SpellCount).Select(id =>
         {
-            var e = U8s(ds, b + 16 * id, 16);
+            var e = SpellCells(ds, b, id, PorRulesProfiles.ForRules(profile).WideSpells);
             return new SpellEntry
             {
                 Id = id, CastClass = e[0], Level = e[1], RangeFixed = e[2], RangePerLevel = e[3], DurationFixed = e[4],
@@ -294,6 +330,19 @@ public static class PorRulesTables
         })],
         Source = StartExe,
     };
+
+    /// <summary>The 16 values of a spell entry in the 16-byte entries' order; <paramref name="wide"/>: DQK's 22 bytes.</summary>
+    private static int[] SpellCells(byte[] ds, int b, int id, bool wide)
+    {
+        if (!wide)
+            return U8s(ds, b + 16 * id, 16);
+        int at = b + 22 * id;
+        return
+        [
+            U16(ds, at), ds[at + 2], ds[at + 3], ds[at + 4], ds[at + 5], ds[at + 6], ds[at + 7], U16(ds, at + 8), U16(ds, at + 10),
+            U16(ds, at + 12), ds[at + 14], U16(ds, at + 15), ds[at + 17], ds[at + 18], U16(ds, at + 19), ds[at + 21],
+        ];
+    }
 
     public static ExperienceDocument DecodeExperience(byte[] ds, int b, string profile) => DecodeExperience(ds, b, PorRulesProfiles.ForRules(profile));
 
@@ -390,7 +439,7 @@ public static class PorRulesTables
             })],
         },
         ClassLevels = classLevels is { } cl
-            ? new ClassLevelTable { DsOffset = cl, Levels = U8s(ds, cl, ClassLevelTable.Classes) } : null,
+            ? new ClassLevelTable { DsOffset = cl, Levels = U8s(ds, cl, shape.ClassLevelCount) } : null,
         SlotGains = slotGains?.Select(t => new SlotGainTable
         {
             Class = t.Class,
@@ -420,6 +469,13 @@ public static class PorRulesTables
             Races = [.. Span(shape.CreationFirstRace, shape.CreationLastRace).Select(r =>
             {
                 int at = b + size * r, n = ds[at];
+                if (shape.CreationWordIds)
+                {
+                    if (2 * n >= size)
+                        throw new FormatException($"race {r}: {n} classes");
+                    var cells = Enumerable.Range(0, (size - 1) / 2).Select(i => U16(ds, at + 1 + 2 * i)).ToArray();
+                    return new RaceClasses { Race = r, Classes = cells[..n], Padding = cells[n..].Any(v => v != 0) ? cells[n..] : null };
+                }
                 if (n >= size)
                     throw new FormatException($"race {r}: {n} classes");
                 var pad = U8s(ds, at + 1 + n, size - 1 - n);
@@ -446,13 +502,18 @@ public static class PorRulesTables
         };
     }
 
-    public static AiStepsDocument DecodeAiSteps(byte[] ds, int b, string profile) => new()
+    public static AiStepsDocument DecodeAiSteps(byte[] ds, int b, string profile)
     {
-        Profile = profile,
-        DsOffset = b,
-        Rows = [.. Span(1, 6).Select(r => new AiStepRow { Row = r, Attempts = U8s(ds, b + 5 * r + 1, 5) })],
-        Source = StartExe,
-    };
+        var shape = PorRulesProfiles.ForRules(profile);
+        return new()
+        {
+            Profile = profile,
+            DsOffset = b,
+            Rows = [.. Enumerable.Range(shape.AiFirstRow, 6).Select(r => new AiStepRow
+                { Row = r, Attempts = U8s(ds, b + shape.AiStride * r + shape.AiFirstAttempt, shape.AiAttempts) })],
+            Source = StartExe,
+        };
+    }
 
     public static RandomItemsDocument DecodeRandomItems(byte[] ds, int b, string profile) => new()
     {
@@ -568,6 +629,21 @@ public static class PorRulesTables
                 foreach (var e in s.Spells)
                 {
                     w.Range("spell id", e.Id, 1, spellCount);
+                    if (PorRulesProfiles.ForRules(s.Profile).WideSpells)
+                    {
+                        int at = s.DsOffset + 22 * e.Id;
+                        w.U16(at, e.CastClass);
+                        w.U8s(at + 2, [e.Level, e.RangeFixed, e.RangePerLevel, e.DurationFixed, e.DurationPerLevel, e.Area], $"spell {e.Id}");
+                        w.U16(at + 8, e.Target);
+                        w.U16(at + 10, e.Save);
+                        w.U16(at + 12, e.SaveType);
+                        w.U8s(at + 14, [e.Effect], $"spell {e.Id}");
+                        w.U16(at + 15, e.WhenCast);
+                        w.U8s(at + 17, [e.CastTime, e.AiPriority], $"spell {e.Id}");
+                        w.U16(at + 19, e.Offensive);
+                        w.U8s(at + 21, [e.AiRadius], $"spell {e.Id}");
+                        continue;
+                    }
                     w.U8s(s.DsOffset + 16 * e.Id, [e.CastClass, e.Level, e.RangeFixed, e.RangePerLevel, e.DurationFixed,
                         e.DurationPerLevel, e.Area, e.Target, e.Save, e.SaveType, e.Effect, e.WhenCast, e.CastTime,
                         e.AiPriority, e.Offensive, e.AiRadius], $"spell {e.Id}");
@@ -585,7 +661,7 @@ public static class PorRulesTables
                 }
                 if (x.Increments is { } inc)
                 {
-                    w.Count("increments", inc.PerLevel.Length, xs.Classes);
+                    w.Count("increments", inc.PerLevel.Length, xs.IncrementRows);
                     for (int c = 0; c < inc.PerLevel.Length; c++)
                         w.I32(inc.DsOffset + 4 * c, inc.PerLevel[c]);
                 }
@@ -604,12 +680,13 @@ public static class PorRulesTables
                 }
                 break;
             case AiStepsDocument a:
+                var ai = PorRulesProfiles.ForRules(a.Profile);
                 w.Count("rows", a.Rows.Count, 6);
                 foreach (var r in a.Rows)
                 {
-                    w.Range("row", r.Row, 1, 6);
-                    w.Count($"row {r.Row} attempts", r.Attempts.Length, 5);
-                    w.U8s(a.DsOffset + 5 * r.Row + 1, r.Attempts, $"row {r.Row}");
+                    w.Range("row", r.Row, ai.AiFirstRow, ai.AiFirstRow + 5);
+                    w.Count($"row {r.Row} attempts", r.Attempts.Length, ai.AiAttempts);
+                    w.U8s(a.DsOffset + ai.AiStride * r.Row + ai.AiFirstAttempt, r.Attempts, $"row {r.Row}");
                 }
                 break;
             case RandomItemsDocument ri:
@@ -634,6 +711,16 @@ public static class PorRulesTables
                 foreach (var r in cr.ClassesByRace.Races)
                 {
                     w.Range("race", r.Race, firstRace, lastRace);
+                    if (PorRulesProfiles.ForRules(cr.Profile).CreationWordIds)
+                    {
+                        int row = cr.ClassesByRace.DsOffset + rowSize * r.Race, cells = (rowSize - 1) / 2;
+                        int[] ids = [.. r.Classes, .. r.Padding ?? new int[Math.Max(0, cells - r.Classes.Length)]];
+                        w.Count($"race {r.Race} classes and padding", ids.Length, cells);
+                        w.Put(row, (byte)r.Classes.Length);
+                        for (int i = 0; i < ids.Length; i++)
+                            w.U16(row + 1 + 2 * i, ids[i]);
+                        continue;
+                    }
                     int room = rowSize - 1 - r.Classes.Length;
                     if (room < 0 || r.Padding is { } rp && rp.Length != room)
                         throw w.Error($"race {r.Race}: {r.Classes.Length} classes and {r.Padding?.Length ?? 0} padding bytes do not fill {rowSize - 1}");
@@ -725,7 +812,7 @@ public static class PorRulesTables
         }
         if (l.ClassLevels is { } cl)
         {
-            w.Count("classLevels", cl.Levels.Length, ClassLevelTable.Classes);
+            w.Count("classLevels", cl.Levels.Length, shape.ClassLevelCount);
             w.U8s(cl.DsOffset, cl.Levels, "classLevels");
         }
         var gainShape = PorRulesProfiles.ForRules(l.Profile);

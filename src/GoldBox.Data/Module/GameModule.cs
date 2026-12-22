@@ -149,8 +149,16 @@ public sealed class GameModule : IGameContent
         return m;
     }
 
-    public AreaMap? LoadMap(int disk, int id) =>
-        MapDocument(id) is { } m && DiskMatches(ResourceKind.Map, m.Meta, disk) ? new AreaMap(PorModuleCodec.MapPlanes(m), id) : null;
+    public AreaMap? LoadMap(int disk, int id)
+    {
+        if (MapDocument(id) is not { } m || !DiskMatches(ResourceKind.Map, m.Meta, disk))
+            return null;
+        // Dark Queen's maps have their own size and one-bit barriers; every other program reads 16 × 16.
+        if (Game == GameProfiles.Dqk)
+            return new AreaMap(PorModuleCodec.MapPlanes(m), m.Width, m.Height, id) { OneBitBarriers = true };
+        return m is { Width: AreaMap.Size, Height: AreaMap.Size } ? new AreaMap(PorModuleCodec.MapPlanes(m), id)
+            : throw new FormatException($"map {id} is {m.Width} × {m.Height}: {Game.Title}'s maps are 16 × 16");
+    }
 
     public int? MapDisk(int id) => MapDocument(id) is { } m ? m.Meta?.Disk ?? 0 : null;
 
@@ -207,8 +215,8 @@ public sealed class GameModule : IGameContent
         }
         if (_itemsFile is not { Length: > 2 } f)
             return null;
-        // PoD's ITEMS has no header (2048 bytes, type 0 at offset 0: tpov_0079:0837 reads it whole into DS:94D6)
-        var table = Game == GameProfiles.Pod ? new BaseItemTable(f) : BaseItemTable.FromItemsFile(f);
+        // PoD's ITEMS and DQK's ITEMS.DAT have no header (2048 bytes, type 0 at offset 0: tpov_0079:0837 reads it whole into DS:94D6)
+        var table = Game == GameProfiles.Pod || Game == GameProfiles.Dqk ? new BaseItemTable(f) : BaseItemTable.FromItemsFile(f);
         return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : // SotSB's arrow, bolt and scroll types
             Game == GameProfiles.Pod ? table.WithPodTypes() :
             Game == GameProfiles.Cok || Game == GameProfiles.Dkk ? table.WithCokTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A

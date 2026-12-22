@@ -45,9 +45,9 @@ public sealed record PodTraceScenario(
 /// area, "Cnn:oooo:" the 510-byte party records, "Unn" the current member, "Fnn:" effects, "Inn:" items; and the
 /// "P:" lines (DS:A9F3–A9F7 after a change) with the index of the E line they precede.
 /// </summary>
-public sealed class PodTraceDump
+public class PodTraceDump
 {
-    public byte[] DsBytes { get; private set; } = [];
+    public byte[] DsBytes { get; protected set; } = [];
     public byte[] Globals { get; } = new byte[EclMemory.PodGlobalSize];
     public SortedDictionary<int, List<byte>> Records { get; } = [];
     public Dictionary<int, List<byte[]>> Effects { get; } = [];
@@ -68,6 +68,13 @@ public sealed class PodTraceDump
     public static PodTraceDump Read(string file)
     {
         var d = new PodTraceDump();
+        d.Load(file, 26);
+        return d;
+    }
+
+    protected void Load(string file, int dsBytes)
+    {
+        var d = this;
         int globals = 0;
         foreach (var raw in File.ReadLines(file))
         {
@@ -108,9 +115,8 @@ public sealed class PodTraceDump
             else if (l.StartsWith('U') && l.Length == 3)
                 d.Current = int.Parse(l[1..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
-        if (d.DsBytes.Length != 26 || globals != EclMemory.PodGlobalSize)
+        if (d.DsBytes.Length != dsBytes || globals != EclMemory.PodGlobalSize)
             throw new InvalidDataException($"{file} has no complete state dump (B: and 1,024 G: bytes)");
-        return d;
     }
 
     /// <summary>DS:A9F3–A9F7 as the program held them before E line <paramref name="n"/>.</summary>
@@ -127,15 +133,10 @@ public sealed class PodTraceDump
     }
 
     /// <summary>Copies the dump into <paramref name="vm"/>'s memory (globals, modes, position, wall set, party).</summary>
-    public void ApplyTo(EclVm vm)
+    public virtual void ApplyTo(EclVm vm)
     {
+        ApplyState(vm);
         var m = vm.Memory;
-        Globals.CopyTo(m.PodGlobals);
-        m.GameMode = GameMode;
-        m.PreviousGameMode = PreviousGameMode;
-        m.PodWallSet = WallSet;
-        SetPosition(m, Position);
-        vm.NewGameAlternate = Demo;
         var party = new EclParty();
         foreach (var (n, rec) in Records)
         {
@@ -148,6 +149,17 @@ public sealed class PodTraceDump
         }
         party.CurrentIndex = Current >= 0 ? Current : party.Members.Count > 0 ? 0 : -1;
         m.Party = party;
+    }
+
+    protected void ApplyState(EclVm vm)
+    {
+        var m = vm.Memory;
+        Globals.CopyTo(m.PodGlobals);
+        m.GameMode = GameMode;
+        m.PreviousGameMode = PreviousGameMode;
+        m.PodWallSet = WallSet;
+        SetPosition(m, Position);
+        vm.NewGameAlternate = Demo;
     }
 
     public static void SetPosition(EclMemory m, ReadOnlySpan<byte> p)
@@ -165,11 +177,30 @@ public sealed class PodTraceDump
 /// the instruction streams: PC, opcode, the six flags, script id (DS:C580) and game mode (DS:880C) before each
 /// instruction. Rolls are searched as for Curse and SotSB (the boot's RandSeed is not captured).
 /// </summary>
-public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
+public sealed class PodTraceReplay
 {
     private const int MaxAttempts = 20_000;
-    public string FixturesDir { get; } = fixturesDir;
-    public PorGameDirectory Game { get; } = game;
+    private readonly EclProfile _profile;
+    private readonly IEclScriptSource _scripts;
+    private readonly Func<int, AreaMap?> _map;
+    private readonly Func<string, PodTraceDump> _read;
+
+    public string FixturesDir { get; }
+
+    public PodTraceReplay(string fixturesDir, PorGameDirectory game)
+        : this(fixturesDir, EclProfiles.Pod110, game, PodTraceDump.Read, id =>
+            // GEO1 block as PoD's loader reads it (OVR 0x3D7C1: size 0x402, the planes from offset 2, the prefix ignored)
+            game.Dax("GEO1.DAX")?.Block(id) is { Length: 0x402 } b ? new AreaMap(b.AsSpan(2), id) : null)
+    {
+    }
+
+    /// <summary>Another game of Pools' family (Dark Queen): its profile, scripts, maps and dump reader.</summary>
+    public PodTraceReplay(string fixturesDir, EclProfile profile, IEclScriptSource scripts, Func<string, PodTraceDump> read,
+        Func<int, AreaMap?> map)
+    {
+        FixturesDir = fixturesDir;
+        (_profile, _scripts, _read, _map) = (profile, scripts, read, map);
+    }
 
     private sealed class RollNeeded(ushort range) : Exception
     {
@@ -270,11 +301,11 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
 
     private Attempt Run(PodTraceScenario s, PodTraceDump dump, IReadOnlyList<ushort> rollPrefix)
     {
-        var memory = new EclMemory(profile: EclProfiles.Pod110);
+        var memory = new EclMemory(profile: _profile);
         var host = new ScriptedEclHost { StopWhenInputMissing = true };
         var sink = new ListTraceSink();
         var modes = new ModeSink(memory);
-        var vm = new EclVm(memory, host) { Scripts = Game };
+        var vm = new EclVm(memory, host) { Scripts = _scripts };
         var at = new Attempt { Sink = sink, Modes = modes };
         vm.Trace = new Tee(new Tee(sink, modes), new Tee(new MapReads(memory, dump, () => sink.Steps.Count), new StartCheck(vm, dump, at)));
         dump.ApplyTo(vm);
@@ -316,7 +347,7 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
                         // the 3D move is checked against the trace's P: line after it.
                         at.Stop = vm.RunStepCommand(mem =>
                         {
-                            var map = mem.GameMode == 4 ? Geo(mem.PodGlobals[0x12]) : null;
+                            var map = mem.GameMode == 4 ? _map(mem.PodGlobals[0x12]) : null;
                             var kind = PodExplore.Step(mem, map, vm.CurrentScript);
                             if (kind is PodStepKind.Moved3D or PodStepKind.Blocked)
                             {
@@ -341,16 +372,11 @@ public sealed class PodTraceReplay(string fixturesDir, PorGameDirectory game)
         return at;
     }
 
-    /// <summary>GEO1 block <paramref name="id"/> as PoD's loader reads it (OVR 0x3D7C1: size 0x402, the four planes from
-    /// offset 2, the prefix ignored), or null.</summary>
-    private AreaMap? Geo(int id) =>
-        Game.Dax("GEO1.DAX")?.Block(id) is { Length: 0x402 } b ? new AreaMap(b.AsSpan(2), id) : null;
-
     private static bool Same(E9TraceLine t, EclTraceStep st, byte mode) =>
         t.Pc == st.Pc && t.Op == st.Op && t.Flags == E9TraceLine.PackFlags(st.FlagsIn)
         && (t.Script < 0 || t.Script == st.Script) && (t.Disk < 0 || t.Disk == mode);
 
-    private PodTraceDump Dump(PodTraceScenario s) => PodTraceDump.Read(Path.Combine(FixturesDir, s.TraceFile));
+    private PodTraceDump Dump(PodTraceScenario s) => _read(Path.Combine(FixturesDir, s.TraceFile));
 
     /// <summary>One replay with the given rolls, described at its first difference (for diagnosing a scenario).</summary>
     public string Probe(PodTraceScenario s, params ushort[] rolls)

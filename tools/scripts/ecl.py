@@ -15,6 +15,8 @@ Usage (run with ``python3 -I``; inputs are untrusted data):
     section 2, the C# profile ecl-cok-1.2).
     --vm dkk: Death Knights of Krynn v1.10 (PoD's rows, but 0C, 21 and 37;
     docs/re/survey-dkk.md section 3).
+    --vm dqk: The Dark Queen of Krynn v1.0-v1.1 (PoD's rows, an IF skips whole
+    instructions; docs/re/dqk-ecl.md section 4). GAMEDIR holds DISK3/ECL.GLB; ECLn is ECL1.
 
 GAMEDIR holds ECL1.DAX .. ECL8.DAX (any case).  ECLn may be given as "ECL3",
 "ECL3.DAX" or "3".  BLOCK is the DAX block id (= map/script id).
@@ -48,6 +50,7 @@ Mnemonics are our own.  Nothing from the game files is embedded here.
 """
 import collections
 import os
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -208,9 +211,35 @@ DKK_SKIP = dict(POD_SKIP)
 DKK_SKIP.update({0x0C: 3, 0x21: 3, 0x37: 3})
 
 
+# The Dark Queen of Krynn v1.0-v1.1 (docs/re/dqk-ecl.md section 4): an IF skips the whole instruction, lists included.
+DQK_VM_END = 0xAEE2
+SKIP_WHOLE = False
+
+
+class DqkEcl:
+    """ECL.GLB read like a DAX file; the scripts have no prefix, so two zero bytes stand in for it."""
+
+    def __init__(self, path):
+        self.path = path
+        with open(path, "rb") as f:
+            d = f.read()
+        n = struct.unpack_from("<H", d, 8)[0]
+        off = struct.unpack_from("<%dI" % (n + 1), d, 16)
+        k = struct.unpack_from("<H", d, off[0])[0]
+        ids = [struct.unpack_from("<HH", d, off[0] + 2 + 4 * i) for i in range(k)]
+        self._blocks = [(i, b"\0\0" + d[off[e]:off[e + 1]]) for i, e in ids]
+
+    def blocks(self):
+        return self._blocks
+
+
+def open_ecl(path):
+    return DqkEcl(path) if path.upper().endswith(".GLB") else dax.DaxFile(path)
+
+
 def use_vm(name):
-    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "cok", "pod" or "dkk")."""
-    global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME, TERMINATORS
+    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "cok", "pod", "dkk" or "dqk")."""
+    global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME, TERMINATORS, SKIP_WHOLE
     if name in ("sotsb", "cok"):      # CoK v1.2: SotSB's dispatcher and IF-skip chain (docs/re/cok-ecl.md 2.1-2.2)
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, SOTSB_OPS, SOTSB_SKIP, SOTSB_UNHANDLED_NAME
     elif name == "cotab":
@@ -221,8 +250,12 @@ def use_vm(name):
     elif name == "dkk":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, DKK_OPS, DKK_SKIP, POD_UNHANDLED_NAME
         TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (tpov_002f:2859 calls the EXIT handler)
+    elif name == "dqk":
+        BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, DQK_VM_END, POD_OPS, POD_SKIP, POD_UNHANDLED_NAME
+        TERMINATORS = TERMINATORS + (0x23,)
+        SKIP_WHOLE = True
     elif name != "por":
-        raise SystemExit("unknown --vm %s (por, sotsb, cotab, cok, pod, dkk)" % name)
+        raise SystemExit("unknown --vm %s (por, sotsb, cotab, cok, pod, dkk, dqk)" % name)
 
 
 IFS = range(0x16, 0x1C)
@@ -366,7 +399,7 @@ def decode_insn(b, off):
         if o.type not in (0, 1, 2, 3, 0x80, 0x81):
             ins.notes.append("operand type %02X (value undefined)" % o.type)
     ins.size = p - off
-    ins.skip_size = 1 + sum(sizes[:SKIP.get(op, 0)])
+    ins.skip_size = ins.size if SKIP_WHOLE else 1 + sum(sizes[:SKIP.get(op, 0)])
     return ins
 
 
@@ -605,7 +638,22 @@ def fmt_insn(ins, an=None, show_hex=False):
     return txt
 
 
+def dqk_ecl(gamedir):
+    """DISK3/ECL.GLB below the folder (any case), or None."""
+    for root in [gamedir] + sorted(os.path.join(gamedir, f) for f in os.listdir(gamedir)
+                                   if f.upper().startswith("DISK") and os.path.isdir(os.path.join(gamedir, f))):
+        for f in os.listdir(root):
+            if f.upper() == "ECL.GLB":
+                return os.path.join(root, f)
+    return None
+
+
 def find_ecl(gamedir, name):
+    if SKIP_WHOLE:
+        path = dqk_ecl(gamedir)
+        if path is None:
+            raise SystemExit("ECL.GLB not found in %s" % gamedir)
+        return path
     n = name.upper()
     if n.isdigit():
         n = "ECL" + n
@@ -618,6 +666,8 @@ def find_ecl(gamedir, name):
 
 
 def ecl_files(gamedir):
+    if SKIP_WHOLE:
+        return [p for p in [dqk_ecl(gamedir)] if p]
     out = []
     for f in sorted(os.listdir(gamedir), key=str.upper):
         u = f.upper()
@@ -688,7 +738,7 @@ def dis_block(b, show_hex=False, out=sys.stdout):
 # --------------------------------------------------------------------------
 def cmd_list(gamedir):
     for path in ecl_files(gamedir):
-        d = dax.DaxFile(path)
+        d = open_ecl(path)
         for bid, b in d.blocks():
             an = Analysis(b)
             vec = " ".join("%04X" % o.word for _i, o in vectors(b))
@@ -709,7 +759,7 @@ def cmd_list(gamedir):
 
 
 def cmd_dis(gamedir, name, bid, show_hex):
-    d = dax.DaxFile(find_ecl(gamedir, name))
+    d = open_ecl(find_ecl(gamedir, name))
     for i, b in d.blocks():
         if i == bid:
             print("; %s block %d" % (os.path.basename(d.path), bid))
@@ -739,7 +789,7 @@ def cmd_check(gamedir, verbose):
                                                        "ins", "herr", "serr", "haz"))
     for path in ecl_files(gamedir):
         fn = os.path.basename(path)
-        for bid, b in dax.DaxFile(path).blocks():
+        for bid, b in open_ecl(path).blocks():
             blocks += 1
             headers[(b[0] | b[1] << 8, tuple((ign, o.type) for ign, o in vectors(b)))] += 1
             an = Analysis(b)
@@ -853,7 +903,7 @@ def main(argv):
     if "--vm" in argv:
         i = argv.index("--vm")
         if i + 1 >= len(argv):
-            raise SystemExit("--vm needs a name (por, sotsb, cotab, cok, pod, dkk)")
+            raise SystemExit("--vm needs a name (por, sotsb, cotab, cok, pod, dkk, dqk)")
         use_vm(argv[i + 1])
         del argv[i:i + 2]
     if len(argv) < 3:

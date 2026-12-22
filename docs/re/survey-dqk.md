@@ -5,7 +5,8 @@ It covers no rules (combat, spells, THAC0). Facts marked **P** were read in the 
 by us. **C** marks facts taken from prior art without our own check. `[?]` means unverified.
 
 Target: v1.1, WizardWorks AD&D Collectors Edition Vol. 2 (`reverse-engineering/dos/original-images/dqok/`, see
-`SOURCES.txt`). v1.0 (1992-05) was compared where noted. The German release was not looked at.
+`SOURCES.txt`). v1.0 (1992-05) was compared where noted. The German release was only run through the
+importer (dqk-ecl.md section 10).
 
 All file offsets are into the unpacked files (`DQK.EXE`, `*.GLB`, `*.TLB`) as they come out of the installer.
 
@@ -64,8 +65,8 @@ What is different from PoR's DAX:
   decoder at `DQK.EXE` 0x3B8C; section 6).
 - **The 8-bit art is a separate container family.** It is not a DAX block type (section 5).
 
-v1.0 vs v1.1 (P): all `DISK2` art and `MONCHA.GLB` are byte-identical. `ECL.GLB` is 56 bytes shorter in v1.0 and
-decodes with the same opcode table. `GEO.GLB` differs in 4 bytes. `DQK.EXE` is 1,100 bytes shorter and has the same
+v1.0 vs v1.1 (P): all `DISK2` art and `MONCHA.GLB` are byte-identical. `ECL.GLB` is 56 bytes shorter in v1.0, 18 of its 47 scripts differ (dqk-ecl.md, top) and it
+decodes with the same opcode table. `GEO.GLB` differs in 4 bytes, all in map 38. `DQK.EXE` is 1,100 bytes shorter and has the same
 66-entry dispatcher (bound check at file 0x3292E).
 
 ## 2. HLIB container
@@ -286,8 +287,8 @@ CYD's notes say this table is Pools of Darkness's (C). Our counts agree with CYD
 
 ```
 offset  size     content
-0       u8       width  (10–39)
-1       u8       height (10–39)
+0       u8       height (10–39)   (corrected s234: dqk-ecl.md section 6)
+1       u8       width  (10–39)
 2       6        header bytes, meaning [?] (values 1–0x11, 0x20 and 0xFF seen; CYD: wall-set slots)
 8       w×h      plane 0  (PoR: walls N/E)
 8+n     w×h      plane 1  (PoR: walls S/W)
@@ -316,19 +317,22 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   (frames).
 - **Part header (8 bytes):** u16 height, i16 x, i16 y (hot spot), u8 width in units, u8 kind. VGA kinds count
   4-pixel units and store mode-X planes.
-- Kinds found, with counts over all files:
-  - 0x10 planar: 366
-  - 0x11 masked: 21
-  - 0x12 RLE: 78
-  - 0x15 keyed (0xFF transparent): 1,158
-  - 0x17 sprite runs: 197
-  - 0x18 colours: 175
-  - 0x19 not decoded, `[?]`: 7
-- The RLE kind 0x12 uses the same run rule as section 6 (C).
+- Kinds found, with counts over all files (s234, every part decoded: `DqkArt.cs`, `DqkArtTests`; the pixel order
+  confirmed by eye on rendered pictures). With h lines and w units, a picture is h × w × 4 bytes:
+  - 0x10 planar: 392. Four whole planes one after the other; column c of plane p is pixel 4c + p.
+  - 0x11 masked: 21. The AND mask (only 0 and 0xFF) in that order, then the pixels in that order.
+  - 0x12 RLE: 78. The run rule of section 6 without a size word. Unpacked, each **line** holds its four planes one
+    after the other (not whole planes). 39 parts have one pad byte.
+  - 0x15 keyed (0xFF see-through): 1,162. Ordered as 0x10.
+  - 0x17 sprite runs: 197. Plane after plane, line by line: 0 ends the line, below 0x80 copy that many bytes, from
+    0x80 skip 256 − c. 80 parts have one pad byte.
+  - 0x18 colours: 170.
+  - 0x19: 7, not a picture. `PICC` 160 parts 6, 7, 9, 11 are `02 01 00 00 00 00`; `FRAME` parts 20–22 are 6-byte rows
+    such as `2f 0f 70 00 00 00` `[?]` (perhaps lists that put other parts together).
 - **Colours entry (kind 0x18):** u8 flags, u8 0, u16 first, u16 count, u8 cycles, u8 0x18. Then come count × RGB
-  with **8 bits per gun**, cycles × 4 bytes of colour-cycle ranges, and count EGA nibbles. The EGA nibbles are the
-  16-colour version of each entry; the EGA install draws the VGA pictures through them (C). Entry sizes match this
-  formula in every case we checked (P).
+  with **8 bits per gun**, cycles × 4 bytes of colour-cycle ranges (flag, speed, first colour, count; flag and speed
+  named from their values `[?]`), and count EGA nibbles, high nibble first. The EGA nibbles are the 16-colour version
+  of each entry; the EGA install draws the VGA pictures through them (C). Two `TITLE` entries have one byte more.
 - Palette ranges are per library, for example:
   - combat icons: 144–255
   - wall sets: from 32
@@ -481,9 +485,9 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   - CLOCK's unit;
   - DELAY's units;
   - PROGRAM 0, 2 and 3.
-- The meaning of every special game-block cell, the 58 translated character fields, and the six GEO header bytes.
-- GEO edge wrap and the bit meanings, checked in the program.
-- The layouts of `SAVGAMA.QSV`, `VAULTA.DAT` and `ITEM.DAT`; the MONCHA tail.
+- The meaning of the six GEO header bytes (the special cells and the character fields: dqk-ecl.md sections 1–2, s234).
+- The map planes' bit meanings, checked in the program (the edges wrap at the map's size: dqk-ecl.md section 5).
+- The layout of `VAULTA.DAT` (`SAVGAMA.QSV`, `ITEM.DAT` and the MONCHA tail: dqk-ecl.md section 6, s234).
 - Whether on-screen text changes the case of script text. Overflow of long texts past the 40-byte slots.
 - Which files, if any, use the prefix-code text decoder in the library code.
 - The compiler (Borland C assumed). The obfuscation of the copy-protection headings.

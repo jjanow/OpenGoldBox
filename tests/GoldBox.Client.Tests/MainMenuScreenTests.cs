@@ -164,7 +164,7 @@ public class MainMenuScreenTests : IDisposable
         var scan = GameLibraryScan.Scan(_root);
         Assert.Empty(scan.NotMatched);
         Assert.Equal("dkk", Assert.Single(scan.Found).Id);
-        Assert.Equal(GameProfiles.All, MainMenuScreen.Listed); // every known game is offered
+        Assert.Equal(GameProfiles.All.Where(g => g.Importable), MainMenuScreen.Listed); // every playable game is offered
         Assert.Null(MainMenuScreen.Coming);
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
@@ -194,7 +194,7 @@ public class MainMenuScreenTests : IDisposable
         var s = new ClientSettings();
         GameLibraryScan.Apply(GameLibraryScan.Scan(Path.GetDirectoryName(Game("a folder with a rather long name/and another one below/pools", "pool4.cfg"))!), s);
         var menu = new MainMenuScreen(new Host(), s, _ => { }, _ => { }, start: _root, options: () => throw new InvalidOperationException(),
-            games: GameProfiles.All);
+            games: MainMenuScreen.Listed);
         Assert.Equal(10, menu.RowLines.Count());
         Assert.Equal(menu.RowLines.Count(), menu.RowLines.Distinct().Count());
         Assert.True(menu.RowLines.Max() < menu.NoteRow);

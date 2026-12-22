@@ -618,6 +618,51 @@ public static class EclProfiles
         },
     };
 
+    public const string Dqk11Name = "ecl-dqk-1.1";
+
+    /// <summary>
+    /// The Dark Queen of Krynn DOS v1.1 (docs/re/dqk-ecl.md; survey-dqk.md section 4): Pools of Darkness' VM in Borland C.
+    /// The same global area, cells and opcode roles; the script without a size word at $8000-$AEE2, the 414-byte record
+    /// behind the window, an IF-skip that takes whole instructions, its own LOADMON / COMBAT / LOADFILES / CALL 2, and
+    /// scripts 4 (new game) and 7 (demo). Offsets are DQK.EXE v1.1 file offsets.
+    /// </summary>
+    public static EclProfile Dqk11 { get; } = Pod110 with
+    {
+        Name = Dqk11Name,
+        ScriptPrefix = 0,
+        ScriptAreaSize = 0x2EE3,       // the classifier 0x40637: 12,003 bytes
+        Regions =
+        [
+            new("globals", 0x0001, 0x0400, 8, Saved: true),
+            new("record", 0x0401, 0x0800, 8, Saved: false),
+            new("script", 0x8000, 0xAEE2, 8, Saved: false),
+        ],
+        Opcodes = EclOpcodes.Dqk,
+        CallIds = new Dictionary<ushort, string>
+        {
+            [1] = "view refresh 0x41583: event byte read again; redraw when a redraw flag is set, then the wall ahead",
+            [2] = "one square forward 0x41446, wrapping at the map's own size; square byte, event byte and wall ahead read again",
+            [3] = "picture animation: the next frame of the loaded picture",
+        }.ToFrozenDictionary(),
+        ProgramIds = new Dictionary<ushort, string>
+        {
+            [0] = "the start / character menu",
+            [1] = "save, then the ending and quit (0x264F:03CB)",
+            [2] = "quit to DOS",
+            [3] = "0x4F66D (current character, 1): training [?]",
+            [9] = "camp (vector 2, the camp menu, vector 3 if interrupted), then EXIT only while $0024 = 1",
+        }.ToFrozenDictionary(),
+        CharacterView = EclCharacterView.DqkRecordWindow,
+        Handlers = EclHandlerSet.Dqk,
+        RecordSize = DqkRecord.Size,
+        // The area loop 0x32DED: Pools' with its own two start scripts.
+        AreaLoop = Pod110.AreaLoop with
+        {
+            NewGameScript = 4,
+            NewGameAlternateScript = 7,
+        },
+    };
+
     private static readonly Dictionary<string, EclProfile> All = new(StringComparer.Ordinal)
     {
         [Por13.Name] = Por13,
@@ -626,6 +671,7 @@ public static class EclProfiles
         [Cok12.Name] = Cok12,
         [Dkk110.Name] = Dkk110,
         [Pod110.Name] = Pod110,
+        [Dqk11.Name] = Dqk11,
     };
 
     /// <summary>

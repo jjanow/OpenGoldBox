@@ -231,6 +231,7 @@ public sealed class CreatureLayout
         0x1B7 => Sotsb,
         0x1FE => Pod,
         0x1B4 => Dkk,
+        0x19E => Dqk,
         _ => null,
     };
 
@@ -765,5 +766,85 @@ public sealed class CreatureLayout
         [CreatureField.DamageBonus] = S(0x1FA, 2),
         [CreatureField.Hp] = S(0x1FC),
         [CreatureField.Movement] = S(0x1FD),
+    });
+
+    /// <summary>
+    /// The Dark Queen of Krynn v1.1, 414 bytes (docs/re/dqk-ecl.md section 2). Pinned by the VM's window routines
+    /// (DQK.EXE file 0x406CD, 0x41E1E), LOADMON's builder 0x42CBC, DAMAGE, ADDEXP and ADDNPC; the fields no VM routine touches
+    /// are placed by the community's record map (gbc.zorbus.net, survey-dqk.md section 6), which agrees everywhere the program
+    /// was read. Race, class, gender, alignment, status and hostile are words with values below 256: the field is the low
+    /// byte. The name is a C string. The known spells are 128 bits at 0x157 (<see cref="DqkRecord.KnownSpells"/>), not a byte
+    /// per spell, so <see cref="CreatureField.SpellsKnown"/> is absent.
+    /// </summary>
+    public static CreatureLayout Dqk { get; } = new("DQK", 0x19E, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.NextPointer] = S(0x000, 4),
+        [CreatureField.EffectListPointer] = S(0x004, 4),
+        [CreatureField.ItemListPointer] = S(0x008, 4),
+        [CreatureField.ReadiedPointers] = S(0x00C, 52),
+        [CreatureField.CombatPointer] = S(0x040, 4),
+        [CreatureField.Experience] = S(0x044, 4),     // ADDEXP 0x434A0
+        [CreatureField.Steel] = S(0x04C, 2),          // window 0x14B-0x150, ROB 0x4150F
+        [CreatureField.Gems] = S(0x04E, 2),
+        [CreatureField.Jewelry] = S(0x050, 2),
+        [CreatureField.Age] = S(0x052, 2),            // window 0xB0
+        [CreatureField.XpBase] = S(0x054, 2),
+        [CreatureField.Encumbrance] = S(0x056, 2),
+        [CreatureField.Race] = S(0x058),              // window 0xAD
+        [CreatureField.Class] = S(0x05A),             // window 0xAE
+        [CreatureField.UndeadTurnIndex] = S(0x05C),   // LOADMON's builder 0x42D8F
+        [CreatureField.Gender] = S(0x060),            // window 0x166
+        [CreatureField.Alignment] = S(0x062),         // window 0x167
+        [CreatureField.Status] = S(0x064),            // window 0x1ED
+        [CreatureField.Hostile] = S(0x066),           // window 0x1EF
+        [CreatureField.Name] = S(0x068, 16),          // the text store 0x41D0E: 15 characters and a 0
+        [CreatureField.AbilitiesPermanent] = S(0x078, 6, 2), // window 0x10-0x1B; the sheet 0x5D644 draws the odd byte
+        [CreatureField.Abilities] = S(0x079, 6, 2),
+        [CreatureField.StrengthExceptional] = S(0x084),      // the sheet 0x5D5AB: drawn beside the current strength 0x79
+        [CreatureField.StrengthExceptionalPermanent] = S(0x085),
+        [CreatureField.Thac0Base] = S(0x087),
+        [CreatureField.CureDiseaseUses] = S(0x088),
+        [CreatureField.HpMax] = S(0x089),             // window 0xB2
+        [CreatureField.Size] = S(0x08A),
+        [CreatureField.Saves] = S(0x08B, 5),          // the save 0x8576
+        [CreatureField.MovementBase] = S(0x090),      // window 0x137
+        [CreatureField.LevelHighest] = S(0x091),
+        [CreatureField.LevelAtChange] = S(0x092),
+        [CreatureField.ThiefSkills] = S(0x093, 8),    // window 0x13B-0x142
+        [CreatureField.Npc] = S(0x09B),               // ADDNPC 0x43388
+        [CreatureField.Levels] = S(0x0A5, 7),         // window 0x151-0x157: cleric, knight, fighter, paladin, ranger, mage, thief
+        [CreatureField.LevelsOld] = S(0x0AC, 7),      // window 0x158-0x15E
+        [CreatureField.BaseAttacks] = S(0x0B3, 2),
+        [CreatureField.BaseDice] = S(0x0B5, 2),
+        [CreatureField.BaseSides] = S(0x0B7, 2),
+        [CreatureField.BaseBonus] = S(0x0B9, 2),
+        [CreatureField.AcBase] = S(0x0BB),            // window 0x170
+        [CreatureField.HpHighest] = S(0x0BE),
+        [CreatureField.ItemUsability] = S(0x0BF),
+        [CreatureField.HpRolled] = S(0x0C0),
+        [CreatureField.IconBody] = S(0x0C4),
+        [CreatureField.IconOrder] = S(0x0C5),         // LOADMON's builder 0x42DD9
+        [CreatureField.ItemCount] = S(0x0C9),
+        [CreatureField.HandsUsed] = S(0x0CA),
+        [CreatureField.SaveBonus] = S(0x0CB),
+        [CreatureField.MagicResistance] = S(0x0CC),   // window 0x1EB
+        [CreatureField.SpellsMemorised] = S(0x0CE, 137), // window 0x1E-0xAA, SPELL 0x432A0: 0xCE + i, i = 0..0x88
+        [CreatureField.ClericSlots] = S(0x167, 7),
+        [CreatureField.DruidSlots] = S(0x170, 3),
+        [CreatureField.MageSlots] = S(0x179, 9),
+        [CreatureField.InPlay] = S(0x18B),            // window write 0x1ED
+        [CreatureField.AutoCombat] = S(0x18C),
+        [CreatureField.Thac0] = S(0x18D),
+        [CreatureField.Ac] = S(0x18E),
+        [CreatureField.AcRear] = S(0x18F),
+        [CreatureField.Attacks] = S(0x190, 2),
+        [CreatureField.Dice] = S(0x192, 2),
+        [CreatureField.Sides] = S(0x194, 2),
+        [CreatureField.DamageBonus] = S(0x196, 2),
+        [CreatureField.Hp] = S(0x198),                // window 0x1FC
+        [CreatureField.Movement] = S(0x199),
+        [CreatureField.KnightOrder] = S(0x19A),       // window 0xC8
+        [CreatureField.Deity] = S(0x19B),             // window 0xC9 (a word)
+        [CreatureField.Robe] = S(0x19D),              // window 0xCA
     });
 }

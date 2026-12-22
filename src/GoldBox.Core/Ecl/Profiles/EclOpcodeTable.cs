@@ -15,8 +15,9 @@ public sealed class EclOpcodeTable
     /// <param name="ifSkip">256 entries: operands the IF-skip consumes after each opcode.</param>
     /// <param name="unhandledNames">Mnemonics for opcodes with no handler that still have a name.</param>
     public EclOpcodeTable(IReadOnlyList<EclOpcodeInfo?> rows, IReadOnlyList<int> ifSkip,
-        IReadOnlyDictionary<byte, string>? unhandledNames = null)
+        IReadOnlyDictionary<byte, string>? unhandledNames = null, bool skipsVariadicTail = false)
     {
+        SkipsVariadicTail = skipsVariadicTail;
         if (rows.Count != 256 || ifSkip.Count != 256)
             throw new ArgumentException("an opcode table has 256 rows and 256 skip counts");
         _rows = [.. rows];
@@ -33,6 +34,12 @@ public sealed class EclOpcodeTable
 
     /// <summary>Operands the IF-skip consumes after opcode <paramref name="op"/>.</summary>
     public int SkipCount(byte op) => _skip[op];
+
+    /// <summary>
+    /// The IF-skip steps over a variadic opcode's tail too (Dark Queen 0x41645: the fixed part, then the count from its last
+    /// fixed operand, then that many more). The earlier games stop inside or after the fixed part.
+    /// </summary>
+    public bool SkipsVariadicTail { get; }
 
     /// <summary>Mnemonic, also for opcodes with no handler.</summary>
     public string Name(byte op) =>

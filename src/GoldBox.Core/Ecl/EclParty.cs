@@ -229,9 +229,11 @@ public sealed class EclCharacter
     public void SetDWord(CreatureRef field, uint value) =>
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(Record.AsSpan(OffsetOf(field), 4), value);
 
-    /// <summary>The name of a raw record (Pascal string at offset 0), as <see cref="Name"/>.</summary>
+    /// <summary>The name of a raw record (Pascal string at offset 0; Dark Queen a C string at 0x68), as <see cref="Name"/>.</summary>
     public static string NameOf(byte[] record)
     {
+        if (record.Length == DqkRecord.Size)
+            return DqkRecord.Name(record);
         int n = record.Length == 0 ? 0 : Math.Min(Math.Min((int)record[0], MaxNameLength), record.Length - 1);
         var c = new char[n];
         for (int i = 0; i < n; i++)
@@ -242,11 +244,13 @@ public sealed class EclCharacter
     /// <summary>The name in a sentence or a title: some shipped names end in a space ("GARIN "), which would part it from what follows.</summary>
     public string NameInText => Name.TrimEnd();
 
-    /// <summary>Name: Pascal string at offset 0 (length byte ≤ 15, then the characters, rest zero).</summary>
+    /// <summary>Name: Pascal string at offset 0 (length byte ≤ 15, then the characters, rest zero); Dark Queen: a C string at 0x68.</summary>
     public string Name
     {
         get
         {
+            if (Record.Length == DqkRecord.Size)
+                return DqkRecord.Name(Record);
             int n = Math.Min((int)Record[0], MaxNameLength);
             var c = new char[n];
             for (int i = 0; i < n; i++)
@@ -256,6 +260,11 @@ public sealed class EclCharacter
         set
         {
             var s = value.Length > MaxNameLength ? value[..MaxNameLength] : value;
+            if (Record.Length == DqkRecord.Size)
+            {
+                DqkRecord.SetName(Record, s);
+                return;
+            }
             Array.Clear(Record, 0, 1 + MaxNameLength);
             Record[0] = (byte)s.Length;
             for (int i = 0; i < s.Length; i++)

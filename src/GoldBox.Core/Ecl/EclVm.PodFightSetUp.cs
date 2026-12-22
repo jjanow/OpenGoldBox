@@ -17,7 +17,7 @@ public sealed partial class EclVm
             HostCall("LoadMonster", [Num(id), Num(pic), Num(s)], () => rec is null ? "none" : rec.Name,
                 () => rec = Host.PodLoadMonster(id, pic, s));
             return rec;
-        }, Diag);
+        }, Diag, DqkHandlers);
         PodMonstersLoaded = loaded;
         PodIconSlot = slot;
         PodMonsters.AddRange(added);

@@ -362,12 +362,13 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
 
 - Any size: DQK is up to 39 × 39, and FRUA areas are 11–50 per side with at most 576 cells. Each layer is a row-major
   array of `width × height` integers, x east and y south (`geo-format.md`).
-- `edges`: `wrap` (PoR), `solid` (DQK `[?]`), `none`.
+- `edges`: `wrap` (PoR; DQK wraps at the map's own size, dqk-ecl.md section 5), `solid`, `none`.
 - **Layers are named, and the rules profile interprets them.** Every square stores its own four faces, because PoR's
   one-way walls come from faces that disagree. PoR uses wall type and barrier per face, plus the event byte. FRUA uses
   `wallN..W` (graphic) and `doorN..W` (door kind: secret, locked, wizard-locked, key n, blocked, false), plus
   `eventSlot`, `backdrop` and `zone`. A layer the profile does not know is kept and ignored.
-- `raw.header`: bytes before the planes that are not decoded. PoR has a 2-byte size word; DQK has 6 bytes `[?]`.
+- `raw.header`: bytes before the planes that are not decoded. PoR has a 2-byte size word; DQK has 8 (height, width, 6 bytes `[?]`).
+  DQK's barriers use one bit of each pair (1 = open).
 - PoR layers hold the **stored** values (wall nibbles, the 2-bit barrier of every face, the event byte), not what
   the engine's accessors compute: a face with no wall reads as passable whatever its barrier bits say, and those bits
   are kept so the block rebuilds.
@@ -639,6 +640,9 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
 
 Tables the rules profile needs, read by the importer from the player's program.
 
+`rules/specialItems.json` (DQK, `SpecialItemsDocument`): INV's list. `firstCell` is the VM cell of the first special item
+and `names` the names in cell order; item k is held while cell `firstCell` + k is not 0 (`ShellAdventure.SpecialItemList`).
+
 **As built for PoR:** `rules/program.json` (`ProgramRulesDocument`) holds the program's **data segment raw**
 (DS:0000 to the end of START.EXE's load image) and the DS offsets of the tables, located through the code at import
 (`PorProgram` / `PorSpellData`): spells, experience, the three effect name lists, AI steps, random items, turn undead,
@@ -662,6 +666,7 @@ ints (unsigned or signed bytes as the program reads them, words, signed dwords);
 | `rules/levelStats.json`, Curse's fields | `classLevels` 3EBB, `slotGains` 42BC + 99 × class, `mageSlotRows` 44AB | `classLevels`: a byte per class 0..7 (s116); `slotGains` (s117): per casting class (0, 3, 4, 5) the slots gained at levels 2..12 for spell levels 1..5 (cell = `dsOffset` + level × 5 + spell level; the tails of the experience rows); `mageSlotRows` (s117): 641 raw bytes from 44AB as the item handler reads them. No `clericSlots` / `mageSlots` (PoR's totals). `re/cotab-program-tables.md` section 4 |
 | `rules/creation.json` (Curse only, s117) | race / class list 3FFA (14 × race) | `classesByRace`: races 1..7, each the class-combination ids the race may take (the row's count byte is their number; non-zero bytes after the ids kept as `padding`). Schema `rules-creation.schema.json` |
 | CoK (`cok-1.2`, s218) | spells 31B3, experience 3C65 (row × 0x63), THAC0 3882 (× 13), saves 4056 (× 0x3C), thief 3908 / 3970 / 397B, `slotGains` 3C8E + 0x63 × row, creation 3A50 (15 × race) | Curse's shapes with these changes: 107 spells; `experience.json` and `slotGains` `class` is CoK's experience row 0..9 (re/cok-program-tables.md section 2: cleric of good / of neutrality, fighter, knight of the Crown / Sword / Rose, ranger, White Robe, other robes, thief); levels to 12; thief races 0..6; `creation.json` races 0..6, 15-byte rows. No `turnUndead.json` or `combatMap.json` yet `[?]` |
+| DQK (`dqk-1.1`, s234) | spells 27E9 (22 × id), experience 0852 (row × 0x4C) and increments 028C, THAC0 6359 (× 22), saves 13CC (× 0x6E), thief 641C / 64B4 / 64BF (one row and cell before the C tables), `slotGains` 0B8C + 0x105 × table, creation 0328 (29 × race), turning 5A5F, AI steps 5DB4 (6 × row) | 127 spells (six fields are words in the program); seven classes, the knight 1; `slotGains` are whole counts for levels 1–29 × 9, `class` = experience row, `dsOffset` its slot table; creation ids are words; AI rows and attempts from 0; `rules/recalc.json` carries the other tables (docs/re/dqk-program-tables.md) |
 | `rules/recalc.json` (SotSB, s156) | the program's bytes 44AD..5A2D the record recalculations can reach (`SotsbRecalc.ReachStart` / `ReachEnd`) | runs (`dsOffset`, hex `bytes`) of the cells no other rules file or the class bits DS:4C92 own: what a level, race or ability outside a table reads (the tables stay in `levelStats.json` / `spells.json`). `SotsbRecalcRules` rebuilds the segment from these files and `records/itemTypes.json` (class bits, table at DS:7524); without the file those cells read 0. PoD (`pod-1.10`, s176): the cells DS:652A..7CDE + the ITEMS tail past DS:94D6 + 0x800 (`PodRecalcRules`); a PoD kit built from a module (`PodFight.Kit(GameModule)`, `PodGame.Kit`) runs its recalculation on that rebuilt segment (s185). Schema `rules-recalc.schema.json` |
 | `rules/recalc.json` (CoK, `cok-1.2`, s227) | the program's bytes at DS:0B6E..0B89, 0F5A..12E2, 2010..2018, 31B3..47FF and the ITEMS tail 6086..6885 | the same runs: what the recalculation, Train, K, Create and Modify read that no other rules file or the class bits DS:38EA own (hit dice, knight minimums, names, Modify's keypad keys, creation's limits, learn rows). `CokRecalcRules` rebuilds the segment; without the file (a module imported before s227) those screens need the game folder |
 | `rules/startMenu.json` (SotSB only, s156) | the program's bytes the start menu's routines (Create, Modify, Train, H, the Curse import) read outside 44AD..5A2D | runs (`table`, `dsOffset`, hex `bytes`): the hit dice DS:09B0 / 09B7, the class, race, alignment and gender names DS:0B8B..0E5F, Modify's keypad keys DS:341E. `SotsbStartMenuRules` writes them over the recalculations' rebuilt segment; without the file those entries refuse. Schema `rules-start-menu.schema.json` |

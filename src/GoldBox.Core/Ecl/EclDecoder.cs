@@ -128,7 +128,9 @@ public static class EclDecoder
             }
         }
         ins.Size = p - off;
-        ins.SkipSize = 1 + sizes.Take(profile.Opcodes.SkipCount(ins.Op)).Sum();
+        ins.SkipSize = profile.Opcodes.SkipsVariadicTail && info.Variadic != EclVariadic.None
+            ? ins.Size
+            : 1 + sizes.Take(profile.Opcodes.SkipCount(ins.Op)).Sum();
         return ins;
     }
 

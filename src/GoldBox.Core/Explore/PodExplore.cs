@@ -36,6 +36,8 @@ public enum PodRedraw
 /// (<see cref="EclMemory.PodGlobals"/>, <see cref="EclMemory.Position"/>, <see cref="EclMemory.GameMode"/>) and the
 /// loaded map (<see cref="AreaMap"/>, the program's far pointer DS:A9EA: four 256-byte planes, as PoR's GEO).
 /// Drawing, delays and sounds are the host's (rule (b)); where the program calls them is said in each routine.
+/// Dark Queen has the same routines (DQK.EXE v1.1: forward key 0x43A6A, 3D move 0x43B26, overland move 0x43C07, command loop
+/// 0x43DC5, step 0x441B3); they differ only in the map's own size and one-bit barriers (<see cref="AreaMap"/>).
 /// </summary>
 public static class PodExplore
 {
@@ -178,9 +180,9 @@ public static class PodExplore
         if (Passage(map, script, (sbyte)p.X, (sbyte)p.Y, p.Facing) == 0)
             return false;
         int x = (sbyte)p.X + Dx[p.Facing], y = (sbyte)p.Y + Dy[p.Facing];
-        if (x > 15) { p.X = 15; g[EdgeByte] = 1; }
+        if (x >= map.Width) { p.X = (byte)(map.Width - 1); g[EdgeByte] = 1; }
         if (x < 0) { p.X = 0; g[EdgeByte] = 1; }
-        if (y > 15) { p.Y = 15; g[EdgeByte] = 1; }
+        if (y >= map.Height) { p.Y = (byte)(map.Height - 1); g[EdgeByte] = 1; }
         if (y < 0) { p.Y = 0; g[EdgeByte] = 1; }
         return g[EdgeByte] != 0;
     }
@@ -238,10 +240,10 @@ public static class PodExplore
     {
         var p = m.Position;
         sbyte x = (sbyte)(p.X + Dx[p.Facing]), y = (sbyte)(p.Y + Dy[p.Facing]);
-        if (x < 0) x = 15;
-        if (x > 15) x = 0;
-        if (y < 0) y = 15;
-        if (y > 15) y = 0;
+        if (x < 0) x = (sbyte)(map.Width - 1);
+        if (x >= map.Width) x = 0;
+        if (y < 0) y = (sbyte)(map.Height - 1);
+        if (y >= map.Height) y = 0;
         p.X = (byte)x;
         p.Y = (byte)y;
         p.WallAhead = Wall(map, script, x, y, p.Facing);
@@ -305,10 +307,7 @@ public static class PodExplore
                 {
                     foreach (var who in party)
                     {
-                        ushort age = (ushort)(who.Record[0xB0] | who.Record[0xB1] << 8);
-                        age++;
-                        who.Record[0xB0] = (byte)age;
-                        who.Record[0xB1] = (byte)(age >> 8);
+                        who.SetWord(CreatureField.Age, (ushort)(who.Word(CreatureField.Age) + 1));
                     }
                     c[6] -= ClockLimits[6];
                     year = true;

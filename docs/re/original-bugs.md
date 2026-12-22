@@ -796,6 +796,7 @@ Tests: `DkkCampProgramTests` (the program's FIX with `AsProgram`), `DkkCampFixTe
 | Appraise, Keep with no items | The new gem or jewel is lost when the member carries nothing (`tpov_009d:0dc2`), as in Champions | It is kept | `CokShop.Appraise` | dkk-routine-ledger.md |
 | Constitution above 19 | The bonus a level (`tpov_00cf:3c02`) is an unset byte, so Restoration can take any number off the rolled hit points | 19's bonus | `DkkTempleSpells.ConAdjust` | dkk-routine-ledger.md |
 | The vault's money after leaving | It stays in the pool (`tpov_0032:000e`), where a fight's share would count it and hand it out again | The pool is emptied | `ClientPlayer.DkkVault` | dkk-routine-ledger.md |
+| The vault holds the last shop's stock | Saving to a slot other than the current one copies the vault file through the shared treasure list (`tpov_005a:2e1d`, then `:302d`), which that path doesn't empty first `[?]`; a shop's stock left in it is written as the vault. Players of the 1992 game report it | The vault belongs to the save and never passes through the list | `PorGame.DkkVaultFile` | read s234 |
 | Experience share with nobody left | Division by 0 (`tpov_003b:0000`) ends the program, as in Champions | The share is 0 | `AfterCombat.ShareCok` | dkk-routine-ledger.md |
 
 Tests: `DkkTownProgramTests`, `DkkTownScreenTests`.
@@ -847,3 +848,15 @@ Tests: `DkkLiveWiringTests.Mind_Blank_keeps_the_mind_free`, `DkkSpellProgramTest
 | Bug | What the original does | What we do | Code | Spec |
 |---|---|---|---|---|
 | Old encumbrance under the coin list | View's Drop, the vault's Deposit and the money trade redraw only the money lines (Pool of Radiance 0x21547, the later games the same), so ENCUMBRANCE keeps its old value until the page is opened again | It changes with every drop or deposit | `CharacterView.DropMoney`, `CombatItemScreens.ChooseCoins` | `MoneyTradeProgramTests`, `FightDropPageTests` |
+
+## The Dark Queen of Krynn (script machine, s234)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Dark Queen: a saving throw against script damage hits the wrong people | DAMAGE (0x4256C) with a saving throw runs the "one at random" branch when the script says everyone, and everyone when it says one at random; the branches without a saving throw are right, and so are Pools of Darkness' and the other Krynn games' | Each script line hits whom it names | `EclVm.PodDamage` | dqk-ecl.md section 5 |
+| Dark Queen: CMPAND never matches a text | With a text operand it compares the addresses of two text slots, which always differ | The texts are compared | `EclVm.Pod.cs` CMPAND | dqk-ecl.md section 5 |
+| Dark Queen: an NPC who can't join | With eight in the party ADDNPC (0x4333F) marks the current member as an NPC instead (Pools of Darkness' bug, carried over) | Nobody joins, nobody changes | `EclVm.DqkAddNpc` | dqk-ecl.md section 5 |
+| Dark Queen: the Sahuagin Lord comes unarmed | Its record in MONCHA.GLB (27) carries an item behind an item count of 0, so the loader skips it (v1.0, v1.1). The German release has the count at 2 and both items | `[?]` open: give the two items at import, with step 6's fights | `DqkImporter.Monsters` notes it | dqk-ecl.md section 6 |
+| Dark Queen: no saving throws from level 19 | The saving-throw rows of levels 19 to 21 are zeros in every class, and every higher level reads row 21 (DS:13CC, v1.1): the character's five save numbers become 0 | `[?]` open: use level 18's row, once step 6 has read the save roll | not hosted yet; the tables import as they are | dqk-program-tables.md section 4 |
+
+Tests: `DqkProfileTests`.

@@ -72,12 +72,13 @@ public sealed partial class EclMemory
 
     private void PodCall(string name, params int[] args) => PodRoutine?.Invoke(name, args);
 
-    /// <summary>The program's region classifier <c>tpov_0055:05b3</c> (OVR 0x6B9E): 0 globals, 1 record window, 2 script, 4 none.</summary>
-    public static int PodRegionClass(ushort a) => a switch
+    /// <summary>The program's region classifier <c>tpov_0055:05b3</c> (OVR 0x6B9E): 0 globals, 1 record window, 2 script, 4 none.
+    /// Dark Queen's (0x40637) is the same with a longer script area.</summary>
+    public int PodRegionClass(ushort a) => a switch
     {
         >= 0x0001 and <= 0x0400 => 0,
         >= 0x0401 and <= 0x0800 => 1,
-        >= 0x8000 and <= 0x9DFF => 2,
+        >= 0x8000 when a - 0x8000 < _script.Length => 2,
         _ => 4,
     };
 
@@ -92,6 +93,7 @@ public sealed partial class EclMemory
     private ushort? PodCell(ushort a) => PodRegionClass(a) switch
     {
         0 => _podGlobals[a - 1],
+        1 when _dqk => DqkWindowRead(a),
         1 => PodRecord(a) is { } r && a - 0x401 < r.Length ? r[a - 0x401] : null,
         2 => _script[a - 0x8000],
         _ => null,
@@ -131,10 +133,13 @@ public sealed partial class EclMemory
                     case 0x0032: return Position.WallAhead;   // DS:A9F6 (tpov_012a:05b9)
                     case 0x0034: return (ushort)(sbyte)Position.X;
                     case 0x0035: return (ushort)(sbyte)Position.Y;
+                    case 0x003D when _dqk: return DqkSquareByte; // DS:C9F4
                 }
                 if (word && a == 0x0400)
                     Diag("(b) word read at $0400 touches one byte past the global area (a heap neighbour)");
                 return word ? (ushort)(_podGlobals[a - 1] | (_podGlobals[a] << 8)) : HpByteRead(a, _podGlobals[a - 1]);
+            case 1 when _dqk:
+                return DqkWindowRead(a);
             case 1:
             {
                 // tpov_0055:05ff (OVR 0x6BEA): the record copied to a stack buffer, 1 or 2 bytes from offset a − $401.
@@ -193,7 +198,10 @@ public sealed partial class EclMemory
                 PodGlobalWrite(a, value, word);
                 return;
             case 1:
-                PodRecordWrite(a, value);
+                if (_dqk)
+                    DqkWindowWrite(a, value);
+                else
+                    PodRecordWrite(a, value);
                 return;
             case 2:
             {
@@ -245,7 +253,8 @@ public sealed partial class EclMemory
                     if (value == 0)
                     {
                         GameMode = 3;
-                        PodWallSet = 0;
+                        if (!_dqk) // Dark Queen's writer 0x41F93 keeps the loaded wall set
+                            PodWallSet = 0;
                     }
                     else
                         GameMode = 4;
@@ -262,7 +271,7 @@ public sealed partial class EclMemory
                 PodMoved = 1;
                 break;
             case 0x003A:
-                if (value != g(0x39) && value < 5)
+                if (value != g(0x39) && value < (_dqk ? 7 : 5))
                 {
                     PodCall("tpov_017e:004b", value == 4 ? 0 : value, 2);
                     PodCall("root:3acd");
@@ -385,6 +394,8 @@ public sealed partial class EclMemory
                     return "";
                 if (PodRecord(a) is not { } r)
                     return "";
+                if (_dqk)
+                    return DqkRecord.Name(r);
                 for (int i = 0; i < r[0] && 1 + i < r.Length; i++)
                     sb.Append((char)r[1 + i]);
                 return sb.ToString();
@@ -412,6 +423,15 @@ public sealed partial class EclMemory
                     }
                     PodStore(_podGlobals, at, i < text.Length ? (byte)text[i] : (byte)0, "globals", (ushort)(a + i));
                 }
+                return;
+            case 1 when a == 0x401 && _dqk:
+                if (Party?.Current is { } named)
+                {
+                    named.Name = text;
+                    Written?.Invoke(new EclMemoryWrite(a, "record", 0, (ushort)named.Name.Length));
+                }
+                else
+                    PodRecord(a);
                 return;
             case 1 when a == 0x401:
                 if (PodRecord(a) is { } r)

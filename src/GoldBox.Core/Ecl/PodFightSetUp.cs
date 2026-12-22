@@ -24,6 +24,12 @@ public static class PodFightSetUp
     /// <summary>DS:08DD: the combat icon per terrain.</summary>
     public static readonly byte[] Pictures = [0x3B, 0x06, 0x02, 0x08, 0x3B];
 
+    /// <summary>Dark Queen DS:75AA (words): the monster per terrain ($003A 0-6); DS:75B8 has the same numbers as pictures.</summary>
+    public static readonly byte[] DqkMonsters = [20, 20, 42, 17, 61, 21, 7];
+
+    /// <summary>Dark Queen: the terrain whose fighters are the enemy's (0x41AF8); the others join the party's side.</summary>
+    public const int DqkHostileTerrain = 5;
+
     public const int TerrainGlobal = 0x39, Status = 0x1ED, Npc = 0x147, IconSlot = 0x19C;
 
     /// <summary>The most fighters the routine adds (the counter's bound, 10).</summary>
@@ -37,28 +43,32 @@ public static class PodFightSetUp
     /// slot) → its record (with its <see cref="EclCharacter.Items"/> and <see cref="EclCharacter.Effects"/>).</param>
     /// <returns>The records added, in list order (none when the loader gives none).</returns>
     public static List<EclCharacter> Run(EclParty party, byte terrain, ref int loaded, ref int slot,
-        Func<byte, byte, int, EclCharacter?> load, Action<string>? diag = null)
+        Func<byte, byte, int, EclCharacter?> load, Action<string>? diag = null, bool dqk = false)
     {
         var added = new List<EclCharacter>();
-        if (terrain >= Monsters.Length)
+        byte[] monsters = dqk ? DqkMonsters : Monsters, pictures = dqk ? DqkMonsters : Pictures;
+        int most = dqk ? 50 : 63;
+        if (terrain >= monsters.Length)
         {
             diag?.Invoke($"PoD tpov_0055:1740: terrain {terrain} past the DS:08D8 table (machine artifact); no fighters added");
             return added;
         }
         var saved = party.Current;
-        var rec = load(Monsters[terrain], Pictures[terrain], slot);
+        var rec = load(monsters[terrain], pictures[terrain], slot);
         if (rec is null)
         {
-            diag?.Invoke($"PoD tpov_0055:1740: the host loaded no monster {Monsters[terrain]}; no fighters added");
+            diag?.Invoke($"PoD tpov_0055:1740: the host loaded no monster {monsters[terrain]}; no fighters added");
             return added;
         }
-        rec.Record[Status] = 9;
-        rec.Record[Npc] |= 0x32;
-        rec.Record[IconSlot] = (byte)slot;
+        rec[CreatureField.Status] = 9;
+        rec[CreatureField.Npc] |= 0x32;
+        rec[CreatureField.IconOrder] = (byte)slot;
+        if (dqk)
+            rec[CreatureField.Hostile] = (byte)(terrain == DqkHostileTerrain ? 1 : 0); // 0x419CE: Pools keeps the record's
         party.Members.Add(rec);
         added.Add(rec);
         loaded = (byte)(loaded + 1); // DS:C595 is a byte: 255 wraps to 0 and the copies go on
-        for (int k = 2; k <= MaxFighters && loaded < 63; k++)
+        for (int k = 2; k <= MaxFighters && loaded < most; k++)
         {
             var copy = new EclCharacter(rec.Record, rec.Record.Length, rec.Layout);
             copy.CopyHpFrom(rec);

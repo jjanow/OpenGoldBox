@@ -300,7 +300,8 @@ public sealed partial class EclMemory
         _sotsb = Profile.Handlers == EclHandlerSet.Sotsb;
         _cotab = Profile.Handlers == EclHandlerSet.Cotab;
         _cok = Profile.Handlers == EclHandlerSet.Cok;
-        _pod = Profile.Handlers == EclHandlerSet.Pod;
+        _dqk = Profile.Handlers == EclHandlerSet.Dqk;
+        _pod = _dqk || Profile.Handlers == EclHandlerSet.Pod;
         _dkk = Profile.Handlers == EclHandlerSet.Dkk;
         if (_pod)
         {

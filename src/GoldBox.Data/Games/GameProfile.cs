@@ -193,7 +193,34 @@ public static class GameProfiles
         Importable = true,
     };
 
-    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk];
+    /// <summary>
+    /// The Dark Queen of Krynn (DOS v1.1; docs/re/survey-dqk.md): no DAX files, one HLIB library per kind in <c>DISK1</c>-<c>DISK3</c>
+    /// below the program (<see cref="Dqk.DqkFiles"/>). <c>goldbox-import dqk</c> writes the content part
+    /// (<see cref="Module.Dqk.DqkImporter"/>); <see cref="Importable"/> stays false until the Client hosts the game (step 6).
+    /// v1.0 has the same art and monsters and an older program; the German release its own text.
+    /// </summary>
+    public static GameProfile Dqk { get; } = new()
+    {
+        Id = "dqk",
+        Title = "The Dark Queen of Krynn",
+        Rules = Module.Dqk.DqkProgramImport.Profile,
+        Vm = EclProfiles.Dqk11Name,
+        Disks = 1,                 // one library per kind
+        ConfigFile = "DQK.CFG",    // DISK1; INSTALL writes it
+        MarkerFiles = [Data.Dqk.DqkFiles.Program],
+        RecordSize = 0x19E,
+        SaveSize = Data.Dqk.DqkSave.Size,
+        ReleaseFile = Data.Dqk.DqkFiles.Program,
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["3b41fb06a045568b0c35098a104499d489d8a5c0ef0dd48a039387ba2393ba58"] = "1.1",
+            ["b39d85ea51475e8b94b19556871bc124b50f91fe71b0590772eb03fe886408d6"] = "1.0",
+            ["0ed3f1f446d28fdaf52d0f4f99ace0b0c45711c0d535135c8897fffe9594fe63"] = "1.0-de",
+        },
+        Importable = false,
+    };
+
+    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk, Dqk];
 
     /// <summary>The profile with this id, or null; a module without <c>game</c> is PoR's (written before s84).</summary>
     public static GameProfile? ById(string? id) =>

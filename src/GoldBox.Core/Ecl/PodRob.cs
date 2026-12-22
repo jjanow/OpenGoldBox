@@ -14,8 +14,9 @@ public static class PodRob
     /// </summary>
     public static void Money(EclCharacter m, byte pct)
     {
+        int money = m.Record.Length == DqkRecord.Size ? m.OffsetOf(CreatureField.Steel) : PodRecord.Money; // Dark Queen 0x4150F
         for (int k = 0; k < 3; k++)
-            m.SetWord(PodRecord.Money + 2 * k, EclPartyRules.RobMoney(m.Word(PodRecord.Money + 2 * k), pct));
+            m.SetWord(money + 2 * k, EclPartyRules.RobMoney(m.Word(money + 2 * k), pct));
     }
 
     /// <summary>

@@ -40,6 +40,7 @@ public static class ModuleSchemas
         ("rules-start-menu.schema.json", typeof(Sotsb.StartMenuCellsDocument)),
         ("rules-view.schema.json", typeof(ViewTablesDocument)),
         ("rules-overland-picture.schema.json", typeof(OverlandPictureDocument)),
+        ("rules-special-items.schema.json", typeof(SpecialItemsDocument)),
         ("overland.schema.json", typeof(OverlandDocument)),
         ("pcsound.schema.json", typeof(PcSoundDocument)),
         ("amiga-sound.schema.json", typeof(AmigaSoundDocument)),

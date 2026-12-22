@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SpecialItemsDocument",
+  "type": "object",
+  "properties": {
+    "firstCell": {
+      "type": "integer"
+    },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "firstCell",
+    "names"
+  ]
+}

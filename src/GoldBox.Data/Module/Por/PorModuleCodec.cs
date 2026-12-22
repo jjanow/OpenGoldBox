@@ -43,8 +43,19 @@ public static class PorModuleCodec
     {
         if (block.Length != PorGeo.BlockSize)
             throw new FormatException($"GEO{disk} block {id} is {block.Length} bytes, expected {PorGeo.BlockSize}");
-        const int n = AreaMap.PlaneSize;
-        var p = block.AsSpan(2);
+        return MapFromPlanes(block, 2, AreaMap.Size, AreaMap.Size, disk, new SourceRef { Container = $"GEO{disk}.DAX", Block = id });
+    }
+
+    /// <summary>
+    /// The same document for a map of any size: <paramref name="head"/> header bytes, then four planes of
+    /// <paramref name="width"/> × <paramref name="height"/> bytes (Dark Queen: 8 header bytes, docs/re/dqk-ecl.md section 6).
+    /// </summary>
+    public static MapDocument MapFromPlanes(byte[] block, int head, int width, int height, int disk, SourceRef source)
+    {
+        int n = width * height;
+        if (block.Length != head + 4 * n)
+            throw new FormatException($"{source.Container} block {source.Block} is {block.Length} bytes, expected {head + 4 * n}");
+        var p = block.AsSpan(head);
         var layers = MapLayers.ToDictionary(l => l, _ => new int[n]);
         for (int i = 0; i < n; i++)
         {
@@ -61,28 +72,26 @@ public static class PorModuleCodec
         }
         return new MapDocument
         {
-            Width = AreaMap.Size,
-            Height = AreaMap.Size,
+            Width = width,
+            Height = height,
             Edges = "wrap",
             Layers = layers,
-            Raw = new MapRaw { Header = block[..2] },
+            Raw = new MapRaw { Header = block[..head] },
             Meta = new ResourceMeta { Disk = disk },
-            Source = new SourceRef { Container = $"GEO{disk}.DAX", Block = id },
+            Source = source,
         };
     }
 
-    /// <summary>The four planes of a 16 × 16 PoR map document (1024 bytes, as <see cref="AreaMap"/> holds them).</summary>
+    /// <summary>The four planes of a map document, width × height bytes each (as <see cref="AreaMap"/> holds them).</summary>
     public static byte[] MapPlanes(MapDocument m)
     {
-        if (m.Width != AreaMap.Size || m.Height != AreaMap.Size)
-            throw new FormatException($"a PoR map is 16 × 16, not {m.Width} × {m.Height}");
-        const int n = AreaMap.PlaneSize;
+        int n = m.Width * m.Height;
         int[] L(string name) => m.Layers.TryGetValue(name, out var a) && a.Length == n
             ? a : throw new FormatException($"map layer {name} missing or not {n} values");
         var wn = L("wallN"); var we = L("wallE"); var ws = L("wallS"); var ww = L("wallW");
         var bn = L("barrierN"); var be = L("barrierE"); var bs = L("barrierS"); var bw = L("barrierW");
         var ev = L("event");
-        var planes = new byte[AreaMap.PlanesLength];
+        var planes = new byte[4 * n];
         for (int i = 0; i < n; i++)
         {
             planes[i] = (byte)((wn[i] & 15) << 4 | (we[i] & 15));

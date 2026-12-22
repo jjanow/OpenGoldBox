@@ -366,6 +366,17 @@ The same trace for DKoK (s231):
 - **Driving.** `dkk_trace_boot.sh`, `dkk_trace_keys.sh`, `dkk_trace_fight.sh`; keys, traces, saves and the import fixtures:
   `tests/fixtures-private/dkk/dosbox-v1.10/README.md`.
 
+## The Dark Queen of Krynn (v1.1)
+
+The same trace for DQK (s234):
+
+- **Test copy.** `tools/scripts/dqk_dosbox_game.py` builds it: `DISK1`-`DISK3`, `DQK.CFG` (VGA, silent, saves in `SAVE\`), the
+  journal word patched at DQK.EXE 0x390FC / 0x3911A, the shipped save as `SAVE\SAVGAMA.QSV`. The file must be there when
+  DOSBox-X starts (it caches the folder), and the load menu lists only `.QSV`.
+- **Hook.** DQK.EXE 0x32C85 in the run loop becomes `INT 65h`; `tools/dosbox/ecltrace_dqk.s` writes the lines (its header
+  lists the cells), in DKoK's format with word-wide script cells.
+- **Replay.** `DqkTraceReplayTests` (`PodTraceReplay`); keys and recipe: `tests/fixtures-private/dqk/dosbox-v1.1/README.md`.
+
 ## Stack residue probe
 
 Three routines read a local byte before writing it: TREASURE's item type ([bp−0x65], a second roll of 48/49),

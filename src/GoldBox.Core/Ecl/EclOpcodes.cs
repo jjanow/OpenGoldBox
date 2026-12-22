@@ -112,6 +112,12 @@ public static class EclOpcodes
     /// </summary>
     public static EclOpcodeTable Dkk { get; } = BuildDkkTable();
 
+    /// <summary>
+    /// The Dark Queen of Krynn table (v1.1, docs/re/dqk-ecl.md section 4; <see cref="EclProfiles.Dqk11"/>): Pools of Darkness' rows
+    /// under the dispatcher table 0x32A54, and an IF-skip (0x41645) that steps over every opcode whole.
+    /// </summary>
+    public static EclOpcodeTable Dqk { get; } = BuildDqkTable();
+
     /// <summary>Handler info, or null for an opcode with no handler (0x1F, ≥ 0x3E).</summary>
     public static EclOpcodeInfo? Get(byte op) => Por13.Get(op);
 
@@ -263,6 +269,20 @@ public static class EclOpcodes
         Skip(5, 0x2E);
         Skip(6, 0x1E);
         return new EclOpcodeTable(t, skip);
+    }
+
+    private static EclOpcodeTable BuildDqkTable()
+    {
+        // The dispatcher table 0x32A54 handles 0x00-0x41, every one in the role Pools' handler has (dqk-ecl.md section 4).
+        var t = Build();
+        for (int op = 0; op < 256; op++)
+            t[op] = Pod.Get((byte)op);
+        // IF-skip 0x41645, the jump table 0x4166A (opcodes 0x01-0x41): each opcode's own operand count, the variadic
+        // ones included (their fixed part here; the tail through <see cref="EclOpcodeTable.SkipsVariadicTail"/>).
+        var skip = new int[256];
+        for (int op = 1; op <= 0x41; op++)
+            skip[op] = t[op]?.FixedCount ?? 0;
+        return new EclOpcodeTable(t, skip, skipsVariadicTail: true);
     }
 
     private static EclOpcodeInfo?[] Build()

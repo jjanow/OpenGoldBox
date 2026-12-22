@@ -2352,10 +2352,13 @@ public sealed partial class EclVm
     {
         byte next = FetchByte(Pc, "skipped opcode");
         int n = Profile.Opcodes.SkipCount(next);
-        int p = Pc + 1;
-        for (int k = 0; k < n; k++)
+        var full = Profile.Opcodes.Get(next);
+        int p = Pc + 1, tail = 0;
+        for (int k = 0; k < n + tail; k++)
         {
             byte t = FetchByte(p, "skipped operand type");
+            if (k == n - 1 && Profile.Opcodes.SkipsVariadicTail && full is { Variadic: not EclVariadic.None })
+                tail = SkippedCount(p, t); // Dark Queen 0x41645: the last fixed operand's value, then that many more
             p += t switch
             {
                 1 or 2 or 3 or 0x81 => 3,
@@ -2363,13 +2366,21 @@ public sealed partial class EclVm
                 _ => 2,
             };
         }
-        var full = Profile.Opcodes.Get(next);
         if (full is not null && n != full.FixedCount)
             Diag($"IF skips {Profile.Opcodes.Name(next)} with a short operand count: resumes inside its operands");
         // DOSBox (load_saveA / load_saveB captures): after an IF skipped a GOTO, the next instruction's "previous
         // opcode" (DS:6F7E) was the skipped GOTO, not the IF: the skip leaves the skipped opcode in DS:6F7F.
         Opcode = next;
         Pc = (ushort)p;
+    }
+
+    /// <summary>The value of a skipped variadic opcode's count operand at <paramref name="p"/>, low byte.</summary>
+    private int SkippedCount(int p, byte type)
+    {
+        int lo = FetchByte(p + 1, "skipped count");
+        if (type is not (1 or 3))
+            return lo;
+        return Memory.ReadTyped((ushort)(lo | FetchByte(p + 2, "skipped count") << 8), type) & 0xFF;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

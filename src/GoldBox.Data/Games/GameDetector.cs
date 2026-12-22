@@ -32,6 +32,14 @@ public static class GameDetector
     {
         if (!Directory.Exists(folder))
             return new GameDetection(null, null, $"{folder} is not a folder");
+        if (Data.Dqk.DqkFiles.IsGame(folder)) // HLIB libraries instead of DAX files: only the Dark Queen has them
+        {
+            var dqk = GameProfiles.Dqk;
+            string? version = dqk.KnownReleases.GetValueOrDefault(
+                Convert.ToHexStringLower(SHA256.HashData(new Data.Dqk.DqkFiles(folder).Read(dqk.ReleaseFile)!)));
+            return new GameDetection(dqk, version, $"{dqk.Title}: {dqk.ReleaseFile}, ECL.GLB" +
+                                                   (version is null ? $" (release not known by its {dqk.ReleaseFile})" : $" (v{version})"));
+        }
         var files = Directory.EnumerateFiles(folder)
             .GroupBy(f => Path.GetFileName(f).ToUpperInvariant())
             .ToDictionary(g => g.Key, g => g.First());

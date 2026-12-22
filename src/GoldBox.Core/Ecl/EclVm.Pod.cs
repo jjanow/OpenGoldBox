@@ -14,7 +14,7 @@ namespace GoldBox.Core.Ecl;
 public sealed partial class EclVm
 {
     /// <summary>True for PoD's handler set.</summary>
-    private bool PodHandlers => Profile.Handlers == EclHandlerSet.Pod;
+    private bool PodHandlers => Profile.Handlers is EclHandlerSet.Pod or EclHandlerSet.Dqk;
 
     // ---- PoD VM state (program variables the handlers keep; dumpable for a trace replay) --------------------------------
 
@@ -194,7 +194,10 @@ public sealed partial class EclVm
                 PodLoadChar();
                 return null;
             case EclOpcodes.LoadMon:
-                PodLoadMon();
+                if (DqkHandlers)
+                    DqkLoadMon();
+                else
+                    PodLoadMon();
                 return null;
             case EclOpcodes.SetupMon:
             {
@@ -206,6 +209,11 @@ public sealed partial class EclVm
                 byte ahead = 255;
                 HostCall("DistanceAhead", [], () => Num(ahead), () => ahead = Host.PodDistanceAhead());
                 SetG(0x36, Math.Min(ahead, G(0x37))); // capped by byte 0x37 as tpov_0055:03d7 left it (outdoors 2)
+                if (DqkHandlers && G(0x37) == 0x10)
+                {
+                    SetG(0x36, 2); // Dark Queen 0x430DC
+                    SetG(0x37, 2);
+                }
                 PodEncounterDrawFlags(sprite, picture); // PoD tpov_0055:046d's flags (EclVm.PodFightSetUp.cs)
                 HostCall("SetupMonster", [Num(sprite), Num(G(0x36)), Num(picture)], null,
                     () => Host.SetupMonster(sprite, G(0x36), picture));
@@ -323,7 +331,7 @@ public sealed partial class EclVm
             case EclOpcodes.PSurprise:
             {
                 // tpov_0040:1677: the six flags cleared, the "Yes No" menu; Yes → "=", No → "≠".
-                Array.Clear(Flags);
+                PodClearFlags();
                 bool yes = false;
                 HostCall("YesNo", [], () => yes ? "yes" : "no", () => yes = Host.YesNo());
                 Flags[yes ? FlagEq : FlagNe] = true;
@@ -595,14 +603,19 @@ public sealed partial class EclVm
         PodMonstersLoaded = 0;
         PodMonstersPresent = false;
         PodIconSlot = 8;
+        DqkMonsterQueue.Clear();
         Array.Clear(PodTreasureMoney);
         PodTreasureItems.Clear();
     }
 
+    /// <summary>CMPAND's and YESNO's reset: Dark Queen (0x322E4, 0x330E8) clears four of the six flags, so &lt;= and &gt;= stay
+    /// as the last compare left them (seen in the golden trace).</summary>
+    private void PodClearFlags() => Array.Clear(Flags, 0, DqkHandlers ? 4 : Flags.Length);
+
     /// <summary>CMPAND <c>tpov_0040:0af9</c>: two equality tests, each on numbers or on texts (string slots in order).</summary>
     private void PodCmpAnd()
     {
-        Array.Clear(Flags);
+        PodClearFlags();
         bool first, second;
         int textSlot = 1;
         if (_slotType[1] < 0x80)
@@ -632,6 +645,8 @@ public sealed partial class EclVm
         }
         else
         {
+            if (DqkHandlers)
+                LoadingSave = false; // Dark Queen 0x42FD2 clears DS:B1ED before the init, so $0097-$00C8 are cleared
             LoadScript(script);
             _pendingNotLoaded = false;
         }
@@ -648,6 +663,11 @@ public sealed partial class EclVm
     private void PodLoadFiles()
     {
         byte map = PodByte(1), walls = PodByte(2);
+        if (DqkHandlers)
+        {
+            DqkLoadFiles(map, walls);
+            return;
+        }
         if (map < 127 && G(0x21) != 0)
         {
             SetG(0x12, map);
@@ -693,6 +713,8 @@ public sealed partial class EclVm
         else
         {
             Memory.PodView.LoadedPicture = null; // PoD tpov_0040:11fd: tpov_0111:096e before the fight
+            if (DqkHandlers)
+                DqkBuildQueue();
             PodCombatFighters(); // PoD tpov_0040:1278 → tpov_0055:1740 (EclVm.PodFightSetUp.cs)
             screen = "fight";
         }
@@ -709,8 +731,8 @@ public sealed partial class EclVm
             if (party.Current is null && party.Members.Count > 0)
                 party.CurrentIndex = 0;
         }
-        if (Profile.AreaLoop.CombatEndGameModes is { } modes)
-            Memory.GameMode = G(0x21) == 0 ? modes.ViewFlagClear : modes.ViewFlagSet;
+        if (Profile.AreaLoop.CombatEndGameModes is { } modes) // Dark Queen 0x3253B: the first only while $0024 = 1 too
+            Memory.GameMode = G(0x21) == 0 && (!DqkHandlers || G(0x23) == 1) ? modes.ViewFlagClear : modes.ViewFlagSet;
         SetG(0x18, (byte)(G(0x18) & 1));
         Memory.PodView.PictureDropped(); // PoD tpov_0040:11fd's end: DS:C56E (2) := 0, DS:C584 := 0
     }
@@ -798,12 +820,14 @@ public sealed partial class EclVm
                 var p = Memory.Position;
                 Memory.PodLineHold(); // tpov_0055:1285 does not draw the line
                 sbyte x = (sbyte)p.X, y = (sbyte)p.Y;
+                // Dark Queen 0x41446 wraps at the map's own size.
+                int right = DqkHandlers ? Memory.DqkMapSize.Width - 1 : 15, bottom = DqkHandlers ? Memory.DqkMapSize.Height - 1 : 15;
                 switch (p.Facing)
                 {
-                    case 0: y = (sbyte)(y < 1 ? 15 : y - 1); break;
-                    case 2: x = (sbyte)(x >= 15 ? 0 : x + 1); break;
-                    case 4: y = (sbyte)(y >= 15 ? 0 : y + 1); break;
-                    case 6: x = (sbyte)(x < 1 ? 15 : x - 1); break;
+                    case 0: y = (sbyte)(y < 1 ? bottom : y - 1); break;
+                    case 2: x = (sbyte)(x >= right ? 0 : x + 1); break;
+                    case 4: y = (sbyte)(y >= bottom ? 0 : y + 1); break;
+                    case 6: x = (sbyte)(x < 1 ? right : x - 1); break;
                 }
                 p.X = (byte)x;
                 p.Y = (byte)y;
@@ -933,6 +957,11 @@ public sealed partial class EclVm
     private void PodAddNpc()
     {
         byte id = PodByte(1), morale = PodByte(2);
+        if (DqkHandlers)
+        {
+            DqkAddNpc(id, morale);
+            return;
+        }
         var party = Memory.Party ??= new EclParty();
         bool loaded = false;
         var npc = Game.PodNpcLoader.AddNpc(party, Memory.PodGlobals, id, morale, k =>
@@ -959,7 +988,7 @@ public sealed partial class EclVm
             for (int i = 0; i < party.Members.Count; i++)
             {
                 var m = party.Members[i];
-                string name = new(m.Record.AsSpan(1, Math.Min((int)m.Record[0], 40)).ToArray().Select(b => (char)b).ToArray());
+                string name = DqkHandlers ? m.Name : new(m.Record.AsSpan(1, Math.Min((int)m.Record[0], 40)).ToArray().Select(b => (char)b).ToArray());
                 if (name == text && m[CreatureField.Npc] > 0x7F)
                 {
                     r = m[CreatureField.InPlay] == 0 ? i | 0x80 : i;
@@ -1020,7 +1049,8 @@ public sealed partial class EclVm
                 var m = party.Members[i];
                 if (m[CreatureField.InPlay] == 0)
                     continue;
-                int k = Array.IndexOf(m.Record, spell, m.OffsetOf(CreatureField.SpellsMemorised), 0x8D);
+                int k = Array.IndexOf(m.Record, spell, m.OffsetOf(CreatureField.SpellsMemorised),
+                    DqkHandlers ? 137 : 0x8D); // Dark Queen 0x432A0: slots 0..0x88
                 if (k >= 0)
                 {
                     slot = k - m.OffsetOf(CreatureField.SpellsMemorised);
@@ -1036,7 +1066,7 @@ public sealed partial class EclVm
     {
         PodClearMonsters();
         byte s = PodByte(1);
-        if (s == 0 || s > 11)
+        if (s == 0 || s > (DqkHandlers ? 9 : 11)) // Dark Queen 0x4363E: nine sets
             s = 1;
         // The stock: ids DS:[0017 + j] for j = DS:[0001 + s] .. DS:[000C + s] (the program's tables, read through the
         // host); each as TREASURE builds it, byte 0x35 &= 0xF8, on the front of the treasure list.
@@ -1120,7 +1150,7 @@ public sealed partial class EclVm
             m.SetDWord(CreatureField.Experience, m.DWord(CreatureField.Experience) + amount / (uint)classes);
             byte train = 0;
             HostCall("CanTrain", [m.Name], () => Num(train), () => train = Host.PodCanTrain(m));
-            m[PodRecord.CanTrain] = train;
+            m[DqkHandlers ? DqkRecord.CanTrain : PodRecord.CanTrain] = train;
         }
     }
 }
