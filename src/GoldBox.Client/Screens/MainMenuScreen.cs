@@ -73,7 +73,7 @@ public sealed class MainMenuScreen : IScreen
     /// <param name="resume">CONTINUE: plays the game (its id) from the save (its path); null: no CONTINUE row.</param>
     /// <param name="savesRoot">The player's saves root (default <see cref="ClientSettings.SavesFolder"/>).</param>
     /// <param name="title">A game's title picture (its id), called off the UI thread; null: no pictures.</param>
-    /// <param name="titleRun">Puts 16 colours into the frame's palette and gives the run's first index (the title
+    /// <param name="titleRun">Puts 16 or 32 colours into the frame's palette and gives the run's first index (the title
     /// pictures' dimmed palette).</param>
     public MainMenuScreen(IScreenHost host, ClientSettings settings, Action<string> play, Action<string> characters,
         Func<IScreen>? options = null, string? problem = null, string? start = null, Action? saved = null,

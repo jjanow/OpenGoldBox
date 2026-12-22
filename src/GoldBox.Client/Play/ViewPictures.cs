@@ -271,6 +271,22 @@ public sealed class ViewPictures
         return true;
     }
 
+    /// <summary>
+    /// Champions' party marker on the overland (<see cref="CokOverland.MarkerCell"/>): <c>CURSOR</c> block 1 at
+    /// (<paramref name="x"/>, <paramref name="y"/>), DOS's in either art (the Amiga disks hold no such file), its
+    /// see-through colour left showing the map. False when the content has no such block.
+    /// </summary>
+    public bool DrawOverlandMarker(IndexedFrame f, int x, int y)
+    {
+        if (_content?.Picture("CURSOR", CokOverland.MarkerBlock) is not [{ Items: [var px, ..] } p, ..])
+            return false;
+        for (int r = 0; r < p.Height; r++)
+            for (int c = 0; c < p.Width; c++)
+                if (px[r * p.Width + c] != CokOverland.MarkerTransparent && x + c < f.Width && y + r < f.Height)
+                    f[x + c, y + r] = px[r * p.Width + c];
+        return true;
+    }
+
     private int Base(PorArtImage img) => img.Variant == "dos" || _paletteBase is null ? 0 : _paletteBase(img.PaletteRgb);
 
     /// <summary>The first screen index of <paramref name="img"/>'s palette run (0 for DOS art).</summary>

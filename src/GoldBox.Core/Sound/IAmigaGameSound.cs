@@ -19,6 +19,15 @@ public interface IAmigaGameSound
     /// <summary>The wait after <paramref name="word"/> still holds.</summary>
     bool Waiting(int word);
 
+    /// <summary>
+    /// The title song started (<paramref name="song"/>: the DOS program's song number, 1 for Champions of Krynn's only one,
+    /// docs/re/sound.md section 13.7). A device whose title song is one of its words does nothing here.
+    /// </summary>
+    void StartSong(int song) { }
+
+    /// <summary>The song of <see cref="StartSong"/> stopped (the title left).</summary>
+    void StopSong() { }
+
     /// <summary>Everything stopped (leaving the Amiga device).</summary>
     void StopAll();
 

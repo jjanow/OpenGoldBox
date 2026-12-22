@@ -546,6 +546,8 @@ public sealed class ExploreScreen : IScreen
         if (click.Right)
             return AutomapOn?.Invoke() == true && click.Y < MenuRow * 8 && click.X < 17 * 8 ? GameAction.Automap : null; // the automap (QoL)
         int col = click.X / 8, row = click.Y / 8;
+        if (_window.Wide && _game.OnOverland && _window.Travel(click.X, click.Y) is { } onMap)
+            return onMap; // Champions' overland: the big map
         if (_window.Wide)
             return row == MenuRow && WordAt(Commands, col) is { } bigCmd ? CommandAction(Commands[bigCmd]) : null; // no view or party list under it
         if ((_game.OnOverland ? _window.Travel(click.X, click.Y) : ViewWindow.ViewClick(click.X, click.Y)) is { } move)

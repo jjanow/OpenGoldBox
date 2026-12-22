@@ -282,7 +282,7 @@ public static class EffectLabels
                 t[id] = l;
         // routines new in CoK, by section 2's descriptions. 7 is the kenders' weapon blow (tpov_0065:0208: next to the
         // other 1d6 + Strength, else 1d4 + 1 + Dexterity), carried for good; CoK's spell table also gives 7 as Faerie
-        // Fire's effect (spell 79, offensive), which would show the kender as cursed. [?] what Faerie Fire adds in CoK.
+        // Fire's effect (spell 79, offensive), which would show the kender as cursed; that spell's routine tpov_00ba:42de is empty, so nothing adds 7 but the kender's own.
         t[7] = N("WEAPON BLOW");
         t[4] = N("BLINDS/BOLTS");
         t[67] = N("DISARMS");

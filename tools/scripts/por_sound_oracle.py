@@ -68,6 +68,11 @@ GAMES = {
     0x344E: {'game': 'sotsb', 'init': 0x00FB, 'command': 0x0020, 'suspend': 0x00CB, 'mode': 0x741A, 'saved': 0x741B,
              'flag': 0x741C, 'gate': 0x014E, 'tune': 0x0140, 'tunes': 13,
              'modes': {'speaker': 4, 'tandy': 3, 'off': 5, 'adlib': 2}},
+    # Champions v1.2 (sound.md section 13.5): SotSB's mode numbers (DS:577A; 0 C/MS and 1 Roland play the effects on the
+    # speaker as 2 AdLib does); commands 13 and 14 play nothing.
+    0x12C5: {'game': 'cok', 'init': 0x0105, 'command': 0x0020, 'suspend': 0x00DA, 'mode': 0x577A, 'saved': 0x577B,
+             'flag': 0x577C, 'gate': 0x0156, 'tune': 0x0148,
+             'modes': {'speaker': 4, 'tandy': 3, 'off': 5, 'adlib': 2}},
 }
 # Curse's mode numbers (DS:5C04); PoR's are in CommandOracle.
 COTAB_MODES = {'speaker': 0, 'tandy': 1, 'off': 2}
@@ -501,7 +506,7 @@ def main(argv):
     if '--commands' in argv:
         argv = [a for a in argv if a != '--commands']
         n = int(argv[3]) if len(argv) > 3 else 300
-        cotab = SoundOracle(argv[1]).drv['game'] in ('cotab', 'sotsb')
+        cotab = SoundOracle(argv[1]).drv['game'] in ('cotab', 'sotsb', 'cok')
         res = run_cotab_commands(argv[1], n) if cotab else run_commands(argv[1], n)
         with open(argv[2], 'w') as f:
             json.dump(res, f, indent=0, sort_keys=True)

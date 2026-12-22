@@ -56,7 +56,7 @@ public sealed partial class SettingToggle
                 refuse: LooksLikeAmiga),
             ["THE UNPACKED AMIGA DISKS, FOR THE", "AMIGA ART; IMPORTED ON THE NEXT START"])
         {
-            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE, CURSE OR SILVER BLADES), FOR THE " +
+            Explanation = "THE UNPACKED AMIGA DISKS OF THE GAME YOU PLAY (POOL OF RADIANCE, CURSE, SILVER BLADES OR CHAMPIONS OF KRYNN), FOR THE " +
                 "AMIGA ART (POOLS OF DARKNESS: ITS AMIGA SOUND). CONFIRM OPENS A FOLDER PICKER, WHICH REFUSES A FOLDER WITHOUT THE AMIGA PROGRAM AND ART. " +
                 "NONE: DOS ART ONLY. IMPORTED ON THE NEXT START. THE SAME AS --AMIGA.",
         };
@@ -74,7 +74,7 @@ public sealed partial class SettingToggle
             // Curse of the Azure Bonds' and Secret of the Silver Blades' Amiga disks have no PIC.DAX: their program and
             // art libraries.
             return LooksLikeCotabAmiga(dir) is null || LooksLikeSotsbAmiga(dir) is null || LooksLikePodAmiga(dir) is null
-                ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+                || LooksLikeCokAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
         }
     }
 
@@ -93,6 +93,29 @@ public sealed partial class SettingToggle
                 if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
                     return "NO " + name.ToUpperInvariant() + " HERE";
             return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "FOLDER NOT READABLE";
+        }
+    }
+
+    /// <summary>
+    /// Null when <paramref name="dir"/> holds Champions of Krynn Amiga v1.0's unpacked disks as the Client reads them: disk
+    /// one's program <c>game</c> and its <c>Sound</c> drawer (<c>soundData</c>, the song <c>krynn</c>; docs/re/sound.md section
+    /// 14), and every picture file the art import reads (docs/re/cok-amiga-art.md). The three disks may be subfolders or one
+    /// merged folder. Else why not.
+    /// </summary>
+    public static string? LooksLikeCokAmiga(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir))
+                return "NO CHAMPIONS OF KRYNN HERE";
+            foreach (var name in new[] { "game", "soundData", "krynn" })
+                if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
+                    return "NO " + name.ToUpperInvariant() + " HERE";
+            return Data.Module.Cok.CokAmigaArtImport.Missing(dir) is [var picture, ..] ? "NO " + picture + " HERE" : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

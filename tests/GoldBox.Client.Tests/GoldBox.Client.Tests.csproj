@@ -30,6 +30,8 @@
     <Compile Include="..\GoldBox.Core.Tests\Support\SotsbData.cs" Link="Support\SotsbData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\PodData.cs" Link="Support\PodData.cs" />
     <Compile Include="..\GoldBox.Core.Tests\Support\HillsfarData.cs" Link="Support\HillsfarData.cs" />
+    <Compile Include="..\GoldBox.Core.Tests\Support\CokData.cs" Link="Support\CokData.cs" />
+    <Compile Include="..\GoldBox.Core.Tests\Support\CokAmigaData.cs" Link="Support\CokAmigaData.cs" />
   </ItemGroup>
 
   <ItemGroup>

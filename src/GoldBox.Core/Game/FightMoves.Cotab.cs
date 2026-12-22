@@ -94,7 +94,7 @@ public sealed partial class FightMoves
         if (fight.Pod)
             fight.State.Sound.PodEffect(Sound.PodSoundWords.Step); // PoD tpov_00a1:093d (DS:3DFE)
         else
-            fight.State.Sound.Cue(Sound.SoundCue.Step); // root:69b0
+            fight.State.Sound.Cue(Sound.SoundCue.Step, Sound.CokAmigaSound.MoveWord(Map.SlotSize(slot))); // root:69b0
         if (fight.Pod)
             GuardsAttackPod(fight, c); // PoD tpov_00a1:067f
         else

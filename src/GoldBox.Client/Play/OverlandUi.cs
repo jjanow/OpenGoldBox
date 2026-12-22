@@ -60,6 +60,16 @@ public static class OverlandUi
     /// <summary>The action of a click on the view: towards the clicked square from the party's marker (the longer axis).</summary>
     public static GameAction? Click(PorGame game, int x, int y)
     {
+        if (game.Memory.BigPictureShown is { } big && CokOverland.MarkerCell(game.Memory, big.Id) is var (mx, my))
+        {
+            // Champions: one cell a square on the big map, cells (1, 1) to (38, 15)
+            int tx = x / 8 - mx, ty = y / 8 - my;
+            if (x / 8 is < 1 or > CokOverland.MaxX + 1 || y / 8 is < 1 or > CokOverland.MaxY + 1 || (tx, ty) == (0, 0))
+                return null;
+            return Math.Abs(tx) >= Math.Abs(ty)
+                ? tx > 0 ? GameAction.TurnRight : GameAction.TurnLeft
+                : ty > 0 ? GameAction.TurnAround : GameAction.Forward;
+        }
         int vx = x - ViewX, vy = y - ViewY;
         if (vx < 0 || vy < 0 || vx >= Overland.ViewPixels || vy >= Overland.ViewPixels)
             return null;

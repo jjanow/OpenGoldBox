@@ -26,10 +26,10 @@ The item is readied when its byte +0x34 is not 0.
   `tpov_00e6:0488`); 3 "Your hands are full!", which is not shown in a fight (DS:4B49 = 5) for a computer-controlled
   character (0x18B ≠ 0); 4 "Wrong Magical Order"; 5 "Usable Only By Kender".
 - Slots come from the 13 far pointers at 0x147 + 4k, as the last stat pass set them. C# `CokItems.Equipment` reuses
-  Curse's placement with CoK's arrow and bolt types; CoK's stat pass in `tpov_00e6` was not re-read `[?]`.
+  Curse's placement with CoK's arrow and bolt types; CoK's stat pass in `tpov_00e6` is `tpov_00e6:0d20` (`CokRecalcTests`).
 - The program does not bound the type: a type of 0x80 or above reads past the 128-row table (DS:5886 + 0x800) into
   other data. The oracle draws types below 0x80 (with a sweep of all 128); `CokItems.Ready` reads whatever the
-  caller's `table` returns, and a host must refuse such a type (none exists in the game's items `[?]`).
+  caller's `table` returns, and a host must refuse such a type (none exists: the highest shipped type is 0x48).
 - `docs/re/cok-records.md` lists the same refusals by message; the order above is the program's priority.
 
 ## 2. The item handler (`tpov_00a8:1d96`, SotSB `tpov_0100:1a23` variant)
@@ -68,7 +68,7 @@ CoK has five coin words at record 0xEB..0xF3; the fifth, 0xF3, is steel. The poo
 steel is DS:6B1C. The weight word is 0x17D.
 
 - `:0019` carry limit: `tpov_00e6:153b`(record) + 1500, a word (`CokShop.CarryLimit`). The `:153b` strength
-  allowance was not re-read `[?]`.
+  allowance is Curse's table (read s228; codes 8 to 0x0B give 0).
 - `:0039` / `:0053`: weight 0x17D −= / += the amount.
 - `:006d` overload check (record, amount, var room) (`CokShop.Overloaded`): it is overloaded when weight + amount
   (a word) is above the limit. The room is limit − weight, or 0 when the weight is already above the limit. Curse's
@@ -92,8 +92,8 @@ steel is DS:6B1C. The weight word is 0x17D.
 
 - `:3652` and `:3665` take a far pointer and return 0.
 - `:3678` and `:3684` take a far pointer and do nothing.
-- Their SotSB partners (`tpov_00e1:0000`, `tpov_0100:41a1`) have bodies; in CoK the features are cut. Callers not
-  traced `[?]`.
+- Their SotSB partners (`tpov_00e1:0000`, `tpov_0100:41a1`) have bodies; in CoK the features are cut, so what
+  calls them does nothing.
 
 ## 6. Not read in s219
 
@@ -154,7 +154,7 @@ in steel.
 - Repair (the 1992 shell's party-wide repair, `CokTemple.Repair`, s221 E2): per member, without questions or prices:
   blindness `:027f`, the six diseases `:0323`, poison `:0924`, raise dead `:0688` (dead and race 2 or more), stone to
   flesh `:0b32`; then HP := max HP (int HP) where `RepairRule.RestoresHp`, and an unconscious member (4) status 0, in
-  play 1. PoD's Restoration step has no CoK entry `[?]`.
+  play 1. PoD's Restoration step has no CoK temple entry (ten heal rows).
 
 ## 8. Buy (`tpov_004a:0484`, copy `:034c`, list `:004e`)
 
@@ -177,7 +177,7 @@ CokShopBuyProgramTests (400 cases).
 - Appraise `tpov_00b3:1929`: no gems 0xF5 and no jewelry 0xF7 gives a message. G: gems − 1, 1d100: 1–25 → 5,
   26–50 → 25, 51–70 → 50, 71–90 → 250, 91–99 → 500, 100 → 2500. J: jewelry − 1, 1d100: 1–10 → 50 + R(450), 11–20 →
   100 + R(500), 21–40 → 150 + R(750), 41–50 → 250 + R(1250), 51–70 → 500 + R(2500), 71–90 → 1000 + R(3000),
-  91–100 → 1000 + R(5000) (R: root:b5d9 `[?]` its range). Keep (K) when not overloaded by 1 (`:006d`) and fewer than
+  91–100 → 1000 + R(5000) (R(n): root:b5d9, 0 to n − 1). Keep (K) when not overloaded by 1 (`:006d`) and fewer than
   16 items 0x142: a new item 0x2E = 0x2F, 0x31 = 0x7A gem / 0x7B jewel, value 0x3A, word 0x37 = 1; else
   `:01f2`(value). `tpov_00e6:0d20` after each.
 
@@ -237,7 +237,7 @@ Code: `CokAbilities.Recalculate` (src/GoldBox.Core/Game/CokAbilities.cs). Oracle
   `CombatPlayer.cs:421` and shows "wants to kill " + the yeller (tpov_00db CS:0014, GAME.OVR 0x33FBF, a 14-byte
   Pascal string; `CokTextCatalog` key `CombatMsg.CokWantsToKill`). Live: the fight menu (`FightMenu.cs:479-481`).
   Test `CokYellTests.A_kit_fight_yell_adds_effect_0x5B_and_calls_the_display_hook`. Frames and timing of the line are
-  not compared with the program `[?]`.
+  presentation.
 
 ## 12. Id (`tpov_00a8:2a59`; its strings `:29ce..:2a58`, the ledger row `:2a2b` is inside them)
 

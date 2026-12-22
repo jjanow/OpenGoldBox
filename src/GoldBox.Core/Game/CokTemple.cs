@@ -24,7 +24,7 @@ public interface ICokTempleCalls
     bool HasEffect(EclCharacter c, byte id);
     /// <summary><c>tpov_00db:01e9</c>(0, 0, id, member) with the effect lock DS:6B38 as given.</summary>
     void RemoveEffect(EclCharacter c, byte id, bool locked);
-    /// <summary><c>tpov_00db:1743</c>(n, member): an ability recalculation (0 after the disease cure, 1 and 2 after Heal) <c>[?]</c> which ability each is.</summary>
+    /// <summary><c>tpov_00db:1743</c>(n, member): an ability recalculation (0 Strength after the disease cure, 1 Intelligence and 2 Wisdom after Heal).</summary>
     void Recalculate(EclCharacter c, int which);
     /// <summary><c>tpov_00db:21ea</c>(0, n, member): hit points restored. The program's amount is a byte; the fixed
     /// Heal's can be above 255 on a member with more hit points (int HP, backlog step 20).</summary>
@@ -191,7 +191,7 @@ public sealed class CokTemple(ICokTempleCalls calls)
     /// recalculation 0 (<c>:0323</c>); poisoned (0x37): the poison entry's effect (<c>:0924</c>); dead (status 6 or 1)
     /// and of a race Raise Dead takes (0x5A signed 2 or more): Raise Dead's effect (<c>:0688</c>); stoned (7): Stone to
     /// Flesh's (<c>:0b32</c>); then HP := max HP where <paramref name="rule"/> restores it (int HP) and an unconscious
-    /// member (4) back in play. PoD's Restoration step has no CoK temple entry <c>[?]</c>.
+    /// member (4) back in play. PoD's Restoration step has no CoK temple entry (ten heal rows, none restores levels).
     /// </summary>
     public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
     {

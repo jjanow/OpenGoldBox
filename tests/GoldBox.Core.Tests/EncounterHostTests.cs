@@ -727,6 +727,32 @@ public class EncounterHostTests
         Assert.Equal(["load(", "load)", "load(", "load)"], log.Calls);
     }
 
+    [Theory]
+    [InlineData(0, false, false)]
+    [InlineData(1, false, true)]
+    [InlineData(0, true, false)]
+    [InlineData(1, true, true)]
+    public void Sotsbs_shop_and_temple_leave_the_screen_alone_without_a_view(int view, bool temple, bool redrawn)
+    {
+        // tpov_0050:1a60 (read s228): the closing tpov_0151:3031 is left out after a shop or temple with $4BE6 = 0; the
+        // after-combat step always ends with it, and so does Curse's shop (tpov_003c:17e4).
+        Assert.Equal(redrawn, Redrawn(GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13, temple ? EncounterHost.TempleFlag : EncounterHost.ShopFlag, view));
+        Assert.True(Redrawn(GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13, null, view));
+        Assert.True(Redrawn(GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13, EncounterHost.ShopFlag, view));
+
+        static bool Redrawn(GoldBox.Core.Ecl.Profiles.EclProfile profile, ushort? venue, int view)
+        {
+            var rig = new Rig(new EclAsm().Op(EclOpcodes.Exit), profile: profile);
+            bool redrawn = false;
+            rig.Host.InterfaceRedraw = () => redrawn = true;
+            rig.Memory.Write(profile.Cells.ViewFlag, (ushort)view);
+            if (venue is { } v)
+                EncounterHost.WriteCell(rig.Memory, v, 1);
+            rig.Host.Combat();
+            return redrawn;
+        }
+    }
+
     [Fact]
     public void Sotsb_has_no_duel_call()
     {

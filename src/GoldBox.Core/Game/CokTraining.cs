@@ -48,7 +48,8 @@ public sealed class CokTraining
     /// <summary>
     /// <c>tpov_00e6:371e</c>: the XP row of class <paramref name="cls"/>: cleric 0 (deity 0x5D above 4: 1), fighter 2,
     /// knight 3/4/5 by its order 0x5C (Crown, Sword, Rose), ranger 6, mage 7 (White Robe, 0x5E = 1) or 8, thief 9.
-    /// Null where the program returns an unset local (druid, paladin, a knight with no order): <c>[?]</c>.
+    /// Null where the program returns an unset local (druid, paladin, a knight with no order): no record of the game
+    /// has one (creation starts a knight at order 1, tpov_00a4:06dd).
     /// </summary>
     public static int? ExperienceRow(byte[] r, int cls) => cls switch
     {
@@ -98,8 +99,8 @@ public sealed class CokTraining
     /// <summary>
     /// <c>:4d9e</c> up to its page: the status test, the classes with the XP for their next level, the XP cut to one
     /// below the level after next (written to the record before the hall test, as the program does; not while
-    /// <paramref name="creating"/>, DS:4B58), and the hall test on <paramref name="hall"/>. Classes whose row is
-    /// <c>[?]</c> (<see cref="ExperienceRow"/>) are left out.
+    /// <paramref name="creating"/>, DS:4B58), and the hall test on <paramref name="hall"/>. Classes with no
+    /// row (<see cref="ExperienceRow"/>) are left out.
     /// </summary>
     public Plan Begin(EclCharacter c, byte hall, bool creating)
     {

@@ -162,7 +162,7 @@ public class PodPartyToolsScreenTests
         Press(screen, input, GameAction.Confirm);             // the magic-user
         Assert.True(c.Record[0x156] > lv, screen.Note);
         Press(screen, input, GameAction.Confirm);             // the learn page's first spell
-        Assert.Contains("LEARNED SPELL", screen.Note);
+        Assert.Contains(" LEARNED ", screen.Note);
         Assert.True(Enumerable.Range(1, 0x7E).Any(id => known[id] == 0 && c.Record[0xB2 + id] == 1));
     }
 }

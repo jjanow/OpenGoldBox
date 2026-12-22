@@ -30,7 +30,8 @@ public static partial class FightPlacement
 
     /// <summary>CoK status 9: past the end of the status names (DS:1330 holds 0..8). As in PoD
     /// (<see cref="FightPlacement"/>'s PoD placement, status 0x1ED = 9 for summons waiting to come in) the placement
-    /// takes it out of play; what sets it in CoK is [?].</summary>
+    /// takes it out of play. No program code sets it: the monster data does (MON3CHA block 58, the ghasts
+    /// Sir Lebaum gates in by effect 0x4C, EffectHandlers.CokD6.cs).</summary>
     public const byte CokStatusWaiting = 9;
 
     /// <summary>

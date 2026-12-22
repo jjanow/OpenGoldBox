@@ -23,7 +23,8 @@ CoK's unit is Curse's in the same order, plus routines at the end (K, I and thei
 
 Other routines of the unit: :003c (238, Curse :003c), :257c, :278c, :3c61 (224), :3d41 (223), :3e20 (505, Curse
 :3c5b), :4789 (127), :4808, :48e9, :4b3a (444), :5534 (331), :567f, :638d, :65d4, :67c3 (5). Pairs for :3c61 / :3d41,
-:4789 and :4b3a / :5534 against Curse's :3b7c, :45c1, :49e0, :4ae0 are not settled [?].
+:4789 and :4b3a / :5534 against Curse's :3b7c, :45c1, :49e0, :4ae0 are not settled by name; what they do is on oracles
+(`CokTrainingProgramTests`, `CokCharacterCreationProgramTests`).
 
 ## 2. K: a knight's next order (tpov_00a4:5812, helper :567f)
 
@@ -39,8 +40,8 @@ Offered with a current member while the training hall flag $7EA8 (or the debug f
   knight level drops by one, the HP byte +0x11B loses +0x11B / (level + 1), HP +0x62 loses that plus
   tpov_00a4:257c(7) (the Constitution adjustment), and +0x197 is clamped to +0x62. Then the order +0x5C goes up by one
   and the class recalc tpov_00f7:0433 runs.
-- [?] the order names, the order byte's start value at creation, and whether the HP paths match `EclCharacter.Hp`
-  (+0x62 is a byte here) are not read.
+- The orders are 1 Crown, 2 Sword, 3 Rose; creation (`:06dd`) starts a knight at 1. The HP byte wraps are kept only for
+  the oracle (`CokTraining.Faithful`); in play HP is an int.
 
 ## 3. I: input devices (tpov_00a4:5cc7, helpers :638d, :65d4)
 
@@ -54,7 +55,7 @@ from the config file named at DS:5C61 (read first: five lines kept):
 - Entry 1 toggles DS:89CE (joystick). On: the calibration :638d; when it keeps the flag, the file is written with
   seven pairs of values, the mouse hidden (`FUN_0000_7481`) and DS:8986 := 0.
 - Entry 2: both off (keyboard): DS:89CE := 0, mouse hidden, DS:8986 := 0, file written.
-- Escape leaves. [?] :65d4 (495) not read; the file's format beyond the line counts not read.
+- Escape leaves. :65d4 (495) and the file's format beyond the line counts are not read: machine setup, not play.
 - Port note: this is machine setup, not play. The Client's own input settings cover it (keyboard, mouse and pad all
   work at once); the entry can open the Client's controls page or stay unbound (a presentation choice, settled by rule).
 

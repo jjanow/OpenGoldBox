@@ -19,22 +19,26 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                                                   file (.json), PoR CHRDATxn.SAV / NAME.CHA (+ .ITM/.SPC), SAVGAMx.DAT
                                                   (its party), the same files of PoR Amiga (.sav/.cha/.itm/.spc,
                                                   savgamX.dat), the Client's engine saves and party-menu roster files;
-                                                  a game's folder: its SAVGAM, CHRDAT, .CHA and .GUY files (Amiga .cha)
+                                                  a game's folder: its SAVGAM, CHRDAT, .CHA, .GUY, .PC and .WHO
+                                                  files (Amiga .cha); .WHO is Silver Blades' or Champions of
+                                                  Krynn's, told by its size
           export KEY OUTDIR [--format F] [--stem S] [--roster]
                                                   the game's own files: por-dos (default) S.SAV + .ITM/.SPC, or with
                                                   --roster the party menu's NAME.CHA (name added to CHARLIST.TXT);
+                                                  cok-dos S.SAV + .STF/.SFX, or NAME.WHO;
                                                   cotab-dos S.SAV + .SWG/.FX, or
                                                   NAME.GUY; por-amiga S.sav + .itm/.spc, or NAME.cha (the name as the
                                                   Amiga stores it, added to charlist.txt); S defaults to the DOS name. The character must be in that
                                                   format already (transfer it first)
           to-roster KEY [DIR]                     into the Client's PoR party-menu roster (default its folder)
-          check KEY (--game DIR | --module DIR)   legal under its game's rules (PoR or Curse), read from that
-                                                  game's program
+          check KEY (--game DIR | --module DIR)   legal under its game's rules (PoR, Curse, Champions of
+                                                  Krynn), read from that game's program (--module: not Curse)
           transfer KEY --to TARGET [--game DIR] [--apply]
                                                   the target's transfer rules (built in: cotab-dos, which needs the
                                                   player's Curse folder; por-amiga and por-dos, between PoR DOS and
                                                   Amiga, which need the Amiga folder with its 'program'; or a
-                                                  transfer.json): preview, or store
+                                                  transfer.json): preview, or store. Champions of Krynn takes no
+                                                  other game's characters, and no game here takes its own
           hillsfar FILE.HIL --game DIR [--into KEY] [--apply]
                                                   Curse's import of a Hillsfar character (DIR: the player's Curse
                                                   folder): merged into the Curse or PoR character of the same name
@@ -43,6 +47,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
           edit KEY FIELD=VALUE… [--apply]         the editor (any field the record holds, not bound by the rules;
                                                   the character is marked edited): str int wis dex con cha strExc
                                                   age xp hp hpMax hpRolled status level.CLASS money.KIND
+                                                  order deity robe (Champions of Krynn; a name or none)
                                                   spell+=ID spell-=ID spells=all|none memorized=none drain=none
                                                   item-=N item.N.plus|saveBonus|count|value|weight|readied|
                                                   identified|cursed effect-=N effect.N.minutes|param effects=none;
@@ -144,11 +149,24 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         output.WriteLine($"  {c.Gender}, {c.Alignment}, age {c.Age}, XP {c.Experience}");
         output.WriteLine($"  Str {ab.Str}{(ab.StrExc > 0 ? $"/{(ab.StrExc == 100 ? "00" : ab.StrExc.ToString("D2"))}" : "")} " +
                          $"Int {ab.Int} Wis {ab.Wis} Dex {ab.Dex} Con {ab.Con} Cha {ab.Cha}");
+        if (c.Krynn is { } k)
+            output.WriteLine($"  {string.Join(", ", KrynnTerms(k))}");
         output.WriteLine($"  money: {string.Join(", ", c.Money.Where(m => m.Value != 0).Select(m => $"{m.Key} {m.Value}"))}");
         output.WriteLine($"  {c.Items.Count} items, {c.Effects.Count} effects, {c.Spells?.Known.Count ?? 0} spells known");
         foreach (var h in c.History)
             output.WriteLine($"  {h.At} {h.Event} {h.Target} {h.Note}");
         return 0;
+    }
+
+    /// <summary>"order crown", "deity paladine", "robe white": what the character has of them.</summary>
+    public static IEnumerable<string> KrynnTerms(KrynnInfo k)
+    {
+        if (k.Order is { } order)
+            yield return $"order {order}";
+        if (k.Deity is { } deity)
+            yield return $"deity {deity}";
+        if (k.Robe is { } robe)
+            yield return $"robe {robe}";
     }
 
     private int Import(CharacterLibrary lib, IEnumerable<string> files)
@@ -200,6 +218,15 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 throw new ArgumentException("a Curse character is checked against the Curse game folder: --game DIR");
             check = new CotabRulesCheck(CotabProgram.Open(dir));
         }
+        else if (c.Native?.Format == CokCharacterCodec.FormatId)
+            check = kind switch
+            {
+                "--game" => CokRulesCheck.FromGame(dir),
+                "--module" => CokRulesCheck.FromModule(GameModule.Open(dir)),
+                _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
+            };
+        else if (c.Native?.Format is SotsbCharacterCodec.FormatId or PodCharacterCodec.FormatId)
+            throw new ArgumentException($"{c.Name}: there is no rules check for {c.Native.Format} characters yet");
         else
         {
             PorProgramData? program = kind switch

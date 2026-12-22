@@ -41,7 +41,7 @@ public sealed record CokProgramTables(byte[] Ds, CokRecalc Recalc, CokTraining T
 /// Train <c>:4d9e</c> and K <c>:5812</c> are
 /// <see cref="CokTrain"/> / <see cref="CokKnight"/>; Add <c>:37a2</c>, Remove and Drop <c>:2668</c> are
 /// <see cref="CokAdd"/>, <see cref="CokRemove"/> and <see cref="CokDrop"/>; Create <c>:06dd</c> and Modify <c>:28fa</c> are
-/// <see cref="CokCreate"/> and <see cref="CokModifyEntry"/>. I <c>:5cc7</c> is not read [?]: it says so. A new game starts from Add with no Load (<see cref="PorGame.CokNewGame"/>, the start-up's state) or a Load of a save whose $4BF2 is 0 (the shipped SAVGAMA.DAT); Begin's area loop then starts script 36.
+/// <see cref="CokCreate"/> and <see cref="CokModifyEntry"/>. I <c>:5cc7</c> sets up the mouse and joystick, which the Client's own settings cover: it says so. A new game starts from Add with no Load (<see cref="PorGame.CokNewGame"/>, the start-up's state) or a Load of a save whose $4BF2 is 0 (the shipped SAVGAMA.DAT); Begin's area loop then starts script 36.
 /// </summary>
 public sealed partial class PartyMenuFlow
 {
@@ -150,7 +150,7 @@ public sealed partial class PartyMenuFlow
         RunHall(rules);
     }
 
-    /// <summary>CoK's start-menu entry of a hall entry (DELETE is its Drop, CHANGE CLASS its K). I has no hall entry [?].</summary>
+    /// <summary>CoK's start-menu entry of a hall entry (DELETE is its Drop, CHANGE CLASS its K). I (mouse and joystick setup) has no hall entry.</summary>
     internal static CokMenuEntry? CokItem(HallEntry e) => e switch
     {
         HallEntry.Create => CokMenuEntry.Create,

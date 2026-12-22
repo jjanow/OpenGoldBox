@@ -10,7 +10,7 @@ namespace GoldBox.Core.Tests;
 /// <summary>
 /// CoK v1.2's fight kit (<see cref="CokFight"/>, s219 lane K; docs/re/cok-program-tables.md section 2): the combat map's
 /// tables and the turn-undead table located through their readers in GAME.OVR, the kit from the program and from the
-/// decoded rules files alike, and the fields still null (<c>[?]</c>). <c>GOLDBOX_COK_DIR</c>; skipped without.
+/// decoded rules files alike, and the fields still null. <c>GOLDBOX_COK_DIR</c>; skipped without.
 /// </summary>
 public sealed class CokFightKitTests
 {
@@ -48,7 +48,7 @@ public sealed class CokFightKitTests
     public void Turn_undead_table_is_carried_raw_at_13_bytes_a_row()
     {
         var kit = FromProgram.Value;
-        Assert.Null(kit.TurnUndead); // Core's table is Curse's 10-byte rows: [?] until the turning port.
+        Assert.Null(kit.TurnUndead); // Core's table is Curse's 10-byte rows; CoK turns by its own
         var t = kit.CokTurnUndead!;
         Assert.Equal(13 * 13, t.Length);
         sbyte[] Row(int r) => [.. t.AsSpan(13 * r, 13).ToArray().Select(b => (sbyte)b)];
@@ -97,8 +97,8 @@ public sealed class CokFightKitTests
     [CokFact]
     public void Curse_shaped_tables_stay_null()
     {
-        // [?] CoK's partner of Curse's DS:44AB (magic-user slot rows) is not located, and Restoration's CoK reading of
-        // the experience rows is not checked.
+        // CoK has no reader of Curse's DS:44AB (its item handler tpov_00a8:1d96 has no magic-user slot case) and no partner
+        // of Curse's Restoration routine (cok-program-tables.md section 2).
         var kit = FromProgram.Value;
         Assert.Null(kit.CotabMageSlotRows);
         Assert.Null(kit.CotabExperienceRows);

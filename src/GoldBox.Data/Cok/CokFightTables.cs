@@ -19,7 +19,7 @@ public static class CokFightTables
     /// and the wilderness feature class per area kind DS:0432 (<c>:09a0</c>, Curse's <c>tpov_005d:0991</c>: CoK keeps
     /// Curse's outdoor arena). The 0x70 placement bytes, the 8 feature-step bytes and the 32 wilderness-class bytes equal
     /// Curse's. The terrain table holds 64 entries (the icon cells follow); the count is 66 as Curse's (entries 64 and 65
-    /// are icon size 0's row, read as their terrain bytes): whether CoK's arena plots terrain 64 / 65 is <c>[?]</c>. No
+    /// are icon size 0's row, read as their terrain bytes): the arena oracle, CokArenaProgramTests, covers what CoK plots). No
     /// wilderness map.
     /// </summary>
     public static CombatMapOffsets CombatMap12 { get; } = new(0x1ED6, 0x1EE4, 0x1FE4, 0x03BA, 0x03CA, 0x03DA, 0x03DE,

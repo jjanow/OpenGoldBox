@@ -33,8 +33,8 @@ public sealed record CokProgramOffsets
     /// <summary>The AI's step pattern table (5 × row + attempt, as PoR's; DS:0396).</summary>
     public int? AiSteps { get; init; }
     /// <summary>The combat map's tables other than the placement ones (SotSB's readers: directions DS:1ED6, terrain
-    /// DS:1EE4, icon cells DS:1FE4, feature steps DS:042A), or null. Not written yet: the placement tables are not
-    /// located (<c>[?]</c>).</summary>
+    /// DS:1EE4, icon cells DS:1FE4, feature steps DS:042A), or null. The import
+    /// writes <see cref="CokFightTables.CombatMap12"/>, placement included.</summary>
     public SotsbCombatMapTables? CombatMapTables { get; init; }
     /// <summary>The cleric's known-spell lists (spell level × 10 + i, i 1..10, spell levels 1..4, ids, 0 ends; DS:4230).
     /// Not written to a rules file (no document has the shape yet).</summary>

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace GoldBox.Characters;
 
 /// <summary>
-/// The character editor (docs/character-format.md §10; GBC's character editor and Save Game Editor, GBC.txt sections 6
+/// The character editor (docs/character-format.md section 10; GBC's character editor and Save Game Editor, GBC.txt sections 6
 /// and 9): field edits on a library character, each kept inside what the character's record can hold (<see
 /// cref="EditLimits"/>), not inside the rules. Every change marks the character <see cref="CharacterDocument.Edited"/>
 /// (the rules check then warns) and is listed for the history note. No original program has an editor.
@@ -13,7 +13,8 @@ namespace GoldBox.Characters;
 /// <c>spells=all</c> / <c>spells=none</c> (every id of the table known / none), <c>memorized=none</c>,
 /// <c>item-=N</c> (1-based), <c>item.N.FIELD</c> with FIELD <c>plus saveBonus count value weight readied identified
 /// cursed</c>, <c>effect-=N</c>, <c>effect.N.minutes</c> / <c>effect.N.param</c>, <c>effects=none</c>,
-/// <c>drain=none</c>.
+/// <c>drain=none</c>; a Champions of Krynn character also <c>order</c>, <c>deity</c> and <c>robe</c> (a term of
+/// <see cref="CharacterTerms"/>, or <c>none</c>).
 /// </para>
 /// </summary>
 public static class CharacterEditor
@@ -38,7 +39,12 @@ public static class CharacterEditor
 
     /// <summary>The limits of the character's record (by its native format; PoR's when built here).</summary>
     public static EditLimits LimitsOf(CharacterDocument c) =>
-        c.Native?.Format == CotabCharacterCodec.FormatId ? EditLimits.Cotab : EditLimits.Por;
+        c.Native?.Format switch
+        {
+            CotabCharacterCodec.FormatId => EditLimits.Cotab,
+            CokCharacterCodec.FormatId => EditLimits.Cok,
+            _ => EditLimits.Por,
+        };
 
     private static CharacterDocument ApplyOne(CharacterDocument c, string edit, List<Change> changes)
     {
@@ -136,6 +142,21 @@ public static class CharacterEditor
                     Note(c.Status, s);
                     return c with { Status = s };
                 }
+                case "order" or "deity" or "robe":
+                {
+                    if (c.Native?.Format != CokCharacterCodec.FormatId)
+                        throw new ArgumentException($"{field}: only a Champions of Krynn character has one");
+                    var terms = f == "order" ? CharacterTerms.KnightOrders : f == "deity" ? CharacterTerms.Deities : CharacterTerms.Robes;
+                    string? v = value.ToLowerInvariant();
+                    if (v == "none")
+                        v = null;
+                    else if (!terms.Contains(v))
+                        throw new ArgumentException($"{field}: '{value}' is not one of none, {string.Join(", ", terms)}");
+                    var k = c.Krynn ?? new KrynnInfo();
+                    Note((f == "order" ? k.Order : f == "deity" ? k.Deity : k.Robe) ?? "none", v ?? "none");
+                    k = f == "order" ? k with { Order = v } : f == "deity" ? k with { Deity = v } : k with { Robe = v };
+                    return c with { Krynn = k == new KrynnInfo() ? null : k };
+                }
                 case "drain" when value.Equals("none", StringComparison.OrdinalIgnoreCase):
                     Note(c.Drain is { } d ? $"{d.Levels} levels" : "none", "none");
                     return c with { Drain = null };
@@ -176,7 +197,7 @@ public static class CharacterEditor
             if (f.StartsWith("money.", StringComparison.Ordinal))
             {
                 string kind = f[6..];
-                if (!c.Money.ContainsKey(kind) && !CharacterTerms.Money.Take(lim.MoneyKinds).Contains(kind))
+                if (!c.Money.ContainsKey(kind) && !lim.MoneyKinds.Contains(kind))
                     throw new ArgumentException($"{field}: no money kind {kind} in this game");
                 int v = Num(0, lim.MoneyMax);
                 Note(c.Money.GetValueOrDefault(kind), v);
@@ -313,10 +334,10 @@ public static class CharacterEditor
             case "identified":
             {
                 bool v = flag();
-                note(it.HiddenMask == 0 ? "yes" : "no", v ? "yes" : "no");
+                note(ItemIdentification.Identified(it) ? "yes" : "no", v ? "yes" : "no");
                 // identified clears the hide mask; "no" keeps the item's own mask, or gives the one the item
                 // generator gives its type (UnidentifiedMask)
-                changed = it with { HiddenMask = v ? 0 : it.HiddenMask != 0 ? it.HiddenMask : ItemIdentification.UnidentifiedMask(it.Type) };
+                changed = it with { HiddenMask = ItemIdentification.WithIdentified(it, v) };
                 break;
             }
             case "cursed":
@@ -343,15 +364,39 @@ public static class CharacterEditor
 /// value; exporting to a one-byte DOS format writes 255 and reports it (<see cref="CharacterExport.HpCuts"/>).
 /// </summary>
 public sealed record EditLimits(int AbilityMin, int AbilityMax, int LevelMax, int HpMax, int AgeMax, int MoneyMax,
-    int MoneyKinds, int SpellCount)
+    IReadOnlyList<string> MoneyKinds, int SpellCount)
 {
-    public static readonly EditLimits Por = new(1, 25, 40, int.MaxValue, 65535, 65535, 7, PorCharacterCodec.SpellCount);
-    public static readonly EditLimits Cotab = new(1, 25, 40, int.MaxValue, 65535, 65535, 7, CotabCharacterCodec.SpellCount);
+    private static readonly IReadOnlyList<string> PorMoney = [.. CharacterTerms.Money.Take(7)];
+
+    public static readonly EditLimits Por = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, PorCharacterCodec.SpellCount);
+    public static readonly EditLimits Cotab = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, CotabCharacterCodec.SpellCount);
+    public static readonly EditLimits Cok = new(1, 25, 40, int.MaxValue, 65535, 65535, CokCharacterCodec.MoneyKinds, CokCharacterCodec.SpellCount);
 }
 
 /// <summary>What "not identified" means for an item the editor marks so.</summary>
 public static class ItemIdentification
 {
+    /// <summary>
+    /// The bits of the hide byte (+0x35) that hide name words: Champions of Krynn keeps a mage scroll's robe in the bits
+    /// above them (0x10 red, 0x20 white), and its Identify clears the low three only (AND 0xF8); the other games' whole byte.
+    /// </summary>
+    public static int MaskBits(CharacterItem item) => item.Table == CokCharacterCodec.TableId ? 7 : 0xFF;
+
+    public static bool Identified(CharacterItem item) => (item.HiddenMask & MaskBits(item)) == 0;
+
+    /// <summary>The hide byte with the item identified, or not: then its own mask, else the one the game's item generator
+    /// gives its type.</summary>
+    public static int WithIdentified(CharacterItem item, bool identified)
+    {
+        int bits = MaskBits(item), kept = item.HiddenMask & ~bits, mask = item.HiddenMask & bits;
+        return identified ? kept : mask != 0 ? item.HiddenMask
+            : kept | (item.Table == CokCharacterCodec.TableId ? CokUnidentifiedMask(item.Type) : UnidentifiedMask(item.Type));
+    }
+
+    /// <summary>Champions of Krynn's own (<c>CokTreasureMaker</c>): 6, but 4 for the armours 0x1F..0x24 and the scrolls
+    /// 0x27 and 0x28.</summary>
+    public static int CokUnidentifiedMask(int type) => type is >= 0x1F and <= 0x24 or 0x27 or 0x28 ? 4 : 6;
+
     /// <summary>
     /// The hide mask PoR's per-type item generator (GAME.OVR 0x25C99; docs/re/item-format.md "Per-type generator") gives
     /// a new item of <paramref name="type"/>: 6 (the words at 0x2F and 0x30 hidden, the type word at 0x31 shown), but 4

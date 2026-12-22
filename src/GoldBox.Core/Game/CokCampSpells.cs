@@ -34,7 +34,8 @@ public sealed class CokCampSpells(SpellTable table)
     /// := the memorised or pending spells of that class and level, the answer the slot byte less that count, never below
     /// 0 (the count is capped at the slot byte). A byte, like the program's AL.
     /// </summary>
-    /// <returns>Null for class 2 with no knight level: the program starts from an unset local <c>[?]</c>.</returns>
+    /// <returns>Null for class 2 with no knight level: the program starts from an unset local, and no caller asks
+    /// for it.</returns>
     public byte? SlotsLeft(EclCharacter c, int cls, int level, out byte? count)
     {
         count = null;
@@ -119,7 +120,7 @@ public sealed class CokCampSpells(SpellTable table)
 
     /// <summary>
     /// <c>tpov_009a:1098</c>'s mark: when <see cref="CanMark"/>, the spell + 0x80 goes into the first empty byte from
-    /// record 0x1E (the walk is not bounded), then the slots are sorted (<c>:0fb2</c>, not read <c>[?]</c>: Curse's
+    /// record 0x1E (the walk is not bounded), then the slots are sorted (<c>:0fb2</c>, read s228: Curse's
     /// <see cref="CampSpells.Sort"/> on the 58 slots).
     /// </summary>
     public bool MarkMemorise(EclCharacter c, EclMemory memory, int spell)

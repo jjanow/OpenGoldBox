@@ -92,16 +92,19 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
     /// Opens the audio output for the imported DOS or Amiga players, or null when neither is present or audio is unavailable.
     /// </summary>
     /// <param name="cotabAmiga">Curse's Amiga sound (docs/re/sound.md section 8): the Amiga device plays it, by the cue words.</param>
+    /// <param name="cokAmiga">Champions' Amiga dispatcher at the given sample rate, or null (docs/re/sound.md section 13.7).</param>
     public static ClientAudio? Open(PorSound? sound, ClientSoundDevice? device, AmigaSoundImage? amiga = null,
-        CotabAmigaSoundImage? cotabAmiga = null, (CotabAmigaSoundImage Samples, SotsbMxImage Music)? sotsbAmiga = null)
+        CotabAmigaSoundImage? cotabAmiga = null, (CotabAmigaSoundImage Samples, SotsbMxImage Music)? sotsbAmiga = null,
+        Func<int, IAmigaGameSound?>? cokAmiga = null)
     {
-        if (sound is null && amiga is null && cotabAmiga is null && sotsbAmiga is null)
+        var cok = cokAmiga?.Invoke(SampleRate);
+        if (sound is null && amiga is null && cotabAmiga is null && sotsbAmiga is null && cok is null)
             return null;
         DynamicSoundEffectInstance? output = null;
         try
         {
             var music = amiga is null ? null : new AmigaMusic(amiga, SampleRate);
-            IAmigaGameSound? cotab = sotsbAmiga is { } sa ? new SotsbAmigaSound(sa.Samples, sa.Music, SampleRate)
+            IAmigaGameSound? cotab = cok is not null ? cok : sotsbAmiga is { } sa ? new SotsbAmigaSound(sa.Samples, sa.Music, SampleRate)
                 : cotabAmiga is null ? null : new CotabAmigaSound(cotabAmiga, SampleRate);
             output = new DynamicSoundEffectInstance(SampleRate, AudioChannels.Stereo);
             return new ClientAudio(sound, device, music, output, Environment.CurrentManagedThreadId, cotab);
@@ -511,6 +514,7 @@ public sealed partial class ClientAudio : ISoundSink, IDisposable
                 if (_device == ClientSoundDevice.Amiga)
                     _cotab?.Render(_samples.AsSpan(0, n), _right.AsSpan(0, n));
                 RenderTitleMusic(_samples.AsSpan(0, n), _right.AsSpan(0, n)); // SotSB's title song (ClientAudio.Sotsb)
+                RenderCokSong(_samples.AsSpan(0, n), _right.AsSpan(0, n)); // Champions' title song (ClientAudio.Cok)
                 RenderPod(_samples.AsSpan(0, n), _right.AsSpan(0, n)); // PoD's songs and effects (ClientAudio.Pod)
             }
             for (int i = 0; i < n; i++)

@@ -18,8 +18,20 @@ public static class CokTextCatalog
     /// byte: a cleric's deity (0x5D: DS:1259 + 12·d), a mage's robe (0x5E: DS:12B9 + 7·r), a knight's order (0x5C).</summary>
     public const string DeityKey = "PartyMsg.CokDeity", RobeKey = "PartyMsg.CokRobe", OrderKey = "PartyMsg.CokOrder";
 
+    /// <summary>The title's credits lines, n = 0..28.</summary>
+    public const string CreditKey = "PartyMsg.CokCredit";
+
     public static readonly IReadOnlyDictionary<string, int> Overlay = new Dictionary<string, int>
     {
+        // the title's credits page tpov_003b:0267 (unit file base 0xDA; CokTitle.CreditLines has the cells)
+        [CreditKey + "0"] = 0x171, [CreditKey + "1"] = 0x190, [CreditKey + "2"] = 0x199, [CreditKey + "3"] = 0x1A8,
+        [CreditKey + "4"] = 0x1AC, [CreditKey + "5"] = 0x1B9, [CreditKey + "6"] = 0x1CA, [CreditKey + "7"] = 0x1DF,
+        [CreditKey + "8"] = 0x1F1, [CreditKey + "9"] = 0x1FD, [CreditKey + "10"] = 0x20B, [CreditKey + "11"] = 0x216,
+        [CreditKey + "12"] = 0x223, [CreditKey + "13"] = 0x231, [CreditKey + "14"] = 0x23A, [CreditKey + "15"] = 0x24B,
+        [CreditKey + "16"] = 0x256, [CreditKey + "17"] = 0x263, [CreditKey + "18"] = 0x273, [CreditKey + "19"] = 0x27D,
+        [CreditKey + "20"] = 0x28B, [CreditKey + "21"] = 0x298, [CreditKey + "22"] = 0x2A2, [CreditKey + "23"] = 0x2BB,
+        [CreditKey + "24"] = 0x2DF, [CreditKey + "25"] = 0x304, [CreditKey + "26"] = 0x313, [CreditKey + "27"] = 0x323,
+        [CreditKey + "28"] = 0x331,
         // the character page tpov_00a8:00a3, a knight's order (record 0x5C = 1..3) after the class
         [OrderKey + "1"] = 0x26DB3, // tpov_00a8:0048
         [OrderKey + "2"] = 0x26DC1, // tpov_00a8:0056
@@ -551,6 +563,7 @@ public static class CokTextCatalog
             .Concat(Table(CotabTextCatalog.StatusKey, 0, 9, 0x1330, 13))
             .Concat(Table(DeityKey, 1, 7, 0x1259, 12))
             .Concat(Table(RobeKey, 1, 3, 0x12B9, 7))
+            .Append(KeyValuePair.Create(CotabTextCatalog.StartWordKey, 0x0)) // root:0000, compared with ParamStr(1)
             .Append(KeyValuePair.Create(CotabTextCatalog.DebugWordKey, DataSegmentImage + 0x16ED)));
 
     private static IEnumerable<KeyValuePair<string, int>> Table(string key, int first, int count, int ds, int stride) =>

@@ -923,13 +923,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         switch (program)
         {
             // SotSB's PROGRAM 0 (tpov_0050:3596): its start menu tpov_00ef:01a1 on the running game (PartyMenuFlow.Sotsb)
-            case 0 when IsSotsb() && SotsbHall is not null: SotsbHall(); break;
+            case 0 when IsSotsb() && SotsbHall is not null: RunHall(SotsbHall); break;
             case 0 when IsSotsb(): Refused("the training hall"); break;
             // SotSB's PROGRAM tpov_0050:3596 acts on 0 and 9 only: any other id (8, the start script's 3) loads its
             // operand and does nothing (no end game: SotSB's scripts never use 8).
             case not 9 when IsSotsb(): break;
-            case 0 when CokHall is not null && IsCok(): CokHall(); break; // CoK: tpov_003e:3473 -> tpov_00a4:01b4
-            case 0 when CotabHall is not null: CotabHall(); break; // Curse: tpov_00a7:0000 and :01cc
+            case 0 when CokHall is not null && IsCok(): RunHall(CokHall); break; // CoK: tpov_003e:3473 -> tpov_00a4:01b4
+            case 0 when CotabHall is not null: RunHall(CotabHall); break; // Curse: tpov_00a7:0000 and :01cc
             case 0: TrainingHall(); break;
             case 8 when IsCotab(): // Curse: tpov_00ac:111c (no FINAL blocks)
                 CotabEndScreens.Run(this, Text, runner.Ask, memory(), CotabEndText ?? (_ => null), Resources.Texts[Msg.PressAnyKey],
@@ -949,6 +949,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             case 8: EndGameSequence(); break;
             case 9: Camp(); break;
         }
+    }
+
+    /// <summary>PROGRAM 0's hall on the running game: its list is the last party list drawn, so the frame's shows the members as
+    /// the hall left them (a trained member's new hit points).</summary>
+    private void RunHall(Action hall)
+    {
+        hall();
+        ReleaseRosterNames();
     }
 
     /// <summary>
@@ -1674,7 +1682,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             VenuePictureOver = false;
             // COMBAT's last call, START 0x3379 case 3 / 4 (0x2635, read s47), draws every window and the view again
             // (EncounterHost.InterfaceRedraw); CLRMON before the venue cleared the picture flag, so nothing comes back.
-            ViewOverlay = null;
+            // SotSB and CoK without a view keep the script's picture (EncounterHost.VenueKeepsPicture).
+            if (!EncounterHost.VenueKeepsPicture(memory()))
+                ViewOverlay = null;
+            else
+                ReleaseRosterNames(); // no redraw follows: the list as the venue leaves it (hit points, armour)
         }
     }
 
@@ -2032,6 +2044,14 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The party list drawn with <paramref name="lit"/> as its lit member (none for null) instead of the current
     /// one: START's member pick 0x37E8 passes its pick to 00BA:0767 (00BA:2CA1); DS:5D92 does not change.</summary>
     public void ReleaseRosterNamesLit(EclCharacter? lit) => DrawRoster(true, lit);
+
+    /// <summary>The party list drawn again from memory with its lit member as it is: a party tool changed the members
+    /// (docs/party-tools.md), and a member pick may be waiting under the tools' page.</summary>
+    public void RefreshRoster()
+    {
+        bool litSet = RosterLitOverride(out var lit);
+        DrawRoster(litSet, lit);
+    }
 
     /// <summary>The lit member of the last list drawn by the member pick, while that drawing is on screen.</summary>
     public bool RosterLitOverride(out EclCharacter? lit)

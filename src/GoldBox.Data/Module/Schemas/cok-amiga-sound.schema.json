@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CokAmigaSoundDocument",
+  "type": "object",
+  "properties": {
+    "driver": {
+      "type": "string"
+    },
+    "periods": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "durations": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "oneShot": {
+            "type": "integer"
+          },
+          "repeat": {
+            "type": "integer"
+          },
+          "perCycle": {
+            "type": "integer"
+          },
+          "rate": {
+            "type": "integer"
+          },
+          "octaves": {
+            "type": "integer"
+          },
+          "volume": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "data"
+        ]
+      }
+    },
+    "envelopes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "data": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "data"
+        ]
+      }
+    },
+    "instruments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "period": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sample": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "sample"
+        ]
+      }
+    },
+    "tempo": {
+      "type": "integer"
+    },
+    "songInstruments": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "words": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "source": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "container": {
+          "type": "string"
+        },
+        "block": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "container"
+      ]
+    }
+  },
+  "required": [
+    "driver",
+    "periods",
+    "durations",
+    "samples",
+    "envelopes",
+    "instruments",
+    "songInstruments",
+    "tracks",
+    "words"
+  ]
+}

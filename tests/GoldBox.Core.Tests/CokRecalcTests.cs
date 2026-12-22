@@ -145,7 +145,7 @@ public class CokRecalcTests
     [InlineData(4, false, 0)] // hill dwarf: dwarf
     [InlineData(5, false, 4)] // kender: halfling
     [InlineData(6, false, 6)] // human
-    [InlineData(7, false, 7)] // monster: as read [?]
+    [InlineData(7, false, 7)] // monster: read past the rows, as the program does
     [InlineData(0, true, 0)]
     [InlineData(5, true, 5)]
     [InlineData(6, true, 6)]

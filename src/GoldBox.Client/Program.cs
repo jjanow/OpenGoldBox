@@ -114,6 +114,9 @@ bool gameFolderIsSotsb = options.ModuleDirectory is null && !string.IsNullOrWhit
 // Pools of Darkness's folder: its Amiga disks give the Amiga sound and art (PodModule.Open imports them into the cache).
 bool gameFolderIsPod = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GameProfiles.Pod;
+// Champions of Krynn's folder: its Amiga disks give the Amiga art (CokImporter) and sound (CokAmigaSoundImport, into the cached module).
+bool gameFolderIsCok = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
+    && PorModuleCache.IsCok(gameDir);
 var startAmigaSetting = settings.CurrentAmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
 var amigaDir = showMainMenu ? null : settings.CurrentAmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
@@ -140,6 +143,14 @@ else
         // PoD's Amiga disks: the Amiga sound (s214, docs/re/sound.md section 12) and the Amiga art (s215, drawn when the
         // art setting asks for it: --art amiga; Best is DOS for PoD, pod-amiga-art.md section 4).
         if (SettingToggle.LooksLikePodAmiga(amigaDir) is { } why)
+        {
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
+            amigaDir = null;
+        }
+    }
+    else if (gameFolderIsCok)
+    {
+        if (SettingToggle.LooksLikeCokAmiga(amigaDir) is { } why)
         {
             Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
             amigaDir = null;
@@ -188,6 +199,7 @@ IGameSession? Running() => (IGameSession?)game ?? podGame;
 ClientPlayer? player = null;
 ClientAudio? audio = null;
 AutomapSession? automap = null; // QoL automap (lane B): its state in the engine save's qol section
+var raceHack = new RaceHackStore(); // the race hack's races (docs/party-tools.md section 5), in the qol section too
 // The debug tools (lane J, docs/debug-tools.md): read only with DEBUG TOOLS on.
 var debug = new DebugSession(settings, runner, Running, () => player?.FightView);
 debug.Apply(settings.DebugTools);
@@ -252,6 +264,9 @@ else
             }
         }
         var moduleDir = options.ModuleDirectory ?? ImportGame();
+        if (gameFolderIsCok && amigaDir is not null
+            && GoldBox.Data.Module.Cok.CokAmigaSoundImport.AddToCache(amigaDir, moduleDir) is { } noAmigaSound)
+            Console.Error.WriteLine($"Amiga sound not imported ({noAmigaSound}): DOS sound only");
         // --unplayable (developer): a module the host does not play yet opened as content, for smoke tests.
         IGameContent content = options.Unplayable ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
@@ -299,11 +314,13 @@ else
         runner.Asking = player.MenuAsked;   // and draws the loaded picture on every pass while it is set (0x2CDD6)
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
         audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound(),
-            content.SotsbAmigaSound());
+            content.SotsbAmigaSound(),
+            cokAmiga: rate => content.CokAmigaSound() is { } c ? new GoldBox.Core.Sound.CokAmigaSound(c, rate) : null);
         Console.Error.WriteLine($"sound: {audio?.Device?.ToString().ToLowerInvariant() ?? "off"}");
         if (audio is not null)
         {
-            player.Sound = audio;
+            // Champions: every sound through one place, as its sound unit's command numbers (sound.md section 13.7).
+            player.Sound = family is CokModule ? new CokClientSound(audio, content.CokMusic) : audio;
             if (content.CotabAmigaSound() is not null)
             {
                 player.CotabAmigaCommand = audio.CotabCommand;
@@ -328,6 +345,10 @@ else
             ModuleArea = content is GoldBox.Data.Module.GameModule pm ? pm.AreaDocument : null,
         };
         player.Saves.Register(player.Qol);
+        // Before the game is made: a start with --save (the main menu's Continue) hands the save's sections back then.
+        raceHack.Register(player.Qol);
+        var weaponPlayer = player;
+        WeaponSetQol.Register(player.Qol, () => weaponPlayer.PartyMembers);
         player.Autosaves = new Autosave(settings);
         player.FightStarting = player.Autosaves.FightStarting;
         player.DebugOn = () => settings.DebugTools; // the START WORD row only with DEBUG TOOLS (s207)
@@ -509,9 +530,6 @@ SettingToggle.DifficultyGame = () => podGame is { } pg ? GoldBox.Core.Game.Diffi
     : game is { } sg && sg.Content.Game == GameProfiles.Sotsb ? new GoldBox.Core.Game.DifficultyRule(() => sg.SotsbLevel, l => sg.SotsbLevel = l)
     : game is { } cg && cg.Content.Game == GameProfiles.Cok ? new GoldBox.Core.Game.DifficultyRule(() => cg.CokLevel, l => cg.CokLevel = l)
     : null;
-if (player is not null)
-    WeaponSetQol.Register(player.Qol, () => player.PartyMembers);
-var raceHack = player is null ? new RaceHackStore() : RaceHackStore.For(player.Qol);
 var partyWatch = new PartyWatch();
 IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
     new PartyMenuScreen(menuFlow = flow, runner, host, menuContent!.Font, player!.Resources, clientArt!, g => ExploreFor(g, 'A', host))
@@ -535,6 +553,9 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
         SpellName = player!.Resources.SpellName,
         ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames, cok: player.Resources.CokItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
+        CokCheck = CokRulesCheck,
+        CokNames = player.Resources.CokItemNames,
+        GameSaves = [.. ModuleShell.All.Select(s => s.SavesFolder(ClientSettings.SavesFolder))],
         GameFolders = GameFolders(),
     };
 // The game folders the character manager reads and writes original character files in: each game's library folder
@@ -548,7 +569,19 @@ Dictionary<string, string> GameFolders()
         d[GoldBox.Characters.PorCharacterCodec.FormatId] = por;
     if (CotabFolder() is { } cotab)
         d[GoldBox.Characters.CotabCharacterCodec.FormatId] = cotab;
+    string? cok = shell.Game == GameProfiles.Cok && options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) ? gameDir
+        : settings.ReadyFolder(GameProfiles.Cok.Id);
+    if (cok is not null)
+        d[GoldBox.Characters.CokCharacterCodec.FormatId] = cok;
     return d;
+}
+// Champions of Krynn's rules for the character manager's check: this run's module when it is Champions', else the
+// library's game folder.
+GoldBox.Characters.IRulesCheck? CokRulesCheck()
+{
+    var tables = (module?.Content is { } running && running.Game == GameProfiles.Cok ? CokModule.ModuleTables(running) : null)
+        ?? CokModule.FolderTables(GameFolders().GetValueOrDefault(GoldBox.Characters.CokCharacterCodec.FormatId));
+    return tables is { } t ? new GoldBox.Characters.CokRulesCheck(t.Ds, t.Recalc, t.Training) : null;
 }
 // PoD's import recalculations for the character manager's SotSB → PoD move (PoD tpov_006e:10ba): this run's PoD content,
 // else the library's PoD folder; null: the record keeps the import's bytes.
@@ -695,7 +728,7 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
         // the GBC party tools on PoD's routines (docs/party-tools.md section 6c)
         PartyTools = h => settings.AnyPartyTool ? new PartyToolsScreen(MainMenuScreen.Font, h,
             PartyToolsContext.ForPod(g, settings, podRaces, id => g.Content.ModuleSpellNames() is { } n
-                && id >= 1 && id <= n.Count ? n[id - 1] : null)) : null,
+                && id >= 1 && id <= n.Count ? n[id - 1] : null, podPlayer.RefreshRoster)) : null,
         OptionGroups = optionGroups,
         Sound = soundSetting,
         MainMenu = () => BackToMainMenu(host),
@@ -858,8 +891,11 @@ IScreen MainMenu(IScreenHost host) => new MainMenuScreen(host, settings,
         ? MenuTitles.Load(entry, ClientSettings.ModuleCacheFolder, settings.ArtChoice) : null,
     titleRun: rgb =>
     {
-        int run = palette.Reserve("menu-title");
+        // Two runs one after the other: CoK's Amiga title has 32 colours.
+        int run = palette.Reserve("menu-title"), high = palette.Reserve("menu-title-high");
         palette.SetRun(run, rgb);
+        if (rgb.Length >= 2 * 3 * ScreenPalette.RunLength)
+            palette.SetRun(high, rgb[(3 * ScreenPalette.RunLength)..]);
         return run;
     });
 

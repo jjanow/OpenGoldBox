@@ -30,6 +30,17 @@ public sealed partial class CharactersScreen : IScreen
     /// <summary>The rules check of a Curse character (from the Curse program), or null.</summary>
     public IRulesCheck? CotabCheck { get; init; }
 
+    /// <summary>The rules check of a Champions of Krynn character (from its program or module), asked for once when a page
+    /// first needs it; null: none.</summary>
+    public Func<IRulesCheck?>? CokCheck { get; init; }
+
+    private IRulesCheck? _cokRules;
+    private bool _cokAsked;
+
+    /// <summary>The save folders of the games besides the main one (each game's own): their saves and, in
+    /// <c>characters/</c>, their rosters are taken in too.</summary>
+    public IReadOnlyList<string> GameSaves { get; init; } = [];
+
     /// <summary>One page: a title, text lines, then the rows to choose from. <see cref="Steps"/>: rows whose value
     /// left / right (or a click on the − / + marks) step back and on (the editor); <see cref="Rebuild"/> makes the page
     /// again after a step, so its labels show the new values.</summary>
@@ -65,6 +76,9 @@ public sealed partial class CharactersScreen : IScreen
 
     private Page Current => _pages.Peek();
 
+    /// <summary>The line at the bottom: what the last action did.</summary>
+    public string? Note => _note;
+
     /// <summary>The label of the selected row (tests).</summary>
     public string SelectedLabel => Current.Rows[_selected].Label;
 
@@ -95,10 +109,17 @@ public sealed partial class CharactersScreen : IScreen
     private static string ListRow(CharacterDocument c)
     {
         string name = Fit(c.Name.ToUpperInvariant(), 15);
-        string race = Fit((c.Race ?? "").ToUpperInvariant(), 9);
+        string race = Fit(ShortRace(c.Race ?? ""), 9);
         string cls = string.Join("/", c.Classes.Select(x => Short(x.Class) + x.Level.ToString(CultureInfo.InvariantCulture)));
         return $"{name,-16}{race,-10}{Fit(cls, 11)}";
     }
+
+    /// <summary>The race in the list's nine columns (Krynn's names are longer).</summary>
+    private static string ShortRace(string race) => race switch
+    {
+        "silvanesti-elf" => "SILV ELF", "qualinesti-elf" => "QUAL ELF", "mountain-dwarf" => "MTN DWARF",
+        "hill-dwarf" => "HILLDWARF", _ => race.ToUpperInvariant(),
+    };
 
     /// <summary>Class initials as the game's lists show them.</summary>
     private static string Short(string cls) => cls switch
@@ -134,11 +155,13 @@ public sealed partial class CharactersScreen : IScreen
     {
         var a = c.Abilities;
         string str = a.StrExc > 0 ? $"{a.Str}/{(a.StrExc == 100 ? "00" : a.StrExc.ToString("D2", CultureInfo.InvariantCulture))}" : $"{a.Str}";
+        List<string> krynn = c.Krynn is { } k ? [Fit(string.Join("  ", CharacterCli.KrynnTerms(k)).ToUpperInvariant(), 36)] : [];
         var money = c.Money.Where(m => m.Value != 0).Select(m => $"{m.Key.ToUpperInvariant()} {m.Value}").ToList();
         return
         [
             $"{c.Race} {c.Gender} {c.Alignment}".ToUpperInvariant(),
             string.Join(" ", c.Classes.Select(x => $"{x.Class} {x.Level}")).ToUpperInvariant(),
+            .. krynn,
             $"STR {str} INT {a.Int} WIS {a.Wis} DEX {a.Dex}",
             $"CON {a.Con} CHA {a.Cha}  AGE {c.Age}",
             $"HP {c.HitPoints.Current}/{c.HitPoints.Max}  XP {c.Experience}  {c.Status.ToUpperInvariant()}",
@@ -158,8 +181,7 @@ public sealed partial class CharactersScreen : IScreen
         return new Page($"{check.Rules.ToUpperInvariant()} RULES: {c.Name.ToUpperInvariant()}", lines, [("BACK", Back)]);
     }
 
-    private IRulesCheck? CheckFor(CharacterDocument c) =>
-        c.Native?.Format == CotabCharacterCodec.FormatId ? CotabCheck : _check;
+    private IRulesCheck? CheckFor(CharacterDocument c) => RulesFor(c.Native?.Format ?? PorCharacterCodec.FormatId);
 
     private Page TransferPage(CharacterDocument c, string target)
     {
@@ -232,27 +254,34 @@ public sealed partial class CharactersScreen : IScreen
 
     private void ImportRoster()
     {
+        _takenNow.Clear();
         int n = 0, same = 0;
         var roster = new GoldBox.Data.Por.PorRoster(_partyRoster);
         foreach (var name in roster.Entries(null))
             if (PorCharacterFiles.ReadEngineRoster(_partyRoster, name) is { } native)
                 n += Take(new PorCharacterCodec().Decode(native), "party menu roster", ref same);
+        // the other games' rosters are the games' own files (NAME.GUY, NAME.WHO)
+        foreach (var dir in GameSaves.Select(d => Path.Combine(d, "characters")).Where(d => d != _partyRoster && Directory.Exists(d)))
+            foreach (var (file, c) in CharacterImport.ReadGameFolder(dir))
+                n += Take(c, Path.GetFileName(file), ref same);
         Refresh(null);
         _note = $"{n} TAKEN IN, {same} ALREADY THERE.";
     }
 
     private void ImportSaves()
     {
+        _takenNow.Clear();
         int n = 0, same = 0;
-        if (Directory.Exists(_saves))
-            foreach (var f in Directory.EnumerateFiles(_saves, "*.json").Order(StringComparer.Ordinal))
+        foreach (var dir in GameSaves.Prepend(_saves).Distinct().Where(Directory.Exists))
+            foreach (var f in Directory.EnumerateFiles(dir, "*.json").Order(StringComparer.Ordinal))
             {
                 try
                 {
                     foreach (var c in CharacterImport.Read(f))
                         n += Take(c, Path.GetFileName(f), ref same);
                 }
-                catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException)
+                catch (Exception e) when (e is FormatException or IOException or System.Text.Json.JsonException
+                                              or InvalidOperationException or UnauthorizedAccessException)
                 {
                     // not a save the manager reads
                 }
@@ -261,14 +290,19 @@ public sealed partial class CharactersScreen : IScreen
         _note = $"{n} TAKEN IN, {same} ALREADY THERE.";
     }
 
+    /// <summary>The characters the running import has added.</summary>
+    private readonly HashSet<string> _takenNow = [];
+
     private int Take(CharacterDocument c, string from, ref int same)
     {
-        if (_lib.FindSame(c) is not null)
+        if (_lib.FindSame(c) is { } known)
         {
-            same++;
+            // the same character twice in one folder (a save and a roster file) was not there before this import
+            if (!_takenNow.Contains(known.Id))
+                same++;
             return 0;
         }
-        _lib.Put(c, "import", c.Native?.Format, from);
+        _takenNow.Add(_lib.Put(c, "import", c.Native?.Format, from).Id);
         return 1;
     }
 

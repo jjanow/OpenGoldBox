@@ -26,6 +26,24 @@ public static class CokOverland
     /// <summary>The clamp of <c>tpov_0092:08d5</c>: x 0–0x25, y 0–0x0E.</summary>
     public const int MaxX = 37, MaxY = 14;
 
+    /// <summary>The overland's big picture: PICTURE of it draws the party marker after the map (<c>tpov_003e:096c</c>).</summary>
+    public const byte MapPicture = 0x79;
+
+    /// <summary>The marker is CURSOR.DAX block 1 (DS:8965, loaded by the start-up <c>tpov_0061:005b</c> with
+    /// <c>root:2901</c>'s see-through colour 13), as Pools of Darkness's (<see cref="PodOverlandMarker"/>).</summary>
+    public const byte MarkerBlock = 1, MarkerTransparent = 13;
+
+    /// <summary>
+    /// The 8 × 8 screen cell of the party marker (<c>tpov_0096:0005</c>, read s228): ($4BC3 + 1, $4BC4 + 1) while the
+    /// big picture <paramref name="bigPicture"/> is the overland's in Champions; null otherwise. It does not blink. The
+    /// program draws it after PICTURE 0x79, after a fight, on the script's CALL and with every step (the old cell put
+    /// back first); the Client draws the whole screen each frame, so it is there whenever the map is.
+    /// </summary>
+    public static (int Column, int Row)? MarkerCell(EclMemory m, byte bigPicture) =>
+        bigPicture == MapPicture && SotsbPictures.IsCok(m)
+            ? ((m.Cell(CellX) ?? 0) + 1, (m.Cell(CellY) ?? 0) + 1)
+            : null;
+
     /// <summary>The clock call after the move: unit 3 (hours), counted 12 times.</summary>
     public const byte ClockUnit = 3, ClockCount = 12;
 
@@ -63,7 +81,7 @@ public static class CokOverland
         m.StoreRaw(FromX, x);
         m.StoreRaw(FromY, y);
         // char(int x + char dx): the low byte of the sum, signed, then clamped and stored sign-extended. The tables
-        // are read at DS:1ED6 + facing with no bound; facings above 8 are outside them [?] (the program keeps 0–7).
+        // are read at DS:1ED6 + facing with no bound; facings above 8 are outside them, and never set (the program keeps 0–7).
         int f = facing is >= 0 and <= 8 ? facing : 8;
         int nx = Math.Clamp((int)(sbyte)(byte)(x + Dx[f]), 0, MaxX);
         int ny = Math.Clamp((int)(sbyte)(byte)(y + Dy[f]), 0, MaxY);

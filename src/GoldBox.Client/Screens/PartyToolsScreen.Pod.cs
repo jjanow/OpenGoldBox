@@ -22,13 +22,14 @@ public sealed partial class PartyToolsContext
     /// <summary>The context of a running PoD game (<see cref="GoldBox.Data.Pod.PodGame"/>): its party, its
     /// recalculations (<see cref="GoldBox.Data.Pod.PodGame.Recalc"/>) and the training on the content's segment.</summary>
     public static PartyToolsContext ForPod(GoldBox.Data.Pod.PodGame game, ClientSettings settings, Play.RaceHackStore races,
-        Func<int, string?>? spellName = null) => new()
+        Func<int, string?>? spellName = null, Action? changed = null) => new()
     {
         Party = () => game.Memory.Party,
         Settings = settings,
         Random = n => n == 0 ? (ushort)0 : game.Rng.Next(n),
         SpellName = spellName ?? (_ => null),
         Races = races,
+        Changed = changed ?? (() => { }),
         Pod = true,
         PodRecalcs = game.Recalc,
         PodHall = game.Recalc is null ? null : GoldBox.Data.Pod.PodProgram.TrainingFor(game.Content),

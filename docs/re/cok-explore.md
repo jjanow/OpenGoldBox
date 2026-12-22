@@ -22,7 +22,7 @@ Pascal order (who, t) and (who, type, bonus): the last parameter is lowest on th
   form in Ghidra), which is ECL variable $4CF8 + robe: phase 0 lowers the bonus by 1, phase 2 raises it. Total =
   (byte)(roll + signed rec 0x17C + signed bonus); class 12 effects (type in DS:6B43); saves unless total < rec
   0xD0 + signed type. The emulator confirms +0x1F0 relative to DS:4B28 (docs/re/cok-moons.md writes 0x3F0 + 2·robe,
-  apparently from another base; `[?]` reconcile there).
+  the same cell from the base DS:4B28 − 0x200).
 - `:057c(var creature, class)` is CoK's effect dispatcher (Curse's `tpov_00e3:0414`): each class runs a fixed list of
   effect ids through the per-id trigger `:0352`; classes 0, 22, 23 and past 24 run nothing, 24 (the fight begun)
   runs 0x52 only, 12 is the save roll, 16 the to-hit roll. Classes 6 and 9 first run the magic resistance `:04f3`:
@@ -70,17 +70,24 @@ Read s220 (lane Q) from the cok12 project; checked against the DOSBox-X trace `w
   the door routines :02f3 / :05b6 / :0720 / :0275 / :06c6 / :0813 identical). Port (s221 B3): `EclVm.RunStepAfterRead`
   (Cok12 `StepGameMode` 4, `OverlandStepGameMode` 3, `StepCancelClearedInOtherModes`) then the host's `AreaLoop.VmStep`
   (mode 3: `CokOverland.Step`; mode 4: Curse's face, door menu and move with `DoorRuleSet.Cotab`); test
-  `CokOverlandTests.The_step_after_the_read_follows_the_game_mode_and_the_cancel_cell`. After the step it calls `tpov_00e6:2d75`, and the area loop then `tpov_0102:00ba` (both not read `[?]`).
+  `CokOverlandTests.The_step_after_the_read_follows_the_game_mode_and_the_cancel_cell`. After the step it calls `tpov_00e6:2d75`, and the area loop then `tpov_0102:00ba` (the position and time line, and the view's redraw: presentation, read s228).
 - The step `tpov_0092:08d5`: the party marker is taken off the map (`tpov_0096:00d6`, the map cell at (x+1, y+1)
   drawn back); +0x1E0 / +0x1E2 := +0x186 / +0x188; x := (signed byte)(x + DS:1ED6[facing]), y := (signed
   byte)(y + DS:1EDF[facing]) with the facing DS:6D87; x clamped to 0–0x25 (37), y to 0–0x0E (14); stored as words;
   the marker drawn at (x+1, y+1) (`tpov_0096:0005`); then `tpov_00af:0549`(3, 12): the hours word $4BC6 + 3 counted
   up 12 times, each carried by `tpov_00af:0459` (cok-camp.md section 2), then `tpov_00af:0171`(3, 12) (the effect
   timeout, Curse's `tpov_00b6:001e`). So every overland step is 12 hours, and nothing in the step refuses a square: there is
-  no terrain test in it, only the clamp at the map's edge. FUN_0000_7460 after the marker is likely the mouse
-  hide/show pair `[?]`.
+  no terrain test in it, only the clamp at the map's edge. FUN_0000_7460 after the marker is the mouse
+  show call.
+- The marker (read s228): DS:8965 is CURSOR.DAX block 1, 8 × 8, loaded by the start-up `tpov_0061:005b` through
+  `root:2901` with see-through colour 13 (Pools of Darkness's marker the same, `pod-explore.md` section 10). `tpov_0096:0005` grabs the cell
+  into DS:6162, copies it to DS:6166, puts DS:8965 over it masked and draws that back; `:00d6` puts DS:6162 back. It does
+  not blink (Curse's does). Drawn after PICTURE 0x79 (`tpov_003e:096c`), after a fight (`:1c5a`, $4BE6 = 0, DS:4B57 = 0,
+  $4C38 = 0), by the script's CALL (`:346a`) and by the step. Port: `CokOverland.MarkerCell`,
+  `ViewPictures.DrawOverlandMarker` (DOS's picture in either art: the Amiga disks have no such file; the Amiga's own
+  marker is not looked up).
 - Tables (START DGROUP): DS:1ED6 dx = 0, 1, 1, 1, 0, −1, −1, −1, 0 and DS:1EDF dy = −1, −1, 0, 1, 1, 1, 0, −1, 0
-  (facing 0 north, 2 east, 4 south, 6 west; the ninth entry does not move). Facings above 8 index past the table `[?]`;
+  (facing 0 north, 2 east, 4 south, 6 west; the ninth entry does not move). Facings above 8 would index past the table (never set);
   the port treats them as 8.
 - Code: `CokOverland.TryStep` / `.Step` (src/GoldBox.Core/Explore/CokOverland.cs; the clock through
   `IEclHost.AdvanceClock(12, 3)`); `CokOverlandTests`. The trace replay (`CokTraceReplay`, step action) applies it
@@ -91,9 +98,9 @@ Read s220 (lane Q) from the cok12 project; checked against the DOSBox-X trace `w
   (1, 4) and (1, 5), east to (3, 5), west to (0, 5) and once more west, clamped (x stays 0, the step still runs:
   12 hours pass). Every step adds 12 to the hours word $4BC9 with the day carry into $4BCA (12, then 0 and a day);
   the replay's `CokOverland.TryStep` plus `GameClock.Advance(3, 12)` matches every `O:` line. Turning and stepping is
-  one key in MOVE (a new arrow both faces and steps; EXIT leaves MOVE). `[?]` After the caravan fight $4BC7 (clock
-  cell 1) is 3 in program code, not by an ECL instruction: the fight's time, which the scripted host's COMBAT does
-  not add (routine not read). Live since s221 (lane B; B3 moved it onto Curse's VmSteps path): in game mode 3 a direction key
+  one key in MOVE (a new arrow both faces and steps; EXIT leaves MOVE). After the caravan fight $4BC7 (clock
+  cell 1) is 3 in program code, not by an ECL instruction: the end of each round `tpov_0058:0b6d` adds a minute
+  (`tpov_00af:0549(1, 1)`; `Fight.MinutePassed`). `walk_fight_addep` replays whole, 304/304, since s221. Live since s221 (lane B; B3 moved it onto Curse's VmSteps path): in game mode 3 a direction key
   (`AreaLoop.Execute`, run by `PorGame` for CoK) sets the facing (the read `tpov_0092:09ec`, cok-ecl.md section 7.13),
   `EclVm.RunStepAfterRead` runs vector 0 and steps while $7EC9 < 0xFF, and `AreaLoop.VmStep` calls
   `CokOverland.Step` with `AreaLoop.AdvanceClock` (the clock, then the effect timeout); test

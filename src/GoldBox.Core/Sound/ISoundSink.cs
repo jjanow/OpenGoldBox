@@ -9,6 +9,13 @@ public interface ISoundSink
 {
     void Cue(SoundCue cue);
 
+    /// <summary>
+    /// A site where Champions of Krynn's Amiga program looks further than the DOS cue (docs/re/sound.md section 14.5):
+    /// it plays <paramref name="amigaWord"/> there (<see cref="CokAmigaSound"/>'s words; null: nothing). Every other
+    /// device, and every other game, plays <paramref name="cue"/>.
+    /// </summary>
+    void Cue(SoundCue cue, int? amigaWord) => Cue(cue);
+
     /// <summary>Set auto-stop(0): what follows plays until <see cref="EndResident"/> (or its own end).</summary>
     void BeginResident();
 
@@ -49,7 +56,7 @@ public interface ISoundSink
 
     /// <summary>
     /// An Amiga port's own sound word where its DOS program has no call (SotSB's big pictures 117 / 118, words 19 / 20,
-    /// docs/re/sound.md section 10.1); only the Amiga device plays it.
+    /// docs/re/sound.md section 10.1; Champions' turned and gated-in creatures, section 14.5); only the Amiga device plays it.
     /// </summary>
     void AmigaWord(int word) { }
 
@@ -79,12 +86,23 @@ public sealed class NoSound : ISoundSink
 public sealed class SoundLog : ISoundSink
 {
     public List<string> Calls { get; } = [];
+    /// <summary>What Champions' Amiga device plays instead of a cue, or on its own (null: silent there).</summary>
+    public List<int?> AmigaWords { get; } = [];
     public void Cue(SoundCue cue) => Calls.Add(cue.ToString());
+    public void Cue(SoundCue cue, int? amigaWord)
+    {
+        Cue(cue);
+        AmigaWords.Add(amigaWord);
+    }
     public void BeginResident() => Calls.Add("(");
     public void EndResident() => Calls.Add(")");
     public void OverlayLoadBegin() => Calls.Add("load(");
     public void OverlayLoadEnd() => Calls.Add("load)");
     public void PodEffect(int effect) => Calls.Add($"pod{effect}");
     public void PodEffect(int effect, int amigaWord) => Calls.Add($"pod{effect}/a{amigaWord}");
-    public void AmigaWord(int word) => Calls.Add($"amiga{word}");
+    public void AmigaWord(int word)
+    {
+        Calls.Add($"amiga{word}");
+        AmigaWords.Add(word);
+    }
 }

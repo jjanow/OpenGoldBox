@@ -55,8 +55,8 @@ string order. tpov_004e:0773 (member position) returns the list length when the 
 ### 1.4 Script init (tpov_004e:01e8, OVR 0x8C29)
 
 - DS bytes 884A, 884C, 883A, 883B := 0; DS:72D0 := 0x41, DS:72D1 := 9 (the cells $C059 / $C05F write, section 3.3);
-  DS:884F := 1; DS:8830 (2 bytes) := 0; DS:72EB := 8 (read only by the
-  text handler tpov_003e:0465; not modelled in C# `[?]`); PC DS:4B43 := $8000; DS:742E := 0; the gosub stack
+  DS:884F := 1; DS:8830 (2 bytes) := 0; DS:72EB := 8 (the next icon
+  slot LOADMON tpov_003e:0465 gives, +0x137; not modelled in C#: presentation); PC DS:4B43 := $8000; DS:742E := 0; the gosub stack
   DS:72D8–72DF := nil; the six IF flags DS:72E0–72E5 := 0.
 - VM cells, at :0257–:027a (OVR 0x8C98–0x8CBB): **$7EE1 := 255, $7ED2 := 0, $7ED3 := 0, $4BE5 := 0** (Curse's four).
 - Reads **five vector words** into DS:4B39, 4B3B, 4B3D, 4B3F, 4B41 (vectors 0–4).
@@ -261,7 +261,8 @@ Own handlers, one line each:
 - 1E CHKPARTY: different body (234 against Curse's 194 instructions), selector cells $7C00, $7C19, $7C9F, $7CA5–$7CAC (section 7.2).
 - 21/37 LOADFILES/LOADPIECES: section 3.1.
 - 24 COMBAT: keeps and restores DS:8858 around the fight, clears DS:4B4E, ends with tpov_0096:0005 when $4BE6 = 0,
-  DS:4B57 = 0 and $4C38 = 0; Curse's tpov_0116 calls are tpov_010b here `[?]` (map unit renumbered).
+  DS:4B57 = 0 and $4C38 = 0. After a shop or temple with $4BE6 = 0 the closing redraw (interface and marker) is left out
+  (the test at :1c30), so the script's picture stays up; SotSB's tpov_0050:1a60 the same (not after its vault). Curse's tpov_0116 calls are tpov_010b here (the map unit, renumbered).
 - 27 TREASURE: CoK has random-roll tables Curse lacks (tpov_00db:1216 rolls of 1d10, 1d20 and 1d4 mapped through
   compare chains to item types such as 8, 0x46, 0x0F, 0x1D); Curse's tests of 0x32–0x3B and 0x2D are absent;
   the full tables are in section 7.4.
@@ -279,7 +280,7 @@ names by analogy hold).
 | Opcode | Offsets read (field) | Curse / SotSB |
 |---|---|---|
 | 0A LOADCHAR | next +0x17F | Curse 0x189 |
-| 0B LOADMON | +0x18A combat.hostile, +0x197 hp.current, +0x62 hp.max, +0xDA `[?]` | (own block) |
+| 0B LOADMON | +0x18A combat.hostile, +0x197 hp.current, +0x62 hp.max, +0xDA the undead index | (own block) |
 | 1D PARTYSTR | +0x197 hp.current, +0x18D derived.ac, +0x18C derived.thac0, +0x106 levels_old.magic-user, +0xFE levels.magic-user, +0x101 levels_old.cleric, +0xF9 levels.cleric, +0x17F next | Curse +0x1A4, 0x19A, 0x199, 0x116, 0x10E, 0x111, 0x109, 0x189 |
 | 1E CHKPARTY | +0x1B abilities.cha (current), +0x198, +0xDB..+0xE2, +0x17F next (section 7.2) | Curse 0xEA–0xF1, 0x1A5 |
 | 22 PSURPRISE | +0x5B class, +0x17F next | Curse +0x75, SotSB +0x6C |
@@ -323,7 +324,7 @@ Port (s219-A): `src/GoldBox.Core/Ecl/CokEclRules.cs` (built by `EclVm.CokRules`,
 branches in `EclVm.cs`. Ported and checked against the program under unicorn (`tools/scripts/cok_ecl_party_oracle.py`,
 fixture `tests/fixtures-private/cok/program-v1.2/party.json`, `CokEclPartyProgramTests`): 1D PARTYSTR
 (`EclVm.CotabPartyStrength` with CoK's offsets), 1E CHKPARTY (`CokEclRules.CheckParty`), 22 PSURPRISE (shared),
-28 ROB (`Rob`), 2E DAMAGE (`Damage`), 36 ADDNPC (`DoAddNpcCotab` with the CoK seams, no icon load `[?]`), 3B SPELL
+28 ROB (`Rob`), 2E DAMAGE (`Damage`), 36 ADDNPC (`DoAddNpcCotab` with the CoK seams; the icon is presentation), 3B SPELL
 (`Spell`), 40 DESTROY ITEMS (`DestroyItems`), 41 ADD EP (`AddEp`). Seams the CoK host must bind (no caller binds them
 yet; CoK is not importable, so nothing plays CoK scripts): `CokEclRules.ToHit` (tpov_00db:0ffb), `Save`
 (tpov_00db:113a), `Unready` (tpov_00a8:1ea7), `Recalc` (tpov_00e6:0d20), `EclVm.CokStatRecalc`,
@@ -342,7 +343,7 @@ tpov_00fe:13d1). The sum goes to the cell of operand 1. Port: `EclVm.CotabPartyS
 - selector 0 (k = 0x8400): walk the members until tpov_00e6:2447 (find effect by id v) answers nonzero;
   min/max/average are zeroed; found → op6. The disassembly is `SUB [BP-2],0x7C00; CMP AX,0x8400` at
   tpov_003e:15b6–15be, so the effect branch answers selector 0, not $7C00 ($7C00 writes nothing; checked by the
-  program oracle, s219). Kept as the program has it; whether a script asks with 0 is not checked `[?]`.
+  program oracle, s219). Kept as the program has it; no script asks with 0 (all 22 scripts scanned, s228).
 - k = 0x19: byte +0x1B per member (min, max, sum div count). k = 0x9F: byte +0x198, the same three values.
 - k = 0xA5–0xAC: byte +0xDA + (k − 0xA4), that is +0xDB..+0xE2, the same three values.
 - anything else: nothing written.
@@ -350,7 +351,9 @@ tpov_00fe:13d1). The sum goes to the cell of operand 1. Port: `EclVm.CotabPartyS
 The shape is SotSB's (selector − 0x7C00; port start `EclVm.SotsbCheckParty`, SotSB tpov_0050:1521), not Curse's
 (selector − 0x7FFF). $7C19 (+0x1B) and $7CA5–$7CAC (+0xDB..+0xE2) are true view cells (`cok-view.md`). $7C9F is
 not: the view has +0x198 at $7D1B, so k = 0x9F looks like Curse's old movement constant on the new base. A script
-asking with $7D1B gets nothing written. Which selectors the scripts use was not checked `[?]`.
+asking with $7D1B gets nothing written. The scripts ask four times: block 32 (9211, 9868, 9908) with $7CA5, block 80
+(8869) with $7D1B, the party's speed in the minotaur escape, which therefore always failed: original bug, fixed
+s228 (`CokEclRules.MovementSelectorFixed`, `original-bugs.md`).
 
 ### 7.3 22 PSURPRISE (tpov_003e:17b6)
 
@@ -378,7 +381,7 @@ flag := 1 if any member's byte +0x5B is 4 or 10. Cell of operand 1 := flag, cell
 
   The ranges were checked by running the handler: 60 emulated k = 0xFE cases (7560 rolls) reach every one of the
   38 type ids, and the port replays each roll (test below). The item is built by tpov_00b3:1039(buffer, type id) and prepended to DS:6B28. What the ids name is the item
-  table's business (`cok-records.md`) `[?]`.
+  table's business (`cok-items.md`).
 - For k ≥ 0x80 (not for k < 0x80), every item on the list then goes through tpov_00e6:0488(0, 0, 0, 0, item,
   DS:6096): the item name routine (read s227, `ItemNames.Compose(cok: true)`, oracle `cok_names_oracle.py`). It
   builds the item's cached name; names here are built when shown, so TREASURE has nothing to do.
@@ -415,7 +418,7 @@ a hit even when the save is made.
   record is restored and root:5b7c (the continue line) runs.
 
 Curse's handler with CoK addresses (Curse DS:4FE0, +0x196); the pairing finds 2 instructions more than Curse's
-(305 against 307), not identified `[?]`.
+(305 against 307); the port matches the program under emulation (`CokEclPartyProgramTests`, 30 DAMAGE cases).
 
 ### 7.7 36 ADDNPC (tpov_003e:311c)
 
@@ -477,7 +480,7 @@ The program keeps the low byte where the product passes 255; the port stops at 2
 
 ### 7.13 Area loop and PROGRAM 0 (read s221 lane B)
 
-- 24 COMBAT: Curse's shape with the changes listed in section 4 `[?]`.
+- 24 COMBAT: Curse's shape with the changes listed in section 4, and its callees on oracles (ledger, all W).
 - **The area loop** tpov_003e:3c28 is Curse's tpov_003c:3758 step for step, and its switch tpov_003e:3b47 is Curse's
   :3677 (every pass vector 4, then 0 and 1 while no NEWECL ran). $4BF2 = 0 starts script 0x24 (36); with the demo flag
   DS:4B4B set it starts 0x39 (57), vector 4 only, then the party is removed (tpov_00a4:3b0a(1, 0) per member). Port:
@@ -528,7 +531,7 @@ The program keeps the low byte where the product passes 255; the port stops at 2
   DS:6E00 = 9, the redraw (`FUN_0000_15c4` when DS:4B49 = 3 and area +0x270 = 0, else `:14c2`) and the selected
   member's `tpov_00e6:07ba`; otherwise the redraw only when area +0x1E4 = 0 or +0x270 ≠ 0; then `tpov_00fd:0c7b`
   and $7EA8 := 0. Ported s221 G4: `CokStartMenu` (enabled bytes, Begin gate; test `CokStartMenuTests`); the
-  Create / Drop / Modify / Train / K / Add / I routines are not `[?]` (`cok-party.md`).
+  Create / Drop / Modify / Train / K / Add / I routines are read (`cok-party.md`).
 
 The class list (s219, read from START.EXE's data): DS:0F5A holds 17 names of 27 bytes each (String[26]), index =
 the class byte +0x5B: 0 cleric, 1 druid, 2 fighter, 3 paladin, 4 ranger, 5 mage, 6 thief, 7 knight; the

@@ -23,9 +23,9 @@ public static class GameLibraryScan
     public const int MaxFolders = 20000;
 
     /// <summary>The Amiga programs whose folders are tried as Amiga disks (any case).</summary>
-    private static readonly string[] AmigaPrograms = ["program", "Curse", "Secret", "Pools of Darkness"];
+    private static readonly string[] AmigaPrograms = ["program", "Curse", "Secret", "Pools of Darkness", "game"];
 
-    /// <summary>The id of the game whose unpacked Amiga disks <paramref name="dir"/> holds (SotSB, Curse, PoD, PoR are tried
+    /// <summary>The id of the game whose unpacked Amiga disks <paramref name="dir"/> holds (SotSB, Curse, PoD, CoK, PoR are tried
     /// in that order, as their checks look for their own programs), or null.</summary>
     public static string? AmigaGame(string dir)
     {
@@ -37,6 +37,8 @@ public static class GameLibraryScan
             return GameProfiles.Cotab.Id;
         if (SettingToggle.LooksLikePodAmiga(dir) is null)
             return GameProfiles.Pod.Id;
+        if (SettingToggle.LooksLikeCokAmiga(dir) is null)
+            return GameProfiles.Cok.Id;
         try
         {
             Data.Module.Por.PorAmigaArt.Locate(dir);
@@ -83,7 +85,13 @@ public static class GameLibraryScan
             {
                 continue;
             }
-            if (files.Any(IsEclDax))
+            if (CokAmigaSet(dir, files, subdirs))
+            {
+                // Its disks hold ECL1.DAX and ECL2.DAX: they are not looked at as DOS folders.
+                found.Add(new FoundGame(GameProfiles.Cok.Id, GameProfiles.Cok.Title, dir, Amiga: true));
+                subdirs = [.. subdirs.Where(s => !HasAmigaArt(s, options))];
+            }
+            else if (files.Any(IsEclDax))
             {
                 var d = GameDetector.Detect(dir);
                 if (d.Game is { Importable: true } g)
@@ -174,6 +182,24 @@ public static class GameLibraryScan
             }).Select(Path.GetFileName).ToList();
             return names.Count(n => AmigaPrograms.Any(p => p.Equals(n, StringComparison.OrdinalIgnoreCase))) == 1
                    && !names.Any(n => n is not null && IsEclDax(n));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Champions of Krynn's Amiga disks: one folder, or a folder of the three disks' folders (its program is
+    /// <c>game</c>, a name too common to look for on its own).</summary>
+    private static bool CokAmigaSet(string dir, string[] files, string[] subdirs) =>
+        (files.Contains("game", StringComparer.OrdinalIgnoreCase) || subdirs.Any(s => File.Exists(Path.Combine(s, "game"))))
+        && SettingToggle.LooksLikeCokAmiga(dir) is null;
+
+    private static bool HasAmigaArt(string dir, EnumerationOptions options)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(dir, "*.DAA", options).Any();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

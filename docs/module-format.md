@@ -89,6 +89,7 @@ audio/dos/music.json           SotSB's title music: song file and music-driver d
 audio/amiga/sound.json         the Amiga version's music and effect players' data (section 10a; with the Amiga overlay)
 audio/amiga/cotab-sound.json   Curse's Amiga sound: samples, song library, waveforms, periods (section 10a; cotab --amiga)
 audio/amiga/sotsb-sound.json   SotSB's Amiga sound: Curse's player's data, SECRET.MX's tracks and instruments (section 10a; sotsb --amiga)
+audio/amiga/cok-sound.json     Champions of Krynn's Amiga sound: samples, envelopes, instruments, the song (sound.md section 14; cok --amiga)
 transfer.json                  what characters bring in and take out (section 14)
 saves/                         shipped saves / premade characters (optional; section 15; PoR: engine saves a.json, j.json)
 ```
@@ -537,6 +538,18 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   ids with another frame count. `art/amiga/sotsb-font.json` (s173, `SotsbAmigaFontDocument`): `rows`, `DISK1/SECRET.FON`'s
   768 bytes (96 glyphs × 8 rows for 0x20–0x7F, bit 7 the left pixel), SotSB Amiga's own text glyphs, drawn by the
   Client under the Amiga art. Schema `sotsb-amiga-font.schema.json`.
+- **CoK Amiga art (s228):** `goldbox-import cok GAMEDIR OUTDIR --amiga DIR` (the three Amiga v1.0 disks unpacked)
+  writes Champions of Krynn's Amiga art laid out as DOS's (`"layout": "dos"`, `CokAmigaArtImport`; docs/re/cok-amiga-art.md).
+  **32-colour palettes:** a PNG's palette has 32 entries, the picture's own; 0–15 are the EGA colours in DOS's order (within a
+  step), 16–31 the picture's. `8x8d` and `sky` use 16. Containers: `8x8d`, `sky`, `pic`, `bigpic`, `head`, `body`, `cpic`,
+  `comspr`, `sprit`, `dungcom`, `wildcom`, `randcom`, `title`, `chead`, `cbody`. Holes are DOS's see-through index (0; 13 on
+  `8x8d` and `sky`); black is index 8 on `comspr` and 13 on `sprit`. `sprit` frames are the whole 88 × 88 view at (0, 0); `pic`
+  keeps the Amiga's frame count and delays (22, 23, 26 and 59 differ from DOS). **`chead` / `cbody`** (24 × 24 cells of the sheets
+  charS / charT): 0 is see-through and a drawn pixel is its EGA colour + 16, the palette holding the 16 colours twice, so a
+  drawn black differs from the hole; the DOS build ORs and recolours the low four bits. Banks as Curse's. Ids without an Amiga
+  picture are DOS's and named in the report. `.amiga-art.done` in the module's root is written last: the art is whole.
+  Categories `wall`, `picture`, `portrait`, `icon`, `sprite`, `combatGround`, `title`, Amiga in the manifest for each. Client: a
+  palette of 32 takes a run of 32 of the screen's 256 (`ScreenPalette.Wide.cs`); the fight's runs are kept, the others reused.
 - `kind` names follow what the engine draws: `picture`, `portraitHead`, `portraitBody`, `sprite`, `icon`, `wallset`
   (symbol sheets, plus the WALLDEF layout in JSON), `backdrop`, `combatGround`, `tile`, `frame`, `font`, `title`.
 - The palette values themselves come from the player's files at import. The engine source holds none (see PLAN section 9,
@@ -570,7 +583,11 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   `cotab-sound.json` document: `sounds.glb`, `SECRET.SLB`, the program's note tables), `tempo` and `flags`
   (`SECRET.MX`'s header words), `tracks` (each track's 6-byte events, base64), `instruments` (`slot`, `fine`, `level`,
   `attack` / `release` as time, level pairs, `blocks` with `lengthA`, `lengthB`, `data`) and `expTable` (the MX
-  player's 257 pitch words). Engine side: `IGameContent.SotsbAmigaSound()`, `SotsbAmigaSound`. The
+  player's 257 pitch words). Engine side: `IGameContent.SotsbAmigaSound()`, `SotsbAmigaSound`. CoK (s228):
+  `goldbox-import cok … --amiga DIR` writes `audio/amiga/cok-sound.json` (`CokAmigaSoundDocument`): `driver`
+  `amiga-cok-1.0` (docs/re/sound.md section 14), `periods`, `durations`, `samples` (8SVX header values and `data`,
+  base64), `envelopes`, `instruments` (their sample and envelopes by name), `tempo`, `songInstruments`, `tracks` and
+  `words` (what sound words 0–23 play). Engine side: `IGameContent.CokAmigaSound()`, `CokAmigaSound`. The
   Client plays Amiga music under Best / Amiga presentation or Amiga sound. Selecting Amiga sound enables the
   imported sampled effects. The other sound choices use the DOS effect driver.
 - **Curse DOS** (`re/sound.md` section 6): the same driver and data as PoR (moved; every tune writes PoR's

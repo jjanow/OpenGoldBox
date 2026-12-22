@@ -55,11 +55,11 @@ game to the next, all reached from one main menu that finds your games. The Kryn
   Darkness (DOS v1.10)** (4.0) play the same way, each ported from its own program and checked against it in
   DOSBox-X; each brings in the previous game's characters as the original does.
 - **Champions of Krynn (DOS v1.2)** is playable in the source, not in a release yet: its rules are ported and checked the
-  same way (knights, robed mages, moons, kender, draconians), with DOS art. The character manager does not move its
-  characters yet, and its sound effects and Amiga art are still to come.
+  same way (knights, robed mages, moons, kender, draconians), with DOS or Amiga art and sound and its characters in the
+  character manager.
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
-- **Amiga art and sound** for Pool of Radiance, Curse and Silver Blades when you also have the game's Amiga v1.0 version (`--art amiga` or
+- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades and Champions when you also have the game's Amiga v1.0 version (`--art amiga` or
   `--art best`; checked against FS-UAE); Amiga sound for Pools of Darkness (its art stays DOS for now).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
@@ -74,7 +74,8 @@ game to the next, all reached from one main menu that finds your games. The Kryn
   [docs/debug-tools.md](docs/debug-tools.md).
 - **Character manager**: a canonical character file; Pool of Radiance (DOS and Amiga), Curse of the Azure Bonds and
   Secret of the Silver Blades and Pools of Darkness import and export, Curse's own Pool of Radiance and Hillsfar
-  imports, Silver Blades' own Curse import and Pools of Darkness's own Silver Blades import, a roster library with undo, rules checks
+  imports, Silver Blades' own Curse import and Pools of Darkness's own Silver Blades import, Champions of Krynn import and
+  export (that game takes no characters from the others), a roster library with undo, rules checks
   read from each game's program, an editor, the `goldbox-chars` tool and the Client's CHARACTER MANAGER screen
   ([docs/character-format.md](docs/character-format.md)).
 - **Keyboard, mouse and gamepad** each play every screen.

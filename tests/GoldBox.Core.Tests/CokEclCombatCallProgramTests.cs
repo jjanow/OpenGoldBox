@@ -46,14 +46,17 @@ public class CokEclCombatCallProgramTests
             EncounterHost.WriteCell(memory, Distance, I(c, "dist"));
             EncounterHost.WriteCell(memory, Search, I(c, "search"));
 
+            bool redrawn = false;
+            host.InterfaceRedraw = () => redrawn = true;
             host.Combat();
             if (inner.Calls.Contains("LoadOutdoorPicture"))
                 calls.Add($"bigpic {memory.BigPicture}");
+            if (redrawn)
+                calls.Add("interface");
 
-            // The interface and marker redraws are one hook here, and drawn after the shop and temple outdoors too, where
-            // the program leaves them out: a drawing-only difference, so the redraws are not compared.
-            string[] want = [.. c.GetProperty("calls").EnumerateArray().Select(x => x.GetString()!)
-                .Where(x => x is not ("interface" or "marker"))];
+            // The marker is drawn inside the interface redraw's hook here. After a shop or temple without a view neither
+            // runs (EncounterHost.VenueKeepsPicture).
+            string[] want = [.. c.GetProperty("calls").EnumerateArray().Select(x => x.GetString()!).Where(x => x is not "marker")];
             Assert.True(want.SequenceEqual(calls), $"{at}\ngot {string.Join(" > ", calls)}");
             AssertFlags(at, c.GetProperty("left"), host, memory);
             Equal(at, I(c, "shopLeft"), EncounterHost.ReadCell(memory, Shop));

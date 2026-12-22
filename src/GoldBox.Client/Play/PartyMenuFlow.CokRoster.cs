@@ -1,3 +1,4 @@
+using GoldBox.Characters;
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
@@ -16,7 +17,7 @@ public sealed partial class PartyMenuFlow
     private string? KT(string key) => Cok?.Texts.TryGetValue("PartyMsg." + key, out var s) == true ? s : null;
 
     /// <summary>The game the menu's party lives in: the loaded one, else a new game's state
-    /// (<see cref="CokMenuHooks.NewGame"/>; [?] the program's start-up state is not read, SotSB's taken).</summary>
+    /// (<see cref="CokMenuHooks.NewGame"/>; the program's start-up state, tpov_0061:005b / :0843).</summary>
     private PorGame? CokGame()
     {
         if (_cokGame is null && Cok?.NewGame is { } make)
@@ -55,6 +56,9 @@ public sealed partial class PartyMenuFlow
                     [.. SotsbRosterFiles.List(folder, ".WHO", CokSaveGame.RecordFileSize, CokStartMenu.RosterNpcByte(), PartyNames)
                         .Select(e => new AddRow(e.Shown.TrimEnd(), "", () => SotsbRosterFiles.Read(folder, e.File) is not { } f ? null
                             : CokSaveGame.LoadChar(g.Vm, f.Record, f.Items, f.Effects, ref missing)))]),
+                // the first Krynn game takes no other game's characters: the manager's own ones only
+                .. ManagerSource(CokCharacterCodec.FormatId, null, "",
+                    c => CokSaveGame.LoadChar(g.Vm, c.Native.Record, Joined(c.Native.Items), Joined(c.Native.Effects), ref missing)),
             ],
             c =>
             {

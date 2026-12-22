@@ -65,6 +65,25 @@ public class CokEclPartyProgramTests
         Assert.True(fails.Count == 0, string.Join("\n", fails.Take(20)));
     }
 
+    /// <summary>Script block 80 at 8869: CHKPARTY [$7D1B] is the slowest member's movement (original bug fixed: the
+    /// program writes nothing for that selector, so the escape always failed).</summary>
+    [Fact]
+    public void The_movement_cell_selects_the_movement_byte()
+    {
+        var party = new EclParty();
+        foreach (byte move in new byte[] { 12, 9, 15 })
+        {
+            var b = new byte[Rec];
+            b[0x198] = move;
+            party.Members.Add(new EclCharacter(b, Rec, CreatureLayout.Cok));
+        }
+        var rig = VmRig.Of(new EclAsm().Op(0x1E, Mem(0x7D1B), Imm16(12), Mem(0x7F79), Mem(0x7F7A), Mem(0x7F7B), Mem(0x7F7C)),
+            null, mem => mem.Party = party, EclProfiles.Cok12);
+        rig.Memory.Write(0x7F79, 1);
+        rig.Vm.Step();
+        Assert.Equal((9, 15, 12, 0), (rig[0x7F79], rig[0x7F7A], rig[0x7F7B], rig[0x7F7C]));
+    }
+
     private static void Check(JsonElement c, string op, byte opcode, List<string> fails, int n)
     {
         var party = new EclParty();
@@ -116,6 +135,7 @@ public class CokEclPartyProgramTests
         rig.Host.Rng = rng;
         var answers = new Queue<int>(c.GetProperty("answers").EnumerateArray().Select(a => a.GetInt32()));
         var calls = new List<string>();
+        rig.Vm.CokRules.MovementSelectorFixed = false; // the program ignores $7D1B (an original bug, fixed in play)
         rig.Vm.CokRules.ToHit = (m, t) => { calls.Add($"hit {party.Members.IndexOf(m)} {t}"); return answers.Dequeue() != 0; };
         rig.Vm.CokRules.Save = (m, type, bonus) => { calls.Add($"save {party.Members.IndexOf(m)} {bonus} {type}"); return answers.Dequeue() != 0; };
         var unreadies = new List<(int, int)>();

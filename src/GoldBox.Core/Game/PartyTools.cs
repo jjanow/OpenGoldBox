@@ -110,12 +110,12 @@ public static class PartyTools
     public static int EncampFix(EclCharacter c, Func<EclCharacter, bool> heal)
     {
         int healed = 0;
-        while (c[Hp] < c[HpMax] && healed < 256)
+        while (c.Hp < c.HpMax) // whole hit points, above 255 too (docs/re/wide-hp.md)
         {
-            byte before = c[Hp];
-            if (!heal(c) || c[Hp] == before)
+            int before = c.Hp;
+            if (!heal(c) || c.Hp <= before)
                 break;
-            healed += c[Hp] - before;
+            healed += c.Hp - before;
         }
         return healed;
     }

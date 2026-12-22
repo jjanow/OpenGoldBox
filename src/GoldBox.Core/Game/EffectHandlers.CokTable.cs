@@ -7,10 +7,11 @@ public enum CokEffectKind : byte
 {
     /// <summary>The ledger grades the routine reuse / reuse + CoK layout: Curse's port of its partner runs.</summary>
     Curse,
-    /// <summary>A CoK variant of the Curse partner (variant / small variant), not ported yet: a <c>[?]</c> diagnostic,
-    /// then Curse's port of the partner (the closest code Core has) until a lane ports the variant.</summary>
+    /// <summary>A CoK variant of the Curse partner (variant / small variant), run by the group files (CokD1 to CokS2) or by Curse's port where the
+    /// oracle found no difference (CokE3). None is left unported (CokDispatchTests); the fallback is a diagnostic and Curse's port.</summary>
     Variant,
-    /// <summary>CoK's own routine (new port / SotSB variant), not ported yet: a Missing diagnostic, nothing done.</summary>
+    /// <summary>CoK's own routine (new port / SotSB variant), run by the group files; the fallback (no id reaches it) is a
+    /// Missing diagnostic, nothing done.</summary>
     Own,
 }
 
@@ -28,7 +29,8 @@ public readonly record struct CokDispatchEntry(uint Routine, CokEffectKind Kind,
 // its effects its own way: from id 6 on many ids run the routine Curse runs under another id (CoK 57 is Curse's 0x3A,
 // CoK 95..99 are Curse's 107..111), so Core maps the CoK id to Curse's before running Curse's port. A Curse id whose
 // routine CoK lacks (cok-routine-ledger.md "GONE") is never reached: every CoK id goes through this table.
-// [?] A Curse handler run for a mapped id still names other effects by Curse's numbers inside (FindEffect / AddEffect).
+// A Curse handler run for a mapped id names other effects by Curse's numbers inside; each such handler was checked against
+// the program under emulation (the ledger's W rows, CokEffectsE2Tests / E3Tests and the group tests).
 public sealed partial class EffectHandlers
 {
     /// <summary>CoK's handler table, index id − 1 (ids 1..120).</summary>
@@ -184,7 +186,7 @@ public sealed partial class EffectHandlers
                 CokEffectOwn(id, e);
                 return true;
             case CokEffectKind.Variant when !CokVariantsAsCurse.Contains(e.Routine):
-                Diag($"[?] CoK effect handler {id} ({e.Address}): a CoK variant not ported; Curse's handler {e.Curse} runs");
+                Diag($"CoK effect handler {id} ({e.Address}): a CoK variant not ported; Curse's handler {e.Curse} runs");
                 break;
         }
         if (e.Curse == 0)
@@ -196,5 +198,5 @@ public sealed partial class EffectHandlers
     /// <summary>CoK's own handlers (<see cref="CokEffectKind.Own"/>) that no group file (D1, D2, D4 and its D5 / D6
     /// parts) ran: reported as missing, nothing done.</summary>
     private void CokEffectOwn(byte id, CokDispatchEntry e) =>
-        Diag($"Missing: CoK effect handler {id} ({e.Address}): CoK's own routine, no group file runs it [?]; nothing done");
+        Diag($"Missing: CoK effect handler {id} ({e.Address}): CoK's own routine, no group file runs it; nothing done");
 }

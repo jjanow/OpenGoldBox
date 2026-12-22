@@ -52,7 +52,7 @@ One JSON file, camelCase, `null` members left out. Main members:
 | `items` | `[{table, type, nameWords, plus, saveBonus, readied, hiddenMask, cursed, weight, count, value, props, raw}]` |
 | `effects` | `[{table, id, minutes, param, removeCallsHandler, raw}]` |
 | `appearance` | portrait head/body, combat icon head/body/size/colours |
-| `krynn` | order, deity, robe codes |
+| `krynn` | `{order, deity, robe}` as terms (section 3); absent when the character has none of them |
 | `buckRogers` | career, skills |
 | `edited` | true once the editor (section 10) changed the character; the rules check then warns. Never cleared by a later edit; an undo brings back the earlier version with its own flag |
 | `history` | `[{at, event, target, note}]`: import, export, transfer, edit, finished |
@@ -67,6 +67,8 @@ A party file (`goldbox-party/1`) is `{format, name, members}` with full member d
   Rogers careers. Alignments: `lawful-good` … `chaotic-evil` in PoR's code order. Statuses: `okay animated removed
   fled unconscious dying dead petrified gone` (PoR 0..8). Money: `copper silver electrum gold platinum gems jewelry
   steel bronze credits`.
+- Krynn (Champions of Krynn's codes 1 on, 0 = none): knightly orders `crown sword rose`; deities `paladine majere
+  kiri-jolith mishakal sirrion reorx shinare`; robes `white red black`.
 - A code a game uses that has no term is kept as `code-N`, so it round-trips.
 
 ## 4. Formats
@@ -77,6 +79,16 @@ A party file (`goldbox-party/1`) is `{format, name, members}` with full member d
 | `cotab-dos` | Curse of the Azure Bonds DOS v1.3 | 422 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.SWG/.FX`, roster `NAME.GUY/.SWG/.FX` (no list file: Curse's Add scans its save folder); `docs/re/cotab-character-format.md` |
 | `sotsb-dos` | Secret of the Silver Blades DOS v1.30 | 439 bytes, items 67, effects 9 | roster `NAME.WHO/.STF/.SFX`; Curse's fields at SotSB's places (`CreatureLayout.Sotsb`, `docs/re/sotsb-save.md`) |
 | `por-amiga` | Pool of Radiance Amiga v1.0 | 288 bytes, items 65, effects 10 | save `CHRDATxn.sav/.itm/.spc` (+ `savgamX.dat`), roster `NAME.cha/.itm/.spc` + `charlist.txt` on the save disk; `docs/re/save-format.md` "Amiga character record" |
+| `pod-dos` | Pools of Darkness DOS v1.10 | 510 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.THG/.EFX` (+ `SAVGAMx.PTY`), roster `NAME.PC`; `docs/re/pod-characters.md` |
+| `cok-dos` | Champions of Krynn DOS v1.2 | 409 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.STF/.SFX`, roster `NAME.WHO/.STF/.SFX`; `docs/re/cok-records.md`, `cok-save.md` |
+
+Champions of Krynn (`CokCharacterCodec`): race codes 0..7 `silvanesti-elf qualinesti-elf half-elf mountain-dwarf
+hill-dwarf kender human monster`; class code 7 and level slot 7 are the knight; money is silver, copper, bronze,
+platinum, steel, gems, jewelry; 15 spell slots (cleric, druid, magic-user, five levels each); two ability sets as
+Curse. Spell, item and effect ids are its own (table `cok`): another table's are refused, never written as they are.
+Memorised spells are written in the order of its own sort (`tpov_009a:0fb2`, Curse's). Silver Blades uses the same file
+names and a save game of the same 5,469 bytes, so the record's size (439 or 409) tells the two games apart, member by
+member.
 
 Curse keeps two ability sets (permanent and current): the document's `abilities` are the current values (what the
 screens show), `abilities.original` the permanent ones. Its race, class, alignment, status codes and level slots are
@@ -95,15 +107,18 @@ record) starts from PoR's template: the icon colours, treasure share and in-play
 **Import** reads: a character or party document; a PoR record file with its item and effect files (DOS or Amiga,
 told by the record's size); a whole original save game (`SAVGAMx.DAT`, Amiga `savgamX.dat`: its party, in order); the
 Client's engine saves (`a.json` …) and its party-menu roster files; a game's folder (its `SAVGAMx.DAT`,
-`CHRDATxn.SAV`, `.CHA` and `.GUY` files, any case, DOS or Amiga by size; a file of another size is passed over).
+`SAVGAMx.PTY`, `CHRDATxn.SAV`, `.CHA`, `.GUY`, `.PC` and `.WHO` files, any case, the game by the record's size; a file of
+another size is passed over). An engine save's members are of the game their record size names, with hit points above
+255 whole.
 Re-importing a character whose record, items and effects are already in the library is skipped.
 
 **Export** writes the files of the character's own game: PoR `STEM.SAV` (save member) or with `--roster` `NAME.CHA`
 (party-menu roster), with `.ITM` / `.SPC` when not empty; Curse `STEM.SAV` or `NAME.GUY` with `.SWG` / `.FX` (put a
 `.GUY` in Curse's save folder and its Add lists it); PoR Amiga `STEM.sav` or with `--roster` `NAME.cha` with
 `.itm` / `.spc` (NAME as the Amiga's own Save names the file: the stored name, 0xFF for a space; the name is added to
-`charlist.txt` with an LF end, as hunk 16 +0x136 writes it; copy the files onto the save disk, `poolsave:`). A
-character of another game is transferred first. A save member
+`charlist.txt` with an LF end, as hunk 16 +0x136 writes it; copy the files onto the save disk, `poolsave:`); Champions of Krynn `STEM.SAV` or `NAME.WHO` with `.STF` / `.SFX` (its Add lists every `.WHO` in its
+save folder; NAME by the same stem rule as Curse's). Hit points above 255 are written as 255 and the report names the
+character. A character of another game is transferred first, where a transfer exists (section 7). A save member
 is read by a save game only under a name it stores (`SAVGAMx.DAT`'s member stems, `CHRDATxn`): the tool's `--stem`
 names it, the Client lists them (section 8). The PoR roster export also adds the character's name to `CHARLIST.TXT` (made
 when missing), as the party menu's SaveChar (0x1E684) appends it: one line, ended CR LF (the bytes PoR v1.3 itself
@@ -141,6 +156,20 @@ the load would rebuild differently (THAC0, AC, saves, spell slots, movement, wei
 pass with the program's +7 or without it (see section 7). A character as the program's load or the manager's fixed load
 leaves it passes (`original-bugs.md`). An exceptional percentage above the race's limit is a warning: Curse's own
 import keeps one, the manager's transfer caps it.
+
+Champions of Krynn (`CokRulesCheck`; from the player's folder or an imported module): classes by race (DS:3A50); a
+cleric's deity (the two dwarf races have Reorx only) and, for class and deity, the alignments creation leaves (DS:3C45
+and the deity's mask); the White robe for a good magic-user, the Red for a neutral one; a knight's order, with the
+ability minimums the Sword and the Rose ask of a knight who joins (DS:0B7E, DS:0B84); ability limits and class minimums
+(DS:39E0, DS:3BDF) on the permanent set, Wisdom 13 for a cleric of two or three classes; exceptional strength with Str 18
+and a fighter, ranger or knight level; the top of the class's experience row (DS:3C65; its row follows deity, robe and
+order); the kender's fighter and ranger limit; spell ids 1..107 and item types 0..127. Warnings: too little experience
+for the level, an edited character, hit points a file would cut, and what the load recalculation
+(`tpov_00e6:0d20`, `tpov_00f7:0433`) would change (thief skills pass as the engine or as the program leaves them,
+`original-bugs.md`). CoK v1.2 has no class change (no instruction found that stores to the former levels 0x101..0x108 or
+to 0xD7; only creation and K write 0x5C..0x5E), so nothing clears deity, robe or order: a record with a former cleric,
+magic-user or knight level may still hold that class's one without an error. The shipped party gives no finding. Silver Blades and Pools of Darkness have no check yet: the
+manager offers none for their characters.
 
 A PoR Amiga character is checked by the same rules: the Amiga `program`'s tables equal DOS's (compared byte
 for byte): classes by race (hunk 31 +0x2230), alignments by class (+0x2400), race and gender ability ranges
@@ -212,6 +241,13 @@ folder's `.HIL` characters (HILLSFAR CHARACTERS); each is taken in AS CURSE DOES
 character, with a preview (APPLY / CANCEL); a refusal (no Curse program given with `--cotab`, a character not okay,
 a damaged file) is a message page. Keyboard, mouse and pad (checked on Xvfb).
 
+**Champions of Krynn takes no characters from other games, and no game here takes its characters.** Its Add
+(`tpov_00a4:37a2`) sets the source DS:713E to 0 and asks for none; the list (`tpov_009e:0453`) scans only `*.who` and
+takes only 409-byte records (the size word DS:086F[0]; the table's two other entries are never selected). The
+manager offers no transfer row, and the export page, `export` and `transfer` say so (`Transfers.NoneBetween`); a
+`transfer.json` of one's own is refused the same way, by its target and by the record its steps make. Death
+Knights of Krynn's import comes with that game.
+
 **PoR DOS ⇄ PoR Amiga is built in** (targets `por-amiga` and `por-dos`; no original program moves characters
 between the two): the record's fields go to the other record's places as they are (the stale pointers cleared, the
 Amiga's pads 0), items and effects likewise; the name as the Amiga's Save stores it (upper case, a space as 0xFF,
@@ -227,22 +263,26 @@ as on DOS, and the Amiga saves them back with the same bytes but its pointers.
 `list`, `show KEY [--json]`, `import FILE|DIR…`, `export KEY OUTDIR [--format F] [--stem S] [--roster]`,
 `to-roster KEY [DIR]`, `check KEY (--game DIR | --module DIR)`, `transfer KEY --to TARGET [--game DIR] [--apply]`,
 `edit KEY FIELD=VALUE… [--apply]` (section 10), `hillsfar FILE.HIL --game DIR [--into KEY] [--apply]` (below)
+(`check` of a Champions of Krynn character: its folder or module)
 (`--game` = the Curse folder for `cotab-dos`, the Amiga folder with its `program` for `por-amiga` / `por-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
 `party-import FILE`, `schemas DIR`; `--library DIR` picks the library. A KEY is an id, the start of one, or a name.
 
 **Client:** the controls screen opened from the party menu has a CHARACTER MANAGER row: the library's characters,
-TAKE IN THE PARTY MENU ROSTER / THE CLIENT SAVES / A GAME FOLDER, and per character ADD TO THE PARTY MENU ROSTER,
+TAKE IN THE PARTY MENU ROSTER / THE CLIENT SAVES (each with the other games' own rosters and saves folders) / A GAME FOLDER, and per character ADD TO THE PARTY MENU ROSTER,
 CHECK THE RULES, TRANSFER TO each built-in target that takes the character (COTAB-DOS and POR-AMIGA for a DOS
 character, POR-DOS for an Amiga one; preview, then APPLY), EXPORT TO GAME FILES (the Amiga's files too), HISTORY, EDIT (section 10), UNDO THE LAST
 CHANGE, DELETE (UNDO THE DELETE on the list).
 The training hall's ADD CHARACTER takes characters straight from here (s204, `ShellAdd`, `AddRosters`): ADD FROM WHERE? lists
 the game's own roster, the roster of the game before it in the Client (Curse: also PoR's saves, and Hillsfar's files) and
 CHARACTER MANAGER, which offers the library's characters of this game and of the game before it, converted by the
-program's own import. The character stays in the library and in the other game's roster.
+program's own import (Champions of Krynn: its own characters only, in its hall as at the start menu). The character stays in the library and in the other game's roster.
+NPCs are left out where the program's own list leaves them out: Curse (0xF7; Pool's 0x84), Silver Blades (0xFF; Curse's),
+Pools of Darkness (0x147; Silver Blades') and Champions (0xE7), with the programs' wrong bytes fixed (`original-bugs.md`).
+Pool of Radiance's Add (0x1C9EC) shows the names of its list file and tests no NPC byte, so its NPCs stay listed.
 Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse program (transfer and Curse rules).
 
 - **EXPORT TO GAME FILES** (`Screens/CharactersScreen.Export.cs`): the game (POOL OF RADIANCE (DOS), CURSE OF THE AZURE
-  BONDS (DOS)); a character of the other game gets the message and a TRANSFER TO row instead. Then the rules check of
+  BONDS (DOS), and below); a character of another game gets the message instead, with a TRANSFER TO row when a transfer exists. Then the rules check of
   that game, as `check` runs it (PoR from the module's program, Curse from `--cotab`; without it RULES NOT CHECKED),
   its counts and messages (more than fit: ALL THE RULES MESSAGES lists them); errors do not stop the export (an edited
   character may break the rules on purpose). Then the kind: PARTY MENU ROSTER (NAME.CHA) / ROSTER (NAME.GUY) or SAVE
@@ -264,6 +304,10 @@ Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse pro
   roster export: files and `charlist.txt` byte-equal to the `goldbox-chars` export that the Amiga game's Add read in
   FS-UAE), mouse (a save member of an Amiga save replaced through the member list and the replace question: files
   byte-equal to the tool's `--stem` export).
+- **CHAMPIONS OF KRYNN (DOS)**: ROSTER (NAME.WHO) or SAVE GAME MEMBER; the rules from the running Champions module, else
+  its folder in the game library. Checked on Xvfb: keyboard (its folder taken in: 6 taken in, 6 already there; the rules
+  check; a roster export, files byte-equal to the member's; ADD CHARACTER > CHARACTER MANAGER in the hall) and virtual pad
+  (Add from the manager, the editor's DEITY and ROBE rows, the spell list with Champions' names).
 - Checked on Xvfb: keyboard (PoR roster export through the picker, folder import, a PoR save member replaced
   from the member list), mouse (export with the replace question, folder import clicking `..`, a folder and USE THIS
   FOLDER, a PoR save member picked by a click, a PoR roster export adding to `CHARLIST.TXT`) and virtual pad (Curse
@@ -293,17 +337,18 @@ Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. 
 
 - **Bounds are the record's, not the rules'.** A value must fit what the character's record holds: abilities 1..25 (the
   program's ability tables end at 25), exceptional strength 0..100, a class level 0..40 (GBC's top; the record holds a
-  signed byte), hit points 0..255, experience 0..2,147,483,647, age and money 0..65,535, item plus and save bonus
+  signed byte), hit points from 0 with no top (`re/wide-hp.md`), experience 0..2,147,483,647, age and money 0..65,535, item plus and save bonus
   −128..127, count 0..255, value and weight 0..65,535, effect minutes 0..65,535 and parameter 0..255, spell ids 1..56
-  (PoR) or 1..100 (Curse). Levels are edited for the classes the character has; a class change is the class
+  (PoR), 1..100 (Curse) or 1..107 (Champions of Krynn), money the kinds the game has. Levels are edited for the classes the character has; a class change is the class
   conversion's (`party-tools.md`) or a transfer's. The rules check (section 5) reports what breaks the game's rules.
 - **Edits.** `str int wis dex con cha strExc` (Curse: the permanent set follows the current one), `age xp hp hpMax
   hpRolled status`, `level.CLASS`, `money.KIND`, `spell+=ID` / `spell-=ID` (known), `spells=all|none`,
   `memorized=none`, `drain=none`, `item-=N` (1-based), `item.N.plus|saveBonus|count|value|weight|readied|identified|cursed`
   (identified = hide mask 0; not identified = the item's own mask, or else the one PoR's item generator gives the
-  type, GAME.OVR 0x25C99: 6, the two words before the type word hidden, or 4 for the armours 50–58, only the plus word;
+  type; Champions of Krynn: the low three bits only, since a scroll's higher bits are its robe, with its own generator's
+  masks; PoR's GAME.OVR 0x25C99: 6, the two words before the type word hidden, or 4 for the armours 50–58, only the plus word;
   Curse's generator is the same code; `ItemIdentification`), `effect-=N`,
-  `effect.N.minutes|param`, `effects=none`.
+  `effect.N.minutes|param`, `effects=none`; for a Champions of Krynn character `order`, `deity`, `robe` (a term or `none`).
 - **Marked edited.** Any change sets `edited` and is stored as a new version (the old one goes to the backups, so UNDO
   THE LAST CHANGE takes it back) with a history entry `edit` whose note lists every change (`str: 16 -> 17; …`).
   A value set to what it already was is no change.
@@ -312,7 +357,7 @@ Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. 
 - **Tool.** `goldbox-chars edit KEY FIELD=VALUE…` previews the changes; with `--apply` it stores them. A value out of
   range or an unknown field stops the whole edit (exit code 1).
 - **Client.** The character's page has EDIT: a page of rows STR … CHA, LEVEL per class, HP, MAX HP, XP (steps of
-  1000), AGE, STATUS; SPELLS (learn or forget each, all, clear memorised), ITEMS (per item: plus, save bonus, count,
+  1000), AGE, STATUS (Champions of Krynn: ORDER, DEITY, ROBE for the classes that have them); SPELLS (learn or forget each, all, clear memorised), ITEMS (per item: plus, save bonus, count,
   value, readied, identified, cursed, remove), EFFECTS (minutes, parameter, remove, remove all), CLEAR THE DRAIN, SAVE
   (n CHANGES), CANCEL. Left / right (keys, d-pad, stick) or a click on a row's − / + marks step a value; Confirm or a
   click toggles or opens; Cancel or a right click goes back. Nothing is stored before SAVE; leaving the page drops the

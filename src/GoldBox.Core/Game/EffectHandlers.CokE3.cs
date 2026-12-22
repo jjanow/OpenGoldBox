@@ -11,7 +11,7 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// Variant routines (the ledger's verdict, <see cref="CokEffectKind.Variant"/>) whose Curse port matched the program
     /// on every trial of tools/scripts/cok_effects_e3_oracle.py (CokEffectsE3Tests): Curse's port runs with no
-    /// <c>[?]</c> diagnostic. Ids 3, 11, 17, 21, 22, 27 (and 31, 51–53, the same routine), 30, 33, 37, 39, 40,
+    /// diagnostic. Ids 3, 11, 17, 21, 22, 27 (and 31, 51–53, the same routine), 30, 33, 37, 39, 40,
     /// 41, 43, 49, 56, 106.
     /// </summary>
     private static readonly HashSet<uint> CokVariantsAsCurse =

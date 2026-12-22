@@ -419,7 +419,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.PanelShown = c => ShowPanel(c);
         fight.Guarded = _ => PageSay(Text[CombatMsg.Guarding]); // START 0x3226 (DOSBox-X s30: row 24, pause, cleared)
         // CoK's yell tpov_00db:0023: the effect add tpov_00db:20f7 shows "NAME wants to kill " + the yeller's name as an
-        // effect message (EffectTextMessage's form; the frames and row of CoK's own are not compared [?])
+        // effect message (EffectTextMessage's form; how CoK draws it is presentation, not compared)
         fight.CokYelled = (c, yeller) => { ShowHit(c, Text[CombatMsg.CokWantsToKill] + Name(yeller), effect: true); ClearMessageWindow(); };
         // CoK's death throes tpov_00db:2375: tpov_00e6:1883(1, 10, "explodes.", c), the neighbours' damage, then the
         // creature leaves the map with CreatureDowned's display (tpov_0116:0e08)
@@ -1241,7 +1241,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             && bodies.Bodies.LastOrDefault(b => b is not null && b.Creature == c) is { } body
             && CombatArena.InArena(body.X, body.Y) && bodies.Arena[body.X, body.Y] == ArenaBuilder.Body
                 ? (body.X, body.Y, body.Terrain) : null;
-        sound?.Cue(GoldBox.Core.Sound.SoundCue.Body); // 0x31744, the picture drawn (DOSBox-X s39: the tune starts with it)
+        sound?.Cue(GoldBox.Core.Sound.SoundCue.Body, GoldBox.Core.Sound.CokAmigaSound.DownedWord(size, c)); // 0x31744, the picture drawn (DOSBox-X s39: the tune starts with it)
         if (View.Fight is { Program: FightProgram.Cotab })
         {
             // Curse's removal tpov_0121:0e6f (read s121): nine frames k = 0..8, the picture DS:66B0 + 4 × (k mod 2)
@@ -1628,7 +1628,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         var sq = Square(c);
         if (sq is { } s0 && !WhollyInView(c)) // START 0x2BD7: 0x30E54(creature, 1)
             View.Scroll(s0.X, s0.Y, 3);
-        sound?.Cue(effect ? GoldBox.Core.Sound.SoundCue.Effect : GoldBox.Core.Sound.SoundCue.Damage); // 0x2C09 / 0x2C14
+        if (effect)
+            sound?.Cue(GoldBox.Core.Sound.SoundCue.Effect); // 0x2C09
+        else
+            sound?.Cue(GoldBox.Core.Sound.SoundCue.Damage, DamageWord()); // 0x2C14
         PrintCreatureMessage(c, text, CombatView.MessageTop, false);
         int reps = effect ? View.Speed : 0;
         int sprite = effect ? EffectSprite : DamageSprite;
@@ -1645,6 +1648,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         if (!effect)
             Pause(MessageMs);
     }
+
+    /// <summary>Champions' Amiga word for the damage message (docs/re/sound.md section 14.5).</summary>
+    private int DamageWord() => View.Fight?.Spells is FightSpells { Effects.Cells: { } cells }
+        ? GoldBox.Core.Sound.CokAmigaSound.MessageWord(cells.PendingEffect, cells.Spell)
+        : GoldBox.Core.Sound.CokAmigaSound.MessageWord(0, 0);
 
     /// <summary>One frame of the hit picture (Delay(70) at START 0x2CCB).</summary>
     private const int HitFrameMs = 70;

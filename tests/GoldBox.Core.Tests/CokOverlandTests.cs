@@ -234,4 +234,17 @@ public class CokOverlandTests
         Assert.Equal(steps, stepped);
         Assert.Equal((ushort)after, m.Cell(0x7EC9) ?? 0);
     }
+
+    /// <summary>tpov_0096:0005: the marker's cell is the party's square + 1, on the overland's big picture only.</summary>
+    [Fact]
+    public void The_marker_stands_one_cell_in_from_the_square_on_picture_79()
+    {
+        var m = new EclMemory(profile: EclProfiles.Cok12);
+        m.StoreRaw(CokOverland.CellX, 37);
+        m.StoreRaw(CokOverland.CellY, 14);
+        Assert.Equal((38, 15), CokOverland.MarkerCell(m, 0x79));
+        Assert.Null(CokOverland.MarkerCell(m, 0x78));
+        Assert.Null(CokOverland.MarkerCell(m, 0xFF));
+        Assert.Null(CokOverland.MarkerCell(new EclMemory(profile: EclProfiles.Sotsb13), 0x79));
+    }
 }

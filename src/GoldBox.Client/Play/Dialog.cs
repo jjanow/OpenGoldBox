@@ -67,9 +67,18 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
     /// capitals 28 (hunk 25 +0x3A72, hunk 22 +0x29CE, +0x2A28; read s46).
     /// <paramref name="selected"/>: the entry lit first (SotSB's <c>tpov_016b:1885</c> takes it as its first argument);
     /// <paramref name="promptAsIs"/>: the words straight after the prompt, no space added.
+    /// <para>A question that fills row 24 (Curse's, SotSB's and Champions' leave the shop, temple or treasure, 42 to 47
+    /// characters) goes into the text window after what stands there, as PoR and PoD print theirs: the programs leave
+    /// YES NO past column 39, where the mouse cannot reach them and nobody sees them (s228; s211's PoD rule).</para>
     public bool YesNo(string? prompt = null, byte? promptColour = null, (byte Words, byte Lit)? colours = null,
-        int selected = 1, bool promptAsIs = false) =>
-        ask(new ChoiceRequest(null, ["YES", "NO"], false, 1)
+        int selected = 1, bool promptAsIs = false)
+    {
+        if (prompt?.TrimEnd() is { Length: >= 39 } question)
+        {
+            Show(question, clear: false); // the texts before it end in a space
+            prompt = null;
+        }
+        return ask(new ChoiceRequest(null, ["YES", "NO"], false, 1)
         {
             MenuPrompt = promptAsIs ? prompt : prompt?.TrimEnd(),
             PromptAsIs = promptAsIs,
@@ -77,7 +86,8 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
             MenuColours = colours,
             Selected = selected,
             SelectedAlways = selected != 1,
-        }) is int i ? i == 0 : false;
+        }) is int i && i == 0;
+    }
 
     /// <summary>Print into the text window.</summary>
     public void Show(string message, bool clear = true, byte colour = TextWindow.ScriptColour) =>

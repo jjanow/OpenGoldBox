@@ -8,7 +8,7 @@ namespace GoldBox.Core.Tests;
 /// CoK's Train (<c>tpov_00a4:4d9e</c>), K (<c>:5812</c>) and the order change (<c>:567f</c>) as <see cref="CokTraining"/>
 /// ports them, against the program run under emulation (<c>tools/scripts/cok_party_oracle.py</c>, private fixture
 /// <c>cok/program-v1.2/train.json</c>): random records, halls, the creating and debug flags, answers, spell picks and
-/// dice. Records holding a class whose XP row the program leaves unset (<c>[?]</c>) are skipped and counted.
+/// dice. Records holding a class whose XP row the program leaves unset (druid, paladin, a knight with no order: none in the game) are skipped and counted.
 /// </summary>
 public class CokTrainingProgramTests
 {

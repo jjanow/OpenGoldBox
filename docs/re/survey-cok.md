@@ -51,14 +51,14 @@ The program still asks "Insert disk 2/3/4 in drive" (DS:1E69), so some release s
 | Monsters | `MON1–3CHA`, `MON1–3ITM`, `MON1–3SPC` | CHA blocks 409 each, ITM multiples of 63, SPC multiples of 9 | SotSB's split, CoK's record |
 | Items | `ITEM1–3` (multiples of 63), `ITEMS` 2,050 | | Curse / SotSB |
 | Sound | `SOUND` (1 block, 14,064), `MIDI` (5 blocks) | section 4.1 | new (Curse has neither) |
-| Leftover | `TILES` (blocks 1–2) | byte-identical to Curse's `TILES` | no "tiles" name in the program (the only hit is "vs Reptiles"): dead file `[?]` |
+| Leftover | `TILES` (blocks 1–2) | byte-identical to Curse's `TILES` | no "tiles" name in the program (the only hit is "vs Reptiles"): dead file |
 | Shipped party | `CHRDATA1–6.SAV` (409), `.STF` (189/315/252), `.SFX` (9/18/27), `SAVGAMA.DAT` (5,469) | | SotSB (section 6) |
 | Batch | `HD35.BAT`, `COPYSAVE.BAT` | | |
 
 ## 2. Maps (GEO)
 
 Every GEO block is 1,026 bytes, the size of every other Gold Box map block; the layout was not decoded further
-here `[?]` (PoR / Curse / SotSB share it, G2 checks).
+here (checked in play since G2).
 
 ## 3. ECL (file side only)
 
@@ -70,14 +70,14 @@ here `[?]` (PoR / Curse / SotSB share it, G2 checks).
   uses (Curse has no 0x41). The default PoR table fails at once.
 - The program's opcode name table (`tpov_0124`, OVR 0x40D0F / 0x40EAD) names SAVE TABLE and PROTECTION.
 - So CoK's ECL uses SotSB's opcode table (CoK had it first). The VM memory map, the per-opcode handlers and any
-  CoK-only opcodes are **G2** `[?]`.
+  CoK-only opcodes: `cok-ecl.md`.
 
 ## 4. Art
 
 Every picture family is **PoR's DOS EGA format**: `gbpic.py` decodes every block of `PIC1–3` (88×88),
 `BIGPIC1–3` (304×120), `CPIC1–3`, `SPRIT1–3`, `HEAD2–3`, `BODY2–3`, `CHEAD`, `CBODY`, `COMSPR`, `DUNGCOM`, `WILDCOM`,
 `RANDCOM`, `SKY`, `TILES`, `TITLE`, `CURSOR` and `8X8D1–3` with no error (`8X8D1` font block skipped as in PoR).
-EGA 16 only. The 3D view tables are G2 `[?]`.
+EGA 16 only. The 3D view tables: `cok-view3d.md`.
 
 **Art (s218).** `CokArtImport` (step 4 G5) writes every art block through PoR's codec (`DaxImport.Art`, as SotSB) to
 `art/dos/<container>/<digit>/<id>`; the manifest's art is `["dos"]`. 534 blocks: 518 pictures, 16 data (WALLDEF1–3's
@@ -86,12 +86,13 @@ HEAD2–3 2/2, BODY2–3 1/1, WALLDEF 3/5/7, CHEAD 56, CBODY 128, COMSPR 26, SKY
 RANDCOM 1 each.
 - Banked (ids repeated across the disk digits, kept apart by the digit in the path): 8X8D (11, 23: `tile`), PIC and
   CPIC (`picture`), SPRIT (`sprite`), HEAD and BODY (68, 69; no kind name), WALLDEF (23: `wallset`). BIGPIC repeats
-  none. The profile `ecl-cok-1.2` lists `tile`, `picture`, `sprite`. `[?]` Only 8X8D's name builder is read to use the
-  disk byte DS:5782; PIC, CPIC and SPRIT's are not read (banked here by their file digits and repeated ids). No art
+  none. The profile `ecl-cok-1.2` lists `tile`, `picture`, `sprite`. Every
+  name builder uses the disk byte DS:5782 (read s228: PIC and SPRIT `tpov_0105:00e4`, HEAD and BODY `:05b9` / `:07ed`,
+  CPIC `tpov_011f:01d0`). No art
   lookup goes through the profile's banks today (`GameModule` reads them for monsters and treasure only).
 - Three ids appear twice inside one file: PIC1 34 and SPRIT3 35 (both entries byte-identical, compressed), SPRIT2 14
-  (two different sprites, 4,028 and 3,968 bytes). The import keeps the first, as `DaxFile.Block` reads it, with a report note; `[?]` which entry the program's
-  DAX loader takes is not read.
+  (two different sprites, 4,028 and 3,968 bytes). The import keeps the first, as `DaxFile.Block` reads it, with a report note; so does the program's
+  loader (root:724e stops at the first index entry with the id, read s228).
 - Not imported: `TILES.DAX` (byte-identical to Curse's `TILES`, no program use: a dead leftover; report note) and the
   sound files `MIDI.DAX` / `SOUND.DAX` (section 4.1, another G5 part). Tests: `CokArtTests` (counts per family, round
   trip of every block and picture through `GameModule`).
@@ -171,7 +172,7 @@ earliest game found that drops the script bytes (Curse's save is 13,149); the Am
   cok11 was imported in scratch only, with sotsb13's `bin/load_sotsb.py load …` (stock `retrore load` rejects the
   TP 5.5 overlay descriptors, as for SotSB); not kept.
 - Copy protection: a word lookup ("what is word # … of journal entry # …", journal, rule book, tavern tale) at
-  `tpov_0041:00cd` (OVR 0x4D46) and `tpov_009a:02f4` (OVR 0x1A962). The bypass is G2 `[?]`.
+  `tpov_0041:00cd` (OVR 0x4D46) and `tpov_009a:02f4` (OVR 0x1A962). The port has no such question.
 - `KRYNN.CFG` (mouse / joystick settings) is read at `tpov_00a4:5c61`; v1.1 ships an empty one, v1.2 none.
 
 ## Versions
@@ -203,9 +204,9 @@ Three disks: disk 1 program and shared art, disks 2 and 3 data (the DOS disks 1�
   `SKY`, `BIGPIC*`, `SPRIT*`, `CPIC*`; `pic1/2.daa` do not fit that form `[?]`). Block compression is neither
   ByteKiller nor DOS RLE `[?]`. `comspr.daa` has 32 blocks of raw 553 against DOS's 26 of 305 (picture layout `[?]`).
   Also IFF ILBM screens (`scrn1b`, `scrn2`, `text1/2`, `charS`, `charT`, `gothic`) and `pointers.daa`, `BORDER.DAA`.
-- **Sound**: `Sound/` holds raw samples (`arrow`, `cast2–4`, `dead`, `fireb`, `gate`, `hit`, `krynn`, `swish`,
-  `tuningfork`, `*Samp`, `pad`, `pad2`), `soundData` (4,013) and `periodTable` (640): a Paula player of its own,
-  not Curse / SotSB Amiga's `SOUNDS.GLB` / `.SLB`. Formats `[?]`.
+- **Sound**: `Sound/` holds IFF files (samples, `soundData` a library of samples, envelopes and instruments, the song
+  `krynn`) and `periodTable`, for a Paula player of the program's own, not Curse / SotSB Amiga's `SOUNDS.GLB` / `.SLB`.
+  Read and ported: sound.md section 14.
 - **Save** (disk 3 `save/`, dated 1990-04-25): `CHRDATAn.sav` 426, `.swg` (items, 72 bytes each: 216/360/288),
   `.fx` (effects, 10 bytes each), `savgamA.dat` 5,481. Big-endian words, C strings instead of Pascal ones
   ("SIR STRONGSWORD\0" at 0 against DOS's length byte), even-aligned fields: the DOS records re-laid for the
@@ -225,7 +226,7 @@ Three disks: disk 1 program and shared art, disks 2 and 3 data (the DOS disks 1�
 - Records: a fourth character layout (409); items and effects as Curse (63 / 9, also in `.STF`, unlike SotSB's 67).
 - Save: SotSB's 5,469-byte reader with CoK's record size.
 - Character schema (section 5 of the plan): Knight class and orders, Krynn races (two elves, two dwarves, kender),
-  deities, mage robe colours, steel currency, moons `[?]`.
+  deities, mage robe colours, steel currency, moons (`cok-records.md`, `cok-moons.md`).
 - Sound: `SOUND.DAX` / `MIDI.DAX` are new for DOS; the Amiga needs readers for `.DAA`, its samples and its saves.
 
 ## Test-data recipe (note only; `test_data.sh` unchanged)
@@ -234,7 +235,9 @@ Three disks: disk 1 program and shared art, disks 2 and 3 data (the DOS disks 1�
 `7z x SCRATCH/disk/SAVE.ARJ` into one folder (75 files, uppercase names, the shipped party included). The Amiga set:
 `xdftool <copy of each derived ADF> unpack DIR`.
 
-## Open `[?]`
+## Open at the survey (s215)
+
+The DOS points below are answered since: see `cok-g9-gate.md`. The Amiga ones belong to `cok-amiga-art.md`.
 
 GEO layout; the ECL VM memory, handlers and CoK-only opcodes (G2); the 409-byte field map and the Krynn fields; the
 moons; the coin list; race index 0; `SOUND.DAX` format and `MIDI.DAX` device blocks; `TILES` use; what v1.2 fixed

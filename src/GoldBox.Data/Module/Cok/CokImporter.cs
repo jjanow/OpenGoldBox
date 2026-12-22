@@ -12,7 +12,8 @@ namespace GoldBox.Data.Module.Cok;
 /// with the 409-byte creature fields (<see cref="PorRecordFields.CokCreature"/>), the placed treasure (ITEM1–3) and
 /// <c>ITEMS</c> → <c>records/itemTypes.json</c>, the program's tables and texts (<see cref="CokProgramImport"/>,
 /// <c>cok-1.2</c>), the DOS EGA art (<see cref="CokArtImport"/>), the shipped save → <c>saves/a.json</c>
-/// (<see cref="CokEngineSave"/>) and the title music (<see cref="CokSound"/>).
+/// (<see cref="CokEngineSave"/>) and the title music (<see cref="CokSound"/>); with the Amiga v1.0 disks also the Amiga art
+/// (<see cref="CokAmigaArtImport"/>).
 /// </summary>
 public static class CokImporter
 {
@@ -29,13 +30,20 @@ public static class CokImporter
     /// Imports <paramref name="gameDir"/> into <paramref name="outDir"/>, which must not exist or be empty. Refuses a
     /// folder that is not CoK's (<see cref="WrongGameFolderException"/>).
     /// </summary>
-    public static PorImportReport Import(string gameDir, string outDir)
+    /// <param name="amigaDir">The Amiga v1.0 disks (unpacked), for <c>art/amiga</c> (docs/re/cok-amiga-art.md); null: none.</param>
+    public static PorImportReport Import(string gameDir, string outDir, string? amigaDir = null)
     {
         var detected = GameDetector.Require(gameDir, GameProfiles.Cok);
         var game = new CokGameDirectory(gameDir);
         var im = DaxImport.Begin(game, outDir);
         var report = im.Report;
 
+        // Every disk's scripts, maps and monsters are on every copy of the game; without one the game runs up to the
+        // first area that needs it, so say so at once.
+        for (int d = 1; d <= GameProfiles.Cok.Disks; d++)
+            foreach (var name in (string[])[$"ECL{d}.DAX", $"GEO{d}.DAX", $"MON{d}CHA.DAX", $"WALLDEF{d}.DAX"])
+                if (game.Find(name) is null)
+                    report.Warnings.Add($"{name} is missing: the parts of the game it holds cannot be played");
         im.Scripts();
         im.Maps();
         foreach (var (id, block) in im.ScriptBlocks.OrderBy(kv => kv.Key))
@@ -47,12 +55,27 @@ public static class CokImporter
         ItemTypes(im, game);
         CokProgramImport.Run(game, im);
         CokArtImport.Run(im);
+        CokAmigaArtReport? amigaArt = null;
+        if (amigaDir is not null)
+        {
+            // Laid out on the DOS art just written.
+            amigaArt = CokAmigaArtImport.Import(amigaDir, outDir);
+            report.Notes.Add($"Amiga art: {amigaArt.Pictures} pictures under art/amiga; {amigaArt.DosOnly.Count} blocks left to DOS, {amigaArt.AmigaOnly.Count} Amiga blocks unused");
+            foreach (var s in amigaArt.DosOnly)
+                report.Notes.Add("  left to DOS: " + s);
+            foreach (var s in amigaArt.AmigaOnly)
+                report.Notes.Add("  Amiga block unused: " + s);
+        }
         // The title music (docs/re/sound.md section 13): MIDI.DAX's drivers and SOUND.DAX's song, audio/dos/cokSound.json.
         report.Sound = CokSound.Import(im);
-        report.Notes.Add("records, program tables and texts, art, the shipped save and the title music (step 4 G4, G5)");
+        // The sound effects (section 13.5): the program's speaker / Tandy driver and cue words, audio/dos/pcsound.json.
+        report.Sound |= CokSound.ImportEffects(im, gameDir, outDir);
+        report.Notes.Add("records, program tables and texts, art, the shipped save, the title music and the sound effects (step 4 G4, G5, G8)");
         CokEngineSave.MarkInputs(im, gameDir);
 
         im.Inputs();
+        if (amigaArt is not null)
+            report.Inputs.AddRange(amigaArt.Inputs);
         new ModuleManifest
         {
             FormatVersion = ModuleManifest.CurrentFormatVersion,
@@ -62,7 +85,8 @@ public static class CokImporter
             Game = GameProfiles.Cok.Id,
             Rules = GameProfiles.Cok.Rules,
             Vm = Vm.Name,
-            Art = new ModuleArt { Variants = ["dos"] },
+            Art = amigaArt is null ? new ModuleArt { Variants = ["dos"] }
+                : new ModuleArt { Variants = ["dos", CokAmigaArtImport.Variant], Defaults = CokAmigaArtImport.BestDefaults() },
             Source = new ModuleSource
             {
                 Importer = PorImporter.ImporterName,

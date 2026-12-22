@@ -24,10 +24,10 @@ public sealed class DaxFile
         _data = data;
         Path = path;
         if (data.Length < 2)
-            throw new DaxFormatException("file too short");
+            throw Bad("file too short");
         int h = BinaryPrimitives.ReadUInt16LittleEndian(data);
         if (h == 0 || h % 9 != 0 || 2 + h > data.Length)
-            throw new DaxFormatException($"bad index length {h}");
+            throw Bad($"bad index length {h}");
         _base = 2 + h;
         var list = new List<DaxEntry>(h / 9);
         for (int p = 2; p < 2 + h; p += 9)
@@ -36,11 +36,15 @@ public sealed class DaxFile
                 BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(p + 5)),   // unsigned (spec: SQRPACI block 1)
                 BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(p + 7)));
             if (e.Offset < 0 || (long)_base + e.Offset + e.CompSize > data.Length)
-                throw new DaxFormatException($"block {e.Id} lies outside the file");
+                throw Bad($"block {e.Id} lies outside the file");
             list.Add(e);
         }
         Entries = list;
     }
+
+    /// <summary>A format error that names the file, when it has a path (a cut-short GEO2.DAX says so).</summary>
+    private DaxFormatException Bad(string message) =>
+        new(Path is null ? message : $"{System.IO.Path.GetFileName(Path)}: {message}");
 
     public static DaxFile Open(string path) => new(File.ReadAllBytes(path), path);
 
@@ -55,7 +59,17 @@ public sealed class DaxFile
         return null;
     }
 
-    public byte[] Decode(DaxEntry e) => Unrle(_data.AsSpan(_base + e.Offset, e.CompSize), e.RawSize);
+    public byte[] Decode(DaxEntry e)
+    {
+        try
+        {
+            return Unrle(_data.AsSpan(_base + e.Offset, e.CompSize), e.RawSize);
+        }
+        catch (DaxFormatException x) when (Path is not null)
+        {
+            throw Bad($"block {e.Id}: {x.Message}");
+        }
+    }
 
     /// <summary>
     /// Run-length decoding: signed control byte c ≥ 0 copies the next c+1 bytes; c &lt; 0 repeats the next byte −c

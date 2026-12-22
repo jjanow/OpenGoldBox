@@ -560,7 +560,7 @@ public sealed partial class Fight
         }
         else
         {
-            State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry
+            State.Sound.Cue(Sound.SoundCue.MissileIn, null); // tpov_008d:2bf1 entry; CoK Amiga is silent here (sound.md section 14.5)
             State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : Cok ? CokMissileCue(type) : CotabMissileCue(type));
         }
         if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))

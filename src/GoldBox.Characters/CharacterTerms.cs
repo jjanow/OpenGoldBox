@@ -36,6 +36,16 @@ public static class CharacterTerms
     public static IReadOnlyList<string> Money { get; } =
         ["copper", "silver", "electrum", "gold", "platinum", "gems", "jewelry", "steel", "bronze", "credits"];
 
+    /// <summary>The Knights of Solamnia's orders (Champions of Krynn codes 1..3).</summary>
+    public static IReadOnlyList<string> KnightOrders { get; } = ["crown", "sword", "rose"];
+
+    /// <summary>The gods a Krynn cleric serves (Champions of Krynn codes 1..7).</summary>
+    public static IReadOnlyList<string> Deities { get; } =
+        ["paladine", "majere", "kiri-jolith", "mishakal", "sirrion", "reorx", "shinare"];
+
+    /// <summary>The robes of the Krynn magic-users' orders (Champions of Krynn codes 1..3).</summary>
+    public static IReadOnlyList<string> Robes { get; } = ["white", "red", "black"];
+
     public static string Name(IReadOnlyList<string> terms, int code) =>
         code >= 0 && code < terms.Count ? terms[code] : $"code-{code}";
 

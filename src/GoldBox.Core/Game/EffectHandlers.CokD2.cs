@@ -259,7 +259,7 @@ public sealed partial class EffectHandlers
     };
 
     /// <summary>
-    /// <c>tpov_0065:3888</c> (id 120): DS:713C = 0 ([?] a cell Core does not model yet); not removed: the item's effect
+    /// <c>tpov_0065:3888</c> (id 120): DS:713C = 0 (it only told tpov_00db:01a8 to run this handler, which Core's callers do directly); not removed: the item's effect
     /// (node +0x3D) added (minutes 0, param 255, removal call), with no handler run (Curse's 0x93 runs it outside a
     /// fight); removed: that effect removed (<c>tpov_00db:01e9</c>, Curse's <c>tpov_00e3:010a</c>).
     /// </summary>

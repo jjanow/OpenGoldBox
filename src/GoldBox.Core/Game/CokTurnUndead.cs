@@ -107,7 +107,10 @@ public static class CokTurnUndead
                 t[FightRules.InPlay] = 0;
             }
             else
+            {
                 calls.Flees(t);
+                fight.State.Sound.AmigaWord(Sound.CokAmigaSound.TurnWord); // CoK Amiga h96:1a4c; DOS plays nothing
+            }
             if (left > 0)
                 left--;
             count--;

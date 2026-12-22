@@ -32,6 +32,8 @@ public sealed class PorImportReport
     public bool Overland { get; set; }
     /// <summary><c>audio/dos/pcsound.json</c> was written (the program's sound driver, docs/re/sound.md).</summary>
     public bool Sound { get; set; }
+    /// <summary>Files the folder should hold and does not (a missing <c>ECL2.DAX</c>): the import goes on without them.</summary>
+    public List<string> Warnings { get; } = [];
     /// <summary>Per disk: ids that are both a <c>MON&lt;d&gt;ITM</c> block and an <c>ITEM&lt;d&gt;</c> block (section 16).</summary>
     public SortedDictionary<int, List<int>> ItemIdCollisions { get; } = [];
     /// <summary>Colliding ids whose two blocks hold different bytes.</summary>

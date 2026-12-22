@@ -85,7 +85,8 @@ public sealed partial class EclMemory
     /// <summary>
     /// f (OVR 0x3AE0B tpov_00f7:0efb): 1 when L is greater than record 0xD7 (signed bytes), else 0. L (OVR 0x3ADBB
     /// tpov_00f7:0eab): when record 0x5A is 6, the first non-zero of record 0xF9–0xFF (record 0x100 when all seven are
-    /// 0), else 0. Field names by SotSB's and Curse's twins only (race, class levels, level at the class change) [?].
+    /// 0), else 0. The fields are the race, the class levels and the level at the class change (cok-records.md; nothing in CoK
+    /// writes 0xD7).
     /// </summary>
     public static int CokSecondClassActive(EclCharacter c)
     {

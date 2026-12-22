@@ -8,7 +8,7 @@ namespace GoldBox.Data.Module.Cok;
 /// <summary>
 /// The program part of CoK's import (docs/re/cok-program-tables.md), as SotSB's <c>SotsbProgramImport</c>:
 /// <c>text/en.json</c> (the item name words, spell names 1–107, the page prompt; the catalogue of the overlay's
-/// messages is not built yet, <c>[?]</c>) and the decoded rules files located so far, under the <c>cok-1.2</c> rules
+/// messages is <see cref="Data.Cok.CokTextCatalog"/>) and the decoded rules files located so far, under the <c>cok-1.2</c> rules
 /// profile, the turn-undead table and the combat map's tables included (<see cref="CokFightTables"/>, s219). No
 /// <c>rules/program.json</c> yet.
 /// </summary>

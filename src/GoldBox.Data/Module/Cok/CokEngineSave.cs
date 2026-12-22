@@ -8,7 +8,7 @@ namespace GoldBox.Data.Module.Cok;
 /// Champions of Krynn's original save files ↔ the engine save (docs/module-format.md section 15; docs/re/cok-save.md):
 /// the three VM regions <c>ecl-cok-1.2</c> saves, the position, the script key ($4BF2, <b>no script bytes</b>), the
 /// party (409-byte <c>.SAV</c> with <see cref="PorRecordFields.CokCreature"/>'s fields, 63-byte items from <c>.STF</c>
-/// kept raw [?] (CoK's item layout is not read), 9-byte effects from <c>.SFX</c>) and the rest of <c>SAVGAMx.DAT</c> in
+/// kept raw (the layout is Curse's, cok-items.md), 9-byte effects from <c>.SFX</c>) and the rest of <c>SAVGAMx.DAT</c> in
 /// <see cref="EngineSaveDocument.Cok"/> (SotSB's layout block). <see cref="ToOriginalFiles"/> writes the original files
 /// again byte for byte. SotSB's <c>SotsbEngineSave</c> with CoK's profile and record sizes.
 /// </summary>

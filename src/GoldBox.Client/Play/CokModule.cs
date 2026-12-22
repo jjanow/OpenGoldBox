@@ -1,4 +1,8 @@
+using System.Globalization;
 using GoldBox.Client.Screens;
+using GoldBox.Core.Game;
+using GoldBox.Data.Cok;
+using GoldBox.Data.Cotab;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Play;
@@ -81,6 +85,8 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
         MakeFlow = () => new PartyMenuFlow(w.Runner.Ask, texts, null, null, w.Roster, w.Seed)
         {
             Cok = hooks,
+            AddFrom = w.AddFrom,
+            CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
             SaveSlots = w.Slots,
             Saves = player.Saves,
             SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveCok(slot, g, "menu"),
@@ -151,5 +157,26 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
         }
     }
 
-    public override IScreen StartScreen(IScreenHost host, IScreen menu) => menu;
+    // The title tpov_003b:063c unless ParamStr(1) is the start word (root:0000), then the start menu; a module without the
+    // pictures or the credits' texts goes straight to the menu.
+    public override IScreen StartScreen(IScreenHost host, IScreen menu)
+    {
+        var w = W;
+        var texts = Content.ModuleTexts() ?? new Dictionary<string, string>();
+        if (!CotabTitle.PlaysIntro(CotabTitle.ParamStr(w.Player.ProgramWord, 1), texts.GetValueOrDefault(CotabTextCatalog.StartWordKey)))
+            return menu;
+        var blocks = w.ClientArt.CotabIntroBlocks();
+        var title = new CokTitleScreen(blocks, [.. blocks.Select(b => b is null ? 0 : w.Palette.Base(b.PaletteRgb))], w.Art.Font,
+            i => texts.GetValueOrDefault(CokTextCatalog.CreditKey + i.ToString(CultureInfo.InvariantCulture)),
+            () =>
+            {
+                (w.Player.Sound as CokClientSound)?.StopTitle();
+                host.Pop();
+            });
+        if (title.Empty)
+            return menu;
+        (w.Player.Sound as CokClientSound)?.StartTitle();
+        host.Push(menu);
+        return title;
+    }
 }

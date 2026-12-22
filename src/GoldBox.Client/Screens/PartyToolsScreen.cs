@@ -24,6 +24,8 @@ public sealed partial class PartyToolsContext
     public SpellTable? Spells { get; init; }
     public Func<int, string?> SpellName { get; init; } = _ => null;
     public RaceHackStore Races { get; init; } = new();
+    /// <summary>Called after each tool: the party list takes the members' new values (it shows them as last drawn).</summary>
+    public Action Changed { get; init; } = () => { };
 
     /// <summary>A Curse of the Azure Bonds game (docs/party-tools.md "On Curse"): the tools run Curse's routines (its
     /// training, class recalculation, Restoration, item recalculation); PoR's class conversions are not offered.</summary>
@@ -54,33 +56,35 @@ public sealed partial class PartyToolsContext
         GoldBox.Characters.CotabProgram? cotabProgram = null, SotsbTraining? sotsbTraining = null)
     {
         var kit = player.Game()?.Kit;
-        bool cotab = kit is { Program: FightProgram.Cotab, Sotsb: false };
         var running = player.Game();
+        // CoK's kit has Curse's shape (Program = Cotab): its game decides, and none of Curse's routines run on it.
+        bool cok = running is { Content.Game: var gc } && gc == GoldBox.Data.Games.GameProfiles.Cok;
+        bool cotab = !cok && kit is { Program: FightProgram.Cotab, Sotsb: false };
         bool sotsb = running is { Content.Game: var gp } && gp == GoldBox.Data.Games.GameProfiles.Sotsb;
         return new()
         {
             Party = () => player.Game()?.Memory.Party,
             Settings = settings,
-            Training = cotab || sotsb ? null : player.Resources.Training, // PoR's hall tables: never on a Curse or SotSB record
+            Training = cotab || sotsb || cok ? null : player.Resources.Training, // PoR's hall tables: never on a later game's record
             ItemTypes = player.Resources.ItemTypes,
             Random = n => player.Game() is { } g ? g.Rng.Next(n) : (ushort)0,
             Effects = player.CampEffects,
-            Spells = cotab ? kit!.Spells : sotsb ? null : player.Resources.Spells, // SotSB: no Restoration, no FIX DRAIN
+            Spells = cotab ? kit!.Spells : sotsb || cok ? null : player.Resources.Spells, // SotSB, CoK: no Restoration, no FIX DRAIN
             SpellName = sotsb ? SotsbSpellNames(running!.Content) ?? player.Resources.SpellName : player.Resources.SpellName,
             Races = races,
+            Changed = player.RefreshRoster,
+            Cok = cok,
+            CokRecalcs = cok ? kit?.CokRecalc : null,
+            CokHall = cok ? kit?.CokTraining : null,
             Cotab = cotab,
-            // CoK (s220 lane W): a CoK kit has Cotab's shape but Curse's program's training would be Curse's tables, so
-            // no LEVEL UP hall from a --cotab program on a CoK game [?] (CoK's training is not ported).
-            CotabHall = cotab && kit is { Cok: false } && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
+            CotabHall = cotab && cotabProgram is { HasCreationTables: true } ? cotabProgram : null,
             // SotSB: its stat recalculation tpov_0151:2141 (the VM's, from the folder's program or the module's rules
             // files); without it the record is kept as it is (PoR's START 0x1758 would write PoR's offsets).
             Recalculate = cotab ? kit!.Recalculate
                 : sotsb ? running!.Vm.SotsbStatRecalc ?? (_ => { })
                 : null,
             // SotSB: its class recalculation tpov_0164:0366 (the VM's: it reads the equipment table the stat pass filled)
-            // CoK: its class recalculation tpov_00f7:0433 (CokRecalc, attached by PorGame.WireCok)
-            ClassRecalc = kit is { Cok: true } ? running!.Vm.CokClassRecalc
-                : cotab ? kit!.CotabClassRecalc : sotsb ? running!.Vm.SotsbClassRecalc : null,
+            ClassRecalc = cotab ? kit!.CotabClassRecalc : sotsb ? running!.Vm.SotsbClassRecalc : null,
             CotabExperienceRows = cotab ? kit!.CotabExperienceRows : null,
             Sotsb = sotsb,
             SotsbHall = sotsb && running!.Vm.SotsbClassRecalc is not null ? sotsbTraining : null,
@@ -116,8 +120,8 @@ public sealed partial class PartyToolsScreen : IScreen
     private int _selected, _top;
     private string _note = "";
 
-    /// <summary>Spells still to choose after a level up (member, the list, the spell the level-up wrote).</summary>
-    private readonly Queue<(EclCharacter Who, IReadOnlyList<int> List, int Written)> _learn = new();
+    /// <summary>Spells still to choose after a level up (member, the list of that level).</summary>
+    private readonly Queue<(EclCharacter Who, IReadOnlyList<int> List)> _learn = new();
 
     private const int FirstRow = 3, LastRow = 20;
 
@@ -144,9 +148,9 @@ public sealed partial class PartyToolsScreen : IScreen
     {
         var s = _x.Settings;
         var rows = new List<(string, Action)>();
-        if (s.ToolLevelUp && (PodLevelUpOn || _x.Training is not null || _x.CotabHall is not null || (_x.SotsbHall is not null && _x.ClassRecalc is not null)))
+        if (s.ToolLevelUp && (PodLevelUpOn || CokLevelUpOn || _x.Training is not null || _x.CotabHall is not null || (_x.SotsbHall is not null && _x.ClassRecalc is not null)))
             rows.Add(("LEVEL UP", () => Open(PickMember("LEVEL UP WHOM?", LevelUp))));
-        if (s.ToolFixStats && (_x.Pod ? _x.PodRecalcs is not null : _x.Cotab || _x.Sotsb ? _x.ClassRecalc is not null : _x.Training is not null))
+        if (s.ToolFixStats && (_x.Pod ? _x.PodRecalcs is not null : _x.Cok ? _x.CokRecalcs is not null : _x.Cotab || _x.Sotsb ? _x.ClassRecalc is not null : _x.Training is not null))
             rows.Add(("FIX STATS (THE PARTY)", FixStats));
         if (s.ToolEncampFix && (_x.Effects is not null || _x.Pod))
             rows.Add((FixDrainOn ? "ENCAMP-FIX AND FIX DRAIN" : "ENCAMP-FIX (THE PARTY)", EncampFix));
@@ -156,7 +160,7 @@ public sealed partial class PartyToolsScreen : IScreen
             if (_x.Races.Any)
                 rows.Add(("RESTORE RACES", RestoreRaces));
         }
-        if (s.ToolClassConversion && _x.Training is not null && !_x.Cotab && !_x.Sotsb) // PoR's (GBC 2.31): Curse and SotSB have paladins and rangers
+        if (s.ToolClassConversion && _x.Training is not null && !_x.Cotab && !_x.Sotsb && !_x.Cok) // PoR's (GBC 2.31) only
             rows.Add(("CLASS CONVERSION", () => Open(PickMember("CONVERT WHOM?", c => Open(ConvertPage(c))))));
         if (s.ToolInventoryCopy)
             rows.Add(("INVENTORY COPY", () => Open(PickMember("COPY WHOSE ITEMS?", from =>
@@ -165,9 +169,9 @@ public sealed partial class PartyToolsScreen : IScreen
         return new Page("PARTY TOOLS (CHEATS)", rows.Count == 1 ? ["NO TOOL IS ON: OPTIONS > CHEATS."] : [], rows);
     }
 
-    /// <summary>FIX DRAIN runs with ENCAMP-FIX: on, with a Restoration to run (not on SotSB, which has none: a drained
-    /// level comes back by training, as in the program; docs/party-tools.md "On SotSB").</summary>
-    private bool FixDrainOn => _x.Settings.ToolFixDrain && !_x.Sotsb && (!_x.Pod || PodFixDrainOn);
+    /// <summary>FIX DRAIN runs with ENCAMP-FIX: on, with a Restoration to run (not on SotSB and CoK, which have none: a drained
+    /// level comes back by training, as in the program; docs/party-tools.md sections 6b and 6d).</summary>
+    private bool FixDrainOn => _x.Settings.ToolFixDrain && !_x.Sotsb && !_x.Cok && (!_x.Pod || PodFixDrainOn);
 
     private Page PickMember(string title, Action<EclCharacter> then, EclCharacter? except = null)
     {
@@ -194,7 +198,7 @@ public sealed partial class PartyToolsScreen : IScreen
 
     private void Recalc(EclCharacter c)
     {
-        if (PodRecalc(c))
+        if (PodRecalc(c) || CokRecalculate(c))
             return;
         if (_x.Recalculate is { } cotab)
             cotab(c);
@@ -211,19 +215,25 @@ public sealed partial class PartyToolsScreen : IScreen
 
     private void LevelUp(EclCharacter c)
     {
+        var held = new List<int>();
         int Learn(IReadOnlyList<int> list)
         {
             int first = list[0];
-            _learn.Enqueue((c, [.. list], first));
+            _learn.Enqueue((c, [.. held, .. list])); // the spells held for earlier levels are still to choose
+            held.Add(first);
             return first;
         }
         int n = _x.Pod ? PodLevelUp(c, Learn)
+            : _x.Cok ? CokLevelUp(c, Learn)
             : _x.CotabHall is { } ds
             ? GoldBox.Characters.CotabPartyTools.LevelUp(c, ds, _x.Random, Learn, GoldBox.Characters.CotabTraining.Fixes.Fixed)
             : _x.SotsbHall is { } tr
                 ? SotsbPartyTools.LevelUp(c, tr, _x.ClassRecalc!, m => _x.Random((ushort)m), Learn)
                 : PartyTools.LevelUp(c, _x.Training!, _x.Random, Learn);
+        foreach (int s in held)
+            SetKnown(c, s, 0); // the level-up wrote the first of each list; the player's choices go in their place
         Recalc(c);
+        _x.Changed();
         Back();
         _note = n == 0
             ? (c[PartyTools.Status] != 0 ? $"{c.Name.ToUpperInvariant()} IS NOT OKAY." : $"{c.Name.ToUpperInvariant()} CANNOT RISE YET.")
@@ -239,14 +249,15 @@ public sealed partial class PartyToolsScreen : IScreen
         var rows = new List<(string, Action)>();
         foreach (int spell in l.List)
         {
+            if (l.Who[CreatureField.SpellsKnown + spell] != 0)
+                continue; // chosen for an earlier level
             int s = spell;
             rows.Add(($"{N(s),3} {(_x.SpellName(s) ?? "SPELL").Trim().ToUpperInvariant()}", () =>
             {
                 _learn.Dequeue();
-                SetKnown(l.Who, l.Written, 0); // the level-up wrote its first choice; the player's goes in its place
                 SetKnown(l.Who, s, 1);
                 _pages.Pop();
-                _note = $"{l.Who.Name.ToUpperInvariant()} LEARNED SPELL {N(s)}.";
+                _note = $"{l.Who.Name.ToUpperInvariant()} LEARNED {_x.SpellName(s)?.Trim().ToUpperInvariant() ?? $"SPELL {N(s)}"}.";
                 NextLearn();
             }));
         }
@@ -257,9 +268,9 @@ public sealed partial class PartyToolsScreen : IScreen
     {
         foreach (var c in Members)
         {
-            if (_x.Pod)
+            if (_x.Pod || _x.Cok)
             {
-                Recalc(c); // PoD: stat, class, stat (PodPartyTools.FixStats)
+                Recalc(c); // PoD, CoK: stat, class, stat (PodPartyTools.FixStats, CokPartyTools.Recalculate)
                 continue;
             }
             if (_x.Cotab || _x.Sotsb)
@@ -268,6 +279,7 @@ public sealed partial class PartyToolsScreen : IScreen
                 PartyTools.FixStats(c, _x.Training!.Levels);
             Recalc(c);
         }
+        _x.Changed();
         _note = "THAC0, SAVES AND SPELL SLOTS FIXED.";
     }
 
@@ -276,6 +288,7 @@ public sealed partial class PartyToolsScreen : IScreen
         if (_x.Pod)
         {
             PodEncampFix();
+            _x.Changed();
             return;
         }
         if (_x.Party() is not { } party || _x.Effects is not { } make)
@@ -292,6 +305,7 @@ public sealed partial class PartyToolsScreen : IScreen
             healed += PartyTools.EncampFix(c, m => effects.RestoreHitPoints(m, 1, false));
             Recalc(c);
         }
+        _x.Changed();
         _note = restored > 0 ? $"{N(healed)} HP HEALED, {N(restored)} LEVELS RESTORED." : $"{N(healed)} HP HEALED.";
     }
 
@@ -300,6 +314,8 @@ public sealed partial class PartyToolsScreen : IScreen
         if (_x.Party() is not { } party)
             return;
         int n = _x.Races.Hack(party);
+        RacesChanged(party);
+        _x.Changed();
         _pages.Pop();
         _pages.Push(Main());
         _note = n == 0 ? "NO DEMI-HUMAN TO CHANGE." : $"{N(n)} MEMBERS ARE HUMAN NOW.";
@@ -310,6 +326,8 @@ public sealed partial class PartyToolsScreen : IScreen
         if (_x.Party() is not { } party)
             return;
         int n = _x.Races.Restore(party);
+        RacesChanged(party);
+        _x.Changed();
         _pages.Pop();
         _pages.Push(Main());
         _selected = 0;
@@ -330,6 +348,7 @@ public sealed partial class PartyToolsScreen : IScreen
                 {
                     PartyTools.ConvertClass(c, from, to, _x.Training!.Levels);
                     Recalc(c);
+                    _x.Changed();
                     _pages.Pop();
                     _pages.Pop();
                     _selected = 0;
@@ -355,6 +374,7 @@ public sealed partial class PartyToolsScreen : IScreen
     {
         int n = PartyTools.CopyInventory(from, to);
         Recalc(to);
+        _x.Changed();
         _pages.Pop();
         _pages.Pop();
         _selected = 0;

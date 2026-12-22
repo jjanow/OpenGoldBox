@@ -54,7 +54,7 @@ wall set whose id is above 0 (`tpov_010b:1025`); last DS:4B4A := DS:4B49, DS:4B4
 - `.sfx`: the effects, 9 bytes each, +5 next pointer zeroed.
 
 **LoadChar** `tpov_009e:11e5`: the record cleared, then (with DS:713E = 0) read whole; the list pointers zeroed:
-0x143 items, 0xE3 effects, 0x183 (unnamed `[?]`), 0x17F next (four bytes each); then `.stf` and `.sfx` as above; then
+0x143 items, 0xE3 effects, 0x183 (the fight's own block), 0x17F next (four bytes each); then `.stf` and `.sfx` as above; then
 `tpov_00e6:0d20(record)` and `tpov_00f7:0433(record)` (the stat and class recalculations; `CokSaveGame.LoadChar`
 runs `EclVm.CokStatRecalc` and `CokClassRecalc`). Unlike SotSB's there is
 no 0x6D (paladin) step. **Join** `tpov_009e:1989`: +0x137 := 0xFF, appended to the list at DS:609A, made current
@@ -68,7 +68,7 @@ out (the shipped CHRDATA1 has no `.sfx`).
 
 - The roster `*.who` (`:0a72`, the erase at `:0a80`) and the save-disk label "CHAMP" (OVR 0x1DBB2): noted only; the
   character manager and transfer are G7.
-- Loading into the VM: CoK's VM is headless (G6) and its area loop is not read `[?]`; `CokSaveGame` is a codec, with
+- Loading into the VM: `PorGame.FromCokSave` (the area loop: `cok-ecl.md` section 7.13); `CokSaveGame` is a codec, with
   `LoadRecord`, `ReadItems`, `ReadEffects` and `Load()` (what the loader reads after the memory) for the port.
-- The item record's fields (63 bytes; PoD's size): not compared with PoR's item layout `[?]`, kept raw in the engine
+- The item record's fields (63 bytes; PoD's size): Curse's layout (`cok-items.md`), kept raw in the engine
   save. The records' fields come from `PorRecordFields.CokCreature` (lane-owned, `cok-records.md`).

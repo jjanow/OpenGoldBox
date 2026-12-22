@@ -148,7 +148,7 @@ public sealed partial class FightSpells
             case CokEffectKind.Variant:
                 if (CokVariant(spell, e, caster)) // FightSpells.CokE.cs (lane E, s220)
                     return;
-                Diag($"[?] CoK spell routine {spell} ({e.Address}): a CoK variant not ported; Curse's tpov_00c2:{e.Curse:x4} runs");
+                Diag($"CoK spell routine {spell} ({e.Address}): a CoK variant not ported; Curse's tpov_00c2:{e.Curse:x4} runs");
                 break;
         }
         CotabRoutineAt(e.Curse, spell, caster);

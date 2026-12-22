@@ -42,7 +42,7 @@ to 1 first; an offset with no case clears it (the VM then reads the cell). A cas
 all seven are 0. The oracle's trial 6 (0xF9–0xFF zero, 0x100 = 9) gives f = 1, so the scan is seven bytes, not six.
 Read in s217 (`cok-records.md`): rec 0x5A is the race (DS:1140, 6 = Human), rec 0xF9–0x100 the current class levels
 (eight bytes, cleric … thief, knight last), 0x101–0x108 the levels before a class change, and rec 0xD7 the level at
-the change (the SotSB / Curse twins' place; no CoK writer read `[?]`). So L is the first class level of a human, and
+the change (the SotSB / Curse twins' place; nothing in CoK writes it, so it stays 0). So L is the first class level of a human, and
 f is 1 once that level has passed the level of the change. The money words 0xBB–0xC3 are the first five coins
 (silver, copper, bronze, platinum, steel); gems and jewelry are not in the view. 0xC9 pairs class byte 5 (0xFE, 0x106) like SotSB's 0xC9 (0x116, 0x11D).
 
@@ -69,7 +69,8 @@ LOADCHAR's removal (`tpov_003e:037d`, OVR 0xCE9) needs DS:883A ≠ 0 and DS:883B
 references in the project, a read there and two clears (`tpov_003e:03bb`, `tpov_004e:01f8`), so the removal is
 unreachable as in SotSB (G9 s160). The script memory writer cannot reach it either (s219, tpov_004e:0e06
 decompiled): its region-4 cells are word stores to DS:8834 / 8836 / 8838 (none spans 883A), regions 0, 2 and 3 store
-into the far buffers DS:4B28 / 4B30 / 4B34. A computed store elsewhere in the program is not ruled out `[?]`.
+into the far buffers DS:4B28 / 4B30 / 4B34. A computed store elsewhere in the program is not ruled out; the whole program was
+searched s228 (only $7C00 written with 0 sets DS:883B, `tpov_004e:0c00`; nothing sets DS:883A).
 
 ## Differences
 

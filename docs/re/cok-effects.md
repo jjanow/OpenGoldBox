@@ -21,13 +21,13 @@ Curse v1.3's through `cok-routine-ledger.md`. Core: `EffectHandlers.CokTable.cs`
 **CoK renumbers its effects.** Ids 1..5 and most below 0x40 keep Curse's routine, but many do not: CoK 6 runs
 `tpov_00ba:546e` (Curse's 128 partner), CoK 57 runs Curse's 0x3A partner, 64..65 are Curse's 65..66, 78..81 and 85..88
 shuffle, 91..120 are Curse's 93..147 compacted. Core maps the CoK id to the Curse id whose port runs (column "Core
-runs"). [?] A Curse handler run under a mapped id still names other effects by Curse's numbers inside (FindEffect,
+runs"). A Curse handler run under a mapped id names other effects by Curse's numbers inside (FindEffect,
 AddEffect, e.g. Engulf's 0x3A / 0x0D): each such reference needs a CoK check when its handler is ported.
 
 **What Core runs** (`CokEffectKind`): *Curse* (ledger reuse / reuse + CoK layout): Curse's port of the partner, the
-record offsets through `CreatureLayout.Cok`; *Variant* (variant / small variant): a `[?]` diagnostic, then Curse's
-port of the partner until a lane ports CoK's code; *Own* (new port / SotSB variant): a named stub `CokEffect_<addr>` /
-`CokSpell_<addr>` that reports `Missing:` and does nothing. A Curse id whose routine CoK lacks is never reached (every
+record offsets through `CreatureLayout.Cok`; *Variant* (variant / small variant): ported in the group files (`EffectHandlers.CokD1` to
+`CokS2`, `FightSpells.CokE`), or Curse's port where the oracle found no difference (`EffectHandlers.CokE3.cs`); *Own* (new port / SotSB variant): ported in the group files. No id reaches the
+fallback diagnostics any more (`CokDispatchTests`, `CokEffectsAreaProgramTests`). A Curse id whose routine CoK lacks is never reached (every
 CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine reads the spell's own table entry).
 
 ## 2. Effect handlers (DS:6B94 + 4·id)
@@ -36,7 +36,7 @@ CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine
 |---|---|---|---|---|---|---|---|
 | 1 | `tpov_0065:0124` | 0x10D0C | `tpov_0064:0096` | 1 | reuse | Curse handler 0x01 | tpov_0065 |
 | 2 | `tpov_0065:0134` | 0x10D1C | `tpov_0064:00a6` | 2 | reuse | Curse handler 0x02 | tpov_0065 |
-| 3 | `tpov_0065:016a` | 0x10D52 | `tpov_0064:00dc` | 3 | variant | [?] stub note, then Curse handler 0x03 | tpov_0065 |
+| 3 | `tpov_0065:016a` | 0x10D52 | `tpov_0064:00dc` | 3 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x03 | tpov_0065 |
 | 4 | `tpov_00ba:4ab8` | 0x326C3 | — | — | ported s221 D4 | `EffectHandlers.CokD4.cs` CokBlindOrBolt: three blindings (node +3 at round 0), 1d100 ≤ 75 and 1d100 ≤ 25 breathes on the last adjacent foe ("Breathes!", save 3: 20 damage + 0x21 "is blinded", saved 10), else up to two energy bolts (pick spell 0x3D, 1d8 + 2 each) (CokEffectsD4Tests, oracle cok_effects_d4_oracle.py) | tpov_00ba |
 | 5 | `tpov_0065:3881` | 0x14469 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
 | 6 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | ported s226 | `EffectHandlers.CokConeBreath` (program oracle `cok_effects_d7_oracle.py` 546e trials) | tpov_00ba |
@@ -44,70 +44,70 @@ CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine
 | 8 | `tpov_0065:0344` | 0x10F2C | `tpov_0064:0224` | 8, 45 | reuse + CoK layout | Curse handler 0x08 | tpov_0065 |
 | 9 | `tpov_0065:0379` | 0x10F61 | `tpov_0064:0259` | 9, 46 | reuse + CoK layout | Curse handler 0x09 | tpov_0065 |
 | 10 | `tpov_0065:03ae` | 0x10F96 | `tpov_0064:028e` | 10 | reuse | Curse handler 0x0A | tpov_0065 |
-| 11 | `tpov_0065:03cd` | 0x10FB5 | `tpov_0064:02ad` | 11 | variant | [?] stub note, then Curse handler 0x0B | tpov_0065 |
+| 11 | `tpov_0065:03cd` | 0x10FB5 | `tpov_0064:02ad` | 11 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x0B | tpov_0065 |
 | 12 | `tpov_0065:04b1` | 0x11099 | `tpov_0064:0367` | 12, 38 | reuse | Curse handler 0x0C | tpov_0065 |
 | 13 | `tpov_0065:04c2` | 0x110AA | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
 | 14 | `tpov_0065:05bc` | 0x111A4 | `tpov_0064:03b5` | 14 | reuse | Curse handler 0x0E | tpov_0065 |
-| 15 | `tpov_0065:05c3` | 0x111AB | `tpov_0064:03bc` | 15 | variant | [?] stub note, then Curse handler 0x0F | tpov_0065 |
+| 15 | `tpov_0065:05c3` | 0x111AB | `tpov_0064:03bc` | 15 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x0F | tpov_0065 |
 | 16 | `tpov_0065:0625` | 0x1120D | `tpov_0064:0418` | 16 | reuse | Curse handler 0x10 | tpov_0065 |
-| 17 | `tpov_0065:062c` | 0x11214 | `tpov_0064:041f` | 17 | small variant | [?] stub note, then Curse handler 0x11 | tpov_0065 |
+| 17 | `tpov_0065:062c` | 0x11214 | `tpov_0064:041f` | 17 | small variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x11 | tpov_0065 |
 | 18 | `tpov_0065:065d` | 0x11245 | `tpov_0064:25d0` | 124 | reuse + CoK layout | Curse handler 0x7C | tpov_0065 |
 | 19 | `tpov_0065:3881` | 0x14469 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
 | 20 | `tpov_0065:0681` | 0x11269 | `tpov_0064:0480` | 20 | reuse | Curse handler 0x14 | tpov_0065 |
-| 21 | `tpov_0065:06b2` | 0x1129A | `tpov_0064:04b1` | 21 | variant | [?] stub note, then Curse handler 0x15 | tpov_0065 |
-| 22 | `tpov_0065:0725` | 0x1130D | `tpov_0064:0517` | 22 | variant | [?] stub note, then Curse handler 0x16 | tpov_0065 |
-| 23 | `tpov_0065:07b5` | 0x1139D | `tpov_0064:0583` | 23 | variant | [?] stub note, then Curse handler 0x17 | tpov_0065 |
+| 21 | `tpov_0065:06b2` | 0x1129A | `tpov_0064:04b1` | 21 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x15 | tpov_0065 |
+| 22 | `tpov_0065:0725` | 0x1130D | `tpov_0064:0517` | 22 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x16 | tpov_0065 |
+| 23 | `tpov_0065:07b5` | 0x1139D | `tpov_0064:0583` | 23 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x17 | tpov_0065 |
 | 24 | `tpov_0065:3881` | 0x14469 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
 | 25 | `tpov_0065:09b3` | 0x1159B | `tpov_0064:06c6` | 25 | reuse | Curse handler 0x19 | tpov_0065 |
-| 26 | `tpov_0065:09e8` | 0x115D0 | `tpov_0064:06fb` | 26 | small variant | [?] stub note, then Curse handler 0x1A | tpov_0065 |
-| 27 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | [?] stub note, then Curse handler 0x1B | tpov_0065 |
-| 28 | `tpov_0065:0a2f` | 0x11617 | `tpov_0064:073f` | 28 | variant | [?] stub note, then Curse handler 0x1C | tpov_0065 |
+| 26 | `tpov_0065:09e8` | 0x115D0 | `tpov_0064:06fb` | 26 | small variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x1A | tpov_0065 |
+| 27 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x1B | tpov_0065 |
+| 28 | `tpov_0065:0a2f` | 0x11617 | `tpov_0064:073f` | 28 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x1C | tpov_0065 |
 | 29 | `tpov_0065:0ab8` | 0x116A0 | `tpov_0064:07c0` | 29 | reuse | Curse handler 0x1D | tpov_0065 |
-| 30 | `tpov_0065:0ae0` | 0x116C8 | `tpov_0064:07e8` | 30 | variant | [?] stub note, then Curse handler 0x1E | tpov_0065 |
-| 31 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | [?] stub note, then Curse handler 0x1F | tpov_0065 |
+| 30 | `tpov_0065:0ae0` | 0x116C8 | `tpov_0064:07e8` | 30 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x1E | tpov_0065 |
+| 31 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x1F | tpov_0065 |
 | 32 | `tpov_0065:0bc9` | 0x117B1 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
-| 33 | `tpov_0065:0cf0` | 0x118D8 | `tpov_0064:0951` | 33 | small variant | [?] stub note, then Curse handler 0x21 | tpov_0065 |
-| 34 | `tpov_0065:0d19` | 0x11901 | `tpov_0064:0974` | 34 | variant | [?] stub note, then Curse handler 0x22 | tpov_0065 |
-| 35 | `tpov_0065:0d7c` | 0x11964 | `tpov_0064:09d9` | 35 | variant | [?] stub note, then Curse handler 0x23 | tpov_0065 |
+| 33 | `tpov_0065:0cf0` | 0x118D8 | `tpov_0064:0951` | 33 | small variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x21 | tpov_0065 |
+| 34 | `tpov_0065:0d19` | 0x11901 | `tpov_0064:0974` | 34 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x22 | tpov_0065 |
+| 35 | `tpov_0065:0d7c` | 0x11964 | `tpov_0064:09d9` | 35 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x23 | tpov_0065 |
 | 36 | `tpov_0065:0f3f` | 0x11B27 | `tpov_0064:0b6f` | 36 | reuse | Curse handler 0x24 | tpov_0065 |
-| 37 | `tpov_0065:0f50` | 0x11B38 | `tpov_0064:0b80` | 37 | small variant | [?] stub note, then Curse handler 0x25 | tpov_0065 |
+| 37 | `tpov_0065:0f50` | 0x11B38 | `tpov_0064:0b80` | 37 | small variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x25 | tpov_0065 |
 | 38 | `tpov_0065:04b1` | 0x11099 | `tpov_0064:0367` | 12, 38 | reuse | Curse handler 0x26 | tpov_0065 |
-| 39 | `tpov_0065:0f78` | 0x11B60 | `tpov_0064:0ba5` | 39 | variant | [?] stub note, then Curse handler 0x27 | tpov_0065 |
-| 40 | `tpov_0065:0ff7` | 0x11BDF | `tpov_0064:0c1d` | 40 | variant | [?] stub note, then Curse handler 0x28 | tpov_0065 |
-| 41 | `tpov_0065:1412` | 0x11FFA | `tpov_0064:0fe0` | 41 | variant | [?] stub note, then Curse handler 0x29 | tpov_0065 |
+| 39 | `tpov_0065:0f78` | 0x11B60 | `tpov_0064:0ba5` | 39 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x27 | tpov_0065 |
+| 40 | `tpov_0065:0ff7` | 0x11BDF | `tpov_0064:0c1d` | 40 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x28 | tpov_0065 |
+| 41 | `tpov_0065:1412` | 0x11FFA | `tpov_0064:0fe0` | 41 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x29 | tpov_0065 |
 | 42 | `tpov_0065:144c` | 0x12034 | `tpov_0064:101b` | 42 | reuse | Curse handler 0x2A | tpov_0065 |
-| 43 | `tpov_0065:1469` | 0x12051 | `tpov_0064:1038` | 43 | variant | [?] stub note, then Curse handler 0x2B | tpov_0065 |
-| 44 | `tpov_0065:1504` | 0x120EC | `tpov_0064:10c2` | 44 | variant | [?] stub note, then Curse handler 0x2C | tpov_0065 |
+| 43 | `tpov_0065:1469` | 0x12051 | `tpov_0064:1038` | 43 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x2B | tpov_0065 |
+| 44 | `tpov_0065:1504` | 0x120EC | `tpov_0064:10c2` | 44 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x2C | tpov_0065 |
 | 45 | `tpov_0065:0344` | 0x10F2C | `tpov_0064:0224` | 8, 45 | reuse + CoK layout | Curse handler 0x2D | tpov_0065 |
 | 46 | `tpov_0065:0379` | 0x10F61 | `tpov_0064:0259` | 9, 46 | reuse + CoK layout | Curse handler 0x2E | tpov_0065 |
-| 47 | `tpov_0065:15a3` | 0x1218B | `tpov_0064:11a2` | 48 | variant | [?] stub note, then Curse handler 0x30 | tpov_0065 |
+| 47 | `tpov_0065:15a3` | 0x1218B | `tpov_0064:11a2` | 48 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x30 | tpov_0065 |
 | 48 | `tpov_0065:15cd` | 0x121B5 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
-| 49 | `tpov_0065:16ef` | 0x122D7 | `tpov_0064:11c9` | 49 | variant | [?] stub note, then Curse handler 0x31 | tpov_0065 |
+| 49 | `tpov_0065:16ef` | 0x122D7 | `tpov_0064:11c9` | 49 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x31 | tpov_0065 |
 | 50 | `tpov_0065:173a` | 0x12322 | `tpov_0064:1212` | 50 | reuse | Curse handler 0x32 | tpov_0065 |
-| 51 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | [?] stub note, then Curse handler 0x33 | tpov_0065 |
-| 52 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | [?] stub note, then Curse handler 0x34 | tpov_0065 |
-| 53 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | [?] stub note, then Curse handler 0x35 | tpov_0065 |
+| 51 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x33 | tpov_0065 |
+| 52 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x34 | tpov_0065 |
+| 53 | `tpov_0065:00f7` | 0x10CDF | `tpov_0064:0071` | 27, 31, 51, 52, 53 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x35 | tpov_0065 |
 | 54 | `tpov_0065:176b` | 0x12353 | `tpov_0064:1243` | 54 | reuse | Curse handler 0x36 | tpov_0065 |
 | 55 | `tpov_0065:179c` | 0x12384 | `tpov_0064:1274` | 55 | reuse | Curse handler 0x37 | tpov_0065 |
-| 56 | `tpov_0065:17a3` | 0x1238B | `tpov_0064:127b` | 56 | variant | [?] stub note, then Curse handler 0x38 | tpov_0065 |
-| 57 | `tpov_0065:17c6` | 0x123AE | `tpov_0064:129a` | 58 | variant | [?] stub note, then Curse handler 0x3A | tpov_0065 |
+| 56 | `tpov_0065:17a3` | 0x1238B | `tpov_0064:127b` | 56 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x38 | tpov_0065 |
+| 57 | `tpov_0065:17c6` | 0x123AE | `tpov_0064:129a` | 58 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x3A | tpov_0065 |
 | 58 | `tpov_0065:17ea` | 0x123D2 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
-| 59 | `tpov_0065:1891` | 0x12479 | `tpov_0064:12ba` | 59 | variant | [?] stub note, then Curse handler 0x3B | tpov_0065 |
+| 59 | `tpov_0065:1891` | 0x12479 | `tpov_0064:12ba` | 59 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x3B | tpov_0065 |
 | 60 | `tpov_0065:18b9` | 0x124A1 | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
 | 61 | `tpov_0065:1a72` | 0x1265A | `tpov_0064:132b` | 61 | reuse + CoK layout | Curse handler 0x3D | tpov_0065 |
-| 62 | `tpov_0065:1acd` | 0x126B5 | `tpov_0064:1386` | 62 | variant | [?] stub note, then Curse handler 0x3E | tpov_0065 |
-| 63 | `tpov_0065:1b18` | 0x12700 | `tpov_0064:13ca` | 63 | small variant | [?] stub note, then Curse handler 0x3F | tpov_0065 |
-| 64 | `tpov_0065:1c21` | 0x12809 | `tpov_0064:1534` | 65 | variant | [?] stub note, then Curse handler 0x41 | tpov_0065 |
-| 65 | `tpov_0065:1c34` | 0x1281C | `tpov_0064:1548` | 66 | variant | [?] stub note, then Curse handler 0x42 | tpov_0065 |
+| 62 | `tpov_0065:1acd` | 0x126B5 | `tpov_0064:1386` | 62 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x3E | tpov_0065 |
+| 63 | `tpov_0065:1b18` | 0x12700 | `tpov_0064:13ca` | 63 | small variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x3F | tpov_0065 |
+| 64 | `tpov_0065:1c21` | 0x12809 | `tpov_0064:1534` | 65 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x41 | tpov_0065 |
+| 65 | `tpov_0065:1c34` | 0x1281C | `tpov_0064:1548` | 66 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x42 | tpov_0065 |
 | 66 | `tpov_0065:1c54` | 0x1283C | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
-| 67 | `tpov_0065:1dc5` | 0x129AD | — | — | ported s221 C1 | `EffectHandlers.CokD1.cs` CokLosesWeapon (the striker DS:6096 loses its blow weapon: 1d20 ≥ Dex − 3, no spell DS:6B33, weapon +0x36 = 0, not in the death throes DS:6B96, distance 1; unready `tpov_00a8:1ea7`, copy to the held list DS:609E, +0x147 := nil); no oracle yet [?] | tpov_0065 |
+| 67 | `tpov_0065:1dc5` | 0x129AD | — | — | ported s221 C1 | `EffectHandlers.CokD1.cs` CokLosesWeapon (the striker DS:6096 loses its blow weapon: 1d20 ≥ Dex − 3, no spell DS:6B33, weapon +0x36 = 0, not in the death throes DS:6B96, distance 1; unready `tpov_00a8:1ea7`, copy to the held list DS:609E, +0x147 := nil); oracle `cok_effects_d8_oracle.py`, `CokEffectsD8Tests` | tpov_0065 |
 | 68 | `tpov_0065:1f97` | 0x12B7F | — | — | ported s220 D1 | `EffectHandlers.CokD1.cs` (CokEffectD1Tests) | tpov_0065 |
-| 69 | `tpov_0065:200b` | 0x12BF3 | `tpov_0064:1671` | 70 | variant | [?] stub note, then Curse handler 0x46 | tpov_0065 |
+| 69 | `tpov_0065:200b` | 0x12BF3 | `tpov_0064:1671` | 70 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x46 | tpov_0065 |
 | 70 | `tpov_0065:2037` | 0x12C1F | — | — | ported s221 D5 | `EffectHandlers.CokD5.cs` CokAcidPool (class 13, HP 0): at HP 0 or out of play a one-cell pool (list DS:7119, terrain 0x1D) on the creature's square, effect 0x50 for 1d6 minutes with the pool's number (the list's last node not counted), the ground kept (a cloud's or a body's kept terrain), "dissolves into acid!" row 10; the body lookup reads a never-written local, fixed (original-bugs.md) (CokEffectsD5Tests) | tpov_0065 |
 | 71 | `tpov_0065:23a4` | 0x12F8C | — | — | ported s221 C1 | `EffectHandlers.CokD1.cs` CokReflects (1d10 = 1 with spell byte 6 below 8, or byte 6 above 14: "reflects the spell", aim and target-list entries of the carrier become the caster); the program also sets its caller's var creature to the caster (tpov_0065:24d0): the dispatcher tpov_00db:057c passes its caller's variable on, so the rest of class 6 or 9 and the damage tpov_00db:1db7 or effect add tpov_00db:20f7 land on the caster (s221 S4, EffectHandlers.CokS4.cs); oracle cok_effects_d8_oracle.py, CokEffectsD8Tests.Reflects_23a4_matches_the_program (cell) and Reflected_damage_lands_on_the_caster | tpov_0065 |
 | 72 | `tpov_0065:24f4` | 0x130DC | — | — | ported s221 D4 | `EffectHandlers.CokD4.cs` CokTerrify: adjacent foes without 0x5C failing save 4 get 0x6F "is terrified" (tpov_00db:20f7) and panic (CokEffectsD4Tests) | tpov_0065 |
 | 73 | `tpov_0065:2665` | 0x1324D | `tpov_0064:16d2` | 73 | ported s221 C1 | `EffectHandlers.CokD1.cs` (DS:6B31 bit 0x20: nullify, "is unaffected" row 10 pause; `CokEffectsC1Tests`) | tpov_0065 |
-| 74 | `tpov_0065:26a5` | 0x1328D | `tpov_0064:170e` | 74 | ported s221 C1 | `EffectHandlers.CokD1.cs` CokDispelChance (1d20 = 1: `CALLF [DS:6EDE]`, spell routine 41 Dispel Magic `tpov_00ba:320f`, no arguments; `FightSpells.CokDispelFromEffect`; `CokEffectsC1Tests`). The spell level it runs at (DS:6B33 as it stands) [?]; whether Core's target list between casts matches DS:6FEA/6FEB [?] | tpov_0065 |
+| 74 | `tpov_0065:26a5` | 0x1328D | `tpov_0064:170e` | 74 | ported s221 C1 | `EffectHandlers.CokD1.cs` CokDispelChance (1d20 = 1: `CALLF [DS:6EDE]`, spell routine 41 Dispel Magic `tpov_00ba:320f`, no arguments; `FightSpells.CokDispelFromEffect`; `CokEffectsC1Tests`). It runs at the level DS:6B33 as it stands and on the last target list; row 26a5's oracle matches (s227) | tpov_0065 |
 | 75 | `tpov_0065:26bf` | 0x132A7 | `tpov_0064:171a` | 75 | ported s221 C1 | `EffectHandlers.CokD1.cs` CokDragonBane (other +0x140 bit 0: damage 1d12·3 + 4 + Strength damage `tpov_00e6:14b5`, attack + 2; `CokEffectsC1Tests`) | tpov_0065 |
 | 76 | `tpov_0065:272a` | 0x13312 | — | — | ported s221 D6 | `EffectHandlers.CokD6.cs` CokGateIn (effect 0x4C's, trigger class 15): below half its HP the creature gates the waiting creatures (status 9, in list order) into free 0x17 cells around each foe in turn, direction 0..7, then around itself once the foes run out; each comes in at its maximum HP, "gates in" (CS:2721, `tpov_00db:22b7`); then 0x4C is removed. Three original bugs fixed (original-bugs.md "CoK gate-in"); CokEffectsD6Tests | tpov_0065 |
 | 77 | `tpov_0065:29d5` | 0x135BD | `tpov_0064:17b3` | 77 | ported s221 D4 | `EffectHandlers.CokD4.cs` CokBerserk: CoK's berserk (auto-combat, NPC byte 0xB3/0xB2, the second of the far list as foe, "goes berserk"); removal also clears auto-combat, unlike Curse 0x4D (CokEffectsD4Tests) | tpov_0065 |
@@ -139,7 +139,7 @@ CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine
 | 103 | `tpov_0065:3450` | 0x14038 | `tpov_0064:2356` | 119 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (hand reading, no oracle trial) | tpov_0065 |
 | 104 | `tpov_00ba:546e` | 0x33079 | `tpov_00c2:5f04` | 128 | ported s226 | `EffectHandlers.CokConeBreath` (program oracle `cok_effects_d7_oracle.py` 546e trials) | tpov_00ba |
 | 105 | `tpov_0065:349c` | 0x14084 | `tpov_0064:277c` | 134 | small variant | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
-| 106 | `tpov_0065:34db` | 0x140C3 | `tpov_0064:27cc` | 136 | variant | [?] stub note, then Curse handler 0x88 | tpov_0065 |
+| 106 | `tpov_0065:34db` | 0x140C3 | `tpov_0064:27cc` | 136 | variant | checked against the program, runs Curse's or CoK's port: Curse handler 0x88 | tpov_0065 |
 | 107 | `tpov_0065:34f9` | 0x140E1 | `tpov_0064:27e0` | 137 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (hand reading, no oracle trial) | tpov_0065 |
 | 108 | `tpov_0065:3619` | 0x14201 | `tpov_0064:28d0` | 138 | variant | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
 | 109 | `tpov_0065:363c` | 0x14224 | — | — | new port | ported s220 D2: `EffectHandlers.CokD2.cs` (CokEffectsD2Tests) | tpov_0065 |
@@ -181,7 +181,7 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 
 | Id | CoK routine | GAME.OVR | Curse partner | Curse spell ids | Verdict | Core runs | Unit |
 |---|---|---|---|---|---|---|---|
-| 0 | `tpov_00ba:127e` | 0x2EE89 | `tpov_00c2:114d` | 0 | small variant | [?] stub note, then Curse `tpov_00c2:114d` | tpov_00ba |
+| 0 | `tpov_00ba:127e` | 0x2EE89 | `tpov_00c2:114d` | 0 | small variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:114d` | tpov_00ba |
 | 1 | `tpov_00ba:1efb` | 0x2FB06 | `tpov_00c2:1d60` | 1 | reuse + CoK layout | Curse `tpov_00c2:1d60` | tpov_00ba |
 | 2 | `tpov_00ba:1f2c` | 0x2FB37 | `tpov_00c2:1d91` | 2 | reuse | Curse `tpov_00c2:1d91` | tpov_00ba |
 | 3 | `tpov_00ba:1f57` | 0x2FB62 | `tpov_00c2:1dbc` | 3 | variant | `CokCureLight` (Curse's 1d8 plus a Mishakal 1d8; `CokSpellVariantTests`) | tpov_00ba |
@@ -191,7 +191,7 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 | 7 | `tpov_00ba:203e` | 0x2FC49 | `tpov_00c2:1e74` | 6, 7, 16, 17, 52, 53, 54, 69 | reuse | Curse `tpov_00c2:1e74` | tpov_00ba |
 | 8 | `tpov_00ba:207d` | 0x2FC88 | `tpov_00c2:1eb3` | 8 | reuse | Curse `tpov_00c2:1eb3` | tpov_00ba |
 | 9 | `tpov_00ba:20ab` | 0x2FCB6 | `tpov_00c2:1ee1` | 9 | reuse | Curse `tpov_00c2:1ee1` | tpov_00ba |
-| 10 | `tpov_00ba:20f8` | 0x2FD03 | `tpov_00c2:1f2e` | 10 | variant | [?] stub note, then Curse `tpov_00c2:1f2e` | tpov_00ba |
+| 10 | `tpov_00ba:20f8` | 0x2FD03 | `tpov_00c2:1f2e` | 10 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:1f2e` | tpov_00ba |
 | 11 | `tpov_00ba:2004` | 0x2FC0F | `tpov_00c2:1e3a` | 5, 11, 18, 22, 29, 77 | reuse | Curse `tpov_00c2:1e3a` | tpov_00ba |
 | 12 | `tpov_00ba:21d7` | 0x2FDE2 | `tpov_00c2:2005` | 12 | reuse | Curse `tpov_00c2:2005` | tpov_00ba |
 | 13 | `tpov_00ba:230c` | 0x2FF17 | `tpov_00c2:213a` | 13 | reuse | Curse `tpov_00c2:213a` | tpov_00ba |
@@ -202,20 +202,20 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 | 18 | `tpov_00ba:2004` | 0x2FC0F | `tpov_00c2:1e3a` | 5, 11, 18, 22, 29, 77 | reuse | Curse `tpov_00c2:1e3a` | tpov_00ba |
 | 19 | `tpov_00ba:2456` | 0x30061 | `tpov_00c2:2284` | 19 | reuse | Curse `tpov_00c2:2284` | tpov_00ba |
 | 20 | `tpov_00ba:2484` | 0x3008F | `tpov_00c2:22b2` | 20 | reuse | Curse `tpov_00c2:22b2` | tpov_00ba |
-| 21 | `tpov_00ba:24d8` | 0x300E3 | `tpov_00c2:2306` | 21 | small variant | [?] stub note, then Curse `tpov_00c2:2306` | tpov_00ba |
+| 21 | `tpov_00ba:24d8` | 0x300E3 | `tpov_00c2:2306` | 21 | small variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:2306` | tpov_00ba |
 | 22 | `tpov_00ba:2004` | 0x2FC0F | `tpov_00c2:1e3a` | 5, 11, 18, 22, 29, 77 | reuse | Curse `tpov_00c2:1e3a` | tpov_00ba |
 | 23 | `tpov_00ba:2616` | 0x30221 | `tpov_00c2:2444` | 23, 49, 94 | reuse | Curse `tpov_00c2:2444` | tpov_00ba |
 | 24 | `tpov_00ba:2679` | 0x30284 | `tpov_00c2:24a7` | 24 | reuse | Curse `tpov_00c2:24a7` | tpov_00ba |
 | 25 | `tpov_00ba:26b2` | 0x302BD | `tpov_00c2:24e0` | 25 | reuse | Curse `tpov_00c2:24e0` | tpov_00ba |
 | 26 | `tpov_00ba:26eb` | 0x302F6 | `tpov_00c2:2519` | 26 | variant | `CokSlowPoison` (status 0 and in play 1, no handler 0x4E; `CokSpellVariantTests`) | tpov_00ba |
 | 27 | `tpov_00ba:279a` | 0x303A5 | `tpov_00c2:25cd` | 27 | variant | `CokSnakeCharm` (snake flag +0x13F bit 0x10, in play, not charmed (0x33); Curse took type 0x0E; `CokSpellVariantTests`) | tpov_00ba |
-| 28 | `tpov_00ba:2877` | 0x30482 | `tpov_00c2:2681` | 28 | variant | [?] stub note, then Curse `tpov_00c2:2681` | tpov_00ba |
+| 28 | `tpov_00ba:2877` | 0x30482 | `tpov_00c2:2681` | 28 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:2681` | tpov_00ba |
 | 29 | `tpov_00ba:2004` | 0x2FC0F | `tpov_00c2:1e3a` | 5, 11, 18, 22, 29, 77 | reuse | Curse `tpov_00c2:1e3a` | tpov_00ba |
 | 30 | `tpov_00ba:28c7` | 0x304D2 | `tpov_00c2:26d4` | 30, 50 | reuse | Curse `tpov_00c2:26d4` | tpov_00ba |
 | 31 | `tpov_00ba:2900` | 0x3050B | `tpov_00c2:270d` | 31 | reuse | Curse `tpov_00c2:270d` | tpov_00ba |
 | 32 | `tpov_00ba:293b` | 0x30546 | `tpov_00c2:2748` | 32 | reuse | Curse `tpov_00c2:2748` | tpov_00ba |
 | 33 | `tpov_00ba:2999` | 0x305A4 | `tpov_00c2:27a6` | 33 | reuse | Curse `tpov_00c2:27a6` | tpov_00ba |
-| 34 | `tpov_00ba:29de` | 0x305E9 | `tpov_00c2:27eb` | 34 | small variant | [?] stub note, then Curse `tpov_00c2:27eb` | tpov_00ba |
+| 34 | `tpov_00ba:29de` | 0x305E9 | `tpov_00c2:27eb` | 34 | small variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:27eb` | tpov_00ba |
 | 35 | `tpov_00ba:2e4e` | 0x30A59 | `tpov_00c2:2c5b` | 35 | reuse + CoK layout | Curse `tpov_00c2:2c5b` | tpov_00ba |
 | 36 | `tpov_00ba:3000` | 0x30C0B | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
 | 37 | `tpov_00ba:300d` | 0x30C18 | `tpov_00c2:2fc4` | 37 | reuse | Curse `tpov_00c2:2fc4` | tpov_00ba |
@@ -224,7 +224,7 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 | 40 | `tpov_00ba:3124` | 0x30D2F | `tpov_00c2:30f9` | 40 | reuse | Curse `tpov_00c2:30f9` | tpov_00ba |
 | 41 | `tpov_00ba:320f` | 0x30E1A | `tpov_00c2:31e4` | 41, 46 | variant | Curse `tpov_00c2:31e4` with CoK's cloud part: 0x1E squares only, a redraw after each (`CokDispelRedrawSeen`); hand reading | tpov_00ba |
 | 42 | `tpov_00ba:358a` | 0x31195 | `tpov_00c2:359a` | 42 | reuse + CoK layout | Curse `tpov_00c2:359a` | tpov_00ba |
-| 43 | `tpov_00ba:35f5` | 0x31200 | `tpov_00c2:3605` | 43, 89 | variant | [?] stub note, then Curse `tpov_00c2:3605` | tpov_00ba |
+| 43 | `tpov_00ba:35f5` | 0x31200 | `tpov_00c2:3605` | 43, 89 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:3605` | tpov_00ba |
 | 44 | `tpov_00ba:3705` | 0x31310 | `tpov_00c2:371b` | 44, 100 | reuse | Curse `tpov_00c2:371b` | tpov_00ba |
 | 45 | `tpov_00ba:373e` | 0x31349 | `tpov_00c2:3754` | 45 | reuse | Curse `tpov_00c2:3754` | tpov_00ba |
 | 46 | `tpov_00ba:320f` | 0x30E1A | `tpov_00c2:31e4` | 41, 46 | variant | Curse `tpov_00c2:31e4` with CoK's cloud part: 0x1E squares only, a redraw after each (`CokDispelRedrawSeen`); hand reading | tpov_00ba |
@@ -249,9 +249,9 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 | 65 | `tpov_00ba:3feb` | 0x31BF6 | `tpov_00c2:414a` | 65 | reuse | Curse `tpov_00c2:414a` | tpov_00ba |
 | 66 | `tpov_00ba:4026` | 0x31C31 | `tpov_00c2:4185` | 66 | variant | `CotabDamage` 2d8, a Mishakal caster 3 dice (`CokSpellVariantTests`) | tpov_00ba |
 | 67 | `tpov_00ba:4098` | 0x31CA3 | `tpov_00c2:41da` | 67 | reuse + CoK layout | Curse `tpov_00c2:41da` | tpov_00ba |
-| 68 | `tpov_00ba:418e` | 0x31D99 | `tpov_00c2:42d0` | 68 | variant | [?] stub note, then Curse `tpov_00c2:42d0` | tpov_00ba |
+| 68 | `tpov_00ba:418e` | 0x31D99 | `tpov_00c2:42d0` | 68 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:42d0` | tpov_00ba |
 | 69 | `tpov_00ba:203e` | 0x2FC49 | `tpov_00c2:1e74` | 6, 7, 16, 17, 52, 53, 54, 69 | reuse | Curse `tpov_00c2:1e74` | tpov_00ba |
-| 70 | `tpov_00ba:4214` | 0x31E1F | `tpov_00c2:435a` | 70 | variant | [?] stub note, then Curse `tpov_00c2:435a` | tpov_00ba |
+| 70 | `tpov_00ba:4214` | 0x31E1F | `tpov_00c2:435a` | 70 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:435a` | tpov_00ba |
 | 71 | `tpov_00ba:42a7` | 0x31EB2 | `tpov_00c2:4777` | 79 | variant | `CokSpellEmpty` (CoK's body is empty; `CokSpellVariantTests`) | tpov_00ba |
 | 72 | `tpov_00ba:42b1` | 0x31EBC | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
 | 73 | `tpov_00ba:42b6` | 0x31EC1 | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
@@ -262,15 +262,15 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 | 78 | `tpov_00ba:42d4` | 0x31EDF | — | — | SotSB variant | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
 | 79 | `tpov_00ba:42de` | 0x31EE9 | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
 | 80 | `tpov_00ba:42e3` | 0x31EEE | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
-| 81 | `tpov_00ba:42f3` | 0x31EFE | `tpov_00c2:47dc` | 81 | variant | [?] stub note, then Curse `tpov_00c2:47dc` | tpov_00ba |
+| 81 | `tpov_00ba:42f3` | 0x31EFE | `tpov_00c2:47dc` | 81 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:47dc` | tpov_00ba |
 | 82 | `tpov_00ba:4382` | 0x31F8D | `tpov_00c2:486d` | 82 | reuse + CoK layout | Curse `tpov_00c2:486d` | tpov_00ba |
-| 83 | `tpov_00ba:4446` | 0x32051 | `tpov_00c2:4931` | 83 | variant | [?] stub note, then Curse `tpov_00c2:4931` | tpov_00ba |
-| 84 | `tpov_00ba:44ed` | 0x320F8 | `tpov_00c2:4ae2` | 84 | small variant | [?] stub note, then Curse `tpov_00c2:4ae2` | tpov_00ba |
-| 85 | `tpov_00ba:464d` | 0x32258 | `tpov_00c2:4c42` | 85 | small variant | [?] stub note, then Curse `tpov_00c2:4c42` | tpov_00ba |
-| 86 | `tpov_00ba:4801` | 0x3240C | `tpov_00c2:4df6` | 86 | variant | [?] stub note, then Curse `tpov_00c2:4df6` | tpov_00ba |
+| 83 | `tpov_00ba:4446` | 0x32051 | `tpov_00c2:4931` | 83 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:4931` | tpov_00ba |
+| 84 | `tpov_00ba:44ed` | 0x320F8 | `tpov_00c2:4ae2` | 84 | small variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:4ae2` | tpov_00ba |
+| 85 | `tpov_00ba:464d` | 0x32258 | `tpov_00c2:4c42` | 85 | small variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:4c42` | tpov_00ba |
+| 86 | `tpov_00ba:4801` | 0x3240C | `tpov_00c2:4df6` | 86 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:4df6` | tpov_00ba |
 | 87 | `tpov_00ba:4914` | 0x3251F | `tpov_00c2:4f0b` | 87 | reuse | Curse `tpov_00c2:4f0b` | tpov_00ba |
 | 88 | `tpov_00ba:4957` | 0x32562 | `tpov_00c2:4f4e` | 88 | reuse | Curse `tpov_00c2:4f4e` | tpov_00ba |
-| 89 | `tpov_00ba:35f5` | 0x31200 | `tpov_00c2:3605` | 43, 89 | variant | [?] stub note, then Curse `tpov_00c2:3605` | tpov_00ba |
+| 89 | `tpov_00ba:35f5` | 0x31200 | `tpov_00c2:3605` | 43, 89 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:3605` | tpov_00ba |
 | 90 | `tpov_00ba:3000` | 0x30C0B | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
 | 91 | `tpov_00ba:4984` | 0x3258F | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
 | 92 | `tpov_00ba:498e` | 0x32599 | — | — | new port | `CokSpellEmpty` (an empty routine in CoK: the spell's common cast part only; `CokSpellEmptyRoutineTests`) | tpov_00ba |
@@ -285,9 +285,9 @@ oracle `cok_enterfight_oracle.py` (400 cases, 24 refused, 70 outside a fight), f
 | 101 | `tpov_00ba:203e` | 0x2FC49 | `tpov_00c2:1e74` | 6, 7, 16, 17, 52, 53, 54, 69 | reuse | Curse `tpov_00c2:1e74` | tpov_00ba |
 | 102 | `tpov_00ba:26b2` | 0x302BD | `tpov_00c2:24e0` | 25 | reuse | Curse `tpov_00c2:24e0` | tpov_00ba |
 | 103 | `tpov_00ba:2004` | 0x2FC0F | `tpov_00c2:1e3a` | 5, 11, 18, 22, 29, 77 | reuse | Curse `tpov_00c2:1e3a` | tpov_00ba |
-| 104 | `tpov_00ba:35f5` | 0x31200 | `tpov_00c2:3605` | 43, 89 | variant | [?] stub note, then Curse `tpov_00c2:3605` | tpov_00ba |
+| 104 | `tpov_00ba:35f5` | 0x31200 | `tpov_00c2:3605` | 43, 89 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:3605` | tpov_00ba |
 | 105 | `tpov_00ba:1efb` | 0x2FB06 | `tpov_00c2:1d60` | 1 | reuse + CoK layout | Curse `tpov_00c2:1d60` | tpov_00ba |
-| 106 | `tpov_00ba:20f8` | 0x2FD03 | `tpov_00c2:1f2e` | 10 | variant | [?] stub note, then Curse `tpov_00c2:1f2e` | tpov_00ba |
+| 106 | `tpov_00ba:20f8` | 0x2FD03 | `tpov_00c2:1f2e` | 10 | variant | checked against the program, runs Curse's or CoK's port: Curse `tpov_00c2:1f2e` | tpov_00ba |
 | 107 | `tpov_00ba:20ab` | 0x2FCB6 | `tpov_00c2:1ee1` | 9 | reuse | Curse `tpov_00c2:1ee1` | tpov_00ba |
 
 Curse spell ids whose routine CoK lacks (GONE): 36, 56, 71, 72, 74, 75, 76, 78, 80, 90, 91, 92, 93, 98.

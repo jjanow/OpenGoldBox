@@ -3,7 +3,7 @@ using GoldBox.Characters;
 namespace GoldBox.Client.Screens;
 
 /// <summary>
-/// The character manager's Hillsfar import (docs/character-format.md §7 "Hillsfar → Curse", docs/re/hillsfar-import.md):
+/// The character manager's Hillsfar import (docs/character-format.md section 7 "Hillsfar → Curse", docs/re/hillsfar-import.md):
 /// after TAKE IN A GAME FOLDER, a folder holding Hillsfar characters (<c>.HIL</c>) lists them; each can be taken in
 /// as Curse does it (merged into the Curse or PoR character of the same name in that folder, or new) or merged into a
 /// library character of Curse or PoR. A preview shows the result first; refusals (no Curse program, a character that

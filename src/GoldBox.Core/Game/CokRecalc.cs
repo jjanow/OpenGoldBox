@@ -47,7 +47,7 @@ public sealed class CokRecalc
     private static readonly sbyte[] CurseThiefRow = [1, 1, 3, 0, 0, 4, 6];
 
     /// <summary>The DS:3970 row the fixed thief skills read for <paramref name="race"/> (rec 0x5A, signed): the matching
-    /// Curse row for races 0..6; any other value (7 Monster, garbage) is read as the program does `[?]` (no matching
+    /// Curse row for races 0..6; any other value (7 Monster, garbage) is read as the program does (no matching
     /// row exists).</summary>
     public static int ThiefRaceRow(sbyte race) => race is >= 0 and <= 6 ? CurseThiefRow[race] : race;
 
@@ -289,7 +289,7 @@ public sealed class CokRecalc
     }
 
     /// <summary>The strength code (<see cref="Carrying.StrengthCode"/>; the stray stack byte for an undefined one:
-    /// rule (b) residue, 0 here [?]).</summary>
+    /// rule (b) residue, 0 here).</summary>
     private static int Code(EclCharacter c) => Carrying.StrengthCode(c) ?? 0;
 
     /// <summary>The to-hit bonus of Strength (SotSB's table), 0 unless 0x114 ≠ 0.</summary>

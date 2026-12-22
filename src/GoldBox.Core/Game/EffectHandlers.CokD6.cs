@@ -84,6 +84,7 @@ public sealed partial class EffectHandlers
                         int k = map.Slot(f);
                         map.SetSlotPosition(k, x, y);
                         map.SetSlotSize(k, f[FightRules.Size] & 7);
+                        F.Sound.AmigaWord(Sound.CokAmigaSound.GateWord); // CoK Amiga h27:2f4a, before it is known to come in; DOS plays nothing
                         placed = CokGateSeam is { } seam ? seam(f, f[0x62], CokD5Texts.GatesIn)
                             : CokEnterFight(f, f[0x62], CokD5Texts.GatesIn);
                         fi = fi + 1 < list.Count && list[fi + 1][Status] == CokWaiting ? fi + 1 : -1;

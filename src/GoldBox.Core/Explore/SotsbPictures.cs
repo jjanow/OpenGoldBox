@@ -61,8 +61,8 @@ public static class SotsbPictures
     /// $4BE6 and $4C38 are 0 and else latches the sky (area 0x1FA / 0x1FC + 0xDC4); its interface redraw
     /// <c>tpov_00e6:2c17</c> loads the camp's PIC 0x3B (mode 2) and the loot's PIC 0x3C (mode 6) and skips mode 3's
     /// view redraw while PIC 9 is loaded or $4C38 ≠ 0. CoK's PIC files follow the disk byte (no fixed PIC4 / PIC5
-    /// as <see cref="PicDisk"/>) and it has no Amiga port (<see cref="AmigaWord"/>). [?] the overland marker
-    /// <c>tpov_0096:0005</c> (the party's square at area 0x186 / 0x188) is not drawn by the Client yet.
+    /// as <see cref="PicDisk"/>) and it has no Amiga port (<see cref="AmigaWord"/>). The overland marker is
+    /// <see cref="CokOverland.MarkerCell"/>.
     /// </summary>
     public static bool Rules(EclMemory m) => Applies(m) || IsCok(m);
 

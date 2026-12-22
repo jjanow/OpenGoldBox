@@ -11,7 +11,7 @@ namespace GoldBox.Data.Module.Cok;
 /// byte DS:5782, the three 16-bit VM areas in the file's order ($4B00 from DS:4B28, $7C00 from DS:4B2C, $7A00 from
 /// DS:4B30), the position DS:6D85 (5 bytes), DS:4B4A and DS:4B49 (previous and current game mode), the three wall-set
 /// slots DS:6D8A + 4(k−1), the member count and the eight string[40] member stems. No script bytes (the area loop
-/// reloads $4BF2 by id: [?] CoK's area loop is not read). Member files <c>CHRDATxn</c> + <c>.sav</c> (409-byte record),
+/// reloads $4BF2 by id: tpov_003e:3c28, cok-ecl.md section 7.13). Member files <c>CHRDATxn</c> + <c>.sav</c> (409-byte record),
 /// <c>.stf</c> (63-byte items) and <c>.sfx</c> (9-byte effects). A codec only: CoK's VM is headless (G6), so nothing here
 /// puts the save into a VM.
 /// </summary>
@@ -27,7 +27,7 @@ public sealed class CokSaveGame
     public const string RecordExtension = ".SAV", ItemExtension = ".STF", EffectExtension = ".SFX", RosterExtension = ".WHO";
 
     /// <summary>LoadChar's list pointers (<c>tpov_009e:11e5</c>), zeroed after the record is read: 0x143 items,
-    /// 0xE3 effects, 0x183 (an unnamed list pointer [?]), 0x17F next member; four bytes each (far pointers).</summary>
+    /// 0xE3 effects, 0x183 (the fight's own block, nil outside a fight), 0x17F next member; four bytes each (far pointers).</summary>
     public static readonly IReadOnlyList<int> ListPointers = [0x143, 0xE3, 0x183, 0x17F];
 
     /// <summary>The file offset of a saved region by its profile name (<c>ecl-cok-1.2</c>: 4B00, 7A00, 7C00); the
@@ -82,8 +82,8 @@ public sealed class CokSaveGame
     /// <summary>The bytes of a saved region as the file holds them.</summary>
     public byte[] Region(string name) => _data[RegionOffset(name)..(RegionOffset(name) + RegionSize(name))];
 
-    /// <summary>$4BF2, the script the area loop runs (low byte, as SotSB's). 0 in the shipped save (a new game). [?] CoK's
-    /// area loop and its new-game script are not read.</summary>
+    /// <summary>$4BF2, the script the area loop runs (low byte, as SotSB's). 0 in the shipped save (a new game): the
+    /// area loop tpov_003e:3c28 then starts script 36 (cok-ecl.md section 7.13).</summary>
     public int ScriptId => Cell(0x4BF2) & 0xFF;
 
     /// <summary>$4BC5, the map the loader reads (<c>tpov_010b_130d</c> with globals offset 0x18A).</summary>
@@ -235,7 +235,7 @@ public sealed class CokSaveGame
     /// effects, an empty list's file left out) and <c>:0a80</c>, the roster erase. SotSB's writer <c>tpov_00f8:2fab</c>
     /// step for step on the same layout (cok-save.md section 1), so <see cref="SotsbSaveGame.Build"/> writes it: its
     /// member files take the record and lists as they are, whatever their size. The erase's names use Curse's roster stem
-    /// (<c>:0a72</c> not read [?]); the name slots' stack leftovers are written as 0.
+    /// (<c>:0a72</c>; the names of other files are not play); the name slots' stack leftovers are written as 0.
     /// </summary>
     public static SotsbSaveFiles Build(EclMemory m, EclParty party, char letter, byte pictures, byte animation,
         IReadOnlyList<(short Id, short Slot)> wallSets) =>

@@ -18,7 +18,7 @@ public sealed class CokTraceTheoryAttribute : TheoryAttribute
 /// The CoK v1.2 golden traces (DOSBox-X, ECLTRACE.COM from tools/dosbox/ecltrace_cok.s; recipe in the fixtures'
 /// README): the headless VM with <c>EclProfiles.Cok12</c>, started from each trace's own state dump, follows the
 /// program instruction for instruction (PC, opcode, flags, script id, disk byte), every roll searched. A scenario with
-/// <c>ExpectedMatch</c> pins the matched prefix; its first difference is a <c>[?]</c> in docs/re/cok-ecl.md.
+/// <c>ExpectedMatch</c> pins the matched prefix; its first difference is listed in docs/re/cok-ecl.md.
 /// </summary>
 public class CokTraceReplayTests(ITestOutputHelper output)
 {
@@ -62,7 +62,8 @@ public class CokTraceReplayTests(ITestOutputHelper output)
             [Returns(7), new AnswersAction([5, 1]), Start, new AnswersAction([0, 0, 0, 1, 0]), Step, Step, Step, Step, Step, Step, Step, Step],
             ["trace_overland_walk/trace.txt"],
             // $4BC7 (clock cell 1) gains 3 after the fight (before E 233), in program code, not an ECL instruction: the
-            // fight's clock time, which the scripted host's COMBAT does not add [?] (routine not read).
+            // fight's clock time, which the scripted host's COMBAT does not add (the live fight does: tpov_0058:0b6d a round, Fight.MinutePassed; the
+            // later traces with a real fight check the cell).
             OverlandUnchecked: [0x4BC7]),
     ];
 

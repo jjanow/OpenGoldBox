@@ -142,6 +142,42 @@ public class CokEncounterHostTests(ITestOutputHelper output)
         Assert.True(fixedLists > 0, "no item list read from the ITEM block");
     }
 
+    /// <summary>
+    /// Script block 80 at $8869 as shipped, the flight from the minotaurs: CHKPARTY [$7D1B], a compare of the slowest
+    /// member's movement with 12, then "you avoid them" ($8886) or "not fast enough" ($88A5). The party is the shipped
+    /// one (its +0x198 as the recalculation leaves it, CokRecalcTests), the movement then set. The program writes no
+    /// answer, so its compare reads the menu's 1 and the flight always fails (original bug, fixed).
+    /// </summary>
+    [CokTheory]
+    [InlineData(12, true, 0x8886)]
+    [InlineData(11, true, 0x88A5)]
+    [InlineData(12, false, 0x88A5)]
+    public void The_flight_from_the_minotaurs_asks_the_slowest_members_movement(int slowest, bool corrected, int branch)
+    {
+        var dir = CokData.Open();
+        var memory = new EclMemory(profile: K);
+        CokProfileTests.ApplyShippedSave(memory, CokData.Dir!);
+        memory.Disk = 3;
+        var party = new EclParty();
+        for (int i = 1; i <= 6; i++)
+        {
+            var c = new EclCharacter(File.ReadAllBytes(dir.Find($"CHRDATA{i}.SAV")!), 0x199, CreatureLayout.Cok);
+            Assert.InRange(c[0x198], 1, 15); // a real movement outside a fight
+            c[0x198] = (byte)(i == 4 ? slowest : 15);
+            party.Members.Add(c);
+        }
+        memory.Party = party;
+        var trace = new ListTraceSink();
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), new StopAtFight(), new PorEncounterData(dir));
+        var vm = new EclVm(memory, host) { Scripts = new SotsbVmTests.AnyDisk(dir), Trace = trace };
+        vm.CokRules.MovementSelectorFixed = corrected;
+        vm.LoadScript(80, 3);
+        memory.Write(0x7F79, 1); // FLEE, the menu's answer
+        vm.RunFrom(0x8869, 4);
+        var last = trace.Steps[^1];
+        Assert.Equal(branch, last.Op == (byte)EclOpcodes.Goto ? 0x88A5 : last.Pc);
+    }
+
     /// <summary>One MON block: an undead record (+0xDA 1) as block 7, a living one as block 8.</summary>
     private sealed class TwoMonsters : IEncounterData
     {
@@ -212,11 +248,15 @@ public class CokEncounterHostTests(ITestOutputHelper output)
         memory.Party.Members.Add(member);
         EncounterHost.WriteCell(memory, AfterCombat.PartySize, 1);
         var runner = new KillAll();
-        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), runner, new TwoMonsters());
+        var sound = new GoldBox.Core.Sound.SoundLog();
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), runner, new TwoMonsters()) { Sound = sound };
         host.LoadMonster(8, 2, 0);
         foreach (var m in host.State.Monsters)
             m.SetWord(AfterCombat.CokCoins, 50); // 50 silver each
         host.Combat();
+        // COMBAT tpov_003e:191c stops and restores the sound timer around its unit loads (sound.md section 13.5)
+        Assert.Contains("load(", sound.Calls);
+        Assert.Equal(sound.Calls.Count(c => c == "load("), sound.Calls.Count(c => c == "load)"));
         Assert.False(runner.Destroyed);
         var outcome = Assert.IsType<AfterCombatOutcome>(runner.Looted);
         Assert.True(outcome.Won);

@@ -28,6 +28,18 @@ public static class Transfers
         BuiltIn.TryGetValue(target, out var make) && target != from
         && make().Accepts.Any(e => e.From == (from ?? "built") || e.From == "*");
 
+    /// <summary>What the manager says of Champions of Krynn, the first Krynn game.</summary>
+    public const string NoneToCok = "Champions of Krynn takes no characters from other games",
+        NoneFromCok = "no game here takes Champions of Krynn characters";
+
+    /// <summary>
+    /// Why no transfer exists between two games, or null. Champions of Krynn's Add (GAME.OVR <c>tpov_00a4:37a2</c>) asks for
+    /// no source game and lists only its own 409-byte <c>*.who</c> files (<c>tpov_009e:0453</c>, the size word DS:086F[0]),
+    /// so nothing goes in; its characters go on to Death Knights of Krynn only, which is not here yet.
+    /// </summary>
+    public static string? NoneBetween(string? from, string to) =>
+        from == to ? null : to == CokCharacterCodec.FormatId ? NoneToCok : from == CokCharacterCodec.FormatId ? NoneFromCok : null;
+
     /// <summary>
     /// PoR DOS → PoR Amiga (no original program moves characters between the two): the same fields, moved to the
     /// Amiga record's places (docs/re/save-format.md "Amiga character record"): the name as the Amiga's Save stores
@@ -92,7 +104,7 @@ public static class Transfers
 
     /// <summary>
     /// Curse → SotSB (the original chain): SotSB's own import, Add > Curse (GAME.OVR LoadChar tpov_00f8:1ceb with
-    /// DS:8DBA = 0, the import tpov_00f8:13c3; docs/re/sotsb-start-menu.md §3): no items, no money, the ranger's and
+    /// DS:8DBA = 0, the import tpov_00f8:13c3; docs/re/sotsb-start-menu.md section 3): no items, no money, the ranger's and
     /// paladin's effects, the recalculations when the program is given.
     /// </summary>
     public static TransferDocument CotabToSotsb() => new()
@@ -130,13 +142,25 @@ public static class Transfers
 
     public static TransferResult Apply(CharacterDocument c, string target, TransferContext? context = null)
     {
+        void Refuse(string to)
+        {
+            if (NoneBetween(c.Native?.Format, to) is { } none)
+                throw new ArgumentException($"{c.Name}: {none}");
+        }
         TransferDocument doc;
+        if (!File.Exists(target))
+            Refuse(target);
         if (File.Exists(target))
             doc = TransferDocument.Read(target);
         else if (BuiltIn.TryGetValue(target, out var make))
             doc = make();
         else
             throw new ArgumentException($"no transfer rules for '{target}' (built in: {string.Join(", ", BuiltIn.Keys)}; or a transfer.json path)");
-        return doc.Apply(c, context);
+        // a rules file too: by the target it names, and by the record its steps make
+        Refuse(doc.Target);
+        var result = doc.Apply(c, context);
+        if (result.Character.Native is { } made)
+            Refuse(made.Format);
+        return result;
     }
 }

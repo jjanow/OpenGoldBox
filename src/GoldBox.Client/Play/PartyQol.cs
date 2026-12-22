@@ -60,7 +60,7 @@ public static class PartyQol
     /// <summary>What props 0x3C–0x3E mean by the program's rules (item-format.md "props").</summary>
     private static string PropsMeaning(byte[] item, BaseItemTable? types)
     {
-        if (types is not null && types[item[0x2E], BaseItemTable.Slot] is >= 11 and <= 13)
+        if (types is not null && FightSpells.IsScroll(types, item))
             return "(SCROLL SPELLS)";
         if (item[0x3E] >= 0x80)
             return $"(WORN, HANDLER {item[0x3E].ToString(CultureInfo.InvariantCulture)})";

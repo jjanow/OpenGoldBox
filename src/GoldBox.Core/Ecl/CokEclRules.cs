@@ -50,6 +50,14 @@ public sealed class CokEclRules(EclPartyRules rules)
     // ---- CHKPARTY (tpov_003e:1517) ------------------------------------------------------------------------------
 
     /// <summary>
+    /// The view's movement cell $7D1B selects the movement byte +0x198 too. The program knows it only as $7C9F, which no
+    /// script names, so block 80's "is everyone fast enough" test (at 8869: slowest member against 12) writes nothing
+    /// and the escape from the minotaurs always fails. Original bug fixed (docs/re/original-bugs.md "CoK CHKPARTY's
+    /// movement", Curse's twin <see cref="EclPartyRules.CotabViewSelectorFixed"/>); false: the program's way.
+    /// </summary>
+    internal bool MovementSelectorFixed { get; set; } = true;
+
+    /// <summary>
     /// CHKPARTY: k = selector − 0x7C00 (SotSB's shape). k = 0: (0, 0, 0, some member has effect v) (tpov_00e6:2447);
     /// k = 0x19: byte +0x1B; k = 0x9F: byte +0x198; k = 0xA5..0xAC: byte +0xDA + (k − 0xA4). Those give (min, max,
     /// sum div count, 0), min starting at 0xFF and max at 0 (unsigned bytes). Anything else: null (nothing written). An
@@ -60,8 +68,8 @@ public sealed class CokEclRules(EclPartyRules rules)
         var members = Party.Members;
         int k = (ushort)(selector - 0x7C00);
         // tpov_003e:15b6: SUB 0x7C00 then CMP AX,0x8400: the effect branch runs for selector 0, not 0x7C00 (Curse's
-        // effect selector); 0x7C00 matches no branch and writes nothing. Kept as the program has it [?] (script use of 0
-        // not surveyed).
+        // effect selector); 0x7C00 matches no branch and writes nothing. Kept as the program has it: no script asks with
+        // either (the four CHKPARTY of the 22 blocks ask $7CA5 three times and $7D1B once; s228).
         if (k == 0x8400)
         {
             bool any = members.Any(m => m.HasEffect((byte)effect));
@@ -71,6 +79,7 @@ public sealed class CokEclRules(EclPartyRules rules)
         {
             0x19 => 0x1B,
             0x9F => 0x198, // Curse's old movement constant on the new base; the view's movement cell is $7D1B
+            0x11B when MovementSelectorFixed => 0x198, // block 80 at 8869 asks $7D1B (original bug fixed, as Curse's)
             >= 0xA5 and <= 0xAC => 0xDA + (k - 0xA4),
             _ => -1,
         };
@@ -230,7 +239,7 @@ public sealed class CokEclRules(EclPartyRules rules)
     {
         if (ToHit is { } hit)
             return hit(m, t);
-        Diagnostic?.Invoke("DAMAGE: CoK's to-hit tpov_00db:0ffb not wired; Curse's to-hit used [?]");
+        Diagnostic?.Invoke("DAMAGE: CoK's to-hit tpov_00db:0ffb not wired; Curse's to-hit used");
         return Rules.Hits(m, t);
     }
 
@@ -238,7 +247,7 @@ public sealed class CokEclRules(EclPartyRules rules)
     {
         if (Save is { } save)
             return save(m, type, bonus);
-        Diagnostic?.Invoke("DAMAGE: CoK's saving throw tpov_00db:113a not wired; Curse's save used [?]");
+        Diagnostic?.Invoke("DAMAGE: CoK's saving throw tpov_00db:113a not wired; Curse's save used");
         return Rules.SavingThrow(m, type, bonus);
     }
 

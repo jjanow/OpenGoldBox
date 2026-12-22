@@ -60,7 +60,7 @@ public sealed class ClientArt
     {
         Choice = choice;
         _view?.UseArt(choice, Palette.Base);
-        Combat.UseArt(choice, Palette.Base);
+        Combat.UseArt(choice, Palette.PinnedBase); // its pictures are kept with their indices moved
         Pictures.UseArt(choice, Palette.Base);
         Overland.UseArt(choice, Palette.Base);
         Runes = RuneGlyphs.Load(_content, choice, Palette.Base);

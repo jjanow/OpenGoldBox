@@ -51,7 +51,7 @@ public sealed record CharacterDocument
     public List<CharacterItem> Items { get; init; } = [];
     public List<CharacterEffect> Effects { get; init; } = [];
     public Appearance? Appearance { get; init; }
-    /// <summary>Dragonlance games: knightly order, deity, mage robe (codes as the game stores them).</summary>
+    /// <summary>Dragonlance games: knightly order, deity, mage robe; null when the character has none of them.</summary>
     public KrynnInfo? Krynn { get; init; }
     /// <summary>Buck Rogers games: career and skills (codes as the game stores them; layouts decoded in phase 5).</summary>
     public BuckRogersInfo? BuckRogers { get; init; }
@@ -178,9 +178,12 @@ public sealed record Appearance
 
 public sealed record KrynnInfo
 {
-    public int Order { get; init; }
-    public int Deity { get; init; }
-    public int Robe { get; init; }
+    /// <summary><see cref="CharacterTerms.KnightOrders"/>; null when none.</summary>
+    public string? Order { get; init; }
+    /// <summary><see cref="CharacterTerms.Deities"/>; null when none.</summary>
+    public string? Deity { get; init; }
+    /// <summary><see cref="CharacterTerms.Robes"/>; null when none.</summary>
+    public string? Robe { get; init; }
 }
 
 public sealed record BuckRogersInfo

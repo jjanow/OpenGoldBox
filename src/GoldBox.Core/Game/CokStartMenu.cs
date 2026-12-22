@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>Champions of Krynn's start-menu entries in the program's order (DS:0878 + 42·i: a string[40], then the
-/// enabled byte DS:08A1 + 42·i). K and I are the program's letters; what their routines do is not read [?].</summary>
+/// enabled byte DS:08A1 + 42·i). K is the knights' order change, I the mouse and joystick setup (cok-party.md).</summary>
 public enum CokMenuEntry
 {
     Create, Drop, Modify, Train, K, View, Add, Remove, Load, Save, Begin, I, Exit,
@@ -30,7 +30,7 @@ public static class CokStartMenu
     /// The enabled bytes as the routine sets them on each redraw. With a current member (DS:6096/6098): Drop, Modify,
     /// View, Remove, Save, Begin on; K and Train (a copy of K's byte) on when <paramref name="hallOrDebug"/>, else off;
     /// Load and I off. Without one: all of those off, Load and I on. Create, Add and Exit are never written
-    /// (<paramref name="previous"/>'s bytes; on at start [?]: the image's initial bytes not read, taken as Curse's 1).
+    /// (<paramref name="previous"/>'s bytes; on at start: the image's bytes are 1, as Curse's).
     /// </summary>
     public static bool[] Enabled(bool hasCurrent, bool hallOrDebug, bool[]? previous = null)
     {

@@ -289,7 +289,7 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         if (sound)
         {
             fight.Sound.BeginResident();
-            fight.Sound.Cue(Sound.SoundCue.Body);
+            fight.Sound.Cue(Sound.SoundCue.Body, Sound.CokAmigaSound.DownedWord(IconSize(c), c));
             fight.Sound.EndResident();
         }
         if (Pod)

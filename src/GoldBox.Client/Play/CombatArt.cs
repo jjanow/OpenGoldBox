@@ -91,8 +91,9 @@ public sealed partial class CombatArt
         var dosDungeon = Items(Single(_dir, "DUNGCOM", 1, PorArtChoice.Dos, null), opaque: true);
         var dosWild = Items(Single(_dir, "WILDCOM", 1, PorArtChoice.Dos, null), opaque: true);
         // Ground laid out as DOS's (Curse's Amiga set) keeps colour 0 on screen colour 0, which the combat screen shows
-        // as its ground colour as it does DOS's (the DOS tiles' colour 0 is that ground).
-        bool Opaque(string file) => !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
+        // as its ground colour as it does DOS's (the DOS tiles' colour 0 is that ground). CoK's Amiga fight loads the
+        // tiles' own 32 colours (h44:586) and swaps none: its colour 0 is black beside the grey 8.
+        bool Opaque(string file) => _dir.Game == GoldBox.Data.Games.GameProfiles.Cok || !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
         Dungeon = SameOrDos(Items(Single(_dir, "DUNGCOM", 1, choice, paletteBase), Opaque("DUNGCOM")), dosDungeon);
         Wilderness = SameOrDos(Items(Single(_dir, "WILDCOM", 1, choice, paletteBase), Opaque("WILDCOM")), dosWild);
         var dosRare = Items(Single(_dir, "RANDCOM", 1, PorArtChoice.Dos, null), opaque: true);
@@ -319,9 +320,11 @@ public sealed partial class CombatArt
             for (int i = 0; i < px.Length; i++)
                 if (px[i] == 8)
                     px[i] = 0;
+        // CoK's Amiga parts say "drawn" with bit 4 (CokAmigaArtImport.DrawnPen): black is a pen there, not see-through.
+        // Their run stays off 0 although its colours are EGA's: the fight's 0 / 8 swap would turn that black grey.
         var map = ColourMap(c);
         for (int i = 0; i < px.Length; i++)
-            px[i] = (byte)(b + map[px[i]]);
+            px[i] = (byte)(b + map[px[i] & 15]);
         return new CombatPicture(w, h, px, clear);
     }
 

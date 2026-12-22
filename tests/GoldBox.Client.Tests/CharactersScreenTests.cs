@@ -252,6 +252,7 @@ public class CharactersScreenTests
         Directory.CreateDirectory(game);
         CharacterExport.Write(CharacterExport.Plan(Hero("BRIN"), PorCharacterCodec.FormatId, ExportKind.Roster, game), false);
         File.Copy(Path.Combine(outDir, "ALDO.CHA"), Path.Combine(game, "ALDO.CHA"));
+        File.Copy(Path.Combine(game, "BRIN.CHA"), Path.Combine(game, "BRIN2.CHA"));   // twice in the folder: not "already there"
         File.WriteAllText(Path.Combine(game, "README.TXT"), "not a character");
         for (int i = 0; i < 6 && screen.CurrentTitle != "CHARACTER MANAGER"; i++)
             Press(screen, input, GameAction.Cancel);
@@ -268,6 +269,7 @@ public class CharactersScreenTests
         Assert.Empty(host.Pushed);
         Assert.Equal(["ALDO", "BRIN"], lib.List().Select(c => c.Name).Order());
         Assert.Equal(0, host.Pops);
+        Assert.Equal("1 TAKEN IN, 1 ALREADY THERE.", screen.Note);
     }
 
     /// <summary>Curse's program and the Hillsfar fixtures (GOLDBOX_COTAB_DIR, tests/fixtures-private/hillsfar).</summary>
@@ -371,6 +373,91 @@ public class CharactersScreenTests
     }
 
     /// <summary>Down (keys / d-pad) until the selected row starts with <paramref name="label"/>.</summary>
+    private static CharacterDocument Krynn(string name)
+    {
+        var r = CokCharacterCodec.Template();
+        r[0] = (byte)name.Length;
+        System.Text.Encoding.ASCII.GetBytes(name).CopyTo(r, 1);
+        (r[0x5A], r[0x5B], r[0x5D], r[0x5E], r[0xF9], r[0xFE]) = (0, 11, 4, 1, 2, 2);   // Silvanesti cleric / magic-user
+        r[0x62] = r[0x197] = 20;
+        return new CokCharacterCodec().Decode(new NativeCharacter(r, [], []));
+    }
+
+    /// <summary>A Champions of Krynn character: no transfer row and a plain message for the other games, its roster file
+    /// written, its deity and robe shown and edited.</summary>
+    [Fact]
+    public void A_champions_character_is_exported_and_edited_and_offers_no_transfer()
+    {
+        var dir = TempDir();
+        var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
+        lib.Put(Krynn("GOLDMOON"), "import");
+        var roster = Path.Combine(dir, "cok");
+        Directory.CreateDirectory(roster);
+        var host = new Host();
+        int asked = 0;
+        var screen = new CharactersScreen(new TextFont(new byte[177 * 8]), host, lib, Path.Combine(dir, "roster"),
+            Path.Combine(dir, "saves"), null)
+        {
+            GameFolders = new Dictionary<string, string> { ["cok-dos"] = roster },
+            CokCheck = () => { asked++; return null; },
+        };
+        var input = new ActionInput(InputBindings.Defaults());
+        var f = new IndexedFrame(320, 200);
+        Assert.Contains("SILV ELF", screen.SelectedLabel);
+        Press(screen, input, GameAction.Confirm);
+        screen.Draw(f, input);
+        var rows = Labels(screen, input);
+        Assert.DoesNotContain(rows, r => r.StartsWith("TRANSFER", StringComparison.Ordinal) || r == "ADD TO THE PARTY MENU ROSTER" || r == "CHECK THE RULES");
+
+        Select(screen, input, "EXPORT TO GAME FILES");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "CURSE OF THE AZURE BONDS");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(["BACK"], Labels(screen, input));
+        Press(screen, input, GameAction.Cancel);
+        Select(screen, input, "CHAMPIONS OF KRYNN");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "ROSTER (NAME.WHO)");
+        Press(screen, input, GameAction.Confirm);
+        Press(Assert.IsType<FolderPickerScreen>(host.Pushed.Peek()), input, GameAction.Confirm);   // USE THIS FOLDER
+        Assert.Equal(CokCharacterCodec.RecordSize, new FileInfo(Path.Combine(roster, "GOLDMOON.WHO")).Length);
+        Assert.Equal(1, asked);
+        Press(screen, input, GameAction.Cancel);
+
+        Select(screen, input, "EDIT");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "DEITY   MISHAKAL");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "DEITY   SIRRION");
+        Select(screen, input, "ROBE    WHITE");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "SAVE (2 CHANGES)");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(new KrynnInfo { Deity = "sirrion", Robe = "red" }, lib.List().Single().Krynn);
+    }
+
+    /// <summary>The other games' rosters and saves are taken in with the main ones.</summary>
+    [Fact]
+    public void The_other_games_rosters_are_taken_in()
+    {
+        var dir = TempDir();
+        var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
+        var saves = Path.Combine(dir, "saves");
+        var cok = Path.Combine(saves, "cok");
+        CharacterExport.Write(CharacterExport.Plan(Krynn("LAURANA"), "cok-dos", ExportKind.Roster, Path.Combine(cok, "characters")), false);
+        var native = new CokCharacterCodec().Encode(Krynn("GILTHANAS"));
+        GoldBox.Data.Module.ModuleJson.Write(Path.Combine(cok, "one.json"), new GoldBox.Data.Module.SavedCharacter { Raw = native.Record });
+        var screen = new CharactersScreen(new TextFont(new byte[177 * 8]), new Host(), lib, Path.Combine(saves, "characters"), saves, null)
+            { GameSaves = [saves, cok] };
+        var input = new ActionInput(InputBindings.Defaults());
+        Select(screen, input, "TAKE IN THE PARTY MENU ROSTER");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(["LAURANA"], lib.List().Select(c => c.Name));
+        Select(screen, input, "TAKE IN THE CLIENT SAVES");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(["GILTHANAS", "LAURANA"], lib.List().Select(c => c.Name).Order());
+    }
+
     private static void Select(CharactersScreen s, ActionInput input, string label)
     {
         for (int i = 0; i < 30 && !s.SelectedLabel.StartsWith(label, StringComparison.Ordinal); i++)

@@ -43,6 +43,18 @@ public sealed class AudioDeviceSynth : ISotsbMxAudio
         };
     }
 
+    /// <summary>The device over one memory of samples, for a player that names its writes by address (Champions,
+    /// <see cref="CokAmigaSound"/>).</summary>
+    public AudioDeviceSynth(sbyte[] memory, int sampleRate)
+    {
+        _blocks = [];
+        _memory = memory;
+        _paula = new PaulaSynth(a => (uint)a < (uint)_memory.Length ? _memory[a] : (sbyte)0, sampleRate)
+        {
+            PassEnded = PassEnded,
+        };
+    }
+
     public bool Filter
     {
         get => _paula.Filter;
@@ -61,8 +73,12 @@ public sealed class AudioDeviceSynth : ISotsbMxAudio
     private void Reg(int channel, int offset, int value) => _paula.Word(0xA0 + 16 * channel + offset, value);
 
     public void Write(int channel, bool perVol, int slot, int block, int offset, int length, int period, int volume, int cycles)
+        => WriteAt(channel, perVol, _blocks[slot][block] + offset, length, period, volume, cycles);
+
+    /// <summary>CMD_WRITE of the bytes at <paramref name="address"/>.</summary>
+    public void WriteAt(int channel, bool perVol, int address, int length, int period, int volume, int cycles)
     {
-        var r = new Request(_blocks[slot][block] + offset, length, perVol, period, volume, cycles);
+        var r = new Request(address, length, perVol, period, volume, cycles);
         _queue[channel].Add(r);
         if (_queue[channel].Count == 1)
             Begin(channel, r);
@@ -112,6 +128,19 @@ public sealed class AudioDeviceSynth : ISotsbMxAudio
     {
         Reg(channel, 6, period);
         Reg(channel, 8, volume);
+    }
+
+    /// <summary>A write is playing on the channel.</summary>
+    public bool Playing(int channel) => _queue[channel].Count > 0;
+
+    /// <summary>ADCMD_FINISH for a voice at its end: all its writes go and the channel's DMA is off. (audio.device ends only
+    /// the write being played: a repeat part queued behind it would start then and sound for ever, original-bugs.md.)</summary>
+    public void Finish(int channel)
+    {
+        if (_queue[channel].Count == 0)
+            return;
+        _queue[channel].Clear();
+        _paula.Word(0x96, 1 << channel);
     }
 
     public void Flush(int channel)

@@ -82,7 +82,7 @@ public class SoundSettingTests
         sound.Step(forward: true);
         Assert.Equal("adlib", settings.Sound);
         Assert.Equal("SOUND: ADLIB", sound.Row);
-        Assert.Equal(("SILVER BLADES' TITLE MUSIC ON THE", "ADLIB, EFFECTS ON THE PC SPEAKER."), sound.Explanation);
+        Assert.Equal(("TITLE MUSIC OF SILVER BLADES AND", "KRYNN ON ADLIB, EFFECTS: PC SPEAKER."), sound.Explanation);
         sound.Step(forward: true);
         Assert.Equal("cms", settings.Sound);
         Assert.Equal("SOUND: CMS (GAME BLASTER)", sound.Row);

@@ -36,6 +36,25 @@ public sealed class CokImporterTests
     }
 
     [CokFact]
+    public void A_missing_script_file_is_a_warning()
+    {
+        Assert.Empty(Module.Value.Report.Warnings);
+        var root = Path.Combine(Path.GetTempPath(), "goldbox-tests", "cok-missing-" + Guid.NewGuid().ToString("N"));
+        var game = Directory.CreateDirectory(Path.Combine(root, "game")).FullName;
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(CokData.Dir!).Where(f => !Path.GetFileName(f).Equals("ECL2.DAX", StringComparison.OrdinalIgnoreCase)))
+                File.CreateSymbolicLink(Path.Combine(game, Path.GetFileName(f)), f);
+            var warning = Assert.Single(CokImporter.Import(game, Path.Combine(root, "module")).Warnings);
+            Assert.StartsWith("ECL2.DAX is missing", warning);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [CokFact]
     public void The_folder_class_reads_three_disks_and_banks_the_monsters()
     {
         var dir = new CokGameDirectory(CokData.Dir!);

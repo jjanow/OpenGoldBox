@@ -33,7 +33,7 @@ public sealed partial class ScreenPalette
     public IReadOnlyList<Color> Colours => _colours;
 
     /// <summary>
-    /// The first index of the run holding <paramref name="rgb"/> (16 RGB triplets): 0 for the EGA colours themselves,
+    /// The first index of the run holding <paramref name="rgb"/> (16 RGB triplets; 32 take a run of 32, <see cref="WideLength"/>): 0 for the EGA colours themselves,
     /// else the run given to that palette the first time it was asked for. When 14 runs are taken, every further palette
     /// shares the last run (240–255), which takes the asked palette's colours at each call: SotSB's Amiga pictures carry
     /// some 40 palettes of their own (docs/re/sotsb-amiga-art.md §2), and the picture drawers ask for their palette at
@@ -46,11 +46,15 @@ public sealed partial class ScreenPalette
             throw new ArgumentException("a palette of 16 RGB triplets expected", nameof(rgb));
         lock (_sync)
         {
+            if (rgb.Length >= WideLength * 3)
+                return Wide(rgb, pin: false);
             var key = Convert.ToHexString(rgb, 0, RunLength * 3);
             if (IsEga(rgb))
                 return 0;
             if (_runs.TryGetValue(key, out int b))
                 return b;
+            if (_wide.Count > 0 && _next + RunLength > NarrowEnd)
+                throw new InvalidOperationException("screen palette full: the 32-colour runs left no run of 16");
             if (_overflow || _next + RunLength >= Size)
             {
                 if (!_overflow && _next + RunLength > Size)
@@ -83,7 +87,7 @@ public sealed partial class ScreenPalette
             var key = "reserved:" + name;
             if (_runs.TryGetValue(key, out int b))
                 return b;
-            if (_next + RunLength > Size)
+            if (_next + RunLength > NarrowEnd)
                 throw new InvalidOperationException("screen palette full: more than 15 distinct 16-colour palettes");
             b = _next;
             _next += RunLength;

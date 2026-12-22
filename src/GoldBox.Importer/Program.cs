@@ -7,7 +7,7 @@ const string usage = """
            goldbox-import cotab GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import sotsb GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import pod GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
-           goldbox-import cok GAMEDIR OUTDIR [--no-verify]
+           goldbox-import cok GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
            goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR, Curse or PoD)
@@ -27,9 +27,11 @@ const string usage = """
              item templates (ITEM0), the item table, the VGA art, the program's tables and texts and the sound
              data (raw blocks). Content only (not playable yet); no save yet. AMIGADIR holds the unpacked Amiga
              v1.0 disks (DISK1, Disk2, Disk3): their art is added as the Amiga overlay (docs/re/pod-amiga-art.md).
-      cok    Champions of Krynn (DOS v1.2, v1.1 read too), records part: scripts, maps, areas, monsters, item /
-             effect / treasure lists and the item table. Content only (not playable); no art, save, program
-             tables or sound yet (the notes say so).
+      cok    Champions of Krynn (DOS v1.2, v1.1 read too): scripts, maps, areas, monsters, item /
+             effect / treasure lists, the item table, the DOS art, the shipped save, the program's tables and
+             the sound data. Playable.
+             AMIGADIR holds the unpacked Amiga v1.0 disks (Disk One, Two, Three): their art is added as the
+             Amiga overlay (docs/re/cok-amiga-art.md) and their sound (audio/amiga/cok-sound.json).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -189,18 +191,28 @@ if (args.Length >= 3 && args[0] == "sotsb")
 }
 if (args.Length >= 3 && args[0] == "cok")
 {
-    bool cokVerify = true;
-    if (args.Skip(3).Any(a => a != "--no-verify"))
+    bool cokVerify = true, cokBad = false;
+    string? cokAmiga = null;
+    for (int i = 3; i < args.Length && !cokBad; i++)
+    {
+        if (args[i] == "--no-verify")
+            cokVerify = false;
+        else if (args[i] == "--amiga" && i + 1 < args.Length)
+            cokAmiga = args[++i];
+        else
+            cokBad = true;
+    }
+    if (cokBad)
     {
         Console.Error.WriteLine(usage);
         return 2;
     }
-    if (args.Length > 3)
-        cokVerify = false;
     PorImportReport cok;
     try
     {
-        cok = GoldBox.Data.Module.Cok.CokImporter.Import(args[1], args[2]);
+        cok = GoldBox.Data.Module.Cok.CokImporter.Import(args[1], args[2], cokAmiga);
+        if (cokAmiga is not null)
+            Console.WriteLine($"  Amiga sound: {GoldBox.Data.Module.Cok.CokAmigaSoundImport.Import(cokAmiga, args[2])}");
     }
     catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
     {
@@ -210,7 +222,10 @@ if (args.Length >= 3 && args[0] == "cok")
     PrintReport(cok, args[2]);
     if (!cokVerify)
         return 0;
-    return PrintRoundTrip(PorRoundTrip.Check(new GoldBox.Data.Games.CokGameDirectory(args[1]), GameModule.OpenContent(args[2]), art: false));
+    var cokCheck = PorRoundTrip.Check(new GoldBox.Data.Games.CokGameDirectory(args[1]), GameModule.OpenContent(args[2]), art: false);
+    if (cokAmiga is not null)
+        cokCheck.Add(GoldBox.Data.Module.Cok.CokAmigaArtImport.Check(cokAmiga, GameModule.OpenContent(args[2])));
+    return PrintRoundTrip(cokCheck);
 }
 if (args.Length >= 3 && args[0] == "pod")
 {
@@ -320,6 +335,8 @@ static void PrintReport(PorImportReport report, string outDir)
         foreach (var (disk, ids) in report.ItemIdCollisions)
             Console.WriteLine($"    disk {disk}: {string.Join(", ", ids)}");
     }
+    foreach (var warning in report.Warnings)
+        Console.WriteLine($"  WARNING: {warning}");
     foreach (var note in report.Notes)
         Console.WriteLine($"  note: {note}");
 }

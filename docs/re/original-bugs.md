@@ -725,3 +725,19 @@ Test: `CokAiProgramTests.The_routine_matches_the_program(turn)`: the turn is end
 | Fear after the fight | Fear (0x6F) and berserk (0x4D) give a party member the NPC byte 0xB3 and computer control until they end. The after-fight results (CoK `tpov_0047:0574`, SotSB `tpov_0072:0518`) end a list of effects that lacks both (CoK DS:038F, SotSB DS:1B42; Curse's list has its fear 0x8E, Pools of Darkness' has both again). So a member still frightened when the fight is won counts as an NPC: takes a share of the coins ("takes and hides"), and a party with only such members standing is destroyed after a win. | Both effects end, with their handlers, before the results are read | `AfterCombat.MindEffects`, `ResultsCotab` | SotSB: `sotsb_after_oracle.py` runs its results whole; CoK: `:0574` and DS:038F read, not run. SotSB's 0x6B (Curse's 0x89) is left alone: Pools of Darkness' list ends 0x6F and 0x4D, not 0x6B |
 
 Test: `CokAfterCombatTests.Fear_and_berserk_end_before_the_results`; the program comparisons run with `EndMindEffects` off.
+
+## Champions of Krynn (scripts, s228)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| CoK CHKPARTY's movement | CHKPARTY (`tpov_003e:1517`) knows the current movement only as selector $7C9F, Curse's old constant on the new base; the view cell of the movement is $7D1B, and the one script that asks (block 80 at 8869: is everybody at least as fast as 12?) names $7D1B. The handler writes nothing, the script compares its own menu answer (1) with 12, and running away from the minotaur gang in the streets always fails | $7D1B selects the movement too (record +0x198), as in Curse: a party whose slowest member moves 12 or more gets away | `CokEclRules.MovementSelectorFixed` | re/cok-ecl.md section 7.2 |
+
+Test: `CokEclPartyProgramTests.The_movement_cell_selects_the_movement_byte`; the program comparison runs with the fix off.
+
+## Champions of Krynn Amiga v1.0 (sound, s228)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| A stopped sound's repeat part | A voice queues its one-shot part and an endless repeat part, and at its end sends one ADCMD_FINISH (`h94:3a`, `h94:4a4`). audio.device ends only the write being played: a sound stopped or pushed off its channel inside the one-shot part leaves the repeat part sounding, and the channel's next sound waits behind it. From the requests and audio.device's documented behaviour; not heard in an emulator `[?]` | All the voice's writes end with it | `AudioDeviceSynth.Finish` | sound.md 14.6 |
+
+Test: `CokAmigaSoundTests.The_song_and_an_effect_are_heard_and_stop_silences_them`.

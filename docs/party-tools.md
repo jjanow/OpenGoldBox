@@ -35,7 +35,8 @@ ours. Where a tool repeats a rule of the program, it runs the engine's port of t
 | Class conversion | CLASS CONVERSIONS | Level-1 fighter to paladin or ranger, level-1 thief to monk | the level stats 0x2AA87 after the change |
 | Inventory copy | INVENTORY COPY | Copies one member's items to another, unreadied | none (a record edit) |
 
-After each tool the member's stats are recalculated (START 0x1758, `StatRecalc`).
+After each tool the member's stats are recalculated (START 0x1758, `StatRecalc`), and the party list in the frame is
+drawn again (`PartyToolsContext.Changed`, every game; until s228 it kept the old hit points until View was opened).
 
 **Level up.** GBC levels up with no hall, for free, several levels at once, with no experience lost. Ours: while the
 member's status is okay (the hall's first test) and the hall's class test (`TrainingHall.Scan`: the experience reaches
@@ -44,7 +45,8 @@ level-up runs with the program's own cheat path (no 1000 gold). So levels, drain
 hit dice (the game's generator) and the new magic-user spell are the hall's. Two differences, on purpose: the hall's
 experience cap (one level per visit, written before training) is not applied, so several levels come at once and no
 experience is lost; and each new magic-user spell is chosen afterwards on a LEARN WHICH SPELL? page (the hall's Learn
-list; it has no way out, as in the hall). Unlike GBC, the race level limits stay: the race hack lifts them. GBC's
+list; it has no way out, as in the hall; with several levels, a spell chosen for one is not offered for the next and the
+others stay on the list, s228). Unlike GBC, the race level limits stay: the race hack lifts them. GBC's
 editable `Levels.txt` (levels up to 40, its own HP and THAC0 tables) is not used: PoR's own tables decide, so a class
 stops where PoR's experience table ends (fighter 8 …).
 - A magic-user level with no spell left to learn: the hall's original write of 1 into the maximum hit points is an
@@ -120,7 +122,8 @@ keep their order. Off: the pack's own order.
 ## 5. Engine save section `raceHack`
 
 `qol.raceHack` (module-format.md section 15): `{"members": [{"name": "BRIN", "race": 2}]}`, one entry per member the race hack
-changed, by name, with the race it had. Written only while an entry exists. The original save files never see it.
+changed, by name, with the race it had. The section is registered before the game is made, so a start from a save (`--save`,
+the main menu) reads it too (s228; before, only a Load from inside the game did). Written only while an entry exists. The original save files never see it.
 
 ## 6. On Curse
 
@@ -180,7 +183,7 @@ module's rules files, `re/pod-characters.md` section 7), opened by Controls (F1)
 waits for nothing (under `--unplayable` until the host plays PoD); the learn page names the module's spells. Checked on a
 virtual screen with save A (the six rows, LEVEL UP's member list, FIX STATS). Tests: `PodPartyToolsScreenTests` (on
 save A, FIX STATS leaves every loaded record as the load's recalculations left it; the elf's race 0 goes through the
-RESTORE RACES save section). Open: the PoD game has no engine-save QoL section yet, so RESTORE RACES lasts the session.
+RESTORE RACES save section, which a PoD Save writes and a Load reads: `PodGame.Qol`).
 
 | Tool | On PoD |
 |---|---|
@@ -198,6 +201,41 @@ recalculation's slot 11), bolts 0x0C and type 0x4A (both slot 12, so a launcher 
 of type 5), up to the one highest plus (`AutoAmmoMaxPlus`, default 0, since s207; GBC's value for PoD, 2, stays as
 `PodPartyTools.AutoAmmoMaxPlus` in the tests). PoD's REST re-memorising and its
 camp FIX are its own camp, not party tools (`qol-plan.md`).
+
+## 6d. On CoK
+
+On a Champions of Krynn game (DOS v1.2, backlog step 4 G7) the tools repeat CoK's own routines. The fight kit has
+Curse's shape (`FightKit.Cok` with `Program` = Curse's), so the page goes by the content's game, and none of Curse's
+tables, training or recalculations run on a CoK record. GBC has nothing of its own for CoK but the highest ammunition
+plus, 0; the Krynn spells per day that differ from the manuals it leaves alone, and so does this. Code: `CokPartyTools`
+(GoldBox.Core), `PartyToolsScreen.Cok.cs`, `CokTraining`, `CokRecalc`. Tests: `CokPartyToolsTests` (Core),
+`CokPartyToolsScreenTests` (Client), on the shipped party; checked on a virtual screen (s228: every row of the page, and
+RESTORE RACES after a Save and a start from that save). The tables are the program's or an imported module's
+`rules/recalc.json`; a module imported before s227 has none, and LEVEL UP and FIX STATS are then not listed.
+
+| Tool | On CoK |
+|---|---|
+| Level up | CoK's training `tpov_00a4:4d9e` (`CokTraining`, `re/cok-party.md`) with every class's hall (0xFF): each class whose next threshold is reached +1, a drained level paid back, the class recalculation, the hit points, then CoK's learn list (`CokTraining.Learnable`) when the mage level rose or the ranger is above 8. The experience row (DS:3C65) goes by the cleric's deity, the mage's robe and the knight's order, so each order rises at its own thresholds; the order itself changes only by K in a hall. The one race limit is the kender's as fighter or ranger (level 5 to 7 by Strength). No fee (CoK's hall has none). The experience cut the hall makes is undone, so several levels come at once and nothing is lost. The rows end at level 8 (ranger 7, thief 9), then −1; the bytes further on are other data, so a class at its last level or above is not offered (`CokPartyTools.LastLevel`) |
+| Fix stats | CoK's load pair, the stat recalculation `tpov_00e6:0d20` and the class recalculation `tpov_00f7:0433`, then the stat pass again (the THAC0 in use comes from the base the class pass wrote). It leaves the shipped party's records as loaded |
+| Encamp-fix | CoK's heal `tpov_00db:21ea` (`EffectHandlers.CokRestoreHitPoints`) one point at a time: statuses 0, 1, 4, 5; a dying or unconscious member comes back; no time passes and none of the camp FIX's cures run |
+| Fix drain | not offered: the row reads ENCAMP-FIX (THE PARTY) with FIX DRAIN on, as on SotSB. CoK has no Restoration (below) |
+| Race hack | CoK's race byte 0x5A: 0 to 5 (0 Silvanesti … 5 kender) become human (6), so the kender's limit no longer stops the training. RESTORE RACES compares with 6. The members are recalculated after both: the race is part of CoK's class recalculation (thief skills), which the next load would run anyway |
+| Class conversion | not listed: GBC's is a PoR hack |
+| Inventory copy | CoK's 63-byte items copied unreadied up to 16: CoK's carry check `tpov_00a8:32b0` refuses a new item at an item count above 15 (`CokShop.CanCarry`). Its weight test is not the tool's, as on PoR |
+
+After each tool that changes a member's numbers or items, that member is recalculated as FIX STATS does. AUTO-AMMO tops up
+arrows 0x1E, bolts 0x0C and darts 5 (the first two are the stat recalculation's ammunition slots; CoK's name routine
+`tpov_00e6:0488` treats the three alike), then runs the stat recalculation; GBC's highest plus for CoK, 0, is
+`CokPartyTools.AutoAmmoMaxPlus` and the setting's default. AUTO-IDENTIFY (hide mask +0x35), QUICK OFF AFTER FIGHTS (Quick
+0x18B, NPC 0xE7, status 0x188) and SORT ITEMS work on `CreatureLayout.Cok`'s fields as on PoR.
+
+**CoK's Restoration (s228): there is none.** Curse's routine `tpov_00c2:3d68` has no partner in CoK. Spell 56 keeps its
+name and a spell table row (cleric level 7, while CoK's clerics have slots of levels 1 to 5), but its routine
+`tpov_00ba:3d8c` (GAME.OVR 0x31997) is empty, so a scroll, item or script that cast it would restore nothing. The temple
+has no such entry (`re/cok-items.md` section 7). A byte scan of GAME.OVR and START for direct accesses to the drained
+levels +0xD8 and the HP share +0xD9 finds one routine, the training (`tpov_00a4:5419` to `:5445`: compare, read, decrement);
+the same scan on Curse finds its Restoration, its training and its import. No store that raises +0xD8 was found, so whether
+anything in CoK drains a level at all is open `[?]` (the scan does not see a pointer advanced to the byte first).
 
 ## 7. Later games
 

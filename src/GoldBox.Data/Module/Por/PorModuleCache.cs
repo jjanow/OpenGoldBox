@@ -96,7 +96,8 @@ public static class PorModuleCache
             else if (sotsb)
                 Sotsb.SotsbImporter.Import(gameDir, temp, amigaDir);
             else if (cok)
-                Cok.CokImporter.Import(gameDir, temp); // DOS only (no Amiga version of CoK is read yet)
+                foreach (var warning in Cok.CokImporter.Import(gameDir, temp, amigaDir).Warnings)
+                    Console.Error.WriteLine($"{gameDir}: {warning}");
             else
                 PorImporter.Import(gameDir, temp, amigaDir);
             try
@@ -120,7 +121,7 @@ public static class PorModuleCache
         bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir), cok = !cotab && !sotsb && IsCok(gameDir);
         var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null)
             : sotsb ? (SotsbSourceKey(gameDir, amigaDir), null)
-            : cok ? (CokSourceKey(gameDir), null)
+            : cok ? (CokSourceKey(gameDir, amigaDir), null)
             : SourceKeys(gameDir, amigaDir);
         var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : cok ? CokPrefix : Prefix;
         return (cotab, sotsb, cok, source, legacy, prefix, Path.Combine(cacheRoot, prefix + source + "-" + BuildKey));
@@ -156,8 +157,9 @@ public static class PorModuleCache
     /// <summary>True when <paramref name="gameDir"/> is Champions of Krynn's DOS folder (<see cref="Games.GameDetector"/>).</summary>
     public static bool IsCok(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Cok;
 
-    /// <summary>A CoK folder's source key (16 hex digits): every file of the folder (name and bytes), as Curse's.</summary>
-    public static string CokSourceKey(string gameDir)
+    /// <summary>A CoK folder's source key (16 hex digits): every file of the folder (name and bytes), as Curse's, then with an
+    /// Amiga folder the art files the import reads (<see cref="Cok.CokAmigaArtImport.InputFiles"/>).</summary>
+    public static string CokSourceKey(string gameDir, string? amigaDir = null)
     {
         using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         h.AppendData("cok\n"u8);
@@ -165,6 +167,15 @@ public static class PorModuleCache
         {
             h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
             h.AppendData(File.ReadAllBytes(f));
+        }
+        if (amigaDir is not null)
+        {
+            h.AppendData("--amiga\n"u8);
+            foreach (var f in Cok.CokAmigaArtImport.InputFiles(amigaDir))
+            {
+                h.AppendData(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
+                h.AppendData(File.ReadAllBytes(f));
+            }
         }
         return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
     }

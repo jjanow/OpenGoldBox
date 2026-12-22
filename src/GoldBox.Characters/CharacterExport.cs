@@ -22,7 +22,7 @@ public sealed record ExportKind(string Id, string Label, string RecordExtension,
 }
 
 /// <summary>
-/// A game whose own character files the manager writes (docs/character-format.md §4 "Export"): its format id, the
+/// A game whose own character files the manager writes (docs/character-format.md section 4 "Export"): its format id, the
 /// kinds of file, the default file stem and the extensions of the item and effect files beside the record.
 /// </summary>
 public sealed record ExportTarget(string Format, string Label, IReadOnlyList<ExportKind> Kinds,
@@ -69,7 +69,7 @@ public sealed record ExportPlan(CharacterDocument? Character, ExportTarget Targe
 }
 
 /// <summary>
-/// Export to the DOS games' own character files (docs/character-format.md §4), shared by <c>goldbox-chars export</c>
+/// Export to the DOS games' own character files (docs/character-format.md section 4), shared by <c>goldbox-chars export</c>
 /// and the Client's character manager, so both write the same bytes. <see cref="Plan"/> encodes the character and finds
 /// what is in the folder; <see cref="Write"/> writes, refusing to replace a file unless told to.
 /// </summary>
@@ -100,6 +100,13 @@ public static class CharacterExport
                 Hint: _ => "copy the files onto the save disk (poolsave:)"),
             new(ExportKind.Save, "SAVE GAME MEMBER (NAME.sav)", "sav", SaveHint),
         ], c => PorRoster.DosStem(c.Name), "itm", "spc"),
+        new(CokCharacterCodec.FormatId, "CHAMPIONS OF KRYNN (DOS)",
+        [
+            // the writer tpov_009e:0bed with an empty stem; Add's list tpov_009e:0453 scans *.who
+            new(ExportKind.Roster, "ROSTER (NAME.WHO)", "WHO",
+                _ => "Champions' Add lists every .WHO file in its save folder"),
+            new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
+        ], c => CotabCharacterFiles.Stem(c.Name), "STF", "SFX"),
     ];
 
     /// <summary>The Amiga's party-menu list on the save disk (hunk 16 +0x0 reads it, +0x136 writes it).</summary>
@@ -119,7 +126,9 @@ public static class CharacterExport
 
     /// <summary>The message when a character is of another game than the target, or null when it can go.</summary>
     public static string? NeedsTransfer(CharacterDocument c, string format) =>
-        c.Native is { } n && n.Format != format ? $"{c.Name} is a {n.Format} character: transfer it to {format} first" : null;
+        c.Native is not { } n || n.Format == format ? null
+        : Transfers.NoneBetween(n.Format, format) is { } none ? $"{c.Name} is a {n.Format} character: {none}"
+        : $"{c.Name} is a {n.Format} character: transfer it to {format} first";
 
     /// <summary>Encodes <paramref name="c"/> as <paramref name="format"/>'s files of <paramref name="kind"/> for
     /// <paramref name="folder"/> (stem: the game's file name of the character unless given). Throws
@@ -215,7 +224,7 @@ public static class CharacterExport
             var n = Path.GetFileName(f).ToUpperInvariant();
             if (!n.StartsWith("SAVGAM", StringComparison.Ordinal) || !n.EndsWith(".DAT", StringComparison.Ordinal))
                 continue;
-            List<string> stems;
+            IEnumerable<string> stems;
             try
             {
                 var b = File.ReadAllBytes(f);
@@ -224,6 +233,7 @@ public static class CharacterExport
                     PorCharacterCodec.FormatId when b.Length == PorSaveGame.Size => [.. new PorSaveGame(b).PartyFileStems],
                     CotabCharacterCodec.FormatId when b.Length == CotabCharacterFiles.SaveGameSize => CotabCharacterFiles.PartyStems(b),
                     PorAmigaCharacterCodec.FormatId when b.Length == PorAmigaCharacterFiles.SaveGameSize => PorAmigaCharacterFiles.PartyStems(b),
+                    CokCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Cok.CokSaveGame.Size => CokStems(b, folder),
                     _ => [],
                 };
             }
@@ -247,6 +257,15 @@ public static class CharacterExport
             }
         }
         return list;
+    }
+
+    /// <summary>The stems of a save of Champions of Krynn's size, none when a member's record is another game's: Silver
+    /// Blades' save game has the same size and name slots.</summary>
+    private static IEnumerable<string> CokStems(byte[] save, string folder)
+    {
+        var stems = CokCharacterFiles.PartyStems(save);
+        return stems.Any(s => PorCharacterFiles.Find(folder, s + ".SAV") is { } f
+                              && new FileInfo(f).Length != CokCharacterCodec.RecordSize) ? [] : stems;
     }
 
     /// <summary>

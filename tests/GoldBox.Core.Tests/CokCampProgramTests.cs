@@ -141,7 +141,7 @@ public class CokCampProgramTests
             var got = spells.SlotsLeft(c, cls, level, out var n);
             k++;
             if (got is null)
-                continue;                                                  // the program's unset local [?]
+                continue;                                                  // the program's unset local (no caller asks)
             compared++;
             if (got != al || (n ?? 0xEE) != count)
                 bad.Add($"{k - 1}: class {cls} level {level}: {got}/{n} want {al}/{count}");

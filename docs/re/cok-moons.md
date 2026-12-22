@@ -48,8 +48,8 @@ the area's zero fill (`:03e9`).
 `tpov_00af:0143` makes three calls `001e(var, limit)` (var pushed first, read at [bp+0xA]; the limit byte at [bp+8]):
 (0x1FC, 8), (0x1FD, 1), (0x1FE, 6). Inside, the counter is $4B00 + var and the phase $4B00 + var − 3; the icon base
 and x are chosen by var (0x1FC: 0x0A, 8; 0x1FD: 0x06, 0x13; 0x1FE: 0x0E, 0x1E). The phase words are the ones the robe
-readers take (0x3F0 + 2·robe), so the moon of each row follows from the robe, not from the icons (the icon sets are not
-looked at `[?]`).
+readers take (0x3F0 + 2·robe), so the moon of each row follows from the robe, not from the icons (which icon is drawn
+is presentation).
 
 `tpov_00af:0459` normalises the clock (seven words, limits DS:3874 = 10, 10, 6, 24, 30, 12, 256). When the hours word
 (index 3, limit 24) carries into the days, it calls `tpov_00af:0143`, which steps each moon once:
@@ -64,18 +64,18 @@ All three readers skip a character with no magic-user level (rec 0xFE) or no rob
   (the Journal's −1 / +1).
 - **Additional spells** (memorise, `tpov_009a:0cbb`): phase 1 sets DS:7144 = 1, phase 2 sets 2, else 0. For levels
   1–5, memorised spells above the slot count (rec 0x12A + level) are taken from that bonus; if a level goes over
-  what is left, the bonus drops to 0 `[?]` (what the menu then refuses). Bonus spells of any level, as the manual says.
+  what is left, the bonus drops to 0: nothing more can be marked, the spells stay. Bonus spells of any level, as the manual says.
 - **Effective level** (caster level, `tpov_00e6:2b75`): the magic-user level is lowered by 1 at phase 0 (any level)
   and raised by 1 at phase 2 only when the magic-user level is above 5; the result is then the larger of that and the ranger's
-  casting level (ranger level rec 0xFD + f·old ranger level 0x105 − 8). No Intelligence 15 test is in this routine `[?]` (the Journal asks for
-  one; it may sit in a caller).
+  casting level (ranger level rec 0xFD + f·old ranger level 0x105 − 8). No Intelligence 15 test is in this routine or in any other
+  reader of the robe 0x5E (all eight read s228), though the Journal asks for one.
 - The moons do not touch the record: no record byte holds a phase (`cok-records.md`).
 
 ## 5. s218 result
 
 Phases and day counters found ($4CF9–$4CFE, save offsets 0x3F3–0x3FD), the daily step and the three bonus sites
-read. Not ported (rules porting is a later step); labels only. `[?]`: the INT 15 test, script writes, the over-bonus
-case in memorise, and the Lunitari / Nuitari cycle lengths against lore.
+read. Not ported (rules porting is a later step); labels only. Open then, settled below: the INT 15
+test, script writes, the over-bonus case in memorise, the Lunitari / Nuitari cycle lengths.
 
 s221 (lane B):
 - The INT 15 test: there is none. `tpov_00e6:29fe` reads no INT 15; its callers take the phase result as it is.
@@ -83,7 +83,7 @@ s221 (lane B):
   past the new limit stay; `cok-camp.md` section 3, `CokCampSpells.MoonBonus`).
 - The new-game hook is ported: `PorGame.CokStartCells` (tpov_0061:005b / :0843) calls `CokMoons.Start` from
   `CotabNewGame` on CoK (test `CokMoonsShellTests.A_cok_new_game_starts_at_level_3_with_full_moons`).
-- Still `[?]` after lane B: script writes, the cycle lengths (both settled by B3, below).
+- Still open after lane B: script writes, the cycle lengths (both settled by B3, below).
 
 s221 (lane B3):
 - Script scan: every operand of every instruction in the 22 ECL blocks (`tools/scripts/ecl.py --vm cok`, operands

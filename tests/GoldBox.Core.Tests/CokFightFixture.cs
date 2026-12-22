@@ -17,7 +17,7 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 /// <remarks>
 /// The monster loader's own steps (the difficulty scaling, the icon load, the record recalculations
-/// <c>tpov_00e6:0d20</c> / <c>tpov_00f7:0433</c>) are not run here [?]: the records are the files' bytes with the list
+/// <c>tpov_00e6:0d20</c> / <c>tpov_00f7:0433</c>) are not run here: the records are the files' bytes with the list
 /// pointers cleared.
 /// </remarks>
 public sealed class CokFightFixture

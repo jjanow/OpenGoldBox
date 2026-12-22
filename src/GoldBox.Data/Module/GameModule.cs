@@ -336,6 +336,31 @@ public sealed class GameModule : IGameContent
         return _music;
     }
 
+    private GoldBox.Core.Sound.CokMusicImage? _cokMusic;
+    private bool _cokMusicRead;
+
+    /// <summary><c>audio/dos/cokSound.json</c> with its driver and song files (CoK's title music, docs/re/sound.md section
+    /// 13), or null: a module without them, or with a damaged one, plays no title music.</summary>
+    public GoldBox.Core.Sound.CokMusicImage? CokMusic()
+    {
+        if (!_cokMusicRead)
+        {
+            _cokMusicRead = true;
+            try
+            {
+                if (Modules.File(Cok.CokSoundDocument.RelativePath) is { } p)
+                    _cokMusic = Cok.CokSound.MusicFrom(ModuleJson.Read<Cok.CokSoundDocument>(p),
+                        rel => Modules.File(rel) is { } f ? File.ReadAllBytes(f) : null);
+            }
+            catch (Exception e) when (e is IOException or FormatException or InvalidDataException or UnauthorizedAccessException
+                                          or System.Text.Json.JsonException)
+            {
+                _cokMusic = null;
+            }
+        }
+        return _cokMusic;
+    }
+
     private GoldBox.Core.Sound.AmigaSoundImage? _amigaSound;
     private bool _amigaSoundRead;
 
@@ -395,6 +420,22 @@ public sealed class GameModule : IGameContent
                 _podAmigaSound = ModuleJson.Read<SotsbAmigaSoundDocument>(p).ToImages();
         }
         return _podAmigaSound;
+    }
+
+    private GoldBox.Core.Sound.CokAmigaSoundImage? _cokAmigaSound;
+    private bool _cokAmigaSoundRead;
+
+    /// <summary><c>audio/amiga/cok-sound.json</c> (Champions Amiga v1.0's sound, docs/re/sound.md section 14;
+    /// <c>CokAmigaSoundImport</c>), or null.</summary>
+    public GoldBox.Core.Sound.CokAmigaSoundImage? CokAmigaSound()
+    {
+        if (!_cokAmigaSoundRead)
+        {
+            _cokAmigaSoundRead = true;
+            if (Modules.File(Cok.CokAmigaSoundDocument.RelativePath) is { } p)
+                _cokAmigaSound = ModuleJson.Read<Cok.CokAmigaSoundDocument>(p).ToImage();
+        }
+        return _cokAmigaSound;
     }
 
     // ---- art -------------------------------------------------------------------------------------------------------
@@ -518,6 +559,7 @@ public sealed class GameModule : IGameContent
         Game == GameProfiles.Pod ? Pod.PodAmigaArtImport.Category(container)
         : Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container)
         : Game == GameProfiles.Sotsb ? Cotab.CotabAmigaArtImport.Category(container, Cotab.CotabAmigaArtImport.Sotsb)
+        : Game == GameProfiles.Cok ? Cok.CokAmigaArtImport.Category(container)
         : PorAmigaArt.Category(container);
 
     /// <summary>

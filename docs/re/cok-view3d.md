@@ -22,13 +22,12 @@ on GAME.OVR v1.2.
   any of DS:884A, 884D, 884F, 8850, 8852 is set, it redraws through tpov_0102:00ba and tpov_00e6:2d75, clears the
   flags, and reads the wall ahead (tpov_010b:06a2 → DS:6D88).
 - CALL 0xC01E (one square forward) sets DS:8850 := 1, the redraw owed to the next 0x2E10.
-- The overland step tpov_0092:0e77 (`cok-explore.md` section 4) is followed by tpov_00e6:2d75 [?] (not read, B3).
+- The overland step tpov_0092:0e77 (`cok-explore.md` section 4) is followed by tpov_00e6:2d75 (the position and time line).
 
-## 3. Open [?]
+## 3. Not compared (presentation)
 
 - The composer itself (the routine around OVR 0x3D6D7 that walks the wall-piece table) is not read and has no oracle;
   the Client draws CoK's view with the PoR/SotSB `View3D` port on CoK's tables. Client check (s221 G2): map 32 at
   7,13 N drawn; not compared with DOSBox-X.
-- tpov_0102:00ba and tpov_00e6:2d75: not read beyond their calls from 0x2E10.
-- The overland party marker tpov_0096:0005 (`cok-ecl.md`, overland section): unread.
+- The overland party marker tpov_0096:0005: read s228 (`cok-explore.md` section 4).
 - The "NO VIEW" box in the Client's menus (camp, treasure) and the raw-folder 3D art: not checked against the program.

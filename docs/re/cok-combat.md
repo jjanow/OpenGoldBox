@@ -36,8 +36,8 @@ tpov_005e:1c58 and after the run, 0x50 bytes from DS:6B45) holds the creatures w
 
 The list is filled by effect handler tpov_0065:1f97 (reached only through the effect table): if in play is 0, status
 10 and the creature joins the list (no entry past 0x14); then it removes effect 0x44. Ported as
-`Fight.QueueCokDeathThroes` / `Fight.RunCokDeathThroes`; the handler itself belongs to the effects unit and is not
-bound yet [?]. This is the Bozak's explosion of the Dragonlance rules; which monsters carry effect 0x44 is in the
+`Fight.QueueCokDeathThroes` / `Fight.RunCokDeathThroes`; the handler itself is bound (`EffectHandlers.CokD1.cs`,
+effect 68). This is the Bozak's explosion of the Dragonlance rules; which monsters carry effect 0x44 is in the
 monster data, not read here.
 
 ## 3. Morale (tpov_005b:1316)
@@ -53,7 +53,8 @@ Curse's tpov_005d:1c3b with more set-up. Its first store DS:4B59 = 0 is the typi
 root:563e; Curse DS:4FE2), and it has no clamp of the morale threshold to 100: `EncounterHost.StartFight` treats
 CoK as a later game. Per creature: combat record +0x11 = 0, effect triggers 8 and 0x16 (tpov_00db:057c); then
 tpov_0124:093e(0, in play, status, creature) for each. The rest (DS:7198, 6B96, 714B.. cleared, DS:714C = 0xF,
-DS:4B49 = 5, DS:8858 = 0) is not read further [?].
+DS:4B49 = 5, DS:8858 = 0) sets the round limit 15 and clears the last fight's cells. Class 0x16 runs no effect, so
+the order of the two triggers cannot matter; class 8 runs effects 0x52, 0x59 and 0x38 (read s228).
 
 ## 5. Rows that differ only in constants
 
@@ -80,8 +81,8 @@ Read in s220 (lane F) against SotSB tpov_0089 and Curse tpov_0057.
   :0cad is the undo of a move (SotSB tpov_0089:10a0). :1117, :14cf, :1604 are Curse's with the CoK layout, :1653 empty.
 - **Yell** tpov_00db:0023 (`Fight.CokYell`): DS:71A7 = the yeller; every creature on the other side that is not
   helpless and has Intelligence above 3 saves (type 4); a failed save gets effect 0x5B (hook `CokYelled`). DS:71A7 is
-  cleared at the fight start (tpov_005e:1c58). The actions end after the yell. The effect 0x5B handler belongs to the
-  effects unit [?]. Oracle (s221 F2): `tools/scripts/cok_yell_oracle.py` runs :0023 with tpov_00e6:0cdb and :2447 for
+  cleared at the fight start (tpov_005e:1c58). The actions end after the yell. The effect 0x5B handler is
+  `EffectHandlers.CokD2.cs`. Oracle (s221 F2): `tools/scripts/cok_yell_oracle.py` runs :0023 with tpov_00e6:0cdb and :2447 for
   real (`CokYellTests`, the target pick `Fight.CokYellTargets`).
 - **Menu keys** tpov_0058:0573 (read s221 lane F2; Curse :03ec): rec+0x189 = 0 ends the actions (tpov_00e6:2964);
   combat record byte 0 non-zero runs tpov_00ba:1415 and ends. Else the loop: DS:6E0F = 1, the menu :08d5, then on the
@@ -95,7 +96,7 @@ Read in s220 (lane F) against SotSB tpov_0089 and Curse tpov_0057.
   **Differences from Curse**: no cursor-key steps at the menu (Curse's :03ec steps through Move with the key), no
   Alt-R (0x13), Alt-A is Alt-Q. C#: `FightMenu.CokMenuKey` (Fight.CokMenu.cs, `CokMenuKeyTests`); the Client's
   CombatScreen takes no step keys at a CoK menu and answers Alt-A as Alt-Q. Whether :08d5's menu routine maps the
-  digits to cursor keys as Curse's does is not read [?] (moot at the menu: no extended key but 0x10/0x1E/0x2D/0x32
+  digits to cursor keys as Curse's does is not read (moot at the menu: no extended key but 0x10/0x1E/0x2D/0x32
   does anything).
 
 ## 8. After combat (tpov_0047)
@@ -105,7 +106,7 @@ ended-effect list and held-item hand-back (`AfterCombat.Cok.cs`). Oracle: `tools
 (`--share`, `--award`; System GetMem / FreeMem START 0000:a69f / :a6b4 trapped), tests `CokAfterCombatTests`.
 
 - **Step** tpov_0047:1968: first the hand-back :185f, then as Curse; at the end $4CF5 is cleared and DS:4B59 = 1
-  (taken as the typing flag, `TypesText` [?]).
+  (the typing flag: root:55f2 types while it is set).
 - **Results** :0574: the ended effects are the list at DS:038F (entries 1..0x0B): 03 0B 15 17 1B 23 28 33 34 35 1F
   (`CokEndedEffects`).
 - **Share** :0037 (Curse :0037): only a creature that is not a party member (combat record +0x13 = 1) adds its coins,
@@ -125,7 +126,7 @@ ended-effect list and held-item hand-back (`AfterCombat.Cok.cs`). Oracle: `tools
   with bytes +0x2A..+0x2D cleared through tpov_004a:034c: the carry check tpov_00a8:32b0 (`CokCanCarry` seam), and an
   item that does not fit is lost after the shop's "OverLoaded" line (tpov_004a CS:0341, shown through
   tpov_00e6:007a; read s221). The temporary copy :185f makes is freed either way. DS:609E is filled by effect 67
-  (tpov_0065:1dc5), not ported [?].
+  (tpov_0065:1dc5, `EffectHandlers.CokD1.cs`).
 
 ## 9. Not read yet
 

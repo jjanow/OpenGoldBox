@@ -22,15 +22,15 @@ So a moon keeps a phase for limit + 1 midnights. Port: `CokMoons.Step`, `CokMoon
 Seven words (minutes 10, tens 10, ... the limits at DS:3874: 10, 10, 6, 24, 30, 12, 256) are carried upward;
 carrying out of the hours word (index 3, a midnight) subtracts 24 and calls `:0143`; carrying into the year (index 6)
 adds one to every party member's age word (record 0x60) and does not subtract. Port: `CokMoons.Normalise` (on
-`GameClock`'s limits; oracle: 40 trials with one member). Who calls `:0459` (the rest-time array as well as the
-clock?) was not read [?]: the Ghidra project was locked by another lane.
+`GameClock`'s limits; oracle: 40 trials with one member). Its callers (read s228) are the clock `:0549` and the
+rest time `:0517` (array DS:7120), where the carry is an original bug, fixed (`CampTime.Validate`).
 
 ## 3. Slots left and the moon bonus (`tpov_009a:0700`, `:0b24`, `:1098`)
 
 `:0700`(level, class, var count) (Pascal order: [BP+0Ch] level, [BP+0Ah] class, `LES DI,[BP+6]` the count; RETF 8):
 - class 2, the knight: when the knight level (record 0xF9, signed) is above 0, 3 for order 4 (record 0x5D), 0 for
   order 6, else 1; less one for every memorised or pending spell 101..107 (any level). The count is not written.
-  With no knight level the start is an unset local [?] (the program answers from stack garbage); the port answers
+  With no knight level the start is an unset local (the program answers from stack garbage); the port answers
   null.
 - other classes: count := memorised or pending spells (58 bytes from record 0x1E, low 7 bits) whose table class
   (DS:31B3 + 16 * id) and level (DS:31B4 + 16 * id) match; the slot byte record 0x11B + 5 * class + level; the answer
@@ -48,9 +48,9 @@ columns) covers it; cleric, druid, the knight's own row, magic-user, then the mo
 something. No typed words (the catalogue's `Msg.CokSpecialSpells`, `Msg.CokBonusSpells`). Port: `SpellLists.CokSlotBox`.
 
 `:1098` (Memorize's mark): a spell may be marked when `:0700` leaves a slot, or for a magic-user when DS:7144 is not
-0; the mark is spell + 0x80 in the first empty byte from record 0x1E, then the list is sorted by `:0fb2` (not read,
-Curse's sort assumed [?]). Port: `CokCampSpells.CanMark`, `MarkMemorise`. Where Memorize uses up the bonus when a
-bonus spell is learned was not read [?].
+0; the mark is spell + 0x80 in the first empty byte from record 0x1E, then the list is sorted by `:0fb2` (read
+s228: Curse's sort, the 58 slots by their low seven bits ascending, empty ones first). Port: `CokCampSpells.CanMark`, `MarkMemorise`. Nothing is stored when a
+bonus spell is learned: the loop calls `:0b24` on each pass, which counts the bonus afresh from the record.
 
 ## 4. The camp menus and the shell's MOONS
 

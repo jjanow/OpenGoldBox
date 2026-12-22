@@ -32,8 +32,8 @@ public static class CokItems
     /// <summary>DS:5886: the ITEMS table (16 bytes a type: 0 slot, 1 hands, 13 class bits); the file past its two-byte
     /// header.</summary>
     public const int ItemTableDs = 0x5886;
-    /// <summary>Item types with a rule of their own in Ready: 0x27 (magic-users' robes order, name <c>[?]</c>), 0x43 (kender
-    /// only, name <c>[?]</c>), arrows 0x1E, bolts 0x0C.</summary>
+    /// <summary>Item types with a rule of their own in Ready: 0x27 (magic-users' robes, by order), 0x43 (kender
+    /// only), arrows 0x1E, bolts 0x0C.</summary>
     public const byte OrderType = 0x27, KenderType = 0x43, ArrowType = 0x1E, BoltType = 0x0C;
     /// <summary>Race 5: kender.</summary>
     public const byte Kender = 5;
@@ -191,7 +191,7 @@ public static class CokItems
 
     /// <summary>The 13 equipment slots of <paramref name="c"/> as the stat pass places readied items
     /// (<see cref="FightRules.Equipment(EclCharacter, BaseItemTable, byte, byte)"/> with CoK's arrow and bolt types;
-    /// CoK's stat pass <c>tpov_00e6</c> was not re-read for this <c>[?]</c>).</summary>
+    /// CoK's stat pass <c>tpov_00e6:0d20</c> places them so, CokRecalcTests).</summary>
     public static byte[]?[] Equipment(EclCharacter c, BaseItemTable items) =>
         FightRules.Equipment(c, items, ArrowType, BoltType);
 }

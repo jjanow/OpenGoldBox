@@ -12,13 +12,13 @@ public enum ClientSoundDevice
     TandyEarly,
     Amiga,
     /// <summary>
-    /// The AdLib (setting word <c>"adlib"</c>, s169): Secret of the Silver Blades' title music on its OPL2, as the
+    /// The AdLib (setting word <c>"adlib"</c>, s169): Secret of the Silver Blades' and Champions' (s228) title music on its OPL2, as the
     /// original's music driver picks it when an AdLib is present; the effects on the PC speaker, as SotSB's AdLib mode
     /// sends them (docs/re/sound.md section 9.1). The other games have no AdLib sound: their effects on the speaker.
     /// </summary>
     AdLib,
     /// <summary>
-    /// The Creative Music System / Game Blaster (setting word <c>"cms"</c>, s170): SotSB's title music on its two SAA1099,
+    /// The Creative Music System / Game Blaster (setting word <c>"cms"</c>, s170): SotSB's and Champions' title music on its two SAA1099,
     /// as the original's music driver picks it when no AdLib is present; the effects on the PC speaker (SotSB's set-up
     /// offers AdLib, Tandy and speaker effects only; docs/re/sound.md section 9.1).
     /// </summary>
@@ -69,8 +69,8 @@ public sealed class SoundSetting(ClientSettings settings, Action<ClientSoundDevi
                 return (_muted ? null : _configured) switch
                 {
                     ClientSoundDevice.Speaker => ("EFFECTS AND MUSIC ON THE PC SPEAKER,", "THE ORIGINAL GAMES' USUAL CHOICE."),
-                    ClientSoundDevice.AdLib => ("SILVER BLADES' TITLE MUSIC ON THE", "ADLIB, EFFECTS ON THE PC SPEAKER."),
-                    ClientSoundDevice.Cms => ("SILVER BLADES' TITLE MUSIC ON THE", "GAME BLASTER (CMS), EFFECTS: SPEAKER."),
+                    ClientSoundDevice.AdLib => ("TITLE MUSIC OF SILVER BLADES AND", "KRYNN ON ADLIB, EFFECTS: PC SPEAKER."),
+                    ClientSoundDevice.Cms => ("TITLE MUSIC OF SILVER BLADES AND", "KRYNN ON THE CMS, EFFECTS: SPEAKER."),
                     ClientSoundDevice.Innovation => ("SILVER BLADES' TITLE MUSIC ON THE", "INNOVATION SID, EFFECTS: PC SPEAKER."),
                     ClientSoundDevice.Covox => ("SILVER BLADES' TITLE MUSIC ON THE", "COVOX SOUND MASTER, EFFECTS: SPEAKER."),
                     ClientSoundDevice.Tandy => ("THE TANDY 1000 EX/HX/TX'S SOUND", "(ITS NCR 8496 CHIP)."),

@@ -39,12 +39,12 @@ Class recalculation `tpov_00f7:0433` and callees:
   is readied: 7 under emulation and in the shipped CHRDATA4 (fixed to 0; `original-bugs.md`, CoK recalculation).
 - `:0eab` second-class index: race 6 skips the zero level bytes from 0xF9 (i < 7). `:0efb` whether the second class
   counts (`CokRecalc.SecondClassActive`).
-- The class item mask 0x11A (DS:38EA) and the unready of readied, not cursed items no class can use. `[?]` overlap
-  with lane H's item rows of `tpov_00f7` (usability bits): the port reads DS:38EA itself.
+- The class item mask 0x11A (DS:38EA) and the unready of readied, not cursed items no class can use; the port reads
+  DS:38EA itself.
 
 Wiring: `CokFight.Kit` sets `FightKit.CokRecalc` and `Recalculate` (Stat then Class on a 0x199 record) when the
-program's DS is at hand; the module rules files lack these tables, so a kit from rules alone keeps
-`NoRecalculation` `[?]`. `CokRecalc.Attach(EclVm)` fills lane A's seams `EclVm.CokStatRecalc` /
+program's DS is at hand; a module carries the tables in `rules/recalc.json` (s227); only a module
+imported before that keeps `NoRecalculation`. `CokRecalc.Attach(EclVm)` fills lane A's seams `EclVm.CokStatRecalc` /
 `CokClassRecalc`; no host calls it yet (needs the CoK host). Test with the shipped party:
 `CokRecalcTests.The_kit_recalculates_the_shipped_party_as_the_game_saved_it` (thief skills 7 lower by the fix;
 CHRDATA5 has known-spell flag 0x6A clear that the recalculation sets).
@@ -75,7 +75,7 @@ picks the one with the **highest** row in 1 .. limit whose combat record +0x10 i
 when none). Oracle `tools/scripts/cok_turn_oracle.py` runs both for real (1200 cases, `turn.json`), test
 `CokTurnUndeadTests.The_turning_matches_tpov_0088_12b7_with_its_search_14a2`. Bounds: the highest +0xDA in
 MON1..3CHA is 12 (Skeletal Dragon), so row 13 is never read; a column above 12 on row 12 reads past the table
-(DS:04ED on), which the kit does not carry `[?]` (the port throws there). Wired: the CoK kit fills
+(DS:04ED on), which nothing in the game reaches (the port throws there). Wired: the CoK kit fills
 `MonsterAi.CokTurnTarget` / `CokTurn` (`FightKit.CokTurn.cs`) and the menu's Turn calls `CokTurnUndead.Run`.
 
 ## Aim, Target and the AI's target search (s227)

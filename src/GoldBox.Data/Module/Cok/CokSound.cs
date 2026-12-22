@@ -7,7 +7,7 @@ namespace GoldBox.Data.Module.Cok;
 /// <c>audio/dos/cokSound.json</c>: Champions of Krynn DOS's title music as imported (docs/re/sound.md section 13):
 /// MIDI.DAX's five device drivers (block = the sound byte DS:577A + 1, the set-up's choice) and SOUND.DAX's song (one
 /// block, a MIDI-like event list behind a 125-byte header of per-device voice maps), each written as it is. Every
-/// block's bytes come back unchanged. Nothing plays them yet (the Client's playback is step 4 G8).
+/// block's bytes come back unchanged. Played by <see cref="GoldBox.Core.Sound.CokMusicPlayer"/> (section 13.7).
 /// </summary>
 public sealed record CokSoundDocument
 {
@@ -52,7 +52,7 @@ public sealed record CokSongFile
 
 /// <summary>
 /// A SOUND.DAX song's header as the five drivers read it at start (function 1). Bytes 0x4D..0x7C are read by none of
-/// them [?].
+/// them (all five read in full, section 13.4).
 /// </summary>
 public sealed record CokSongHeader
 {
@@ -235,6 +235,41 @@ public static class CokSound
         ModuleJson.Write(im.Out(CokSoundDocument.RelativePath), new CokSoundDocument { Drivers = drivers, Songs = songs });
         return true;
     }
+
+    /// <summary>The importer's step for the sound effects: START.EXE's speaker / Tandy driver and cue words
+    /// (docs/re/sound.md section 13.5) as <c>audio/dos/pcsound.json</c>, read as SotSB's (the same unit).</summary>
+    internal static bool ImportEffects(DaxImport im, string gameDir, string outDir)
+    {
+        if (Sotsb.SotsbSound.Write(gameDir, outDir) is not { } note)
+            return true;
+        im.Report.Notes.Add(note);
+        return false;
+    }
+
+    /// <summary>The title song and its drivers from an imported module's files (<paramref name="file"/> gives a relative
+    /// path's bytes, or null), or null without a document or its song. A driver whose file is missing is left out.</summary>
+    public static GoldBox.Core.Sound.CokMusicImage? MusicFrom(CokSoundDocument doc, Func<string, byte[]?> file)
+    {
+        if (doc.Songs.FirstOrDefault(s => s.Block == 1) is not { } song || file(song.File) is not { Length: > CokSong.HeaderBytes } data)
+            return null;
+        return Music(data, doc.TimerDivisor, doc.Drivers.Select(d => (d.SoundByte, file(d.File))));
+    }
+
+    /// <summary>The same from the game folder's own MIDI.DAX and SOUND.DAX, or null without them.</summary>
+    public static GoldBox.Core.Sound.CokMusicImage? MusicFrom(GoldBox.Data.Por.DaxGameDirectory game)
+    {
+        if (game.Find("MIDI.DAX") is not { } midi || game.Find("SOUND.DAX") is not { } sound
+            || DaxFile.Open(sound).Block(1) is not { Length: > CokSong.HeaderBytes } song)
+            return null;
+        var drivers = DaxFile.Open(midi);
+        return Music(song, TimerDivisor, Devices.Select(d => (d.SoundByte, drivers.Block(d.SoundByte + 1))));
+    }
+
+    // A song without an end mark (a hand-made one) is refused: the walk throws a FormatException, as the import's.
+    private static GoldBox.Core.Sound.CokMusicImage? Music(byte[] song, int divisor, IEnumerable<(int SoundByte, byte[]? Block)> blocks) =>
+        CokSong.Walk(song) is { Ticks: 0, Loops: true } ? null : new(song, blocks.Where(b => b.Block is not null && Enum.IsDefined((GoldBox.Core.Sound.CokMusicDevice)b.SoundByte))
+            .DistinctBy(b => b.SoundByte)
+            .ToDictionary(b => (GoldBox.Core.Sound.CokMusicDevice)b.SoundByte, b => b.Block!), divisor);
 
     private static void WriteFile(string path, byte[] b)
     {

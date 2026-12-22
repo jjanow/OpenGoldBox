@@ -50,7 +50,7 @@ view is `cok-view.md`, and the VM handlers are `cok-ecl.md` section 4.1. Anythin
 | **knight order** (1 Crown, 2 Sword, 3 Rose; 0 none) | 0x5C | sheet when knight level > 0; view 0x61 |
 | **deity** (DS:1259: 0 None, 1 Paladine, 2 Majere, 3 Kiri-Jolith, 4 Mishakal, 5 Sirrion, 6 Reorx, 7 Shinare) | 0x5D | sheet when cleric level > 0 |
 | **robe** (DS:12B9: 1 White, 2 Red, 3 Black; 0 none) | 0x5E | sheet when magic-user level > 0 |
-| **knight's cure-disease uses** | 0x5F | only writer effect 0x6E's handler `tpov_0065:3643` (SotSB 0x6D); no reader seen `[?]` |
+| **knight's cure-disease uses** | 0x5F | only writer effect 0x6E's handler `tpov_0065:3643` (SotSB 0x6D); no reader in the program, 0 in the data |
 | age (word) | 0x60 | SotSB's place (0x6E); CHRDATA ages 22–350 |
 | HP max | 0x62 | view 0x76; LOADMON's scale |
 | known spells: one flag byte per spell id, at 0x62 + id | 0x63, 0x6B (ids 1–0x6B) | set at `tpov_00f7:0141`; the shipped books (section 4) |
@@ -73,13 +73,13 @@ view is `cok-view.md`, and the VM handlers are `cok-ecl.md` section 4.1. Anythin
 | usability mask, rolled HP | 0x11A, 0x11B | SotSB's order |
 | cleric slots (levels 1–5) | 0x11C, 5 | CHRDATA5/6 (4 first-level slots for a Mishakal / Majere cleric) |
 | druid slots (levels 1–5) | 0x121, 5 | the ranger's gain to levels 1–3 `tpov_00f7:02a9` (class 4, level > 7, DS:3EE0) |
-| 0x126–0x12A | 5 | `[?]` no reader or writer seen |
+| 0x126–0x12A | 5 | the slot row of class 2 (0x11B + 5·class + level), never used: the knight's slots are computed (`tpov_009a:0700`) |
 | magic-user slots (levels 1–5) | 0x12B, 5 | CHRDATA3, 5 and 6 (2 first-level slots for a level-2 mage) |
 | monster XP base (word), XP per rolled HP | 0x130, 0x132 | view 0xF7 / 0xF9 (SotSB 0x14E / 0x150) |
 | portrait head / body | 0x133, 0x134 | SotSB's order (−30) |
 | icon head, body, order, size, six colours | 0x135–0x13E | SotSB's order |
 | **creature-type flags** (0x80, 0x04, 0x02 with 0xDA), flags 2 (0x01) | 0x13F, 0x140 | `tpov_0065:0a0c`, `:15ad`, `:3825`; 0x140 at `:26e0`, `:3791` |
-| 0x141 | 1 | `[?]` no reader seen |
+| 0x141 | 1 | no reader or writer in the program; 0 in all 88 monster records and the shipped party |
 | item count, item list pointer, readied pointers | 0x142, 0x143, 0x147 (52) | sheet (0x147 / 0x14F); ROB |
 | hands used, save bonus, encumbrance (word) | 0x17B, 0x17C, 0x17D | `:07bb` (0x17D) |
 | next member pointer, combat pointer | 0x17F, 0x183 | the view's party walk; LOADCHAR, PARTYSTR, ADDEP |
@@ -91,7 +91,7 @@ view is `cok-view.md`, and the VM handlers are `cok-ecl.md` section 4.1. Anythin
 
 **Named:** every byte except these, which are raw only:
 - the far pointers (0xE3, 0x143–0x17A, 0x17F, 0x183);
-- `[?]`: 0x126–0x12A and 0x141, 6 bytes (no reader seen, 0 in the shipped party).
+- Unused: 0x126–0x12A and 0x141, 6 bytes (whole program searched s228).
 
 **Not in the record:** a moon. No byte of the shipped party varies the way a moon phase would, and no reader of
 the record takes a phase; the moons are program state (`cok-moons.md`).
@@ -129,7 +129,7 @@ The survey's alignment (section 5) is partly wrong:
 
 - Steel: 2 pieces for characters 1–2 and 1 for characters 3–6; every other coin is 0.
 - Status is 0 (okay) and current HP equals max HP for all six.
-- Index 0 of the race list is Silvanesti Elf (the survey left it `[?]`).
+- Index 0 of the race list is Silvanesti Elf (the survey left it open).
 - Known-spell flags (0x62 + id): the two mages hold 11, 12, 15, 18, 21; the clerics 1, 3, 5, 6; Kal (Mishakal)
   adds 104–106 and Sirrion (Majere) 102 (`CokRecordTests.The_shipped_spell_books_are_flags_by_spell_id`).
 
@@ -149,15 +149,16 @@ the usability mask 0x11A; creation does the same at `tpov_00a4:0eef`. `records/i
    +0x35 bit 0x20, robe 2 (Red) bit 0x10; robe 3 (Black) or none always fails.
 5. "Usable Only By Kender": item type 0x43 (mask 0xFE) needs race 0x5A = 5 (Kender).
 
-Both robe and kender rules are code on the item type, not item bits; the names of types 0x27 and 0x43 are `[?]`.
+Both robe and kender rules are code on the item type, not item bits; the types' names are not needed.
 
 **0x58** (spell study): `tpov_009a:0032` scans memorised slots with bit 0x80 and scrolls (+0x3B) and sets 0, 4 or 6
 at `:015f`; the rest clock `tpov_00af:0d52` counts a tick byte to 12, then decrements 0x58 for each member of the
-party (DS:609A) and at 0 calls `:0b71` / `:0aaf` (result in DS:712D). The tick's unit is `[?]`.
+party (DS:609A) and at 0 calls `:0b71` / `:0aaf` (result in DS:712D). Twelve ticks are an hour (`CampRest.PrepBaseTick`,
+`CokCampRestProgramTests`).
 
 **0x5F** (cure disease): `1 + (f·rec 0x108 + rec 0x100 − 1) / 5`, the old and current knight levels, with f =
 `tpov_00f7:0efb` (1 when the old levels count). Written by effect 0x6E (`tpov_0065:3643`, DS:6D4C in the handler
-table DS:6B94); no reader seen `[?]`.
+table DS:6B94); nothing reads it.
 
 **0xDA** (undead): turning `tpov_0088:1518` keeps the highest 0xDA at or below the turn result. Other readers:
 `tpov_005b:1566`, `tpov_0065:3833` (with 0x13F bit 0x02), `tpov_00db:0e0e`. (`tpov_003e:16b9` and `tpov_00f7:0d1f`
@@ -168,5 +169,5 @@ above level 7, i = 1..3), magic-user 0x12A + i (`:03a4`; rangers above level 7 a
 i = 4..5, at `:02ea`). Spell ids per level:
 DS:4230 [10·level + n].
 
-**0x187** (magic resistance): chance = rec 0x187 + 5·(11 − a level from DS:6B33, via `4c8f:29fe`) `[?]` which level;
+**0x187** (magic resistance): chance = rec 0x187 + 5·(11 − a level from DS:6B33, via `4c8f:29fe`): the casting level;
 a d100 at or below the chance clears DS:6B30 (the spell takes no hold).

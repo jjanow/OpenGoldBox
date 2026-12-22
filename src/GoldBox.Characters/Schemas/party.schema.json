@@ -389,13 +389,22 @@
             ],
             "properties": {
               "order": {
-                "type": "integer"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "deity": {
-                "type": "integer"
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "robe": {
-                "type": "integer"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             }
           },

@@ -231,7 +231,7 @@ def gen_conf(dc, ds, out):
     xc = collections.Counter(r['xcheck'] for r in ru if r['xcheck'])
     xl = collections.Counter(r['conf'] for r in ru if r['xcheck'] == 'disagree')
     t4 = ('Cross-check (rules rows with both partners): CoK → SotSB → Curse (a SotSB-against-Curse run) lands on the '
-          'CoK → Curse partner for %d rows; for %d it lands elsewhere (marked `[?]` in the note; Curse-pair confidence '
+          'CoK → Curse partner for %d rows; for %d it lands elsewhere (marked "via SotSB" in the note; Curse-pair confidence '
           'of those: %s), and for %d the SotSB partner has no Curse partner.'
           % (xc['agree'], xc['disagree'], ', '.join('%s %d' % kv for kv in sorted(xl.items())) or 'none',
              xc['nopair']))

@@ -76,6 +76,6 @@ public static class MenuTitles
     /// <summary>The share of each colour the picture keeps behind the menu's text.</summary>
     public const double Dim = 0.35;
 
-    /// <summary><paramref name="rgb"/> (16 triplets) darkened to <see cref="Dim"/>.</summary>
-    public static byte[] Dimmed(byte[] rgb) => [.. rgb.Take(16 * 3).Select(c => (byte)Math.Round(c * Dim))];
+    /// <summary><paramref name="rgb"/> (16 or 32 triplets) darkened to <see cref="Dim"/>.</summary>
+    public static byte[] Dimmed(byte[] rgb) => [.. rgb.Take(32 * 3).Select(c => (byte)Math.Round(c * Dim))];
 }

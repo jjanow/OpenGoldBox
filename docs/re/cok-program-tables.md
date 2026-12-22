@@ -60,7 +60,8 @@ Crown 5,000 / 10,000 / 18,500 …). Cells past a row's last level are −1.
 
 The slot-gain tables are the rows' tails (row + 0x29 = DS 0x3C8E + 0x63 × row; level × 5 + spell level), as Curse's.
 Rows written: 0, 1, 3, 4, 5, 6, 7, 8. Rows 3 (Crown) and 6 (ranger) are zero at levels 2..12: the Crown does not cast;
-the ranger's slots come from somewhere else (it reads DS 0x3EE0 = row 6's table, all zero) [?]. Totals checked against
+the ranger's slots come from somewhere else (levels above 7 add druid and magic-user slots in code,
+`cok-records.md` section 5 "Slots"; row 6's table is all zero). Totals checked against
 the journal (clerics of good, white robe, knights of the Sword from level 6).
 
 THAC0 locator: OVR 0x160F7 has the same `× 13` reader shape but indexes DS 0x0444 from another byte; only readers whose
@@ -73,25 +74,26 @@ class comes from a local (`mov al,[bp-n]`, OVR 0x21134, 0x3A374 …) count.
   `CokProgramTests.Constitution_class_table_is_located`). Read only by the ability recalculation `tpov_00db:1743`
   (Constitution branch), whose bonus step differs from Curse's `tpov_00e3:17be`: the fighter-type rows are classes 2, 4
   and 7 (Curse 2, 3, 4) and the ranger's extra level compares rec 0x105 with 0xD7. Curse's `ConstitutionHitPoints`
-  does not fit, so a CoK kit leaves `FightKit.CotabClassLevels` null; the port of `:1743` reads this table `[?]`.
+  does not fit, so a CoK kit leaves `FightKit.CotabClassLevels` null; the port of `:1743` reads this table (`CokAbilities`, `CokEffectsProgramTests`).
 - Magic-user slot rows (Curse's DS:44AB, `FightKit.CotabMageSlotRows`): no CoK reader. Curse's item handler
   `tpov_00af:1b04` has no CoK partner (ledger "GONE"); CoK's handler `tpov_00a8:1d96` has no magic-user slot cases
   (`cok-items.md` section 2). Not applicable.
 - Curse's experience table for Restoration (DS:4293, `FightKit.CotabExperienceRows`): Restoration `tpov_00c2:3d68` has
-  no CoK partner (ledger "GONE"). CoK's own experience rows DS:0x3C65 are `FightKit.CokExperienceRows` (above). Not
+  no CoK partner (ledger "GONE"; CoK's spell 56 is an empty routine, `party-tools.md` section 6d). CoK's own experience rows DS:0x3C65 are `FightKit.CokExperienceRows` (above). Not
   applicable.
 
 ## 3. Krynn-only creation tables (spec only, no document)
 
-Read by the creation routine `tpov_00a4:06dd`; there is no document shape for them yet [?]:
+Read by the creation routine `tpov_00a4:06dd`; no rules document holds them; `CokCharacterCreation`
+reads them from the program's data (`CokCharacterCreationProgramTests`):
 
 - Race ability limits DS:0x39E0, race × 16: STR min at +g, STR max at +2+g, exceptional STR max at +4+g (g =
   gender), then INT, WIS, DEX, CON, CHA min/max pairs at +6..+0x0F.
 - Class minimum abilities DS:0x3BDF, class × 6.
 - Starting age DS:0x3AB9, race × 0x20: word base + dice count × sides in three groups (+0/+2/+3, +8/+0x0A/+0x0B,
-  +0x14/+0x16/+0x17); which group is which class family [?].
+  +0x14/+0x16/+0x17); the class picks the group in `:06dd` (ported).
 - Age category limits DS:0x3B99, race × 10 (5 words).
-- DS:0x3C45, one byte per class (3F 3F 3F 01 15 3F 0E 01): allowed alignments as bits [?].
+- DS:0x3C45, one byte per class (3F 3F 3F 01 15 3F 0E 01): allowed alignments as bits (ported).
 - Cleric known-spell lists DS:0x4230 (+10 × spell level + i), located (`CokProgramOffsets.ClericSpellLists`), not
   written.
 
@@ -104,10 +106,10 @@ Read by the creation routine `tpov_00a4:06dd`; there is no document shape for th
 - Camp menu strings at DS:0x04EE (not catalogued).
 - No moon table was seen among the tables above.
 
-## 5. Open ([?])
+## 5. Open
 
-Ranger spell slots; documents for section 3's
-tables; thief race rows vs. CoK races.
+Nothing that changes play (s228): ranger slots, section 3's tables and the thief race rows are ported
+(`CokRecalc`, `CokCharacterCreation`). Section 3's tables have no document shape.
 
 ## s218 result
 

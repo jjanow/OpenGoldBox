@@ -152,6 +152,6 @@ public static class CokMoons
         1 => "waxing",
         2 => "high sanction",
         3 => "waning",
-        _ => "phase " + phase, // [?] a script-written value above 3: the readers treat it as no bonus
+        _ => "phase " + phase, // never set (no script writes a phase): the readers treat it as no bonus
     };
 }

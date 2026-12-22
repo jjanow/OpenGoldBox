@@ -3,7 +3,7 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 // CoK v1.2's effect handlers of lane S2 (s222): the tpov_0065 variants that still fell back to Curse's ports with a
-// "[?] a CoK variant not ported" note (ids 15, 23, 34, 35, 44, 62, 63), each read from CoK's routine (cok12) beside
+// "a CoK variant not ported" note (ids 15, 23, 34, 35, 44, 62, 63), each read from CoK's routine (cok12) beside
 // Curse's partner (cotab13). Oracle: tools/scripts/cok_effects_e3_oracle.py (CokEffectsE3Tests). Cells as group D2's.
 public sealed partial class EffectHandlers
 {

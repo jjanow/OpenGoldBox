@@ -23,7 +23,7 @@ public sealed partial class FightKit
     /// <summary>
     /// CoK's experience rows DS:3C65, 10 rows × 0x63 bytes (rules/experience.json encoded, the slot gains in the
     /// rows' tails when rules/levelStats.json carries them). Curse's <see cref="CotabExperienceRows"/> (8 rows) stays
-    /// null on a CoK kit until Restoration's CoK reading is checked (<c>[?]</c>).
+    /// null on a CoK kit (CoK's cures are the party tools' own matter, docs/party-tools.md).
     /// </summary>
     public byte[]? CokExperienceRows { get; init; }
 }

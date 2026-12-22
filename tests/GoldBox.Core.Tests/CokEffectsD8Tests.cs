@@ -203,7 +203,22 @@ public class CokEffectsD8Tests
             k.Fx.CokD4Trace = (name, who, a) => got.Add(Got(k, name, who, a));
             var carrier = k.Recs[t.GetProperty("carrier").GetInt32()];
 
+            var flights = new List<FlightAnimation>();
+            k.Fight.State.Flight = flights.Add;
+
             var cell = k.Fx.CokCallHandlerVar(71, carrier, new byte[EclCharacter.EffectRecordSize], false);
+
+            // the bolt tpov_00e6:1ba6(0x1E, 1, carrier's square, the new first target's square): COMSPR 5's first picture
+            if (ReferenceEquals(cell, carrier) || k.Spells.Targets.Count == 0)
+                Assert.Empty(flights);
+            else
+            {
+                var bolt = Assert.Single(flights);
+                var (from, to) = (t.GetProperty("places")[t.GetProperty("carrier").GetInt32()], t.GetProperty("places")[Array.IndexOf(k.Recs, k.Spells.Targets[0])]);
+                Assert.Equal((from[0].GetInt32(), from[1].GetInt32(), to[0].GetInt32(), to[1].GetInt32()), (bolt.FromX, bolt.FromY, bolt.ToX, bolt.ToY));
+                Assert.Equal(30, bolt.DelayMs);
+                Assert.Equal([new FlightFrame(5, false, false)], bolt.Frames);
+            }
 
             var outObj = t.GetProperty("out");
             var want = outObj.GetProperty("calls").EnumerateArray().Select(c => Want(c, "roll")).Where(s => s != "").ToList();

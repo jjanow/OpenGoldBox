@@ -120,8 +120,8 @@ public sealed partial class EffectHandlers
         int distance;
         if (other is null || Geometry is null)
         {
-            // [?] a nil other creature: the program measures to a nil record (garbage); taken as far here
-            Diag("[?] CoK handler 7 (tpov_0065:0208) without an other creature or geometry: the far branch");
+            // a nil other creature: the program measures to a nil record (garbage); taken as far here
+            Diag("CoK handler 7 (tpov_0065:0208) without an other creature or geometry: the far branch");
             distance = 0xFF;
         }
         else
@@ -408,8 +408,9 @@ public sealed partial class EffectHandlers
     /// (DS:31B9 + 16·DS:6B33, <see cref="SpellInfo.Area"/>) below 8, or that byte above 14: "reflects the spell"
     /// (CS:2391, row 10, no pause) on the carrier, the aim DS:710F / DS:7110 := the caster's (DS:6096) square, every
     /// entry of the target list (DS:6FEA count, far pointers from DS:6FEB) that is the carrier becomes the caster, the
-    /// sound <c>tpov_00e6:1b5b</c>(0x12) and the bolt <c>tpov_00e6:1ba6</c>(0x1E, 1, carrier square, first target's
-    /// square) (display, <see cref="CokReflected"/>). The program then sets its caller's creature variable to the
+    /// moving picture made (<c>tpov_00e6:1b5b</c>(0x12): cell 0x12 = COMSPR 5, as the cast's; not a sound) and its flight
+    /// <c>tpov_00e6:1ba6</c>(0x1E, 1, carrier square, first target's square), one frame, 30 ms. No cue word is pushed here
+    /// or in either routine: a reflected spell is silent in the program (docs/re/sound.md section 13.5). The program then sets its caller's creature variable to the
     /// caster (the handler's record is a var parameter): the rest of the class and the caller's damage or effect land
     /// on the caster (<see cref="CokSetVar"/>, EffectHandlers.CokS4.cs).
     /// </summary>
@@ -432,18 +433,14 @@ public sealed partial class EffectHandlers
         for (int i = 0; i < s.Targets.Count; i++)
             if (ReferenceEquals(s.Targets[i], c))
                 s.Targets[i] = a;
-        CokD4Trace?.Invoke("sound", c, [0x12]);
-        CokReflected?.Invoke(c, s.Targets.Count > 0 ? s.Targets[0] : null);
+        CokD4Trace?.Invoke("sound", c, [0x12]); // the oracle's name for the picture call 1b5b(0x12); it makes no sound
+        CotabFly(c, s.Targets.Count > 0 ? s.Targets[0] : null, (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         CokSetVar(a); // tpov_0065:24d0: *var = DS:6096 (the caster)
     }
 
     /// <summary>[Test seam] Handler 67's ready / unready call (<c>tpov_00a8:1ea7</c>) is only traced, as the oracle
     /// traps it (cok_effects_d8_oracle.py).</summary>
     internal bool CokD8UnreadyTraced { get; set; }
-
-    /// <summary>Display hook (no game state): handler 71's sound and bolt from the carrier to the (new) first target
-    /// (<c>tpov_00e6:1b5b</c>(0x12), <c>tpov_00e6:1ba6</c>(0x1E, 1, ...)).</summary>
-    public Action<EclCharacter, EclCharacter?>? CokReflected { get; set; }
 
     /// <summary>
     /// <c>tpov_0065:26a5</c> (id 74): on 1d20 = 1 the spell routine table's entry 41 (<c>CALLF [DS:6EDE]</c>, no

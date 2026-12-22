@@ -148,7 +148,7 @@ public sealed partial class PorGame
     /// vector), not through the area loop's entry: CoK's inits skip their LOADFILES when $4BF2 already names the block
     /// (block 32: <c>COMPARE [$4BF2],#32 / IFEQ / EXIT</c>, the loaded-game case whose map the loader brings). Without a
     /// NEWECL $4BF2 := the block (the loop's store), then the first command read. A NEWECL in the init is left pending
-    /// (PoR's <see cref="Enter"/>; whether CoK's loop follows it at once here is not read [?]).
+    /// (PoR's <see cref="Enter"/>; CoK's area loop tpov_003e:3c28 is Curse's step for step, cok-ecl.md section 7.13).
     /// </summary>
     public static PorGame EnterCok(IGameContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player,
         uint seed, Action<PorGame>? started = null, EclParty? party = null)

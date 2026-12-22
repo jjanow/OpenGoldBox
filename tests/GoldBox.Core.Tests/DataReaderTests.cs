@@ -52,6 +52,17 @@ public class DaxFileTests
         Assert.Throws<DaxFormatException>(() => dax.Block(1));
     }
 
+    /// <summary>A cut-short file's message names it, for the block it opens on and for the one it decodes.</summary>
+    [Fact]
+    public void A_format_error_names_the_file()
+    {
+        var whole = BuildDax((5, [1, 7, 7], 2));
+        var cut = Assert.Throws<DaxFormatException>(() => new DaxFile(whole[..^1], "/games/cok/GEO2.DAX"));
+        Assert.Equal("GEO2.DAX: block 5 lies outside the file", cut.Message);
+        var bad = new DaxFile(BuildDax((5, [1, 7, 7], 3)), "/games/cok/GEO2.DAX");
+        Assert.StartsWith("GEO2.DAX: block 5: ", Assert.Throws<DaxFormatException>(() => bad.Block(5)).Message);
+    }
+
     [Fact]
     public void Bad_index_is_rejected()
     {

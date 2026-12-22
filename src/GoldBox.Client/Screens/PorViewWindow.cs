@@ -170,6 +170,8 @@ public sealed class PorViewWindow : ViewWindow
     {
         if (big.Id != 0xFF)
             _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
+        if (CokOverland.MarkerCell(_game.Memory, big.Id) is var (markerColumn, markerRow))
+            _art.Pictures.DrawOverlandMarker(f, markerColumn * 8, markerRow * 8);
         if (big.PartyListOver)
         {
             // The switch's end drew the list over the picture (tpov_00ed:0798; DOSBox-X s127): cells 17–38 of each
@@ -320,8 +322,7 @@ public sealed class PorViewWindow : ViewWindow
             // modes 2 and 6; DOSBox-X s112, the loot after an overland fight: PIC 1 in the box): no view under it.
             // The end game (DS:4FD3 = 7, tpov_00ac:111c) draws its PICs at (3, 3) whatever the view.
             // Curse's CLEARBOX draws the 3D layout outdoors too (script 80's town entry): its box blank or a PIC in it.
-            // CoK's town menus (script 17: $4BE6 = 0 over a map) leave the shop with the box blank and draw no PICTURE
-            // before the next menu: the box stays blank.
+            // CoK's town menus (script 17: $4BE6 = 0 over a map) draw no view either: the box holds the script's PICTURE.
             if (_game.Content.Game != GoldBox.Data.Games.GameProfiles.Cok && !(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null
                     || _game.Memory.GameMode == GoldBox.Core.Game.CotabEndGame.InterfaceState
                     || _game.Memory.BigPictureShown is null)))
@@ -346,8 +347,10 @@ public sealed class PorViewWindow : ViewWindow
             KeepView(f);
         }
         // SotSB's shop and temple (tpov_0151:3031 mode 1) draw the loaded PIC set's first frame at (3, 3) again, not a
-        // blank box (DOSBox-X s156: the shopkeeper's picture under the shop's menu).
-        bool venueBlank = _player.Interface == Venue.Shop && !SotsbPictures.Applies(_game.Memory);
+        // blank box (DOSBox-X s156: the shopkeeper's picture under the shop's menu). CoK's tpov_00e6:2c17 mode 1 the same
+        // with $4BE6 = 0; with a view it draws the last head + body.
+        bool venueBlank = _player.Interface == Venue.Shop && !SotsbPictures.Applies(_game.Memory)
+            && !GoldBox.Core.Game.EncounterHost.VenueKeepsPicture(_game.Memory);
         if (ShownPicture is null || _player.ViewBlanked || venueBlank)
             _pictureOnScreen = null;
         if (_player.ViewBlanked && OverlandUi.Shown(_game))

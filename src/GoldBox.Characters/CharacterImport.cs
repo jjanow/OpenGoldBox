@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GoldBox.Data.Module;
+using GoldBox.Data.Module.Cok;
+using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Characters;
@@ -10,7 +12,7 @@ public static class CharacterFormats
 {
     public static IReadOnlyList<ICharacterCodec> All { get; } =
         [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new SotsbCharacterCodec(),
-         new PodCharacterCodec()];
+         new PodCharacterCodec(), new CokCharacterCodec()];
 
     public static ICharacterCodec Get(string format) =>
         All.FirstOrDefault(c => c.Format == format) ?? throw new FormatException(
@@ -24,6 +26,7 @@ public static class CharacterFormats
         PorAmigaCharacterCodec.RecordSize => Get(PorAmigaCharacterCodec.FormatId),
         SotsbCharacterCodec.RecordSize => Get(SotsbCharacterCodec.FormatId),
         PodCharacterCodec.RecordSize => Get(PodCharacterCodec.FormatId),
+        CokCharacterCodec.RecordSize => Get(CokCharacterCodec.FormatId),
         _ => null,
     };
 }
@@ -32,14 +35,15 @@ public static class CharacterFormats
 /// Reads characters from any file the manager accepts (docs/character-format.md "Import"): a canonical character or
 /// party file, a game's character record (PoR <c>.SAV</c> / <c>.CHA</c> with its <c>.ITM</c> / <c>.SPC</c>; Curse
 /// <c>.SAV</c> / <c>.GUY</c> with <c>.SWG</c> / <c>.FX</c>; PoR Amiga <c>.sav</c> / <c>.cha</c> with <c>.itm</c> /
-/// <c>.spc</c>), a whole original save game of any of them (<c>SAVGAMx.DAT</c>:
+/// <c>.spc</c>; Champions of Krynn <c>.SAV</c> / <c>.WHO</c> with <c>.STF</c> / <c>.SFX</c>), a whole original save game of any of them (<c>SAVGAMx.DAT</c>:
 /// its party), the Client's engine saves and party-menu roster files.
 /// </summary>
 public static class CharacterImport
 {
     /// <summary>
     /// The character files of a game's folder, in name order: the save games (<c>SAVGAMx.DAT</c>), their members
-    /// (<c>CHRDATxn.SAV</c>), PoR's roster files (<c>NAME.CHA</c>) and Curse's (<c>NAME.GUY</c>), any case; PoR Amiga's
+    /// (<c>CHRDATxn.SAV</c>), the roster files of PoR (<c>NAME.CHA</c>), Curse
+    /// (<c>NAME.GUY</c>), Silver Blades and Champions of Krynn (<c>NAME.WHO</c>, told apart by size), any case; PoR Amiga's
     /// (the same names in lower case) are told from DOS's by their size when read.
     /// </summary>
     public static List<string> GameFolderFiles(string dir) =>
@@ -49,7 +53,7 @@ public static class CharacterImport
                         && (n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".DAT", StringComparison.Ordinal)
                             || n.StartsWith("CHRDAT", StringComparison.Ordinal) && n.EndsWith(".SAV", StringComparison.Ordinal)
                             || n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".PTY", StringComparison.Ordinal)
-                            || n.EndsWith(".PC", StringComparison.Ordinal)
+                            || n.EndsWith(".PC", StringComparison.Ordinal) || n.EndsWith(".WHO", StringComparison.Ordinal)
                             || n.EndsWith(".CHA", StringComparison.Ordinal) || n.EndsWith(".GUY", StringComparison.Ordinal)))
             .Order(StringComparer.OrdinalIgnoreCase),
     ];
@@ -88,6 +92,11 @@ public static class CharacterImport
             return [.. PorAmigaCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorAmigaCharacterCodec.FormatId, n))];
         if (size == GoldBox.Data.Module.Pod.PodSaveGame.Size && name.EndsWith(".PTY", StringComparison.OrdinalIgnoreCase))
             return [.. PodCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PodCharacterCodec.FormatId, n))];
+        if (size == CokSaveGame.Size && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
+            // Silver Blades' save has the same size: each member's record size names its game
+            return [.. CokCharacterFiles.MemberFiles(path).SelectMany(Read)];
+        if (CharacterFormats.ByRecordSize((int)size) is { Format: CokCharacterCodec.FormatId })
+            return [Decode(CokCharacterCodec.FormatId, CokCharacterFiles.Read(path))];
         if (CharacterFormats.ByRecordSize((int)size) is { Format: SotsbCharacterCodec.FormatId })
         {
             var (who, stf, sfx) = PodCharacterFiles.ReadSotsbFiles(path);
@@ -105,6 +114,18 @@ public static class CharacterImport
         throw new FormatException($"{path}: not a character file the manager knows ({size} bytes)");
     }
 
+    /// <summary>A member of an engine save or a file of the party menu's roster, of the game its record size names; hit
+    /// points above 255 (<see cref="SavedCharacter.HitPoints"/>) come back whole.</summary>
+    public static CharacterDocument FromSaved(SavedCharacter m)
+    {
+        var codec = CharacterFormats.ByRecordSize(m.Raw.Length)
+            ?? throw new FormatException($"a {m.Raw.Length}-byte character record is of no game the manager knows");
+        var c = codec.Decode(new NativeCharacter([.. m.Raw], [.. (m.Items ?? []).Select(i => i.Raw.ToArray())],
+            [.. (m.Effects ?? []).Select(e => e.Raw.ToArray())]));
+        return m.HitPoints is { } hp
+            ? c with { HitPoints = new HitPoints { Current = hp.Current, Max = hp.Max, Rolled = hp.Rolled } } : c;
+    }
+
     private static CharacterDocument Decode(string format, NativeCharacter n) => CharacterFormats.Get(format).Decode(n);
 
     private static List<CharacterDocument> ReadJson(string path)
@@ -117,10 +138,9 @@ public static class CharacterImport
         if (format == PartyDocument.CurrentFormat)
             return CharacterLibrary.ReadParty(path).Members;
         if (node.ContainsKey("party") && node.ContainsKey("module"))
-            return [.. PorCharacterFiles.ReadEngineSaveParty(path).Select(n => Decode(PorCharacterCodec.FormatId, n))];
+            return [.. (PorEngineSave.Read(path).Party ?? []).Select(FromSaved)];
         if (node.ContainsKey("raw"))
-            return [Decode(PorCharacterCodec.FormatId,
-                PorCharacterFiles.FromSaved(JsonSerializer.Deserialize<SavedCharacter>(node, ModuleJson.Options)!))];
+            return [FromSaved(JsonSerializer.Deserialize<SavedCharacter>(node, ModuleJson.Options)!)];
         throw new FormatException($"{path}: not a character, party, engine save or roster file");
     }
 }

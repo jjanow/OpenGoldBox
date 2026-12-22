@@ -429,12 +429,12 @@ public static class EclProfiles
         // ids decide (cok-ecl.md section 5, s217): ECL and GEO ids are unique, WALLDEF, ITEM and MON repeat. The art
         // (s218, survey-cok.md section 4): 8X8D repeats ids 11 and 23 ("tile"), PIC and CPIC ("picture"), SPRIT
         // ("sprite"); HEAD/BODY repeat too (no kind name). Art is banked by the file's digit in its path (art/dos/pic/2/…).
-        // [?] PIC, CPIC and SPRIT's name builders are not read (8X8D's is): picture and sprite rest on the repeated ids.
+        // PIC, CPIC and SPRIT's builders (tpov_0105:00e4, :05b9, :07ed, tpov_011f:01d0) use the disk byte too (read s228).
         BankedKinds = new HashSet<string> { "wallset", "monster", "itemList", "treasureList", "effectList", "tile", "picture", "sprite" }.ToFrozenSet(),
         DiskCheckedKinds = new HashSet<string> { "script", "map" }.ToFrozenSet(),
         // The area loop tpov_003e:3c28 and the switch tpov_003e:3b47 (s221 B, cok-ecl.md section 1.5): Curse's
         // tpov_003c:3758 / :3677 on CoK's cells, step for step. The command read tpov_0092:09ec, its cancel cell and the
-        // doors are tpov_0092's (cok-explore.md); DS:4B57, the loop's stop, has no PROGRAM id here [?].
+        // doors are tpov_0092's (cok-explore.md); DS:4B57, the loop's stop, is set by no PROGRAM id.
         AreaLoop = new EclAreaLoopRules
         {
             ScriptSwitch = EclScriptSwitchShape.Cotab,

@@ -3,6 +3,7 @@ using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
 using GoldBox.Data.Module;
+using GoldBox.Data.Module.Cok;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Tests;
@@ -31,7 +32,9 @@ public sealed class CokHallFlowTests
         public readonly ClientArt ScreenArt;
 
         /// <param name="live">Questions go to the runner (a screen answers them), not to the scripted answers.</param>
-        public Rig(bool live = false)
+        /// <param name="library">The character manager's library, or null: no manager source.</param>
+        /// <param name="characterImport">The module's <c>features.characterImport</c>.</param>
+        public Rig(bool live = false, GoldBox.Characters.CharacterLibrary? library = null, bool characterImport = true)
         {
             var content = GameModule.OpenContent(ModuleDir.Value);
             PorGame? game = null;
@@ -67,6 +70,8 @@ public sealed class CokHallFlowTests
                     Program = () => tables,
                     Hall = game,
                 },
+                AddFrom = new AddRosters { Library = library },
+                CharacterImport = characterImport,
                 SaveSlots = () => ['A'],
                 Resources = player.Resources,
             };
@@ -233,5 +238,71 @@ public sealed class CokHallFlowTests
         Assert.False(string.IsNullOrWhiteSpace(note.BottomLine?.Text));
         Pass();
         Assert.Equal(0, host.Pops);
+    }
+
+    /// <summary>Add from the character manager: the library's Champions characters only (the game takes no other game's:
+    /// Add tpov_00a4:37a2 lists its own 409-byte files), loaded as a roster file is, HP above 255 whole.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void Add_from_the_manager_joins_a_champions_character() => AddFromManager(true);
+
+    /// <summary>A module that forbids other games' characters still offers the manager's own ones.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void Add_from_the_manager_stays_without_character_import() => AddFromManager(false);
+
+    private static void AddFromManager(bool characterImport)
+    {
+        using var temp = new TempFolder();
+        var lib = new GoldBox.Characters.CharacterLibrary(temp.Path);
+        var dir = Environment.GetEnvironmentVariable("GOLDBOX_COK_DIR")!;
+        var shipped = Directory.EnumerateFiles(dir).First(f => Path.GetFileName(f).Equals("CHRDATA3.SAV", StringComparison.OrdinalIgnoreCase));
+        var mage = GoldBox.Characters.CharacterImport.Read(shipped).Single();
+        lib.Put(mage with { HitPoints = mage.HitPoints with { Max = 300, Current = 290 } }, "import");
+        var por = GoldBox.Characters.PorCharacterCodec.Template();
+        (por[0], por[1]) = (1, (byte)'P');
+        lib.Put(new GoldBox.Characters.PorCharacterCodec().Decode(new GoldBox.Characters.NativeCharacter(por, [], [])), "import");
+        var npc = mage.Native!.Record.ToArray();
+        (npc[1], npc[0xE7]) = ((byte)'N', 0x80);
+        lib.Put(new GoldBox.Characters.CokCharacterCodec().Decode(new GoldBox.Characters.NativeCharacter(npc, [], [])), "import");
+        using var rig = new Rig(library: lib, characterImport: characterImport);
+        rig.Run(HallEntry.Add, 1, new ListAnswer(PickRequest.RowChosen, 0), new ListAnswer(1, 0));
+        var lists = rig.Asked.OfType<PickRequest>().ToList();
+        Assert.Equal([ShellAdd.Krynn, ShellAdd.Manager], lists[0].Rows);
+        Assert.Equal([mage.Name.TrimEnd()], lists[1].Rows.Select(x => x.TrimEnd()));   // not the Pool of Radiance character, not the NPC
+        var joined = rig.Flow.Party.Members[^1];
+        Assert.Equal(2, rig.Flow.Party.Members.Count);
+        Assert.Equal((mage.Name, 290, 300, mage.Items.Count), (joined.Name, joined.Hp, joined.HpMax, joined.Items.Count));
+        Assert.Equal(CokSaveGame.RecordFileSize, joined.Record.Length);
+        Assert.Equal(3, lib.List().Count());   // the library keeps its copy
+    }
+
+    /// <summary>The manager's rows leave NPCs out where the game's own Add list does; PoR's list tests no NPC byte.</summary>
+    [Theory]
+    [InlineData("por-dos", 0x84, "por-dos", true)]
+    [InlineData("por-dos", 0x84, "cotab-dos", false)]
+    [InlineData("cotab-dos", 0xF7, "cotab-dos", false)]
+    [InlineData("cotab-dos", 0xF7, "sotsb-dos", false)]
+    [InlineData("sotsb-dos", 0xFF, "sotsb-dos", false)]
+    [InlineData("sotsb-dos", 0xFF, "pod-dos", false)]
+    [InlineData("pod-dos", 0x147, "pod-dos", false)]
+    [InlineData("cok-dos", 0xE7, "cok-dos", false)]
+    public void The_manager_source_leaves_npcs_out(string format, int npcByte, string game, bool listed)
+    {
+        using var temp = new TempFolder();
+        var lib = new GoldBox.Characters.CharacterLibrary(temp.Path);
+        var codec = new GoldBox.Characters.TransferContext().Codec(format);
+        foreach (var (letter, flag) in new[] { ('A', 0x7F), ('B', 0x80), ('C', 0xB2) })
+        {
+            var r = new byte[format switch { "por-dos" => 285, "cotab-dos" => 422, "sotsb-dos" => 439, "pod-dos" => 510, _ => 409 }];
+            (r[0], r[1], r[npcByte]) = (1, (byte)letter, (byte)flag);
+            lib.Put(codec.Decode(new GoldBox.Characters.NativeCharacter(r, [], [])), "import");
+        }
+        var rows = new AddRosters { Library = lib }.Manager(game, format, "", []).Select(c => c.Name).Order();
+        Assert.Equal(listed ? ["A", "B", "C"] : ["A"], rows);
+    }
+
+    private sealed class TempFolder : IDisposable
+    {
+        public string Path { get; } = Directory.CreateTempSubdirectory("goldbox-cok-lib-").FullName;
+        public void Dispose() => Directory.Delete(Path, true);
     }
 }

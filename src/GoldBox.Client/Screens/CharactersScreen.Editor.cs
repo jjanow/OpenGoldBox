@@ -4,7 +4,7 @@ using GoldBox.Characters;
 namespace GoldBox.Client.Screens;
 
 /// <summary>
-/// The character manager's editor (docs/character-format.md §10, <see cref="CharacterEditor"/>): abilities, levels, hit
+/// The character manager's editor (docs/character-format.md section 10, <see cref="CharacterEditor"/>): abilities, levels, hit
 /// points, experience, age, status, known spells, items and effects of a library character, each inside what its record
 /// holds. Left / right (keys, d-pad, stick) or a click on the − / + marks step a value; Confirm or a click toggles or
 /// opens. Nothing is stored until SAVE, which marks the character edited and writes an "edit" history entry with every
@@ -17,6 +17,12 @@ public sealed partial class CharactersScreen
 
     /// <summary>Item names from a record (the engine's naming), for the editor's item list; null = type numbers.</summary>
     public Func<byte[], string>? ItemName { get; init; }
+
+    /// <summary>The names above are Champions of Krynn's (the running game): its spell and item word numbers are its own,
+    /// so they name its characters' only, and the other games' names never do.</summary>
+    public bool CokNames { get; init; }
+
+    private static bool IsCok(CharacterDocument c) => c.Native?.Format == CokCharacterCodec.FormatId;
 
     private CharacterDocument? _draft;
     private readonly List<CharacterEditor.Change> _draftChanges = [];
@@ -111,6 +117,21 @@ public sealed partial class CharactersScreen
         int si = Math.Max(0, statuses.ToList().IndexOf(c.Status));
         StepRow($"STATUS  {c.Status.ToUpperInvariant()}",
             up => Edit($"status={statuses[(si + (up ? 1 : statuses.Count - 1)) % statuses.Count]}"));
+        if (IsCok(c))
+        {
+            void KrynnRow(string field, string cls, string? value, IReadOnlyList<string> terms)
+            {
+                if (value is null && c.Classes.All(x => x.Class != cls))
+                    return;
+                string[] all = ["none", .. terms];
+                int at = Math.Max(0, Array.IndexOf(all, value));
+                StepRow($"{field.ToUpperInvariant(),-8}{(value ?? "none").ToUpperInvariant()}",
+                    up => Edit($"{field}={all[(at + (up ? 1 : all.Length - 1)) % all.Length]}"));
+            }
+            KrynnRow("order", "knight", c.Krynn?.Order, CharacterTerms.KnightOrders);
+            KrynnRow("deity", "cleric", c.Krynn?.Deity, CharacterTerms.Deities);
+            KrynnRow("robe", "magic-user", c.Krynn?.Robe, CharacterTerms.Robes);
+        }
         if (c.Spells is { } sp)
             rows.Add(($"SPELLS: {N(sp.Known.Count)} KNOWN", () => Open(SpellsPage(0))));
         rows.Add(($"ITEMS: {N(c.Items.Count)}", () => Open(ItemsPage())));
@@ -164,8 +185,8 @@ public sealed partial class CharactersScreen
         {
             int s = id;
             bool known = sp.Known.Contains(s);
-            // ids 1..56 are PoR's spells in both tables (Curse's 57..100 are its own: no names here)
-            string name = s <= PorCharacterCodec.SpellCount && SpellName?.Invoke(s) is { Length: > 0 } nm
+            // ids 1..56 are PoR's spells in both tables (Curse's 57..100 are its own: no names here); Champions' are its own
+            string name = IsCok(c) == CokNames && (CokNames || s <= PorCharacterCodec.SpellCount) && SpellName?.Invoke(s) is { Length: > 0 } nm
                 ? nm.Trim().ToUpperInvariant() : "SPELL";
             rows.Add(($"{N(s),3} {Fit(name, 22),-22} {(known ? "KNOWN" : "-")}", Then(() => Edit(known ? $"spell-={N(s)}" : $"spell+={N(s)}"))));
         }
@@ -177,7 +198,7 @@ public sealed partial class CharactersScreen
     {
         // an Amiga item (65 bytes) is named through its DOS view: same fields, same word ids
         var raw = it.Raw is { Length: PorAmigaLayout.ItemSize } a ? PorAmigaLayout.ItemDosView(a) : it.Raw;
-        string name = ItemName is { } f && raw is { Length: PorCharacterCodec.ItemSize } ? f(raw).Trim() : $"TYPE {N(it.Type)}";
+        string name = ItemName is { } f && it.Table == CokCharacterCodec.TableId == CokNames && raw is { Length: PorCharacterCodec.ItemSize } ? f(raw).Trim() : $"TYPE {N(it.Type)}";
         return $"{(it.Readied ? "*" : " ")}{Fit(name.ToUpperInvariant(), 24),-24} {(it.Plus >= 0 ? "+" : "")}{N(it.Plus)}";
     }
 
@@ -213,7 +234,8 @@ public sealed partial class CharactersScreen
         StepRow($"COUNT      {N(it.Count)}", up => Edit($"item.{at}.count={N(it.Count + (up ? 1 : -1))}"));
         StepRow($"VALUE      {N(it.Value)}", up => Edit($"item.{at}.value={N(it.Value + (up ? 10 : -10))}"));
         rows.Add(($"READIED    {(it.Readied ? "YES" : "NO")}", Then(() => Edit($"item.{at}.readied={(it.Readied ? "no" : "yes")}"))));
-        rows.Add(($"IDENTIFIED {(it.HiddenMask == 0 ? "YES" : "NO")}", Then(() => Edit($"item.{at}.identified={(it.HiddenMask == 0 ? "no" : "yes")}"))));
+        bool identified = ItemIdentification.Identified(it);
+        rows.Add(($"IDENTIFIED {(identified ? "YES" : "NO")}", Then(() => Edit($"item.{at}.identified={(identified ? "no" : "yes")}"))));
         rows.Add(($"CURSED     {(it.Cursed ? "YES" : "NO")}", Then(() => Edit($"item.{at}.cursed={(it.Cursed ? "no" : "yes")}"))));
         rows.Add(("REMOVE THE ITEM", () =>
         {

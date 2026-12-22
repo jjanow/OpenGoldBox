@@ -100,7 +100,8 @@ public static partial class CokFight
         };
     }
 
-    /// <summary>The kit's stand-in recalculation: leaves the record as it is (<c>[?]</c>, see <see cref="FightKit.Recalculate"/>).</summary>
+    /// <summary>The kit's stand-in recalculation: leaves the record as it is; only for a kit without the program's
+    /// recalculation tables (a module imported before rules/recalc.json, s227).</summary>
     public static void NoRecalculation(EclCharacter c) { }
 
     /// <summary>

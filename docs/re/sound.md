@@ -1922,8 +1922,9 @@ of the 8 tracks (past track 0's end at tick 5,899); fixture `pod/amiga-v1.0/mx_p
 
 ## 13. Champions of Krynn DOS v1.2 (P)
 
-Read from the program only (cok12 Ghidra project, s218 lane D); no emulator check yet `[?]`. Module import:
-`CokSound` (`src/GoldBox.Data/Module/Cok/CokSound.cs`), tests `CokSoundTests`.
+Read from the program (cok12 Ghidra project, s218 lane D, s228 lane S); the music drivers and the sound unit run under
+unicorn and compared write for write (s228); no DOSBox-X capture. Module import: `CokSound`
+(`src/GoldBox.Data/Module/Cok/CokSound.cs`), engine `CokMusic.cs`, Client `CokClientSound`.
 
 ### 13.1 What CoK plays, and the device pick
 
@@ -1992,7 +1993,7 @@ Header, as the drivers read it at start:
 | 0x47 | 4 signed | Tandy transpose (semitones) | -48,-60,-48,0 |
 | 0x4B | 1 | speaker channel | 1 |
 | 0x4C | 1 signed | speaker transpose | -24 |
-| 0x4D-0x7C | 48 | read by no driver `[?]` | |
+| 0x4D-0x7C | 48 | read by no driver (all five read in full, s228) | |
 
 Events: a MIDI status byte (bit 7 set), or running status when a data byte comes first; two data bytes for 8x / 9x /
 Ax / Bx / Ex, one for Cx / Dx; then a delay byte in timer ticks (0 = the next event at once). 0xFC ends the list: a
@@ -2000,20 +2001,227 @@ following 0x80 loops to the start word, anything else stops. AdLib handles C0 / 
 the rest; Roland skips B0 and D0, maps C0 through its table at driver offset 0x14 and sends the rest.
 
 CoK's song: 3,699 events (C0 x7, 90 x1,846, 80 x1,846; channels 1-5), 7,860 ticks (about 143.9 s at 54.6 Hz),
-ending `FC 81` at exactly byte 14,064: it plays once and stops. Roland program map and C/MS rhythm voices in detail
-`[?]`.
+ending `FC 81` at exactly byte 14,064: it plays once and stops.
 
-### 13.5 Effects `[?]` (not imported)
+Read in s228 (each driver's code in full; the port is `CokMusicDriver` and its five classes):
 
-START also holds PoR's PC speaker / Tandy effect driver (timer divisor 5041 at `root:916f`, ports 42h / C0h around
-`root:9145`-`9340`) and a Curse / SotSB-style command unit at `root:7EA0` (install `root:7F5A`), gated by DS:5780 (no
-effects during the title): command 0 off, 1 on, 255 uninstall, 2..12 = tune command - 1 (the Tandy programmer in
-mode 3, the speaker otherwise, nothing in mode 5), 15 = a countdown of 1388h. ECL 0xB203 (cok-ecl.md) picks the
-sound words DS:1E5C / 1E5E. Whether `SotsbSound.FromProgram` reads CoK's tune table was not tried: a follow-up.
+- **Roland.** The 60 bytes at driver offset 0x14 map a song program to an MT-32 timbre number. Only a program event
+  with its own status byte goes through it; one under running status is sent unmapped. B0 and D0 events are skipped,
+  channels whose enable byte is not 1 too. The start sends a reset (`7F 00 00 00`) and a system area set-up at
+  `10 00 01` (reverb, partials, channels), then controller 7 for all 16 channels.
+- **C/MS rhythm.** A voice on channel 9 is set to noise (register 15h; the others' tone bits in 14h) and answers one
+  drum note (table 0x193: 2Ah on voice 2, 24h on 5, 26h on 8) at the rate of table 0x19F (register 16h, generator by
+  0x2A1), with the instrument of table 0x1AB set at the start. CoK's song has no channel 9 event, so they never sound.
+- **Tandy and AdLib rhythm.** Tandy: note 24h or 26h on the noise voice (E6h / E4h). AdLib: voices 5..8 answer 36h, 2Ah,
+  24h, 26h (table 0x2F8). Unused by the song as well.
+- **Quirks kept.** When the C/MS takes a sounding voice over, it clears voice 11's age, not the taken one's. The note
+  drivers skip two data bytes for a D0 event (the song has none). A C/MS voice with a vibrato but no note yet reads the
+  driver's own first bytes as its steps, the song's segment (12h) among them: load address, not music
+  (`CokMusicDriver.SongSegment`).
 
-### 13.6 Module (s218)
+Check: `tools/scripts/cok_music_oracle.py COKDIR OUT.json [--full]` runs the five blocks on the whole song (7,865 ticks)
+and on six random songs with rhythm, bends, running programs and the loop mark (1,500 ticks each); every write, the start and
+a stop after 60 ticks equal the port's (`CokMusicTests`, fixture `cok/program-v1.2/music.json`).
 
-`CokSound.Import` (called from `CokImporter`, sets `report.Sound`) writes `audio/dos/music/driver{1..5}.bin`,
+### 13.5 Effects: driver, unit and callers (P, E)
+
+**Driver and unit.** PoR's speaker / Tandy driver again (timer install `root:9145`, handler CS:1333, speaker programmer
+`root:950b`, Tandy programmer `root:9577`; divisor 5041) under Curse's unit: `root:7EA0`, installed by `root:7F5A`. It
+is read by `SotsbSound.FromProgram` and plays under `PcSoundCommandUnit.Cotab13`. Checked with `por_sound_oracle.py`:
+all 21 tunes on both devices (Tandy 18 reads code, as in PoR; no caller), 300 command cases, 137,606 ticks
+(`CokEffectSoundTests`).
+
+**Commands.** `root:7EA0`(n) returns at once while DS:5780 is set (the title). DS:577A picks the device: 3 the Tandy, 5
+none, anything else the speaker. The cue words are DS:1E46 + 2 x index:
+
+| Number | Cue word | Cue (`SoundCue`) | Callers (GAME.OVR offsets of the call) |
+|---|---|---|---|
+| 255 | 1E46 | Stop | START's start-up brackets, `root:6140`; COMBAT `tpov_003e:191c`, 13 calls 0x22DF..0x2537 |
+| 0 | 1E48 | Silence | Ctrl-S off `root:639b`, the DAX loader |
+| 1 | 1E4A | gate on | Ctrl-S on, the DAX loader |
+| 2 | 1E4C | Cast | 0x2F279 any other spell; 0x2F931 each further target of the hold spells (`tpov_00ba:1d26`) |
+| 3 | 1E4E | Damage | 0x388BC (`tpov_00e6:228c`) |
+| 4 | 1E50 | Effect | 0x388B1 (same) |
+| 5 | 1E52 | Body | 0x40129 outside a fight, 0x401C8 in one (`tpov_0116:0e08`) |
+| 6 | 1E54 | MissileOut | 0x17A7F, 0x17AD0 item types 36h 37h, 1Ch 1Dh 43h |
+| 7 | 1E56 | Impact | 0x1633A a hit, 0x165DD the sweep (`tpov_0088:15d0`) |
+| 8 | 1E58 | LightningBolt | 0x2F26E spell 33h |
+| 9 | 1E5A | Miss | 0x16690 all missed; 0x17A55, 0x17B11 missiles 2 3 6 and any other |
+| 10 | 1E5C | Step | 0x4825 area loop (position changed), 0x19ADF the move, 0x19F1D 0x19F6B turns, 0x156B4 a fight step, 0x3CCD 0x3CE8 ECL CALL B203 |
+| 11 | 1E5E | Fireball | 0x2F25F spell 2Fh; 0x3CDD CALL B203 with $03DE = 10 |
+| 12 | 1E60 | MissileIn | 0x1795F every missile first; 0x17A27 types 5 7 0Ch 1Eh |
+| 13, 14 | 1E62, 1E64 | none | no caller; the unit plays nothing for them |
+| 15 | | | sets a countdown of 5000, no caller found |
+
+The DOS tune is the number less 1. The list is a scan of both files for the push and call pair, held by
+`CokEffectSoundTests.The_programs_sound_calls_are_the_mapped_ones`. The calls and their order are Curse's and SotSB's, so
+the engine's Curse path fires them all. What CoK does not have: a title tune, a code-wheel sound, a bump on a refused
+step (`DoorRuleSet.BumpOnRefusal` is off).
+
+**A reflected spell (effect 71, `tpov_0065:23a4`) has no sound.** `tpov_00e6:1b5b`(12h), once taken for one, makes the
+cast's moving picture (cell 12h, COMSPR 5); `tpov_00e6:1ba6` then flies its first frame from the carrier to the
+caster. The flight is drawn since s228.
+
+**COMBAT's brackets.** Stop and reload around each unit load, as Curse's and SotSB's (`EncounterHost.CotabSound`; CoK
+lacked them until s228).
+
+### 13.6 Title and module
+
+**Title** `tpov_003b:063c` (`CokTitle`, `CokTitleScreen`): DS:5780 = 1 and the song, TITLE block 1 for 5 s; block 2 with
+block 3 at column 5, row 1, 10 s; block 4 at column 0, row 1, 10 s; the credits page `:0267`, 10 s; the end `:006d`. A key
+ends it. The waits are real seconds: the timer handler calls the BIOS every third tick of 54.6 Hz, so the DOS clock
+keeps its rate. The title is left out when the first word of the command line is the start word (`root:0000`, as Curse).
+Not done: the title's second run after the demo (the Client has no CoK demo).
+
+`SotsbSound.Write` writes the effects to `audio/dos/pcsound.json`. `CokSound.Import` (called from `CokImporter`, sets `report.Sound`) writes `audio/dos/music/driver{1..5}.bin`,
 `audio/dos/music/song1.bin` and `audio/dos/cokSound.json` (`CokSoundDocument`: timer divisor, drivers with device,
 letter, sound byte, size and the six slot targets, songs with the header and the walk's events, ticks and loop
-flag). Playback in the Client is G8.
+flag). A module without these files, or with a damaged `cokSound.json`,
+starts and is silent; one without `pcsound.json` has no sound output, so no title song either.
+
+### 13.7 Engine and Client
+
+- `CokMusicPlayer` runs a driver at 54.6 Hz on the chip's synth. The SOUND setting picks it: speaker, Tandy (both
+  chips), AdLib, CMS as named; Innovation and Covox, unknown to CoK, use the speaker's. The Roland has no setting: its port
+  exists for the check only, nothing here plays an MT-32.
+- `CokClientSound` (`src/GoldBox.Client/Play`) is the one way out for CoK's sounds. It turns each `SoundCue` into the
+  number in section 13.5's table (`Number`, `CueOf`), drops 13 and 14, holds everything between `StartTitle` and
+  `StopTitle` (DS:5780) and passes the rest to `ClientAudio`.
+- **The Amiga device** is an `IAmigaGameSound` given to `ClientAudio.Open` as `cokAmiga` (a function of the sample
+  rate). It gets each cue as `CueWord(cue)` and then `Command(word)`, and the song as `StartSong(1)` / `StopSong()`;
+  the sites with a word of their own go through `Cue(cue, amigaWord)` (section 14.6).
+
+Client check (s228, Xvfb and a null sink, `GOLDBOX_SOUND_LOG=1`): the title song on AdLib, CMS, Tandy and speaker, stopped by a
+key and by the title's end; `--area 16 --at 5,5,N --seed 5`, Return through the text, then Q for each character: a fight
+with steps, hits, misses, missiles and a body on AdLib, Tandy and speaker; `--area 48 --at 8,8,N` steps and turns.
+
+
+## 14. Champions of Krynn Amiga v1.0 (P, U)
+
+Read from the program `game` (479,844 bytes, 101 hunks, no symbols; `hN:off` = hunk N, offset) and run: hunk 43 and
+hunk 94 under unicorn on the disk's own files (`tools/scripts/cok_amiga_sound_oracle.py`, 33 runs). Not heard in an
+emulator `[?]`. It is none of the other games' players: a small IFF player ("SoundX") over audio.device.
+
+### 14.1 Code
+
+Hunk 43 is the unit (its data at the hunk's start, A4 = `h43:92`); it loads files and takes the sound words.
+Hunk 94 is the interrupt player.
+
+| Routine | What |
+|---|---|
+| `h43:1bc` | data init: sound on (−5(A4)) |
+| `h43:584` | open: the player's block (0x6B0 bytes, pointer −8A(A4)), clock step (+4) 1, `periodTable` into +0x42C, audio.device with all four channels, 16 IO requests (+0x258), a VERTB server `h94:6` that Causes the soft interrupt `h94:16` |
+| `h43:840`, `h43:7fa` | close; stop and free every loaded sound |
+| `h43:15c6` | stop: the start bit off on every active sound, the end time 0 on the four channels' voices, the new-voice list emptied |
+| `h43:113e` | find a sound by name (`:f50`) or load it: the file `SOUND/<name>`, else the library `SOUND/soundData` with **all** its entries |
+| `h43:986`, `:bb2`, `:d3a`, `:d84` | readers for SMUS, 8SVX, ENVL, INST |
+| `h43:8c4` | the song's tracks rewound; track i starts on instrument i (0 when there is none) |
+| `h43:1058` | start: a song first stops everything (`:7f6`) and rewinds; the sound to the head of the active list, 0x10 added to its flags |
+| `h43:169a`, `h43:190e` | word → name; **the sound words** |
+| `h94:16` | one vertical blank: clock += step, start sounds (`:108`), give new voices a channel (`:3a`), envelopes and requests (`:4a4`) |
+
+### 14.2 Sound words `h43:190e(word)`
+
+0 stops and switches sound off, 1 switches it on, 255 stops, 254 stops and frees every sound, 253 loads words 1–22.
+Off, only those five do anything. 2–23 play the names of the 22 strings at `h43:13a`:
+
+| Word | Sound | Word | Sound | Word | Sound | Word | Sound |
+|---|---|---|---|---|---|---|---|
+| 2 | cast | 8 | dead0 | 14 | hit | 20 | arrow |
+| 3 | cast2 | 9 | dead1 | 15 | light | 21 | turn |
+| 4 | cast3 | 10 | dead | 16 | swish | 22 | gate |
+| 5 | cast4 | 11 | dead3 | 17 | pad | 23 | krynn (the song) |
+| 6 | swish | 12 | dead4 | 18 | bigPad | | |
+| 7 | spell | 13 | whisl | 19 | fireb | | |
+
+Any other word plays the last name again; no caller sends one, and no caller sends 0 or 1 (how the program's own sound
+switch works was not read `[?]`). Words 4, 5 and 6 have no caller either.
+Word 2 (no file of that name) loads the whole library before words 4, 5 and 22 are looked up, so the library's `cast3`,
+`cast4` and `gate` play and the loose files of those names, and `cast3Samp`, never do. The importer looks names up the
+same way: library first, then file.
+
+### 14.3 Files (disk one, `Sound`)
+
+- `periodTable` (0x280): 128 longs (note's period × samples per cycle), 64 words (a duration code's clock length).
+- `soundData`: `NAME` and `FORM` chunks in turn, no pad bytes: five waves (8SVX), 23 envelopes, 20 instruments.
+- 8SVX: `VHDR` (one-shot, repeat, samples per cycle, rate, octaves, 16.16 volume) and `BODY`, the highest octave first,
+  each next one twice as long. `ATAK` is skipped.
+- `ENVL`: the bytes of 14.4. `INST`: `PTCH` (period envelope), `VLUM` (volume envelope), `SAMP`, names; no pad bytes.
+- `krynn` (SMUS): `SHDR` word 0x3C00 / 0x44 = 225, the clock's step a vertical blank; seven `INS1` (in1–in7); four
+  `TRAK`s. The 8SVX and SMUS readers skip a pad byte when an odd number of bytes is left.
+- SMUS events, two bytes: 0–0x7F note, 0x80 rest, with a duration (low six bits: the code; 0x40 tied to the next event;
+  0x80 a chord's note, not played); 0x81 instrument; 0x84 track volume (0x80 at the start); 0xFF end; others ignored.
+
+### 14.4 The player
+
+- **Clock:** 1 a tick from the opening; a song sets 225 and nothing sets it back.
+- **Voices:** eight records; a new voice takes the highest free channel, else the channel whose voice ends first (among
+  equals the lowest) after an ADCMD_FINISH there. Effects and song share the four channels this way.
+- **Song note** (`h94:288`): period = table / samples per cycle, one octave down (twice the bytes, half the period) while
+  it is 0x118 or more and octaves are left; level 0x40 × track volume; it ends after its duration.
+- **Effect** (`h94:390`): the lowest octave at 0x369E9A / rate (NTSC's clock on every machine; rate 0 counts as 2000).
+  Without a repeat part it ends after step × 60 × length / rate; with one, only its envelope ends it.
+  An effect on the active list plays at the next tick whatever its flags: sent twice in one tick it plays once, and a
+  stop in the same tick does not hold it back.
+- **Period envelope** (`:50c`), pairs `n d`: add signed d on each of n ticks. `FF 00` ends the voice, `FF 01` the envelope,
+  `FF 02 ww` sets the period, `FE n` goes back n + 1 pairs.
+- **Volume envelope** (`:576`), pairs `n L`: reach L in n ticks (0: at once and go on). L below 0x80 is L / 0x40 of the
+  voice's level, at most full; from 0x80 it is relative, (L − 0xC0) steps. `FF 00` ends the voice, other `FF` the envelope;
+  `FE n` as above.
+- **Requests:** a new voice CMD_WRITE for the one-shot part (1 cycle) and one for the repeat part (0 cycles); then
+  ADCMD_PERVOL each tick while it has an envelope; ADCMD_FINISH at its end.
+- The song plays once: 5,197 ticks (about 104 s at 49.92 Hz), 18,743 requests. The program never waits for a sound.
+
+### 14.5 Callers against DOS (`root:7EA0`, section 13.5)
+
+| DOS site | Command | Amiga site | Word |
+|---|---|---|---|
+| title `tpov_003b:0641` | song | `h7:a76` (unless `h5:3d79` is 2) | 23; at its end `h7:bb8`, `:bc2` 254, 253 |
+| quitting `tpov_003e:1973`…`1bcb` | 255 | `h12:7c2`…`a56` | 255 |
+| ECL sound `tpov_003e:3361` / `:3371` / `:337c` | A / B / A | `h12:287c` / `2888` / `2894` | 17 / 19 / 17 |
+| overland step `tpov_003e:3eb9` | A | `h12:3492` | 17 |
+| `tpov_0092:081a`, `:0c58`, `:0ca6` | A | `h68:a28`, `f48`, `fb0` | 17 |
+| combat move `tpov_0088:094a` | A | `h96:bec`, `bfa` | 17 for size 1, 18 larger |
+| hit `tpov_0088:15d0`, `:1873` | 7 | `h96:1c40`, `1f78` | 14 |
+| miss `:1926` | 9 | `h96:2046` | 16 |
+| a missile leaves `:2bf5` | C | none | – |
+| missile types 5, 7, 0xC, 0x1E `:2cbd` | C | `h96:3562`, `35fa` | 20 |
+| types 2, 3, 6 `:2ceb`; any other `:2da7` | 9 | `h96:3620`, `36d2` | 16 |
+| types 0x36, 0x37 `:2d15`; 0x1C, 0x1D, 0x43 `:2d66` | 6 | `h96:3646`, `368e` | 13 |
+| spell's flight `tpov_00ba:1654` (spell 0x2F) / `:1663` (0x33) / `:166e` | B / 8 / 2 | `h33:1636` / `1642` / `164e` | 19 / 15 / 2 |
+| `tpov_00ba:1d26` | 2 | `h85:1aee` | 2 |
+| effect message `tpov_00e6:230b` | 4 | `h63:2800` | 7 |
+| damage message (the same routine, its flag 0) `:2316` | 3 | `h63:283e`, `284c` | 3 while effect 0x42 or 0x55 is being added (`h5:2475`: set by the effect add `h62:0144`, cleared by an immunity `h27:02ae`; DOS's cell `EffectCells.PendingEffect`) or spell 0x33 being cast (`h5:2471`), else 19 |
+| downed outside a fight `tpov_0116:0e19` | 5 | `h48:130e` | 10 |
+| downed in a fight `tpov_0116:0eb8` | 5 | `h48:13c8`…`1426` | by size below |
+| none | – | `h96:1a4c` | 21, for each creature turned, after it left the fight (a destroyed one gets its downed word) |
+| none | – | `h27:2f4a` | 22, a creature gated in: before the entry `h27:2f68`, so also when it is refused |
+
+Downed in a fight, by the size class (the placement record's byte +5): 2 and 3 → 11; 4 → 12; 1 → word 10 when the
+record's highest level (Amiga +0xDB, DOS +0xD6) is not 0, else 8 when its rolled hit points (Amiga +0x123, DOS +0x11B)
+are below 3, else 9. The two offsets were paired by the shipped party's six records in both versions.
+
+### 14.6 Engine and module
+
+- `CokAmigaPlayer` (`src/GoldBox.Core/Sound/`) ports 14.2 and 14.4; `CokAmigaSoundTests` compares its requests with the
+  program's in all 33 runs (`tests/fixtures-private/cok/amiga-v1.0/sound-player.json`): the song to its end, words 2–22
+  after the title and some cold, stolen channels, repeats, stop, off and on.
+- `CokAmigaSound` puts it on `AudioDeviceSynth` / `PaulaSynth` as an `IAmigaGameSound`; that level (audio.device and the
+  chip) is our model, not compared with the program. One difference: ADCMD_FINISH ends only the write being played, so a
+  voice that ends inside its one-shot part would leave its repeat part sounding for ever; here all its writes end
+  (`original-bugs.md`).
+- `DosWord` maps a DOS command by 14.5: 2→2, 3→19, 4→7, 5→10, 6→13, 7→14, 8→15, 9→16, A→17, B→19, C→20, 255→255. Where
+  the Amiga caller looks further, the engine's site passes its word with the cue, `ISoundSink.Cue(cue, amigaWord)`:
+  `CokClientSound` plays the word on the Amiga device (null: nothing) and the cue on every other; other games' devices
+  ignore the word. The sites: `FightMoves.MoveOneCotab` (`MoveWord`), `Fight.MissileFlightCotab` (null at the start),
+  `CombatMap.Downed` and the Client's `CombatPlayer.Downed` (`DownedWord`), `CombatPlayer.ShowHit` (`MessageWord`).
+  `CokTurnUndead.Run` (`TurnWord`) and `EffectHandlers.CokGateIn` (`GateWord`) send `AmigaWord`, silent on DOS devices.
+  Tests: `CokAmigaWordTests`, `CokClientSoundTests`.
+- Level: song and effects share Paula's four channels on `PaulaSynth`, as the other Amiga devices (two channels a side,
+  each at most half scale), so the sum cannot clip; `CokAmigaWordTests` holds it with every effect over the song.
+- Client check (s228, Xvfb and a null sink): `--amiga DIR --sound amiga`: the title song (peak −6.1 dB) and its stop, steps on
+  `--area 48`, and the fight of `--area 16 --at 5,5,N --seed 5` (peak −3.5 dB) with 49 steps, 11 hits, 16 misses, 4 downed and
+  7 arrows, where the same fight on Tandy sends 20 of command C (13 missile starts, silent on the Amiga). Without the
+  folder `amiga` falls back to the speaker and the DOS sound plays. Not met live: words 3, 8, 9, 11, 12, 18, 21, 22 (tests only).
+- `CokAmigaSoundImport` writes `audio/amiga/cok-sound.json` (`CokAmigaSoundDocument`, `amiga-cok-1.0`): from
+  `goldbox-import cok … --amiga DIR`, and in the Client into the cached module (never a `--module`).

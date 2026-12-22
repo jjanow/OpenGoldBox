@@ -256,6 +256,7 @@ public class SavesQolTests
         Assert.Equal("CENTRAL WILDERNESS", SaveBook.AreaName(3, 26, 26, Area));   // the overland: $49C5 is stale
         Assert.Equal("MY OWN TOWN WITH A ", SaveBook.AreaName(1, 1, 1, Area));     // upper case, cut to the column
         Assert.Equal("AREA 99", SaveBook.AreaName(1, 99, 99, Area));
+        Assert.Equal("AREA 16", SaveBook.AreaName(1, 16, 16, _ => new AreaDocument { Id = 16, Name = "Script 16" })); // no name yet
         // a module without names (or no module): AREA n, on the overland too
         Assert.Equal("AREA 20", SaveBook.AreaName(1, 20, 20, null));
         Assert.Equal("AREA 26", SaveBook.AreaName(3, 26, 26, _ => new AreaDocument { Id = 26 }));

@@ -5,8 +5,8 @@ namespace GoldBox.Data.Games;
 /// <summary>
 /// The player's Champions of Krynn (DOS) folder (docs/re/survey-cok.md): disks 1–3 through the shared DAX access, scripts
 /// under <c>ecl-cok-1.2</c>, the wallsets, monsters, item, treasure and effect lists banked by disk (the VM profile's
-/// <c>BankedKinds</c>; docs/re/cok-ecl.md section 5). The program's tables, texts and sound are not read yet (step 4
-/// G5), so <see cref="Program"/> answers null.
+/// <c>BankedKinds</c>; docs/re/cok-ecl.md section 5). The program has no PoR program tables, so
+/// <see cref="Program"/> answers null.
 /// </summary>
 public sealed class CokGameDirectory(string root) : DaxGameDirectory(root, GameProfiles.Cok), IGameContent
 {
@@ -25,6 +25,33 @@ public sealed class CokGameDirectory(string root) : DaxGameDirectory(root, GameP
             _texts = Cok.CokProgram.Open(this)?.Texts();
         }
         return _texts;
+    }
+
+    private PorSound? _sound;
+    private bool _soundRead;
+
+    /// <summary>The program's sound driver and cue words (docs/re/sound.md section 13.5), or null without START.EXE.</summary>
+    public PorSound? Sound()
+    {
+        if (!_soundRead)
+        {
+            _soundRead = true;
+            _sound = Find("START.EXE") is { } exe ? Module.Sotsb.SotsbSound.FromProgram(File.ReadAllBytes(exe))?.Sound : null;
+        }
+        return _sound;
+    }
+
+    /// <summary>The title song from MIDI.DAX and SOUND.DAX; null (no music) when one is missing or damaged.</summary>
+    public GoldBox.Core.Sound.CokMusicImage? CokMusic()
+    {
+        try
+        {
+            return Module.Cok.CokSound.MusicFrom(this);
+        }
+        catch (Exception e) when (e is IOException or FormatException or GoldBox.Data.Dax.DaxFormatException)
+        {
+            return null;
+        }
     }
 
     private List<string>? _spellNames;

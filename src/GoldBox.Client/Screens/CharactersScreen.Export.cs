@@ -4,7 +4,7 @@ namespace GoldBox.Client.Screens;
 
 /// <summary>
 /// The character manager's export to the DOS games' own files and import from a DOS game's folder
-/// (docs/character-format.md §8 "Client"). Export: the game (<see cref="CharacterExport.Targets"/>), the rules check of
+/// (docs/character-format.md section 8 "Client"). Export: the game (<see cref="CharacterExport.Targets"/>), the rules check of
 /// that game with its messages, the kind of file (party-menu roster or save-game member), the folder (the folder
 /// picker), then, when files of those names are there, a question listing them. The files are the tool's
 /// (<see cref="CharacterExport"/>, the same code). A character of another game is sent to its transfer first.
@@ -32,7 +32,24 @@ public sealed partial class CharactersScreen
             chosen(dir);
         }, title, defaultLabel: null, newFolderName: "characters", writable: writable));
 
-    private IRulesCheck? RulesFor(string format) => format == CotabCharacterCodec.FormatId ? CotabCheck : _check;
+    /// <summary>The rules check of a game's characters; null when its program is not there or no check exists for the game
+    /// (Silver Blades and Pools of Darkness).</summary>
+    private IRulesCheck? RulesFor(string format)
+    {
+        switch (format)
+        {
+            case PorCharacterCodec.FormatId or PorAmigaCharacterCodec.FormatId:
+                return _check;
+            case CotabCharacterCodec.FormatId:
+                return CotabCheck;
+            case CokCharacterCodec.FormatId:
+                if (!_cokAsked)
+                    (_cokRules, _cokAsked) = (CokCheck?.Invoke(), true);
+                return _cokRules;
+            default:
+                return null;
+        }
+    }
 
     private Page ExportGames(CharacterDocument c) =>
         new("EXPORT: " + c.Name.ToUpperInvariant(), ["TO WHICH GAME'S FILES?"],
@@ -47,7 +64,7 @@ public sealed partial class CharactersScreen
         if (CharacterExport.NeedsTransfer(c, t.Format) is { } why)
         {
             var rows = new List<(string, Action)>();
-            if (Transfers.BuiltIn.ContainsKey(t.Format))
+            if (Transfers.Takes(t.Format, c.Native?.Format))
                 rows.Add(($"TRANSFER TO {t.Format.ToUpperInvariant()}", () => Open(TransferPage(c, t.Format))));
             rows.Add(("BACK", Back));
             return new Page(title, [.. Wrap(why.ToUpperInvariant())], rows);
@@ -73,9 +90,12 @@ public sealed partial class CharactersScreen
     private (List<string> Lines, List<string>? All) RulesLines(CharacterDocument c, string format)
     {
         if (RulesFor(format) is not { } check)
-            return ([.. Wrap(format == CotabCharacterCodec.FormatId
-                ? "RULES NOT CHECKED: NO CURSE PROGRAM (START WITH --COTAB DIR)."
-                : "RULES NOT CHECKED: NO POR PROGRAM."), "WRITE AS:"], null);
+            return ([.. Wrap(format switch
+            {
+                CotabCharacterCodec.FormatId => "RULES NOT CHECKED: NO CURSE PROGRAM (START WITH --COTAB DIR).",
+                CokCharacterCodec.FormatId => "RULES NOT CHECKED: CHAMPIONS OF KRYNN IS NOT IN THE GAME LIBRARY.",
+                _ => "RULES NOT CHECKED: NO POR PROGRAM.",
+            }), "WRITE AS:"], null);
         var issues = check.Check(c);
         int errors = issues.Count(i => i.Severity == "error"), warnings = issues.Count - errors;
         if (issues.Count == 0)
@@ -170,6 +190,7 @@ public sealed partial class CharactersScreen
     private void ImportGameFolder() =>
         PickFolder("TAKE IN WHICH GAME FOLDER?", null, false, dir =>
         {
+            _takenNow.Clear();
             int n = 0, same = 0;
             List<(string File, CharacterDocument Character)> found;
             try

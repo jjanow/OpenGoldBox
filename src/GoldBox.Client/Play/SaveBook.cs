@@ -61,13 +61,13 @@ public sealed class SaveBook
     /// The name of a save's place, from the module only (docs/saves-qol.md "Area names"): the area of the save's
     /// script <paramref name="block"/> ($49F2) names it; on the overland (location type 2–4, the map cell is stale
     /// there) its <c>overland.name</c>, else its <c>mapNames</c> entry for <paramref name="map"/> ($49C5); then its
-    /// <c>name</c>; else <c>AREA n</c>. Upper case, cut to <see cref="AreaWidth"/>.
+    /// <c>name</c> (not the importer's placeholder "Script n"); else <c>AREA n</c>. Upper case, cut to <see cref="AreaWidth"/>.
     /// </summary>
     public static string AreaName(int locationType, int map, int block, Func<int, AreaDocument?>? area)
     {
         var a = area?.Invoke(block);
         string? n = locationType is >= 2 and <= 4 ? a?.Overland?.Name : a?.MapNames?.GetValueOrDefault(map);
-        string name = (n is { Length: > 0 } ? n : a?.Name is { Length: > 0 } own ? own : $"AREA {block}").ToUpperInvariant();
+        string name = (n is { Length: > 0 } ? n : AreaDocument.PlaceName(a?.Name) is { } own ? own : $"AREA {block}").ToUpperInvariant();
         return name.Length > AreaWidth ? name[..AreaWidth] : name;
     }
 

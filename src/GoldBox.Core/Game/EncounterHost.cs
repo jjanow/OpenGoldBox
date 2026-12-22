@@ -75,7 +75,8 @@ public sealed class EncounterHost : IEclHost
     /// <summary>
     /// Curse's bracket "if DS:5C06: command 255; unit head; if not DS:5C06: install CS:00D4" around each unit read in
     /// COMBAT (<c>tpov_003c:17e4</c>): what still sounds is cut (docs/re/sound.md section 6.2). PoR's COMBAT has none. SotSB's
-    /// COMBAT (<c>tpov_0050:1a60</c>, sound.md section 9.3) has the same brackets around its units (DS:741C, install CS:00CB).
+    /// COMBAT (<c>tpov_0050:1a60</c>, sound.md section 9.3) has the same brackets around its units (DS:741C, install CS:00CB),
+    /// and CoK's (<c>tpov_003e:191c</c>, section 13.5; DS:577C, install root:7F5A).
     /// </summary>
     private void OverlayLoad()
     {
@@ -84,7 +85,7 @@ public sealed class EncounterHost : IEclHost
     }
 
     private bool CotabSound => Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
-        or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
+        or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name || IsCok;
 
     /// <summary>Walls of the current map, for the view distance. Null = no walls.</summary>
     public IWallMap? Map { get; set; }
@@ -463,6 +464,7 @@ public sealed class EncounterHost : IEclHost
         if (Explore.SotsbPictures.Rules(Memory))
             Memory.BigPictureCovers = false; // SotSB's COMBAT tpov_0050:1a66, its first store: DS:67EC := 0 (CoK tpov_003e:191c: DS:4B4E := 0)
         OverlayLoad();
+        bool keepsScreen = false;
         if (!State.MonstersLoaded && !State.Duel)
         {
             // SotSB tpov_0050:1a60: $4CFC (globals 0x3F8) = 1 → 0 and the vault tpov_0066:0060, before the shop's test
@@ -475,11 +477,13 @@ public sealed class EncounterHost : IEclHost
             {
                 Set(ShopFlag, 0);
                 CombatRunner.Shop(State);
+                keepsScreen = VenueKeepsPicture(Memory);
             }
             else if (Get(TempleFlag) == 1)
             {
                 Set(TempleFlag, 0);
                 CombatRunner.Temple(State);
+                keepsScreen = VenueKeepsPicture(Memory);
             }
             else
             {
@@ -534,11 +538,21 @@ public sealed class EncounterHost : IEclHost
         // 0x2635: START 0x3379 with DS:49F3 = 4 (3D) or 3 (0x25F7–0x2605), whatever ran (fight, loot, shop, temple):
         // every window drawn again blanked inside (0x32CA: the text box too, so a loot's exit question is gone before
         // the next screen), the view redrawn (0x2DCF4; on the overland the marker too) and the party list.
+        if (keepsScreen)
+            return;
         if (InterfaceRedraw is { } redraw)
             redraw();
         else
             Explore.Overland.Redrawn(Memory);
     }
+
+    /// <summary>
+    /// SotSB's and CoK's COMBAT (<c>tpov_0050:1a60</c>, <c>tpov_003e:191c</c>, the test at <c>:1c30</c>) leaves out its closing
+    /// redraw after a shop or temple when the view flag ($4BE6) is 0: the script's PICTURE stays in the box, during the
+    /// venue (<c>tpov_00e6:2c17</c> mode 1 draws the loaded set again) and after it.
+    /// </summary>
+    public static bool VenueKeepsPicture(EclMemory m) =>
+        Explore.SotsbPictures.Rules(m) && m.Read(m.Profile.Cells.ViewFlag) == 0;
 
     /// <summary>
     /// START 0x3379 for the interface state DS:49F3 (the area loop's <see cref="Explore.AreaLoop.DrawInterface"/>), which

@@ -1,4 +1,5 @@
 using GoldBox.Characters;
+using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
@@ -33,6 +34,22 @@ public sealed record AddRosters
     public byte[]? AmigaIconPairs { get; init; }
 
     private const int PorNpc = 0x84;
+
+    /// <summary>
+    /// The NPC byte the list of a game's Add tests on a record of <paramref name="format"/> (0x80 and above: left out):
+    /// Curse's scan <c>tpov_00a1:008b</c> (0xF7, Pool's 0x84), Silver Blades' <c>tpov_00f8:0016</c> (0xFF, Curse's), Pools of
+    /// Darkness' <c>tpov_006e:0000</c> (0x147, Silver Blades'), Champions' <c>tpov_009e:0453</c>; the programs' wrong bytes
+    /// are fixed (docs/re/original-bugs.md).
+    /// </summary>
+    private static int? NpcByte(string format) => format switch
+    {
+        PorCharacterCodec.FormatId => PorNpc,
+        CotabCharacterCodec.FormatId => SotsbAddSources.NpcByte(SotsbAddSources.Mode.Curse),
+        SotsbCharacterCodec.FormatId => SotsbAddSources.NpcByte(SotsbAddSources.Mode.Secret),
+        PodCharacterCodec.FormatId => 0x147,
+        CokCharacterCodec.FormatId => CokStartMenu.RosterNpcByte(),
+        _ => null,
+    };
 
     /// <summary>
     /// Pool of Radiance's characters in the Client: the roster's, then each save's party with its slot (Curse's own Add
@@ -70,7 +87,8 @@ public sealed record AddRosters
     /// <summary>
     /// The character manager's characters a game takes: its own (<paramref name="own"/>) and those its program imports
     /// (<paramref name="imports"/>, the game before it; null: none), as that game's records. PoR also takes the manager's
-    /// Amiga characters and those built there, as the manager's own page does.
+    /// Amiga characters and those built there, as the manager's own page does. NPCs are left out as the program's own list
+    /// leaves them out (<see cref="NpcByte"/>); PoR's Add (0x1C9EC) shows its list file's names and tests no NPC byte.
     /// </summary>
     public List<RosterCharacter> Manager(string own, string? imports, string importsFrom, IEnumerable<string> partyNames)
     {
@@ -85,6 +103,8 @@ public sealed record AddRosters
             var from = c.Native?.Format;
             string? format = from == own || por && from is null or PorAmigaCharacterCodec.FormatId ? own : from is not null && from == imports ? imports : null;
             if (format is null || party.Contains(c.Name) || Read(c.Name, () => context.Codec(format).Encode(c)) is not { } n)
+                continue;
+            if (!por && NpcByte(format) is { } npc && n.Record[npc] >= 0x80)
                 continue;
             list.Add(new RosterCharacter(c.Name, format == own ? "" : importsFrom, format, n,
                 SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled))); // the record holds 255

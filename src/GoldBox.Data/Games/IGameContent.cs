@@ -150,6 +150,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// </summary>
     PorSound? Sound() => null;
 
+    /// <summary>Champions of Krynn's title song with its MIDI.DAX drivers (docs/re/sound.md section 13): a module's
+    /// <c>audio/dos/cokSound.json</c>, or the game folder's files; null otherwise.</summary>
+    GoldBox.Core.Sound.CokMusicImage? CokMusic() => null;
+
     /// <summary>
     /// The Amiga version's music and effect players' data (docs/re/sound.md section 5): <c>audio/amiga/sound.json</c> of a
     /// module with the Amiga overlay; null otherwise.
@@ -163,6 +167,10 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// <summary>SotSB's Amiga v1.0 sound data (docs/re/sound.md section 10): <c>audio/amiga/sotsb-sound.json</c> of a module
     /// imported with <c>--amiga</c>; null otherwise.</summary>
     (GoldBox.Core.Sound.CotabAmigaSoundImage Samples, GoldBox.Core.Sound.SotsbMxImage Music)? SotsbAmigaSound() => null;
+
+    /// <summary>Champions of Krynn's Amiga v1.0 sound data (docs/re/sound.md section 14): <c>audio/amiga/cok-sound.json</c>
+    /// of a module with it; null otherwise.</summary>
+    GoldBox.Core.Sound.CokAmigaSoundImage? CokAmigaSound() => null;
 
     /// <summary>The folder holding the shipped saves, or null: a game folder's originals (<c>SAVGAM?.DAT</c>, <c>CHRDAT*</c>), a module's engine saves (<c>x.json</c>; <see cref="PorShippedSave"/> reads either).</summary>
     string? SaveFolder { get; }

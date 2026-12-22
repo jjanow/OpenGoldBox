@@ -183,7 +183,7 @@ internal sealed class DaxImport
             var dax = Dax(file)!;
             bool data = name.StartsWith("WALLDEF", StringComparison.Ordinal);
             // A file may list an id twice (CoK: PIC1 34 and SPRIT3 35 identical, SPRIT2 14 two sprites): the first entry is kept, as DaxFile.Block
-            // reads it. [?] Which one the program's DAX loader takes is not read (survey-cok.md section 4, s218).
+            // reads it. So does the program's DAX loader (CoK root:724e stops at the first index entry with the id, read s228).
             var seen = new HashSet<int>();
             foreach (var e in dax.Entries)
                 if (!seen.Add(e.Id))

@@ -8,7 +8,7 @@ using GoldBox.Data.Por.Dosbox;
 namespace GoldBox.Core.Tests.Support;
 
 /// <summary>
-/// A forward-step key in CoK's command loop (SotSB's model; CoK's own loop not read [?]): vector 0, the program's step, vector 1 (EclVm.RunStepCommand). The
+/// A forward-step key in CoK's command loop (SotSB's model; CoK's own loop is Curse's, cok-ecl.md section 7.13): vector 0, the program's step, vector 1 (EclVm.RunStepCommand). The
 /// square, facing, wall ahead and event byte after the step are the trace's own (the hook's <c>P:</c> lines,
 /// DS:6D85–6D89): no map is read. A refused step leaves them as they were.
 /// </summary>
@@ -62,7 +62,7 @@ public sealed class CokTraceDump
     public byte Disk => DsBytes[0];
     public byte GameMode => DsBytes[1];
     public byte PreviousGameMode => DsBytes[2];
-    /// <summary>DS:4B4B, SotSB's demo flag place; its use in CoK is not read [?].</summary>
+    /// <summary>DS:4B4B, the demo flag (the area loop then runs script 57, cok-ecl.md section 7.13).</summary>
     public bool Demo => DsBytes[3] != 0;
     public bool Loading => DsBytes[4] != 0;
     public ReadOnlySpan<byte> Position => DsBytes.AsSpan(6, 5);
@@ -338,7 +338,7 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
         vm.Trace = new Tee(new Tee(vm.Trace, new StartCheck(memory, dump, at)),
             new OverlandCheck(memory, dump, () => sink.Steps.Count, at.OverlandDiffs, s.OverlandUnchecked));
         dump.ApplyTo(vm);
-        // No NpcFactory: CoK's ADDNPC monster loader is not read [?]; none of the traces adds an NPC.
+        // No NpcFactory: none of the traces adds an NPC.
         // The event byte the switch reads again: the one the program held then (P: lines), no map needed.
         vm.ScriptSwitchEventByte = _ => dump.PositionAt(sink.Steps.Count)[4];
         int next = 0;
@@ -364,7 +364,7 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                         break;
                     case CokStartAction:
                         // A Load (DS:4B52 set in the dump) is the VM's RunLoadedGame; with the flag clear the area entry
-                        // alone (CoK's area loop is not read [?]).
+                        // alone (tpov_003e:3c28).
                         // CoK's save holds no script bytes (survey-cok.md section 6): the program reads the block
                         // again (DS:8846 on the disk byte) before the init; the replay copies it in, then RunLoadedGame.
                         if (Game.LoadBlock(dump.Disk, dump.RunningScript) is { } block)
