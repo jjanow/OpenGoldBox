@@ -116,8 +116,8 @@ public static class PorRulesProfiles
     /// experience rows of 0x12D bytes tabled to level 11 (levels 12..40: <see cref="ExperienceDocument.Increments"/>),
     /// THAC0 22 bytes per class (levels 0..21), saves 0x69 per class (levels 1..21), thief levels 1..18, thief races and
     /// the race / class list races 0..5 (PoD's codes: 0 elf … 5 human), slot tables of 9 spell levels for levels 1..29
-    /// (whole counts). AI steps at DS:08E8; the combat map tables (<see cref="CombatMapOffsets.Pod110"/>). No turn-undead or random-item
-    /// table located yet (<c>[?]</c>).
+    /// (whole counts). AI steps at DS:08E8; the combat map tables (<see cref="CombatMapOffsets.Pod110"/>). The turn-undead
+    /// table (DS:09FB, <c>PodProgram.TurnUndeadBase</c>) and the random items (<c>PodTreasureMaker</c>) are read elsewhere.
     /// </summary>
     public static PorRulesProfile Pod110 { get; } = new("pod-1.10",
     [

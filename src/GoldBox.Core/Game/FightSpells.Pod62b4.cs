@@ -71,7 +71,7 @@ public sealed partial class FightSpells
                         int s = map.Slot(p);
                         map.SetSlotSize(s, p[0x131] & 7);
                         map.SetSlotPosition(s, x, y);
-                        ok = PodEnterFight(p, p[0xB2]);
+                        ok = PodEnterFight(p, p.HpMax);
                         if (ok)
                         {
                             placed++;
@@ -104,7 +104,7 @@ public sealed partial class FightSpells
     /// <see cref="FightRules.CountTeams"/>); true. (Curse's <c>tpov_00e3:24c7</c>, PoR's 0x2C753, set the same three bytes
     /// on their records.)
     /// </summary>
-    private bool PodEnterFight(EclCharacter c, byte hp)
+    private bool PodEnterFight(EclCharacter c, int hp)
     {
         if (_fight?.Geometry is CombatMap map)
         {

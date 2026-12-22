@@ -38,7 +38,7 @@ public sealed partial class Fight
     /// the triggers (a trigger's damage flags do not survive). The program writes no dice cell here (Curse's DS:6FB2).
     /// CokBackstabProgramTests (cok_backstab_oracle.py).
     /// </summary>
-    internal byte WeaponDamageCok(EclCharacter attacker, EclCharacter defender, int phase)
+    internal int WeaponDamageCok(EclCharacter attacker, EclCharacter defender, int phase)
     {
         byte roll = FightRules.Dice(Random, attacker[FightRules.DamageDice + phase], attacker[FightRules.DamageSides + phase]);
         State.PendingDamage = (byte)(roll + attacker[FightRules.DamageBonus + phase]);
@@ -49,7 +49,7 @@ public sealed partial class Fight
             int levels = (sbyte)attacker[FightRules.ThiefLevel] +
                          (Dkk ? 0 : (sbyte)attacker[CreatureField.LevelsOld + 6] * EclMemory.CokSecondClassActive(attacker));
             byte times = Dkk ? DkkBackstabTimes(attacker) : (byte)((byte)((ushort)(levels - 1) >> 2) + 2);
-            State.PendingDamage = (byte)(State.PendingDamage * times);
+            State.PendingDamage = State.DamageCell(State.PendingDamage * times);
         }
         State.DamageFlags = 0;
         return State.PendingDamage;
@@ -61,7 +61,7 @@ public sealed partial class Fight
 
     /// <summary>[Test seam] CoK only: replaces the hit <c>tpov_0088:033e</c>(attacker, defender, manner, damage, shown,
     /// hit) in <see cref="RollAttacksCok"/>, as cok_attacks_oracle.py traps it.</summary>
-    internal Action<EclCharacter, EclCharacter, bool, int, byte, byte>? CokHitSeam { get; set; }
+    internal Action<EclCharacter, EclCharacter, bool, int, int, int>? CokHitSeam { get; set; }
 
     /// <summary>[Test seam] CoK only: replaces the death throes <c>tpov_00db:2375</c> in <see cref="RollAttacksCok"/>.</summary>
     internal Action? CokDeathThroesSeam { get; set; }
@@ -139,7 +139,7 @@ public sealed partial class Fight
                         State.Sound.Cue(Sound.SoundCue.Impact); // DS:1E56
                         anyHit = true;
                         hits++;
-                        byte dmg = WeaponDamageCok(att, def, phase);
+                        int dmg = WeaponDamageCok(att, def, phase);
                         if (def[FightRules.InPlay] != 0)
                             HitCok(att, def, true, manner, dmg, dmg);
                         if (def[FightRules.InPlay] != 0 && State.PendingDamage != 0)
@@ -168,10 +168,8 @@ public sealed partial class Fight
             State.AttacksMade[aRec[CombatRecord.AttackPhase]]++;
             attacks++;
             hits++;
-            // the program's byte wraps (the oracle's seam sees it), so the blow leaves such a creature standing; here it goes down
-            if (CokHitSeam is null && def.Hp > 250)
-                def.Hp = 250;
-            HitCok(att, def, true, 3, (byte)(def.Hp + 5), 1);
+            // the program's byte wraps (the oracle's seam sees it), so the blow leaves a creature above 250 standing; here it goes down
+            HitCok(att, def, true, 3, CokHitSeam is null ? def.Hp + 5 : (byte)(def.Hp + 5), 1);
             FightRules.RemoveInvisibility(att, Effects); // tpov_00db:1408
             att[CreatureField.Attacks] = 0;
             att[CreatureField.Attacks + 1] = 0;
@@ -185,7 +183,7 @@ public sealed partial class Fight
         return new FightRules.AttackOutcome(anyHit, def[FightRules.InPlay] == 0, done, hits, attacks);
     }
 
-    private void HitCok(EclCharacter att, EclCharacter def, bool hit, int manner, byte damage, byte shown)
+    private void HitCok(EclCharacter att, EclCharacter def, bool hit, int manner, int damage, int shown)
     {
         if (CokHitSeam is { } seam)
             seam(att, def, hit, manner, damage, shown);

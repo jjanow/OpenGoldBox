@@ -59,6 +59,7 @@ public class DamageScreenTests
         using (runner)
         {
             runner.Start(() => player.DamageEnd(true));
+            Assert.False(player.SidePanels); // the killed page alone, no map nor party beside it (s233)
             while (runner.Pending is DelayRequest)
             {
                 var w = Assert.IsAssignableFrom<IReadOnlyList<WindowLine>>(player.Window);

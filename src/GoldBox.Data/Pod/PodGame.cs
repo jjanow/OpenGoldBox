@@ -12,7 +12,7 @@ namespace GoldBox.Data.Pod;
 
 /// <summary>
 /// What the PoD game host asks of the player's side (the Client): the text window, menus, keys, the member pick and the
-/// refusal of a screen not read yet. Called on the game's logic thread; every call may wait for the player.
+/// refusal of a screen whose program data the module lacks. Called on the game's logic thread; every call may wait for the player.
 /// </summary>
 /// <remarks>The shell's questions (<see cref="IShellUi"/>, backlog step 18b merge step 1) come with it: PRINT / PRINTCLR is
 /// <see cref="IShellUi.Print"/>, the program's pauses (DELAY 600 ms, <c>tpov_0040:176a</c>; the notices: the delay factor
@@ -42,8 +42,8 @@ public interface IPodPlayer : IShellUi
     /// Default: <see cref="PickMember(string)"/>.</summary>
     int? PickMember(string prompt, IReadOnlyList<string> words, Core.Explore.PodPickArgs args) => PickMember(prompt);
     /// <summary>
-    /// A screen the PoD host does not run yet: the bottom row says "<paramref name="what"/>: NOT READ YET" and waits for
-    /// a key (<see cref="PodHooks"/>; the lane that builds it replaces the hook).
+    /// A screen the PoD host cannot run (a module without the game's program, or a hook left unset): the bottom row says
+    /// "<paramref name="what"/>: NO PROGRAM DATA" and waits for a key (<see cref="PodHooks"/>).
     /// </summary>
     void Refused(string what);
 
@@ -62,6 +62,9 @@ public interface IPodPlayer : IShellUi
     /// <summary>A full-screen text page (PoD's character page <c>tpov_00aa:0041</c>, the engine's page <see cref="PodPageDraw.Of"/>) shown
     /// until the next call; an empty list takes it down. Default: not shown (s176 lane W3).</summary>
     void Page(IReadOnlyList<PodPageDraw> draws) { }
+
+    /// <summary>The party is destroyed: the end's page comes next.</summary>
+    void PartyGone() { }
 
     /// <summary>The horizontal menu <c>tpov_0108:1009</c> that also hands back an extended key (DS:AAE6: Up, Down, Home,
     /// Escape, ...): (word, false) or (scan code, true). Default: <see cref="Menu"/>'s word.</summary>
@@ -292,7 +295,7 @@ public sealed record PodListWindowSpec(string Word, int Left, int Top, int Right
 
 /// <summary>
 /// The PoD host's entry points for the screens other lanes build (G6, s176): each null hook refuses its screen with a
-/// "NOT READ YET" line (<see cref="IPodPlayer.Refused"/>). Set them once at start-up (docs/re/pod-explore.md section 6).
+/// "NO PROGRAM DATA" line (<see cref="IPodPlayer.Refused"/>). Set them once at start-up (docs/re/pod-explore.md section 6).
 /// </summary>
 public sealed class PodHooks
 {
@@ -355,7 +358,7 @@ public sealed class PodHooks
 /// Pools of Darkness on the game host (PLAN step 3, G6): the VM <c>ecl-pod-1.10</c> on <see cref="PodGameHost"/>, the
 /// area loop (<see cref="PodAreaLoop"/>), the loaded map (LOADFILES), the game clock (<see cref="PodExplore.AdvanceClock"/>)
 /// and the save load / write (<see cref="PodSaveGame"/>, <see cref="PodEngineSave"/>). The screens are the Client's;
-/// the ones not read yet go through <see cref="PodHooks"/>.
+/// the host reaches them through <see cref="PodHooks"/>.
 /// </summary>
 public sealed partial class PodGame
 {
@@ -609,6 +612,7 @@ public sealed partial class PodGame
         var sg = new PodSaveGame(pty);
         var m = Memory;
         sg.Globals.CopyTo(m.PodGlobals);
+        m.ForgetWideHpBytes();
         var p = sg.Position;
         m.Position.X = p[0];
         m.Position.Y = p[1];

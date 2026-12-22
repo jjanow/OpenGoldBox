@@ -573,6 +573,55 @@ public class ExploreScreenTests
         }
     }
 
+    /// <summary>The next adventure of the same player, after a party's end, has its side panels from its first page (s233).</summary>
+    [PorFact]
+    public void The_next_adventure_has_its_side_panels_before_a_command_line()
+    {
+        var r = Start();
+        r.Player.PartyGone();
+        Assert.False(r.Player.SidePanels);
+        _ = new ExploreScreen(r.Game, r.Player, r.Runner, new NoHost());
+        Assert.True(r.Player.SidePanels);
+        r.Runner.Dispose();
+    }
+
+    /// <summary>A script's key page is an HMENU of one word (the member keys work on it): the line names the device used last and a
+    /// click anywhere goes on; a script's own single word stays as it is (s233).</summary>
+    [PorFact]
+    public void A_scripts_key_page_names_the_device_and_takes_a_click_anywhere()
+    {
+        var elsewhere = new ScreenClick(20, 150, false);
+        var r = Start();
+        Settle(r);
+        const string button = "Press button to continue";
+        r.Player.Resources = new ClientResources
+        {
+            Texts = new GameText(new Dictionary<string, string>
+            {
+                ["Msg.HmenuButton"] = button,
+                ["Msg.HmenuEnter"] = "press <enter>/<return> to continue",
+            }),
+        };
+        r.Runner.Start(() => r.Player.HorizontalMenu([button]));
+        var page = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        Assert.True(page.PartySelect);
+        r.Input.Update(new KeyboardState(Keys.F12), default, default, TimeSpan.Zero, _ => null);
+        Assert.Equal(["PRESS <ENTER>/<RETURN> TO CONTINUE"], r.Screen.LineWords(page, r.Input));
+        r.Input.Update(default, new GamePadState(default, default, new GamePadButtons(Buttons.Y), default), default, TimeSpan.Zero, _ => null);
+        Assert.Equal(["PRESS A TO CONTINUE"], r.Screen.LineWords(page, r.Input));
+        Assert.Equal(GameAction.Confirm, r.Screen.MapClick(elsewhere));
+        r.Runner.Dispose();
+
+        r = Start();
+        Settle(r);
+        r.Runner.Start(() => r.Player.HorizontalMenu(["WAIT"]));
+        page = Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+        r.Input.Update(default, new GamePadState(default, default, new GamePadButtons(Buttons.Y), default), default, TimeSpan.Zero, _ => null);
+        Assert.Equal(["WAIT"], r.Screen.LineWords(page, r.Input));
+        Assert.Null(r.Screen.MapClick(elsewhere));
+        r.Runner.Dispose();
+    }
+
     /// <summary>
     /// V and C on the command line (0x17054 → 0x21AED / 0x17CD2, P + D s41) by key, pad and mouse: no time passes and no
     /// vector runs; a Cast with nothing memorised (Thrender, a fighter) shows its message only.

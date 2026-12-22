@@ -93,18 +93,16 @@ public static class PorModuleCache
         {
             Directory.CreateDirectory(cacheRoot);
             var temp = Path.Combine(cacheRoot, $"{TempPrefix}{Guid.NewGuid():N}");
-            if (cotab)
-                Cotab.CotabImporter.Import(gameDir, temp, amigaDir);
-            else if (sotsb)
-                Sotsb.SotsbImporter.Import(gameDir, temp, amigaDir);
-            else if (cok || dkk)
-                foreach (var warning in (dkk ? Dkk.DkkImporter.Import(gameDir, temp, amigaDir) : Cok.CokImporter.Import(gameDir, temp, amigaDir)).Warnings)
-                {
-                    Console.Error.WriteLine($"{gameDir}: {warning}");
-                    warn?.Invoke(warning);
-                }
-            else
-                PorImporter.Import(gameDir, temp, amigaDir);
+            var report = cotab ? Cotab.CotabImporter.Import(gameDir, temp, amigaDir)
+                : sotsb ? Sotsb.SotsbImporter.Import(gameDir, temp, amigaDir)
+                : dkk ? Dkk.DkkImporter.Import(gameDir, temp, amigaDir)
+                : cok ? Cok.CokImporter.Import(gameDir, temp, amigaDir)
+                : PorImporter.Import(gameDir, temp, amigaDir);
+            foreach (var warning in report.Warnings)
+            {
+                Console.Error.WriteLine($"{gameDir}: {warning}");
+                warn?.Invoke(warning);
+            }
             try
             {
                 Directory.Move(temp, target);

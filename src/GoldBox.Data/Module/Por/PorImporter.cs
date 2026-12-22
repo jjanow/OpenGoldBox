@@ -87,6 +87,8 @@ public static class PorImporter
         var read = im.Read;
         string Out(string rel) => im.Out(rel);
 
+        im.Expect(DaxImport.PerDisk(1, GameProfiles.Por.Disks, "ECL#.DAX", "GEO#.DAX", "MON#CHA.DAX", "WALLDEF#.DAX"));
+
         // ---- scripts, maps and areas ----
         im.Scripts();
         im.Maps();

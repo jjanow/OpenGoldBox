@@ -642,7 +642,7 @@ public sealed partial class Fight
         AttackPosed?.Invoke(attacker);
         aRec.Other = defender; // 0x14118
         var outcome = new FightRules.AttackOutcome(false, defender[FightRules.InPlay] == 0, true, 0, 0);
-        int hpBefore = defender[FightRules.Hp];
+        int hpBefore = defender.Hp;
         // The missile's flight (0x14152 → 0x14EAB, before the attacks-left test).
         if (ammo is not null)
             MissileFlight(attacker, defender, ammo);

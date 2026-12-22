@@ -60,6 +60,7 @@ public static class PodEncounterDraw
         if (!f.PictureOn && picture != 0xFF && (distance == 0 || sprite == 0xFF) && m.GameMode == 4)
         {
             f.PictureShown = true;
+            f.LoadedPicture = picture;
             f.PictureOn = true;
             f.FrameCopy = true;
             closeUp = true;

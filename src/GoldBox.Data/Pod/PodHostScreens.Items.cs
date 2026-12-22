@@ -225,7 +225,7 @@ public static partial class PodHostScreens
         };
         if (named is null)
             return;
-        g.Player.Print(named.Name + Say(program, at, fallback), true);
+        g.Player.Print(named.NameInText + Say(program, at, fallback), true);
         g.Player.WaitKey();
     }
 
@@ -247,7 +247,7 @@ public static partial class PodHostScreens
         public void HpLine(EclCharacter target) { } // the page is drawn again when the entry ends
 
         public bool CureAnyway(EclCharacter target) =>
-            YesNo(g, target.Name + " " + Say(program, 0x341A, "is not diseased") + " " + Say(program, 0x342A, "cure anyway: "), 1); // tpov_00aa:34df: DS:5363, No lit
+            YesNo(g, target.NameInText + " " + Say(program, 0x341A, "is not diseased") + " " + Say(program, 0x342A, "cure anyway: "), 1); // tpov_00aa:34df: DS:5363, No lit
 
         public bool HasEffect(EclCharacter c, byte id) => c.Effects.Any(e => e[0] == id);
 
@@ -413,7 +413,7 @@ public static partial class PodHostScreens
         /// × 100 ms) and <c>tpov_00ec:1bef</c>'s clear: a timed line, no key (the Client waited for a key before s187).</summary>
         public void ItemMessage(EclCharacter user, byte[] item, bool inFight)
         {
-            g.Player.Print(user.Name + Say(program, CsUses, " uses ") + ItemName(item), true);
+            g.Player.Print(user.NameInText + Say(program, CsUses, " uses ") + ItemName(item), true);
             TimedClear();
         }
 
@@ -450,7 +450,7 @@ public static partial class PodHostScreens
         /// timed, no key.</summary>
         public void Oops(EclCharacter user)
         {
-            g.Player.Print(user.Name + Say(program, CsOops, " oops"), true);
+            g.Player.Print(user.NameInText + Say(program, CsOops, " oops"), true);
             TimedClear();
         }
 

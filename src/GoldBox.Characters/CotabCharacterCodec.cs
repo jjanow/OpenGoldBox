@@ -146,7 +146,7 @@ public sealed class CotabCharacterCodec : ICharacterCodec
         if (c.Experience != was.Experience)
             BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(0x127), (uint)c.Experience);
         PutHp(r, 0x78, c.HitPoints.Max); PutHp(r, 0x1A4, c.HitPoints.Current); PutHp(r, 0x12C, c.HitPoints.Rolled); // above 255: 255 (CharacterExport.HpCuts reports it)
-        Put(r, 0xE7, c.Drain?.Levels ?? 0); Put(r, 0xE8, c.Drain?.HitPoints ?? 0);
+        Put(r, 0xE7, c.Drain?.Levels ?? 0); PutHp(r, 0xE8, c.Drain?.HitPoints ?? 0);
         for (int i = 0; i < 7; i++)
             PutU16(r, 0xFB + 2 * i, c.Money.GetValueOrDefault(CharacterTerms.Money[i]));
         if (c.Spells is { } sp)

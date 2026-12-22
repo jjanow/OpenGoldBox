@@ -89,12 +89,12 @@ public static partial class PodHostScreens
             // yes / no line, DS:5363 (No lit)
             Ask = (c, t) =>
             {
-                p.Print(c.Name + " " + TempleText(g, t), true);
+                p.Print(c.NameInText + " " + TempleText(g, t), true);
                 return YesNo(p, Text(g, "PodTemple.CastAnyway", "CAST CURE ANYWAY?"), 1, YesNoWords(g));
             },
             Say = (c, t) =>
             {
-                p.Print(c.Name + " " + TempleText(g, t), true);
+                p.Print(c.NameInText + " " + TempleText(g, t), true);
                 p.WaitKey();
             },
         };
@@ -103,7 +103,7 @@ public static partial class PodHostScreens
         ShellTemple.Run(p, new TempleVenue
         {
             Cures = () => [.. PodTemple.RowSpells.Select(s => spellNames is not null && s - 1 < spellNames.Count ? spellNames[s - 1] : $"SPELL {s}")],
-            HealTitle = () => m.Party?.Current is { } who ? $"{who.Name} {who.Hp}/{who.HpMax}" : null,
+            HealTitle = () => m.Party?.Current is { } who ? $"{who.NameInText} {who.Hp}/{who.HpMax}" : null,
             Heal = row =>
             {
                 if (m.Party?.Current is { } who)
@@ -220,7 +220,7 @@ public static partial class PodHostScreens
                     Message(Say(program, CsMustBeUnreadied, "Must be unreadied"));
                     return false;
                 case PodItems.LetGo.Asks:
-                    P.Print(who.Name + Say(program, CsGoingToScribe, " was going to scribe from that scroll"), true);
+                    P.Print(who.NameInText + Say(program, CsGoingToScribe, " was going to scribe from that scroll"), true);
                     return YesNo(Say(program, CsOkayToLose, "is it Okay to lose it? "));
                 default:
                     return true;
@@ -243,7 +243,7 @@ public static partial class PodHostScreens
         public void Halve(byte[] item)
         {
             if (!PodItems.Halve(who, item))
-                P.Refused(PodHostScreens.Text(g, "CombatMsg.CannotHalve", "CANNOT HALVE"));
+                Message(PodHostScreens.Text(g, "CombatMsg.CannotHalve", "Can't halve that")); // tpov_00ec:1aac, no key
         }
 
         public void Join(byte[] item) => PodItems.Join(who, item);
@@ -265,7 +265,7 @@ public static partial class PodHostScreens
             if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IdentifyDeal", "Is It a Deal? "), 0)) // tpov_00aa:25d5: DS:5362, Yes lit
                 return;
             if (PodItems.Identify(who, g.Vm.PodTreasureMoney, item) == PodItems.IdResult.NotEnoughMoney)
-                P.Refused(PodHostScreens.Text(g, "Msg.IdentifyNoMoney", "Not Enough Money"));
+                Message(PodHostScreens.Text(g, "Msg.IdentifyNoMoney", "Not Enough Money")); // tpov_00ec:1aac, no key
         }
 
         /// <summary>PoD <c>tpov_00ec:0ebf</c>(member): the stat pass (the item count 0x1A6 recounted).</summary>

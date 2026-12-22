@@ -165,15 +165,15 @@ public sealed partial class FightSpells
     /// </summary>
     private void SotsbPartyByHitPoints(int spell, EclCharacter caster)
     {
-        byte budget = (Current ?? caster)[0x1B5];
+        int budget = (Current ?? caster).Hp;
         Targets.Clear();
         foreach (var m in (IReadOnlyList<EclCharacter>?)_fight?.List ?? SotsbMemory?.Party.Members ?? [])
         {
             if ((m[0x15D] & 0x10) == 0 || m[0x1A7] == 0)
                 continue;
-            if (EffectHandlers.FindEffect(m, 0x33) is null && m[0x1B5] <= budget)
+            if (EffectHandlers.FindEffect(m, 0x33) is null && m.Hp <= budget)
             {
-                budget -= m[0x1B5];
+                budget -= m.Hp;
                 Targets.Add(m);
             }
         }
@@ -194,8 +194,7 @@ public sealed partial class FightSpells
         Effects.SotsbAddEffectWithMessage(t, 0x22, 0, 0, false, false, false, null);
         SotsbSay(t, spell, SotsbEffectTexts.Diseased56); // tpov_0151:173f(1, 10, DS:1B4D + DS:2733)
         byte roll = Dice(1, 4);
-        byte hp = t[0x1B5];
-        byte d = SotsbHarmAsProgram || hp >= roll ? (byte)(hp - roll) : (byte)0;
+        int d = SotsbHarmAsProgram ? (byte)(t[0x1B5] - roll) : Math.Max(0, t.Hp - roll);
         Effects.NonWeaponDamage(t, d, 0, false);
     }
 

@@ -295,6 +295,9 @@ the message routine is `tpov_00ec:1b08`, then `tpov_00ec:1bef`.
   0 Buy, 1 View = the View page `tpov_00aa:0c9d` (its Items page within, in mode 1: Sell and Id), 2 Take, 3 Pool, 4 Share,
   5 Appraise, 6 Exit (Escape with DS:AAE6; with money in the pool a question first); on leaving DS:880C := DS:880D
   (read s181; the host's shop sets and restores the mode the same way).
+- **The picture in a venue** (read s233, `tpov_00ec:2ed1` modes 1 and 10): the PIC in slot 0 (DS:AA35 / AA5D) is drawn again at (3, 3).
+  The slot is freed (`tpov_0111:096e`) by a script's start, a fight and an outdoor picture, not by a closing PICTURE or COMBAT's end, so
+  a second vault visit from Rolf's menu (script 24) still shows him. `PodViewFlags.LoadedPicture`, `PodViewWindow`.
 - **The loops** (s182, `PodShopLoops`, against `tools/scripts/pod_shop_loops_oracle.py`, fixture
   `pod/program-v1.10/pod_shop_loops.json.gz`, 566 / 566 equal): the menu `:071e` and Buy `:0484` ported whole. The menu:
   DS:880D := DS:880C, DS:880C := 1, the text area cleared with DS:C578 = 0 (then 1), the party list `tpov_00ec:07c0`,

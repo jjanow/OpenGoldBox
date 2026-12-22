@@ -154,28 +154,76 @@ PoD has seven class slots (+0x151..0x157, the druid's included) but no druid in 
 - **Not found** by PoR's and Curse's forms: the random-item array (`mov di,ax / shl di,1 / mov dl,[di+imm]`: no hit) and the temple's heal list (no string[40]
   array of ten names). Their files are not written and the `pod-1.10` profile does not require them.
 
-## 7. Area names (s207)
+## 7. Area names (s207, s233)
 
-Neither the program nor the scripts hold a name per area (as in PoR, Curse and SotSB). By Curse's rule (s87 / s119),
-held strictly here, the importer writes our own short names (`PodAreaNames`, at most 19 characters) only where the
-script's own text names the place, read from each script's decoded texts (an `EclAnalysis` dump under `ecl-pod-1.10`):
-16 and 24 Phlan (both load maps 16 and 17), 18 Elminster's Camp (in Limbo), 19 Zhentil Keep, 21 Hill Giant Steading,
-22 Taydome's Keep, 33 Dragon Aerie, 34 Thorne's Lair, 36 Arcam's Caves, 50 Temple of Tyr, 51 / 52 / 53 / 55 Moander's
-Body (its side, mouth and brain, heart, tissues), 65 / 73 / 74 Gothmenes' Palace, 66 Myth Drannor Glen, 70 Red Tower,
-81 Testing Grounds, 82 Kalistes' Parlor. 21 of 56 named.
+Neither the program nor the scripts hold a name per area (as in the other games). By Curse's rule (s87 / s119) the importer
+writes our own short names (`PodAreaNames`, at most 19 characters) where the script's own text, the text of the script that leads
+there, or the Clue Book (1991) names the place. Read with `ecl.py --vm pod list` / `dis`.
 
-Left unnamed ("Script n", no place line in the shell), with why:
-- 1, 2, 3: the developers' jumper and test-fight scripts; 4: the opening (Elminster's speech).
-- 17, 25, 27: travel between places (several towns and sites each, no one place).
-- 20 (an abandoned village, a farmhouse, a keep's last knights), 32, 37 (caves, giants digging), 35 (drow and slave
-  wagons), 38 (keeps map 36: likely Arcam's caves, not named in its text), 39, 40, 41 (a test domain on an island,
-  rooms of ice and mist), 42 (no map: the companions' quest board), 48 (the wagon gate and levels; Manshoon's chamber),
-  49 (no map: the pilgrims' questions at Zhentil Keep's gate), 54 (keeps map 50: the temple's cells, Tyr not named),
-  64 (an iron wall, Cadorna), 67 (the Temple of Transformation: 24 characters, too long; the wizard gate), 68, 69, 71,
-  72 (drow corridors, pens and prisons of Kalistes'), 75, 76, 77 (Moander's vessel, the black hand mosaic, Marcus's
-  rooms), 80 (outside a web and stone structure), 83, 84, 85, 86 (Kalistes' web plane, the handservants, the dwarf).
-- 23 and 26 talk in a town (Phlan's friends; a city with an arena and Bane's temple on map 19) without naming it.
-  Whether 26 is Zhentil Keep (area names are presentation, s193) (it keeps map 19) and 23 Phlan: a name for them needs a source beyond their text.
+s207 named 21 of the 56 scripts from their text alone; s233 added 28 with the Clue Book as a source and by Curse's rule for a
+script that loads no map and returns to the one that started it (it takes that one's name).
+
+| Script | Name | Source |
+|---|---|---|
+| 16 | PHLAN | its text names Phlan (the gate guard; maps 16, 17) |
+| 17 | WILDERNESS | the overland: its text names each place it leads to |
+| 18 | ELMINSTER'S CAMP | its text names Elminster's camp in Limbo |
+| 19 | ZHENTIL KEEP | its text names the gate to Zhentil Keep |
+| 21 | HILL GIANT STEADING | its text names the hill giants' steading |
+| 22 | TAYDOME'S KEEP | its text names Taydome's Keep |
+| 23 | PHLAN | its text names Phlan (the councillors' offices and friends; no map, from and to 16 and 24) |
+| 24 | PHLAN | its text names Phlan (the return; maps 16, 17) |
+| 25 | WILDERNESS | the overland after the end: its text names each town |
+| 26 | MULMASTER | Clue Book "Mulmaster": the arena, the temple of Bane; 17's text names the city |
+| 32 | FIRE GIANT CAVE | Clue Book "Fire Giant Cave"; its text names the giants' cave, from 21 |
+| 33 | DRAGON AERIE | its text names the dragons' aerie |
+| 34 | THORNE'S LAIR | its text names Thorne's lair (Thorne and his hoard are in it) |
+| 35 | DROW STRONGHOLD | Clue Book "Descent to the Depths"; the Drow under Manshoon's Tower (48) |
+| 36 | ARCAM'S CAVES | its text names the caves of Arcam the beholder |
+| 37 | VALA'S CAVE | Clue Book "Vala vs. Vaasa"; its text names Vala and the cave |
+| 38 | ARCAM'S CAVES | the caves' inner halls: keeps map 36, from 36 and back (or on to 18) |
+| 39 | DAVE'S CHALLENGE | Clue Book "Dave's Challenge", from Phlan's docks (24) |
+| 40 | DAVE'S CHALLENGE | its other rooms: no map, from and to 39 |
+| 41 | DROW STRONGHOLD | its wagon and coach: no map, from and to 35 |
+| 42 | ARCAM'S CAVES | its text names Arcam and his prison: no map, from and to 36 |
+| 48 | MANSHOON'S TOWER | Clue Book "Manshoon's Tower"; its text names the tower |
+| 49 | MANSHOON'S TOWER | its gate questions and Manshoon's rooms: no map, from and to 48 |
+| 50 | TEMPLE OF TYR | its text names the temple of Tyr (the entrance hall) |
+| 51 | MOANDER'S BODY | its text names Moander's flesh (a wound in his side) |
+| 52 | MOANDER'S BODY | its text names Moander's mouth and brain |
+| 53 | MOANDER'S BODY | its text names Moander's heart |
+| 54 | TEMPLE OF TYR | its text names Tyr's temple: keeps map 50, from and to 50 |
+| 55 | MOANDER'S BODY | its text names Moander's tissues |
+| 64 | DARK PHLAN | Clue Book "Dark Phlan"; its text names it |
+| 65 | GOTHMENES' PALACE | its text names the palace of Gothmenes (the antechamber) |
+| 66 | MYTH DRANNOR GLEN | its text names a glen outside Myth Drannor's walls |
+| 67 | RED TOWER | Clue Book "Tower of Marcus", the upper levels; from 70 |
+| 68 | DROW SLAVE PITS | Clue Book "Silk and the Slaves of the Drow"; between 35 and 69 |
+| 69 | KALISTES' TEMPLE | Clue Book "Kalistes' Temple"; 83's text names it |
+| 70 | RED TOWER | its text names the Red Tower's garden (maps 70, 71) |
+| 71 | DROW SLAVE PITS | its prison: no map, from and to 68 |
+| 72 | KALISTES' TEMPLE | its courtyard, priests and portals: no map, from 69 |
+| 73 | GOTHMENES' PALACE | its text names Gothmenes and his palace |
+| 74 | GOTHMENES' PALACE | its text names the palace of Gothmenes (map 65) |
+| 76 | RED TOWER | the black hand's chamber: no map, from and to 70 |
+| 77 | RED TOWER | Marcus's rooms: no map, from and to 67 |
+| 80 | WEB DIMENSION | Clue Book "Web Dimension"; the way between its places |
+| 81 | TESTING GROUNDS | its text names the testing ground |
+| 82 | KALISTES' PARLOR | its text names Kalistes' parlor (maps 82, 84) |
+| 83 | WEB DIMENSION | Clue Book "Web Dimension Minis"; the villages and ruins on map 83 |
+| 84 | KALISTES' PARLOR | the handservants and the larder: no map, from and to 82 |
+| 85 | WEB DIMENSION | its people: no map, from and to 83 |
+| 86 | TESTING GROUNDS | its rooms: no map, from and to 81 |
+
+Left unnamed on purpose (`Unnamed`; no place line in the shell, AREA n in a save list):
+
+- 1: the developers' jumper.
+- 2: a developers' test fight.
+- 3: a developers' test fight.
+- 4: the unattended demo.
+- 20: several places on one map: a village, a farmhouse, a keep, an inn, a stockade (Clue Book "Overland Minis").
+- 27: the towns after the end: one script for all of them.
+- 75: the end: the tower's fall and Gothmenes' last fight, in several places.
 
 ## Hand-off
 

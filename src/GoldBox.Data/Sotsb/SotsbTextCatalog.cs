@@ -664,6 +664,7 @@ public static class SotsbTextCatalog
         ["PartyMsg.CouldntFind"] = 0x6690, // root:6690, content
         ["PartyMsg.CouldntFindEnd"] = 0x669F, // root:669f, content
         ["PartyMsg.StartWord"] = 0x0, // root:0000, compared with ParamStr(1)
+        ["PartyMsg.DebugWord"] = 0xF72F, // DS:190F, copied to DS:A5E6 at start-up (root:b770); compared with ParamStr(2)
         ["PartyMsg.SotsbTitleLine1"] = 0x5, // root:0005, title screen, row 0x16
         ["PartyMsg.SotsbTitleLine2"] = 0x2D, // root:002d, title screen, row 0x17
         ["PartyMsg.TitlePrompt"] = 0x55, // root:0055, title menu prompt

@@ -151,7 +151,7 @@ public sealed partial class EffectHandlers
                 if (CotabOther(c) is { } o4c && o4c[CreatureType] == 8)
                 {
                     F.AttackRoll += 3;
-                    F.PendingDamage = (byte)(F.PendingDamage + 3);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + 3);
                 }
                 return true;
             case 0x4D: // tpov_0064:17b3 (new): berserk
@@ -194,7 +194,7 @@ public sealed partial class EffectHandlers
             case 0x67: // tpov_0064:205d (new): the other creature without 0x14, 0x36 and 0x3D: damage + 1d6
                 if (CotabOther(c) is { } o67 && FindEffect(o67, 0x14) is null && FindEffect(o67, 0x36) is null &&
                     FindEffect(o67, 0x3D) is null)
-                    F.PendingDamage = (byte)(F.PendingDamage + Dice(1, 6));
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + Dice(1, 6));
                 return true;
             case 0x7A: // tpov_0064:2523 (new): the other creature fails a saving throw (type 0) → paralysed (0x34)
                 if (CotabOther(c) is { } o7a && !SavingThrow(o7a, 0, 0))
@@ -242,7 +242,7 @@ public sealed partial class EffectHandlers
                 return true;
             case 0x86: // tpov_0064:277c (new): against a creature with +0x14B bit 3: damage + the signed byte +0x10D
                 if (CotabOther(c) is { } o86 && (o86[CreatureField.CreatureTypeFlags] & 8) != 0)
-                    F.PendingDamage = (byte)(F.PendingDamage + (sbyte)c.Record[0x10D]);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + (sbyte)c.Record[0x10D]);
                 return true;
             case 0x87: // tpov_0064:27b5 (new): electricity → nothing of it
                 if ((F.DamageFlags & 4) != 0)
@@ -561,8 +561,9 @@ public sealed partial class EffectHandlers
         }
         if (Geometry.Distance(a, c) >= 2)
             return;
-        byte damage = F.PendingDamage, flags = F.DamageFlags;
-        F.PendingDamage = (byte)(damage << 1);
+        int damage = F.PendingDamage;
+        byte flags = F.DamageFlags;
+        F.PendingDamage = F.DamageCell(damage << 1);
         F.DamageFlags = 8;
         CotabLine(a, EffectTexts.CotabZapped, 10, true);
         if (Cok)

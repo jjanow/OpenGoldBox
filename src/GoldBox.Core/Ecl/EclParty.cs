@@ -9,7 +9,7 @@ namespace GoldBox.Core.Ecl;
 public sealed class EclCharacter
 {
     public const int RecordSize = 0x11D;
-    /// <summary>SotSB's record (docs/re/survey-sotsb.md §5).</summary>
+    /// <summary>SotSB's record (docs/re/survey-sotsb.md section 5).</summary>
     public const int SotsbRecordSize = 0x1B7;
     public const int ItemRecordSize = 63;
     /// <summary>Longest name the record holds (Pascal string at offset 0, 16 bytes).</summary>
@@ -73,9 +73,13 @@ public sealed class EclCharacter
     // mirror), so code still reading the byte sees "at least 255", never a wrapped number.
 
     /// <summary>PoR's offsets, used when a record has no layout (current, maximum, rolled).</summary>
-    private const int PorHp = 0x11B, PorHpMax = 0x32, PorHpRolled = 0xB1;
+    private const int PorHp = 0x11B, PorHpMax = 0x32, PorHpRolled = 0xB1, PorDrainHp = 0x75;
 
-    /// <summary>Side values above 255, by slot 0 current, 1 maximum, 2 rolled; null when every slot fits its byte.</summary>
+    /// <summary>The slot of the drain byte: the HP lost to level drains (PoR to CoK), or the maximum before a drain
+    /// (PoD, Death Knights).</summary>
+    private const int DrainSlot = 3, Slots = 4;
+
+    /// <summary>Side values above 255, by slot 0 current, 1 maximum, 2 rolled, 3 drain; null when every slot fits its byte.</summary>
     private int?[]? _wide;
 
     /// <summary>
@@ -91,11 +95,14 @@ public sealed class EclCharacter
     private const bool GuardDefault = false;
 #endif
 
-    /// <summary>True when any of the three HP fields holds a value above 255.</summary>
-    public bool HasWideHp => _wide is not null && (GetHp(0) > 255 || GetHp(1) > 255 || GetHp(2) > 255);
+    /// <summary>True when any of the HP fields (the drain byte included) holds a value above 255.</summary>
+    public bool HasWideHp => _wide is not null && (GetHp(0) > 255 || GetHp(1) > 255 || GetHp(2) > 255
+        || (_wide?[DrainSlot] is not null && GetHp(DrainSlot) > 255));
 
     private int HpOffset(int slot)
     {
+        if (slot == DrainSlot)
+            return Layout is not { } d ? PorDrainHp : d.Offset(d.Has(CreatureField.HpHighest) ? CreatureField.HpHighest : CreatureField.DrainHp);
         var f = slot switch { 0 => CreatureField.Hp, 1 => CreatureField.HpMax, _ => CreatureField.HpRolled };
         if (Layout is { } l && l.Has(f))
             return l.Offset(f);
@@ -104,7 +111,7 @@ public sealed class EclCharacter
 
     private void ByteWriteAt(int offset)
     {
-        for (int slot = 0; slot < 3; slot++)
+        for (int slot = 0; slot < Slots; slot++)
         {
             if (_wide![slot] is null || HpOffset(slot) != offset)
                 continue;
@@ -142,7 +149,7 @@ public sealed class EclCharacter
             Record[off] = (byte)value;
             return;
         }
-        (_wide ??= new int?[3])[slot] = value;
+        (_wide ??= new int?[Slots])[slot] = value;
         Record[off] = 255;
     }
 
@@ -157,6 +164,13 @@ public sealed class EclCharacter
 
     /// <summary>Rolled hit points (maximum without Constitution), with no cap.</summary>
     public int HpRolled { get => GetHp(2); set => SetHp(2, value); }
+
+    /// <summary>Hit points lost to level drains and not given back yet (PoR 0x75, Curse 0xE8, SotSB 0xF1, CoK 0xD9), with
+    /// no cap. PoD and Death Knights keep <see cref="HpMaxBeforeDrain"/> instead.</summary>
+    public int DrainedHp { get => GetHp(DrainSlot); set => SetHp(DrainSlot, value); }
+
+    /// <summary>PoD 0x17A, Death Knights 0x6A: the maximum hit points before a level drain, with no cap.</summary>
+    public int HpMaxBeforeDrain { get => GetHp(DrainSlot); set => SetHp(DrainSlot, value); }
 
     /// <summary>Which HP field (0 current, 1 maximum, 2 rolled) sits at a record offset, or -1 for none.</summary>
     private int HpSlotAt(int offset)
@@ -182,12 +196,17 @@ public sealed class EclCharacter
         return true;
     }
 
-    /// <summary>Copies the three HP fields, wide values included (record copies: monsters, loaders).</summary>
+    /// <summary>Copies the three HP fields, wide values included (record copies: monsters, loaders), and the drain value
+    /// when it is wide.</summary>
     public void CopyHpFrom(EclCharacter other)
     {
         Hp = other.Hp;
         HpMax = other.HpMax;
         HpRolled = other.HpRolled;
+        if (other._wide?[DrainSlot] is not null)
+            SetHp(DrainSlot, other.GetHp(DrainSlot));
+        else if (_wide is not null)
+            _wide[DrainSlot] = null; // the record byte is the value
     }
 
     public ushort Word(int offset) => (ushort)(Record[offset] | (Record[offset + 1] << 8));
@@ -219,6 +238,9 @@ public sealed class EclCharacter
             c[i] = (char)record[1 + i];
         return new string(c);
     }
+
+    /// <summary>The name in a sentence or a title: some shipped names end in a space ("GARIN "), which would part it from what follows.</summary>
+    public string NameInText => Name.TrimEnd();
 
     /// <summary>Name: Pascal string at offset 0 (length byte ≤ 15, then the characters, rest zero).</summary>
     public string Name

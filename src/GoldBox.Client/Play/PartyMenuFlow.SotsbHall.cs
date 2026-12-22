@@ -65,7 +65,7 @@ public sealed partial class PartyMenuFlow
         var choices = SotsbClassChange.MayChange(c.Record) ? change.Choices(c.Record) : [];
         if (choices.Count == 0)
         {
-            Say(c.Name + (ST("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4, 15);
+            Say(c.NameInText + (ST("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4, 15);
             return true;
         }
         string ClassName(int k) => ST($"Class{k}") ?? $"CLASS {k}";
@@ -74,7 +74,7 @@ public sealed partial class PartyMenuFlow
         int cls = choices[row];
         var g = SotsbGame();
         SotsbClassChange.Change(c, cls, recalc.AfterClassChange, t => recalc.Items[t, 13]);
-        Say(c.Name + (ST("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (ST("ChangeIsNowEnd") ?? "."), 10);
+        Say(c.NameInText + (ST("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (ST("ChangeIsNowEnd") ?? "."), 10);
         var fx = g.OutsideEffects;
         foreach (byte id in (byte[])[8, 0x69])
             if (c.HasEffect(id))
@@ -106,7 +106,7 @@ public sealed partial class PartyMenuFlow
 
         public bool Ask(EclCharacter c, IReadOnlyList<(int Class, int Level)> lines)
         {
-            string name = c.Name.ToUpperInvariant();
+            string name = c.NameInText.ToUpperInvariant();
             var page = new List<(int, int, string, byte)>
             {
                 (4, 4, name, 11),

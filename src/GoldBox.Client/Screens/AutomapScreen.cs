@@ -152,15 +152,16 @@ public sealed partial class AutomapScreen : IScreen
     /// The panel's title, rows 0 and 1: AUTOMAP, OVERLAND or the view's name. A long stitched name ("AREA 53 PART 2
     /// LEVEL 1", s173) is wrapped onto row 1 (free) instead of running off the 40-column screen.
     /// </summary>
+    // one column less than the panel: the PARTY panel starts right after it
     public IReadOnlyList<string> TitleLines => Wrap(Shown switch
     {
         null => "AUTOMAP",
         OverlandView => "OVERLAND",
         _ => ViewName,
-    }, PanelCols).Take(2).ToList();
+    }, PanelCols - 1).Take(2).ToList();
 
     /// <summary>The view's name, also the title (<see cref="TitleLines"/>).</summary>
-    private string ViewName => Stitched is { } area ? AutomapTracker.AreaName(area, _game.Vm.Profile.AreaLoop) : $"MAP {Shown}";
+    private string ViewName => Stitched is { } area ? AutomapSession.AreaTitle(_game, area) : AutomapSession.MapTitle(_game, Shown!.Value);
 
     // ---------------------------------------------------------------------------------------------------------------
     // Input
@@ -458,7 +459,7 @@ public sealed partial class AutomapScreen : IScreen
     private void DrawEdit(IndexedFrame f, (int Step, CharGrid Grid, string Id) e, ActionInput input)
     {
         string head = $"NOTE: {ViewName} SQUARE {_cx},{_cy}";
-        Chrome.Text(f, _font, 1, 1, head.Length <= 39 ? head : $"NOTE: {ViewName} {_cx},{_cy}", Chrome.White);
+        Chrome.Text(f, _font, 1, 1, head.Length <= 39 ? head : Fit($"NOTE {_cx},{_cy}: {ViewName}", 39), Chrome.White);
         string id = e.Step == 0 ? e.Grid.Typed : e.Id;
         Chrome.Text(f, _font, 1, 3, "ID: " + id + (e.Step == 0 ? "_" : ""), e.Step == 0 ? Chrome.Yellow : Chrome.Green);
         if (e.Step == 1)

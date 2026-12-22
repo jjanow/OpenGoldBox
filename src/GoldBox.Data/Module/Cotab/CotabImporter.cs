@@ -31,6 +31,8 @@ public static class CotabImporter
         var im = DaxImport.Begin(game, outDir);
         var report = im.Report;
 
+        im.Expect(DaxImport.PerDisk(1, GameProfiles.Cotab.Disks, "ECL#.DAX", "MON#CHA.DAX"));
+        im.Expect(DaxImport.PerDisk(2, GameProfiles.Cotab.Disks, "GEO#.DAX", "WALLDEF#.DAX")); // disk 1 has no maps
         im.Scripts();
         im.Maps();
         foreach (var (id, block) in im.ScriptBlocks.OrderBy(kv => kv.Key))

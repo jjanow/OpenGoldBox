@@ -86,7 +86,8 @@ public sealed class ListPage
 
     private const int NextWord = -1, PrevWord = -2;
 
-    /// <summary>The menu line for a window at <paramref name="top"/>: Next when count − rows &gt; top, Prev when top &gt; the leading labels.</summary>
+    /// <summary>The menu line for a window at <paramref name="top"/>: Next when count − rows &gt; top, Prev when top &gt; the leading labels
+    /// (ours, with <see cref="ListRequest.OpensOnHeadings"/>: when anything is above the window, so the first heading can be paged back to).</summary>
     private static (List<string> Words, List<int> Map) Menu(ListRequest r, int top)
     {
         var words = new List<string>();
@@ -97,7 +98,7 @@ public sealed class ListPage
         {
             if (i == at && p is not null)
             {
-                var (next, prev) = ListWindowSteps.Words(top, p.Rows, r.Rows.Count, LeadingLabels(r));
+                var (next, prev) = ListWindowSteps.Words(top, p.Rows, r.Rows.Count, r.OpensOnHeadings ? 0 : LeadingLabels(r));
                 if (next)
                 {
                     words.Add(p.Next);
@@ -169,10 +170,11 @@ public sealed class ListPage
             // 0x2D766–0x2D7A1: the top no further down than the highlight and not past the list; then the highlight one
             // row down and up again (inside the window) and past labels upwards.
             _row = Math.Max(0, r.Selected);
+            int entry = r.OpensOnHeadings && _row <= LeadingLabels(r) ? 0 : _row;
             if (Shared is not null && !r.SharedHighlight && r.Rows.Count > 0)
-                _top = Shared.ListEntered(_row, r.Rows.Count);
+                _top = Shared.ListEntered(entry, r.Rows.Count);
             else
-                _top = MenuHighlight.EnterList(Math.Max(0, r.Top), _row, r.Rows.Count);
+                _top = MenuHighlight.EnterList(Math.Max(0, r.Top), entry, r.Rows.Count);
             if (r.Rows.Count > 0)
             {
                 _row++;
@@ -511,8 +513,8 @@ public sealed class ListPage
                 Chrome.Box(f, 0, 0, 39, 2);
                 Chrome.Box(f, 0, 2, 39, last + 1);
             }
-            Chrome.Text(f, font, 1, 1, Fit(s.Name + "'S", 38), s.NameColour);
-            int titleCol = 1 + s.Name.Length + 3;
+            Chrome.Text(f, font, 1, 1, Fit(s.Name.TrimEnd() + "'S", 38), s.NameColour);
+            int titleCol = 1 + s.Name.TrimEnd().Length + 3;
             if (titleCol < 39)
                 Chrome.Text(f, font, titleCol, 1, Fit(s.Title, 39 - titleCol), Chrome.Green);
         }

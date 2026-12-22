@@ -13,7 +13,7 @@ public static class BindingConflicts
         // The command line (3D view and overland).
         [GameAction.Forward, GameAction.TurnLeft, GameAction.TurnRight, GameAction.TurnAround, GameAction.AreaMap,
          GameAction.Search, GameAction.Look, GameAction.Encamp, GameAction.View, GameAction.Cast, GameAction.Controls,
-         GameAction.PreviousMember, GameAction.NextMember, GameAction.Journal],
+         GameAction.PreviousMember, GameAction.NextMember, GameAction.Journal, GameAction.Automap, GameAction.SaveAnywhere],
         // Menus and pages.
         [GameAction.MenuUp, GameAction.MenuDown, GameAction.MenuLeft, GameAction.MenuRight, GameAction.Confirm,
          GameAction.Cancel, GameAction.PreviousMember, GameAction.NextMember, GameAction.Controls],

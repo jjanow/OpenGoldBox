@@ -184,7 +184,7 @@ public class PodSecretLoadTests
     }
 
     /// <summary>docs/re/wide-hp.md section 6: a Client SotSB save's <c>hitPoints</c> (HP above 255; its rebuilt records hold
-    /// 255) come over in Load &gt; Secret and Add &gt; Secret; an original SAVGAMx.DAT has none.</summary>
+    /// 255) come over in Load &gt; Secret and Add &gt; Secret, through the import's HP recount (section 7); an original SAVGAMx.DAT has none.</summary>
     [PodAndSotsbFact]
     public void Secret_load_and_add_keep_hp_above_255_from_a_client_sotsb_save()
     {
@@ -210,7 +210,13 @@ public class PodSecretLoadTests
             Assert.NotNull(secret.Doc);
             var joined = PodSecretLoad.Load(game, secret.Savgam, secret.Read, secret.Doc);
             Assert.NotEmpty(joined);
-            Assert.All(joined, m => Assert.Equal((300, 320, 310), (m.Hp, m.HpMax, m.HpRolled)));
+            // PoD's HP recount (tpov_006e:14c4) on the whole values: never less than before, the current HP moves with the maximum
+            Assert.All(joined, m =>
+            {
+                Assert.True(m.HpMax >= 320 && m.HpRolled >= 310, $"{m.Name}: {m.Hp} {m.HpMax} {m.HpRolled}");
+                Assert.Equal(m.HpMax - 320, m.Hp - 300);
+                Assert.Equal(m.HpMax - m.HpRolled, game.Recalc!.ConstitutionHitPoints(m.Record, m.Record[0x19]) ?? 10);
+            });
 
             var rows = PodModule.SecretSaveMembers(saves, null, null, []);
             Assert.NotEmpty(rows);

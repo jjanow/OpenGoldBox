@@ -230,8 +230,8 @@ menu; a load given up there leaves nobody and DS:67F5 set, the menu going on); D
 - E: `PartyMsg.QuitToDos` (Y / N, colours 15 / 10 / 14); on Y with a party and DS:7523 = 0, `SotsbQuitUnsaved`: its N
   runs the save writer, its Y quits (root:6ef0). Curse's rule (`CotabStartMenu.Exit`).
 - J: a command-line word compared with DS:A5E6 toggles DS:8DBC with `PartyMsg.FreeTrainingOn` / `Off`
-  (`tpov_0151:16e3`): not wired under DOS's keys (a debug toggle, as Curse's); under the Amiga keys J toggles it with
-  no word, as the Amiga's h0:17a70 (s163, above).
+  (`tpov_0151:16e3`). The word is ParamStr(2), compared with DS:A5E6, a start-up copy (root:b770) of the image's DS:190F
+  (`PartyMsg.DebugWord`). Ported s233 (`PartyMenuFlow.Sotsb`), with the fight's Alt-X `tpov_00c9:3e2d` on the same word.
 
 At the end: DS:67E7 restored; the redraw (`root:1d5f` / `root:1c69` by DS:67F0, DS:8A52, $7C00 + 0x1E4 / 0x270),
 `tpov_0151:07c4`, `tpov_016b:0d08`, $7EA8 = 0.

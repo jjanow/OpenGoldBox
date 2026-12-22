@@ -312,8 +312,8 @@ public sealed partial class CombatChooser
     /// The flight's view scroll: Curse's ScrollView; PoD <c>tpov_00ec:1f07</c> calls <c>tpov_0135:0a4d</c>(8, margin,
     /// y, x) instead, which moves the program's own origin (arena +2 / +3, <see cref="PodCombatView.Scroll"/>, PoD
     /// <c>tpov_0135:08bf</c>) that the PoD view follows (<see cref="CombatView.Rebuild"/>). Before s188 PoD's flights
-    /// moved nothing (the view's own scroll is a no-op on PoD's path). The cursor part of <c>:0a4d</c> is not drawn here
-    /// <c>[?]</c> (DOSBox-X s188: no cursor box seen during the eye rays' flights).
+    /// moved nothing (the view's own scroll is a no-op on PoD's path). <c>:0a4d</c> draws the cursor box
+    /// only while the arena's byte +4 is set, which no flight sets, so none is drawn (docs/re/pod-combat.md; DOSBox-X s188).
     /// </summary>
     private void FlightScroll(int x, int y, int margin)
     {
@@ -323,7 +323,7 @@ public sealed partial class CombatChooser
     }
 
     /// <summary>The shell's pause after each ring of a PoD burst: the program has none (its pace is the machine's Real
-    /// arithmetic between the flushes) [?]; ours shows each ring.</summary>
+    /// arithmetic between the flushes); ours shows each ring.</summary>
     private const int BurstRingMs = 25;
 
     /// <summary>

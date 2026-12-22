@@ -130,7 +130,7 @@ public static class TempleRules
     /// (<see cref="Apply"/>, no payment, no question): blindness, the diseases and poison removed where present, a dead
     /// member raised (status 6 or 1: Raise Dead), a stoned one (7) back in play, HP := max HP where <paramref name="rule"/>
     /// restores it (<see cref="Shell.Rules1992.RepairRule.Totsf"/>), an unconscious one (4) back in play. PoD's
-    /// Restoration step has no PoR cure (no drained abilities in PoR's temple) `[?]`.
+    /// Restoration step is left out: PoR's temple has no such cure.
     /// </summary>
     public static void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule, Func<int, int> random,
         EffectHandlers? effects = null, Action<EclCharacter, EffectEvent>? said = null, TrainingTables? tables = null)

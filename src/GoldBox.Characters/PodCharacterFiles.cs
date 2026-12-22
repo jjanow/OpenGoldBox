@@ -5,7 +5,7 @@ namespace GoldBox.Characters;
 /// <summary>
 /// Where Pools of Darkness keeps characters (docs/re/pod-save.md sections 1 and 3, pod-characters.md section 1): a save
 /// game's <c>CHRDATxn.SAV</c> with <c>.THG</c> (items) and <c>.EFX</c> (effects), listed by <c>SAVGAMx.PTY</c>; the
-/// roster's <c>NAME.SAV</c> with the same two (the member files writer PoD <c>tpov_006e:0ad8</c> with an empty stem).
+/// roster's <c>NAME.PC</c> with the same two (the member files writer PoD <c>tpov_006e:0ad8</c> with an empty stem).
 /// Absent side files mean none. Also Silver Blades' roster files (<c>NAME.WHO</c> with <c>.STF</c> / <c>.SFX</c>), the
 /// files PoD's Add reads for its import.
 /// </summary>

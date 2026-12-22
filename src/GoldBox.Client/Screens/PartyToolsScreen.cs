@@ -164,7 +164,7 @@ public sealed partial class PartyToolsScreen : IScreen
             rows.Add(("CLASS CONVERSION", () => Open(PickMember("CONVERT WHOM?", c => Open(ConvertPage(c))))));
         if (s.ToolInventoryCopy)
             rows.Add(("INVENTORY COPY", () => Open(PickMember("COPY WHOSE ITEMS?", from =>
-                Open(PickMember($"COPY {from.Name.ToUpperInvariant()}'S ITEMS TO?", to => Copy(from, to), except: from))))));
+                Open(PickMember($"COPY {from.NameInText.ToUpperInvariant()}'S ITEMS TO?", to => Copy(from, to), except: from))))));
         rows.Add(("BACK", Back));
         return new Page("PARTY TOOLS (CHEATS)", rows.Count == 1 ? ["NO TOOL IS ON: OPTIONS > CHEATS."] : [], rows);
     }
@@ -236,8 +236,8 @@ public sealed partial class PartyToolsScreen : IScreen
         _x.Changed();
         Back();
         _note = n == 0
-            ? (c[PartyTools.Status] != 0 ? $"{c.Name.ToUpperInvariant()} IS NOT OKAY." : $"{c.Name.ToUpperInvariant()} CANNOT RISE YET.")
-            : $"{c.Name.ToUpperInvariant()} TRAINED {N(n)} TIME{(n == 1 ? "" : "S")}.";
+            ? (c[PartyTools.Status] != 0 ? $"{c.NameInText.ToUpperInvariant()} IS NOT OKAY." : $"{c.NameInText.ToUpperInvariant()} CANNOT RISE YET.")
+            : $"{c.NameInText.ToUpperInvariant()} TRAINED {N(n)} TIME{(n == 1 ? "" : "S")}.";
         NextLearn();
     }
 
@@ -257,11 +257,11 @@ public sealed partial class PartyToolsScreen : IScreen
                 _learn.Dequeue();
                 SetKnown(l.Who, s, 1);
                 _pages.Pop();
-                _note = $"{l.Who.Name.ToUpperInvariant()} LEARNED {_x.SpellName(s)?.Trim().ToUpperInvariant() ?? $"SPELL {N(s)}"}.";
+                _note = $"{l.Who.NameInText.ToUpperInvariant()} LEARNED {_x.SpellName(s)?.Trim().ToUpperInvariant() ?? $"SPELL {N(s)}"}.";
                 NextLearn();
             }));
         }
-        Open(new Page($"{l.Who.Name.ToUpperInvariant()}: LEARN WHICH SPELL?", [], rows) { });
+        Open(new Page($"{l.Who.NameInText.ToUpperInvariant()}: LEARN WHICH SPELL?", [], rows) { });
     }
 
     private void FixStats()
@@ -352,7 +352,7 @@ public sealed partial class PartyToolsScreen : IScreen
                     _pages.Pop();
                     _pages.Pop();
                     _selected = 0;
-                    _note = $"{c.Name.ToUpperInvariant()} IS A {ClassNames[to]} NOW.";
+                    _note = $"{c.NameInText.ToUpperInvariant()} IS A {ClassNames[to]} NOW.";
                 }));
             else if (c[PartyTools.ClassByte] == from)
                 lines.Add($"{ClassNames[to]}: " + why switch
@@ -378,7 +378,7 @@ public sealed partial class PartyToolsScreen : IScreen
         _pages.Pop();
         _pages.Pop();
         _selected = 0;
-        _note = $"{N(n)} ITEMS COPIED TO {to.Name.ToUpperInvariant()}.";
+        _note = $"{N(n)} ITEMS COPIED TO {to.NameInText.ToUpperInvariant()}.";
     }
 
     // ---- Paging and input (as the character manager) ------------------------------------------------------------------

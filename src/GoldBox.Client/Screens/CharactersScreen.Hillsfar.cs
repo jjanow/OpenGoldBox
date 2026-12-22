@@ -75,7 +75,7 @@ public sealed partial class CharactersScreen
         }
         var after = new CotabCharacterCodec().Decode(result.Character, target?.Id);
         if (target is not null)
-            after = TransferRules.KeepWideHp(target, after with { History = target.History, Edited = target.Edited }); // HP above 255
+            after = TransferRules.KeepWideHillsfarHp(target, after with { History = target.History, Edited = target.Edited }); // HP above 255
         var lines = new List<string>
         {
             result.Path switch
@@ -101,7 +101,7 @@ public sealed partial class CharactersScreen
                 _pages.Push(Main());
                 _selected = 0;
                 _top = 0;
-                _note = $"{after.Name.ToUpperInvariant()} TAKEN IN FROM HILLSFAR.";
+                _note = $"{after.Name.TrimEnd().ToUpperInvariant()} TAKEN IN FROM HILLSFAR.";
             }),
             ("CANCEL", Back),
         ]);

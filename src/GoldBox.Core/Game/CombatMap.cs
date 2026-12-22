@@ -325,9 +325,9 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
     /// and when <paramref name="moving"/> and the creature is a party member: its own body entries are emptied (the
     /// last one's terrain, unless it was 0x1F, is the terrain to put back) and the cell gets that terrain back unless
     /// another body lies there; the grid is rebuilt. The terrain put back defaults to the probe's terrain (read s173:
-    /// the probe's terrain local is what the body loop overwrites). CoK's <c>tpov_0116:10f3</c> probes with
-    /// <see cref="ProbeCotab"/> (<c>tpov_0116:0c9d</c>); Curse's <c>tpov_0121:115a</c> with argument 1 is not checked
-    /// against the program here [?].
+    /// the probe's terrain local is what the body loop overwrites). Curse's <c>tpov_0121:115a</c> and CoK's
+    /// <c>tpov_0116:10f3</c> are the same routine but probe with <see cref="ProbeCotab"/> (<c>tpov_0121:0d04</c>,
+    /// <c>tpov_0116:0c9d</c>): a cloud square does not count as the terrain (read s233).
     /// </summary>
     public bool TryPlace(EclCharacter c, int x, int y, bool moving, FightState fight)
     {
@@ -339,9 +339,9 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         _size[slot] = (byte)(c[FightRules.Size] & 0x7F);
         _x[slot] = (byte)x;
         _y[slot] = (byte)y;
-        // CoK's tpov_0116:10f3 probes with tpov_0116:0c9d (ProbeCotab: 0x1E and 0x1D set flags and stay out of the
-        // terrain test), not PoR's walk (CokEnterFightProgramTests, s226)
-        var (cr, t) = Cok ? ProbeCok(c) : Probe(c, CombatTables.Center);
+        // Curse and CoK: the cloud squares set flags and stay out of the terrain test, unlike PoR's walk
+        // (CokEnterFightProgramTests, s226)
+        var (cr, t) = Cok || Cotab ? ProbeCentre(c) : Probe(c, CombatTables.Center);
         if (cr != 0 || t == 0 || Tables.Cost(t) == 255)
         {
             _size[slot] = 0;
@@ -364,8 +364,11 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         return true;
     }
 
-    // CoK's probe tpov_0116:0c9d is Curse's (ProbeCotab) on the centre cell
-    private (int Slot, int Terrain) ProbeCok(EclCharacter c)
+    /// <summary>Curse's map rules (<c>tpov_0121:115a</c>'s probe), set by <see cref="FightKit"/> for Curse's fights.</summary>
+    public bool Cotab { get; init; }
+
+    // ProbeCotab on the centre cell
+    private (int Slot, int Terrain) ProbeCentre(EclCharacter c)
     {
         var p = ProbeCotab(c, CombatTables.Center);
         return (p.Slot, p.Terrain);

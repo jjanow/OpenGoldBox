@@ -143,7 +143,7 @@ public sealed partial class EffectHandlers
             case 20: // tpov_0064:0480 Resist Fire: PoR's 0xF33F, only when not run for a removal
                 if (!removed && (F.DamageFlags & 1) != 0)
                 {
-                    F.PendingDamage = (byte)(F.PendingDamage >> 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 3);
                 }
                 return true;
@@ -178,7 +178,7 @@ public sealed partial class EffectHandlers
                 if ((F.DamageFlags & 2) != 0)
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 2);
                 else if ((F.DamageFlags & 1) != 0 && Cells.SaveSucceeded == 0)
-                    F.PendingDamage = (byte)(F.PendingDamage << 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 return true;
             case 54: // tpov_0064:1243 (new): element bit 0 → save + 2; else element bit 1 and the last save failed →
                      // damage × 2. The program tests DS:5D0B (the game-saved flag) here instead of DS:6FC2, which 50
@@ -186,7 +186,7 @@ public sealed partial class EffectHandlers
                 if ((F.DamageFlags & 1) != 0)
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 2);
                 else if ((F.DamageFlags & 2) != 0 && Cells.SaveSucceeded == 0)
-                    F.PendingDamage = (byte)(F.PendingDamage << 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 return true;
             default:
                 return false;

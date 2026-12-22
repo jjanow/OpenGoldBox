@@ -47,7 +47,7 @@ public sealed partial class EffectHandlers
         return saved;
     }
 
-    private void D4Damage(EclCharacter t, byte damage, bool saved)
+    private void D4Damage(EclCharacter t, int damage, bool saved)
     {
         CokD4Trace?.Invoke("damage", t, [(int)damage, 0, saved]);
         if (!CokD4DamageTraced)

@@ -6,7 +6,7 @@ using GoldBox.Core.Tests.Support;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Every effect handler of Curse's table DS:6FC4 (docs/re/cotab-spells.md §10) against the program: the private
+/// Every effect handler of Curse's table DS:6FC4 (docs/re/cotab-spells.md section 10) against the program: the private
 /// fixture <c>cotab/handlers-oracle.json</c> (<c>tools/scripts/cotab_handler_oracle.py</c>) runs each handler through
 /// <c>tpov_00e3:00c7</c>(id, creature, record, removed) on three made-up creatures on an open combat map, the current
 /// character, the carrier and another, each combat record's other creature set. Core's
@@ -155,7 +155,7 @@ public partial class CotabSpellProgramTests
         var want = res.GetProperty("cells");
         var got = new Dictionary<int, byte>
         {
-            [0x6FAC] = fx.Cells.SaveRoll, [0x6FAD] = fx.Cells.PendingEffect, [0x6FAE] = f.PendingDamage,
+            [0x6FAC] = fx.Cells.SaveRoll, [0x6FAD] = fx.Cells.PendingEffect, [0x6FAE] = checked((byte)f.PendingDamage),
             [0x6FAF] = f.DamageFlags, [0x6FB0] = f.RateX2, [0x6FB1] = fx.Cells.Spell,
             [0x6FB4] = (byte)(f.CalculatingMovement ? 1 : 0), [0x6FB5] = f.TargetBlocked, [0x6FB6] = fx.Cells.Lock,
             [0x6FB7] = fx.Cells.MultiTarget, [0x6FB9] = (byte)f.AttackRoll, [0x6FC2] = fx.Cells.SaveSucceeded,

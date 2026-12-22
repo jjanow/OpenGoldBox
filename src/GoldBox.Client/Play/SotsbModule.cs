@@ -83,6 +83,7 @@ public sealed class SotsbModule : PorFamilyModule
             AddFrom = w.AddFrom,
             CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
             Sotsb = hooks,
+            ProgramWord = () => player.ProgramWord,
             SaveSlots = w.Slots,
             Saves = player.Saves,
             SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveSotsb(slot, g, "menu"),

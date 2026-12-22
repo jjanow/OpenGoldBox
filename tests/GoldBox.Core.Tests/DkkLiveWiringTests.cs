@@ -37,6 +37,37 @@ public sealed class DkkLiveWiringTests
         g.OutsideEffects.DkkDrain(c, 1);
         Assert.Equal(levels - 1, Levels());
         Assert.True(c.HpMax < max);
+        Assert.Equal(max, c.HpMaxBeforeDrain);
+        // the maximum before the drain stays whole above 255 (docs/re/wide-hp.md section 7)
+        c.HpMaxBeforeDrain = 0;
+        (c.HpMax, c.Hp, c.HpRolled) = (600, 600, 600);
+        g.OutsideEffects.DkkDrain(c, 1);
+        Assert.Equal(600, c.HpMaxBeforeDrain);
+        int left = c.HpMax; // the game's own ceiling for the levels held (tpov_0092:3454)
+        Assert.InRange(left, 1, 599);
+        for (int lost = 2; lost > 0; lost--) // both drained levels, each with its share of what is missing
+            Assert.True(DkkTempleSpells.Restoration(c, new RestorationCalls(g.OutsideEffects.DkkTraining!)));
+        Assert.Equal((600, 600), (c.HpMax, c.Hp));
+
+        // no share to give back but a Constitution bonus to take off: the rolled hit points stop at 0
+        g.OutsideEffects.DkkDrain(c, 2);
+        c[CreatureField.Abilities + 4] = 19;
+        (c.HpMaxBeforeDrain, c.HpMax, c.Hp, c.HpRolled) = (31, 30, 30, 1);
+        Assert.True(DkkTempleSpells.Restoration(c, new RestorationCalls(g.OutsideEffects.DkkTraining!)));
+        Assert.Equal((30, 30, 0), (c.HpMax, c.Hp, c.HpRolled));
+    }
+
+    private sealed class RestorationCalls(CokTraining training) : IDkkTempleCalls
+    {
+        public CokTraining? Training => training;
+        public bool Ask(EclCharacter c, DkkTemple.Text line) => true;
+        public void Say(EclCharacter c, DkkTemple.Text line) { }
+        public void RemoveEffect(EclCharacter c, byte id, bool locked) { }
+        public void Recalculate(EclCharacter c, int which) { }
+        public void RestoreHitPoints(EclCharacter c, int amount) { }
+        public void RemoveCurse(EclCharacter c) { }
+        public byte Dice(int sides, int count) => 1;
+        public void RecalculateClass(EclCharacter c) { }
     }
 
     [Fact]

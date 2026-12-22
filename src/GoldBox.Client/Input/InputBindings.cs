@@ -189,7 +189,7 @@ public sealed class InputBindings
         // The automap (QoL): M is no command word and no extended key (so not the s50 member pick); the left stick's
         // click is the hall's J and the fight's Alt-X, neither read on the command line.
         b.Set(GameAction.Automap, ["M"], ["LeftStick"]);
-        // QoL SAVE ANYWHERE: F5 and the right stick up (the fight's up-right diagonal, not read on the command line);
+        // SAVE on the adventure menu: F5 (S is Search's, decided s77) and the right stick up (the fight's up-right diagonal, not read on the command line);
         // also the controls screen's SAVE GAME row and, for the mouse, the SAVE word.
         b.Set(GameAction.SaveAnywhere, ["F5"], ["RightThumbstickUp"]);
         // QoL JOURNAL: F2 and the right stick down, which the command line does not read (F1 is Controls; the right

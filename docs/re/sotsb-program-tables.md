@@ -50,7 +50,7 @@ project `~/snap/ghidra/common/sotsb13`).
   (166): `Msg` 43 (the temple's cure lines, the duel summary, the memorise / scribe lists, the character page labels,
   the Alter Pics menu, the identify offer), `EffectMsg` 49 (Curse's effect and monster-special lines), `CombatMsg` 21,
   `EffectLabel` 19 (the camp Display labels), `CotabIntro` 27 (Curse's credits), `PartyMsg` 4, `Hall` 2,
-  `Duel.CopyName`; the spell level headings (9, above); the image's `DebugWord`, `MenuHotkeys` (no copy of Curse's
+  `Duel.CopyName`; the spell level headings (9, above); the image's `MenuHotkeys` (no copy of Curse's
   bytes; text only, G9 s160). Pairing these by routine needs a SotSB routine ledger (Curse had
   `cotab-routine-ledger.md`); left for the port of each screen.
 - Dropped: strings with Curse's bytes found only in START.EXE's data (e.g. a label that is also an item word or a spell

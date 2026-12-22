@@ -36,7 +36,7 @@ public sealed partial class PartyMenuFlow
             if (steps is null)
                 Console.Error.WriteLine(NotRecalculated);
             var c = DkkCokImport.Import(record, items, effects, steps);
-            wide?.RestoreCuts(c);
+            wide?.WithoutDrain.RestoreCuts(c);
             return c;
         }
         var sources = new List<AddSource>();

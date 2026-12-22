@@ -75,7 +75,7 @@ public sealed partial class PartyMenuFlow
         }
         if (!SotsbModify.Allowed(c.Record))
         {
-            _notice = c.Name + (ST("CantModify") ?? texts.CantModify(""));
+            _notice = c.NameInText + (ST("CantModify") ?? texts.CantModify(""));
             return true;
         }
         var m = new SotsbModify(c, ds, recalc, SotsbPartyMove());

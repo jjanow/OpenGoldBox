@@ -686,13 +686,13 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     {
         if (Party.Current is not { } c)
             return;
-        if (YesNo(texts.DropForever(c.Name)) && YesNo(texts.AreYouSure))
+        if (YesNo(texts.DropForever(c.NameInText)) && YesNo(texts.AreYouSure))
         {
-            RowMessage(c[PartyMenu.InPlay] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name));
+            RowMessage(c[PartyMenu.InPlay] == 0 ? texts.DumpOutBack(c.NameInText) : texts.BidsFarewell(c.NameInText));
             PartyMenu.RemoveCurrent(Party, Globals); // tpov_0078:3291 after the message
         }
         else
-            RowMessage(texts.SighOfRelief(c.Name));
+            RowMessage(texts.SighOfRelief(c.NameInText));
     }
 
     /// <summary>START 0x2233 (read s173 from Drop, 0x1B8B6): row 24 cleared, the text at column 0 in colour 10, PauseOnly

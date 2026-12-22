@@ -45,6 +45,7 @@ public class SotsbHallFlowTests
         public readonly PartyMenuFlow Flow;
         public readonly SotsbMenuHooks Hooks;
         public Action<PlayerRequest>? OnAsk;
+        public string? Word;
 
         /// <param name="fromModule">The hooks from an imported module's rebuilt data segment
         /// (<c>SotsbProgram.StartMenuSegment</c>, <c>RecalcFor</c>) in place of the folder's START.EXE.</param>
@@ -81,6 +82,7 @@ public class SotsbHallFlowTests
             Flow = new PartyMenuFlow(Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(Temp.FullName, "por")), 1)
             {
                 Sotsb = Hooks,
+                ProgramWord = () => Word,
                 SaveSlots = () => ['A'],
                 Resources = player.Resources,
             };
@@ -136,6 +138,32 @@ public class SotsbHallFlowTests
         Assert.True(c.Record[0x111 + cls] > before, string.Join(", ", rig.Asked.Select(a => a.GetType().Name)));
         Assert.True(BitConverter.ToInt32(c.Record, 0x12C) < int.MaxValue); // cut to one below the level after next
         Assert.Contains(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.Contains("train", StringComparison.OrdinalIgnoreCase) == true);
+    }
+
+    /// <summary>J with the debug word as the second start word (tpov_00ef:01a1, DS:8DBC): Train is offered outside a hall;
+    /// without the word J does nothing (s233).</summary>
+    [SotsbDataFact]
+    public void J_with_the_debug_word_offers_train_outside_a_hall()
+    {
+        foreach (var (word, offered) in new[] { ("X Gem", true), ("Gem", false) })
+        {
+            using var rig = new Rig { Word = word };
+            rig.Game.Memory.Write(SotsbStartMenu.HallCell, 0);
+            rig.Game.Memory.Party!.CurrentIndex = 0;
+            rig.Answers.Enqueue('J');
+            try
+            {
+                rig.Flow.Run();
+            }
+            catch (InvalidOperationException)
+            {
+                // the scripted answers ran out: the menu asked again
+            }
+            var menus = rig.Asked.OfType<PartyMenuRequest>().ToList();
+            Assert.Equal(2, menus.Count);
+            Assert.DoesNotContain(menus[0].Items, i => i.Item == HallEntry.Train);
+            Assert.Equal(offered, menus[1].Items.Any(i => i.Item == HallEntry.Train));
+        }
     }
 
     /// <summary>

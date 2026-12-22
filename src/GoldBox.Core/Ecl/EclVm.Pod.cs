@@ -73,6 +73,15 @@ public sealed partial class EclVm
         return Memory.WideHpReads != before && v > 0xFF ? (byte)0xFF : (byte)v;
     }
 
+    /// <summary>DAMAGE's bonus: the operand's low byte, or the whole value when it came from an HP read above 255
+    /// (docs/re/wide-hp.md section 7).</summary>
+    private int PodHpWhole(int i)
+    {
+        int before = Memory.WideHpReads;
+        int v = PodValue(i);
+        return Memory.WideHpReads != before && v > 0xFF ? v : (byte)v;
+    }
+
     /// <summary>A write through the writer pushed (address, value, type).</summary>
     private void PodWrite(ushort address, int value, byte type) => Memory.WriteTyped(address, (ushort)value, type);
 
@@ -683,6 +692,7 @@ public sealed partial class EclVm
         }
         else
         {
+            Memory.PodView.LoadedPicture = null; // PoD tpov_0040:11fd: tpov_0111:096e before the fight
             PodCombatFighters(); // PoD tpov_0040:1278 → tpov_0055:1740 (EclVm.PodFightSetUp.cs)
             screen = "fight";
         }
@@ -822,7 +832,9 @@ public sealed partial class EclVm
     /// <summary>DAMAGE <c>tpov_0040:17bb</c> (pod-ecl.md section 3.1).</summary>
     private void PodDamage()
     {
-        byte f = PodByte(1), n = PodByte(2), s = PodByte(3), add = PodByte(4), g = PodByte(5);
+        byte f = PodByte(1), n = PodByte(2), s = PodByte(3);
+        int add = PodHpWhole(4);
+        byte g = PodByte(5);
         if (Memory.Party is not { } party || party.Members.Count == 0)
         {
             Diag("DAMAGE with no party attached");

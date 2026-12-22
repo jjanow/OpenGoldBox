@@ -2,7 +2,7 @@ using GoldBox.Core.Ecl;
 
 namespace GoldBox.Core.Game;
 
-// SotSB's effect handlers read last (s156, lane X; docs/re/sotsb-party.md §6): 0x17 (Spiritual Hammer's item). Matched
+// SotSB's effect handlers read last (s156, lane X; docs/re/sotsb-party.md section 6): 0x17 (Spiritual Hammer's item). Matched
 // under emulation: tools/scripts/sotsb_handler_oracle.py --late (handlers_late.json), SotsbLateHandlerTests.
 public sealed partial class EffectHandlers
 {
@@ -27,7 +27,7 @@ public sealed partial class EffectHandlers
     /// class 0x0D and, still out of play <b>with a status other than 10</b>, the map removal <c>tpov_018b:0deb</c>;
     /// otherwise the pause.
     /// </summary>
-    private void SotsbNonWeaponDamage(EclCharacter c, byte damage, byte saveReduction, bool saved)
+    private void SotsbNonWeaponDamage(EclCharacter c, int damage, byte saveReduction, bool saved)
     {
         F.PendingDamage = damage;
         Trigger(6, c, F);
@@ -36,7 +36,7 @@ public sealed partial class EffectHandlers
         else if (saveReduction == 1)
             F.PendingDamage = 0;
         else if (saveReduction == 2)
-            F.PendingDamage = (byte)(F.PendingDamage >> 1);
+            F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
         if (F.PendingDamage == 0 || c[InPlay] == 0)
             return;
         Emit(c, EffectEvent.NonWeaponDamage);

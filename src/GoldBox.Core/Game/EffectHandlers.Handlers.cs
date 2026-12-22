@@ -93,7 +93,7 @@ public sealed partial class EffectHandlers
                 if (Cells.Other is { } u && u[CreatureType] == 4)
                 {
                     F.AttackRoll += 2;
-                    F.PendingDamage = (byte)(F.PendingDamage + 2);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + 2);
                 }
                 return;
             case 6: // 0xEE1E: bonus by the target's type (0x0A → 1, 9 or 0x0C → 2, 4 → 3) to attack and damage; element 9
@@ -101,7 +101,7 @@ public sealed partial class EffectHandlers
                 Cells.Other = rec.Other;
                 byte b = Cells.Other?[CreatureType] switch { 0x0A => 1, 9 or 0x0C => 2, 4 => 3, _ => 0 };
                 F.AttackRoll = (sbyte)(F.AttackRoll + b);
-                F.PendingDamage = (byte)(F.PendingDamage + b);
+                F.PendingDamage = F.DamageCell(F.PendingDamage + b);
                 F.DamageFlags = 9;
                 return;
             }
@@ -122,7 +122,7 @@ public sealed partial class EffectHandlers
             case 10: // 0xF03C Resist Cold: element bit 1 → damage halved, save + 3
                 if ((F.DamageFlags & 2) != 0)
                 {
-                    F.PendingDamage = (byte)(F.PendingDamage >> 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 3);
                 }
                 return;
@@ -157,7 +157,7 @@ public sealed partial class EffectHandlers
             case 20: // 0xF33F Resist Fire: element bit 0 → damage halved, save + 3
                 if ((F.DamageFlags & 1) != 0)
                 {
-                    F.PendingDamage = (byte)(F.PendingDamage >> 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 3);
                 }
                 return;
@@ -207,7 +207,7 @@ public sealed partial class EffectHandlers
                 return;
             }
             case 29: // 0xF698: damage − damage ÷ 4
-                F.PendingDamage = (byte)(F.PendingDamage - (F.PendingDamage >> 2));
+                F.PendingDamage = F.DamageCell(F.PendingDamage - (F.PendingDamage >> 2));
                 return;
             case 30: // 0xF6C0 coughing in a stinking cloud
                 if (rec[CombatRecord.ItemUseAllowed] != 0)
@@ -363,7 +363,7 @@ public sealed partial class EffectHandlers
                     byte n = F.DamageDice;
                     for (int i = 1; i <= n; i++)
                     {
-                        F.PendingDamage = (byte)(F.PendingDamage - 2);
+                        F.PendingDamage = F.DamageCell(F.PendingDamage - 2);
                         if (F.PendingDamage < F.DamageDice)
                             F.PendingDamage = F.DamageDice;
                     }

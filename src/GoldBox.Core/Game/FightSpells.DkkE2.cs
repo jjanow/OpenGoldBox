@@ -516,9 +516,9 @@ public sealed partial class FightSpells
     private int DkkWord(int at) => DkkProgramByte!(at) | DkkProgramByte!(at + 1) << 8;
     private int DkkLong(int at) => DkkWord(at) | DkkWord(at + 2) << 16;
 
-    /// <summary>The Death Knights record bytes Restoration reads outside the layout: the experience before a drain, the maximum HP
-    /// before it, and "may train".</summary>
-    private const int DkkDrainExperience = 0x66, DkkDrainHpMax = 0x6A, DkkMayTrain = 0xC6;
+    /// <summary>The Death Knights record bytes Restoration reads outside the layout: the experience before a drain
+    /// and "may train".</summary>
+    private const int DkkDrainExperience = 0x66, DkkMayTrain = 0xC6;
 
     /// <summary>
     /// <c>tpov_00a3:2326</c> (17, Restoration): of the classes below their old level (+0x4D) the one whose next level needs the
@@ -554,12 +554,12 @@ public sealed partial class FightSpells
         }
         if (best >= 0)
         {
-            if (t.HpMax < t[DkkDrainHpMax])
+            if (t.HpMax < t.HpMaxBeforeDrain)
             {
-                int g = (t[DkkDrainHpMax] - t.HpMax) / lost;
+                int g = (t.HpMaxBeforeDrain - t.HpMax) / lost;
                 int share = L(t, best) + 1 < ds(0x72A4 + best) && classes > 0 ? DkkConBonus(t, best) / classes : 0;
                 t.Hp += g;
-                t.HpRolled += g - share;
+                t.HpRolled = Math.Max(0, t.HpRolled + g - share);
                 t.HpMax += g;
             }
             t[CreatureField.Levels + best]++;
@@ -970,7 +970,7 @@ public sealed partial class FightSpells
     /// starts again and the difference is below 0), an off-map square also ends a rebound, and the bonus rebound within 9 of
     /// the caster doubles the distance gone (Curse adds 8).
     /// </summary>
-    private void DkkBolt(bool bonus, int saveType, byte damage, int length)
+    private void DkkBolt(bool bonus, int saveType, int damage, int length)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {

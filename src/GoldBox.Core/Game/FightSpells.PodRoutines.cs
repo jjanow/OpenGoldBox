@@ -14,7 +14,7 @@ public sealed partial class FightSpells
 
     /// <summary>PoD tpov_00e2:212c(creature, amount, flag), the heal (lane R's port): true when the creature was
     /// healed. The PoD host wires it; without it Curse's heal stands in (<see cref="EffectHandlers.RestoreHitPoints"/>).</summary>
-    public Func<EclCharacter, byte, byte, bool>? PodHeal { get; set; }
+    public Func<EclCharacter, int, byte, bool>? PodHeal { get; set; }
 
     /// <summary>The recalculation seam with a diagnostic when the host has not wired it.</summary>
     private void PodRecalcCall(int flag, EclCharacter c)
@@ -25,7 +25,7 @@ public sealed partial class FightSpells
             Diag($"(b) a host without that part (play wires it): PoD's recalculation tpov_00e2:186e({flag}) not wired; skipped");
     }
 
-    private bool PodHealCall(EclCharacter t, byte amount, byte flag) =>
+    private bool PodHealCall(EclCharacter t, int amount, byte flag) =>
         PodHeal is { } h ? h(t, amount, flag) : Effects.RestoreHitPoints(t, amount, flag != 0);
 
     /// <summary>PoD routine (tpov_00bb offset) → its Curse partner (tpov_00c2 offset) whose port runs it unchanged
@@ -460,14 +460,14 @@ public sealed partial class FightSpells
     private void PodPartyBudget(int spell, EclCharacter caster)
     {
         var cur = Current ?? caster;
-        Globals.Ds4844 = cur[0x1FC];
+        Globals.Ds4844 = cur.Hp;
         Targets.Clear();
         foreach (var p in Effects.List?.Invoke() ?? [])
         {
             if ((p[0x1A4] & 0x10) == 0 || p[0x1EE] == 0 || EffectHandlers.FindEffect(p, 0x33) is not null ||
-                Globals.Ds4844 < p[0x1FC])
+                Globals.Ds4844 < p.Hp)
                 continue;
-            Globals.Ds4844 = (byte)(Globals.Ds4844 - p[0x1FC]);
+            Globals.Ds4844 -= p.Hp;
             Targets.Add(p);
         }
         Resolve(spell, 0, false, 0, 0, caster);
@@ -862,8 +862,8 @@ public sealed partial class FightSpells
             PodRecalcCall(1, t);
             PodRecalcCall(2, t);
         }
-        byte d = Dice(1, 4);
-        d = t[0x1FC] + d > t[0xB2] ? (byte)0 : (byte)(t[0xB2] - t[0x1FC] - d);
+        int d = Dice(1, 4);
+        d = t.Hp + d > t.HpMax ? 0 : t.HpMax - t.Hp - d;
         if (PodHealCall(t, d, 0))
             Event?.Invoke(t, spell, EffectEvent.Healed);
     }
@@ -879,7 +879,7 @@ public sealed partial class FightSpells
         // PoD's add passes CS:3ACF, an empty text (no message; SotSB's passed its line), then its own line :3b3b
         Effects.AddEffectWithMessage(t, 0x22, 0, 0, false, 0, false, null, null);
         PodSay(t, spell, EffectEvent.Other, "ds:4025+ds:456d", true);
-        ushort dmg = (ushort)(t[0x1FC] - Dice(1, 4));
+        ushort dmg = (ushort)Math.Min(t.Hp - Dice(1, 4), 0x7FFF);
         Effects.PodNonWeaponDamage(t, dmg, 0, false);
     }
 

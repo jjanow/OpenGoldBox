@@ -288,6 +288,11 @@ public sealed record ListRequest(IReadOnlyList<ListLine> Lines, IReadOnlyList<st
     /// which is the program's: this value serves a page without it.</summary>
     public int Top { get; init; }
 
+    /// <summary>With <see cref="Paging"/>: the list routine is entered at position 0 while the lit row is the first below the leading
+    /// headings, so the window opens on them. The programs' spell lists enter so (0x270A2 turns the position -1 into 0; Death
+    /// Knights shows the first heading in a fresh session, DOSBox-X s233); a list entered at 1 (creation's) does not.</summary>
+    public bool OpensOnHeadings { get; init; }
+
     /// <summary>
     /// With <see cref="Paging"/>: the caller takes the highlighted row on any key the list routine returns but Escape, E
     /// and 0 (Take's coin kinds, 0x25B14 → 0x25B25), so Return (the pad's A, a click on the lit row) answers

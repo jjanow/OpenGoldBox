@@ -113,7 +113,7 @@ public sealed partial class Fight
         AttackPosed?.Invoke(attacker);
         aRec.Other = defender;
         var outcome = new FightRules.AttackOutcome(false, defender[FightRules.InPlay] == 0, true, 0, 0);
-        int hpBefore = defender[FightRules.Hp];
+        int hpBefore = defender.Hp;
         if (ammo is not null)
             MissileFlight(attacker, defender, ammo);
         // The weapon's type through +0x151 with no nil test: with no weapon the program reads 0000:002E (see MakeAttack).
@@ -208,7 +208,7 @@ public sealed partial class Fight
                         State.Sound.Cue(Sound.SoundCue.Impact); // DS:25BC
                         anyHit = true;
                         hits++;
-                        byte dmg = WeaponDamageCotab(att, def, phase);
+                        int dmg = WeaponDamageCotab(att, def, phase);
                         HitCotab(att, def, true, manner, dmg, dmg);
                         if (def[FightRules.InPlay] != 0)
                             Effects.Trigger(phase + 1, att, State);
@@ -240,7 +240,7 @@ public sealed partial class Fight
             State.AttacksMade[aRec[CombatRecord.AttackPhase]]++;
             attacks++;
             hits++;
-            HitCotab(att, def, true, 3, (byte)(def[FightRules.Hp] + 5), 1);
+            HitCotab(att, def, true, 3, def.Hp + 5, 1);
             FightRules.RemoveInvisibility(att, Effects); // tpov_00e3:1573
             att[CreatureField.Attacks] = 0;
             att[CreatureField.Attacks + 1] = 0;
@@ -302,7 +302,7 @@ public sealed partial class Fight
     /// 1), as an unsigned word, shr 2, low byte) + 2: PoR's (level shr 2) + 2 with the old level counted and one less,
     /// so level 0 gives 0x3FFF → 0xFF + 2 = 1. DS:6FAF = 0, triggers 4 (attacker) and 5 (defender).
     /// </summary>
-    internal byte WeaponDamageCotab(EclCharacter attacker, EclCharacter defender, int phase)
+    internal int WeaponDamageCotab(EclCharacter attacker, EclCharacter defender, int phase)
     {
         if (Cok)
             return WeaponDamageCok(attacker, defender, phase);
@@ -314,7 +314,7 @@ public sealed partial class Fight
             int levels = (sbyte)attacker[FightRules.ThiefLevel] +
                          (sbyte)attacker[CreatureField.LevelsOld + 6] * EclMemory.CotabSecondClassActive(attacker);
             byte times = (byte)((byte)((ushort)(levels - 1) >> 2) + 2);
-            State.PendingDamage = (byte)(State.PendingDamage * times);
+            State.PendingDamage = State.DamageCell(State.PendingDamage * times);
         }
         State.DamageFlags = 0;
         Effects.Trigger(FightRules.TriggerDamageAttacker, attacker, State);
@@ -331,7 +331,7 @@ public sealed partial class Fight
     /// change), trigger 0x0D, and while still out of play the map removal (<c>tpov_0121:0e6f</c>,
     /// <see cref="CombatMap.Downed"/>); then <see cref="FightState.AttackEnd"/>.
     /// </summary>
-    internal void HitCotab(EclCharacter att, EclCharacter def, bool hit, int manner, byte damage, byte shown)
+    internal void HitCotab(EclCharacter att, EclCharacter def, bool hit, int manner, int damage, int shown)
     {
         var rec = Record(def);
         bool wasInPlay = def[FightRules.InPlay] != 0;

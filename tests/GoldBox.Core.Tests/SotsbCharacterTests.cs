@@ -41,6 +41,8 @@ public class SotsbCharacterTests
             {
                 var it = new byte[SotsbCharacterCodec.ItemSize];
                 rng.NextBytes(it);
+                if (it[0x2E] == 0x49)
+                    it[0x2E] = 0; // a scroll bundle would take the next items as its pieces (SotsbPodCharacterRulesTests)
                 return it;
             }).ToList();
             r[0x160] = (byte)items.Count;

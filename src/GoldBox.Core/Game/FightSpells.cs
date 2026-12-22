@@ -995,13 +995,13 @@ public sealed partial class FightSpells : IFightSpells
     /// </summary>
     private void SnakeCharm(int spell, EclCharacter caster)
     {
-        Globals.Ds4844 = (Current ?? caster)[FightRules.Hp];
+        Globals.Ds4844 = (Current ?? caster).Hp;
         Targets.Clear();
         foreach (var p in Effects.List())
         {
             if (p[EffectHandlers.CreatureType] == 0x0E && Globals.Ds4844 >= p.Hp)
             {
-                Globals.Ds4844 = (byte)(Globals.Ds4844 - p.Hp);
+                Globals.Ds4844 -= p.Hp;
                 Targets.Add(p);
             }
         }

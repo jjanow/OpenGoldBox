@@ -32,7 +32,8 @@ public static class AmmoRule
 
     /// <summary>
     /// Whether an item is listed: its type's 9-byte record (MC's <c>ITEMS</c> table) has byte 0 = 0 and a class (byte 2)
-    /// neither 0 nor 8, and the item's flag byte +0x34 has bit 0x20 (meaning `[?]`, probably readied).
+    /// neither 0 nor 8, and the item's flag byte +0x34 has bit 0x20. MC's own test,
+    /// kept with the rule; our shops list a member's stacks themselves (<see cref="GoldBox.Core.Game.AmmoShop.Listed"/>) and do not call it.
     /// </summary>
     public static bool Listed(byte typeByte0, byte typeClass, byte itemFlags) =>
         typeByte0 == 0 && typeClass is not (0 or 8) && (itemFlags & 0x20) != 0;

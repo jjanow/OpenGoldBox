@@ -86,3 +86,40 @@ bits of item byte 0x35.
   reads one command first.
 - The camp leaves the previous mode DS:8C4F alone (save byte 0xA06; the three trace saves agree). The shop `tpov_003e:06f3` sets it to
   the current mode.
+
+## Area names
+
+s233. Neither the program nor the scripts hold a name per area (as in the other games). By Curse's rule (s87 / s119) the importer
+writes our own short names (`DkkAreaNames`, at most 19 characters) where the script's own text, the text of the script that leads
+there, or the Clue Book (1991; its map letters below) names the place. Read with `ecl.py --vm dkk list` / `dis`.
+
+| Script | Name | Source |
+|---|---|---|
+| 16 | GARGATH OUTPOST | the opening: its text names the outpost (a new game's save row) |
+| 17 | WILDERNESS | the overland: its text names each place it leads to |
+| 32 | KALAMAN | Clue Book C; its text names Kalaman |
+| 33 | VINGAARD KEEP | Clue Book D; its text names Vingaard's main street |
+| 34 | CEKOS | Clue Book F; its text names Cekos |
+| 35 | GARGATH OUTPOST | the outpost's vault: no map, from and to 36 only |
+| 36 | GARGATH OUTPOST | Clue Book B; 17's text names it |
+| 48 | CLERIST'S TOWER | Clue Book J; its text names the High Clerist's Tower (20 characters, one too long) |
+| 49 | TOWER TUNNELS | Clue Book K; the tunnels dug under the tower, from and to 48 |
+| 50 | DRAGON PIT | Clue Book L; 33's text names the Dragon Pit |
+| 51 | THROTL KEEP | Clue Book E; 17's text names it |
+| 64 | CERBERUS GRAVEYARD | Clue Book N; 17's text names it |
+| 65 | KUO-TOA SLAVE SHIP | Clue Book I; its text names the kuo-toa, the slaves and the ship |
+| 66 | QUAZLE | Clue Book H; its text names Quazle |
+| 67 | TUREF | Clue Book G; its text names Turef |
+| 80 | CERBERUS | Clue Book M; its text names Cerberus |
+| 81 | DULCIMER | Clue Book O; its text names Dulcimer |
+| 82 | VOICE WOOD | Clue Book P; its text names Voice Wood |
+| 84 | CERBERUS | its text names Cerberus (loads map 80) |
+| 96 | DARGAARD KEEP | Clue Book Q; its text names the keep |
+| 97 | DARGAARD KEEP | Clue Book R; the second floor, between 96 and 98 |
+| 98 | DARGAARD KEEP | Clue Book S; its text names the keep's top floor |
+| 99 | DAVE'S CHALLENGE | Clue Book X; 17's text names it at the entrance |
+
+Left unnamed on purpose (`Unnamed`; no place line in the shell, AREA n in a save list):
+
+- 2: the unattended demo.
+- 83: four places on one map: a farming village, a pirate ship, the fun house, the Father of Trees (Clue Book T to W).

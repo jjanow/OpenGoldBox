@@ -166,7 +166,10 @@ public static class CotabTraining
             r[0x109 + i]++;
             if (r[0xE7] != 0)
             {
-                r[0xE8] = (byte)(r[0xE8] - r[0xE8] / r[0xE7]);
+                if (who is not null)
+                    who.DrainedHp -= who.DrainedHp / r[0xE7]; // whole above 255 (wide-hp.md section 7)
+                else
+                    r[0xE8] = (byte)(r[0xE8] - r[0xE8] / r[0xE7]);
                 r[0xE7]--;
             }
         }

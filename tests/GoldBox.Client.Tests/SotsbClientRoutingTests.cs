@@ -122,7 +122,7 @@ public class SotsbClientRoutingTests
         runner.Start(() => player.Program(id));
         Assert.Null(runner.Pending);
         Assert.Null(runner.Fault);
-        Assert.DoesNotContain(player.Log, l => l.Contains("[?]", StringComparison.Ordinal));
+        Assert.DoesNotContain(player.Log, l => l.Contains("needs the game's program data", StringComparison.Ordinal));
     }
 
     /// <summary>SotSB's DELAY <c>tpov_0050:2d56</c> and CALL $6803's hold are Curse's: root:5ff7, Delay(DS:67D6 × 100) ms
@@ -176,7 +176,7 @@ public class SotsbClientRoutingTests
         };
         CharacterView.Ready(t, c, magic, types, Venue.Explore);
         Assert.Equal(0, magic[0x34]);
-        Assert.Contains(asked, r => r is DelayRequest { BottomLine: { } line } && line.Item1 == "MAGIC ITEMS: NOT READ YET");
+        Assert.Contains(asked, r => r is DelayRequest { BottomLine: { } line } && line.Item1 == "MAGIC ITEMS: NO PROGRAM DATA");
         CharacterView.Ready(t, c, plain, types, Venue.Explore);
         Assert.Equal(1, plain[0x34]);
     }
@@ -194,9 +194,9 @@ public class SotsbClientRoutingTests
     /// <summary>What SotSB's program does there is not read: each entry asks for a key on the refusal line and runs no
     /// PoR or Curse routine (no game is needed: the refusal comes before any).</summary>
     [Theory]
-    [InlineData("program0", "THE TRAINING HALL: NOT READ YET")]
-    [InlineData("cast", "CAST: NOT READ YET")]
-    [InlineData("fight", "THE FIGHT: NOT READ YET")]
+    [InlineData("program0", "THE TRAINING HALL: NO PROGRAM DATA")]
+    [InlineData("cast", "CAST: NO PROGRAM DATA")]
+    [InlineData("fight", "THE FIGHT: NO PROGRAM DATA")]
     public void Unread_sotsb_entries_are_refused(string entry, string line)
     {
         var memory = new EclMemory(profile: EclProfiles.Sotsb13);
@@ -216,7 +216,7 @@ public class SotsbClientRoutingTests
         runner.Start(run);
         var key = Assert.IsType<KeyRequest>(runner.Pending);
         Assert.Equal(line, key.Prompt);
-        Assert.Contains(player.Log, l => l.Contains("[?]", StringComparison.Ordinal));
+        Assert.Contains(player.Log, l => l.Contains("needs the game's program data", StringComparison.Ordinal));
         runner.Answer(null);
         Assert.Null(runner.Fault);
     }
@@ -234,7 +234,7 @@ public class SotsbClientRoutingTests
     [Fact]
     public void A_refusal_fits_the_bottom_row()
     {
-        Assert.Equal("THE CAMP: NOT READ YET", ClientPlayer.RefusalLine("the camp"));
+        Assert.Equal("THE CAMP: NO PROGRAM DATA", ClientPlayer.RefusalLine("the camp"));
         Assert.True(ClientPlayer.RefusalLine("the training hall (PROGRAM 0)").Length <= 40);
     }
 
@@ -259,9 +259,10 @@ public class SotsbClientRoutingTests
         var book = new SaveBook(new ClientSettings(), folder) { ModuleArea = content.AreaDocument };
         var row = book.Describe('A', save);
         Assert.NotEqual("UNREADABLE", row.Area);
-        Assert.Equal(SaveBook.AreaName(0, sg.MapId, sg.ScriptId == 0 ? SaveBook.NewGameScript : sg.ScriptId, content.AreaDocument), row.Area); // a new game names script 17's area (s160)
-        int Clock(int i) => sg.Cell(0x4BC6 + i) & 0xFF;
-        Assert.Equal($"{Clock(6)}.{Clock(5):00}.{Clock(4):00} {Clock(3):00}:{Clock(2)}{Clock(1)}", row.Time);
+        // The shipped party has not begun: script 0 and an unset clock (s233; the row named script 17's area before).
+        Assert.Equal(0, sg.ScriptId);
+        Assert.All(Enumerable.Range(0, 7), i => Assert.Equal(0, sg.Cell(0x4BC6 + i) & 0xFF));
+        Assert.Equal((SaveBook.NotStarted, ""), (row.Area, row.Time));
     }
 
     [Fact]

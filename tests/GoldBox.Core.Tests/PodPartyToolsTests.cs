@@ -107,6 +107,54 @@ public class PodPartyToolsTests
         Assert.Equal(0, PodPartyTools.FixDrain(c, tr, recalc));
     }
 
+    /// <summary>docs/re/wide-hp.md section 7: a drain (tpov_007c:24f9) keeps the maximum above 255 whole in the character and
+    /// Restoration gives its shares back from it.</summary>
+    [DsFact]
+    public void Pod_drain_and_restoration_work_on_hit_points_above_255()
+    {
+        var tr = new PodTraining(Ds.Value!);
+        var recalc = new PodRecalc(Ds.Value!);
+        var c = Member(level: 3, xp: tr.ExperienceFor(2, 3));
+        c.Record[0x15F + 2] = 6;
+        c.HpMaxBeforeDrain = 700;
+        (c.HpMax, c.Hp, c.HpRolled) = (400, 400, 400);
+        Assert.Equal(3, PodPartyTools.FixDrain(c, tr, recalc)); // 300 lost over three levels: 100 a level
+        Assert.Equal((700, 700), (c.HpMax, c.Hp));
+        Assert.InRange(c.HpRolled, 600, 700);
+        Assert.Equal(700, c.HpMaxBeforeDrain);
+    }
+
+    /// <summary>The import's HP recount (tpov_006e:14c4) with PoD's own mode 4 (tpov_00e2:1a53): on whole values it gives
+    /// what the program's bytes give wherever those hold, and above 255 the same moved up.</summary>
+    [DsFact]
+    public void Import_recount_on_whole_values_equals_the_byte_recount_up_to_255()
+    {
+        var recalcs = new PodRecalc(Ds.Value!).ImportRecalcs();
+        int again = 0;
+        for (int con = 3; con <= 25; con++)
+            for (int level = 1; level <= 15; level += 7)
+                foreach (var (cur, max, rolled) in new[] { (30, 60, 60), (60, 60, 30), (1, 90, 20), (140, 140, 100), (0, 80, 70) })
+                {
+                    var who = new byte[PodSotsbImport.SotsbSize];
+                    who[0] = 1;
+                    who[1] = (byte)'A';
+                    for (int i = 0x10; i < 0x1C; i++)
+                        who[i] = 12;
+                    who[0x18] = who[0x19] = (byte)con;
+                    who[0x6B] = 6; // human
+                    who[0x111 + 2] = (byte)level;
+                    var small = new EclCharacter(who, PodSotsbImport.SotsbSize) { Hp = cur, HpMax = max, HpRolled = rolled };
+                    var bytes = PodSotsbImport.Import(small.Record, null, null, recalcs);
+                    var whole = PodSotsbImport.Import(small.Record, null, null, recalcs, (cur, max, rolled));
+                    Assert.Equal(Convert.ToHexString(bytes.Record), Convert.ToHexString(whole.Record));
+                    if (bytes.Record[0x17C] != rolled)
+                        again++;
+                    var big = PodSotsbImport.Import(small.Record, null, null, recalcs, (cur + 1000, max + 1000, rolled + 1000)).Owner!;
+                    Assert.Equal((bytes.Record[0xB2] + 1000, bytes.Record[0x17C] + 1000), (big.HpMax, big.HpRolled));
+                }
+        Assert.True(again > 20, $"{again} recounts with a loss");
+    }
+
     /// <summary>PoD tpov_00e2:212c: the encamp-fix heals to the maximum; a dead member (status 2) is not healed.</summary>
     [Fact]
     public void Pod_encamp_fix_through_the_heal_tpov_00e2_212c()

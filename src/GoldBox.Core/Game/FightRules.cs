@@ -577,14 +577,14 @@ public static partial class FightRules
     /// "below 0" test is unsigned and never true). A backstab multiplies by (thief level ÷ 4 + 2), low byte. Then DS:6819
     /// = 0 and the triggers 4 (attacker) and 5 (defender).
     /// </summary>
-    public static byte WeaponDamage(EclCharacter attacker, EclCharacter defender, int phase, bool backstab, FightState fight,
+    public static int WeaponDamage(EclCharacter attacker, EclCharacter defender, int phase, bool backstab, FightState fight,
         Func<ushort, ushort> random, IFightEffects effects)
     {
         fight.DamageDice = attacker[DamageDice + phase];
         byte roll = Dice(random, attacker[DamageDice + phase], attacker[DamageSides + phase]);
         fight.PendingDamage = (byte)(roll + (sbyte)attacker[DamageBonus + phase]);
         if (backstab)
-            fight.PendingDamage = (byte)(fight.PendingDamage * (((ushort)(short)(sbyte)attacker[ThiefLevel] >> 2) + 2));
+            fight.PendingDamage = fight.DamageCell(fight.PendingDamage * (((ushort)(short)(sbyte)attacker[ThiefLevel] >> 2) + 2));
         fight.DamageFlags = 0;
         effects.Trigger(TriggerDamageAttacker, attacker, fight);
         effects.Trigger(TriggerDamageDefender, defender, fight);
@@ -647,7 +647,7 @@ public static partial class FightRules
     /// The damage part of 0x12AF4 (the rest is the message): <see cref="ApplyAttackDamage"/>, then
     /// <see cref="DropDefender"/>. The map removal (0x3154B) is the caller's (<see cref="Fight.MakeAttack"/>).
     /// </summary>
-    public static void ApplyAttackResult(EclCharacter defender, byte damage, bool hit, FightState fight, IFightEffects effects)
+    public static void ApplyAttackResult(EclCharacter defender, int damage, bool hit, FightState fight, IFightEffects effects)
     {
         ApplyAttackDamage(defender, damage, hit, fight);
         DropDefender(defender, fight, effects);
@@ -658,7 +658,7 @@ public static partial class FightRules
     /// spell it was casting: START 0x202B (0x12D2C) removes the first memorised copy of that spell from the
     /// <b>current</b> character (DS:5D92, the attacker during an attack), then +0 → 0.
     /// </summary>
-    public static void ApplyAttackDamage(EclCharacter defender, byte damage, bool hit, FightState fight)
+    public static void ApplyAttackDamage(EclCharacter defender, int damage, bool hit, FightState fight)
     {
         if (hit)
             InflictDamage(defender, damage, fight);
@@ -698,7 +698,7 @@ public static partial class FightRules
     /// through 0xECB3); then <see cref="FightState.AttackEnd"/> (CreatureDowned's picture and pause or the pause, and
     /// START 0x2383).
     /// </summary>
-    private static void ShowAttack(EclCharacter att, EclCharacter def, int manner, byte damage, byte shown, bool hit,
+    private static void ShowAttack(EclCharacter att, EclCharacter def, int manner, int damage, int shown, bool hit,
         FightState fight, IFightEffects effects)
     {
         bool wasInPlay = def[InPlay] != 0;
@@ -770,7 +770,7 @@ public static partial class FightRules
             fight.AttacksMade[Math.Clamp((int)aRec[CombatRecord.AttackPhase], 0, 2)]++;
             attacks++;
             hits++;
-            ShowAttack(att, def, 3, (byte)(def[Hp] + 5), 1, true, fight, effects);
+            ShowAttack(att, def, 3, def.Hp + 5, 1, true, fight, effects);
             RemoveInvisibility(att, effects);
             att[CreatureField.Attacks] = 0;
             att[CreatureField.Attacks + 1] = 0;
@@ -815,7 +815,7 @@ public static partial class FightRules
                         fight.Sound.Cue(Sound.SoundCue.Impact); // 0x13EF1
                         hits++;
                         anyHit = true;
-                        byte dmg = WeaponDamage(att, def, phase, backstab, fight, random, effects);
+                        int dmg = WeaponDamage(att, def, phase, backstab, fight, random, effects);
                         ShowAttack(att, def, backstab ? 2 : behind ? 1 : 0, dmg, dmg, true, fight, effects);
                         if (def[InPlay] != 0)
                             effects.Trigger(phase + 1, att, fight);

@@ -695,6 +695,12 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             ? [enter]
             : choices;
 
+    /// <summary>The line of a one-word menu is the program's own key line (HMENU's swapped word above, Death Knights'
+    /// WAITKEY line), not a script's.</summary>
+    public bool IsKeyLine(string line) =>
+        new[] { Msg.HmenuEnter, Msg.HmenuButton }.Any(m =>
+            Resources.Texts.FromFiles(m) is { Length: > 0 } own && string.Equals(own, line, StringComparison.OrdinalIgnoreCase));
+
     private static string[] Upper(IReadOnlyList<string> s) => [.. s.Select(c => c.ToUpperInvariant())];
 
     public int InputNumber()
@@ -1571,6 +1577,17 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>The interface mode COMBAT ends in: 4 with the 3D view, 3 without.</summary>
     private int ViewMode() => memory().Read(memory().Profile.Cells.ViewFlag) != 0 ? 4 : 3;
 
+    /// <summary>The party is destroyed: the side panels (the automap, the party HUD) are not drawn beside the end's screen,
+    /// nor after it until a game asks for a command again (<see cref="CommandPrompt"/>).</summary>
+    public void PartyGone() => SidePanels = false;
+
+    /// <summary>The side panels are drawn (<see cref="PartyGone"/>).</summary>
+    public bool SidePanels { get; private set; } = true;
+
+    /// <summary>An adventure starts (its screen is made): the panels are back before the first command line, as an opening
+    /// text or fight may come first after another party's end.</summary>
+    public void AdventureStarts() => SidePanels = true;
+
     /// <summary>
     /// The "party destroyed" screen after a fight (0x6B37–0x6BAA, DOSBox-X s22): a full-screen window (START 03F1:02E8
     /// with 1, 1, 38, 22) with its title centred on row 1 in white, the message through the text routine in the box
@@ -1579,6 +1596,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void PartyDestroyed(EncounterState state)
     {
+        PartyGone();
         PlaySong?.Invoke(5);
         // Curse's Amiga port (h0:2dec0): song 2 under the message, stopped after the key (h0:2ded6, word 255).
         // SotSB's (h0:30de4): track 4, stopped after the key (h0:30dfa). The game is asked only with an Amiga device.
@@ -1633,7 +1651,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void DamageReport(EclDamageReport report)
     {
         var t = Resources.Texts;
-        string line = "  " + report.Target.Name + (report.Dies
+        string line = "  " + report.Target.NameInText + (report.Dies
             ? t[Msg.DamageDies]
             : t[Msg.DamageHitFor] + report.Damage.ToString(System.Globalization.CultureInfo.InvariantCulture) + t[Msg.DamagePoints]);
         bool clear = false;
@@ -1677,6 +1695,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var t = Resources.Texts;
         if (partyKilled)
         {
+            PartyGone();
             PlaySong?.Invoke(5);
             var box = new TextWindow(1, 1, 38, 22);
             TypesInto(box);
@@ -1726,7 +1745,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // COMBAT's last call, START 0x3379 case 3 / 4 (0x2635, read s47), draws every window and the view again
             // (EncounterHost.InterfaceRedraw); CLRMON before the venue cleared the picture flag, so nothing comes back.
             // SotSB and CoK without a view keep the script's picture (EncounterHost.VenueKeepsPicture).
-            if (!EncounterHost.VenueKeepsPicture(memory()) && GoldBox.Core.Explore.SotsbPictures.RedrawsView(memory(), ViewMode()))
+            // Curse's mode 3 redraw leaves PIC 80 up (CotabPictures.VenueShowsPicture).
+            bool cotabKeeps = GoldBox.Core.Explore.CotabPictures.VenueShowsPicture(memory()) && ViewMode() == 3;
+            if (!cotabKeeps && !EncounterHost.VenueKeepsPicture(memory()) && GoldBox.Core.Explore.SotsbPictures.RedrawsView(memory(), ViewMode()))
                 ViewOverlay = null;
             else
                 ReleaseRosterNames(); // no redraw follows: the list as the venue leaves it (hit points, armour)

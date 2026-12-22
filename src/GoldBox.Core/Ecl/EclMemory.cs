@@ -52,8 +52,8 @@ public sealed partial class EclMemory
     private readonly bool _cotab;
     /// <summary>CoK's handler set (docs/re/cok-ecl.md): SotSB's reader specials, Curse's writer list.</summary>
     private readonly bool _cok;
-    /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text. CoK: as its
-    /// siblings [?] (its text store not read).</summary>
+    /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text. CoK's
+    /// text store <c>tpov_004e:1138</c> is Curse's <c>tpov_004c:105d</c> instruction for instruction (cok-routine-ledger.md); Death Knights' <c>tpov_0041:0f16</c> writes one byte a cell.</summary>
     private bool LateText => _sotsb || _cotab || _cok || _dkk;
 
     public EclVmPolicy Policy { get; }
@@ -524,7 +524,7 @@ public sealed partial class EclMemory
         if ((_sotsb || _cok) && a == 0x4BEA)
             return Position.Facing;
         if (Cell(a) is { } c)
-            return TrackCellRead(a, c);
+            return a >= _scriptRegion.Start && a <= _scriptRegion.End ? HpByteRead(a, (byte)c) : TrackCellRead(a, c);
         switch (a)
         {
             // P (reader 0x82DF): x and y are both sign-extended bytes (DS:6AAD / DS:6AAE).
@@ -678,6 +678,7 @@ public sealed partial class EclMemory
             // A value from an HP read above 255 saturates (wide HP, EclMemory.WideHp.cs).
             old = _script[a - _scriptRegion.Start];
             _script[a - _scriptRegion.Start] = HpByte(value);
+            TrackByteStore(a, value);
             Written?.Invoke(new EclMemoryWrite(a, "script", old, _script[a - _scriptRegion.Start]));
             return true;
         }
@@ -1337,6 +1338,7 @@ public sealed partial class EclMemory
     public void LoadScriptBlock(ReadOnlySpan<byte> block)
     {
         Array.Clear(_script);
+        ForgetWideHpScriptBytes();
         int prefix = Profile.ScriptPrefix;
         var body = block.Length > prefix ? block[prefix..] : [];
         if (body.Length > _script.Length)

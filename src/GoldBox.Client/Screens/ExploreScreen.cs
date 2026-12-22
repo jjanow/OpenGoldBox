@@ -5,6 +5,7 @@ using GoldBox.Client.Play;
 using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
+using GoldBox.Data.Cotab;
 using GoldBox.Data.Games;
 using GoldBox.Data.Por;
 
@@ -88,6 +89,7 @@ public sealed class ExploreScreen : IScreen
         _list.Shared = _highlight; // the list pages enter and page the list routine's global top (MenuHighlight.ListTop)
         _game = game;
         _player = player;
+        player.AdventureStarts();
         player.MenuCellFirst = () => _highlight.Index = 0; // Curse's Cast: DS:72AE := 1
         player.PositionLineSource = () => StatusLine(game, player.CampingLine);
         // Another game than the line was last taken from (Curse's next demo run or new game after its area loop ended):
@@ -125,7 +127,8 @@ public sealed class ExploreScreen : IScreen
             // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
             // PoD's (tpov_00a1:3d7e) compares GAME.EXE's ParamStr(3) with the word at CS:3D65; START.BAT's CONTROL runs
             // "game.exe 0 %1 %2", so that is the second word after START (s211).
-            // CoK's (tpov_0088:41e2) compares ParamStr(2) with DS:896A; its content has no Program(), only the texts.
+            // CoK's (tpov_0088:41e2) compares ParamStr(2) with DS:896A, SotSB's (tpov_00c9:3e2d) with DS:A5E6, Death Knights'
+            // (tpov_0089:3efb) with DS:DB8E. Only PoR's content has a Program(); the others' words are in the texts.
             var secondWord = SecondAltXWord(game.Content);
             kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord, secondWord);
         }
@@ -144,10 +147,13 @@ public sealed class ExploreScreen : IScreen
     /// <summary>PoD's Alt-X word in the module's texts (tpov_00a1 CS:3D65).</summary>
     internal const string PodAltXWordKey = "Fight.PodAltXWord";
 
-    /// <summary>The Alt-X word of a game without <see cref="IGameContent.Program"/>, compared with the second start word:
-    /// PoD's own, CoK's debug word DS:896A (<c>tpov_0088:41e2</c>); null for the others.</summary>
+    /// <summary>The Alt-X word compared with the second start word: the debug word of Curse (<c>tpov_008d:48d9</c>), SotSB
+    /// (<c>tpov_00c9:3e2d</c>), CoK (<c>tpov_0088:41e2</c>) and Death Knights (<c>tpov_0089:3efb</c>), or PoD's own; null for
+    /// PoR, which compares the first.</summary>
     internal static string? SecondAltXWord(IGameContent content) =>
-        content.ModuleTexts()?.GetValueOrDefault(content.Game == GameProfiles.Cok || content.Game == GameProfiles.Dkk ? "PartyMsg.DebugWord" : PodAltXWordKey);
+        content.ModuleTexts() is { } texts
+            ? texts.GetValueOrDefault(CotabTextCatalog.DebugWordKey) ?? texts.GetValueOrDefault(PodAltXWordKey)
+            : null;
 
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
     /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>); PoD
@@ -634,7 +640,7 @@ public sealed class ExploreScreen : IScreen
                     _clickAnswer = TradeContext.MemberPick - m;
                     _hasClickAnswer = true;
                 }
-                else if (IsPage(c))
+                else if (IsPage(c) || IsKeyPage(c))
                     return GameAction.Confirm; // PRESS ENTER TO CONTINUE: a click anywhere goes on (ours)
                 return null;
             case TextRequest t:
@@ -657,6 +663,10 @@ public sealed class ExploreScreen : IScreen
     /// <summary>A page that only waits: one word, nothing to give up and no member keys (a menu with one choice left has those).</summary>
     internal static bool IsPage(ChoiceRequest c) =>
         c is { Items.Count: 1, PartySelect: false, CancelIndex: null, ConfirmAnswer: null, UpAnswer: null, DownAnswer: null };
+
+    /// <summary>A script's HMENU of one word that is the program's own key line (<see cref="ClientPlayer.IsKeyLine"/>): it only
+    /// waits too, though the member keys work on it.</summary>
+    private bool IsKeyPage(ChoiceRequest c) => c is { Items.Count: 1, CancelIndex: null } && _player.IsKeyLine(c.Items[0]);
 
     /// <summary>The word under a column of a line of words separated by one space.</summary>
     private static int? WordAt(IReadOnlyList<string> words, int col)
@@ -1426,7 +1436,7 @@ public sealed class ExploreScreen : IScreen
             case ChoiceRequest { Vertical: false } h:
                 if (h.MenuPrompt is { Length: > 0 } mp)
                     Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-                DrawLine(f, font, h.Items, _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.MenuColours);
+                DrawLine(f, font, LineWords(h, input), _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.MenuColours);
                 break;
             case KeyRequest k:
                 DrawKeyLine(f, font, k, input);
@@ -1614,7 +1624,7 @@ public sealed class ExploreScreen : IScreen
                 if (pending is ChoiceRequest { Prompt: { } prompt })
                     Chrome.Text(f, font, 1, TextRow + TextRows - 1, Fit(prompt, 38), Chrome.White);
                 if (pending is null && _player.Text.IsEmpty && _player.Notice is null && !PassDue && KeyHints.Shown(input))
-                    DrawHelp(f, font, input, _game.OnOverland);
+                    DrawHelp(f, font, input, _game.OnOverland, _player.CanSave);
                 break;
         }
         if (_player.Notice is { } notice)
@@ -1628,7 +1638,7 @@ public sealed class ExploreScreen : IScreen
             int start = MenuStart(h);
             if (h.MenuPrompt is { Length: > 0 } mp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.MenuColours);
+            DrawLine(f, font, LineWords(h, input), _selected, start, h.HotkeyOf, h.Columns, h.MenuColours);
             (_keptMenu, _keptSelected, _keptMenuDrawn) = (h, _selected, true);
         }
         else if (pending is DelayRequest { BottomLine: null } or null && _runner.Busy && _player.PagePromptStands)
@@ -1644,7 +1654,7 @@ public sealed class ExploreScreen : IScreen
         {
             if (kept.MenuPrompt is { Length: > 0 } kp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, kp, kept.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.MenuColours);
+            DrawLine(f, font, LineWords(kept, input), _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.MenuColours);
             _keptMenuDrawn = true;
         }
         else if (pending is null && PassDue)
@@ -1728,7 +1738,7 @@ public sealed class ExploreScreen : IScreen
             case ChoiceRequest { Vertical: false } h:
                 if (h.MenuPrompt is { Length: > 0 } mp)
                     Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-                DrawLine(f, font, h.Items, _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.MenuColours);
+                DrawLine(f, font, LineWords(h, input), _selected, MenuStart(h), h.HotkeyOf, h.Columns, h.MenuColours);
                 break;
             case KeyRequest k:
                 DrawKeyLine(f, font, k, input);
@@ -1781,7 +1791,7 @@ public sealed class ExploreScreen : IScreen
             int start = MenuStart(h);
             if (h.MenuPrompt is { Length: > 0 } mp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, mp, h.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, h.Items, _selected, start, h.HotkeyOf, h.Columns, h.MenuColours);
+            DrawLine(f, font, LineWords(h, input), _selected, start, h.HotkeyOf, h.Columns, h.MenuColours);
             (_keptMenu, _keptSelected, _keptMenuDrawn) = (h, _selected, true);
         }
         else if (pending is DelayRequest { BottomLine: null } && _player.Interface is Venue.Shop or Venue.Camp or null
@@ -1795,7 +1805,7 @@ public sealed class ExploreScreen : IScreen
             Chrome.Clear(f, 0, MenuRow, 40);
             if (kept.MenuPrompt is { Length: > 0 } kp)
                 Chrome.MenuPrompt(f, font, 0, MenuRow, kp, kept.MenuPromptColour ?? MenuPromptColour);
-            DrawLine(f, font, kept.Items, _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.MenuColours);
+            DrawLine(f, font, LineWords(kept, input), _keptSelected, MenuStart(kept), kept.HotkeyOf, kept.Columns, kept.MenuColours);
             _keptMenuDrawn = true;
         }
         else if (pending is KeyRequest k)
@@ -1865,12 +1875,14 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>A key wait's line: the program's prompt for the keyboard, the button or click for pad and mouse.</summary>
-    private string KeyPrompt(KeyRequest k, ActionInput input) => input.LastDevice switch
-    {
-        InputDevice.Gamepad => $"PRESS {PromptLabels.For(input.Bindings, GameAction.Confirm, InputDevice.Gamepad)} TO CONTINUE",
-        InputDevice.Mouse => "CLICK TO CONTINUE",
-        _ => (k.Prompt ?? _player.Resources.PagePrompt ?? "PRESS A KEY").ToUpperInvariant(),
-    };
+    private string KeyPrompt(KeyRequest k, ActionInput input) =>
+        PromptLabels.Continue((k.Prompt ?? _player.Resources.PagePrompt)?.ToUpperInvariant(), input.Bindings, input.LastDevice);
+
+    /// <summary>A menu line's words: the program's own one-word key line (<see cref="ClientPlayer.IsKeyLine"/>) in the
+    /// device used last; a script's own words as they are.</summary>
+    internal IReadOnlyList<string> LineWords(ChoiceRequest c, ActionInput input) =>
+        input.LastDevice != InputDevice.Keyboard && IsKeyPage(c)
+            ? [PromptLabels.Continue(c.Items[0], input.Bindings, input.LastDevice)] : c.Items;
 
     /// <summary>How to switch the party member on the device used last (the original: Home / End).</summary>
     private static string ChoiceHint(ChoiceRequest c, ActionInput input)
@@ -2121,7 +2133,7 @@ public sealed class ExploreScreen : IScreen
     }
 
     /// <summary>Two help lines in the text window, in the device used last (keys, pad buttons, or mouse gestures).</summary>
-    private static void DrawHelp(IndexedFrame f, TextFont font, ActionInput input, bool overland = false)
+    private static void DrawHelp(IndexedFrame f, TextFont font, ActionInput input, bool overland = false, bool save = false)
     {
         var d = input.LastDevice;
         var b = input.Bindings;
@@ -2143,6 +2155,8 @@ public sealed class ExploreScreen : IScreen
         string cmds = d == InputDevice.Mouse
             ? "COMMANDS: CLICK THE BOTTOM LINE"
             : $"SEARCH {L(GameAction.Search)} LOOK {L(GameAction.Look)} CAMP {L(GameAction.Encamp)}";
+        if (save && d != InputDevice.Mouse && $"{cmds} SAVE {L(GameAction.SaveAnywhere)}" is { Length: <= 38 } withSave)
+            cmds = withSave;
         Chrome.Text(f, font, 1, HelpRow, Fit(cmds, 38), Chrome.Grey);
         string viewCast = d == InputDevice.Mouse ? "" : $"  VIEW {L(GameAction.View)} CAST {L(GameAction.Cast)}";
         Chrome.Text(f, font, 1, HelpRow + 1, Fit("CONTROLS: " + controls + viewCast, 38), Chrome.Grey);

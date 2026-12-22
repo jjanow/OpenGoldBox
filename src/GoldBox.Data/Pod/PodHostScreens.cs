@@ -8,7 +8,7 @@ namespace GoldBox.Data.Pod;
 /// <summary>
 /// The PoD host's screens built from the lanes' Core ports (docs/re/pod-explore.md "Host wiring", s176): each is a
 /// <see cref="PodHooks"/> entry that runs on the logic thread through <see cref="IPodPlayer"/> (menus, keys, text). What a
-/// screen calls and no lane has ported yet goes to <see cref="IPodPlayer.Refused"/> ("NOT READ YET") or stays a seam.
+/// screen needs from the game's program and the module lacks goes to <see cref="IPodPlayer.Refused"/>.
 /// </summary>
 public static partial class PodHostScreens
 {

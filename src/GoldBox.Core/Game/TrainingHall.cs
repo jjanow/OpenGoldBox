@@ -69,7 +69,6 @@ public static class TrainingHall
         ClassByte = CreatureField.Class,
         Experience = CreatureField.Experience,
         DrainLevels = CreatureField.DrainLevels,
-        DrainHp = CreatureField.DrainHp,
         MaxHp = CreatureField.HpMax,
         Hp = CreatureField.Hp,
         RolledHp = CreatureField.HpRolled,
@@ -226,7 +225,7 @@ public static class TrainingHall
             c[Levels + cls]++;
             if (c[DrainLevels] > 0)
             {
-                c[DrainHp] = (byte)(c[DrainHp] - c[DrainHp] / c[DrainLevels]);
+                c.DrainedHp -= c.DrainedHp / c[DrainLevels];
                 c[DrainLevels]--;
             }
         }

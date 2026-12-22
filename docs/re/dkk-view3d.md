@@ -71,7 +71,22 @@ The redraw `tpov_00ef:00a6` reads the event byte from the map again and sets DS:
   so the blank ends; when they do not (leave flag, no redraw flag, outdoors without the big-picture flag) it stays, and the Client does not
   call `RestoreView`. Right for all four as it stands.
 
+Night sky and wall sets against DOSBox-X, s233: one view each, the 88 x 88 view of the program and of the Client with `--art dos`
+(saves from `dkk_test_save.py` with `event=`, `wallset=` and `pos=`). All eight: 0 of 7,744 pixels differ. One place per set, so tiles
+that view does not show are not covered.
+
+| Script | Set | Place | Hour | Sky |
+|---|---|---|---|---|
+| 36 | 1 | 3,4 S | 20 | night |
+| 48 | 2 | 1,1 W | 9 | indoors |
+| 49 | 3 | 1,1 N | 9 | indoors |
+| 64 | 4 | 5,5 E | 9 | indoors |
+| 64 | 4 | 0,4 E | 22 | night |
+| 83 | 5 | 4,4 N | 9 | indoors |
+| 82 | 6 | 1,5 W | 9 | day |
+| 96 | 7 | 1,2 W | 9 | indoors |
+
 ## 7. Not checked
 
-- Night sky, set 2 to 7 and the area map against a DOSBox-X screen (the program's routines agree; the art decodes cleanly).
+- The area map against a DOSBox-X screen (the program's routines agree).
 - Slots 1 to 3 with a set: the walls load, the tiles go into blocks no wall symbol reaches. No shipped script does it.

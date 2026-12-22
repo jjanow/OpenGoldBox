@@ -113,7 +113,7 @@ public static partial class PodHostScreens
         public void Cast(int spell) => CampCastSpell(g, spell); // PoD tpov_00bb:121c(spell, 0, 1, var)
         public void MemberMessage(EclCharacter c, int text)
         {
-            g.Player.Print($"{c.Name} {MagicText(text)}", true);
+            g.Player.Print($"{c.NameInText} {MagicText(text)}", true);
             g.Player.WaitKey();
         }
         public void Message(int text)

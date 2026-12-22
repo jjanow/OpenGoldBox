@@ -24,21 +24,143 @@ public class WideHpTests
         { 0x1FE, 0x1FC, 0xB2, 0x17C },
     };
 
-    /// <summary>The drain HP counter (PoR 0x75) is a byte that sums HP lost to level drains; the programs keep it at
-    /// most 255 (HP max). Above 255 HP it saturates instead of wrapping (wide-hp.md section 6).</summary>
+    /// <summary>The drain counter (PoR 0x75) sums the HP lost to level drains and Restoration gives the share of a level
+    /// back: whole above 255 (wide-hp.md section 7), the program's byte up to 255.</summary>
     [Theory]
     [InlineData(200, 100)]
-    [InlineData(600, 255)]
-    public void Level_drain_hp_counter_saturates_above_255(int max, int counter)
+    [InlineData(600, 300)]
+    public void Level_drain_and_restoration_give_every_hit_point_back(int max, int lost)
     {
         var c = new EclCharacter { Name = "X", HpMax = max, Hp = max, HpRolled = max };
         c[FightRules.InPlay] = 1;
         c[CreatureField.Levels] = 1;
         c[CreatureField.Levels + 1] = 1;
         c[CreatureField.LevelHighest] = 5;
-        new EffectHandlers(_ => 0).LevelDrain(c, 1);
-        Assert.Equal(max / 2, c.HpMax);
-        Assert.Equal(counter, c[CreatureField.DrainHp]);
+        var fx = new EffectHandlers(_ => 0);
+        fx.LevelDrain(c, 1);
+        Assert.Equal((max - lost, lost), (c.HpMax, c.DrainedHp));
+        Assert.Equal(Math.Min(lost, 255), c[CreatureField.DrainHp]);
+        new FightSpells(new SpellTable(new Dictionary<int, SpellInfo>()), fx, _ => 0).RestoreLevel(c);
+        Assert.Equal((max, max, max, 0), (c.HpMax, c.Hp, c.HpRolled, c.DrainedHp));
+        Assert.Equal(0, c[CreatureField.DrainHp]);
+    }
+
+    /// <summary>The drain value above 255 goes through an engine save on every layout and is left out below.</summary>
+    [Theory, MemberData(nameof(Layouts))]
+    public void Drain_above_255_is_saved(int size, int hp, int max, int rolled)
+    {
+        var c = new EclCharacter(recordSize: size) { Name = "BIG", HpMax = 100, Hp = 90, HpRolled = 80, DrainedHp = 300 };
+        Assert.True(c.HasWideHp);
+        Assert.Equal((90, 100, 80), ((int)c[hp], (int)c[max], (int)c[rolled]));
+        var json = JsonSerializer.Serialize(SavedHitPoints.Of(c), ModuleJson.Options);
+        Assert.Contains("\"drain\"", json);
+        var back = new EclCharacter(c.Record, size);
+        Assert.Equal(255, back.DrainedHp);
+        JsonSerializer.Deserialize<SavedHitPoints>(json, ModuleJson.Options)!.ApplyTo(back);
+        Assert.Equal((90, 100, 80, 300), (back.Hp, back.HpMax, back.HpRolled, back.DrainedHp));
+        c.DrainedHp = 255;
+        Assert.Null(SavedHitPoints.Of(c));
+        c.HpMax = 400;
+        Assert.DoesNotContain("\"drain\"", JsonSerializer.Serialize(SavedHitPoints.Of(c), ModuleJson.Options)); // as before the field
+    }
+
+    /// <summary>CoK handler 114 (<c>tpov_0065:37a2</c>): the damage is the carrier's HP, whole; the hit takes it.</summary>
+    [Theory]
+    [InlineData(200)]
+    [InlineData(255)]
+    [InlineData(300)]
+    public void Cok_handler_114_deals_the_carriers_hit_points(int hp)
+    {
+        var a = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok) { Hp = hp, HpMax = hp };
+        var b = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok) { Hp = 1000, HpMax = 1000 };
+        b[CreatureField.TypeByte] = 1;
+        b[CreatureField.InPlay] = 1;
+        var fx = new EffectHandlers(_ => 0) { Cotab = true, Cok = true, InCombat = true };
+        var f = new FightState();
+        fx.PodUseFightState(f);
+        f.Record(a).Other = b;
+        fx.CallHandler(114, a, new byte[9], false);
+        Assert.Equal(hp, f.PendingDamage);
+        FightRules.InflictDamage(b, f.PendingDamage, f);
+        Assert.Equal(1000 - hp, b.Hp);
+    }
+
+    /// <summary>The damage cell: the program's byte while it holds one, whole above 255.</summary>
+    [Fact]
+    public void The_damage_cell_wraps_only_as_the_programs_byte()
+    {
+        var f = new FightState { PendingDamage = 250 };
+        Assert.Equal(4, f.DamageCell(260));
+        f.PendingDamage = 300;
+        Assert.Equal(303, f.DamageCell(303));
+        f.PendingDamage = f.DamageCell(400 >> 1);
+        Assert.Equal(200, f.PendingDamage);
+        Assert.Equal(400 & 0xFF, f.DamageCell(200 << 1)); // a byte again: the program's 200 doubled
+    }
+
+    /// <summary>CoK Snake Charm (<c>tpov_00ba:279a</c>): the budget is the caster's HP, whole.</summary>
+    [Theory]
+    [InlineData(250, 1, 50)]
+    [InlineData(450, 2, 50)]
+    public void Snake_charm_spends_the_casters_whole_hit_points(int hp, int taken, int left)
+    {
+        static EclCharacter One(int hp) => new(new byte[0x199], 0x199, CreatureLayout.Cok) { Hp = hp, HpMax = hp };
+        var caster = One(hp);
+        var all = new List<EclCharacter> { caster, One(200), One(200), One(200) };
+        foreach (var snake in all.Skip(1))
+        {
+            snake[0x13F] = 0x10;
+            snake[CreatureField.InPlay] = 1;
+        }
+        var fx = new EffectHandlers(_ => 0) { Cotab = true, Cok = true, List = () => all, CurrentCharacter = () => caster };
+        var spells = new FightSpells(new SpellTable(new Dictionary<int, SpellInfo>()), fx, _ => 0) { Cotab = true, Cok = true };
+        spells.CokSnakeCharmTargets(caster);
+        Assert.Equal((taken, left), (spells.Targets.Count, spells.Globals.Ds4844));
+    }
+
+    /// <summary>PoD's import of a Silver Blades character (<c>tpov_006e:14c4</c>): the HP recount runs on the whole values.
+    /// The recount here is a stand-in: maximum := rolled + 20, current moved by the difference (<c>tpov_00e2:1a53</c>).</summary>
+    [Theory]
+    [InlineData(300, 320, 310, 310, 330, 310)] // more than before: the current HP rises with it
+    [InlineData(300, 320, 290, 300, 320, 300)] // 10 lost: added to the rolled HP, the recount run again
+    public void Pod_import_recounts_whole_hit_points(int hp, int max, int rolled, int hp2, int max2, int rolled2)
+    {
+        int runs = 0;
+        var recalcs = new PodSotsbRecalcs
+        {
+            Abilities = (c, mode) =>
+            {
+                if (mode != 4)
+                    return;
+                runs++;
+                int before = c.Owner!.HpMax;
+                c.Owner.HpMax = c.Owner.HpRolled + 20;
+                c.Owner.Hp = Math.Max(0, c.Owner.Hp + c.Owner.HpMax - before);
+            },
+        };
+        var who = new EclCharacter(recordSize: 0x1B7) { Name = "ANNA", Hp = hp, HpMax = max, HpRolled = rolled, DrainedHp = 400 };
+        var saved = SavedHitPoints.Of(who)!;
+        var c = GoldBox.Data.Pod.PodRosterFolder.Load(0, who.Record, null, null, recalcs, saved);
+        Assert.Equal((hp2, max2, rolled2), (c.Hp, c.HpMax, c.HpRolled));
+        Assert.Equal(max2 > max ? 1 : 2, runs);
+        Assert.Equal(0, c.HpMaxBeforeDrain); // Silver Blades' drain counter is no maximum before a drain
+        var hpDoc = new HitPoints { Current = hp, Max = max, Rolled = rolled };
+        PodSotsbTransfer.Convert(new NativeCharacter(who.Record, [], []), recalcs, ref hpDoc); // the manager's move
+        Assert.Equal((hp2, max2, rolled2), (hpDoc.Current, hpDoc.Max, hpDoc.Rolled));
+    }
+
+    /// <summary>A Hillsfar merge sets the rolled HP to the maximum less the Constitution bonus (<c>CotabHillsfarImport</c>):
+    /// a maximum that came back as the cut 255 keeps its whole value and gives the rolled HP from it.</summary>
+    [Fact]
+    public void Hillsfar_merge_takes_the_rolled_hp_from_the_whole_maximum()
+    {
+        var doc = BigPor();
+        var merged = doc with { HitPoints = new HitPoints { Current = 255, Max = 255, Rolled = 245 } };
+        var hp = TransferRules.KeepWideHillsfarHp(doc, merged).HitPoints;
+        Assert.Equal((300, 300, 290), (hp.Current, hp.Max, hp.Rolled));
+        var lower = doc with { HitPoints = new HitPoints { Current = 90, Max = 100, Rolled = 90 } }; // Hillsfar's own number
+        hp = TransferRules.KeepWideHillsfarHp(doc, lower).HitPoints;
+        Assert.Equal((90, 100, 90), (hp.Current, hp.Max, hp.Rolled));
     }
 
     [Theory, MemberData(nameof(Layouts))]
@@ -391,20 +513,47 @@ public class WideHpTests
         memory.PodGlobals[0xBE] = (byte)roll;
         vm.RunVector(0);
         Assert.Equal(expected, memory.PodGlobals[0xC5]);
+        Assert.Equal(hp - roll, memory.Read(0xC6)); // a script reads the whole value (section 7)
+        Assert.False(memory.WideHpRead && hp <= 255);
         Assert.Equal(300 & 0xFF, memory.PodGlobals[0xC6]); // not from HP: the program's byte
         Assert.Equal(hp, c.Hp);
+        memory.LoadScriptBlock([0x88, 0x13]); // a new block leaves the globals
+        Assert.Equal(hp - roll, memory.Read(0xC6));
+        memory.ForgetWideHpBytes();           // a loaded save: the byte is the value
+        Assert.Equal(expected, memory.Read(0xC6));
+    }
+
+    /// <summary>A script byte stored from HP above 255 reads whole until a new block takes its place.</summary>
+    [Fact]
+    public void A_new_script_block_forgets_the_whole_values_of_the_old_one()
+    {
+        var c = new EclCharacter(new byte[0x1FE], 0x1FE, CreatureLayout.Pod) { Name = "ANNA", Hp = 300, HpMax = 300 };
+        var party = new EclParty();
+        party.Members.Add(c);
+        party.CurrentIndex = 0;
+        var memory = new EclMemory(profile: EclProfiles.Pod110) { Party = party };
+        ushort cell = (ushort)(memory.Profile.ScriptBase + 0x40);
+        memory.BeginInstruction();
+        memory.Write(cell, memory.Read(0x05FD));
+        Assert.Equal(300, memory.Read(cell));
+        var block = new byte[0x80];
+        Array.Fill(block, (byte)0xFF);
+        memory.LoadScriptBlock(block);
+        memory.BeginInstruction();
+        Assert.Equal(255, memory.Read(cell) & 0xFF);
+        Assert.False(memory.WideHpRead);
     }
 
     /// <summary>
     /// CoK $7F79 copies of HP (docs/re/wide-hp.md section 6): 8E12 <c>ADD #1,[$7D19],[$7F79]</c> then DAMAGE by it,
-    /// 9010 DAMAGE by HP, 998C DIV 2 then DAMAGE. The word cell keeps the whole value; DAMAGE takes the low byte, which
-    /// saturates at 255 for a value made from HP above 255 (a kill stays at least 255 damage); a half of 300 stays 150.
+    /// 9010 DAMAGE by HP, 998C DIV 2 then DAMAGE. The word cell keeps the whole value and
+    /// DAMAGE deals it (section 7); a half of 300 stays 150.
     /// </summary>
     [Theory]
     [InlineData(100, false, 101)]  // HP + 1 = 101 damage (the original)
-    [InlineData(300, false, 255)]  // HP + 1 = 301 → 255, not 301 & 0xFF = 45
+    [InlineData(300, false, 301)]  // HP + 1 = 301: whole, a kill
     [InlineData(300, true, 150)]   // half: 300 / 2 = 150, whole
-    public void Cok_hp_copied_into_7F79_saturates_as_a_damage_byte(int hp, bool half, int damage)
+    public void Cok_hp_copied_into_7F79_is_whole_damage(int hp, bool half, int damage)
     {
         var asm = new EclAsm();
         if (half)

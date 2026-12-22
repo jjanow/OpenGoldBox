@@ -42,13 +42,11 @@ public static class PodSecretLoad
         {
             if (read(stem + SotsbSaveGame.RecordExtension) is not { } who)
                 continue; // root:55e: the file is not there
-            var c = PodSotsbImport.Import(who, read(stem + SotsbSaveGame.ItemExtension), read(stem + SotsbSaveGame.EffectExtension), recalcs);
+            var c = PodSotsbImport.Import(who, read(stem + SotsbSaveGame.ItemExtension), read(stem + SotsbSaveGame.EffectExtension), recalcs,
+                Module.SavedHitPoints.Of(save, Core.Ecl.EclCharacter.NameOf(who))?.Whole);
             if (PodSotsbImport.LoadDrops(c))
                 continue; // :25a3: an NPC freed, not joined
-            var e = new EclCharacter(c.Record, PodSaveGame.RecordSize);
-            e.Items.AddRange(c.Items);
-            e.Effects.AddRange(c.Effects);
-            Module.SavedHitPoints.Of(save, e.Name)?.RestoreAfterSotsbImport(e);
+            var e = PodRosterFolder.Character(c);
             PodJoin.Join(party, e, globals, g.Recalc is { } r ? r.Class : null);
             joined.Add(e);
         }

@@ -228,7 +228,7 @@ public static class SpellLists
         };
         int row = place?.Row ?? 0;
         var picked = ShellMagic.ChooseSpell(ui, list, id => SpellName(res, id), act,
-            who.Name.ToUpperInvariant() + " " + (text[Msg.SpellsWord] + text[suffix]).Trim(),
+            who.NameInText.ToUpperInvariant() + " " + (text[Msg.SpellsWord] + text[suffix]).Trim(),
             l => (res.LevelName(l) ?? $"LEVEL {l.ToString(CultureInfo.InvariantCulture)}").ToUpperInvariant(), ref row, notes);
         if (place is not null)
             place.Row = row;
@@ -718,7 +718,7 @@ public static class CampScreens
             ClearMessages();
             if (c.CotabCast)
             {
-                var shown = who.Name.ToUpperInvariant();
+                var shown = who.NameInText.ToUpperInvariant();
                 c.Dialog.Text.Put(19, 1, shown, CombatChooser.NameColour(who));
                 c.Dialog.Text.Put(19, shown.Length + 2, c.Text[text], 10);
                 c.Dialog.Text.Put(20, 1, SpellName(c, spell), 10);
@@ -726,7 +726,7 @@ public static class CampScreens
                 ClearMessages();
                 return;
             }
-            var name = who.Name.ToUpperInvariant();
+            var name = who.NameInText.ToUpperInvariant();
             c.Dialog.Text.Put(19, 1, name, 11);
             c.Dialog.Text.Put(19, name.Length + 2, c.Text[text], 10);
             c.Dialog.Text.Put(20, 1, SpellName(c, spell), 10);
@@ -993,7 +993,7 @@ public static class CampScreens
         // effect messages' name row), drawn at once (not typed), then the game-speed pause (no key) and the rows
         // cleared; the effect messages follow. Read s49: 0x2A332 outside a fight clears (1, 18)–(38, 22), the name at
         // (1, 19), the word at column length + 2, the spell name at (1, 20) in colour 10, PauseOnly, START 0x2383.
-        var name = who.Name.ToUpperInvariant();
+        var name = who.NameInText.ToUpperInvariant();
         var w = c.Dialog.Text;
         // (1, 18)–(38, 22): row 17 is not blanked (START 0x4047 at 0x2A3C7; the cast message 0x2A332's camp branch, read; its fight branch run in MessageProgramTests).
         w.ClearRect(TextWindow.Left, TextWindow.Top + 1, TextWindow.Right, TextWindow.Bottom);
@@ -1381,7 +1381,7 @@ public static class CampScreens
     /// <remarks>CoK's come from its own box (<see cref="SpellLists.CokSlotBox"/>): its slot bytes and classes differ.</remarks>
     private static List<ListLine> SlotLines(CampContext c, EclCharacter who, IReadOnlyList<WindowLine> box)
     {
-        var lines = new List<ListLine> { new(who.Name.ToUpperInvariant() + " " + c.Text[Msg.CanMemorise], 10, 1) };
+        var lines = new List<ListLine> { new(who.NameInText.ToUpperInvariant() + " " + c.Text[Msg.CanMemorise], 10, 1) };
         if (c.CokSpells is not null)
         {
             foreach (var row in box.Skip(1).GroupBy(l => l.Row).OrderBy(g => g.Key))

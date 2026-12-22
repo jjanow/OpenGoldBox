@@ -116,7 +116,7 @@ public sealed partial class DkkEffectsTests(ITestOutputHelper output)
         {
             0 => Use(fx.Cells.SaveRoll, n => fx.Cells.SaveRoll = n),
             1 => Use(fx.Cells.PendingEffect, n => fx.Cells.PendingEffect = n),
-            2 => Use(f.PendingDamage, n => f.PendingDamage = n),
+            2 => Use(checked((byte)f.PendingDamage), n => f.PendingDamage = n),
             3 => Use(f.DamageFlags, n => f.DamageFlags = n),
             4 or 5 => Use(f.RateX2, n => f.RateX2 = n),
             6 => Use(fx.Cells.Spell, n => fx.Cells.Spell = n),

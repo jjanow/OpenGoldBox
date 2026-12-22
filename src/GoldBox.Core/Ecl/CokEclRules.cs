@@ -199,6 +199,7 @@ public sealed class CokEclRules(EclPartyRules rules)
         var party = Party;
         var members = party.Members;
         int saved = party.CurrentIndex;
+        Rules.WholeDamage = b > 0xFF;
         int d = Rules.Dice(n, s) + b;
         bool wholeParty = (f & 0x40) != 0, hitOnSave = (f & 0x10) != 0;
         int r = 0;

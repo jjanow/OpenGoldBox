@@ -80,7 +80,7 @@ public sealed partial class EclMemory
         if (Cell(a) is not null)
         {
             if (!word)
-                return DkkByte(a);
+                return HpByteRead(a, (byte)DkkByte(a));
             var next = (ushort)(a + 1);
             if (Region(next) != Region(a))
             {
@@ -119,6 +119,10 @@ public sealed partial class EclMemory
                 GameMode = (byte)(value == 0 ? 3 : 4);
             }
             StoreCell(a, word ? (byte)value : HpByte(value));
+            if (word)
+                _wideHpBytes.Remove(a);
+            else
+                TrackByteStore(a, value);
             if (word)
             {
                 var next = (ushort)(a + 1);

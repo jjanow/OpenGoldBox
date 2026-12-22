@@ -56,6 +56,44 @@ public class ListTopTests
     }
 
     [Fact]
+    public void A_spell_list_opens_on_its_first_heading_whatever_the_top_was()
+    {
+        var h = new MenuHighlight(); // DOS start-up: 1
+        var page = new ListPage { Shared = h };
+        var r = Spells(7, selected: 1) with { Labels = new HashSet<int> { 0 }, OpensOnHeadings = true };
+        page.Sync(r);
+        Assert.Equal(0, page.Top);
+        Assert.Equal(0, h.ListTop);
+        Assert.Equal(1, page.SelectedRow);
+        h.ListTop = 18; // left by a longer list
+        page.Sync(r with { Selected = 1 });
+        Assert.Equal(0, page.Top);
+    }
+
+    [Fact]
+    public void A_list_entered_at_1_keeps_the_start_up_top()
+    {
+        var h = new MenuHighlight(); // DOS start-up: 1 (0xE9DA)
+        var page = new ListPage { Shared = h };
+        page.Sync(Spells(7, selected: 1) with { Labels = new HashSet<int> { 0 } });
+        Assert.Equal(1, page.Top);
+        Assert.Equal(1, h.ListTop);
+    }
+
+    [Fact]
+    public void Prev_is_offered_when_only_the_heading_is_above_the_window()
+    {
+        var page = new ListPage { Shared = new MenuHighlight() };
+        var r = Spells(19, selected: 1) with { Labels = new HashSet<int> { 0 }, OpensOnHeadings = true };
+        page.Sync(r);
+        Press(page, r, GameAction.StepDownRight); // one row past the window: top 1
+        Assert.Equal(1, page.Top);
+        Assert.Contains("PREV", page.ShownActions);
+        Press(page, r, GameAction.StepUpRight);
+        Assert.Equal(0, page.Top);
+    }
+
+    [Fact]
     public void Without_the_shared_cells_the_request_keeps_its_own_top()
     {
         var page = new ListPage();

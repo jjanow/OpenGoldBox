@@ -30,7 +30,7 @@ public interface ISotsbTrainingCalls
 
 /// <summary>
 /// Secret of the Silver Blades v1.30's training routine <c>tpov_00ef:4a8e</c> (GAME.OVR 0x2202A), ported whole
-/// (docs/re/sotsb-town.md §8). Not Curse's <c>tpov_00a7:4d07</c>: no fee, no gold test, and the experience is cut to
+/// (docs/re/sotsb-town.md section 8). Not Curse's <c>tpov_00a7:4d07</c>: no fee, no gold test, and the experience is cut to
 /// one point below the level after next before the question. The start menu's Train runs it in the hall (DS:67F7 = 0);
 /// Create runs it with DS:67F7 = 1 (no page, no question, the fixed spells of a new magic-user). Its hit-point roll
 /// <c>tpov_00ef:4840</c> and Constitution bonus <c>:44fd</c> with it. Confirmed under emulation:
@@ -253,7 +253,7 @@ public sealed class SotsbTraining
             r[0x111 + k]++;
             if (r[0xF0] != 0)
             {
-                r[0xF1] = (byte)(r[0xF1] - r[0xF1] / r[0xF0]);
+                c.DrainedHp -= c.DrainedHp / r[0xF0]; // 0xF1
                 r[0xF0]--;
             }
         }

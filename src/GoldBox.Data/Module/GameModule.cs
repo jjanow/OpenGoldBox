@@ -610,6 +610,32 @@ public sealed class GameModule : IGameContent
         return a;
     }
 
+    private Dictionary<int, string>? _mapPlaces;
+
+    /// <summary>
+    /// The place map <paramref name="map"/> shows, for a map looked at without its script running (the automap's pages and
+    /// exports): the one name of the areas that list the map (<c>mapNames</c>, else <c>name</c>), with "MAP n" after it
+    /// when another map has the same name. Null: no name, or areas of different names share the map.
+    /// </summary>
+    public string? MapPlace(int map)
+    {
+        if (_mapPlaces is null)
+        {
+            var names = Modules.Chain.Select(m => Path.Combine(m.Root, "areas")).Where(Directory.Exists)
+                .SelectMany(d => Directory.EnumerateFiles(d, "*.json")).Select(f => Path.GetFileNameWithoutExtension(f))
+                .Where(s => int.TryParse(s, out _)).Select(int.Parse).Distinct().Select(AreaDocument).OfType<AreaDocument>()
+                .SelectMany(a => a.Maps.Select(m => (Map: m, Name: MapNameIn(a, m))))
+                .Where(p => p.Name is not null).GroupBy(p => p.Map, p => p.Name!)
+                .Where(g => g.Distinct().Count() == 1).ToDictionary(g => g.Key, g => g.First());
+            var shared = names.Values.GroupBy(n => n).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
+            _mapPlaces = names.ToDictionary(p => p.Key, p => shared.Contains(p.Value) ? $"{p.Value} MAP {p.Key}" : p.Value);
+        }
+        return _mapPlaces.GetValueOrDefault(map);
+    }
+
+    private static string? MapNameIn(AreaDocument a, int map) =>
+        a.MapNames?.GetValueOrDefault(map) is { Length: > 0 } n ? n : Module.AreaDocument.PlaceName(a.Name);
+
     /// <summary>The area's <c>overland.column</c> (null for a script with no area document or no overland).</summary>
     public int? OverlandColumn(int script) => AreaDocument(script)?.Overland?.Column;
 

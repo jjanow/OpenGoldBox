@@ -36,7 +36,7 @@ public static class DkkCokLoad
             if (read(stem + CokSaveGame.RecordExtension) is not { Length: DkkCokImport.CokSize } sav || DkkCokImport.LoadDrops(sav))
                 continue;
             var c = DkkCokImport.Import(sav, read(stem + CokSaveGame.ItemExtension), read(stem + CokSaveGame.EffectExtension), recalculate);
-            SavedHitPoints.Of(save, c.Name)?.RestoreCuts(c);
+            SavedHitPoints.Of(save, c.Name)?.WithoutDrain.RestoreCuts(c);
             DkkSaveGame.Join(vm, party, c, ref recalcMissing);
             joined.Add(c);
         }

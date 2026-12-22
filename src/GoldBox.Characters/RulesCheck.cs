@@ -45,7 +45,7 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
         var e = new EclCharacter(n.Record.ToArray());
         e.Items.AddRange(n.Items.Select(i => i.ToArray()));
         e.Effects.AddRange(n.Effects.Select(x => x.ToArray()));
-        SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled)?.ApplyTo(e); // the record holds 255
+        CharacterExport.WideHp(c)?.ApplyTo(e); // the record holds 255
         return e;
     }
 
@@ -163,7 +163,7 @@ public sealed class PorRulesCheck(PorProgramData program, BaseItemTable? items =
 
         if (c.HitPoints.Current > c.HitPoints.Max)
             Error("hitPoints.current", $"{c.HitPoints.Current} is above the maximum {c.HitPoints.Max}");
-        foreach (var cut in SavedHitPoints.Cuts(c.Name, c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled))
+        foreach (var cut in CharacterExport.HpCuts(c))
             Warn("hitPoints", cut + " in a PoR file (the engine and its saves keep it whole)");
         if (c.Spells is { } sp)
         {
@@ -327,7 +327,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
         }
         if (c.HitPoints.Current > c.HitPoints.Max)
             Error("hitPoints.current", $"{c.HitPoints.Current} is above the maximum {c.HitPoints.Max}");
-        foreach (var cut in SavedHitPoints.Cuts(c.Name, c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled))
+        foreach (var cut in CharacterExport.HpCuts(c))
             Warn("hitPoints", cut + " in a Curse file (the engine keeps it whole)");
         if (c.Spells is { } sp)
             foreach (var id in sp.Known.Concat(sp.Memorized).Concat(sp.Pending))

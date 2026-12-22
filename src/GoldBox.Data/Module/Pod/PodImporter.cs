@@ -35,6 +35,7 @@ public static class PodImporter
         var im = DaxImport.Begin(game, outDir);
         var report = im.Report;
 
+        im.Expect(["ECL1.DAX", "GEO1.DAX", "WALLDEF1.DAX", "MON1CHA.DAX"]);
         im.Scripts();
         im.Maps();
         foreach (var (id, block) in im.ScriptBlocks.OrderBy(kv => kv.Key))

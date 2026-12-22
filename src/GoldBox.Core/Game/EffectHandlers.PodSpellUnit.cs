@@ -78,7 +78,7 @@ public sealed partial class EffectHandlers
             node[3] = 3;
         if (node[3] == 0)
             return;
-        ushort damage = c[0xB2];
+        ushort damage = (ushort)Math.Min(c.HpMax, 0x7FFF); // the signed damage word
         byte width = 1, length = 6;
         switch (node[0])
         {
@@ -139,7 +139,7 @@ public sealed partial class EffectHandlers
         if (s.Targets.Count == 0)
             return;
         F.DamageFlags = 0x20;
-        PodBreathHits(c, s, c[0xB2], "tpov_00bb:651d"); // its line :65d8, row 10, pause 1
+        PodBreathHits(c, s, (ushort)Math.Min(c.HpMax, 0x7FFF), "tpov_00bb:651d"); // its line :65d8, row 10, pause 1
         node[3]--;
         FightRules.EndActions(F.Record(c));
         Cells.MultiTarget = 0;
@@ -186,7 +186,7 @@ public sealed partial class EffectHandlers
         PodLine(c, new PodText("tpov_00bb:6715").CatalogueKey); // :67b5, row 10, pause 1 (s188 lane T)
         PodFaceTarget(c, s);
         F.Sound.AmigaWord(9); // PoD Amiga h0:34a5e: word 9 before the flight; DOS :6728 plays nothing (sound.md section 12)
-        s.PodBoltFor(9, c[0xB2], false); // PoD tpov_00bb:3783
+        s.PodBoltFor(9, Math.Min(c.HpMax, 0x7FFF), false); // PoD tpov_00bb:3783
         node[3]--;
         FightRules.EndActions(F.Record(c));
     }

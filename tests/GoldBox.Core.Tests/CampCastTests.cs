@@ -266,7 +266,7 @@ public class CampCastTests
         spells.Targets.AddRange([t1, t2]);
         spells.Routine(21, a);
         Assert.Equal(10, m.SpellGlobals.Ds4845);
-        byte budget = m.SpellGlobals.Ds4844;
+        int budget = m.SpellGlobals.Ds4844;
 
         var other = new FightSpells(table, fx, _ => 3) { Globals = m.SpellGlobals };
         other.Targets.Add(t1);

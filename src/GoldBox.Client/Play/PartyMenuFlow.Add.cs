@@ -47,7 +47,9 @@ public sealed partial class PartyMenuFlow
     /// <summary>HP above 255 the manager's record could only hold as 255, back whole on the loaded character.</summary>
     private static EclCharacter Wide(EclCharacter loaded, RosterCharacter c)
     {
-        c.WideHp?.RestoreCuts(loaded);
+        // Champions' drain counter is not the old maximum Death Knights keeps
+        bool champion = c.Format == CokCharacterCodec.FormatId && loaded.Layout?.Has(CreatureField.HpHighest) == true;
+        (champion ? c.WideHp?.WithoutDrain : c.WideHp)?.RestoreCuts(loaded);
         return loaded;
     }
 

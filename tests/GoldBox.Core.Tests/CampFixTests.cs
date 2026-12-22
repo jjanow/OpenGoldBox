@@ -17,10 +17,10 @@ public class CampFixTests
         return c;
     }
 
-    private static (CampFix Fix, CampState State, EclMemory Memory, List<(EclCharacter, byte)> Heals) Make(
+    private static (CampFix Fix, CampState State, EclMemory Memory, List<(EclCharacter, int)> Heals) Make(
         Func<ushort, ushort> random, params EclCharacter[] members) => Make(null, random, members);
 
-    private static (CampFix Fix, CampState State, EclMemory Memory, List<(EclCharacter, byte)> Heals) Make(
+    private static (CampFix Fix, CampState State, EclMemory Memory, List<(EclCharacter, int)> Heals) Make(
         GoldBox.Core.Ecl.Profiles.EclProfile? profile, Func<ushort, ushort> random, params EclCharacter[] members)
     {
         var m = profile is null ? new EclMemory() : new EclMemory(profile: profile);
@@ -32,13 +32,13 @@ public class CampFixTests
         var state = new CampState { Camping = true };
         var spells = new CampSpells(new SpellTable(new Dictionary<int, SpellInfo>()), _ => false);
         var rest = new CampRest(m, state, spells, random, (x, e) => x.Effects.Remove(e), _ => false);
-        var heals = new List<(EclCharacter, byte)>();
+        var heals = new List<(EclCharacter, int)>();
         var fix = new CampFix(rest, random, (c, n) =>
         {
             if (c[EffectHandlers.Status] is not (0 or 1 or 4 or 5))
                 return false;
             heals.Add((c, n));
-            c[EffectHandlers.Hp] = (byte)Math.Min(c[EffectHandlers.Hp] + n, c[EffectHandlers.HpMax]);
+            c.Hp = Math.Min(c.Hp + n, c.HpMax);
             return true;
         });
         return (fix, state, m, heals);
@@ -56,6 +56,18 @@ public class CampFixTests
         public void Memorised(EclCharacter c, int spell) { }
         public void Scribed(EclCharacter c, int spell) { }
         public void Interrupted() => Interrupts++;
+    }
+
+    /// <summary>docs/re/wide-hp.md section 7: both bytes of 290 of 300 HP read 255, which looked like nothing to heal.</summary>
+    [Fact]
+    public void Fix_heals_a_member_above_255_hit_points()
+    {
+        var big = Member("BIG", 1, 1);
+        (big.HpMax, big.Hp) = (300, 290);
+        var (fix, _, _, heals) = Make(n => (ushort)(n - 1), Member("CLERIC", 10, 10, 3), big);
+        fix.Run(new Ui());
+        Assert.Equal([(big, 10)], heals);
+        Assert.Equal(300, big.Hp);
     }
 
     [Fact]

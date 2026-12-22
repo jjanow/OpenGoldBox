@@ -75,12 +75,14 @@ public sealed class PodImporterTests
         foreach (var (kind, n) in new[] { ("ECL", 56), ("ECL (engine)", 56), ("GEO", 32), ("GEO (engine)", 32), ("MONCHA", 122),
                      ("MONCHA (engine)", 122), ("MONITM", 42), ("MONITM (engine)", 42), ("MONSPC", 84), ("ITEM0", 1), ("ITEMS", 1) })
             Assert.Equal(n, check.Checked.GetValueOrDefault(kind));
-        // Area names (s207, PodAreaNames): our own, only where the script's text names the place; the rest stay "Script n".
+        // Area names (PodAreaNames): our own, where the script's text or the Clue Book names the place; the rest stay "Script n".
         var area16 = ModuleJson.Read<AreaDocument>(Path.Combine(dir, ResourceKey.Area(16).RelativePath(".json")));
         Assert.Equal("PHLAN", area16.Name);
-        Assert.Equal("Script 17", ModuleJson.Read<AreaDocument>(Path.Combine(dir, ResourceKey.Area(17).RelativePath(".json"))).Name);
-        Assert.All(PodAreaNames.Scripts.Values, n => Assert.InRange(n.Length, 1, 19));
-        Assert.All(PodAreaNames.Scripts.Keys, id => Assert.True(File.Exists(Path.Combine(dir, ResourceKey.Area(id).RelativePath(".json")))));
+        AreaNamesTests.Check(dir, new PodGameDirectory(PodData.Dir!).EclFiles().SelectMany(f => f.File.Entries.Select(e => (int)e.Id)),
+            PodAreaNames.Scripts, PodAreaNames.Unnamed);
+        Assert.Equal("PHLAN MAP 16", module.MapPlace(16)); // two maps of Phlan
+        Assert.Equal("DARK PHLAN", module.MapPlace(64));
+        Assert.Null(module.MapPlace(19)); // Zhentil Keep's and Mulmaster's
         // Playable since s185: the game host opens PoD's module.
         Assert.Equal(GoldBox.Data.Games.GameProfiles.Pod, GameModule.Open(dir).Game);
     }

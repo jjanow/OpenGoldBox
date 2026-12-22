@@ -193,9 +193,9 @@ public static class DkkTempleSpells
         return true;
     }
 
-    /// <summary>Record bytes only this routine and the drain use: the experience and the most hit points before a drain, and
+    /// <summary>Record bytes only this routine and the drain use: the experience before a drain, and
     /// whether the member can train (<c>tpov_00cf:38c7</c>).</summary>
-    private const int ExperienceOld = 0x66, HpMaxOld = 0x6A, CanTrain = 0xC6;
+    private const int ExperienceOld = 0x66, CanTrain = 0xC6;
 
     /// <summary>
     /// Spell 17, Restoration <c>tpov_00a3:2326</c>: one level back, to the drained class whose next level needs the least
@@ -223,12 +223,12 @@ public static class DkkTempleSpells
         }
         if (pick >= 0)
         {
-            if (c.HpMax < r.Bytes[HpMaxOld])
+            if (c.HpMax < c.HpMaxBeforeDrain)
             {
-                int share = (r.Bytes[HpMaxOld] - c.HpMax) / lost;
+                int share = (c.HpMaxBeforeDrain - c.HpMax) / lost;
                 int con = r[F.Levels + pick] + 1 < tr.DiceCapOf(pick) ? ConAdjust(r[F.Abilities + 4], pick) / classes : 0;
                 c.Hp += share;
-                c.HpRolled += share - con;
+                c.HpRolled = Math.Max(0, c.HpRolled + share - con);
                 c.HpMax += share;
             }
             r[F.Levels + pick]++;

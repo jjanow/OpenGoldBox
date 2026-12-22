@@ -94,7 +94,7 @@ public sealed partial class EffectHandlers
         D4Line(c, text, true);
         KrynnFaceTarget(f, s, c);
         CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
-        byte damage = (byte)Math.Min(c.HpMax, 255); // a byte cell: docs/re/wide-hp.md section 3 point 2
+        int damage = c.HpMax; // the program's byte; whole above 255 (docs/re/wide-hp.md section 7)
         foreach (var t in s.Targets.ToList())
             if (t is not null)
                 BreathDamage(t, damage, D4Save(t, 3, 0));

@@ -106,13 +106,13 @@ public sealed partial class PartyMenuFlow
         if (Party.Current is not { } c || CokGame() is not { } g)
             return;
         string T(string key, Func<string> fallback) => KT(key) ?? fallback();
-        bool sure = YesNo(KT("Drop") is { } d && KT("Forever") is { } fe ? d + c.Name + fe : texts.DropForever(c.Name))
+        bool sure = YesNo(KT("Drop") is { } d && KT("Forever") is { } fe ? d + c.NameInText + fe : texts.DropForever(c.NameInText))
             && YesNo(T("AreYouSure", () => texts.AreYouSure));
         _notice = CokStartMenu.Drop(c, sure) switch
         {
-            CokStartMenu.DropNotice.Dump => KT("YouDump") is { } yd && KT("OutBack") is { } ob ? yd + c.Name + ob : texts.DumpOutBack(c.Name),
-            CokStartMenu.DropNotice.Farewell => KT("BidsFarewell") is { } bf ? c.Name + bf : texts.BidsFarewell(c.Name),
-            _ => KT("SighOfRelief") is { } sr ? c.Name + sr : texts.SighOfRelief(c.Name),
+            CokStartMenu.DropNotice.Dump => KT("YouDump") is { } yd && KT("OutBack") is { } ob ? yd + c.NameInText + ob : texts.DumpOutBack(c.NameInText),
+            CokStartMenu.DropNotice.Farewell => KT("BidsFarewell") is { } bf ? c.NameInText + bf : texts.BidsFarewell(c.NameInText),
+            _ => KT("SighOfRelief") is { } sr ? c.NameInText + sr : texts.SighOfRelief(c.NameInText),
         };
         if (sure)
             g.Vm.PartyRules.RemoveCurrent(countDown: true);

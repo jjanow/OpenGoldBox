@@ -56,7 +56,7 @@ public static class PorCharacterFiles
     public static void WriteEngineRoster(string folder, CharacterDocument c)
     {
         var e = ToEcl(new PorCharacterCodec().Encode(c));
-        SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled)?.ApplyTo(e);
+        CharacterExport.WideHp(c)?.ApplyTo(e);
         new PorRoster(folder).Save(e, null);
     }
 

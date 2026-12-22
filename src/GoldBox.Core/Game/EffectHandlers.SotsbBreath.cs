@@ -61,7 +61,7 @@ public sealed partial class EffectHandlers
         foreach (var t in targets)
         {
             bool saved = calls.Save(t, 3, 0);
-            calls.Damage(t, c[0x70], 2, saved);
+            calls.Damage(t, c.HpMax, 2, saved);
         }
         node[3]--;
         SotsbClearCombat(c);

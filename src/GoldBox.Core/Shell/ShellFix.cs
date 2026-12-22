@@ -62,7 +62,7 @@ public static class ShellFix
     /// <summary>A cure's message: the member's name and the game's text, held a moment.</summary>
     public static void Say(IShellUi ui, EclCharacter who, string text)
     {
-        ui.Print($"{who.Name} {text}", true);
+        ui.Print($"{who.NameInText} {text}", true);
         ui.Pause(MessageMilliseconds);
     }
 }

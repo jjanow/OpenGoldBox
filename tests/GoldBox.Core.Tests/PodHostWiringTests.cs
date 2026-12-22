@@ -77,6 +77,29 @@ public class PodHostWiringTests
         Assert.Contains(p.Log, l => l.StartsWith("bottom It's Cursed!"));
     }
 
+    /// <summary>Halve on a single item: PoD's line on the message row (<c>tpov_00aa:1b54</c> through <c>tpov_00ec:1aac</c>, no
+    /// key), not the refusal of a screen without program data (s233).</summary>
+    [PodFact]
+    public void Halve_of_a_single_item_shows_its_line()
+    {
+        var player = Player();
+        var g = PodGameTests.ShippedA(player);
+        var program = PodProgram.Open(PodData.Dir!);
+        var who = g.Memory.Party!.Members[0];
+        who.Items.Clear();
+        var item = new byte[63];
+        item[0x2E] = 5;
+        who.Items.Add(item);
+        int at = PodItemsRules.ItemsEntries(who, g.Memory.GameMode, g.Memory.PodGlobals[1], g.Memory.PodGlobals[0x13], false).ToList()
+            .IndexOf(ItemsEntry.Halve);
+        Assert.True(at >= 0);
+        player.ListAnswers.Enqueue(((byte)at, 0));
+        PodHostScreens.ItemsPage(g, who, program);
+        Assert.Single(who.Items);
+        Assert.Contains(player.Log, l => l.StartsWith("bottom ", StringComparison.Ordinal) && l.Contains("halve", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(player.Log, l => l.StartsWith("refused", StringComparison.Ordinal));
+    }
+
     /// <summary>The camp's Alter DROP on PoD (backlog step 18b, leftover of merge step 3): offered with more than one
     /// member (<c>tpov_006b:172b</c>), PoD's Drop <c>tpov_0075:23ca</c> (<see cref="PodDrop"/>, its oracle in
     /// <c>PodAddTests</c>): the gate, both questions Yes, the current member out and the party size down; a No keeps it.</summary>

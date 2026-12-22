@@ -191,6 +191,12 @@
               },
               "rolled": {
                 "type": "integer"
+              },
+              "drain": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             }
           }

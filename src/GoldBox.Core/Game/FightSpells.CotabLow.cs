@@ -480,11 +480,11 @@ public sealed partial class FightSpells
             Diag("(b) a host without that part (play wires it): Curse's Restoration needs the experience table DS:4293 (FightKit.CotabExperienceRows); skipped");
             return false;
         }
-        byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
+        int g = t.DrainedHp / t[CreatureField.DrainLevels];
         t.HpMax += g;
         t.Hp += g;
         t.HpRolled += g;
-        t[CreatureField.DrainHp] -= g;
+        t.DrainedHp -= g;
         t[CreatureField.DrainLevels]--;
         int best = 0x0D, cls = -1, min = 0x989680;
         for (int k = 0; k < 8; k++)
@@ -672,7 +672,7 @@ public sealed partial class FightSpells
     /// rebound 0 on entry (PoR: any wall); a creature there other than the last slot hit: DS:6FAF = 0x0C, a saving
     /// throw of the type (modifier 0), the damage as non-weapon damage halved when saved, DS:6FAF = 0.
     /// </summary>
-    internal void CotabBoltHit(ref bool rebound, int lastSlot, int saveType, byte damage, int x, int y)
+    internal void CotabBoltHit(ref bool rebound, int lastSlot, int saveType, int damage, int x, int y)
     {
         BoltObserver?.Invoke("hit", [F.DamageFlags, lastSlot, saveType, damage, x, y]);
         if (_fight?.Geometry is not CombatMap map)
@@ -706,7 +706,7 @@ public sealed partial class FightSpells
     /// line, whose distance starts again from 0, the difference wraps and usually ends the bolt — as read). The walk goes
     /// on along the same line until a rebound or nothing left. DS:6FB7 = 0 at the end.
     /// </summary>
-    internal void CotabBolt(bool bonus, int saveType, byte damage, int length)
+    internal void CotabBolt(bool bonus, int saveType, int damage, int length)
     {
         BoltObserver?.Invoke("bolt", [F.DamageFlags, bonus ? 1 : 0, saveType, damage, length]);
         if (Dkk)

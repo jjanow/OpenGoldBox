@@ -97,7 +97,7 @@ public sealed partial class EffectHandlers
             case 0x0065349C: // tpov_0065:349c (id 105): Curse's 0x86 with +0xFD: DS:6B3F = the other creature; its
                              // +0x13F bit 3 → damage + the signed byte +0xFD
                 if (CotabOther(c) is { } o105 && (o105[CreatureField.CreatureTypeFlags] & 8) != 0)
-                    F.PendingDamage = (byte)(F.PendingDamage + (sbyte)c[CreatureField.Levels + 4]);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + (sbyte)c[CreatureField.Levels + 4]);
                 return true;
             case 0x006534DB: // tpov_0065:34db (id 106): the creature's actions end (tpov_00e6:2964, Curse's
                              // tpov_00ed:27e4); Curse's 0x88 zeroed the movement instead
@@ -144,9 +144,8 @@ public sealed partial class EffectHandlers
                     Diag("(b) degenerate: CoK handler 114 with no other creature reads 0000:0140; nothing done");
                 else if ((o[CreatureField.TypeByte] & 1) != 0)
                     // tpov_0065:37a2-37a7: MOV AL,[DI+0x197]; MOV [0x6B30],AL: the HP byte into the byte damage cell
-                    // (handler 115 then adds 3 to it as a byte). A carrier with HP above 255 deals the saturated byte, 255
-                    // (docs/re/wide-hp.md section 3 point 2); a wider hit needs a word damage cell for the whole fight.
-                    F.PendingDamage = (byte)Math.Min(c.Hp, 255);
+                    // (handler 115 then adds 3 to it as a byte); HP above 255 whole (docs/re/wide-hp.md section 7)
+                    F.PendingDamage = c.Hp;
                 return true;
             }
             case 0x006537B0: // tpov_0065:37b0 (id 115): the other creature's +0x13F bit 5 → damage + 3
@@ -155,7 +154,7 @@ public sealed partial class EffectHandlers
                 if (o is null)
                     Diag("(b) degenerate: CoK handler 115 with no other creature reads 0000:013F; nothing done");
                 else if ((o[CreatureField.CreatureTypeFlags] & 0x20) != 0)
-                    F.PendingDamage = (byte)(F.PendingDamage + 3);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + 3);
                 return true;
             }
             case 0x00BA4EEA: // tpov_00ba:4eea (id 84): the poison breath
@@ -200,7 +199,7 @@ public sealed partial class EffectHandlers
         if ((o[CreatureField.CreatureTypeFlags] & 2) == 0)
             return;
         if (o[CreatureField.UndeadTurnIndex] == 0)
-            F.PendingDamage = (byte)(F.PendingDamage << 1);
+            F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
         else
             CotabDies(o, 8, CokDisrupted);
     }
@@ -321,7 +320,7 @@ public sealed partial class EffectHandlers
         {
             if (t is null)
                 continue;
-            BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // the program passes the byte +0x62
+            BreathDamage(t, c.HpMax, D4Save(t, 3, 0)); // the program passes the byte +0x62
         }
         node[3]--;
         D4End(c);
@@ -396,7 +395,7 @@ public sealed partial class EffectHandlers
         {
             if (t is null)
                 continue;
-            BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // the byte +0x62
+            BreathDamage(t, c.HpMax, D4Save(t, 3, 0)); // the byte +0x62
         }
         node[3]--;
         D4End(c);
@@ -413,9 +412,9 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>The damage <c>tpov_00db:1db7</c>(saved, reduction 2 = halved when saved, damage, target), traced.</summary>
-    private void BreathDamage(EclCharacter t, byte damage, bool saved)
+    private void BreathDamage(EclCharacter t, int damage, bool saved)
     {
-        CokD4Trace?.Invoke("damage", t, [(int)damage, 2, saved]);
+        CokD4Trace?.Invoke("damage", t, [damage, 2, saved]);
         if (!CokD4DamageTraced)
             NonWeaponDamage(t, damage, 2, saved);
     }
@@ -459,11 +458,11 @@ public sealed partial class EffectHandlers
         var (px, py) = map!.Position(c);
         F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)s.Aim.X, (sbyte)(byte)s.Aim.Y));
         bool rebound = false;
-        byte hp = (byte)c.HpMax; // the program passes the byte +0x62
-        CokD4Trace?.Invoke("hit", null, [(int)F.DamageFlags, 0, 3, (int)hp, s.Aim.Y, s.Aim.X]);
+        int hp = c.HpMax; // the program passes the byte +0x62
+        CokD4Trace?.Invoke("hit", null, [(int)F.DamageFlags, 0, 3, hp, s.Aim.Y, s.Aim.X]);
         if (!CokD4DamageTraced)
             s.CotabBoltHit(ref rebound, 0, 3, hp, s.Aim.X, s.Aim.Y);
-        CokD4Trace?.Invoke("bolt", null, [(int)F.DamageFlags, 0, 3, (int)hp, 10]);
+        CokD4Trace?.Invoke("bolt", null, [(int)F.DamageFlags, 0, 3, hp, 10]);
         if (!CokD4DamageTraced)
             s.CotabBolt(false, 3, hp, 10);
         node[3]--;
@@ -489,7 +488,7 @@ public sealed partial class EffectHandlers
         if (s.Targets.Count > 0)
             CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         byte damage = DamageDiceRoll(15, 6);
-        CokD4Trace?.Invoke("resolve", null, [(int)F.DamageFlags, 9, (int)damage, 0, 0, 0x2F]);
+        CokD4Trace?.Invoke("resolve", null, [(int)F.DamageFlags, 9, damage, 0, 0, 0x2F]);
         if (!CokD4DamageTraced)
             s.Resolve(0x2F, 0, false, damage, 9, c);
         CokD4Trace?.Invoke("remove", c, [0x4E]);

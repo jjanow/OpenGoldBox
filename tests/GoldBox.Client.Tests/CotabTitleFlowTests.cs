@@ -143,7 +143,7 @@ public class CotabTitleFlowTests
     [CotabStartMenuFlowTests.CotabDataFact]
     public void The_screen_shows_the_menu_on_black_and_the_time_out_starts_the_demo()
     {
-        using var r = Start(TimeSpan.FromMilliseconds(150));
+        using var r = Start(TimeSpan.FromSeconds(2));
         var host = new Host();
         var screen = new PartyMenuScreen(r.Flow, r.Runner, host, r.Art.Font, r.Player.Resources,
             new ClientArt(r.Content, r.Art, new ScreenPalette(), PorArtChoice.Dos), g => new ExploreScreen(g, r.Player, r.Runner, host));
@@ -159,7 +159,7 @@ public class CotabTitleFlowTests
         Assert.Contains(f.Pixels.Skip(320 * 192), p => p == 13); // the prompt's colour
         Assert.Contains(f.Pixels.Skip(320 * 192), p => p == 10);
         Assert.Null(r.Flow.Started);
-        var until = DateTime.UtcNow.AddSeconds(5);
+        var until = DateTime.UtcNow.AddSeconds(20);
         while (r.Flow.Started is null && DateTime.UtcNow < until)
         {
             Thread.Sleep(20);

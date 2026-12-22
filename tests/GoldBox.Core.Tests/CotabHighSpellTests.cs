@@ -138,7 +138,7 @@ public partial class CotabSpellProgramTests
             var got = new Dictionary<int, byte>
             {
                 [0x6FB5] = r.Fight.State.TargetBlocked, [0x6FB9] = (byte)r.Fight.State.AttackRoll,
-                [0x6FAD] = r.Effects.Cells.PendingEffect, [0x6FAE] = r.Fight.State.PendingDamage,
+                [0x6FAD] = r.Effects.Cells.PendingEffect, [0x6FAE] = checked((byte)r.Fight.State.PendingDamage),
                 [0x6FAF] = r.Fight.State.DamageFlags,
             };
             foreach (var (a, v) in got)

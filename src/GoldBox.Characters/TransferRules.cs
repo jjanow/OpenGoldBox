@@ -182,8 +182,9 @@ public static class TransferRules
                 if (c.Native?.Format != SotsbCharacterCodec.FormatId)
                     throw new ArgumentException($"{c.Name}: PoD imports SotSB characters only");
                 var sotsb = new SotsbCharacterCodec().Encode(c);
-                var native = PodSotsbTransfer.Convert(sotsb, context.PodRecalcs);
-                var after = KeepWideHp(c, new PodCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
+                var hp = c.HitPoints;
+                var native = PodSotsbTransfer.Convert(sotsb, context.PodRecalcs, ref hp);
+                var after = KeepWideHp(c with { HitPoints = hp }, new PodCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 int bundles = c.Items.Count(i => i.Raw is { Length: > 0x2E } raw && raw[0x2E] == 0x49);
                 if (bundles > 0)
@@ -215,8 +216,24 @@ public static class TransferRules
     {
         var (b, a) = (before.HitPoints, after.HitPoints);
         static int Keep(int was, int now) => was > 255 && now == 255 ? was : now;
-        var hp = a with { Current = Keep(b.Current, a.Current), Max = Keep(b.Max, a.Max), Rolled = Keep(b.Rolled, a.Rolled) };
+        var hp = a with { Current = Keep(b.Current, a.Current), Max = Keep(b.Max, a.Max), Rolled = Keep(b.Rolled, a.Rolled),
+            BeforeDrain = a.BeforeDrain ?? b.BeforeDrain };
+        if (before.Drain is { } lost && after.Drain is { } left && Keep(lost.HitPoints, left.HitPoints) is var drained && drained != left.HitPoints)
+            after = after with { Drain = left with { HitPoints = drained } };
         return hp == a ? after : after with { HitPoints = hp };
+    }
+
+    /// <summary>
+    /// <see cref="KeepWideHp"/> after a Hillsfar merge (<see cref="CotabHillsfarImport.MergeRecord"/>): the merge sets the
+    /// rolled HP to the maximum less the Constitution bonus, so a maximum kept whole gives the rolled HP whole too.
+    /// </summary>
+    public static CharacterDocument KeepWideHillsfarHp(CharacterDocument before, CharacterDocument after)
+    {
+        if (before.HitPoints.Max <= 255 || after.HitPoints.Max != 255)
+            return KeepWideHp(before, after);
+        int bonus = 255 - after.HitPoints.Rolled;
+        var kept = KeepWideHp(before, after);
+        return kept with { HitPoints = kept.HitPoints with { Rolled = kept.HitPoints.Max - bonus } };
     }
 
     /// <summary>The changes between two versions of a character, in words (the transfer preview).</summary>

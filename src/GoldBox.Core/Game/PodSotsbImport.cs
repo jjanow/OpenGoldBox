@@ -4,6 +4,9 @@ namespace GoldBox.Core.Game;
 /// lists in list order (docs/re/pod-save.md section 3).</summary>
 public sealed class PodImportedCharacter
 {
+    /// <summary>The character of <see cref="Record"/> when its HP is above what the record's bytes hold (the same record and
+    /// lists; docs/re/wide-hp.md section 7), else null.</summary>
+    public Ecl.EclCharacter? Owner { get; init; }
     public required byte[] Record { get; init; }
     public List<byte[]> Items { get; init; } = [];
     public List<byte[]> Effects { get; init; } = [];
@@ -53,7 +56,10 @@ public static class PodSotsbImport
     /// The import (PoD <c>tpov_006e:10ba</c>, SotSB branch): <paramref name="who"/> the SotSB record file (a short file
     /// leaves zeros), <paramref name="stf"/> / <paramref name="sfx"/> its item and effect files (null = absent).
     /// </summary>
-    public static PodImportedCharacter Import(ReadOnlySpan<byte> who, byte[]? stf, byte[]? sfx, PodSotsbRecalcs? recalcs = null)
+    /// <param name="wide">The character's current, maximum and rolled HP when any is above 255 (the SotSB record could
+    /// only hold 255): the HP recount then runs on these, and the result is <see cref="PodImportedCharacter.Owner"/>.</param>
+    public static PodImportedCharacter Import(ReadOnlySpan<byte> who, byte[]? stf, byte[]? sfx, PodSotsbRecalcs? recalcs = null,
+        (int Current, int Max, int Rolled)? wide = null)
     {
         // PoD tpov_006e:1226 / :1250: the record and a 0x1B7 buffer zeroed; the record file read into the buffer
         var src = new byte[SotsbSize];
@@ -71,15 +77,17 @@ public static class PodSotsbImport
             for (int i = 0; i < 7; i++)
                 if (r[0x158 + i] > r[0x139])
                     r[0x139] = r[0x158 + i];
-        var c = new PodImportedCharacter { Record = r };
-
-        // PoD :14c4-:1511: the HP recount; a loss of HP max is added to the rolled HP and the recount run again
-        byte old = r[0xB2];
-        recalcs?.Abilities?.Invoke(c, 4);
-        if (c.Record[0xB2] < old)
+        PodImportedCharacter c;
+        if (wide is { } hp)
         {
-            c.Record[0x17C] += (byte)(old - c.Record[0xB2]);
-            recalcs?.Abilities?.Invoke(c, 4);
+            var owner = new Ecl.EclCharacter(r, PodSize) { HpMax = hp.Max, HpRolled = hp.Rolled, Hp = hp.Current };
+            c = new PodImportedCharacter { Record = owner.Record, Items = owner.Items, Effects = owner.Effects, Owner = owner };
+            RecountWide(owner, c, recalcs);
+        }
+        else
+        {
+            c = new PodImportedCharacter { Record = r };
+            Recount(c, recalcs);
         }
 
         // PoD :15f9-:186e: the .stf items, 0x3F bytes read and the 4-byte contents pointer skipped; a bundle (0x49)
@@ -166,6 +174,31 @@ public static class PodSotsbImport
             items[^1] = item;
         else
             items.Add(item);
+    }
+
+    /// <summary>PoD <c>tpov_006e:14c4</c>-<c>:1511</c>, the HP recount: a loss of HP max is added to the rolled HP and the
+    /// recount run again.</summary>
+    private static void Recount(PodImportedCharacter c, PodSotsbRecalcs? recalcs)
+    {
+        byte old = c.Record[0xB2];
+        recalcs?.Abilities?.Invoke(c, 4);
+        if (c.Record[0xB2] < old)
+        {
+            c.Record[0x17C] += (byte)(old - c.Record[0xB2]);
+            recalcs?.Abilities?.Invoke(c, 4);
+        }
+    }
+
+    /// <summary><see cref="Recount"/> on the whole HP of a character above 255.</summary>
+    private static void RecountWide(Ecl.EclCharacter owner, PodImportedCharacter c, PodSotsbRecalcs? recalcs)
+    {
+        int old = owner.HpMax;
+        recalcs?.Abilities?.Invoke(c, 4);
+        if (owner.HpMax < old)
+        {
+            owner.HpRolled += old - owner.HpMax;
+            recalcs?.Abilities?.Invoke(c, 4);
+        }
     }
 
     private static void ReadEffects(PodImportedCharacter c, byte[]? efx)

@@ -55,6 +55,9 @@ public sealed partial class PartyMenuFlow
 
     private string? CT(string key) => Cotab?.Texts.TryGetValue("PartyMsg." + key, out var s) == true ? s : null;
 
+    /// <summary>The second start word is the program's debug word (the start menu's J of Curse, SotSB and CoK).</summary>
+    private bool GivenDebugWord(string? word) => CotabTitle.IsDebugWord(CotabTitle.ParamStr(ProgramWord(), 2), word);
+
     private string CotabEntry(CotabMenuEntry e) => CT("MenuEntry" + (int)e) is { Length: > 0 } s ? s : e.ToString();
 
     /// <summary>
@@ -231,7 +234,7 @@ public sealed partial class PartyMenuFlow
             {
                 // J (OVR 0x2064D): with ParamStr(2) equal to the word DS:8C94 it toggles DS:75A1 and shows the on / off
                 // message (tpov_00ed:172c); else nothing. Like every key but E and S, it clears DS:5D0B.
-                if (CT("DebugWord") is { } word && CotabTitle.IsDebugWord(CotabTitle.ParamStr(ProgramWord(), 2), word))
+                if (GivenDebugWord(CT("DebugWord")))
                 {
                     debug = !debug;
                     _notice = CT(debug ? "FreeTrainingOn" : "FreeTrainingOff");
@@ -269,14 +272,14 @@ public sealed partial class PartyMenuFlow
     {
         if (Party.Current is not { } c)
             return;
-        if (YesNo(texts.DropForever(c.Name)) && YesNo(texts.AreYouSure))
+        if (YesNo(texts.DropForever(c.NameInText)) && YesNo(texts.AreYouSure))
         {
-            _notice = c[CreatureField.InPlay] == 0 ? texts.DumpOutBack(c.Name) : texts.BidsFarewell(c.Name);
+            _notice = c[CreatureField.InPlay] == 0 ? texts.DumpOutBack(c.NameInText) : texts.BidsFarewell(c.NameInText);
             // The roster keeps the character's files (the program's erase tpov_00a1:0c90 not followed, user s193).
             CotabGame().Vm.PartyRules.RemoveCurrent(countDown: true);
         }
         else
-            _notice = texts.SighOfRelief(c.Name);
+            _notice = texts.SighOfRelief(c.NameInText);
     }
 
     /// <summary>
@@ -388,7 +391,7 @@ public sealed partial class PartyMenuFlow
         }
         if (!GoldBox.Characters.CotabModify.Allowed(c.Record))
         {
-            _notice = c.Name + (CT("CantModify") ?? texts.CantModify(""));
+            _notice = c.NameInText + (CT("CantModify") ?? texts.CantModify(""));
             return;
         }
         var m = new GoldBox.Characters.CotabModify(c.Record, ds);
@@ -447,7 +450,7 @@ public sealed partial class PartyMenuFlow
         if (choices.Count == 0)
         {
             // root:579f(15, 4): red on a white ground (DOSBox-X s122, 22 cells white under the text)
-            Say(c.Name + (CT("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4, 15);
+            Say(c.NameInText + (CT("ChangeNotQualified") ?? " DOES NOT QUALIFY."), 4, 15);
             return;
         }
         string ClassName(int k) => CT($"Class{k}") ?? $"CLASS {k}";
@@ -455,7 +458,7 @@ public sealed partial class PartyMenuFlow
             return;
         int cls = choices[row];
         GoldBox.Characters.CotabClassChange.Change(c.Record, c.Items, ds, cls, hooks.Fixes.ClassThiefResidue);
-        Say(c.Name + (CT("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (CT("ChangeIsNowEnd") ?? "."), 10);
+        Say(c.NameInText + (CT("ChangeIsNow") ?? " IS NOW A ") + ClassName(cls) + (CT("ChangeIsNowEnd") ?? "."), 10);
     }
 
     /// <summary>
@@ -490,7 +493,7 @@ public sealed partial class PartyMenuFlow
             HallScreens.Message(h, HT(key), 14);
             return;
         }
-        string name = c.Name.ToUpperInvariant();
+        string name = c.NameInText.ToUpperInvariant();
         var page = new List<(int, int, string, byte)>
         {
             (4, 4, name, 11),

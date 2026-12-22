@@ -10,8 +10,8 @@ Death Knights of Krynn v1.10: START.EXE (EXEPACK, data segment = paragraph 0x0BC
   (`tpov_00a3`, ids 78, 81, 85, 90, 100, 104). The survey's 127, 128 and 130 are not handlers: those cells (DS:C07A, C07E, C086)
   are the wall slot table DS:C078 (CoK's 126 and 128 the same).
 - **Caller** `tpov_00c5:0185`: with DS:C466 (CoK DS:713C) set it calls DS:C062 = **id 121, the item effect**, whatever the id (CoK: id 120).
-- **Fight cells, DKoK = CoK**: BE6A = 6B2E save roll, BE6C = 6B30 damage, BE6D = 6B31 element mask, BE70 = 6B33 spell, BE71 number of dice of the last roll (`tpov_00c5:1233(sides, count)` stores its count), BE74 = 6B37 `[?]` target
-  blocked, BE78 = 6B3B attack roll, C31D/C31F = 6FEB/6FED the picked target, C471 = 714B combat round, 8C4E = 4B49 mode (5 a fight), A2C2 = 6096 current member,
+- **Fight cells, DKoK = CoK**: BE6A = 6B2E save roll, BE6C = 6B30 damage, BE6D = 6B31 element mask, BE70 = 6B33 spell, BE71 number of dice of the last roll (`tpov_00c5:1233(sides, count)` stores its count), BE74 = 6B37 target blocked (cleared, set by the class 1 handlers and read by the target check `tpov_0089:10ab`, `FightState.TargetBlocked`),
+  BE78 = 6B3B attack roll, C31D/C31F = 6FEB/6FED the picked target, C471 = 714B combat round, 8C4E = 4B49 mode (5 a fight), A2C2 = 6096 current member,
   A2C6 = 609A party. Element bits: 1 fire, 2 cold, 4 electricity, 8 magic, 0x10 acid, 0x20 breath, 0x40 death.
 - **Record**: 0x7A = CoK 0x140, 0xC7 / 0xC8 = 0x188 / 0x189 status, 0xC9 = 0x18A side, 0xCC / 0xCD = 0x18D / 0x18E AC and rear AC, 0xD6 = 0x197 HP, 0x28 = 0x62
   HP maximum, 0x81 = 0x147 weapon, 0xBD = 0x183 combat record.
@@ -392,7 +392,8 @@ Left out of the catalogue, so the Client's own words show:
 - no such string: the encounter menu's words, CoK's temple prices, NPC share lines, picture and animation switches, CoK's
   own monster effects.
 
-The start-up and debug words of CoK (its DS:16ED) have no pair found `[?]`; DS:837F holds a word nothing found reads `[?]`.
+The debug word is DS:3B47 "Helm", copied to DS:DB8E at start-up; A `tpov_0054:0257` and Alt-X `tpov_0089:3efb` read it, the
+start menu has no J. DS:837F holds a word that nothing reads (not play).
 
 ## 5. For the other lanes
 

@@ -165,6 +165,12 @@ public sealed partial class FightSpells
         Bind(fight);
         if (Dkk && fight.DkkAim is { } aim)
             return PickAutoDkk(aim, spell); // DKoK tpov_0089:1ff7 (FightSpells.DkkAim.cs)
+        if (Pod)
+            return Effects.PodFightPick(fight, this, spell); // PoD tpov_00a1:1f46; its casts come here by PodCastNowAi already
+        if (Sotsb)
+            // SotSB tpov_00c9:1fa1 with ai = 1: Curse's pick on SotSB's record (the budget's costs) and with the caster refused
+            // for three spells and in the budget mode. Dimension Door as below: the fix of s111.
+            return (spell != FightMenu.CotabAimNoCreatureSpell || CotabAsProgram) && SotsbPick(fight, caster, spell, ai: true);
         Targets.Clear();
         Effects.Cells.MultiTarget = 0;
         AimedSquare = SquareOf(fight, caster);
@@ -204,16 +210,17 @@ public sealed partial class FightSpells
                 AimedSquare = SquareOf(fight, Targets.Count > 0 ? Targets[^1] : caster);
             return true;
         }
-        if (Cok)
+        if (Cotab)
         {
-            // CoK tpov_0088:2337: a failed aim ends the picks (Curse's tpov_008d:2231 too; PoR's uses one up); a
-            // creature already listed, or the caster for spells 0x17 and 0x31 (CokPickRefuses), uses one up; the aimed
+            // Curse tpov_008d:2231 and CoK tpov_0088:2337: a failed aim ends the picks (the pick count set to 0 and
+            // the loop left; PoR's uses one up); a creature
+            // already listed, or in CoK the caster for spells 0x17 and 0x31 (CokPickRefuses), uses one up; the aimed
             // square is the last listed creature's. CokSpellPickProgramTests (cok_h_oracle.py).
             for (int picks = (area & 3) + 1; picks > 0; picks--)
             {
                 if (!AimAuto(fight, caster, spell, out var t))
                     break;
-                if (!Targets.Contains(t) && !CokPickRefuses(spell, caster, t!))
+                if (!Targets.Contains(t) && !(Cok && CokPickRefuses(spell, caster, t!)))
                     Targets.Add(t);
             }
             if (Targets.Count > 0)

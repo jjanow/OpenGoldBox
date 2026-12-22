@@ -174,7 +174,7 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
         if (layout.Has(CreatureField.DrainLevels))
         {
             Put(r, At(CreatureField.DrainLevels), c.Drain?.Levels ?? 0);
-            Put(r, At(CreatureField.DrainHp), c.Drain?.HitPoints ?? 0);
+            PutHp(r, At(CreatureField.DrainHp), c.Drain?.HitPoints ?? 0);
         }
         Put(r, At(CreatureField.KnightOrder), CokCharacterCodec.TermCode(CharacterTerms.KnightOrders, c.Krynn?.Order, "knightly order", game));
         Put(r, At(CreatureField.Deity), CokCharacterCodec.TermCode(CharacterTerms.Deities, c.Krynn?.Deity, "deity", game));

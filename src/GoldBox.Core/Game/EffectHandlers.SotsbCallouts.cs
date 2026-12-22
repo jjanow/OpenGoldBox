@@ -327,7 +327,7 @@ public sealed partial class EffectHandlers
             }
             case 0x69: // tpov_00a4:35b2: the other creature within a square with 0x15D bit 3: damage + level 0x115
                 if (SotsbOther(c) is { } o69 && x.Distance(o69, c) < 2 && (o69[SotsbTypeFlags] & 8) != 0)
-                    F.PendingDamage = (byte)(F.PendingDamage + c[0x115]);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + c[0x115]);
                 return true;
             case 0x43: // tpov_00a4:2094: with DS:8DC7 (the attack number of the round) from 1 to the base attacks 0x121:
                        // element 0x21, and the other creature within a square: a line, the missile, its save (type 3)
@@ -622,8 +622,8 @@ public sealed partial class EffectHandlers
             {
                 if (Current is not { } a || x.Distance(c, a) >= 2)
                     return true;
-                byte keep = F.PendingDamage;
-                F.PendingDamage = (byte)(F.PendingDamage << 1);
+                int keep = F.PendingDamage;
+                F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 if (F.PendingDamage != 0)
                 {
                     byte mask = F.DamageFlags;

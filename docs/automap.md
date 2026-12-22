@@ -445,8 +445,9 @@ waited on `$4C09`,0).
 
 ## The screen (`Screens/AutomapScreen.cs`)
 
-Left: the map, 16 × 16 cells of 12 pixels at (4, 4). Right (columns 25–39): the title (MAP n, OVERLAND or a stitched area's name, wrapped onto a second row when over
-15 characters), the
+Left: the map, 16 × 16 cells of 12 pixels at (4, 4). Right (columns 25–39): the title (the place's name from the module, `AutomapSession.MapTitle` / `AreaTitle`, with MAP n after it when
+several maps share the name; MAP n or AREA n without one; OVERLAND; wrapped onto a second row when over
+14 characters), the
 party's square and facing, the cursor's square and its note, the commands (clickable rows), then the help in the
 device used last.
 

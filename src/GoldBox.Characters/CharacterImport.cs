@@ -130,7 +130,14 @@ public static class CharacterImport
         var c = codec.Decode(new NativeCharacter([.. m.Raw], [.. (m.Items ?? []).Select(i => i.Raw.ToArray())],
             [.. (m.Effects ?? []).Select(e => e.Raw.ToArray())]));
         return m.HitPoints is { } hp
-            ? c with { HitPoints = new HitPoints { Current = hp.Current, Max = hp.Max, Rolled = hp.Rolled } } : c;
+            ? c with
+            {
+                HitPoints = new HitPoints
+                {
+                    Current = hp.Current, Max = hp.Max, Rolled = hp.Rolled, BeforeDrain = c.Drain is null ? hp.Drain : null,
+                },
+                Drain = c.Drain is { } d && hp.Drain is { } lost ? d with { HitPoints = lost } : c.Drain,
+            } : c;
     }
 
     private static CharacterDocument Decode(string format, NativeCharacter n) => CharacterFormats.Get(format).Decode(n);

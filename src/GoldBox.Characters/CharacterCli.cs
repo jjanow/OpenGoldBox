@@ -26,15 +26,16 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
           export KEY OUTDIR [--format F] [--stem S] [--roster]
                                                   the game's own files: por-dos (default) S.SAV + .ITM/.SPC, or with
                                                   --roster the party menu's NAME.CHA (name added to CHARLIST.TXT);
-                                                  cok-dos S.SAV + .STF/.SFX, or NAME.WHO;
+                                                  cok-dos and sotsb-dos S.SAV + .STF/.SFX, or NAME.WHO;
+                                                  pod-dos S.SAV + .THG/.EFX, or NAME.PC;
                                                   dkk-dos S.GAM + .WIZ/.JNK/.EFF, or NAME.PC;
                                                   cotab-dos S.SAV + .SWG/.FX, or
                                                   NAME.GUY; por-amiga S.sav + .itm/.spc, or NAME.cha (the name as the
                                                   Amiga stores it, added to charlist.txt); S defaults to the DOS name. The character must be in that
                                                   format already (transfer it first)
           to-roster KEY [DIR]                     into the Client's PoR party-menu roster (default its folder)
-          check KEY (--game DIR | --module DIR)   legal under its game's rules (PoR, Curse, Champions of
-                                                  Krynn), read from that game's program (--module: not Curse)
+          check KEY (--game DIR | --module DIR)   legal under its game's rules (all six games), read from
+                                                  that game's program (--module: not Curse)
           transfer KEY --to TARGET [--game DIR] [--apply]
                                                   the target's transfer rules (built in: cotab-dos, which needs the
                                                   player's Curse folder; por-amiga and por-dos, between PoR DOS and
@@ -227,8 +228,19 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 "--module" => CokRulesCheck.FromModule(GameModule.Open(dir)),
                 _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
             };
-        else if (c.Native?.Format is SotsbCharacterCodec.FormatId or PodCharacterCodec.FormatId or DkkCharacterCodec.FormatId)
-            throw new ArgumentException($"{c.Name}: there is no rules check for {c.Native.Format} characters yet");
+        else if (c.Native?.Format == DkkCharacterCodec.FormatId)
+            check = kind switch
+            {
+                "--game" => CokRulesCheck.DkkFromGame(dir),
+                "--module" => CokRulesCheck.DkkFromModule(GameModule.Open(dir)),
+                _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
+            };
+        else if (c.Native?.Format == SotsbCharacterCodec.FormatId)
+            check = SotsbRulesCheck.For(Content(kind, dir, d => new GoldBox.Data.Games.SotsbGameDirectory(d)))
+                ?? throw new FormatException($"{dir}: no Silver Blades program tables (START.EXE v1.30 and ITEMS, or a module of it)");
+        else if (c.Native?.Format == PodCharacterCodec.FormatId)
+            check = PodRulesCheck.For(Content(kind, dir, d => new GoldBox.Data.Games.PodGameDirectory(d)))
+                ?? throw new FormatException($"{dir}: no Pools of Darkness program tables (GAME.EXE v1.10 and ITEMS, or a module of it)");
         else
         {
             PorProgramData? program = kind switch
@@ -247,6 +259,14 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         output.WriteLine(errors == 0 ? $"{c.Name}: legal under {check.Rules} rules" : $"{c.Name}: {errors} rule errors");
         return errors == 0 ? 0 : 3;
     }
+
+    /// <summary>The game folder (<c>--game</c>) or the imported module (<c>--module</c>) a check reads.</summary>
+    private static GoldBox.Data.Games.IGameContent Content(string kind, string dir, Func<string, GoldBox.Data.Games.IGameContent> game) => kind switch
+    {
+        "--game" => game(dir),
+        "--module" => GameModule.Open(dir),
+        _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
+    };
 
     private int Transfer(CharacterLibrary lib, string key, string target, string? game, bool apply)
     {
@@ -297,7 +317,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
         }
         var after = new CotabCharacterCodec().Decode(result.Character, target?.Id);
         if (target is not null)
-            after = after with { History = target.History, Edited = target.Edited };
+            after = TransferRules.KeepWideHillsfarHp(target, after with { History = target.History, Edited = target.Edited });
         output.WriteLine(result.Path switch
         {
             CotabHillsfarImport.ImportPath.Guy => $"merged into the Curse character {after.Name} and trained",

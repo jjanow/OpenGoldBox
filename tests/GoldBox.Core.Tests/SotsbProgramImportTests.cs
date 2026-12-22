@@ -204,11 +204,12 @@ public sealed class SotsbProgramImportTests
         var words = p.ItemWords();
         Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count + words.Count + p.EffectNames().Count, texts.Count);
         Assert.Equal(514, SotsbTextCatalog.Overlay.Count); // + the pick's caster line; + 67's and 70's words and ADD EP's 3 (s173 lane J); + the spell routines' 6 resolution texts and 12 message lines, the camp Display's none line (s173); 378 + the start menu's 6, the title's 22 credits, the temple's and Buy's 20, the swallow's 3, the effect handlers' 9, the ageing's 11, the fight's own 5, Modify's words, Delayed Blast Fireball's 3, the breath's 3 (s156) the item use's oops, the bundle's list title, the pool Take's question and the camp Fix's 7 (s157)
-        Assert.Equal(137, SotsbTextCatalog.Image.Count); // + spell 21's DS:2A05 (s173) + the effect handlers' 6 DS strings (s156), the ageing prompt DS:0B54 (s157), the spell routines' 22 words and the camp question's 3 (s158)
+        Assert.Equal(138, SotsbTextCatalog.Image.Count); // + the debug word DS:190F (s233) + spell 21's DS:2A05 (s173) + the effect handlers' 6 DS strings (s156), the ageing prompt DS:0B54 (s157), the spell routines' 22 words and the camp question's 3 (s158)
         Assert.Equal(187, SotsbTextCatalog.OwnKeys.Count); // + the pick's caster line; + the 5 of lane J (s173); + the spell routines' 19 and Display's none line (s173) + the spell routines' 22 words and the camp question's 3 (s158); + CombatMsg.SotsbLeftInVault (s156 lane F3), CombatMsg.SotsbScrollOops, Msg.SotsbInBundle, Msg.SotsbAgeContinue, Msg.WillYouTake (a leading space Curse's lacks), the camp Fix's 7 Msg.SotsbFix* (s157)
         Assert.Equal(SotsbTextCatalog.Overlay.Count + SotsbTextCatalog.Image.Count - 186, SotsbTextCatalog.PairedWithCotab);
         // The title screen (root:008b): start word, two lines, the menu's prompt and words, the demo loop's prompt, in
         // the code segment's order.
+        Assert.Equal("Gem", texts["PartyMsg.DebugWord"]); // DS:190F, copied to DS:A5E6: J and Alt-X (ParamStr(2))
         Assert.Equal([0x0, 0x5, 0x2D, 0x55, 0x64, 0x6E], new[] { "PartyMsg.StartWord", SotsbTextCatalog.TitleLineKey + 1,
             SotsbTextCatalog.TitleLineKey + 2, "PartyMsg.TitlePrompt", "PartyMsg.TitleWords", SotsbTextCatalog.DemoPromptKey }
             .Select(k => SotsbTextCatalog.Image[k]));

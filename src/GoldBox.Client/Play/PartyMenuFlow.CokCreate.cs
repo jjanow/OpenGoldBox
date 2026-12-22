@@ -71,7 +71,7 @@ public sealed partial class PartyMenuFlow
         }
         if (!CokCharacterModify.Allowed(c.Record))
         {
-            _notice = c.Name + (KT("CantModify") ?? texts.CantModify(""));
+            _notice = c.NameInText + (KT("CantModify") ?? texts.CantModify(""));
             return true;
         }
         var m = new CokCharacterModify(c, t.Ds, t.Recalc, t.Training);

@@ -86,12 +86,23 @@ public sealed class PodRosterFolder(string podDir, string? sotsbDir) : IPodRoste
             : Load(1, bytes, roster.Side(1, stem + ".thg"), roster.Side(1, stem + ".efx"), recalcs);
     }
 
-    /// <summary>The same from the files' bytes.</summary>
-    public static EclCharacter Load(byte mode, byte[] record, byte[]? items, byte[]? effects, PodSotsbRecalcs? recalcs)
+    /// <summary>The same from the files' bytes; <paramref name="wide"/>: the HP above 255 the record could only hold as 255
+    /// (docs/re/wide-hp.md sections 6 and 7).</summary>
+    public static EclCharacter Load(byte mode, byte[] record, byte[]? items, byte[]? effects, PodSotsbRecalcs? recalcs,
+        Module.SavedHitPoints? wide = null)
     {
-        var c = mode == 0
-            ? PodSotsbImport.Import(record, items, effects, recalcs)
-            : PodSotsbImport.LoadSaved(record, items, effects, recalcs);
+        if (mode == 0)
+            return Character(PodSotsbImport.Import(record, items, effects, recalcs, wide?.Whole));
+        var loaded = Character(PodSotsbImport.LoadSaved(record, items, effects, recalcs));
+        wide?.RestoreCuts(loaded);
+        return loaded;
+    }
+
+    /// <summary>The character of a loaded record and its lists.</summary>
+    public static EclCharacter Character(PodImportedCharacter c)
+    {
+        if (c.Owner is { } owner)
+            return owner;
         var e = new EclCharacter(c.Record, PodSaveGame.RecordSize);
         e.Items.AddRange(c.Items);
         e.Effects.AddRange(c.Effects);

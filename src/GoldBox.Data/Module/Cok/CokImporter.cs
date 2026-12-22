@@ -38,12 +38,7 @@ public static class CokImporter
         var im = DaxImport.Begin(game, outDir);
         var report = im.Report;
 
-        // Every disk's scripts, maps and monsters are on every copy of the game; without one the game runs up to the
-        // first area that needs it, so say so at once.
-        for (int d = 1; d <= GameProfiles.Cok.Disks; d++)
-            foreach (var name in (string[])[$"ECL{d}.DAX", $"GEO{d}.DAX", $"MON{d}CHA.DAX", $"WALLDEF{d}.DAX"])
-                if (game.Find(name) is null)
-                    report.Warnings.Add($"{name} is missing: the parts of the game it holds cannot be played");
+        im.Expect(DaxImport.PerDisk(1, GameProfiles.Cok.Disks, "ECL#.DAX", "GEO#.DAX", "MON#CHA.DAX", "WALLDEF#.DAX"));
         im.Scripts();
         im.Maps();
         foreach (var (id, block) in im.ScriptBlocks.OrderBy(kv => kv.Key))
@@ -126,7 +121,7 @@ public static class CokImporter
     /// <summary>
     /// <c>areas/&lt;id&gt;.json</c> for CoK's ECL block <paramref name="id"/> (docs/module-format.md section 6), as SotSB's:
     /// maps from the LOADFILES operands (<see cref="PorImporter.LoadedMaps"/>) with the disk cell $7F12, view <c>3d</c>
-    /// when the script loads a map, named "Script N" (no place names read yet).
+    /// when the script loads a map. Names from <see cref="CokAreaNames"/>, else "Script n" (no place).
     /// </summary>
     private static AreaDocument Area(int id, byte[] block, int disk, Dictionary<int, int> mapDisk)
     {
@@ -147,7 +142,7 @@ public static class CokImporter
         return new AreaDocument
         {
             Id = id,
-            Name = $"Script {id}",
+            Name = CokAreaNames.Area(id) ?? $"Script {id}", // our own short names; the demo and the like keep the placeholder
             Views = views,
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,

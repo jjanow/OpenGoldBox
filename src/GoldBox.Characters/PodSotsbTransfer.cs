@@ -18,9 +18,23 @@ public static class PodSotsbTransfer
     }
 
     /// <summary>The same from the SotSB files' bytes (<see cref="PodCharacterFiles.ReadSotsbFiles"/>).</summary>
-    public static NativeCharacter Convert(byte[] who, byte[]? stf, byte[]? sfx, PodSotsbRecalcs? recalcs = null)
+    public static NativeCharacter Convert(byte[] who, byte[]? stf, byte[]? sfx, PodSotsbRecalcs? recalcs = null) =>
+        Native(PodSotsbImport.Import(who, stf, sfx, recalcs));
+
+    /// <summary>The same for a character with HP above 255 (docs/re/wide-hp.md section 7): the import's HP recount runs on
+    /// <paramref name="hp"/>, which then holds what it gave.</summary>
+    public static NativeCharacter Convert(NativeCharacter sotsb, PodSotsbRecalcs? recalcs, ref HitPoints hp)
     {
-        var c = PodSotsbImport.Import(who, stf, sfx, recalcs);
+        if (hp is { Current: <= 255, Max: <= 255, Rolled: <= 255 })
+            return Convert(sotsb, recalcs);
+        var c = PodSotsbImport.Import(sotsb.Record, [.. sotsb.Items.SelectMany(i => i)], [.. sotsb.Effects.SelectMany(e => e)], recalcs,
+            (hp.Current, hp.Max, hp.Rolled));
+        hp = hp with { Current = c.Owner!.Hp, Max = c.Owner.HpMax, Rolled = c.Owner.HpRolled };
+        return Native(c);
+    }
+
+    private static NativeCharacter Native(PodImportedCharacter c)
+    {
         return new NativeCharacter([.. c.Record], [.. c.Items.Select(i => (byte[])[.. i])], [.. c.Effects.Select(e => (byte[])[.. e])]);
     }
 

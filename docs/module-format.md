@@ -812,7 +812,8 @@ module; `a.json` … `j.json` in the Client's save folder).
   `SAVGAMX.DAT` (from earlier Clients), then the content's `x.json` and `SAVGAMX.DAT` (a module has only the
   first). `--save FILE` takes either form. The Load menu's highlight counts both forms as slots.
 - **Tools**: `goldbox-import save-export SAVE.json OUTDIR [SLOT]` writes the original files for the DOS game.
-  `goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json` converts an original save for a module.
+  `goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json` converts an original save for a module. Both take all six
+  games; a 5,469-byte file is Silver Blades' or Champions' by the module, and its members' record size must agree.
 - **Curse** (`vm: ecl-cotab-1.3`, `CotabEngineSave`): the same document with the regions 4B00, 7A00, 7C00 and script
   (the file holds them in the order 4B00, 7C00, 7A00), `script.key` = $4BF2 (0 = a new game: the area loop starts
   script 1; `matchesModule` null then), no `clock` (the cell order of $4BC6–$4BCC is not read `[?]`), members from

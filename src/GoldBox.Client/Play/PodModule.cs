@@ -73,7 +73,8 @@ public sealed class PodModule
     /// <see cref="PodAmigaArtImport"/>) when it lacks them; a <c>--module</c> is
     /// read as it is.
     /// </summary>
-    public static PodModule? Open(ClientOptions options, string? gameDir, string cacheRoot, string? amigaDir = null)
+    /// <param name="warn">Called with each problem an import of this run found (missing files).</param>
+    public static PodModule? Open(ClientOptions options, string? gameDir, string cacheRoot, string? amigaDir = null, Action<string>? warn = null)
     {
         string? moduleDir = options.ModuleDirectory;
         if (moduleDir is null)
@@ -86,7 +87,11 @@ public sealed class PodModule
             {
                 var temp = Path.Combine(cacheRoot, $".pod-import-{Guid.NewGuid():N}");
                 Directory.CreateDirectory(cacheRoot);
-                PodImporter.Import(gameDir, temp);
+                foreach (var warning in PodImporter.Import(gameDir, temp).Warnings)
+                {
+                    Console.Error.WriteLine($"{gameDir}: {warning}");
+                    warn?.Invoke(warning);
+                }
                 Directory.Move(temp, moduleDir);
             }
             if (amigaDir is not null && !File.Exists(Path.Combine(moduleDir,
@@ -420,7 +425,7 @@ public sealed class PodModule
             MenuHighlight = highlight,
             Features = GoldBox.Data.Module.ModuleFeatures.Of(Content), // the manifest's features block (step 18c)
             ScriptTextColour = () => ScriptColour(game()!.Memory.PodGlobals[0x38]),
-            Movies = id => VaceMovie.Open(ModuleDirectory, id, _palette, ViewColours),
+            Movies = id => VaceMovie.Open(ModuleDirectory, id, _palette, ViewColours, Sound),
             TitlePages = intro => new TitlePagesMovie(ModuleDirectory, intro, _palette, ViewColours),
         };
         player.Chooser.Text = resources.CombatTexts;

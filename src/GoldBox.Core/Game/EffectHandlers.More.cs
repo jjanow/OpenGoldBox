@@ -221,7 +221,7 @@ public sealed partial class EffectHandlers
                     byte n = F.DamageDice;
                     for (int i = 1; i <= n; i++)
                     {
-                        F.PendingDamage--;
+                        F.PendingDamage = F.DamageCell(F.PendingDamage - 1);
                         if (F.PendingDamage < F.DamageDice)
                             F.PendingDamage = F.DamageDice;
                     }
@@ -270,7 +270,7 @@ public sealed partial class EffectHandlers
                 if (Current is { } a122 && WeaponOf(a122) is { } w122 && w122[0x2E] == 0x56)
                     F.PendingDamage = DamageDiceRoll(3, 8);
                 if ((F.DamageFlags & 9) != 0)
-                    F.PendingDamage = (byte)(F.PendingDamage + F.DamageDice);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage + F.DamageDice);
                 return;
             case 123: // 0x119E3: no missile/weapon → 0; plus 0 and word 0x31 = 0xB1 → halved; other plus 0 → 0
             {
@@ -397,7 +397,7 @@ public sealed partial class EffectHandlers
     /// <summary>
     /// 0x11570: magic resistance of <paramref name="pct"/>. chance = pct − 5 × (11 − casting level of DS:681B, START
     /// 0x3262), a byte. When an effect is being added (DS:6817 ≠ 0) or element bit 3 is set: 1d100 ≤ chance → nothing
-    /// (DS:6817, DS:6818 = 0). Curse's <c>tpov_0064:20ee</c> adds the 5 per level below 11 instead (cotab-spells.md §10).
+    /// (DS:6817, DS:6818 = 0). Curse's <c>tpov_0064:20ee</c> adds the 5 per level below 11 instead (cotab-spells.md section 10).
     /// </summary>
     private void MagicResistance(byte pct)
     {
@@ -574,7 +574,7 @@ public sealed partial class EffectHandlers
             AddEffect(c, 0x3E, 0x3C, 0xFF, true);
             return;
         }
-        byte gain = (byte)(c.HpMax - c.HpRolled);
+        int gain = c.HasWideHp ? Math.Max(0, c.HpMax - c.HpRolled) : (byte)(c.HpMax - c.HpRolled); // whole above 255
         byte bonus = 0;
         if (c[Con] < 0x0F)
             return;
@@ -592,7 +592,7 @@ public sealed partial class EffectHandlers
         }
         if (bonus == 0)
             bonus = 1;
-        gain = (byte)(gain / bonus);
+        gain /= bonus;
         if (c[Con] < 0x11 || (sbyte)c[FighterLevel] > 0)
         {
             c.HpMax += gain;

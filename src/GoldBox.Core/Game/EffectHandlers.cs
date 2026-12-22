@@ -692,7 +692,7 @@ public sealed partial class EffectHandlers : IFightEffects
     /// <see cref="SpellLost"/>). A target now out of play, in a
     /// fight: its DS:0C14 effects go (0x2BEF4), class 0x0D runs, and still out of play it leaves the map (0x3154B).
     /// </summary>
-    public void NonWeaponDamage(EclCharacter c, byte damage, byte saveReduction, bool saved)
+    public void NonWeaponDamage(EclCharacter c, int damage, byte saveReduction, bool saved)
     {
         if (Sotsb)
         {
@@ -712,7 +712,7 @@ public sealed partial class EffectHandlers : IFightEffects
             if (saveReduction == 1)
                 F.PendingDamage = 0;
             else if (saveReduction == 2)
-                F.PendingDamage = (byte)(F.PendingDamage >> 1);
+                F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
         }
         // CoK's tpov_00db:1db7 also stops at a creature already out of play (+0x189 = 0)
         if (F.PendingDamage == 0 || (Cok && c[InPlay] == 0))

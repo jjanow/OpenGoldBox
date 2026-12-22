@@ -45,7 +45,7 @@ public class PodClientTests
         var p = new ClientPlayer(runner, () => new GoldBox.Core.Ecl.EclMemory());
         runner.Start(() => p.Refused("FIGHT"));
         var k = Assert.IsType<KeyRequest>(runner.Pending);
-        Assert.Equal("FIGHT: NOT READ YET", k.Prompt);
+        Assert.Equal("FIGHT: NO PROGRAM DATA", k.Prompt);
         runner.Answer(null);
         Assert.False(runner.Busy);
         Assert.Equal(["FIGHT"], p.Refusals);

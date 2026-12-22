@@ -113,7 +113,7 @@ public static partial class VenueScreens
             say(m, s.ToUpperInvariant());
         }
 
-        public bool Heal(EclCharacter m, byte amount) =>
+        public bool Heal(EclCharacter m, int amount) =>
             c.Effects is { } fx ? fx.RestoreHitPoints(m, amount, false) : false;
 
         public bool Rest() => c.Rest.Run(new CampScreens.RestUi(c), quiet: true);

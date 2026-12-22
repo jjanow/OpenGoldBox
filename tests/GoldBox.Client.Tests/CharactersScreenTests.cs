@@ -383,6 +383,37 @@ public class CharactersScreenTests
         return new CokCharacterCodec().Decode(new NativeCharacter(r, [], []));
     }
 
+    /// <summary>A Death Knights character's export page asks for the game's rules check once and shows its verdict.</summary>
+    [Theory]
+    [InlineData(true, "LEGAL UNDER DKK RULES.")]
+    [InlineData(false, "RULES NOT CHECKED: DEATH KNIGHTS OF")]
+    public void A_death_knights_character_is_checked_before_the_export(bool present, string line)
+    {
+        var dir = TempDir();
+        var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
+        var record = new byte[DkkCharacterCodec.RecordSize];
+        (record[0], record[1]) = (1, (byte)'D');
+        lib.Put(new DkkCharacterCodec().Decode(new NativeCharacter(record, [], [])), "import");
+        int asked = 0;
+        var screen = new CharactersScreen(new TextFont(new byte[177 * 8]), new Host(), lib, Path.Combine(dir, "roster"),
+            Path.Combine(dir, "saves"), null)
+        {
+            DkkCheck = () => { asked++; return present ? new Legal("dkk") : null; },
+        };
+        var input = new ActionInput(InputBindings.Defaults());
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "EXPORT TO GAME FILES");
+        Press(screen, input, GameAction.Confirm);
+        for (int n = 0; n < 2; n++)
+        {
+            Select(screen, input, "DEATH KNIGHTS OF KRYNN");
+            Press(screen, input, GameAction.Confirm);
+            Assert.Contains(screen.CurrentLines, l => l.StartsWith(line, StringComparison.Ordinal));
+            Press(screen, input, GameAction.Cancel);
+        }
+        Assert.Equal(1, asked);
+    }
+
     /// <summary>A Champions of Krynn character: the one transfer row, to Death Knights, and a plain message for the other games, its roster file
     /// written, its deity and robe shown and edited.</summary>
     [Fact]
@@ -459,10 +490,201 @@ public class CharactersScreenTests
         Assert.Equal(["GILTHANAS", "LAURANA"], lib.List().Select(c => c.Name).Order());
     }
 
+    /// <summary>A Pools of Darkness (510-byte records, SAVGAMx.PTY) or Silver Blades (439, SAVGAMx.DAT) save with one member.</summary>
+    private static void EngineSave(string file, bool pod, string name, int hp = 20)
+    {
+        var raw = new byte[pod ? 510 : 439];
+        raw[0] = (byte)name.Length;
+        System.Text.Encoding.ASCII.GetBytes(name).CopyTo(raw, 1);
+        var module = new GoldBox.Data.Module.SaveModuleRef { Id = "test", Version = "1" };
+        var save = pod
+            ? GoldBox.Data.Module.Pod.PodEngineSave.FromOriginal(new byte[GoldBox.Data.Module.Pod.PodSaveGame.Size], null, module, 'A')
+            : GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromOriginal(new byte[GoldBox.Data.Module.Sotsb.SotsbSaveGame.Size], null, module);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        GoldBox.Data.Module.ModuleJson.Write(file, save with
+        {
+            Party = [new GoldBox.Data.Module.SavedCharacter
+            {
+                Raw = raw,
+                HitPoints = hp > 255 ? new GoldBox.Data.Module.SavedHitPoints { Current = 20, Max = hp, Rolled = 20 } : null,
+            }],
+        });
+    }
+
+    /// <summary>EXPORT A SAVE GAME: the game, the save, the folder, the question before a replace; keys / pad and mouse.</summary>
+    [Fact]
+    public void Keys_and_mouse_export_a_whole_save_and_ask_before_a_replace()
+    {
+        var dir = TempDir();
+        var saves = Path.Combine(dir, "saves");
+        var pods = Path.Combine(saves, "pod");
+        var game = Path.Combine(dir, "darkness");
+        var blades = Path.Combine(dir, "blades");
+        Directory.CreateDirectory(game);
+        Directory.CreateDirectory(blades);
+        var host = new Host();
+        var screen = new CharactersScreen(new TextFont(new byte[177 * 8]), host, new CharacterLibrary(Path.Combine(dir, "lib")),
+            Path.Combine(saves, "characters"), saves, null)
+        {
+            GameSaves = [saves, pods, Path.Combine(saves, "sotsb")],
+            GameFolders = new Dictionary<string, string> { ["pod-dos"] = game, ["sotsb-dos"] = blades },
+        };
+        var input = new ActionInput(InputBindings.Defaults());
+        var f = new IndexedFrame(320, 200);
+        Select(screen, input, "EXPORT A SAVE GAME");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal("NO SAVE GAMES YET.", screen.Note);
+
+        EngineSave(Path.Combine(pods, "b.json"), true, "BINKY", 300);
+        EngineSave(Path.Combine(pods, "more", "m.json"), true, "PAINE");
+        EngineSave(Path.Combine(pods, "auto", "auto-2.json"), true, "GUY");
+        File.WriteAllText(Path.Combine(pods, "c.json"), "not a save");
+        // one game with saves: its saves at once
+        Press(screen, input, GameAction.Confirm);
+        screen.Draw(f, input);
+        Assert.Equal(["B      BINKY", "M      PAINE", "AUTO 2 GUY", "BACK"], Labels(screen, input).Select(l => l.Length == 36 ? l[..25].TrimEnd() : l));
+        Press(screen, input, GameAction.Confirm);
+        Press(Assert.IsType<FolderPickerScreen>(host.Pushed.Peek()), input, GameAction.Confirm);   // USE THIS FOLDER, the game's
+        Assert.Equal(["CHRDATB1.SAV", "SAVGAMB.PTY"], Directory.GetFiles(game).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal("SAVE GAME EXPORTED", screen.CurrentTitle);
+        Assert.Contains(Labels(screen, input), l => l == "BINKY: MAX HP 300 WRITTEN AS 255");
+        screen.Draw(f, input);
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal("CHARACTER MANAGER", screen.CurrentTitle);
+
+        // two games: which one; by mouse, the slot M takes the first free letter
+        EngineSave(Path.Combine(saves, "sotsb", "a.json"), false, "VALA");
+        Select(screen, input, "EXPORT A SAVE GAME");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(["POOLS OF DARKNESS", "SECRET OF THE SILVER BLADES", "BACK"], Labels(screen, input));
+        Click(screen, input, 5);                                    // a text line on 3, the games from 5
+        Click(screen, input, 7);                                    // two text lines, B on 6, M on 7
+        Click(host.Pushed.Peek(), input, 4);
+        Assert.True(File.Exists(Path.Combine(game, "SAVGAMA.PTY")));
+        Assert.Equal((byte)'P', File.ReadAllBytes(Path.Combine(game, "CHRDATA1.SAV"))[1]);
+        Press(screen, input, GameAction.Cancel);
+
+        // B again: the question. NO leaves everything, the other letter writes beside it, YES replaces and removes
+        File.WriteAllBytes(Path.Combine(game, "SAVGAMB.PTY"), [1]);
+        File.WriteAllBytes(Path.Combine(game, "CHRDATB1.THG"), new byte[63]);
+        void Again()
+        {
+            for (int i = 0; i < 6 && screen.CurrentTitle != "CHARACTER MANAGER"; i++)
+                Press(screen, input, GameAction.Cancel);
+            Select(screen, input, "EXPORT A SAVE GAME");
+            Press(screen, input, GameAction.Confirm);
+            Press(screen, input, GameAction.Confirm);
+            Press(screen, input, GameAction.Confirm);
+            Press(host.Pushed.Peek(), input, GameAction.Confirm);
+            Assert.Equal("REPLACE THEM?", screen.CurrentTitle);
+            screen.Draw(f, input);
+        }
+        Again();
+        Assert.Equal(["YES, REPLACE THEM", "WRITE IT AS SAVE C INSTEAD", "NAME THE FILES", "NO"], Labels(screen, input));
+        Select(screen, input, "NAME THE FILES");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(["SAVGAMB.PTY REPLACED", "CHRDATB1.SAV REPLACED", "CHRDATB1.THG REMOVED", "BACK"], Labels(screen, input));
+        Press(screen, input, GameAction.Cancel);
+        Select(screen, input, "NO");
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal([1], File.ReadAllBytes(Path.Combine(game, "SAVGAMB.PTY")));
+        Again();
+        Select(screen, input, "WRITE IT AS SAVE C");
+        Press(screen, input, GameAction.Confirm);
+        Assert.True(File.Exists(Path.Combine(game, "CHRDATC1.SAV")));
+        Assert.Equal([1], File.ReadAllBytes(Path.Combine(game, "SAVGAMB.PTY")));
+        Again();
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(GoldBox.Data.Module.Pod.PodSaveGame.Size, new FileInfo(Path.Combine(game, "SAVGAMB.PTY")).Length);
+        Assert.False(File.Exists(Path.Combine(game, "CHRDATB1.THG")));
+
+        // Silver Blades' save starts in its own folder, not in the last one used
+        Press(screen, input, GameAction.Cancel);
+        Select(screen, input, "EXPORT A SAVE GAME");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "SECRET");
+        Press(screen, input, GameAction.Confirm);
+        Press(screen, input, GameAction.Confirm);
+        Assert.Equal(blades, Assert.IsType<FolderPickerScreen>(host.Pushed.Peek()).Browser.Current);
+        Press(host.Pushed.Peek(), input, GameAction.Confirm);
+        Assert.True(File.Exists(Path.Combine(blades, "SAVGAMA.DAT")));
+        Assert.Equal(0, host.Pops);
+    }
+
+    private sealed class Legal(string rules) : IRulesCheck
+    {
+        public string Rules => rules;
+        public List<RuleIssue> Check(CharacterDocument c) => [];
+    }
+
+    /// <summary>Silver Blades and Pools of Darkness characters have CHECK THE RULES, their check asked for once.</summary>
+    [Fact]
+    public void Silver_blades_and_pools_of_darkness_characters_are_checked()
+    {
+        var dir = TempDir();
+        var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
+        foreach (var (codec, size, name) in new (ICharacterCodec, int, string)[]
+            { (new SotsbCharacterCodec(), 439, "AVA"), (new PodCharacterCodec(), 510, "BEL") })
+        {
+            var r = new byte[size];
+            r[0] = 3;
+            System.Text.Encoding.ASCII.GetBytes(name).CopyTo(r, 1);
+            lib.Put(codec.Decode(new NativeCharacter(r, [], [])), "import");
+        }
+        int asked = 0;
+        var screen = new CharactersScreen(new TextFont(new byte[177 * 8]), new Host(), lib, Path.Combine(dir, "roster"), Path.Combine(dir, "saves"), null)
+        {
+            SotsbCheck = () => { asked++; return new Legal("sotsb"); },
+            PodCheck = () => { asked++; return new Legal("pod"); },
+        };
+        var input = new ActionInput(InputBindings.Defaults());
+        foreach (var (name, title) in new[] { ("AVA", "SOTSB RULES: AVA"), ("BEL", "POD RULES: BEL") })
+        {
+            Select(screen, input, name);
+            Press(screen, input, GameAction.Confirm);
+            Select(screen, input, "CHECK THE RULES");
+            Press(screen, input, GameAction.Confirm);
+            Assert.Equal(title, screen.CurrentTitle);
+            Press(screen, input, GameAction.Cancel);
+            Press(screen, input, GameAction.Cancel);
+        }
+        Assert.Equal(2, asked);
+    }
+
     private static void Select(CharactersScreen s, ActionInput input, string label)
     {
         for (int i = 0; i < 30 && !s.SelectedLabel.StartsWith(label, StringComparison.Ordinal); i++)
             Press(s, input, GameAction.MenuDown);
         Assert.StartsWith(label, s.SelectedLabel);
+    }
+
+    /// <summary>Past PoR's 56 spells the editor's list has the running game's names for that game's own characters only.</summary>
+    [Theory]
+    [InlineData(SotsbCharacterCodec.FormatId, "NAME 58")]
+    [InlineData(PodCharacterCodec.FormatId, "SPELL")]
+    public void The_editor_names_later_spells_for_the_running_games_characters(string running, string shown)
+    {
+        var dir = TempDir();
+        var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
+        lib.Put(new SotsbCharacterCodec().Decode(new NativeCharacter(SotsbCharacterCodec.Template(), [], [])) with { Name = "ALDO" }, "import");
+        var screen = new CharactersScreen(new TextFont(new byte[177 * 8]), new Host(), lib, Path.Combine(dir, "roster"), Path.Combine(dir, "saves"), null)
+        {
+            SpellName = id => $"name {id}",
+            NamesFormat = running,
+        };
+        var input = new ActionInput(InputBindings.Defaults());
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "EDIT");
+        Press(screen, input, GameAction.Confirm);
+        Select(screen, input, "SPELLS");
+        Press(screen, input, GameAction.Confirm);
+        string Row(string number)
+        {
+            for (int i = 0; i < 80 && !screen.SelectedLabel.StartsWith(number, StringComparison.Ordinal); i++)
+                Press(screen, input, GameAction.MenuDown);
+            return screen.SelectedLabel;
+        }
+        Assert.StartsWith(" 56 NAME 56 ", Row(" 56 "));
+        Assert.StartsWith(" 58 " + shown + " ", Row(" 58 "));
     }
 }

@@ -11,8 +11,7 @@ namespace GoldBox.Client.Screens;
 /// </summary>
 public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientView? view, TextFont font) : ViewWindow
 {
-    /// <summary>The camp's picture, PIC block 0x80 (PoD <c>tpov_00ec:2f40</c>).</summary>
-    private const int CampPicture = 0x80;
+    private const int CampPicture = GoldBox.Core.Game.PodCampMenu.CampPicture;
 
     private EclMemory M => game.Memory;
 
@@ -38,8 +37,15 @@ public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientVi
         }
     }
 
-    /// <summary>The picture in the view window: a flow's, else the camp's while camping.</summary>
-    private int? Picture => player.ModulePicture ?? (M.GameMode == 2 ? CampPicture : null);
+    /// <summary>The picture in the view window: a flow's, else the camp's while camping, else in the shop and temple (mode 1)
+    /// and the vault (mode 10) the picture still loaded (PoD <c>tpov_00ec:2ed1</c>: a second visit from the same script's
+    /// menu, whose picture COMBAT's end took off the screen).</summary>
+    private int? Picture => player.ModulePicture ?? M.GameMode switch
+    {
+        2 => CampPicture,
+        1 or 10 => M.PodView.LoadedPicture,
+        _ => null,
+    };
 
     public override bool NoAdventure => M.GameMode == 0;
     public override bool Wide => Picture is null && Outdoor is not null;

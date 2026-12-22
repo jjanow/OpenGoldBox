@@ -81,6 +81,10 @@ As PoR's (cells cleared: DS:75F4 quick magic, DS:75A7 round, DS:6FB9 attack roll
 DS:6528 the thrown item; $7F33 = 0), with these differences:
 
 - DS:75A8 = 15 (above), DS:72AA / 7288 / 728D = 0xFF and one more display buffer cleared (display).
+- **The PIC set is freed** (`tpov_0110:0556`: the name "" and the id DS:72A4 = 0xFF), so the next PICTURE loads it again; SotSB
+  the same (`tpov_0097:1564` -> `tpov_0178:05ed`). COMBAT (`tpov_003c:17e4`; SotSB `tpov_0050:1a60`) leaves the sprite flag
+  DS:8B7F / A4C9 set (PoR's DS:84E3 too): only PICTURE 255 (`tpov_003c:0946`), SPRITEOFF (`:2cce`),
+  CALL (`:2faf`) and the start-up (`tpov_0060:04ea`, `:087c`) clear it, not the area loop (s233, every store searched).
 - **No clamp of the morale threshold** ($7EC6, zone 1 + 0x58C) to 100: PoR's 0xE48C–0xE4AD has it, Curse's none. The
   creature records (`:10e0`) read it as it stands (`EncounterHost.StartFight`).
 - For every creature, **trigger 8 and then trigger 0x16** (PoR: 8 only).

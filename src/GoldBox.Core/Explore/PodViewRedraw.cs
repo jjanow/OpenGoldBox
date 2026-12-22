@@ -16,6 +16,10 @@ public sealed class PodViewFlags
     /// <summary>DS:C584: a picture is up (PICTURE and the encounter draw <c>tpov_0055:046d</c> set it; the script init,
     /// EXIT, COMBAT, the area loop and the closing PICTURE clear it).</summary>
     public bool PictureShown { get; set; }
+    /// <summary>DS:AA35 / AA5D slot 0: the PIC block loaded last, null once freed (<c>tpov_0111:096e</c>: a script's start, a
+    /// fight, an outdoor picture). A closing PICTURE and COMBAT's end only take it off the screen: the shop, temple and vault
+    /// (game modes 1 and 10, <c>tpov_00ec:2ed1</c> → <c>tpov_0111:00a8</c>(0, 1, 3, 3)) draw it again.</summary>
+    public int? LoadedPicture { get; set; }
     /// <summary>DS:C586: tested with C584 and cleared, never set by the program (a dead flag).</summary>
     public bool C586 { get; set; }
     /// <summary>DS:C588: a script was initialised (<c>tpov_0055:01c1</c> sets it; CALL 1 clears it).</summary>
@@ -47,6 +51,7 @@ public sealed class PodViewFlags
     public void ScriptInitialised()
     {
         PictureShown = false;
+        LoadedPicture = null; // tpov_0040:2960 frees the set before each new script's first vector
         ScriptInit = true;
         C56E = PictureOn = false;
     }
@@ -130,6 +135,7 @@ public static class PodViewRedraw
         f.FrameCopy = true;
         f.PictureOn = true;
         f.PictureShown = true;
+        f.LoadedPicture = v < 0xF0 ? v : null; // tpov_0111:01f1, or :0b1c's :096e
         if (v < 0xF0)
             return new(PodPictureKind.Head, v, null, false, false);
         bool freed = g[PodExplore.OverlandCommandsByte] == 1 && g[0x21] == 0;

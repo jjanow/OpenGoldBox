@@ -97,7 +97,7 @@ public static class ItemsPages
             LastRow = 22,
             Selected = Math.Clamp(selected, 0, Math.Max(0, rows.Count - 1)),
         };
-        string name = c.Name.ToUpperInvariant();
+        string name = c.NameInText.ToUpperInvariant();
         page.Texts.Add((1, 1, name + "'s".ToUpperInvariant(), SheetRules.NameColour(c)));
         page.Texts.Add((name.Length + 4, 1, T(CombatMsg.ItemsTitle).Trim(), 10));
         page.Texts.Add((1, 3, T(CombatMsg.ItemsHeading).Trim(), 15));
@@ -466,23 +466,14 @@ public sealed partial class CombatChooser
     public Func<bool> PortraitsOn { get; set; } = () => false;
 
     /// <summary>
-    /// The View page drawn last and the choice made on it: after Drop the View loop does not draw the page again, it
-    /// clears and rewrites the money lines only (0x21547: the box (12, 7)–(26, 14)), so the other texts keep the values
-    /// they had (FightItemScreens.RedrawsViewPage).
+    /// The View page drawn last and the choice made on it: after Drop the View loop only
+    /// rewrites the money lines (0x21547: the box (12, 7)–(26, 14)), which left the old encumbrance on the page; ours draws it
+    /// again (original-bugs.md).
     /// </summary>
     private (EclCharacter C, CombatPage Page, ViewEntry Pick)? _lastView;
 
     /// <summary>The money box 0x21547 clears before it writes the money lines (columns 12–26, rows 7–14).</summary>
     private static bool InMoneyBox(int col, int row) => col is >= 12 and <= 26 && row is >= 7 and <= 14;
-
-    /// <summary>The View page after a choice that does not redraw it: the old texts, the money lines new.</summary>
-    private CombatPage MoneyRedrawn(EclCharacter c, CombatPage old)
-    {
-        var page = new CombatPage { FrameRows = old.FrameRows, HintRow = old.HintRow };
-        page.Texts.AddRange(old.Texts.Where(t => !InMoneyBox(t.Col, t.Row)));
-        page.Texts.AddRange(ViewPage(c).Texts.Where(t => InMoneyBox(t.Col, t.Row)));
-        return page;
-    }
 
     public ViewEntry ChooseView(EclCharacter c, IReadOnlyList<ViewEntry> entries)
     {
@@ -491,7 +482,7 @@ public sealed partial class CombatChooser
         bool redraw = !(_lastView is { } last && ReferenceEquals(last.C, c) && !FightItemScreens.RedrawsViewPage(last.Pick));
         while (true)
         {
-            View.Page = redraw || _lastView is not { } prev ? ViewPage(c) : prev.Pick == ViewEntry.Drop ? MoneyRedrawn(c, prev.Page) : prev.Page;
+            View.Page = redraw || _lastView is not { } prev || prev.Pick == ViewEntry.Drop ? ViewPage(c) : prev.Page;
             redraw = true;
             View.Mode = CombatMode.Page;
             var shownEntries = ShellView.Ordered(entries); // the shell's line (merge step 9)
@@ -741,9 +732,7 @@ public sealed partial class CombatChooser
     public (int Kind, ushort Amount)? ChooseCoins(EclCharacter c, IReadOnlyList<int> kinds)
     {
         var r = Resources();
-        // The coin pick draws only its list over the page on screen: the View page as View last drew it (its other
-        // texts keep their values; DOSBox-X s69: the encumbrance stays as it was after a drop, back on the coin list).
-        var page = _lastView is { } lv && ReferenceEquals(lv.C, c) ? lv.Page : ViewPage(c);
+        var page = ViewPage(c); // the encumbrance as it is after each drop
         var order = SheetRules.MoneyKinds(c).Where(kinds.Contains).ToList();
         int width = order.Count == 0 ? 0 : order.Max(k => SheetRules.CoinName(r, k).Length);
         var coinPage = new CombatPage

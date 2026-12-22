@@ -6,7 +6,7 @@ using GoldBox.Core.Tests.Support;
 namespace GoldBox.Core.Tests;
 
 // The monsters' breath, effect handlers 0x53 / 0x68 (tpov_0113:61ae) with the cone tpov_0113:1910, against
-// sotsb_cast_oracle.py's kind "breath" (docs/re/sotsb-spells.md §12).
+// sotsb_cast_oracle.py's kind "breath" (docs/re/sotsb-spells.md section 12).
 public sealed partial class SotsbSpellProgramTests
 {
     /// <summary>The engine's call-outs with the target pick answered from the case, as the oracle traps DS:8A8E.</summary>
@@ -32,7 +32,7 @@ public sealed partial class SotsbSpellProgramTests
         public void Add(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove) => x.Add(c, id, minutes, param, onRemove);
         public void AddWithMessage(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove, bool saved, bool negates,
             string text) => x.AddWithMessage(c, id, minutes, param, onRemove, saved, negates, text);
-        public void Damage(EclCharacter c, byte damage, byte reduction, bool saved) => x.Damage(c, damage, reduction, saved);
+        public void Damage(EclCharacter c, int damage, byte reduction, bool saved) => x.Damage(c, damage, reduction, saved);
         public void Line(EclCharacter c, string text, int row, bool pause) => x.Line(c, text, row, pause);
         public void Message(EclCharacter c, string text, bool flag) => x.Message(c, text, flag);
         public void ClearMessage() => x.ClearMessage();

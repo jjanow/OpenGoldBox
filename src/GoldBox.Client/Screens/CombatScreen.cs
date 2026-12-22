@@ -1670,14 +1670,11 @@ public sealed class CombatScreen
                 break;
             }
             case KeyRequest { Prompt: { Length: > 0 } keyPrompt } kr:
-                // The program's own prompt (SotSB's ageing pages: root:5e1d, row 24 column 0, colour 13); the pad's
-                // hint under it.
-                Text(f, 0, MenuRow, Fit(keyPrompt, 40), kr.Colour ?? PromptColour);
-                if (input.LastDevice == InputDevice.Gamepad)
-                    Text(f, 0, StatusRow, "PRESS A", Chrome.Grey);
+                // The program's own prompt (SotSB's ageing pages: root:5e1d, row 24 column 0, colour 13), for pad and mouse theirs.
+                Text(f, 0, MenuRow, Fit(PromptLabels.Continue(keyPrompt, input.Bindings, input.LastDevice), 40), kr.Colour ?? PromptColour);
                 break;
             case KeyRequest:
-                Text(f, 0, MenuRow, input.LastDevice == InputDevice.Gamepad ? "PRESS A" : "PRESS A KEY", PromptColour);
+                Text(f, 0, MenuRow, PromptLabels.Continue(null, input.Bindings, input.LastDevice), PromptColour);
                 break;
         }
     }

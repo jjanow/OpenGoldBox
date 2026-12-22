@@ -198,6 +198,23 @@ public class MovingIconCallerTests
         Assert.Equal(0, r.Fight.Record(r.C[0]).InitiativeValue); // actions ended (START 0x2637)
     }
 
+    /// <summary>The breath's damage is the breather's maximum HP, whole above 255 (docs/re/wide-hp.md section 7).</summary>
+    [PorFact]
+    public void Lightning_breath_deals_more_than_255_from_a_breather_above_it()
+    {
+        int Loss(int max)
+        {
+            var r = BreathSetup(new Script());
+            r.C[0].HpMax = max;
+            r.C[1].HpMax = r.C[1].Hp = 5000;
+            r.Fx.Trigger(0x0E, r.C[0], r.Fight.State);
+            return 5000 - r.C[1].Hp;
+        }
+        int at200 = Loss(200);
+        Assert.True(at200 >= 100);
+        Assert.Equal(at200 * 3, Loss(600));
+    }
+
     [PorFact]
     public void Lightning_breath_counts_down_from_0xFF_and_goes_after_its_third_use()
     {

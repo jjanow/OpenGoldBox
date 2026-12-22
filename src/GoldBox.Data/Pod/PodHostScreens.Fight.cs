@@ -28,8 +28,7 @@ public static partial class PodHostScreens
     /// (<see cref="PodFight.Kit(GoldBox.Data.Module.Por.PorRulesSet, BaseItemTable)"/>, PoD's effect engine and rolls) on
     /// the creature list (the party, then LOADMON's monsters), the start area from the VM (C's note: DS:A9F3 / A9F4 / A9F5
     /// the party's square and facing, the 3D planes, the dungeon arena by global byte 0x21, SETUPMON's sides
-    /// <c>PodSetup.Extra</c>), then the rounds (<see cref="RunFight"/>; headless the kit's controller acts for all: the PoD combat screen and menu <c>tpov_005f</c> are lanes C2 / D2's, and the after-combat unit
-    /// <c>tpov_004f</c> is not ported). LOADMON's loader PoD <c>tpov_0055:0367</c> builds the monsters
+    /// <c>PodSetup.Extra</c>), then the rounds (<see cref="RunFight"/>; headless the kit's controller acts for all). LOADMON's loader PoD <c>tpov_0055:0367</c> builds the monsters
     /// (<see cref="PodGame.LoadMonster"/>). Without monsters, without the kit or without <see cref="StatRecalc"/>, the
     /// screen is refused.
     /// </summary>

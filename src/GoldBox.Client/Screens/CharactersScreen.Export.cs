@@ -22,9 +22,11 @@ public sealed partial class CharactersScreen
         _lastFolder ?? (format is not null && GameFolders.TryGetValue(format, out var g) ? g : null) ?? _saves;
 
     /// <summary>The folder picker over this screen; <paramref name="chosen"/> runs on USE THIS FOLDER (before the
-    /// picker closes), Cancel closes it with nothing done.</summary>
-    private void PickFolder(string title, string? format, bool writable, Action<string> chosen) =>
-        _host.Push(new FolderPickerScreen(_font, _host, StartFolder(format), dir =>
+    /// picker closes), Cancel closes it with nothing done. <paramref name="gameFirst"/>: start in the game's own folder even
+    /// after another was used (the games' save files share their names).</summary>
+    private void PickFolder(string title, string? format, bool writable, Action<string> chosen, bool gameFirst = false) =>
+        _host.Push(new FolderPickerScreen(_font, _host,
+            gameFirst && format is not null && GameFolders.TryGetValue(format, out var own) ? own : StartFolder(format), dir =>
         {
             if (dir is null)
                 return;
@@ -32,8 +34,7 @@ public sealed partial class CharactersScreen
             chosen(dir);
         }, title, defaultLabel: null, newFolderName: "characters", writable: writable));
 
-    /// <summary>The rules check of a game's characters; null when its program is not there or no check exists for the game
-    /// (Silver Blades, Pools of Darkness and Death Knights).</summary>
+    /// <summary>The rules check of a game's characters; null when its program is not there.</summary>
     private IRulesCheck? RulesFor(string format)
     {
         switch (format)
@@ -46,10 +47,17 @@ public sealed partial class CharactersScreen
                 if (!_cokAsked)
                     (_cokRules, _cokAsked) = (CokCheck?.Invoke(), true);
                 return _cokRules;
+            case SotsbCharacterCodec.FormatId: return Asked(format, SotsbCheck);
+            case PodCharacterCodec.FormatId: return Asked(format, PodCheck);
+            case DkkCharacterCodec.FormatId: return Asked(format, DkkCheck);
             default:
                 return null;
         }
     }
+
+    /// <summary>A game's check, made when a page first needs it.</summary>
+    private IRulesCheck? Asked(string format, Func<IRulesCheck?>? make) =>
+        _askedRules.TryGetValue(format, out var known) ? known : _askedRules[format] = make?.Invoke();
 
     private Page ExportGames(CharacterDocument c) =>
         new("EXPORT: " + c.Name.ToUpperInvariant(), ["TO WHICH GAME'S FILES?"],
@@ -60,7 +68,7 @@ public sealed partial class CharactersScreen
 
     private Page ExportKinds(CharacterDocument c, ExportTarget t)
     {
-        string title = $"{t.Format.ToUpperInvariant()}: {c.Name.ToUpperInvariant()}";
+        string title = $"{t.Format.ToUpperInvariant()}: {c.Name.TrimEnd().ToUpperInvariant()}";
         if (CharacterExport.NeedsTransfer(c, t.Format) is { } why)
         {
             var rows = new List<(string, Action)>();
@@ -94,7 +102,9 @@ public sealed partial class CharactersScreen
             {
                 CotabCharacterCodec.FormatId => "RULES NOT CHECKED: NO CURSE PROGRAM (START WITH --COTAB DIR).",
                 CokCharacterCodec.FormatId => "RULES NOT CHECKED: CHAMPIONS OF KRYNN IS NOT IN THE GAME LIBRARY.",
-                DkkCharacterCodec.FormatId => "RULES NOT CHECKED: THERE IS NO CHECK FOR DEATH KNIGHTS OF KRYNN.",
+                SotsbCharacterCodec.FormatId => "RULES NOT CHECKED: SECRET OF THE SILVER BLADES IS NOT IN THE GAME LIBRARY.",
+                PodCharacterCodec.FormatId => "RULES NOT CHECKED: POOLS OF DARKNESS IS NOT IN THE GAME LIBRARY.",
+                DkkCharacterCodec.FormatId => "RULES NOT CHECKED: DEATH KNIGHTS OF KRYNN IS NOT IN THE GAME LIBRARY.",
                 _ => "RULES NOT CHECKED: NO POR PROGRAM.",
             }), "WRITE AS:"], null);
         var issues = check.Check(c);
@@ -182,7 +192,7 @@ public sealed partial class CharactersScreen
         foreach (var cut in plan.Cuts)
             lines.AddRange(Wrap(cut.ToUpperInvariant()));
         if (plan.Kind.ListFile is { } list && written.Contains(list))
-            lines.AddRange(Wrap($"{c.Name} ADDED TO {list}: THE PARTY MENU'S ADD LISTS IT.".ToUpperInvariant()));
+            lines.AddRange(Wrap($"{c.Name.TrimEnd()} ADDED TO {list}: THE PARTY MENU'S ADD LISTS IT.".ToUpperInvariant()));
         if (ownName && plan.Kind.Hint is { } hint)
             lines.AddRange(Wrap(hint(c).ToUpperInvariant()));
         Open(new Page("EXPORTED: " + c.Name.ToUpperInvariant(), lines, [("BACK", Back)]));

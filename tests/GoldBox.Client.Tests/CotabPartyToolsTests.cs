@@ -89,6 +89,12 @@ public class CotabPartyToolsTests(ITestOutputHelper output)
         hurt.Record[0x195] = 4;                               // unconscious: the hall's first test
         Assert.Equal(0, CotabPartyTools.LevelUp(hurt, ds, _ => 0, _ => 0, CotabTraining.Fixes.Fixed));
         Assert.Equal(1, hurt.Record[0x109 + 2]);
+
+        var drained = Member(ds, 2, 1, CotabTraining.XpFor(ds, 2, 2)); // two levels drained of 700 HP (wide-hp.md section 7)
+        drained.Record[0xE7] = 2;
+        drained.DrainedHp = 700;
+        Assert.Equal(1, CotabPartyTools.LevelUp(drained, ds, _ => 0, _ => 0, CotabTraining.Fixes.Fixed));
+        Assert.Equal((350, 1), (drained.DrainedHp, drained.Record[0xE7]));
     }
 
     [CotabDataFact]

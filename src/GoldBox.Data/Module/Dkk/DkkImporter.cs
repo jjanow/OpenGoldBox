@@ -33,17 +33,8 @@ public static class DkkImporter
         var im = DaxImport.Begin(game, outDir);
         var report = im.Report;
 
-        // Every copy of the game has these; without one the game runs up to the first area that needs it.
-        for (int d = 1; d <= GameProfiles.Dkk.Disks; d++)
-            foreach (var name in (string[])[$"ECL{d}.DAX", $"GEO{d}.DAX", $"WALLDEF{d}.DAX"])
-                Require(name);
-        foreach (var name in (string[])["MON1CHA.DAX", "MON1WIZ.DAX", "MON1ITM.DAX", "MON1SPC.DAX", "ITEM0.DAX", "ITEMS"])
-            Require(name);
-        void Require(string name)
-        {
-            if (game.Find(name) is null)
-                report.Warnings.Add($"{name} is missing: the parts of the game it holds cannot be played");
-        }
+        im.Expect(DaxImport.PerDisk(1, GameProfiles.Dkk.Disks, "ECL#.DAX", "GEO#.DAX", "WALLDEF#.DAX"));
+        im.Expect(["MON1CHA.DAX", "MON1WIZ.DAX", "MON1ITM.DAX", "MON1SPC.DAX", "ITEM0.DAX", "ITEMS"]);
 
         im.Scripts();
         im.Maps();
@@ -138,7 +129,7 @@ public static class DkkImporter
         return new AreaDocument
         {
             Id = id,
-            Name = $"Script {id}",
+            Name = DkkAreaNames.Area(id) ?? $"Script {id}", // our own short names; the demo and the like keep the placeholder
             Views = view ? ["3d"] : [],
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,

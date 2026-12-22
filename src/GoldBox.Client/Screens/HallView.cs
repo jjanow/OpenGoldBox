@@ -100,7 +100,7 @@ public sealed class HallView
                 break;
             }
             case KeyRequest k:
-                Chrome.Text(f, font, 0, BottomRow, Fit(k.Prompt ?? "PRESS A KEY", 40), PromptColour);
+                Chrome.Text(f, font, 0, BottomRow, Fit(PromptLabels.Continue(k.Prompt, input.Bindings, input.LastDevice), 40), PromptColour);
                 break;
         }
         // The hall's timed messages (Amiga: hunk 25 +0xE10, DOS 14 in the callers' pen 24, hunk 10 +0x24F6 …).

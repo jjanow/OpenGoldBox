@@ -195,6 +195,7 @@ public class MoneyTradeProgramTests
             };
             CharacterView.DropMoney(t, ch, venue, (who, kinds, words) =>
             {
+                Assert.Equal(ch.Word(Money.Weight), who.Word(Money.Weight)); // the page under the list (fixed, s233)
                 Assert.True(program.TryDequeue(out var x), $"{where}: the engine shows coins once more");
                 var shown = x.GetProperty("list").EnumerateArray().Select(r => CoinRows.KindOf(r.GetString()!)).ToList();
                 Assert.Equal(kinds.OrderByDescending(k => k), shown);

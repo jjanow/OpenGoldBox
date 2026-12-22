@@ -210,6 +210,7 @@ public sealed class Dialog(Func<PlayerRequest, object?> ask, TextWindow text) : 
             Selected = Math.Clamp(page.Row, 0, page.Rows.Count - 1),
             SelectedAction = Math.Clamp(page.Lit ?? 0, 0, exit),
             Paging = new ListPaging("NEXT", "PREV", 18, exit),
+            OpensOnHeadings = true,
         });
         int? row = a.Row >= 0 && a.Row < page.Rows.Count ? a.Row : null;
         return a.Action >= 0 && a.Action < exit ? new ShellListAnswer(a.Action, row) : row is int r && exit == 0 ? new ShellListAnswer(-1, r) : null;

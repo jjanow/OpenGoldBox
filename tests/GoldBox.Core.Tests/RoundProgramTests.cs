@@ -295,8 +295,8 @@ public class RoundProgramTests
 
     /// <summary>
     /// s52: the free attacks 0x130AD before a step. The oracle traps MakeAttack and logs each call with the attacker's
-    /// phase (+4) and attacks 0x113 / 0x114 as 0x130AD left them; here MakeAttack runs whole (the mover has 255 HP, so
-    /// it stays in play), so only the calls, those bytes and the attackers' +0x0A put back are compared.
+    /// phase (+4) and attacks 0x113 / 0x114 as 0x130AD left them; here MakeAttack runs whole and the mover is put back
+    /// after each attack (a blow on a helpless one kills it at any HP, wide-hp.md section 7), so only the calls, those bytes and the attackers' +0x0A put back are compared.
     /// </summary>
     [OracleFact]
     public void Free_attacks_match_0x130AD()
@@ -313,6 +313,9 @@ public class RoundProgramTests
             s.Fight.AttackStarting = (a, d) =>
                 got.Add($"{s.List.IndexOf(a)}>{s.List.IndexOf(d)} phase {s.Fight.Record(a)[CombatRecord.AttackPhase]} " +
                         $"attacks {a[0x113]},{a[0x114]}");
+            byte inPlay = mover[FightRules.InPlay], status = mover[FightRules.Status];
+            s.Fight.State.AttackEnd = (_, _) =>
+                (mover[FightRules.InPlay], mover[FightRules.Status], mover.Hp) = (inPlay, status, 255);
             moves.AttacksOfOpportunity(s.Fight, mover, k.GetProperty("dir").GetInt32());
             var want = k.GetProperty("attacks").EnumerateArray()
                 .Select(a => $"{a[0]}>{a[1]} phase {a[4]} attacks {a[5]},{a[6]}").ToList();

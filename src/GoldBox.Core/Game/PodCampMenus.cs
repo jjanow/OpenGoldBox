@@ -71,11 +71,15 @@ public sealed class PodCampMenu(EclMemory memory, CampState state)
             magic.ClearScrollMarks(c);
     }
 
+    /// <summary>The camp's PIC block (<c>tpov_00ec:2ed1</c> mode 2, <c>:2f40</c>), left loaded when the camp ends.</summary>
+    public const int CampPicture = 0x80;
+
     /// <summary>The camp's entry; returns the old game mode for <see cref="Leave"/>.</summary>
     public byte Enter()
     {
         byte oldMode = Memory.GameMode;
         Memory.GameMode = 2;
+        Memory.PodView.LoadedPicture = CampPicture;
         State.HealTicks = 0;
         Array.Clear(State.RestTime);
         ScrollMarksOff();

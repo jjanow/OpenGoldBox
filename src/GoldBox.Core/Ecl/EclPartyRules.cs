@@ -518,6 +518,7 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         var party = Party;
         var members = party.Members;
         int saved = party.CurrentIndex;
+        WholeDamage = b > 0xFF;
         int d = Dice(n, s) + b;
         bool wholeParty = (f & 0x40) != 0;
         int r = 0;
@@ -578,7 +579,8 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         int r = 0;
         if (!wholeParty)
             r = Dice(1, PartySize);
-        int Roll() => (byte)b + Dice(n, s);
+        WholeDamage = b > 0xFF;
+        int Roll() => (WholeDamage ? b : (byte)b) + Dice(n, s);
         if ((f & 0x80) == 0)
         {
             for (int k = 1; k <= (byte)f; k++)
@@ -699,6 +701,10 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         return roll;
     }
 
+    /// <summary>The running DAMAGE's bonus is a whole value from hit points above 255 (docs/re/wide-hp.md section 7), so
+    /// <see cref="Apply"/> takes the damage whole; else its low byte, as the programs.</summary>
+    internal bool WholeDamage { get; set; }
+
     /// <summary>DAMAGE's line as the programs print it ("dies" only when more than 10 over), for the oracle tests.</summary>
     internal bool DamageLineAsProgram { get; set; }
 
@@ -716,11 +722,11 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         // Original bug fixed (s227): the program compares HP + 10 < damage, but the hit below kills at 10 over, so a
         // member killed by exactly 10 over was told "is hit". original-bugs.md, "a script's damage that kills".
         Damaged?.Invoke(new EclDamageReport(m, damage, DamageLineAsProgram ? m.Hp + 10 < damage : m.Hp + 10 <= damage));
-        int d = damage & 0xFF, hp = m.Hp, over = 0, left = 0;
+        int d = WholeDamage ? damage : damage & 0xFF, hp = m.Hp, over = 0, left = 0;
         if (hp >= d)
             left = hp - d;
         else
-            over = (d - hp) & 0xFF;
+            over = d - hp;
         if (over > 9 || (left == 0 && m[CreatureField.Status] == 1))
             m[CreatureField.Status] = 6;
         else if (over > 0)

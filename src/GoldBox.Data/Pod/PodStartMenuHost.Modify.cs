@@ -18,7 +18,7 @@ public sealed partial class PodStartMenuHost
             return;
         if (!PodModify.Allowed(c.Record))
         {
-            Line(c.Name + T("PartyMsg.CantModify", " can't be modified"));
+            Line(c.NameInText + T("PartyMsg.CantModify", " can't be modified"));
             return;
         }
         if (_program is null || _g.Recalc is null)

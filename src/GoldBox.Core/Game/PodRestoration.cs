@@ -24,7 +24,11 @@ public static class PodRestoration
     /// 0x176 when that is higher. Last the can-train flag 0x1EC (<c>tpov_00ec:38fa</c>), also when nothing was drained.
     /// True when a level came back.
     /// </summary>
-    public static bool Restore(byte[] r, List<byte[]> items, PodTraining tr, PodRecalc recalc)
+    public static bool Restore(byte[] r, List<byte[]> items, PodTraining tr, PodRecalc recalc) => Restore(r, items, tr, recalc, null);
+
+    /// <summary>With <paramref name="c"/> (whose record <paramref name="r"/> is) the hit points are its whole values
+    /// (docs/re/wide-hp.md); without, the program's bytes (the oracle).</summary>
+    private static bool Restore(byte[] r, List<byte[]> items, PodTraining tr, PodRecalc recalc, EclCharacter? c)
     {
         byte drainedClasses = 0, lost = 0, pick = 0x11;
         int best = int.MaxValue;
@@ -45,17 +49,27 @@ public static class PodRestoration
         }
         if (pick != 0x11)
         {
-            if (r[0xB2] < r[0x17A])
+            int max = c?.HpMax ?? r[0xB2], before = c?.HpMaxBeforeDrain ?? r[0x17A];
+            if (max < before)
             {
                 if (lost == 0)
                     return false; // more than 255 levels lost wrap the byte to 0: the program divides by zero (rule (b))
-                byte share = (byte)((r[0x17A] - r[0xB2]) / lost);
+                int share = (before - max) / lost;
                 byte con = 0;
                 if (r[0x151 + pick] + 1 < recalc.D(PodRecalc.NameLevels + pick))
                     con = (byte)(PodModify.ConAdjust(r, pick) / drainedClasses); // PoD tpov_00ec:3d89
-                r[0x1FC] += share;
-                r[0x17C] += (byte)(share - con);
-                r[0xB2] += share;
+                if (c is not null)
+                {
+                    c.Hp += share;
+                    c.HpRolled = Math.Max(0, c.HpRolled + share - (sbyte)con);
+                    c.HpMax += share;
+                }
+                else
+                {
+                    r[0x1FC] += (byte)share;
+                    r[0x17C] += (byte)(share - con);
+                    r[0xB2] += (byte)share;
+                }
             }
             r[0x151 + pick]++;
             recalc.Class(r, items);
@@ -71,5 +85,5 @@ public static class PodRestoration
 
     /// <summary>Restoration on <paramref name="c"/> with <paramref name="recalc"/>'s class recalculation.</summary>
     public static bool Restore(EclCharacter c, PodTraining tr, PodRecalc recalc) =>
-        Restore(c.Record, c.Items, tr, recalc);
+        Restore(c.Record, c.Items, tr, recalc, c);
 }

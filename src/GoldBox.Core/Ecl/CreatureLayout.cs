@@ -57,6 +57,8 @@ public sealed class CreatureField
     public static readonly CreatureField LevelHighest = new("level_highest");      // 0x73
     public static readonly CreatureField DrainLevels = new("drain.levels");        // 0x74
     public static readonly CreatureField DrainHp = new("drain.hp");                // 0x75
+    /// <summary>The maximum HP before a level drain (PoD 0x17A, Death Knights 0x6A), read by Restoration.</summary>
+    public static readonly CreatureField HpHighest = new("hp.highest");
     public static readonly CreatureField UndeadTurnIndex = new("monster.undead_turn_index"); // 0x76
     public static readonly CreatureField ThiefSkills = new("thief_skills");        // 0x77, 8
     public static readonly CreatureField EffectListPointer = new("effects_pointer"); // 0x7F, 4 (stale)
@@ -643,6 +645,7 @@ public sealed class CreatureLayout
         [CreatureField.RandomByte] = S(0x061),
         [CreatureField.Experience] = S(0x062, 4),
         [CreatureField.ItemUsability] = S(0x06B),     // import: CoK 0x11A-0x11B -> 0x6B
+        [CreatureField.HpHighest] = S(0x06A),
         [CreatureField.HpRolled] = S(0x06C),
         [CreatureField.XpBase] = S(0x06D, 2),         // import: CoK 0x130-0x132 -> 0x6D
         [CreatureField.XpPerRolledHp] = S(0x06F),
@@ -730,6 +733,7 @@ public sealed class CreatureLayout
         [CreatureField.AcBase] = S(0x170),
         [CreatureField.RandomByte] = S(0x171),        // import: SotSB 0x12B–0x12F → 0x171 (5 bytes)
         [CreatureField.Experience] = S(0x172, 4),
+        [CreatureField.HpHighest] = S(0x17A),         // the level drain tpov_007c:24f9
         [CreatureField.ItemUsability] = S(0x17B),     // import: SotSB 0x130–0x138 → 0x17B (9 bytes)
         [CreatureField.HpRolled] = S(0x17C),          // the import adds the HP recount's loss here (:1503)
         [CreatureField.ClericSlots] = S(0x17D, 7),    // SotSB 0x132, 5 + levels 6 / 7 (0x137–0x138)

@@ -88,25 +88,33 @@ public sealed record SavedCharacter
     public SavedHitPoints? HitPoints { get; init; }
 }
 
-/// <summary>A member's three HP values with no cap (<see cref="SavedCharacter.HitPoints"/>).</summary>
+/// <summary>A member's HP values with no cap (<see cref="SavedCharacter.HitPoints"/>).</summary>
 public sealed record SavedHitPoints
 {
     public int Current { get; init; }
     public int Max { get; init; }
     public int Rolled { get; init; }
+    /// <summary>
+    /// The record's drain byte when it is above 255, else null (the byte is the value): the HP lost to level drains
+    /// (<see cref="Core.Ecl.EclCharacter.DrainedHp"/>), in PoD and Death Knights the maximum before a drain
+    /// (<see cref="Core.Ecl.EclCharacter.HpMaxBeforeDrain"/>).
+    /// </summary>
+    public int? Drain { get; init; }
 
     /// <summary>The values of <paramref name="c"/> when any is above 255, else null (nothing written).</summary>
     public static SavedHitPoints? Of(Core.Ecl.EclCharacter c) =>
-        c.HasWideHp ? new() { Current = c.Hp, Max = c.HpMax, Rolled = c.HpRolled } : null;
+        c.HasWideHp ? new() { Current = c.Hp, Max = c.HpMax, Rolled = c.HpRolled, Drain = WideDrain(c.DrainedHp) } : null;
+
+    private static int? WideDrain(int drain) => drain > 255 ? drain : null;
 
     /// <summary>
     /// The export report's lines for a character whose HP a one-byte original format cannot hold: one per field above
     /// 255, "<c>NAME: HP 300 written as 255</c>" (max HP, rolled HP the same way; decided s220: never silent).
     /// </summary>
-    public static List<string> Cuts(string name, int current, int max, int rolled)
+    public static List<string> Cuts(string name, int current, int max, int rolled, int drain = 0)
     {
         var lines = new List<string>();
-        foreach (var (label, v) in new[] { ("HP", current), ("max HP", max), ("rolled HP", rolled) })
+        foreach (var (label, v) in new[] { ("HP", current), ("max HP", max), ("rolled HP", rolled), ("drained HP", drain) })
             if (v > 255)
                 lines.Add($"{name}: {label} {v} written as 255");
         return lines;
@@ -116,7 +124,7 @@ public sealed record SavedHitPoints
     /// (<c>ToOriginalFiles</c>: the record bytes hold 255).</summary>
     public static List<string> Cuts(EngineSaveDocument save) =>
         [.. (save.Party ?? []).Where(m => m.HitPoints is not null)
-            .SelectMany(m => Cuts(Core.Ecl.EclCharacter.NameOf(m.Raw), m.HitPoints!.Current, m.HitPoints.Max, m.HitPoints.Rolled))];
+            .SelectMany(m => Cuts(Core.Ecl.EclCharacter.NameOf(m.Raw), m.HitPoints!.Current, m.HitPoints.Max, m.HitPoints.Rolled, m.HitPoints.Drain ?? 0))];
 
     /// <summary>
     /// A save built from the original files (Curse, SotSB, CoK, PoD: the record bytes hold 255) with each member's HP
@@ -164,9 +172,10 @@ public sealed record SavedHitPoints
     /// <summary>Applies a saved entry's wide HP (if any) to the character built from its raw bytes.</summary>
     public static void Apply(SavedCharacter m, Core.Ecl.EclCharacter c) => m.HitPoints?.ApplyTo(c);
 
-    /// <summary>The three values when any is above 255 (what a one-byte record cannot hold), else null.</summary>
-    public static SavedHitPoints? Wide(int current, int max, int rolled) =>
-        current > 255 || max > 255 || rolled > 255 ? new() { Current = current, Max = max, Rolled = rolled } : null;
+    /// <summary>The values when any is above 255 (what a one-byte record cannot hold), else null.</summary>
+    public static SavedHitPoints? Wide(int current, int max, int rolled, int drain = 0) =>
+        current > 255 || max > 255 || rolled > 255 || drain > 255
+            ? new() { Current = current, Max = max, Rolled = rolled, Drain = WideDrain(drain) } : null;
 
     /// <summary>
     /// After a one-byte record was loaded (the game's own loader, an import conversion): each field above 255 here that
@@ -180,15 +189,19 @@ public sealed record SavedHitPoints
             c.HpRolled = Rolled;
         if (Current > 255 && c.Hp == 255)
             c.Hp = Current;
+        if (Drain is > 255 and { } drain && c.DrainedHp == 255)
+            c.DrainedHp = drain;
     }
 
-    /// <summary>
-    /// After PoD's import of a Silver Blades record (<c>PodSotsbImport</c>, tpov_006e:10ba): its HP recount (:14c4, a
-    /// byte routine: a lost HP max is added to the rolled byte) cannot run on a record cut to 255 (it wraps the rolled
-    /// byte), so a member whose save held HP above 255 gets the saved values whole; the recount's adjustment for that
-    /// member is not made ([?] a whole-value recount; the program never sees HP above 255).
-    /// </summary>
-    public void RestoreAfterSotsbImport(Core.Ecl.EclCharacter c) => ApplyTo(c);
+    /// <summary>Current, maximum and rolled HP for an import that works on them whole (<c>PodSotsbImport</c>). The drain
+    /// value stays behind: the next game's record has no such counter (SotSB 0xF1 is not among the import's moves).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public (int Current, int Max, int Rolled) Whole => (Current, Max, Rolled);
+
+    /// <summary>For Death Knights' import of a Champions character: Champions' drain counter is not the old maximum
+    /// Death Knights keeps there.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SavedHitPoints WithoutDrain => this with { Drain = null };
 
     /// <summary>Sets the character's HP to these values (max and rolled first, then current).</summary>
     public void ApplyTo(Core.Ecl.EclCharacter c)
@@ -196,6 +209,8 @@ public sealed record SavedHitPoints
         c.HpMax = Max;
         c.HpRolled = Rolled;
         c.Hp = Current;
+        if (Drain is { } drain)
+            c.DrainedHp = drain;
     }
 }
 

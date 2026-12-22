@@ -591,3 +591,37 @@ DS:4B43 (the script PC) += 1, DS:8859 := 0, DS:43BE := 0, DS:8851 := 0, DS:72EB 
 | BankedKinds / DiskCheckedKinds | Curse's sets (wallset, monster, itemList, treasureList, effectList banked; script, map disk-checked): the ids decide, no builder asks for a disk | section 5 |
 | CharacterView / Handlers | lane B / not set here | |
 | AreaLoop | not read | |
+
+## 8. Area names (s233)
+
+Neither the program nor the scripts hold a name per area (as in the other games). By Curse's rule (s87 / s119) the importer
+writes our own short names (`CokAreaNames`, at most 19 characters) where the script's own text, the text of the script that leads
+there, or the Clue Book (1990; its map letters below) names the place. Read with `ecl.py --vm cok list` / `dis`.
+
+| Script | Name | Source |
+|---|---|---|
+| 16 | WILDERNESS | the overland: its text asks at each place near by |
+| 17 | CENTRAL OUTPOST | its text names the outpost; the Clue Book's central outpost (Sir Karl's) |
+| 32 | THROTL | Clue Book A; its text names Throtl |
+| 33 | THROTL TEMPLE | Clue Book B; the temple of the evil goddess, between 32 and 34 |
+| 34 | THROTL CATACOMBS | Clue Book C; its text names the catacombs |
+| 36 | SOLACE | the opening: its text names Solace (a new game's save row) |
+| 48 | GARGATH | Clue Book D; its text names the gates of Gargath |
+| 49 | GARGATH KEEP | Clue Book E; its text names the keep |
+| 50 | JELEK | Clue Book F; its text names Jelek's armoury |
+| 64 | NERAKA | Clue Book J; its text names the ruins of Neraka |
+| 66 | NERAKA PRISON | Clue Book K; its text names the prison; from and to 64 |
+| 67 | SIR DARGAARD'S TOMB | Clue Book G; its text names the tomb and Sir Dargaard |
+| 68 | SOUTHERN OUTPOST | Clue Book I; its text names the inn of the Southern Outpost |
+| 80 | SANCTION | Clue Book L; its text names the city |
+| 81 | TEMPLE OF HUERZYD | Clue Book M (and N, the shadow people's tunnel, on the same map); its text names the temple |
+| 82 | TEMPLE OF DUERGHAST | Clue Book O; its text names the temple and its dungeons |
+| 96 | FLYING CITADEL | Clue Book P and Q; its text names the citadels over Kernen |
+| 97 | KERNEN | Clue Book R; its text names the heart of Kernen |
+| 98 | MYRTANI'S BASE | Clue Book S; 97's text names Myrtani's base, whose doors lead here |
+| 99 | OGRE BASE | Clue Book H; 16's text names the ogre base |
+
+Left unnamed on purpose (`Unnamed`; no place line in the shell, AREA n in a save list):
+
+- 18: a switch between areas: no text, no map, it starts 68, 80 or 97 at once.
+- 57: the unattended demo.

@@ -14,7 +14,7 @@ namespace GoldBox.Client.Play;
 public sealed record SaveEntry(char Slot, string Path, string Area, string Time, DateTime Written, string? Note = null, int Number = 0)
 {
     /// <summary>The list row: slot, area, game time (37 columns at most).</summary>
-    public string Row => $"{SaveBook.Label(Slot, Number),-2} {Area,-SaveBook.AreaWidth} {Time}";
+    public string Row => $"{SaveBook.Label(Slot, Number),-2} {Area,-SaveBook.AreaWidth} {Time}".TrimEnd();
 }
 
 /// <summary>
@@ -229,8 +229,10 @@ public sealed class SaveBook
             if (doc is not null && GoldBox.Data.Module.Pod.PodEngineSave.IsPod(doc))
                 return DescribePod(slot, path, doc, written, note, number);
             var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
-            return new SaveEntry(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
-                Time(sg), written, note, number);
+            // Phlan's own script is 0 too: the menu's save has no script loaded either (PorGame.UnstartedSave).
+            return Row(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
+                sg.InterfaceState == 0 && !sg.ScriptArea.Any(b => b != 0) ? sg.CurrentBlock : -1,
+                i => sg.Area4900[GoldBox.Core.Explore.GameClock.FirstCell - 0x4900 + i] & 0xFF, written, note, number);
         }
         catch (Exception e) when (e is IOException or FormatException or JsonException or UnauthorizedAccessException
                                        or NotSupportedException or ArgumentException)
@@ -246,6 +248,16 @@ public sealed class SaveBook
     public static string Time(PorSaveGame sg) =>
         Time(i => sg.Area4900[GoldBox.Core.Explore.GameClock.FirstCell - 0x4900 + i] & 0xFF);
 
+    /// <summary>The area column of a save made in the party menu before Begin.</summary>
+    public const string NotStarted = "NOT STARTED";
+
+    /// <summary>A save's row. Script <paramref name="script"/> 0 with every clock cell 0 is a party that has not begun: the
+    /// game starts at its first script when the party begins, so the row says <see cref="NotStarted"/> and no time.</summary>
+    private static SaveEntry Row(char slot, string path, string area, int script, Func<int, int> clock, DateTime written, string? note, int number) =>
+        script == 0 && Enumerable.Range(0, 7).All(i => clock(i) == 0)
+            ? new SaveEntry(slot, path, NotStarted, "", written, note, number)
+            : new SaveEntry(slot, path, area, Time(clock), written, note, number);
+
     private static string Time(Func<int, int> cell) => string.Create(CultureInfo.InvariantCulture,
         $"{cell(6)}.{cell(5):00}.{cell(4):00} {cell(3):00}:{cell(2)}{cell(1)}");
 
@@ -260,8 +272,8 @@ public sealed class SaveBook
         var sg = new GoldBox.Data.Module.Cotab.CotabSaveGame(GoldBox.Data.Module.Cotab.CotabEngineSave.ToSavgam(doc));
         var cells = sg.Region("4B00");
         int Cell(int at) => cells[2 * (at - 0x4B00)] & 0xFF;
-        return new SaveEntry(slot, path, AreaName(0, Cell(0x4BC5), Cell(0x4BF2), ModuleArea),
-            Time(i => Cell(0x4BC6 + i)), written, note, number);
+        return Row(slot, path, AreaName(0, Cell(0x4BC5), Cell(0x4BF2), ModuleArea), Cell(0x4BF2),
+            i => Cell(0x4BC6 + i), written, note, number);
     }
 
     /// <summary>SotSB's new-game script: the area loop's start when $4BF2 = 0 (script 17 on disk 2).</summary>
@@ -278,8 +290,8 @@ public sealed class SaveBook
         // $4BF2 = 0 is a new game (the shipped save A): the area loop starts script 17 (SotsbSaveGame.ScriptId), so the
         // row names that area, not "AREA 0" (s160).
         int block = sg.ScriptId == 0 ? NewGameScript : sg.ScriptId;
-        return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
-            Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
+        return Row(slot, path, AreaName(0, sg.MapId, block, ModuleArea), sg.ScriptId,
+            i => sg.Cell(0x4BC6 + i) & 0xFF, written, note, number);
     }
 
     /// <summary>
@@ -291,8 +303,8 @@ public sealed class SaveBook
     {
         var sg = new GoldBox.Data.Module.Cok.CokSaveGame(GoldBox.Data.Module.Cok.CokEngineSave.ToSavgam(doc));
         int block = sg.ScriptId == 0 ? GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12.AreaLoop!.NewGameScript ?? 0 : sg.ScriptId;
-        return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
-            Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
+        return Row(slot, path, AreaName(0, sg.MapId, block, ModuleArea), sg.ScriptId,
+            i => sg.Cell(0x4BC6 + i) & 0xFF, written, note, number);
     }
 
     /// <summary>A Death Knights save's row (the engine save of <c>ecl-dkk-1.10</c>), as Champions': the map $4BC5, the current block
@@ -301,8 +313,8 @@ public sealed class SaveBook
     {
         var sg = new GoldBox.Data.Module.Dkk.DkkSaveGame(GoldBox.Data.Module.Dkk.DkkEngineSave.ToPty(doc));
         int block = sg.ScriptId == 0 ? GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110.AreaLoop!.NewGameScript ?? 0 : sg.ScriptId;
-        return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
-            Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
+        return Row(slot, path, AreaName(0, sg.MapId, block, ModuleArea), sg.ScriptId,
+            i => sg.Cell(0x4BC6 + i) & 0xFF, written, note, number);
     }
 
     /// <summary>PoD's new-game script: the area loop's start when global byte 0x15 is 0 (script 16).</summary>
@@ -318,8 +330,8 @@ public sealed class SaveBook
         var sg = new GoldBox.Data.Module.Pod.PodSaveGame(GoldBox.Data.Module.Pod.PodEngineSave.ToPty(doc));
         var g = sg.Globals;
         int block = sg.ScriptId == 0 ? PodNewGameScript : sg.ScriptId;
-        return new SaveEntry(slot, path, AreaName(0, 0, block, ModuleArea),
-            Time(i => g[GoldBox.Core.Game.PodClock.FirstGlobal + i]), written, note, number);
+        return Row(slot, path, AreaName(0, 0, block, ModuleArea), sg.ScriptId,
+            i => g[GoldBox.Core.Game.PodClock.FirstGlobal + i], written, note, number);
     }
 
     // ---- backups ----------------------------------------------------------------------------------------------------

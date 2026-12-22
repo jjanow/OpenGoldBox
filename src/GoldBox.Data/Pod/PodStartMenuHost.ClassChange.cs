@@ -26,7 +26,7 @@ public sealed partial class PodStartMenuHost
                 Line(T("PodStart.OnlyConscious", "only conscious humans may change"));
                 return PodClassChange.None;
             case PodClassChange.Gate.DoesNotQualify:
-                Line(c.Name + T("PartyMsg.ChangeNotQualified", " doesn't qualify."));
+                Line(c.NameInText + T("PartyMsg.ChangeNotQualified", " doesn't qualify."));
                 return PodClassChange.None;
         }
         var change = new PodClassChange(recalc.D);
@@ -42,7 +42,7 @@ public sealed partial class PodStartMenuHost
         var list = change.Choices(c.Record);
         if (list.Count == 0)
         {
-            Line(c.Name + T("PartyMsg.ChangeNotQualified", " doesn't qualify."));
+            Line(c.NameInText + T("PartyMsg.ChangeNotQualified", " doesn't qualify."));
             return PodClassChange.None;
         }
         if (P.PickPage(T("PartyMsg.ChangeHeading", "Pick New Class"), [.. list.Select(Name)]) is not { } pick)
@@ -51,7 +51,7 @@ public sealed partial class PodStartMenuHost
         var stats = new PodLevelStats(_program?.Program.Ds.ToArray() ?? DsOf(recalc));
         int answer = PodClassChange.Change(c, cls, m =>
         {
-            P.Print(m.Name + T("PartyMsg.ChangeIsNow", " is now a 1st level ") + Name(cls) + T("PartyMsg.ChangeIsNowEnd", "."), true);
+            P.Print(m.NameInText + T("PartyMsg.ChangeIsNow", " is now a 1st level ") + Name(cls) + T("PartyMsg.ChangeIsNowEnd", "."), true);
             P.WaitKey();
             recalc.Class(m);              // PoD tpov_0102:02f5
             stats.ClericSlots(m.Record);  // PoD tpov_0102:0594

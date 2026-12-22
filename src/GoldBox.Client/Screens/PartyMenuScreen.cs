@@ -896,7 +896,7 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 break;
             case KeyRequest { Prompt: { Length: > 0 } kp } k:
                 // Our notices over a page (View's commands not built yet): the bottom line, then a key.
-                Line(f, kp, k.Colour ?? PromptColour, [], -1);
+                Line(f, PromptLabels.Continue(kp, input.Bindings, input.LastDevice), k.Colour ?? PromptColour, [], -1);
                 break;
             case DelayRequest { BottomLine: { } dbl } when back is PickRequest or PartyMenuRequest:
                 // A timed row-24 line over any other page: ADD's refusals and notes over its list (START 0x2233; s211

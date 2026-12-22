@@ -42,6 +42,8 @@ public static class CharacterEditor
         c.Native?.Format switch
         {
             CotabCharacterCodec.FormatId => EditLimits.Cotab,
+            SotsbCharacterCodec.FormatId => EditLimits.Sotsb,
+            PodCharacterCodec.FormatId => EditLimits.Pod,
             CokCharacterCodec.FormatId => EditLimits.Cok,
             DkkCharacterCodec.FormatId => EditLimits.Dkk,
             _ => EditLimits.Por,
@@ -258,9 +260,7 @@ public static class CharacterEditor
             {
                 int n = Index(value, c.Items.Count, field);
                 changes.Add(new Change($"item {n + 1}", $"type {c.Items[n].Type}", "removed"));
-                var list = c.Items.ToList();
-                list.RemoveAt(n);
-                return c with { Items = list };
+                return c with { Items = WithoutItem(c.Items, n) };
             }
             case "effect" when remove:
             {
@@ -279,6 +279,37 @@ public static class CharacterEditor
         if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) || n < 1 || n > count)
             throw new ArgumentException($"{field}: '{text}' is not 1..{count}");
         return n - 1;
+    }
+
+    /// <summary>A Silver Blades scroll bundle: as many of the items after it as its count are its contents
+    /// (<see cref="GoldBox.Data.Module.Sotsb.SotsbSaveGame.ContainerType"/>).</summary>
+    private static bool IsBundle(CharacterItem it) =>
+        it.Table == SotsbCharacterCodec.TableId && it.Type == GoldBox.Data.Module.Sotsb.SotsbSaveGame.ContainerType;
+
+    /// <summary>The list without item <paramref name="n"/>. A bundle goes with its scrolls; a scroll out of a bundle lowers the bundle's
+    /// count, and the last one takes the empty bundle with it: else the game would take the next items for its contents.</summary>
+    private static List<CharacterItem> WithoutItem(IReadOnlyList<CharacterItem> items, int n)
+    {
+        var list = items.ToList();
+        for (int i = 0; i <= n; i++)
+        {
+            if (!IsBundle(list[i]))
+                continue;
+            int last = Math.Min(i + list[i].Count, list.Count - 1);
+            if (i == n || n <= last && last == i + 1)
+            {
+                list.RemoveRange(i, last - i + 1);
+                return list;
+            }
+            if (n <= last)
+            {
+                list[i] = list[i] with { Count = last - i - 1 };
+                break;
+            }
+            i = last;
+        }
+        list.RemoveAt(n);
+        return list;
     }
 
     private static CharacterDocument EditItem(CharacterDocument c, string field, string f, Func<int, int, int> num,
@@ -306,6 +337,8 @@ public static class CharacterEditor
             }
             case "count":
             {
+                if (IsBundle(it))
+                    throw new ArgumentException($"{field}: a scroll bundle's count is the number of scrolls that follow it; remove those instead");
                 int v = num(0, 255);
                 note(it.Count, v);
                 changed = it with { Count = v };
@@ -371,6 +404,8 @@ public sealed record EditLimits(int AbilityMin, int AbilityMax, int LevelMax, in
 
     public static readonly EditLimits Por = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, PorCharacterCodec.SpellCount);
     public static readonly EditLimits Cotab = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, CotabCharacterCodec.SpellCount);
+    public static readonly EditLimits Sotsb = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, SotsbCharacterCodec.SpellCount);
+    public static readonly EditLimits Pod = new(1, 25, 40, int.MaxValue, 65535, 65535, PodCharacterCodec.MoneyKinds, PodCharacterCodec.SpellCount);
     public static readonly EditLimits Cok = new(1, 25, 40, int.MaxValue, 65535, 65535, CokCharacterCodec.MoneyKinds, CokCharacterCodec.SpellCount);
     public static readonly EditLimits Dkk = new(1, 25, 40, int.MaxValue, 65535, 65535, DkkCharacterCodec.MoneyKinds, DkkCharacterCodec.SpellCount);
 }

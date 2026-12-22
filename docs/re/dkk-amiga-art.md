@@ -50,7 +50,7 @@ into `GOLDBOX_DKK_AMIGA_DIR` by `tools/scripts/test_data.sh`. Code: `DkkAmigaArt
 - Party icon builder `h69:e5a` (loader `h6:dbc`): head = record +0x79, cell n + 62; weapon = +0x7A, cell n, attacking n + 31; size = +0x7C (1 =
   `charS`, else `charT`); 0 is raised to 1 in the record; weapons from 0x20 up are whole figures from `charT` (`h69:1166`), which DOS lacks.
   The mask is made from pen 16 (`h69:1156`, `h25:6f6`), so pen 0 is drawn. The colour bytes from +0x7E replace pens as 16 + nibble,
-  so they count in the Amiga's pen order [?] (the table of replaced pens, `h4:6634`, is in the packed data and was not read); the
+  so they count in the Amiga's pen order (not play: the table of replaced pens, `h4:6634`, is in the packed data and was not read); the
   documents have DOS's numbers and are recoloured by DOS's rule.
 - There are no HEAD, BODY or RANDCOM files. `BORDER` 99 is not used (the shell's frame stays).
 - DOS's 8X8D 1 to 7 count 255 tiles and hold 256, so `PorArtCodec` keeps them as data blocks and there is nothing to
@@ -63,7 +63,7 @@ into `GOLDBOX_DKK_AMIGA_DIR` by `tools/scripts/test_data.sh`. Code: `DkkAmigaArt
   hour 14. DOS (`tpov_00f7:0177`): SKYGRND 2, with SKYGRND 1 over it after hour 13. The module keeps DOS's choice.
 - Delays: the program waits a frame's delay (x 10 - 10 ticks, `h10:7fc`) before showing it, DOS after, so the import moves each one
   frame back. All are stored as 1 (at once) but PIC 96's (1, 20, 10); "at once" lasts as long as drawing took on
-  the machine, so these frames take the delay of the DOS frame they are most like. That choice is ours. [?] the real Amiga pace.
+  the machine, so these frames take the delay of the DOS frame they are most like. That choice is ours (not play).
   The unit is DOS's: PIC 96's three frames have 20, 10, at once here and 20, 8, 2 on DOS.
 
 ## 6. "Best" (sheets of DOS beside Amiga, s231)

@@ -7,7 +7,7 @@ namespace GoldBox.Core.Game;
 public sealed partial class FightSpells
 {
     /// <summary>[Test seam] Each call of the bolt's hit PoD <c>tpov_00bb:3716</c>(x, y, damage) (the fight oracle logs them).</summary>
-    internal Action<int, int, byte>? PodBoltHitSeen { get; set; }
+    internal Action<int, int, int>? PodBoltHitSeen { get; set; }
 
     /// <summary>
     /// PoD <c>tpov_00bb:3716</c>(x, y, damage), the bolt's hit: the creature in the cell's slot (PoD
@@ -15,14 +15,14 @@ public sealed partial class FightSpells
     /// damage as non-weapon damage halved when saved (PoD <c>tpov_00e2:1d19</c>(c, damage, 2, saved)); the sound 0x12.
     /// DS:A7D2 stays as the routine set it. No last-slot test (Curse's <c>:3986</c> had one).
     /// </summary>
-    private void PodBoltHit(CombatMap map, int x, int y, byte damage)
+    private void PodBoltHit(CombatMap map, int x, int y, int damage)
     {
         PodBoltHitSeen?.Invoke(x, y, damage);
         var (slot, _) = map.Contents(x, y);
         if (slot != 0 && map.SlotCreature(slot) is { } c)
         {
             bool saved = Effects.SavingThrow(c, 4, 0);
-            Effects.PodNonWeaponDamage(c, damage, 2, saved);
+            Effects.PodNonWeaponDamage(c, (ushort)damage, 2, saved);
         }
     }
 
@@ -42,9 +42,9 @@ public sealed partial class FightSpells
     /// <b>Machine artifact:</b> when the caster stands on the aimed square the first line's start is its end and the
     /// program compares an unset stack byte as the slot (a second hit on that square); here no second hit (rule (b)).
     /// </summary>
-    internal void PodBoltFor(int length, byte damage, bool bonus) => PodBolt(length, damage, bonus);
+    internal void PodBoltFor(int length, int damage, bool bonus) => PodBolt(length, damage, bonus);
 
-    private void PodBolt(int length, byte damage, bool bonus)
+    private void PodBolt(int length, int damage, bool bonus)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {

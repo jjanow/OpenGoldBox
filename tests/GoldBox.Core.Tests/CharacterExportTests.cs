@@ -54,6 +54,24 @@ public class CharacterExportTests
         Assert.Equal(["KARASILV.GUY"], guy.Files.Select(f => f.Name)); // no items or effects: no empty side files
         Assert.Equal(CotabCharacterCodec.RecordSize, guy.Files[0].Bytes.Length);
 
+        // Silver Blades' roster .WHO with .STF / .SFX, Pools of Darkness' .PC with .THG / .EFX; members .SAV
+        static CharacterDocument Built(ICharacterCodec codec, int record, int item)
+        {
+            var r = new byte[record];
+            (r[0], r[1], r[2]) = (2, (byte)'B', (byte)'O');
+            return codec.Decode(new NativeCharacter(r, [new byte[item]], [new byte[9]]));
+        }
+        foreach (var (codec, record, item, roster, member) in new (ICharacterCodec, int, int, string[], string[])[]
+        {
+            (new SotsbCharacterCodec(), 439, 67, ["BO.WHO", "BO.STF", "BO.SFX"], ["CHRDATB2.SAV", "CHRDATB2.STF", "CHRDATB2.SFX"]),
+            (new PodCharacterCodec(), 510, 63, ["BO.PC", "BO.THG", "BO.EFX"], ["CHRDATB2.SAV", "CHRDATB2.THG", "CHRDATB2.EFX"]),
+        })
+        {
+            var b = Built(codec, record, item);
+            Assert.Equal(roster, CharacterExport.Plan(b, codec.Format, ExportKind.Roster, dir).Files.Select(f => f.Name));
+            Assert.Equal(member, CharacterExport.Plan(b, codec.Format, ExportKind.Save, dir, "CHRDATB2").Files.Select(f => f.Name));
+        }
+
         // a character of the other game is refused with the tool's message
         var e = Assert.Throws<FormatException>(() => CharacterExport.Plan(k, PorCharacterCodec.FormatId, ExportKind.Roster, dir));
         Assert.Contains("transfer it to por-dos first", e.Message);

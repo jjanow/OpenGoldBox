@@ -148,7 +148,7 @@ public sealed class PorCharacterCodec(byte[]? amigaIconPairs = null) : ICharacte
         if (c.Experience != was.Experience)
             BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(0xAC), (uint)c.Experience);
         PutHp(r, 0x32, c.HitPoints.Max); PutHp(r, 0x11B, c.HitPoints.Current); PutHp(r, 0xB1, c.HitPoints.Rolled); // above 255: 255 (CharacterExport.HpCuts reports it)
-        Put(r, 0x74, c.Drain?.Levels ?? 0); Put(r, 0x75, c.Drain?.HitPoints ?? 0);
+        Put(r, 0x74, c.Drain?.Levels ?? 0); PutHp(r, 0x75, c.Drain?.HitPoints ?? 0);
         for (int i = 0; i < 7; i++)
             PutU16(r, 0x88 + 2 * i, c.Money.GetValueOrDefault(CharacterTerms.Money[i]));
         if (c.Spells is { } sp)

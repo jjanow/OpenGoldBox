@@ -67,7 +67,7 @@ public class SotsbCampFixProgramTests
         public void Abilities(EclCharacter c, int kind) => log.Add($"abilities {Who(c)} {kind}");
         public void RemoveCurse(EclCharacter c) => log.Add($"removeCurse {Who(c)}");
         public void Message(EclCharacter c, SotsbCampFix.Said text) => log.Add($"message {Who(c)} 1 10 {Texts[text]}");
-        public bool Heal(EclCharacter c, byte amount) => fx.SotsbRestoreHitPoints(c, amount, false);
+        public bool Heal(EclCharacter c, int amount) => fx.SotsbRestoreHitPoints(c, amount, false);
 
         public bool Rest()
         {

@@ -12,7 +12,7 @@ public sealed partial class EffectHandlers
 
     /// <summary>[Test seam] Replaces the entry into the fight <c>tpov_00db:22b7</c>(creature, hit points, text) of handler
     /// 76 (<see cref="CokEnterFight"/>): its answer is whether the creature came in.</summary>
-    internal Func<EclCharacter, byte, string, bool>? CokGateSeam { get; set; }
+    internal Func<EclCharacter, int, string, bool>? CokGateSeam { get; set; }
 
     /// <summary>
     /// <c>tpov_0065:272a</c> (id 76), on any call, when the creature's HP (+0x197) is below half its maximum (+0x62,
@@ -36,7 +36,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void CokGateIn(EclCharacter c)
     {
-        if (c[CreatureField.Hp] >= c[CreatureField.HpMax] >> 1) // the program's bytes (+0x197 HP, +0x62 maximum)
+        if (c.Hp >= c.HpMax >> 1) // the program's bytes (+0x197 HP, +0x62 maximum)
             return;
         var list = List?.Invoke() ?? [];
         var map = Map;
@@ -85,8 +85,8 @@ public sealed partial class EffectHandlers
                         map.SetSlotPosition(k, x, y);
                         map.SetSlotSize(k, f[FightRules.Size] & 7);
                         F.Sound.AmigaWord(Sound.CokAmigaSound.GateWord); // CoK Amiga h27:2f4a, before it is known to come in; DOS plays nothing
-                        placed = CokGateSeam is { } seam ? seam(f, f[0x62], CokD5Texts.GatesIn)
-                            : CokEnterFight(f, f[0x62], CokD5Texts.GatesIn);
+                        placed = CokGateSeam is { } seam ? seam(f, f.HpMax, CokD5Texts.GatesIn)
+                            : CokEnterFight(f, f.HpMax, CokD5Texts.GatesIn);
                         fi = fi + 1 < list.Count && list[fi + 1][Status] == CokWaiting ? fi + 1 : -1;
                         if (fi < 0) // the end; a failed gate-in then: original bug fixed (the program goes on gating the creature it stopped on)
                             exhausted = true;

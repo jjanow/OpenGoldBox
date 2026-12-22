@@ -122,7 +122,7 @@ step 200; all equal.
   SHOP → `PodHooks.ShopStock` (the stock ids; the VM puts them on the treasure list) and `PodHooks.Shop`;
   SOUND → `PodHooks.Sound(music, n)`; the command line's Cast / View → `PodHooks.Cast` / `View`; an effect's end →
   `PodHooks.EffectExpired`. The VGA view: `PodExploreScreen.ViewDrawer`.
-- Every hook left null refuses its screen: the bottom row says "NAME: NOT READ YET" and waits for a key.
+- Every hook left null refuses its screen: the bottom row says "NAME: NO PROGRAM DATA" and waits for a key.
 
 ### Redraw and start-up
 

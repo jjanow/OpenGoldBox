@@ -364,7 +364,7 @@ public static class HallScreens
             Message(h, h.Text[key], 14);
             return;
         }
-        string name = c.Name.ToUpperInvariant();
+        string name = c.NameInText.ToUpperInvariant();
         var page = new List<(int, int, string, byte)>
         {
             (4, 4, name, Chrome11),
@@ -447,8 +447,8 @@ public static class HallScreens
         }
         word = cotabWord ?? word ?? h.Text["Hall.ToChooseFrom"];
         string title = cotabWord is not null
-            ? who.Name.ToUpperInvariant() + " " + h.Resources.Texts[Msg.SpellsWord] + cotabWord
-            : who.Name.ToUpperInvariant() + "'S " + h.Resources.Texts[Msg.SpellsWord] + word.ToUpperInvariant();
+            ? who.NameInText.ToUpperInvariant() + " " + h.Resources.Texts[Msg.SpellsWord] + cotabWord
+            : who.NameInText.ToUpperInvariant() + "'S " + h.Resources.Texts[Msg.SpellsWord] + word.ToUpperInvariant();
         int row = 0, top = 0; // 0x1C8EB: the position word −1 once; the loop (back to 0x1C8F0) keeps it
         while (true)
         {

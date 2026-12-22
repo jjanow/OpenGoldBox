@@ -27,6 +27,7 @@ public sealed class CokHallFlowTests
         public readonly DirectoryInfo Temp = Directory.CreateTempSubdirectory("goldbox-cok-hall-");
         public readonly PorGame Game;
         public readonly PartyMenuFlow Flow;
+        public string? Word;
 
         public readonly PorViewArt Art;
         public readonly ClientArt ScreenArt;
@@ -72,6 +73,7 @@ public sealed class CokHallFlowTests
                 },
                 AddFrom = new AddRosters { Library = library },
                 CharacterImport = characterImport,
+                ProgramWord = () => Word,
                 SaveSlots = () => ['A'],
                 Resources = player.Resources,
             };
@@ -116,6 +118,29 @@ public sealed class CokHallFlowTests
         var pause = Assert.Single(rig.Asked.OfType<DelayRequest>());
         Assert.True(pause.Duration >= ShellTiming.ShellNote);
         Assert.Contains(rig.Pages, p => p.Any(l => l.Contains("KNIGHT", StringComparison.Ordinal)));
+    }
+
+    /// <summary>J with the debug word as the second start word (tpov_00a4:01b4, DS:7140): Train is offered outside a hall
+    /// and lifts a member without the experience; without the word J does nothing (s233).</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void J_with_the_debug_word_trains_anywhere()
+    {
+        foreach (var word in new[] { "X Helm", "Helm" })
+        {
+            using var rig = new Rig { Word = word };
+            var c = rig.Game.Memory.Party!.Members[0];
+            rig.Game.Memory.Write(CokStartMenu.HallCell, 0);
+            BitConverter.GetBytes(0).CopyTo(c.Record, 0x116);
+            if (word != "X Helm")
+            {
+                rig.Run('J');
+                Assert.All(rig.Asked.OfType<PartyMenuRequest>(), m => Assert.DoesNotContain(m.Items, i => i.Item == HallEntry.Train));
+                continue;
+            }
+            rig.Run('J', HallEntry.Train, 0, 0, null, null);
+            Assert.Equal(4, c.Record[0x100]);
+            Assert.True(BitConverter.ToInt32(c.Record, 0x116) > 0); // raised to what the level needs
+        }
     }
 
     [CokHostWiringTests.CokDataFact]

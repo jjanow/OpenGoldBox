@@ -47,7 +47,7 @@ public static partial class PodHostScreens
             : ev == EffectEvent.Healed
                 ? Text(g, HealedKey(c), "is healed")
                 : Text(g, $"CombatMsg.{ev}", ev.ToString());
-        g.Player.Print(c.Name + " " + text, true);
+        g.Player.Print(c.NameInText + " " + text, true);
         g.Player.WaitKey();
     }
 

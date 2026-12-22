@@ -100,8 +100,8 @@ public sealed class SotsbTemple(Func<int, int> random, ISotsbTempleCalls calls)
     /// every member at once, PoD's steps with SotSB's own entries: blindness 0x21 and the four diseases removed where
     /// present (the ability recalculation 0 after the diseases), poisoned (0x37): the poison entry, dead (status 6):
     /// Raise Dead's entry, stoned (7): Stone to Flesh's, then HP := max HP where <paramref name="rule"/> restores it and
-    /// an unconscious member (4) back in play. The entries say their own lines. PoD's Restoration step has no SotSB
-    /// entry `[?]`.
+    /// an unconscious member (4) back in play. The entries say their own lines. PoD's Restoration step is left out:
+    /// SotSB's temple has no such entry.
     /// </summary>
     public void Repair(IEnumerable<EclCharacter> party, Shell.Rules1992.RepairRule rule)
     {

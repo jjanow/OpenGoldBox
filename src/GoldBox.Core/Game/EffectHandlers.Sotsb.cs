@@ -121,7 +121,7 @@ public sealed partial class EffectHandlers
             case 10: // tpov_00a4:048d: element bit 1 → damage halved, save + 3
                 if ((F.DamageFlags & 2) != 0)
                 {
-                    F.PendingDamage = (byte)(F.PendingDamage >> 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 3);
                 }
                 return;
@@ -140,7 +140,7 @@ public sealed partial class EffectHandlers
             case 20: // tpov_00a4:06ca: element bit 0 → damage halved, save + 3
                 if ((F.DamageFlags & 1) != 0)
                 {
-                    F.PendingDamage = (byte)(F.PendingDamage >> 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 3);
                 }
                 return;
@@ -173,7 +173,7 @@ public sealed partial class EffectHandlers
                 if ((F.DamageFlags & 2) != 0)
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 2);
                 else if ((F.DamageFlags & 1) != 0 && Cells.SaveSucceeded == 0)
-                    F.PendingDamage = (byte)(F.PendingDamage << 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 return;
             case 54: // tpov_00a4:1678: element bit 0 → save + 2; else element bit 1 and the last save failed → damage × 2.
                      // The program tests DS:7523 (the game-saved flag) instead of DS:87E8, as Curse's 54 does: fixed
@@ -181,7 +181,7 @@ public sealed partial class EffectHandlers
                 if ((F.DamageFlags & 1) != 0)
                     Cells.SaveRoll = (byte)(Cells.SaveRoll + 2);
                 else if ((F.DamageFlags & 2) != 0 && Cells.SaveSucceeded == 0)
-                    F.PendingDamage = (byte)(F.PendingDamage << 1);
+                    F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 return;
             case 61: // tpov_00a4:1974: element bit 0 → damage − 2 per die (not below the dice), save + 4, and without
                      // element bit 3 the effect is nullified (tpov_00a4:007f(0))
@@ -190,7 +190,7 @@ public sealed partial class EffectHandlers
                     byte n = F.DamageDice;
                     for (int i = 1; i <= n; i++)
                     {
-                        F.PendingDamage = (byte)(F.PendingDamage - 2);
+                        F.PendingDamage = F.DamageCell(F.PendingDamage - 2);
                         if (F.PendingDamage < F.DamageDice)
                             F.PendingDamage = F.DamageDice;
                     }

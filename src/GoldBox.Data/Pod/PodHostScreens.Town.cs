@@ -76,7 +76,7 @@ public static partial class PodHostScreens
                 ushort price = PodShop.Price(item, priceClass);
                 return PodShop.Buy(who, ref pool[0], price, () => PodShop.Copy(who, item, PodShop.Recount)) switch
                 {
-                    PodShop.BuyResult.Bought => who.Name + (item[0x39] > 0 ? texts.BuysCounted : texts.Buys) + ItemName(item),
+                    PodShop.BuyResult.Bought => who.NameInText + (item[0x39] > 0 ? texts.BuysCounted : texts.Buys) + ItemName(item),
                     PodShop.BuyResult.NotEnoughMoney => texts.NotEnough,
                     _ => Text(g, "Msg.ShopOverloaded", "OVERLOADED"),
                 };
@@ -123,7 +123,7 @@ public static partial class PodHostScreens
             {
                 if (Who() is not { } w || AmmoShop.Listed(w) is not { } stacks || k >= stacks.Count)
                     return "";
-                return AmmoShop.Said(w.Name, choice, AmmoShop.Buy(stacks[k], choice, price => Pay(w, price)));
+                return AmmoShop.Said(w.NameInText, choice, AmmoShop.Buy(stacks[k], choice, price => Pay(w, price)));
             },
             NoWeapons = () => AmmoShop.NoWeapons(Who()?.Name ?? ""),
         };

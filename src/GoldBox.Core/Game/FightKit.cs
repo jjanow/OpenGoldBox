@@ -125,7 +125,7 @@ public sealed partial class FightKit
         IFightMenuChooser? chooser = null, IFightItemScreens? screens = null, CampState? time = null,
         bool deferStartEffects = false)
     {
-        var map = new CombatMap(Tables) { Sotsb = Sotsb, Pod = Pod, Cok = Cok, Dkk = Dkk, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
+        var map = new CombatMap(Tables) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, Pod = Pod, Cok = Cok, Dkk = Dkk, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
         var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Cok = Cok, Dkk = Dkk, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
         if (Pod)
             effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)

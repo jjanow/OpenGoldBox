@@ -554,7 +554,7 @@ Initialize, Add from Curse); the refusals left are fallbacks without a kit or pr
 - **Sound**: CALL $B203 = Curse's $B200 (sound.md section 9.4): $03DE (DS:A4B0) 10 → tune 10, any other → the step. The
   missile cue by SotSB's item types is `Fight.SotsbMissileCue` (the missile's path since s156, when a SotSB fight runs; the cast cues are the spell
   table's numbers, 0x2F Fireball / 0x33 Lightning Bolt, as the engine's).
-- **Refused** (bottom row "… NOT READ YET", the not-read line on stderr and in the log; s156 state, since ported): the command line's Cast (section 11d), View's Use (section 11c), the camp's Fix, Icon and spell pages (no spell table), and a
+- **Refused** (bottom row "… NO PROGRAM DATA", the not-read line on stderr and in the log; s156 state, since ported): the command line's Cast (section 11d), View's Use (section 11c), the camp's Fix, Icon and spell pages (no spell table), and a
   fight only when none is built (a module without its rules files; the host then counts it as won). Since s156
   the host builds SotSB's fight (sotsb-party.md section 4c) and the Client runs it (lane Z: its menu routine's keys, Move's
   " Done" line, Aim with the cursor walk (s156 lane F3), no 0/8 palette swap, View's Heal / Cure, the vault's Deposit, the ageing
@@ -635,7 +635,7 @@ The Items page `tpov_0100:136a` (menu words at `tpov_0100:12d2`): R `tpov_0100:1
   `tpov_0145:0423` with +0x3D; 1 on ready doubles the first magic-user slot byte 0x14B, on unready rebuilds it from the
   rows DS:544D and clears memorised spells (0x1E..0x68) of class 3 / level 5 beyond it; 3 and 5 `tpov_0145:16c0`; 9
   on unready removes effect 0x17. **Not ported** then (s156): SotSB's effect routines were not; ported since (`SotsbItemHandler`). So Ready / unready of a magic
-  item (kind > 0x7F) is refused on the bottom row ("MAGIC ITEMS: NOT READ YET") rather than flipping +0x34 with no
+  item (kind > 0x7F) is refused on the bottom row ("MAGIC ITEMS: NO PROGRAM DATA") rather than flipping +0x34 with no
   handler; plain items ready as the program does.
 - **Use `tpov_0100:27b6`**: not read; refused on the command line's View.
 - **The let-go test `tpov_0100:10c1`** (Trade, Drop, Sell): PoR's 0x21DAA (readied → message; a scroll with an

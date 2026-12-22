@@ -152,6 +152,7 @@ public static partial class PodHostScreens
         /// panel, the second line run on after the first.</summary>
         public void PartyGoneScreen()
         {
+            P.PartyGone();
             P.ClearText();
             P.Page(DefeatPage(texts?.Defeat ?? T("Msg.PartyKilled", "THE PARTY IS DEAD"),
                 texts?.PressKey ?? T("Msg.PressAnyKey", "PRESS A KEY")));
@@ -253,6 +254,7 @@ public static partial class PodHostScreens
         public void Redraw()
         {
             P.ClearText();
+            g.Memory.PodView.LoadedPicture = TreasurePicture;
             P.ViewPicture(TreasurePicture);
         }
         public void RefreshCurrent() { }

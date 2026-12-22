@@ -116,8 +116,9 @@ public sealed class DkkEclRules(EclPartyRules rules)
     /// the current member (t and 0x80; type 0 without a save, else type - 1) or a random member. Else f attacks at
     /// to-hit t, each on a random member with its own dice. Returns whether nobody is left in play.
     /// </summary>
-    public bool Damage(byte f, byte n, byte s, byte add, byte t)
+    public bool Damage(byte f, byte n, byte s, int add, byte t)
     {
+        Rules.WholeDamage = add > 0xFF;
         var party = Party;
         var members = party.Members;
         var saved = party.Current;

@@ -45,10 +45,9 @@ public class CokTrainingProgramTests
         return (ds, doc);
     }
 
-    private static CokTraining Training(byte[] ds, bool debug = false) =>
+    private static CokTraining Training(byte[] ds) =>
         new(ds, new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true })
         {
-            Debug = debug,
             Faithful = true,
         };
 
@@ -97,14 +96,14 @@ public class CokTrainingProgramTests
             n++;
             var c = new EclCharacter(before.ToArray(), Rec, CreatureLayout.Cok);
             bool creating = k.GetProperty("creating").GetInt32() != 0;
-            var t = Training(ds, k.GetProperty("debug").GetInt32() != 0);
+            var t = Training(ds);
             var rolls = new Queue<int>(k.GetProperty("rolls").EnumerateArray().Select(x => x.GetInt32()));
             var picks = new Queue<(int, int)>(k.GetProperty("picks").EnumerateArray()
                 .Select(x => (x[0].GetInt32(), x[1].GetInt32())));
             var log = new List<string>();
             if (!creating)
                 log.Add("member");
-            var plan = t.Begin(c, (byte)k.GetProperty("hall").GetInt32(), creating);
+            var plan = t.Begin(c, (byte)k.GetProperty("hall").GetInt32(), creating, k.GetProperty("debug").GetInt32() != 0);
             if (plan.Refusal != CokTraining.Refusal.None && (!creating || plan.Refusal == CokTraining.Refusal.Status))
                 log.Add("refuse " + plan.Refusal switch
                 {

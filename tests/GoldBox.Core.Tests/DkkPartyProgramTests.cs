@@ -19,6 +19,29 @@ public class DkkPartyProgramTests
         Assert.True(failures.Count == 0, $"{failures.Count} of {n} differ:\n" + string.Join("\n", failures.Take(20)));
     }
 
+    /// <summary>A druid level has no experience row (the program reads an unset byte; no record of the game has one): every
+    /// rule that asks for the row skips the class and nothing throws.</summary>
+    [DkkProgramFact("train.json")]
+    public void A_druid_level_has_no_experience_row_and_breaks_nothing()
+    {
+        using var fx = new DkkProgramFixture("train.json");
+        var t = new CokTraining(fx.Ds, DkkProgramFixture.Recalc(fx.Ds));
+        int n = 0;
+        foreach (var k in fx.Cases.Take(50))
+        {
+            n++;
+            var c = DkkProgramFixture.Character(k);
+            for (int i = 0; i < 8; i++)
+                c[F.Levels + i] = (byte)(i == 1 ? 5 : 0);
+            Assert.Null(CokTraining.ExperienceRow(c.Record, 1));
+            Assert.Null(t.NextNeed(c.Record, 1, 5));
+            Assert.False(t.CanTrain(c.Record));
+            Assert.Equal(0, CokPartyTools.Trainable(c, t));
+            Assert.False(t.Begin(c, 0xFF, false).Trains);
+        }
+        Assert.Equal(50, n);
+    }
+
     [DkkProgramFact("train.json")]
     public void Train_orders_and_hit_points_match_the_program()
     {

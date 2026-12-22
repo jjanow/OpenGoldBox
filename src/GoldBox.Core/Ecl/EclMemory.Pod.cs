@@ -134,7 +134,7 @@ public sealed partial class EclMemory
                 }
                 if (word && a == 0x0400)
                     Diag("(b) word read at $0400 touches one byte past the global area (a heap neighbour)");
-                return word ? (ushort)(_podGlobals[a - 1] | (_podGlobals[a] << 8)) : _podGlobals[a - 1];
+                return word ? (ushort)(_podGlobals[a - 1] | (_podGlobals[a] << 8)) : HpByteRead(a, _podGlobals[a - 1]);
             case 1:
             {
                 // tpov_0055:05ff (OVR 0x6BEA): the record copied to a stack buffer, 1 or 2 bytes from offset a − $401.
@@ -162,7 +162,7 @@ public sealed partial class EclMemory
                     else
                         Diag("(b) word read at $9DFF touches one byte past the script buffer: 0 used");
                 }
-                return word ? (ushort)(_script[off] | (hi << 8)) : _script[off];
+                return word ? (ushort)(_script[off] | (hi << 8)) : HpByteRead(a, _script[off]);
             }
             default:
                 return 0; // the reader zeroes its result first (OVR 0x6F38)
@@ -199,6 +199,8 @@ public sealed partial class EclMemory
             {
                 int off = a - 0x8000;
                 PodStore(_script, off, word ? (byte)value : HpByte(value), "script", a);
+                if (!word)
+                    TrackByteStore(a, value);
                 if (word)
                 {
                     if (off + 1 < _script.Length)
@@ -272,6 +274,8 @@ public sealed partial class EclMemory
         }
         // A byte store of a value from an HP read above 255 saturates (wide HP, EclMemory.WideHp.cs: block 75 $882A).
         PodStore(_podGlobals, a - 1, word ? (byte)value : HpByte(value), "globals", a);
+        if (!word)
+            TrackByteStore(a, value);
         if (word)
         {
             if (a == 0x0400)
@@ -329,6 +333,7 @@ public sealed partial class EclMemory
     {
         byte old = buffer[index];
         buffer[index] = value;
+        _wideHpBytes.Remove(a);
         Written?.Invoke(new EclMemoryWrite(a, region, old, value));
     }
 

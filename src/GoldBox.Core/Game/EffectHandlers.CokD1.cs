@@ -149,7 +149,7 @@ public sealed partial class EffectHandlers
     /// drawn in a fight (presentation), the effect message (<c>tpov_00e6:228c</c>(c, 1, text)) and the sides counted
     /// (<c>tpov_00e6:268a</c>); true.
     /// </summary>
-    internal bool CokEnterFight(EclCharacter c, byte hp, string key)
+    internal bool CokEnterFight(EclCharacter c, int hp, string key)
     {
         if (!PutBackOnSquare(c))
             return false;

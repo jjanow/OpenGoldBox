@@ -390,7 +390,7 @@ public sealed partial class Fight
                 PodCalls.EndActions(def); // tpov_00ec:2cf6
             }
         }
-        var message = new AttackMessage(att, def, manner, (byte)Math.Min(shown & 0xFFFF, 255), hit, wasInPlay, spellLost);
+        var message = new AttackMessage(att, def, manner, shown & 0xFFFF, hit, wasInPlay, spellLost);
         State.AttackMessage?.Invoke(message);
         bool downed = false;
         if (def[FightRules.InPlay] == 0)

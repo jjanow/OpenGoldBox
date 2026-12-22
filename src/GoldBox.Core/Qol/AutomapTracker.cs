@@ -200,16 +200,19 @@ public sealed class AutomapTracker(AutomapState state, Func<bool> enabled)
     }
 
     /// <summary>The name of a stitched map's key: "AREA 32", "AREA 49 LEVEL 3" (SotSB), "AREA 21 PART 1" (Curse; the
-    /// cell's <see cref="StitchedLevelCell"/> word and shown number), "AREA 53 PART 2 LEVEL 1" (Curse, part × level).</summary>
-    public static string AreaName(int area, EclAreaLoopRules? rules = null)
+    /// cell's <see cref="StitchedLevelCell"/> word and shown number), "AREA 53 PART 2 LEVEL 1" (Curse, part × level).
+    /// <paramref name="place"/> (the module's name of a script) stands for "AREA n" where it gives one.</summary>
+    public static string AreaName(int area, EclAreaLoopRules? rules = null, Func<int, string?>? place = null)
     {
+        int script = area < 1000 ? area : area / 1000;
+        string head = place?.Invoke(script)?.ToUpperInvariant() ?? $"AREA {script}";
         if (area < 1000)
-            return $"AREA {area}";
+            return head;
         var level = rules?.StitchedLevels?.GetValueOrDefault(area / 1000) ?? new StitchedLevelCell(0, "LEVEL");
         int key = area % 1000;
         return level.SubCell is null
-            ? $"AREA {area / 1000} {level.Word ?? "LEVEL"} {key + level.Shown}"
-            : $"AREA {area / 1000} {level.Word ?? "LEVEL"} {key / 10 + level.Shown} {level.SubWord} {key % 10 + level.SubShown}";
+            ? $"{head} {level.Word ?? "LEVEL"} {key + level.Shown}"
+            : $"{head} {level.Word ?? "LEVEL"} {key / 10 + level.Shown} {level.SubWord} {key % 10 + level.SubShown}";
     }
 
     /// <summary>The party on its stitched area's big map (square and facing), or null outside one; the placement of

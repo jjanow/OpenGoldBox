@@ -120,6 +120,20 @@ public static class CharacterExport
                 _ => "Champions' Add lists every .WHO file in its save folder"),
             new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
         ], c => CotabCharacterFiles.Stem(c.Name), "STF", "SFX"),
+        new(SotsbCharacterCodec.FormatId, "SECRET OF THE SILVER BLADES (DOS)",
+        [
+            // the writer tpov_00f8:0da0 with an empty stem (:0c24); Add's list scans *.who (CS:0390)
+            new(ExportKind.Roster, "ROSTER (NAME.WHO)", "WHO",
+                _ => "Silver Blades' Add lists every .WHO file in its save folder"),
+            new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
+        ], c => CotabCharacterFiles.Stem(c.Name), "STF", "SFX"),
+        new(PodCharacterCodec.FormatId, "POOLS OF DARKNESS (DOS)",
+        [
+            // the writer tpov_006e:0ad8 with an empty stem (CS:0A8F); Add's list tpov_006e:0000 scans *.pc
+            new(ExportKind.Roster, "ROSTER (NAME.PC)", "PC",
+                _ => "Pools of Darkness' Add lists every .PC file in its save folder"),
+            new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
+        ], c => CotabCharacterFiles.Stem(c.Name), "THG", "EFX", SaveFileExtension: "PTY"),
         new(DkkCharacterCodec.FormatId, "DEATH KNIGHTS OF KRYNN (DOS)",
         [
             // the writer tpov_005a:0abc with an empty stem; Add's list :0342 scans *.pc
@@ -168,7 +182,14 @@ public static class CharacterExport
     /// <summary>The report lines for HP above 255, which every DOS format writes as 255 (one byte; wide HP,
     /// docs/re/wide-hp.md section 3 point 8, decided s220: written, never silent).</summary>
     public static List<string> HpCuts(CharacterDocument c) =>
-        GoldBox.Data.Module.SavedHitPoints.Cuts(c.Name, c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled);
+        GoldBox.Data.Module.SavedHitPoints.Cuts(c.Name, c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled, DrainOf(c));
+
+    /// <summary>The character's HP values when one is above 255 (what its record cannot hold), else null.</summary>
+    public static GoldBox.Data.Module.SavedHitPoints? WideHp(CharacterDocument c) =>
+        GoldBox.Data.Module.SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled, DrainOf(c));
+
+    /// <summary>The drain value of the record: HP lost to drains (PoR to CoK), or the maximum before one (PoD, DKK).</summary>
+    private static int DrainOf(CharacterDocument c) => c.HitPoints.BeforeDrain ?? c.Drain?.HitPoints ?? 0;
 
     /// <summary>A plan for a game record as it is (no document; test fixtures, the codec's own output). The list name
     /// is <paramref name="name"/>, else the record's own.</summary>
@@ -232,7 +253,7 @@ public static class CharacterExport
     public sealed record SaveMember(string SaveFile, string Stem, string? Name);
 
     /// <summary>
-    /// The members of the save games (<c>SAVGAMx.DAT</c>, Death Knights' <c>.PTY</c>, of <paramref name="format"/>'s size) in a folder, in file
+    /// The members of the save games (<c>SAVGAMx.DAT</c>, Pools of Darkness' and Death Knights' <c>.PTY</c>, of <paramref name="format"/>'s size) in a folder, in file
     /// and party order, by the stems each save stores: the files a save-member export can replace.
     /// </summary>
     public static List<SaveMember> SaveMembers(string format, string folder)
@@ -257,7 +278,12 @@ public static class CharacterExport
                     PorCharacterCodec.FormatId when b.Length == PorSaveGame.Size => [.. new PorSaveGame(b).PartyFileStems],
                     CotabCharacterCodec.FormatId when b.Length == CotabCharacterFiles.SaveGameSize => CotabCharacterFiles.PartyStems(b),
                     PorAmigaCharacterCodec.FormatId when b.Length == PorAmigaCharacterFiles.SaveGameSize => PorAmigaCharacterFiles.PartyStems(b),
-                    CokCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Cok.CokSaveGame.Size => CokStems(b, folder),
+                    CokCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Cok.CokSaveGame.Size =>
+                        StemsOf(CokCharacterFiles.PartyStems(b), folder, CokCharacterCodec.RecordSize),
+                    SotsbCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Sotsb.SotsbSaveGame.Size =>
+                        StemsOf(new GoldBox.Data.Module.Sotsb.SotsbSaveGame(b).PartyFileStems, folder, SotsbCharacterCodec.RecordSize),
+                    PodCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Pod.PodSaveGame.Size =>
+                        new GoldBox.Data.Module.Pod.PodSaveGame(b).PartyFileStems,
                     DkkCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Dkk.DkkSaveGame.Size =>
                         new GoldBox.Data.Module.Dkk.DkkSaveGame(b).PartyFileStems,
                     _ => [],
@@ -286,14 +312,10 @@ public static class CharacterExport
         return list;
     }
 
-    /// <summary>The stems of a save of Champions of Krynn's size, none when a member's record is another game's: Silver
-    /// Blades' save game has the same size and name slots.</summary>
-    private static IEnumerable<string> CokStems(byte[] save, string folder)
-    {
-        var stems = CokCharacterFiles.PartyStems(save);
-        return stems.Any(s => PorCharacterFiles.Find(folder, s + ".SAV") is { } f
-                              && new FileInfo(f).Length != CokCharacterCodec.RecordSize) ? [] : stems;
-    }
+    /// <summary>The stems of a save game, none when a member's record is another game's: Silver Blades' and Champions of
+    /// Krynn's save games have the same size, name slots and file names, so the record's size tells them apart.</summary>
+    private static IEnumerable<string> StemsOf(IReadOnlyList<string> stems, string folder, int recordSize) =>
+        stems.Any(s => PorCharacterFiles.Find(folder, s + ".SAV") is { } f && new FileInfo(f).Length != recordSize) ? [] : stems;
 
     /// <summary>
     /// Writes the plan's files (over a file of the same name in any case, so no second copy is made), adds the name to

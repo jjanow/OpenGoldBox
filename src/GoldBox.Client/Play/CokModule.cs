@@ -105,6 +105,7 @@ public class CokModule(GoldBox.Data.Games.IGameContent content, string? gameDir 
         MakeFlow = () => new PartyMenuFlow(w.Runner.Ask, texts, null, null, w.Roster, w.Seed)
         {
             Cok = hooks,
+            ProgramWord = () => player.ProgramWord,
             Champions = hooks.Dkk ? w.Champions : null,
             AddFrom = w.AddFrom,
             CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)

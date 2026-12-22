@@ -15,7 +15,11 @@ public sealed partial class ClientPlayer
     public Action? FightStarting { get; set; }
 
     /// <summary>The area's command line is waiting for a command (the explore screen, once per prompt).</summary>
-    public void CommandPrompt(GoldBox.Data.Games.IGameSession game) => Autosaves?.Prompt(this, game);
+    public void CommandPrompt(GoldBox.Data.Games.IGameSession game)
+    {
+        SidePanels = true;
+        Autosaves?.Prompt(this, game);
+    }
 
     /// <summary>The adventure menu's SAVE can write (the shell's SAVE, standard on every game): the player has a save book
     /// and the module allows saving anywhere (<see cref="GoldBox.Data.Module.ModuleFeatures.SaveAnywhere"/>; forbidden, the

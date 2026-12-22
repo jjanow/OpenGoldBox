@@ -96,7 +96,13 @@ public sealed class PodRecalc
     }
 
     /// <summary>PoD <c>tpov_00e2:186e</c> on <paramref name="c"/>.</summary>
-    public void Abilities(PodImportedCharacter c, byte mode) => Abilities(c.Record, c.Items, c.Effects, mode);
+    public void Abilities(PodImportedCharacter c, byte mode)
+    {
+        if (c.Owner is { } owner)
+            Abilities(owner, mode);
+        else
+            Abilities(c.Record, c.Items, c.Effects, mode);
+    }
 
     /// <summary>
     /// PoD <c>tpov_00e2:186e(record, mode)</c>, mode = the ability (0 Str, 1 Int, 2 Wis, 3 Dex, 4 Con, 5 Cha). Mode 0:

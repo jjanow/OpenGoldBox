@@ -11,7 +11,7 @@ namespace GoldBox.Core.Game;
 /// status 0x10C [0x195], max HP 0x32 [0x78], HP 0x11B [0x1A4], memorised 0x17 × 21 [0x1E × 84], cleric level 1 slots
 /// 0xB2 [0x12D]; Curse's cleric level 4 and 5 slots [0x130, 0x131] have no PoR byte and count 0.
 /// </summary>
-public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<EclCharacter, byte, bool> heal)
+public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<EclCharacter, int, bool> heal)
 {
     /// <summary>Curse's cure spell ids (its memorised bytes): Cure Light Wounds 3 (PoR's id too), Cure Serious Wounds
     /// 0x3A, Cure Critical Wounds 0x47 (beyond PoR's spells, never memorised there).</summary>
@@ -44,7 +44,7 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
     {
         ushort n = 0;
         foreach (var c in Party)
-            n = (ushort)(n + c[EffectHandlers.HpMax] - c[EffectHandlers.Hp]);
+            n = (ushort)(n + c.HpMax - c.Hp);
         return n;
     }
 
@@ -206,12 +206,12 @@ public sealed class CampFix(CampRest rest, Func<ushort, ushort> random, Func<Ecl
     {
         foreach (var c in Party)
         {
-            if (c[EffectHandlers.Hp] >= c[EffectHandlers.HpMax])
+            if (c.Hp >= c.HpMax)
                 continue;
-            int n = c[EffectHandlers.HpMax] - c[EffectHandlers.Hp];
+            int n = c.HpMax - c.Hp;
             if (pool < n)
                 n = pool;
-            if (n != 0 && heal(c, (byte)n) && n <= pool)
+            if (n != 0 && heal(c, n) && n <= pool)
                 pool -= n;
         }
     }

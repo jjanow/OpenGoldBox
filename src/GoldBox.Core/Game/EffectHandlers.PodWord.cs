@@ -12,7 +12,7 @@ public sealed partial class EffectHandlers
 
     /// <summary>PoD DS:A7D8 read: the word when the byte cell still holds its low byte, else the byte cell (a shared
     /// handler wrote it).</summary>
-    internal ushort PodDamage(FightState f) => (byte)PodDamageWord == f.PendingDamage ? PodDamageWord : f.PendingDamage;
+    internal ushort PodDamage(FightState f) => (byte)PodDamageWord == f.PendingDamage ? PodDamageWord : (ushort)Math.Min(f.PendingDamage, 0x7FFF);
 
     /// <summary>PoD DS:A7D8 and DS:A7D2 (the damage word and its element flags) as they stand: what a front end words
     /// the non-weapon damage line from (<c>tpov_00e2:1d19</c>'s text, s189).</summary>
@@ -32,22 +32,6 @@ public sealed partial class EffectHandlers
     /// </summary>
     public static void PodInflictDamage(EclCharacter c, ushort damage, FightState? fight)
     {
-        if (damage <= 0xFF)
-        {
-            FightRules.InflictDamage(c, (byte)damage, fight);
-            return;
-        }
-        // above 255 the damage always exceeds the byte of hit points: dying only within 9
-        int over = damage - c[FightRules.Hp];
-        bool animated = c[CreatureField.Status] == (byte)CreatureStatus.Animated;
-        FightRules.InflictDamage(c, 0xFF, fight); // the side effects (out of play, team count, initiative) as Core's
-        if (over > 9 || animated)
-            c[CreatureField.Status] = (byte)CreatureStatus.Dead;
-        else
-        {
-            c[CreatureField.Status] = (byte)CreatureStatus.Dying;
-            if (fight is not null)
-                fight.Record(c)[CombatRecord.Dying] = (byte)over;
-        }
+        FightRules.InflictDamage(c, damage, fight); // whole hit points and a whole damage: the word's own rule
     }
 }

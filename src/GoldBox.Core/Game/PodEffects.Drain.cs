@@ -94,8 +94,8 @@ public sealed partial class PodEffects
                 t[0x15F + bk] = t[0x151 + bk];
             if (Long(t, 0x176) <= Long(t, 0x172))
                 SetLong(t, 0x176, Long(t, 0x172));
-            if (t[0x17A] <= t[0xB2])
-                t[0x17A] = t[0xB2];
+            if (t.HpMaxBeforeDrain <= t.HpMax)
+                t.HpMaxBeforeDrain = t.HpMax; // +0x17A
             int lo, hi;
             if (best == 1)
                 lo = hi = 0;

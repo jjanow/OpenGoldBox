@@ -104,7 +104,7 @@ public sealed partial class PorGame : IGameSession
     /// The place the party is in, from the module only:
     /// the running script's area; on the overland its <c>overland.name</c>, else its <c>mapNames</c> entry for the map cell
     /// (PoR $49C5, Curse and SotSB $4BC5: 0x36 below the no-area-map cell), then its <c>name</c>. Null: no
-    /// name, or only the importer's "Script n" (<see cref="AreaDocument.PlaceName"/>; CoK has no names yet).
+    /// name, or only the importer's "Script n" (<see cref="AreaDocument.PlaceName"/>).
     /// </summary>
     public string? PlaceName
     {

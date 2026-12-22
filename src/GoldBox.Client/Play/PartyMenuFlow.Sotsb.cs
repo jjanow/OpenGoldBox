@@ -272,15 +272,14 @@ public sealed partial class PartyMenuFlow
             },
             HiddenKey = () =>
             {
-                saved = false; // DOS has no J here: a key no entry has, not E or S
-                return;
-                // The Amiga's key hook h0:17a70: nothing without a current member (h0:17ac0). J / j toggles A4 -0x16cd
-                // (DOS's DS:8DBC: the same Train tests h0:df28 / e186 / e1ae / e3ac) with "training on" / "training
-                // off"; no saved-flag clear.
-                if (Party.Current is null)
-                    return;
-                freeTraining = !freeTraining;
-                _notice = ST(freeTraining ? "FreeTrainingOn" : "FreeTrainingOff") ?? (freeTraining ? "TRAINING ON" : "TRAINING OFF");
+                // J (tpov_00ef): with ParamStr(2) equal to the word DS:A5E6 it toggles DS:8DBC and shows the on / off
+                // message (tpov_0151:16e3); else nothing. Like every key but E and S, it clears DS:7523.
+                if (GivenDebugWord(ST("DebugWord")))
+                {
+                    freeTraining = !freeTraining;
+                    _notice = ST(freeTraining ? "FreeTrainingOn" : "FreeTrainingOff");
+                }
+                saved = false;
             },
         };
         RunHall(rules);
@@ -356,17 +355,17 @@ public sealed partial class PartyMenuFlow
             return;
         // the module's texts (Curse's keys at SotSB's offsets), else the Client's wordings
         string T(string key, Func<string> fallback) => ST(key) ?? fallback();
-        if (YesNo(ST("Drop") is { } d && ST("Forever") is { } fe ? d + c.Name + fe : texts.DropForever(c.Name))
+        if (YesNo(ST("Drop") is { } d && ST("Forever") is { } fe ? d + c.NameInText + fe : texts.DropForever(c.NameInText))
             && YesNo(T("AreYouSure", () => texts.AreYouSure)))
         {
             _notice = c.Record[0x1A7] == 0
-                ? ST("YouDump") is { } yd && ST("OutBack") is { } ob ? yd + c.Name + ob : texts.DumpOutBack(c.Name)
-                : ST("BidsFarewell") is { } bf ? c.Name + bf : texts.BidsFarewell(c.Name);
+                ? ST("YouDump") is { } yd && ST("OutBack") is { } ob ? yd + c.NameInText + ob : texts.DumpOutBack(c.NameInText)
+                : ST("BidsFarewell") is { } bf ? c.NameInText + bf : texts.BidsFarewell(c.NameInText);
             // The roster keeps the character's files (the program's erase tpov_00f8:0c33 not followed, user s193).
             SotsbGame().Vm.PartyRules.RemoveCurrent(countDown: true);
         }
         else
-            _notice = ST("SighOfRelief") is { } sr ? c.Name + sr : texts.SighOfRelief(c.Name);
+            _notice = ST("SighOfRelief") is { } sr ? c.NameInText + sr : texts.SighOfRelief(c.NameInText);
     }
 
     /// <summary>

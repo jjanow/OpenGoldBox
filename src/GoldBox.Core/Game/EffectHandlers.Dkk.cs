@@ -131,7 +131,7 @@ public sealed partial class EffectHandlers
                 return;
             case 75: // :1c64
                 if ((F.DamageFlags & 2) != 0)
-                    F.PendingDamage <<= 1;
+                    F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 return;
             case 76: // :1c7e
                 if ((F.DamageFlags & 1) == 0)
@@ -182,7 +182,7 @@ public sealed partial class EffectHandlers
                 CotabBerserk(c, node, removed || !InCombat);
                 return;
             case 108: // :26e0
-                F.PendingDamage -= 2;
+                F.PendingDamage = F.DamageCell(F.PendingDamage - 2);
                 F.AttackRoll -= 2;
                 return;
             case 110: // :26f8: the paladin's level
@@ -193,7 +193,7 @@ public sealed partial class EffectHandlers
                 if (!InCombat || removed || DkkOther(c, id) is not { } o117)
                     return;
                 if ((o117[CreatureField.CreatureTypeFlags] & 2) != 0)
-                    F.PendingDamage <<= 1;
+                    F.PendingDamage = F.DamageCell(F.PendingDamage << 1);
                 else if (o117[CreatureField.UndeadTurnIndex] != 0)
                     CotabDies(o117, 8, CokDisrupted);
                 return;

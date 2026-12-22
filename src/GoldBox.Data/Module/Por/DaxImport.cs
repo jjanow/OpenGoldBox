@@ -36,6 +36,21 @@ internal sealed class DaxImport
         return new DaxImport(game, outDir);
     }
 
+    /// <summary>
+    /// Warns of each of <paramref name="names"/> (files every copy of the game has) that the folder lacks: without one the
+    /// game runs up to the first area that needs it, so the import says so at once.
+    /// </summary>
+    public void Expect(IEnumerable<string> names)
+    {
+        foreach (var name in names)
+            if (Game.Find(name) is null)
+                Report.Warnings.Add($"{name} is missing: the parts of the game it holds cannot be played");
+    }
+
+    /// <summary>The names with each disk's digit in place of <c>#</c> (<c>ECL#.DAX</c>).</summary>
+    public static IEnumerable<string> PerDisk(int first, int last, params string[] names) =>
+        Enumerable.Range(first, last - first + 1).SelectMany(d => names.Select(n => n.Replace("#", d.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal)));
+
     /// <summary>A DAX file of the folder, recorded as read.</summary>
     public DaxFile? Dax(string name)
     {

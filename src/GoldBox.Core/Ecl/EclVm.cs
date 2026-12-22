@@ -699,6 +699,7 @@ public sealed partial class EclVm
         {
             result = new EclRunResult(EclStopReason.AwaitingInput, 0, w.Message);
         }
+        Memory.BeginInstruction(); // a host's own stores after it are not made from what it read
         step.Operands.AddRange(_loaded);
         Array.Copy(Flags, step.Flags, 6);
         step.StackDepth = _gosub.Count;
@@ -1234,9 +1235,9 @@ public sealed partial class EclVm
             case EclOpcodes.Damage:
             {
                 // P (0x34BB): flags, dice count, sides, bonus, to-hit / save type (low bytes); EclPartyRules.Damage.
-                // An operand from an HP read above 255 saturates at 255 instead of wrapping (wide HP: CoK 9010
-                // "DAMAGE by HP", 8E12 HP + 1 via $7F79; EclMemory.WideHp.cs).
-                var v = Values(1, 5, out var b);
+                // An operand from an HP read above 255 saturates at 255 instead of wrapping, the bonus stays whole (wide
+                // HP: CoK 9010 "DAMAGE by HP", 8E12 HP + 1 via $7F79; docs/re/wide-hp.md section 7).
+                var v = Values(1, 5, out var b, whole: 3);
                 if (PartyRulesFor("DAMAGE"))
                 {
                     bool killed = SotsbHandlers
@@ -2241,8 +2242,8 @@ public sealed partial class EclVm
     }
 
     /// <summary>The operands and their low bytes; a byte saturates at 255 when its operand came from an HP read above
-    /// 255 (<see cref="EclMemory.HpByte"/>).</summary>
-    private ushort[] Values(int first, int count, out int[] bytes)
+    /// 255 (<see cref="EclMemory.HpByte"/>), and stays whole at index <paramref name="whole"/>.</summary>
+    private ushort[] Values(int first, int count, out int[] bytes, int whole = -1)
     {
         var v = new ushort[count];
         bytes = new int[count];
@@ -2250,7 +2251,7 @@ public sealed partial class EclVm
         {
             int before = Memory.WideHpReads;
             v[k] = (ushort)Value(first + k);
-            bytes[k] = Memory.WideHpReads != before && v[k] > 0xFF ? 0xFF : v[k] & 0xFF;
+            bytes[k] = Memory.WideHpReads != before && v[k] > 0xFF ? (k == whole ? v[k] : 0xFF) : v[k] & 0xFF;
         }
         return v;
     }

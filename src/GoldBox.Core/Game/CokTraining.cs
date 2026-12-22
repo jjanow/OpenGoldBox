@@ -34,9 +34,6 @@ public sealed partial class CokTraining
         _recalc = recalc;
     }
 
-    /// <summary>DS:7140, the program's debug flag: no status or hall test, XP raised to what a level needs.</summary>
-    public bool Debug { get; init; }
-
     /// <summary>
     /// The program's byte arithmetic in the HP gain (<c>:4b3a</c>) and the knight's loss (<c>:567f</c>): fields wrap at
     /// 256, and the Constitution sum is divided by the class count unsigned, so a multi-class character with a
@@ -127,7 +124,7 @@ public sealed partial class CokTraining
     /// <param name="NothingToTrain">DS:713F: set when no trainable class is taught here.</param>
     public sealed record Plan(Refusal Refusal, byte Trained, bool NothingToTrain)
     {
-        /// <summary>The page and the level-up follow (under <see cref="Debug"/> even with nothing to train: the program
+        /// <summary>The page and the level-up follow (under the debug flag even with nothing to train: the program
         /// then still recalculates and may add HP).</summary>
         public bool Trains => Refusal == Refusal.None && !NothingToTrain;
     }
@@ -136,12 +133,13 @@ public sealed partial class CokTraining
     /// <c>:4d9e</c> up to its page: the status test, the classes with the XP for their next level, the XP cut to one
     /// below the level after next (written to the record before the hall test, as the program does; not while
     /// <paramref name="creating"/>, DS:4B58), and the hall test on <paramref name="hall"/>. Classes with no
-    /// row (<see cref="ExperienceRow"/>) are left out.
+    /// row (<see cref="ExperienceRow"/>) are left out. <paramref name="debug"/> (DS:7140, the start menu's J): no status or
+    /// hall test, XP raised to what a level needs.
     /// </summary>
-    public Plan Begin(EclCharacter c, byte hall, bool creating)
+    public Plan Begin(EclCharacter c, byte hall, bool creating, bool debug = false)
     {
         KrynnRecord r = c.Record;
-        if (r[F.Status] != 0 && !Debug)
+        if (r[F.Status] != 0 && !debug)
             return new Plan(Refusal.Status, 0, false);
         byte held = 0, ready = 0;
         long cap = 0;
@@ -159,9 +157,9 @@ public sealed partial class CokTraining
             if (AtLimit(r, i, level))
                 continue;
             int need = Need(row, S((byte)(level + 1)));
-            if (!(r.Xp >= need || Debug) || need <= 0)
+            if (!(r.Xp >= need || debug) || need <= 0)
                 continue;
-            if (Debug && r.Xp < need)
+            if (debug && r.Xp < need)
                 r.Xp = need;
             ready += Bit(i);
             Cap(ref cap, Need(row, S((byte)(level + 2))), r.Xp);
@@ -179,14 +177,14 @@ public sealed partial class CokTraining
         }
         if (cap > 0 && !creating)
             r.Xp = (int)cap;
-        if (!Debug)
+        if (!debug)
         {
             if ((held & hall) == 0 && !creating)
                 return new Plan(Refusal.WrongHall, 0, false);
             if ((ready & hall) == 0)
                 return new Plan(creating ? Refusal.None : Refusal.NotEnoughXp, 0, true);
         }
-        return new Plan(Refusal.None, Debug ? ready : (byte)(ready & hall), false);
+        return new Plan(Refusal.None, debug ? ready : (byte)(ready & hall), false);
     }
 
     private static void Cap(ref long cap, int next, int xp)
@@ -228,7 +226,7 @@ public sealed partial class CokTraining
             r[F.Levels + i]++;
             if (r.OrZero(F.DrainLevels) != 0)
             {
-                r[F.DrainHp] -= (byte)(r[F.DrainHp] / r[F.DrainLevels]);
+                c.DrainedHp -= c.DrainedHp / r[F.DrainLevels];
                 r[F.DrainLevels]--;
             }
         }

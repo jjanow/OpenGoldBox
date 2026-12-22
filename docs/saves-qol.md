@@ -34,6 +34,8 @@ the camp's and the hall's Save (`CampScreens.Save`) and the party menu's Save. A
   `NOTE:` is asked (24 characters; typed, or the letter grid for pad and mouse; Enter alone: no note).
 - **Game time:** the clock cells $49C6–$49CC as `Y.MM.DD HH:MM` (years elapsed, month and day from 0 as the cells
   count; the program shows no date).
+- **NOT STARTED** (s233): a save made in the party menu before Begin (script 0, every clock cell 0; PoR also interface state 0
+  and an empty script area, as script 0 is New Phlan's own) shows that word instead of an area and a time.
 - **Area names:** from the module only: the area of the save's script ($49F2), `areas/<script>.json`
   (`module-format.md` section 6). On the overland (location type 2–4; $49C5 is stale there) its `overland.name`, else its
   `mapNames` entry for the save's map ($49C5); then its `name`; else `AREA n` (n = $49F2; also for a module without
@@ -56,13 +58,18 @@ SAVED GAME, then on the lit row A, loads A (a click on the lit row runs the firs
   loop starts at script 17, so the row names script 17's area (`SaveBook.NewGameScript`; was `AREA 0`). SotSB's areas
   carry our own names since s169 (`SotsbAreaNames`, `re/sotsb-program-tables.md` section 4c). Saves, backups (with their note) and the qol sections as on PoR.
 
+- **PoD, Champions, Death Knights** (s207, s233): `PodAreaNames`, `CokAreaNames`, `DkkAreaNames`, the same way (tables in
+  `re/pod-program-tables.md` section 7, `re/cok-ecl.md` section 8, `re/dkk-ecl.md` "Area names"). The names count in the content
+  hash: a save made on an earlier import loads with the content note in the diagnostics.
+
 ## Slots K–Z
 
 Engine saves only, in `more/k.json` … `more/z.json`. The program's save routine only takes A–J (its stems are
 `CHRDATxn`), so such a save is built with the letter A and stored with **no slot letter** (`por.slot` null). The
 stems inside are never used (a Load reads the party from the save itself). **Export:** `goldbox-import save-export
 SAVE.json OUTDIR SLOT` must name a slot A–J for it (without one: "engine save has no slot letter: give one"); the
-member files are then named after that slot. A–J saves export as before.
+member files are then named after that slot. A–J saves export as before. In the Client: the character manager's EXPORT A SAVE
+GAME (`character-format.md` section 8), which picks a free letter for such a save.
 
 ## Backups
 
@@ -114,7 +121,7 @@ one vault.
 
 PoR saves only in camp and in the training hall. The 1992 shell's SAVE (MC) is standard on every game since step 18b
 merge step 12 (the SAVE ANYWHERE option is gone; an old settings file's key is ignored): the adventure menu (3D and
-overland, outside a fight, nothing pending) has a **SAVE** word (`ShellAdventure`), and takes **F5**, the pad's
+overland, outside a fight, nothing pending) has a **SAVE** word (`ShellAdventure`), and takes **F5** (S is SEARCH; decided s77), the pad's
 **right stick up** (the fight's up-right diagonal, not read on the command line), and a **SAVE GAME** row on the
 controls screen. PoD's SAVE runs its camp's save (the save page, or its slot menu, then the writer; `PodHooks.Save`). It runs the camp's
 Save (`CampScreens.Save`: the program's slot menu, or the save page) without the camp, then the command line's

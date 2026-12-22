@@ -34,6 +34,12 @@ public sealed partial class CharactersScreen : IScreen
     /// first needs it; null: none.</summary>
     public Func<IRulesCheck?>? CokCheck { get; init; }
 
+    /// <summary>The rules checks of a Silver Blades, a Pools of Darkness and a Death Knights character, asked for in the same way.</summary>
+    public Func<IRulesCheck?>? SotsbCheck { get; init; }
+    public Func<IRulesCheck?>? PodCheck { get; init; }
+    public Func<IRulesCheck?>? DkkCheck { get; init; }
+
+    private readonly Dictionary<string, IRulesCheck?> _askedRules = [];
     private IRulesCheck? _cokRules;
     private bool _cokAsked;
 
@@ -85,6 +91,9 @@ public sealed partial class CharactersScreen : IScreen
     /// <summary>The title of the page shown (tests).</summary>
     public string CurrentTitle => Current.Title;
 
+    /// <summary>The page's text lines (tests).</summary>
+    public IReadOnlyList<string> CurrentLines => Current.Lines;
+
     // ---------------------------------------------------------------------------------------------------------------
     // Pages
     // ---------------------------------------------------------------------------------------------------------------
@@ -100,6 +109,7 @@ public sealed partial class CharactersScreen : IScreen
         rows.Add(("TAKE IN THE PARTY MENU ROSTER", ImportRoster));
         rows.Add(("TAKE IN THE CLIENT SAVES", ImportSaves));
         rows.Add(("TAKE IN A GAME FOLDER", ImportGameFolder));
+        rows.Add(("EXPORT A SAVE GAME", ExportSaves));
         if (_lastDeleted is { } del)
             rows.Add(("UNDO THE DELETE", () => Undo(del)));
         rows.Add(("BACK", Back));
@@ -144,7 +154,7 @@ public sealed partial class CharactersScreen : IScreen
         rows.Add(("EDIT", () => Open(EditPage(c))));
         if (_lib.Versions(c.Id).Count > 0)
             rows.Add(("UNDO THE LAST CHANGE", () => Undo(c.Id)));
-        rows.Add(("DELETE", () => Open(new Page("DELETE " + c.Name.ToUpperInvariant() + "?",
+        rows.Add(("DELETE", () => Open(new Page("DELETE " + c.Name.TrimEnd().ToUpperInvariant() + "?",
             ["THE LIBRARY KEEPS A COPY: UNDO", "ON THE LIST BRINGS IT BACK."],
             [("YES, DELETE", () => Delete(c)), ("NO", Back)]))));
         rows.Add(("BACK", Back));
@@ -178,7 +188,7 @@ public sealed partial class CharactersScreen : IScreen
         var lines = issues.Count == 0
             ? new List<string> { $"LEGAL UNDER {check.Rules.ToUpperInvariant()} RULES." }
             : [.. issues.SelectMany(i => Wrap($"{i.Severity.ToUpperInvariant()}: {i.Field.ToUpperInvariant()}: {i.Message.ToUpperInvariant()}"))];
-        return new Page($"{check.Rules.ToUpperInvariant()} RULES: {c.Name.ToUpperInvariant()}", lines, [("BACK", Back)]);
+        return new Page($"{check.Rules.ToUpperInvariant()} RULES: {c.Name.TrimEnd().ToUpperInvariant()}", lines, [("BACK", Back)]);
     }
 
     private IRulesCheck? CheckFor(CharacterDocument c) => RulesFor(c.Native?.Format ?? PorCharacterCodec.FormatId);
@@ -195,14 +205,14 @@ public sealed partial class CharactersScreen : IScreen
             return new Page("TRANSFER", [.. Wrap(e.Message.ToUpperInvariant())], [("BACK", Back)]);
         }
         var lines = r.Changes.Count == 0 ? ["NOTHING CHANGES."] : r.Changes.SelectMany(x => Wrap(x.ToUpperInvariant())).ToList();
-        return new Page($"TO {target.ToUpperInvariant()}: {c.Name.ToUpperInvariant()}", lines,
+        return new Page($"TO {target.ToUpperInvariant()}: {c.Name.TrimEnd().ToUpperInvariant()}", lines,
         [
             ("APPLY", () =>
             {
                 _lib.Put(r.Character, "transfer", target, $"{r.Changes.Count} changes");
                 Back();
                 Refresh(c.Id);
-                _note = $"{c.Name.ToUpperInvariant()} MOVED TO {target.ToUpperInvariant()}.";
+                _note = $"{c.Name.TrimEnd().ToUpperInvariant()} MOVED TO {target.ToUpperInvariant()}.";
             }),
             ("CANCEL", Back),
         ]);
@@ -313,7 +323,7 @@ public sealed partial class CharactersScreen : IScreen
             PorCharacterFiles.WriteEngineRoster(_partyRoster, c);
             _lib.Put(c, "export", "por-party-roster");
             Refresh(c.Id);
-            _note = $"{c.Name.ToUpperInvariant()} IS IN THE PARTY MENU ROSTER.";
+            _note = $"{c.Name.TrimEnd().ToUpperInvariant()} IS IN THE PARTY MENU ROSTER.";
         }
         catch (Exception e) when (e is FormatException or IOException)
         {
@@ -328,7 +338,7 @@ public sealed partial class CharactersScreen : IScreen
         _pages.Clear();
         _pages.Push(Main());
         _selected = 0;
-        _note = $"{c.Name.ToUpperInvariant()} DELETED.";
+        _note = $"{c.Name.TrimEnd().ToUpperInvariant()} DELETED.";
     }
 
     private void Undo(string id)
@@ -337,7 +347,7 @@ public sealed partial class CharactersScreen : IScreen
         if (id == _lastDeleted)
             _lastDeleted = null;
         Refresh(id);
-        _note = back is null ? "NOTHING TO UNDO." : $"{back.Name.ToUpperInvariant()} RESTORED.";
+        _note = back is null ? "NOTHING TO UNDO." : $"{back.Name.TrimEnd().ToUpperInvariant()} RESTORED.";
     }
 
     // ---------------------------------------------------------------------------------------------------------------

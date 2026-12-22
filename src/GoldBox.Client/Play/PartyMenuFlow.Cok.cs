@@ -77,14 +77,14 @@ public sealed partial class PartyMenuFlow
         if (hooks.Hall is { } h0)
             h0.Memory.GameMode = 0;
         bool saved = false; // DS:5885
+        bool debug = false; // DS:7140, 0 at the routine's entry; J sets it
         bool[]? enabled = null;
         var rules = new HallRules
         {
             Before = () =>
             {
-                // DS:7140 (the debug flag) is set to 0 at the routine's entry; J (the word compare) is not offered here.
                 bool hall = (_cokGame?.Memory.Read(CokStartMenu.HallCell) ?? 0) != 0;
-                enabled = CokStartMenu.Enabled(Party.Current is not null, hall, enabled);
+                enabled = CokStartMenu.Enabled(Party.Current is not null, hall || debug, enabled);
             },
             Offered = e => CokItem(e) is { } k && enabled![(int)k],
             Picked = e =>
@@ -100,7 +100,7 @@ public sealed partial class PartyMenuFlow
             Create = CokCreate,
             Delete = () => Leaves(CokDrop),
             Modify = () => CokModifyEntry(),
-            Train = CokTrain,
+            Train = () => CokTrain(debug),
             ChangeClass = CokKnight,
             Add = IsDkk ? DkkAdd : CokAdd,
             Remove = () => Leaves(CokRemove),
@@ -156,7 +156,18 @@ public sealed partial class PartyMenuFlow
                     return;
                 PartySelection.SelectSotsb(Party, code == ChoiceRequest.NextMember ? PartySelection.SotsbDown : PartySelection.SotsbUp);
             },
-            HiddenKey = () => saved = false,
+            HiddenKey = () =>
+            {
+                // J (tpov_00a4:01b4): with ParamStr(2) equal to the word DS:896A it toggles DS:7140 and shows the on / off
+                // message (tpov_00e6:1827); else nothing. Death Knights' menu has no J: its word DS:DB8E is read by A
+                // (tpov_0054:0257) and the fight's Alt-X alone.
+                if (!IsDkk && GivenDebugWord(KT("DebugWord")))
+                {
+                    debug = !debug;
+                    _notice = KT(debug ? "FreeTrainingOn" : "FreeTrainingOff");
+                }
+                saved = false;
+            },
         };
         RunHall(rules);
     }

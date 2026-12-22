@@ -542,10 +542,7 @@ public sealed partial class EffectHandlers
                     t.HpRolled--;
                 if (t.Hp > 0)
                     t.Hp--;
-                // The counter is a byte; it sums HP lost since the last Restoration, at most the maximum, so 255 in the
-                // programs. Above 255 HP (wide-hp.md section 6) it saturates at 255 instead of wrapping [?] whole value.
-                if (t[CreatureField.DrainHp] < 0xFF)
-                    t[CreatureField.DrainHp]++;
+                t.DrainedHp++; // the program's byte; whole above 255 (wide-hp.md section 7)
             }
             if ((sbyte)t[CreatureField.LevelHighest] < 2)
             {

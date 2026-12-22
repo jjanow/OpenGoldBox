@@ -28,9 +28,9 @@ Result: **no point that changes play is left open.**
 ## Presentation or not play
 
 - The Amiga's pen order for icon colours and its frame pace (`dkk-amiga-art.md`): ours are DOS's.
-- Night sky and the wall sets 2 to 7 are not compared with a DOSBox-X screen; the program's routines agree.
+- Night sky and the wall sets 2 to 7: one view each compared with DOSBox-X in s233, no pixel differs (dkk-view3d.md section 6).
 - The demo (8C50): Begin with an empty party.
-- DS:837F, DS:BE74 (Champions' cell 6B37), 0x5E and 0xD5, the caster part's +0xCC: nothing found reads them.
+- DS:837F, 0x5E and 0xD5, the caster part's +0xCC: nothing found reads them.
 - What v1.10 changed against v1.0, v1.05 German: not compared; v1.10 is the rules base.
 - The Amiga save's field maps: saves come from the DOS version.
 

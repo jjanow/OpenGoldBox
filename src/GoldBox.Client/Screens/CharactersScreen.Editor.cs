@@ -25,6 +25,10 @@ public sealed partial class CharactersScreen
     /// <summary>The names of <see cref="SpellName"/> and <see cref="ItemName"/> are Death Knights' own.</summary>
     public bool DkkNames { get; init; }
 
+    /// <summary>The native format whose spells <see cref="SpellName"/> names past PoR's 56 (the running game's own), when it
+    /// is Curse, Silver Blades or Pools; null: numbers only there.</summary>
+    public string? NamesFormat { get; init; }
+
     private static bool IsDkk(CharacterDocument c) => c.Native?.Format == DkkCharacterCodec.FormatId;
 
     private static bool IsCok(CharacterDocument c) => c.Native?.Format == CokCharacterCodec.FormatId;
@@ -190,8 +194,8 @@ public sealed partial class CharactersScreen
         {
             int s = id;
             bool known = sp.Known.Contains(s);
-            // ids 1..56 are PoR's spells in both tables (Curse's 57..100 are its own: no names here); Champions' are its own
-            string name = IsCok(c) == CokNames && IsDkk(c) == DkkNames && (CokNames || DkkNames || s <= PorCharacterCodec.SpellCount) && SpellName?.Invoke(s) is { Length: > 0 } nm
+            // ids 1..56 are PoR's spells in every table but the Krynn games'; past them each game's are its own, named when that game runs
+            string name = IsCok(c) == CokNames && IsDkk(c) == DkkNames && (CokNames || DkkNames || s <= PorCharacterCodec.SpellCount || (NamesFormat is { } own && own == c.Native?.Format)) && SpellName?.Invoke(s) is { Length: > 0 } nm
                 ? nm.Trim().ToUpperInvariant() : "SPELL";
             rows.Add(($"{N(s),3} {Fit(name, 22),-22} {(known ? "KNOWN" : "-")}", Then(() => Edit(known ? $"spell-={N(s)}" : $"spell+={N(s)}"))));
         }

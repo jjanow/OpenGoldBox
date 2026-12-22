@@ -101,6 +101,9 @@ public sealed record HitPoints
     public int Current { get; init; }
     /// <summary>Max HP without the Constitution bonus (PoR 0xB1).</summary>
     public int Rolled { get; init; }
+    /// <summary>The most hit points before a level drain (PoD 0x17A, Death Knights 0x6A) when it is above 255; null: the
+    /// record byte kept with the character is the value.</summary>
+    public int? BeforeDrain { get; init; }
 }
 
 public sealed record Drain

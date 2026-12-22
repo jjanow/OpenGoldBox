@@ -65,7 +65,7 @@ public sealed partial class Fight
         AttackPosed?.Invoke(attacker);
         aRec.Other = defender;
         var outcome = new FightRules.AttackOutcome(false, defender[FightRules.InPlay] == 0, true, 0, 0);
-        int hpBefore = defender[FightRules.Hp];
+        int hpBefore = defender.Hp;
         if (ammo is not null)
             MissileFlight(attacker, defender, ammo);
         var weapon = SotsbWeapon(attacker);
@@ -212,7 +212,7 @@ public sealed partial class Fight
             State.AttacksMade[aRec[CombatRecord.AttackPhase]]++;
             attacks++;
             hits++;
-            HitSotsb(att, def, true, 3, (byte)(def[FightRules.Hp] + 5), 1);
+            HitSotsb(att, def, true, 3, def.Hp + 5, 1);
             FightRules.RemoveInvisibility(att, Effects); // tpov_0145:13b1
             att[CreatureField.Attacks] = 0;
             att[CreatureField.Attacks + 1] = 0;
@@ -269,7 +269,7 @@ public sealed partial class Fight
             int levels = (sbyte)attacker[FightRules.ThiefLevel] +
                          (sbyte)attacker[CreatureField.LevelsOld + 6] * EclMemory.SotsbSecondClassActive(attacker);
             byte times = (byte)((sbyte)((levels - 1) / 4) + 2);
-            State.PendingDamage = (byte)(State.PendingDamage * times);
+            State.PendingDamage = State.DamageCell(State.PendingDamage * times);
         }
         State.DamageFlags = 0;
     }
@@ -283,7 +283,7 @@ public sealed partial class Fight
     /// and, while still out of play, the map removal (<c>tpov_018b:0deb</c>, <see cref="CombatMap.Downed"/>); <b>no
     /// trigger 0x0D</b> (Curse runs it here).
     /// </summary>
-    private void HitSotsb(EclCharacter att, EclCharacter def, bool hit, int manner, byte damage, byte shown)
+    private void HitSotsb(EclCharacter att, EclCharacter def, bool hit, int manner, int damage, int shown)
     {
         var rec = Record(def);
         bool wasInPlay = def[FightRules.InPlay] != 0;

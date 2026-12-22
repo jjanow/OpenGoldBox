@@ -85,7 +85,7 @@ public sealed partial class PodAim(Fight fight, SpellTable spells)
         {
             1 => !t.HasEffect(1) && (EnemiesNearSeam?.Invoke(t, 1, false) ?? NearList(t, 1, false).Count) == 0,
             0x2A => !Current.HasEffect(0x31),
-            3 or 0x3A or 0x47 or 0x24 => r[0x1FC] < r[0xB2],
+            3 or 0x3A or 0x47 or 0x24 => t.Hp < t.HpMax,
             0x60 => (sbyte)r[0xAD] < 6 || (r[0x1A4] & 2) != 0,
             10 => false,
             0x41 or 0x0F => !t.HasEffect(0x11),

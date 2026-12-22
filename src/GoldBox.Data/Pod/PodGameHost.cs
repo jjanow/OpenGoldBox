@@ -7,7 +7,7 @@ namespace GoldBox.Data.Pod;
 /// The VM host of <see cref="PodGame"/> (PoD, docs/re/pod-explore.md section 5): the text window, menus and keys go to
 /// the player (<see cref="IPodPlayer"/>); LOADFILES' map and wall set, the clock (<c>tpov_00b2:02e7</c>), the random
 /// numbers, PROGRAM and the camp are the game's; COMBAT, SHOP, the camp menu, PROGRAM 0 and the sounds go to
-/// <see cref="PodHooks"/> (refused with a "NOT READ YET" line while a hook is unset). The entry points PoR's and Curse's
+/// <see cref="PodHooks"/> (refused with a "NO PROGRAM DATA" line while a hook is unset). The entry points PoR's and Curse's
 /// handlers use and PoD's do not reach are no-ops.
 /// </summary>
 public sealed class PodGameHost(PodGame game) : IEclHost
@@ -263,8 +263,8 @@ public sealed class PodGameHost(PodGame game) : IEclHost
         // the program says "dies" only above HP + 10, while the hit kills from HP + 10 on: an original bug, fixed
         // (docs/re/original-bugs.md "a script's damage that kills reads as a hit")
         string line = member.Hp + 10 <= dmg
-            ? "  " + member.Name + T("Msg.DamageDies")
-            : "  " + member.Name + T("Msg.DamageHitFor") + dmg.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ? "  " + member.NameInText + T("Msg.DamageDies")
+            : "  " + member.NameInText + T("Msg.DamageHitFor") + dmg.ToString(System.Globalization.CultureInfo.InvariantCulture)
               + T("Msg.DamagePoints");
         P.PrintReturn();
         P.PrintIn(line, false, 15);

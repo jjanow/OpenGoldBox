@@ -39,8 +39,14 @@ public sealed class ActionInput(InputBindings bindings)
 
     public InputBindings Bindings { get; set; } = bindings;
 
-    /// <summary>The device of the last key, button, stick push or click (prompts follow it). Starts on the keyboard.</summary>
+    /// <summary>The device of the last key, button, stick push or click (prompts follow it). Until the
+    /// first of them it is the pad when one is connected, else the keyboard.</summary>
     public InputDevice LastDevice { get; private set; } = InputDevice.Keyboard;
+
+    /// <summary>Some device was used: from then on <see cref="LastDevice"/> is the one used last.</summary>
+    private bool _used;
+
+    private void Used(InputDevice device) => (LastDevice, _used) = (device, true);
 
     /// <summary>Mouse position in frame pixels (null when outside the frame).</summary>
     public Point? MousePosition { get; private set; }
@@ -96,7 +102,7 @@ public sealed class ActionInput(InputBindings bindings)
     {
         _pressed.Add(a);
         _injected = true;
-        LastDevice = InputDevice.Mouse;
+        Used(InputDevice.Mouse);
     }
 
     /// <summary>
@@ -135,6 +141,8 @@ public sealed class ActionInput(InputBindings bindings)
         _newInput = null;
         _injected = false;
         WheelSteps = 0;
+        if (!_used)
+            LastDevice = pad.IsConnected ? InputDevice.Gamepad : InputDevice.Keyboard;
 
         // The physical keys, for the remap page: the first key new this frame, modifiers included, by its own name.
         NewPhysicalKey = null;
@@ -152,7 +160,7 @@ public sealed class ActionInput(InputBindings bindings)
         foreach (var k in keys.GetPressedKeys())
             if (_prevKeys.IsKeyUp(k) && !IsModifier(k))
             {
-                LastDevice = InputDevice.Keyboard;
+                Used(InputDevice.Keyboard);
                 // A Shift pressed in the same frame as a letter gives way to the letter (it only changes its case).
                 if (_newInput is null || (_newInput is (InputDevice.Keyboard, "LeftShift" or "RightShift") && !IsShift(k)))
                     _newInput = (InputDevice.Keyboard, Modified(keys, k.ToString()));
@@ -169,7 +177,7 @@ public sealed class ActionInput(InputBindings bindings)
                     controlsDown ??= b.ToString();
                 if (pad.IsButtonDown(b) && !_prevPad.IsButtonDown(b))
                 {
-                    LastDevice = InputDevice.Gamepad;
+                    Used(InputDevice.Gamepad);
                     // A Controls button is new input only when let go as a tap (below).
                     if (!isControls)
                         _newInput ??= (InputDevice.Gamepad, b.ToString());
@@ -187,8 +195,9 @@ public sealed class ActionInput(InputBindings bindings)
         bool controlsTap = _controlsPad.Update(controlsDown is not null, now);
 
         MousePosition = toFrame(mouse.Position);
-        if (mouse.Position != _prevMouse.Position && MousePosition is not null)
-            LastDevice = InputDevice.Mouse;
+        // Where the pointer already is on the first frame is no move.
+        if (_mouseSeen && mouse.Position != _prevMouse.Position && MousePosition is not null)
+            Used(InputDevice.Mouse);
         if (MousePosition is { } mp)
         {
             if (mouse.LeftButton == ButtonState.Pressed && _prevMouse.LeftButton == ButtonState.Released)
@@ -201,7 +210,7 @@ public sealed class ActionInput(InputBindings bindings)
         if (wheel != 0 && MousePosition is not null && _mouseSeen)
         {
             WheelSteps = wheel / 120 is var n and not 0 ? n : Math.Sign(wheel);
-            LastDevice = InputDevice.Mouse;
+            Used(InputDevice.Mouse);
         }
         _mouseSeen = true;
         // The middle button is no game gesture: only the debug tools read it (docs/debug-tools.md, the ECL monitor).
@@ -435,7 +444,7 @@ public sealed class ActionInput(InputBindings bindings)
             _newShifted = read.Shifted;
             _newShiftHeld = read.ShiftHeld;
             if (read.New is { } n)
-                LastDevice = n.Device;
+                Used(n.Device);
             return;
         }
         if (SkipPauses)

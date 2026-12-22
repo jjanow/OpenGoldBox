@@ -11,8 +11,8 @@ const string usage = """
            goldbox-import dkk GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
-           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR, Curse, PoD or Death Knights)
-           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; PoR, Curse or a SAVGAMx.PTY of PoD or Death Knights, by size)
+           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; any of the six games)
+           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; any of the six games, by size and MODULEDIR)
       por    Pool of Radiance (DOS): GAMEDIR is the player's game folder (ECL1.DAX …); OUTDIR must not exist or be
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
@@ -52,21 +52,12 @@ if (args is ["save-export", var saveJson, var exportDir, ..] && args.Length <= 4
     try
     {
         var engineSave = PorEngineSave.Read(saveJson);
-        var files = GoldBox.Data.Module.Pod.PodEngineSave.IsPod(engineSave)
-            ? GoldBox.Data.Module.Pod.PodEngineSave.ToOriginalFiles(engineSave, letter)
-            : GoldBox.Data.Module.Dkk.DkkEngineSave.IsDkk(engineSave)
-            ? GoldBox.Data.Module.Dkk.DkkEngineSave.ToOriginalFiles(engineSave, letter)
-            : GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(engineSave)
-            ? GoldBox.Data.Module.Cotab.CotabEngineSave.ToOriginalFiles(engineSave, letter)
-            : PorEngineSave.ToOriginalFiles(engineSave, letter);
-        Directory.CreateDirectory(exportDir);
-        foreach (var (name, _) in files)
-            if (File.Exists(Path.Combine(exportDir, name)))
-                throw new IOException($"{Path.Combine(exportDir, name)} exists; export into an empty folder");
-        foreach (var (name, bytes) in files)
-            File.WriteAllBytes(Path.Combine(exportDir, name), bytes);
-        Console.WriteLine($"{files.Count} files written to {Path.GetFullPath(exportDir)}: {string.Join(", ", files.Select(f => f.Name))}");
-        foreach (var cut in GoldBox.Data.Module.SavedHitPoints.Cuts(engineSave))
+        var plan = EngineSaveExport.Plan(engineSave, exportDir, letter);
+        if (plan.Existing.FirstOrDefault() is { } there)
+            throw new IOException($"{there} exists; export into an empty folder");
+        var written = EngineSaveExport.Write(plan, false);
+        Console.WriteLine($"{written.Count} files written to {Path.GetFullPath(exportDir)}: {string.Join(", ", written)}");
+        foreach (var cut in plan.Cuts)
             Console.WriteLine(cut); // HP above 255 written as 255 (wide HP; the DOS files hold one byte)
         return 0;
     }
@@ -108,6 +99,28 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
                 throw new IOException($"{outJson} exists");
             PorEngineSave.Write(outJson, dkkSave);
             Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({dkkSave.Party?.Count ?? 0} members; script {dkkSave.Script.Key.Id})");
+            return 0;
+        }
+        if (bytes.Length == GoldBox.Data.Module.Sotsb.SotsbSaveGame.Size)
+        {
+            // Silver Blades' and Champions' SAVGAMx.DAT have one size and one layout: the module names the game.
+            var krynnOrBlades = GameModule.OpenContent(moduleDir);
+            var identity = PorEngineSave.Identity(krynnOrBlades.Modules);
+            var beside = Path.GetDirectoryName(Path.GetFullPath(savgam))!;
+            var blades = krynnOrBlades.VmProfile == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13
+                ? GoldBox.Data.Module.Sotsb.SotsbEngineSave.FromFolders(bytes, savgam, identity, beside)
+                : krynnOrBlades.VmProfile == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12
+                ? GoldBox.Data.Module.Cok.CokEngineSave.FromFolders(bytes, savgam, identity, beside)
+                : throw new FormatException($"{savgam} is a Silver Blades or Champions of Krynn save; the module runs {krynnOrBlades.VmProfile.Name}");
+            // the records differ: a save beside the wrong game's module stops here
+            int size = blades.Vm == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name
+                ? GoldBox.Data.Module.Cok.CokSaveGame.RecordFileSize : GoldBox.Data.Module.Sotsb.SotsbSaveGame.RecordFileSize;
+            if (blades.Party?.Any(m => m.Raw.Length != size) == true)
+                throw new FormatException($"{savgam}'s members are not {size}-byte records: it is the other game's save");
+            if (File.Exists(outJson))
+                throw new IOException($"{outJson} exists");
+            PorEngineSave.Write(outJson, blades);
+            Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({blades.Party?.Count ?? 0} members; script {blades.Script.Key.Id})");
             return 0;
         }
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;

@@ -78,7 +78,8 @@ public static class ShellAdventure
         AdventureCommand.Encamp, AdventureCommand.Inv, AdventureCommand.Save,
     };
 
-    /// <summary>The word shown for <paramref name="command"/>.</summary>
+    /// <summary>The word shown for <paramref name="command"/>. Every word is taken by its first letter but SAVE:
+    /// S is SEARCH's, and SAVE's key is F5 (decided s77).</summary>
     public static string Word(AdventureCommand command) => command switch
     {
         AdventureCommand.Area => "AREA",

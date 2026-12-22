@@ -214,14 +214,31 @@ public sealed class AutomapSession
     /// <summary>The default export folder: <c>automap/</c> in the saves folder (<see cref="ClientSettings.SavesFolder"/>).</summary>
     public static string DefaultExportFolder => Path.Combine(ClientSettings.SavesFolder, "automap");
 
+    /// <summary>A map's title: the module's name of its place (<see cref="GoldBox.Data.Module.GameModule.MapPlace"/>); where areas of
+    /// different names share the map, the running area's for the party's own map; else "MAP n".</summary>
+    public static string MapTitle(IGameSession g, int id)
+    {
+        if (g.Content is not GoldBox.Data.Module.GameModule m)
+            return $"MAP {id}";
+        string? name = m.MapPlace(id)
+            ?? (CurrentMap(g) == id && m.AreaDocument(g.Vm.CurrentScript)?.Maps.Contains(id) == true ? g.PlaceName : null);
+        return name?.ToUpperInvariant() ?? $"MAP {id}";
+    }
+
+    /// <summary>A stitched area's title: the module's name of its script, with its part and level, else "AREA n".</summary>
+    public static string AreaTitle(IGameSession g, int area) => AutomapTracker.AreaName(area, g.Vm.Profile.AreaLoop, PlaceOf(g));
+
+    private static Func<int, string?>? PlaceOf(IGameSession g) => g.Content is GoldBox.Data.Module.GameModule m
+        ? s => GoldBox.Data.Module.AreaDocument.PlaceName(m.AreaDocument(s)?.Name) : null;
+
     /// <summary>
     /// The export's picture: the map (cells of 12 pixels, the party's arrow when it is the party's map, the overlay)
     /// and beside it the title and the notes (ID, square, text), in EGA colours and the small font.
     /// </summary>
     public static IndexedFrame ExportFrame(int id, AreaMap map, AutomapMapRecord? record, bool reveal, (int X, int Y, int Facing)? party,
-        AutomapOverlay overlay, GoldBox.Core.Ecl.Profiles.EclAreaLoopRules? rules = null)
+        AutomapOverlay overlay, string? title = null)
     {
-        var lines = new List<(string Text, byte Colour)> { ($"MAP {id}", AutomapRender.White), ("", 0) };
+        var lines = new List<(string Text, byte Colour)> { (title ?? $"MAP {id}", AutomapRender.White), ("", 0) };
         const int wrap = 29;
         foreach (var (x, y, n) in record?.Notes ?? [])
         {
@@ -242,7 +259,7 @@ public sealed class AutomapSession
     /// 8 pixels, the party's arrow when it is there, and the title and notes below.
     /// </summary>
     public static IndexedFrame ExportStitchedFrame(int area, AutomapStitchedRecord record, bool reveal, (int X, int Y, int Facing)? party,
-        AutomapOverlay overlay, GoldBox.Core.Ecl.Profiles.EclAreaLoopRules? rules = null)
+        AutomapOverlay overlay, string? title = null)
     {
         const int cell = 8, n = AutomapStitchedRecord.Size;
         int x0 = n, y0 = n, x1 = -1, y1 = -1;
@@ -253,7 +270,7 @@ public sealed class AutomapSession
         if (x1 < 0)
             (x0, y0, x1, y1) = (0, 0, 0, 0);
         int w = x1 - x0 + 1, h = y1 - y0 + 1;
-        var lines = new List<(string Text, byte Colour)> { ($"{AutomapTracker.AreaName(area, rules)}  SQUARES {x0},{y0} TO {x1},{y1}", AutomapRender.White) };
+        var lines = new List<(string Text, byte Colour)> { ($"{title ?? AutomapTracker.AreaName(area)}  SQUARES {x0},{y0} TO {x1},{y1}", AutomapRender.White) };
         foreach (var (x, y, note) in record.Notes)
             lines.Add(($"{(note.Id.Length > 0 ? note.Id : "*")} {x},{y} {note.Text}", AutomapRender.LightMagenta));
         int width = Math.Max(320, 8 + w * cell), height = 8 + h * cell + 6 + lines.Count * 7 + 4;
@@ -269,7 +286,7 @@ public sealed class AutomapSession
     {
         var here = StitchedHere(g);
         (int, int, int)? party = here is var (a, x, y, f) && a == area ? (x, y, f) : null;
-        var frame = State.Read(s => s.Stitched(area) is { } r ? ExportStitchedFrame(area, r, _settings.AutomapReveal, party, Overlay, g.Vm.Profile.AreaLoop) : null)
+        var frame = State.Read(s => s.Stitched(area) is { } r ? ExportStitchedFrame(area, r, _settings.AutomapReveal, party, Overlay, AreaTitle(g, area)) : null)
             ?? throw new IOException($"area {area} not recorded");
         Directory.CreateDirectory(ExportFolder);
         var path = Path.Combine(ExportFolder, string.Create(CultureInfo.InvariantCulture,
@@ -284,7 +301,7 @@ public sealed class AutomapSession
         var map = MapOf(g, id) ?? throw new IOException($"map {id} not found");
         var p = g.Memory.Position;
         (int, int, int)? party = CurrentMap(g) == id ? (p.X, p.Y, p.Facing) : null;
-        var f = State.Read(s => ExportFrame(id, map, s.Map(id), _settings.AutomapReveal, party, Overlay));
+        var f = State.Read(s => ExportFrame(id, map, s.Map(id), _settings.AutomapReveal, party, Overlay, MapTitle(g, id)));
         Directory.CreateDirectory(ExportFolder);
         var path = Path.Combine(ExportFolder, string.Create(CultureInfo.InvariantCulture,
             $"map-{id:D2}-{DateTime.Now:yyyyMMdd-HHmmss}.png"));

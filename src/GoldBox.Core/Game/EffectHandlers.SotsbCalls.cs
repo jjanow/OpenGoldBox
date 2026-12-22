@@ -22,7 +22,7 @@ public interface ISotsbEffectCalls
     void AddWithMessage(EclCharacter c, byte id, ushort minutes, byte param, bool onRemove, bool saved, bool negates,
         string text);
     /// <summary><c>tpov_0145:1d84(saved, reduction, damage, creature)</c>: non-weapon damage.</summary>
-    void Damage(EclCharacter c, byte damage, byte reduction, bool saved);
+    void Damage(EclCharacter c, int damage, byte reduction, bool saved);
     /// <summary><c>tpov_0151:173f(pause, row, text, creature)</c>: the message line.</summary>
     void Line(EclCharacter c, string text, int row, bool pause);
     /// <summary><c>tpov_0151:270f(text, flag, creature)</c>: the effect message (in a fight with the creature's flash).</summary>
@@ -112,7 +112,7 @@ public sealed partial class EffectHandlers
             bool negates, string text) =>
             fx.SotsbAddEffectWithMessage(c, id, minutes, param, onRemove, saved, negates, text);
 
-        public void Damage(EclCharacter c, byte damage, byte reduction, bool saved) =>
+        public void Damage(EclCharacter c, int damage, byte reduction, bool saved) =>
             fx.NonWeaponDamage(c, damage, reduction, saved); // tpov_0145:1d84 (SotsbNonWeaponDamage, matched s156)
 
         public void Line(EclCharacter c, string text, int row, bool pause) => fx.CotabLine(c, text, row, pause);

@@ -18,7 +18,7 @@ public interface ISotsbFixCalls
     /// <summary><c>tpov_0151:173f</c>(1, 10, text, creature): the member's name and the text, a pause.</summary>
     void Message(EclCharacter c, SotsbCampFix.Said text);
     /// <summary><c>tpov_0145:21bf</c>(0, amount, creature): the heal; true when it took.</summary>
-    bool Heal(EclCharacter c, byte amount);
+    bool Heal(EclCharacter c, int amount);
     /// <summary><c>tpov_010c:0d25</c>(0): the camp's rest loop, quiet, for the rest time just set; true when it was
     /// interrupted.</summary>
     bool Rest();
@@ -399,7 +399,7 @@ public sealed class SotsbCampFix(Func<int, int> random, ISotsbFixCalls calls, IR
             int n = c.HpMax - c.Hp;
             if (f.Pool < n)
                 n = f.Pool;
-            if (n != 0 && calls.Heal(c, (byte)n) && n <= f.Pool)
+            if (n != 0 && calls.Heal(c, n) && n <= f.Pool)
                 f.Pool -= n;
         }
     }

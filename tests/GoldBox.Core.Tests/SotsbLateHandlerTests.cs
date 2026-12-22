@@ -5,7 +5,7 @@ using GoldBox.Core.Game;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// SotSB's effect handlers read last (s156, lane X; docs/re/sotsb-party.md §6) against the program:
+/// SotSB's effect handlers read last (s156, lane X; docs/re/sotsb-party.md section 6) against the program:
 /// <c>tools/scripts/sotsb_handler_oracle.py GAMEDIR --late</c>, private fixture <c>sotsb/program-v1.30/handlers_late.json</c>.
 /// Also the ageing test at a fight's end (<see cref="SotsbAging"/>) and the effect texts' catalogue keys.
 /// </summary>
@@ -54,7 +54,7 @@ public class SotsbLateHandlerTests
         public void Add(EclCharacter x, byte id, ushort minutes, byte param, bool onRemove) => Log.Add($"add,{id}");
         public void AddWithMessage(EclCharacter x, byte id, ushort minutes, byte param, bool onRemove, bool saved,
             bool negates, string text) => Log.Add($"addmsg,{id}");
-        public void Damage(EclCharacter x, byte damage, byte reduction, bool saved) => Log.Add($"damage,{damage}");
+        public void Damage(EclCharacter x, int damage, byte reduction, bool saved) => Log.Add($"damage,{damage}");
         public void Line(EclCharacter x, string text, int row, bool pause)
         {
             Log.Add($"line,{(pause ? 1 : 0)},{row},{Who(x)}");

@@ -177,7 +177,7 @@ public static class CharacterView
         var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true }; // the heal draws no random number
         var r = CotabPaladin.Heal(paladin, target, heal ?? ((who, amount) => fx.CotabRestoreHitPoints(who, amount, false)));
         if (target is not null)
-            RowMessage(t, Cut40(target.Name.ToUpperInvariant()
+            RowMessage(t, Cut40(target.NameInText.ToUpperInvariant()
                 + x[r == CotabAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
         t.RosterDrawn();
         return r;
@@ -207,7 +207,7 @@ public static class CharacterView
                     who.Effects.RemoveAll(e => e.Length > 0 && e[0] == id);
             });
         if (r == CotabAbilityResult.Cured && target is not null)
-            RowMessage(t, Cut40(target.Name.ToUpperInvariant() + x[CombatMsg.ViewCured]));
+            RowMessage(t, Cut40(target.NameInText.ToUpperInvariant() + x[CombatMsg.ViewCured]));
         t.RosterDrawn();
         return r;
     }
@@ -224,7 +224,7 @@ public static class CharacterView
         var r = SotsbPaladin.Heal(paladin, target, (who, amount) => fx.SotsbRestoreHitPoints(who, amount, false),
             (c, id, m, p, f) => EffectHandlers.AddEffect(c, id, m, p, f));
         if (target is not null)
-            RowMessage(t, Cut40(target.Name.ToUpperInvariant()
+            RowMessage(t, Cut40(target.NameInText.ToUpperInvariant()
                 + x[r == SotsbAbilityResult.Healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
         t.RosterDrawn();
         return r;
@@ -259,9 +259,9 @@ public static class CharacterView
             },
             (c, id, m, p, f) => EffectHandlers.AddEffect(c, id, m, p, f));
         if (r == SotsbAbilityResult.Cured && target is not null)
-            RowMessage(t, Cut40(target.Name.ToUpperInvariant() + x[CombatMsg.ViewCured]));
+            RowMessage(t, Cut40(target.NameInText.ToUpperInvariant() + x[CombatMsg.ViewCured]));
         else if (r == SotsbAbilityResult.CuredHealthy)
-            RowMessage(t, Cut40(paladin.Name.ToUpperInvariant() + x[CombatMsg.SotsbViewCuresHealthy]));
+            RowMessage(t, Cut40(paladin.NameInText.ToUpperInvariant() + x[CombatMsg.SotsbViewCuresHealthy]));
         t.RosterDrawn();
         return r;
     }
@@ -278,7 +278,7 @@ public static class CharacterView
         {
             var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true, Cok = true, Dkk = true };
             healed = FightItemScreens.LayOnHandsDkk(fx, paladin, target);
-            RowMessage(t, Cut40(target.Name.ToUpperInvariant() + x[healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
+            RowMessage(t, Cut40(target.NameInText.ToUpperInvariant() + x[healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
         }
         t.RosterDrawn();
         return healed;
@@ -346,7 +346,8 @@ public static class CharacterView
     /// View's Drop (0x234E1, then the money lines 0x21547): until no money is left or the player leaves the coin list, a
     /// coin kind and an amount (at most what is held; 0x2568A: coins and weight down, the pool up in a shop or the
     /// loot step). Returns the character as the page now shows it: <paramref name="shownBefore"/>'s bytes with the new
-    /// money words, since the loop redraws only the money lines (encumbrance and the rest keep their old values).
+    /// money words and encumbrance (the program redraws only the money lines and leaves the old encumbrance until the page is
+    /// opened again; fixed, original-bugs.md).
     /// </summary>
     internal static EclCharacter DropMoney(TradeContext t, EclCharacter c, Venue venue,
         Func<EclCharacter, IReadOnlyList<int>, CoinTexts?, (int Kind, ushort Amount)?> coins, EclCharacter shownBefore)
@@ -356,6 +357,7 @@ public static class CharacterView
         {
             for (int k = 0; k < FightItemScreens.CoinKinds; k++)
                 FightItemScreens.SetCoins(shown, k, FightItemScreens.Coins(c, k));
+            shown.SetWord(CreatureField.Encumbrance, c.Word(CreatureField.Encumbrance));
         }
         while (true)
         {
@@ -581,7 +583,7 @@ public static class CharacterView
                 BoxBlank(t);
                 return false;
             case true:
-                var name = c.Name.ToUpperInvariant();
+                var name = c.NameInText.ToUpperInvariant();
                 d.Text.ClearRect(BoxLeft, BoxTop, BoxRight, BoxBottom);
                 d.Text.Put(BoxTop, BoxLeft, name, CombatChooser.NameColour(c)); // START 0x23B6 at (1, 21)
                 d.Text.MoveTo(BoxLeft + name.Length + 1, BoxTop);               // DS:5E24 = name length + 2
@@ -761,6 +763,7 @@ public static class CharacterView
             {
                 for (int k = 0; k < FightItemScreens.CoinKinds; k++)
                     FightItemScreens.SetCoins(shown, k, FightItemScreens.Coins(c, k));
+                shown.SetWord(CreatureField.Encumbrance, c.Word(CreatureField.Encumbrance));
                 var kinds = FightItemScreens.KindsHeld(c);
                 if (coins(shown, kinds, texts) is not { } p || !kinds.Contains(p.Kind))
                 {

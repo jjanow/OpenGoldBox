@@ -266,7 +266,7 @@ public sealed class DkkFightProgramTests
             fight.Record(all[i])[CombatRecord.FlankCount] = b[0xF];
             fight.Record(all[i])[CombatRecord.Facing] = b[9];
         }
-        byte got = fight.WeaponDamageCok(all[0], all[1], Int(k, "phase"));
+        int got = fight.WeaponDamageCok(all[0], all[1], Int(k, "phase"));
         var want = k.GetProperty("log").EnumerateArray().Select(l => $"{l[0].GetInt32()} {l[1].GetInt32()}");
         return got == Int(k, "damage") && fight.State.DamageFlags == Int(k, "flags") && rng.Seed == Seed(k, "after") && want.SequenceEqual(log.Lines)
             ? null : $"{got} want {Int(k, "damage")}";

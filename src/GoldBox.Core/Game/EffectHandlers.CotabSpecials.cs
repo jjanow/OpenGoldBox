@@ -197,7 +197,7 @@ public sealed partial class EffectHandlers
         }
         CotabFly(c, o, FlightAnimation.AcidBreath);
         bool saved = SavingThrow(o, 3, 0);
-        NonWeaponDamage(o, kind == CombatSpit.Acid ? c[HpMax] : (byte)7, 2, saved);
+        NonWeaponDamage(o, kind == CombatSpit.Acid ? c.HpMax : 7, 2, saved);
     }
 
     /// <summary>
@@ -241,8 +241,8 @@ public sealed partial class EffectHandlers
         RemoveInvisibility(c);
         F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)ax, (sbyte)(byte)ay));
         bool rebound = false;
-        s.CotabBoltHit(ref rebound, 0, 3, c[HpMax], s.Aim.X, s.Aim.Y);
-        s.CotabBolt(false, 3, c[HpMax], 10);
+        s.CotabBoltHit(ref rebound, 0, 3, c.HpMax, s.Aim.X, s.Aim.Y);
+        s.CotabBolt(false, 3, c.HpMax, 10);
         if (node is not { Length: > 3 })
             Diag("(b) degenerate: handler 0x58 with a nil record reads 0000:0003; nothing done");
         else if (node[3] > 0xFD)
@@ -309,11 +309,11 @@ public sealed partial class EffectHandlers
                 continue;
             if (Cok)
             {
-                BreathDamage(t, (byte)c.HpMax, D4Save(t, 3, 0)); // CoK tpov_00ba:5227: the byte +0x62
+                BreathDamage(t, c.HpMax, D4Save(t, 3, 0)); // CoK tpov_00ba:5227: the byte +0x62
                 continue;
             }
             bool saved = SavingThrow(t, 3, 0);
-            NonWeaponDamage(t, c[HpMax], 2, saved);
+            NonWeaponDamage(t, c.HpMax, 2, saved);
         }
         node[3]--;
         if (Cok)

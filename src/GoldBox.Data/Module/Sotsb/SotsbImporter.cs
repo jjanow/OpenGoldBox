@@ -37,6 +37,8 @@ public static class SotsbImporter
         var im = DaxImport.Begin(game, outDir);
         var report = im.Report;
 
+        im.Expect(DaxImport.PerDisk(1, GameProfiles.Sotsb.Disks, "ECL#.DAX", "GEO#.DAX", "WALLDEF#.DAX"));
+        im.Expect(["MON1CHA.DAX"]);
         im.Scripts();
         im.Maps();
         foreach (var (id, block) in im.ScriptBlocks.OrderBy(kv => kv.Key))

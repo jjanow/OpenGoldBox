@@ -49,22 +49,23 @@ public sealed partial class ClientPlayer : IPodPlayer
     void IPodPlayer.BottomLine(string text, byte ink, int milliseconds) =>
         runner.Ask(new DelayRequest(TimeSpan.FromMilliseconds(milliseconds)) { BottomLine = (text, ink) });
 
-    /// <summary>The flows not built yet ("SHOP", ...) that a script reached, in order.</summary>
+    /// <summary>The screens refused for want of the game's program data ("SHOP", ...), in order.</summary>
     public List<string> Refusals { get; } = [];
 
-    /// <summary>A flow the game does not run yet: said on the bottom row until a key.</summary>
+    /// <summary>A screen the module cannot run because it was made without the game's program (no rules files or kit): said on
+    /// the bottom row until a key. An imported game has them all, so no screen of a released game answers this (s233).</summary>
     public void Refused(string what)
     {
         Refusals.Add(what);
-        Log.Add($"{what} is not read yet [?]");
+        Log.Add($"{what} needs the game's program data, which this module lacks");
         Console.Error.WriteLine(Log[^1]);
         runner.Ask(new KeyRequest(RefusalLine(what)));
     }
 
-    /// <summary>The refusal as the bottom row shows it: "WHAT: NOT READ YET", cut at 40 columns.</summary>
+    /// <summary>The refusal as the bottom row shows it: "WHAT: NO PROGRAM DATA", cut at 40 columns.</summary>
     public static string RefusalLine(string what)
     {
-        var line = $"{what.ToUpperInvariant()}: NOT READ YET";
+        var line = $"{what.ToUpperInvariant()}: NO PROGRAM DATA";
         return line.Length <= 40 ? line : line[..40];
     }
 

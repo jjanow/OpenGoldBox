@@ -136,4 +136,37 @@ public class CharacterEditorTests
         for (int t = 0; t < 128; t++)
             Assert.Equal(new GoldBox.Core.Game.TreasureMaker(null).Make((byte)t, _ => 0)[0x35], ItemIdentification.UnidentifiedMask(t));
     }
+
+    /// <summary>Silver Blades: a scroll bundle's count is kept to the scrolls that follow it, whatever is removed.</summary>
+    [Fact]
+    public void A_scroll_bundle_keeps_its_count_to_its_scrolls()
+    {
+        static CharacterItem Item(int type, int count, int value) =>
+            new() { Table = SotsbCharacterCodec.TableId, Type = type, Count = count, Value = value };
+        var c = new SotsbCharacterCodec().Decode(new NativeCharacter(SotsbCharacterCodec.Template(), [], [])) with
+        {
+            Items = [Item(1, 0, 1), Item(0x49, 2, 2), Item(0x27, 0, 3), Item(0x27, 0, 4), Item(5, 0, 5)],
+        };
+        static string List(CharacterDocument d) => string.Join(' ', d.Items.Select(i => $"{i.Value}:{i.Count}"));
+        CharacterDocument Remove(CharacterDocument d, int n) => CharacterEditor.Apply(d, [$"item-={n}"]).Character;
+        Assert.Equal("2:2 3:0 4:0 5:0", List(Remove(c, 1)));
+        Assert.Equal("1:0 5:0", List(Remove(c, 2)));
+        Assert.Equal("1:0 2:1 4:0 5:0", List(Remove(c, 3)));
+        Assert.Equal("1:0 2:1 3:0 5:0", List(Remove(c, 4)));
+        Assert.Equal("1:0 5:0", List(Remove(Remove(c, 3), 3)));
+        Assert.Equal("1:0 2:2 3:0 4:0", List(Remove(c, 5)));
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(c, ["item.2.count=1"]));
+    }
+
+    /// <summary>Silver Blades and Pools characters learn every spell their own record holds, not PoR's 56.</summary>
+    [Fact]
+    public void Silver_Blades_and_Pools_have_their_own_spell_and_money_limits()
+    {
+        var sotsb = new SotsbCharacterCodec().Decode(new NativeCharacter(SotsbCharacterCodec.Template(), [], []));
+        var pod = new PodCharacterCodec().Decode(new NativeCharacter(PodCharacterCodec.Template(), [], []));
+        Assert.Equal(SotsbCharacterCodec.SpellCount, CharacterEditor.Apply(sotsb, ["spells=all"]).Character.Spells.Known.Count);
+        Assert.Equal(PodCharacterCodec.SpellCount, CharacterEditor.Apply(pod, ["spells=all"]).Character.Spells.Known.Count);
+        Assert.Throws<ArgumentException>(() => CharacterEditor.Apply(sotsb, [$"spell+={SotsbCharacterCodec.SpellCount + 1}"]));
+        Assert.Equal(PodCharacterCodec.MoneyKinds, CharacterEditor.LimitsOf(pod).MoneyKinds);
+    }
 }

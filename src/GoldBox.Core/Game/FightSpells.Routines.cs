@@ -507,7 +507,7 @@ public sealed partial class FightSpells
     /// the cell: DS:6819 = 0x0C, it saves vs. <paramref name="saveType"/> (modifier 0) and takes the damage as
     /// non-weapon damage, halved when saved; DS:6819 = 0.
     /// </summary>
-    private bool BoltHit(int x, int y, byte damage, int saveType)
+    private bool BoltHit(int x, int y, int damage, int saveType)
     {
         if (_fight?.Geometry is not CombatMap map)
         {
@@ -538,7 +538,7 @@ public sealed partial class FightSpells
     /// distance (the line's total, not the step since the last hit: a quirk), at least 0. Without a rebound the walk
     /// goes on along the same line, else a new line starts. DS:6820 = 0 at the end.
     /// </summary>
-    private void Bolt(int length, byte damage, int saveType, bool reboundBonus)
+    private void Bolt(int length, int damage, int saveType, bool reboundBonus)
     {
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {
@@ -629,9 +629,8 @@ public sealed partial class FightSpells
         Aim = (ax, ay);
         Effects.RemoveInvisibility(c); // 0x2A1C1
         F.Flight?.Invoke(FlightAnimation.Bolt(px, py, ax, ay)); // 0x2A1C6–0x2A1E4
-        // The program passes the byte 0x32 as the damage of both calls (byte parameters, as BoltHit / Bolt here): a
-        // breather with max HP above 255 breathes the saturated byte, 255 (docs/re/wide-hp.md section 3 point 2).
-        byte damage = (byte)Math.Min(c.HpMax, 255);
+        // The program passes the byte 0x32 as the damage of both calls; whole above 255 (docs/re/wide-hp.md section 7).
+        int damage = c.HpMax;
         BoltHit(ax, ay, damage, 3); // 0x2A202
         Bolt(10, damage, 3, false); // 0x2A217
     }
@@ -700,12 +699,12 @@ public sealed partial class FightSpells
     {
         if (t[CreatureField.DrainLevels] == 0)
             return;
-        byte g = (byte)(t[CreatureField.DrainHp] / t[CreatureField.DrainLevels]);
+        int g = t.DrainedHp / t[CreatureField.DrainLevels];
         if (RestorationAsProgram) // the program's byte sums (a maximum past 255 wraps)
         {
-            t[EffectHandlers.HpMax] += g;
-            t[FightRules.Hp] += g;
-            t[EffectHandlers.HpRolled] += g;
+            t[EffectHandlers.HpMax] += (byte)g;
+            t[FightRules.Hp] += (byte)g;
+            t[EffectHandlers.HpRolled] += (byte)g;
         }
         else
         {
@@ -713,7 +712,7 @@ public sealed partial class FightSpells
             t.Hp += g;
             t.HpRolled += g;
         }
-        t[CreatureField.DrainHp] -= g;
+        t.DrainedHp -= g;
         t[CreatureField.DrainLevels]--;
         int best = 0x0D, cls = -1, min = 0x989680;
         for (int k = 0; k < 8; k++)
@@ -801,7 +800,7 @@ public sealed class SpellGlobals
     /// <summary>The values the EXEPACK unpacker leaves at DS:4844 / DS:4845 (START.EXE v1.3).</summary>
     public const byte StartDs4844 = 100, StartDs4845 = 11;
 
-    public byte Ds4844 { get; set; } = StartDs4844;
+    public int Ds4844 { get; set; } = StartDs4844;
     public byte Ds4845 { get; set; } = StartDs4845;
 
     /// <summary>

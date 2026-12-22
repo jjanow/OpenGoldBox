@@ -1015,7 +1015,7 @@ public class PartyMenuScreenTests
     /// <summary>
     /// View's Drop (0x234E1, DOSBox-X s39 in the camp): the coin list over the page (prompt, Exit lit; Return takes the
     /// row), the amount typed, the coin list again until Escape; View then opens on Items (0x2D669 stored 1 in the
-    /// cell), and the page keeps the old encumbrance (only the money lines are redrawn, 0x21547).
+    /// cell), and the coin list shows the new encumbrance (the program redraws only the money lines, 0x21547: fixed, s233).
     /// </summary>
     [PorFact]
     public void View_drop_goes_through_the_coin_list()
@@ -1036,7 +1036,8 @@ public class PartyMenuScreenTests
         r.Key(Keys.Enter);
         Assert.Equal(before - 1, FightItemScreens.Coins(me, kind));
         Assert.Equal(weight - 1, me.Word(0x102));
-        Assert.IsType<CharacterPageRequest>(r.Runner.Pending); // the coin list again
+        coins = Assert.IsType<CharacterPageRequest>(r.Runner.Pending); // the coin list again
+        Assert.Equal(weight - 1, coins.Sheet!.Word(0x102));
         r.Key(Keys.Escape);
         var page = Assert.IsType<SheetRequest>(r.Runner.Pending);
         Assert.Equal(2, r.Flow.Highlight.Index);               // View comes back with DROP lit

@@ -174,6 +174,13 @@ public static class CotabPictures
     }
 
     /// <summary>
+    /// The redraw's mode 1 (<c>tpov_00ed:2a29</c>, the shop and temple): with PIC 80 loaded (the towns of scripts 80 and 81)
+    /// its first frame at (3, 3), else the last head + body. COMBAT's last redraw then leaves the screen alone in mode 3, so
+    /// the town's picture stays up after the venue too.
+    /// </summary>
+    public static bool VenueShowsPicture(EclMemory m) => Applies(m) && m.LoadedPicture == KeepsScreen;
+
+    /// <summary>
     /// The redraw <c>tpov_00ed:2a29</c>'s outdoor mode (DS:4FD3 = 3): DS:759A := 1, then the view redraw only while
     /// DS:72A4 ≠ 0x50. Other modes draw their own layout (the 3D one, the camp's): no big picture stays on the screen;
     /// mode 2 loads the camp's PIC 29 and mode 6 the loot's PIC 1 (DS:72A4).

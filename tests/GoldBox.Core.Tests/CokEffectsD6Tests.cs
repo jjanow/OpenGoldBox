@@ -125,7 +125,7 @@ public class CokEffectsD6Tests
         map.SetSlotSize(2, 1);
         map.SetSlotCreature(3, wait);
         map.Rebuild();
-        var got = new List<(EclCharacter, byte)>();
+        var got = new List<(EclCharacter, int)>();
         var fx = new EffectHandlers(_ => 0)
         {
             Cotab = true, Cok = true, InCombat = true, List = () => [c, foe, wait], Geometry = map,

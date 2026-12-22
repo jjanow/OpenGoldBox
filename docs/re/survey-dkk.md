@@ -53,7 +53,7 @@ record is shared. In `COMSPR`, CoK's blocks 3, 5, 8 and 25 (and +128) recur here
 
 ## 2. Maps (GEO)
 
-19 blocks of 1,026 bytes, the size of every other Gold Box map block; the layout was not decoded further here `[?]`.
+19 blocks of 1,026 bytes, the size of every other Gold Box map block; four planes of 256 behind a first word the loader ignores (`dkk-records.md` "GEO").
 
 ## 3. ECL
 
@@ -183,7 +183,7 @@ Field map, read from the CoK import's copy table (`tpov_005a:10d7`), CoK offset 
 | 0x188 | 17 | rec 0xC7 | status bytes 0xC7, 0xC8 |
 | 0x1E | 58 | wiz 0x00 | memorised spells (room for 74) |
 | 0x63 | 107 | wiz 0x4A | known spells (room for 114) |
-| 0x11C | 4 × 5 | wiz 0xBC | spell slots, now 4 lists × 8 levels (cleric, druid, `[?]`, mage) |
+| 0x11C | 4 × 5 | wiz 0xBC | spell slots, now 4 lists × 8 levels (cleric, druid, special, mage: `dkk-camp.md` section 1) |
 
 **Money**: only steel, gems and jewelry are left; the silver, copper, bronze and platinum words are not imported. NPC
 flag byte: rec 0x3E.
@@ -258,7 +258,7 @@ Percent = share of the unit's instructions in CoK pairs.
 | 004b | 0058 | 005f | 49 | fight start, encounter |
 | 004e | 005b | 0062 | 43 | combat AI (71% paired with PoD) |
 | 0051 | 005e | 0065 | 53 | combat map, placement |
-| 0054 | `[?]` | 0068 | | exploring (91% paired with PoD) |
+| 0054 | 0092 | 0068 | | exploring: steps, doors, explore commands (91% paired with PoD) |
 | 0057 | 009a | 006b | 59 | camp |
 | 005a | 009e | 006e | 43 | save, load, characters |
 | 0061 | 00a4 | 0075 | 27 | creation, menus, training |
@@ -267,17 +267,17 @@ Percent = share of the unit's instructions in CoK pairs.
 | 0089 | 0088 | 00a1 | 16 | combat turn, attack, cast |
 | 0092 | 00a8 | 00aa | 39 | character view, items |
 | 009a | 00af | | 100 | clock, moons |
-| 009d | 00b3 | | 64 | `[?]` |
+| 009d | 00b3 | 00b5 | 64 | money: pool, share, take, appraise |
 | 00a3 | 00ba | 00bb | 43 | spells, monster specials (70 routines unpaired) |
 | 00c5 | 00db | 00e2 | 90 | effect dispatch and checks |
 | 00cf | 00e6 | 00ec | 85 | party and common routines |
 | 00e2 | 0096 | | 84 | overland |
 | 00e5 | 00f7 | | 30 | class recalculation |
 | 00e9 | 00fd | 0108 | 43 | text and menus |
-| 00ef | 0102 | | 100 | `[?]` |
+| 00ef | 0102 | | 100 | view and overland redraw |
 | 00f2 | 0105 | 0111 | 89 | pictures |
 | 00f7 | 010b | 012a | 35 | map and wall sets |
-| 00fd | 0111 | 0130 | 100 | `[?]` |
+| 00fd | 0111 | 0130 | 100 | fight: area search, line walk |
 | 0102 | 0116 | 0135 | 76 | 3D view |
 | 010b | 011f | | 100 | combat icons |
 | 0184 | 01c3 | | 32 | 8x8 tiles |
@@ -317,7 +317,7 @@ and 0184 (PoD's wall sets).
 
 - **v1.0 → v1.10**: only the program changed, exactly as CoK v1.1 → v1.2 and in the same week of August 1992. `START.EXE`
   77,137 (TP 5.5) → 74,299 (TP 6.0, EXEPACK); `GAME.OVR` 258,772 (TPOV, 1991-02-27) → 252,469 (FBOV, 1992-08-12). The
-  other 76 files are byte-identical. What the program change fixes `[?]`.
+  other 76 files are byte-identical. What the program change fixes was not compared: v1.10 is the rules base.
 - **v1.0 → German v1.05**: `ECL1–3`, `GAME.OVR` 259,931, `START.EXE` 92,144 and `MON1CHA/ITM/SPC/WIZ` differ; everything
   else is identical.
 - **What TOSEC's `[m]` is**: only the disk level. The boot sector's OEM name is `Z DS3.2` (a Zenith DOS format), there is no
@@ -345,12 +345,12 @@ sets 2 and 3, the shared files again and `Save/`.
   56 of 64, MON1ITM 11 of 17, MON1SPC 50 of 52, MON1WIZ 12 of 14. In the four monster records looked at (25, 42, 50, 97),
   the bytes that differ are pointers, except experience in 25, 42 and 97.
 - **Art**: `.DAA` files (one wall-tile file `8x8d1.daa` for all sets, one `BACK1`, one `CPIC1`, `PIC1–2`, `BIGPIC1–2`, `SPRIT1`,
-  `globals`), and ILBM titles. The index looks like CoK's 9-byte entries `[?]` (`8x8d1.daa`: 0x0119 bytes, id 1, raw
+  `globals`), and ILBM titles. The index has CoK's 9-byte entries, 6-byte ones for PIC and SPRIT (`dkk-amiga-art.md`; `8x8d1.daa`: 0x0119 bytes, id 1, raw
   0x4905). Start from `cok-amiga-art.md`.
 - **Sound**: `sound/` has IFF samples, `soundData`, `periodTable` and `.smu` songs (`krynn`, `action`, `horror`, `lordsoth`,
   `sorrow`, `undead`, `victory`); `krynn.smu` is a standard IFF SMUS file. CoK's Amiga player (sound.md section 14) is the lead.
 - **Save**: `.gam` 232, `.wiz` 220, `.jnk` 72 per item, `.eff` 10 each, `savgamA.pty` 2,925, `vaultA.dat` 12: the DOS records
-  re-laid as in CoK's port. Field maps `[?]`.
+  re-laid as in CoK's port. Field maps not read: saves come from the DOS version (not play).
 - Also held: a WHDLoad v1.1 archive and disk 2 only of a German v1.2; neither was opened.
 
 ## Other platforms

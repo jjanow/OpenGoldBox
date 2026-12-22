@@ -1485,12 +1485,13 @@ public sealed partial class FightMenu
         }
         int picks = (Fight.Spells is FightSpells f2 ? f2.Table[spell].Area & 3 : 0) + 1;
         bool cok = Fight.Cok;
+        bool endsPicks = cok || Fight.Spells is FightSpells { Cotab: true };
         while (picks > 0)
         {
             if (AimOnce(false, out _) is not { } t)
             {
-                if (cok)
-                    break; // CoK tpov_0088:2337: a cancelled aim ends the picks
+                if (endsPicks)
+                    break; // Curse tpov_008d:2231, CoK tpov_0088:2337: a cancelled aim ends the picks; PoR's uses one up
                 picks--;
                 continue;
             }

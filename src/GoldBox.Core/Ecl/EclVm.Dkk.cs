@@ -387,7 +387,9 @@ public sealed partial class EclVm
                 return null;
             case EclOpcodes.Damage:
             {
-                byte f = PodByte(1), n = PodByte(2), s = PodByte(3), add = PodByte(4), t = PodByte(5);
+                byte f = PodByte(1), n = PodByte(2), s = PodByte(3);
+                int add = PodHpWhole(4);
+                byte t = PodByte(5);
                 if (!DkkParty("DAMAGE"))
                     return null;
                 LeaveArea = DkkRules.Damage(f, n, s, add, t); // DS:8C5A

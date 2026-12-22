@@ -23,7 +23,8 @@ public sealed partial class PartyMenuFlow
     /// "NAME will become:" with the trained levels, the question, "Congratulations...", <see cref="CokTraining.LevelUp"/>
     /// and, when it offers one, the learn list (<see cref="CokTraining.Learnable"/>) until a spell is picked.
     /// </summary>
-    private void CokTrain()
+    /// <param name="debug">DS:7140 (J with the debug word): <see cref="CokTraining.Begin"/>'s.</param>
+    private void CokTrain(bool debug)
     {
         if (CokTrainer() is not { } tr || Trainer() is not { } h)
         {
@@ -33,7 +34,7 @@ public sealed partial class PartyMenuFlow
         if (!SotsbPickCharacter() || Party.Current is not { } c || _cokGame is null)
             return;
         byte hall = (byte)(_cokGame.Memory.Read(CokStartMenu.HallCell) & 0xFF);
-        var plan = tr.Begin(c, hall, creating: false);
+        var plan = tr.Begin(c, hall, creating: false, debug);
         if (plan.Refusal != CokTraining.Refusal.None)
         {
             HallScreens.Message(h, h.Text[plan.Refusal switch

@@ -288,16 +288,6 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     /// 1.3): the scan <see cref="PodAdd.Scan"/> of PoD's roster (DS:AE83 = 1) and Silver Blades' (0), the manager's
     /// characters, the record load <c>tpov_006e:10ba</c>, the join test and join <see cref="PodAdd.Join"/>.
     /// </summary>
-    /// <summary>HP above 255 the manager's record could only hold as 255, back whole on the loaded character.</summary>
-    private static EclCharacter Wide(EclCharacter loaded, GoldBox.Data.Module.SavedHitPoints? wide, bool sotsbImport)
-    {
-        if (sotsbImport)
-            wide?.RestoreAfterSotsbImport(loaded); // the import's byte HP recount cannot run on a cut record
-        else
-            wide?.RestoreCuts(loaded);
-        return loaded;
-    }
-
     private void Add()
     {
         var recalcs = _g.Recalc?.ImportRecalcs(_g.PartyModifier);
@@ -306,7 +296,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             [.. PodAdd.Scan(mode, _files.Roster.Files(mode), names).Select(e => new AddRow(e.Display.TrimEnd(), "",
                 () => PodRosterFolder.Load(_files.Roster, e.File, mode, recalcs)))]);
         AddRow Row(PodAddCharacter c) => new(c.Name, c.Note,
-            () => Wide(PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs), c.WideHp, c.Mode == 0), Imported: c.Mode != 1);
+            () => PodRosterFolder.Load(c.Mode, c.Record, c.Items, c.Effects, recalcs, c.WideHp), Imported: c.Mode != 1);
         var secret = Roster(ShellAdd.Secret, 0);
         if (_files.SecretSaves is { } saves)
             secret = secret with { Rows = () => [.. Roster(ShellAdd.Secret, 0).Rows(), .. saves(names).Select(Row)] };
@@ -352,7 +342,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
 
         public bool Ask(EclCharacter c, IReadOnlyList<(int Class, int Level)> lines)
         {
-            h.P.Print(c.Name + h.T("Hall.WillBecome", " will become:"), true);
+            h.P.Print(c.NameInText + h.T("Hall.WillBecome", " will become:"), true);
             foreach (var (cls, level) in lines)
             {
                 h.P.PrintReturn();

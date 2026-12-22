@@ -108,7 +108,7 @@ public sealed record AddRosters
             if (!por && NpcByte(format) is { } npc && n.Record[npc] >= 0x80)
                 continue;
             list.Add(new RosterCharacter(c.Name, format == own ? "" : importsFrom, format, n,
-                SavedHitPoints.Wide(c.HitPoints.Current, c.HitPoints.Max, c.HitPoints.Rolled))); // the record holds 255
+                CharacterExport.WideHp(c))); // the record holds 255
         }
         return list;
     }

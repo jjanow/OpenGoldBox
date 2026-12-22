@@ -7,7 +7,7 @@ namespace GoldBox.Core.Game;
 // Oracle: tools/scripts/dkk_effects_oracle.py (DkkEffectsTests).
 public sealed partial class EffectHandlers
 {
-    private const int DkkClasses8 = 8, DkkOldExperience = 0x66, DkkOldHpMax = 0x6A;
+    private const int DkkClasses8 = 8, DkkOldExperience = 0x66;
 
     /// <summary>The training tables of the drain (dice, class bits, XP rows, Constitution); <see cref="FightKit.CokTraining"/>
     /// on a DKoK kit. Without them the levels cannot be drained.</summary>
@@ -52,9 +52,8 @@ public sealed partial class EffectHandlers
                 c[CreatureField.LevelsOld + best] = (byte)level;
             if (BitConverter.ToInt32(c.Record, DkkOldExperience) <= r.Xp)
                 BitConverter.TryWriteBytes(c.Record.AsSpan(DkkOldExperience), (int)r.Xp);
-            byte max = (byte)Math.Min(c.HpMax, 255); // the old maximum is one byte of the save format
-            if (c.Record[DkkOldHpMax] <= max)
-                c.Record[DkkOldHpMax] = max;
+            if (c.HpMaxBeforeDrain <= c.HpMax)
+                c.HpMaxBeforeDrain = c.HpMax; // +0x6A
             if (level == 1)
                 r.Xp = 0;
             else if (CokTraining.ExperienceRow(r, best) is { } row)

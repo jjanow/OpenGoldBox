@@ -53,7 +53,7 @@ public class ShellAdventureTests
     {
         var rules = new AdventureRules { SpecialItems = () => ["SILVER KEY"] };
         var line = ShellAdventure.Line(rules);
-        // AREA … LOOK INV SAVE is 42 columns: INV gives way to SAVE (a module with special items needs a wider row [?])
+        // AREA ... LOOK INV SAVE is 42 columns: INV gives way to SAVE (a module with special items needs a wider row [?])
         Assert.DoesNotContain(AdventureCommand.Inv, line);
         var noSave = new AdventureRules { SpecialItems = () => ["SILVER KEY"], Save = false };
         Assert.Equal(AdventureCommand.Inv, ShellAdventure.Line(noSave)[^1]);

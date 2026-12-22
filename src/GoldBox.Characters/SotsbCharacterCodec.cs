@@ -118,6 +118,17 @@ public sealed class SotsbCharacterCodec : ICharacterCodec
         return PorCharacterCodec.DecodeItem(it[..PorCharacterCodec.ItemSize], TableId) with { Raw = [.. it] };
     }
 
+    /// <summary>The items the record's count 0x160 counts (<c>tpov_0151:2141</c>): a scroll bundle (type 0x49) is one, the
+    /// pieces that follow it in the file (as many as its count +0x39) are its contents.</summary>
+    private static int ListedItems(IReadOnlyList<CharacterItem> items)
+    {
+        int n = 0;
+        for (int i = 0; i < items.Count; i++, n++)
+            if (items[i].Type == GoldBox.Data.Module.Sotsb.SotsbSaveGame.ContainerType)
+                i += items[i].Count;
+        return n;
+    }
+
     public static byte[] EncodeItem(CharacterItem item)
     {
         if (item.Table != TableId)
@@ -159,7 +170,7 @@ public sealed class SotsbCharacterCodec : ICharacterCodec
         if (c.Experience != was.Experience)
             BinaryPrimitives.WriteUInt32LittleEndian(r.AsSpan(0x12C), (uint)c.Experience);
         PutHp(r, 0x70, c.HitPoints.Max); PutHp(r, 0x1B5, c.HitPoints.Current); PutHp(r, 0x131, c.HitPoints.Rolled); // above 255: 255 (CharacterExport.HpCuts reports it)
-        Put(r, 0xF0, c.Drain?.Levels ?? 0); Put(r, 0xF1, c.Drain?.HitPoints ?? 0);
+        Put(r, 0xF0, c.Drain?.Levels ?? 0); PutHp(r, 0xF1, c.Drain?.HitPoints ?? 0);
         for (int i = 0; i < 7; i++)
             PutU16(r, 0x103 + 2 * i, c.Money.GetValueOrDefault(CharacterTerms.Money[i]));
         if (c.Spells is { } sp)
@@ -208,7 +219,7 @@ public sealed class SotsbCharacterCodec : ICharacterCodec
             for (int i = 0; i < 6 && i < ap.IconColors.Count; i++)
                 Put(r, 0x157 + i, ap.IconColors[i]);
         }
-        Put(r, 0x160, c.Items.Count);
+        Put(r, 0x160, ListedItems(c.Items));
         return new NativeCharacter(r, [.. c.Items.Select(EncodeItem)],
             [.. c.Effects.Select(e => EncodeEffect(e.Table is PorCharacterCodec.TableId or CotabCharacterCodec.TableId
                 ? e with { Table = TableId, Raw = e.Raw } : e, TableId))]);

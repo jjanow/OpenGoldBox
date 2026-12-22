@@ -20,7 +20,7 @@ routine). Record layout: `pod-records.md`; the save files: `pod-save.md`. Unknow
   are PoD's (DS:103D: elf, half-elf, dwarf, gnome, halfling, human, monster; SotSB's less one); class, gender,
   alignment, status and the level-slot order are PoR's. Money: platinum 0x14B, gems 0x14D, jewelry 0x14F. Spell
   slots: cleric 0x17D (7), druid 0x186 (5), magic-user 0x18F (7). 141 memorised slots from 0x1E (bit 7 pending),
-  known spells 0xB2 + i (i = 1..0x75). No drain bytes or portraits. A field is written only where the document
+  known spells 0xB2 + i (i = 1..0x7E). No drain bytes or portraits. A field is written only where the document
   differs, so the shipped CHRDATA1..6 and random records round-trip byte for byte (`PodCharacterTests`).
 - The manager reads `SAVGAMx.PTY` (the party), 510-byte records with their side files, and SotSB's 439-byte `.WHO`
   with `.STF` (67-byte items) / `.SFX`; it moves SotSB → PoD with section 2's routine (`Transfers.SotsbToPod`).

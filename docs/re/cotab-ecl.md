@@ -388,7 +388,7 @@ the sky DS:7224 and the event byte DS:722D included: `RedrawSkippedOnLeaveArea`,
 and CALL $2E10's sky store; `CotabBackdropTests.TheRedrawDoesNothingWhileTheLeaveAreaFlagIsSet`): DS:72A4 = 0x50 → DS:759A := 0. Then, unless DS:4FE0 (the party left / was
 destroyed): outdoors ($4BE6 = 0) **the big-picture draw when DS:759A ≠ 0**; in 3D the view (`tpov_0116:0820`). Last
 DS:759A := 0. The redraw `tpov_00ed:2a29` sets DS:759A := 1 first, and its mode 3 (outdoors) calls `:00ba` only when
-DS:72A4 ≠ 0x50; mode 1 with DS:72A4 = 0x50 draws PIC 80's first frame at (3, 3) instead of the view. **0x50 is PIC 80
+DS:72A4 ≠ 0x50; mode 1 with DS:72A4 = 0x50 draws PIC 80's first frame at (3, 3) instead of the head and body (the shops and temples of the overland towns, scripts 80 and 81; it stays up afterwards; Client since s233, `CotabPictures.VenueShowsPicture`). **0x50 is PIC 80
 (`PIC1` block 80)**: while it is the loaded PIC, the outdoor redraws leave the screen alone (the start menu's Begin
 `tpov_00a7:01cc`, PROGRAM 0 `tpov_003c:30fe`, the encounter loop `tpov_003c:20bd` and LOADFILES test it too).
 

@@ -987,7 +987,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     }
 
     /// <summary>A creature's name in a fight message: DOS upper case; the Amiga's name routine (hunk 13 +0x4AD4) draws it as stored.</summary>
-    private static string Name(EclCharacter c) => c.Name.ToUpperInvariant();
+    private static string Name(EclCharacter c) => c.NameInText.ToUpperInvariant();
 
     /// <summary>
     /// The colour of a creature's name (START 0x23B6, read s19): out of play (0x10D = 0) light red, hostile (0x10E = 1)
@@ -1348,7 +1348,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         {
             case EffectEvent.NonWeaponDamage:
             {
-                byte n = fight.State.PendingDamage, mask = fight.State.DamageFlags;
+                int n = fight.State.PendingDamage;
+                byte mask = fight.State.DamageFlags;
                 string s = n != 1
                     ? t[CombatMsg.Takes] + n.ToString(CultureInfo.InvariantCulture) + t[CombatMsg.PointsOfDamage]
                     : t[CombatMsg.TakesOnePoint];

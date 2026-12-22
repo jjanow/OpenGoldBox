@@ -305,7 +305,7 @@ public sealed partial class FightSpells
                 Targets.Add(p);
             }
         }
-        Globals.Ds4844 = (byte)Math.Min(255, left);
+        Globals.Ds4844 = left;
     }
 
     /// <summary>

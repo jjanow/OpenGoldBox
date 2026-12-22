@@ -246,7 +246,7 @@ PartyMenuFlow? menuFlow = null;
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 // Pools of Darkness: its own rules host (PodModule, PodGame) behind the same player and screens as every game.
 PodModule? pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder,
-    gameFolderIsPod ? amigaDir : null);
+    gameFolderIsPod ? amigaDir : null, importWarnings.Add);
 if (showMainMenu)
 {
     // The main menu: no game loaded.
@@ -567,7 +567,7 @@ IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
 IScreen CharactersFor(IScreenHost host) =>
     CharactersScreenFor(host, SotsbTransfer());
 IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.SotsbRecalc? Recalc)? sotsbTransfer) =>
-    new CharactersScreen(menuContent!.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
+    new CharactersScreen(menuContent?.Font ?? podTextFont ?? MainMenuScreen.Font, host, new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library),
         Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
     {
         Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs(),
@@ -577,8 +577,15 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
         ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames, cok: player.Resources.CokItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
         CokCheck = CokRulesCheck,
+        DkkCheck = DkkRulesCheck,
+        SotsbCheck = () => RulesOn(GameProfiles.Sotsb, GoldBox.Characters.SotsbCharacterCodec.FormatId, d => new GoldBox.Data.Games.SotsbGameDirectory(d), GoldBox.Characters.SotsbRulesCheck.For),
+        PodCheck = () => RulesOn(GameProfiles.Pod, GoldBox.Characters.PodCharacterCodec.FormatId, d => new GoldBox.Data.Games.PodGameDirectory(d), GoldBox.Characters.PodRulesCheck.For),
         CokNames = player.Resources.CokItemNames && module?.Content.Game != GameProfiles.Dkk,
         DkkNames = module?.Content.Game == GameProfiles.Dkk,
+        NamesFormat = module?.Content.Game is not { } running ? null
+            : running == GameProfiles.Cotab ? GoldBox.Characters.CotabCharacterCodec.FormatId
+            : running == GameProfiles.Sotsb ? GoldBox.Characters.SotsbCharacterCodec.FormatId
+            : running == GameProfiles.Pod ? GoldBox.Characters.PodCharacterCodec.FormatId : null,
         GameSaves = [.. ModuleShell.All.Select(s => s.SavesFolder(ClientSettings.SavesFolder))],
         GameFolders = GameFolders(),
     };
@@ -599,6 +606,10 @@ Dictionary<string, string> GameFolders()
         : settings.ReadyFolder(GameProfiles.Cok.Id);
     if (cok is not null)
         d[GoldBox.Characters.CokCharacterCodec.FormatId] = cok;
+    if ((gameFolderIsSotsb ? gameDir : settings.ReadyFolder(GameProfiles.Sotsb.Id)) is { } sotsb)
+        d[GoldBox.Characters.SotsbCharacterCodec.FormatId] = sotsb;
+    if ((gameFolderIsPod ? gameDir : settings.ReadyFolder(GameProfiles.Pod.Id)) is { } pools)
+        d[GoldBox.Characters.PodCharacterCodec.FormatId] = pools;
     if (DkkFolder() is { } dkk)
         d[GoldBox.Characters.DkkCharacterCodec.FormatId] = dkk;
     return d;
@@ -610,6 +621,38 @@ GoldBox.Characters.IRulesCheck? CokRulesCheck()
     var tables = (module?.Content is { } running && running.Game == GameProfiles.Cok ? CokModule.ModuleTables(running) : null)
         ?? CokModule.FolderTables(GameFolders().GetValueOrDefault(GoldBox.Characters.CokCharacterCodec.FormatId));
     return tables is { } t ? new GoldBox.Characters.CokRulesCheck(t.Ds, t.Recalc, t.Training) : null;
+}
+// Death Knights of Krynn's, the same way.
+GoldBox.Characters.IRulesCheck? DkkRulesCheck()
+{
+    if (module?.Content is { } running && running.Game == GameProfiles.Dkk && DkkModule.Tables(running) is { } t)
+        return new GoldBox.Characters.CokRulesCheck(t.Ds, t.Recalc, t.Training);
+    try
+    {
+        return DkkFolder() is { } dir && Directory.Exists(dir) ? GoldBox.Characters.CokRulesCheck.DkkFromGame(dir) : null;
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException
+                                  or ArgumentException or IndexOutOfRangeException)
+    {
+        return null;
+    }
+}
+// Silver Blades' or Pools of Darkness' rules for the character manager's check: this run's module or folder when it is that
+// game's, else the library's folder.
+GoldBox.Characters.IRulesCheck? RulesOn(GameProfile game, string format, Func<string, IGameContent> open, Func<IGameContent, GoldBox.Characters.IRulesCheck?> check)
+{
+    try
+    {
+        var content = module?.Content is { } running && running.Game == game ? running
+            : game == GameProfiles.Pod && pod is not null ? pod.Content
+            : GameFolders().GetValueOrDefault(format) is { } d ? open(d) : null;
+        return content is null ? null : check(content);
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException
+                                  or ArgumentException or IndexOutOfRangeException) // a damaged game folder: no check
+    {
+        return null;
+    }
 }
 // PoD's import recalculations for the character manager's SotSB → PoD move (PoD tpov_006e:10ba): this run's PoD content,
 // else the library's PoD folder; null: the record keeps the import's bytes.
@@ -932,7 +975,13 @@ IScreen? FirstScreen(IScreenHost host)
     if (showMainMenu || menuProblem is not null)
         return MainMenu(host);
     if (pod is not null)
-        return PodScreenFor(pod, host, options.Save);
+    {
+        var pools = PodScreenFor(pod, host, options.Save);
+        if (!options.Characters)
+            return pools;
+        host.Push(pools); // the character manager over Pools' start menu, as over the other games' party menu below
+        return CharactersFor(host);
+    }
     if (partyMenu is not null && player is not null && menuContent is not null)
     {
         var menu = MenuScreen(partyMenu, host);
@@ -960,10 +1009,10 @@ using var window = new GoldBoxGame(
     host =>
     {
         var first = FirstScreen(host);
-        if (first is null || importWarnings.Count == 0 || menuContent is null)
+        if (first is null || importWarnings.Count == 0)
             return first;
         host.Push(first);
-        return new ImportNoticeScreen(menuContent.Font, shell.Game.Title, importWarnings, host);
+        return new ImportNoticeScreen(menuContent?.Font ?? podTextFont ?? MainMenuScreen.Font, shell.Game.Title, importWarnings, host);
     },
     ClientSettings.LoadBindings(), options.Scale)
 {
@@ -981,11 +1030,11 @@ windowRef = window;
 // The party HUD first (beside the frame), then the automap (docs/info-panels.md, docs/automap.md).
 // At the party menu (start-up or after a wipe) the strip shows that menu's party and the automap panel nothing: the
 // game in memory there is a destroyed one, or none.
-var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font ?? podTextFont, () => settings.PartyHud,
+var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font ?? podTextFont, () => settings.PartyHud && (menuFlow is not null || player?.SidePanels != false),
     () => PartyHud.PartyShown(menuFlow?.Party, Running()?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
     () => menuFlow is not null ? null : player?.FightView.Active == true ? player.FightView.Current : Running()?.Memory.Party?.Current);
 window.SidePanels.Add(partyHud.Picture);
-window.SidePanels.Add(() => menuFlow is not null ? null : automap?.Panel(clientArt?.Overland));
+window.SidePanels.Add(() => menuFlow is not null || player?.SidePanels == false ? null : automap?.Panel(clientArt?.Overland));
 window.Hotkeys.Add((top, input) => debug.Hotkey(top, input, window, menuContent?.Font ?? game?.Art.Font ?? podTextFont));
 window.Hotkeys.Add((top, input) =>
 {

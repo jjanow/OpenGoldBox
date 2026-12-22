@@ -61,7 +61,7 @@ public sealed class CombatRecord
 /// saw before its damage: the defender in play (its name's colour on row 12) and a spell it was casting (+0 &gt; 0,
 /// lost on damage).
 /// </summary>
-public readonly record struct AttackMessage(EclCharacter Attacker, EclCharacter Defender, int Manner, byte Damage, bool Hit,
+public readonly record struct AttackMessage(EclCharacter Attacker, EclCharacter Defender, int Manner, int Damage, bool Hit,
     bool DefenderWasInPlay, bool SpellLost);
 
 /// <summary>
@@ -128,8 +128,14 @@ public sealed class FightState
     public byte RateX2 { get; set; }
     /// <summary>DS:681D: 1 while the movement is being computed (0x1294B), 0 for attack rates.</summary>
     public bool CalculatingMovement { get; set; }
-    /// <summary>DS:6818: damage of the current hit (byte).</summary>
-    public byte PendingDamage { get; set; }
+    /// <summary>DS:6818: damage of the current hit, a byte in the programs. Damage made from hit points above 255 is held
+    /// whole (docs/re/wide-hp.md section 7).</summary>
+    public int PendingDamage { get; set; }
+
+    /// <summary>A sum on <see cref="PendingDamage"/> as the cell takes it: the program's byte while the cell holds one,
+    /// whole while it holds more than 255. A whole value that a halving brought to 255 or less is a byte again, as the
+    /// program's for the same number.</summary>
+    public int DamageCell(int value) => PendingDamage > 0xFF ? Math.Max(0, value) : (byte)value;
     /// <summary>DS:6819: the element mask of the current damage (PoR, spells-effects.md: bit 0 fire, 1 cold, 2
     /// electricity, 3 magic, 4 acid / other; Curse and SotSB add bits of their own). Cleared before the damage effects
     /// run (0x12A08); PoR's handlers that deal damage of their own set it first (9 at 0xEE78 / 0x10677, 0x10 at 0x106AA,

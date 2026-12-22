@@ -4,7 +4,7 @@ using static GoldBox.Characters.PorCharacterCodec;
 namespace GoldBox.Characters;
 
 /// <summary>
-/// Pools of Darkness DOS v1.10: the 510-byte creature record (<c>CHRDATxn.SAV</c>, the roster's <c>NAME.SAV</c>;
+/// Pools of Darkness DOS v1.10: the 510-byte creature record (<c>CHRDATxn.SAV</c>, the roster's <c>NAME.PC</c>;
 /// docs/re/pod-records.md section 1, <c>CreatureLayout.Pod</c>), 63-byte items (<c>.THG</c>, PoR's layout) and 9-byte
 /// effects (<c>.EFX</c>); docs/re/pod-characters.md section 1. SotSB's fields at PoD's places (the import PoD
 /// <c>tpov_006e:10ba</c> moves them so: <c>PodSotsbImport.Moves</c>); the race byte has PoD's codes
@@ -14,7 +14,7 @@ namespace GoldBox.Characters;
 /// </summary>
 public sealed class PodCharacterCodec : ICharacterCodec
 {
-    public const int RecordSize = 0x1FE, MemorizedSlots = 141, SpellCount = 0x75;
+    public const int RecordSize = 0x1FE, MemorizedSlots = 141, SpellCount = 0x7E;
     public const string FormatId = "pod-dos", TableId = "pod";
 
     /// <summary>PoD's race codes 0..6 (DS:103D: elf, half-elf, dwarf, gnome, halfling, human, monster; SotSB's less 1).</summary>

@@ -7,8 +7,8 @@ namespace GoldBox.Client.Tests;
 /// <summary>
 /// The fight's View → Items / Drop pages against DOSBox-X (s69, save D's goblin fight from <c>money-fight</c>, Darkstar
 /// with a scroll flagged for scribing): the box texts of Drop's warning and the scroll's warning type per character
-/// (START 0x77F8 with DS:4A00 set, as the panel's texts); the coin pick after a drop keeps the View page's other texts as
-/// they were drawn (the encumbrance stays until the page is drawn again).
+/// (START 0x77F8 with DS:4A00 set, as the panel's texts); the coin pick after a drop shows the new encumbrance
+/// (the program leaves the old one until the page is drawn again: fixed, s233).
 /// </summary>
 public class FightDropPageTests
 {
@@ -35,7 +35,7 @@ public class FightDropPageTests
     }
 
     [Fact]
-    public void The_coin_pick_keeps_the_view_pages_other_texts()
+    public void The_coin_pick_and_the_view_page_show_the_encumbrance_after_a_drop()
     {
         object? answer = null;
         var view = new CombatView();
@@ -49,7 +49,10 @@ public class FightDropPageTests
         c.SetWord(Money.Weight, 101);
         answer = new ListAnswer(1, 0);                                   // the coin pick's Exit
         chooser.ChooseCoins(c, []);
-        var texts = view.Page!.Texts.Where(t => t.Row == 17 && t.Col == 34).Select(t => t.Text.Trim()).ToList();
-        Assert.Equal(["103"], texts);
+        Assert.Equal(["101"], Encumbrance());
+        chooser.ChooseView(c, [ViewEntry.Drop, ViewEntry.Exit]);
+        Assert.Equal(["101"], Encumbrance());
+
+        List<string> Encumbrance() => [.. view.Page!.Texts.Where(t => t.Row == 17 && t.Col == 34).Select(t => t.Text.Trim())];
     }
 }

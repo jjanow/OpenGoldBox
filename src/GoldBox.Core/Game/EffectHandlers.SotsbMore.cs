@@ -113,7 +113,7 @@ public sealed partial class EffectHandlers
                     F.AttackRoll++;
                 return true;
             case 0x1D: // tpov_00a4:0b5d: damage − damage div 4
-                F.PendingDamage = (byte)(F.PendingDamage - F.PendingDamage / 4);
+                F.PendingDamage = F.DamageCell(F.PendingDamage - F.PendingDamage / 4);
                 return true;
             case 0x25: // tpov_00a4:0fd2: the carrier's initiative (combat record +3) 0 → target blocked, attack 0xFF
                 if (F.Record(c)[CombatRecord.Initiative] == 0)

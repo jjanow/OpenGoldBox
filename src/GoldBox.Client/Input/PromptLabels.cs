@@ -79,6 +79,22 @@ public static class PromptLabels
         _ => "",
     };
 
+    /// <summary>
+    /// A key wait's line for the device used last: the program's own words name keys, so they are for the keyboard only
+    /// (null there: PRESS A KEY). A line that asks for no key (a notice waiting under a key) stays as it is.
+    /// </summary>
+    public static string Continue(string? prompt, InputBindings b, InputDevice device) => device switch
+    {
+        _ when !NamesKeys(prompt) => prompt!,
+        InputDevice.Gamepad => $"PRESS {For(b, GameAction.Confirm, device)} TO CONTINUE",
+        InputDevice.Mouse => "CLICK TO CONTINUE",
+        _ => prompt ?? "PRESS A KEY",
+    };
+
+    /// <summary>The line asks for a key (or is missing).</summary>
+    private static bool NamesKeys(string? prompt) =>
+        prompt is null || prompt.Contains("PRESS", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The label of an action's first binding on a device ("" when it has none there).</summary>
     public static string For(InputBindings b, GameAction a, InputDevice device) => device switch
     {

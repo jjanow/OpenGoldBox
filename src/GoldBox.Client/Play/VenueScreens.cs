@@ -102,7 +102,7 @@ public static partial class VenueScreens
             {
                 SotsbShop.BuyResult.NotEnoughMoney => t.Text[Msg.ShopNoMoney],
                 SotsbShop.BuyResult.CannotCarry => t.Text[Msg.ShopOverloaded],
-                _ => (c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)).ToUpperInvariant(),
+                _ => (c.NameInText + SotsbShop.BoughtJoint(item) + t.ItemName(item)).ToUpperInvariant(),
             };
         if (t.CokItemRules) // CoK's Buy tpov_004a:0484 (carry check tpov_00a8:32b0, paid in steel)
             return CokShop.Buy(c, t.Pool, item, cls, it => CokShop.CanCarry(c, it, t.Recalculate), () => t.Recalculate(c), _ => { })
@@ -110,7 +110,7 @@ public static partial class VenueScreens
                 {
                     CokShop.Bought.NoMoney => t.Text[Msg.ShopNoMoney],
                     CokShop.Bought.CannotCarry => t.Text[Msg.ShopOverloaded],
-                    _ => (c.Name + SotsbShop.BoughtJoint(item) + t.ItemName(item)).ToUpperInvariant(), // :0462 / :0469
+                    _ => (c.NameInText + SotsbShop.BoughtJoint(item) + t.ItemName(item)).ToUpperInvariant(), // :0462 / :0469
                 };
         if (t.Cotab)
             return CotabVenues.Buy(c, t.Pool, item, CotabVenues.BuyPrice(CotabVenues.Value(item), cls), Carry, t.Recalculate) switch
@@ -146,7 +146,7 @@ public static partial class VenueScreens
                 : (t.Cotab
                 ? CotabVenues.PayGold(c, t.Pool, (ushort)price)
                 : Money.Pay(c, t.Pool, (ushort)price, wideCharacterTotal: false)) != Money.Payer.None));
-            return AmmoShop.Said(c.Name, choice, outcome).ToUpperInvariant();
+            return AmmoShop.Said(c.NameInText, choice, outcome).ToUpperInvariant();
         },
         NoWeapons = () => AmmoShop.NoWeapons(t.Current?.Name ?? "").ToUpperInvariant(),
     };
@@ -214,12 +214,12 @@ public static partial class VenueScreens
             },
             Leave = t.RosterDrawn,
             Cures = () => [.. names.Take(entries)],
-            HealTitle = () => t.Current is { } c ? c.Name.ToUpperInvariant() + t.Text[Msg.HowCanWeHelp] : null,
+            HealTitle = () => t.Current is { } c ? c.NameInText.ToUpperInvariant() + t.Text[Msg.HowCanWeHelp] : null,
             Heal = i =>
             {
                 if (t.Current is not { } c || Seam(t, "CURE", i))
                     return;
-                string who = c.Name.ToUpperInvariant();
+                string who = c.NameInText.ToUpperInvariant();
                 if (t.Sotsb)
                     new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)i, c);
                 else if (t.Dkk)
@@ -443,7 +443,7 @@ public static partial class VenueScreens
                 string line = outcome.Summary is null
                     ? t.Text[Msg.TakesShare]
                     : t.Text[Msg.NpcHidesShare] + t.Text[npc[CreatureField.Gender] == 0 ? Msg.NpcHis : Msg.NpcHer] + t.Text[Msg.NpcShareEnd];
-                box.PrintIn(5, 5 + k, 34, 22, npc.Name.ToUpperInvariant() + line, clear: true, colour: 10);
+                box.PrintIn(5, 5 + k, 34, 22, npc.NameInText.ToUpperInvariant() + line, clear: true, colour: 10);
                 k += 2;
             }
             t.ShowWindow(box.WindowLines());

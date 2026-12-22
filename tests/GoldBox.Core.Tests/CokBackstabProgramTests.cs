@@ -107,7 +107,7 @@ public class CokBackstabProgramTests
             }
             else
             {
-                byte dmg = fight.WeaponDamageCok(a, d, c.GetProperty("phase").GetInt32());
+                int dmg = fight.WeaponDamageCok(a, d, c.GetProperty("phase").GetInt32());
                 if (dmg != c.GetProperty("damage").GetInt32() || fight.State.DamageFlags != c.GetProperty("flags").GetInt32() ||
                     rng.Seed != (uint)c.GetProperty("seedAfter").GetInt64() || !want.SequenceEqual(log.Lines))
                     bad.Add($"case {n}: damage {dmg} want {c.GetProperty("damage")} flags {fight.State.DamageFlags} " +

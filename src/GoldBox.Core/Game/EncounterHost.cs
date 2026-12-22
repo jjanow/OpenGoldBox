@@ -547,10 +547,10 @@ public sealed class EncounterHost : IEclHost
             State.Duel = false;
         }
         Set(SearchMode, (ushort)(Get(SearchMode) & 1));
-        // CoK's COMBAT leaves DS:884D as it is (cok_ecl_combat_call_oracle.py; its clears are in unit 3e's CALL, SPRITEOFF
-        // and area loop and in unit 61's start-up only): the next CALL $2E10 or SPRITEOFF still redraws the view.
-        if (!IsCok)
-            State.SpriteShown = false;
+        // No COMBAT clears the sprite flag: PoR's 0x25F7-0x2635 (DS:84E3), Curse's tpov_003c:17e4 (DS:8B7F), SotSB's
+        // tpov_0050:1a60 (DS:A4C9), CoK's (DS:884D, cok_ecl_combat_call_oracle.py). The only stores of 0 in each
+        // program (all bytes searched, s233) are PICTURE 255's, SPRITEOFF's and CALL's, and the start-up's; none in the area
+        // loop or the redraw COMBAT ends with, so the next of those three still redraws the view.
         Memory.ClearEncounterDraw(); // 0x261F: DS:84C8–84C9
         Memory.PictureShown = false; // 0x2630
         Memory.InterfaceState = (byte)(Memory.ViewMode == 1 ? 4 : 3); // 0x25F7–0x2605
@@ -578,9 +578,10 @@ public sealed class EncounterHost : IEclHost
     /// <summary>
     /// The venue's own redraw draws the loaded PIC set in the box: with <see cref="VenueKeepsPicture"/>, and always in Death Knights,
     /// whose redraw <c>tpov_00cf:2db0</c> has no view test in modes 1 (shop, temple) and 7 (vault) (read s232; DOSBox-X: the
-    /// bank's keeper in the 3D town).
+    /// bank's keeper in the 3D town); Curse's with PIC 80 loaded (<see cref="Explore.CotabPictures.VenueShowsPicture"/>).
     /// </summary>
-    public static bool VenueDrawsPicture(EclMemory m) => Explore.SotsbPictures.IsDkk(m) || VenueKeepsPicture(m);
+    public static bool VenueDrawsPicture(EclMemory m) =>
+        Explore.SotsbPictures.IsDkk(m) || VenueKeepsPicture(m) || Explore.CotabPictures.VenueShowsPicture(m);
 
     /// <summary>
     /// START 0x3379 for the interface state DS:49F3 (the area loop's <see cref="Explore.AreaLoop.DrawInterface"/>), which
@@ -612,12 +613,11 @@ public sealed class EncounterHost : IEclHost
     internal static void StartFight(EclMemory Memory, EncounterState State)
     {
         WriteCell(Memory, AttackedAllies, 0); // Curse $7F33 (tpov_005d:1c3b, area offset 0x666)
-        if (Explore.CotabPictures.Applies(Memory))
-            Explore.CotabPictures.FreeForFight(Memory); // tpov_005d:1c6e: DS:72AA := 0xFF
-        else if (Explore.SotsbPictures.IsCok(Memory))
+        if (Explore.CotabPictures.Applies(Memory) || Explore.SotsbPictures.Rules(Memory))
         {
-            // CoK tpov_005e:1c58 (read s227): the PIC set freed (tpov_0105:0537: DS:6DEE := "", DS:6E00 := 0xFF) and the
-            // big picture's number DS:6E06 := 0xFF, so both load again after the fight.
+            // Curse tpov_005d:1c3b (tpov_0110:0556, DS:72AA := 0xFF), SotSB tpov_0097:1564 (tpov_0178:05ed, DS:8A58 := 0xFF),
+            // CoK tpov_005e:1c58 (tpov_0105:0537, DS:6E06 := 0xFF): the PIC set is freed (name "", id 0xFF) and the big
+            // picture's number is 0xFF, so both load again after the fight.
             Explore.CotabPictures.Freed(Memory);
             Explore.CotabPictures.FreeForFight(Memory);
         }

@@ -54,7 +54,8 @@ public sealed class EncounterState
     public byte[]? LastThrownItem { get; set; }
 
     /// <summary>CoK DS:609E: items held away from their owners during a fight (0x47-byte nodes: the item, the owner's far
-    /// pointer +0x3F), filled by effect 67's routine <c>tpov_0065:1dc5</c> [?] (not ported) and given back after combat
+    /// pointer +0x3F), filled by effect 67's routine <c>tpov_0065:1dc5</c> (a Baaz takes the weapon that
+    /// struck it: <see cref="EffectHandlers"/> CokLosesWeapon) and given back after combat
     /// by <c>tpov_0047:185f</c> (<see cref="AfterCombat"/>).</summary>
     public List<(EclCharacter Owner, byte[] Item)> CokHeldItems { get; } = [];
 

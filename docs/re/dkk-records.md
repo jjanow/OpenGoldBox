@@ -82,8 +82,8 @@ character is survey-dkk.md section 5.1.
 Gone since Champions: silver, copper, bronze, platinum, the second NPC byte, the level at change, the two drain bytes (a drain
 now keeps 0x4D, 0x66 and 0x6A), the portrait bytes and the sweep level.
 
-[?] 0x5E and 0xD5 (secondary bonus): no read by a constant offset was found, only indexed access to the pair, so the meaning
-comes from the layout (Champions' order). The table was checked field by field; a sweep for reads of bytes it does not name
+0x5E and 0xD5 (secondary bonus): no read by a constant offset exists, only indexed access to the pair (base 0x5D and 0xD4),
+so the meaning comes from the layout (Champions' order). The table was checked field by field; a sweep for reads of bytes it does not name
 was not made.
 
 ## 3. The caster part (220 bytes, joined at 0xD8)

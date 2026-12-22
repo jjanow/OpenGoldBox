@@ -108,7 +108,7 @@ public class SotsbEffectHandlerTests
             fx.Cells.SaveSucceeded = cells[10];
             var before = (byte[])c.Record.Clone();
             fx.CallHandler(id, c, node, false);
-            byte[] got = [fx.Cells.SaveRoll, fx.Cells.PendingEffect, f.PendingDamage, f.DamageFlags, f.RateX2, cells[5],
+            byte[] got = [fx.Cells.SaveRoll, fx.Cells.PendingEffect, checked((byte)f.PendingDamage), f.DamageFlags, f.RateX2, cells[5],
                 fx.Cells.Spell, f.DamageDice, (byte)f.AttackRoll, fx.Cells.SaveType, fx.Cells.SaveSucceeded];
             Assert.True(want.SequenceEqual(got), $"handler {id}: cells want {string.Join(",", want)} got {string.Join(",", got)}");
             var changed = k.GetProperty("changed").EnumerateArray().ToDictionary(x => x[0].GetInt32(), x => (byte)x[1].GetInt32());
@@ -209,7 +209,7 @@ public class SotsbEffectHandlerTests
                 continue; // 0x61 with Constitution outside 4..20: the program adds an unset local (rule (b) stack residue)
             var res = k.GetProperty("result");
             var want = res.GetProperty("cells").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
-            byte[] got = [fx.Cells.SaveRoll, fx.Cells.PendingEffect, f.PendingDamage, f.DamageFlags, f.RateX2,
+            byte[] got = [fx.Cells.SaveRoll, fx.Cells.PendingEffect, checked((byte)f.PendingDamage), f.DamageFlags, f.RateX2,
                 fx.SotsbRate2, fx.Cells.Spell, f.DamageDice, cells[8], f.TargetBlocked, fx.Cells.Lock,
                 fx.Cells.MultiTarget, cells[12], (byte)f.AttackRoll, f.HitsMade[1], f.HitsMade[2], f.Morale,
                 fx.Cells.SaveType, fx.Cells.SaveSucceeded, f.RoundCounter, fx.SotsbCell7D44];
@@ -358,7 +358,7 @@ public class SotsbEffectHandlerTests
         public void AddWithMessage(EclCharacter x, byte id, ushort minutes, byte param, bool onRemove, bool saved,
             bool negates, string text) =>
             Log.Add($"addmsg,{id},{minutes},{param},{B(onRemove)},{B(saved)},{B(negates)},{Who(x)}");
-        public void Damage(EclCharacter x, byte damage, byte reduction, bool saved) =>
+        public void Damage(EclCharacter x, int damage, byte reduction, bool saved) =>
             Log.Add($"damage,{damage},{reduction},{B(saved)},{Who(x)}");
         public void Line(EclCharacter x, string text, int row, bool pause) => Log.Add($"line,{B(pause)},{row},{Who(x)}");
         public void Message(EclCharacter x, string text, bool flag) => Log.Add($"msg,{B(flag)},{Who(x)}");
@@ -462,7 +462,7 @@ public class SotsbEffectHandlerTests
                 continue;
             }
             var want = k.GetProperty("cellsAfter").EnumerateArray().Select(x => (byte)x.GetInt32()).ToArray();
-            byte[] got = [fx.Cells.PendingEffect, f.PendingDamage, f.DamageFlags, fx.Cells.Spell, fx.SotsbCell8D99];
+            byte[] got = [fx.Cells.PendingEffect, checked((byte)f.PendingDamage), f.DamageFlags, fx.Cells.Spell, fx.SotsbCell8D99];
             Assert.True(want.SequenceEqual(got), $"case {n}: want {string.Join(",", want)} got {string.Join(",", got)}");
             Assert.Empty(dice);
             Assert.Empty(fx.Diagnostics);

@@ -39,7 +39,7 @@ public sealed class PodClientView
     /// <summary>The view of a PoD module, or null when its view tables are missing. Its blocks come from
     /// <paramref name="block"/> (the art choice's, <see cref="PodAmigaArtBlocks"/>), else the module's DOS art. The DOS
     /// program's colour cycles name DOS's DAC colours, so a block <paramref name="amiga"/> says is Amiga art does not
-    /// cycle (the Amiga program's own cycling is not read <c>[?]</c>; docs/re/pod-amiga-art.md section 7).</summary>
+    /// cycle (the Amiga program's own cycling is drawing only and not modelled; docs/re/pod-amiga-art.md section 7).</summary>
     public static PodClientView? Open(GameModule module, ScreenPalette? palette, Func<string, int, byte[]?>? block = null,
         Func<string, int, bool>? amiga = null)
     {
