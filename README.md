@@ -58,7 +58,7 @@ and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Fron
 - **Champions of Krynn (DOS v1.2)** (5.0) plays the same way, its rules ported and checked like the others'
   (knights, robed mages, moons, kender, draconians), with DOS or Amiga art and sound and its characters in the
   character manager.
-- **Death Knights of Krynn (DOS v1.10)** (6.0) plays the same way, its rules ported and checked like the others'; it takes
+- **Death Knights of Krynn (DOS v1.10)** (6.0, playable in the source, not in a release yet) plays the same way, its rules ported and checked like the others'; it takes
   your Champions characters from the party menu, as the original does.
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
