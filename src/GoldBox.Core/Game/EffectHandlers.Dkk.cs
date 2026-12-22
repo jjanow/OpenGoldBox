@@ -317,6 +317,7 @@ public sealed partial class EffectHandlers
         if (CotabSpecialFight(81) is not var (f, s) || !BreathPick(f, s, 10))
             return;
         D4Line(c, DkkEffectTexts.Gazes, true);
+        KrynnFaceTarget(f, s, c);
         if (Map is { } map && map.OnMap(c))
         {
             var (x, y) = map.Position(c);

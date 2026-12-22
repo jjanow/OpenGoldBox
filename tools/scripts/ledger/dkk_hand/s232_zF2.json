@@ -1,0 +1,168 @@
+{
+ "tpov_004b:0000": {
+  "v": "changed",
+  "st": "W",
+  "ev": "Fight.EndDkk; DkkFight2ProgramTests.Clean_up_matches_tpov_004b_0000 (150); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:254",
+  "lane": "s232-F2",
+  "d": "one free call less than CoK (the list at CoK DS:7111 is gone), no rule in it"
+ },
+ "tpov_004b:0601": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "FightRules.TurnOrderSotsb; DkkFight2ProgramTests.Turn_order_matches_tpov_004b_0601; normalised diff to CoK 0058:02a0 is empty; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34",
+  "lane": "s232-F2"
+ },
+ "tpov_004b:076c": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "Fight.TurnSotsb; DkkFight2ProgramTests.Turn_frame_matches_tpov_004b_076c (150); diff to CoK and PoD empty; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155",
+  "lane": "s232-F2"
+ },
+ "tpov_004b:08af": {
+  "v": "changed",
+  "st": "W",
+  "ev": "FightMenu.Run, Perform; DkkFight2ProgramTests.Menu_dispatch_matches_tpov_004b_08af (150; the routines behind Move, Aim, Use, Cast, Turn, View, Speed and Yell answered by the case; which spell a begun cast goes on with is not compared); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> Run",
+  "lane": "s232-F2",
+  "d": "one entry more than PoD, Yell (index 9 -> 00c5:0000), so View, Speed and End move up one; Turn needs cleric level above 0 or paladin above 2 and turns used below DS:DB7D; an unknown entry prints nothing"
+ },
+ "tpov_004b:0ccc": {
+  "v": "changed",
+  "st": "W",
+  "ev": "FightMenu (Turn, Cast and Yell gates); DkkFight2ProgramTests.Menu_matches_tpov_004b_0ccc, Menu_dispatch_matches_tpov_004b_08af (builder run for real); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> Run",
+  "lane": "s232-F2",
+  "d": "Yell added, for race 5 while DS:C4CE/C4D0 is 0; Cast needs a caster part (rec 0xC2) and one of 74 slots; Turn by current levels"
+ },
+ "tpov_004b:0ed0": {
+  "v": "small change",
+  "st": "W",
+  "ev": "Fight.EndOfRoundPod; DkkFight2ProgramTests.End_of_round_matches_tpov_004b_0ed0 (150); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:35",
+  "lane": "s232-F2",
+  "d": "text in lower case, one constant argument moved; same rule as PoD"
+ },
+ "tpov_004b:1001": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "FightMenu.UndoMove; DkkFight2ProgramTests.Move_matches_tpov_004b_10bb (run inside it); diff to CoK and PoD empty; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> FightMenu.cs:751",
+  "lane": "s232-F2"
+ },
+ "tpov_004b:10bb": {
+  "v": "changed",
+  "st": "W",
+  "ev": "FightMenu.MoveCotab; DkkFight2ProgramTests.Move_matches_tpov_004b_10bb (150); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> FightMenu.cs:639",
+  "lane": "s232-F2",
+  "d": "one more argument (the sight limit; the menu passes 0xFF) handed on; same steps"
+ },
+ "tpov_004b:13fb": {
+  "v": "small change",
+  "st": "W",
+  "ev": "FightMenu.AttackByMove; DkkFight2ProgramTests.Move_matches_tpov_004b_10bb (run inside it); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> FightMenu.cs:800",
+  "lane": "s232-F2",
+  "d": "text only: lower case"
+ },
+ "tpov_004b:14aa": {
+  "v": "changed",
+  "st": "W",
+  "ev": "FightMenu.SpeedMenu; DkkFight2ProgramTests.Speed_menu_matches_tpov_004b_14aa; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> FightMenu.cs:523; CombatPlayer.ChooseSpeed, kept by ClientPlayer.cs:1507",
+  "lane": "s232-F2",
+  "d": "game speed is in DS:8C3D (0 to 9), not in the globals area"
+ },
+ "tpov_004b:1582": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "FightMenu.MakeQuick; DkkFight2ProgramTests.Menu_dispatch_matches_tpov_004b_08af (run inside it); diff to CoK and PoD empty; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1537 -> FightMenu.cs:500",
+  "lane": "s232-F2"
+ },
+ "tpov_004e:0000": {
+  "v": "changed",
+  "st": "W",
+  "ev": "MonsterAi.Turn; DkkFight2ProgramTests.The_routine_matches_the_program(turn); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.cs:149",
+  "lane": "s232-F2",
+  "d": "without a target it first asks 0089:3cac for one with the longest range (once at the start, once after moving); else CoK's order"
+ },
+ "tpov_004e:0251": {
+  "v": "small change",
+  "st": "W",
+  "ev": "MonsterAi.TryTurnUndeadDkk; DkkFight2ProgramTests.The_routine_matches_the_program(gate: the answer; the turning's own draws are 0089:119b's, DkkFightProgramTests.Turn_undead_matches_the_program); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:163, :866",
+  "lane": "s232-F2",
+  "d": "Turn by the computer: cleric above 0 or paladin above 2; starts from undead kind 13"
+ },
+ "tpov_004e:02b8": {
+  "v": "changed",
+  "st": "W",
+  "ev": "MonsterAi.UseItem; DkkFight2ProgramTests.The_routine_matches_the_program(item); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:163",
+  "lane": "s232-F2",
+  "d": "CoK's second try with the other weapon hand test (005b:03b9) is gone: it rolls, never uses"
+ },
+ "tpov_004e:05d7": {
+  "v": "changed",
+  "st": "W",
+  "ev": "MonsterAi.CastChoiceDkk; DkkFight2ProgramTests.The_routine_matches_the_program(cast); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:834",
+  "lane": "s232-F2",
+  "d": "casts only with a caster part and combat +1; skipped at 4 x (ranger + paladin + knight + fighter level) percent, then 1d5 <= the spell table's priority +0xD"
+ },
+ "tpov_004e:06ca": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "MonsterAi.CanStepCok; DkkFight2ProgramTests.The_routine_matches_the_program(tread); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.Cotab.cs:265",
+  "lane": "s232-F2"
+ },
+ "tpov_004e:08c6": {
+  "v": "changed",
+  "st": "W",
+  "ev": "MonsterAi.MoveStepCotab; DkkFight2ProgramTests.The_routine_matches_the_program(move); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:594",
+  "lane": "s232-F2",
+  "d": "the direction table is read only while the try is below 6 and the state (combat +0x15) below 7 (CoK reads past it); same choice"
+ },
+ "tpov_004e:0ccc": {
+  "v": "small change",
+  "st": "W",
+  "ev": "MonsterAi.MoveAttack; DkkFight2ProgramTests.The_routine_matches_the_program(attack); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:183",
+  "lane": "s232-F2",
+  "d": "constant arguments of the target call only"
+ },
+ "tpov_004e:111d": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "MonsterAi.FinishRound; DkkFight2ProgramTests.The_routine_matches_the_program(finish); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:185",
+  "lane": "s232-F2"
+ },
+ "tpov_004e:117c": {
+  "v": "small change",
+  "st": "W",
+  "ev": "MonsterAi.CheckKeystroke; DkkFight2ProgramTests.The_routine_matches_the_program(key); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:149",
+  "lane": "s232-F2",
+  "d": "text only: lower case"
+ },
+ "tpov_004e:1260": {
+  "v": "changed",
+  "st": "W",
+  "ev": "MonsterAi.CheckMorale; DkkFight2ProgramTests.The_routine_matches_the_program(morale); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:157",
+  "lane": "s232-F2",
+  "d": "base = (rec 0x3E x 2) & 0xFF (above 0x66 = 0) against the HP lost in percent, then the side's against $7EC6 (signed); surrenders when an enemy moves faster and Int is above 5; no removal of effects 0x4A and 0x4B before it"
+ },
+ "tpov_004e:13e1": {
+  "v": "layout only",
+  "st": "W",
+  "ev": "MonsterAi.WeaponPriority; DkkFight2ProgramTests.The_routine_matches_the_program(equip) (run inside it); diff to CoK 005b:14ca empty; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:170 -> MonsterAi.Cotab.cs",
+  "lane": "s232-F2"
+ },
+ "tpov_004e:151d": {
+  "v": "small change",
+  "st": "W",
+  "ev": "MonsterAi.EquipWeaponCotab; DkkFight2ProgramTests.The_routine_matches_the_program(equip); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268 -> Fight.Dkk.cs:34 -> Fight.Pod.cs:155 -> FightMenu.cs:1534 -> MonsterAi.Turn -> MonsterAi.cs:170 -> :951",
+  "lane": "s232-F2",
+  "d": "one constant argument more; same rule"
+ },
+ "tpov_004b:15d1": {
+  "v": "same",
+  "st": "N",
+  "ev": "empty routine (unit init), nothing to run",
+  "lane": "s232-F2"
+ },
+ "tpov_004e:1a70": {
+  "v": "same",
+  "st": "N",
+  "ev": "empty routine (unit init), nothing to run",
+  "lane": "s232-F2"
+ }
+}

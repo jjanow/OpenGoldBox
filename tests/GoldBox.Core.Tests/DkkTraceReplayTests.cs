@@ -60,12 +60,21 @@ public class DkkTraceReplayTests(ITestOutputHelper output)
     public void Trace_matches(string name)
     {
         var s = All.First(x => x.Name == name);
-        var r = new CokTraceReplay(Fixtures!, DkkData.Open()).Compare(s);
+        var replay = new CokTraceReplay(Fixtures!, DkkData.Open());
+        var r = replay.Compare(s);
         output.WriteLine(r.ToString());
         Assert.True(r.Outcome == CaptureOutcome.Match, r.ToString());
         Assert.Equal(r.TraceTotal, r.TraceMatched);
         Assert.Equal(r.TraceTotal, r.VmSteps);
         Assert.DoesNotContain(r.Notes, n => n.StartsWith("start state differs", StringComparison.Ordinal));
+        // Each run ended in a camp save: its byte 0xA06 is the previous mode the program held (DS:8C4F, which the camp leaves alone).
+        var (folder, letter) = name switch
+        {
+            "start_fight_treasure" => ("save_outpost", 'B'), "outpost_temple_shop_vault" => ("save_vault", 'C'), _ => ("save_overland", 'D'),
+        };
+        var save = File.ReadAllBytes(Directory.EnumerateFiles(Path.Combine(Fixtures!, folder), $"SAVGAM{letter}.*").Single());
+        Assert.Equal((save[GoldBox.Data.Module.Dkk.DkkSaveGame.OffPreviousMode], (byte)2),
+            (replay.FinalPreviousMode, save[GoldBox.Data.Module.Dkk.DkkSaveGame.OffMode]));
         // The replay spends no time in a fight (a minute a round) or a rest: the minutes differ after the first fight,
         // the hours after the first rest. Everything before, the overland square included, agrees.
         var (fight, rest) = name switch { "start_fight_treasure" => (56, 319), "overland_fight_rest" => (448, 549), _ => (int.MaxValue, int.MaxValue) };

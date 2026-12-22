@@ -69,6 +69,7 @@ public sealed class ScriptedEclHost : IEclHost
         TextBox.Append(text);
         Log((clearFirst ? "PrintClear " : "Print ") + text);
     }
+    public void MenuQuestion() => Log("MenuQuestion");
     public void PrintReturn() { TextBox.Append('\n'); Log("PrintReturn"); }
     public void ClearBox() { TextBox.Clear(); Log("ClearBox"); }
     public void Delay() => Log("Delay");
@@ -155,7 +156,13 @@ public sealed class ScriptedEclHost : IEclHost
     public void CopyProtection() => Log("CopyProtection");
     public void ExperienceMessage(string? memberName) => Log($"ExperienceMessage {memberName ?? "(party)"}");
     public void Call(ushort routine) => Log($"Call {routine:X4}");
-    public void Program(ushort program) => Log($"Program {program}");
+    /// <summary>What a test's PROGRAM does (the start menu's reset), after the call is logged.</summary>
+    public Action<ushort>? OnProgram { get; set; }
+    public void Program(ushort program)
+    {
+        Log($"Program {program}");
+        OnProgram?.Invoke(program);
+    }
     public void WaitKey() => Log("WaitKey");
     public void Journal(byte entry) => Log($"Journal {entry}");
     public bool YesNo() { var r = HorizontalMenu(["Yes", "No"]) == 0; Log($"YesNo {(r ? "yes" : "no")}"); return r; }

@@ -693,6 +693,7 @@ public class CokMenuProgramTests
             var fight = steps.Fight = CokFightOf(list, k, steps, new GridGeometry(), steps);
             fight.State.RoundCounter = (byte)k.GetProperty("round").GetInt32();
             fight.State.RoundLimit = (byte)k.GetProperty("limit").GetInt32();
+            fight.State.RoundLimitWraps = true; // the program's byte; ours: DkkFightHpTests.The_idle_limit_does_not_wrap
             fight.State.HostileHpPercent = 0xEE;
             fight.NoContinueQuestion = k.GetProperty("demo").GetInt32() != 0;
             fight.MinutePassed = () => steps.Log.Add("clock");
@@ -819,6 +820,7 @@ public class CokMenuProgramTests
             var fight = script.Fight = CokFightOf(list, k, new MenuController(script, script), new GridGeometry(), script);
             fight.State.RoundCounter = 0;
             fight.State.RoundLimit = (byte)k.GetProperty("limit").GetInt32();
+            fight.State.RoundLimitWraps = true; // the program's byte; ours: DkkFightHpTests.The_idle_limit_does_not_wrap
             EncounterHost.WriteCell(fight.Memory, FightRules.SurpriseCell, 5);
             fight.Run();
             if (log.Count > 0)

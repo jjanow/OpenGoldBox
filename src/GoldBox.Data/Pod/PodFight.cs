@@ -87,6 +87,7 @@ public static class PodFight
             // PoD's turn-undead table DS:09FB (row × 11 + level), read by tpov_00a1:11ef in the turning :10d8: the
             // program's, or rules/turnUndead.json's rows 1..13 (row 0 is never read: the target's row is above 0)
             PodTurnTable = TurnTable(ds, fromProgram ? null : rules.TurnUndead, fromProgram),
+            PodAreaShape = AreaShape(programDs ?? recalcSegment),
             TurnUndead = null,
             Program = FightProgram.Cotab,
             Sotsb = true,
@@ -105,6 +106,11 @@ public static class PodFight
             return null;
         return ds.AsSpan(PodTurnUndead.TableOffset, length).ToArray();
     }
+
+    /// <summary>The area shapes DS:0A92..0AAA the computer's area aim <c>tpov_00a1:4334</c> reads, or null when the segment
+    /// has none (a module imported before s232: import it again; its computer aims areas as single squares).</summary>
+    private static byte[]? AreaShape(byte[]? ds) =>
+        ds?.AsSpan(PodAim.AreaShapeDs, PodAim.AreaShapeLength).ToArray() is { } s && s[^1] != 0 ? s : null;
 
     /// <summary>The combat map's tables from a PoD data segment (the program's, or one rebuilt from the rules files,
     /// which hold no direction table: Core's).</summary>

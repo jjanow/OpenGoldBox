@@ -469,6 +469,7 @@ public static class HallScreens
                 {
                     Prompt = h.Resources.Texts[Msg.ChooseSpell].TrimEnd().ToUpperInvariant() + " ",
                     NoTitleRule = noTitleRule,
+                    HintInFrame = noTitleRule, // that frame's border is on row 23
                 },
             }) as ListAnswer ?? new ListAnswer(-1, 0);
             (row, top) = (Math.Max(0, a.Row), a.Top);

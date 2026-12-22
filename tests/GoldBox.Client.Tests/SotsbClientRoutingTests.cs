@@ -47,9 +47,40 @@ public class SotsbClientRoutingTests
             var memory = new EclMemory(profile: profile);
             using var runner = new ScriptRunner();
             var player = new ClientPlayer(runner, () => memory) { ViewBlanked = true };
+            player.ViewKept(); // CALL $C01E moved the party: the old square stays until a redraw
             player.RestoreView();
             Assert.Equal(blank, player.ViewBlanked);
+            Assert.Equal(blank, player.ViewHeld);
         }
+    }
+
+    /// <summary>A member key in a script's horizontal menu: Champions picks the member and asks again; Death Knights
+    /// (<c>tpov_0041:1631</c>) picks only while $4CF7 is 1 outside game mode 3, else it only asks again.</summary>
+    [Theory]
+    [InlineData(false, 0, 4, 1)]
+    [InlineData(true, 0, 4, 0)]
+    [InlineData(true, 1, 4, 1)]
+    [InlineData(true, 1, 3, 0)]
+    public void A_script_menus_member_keys_follow_the_program(bool dkk, byte cell, byte mode, int current)
+    {
+        var party = new EclParty();
+        for (int i = 0; i < 3; i++)
+            party.Members.Add(new EclCharacter(new byte[dkk ? 436 : 409]));
+        var memory = new EclMemory(profile: dkk ? EclProfiles.Dkk110 : EclProfiles.Cok12) { Party = party, GameMode = mode };
+        party.CurrentIndex = 0;
+        if (dkk)
+            memory.WriteByteAt(0x4CF7, cell);
+        using var runner = new ScriptRunner();
+        var player = new ClientPlayer(runner, () => memory);
+        int picked = -1;
+        runner.Start(() => picked = player.HorizontalMenu(["YES", "NO"]));
+        Assert.IsType<ChoiceRequest>(runner.Pending);
+        runner.Answer(ChoiceRequest.NextMember);
+        Assert.IsType<ChoiceRequest>(runner.Pending);
+        Assert.Equal(-1, picked);
+        Assert.Equal(current, party.CurrentIndex);
+        runner.Answer(1);
+        Assert.Equal(1, picked);
     }
 
     [Fact]

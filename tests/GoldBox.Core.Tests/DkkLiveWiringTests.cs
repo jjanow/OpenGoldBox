@@ -63,6 +63,81 @@ public sealed class DkkLiveWiringTests
         Assert.False(map.OnMap(c));
     }
 
+    /// <summary>Seeded fights of the ordinary host: the trigger classes the program calls (docs/re/dkk-effects.md) are reached
+    /// in play, and the engine has what its handlers ask for (the slots of the readied items, the spell table, the map).</summary>
+    [DkkFact]
+    public void Fights_reach_the_trigger_classes()
+    {
+        var seen = new SortedDictionary<int, int>();
+        var ran = new SortedSet<int>();
+        var said = new SortedSet<string>();
+        EffectHandlers? engine = null;
+        for (int monster = 1; monster < 128; monster++)
+        {
+            var f = new DkkFightFixture((uint)monster, 2, (monster, 4));
+            if (f.Monsters.Count == 0)
+                continue;
+            f.Starting = fight =>
+            {
+                var fx = Assert.IsType<EffectHandlers>(fight.Effects);
+                Assert.True(fx is { Dkk: true, Cok: true, Cotab: true, InCombat: true });
+                Assert.NotNull(fx.CokEquipment);
+                Assert.NotNull(fx.CokWeapon);
+                Assert.NotNull(fx.SpellTable);
+                Assert.NotNull(fx.AuraRange);
+                Assert.NotNull(fx.DkkTraining);
+                engine = fx;
+                fx.TriggerObserver = (cls, _) => seen[cls] = seen.GetValueOrDefault(cls) + 1;
+                fx.HandlerObserver = (id, _, _, _) => ran.Add(id);
+            };
+            f.Host.Combat();
+            said.UnionWith(engine!.Diagnostics);
+        }
+        string got = string.Join(" ", seen.Select(p => $"{p.Key}:{p.Value}")) + " | " + string.Join(" ", ran);
+        int[] want = [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 24];
+        Assert.True(want.All(seen.ContainsKey), got);
+        // the specials of the spell unit (tpov_00a3), each held by a shipped monster
+        Assert.True(new[] { 78, 81, 85, 90, 100, 104 }.All(ran.Contains), got);
+        Assert.True(said.Count == 0, string.Join("\n", said));
+    }
+
+    /// <summary>Class 8 as the fight is set up, before anyone acts: effect 0x59 is readied (its bit 0x10 cleared, tpov_0068:2112).</summary>
+    [DkkFact]
+    public void The_start_of_a_fight_runs_class_8()
+    {
+        var f = new DkkFightFixture(3, 1, (1, 2));
+        var node = EffectHandlers.AddEffect(f.Party[0], 0x59, 0, 0x13, false);
+        f.Create();
+        Assert.Equal(0x03, node[3]);
+    }
+
+    /// <summary>Spell 112 (Mind Blank) adds effect 0x3A, which the program's class 9 leaves out: in play it stops the five
+    /// effects of its handler tpov_0068:1063, and nothing else.</summary>
+    [DkkFact]
+    public void Mind_Blank_keeps_the_mind_free()
+    {
+        var f = new DkkFightFixture(3, 1, (1, 2));
+        var fight = f.Create();
+        var fx = Assert.IsType<EffectHandlers>(fight.Effects);
+        Assert.Equal(0x3A, fx.SpellTable![112].Effect);
+        var c = f.Party[0];
+        EffectHandlers.AddEffect(c, 0x3A, 60, 0, false);
+        byte After(byte pending)
+        {
+            fx.Cells.PendingEffect = pending;
+            fx.Trigger(9, c, fight.State);
+            return fx.Cells.PendingEffect;
+        }
+        foreach (byte id in (byte[])[0x0B, 0x23, 0x34, 0x3D, 0x6F])
+        {
+            fx.DkkMindBlankAsProgram = true;
+            Assert.Equal(id, After(id));
+            fx.DkkMindBlankAsProgram = false;
+            Assert.Equal(0, After(id));
+        }
+        Assert.Equal(0x2A, After(0x2A));
+    }
+
     private sealed class NoUi : IAreaUi
     {
         public DoorAction? ChooseDoorAction(DoorBarrier barrier, IReadOnlyList<DoorAction> choices) => null;

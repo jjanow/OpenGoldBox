@@ -300,6 +300,8 @@ public sealed partial class EffectHandlers
         if (Cok)
             CokD4Trace?.Invoke("line", c, [key, 10, true]);
         CotabLine(c, key, 10, true);
+        if (Cok)
+            KrynnFaceTarget(f, s, c); // CoK tpov_00ba:5227
         CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         foreach (var t in s.Targets.ToList())
         {

@@ -534,3 +534,49 @@ public class CombatMessageTests
         Assert.Null(view.PageMessage);
     }
 }
+
+/// <summary>Death Knights' leadership page before the first round (<c>tpov_0089:4acf</c>): the heading, the two names, a key.</summary>
+public class DkkLeadershipPageTests
+{
+    private sealed class Idle : IFightController
+    {
+        public void Act(Fight fight, EclCharacter creature, bool auto) { }
+    }
+
+    private static (List<string> Pages, List<string?> Prompts, CombatView View) Show(bool led)
+    {
+        var view = new CombatView { Speed = 0 };
+        var pages = new List<string>();
+        var prompts = new List<string?>();
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is KeyRequest k)
+            {
+                pages.Add(string.Join(' ', view.Panel.Lines.Select(l => l.Trim()).Where(l => l.Length > 0)));
+                prompts.Add(k.Prompt);
+            }
+            return null;
+        }, view) { Pauses = false };
+        var fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry()) { Cok = true, Dkk = true };
+        if (led)
+            fight.DkkLeadershipShown = (Named("HARN"), Named("MIRA"));
+        chooser.Attach(fight);
+        return (pages, prompts, view);
+    }
+
+    private static EclCharacter Named(string name) => new(new byte[DkkRecord.Size], DkkRecord.Size, CreatureLayout.Dkk) { Name = name };
+
+    [Fact]
+    public void The_knight_and_the_led_member_are_named_once()
+    {
+        var (pages, prompts, view) = Show(true);
+        var text = new CombatText();
+        Assert.Equal(text[CombatMsg.DkkLeadership] + " HARN" + text[CombatMsg.DkkLeads] + "MIRA.", Assert.Single(pages));
+        Assert.Equal(text[CombatMsg.DkkLeadershipKey], Assert.Single(prompts));
+        Assert.All(view.Panel.Lines, l => Assert.True(string.IsNullOrWhiteSpace(l))); // the fight begins with the panel empty
+    }
+
+    [Fact]
+    public void No_page_without_a_led_member() => Assert.Empty(Show(false).Pages);
+}

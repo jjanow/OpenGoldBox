@@ -13,7 +13,7 @@ namespace GoldBox.Core.Tests;
 /// no map and no player run whole on the same random records with the same seed, and the records, the effects and the seed
 /// after it compared; the castable test, casting level, duration, range and the routine table.
 /// </summary>
-public class DkkSpellProgramTests
+public partial class DkkSpellProgramTests
 {
     private static readonly string? File_ = Find("spells.json");
 
@@ -282,6 +282,27 @@ public class DkkSpellProgramTests
         });
         Assert.Equal(0, Killed(false));
         Assert.True(Killed(true) > 0);
+    }
+
+    /// <summary>Spell 80's table row names effect 0x45, here the paralysing touch: play shows the line and adds nothing.</summary>
+    [OracleFact]
+    public void Play_gives_no_paralysing_touch_with_invisibility_to_animals()
+    {
+        Assert.Equal(0x45, Kit.Value.Spells[80].Effect);
+        foreach (bool asProgram in new[] { false, true })
+        {
+            var (spells, list) = Play(232, 20, asProgram);
+            var lines = new List<string?>();
+            spells.Effects.Event += (c, e) =>
+            {
+                if (e == EffectEvent.EffectGained && c == list[1])
+                    lines.Add(spells.Effects.EffectText);
+            };
+            spells.Effects.Cells.Spell = 80;
+            spells.Routine(80, list[0]);
+            Assert.Equal([EffectTexts.Invisible], lines);
+            Assert.Equal(asProgram ? [0x45] : [], list[1].Effects.Select(e => (int)e[0]));
+        }
     }
 
     [OracleFact]

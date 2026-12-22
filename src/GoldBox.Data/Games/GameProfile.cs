@@ -172,7 +172,7 @@ public static class GameProfiles
 
     /// <summary>
     /// Death Knights of Krynn (DOS v1.10; docs/re/survey-dkk.md): Champions' rules and program on Pools of Darkness' storage
-    /// (the character record split in two, byte-wide script cells, 256-tile wall sets). Not importable yet (backlog step 5).
+    /// (the character record split in two, byte-wide script cells, 256-tile wall sets). Importable since s232 (step 5): the Client hosts it.
     /// v1.0 has the same data files and an older program; it is named only.
     /// </summary>
     public static GameProfile Dkk { get; } = new()
@@ -190,7 +190,7 @@ public static class GameProfiles
         {
             ["5426c2098b92eb0712e8a238a07fa3923fbb494a2667f3a16eb3be25c1f3a458"] = "1.10",
         },
-        Importable = false,
+        Importable = true,
     };
 
     public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk];

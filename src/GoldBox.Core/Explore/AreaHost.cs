@@ -95,4 +95,13 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
     public void DamageEnd(bool partyKilled) => Inner.DamageEnd(partyKilled);
     public void TextHome() => Inner.TextHome();
     public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
+    // Death Knights' opcodes (default interface methods: silent without these)
+    public void WaitKey() => Inner.WaitKey();
+    public void Journal(byte entry) => Inner.Journal(entry);
+    public bool YesNo() => Inner.YesNo();
+    public void ClearTextWindow() => Inner.ClearTextWindow();
+    public void Shop(byte set) => Inner.Shop(set);
+    public void MenuQuestion() => Inner.MenuQuestion();
+    public void LoadNpcIcon(byte monster, int slot) => Inner.LoadNpcIcon(monster, slot);
+    public void CopyProtection() => Inner.CopyProtection();
 }

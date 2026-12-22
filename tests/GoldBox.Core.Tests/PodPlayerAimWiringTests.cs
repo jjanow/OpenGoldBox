@@ -58,7 +58,7 @@ public class PodPlayerAimWiringTests
     /// <summary>A PoD fight on an open map: the aimer (party, side 0) at (10, 10), an ally at (11, 10) and an enemy at
     /// (13, 10); PoD's aim unit as the kit wires it.</summary>
     private static (Fight Fight, EclCharacter Me, EclCharacter Ally, EclCharacter Enemy) Build(SpellTable? spells = null,
-        int allyX = 11, int enemyX = 13)
+        int allyX = 11, int enemyX = 13, Func<ushort, ushort>? random = null, bool podRolls = false)
     {
         var tables = new CombatTables(new byte[66 * CombatTables.TerrainEntrySize], new byte[64], new byte[16], new byte[16],
             new byte[4], new byte[8], new byte[8], new byte[60]);
@@ -78,8 +78,8 @@ public class PodPlayerAimWiringTests
         map.SlotCount = placed.Length;
         map.Rebuild();
         var table = spells ?? new SpellTable(new Dictionary<int, SpellInfo>(), 0x7F);
-        var fx = new EffectHandlers(_ => 0);
-        var fight = new Fight(memory, new EncounterState(), new BaseItemTable(new byte[16 * 128]), _ => 0,
+        var fx = new EffectHandlers(_ => 0) { PodRolls = podRolls, InCombat = podRolls };
+        var fight = new Fight(memory, new EncounterState(), new BaseItemTable(new byte[16 * 128]), random ?? (_ => 0),
             new EndActionsController(), map, fx) { Program = FightProgram.Cotab, Sotsb = true, Pod = true };
         fight.Spells = new FightSpells(table, fx, _ => 0) { Pod = true, Cotab = true };
         fight.PodAim = new PodAim(fight, table) { RangeSeam = s => ((FightSpells)fight.Spells).Range(s) };
@@ -223,6 +223,114 @@ public class PodPlayerAimWiringTests
         Assert.True(fs.Pick(fight, ally, 1, [enemy], null));
         Assert.Equal([enemy], fs.Targets.Select(t => t!));
         Assert.Null(fs.PodPlayerPick);
+    }
+
+    /// <summary>Faerie Fire 0x4F: mode 5 (the budget: the casting level, 6 here), effect 7, no save.</summary>
+    private static SpellTable BudgetSpell() => new(new Dictionary<int, SpellInfo>
+    {
+        [0x4F] = new SpellInfo(1, 1, 12, 0, 10, 0, 5, 0, 0, 4, 7, 1, 0, 0, 1, 0),
+    }, 0x7F);
+
+    /// <summary>The hold loop PoD tpov_00bb:1ae5 counts the last target as saved; play only does so when it went over the budget
+    /// (sizes 4 + 4 above 6), so the pick has to say it did. Sizes 1 + 1: the player leaves the aim, both are taken.</summary>
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(1, false)]
+    public void The_players_budget_pick_spares_the_last_target_only_over_the_budget(int size, bool over)
+    {
+        var (fight, me, ally, enemy) = Build(BudgetSpell());
+        ally[0x1EF] = 1; // both others enemies: Next goes from one to the other
+        ally[0x131] = enemy[0x131] = (byte)size;
+        var fs = (FightSpells)fight.Spells;
+        fs.Effects.CurrentCharacter = () => me;
+        var keys = new Queue<AimKey>([AimKey.Next, AimKey.Target, AimKey.Next, AimKey.Target, AimKey.Exit]);
+        var menu = new FightMenu(fight, me, new AimChooser(keys, new()));
+        bool said = false;
+        Assert.True(fs.CastNow(fight, me, 0x4F, () =>
+        {
+            var (picked, targets, square) = menu.AimSpell(0x4F);
+            bool found = picked && fs.Pick(fight, me, 0x4F, targets, square);
+            said = fs.CotabPickOverBudget;
+            return found;
+        }));
+        Check(fs, said, over);
+    }
+
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(1, false)]
+    public void The_computers_budget_pick_spares_the_last_target_only_over_the_budget(int size, bool over)
+    {
+        int roll = 0; // the search's start in its list of two: one, then the other
+        var (fight, me, ally, enemy) = Build(BudgetSpell(), random: sides => (ushort)(sides == 2 ? roll++ & 1 : 0));
+        me[0x1EF] = 1; // against both others
+        enemy[0x1EF] = 0;
+        ally[0x131] = enemy[0x131] = (byte)size;
+        var fs = (FightSpells)fight.Spells;
+        fs.Effects.CurrentCharacter = () => me;
+        bool said = false;
+        Assert.True(fs.CastNow(fight, me, 0x4F, () =>
+        {
+            bool found = fs.Effects.PodFightPick(fight, fs, 0x4F);
+            said = fs.CotabPickOverBudget;
+            return found;
+        }));
+        Check(fs, said, over);
+    }
+
+    /// <summary>The breaths turn the breather to its first target after the line (<c>tpov_00bb:652d</c>, <c>:6728</c>, <c>:6874</c> call
+    /// <c>tpov_0135:0baf</c>); before s232 it kept its facing.</summary>
+    [Theory]
+    [InlineData(0x53)] // a cone
+    [InlineData(0x5A)] // the poison breath
+    [InlineData(0x5B)] // the thrown lightning
+    public void A_breath_turns_the_breather_to_its_target(byte id)
+    {
+        var (fight, me, ally, enemy) = Build(BudgetSpell(), podRolls: true);
+        var fs = (FightSpells)fight.Spells;
+        fs.Effects.UsePodEngine();
+        fs.Effects.Attach(fight);
+        fs.Effects.PodSpellPickSeam = (s, _) =>
+        {
+            s.Targets.Clear();
+            s.Targets.Add(enemy);
+            s.Aim = (13, 10); // straight east of (10, 10)
+            return true;
+        };
+        fs.Effects.CurrentCharacter = () => me;
+        fight.Record(me)[CombatRecord.Facing] = 6; // west
+        ally[0x1EF] = 1;
+        fs.Effects.PodRun(id, me, [id, 0, 0, 3, 0, 0, 0, 0, 0], false);
+        Assert.Empty(fs.Effects.Diagnostics);
+        Assert.Equal(2, fight.Record(me)[CombatRecord.Facing]);
+    }
+
+    /// <summary>An item used by a creature the computer runs takes PoD's own pick <c>tpov_00a1:1f46</c>, not Curse's (before s232).</summary>
+    [Fact]
+    public void A_computers_item_cast_takes_PoDs_pick()
+    {
+        var (fight, me, _, enemy) = Build(BudgetSpell());
+        var fs = (FightSpells)fight.Spells;
+        fs.Effects.CurrentCharacter = () => me;
+        int asked = 0;
+        fs.Effects.PodSpellPickSeam = (s, spell) =>
+        {
+            asked = spell;
+            s.Targets.Clear();
+            s.Targets.Add(enemy);
+            return true;
+        };
+        Assert.True(fight.PodItemCast(me, 0x4F, ai: true, item: true));
+        Assert.Equal(0x4F, asked);
+        Assert.NotNull(EffectHandlers.FindEffect(enemy, 7));
+    }
+
+    private static void Check(FightSpells fs, bool said, bool over)
+    {
+        Assert.Equal(over, said);
+        Assert.False(fs.CotabPickOverBudget); // used by the hold loop
+        var lit = fs.Targets.Select(t => EffectHandlers.FindEffect(t!, 7) is not null).ToList();
+        Assert.Equal([true, !over], lit);
     }
 
     [PodFact]

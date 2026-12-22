@@ -26,6 +26,17 @@ public class DkkProfileTests(ITestOutputHelper output)
 {
     private static readonly EclProfile D = EclProfiles.Dkk110;
 
+    [Fact]
+    public void The_game_host_plays_it()
+    {
+        Assert.True(GoldBox.Data.Module.GameModule.Playable(D)); // s232
+        var tmp = new TempFolder();
+        var root = Path.Combine(tmp.Path, "dkk");
+        Directory.CreateDirectory(root);
+        new GoldBox.Data.Module.ModuleManifest { FormatVersion = "0.1", Id = "dkk", Vm = D.Name }.Save(root);
+        Assert.Same(D, GoldBox.Data.Module.GameModule.Open(root).VmProfile);
+    }
+
     private sealed class StopAtFight : ICombatRunner
     {
         public List<string> Venues { get; } = [];

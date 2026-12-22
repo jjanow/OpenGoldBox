@@ -145,9 +145,21 @@ public sealed partial class EffectHandlers
         Cells.MultiTarget = 0;
     }
 
+    /// <summary>The breather turned to its first target after the line: PoD <c>tpov_0135:17f9</c>, then <c>:0baf</c>(0, 1, direction,
+    /// creature), which stores it in the combat record's +8 (<c>tpov_00bb:661a</c>, <c>:67f7</c>, <c>:6a6e</c>; read s232 from the bytes, the
+    /// decompiled text stops at the line). The facing decides later attacks from behind.</summary>
+    private void PodFaceTarget(EclCharacter c, FightSpells s)
+    {
+        if (s.Targets.Count == 0 || s.Targets[0] is not { } to || Geometry is not CombatMap map || !map.OnMap(c) || !map.OnMap(to))
+            return;
+        F.Record(c)[CombatRecord.Facing] = (byte)map.DirectionTowardSotsb(c, to); // PoD's :17f9 is the same (PodCombatSquares.Direction)
+        F.Posed?.Invoke(c);
+    }
+
     private void PodBreathHits(EclCharacter c, FightSpells s, ushort damage, string line)
     {
         PodLine(c, new PodText(line).CatalogueKey); // tpov_00ec:1b08(breather, its text, 10, 1) (s188 lane T)
+        PodFaceTarget(c, s);
         foreach (var t in s.Targets.ToList())
         {
             if (t is null)
@@ -172,6 +184,7 @@ public sealed partial class EffectHandlers
         if (PodSpecialPick(0x5B, 0x33) is not var (s, done) || !done)
             return;
         PodLine(c, new PodText("tpov_00bb:6715").CatalogueKey); // :67b5, row 10, pause 1 (s188 lane T)
+        PodFaceTarget(c, s);
         F.Sound.AmigaWord(9); // PoD Amiga h0:34a5e: word 9 before the flight; DOS :6728 plays nothing (sound.md section 12)
         s.PodBoltFor(9, c[0xB2], false); // PoD tpov_00bb:3783
         node[3]--;

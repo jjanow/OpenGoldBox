@@ -49,8 +49,7 @@ public sealed partial class MonsterAi
     /// <summary><c>tpov_00cf:2913</c>(own side, range, c): the list of <see cref="EnemiesWithin"/>, or with
     /// <paramref name="own"/> the creatures of its own side (itself included).</summary>
     private static List<EclCharacter?> TargetsWithin(Fight f, EclCharacter c, int range, bool own) =>
-        !own ? EnemiesWithin(f, c, range)
-            : FightSearch.Nearby(f, c, range).Where(x => x[FightRules.Hostile] == c[FightRules.Hostile]).ToList<EclCharacter?>();
+        own ? [.. FightSearch.OwnSideNear(f, c, range)] : EnemiesWithin(f, c, range);
 
     /// <summary><c>tpov_004e:0251</c>: tries below the undead loaded (DS:DB7D), <see cref="DkkTurnUndead.Turns"/> and a
     /// target from row 13 down; then the turning.</summary>

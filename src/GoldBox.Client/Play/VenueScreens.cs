@@ -78,7 +78,7 @@ public static partial class VenueScreens
         if (t.Sotsb)
             return [.. t.Treasure.Select(it => SotsbShop.ListRow(t.StoredItemName(it), SotsbShop.Price(SotsbShop.Value(it), cls)))];
         if (t.CokItemRules) // CoK's list tpov_004a:004e (steel prices by the class, a value 0 shown as 1)
-            return [.. t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it), t.Dkk ? DkkShop.Price(it, cls) : CokShop.ListPrice(it, cls)))];
+            return [.. t.Treasure.Select(it => t.Dkk ? DkkShop.ListRow(t.StoredItemName(it), DkkShop.Price(it, cls)) : CotabVenues.ListRow(t.StoredItemName(it), CokShop.ListPrice(it, cls)))];
         if (t.Cotab)
             return [.. t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it), CotabVenues.ListPrice(CotabVenues.Value(it), cls)))];
         return [.. t.Treasure.Select(it => PriceRow(t.StoredItemName(it), it))];

@@ -9,6 +9,10 @@ casting level tpov_00cf:2c33 answered); "save" :10f8 with the robe's moon and ef
 "yell" :0000; "ammo" tpov_00cf:318c, :31cf, :3206, :325a on a made-up item type table.
 Map (tpov_0102, tpov_00fd, tpov_00cf), on random ground with bodies and clouds: "map" the probe :0e33 in every direction, the
 ground :152e, the distance tpov_00cf:2acf, the direction :35f7, the count of enemies :2913, then a placing :12a9 and a fall :0fbd.
+Shared (tpov_00cf, tpov_00fd; s232 lane D): "side" the enemy's side :2897, the team counts :28bb, the end of actions :2bac, Guard :2bf2
+and Bandage :3326 on a list; "healed" the line of :2813; "caster" the casting level :2c33; "name" the item name :047f (the words
+are given by number, so no game text is stored); "cone" tpov_00fd:0545; "sight" the line walk :03ec with its :01a0, :0247; "list"
+the area search :08d6 with its cone and sort :002e.
 Drawing, waiting and lines are trapped. Nothing from the game is stored: inputs are random, the output is the program's answers.
 """
 import json
@@ -27,6 +31,7 @@ ARENA, SLOTS, OWNERS, BODIES, NBODIES, CLOUDS = 0xBD7A, 0xB58B, 0xBC1D, 0xBD3A, 
 FOUND, NFOUND, YELLER, ITEMS = 0xC473, 0xBD7E, 0xC4CE, 0x9AA6
 IDLE = [5, 12, 14, 16, 19, 24, 38, 43, 44]  # ids whose handler is empty
 WIDTH, HEIGHT = 50, 25
+NAMES, WORDS = 0x37EA, 125  # the item words, string[20] each
 
 
 class Dkk(fx.Dkk):
@@ -350,6 +355,8 @@ def map_(e, rng):
     rng_ = rng.choice([1, 1, 2, 5, 12, 255])
     cnt = e.run(e.at(0xCF, 0x2913), [pa[0], pa[1], rng_, 0]) & 0xFF
     k.update(range=rng_, found=list(e.rb(e.ds(FOUND), cnt)))
+    cnt = e.run(e.at(0xCF, 0x2913), [pa[0], pa[1], rng_, 1]) & 0xFF
+    k['own'] = list(e.rb(e.ds(FOUND), cnt))
     x, y, moving = cx + rng.randint(-3, 3), cy + rng.randint(-3, 3), rng.randrange(2)
     placed = e.run(e.at(0x102, 0x12A9), [pb[0], pb[1], x, y, moving]) & 0xFF
 
@@ -368,6 +375,173 @@ def map_(e, rng):
     return k
 
 
+def side(e, rng):
+    recs = [record(rng) for _ in range(rng.randint(1, 7))]
+    for r in recs:
+        r[0xC7], r[0xC8], r[0xC9] = rng.choice([0, 5, 5, 4, 6, 7]), rng.choice([0, 1, 1, 0xFF]), rng.choice([0, 0, 1])
+    ptrs = e.place(recs, 0)
+    combats = [bytearray(rng.randrange(256) for _ in range(0x20)) for _ in recs]
+    for c in combats:
+        c[0x10], c[0x13] = rng.choice([0, 0, 1]), rng.choice([0, 0, 0, 1])
+    at = [e.combat(i, c) for i, c in enumerate(combats)]
+    e.set_dsb(0x8C4E, 5)
+    begin(e, rng)
+    who = rng.randrange(len(recs))
+    p = [ptrs[who][0], ptrs[who][1]]
+    k = dict(kind='side', recs=[r.hex() for r in recs], combats=[c.hex() for c in combats], who=who)
+    k['enemy'] = e.run(e.at(0xCF, 0x2897), p) & 0xFF
+    e.wb(e.ds(0xBE68), [9, 9])
+    e.run(e.at(0xCF, 0x28BB), [])
+    k['teams'] = list(e.rb(e.ds(0xBE68), 2))
+    k['find'] = e.run(e.at(0xCF, 0x3326), [0]) & 0xFF
+    k['said'] = []
+    e.trap_ovr(e.at(0xCF, 0x1A21), lambda m: (k['said'].append(m.who(m.arg(10), m.arg(8))), m.pop_ret(12))[1])
+    e.run(e.at(0xCF, 0x3326), [1])
+    k['bandaged'] = [changed(e, recs), [e.rb(e.lin(a), 0x20).hex() for a in at]]
+    k['guard'] = rng.randrange(2)
+    lines = []
+    e.trap_ovr(e.at(0xCF, 0x19C5), lambda m: (lines.append(1), m.pop_ret(4))[1])
+    e.run(e.at(0xCF, 0x2BF2 if k['guard'] else 0x2BAC), p)
+    k.update(line=len(lines), ended=e.rb(e.lin(at[who]), 0x20).hex())
+    return k
+
+
+def healed(e, rng):
+    r = standing(rng)
+    r[0xD6] = rng.choice([r[0x28], r[0x28] - 1, rng.randrange(256)])
+    p = e.place([r], 0)
+    said = []
+
+    def line(m):
+        at = m.arg(6) * 16 + m.arg(4)
+        said.append(m.rb(at + 1, m.rb(at)[0]).decode('latin-1').strip())
+        m.pop_ret(12)
+    e.trap_ovr(e.at(0xCF, 0x1A21), line)
+    e.trap_ovr(e.at(0xCF, 0x0959), Emu.ret(6))
+    begin(e, rng)
+    e.run(e.at(0xCF, 0x2813), [p[0][0], p[0][1]])
+    return dict(kind='healed', recs=[r.hex()], fully=[int('fully' in s) for s in said])
+
+
+def caster(e, rng):
+    """Levels are signed bytes in the program: 0 to 127 here, as no record has more."""
+    r = record(rng)
+    for k in range(8):
+        r[0x45 + k] = rng.choice([0, 0, 0, rng.randrange(1, 13), rng.randrange(1, 19), rng.randrange(128)])
+    r[0x24] = rng.randrange(4)
+    e.place([r], 0)
+    eff = nodes(rng, IDLE + [0x4E], 2)
+    e.chain(0, eff)
+    phases = [rng.randrange(4) for _ in range(4)]
+    area = e.alloc(0x400)
+    e.wb(e.lin(area) + 0x1F8, phases)
+    e.set_dsptr(0x8C2D, area)
+    spell, cls, item = rng.choice([7, 0x2F, 0x2F, 0x51]), rng.randrange(5), rng.choice([0, 0, 0, 1])
+    at = e.ds(0x6A80 + 16 * spell)
+    keep = e.rb(at, 1)
+    e.wb(at, [cls])
+    e.set_dsb(0xC447, item)
+    begin(e, rng)
+    level = e.run(e.at(0xCF, 0x2C33), [spell]) & 0xFF
+    e.wb(at, keep)
+    e.set_dsb(0xC447, 0)
+    return dict(kind='caster', recs=[r.hex()], effects=eff, phases=phases, spell=spell, cls=cls, item=item, level=level)
+
+
+def name(e, rng, one):
+    """The words' table holds "<n>" for word n here."""
+    recs = [record(rng) for _ in range(rng.randrange(1, 4))]
+    p = e.place(recs, 0)
+    detect = rng.choice([0, 0, 1])
+    if detect:
+        e.chain(rng.randrange(len(recs)), [[5, 1, 0, 0]])
+    item = bytearray.fromhex(one['item'])
+    for k in (0x2F, 0x30, 0x31):
+        item[k] = item[k] if item[k] <= WORDS else item[k] % WORDS + 1
+    q = e.alloc(0x40)
+    e.wb(e.lin(q), item)
+    begin(e, rng)
+    e.run(e.at(0xCF, 0x047F), [p[0][0], p[0][1], q[0], q[1], 0, 0, one['column'], 0])
+    b = e.rb(e.lin(q), 0x29)
+    return dict(kind='name', item=item.hex(), detect=detect, column=one['column'], name=b[1:1 + b[0]].decode('latin-1'))
+
+
+def cone(e, rng):
+    a = []
+    for _ in range(200):
+        x, y = rng.randrange(50), rng.randrange(25)
+        v = [x, y, max(0, x + rng.randint(-8, 8)), max(0, y + rng.randint(-8, 8)), rng.choice([0, 1, 2, 3, 4, 5, 6, 7, 8, 255])]
+        if rng.randrange(20) == 0:
+            v[rng.randrange(4)] = rng.choice([50, 25, 255, 128, 0])
+        a.append(v + [e.run(e.at(0xFD, 0x0545), v) & 0xFF])
+    return dict(kind='cone', calls=a)
+
+
+def sight(e, rng):
+    arena, ground = field(e, rng)
+    cells = e.alloc(16)
+    walks, base = [], e.lin(cells)
+    for _ in range(60):
+        x, y = rng.randrange(WIDTH), rng.randrange(HEIGHT)
+        tx, ty = min(WIDTH - 1, max(0, x + rng.randint(-14, 14))), min(HEIGHT - 1, max(0, y + rng.randint(-9, 9)))
+        far, mode = rng.choice([1, 2, 5, 12, 0xFF]), rng.choice([0, 0, 1])
+        e.wb(e.lin(arena) + 6, [mode])
+        e.wb(base, struct.pack('<HBB', far, tx, ty))
+        s, o = cells
+        ok = e.run(e.at(0xFD, 0x03EC), [x, y, s, o + 2, s, o + 3, s, o, arena[0], arena[1]]) & 0xFF
+        walks.append([x, y, tx, ty, far, mode, ok] + list(struct.unpack('<HBB', e.rb(base, 4))))
+    return dict(kind='sight', ground=ground.hex(), walks=walks)
+
+
+def field(e, rng):
+    e.reset_heap()
+    arena = e.alloc(0x500)
+    e.set_dsptr(ARENA, arena)
+    ground = bytearray(rng.choice([5, 5, 5, 5, 9, 11, 13, 1, 0x17, rng.randrange(0x1C)]) for _ in range(WIDTH * HEIGHT))
+    e.wb(e.lin(arena), bytes([5, 0, 0, 0, 0, 1, 0]))
+    e.wb(e.lin(arena) + 7, ground)
+    return arena, ground
+
+
+def list_(e, rng):
+    arena, ground = field(e, rng)
+    n, slots = rng.randint(3, 20), []
+    e.wb(e.ds(SLOTS), bytes(4 * 73))
+    for i in range(n):
+        slots.append([rng.randrange(12, 34), rng.randrange(4, 20), rng.choice([0, 1, 1, 1, 2, 3, 4])])
+        e.wb(e.ds(SLOTS + 4 * (i + 1)), [slots[-1][0], slots[-1][1], 0, slots[-1][2]])
+    e.set_dsb(SLOTS + 3, n)
+    out = []
+    for _ in range(4):
+        s = rng.choice(slots)
+        x, y, size = s[0], s[1], rng.choice([1, max(1, s[2])])
+        far, cut, mode = rng.choice([1, 2, 5, 12, 0xFF]), rng.choice([255, 255, *range(8)]), rng.choice([0, 0, 1])
+        e.wb(e.lin(arena) + 6, [mode])
+        e.run(e.at(0xFD, 0x08D6), [x, y, far, cut, size, arena[0], arena[1]])
+        m = e.dsb(0xBD7E)
+        out.append([x, y, far, cut, size, mode, [list(e.rb(e.ds(0xBD7C + 3 * i), 3)) for i in range(1, m + 1)]])
+    return dict(kind='list', ground=ground.hex(), slots=slots, searches=out)
+
+
+def shared(game):
+    """tpov_00cf's and tpov_00fd's shared routines, on an engine of their own."""
+    from pod_names_oracle import cases
+    rng = random.Random(0x232D)
+    e = Dkk(game, ('find', 'end'))
+    e.traps.pop(e.unit_linear(e.at(0xCF, 0x2C33))[0])
+    trials = [side(e, rng) for _ in range(300)]
+    trials += [caster(e, rng) for _ in range(1500)]
+    e = Dkk(game, ('find', 'healed'))
+    trials += [healed(e, rng) for _ in range(60)]
+    e = Dkk(game, ('find',))
+    for w in range(1, WORDS + 1):
+        t = b'<%d>' % w
+        e.wb(e.ds(NAMES + 21 * w), bytes([len(t)]) + t)
+    trials += [name(e, rng, c) for c in cases(1000, 0x047F)]
+    e = Dkk(game, ('area',))
+    return trials + [f(e, rng) for f, n in ((cone, 20), (sight, 40), (list_, 80)) for _ in range(n)]
+
+
 def main():
     game, out = sys.argv[1:3]
     rng, trials = random.Random(0x6B2), []
@@ -382,6 +556,7 @@ def main():
     e.trap_ovr(e.at(0x102, 0x0895), Emu.ret(4, 0))
     e.fall = e.unit_linear(e.at(0x102, 0x0FBD))[0]
     trials += [map_(e, rng) for _ in range(250)]
+    trials += shared(game)
     with open(out, 'w') as f:
         json.dump(dict(source='dkk_common_oracle.py', trials=trials), f, separators=(',', ':'))
     print(len(trials), 'trials')

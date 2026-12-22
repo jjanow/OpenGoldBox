@@ -45,7 +45,7 @@ public sealed partial class FightMenu
             Fight.Record(Creature).Other);
         aim.CentreView = host.View;
         bool found = aim.Pick(spell, ai: false);
-        fs.PodPlayerPick = (Creature, spell, found, [.. aim.Targets], aim.AimSquare, aim.MultiTarget);
+        fs.PodPlayerPick = (Creature, spell, found, [.. aim.Targets], aim.AimSquare, aim.MultiTarget, aim.OverBudget);
         return (found, [.. aim.Targets.OfType<EclCharacter>()], aim.AimSquare);
     }
 

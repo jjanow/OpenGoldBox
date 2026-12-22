@@ -1,0 +1,343 @@
+{
+ "tpov_00e9:00ab": {
+  "st": "N",
+  "ev": "adds a word to the table of shown words: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared. Which words are offered is proved with this routine trapped: DkkItemsProgramTests.View_entries_match_tpov_0092_0c66, DkkItemsProgramTests.Items_entries_match_tpov_0092_0ffa"
+ },
+ "tpov_00e9:00cb": {
+  "st": "N",
+  "ev": "resets the table of shown words: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared. Which words are offered is proved with this routine trapped: DkkItemsProgramTests.View_entries_match_tpov_0092_0c66, DkkItemsProgramTests.Items_entries_match_tpov_0092_0ffa"
+ },
+ "tpov_00e9:0490": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0513": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0680": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:06d9": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:07d3": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:085d": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:08bb": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0907": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0940": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0a9b": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0ac5": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0b68": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0ba7": {
+  "st": "N",
+  "ev": "mouse and key-walk helper of the menu bar, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0442": {
+  "st": "N",
+  "ev": "the menu bar's Return, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0825": {
+  "st": "N",
+  "ev": "nested part of the menu bar (takes the lit word), no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0c26": {
+  "st": "N",
+  "ev": "one entry left, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0c59": {
+  "st": "N",
+  "ev": "one entry right, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0c8c": {
+  "st": "N",
+  "ev": "the other row, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0d1e": {
+  "st": "N",
+  "ev": "draws the shown words, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:0e74": {
+  "st": "N",
+  "ev": "the menu bar's answer, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00e9:1b3b": {
+  "st": "N",
+  "ev": "the list's pick, no rule: the menu widget of the original; ours is the shell's own menus and lists (s193), presentation is not compared"
+ },
+ "tpov_00fd:0000": {
+  "st": "W",
+  "ev": "inside :08d6 and its sort: DkkCommonProgramTests.The_area_search_matches_the_program (320 searches: slots, distances, directions, order); live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.BuildTargetList"
+ },
+ "tpov_00fd:002e": {
+  "st": "W",
+  "ev": "the sort: DkkCommonProgramTests.The_area_search_matches_the_program (320 searches: slots, distances, directions, order); live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.BuildTargetList"
+ },
+ "tpov_00fd:01a0": {
+  "st": "W",
+  "ev": "start of the line, run inside :03ec: DkkCommonProgramTests.The_line_walk_matches_the_program (2400 walks); live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.WalkLine"
+ },
+ "tpov_00fd:0247": {
+  "st": "W",
+  "ev": "step of the line, run inside :03ec: DkkCommonProgramTests.The_line_walk_matches_the_program (2400 walks); live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.WalkLine"
+ },
+ "tpov_00fd:03ec": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_line_walk_matches_the_program (2400 walks): both WalkLine and the cones' PodSightWalk; live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.WalkLine, CombatMap.PodSightWalk"
+ },
+ "tpov_00fd:0545": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_cone_matches_the_program (4000 calls); live: CombatMap.cs:607 and :630 inside the area search; live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.IsDirToward",
+  "d": "same cone; one constant test written another way"
+ },
+ "tpov_00fd:08d6": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_area_search_matches_the_program (320 searches: slots, distances, directions, order); live: CombatMap.CountTargets from FightMoves.cs:120, :154, :252, FightMoves.Cok.cs:30; CombatMap.Search from FightSearch.Nearby (FightSearch.cs:15)",
+  "port": "CombatMap.BuildTargetList"
+ },
+ "tpov_00fd:0ba6": {
+  "st": "N",
+  "ev": "empty routine"
+ },
+ "tpov_00cf:047f": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Item_names_match_the_program (1000 items; the readied column is the page's, compared as such); live: CombatItemScreens.cs:173, Trading.cs:323, PartyMenuFlow.cs:517; ClientResources.cs:148 sets CokItemNames for Death Knights",
+  "port": "ItemNames.Compose"
+ },
+ "tpov_00cf:1824": {
+  "st": "W",
+  "ev": "run for real under the item trade: DkkItemsProgramTests.Item_trade_matches_tpov_0092_1a28 (200); live: TradeRules.GiveItem from CharacterView.cs:729",
+  "port": "List.Remove"
+ },
+ "tpov_00cf:18fb": {
+  "st": "W",
+  "ev": "run for real under the item trade: DkkItemsProgramTests.Item_trade_matches_tpov_0092_1a28 (200); live: TradeRules.GiveItem from CharacterView.cs:729",
+  "port": "List.Add"
+ },
+ "tpov_00cf:24bc": {
+  "st": "N",
+  "ev": "shows an effect's line and waits: drawing and timing; who gets a line is the handlers' (EffectEvent)"
+ },
+ "tpov_00cf:2687": {
+  "st": "W",
+  "ev": "run for real in DkkCommonProgramTests' drop, gain, save, yell, map and caster trials; live: every EffectHandlers handler, FightSpells.cs:844, CombatMap.CokC4.cs",
+  "port": "EffectHandlers.FindEffect"
+ },
+ "tpov_00cf:2715": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests, kind damage (400, the real routine); live: Fight.Cotab.cs:340",
+  "port": "FightRules.InflictDamage"
+ },
+ "tpov_00cf:2813": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_healed_line_matches_the_program (60); live: CombatPlayer.cs:1010, OutsideEffectMessages.cs:103",
+  "port": "EclCharacter.FullyHealed"
+ },
+ "tpov_00cf:2897": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Sides_bandage_and_guard_match_the_program (300); live: FightSearch.EnemiesNear, TurnUndead.cs:84",
+  "port": "FightSearch.EnemySide"
+ },
+ "tpov_00cf:28bb": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Sides_bandage_and_guard_match_the_program (300); live: Fight.Dkk.cs:30, Fight.cs:378",
+  "port": "FightRules.CountTeams"
+ },
+ "tpov_00cf:2913": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_combat_map_matches_the_program (250, both sides, the yeller first; the own side's order fixed s232; the lure test of 0089:3cac reads the first entry on either side); live: FightMoves.cs:120, MonsterAi.cs:415 and :529",
+  "port": "CombatMap.CountTargets, FightSearch.EnemiesNear, FightSearch.OwnSideNear"
+ },
+ "tpov_00cf:2acf": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_combat_map_matches_the_program (250); live: MonsterAi.cs:569",
+  "port": "CombatMap.Distance"
+ },
+ "tpov_00cf:35f7": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.The_combat_map_matches_the_program (250); live: CombatMap.cs:724 for the facings in a fight",
+  "port": "CombatMap.DirectionTowardCok"
+ },
+ "tpov_00cf:2bac": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Sides_bandage_and_guard_match_the_program (300); live: MonsterAi.cs:127, :152, FightSpells.cs:373",
+  "port": "FightRules.EndActions"
+ },
+ "tpov_00cf:2bf2": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Sides_bandage_and_guard_match_the_program (300), with the forced flight test; live: MonsterAi.cs:256",
+  "port": "Fight.Guard"
+ },
+ "tpov_00cf:2c33": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Casting_levels_match_the_program (1500, levels 0 to 127); live: FightSpells.cs:253",
+  "port": "FightSpells.DkkCasterLevel"
+ },
+ "tpov_00cf:318c": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Ranged_weapons_and_ammunition_match_the_program (200); live: MonsterAi.cs:253, :564",
+  "port": "FightRules.HasRangedWeapon"
+ },
+ "tpov_00cf:31cf": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Ranged_weapons_and_ammunition_match_the_program (200), through the gate of the spent weapon; live: Fight.Cotab.cs:130",
+  "port": "FightRules.DropSpentWeaponCok"
+ },
+ "tpov_00cf:3206": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Ranged_weapons_and_ammunition_match_the_program (200); live: MonsterAi.cs:539, :569",
+  "port": "FightRules.HasThrowableWeapon"
+ },
+ "tpov_00cf:325a": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Ranged_weapons_and_ammunition_match_the_program (200); live: MonsterAi.cs:566",
+  "port": "FightRules.FindRangedAmmo"
+ },
+ "tpov_00cf:3326": {
+  "st": "W",
+  "ev": "DkkCommonProgramTests.Sides_bandage_and_guard_match_the_program (300), asked and done; live: Fight.cs:376, FightMenu.cs:407 and :516, MonsterAi.cs:475",
+  "port": "FightMenu.Bandage"
+ },
+ "tpov_00cf:39bd": {
+  "st": "N",
+  "ev": "burst animation: drawing and timing only"
+ },
+ "tpov_0092:006e": {
+  "st": "W",
+  "ev": "DkkCampDisplayProgramTests.The_character_page_shows_what_the_program_shows (200); live: CharacterView.cs:55, CombatItemScreens.cs:453, PartyMenuFlow.cs:670",
+  "port": "SheetRules.Por"
+ },
+ "tpov_0092:06cc": {
+  "st": "N",
+  "ev": "pads a text with blanks: drawing"
+ },
+ "tpov_0092:0751": {
+  "st": "W",
+  "ev": "DkkCampDisplayProgramTests.The_character_page_shows_what_the_program_shows (200); live: CharacterView.cs:55, CombatItemScreens.cs:453, PartyMenuFlow.cs:670",
+  "port": "SheetRules.Por"
+ },
+ "tpov_0092:0aae": {
+  "st": "W",
+  "ev": "DkkCampDisplayProgramTests.The_character_page_shows_what_the_program_shows (200); live: CharacterView.cs:55, CombatItemScreens.cs:453, PartyMenuFlow.cs:670",
+  "port": "SheetRules.Por"
+ },
+ "tpov_0092:0c66": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.View_entries_match_tpov_0092_0c66 (200; its entry Cure, not offered here by design, is left out); live: CharacterView.cs:51, in a fight FightItemScreens.Cotab.cs:113",
+  "port": "FightItemScreens.ViewEntriesCok"
+ },
+ "tpov_0092:0efb": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Letting_an_item_go_matches_tpov_0092_0efb (200); live: FightItemScreens.cs:297, CharacterView.cs:468 and :555",
+  "port": "FightItemScreens.CanLetGo"
+ },
+ "tpov_0092:0ffa": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Items_entries_match_tpov_0092_0ffa (200); live: CharacterView.cs:422, in a fight FightItemScreens.Cotab.cs:120",
+  "port": "FightItemScreens.ItemsEntriesCotab"
+ },
+ "tpov_0092:15f2": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Ready_matches_tpov_0092_1717 (728); live: CharacterView.cs:647, in a fight FightItemScreens.cs:320",
+  "port": "CokItems.Ready"
+ },
+ "tpov_0092:1717": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Ready_matches_tpov_0092_1717 (728); live: CharacterView.cs:647, in a fight FightItemScreens.cs:320",
+  "port": "CokItems.Ready"
+ },
+ "tpov_0092:16a5": {
+  "st": "N",
+  "ev": "not a routine: the strings before :1717 read as code",
+  "rules": false
+ },
+ "tpov_0092:1a28": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Item_trade_matches_tpov_0092_1a28 (200); live: CharacterView.cs:729",
+  "port": "TradeRules.GiveItem"
+ },
+ "tpov_0092:1aff": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Halve_matches_tpov_0092_1aff (200); live: CharacterView.cs:697, FightItemScreens.cs:301",
+  "port": "FightItemScreens.Halve"
+ },
+ "tpov_0092:1dd7": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Use_matches_tpov_0092_1dd7 (500, in and out of a fight); live: CampScreens.cs:1105, in a fight FightItemScreens.cs:355",
+  "port": "CampCast.UseItem, FightSpells.UseItemNow"
+ },
+ "tpov_0092:23a0": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Money_trade_matches_tpov_0092_23a0 (150); live: CharacterView.cs:764 to :772",
+  "port": "TradeRules.GiveCoins, FightItemScreens.KindsHeld"
+ },
+ "tpov_0092:26d0": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Money_dropped_matches_tpov_0092_26d0 (147, the vault too); live: CharacterView.cs:363 to :367",
+  "port": "FightItemScreens.DropCoins"
+ },
+ "tpov_0092:2d2a": {
+  "st": "N",
+  "ev": "only the window: a title by kind, clearing and drawing around the list 00a3:0a4e and the pick 00a3:016e, whose own rows hold the rules. Against Champions tpov_00a8:34ec it adds the menu index C0F7 = 1 and calls another drawing routine; both read",
+  "port": "SpellLists.Choose, SpellLists.ShowMemorised"
+ },
+ "tpov_0092:2e95": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Lay_on_hands_matches_tpov_0092_2f47 (150), DkkItemsProgramTests.View_entries_match_tpov_0092_0c66; live: FightItemScreens.Cotab.cs:45 from CharacterView.cs:51",
+  "port": "FightItemScreens.HealShownDkk"
+ },
+ "tpov_0092:2f47": {
+  "st": "W",
+  "ev": "DkkItemsProgramTests.Lay_on_hands_matches_tpov_0092_2f47 (150), with its member question; live: CharacterView.cs:85 (DkkHeal, :280)",
+  "port": "FightItemScreens.LayOnHandsDkk"
+ },
+ "tpov_0092:2ee0": {
+  "st": "N",
+  "ev": "by design: when View offers Cure. Not offered, as its routine :3018 does nothing (original-bugs.md, The paladin's Cure)"
+ },
+ "tpov_0092:3018": {
+  "st": "N",
+  "d": "new: View's Cure: asks for a party member and does nothing with it",
+  "ev": "by design: Cure alone (entry 6 of :0c66; Heal is :2f47): asks for a member, draws the page, changes nothing. Not offered (original-bugs.md, The paladin's Cure)"
+ },
+ "tpov_0092:3067": {
+  "st": "N",
+  "ev": "the start menu's \"Select or Exit\" question on the member list, no rule: our menu picks the member on its own list (presentation, s193)"
+ },
+ "tpov_0092:36f1": {
+  "st": "N",
+  "ev": "empty routine"
+ }
+}

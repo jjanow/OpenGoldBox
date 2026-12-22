@@ -56,6 +56,26 @@ public sealed class CokNewGameTests
         Assert.NotEqual(EclStopReason.Fault, g.EntryRun.Reason);
     }
 
+    /// <summary>
+    /// The 3D view stands on SKY 252's cobblestones (<c>tpov_010b:0184</c>, DS:4B76 non-zero), under DOS's and the Amiga's art, not on
+    /// Pools' flat ground (DOSBox-X s232: script 32 at 7,13).
+    /// </summary>
+    [CokFact]
+    public void The_3d_view_draws_the_sky_pictures()
+    {
+        var (g, _) = NewGameWithShippedParty();
+        g.Loop.SetMap(g.Content.LoadMap(1, 32) ?? g.Content.LoadMap(2, 32) ?? g.Content.LoadMap(3, 32) ?? throw new InvalidOperationException("no map 32"));
+        g.Memory.Write(g.Memory.Profile.Cells.ViewFlag, 1);
+        var f = new IndexedFrame(88, 88);
+        g.DrawView(f, 0, 0, areaMap: false);
+        var sky = g.Content.Picture("SKY", 252)![0];
+        int row = sky.Height - 1; // the view's last row is the picture's last
+        for (int x = 0; x < 88; x++)
+            if (sky.Items[0][row * sky.Width + x] is var c && c != IndexedFrame.MaskColour)
+                Assert.Equal(c, f[x, 87]);
+        Assert.True(Enumerable.Range(0, 88).Select(x => f[x, 87]).Distinct().Count() > 1);
+    }
+
     /// <summary>Camp's Alter, Level (tpov_009a:2272) stores the pick 1..5 in $4CF4, the word LOADMON reads
     /// (<see cref="CokEclMonsters.Level"/>); the Client sets it through <see cref="PorGame.CokLevel"/>.</summary>
     [CokFact]

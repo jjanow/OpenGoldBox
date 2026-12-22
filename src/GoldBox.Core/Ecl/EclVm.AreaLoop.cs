@@ -69,7 +69,9 @@ public sealed partial class EclVm
         // DS:47FB := 0 (:3785), then 1 for a loaded game that keeps its script bytes (:3807); LOADFILES / LOADPIECES
         // set it too. CALL $2E10 and the script switch redraw only while it is set.
         if (rules.EntryRedraw)
-            Memory.FilesLoadedSinceSwitch = LoadingSave && saved != 0;
+            Memory.FilesLoadedSinceSwitch = LoadingSave && saved != 0 && !CokFamily; // CoK DS:43BB, DKoK DS:84B7: := 0 only
+        if (CokFamily)
+            SelectCurrent(false); // CoK tpov_003e:3c28, DKoK tpov_002f:2e06: a LOADCHAR in vector 4 is undone by its EXIT
         if (saved == 0)
         {
             script = NewGameAlternate && rules.NewGameAlternateScript is { } alt ? alt : newGame;
@@ -123,6 +125,19 @@ public sealed partial class EclVm
         LoadingSave = false;
         CommandRead();
         return r;
+    }
+
+    /// <summary>
+    /// The current member becomes the one EXIT puts back after a LOADCHAR (CoK DS:43BF, DKoK DS:84BB := the current
+    /// pointer); at the area loop's top the LOADCHAR flag (DS:43BA, DS:84B6) is cleared too.
+    /// </summary>
+    private void SelectCurrent(bool keepFlag)
+    {
+        if (Memory.Party is not { } party)
+            return;
+        party.Selected = party.Current;
+        if (!keepFlag)
+            party.ChangedByScript = false;
     }
 
     /// <summary>
@@ -211,7 +226,8 @@ public sealed partial class EclVm
         if (ScriptChanged)
             return End(FollowScriptChanges(maxSteps), false, false);
         // Only a run that ended normally steps (a host stop, a fault or a missing answer pauses here).
-        if (last.Reason is not EclStopReason.Exit || LeaveArea)
+        // Death Knights tpov_002f:2e06 tests DS:8C5B (the start menu's reset) beside the leave-area flag before the step.
+        if (last.Reason is not EclStopReason.Exit || LeaveArea || RestartArea)
             return End(last, false, false);
         var p = Memory.Position;
         if (rules.StepFromCells is { } from)
@@ -269,7 +285,7 @@ public sealed partial class EclVm
     {
         ushort cell = lookCell ?? Profile.AreaLoop.SearchModeCell
             ?? throw new InvalidOperationException("The profile has no Search / Look cell");
-        if (LeaveArea)
+        if (LeaveArea || RestartArea)
             return End(new EclRunResult(EclStopReason.Exit, 0), false, false);
         // Straight into the area (*(DS:4FB6 + 0x594)), not through the writer.
         ushort keep = (ushort)(Memory.Cells6B00[cell - Profile.Cells.CharacterView] & 1);
@@ -320,7 +336,7 @@ public sealed partial class EclVm
     /// </summary>
     public EclCommandResult RunCampCommand()
     {
-        if (LeaveArea)
+        if (LeaveArea || RestartArea)
             return End(new EclRunResult(EclStopReason.Exit, 0), false, false);
         HostCall("Camp", [], null, ProgramCamp);
         return End(new EclRunResult(EclStopReason.Exit, 0), false, false);

@@ -81,8 +81,12 @@ public sealed partial class PorGame
         m.PreviousGameMode = 4;
         m.GameMode = 0;
         m.BigPicture = 0xFF;    // DS:C0E8
-        m.LoadedPicture = 0xFF; // DS:C0E9 [?] which of the two is the picture's is not read; both are 0xFF
+        m.LoadedPicture = 0xFF; // DS:C0E9
         m.PictureShown = false; // DS:DB6E-DB70
+        m.BigPictureCovers = false; // DS:8C53
+        Encounter.State.SpriteShown = false; // DS:DB72
+        Encounter.State.Duel = false; // DS:DB64
+        Vm.LeaveArea = false; // DS:8C5A; the redraw flags DS:DB74-DB77 keep their values
         m.BigPictureShown = null;
         m.Party ??= new EclParty();
         m.Party.CurrentIndex = -1;
@@ -127,6 +131,25 @@ public sealed partial class PorGame
         var files = SaveDkk(letter, gameMode);
         return Module.SavedHitPoints.Attach(DkkEngineSave.FromOriginal(files.Pty, files.Read, Module.Por.PorEngineSave.Identity(Content),
             letter, new Module.SourceRef { Container = files.SaveName }), Memory.Party?.Members);
+    }
+
+    /// <summary>The camp menu's Save (<c>tpov_0057:3106</c>, key 0): the count <see cref="DkkCampSaveCount"/>, then the writer with
+    /// game mode 2, so the file holds the new count. The word question past 9 is left out, as in the other games.</summary>
+    public Module.EngineSaveDocument CampSaveDkkDocument(char letter)
+    {
+        DkkCampSaveCount(Memory);
+        return SaveDkkDocument(letter, 2);
+    }
+
+    /// <summary>The camp Save's count, byte 0x1F6 of the first area (cell $4CF6): + 1, 0 once past 9 (Champions' is $4C3C,
+    /// <see cref="CokCampSaveCount"/>). Returns the new count.</summary>
+    public static byte DkkCampSaveCount(EclMemory m)
+    {
+        byte count = (byte)(SotsbSaveGame.Stored(m, 0x4CF6) + 1);
+        if (count > CokCampSaveLimit)
+            count = 0;
+        SotsbSaveGame.Store(m, 0x4CF6, count);
+        return count;
     }
 
     /// <summary>True when <paramref name="savePath"/> is a Death Knights save: an engine save for <c>ecl-dkk-1.10</c>, or a

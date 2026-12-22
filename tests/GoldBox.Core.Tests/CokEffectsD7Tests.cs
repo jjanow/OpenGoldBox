@@ -127,6 +127,7 @@ public class CokEffectsD7Tests
     public void Breath_handlers_match_the_program()
     {
         int n = 0, n546 = 0, residue = 0;
+        var turns = new Dictionary<string, int>();
         var fails = new List<string>();
         foreach (var t in Root.Value.GetProperty("trials").EnumerateArray().Where(t => t.GetProperty("kind").GetString() is not ("cone" or "fear")))
         {
@@ -174,6 +175,8 @@ public class CokEffectsD7Tests
             if (kind == "546e")
                 node[0] = IdOf(t, kind);
 
+            const byte before = 0xEE;
+            k.Fight.State.Record(k.Recs[0])[CombatRecord.Facing] = before;
             k.Fx.CallHandler(IdOf(t, kind), k.Recs[0], node, false);
 
             var want = calls.Select(x =>
@@ -188,6 +191,15 @@ public class CokEffectsD7Tests
             }).Where(s => s is not null).ToList();
             string res = $"count {node[3]} element {k.Fight.State.DamageFlags} multi {k.Fx.Cells.MultiTarget}";
             string wantRes = $"count {outObj.GetProperty("count")} element {outObj.GetProperty("element")} multi {outObj.GetProperty("multi")}";
+            // the breather turned to the first target (tpov_0116:0ad8 stores the direction of tpov_00e6:34e9)
+            var turn = outObj.GetProperty("turn");
+            if (kind != "50cf" || listed.Count > 0) // the bolt with no target: the program turns to the list's stale first entry, rule (b)
+            {
+                res += $" facing {k.Fight.State.Record(k.Recs[0])[CombatRecord.Facing]}";
+                wantRes += $" facing {(turn.ValueKind == JsonValueKind.Null ? before : turn[1].GetInt32())}";
+                if (turn.ValueKind != JsonValueKind.Null)
+                    turns[kind] = turns.GetValueOrDefault(kind) + 1;
+            }
             bool same = want.SequenceEqual(got) && res == wantRes;
             // 546e's cone: the side direction read from a stack byte never set (as in Cone_1903): machine residue, rule (b)
             if (!same && kind == "546e" && k.Spells.Diagnostics.Any(d => d.Contains("stack residue")))
@@ -198,6 +210,8 @@ public class CokEffectsD7Tests
             if (kind == "546e")
                 n546++;
         }
+        foreach (var breath in new[] { "4eea", "5227", "50cf", "546e" })
+            Assert.True(turns.GetValueOrDefault(breath) >= 15, $"{breath}: only {turns.GetValueOrDefault(breath)} turns");
         Assert.True(n >= 280 && n546 >= 150 && residue <= 20, $"only {n} trials ({n546} of tpov_00ba:546e, {residue} residue)");
         Assert.True(fails.Count == 0, $"{fails.Count} of {n} differ:\n" + string.Join("\n", fails.Take(15)));
     }

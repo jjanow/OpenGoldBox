@@ -100,7 +100,7 @@ Counts from the handlers' loader calls (capstone scan of every handler). All oth
 Same count, changed meaning:
 - **21 / 37 LOADFILES / LOADPIECES** (:0daa): map id at $4BC5, wall flags $4BE7 / $4BE8, 3D flag $4BE6. Wall sets go into
   four slots (k = 0..3, table DS:C078); one set of 2,340 bytes fills three from slot 1 on (code call `tpov_00f7:0ec5`).
-  With two sets the operand-to-slot order must be read again in G2 `[?]`.
+  With two sets the operand-to-slot order is in `dkk-ecl.md`.
 - **24 COMBAT** with no monsters: $4D00 = 1 opens the vault (`tpov_0032:000e`), view $7F6C = 1 the shop, $7EE2 = 1 the
   temple (`tpov_0038:07d3`), else the after-combat screen (`tpov_003b:1318`). A fight is `tpov_004b:00ec`.
 - **38 PROGRAM**: 0 the start menu (`tpov_0061:010b`), 9 camp (:237e), then EXIT only while $4CF7 = 1.
@@ -148,12 +148,12 @@ Special cells, against CoK:
 - **8X8D wall tiles**: 17-byte header, then 256 tiles of 32 bytes (4 planes); `gbpic.py` writes no picture for them.
   CoK's blocks have 70 tiles (2,257 bytes). `WALLDEF` bytes are tile numbers, as PoD (`pod-view3d.md`).
 - **BACK / SKYGRND**: full backdrops of the 3D view (sky and ground, or a room), one `BACK` per wall set. How the
-  program chooses between them: PoD's rule presumed `[?]`.
+  program chooses between them: `dkk-amiga-art.md` section 5.
 - **SOUND.DAX** is CoK's file and looks like a dead leftover: the program has the name string "MUSIC" (root:5e76,
   root:5f55) but none for "SOUND" or "MIDI", and there is no `MIDI.DAX` with its drivers.
 - **MUSIC.DAX**: block 0 (12,528 bytes) is **PoD's music driver byte for byte** (compared with PoD v1.10's `MUSIC.DAX`
   block 0 and `SOUND.COM`); blocks 1–7 are GLBR songs in PoD's format (5,098 / 1,268 / 1,086 / 712 / 982 / 858 / 5,116
-  bytes), none of them a PoD song. `PodMusic` should play them as they are (not run `[?]`).
+  bytes), none of them a PoD song. `PodMusic` should play them as they are (they do, s231).
 - The setup texts (DS:2744 on) offer CGA, EGA and Tandy, and C/MS, AdLib, Tandy, PC speaker or silence.
 
 ## 5. Records
@@ -199,7 +199,7 @@ flag byte: rec 0x3E.
 - Items (loop `:16d5`–`:180d`): all are taken **except types 42, 47, 58, 60, 63, 69 and 72** (item byte 0x2E, set at
   `:10b7`). Effects are all taken.
 - Then the derived values are worked out again: `tpov_00cf:0e46`, `tpov_00c5:16d8`, `tpov_00e5:050b`.
-- Experience and levels stay. Position, quests and script cells of the CoK save: no use seen `[?]`.
+- Experience and levels stay. Position, quests and script cells of the CoK save are not used.
 
 ## 6. Save game
 
@@ -221,7 +221,7 @@ vault read `:2e1d` and write `:302d`.
 | 0xA18 | 1 | party count (6) |
 | 0xA19 | 8 × 41 | member file names |
 
-`VAULTA.DAT` is 12 zero bytes in the shipped set: the vault's money; its items' file form `[?]`.
+`VAULTA.DAT` is 12 zero bytes in the shipped set: the vault's money; its items follow (`dkk-save.md`).
 
 ## 7. The program and the Ghidra project
 
@@ -296,18 +296,17 @@ and 0184 (PoD's wall sets).
 - **New characters** start with 210,003 experience, two classes 105,002, three classes 70,001 (`tpov_0061:0ba7`–`:0e1c`;
   CoK 1,251 to 5,000).
 - **Changed creation rules**: one race limit (DS:73B3, row 1, byte 8: 3 → 6); paladin added to three rows of the class list
-  (DS:7423); higher class minimums (about DS:75B2); wider alignment sets for paladin and ranger `[?]` (the bytes
-  differ, the use of the bits was not read).
+  (DS:7423); higher class minimums (about DS:75B2); wider alignment sets for paladin and ranger (`dkk-party.md`).
 - **Spells**: 114 (CoK 107), dispatch DS:C150, table DS:6A80 + 16 × id, names DS:5825 + 41 × id. New ids: 108 Delayed Blast
   Fireball, 109 Mass Invisibility, 110 Power Word Stun, 111 Mass Charm, 112 Mind Blank, 113 Otto's Irresistible
   Dance, 114 Power Word Blind. CoK ids now used for others: 2 Barkskin, 4 Charm Person or Mammal, 7 Resurrection, 17
   Restoration, 36 empty, 40 Harm, 53 Heal, 56 Death Spell, 60 Disintegrate, 63 Globe of Invulnerability, 66 Stone to
   Flesh, 72 Flesh to Stone, 90 Iron Skin, 98 Fire Touch. Rows 42, 45, 48, 50, 73, 97, 105 and 107 also differ from CoK's. Many of the new
-  spells are in PoD or SotSB `[?]` (not matched routine by routine). An imported character's known list needs an id check: CoK's
+  spells are in PoD or SotSB (`dkk-program-tables.md`). An imported character's known list needs an id check: CoK's
   107 known bytes are copied in place, so a replaced id becomes the new spell.
 - **Effects**: 124 handlers in the dispatch table DS:BE7E: ids 1–121, 127, 128, 130 (CoK 122: 1–120, 126, 128). Which ids
-  changed meaning `[?]`.
-- **Turning** (table near DS:05A4) differs from CoK's; rows not decoded `[?]`.
+  changed meaning: `dkk-effects.md`.
+- **Turning** (table near DS:05A4) differs from CoK's (`dkk-combat.md` section 6).
 - **Vault and bank** (`tpov_0032`; a fee is taken on a bank withdrawal), item appraisal, five named difficulty levels, a demo
   entry in the menu.
 - **Items**: `ITEMS` differs from CoK's in row 39 byte 15 and row 45 byte 8 (16-byte rows counted from the file's start).

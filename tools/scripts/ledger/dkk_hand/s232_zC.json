@@ -1,0 +1,230 @@
+{
+"tpov_0057:0023": {
+"st": "W",
+"ev": "CampSpells.PrepMinutes; test DkkCampProgramTests.Preparation_time_matches_the_program; live: CampScreens.cs:580 -> CampRest.cs:185 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:0664": {
+"st": "W",
+"ev": "CokCampSpells.SlotsLeft; test DkkCampProgramTests.Slots_left_match_the_program and DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Scribe_and_memorize; live: CampScreens.cs:308/316, :1299 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:07ff": {
+"st": "W",
+"ev": "CampSpells.Check (the refusals; text only differs); test DkkCampProgramTests.Refusal_check_matches_the_program; live: CampScreens.cs:817 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:09c7": {
+"st": "W",
+"ev": "CokCampSpells.HasSlots and the slot table; test DkkCampProgramTests.Memorize_s_table_and_moon_bonus_match_the_program; live: CampScreens.cs:1292 (Memorize), :308/316 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:0dee": {
+"st": "W",
+"ev": "CampRest.RestForPreparation; test DkkCampProgramTests.Preparation_time and Rest_loop; live: CampScreens.cs:580 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:0e9b": {
+"st": "W",
+"ev": "CampSpells.Sort; test DkkCampProgramTests.Sort_matches_the_program; live: CampScreens.cs:1299 -> CokCampSpells.cs:153 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:0f67": {
+"st": "W",
+"ev": "CokCampSpells.MarkMemorise; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Scribe_and_memorize: CampScreens.Memorise driven with the program log answers, lists, questions, messages and record equal (291 of 300 cases; 9 with a special spell and no cleric level read an unset local, original-bugs.md); live: CampScreens.cs:1299 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:115d": {
+"st": "W",
+"ev": "CampSpells.MarkScribe; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Scribe_and_memorize: CampScreens.Scribe driven with the program log answers, lists, questions, messages, record and items equal (300 cases); live: CampScreens.cs:1443 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:15aa": {
+"st": "W",
+"ev": "CampSpells.Display -> DkkCampDisplay.Lines; test DkkCampDisplayProgramTests.Display_lists_what_the_program_lists; live: CampScreens.cs:795 (Magic, Display) -> :1529 -> CampSpells.cs:698 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:1b21": {
+"st": "W",
+"ev": "CampParty.MoveUp; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Order_drop_level_speed_and_the_moves (60 cases); live: CampScreens.cs:1623/1630 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:1c79": {
+"st": "W",
+"ev": "CampParty.MoveDown; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Order_drop_level_speed_and_the_moves (60 cases); live: CampScreens.cs:1625/1632 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:1d98": {
+"st": "W",
+"ev": "CampScreens.Order, Trading.SelectMember; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Order_drop_level_speed_and_the_moves (200 key scripts; s232 fix: only Up and Down pick a member); live: CampScreens.cs:1564 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:1f14": {
+"st": "W",
+"ev": "CampScreens.Drop; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Order_drop_level_speed_and_the_moves (120 cases); live: CampScreens.cs:1565 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2045": {
+"st": "W",
+"ev": "ShellAlter.Level through CampCare.LevelRule on cell $4CF4; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Order_drop_level_speed_and_the_moves (60 cases); live: CampScreens.cs:1569 -> CampCare.cs:128 LevelRule (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:20d3": {
+"st": "W",
+"ev": "ShellAlter.Speed on EclMemory.GameSpeed, 0 to 9; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).Order_drop_level_speed_and_the_moves (100 cases); live: CampScreens.cs:1681 (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:22a9": {
+"st": "W",
+"ev": "DkkCampFix.Okay; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:22db": {
+"st": "W",
+"ev": "DkkCampFix.Memorised; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:23f3": {
+"st": "W",
+"ev": "DkkCampFix.RollDice; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:24d9": {
+"st": "W",
+"ev": "DkkCampFix.Missing; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2537": {
+"st": "W",
+"ev": "DkkCampFix.FirstMinutes; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2779": {
+"st": "W",
+"ev": "DkkCampFix.SecondMinutes; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2947": {
+"st": "W",
+"ev": "DkkCampFix.HandOut; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2a73": {
+"st": "W",
+"ev": "DkkCampFix.Cures; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2ebc": {
+"st": "W",
+"ev": "DkkCampFix.Needs; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:2fd4": {
+"st": "W",
+"ev": "DkkCampFix.Run; test DkkCampProgramTests.Fix_matches_the_program; live: CampCare.cs:136 Fix -> :167 -> VenueScreens.DkkC.cs:14 DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_0057:3106": {
+"st": "W",
+"ev": "the camp menu (CampScreens.cs:500 on); the save count $4CF6 (+ 1 a camp save, 0 past 9; missing until s232) = PorGame.CampSaveDkkDocument; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).The_camp_save_s_count (80 cases, the count, mode and previous-mode bytes 0xA06 of our file), DkkSaveProgramTests.The_camp_save_counts_to_nine_and_starts_over; live: ClientPlayer.cs:2466 SaveKrynn (camp opened at ClientPlayer.cs:2214 -> VenueScreens.Camp)"
+},
+"tpov_005a:0000": {
+"st": "W",
+"ev": "SotsbRosterFiles.List with (.PC, 216, 0x3E) and (.WHO, 409, 0xE7); test DkkRosterScanProgramTests (dkk_save_oracle.py scan, 200 folders: the lists of :0342 with :0000 real); live: PartyMenuFlow.DkkR.cs:48 DkkAdd, :51 DkkChampionSources"
+},
+"tpov_005a:0abc": {
+"st": "W",
+"ev": "DkkSaveGame.MemberFiles; test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).Every_file_of_a_save (60 cases, two saves each), DkkCokImportTests.The_roster_file_is_the_programs; live: PartyMenuFlow.Sotsb.cs:410 DkkRosterFiles.Write (Remove). A game save keeps the same bytes in the engine save (DkkEngineSave), turned into files by save-export (Importer Program.cs:56)"
+},
+"tpov_005a:10d7": {
+"st": "W",
+"ev": "DkkSaveGame.LoadChar, DkkCokImport.Import; test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).A_loaded_save (80 cases), DkkCokImportTests.The_import_and_the_own_load_match_the_program (240 cases); live: DkkModule.cs:35 -> PorGame.Dkk.cs:194, PartyMenuFlow.DkkR.cs:50, PartyMenuFlow.DkkChampions.cs:31"
+},
+"tpov_005a:19a2": {
+"st": "W",
+"ev": "DkkEclMonsters.Load; test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).A_loaded_monster_matches_the_program (100 cases); live: EncounterHost.cs:1308"
+},
+"tpov_005a:1d02": {
+"st": "W",
+"ev": "EclVm.DoAddNpcCotab; test DkkEclProgramTests (ADDNPC); live: EclVm.Dkk.cs:366 from the running scripts"
+},
+"tpov_005a:1ef0": {
+"st": "W",
+"ev": "PorGame.LoadDkkSave (own save), DkkChampions.Load (Champions half); test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).A_loaded_save (80 cases), DkkCokImportTests.The_shipped_champions_party_becomes_the_programs_files; live: PartyMenuFlow.Cok.cs:114 DkkLoad -> CokModule.cs:80 -> DkkModule.cs:35"
+},
+"tpov_005a:2808": {
+"st": "W",
+"ev": "PorGame.SaveDkkDocument / CampSaveDkkDocument, DkkEngineSave; test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).Every_file_of_a_save (60 cases, two saves each), DkkSaveGameTests.The_programs_own_saves_come_back_byte_for_byte; live: CokModule.cs:84 (menu) and ClientPlayer.cs:2390 (camp) -> ClientPlayer.cs:2466"
+},
+"tpov_005a:2e1d": {
+"st": "W",
+"ev": "PodVault, PorGame.DkkVaultNow; test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).The_vault_files (120 cases); live: CokModule.cs:98, asked by ClientPlayer.DkkTown.cs:25"
+},
+"tpov_005a:302d": {
+"st": "W",
+"ev": "PodVault.Write; test DkkSaveProgramTests (dkk_save_oracle.py -> save.json.gz).The_vault_files (120 cases); live: CokModule.cs:99, asked by ClientPlayer.DkkTown.cs:25"
+},
+"tpov_0032:000e": {
+"st": "W",
+"ev": "VenueScreens.DkkVault -> ShellVault.Run; test DkkCampMenuProgramTests (dkk_camp_menu_oracle.py -> camp_menu.json.gz).The_vault_s_menu (200 cases: the menu loop; its commands 0092:0c66, 003b:0dfc, 009d:03b9, 0092:26d0, 0092:0ffa are their own rows), DkkTownScreenTests.The_games_vault_is_loaded_and_kept_through_the_combat_runner; live: EncounterHost.cs:492 -> ClientPlayer.DkkVault (ClientPlayer.DkkTown.cs), read and store wired in CokModule.cs:98"
+},
+"tpov_0102:05b2": {
+"st": "W",
+"ev": "CombatMap.Rebuild, same code as CoK tpov_0116:0375 (W), run before the probes of DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:594 MoveStepCotab -> FightMoves.Cotab.cs:90"
+},
+"tpov_0102:06d0": {
+"st": "W",
+"ev": "CombatMap.Contents, same code as CoK tpov_0116:0493 (W), read by the probes of DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:594 MoveStepCotab -> MonsterAi.Cotab.cs:254 -> CombatMap.Dkk.cs ProbeDkk"
+},
+"tpov_0102:0c6f": {
+"st": "W",
+"ev": "CombatPlayer.CotabStepFaced: equal but for storage to CoK tpov_0116:0ad8 (W; 0 of 93 differ); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:594 MoveStepCotab -> MonsterAi.Cotab.cs:205 -> CombatPlayer.cs:703"
+},
+"tpov_0102:0d61": {
+"st": "W",
+"ev": "CombatMap.Position (x), same code as CoK tpov_0116:0bcb (W); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:520"
+},
+"tpov_0102:0d89": {
+"st": "W",
+"ev": "CombatMap.Position (y), same code as CoK tpov_0116:0bf3 (W); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:520"
+},
+"tpov_0102:0db1": {
+"st": "W",
+"ev": "CombatMap.IconSize, same code as CoK tpov_0116:0c1b (W), used by the enemy count of DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:594 MoveStepCotab -> FightMoves CountTargets -> CombatMap.cs:674"
+},
+"tpov_0102:0dd9": {
+"st": "W",
+"ev": "CombatMap.Slot, same code as CoK tpov_0116:0c43 (W), used by every probe of DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases); live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:594 MoveStepCotab -> CombatMap.Dkk.cs ProbeDkk"
+},
+"tpov_0102:0e33": {
+"st": "W",
+"ev": "CombatMap.ProbeCotab -> ProbeDkk (CombatMap.Dkk.cs); test DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases), every direction; live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> MonsterAi.cs:594 MoveStepCotab -> MonsterAi.Cotab.cs:254"
+},
+"tpov_0102:0fbd": {
+"st": "W",
+"ev": "CombatMap.Downed; test DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases), the fall; live: PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act -> Fight.cs:629 MakeAttackCotab -> Fight.Cotab.cs:365"
+},
+"tpov_0102:12a9": {
+"st": "W",
+"ev": "CombatMap.TryPlace; test DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases), the placing; live: EffectHandlers.More.cs:46 PutBackOnSquare, FightSpells.DkkE2.cs:777, in the fight of PorGame.cs:196 kit.Create (FightKit.cs:128 CombatMap Dkk) -> EncounterHost.cs:521 -> ClientPlayer.cs:1504 fight.Run -> Fight.cs:268 RoundDkk -> Fight.Dkk.cs:34 -> Fight.Sotsb.cs:152 Controller.Act"
+},
+"tpov_0102:152e": {
+"st": "W",
+"ev": "CombatMap.GroundDkk; test DkkCommonProgramTests.The_combat_map_matches_the_program (250 cases), the ground under bodies and clouds; live: Fight.Cotab.cs:365 -> CombatMap.cs:307"
+},
+"tpov_0102:0068": {
+"st": "N",
+"ev": "the icons' cells from the view corner; writes DS:B6AE / B6F6 only, read by the drawing. Same code as CoK tpov_0116:0077 (N)"
+},
+"tpov_0102:00e3": {
+"st": "N",
+"ev": "empty routine (a bare return)"
+},
+"tpov_0102:00e8": {
+"st": "N",
+"ev": "empty routine (a bare return)"
+},
+"tpov_0102:18c4": {
+"st": "N",
+"ev": "empty routine (a bare return)"
+},
+"tpov_0102:036c": {
+"st": "N",
+"ev": "drawing: icon sizes loaded for the screen; presentation is ours (s193), as CoK tpov_0116:00fc (N)"
+},
+"tpov_0102:073d": {
+"st": "N",
+"ev": "drawing: redraw of the combat view; presentation is ours (s193), as CoK tpov_0116:0500 (N)"
+},
+"tpov_0102:0895": {
+"st": "N",
+"ev": "is a screen cell inside the 7 x 7 view: asked by the view scroll and the drawing only; presentation is ours (s193)"
+},
+"tpov_0102:08c6": {
+"st": "N",
+"ev": "is an icon inside the 7 x 7 view: whether to scroll or draw; presentation is ours (s193). Its one rule effect, a defender out of view left facing away by the attack 0089, is the original bug fixed for every game (Fight.Cotab.cs MakeAttackCotab, original-bugs.md)"
+},
+"tpov_0102:0b0e": {
+"st": "N",
+"ev": "drawing: a creature's icon; presentation is ours (s193), as CoK tpov_0116:096b (N)"
+},
+"tpov_0102:14a4": {
+"st": "N",
+"ev": "drawing: the current creature's icon with its facing, the two drawing bytes put back; as CoK tpov_0116:12ef (N)"
+}
+}

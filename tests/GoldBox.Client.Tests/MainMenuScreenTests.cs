@@ -146,7 +146,7 @@ public class MainMenuScreenTests : IDisposable
         Assert.Empty(scan.NotMatched);
         Assert.Equal("cok", Assert.Single(scan.Found).Id);
         Assert.Contains(MainMenuScreen.Listed, g => g.Id == "cok");
-        Assert.Null(MainMenuScreen.Coming); // five games fill the menu
+        Assert.Null(MainMenuScreen.Coming); // every known game is offered
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
         Assert.Equal(cok, s.ReadyFolder("cok"));
@@ -157,7 +157,21 @@ public class MainMenuScreenTests : IDisposable
         Assert.Equal(menu.RowLines.Count(), menu.RowLines.Distinct().Count());
     }
 
-    /// <summary>All five games and more under one folder: the report is cut to the note's rows, every line accounted for
+    [Fact]
+    public void Death_knights_of_krynn_is_found_and_offered()
+    {
+        var dkk = Game("gog/death", "dkk.cfg"); // playable since s232 (step 5)
+        var scan = GameLibraryScan.Scan(_root);
+        Assert.Empty(scan.NotMatched);
+        Assert.Equal("dkk", Assert.Single(scan.Found).Id);
+        Assert.Equal(GameProfiles.All, MainMenuScreen.Listed); // every known game is offered
+        Assert.Null(MainMenuScreen.Coming);
+        var s = new ClientSettings();
+        GameLibraryScan.Apply(scan, s);
+        Assert.Equal(dkk, s.ReadyFolder("dkk"));
+    }
+
+    /// <summary>All the games and more under one folder: the report is cut to the note's rows, every line accounted for
     /// (s227's live check: the fifth game's line was dropped without a word).</summary>
     [Fact]
     public void A_long_scan_report_fits_the_note()
@@ -245,7 +259,7 @@ public class MainMenuScreenTests : IDisposable
         var input = new ActionInput(InputBindings.Defaults());
         Idle(menu, input);
         Assert.Empty(host.Pushed); // a game is ready: no automatic ADD A GAME
-        string[] order = ["POOLS OF DARKNESS", "CHAMPIONS OF KRYNN", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
+        string[] order = ["POOLS OF DARKNESS", "CHAMPIONS OF KRYNN", "DEATH KNIGHTS OF KRYNN", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
         foreach (var label in order)
         {
             Press(menu, input, GameAction.MenuDown);

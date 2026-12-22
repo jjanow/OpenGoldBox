@@ -1,0 +1,602 @@
+{
+ "tpov_00a3:0000": {
+  "st": "W",
+  "ev": "CokSpellLists.SpecialMemorised in the book list; DkkSpellProgramTests.Spell_lists_are_the_programs (mode 1, 80 cases). Live: camp CampSpells.List (CampSpells.cs:401, :430), the fight's Cast list FightSpells.Cotab.cs:130, a scroll's list CombatItemScreens.cs:798 and CampScreens.cs:192",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:0078": {
+  "st": "W",
+  "ev": "CokSpellLists.DkkCanCast; DkkSpellProgramTests.The_castable_test_is_the_programs (300 cases) and the lists of DkkSpellProgramTests.Spell_lists_are_the_programs. Live: camp CampSpells.List (CampSpells.cs:401, :430), the fight's Cast list FightSpells.Cotab.cs:130, a scroll's list CombatItemScreens.cs:798 and CampScreens.cs:192",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:016e": {
+  "st": "N",
+  "ev": "the list page itself: window, titles, prompt and keys (tpov_00e9:1b82), no rule in it; the shell draws its own page (CampScreens.SpellPage, CombatItemScreens.ChooseScrollSpell). The rows it shows and the id and item of a row are :0a4e's, proven there",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:0380": {
+  "st": "W",
+  "ev": "the row add of the scroll lists (order, count, item of a row): CokSpellLists.Scrolls; DkkSpellProgramTests.Spell_lists_are_the_programs (modes 2, 3, 6, 240 cases: ids, counts, headings, items). Live: camp CampSpells.List (CampSpells.cs:401, :430), the fight's Cast list FightSpells.Cotab.cs:130, a scroll's list CombatItemScreens.cs:798 and CampScreens.cs:192",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:054c": {
+  "st": "W",
+  "ev": "CokSpellLists.Build; DkkSpellProgramTests.Spell_lists_are_the_programs (modes 0, 5, 1, 240 cases) and CokTraining.Learnable (mode 4, 80 cases). Live: camp CampSpells.List (CampSpells.cs:401, :430), the fight's Cast list FightSpells.Cotab.cs:130, a scroll's list CombatItemScreens.cs:798 and CampScreens.cs:192; the hall's learn list PartyMenuFlow.CokParty.cs:83",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:08a5": {
+  "st": "W",
+  "ev": "CokSpellLists.Scrolls with DkkIdentifies; DkkSpellProgramTests.Spell_lists_are_the_programs (modes 2, 3, 6: rows and each item's hidden bits). Live: camp CampSpells.List (CampSpells.cs:401, :430), the fight's Cast list FightSpells.Cotab.cs:130, a scroll's list CombatItemScreens.cs:798 and CampScreens.cs:192",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:097e": {
+  "st": "W",
+  "ev": "CokSpellLists.Scrolls over the reader's items; DkkSpellProgramTests.Spell_lists_are_the_programs (modes 3, 6, 160 cases). Live: camp CampSpells.cs:430",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:0a4e": {
+  "st": "W",
+  "ev": "CokSpellLists.Build / Scrolls, CokTraining.Learnable; DkkSpellProgramTests.Spell_lists_are_the_programs (modes 0, 5, 1, 2, 3, 6, 4, 80 cases each). Live: camp CampSpells.List (CampSpells.cs:401, :430), the fight's Cast list FightSpells.Cotab.cs:130, a scroll's list CombatItemScreens.cs:798 and CampScreens.cs:192; PartyMenuFlow.CokParty.cs:83",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:0e48": {
+  "st": "W",
+  "ev": "FightSpells.Range; DkkSpellProgramTests.Casting_level_duration_and_range_are_the_programs, and the range handed to the aim in DkkSpellProgramTests.The_players_casts_leave_what_the_program_leaves. Live: Fight.DkkAim.cs RangeSeam, FightMenu.AimSpell",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:0ef5": {
+  "st": "W",
+  "ev": "FightSpells.DkkDuration; DkkSpellProgramTests.Casting_level_duration_and_range_are_the_programs and every effect of DkkSpellProgramTests.Camp_casts / The_computers_casts / The_players_casts_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:0f88": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs, the resolution on the target list; run inside :1daa, :1f34, :1f52, :1ff1, :2010, :2292, :22cf, :258b, :25aa, :25f1, :2763, :2781, :279f, :283f, :2882, :28a1, :28ce, :2916, :2d4e, :3204, :3222, :3241, :3aa1, :3c1b, :3c77, :3c96, :3f3b, :3faf, :4109, :4160, :43a2, :47fa, :48ef, :4925, :4943, :4962, :4a04, :4aaa, :4b50, :4b7d (1560 routine cases, whole casts: 250 camp, 651 computer, 472 player), DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1182": {
+  "st": "W",
+  "ev": "CampCast.PickFor; whole camp casts with the program's own pick (912 cases, every spell id; member, party, given up, remembered target), DkkSpellProgramTests.Camp_casts_leave_what_the_program_leaves. Live: CampCast.cs:154's pick, CampScreens.cs:1006",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1298": {
+  "st": "W",
+  "ev": "FightSpells.CastNow, FightMenu.CastNow, CampCast.RunFor; run whole for every spell id: 912 camp, 1824 computer, 912 player casts (records, effects, seed, ground, slots, aim, facing, questions), DkkSpellProgramTests.Camp_casts / The_computers_casts / The_players_casts_leave_what_the_program_leaves. Aim at the caster's own square with a cone (84, 92) left out: the program walks on by unset stack bytes, ours stops. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1604": {
+  "st": "W",
+  "ev": "FightSpells.CokCone, the line set up; run inside :4566, :4962 (120 routine cases, whole casts: 0 camp, 17 computer, 16 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1645": {
+  "st": "W",
+  "ev": "FightSpells.CokCone, the end clamped to the map; run inside :4566, :4962 (120 routine cases, whole casts: 0 camp, 17 computer, 16 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1690": {
+  "st": "W",
+  "ev": "FightSpells.CokCone, a line's creatures listed once; run inside :4566, :4962 (120 routine cases, whole casts: 0 camp, 17 computer, 16 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:175d": {
+  "st": "W",
+  "ev": "FightSpells.CokCone; run inside :4566, :4962 (120 routine cases, whole casts: 0 camp, 17 computer, 16 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves; handlers 90, 100, 104 too. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1b20": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs; run inside :271c, :4391, :43c0 (120 routine cases, whole casts: 0 camp, 60 computer, 39 player), DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1cc6": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs (Bless and Curse side test); run inside :1d77 (48 routine cases, whole casts: 16 camp, 27 computer, 16 player), DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1d77": {
+  "st": "W",
+  "ev": "spell 1, 105: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (48 cases) and whole casts that ran it: 16 camp, 27 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1daa": {
+  "st": "W",
+  "ev": "spell 2: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1de3": {
+  "st": "W",
+  "ev": "spell 3: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 5 camp, 12 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1e4d": {
+  "st": "W",
+  "ev": "spell 4: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1f34": {
+  "st": "W",
+  "ev": "spell 5, 11, 18, 22, 29, 77, 103: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (168 cases) and whole casts that ran it: 56 camp, 112 computer, 56 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1f52": {
+  "st": "W",
+  "ev": "spell 6, 16, 52, 54, 69, 101, 112: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (168 cases) and whole casts that ran it: 46 camp, 93 computer, 56 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1f70": {
+  "st": "W",
+  "ev": "spell 7: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:1ff1": {
+  "st": "W",
+  "ev": "spell 8: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 14 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2010": {
+  "st": "W",
+  "ev": "spell 9, 107: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (48 cases) and whole casts that ran it: 0 camp, 4 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2044": {
+  "st": "W",
+  "ev": "spell 10, 106: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (48 cases) and whole casts that ran it: 0 camp, 18 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2100": {
+  "st": "W",
+  "ev": "spell 12: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 5 camp, 12 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2208": {
+  "st": "W",
+  "ev": "spell 13: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 9 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2292": {
+  "st": "W",
+  "ev": "spell 14: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:22cf": {
+  "st": "W",
+  "ev": "spell 15: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2326": {
+  "st": "W",
+  "ev": "spell 17: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:258b": {
+  "st": "W",
+  "ev": "spell 19: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:25aa": {
+  "st": "W",
+  "ev": "spell 20: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 2 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:25f1": {
+  "st": "W",
+  "ev": "spell 21: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 5 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:271c": {
+  "st": "W",
+  "ev": "spell 23, 49, 94: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (72 cases) and whole casts that ran it: 0 camp, 28 computer, 23 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2763": {
+  "st": "W",
+  "ev": "spell 24: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 5 camp, 13 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2781": {
+  "st": "W",
+  "ev": "spell 25, 102: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (48 cases) and whole casts that ran it: 0 camp, 19 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:279f": {
+  "st": "W",
+  "ev": "spell 26: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 4 camp, 11 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2839": {
+  "st": "W",
+  "ev": "spell 27: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:283f": {
+  "st": "W",
+  "ev": "spell 28: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2882": {
+  "st": "W",
+  "ev": "spell 30, 50, 109: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (72 cases) and whole casts that ran it: 22 camp, 20 computer, 24 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:28a1": {
+  "st": "W",
+  "ev": "spell 31: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:28ce": {
+  "st": "W",
+  "ev": "spell 32: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2916": {
+  "st": "W",
+  "ev": "spell 33: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 9 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2934": {
+  "st": "W",
+  "ev": "spell 34, 91: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (120 cases) and whole casts that ran it: 0 camp, 12 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2bc9": {
+  "st": "W",
+  "ev": "spell 35: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2d1b": {
+  "st": "W",
+  "ev": "spell 36: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 0 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2d20": {
+  "st": "W",
+  "ev": "spell 37: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 6 camp, 1 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2d4e": {
+  "st": "W",
+  "ev": "spell 38: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 3 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2d6c": {
+  "st": "N",
+  "ev": "empty helper: returns 0, no other instruction",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2d7d": {
+  "st": "W",
+  "ev": "spell 39: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2d8e": {
+  "st": "W",
+  "ev": "spell 40: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 1 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2dd7": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs, clouds taken away; run inside :2e5c (108 routine cases, whole casts: 15 camp, 20 computer, 16 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (41 cast after 34 and 91). Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:2e5c": {
+  "st": "W",
+  "ev": "spell 41, 46: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (108 cases) and whole casts that ran it: 15 camp, 20 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:30e2": {
+  "st": "W",
+  "ev": "spell 42: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:311b": {
+  "st": "W",
+  "ev": "spell 43, 89, 104: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (72 cases) and whole casts that ran it: 21 camp, 14 computer, 24 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3204": {
+  "st": "W",
+  "ev": "spell 44, 100: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (48 cases) and whole casts that ran it: 0 camp, 6 computer, 16 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3222": {
+  "st": "W",
+  "ev": "spell 45: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3241": {
+  "st": "W",
+  "ev": "spell 47, 64, 108: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (180 cases) and whole casts that ran it: 0 camp, 34 computer, 24 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3359": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs; run inside :347b, :396e (48 routine cases, whole casts: 8 camp, 26 computer, 16 player), DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:347b": {
+  "st": "W",
+  "ev": "spell 48: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 14 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3496": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs, the bolt's first hit; run inside :37f8 (60 routine cases, whole casts: 0 camp, 9 computer, 8 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:354a": {
+  "st": "W",
+  "ev": "FightSpells.DkkE2.cs, the bolt; run inside :37f8 (60 routine cases, whole casts: 0 camp, 9 computer, 8 player), DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves; handler 85 too. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:37f8": {
+  "st": "W",
+  "ev": "spell 51: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (60 cases) and whole casts that ran it: 0 camp, 9 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3848": {
+  "st": "W",
+  "ev": "spell 53: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 13 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:396e": {
+  "st": "W",
+  "ev": "spell 55: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 12 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:398d": {
+  "st": "W",
+  "ev": "spell 56: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 8 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3aa1": {
+  "st": "W",
+  "ev": "spell 57: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3ad3": {
+  "st": "W",
+  "ev": "spell 58: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 13 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3b3e": {
+  "st": "W",
+  "ev": "spell 59: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3bb9": {
+  "st": "W",
+  "ev": "spell 60: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 6 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3c1b": {
+  "st": "W",
+  "ev": "spell 61: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 7 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3c39": {
+  "st": "W",
+  "ev": "spell 62: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3c77": {
+  "st": "W",
+  "ev": "spell 63: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3c96": {
+  "st": "W",
+  "ev": "spell 65: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 8 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3cd1": {
+  "st": "W",
+  "ev": "spell 66: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 6 camp, 12 computer, 8 player; in a fight on a stoned body, the square free or taken, DkkSpellProgramTests.Stone_to_flesh_in_a_fight_leaves_what_the_program_leaves (80 cases: the body taken up, the ground, the place). Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3e59": {
+  "st": "W",
+  "ev": "spell 67: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3f3b": {
+  "st": "W",
+  "ev": "spell 68: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 2 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:3faf": {
+  "st": "W",
+  "ev": "spell 70: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 5 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4037": {
+  "st": "W",
+  "ev": "spell 71: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 5 camp, 14 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:40a6": {
+  "st": "W",
+  "ev": "spell 72: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4109": {
+  "st": "W",
+  "ev": "spell 73: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4160": {
+  "st": "W",
+  "ev": "spell 74: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 4 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4196": {
+  "st": "W",
+  "ev": "spell 75: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4248": {
+  "st": "W",
+  "ev": "spell 76: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 3 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:42f1": {
+  "st": "W",
+  "ev": "spell 78: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4391": {
+  "st": "W",
+  "ev": "spell 79: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:43a2": {
+  "st": "W",
+  "ev": "spell 80: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 3 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:43c0": {
+  "st": "W",
+  "ev": "spell 81: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4439": {
+  "st": "W",
+  "ev": "spell 82: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 13 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:44e6": {
+  "st": "W",
+  "ev": "spell 83: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (60 cases) and whole casts that ran it: 0 camp, 8 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4566": {
+  "st": "W",
+  "ev": "spell 84: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (60 cases) and whole casts that ran it: 0 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:468f": {
+  "st": "W",
+  "ev": "spell 85: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (60 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:47fa": {
+  "st": "W",
+  "ev": "spell 86: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 8 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:48ef": {
+  "st": "W",
+  "ev": "spell 87: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 10 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4925": {
+  "st": "W",
+  "ev": "spell 88: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4943": {
+  "st": "W",
+  "ev": "spell 90: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4962": {
+  "st": "W",
+  "ev": "spell 92: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (60 cases) and whole casts that ran it: 0 camp, 7 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4a04": {
+  "st": "W",
+  "ev": "spell 93: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 12 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4aaa": {
+  "st": "W",
+  "ev": "spell 95: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4ad7": {
+  "st": "W",
+  "ev": "spell 96: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4b50": {
+  "st": "W",
+  "ev": "spell 97: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4b7d": {
+  "st": "W",
+  "ev": "spell 98: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 7 camp, 12 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4b9b": {
+  "st": "W",
+  "ev": "spell 99: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 8 camp, 16 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422); camp CampCast.cs:154 (CampScreens.cs:1006, items :1105)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4bd9": {
+  "st": "W",
+  "ev": "spell 110: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 8 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4c8a": {
+  "st": "W",
+  "ev": "spell 111: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 7 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4dd8": {
+  "st": "W",
+  "ev": "spell 113: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 2 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4e81": {
+  "st": "W",
+  "ev": "spell 114: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_routines_leave_what_the_program_leaves (24 cases) and whole casts that ran it: 0 camp, 4 computer, 8 player. Live: FightSpells.CastNow (FightSpells.cs:508) from the computer (MonsterAi.cs:834 CastChoiceDkk) and the player (FightMenu.cs:1418-1422)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4f97": {
+  "st": "W",
+  "ev": "handler 78: EffectHandlers.DkkThrownFireball; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves and, with the program's own pick, DkkSpellProgramTests.Monster_specials_with_their_own_pick_leave_what_the_program_leaves (60 cases a handler). Live: EffectHandlers.Handlers.cs:64 (the effect dispatch of a fight, FightKit.Create)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:4fd3": {
+  "st": "W",
+  "ev": "handler 81: EffectHandlers.DkkCharmGaze; the gazer now turns to the target (s232); DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves and, with the program's own pick, DkkSpellProgramTests.Monster_specials_with_their_own_pick_leave_what_the_program_leaves (60 cases a handler). Live: EffectHandlers.Handlers.cs:64 (the effect dispatch of a fight, FightKit.Create)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:508c": {
+  "st": "W",
+  "ev": "handler 85: EffectHandlers.CokLightningBreath; the breather now turns to the target (s232); DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves and, with the program's own pick, DkkSpellProgramTests.Monster_specials_with_their_own_pick_leave_what_the_program_leaves (60 cases a handler). Live: EffectHandlers.Handlers.cs:64 (the effect dispatch of a fight, FightKit.Create)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:51cc": {
+  "st": "W",
+  "ev": "handler 90, 100, 104: EffectHandlers.DkkConeBreath; the breather now turns to the target (s232); DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves and, with the program's own pick, DkkSpellProgramTests.Monster_specials_with_their_own_pick_leave_what_the_program_leaves (60 cases a handler). Live: EffectHandlers.Handlers.cs:64 (the effect dispatch of a fight, FightKit.Create)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:547c": {
+  "st": "W",
+  "ev": "CokSpellLists.IsScroll, BaseItemTable.CokScrollTypes; the items of random type in DkkSpellProgramTests.Spell_lists_are_the_programs (modes 3, 6). Live: ClientPlayer.cs:2299, FightSpells.UseItemNow",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:54b1": {
+  "st": "W",
+  "ev": "FightSpells.CokRemoveScrollSpell; DkkSpellProgramTests.A_scroll_loses_its_spell_as_in_the_program (150 cases). Live: FightSpells.SpendItem after an item's cast (FightItemScreens.cs:355, CampCast.UseItem), scribing CampSpells.cs:569",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:552a": {
+  "st": "N",
+  "ev": "the cast line: text and window only (\"casts\", the spell's name); when it is shown is :1298's, compared in the camp casts",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:5622": {
+  "st": "W",
+  "ev": "FightSpells.DkkRoutines, EffectHandlers.DkkSpellUnitHandler; DkkSpellProgramTests.The_routine_table_is_the_programs (115 entries), the six handlers called through DS:BE7E in DkkSpellProgramTests.Monster_specials_with_their_own_pick_leave_what_the_program_leaves. Live: FightSpells.Routine from FightSpells.cs:508 and CampCast.cs:154; EffectHandlers.Handlers.cs:64 (the effect dispatch of a fight, FightKit.Create)",
+  "lane": "s232-S"
+ },
+ "tpov_00a3:5c63": {
+  "st": "N",
+  "ev": "empty: returns at once (the unit's start-up stub)",
+  "lane": "s232-S"
+ }
+}

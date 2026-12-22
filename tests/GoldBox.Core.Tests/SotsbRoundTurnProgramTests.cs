@@ -243,6 +243,7 @@ public class SotsbRoundTurnProgramTests
             var (fight, all, logger, log) = Build(k);
             fight.State.RoundCounter = (byte)k.GetProperty("round").GetInt32();
             fight.State.RoundLimit = (byte)k.GetProperty("limit").GetInt32();
+            fight.State.RoundLimitWraps = true; // the program's byte; ours: DkkFightHpTests.The_idle_limit_does_not_wrap
             fight.State.HostileHpPercent = 0xEE;
             fight.NoContinueQuestion = k.GetProperty("demo").GetInt32() != 0;
             logger.Answer = () => k.GetProperty("answer").GetInt32() == 'Y';

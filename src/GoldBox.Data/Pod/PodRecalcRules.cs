@@ -33,14 +33,15 @@ public static class PodRecalcRules
     public const string Profile = PodProgramImport.Profile;
 
     /// <summary><c>rules/recalc.json</c> for PoD: the bytes of <paramref name="ds"/> (the program's segment) in
-    /// <see cref="ReachStart"/>..<see cref="ReachEnd"/> and the item table's tail that neither a file of
+    /// <see cref="ReachStart"/>..<see cref="ReachEnd"/>, the area shapes DS:0A92 (<see cref="PodAim.AreaShape"/>, s232) and
+    /// the item table's tail that neither a file of
     /// <paramref name="set"/> nor the class bits DS:6DB2 own.</summary>
     public static RecalcCellsDocument Cells(PorRulesSet set, ReadOnlySpan<byte> ds)
     {
         var owned = new HashSet<int>(set.Present().SelectMany(p => PorRulesTables.Encode(p.Doc).Keys));
         owned.UnionWith(Enumerable.Range(PodRecalc.ClassItemBits, PodItemClassBits.ClassCount));
         var runs = new List<RecalcCellRun>();
-        foreach (var (start, end) in (ReadOnlySpan<(int, int)>)[(ReachStart, ReachEnd), (ItemTailStart, ItemTailEnd)])
+        foreach (var (start, end) in (ReadOnlySpan<(int, int)>)[(PodAim.AreaShapeDs, PodAim.AreaShapeDs + PodAim.AreaShapeLength), (ReachStart, ReachEnd), (ItemTailStart, ItemTailEnd)])
         {
             int stop = Math.Min(end, ds.Length);
             for (int i = start; i < stop;)
@@ -58,7 +59,7 @@ public static class PodRecalcRules
         }
         return new RecalcCellsDocument
         {
-            Profile = Profile, ReachStart = ReachStart, ReachEnd = ItemTailEnd, Runs = runs,
+            Profile = Profile, ReachStart = PodAim.AreaShapeDs, ReachEnd = ItemTailEnd, Runs = runs,
             Source = new SourceRef { Container = "GAME.EXE" },
         };
     }

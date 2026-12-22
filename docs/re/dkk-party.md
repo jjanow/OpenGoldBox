@@ -72,7 +72,7 @@ Code: `CokCharacterModify.cs`.
   PC, a ninth member, a fourth ranger. No paladin and evil rule.
 - **Knights** `:4ea4`: the program offers "Change" even to a knight it has just called unqualified (`original-bugs.md`); ours doesn't.
 
-[?] Begin with an empty party in the demo (DS:8C50) is not ported.
+The demo (DS:8C50, from the command line) and its Begin with an empty party are not ported.
 
 Code: `CokStartMenu.DkkR.cs`, Client `PartyMenuFlow.DkkR.cs`, `DkkRosterFiles.cs`; test `DkkHallFlowTests`.
 

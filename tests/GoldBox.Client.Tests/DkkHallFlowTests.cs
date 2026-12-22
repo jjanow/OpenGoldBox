@@ -188,6 +188,18 @@ public sealed class DkkHallFlowTests
         Assert.Equal(2, c.Record[0x22]);
     }
 
+    /// <summary>A click on a name at the hall's WHO? prompt makes that member current and the prompt stays.</summary>
+    [DkkFact]
+    public void A_click_on_a_name_answers_who()
+    {
+        using var rig = new Rig();
+        var c = rig.Knight();
+        rig.Flow.Party.Members.Add(new EclCharacter(c.Record, c.Record.Length, c.Layout));
+        rig.Flow.Party.CurrentIndex = 0;
+        rig.Run(HallEntry.Train, TradeContext.MemberPick - 1, 1); // the second name, then EXIT
+        Assert.Equal(1, rig.Flow.Party.CurrentIndex);
+    }
+
     [DkkFact]
     public void Drop_leaves_an_empty_party()
     {

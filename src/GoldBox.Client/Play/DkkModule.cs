@@ -11,7 +11,7 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// Death Knights of Krynn in the shell: Champions' start menu (<c>tpov_0061:010b</c> is its <c>tpov_00a4:01b4</c>), camp and
+/// Death Knights of Krynn in the shell (played since s232): Champions' start menu (<c>tpov_0061:010b</c> is its <c>tpov_00a4:01b4</c>), camp and
 /// screens (<see cref="CokModule"/>) on Death Knights' new game, loader and writer (<see cref="PorGame.DkkNewGame"/>,
 /// <see cref="PorGame.LoadDkkSave"/>, <see cref="PorGame.SaveDkkDocument"/>), and its own title.
 /// </summary>

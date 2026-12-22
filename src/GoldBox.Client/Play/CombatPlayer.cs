@@ -471,6 +471,23 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // 0x2C4F / 0x32E0 and the after-combat end 0x6BAF): the panel's texts through START 0x77F8 type out when the
         // fight starts with it set (after the start-up or a fight, no PRINT or ENCMENU since), else they show at once.
         View.Panel.Typed = TypeDelay;
+        if (fight.DkkLeadershipShown is { } led)
+            LeadershipPage(led.Knight, led.Led);
+    }
+
+    /// <summary>
+    /// Death Knights' leadership told before the first round (<c>tpov_0089:4acf</c>, <see cref="DkkLeadership"/>): the heading
+    /// in colour 13, the knight and the member now under the player's command in 15, then a key. The program shows it
+    /// once, for the first pair, on a cleared screen; here it is in the fight's panel.
+    /// </summary>
+    private void LeadershipPage(EclCharacter knight, EclCharacter led)
+    {
+        const int left = SotsbAging.BoxLeft, right = SotsbAging.BoxRight, top = 2, bottom = SotsbAging.BoxBottom;
+        View.Panel.PrintIn(left, top, right, bottom, Text[CombatMsg.DkkLeadership].Trim(), true, 13);
+        View.Panel.PrintIn(left, top + 3, right, bottom,
+            Name(knight) + Text[CombatMsg.DkkLeads] + Name(led) + Text[CombatMsg.DkkLeadsEnd], false, 15);
+        ask(new KeyRequest(Text[CombatMsg.DkkLeadershipKey]) { Colour = 13 });
+        View.Panel.Clear();
     }
 
     /// <summary>
@@ -1007,7 +1024,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
 
     /// <summary>A creature and a text in the panel from row 10 with the pause (START 0x16EC with pause on).</summary>
     /// <summary>START 0x2EEA's words: fully healed when HP 0x11B equals the maximum 0x32 (00BA:2353), else partially.</summary>
-    private string HealedWords(EclCharacter c) => Text[c.Hp == c.HpMax ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
+    private string HealedWords(EclCharacter c) => Text[c.FullyHealed ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
 
     private void Say(EclCharacter? who, string text)
     {

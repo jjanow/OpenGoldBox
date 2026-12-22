@@ -565,7 +565,10 @@ public sealed partial class EffectHandlers
         F.PendingDamage = (byte)(damage << 1);
         F.DamageFlags = 8;
         CotabLine(a, EffectTexts.CotabZapped, 10, true);
-        NonWeaponDamage(a, F.PendingDamage, 0, false);
+        if (Cok)
+            D4Damage(a, F.PendingDamage, false); // the same call, seen by the oracle tests
+        else
+            NonWeaponDamage(a, F.PendingDamage, 0, false);
         F.PendingDamage = damage;
         F.DamageFlags = flags;
     }

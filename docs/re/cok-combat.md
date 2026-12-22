@@ -128,6 +128,13 @@ ended-effect list and held-item hand-back (`AfterCombat.Cok.cs`). Oracle: `tools
   tpov_00e6:007a; read s221). The temporary copy :185f makes is freed either way. DS:609E is filled by effect 67
   (tpov_0065:1dc5, `EffectHandlers.CokD1.cs`).
 
+### The fight's colours (s232)
+
+Champions does not swap EGA colours 0 and 8 in a fight: `0116:00f2` and `:00f7` are bare returns where Curse's `0121:00f2` and
+`:0130` swap them. Its icons take SotSB's rule on EGA (DS:4B76): the load `011f:01d0` and the party build `009e:0817` recolour
+DS:1E26 (the identity) to DS:1E36 (the identity but 8 -> 0). Port: `CombatArt.KeepsEgaPalette`, `CokColours`. Read, not
+compared with a running fight.
+
 ## 9. Not read yet
 
 Logic variants left: AI tpov_005b:004b, :0743, :095a, :0d49, :1608; placement tpov_005e:1379, :17f7. Normalised diff sizes are in `docs/plan/lanes/s219-B.md`.

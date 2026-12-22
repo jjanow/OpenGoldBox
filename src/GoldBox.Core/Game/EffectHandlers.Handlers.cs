@@ -169,7 +169,11 @@ public sealed partial class EffectHandlers
                 return;
             case 22: // 0xF3D0: poisoned (0x37) → dies; then effect 0x0F is removed under the lock
                 if (FindEffect(c, 0x37) is not null)
-                    InflictStatus(c, 6, EffectEvent.PoisonDeath); // text CS:0764
+                {
+                    InflictStatus(c, Dkk ? (byte)4 : (byte)6, EffectEvent.PoisonDeath); // text CS:0764; DKoK tpov_0068:067c: dying (4)
+                    if (Cok && !Dkk)
+                        RemoveEffect(c, 0x37); // CoK tpov_0065:0725 takes the poison off too; DKoK leaves it
+                }
                 Cells.Lock = 1;
                 RemoveEffect(c, 0x0F);
                 Cells.Lock = 0;
@@ -430,7 +434,11 @@ public sealed partial class EffectHandlers
         {
             c[Hostile] = (byte)((node[3] & 0x40) >> 6);
             if (c[Npc] == AnimatedMember)
+            {
                 c[Npc] = 0;
+                if (Cok)
+                    c[Auto] = 0; // CoK tpov_0065:03cd, DKoK tpov_0068:03c5: the member is the player's again
+            }
             return;
         }
         if ((node[3] & 0x20) == 0)

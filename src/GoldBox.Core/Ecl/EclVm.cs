@@ -1995,6 +1995,8 @@ public sealed partial class EclVm
         if (PodHandlers)
             Memory.StoreRaw(0x0021, 0); // PoD tpov_0040:2960: global byte 0x20 := 0 each pass
         var saved = Memory.Party?.Current;
+        if (CokFamily)
+            SelectCurrent(true); // CoK tpov_003e:3b47, DKoK tpov_002f:2d28
         var last = RunVector(Profile.InitVector, maxSteps);
         ok = Ok(last);
         LoadPending();

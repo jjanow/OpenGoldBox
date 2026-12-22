@@ -31,6 +31,11 @@ public sealed partial class FightSpells
         [111] = 0x4C8A, [112] = 0x1F52, [113] = 0x4DD8, [114] = 0x4E81,
     };
 
+    /// <summary>Invisibility to Animals, a druid spell every ranger of level 8 knows (<c>tpov_00e5:0000</c>). Its table row still has Curse's
+    /// effect 0x45, but that id is the paralysing touch here (<c>tpov_0068:1857</c>, classes 2 and 3) and no effect of Death Knights hides
+    /// from animals: <see cref="Resolve"/> shows the line and adds nothing (original-bugs.md; <see cref="CotabAsProgram"/> adds it).</summary>
+    public const int DkkInvisibilityToAnimals = 80;
+
     /// <summary>A byte of the program's data segment by its DS offset, for Restoration's tables: the experience rows DS:7638, the
     /// start value DS:7A6C, the hit-dice levels DS:72A4 and the race limits DS:82D4. The kit sets it
     /// (<see cref="FightKit"/>) and so does the camp; null: spell 17 is not offered.</summary>

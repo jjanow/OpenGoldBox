@@ -8,12 +8,12 @@ namespace GoldBox.Core.Shell;
 /// this game's own.</summary>
 public sealed record AddRow(string Name, string Note, Func<EclCharacter?> Load, bool Imported = false)
 {
-    /// <summary>The row as shown: the name, then the note from the sixteenth cell, 38 cells at most.</summary>
+    /// <summary>The row as shown: the name, then the note from the seventeenth cell, 38 cells at most.</summary>
     public string Shown
     {
         get
         {
-            var s = Note.Length == 0 ? Name : (Name.Length > 15 ? Name[..15] : Name).PadRight(15) + Note;
+            var s = Note.Length == 0 ? Name : (Name.Length > 15 ? Name[..15] : Name).PadRight(16) + Note;
             return s.Length > 38 ? s[..38] : s;
         }
     }

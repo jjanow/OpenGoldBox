@@ -337,6 +337,8 @@ public sealed class TradeContext
         int n = Party.Members.Count;
         if (n == 0)
             return false;
+        if (Dkk && answer is ChoiceRequest.FirstMember)
+            return true; // tpov_0092:2bb2 knows Up and Down only; Champions' and Silver Blades' pick goes to the head
         if ((Sotsb || CokMemberPick) && answer is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember)
         {
             PartySelection.SelectSotsb(Party, answer switch

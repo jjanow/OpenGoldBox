@@ -29,6 +29,7 @@ public static class DkkTextCatalog
         new Dictionary<string, int>
     {
         ["Msg.DamageDies"] = 0x87E7, ["Msg.DamageHitFor"] = 0x87EF, ["Msg.DamagePoints"] = 0x87FC,
+        ["PodExplore.JournalEnd"] = 0x2FB9, // tpov_002f:279c, after the entry's number
         ["Msg.DamageContinue"] = 0x880F, ["Msg.DamageHitContinue"] = 0x880F, ["Msg.HmenuEnter"] = 0x880F,
         ["Msg.PressEnter"] = 0x880F, ["Msg.ShareContinue"] = 0x880F, ["Msg.Funky"] = 0xFA1C, ["EffectLabel.0"] = 0xFA37,
         ["EffectLabel.2"] = 0xFA52, ["EffectLabel.3"] = 0xFA5B, ["EffectLabel.4"] = 0xFA64, ["EffectLabel.5"] = 0xFA6D,
@@ -38,6 +39,7 @@ public static class DkkTextCatalog
         ["EffectLabel.13"] = 0xFB24, ["EffectLabel.19"] = 0xFA24, ["EffectLabel.20"] = 0xFA43,
         ["EffectLabel.21"] = 0xFAA5, ["EffectLabel.22"] = 0xFB11, ["Msg.NoSpellEffects"] = 0xFB2E, ["Msg.DropFromParty"] = 0x10459,
         ["Msg.BidsFarewell"] = 0x1046B, ["Msg.DumpedInDitch"] = 0x1047D, ["Msg.SighOfRelief"] = 0x10492,
+        ["CombatMsg.DkkLeadership"] = 0x237B8, ["CombatMsg.DkkLeads"] = 0x237D4, ["CombatMsg.DkkLeadsEnd"] = 0x237DC,
         ["CombatMsg.HittingFor"] = 0x1EF12, ["CombatMsg.AlreadyTargeted"] = 0x20CD9,
         ["CombatMsg.SotsbCannotTargetSelf"] = 0x20CEF, ["CombatMsg.CampOnlySpell"] = 0x2127E,
         ["CombatMsg.BeginsCasting"] = 0x2128E, ["CombatMsg.GodsIntervene"] = 0x22BF6,
@@ -60,7 +62,7 @@ public static class DkkTextCatalog
     /// <summary>Data segment addresses of the single messages.</summary>
     public static readonly IReadOnlyDictionary<string, int> Segment = new Dictionary<string, int>
     {
-        ["Msg.HmenuButton"] = 0x0868, ["Msg.CoinCopper"] = 0x0C36, ["Msg.CoinSilver"] = 0x0C41,
+        ["Msg.HmenuButton"] = 0x0868, ["CombatMsg.DkkLeadershipKey"] = 0x0868, ["Msg.CoinCopper"] = 0x0C36, ["Msg.CoinSilver"] = 0x0C41,
         ["Msg.CoinElectrum"] = 0x0C4C, ["Msg.CoinGold"] = 0x0C57, ["Msg.CoinPlatinum"] = 0x0C62,
         ["Msg.CoinGems"] = 0x0C6D, ["Msg.CoinJewelry"] = 0x0C78, ["Msg.LoseIt"] = 0x0F1A, ["Msg.CombatOnly"] = 0x0F25,
         ["Msg.ThatItem"] = 0x0F44, ["Msg.CombatOnlyItem"] = 0x0F4F, ["Msg.UseIt"] = 0x0F6E,
@@ -104,6 +106,7 @@ public static class DkkTextCatalog
         ["Msg.IsCured"] = 0x19F3, ["Msg.NotBlind"] = 0x19FE, ["Msg.NotDiseased"] = 0x1A13,
         ["Msg.CokCannotBeRaised"] = 0x1A28, ["Msg.NotDead"] = 0x1A3D, ["Msg.NotPoisoned"] = 0x1A52,
         ["Msg.NotCursed"] = 0x1A67, ["Msg.NotStoned"] = 0x1A7C, ["CombatMsg.CokWantsToKill"] = 0x1BF1,
+        [Cotab.CotabTextCatalog.DebugWordKey] = 0x3B47, // copied to DS:DB8E at start-up; Alt-X tpov_0089:3efb
         ["EffectMsg.Coughs"] = 0x1C06, ["EffectMsg.Nausea"] = 0x1C1B, ["CombatMsg.LostSpell"] = 0x1C3A,
         ["CombatMsg.SpellLostSpell"] = 0x1C3A, ["EffectMsg.CotabLostSpell"] = 0x1C3A, ["CombatMsg.Takes"] = 0x1C4F,
         ["CombatMsg.TakesOnePoint"] = 0x1C6F, ["CombatMsg.FromFire"] = 0x1C8E, ["CombatMsg.FromCold"] = 0x1C99,
@@ -145,7 +148,7 @@ public static class DkkTextCatalog
         ["Msg.ShopOverloaded"] = 0x2ACC, ["Msg.TradeOverloaded"] = 0x2ACC, ["CombatMsg.ForcedToFlee"] = 0x2B53,
         ["CombatMsg.Surrenders"] = 0x2B68, ["Msg.MonstersRejoice"] = 0x2B9C, ["CombatMsg.PanelHitpoints"] = 0x2C2E,
         ["CombatMsg.PanelAc"] = 0x2C39, ["CombatMsg.PanelHelpless"] = 0x2C44, ["CombatMsg.FullyHealed"] = 0x2C98,
-        ["CombatMsg.PartiallyHealed"] = 0x2CAD, ["CombatMsg.Guarding"] = 0x2CC2, ["CombatMsg.Backstabs"] = 0x2D0D,
+        ["CombatMsg.PartiallyHealed"] = 0x2CAD, ["CombatMsg.Guarding"] = 0x2CC2, ["CombatMsg.DkkBank"] = 0x2CCD, ["CombatMsg.Backstabs"] = 0x2D0D,
         ["CombatMsg.SlaysHelpless"] = 0x2D22, ["CombatMsg.Attacks"] = 0x2D37, ["CombatMsg.CruelBlow"] = 0x2D57,
         ["CombatMsg.Point"] = 0x2D6C, ["CombatMsg.Points"] = 0x2D77, ["CombatMsg.AndMisses"] = 0x2D8D,
         ["CombatMsg.GotAway"] = 0x2D98, ["CombatMsg.EscapeBlocked"] = 0x2DA3, ["CombatMsg.Sweeps"] = 0x2DB8,
@@ -157,13 +160,13 @@ public static class DkkTextCatalog
         ["Msg.AlreadyScribing"] = 0x2F65, ["Msg.CannotScribe"] = 0x2F8E, ["EffectMsg.CotabFlameType"] = 0x2FEE,
         ["Msg.AppraisePrompt"] = 0x3003, ["PartyMsg.ModifyPrompt"] = 0x302D, ["PartyMsg.LoadWhich"] = 0x3081,
         ["Msg.SaveWhich"] = 0x3096, ["Msg.ScribeThese"] = 0x30C0, ["Msg.ScribeTheseAgain"] = 0x30C0,
-        ["Msg.PartyOrder"] = 0x30DF, ["Msg.GameSpeedIs"] = 0x30F4, ["CombatMsg.UseCursorKeys"] = 0x3114,
+        ["Msg.PartyOrder"] = 0x30DF, ["Msg.GameSpeedIs"] = 0x30F4, ["CombatMsg.AimPrompt"] = 0x3109, ["CombatMsg.UseCursorKeys"] = 0x3114,
         ["CombatMsg.ViewItems"] = 0x315D, ["Msg.ItemsHeader"] = 0x315D, ["Msg.TakePrompt"] = 0x3168,
         ["CombatMsg.AiMoveLeft"] = 0x3173, ["CombatMsg.MoveLeft"] = 0x3173, ["Msg.CastOnWhom"] = 0x3192,
         ["CombatMsg.SpellLabel"] = 0x31B2, ["CombatMsg.YesNo"] = 0x31CB, ["EffectMsg.CotabAbortYesNo"] = 0x31CB,
         ["PartyMsg.PickSelect"] = 0x31D6, ["Pick.Select"] = 0x31D6, ["Msg.CastAction"] = 0x31E1,
         ["Msg.MemoriseAction"] = 0x31EC, ["Msg.ScribeAction"] = 0x3202, ["Hall.Learn"] = 0x320D,
-        ["EffectMsg.CotabHotCold"] = 0x3218, ["Menu.Question"] = 0x2BED, ["Menu.SellKeep"] = 0x3238, ["Msg.RestMenu"] = 0x324D,
+        ["EffectMsg.CotabHotCold"] = 0x3218, ["Menu.Question"] = 0x2BED, ["PodExplore.JournalEntry"] = 0x2A79, ["Menu.SellKeep"] = 0x3238, ["Msg.RestMenu"] = 0x324D,
         // The spell unit tpov_00a3's own (lane E2; keys FightSpells.DkkE2.cs, DkkSpellTexts)
         ["EffectMsg.CotabDisintegrated"] = 0x21A6, ["EffectMsg.CotabRayStoned"] = 0x2204,
         ["EffectMsg.CotabEntangled"] = 0x222F, ["EffectMsg.CotabHighlighted"] = 0x2244, ["EffectMsg.CotabGazes"] = 0x22CD,

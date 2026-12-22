@@ -1,3 +1,5 @@
+using GoldBox.Data.Module;
+using GoldBox.Data.Module.Cok;
 using GoldBox.Client.Play;
 using GoldBox.Core.Shell.Rules1992;
 using GoldBox.Core.Ecl;
@@ -403,5 +405,20 @@ public sealed class CokHostWiringTests
         CampTime.Validate(s, null, faithful ? memory : null);
         Assert.Equal(1, s.RestTime[GameClock.Days]);
         Assert.Equal(counter, CokMoons.Counter(memory, CokMoons.Solinari));
+    }
+
+    /// <summary>The fight's DOS art: icons with 8 made 0 and drawn (<c>tpov_011f:01d0</c>, DS:1E26 to DS:1E36), no 13 made 8,
+    /// and no colours swapped for the screen (<c>tpov_0116:00f2</c> is a bare return).</summary>
+    [CokDataFact]
+    public void The_fights_icons_and_palette_are_the_programs()
+    {
+        var art = new CombatArt(GameModule.OpenContent(
+            TestImportCache.Import("cok-dos-art", CokData.Dir!, null, (game, outDir) => CokImporter.Import(game, outDir)).Dir));
+        Assert.True(art.KeepsEgaPalette);
+        var icons = Enumerable.Range(1, 127).Select(n => art.Monster(n, false)).OfType<CombatPicture>().ToList();
+        Assert.True(icons.Count > 20, $"{icons.Count} icons");
+        Assert.All(icons, p => Assert.DoesNotContain((byte)8, p.Pixels));
+        Assert.Contains(icons, p => p.Pixels.Contains((byte)13));
+        Assert.Contains(icons, p => p.Pixels.Zip(p.Clear!).Any(x => x.First == 0 && !x.Second)); // the outline, black and drawn
     }
 }

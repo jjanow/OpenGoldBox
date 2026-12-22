@@ -989,6 +989,12 @@ public sealed partial class FightMenu
     /// </summary>
     private bool AimAt(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
     {
+        if (AimSeam is { } seam)
+        {
+            var got = seam(range, squareMode, _cotabAimTakesCreature);
+            (result, square) = (got?.Target, got?.Square);
+            return got is not null;
+        }
         bool done = PodAiming ? PodAimAt(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.PodAim.cs
             : Sotsb || Fight.Cok ? SotsbAim(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.SotsbAim.cs
             : AimLoop(range, attack, squareMode, out result, out square);
@@ -996,6 +1002,9 @@ public sealed partial class FightMenu
             Fight.AimEnded?.Invoke(Creature); // 0x15D53's end (0x15FC2–0x15FD4): row 23 cleared in attack mode
         return done;
     }
+
+    /// <summary>[Test seam] The aim screen's answer (range, square mode, takes a creature) → what it took, null = left.</summary>
+    internal Func<int, bool, bool, (EclCharacter? Target, (int X, int Y) Square)?>? AimSeam { get; set; }
 
     private bool AimLoop(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
     {
@@ -1379,7 +1388,7 @@ public sealed partial class FightMenu
     /// spell is then lost: <see cref="IFightSpells"/> is called with no target, so its pick fails, the memorised copy
     /// goes). <paramref name="begun"/>: the spell begun earlier (<see cref="IFightSpells.ContinueCasting"/>).
     /// </summary>
-    private void CastNow(int spell, bool begun)
+    internal void CastNow(int spell, bool begun)
     {
         try
         {

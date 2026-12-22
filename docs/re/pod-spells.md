@@ -293,6 +293,9 @@ outside a fight (the handler calls trapped: id, creature, node, removed; DS:A7D1
 
 - In-fight paths (not compared under the oracle): Bless / 116's enemy-beside test, the aura range
   `:026d` with the combat map's list DS:A6E2 (Core's `AuraRange`).
+- The breaths `:652d`, `:6728` and `:6874` turn the breather to its first target after their line: `tpov_0135:17f9`, then `:0baf`(0, 1,
+  direction, creature), which stores the direction (+8). Read s232 from the bytes: the decompiled text stops at the line, so the
+  port left it out until then (`PodFaceTarget`). An item used by a creature the computer runs takes the pick `tpov_00a1:1f46`.
 - The handler bodies in this unit (the builder `:6dfb` puts `:6874` at ids 0x53–0x55 / 0x60, `:652d` at 0x5A, `:6728`
   at 0x5B, `:6b64` at 0x7C into DS:A7E6; pinned by the oracle's table): ported (`EffectHandlers.PodSpellUnit.cs`,
   reached through `PodEffects.SpellUnit`) on Curse's pick, cone and bolt; compared in a fight (s185 lane G: the

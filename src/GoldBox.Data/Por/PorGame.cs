@@ -711,9 +711,12 @@ public sealed partial class PorGame
     /// Curse's EGA backdrop with the SKY pictures: Curse, and SotSB, whose backdrop <c>tpov_017e:017b</c> is Curse's draw
     /// with its cells moved (sky list DS:0AA8, SKY 250–252 in DS:89E8 / 89EC / 89F0; sotsb-view3d.md section 5). SotSB's redraw
     /// <c>tpov_0174:0034</c> stores the sky DS:89D2 at each redraw (sotsb13, read s173): latched as Curse's (<c>SotsbPictures.LatchSky</c>).
+    /// And Champions, whose draw <c>tpov_010b:0184</c> and redraw <c>tpov_0102:00ba</c> match Curse's branch for branch in
+    /// the decompiled text (sky list DS:0DC4, SKY 250-252 in DS:6D96 / 6D9A / 6D9E, loaded by <c>tpov_0061</c> with mask colour 13; cok12,
+    /// read s232). Its draw reads the map's event byte itself (<c>tpov_010b:07a5</c>). Death Knights draws its own.
     /// </summary>
     private bool UsesSkyPictures =>
-        GoldBox.Core.Explore.CotabPictures.Applies(Memory) || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name;
+        GoldBox.Core.Explore.CotabPictures.Applies(Memory) || GoldBox.Core.Explore.SotsbPictures.Rules(Memory);
 
     /// <summary>Draws the 88×88 view (3D or area map) with its top-left pixel at (x, y). Nothing without a 3D map.</summary>
     public void DrawView(IndexedFrame f, int x, int y, bool areaMap)
@@ -842,6 +845,14 @@ public sealed partial class PorGame
         public void TextHome() => Target.TextHome();
         public void ShowPartyList(EclCharacter? current) => Target.ShowPartyList(current);
         public void LoadNpcIcon(byte monster, int slot) => Target.LoadNpcIcon(monster, slot);
+        // Death Knights' opcodes (default interface methods: silent without these)
+        public void Shop(byte set) => Target.Shop(set);
+        public void WaitKey() => Target.WaitKey();
+        public void Journal(byte entry) => Target.Journal(entry);
+        public bool YesNo() => Target.YesNo();
+        public void ClearTextWindow() => Target.ClearTextWindow();
+        public void MenuQuestion() => Target.MenuQuestion();
+        public void CopyProtection() => Target.CopyProtection();
     }
 }
 

@@ -43,9 +43,14 @@ public static class FightSearch
     /// <summary>START 0x2FD3: the area search's creatures whose hostile byte is <see cref="EnemySide"/> of
     /// <paramref name="c"/>, in the search's order (the program copies them to DS:6DE4). CoK's <c>tpov_00e6:26e2</c>
     /// puts the kender who yelled first.</summary>
-    public static List<EclCharacter> EnemiesNear(Fight fight, EclCharacter c, int range)
+    public static List<EclCharacter> EnemiesNear(Fight fight, EclCharacter c, int range) => Near(fight, c, range, EnemySide(c));
+
+    /// <summary>Death Knights' <c>tpov_00cf:2913</c> with its first argument set: the creatures of <paramref name="c"/>'s own
+    /// side (itself included), the yeller first as in <see cref="EnemiesNear"/>.</summary>
+    public static List<EclCharacter> OwnSideNear(Fight fight, EclCharacter c, int range) => Near(fight, c, range, c[FightRules.Hostile]);
+
+    private static List<EclCharacter> Near(Fight fight, EclCharacter c, int range, byte side)
     {
-        byte side = EnemySide(c);
         var list = Nearby(fight, c, range).Where(x => x[FightRules.Hostile] == side).ToList();
         // CoK tpov_00e6:26e2's tail: for a creature with effect 0x5B the kender who yelled (DS:71A7) trades places with
         // the first entry (CombatMap.CokYellerFirst does the same for CountTargets' slots).

@@ -51,7 +51,8 @@ walk `tpov_0130:03ec` on made-up arenas and terrain rows (`pod_combat_ai_oracle.
 `PodAreaAimSightProgramTests`).
 
 - The half-width table is program data: DS:0A92..0AAA is what r 0..3 reads (r 1: 1, 1, 1; r 2: 1, 2, 2, 2, 1; r 3:
-  1, 2, 3, 3, 3, 2, 1); the kit must carry it (`PodAim.AreaShape`). The game's area spells have byte 6 = 9..0x0B
+  1, 2, 3, 3, 3, 2, 1); the kit carries it (`PodAim.AreaShape`, `FightKit.PodAreaShape`: from the program, or a module's `rules/recalc.json`; a module
+  imported before s232 lacks it, and its computer aims areas as single columns until it is imported again). The game's area spells have byte 6 = 9..0x0B
   (r 1..3); (machine artifact, s193) r 4..6 (byte 6 = 0x0C..0x0E, no game spell) would read past the table into text.
 - (Machine artifact, s193.) A byte 6 of 8 on 0x2F or 0x73 would make r = −1 and read past the grid; the game's rows are 0x0B (r 3), so
   the port only guards the index.

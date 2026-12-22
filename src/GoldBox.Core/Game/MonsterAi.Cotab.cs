@@ -50,8 +50,8 @@ public sealed partial class MonsterAi
     }
 
     /// <summary>The saving throw <c>tpov_00e3:12f1</c> (PoR 0x2BC4D): the fight's effect engine's
-    /// (<see cref="EffectHandlers.SavingThrow"/>, class-12 effects included) or, with none, the same throw with no
-    /// effects: 1d20; 1 fails, 20 saves, else roll + save bonus (+0x186) + modifier (byte, signed) ≥ save byte (+0xDF + type).</summary>
+    /// (<see cref="EffectHandlers.SavingThrow"/>, class-12 effects included) or, with another engine, the same throw with
+    /// its trigger 12 as a call only: 1d20; 1 fails, 20 saves, else roll + save bonus (+0x186) + modifier (byte, signed) ≥ save byte (+0xDF + type).</summary>
     public static bool SavingThrowCotab(Fight f, EclCharacter c, int type, int modifier)
     {
         if (f.Effects is EffectHandlers eh)
@@ -62,6 +62,7 @@ public sealed partial class MonsterAi
         if (roll == 20)
             return true;
         roll = (byte)(roll + (sbyte)c[CreatureField.SaveBonus] + (sbyte)(byte)modifier);
+        f.Effects.Trigger(12, c, f.State);
         return c[CreatureField.Saves + (sbyte)(byte)type] <= roll;
     }
 

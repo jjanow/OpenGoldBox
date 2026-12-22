@@ -97,6 +97,7 @@ public sealed class DkkProgramTests
         Assert.Equal(["White", "Red", "Black"], Enumerable.Range(1, 3).Select(k => texts[CokTextCatalog.RobeKey + k]));
         Assert.Equal(["Paladine", "Shinare"], new[] { 1, 7 }.Select(k => texts[CokTextCatalog.DeityKey + k]));
         Assert.Equal(["Silver", "Steel"], new[] { "Msg.CoinCopper", "Msg.CoinPlatinum" }.Select(k => texts[k]));
+        Assert.Equal("aim: ", texts["CombatMsg.AimPrompt"]); // the Aim line with Target is 40 cells only with this prompt
         // No key stands twice, so none silently hides another.
         Assert.Equal(125 + DkkTextCatalog.Overlay.Count + DkkTextCatalog.Image.Count, texts.Count);
         var names = Krynn.Value.SpellNames()!;

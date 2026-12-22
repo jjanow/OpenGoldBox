@@ -351,9 +351,12 @@ public sealed class PorViewWindow : ViewWindow
         }
         // SotSB's shop and temple (tpov_0151:3031 mode 1) draw the loaded PIC set's first frame at (3, 3) again, not a
         // blank box (DOSBox-X s156: the shopkeeper's picture under the shop's menu). CoK's tpov_00e6:2c17 mode 1 the same
-        // with $4BE6 = 0; with a view it draws the last head + body.
+        // with $4BE6 = 0; with a view it draws the last head + body. Death Knights' tpov_00cf:2db0 always draws the set, and
+        // the bank's name under it in the vault (mode 7).
+        if (_player.VaultName is { } vault)
+            Chrome.Text(f, font, 1, 15, vault.ToUpperInvariant(), Chrome.Green);
         bool venueBlank = _player.Interface == Venue.Shop && !SotsbPictures.Applies(_game.Memory)
-            && !GoldBox.Core.Game.EncounterHost.VenueKeepsPicture(_game.Memory);
+            && !GoldBox.Core.Game.EncounterHost.VenueDrawsPicture(_game.Memory);
         if (ShownPicture is null || _player.ViewBlanked || venueBlank)
             _pictureOnScreen = null;
         if (_player.ViewBlanked && OverlandUi.Shown(_game))

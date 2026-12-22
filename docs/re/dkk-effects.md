@@ -137,9 +137,20 @@ the level (levels 1 and 2: from 0). Then one level less, the hit dice lost (`tpo
 recalculation and the memorised spells beyond the slots gone. At the end: no level or no maximum left: dead for good (status 8); no hit
 points: unconscious (4).
 
-## Checked against the program (s231 E1)
+## Checked against the program (s231 E1, s232 E)
 
-`tools/scripts/dkk_effects_oracle.py` runs the 113 handlers that need no pick or cone, the drain, the terrain check and the ability recount;
-`DkkEffectsTests` compares Core. Read but not run: 78 (casts spell 0x2F through `00a3:1298`), 81 (pick with spell 10), 85 (pick 0x33), 90 / 100 /
-104 (pick 0x24, cones 6 x 1, 8 x 1, 9 x 3). 71, 77 and 107 are compared up to the point where they need a combat map. 7, 54 and 79 differ on
-purpose (CoK's fixed bugs). [?] The old maximum HP kept for Restoration is one byte (record 0x6A): above 255 it holds 255.
+`tools/scripts/dkk_effects_oracle.py` (5837 trials) runs the program; `DkkEffectsTests` compares Core:
+
+- 113 handlers through the program's own table, the rare branches with the weapon, effects and map they need ("gaps"), 67 and 68 through
+  `:0185`, the drain, the terrain check, the ability recount bare and with worn items.
+- The engine: dispatch `:0185`, removal `:01c6` / `:1479` / `:13d4`, one effect's trigger `:0327` (ids 1..121 and the auras), attack roll `:1010`,
+  dice `:11e8` / `:1233`, leaving the fight `:1308`, Strength `:154a` / `:14d2` / `:14fb`, clouds `:21ec` / `:213c`, status `:00c8`.
+- `DkkCommonProgramTests`: class lists, magic resistance, saving throw, drop list, damage, heal, gain, yell. `DkkSpellProgramTests`: 78, 81, 85,
+  90, 100, 104. `DkkEclProgramTests`: `:0fa9`.
+- `DkkLiveWiringTests`: ordinary fights with every monster file reach every class that has a caller, the six specials run, no diagnostic.
+
+Core differs on purpose: 7 without a weapon (0, not a stack byte), 23 (the hammer is readied), 54 and 79 (Champions' two faults), 58 (Mind Blank is
+in class 9; the program names it nowhere). Never run, because unreachable: `:06dc` 081e and 086a (behind the hammer's failed search), `:093f` 099d,
+`:16d8` 1be5, the difficulty code of `:1010`. Ids 107 and 110 have a handler and no source: no instruction, spell, monster or item gives them.
+Spell 80 (Invisibility to Animals) adds effect 69, the paralysing touch, in the program; Core adds nothing (original-bugs.md).
+The old maximum HP kept for Restoration is one byte (record 0x6A): above 255 it holds 255.

@@ -348,6 +348,44 @@ public class DkkItemsProgramTests
     public void Coins_taken_match_tpov_009d_0912() => Each("takecoins", 150, c => Coins(c, (m, p, k, a) =>
         CokShop.Take(m[0], p, k, a, Carrying.StrengthAllowance(m[0]), asProgram: true)));
 
+    /// <summary>
+    /// The Take loop <c>tpov_009d:0ac4</c> with its row parser <c>:09e4</c>: the kinds that have money (the program lists them last
+    /// kind first; the order is the shell's), the amount's limit, and the list again until the pool is empty. The program's limit is the
+    /// pool's low word and lets the coin word and the weight wrap; <see cref="CokShop.TakeMaximum"/> is that limit where neither happens.
+    /// </summary>
+    [OracleFact]
+    public void Take_loop_matches_tpov_009d_0ac4() => Each("take", 150, c =>
+    {
+        var m = Make(c.GetProperty("record"));
+        var pool = Pool(c.GetProperty("pool"));
+        var log = new Queue<string>(Log(c));
+        var amounts = Ints(c, "amounts");
+        var rows = c.GetProperty("rows").EnumerateArray().Select(r => r.EnumerateArray().Select(x => x.GetString()!).ToArray()).ToList();
+        var fails = new List<string>();
+        for (int n = 0; n < rows.Count; n++)
+        {
+            var kinds = Enumerable.Range(0, 7).Where(k => pool[k] > 0).ToList(); // Trading.Take
+            fails.AddRange(Same($"list {n}", kinds.Select(k => $"{Coin(k)} {pool[k]}").Reverse(), rows[n]));
+            if (n == amounts.Length)
+                return fails.Concat(End()); // the oracle leaves here
+            int kind = "SGJ".IndexOf(rows[n][n == 0 ? Int(c, "first") : 0][0]) + 4;
+            ushort low = (ushort)pool[kind];
+            fails.AddRange(Same("limit", $"max {low}", log.Dequeue()));
+            if (pool[kind] == low && FightItemScreens.Coins(m, kind) + low <= 65535 && m.Word(CreatureField.Encumbrance) + low <= 65535)
+                fails.AddRange(Same("our limit", CokShop.TakeMaximum(m, pool[kind], kind), low));
+            bool taken = CokShop.Take(m, pool, kind, (ushort)Math.Min(amounts[n], low), Carrying.StrengthAllowance(m), asProgram: true);
+            fails.AddRange(Same("taken", taken, !(log.TryPeek(out var next) && next == "box Overloaded")));
+            if (!taken)
+                log.TryDequeue(out _);
+        }
+        return fails.Concat(Same("pool", pool.All(p => p == 0), true)).Concat(End());
+
+        IEnumerable<string> End() => Same("pool after", string.Join(',', pool), string.Join(',', Pool(c.GetProperty("pool_after"))))
+            .Concat(Record(c.GetProperty("after"), m));
+
+        static string Coin(int k) => k switch { 4 => "Steel", 5 => "Gems", 6 => "Jewelry", _ => $"kind {k}" };
+    });
+
     // ---- loot
 
     [OracleFact]
@@ -430,6 +468,8 @@ public class DkkItemsProgramTests
                 .Concat(Same("found", step.CokHostileFound ? 1 : 0, Int(c, "found")))
                 .Concat(Same("loot menu", loot, Ints(c, "loot").Length > 0))
                 .Concat(Same("mode", (int)memory.GameMode, Int(c, "mode_after")))
+                // hired members' share: the program's step has none, the pool stays whole (records with $3E = B3 among the cases)
+                .Concat(Same("shares", FightRules.NpcTreasureShare(left, state.Money).Count, 0))
                 .Concat(o.PartyDefeated && !state.Duel ? [] : Same("treasure", state.TreasureItems.Count, Int(c, "treasure_after")))
                 .Concat(Same("pool", string.Join(',', state.Money.Take(7)), string.Join(',', Pool(c.GetProperty("pool_after")))))
                 .Concat(c.GetProperty("cells").EnumerateObject().SelectMany(p =>

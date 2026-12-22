@@ -7,7 +7,7 @@ using GoldBox.Data.Module.Por;
 namespace GoldBox.Data.Module.Dkk;
 
 /// <summary>
-/// Death Knights of Krynn (DOS v1.10) to a module, the records part of step 5 G4 (docs/re/survey-dkk.md, docs/re/dkk-records.md):
+/// Death Knights of Krynn (DOS v1.10) to a module (step 5; docs/re/survey-dkk.md, docs/re/dkk-records.md):
 /// scripts (ECL1-3), maps (GEO1-3) and areas under <c>ecl-dkk-1.10</c>, the monsters (<c>MON1CHA</c> joined with
 /// <c>MON1WIZ</c>, <see cref="DkkRecord"/>) with their 63-byte item lists and effect lists, the item templates of
 /// <c>ITEM0</c> (PoD's file and record), <c>ITEMS</c> to <c>records/itemTypes.json</c> and the shipped save to

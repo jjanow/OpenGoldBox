@@ -634,6 +634,8 @@ public sealed class ExploreScreen : IScreen
                     _clickAnswer = TradeContext.MemberPick - m;
                     _hasClickAnswer = true;
                 }
+                else if (IsPage(c))
+                    return GameAction.Confirm; // PRESS ENTER TO CONTINUE: a click anywhere goes on (ours)
                 return null;
             case TextRequest t:
                 if (click.Right)
@@ -651,6 +653,10 @@ public sealed class ExploreScreen : IScreen
                 return null;
         }
     }
+
+    /// <summary>A page that only waits: one word, nothing to give up and no member keys (a menu with one choice left has those).</summary>
+    internal static bool IsPage(ChoiceRequest c) =>
+        c is { Items.Count: 1, PartySelect: false, CancelIndex: null, ConfirmAnswer: null, UpAnswer: null, DownAnswer: null };
 
     /// <summary>The word under a column of a line of words separated by one space.</summary>
     private static int? WordAt(IReadOnlyList<string> words, int col)
@@ -1480,7 +1486,7 @@ public sealed class ExploreScreen : IScreen
             _combatRow24 ??= new byte[f.Width * 8];
             Array.Copy(f.Pixels, MenuRow * 8 * f.Width, _combatRow24, 0, Math.Min(_combatRow24.Length, f.Pixels.Length - MenuRow * 8 * f.Width));
             // The pixels stay; the palette goes back (the combat screen swaps EGA colours 0 and 8, CombatScreen.SwapGrey).
-            for (int i = 0; i < _combatRow24.Length; i++)
+            for (int i = 0; i < _combatRow24.Length && !_combat.KeepsPalette; i++)
                 _combatRow24[i] = _combatRow24[i] switch { 0 => 8, 8 => 0, var v => v };
             _combatRow24Seen = (_player.FightView.Row24Writes, _player.FightView.Row24Clears);
             return;

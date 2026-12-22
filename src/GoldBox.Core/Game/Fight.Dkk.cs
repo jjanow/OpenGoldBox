@@ -10,8 +10,8 @@ namespace GoldBox.Core.Game;
 public sealed partial class Fight
 {
     /// <summary>The knights' leadership told the player: (knight, the one now under the player's command), the first pair
-    /// only (<c>tpov_0089:4acf</c>: the box is drawn once).</summary>
-    public (EclCharacter Knight, EclCharacter Led)? DkkLeadershipShown { get; internal set; }
+    /// only (<c>tpov_0089:4acf</c>: the box is drawn once). The combat screen shows it as the fight is attached.</summary>
+    public (EclCharacter Knight, EclCharacter Led)? DkkLeadershipShown { get; set; }
 
     /// <summary>The attack's lines (<c>tpov_0089:0230</c>): of a creature with bit 8 of its type byte (+0x7B) only "goes down"
     /// is said, not that it is dying or killed.</summary>

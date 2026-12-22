@@ -71,7 +71,7 @@ public static class PodOutsideEffects
             }
             case EffectEvent.Healed:
                 // :296e: 0x1FC = 0xB2 → CS:294A, else CS:295A, :1b08(10, 1)
-                Line(g, c, t[c.Hp == c.HpMax ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed], true);
+                Line(g, c, t[c.FullyHealed ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed], true);
                 return true;
             default:
                 return false; // the other events are not raised outside a fight (the clouds are the combat map's)

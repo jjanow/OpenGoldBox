@@ -11,10 +11,16 @@ area-map flag DS:C072, the event byte DS:C077, the hour (global byte 0xC9), whet
 three fill colours DS:C06E / C070 / C071. Traps, all recorded: the symbol put tpov_0184:01f5, the rectangle fill
 root:4197 and the picture draw root:2d8e; the flush root:36c3 returns at once. Maps and buffers are made-up bytes, so nothing
 from the game is stored: the output is the program's answers.
+
+``slots``: the slot loader tpov_00f7:0ec5 run on lists of loads (slot, set), with its tile loader tpov_0184:002f and BACK loader
+tpov_00f7:0e4e: which set's 780-byte piece fills each slot of the wall buffer, the save words DS:C078, the file and block of the
+last tiles and BACK loaded. ``tiles``: for symbols 0 to 320 the picture block and the item the put tpov_0184:01f5 draws.
+Trapped there: the record read root:68e3 (three marked pieces), the picture load root:24ce, the item draw root:2ca0.
 """
 import json
 import os
 import random
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,6 +31,69 @@ FILL, DRAW, FLUSH = 0x4197, 0x2D8E, 0x36C3  # root
 PICTURES = {'back': 0xC088, 'sky': 0xC08C, 'night': 0xC090}
 CASES = 400
 BUFFERS = 6
+
+
+def wall_slots(e, view, tiles, rng):
+    """The slot loader and the tile put, after the view's cases (the put's own trap is taken off again)."""
+    log, pictures = [], []
+
+    def text(lin):
+        return e.rb(lin + 1, e.rb(lin)[0]).decode('latin1').upper()
+
+    def lin(em, k):
+        return em.arg(k + 2) * 16 + em.arg(k)
+
+    def read(em):  # (name, path, id, var size, var pointer)
+        s = em.arg(8) & 0xFF
+        log.append(['walls', text(lin(em, 14)), s])
+        p = em.alloc(3 * 780)
+        em.wb(p[0] * 16, b''.join(bytes([s, k + 1]) * 390 for k in range(3)))
+        em.wb(lin(em, 4), struct.pack('<H', 3 * 780))
+        em.wb(lin(em, 0), struct.pack('<HH', 0, p[0]))
+        em.pop_ret(18)
+
+    def picture(em):  # (name, id, kind, see-through, var picture)
+        name, s = text(lin(em, 10)), em.arg(8) & 0xFF
+        log.append(['picture', name, s])
+        em.wb(lin(em, 0), struct.pack('<HH', 0, 0x100 + len(pictures)))
+        pictures.append([name, s])
+        em.pop_ret(14)
+
+    def draw(em):  # (column, row, item, masked, picture far, page far)
+        log.append([em.arg(6) - 0x200, em.arg(10) & 0xFF])
+        em.pop_ret(16)
+    e.trap_start(0, 0x68E3, read)
+    e.trap_start(0, 0x24CE, picture)
+    e.trap_start(0, 0x2CA0, draw)
+    e.trap_start(0, 0x40F9, Emu.ret(4))
+    e.trap_start(0, 0x5160, Emu.ret(8))
+    e.trap_start(0, 0x51AA, Emu.ret(12))
+    e.trap_start(0, 0xA2C4, Emu.ret(6))
+    out = []
+    for _ in range(80):
+        e.reset_heap()
+        pictures.clear()
+        walls = e.alloc(5 * 780)
+        e.set_dsptr(0xC066, walls)
+        e.wb(e.ds(0xC078), struct.pack('<8h', 0, 1, *[-1] * 6))
+        disk = rng.randrange(1, 6)
+        e.set_dsb(0x98A2, disk)
+        loads = [[rng.choice([0, 0, 0, 1, 4, 9]), rng.randrange(1, 8)] for _ in range(rng.randrange(1, 5))]
+        steps = []
+        for slot, which in loads:
+            log.clear()
+            e.call(view + 0xEC5, [which, slot])
+            steps.append(dict(slot=slot, set=which, log=log[:], words=list(struct.unpack('<8h', e.rb(e.ds(0xC078), 16))),
+                              pieces=[list(e.rb(walls[0] * 16 + 780 * k, 2)) for k in range(3)]))
+        out.append(dict(disk=disk, steps=steps))
+    e.wb(e.ds(0xB450), struct.pack('<10H', *sum(([0, 0x200 + k] for k in range(5)), [])))
+    del e.traps[e.unit_linear(tiles + PUT)[0]]
+    symbols = []
+    for n in range(321):
+        log.clear()
+        e.call(tiles + PUT, [2, 2, n, 1, 1])
+        symbols.append(log[0] if log else None)
+    return out, symbols
 
 
 def main(game, out):
@@ -92,8 +161,9 @@ def main(game, out):
         e.call(view + DRAW3D, [x, y, c['facing']])
         c.update(puts=puts[:], log=log[:])
         cases.append(c)
+    slots, symbols = wall_slots(e, view, tiles, random.Random(232))
     with open(out, 'w') as f:
-        json.dump(dict(program='Death Knights v1.10 GAME.OVR', draw3d=view + DRAW3D,
+        json.dump(dict(slots=slots, tiles=symbols, program='Death Knights v1.10 GAME.OVR', draw3d=view + DRAW3D,
                        buffers=[b.hex() for b in buffers], cases=cases), f)
     print(CASES, 'cases,', sum(len(c['puts']) for c in cases), 'symbols,', sum(len(c['log']) for c in cases), 'backdrop calls')
 

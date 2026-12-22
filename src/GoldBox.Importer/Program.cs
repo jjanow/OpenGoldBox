@@ -26,15 +26,17 @@ const string usage = """
              AMIGADIR holds the unpacked Amiga v1.0 disks (DISK1, DISK2): their art is added as the Amiga overlay.
       pod    Pools of Darkness (DOS v1.10), records part: scripts, maps, areas, monsters, item / effect lists, the
              item templates (ITEM0), the item table, the VGA art, the program's tables and texts and the sound
-             data (raw blocks). Content only (not playable yet); no save yet. AMIGADIR holds the unpacked Amiga
+             data (raw blocks). Playable. AMIGADIR holds the unpacked Amiga
              v1.0 disks (DISK1, Disk2, Disk3): their art is added as the Amiga overlay (docs/re/pod-amiga-art.md).
       cok    Champions of Krynn (DOS v1.2, v1.1 read too): scripts, maps, areas, monsters, item /
              effect / treasure lists, the item table, the DOS art, the shipped save, the program's tables and
              the sound data. Playable.
              AMIGADIR holds the unpacked Amiga v1.0 disks (Disk One, Two, Three): their art is added as the
              Amiga overlay (docs/re/cok-amiga-art.md) and their sound (audio/amiga/cok-sound.json).
-      dkk    Death Knights of Krynn (DOS v1.10), records part: scripts, maps, areas, monsters, item / effect lists, the
-             item templates (ITEM0), the item table and the shipped save with its vault. Content only (not playable yet).
+      dkk    Death Knights of Krynn (DOS v1.10): scripts, maps, areas, monsters, item / effect lists, the item
+             templates (ITEM0), the item table, the DOS art, the shipped save with its vault, the program's tables and
+             texts and the sound data. Playable. AMIGADIR holds the unpacked Amiga v1.0 disks: their art and sound
+             are added (docs/re/dkk-amiga-art.md).
              Each importer refuses another game's folder and names it.
     """;
 

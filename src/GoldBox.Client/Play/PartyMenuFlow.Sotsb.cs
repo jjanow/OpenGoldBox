@@ -333,6 +333,12 @@ public sealed partial class PartyMenuFlow
                 PartySelection.SelectSotsb(Party, p == ChoiceRequest.NextMember ? PartySelection.SotsbDown : PartySelection.SotsbUp);
                 continue;
             }
+            if (a is int click && click <= TradeContext.MemberPick) // a click on a name (ours)
+            {
+                if (TradeContext.MemberPick - click is var m && m < Party.Members.Count)
+                    Party.CurrentIndex = m;
+                continue;
+            }
             return a is 0;
         }
     }

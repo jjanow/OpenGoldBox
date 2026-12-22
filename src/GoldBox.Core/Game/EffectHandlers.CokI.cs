@@ -49,6 +49,11 @@ public sealed partial class EffectHandlers
     /// <c>tpov_00e6:29fe</c> gives 6 while it is set.</summary>
     public bool CokCell711D { get; set; }
 
+    /// <summary>[Test seam] DKoK's class 9 without effect 0x3A, as the program: its list <c>tpov_00c5:055b</c> leaves Mind
+    /// Blank (spell 112, handler <c>tpov_0068:1063</c>) out, so the spell does nothing there. PoD's class 9 has its Mind Blank
+    /// (0x7B, <c>tpov_007c:3240</c>, the same handler); in play DKoK's has it too.</summary>
+    internal bool DkkMindBlankAsProgram { get; set; }
+
     /// <summary><c>tpov_00db:057c(creature, class)</c>: <see cref="Trigger"/>'s CoK branch.</summary>
     private void CokTrigger(int trigger, EclCharacter c)
     {
@@ -62,6 +67,8 @@ public sealed partial class EffectHandlers
             if ((Dkk ? DkkClasses : CokClasses).TryGetValue(trigger, out var ids))
                 foreach (var id in ids)
                     TriggerEffect(_cokVar, id);
+            if (Dkk && trigger == 9 && !DkkMindBlankAsProgram)
+                TriggerEffect(_cokVar, 0x3A); // Mind Blank, missing from the program's list (docs/re/original-bugs.md)
             _cokVarOut = _cokVar;
         }
         finally

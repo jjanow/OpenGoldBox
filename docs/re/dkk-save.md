@@ -28,7 +28,14 @@ The writer first stores the game speed in $4BFC, pictures x 2 + animation in $4B
 
 Writer `:0abc`. `.GAM` = 216 bytes. `.WIZ` (220), `.JNK` (63 per item) and `.EFF` (9 per effect) are erased and written again
 only when there is something to write. The same routine writes a roster character with the record in `.PC`. After a save
-the roster files of every member are erased (`:09dc`).
+the roster files of every member are erased (`:09dc`). The side files of a slot's older, larger party stay on the disk: only the stems being
+written are erased.
+
+Checked with the program (s232, `tools/scripts/dkk_save_oracle.py`, `DkkSaveProgramTests`): every file of 120 saves byte for byte (heap pointers
+as 0), 80 loads, 120 vaults, 100 monster loads; Add's lists `:0342` / `:0000` on 200 folders (`DkkRosterScanProgramTests`).
+
+The previous-mode byte 0xA06 of a camp save: the camp sets DS:8C4E = 2 and leaves DS:8C4F, and ours writes the memory's previous mode. Compared
+with the game's camp routine `0057:3106` in 80 cases (`DkkCampMenuProgramTests`).
 
 ## 3. The loader
 

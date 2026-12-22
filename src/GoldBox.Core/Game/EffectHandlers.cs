@@ -331,9 +331,13 @@ public sealed partial class EffectHandlers : IFightEffects
 
     // ---- IFightEffects ----------------------------------------------------------------------------------------------
 
+    /// <summary>[Test seam] Told of each trigger class before it runs (which classes a fight reaches).</summary>
+    internal Action<int, EclCharacter>? TriggerObserver { get; set; }
+
     /// <summary>0x2B1E4: runs every effect id of the class in order on the creature (each through 0x2B04A).</summary>
     public void Trigger(int trigger, EclCharacter c, FightState fight)
     {
+        TriggerObserver?.Invoke(trigger, c);
         _fight = fight;
         if (PodRolls)
         {
@@ -574,20 +578,24 @@ public sealed partial class EffectHandlers : IFightEffects
         else
             AddEffect(c, id, minutes, param, onRemove);
         if (text is not null)
-        {
-            EffectText = text;
-            try
-            {
-                Emit(c, message ?? EffectEvent.EffectGained);
-            }
-            finally
-            {
-                EffectText = null;
-            }
-        }
+            EmitLine(c, message ?? EffectEvent.EffectGained, text);
         else if (message is { } m)
             Emit(c, m);
         return true;
+    }
+
+    /// <summary>An effect's event with its own line (<see cref="EffectText"/>), nothing added.</summary>
+    internal void EmitLine(EclCharacter c, EffectEvent message, string? text)
+    {
+        EffectText = text;
+        try
+        {
+            Emit(c, message);
+        }
+        finally
+        {
+            EffectText = null;
+        }
     }
 
     /// <summary>START 0x2B8B(text, 1, creature) called by a spell routine itself: the effect message with its frames in a

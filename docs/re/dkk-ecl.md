@@ -45,7 +45,7 @@ A write to $4BE6 that changes it sets the game mode: 3 for 0, else 4.
 
 ## 2. The $7C00 view
 
-Reader `tpov_0041:073a`, writer `:0a9a`, on the 436-byte record: `EclMemory.DkkView.cs`. Read from the listing; no oracle run against the program yet `[?]`.
+Reader `tpov_0041:073a`, writer `:0a9a`, on the 436-byte record: `EclMemory.DkkView.cs`. Compared with the program: every cell on 160 records and the READ, WRITE, PLACE and STATUS cases (`DkkEclProgramTests`).
 
 ## 3. Opcodes
 
@@ -56,6 +56,8 @@ Dispatcher `tpov_002f:2a54`, code `EclVm.Dkk.cs`. The numbers are Champions' but
 - 0C SETUPMON has a fourth operand, the sides the monsters come from. 0E PICTURE: below 0x70 a PIC, from 0x70 a big picture (0x70 the overland), no heads.
 - 24 COMBAT without monsters: $4D00 = 1 the vault, then $7F6C the shop, then $7EE2 the temple, else the after-combat step.
 - 31 HMENUWIN prints the question DS:2BED at the text cursor, without clearing the window, then the menu. 34 CLOCK: amount, unit.
+- 1D WAITKEY and 1F JOURNAL end in the menu helper `tpov_0041:1631` on one entry. JOURNAL clears the window first. 26 DELAY is 600 ms at every speed.
+- Up and Down in a script's horizontal menu pick a member only while $4CF7 = 1 and the game mode is not 3 (`tpov_0041:1631`); Champions always picks.
 - 38 PROGRAM: 0 the start menu (`tpov_0061:010b`; DS:8C5B then starts the area loop over), 9 the camp, with EXIT after it only while $4CF7 = 1; others nothing.
 - 2D CALL: $2DCB view refresh `tpov_0041:1dd9`, $C01E step, $C018 wall ahead (only while $4BE6 = 0), $B203 a sound, $6803. The scripts use $2DCB, $6803 and $C01E.
 - The view redraw `tpov_00ef:00a6` draws the overland while $4BE6 = 0 and $4CF7 = 1 (Champions' $4C38 is not used).
@@ -71,3 +73,16 @@ acts (DS:DB60 is never set). ADDNPC `tpov_005a:1d02` is Champions'.
 The loader `tpov_005a:19a2` joins MON?CHA (0xD8 bytes) and MON?WIZ (0xDC) and clears the pointers (`DkkEclMonsters.Load`). TREASURE `tpov_002f:1933` adds steel, gems and
 jewelry to the pool and makes each item from a 17-byte template (first byte 0xFF: none). SHOP `:28d2` empties the item list, keeps the money and clears the low three
 bits of item byte 0x35.
+
+## Area loop
+
+`tpov_002f:2e06`, compared with the program on 237 made-up runs (`DkkEclProgramTests.Area_loop_matches_the_program`; `loops()` in
+`tools/scripts/dkk_ecl_oracle.py`).
+
+- The current member at the loop's top and at each pass of the script switch `:2d28` is the one EXIT puts back (DS:84BB), so a LOADCHAR in
+  vector 4 is undone there. Champions does the same (`tpov_003e:3c28`, `:3b47`).
+- DS:84B7 (files loaded) starts at 0, after a Load too.
+- After PROGRAM 0's reset (DS:8C5B) nothing more runs: no step, no vector, no Look, no camp; the loop starts over. A reset in vector 4 still
+  reads one command first.
+- The camp leaves the previous mode DS:8C4F alone (save byte 0xA06; the three trace saves agree). The shop `tpov_003e:06f3` sets it to
+  the current mode.

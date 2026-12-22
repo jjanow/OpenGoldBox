@@ -16,6 +16,9 @@ public sealed partial class PodAim
     public List<EclCharacter?> Targets { get; } = [];
     /// <summary>DS:A7DC: the pick listed an area's creatures.</summary>
     public byte MultiTarget { get; set; }
+    /// <summary>The last <see cref="Pick"/> ended because the total went over the budget (mode 5), as
+    /// <see cref="FightSpells.CotabPickOverBudget"/>.</summary>
+    public bool OverBudget { get; private set; }
     /// <summary>DS:AE5B / AE5C: the aimed square.</summary>
     public (int X, int Y) AimSquare { get; set; }
 
@@ -77,6 +80,7 @@ public sealed partial class PodAim
         bool found = true;
         Targets.Clear();
         MultiTarget = 0;
+        OverBudget = false;
         AimSquare = Square(cur);
         byte area = Spells[spell].Area;
         int mode = area & 0x0F;
@@ -104,7 +108,7 @@ public sealed partial class PodAim
                     AimSquare = Square(t!);
                     total = (byte)(total + BudgetCost(spell, t!));
                     if (Targets.Count > 1 && budget < total)
-                        stop = true;
+                        stop = OverBudget = true;
                 }
                 else if (ai)
                     budget--;

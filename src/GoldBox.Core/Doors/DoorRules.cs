@@ -68,7 +68,7 @@ public sealed record DoorMember(
             // CoK's tpov_0092:0275 with tpov_00f7:0eab: human is race 6 (rec 0x5A), eight classes, the first non-zero of
             // seven, else the eighth (0xF9 + 7); the level at the change 0xD7 (docs/re/cok-explore.md section 1).
             bool sotsb = ReferenceEquals(l, CreatureLayout.Sotsb);
-            bool cok = ReferenceEquals(l, CreatureLayout.Cok);
+            bool cok = ReferenceEquals(l, CreatureLayout.Cok); // Death Knights has no old classes: it never comes here
             int lv = l.Offset(CreatureField.Levels);
             int level = 0;
             if (r[l.Offset(CreatureField.Race)] == (sotsb || cok ? 6 : 7))

@@ -12,6 +12,10 @@ public sealed partial class ClientPlayer
     /// <summary>Keeps the vault the player leaves (<c>tpov_005a:302d</c>); the save writes it.</summary>
     public Action<uint[], IReadOnlyList<byte[]>>? DkkVaultStore { get; set; }
 
+    /// <summary>The bank's name under the picture box while the vault is open (<c>tpov_00cf:2db0</c> mode 7: row 15, column 1,
+    /// colour 10), or null.</summary>
+    public string? VaultName { get; private set; }
+
     /// <summary>
     /// COMBAT with $4D00 = 1 (<c>tpov_002f:16ec</c>): the vault loaded into the pool and the treasure list, its menu
     /// (<see cref="VenueScreens.DkkVault"/>), then kept with what is left. Pool and list are emptied after: the program leaves
@@ -35,6 +39,7 @@ public sealed partial class ClientPlayer
         t.Treasure.AddRange(items);
         OtherLayout();
         Interface = Venue.Shop;
+        VaultName = Resources.CombatTexts[CombatMsg.DkkBank];
         VenueDrawn();
         try
         {
@@ -43,6 +48,7 @@ public sealed partial class ClientPlayer
         finally
         {
             Interface = null;
+            VaultName = null;
             VenuePictureOver = false;
             ViewOverlay = null;
             store([.. DkkShop.Kinds.Select(k => t.Pool[k])], [.. t.Treasure]);

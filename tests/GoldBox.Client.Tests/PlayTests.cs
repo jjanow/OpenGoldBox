@@ -552,6 +552,27 @@ public class ExploreScreenTests
         r.Runner.Dispose();
     }
 
+    /// <summary>A page that only waits (PRESS ENTER) takes a click anywhere; a menu with one choice left that can be given up
+    /// or takes the member keys (Pools' "load which game") does not.</summary>
+    [PorFact]
+    public void A_click_anywhere_answers_a_page_but_not_a_menu_with_one_choice()
+    {
+        var elsewhere = new ScreenClick(200, 60, false);
+        foreach (var (request, expected) in new (ChoiceRequest, GameAction?)[]
+        {
+            (new(null, ["PRESS ENTER TO CONTINUE"], false), GameAction.Confirm),
+            (new(null, ["A"], false, 1), null),
+            (new(null, ["A"], false) { UpAnswer = ChoiceRequest.PreviousMember, DownAnswer = ChoiceRequest.NextMember }, null),
+            (new(null, ["YES", "NO"], false), null),
+        })
+        {
+            var r = Start();
+            r.Runner.Start(() => r.Runner.Ask(request));
+            Assert.Equal(expected, r.Screen.MapClick(elsewhere));
+            r.Runner.Dispose();
+        }
+    }
+
     /// <summary>
     /// V and C on the command line (0x17054 → 0x21AED / 0x17CD2, P + D s41) by key, pad and mouse: no time passes and no
     /// vector runs; a Cast with nothing memorised (Thrender, a fighter) shows its message only.

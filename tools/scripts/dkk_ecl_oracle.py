@@ -16,6 +16,9 @@ roll alone; menus and inputs answer from the case.
 The start state is made up: 1-6 party records (216 bytes + the 220-byte caster part when the class has one), items, effects,
 random area cells, position, modes, RandSeed. Stored after the run: the changed cells and state bytes, PC, compare flags, GOSUB stack, position,
 the redraw and picture bytes, changed record bytes, item lists, current member, seed.
+"loop" is the area loop :2e06 with the script switch :2d28, the run loop :2cd5 and PROGRAM 9's camp call :237e on made-up scripts: the
+file loader tpov_0041:0313, the command read tpov_0054:0257, the step :06ec, the camp tpov_0057:3106 and the start menu
+tpov_0061:010b are trapped; every dispatched instruction (PC, opcode) and the state at each command read are stored.
 "init" is the script init :01c1, "view" the view distance :047d, "step" CALL $C01E's step, "skip" the IF skip for all opcodes.
 Nothing from the game's files is stored.
 """
@@ -28,6 +31,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from por_emu import Emu, SENT_SEG  # noqa: E402
+from unicorn import UC_HOOK_CODE  # noqa: E402
 from unicorn.x86_const import UC_X86_REG_CS, UC_X86_REG_DX, UC_X86_REG_IP  # noqa: E402
 
 CHAR, CASTER, ITEM, EFF = 0xD8, 0xDC, 0x3F, 9
@@ -60,7 +64,7 @@ class Oracle:
              (0x92, 0x1717), (0x9A, 0x523), (0xCF, 0x7A5), (0xCF, 0x959), (0xCF, 0xE46), (0xCF, 0x1372), (0xCF, 0x13AE),
              (0xCF, 0x2DB0), (0xCF, 0x2EEA), (0xE5, 0x50B), (0xE2, 0), (0xE9, 0xCB), (0xE9, 0x145D), (0xE9, 0x2156), (0xEF, 0xA6), (0xF2, 0),
              (0xF2, 0xA4), (0xF2, 0x5E7), (0xF2, 0x650), (0xF2, 0x712), (0xF2, 0x7CA), (0xF7, 0xEC5), (0xF7, 0x111B),
-             (0x10B, 0x16F), (0x61, 0x10B)]
+             (0x10B, 0x16F)]
     ROOT = [0x10F0, 0x1252, 0x52EB, 0x57AA, 0x5996, 0x59AB, 0x5DC0, 0x5DFD, 0x8854, 0x8878, 0x94CC, 0x51AA]
 
     # routines without a frame of their own: their argument bytes
@@ -93,6 +97,88 @@ class Oracle:
         e.trap_start(0, 0xA2C4, Emu.ret(6))
         e.trap_start(0, 0x6F3C, Emu.ret(4))
         self.answers = []
+        self.steps = None
+        at = e.unit_linear(self.unit[0x2F] + 0x2A54)[0]
+        e.uc.hook_add(UC_HOOK_CODE, self._dispatched, begin=at, end=at)
+        self.ovr(0x41, 0x0313, self._script)
+        self.ovr(0x54, 0x0257, self._command)
+        self.ovr(0x54, 0x06EC, self._move)
+        self.ovr(0x57, 0x3106, self._camp)
+        self.ovr(0x61, 0x010B, self._menu)
+
+    def _dispatched(self, uc, addr, size, ud):
+        if self.steps is not None:
+            self.steps.append([self.e.dsw(PC), self.e.dsb(OP)])
+
+    def _script(self, e):
+        k = e.arg(0) & 0xFF
+        self.log.append(['script', k, e.dsb(0x98A2)])
+        e.wb(self.buf[S], bytes.fromhex(self.case['scripts'][str(k)]).ljust(0x1E00, b'\0'))
+        e.pop_ret(2)
+
+    def _command(self, e):
+        """The command read: 0x7EC9 := 0 first, L sets bit 1 of $7ECA; when the keys are out the loop is ended by DS:8C5A."""
+        e.wb(self.buf[V] + e.dsw(0x842), b'\0')
+        self.snapshot()
+        if not self.keys:
+            e.set_dsb(0x8C5A, 1)
+            self.log.append(['out of keys'])
+            e.pop_ret(0, 0xFF)
+            return
+        k = self.keys.pop(0)
+        if k == 6:
+            a = self.buf[V] + e.dsw(0x844)
+            e.wb(a, [e.rb(a)[0] | 2])
+        e.pop_ret(0, k)
+
+    def _move(self, e):
+        """tpov_0054:06ec's cancel rule with a step east for the walk itself."""
+        a = self.buf[V] + e.dsw(0x842)
+        cancel, mode = e.rb(a)[0], e.dsb(0x8C4E)
+        if mode == 4 and cancel != 0xFF:
+            e.set_dsb(0xC073, (e.dsb(0xC073) + 1) & 15)
+        elif mode != 3:
+            e.wb(a, b'\0')
+        e.pop_ret(0)
+
+    def _camp(self, e):
+        a = self.camps.pop(0) if self.camps else 0
+        self.log.append(['camp', a])
+        e.wb(e.arg(2) * 16 + e.arg(0), [a])
+        e.pop_ret(4)
+
+    def _menu(self, e):
+        self.log.append(['menu'])
+        e.set_dsb(0x8C5B, 1 if self.case.get('restart') else 0)
+        e.pop_ret(0)
+
+    def snapshot(self):
+        o = self.result()
+        self.shots.append(dict(steps=self.steps, cells=o['cells'], state=o['state'], flags=o['flags'], current=o['current'],
+                               script=self.e.dsb(0xDB6C)))
+        self.steps = []
+
+    def loop(self, case):
+        self.setup(case)
+        e = self.e
+        self.keys, self.camps, self.shots, self.steps = list(case['keys']), list(case['camps']), [], []
+        e.set_dsb(0x8C57, case['loading'])
+        e.set_dsb(0x8C50, case['demo'])
+        e.call(self.unit[0x2F] + 0x2E06, limit=2_000_000)
+        rest, self.steps = self.steps, None
+        e.set_dsb(0x8C57, 0)
+        e.set_dsb(0x8C50, 0)
+        return dict(case, out=dict(shots=self.shots, rest=rest, log=self.log, members=len(self.result()['party'])))
+
+    def whole(self, case):
+        """None for a run that never comes back: a NEWECL in the camp's vector 2 inside PROGRAM 9 puts the old PC into the new script,
+        and an opcode without a case leaves PC alone for ever."""
+        try:
+            return self.loop(case)
+        except RuntimeError as x:
+            if 'did not return' not in str(x):
+                raise
+            print('dropped', x, self.steps[-1:])
 
     @staticmethod
     def nargs(code, at):
@@ -150,7 +236,10 @@ class Oracle:
         n = self.nargs(e.O, self.unit[0xE9] + 0x0F1B)
         a = self.answers.pop(0) if self.answers else 0
         self.log.append(['hmenu', a, self._string(e.arg(6), e.arg(4))])
-        e.set_dsb(0xC0F8, 0)
+        ext = self.case.get('extended', 0)
+        e.set_dsb(0xC0F8, 1 if ext else 0)  # the first answer of a picks case is an extended key's scan code
+        if ext:
+            a, self.case = ext, dict(self.case, extended=0)
         e.pop_ret(n, a)
 
     def _who(self, e):
@@ -256,6 +345,8 @@ class Oracle:
         raise ValueError(hex(a))
 
     def setup(self, case):
+        if 'scripts' in case:
+            self.e.set_dsb(0xDB6C, 0x21)  # the running script's id: DkkEclProgramTests starts there too
         e = self.e
         e.reset_heap()
         self.case, self.log = case, []
@@ -333,6 +424,8 @@ class Oracle:
         out['party'] = [None if i < len(given) and self.canonical(given[i]) == m else m for i, m in enumerate(members)]
         out['money'] = [struct.unpack('<I', e.rb(e.ds(MONEY + 4 * i), 4))[0] for i in range(3)]
         out['treasure'] = self.nodes_of(self.ptr(e.ds(TLIST)), ITEM, 0x2A)
+        if self.case.get('name') == 'NEWECL':
+            out['vectors'] = [e.dsw(0x8C3E + 2 * k) for k in range(5)]
         out['walls'] = [e.dsw(WALLS + 2 * i) for i in range(8)]
         return out
 
@@ -344,9 +437,17 @@ class Oracle:
 
     def run(self, case):
         self.setup(case)
+        if case['name'] == 'ADDEP1':
+            self.junk()
         self.e.set_dsb(OP, bytes.fromhex(case['code'])[0])
         self.e.call(self.unit[0x2F] + 0x2A54, limit=3_000_000)
         return dict(case, out=self.result())
+
+
+    def junk(self):
+        """ADDEP for the current member tests "in play" through a pointer it has not set: the stack holds 0xEE, so the byte it
+        reads is EEEE:EEEE + 200; 1 lets it go on."""
+        self.e.wb(0xEEEE * 17 + 200, [1])
 
 
 # ---- made-up cases
@@ -559,6 +660,132 @@ def cases():
         cells={'4BE7': r(2), '4BE8': r(2)}))
 
 
+def text_at(rng, a=None):
+    """A type 0x81 operand: a text in the cells at a (made there by the case)."""
+    a = 0x9000 if a is None else a
+    return bytes([0x81, a & 0xFF, a >> 8])
+
+
+def more_cases():
+    """s232: the branches the first cases left out."""
+    rng = random.Random(232001)
+    r = rng.randrange
+
+    def add(name, n, make):
+        for i in range(n):
+            yield dict(make(i), name=name)
+
+    def words(a, n=9):
+        return {'%04X' % (a + i): r(0x20, 0x7F) if i < n else 0 for i in range(n + 1)}
+    skipped = [b'\x00', b'\x03' + imm(rng, 300) + mem(rng, 0x4B20), b'\x01' + mem(rng), b'\x09' + text(rng, 5) + mem(rng, 0x4B30),
+               b'\x25' + imm(rng, 1) + b'\x00\x02' + mem(rng) + mem(rng), b'\x15' + mem(rng, 0x4B30) + text(rng, 3)
+               + b'\x00\x02' + text(rng, 2) + text(rng, 4)]
+    yield from add('IF', 72, lambda i: base(rng, bytes([0x16 + i % 6]) + skipped[i // 6 % 6]))
+    text_cells = [0x4B40, 0x7A40, 0x7D80, 0x9000, 0x7C00, 0x5000]
+    yield from add('TEXTCELL', 48, lambda i: base(rng, b'\x09' + text_at(rng, text_cells[i % 6]) + mem(
+        rng, [0x4C40, 0x7D40, 0x7A90, 0x9100][i // 6 % 4]), cells=words(text_cells[i % 6], r(12)) if i % 6 < 4 else {}))
+
+    def cmpand(i):
+        same = [b'\x80\x02AB', b'\x80\x02AB']
+        other = [b'\x80\x02AB', b'\x80\x01A']
+        num = [bytes([0, 5]), bytes([0, 5])], [bytes([0, 5]), bytes([0, 6])]
+        pairs = [same, other, *num]
+        return base(rng, b'\x14' + b''.join(pairs[i % 4]) + b''.join(pairs[i // 4 % 4]))
+    yield from add('CMPTEXT', 16, cmpand)
+    yield from add('EDGE', 16, lambda i: base(rng, b'\x2D' + mem(rng, 0xC01E), state=dict(
+        x=[0, 15][i % 2], y=[0, 15][i // 2 % 2], facing=i // 4 * 2)))
+    yield from add('PLACE', 24, lambda i: party(rng, b'\x09' + bytes([1 + 2 * (i & 1), [0xB1, 0xB4, 0xEB, 0x71][i // 2 % 4],
+                                                                      [0x7E, 0x7E, 0x7C, 0x7C][i // 2 % 4], 3, 0x10, 0x4B])))
+    yield from add('STATUS', 24, lambda i: base(rng, b'\x09' + bytes([2, [1, 0, 0x80, 0x81, 1, 0x81][i % 6], [0, 0, 0, 0, 1, 1][i % 6]])
+                                                + mem(rng, [0x7D00, 0x7D0C][i // 6 % 2])))
+    yield from add('NEWECL', 20, lambda i: newecl(rng, i))
+    yield from add('QUESTION', 12, lambda i: base(rng, bytes([[0x31, 0x2B][i % 2]]) + mem(rng, 0x4B30) + bytes([0, 1 + i // 2])
+                                                  + b''.join(text(rng, 3) for _ in range(1 + i // 2)), answers=[r(1 + i // 2)]))
+    yield from add('ADDEP1', 24, lambda i: inplay(party(rng, b'\x41' + imm(rng, 0) + imm(rng, r(65536)))))
+    yield from add('LOADMONS', 24, lambda i: party(rng, b'\x0B' + imm(rng, r(256)) + imm(rng, r(1, 5)) + imm(rng, r(256)),
+                                                  cells={'4CF4': r(1, 6)}, monster=monster(rng, i), state=dict(slot=r(8, 40), count=r(9))))
+    yield from add('CALLSOUND', 6, lambda i: base(rng, b'\x2D' + mem(rng, [0xB203, 0x6803][i % 2])))
+
+
+def inplay(c):
+    m = c['party'][c['current']]
+    b = bytearray(bytes.fromhex(m['record']))
+    b[0xC8] = 1
+    m['record'] = bytes(b).hex()
+    return c
+
+
+def vectors(rng, entry):
+    """The 20 bytes at $8000: five times one ignored byte and a type 1-3 operand."""
+    return b''.join(bytes([0, rng.choice([1, 2, 3]), a & 0xFF, a >> 8]) for a in entry)
+
+
+def newecl(rng, i):
+    k = rng.randrange(1, 100)
+    script = vectors(rng, [0x8014 + rng.randrange(0x100) for _ in range(5)])
+    return base(rng, b'\x20' + imm(rng, k), scripts={str(k): script.hex()}, state=dict(redraw(rng), layout=1), gosub=[1, 2],
+                cells={'4C10': 7, '7F7A': 9, '7ED2': 1, '7ED3': 2})
+
+
+def loops():
+    """Whole runs of the area loop: three made-up scripts, a list of keys (0 step, 4 camp, 6 look)."""
+    rng = random.Random(232002)
+    r = rng.randrange
+
+    def body(ids, menu, camps):
+        out = b''
+        for _ in range(r(1, 5)):
+            k = r(20)
+            if k < 5:
+                out += b'\x09' + imm(rng, r(256)) + mem(rng, rng.choice([r(0x4C00, 0x4C40), r(0x7F70, 0x7F90)]))
+            elif k < 7:
+                out += b'\x09' + bytes([0, r(2)]) + mem(rng, rng.choice([0x4BE6, 0x4CF7]))
+            elif k == 7:
+                out += b'\x09' + bytes([0, rng.choice([1, 255])]) + mem(rng, rng.choice([0x7EC9, 0x7ECA]))
+            elif k < 10:
+                out += b'\x0A' + imm(rng, r(5))
+            elif k == 10:
+                out += rng.choice([b'\x3D', b'\x0E\x00\xFF', b'\x0E\x00\x05', b'\x2D\x01\x1E\xC0', b'\x2D\x01\xCB\x2D'])
+            elif k == 11:
+                out += b'\x21' + imm(rng, rng.choice([127, r(40)])) + bytes([0, 127, 0, 127])
+            elif k == 12:
+                out += b'\x37' + imm(rng, r(8)) + bytes([0, 127, 0, 127])
+            elif k == 13 and camps:  # not in the camp's own vectors: it would never end
+                out += b'\x38\x00' + bytes([9])
+            elif k == 14 and menu:
+                out += b'\x38\x00\x00'
+            elif k == 15 and menu:
+                out += b'\x2E' + bytes([0, 0xE0, 0, 1, 0, 1, 2, 0xFE, 0x01, 0, 0])
+            else:  # count, and switch once when the count is reached
+                out += (b'\x04\x00\x01\x01\x00\x7A\x01\x00\x7A' + b'\x03\x01\x00\x7A\x00' + bytes([r(1, 12)])
+                        + b'\x16\x20\x00' + bytes([rng.choice(ids)]))
+        return out + b'\x00'
+
+    def script(ids, menu):
+        at, entry, code = 0x8014, [], b''
+        for v in range(5):
+            entry.append(at + len(code))
+            code += body(ids, menu, v not in (2, 3))
+        return (vectors(rng, entry) + code).hex()
+    for i in range(240):
+        ids = [16, r(20, 60), r(60, 99)]
+        menu = i % 4 == 0
+        c = base(rng, b'\x00', full=True, name='LOOP')
+        c['scripts'] = {str(k): script(ids, menu) for k in [2, *ids]}
+        c['cells'].update({'7A00': 0, '4BF2': rng.choice([0, *ids]), '4CF7': r(2), '4BE6': r(2)})
+        for a in ('7EC9', '7ECA'):
+            c['cells'][a] = 0
+        for m in c['party']:
+            inplay(dict(party=[m], current=0))
+        c.update(demo=int(i % 24 == 5), loading=r(2), restart=int(menu), keys=[rng.choice([0, 0, 0, 4, 6]) for _ in range(r(3, 9))],
+                 camps=[r(2) for _ in range(12)])
+        c['state'].update(redraw(rng), layout=r(2), disk=1)
+        if c['demo']:
+            c['cells']['4BF2'] = 0
+            c['loading'] = 0
+        yield c
+
+
 def redraw(rng):
     return {k: rng.randrange(2) for k in ('picture', 'sprite', 'backdrop', 'position', 'sky', 'closeS', 'closeP')}
 
@@ -660,6 +887,50 @@ def direct(o):
     return res
 
 
+def picks(o):
+    """An arrow key in HMENU's menu (0041:1631): in which modes the member pick 0092:2bb2 runs."""
+    base = next(c for c in more_cases() if c['name'] == 'QUESTION')
+    base = dict(base, party=next(c['party'] for c in loops() if len(c['party']) == 3))
+    res = []
+    for mode in range(2, 5):
+        for cell in range(3):
+            for key in (0x48, 0x50):
+                c = dict(base, state=dict(base['state'], mode=mode), cells=dict(base['cells'], **{'4CF7': cell}), answers=[0] * 4,
+                         extended=key, current=1)
+                res.append([mode, cell, key, o.run(c)['out'].get('current', 1)])
+    return res
+
+
+def loads(o):
+    """The script loader 0041:0313 itself, with the archive reader root:68e3 giving a made-up block: the file it asks for and the
+    script area after it."""
+    e, rng, res = o.e, random.Random(232003), []
+    at = e.unit_linear(o.unit[0x41] + 0x313)[0]
+    trap, seen = e.traps.pop(at), []
+
+    def read(e):  # pushed: name, extension, id, size, pointer
+        seen.append([o._string(e.arg(16), e.arg(14)), o._string(e.arg(12), e.arg(10)), e.arg(8) & 0xFF])
+        seg, off = e.alloc(len(block))
+        e.wb(seg * 16 + off, block)
+        e.wb(e.arg(6) * 16 + e.arg(4), struct.pack('<H', len(block)))
+        e.wb(e.arg(2) * 16 + e.arg(0), struct.pack('<HH', off, seg))
+        e.pop_ret(18)
+
+    e.trap_start(0, 0x68E3, read)
+    e.trap_start(0, 0x51AA, Emu.ret(12))
+    for i in range(12):
+        disk, k = [1, 2, 3, 5][i % 4], rng.randrange(1, 100)
+        block = bytes(rng.randrange(256) for _ in range([2, 3, 700, 0x1E02][i // 3]))
+        o.setup(dict(cells={}))
+        e.wb(o.buf[S], b'\xEE' * 0x1E00)
+        e.set_dsb(0x98A2, disk)
+        e.call(o.unit[0x41] + 0x313, [k])
+        res.append(dict(disk=disk, id=k, block=block.hex(), asked=seen.pop(), area=bytes(e.rb(o.buf[S], 0x1E00)).rstrip(b'\0').hex()))
+    del e.traps[0x68E3], e.traps[0x51AA]
+    e.traps[at] = trap
+    return res
+
+
 def main(game, out):
     o = Oracle(game)
     e = o.e
@@ -671,7 +942,7 @@ def main(game, out):
     temple = e.dsw(0x850)
     cells = {('%04X' % a): e.dsw(a) for a in (0x838, 0x83A, 0x842, 0x844, 0x848, 0x84A, 0x850, 0x85A)}
     ops = []
-    for c in cases():
+    for c in [*cases(), *more_cases()]:
         if c['cells'].pop('temple', None):
             c['cells']['%04X' % (0x7C00 + temple)] = 1
         try:
@@ -679,7 +950,7 @@ def main(game, out):
         except Exception as x:
             raise RuntimeError('%s %s at %x: %s; %s' % (c['name'], c['code'], c['at'], x, o.log[-5:]))
     res = dict(program='DKoK v1.10', cells=cells, templates=bytes(templates).hex(),
-               shops=e.rb(e.ds(0), 0x80).hex(), ops=ops, **direct(o))
+               shops=e.rb(e.ds(0), 0x80).hex(), ops=ops, loops=[x for x in map(o.whole, loops()) if x], picks=picks(o), loads=loads(o), **direct(o))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, 'wb') as raw, gzip.GzipFile(filename='', mode='wb', fileobj=raw, mtime=0) as f:
         f.write(json.dumps(res, separators=(',', ':')).encode())

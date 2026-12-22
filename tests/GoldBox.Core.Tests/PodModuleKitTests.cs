@@ -1,3 +1,6 @@
+using GoldBox.Core.Explore;
+using GoldBox.Core.Ecl.Profiles;
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Games;
@@ -96,4 +99,29 @@ public sealed class PodModuleKitTests
         var p = PodProgram.Open(PodData.Dir!)!;
         Assert.Null(PodFight.Kit(PodProgramImport.Decode(p), new PodGameDirectory(PodData.Dir!).ItemTypes()!)!.PodRecalc);
     }
+
+    /// <summary>The computer's area aim <c>tpov_00a1:4334</c> gets the program's shapes DS:0A92 and the global byte 0x21 in a
+    /// fight of the folder's kit and of the module's: before s232 neither was set, and every area counted as one column.</summary>
+    [PodFact]
+    public void The_area_aim_has_the_program_shapes_and_global_byte_21()
+    {
+        var ds = PodProgram.Open(PodData.Dir!)!.Program.Ds;
+        var shapes = ds.Slice(PodAim.AreaShapeDs, PodAim.AreaShapeLength).ToArray();
+        int Half(int row, int r) => (sbyte)shapes[PodAim.AreaShapeCentre + 3 * row + r];
+        Assert.Equal([1, 2, 3, 3, 3, 2, 1], Enumerable.Range(-3, 7).Select(j => Half(j, 3)));
+        foreach (var kit in new[] { FolderKit(), PodFight.Kit(ModuleContent())!, PodGameTests.ShippedA(new PodGameTests.QueuePlayer()).Kit! })
+        {
+            var memory = new EclMemory(profile: EclProfiles.Pod110) { Party = new EclParty { CurrentIndex = 0 } };
+            var fight = kit.Create(memory, new EncounterState(), _ => 0, new FightStartArea());
+            Assert.Equal(shapes, fight.PodAim!.AreaShape);
+            Assert.Equal(0, fight.PodAim.GlobalByte21!());
+            memory.PodGlobals[0x21] = 1;
+            Assert.Equal(1, fight.PodAim.GlobalByte21());
+        }
+    }
+
+    /// <summary>A module imported before the shapes were written still gives a kit, without them.</summary>
+    [PodFact]
+    public void A_rules_only_kit_has_no_area_shapes() =>
+        Assert.Null(PodFight.Kit(PodProgramImport.Decode(PodProgram.Open(PodData.Dir!)!), ModuleContent().ItemTypes()!)!.PodAreaShape);
 }

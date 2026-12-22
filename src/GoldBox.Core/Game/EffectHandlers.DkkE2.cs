@@ -30,6 +30,17 @@ public sealed partial class EffectHandlers
     /// <summary>A status with its line, for the spell routines (<c>tpov_00c5:00c8</c>).</summary>
     internal void DkkDies(EclCharacter c, byte status, string text) => CotabDies(c, status, text);
 
+    /// <summary>The breather or gazer turns to the first target, in both Krynn games: DKoK's slopes <c>tpov_0102:187e</c>, then <c>:0c6f</c>(0, 1,
+    /// direction, creature); CoK's <c>tpov_00e6:34e9</c>, then <c>tpov_0116:0ad8</c>(0, 1, direction, creature), which stores the direction in the
+    /// combat record's +9 (called by <c>tpov_00ba:4eea</c>, <c>:50cf</c>, <c>:5227</c>, <c>:546e</c>). The facing decides later attacks from behind.</summary>
+    private void KrynnFaceTarget(Fight? f, FightSpells s, EclCharacter c)
+    {
+        if (f is null || s.Targets.Count == 0 || s.Targets[0] is not { } to || Map is not { } map || !map.OnMap(c) || !map.OnMap(to))
+            return;
+        f.Record(c)[CombatRecord.Facing] = (byte)map.DirectionTowardCotab(c, to);
+        F.Posed?.Invoke(c);
+    }
+
     /// <summary><c>tpov_00a3:4f97</c> (78): the whole cast <c>:1298</c> of Fireball by the computer (at casting level 15 while
     /// the creature has this effect, <see cref="FightSpells.DkkCasterLevel"/>); cast, the effect goes.</summary>
     private void DkkThrownFireball(EclCharacter c)
@@ -81,6 +92,7 @@ public sealed partial class EffectHandlers
         if (s.Targets.Count == 0 || s.Targets.Any(t => t is null || t[Hostile] != side))
             return;
         D4Line(c, text, true);
+        KrynnFaceTarget(f, s, c);
         CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         byte damage = (byte)Math.Min(c.HpMax, 255); // a byte cell: docs/re/wide-hp.md section 3 point 2
         foreach (var t in s.Targets.ToList())

@@ -303,4 +303,15 @@ public class DkkTownProgramTests
             .Concat(got.SequenceEqual(want) ? [] : [$"[{string.Join(", ", got)}] want [{string.Join(", ", want)}]"])
             .Concat(result == Int(c, "result") ? [] : [$"$7EC7 {result:X}"]);
     });
+
+    /// <summary>Buy's rows: 30 cells as the program's, but a long name never covers the price (at most the window's 38 cells).</summary>
+    [Fact]
+    public void A_long_name_leaves_the_price_whole()
+    {
+        Assert.Equal(CotabVenues.ListRow("Long Sword", 120), DkkShop.ListRow("Long Sword", 120));
+        Assert.Equal(new string('X', 28) + " 12500", DkkShop.ListRow(new string('X', 28), 12500));
+        string longest = DkkShop.ListRow(new string('X', 45), 12500);
+        Assert.Equal(38, longest.Length);
+        Assert.EndsWith("X 12500", longest);
+    }
 }

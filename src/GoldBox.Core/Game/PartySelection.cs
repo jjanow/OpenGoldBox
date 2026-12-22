@@ -46,6 +46,10 @@ public static class PartySelection
     /// <summary>SotSB's member keys (<see cref="SelectSotsb"/>): the extended scan codes of Up and Down.</summary>
     public const byte SotsbUp = 0x48, SotsbDown = 0x50;
 
+    /// <summary>Whether a script menu's member keys pick a member in Death Knights (<c>tpov_0041:1631</c>): $4CF7 is 1 and the game
+    /// mode is not 3. Else the menu only runs again. The other games always pick.</summary>
+    public static bool DkkMenuPicks(EclMemory m) => m.GameMode != 3 && m.ReadByteAt(0x4CF7) == 1;
+
     /// <summary>
     /// Secret of the Silver Blades' member selection <c>tpov_0100:39ae</c> (extended key; s157,
     /// docs/re/sotsb-start-menu.md, <c>sotsb_member_oracle.py</c>): <see cref="Select"/>'s walk on the keys Up (0x48,

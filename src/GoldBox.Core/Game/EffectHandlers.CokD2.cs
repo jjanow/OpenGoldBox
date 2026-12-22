@@ -284,7 +284,7 @@ public sealed partial class EffectHandlers
     /// <c>tpov_00c2:5d24</c> without its side test): in the first round (DS:714B = 0) the count (node +3) := 3; 0 →
     /// nothing. The breather's square is read, the pick (spell 0x24, ai 1); picked → the cone <c>:1903</c>(length 3,
     /// width 0xFF) (<see cref="FightSpells.CokCone"/>); with a target (DS:6FEA): DS:6B31 = 0x20, the line (row 10,
-    /// pause), the breather turned to the first target (display), the flight (cell 0x12, 1 frame, 30 ms) to it; each
+    /// pause), the breather turned to the first target (<see cref="KrynnFaceTarget"/>), the flight (cell 0x12, 1 frame, 30 ms) to it; each
     /// target saves (type 3) and takes the breather's maximum hit points (the byte +0x62), halved when saved
     /// (<c>tpov_00db:1db7</c>); the count − 1; the actions end (<c>tpov_00e6:2964</c>). DS:6B39 is not touched.
     /// </summary>
@@ -315,6 +315,7 @@ public sealed partial class EffectHandlers
             return;
         F.DamageFlags = 0x20;
         D4Line(c, CokEffectTexts.BreathesPoison, true);
+        KrynnFaceTarget(f, s, c);
         CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         foreach (var t in s.Targets.ToList())
         {
@@ -389,6 +390,7 @@ public sealed partial class EffectHandlers
         if (!done || s.Targets.Count == 0)
             return;
         D4Line(c, key, true);
+        KrynnFaceTarget(f, s, c);
         CotabFly(c, s.Targets[0], (fx, fy, tx, ty) => FlightAnimation.Ray(FlightAnimation.SpellBlock, fx, fy, tx, ty));
         foreach (var t in s.Targets.ToList())
         {
@@ -423,7 +425,7 @@ public sealed partial class EffectHandlers
     /// (<see cref="CotabLightningBreath"/>) reworked: in the first round (DS:714B = 0) the count (node +3) := 3; 0 →
     /// nothing (Curse: a 50 % skip after the first round and the count only below 0xFE). DS:6B31 = 0x24; the breather's
     /// square, the pick (spell 0x33, ai 1, done DS:742E); not picked → nothing more. Picked: the line (row 10, pause;
-    /// Curse printed it before the pick), the breather turned to the first target (display), the flight (cell 0x13, 4
+    /// Curse printed it before the pick), the breather turned to the first target (<see cref="KrynnFaceTarget"/>), the flight (cell 0x13, 4
     /// frames, 50 ms) to the aim DS:710F / 7110 as picked (Curse moved the aim next to the breather first and removed
     /// its invisibility; CoK does neither), the bolt hit <c>:39bb</c> on the aim and the bolt <c>:3a6f</c> (length 10, no
     /// bonus), both save type 3 and damage the byte +0x62 (maximum HP); the count − 1; the actions end.
@@ -453,6 +455,7 @@ public sealed partial class EffectHandlers
         D4Line(c, EffectTexts.CotabBreathes, true);
         if (CotabArenaNil)
             return; // outside a fight the flight reads the nil arena: stopped there (fixed, as Curse's)
+        KrynnFaceTarget(f, s, c);
         var (px, py) = map!.Position(c);
         F.Flight?.Invoke(FlightAnimation.Bolt(px, py, (sbyte)(byte)s.Aim.X, (sbyte)(byte)s.Aim.Y));
         bool rebound = false;

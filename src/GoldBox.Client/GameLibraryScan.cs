@@ -92,6 +92,8 @@ public static class GameLibraryScan
                 // Its disks hold ECL1.DAX and ECL2.DAX: they are not looked at as DOS folders.
                 if (krynn.Importable)
                     found.Add(new FoundGame(krynn.Id, krynn.Title, dir, Amiga: true));
+                else
+                    notMatched.Add((dir, $"{krynn.Title}: not playable yet")); // as its DOS folder below
                 subdirs = [.. subdirs.Where(s => !HasAmigaArt(s, options))];
             }
             else if (files.Any(IsEclDax))
@@ -100,7 +102,7 @@ public static class GameLibraryScan
                 if (d.Game is { Importable: true } g)
                     found.Add(new FoundGame(g.Id, g.Title, dir, Amiga: false, d.Release));
                 else if (d.Game is { } notYet)
-                    notMatched.Add((dir, $"{notYet.Title}: not playable yet")); // known, not hosted yet (none since PoD, s185)
+                    notMatched.Add((dir, $"{notYet.Title}: not playable yet")); // known, not hosted yet (none since Death Knights, s232)
                 else
                     notMatched.Add((dir, d.Reason));
             }

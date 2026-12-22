@@ -115,11 +115,13 @@ public class DkkTownScreenTests
     {
         var memory = new EclMemory(profile: EclProfiles.Dkk110) { Party = Party(Member("ANNA")) };
         (uint[] Money, int Items)? kept = null;
+        string? name = null, line = null;
         var runner = new ScriptRunner();
         var player = new ClientPlayer(runner, () => memory)
         {
             DkkVaultRead = () => ([10, 2, 1], [new byte[0x3F]]),
             DkkVaultStore = (money, items) => kept = (money, items.Count),
+            PositionLineSource = () => "7,5 N 00:18",
         };
         var state = new EncounterState();
         ICombatRunner combat = player;
@@ -128,10 +130,19 @@ public class DkkTownScreenTests
         while (!run.IsCompleted && DateTime.UtcNow < stop)
         {
             if (runner.Pending is ChoiceRequest)
+            {
+                (name, line) = (player.VaultName, player.DrawnPositionLine);
                 runner.Answer(-1);
+            }
             Thread.Sleep(5);
         }
         Assert.True(run.IsCompletedSuccessfully, run.Exception?.ToString() ?? $"waits on {runner.Pending}");
+        // tpov_00cf:2db0 mode 7: the loaded picture whatever the view, the bank's name under it, the position line drawn.
+        Assert.Equal("THE BANK", name);
+        Assert.Equal("7,5 N 00:18", line);
+        Assert.Null(player.VaultName);
+        memory.Write(memory.Profile.Cells.ViewFlag, 1);
+        Assert.True(EncounterHost.VenueDrawsPicture(memory));
         Assert.NotNull(kept);
         Assert.Equal([10u, 2u, 1u], kept.Value.Money);
         Assert.Equal(1, kept.Value.Items);

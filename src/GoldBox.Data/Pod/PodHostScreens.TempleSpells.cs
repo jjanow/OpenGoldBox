@@ -55,7 +55,7 @@ public static partial class PodHostScreens
     /// 99, …): "is fully healed" (CS:294A) when HP 0x1FC equals the maximum 0xB2, else "is partially healed" (CS:295A),
     /// through <c>:1b08</c>(10, 1). The camp cast showed the event's name ("Healed") until s215.</summary>
     public static string HealedKey(EclCharacter c) =>
-        c.Hp == c.HpMax ? "CombatMsg.FullyHealed" : "CombatMsg.PartiallyHealed";
+        c.FullyHealed ? "CombatMsg.FullyHealed" : "CombatMsg.PartiallyHealed";
 
     /// <summary>PoD <c>tpov_00e2:0104</c>(nil, effect, member) with the lock DS:A7DB as the temple sets it.</summary>
     private static void TempleRemoveEffect(PodGame g, EclCharacter c, byte id, bool locked)

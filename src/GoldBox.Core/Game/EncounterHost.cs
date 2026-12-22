@@ -497,7 +497,7 @@ public sealed class EncounterHost : IEclHost
             else if (Get(ShopFlag) == 1)
             {
                 Set(ShopFlag, 0);
-                CombatRunner.Shop(State);
+                RunShop();
                 keepsScreen = VenueKeepsPicture(Memory);
             }
             else if (Get(TempleFlag) == 1)
@@ -574,6 +574,13 @@ public sealed class EncounterHost : IEclHost
     /// </summary>
     public static bool VenueKeepsPicture(EclMemory m) =>
         Explore.SotsbPictures.Rules(m) && m.Read(m.Profile.Cells.ViewFlag) == 0;
+
+    /// <summary>
+    /// The venue's own redraw draws the loaded PIC set in the box: with <see cref="VenueKeepsPicture"/>, and always in Death Knights,
+    /// whose redraw <c>tpov_00cf:2db0</c> has no view test in modes 1 (shop, temple) and 7 (vault) (read s232; DOSBox-X: the
+    /// bank's keeper in the 3D town).
+    /// </summary>
+    public static bool VenueDrawsPicture(EclMemory m) => Explore.SotsbPictures.IsDkk(m) || VenueKeepsPicture(m);
 
     /// <summary>
     /// START 0x3379 for the interface state DS:49F3 (the area loop's <see cref="Explore.AreaLoop.DrawInterface"/>), which
@@ -1082,6 +1089,17 @@ public sealed class EncounterHost : IEclHost
             Diagnostics.Add($"SHOP: no stock list {set}");
         foreach (byte id in stock)
             AddDkkItem(id, "SHOP", true);
+        RunShop();
+    }
+
+    /// <summary>
+    /// The shop screen. Death Knights <c>tpov_003e:06f3</c> puts the game mode into the previous-mode byte (DS:8C4F := 8C4E) and back
+    /// at its end, so the two are equal afterwards; the other venues leave DS:8C4F alone.
+    /// </summary>
+    private void RunShop()
+    {
+        if (IsDkk)
+            Memory.PreviousGameMode = Memory.GameMode;
         CombatRunner.Shop(State);
     }
 
@@ -1272,7 +1290,17 @@ public sealed class EncounterHost : IEclHost
     public void DamageEnd(bool partyKilled) => Inner.DamageEnd(partyKilled);
     public void TextHome() => Inner.TextHome();
     // Pools of Darkness' and Death Knights' opcodes (default interface methods: not passed on without these)
-    public void WaitKey() => Inner.WaitKey();
+    /// <summary>Death Knights <c>tpov_002f:1b5f</c>: the menu helper on one entry, the "Press button" line. Others: the inner host's.</summary>
+    public void WaitKey()
+    {
+        if (IsDkk && Data?.ProgramText(KeyLineKey) is { Length: > 0 } line)
+            Inner.HorizontalMenu([line]);
+        else
+            Inner.WaitKey();
+    }
+
+    /// <summary>The text key of WAITKEY's one-entry menu (Death Knights DS:0868, the text of DS:088A without its mark).</summary>
+    public const string KeyLineKey = "Msg.HmenuButton";
 
     /// <summary>The text key of HMENUWIN's question (Death Knights DS:2BED).</summary>
     public const string MenuQuestionKey = "Menu.Question";
@@ -1285,9 +1313,25 @@ public sealed class EncounterHost : IEclHost
             Diagnostics.Add("HMENUWIN: no program text " + MenuQuestionKey);
     }
 
-    public void Journal(byte entry) => Inner.Journal(entry);
+    /// <summary>The text keys of JOURNAL's line (Death Knights DS:2A79 and <c>tpov_002f:279c</c>).</summary>
+    public const string JournalEntryKey = "PodExplore.JournalEntry", JournalEndKey = "PodExplore.JournalEnd";
+
+    /// <summary>Death Knights <c>tpov_002f:279f</c>: the window cleared, then the line with the entry's number (the VM waits for
+    /// the key next). Others: the inner host's.</summary>
+    public void Journal(byte entry)
+    {
+        if (!IsDkk || Data is null)
+        {
+            Inner.Journal(entry);
+            return;
+        }
+        // A module converted before the line was in the catalogue shows the plain word.
+        string head = Data.ProgramText(JournalEntryKey) is { Length: > 0 } h ? h : "JOURNAL ENTRY ";
+        Inner.Print(head + entry.ToString(System.Globalization.CultureInfo.InvariantCulture) + Data.ProgramText(JournalEndKey), true);
+    }
     public bool YesNo() => Inner.YesNo();
     public void ClearTextWindow() => Inner.ClearTextWindow();
+    public void CopyProtection() => Inner.CopyProtection();
     public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
 
     /// <summary>Curse ADDNPC's icon load <c>tpov_012a:01d0(slot, monster, "CPIC")</c>: the CPIC picture into the

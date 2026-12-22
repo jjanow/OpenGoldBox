@@ -111,6 +111,15 @@ public sealed class FightState
     /// Not used by PoR's fight.</summary>
     public byte RoundLimit { get; set; }
 
+    /// <summary>No attack for <see cref="Fight.CotabIdleRounds"/> rounds: limit &lt;= round, bytes. <b>Original bug fixed</b>
+    /// (docs/re/original-bugs.md "The idle limit wraps"): an attack from round 241 on set a limit past 255, which wrapped to
+    /// 0..14 and stopped the fight at once; hit points above 255 make fights that long.</summary>
+    public bool IdleRoundsOver => RoundLimit <= RoundCounter
+        && (RoundLimitWraps || !(RoundLimit < Fight.CotabIdleRounds && RoundCounter > byte.MaxValue - Fight.CotabIdleRounds));
+
+    /// <summary>[Test seam] The program's byte, for the oracle tests of the end of a round.</summary>
+    internal bool RoundLimitWraps { get; set; }
+
     /// <summary>DS:6814 / DS:6815: creatures in play on the party side (hostile 0) and the enemy side (hostile 1)
     /// (START 0x2F7B); the damage routine lowers them when a creature drops.</summary>
     public byte[] TeamCount { get; } = new byte[2];

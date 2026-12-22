@@ -62,7 +62,16 @@ The redraw `tpov_00ef:00a6` reads the event byte from the map again and sets DS:
   the tiles' own 8, the panel black (DOSBox-X s231, the first fight).
 - PIC and SPRIT: 13 -> 0 (DS:06A6 -> DS:06B6).
 
-## 6. Not checked
+## 6. Checked with the program, s232
 
-- `[?]` Night sky, set 2 to 7 and the area map against a DOSBox-X screen (the program's routines agree; the art decodes cleanly).
-- `[?]` Slots 1 to 3 with a set: the walls load, the tiles go into blocks no wall symbol reaches. No shipped script does it.
+- `tools/scripts/dkk_view3d_oracle.py`, `DkkArtTests.Wall_slots_and_symbol_pictures_match_the_program`: 80 lists of wall-set loads (slot, block, tile
+  block) through `tpov_00f7:0ec5`, `tpov_0184:002f` and `tpov_00f7:0e4e`, and the picture symbols 0 to 320 draw (`tpov_0184:01f5`).
+- The redraw over a CLEARBOX blank (`ClientPlayer.RestoreView`): the view redraws of Curse `tpov_010d:00ba`, Secret `tpov_0174:0034`, Champions
+  `tpov_0102:00ba` and Death Knights `tpov_00ef:00a6` test no "blanked" flag. When they run they draw the whole 88 x 88 view or the big picture,
+  so the blank ends; when they do not (leave flag, no redraw flag, outdoors without the big-picture flag) it stays, and the Client does not
+  call `RestoreView`. Right for all four as it stands.
+
+## 7. Not checked
+
+- Night sky, set 2 to 7 and the area map against a DOSBox-X screen (the program's routines agree; the art decodes cleanly).
+- Slots 1 to 3 with a set: the walls load, the tiles go into blocks no wall symbol reaches. No shipped script does it.

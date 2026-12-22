@@ -30,6 +30,7 @@ public sealed partial class EffectHandlers
         s.Targets.AddRange(aim.Targets);
         s.Aim = aim.AimSquare;
         Cells.MultiTarget = aim.MultiTarget;
+        s.CotabPickOverBudget = aim.OverBudget; // the hold loop tpov_00bb:1ae5 spares the last target of an exceeded budget only
         return found;
     }
 }

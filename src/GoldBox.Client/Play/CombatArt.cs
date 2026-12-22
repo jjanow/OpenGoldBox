@@ -93,7 +93,7 @@ public sealed partial class CombatArt
         // Ground laid out as DOS's (Curse's Amiga set) keeps colour 0 on screen colour 0, which the combat screen shows
         // as its ground colour as it does DOS's (the DOS tiles' colour 0 is that ground). CoK's Amiga fight loads the
         // tiles' own 32 colours (h44:586) and swaps none: its colour 0 is black beside the grey 8. Death Knights the same.
-        bool Opaque(string file) => _dir.Game == GoldBox.Data.Games.GameProfiles.Cok || KeepsEgaPalette || !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
+        bool Opaque(string file) => KeepsEgaPalette || !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
         Dungeon = SameOrDos(Items(Single(_dir, "DUNGCOM", 1, choice, paletteBase), Opaque("DUNGCOM")), dosDungeon);
         Wilderness = SameOrDos(Items(Single(_dir, "WILDCOM", 1, choice, paletteBase), Opaque("WILDCOM")), dosWild);
         var dosRare = Items(Single(_dir, "RANDCOM", 1, PorArtChoice.Dos, null), opaque: true);
@@ -201,9 +201,9 @@ public sealed partial class CombatArt
                 p = One(s);
                 // SotSB: DOS's load recolour, also on its Amiga art (laid out as DOS's, drawn the DOS way as the party
                 // icons' build is; s160, sotsb-amiga-art.md section 6), in the picture's palette run.
-                if (p is not null && s is (_, var sb) && SotsbColours)
+                if (p is not null && s is (_, var sb) && (SotsbColours || CokColours && sb == 0))
                     p = SotsbIcon(p, sb);
-                else if (p is not null && s is (_, 0) && !CotabColours)
+                else if (p is not null && s is (_, 0) && !CotabColours && !CokColours)
                     p = p with { Pixels = MonsterColours(p.Pixels) };
             }
             _cpic[key] = p;
@@ -230,8 +230,13 @@ public sealed partial class CombatArt
     /// </summary>
     private bool SotsbColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Sotsb || _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk; // Dkk DS:42DE -> DS:42EE
 
-    /// <summary>Death Knights' art: its fight swaps no EGA colours (docs/re/dkk-view3d.md section 5).</summary>
-    public bool KeepsEgaPalette => _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk;
+    /// <summary>Champions' DOS icons take SotSB's rule (<c>tpov_011f:01d0</c> and the party build <c>tpov_009e:0817</c>: DS:1E26, the
+    /// identity, to DS:1E36, 8 -> 0, on EGA); its Amiga program's tables are the identity (docs/re/cok-amiga-art.md).</summary>
+    private bool CokColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Cok;
+
+    /// <summary>The fight swaps no EGA colours: Champions (its two palette routines <c>tpov_0116:00f2</c> and <c>:00f7</c> are bare
+    /// returns, where Curse's <c>tpov_0121:00f2</c> swaps 0 and 8) and Death Knights (docs/re/dkk-view3d.md section 5).</summary>
+    public bool KeepsEgaPalette => CokColours || _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk;
 
     /// <summary>
     /// SotSB's 8 → 0 recolour of a loaded icon, the mask kept from the load; <paramref name="b"/> is the picture's palette
@@ -320,7 +325,7 @@ public sealed partial class CombatArt
         // The recolour (START 0x649C) changes the pixels only, so a colour byte with a zero nibble turns drawn pixels
         // into colour 0 that stay opaque: the program draws them black (run under emulation s64, IconBuildProgramTests).
         var clear = px.Select(v => v == 0).ToArray();
-        if (SotsbColours) // tpov_00f8:09ca: 8 → 0 (DS:19A4 → DS:19B4) before the colour bytes
+        if (SotsbColours || CokColours && b == 0) // tpov_00f8:09ca: 8 → 0 (DS:19A4 → DS:19B4) before the colour bytes
             for (int i = 0; i < px.Length; i++)
                 if (px[i] == 8)
                     px[i] = 0;

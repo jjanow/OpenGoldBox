@@ -1,0 +1,171 @@
+{
+"tpov_0051:0000": {
+"st": "W",
+"ev": "ArenaBuilder.BuildDungeonDkk (the write of one arena cell, inside its helpers); DkkFightProgramTests.Dungeon_arena_matches_the_program compares every cell; same instructions as CoK 005e:0046 (W); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+},
+"tpov_0051:119e": {
+"st": "W",
+"ev": "FightPlacement.InitRecords with the morale of a friend in EncounterHost.StartFight; DkkFight2ProgramTests.Placement_matches_tpov_0051_1aa4 (runs it for real): facing, not-party and morale bytes; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:115"
+},
+"tpov_0051:12c6": {
+"st": "W",
+"ev": "FightPlacement.FullyOff; DkkFight2ProgramTests.Placement_matches_tpov_0051_1aa4 (runs it for real); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117 -> :353"
+},
+"tpov_0051:12f7": {
+"st": "W",
+"ev": "FightPlacement.TryPlaceAt; DkkFight2ProgramTests.Placement_matches_tpov_0051_1aa4 (runs it for real); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117 -> :389"
+},
+"tpov_0051:1444": {
+"st": "W",
+"ev": "FightPlacement, one creature's place; DkkFight2ProgramTests.Placement_matches_tpov_0051_1aa4 (runs it for real); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117"
+},
+"tpov_0051:18c2": {
+"st": "W",
+"ev": "FightPlacement.PlaceAllPod, the start of a side; DkkFight2ProgramTests.Placement_matches_tpov_0051_1aa4 (runs it for real); the duel cells DS:8C50 and DS:DB64 are set together there; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117"
+},
+"tpov_0051:1aa4": {
+"st": "W",
+"ev": "FightPlacement.PlaceAllPod; DkkFight2ProgramTests.Placement_matches_tpov_0051_1aa4: slots, bodies, creatures left out, random numbers. One bug of the program is fixed in play and on in the test (PodKeepPlacementTeamBug); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117"
+},
+"tpov_0051:1fad": {
+"st": "N",
+"ev": "empty routine (unit init)",
+"rules": false
+},
+"tpov_0089:0230": {
+"st": "W",
+"ev": "Fight.HitCotab, Fight.DkkSilentDeath; DkkFight2ProgramTests.The_attack_matches_tpov_0089_1954 (runs it for real inside the attack); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.CokAttack.cs:193; words CombatPlayer.cs:1174"
+},
+"tpov_0089:0566": {
+"st": "W",
+"ev": "FightMoves.GuardsAttack; DkkFight2ProgramTests.The_routine_matches_the_program(step), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMoves.Cotab.cs:101"
+},
+"tpov_0089:0654": {
+"st": "W",
+"ev": "FightMoves.MoveOneCotab; DkkFight2ProgramTests.The_routine_matches_the_program(step), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:823 -> FightMoves.Cotab.cs:22"
+},
+"tpov_0089:0860": {
+"st": "W",
+"ev": "FightMoves.FreeAttacksCok (DkkNoFreeAttack); DkkFight2ProgramTests.The_routine_matches_the_program(free), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:823 -> FightMoves.Cotab.cs:62"
+},
+"tpov_0089:0cc0": {
+"st": "W",
+"ev": "FightMoves.Flee; DkkFight2ProgramTests.The_routine_matches_the_program(flee), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:810, MonsterAi.Cotab.cs:168"
+},
+"tpov_0089:0d69": {
+"st": "W",
+"ev": "FightRules.RecalcAttacksLeft; DkkFight2ProgramTests.The_routine_matches_the_program(count), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.Dkk.cs:52"
+},
+"tpov_0089:0eaf": {
+"st": "W",
+"ev": "SweepAttack.Try; DkkFight2ProgramTests.The_sweep_matches_tpov_0089_0eaf; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:1322, MonsterAi.cs:557"
+},
+"tpov_0089:10ab": {
+"st": "W",
+"ev": "MonsterAi.CanTargetDkk; DkkFight2ProgramTests.The_routine_matches_the_program(can), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:375, FightMoves.cs:218"
+},
+"tpov_0089:148f": {
+"st": "W",
+"ev": "Fight.RollAttacksCok; DkkFight2ProgramTests.The_attack_matches_tpov_0089_1954 (runs it for real inside the attack); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.Cotab.cs:160"
+},
+"tpov_0089:18c5": {
+"st": "W",
+"ev": "Fight.NoteAttackDirectionCotab; DkkFight2ProgramTests.The_attack_matches_tpov_0089_1954 (runs it for real inside the attack); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:520 -> :487"
+},
+"tpov_0089:1954": {
+"st": "W",
+"ev": "Fight.Attack with FightRules.DropSpentWeaponCok; DkkFight2ProgramTests.The_attack_matches_tpov_0089_1954; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:1335 (player), MonsterAi.cs:572 (computer)"
+},
+"tpov_0089:1ceb": {
+"st": "W",
+"ev": "FightRules.RangePenalty; DkkFight2ProgramTests.The_attack_matches_tpov_0089_1954 (runs it for real inside the attack); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.CokAttack.cs:125"
+},
+"tpov_0089:1da5": {
+"st": "W",
+"ev": "PodAim.AimCreature; DkkFight2ProgramTests.The_routine_matches_the_program(pick), 150 cases (34 of them come here); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightSpells.Ai.cs:167"
+},
+"tpov_0089:1e44": {
+"d": "not a routine",
+"v": "dead",
+"st": "N",
+"ev": "not a routine: it is the middle of the instruction at 1e42 inside 1da5. Its two \"callers\" (the menu dispatcher in tpov_0057 and its copy in the root listing) also name 11fe, inside 119b: calls to another overlay that the decompiler put in this one",
+"rules": false
+},
+"tpov_0089:1eeb": {
+"st": "W",
+"ev": "PodAim.AimFor; DkkFight2ProgramTests.The_routine_matches_the_program(pick), 150 cases (135 of them come here); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightSpells.Ai.cs:167"
+},
+"tpov_0089:1ff7": {
+"st": "W",
+"ev": "PodAim.Pick, FightSpells.PickAutoDkk; DkkFight2ProgramTests.The_routine_matches_the_program(pick), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.Dkk.cs:114 -> FightSpells.Ai.cs:167"
+},
+"tpov_0089:258e": {
+"st": "W",
+"ev": "Fight.Postpone; no DKoK case of its own: the normalised diff to CoK 0088:28bd is empty (177 lines), whose port CokPostponeProgramTests compares; no Cok or Dkk branch in it; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightSpells.cs:391 (computer and player), FightMenu.cs:1366"
+},
+"tpov_0089:28a0": {
+"st": "W",
+"ev": "FlightAnimation.MissileCok (Dkk); DkkFight2ProgramTests.The_missile_matches_tpov_0089_28a0 (128 item types x 8 directions); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:533 -> :580"
+},
+"tpov_0089:2a6f": {
+"st": "W",
+"ev": "FightRules.UpdateHostileHpPercent; DkkFight2ProgramTests.The_routine_matches_the_program(percent), 150 cases; above 255 hit points DkkFightHpTests; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:140, Fight.Pod.cs:200"
+},
+"tpov_0089:2afe": {
+"st": "W",
+"ev": "FightMoves.HighestEnemyMovement; DkkFight2ProgramTests.The_routine_matches_the_program(flee), 150 cases and (morale); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMoves.cs:258"
+},
+"tpov_0089:2b81": {
+"st": "W",
+"ev": "FightMenu.CanAttack, its Dkk branch (nobody changes sides); DkkFight2ProgramTests.Aim_matches_tpov_0089_3888 (450 cases, whole aim) and Target_matches_tpov_0089_2dca; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.CokAim.cs:34 -> FightMenu.cs:1317"
+},
+"tpov_0089:2bee": {
+"st": "W",
+"ev": "FightMenu.SotsbAim, its menu line and keys; DkkFight2ProgramTests.Aim_matches_tpov_0089_3888 (450 cases, whole aim); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:993"
+},
+"tpov_0089:2dca": {
+"st": "W",
+"ev": "FightMenu.TargetAttack; DkkFight2ProgramTests.Target_matches_tpov_0089_2dca; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.SotsbAim.cs:114 -> FightMenu.CokAim.cs:34"
+},
+"tpov_0089:2f3d": {
+"st": "W",
+"ev": "FightMenu.SotsbWalk; DkkFight2ProgramTests.Aim_matches_tpov_0089_3888 (450 cases, whole aim); 80 of 150 walk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:993 -> FightMenu.SotsbAim.cs:145"
+},
+"tpov_0089:34b3": {
+"st": "W",
+"ev": "FightMenu.SotsbTargetOffered and the step to the next; DkkFight2ProgramTests.Aim_matches_tpov_0089_3888 (450 cases, whole aim); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:993 -> FightMenu.SotsbAim.cs:208"
+},
+"tpov_0089:36f2": {
+"st": "W",
+"ev": "FightMenu.SotsbAimList; DkkFight2ProgramTests.Aim_matches_tpov_0089_3888 (450 cases, whole aim); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:993 -> FightMenu.SotsbAim.cs:201"
+},
+"tpov_0089:3888": {
+"st": "W",
+"ev": "FightMenu.SotsbAim; DkkFight2ProgramTests.Aim_matches_tpov_0089_3888 (450 cases, whole aim); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:993"
+},
+"tpov_0089:3cac": {
+"st": "W",
+"ev": "MonsterAi.AcquireTarget; DkkFight2ProgramTests.The_routine_matches_the_program(search), 150 cases and the computer turn; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:148"
+},
+"tpov_0089:3efb": {
+"st": "W",
+"ev": "ExploreScreen.AltXAllowed, FightMenu.GodsIntervene, the word DS:3B47 in DkkTextCatalog; no DKoK case of its own: the normalised diff to CoK 0088:41e2 is empty (62 lines), whose port CokAimProgramTests compares; DkkFightHpTests.Alt_x_works_with_the_program_word_only; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> ExploreScreen.cs:130 -> FightMenu.cs:559, MonsterAi.cs:242"
+},
+"tpov_0089:43ea": {
+"st": "W",
+"ev": "PodAim.AreaWorth; DkkFight2ProgramTests.The_routine_matches_the_program(worthy), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.Dkk.cs:95"
+},
+"tpov_0089:44f8": {
+"st": "W",
+"ev": "PodAim.AimArea; DkkFight2ProgramTests.The_routine_matches_the_program(area), 150 cases; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightSpells.Ai.cs:167 -> PodAim.Pick.cs:196"
+},
+"tpov_0089:4cc0": {
+"st": "N",
+"ev": "empty routine (unit init)",
+"rules": false
+},
+"tpov_00c5:0000": {
+"st": "W",
+"ev": "Fight.CokYell, CokYellTargets; DkkFight2ProgramTests.The_yell_matches_tpov_00c5_0000 (1000 cases); from the menu DkkFightHpTests.A_kender_yells_from_the_menu_once; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:485"
+}
+}

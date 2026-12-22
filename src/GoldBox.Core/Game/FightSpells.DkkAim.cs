@@ -11,6 +11,7 @@ public sealed partial class FightSpells
         Targets.AddRange(aim.Targets.OfType<Ecl.EclCharacter>());
         Effects.Cells.MultiTarget = aim.MultiTarget;
         AimedSquare = aim.AimSquare;
+        CotabPickOverBudget = aim.OverBudget; // the hold loop spares the last target of an exceeded budget only
         return found;
     }
 }

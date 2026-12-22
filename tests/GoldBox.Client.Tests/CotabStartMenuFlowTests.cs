@@ -206,7 +206,7 @@ public class CotabStartMenuFlowTests
         Assert.Equal("* BAKSHI", Picks(r).Last().Rows[0].TrimEnd()); // joined: marked
         Assert.Equal(["BAKSHI", "PHINEAS", "RHIANNON", "THRENDER GRONE"], first.Rows.Take(4).Select(x => x.TrimEnd()));
         Assert.EndsWith("FROM SAVED GAME B", first.Rows[4]);
-        Assert.Equal(15 + "from saved game B".Length, first.Rows[4].Length);
+        Assert.Equal(16 + "from saved game B".Length, first.Rows[4].Length);
         Assert.Equal(2, r.Flow.Party.Members.Count);
         var bakshi = r.Flow.Party.Members[0];
         Assert.Equal("BAKSHI", bakshi.Name);

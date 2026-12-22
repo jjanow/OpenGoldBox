@@ -1,0 +1,462 @@
+{
+ "tpov_002f:0000": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:56 DoExit. DkkEclProgramTests.Opcode_matches_the_program FLOW, PLAIN, LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 46 of its 47 instructions; DB71 set (a full layout redraw, drawing) is not in the fixture; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:009b": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:59. DkkEclProgramTests.Opcode_matches_the_program FLOW; the cases run 13 of its 13 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:00b8": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:62. DkkEclProgramTests.Opcode_matches_the_program FLOW; the cases run 10 of its 10 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:00cd": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:75. DkkEclProgramTests.Opcode_matches_the_program COMPARE; the cases run 50 of its 50 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:014a": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:95. DkkEclProgramTests.Opcode_matches_the_program MATH; the cases run 69 of its 69 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:01fb": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:120. DkkEclProgramTests.Opcode_matches_the_program RANDOM; the cases run 37 of its 37 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:025d": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:130. DkkEclProgramTests.Opcode_matches_the_program SAVE, SAVETEXT, TEXTCELL; the cases run 32 of its 32 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:02af": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:315. DkkEclProgramTests.Opcode_matches_the_program LOADCHAR; the cases run 54 of its 73 instructions; 034a-038b (removal by operand bit 0x80) needs DS:DB60, which the program only ever clears: dead code; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:038f": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:406, EncounterHost.SetupMonster. DkkEclProgramTests.Opcode_matches_the_program SETUPMON; the cases run 79 of its 79 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0472": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:400, EncounterHost.LoadMonster, DkkEclMonsters. DkkEclProgramTests.Opcode_matches_the_program LOADMON, LOADMONS; the cases run 382 of its 382 instructions; the picture and icon loads are recorded calls; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0916": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:414, EncounterHost.Approach. DkkEclProgramTests.Opcode_matches_the_program APPROACH; the cases run 30 of its 30 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:096c": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:262, EncounterHost.PictureCotab. DkkEclProgramTests.Opcode_matches_the_program PICTURE; the cases run 69 of its 69 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0a3b": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:237. DkkEclProgramTests.Opcode_matches_the_program INPUT; the cases run 30 of its 30 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0a85": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:244. DkkEclProgramTests.Opcode_matches_the_program INPUT; the cases run 51 of its 51 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0afd": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:167. DkkEclProgramTests.Opcode_matches_the_program PRINT; the cases run 69 of its 69 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0b99": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:69. DkkEclProgramTests.Opcode_matches_the_program FLOW; the cases run 28 of its 28 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0bed": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:92 PodCmpAnd. DkkEclProgramTests.Opcode_matches_the_program LOGIC, CMPTEXT; the cases run 105 of its 105 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0cdc": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:75-90 (IF group). DkkEclProgramTests.Opcode_matches_the_program IF, LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 41 of its 41 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0d52": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:280. DkkEclProgramTests.Opcode_matches_the_program NEWECL (the new script, its five vectors), LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 32 of its 32 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0daa": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:268/274. DkkEclProgramTests.Opcode_matches_the_program LOADFILES, LOADPIECES; the cases run 130 of its 130 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0f3f": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:112. DkkEclProgramTests.Opcode_matches_the_program LOGIC; the cases run 45 of its 45 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:0fb2": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:136. DkkEclProgramTests.Opcode_matches_the_program TABLE; the cases run 39 of its 39 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1018": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:145. DkkEclProgramTests.Opcode_matches_the_program TABLE; the cases run 31 of its 31 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1068": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:213. DkkEclProgramTests.Opcode_matches_the_program VMENU; the cases run 156 of its 156 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:11fd": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:225, EncounterHost.MenuQuestion. DkkEclProgramTests.Opcode_matches_the_program HMENU, QUESTION (0:52eb with DS:2BED, not cleared); the cases run 157 of its 157 instructions; reaches the player since s232: DkkHostTests.Death_Knights_own_opcodes_reach_the_player; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1376": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:417, EncounterHost.ClearMonsters. DkkEclProgramTests.Opcode_matches_the_program CLRMON; the cases run 37 of its 37 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:13e4": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:334. DkkEclProgramTests.Opcode_matches_the_program CHKPARTY; the cases run 40 of its 40 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1452": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:334, DkkEclRules.CheckParty. DkkEclProgramTests.Opcode_matches_the_program CHKPARTY; the cases run 240 of its 240 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:16ec": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:420, EncounterHost.Combat. DkkEclProgramTests.Opcode_matches_the_program COMBAT; the cases run 128 of its 128 instructions; venue and fight screens are recorded calls; they are other rows; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:189e": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:152. DkkEclProgramTests.Opcode_matches_the_program ON; the cases run 57 of its 57 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1933": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:423, EncounterHost.Treasure. DkkEclProgramTests.Opcode_matches_the_program TREASURE; the cases run 119 of its 119 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1a76": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:371, DkkEclRules. DkkEclProgramTests.Opcode_matches_the_program ROB; the cases run 78 of its 78 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1b5f": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:190, EncounterHost.WaitKey. DkkEclProgramTests.Opcode_matches_the_program PLAIN; the cases run 30 of its 30 instructions; the call was lost in PorGame.ForwardingHost until s232: DkkHostTests.Death_Knights_own_opcodes_reach_the_player; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1b9e": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:200, EncounterHost.YesNo. DkkEclProgramTests.Opcode_matches_the_program YESNO; the cases run 26 of its 26 instructions; DkkHostTests.Death_Knights_own_opcodes_reach_the_player; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1bdd": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:337. DkkEclProgramTests.Opcode_matches_the_program FINDITEM; the cases run 61 of its 61 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1c90": {
+  "d": "DELAY: a fixed 600 ms (CoK: by the speed setting)",
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:187, ClientPlayer.Delay. DkkEclProgramTests.Opcode_matches_the_program PLAIN; the cases run 8 of its 8 instructions; Delay(600) ms at every speed, in ClientPlayer since s232 (root:94cc is the runtime's Delay); live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1ca2": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:388, DkkEclRules. DkkEclProgramTests.Opcode_matches_the_program DAMAGE; the cases run 305 of its 305 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:1ff8": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:296, AreaHost.AdvanceClock. DkkEclProgramTests.Opcode_matches_the_program CLOCK; the cases run 22 of its 22 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:202d": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:179. DkkEclProgramTests.Opcode_matches_the_program PLAIN; the cases run 9 of its 13 instructions; 203b-204b (the window is full) is drawing; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2056": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:182, ClientPlayer.ClearBox. DkkEclProgramTests.Opcode_matches_the_program PLAIN; the cases run 25 of its 25 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:20a9": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:324. DkkEclProgramTests.Opcode_matches_the_program WHO; the cases run 44 of its 44 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:210f": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:364. DkkEclProgramTests.Opcode_matches_the_program ADDNPC; the cases run 36 of its 36 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2177": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:354, DkkEclRules. DkkEclProgramTests.Opcode_matches_the_program SPELL; the cases run 97 of its 97 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2294": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:302, EncounterHost.Call, ClientPlayer.Call. DkkEclProgramTests.Opcode_matches_the_program CALL, EDGE, CALLSOUND; the cases run 75 of its 81 instructions; $B203's other two picks need DS:DB5A at 8 or 10, which nothing in the program stores: always the first sound; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:237e": {
+  "st": "W",
+  "ev": "EclVm.RunCampCommand / ProgramCamp. DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 30 of its 30 instructions; AreaLoop.cs:775; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:23dd": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:308. DkkEclProgramTests.Opcode_matches_the_program PROGRAM, LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 53 of its 55 instructions; 244d-2457 is a redraw after the camp outside $4BE6; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2487": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:368 DoDump. DkkEclProgramTests.Opcode_matches_the_program DUMP; the cases run 17 of its 17 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:24b6": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:345. DkkEclProgramTests.Opcode_matches_the_program FINDSPECIAL; the cases run 32 of its 34 instructions; 24fa answers an empty party only; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:250a": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:378, DkkEclRules. DkkEclProgramTests.Opcode_matches_the_program DESTROY; the cases run 75 of its 75 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:25f1": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:385, DkkEclRules.AddEp. DkkEclProgramTests.Opcode_matches_the_program ADDEP, ADDEP1; the cases run 156 of its 157 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:279f": {
+  "d": "one operand; the window is cleared, \"This is recorded as journal entry \" (DS:2A79), the number, \".\" and the key wait. CoK has no 0x1F",
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:193, EncounterHost.Journal. DkkEclProgramTests.Opcode_matches_the_program JOURNAL; the cases run 80 of its 80 instructions; the call was lost in PorGame.ForwardingHost until s232: DkkHostTests.Death_Knights_own_opcodes_reach_the_player; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2859": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:208, ClientPlayer.ClearTextWindow. DkkEclProgramTests.Opcode_matches_the_program PLAIN; the cases run 16 of its 16 instructions; the window clear was lost in PorGame.ForwardingHost until s232; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2878": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:251, ClientPlayer.cs IEclHost.Sound -> DkkClientSound.Script. DkkEclProgramTests.Opcode_matches_the_program SOUND; the cases run 32 of its 32 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:28c9": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:311. DkkEclProgramTests.Opcode_matches_the_program PLAIN; the cases run 5 of its 5 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:28d2": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:436, EncounterHost.Shop. DkkEclProgramTests.Opcode_matches_the_program SHOP; the cases run 140 of its 141 instructions; the call was lost in PorGame.ForwardingHost until s232: DkkHostTests.Death_Knights_own_opcodes_reach_the_player; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2a54": {
+  "st": "W",
+  "ev": "EclVm.ExecuteDkk. DkkEclProgramTests.Opcode_matches_the_program every case; the cases run 302 of its 302 instructions; the traces of DkkTraceReplayTests (1366 instructions) and DkkHostTests.Every_vector_of_the_converted_module_runs_on_the_game_host; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2cd5": {
+  "st": "W",
+  "ev": "EclVm.RunFrom. DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 27 of its 27 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2d28": {
+  "st": "W",
+  "ev": "EclVm.FollowScriptChangeCotab. DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 67 of its 67 instructions; the current member at each pass is the one EXIT restores (fixed s232); live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:2e06": {
+  "st": "W",
+  "ev": "EclVm.RunAreaEntry, RunStepAfterRead, RunLookCommand, RunCampCommand. DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 252 of its 252 instructions; fixed s232: no step, Look or camp once the start menu's reset is pending; a LOADCHAR in vector 4 is undone; DS:84B7 starts at 0 after a Load too. The demo is not offered in play; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0000": {
+  "st": "W",
+  "ev": "EclVm.LoadOperands. DkkEclProgramTests.Opcode_matches_the_program every case; the cases run 119 of its 119 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0136": {
+  "st": "W",
+  "ev": "EclVm.Value. DkkEclProgramTests.Opcode_matches_the_program every case; the cases run 62 of its 62 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:01c1": {
+  "st": "W",
+  "ev": "EclVm.InitScript. DkkEclProgramTests.Opcode_matches_the_program LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs), NEWECL, DkkEclProgramTests init (16); the cases run 126 of its 126 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0313": {
+  "st": "W",
+  "ev": "GameModule.LoadBlock (GameModule.cs:134), EclMemory.LoadScriptBlock. DkkEclProgramTests.Script_loader_matches_the_program (12 blocks, the archive reader stood in: the file asked for and the whole script area); DkkTraceReplayTests load scripts 16, 36, 35 and 17 by id and disk; disk 5 is the demo's, not offered in play; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:03f2": {
+  "st": "W",
+  "ev": "EncounterHost.Loader, DkkEclMonsters. DkkEclProgramTests.Opcode_matches_the_program LOADMON, ADDNPC; the cases run 45 of its 45 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:047d": {
+  "st": "W",
+  "ev": "EncounterRules.ViewDistance. DkkEclProgramTests.Opcode_matches_the_program SETUPMON, COMBAT; the cases run 52 of its 52 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0515": {
+  "st": "W",
+  "ev": "EncounterHost.DrawCotab. DkkEclProgramTests.Opcode_matches_the_program SETUPMON, APPROACH; the cases run 96 of its 98 instructions; 05da is drawing; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:062d": {
+  "st": "W",
+  "ev": "EclVm operand word. DkkEclProgramTests.Opcode_matches_the_program every case; the cases run 16 of its 16 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0651": {
+  "st": "W",
+  "ev": "EclText.Unpack. DkkEclProgramTests.Opcode_matches_the_program VMENU, HMENU, SAVETEXT; the cases run 16 of its 16 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0679": {
+  "st": "W",
+  "ev": "EclMemory region tests. DkkEclProgramTests.Opcode_matches_the_program READ, WRITE; the cases run 28 of its 28 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:06d4": {
+  "st": "W",
+  "ev": "EclMemory.DkkView.cs. DkkEclProgramTests.Opcode_matches_the_program PLACE; the cases run 35 of its 35 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:073a": {
+  "st": "W",
+  "ev": "EclMemory.DkkView.cs. DkkEclProgramTests.Opcode_matches_the_program READ, PLACE, STATUS and the fixture's 160 view records; the cases run 304 of its 304 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0a9a": {
+  "st": "W",
+  "ev": "EclMemory.DkkView.cs. DkkEclProgramTests.Opcode_matches_the_program WRITE, STATUS; the cases run 99 of its 99 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0bc1": {
+  "st": "W",
+  "ev": "EclMemory.Write / Dkk.cs. DkkEclProgramTests.Opcode_matches_the_program WRITE; the cases run 162 of its 165 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0d85": {
+  "st": "W",
+  "ev": "EclMemory.Read / Dkk.cs. DkkEclProgramTests.Opcode_matches_the_program READ; the cases run 154 of its 157 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:0f16": {
+  "st": "W",
+  "ev": "EclMemory.WriteText. DkkEclProgramTests.Opcode_matches_the_program TEXTCELL, SAVETEXT, INPUT; the cases run 174 of its 174 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1117": {
+  "st": "W",
+  "ev": "EclText.Unpack. DkkEclProgramTests.Opcode_matches_the_program direct texts, CMPTEXT, VMENU; the cases run 170 of its 170 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:12c7": {
+  "st": "W",
+  "ev": "EclMemory.ReadText. DkkEclProgramTests.Opcode_matches_the_program TEXTCELL and direct texts; the cases run 223 of its 223 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:152d": {
+  "st": "W",
+  "ev": "ClientPlayer.HorizontalMenu (the words). DkkEclProgramTests.Opcode_matches_the_program HMENU, QUESTION; the cases run 102 of its 102 instructions; the entries reach the menu as the VM's list; HMENU cases compare them; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1631": {
+  "d": "member keys only while $4CF7 = 1 and the mode is not 3 (CoK always)",
+  "st": "W",
+  "ev": "ClientPlayer.MenuHelperLoop, PartySelection.DkkMenuPicks. DkkEclProgramTests.Opcode_matches_the_program HMENU and DkkEclProgramTests.Menu_member_keys_match_the_program (18); the cases run 62 of its 87 instructions; fixed s232: Up and Down pick a member only with $4CF7 = 1 outside mode 3; Client test A_script_menus_member_keys_follow_the_program; live ClientPlayer.cs HorizontalMenu",
+  "lane": "V"
+ },
+ "tpov_0041:171a": {
+  "st": "W",
+  "ev": "ClientPlayer.VerticalMenu. DkkEclProgramTests.Opcode_matches_the_program VMENU; the cases run 69 of its 69 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:17ab": {
+  "st": "W",
+  "ev": "EclVm.CompareText. DkkEclProgramTests.Opcode_matches_the_program COMPARE; the cases run 86 of its 86 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1881": {
+  "st": "W",
+  "ev": "EclVm.DoCompare. DkkEclProgramTests.Opcode_matches_the_program COMPARE, LOGIC, LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs); the cases run 36 of its 36 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:18e7": {
+  "st": "W",
+  "ev": "EclVm.Dkk.cs:62. DkkEclProgramTests.Opcode_matches_the_program FLOW, ON; the cases run 47 of its 47 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1971": {
+  "st": "W",
+  "ev": "EncounterHost.StepForward. DkkEclProgramTests.Opcode_matches_the_program CALL, EDGE; the cases run 51 of its 51 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1a00": {
+  "st": "W",
+  "ev": "DkkEclRules (robbery). DkkEclProgramTests.Opcode_matches_the_program ROB; the cases run 37 of its 37 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1a7f": {
+  "st": "W",
+  "ev": "DkkEclRules (robbery). DkkEclProgramTests.Opcode_matches_the_program ROB; the cases run 68 of its 68 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1b48": {
+  "st": "W",
+  "ev": "EclVm.SkipNextInstruction, EclOpcodes.BuildDkkTable. DkkEclProgramTests.Opcode_matches_the_program IF, LOOP = DkkEclProgramTests.Area_loop_matches_the_program (237 whole runs) and If_skips_match_the_program (500); the cases run 121 of its 121 instructions; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1c8a": {
+  "st": "W",
+  "ev": "DkkEclRules (one member's damage). DkkEclProgramTests.Opcode_matches_the_program DAMAGE; the cases run 119 of its 134 instructions; 1d53-1d7a (the window is full) is drawing; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_0041:1dd9": {
+  "st": "W",
+  "ev": "EncounterHost.Call -> ClientPlayer.RestoreView. DkkEclProgramTests.Opcode_matches_the_program CALL, PLAIN; the cases run 44 of its 44 instructions; SotsbClientRoutingTests: the redraw ends a blank and a held view; live: ExploreScreen.cs:286 -> PorGame.Execute -> AreaLoop.Execute (AreaLoop.cs:817 RunStepAfterRead) -> EclVm.ExecuteDkk",
+  "lane": "V"
+ },
+ "tpov_002f:3156": {
+  "v": "same",
+  "st": "N",
+  "ev": "empty routine: a frame and a return",
+  "lane": "V"
+ },
+ "tpov_0041:1e5e": {
+  "v": "same",
+  "st": "N",
+  "ev": "empty routine: a frame and a return",
+  "lane": "V"
+ }
+}

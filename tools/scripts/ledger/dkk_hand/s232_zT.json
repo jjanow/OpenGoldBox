@@ -1,0 +1,198 @@
+{
+ "tpov_0038:045f": {
+  "ev": "DkkTempleSpells.Restoration; DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226 -> VenueScreens.Dkk.cs DkkTempleScreen with ClientPlayer.KrynnTraining, set by DkkFight.cs:59-60; every temple entry of the scripts opens it: DkkVenueEntriesTests",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0038:09ce": {
+  "ev": "empty routine (push, pop, return): nothing to run",
+  "lane": "s232 T",
+  "st": "N"
+ },
+ "tpov_003b:02fa": {
+  "ev": "AfterCombat.AwardSotsb, DkkTempleSpells.SetCanTrain (rec 0xC6); DkkTownProgramTests.Award_matches_tpov_003b_02fa; live: EncounterHost.AfterCombatStepCotab, CanTrain set by PorGame.Cok.cs:136",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:0506": {
+  "ev": "AfterCombat.ResultsCotab, DkkEndedEffects (19 ids, compared with DS:455D); DkkItemsProgramTests.Step_after_a_fight_matches_tpov_003b_1318 (300 whole steps); live: EncounterHost.AfterCombatStepCotab",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:0c26": {
+  "ev": "the treasure list window (heading, rows, keys): the shell draws it; the pick is taken in 0ce8, which has its own oracle",
+  "lane": "s232 T",
+  "st": "N"
+ },
+ "tpov_003b:0ce8": {
+  "ev": "CokShop.GiveCopy; DkkItemsProgramTests.Items_taken_match_tpov_003b_0ce8; live: VenueScreens.cs:558 (TreasureRules.TakeItem)",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:0dfc": {
+  "ev": "ShellTreasure.Take (Money, Items or both); 80 of 81 instructions equal to PoD tpov_004f:0f77, the other is a text address, and PoD's oracle (PodAfterCombatProgramTests) drives this same class; live: ClientPlayer.cs:1536 -> VenueScreens.Loot -> ShellTreasure.Run",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:0eed": {
+  "ev": "LootRules.DetectSpell, ShellTreasure.Offered; DkkItemsProgramTests.Loot_entries_match_tpov_003b_0eed (entries and the spell cast by Detect); live: VenueScreens.cs:540, ClientPlayer.cs:1533",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:11bc": {
+  "ev": "AfterCombat.CleanupCotab; DkkItemsProgramTests.Step_after_a_fight_matches_tpov_003b_1318 (300 whole steps) compares the 12 cells and who is left; live: EncounterHost.AfterCombatStepCotab",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:1318": {
+  "d": "after combat: no held items handed back (CoK 0047:185f) and no share for hired members (0047:1618); the loot menu only when DS:84C2 or 84C3 is set",
+  "ev": "AfterCombat.RunCotab, DkkSummary, Finish; DkkItemsProgramTests.Step_after_a_fight_matches_tpov_003b_1318 (300 whole steps); no share for hired members (cases with $3E = B3 leave the pool whole, NpcTreasureShare gives none) and no items handed back; live: EncounterHost.AfterCombatStepCotab",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003b:1513": {
+  "ev": "empty routine (push, pop, return): nothing to run",
+  "lane": "s232 T",
+  "st": "N"
+ },
+ "tpov_003e:0000": {
+  "ev": "draws the two money lines (\"Pooled Funds:\"): the shell shows the money",
+  "lane": "s232 T",
+  "st": "N"
+ },
+ "tpov_003e:06f3": {
+  "ev": "ShellShop on VenueScreens.ShopVenueOf; DkkMoneyLoopProgramTests.The_shops_loop_matches_tpov_003e_06f3 (pool emptied at the entry, words, Pool, Share, Take, the way out with money left); live: EncounterHost.Shop (SHOP 3C) -> ClientPlayer.Shop; DkkVenueEntriesTests runs the scripts' 8 entries with every stock list and price class",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_003e:0940": {
+  "ev": "empty routine (push, pop, return): nothing to run",
+  "lane": "s232 T",
+  "st": "N"
+ },
+ "tpov_0092:0c66": {
+  "ev": "FightItemScreens.ViewEntriesCok; DkkItemsProgramTests.View_entries_match_tpov_0092_0c66; live: CharacterView.cs:51",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:0efb": {
+  "ev": "FightItemScreens.CanLetGo, CharacterView.LetGoOnPage; DkkItemsProgramTests.Letting_an_item_go_matches_tpov_0092_0efb; live: FightItemScreens.cs:297 in a fight; the page outside one (CharacterView.cs:496, 555) asks the same three tests through ShopRules.SellCheck",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:0ffa": {
+  "ev": "FightItemScreens.ItemsEntriesCotab; DkkItemsProgramTests.Items_entries_match_tpov_0092_0ffa; live: CharacterView.cs:422; the page itself is the shell's",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:15f2": {
+  "ev": "CokItems.Handler; DkkItemsProgramTests.Ready_matches_tpov_0092_1717 runs it (item effects in the log); same instructions as CoK tpov_00a8:1d96; live: Trading.ItemHandler",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:1717": {
+  "ev": "CokItems.Ready (robes, thief level 10, refusal 6); DkkItemsProgramTests.Ready_matches_tpov_0092_1717 (728 cases); live: CharacterView.cs:647",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:1a28": {
+  "ev": "TradeRules.GiveItem; DkkItemsProgramTests.Item_trade_matches_tpov_0092_1a28; live: CharacterView.cs:729",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:1aff": {
+  "ev": "FightItemScreens.Halve; DkkItemsProgramTests.Halve_matches_tpov_0092_1aff; live: CharacterView.cs:697; which memory the new half comes from has no meaning here",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:1dd7": {
+  "ev": "CampCast item use, FightSpells.CanReadScrollCotab; DkkItemsProgramTests.Use_matches_tpov_0092_1dd7 (500 cases); live: CampCast.cs:273",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:23a0": {
+  "ev": "TradeRules.GiveCoins, FightItemScreens.KindsHeld; DkkItemsProgramTests.Money_trade_matches_tpov_0092_23a0; live: CharacterView.cs:764-772",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:26d0": {
+  "ev": "FightItemScreens.DropCoins, KindsHeld; DkkItemsProgramTests.Money_dropped_matches_tpov_0092_26d0; live: CharacterView.cs:363-367, the vault's CharacterView.Deposit",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:2e95": {
+  "ev": "FightItemScreens.HealShownDkk; DkkItemsProgramTests.Lay_on_hands_matches_tpov_0092_2f47 (150 cases); live: FightItemScreens.Cotab.cs:45 from CharacterView.cs:51",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:2f47": {
+  "ev": "FightItemScreens.LayOnHandsDkk; DkkItemsProgramTests.Lay_on_hands_matches_tpov_0092_2f47 (150 cases); live: CharacterView.cs:85, 280",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_0092:3018": {
+  "ev": "the member question of Heal, CharacterView.DkkHeal; DkkItemsProgramTests.Lay_on_hands_matches_tpov_0092_2f47 (150 cases) picks the member; live: CharacterView.cs:85",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009a:081d": {
+  "ev": "RestTimeMenu; 95 of 96 instructions equal to PoD tpov_00b2:05f1, the other is a display cell write, and PodCampRestOracleTests.RestMenu drives this same class; live: CampRest.cs:226 -> CampScreens.cs:630",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009a:0912": {
+  "ev": "CampRest.HealTick; DkkCampProgramTests.Rest_loop_clock_moons_and_effect_timers_match_the_program; live: CampScreens.cs:580 -> CampRest.RestForPreparation, camp opened by ClientPlayer.Camp (DkkVenueEntriesTests opens the 3 script camps)",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009a:0be3": {
+  "ev": "CampRest.PrepTick; DkkCampProgramTests.Rest_loop_clock_moons_and_effect_timers_match_the_program; live: CampScreens.cs:580 -> CampRest.RestForPreparation, camp opened by ClientPlayer.Camp (DkkVenueEntriesTests opens the 3 script camps)",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009a:0c99": {
+  "ev": "CampRest.PrepBaseTick; DkkCampProgramTests.Rest_loop_clock_moons_and_effect_timers_match_the_program; live: CampScreens.cs:580 -> CampRest.RestForPreparation, camp opened by ClientPlayer.Camp (DkkVenueEntriesTests opens the 3 script camps)",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009a:0d51": {
+  "ev": "CampRest.Run; DkkCampProgramTests.Rest_loop_clock_moons_and_effect_timers_match_the_program; live: CampScreens.cs:580 -> CampRest.RestForPreparation, camp opened by ClientPlayer.Camp (DkkVenueEntriesTests opens the 3 script camps)",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009d:0149": {
+  "ev": "the number input line (drawing and keys): the shell's TextRequest, which has the same rule (digits only, a number above Maximum becomes Maximum, Escape gives 0); ShellUiDialogTests.An_amount_is_typed_digits_clamped_and_empty_is_null, InputTests",
+  "lane": "s232 T",
+  "st": "N"
+ },
+ "tpov_009d:0306": {
+  "ev": "TradeRules.GiveCoins; DkkItemsProgramTests.Coins_given_match_tpov_009d_0306; live: CharacterView.cs:772",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009d:0891": {
+  "ev": "FightItemScreens.DropCoins; DkkItemsProgramTests.Coins_dropped_match_tpov_009d_0891; live: CharacterView.cs:367",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009d:0912": {
+  "ev": "CokShop.Take; DkkItemsProgramTests.Coins_taken_match_tpov_009d_0912; live: Trading.cs:459",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009d:09e4": {
+  "ev": "the picked row's kind (MoneyScreens.Take); DkkMoneyLoopProgramTests.The_take_loop_matches_tpov_009d_0ac4 drives the Client's loop, DkkItemsProgramTests.Take_loop_matches_tpov_009d_0ac4 the rules; the question's words are the shell's; live: Trading.cs:446",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009d:0ac4": {
+  "ev": "MoneyScreens.Take, CokShop.TakeMaximum; DkkMoneyLoopProgramTests.The_take_loop_matches_tpov_009d_0ac4 drives the Client's loop, DkkItemsProgramTests.Take_loop_matches_tpov_009d_0ac4 the rules; the program lists jewelry first, ours steel (the list is the shell's); the limit is the whole pool and cannot wrap a word; live: Trading.cs:452",
+  "lane": "s232 T",
+  "st": "W"
+ },
+ "tpov_009d:1528": {
+  "ev": "empty routine (push, pop, return): nothing to run",
+  "lane": "s232 T",
+  "st": "N"
+ }
+}

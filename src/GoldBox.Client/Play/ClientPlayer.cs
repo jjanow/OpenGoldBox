@@ -572,7 +572,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// </summary>
     public void Delay()
     {
-        var wait = ShellTiming.Message(memory().GameSpeed);
+        // Death Knights' DELAY tpov_002f:1c90 waits 600 ms at every game speed.
+        var wait = memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name ? TimeSpan.FromMilliseconds(600)
+            : ShellTiming.Message(memory().GameSpeed);
         if (wait > TimeSpan.Zero)
             runner.Ask(new DelayRequest(wait));
     }
@@ -654,6 +656,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             int a = choose(new HelperKeys(sotsb, !sotsb && IsCotab() && memory().GameMode == 3));
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return a;
+            if (a == ChoiceRequest.FirstMember && Game()?.Kit is { Dkk: true })
+                continue; // Death Knights' pick tpov_0092:2bb2 knows Up and Down only
+            // Death Knights tpov_0041:1631 picks a member only while $4CF7 is 1 and the game mode is not 3; else the menu runs again.
+            if (memory() is { Profile.Name: GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name } dk && !PartySelection.DkkMenuPicks(dk))
+                continue;
             if (memory().Party is { Members.Count: > 0 } sp && sotsb)
                 PartySelection.SelectSotsb(sp, a switch
                 {
@@ -1188,6 +1195,13 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         PartyMenuUnder = false;
         WindowsDrawn();
         VenuePictureOver = false;
+        if (Interface == Venue.Shop && GoldBox.Core.Explore.SotsbPictures.IsCok(memory()))
+        {
+            // CoK tpov_00e6:2c17 mode 1, DKoK tpov_00cf:2db0 modes 1 and 7: the position line drawn too, also after a NEWECL
+            // (Death Knights' bank is a script of its own).
+            PositionLineErased = false;
+            Interlocked.Increment(ref _positionLineDraws);
+        }
         if (Interface == Venue.Loot)
             LootDrawn = true;
     }
@@ -1361,7 +1375,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // CLEARBOX blank: Death Knights script 36's walk to the temple (CLEARBOX, a text, then CALL $C01E, CALL $2DCB
         // per step) shows every square. PoR's cases keep the blank until the next command (above).
         if (IsCotab() || IsSotsb() || IsCok())
+        {
             ViewBlanked = false;
+            _viewHeld = false; // the redraw reads the square now: PICTURE 255 after CALL $C01E shows the new one
+        }
     }
 
     /// <summary>
@@ -2452,16 +2469,17 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// a camp save holds game mode 2 (<c>tpov_009a:2c3e</c>). The writer's room test and roster erase are machine side:
     /// neither is made, as SotSB's.
     /// </summary>
-    /// <remarks>Death Knights' writer <c>tpov_005a:2808</c> (<see cref="GoldBox.Data.Por.PorGame.SaveDkkDocument"/>) has no save count; the start
-    /// menu's save holds mode 0, the camp's 2.</remarks>
+    /// <remarks>Death Knights' writer <c>tpov_005a:2808</c> (<see cref="GoldBox.Data.Por.PorGame.SaveDkkDocument"/>): the start menu's save
+    /// holds mode 0, the camp's 2 and the raised save count (<see cref="GoldBox.Data.Por.PorGame.CampSaveDkkDocument"/>).</remarks>
     public string? SaveKrynn(char letter, GoldBox.Data.Por.PorGame g, string kind)
     {
         if (SaveFolder is null)
             return "NO SAVE FOLDER.";
         try
         {
-            var save = SaveBook.Finish(g.IsDkk
-                ? g.SaveDkkDocument(SaveBook.BuildLetter(letter), (byte)(kind == "camp" ? 2 : 0)) : CokSave(letter, g, kind), letter);
+            var save = SaveBook.Finish(!g.IsDkk ? CokSave(letter, g, kind)
+                : kind == "camp" ? g.CampSaveDkkDocument(SaveBook.BuildLetter(letter))
+                : g.SaveDkkDocument(SaveBook.BuildLetter(letter), 0), letter);
             BeginSave(letter, kind);
             if (Qol is { } qol)
                 save = qol.Attach(save);

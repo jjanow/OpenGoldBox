@@ -17,6 +17,14 @@ shipped party by `DkkExploreTests`.
 - The word check at the start (`0057:01a6`, `:0337`) is left out by design.
 - The level word is area byte 0x1F4 (cell $4CF4), 1 to 5 as in Champions.
 - The save count is area byte 0x1F6 (cell $4CF6; Champions $4C3C): + 1 a camp save, past 9 the word check, then 0.
+  `PorGame.CampSaveDkkDocument` writes it (missing until s232); the start menu's save does not count.
+- The member keys of Order and the vault (`tpov_0092:2bb2`, called by the menu helper `tpov_0041` for every extended key) are Up and Down only:
+  another extended key picks nobody (Champions jumps to the first member). Drop asks for no member.
+- Order, Drop, Level, Speed, Scribe, Memorize, the save count and the vault's menu run against the program in
+  `DkkCampMenuProgramTests` (`tools/scripts/dkk_camp_menu_oracle.py`). Scribe and Memorize run
+  with the program's own spell lists (`tpov_00a3:0a4e`), the window alone answered by the test, against our two screens. Left out: a scroll
+  spell of a class above 3 (no such spell), and a special spell memorized without a cleric level (9 of 600 cases), where `:0664` answers an
+  unset local; ours refuses the spell (`original-bugs.md`).
 
 ## 2. The rest loop
 

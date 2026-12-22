@@ -62,7 +62,7 @@ if (options.ModuleDirectory is null)
         gameDir = Path.GetFullPath(given);
         if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet && !options.Unplayable)
         {
-            // A game the engine knows but cannot host yet (none since CoK, s227): refused, not taken as PoR's.
+            // A game the engine knows but cannot host yet (none since Death Knights, s232): refused, not taken as PoR's.
             Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
             return 1;
         }

@@ -752,8 +752,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                     flow.Highlight.Chosen(cw);
                     Give(cw);
                 }
-                else if (c.PartySelect && flow.PickScreen && row >= 4 && row - 4 < flow.Party.Members.Count && row < 12)
-                    Give(TradeContext.MemberPick - (row - 4)); // a click on a name of Trade's pick (ours)
+                else if (c.PartySelect && (flow.PickScreen || c.UpAnswer == ChoiceRequest.PreviousMember)
+                         && row >= RosterRow && row - RosterRow < flow.Party.Members.Count && row < ItemsRow)
+                    Give(TradeContext.MemberPick - (row - RosterRow)); // a click on a name of Trade's pick or the hall's WHO? (ours)
                 return null;
             case TextRequest:
                 if (click.Right)

@@ -54,6 +54,17 @@ public sealed class DkkFightTests
         Assert.True(fought > 40, $"{fought} monsters");
     }
 
+    /// <summary>The fight's end clears script cell $7F72, the party's movement of the fight (<c>tpov_003b:1318</c>).</summary>
+    [DkkFact]
+    public void The_end_of_a_fight_clears_the_partys_movement_cell()
+    {
+        var f = new DkkFightFixture(1, 2, (26, 4));
+        f.Memory.Write(CokRecalc.PartyMovementCell, 3);
+        f.Host.Combat();
+        Assert.NotNull(f.Fought);
+        Assert.Equal(0, f.Memory.Read(CokRecalc.PartyMovementCell));
+    }
+
     /// <summary><c>tpov_0089:0230</c>: a creature with type bit 8 only goes down; <c>:28a0</c>: item type 0x42 flies as an arrow.</summary>
     [Fact]
     public void A_creature_of_kind_bit_8_goes_down_without_the_death_words()

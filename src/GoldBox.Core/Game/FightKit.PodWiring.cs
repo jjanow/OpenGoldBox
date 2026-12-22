@@ -17,6 +17,9 @@ public sealed partial class FightKit
     /// <summary>PoD's turn-undead table, the program's DS:09FB on (<see cref="PodTurnUndead"/>); null = none.</summary>
     public byte[]? PodTurnTable { get; init; }
 
+    /// <summary>PoD's area shapes, DS:0A92..0AAA (<see cref="PodAim.AreaShape"/>); null = none.</summary>
+    public byte[]? PodAreaShape { get; init; }
+
     private void AttachPod(Fight fight, MonsterAi ai)
     {
         fight.PodTurnTable = PodTurnTable;
@@ -41,6 +44,9 @@ public sealed partial class FightKit
         // PoD tpov_00bb:0d5b, the spell's range the aim reads (the AI's search, the area worth, the player's aim):
         // FightSpells.PodRange on the fight's spell unit (unwired it was 1 for every spell)
         aim.RangeSeam = s => fight.Spells is FightSpells fs ? fs.Range(s) : (byte)1;
+        // PoD tpov_00a1:4334: the shape table and the global byte 0x21 (before s232 unset: every area a single row of squares)
+        aim.AreaShape = PodAreaShape;
+        aim.GlobalByte21 = () => fight.Memory.PodGlobals is { Length: > 0x21 } g ? g[0x21] : (byte)0;
         fight.PodAim = aim; // PoD's free attacks tpov_00a1:0979 and flee :0daa count and test through it
         ai.PodTurn = new PodAi(fight, new PodKitAiCalls(fight, aim)
         {

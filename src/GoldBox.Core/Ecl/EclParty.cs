@@ -152,6 +152,9 @@ public sealed class EclCharacter
     /// <summary>Maximum hit points, with no cap.</summary>
     public int HpMax { get => GetHp(1); set => SetHp(1, value); }
 
+    /// <summary>The heals' line says "fully" at the most hit points (PoR START 0x2EEA, Death Knights <c>tpov_00cf:2813</c>).</summary>
+    public bool FullyHealed => Hp == HpMax;
+
     /// <summary>Rolled hit points (maximum without Constitution), with no cap.</summary>
     public int HpRolled { get => GetHp(2); set => SetHp(2, value); }
 

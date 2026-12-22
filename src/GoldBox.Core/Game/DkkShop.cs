@@ -48,6 +48,16 @@ public static class DkkShop
         return PodShop.Price(item, priceClass);
     }
 
+    /// <summary>A row of Buy's list (<c>tpov_003e:00b1</c>): <see cref="CotabVenues.ListRow"/>'s 30 cells. <b>Original bug,
+    /// fixed</b>: a long name is written over the price's first digits, so the list shows less than Buy charges; such a row
+    /// grows to name, space, price (the list window has 38 cells).</summary>
+    public static string ListRow(string name, ushort price)
+    {
+        string digits = price.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return name.Length + 1 + digits.Length <= 30 ? CotabVenues.ListRow(name, price)
+            : name[..Math.Min(name.Length, 37 - digits.Length)] + " " + digits;
+    }
+
     /// <summary>
     /// The payment of <c>tpov_003e:0453</c>'s buy: the member's steel when it covers the price, else the member's and the
     /// pool's together (a signed 32-bit sum): the member goes to 0 and the pool pays the rest. False: neither can.

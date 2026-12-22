@@ -45,7 +45,8 @@ public sealed partial class Fight
     /// copy marked spent. DS:AE61 = <paramref name="item"/> (<c>tpov_00aa:1e0a</c> sets it to 1 before every cast, a
     /// scroll's too: no memorised copy is spent; read s186). Here: the
     /// fight's cast <see cref="FightSpells.CastNow"/> with its announce off, on the turn menu's aim
-    /// (<see cref="FightMenu.PickForItem"/>: its abort question and re-aim) or <see cref="FightSpells.PickAuto"/>.
+    /// (<see cref="FightMenu.PickForItem"/>: its abort question and re-aim) or, for a user the computer runs, its pick <c>tpov_00a1:1f46</c>
+    /// (<see cref="EffectHandlers.PodFightPick"/>; Curse's before s232).
     /// Answers whether the spell ran (before s186 an item's cast in a fight was refused).
     /// </summary>
     public bool PodItemCast(EclCharacter user, int spell, bool ai, bool item)
@@ -59,7 +60,7 @@ public sealed partial class Fight
         try
         {
             return fs.CastNow(this, user, spell,
-                ai || PodMenu is null ? () => fs.PickAuto(this, user, spell) : () => PodMenu.PickForItem(spell));
+                ai || PodMenu is null ? () => fs.Effects.PodFightPick(this, fs, spell) : () => PodMenu.PickForItem(spell));
         }
         finally
         {
@@ -162,7 +163,7 @@ public sealed partial class Fight
             if (repeat)
                 _sotsbSlot--;
             FightRules.CountTeams(List, State);
-            if ((State.TeamCount[0] == 0 || State.TeamCount[1] == 0 || State.RoundLimit <= State.RoundCounter) && !_podStoppedOnce)
+            if ((State.TeamCount[0] == 0 || State.TeamCount[1] == 0 || State.IdleRoundsOver) && !_podStoppedOnce)
             {
                 _podStoppedOnce = true;
                 stopped = true;
@@ -204,7 +205,7 @@ public sealed partial class Fight
             dying();
         FightRules.CountTeams(List, State);
         RoundViewRedrawn?.Invoke();
-        done = doneIn || State.TeamCount[0] == 0 || State.TeamCount[1] == 0 || State.RoundLimit <= State.RoundCounter;
+        done = doneIn || State.TeamCount[0] == 0 || State.TeamCount[1] == 0 || State.IdleRoundsOver;
         if (State.TeamCount[0] != 0 && State.TeamCount[1] == 0 && !NoContinueQuestion && Controller.ContinueBattle())
             done = false;
     }

@@ -15,6 +15,7 @@ Kinds (unit 0089 the fight, 004e the computer, 0051 the placement):
   attack :0ccc, turn :0000.
 - place: 0051:119e and :1aa4 (with :1444, :12f7, :18c2) on a random arena and list.
 - order: 004b:0601. menu: 004b:0ccc, the entries offered.
+- begin 004b:076c, dispatch :08af, walk :10bb (:13fb, :1001), round :0ed0, speed :14aa, clean :0000 (Flow).
 Trapped: drawing, texts, sounds, delays; scripted: the menu tpov_00e9:0f1b, the question :2048, the keys, the attack
 0089:1954, the cast :258e, the trigger tpov_00c5:055b (it can refuse a target or set the morale). The spell table, the item
 table and the terrain costs are the game's. Nothing from the game is stored but the rows of the item types used.
@@ -41,7 +42,7 @@ EFFECT_IDS = [6, 0x5B, 0x0B, 0x27, 0x2A, 9, 0x20, 0x1E, 0x63, 0x3F, 0x6F, 0x7D, 
 DIRS = ['Up', 'PgUp', 'Right', 'PgDn', 'Down', 'End', 'Left', 'Home']
 SCANS = [0x48, 0x49, 0x4D, 0x51, 0x50, 0x4F, 0x4B, 0x47]
 STEP = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1)]
-SPELLS = 0x74
+SPELLS = 0x73                                                   # ids 1 to 0x72: DS:71B0, row 0x73, is the coin values unit 009a reads
 AIM = ('N', 'P', 'M', 'T', 'C', 'E')
 
 
@@ -117,11 +118,15 @@ class Scene(Dkk):
 
     def face(self, em):
         """0102:0c6f draws the creature and turns it: only the turn."""
-        c = struct.unpack('<HH', em.rb(self.who_at(self.who(0)) + COMBAT, 4))
+        c = struct.unpack('<HH', em.rb(self.who_at(self.who(6)) + COMBAT, 4))
         em.wb(c[1] * 16 + c[0] + 9, [em.arg(4) & 0xFF])
 
     def who_at(self, i):
         return self.ptrs[i][0] * 16 + self.ptrs[i][1]
+
+    def who_comb(self, i):
+        off, seg = struct.unpack('<HH', self.rb(self.who_at(i) + COMBAT, 4))
+        return lin((seg, off))
 
     def cast(self, em):
         self.note('cast', self.arg(4) & 0xFF, em.arg(6) & 0xFF)
@@ -266,7 +271,7 @@ class Scene(Dkk):
         c = dict(kind=kind, limit=rng.choice([0, 20, 50, 90, 100]), modifier=rng.choice([0, 0, 3]), noMagic=rng.choice([0] * 9 + [1]),
                  view=rng.choice([0, 1]))
         self.wb(lin(world) + 0xE5, [c['noMagic'], c['view']])
-        self.wb(self.area + self.dsw(0x840), [c['limit']])
+        self.wb(self.area + self.dsw(0x83C), [c['limit']])  # $7EC6
         self.wb(self.area + self.dsw(0x862), [c['modifier']])
         n = rng.randint(1, 7)
         cx, cy = (rng.choice([0, 1, 48, 49]), rng.choice([0, 1, 23, 24])) if rng.random() < 0.2 else (rng.randrange(3, 46), rng.randrange(3, 21))
@@ -311,7 +316,7 @@ class Scene(Dkk):
                 caster = bytearray(CASTER)
                 for k in range(0x4A):
                     if rng.random() < 0.08:
-                        caster[k] = rng.randrange(1, SPELLS) | rng.choice([0, 0, 0, 0x80])
+                        caster[k] = spell_id(rng) | rng.choice([0, 0, 0, 0x80])
                 p = self.alloc(CASTER)
                 self.wb(lin(p), caster)
                 r[CASTER_PTR:CASTER_PTR + 4] = ptrb(p)
@@ -393,6 +398,10 @@ class Scene(Dkk):
         return c
 
 
+def spell_id(rng):
+    return min(rng.randrange(1, SPELLS + 1), SPELLS - 1)        # the draw keeps its range, so the other cases stay the same
+
+
 def other(rng, c):
     return rng.randrange(len(c['records']))
 
@@ -440,7 +449,7 @@ def one(e, rng, kind):
     elif kind == 'percent':
         args, where = [], (0x89, 0x2A6F)
     elif kind in ('worthy', 'area', 'pick'):
-        c['spell'] = rng.choice([rng.randrange(1, SPELLS), 0x2F, 0x6C])
+        c['spell'] = rng.choice([spell_id(rng), 0x2F, 0x6C])
         flags = e.dsb(0x6A80 + 16 * c['spell'] + 6)
         if kind == 'area' and not 8 <= flags & 0xF <= 0xE or kind == 'area' and flags < 8:
             c['spell'] = rng.choice([s for s in range(1, SPELLS) if 8 <= (e.dsb(0x6A86 + 16 * s) & 0xF) <= 0xE])
@@ -500,6 +509,16 @@ def order(e, rng, n):
     return out
 
 
+def walls(rng):
+    """A 3D map's four planes and the party's square; open now and then, else walls and barriers of a random density."""
+    dense, p = rng.choice([0, 0.2, 0.5, 0.8]), bytearray(0x400)
+    for i in range(0x200):
+        p[i] = (rng.randrange(1, 16) if rng.random() < dense else 0) << 4 | (rng.randrange(1, 16) if rng.random() < dense else 0)
+    for i in range(0x100):
+        p[0x300 + i] = rng.choice([0, 0x55, 0xFF, rng.randrange(256)])
+    return bytes(p), dict(x=rng.choice([0, 15, rng.randrange(16)]), y=rng.choice([0, 15, rng.randrange(16)]), script=rng.choice([0, 0x50, 10, 0x10]))
+
+
 def place(e, rng, n):
     """0051:119e and :1aa4 on a random list and arena."""
     gone = []
@@ -513,7 +532,7 @@ def place(e, rng, n):
             e.wb(lin(e.ptrs[prev]) + NEXT, e.rec(i)[NEXT:NEXT + 4])
     e.on(0x61, 0x36EE, drop)
     e.quiet(('root', 0x6E7D))
-    out = []
+    out, maps = [], random.Random(2320051)
     for _ in range(n):
         e.reset_heap()
         gone.clear()
@@ -529,6 +548,12 @@ def place(e, rng, n):
             r[0x28] = r[0xD6] = 10
             recs.append(r)
         e.place(recs, [bytes(32)] * len(recs))
+        planes, here = walls(maps)                              # the 3D map the search reads (0051:02c0)
+        geo = e.alloc(0x400)
+        e.wb(lin(geo), planes)
+        e.set_dsptr(0xC06A, geo)
+        for at, v in ((0xC073, here['x']), (0xC074, here['y']), (0xDB6C, here['script'])):
+            e.set_dsb(at, v)
         area, arena = e.alloc(0x800), e.alloc(0x4E9)
         e.wb(lin(area), bytes(0x800))
         e.set_dsptr(AREA, area)
@@ -557,7 +582,136 @@ def place(e, rng, n):
                  bodies=[list(e.rb(e.ds(BODIES + 7 * j) + 4, 3)) + [e.ptrs.index(e.dsptr(BODIES + 7 * j))] for j in range(1, e.dsb(BODY_COUNT) + 1)],
                  faces=[e.comb(i)[9] for i in range(len(recs))], single=[e.comb(i)[0x13] for i in range(len(recs))],
                  npc=[e.rec(i)[0x3E] for i in range(len(recs))])
+        c.update(here, planes=planes.hex())
         out.append(c)
+    return out
+
+
+FLOW = {'dispatch': ((0x4B, 0x10BB, 'move'), (0x89, 0x3888, 'aim'), (0x92, 0x0FFA, 'use'), (0x92, 0x0C66, 'view'), (0x4B, 0x14AA, 'speed'),
+                     (0x4E, 0, 'ai'), (0xC5, 0, 'yell')),
+        'begin': ((0x4B, 0x08AF, 'menu'), (0x4E, 0, 'ai')), 'round': (), 'clean': (), 'speed': (), 'walk': ()}
+
+
+class Flow(Scene):
+    """004b: the turn's frame :076c (begin), its menu :08af (dispatch), the Move :10bb with :13fb and :1001 (walk), the end of
+    round :0ed0 (round), the speed menu :14aa (speed), the clean-up :0000 (clean)."""
+    def __init__(self, game, kind):
+        super().__init__(game)
+        self.on(0x9A, 0x0523, lambda em: self.note('minute', em.arg(2) & 0xFF, em.arg(0) & 0xFF))
+        self.on(0xC5, 0x21EC, lambda em: self.note('clouds', em.arg(0) & 0xFF))
+        self.on(0x102, 0x00E8, lambda em: None)
+        self.on(0xCF, 0x3158, lambda em: None)
+        self.on(0x89, 0x3EFB, self.gods)
+        for unit, off, name in FLOW[kind]:
+            self.on(unit, off, lambda em, name=name: self.sub(em, name))
+
+    def gods(self, em):
+        a = self.rng.choice([0, 1])
+        self.note('gods', a)
+        return a
+
+    def sub(self, em, name):
+        """A routine of the menu: it writes "done" through its far pointer (move, aim, use, view)."""
+        at = dict(move=0, aim=4, use=0, view=0).get(name)
+        if at is None:
+            self.note(name)
+            if self.kind == 'begin':
+                em.wb(self.who_comb(0) + 3, [0])
+        else:
+            done = self.rng.choice([0, 0, 1])
+            self.note(name, done)
+            em.wb(em.arg(at + 2) * 16 + em.arg(at), [done])
+
+    def menu(self, em):
+        offered, self.offered = self.offered, set()
+        r = self.rng
+        self.menus += 1
+        last = self.menus >= 16
+        em.set_dsb(EXTENDED, 0)
+        if self.kind == 'speed':
+            k = 2 if last or r.random() < 0.1 else r.choice(sorted(offered))
+            self.note('speed', em.dsb(0x8C3D), *sorted(offered))
+            self.note('key', k)
+            return k
+        if self.kind == 'walk':
+            v = r.random()
+            if last or v < 0.12:
+                self.note('key', 'Return')
+                return 0
+            em.set_dsb(EXTENDED, 1)
+            if v < 0.24:
+                self.note('key', 'Esc')
+                return 0x1B
+            if v < 0.28:
+                self.note('key', 'Other')
+                return 0x20
+            d = self.dir if v < 0.7 else r.randrange(8)
+            self.note('key', DIRS[d])
+            return SCANS[d]
+        self.note('entries', *sorted(offered))
+        v = r.random()
+        if last:
+            k = 12
+        elif v < 0.75:
+            k = 8 if 8 in offered and r.random() < 0.6 else r.choice(sorted(offered))
+        else:
+            em.set_dsb(EXTENDED, 1)
+            k = r.choice([0x20, 0x32, 0x10, 0x1E, 0x2D])
+            self.note('key', 'x%02X' % k)
+            return k
+        self.note('key', k)
+        return k
+
+
+def flow(game, count):
+    out = []
+    for i, kind in enumerate(FLOW):
+        e, rng, part = Flow(game, kind), random.Random(2320100 + i), 0
+        while part < count:
+            c = e.scene(rng, kind)
+            me, done = e.ptrs[0], e.alloc(2)
+            n = len(c['records'])
+            order = [0] + rng.sample(range(1, n), n - 1)
+            c.update(order=order, dir=rng.randrange(8), speed=rng.choice([0, 1, 4, 8, 9]), done=rng.choice([0, 0, 0, 1]), limit15=rng.choice([1, 2, 3, 15]),
+                     duel=rng.choice([0, 0, 0, 1]), dying=[rng.choice([0, 8, 9, 10, 0xFF]) for _ in range(n)], begun=rng.choice([0, 0, 0, spell_id(rng)]),
+                     init=rng.choice([0, 0xFF, 1, 9, 0x14]))
+            if kind == 'walk':
+                e.dir = c['dir']
+            if kind in ('begin', 'dispatch'):
+                e.wb(e.who_comb(0), [c['begun']])
+            if kind == 'dispatch':                              # :076c has made 0x14 a 0x13
+                c['init'] = rng.choice([1, 9, 0x13])
+            if kind in ('begin', 'dispatch'):
+                e.wb(e.who_comb(0) + 3, [c['init']])
+            if kind == 'dispatch':
+                e.set_dsb(UNDEAD_LOADED, 3)
+                c['undeadLoaded'] = 3
+                for k in range(0x49):
+                    e.set_dsptr(0xC4D5 + 4 * k, e.ptrs[order[k]] if k < n else (0, 0))
+                e.set_dsb(0xC5F5, 1)
+            if kind == 'round':
+                for k in range(n):
+                    e.wb(e.who_comb(k) + 0xE, [c['dying'][k]])
+                e.set_dsb(0xC472, c['limit15'])
+                e.set_dsb(0x8C50, c['duel'])
+            if kind == 'speed':
+                e.set_dsb(0x8C3D, c['speed'])
+            e.set_dsptr(0xC443, (0, 0))
+            e.set_dsb(0x8C4E, 5)                                # a fight: 0102:12a9 places only then
+            e.wb(lin(done), [c['done']])
+            args, where = dict(begin=([*me], 0x076C), dispatch=([*me], 0x08AF), walk=([*me, 0xFF, *done], 0x10BB), round=([*done], 0x0ED0),
+                               speed=([], 0x14AA), clean=([], 0))[kind]
+            arena, head = e.dsptr(ARENA_PTR), e.dsptr(HEAD)
+            e.call(e.at(0x4B, where), args, limit=30_000_000)
+            e.set_dsptr(ARENA_PTR, arena)
+            e.finish(c)
+            c.update(doneAfter=e.rb(lin(done))[0], speedAfter=e.dsb(0x8C3D), shown=e.dsb(0xC4D4), teamsAfter=[e.dsb(TEAMS), e.dsb(TEAMS + 1)], roundAfter=e.dsb(0xC471))
+            if kind == 'dispatch':
+                at = [e.dsptr(0xC4D5 + 4 * k) for k in range(n)]
+                c.update(orderAfter=[e.ptrs.index(p) if p in e.ptrs else -1 for p in at], slotAfter=e.dsb(0xC5F5))
+            out.append(c)
+            part += 1
+        print(kind, part)
     return out
 
 
@@ -585,6 +739,8 @@ def main(game, out, count=150):
             part = fn(Scene(game), random.Random(2310950), count)
             print(fn.__name__, len(part))
             cases += part
+    if not only or 'flow' in only:
+        cases += flow(game, count)
     with open(out, 'w') as f:
         json.dump(dict(program='Death Knights v1.10 GAME.OVR', types={str(t): e.types[16 * t:16 * t + 16].hex() for t in sorted(used)}, cases=cases),
                   f, separators=(',', ':'))

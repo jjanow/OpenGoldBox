@@ -80,6 +80,8 @@ public enum CombatMsg
     SotsbCannotTargetSelf,
     // CoK's two own Ready refusals (tpov_00a8:1e7d, 1e91; CokTextCatalog)
     CokWrongOrder, CokKenderOnly, DkkThiefLevel, CokWantsToKill, CokExplodes,
+    // DKoK's leadership page before a fight (tpov_0089:4acf): heading, knight + this + the led member + this, the key.
+    DkkLeadership, DkkLeads, DkkLeadsEnd, DkkLeadershipKey, DkkBank,
 }
 
 /// <summary>
@@ -251,6 +253,11 @@ public sealed class CombatText
         [CombatMsg.DkkThiefLevel] = "A THIEF NEEDS LEVEL 10 FOR THAT",
         [CombatMsg.CokWantsToKill] = "WANTS TO KILL ",
         [CombatMsg.CokExplodes] = "BURSTS APART",
+        [CombatMsg.DkkLeadership] = "A KNIGHT TAKES COMMAND",
+        [CombatMsg.DkkBank] = "THE BANK",
+        [CombatMsg.DkkLeads] = " COMMANDS ",
+        [CombatMsg.DkkLeadsEnd] = ".",
+        [CombatMsg.DkkLeadershipKey] = "PRESS ENTER TO GO ON",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
         [CombatMsg.HandlerRakes] = "CLAWS AGAIN",

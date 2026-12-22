@@ -26,6 +26,7 @@ public sealed class DkkImporterTests
         Assert.Same(GameProfiles.Dkk, d.Game);
         Assert.Equal("1.10", d.Release);
         Assert.Same(EclProfiles.Dkk110, d.Game!.VmProfile);
+        Assert.True(d.Game.Importable); // playable since s232
         Assert.True(PorModuleCache.IsDkk(DkkData.Dir!));
         Assert.False(PorModuleCache.IsCok(DkkData.Dir!));
         var e = Assert.Throws<WrongGameFolderException>(() => PorImporter.Import(DkkData.Dir!, TestTemp.Create("test-")));

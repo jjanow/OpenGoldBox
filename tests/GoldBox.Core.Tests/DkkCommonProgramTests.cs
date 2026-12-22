@@ -12,7 +12,7 @@ namespace GoldBox.Core.Tests;
 /// docs/re/dkk-effects.md "Checked against the program"): Core runs the same made-up creatures, with its Random fed the
 /// program's draws.
 /// </summary>
-public sealed class DkkCommonProgramTests
+public sealed partial class DkkCommonProgramTests
 {
     private const int Dos = 0xD8; // the record's bytes; Core's own cells follow
     private static readonly string? File_ = Find();
@@ -243,6 +243,14 @@ public sealed class DkkCommonProgramTests
         bool ranged = FightRules.HasRangedWeapon(c, table), thrown = FightRules.HasThrowableWeapon(c, table);
         bool found = FightRules.FindRangedAmmo(c, table, out var ammo);
         int which = ammo is null ? -1 : c.Items.IndexOf(ammo);
+        // :31cf, the type a spent weapon is not counted down for: the drop leaves another item's count alone
+        var spent = new byte[EclCharacter.ItemRecordSize];
+        spent[0x39] = 2;
+        var made = new FightState();
+        made.AttacksMade[1] = 1;
+        FightRules.DropSpentWeapon(c, spent, made, new EncounterState(), table);
+        if (spent[0x39] == 2 != (Int(t, "type43") == 1))
+            return "type 0x43";
         return (ranged, thrown, found, which) is var got && got != (Int(t, "ranged") == 1, Int(t, "thrown") == 1, Int(t, "found") == 1, Int(t, "which")) ? $"{got}" : null;
     });
 
@@ -327,6 +335,11 @@ public sealed class DkkCommonProgramTests
         map.CountTargets(a, Int(t, "range"));
         if (!map.PotentialTargets.SequenceEqual(Ints(t.GetProperty("found"))))
             return $"enemies {string.Join(",", map.PotentialTargets)} want {string.Join(",", Ints(t.GetProperty("found")))}";
+        var fight = new Fight(new EclMemory(profile: EclProfiles.Dkk110) { Party = new EclParty() }, new EncounterState(), Kit.Value.Items,
+            _ => throw new InvalidOperationException("a draw"), new EndActionsController(), map) { Cok = true, Dkk = true, Program = FightProgram.Cotab, CokYeller = map.CokYeller };
+        foreach (var (near, key) in new[] { (FightSearch.EnemiesNear(fight, a, Int(t, "range")), "found"), (FightSearch.OwnSideNear(fight, a, Int(t, "range")), "own") })
+            if (near.Select(x => recs.IndexOf(x) + 1).ToArray() is var got && !got.SequenceEqual(Ints(t.GetProperty(key))))
+                return $"{key} {string.Join(",", got)} want {string.Join(",", Ints(t.GetProperty(key)))}";
 
         var place = t.GetProperty("place");
         if (map.TryPlace(b2, Int(place, "x"), Int(place, "y"), Int(place, "moving") == 1, state) != (Int(place, "ok") == 1))

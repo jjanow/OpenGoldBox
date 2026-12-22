@@ -379,7 +379,7 @@ public sealed partial class Fight
         RoundViewRedrawn?.Invoke();
         done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0;
         // Curse tpov_0057:09b3: the fight also ends once 15 rounds went by with no attack (DS:75A8 <= DS:75A7, bytes).
-        if (Cotab && State.RoundLimit <= State.RoundCounter)
+        if (Cotab && State.IdleRoundsOver)
             done = true;
         if (State.TeamCount[0] > 0 && State.TeamCount[1] == 0 && !NoContinueQuestion && Controller.ContinueBattle())
             done = false;

@@ -14,7 +14,10 @@ built by tpov_0116:0375. Records get a side (+0x18A) and a maximum HP byte (+0x6
   case (done, the list DS:6FEA, the aim DS:710F / 7110, DS:742E = done); the cone runs for real; trapped and logged
   in order: the line tpov_00e6:1883, the save tpov_00db:113a (answered), the damage :1db7, the end of actions
   tpov_00e6:2964, the dice :1261 (per-die values from the case), the resolution tpov_00ba:1071, the bolt hit :39bb
-  and bolt :3a6f (with DS:6B31), the removal tpov_00db:01e9; display calls do nothing. Out: the calls, the node's
+  and bolt :3a6f (with DS:6B31), the removal tpov_00db:01e9; display calls do nothing. The direction
+  tpov_00e6:34e9 runs for real and the turn tpov_0116:0ad8 (redraw all, mode, direction, creature: it stores the direction
+  in the combat record's +9) is trapped and kept as "turn" (creature, direction, mode, redraw all; null = no turn, s232).
+  Out: the calls, the node's
   count byte, DS:6B31, DS:6B39.
 The sight walk's range is a word the cone never sets (its frame's BP - 0x78): the emulator's stack fill 0xEEEE, no
 limit. Nothing from the game is stored but the texts the handlers print.
@@ -65,7 +68,7 @@ class Oracle:
             self.ovr = f.read()
         traps = {UE6 + 0x1883: 'line', UDB + 0x113A: 'save', UDB + 0x1DB7: 'damage', UE6 + 0x2964: 'end',
                  UDB + 0x1261: 'dice', UBA + 0x1071: 'resolve', UBA + 0x39BB: 'hit', UBA + 0x3A6F: 'bolt',
-                 UDB + 0x01E9: 'remove', UE6 + 0x34E9: None, UE6 + 0x0AF6: None, U116 + 0x0AD8: None,
+                 UDB + 0x01E9: 'remove', UE6 + 0x0AF6: None, U116 + 0x0AD8: 'turn',
                  UE6 + 0x1B5B: None, UE6 + 0x1BA6: None, U116 + 0x096B: None, UDB + 0x20F7: 'addmsg'}
         for off, name in traps.items():
             self.e.trap_ovr(off, self.make(name, retf_bytes(self.ovr, off)))
@@ -85,6 +88,8 @@ class Oracle:
                 self.calls.append(['save', self.who(w[3], w[2]), w[1] & 0xFF, w[0] & 0xFF, ret])
             elif name == 'damage':
                 self.calls.append(['damage', self.who(w[4], w[3]), w[2] & 0xFF, w[1] & 0xFF, w[0] & 0xFF])
+            elif name == 'turn':
+                self.turn = [self.who(w[4], w[3]), w[2] & 0xFF, w[1] & 0xFF, w[0] & 0xFF]
             elif name == 'end':
                 self.calls.append(['end', self.who(w[1], w[0])])
             elif name == 'dice':
@@ -176,7 +181,7 @@ class Oracle:
     def trial(self, rng, kind):
         e = self.e
         self.rng = rng
-        self.calls = []
+        self.calls, self.turn = [], None
         t = self.lay(rng)
         t['kind'] = kind
         (cx, cy, _), (ax, ay) = t['places'][0], t['aim']
@@ -216,7 +221,7 @@ class Oracle:
         e.wb(cell * 16, struct.pack('<HH', self.ptrs[0][1], self.ptrs[0][0]))
         e.run(UBA + int(kind, 16), args=[cell, 0, node, 0, 0], limit=50_000_000)
         t['out'] = dict(calls=self.calls, count=e.rb(node * 16 + 3)[0], element=e.dsb(ELEMENT), multi=e.dsb(MULTI),
-                        listed=self.listed())
+                        listed=self.listed(), turn=self.turn)
         return t
 
 

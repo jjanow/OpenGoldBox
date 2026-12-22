@@ -16,6 +16,10 @@ for CokEffectRowsProgramTests:
           DS:6B3B (20 -> 100), the trigger classes 10 / 16 (tpov_00db:057c, trapped: logged, and some trials change
           DS:6B3B there), the side's modifier from the area block [DS:4B2C] + 0x6E2 (attacker +0x18A = 0) or + 0x6E0.
           Out: AL, DS:6B3B, RandSeed after, the calls.
+- poison  tpov_0065:0725 (handler of effect 0x16, Slow Poison run out; s232): the poison 0x37 looked for, the status
+          tpov_00db:00eb (6, "dies from poison") and the removals of 0x37 and of 0x0F under the lock run for real on a
+          random list; the line, class 13, the redraws and the map's removal are trapped. Out: the calls, the status
+          (+0x188), in play (+0x189), HP (+0x197), the ids left. Its own rng (Random(2232)), after the others.
 
     python3 -P -E cok_effect_rows_oracle.py [GAMEDIR] OUT.json
 
@@ -32,6 +36,7 @@ from cok_oracle import CokEmu  # noqa: E402
 
 UDB = 0x33FAB    # GAME.OVR file offset of tpov_00db
 UE6 = 0x365A6    # tpov_00e6
+U65 = 0x10BE8    # tpov_0065
 U111 = 0x3E759   # tpov_0111
 U116 = 0x3F310   # tpov_0116
 EFFECTS = 0xE3   # record: far pointer to the first effect node (offset, segment)
@@ -263,10 +268,40 @@ def main():
                            moves=[-1 if m is None else m for m in moves], al=res['ax'] & 0xFF,
                            roll=e.rb(e.ds(0x6B3B))[0], seedAfter=res['seed'], log=r.log))
 
+    # ---- poison tpov_0065:0725 ----
+    rng = random.Random(2232)
+    r.trap(U116 + 0x0E08, 'leavemap')
+    r.trap(UE6 + 0x196A, 'redraw')
+    r.trap(UE6 + 0x07BA, 'panel')
+    e.trap_start(0, 0x5D5B, lambda em: em.pop_ret(0))
+    r.on['leavemap'] = lambda a: r.log.append(['leavemap', who(a[1], a[0])])
+    poison = []
+    ppool = [0x37, 0x37, 0x37, 0x0F, 0x0F, 0x16, 0x24, 0x0E, 0x19]
+    for _ in range(240):
+        nodes = [(rng.choice(ppool), 0) for _ in range(rng.randrange(6))]
+        rec = bytearray(0x199)
+        status = rng.choice([0, 0, 0, 0, 1, 4, 5, 6, 7, 8])
+        rec[0x188], rec[0x189], rec[0x197] = status, rng.randrange(2), rng.randrange(1, 100)
+        ptrs = e.place([bytes(rec)], current=0)
+        recs_lin[:] = [e.rec_lin(0)]
+        addrs = r.link(recs_lin[0], nodes)
+        node_at.clear()
+        node_at.update({a: k for k, a in enumerate(addrs)})
+        combat = rng.randrange(2)
+        e.wb(e.ds(0x4B49), bytes([5 if combat else 1]))
+        cell, node = e.alloc(4), e.alloc(16)
+        e.wb(linear(*cell), struct.pack('<HH', ptrs[0][1], ptrs[0][0]))
+        act['moves'] = []
+        r.log = []
+        e.run(U65 + 0x0725, args=[cell[0], cell[1], node[0], node[1], 1], limit=2_000_000)
+        after = e.rb(recs_lin[0], 0x199)
+        poison.append(dict(nodes=nodes, rec=[status, rec[0x189], rec[0x197]], combat=combat, log=r.log,
+                           out=[after[0x188], after[0x189], after[0x197]], after=r.ids(recs_lin[0])))
+
     with open(out, 'w') as f:
         json.dump(dict(source='cok_effect_rows_oracle.py', dice=dice, cured=cured, trigger=trig, sweep=sweep,
-                       attack=attack), f, separators=(',', ':'))
-    print(len(dice), 'dice', len(cured), 'cured', len(trig), 'trigger', len(attack), 'attack')
+                       attack=attack, poison=poison), f, separators=(',', ':'))
+    print(len(dice), 'dice', len(cured), 'cured', len(trig), 'trigger', len(attack), 'attack', len(poison), 'poison')
 
 
 if __name__ == '__main__':

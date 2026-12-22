@@ -135,7 +135,8 @@ public sealed partial class FightSpells : IFightSpells
     /// <summary>PoD: the player's target pick <c>tpov_00a1:1f46</c>(ai 0) as <see cref="FightMenu.AimSpell"/> ran it
     /// (<see cref="PodAim.Pick"/>), taken whole by the next <see cref="Pick"/> for that caster and spell (any next pick
     /// drops it; the menu drops it after its cast); null otherwise.</summary>
-    internal (EclCharacter Caster, int Spell, bool Found, List<EclCharacter?> Targets, (int X, int Y) Square, byte MultiTarget)? PodPlayerPick { get; set; }
+    internal (EclCharacter Caster, int Spell, bool Found, List<EclCharacter?> Targets, (int X, int Y) Square, byte MultiTarget,
+        bool OverBudget)? PodPlayerPick { get; set; }
 
     /// <summary>[Test seam] Replaces the spell routine <see cref="CastNow"/> runs, as the cast oracles trap it.</summary>
     internal Action<int>? RoutineHook { get; set; }
@@ -543,6 +544,7 @@ public sealed partial class FightSpells : IFightSpells
             Targets.AddRange(pp.Targets);
             Aim = pp.Square;
             Effects.Cells.MultiTarget = pp.MultiTarget;
+            CotabPickOverBudget = pp.OverBudget;
             return pp.Found;
         }
         // DS:6DB9/6DBA: the caster's square (0x148E2), then the square of the last aim made (0x14874).
@@ -552,7 +554,7 @@ public sealed partial class FightSpells : IFightSpells
             Aim = fm.Position(caster);
         if (square is { } aimSq)
             Aim = aimSq;
-        else if (aimed.Count > 0 && fight.Map is { } am && am.OnMap(aimed[^1]))
+        else if (aimed.Count > 0 && fight.Map is { } am && (Dkk || am.OnMap(aimed[^1]))) // DKoK tpov_0089:1ff7: a body's slot square too (Stone to Flesh)
             Aim = am.Position(aimed[^1]);
         int mode = Table[spell].Area & 0x0F;
         if (mode == 0)
@@ -676,7 +678,9 @@ public sealed partial class FightSpells : IFightSpells
             }
             if (damage > 0)
                 Effects.NonWeaponDamage(t, damage, info.Save, saved);
-            if (info.Effect > 0)
+            if (Dkk && spell == DkkInvisibilityToAnimals && !CotabAsProgram)
+                Effects.EmitLine(t, EffectEvent.EffectGained, SpellText(spell)); // original bug, fixed: no paralysing touch
+            else if (info.Effect > 0)
                 Effects.AddEffectWithMessage(t, info.Effect, Duration(spell), level, onRemove, info.Save, saved,
                     EffectEvent.EffectGained, SpellText(spell));
         }

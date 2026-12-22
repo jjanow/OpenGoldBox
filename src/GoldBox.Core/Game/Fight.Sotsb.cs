@@ -184,7 +184,7 @@ public sealed partial class Fight
             dying();
         FightRules.CountTeams(List, State);
         RoundViewRedrawn?.Invoke();
-        done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0 || State.RoundLimit <= State.RoundCounter;
+        done = State.TeamCount[0] == 0 || State.TeamCount[1] == 0 || State.IdleRoundsOver;
         if (State.TeamCount[0] != 0 && State.TeamCount[1] == 0 && !NoContinueQuestion && Controller.ContinueBattle())
             done = false;
     }

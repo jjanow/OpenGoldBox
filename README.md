@@ -42,10 +42,10 @@ The OPTIONS page: player preferences and the Companion's tools, each with its ex
 
 ## Status
 
-**5.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness and Champions of
-Krynn**, all five playing in one shell, from the introduction to the ending, all reached from
-one main menu that finds your games. The character manager carries a party through the first four, one game to the next.
- The other Krynn games and the Savage Frontier games follow.
+**6.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
+Krynn and Death Knights of Krynn**, all six playing in one shell, from the introduction to the ending, all reached from
+one main menu that finds your games. The character manager carries a party through the first four, one game to the next,
+and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Frontier games follow.
 
 - **Pool of Radiance (DOS v1.3)** imports and plays: introduction, party creation, training hall, the 3D view and
   area map, the overland map, encounters, the full tactical combat (every spell, monster AI, items), shops, temples,
@@ -58,9 +58,11 @@ one main menu that finds your games. The character manager carries a party throu
 - **Champions of Krynn (DOS v1.2)** (5.0) plays the same way, its rules ported and checked like the others'
   (knights, robed mages, moons, kender, draconians), with DOS or Amiga art and sound and its characters in the
   character manager.
+- **Death Knights of Krynn (DOS v1.10)** (6.0) plays the same way, its rules ported and checked like the others'; it takes
+  your Champions characters from the party menu, as the original does.
 - **The 1992 features are standard in every game**: camp FIX, REST that re-memorises spells, five difficulty levels,
   temple REPAIR, melee and missile weapons both ready (FIRE in the fight menu), save anywhere, the status panel.
-- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades and Champions when you also have the game's Amiga v1.0 version (`--art amiga` or
+- **Amiga art and sound** for Pool of Radiance, Curse, Silver Blades, Champions and Death Knights when you also have the game's Amiga v1.0 version (`--art amiga` or
   `--art best`; checked against FS-UAE); Amiga sound for Pools of Darkness (its art stays DOS for now).
 - **Original bugs fixed**: crashes, hangs and wrong values in the original (a double free when a revived wild boar
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
@@ -76,11 +78,12 @@ one main menu that finds your games. The character manager carries a party throu
 - **Character manager**: a canonical character file; Pool of Radiance (DOS and Amiga), Curse of the Azure Bonds and
   Secret of the Silver Blades and Pools of Darkness import and export, Curse's own Pool of Radiance and Hillsfar
   imports, Silver Blades' own Curse import and Pools of Darkness's own Silver Blades import, Champions of Krynn import and
-  export (that game takes no characters from the others), a roster library with undo, rules checks
+  export (that game takes no characters from the others), Death Knights of Krynn import and export with its own Champions
+  import, a roster library with undo, rules checks
   read from each game's program, an editor, the `goldbox-chars` tool and the Client's CHARACTER MANAGER screen
   ([docs/character-format.md](docs/character-format.md)).
 - **Keyboard, mouse and gamepad** each play every screen.
-- **Not yet**: the later games (the Krynn and Savage Frontier games, Buck Rogers), the module
+- **Not yet**: the later games (The Dark Queen of Krynn, the Savage Frontier games, Buck Rogers), the module
   editor and community module import.
 
 ## Download and play
@@ -94,7 +97,7 @@ Downloads are on the [releases page](https://github.com/jjanow/OpenGoldBox/relea
 | macOS (Apple silicon / Intel) | `OpenGoldBox-<version>-osx-arm64.tar.gz` / `-osx-x64.tar.gz` | unpack, open `OpenGoldBox.app` (not notarised: right-click → Open the first time) |
 
 You need your own copy of **Pool of Radiance, Curse of the Azure Bonds or Secret of the Silver Blades for DOS,
-v1.3, Pools of Darkness for DOS, v1.10, or Champions of Krynn for DOS, v1.2** (other versions are refused with a message). The Client opens on its main menu, one row per game. On the
+v1.3, Pools of Darkness for DOS, v1.10, Champions of Krynn for DOS, v1.2, or Death Knights of Krynn for DOS, v1.10** (other versions are refused with a message). The Client opens on its main menu, one row per game. On the
 first start ADD A GAME opens by itself: pick a folder, with keyboard, mouse or pad, and that folder and the folders
 under it are searched for the games (the folders holding `START.EXE` and `GAME.OVR`), so one folder holding all your
 games sets them all up. Pick a game on the menu to play it; it is imported once into the cache. Nothing in your game

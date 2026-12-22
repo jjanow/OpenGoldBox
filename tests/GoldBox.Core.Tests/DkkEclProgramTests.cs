@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO.Compression;
 using System.Reflection;
 using System.Text.Json;
@@ -109,6 +110,11 @@ public class DkkEclProgramTests
             inner.Strings.Enqueue(Latin(str.GetString()!));
         if (c.TryGetProperty("monster", out var monster))
             host.MonsterLoader = _ => DkkProgramFixture.Character(monster);
+        if (c.TryGetProperty("scripts", out var scripts))
+            vm.Scripts = new Blocks(scripts.EnumerateObject().ToDictionary(p => int.Parse(p.Name, CultureInfo.InvariantCulture),
+                p => Convert.FromHexString("0000" + p.Value.GetString()!)));
+        if (vm.Scripts is not null)
+            vm.SetCurrentScript(0x21, m.Disk);
         vm.DkkCanTrain = x => { t.Trained.Add(x); return Training.Value.AbleToTrain(x.Record) ? (byte)1 : (byte)0; };
         vm.Pc = (ushort)at;
         c.GetProperty("flags").EnumerateArray().Select(v => v.GetInt32() != 0).ToArray().CopyTo(vm.Flags, 0);
@@ -119,6 +125,11 @@ public class DkkEclProgramTests
                 stack.Push((ushort)v);
         }
         return t;
+    }
+
+    private sealed class Blocks(Dictionary<int, byte[]> scripts) : IEclScriptSource
+    {
+        public byte[]? LoadBlock(int disk, int script) => scripts.GetValueOrDefault(script);
     }
 
     /// <summary>The can-train test on the program's experience and level tables (the recalculation fixture's).</summary>
@@ -230,7 +241,9 @@ public class DkkEclProgramTests
         var (st, given) = (o.GetProperty("state"), c.GetProperty("state"));
         foreach (var n in Names)
             if (State(t, n) is { } got)
-                Eq(n, got, I(st, n, I(given, n)));
+                Eq(n, got, n == "prev" && o.GetProperty("log").EnumerateArray().Any(l => l[0].GetString() == "3e:06f3")
+                    ? I(given, "mode") // the shop screen itself (not run here) stores the mode there
+                    : I(st, n, I(given, n)));
         var cells = o.GetProperty("cells").EnumerateObject().ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetInt32());
         int k = 0;
         foreach (int a in Cells())
@@ -284,7 +297,7 @@ public class DkkEclProgramTests
         (string Got, string Want)? pair = name switch
         {
             "CLOCK" => (Hosts("AdvanceClock"), string.Join("|", log.Select(l => $"AdvanceClock {N(l.A[1])} {N(l.A[0])}"))),
-            "JOURNAL" => (Hosts("Journal"), $"Journal {N(log.First(l => l.Name == "cf:1372").A[0])}"),
+            "JOURNAL" => (Hosts("PrintClear"), $"PrintClear JOURNAL ENTRY {N(log.First(l => l.Name == "cf:1372").A[0])}"), // no program text here
             "SOUND" => (Hosts("Sound", "Music"), string.Join("|", log.Select(l => l.Name == "0:5dc0" ? $"Sound {N(l.A[0])}"
                 : l.Name == "0:5dfd" ? $"Music {N(l.A[0])}" : ""))),
             "WHO" => (Hosts("PickCharacter"), "PickCharacter " + Latin(log.First(l => l.Name == "who").A[1].GetString()!)),
@@ -302,6 +315,8 @@ public class DkkEclProgramTests
             "PICTURE" => (string.Join("|", t.Ui.Calls.Where(x => x.StartsWith("ShowPicture"))) + (t.M.BigPictureShown is { } big ? $" big {big.Id}" : ""),
                 string.Join("|", log.Where(l => l.Name == "f2:00a4").Select(l => $"ShowPicture {N(l.A[3])} -"))
                 + string.Concat(log.Where(l => l.Name == "f2:0712").Select(l => $" big {N(l.A[0])}"))),
+            "QUESTION" => (Hosts("MenuQuestion"), log[0] is { Name: "0:52eb" } q && (N(q.A[7]), N(q.A[8])) == (0x2BED, 0xBCE) ? "MenuQuestion" : ""),
+            "CALLSOUND" => (Hosts("Call"), log.Any(l => l.Name == "0:5dc0") ? "Call B203" : "Call 6803"),
             _ => null,
         };
         if (pair is { } p && p.Got != p.Want)
@@ -327,7 +342,8 @@ public class DkkEclProgramTests
         "FLOW", "COMPARE", "MATH", "LOGIC", "CMPAND", "RANDOM", "READ", "WRITE", "SAVETEXT", "TABLE", "ON", "LOADCHAR", "CHKPARTY",
         "ROB", "FINDITEM", "FINDSPECIAL", "DAMAGE", "CLOCK", "WHO", "ADDNPC", "SPELL", "DESTROY", "ADDEP", "DUMP", "PRINT", "INPUT",
         "YESNO", "VMENU", "HMENU", "PLAIN", "SOUND", "JOURNAL", "PICTURE", "CALL", "LOADMON", "SETUPMON", "APPROACH", "CLRMON",
-        "COMBAT", "TREASURE", "SHOP", "LOADFILES", "LOADPIECES");
+        "COMBAT", "TREASURE", "SHOP", "LOADFILES", "LOADPIECES", "IF", "TEXTCELL", "CMPTEXT", "EDGE", "PLACE", "STATUS", "NEWECL",
+        "QUESTION", "ADDEP1", "LOADMONS", "CALLSOUND");
 
     [DkkProgramTheory(Fixture)]
     [MemberData(nameof(Opcodes))]
@@ -347,6 +363,9 @@ public class DkkEclProgramTests
                 var before = Cells().Select(a => t.M.ReadByteAt((ushort)a)).ToArray();
                 t.Vm.Step();
                 d = Compare(c, t, before);
+                if (name == "NEWECL" && !t.Vm.Vectors.Select(v => (int)v).SequenceEqual(
+                        c.GetProperty("out").GetProperty("vectors").EnumerateArray().Select(v => v.GetInt32())))
+                    d.Add("vectors " + string.Join(",", t.Vm.Vectors));
                 d.AddRange(Requests(name, c, t));
                 if (name == "COMBAT") // the step after the fight (trapped in the oracle) is DkkAfterCombat's own test
                     d.RemoveAll(x => c.GetProperty("out").GetProperty("log").EnumerateArray().Any(l => l[0].GetString() == "3b:1318")
@@ -365,7 +384,141 @@ public class DkkEclProgramTests
         Assert.True(bad == 0, $"{bad} of {n} differ:\n" + string.Join("\n", fails.Take(12)));
     }
 
+    /// <summary>
+    /// Whole runs of the area loop <c>tpov_002f:2e06</c> on made-up scripts: the entry (a new game, the demo, a load), then
+    /// steps, Looks and camps, with NEWECL, the view flag, PROGRAM 0 and 9 and a killed party in the vectors. Every
+    /// dispatched instruction and the state at each command read are the program's.
+    /// </summary>
+    [DkkProgramFact(Fixture)]
+    public void Area_loop_matches_the_program()
+    {
+        var fails = new List<string>();
+        int n = 0, bad = 0, reads = 0;
+        foreach (var c in Root.GetProperty("loops").EnumerateArray())
+        {
+            n++;
+            string? d;
+            try
+            {
+                d = Loop(c, ref reads);
+            }
+            catch (Exception e) when (e is not Xunit.Sdk.XunitException)
+            {
+                d = e.GetType().Name + " " + e.Message;
+            }
+            if (d is null)
+                continue;
+            bad++;
+            fails.Add($"case {n} (keys {string.Join(",", c.GetProperty("keys").EnumerateArray())}): {d}");
+        }
+        Assert.True(n > 200 && reads > 900, $"{n} cases, {reads} command reads");
+        Assert.True(bad == 0, $"{bad} of {n} differ:\n" + string.Join("\n", fails.Take(40)));
+    }
+
+    private static string? Loop(JsonElement c, ref int reads)
+    {
+        const int Step = 0, Camp = 4, Look = 6;
+        var t = Start(c);
+        var (vm, m) = (t.Vm, t.M);
+        var before = Cells().Select(a => m.ReadByteAt((ushort)a)).ToArray();
+        var sink = new ListTraceSink();
+        vm.Trace = sink;
+        vm.ScriptSwitchEventByte = _ => 0x34;
+        vm.NewGameAlternate = I(c, "demo") != 0;
+        vm.LoadingSave = I(c, "loading") != 0;
+        var camps = new Queue<int>(c.GetProperty("camps").EnumerateArray().Select(v => v.GetInt32()));
+        t.Inner.OnCamp = () => camps.TryDequeue(out var x) && x != 0;
+        t.Inner.OnProgram = id => vm.RestartArea |= id == 0 && I(c, "restart") != 0;
+        var o = c.GetProperty("out");
+        var shots = o.GetProperty("shots").EnumerateArray().ToList();
+        var keys = c.GetProperty("keys").EnumerateArray().Select(v => v.GetInt32()).ToList();
+
+        string? Differs(int k)
+        {
+            var want = shots[k];
+            var got = sink.Steps.OrderBy(s => s.Seq).Select(s => $"{s.Pc:X4}:{s.Op:X2}").ToList();
+            sink.Steps.Clear();
+            var steps = want.GetProperty("steps").EnumerateArray().Select(s => $"{s[0].GetInt32():X4}:{s[1].GetInt32():X2}").ToList();
+            if (!got.SequenceEqual(steps))
+                return $"read {k}: ran {string.Join(" ", got)}, program {string.Join(" ", steps)}";
+            var d = new List<string>();
+            var (st, given) = (want.GetProperty("state"), c.GetProperty("state"));
+            foreach (var name in Names)
+                if (name is not ("stop" or "newecl") && State(t, name) is { } v && v != I(st, name, I(given, name)))
+                    d.Add($"{name} {v}, program {I(st, name, I(given, name))}");
+            var cells = want.GetProperty("cells").EnumerateObject().ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetInt32());
+            int i = 0;
+            foreach (int a in Cells())
+            {
+                int w = cells.TryGetValue(a, out var x) ? x : before[i];
+                if (a < 0x8000 && m.ReadByteAt((ushort)a) != w)
+                    d.Add($"${a:X4} = {m.ReadByteAt((ushort)a)}, program {w}");
+                i++;
+            }
+            if (vm.CurrentScript != I(want, "script"))
+                d.Add($"script {vm.CurrentScript}, program {I(want, "script")}");
+            if (t.Party.CurrentIndex != I(want, "current"))
+                d.Add($"current {t.Party.CurrentIndex}, program {I(want, "current")}");
+            return d.Count == 0 ? null : $"read {k}: " + string.Join("; ", d.Take(6));
+        }
+
+        vm.RunAreaEntry();
+        bool over = vm.LeaveArea || vm.DemoEntryRan, top;
+        if (shots.Count == 0)
+        {
+            var steps = o.GetProperty("rest").EnumerateArray().Select(s => s[0].GetInt32()).ToList();
+            var got = sink.Steps.OrderBy(s => s.Seq).Select(s => (int)s.Pc).ToList();
+            return over && got.SequenceEqual(steps) && t.Party.Members.Count == I(o, "members") ? null
+                : $"the program ended in the entry (demo {I(c, "demo")}): over {over}, {got.Count} steps of {steps.Count}, {t.Party.Members.Count} members";
+        }
+        for (int k = 0; ; k++)
+        {
+            reads++;
+            m.WriteByteAt(0x7EC9, 0); // the command read's own start
+            if (Differs(k) is { } d)
+                return d;
+            if (k + 1 >= shots.Count)
+                break;
+            if (over)
+                return $"over at read {k}, the program goes on";
+            int key = keys[k];
+            if (key == Look)
+                m.WriteByteAt(0x7ECA, (byte)(m.ReadByteAt(0x7ECA) | 2));
+            var r = key == Camp ? vm.RunCampCommand() : m.ReadByteAt(0x7ECA) > 1 ? vm.RunLookCommand()
+                : vm.RunStepAfterRead(mem =>
+                {
+                    if (mem.GameMode == 4)
+                        mem.Position.X = (byte)((mem.Position.X + 1) & 15);
+                });
+            top = key == Step;
+            over = r.AreaLoopEnded || vm.LeaveArea;
+            if (!over)
+                vm.CommandRead(top);
+        }
+        return null;
+    }
+
     private static string Latin(string hex) => new(Convert.FromHexString(hex).Select(b => (char)b).ToArray());
+
+    /// <summary>The script loader <c>tpov_0041:0313</c>: the block it asks for (ECL and the disk, 1 for the demo's disk 5) and the area.</summary>
+    [DkkProgramFact(Fixture)]
+    public void Script_loader_matches_the_program()
+    {
+        int n = 0;
+        foreach (var c in Root.GetProperty("loads").EnumerateArray())
+        {
+            n++;
+            var asked = c.GetProperty("asked");
+            int disk = I(c, "disk");
+            Assert.Equal(("ECL" + (disk == 5 ? 1 : disk), I(c, "id")), (Latin(asked[0].GetString()!), asked[2].GetInt32()));
+            var m = new EclMemory(null, EclProfiles.Dkk110);
+            m.LoadScriptBlock(Enumerable.Repeat((byte)0xEE, 0x1E02).ToArray());
+            m.LoadScriptBlock(Convert.FromHexString(c.GetProperty("block").GetString()!));
+            var want = Convert.FromHexString(c.GetProperty("area").GetString()!);
+            Assert.Equal(want.Concat(new byte[0x1E00 - want.Length]), Enumerable.Range(0x8000, 0x1E00).Select(a => m.ReadByteAt((ushort)a)));
+        }
+        Assert.Equal(12, n);
+    }
 
     [DkkProgramFact(Fixture)]
     public void Script_init_matches_the_program()
@@ -418,6 +571,25 @@ public class DkkEclProgramTests
     private sealed class Asked(Dictionary<(int, int, int), int> walls) : IWallMap
     {
         public int WallType(int x, int y, int face) => walls[(x, y, face)]; // a square the program never asked for throws
+    }
+
+    /// <summary>Up and Down in a script's menu (<c>tpov_0041:1631</c>): the member they leave current.</summary>
+    [DkkProgramFact(Fixture)]
+    public void Menu_member_keys_match_the_program()
+    {
+        var rows = Root.GetProperty("picks").EnumerateArray().Select(r => r.EnumerateArray().Select(v => v.GetInt32()).ToArray()).ToList();
+        Assert.Contains(rows, r => r[3] != 1);
+        foreach (var r in rows)
+        {
+            var m = new EclMemory(null, EclProfiles.Dkk110) { Party = new EclParty(), GameMode = (byte)r[0] };
+            for (int i = 0; i < 3; i++)
+                m.Party.Members.Add(new EclCharacter(new byte[436]));
+            m.Party.CurrentIndex = 1;
+            m.WriteByteAt(0x4CF7, (byte)r[1]);
+            if (PartySelection.DkkMenuPicks(m))
+                PartySelection.SelectSotsb(m.Party, r[2] == 0x48 ? PartySelection.SotsbUp : PartySelection.SotsbDown);
+            Assert.Equal((r[0], r[1], r[2], r[3]), (r[0], r[1], r[2], m.Party.CurrentIndex));
+        }
     }
 
     [DkkProgramFact(Fixture)]

@@ -451,6 +451,9 @@ public sealed class CombatScreen
     /// and Move).</summary>
     private bool Sotsb => _view.Fight?.Sotsb == true;
 
+    /// <summary>The fight is drawn in the plain EGA colours, 0 and 8 not swapped (see <see cref="Palette"/>).</summary>
+    internal bool KeepsPalette => _art.AmigaGround is null && (Sotsb || _art.KeepsEgaPalette);
+
     /// <summary>The fight runs Champions of Krynn's program (<see cref="Fight.Cok"/>: Curse's routines with CoK's menu
     /// <c>tpov_0058:0573</c>, <see cref="FightMenu.CokMenuKey"/>: no cursor-key steps, Alt-A as Alt-Q).</summary>
     private bool Cok => _view.Fight?.Cok == true;
@@ -1342,8 +1345,8 @@ public sealed class CombatScreen
             // SotSB keeps the EGA palette in its fight (DOSBox-X s156, the fight start of script 16: the ground shows
             // colour 8 dark grey, the panel and row 24 colour 0 black), where PoR and Curse swap 0 and 8.
             // Death Knights recolours its icons 8 -> 0 as SotSB does (DS:42DE -> DS:42EE) and does not swap either
-            // (DOSBox-X s231, the first fight: the ground is WILDCOM's own colour 8, the panel black).
-            if (!Sotsb && !_art.KeepsEgaPalette)
+            // (DOSBox-X s231, the first fight: the ground is WILDCOM's own colour 8, the panel black); nor does Champions.
+            if (!KeepsPalette)
                 SwapGrey(f);
             return;
         }

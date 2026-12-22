@@ -31,3 +31,12 @@ on GAME.OVR v1.2.
   7,13 N drawn; not compared with DOSBox-X.
 - The overland party marker tpov_0096:0005: read s228 (`cok-explore.md` section 4).
 - The "NO VIEW" box in the Client's menus (camp, treasure) and the raw-folder 3D art: not checked against the program.
+
+## Backdrop, `tpov_010b:0184` (s232)
+
+Champions' redraw `tpov_0102:00ba` and draw `tpov_010b:0184` match Curse's (`cotab-program-tables.md` section 4b) branch for branch
+in the decompiled text: sky colour DS:6D80 from the list DS:0DC4 at area word 0x1FA (event byte below 0x80) or 0x1FC, ground
+DS:6D83 = 8 with the video byte DS:4B76 set, then the pictures SKY 250 (north), 251 (sun, by the hour and facing) and 252 (the
+cobblestones, always, at row 7) in DS:6D96 / 6D9A / 6D9E, loaded by `tpov_0061` with mask colour 13. The 3D branch is also taken
+with area word 0x270 set. v5.0.0 drew Pools' flat bands here; found beside DOSBox-X at 7,13 of script 32, fixed s232
+(`PorGame.UsesSkyPictures`, test `CokNewGameTests.The_3d_view_draws_the_sky_pictures`, Client checked with DOS and Amiga art).

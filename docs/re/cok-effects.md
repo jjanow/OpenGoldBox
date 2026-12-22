@@ -30,6 +30,11 @@ record offsets through `CreatureLayout.Cok`; *Variant* (variant / small variant)
 fallback diagnostics any more (`CokDispatchTests`, `CokEffectsAreaProgramTests`). A Curse id whose routine CoK lacks is never reached (every
 CoK id goes through the CoK table). Spell ids pass on as the CoK id (the routine reads the spell's own table entry).
 
+**The breaths turn the creature** (s232): `tpov_00ba:4eea` (84), `:50cf` (85), `:5227` (90) and `:546e` (6, 83, 104) take the direction to the
+first target (`tpov_00e6:34e9`) and store it as the facing (`tpov_0116:0ad8`, combat record +9), which decides attacks from behind:
+`EffectHandlers.KrynnFaceTarget`, compared in `CokEffectsD7Tests`. The thrown fireball `:4dc2` (78) does not, nor do Curse's breaths.
+Handler 0x16 (`tpov_0065:0725`) takes one 0x37 off after the poison death, then one 0x0F (`CokEffectRowsProgramTests`, 240 cases).
+
 ## 2. Effect handlers (DS:6B94 + 4·id)
 
 | Id | CoK routine | GAME.OVR | Curse partner | Curse ids | Verdict | Core runs | Unit |

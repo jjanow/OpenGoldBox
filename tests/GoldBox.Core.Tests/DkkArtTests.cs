@@ -176,6 +176,72 @@ public sealed class DkkArtTests
         Assert.Equal(400, cases);
     }
 
+    /// <summary>
+    /// Which set's walls each slot of the buffer holds, the save words, the tile and BACK files, after every load of a list
+    /// (<c>tpov_00f7:0ec5</c>, <c>tpov_0184:002f</c>, <c>tpov_00f7:0e4e</c>), and the picture block and item of every symbol
+    /// (<c>tpov_0184:01f5</c>). With <see cref="The_view_draws_what_the_program_draws"/>: the slot and picture of every cell of the view.
+    /// </summary>
+    [DkkViewOracleFact]
+    public void Wall_slots_and_symbol_pictures_match_the_program()
+    {
+        var root = JsonDocument.Parse(File.ReadAllText(Fixture("view3d.json")!)).RootElement;
+        var game = DkkData.Open();
+        int loads = 0;
+        foreach (var c in root.GetProperty("slots").EnumerateArray())
+        {
+            var art = PorViewArt.Load(game);
+            foreach (var step in c.GetProperty("steps").EnumerateArray())
+            {
+                int slot = step.GetProperty("slot").GetInt32(), set = step.GetProperty("set").GetInt32();
+                int? back = art.DkkBackSet;
+                art.LoadWallSet(c.GetProperty("disk").GetInt32(), slot, set);
+                Assert.Equal(step.GetProperty("words").EnumerateArray().Select(w => (int)w.GetInt16()),
+                    art.DkkWallSlots.SelectMany(w => new[] { (int)(short)w.Set, (short)w.Slot }));
+                int k = 0;
+                foreach (var piece in step.GetProperty("pieces").EnumerateArray())
+                {
+                    int from = piece[0].GetInt32(), part = piece[1].GetInt32() - 1;
+                    var want = from == 0 ? new byte[WallBuffer.SlotSize]
+                        : game.ArtData($"WALLDEF{DkkPictures.WallFile(from)}", from)!.AsSpan(part * WallBuffer.SlotSize, WallBuffer.SlotSize).ToArray();
+                    Assert.True(art.Walls.Data.Slice(k++ * WallBuffer.SlotSize, WallBuffer.SlotSize).SequenceEqual(want), $"set {set} in {slot}, piece {k}");
+                }
+                var log = step.GetProperty("log").EnumerateArray().Select(l => (l[1].GetString()!, l[2].GetInt32())).ToList();
+                if (log.Count == 0)
+                {
+                    Assert.Equal(back, art.DkkBackSet); // a slot over 3
+                    continue;
+                }
+                Assert.Equal(($"WALLDEF{DkkPictures.WallFile(set)}", set), log[0]);
+                if (slot == 0) // the only tiles a wall symbol reaches
+                {
+                    var (file, block) = log[1];
+                    var tiles = Assert.Single(game.Picture(file, block)!).Items;
+                    var fresh = PorViewArt.Load(game);
+                    fresh.LoadWallSet(1, 0, block);
+                    Assert.Equal(256, tiles.Count);
+                    Assert.Equal(($"8X8D{DkkPictures.WallFile(set)}", set), (file, block));
+                    for (int n = 1; n < 256; n++)
+                        Assert.True(art.Symbols.Tile(n).SequenceEqual(fresh.Symbols.Tile(n)), $"set {set}, symbol {n}");
+                }
+                var picture = Assert.Single(DkkPictures.Backdrop(0x80, 0, art.DkkBackSet));
+                Assert.Equal((picture.File, picture.Block), log[2]);
+                loads++;
+            }
+        }
+        Assert.True(loads > 80, $"{loads} loads");
+
+        var symbols = new SymbolSet(DkkPictures.SymbolBases, 256, DkkPictures.SymbolLimits);
+        int symbol = 0;
+        foreach (var t in root.GetProperty("tiles").EnumerateArray())
+        {
+            int block = symbols.BlockOf(symbol);
+            Assert.Equal(t.ValueKind == JsonValueKind.Null ? null : (t[0].GetInt32(), t[1].GetInt32()),
+                block < 0 ? ((int, int)?)null : (block, symbol - DkkPictures.SymbolBases[block]));
+            symbol++;
+        }
+        Assert.Equal(321, symbol);
+    }
+
     [Fact]
     public void A_symbol_up_to_255_is_block_0s_and_the_area_maps_follow()
     {

@@ -15,7 +15,7 @@ namespace GoldBox.Core.Tests;
 /// draws in order; what the program's trapped calls were given must be what Core does. The handlers that cast, pick or use a
 /// cone (67, 68 as the drain; 78, 81, 85, 90, 100, 104) are left out of the table run.
 /// </summary>
-public sealed class DkkEffectsTests(ITestOutputHelper output)
+public sealed partial class DkkEffectsTests(ITestOutputHelper output)
 {
     private const int Dos = 0xD8;
     private static readonly string? File_ = Find("effects.json");
@@ -46,10 +46,10 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
         }
     }
 
-    private sealed class Near : IFightGeometry
+    private sealed class Near(int squares = 3) : IFightGeometry
     {
         public int DirectionToward(EclCharacter from, EclCharacter to) => 0;
-        public int Distance(EclCharacter a, EclCharacter b) => 3;
+        public int Distance(EclCharacter a, EclCharacter b) => squares;
     }
 
     private static EclCharacter Creature(string hex)
@@ -79,7 +79,7 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
         return new EffectHandlers(_ => q.Count > 0 ? (ushort)q.Dequeue() : throw new InvalidOperationException("a draw the program did not make"))
         {
             Cotab = true, Cok = true, Dkk = true, InCombat = inCombat, Geometry = new Near(), Session = memory,
-            SpellTable = Kit.Value!.Spells, DkkFaithfulBytes = true, CokFaithfulConResidue = 0xEE, CokFaithfulLevelDivide = true,
+            SpellTable = Kit.Value!.Spells, DkkFaithfulBytes = true, CokFaithfulConResidue = 0xEE, CokFaithfulLevelDivide = true, CokFaithfulStenchOnCarrier = true,
         };
     }
 
@@ -158,6 +158,8 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
                 rec[k] = combat[k];
         foreach (int i in Modelled)
             Cell(fx, f, i, cells[i]);
+        if (id == 54) // the program asks DS:9AA5 (never set here: 0) for "saved"; Core asks the save's own cell
+            fx.Cells.SaveSucceeded = 0;
         byte[] node = Convert.FromHexString(t.GetProperty("node").GetString()!);
         int lines = 0, recalcs = 0;
         fx.Event += (_, ev) => lines += ev is EffectEvent.StatusDone or EffectEvent.PanelRedrawn ? 0 : 1;
@@ -178,7 +180,7 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
         byte[] want = Convert.FromHexString(t.GetProperty("outcells").GetString()!);
         for (int i = 0; i < want.Length; i++)
         {
-            if (saved && i is 0 or 0x16 or 0x17 || added && i == 1 || rolled && i == 7 || i is 8 or 9 or 0x0D or 0x12 or 0x13 or 0x14 or 0x15 && want[i] == cells[i])
+            if (id == 54 && i == 0x17 || saved && i is 0 or 0x16 or 0x17 || added && i == 1 || rolled && i == 7 || i is 8 or 9 or 0x0D or 0x12 or 0x13 or 0x14 or 0x15 && want[i] == cells[i])
                 continue; // cells the trapped calls set themselves: the save, the effect, the dice count
             if (i is >= 0x12 and <= 0x15)
             {
@@ -262,26 +264,27 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
         foreach (var (id, (n, why)) in bad)
             sb.AppendLine($"{id} {EffectHandlers.DkkHandlers[id]}: {n} trials, first {why}");
         output.WriteLine(sb.ToString());
-        // Core differs on purpose, or needs what this bare fight has not (docs/re/original-bugs.md): 7 the bonus without a
-        // weapon, 54 the item type read from the wrong cell, 79 the stench on its own carrier.
-        foreach (int id in (int[])[7, 54, 79])
-            bad.Remove(id);
+        // Core differs on purpose (docs/re/original-bugs.md): 7 the bonus without a weapon (a stack byte in the program; with a
+        // weapon: the "gaps" trials). 54 (the wrong cell) and 79 (the stench on its own carrier) are run the program's way.
+        bad.Remove(7);
         Assert.True(bad.Count == 0, sb.ToString());
         Assert.Equal(113, ran.Count);
     }
 
     // ---- the level drain ----
 
-    private static string? Drain(JsonElement t, bool faithful)
+    private static string? Drain(JsonElement t, bool faithful, byte through = 0)
     {
-        var c = Creatures(t)[0];
+        var all = Creatures(t);
+        var c = all[^1];
         var before = c.Record.ToArray();
         var memory = new EclMemory(profile: EclProfiles.Dkk110);
         for (int robe = 1; robe < 8; robe++)
             memory.Write((ushort)(CokExploreRolls.MoonPhaseBase + robe), (ushort)t.GetProperty("moon").GetInt32());
         var calls = Calls(t);
         var fx = Engine(calls, out var draws, memory: memory);
-        fx.PodUseFightState(new FightState());
+        var f = new FightState();
+        fx.PodUseFightState(f);
         int classes = 0;
         string? end = null;
         if (faithful)
@@ -290,7 +293,13 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
         fx.CokD4Trace = (n, _, a) => end = n == "status" ? $"{a[0]} {DkkTextCatalog.Segment[(string)a[1]]}" : end;
         DkkRecord.SetCaster(c.Record, true); // the oracle gave the member one; its records leave the pointers out
         DkkRecord.SetCaster(before, true);
-        fx.DkkDrain(c, t.GetProperty("levels").GetInt32());
+        if (through == 0)
+            fx.DkkDrain(c, t.GetProperty("levels").GetInt32());
+        else
+        {
+            f.Record(all[0]).Other = c;
+            fx.CallHandler(through, all[0], null, false);
+        }
         if (draws.Count > 0)
             return $"{draws.Count} draws left";
         if (classes == 1 && calls.Count(x => Name(x) == "class") == 2 && c.HpMax >= 0 && !Enumerable.Range(0, 8).Any(i => (sbyte)c[CreatureField.Levels + i] > 0))
@@ -300,7 +309,8 @@ public sealed class DkkEffectsTests(ITestOutputHelper output)
         string? wantEnd = calls.Where(x => Name(x) == "status").Select(x => $"{x[2]} {x[3]}").FirstOrDefault();
         if (end != wantEnd)
             return $"end {end} want {wantEnd}";
-        return Records([c], [before], t.GetProperty("out"), k => end is not null && k is 0xC7 or 0xC8 or 0xD6);
+        var back = JsonSerializer.SerializeToElement(new[] { t.GetProperty("out")[all.Length - 1] });
+        return Records([c], [before], back, k => end is not null && k is 0xC7 or 0xC8 or 0xD6);
     }
 
     [OracleFact]

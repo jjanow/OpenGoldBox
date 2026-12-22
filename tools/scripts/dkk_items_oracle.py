@@ -393,6 +393,77 @@ class Oracle(town.Oracle):
                 out[op].append(c)
         return out
 
+    def take(self, n):
+        """The Take loop tpov_009d:0ac4: a row (the list has the kinds with money), the amount asked with the pool's low word as
+        its limit, the take, and the list again until the pool is empty or Escape."""
+        g, e, out = self.rng, self.e, []
+        while len(out) < n:
+            r, pool = self.member(), self.money()
+            held = [k for k in (4, 5, 6) if pool[k - 4]]
+            if not held:
+                continue
+            for a in (0x3F, 0x41, 0x43):
+                r[a:a + 2] = struct.pack('<H', g.choice([0, 1, g.randrange(300)]))
+            self.fresh([r], mode=6, pool=pool)
+            c = dict(record=bytes(r).hex(), pool=pool)
+            self.amounts = [g.choice([0, 1, 40, 700, 65535]) for _ in range(3)]
+            c['amounts'] = list(self.amounts)
+            self.lists, rows, plain = [g.randrange(len(held)), None], [], self._list
+            # every list is noted; its first row is picked again and again (the pick of a row no longer there would fault)
+
+            def listed(m, plain=plain, rows=rows):
+                if len(rows) == 3:
+                    self.lists = [None]
+                elif rows:
+                    self.lists = [0]
+                plain(m)
+                rows.append([x[1:1 + x[0]].decode('latin-1') for x in self.shown])
+            self.ovr(0xE9, 0x1B82, listed)
+            c['first'] = self.lists[0]
+            e.call(self.at(0x9D, 0x0AC4))
+            self.ovr(0xE9, 0x1B82, plain)
+            c['rows'], c['log'] = rows, list(self.log)
+            (c['after'], _), c['pool_after'] = self.record(), self.pool()
+            out.append(c)
+        return out
+
+    def shoploop(self):
+        """The shop's loop tpov_003e:06f3: the pool emptied at the entry, the words each time round, Pool and Share, and the way out
+        with money left (No leaves, Yes goes back)."""
+        e, out = self.e, []
+        for coins, menus, answers in ((100, [6], ''), (0, [3, 6], ''), (100, [3, 6], 'N'), (100, [3, 6, 6], 'YN'),
+                                      (100, [3, 4, 6], ''), (100, [3, 4, 3, 0x1B], 'N'), (100, [3, 2, 6], 'N')):
+            party = [self.member() for _ in range(2)]
+            for r in party:
+                r[0x3F:0x45] = struct.pack('<3H', coins, coins, coins)
+                r[0x3E], r[0xC7], r[0xC8] = 0, 0, 1     # both pool: Share and Take are offered when the case picks them
+            self.fresh(party, pool=[500, 7, 9])
+            words, now = [], []
+            self.menus, self.answers, self.lists = list(menus), answers, [None]
+
+            def few(m, now=now):
+                now.append(m.arg(4) & 0xFF)
+                m.pop_ret(6)
+
+            def every(m, now=now):
+                now[:] = range((m.arg(0) & 0xFF) + 1)
+                m.pop_ret(2)
+
+            def menu(m, now=now, words=words):
+                words.append([list(now), self.pool()])
+                now.clear()
+                self._menu(m)
+            self.ovr(0xE9, 0x00AB, few)
+            self.ovr(0xE9, 0x00CB, every)
+            self.ovr(0xE9, 0x0F1B, menu)
+            e.call(self.at(0x3E, 0x06F3))
+            self.ovr(0xE9, 0x00AB, self._entry)
+            self.ovr(0xE9, 0x00CB, Emu.ret(2))
+            self.ovr(0xE9, 0x0F1B, self._menu)
+            out.append(dict(records=[bytes(r).hex() for r in party], menus=menus, answers=answers, words=words,
+                            after=[self.record(i)[0] for i in range(2)], pool_after=self.pool()))
+        return out
+
     # ---- loot
     def loot(self, n):
         g, e, out = self.rng, self.e, {'takeitems': [], 'loot': []}
@@ -546,6 +617,8 @@ def main(gamedir, outdir):
     d['ended'] = o.ended
     d['display'] = o.display()
     d['sheet'] = o.sheet(200)
+    d['take'] = o.take(150)
+    d['shoploop'] = o.shoploop()
     d['area'] = {'%X' % w: e.dsw(w) for w in (RESULT, COUNT, SIZE, *CELLS)}
     os.makedirs(outdir, exist_ok=True)
     with open(os.path.join(outdir, 'items.json'), 'w') as f:

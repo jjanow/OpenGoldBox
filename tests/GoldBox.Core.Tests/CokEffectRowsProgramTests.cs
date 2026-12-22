@@ -6,7 +6,7 @@ using GoldBox.Core.Game;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Four CoK effect routines against the program (tools/scripts/cok_effect_rows_oracle.py, private fixture
+/// CoK effect routines against the program (tools/scripts/cok_effect_rows_oracle.py, private fixture
 /// cok/program-v1.2/effectrows.json): <c>tpov_00db:1261</c> (damage dice, <see cref="EffectHandlers.DamageDiceRoll"/>),
 /// <c>tpov_00db:14b7</c> (the effect leaves with "is Cured", <see cref="FightSpells.RemoveWithMessage"/>),
 /// <c>tpov_00db:0352</c> (the trigger of one effect, <see cref="EffectHandlers.TriggerEffect"/>) and
@@ -85,6 +85,45 @@ public class CokEffectRowsProgramTests
                         $"after [{string.Join(",", got)}] want [{string.Join(",", after)}]");
         }
         Assert.True(bad.Count == 0, string.Join("\n", bad.Take(10)));
+    }
+
+    /// <summary>Handler 0x16 (<c>tpov_0065:0725</c>), Slow Poison run out: a poisoned creature dies (status 6) and one 0x37 leaves with
+    /// it, then one 0x0F, whether poisoned or not.</summary>
+    [OracleFact]
+    public void Slow_poison_running_out_matches_the_program()
+    {
+        var bad = new List<string>();
+        int n = 0, poisoned = 0;
+        foreach (var c in Root.Value.GetProperty("poison").EnumerateArray())
+        {
+            n++;
+            var r = Rec();
+            var rec = c.GetProperty("rec").EnumerateArray().Select(x => x.GetInt32()).ToList();
+            (r.Record[0x188], r.Record[0x189], r.Record[0x197]) = ((byte)rec[0], (byte)rec[1], (byte)rec[2]);
+            foreach (var node in c.GetProperty("nodes").EnumerateArray())
+                r.Effects.Add([(byte)node[0].GetInt32(), 0, 0, 0, (byte)node[1].GetInt32(), 0, 0, 0, 0]);
+            var log = new List<string>();
+            var fx = new EffectHandlers(_ => 0)
+            {
+                Cotab = true, Cok = true, InCombat = c.GetProperty("combat").GetInt32() != 0,
+                LeaveMap = _ => log.Add("leavemap 0"), Leaving = (_, _, _) => log.Add("free"),
+            };
+            fx.Event += (_, e) =>
+            {
+                if (e == EffectEvent.PoisonDeath)
+                    log.Add("line 0 10 0");
+            };
+            fx.CallHandler(0x16, r, new byte[9], true);
+            var want = c.GetProperty("log").EnumerateArray().Select(Line).Where(l => !l.StartsWith("class")).ToList();
+            if (want.Count > 0 && want[0].StartsWith("line"))
+                poisoned++;
+            string got = $"{r.Record[0x188]},{r.Record[0x189]},{r.Record[0x197]} [{string.Join(",", r.Effects.Select(e => e[0]))}] {string.Join("; ", log)}";
+            string program = $"{string.Join(",", c.GetProperty("out").EnumerateArray())} [{string.Join(",", c.GetProperty("after").EnumerateArray())}] {string.Join("; ", want)}";
+            if (got != program)
+                bad.Add($"case {n}: {got} program {program}");
+        }
+        Assert.True(bad.Count == 0, $"{bad.Count} of {n}:\n" + string.Join("\n", bad.Take(10)));
+        Assert.True(n >= 240 && poisoned >= 100, $"{n} cases, {poisoned} poisoned");
     }
 
     private sealed class Range(List<EclCharacter> recs, int[] inrange, List<string> log) : IFightAuraRange

@@ -16,7 +16,7 @@ namespace GoldBox.Core.Tests;
 /// menu's reset. The shipped <c>SAVGAMA.PTY</c> is the program's own write of a new game with six members; the saves under
 /// <c>fixtures-private/dkk/dosbox-v1.10</c> are the program's after play (<c>GOLDBOX_DKK_DIR</c>; skipped without).
 /// </summary>
-public sealed class DkkHostTests
+public sealed class DkkHostTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static readonly Lazy<string> Module =
         new(() => TestImportCache.Import("dkk-module", DkkData.Dir!, importer: (g, o) => DkkImporter.Import(g, o)).Dir);
@@ -154,6 +154,105 @@ public sealed class DkkHostTests
         var (money, items, fromBank) = g.DkkVaultNow();
         Assert.Equal((30000u, true, 0), (money[0], fromBank, items.Count));
         Assert.Equal(30000u, PodVault.Read(g.SaveDkk('B').Read("VAULTB.DAT")!).Money[0]);
+    }
+
+    /// <summary>
+    /// Every script block of the converted module on a running game: vectors 0-4 with the encounter host, seeded menu answers
+    /// and bounded steps, the script switch after a NEWECL included. No opcode without a handler, no fault, no exception.
+    /// </summary>
+    [DkkFact]
+    public void Every_vector_of_the_converted_module_runs_on_the_game_host()
+    {
+        var c = Open();
+        var blocks = Enumerable.Range(1, 3).SelectMany(d => Enumerable.Range(1, 255).Where(b => c.Content.LoadBlock(d, b) is not null)
+            .Select(b => (Disk: d, Block: b))).DistinctBy(x => x.Block).ToList();
+        Assert.Equal(25, blocks.Count);
+        var bad = new List<string>();
+        var ends = new SortedDictionary<string, int>();
+        var diags = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        long steps = 0;
+        foreach (var (disk, block) in blocks)
+            for (int seed = 1; seed <= 3; seed++)
+                for (int v = 0; v < 5; v++)
+                {
+                    var rng = new Random(seed * 1000 + block * 10 + v);
+                    var ui = new ScriptedEncounterUi(new Queue<ushort>(Enumerable.Range(0, 400).Select(_ => (ushort)rng.Next(3))));
+                    var inner = new ScriptedEclHost { AnswerFallback = rng };
+                    var player = new PorPlayer(inner, ui, new RecordingCombatRunner(), new NoUi());
+                    var g = PorGame.LoadDkkSave(c.Content, c.Art, Shipped, player, (uint)seed);
+                    try
+                    {
+                        g.Memory.Disk = (byte)disk;
+                        g.Memory.LoadScriptBlock(c.Content.LoadBlock(disk, block)!);
+                        g.Vm.SetCurrentScript(block, disk);
+                        g.Vm.InitScript();
+                        g.Vm.CommandRead();
+                        var r = g.Vm.RunVector(v, 5_000);
+                        steps += r.Steps;
+                        if (r.Reason is EclStopReason.NewScript)
+                            r = g.Vm.FollowScriptChanges(5_000);
+                        ends[r.Reason.ToString()] = ends.GetValueOrDefault(r.Reason.ToString()) + 1;
+                        if (r.Reason is EclStopReason.Fault or EclStopReason.UnhandledOpcode)
+                            bad.Add($"block {block} vector {v} seed {seed}: {r.Reason} {r.Message}");
+                    }
+                    catch (Exception e) when (e is not EclAwaitingInput)
+                    {
+                        bad.Add($"block {block} vector {v} seed {seed}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n')[0]}");
+                    }
+                    if (g.Memory.ByteCellOverflows > 0)
+                        bad.Add($"block {block} vector {v} seed {seed}: {g.Memory.ByteCellOverflows} words in byte cells");
+                    foreach (var d in g.Encounter.Diagnostics)
+                        diags[d] = diags.GetValueOrDefault(d) + 1;
+                }
+        output.WriteLine($"{steps} steps; ends {string.Join(", ", ends)}\n{string.Join("\n", diags.Select(d => $"{d.Value} x {d.Key}"))}");
+        Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Take(20)));
+        Assert.True(steps > 4_000, $"{steps} steps");
+    }
+
+    /// <summary>The opcodes only Pools of Darkness and Death Knights have, on the running game's whole host chain: each reaches the player.</summary>
+    [DkkFact]
+    public void Death_Knights_own_opcodes_reach_the_player()
+    {
+        var c = Open();
+        var inner = new ScriptedEclHost();
+        var fights = new RecordingCombatRunner();
+        var g = PorGame.LoadDkkSave(c.Content, c.Art, Shipped, new PorPlayer(inner, new ScriptedEncounterUi(), fights, new NoUi()), 1);
+        void Run(params byte[] code)
+        {
+            inner.Calls.Clear();
+            for (int i = 0; i < code.Length; i++)
+                g.Memory.WriteByteAt((ushort)(0x8100 + i), code[i]);
+            Assert.Contains(g.Vm.RunFrom(0x8100, 1).Reason, new[] { EclStopReason.Budget, EclStopReason.Exit });
+        }
+        Run(0x1D); // WAITKEY
+        Assert.Equal("HorizontalMenu [Press button or enter to continue]", Assert.Single(inner.Calls));
+        Run(0x1F, 0x00, 41); // JOURNAL
+        Assert.Equal(["PrintClear This is recorded as journal entry 41.", "HorizontalMenu [Press button or enter to continue]"], inner.Calls);
+        Run(0x22); // YESNO
+        Assert.Contains("HorizontalMenu [Yes|No]", inner.Calls);
+        Run(0x23, 0x00); // CLEARTEXT
+        Assert.Contains("ClearTextWindow", inner.Calls);
+        Run(0x31, 0x01, 0x30, 0x4B, 0x00, 0x01, 0x80, 0x01, 0x04); // HMENUWIN, one word
+        Assert.Equal("Print what do you do", inner.Calls[0]);
+        Assert.StartsWith("HorizontalMenu", inner.Calls[1]);
+        Run(0x3C, 0x00, 1); // SHOP
+        Assert.Contains(fights.Calls, x => x.StartsWith("Shop", StringComparison.Ordinal));
+        Assert.NotEmpty(g.Encounter.State.TreasureItems);
+    }
+
+    /// <summary>The start menu's reset clears the flags its routine clears (<c>tpov_0065:08ad</c>), and a shop leaves the previous mode
+    /// equal to the mode (<c>tpov_003e:06f3</c>).</summary>
+    [DkkFact]
+    public void Reset_and_shop_leave_the_programs_flags()
+    {
+        var g = NewGame();
+        (g.Memory.GameMode, g.Memory.PreviousGameMode) = (4, 3);
+        g.Encounter.Shop(1);
+        Assert.Equal((4, 4), (g.Memory.GameMode, g.Memory.PreviousGameMode));
+        g.Memory.BigPictureCovers = g.Encounter.State.SpriteShown = g.Encounter.State.Duel = g.Vm.LeaveArea = true;
+        g.Memory.PictureShown = true;
+        g.DkkReset();
+        Assert.False(g.Memory.BigPictureCovers || g.Encounter.State.SpriteShown || g.Encounter.State.Duel || g.Vm.LeaveArea || g.Memory.PictureShown);
     }
 
     private sealed class NoUi : IAreaUi

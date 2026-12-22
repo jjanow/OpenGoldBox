@@ -294,6 +294,7 @@ public sealed class CokTraceReplay(string fixturesDir, DaxGameDirectory game)
         public string? Error { get; set; }
         public List<string> StartDiffs { get; } = [];
         public List<string> OverlandDiffs { get; } = [];
+        public byte FinalPreviousMode { get; set; }
     }
 
     /// <summary>
@@ -429,6 +430,7 @@ public sealed class CokTraceReplay(string fixturesDir, DaxGameDirectory game)
         {
             at.RollNeeded = n.Range;
         }
+        at.FinalPreviousMode = memory.PreviousGameMode;
         // A camp's nested vectors (PROGRAM 9) are logged before the PROGRAM that ran them; the program's hook logs an
         // instruction as it starts, which is the order of Seq.
         var order = sink.Steps.Select((st, i) => (Step: st, Disk: disks.Before[i])).OrderBy(x => x.Step.Seq).ToList();
@@ -453,6 +455,9 @@ public sealed class CokTraceReplay(string fixturesDir, DaxGameDirectory game)
             n++;
         return $"stop {at.Stop}, roll needed {at.RollNeeded}: " + Describe(dump.Lines, at.Sink.Steps, at.Disks.Before, n);
     }
+
+    /// <summary>The previous game mode at the end of the last <see cref="Compare"/>'s best replay.</summary>
+    public byte FinalPreviousMode { get; private set; }
 
     public CaptureReport Compare(CokTraceScenario s)
     {
@@ -514,6 +519,7 @@ public sealed class CokTraceReplay(string fixturesDir, DaxGameDirectory game)
 
         bool found = Search([]);
         var (bestAt, matched) = best!.Value;
+        FinalPreviousMode = bestAt.FinalPreviousMode;
         var rep = new CaptureReport
         {
             Name = s.Name,

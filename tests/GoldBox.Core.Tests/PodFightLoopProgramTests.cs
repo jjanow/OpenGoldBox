@@ -91,6 +91,7 @@ public class PodFightLoopProgramTests
             }
             fight.State.RoundCounter = (byte)k.GetProperty("round").GetInt32();
             fight.State.RoundLimit = (byte)k.GetProperty("limit").GetInt32();
+            fight.State.RoundLimitWraps = true; // the program's byte; ours: DkkFightHpTests.The_idle_limit_does_not_wrap
             fight.NoContinueQuestion = k.GetProperty("demo").GetInt32() != 0;
             fight.MinutePassed = () => log.Add("clock");
             fight.PodRoundCloudTick = () => log.Add("cloud");
