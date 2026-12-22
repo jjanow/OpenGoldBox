@@ -12,6 +12,8 @@ public enum Msg
     CokSteelPieces, CokCannotBeRaised,
     // CoK's after-combat summary with $4CF5 set (tpov_0047:0b23): the bank's two lines on rows 5 and 7
     CokBankWithdrawal, CokBankFee,
+    // CoK's Memorize box (tpov_009a:0b24): the knight's row and the moons' bonus row
+    CokSpecialSpells, CokBonusSpells,
     // SotSB's temple (tpov_006c, free) and Buy's purchase line (tpov_0079:0469)
     SotsbCanSee, SotsbHealed, SotsbMustBeRaised, SotsbStonemason, SotsbNotHere, SotsbNoNeed, SotsbFullyHealed,
     SotsbCannotBeRaised, SotsbResurrected, SotsbNoLongerPoisoned, SotsbCurseLifted, SotsbStoneCured, SotsbBuys, SotsbBuysA,
@@ -96,8 +98,7 @@ public sealed class GameText
     public static readonly IReadOnlySet<Msg> SotsbOnly =
         Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Sotsb", StringComparison.Ordinal)).ToHashSet();
 
-    /// <summary>Keys only CoK's program has (the after-combat summary's are catalogued, CokTextCatalog.Overlay; the rest use the Client's wording): PoR, Curse and SotSB
-    /// find none.</summary>
+    /// <summary>Keys only CoK's program has (catalogued in CokTextCatalog.Overlay): PoR, Curse and SotSB find none.</summary>
     public static readonly IReadOnlySet<Msg> CokOnly =
         Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Cok", StringComparison.Ordinal)).ToHashSet();
 
@@ -110,6 +111,8 @@ public sealed class GameText
         [Msg.CokCannotBeRaised] = "CANNOT BE RAISED.",
         [Msg.CokBankWithdrawal] = "THE PARTY DRAWS ON ITS FUNDS.",
         [Msg.CokBankFee] = "THE BANK CHARGES A SMALL FEE.",
+        [Msg.CokSpecialSpells] = "KNIGHT SPELLS:",
+        [Msg.CokBonusSpells] = "MOON SPELLS:",
         [Msg.PayForCure] = "PAY:",
         [Msg.TempleNoMoney] = "NOT ENOUGH MONEY.",
         [Msg.IsCured] = " IS HEALED.",

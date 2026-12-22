@@ -699,6 +699,9 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
         return roll;
     }
 
+    /// <summary>DAMAGE's line as the programs print it ("dies" only when more than 10 over), for the oracle tests.</summary>
+    internal bool DamageLineAsProgram { get; set; }
+
     /// <summary>
     /// 0x959F → START.EXE 0x2DC8: nothing for status 6; else (damage as a byte) HP − d or HP 0 with "over" = d − HP;
     /// status 6 when over &gt; 9 or (HP 0 and status 1), 5 when over &gt; 0, 4 when HP 0; a status other than 0/1 then
@@ -710,7 +713,9 @@ public sealed class EclPartyRules(EclMemory memory, Func<int, int> random)
             return;
         if (Sotsb && m[CreatureField.Status] == 7)
             return; // SotSB tpov_007d:210d also skips status 7
-        Damaged?.Invoke(new EclDamageReport(m, damage, m.Hp + 10 < damage));
+        // Original bug fixed (s227): the program compares HP + 10 < damage, but the hit below kills at 10 over, so a
+        // member killed by exactly 10 over was told "is hit". original-bugs.md, "a script's damage that kills".
+        Damaged?.Invoke(new EclDamageReport(m, damage, DamageLineAsProgram ? m.Hp + 10 < damage : m.Hp + 10 <= damage));
         int d = damage & 0xFF, hp = m.Hp, over = 0, left = 0;
         if (hp >= d)
             left = hp - d;

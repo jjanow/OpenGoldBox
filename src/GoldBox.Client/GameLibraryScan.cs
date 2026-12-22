@@ -113,6 +113,9 @@ public static class GameLibraryScan
         return new LibraryScanResult(found, notMatched, truncated);
     }
 
+    /// <summary>The report's first line, over the games found.</summary>
+    internal const string FoundLine = "FOUND:";
+
     /// <summary>
     /// Puts a scan's games into the library: for each game id the first DOS folder found (the shallowest) and the
     /// first Amiga folder. Folders already set are replaced, as the player chose this folder. Returns the report lines
@@ -147,7 +150,7 @@ public static class GameLibraryScan
                 lines.Add(g.Title.ToUpperInvariant() + (dos && amiga ? " (DOS+AMIGA)" : dos ? " (DOS)" : " (AMIGA)"));
         }
         if (lines.Count > 0)
-            lines.Insert(0, "FOUND:");
+            lines.Insert(0, FoundLine);
         lines.AddRange(extra);
         foreach (var (folder, _) in scan.NotMatched)
             lines.Add("NOT MATCHED: " + FolderBrowser.Shorten(folder, 24));

@@ -49,18 +49,20 @@ public static class CokExploreRolls
         if (roll == 20)
             return true;
         byte b = (byte)bonus;
-        if ((sbyte)m[MagicUserLevel] > 0 && m[Robe] != 0)
-        {
-            int phase = MoonPhase(rules.Memory, m[Robe]);
-            if (phase == 0)
-                b--;
-            else if (phase == 2)
-                b++;
-        }
+        b = (byte)(b + MoonBonus(rules.Memory, m));
         int total = (byte)(roll + (sbyte)m[SaveBonus] + (sbyte)b);
         rules.LastSaveType = type; // DS:6B43, the type the class-12 effects read
         total = (byte)Trigger(m, 12, total, trigger ?? rules.CotabEffectTrigger, diagnostic);
         return total >= m[Saves + (sbyte)(byte)type];
+    }
+
+    /// <summary>The moon's part of a save (<c>tpov_00db:116d</c>), the same in and out of a fight: a magic-user (rec 0xFE
+    /// &gt; 0, signed) of a robe (rec 0x5E) gets -1 at phase 0, +1 at phase 2; anyone else 0.</summary>
+    public static int MoonBonus(EclMemory memory, EclCharacter m)
+    {
+        if ((sbyte)m[MagicUserLevel] <= 0 || m[Robe] == 0)
+            return 0;
+        return Game.CokMoons.SaveModifier((ushort)MoonPhase(memory, m[Robe]));
     }
 
     /// <summary>The phase word the save reads for a robe byte r (<c>tpov_00db:116d</c>: area word r + 0x1F8, i.e.

@@ -187,4 +187,43 @@ public class CokAfterCombatTests
         Assert.True(n > 0);
         Assert.True(fails.Count == 0, $"{fails.Count} of {n}:\n" + string.Join("\n", fails.Take(25)));
     }
+
+    /// <summary>Original bug, fixed ("Fear after the fight"): a member who won the fight frightened (0x6F) or berserk
+    /// (0x4D) is a player's again before the results: no defeat, no NPC's share of the coins. CoK and SotSB; the
+    /// original's behaviour behind <see cref="AfterCombat.EndMindEffects"/>.</summary>
+    [Theory]
+    [InlineData(true, 0x6F, true)]
+    [InlineData(true, 0x4D, true)]
+    [InlineData(false, 0x6F, true)]
+    [InlineData(false, 0x4D, true)]
+    [InlineData(true, 0x6F, false)]
+    [InlineData(false, 0x6F, false)]
+    public void Fear_and_berserk_end_before_the_results(bool cok, int effect, bool fix)
+    {
+        var c = cok ? new EclCharacter(new byte[Rec], Rec, CreatureLayout.Cok)
+            : new EclCharacter(new byte[0x1BF], 0x1BF, CreatureLayout.Sotsb);
+        c[CombatRules.InPlay] = 1;
+        c[CreatureField.Npc] = 0xB3;
+        c[CreatureField.AutoCombat] = 1;
+        c.Effects.Add([(byte)effect, 10, 0, 0, 1, 0, 0, 0, 0]);
+        var memory = new EclMemory(profile: cok ? EclProfiles.Cok12 : EclProfiles.Sotsb13) { Party = new EclParty { CurrentIndex = 0 } };
+        memory.Party.Members.Add(c);
+        EncounterHost.WriteCell(memory, 0x7F3E - 0x1100, 1);
+        var fx = new EffectHandlers(_ => 0) { Cotab = true, Cok = cok, Sotsb = !cok, List = () => memory.Party.Members };
+        var outcome = new AfterCombat(memory, new EncounterState(), _ => 0, [])
+        {
+            RemoveEffect = (m, id) => fx.RemoveEffect(m, id),
+            EndMindEffects = fix,
+        }.Run();
+        Assert.Equal(!fix, outcome.PartyDefeated);
+        Assert.Equal(fix ? 0 : 0xB3, c[CreatureField.Npc]);
+        if (!fix)
+            return;
+        Assert.Empty(c.Effects);
+        Assert.Equal(0, c[CreatureField.AutoCombat]);
+        c[CreatureField.TreasureShare] = 7;
+        uint[] pool = [100, 0, 0, 0, 0, 0, 0];
+        Assert.Empty(FightRules.NpcTreasureShare(memory.Party.Members, pool));
+        Assert.Equal(100u, pool[0]);
+    }
 }

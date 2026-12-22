@@ -111,7 +111,7 @@ public class CokRecordWritesProgramTests
             System.Text.Encoding.ASCII.GetBytes(name).CopyTo(nrec, 1);
             c = Cok(nrec);
             int word = t.GetProperty("damage").GetInt32();
-            var rules = new EclPartyRules(new EclMemory(), _ => 0);
+            var rules = new EclPartyRules(new EclMemory(), _ => 0) { DamageLineAsProgram = true };
             EclDamageReport? report = null;
             rules.Damaged += x => report = x;
             rules.Apply(c, word);

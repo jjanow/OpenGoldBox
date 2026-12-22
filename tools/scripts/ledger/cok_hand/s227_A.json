@@ -1,0 +1,46 @@
+{
+ "tpov_005b:004b": [
+  "W",
+  "MonsterAi.Turn, TryTurnUndeadCok (MonsterAi.Cok.cs:61); program oracle s227: cok_ai_oracle.py --rows, kind turn (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(turn); the rows of this unit run for real inside it, the callees of other units are trapped (attack 0088:1a45, cast :28bd, turn undead :12b7, item use 00a8:24d7); insdiff vs Curse: only the turn-undead gate 024b; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn"
+ ],
+ "tpov_005b:03b9": [
+  "W",
+  "MonsterAi.DecideCast; program oracle s227: cok_ai_oracle.py --rows, kind decide (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(decide); insdiff vs Curse empty; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn -> CastSpell :838, UseItem :795"
+ ],
+ "tpov_005b:04b2": [
+  "W",
+  "MonsterAi.UseItem; program oracle s227: cok_ai_oracle.py --rows, kind item (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(item); the use itself 00a8:24d7 trapped; insdiff vs Curse empty; power above 0x38 less 0x17 for DecideCast as :0599-05a7; CoK scroll types 0x27 / 0x28 fixed s227 (CokFightItemTests); live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :161 -> Spells.UseItem :801"
+ ],
+ "tpov_005b:0613": [
+  "W",
+  "MonsterAi.CastSpell; program oracle s227: cok_ai_oracle.py --rows, kind cast (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(cast); the cast itself 0088:28bd trapped; untrapped in kit-made fights: CokAiCastsTests, 32 casts in 8 fights; insdiff vs Curse empty; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :166"
+ ],
+ "tpov_005b:095a": [
+  "W",
+  "MonsterAi.MoveStepCotab (MonsterAi.Cotab.cs:131) with SotSB's stepping; program oracle s227: cok_ai_oracle.py --rows, kind move (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(move); insdiff vs Curse: signed division and the helpless test after the move, both ported; the test runs our FightMoves.StepCotab with only the free attacks 0088:0986 and the one-square move :077a scripted (each may leave the walker out of play or helpless); live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn -> MoveAttack :181 -> MoveStep :588"
+ ],
+ "tpov_005b:0d49": [
+  "W",
+  "MonsterAi.MoveAttack; program oracle s227: cok_ai_oracle.py --rows, kind attack (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(attack); the attack resolution 0088:1a45 trapped; insdiff vs Curse: var pointer to the trigger only; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :181 -> Fight.Attack -> RollAttacksCok (Fight.CokAttack.cs)"
+ ],
+ "tpov_005b:118e": [
+  "W",
+  "MonsterAi.FinishRound; program oracle s227: cok_ai_oracle.py --rows, kind finish (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(finish); insdiff vs Curse empty; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :183"
+ ],
+ "tpov_005b:1200": [
+  "W",
+  "MonsterAi.CheckKeystroke; program oracle s227: cok_ai_oracle.py --rows, kind key (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(key); insdiff vs Curse empty; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :147, :169"
+ ],
+ "tpov_005b:1316": [
+  "W",
+  "MonsterAi.CheckMorale; program oracle s227: cok_ai_oracle.py --rows, kind morale (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(morale); the effect trigger 00db:057c returns made-up morale, the removal 00db:133c trapped; insdiff vs Curse: signed division, the trigger's var pointer, removal without 0x10; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :155"
+ ],
+ "tpov_005b:1608": [
+  "W",
+  "MonsterAi.EquipWeaponCotab (MonsterAi.Cotab.cs:95), CokItems.ReadyInFight; program oracle s227: cok_ai_oracle.py --rows, kind equip (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(equip); Ready 00a8:1ea7 runs for real, its item handler 00a8:1d96 trapped (CokFightItemTests, CokItemsProgramTests); insdiff vs Curse empty; the program's endless readying loop ends in ours (original-bugs.md); live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn :168 -> EquipWeapon :932, :1047"
+ ],
+ "tpov_00e6:31e9": [
+  "W",
+  "FightMenu.Bandage, called by MonsterAi.BandageCotab (MonsterAi.Cotab.cs:73); program oracle s227: cok_ai_oracle.py --rows, kind bandage (200 made-up fights, all match); CokAiProgramTests.The_routine_matches_the_program(bandage); insdiff vs Curse: same code; live: EncounterHost.cs:487-499 -> PorGame.cs:193-196 -> FightKit.Create -> Fight.Cok.cs RoundCok -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:498, :1524 Ai.Act -> MonsterAi.cs:142 Turn -> MoveAttack :181 -> :469 -> FightMenu.Bandage FightMenu.cs:596"
+ ]
+}

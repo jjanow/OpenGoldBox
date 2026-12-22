@@ -105,6 +105,11 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
     /// </summary>
     public void TerrainCotab(EclCharacter c, bool moved)
     {
+        if (Cok)
+        {
+            TerrainCok(c, moved); // tpov_00db:0dc3, EffectHandlers.Clouds.Cok.cs
+            return;
+        }
         if (c[InPlay] == 0)
             return;
         var calls = CotabTerrainCalls ?? this;

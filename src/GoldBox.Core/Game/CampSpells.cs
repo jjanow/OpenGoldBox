@@ -545,7 +545,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                 }
                 int sp = b & 0x7F;
                 c[Known + sp] = 1;
-                RemoveFromScroll(c, it, sp);
+                if (ReferenceEquals(c.Layout, CreatureLayout.Cok))
+                    FightSpells.CokRemoveScrollSpell(c, it, (byte)sp); // tpov_00ba:575d: the count +0x2F, below 100 it goes
+                else
+                    RemoveFromScroll(c, it, sp);
                 dropped = asProgram && !c.Items.Contains(it);
                 finished(c, sp);
                 done = true;
@@ -684,6 +687,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                         spell = s;
                 lines.Add(new CampEffectLine(spell, id, spell == 0));
             }
+            else if (id == 7 && ReferenceEquals(c.Layout, CreatureLayout.Cok))
+                continue; // tpov_009a:17ae names Curse's effects but this one
             else if (LabelledEffects.Contains(id) || cotab && CotabExtraLabelledEffects.Contains(id))
                 lines.Add(new CampEffectLine(0, id, false));
         }

@@ -127,9 +127,18 @@ public sealed partial class FightSpells
     /// <c>tpov_00ed:24f7</c>, 99: <c>:218a</c>). The dice are drawn even with no target.</summary>
     private void CotabHealFirst(int spell, int amount)
     {
-        if (First is { } t && Effects.CotabRestoreHitPoints(t, (byte)amount, false))
+        if (First is not { } t || !Effects.CotabRestoreHitPoints(t, (byte)amount, false))
+            return;
+        if (spell == 99)
+            CotabHealedMessage(t, spell);
+        else
             Event?.Invoke(t, spell, EffectEvent.Healed);
     }
+
+    /// <summary>The potions' own healed line (ids 62 and 99) as an effect message: Curse <c>tpov_00ed:218a</c> with GAME.OVR
+    /// 0x3206D / 0x3379C, CoK <c>tpov_00e6:009d</c> with 0x31B64 / 0x32641 (one wording, one key), SotSB its own line.</summary>
+    private void CotabHealedMessage(EclCharacter c, int spell) =>
+        Effects.EffectMessage(c, Sotsb ? SpellText(spell)! : EffectTexts.HealedBy62);
 
     /// <summary>
     /// tpov_00c2:41da Neutralize Poison, on DS:744F (no count test): status 1 → the first target slot is cleared and
@@ -368,7 +377,7 @@ public sealed partial class FightSpells
         F.DamageFlags = 0x40;
         byte id = Effects.SavingThrow(t, 4, 0) ? (byte)0x2A : (byte)0x1B;
         Effects.AddEffectWithMessage(t, id, Duration(0x56), 0, false, 0, false, EffectEvent.EffectGained,
-            SpellText(spell));
+            id == 0x2A && !Sotsb && !Pod ? EffectTexts.Slowed : SpellText(spell));
         if (EffectHandlers.FindEffect(t, id) is not null)
             Effects.CallHandler(id, t, null, false);
         Resolve(spell, 0, true, 0, 0, caster);

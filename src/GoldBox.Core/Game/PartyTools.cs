@@ -45,13 +45,17 @@ public static class PartyTools
     /// <summary>A Pools of Darkness record (<see cref="CreatureLayout.Pod"/>; <see cref="PodPartyTools"/>).</summary>
     public static bool IsPod(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Pod);
 
-    /// <summary>The ammunition types of <paramref name="c"/>'s game (PoR's and Curse's are the same numbers).</summary>
-    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) ? SotsbAmmoTypes : IsPod(c) ? PodPartyTools.AmmoTypes : AmmoTypes;
+    /// <summary>A Champions of Krynn record (<see cref="CreatureLayout.Cok"/>).</summary>
+    public static bool IsCok(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Cok);
+
+    /// <summary>The ammunition types of <paramref name="c"/>'s game (PoR's and Curse's are the same numbers; CoK's
+    /// are SotSB's: arrows 0x1E and bolts 0x0C, <see cref="CokRecalc.ArrowType"/>, and the same ITEMS rows, darts 5).</summary>
+    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) || IsCok(c) ? SotsbAmmoTypes : IsPod(c) ? PodPartyTools.AmmoTypes : AmmoTypes;
 
     /// <summary>The human race code of <paramref name="c"/>'s game: 7 (PoR, Curse), 6 on SotSB (its races 1 elf, 2
-    /// half-elf, 3 dwarf, 4 gnome, 5 halfling, 6 human; sotsb-start-menu.md), 5 on PoD (0 elf … 4 halfling, 5 human,
-    /// 6 monster).</summary>
-    public static byte HumanOf(EclCharacter c) => IsSotsb(c) ? (byte)6 : IsPod(c) ? PodPartyTools.Human : (byte)Human;
+    /// half-elf, 3 dwarf, 4 gnome, 5 halfling, 6 human; sotsb-start-menu.md), 6 on CoK (0 Silvanesti … 5 kender, 6 human; DS:1140),
+    /// 5 on PoD (0 elf … 4 halfling, 5 human, 6 monster).</summary>
+    public static byte HumanOf(EclCharacter c) => IsSotsb(c) || IsCok(c) ? (byte)6 : IsPod(c) ? PodPartyTools.Human : (byte)Human;
 
     // ---- Level up without a training hall --------------------------------------------------------------------------
 
@@ -158,7 +162,7 @@ public static class PartyTools
     public static byte? RaceHack(EclCharacter c)
     {
         byte race = c[Race], human = HumanOf(c);
-        if (race < (IsPod(c) ? 0 : 1) || race >= human) // PoD's elf is race 0
+        if (race < (IsPod(c) || IsCok(c) ? 0 : 1) || race >= human) // PoD's elf and CoK's Silvanesti are race 0
             return null;
         c[Race] = human;
         return race;
@@ -233,7 +237,7 @@ public static class PartyTools
     public static byte SweepBudget(EclCharacter c)
     {
         byte budget = c[CreatureField.SweepLevel];
-        if (!ConvertedSweeps())
+        if (!ConvertedSweeps() || IsCok(c)) // no conversions on CoK (its class numbers are its own)
             return budget;
         int cls = c[ClassByte];
         if ((cls != 3 && cls != 4) || c[CreatureField.Hostile] != 0 || (sbyte)c[Levels + 2] > 0)

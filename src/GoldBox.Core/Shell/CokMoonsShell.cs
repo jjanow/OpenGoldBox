@@ -12,14 +12,14 @@ namespace GoldBox.Core.Shell;
 /// </summary>
 public static class CokMoonsShell
 {
-    /// <summary>The command's word and hotkey (M is MAGIC's).</summary>
+    /// <summary>The command's word and hotkey (M is MEMORIZE's).</summary>
     public const string Word = "MOONS";
     public const char Hotkey = 'O';
 
     /// <summary>The rules profile ids that get MOONS (PorRulesProfiles.Cok12's name).</summary>
     public static readonly IReadOnlySet<string> Profiles = new HashSet<string> { "cok-1.2" };
 
-    /// <summary>The camp's ruleset commands for <paramref name="rulesProfile"/> (<see cref="CampRules.Ruleset"/>): MOONS for
+    /// <summary>The Magic line's ruleset commands for <paramref name="rulesProfile"/> (<see cref="MagicRules.Ruleset"/>): MOONS for
     /// a Krynn profile, none otherwise.</summary>
     public static IReadOnlyList<ShellRulesetCommand> CampCommands(string? rulesProfile, IShellUi ui, EclMemory memory) =>
         rulesProfile is not null && Profiles.Contains(rulesProfile)
@@ -35,7 +35,7 @@ public static class CokMoonsShell
     }
 
     /// <summary>What a phase does to the mages of its moon (<see cref="CokMoons.SpellBonus"/>,
-    /// <see cref="CokMoons.SaveModifier"/>, <see cref="CokMoons.MageLevel"/>).</summary>
+    /// <see cref="CokMoons.SaveModifier"/>, the casting level of <c>tpov_00e6:2b75</c>).</summary>
     public static string Effect(ushort phase) => phase switch
     {
         0 => "SAVES -1, CASTING LEVEL -1",

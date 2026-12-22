@@ -16,6 +16,13 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 public sealed class PodImporterTests
 {
+    [Theory]
+    [InlineData("Script 16", null)] // the importer's placeholder is no place
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    [InlineData("PHLAN", "PHLAN")]
+    public void The_placeholder_name_is_no_place(string? name, string? shown) => Assert.Equal(shown, AreaDocument.PlaceName(name));
+
     private static readonly Lazy<(string Dir, PorImportReport Report)> Module =
         new(() => TestImportCache.Import("pod-module", PodData.Dir!, importer: (g, o) => PodImporter.Import(g, o)));
 

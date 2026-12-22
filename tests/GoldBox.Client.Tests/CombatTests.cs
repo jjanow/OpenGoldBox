@@ -87,6 +87,20 @@ public class CombatScreenUnitTests
         Assert.Null(CotabAimKeyFor(new KeyboardState(Keys.Enter)));
     }
 
+    /// <summary>Only Curse's Aim menu takes the cursor keys: CoK's (tpov_0088:3b80) and SotSB's drop every extended key.</summary>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void Only_curses_aim_menu_walks_on_the_cursor_keys(bool sotsb, bool cok, bool walks)
+    {
+        Fight Of(FightProgram program) => new(new EclMemory(), new EncounterState(), null!, _ => 0, null!, new GridGeometry())
+            { Program = program, Sotsb = sotsb, Cok = cok };
+        Assert.Equal(walks, CombatScreen.AimKeysWalk(Of(FightProgram.Cotab)));
+        Assert.False(CombatScreen.AimKeysWalk(Of(FightProgram.Por)));
+        Assert.False(CombatScreen.AimKeysWalk(null));
+    }
+
     /// <summary>Space at the Aim menu of both programs is a key Aim has no use for: the last step again (DOSBox-X,
     /// PoR and Curse: Next, space = two candidates on).</summary>
     [Fact]

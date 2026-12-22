@@ -58,6 +58,10 @@ public sealed class CampContext
     /// Alter's Level and the refusals of the screens not read (<see cref="Refuse"/>). False: PoR's or Curse's.</summary>
     public bool Sotsb { get; init; }
 
+    /// <summary>The member keys are Up / Down (SotSB's pick <c>tpov_0100:39ae</c>, CoK's <c>tpov_00a8:3334</c>), and
+    /// Order's Place moves on them too (SotSB <c>tpov_00e1:1ad8</c>, CoK <c>tpov_009a:1fc1</c>).</summary>
+    public bool ArrowMembers => Sotsb || Trade.CokItemRules;
+
     /// <summary>A refused SotSB sub-screen (<see cref="ClientPlayer.Refused"/>); null outside SotSB.</summary>
     public Action<string>? Refuse { get; init; }
 
@@ -277,32 +281,39 @@ public static class SpellLists
     }
 
     /// <summary>
-    /// CoK's slot lines (s220 lane W, on <see cref="CokCampSpells"/>, <c>tpov_009a:0700</c>): the cleric, druid and
-    /// magic-user rows (slot bytes 0x11B + 5·class + level, classes 0, 1, 3) at levels 1–5, in Curse's box.
-    /// <c>[?]</c> CoK's own box (<c>tpov_009a:0b24</c>) is not read: the knight's row (class 2) and the moons' bonus
-    /// line are not drawn, though both count in <see cref="CokCampSpells.HasSlots"/> and the marking.
+    /// CoK's slot box (<c>tpov_009a:0b24</c>, on <see cref="CokCampSpells"/>): the name on row 18, no "can memorize" words,
+    /// and the class rows from row 18 too, so the first heading (18 columns) covers the name: cleric, druid, the knight's
+    /// count (class 2, one number), magic-user, then the moons' bonus when there is one. A class row holds the slots left
+    /// at levels 1–5, three columns apart from column 20, blank where the slot byte is 0.
     /// </summary>
-    public static IReadOnlyList<WindowLine> CokSlotBox(EclCharacter who, GameText text, CokCampSpells cok)
+    public static IReadOnlyList<WindowLine> CokSlotBox(EclCharacter who, GameText text, CokCampSpells cok, EclMemory memory)
     {
-        var lines = new List<WindowLine>
+        var lines = new List<WindowLine> { new(1, 18, who.Name.ToUpperInvariant(), CombatChooser.NameColour(who)) };
+        int row = 18;
+        string Number(int n) => n.ToString(CultureInfo.InvariantCulture) is var s && s.Length > 2 ? s[..2] : s;
+        void Heading(Msg key) => lines.Add(new(1, row, text[key].TrimEnd().ToUpperInvariant().PadLeft(18)));
+        for (int cls = 0; cls <= CokCampSpells.MageClass; cls++)
         {
-            new(1, 18, who.Name.ToUpperInvariant(), CombatChooser.NameColour(who)),
-            new(1, 19, text[Msg.CanMemorise].Trim().ToUpperInvariant()) { Glyphs = true },
-        };
-        int row = 20;
-        foreach (int cls in (int[])[0, 1, CokCampSpells.MageClass])
-        {
+            if (cls == CokCampSpells.KnightClass)
+            {
+                if ((sbyte)who[CokCampSpells.KnightLevelOffset] <= 0 || who[CokCampSpells.KnightOrderOffset] == 6)
+                    continue;
+                Heading(Msg.CokSpecialSpells);
+                lines.Add(new(20, row++, Number(cok.SlotsLeft(who, cls, 1, out _) ?? 0)));
+                continue;
+            }
             if (!Enumerable.Range(1, 5).Any(l => who[CokCampSpells.SlotBase + 5 * cls + l] != 0))
                 continue;
-            lines.Add(new(1, row, text[ClassHeading(true, cls == CokCampSpells.MageClass ? 2 : cls)].TrimEnd().ToUpperInvariant().PadLeft(18)));
+            Heading(cls switch { 0 => Msg.ClericSpells, 1 => Msg.DruidSpells, _ => Msg.MageSpells });
             for (int l = 1; l <= 5; l++)
-            {
-                if (who[CokCampSpells.SlotBase + 5 * cls + l] == 0)
-                    continue;
-                string n = (cok.SlotsLeft(who, cls, l, out _) ?? 0).ToString(CultureInfo.InvariantCulture);
-                lines.Add(new(20 + 3 * (l - 1), row, n.Length > 2 ? n[..2] : n));
-            }
+                if (who[CokCampSpells.SlotBase + 5 * cls + l] != 0)
+                    lines.Add(new(20 + 3 * (l - 1), row, Number(cok.SlotsLeft(who, cls, l, out _) ?? 0)));
             row++;
+        }
+        if (cok.MoonBonus(who, memory) is not 0 and var bonus)
+        {
+            Heading(Msg.CokBonusSpells);
+            lines.Add(new(20, row, Number(bonus)));
         }
         return lines;
     }
@@ -397,7 +408,7 @@ public static class CampScreens
                 Selected = selected,
                 // SotSB's camp menus (the camp tpov_00e1:30df, Alter :2054, :1757) pass every extended key to its member
                 // pick tpov_0100:39ae: Up / Down the previous / next member, any other the head.
-            }.SotsbMembers(c.Sotsb && partySelect && selectMember is null && up is null && down is null)) is int a ? a : items.Count - 1;
+            }.SotsbMembers(c.ArrowMembers && partySelect && selectMember is null && up is null && down is null)) is int a ? a : items.Count - 1;
             if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
             {
                 if (selectMember is null)
@@ -490,8 +501,6 @@ public static class CampScreens
         Rest = () => Rest(c),
         Alter = () => Alter(c),
         Fix = c.Features.CampFix && CampCare.FixOffered(c) ? () => CampCare.Fix(c) : null, // features.campFix (step 18c)
-        // CoK: MOONS (hotkey O), the moons' phases and what they do to the mages (CokMoonsShell, docs/re/cok-camp.md)
-        Ruleset = CokMoonsShell.CampCommands(c.RulesProfile, c.Dialog, c.Memory),
         RestOffered = () => CampRest.RestOffered(c.Memory), // the 1992 rule on the game's cells (step 18e)
         MemberKey = i => c.Trade.SelectMember(i),
     };
@@ -783,6 +792,8 @@ public static class CampScreens
                 return Rest(c);
             },
             RestOffered = () => CampRest.RestOffered(c.Memory),
+            // CoK: MOONS (hotkey O), the moons' phases and what they do to the mages (CokMoonsShell, docs/re/cok-camp.md)
+            Ruleset = CokMoonsShell.CampCommands(c.RulesProfile, c.Dialog, c.Memory),
             MemberKey = i => c.Trade.SelectMember(i),
         };
     }
@@ -814,12 +825,11 @@ public static class CampScreens
     /// The camp's spell list (<see cref="SpellLists.Choose"/>, the shell's list page) for the current member:
     /// <paramref name="action"/> null = display only. Returns the spell picked, 0 for none, and whether the list had rows.
     /// <paramref name="place"/> keeps the lit row between calls, as Memorize and Scribe keep their position word (0x181B3,
-    /// 0x18404); Cast's list starts afresh (0x17CDC, 0x17D52). <paramref name="extra"/> and <paramref name="box"/> go
-    /// under the list as notes.
+    /// 0x18404); Cast's list starts afresh (0x17CDC, 0x17D52). <paramref name="extra"/> goes under
+    /// the list as notes.
     /// </summary>
     private static (int Spell, bool NotEmpty) SpellPage(CampContext c, CampSpells.ListKind kind, Msg? action,
-        IReadOnlyList<ListLine>? extra = null, ListPlace? place = null, IReadOnlyList<WindowLine>? box = null,
-        byte[]? scroll = null)
+        IReadOnlyList<ListLine>? extra = null, ListPlace? place = null, byte[]? scroll = null)
     {
         c.LastPage = null;
         if (c.Party.Current is not { } who)
@@ -827,8 +837,6 @@ public static class CampScreens
         var notes = new List<string>();
         if (extra is not null)
             notes.AddRange(extra.Select(l => l.Text));
-        if (box is not null)
-            notes.AddRange(box.Skip(1).Select(l => l.Text));
         var r = SpellLists.Choose(c.Dialog, c.Text, c.Resources, c.Spells, who, kind, action, place, notes, scroll);
         if (r.NotEmpty)
             c.LastPage = c.Dialog.LastShellPage; // the list stays under the messages that follow (the cast's, the slots')
@@ -967,7 +975,7 @@ public static class CampScreens
             c.Dialog.Text.Clear();
             return;
         }
-        if (cast.Spells.Sotsb ? !cast.Spells.SotsbModelled(spell) : !FightSpells.Modelled.Contains(spell))
+        if (!cast.Spells.ModelledHere(spell))
         {
             // The Client's own notice for a spell whose routine Core does not have: nothing is cast, the spell stays memorised.
             c.Dialog.Say(SpellName(c, spell) + ": NOT IN THIS BUILD YET.", colour: 14);
@@ -1082,10 +1090,12 @@ public static class CampScreens
         try
         {
             // SotSB tpov_0100:27b6: a scroll not read gives "NAME oops!" (tpov_0151:173f(1, DS:7DD5 + 1, CS:27B0))
+            // (Curse tpov_00af:2478 and CoK tpov_00a8:24d7 the same)
+            void ReadFailed(EclCharacter user) =>
+                PanelMessage(c, user, c.Resources.CombatTexts[CombatMsg.SotsbScrollOops], pause: true);
             WithCastMessages(c, cast, () => _ = cast.Spells.Sotsb
-                ? cast.UseItemSotsb(who, item, _ => ScrollSpell(), ItemMessage,
-                    user => PanelMessage(c, user, c.Resources.CombatTexts[CombatMsg.SotsbScrollOops], pause: true), hooks)
-                : cast.UseItem(types, item, ScrollSpell, ItemMessage, hooks));
+                ? cast.UseItemSotsb(who, item, _ => ScrollSpell(), ItemMessage, ReadFailed, hooks)
+                : cast.UseItem(types, item, ScrollSpell, ItemMessage, hooks, ReadFailed));
         }
         finally
         {
@@ -1135,8 +1145,8 @@ public static class CampScreens
         {
             if (CombatText.SpellMessage(e) is { } message)
                 shown.Message(t, c.Resources.CombatTexts[message.Text], true);
-            else if (e == EffectEvent.Healed && s == 3)
-                shown.Healed(t); // Cure Light Wounds 0x28083 → START 0x2EEA (0x280B7)
+            else if (e == EffectEvent.Healed)
+                shown.Healed(t); // the cures: PoR 0x28083 → START 0x2EEA (0x280B7), Curse tpov_00ed:24f7, CoK tpov_00e6:25f9
             else if (e == EffectEvent.SpellAborted && !c.CotabCast && !c.Sotsb)
             {
                 // PoR 0x27C38 outside a fight: a pick that finds nobody ends the cast with no message (read s173)
@@ -1159,9 +1169,10 @@ public static class CampScreens
             {
                 // The handlers' own messages (0xECB3's callers and end, the revive 0x2C753, …): START 0x16EC's camp branch.
             }
-            else if (e is EffectEvent.GoesDownDone or EffectEvent.DamageDone)
+            else if (e is EffectEvent.GoesDownDone or EffectEvent.DamageDone or EffectEvent.EffectGained)
             {
-                // The end of 0x2C44A (pause and clear) carries no text of its own.
+                // The end of 0x2C44A (pause and clear) carries no text of its own; an effect whose routine passes an empty
+                // string (spell 28, CoK CS:2876) says nothing (0x2C540 shows only a non-empty text).
             }
             else
                 heard.Add(t.Name.ToUpperInvariant() + ": " + e.ToString().ToUpperInvariant());
@@ -1270,11 +1281,11 @@ public static class CampScreens
                 Say(c, who, c.Text[Msg.CannotMemorise]);
                 break;
             }
-            var box = c.CokSpells is { } cokBox ? SpellLists.CokSlotBox(who, c.Text, cokBox)
+            var box = c.CokSpells is { } cokBox ? SpellLists.CokSlotBox(who, c.Text, cokBox, c.Memory)
                 : SpellLists.SlotBox(who, c.Text, (l, cls) => CampSpells.CotabSlots(who) ? c.Spells.SlotsLeftWord(who, l, cls) : c.Spells.SlotsLeft(who, l, cls));
             SlotMessage(c, box, shown ? c.LastPage : null);
             shown = drawn = true;
-            var (spell, _) = SpellPage(c, CampSpells.ListKind.SpellBook, Msg.MemoriseAction, SlotLines(c, who), place, box);
+            var (spell, _) = SpellPage(c, CampSpells.ListKind.SpellBook, Msg.MemoriseAction, SlotLines(c, who, box), place);
             if (spell == 0)
                 break;
             if (c.CokSpells is { } cokMark)
@@ -1306,7 +1317,7 @@ public static class CampScreens
             for (int i = 0; i < box.Count; i++)
             {
                 var l = box[i];
-                if (i == 1) // the words through 0x77F8 (word-wrapped, typed)
+                if (l.Glyphs) // the words through 0x77F8 (word-wrapped, typed); CoK's box has none
                     w.PrintIn(TextWindow.Left, l.Row, TextWindow.Right, TextWindow.Bottom, l.Text, true, l.Colour);
                 else
                     w.Put(l.Row, l.Column, l.Text, l.Colour);
@@ -1360,9 +1371,16 @@ public static class CampScreens
     }
 
     /// <summary>0x17DD5: its heading and, per class with slots, its free slots of levels 1–3 (blank without a slot).</summary>
-    private static List<ListLine> SlotLines(CampContext c, EclCharacter who)
+    /// <remarks>CoK's come from its own box (<see cref="SpellLists.CokSlotBox"/>): its slot bytes and classes differ.</remarks>
+    private static List<ListLine> SlotLines(CampContext c, EclCharacter who, IReadOnlyList<WindowLine> box)
     {
         var lines = new List<ListLine> { new(who.Name.ToUpperInvariant() + " " + c.Text[Msg.CanMemorise], 10, 1) };
+        if (c.CokSpells is not null)
+        {
+            foreach (var row in box.Skip(1).GroupBy(l => l.Row).OrderBy(g => g.Key))
+                lines.Add(new(row.Aggregate("", (s, l) => s.PadRight(l.Column - 1) + l.Text), 10, 1));
+            return lines;
+        }
         bool cotab = CampSpells.CotabSlots(who);
         for (int cls = 0; cls <= (cotab ? 2 : 1); cls++)
         {
@@ -1585,11 +1603,11 @@ public static class CampScreens
                 Hotkeys = keys,
                 Animates = true, // 0x19006
                 // SotSB's Order tpov_00e1:1ad8 moves the member with Up / Down (0x48 / 0x50) where PoR and Curse test
-                // Home / End (0x47 / 0x4F) (docs/re/sotsb-town.md section 2)
-                UpAnswer = c.Sotsb && mode == 1 ? ChoiceRequest.PreviousMember : null,
-                DownAnswer = c.Sotsb && mode == 1 ? ChoiceRequest.NextMember : null,
+                // Home / End (0x47 / 0x4F) (docs/re/sotsb-town.md section 2); CoK's tpov_009a:1fc1 too
+                UpAnswer = c.ArrowMembers && mode == 1 ? ChoiceRequest.PreviousMember : null,
+                DownAnswer = c.ArrowMembers && mode == 1 ? ChoiceRequest.NextMember : null,
                 // Select (mode 0): tpov_00e1:1b55 passes every extended key to the member pick tpov_0100:39ae.
-            }.SotsbMembers(c.Sotsb && mode == 0)) is int a ? a : items.Count - 1;
+            }.SotsbMembers(c.ArrowMembers && mode == 0)) is int a ? a : items.Count - 1;
             if (i is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember || i <= TradeContext.MemberPick)
             {
                 if (mode == 0)

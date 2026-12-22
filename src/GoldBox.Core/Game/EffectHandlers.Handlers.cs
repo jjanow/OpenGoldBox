@@ -471,6 +471,8 @@ public sealed partial class EffectHandlers
     /// <summary>0xFC78: the missile a creature shoots (START 0x3A2B) or, without one, its weapon; null unarmed.</summary>
     private byte[]? MissileOf(EclCharacter a)
     {
+        if (Cok && CokEquipment is not null)
+            return CokMissileOf(a); // tpov_0065:13a9 on the record's slots
         if (Items is null)
             return null;
         var eq = FightRules.Equipment(a, Items);
@@ -487,7 +489,11 @@ public sealed partial class EffectHandlers
     private void DodgeMissile(EclCharacter c, byte chance)
     {
         var a = Current;
-        if (a is null || Items is null || FightRules.Equipment(a, Items)[FightRules.SlotWeapon] is null)
+        if (a is null)
+            return;
+        // CoK's tpov_0065:1330 reads the readied weapon's pointer on the record (+0x147)
+        if (Cok && CokEquipment is { } slots ? slots(a)[0] is null
+            : Items is null || FightRules.Equipment(a, Items)[FightRules.SlotWeapon] is null)
             return;
         if (Geometry is null)
         {

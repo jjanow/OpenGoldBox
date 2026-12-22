@@ -139,6 +139,22 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
     }
 
     /// <summary>
+    /// CoK's missile <c>tpov_0088:2beb</c> (read s227): Curse's pictures and holds by CoK's own item types (+0x2E):
+    /// 5, 7, 0x0C, 0x1E the arrow (cell 0x0D + block), 10 ms; 2, 3, 6 the four frames of COMSPR 3
+    /// (<c>tpov_00e6:1b5b</c>(0x10)) and 0x36, 0x37 those of COMSPR 4 (0x11), 50 ms; 0x1C, 0x1D, 0x43 COMSPR 8
+    /// (cell 0x15), 10 ms; any other COMSPR 7 (0x14), 20 ms. The flight is <c>tpov_00e6:1ba6</c>.
+    /// </summary>
+    public static FlightAnimation MissileCok(int fromX, int fromY, int toX, int toY, byte itemType, int direction) =>
+        MissileCotab(fromX, fromY, toX, toY, itemType switch
+        {
+            5 or 7 or 0x0C or 0x1E => 9,  // Curse's arrow
+            2 or 3 or 6 => 2,             // the spinning group
+            0x36 or 0x37 => 0x55,
+            0x1C or 0x1D or 0x43 => 0x2F,
+            _ => 0,                       // no group
+        }, direction);
+
+    /// <summary>
     /// PoD <c>tpov_00ec:3e76</c>(direction, slot) (read s211): one frame of icon slot <paramref name="slot"/> turned to
     /// direction d through <c>tpov_00ec:1cbc</c>(slot', second, item, mirror): d even → slot + d mod 4, the second picture
     /// for d ≥ 4; d odd → slot + 1, the second picture for 3 and 5, mirrored for 5 and 7 (Curse's arrow, on any slot).

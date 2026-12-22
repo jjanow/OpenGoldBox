@@ -8,7 +8,9 @@ namespace GoldBox.Core.Game;
 // emulation: tools/scripts/por_items_oracle.py runs the loop 0x21F32 whole (ItemsPageProgramTests).
 
 /// <summary>0x2250A's refusals, in the code it keeps in [bp−2] (the last test that fails wins: hands, slot, class).</summary>
-public enum ReadyRefusal { None = 0, WrongClass = 1, SlotTaken = 2, HandsFull = 3, Cursed = 4 }
+public enum ReadyRefusal { None = 0, WrongClass = 1, SlotTaken = 2, HandsFull = 3, Cursed = 4,
+    /// <summary>CoK's own two (<see cref="CokItems.Ready"/>): "Wrong Magical Order", "Usable Only By Kender".</summary>
+    WrongOrder = 5, KenderOnly = 6 }
 
 /// <summary>
 /// What Ready did: the refusal; for <see cref="ReadyRefusal.SlotTaken"/> the item in the slot the message names

@@ -12,6 +12,8 @@ public class TestFolderPruneTests
     [InlineData("pod-module-0123456789abcdef-0123456789ab-{0}")]
     [InlineData("pod-amiga-art-sound-0123456789abcdef-0123456789ab-{0}")]
     [InlineData("sotsb-amiga-art-0123456789abcdef-0123456789ab-{0}")]
+    [InlineData("cok-module-0123456789abcdef-0123456789ab-{0}")]       // s227: not on the list, 670 MB piled up
+    [InlineData("some-later-game-0123456789abcdef-0123456789ab-{0}")] // any Import() name, by its shape
     [InlineData("pod-save-{0}")]
     [InlineData("pod-camp-load-{0}")]
     [InlineData("pod-chars-{0}")]
@@ -35,6 +37,37 @@ public class TestFolderPruneTests
         TestImportCache.Prune();
 
         Assert.False(Directory.Exists(dir), $"{Path.GetFileName(dir)} was kept");
+    }
+
+    /// <summary>A failed import and the loser of a race between two test processes leave no .import- folder (s227:
+    /// 1.4 GB of them in one afternoon).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_import_leaves_no_work_folder(bool fails)
+    {
+        var game = TestTemp.Create("test-");
+        string? work = null, final = null;
+        Exception? thrown = Record.Exception(() => final = TestImportCache.Import("prune-test", game, importer: (_, to) =>
+        {
+            work = to;
+            Directory.CreateDirectory(to);
+            File.WriteAllText(Path.Combine(to, "x"), "x");
+            if (fails)
+                throw new InvalidOperationException("import failed");
+            // the other process gets there first
+            string dir = TestTemp.Track(Path.Combine(TestImportCache.Root,
+                $"prune-test-{GoldBox.Data.Module.Por.PorModuleCache.Key(game, null)}-{TestImportCache.BuildKey}"));
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, GoldBox.Data.Module.ModuleManifest.FileName), "{}");
+            return new GoldBox.Data.Module.Por.PorImportReport();
+        }).Dir);
+        if (final is not null)
+            File.Delete(final + ".report.json");
+        Assert.Equal(fails, thrown is not null);
+        Assert.NotNull(work);
+        Assert.False(Directory.Exists(work));
+        Assert.Equal(!fails, final is not null && Directory.Exists(final));
     }
 
     [Fact]

@@ -15,9 +15,8 @@ profile `cok-1.2` (`PorRulesProfiles.Cok12`) and checks that each one encodes ba
 | Spell names | 0x2077 | 41-byte Pascal strings, id × 41; ids 1..107 | Curse's locator |
 | Page prompt | (PoR's locator) | | `PorProgram.PagePrompt` |
 
-`text/en.json` holds these only. The overlay's messages (menus, combat and effect lines) are not catalogued yet: no
-`CokTextCatalog` exists, so keys shared with SotSB/PoD are not paired [?] (follow-up: a `pod_text_catalog.py`-style
-pass over GAME.OVR).
+The overlay's messages (menus, combat and effect lines) are in `CokTextCatalog` (s227): each key's GAME.OVR file
+offset, paired with Curse's and SotSB's keys through the matched routines, so `text/en.json` holds them all.
 
 Spell names 57, 59..65 and 95..99 are empty strings (unused ids); 101..107 have cast class 2.
 
@@ -107,7 +106,7 @@ Read by the creation routine `tpov_00a4:06dd`; there is no document shape for th
 
 ## 5. Open ([?])
 
-Overlay text catalogue; ranger spell slots; documents for section 3's
+Ranger spell slots; documents for section 3's
 tables; thief race rows vs. CoK races.
 
 ## s218 result

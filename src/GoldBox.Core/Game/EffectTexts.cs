@@ -78,6 +78,11 @@ public static class EffectTexts
     /// (<c>tpov_00c2:4f95</c>, CS:4F7B), each shown under the caster's name.</summary>
     public const string CotabTeleports = "EffectMsg.CotabTeleports", CotabDeadlyCloud = "EffectMsg.CotabDeadlyCloud";
 
+    /// <summary>Lines of Curse's and CoK's high spells (GAME.OVR, Curse / CoK): Fear (84) 0x32A7A / 0x320DB, Fumble (86) 0x32D97 /
+    /// 0x323F8, Curse's Entangle (78) 0x32663 and Faerie Fire (79) 0x3271D.</summary>
+    public const string CotabTerror = "EffectMsg.CotabTerror", CotabClumsy = "EffectMsg.CotabClumsy",
+        CotabEntangled = "EffectMsg.CotabEntangled", CotabHighlighted = "EffectMsg.CotabHighlighted";
+
     /// <summary>PoD's Gate (126, <c>tpov_00bb:62b4</c>): "gates in" (CS:6293, through <c>tpov_00e2:21fc</c>'s effect
     /// message) and the caster's line "summons is not answered" (CS:629C), keys of PoD's catalog.</summary>
     public const string PodGatesIn = "EffectMsg.PodGatesIn", PodNotAnswered = "EffectMsg.PodNotAnswered";
@@ -88,7 +93,7 @@ public static class EffectTexts
         CotabSnakes, CotabStupid, CotabLostSpell, CotabUnaffected, CotabRunsAway, CotabConfused, CotabBerserk,
         CotabEnraged, CotabZapped, CotabDispelled, CotabResistsDispelEvil, CotabSuffocates, CotabGoesBerzerk,
         CotabParalyzed, CotabEngulfs, CotabHugs, CotabFlameType, CotabHotCold, CotabAbortSpell, CotabAbortYesNo,
-        CotabMiscasts, CotabTeleports, CotabDeadlyCloud, CotabGazes, CotabReflects, CotabStoned, CotabBreathes,
+        CotabMiscasts, CotabTeleports, CotabDeadlyCloud, CotabTerror, CotabClumsy, CotabEntangled, CotabHighlighted, CotabGazes, CotabReflects, CotabStoned, CotabBreathes,
         CotabSpitsAcid, CotabSpitsAndMisses, CotabBreathesAcid, CotabBreathesFire, CotabBitesFire, CotabThrowsLightning,
         CotabIsParalyzed, CotabDisintegrateRay, CotabDisintegrated, CotabStoneRay, CotabRayStoned, CotabDeathRay,
         CotabRayKilled, CotabWoundsYou, SotsbSwallowed, SotsbBelches, SotsbDigested, PodGatesIn, PodNotAnswered,
@@ -155,4 +160,39 @@ public static class EffectTexts
 
     /// <summary>The text key a spell's routine passes to 0x2C540, or null (an empty text: no message).</summary>
     public static string? ForSpell(int spell) => BySpell.TryGetValue(spell, out var k) ? k : null;
+
+    /// <summary>The ids above PoR's 67: the string each routine of Curse's table (DS:72BA) pushes for the resolution or the
+    /// effect add, read from the routines' code (s228). CoK runs the shared ones on the same ids.</summary>
+    private static readonly Dictionary<int, string> ByCotabSpell = new()
+    {
+        [69] = Protected,        // tpov_00c2:1e74, as 6
+        [73] = Affected,         // :4479
+        [77] = Affected,         // :1e3a, as 5
+        [78] = CotabEntangled,   // :46bb
+        [79] = CotabHighlighted, // :4777
+        [80] = Invisible,        // :47a4
+        [81] = Charmed,          // :47dc
+        [82] = CotabConfused,    // :486d
+        [84] = CotabTerror,      // :4ae2
+        [85] = Protected,        // :4c42
+        [86] = CotabClumsy,      // :4df6 (its slowed branch passes Slowed)
+        [88] = Protected,        // :4f4e
+        [90] = Animated,         // :2e19
+        [94] = Held,             // :2444, as 23
+        [100] = BestowCurse,     // :371b, as 44
+    };
+
+    /// <summary>CoK's 101..107 run routines of lower ids (DS:6E3A): the same lines; 104 has its own, 107 none.</summary>
+    private static readonly Dictionary<int, string> ByCokSpell = new()
+    {
+        [101] = Protected, // tpov_00ba:203e, as 6
+        [102] = Silenced,  // :26b2, as 25
+        [103] = Affected,  // :2004, as 5
+        [105] = Blessed,   // :1efb, as 1
+        [106] = Charmed,   // :20f8, as 10
+    };
+
+    /// <summary>The line of a spell in Curse, or in CoK (<paramref name="cok"/>); null: none.</summary>
+    public static string? ForCotabSpell(int spell, bool cok) =>
+        ByCotabSpell.TryGetValue(spell, out var k) || (cok && ByCokSpell.TryGetValue(spell, out k)) ? k : ForSpell(spell);
 }

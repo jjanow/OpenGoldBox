@@ -10,6 +10,25 @@ namespace GoldBox.Client.Tests;
 [Collection("PodHostScreens")]
 public class PodClientTests
 {
+    /// <summary>A damaged <c>module.json</c> is left to the common module check, whose message the main menu shows; it
+    /// must not end the program at this first look (s227).</summary>
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{}")]
+    public void A_damaged_module_is_not_opened_and_does_not_throw(string text)
+    {
+        var dir = Directory.CreateTempSubdirectory("gb-podbad-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "module.json"), text);
+            Assert.Null(PodModule.Open(ClientOptions.Parse(["--module", dir]), null, Path.GetTempPath()));
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
     [Fact]
     public void No_pod_run_opens_without_a_module_or_a_pod_folder()
     {

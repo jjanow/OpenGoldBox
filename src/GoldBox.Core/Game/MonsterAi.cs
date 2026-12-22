@@ -412,7 +412,10 @@ public sealed partial class MonsterAi : IFightController
             {
                 tries--;
                 // SotSB (tpov_00c9:3bf1): a carrier of 0x5B takes the lure, first in the list, on its first try.
-                int k = f.Sotsb && tries == 19 && SotsbLureListed(f, c, list) ? 1 : D(f, (byte)count);
+                // CoK (tpov_0088:3f9f): the same for the kender who yelled (DS:71A7), first in the list.
+                bool lured = tries == 19 && (f.Sotsb ? SotsbLureListed(f, c, list)
+                    : f.Cok && list[0] is { } first && ReferenceEquals(first, f.CokYeller) && c.HasEffect(Fight.CokYellEffect));
+                int k = lured ? 1 : D(f, (byte)count);
                 if (list[k - 1] is not { } e)
                     continue;
                 if ((relaxed && f.State.IgnoreObstacles) || CanTarget(f, c, e))
@@ -787,6 +790,8 @@ public sealed partial class MonsterAi : IFightController
                     byte spell = item[0x3D];
                     if (FightSpells.IsScroll(f.Items, item) || item[0x3E] >= 0x80 || item[CombatRules.ItemEquipped] == 0 || spell == 0)
                         continue;
+                    // Curse and CoK too (tpov_005a:04aa; CoK tpov_005b:0599-05a7), though their Use (tpov_00af:2478,
+                    // tpov_00a8:24d7) casts the power unshifted: the AI weighs another spell than the item casts.
                     if (spell > 0x38)
                         spell -= 0x17;
                     if (DecideCast(f, c, spell, priority))
@@ -1041,7 +1046,8 @@ public sealed partial class MonsterAi : IFightController
     /// </summary>
     public void Toggle(Fight f, EclCharacter c, byte[] item)
     {
-        var r = ItemCommands.Ready(f.Items, c, item, FightItemScreens.InFight, ItemHandler);
+        var r = f.Cok ? CokItems.ReadyInFight(c, item, f.Items, ItemHandler) // tpov_00a8:1ea7
+            : ItemCommands.Ready(f.Items, c, item, FightItemScreens.InFight, ItemHandler);
         if (r.Message)
             ReadyNotice?.Invoke(c, FightItemScreens.Notice(r.Refusal), r.Refusal == ReadyRefusal.SlotTaken ? r.InTheWay : item);
     }

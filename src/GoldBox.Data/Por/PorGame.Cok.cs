@@ -21,6 +21,17 @@ public sealed partial class PorGame
     public const ushort CokStartLevel = 3;
 
     /// <summary>
+    /// The level word $4CF4 as the camp's Alter > Level reads and writes it (<c>tpov_009a:2272</c>: N S V A C store 1–5;
+    /// Escape or a member key keeps it). LOADMON reads the same word (<see cref="CokEclMonsters.Level"/>); a stored value
+    /// outside 1–5 (which scales nothing) reads as the nearest level.
+    /// </summary>
+    public DifficultyLevel CokLevel
+    {
+        get => (DifficultyLevel)Math.Clamp(SotsbSaveGame.Stored(Memory, CokDifficultyCell) - 1, 0, 4);
+        set => SotsbSaveGame.Store(Memory, CokDifficultyCell, (ushort)((int)value + 1));
+    }
+
+    /// <summary>
     /// CoK's new-game cells on top of Curse's (<see cref="CotabNewGame"/>): start-up <c>tpov_0061:005b</c> and the reset
     /// after the area loop <c>tpov_0061:0843</c> both clear the 0x800-byte globals and then store the level word
     /// $4CF4 := 3 and the three moon phases := 2 (<c>:0413</c>, <c>:0980</c>; <see cref="CokMoons.Start"/>); the day
@@ -103,8 +114,8 @@ public sealed partial class PorGame
     /// <summary>
     /// CoK's host parts, the one entry point (s220 lanes X and W, joined by Z1): the level word LOADMON reads; LoadChar's /
     /// ADDNPC's recalculations <c>tpov_00e6:0d20</c> / <c>tpov_00f7:0433</c> (<see cref="CokRecalc.Attach"/>, a game
-    /// folder's data segment; a module's rules files do not carry their tables [?]: the records stay as stored, with a
-    /// diagnostic), the outside engine's recalculation, and the item handler <c>tpov_00a8:1d96</c> that ROB's and
+    /// folder's data segment or a module's, <c>CokRecalcRules</c>; a module imported before s227 has none: the records
+    /// stay as stored, with a diagnostic), the outside engine's recalculation, and the item handler <c>tpov_00a8:1d96</c> that ROB's and
     /// DESTROY ITEMS' unready runs (<see cref="EclVm.CokItemHandler"/>, <see cref="CokItems.Handler"/>).
     /// </summary>
     private void WireCok(FightKit? kit)
@@ -168,7 +179,7 @@ public sealed partial class PorGame
     /// <summary>
     /// CoK's main-menu Load of <paramref name="savePath"/> (<see cref="LoadCokSave"/>), <paramref name="started"/>, then
     /// the area loop's entry as a load (<see cref="RunSotsbBegin"/>: <see cref="EclVm.RunLoadedGame"/>; CoK's area loop
-    /// entry not read [?], SotSB's order taken).
+    /// tpov_003e:3c28 is Curse's step for step, ledger).
     /// </summary>
     public static PorGame FromCokSave(IGameContent content, PorViewArt art, string savePath, PorPlayer player, uint seed,
         Action<PorGame>? started = null)

@@ -33,8 +33,9 @@ Pascal order (who, t) and (who, type, bonus): the last parameter is lowest on th
   `:0352` and the record itself to `:04f3` (`:071e`).
   Code: `EffectHandlers.CokClasses` / `CokTrigger` / `CokMagicResistance` (EffectHandlers.CokI.cs), reached through
   `EffectHandlers.Trigger` when `Cok`; the explore rolls go through `rules.CotabEffectTrigger`. Oracle:
-  `tools/scripts/cok_effects_oracle.py`, `CokEffectsProgramTests`. The casting level is not wired in the fight
-  (`CasterLevel` unset: level 0 with a diagnostic) `[?]`.
+  `tools/scripts/cok_effects_oracle.py`, `CokEffectsProgramTests`. The casting level is `FightSpells.CokCasterLevel`, in and out
+  of a fight. The program has one save routine; `CokExploreRolls.MoonBonus` gives its moon part to both of ours (s227:
+  fight saves had missed it).
 Code: `CokExploreRolls.ToHit` / `.Save`, wired into the `CokEclRules` seams in `EclVm.Cok.cs`.
 
 ## 3. Thief skills tpov_00f7:0b9f

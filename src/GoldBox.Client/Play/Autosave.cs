@@ -48,6 +48,8 @@ public sealed class Autosave(ClientSettings settings)
             snap = (slot, kind) => player.WriteAutosave(cotab, slot, kind);
         else if (player.SotsbSnapshot('1') is { } sotsb)
             snap = (slot, kind) => player.WriteAutosave(sotsb, slot, kind);
+        else if (player.CokSnapshot('1') is { } cok)
+            snap = (slot, kind) => player.WriteAutosave(cok, slot, kind);
         else if (game is GoldBox.Data.Pod.PodGame { Memory.Party.Members.Count: > 0 } pod && pod.Save(SaveBook.BuildLetter('1')) is var save)
             snap = (slot, kind) => player.WriteAutosave(save, slot, kind);
         if (snap is null)

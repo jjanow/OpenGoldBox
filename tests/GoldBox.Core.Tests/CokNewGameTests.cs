@@ -56,6 +56,58 @@ public sealed class CokNewGameTests
         Assert.NotEqual(EclStopReason.Fault, g.EntryRun.Reason);
     }
 
+    /// <summary>Camp's Alter, Level (tpov_009a:2272) stores the pick 1..5 in $4CF4, the word LOADMON reads
+    /// (<see cref="CokEclMonsters.Level"/>); the Client sets it through <see cref="PorGame.CokLevel"/>.</summary>
+    [CokFact]
+    public void Alter_level_sets_the_word_loadmon_reads()
+    {
+        var (g, _) = NewGameWithShippedParty();
+        Assert.Equal(DifficultyLevel.Veteran, g.CokLevel);
+        for (int i = 0; i < 5; i++)
+        {
+            g.CokLevel = (DifficultyLevel)i;
+            ushort word = g.Memory.Read(PorGame.CokDifficultyCell);
+            Assert.Equal(i + 1, word); // Novice 1 .. Champion 5
+            Assert.Equal((DifficultyLevel)i, CokEclMonsters.Level(word));
+            Assert.Equal((DifficultyLevel)i, g.CokLevel);
+        }
+    }
+
+    /// <summary>View's money (tpov_00a8:0d74 entries, :0667 lines, :2c75 Trade, :2fe2 Drop, tpov_00b3:09fa / the transfer):
+    /// the seven words 0xEB + 2k; silver (0) counts for the entries but no list shows it; Heal and Cure never.</summary>
+    [Fact]
+    public void View_offers_and_moves_coks_coins()
+    {
+        EclCharacter New()
+        {
+            var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+            c[CreatureField.InPlay] = 1;
+            return c;
+        }
+        var (a, b) = (New(), New());
+        Assert.Equal([ViewEntry.Exit], FightItemScreens.ViewEntriesCok(a, 2));
+        a[CreatureField.Class] = 3; // Curse's paladin number: no Heal, no Cure on CoK
+        a[CreatureField.CureDiseaseUses] = 2;
+        a.SetWord(0xEB, 7);
+        Assert.Equal([ViewEntry.Trade, ViewEntry.Drop, ViewEntry.Exit], FightItemScreens.ViewEntriesCok(a, 2));
+        Assert.Equal([ViewEntry.Drop, ViewEntry.Exit], FightItemScreens.ViewEntriesCok(a, FightItemScreens.InFight));
+        Assert.Empty(FightItemScreens.KindsHeld(a));
+        a.SetWord(0xF3, 300);
+        a.SetWord(0xF7, 2);
+        a.SetWord(0x17D, 309);
+        Assert.Equal([4, 6], FightItemScreens.KindsHeld(a));
+        Assert.Equal([1, 2, 3, 4, 5, 6], FightItemScreens.CoinOrder(a));
+        Assert.True(TradeRules.GiveCoins(a, b, 4, 100, 0));
+        Assert.Equal((200, 209, 100, 100), (a.Word(0xF3), a.Word(0x17D), b.Word(0xF3), b.Word(0x17D)));
+        Assert.False(TradeRules.GiveCoins(a, b, 4, 1401, 0)); // above 1500
+        var pool = new uint[7];
+        FightItemScreens.DropCoins(a, 4, 200, FightItemScreens.InShop, pool);
+        Assert.Equal((0, 9, 200u), (a.Word(0xF3), a.Word(0x17D), pool[4]));
+        FightItemScreens.DropCoins(a, 6, 2, 2, pool);
+        Assert.Equal(0u, pool[6]);
+        Assert.False(TradeRules.HasMoney(a)); // only silver left
+    }
+
     private sealed class NoUi : IAreaUi
     {
         public DoorAction? ChooseDoorAction(DoorBarrier barrier, IReadOnlyList<DoorAction> choices) => null;

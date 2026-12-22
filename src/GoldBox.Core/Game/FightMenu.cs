@@ -829,6 +829,10 @@ public sealed partial class FightMenu
     /// "done", or null when it leaves "done" as it was.</summary>
     internal Func<EclCharacter, bool?>? AttackByMoveSeam { get; set; }
 
+    /// <summary>[Test seam] Replaces the sweep test of <see cref="AttackByMove"/> (CoK <c>tpov_0088:0fce</c>) as the attack
+    /// oracle's trap does.</summary>
+    internal Func<EclCharacter, bool>? SweepSeam { get; set; }
+
     /// <summary>
     /// 0xA54C: attack the creature moved into. A ranged weapon that is not throwable can't ("not with that weapon").
     /// Else the attack-ally check; then +0x0A = the defender, the sweep when it applies (done), else the note-direction
@@ -847,7 +851,7 @@ public sealed partial class FightMenu
         if (!CanAttack(defender))
             return;
         Record.Other = defender;
-        if (SweepAttack.Try(Fight, c, defender, Notice))
+        if (SweepSeam?.Invoke(defender) ?? SweepAttack.Try(Fight, c, defender, Notice))
         {
             done = true;
             return;
@@ -976,7 +980,7 @@ public sealed partial class FightMenu
     private bool AimAt(int range, bool attack, bool squareMode, out EclCharacter? result, out (int X, int Y)? square)
     {
         bool done = PodAiming ? PodAimAt(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.PodAim.cs
-            : Sotsb ? SotsbAim(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.SotsbAim.cs
+            : Sotsb || Fight.Cok ? SotsbAim(range, attack, squareMode, _cotabAimTakesCreature, out result, out square) // FightMenu.SotsbAim.cs
             : AimLoop(range, attack, squareMode, out result, out square);
         if (attack)
             Fight.AimEnded?.Invoke(Creature); // 0x15D53's end (0x15FC2–0x15FD4): row 23 cleared in attack mode
@@ -1461,11 +1465,22 @@ public sealed partial class FightMenu
             return (true, list, null);
         }
         int picks = (Fight.Spells is FightSpells f2 ? f2.Table[spell].Area & 3 : 0) + 1;
+        bool cok = Fight.Cok;
         while (picks > 0)
         {
             if (AimOnce(false, out _) is not { } t)
             {
+                if (cok)
+                    break; // CoK tpov_0088:2337: a cancelled aim ends the picks
                 picks--;
+                continue;
+            }
+            if (cok && ReferenceEquals(t, c) && (targets.Contains(t) || FightSpells.CokPickRefuses(spell, c, t)))
+            {
+                // CoK tpov_0088:2337: the caster refused (always for spells 0x17 and 0x31) has its own line, CS:2320
+                Notice(FightNotice.SotsbCannotTargetSelf, t);
+                if (Reject())
+                    break;
                 continue;
             }
             if (targets.Contains(t))

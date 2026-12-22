@@ -77,3 +77,13 @@ when none). Oracle `tools/scripts/cok_turn_oracle.py` runs both for real (1200 c
 MON1..3CHA is 12 (Skeletal Dragon), so row 13 is never read; a column above 12 on row 12 reads past the table
 (DS:04ED on), which the kit does not carry `[?]` (the port throws there). Wired: the CoK kit fills
 `MonsterAi.CokTurnTarget` / `CokTurn` (`FightKit.CokTurn.cs`) and the menu's Turn calls `CokTurnUndead.Run`.
+
+## Aim, Target and the AI's target search (s227)
+
+Aim `tpov_0088:3b80` (menu `:3026`, walk `:33ce`, list `:38d2`, step `:39ad`) is SotSB's code (`FightMenu.SotsbAim`)
+on CoK's own tests (`FightMenu.CokAim.cs`): the list keeps only creatures the aimer can target (`:11d4`), and the arrow
+and bolt types are 0x1E and 0x0C (`BaseItemTable.WithCokTypes`). In attack mode the square handed back is the target's.
+The enemy count `tpov_00e6:26e2` is Curse's `tpov_00ed:25e0` plus a tail: with effect 0x5B on the searcher the yeller
+(DS:71A7) trades places with the first entry. The search `:3f9f` then takes entry 1 without the roll on its first try.
+Alt-X `:41e2` compares ParamStr(2) with DS:896A (copied at start-up from DS:16ED). Oracle `tools/scripts/cok_aim_oracle.py`
+(`aim.json`), test `CokAimProgramTests`.

@@ -106,6 +106,17 @@ public static class ShellShop
 
     public static readonly IReadOnlyList<string> Words = ["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "AMMO", "EXIT"];
 
+    /// <summary>APPRAISE on a line that would run past the 40 columns (all eight words are 43).</summary>
+    public const string ShortAppraise = "APPR";
+
+    /// <summary>The words of <paramref name="offered"/>: <see cref="Words"/>, APPRAISE shortened when the line is too
+    /// long for the screen. The first letters, and so the keys, stay.</summary>
+    public static IReadOnlyList<string> Line(IReadOnlyList<Entry> offered)
+    {
+        bool tooLong = offered.Sum(o => Words[(int)o].Length + 1) - 1 > 40;
+        return [.. offered.Select(o => tooLong && o == Entry.Appraise ? ShortAppraise : Words[(int)o])];
+    }
+
     public const string BuyWord = "BUY", BuyPrompt = "BUY:";
 
     public static IReadOnlyList<Entry> Offered(bool money, bool ammo) =>
@@ -123,7 +134,8 @@ public static class ShellShop
         while (true)
         {
             var offered = Offered(v.PoolMoney(), v.Ammo is not null);
-            var e = ShellVenue.Pick(ui, offered, o => Words[(int)o], lit, v.MemberKey);
+            var line = Line(offered);
+            var e = ShellVenue.Pick(ui, offered, o => line[offered.ToList().IndexOf(o)], lit, v.MemberKey);
             if (e is null)
                 continue;
             lit = e;

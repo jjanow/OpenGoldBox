@@ -26,6 +26,9 @@ public sealed class ClientResources
 
     /// <summary>PoD's name routine (<c>tpov_00ec:0484</c>, <see cref="GoldBox.Core.Game.PodItemNames"/>).</summary>
     public bool PodItemNames { get; init; }
+
+    /// <summary>CoK's name routine (<c>tpov_00e6:0488</c>, <c>ItemNames.Compose</c>'s <c>cok</c>).</summary>
+    public bool CokItemNames { get; init; }
     public Func<byte, bool> IsScroll { get; init; } = _ => false;
     /// <summary>The ITEMS table (the stat recalculation START 0x1758 reads the readied items' base bytes), or null.</summary>
     public BaseItemTable? ItemTypes { get; init; }
@@ -58,6 +61,12 @@ public sealed class ClientResources
     public Func<int, string?> Alignment { get; init; } = _ => null;
     public Func<int, string?> ClassName { get; init; } = _ => null;
     public Func<int, string?> StatusName { get; init; } = _ => null;
+
+    /// <summary>CoK's class line parts by record byte (deity 0x5D, robe 0x5E, order 0x5C; <c>tpov_00a8:00a3</c>,
+    /// <see cref="GoldBox.Data.Cok.CokTextCatalog"/>), or null.</summary>
+    public Func<int, string?> CokDeity { get; init; } = _ => null;
+    public Func<int, string?> CokRobe { get; init; } = _ => null;
+    public Func<int, string?> CokOrder { get; init; } = _ => null;
     public Func<int, string?> SheetCoin { get; init; } = _ => null;
 
     /// <summary>The spell table (Core's reader), or null without the program.</summary>
@@ -122,7 +131,10 @@ public sealed class ClientResources
                 && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)),
             SotsbItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Sotsb,
             PodItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Pod,
-            IsScroll = items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
+            CokItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Cok,
+            // CoK: tpov_00ba:5728 goes by type (0x27, 0x28); both have slot 10 in its ITEMS
+            IsScroll = dir.Game == GoldBox.Data.Games.GameProfiles.Cok ? t => t is 0x27 or 0x28
+                : items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
             TempleNames = program?.TempleNames() ?? (keyed is not null
                 // SotSB has an eleventh row, Exit (DS:02E6)
@@ -146,6 +158,9 @@ public sealed class ClientResources
             Alignment = Named(AlignmentDs, 17, CotabTextCatalog.AlignmentKey),
             ClassName = Named(ClassDs, 27, CotabTextCatalog.ClassKey),
             StatusName = Named(StatusDs, 13, CotabTextCatalog.StatusKey),
+            CokDeity = k => keyed?.GetValueOrDefault(GoldBox.Data.Cok.CokTextCatalog.DeityKey + k),
+            CokRobe = k => keyed?.GetValueOrDefault(GoldBox.Data.Cok.CokTextCatalog.RobeKey + k),
+            CokOrder = k => keyed?.GetValueOrDefault(GoldBox.Data.Cok.CokTextCatalog.OrderKey + k),
             SheetCoin = Named(SheetCoinDs, 11, CotabTextCatalog.CoinKey), // Curse: DS:0F95 ("Platinum"; PoR "PP")
             Spells = program?.Spells(),
             HallTexts = new HallText(program),

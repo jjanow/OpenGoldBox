@@ -1,0 +1,34 @@
+{
+ "tpov_0088:0000": [
+  "P",
+  "P only because the live CoK item table still has Curse's arrow and bolt types here: bows and crossbows get the wrong attacks left in play until lane A's 41fc8956 (WithCokTypes) is merged; W then, nothing else missing. Reason: the round start calls 0e80. program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section round (300 cases): CokSpellPickProgramTests.Round_start_0000_matches_the_program = Fight.BeginRoundCok (Curse's steps + cast allowed 0 from the probe tpov_0116:0c9d); live: PorGame.cs:195 kit.Create -> EncounterHost.cs:488 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:142 BeginRoundCok"
+ ],
+ "tpov_0088:033e": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section hit (500 cases): CokSpellPickProgramTests.Hit_033e_matches_the_program = Fight.HitCotab with Cok; two bugs fixed: a lost spell also ends the defender's actions, a status 10 defender stays on the map; text and drawing trapped; live: PorGame.cs:195 kit.Create -> EncounterHost.cs:488 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.cs:604 MakeAttackCotab -> RollAttacksCok -> Fight.CokAttack.cs:190 HitCotab"
+ ],
+ "tpov_0088:0e80": [
+  "P",
+  "P only because the live CoK item table still has Curse's arrow and bolt types here: bows and crossbows get the wrong attacks left in play until lane A's 41fc8956 (WithCokTypes) is merged; W then, nothing else missing. program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section recalc (800 cases): CokSpellPickProgramTests.Attacks_left_0e80_match_the_program = FightRules.RecalcAttacksLeft(cotab: true), with arrow type 0x1E and bolt type 0x0C, set by the test through WithSotsbTypes (the same numbers); live: PorGame.cs:195 kit.Create -> EncounterHost.cs:488 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:142 -> FightRules.BeginRound; also MonsterAi.cs:1013"
+ ],
+ "tpov_0088:1a45": [
+  "W",
+  "body read against Curse's tpov_008d:19db (s227 H): the added branches are the spent-ammo part (FightRules.DropSpentWeaponCok, CokDropProgramTests, cok_c1_drop_oracle.py) and the own-weapon missile types 0x1C / 0x1D for Curse's 0x2F / 0x65 (drawing and sound only; fixed, CokPlayerPickTests.The_readied_weapon_itself_flies_for_types_1C_and_1D); the attack :1579 has its own W row; live: PorGame.cs:195 kit.Create -> EncounterHost.cs:488 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> MonsterAi / FightMenu.cs:855 Fight.Attack -> Fight.cs:604 MakeAttackCotab; drawing only: a flight still uses Curse's picture and sound sets (tpov_0088:2beb, graded N)"
+ ],
+ "tpov_0088:1eed": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section cure (500 cases: 322 living, 126 bodies, 52 none): CokSpellPickProgramTests.Cure_target_1eed_matches_the_program = FightSpells.CureTarget; live: MonsterAi.cs:736 FindCureTarget -> FightSpells.Ai.cs:74 CureTarget (fight chain as tpov_0088:0000)"
+ ],
+ "tpov_0088:210b": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section pick (1088 cases, called for real from :2337, the target search :3f9f trapped): CokSpellPickProgramTests.Computer_pick_2337_and_aim_210b_match_the_program = FightSpells.AimAuto; Dimension Door (0x53) aims at nothing unless CotabAsProgram (original bug, fixed s111); live: MonsterAi.cs:838 CastAuto -> FightSpells.Ai.cs:230 -> PickAuto -> AimAuto"
+ ],
+ "tpov_0088:2337": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section pick (1088 cases, 528 with an old target: targets, multi flag, aimed square, search flags, dice): CokSpellPickProgramTests.Computer_pick_2337_and_aim_210b_match_the_program = FightSpells.PickAuto; fixed for CoK: a failed aim ends the picks, spells 0x17 / 0x31 refuse the caster, mode 5 costs and aimed square; player side (FightMenu.AimSpell) read and unit tested (CokPlayerPickTests), not run in the oracle; its mode 5 square after a repeated aim differs, with no effect: neither user of mode 5 (0x4F tpov_00ba:42de, empty; 0x51 :42f3 with hold loop :1cbd) reads DS:710F; live: MonsterAi.cs:838 CastAuto -> FightSpells.Ai.cs:230 PickAuto; FightMenu.cs:1191 / 1387 AimSpell"
+ ],
+ "tpov_0088:28bd": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section postpone (900 cases): CokPostponeProgramTests.The_casting_time_matches_tpov_0088_28bd = FightSpells cast step + Fight.Postpone; through CastAuto on the real spell table: .The_computers_cast_on_the_real_table_moves_the_caster; bug fixed: the caster was never put back into the turn order; the walk past a full order (slot 0x49) stops, original-bugs.md; live: MonsterAi.cs:838 CastAuto -> FightSpells.cs:389 Fight.Postpone; FightMenu.cs:1352"
+ ]
+}

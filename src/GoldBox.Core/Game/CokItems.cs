@@ -48,11 +48,13 @@ public static class CokItems
     /// readied item: unreadied or cursed), the message and for <see cref="Message.AlreadyUsing"/> the item named.</summary>
     public readonly record struct Result(int Code, Message Message, byte[]? InTheWay)
     {
-        /// <summary>The shell's refusal (order and kender count as the class's).</summary>
+        /// <summary>The shell's refusal.</summary>
         public ReadyRefusal Refusal => Message switch
         {
             Message.Cursed => ReadyRefusal.Cursed,
-            Message.WrongClass or Message.WrongOrder or Message.KenderOnly => ReadyRefusal.WrongClass,
+            Message.WrongClass => ReadyRefusal.WrongClass,
+            Message.WrongOrder => ReadyRefusal.WrongOrder,
+            Message.KenderOnly => ReadyRefusal.KenderOnly,
             Message.AlreadyUsing => ReadyRefusal.SlotTaken,
             _ => Code == 3 ? ReadyRefusal.HandsFull : ReadyRefusal.None,
         };
@@ -149,6 +151,18 @@ public static class CokItems
     public static Result Unready(EclCharacter c, byte[] item, Action<bool, byte[]>? handler) =>
         item[0x34] == 0 ? new(-1, Message.None, null)
             : Ready(c, item, new byte[]?[13], static (_, _) => 0, 0, handler);
+
+    /// <summary>
+    /// CoK's Ready in a fight (DS:4B49 = 5) for every caller there: the AI's readying <c>tpov_005b:1608</c>, the Items
+    /// page and the WEAPON SETS swaps. <paramref name="handler"/> is the fight's item handler (creature, item, removed).
+    /// </summary>
+    public static ReadyResult ReadyInFight(EclCharacter c, byte[] item, BaseItemTable items,
+        Action<EclCharacter, byte[], bool>? handler)
+    {
+        var r = Ready(c, item, Equipment(c, items), (t, b) => items[t, b], FightMode,
+            handler is null ? null : (readied, it) => handler(c, it, !readied));
+        return new(r.Refusal, r.InTheWay, r.Message != Message.None);
+    }
 
     /// <summary>
     /// CoK <c>tpov_00a8:1d96</c>(readied, item) on <paramref name="c"/> (DS:6096), by the item's kind +0x3E AND 0x7F:

@@ -388,13 +388,14 @@ public sealed partial class Fight
     /// message (the word at START CS:0x321D through the nested 0x2233; DOSBox-X s30: on row 24 at once, cleared after
     /// the game-speed pause), shown through <see cref="Guarded"/>. SotSB's (<c>tpov_0151:2e3b</c>, the Done menu
     /// <c>tpov_0089:1614</c> and the AI's finish <c>tpov_0090:1125</c>; run under emulation s161, <c>--aistep</c>): the
-    /// actions end, and only a creature not forced to flee (combat +0x10 = 0) gets +7 = 1 and the message. Curse's
+    /// actions end, and only a creature not forced to flee (combat +0x10 = 0) gets +7 = 1 and the message. CoK's
+    /// (<c>tpov_00e6:29b3</c>, <c>cok_menu_oracle.py</c>) has the same test. Curse's
     /// (<c>tpov_00ed:2833</c>, run with +0x10 = 1 in <c>cotab_menu_oracle.py</c>) and PoR's have no such test.
     /// </summary>
     public void Guard(EclCharacter c)
     {
         FightRules.EndActions(Record(c));
-        if (Sotsb && Record(c)[MonsterAi.ForcedFlee] != 0)
+        if ((Sotsb || Cok) && Record(c)[MonsterAi.ForcedFlee] != 0)
             return;
         Record(c)[CombatRecord.Guarding] = 1;
         Guarded?.Invoke(c);
@@ -451,8 +452,8 @@ public sealed partial class Fight
     {
         Record(c).InitiativeValue = initiative;
         _delayed = true;
-        if (Sotsb)
-            PostponeSotsb(c); // tpov_00c9:2558: back into the turn order by its new initiative
+        if (Sotsb || Cok)
+            PostponeSotsb(c); // tpov_00c9:2558 (CoK tpov_0088:2a22): back into the turn order by its new initiative
     }
 
     private bool _delayed;
@@ -493,6 +494,9 @@ public sealed partial class Fight
     /// <summary>[Test seam] Curse only: replaces the attack <c>tpov_008d:19db</c> as the move oracle's trap does
     /// (attacker, defender, from behind).</summary>
     internal Func<EclCharacter, EclCharacter, bool, FightRules.AttackOutcome>? MakeAttackSeam { get; set; }
+
+    /// <summary>Tests: the ammunition the attack behind <see cref="MakeAttackSeam"/> was given.</summary>
+    internal Action<byte[]?>? AttackAmmoSeam;
 
     /// <summary>
     /// A melee attack as the menu's move-into and the AI make it: <see cref="NoteAttackDirection"/>, then MakeAttack
@@ -557,7 +561,7 @@ public sealed partial class Fight
         else
         {
             State.Sound.Cue(Sound.SoundCue.MissileIn); // tpov_008d:2bf1 entry
-            State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : CotabMissileCue(type));
+            State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : Cok ? CokMissileCue(type) : CotabMissileCue(type));
         }
         if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))
         {
@@ -566,6 +570,7 @@ public sealed partial class Fight
             // PoD: its own pictures by its own item types (tpov_00a1:27fa; before s211 Curse's by Curse's types)
             fly(Pod ? FlightAnimation.MissilePod(ax, ay, dx, dy, type, PodDirection(attacker, defender))
                 : Sotsb ? FlightAnimation.MissileSotsb(ax, ay, dx, dy, type, SotsbDirection(attacker, defender))
+                : Cok ? FlightAnimation.MissileCok(ax, ay, dx, dy, type, CotabDirection(attacker, defender))
                 : FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)));
         }
     }
@@ -577,6 +582,16 @@ public sealed partial class Fight
         2 or 7 or 0x14 => Sound.SoundCue.Miss, // DS:25C0
         0x55 or 0x56 or 0x2F or 0x62 or 0x65 => Sound.SoundCue.MissileOut, // DS:25BA
         _ => Sound.SoundCue.Miss, // DS:25C0
+    };
+
+    /// <summary>The second cue of CoK's missile <c>tpov_0088:2beb</c> (read s227; it too sounds before the flight) by the
+    /// item's type (+0x2E, CoK's own numbers): DS:1E60 for 5, 7, 0x0C, 0x1E; DS:1E54 for 0x36, 0x37, 0x1C, 0x1D, 0x43;
+    /// DS:1E5A for 2, 3, 6 and any other.</summary>
+    public static Sound.SoundCue CokMissileCue(byte itemType) => itemType switch
+    {
+        5 or 7 or 0x0C or 0x1E => Sound.SoundCue.MissileIn, // DS:1E60
+        0x36 or 0x37 or 0x1C or 0x1D or 0x43 => Sound.SoundCue.MissileOut, // DS:1E54
+        _ => Sound.SoundCue.Miss, // DS:1E5A
     };
 
     /// <summary>The second cue of SotSB's missile <c>tpov_00c9:2872</c> (docs/re/sound.md section 9, read s154; the cue comes
@@ -600,8 +615,11 @@ public sealed partial class Fight
             return MakeAttackSeam?.Invoke(attacker, defender, fromBehind)
                    ?? MakeAttackSotsb(attacker, defender, fromBehind, ammo); // tpov_00c9:16c7
         if (Cotab)
+        {
+            AttackAmmoSeam?.Invoke(ammo);
             return MakeAttackSeam?.Invoke(attacker, defender, fromBehind)
                    ?? MakeAttackCotab(attacker, defender, fromBehind, ammo); // tpov_008d:19db
+        }
         var dRec = Record(defender);
         var aRec = Record(attacker);
         AttackStarting?.Invoke(attacker, defender);

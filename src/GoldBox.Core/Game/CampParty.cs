@@ -52,7 +52,7 @@ public static class CampParty
 
     /// <summary>
     /// Drop (0x19116 → 0x1CC10 with "keep the size" off and "free the icon" on): the current character leaves the
-    /// list, the one before it (or the new head) becomes current, and $6E3E goes down by one. The last member alone
+    /// list, the one before it (or the new head) becomes current, and the party size ($6E3E; the later games $7F3E) goes down by one. The last member alone
     /// is not dropped (the program offers to quit to DOS instead). Returns the dropped record.
     /// </summary>
     public static EclCharacter? Drop(EclParty party, EclMemory memory)
@@ -64,7 +64,8 @@ public static class CampParty
         var c = m[i];
         m.RemoveAt(i);
         party.CurrentIndex = i > 0 ? i - 1 : 0;
-        memory.Write(EclPartyRules.PartySizeCell, (ushort)(memory.Read(EclPartyRules.PartySizeCell) - 1));
+        ushort size = memory.Profile.Cells.PartySize; // $6E3E; Curse, SotSB and CoK $7F3E
+        memory.Write(size, (ushort)(memory.Read(size) - 1));
         return c;
     }
 

@@ -107,6 +107,7 @@ public sealed class ExploreScreen : IScreen
             CotabItemNames = player.Resources.CotabItemNames,
             SotsbItemNames = player.Resources.SotsbItemNames,
             PodItemNames = player.Resources.PodItemNames,
+            CokItemNames = player.Resources.CokItemNames,
             StatusName = s => player.Resources.StatusName(s),
             Report = Report,
             Highlight = _highlight,
@@ -124,8 +125,9 @@ public sealed class ExploreScreen : IScreen
             // text key PartyMsg.DebugWord), not ParamStr(1) with a GAME.OVR string (read s151).
             // PoD's (tpov_00a1:3d7e) compares GAME.EXE's ParamStr(3) with the word at CS:3D65; START.BAT's CONTROL runs
             // "game.exe 0 %1 %2", so that is the second word after START (s211).
-            var podWord = game.Content.ModuleTexts()?.GetValueOrDefault(PodAltXWordKey); // only PoD has it
-            kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord, podWord);
+            // CoK's (tpov_0088:41e2) compares ParamStr(2) with DS:896A; its content has no Program(), only the texts.
+            var secondWord = SecondAltXWord(game.Content);
+            kit.AltXEnabled = () => AltXAllowed(program, player.ProgramWord, secondWord);
         }
         _adventure = AdventureRulesOf(game, player);
     }
@@ -142,11 +144,16 @@ public sealed class ExploreScreen : IScreen
     /// <summary>PoD's Alt-X word in the module's texts (tpov_00a1 CS:3D65).</summary>
     internal const string PodAltXWordKey = "Fight.PodAltXWord";
 
+    /// <summary>The Alt-X word of a game without <see cref="IGameContent.Program"/>, compared with the second start word:
+    /// PoD's own, CoK's debug word DS:896A (<c>tpov_0088:41e2</c>); null for the others.</summary>
+    internal static string? SecondAltXWord(IGameContent content) =>
+        content.ModuleTexts()?.GetValueOrDefault(content.Game == GameProfiles.Cok ? "PartyMsg.DebugWord" : PodAltXWordKey);
+
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
     /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>); PoD
-    /// (<c>tpov_00a1:3d7e</c>, <paramref name="podWord"/>) GAME.EXE's ParamStr(3), the second word after START.</summary>
-    internal static bool AltXAllowed(PorProgramData? program, string? tail, string? podWord = null) =>
-        podWord is { Length: > 0 } ? CotabTitle.IsDebugWord(CotabTitle.ParamStr(tail, 2), podWord)
+    /// (<c>tpov_00a1:3d7e</c>, <paramref name="secondWord"/>, as CoK's) GAME.EXE's ParamStr(3), the second word after START.</summary>
+    internal static bool AltXAllowed(PorProgramData? program, string? tail, string? secondWord = null) =>
+        secondWord is { Length: > 0 } ? CotabTitle.IsDebugWord(CotabTitle.ParamStr(tail, 2), secondWord)
         : program?.Text("Fight.Password") is { Length: > 0 } word
             ? HallScreens.ParamStr1(tail) == word
             : program?.Text("PartyMsg.DebugWord") is { Length: > 0 } debugWord

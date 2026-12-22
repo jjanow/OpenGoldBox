@@ -351,7 +351,7 @@ public sealed partial class EffectHandlers
         {
             6 => ((byte)0x22, 8, CokEffectTexts.BreathesCold),
             0x53 => ((byte)0x22, 7, CokEffectTexts.BreathesCold),
-            0x68 => ((byte)0x21, 9, EffectTexts.CotabBreathesFire),
+            0x68 => ((byte)0x21, 9, CokEffectTexts.BreathesFire),
             _ => ((byte)0, 0, ""),
         };
         if (length == 0)
@@ -484,6 +484,6 @@ public sealed partial class EffectHandlers
         RemoveEffect(c, 0x4E);
     }
 
-    /// <summary>CoK's handler text "is disrupted" (tpov_0065 CS:37EF). [?] No CoK text catalog resolves it yet.</summary>
+    /// <summary>CoK's handler text "is disrupted" (tpov_0065 CS:37EF).</summary>
     public const string CokDisrupted = "EffectMsg.CokDisrupted";
 }

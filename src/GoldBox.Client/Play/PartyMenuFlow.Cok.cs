@@ -27,8 +27,8 @@ public sealed class CokMenuHooks
     /// <summary>The module's texts (<see cref="Data.Cok.CokTextCatalog"/>).</summary>
     public IReadOnlyDictionary<string, string> Texts { get; init; } = new Dictionary<string, string>();
 
-    /// <summary>The game folder's program tables (Create, Modify, Train and K need its data segment, which a module's
-    /// rules files do not carry: <c>CokFight.Kit</c>); null: no CoK folder.</summary>
+    /// <summary>The program tables of Create, Modify, Train and K: the module's own (<c>CokRecalcRules</c>) or the game
+    /// folder's; null: a module imported before s227 and no CoK folder.</summary>
     public Func<CokProgramTables?>? Program { get; init; }
 }
 
@@ -67,7 +67,6 @@ public sealed partial class PartyMenuFlow
             h0.Memory.GameMode = 0;
         bool saved = false; // DS:5885
         bool[]? enabled = null;
-        void NotRead(CokMenuEntry e) => _notice = texts.NotBuilt(e.ToString()); // the entry's routine not read [?]
         var rules = new HallRules
         {
             Before = () =>

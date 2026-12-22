@@ -348,6 +348,24 @@ public class EclPartyOpcodeTests
         Assert.Equal(inPlay, m[EclPartyRules.InPlay]);
     }
 
+    [Theory]
+    [InlineData(19, false, false)] // 9 over: dying
+    [InlineData(20, true, false)]  // exactly 10 over kills: the programs say "is hit" (original bug, fixed s227)
+    [InlineData(21, true, true)]
+    public void Damage_says_dies_when_the_hit_kills(int damage, bool dies, bool programSaysDies)
+    {
+        foreach (bool asProgram in new[] { false, true })
+        {
+            var m = Member("X", 10);
+            EclDamageReport? report = null;
+            var rules = new EclPartyRules(new EclMemory(), _ => 0) { DamageLineAsProgram = asProgram };
+            rules.Damaged += r => report = r;
+            rules.Apply(m, damage);
+            Assert.Equal(asProgram ? programSaysDies : dies, report!.Value.Dies);
+            Assert.Equal(dies ? 6 : 5, m[EclPartyRules.Status]);
+        }
+    }
+
     [Fact]
     public void Damage_ignores_dead_creatures()
     {

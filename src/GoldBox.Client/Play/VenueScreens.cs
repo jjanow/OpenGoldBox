@@ -131,7 +131,8 @@ public static partial class VenueScreens
 
     /// <summary>
     /// AMMO for PoR, Curse and SotSB (<see cref="AmmoShop"/>): the current member's ammunition stacks, paid in gold by the
-    /// member, the pool making up the rest (PoR and SotSB <see cref="Money.Pay"/>, Curse <see cref="CotabVenues.PayGold"/>).
+    /// member, the pool making up the rest (PoR and SotSB <see cref="Money.Pay"/>, Curse <see cref="CotabVenues.PayGold"/>);
+    /// CoK's in steel, the member or else the pool (<see cref="CokShop.Pay"/>), as its shop's Buy.
     /// </summary>
     public static AmmoVenue AmmoVenueOf(TradeContext t) => new()
     {
@@ -140,9 +141,11 @@ public static partial class VenueScreens
         {
             if (t.Current is not { } c || AmmoShop.Listed(c) is not { } stacks || k >= stacks.Count)
                 return "";
-            var outcome = AmmoShop.Buy(stacks[k], choice, price => price <= ushort.MaxValue && (t.Cotab
+            var outcome = AmmoShop.Buy(stacks[k], choice, price => price <= ushort.MaxValue && (t.CokItemRules
+                ? CokShop.Pay(c, t.Pool, (ushort)price) != CokShop.Payer.None
+                : (t.Cotab
                 ? CotabVenues.PayGold(c, t.Pool, (ushort)price)
-                : Money.Pay(c, t.Pool, (ushort)price, wideCharacterTotal: false)) != Money.Payer.None);
+                : Money.Pay(c, t.Pool, (ushort)price, wideCharacterTotal: false)) != Money.Payer.None));
             return AmmoShop.Said(c.Name, choice, outcome).ToUpperInvariant();
         },
         NoWeapons = () => AmmoShop.NoWeapons(t.Current?.Name ?? "").ToUpperInvariant(),

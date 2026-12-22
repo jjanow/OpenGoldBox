@@ -79,7 +79,7 @@ public enum CombatMsg
     // SotSB's pick at the caster itself (tpov_00c9 CS:1F8A, s173)
     SotsbCannotTargetSelf,
     // CoK's two own Ready refusals (tpov_00a8:1e7d, 1e91; CokTextCatalog)
-    CokWrongOrder, CokKenderOnly, CokWantsToKill,
+    CokWrongOrder, CokKenderOnly, CokWantsToKill, CokExplodes,
 }
 
 /// <summary>
@@ -249,6 +249,7 @@ public sealed class CombatText
         [CombatMsg.CokWrongOrder] = "NOT FOR THIS ORDER OF MAGIC",
         [CombatMsg.CokKenderOnly] = "FOR KENDER ONLY",
         [CombatMsg.CokWantsToKill] = "WANTS TO KILL ",
+        [CombatMsg.CokExplodes] = "BURSTS APART",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
         [CombatMsg.HandlerDiseased] = "IS SICKENED",
         [CombatMsg.HandlerRakes] = "CLAWS AGAIN",
@@ -353,6 +354,10 @@ public sealed class CombatText
         [EffectTexts.CotabMiscasts] = "FUMBLES THE SPELL",
         [EffectTexts.CotabTeleports] = "STEPS THROUGH SPACE",
         [EffectTexts.CotabDeadlyCloud] = "CONJURES A DEADLY FOG",
+        [EffectTexts.CotabTerror] = "PANICS AND RUNS",
+        [EffectTexts.CotabClumsy] = "GROWS AWKWARD",
+        [EffectTexts.CotabEntangled] = "IS CAUGHT IN THE VINES",
+        [EffectTexts.CotabHighlighted] = "GLOWS IN THE DARK",
         [EffectTexts.CotabGazes] = "GAZES",
         [EffectTexts.CotabReflects] = "TURNS THE GAZE BACK",
         [EffectTexts.CotabStoned] = "TURNS TO STONE",
@@ -385,7 +390,9 @@ public sealed class CombatText
         [CokEffectTexts.Zapped] = "IS JOLTED",
         [CokEffectTexts.BreathesPoison] = "EXHALES A POISON CLOUD",
         [CokEffectTexts.ThrowsFireball] = "HURLS A FIREBALL",
-        [CokEffectTexts.BreathesCold] = "BREATHES A CONE OF FROST",
+        [CokEffectTexts.Breathes] = "BREATHES A CONE OF ",
+        [CokEffectTexts.WordCold] = "FROST",
+        [CokEffectTexts.WordFire] = "FIRE",
         [CokEffectTexts.LosesWeapon] = "IS DISARMED",
         [CokEffectTexts.Reflects] = "TURNS THE SPELL BACK",
         // CoK's own handler texts, group D4 (our words)
@@ -492,9 +499,9 @@ public sealed class CombatText
         foreach (var key in EffectTexts.All.Concat(EffectTexts.CotabAll).Concat(SotsbEffectTexts.All).Concat(SotsbAgingKeys))
             if (keyed.TryGetValue(key, out var s))
                 _effects[key] = s;
-        // PoD's handler texts by address (PodTextCatalog's PodFx.* keys, s187)
+        // PoD's handler texts by address (PodTextCatalog's PodFx.* keys, s187) and CoK's own (CokTextCatalog, s227)
         foreach (var (key, s) in keyed)
-            if (PodEffectTexts.IsKey(key))
+            if (PodEffectTexts.IsKey(key) || key.StartsWith("EffectMsg.Cok", StringComparison.Ordinal))
                 _effects[key] = s;
     }
 

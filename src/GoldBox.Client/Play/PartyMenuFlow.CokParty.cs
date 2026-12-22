@@ -7,7 +7,9 @@ namespace GoldBox.Client.Play;
 /// <summary>
 /// Champions of Krynn's Train (<c>tpov_00a4:4d9e</c>) and K (<c>tpov_00a4:5812</c> / <c>:567f</c>) on the start menu
 /// (<see cref="CokTraining"/>, docs/re/cok-party.md). Their tables are the program's data segment
-/// (<see cref="FightKit.CokTraining"/>): without the game folder's program they are refused.
+/// (<see cref="FightKit.CokTraining"/>), from the game folder or the imported module: without them they are refused.
+/// The hall's messages (<c>root:5d01</c>: the game speed's pause, 0.4 s at speed 4) stand long enough to read
+/// (<see cref="ShellTiming.ShellNote"/>); a key ends them.
 /// </summary>
 public sealed partial class PartyMenuFlow
 {
@@ -39,7 +41,7 @@ public sealed partial class PartyMenuFlow
                 CokTraining.Refusal.Status => "Hall.NotConscious",
                 CokTraining.Refusal.WrongHall => "Hall.WrongClass",
                 _ => "Hall.NotEnoughXp",
-            }], 14, cotab: true);
+            }], 14, cotab: true, atLeast: ShellTiming.ShellNote);
             return;
         }
         if (!plan.Trains)
@@ -62,7 +64,7 @@ public sealed partial class PartyMenuFlow
         {
             if (!h.YesNo(h.Text["Hall.WishToTrain"].ToUpperInvariant()))
                 return;
-            HallScreens.Message(h, h.Text["Hall.Congratulations"], 10, cotab: true);
+            HallScreens.Message(h, h.Text["Hall.Congratulations"], 10, cotab: true, atLeast: ShellTiming.ShellNote);
         }
         finally
         {
@@ -90,45 +92,75 @@ public sealed partial class PartyMenuFlow
     }
 
     /// <summary>
-    /// K: the member pick, then <see cref="CokTraining.Knight"/>: a line for the knight's standing and the menu
-    /// Change / Exit when the next order takes the knight (<c>:567f</c>, <see cref="CokTraining.Advance"/>), else Exit.
-    /// The program's own lines (CS strings of <c>tpov_00a4</c>) are not read [?]: ours say the same in plain words.
+    /// K (<c>tpov_00a4:5812</c>): the member pick, then <see cref="CokTraining.Knight"/>'s page: the name (row 3), "is
+    /// petitioning to become a" (row 5), the next order (row 7), the answer (row 9; when the order takes the knight its
+    /// name again on row 11), all in colour 10, and the menu Change / Exit then (<c>:567f</c>,
+    /// <see cref="CokTraining.Advance"/>), else Exit. Someone who is no knight, or of the last order, gets no page.
     /// </summary>
     private void CokKnight()
     {
-        if (CokTrainer() is not { } tr)
+        if (CokTrainer() is not { } tr || Trainer() is not { } h)
         {
             _notice = "K " + SotsbNeedsProgram;
             return;
         }
         if (!SotsbPickCharacter() || Party.Current is not { } c)
             return;
+        byte order = c.Record[0x5C];
         var standing = tr.Knight(c.Record);
         if (standing == CokTraining.Knighthood.None)
             return;
-        string name = c.Name.ToUpperInvariant();
-        string line = standing switch
-        {
-            CokTraining.Knighthood.TooLow => name + " IS NOT YET READY FOR THE NEXT ORDER.",
-            CokTraining.Knighthood.Abilities => name + " LACKS THE ABILITIES OF THE NEXT ORDER.",
-            CokTraining.Knighthood.Qualifies => name + " MAY JOIN THE NEXT ORDER.",
-            _ => name,
-        };
         bool offer = standing == CokTraining.Knighthood.Qualifies;
-        while (true)
+        h.State.Page = CokKnightPage(c.Name, order, standing, k => KT(k));
+        try
         {
-            Highlight.Index = 0;
-            var a = ask(new ChoiceRequest(null, offer ? ["CHANGE", "EXIT"] : ["EXIT"], false, offer ? 1 : 0)
+            while (true)
             {
-                MenuPrompt = line + " ", MenuPromptColour = 15,
-            });
-            if (offer && a is 0)
-            {
-                tr.Advance(c);
-                return;
+                Highlight.Index = 0;
+                var a = ask(new ChoiceRequest(null, offer ? ["CHANGE", "EXIT"] : ["EXIT"], false, offer ? 1 : 0));
+                if (offer && a is 0)
+                {
+                    tr.Advance(c);
+                    return;
+                }
+                if (a is not null || !offer)
+                    return;
             }
-            if (a is not null || !offer)
-                return;
         }
+        finally
+        {
+            h.State.Page = null;
+        }
+    }
+
+    /// <summary>K's page (column, row, text, colour) for a knight of <paramref name="order"/> (record 0x5C: 1 Crown,
+    /// 2 Sword); plain words where the module's texts lack a line (imported before s227).</summary>
+    internal static List<(int, int, string, byte)> CokKnightPage(string name, byte order, CokTraining.Knighthood standing,
+        Func<string, string?> text)
+    {
+        string T(string key, string plain) => (text(key) ?? plain).ToUpperInvariant();
+        bool crown = order == 1;
+        int centre = crown ? 0x13 : 0x14, n = name.Length;
+        var page = new List<(int, int, string, byte)>
+        {
+            (0x13 - (n >> 1), 3, name.ToUpperInvariant(), 10),
+            (7, 5, T("KnightPetitions", "seeks to become a"), 10),
+            (10, 7, T("KnightOfThe", "Knight of the ") + (crown ? T("KnightSword", "Sword") : T("KnightRose", "Rose")), 10),
+        };
+        switch (standing)
+        {
+            case CokTraining.Knighthood.TooLow:
+                page.Add((centre - ((n + 0x15) >> 1), 9, name.ToUpperInvariant()
+                    + (crown ? T("KnightInexperienced", " needs more experience.") : T("KnightInexperiencedSword", " needs more experience")), 10));
+                break;
+            case CokTraining.Knighthood.Abilities:
+                page.Add((centre - ((n + 0x12) >> 1), 9, name.ToUpperInvariant() + T("KnightNotQualified", " lacks the abilities."), 10));
+                break;
+            default:
+                page.Add((0x13 - ((n + 0xD) >> 1), 9, name.ToUpperInvariant() + T("KnightMayBecome", " can become a"), 10));
+                page.Add((10, 11, crown ? T("KnightOfTheSword", "Knight of the Sword") : T("KnightOfTheRose", "Knight of the Rose"), 10));
+                break;
+        }
+        return page;
     }
 }

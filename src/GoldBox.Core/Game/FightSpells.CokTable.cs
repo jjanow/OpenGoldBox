@@ -122,10 +122,14 @@ public sealed partial class FightSpells
         new(0x00BA20AB, CokEffectKind.Curse, 0x1EE1), // 107 reuse (Curse tpov_00c2:1ee1)
     ];
 
-    /// <summary>Whether Core runs CoK's routine of <paramref name="spell"/> as the program does (a Curse-graded entry
-    /// whose Curse routine is modelled).</summary>
+    /// <summary>Whether Core runs CoK's routine of <paramref name="spell"/>: every id 1..107 has a port (the variants in
+    /// <see cref="CokVariant"/>, CoK's own in <see cref="CokSpellOwn"/>, the rest Curse's).</summary>
     public bool CokModelled(int spell) =>
-        spell is >= 1 and <= 107 && CokRoutines[spell] is { Kind: CokEffectKind.Curse } e && CotabModelledRoutine(e.Curse);
+        spell is >= 1 and <= 107 && (CokRoutines[spell] is not { Kind: CokEffectKind.Curse } e || CotabModelledRoutine(e.Curse));
+
+    /// <summary>Whether Core runs <paramref name="spell"/>'s routine in this game (each game's own table).</summary>
+    public bool ModelledHere(int spell) => Pod ? PodModelled(spell) : Sotsb ? SotsbModelled(spell) : Cok ? CokModelled(spell)
+        : Cotab ? CotabModelled(spell) : Modelled.Contains(spell);
 
     /// <summary>The CoK routine of <paramref name="spell"/> (DS:6E3A + 4·id).</summary>
     private void CokRoutine(int spell, EclCharacter caster)
@@ -175,7 +179,4 @@ public sealed partial class FightSpells
                 return;
         }
     }
-
-    private void CokSpellMissing(int spell, string address) =>
-        Diag($"Missing: CoK spell routine {spell} ({address}): CoK's own routine, not ported [?]; nothing done");
 }

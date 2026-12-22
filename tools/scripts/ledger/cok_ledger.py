@@ -53,13 +53,19 @@ def role_text(role):
 # Exceptions read by hand (label -> True rules / False not rules), with the reason in COK_NOTES.
 RULES_HAND = {
     'tpov_00a4:003c': False,  # frees a creature record (memory housekeeping)
-    'tpov_00e6:0488': False,  # item name text, by its Curse partner (pairing only; body not read)
+    'tpov_00e6:0488': True,   # item name (the unidentified digits and the race and moon words decide what it shows)
+    'tpov_00b3:028d': True,   # the amount input of Trade, Drop and Take
+    'tpov_00b3:044b': True,   # coins from one member to another
+    'tpov_00b3:0511': True,   # the shop's Pool
+    'tpov_00b3:05e0': True,   # members who share
+    'tpov_00b3:063a': True,   # the shop's Share
     'tpov_009a:0376': False,  # the manual word check ("what is word #", copy protection)
     'tpov_0092:02f3': True,   # door Bash (strength roll)
     'tpov_0092:05b6': True,   # door Pick (thief roll)
     'tpov_0092:0275': True,   # a member with a level in class k (door menu test)
     'tpov_0092:06c6': True,   # a member with spell n memorised (door menu test)
     'tpov_0092:0720': True,   # door Knock (spell)
+    'tpov_00e6:26e2': True,   # the enemy count and its list, the yeller first (combat)
 }
 
 COK_NOTES = {}

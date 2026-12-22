@@ -25,6 +25,16 @@ public class CotabAltXWordTests
     }
 
     [Fact]
+    public void CokAltXNeedsTheSecondWord()
+    {
+        // tpov_0088:41e2: ParamStr(2) against DS:896A, the start-up's copy of DS:16ED (CokTextCatalog.Image, the same key).
+        var cok = Program(("PartyMsg.DebugWord", "Helm"));
+        Assert.True(ExploreScreen.AltXAllowed(cok, "X Helm"));
+        Assert.False(ExploreScreen.AltXAllowed(cok, "Helm"));
+        Assert.False(ExploreScreen.AltXAllowed(cok, "X HELM"));
+    }
+
+    [Fact]
     public void PorAltXKeepsTheFirstWord()
     {
         var por = Program(("Fight.Password", "STING"));

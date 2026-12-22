@@ -23,12 +23,12 @@ public sealed class CokImporterTests
         new(() => TestImportCache.Import("cok-module", CokData.Dir!, importer: (g, o) => CokImporter.Import(g, o)));
 
     [CokFact]
-    public void The_cok_folder_is_cok_v12_and_not_importable_from_the_client()
+    public void The_cok_folder_is_cok_v12()
     {
         var d = GameDetector.Detect(CokData.Dir!);
         Assert.Same(GameProfiles.Cok, d.Game);
         Assert.Equal("1.2", d.Release);
-        Assert.False(d.Game!.Importable);
+        Assert.True(d.Game!.Importable); // playable since s227
         Assert.Same(EclProfiles.Cok12, d.Game.VmProfile);
         Assert.Contains("1.1", GameProfiles.Cok.KnownReleases.Values);
         var e = Assert.Throws<WrongGameFolderException>(() => PorImporter.Import(CokData.Dir!, Path.Combine(Path.GetTempPath(), "goldbox-tests", "cok-refused-" + Guid.NewGuid().ToString("N"))));

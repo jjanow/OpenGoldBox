@@ -27,6 +27,11 @@ public sealed class CokGameDirectory(string root) : DaxGameDirectory(root, GameP
         return _texts;
     }
 
+    private List<string>? _spellNames;
+
+    /// <summary>The spell names from the program, as the importer writes them; null without START.EXE.</summary>
+    public IReadOnlyList<string>? ModuleSpellNames() => _spellNames ??= Cok.CokProgram.Open(this)?.SpellNames();
+
     private Module.Por.PorRulesSet? _rules;
     private bool _rulesRead;
 

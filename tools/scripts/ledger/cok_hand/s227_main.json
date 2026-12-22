@@ -1,0 +1,198 @@
+{
+ "tpov_003e:0050": [
+  "W",
+  "s227 instruction diff (insdiff.py, 47 instructions): Curse's tpov_003c:0050 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:00eb": [
+  "W",
+  "s227 instruction diff (insdiff.py, 13 instructions): Curse's tpov_003c:00eb with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0108": [
+  "W",
+  "s227 instruction diff (insdiff.py, 10 instructions): Curse's tpov_003c:0108 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:011d": [
+  "W",
+  "s227 instruction diff (insdiff.py, 50 instructions): Curse's tpov_003c:011d with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:019a": [
+  "W",
+  "s227 instruction diff (insdiff.py, 63 instructions): Curse's tpov_003c:019a with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:023d": [
+  "W",
+  "s227 instruction diff (insdiff.py, 35 instructions): Curse's tpov_003c:023d with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:029b": [
+  "W",
+  "s227 instruction diff (insdiff.py, 30 instructions): Curse's tpov_003c:029b with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:02e9": [
+  "W",
+  "s227 instruction diff (insdiff.py, 73 instructions): Curse's tpov_003c:02e9 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:03c9": [
+  "W",
+  "s227 instruction diff (insdiff.py, 52 instructions): Curse's tpov_003c:03c9 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:08d6": [
+  "W",
+  "s227 instruction diff (insdiff.py, 21 instructions): Curse's tpov_003c:0835 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0a11": [
+  "W",
+  "s227 instruction diff (insdiff.py, 28 instructions): Curse's tpov_003c:095e with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0a57": [
+  "W",
+  "s227 instruction diff (insdiff.py, 51 instructions): Curse's tpov_003c:09a4 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0acf": [
+  "W",
+  "s227 instruction diff (insdiff.py, 69 instructions): Curse's tpov_003c:0a1c with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0b6b": [
+  "W",
+  "s227 instruction diff (insdiff.py, 28 instructions): Curse's tpov_003c:0ab8 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0bbf": [
+  "W",
+  "s227 instruction diff (insdiff.py, 40 instructions): Curse's tpov_003c:0b0c with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0c24": [
+  "W",
+  "s227 instruction diff (insdiff.py, 41 instructions): Curse's tpov_003c:0b71 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0c9a": [
+  "W",
+  "s227 instruction diff (insdiff.py, 33 instructions): Curse's tpov_003c:0be7 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0e84": [
+  "W",
+  "s227 instruction diff (insdiff.py, 43 instructions): Curse's tpov_003c:0dd0 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0ef3": [
+  "W",
+  "s227 instruction diff (insdiff.py, 35 instructions): Curse's tpov_003c:0e3f with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:0f51": [
+  "W",
+  "s227 instruction diff (insdiff.py, 29 instructions): Curse's tpov_003c:0e9d with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:14b9": [
+  "W",
+  "s227 instruction diff (insdiff.py, 32 instructions): Curse's tpov_003c:13f6 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:1856": [
+  "W",
+  "s227 instruction diff (insdiff.py, 84 instructions): Curse's tpov_003c:171e with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:1c69": [
+  "W",
+  "s227 instruction diff (insdiff.py, 57 instructions): Curse's tpov_003c:1ae5 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:2adf": [
+  "W",
+  "s227 instruction diff (insdiff.py, 66 instructions): Curse's tpov_003c:27b7 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:2b7e": [
+  "W",
+  "s227 instruction diff (insdiff.py, 61 instructions): Curse's tpov_003c:2856 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:2c33": [
+  "W",
+  "s227 instruction diff (insdiff.py, 6 instructions): Curse's tpov_003c:290b with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:2fe1": [
+  "W",
+  "s227 instruction diff (insdiff.py, 11 instructions): Curse's tpov_003c:2cb6 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:3005": [
+  "W",
+  "s227 instruction diff (insdiff.py, 22 instructions): Curse's tpov_003c:2cda with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:303a": [
+  "W",
+  "s227 instruction diff (insdiff.py, 13 instructions): Curse's tpov_003c:2d0f with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:351b": [
+  "W",
+  "s227 instruction diff (insdiff.py, 19 instructions): Curse's tpov_003c:3271 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:354f": [
+  "W",
+  "s227 instruction diff (insdiff.py, 34 instructions): Curse's tpov_003c:32a5 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:3b47": [
+  "W",
+  "s227 instruction diff (insdiff.py, 69 instructions): Curse's tpov_003c:3677 with only addresses, offsets and constants moved; the `Cok` handler set runs Curse's EclVm handler (cok-ecl.md section 4; CokProfileTests)"
+ ],
+ "tpov_003e:3add": [
+  "W",
+  "s227 read against Curse's tpov_003c:3607: the vector runner; the differences are the ECL trace unit (tpov_0124, debug output, unconditional in CoK) and DS:742F := 1, a shared loop index every user sets first; the `Cok` handler set runs EclVm's vector run (CokProfileTests)"
+ ],
+ "tpov_003e:0cf4": [
+  "W",
+  "s227 read whole against EclVm.DoLoadPiecesCok: Curse's tpov_003c:0c41 with CoK's own branches (127 in slot 1 loads set 0 and nothing else; with both wall flags set only slots 1 and 3, 255 emptying the slot); cok-ecl.md section 4; CokProfileTests"
+ ],
+ "tpov_0047:0574": [
+  "W",
+  "s227 instruction diff (insdiff.py, 343 instructions): Curse's tpov_0045:0556, oracle-tested, with only addresses, offsets and constants moved; AfterCombat.ResultsCotab with CokEndedEffects"
+ ],
+ "tpov_0088:0fce": [
+  "W",
+  "s227 instruction diff (insdiff.py, 184 instructions): Curse's tpov_008d:0f3d, oracle-tested, with only addresses, offsets and constants moved; SweepAttack.Try"
+ ],
+ "tpov_0116:0ad8": [
+  "W",
+  "s227 instruction diff (insdiff.py, 99 instructions): Curse's tpov_0121:0b3f, oracle-tested, with only addresses, offsets and constants moved; CombatChooser.CotabStepFaced, live through CombatPlayer on CokFight (FightProgram.Cotab)"
+ ],
+ "tpov_0047:1493": [
+  "W",
+  "s227 instruction diff against SotSB's tpov_0072:12b1 (run for real by sotsb_after_oracle.py): only the compiler's pointer loads and the byte flag's jump differ; re-read whole against AfterCombat.CleanupCotab's CoK branches ($4CF8 := 1 when the first creature removed is out of play; a fled one sets $7EC7 := 1 while 0); live EclVm COMBAT -> EncounterHost.AfterCombatStepCotab"
+ ],
+ "tpov_0088:0000": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section round (300 cases): CokSpellPickProgramTests.Round_start_0000_matches_the_program = Fight.BeginRoundCok (Curse's steps + cast allowed 0 from the probe tpov_0116:0c9d); live: PorGame.cs:195 kit.Create -> EncounterHost.cs:488 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:142 BeginRoundCok"
+ ],
+ "tpov_0088:0e80": [
+  "W",
+  "program oracle s227: cok_h_oracle.py -> h_attack_pick.json, section recalc (800 cases): CokSpellPickProgramTests.Attacks_left_0e80_match_the_program = FightRules.RecalcAttacksLeft(cotab: true), with arrow type 0x1E and bolt type 0x0C, set by the test through WithCokTypes, the live table; live: PorGame.cs:195 kit.Create -> EncounterHost.cs:488 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:142 -> FightRules.BeginRound; also MonsterAi.cs:1013"
+ ],
+ "tpov_00a4:4d9e": [
+  "W",
+  "program oracle cok_party_oracle.py: CokTrainingProgramTests.Train_matches_the_program = CokTraining.Begin/Lines/LevelUp; Create's creating loop runs it too (CokCharacterCreation.Roll); live: PartyMenuFlow.Cok.cs Train = CokTrain -> CokTraining.Begin, LevelUp"
+ ],
+ "tpov_00db:113a": [
+  "W",
+  "one routine in the program, two callers here: CokExploreRolls.Save (DAMAGE; CokExploreProgramTests, 330 cases with moons) and EffectHandlers.SavingThrow (fights; moon part CokExploreRolls.MoonBonus since s227, CokDispatchTests.Fight_save_reads_the_moon); effects class 12 through EffectHandlers.Trigger; live: EclVm.Cok CokRules.Save, FightSpells and FightAttack saves"
+ ],
+ "tpov_0088:2beb": [
+  "W",
+  "MissileFlightCotab with FlightAnimation.MissileCok and Fight.CokMissileCue: CoK's own item types read from the routine (s227), CokDispatchTests.Missiles_fly_by_their_own_types"
+ ],
+ "tpov_00b3:028d": [
+  "W",
+  "s227 instruction diff: Curse's tpov_00ba:02ad unchanged; C# ShopRules amount input; test CokShopPoolProgramTests (oracle cok_pool_oracle.py, 450 cases); live: Trading.cs"
+ ],
+ "tpov_00b3:044b": [
+  "W",
+  "C# ShopRules (coins given, Curse's tpov_00ba:046b with CoK's coin table); test CokShopPoolProgramTests (oracle cok_pool_oracle.py, 450 cases); live: Trading.cs"
+ ],
+ "tpov_00b3:0511": [
+  "W",
+  "C# CokShop.PoolSteel / ShopRules pool: every coin turned into steel, unlike Curse's tpov_00ba:0527; test CokShopPoolProgramTests (oracle cok_pool_oracle.py, 450 cases); live: VenueScreens.cs (shop Pool)"
+ ],
+ "tpov_00b3:05e0": [
+  "W",
+  "C# ShopRules share count (Curse's tpov_00ba:05ff); test CokShopPoolProgramTests (oracle cok_pool_oracle.py, 450 cases); live: VenueScreens.cs (shop Share)"
+ ],
+ "tpov_00b3:063a": [
+  "W",
+  "C# ShopRules share (Curse's tpov_00ba:0659); test CokShopPoolProgramTests (oracle cok_pool_oracle.py, 450 cases); live: VenueScreens.cs (shop Share)"
+ ],
+ "tpov_00e6:0488": [
+  "W",
+  "C# ItemNames.Compose(cok: true); test CokItemNamesProgramTests (oracle cok_names_oracle.py, 1000 cases); live: ClientResources.cs, CombatPlayer.cs (item lists)"
+ ]
+}

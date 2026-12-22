@@ -20,6 +20,20 @@ public sealed partial class ClientPlayer
         },
     };
 
+    /// <summary>CoK's camp-care answers: Alter > Level on its level word $4CF4 (<c>tpov_009a:2272</c>,
+    /// <see cref="GoldBox.Data.Por.PorGame.CokLevel"/>), which its LOADMON reads; the rest as on the other games.</summary>
+    private CampCareOptions CokCampCare() => new()
+    {
+        SpellSets = CampCare.SpellSets,
+        Sets = CampCare.Sets,
+        Level = () => Game() is { } g ? g.CokLevel : null,
+        SetLevel = l =>
+        {
+            if (Game() is { } g)
+                g.CokLevel = l;
+        },
+    };
+
     /// <summary>
     /// SotSB's vault (COMBAT with $4CFC = 1, <c>tpov_0066:0060</c>): the pool and the treasure list loaded from
     /// <c>vault.dat</c> in the save folder (none: an empty vault, the pool cleared), the vault's menu

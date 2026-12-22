@@ -140,6 +140,8 @@ public sealed partial class Fight
         State.Current = c;
         TurnTrace?.Invoke(c); // DS:8E29 and tpov_018b:1307(1, 2, c), before the recalculation
         RecalculateStats(c);
+        if (Cok)
+            State.CotabPanelPending = false; // tpov_0058:040b sets DS:71AC = 1, the panel tpov_00e6:0af6 draws and clears it
         TurnStarted?.Invoke(c); // DS:8E28 = 1, tpov_0151:0c8f
         Effects.Trigger(FightRules.TriggerActionStart, c, State);
         if (rec[CombatRecord.SpellCast] == 0)

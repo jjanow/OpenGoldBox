@@ -183,6 +183,14 @@ public static class EncounterRules
     public static EncounterMenuLook CotabMenuLook(bool outdoors, byte loadedPicture) =>
         new(ClearsText: !outdoors, MayAnimate: !outdoors && loadedPicture != 0x50);
 
+    /// <summary>
+    /// CoK's ENCMENU <c>tpov_003e:23e5</c> (read s227): Curse's 642 instructions with the data moved and one constant
+    /// changed, the still picture of the animate test (+0x169): the loaded PIC set DS:6E00 ≠ 9 (PIC 9, CoK's big
+    /// picture backdrop) in place of Curse's PIC 80.
+    /// </summary>
+    public static EncounterMenuLook CokMenuLook(bool outdoors, byte loadedPicture) =>
+        new(ClearsText: !outdoors, MayAnimate: !outdoors && loadedPicture != 9);
+
     /// <summary>Menu index (0–3) to choice: the 4th item is Parley in the parley menu (GAME.OVR 0x2F40).</summary>
     public static EncounterChoice Choice(int menuIndex, EncounterMenuKind kind) =>
         menuIndex == 3 && kind == EncounterMenuKind.CombatWaitFleeParley ? EncounterChoice.Parley : (EncounterChoice)menuIndex;

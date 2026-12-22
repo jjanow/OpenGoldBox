@@ -162,7 +162,8 @@ public static class CampTime
 
     /// <summary>
     /// 0x23DCC with the flags DS:471E (<paramref name="flags"/>, position 1 at index 0) and DS:49F3 = 2
-    /// (<paramref name="camping"/>) given; see the other overload. The list is the creature list DS:5D96
+    /// (<paramref name="camping"/>) given; see the other overload. The party size is the profile's cell ($6E3E; Curse, SotSB
+    /// and CoK $7F3E, area offset 0x67C). The list is the creature list DS:5D96
     /// (<see cref="EclMemory.Party"/>'s members: in a fight the monsters too).
     /// </summary>
     public static void TimeOutEffects(EclMemory memory, byte[] flags, bool camping, int count, int unit, Action<EclCharacter, byte[]> removeEffect,
@@ -175,7 +176,7 @@ public static class CampTime
         else
         {
             bool found = false;
-            int size = memory.Read(EclPartyRules.PartySizeCell);
+            int size = memory.Read(memory.Profile.Cells.PartySize);
             int i = 1;
             do
             {

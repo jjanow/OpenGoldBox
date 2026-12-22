@@ -370,7 +370,7 @@ public sealed partial class EffectHandlers
     }
 
     /// <summary>The weapon slot of the equipment (creature +0xCC).</summary>
-    private byte[]? WeaponOf(EclCharacter a) => Items is null ? null : FightRules.Equipment(a, Items)[FightRules.SlotWeapon];
+    private byte[]? WeaponOf(EclCharacter a) => Cok && CokEquipment is { } slots ? slots(a)[0] : Items is null ? null : FightRules.Equipment(a, Items)[FightRules.SlotWeapon];
 
     /// <summary>
     /// 0x11134 / 0x112E5: Constitution 0x14: 4–6 → 1, 7–10 → 2, 11–13 → 3, 14–17 → 4, 18–20 → 5 (checked against the

@@ -327,4 +327,107 @@ public class CokEncounterHostTests(ITestOutputHelper output)
         Assert.False(memory.BigPictureCovers);
         Assert.Equal(viewFlag == 0 ? 0x79 : 0xFF, memory.BigPicture);
     }
+
+    /// <summary>
+    /// CoK's CALL tpov_003e:329b knows $2E10, $B203, $C01E, $C018 and $6803 only: PoR's redraw $2C90 and SotSB's mirror
+    /// duel $8000 / solo fight $8001 do nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(0x2C90)]
+    [InlineData(0x8000)]
+    [InlineData(0x8001)]
+    public void Cok_call_ignores_the_other_games_ids(ushort id)
+    {
+        var memory = new EclMemory(profile: K) { PictureShown = true, ViewRedrawFlags = ViewRedraw.Position };
+        var ui = new ScriptedEncounterUi();
+        new EncounterHost(memory, new ScriptedEclHost(), ui, new KillAll(), new TwoMonsters()).Call(id);
+        Assert.Empty(ui.Calls);
+        Assert.True(memory.PictureShown);
+        Assert.Equal(ViewRedraw.Position, memory.ViewRedrawFlags);
+    }
+
+    /// <summary>
+    /// CoK's ENCMENU tpov_003e:23e5: the window is cleared in 3D only, and the menu animates in 3D unless the loaded set
+    /// (DS:6E00) is 9, where Curse tests 80. The encounter draw tpov_004e:0575 loads the sprite's set in 3D, over the id a
+    /// PICTURE before it left (9 here); outdoors it loads nothing.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 8, "")]
+    [InlineData(1, 0x50, "")]
+    [InlineData(1, 9, " clear=True animate=False")]
+    [InlineData(0, 8, " clear=False animate=False")]
+    public void Cok_encounter_menu_holds_picture_9_still(ushort viewFlag, byte sprite, string look)
+    {
+        var memory = new EclMemory(profile: K) { Party = new EclParty() };
+        memory.Write(K.Cells.ViewFlag, viewFlag);
+        memory.LoadedPicture = 9;
+        var ui = new ScriptedEncounterUi();
+        var host = new EncounterHost(memory, new ScriptedEclHost(), ui, new KillAll(), new TwoMonsters());
+        host.EncounterMenu(new EclEncounterMenu(sprite, 0, 0x3A, F, new ushort[5], ["A", "B", "C"], 9, 9));
+        string call = Assert.Single(ui.Calls, c => c.StartsWith("EncounterMenu", StringComparison.Ordinal));
+        if (look.Length == 0)
+            Assert.DoesNotContain("clear=", call);
+        else
+            Assert.EndsWith(look, call);
+        Assert.Equal(viewFlag == 0 ? 9 : sprite, memory.LoadedPicture);
+        Assert.Equal(viewFlag != 0, memory.EncounterSpriteUp);
+    }
+
+    /// <summary>The fight's top level tpov_0058:0172 ends with DS:4B59 := 1: the after-combat texts type out.</summary>
+    [Fact]
+    public void Coks_after_combat_texts_type_out()
+    {
+        var memory = new EclMemory(profile: K) { Party = new EclParty(), TypesText = true };
+        memory.Write(K.Cells.ViewFlag, 1);
+        var runner = new TypingRunner(memory);
+        var host = new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), runner, new TwoMonsters());
+        host.LoadMonster(8, 2, 0);
+        host.Combat();
+        Assert.True(runner.TypedAfter);
+    }
+
+    /// <summary>
+    /// CoK's COMBAT tpov_003e:191c without monsters: area word 0x6D8 = 1 opens the shop (tested first), 0x5C4 = 1 the
+    /// temple, each cleared as it is used; with neither, the after-combat step alone.
+    /// </summary>
+    [Theory]
+    [InlineData(1, 1, "shop", 0, 1)]
+    [InlineData(0, 1, "temple", 0, 0)]
+    [InlineData(2, 1, "temple", 2, 0)]
+    [InlineData(0, 0, "after", 0, 0)]
+    public void Coks_combat_without_monsters_opens_the_venue(ushort shop, ushort temple, string opened, ushort shopAfter, ushort templeAfter)
+    {
+        const ushort shopCell = 0x6E6C, templeCell = 0x6DE2; // PoR's cells: area words 0x6D8 / 0x5C4
+        var memory = new EclMemory(profile: K) { Party = new EclParty() };
+        memory.Write(K.Cells.ViewFlag, 1);
+        EncounterHost.WriteCell(memory, shopCell, shop);
+        EncounterHost.WriteCell(memory, templeCell, temple);
+        var runner = new VenueRunner();
+        new EncounterHost(memory, new ScriptedEclHost(), new ScriptedEncounterUi(), runner, new TwoMonsters()).Combat();
+        Assert.Equal(opened, runner.Opened);
+        Assert.Equal(shopAfter, EncounterHost.ReadCell(memory, shopCell));
+        Assert.Equal(templeAfter, EncounterHost.ReadCell(memory, templeCell));
+    }
+
+    private sealed class VenueRunner : ICombatRunner
+    {
+        public string Opened = "";
+        public void Fight(EncounterState state) => Opened += "fight";
+        public void Loot(EncounterState state, AfterCombatOutcome outcome) => Opened += "after";
+        public void PartyDestroyed(EncounterState state) => Opened += "after";
+        public void Shop(EncounterState state) => Opened += "shop";
+        public void Temple(EncounterState state) => Opened += "temple";
+    }
+
+    private sealed class TypingRunner(EclMemory memory) : ICombatRunner
+    {
+        public bool? TypedAfter;
+        public void Fight(EncounterState state) => memory.TypesText = false;
+        public void Loot(EncounterState state, AfterCombatOutcome outcome) => TypedAfter = memory.TypesText;
+        public void PartyDestroyed(EncounterState state) => TypedAfter = memory.TypesText;
+        public void Shop(EncounterState state) { }
+        public void Temple(EncounterState state) { }
+    }
+
+    private const ushort F = 0x4C40;
 }

@@ -128,7 +128,7 @@ public sealed class PodModule
         {
             content = GameModule.OpenContent(moduleDir);
         }
-        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidDataException
+        catch (Exception e) when (e is System.Text.Json.JsonException or FormatException or IOException or InvalidDataException
                                    or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             return null;

@@ -27,7 +27,8 @@ public sealed partial class EffectHandlers
     /// <summary>The pool's one cell: its own square (direction 8).</summary>
     public static readonly int[] CokPoolCells = [0, 8];
 
-    /// <summary>The pool's terrain byte. What it does to a creature on it is not read here (the terrain routine's).</summary>
+    /// <summary>The pool's terrain byte. A creature standing on it takes 1d6 a step and at
+    /// the end of each round (<see cref="TerrainCok"/>).</summary>
     public const byte CokPoolType = 0x1D;
 
     /// <summary>The effect a pool carries on its maker (its removal runs handler 80).</summary>

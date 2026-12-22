@@ -57,7 +57,7 @@ public sealed class GameModule : IGameContent
 
     /// <param name="modules">The module and its dependencies.</param>
     /// <param name="playable">True for the game host (the Client, saves): a profile whose handler set the host does not
-    /// play (<see cref="Playable"/>: PoR's, Curse's, SotSB's and PoD's) is refused. False opens any known profile's module
+    /// play (<see cref="Playable"/>: PoR's, Curse's, SotSB's, PoD's and CoK's) is refused. False opens any known profile's module
     /// as content only (the headless VM, the importer's check).</param>
     /// <exception cref="UnknownEclProfileException">The manifest names a VM profile the engine does not have.</exception>
     /// <exception cref="ModuleHasNoVmException">No module in the chain names a <c>vm</c>: PoR content is ECL scripts.</exception>
@@ -83,10 +83,12 @@ public sealed class GameModule : IGameContent
     /// (<c>PorGame.FromCotabSave</c>; how far each Curse routine is ported: docs/re/cotab-routine-ledger.md, Curse St), and
     /// SotSB's since its G6 checks closed (s157: <c>PorGame.FromSotsbSave</c>, <c>SotsbNewGame</c>, the fight, town, camp
     /// and start menu; PLAN step 2), and PoD's since its G6 ledger closed (s185: no game routine P or U,
-    /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodModule</c>; PLAN step 3).
+    /// docs/re/pod-routine-ledger.md; the Client hosts it through <c>PodModule</c>; PLAN step 3), and
+    /// CoK's since its own closed (s227: docs/re/cok-routine-ledger.md; PLAN step 4).
     /// </summary>
     public static bool Playable(EclProfile profile) =>
-        profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod;
+        profile.Handlers is EclHandlerSet.Por13 or EclHandlerSet.Cotab or EclHandlerSet.Sotsb or EclHandlerSet.Pod
+            or EclHandlerSet.Cok;
 
     /// <summary>A module the game host plays (<see cref="Playable"/>; <see cref="EclProfileNotRunnableException"/> otherwise).</summary>
     public static GameModule Open(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
@@ -207,7 +209,8 @@ public sealed class GameModule : IGameContent
         // PoD's ITEMS has no header (2048 bytes, type 0 at offset 0: tpov_0079:0837 reads it whole into DS:94D6)
         var table = Game == GameProfiles.Pod ? new BaseItemTable(f) : BaseItemTable.FromItemsFile(f);
         return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : // SotSB's arrow, bolt and scroll types
-            Game == GameProfiles.Pod ? table.WithPodTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
+            Game == GameProfiles.Pod ? table.WithPodTypes() :
+            Game == GameProfiles.Cok ? table.WithCokTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
     }
 
     // ---- program tables and texts ------------------------------------------------------------------------------------

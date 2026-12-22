@@ -104,6 +104,7 @@ public class SotsbAfterCombatProgramTests
             var step = new AfterCombat(memory, state, _ => 0, diag)
             {
                 Demo = demo,
+                EndMindEffects = false, // the original's list, without our fix
                 RemoveEffect = (c, id) =>
                 {
                     int e = c.Effects.FindIndex(x => x[0] == id);

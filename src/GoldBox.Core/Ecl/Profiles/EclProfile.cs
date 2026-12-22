@@ -107,16 +107,14 @@ public enum EclHandlerSet
     /// <summary>
     /// Pools of Darkness v1.00–v1.10 (docs/re/pod-ecl.md, survey-pod.md section 3): a redesigned VM (byte-addressed
     /// globals with the width from the operand type, the record window, unmapped reads 0) and its own opcode meanings.
-    /// <see cref="EclMemory"/> (its PoD model) and <see cref="EclVm"/> (<c>EclVm.Pod.cs</c>) run it headless; the game
-    /// host does not play it yet (<c>GameModule.Playable</c>).
+    /// <see cref="EclMemory"/> (its PoD model) and <see cref="EclVm"/> (<c>EclVm.Pod.cs</c>) run it.
     /// </summary>
     Pod,
     /// <summary>
     /// Champions of Krynn v1.2 (docs/re/cok-ecl.md): SotSB's opcode table, dispatcher and IF-skip, RETURN-exits, Curse's
     /// two wall flags and LOADFILES without the outdoor call (SotSB's), its own LOADPIECES (<c>tpov_003e:0cf4</c>), camp
-    /// as PROGRAM 9 and the $7C00 view of the 409-byte record (docs/re/cok-view.md). Headless only: the opcodes on the
-    /// record (PARTYSTR, PSURPRISE, CHKPARTY, ROB, DAMAGE, SPELL, ADDNPC, LOADCHAR, DESTROY ITEMS, ADD EP) are not read for
-    /// CoK's record yet and go to the host with a diagnostic (G3); <c>GameModule.Playable</c> leaves it out.
+    /// as PROGRAM 9 and the $7C00 view of the 409-byte record (docs/re/cok-view.md). The opcodes on
+    /// the record are <c>CokEclRules</c>' (docs/re/cok-ecl.md section 7).
     /// </summary>
     Cok,
 }

@@ -103,7 +103,8 @@ public sealed partial class PorGame : IGameSession
     /// <summary>
     /// The place the party is in, from the module only:
     /// the running script's area; on the overland its <c>overland.name</c>, else its <c>mapNames</c> entry for the map cell
-    /// (PoR $49C5, Curse and SotSB $4BC5: 0x36 below the no-area-map cell), then its <c>name</c>. Null: no name.
+    /// (PoR $49C5, Curse and SotSB $4BC5: 0x36 below the no-area-map cell), then its <c>name</c>. Null: no
+    /// name, or only the importer's "Script n" (<see cref="AreaDocument.PlaceName"/>; CoK has no names yet).
     /// </summary>
     public string? PlaceName
     {
@@ -113,7 +114,7 @@ public sealed partial class PorGame : IGameSession
                 return null;
             int map = Memory.Read((ushort)(Loop.NoAreaMapCell - 0x36)) & 0xFF;
             string? n = OnOverland ? a.Overland?.Name : a.MapNames?.GetValueOrDefault(map);
-            return n is { Length: > 0 } ? n : a.Name;
+            return n is { Length: > 0 } ? n : AreaDocument.PlaceName(a.Name);
         }
     }
 }

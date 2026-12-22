@@ -254,7 +254,7 @@ public sealed class EclAreaLoopRules
 
     /// <summary>
     /// Where DIV stores its remainder before the quotient, straight into the area: Curse $7F3F (OVR 0xAA3, area offset
-    /// 0x67E). Null: no remainder store (PoR's VM: its handler 0xEE9 stores the quotient only, read s173). SotSB: $7F3F (<c>tpov_0050:0149</c>, s160).
+    /// 0x67E). Null: no remainder store (PoR's VM: its handler 0xEE9 stores the quotient only, read s173). SotSB: $7F3F (<c>tpov_0050:0149</c>, s160). CoK: $7F3F (<c>tpov_003e:019a</c>).
     /// </summary>
     public ushort? DivRemainderCell { get; init; }
 

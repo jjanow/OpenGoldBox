@@ -49,16 +49,25 @@ public class CokProfileTests(ITestOutputHelper output)
         Assert.Equal((ushort)0x4C38, K.ProgramExitGuardCell);
     }
 
+    /// <summary>DIV <c>tpov_003e:019a</c> stores v1 mod v2 in $7F3F; the vault rounds its offers with it (4934 for 4900 before s228).</summary>
     [Fact]
-    public void Memory_and_vm_take_it_but_the_host_does_not_play_it()
+    public void Div_stores_the_remainder_in_7F3F()
+    {
+        var rig = VmRig.Of(new EclAsm(K.ScriptBase).Op(EclOpcodes.Div, Opnd.Imm8(17), Opnd.Imm8(5), Opnd.Mem(0x4C00)).Op(EclOpcodes.Exit), null, null, K);
+        rig.Run();
+        Assert.Equal((3, 2), (rig[0x4C00], rig[0x7F3F]));
+    }
+
+    [Fact]
+    public void Memory_the_vm_and_the_host_take_it()
     {
         Assert.Same(K, new EclVm(new EclMemory(profile: K), new ScriptedEclHost()).Profile);
-        Assert.False(GameModule.Playable(K));
+        Assert.True(GameModule.Playable(K)); // the game host plays it (s227)
         var tmp = new TempFolder();
         var root = Path.Combine(tmp.Path, "cok");
         Directory.CreateDirectory(root);
         new ModuleManifest { FormatVersion = "0.1", Id = "cok", Vm = K.Name }.Save(root);
-        Assert.Throws<EclProfileNotRunnableException>(() => GameModule.Open(root));
+        Assert.Same(K, GameModule.Open(root).VmProfile);
     }
 
     /// <summary>The CoK v1.2 blocks (ecl-check, s216).</summary>

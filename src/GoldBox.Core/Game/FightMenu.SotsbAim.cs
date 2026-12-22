@@ -6,6 +6,9 @@ namespace GoldBox.Core.Game;
 /// Secret of the Silver Blades v1.3's Aim <c>tpov_00c9:37db</c> and its cursor walk <c>:302d</c> (read s156, lanes X
 /// and F3; docs/re/sotsb-party.md section 8 "Aim", "The cursor walk"), taken when <see cref="Fight.Sotsb"/> is set
 /// (<see cref="AimAt"/>). Checked: <c>sotsb_round_oracle.py --aim</c> (SotsbAimProgramTests).
+/// Champions of Krynn v1.2 has the same Aim (<c>tpov_0088:3b80</c>, menu <c>:3026</c>, walk <c>:33ce</c>, list
+/// <c>:38d2</c>, step <c>:39ad</c>) with its own rules under it (<c>FightMenu.CokAim.cs</c>): <see cref="Fight.Cok"/>
+/// takes it too.
 /// </summary>
 public sealed partial class FightMenu
 {
@@ -105,7 +108,9 @@ public sealed partial class FightMenu
     {
         result = null;
         square = null;
-        bool done = !attack || (SotsbAimAttackSeam is { } seam ? seam(cand) : cand is not null && SotsbTargetAttack(cand));
+        if (attack && Fight.Cok && cand is not null && Fight.Geometry is CombatMap map)
+            at = map.Position(cand); // CoK :3219 leaves the target's own square, not the one walked to
+        bool done = !attack || (SotsbAimAttackSeam is { } seam ? seam(cand) : cand is not null && AimAttack(cand));
         if (cand is not null)
             Fight.AimCellRedrawn?.Invoke(cand);
         if (done)
@@ -157,7 +162,7 @@ public sealed partial class FightMenu
             {
                 if (slot > 0)
                     who = map.SlotCreature(slot);
-                else if (CombatMap.IsBodyGround(ground, true))
+                else if (CombatMap.IsBodyGround(ground, Sotsb))
                     foreach (var b in map.Bodies)
                         if (b is not null && (byte)b.X == x && (byte)b.Y == y)
                             who = b.Creature;
@@ -171,14 +176,14 @@ public sealed partial class FightMenu
             }
             else
             {
-                if (!FightMoves.CanTargetSotsb(Fight, c, who) || !creaturesAllowed)
+                if (!AimCanTarget(c, who) || !creaturesAllowed)
                     allowed = false;
                 if (attack)
                 {
-                    if (ReferenceEquals(who, c) || (slot == 0 && CombatMap.IsBodyGround(ground, true)))
+                    if (ReferenceEquals(who, c) || (slot == 0 && CombatMap.IsBodyGround(ground, Sotsb)))
                         allowed = false;
-                    else if (FightMoves.SotsbRangedWeapon(c, Fight.Items, out bool throwable)
-                             && (!SotsbFindAmmo(c, Fight.Items, out _) || (FightSearch.EnemiesNear(Fight, c, 1).Count > 0 && !throwable)))
+                    else if (AimRangedWeapon(c, out bool throwable)
+                             && (!AimHasAmmo(c) || (FightSearch.EnemiesNear(Fight, c, 1).Count > 0 && !throwable)))
                         allowed = false;
                 }
             }
@@ -193,7 +198,7 @@ public sealed partial class FightMenu
 
     /// <summary><c>tpov_00c9:353b</c>: the area search's creatures (range 0x7F) that pass <c>:1144</c>.</summary>
     internal List<EclCharacter> SotsbAimList(EclCharacter c) =>
-        FightSearch.Nearby(Fight, c, AimSearchRange).Where(x => FightMoves.CanTargetSotsb(Fight, c, x)).ToList();
+        FightSearch.Nearby(Fight, c, AimSearchRange).Where(x => AimCanTarget(c, x)).ToList();
 
     /// <summary><c>tpov_00c9:2c85</c>'s Target entry (see <see cref="SotsbAim"/>); <paramref name="dist"/> is the path
     /// to the menu's square. No creature is offered only when squares are allowed (the original-bug fix).</summary>
@@ -208,9 +213,9 @@ public sealed partial class FightMenu
             return true;
         if (ReferenceEquals(cand, c))
             return false;
-        if (!FightMoves.SotsbRangedWeapon(c, Fight.Items, out bool throwable))
+        if (!AimRangedWeapon(c, out bool throwable))
             return true;
-        if (!SotsbFindAmmo(c, Fight.Items, out _))
+        if (!AimHasAmmo(c))
             return false;
         return FightSearch.EnemiesNear(Fight, c, 1).Count == 0 || throwable;
     }

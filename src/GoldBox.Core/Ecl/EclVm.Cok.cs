@@ -45,8 +45,8 @@ public sealed partial class EclVm
     public Action<EclCharacter, bool, byte[]>? CokItemHandler { get; set; }
 
     /// <summary>The item handler without a game's: <see cref="Game.CokItems.Handler"/> through
-    /// <see cref="Game.CokItemCalls"/> on <see cref="Effects"/> (the effect removal; the item effect tpov_00db:01a8 and
-    /// the Strength pass tpov_00db:1743 are not ported and give a diagnostic [?]).</summary>
+    /// <see cref="Game.CokItemCalls"/> on <see cref="Effects"/> (the effect removal, the item
+    /// effect tpov_00db:01a8 and the Strength pass tpov_00db:1743).</summary>
     private void DefaultCokItemHandler(EclCharacter m, bool readied, byte[] item) =>
         Game.CokItems.Handler(m, readied, item, _cokItemCalls ??= new Game.CokItemCalls(Effects, Diag));
 
@@ -63,7 +63,7 @@ public sealed partial class EclVm
     public Action<EclCharacter>? CokStatRecalc { get; set; }
 
     /// <summary>CoK ADDNPC's class step for a record with +0xE7 ≥ 0x80 (Curse's tpov_00fe:03c6 inside tpov_00a1:360a;
-    /// CoK's partner in tpov_009e:18fc not read [?]). Null: skipped with a diagnostic.</summary>
+    /// CoK's partner tpov_00f7:0433, bound by PorGame.WireCok). Null: skipped with a diagnostic.</summary>
     public Action<EclCharacter>? CokClassRecalc { get; set; }
 
     /// <summary>CHKPARTY for CoK (tpov_003e:1517): <see cref="CokEclRules.CheckParty"/>; null: nothing written.</summary>

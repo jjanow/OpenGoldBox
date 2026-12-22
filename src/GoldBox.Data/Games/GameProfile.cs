@@ -145,10 +145,9 @@ public static class GameProfiles
     };
 
     /// <summary>
-    /// Champions of Krynn (DOS v1.2; docs/re/survey-cok.md): detected; <c>goldbox-import cok</c> writes the records part
-    /// (<see cref="Module.Cok.CokImporter"/>: scripts, maps, areas, monsters, items, the item types) and its scripts run in
-    /// the headless VM (<c>ecl-cok-1.2</c>). Not importable for play: the Client's library shows it as coming (step 4 G6
-    /// flips it). Its folder also holds TILES.DAX and SOUND.DAX (Curse's and SotSB's marker files): START.EXE naming
+    /// Champions of Krynn (DOS v1.2; docs/re/survey-cok.md): detected; <c>goldbox-import cok</c> writes its module
+    /// (<see cref="Module.Cok.CokImporter"/>), whose scripts run under <c>ecl-cok-1.2</c>. Importable since s227 (step 4 G6
+    /// Playable): the Client hosts it. Its folder also holds TILES.DAX and SOUND.DAX (Curse's and SotSB's marker files): START.EXE naming
     /// KRYNN.CFG decides (<see cref="GameDetector"/>).
     /// </summary>
     public static GameProfile Cok { get; } = new()
@@ -168,7 +167,7 @@ public static class GameProfiles
             // v1.1: the same data files, an older program (survey-cok.md "Versions"); named only, the rules are v1.2's.
             ["b709319b9d4fc3c82153cc5864f606e8944bf670eb3415cc757bdd36fa0aaca9"] = "1.1",
         },
-        Importable = false,
+        Importable = true,
     };
 
     public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok];

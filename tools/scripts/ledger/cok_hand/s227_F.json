@@ -1,0 +1,46 @@
+{
+ "tpov_0058:0172": [
+  "W",
+  "Fight.Run + StartRoundsCok + RoundCok + TurnsSotsb; CokMenuProgramTests.The_fight_loop_matches_0172 (cok_menu_oracle.py 'loop', 200 cases); the round start 0088:0000 and the death throes 00db:2375 are trapped there (own rows); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:243 StartRoundsCok, Fight.cs:266 RoundCok"
+ ],
+ "tpov_0058:040b": [
+  "W",
+  "Fight.TurnSotsb (clears the pending panel flag on CoK, fixed s227); CokMenuProgramTests.The_turn_matches_040b (cok_menu_oracle.py 'turn', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:48 TurnSotsb"
+ ],
+ "tpov_0058:0573": [
+  "W",
+  "FightMenu.Run / Perform; CokMenuProgramTests.The_turn_menu_matches_0573_and_08d5 (cok_menu_oracle.py 'menu', 400 cases); keys: CombatScreen.DecideChoice reads them live (Alt-A, no cursor steps; read by hand), FightMenu.CokMenuKey is the tested table and has no live caller; live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:274 Perform"
+ ],
+ "tpov_0058:08d5": [
+  "W",
+  "FightMenu.Entries with CokTurnOffered / CokYellOffered / CokSpellSlotsLast; CokMenuProgramTests.The_turn_menu_matches_0573_and_08d5 (cok_menu_oracle.py 'menu', 400 cases); the Done entries stand on the same line (presentation, ours); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:269 Entries"
+ ],
+ "tpov_0058:0b6d": [
+  "W",
+  "Fight.EndOfRound; CokMenuProgramTests.The_end_of_round_matches_0b6d (cok_menu_oracle.py 'end', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:153 EndOfRound"
+ ],
+ "tpov_0058:0cad": [
+  "W",
+  "FightMenu.UndoMove; CokMenuProgramTests.Move_matches_0d9c_and_0cad (cok_menu_oracle.py 'move', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:636 Move -> MoveCotab -> FightMenu.cs:748 UndoMove"
+ ],
+ "tpov_0058:0d9c": [
+  "W",
+  "FightMenu.MoveCotab / StepCotab; CokMenuProgramTests.Move_matches_0d9c_and_0cad (cok_menu_oracle.py 'move', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:455 Move -> FightMenu.cs:636 MoveCotab"
+ ],
+ "tpov_0058:1117": [
+  "W",
+  "FightMenu.AttackByMove; insdiff against tpov_0057:0f03: record offset only; CokMenuProgramTests.The_attack_by_moving_matches_1117 (cok_menu_oracle.py 'attack', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> MoveCotab -> StepCotab -> FightMenu.cs:797 AttackByMove"
+ ],
+ "tpov_0058:121c": [
+  "W",
+  "Fight.Guard (a creature forced to flee is not put on guard, 00e6:29b3, fixed s227) / Delay / Bandage / Quick / End; CokMenuProgramTests.The_done_and_speed_menus_match_121c_14cf_and_1604 (cok_menu_oracle.py 'done', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:503 Guard, :508 Delay, :497 MakeQuick"
+ ],
+ "tpov_0058:14cf": [
+  "W",
+  "FightMenu.SpeedMenu; insdiff against tpov_0057:11fa: data / strings moved only; CokMenuProgramTests.The_done_and_speed_menus_match_121c_14cf_and_1604 (cok_menu_oracle.py 'done', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:520 SpeedMenu"
+ ],
+ "tpov_0058:1604": [
+  "W",
+  "FightMenu.MakeQuick; insdiff against tpov_0057:132f: record offsets only; CokMenuProgramTests.The_done_and_speed_menus_match_121c_14cf_and_1604 (cok_menu_oracle.py 'done', 400 cases); live: EncounterHost.cs:487-488 -> PorGame.cs:193 -> ClientPlayer.cs:1464 fight.Run -> Fight.cs:266 RoundCok -> Fight.Cok.cs:152 TurnsSotsb -> Fight.Sotsb.cs:152 Controller.Act -> FightMenu.cs:1522 menu.Run -> FightMenu.cs:497 and :539 MakeQuick"
+ ]
+}

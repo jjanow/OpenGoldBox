@@ -61,6 +61,8 @@ public class CokRecordRulesTests
             Check("oldclass", CokRecordRules.FirstClass(r, CokRecordRules.OldLevels));
             Check("class", CokRecordRules.FirstClass(r, CokRecordRules.Levels));
             var c = new EclCharacter(r, r.Length, CreatureLayout.Cok);
+            Check("side", FightSearch.EnemySide(c)); // tpov_00e6:2666 as the fight runs it
+            Check("side", MonsterAi.EnemySide(c));
             Check("oldclass", FightSpells.FirstClassCotab(c, CreatureField.LevelsOld));
             Check("class", FightSpells.FirstClassCotab(c, CreatureField.Levels));
             // The fight's own callers (MonsterAi's move-attack, the throw test) on the same weapon, readied in the

@@ -119,6 +119,34 @@ public class CombatMessageTests
         Assert.Equal(r.T(CombatMsg.IsKilled), Rig.Row(second, 19));
     }
 
+    /// <summary>CoK (<c>tpov_0088:066a</c>): a defender waiting for its death throes (status 10) stands until they run,
+    /// so it gets the pause and no downed picture; the throes tpov_00db:2375 then show the program's word on row 11.</summary>
+    [PorFact]
+    public void A_creature_waiting_for_its_death_throes_is_not_drawn_as_downed()
+    {
+        foreach (bool cok in new[] { true, false })
+            DeathThroesDrawn(cok);
+    }
+
+    private static void DeathThroesDrawn(bool cok)
+    {
+        var r = new Rig(Dir()!);
+        r.View.Fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry()) { Cok = cok };
+        var sound = new GoldBox.Core.Sound.SoundLog();
+        r.View.Fight.State.FrontEndPlaysDowned = true;
+        r.View.Fight.State.Sound = sound;
+        var baaz = Creature("Baaz", 1, inPlay: false);
+        baaz[FightRules.Status] = Fight.CokStatusDeathThroes;
+        r.Chooser.AttackEnd(new AttackMessage(Creature("Tanis", 0), baaz, 0, 5, true, true, false), down: true);
+        Assert.Equal(!cok, sound.Calls.Contains("Body"));
+        Assert.Single(r.Pauses);
+
+        r.Chooser.CokExplodes(baaz);
+        Assert.Equal("BAAZ", Rig.Row(r.Pauses[1].Rows, 10));
+        Assert.Equal(r.T(CombatMsg.CokExplodes), Rig.Row(r.Pauses[1].Rows, 11));
+    }
+
     [PorFact]
     public void A_miss_and_a_slain_helpless_defender_use_their_own_words()
     {
@@ -368,6 +396,30 @@ public class CombatMessageTests
         chooser.Notice(FightNotice.TurnsUndead, Creature("Shara", 0));
         chooser.Notice(FightNotice.NothingHappens, null);
         return waits;
+    }
+
+    /// <summary>CoK's turning (<c>tpov_0088:12b7</c>) tells its lines in every attached fight, not only a module's own
+    /// (<c>RunFight</c>): a script's fight turned the undead without a word (s227 live check).</summary>
+    [Fact]
+    public void Champions_turn_undead_says_its_lines_in_an_attached_fight()
+    {
+        var view = new CombatView { Speed = 4 };
+        var fight = new Fight(new EclMemory(), new EncounterState(),
+            new BaseItemTable(new byte[BaseItemTable.EntrySize * BaseItemTable.Count]), _ => 0, new Idle(), new GridGeometry())
+        { Program = FightProgram.Cotab, Cok = true };
+        view.Fight = fight;
+        var said = new List<string>();
+        var chooser = new CombatChooser(q =>
+        {
+            if (q is DelayRequest)
+                said.Add(string.Join(" ", view.Panel.Lines.Select(l => l.Trim()).Where(l => l.Length > 0)));
+            return null;
+        }, view);
+        chooser.Attach(fight);
+        fight.CokTurn.Line(Creature("Kal", 0), FightNotice.TurnsUndead);
+        Assert.Contains(said, l => l.Contains(new CombatText()[CombatMsg.TurnsUndead].Trim(), StringComparison.OrdinalIgnoreCase));
+        chooser.Detach(fight);
+        Assert.Null(fight.CokTurn.Noticed);
     }
 
     [Theory]

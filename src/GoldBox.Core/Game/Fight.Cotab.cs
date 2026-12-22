@@ -117,7 +117,9 @@ public sealed partial class Fight
         if (ammo is not null)
             MissileFlight(attacker, defender, ammo);
         // The weapon's type through +0x151 with no nil test: with no weapon the program reads 0000:002E (see MakeAttack).
-        if (FightRules.Equipment(attacker, Items)[FightRules.SlotWeapon] is { Length: > 0x2E } weapon && weapon[0x2E] is 0x2F or 0x65)
+        if (FightRules.Equipment(attacker, Items)[FightRules.SlotWeapon] is { Length: > 0x2E } weapon && (Cok
+                ? weapon[0x2E] is 0x1C or 0x1D // CoK tpov_0088:1a45
+                : weapon[0x2E] is 0x2F or 0x65))
             MissileFlight(attacker, defender, weapon);
         if (attacker[CreatureField.Attacks] > 0 || attacker[CreatureField.Attacks + 1] > 0)
         {
@@ -329,7 +331,7 @@ public sealed partial class Fight
     /// change), trigger 0x0D, and while still out of play the map removal (<c>tpov_0121:0e6f</c>,
     /// <see cref="CombatMap.Downed"/>); then <see cref="FightState.AttackEnd"/>.
     /// </summary>
-    private void HitCotab(EclCharacter att, EclCharacter def, bool hit, int manner, byte damage, byte shown)
+    internal void HitCotab(EclCharacter att, EclCharacter def, bool hit, int manner, byte damage, byte shown)
     {
         var rec = Record(def);
         bool wasInPlay = def[FightRules.InPlay] != 0;
@@ -343,6 +345,8 @@ public sealed partial class Fight
             {
                 FightSpells.RemoveSpell(def, rec[CombatRecord.SpellCast], Memory.KeepCastSpells); // tpov_00ed:1520 (84 slots)
                 rec[CombatRecord.SpellCast] = 0;
+                if (Cok)
+                    FightRules.EndActions(rec); // CoK tpov_0088:033e: tpov_00e6:2964(defender), its turn is lost too
             }
         }
         var message = new AttackMessage(att, def, manner, shown, hit, wasInPlay, spellLost);
@@ -356,7 +360,8 @@ public sealed partial class Fight
             else
                 CotabDropEffects(def, Effects);
             Effects.Trigger(FightRules.TriggerHpZero, def, State);
-            if (def[FightRules.InPlay] == 0 && Geometry is CombatMap map && map.OnMap(def))
+            // CoK (tpov_0088:066a): a creature waiting for its death throes stays on its square
+            if (EffectHandlers.LeavesMap(def, Cok) && Geometry is CombatMap map && map.OnMap(def))
                 map.Downed(def, State, sound: !State.FrontEndPlaysDowned);
         }
         State.AttackEnd?.Invoke(message, down);

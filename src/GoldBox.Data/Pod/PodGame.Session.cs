@@ -86,6 +86,6 @@ public sealed partial class PodGame : IGameSession
     public Module.QolSaveSections? Qol { get; set; }
 
     /// <summary>The running script's area name; none while the module only numbers it ("Script 16").</summary>
-    public string? PlaceName => Content is Module.GameModule m && m.AreaDocument(Vm.CurrentScript)?.Name is { } name
-        && !name.StartsWith("Script ", StringComparison.OrdinalIgnoreCase) ? name : null;
+    public string? PlaceName => Content is Module.GameModule m
+        ? Module.AreaDocument.PlaceName(m.AreaDocument(Vm.CurrentScript)?.Name) : null;
 }

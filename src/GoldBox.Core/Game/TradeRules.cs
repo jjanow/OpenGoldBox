@@ -50,9 +50,8 @@ public static class TradeRules
     {
         if (Money.Overloaded(pick, amount, pickStrengthAllowance, out _))
             return false;
-        var at = Money.Coins + 2 * kind;
-        giver.SetWord(at, unchecked((ushort)(giver.Word(at) - amount)));
-        pick.SetWord(at, unchecked((ushort)(pick.Word(at) + amount)));
+        FightItemScreens.SetCoins(giver, kind, unchecked((ushort)(FightItemScreens.Coins(giver, kind) - amount)));
+        FightItemScreens.SetCoins(pick, kind, unchecked((ushort)(FightItemScreens.Coins(pick, kind) + amount)));
         if (!ReferenceEquals(giver, pick))
         {
             giver.SetWord(Money.Weight, unchecked((ushort)(giver.Word(Money.Weight) - amount)));
@@ -66,5 +65,5 @@ public static class TradeRules
     /// (the money lines redrawn first, 0x21547); with no money left Trade ends.
     /// </summary>
     public static bool HasMoney(EclCharacter c) =>
-        Enumerable.Range(0, FightItemScreens.CoinKinds).Any(k => c.Word(Money.Coins + 2 * k) != 0);
+        FightItemScreens.KindsHeld(c).Count != 0; // CoK 2f52..2f7d: kinds 1..6
 }

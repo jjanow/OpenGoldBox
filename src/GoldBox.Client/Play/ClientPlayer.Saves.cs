@@ -100,7 +100,7 @@ public sealed partial class ClientPlayer
         if (Game() is not { } g || g.Memory is not { Party: { } party } mem)
             return null;
         if (ModuleShell.Of(g.Content.Game).CurseFlows)
-            return null; // Curse: CotabSnapshot; SotSB: SotsbSnapshot
+            return null; // Curse: CotabSnapshot; SotSB: SotsbSnapshot; CoK: CokSnapshot
         var c4900 = mem.Cells4900.ToArray();
         var c6b00 = mem.Cells6B00.ToArray();
         byte disk = mem.Disk, previous = mem.PreviousDisk;
@@ -189,7 +189,33 @@ public sealed partial class ClientPlayer
         }
     }
 
-    /// <summary>Writes a Curse, SotSB or Pools of Darkness snapshot (<see cref="CotabSnapshot"/>, <see cref="SotsbSnapshot"/>,
+    /// <summary>
+    /// The engine save a camp Save would write now on Champions of Krynn (<see cref="SaveCok"/>'s build, game mode 2), for
+    /// an autosave: the cells the writer stores ($4BFC, $4BFF, $7F12, raw) put back afterwards, the camp's save count
+    /// left alone. Null with no CoK game or party.
+    /// </summary>
+    public GoldBox.Data.Module.EngineSaveDocument? CokSnapshot(char slot)
+    {
+        if (Game() is not { } g || g.Content.Game != GoldBox.Data.Games.GameProfiles.Cok || g.Memory.Party is null)
+            return null;
+        var mem = g.Memory;
+        int[] cells = [0x4BFC, 0x4BFF, 0x7F12];
+        var before = cells.Select(a => GoldBox.Data.Module.Sotsb.SotsbSaveGame.Stored(mem, a)).ToArray();
+        try
+        {
+            var files = g.SaveCok(SaveBook.BuildLetter(slot), 2);
+            return GoldBox.Data.Module.SavedHitPoints.Attach(GoldBox.Data.Module.Cok.CokEngineSave.FromOriginal(files.Savgam,
+                files.Read, GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content),
+                new GoldBox.Data.Module.SourceRef { Container = files.SaveName }), g.Memory.Party.Members);
+        }
+        finally
+        {
+            for (int i = 0; i < cells.Length; i++)
+                GoldBox.Data.Module.Sotsb.SotsbSaveGame.Store(mem, cells[i], before[i]);
+        }
+    }
+
+    /// <summary>Writes a Curse, SotSB, CoK or Pools of Darkness snapshot (<see cref="CotabSnapshot"/>, <see cref="SotsbSnapshot"/>, <see cref="CokSnapshot"/>,
     /// <see cref="GoldBox.Data.Pod.PodGame.Save"/>) into autosave slot <paramref name="slot"/>.</summary>
     public string? WriteAutosave(GoldBox.Data.Module.EngineSaveDocument snapshot, char slot, string kind)
     {

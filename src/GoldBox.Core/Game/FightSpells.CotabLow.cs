@@ -86,7 +86,7 @@ public sealed partial class FightSpells
                 // pointer then); Core draws and heals nobody, as PoR's port (s53).
                 byte heal = (byte)(Dice(2, 4) + 2);
                 if (First is { } t62 && Effects.CotabRestoreHitPoints(t62, heal, false))
-                    Event?.Invoke(t62, spell, EffectEvent.Healed); // tpov_00ed:218a
+                    CotabHealedMessage(t62, spell); // tpov_00ed:218a
                 return true;
             }
         }

@@ -99,6 +99,10 @@ public sealed partial class AfterCombat
         bool nonLethal = Get(MirrorDuel) != 0; // $7EE6
         if (_state.Duel || (nonLethal && standing))
             defeated = false;
+        if (EndMindEffects && !Demo && (IsCok || IsSotsb))
+            foreach (var c in list.TakeWhile(c => !NotParty(c)).ToList())
+                foreach (var id in MindEffects)
+                    RemoveEndedEffect(c, id);
         bool won = false; // DS:8B76
         if (!_state.Duel || !Demo)
         {
@@ -416,6 +420,6 @@ public sealed partial class AfterCombat
         foreach (var a in ClearedAtEnd)
             Set(a, 0);
         if (IsCok)
-            _memory.Cells4900[SotsbNoExperienceCell - 0x4B00] = 0; // CoK :1968 also clears $4CF5 (DS:4B59 = 1: TypesText [?])
+            _memory.Cells4900[SotsbNoExperienceCell - 0x4B00] = 0; // CoK :1968 also clears $4CF5 (DS:4B59 = 1 is TypesText)
     }
 }

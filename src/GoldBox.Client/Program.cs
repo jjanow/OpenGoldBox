@@ -62,7 +62,7 @@ if (options.ModuleDirectory is null)
         gameDir = Path.GetFullPath(given);
         if (Directory.Exists(gameDir) && GameDetector.Detect(gameDir).Game is { Importable: false } notYet && !options.Unplayable)
         {
-            // A game the engine knows but cannot host yet (none since PoD, s185): refused, not taken as PoR's.
+            // A game the engine knows but cannot host yet (none since CoK, s227): refused, not taken as PoR's.
             Console.Error.WriteLine($"{gameDir} is {notYet.Title}: this version cannot play it yet");
             return 1;
         }
@@ -504,9 +504,10 @@ PartyQol.Settings = settings; // lanes E and H (docs/party-tools.md)
 // The running module's features (step 18c) behind the process-wide weapon sets switch (rest memorising is per game).
 WeaponSetQol.Allowed = () => player?.Features.WeaponSets ?? true;
 SettingToggle.DifficultyModule = () => player?.Features; // the OPTIONS row's default and fixed level (s207)
-// SotSB and PoD: the row reads and sets the running game's own level (camp Alter > LEVEL's), one value (s210)
+// SotSB, CoK and PoD: the row reads and sets the running game's own level (camp Alter > LEVEL's), one value (s210)
 SettingToggle.DifficultyGame = () => podGame is { } pg ? GoldBox.Core.Game.DifficultyRule.Pod(pg.Memory)
     : game is { } sg && sg.Content.Game == GameProfiles.Sotsb ? new GoldBox.Core.Game.DifficultyRule(() => sg.SotsbLevel, l => sg.SotsbLevel = l)
+    : game is { } cg && cg.Content.Game == GameProfiles.Cok ? new GoldBox.Core.Game.DifficultyRule(() => cg.CokLevel, l => cg.CokLevel = l)
     : null;
 if (player is not null)
     WeaponSetQol.Register(player.Qol, () => player.PartyMembers);
@@ -532,7 +533,7 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
         Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs(),
             SotsbDs = sotsbTransfer?.Ds, SotsbRecalc = sotsbTransfer?.Recalc },
         SpellName = player!.Resources.SpellName,
-        ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames).Trim(),
+        ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames, cok: player.Resources.CokItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
         GameFolders = GameFolders(),
     };
@@ -785,9 +786,9 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     },
 };
 
-// The main menu (backlog step 17): with no game named, and when the game named cannot be played (its problem shown).
+// The main menu (backlog step 17): with no game named, and when the game or the --module named cannot be played (its problem shown).
 // A pick starts the Client again into that game (a fresh process rather than a second game in this one).
-string? menuProblem = problem is not null && options.ModuleDirectory is null ? problem : null;
+string? menuProblem = problem;
 // The update screen's restart: the same command line.
 void Restart() => StartAgain(args);
 // The main menu's picks: the command line without the arguments that name a game or a start, plus the pick's.

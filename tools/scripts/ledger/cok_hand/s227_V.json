@@ -1,0 +1,46 @@
+{
+ "tpov_003e:0914": [
+  "W",
+  "EncounterHost.PictureCotab (SotSB branch); rule 1c drawing: CoK's extra branch is the big-picture split at 0x70 and DS:4B4E set for ids other than 0x79, both followed; CokPicturesTests.Picture_sends_ids_from_0x70_to_the_big_picture (0x3A/0x70/0x79); live: EclVm.cs:1297 -> EncounterHost.cs Picture (PorGame.cs:184)"
+ ],
+ "tpov_003e:191c": [
+  "W",
+  "EncounterHost.Combat; every branch read (DS:4B4E := 0, shop 0x6D8 / temple 0x5C4, fight, after-combat, outdoors 0x79 load, mode 3/4, search AND 1); fixed s227: the closing DS:4B59 := 1 of tpov_0058:0172, DS:884D kept, the fight start's picture frees; CokEclCombatCallProgramTests.Combat_191c_matches_the_program (oracle cok_ecl_combat_call_oracle.py, 72 cases: callee order, flags, area words, mode; callees recorded, not run; the interface/marker redraws are not compared: ours also redraws after an outdoor shop/temple/loot, drawing only); CokEncounterHostTests.A_cok_fight_ends_in_coks_game_mode_and_loads_the_overland_picture, Coks_after_combat_texts_type_out; live: EclVm.cs:1205 -> EncounterHost.Combat (PorGame.cs:184)"
+ ],
+ "tpov_003e:23e5": [
+  "W",
+  "EncounterHost.EncounterMenu -> EncounterRules.CokMenuLook; instruction diff vs Curse 003c:20bd (W): 642 = 642, one constant (cmp DS:6E00,9 for 80), ported s227 (rule b by unit test: the constant only, 9 for 80); CokEncounterHostTests.Cok_encounter_menu_holds_picture_9_still; live: EclVm.cs:1123 -> EncounterHost.EncounterMenu"
+ ],
+ "tpov_003e:3063": [
+  "W",
+  "ClientPlayer.ClearBox -> ClearBoxCotab; rule 1c drawing: CoK's extra branch followed s227; CokScriptScreenTests.Clearbox_draws_the_areas_layout; live: EclVm.cs:1074 -> ClientPlayer.ClearBox"
+ ],
+ "tpov_003e:30b6": [
+  "W",
+  "MemberPick with TradeContext.CokMemberPick; rule 1c prompt: pick tpov_00e6:32c7 is SotSB's tpov_0151:36a2 (ends on 13, 27, E, S), wired s227; VenueTests.Coks_member_pick_takes_sotsbs_keys; live: EclVm.cs:1086 PickCharacter -> MemberPick.cs:40, set at ClientPlayer.cs:1827"
+ ],
+ "tpov_003e:311c": [
+  "W",
+  "EclVm.DoAddNpcCotab; instruction diff vs Curse 003c:2dca (W): 36 = 36, one record offset moved; the icon load (LoadNpcIcon) was skipped on CoK, fixed s227; CokEclDispatchProgramTests.Addnpc_loads_the_monsters_icon_into_the_members_slot; live: EclVm.cs:1751 in the ADDNPC handler"
+ ],
+ "tpov_003e:329b": [
+  "W",
+  "EncounterHost.Call and ClientPlayer's CALL steps; every branch read, ids $2E10, $B203, $C01E, $C018, $6803 only: $8000/$8001/$2C90/$BA03 now ignored, $B203 sounds and $6803 frame step followed (s227); CokEncounterHostTests.Cok_call_ignores_the_other_games_ids, Cok_call_2E10_redraws_the_view_when_a_flag_is_up, CokScriptScreenTests.Call_b203_plays_the_sound_picked_by_03de, Call_6803_steps_the_pictures_frame; all ids: CokEclCombatCallProgramTests.Call_329b_matches_the_program and CokScriptScreenTests.Call_329b_sounds_and_steps_the_frame_as_the_program (oracle cok_ecl_combat_call_oracle.py, 312 cases); live: EclVm.cs:1358 -> EncounterHost.Call"
+ ],
+ "tpov_003e:386d": [
+  "W",
+  "EclVm.Execute with EclProfiles.Cok12's opcode table; program oracle s227: cok_ecl_dispatch_oracle.py runs the dispatcher for all 256 opcode bytes (65 handled, 53 handlers, 0x3C an empty frame); CokEclDispatchProgramTests.Dispatcher_386d_matches_the_program_for_every_opcode; live: EclVm.cs:688 -> Execute"
+ ],
+ "tpov_0047:0ec5": [
+  "W",
+  "identity grade: instruction diff vs Curse 0045:0dfc (W), 100 = 100, only data addresses and call targets moved; give step tpov_004a:034c = CokShop.GiveCopy (CokShopBuyProgramTests); live: VenueScreens.cs:516 LootMenu -> ShellTreasure.Run -> TakeItem (VenueScreens.cs:542)"
+ ],
+ "tpov_004e:0361": [
+  "W",
+  "identity grade: instruction diff vs Curse 004c:036c (W), 92 = 92, only data addresses and call targets moved; script block copy EclMemory with Cok12's ScriptPrefix 2 and ScriptAreaSize 0x1E00; live: PorGame.Cok.cs:152 / PorGame.cs:553 / EclVm.cs:658 (NEWECL) -> EclVm.LoadScript -> EclMemory.LoadScriptBlock (EclMemory.cs:1332)"
+ ],
+ "tpov_00e6:178b": [
+  "W",
+  "identity grade: instruction diff vs Curse 00ed:1690 (W), 53 = 53, only record offsets and call targets moved; allocate, copy the item record, append = c.Items.Add; CokEffectsE3Tests (caller tpov_0065:07b5); live: EffectHandlers.CokS2.cs:180 (spiritual hammer)"
+ ]
+}

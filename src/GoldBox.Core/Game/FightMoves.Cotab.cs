@@ -18,17 +18,22 @@ public sealed partial class FightMoves
     /// <c>tpov_00e3:0e47(1, c)</c> (<see cref="IFightEffects.TerrainCotab"/>). The callers then end the actions of a
     /// creature out of play or helpless.
     /// </summary>
-    public void StepCotab(Fight fight, EclCharacter c, int direction)
+    public void StepCotab(Fight fight, EclCharacter c, int direction) =>
+        StepCotab(fight, c, () => FreeAttacksCotab(fight, c, direction), () => MoveOneCotab(fight, c, direction));
+
+    /// <summary>The step's order and its tests on the free attacks and the move given (the oracle tests script those two:
+    /// CokAiProgramTests).</summary>
+    internal static void StepCotab(Fight fight, EclCharacter c, Action freeAttacks, Action move)
     {
         var rec = fight.Record(c);
-        FreeAttacksCotab(fight, c, direction);
+        freeAttacks();
         if (c[FightRules.InPlay] == 0)
         {
             FightRules.EndActions(rec);
             return;
         }
         if (rec[CombatRecord.Movement] != 0)
-            MoveOneCotab(fight, c, direction);
+            move();
         // SotSB's AI step tpov_0090:08ce ends the actions of a creature out of play or helpless (tpov_0151:0e75) here,
         // before the terrain tpov_0145:0c52(1, c), and not after it (read s160); its menu Move tpov_0089:1194 tests the
         // helpless status after the terrain, as Curse's callers do.

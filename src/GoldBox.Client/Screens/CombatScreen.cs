@@ -36,6 +36,9 @@ public sealed class CombatScreen
     public bool SotsbItemNames { get; init; }
     /// <summary>PoD's name routine <c>tpov_00ec:0484</c>.</summary>
     public bool PodItemNames { get; init; }
+
+    /// <summary>CoK's item names (<c>tpov_00e6:0488</c>, <see cref="ItemNames.Compose"/>).</summary>
+    public bool CokItemNames { get; init; }
     private readonly ListPage _list = new();
 
     private PlayerRequest? _shown;
@@ -437,6 +440,10 @@ public sealed class CombatScreen
 
     /// <summary>A direction from the move keys this frame: the four arrows (or the pad's D-pad / stick, two at once =
     /// a diagonal) and the four diagonal actions (keypad Home / PgUp / End / PgDn, the right stick).</summary>
+    /// <summary>Whether an extended key at the Aim menu goes to Aim (Curse <c>tpov_008d:3b25</c>); CoK
+    /// (<c>tpov_0088:3b80</c>) and SotSB drop it.</summary>
+    internal static bool AimKeysWalk(Fight? fight) => fight is { Program: FightProgram.Cotab, Sotsb: false, Cok: false };
+
     /// <summary>The fight runs Curse's program (its menu keys, <see cref="FightMenu.CotabMenuKey"/>).</summary>
     private bool Curse => _view.Fight?.Program == FightProgram.Cotab;
 
@@ -658,6 +665,14 @@ public sealed class CombatScreen
             answer = CombatChooser.AnswerAllQuick;
             return true;
         }
+        // Space there (Curse tpov_0057:03ec, CoK tpov_0058:0573) takes every party member back from Quick (FightMenu's
+        // PartyToManual); the pad's right-stick press is the same command.
+        if (IsMainMenu(c) && Curse && !Sotsb && !Pod
+            && (input.NewInput is (InputDevice.Keyboard, "Space") || input.NewInput is (InputDevice.Gamepad, _) && input.Pressed(GameAction.FightManual)))
+        {
+            answer = CombatChooser.AnswerPartyManual;
+            return true;
+        }
         if (IsMainMenu(c) && Curse && !Sotsb && !Cok)
         {
             if (CotabStep(input) is int d)
@@ -695,7 +710,8 @@ public sealed class CombatScreen
         // Curse's Aim menu (tpov_008d:3b25): a cursor key (the arrows, the keypad, the top row's digits) goes to the
         // cursor walk, Manual (FightMenu.CotabAimKey). Another extended key ('5', the backslash, a function key) is
         // one the program's Aim does nothing with, which there makes the last Next / Prev again (AimKey.Other).
-        if (Curse && !Sotsb && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null && CotabAimMenuKey(input) is { } aimAnswer)
+        // CoK (tpov_0088:3b80) and SotSB drop every extended key there: the arrows only pick a word.
+        if (AimKeysWalk(_view.Fight) && _view.Mode == CombatMode.Aim && c.MenuPrompt is not null && CotabAimMenuKey(input) is { } aimAnswer)
         {
             answer = aimAnswer;
             return true;
@@ -1541,7 +1557,7 @@ public sealed class CombatScreen
             if (gear.Item3 is { } w)
             {
                 var box = new TextWindow(PanelCol, 7, 38, 9);
-                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames, pod: PodItemNames), true, Chrome.Green);
+                box.PrintIn(PanelCol, 7, 38, 9, ItemNames.Compose(w, _itemWord, cotab: CotabItemNames, sotsb: SotsbItemNames, pod: PodItemNames, cok: CokItemNames), true, Chrome.Green);
                 cursorRow = box.Row;
                 int left = _view.WeaponTyped ?? int.MaxValue; // typed while DS:4A00 is set (CombatChooser.ShowPanel)
                 for (int row = 7; row <= 9; row++)

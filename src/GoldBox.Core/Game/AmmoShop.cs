@@ -8,8 +8,8 @@ namespace GoldBox.Core.Game;
 /// rule (<see cref="AmmoRule"/>, <c>tpov_0067:08b6</c>) on the member's ammunition stacks (arrows, bolts, darts:
 /// <see cref="PartyTools.AmmoTypesOf"/>, a count at +0x39). <b>Ours, not read from a program</b> (only MC has AMMO): a
 /// stack is taken as MC's big magazine (at most <see cref="Maximum"/> = 250, a clip of 10, priced per 10 rounds) and the
-/// unit price is the item's own value word +0x3A (at least 1), in the game's money (PoR / Curse / SotSB gold, PoD
-/// platinum), paid by the game's rule (the member, the pool making up the rest).
+/// unit price is the item's own value word +0x3A (at least 1), in the game's money (PoR / Curse / SotSB gold, CoK
+/// steel, PoD platinum), paid by the game's rule (the member, the pool making up the rest).
 /// </summary>
 public static class AmmoShop
 {

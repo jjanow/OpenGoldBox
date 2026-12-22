@@ -23,7 +23,18 @@ public sealed class MagicRules
 
     /// <summary>A member key's answer (<see cref="ShellMenuKeys.Members"/>): the front end's own code.</summary>
     public Action<int>? MemberKey { get; init; }
+
+    /// <summary>
+    /// The ruleset's own commands (backlog step 4 G6: "ruleset-only commands added to the shell through the profile";
+    /// Krynn's MOONS, <see cref="CokMoonsShell"/>), on the line before EXIT in place of REST: the line has 40 columns,
+    /// and Magic's REST is the camp's own REST one menu up. Default: none.
+    /// </summary>
+    public IReadOnlyList<ShellRulesetCommand> Ruleset { get; init; } = [];
 }
+
+/// <summary>A ruleset-only shell command (<see cref="MagicRules.Ruleset"/>): its word, its hotkey (the word's first
+/// letter is often taken: MOONS beside MEMORIZE) and what it does.</summary>
+public sealed record ShellRulesetCommand(string Word, char Hotkey, Action Run);
 
 /// <summary>
 /// The shell's Magic (backlog step 18b, merge step 4): the line CAST MEMORIZE SCRIBE DISPLAY REST EXIT (every game's: PoR
@@ -40,9 +51,10 @@ public static class ShellMagic
     /// <summary>The 1992 games' Magic words.</summary>
     public static readonly IReadOnlyList<string> Words = ["CAST", "MEMORIZE", "SCRIBE", "DISPLAY", "REST", "EXIT"];
 
-    /// <summary>The entries offered this round: every one, REST when the game offers it.</summary>
+    /// <summary>The entries offered this round: every one, REST when the game offers it and no ruleset command
+    /// takes its place.</summary>
     public static IReadOnlyList<Entry> Offered(MagicRules rules) =>
-        [.. Enum.GetValues<Entry>().Where(e => e != Entry.Rest || rules.RestOffered())];
+        [.. Enum.GetValues<Entry>().Where(e => e != Entry.Rest || rules.Ruleset.Count == 0 && rules.RestOffered())];
 
     /// <summary>
     /// Magic until EXIT, Escape or a rest that ends the camp: the line (<paramref name="words"/>, one per
@@ -54,24 +66,37 @@ public static class ShellMagic
         if (words is null || words.Count != Words.Count)
             words = Words;
         Entry? lit = null;
+        int litExtra = -1;
+        var extras = rules.Ruleset;
         while (true)
         {
             var offered = Offered(rules);
             var shown = offered.Select(e => words[(int)e]).ToList();
-            int at = lit is { } l ? offered.ToList().IndexOf(l) : -1;
+            int exitAt = offered.Count - 1; // the ruleset's words sit from here, EXIT after them
+            shown.InsertRange(exitAt, extras.Select(x => x.Word));
+            int at = litExtra >= 0 ? exitAt + litExtra : lit is { } l ? offered.ToList().IndexOf(l) : -1;
             var a = ui.MenuLine(null, shown, new ShellMenuKeys
             {
                 Members = true,
                 Lit = at > 0 ? at : null,
-                Hotkeys = string.Concat(shown.Select(w => char.ToUpperInvariant(w[0]))),
+                Hotkeys = string.Concat(shown.Select((w, k) =>
+                    k >= exitAt && k < exitAt + extras.Count ? extras[k - exitAt].Hotkey : char.ToUpperInvariant(w[0]))),
             });
             if (ShellMenuKeys.IsMember(a, out int code))
             {
                 rules.MemberKey?.Invoke(code);
                 continue;
             }
-            if (a is not int i || i < 0 || i >= offered.Count)
+            if (a is not int i || i < 0 || i >= shown.Count)
                 return false;
+            litExtra = i >= exitAt && i < exitAt + extras.Count ? i - exitAt : -1;
+            if (litExtra >= 0)
+            {
+                extras[litExtra].Run();
+                continue;
+            }
+            if (i > exitAt)
+                i -= extras.Count;
             lit = offered[i];
             switch (offered[i])
             {

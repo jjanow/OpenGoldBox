@@ -1,0 +1,237 @@
+using GoldBox.Client.Play;
+using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
+using GoldBox.Core.Shell;
+using GoldBox.Data.Module;
+using GoldBox.Data.Por;
+
+namespace GoldBox.Client.Tests;
+
+/// <summary>
+/// Champions of Krynn's start menu in a training hall with scripted answers, on an imported module alone (no game folder:
+/// its tables are <c>rules/recalc.json</c>'s): Train and its messages' time, K's page and the order gained.
+/// </summary>
+public sealed class CokHallFlowTests
+{
+    private static readonly Lazy<string> ModuleDir =
+        new(() => TestImportCache.Import("cok-module", Environment.GetEnvironmentVariable("GOLDBOX_COK_DIR")!,
+            importer: (g, o) => GoldBox.Data.Module.Cok.CokImporter.Import(g, o)).Dir);
+
+    private sealed class Rig : IDisposable
+    {
+        public readonly ScriptRunner Runner = new();
+        public readonly Queue<object?> Answers = new();
+        public readonly List<PlayerRequest> Asked = [];
+        public readonly List<List<string>> Pages = [];
+        public readonly DirectoryInfo Temp = Directory.CreateTempSubdirectory("goldbox-cok-hall-");
+        public readonly PorGame Game;
+        public readonly PartyMenuFlow Flow;
+
+        public readonly PorViewArt Art;
+        public readonly ClientArt ScreenArt;
+
+        /// <param name="live">Questions go to the runner (a screen answers them), not to the scripted answers.</param>
+        public Rig(bool live = false)
+        {
+            var content = GameModule.OpenContent(ModuleDir.Value);
+            PorGame? game = null;
+            var player = new ClientPlayer(Runner, () => game!.Memory) { Resources = ClientResources.Load(content), Game = () => game };
+            player.SaveFolder = Temp.FullName;
+            var who = new PorPlayer(player, player, player, player, QuickFight: true);
+            var party = new EclParty();
+            int size = CreatureLayout.Cok.RecordSize;
+            party.Members.Add(new EclCharacter(new byte[size], size, CreatureLayout.Cok) { Name = "STURM" });
+            var r = party.Members[0].Record;
+            r[0x5C] = 1;                              // a Knight of the Crown
+            r[0x100] = 3;                             // knight level 3 (0xF9 + 7)
+            r[0x5B] = 7;
+            for (int k = 0; k < 6; k++)
+                r[0x10 + 2 * k] = r[0x11 + 2 * k] = 18;
+            r[0x62] = r[0x197] = 20;
+            BitConverter.GetBytes(900000).CopyTo(r, 0x116);
+            party.CurrentIndex = 0;
+            game = Game = PorGame.CokNewGame(content, Art = PorViewArt.Load(content), party, who, 1);
+            ScreenArt = new ClientArt(content, Art, new ScreenPalette(), PorArtChoice.Dos);
+            game.Memory.Write(CokStartMenu.HallCell, 127); // as ECL1's halls store it
+            var tables = CokModule.ModuleTables(content);
+            Assert.NotNull(tables);
+            Flow = new PartyMenuFlow(live ? Runner.Ask : Ask, new PartyMenuTexts(null, player.Resources), null, null, new PorRoster(Path.Combine(Temp.FullName, "por")), 1)
+            {
+                Cok = new CokMenuHooks
+                {
+                    NewGame = _ => throw new InvalidOperationException("no new game in the hall"),
+                    Load = _ => throw new InvalidOperationException("no load"),
+                    Save = (_, _) => null,
+                    RosterFolder = Path.Combine(Temp.FullName, "characters"),
+                    Texts = content.ModuleTexts()!,
+                    Program = () => tables,
+                    Hall = game,
+                },
+                SaveSlots = () => ['A'],
+                Resources = player.Resources,
+            };
+        }
+
+        private object? Ask(PlayerRequest q)
+        {
+            Asked.Add(q);
+            if (Flow.Hall.Page is { } page)
+                Pages.Add([.. page.Select(l => l.Item3)]);
+            return HallAnswers.Answer(q, Answers.Count > 0 ? Answers.Dequeue() : throw new InvalidOperationException("no answer"));
+        }
+
+        public void Run(params object?[] answers)
+        {
+            foreach (var a in answers)
+                Answers.Enqueue(a);
+            try
+            {
+                Flow.Run();
+            }
+            catch (InvalidOperationException e) when (e.Message == "no answer")
+            {
+                // the scripted answers ran out: the menu asked again
+            }
+        }
+
+        public void Dispose()
+        {
+            Runner.Dispose();
+            Temp.Delete(true);
+        }
+    }
+
+    [CokHostWiringTests.CokDataFact]
+    public void Train_on_a_module_alone_raises_the_level_and_its_message_stands()
+    {
+        using var rig = new Rig();
+        var c = rig.Game.Memory.Party!.Members[0];
+        rig.Run(HallEntry.Train, 0, 0, null, null);
+        Assert.Equal(4, c.Record[0x100]);
+        var pause = Assert.Single(rig.Asked.OfType<DelayRequest>());
+        Assert.True(pause.Duration >= ShellTiming.ShellNote);
+        Assert.Contains(rig.Pages, p => p.Any(l => l.Contains("KNIGHT", StringComparison.Ordinal)));
+    }
+
+    [CokHostWiringTests.CokDataFact]
+    public void K_shows_the_petition_and_change_raises_the_order()
+    {
+        using var rig = new Rig();
+        var c = rig.Game.Memory.Party!.Members[0];
+        rig.Run(HallEntry.ChangeClass, 0, 0);
+        Assert.Equal(2, c.Record[0x5C]);
+        Assert.Equal(["STURM", "IS PETITIONING TO BECOME A", "KNIGHT OF THE SWORD", "STURM MAY BECOME A", "KNIGHT OF THE SWORD"], rig.Pages[0]);
+    }
+
+    [CokHostWiringTests.CokDataFact]
+    public void The_hall_names_the_class_change_so_its_key_is_K()
+    {
+        using var rig = new Rig();
+        rig.Run();
+        var menu = Assert.Single(rig.Asked.OfType<PartyMenuRequest>());
+        Assert.Contains(menu.Items, i => i.Name == "KNIGHT CHANGE CLASSES" && i.Item2 == HallEntry.ChangeClass);
+        Assert.DoesNotContain(menu.Items, i => i.Name[0] == 'H');
+        Assert.Contains('K', rig.Flow.Hotkeys);
+        Assert.Contains('I', rig.Flow.Hotkeys);
+    }
+
+    [CokHostWiringTests.CokDataFact]
+    public void The_knight_page_reads_every_line_from_the_module_at_the_programs_columns()
+    {
+        var texts = GameModule.OpenContent(ModuleDir.Value).ModuleTexts()!;
+        // tpov_00a4:5812 for a five-letter name: column and row of the verdict, its text, then the last row's
+        (byte Order, CokTraining.Knighthood Standing, int Column, string Verdict, string? Last)[] cases =
+        [
+            (1, CokTraining.Knighthood.TooLow, 0x13 - (5 + 0x15) / 2, "STURM IS TOO INEXPERIENCED.", null),
+            (2, CokTraining.Knighthood.TooLow, 0x14 - (5 + 0x15) / 2, "STURM IS TOO INEXPERIENCED", null),
+            (1, CokTraining.Knighthood.Abilities, 0x13 - (5 + 0x12) / 2, "STURM DOES NOT QUALIFY.", null),
+            (2, CokTraining.Knighthood.Abilities, 0x14 - (5 + 0x12) / 2, "STURM DOES NOT QUALIFY.", null),
+            (1, CokTraining.Knighthood.Qualifies, 0x13 - (5 + 0xD) / 2, "STURM MAY BECOME A", "KNIGHT OF THE SWORD"),
+            (2, CokTraining.Knighthood.Qualifies, 0x13 - (5 + 0xD) / 2, "STURM MAY BECOME A", "KNIGHT OF THE ROSE"),
+        ];
+        foreach (var (order, standing, column, verdict, last) in cases)
+        {
+            var page = PartyMenuFlow.CokKnightPage("STURM", order, standing,
+                k => texts["PartyMsg." + k]);
+            Assert.Equal((0x11, 3, "STURM", (byte)10), page[0]);
+            Assert.Equal((10, 7, order == 1 ? "KNIGHT OF THE SWORD" : "KNIGHT OF THE ROSE", (byte)10), page[2]);
+            Assert.Equal((column, 9, verdict, (byte)10), page[3]);
+            Assert.Equal(last, page.Count > 4 ? page[4].Item3 : null);
+        }
+    }
+
+    /// <summary>tpov_00a4:5534 gives a new knight plate mail 450, a long sword 50 and a shield 60 after Create's last stat
+    /// pass, so the saved word still counts the coins alone; View's panel tpov_00a8:07bb runs the pass tpov_00e6:0d20
+    /// before it prints (s227; the shipped knight, same gear and 2 steel, holds 562).</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void View_counts_a_new_knights_gear() => ViewsGear(ownPass: true);
+
+    /// <summary>A game without the pass (a module imported before s227): the menu's program tables run it.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void View_counts_a_new_knights_gear_without_the_games_own_pass() => ViewsGear(ownPass: false);
+
+    private static void ViewsGear(bool ownPass)
+    {
+        using var rig = new Rig();
+        Assert.NotNull(rig.Game.Vm.CokStatRecalc);
+        if (!ownPass)
+            rig.Game.Vm.CokStatRecalc = null;
+        var c = rig.Game.Memory.Party!.Members[0];
+        BitConverter.GetBytes((ushort)1).CopyTo(c.Record, 0xF3);
+        var tables = rig.Flow.Cok!.Program!()!;
+        tables.Recalc.Stat(c);
+        var maker = new CokCharacterCreation(tables.Ds, _ => 1, tables.Recalc, tables.Training);
+        maker.Character.Record[0x100] = 1;
+        maker.Save();
+        foreach (var it in maker.Character.Items)
+            c.Items.Add(it);
+        Assert.Equal(1, c.Word(0x17D));
+        rig.Run(HallEntry.View);
+        Assert.Equal(450 + 50 + 60 + 1, c.Word(0x17D));
+    }
+
+    [CokHostWiringTests.CokDataFact]
+    public void The_sheet_has_no_portrait_window_before_any_game_is_loaded()
+    {
+        using var rig = new Rig();
+        Assert.Null(rig.Flow.GameMemory);
+        Assert.False(rig.Flow.PortraitShown); // Create's sheet: the box cut "AGE 302" to "AGE 30"
+    }
+
+    private sealed class Host : GoldBox.Client.Screens.IScreenHost
+    {
+        public int Pops { get; private set; }
+        public void Push(GoldBox.Client.Screens.IScreen screen) { }
+        public void Pop() => Pops++;
+        public void Quit() { }
+        public void SaveBindings() { }
+    }
+
+    /// <summary>Add with nobody to add: its note stays on the hall's page. Until s227 the page closed for the note, which was
+    /// drawn under the area view.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void Adds_note_stays_on_the_hall_in_a_running_game()
+    {
+        using var rig = new Rig(live: true);
+        var host = new Host();
+        var screen = new GoldBox.Client.Screens.PartyMenuScreen(rig.Flow, rig.Runner, host, rig.Art.Font, rig.Flow.Resources, rig.ScreenArt, _ => null!)
+            { Overlay = true };
+        var input = new GoldBox.Client.Input.ActionInput(GoldBox.Client.Input.InputBindings.Defaults());
+        void Pass(Microsoft.Xna.Framework.Input.Keys? k = null)
+        {
+            input.Update(k is { } key ? new Microsoft.Xna.Framework.Input.KeyboardState(key) : default, default, default, TimeSpan.Zero, _ => null);
+            screen.Update(input);
+            input.Update(default, default, default, TimeSpan.Zero, _ => null);
+        }
+        rig.Runner.Start(() => rig.Flow.Run());
+        Pass();
+        Assert.IsType<PartyMenuRequest>(rig.Runner.Pending);
+        Pass(Microsoft.Xna.Framework.Input.Keys.A);
+        for (int i = 0; i < 500 && rig.Runner.Pending is not DelayRequest; i++)
+            Thread.Sleep(2);
+        var note = Assert.IsType<DelayRequest>(rig.Runner.Pending);
+        Assert.False(string.IsNullOrWhiteSpace(note.BottomLine?.Text));
+        Pass();
+        Assert.Equal(0, host.Pops);
+    }
+}

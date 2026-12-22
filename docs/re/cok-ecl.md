@@ -138,7 +138,7 @@ tpov_003e:
 | 01 | :00eb | 16–1B | :0c24 | 2D CALL | :329b |
 | 02 | :0108 | 1C CLRMON | :12fe | 2E DAMAGE | :2c80 |
 | 03 | :011d | 1D PARTYSTR | :136c | 2F–30 | :0e84 |
-| 04–07 | :019a | 1E CHKPARTY | :1517 | 31 | :2fe1 |
+| 04–07 (DIV: v1 mod v2 to $7F3F first) | :019a | 1E CHKPARTY | :1517 | 31 | :2fe1 |
 | 08 | :023d | 20 | :0c9a | 32 | :2b7e |
 | 09 | :029b | 21, 37 LOADFILES/PIECES | :0cf4 | 33 | :303a |
 | 0A LOADCHAR | :02e9 | 22 PSURPRISE | :17b6 | 34 | :3005 |
@@ -380,11 +380,12 @@ flag := 1 if any member's byte +0x5B is 4 or 10. Cell of operand 1 := flag, cell
   38 type ids, and the port replays each roll (test below). The item is built by tpov_00b3:1039(buffer, type id) and prepended to DS:6B28. What the ids name is the item
   table's business (`cok-records.md`) `[?]`.
 - For k ≥ 0x80 (not for k < 0x80), every item on the list then goes through tpov_00e6:0488(0, 0, 0, 0, item,
-  DS:6096) `[?]` (not read; the ledger counts it as item name text by pairing only).
+  DS:6096): the item name routine (read s227, `ItemNames.Compose(cok: true)`, oracle `cok_names_oracle.py`). It
+  builds the item's cached name; names here are built when shown, so TREASURE has nothing to do.
 
 Port (s219-A2): `CokEclTreasure.Run` (money, the block prepend, the empty-block stop as a `false` return and a
-diagnostic, the random items) and `CokEclTreasure.RollType` (the table above); the item maker tpov_00b3:1039 and the
-naming pass are seams (`make`), not ported here. Oracle `tools/scripts/cok_ecl_monster_oracle.py` (private fixture
+diagnostic, the random items) and `CokEclTreasure.RollType` (the table above); the item maker tpov_00b3:1039 is a seam
+(`make`); the naming pass needs no port (names are built when shown). Oracle `tools/scripts/cok_ecl_monster_oracle.py` (private fixture
 program-v1.2/monster.json), test `CokEclMonsterProgramTests`.
 
 ### 7.5 28 ROB (tpov_003e:229e)

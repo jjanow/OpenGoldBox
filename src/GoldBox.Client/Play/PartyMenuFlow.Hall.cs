@@ -18,7 +18,14 @@ public sealed partial class PartyMenuFlow
     private object? Ask(PlayerRequest r) => ask(r);
 
     /// <summary>The hall run on this flow's screen: the list asked as a <see cref="PartyMenuRequest"/>.</summary>
-    private HallEnd RunHall(HallRules rules) => ShellHall.Run(Ui, rules);
+    private HallEnd RunHall(HallRules rules) => ShellHall.Run(Ui, rules, HallWords);
+
+    /// <summary>The hall's words: the shell's, but Champions names its class change "Knight Change Classes" (its key is
+    /// K, <see cref="CokStartMenu.Hotkeys"/>; the menu takes an entry's first letter).</summary>
+    private IReadOnlyList<string> HallWords => Cok is null ? ShellHall.Words : CokHallWords;
+
+    private static readonly IReadOnlyList<string> CokHallWords =
+        [.. ShellHall.Words.Select((w, i) => i == (int)HallEntry.ChangeClass ? "KNIGHT CHANGE CLASSES" : w)];
 
     /// <summary>The shell's questions on this flow's screen.</summary>
     private IShellUi Ui => _ui ??= new FlowUi(this);
@@ -51,7 +58,7 @@ public sealed partial class PartyMenuFlow
     {
         public int? VerticalMenu(string? prompt, IReadOnlyList<string> items, ShellMenuKeys keys)
         {
-            var shown = items.Select(w => (w, (HallEntry)Math.Max(0, IndexOf(w)))).ToList();
+            var shown = items.Select(w => (w, (HallEntry)Math.Max(0, IndexOf(flow.HallWords, w)))).ToList();
             var a = flow.Ask(new PartyMenuRequest(shown) { Prompt = prompt ?? ShellHall.Prompt, Notice = flow._notice, Lit = keys.Lit });
             flow._notice = null;
             flow._hallAnswer = a;
@@ -64,10 +71,10 @@ public sealed partial class PartyMenuFlow
             return null;
         }
 
-        private static int IndexOf(string word)
+        private static int IndexOf(IReadOnlyList<string> words, string word)
         {
-            for (int i = 0; i < ShellHall.Words.Count; i++)
-                if (ShellHall.Words[i] == word)
+            for (int i = 0; i < words.Count; i++)
+                if (words[i] == word)
                     return i;
             return -1;
         }

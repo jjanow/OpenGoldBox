@@ -3,8 +3,8 @@ using GoldBox.Core.Ecl;
 namespace GoldBox.Core.Game;
 
 /// <summary>
-/// The handler texts of CoK's own effect handlers (group D1, docs/re/cok-effects.md section 2): keys of no catalog yet
-/// (each a Pascal string of unit <c>tpov_0065</c> at the CS offset named); the Client has its own words for them.
+/// The handler texts of CoK's own effect handlers (group D1, docs/re/cok-effects.md section 2): each a Pascal string of
+/// unit <c>tpov_0065</c> at the CS offset named (<c>CokTextCatalog</c>); the Client has its own words for a module without them.
 /// </summary>
 public static class CokEffectTexts
 {
@@ -18,11 +18,15 @@ public static class CokEffectTexts
         Reflects = "EffectMsg.CokReflects", // CS:2391 (handler 71)
         BreathesPoison = "EffectMsg.CokBreathesPoison", // tpov_00ba CS:4EDA (handler 84)
         ThrowsFireball = "EffectMsg.CokThrowsFireball", // tpov_00ba CS:4DAF (handler 78)
-        BreathesCold = "EffectMsg.CokBreathesCold"; // tpov_00ba CS:5464 + CS:545A (handlers 6 and 83)
+        Breathes = "EffectMsg.CokBreathes", // tpov_00ba CS:5464, the cone breaths' start (handlers 6, 83 and 104)
+        WordCold = "EffectMsg.CokWordCold", // tpov_00ba CS:545A
+        WordFire = "EffectMsg.CokWordFire", // tpov_00ba CS:545F
+        BreathesCold = Breathes + "+" + WordCold, // two strings, joined as SotsbEffectTexts.Join
+        BreathesFire = Breathes + "+" + WordFire;
 
     /// <summary>Every key of this group.</summary>
     public static readonly IReadOnlyList<string> All = [GoesMad, NewForm, Immolates, Explodes, Stunned, Zapped, LosesWeapon, Reflects,
-        BreathesPoison, ThrowsFireball, BreathesCold];
+        BreathesPoison, ThrowsFireball, Breathes, WordCold, WordFire];
 }
 
 // CoK's own effect handlers of group D1 (table DS:6B94, ids below 70; docs/re/cok-effects.md sections 2 and 4), read
@@ -234,10 +238,10 @@ public sealed partial class EffectHandlers
         if (CokAroundOf(c, 48) is not { } around)
             return;
         var listed = around.ToList();
-        CotabLine(c, CokEffectTexts.Immolates, 10, true);
+        D4Line(c, CokEffectTexts.Immolates, true);
         for (int i = 1; i < listed.Count; i++)
             if (listed[i][InPlay] != 0)
-                NonWeaponDamage(listed[i], DamageDiceRoll(1, 6), 0, false);
+                D4Damage(listed[i], DamageDiceRoll(1, 6), false);
     }
 
     /// <summary>
@@ -249,6 +253,7 @@ public sealed partial class EffectHandlers
     private void CokExplodes(EclCharacter c)
     {
         var listed = CokAroundOf(c, 60)?.ToList();
+        CokD4Trace?.Invoke("status", c, [8, CokEffectTexts.Explodes]);
         EffectText = CokEffectTexts.Explodes;
         try
         {
@@ -264,13 +269,15 @@ public sealed partial class EffectHandlers
                 var o = listed[i];
                 if (o[InPlay] == 0)
                     continue;
-                NonWeaponDamage(o, DamageDiceRoll(3, 6), 0, false);
-                if (!SavingThrow(o, 4, 0))
+                D4Damage(o, DamageDiceRoll(3, 6), false);
+                if (!D4Save(o, 4, 0))
                 {
-                    CotabLine(o, CokEffectTexts.Stunned, 10, true);
+                    D4Line(o, CokEffectTexts.Stunned, true);
+                    CokD4Trace?.Invoke("adds", o, [0x6A, 0, 0xFF, false]);
                     AddEffect(o, 0x6A, 0, 0xFF, false);
                 }
             }
+        CokD4Trace?.Invoke("throes", null, []);
         if (_attached is { } fight)
             fight.RunCokDeathThroes();
         else
@@ -289,9 +296,9 @@ public sealed partial class EffectHandlers
         var o = around.Skip(1).FirstOrDefault(t => t[Hostile] != c[Hostile]);
         if (o is null)
             return;
-        CotabLine(o, CokEffectTexts.Zapped, 10, true);
-        NonWeaponDamage(o, DamageDiceRoll(2, 6), 0, false);
-        FightRules.EndActions(F.Record(c));
+        D4Line(o, CokEffectTexts.Zapped, true);
+        D4Damage(o, DamageDiceRoll(2, 6), false);
+        D4End(c);
     }
 
     /// <summary>

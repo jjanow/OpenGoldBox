@@ -11,6 +11,17 @@ public sealed partial class AfterCombat
     /// 1..0x0B): SotSB's eleven, 0x1F last as Curse.</summary>
     public static readonly byte[] CokEndedEffects = [0x03, 0x0B, 0x15, 0x17, 0x1B, 0x23, 0x28, 0x33, 0x34, 0x35, 0x1F];
 
+    /// <summary>
+    /// Original bug, fixed (docs/re/original-bugs.md "Fear after the fight"): fear (0x6F) and berserk (0x4D) make a party
+    /// member computer-run (NPC byte 0xB3) until they end, and neither CoK's list (DS:038F) nor SotSB's has them (Curse's
+    /// has its fear 0x8E, PoD's again both). So the frightened counted as nobody left standing and took an NPC's share of
+    /// the coins. Here they end before the results are read.
+    /// </summary>
+    public static readonly byte[] MindEffects = [0x6F, 0x4D];
+
+    /// <summary>False in the program comparisons only: the original's behaviour, without <see cref="MindEffects"/>.</summary>
+    public bool EndMindEffects { get; init; } = true;
+
     /// <summary>CoK record +0xEB: seven coin words (silver first; <see cref="CreatureField.Money"/> is not mapped for CoK,
     /// its coin kinds differ).</summary>
     public const int CokCoins = 0xEB;

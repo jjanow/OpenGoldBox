@@ -138,19 +138,35 @@ public class MainMenuScreenTests : IDisposable
     }
 
     [Fact]
-    public void Champions_of_krynn_is_named_but_not_offered()
+    public void Champions_of_krynn_is_found_and_offered()
     {
-        var cok = Game("gog/krynn", "krynn.cfg"); // detected since s217 (step 4 G4); not playable: content import only
+        var cok = Game("gog/krynn", "krynn.cfg"); // playable since s227 (step 4 G6)
         var scan = GameLibraryScan.Scan(_root);
-        Assert.Empty(scan.Found);
-        var (folder, why) = Assert.Single(scan.NotMatched);
-        Assert.Equal(cok, folder);
-        Assert.Contains("Champions of Krynn", why);
-        Assert.DoesNotContain(MainMenuScreen.Listed, g => g.Id == "cok");
-        Assert.Equal("CHAMPIONS OF KRYNN", MainMenuScreen.Coming);
+        Assert.Empty(scan.NotMatched);
+        Assert.Equal("cok", Assert.Single(scan.Found).Id);
+        Assert.Contains(MainMenuScreen.Listed, g => g.Id == "cok");
+        Assert.Null(MainMenuScreen.Coming); // every known game is playable
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
-        Assert.Null(s.ReadyFolder("cok"));
+        Assert.Equal(cok, s.ReadyFolder("cok"));
+        // The most rows the menu can have (CONTINUE is on rows 2-3) stay above the note.
+        var menu = new MainMenuScreen(new Host(), s, _ => { }, _ => { }, start: _root,
+            options: () => throw new InvalidOperationException());
+        Assert.True(menu.RowLines.Max() < MainMenuScreen.NoteRow);
+        Assert.Equal(menu.RowLines.Count(), menu.RowLines.Distinct().Count());
+    }
+
+    /// <summary>All five games and more under one folder: the report is cut to the note's rows, every line accounted for
+    /// (s227's live check: the fifth game's line was dropped without a word).</summary>
+    [Fact]
+    public void A_long_scan_report_fits_the_note()
+    {
+        List<string> games = ["FOUND:", .. MainMenuScreen.Listed.Select(g => g.Title.ToUpperInvariant() + " (DOS)")];
+        Assert.Equal(6, games.Count);
+        Assert.Equal(["FOUND 5 GAMES", "NOT MATCHED: BROKEN"], MainMenuScreen.Shortened([.. games, "NOT MATCHED: BROKEN"]));
+        var many = MainMenuScreen.Shortened([.. games, .. Enumerable.Range(0, 9).Select(i => "NOT MATCHED: F" + i)]);
+        Assert.Equal(MainMenuScreen.NoteRows, many.Count);
+        Assert.Equal("AND 5 MORE LINES", many[^1]);
     }
 
     [Fact]
@@ -211,7 +227,7 @@ public class MainMenuScreenTests : IDisposable
         var input = new ActionInput(InputBindings.Defaults());
         Idle(menu, input);
         Assert.Empty(host.Pushed); // a game is ready: no automatic ADD A GAME
-        string[] order = ["POOLS OF DARKNESS", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
+        string[] order = ["POOLS OF DARKNESS", "CHAMPIONS OF KRYNN", "ADD A GAME", "CHARACTER MANAGER", "OPTIONS", "QUIT", "POOL OF RADIANCE", "CURSE OF THE AZURE BONDS"];
         foreach (var label in order)
         {
             Press(menu, input, GameAction.MenuDown);

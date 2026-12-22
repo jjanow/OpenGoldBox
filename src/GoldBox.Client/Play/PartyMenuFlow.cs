@@ -167,8 +167,8 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// <summary>The game Begin or Load started, set before its entry runs (the screen hands over to it).</summary>
     public PorGame? Started { get; private set; }
 
-    /// <summary>The hotkeys of the menu routine's line: PoR's DS:05F0, or Curse's DS:052A (with H).</summary>
-    public string Hotkeys => Cotab is null ? MenuHotkeys : CotabStartMenu.Hotkeys;
+    /// <summary>The hotkeys of the menu routine's line: PoR's DS:05F0, Curse's DS:052A (with H), or Champions' (with K and I).</summary>
+    public string Hotkeys => Cok is not null ? CokStartMenu.Hotkeys : Cotab is null ? MenuHotkeys : CotabStartMenu.Hotkeys;
 
     /// <summary>The level stats 0x2AA87 the join runs.</summary>
     private void LevelStatsOf(EclCharacter c) => LevelStats.Apply(c, tables!.Levels);
@@ -233,8 +233,9 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// DS:49F5 set ($49FF bit 0) and the disk byte DS:5376 = 3 (0x21530–0x2153E). At start-up both hold (0xE965,
     /// 0x19AE7); a Load leaves the save's disk byte and flags (DOSBox-X s25: a state-0 save of disk 2, or with portraits
     /// off, shows Modify's page with no portrait and no box); the hall sets the disk to 3.
+    /// CoK's page (<c>tpov_00a8:00a3</c>, read s227) has none, as Curse's and SotSB's.
     /// </summary>
-    public bool PortraitShown => !_pagesOnly && Cotab is null && Sotsb is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3)));
+    public bool PortraitShown => !_pagesOnly && Cotab is null && Sotsb is null && Cok is null && ((GameMemory ?? _loaded?.Memory) is not { } m || (CampSettings.Portraits(m) && (m.Disk == 3)));
 
     /// <summary>A save the hall's Load could not read (not in the original: its saves always fit).</summary>
     public void CouldNotLoad(char slot) => _notice = texts.CouldNotLoad(slot);
@@ -359,7 +360,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public void EditIcon(EclCharacter c)
     {
         ShellIcon.Run(Ui, c);
-        if (Cotab is null && Sotsb is null)
+        if (Cotab is null && Sotsb is null && Cok is null)
             PlaySong?.Invoke(3);
     }
 
@@ -455,8 +456,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             CotabItemRules = cotabKit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             // CoK: its own item handler tpov_00a8:1d96 (CokItems.Handler), not Curse's.
             CokItemRules = cotabKit is { Cok: true } || Cok is not null,
+            CokMemberPick = cotabKit is { Cok: true } || Cok is not null, // CoK: tpov_00a8:3334 / tpov_00e6:32c7
             // CoK's start menu: its stat pass tpov_00e6:0d20 on the loaded game (PoR's StatRecalc would read PoR's offsets)
-            CotabRecalculate = Cok is not null ? _cokGame?.Vm.CokStatRecalc ?? (_ => { }) : null,
+            CotabRecalculate = Cok is not null
+                ? _cokGame?.Vm.CokStatRecalc ?? (Cok.Program?.Invoke() is { } program ? program.Recalc.Stat : _ => { }) : null,
             Treasure = [],
             Random = n => Random.Next((ushort)n),
             Word =Resources?.ItemWord ?? (_ => null),
@@ -494,7 +497,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// SotSB's own <c>tpov_0113:0b3e</c> with <c>:0000</c> (<see cref="FightSpells.SotsbCanCast"/>, as the camp's), which
     /// the lists test before Curse's; CoK's own <c>tpov_00ba:0b21</c> (<see cref="CokSpellLists"/>) when <paramref name="cok"/>.
     /// </summary>
-    internal CampSpells ViewSpells(SpellTable table, ClientResources r, bool cok = false) => new(table, it => r.ItemSlot(it) is > 10 and < 14)
+    internal CampSpells ViewSpells(SpellTable table, ClientResources r, bool cok = false) => new(table, cok ? CokSpellLists.IsScroll : it => r.ItemSlot(it) is > 10 and < 14)
     {
         Cok = cok,
         CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
@@ -504,7 +507,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     private CombatText CombatTexts => Resources?.CombatTexts ?? new CombatText();
 
     private string ItemName(byte[] item) =>
-        ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false, Resources?.PodItemNames ?? false).Trim().ToUpperInvariant();
+        ItemNames.Compose(item, Resources?.ItemWord ?? (_ => null), Party.Members.Any(m => m.HasEffect(5)), Resources?.CotabItemNames ?? false, Resources?.SotsbItemNames ?? false, Resources?.PodItemNames ?? false, Resources?.CokItemNames ?? false).Trim().ToUpperInvariant();
 
     /// <summary>
     /// View's Items (0x21F32): its page (<see cref="ItemsPages"/>, black outside a fight) with the list routine 0x2D669,
@@ -598,7 +601,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         }) as ListAnswer;
         if (a is null || a.Action != PageRequest.RowPicked || a.Row < 0 || a.Row >= order.Count)
             return null;
-        int kind = SheetRules.PickedCoin(r, order[a.Row]); // 0x234E1 / 0x23190 → 0x2581C
+        int kind = SheetRules.PickedCoin(r, order[a.Row], c); // 0x234E1 / 0x23190 → 0x2581C
         string prompt = GameText.Cat(GameText.Cat(words?.HowMuch ?? text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)),
             words?.WillYou ?? text[CombatMsg.WillYouDrop]).TrimEnd();
         // The input 0x24F1D: digits up to the count held (a larger number becomes the count as it is typed), Escape 0.
@@ -658,7 +661,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             armour = eq[FightRules.SlotBodyArmour];
         }
         return SheetRules.Por(r, c, weapon, armour,
-            it => ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames, pod: r.PodItemNames).Trim().ToUpperInvariant(),
+            it => ItemNames.Compose(it, r.ItemWord, cotab: r.CotabItemNames, sotsb: r.SotsbItemNames, pod: r.PodItemNames, cok: r.CokItemNames).Trim().ToUpperInvariant(),
             WeaponSetQol.Spare(c, weapon, table), CokSheetNames());
     }
 

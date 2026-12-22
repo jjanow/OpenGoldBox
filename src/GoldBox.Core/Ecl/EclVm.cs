@@ -1741,13 +1741,14 @@ public sealed partial class EclVm
                         classRecalc(npc);
                     else
                         Diag(CokHandlers
-                            ? "ADDNPC: CoK class recalculation (inside tpov_009e:18fc, not read [?]) not wired; the record keeps its loaded bytes"
+                            ? "ADDNPC: tpov_00f7:0433 (class recalculation) not wired (no CoK tables attached; play attaches them); the record keeps its loaded bytes"
                             : SotsbHandlers
                             ? "ADDNPC: tpov_0164:0366 (class recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its loaded bytes"
                             : "ADDNPC: tpov_00fe:03c6 (class recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its loaded bytes");
                 }
-                if (CotabHandlers)
-                    Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]); // tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC")
+                // Curse tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC"); CoK tpov_009e:18fc: tpov_011f:01d0(0x137, id, "CPIC") (read s227)
+                if (CotabHandlers || CokHandlers)
+                    Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]);
                 else if (SotsbHandlers) // tpov_00f8:25c3: tpov_0195:01cf(0x155, id, "CPIC"); the demo's 0x32 / 0x33 / 0x34 show 0x4D / 0x4C / 0x42
                     Host.LoadNpcIcon((byte)(NewGameAlternate ? monster switch { 0x32 => 0x4D, 0x33 => 0x4C, 0x34 => 0x42, _ => monster } : monster),
                         npc[CreatureField.IconOrder]);

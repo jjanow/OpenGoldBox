@@ -39,8 +39,7 @@ public static class CokProgramImport
         report.Texts = texts.Count;
         if (texts.Count == 0)
             report.Notes.Add("text/en.json: the item name words were not found (items show no names)");
-        report.Notes.Add("text/en.json: item words, spell names, the page prompt, the after-combat summary, the Ready refusals and the start menu's Drop/Add/roster lines " +
-                         "(CokTextCatalog) only; the overlay's other messages are not catalogued yet (re/cok-program-tables.md section 1)");
+        report.Notes.Add("text/en.json: item words, spell names, the page prompt and the messages of CokTextCatalog (re/cok-program-tables.md section 1)");
 
         if (program.ViewTables() is { } view)
             ModuleJson.Write(im.Out(ViewTablesDocument.RelativePath), ViewTablesDocument.From(view));
@@ -55,6 +54,8 @@ public static class CokProgramImport
             if (PorRulesTables.Encode(doc).Any(kv => kv.Key >= ds.Length || ds[kv.Key] != kv.Value))
                 report.Notes.Add($"{path}: does not rebuild the program's bytes");
         }
+        // The rest of what the recalculation, Train, K, Create and Modify read, so the module plays without the folder.
+        ModuleJson.Write(im.Out(Sotsb.RecalcCellsDocument.RelativePath), CokRecalcRules.Cells(set, ds));
         report.RulesTables = set.Present().Count();
         var missing = PorRulesProfiles.Cok12.RequiredFiles.Except(set.Present().Select(p => p.Path)).ToList();
         if (missing.Count > 0)

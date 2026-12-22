@@ -1,0 +1,46 @@
+{
+ "tpov_005e:122c": [
+  "W",
+  "TeamGrid.TryPlaceAt (FightPlacement.cs); same code as Curse; program oracle s227: cok_fightstart_oracle.py runs tpov_005e:1c58 whole with 17f7, 1379, 122c real (400 cases: 110 outdoors, 165 with bodies, 232 with removals); CokFightStartProgramTests.The_fight_start_matches_tpov_005e_1c58; live: PorGame.cs:195 kit.Create (kit from PorFight.cs:57 CokFight.Kit) -> FightKit.cs:190 FightPlacement.Start"
+ ],
+ "tpov_005e:1379": [
+  "W",
+  "FightPlacement placement; only idiv -> div against Curse; program oracle s227: cok_fightstart_oracle.py runs tpov_005e:1c58 whole with 17f7, 1379, 122c real (400 cases: 110 outdoors, 165 with bodies, 232 with removals); CokFightStartProgramTests.The_fight_start_matches_tpov_005e_1c58; live: PorGame.cs:195 kit.Create (kit from PorFight.cs:57 CokFight.Kit) -> FightKit.cs:190 FightPlacement.Start"
+ ],
+ "tpov_005e:17f7": [
+  "W",
+  "FightPlacement.AfterPlacedCok (status 9 out of play); idiv -> div and that one branch; program oracle s227: cok_fightstart_oracle.py runs tpov_005e:1c58 whole with 17f7, 1379, 122c real (400 cases: 110 outdoors, 165 with bodies, 232 with removals); CokFightStartProgramTests.The_fight_start_matches_tpov_005e_1c58; live: PorGame.cs:195 kit.Create (kit from PorFight.cs:57 CokFight.Kit) -> FightKit.cs:190 FightPlacement.Start"
+ ],
+ "tpov_005e:1c58": [
+  "W",
+  "FightPlacement.Start; the extra resets (DS:7111-711B, +0x11) confirmed by the run; the trigger order 8 then 0x16 is read, not compared; program oracle s227: cok_fightstart_oracle.py runs tpov_005e:1c58 whole with 17f7, 1379, 122c real (400 cases: 110 outdoors, 165 with bodies, 232 with removals); CokFightStartProgramTests.The_fight_start_matches_tpov_005e_1c58; live: PorGame.cs:195 kit.Create (kit from PorFight.cs:57 CokFight.Kit) -> FightKit.cs:190 FightPlacement.Start"
+ ],
+ "tpov_00db:04f3": [
+  "W",
+  "EffectHandlers.CokMagicResistance (EffectHandlers.CokI.cs:82); CokEffectsProgramTests, and run inside CokDamageProgramTests.Damage_1db7; live: FightSpells.cs:676 and CotabLow.cs:687 (Lightning Bolt, CokE.cs:254) -> NonWeaponDamage -> TriggerVar(6) -> CokI.cs:64"
+ ],
+ "tpov_00db:0dc3": [
+  "W",
+  "EffectHandlers.TerrainCok (EffectHandlers.Clouds.Cok.cs), terrain 0x1D included; cok_damage_oracle.py (program run whole, damage.json); CokDamageProgramTests.Terrain_0dc3; live: FightMoves.Cotab.cs:37 (step), EffectHandlers.cs:380 (end of round)"
+ ],
+ "tpov_00db:1285": [
+  "W",
+  "EffectHandlers.AddEffect; same code, moved fields; cok_damage_oracle.py (program run whole, damage.json); CokDamageProgramTests.Add_effect_1285; live: FightSpells.CokE.cs:240, :276"
+ ],
+ "tpov_00db:133c": [
+  "W",
+  "FightMoves.PutOutOfPlay; same code, moved fields; cok_damage_oracle.py (program run whole, damage.json); CokDamageProgramTests.Out_of_play_133c; live: CokTurnUndead.cs:146, FightMoves.cs:267"
+ ],
+ "tpov_00db:1543": [
+  "W",
+  "EffectHandlers.StrengthFromCode; instruction diff against Curse tpov_00e3:16d9 (W) empty; checked through CokEffectsProgramTests.Cok_abilities_match_tpov_00db_1743; live: FightSpells.CokE.cs:277 and VenueScreens.Cok.cs:82 -> CotabRecalculate -> EffectHandlers.Cotab.cs:47 -> CokAbilities.cs:59"
+ ],
+ "tpov_00db:1db7": [
+  "W",
+  "EffectHandlers.NonWeaponDamage with CoK's branches; cok_damage_oracle.py (program run whole, damage.json); CokDamageProgramTests.Damage_1db7; live: FightSpells.cs:676, FightSpells.CotabLow.cs:687 (from CokE.cs:254)"
+ ],
+ "tpov_00db:2375": [
+  "W",
+  "Fight.RunCokDeathThroes; cok_damage_oracle.py (program run whole, damage.json); CokDamageProgramTests.Death_throes_2375; live, all three program callers: Fight.Cok.cs:152 (after a turn), Fight.CokAttack.cs:152 (after an attack roll), EffectHandlers.CokD1.cs:275 (handler 60)"
+ ]
+}

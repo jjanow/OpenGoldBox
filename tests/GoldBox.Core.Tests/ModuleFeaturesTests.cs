@@ -23,6 +23,20 @@ public class ModuleFeaturesTests
     private static ModuleFeatures Resolved(string root) =>
         ModuleFeatures.Resolve(ModuleResolver.Open(root).Chain.Select(m => m.Manifest));
 
+    /// <summary>The main menu shows this message: it names the file, not the reader's position or a class (s228).</summary>
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("{}")]
+    public void A_damaged_manifest_names_its_file(string text)
+    {
+        var root = new TempFolder().Path;
+        File.WriteAllText(Path.Combine(root, ModuleManifest.FileName), text);
+        var e = Assert.Throws<FormatException>(() => ModuleManifest.Load(root));
+        Assert.Contains(ModuleManifest.FileName, e.Message);
+        Assert.DoesNotContain("GoldBox.Data", e.Message);
+        Assert.DoesNotContain("BytePosition", e.Message);
+    }
+
     [Fact]
     public void An_absent_block_allows_everything()
     {

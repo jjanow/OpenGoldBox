@@ -38,7 +38,7 @@ public readonly record struct DifficultyRecord(int Hostile, int HpMax, int HpCur
 
 /// <summary>
 /// The game's difficulty level as the shell's Alter > LEVEL reads and sets it (backlog step 18b, merge step 3): SotSB's
-/// word $4CF4, PoD's global byte 0x26 (<see cref="Pod"/>), the DIFFICULTY setting on PoR and Curse (the module's
+/// word $4CF4, CoK's (the same cell, 1–5), PoD's global byte 0x26 (<see cref="Pod"/>), the DIFFICULTY setting on PoR and Curse (the module's
 /// <c>difficulty.default</c> while none is chosen). What a level does stays the game's rule (<see cref="DifficultyRules.ScaleMonster"/>, PoD's to-hit).
 /// </summary>
 public sealed record DifficultyRule(Func<DifficultyLevel> Get, Action<DifficultyLevel> Set)

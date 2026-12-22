@@ -27,7 +27,11 @@ namespace GoldBox.Client.Screens;
 /// </summary>
 public sealed class MainMenuScreen : IScreen
 {
-    private const int FirstRow = 4, NoteRow = 17, NoteRows = 7, Width = 36;
+    /// <summary>Five games of two lines from row 4 and the last four rows end on row 17; the note is below them.</summary>
+    internal const int FirstRow = 4, NoteRow = 18, NoteRows = 6, Width = 36;
+
+    /// <summary>Each choice's row (tests: none may run into the note).</summary>
+    internal IEnumerable<int> RowLines => _rows.Select(r => r.Row);
 
     /// <summary>The games the library lists, in the series' order: those the importer takes (the next one shows as <see cref="Coming"/>).</summary>
     public static IReadOnlyList<GameProfile> Listed { get; } = [.. GameProfiles.All.Where(g => g.Importable)];
@@ -104,7 +108,7 @@ public sealed class MainMenuScreen : IScreen
             row += 2;
         }
         if (Coming is not null)
-            row++; // the COMING row: one line, so four games, it, and the four last rows end above the note (NoteRow)
+            row++; // the COMING row: one line, so it takes less than a playable game's two
         rows.Add((Kind.Add, null, row++));
         rows.Add((Kind.Characters, null, row++));
         if (options is not null)
@@ -270,7 +274,22 @@ public sealed class MainMenuScreen : IScreen
     private void ShowReport(List<string> lines, bool problem = false)
     {
         _report = lines.SelectMany(SetupWrap).ToList();
+        if (_report.Count > NoteRows)
+            _report = Shortened(lines);
         _reportIsProblem = problem;
+    }
+
+    /// <summary>A report longer than the note's rows: the FOUND: list as one count (the rows above say READY game by
+    /// game), then the other lines; what still does not fit is counted on the last row.</summary>
+    internal static List<string> Shortened(List<string> lines)
+    {
+        int games = lines.Count > 0 && lines[0] == GameLibraryScan.FoundLine
+            ? lines.Skip(1).TakeWhile(l => l.EndsWith(')') && !l.StartsWith("ALSO ", StringComparison.Ordinal)).Count() : 0;
+        var wrapped = (games == 0 ? lines : [$"FOUND {games} GAME{(games == 1 ? "" : "S")}", .. lines.Skip(1 + games)])
+            .SelectMany(SetupWrap).ToList();
+        if (wrapped.Count <= NoteRows)
+            return wrapped;
+        return [.. wrapped.Take(NoteRows - 1), $"AND {wrapped.Count - NoteRows + 1} MORE LINES"];
     }
 
     /// <summary>A finished scan: the library updated and saved, its report shown, the cursor on a game it found.</summary>

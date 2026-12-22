@@ -170,7 +170,7 @@ public sealed partial class CombatChooser
     private bool Detect => View.Fight?.List.Any(m => m[FightRules.Hostile] == 0 && m.HasEffect(5)) ?? false;
 
     private string ItemName(byte[] item) =>
-        ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames, Resources().PodItemNames).Trim().ToUpperInvariant();
+        ItemNames.Compose(item, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames, Resources().PodItemNames, Resources().CokItemNames).Trim().ToUpperInvariant();
 
     private string SpellLabel(int spell) =>
         (SpellName(spell) ?? "SPELL " + spell.ToString(CultureInfo.InvariantCulture)).ToUpperInvariant();   // the Amiga draws the stored case
@@ -332,9 +332,9 @@ public sealed partial class CombatChooser
                 CotabCloud.Cells2, ck.Aim);
             return;
         }
-        if (e == EffectEvent.Healed && spell == 3)
+        if (e == EffectEvent.Healed)
         {
-            Say(who, HealedWords(who)); // Cure Light Wounds 0x28083 → START 0x2EEA (0x280B7): no list in a fight
+            Say(who, HealedWords(who)); // the cures (PoR 0x28083 → START 0x2EEA, Curse tpov_00ed:24f7, CoK tpov_00e6:25f9): no list in a fight
             return;
         }
         if (CombatText.SpellMessage(e) is not { } message)
@@ -451,7 +451,7 @@ public sealed partial class CombatChooser
         _viewSwapRow = spare is null ? null : ShellSheetPage.SpareRow;
         var page = new CombatPage { FrameRows = [0, 23], HintRow = spare is null ? 19 : 16 };
         var sheet = SheetRules.Por(Resources(), c, weapon, armour,
-            i => ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames, Resources().PodItemNames).Trim().ToUpperInvariant(),
+            i => ItemNames.Compose(i, Resources().ItemWord, Detect, Resources().CotabItemNames, Resources().SotsbItemNames, Resources().PodItemNames, Resources().CokItemNames).Trim().ToUpperInvariant(),
             spare);
         page.Texts.AddRange(ShellSheetPage.Cells(sheet).Select(x => (x.Col, x.Row, x.Text, x.Colour)));
         return page;
@@ -711,6 +711,8 @@ public sealed partial class CombatChooser
             ItemNotice.WrongClass => Text[CombatMsg.WrongClass],
             ItemNotice.SlotTaken => Text[CombatMsg.AlreadyUsing] + (item is null ? "" : ItemName(item)), // the item in the slot (0x226C4)
             ItemNotice.HandsFull => Text[CombatMsg.HandsFull],
+            ItemNotice.WrongOrder => Text[CombatMsg.CokWrongOrder],
+            ItemNotice.KenderOnly => Text[CombatMsg.CokKenderOnly],
             _ => "NOT IN THIS BUILD YET",
         };
         PageSay(text.Trim());
@@ -764,7 +766,7 @@ public sealed partial class CombatChooser
         var a = Ask(new PageRequest([Text[CombatMsg.ViewExit].Trim()], Text[CombatMsg.SelectCoin].Trim() + " ", 0) { PickRows = true }) as ListAnswer;
         if (a is null || a.Action != PageRequest.RowPicked || a.Row < 0 || a.Row >= order.Count)
             return null;
-        int kind = SheetRules.PickedCoin(r, order[a.Row]); // 0x234E1 → 0x2581C
+        int kind = SheetRules.PickedCoin(r, order[a.Row], c); // 0x234E1 → 0x2581C
         coinPage.Selected = a.Row;
         string prompt = GameText.Cat(GameText.Cat(Text[CombatMsg.HowMuch], SheetRules.AmountCoinName(r, kind)), Text[CombatMsg.WillYouDrop]).TrimEnd();
         var typed = (Ask(new TextRequest(prompt, true, 6) { Maximum = FightItemScreens.Coins(c, kind) }) as string);

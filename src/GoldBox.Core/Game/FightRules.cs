@@ -37,7 +37,7 @@ public sealed class BaseItemTable
     public byte BoltType { get; private init; } = 0x1C;
 
     /// <summary>SotSB's scroll test <c>tpov_0113:6440</c> goes by type (0x27, 0x28, 0x49: no SotSB type has base slot
-    /// 11–13); null = PoR's and Curse's slot test (<see cref="FightSpells.IsScroll"/>).</summary>
+    /// 11–13), CoK's <c>tpov_00ba:5728</c> too (<see cref="CokScrollTypes"/>); null = PoR's and Curse's slot test (<see cref="FightSpells.IsScroll"/>).</summary>
     public IReadOnlyList<byte>? ScrollTypes { get; private init; }
 
     /// <summary>SotSB's types: arrows 0x1E, bolts 0x0C, scrolls by type (sotsb-party.md section 8).</summary>
@@ -45,6 +45,15 @@ public sealed class BaseItemTable
 
     /// <summary>A copy of this table with SotSB's arrow, bolt and scroll types.</summary>
     public BaseItemTable WithSotsbTypes() => new(_table) { ArrowType = 0x1E, BoltType = 0x0C, ScrollTypes = SotsbScrollTypes };
+
+    /// <summary>A copy of this table with CoK's arrow and bolt types 0x1E / 0x0C (its recalculation <c>tpov_00e6:0d20</c>
+    /// puts them in the slots +0x173 / +0x177; <see cref="CokRecalc"/>) and its scroll types.</summary>
+    public BaseItemTable WithCokTypes() =>
+        new(_table) { ArrowType = CokRecalc.ArrowType, BoltType = CokRecalc.BoltType, ScrollTypes = CokScrollTypes };
+
+    /// <summary>CoK's scroll types, <c>tpov_00ba:5728</c> (<see cref="CokSpellLists.IsScroll"/>): its ITEMS gives both
+    /// base slot 10, so the slot test of PoR and Curse finds none.</summary>
+    public static readonly byte[] CokScrollTypes = [0x27, 0x28];
 
     /// <summary>PoD's second bolt type 0x4A (PoD's stat recalculation <c>tpov_00ec:0ebf</c> at <c>:1024</c> / <c>:102e</c>
     /// puts types 0x0C and 0x4A in the bolts slot +0x1DB); null outside PoD (<see cref="WithPodTypes"/>).</summary>
@@ -59,7 +68,7 @@ public sealed class BaseItemTable
     public bool IsBolt(byte type, byte boltType) => type == boltType || (SecondBoltType is { } b && type == b);
 
     /// <summary>True for a table with SotSB's types (<see cref="WithSotsbTypes"/>).</summary>
-    public bool Sotsb => ScrollTypes is not null;
+    public bool Sotsb => ReferenceEquals(ScrollTypes, SotsbScrollTypes);
 }
 
 /// <summary>

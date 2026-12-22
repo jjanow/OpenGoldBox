@@ -1,5 +1,6 @@
 using System.Text.Json;
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Game;
 
 namespace GoldBox.Core.Tests;
@@ -8,7 +9,7 @@ namespace GoldBox.Core.Tests;
 /// CoK's effect-handler table DS:6B94 and spell-routine table DS:6E3A (s219 lane K2, docs/re/cok-effects.md):
 /// <see cref="EffectHandlers.CokHandlers"/> / <see cref="FightSpells.CokRoutines"/> against the tables the program
 /// builds (private fixture <c>cok/program-v1.2/dispatch.json</c>, <c>tools/scripts/cok_oracle_tables.py</c>), and the
-/// dispatch: Curse-graded ids run Curse's handler of the mapped id, CoK's own ids report Missing.
+/// dispatch: Curse-graded ids run Curse's handler of the mapped id, CoK's own ids run their ports.
 /// </summary>
 public class CokDispatchTests
 {
@@ -92,6 +93,46 @@ public class CokDispatchTests
     }
 
     [Fact]
+    public void Every_spell_id_runs_a_port()
+    {
+        var bad = new List<string>();
+        for (int id = 1; id < FightSpells.CokRoutines.Length; id++)
+        {
+            var caster = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+            var fx = new EffectHandlers(_ => 0) { Cotab = true, Cok = true, List = () => [caster] };
+            var info = SpellInfo.From(Convert.FromHexString("00000000000000010000000000000000"));
+            var spells = new FightSpells(new SpellTable(new Dictionary<int, SpellInfo> { [id] = info }, 108), fx, _ => 0)
+            {
+                Cotab = true, Cok = true,
+            };
+            spells.Routine(id, caster);
+            bad.AddRange(spells.Diagnostics.Concat(fx.Diagnostics).Select(d => $"{id}: {d}"));
+        }
+        Assert.DoesNotContain(bad, d => d.Contains("Missing") || d.Contains("not ported") || d.Contains("no stub"));
+    }
+
+    /// <summary>The one save routine tpov_00db:113a reads the moon of a robed magic-user in a fight as well.</summary>
+    [Theory]
+    [InlineData(1, 1, 0, 9, false)] // low sanction: 10 - 1 against 10
+    [InlineData(1, 1, 1, 10, true)]
+    [InlineData(1, 1, 2, 11, true)] // high sanction
+    [InlineData(1, 0, 0, 10, true)] // no robe
+    [InlineData(0, 1, 0, 10, true)] // no magic-user level
+    [InlineData(0xFF, 1, 0, 10, true)] // level byte signed
+    public void Fight_save_reads_the_moon(int level, int robe, int phase, int roll, bool saved)
+    {
+        var memory = new EclMemory(profile: EclProfiles.Cok12);
+        memory.Write((ushort)(CokExploreRolls.MoonPhaseBase + 1), (ushort)phase);
+        var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
+        c[CokExploreRolls.MagicUserLevel] = (byte)level;
+        c[CokExploreRolls.Robe] = (byte)robe;
+        c[CokExploreRolls.Saves + 4] = 10;
+        var fx = new EffectHandlers(_ => 9) { Cotab = true, Cok = true, Session = memory };
+        Assert.Equal(saved, fx.SavingThrow(c, 4, 0));
+        Assert.Equal(roll, fx.Cells.SaveRoll);
+    }
+
+    [Fact]
     public void Ids_outside_the_table_do_nothing()
     {
         var fx = CokEffects();
@@ -109,5 +150,28 @@ public class CokDispatchTests
         var c = new EclCharacter(new byte[0x199], 0x199, CreatureLayout.Cok);
         fx.CallHandler(113, c, null, false);
         Assert.Empty(fx.Diagnostics);
+    }
+
+    /// <summary>tpov_0088:2beb's groups: the picture, the hold and the second cue by CoK's item type.</summary>
+    [Theory]
+    [InlineData(5, 0, 1, 10, "MissileIn")]
+    [InlineData(7, 0, 1, 10, "MissileIn")]
+    [InlineData(0x0C, 0, 1, 10, "MissileIn")]
+    [InlineData(0x1E, 0, 1, 10, "MissileIn")]
+    [InlineData(2, 3, 4, 50, "Miss")]
+    [InlineData(3, 3, 4, 50, "Miss")]
+    [InlineData(6, 3, 4, 50, "Miss")]
+    [InlineData(0x36, 4, 4, 50, "MissileOut")]
+    [InlineData(0x37, 4, 4, 50, "MissileOut")]
+    [InlineData(0x1C, 8, 2, 10, "MissileOut")]
+    [InlineData(0x1D, 8, 2, 10, "MissileOut")]
+    [InlineData(0x43, 8, 2, 10, "MissileOut")]
+    [InlineData(9, 7, 2, 20, "Miss")] // Curse's arrow is no missile type here
+    [InlineData(0x55, 7, 2, 20, "Miss")]
+    public void Missiles_fly_by_their_own_types(int type, int block, int frames, int delay, string cue)
+    {
+        var f = FlightAnimation.MissileCok(0, 0, 5, 0, (byte)type, 0);
+        Assert.Equal((block, frames, delay), ((int)f.Frames[0].Block, f.Frames.Count, f.DelayMs));
+        Assert.Equal(cue, Fight.CokMissileCue((byte)type).ToString());
     }
 }

@@ -128,7 +128,7 @@ public sealed class TradeContext
     public bool CotabNames { get; init; }
     /// <summary>PoD's item name routine <c>tpov_00ec:0484</c> (<c>ItemNames.Compose</c>'s <c>pod</c>).</summary>
     public bool PodNames { get; init; }
-    /// <summary>Whether an item type is a scroll (base slot 11..13; GAME.OVR 0x2A255), from the ITEMS table.</summary>
+    /// <summary>Whether an item type is a scroll (base slot 11..13, GAME.OVR 0x2A255; SotSB and CoK by item type, CoK's tpov_00ba:5728), from the ITEMS table.</summary>
     public Func<byte, bool> IsScroll { get; init; } = _ => false;
 
     /// <summary>The ITEMS table for the stat recalculation START 0x1758 (<see cref="Recalculate"/>), or null.</summary>
@@ -203,6 +203,8 @@ public sealed class TradeContext
     /// <summary>CoK's item handler <c>tpov_00a8:1d96</c> (<see cref="CokItems.Handler"/> through <see cref="CokItemCalls"/>)
     /// in place of Curse's for a CoK kit (FightKit.Cok); false: not CoK.</summary>
     public bool CokItemRules { get; init; }
+    /// <summary>CoK's member pick <c>tpov_00e6:32c7</c>, which takes SotSB's keys (<see cref="Play.MemberPick"/>).</summary>
+    public bool CokMemberPick { get; init; }
 
 
     /// <summary>
@@ -296,7 +298,7 @@ public sealed class TradeContext
     /// </summary>
     public EclCharacter? TradeTarget { get; set; }
 
-    /// <summary>The game's memory (VM $49E5 for the Items menu's Use), when there is a game.</summary>
+    /// <summary>The game's memory (the game's own no-item-use cell for the Items menu's Use: PoR $49E5, Curse and CoK $4BE5), when there is a game.</summary>
     public EclMemory? Memory { get; init; }
 
     /// <summary>
@@ -311,24 +313,24 @@ public sealed class TradeContext
     /// <summary>Detect magic (effect 5) on any party member: the naming routine marks magical items with "*".</summary>
     public bool Detect => Party.Members.Any(m => m.HasEffect(5));
 
-    public string ItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb && !PodNames, PodNames).TrimEnd().ToUpperInvariant();
+    public string ItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb && !PodNames, PodNames, CokItemRules).TrimEnd().ToUpperInvariant();
 
     /// <summary>The name as the naming routine leaves it (START 0x0FE2: ending in a space), which the shop's stock rows
     /// copy whole (0x6D04).</summary>
-    public string StoredItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb && !PodNames, PodNames).ToUpperInvariant();
+    public string StoredItemName(byte[] item) => ItemNames.Compose(item, Word, Detect, CotabNames, Sotsb && !PodNames, PodNames, CokItemRules).ToUpperInvariant();
 
     /// <summary>The pool holds money (0x25C07, first answer).</summary>
     public bool PoolHasMoney => CokItemRules ? CokShop.PoolHasMoney(Pool) : Pool.Any(v => v != 0); // CoK tpov_00b3:0fb1
 
     /// <summary>Apply a member answer of a menu (previous / next: the program's 0x23819 with Home / End,
     /// <see cref="PartySelection.Select"/>; or a clicked name). Returns false for other answers. SotSB: its pick
-    /// <c>tpov_0100:39ae</c> with Up / Down (<see cref="PartySelection.SelectSotsb"/>), the same walk.</summary>
+    /// <c>tpov_0100:39ae</c> with Up / Down (<see cref="PartySelection.SelectSotsb"/>), the same walk; CoK's <c>tpov_00a8:3334</c> is SotSB's.</summary>
     public bool SelectMember(int answer)
     {
         int n = Party.Members.Count;
         if (n == 0)
             return false;
-        if (Sotsb && answer is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember)
+        if ((Sotsb || CokMemberPick) && answer is ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember)
         {
             PartySelection.SelectSotsb(Party, answer switch
             {
@@ -367,7 +369,7 @@ public sealed record CoinTexts(string Title, string HowMuch, string WillYou);
 /// <summary>The money routines the shop, temple and loot menus share (GAME.OVR 0x25191, 0x252C3, 0x25974, 0x2663B).</summary>
 public static class MoneyScreens
 {
-    /// <summary>Pool (0x25191).</summary>
+    /// <summary>Pool (0x25191; CoK tpov_00b3:0511).</summary>
     public static void Pool(TradeContext t) => ShopRules.PoolMoney(t.Party.Members, t.Pool);
 
     /// <summary>
@@ -578,8 +580,8 @@ public static class MoneyScreens
     public static string MoneyLine(GameText text, EclCharacter c)
     {
         var parts = new List<string>();
-        for (int k = 6; k >= 0; k--)
-            if (c.Word(Money.Coins + 2 * k) is var v and > 0)
+        foreach (int k in FightItemScreens.CoinOrder(c))
+            if (FightItemScreens.Coins(c, k) is var v and > 0)
                 parts.Add($"{v} {text.Coin(k)}");
         return string.Join(" ", parts);
     }

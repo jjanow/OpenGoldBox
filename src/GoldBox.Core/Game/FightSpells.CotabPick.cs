@@ -41,7 +41,7 @@ public sealed partial class FightSpells
             if (!list.Contains(t))
             {
                 list.Add(t);
-                total = (byte)(total + CotabBudgetCost(spell, t));
+                total = (byte)(total + (Cok ? CokBudgetCost(spell, t) : CotabBudgetCost(spell, t)));
                 if (list.Count > 1 && budget < total)
                     stop = CotabPickOverBudget = true;
             }

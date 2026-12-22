@@ -27,17 +27,10 @@ public static class SheetRules
     public static byte NameColour(EclCharacter c) =>
         c[CreatureField.InPlay] == 0 ? (byte)12 : c[CreatureField.Hostile] == 1 ? (byte)14 : (byte)11;
 
-    /// <summary>The coin kinds the money shows, top to bottom (0x21547: kind 6 down to 0, amount above 0).</summary>
-    public static List<int> MoneyKinds(EclCharacter c)
-    {
-        var l = new List<int>();
-        if (c.Layout?.Has(CreatureField.Money) == false)
-            return l; // CoK: no money field in the record (coins at 0xEB [?], tpov_00a8:0d74 unread)
-        for (int k = 6; k >= 0; k--)
-            if (c.Word(CreatureField.Money + 2 * k) > 0)
-                l.Add(k);
-        return l;
-    }
+    /// <summary>The coin kinds the money shows, top to bottom (0x21547: kind 6 down to 0, amount above 0; CoK's
+    /// tpov_00a8:0667 kinds 1 up to 6: <see cref="GoldBox.Core.Game.FightItemScreens.CoinOrder"/>).</summary>
+    public static List<int> MoneyKinds(EclCharacter c) =>
+        [.. GoldBox.Core.Game.FightItemScreens.CoinOrder(c).Where(k => GoldBox.Core.Game.FightItemScreens.Coins(c, k) > 0)];
 
     /// <summary>A coin kind's name (DS:0FFA table), upper case.</summary>
     public static string CoinName(ClientResources r, int kind) =>
@@ -48,8 +41,10 @@ public static class SheetRules
         CoinName(r, kind);
 
     /// <summary>The coin kind of a picked coin row: read back from the row's name (0x2581C,
-    /// <see cref="GoldBox.Core.Game.CoinRows.KindOf"/>); the listed kind when it reads none.</summary>
-    public static int PickedCoin(ClientResources? r, int listed) =>
+    /// <see cref="GoldBox.Core.Game.CoinRows.KindOf"/>); the listed kind when it reads none. CoK's parser
+    /// (tpov_00b3:0b95: G 5, P 3, B 2, S then I 0 else 4, C 1, J 6) reads each of its own names back as the listed kind.</summary>
+    public static int PickedCoin(ClientResources? r, int listed, EclCharacter? c = null) =>
+        ReferenceEquals(c?.Layout, CreatureLayout.Cok) ? listed :
         GoldBox.Core.Game.CoinRows.KindOf(CoinName(r ?? new ClientResources(), listed)) is var k and >= 0 ? k : listed;
 
     /// <summary>The page of PoR's or Curse's record (<paramref name="weapon"/> / <paramref name="armour"/>: equipment slots 0
@@ -63,6 +58,10 @@ public static class SheetRules
         for (int k = 0; k < (c.Layout?.Count(CreatureField.Levels) ?? 8); k++)
             if ((sbyte)c[CreatureField.Levels + k] > 0)
                 levels.Add(c[CreatureField.Levels + k].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        bool cok = ReferenceEquals(c.Layout, CreatureLayout.Cok);
+        if (cok)
+            levels = CokLevels(c);
+        string cls = Or(className(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]);
         byte move = c[CreatureField.Movement];
         if (c.HasEffect(0x2A))
             move = (byte)(move << 1);
@@ -78,10 +77,10 @@ public static class SheetRules
             Race = Or(race(c[CreatureField.Race]), "RACE " + c[CreatureField.Race]),
             Age = c.Word(CreatureField.Age),
             Alignment = Or(alignment(c[CreatureField.Alignment]), "ALIGNMENT " + c[CreatureField.Alignment]),
-            Class = Or(className(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]),
+            Class = cok ? CokClassLine(r, c, cls) : cls,
             Abilities = [.. Enumerable.Range(0, 6).Select(i => new ShellAbility(c[CreatureField.Abilities + i],
-                i == 0 ? c[CreatureField.StrengthExceptional] : 0))],
-            Money = [.. MoneyKinds(c).Select(k => (CoinName(r, k), (long)c.Word(CreatureField.Money + 2 * k)))],
+                i == 0 ? c[CreatureField.StrengthExceptional] : 0, cok && CokChanged(c, i)))],
+            Money = [.. MoneyKinds(c).Select(k => (CoinName(r, k), (long)GoldBox.Core.Game.FightItemScreens.Coins(c, k)))],
             Levels = string.Join("/", levels),
             Experience = c.DWord(CreatureField.Experience),
             ArmourClass = 60 - c[CreatureField.Ac],
@@ -97,6 +96,42 @@ public static class SheetRules
             Status = Or(r.StatusName(st), st < Statuses.Length ? Statuses[st] : st.ToString(System.Globalization.CultureInfo.InvariantCulture)),
         };
     }
+
+    /// <summary>CoK's class line (<c>tpov_00a8:00a3</c>): a cleric (level 0xF9) has the deity's name before the class, a
+    /// mage (0xFE) the robe's before "Mage" (the first "M?g"; at the end without one), a knight (0x100) the order's after.</summary>
+    private static string CokClassLine(ClientResources r, EclCharacter c, string cls)
+    {
+        if ((sbyte)c[0xF9] > 0 && r.CokDeity(c[0x5D]) is { Length: > 0 } deity)
+            cls = deity.ToUpperInvariant() + " " + cls;
+        if ((sbyte)c[0xFE] > 0 && r.CokRobe(c[0x5E]) is { Length: > 0 } robe)
+        {
+            int at = 0;
+            while (at + 2 < cls.Length && !(cls[at] == 'M' && cls[at + 2] == 'G'))
+                at++;
+            cls = cls.Insert(at + 2 < cls.Length ? at : cls.Length, robe.ToUpperInvariant() + " ");
+        }
+        if ((sbyte)c[0x100] > 0 && c[0x5C] is >= 1 and <= 3 && r.CokOrder(c[0x5C]) is { } order)
+            cls += order.ToUpperInvariant();
+        return cls;
+    }
+
+    /// <summary>CoK's levels (<c>tpov_00a8:00a3</c>, the loop over the eight classes): current (0xF9 + k) + former
+    /// (0x101 + k), for a class with a current level or a former one below the human's first current level
+    /// (<c>tpov_00f7:0eab</c>).</summary>
+    private static List<string> CokLevels(EclCharacter c)
+    {
+        int first = 0;
+        if (c[0x5A] == 6)
+            first = (sbyte)c[0xF9 + (Enumerable.Range(0, 7).Where(k => c[0xF9 + k] != 0).Select(k => (int?)k).FirstOrDefault() ?? 7)];
+        return [.. Enumerable.Range(0, 8)
+            .Where(k => (sbyte)c[0xF9 + k] > 0 || ((sbyte)c[0x101 + k] > 0 && (sbyte)c[0x101 + k] < first))
+            .Select(k => ((byte)(c[0xF9 + k] + c[0x101 + k])).ToString(System.Globalization.CultureInfo.InvariantCulture))];
+    }
+
+    /// <summary>CoK's mark before a score (<c>tpov_00a8:0b50</c>): current (0x11 + 2i) and own (0x10 + 2i) differ, for
+    /// strength the exceptional ones (0x1D, 0x1C) too.</summary>
+    private static bool CokChanged(EclCharacter c, int i) =>
+        c[0x11 + 2 * i] != c[0x10 + 2 * i] || (i == 0 && c[0x1D] != c[0x1C]);
 
     /// <summary>The page of SotSB's record (<c>tpov_0100:0041</c>'s places; <paramref name="equipment"/> the record's
     /// equipment pointers, <paramref name="gameMode"/> DS:880C for the name's colour).</summary>

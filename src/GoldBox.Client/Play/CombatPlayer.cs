@@ -391,6 +391,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
                 ws.PanelRedrawn = c => ShowPanel(c);
             });
         }
+        if (fight.Cok)
+            fight.CokTurn.Noticed = Notice; // CoK's turning tpov_0088:12b7 (CokTurnUndead), the menu's and the AI's lines
         fight.TurnStarted = TurnStarted;
         fight.TurnEnded = TurnEnded;
         fight.SotsbAgingPage = SotsbAgingPage;
@@ -419,6 +421,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         // CoK's yell tpov_00db:0023: the effect add tpov_00db:20f7 shows "NAME wants to kill " + the yeller's name as an
         // effect message (EffectTextMessage's form; the frames and row of CoK's own are not compared [?])
         fight.CokYelled = (c, yeller) => { ShowHit(c, Text[CombatMsg.CokWantsToKill] + Name(yeller), effect: true); ClearMessageWindow(); };
+        // CoK's death throes tpov_00db:2375: tpov_00e6:1883(1, 10, "explodes.", c), the neighbours' damage, then the
+        // creature leaves the map with CreatureDowned's display (tpov_0116:0e08)
+        fight.CokDeathThroesShown = CokExplodes;
+        fight.CokDeathThroesEnded = Downed;
         fight.Moves = new ShownMoves(fight.Moves, Stepping);
         fight.StepDrawing = StepDrawing;
         fight.StepDrawn = Stepped;
@@ -509,6 +515,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.Speed = mc.GameSpeed;
             mc.WeaponSets = null;
         }
+        if (fight.Cok)
+            fight.CokTurn.Noticed = null;
         fight.TurnStarted = null;
         fight.TurnEnded = null;
         fight.RoundViewRedrawn = null;
@@ -533,6 +541,8 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.PartyMemberDying = null;
         fight.Guarded = null;
         fight.CokYelled = null;
+        fight.CokDeathThroesShown = null;
+        fight.CokDeathThroesEnded = null;
         fight.StepDrawing = null;
         fight.StepDrawn = null;
         fight.GuardAttacking = null;
@@ -614,7 +624,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         var w = FightRules.Equipment(c, fight.Items)[FightRules.SlotWeapon];
         if (w is null || !Typing())
             return;
-        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames, pod: Resources().PodItemNames));
+        int n = WeaponCells(ItemNames.Compose(w, Resources().ItemWord, cotab: Resources().CotabItemNames, sotsb: Resources().SotsbItemNames, pod: Resources().PodItemNames, cok: Resources().CokItemNames));
         for (int i = 1; i <= n; i++)
         {
             View.WeaponTyped = i;
@@ -1182,10 +1192,20 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         ClearMessageWindow();
     }
 
-    /// <summary>A creature still out of play: CreatureDowned's display (<see cref="Downed"/>); else PauseOnly.</summary>
+    /// <summary>A creature's death throes go off: its name and the program's word on row 10, with the pause.</summary>
+    internal void CokExplodes(EclCharacter c)
+    {
+        Remember();
+        PrintCreatureMessage(c, Text[CombatMsg.CokExplodes], CombatView.MessageTop, true);
+    }
+
+    /// <summary>A creature still out of play: CreatureDowned's display (<see cref="Downed"/>); else PauseOnly. In CoK a
+    /// creature waiting for its death throes (status 10) stands on its square until they run, so it gets the pause
+    /// (<c>tpov_0088:066a</c>).</summary>
     private void DownedOrPause(EclCharacter c)
     {
-        if (c[FightRules.InPlay] == 0)
+        bool waits = View.Fight is { Cok: true } && c[FightRules.Status] == Fight.CokStatusDeathThroes;
+        if (c[FightRules.InPlay] == 0 && !waits)
             Downed(c);
         else
             Pause(MessageMs);
@@ -2051,6 +2071,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             Spell = SpellLists.Layout(menu.Creature, Resources().Texts, Msg.InMemory, prompt: true) with
             {
                 NoTitleRule = menu.Fight.Spells is FightSpells { Cotab: true },
+                HintInFrame = menu.Fight.Spells is FightSpells { Cotab: true }, // its frame border is on row 23
             },
             Grey = true, // the menu's Cast keeps the combat palette (D s33), unlike View's Spells
         };

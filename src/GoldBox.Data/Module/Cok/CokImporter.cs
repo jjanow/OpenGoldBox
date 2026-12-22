@@ -12,8 +12,7 @@ namespace GoldBox.Data.Module.Cok;
 /// with the 409-byte creature fields (<see cref="PorRecordFields.CokCreature"/>), the placed treasure (ITEM1–3) and
 /// <c>ITEMS</c> → <c>records/itemTypes.json</c>, the program's tables and texts (<see cref="CokProgramImport"/>,
 /// <c>cok-1.2</c>), the DOS EGA art (<see cref="CokArtImport"/>), the shipped save → <c>saves/a.json</c>
-/// (<see cref="CokEngineSave"/>) and the title music (<see cref="CokSound"/>). Content only:
-/// <see cref="GameProfiles.Cok"/> is not importable from the Client.
+/// (<see cref="CokEngineSave"/>) and the title music (<see cref="CokSound"/>).
 /// </summary>
 public static class CokImporter
 {

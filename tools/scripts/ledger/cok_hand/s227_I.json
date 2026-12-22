@@ -1,0 +1,38 @@
+{
+ "tpov_0088:3026": [
+  "W",
+  "the Aim menu line and its Target rule: FightMenu.SotsbAim (FightMenu.SotsbAim.cs) on CoK's weapon, ammunition and target tests (FightMenu.CokAim.cs); program oracle s227: cok_aim_oracle.py 'aim' (1000 cases on made-up maps, items and bodies: walks 507, attacks 164, swept-enemy questions 87, Aim done 485); CokAimProgramTests.Aim_matches_tpov_0088_3b80: log, result, records and seed match; 5 cases reach the original nil-Target bug (original-bugs.md, fixed in ours) and are compared up to that menu; attack :1a45, note :19b6 and the trigger dispatcher are scripted; live: PorGame.cs:193 FightBuilder -> FightKit.cs:159 MenuController -> FightMenu.Perform Aim (FightMenu.cs:465) -> Aim :954 -> AimAt :979 (Sotsb || Fight.Cok) -> SotsbAim"
+ ],
+ "tpov_0088:3219": [
+  "W",
+  "FightMenu.TargetAttack through AimAttack (FightMenu.CokAim.cs:33); program oracle s227: cok_aim_oracle.py 'target' (1000 cases: attacks 882, with ammunition 486, sweeps 16, asked 393, refused 118); CokAimProgramTests.Target_matches_tpov_0088_3219; the callee attack :1a45 is scripted (lane H's row); CoK's arrow / bolt types 0x1E / 0x0C were wrong in the kit and are fixed (BaseItemTable.WithCokTypes); live: PorGame.cs:193 FightBuilder -> FightKit.cs:159 MenuController -> FightMenu.Perform Aim (FightMenu.cs:465) -> Aim :954 -> AimAt :979 (Sotsb || Fight.Cok) -> SotsbAim -> AimAttack"
+ ],
+ "tpov_0088:33ce": [
+  "W",
+  "the Manual walk: FightMenu.SotsbWalk (FightMenu.SotsbAim.cs:144), called by SotsbAim :83; program oracle s227: cok_aim_oracle.py 'aim' (1000 cases on made-up maps, items and bodies: walks 507, attacks 164, swept-enemy questions 87, Aim done 485); CokAimProgramTests.Aim_matches_tpov_0088_3b80: log, result, records and seed match; 5 cases reach the original nil-Target bug (original-bugs.md, fixed in ours) and are compared up to that menu; attack :1a45, note :19b6 and the trigger dispatcher are scripted; live: PorGame.cs:193 FightBuilder -> FightKit.cs:159 MenuController -> FightMenu.Perform Aim (FightMenu.cs:465) -> Aim :954 -> AimAt :979 (Sotsb || Fight.Cok) -> SotsbAim -> SotsbWalk"
+ ],
+ "tpov_0088:38d2": [
+  "W",
+  "the candidate list, kept to those the aimer can target (:11d4 = FightMenu.Targetable): FightMenu.SotsbAimList (FightMenu.SotsbAim.cs:200) with AimCanTarget (FightMenu.CokAim.cs); program oracle s227: cok_aim_oracle.py 'aim' (1000 cases on made-up maps, items and bodies: walks 507, attacks 164, swept-enemy questions 87, Aim done 485); CokAimProgramTests.Aim_matches_tpov_0088_3b80: log, result, records and seed match; 5 cases reach the original nil-Target bug (original-bugs.md, fixed in ours) and are compared up to that menu; attack :1a45, note :19b6 and the trigger dispatcher are scripted; live: PorGame.cs:193 FightBuilder -> FightKit.cs:159 MenuController -> FightMenu.Perform Aim (FightMenu.cs:465) -> Aim :954 -> AimAt :979 (Sotsb || Fight.Cok) -> SotsbAim :53 -> SotsbAimList"
+ ],
+ "tpov_0088:39ad": [
+  "W",
+  "the N / P step through the list, inside FightMenu.SotsbAim; program oracle s227: cok_aim_oracle.py 'aim' (1000 cases on made-up maps, items and bodies: walks 507, attacks 164, swept-enemy questions 87, Aim done 485); CokAimProgramTests.Aim_matches_tpov_0088_3b80: log, result, records and seed match; 5 cases reach the original nil-Target bug (original-bugs.md, fixed in ours) and are compared up to that menu; attack :1a45, note :19b6 and the trigger dispatcher are scripted; live: PorGame.cs:193 FightBuilder -> FightKit.cs:159 MenuController -> FightMenu.Perform Aim (FightMenu.cs:465) -> Aim :954 -> AimAt :979 (Sotsb || Fight.Cok) -> SotsbAim"
+ ],
+ "tpov_0088:3b80": [
+  "W",
+  "Aim: FightMenu.SotsbAim, taken by CoK since s227 (before, Curse's AimLoop ran); program oracle s227: cok_aim_oracle.py 'aim' (1000 cases on made-up maps, items and bodies: walks 507, attacks 164, swept-enemy questions 87, Aim done 485); CokAimProgramTests.Aim_matches_tpov_0088_3b80: log, result, records and seed match; 5 cases reach the original nil-Target bug (original-bugs.md, fixed in ours) and are compared up to that menu; attack :1a45, note :19b6 and the trigger dispatcher are scripted; live: PorGame.cs:193 FightBuilder -> FightKit.cs:159 MenuController -> FightMenu.Perform Aim (FightMenu.cs:465) -> Aim :954 -> AimAt :979 (Sotsb || Fight.Cok) -> SotsbAim; spells: AimAt from FightMenu.cs:1429; the Client drops the cursor keys there for CoK (CombatScreen.AimKeysWalk; CombatScreenUnitTests.Only_curses_aim_menu_walks_on_the_cursor_keys)"
+ ],
+ "tpov_0088:3f9f": [
+  "W",
+  "MonsterAi.AcquireTarget (MonsterAi.cs:396; yeller first :417) over FightSearch.EnemiesNear, which now swaps the yeller to the front as tpov_00e6:26e2 does (before s227 a lured monster took the yeller only if already first); program oracle s227: cok_aim_oracle.py 'search' (500 cases: found 245; the yeller taken 38, moved to the front 13, in the list but the searcher without 0x5B 88: the program tests 0x5B itself, :409d); CokAimProgramTests.The_ais_target_search_matches_tpov_0088_3f9f; live: FightKit.cs:154 MonsterAi -> MonsterAi.cs:179, :526, MonsterAi.Cotab.cs:191; AI casts FightSpells.Ai.cs:110, :123"
+ ],
+ "tpov_0088:41e2": [
+  "W",
+  "ParamStr(2) against DS:896A (start-up copy of DS:16ED): ExploreScreen.AltXAllowed with SecondAltXWord, then FightMenu.GodsIntervene; program oracle s227: cok_aim_oracle.py 'altx' (300 cases, 143 worked); CokAimProgramTests.Alt_x_matches_tpov_0088_41e2, CotabAltXWordTests.CokAltXNeedsTheSecondWord, CokHostWiringTests.A_cok_folder_gives_alt_x_its_word_and_line (before s227 the word was never found in play: CoK's content has no Program()); a hostile creature without a slot is not in the oracle (known PoR s51 bug, fixed by CombatMap.ClearIconSize); live: ExploreScreen.cs:129 AltXEnabled -> FightKit.cs:140 -> FightMenu.cs:541 (key 0x2D, Fight.CokMenu.cs:40) and the AI's key check MonsterAi.cs:234"
+ ],
+ "tpov_00e6:26e2": [
+  "W",
+  "pairs with Curse tpov_00ed:25e0 (0x39C85, W; PoR START 0x2FD3; PoD tpov_00ec:2a6f; SotSB tpov_0151:2b70) plus a yeller-first tail (effect 0x5B, DS:71A7): CombatMap.CountTargets (CombatMap.cs:668) with CokYellerFirst (CombatMap.CokC4.cs:18), and FightSearch.EnemiesNear for the lists; program oracles cok_c4_moves_oracle.py 'count' (CokMovesProgramTests.Count_matches_tpov_00e6_26e2) and, run for real inside the search, cok_aim_oracle.py 'search' (CokAimProgramTests); live: FightMoves.Cok.cs:27, :37, MonsterAi.cs:356, SweepAttack.cs:32. The ledger lists no row because the Curse role 'count enemies within range' matches no RULE word in cok_ledger.py: needs RULES_HAND['tpov_00e6:26e2'] = True"
+ ]
+}

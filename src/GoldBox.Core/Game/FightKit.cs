@@ -148,6 +148,8 @@ public sealed partial class FightKit
                 effects.CallHandler(item[0x3E], c, item, removed);
             else if (Sotsb) // SotSB's own handler tpov_0100:1a23, called by its Ready tpov_0100:1c0f
                 SotsbItemHandler.Ready(effects, c, item, removed, Spells, SotsbMageGains);
+            else if (Cok) // CoK's own tpov_00a8:1d96 (item power 120; no magic-user slot kinds)
+                CokItems.Handler(c, !removed, item, new CokItemCalls(effects));
             else
                 CotabItemHandler.Ready(effects, c, item, removed, Spells, CotabMageSlotRows, cotabCalls);
         }
@@ -183,7 +185,10 @@ public sealed partial class FightKit
         if (Pod)
             AttachPod(fight, ai); // FightKit.PodWiring.cs: PoD's AI unit tpov_0062
         if (Cok)
+        {
+            fight.ReadyItem = (c, item) => CokItems.ReadyInFight(c, item, fight.Items, ItemHandler); // the WEAPON SETS swaps
             WireCokTurn(fight, ai); // FightKit.CokTurn.cs: tpov_0088:12b7 / :14a2
+        }
         WireClock(fight, effects, time ?? new CampState());
         if (Pod)
             WirePodClock(fight, effects, time ?? new CampState());

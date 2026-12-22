@@ -75,6 +75,11 @@ HAND = {
     'EffectMsg.CotabMiscasts': (0x2F26B, 'the miscast, tpov_00c2:12e1, CS:12B6'),
     'EffectMsg.CotabTeleports': (0x328DC, 'Dimension Door, tpov_00c2:4931, CS:4927'),
     'EffectMsg.CotabDeadlyCloud': (0x32F30, 'Cloud Kill, tpov_00c2:4f95, CS:4F7B'),
+    'EffectMsg.CotabTerror': (0x32A7A, 'Fear, tpov_00c2:4ae2'),
+    'EffectMsg.CotabClumsy': (0x32D97, 'Fumble, tpov_00c2:4df6'),
+    'EffectMsg.CotabEntangled': (0x32663, 'Entangle, tpov_00c2:46bb'),
+    'EffectMsg.CotabHighlighted': (0x3271D, 'Faerie Fire, tpov_00c2:4777'),
+    'EffectMsg.HealedBy62': (0x3206D, 'the healing potion, tpov_00c2 id 62'),
     # Curse's monster specials tpov_00c2:585e-:62a4 and the rays tpov_008d:42f2 (cotab-spells.md §10)
     'EffectMsg.CotabGazes': (0x337F3, 'monster specials, tpov_00c2:585e-:62a4'),
     'EffectMsg.CotabReflects': (0x337FC, 'monster specials, tpov_00c2:585e-:62a4'),

@@ -6,8 +6,8 @@ using GoldBox.Data.Por;
 namespace GoldBox.Core.Tests;
 
 /// <summary>
-/// Krynn's MOONS on the shell's camp line (<see cref="CokMoonsShell"/>, <see cref="CampRules.Ruleset"/>): offered for the
-/// CoK rules profile only, before EXIT, its own hotkey; its page reads the moons' cells (<see cref="CokMoons"/>).
+/// Krynn's MOONS on the shell's Magic line (<see cref="CokMoonsShell"/>, <see cref="MagicRules.Ruleset"/>): offered for
+/// the CoK rules profile only, before EXIT in REST's place, its own hotkey; its page reads the moons' cells (<see cref="CokMoons"/>).
 /// </summary>
 public class CokMoonsShellTests
 {
@@ -38,15 +38,13 @@ public class CokMoonsShellTests
         public string InputText(string prompt, int maxLength) => throw new NotSupportedException();
     }
 
-    private static CampRules Rules(List<string> log, IReadOnlyList<ShellRulesetCommand> extra) => new()
+    private static MagicRules Rules(List<string> log, IReadOnlyList<ShellRulesetCommand> extra) => new()
     {
-        Save = () => log.Add("save"),
-        Load = () => { log.Add("load"); return true; },
-        View = () => log.Add("view"),
-        Magic = () => { log.Add("magic"); return false; },
+        Cast = () => log.Add("cast"),
+        Memorize = () => log.Add("memorize"),
+        Scribe = () => log.Add("scribe"),
+        Display = () => log.Add("display"),
         Rest = () => { log.Add("rest"); return false; },
-        Alter = () => log.Add("alter"),
-        Fix = () => { log.Add("fix"); return false; },
         RestOffered = () => true,
         Ruleset = extra,
     };
@@ -57,15 +55,15 @@ public class CokMoonsShellTests
         var memory = new EclMemory();
         CokMoons.Start(memory);
         var log = new List<string>();
-        var ui = new Ui(7, 2, 8);                                          // MOONS, VIEW, EXIT
+        var ui = new Ui(4, 2, 5);                                          // MOONS, SCRIBE, EXIT
         var rules = Rules(log, CokMoonsShell.CampCommands("cok-1.2", ui, memory));
-        Assert.False(ShellCamp.Run(ui, rules));
-        Assert.Equal(["SAVE", "LOAD", "VIEW", "MAGIC", "REST", "ALTER", "FIX", "MOONS", "EXIT"], ui.Words[0]);
-        Assert.Equal("SLVMRAFOE", ui.Keys[0].Hotkeys);
-        Assert.Equal(7, ui.Keys[1].Lit);                                   // back with MOONS lit
+        Assert.False(ShellMagic.Run(ui, rules));
+        Assert.Equal(["CAST", "MEMORIZE", "SCRIBE", "DISPLAY", "MOONS", "EXIT"], ui.Words[0]);
+        Assert.Equal("CMSDOE", ui.Keys[0].Hotkeys);
+        Assert.Equal(4, ui.Keys[1].Lit);                                   // back with MOONS lit
         Assert.Single(ui.Pages);
-        Assert.Equal(["view"], log);
-        Assert.Equal(2, ui.Keys[2].Lit);                                   // VIEW lit after it
+        Assert.Equal(["scribe"], log);
+        Assert.Equal(2, ui.Keys[2].Lit);                                   // SCRIBE lit after it
     }
 
     [Fact]
@@ -74,8 +72,18 @@ public class CokMoonsShellTests
         var ui = new Ui((int?)null);
         Assert.Empty(CokMoonsShell.CampCommands("cotab-1.3", ui, new EclMemory()));
         Assert.Empty(CokMoonsShell.CampCommands(null, ui, new EclMemory()));
-        ShellCamp.Run(ui, Rules([], []));
-        Assert.Equal(ShellCamp.Words, ui.Words[0]);
+        ShellMagic.Run(ui, Rules([], []));
+        Assert.Equal(ShellMagic.Words, ui.Words[0]);
+    }
+
+    /// <summary>The camp's and the Magic line's words, a space between, fit the screen's 40 columns.</summary>
+    [Fact]
+    public void Camp_and_magic_lines_fit_forty_columns()
+    {
+        var ui = new Ui((int?)null);
+        ShellMagic.Run(ui, Rules([], CokMoonsShell.CampCommands("cok-1.2", ui, new EclMemory())));
+        Assert.InRange(string.Join(" ", ui.Words[0]).Length, 1, 40);
+        Assert.InRange(string.Join(" ", ShellCamp.Words).Length, 1, 40);
     }
 
     [Fact]

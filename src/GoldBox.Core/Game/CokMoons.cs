@@ -141,19 +141,9 @@ public static class CokMoons
     /// <summary>Memorize's additional spells by phase (<c>tpov_009a:0cbb</c>: waxing 1, high sanction 2, else 0).</summary>
     public static int SpellBonus(ushort phase) => phase switch { 1 => 1, 2 => 2, _ => 0 };
 
-    /// <summary>The saving throw's change by phase (<c>tpov_00db:116d</c>: low sanction −1, high sanction +1). Read,
-    /// not wired: the save routine belongs to the fight's save lane.</summary>
+    /// <summary>The saving throw's change by phase (<c>tpov_00db:116d</c>: low sanction −1, high sanction +1); used by
+    /// <see cref="Ecl.CokExploreRolls.MoonBonus"/>, in and out of a fight.</summary>
     public static int SaveModifier(ushort phase) => phase switch { 0 => -1, 2 => 1, _ => 0 };
-
-    /// <summary>The magic-user level the caster-level routine starts from (<c>tpov_00e6:2b75</c>: −1 at low sanction,
-    /// +1 at high sanction above level 5). The ranger comparison after it and the Journal's Intelligence 15 test are
-    /// not ported <c>[?]</c> (cok-moons.md section 4).</summary>
-    public static int MageLevel(int level, ushort phase) => phase switch
-    {
-        0 => level - 1,
-        2 when level > 5 => level + 1,
-        _ => level,
-    };
 
     /// <summary>The phase's name as the Journal gives it.</summary>
     public static string PhaseName(ushort phase) => phase switch

@@ -142,8 +142,7 @@ in steel.
   after paying is cut to 16 bits.
 - Strings (tpov_0044 CS): 00A8 " will only cost ", 00B9 " steel pieces.", 00C8 "pay for cure ", 00D6 "Not
   enough money." (Curse's wording), 00E8 "is cured.", 065F "cannot be raised" (Raise Dead's race text), 0670 "is not
-  dead.". There is no CoK text catalog `[?]`: the Client shows its own defaults (`Msg.CokSteelPieces`,
-  `Msg.CokCannotBeRaised`) for the steel price and the race text.
+  dead.". Catalogued in `CokTextCatalog` (s227), the Client's own words only for a module without them.
 - `tpov_00ba:35f5` (remove curse, the spell) against Curse's `tpov_00c2:3605`: the same code. Effect 0x24 goes through
   `tpov_00db:14b7` (member text on row 10, pause, removed); otherwise the first cursed item (0x36) is unreadied
   (0x34 := 0), and for a kind 0x3E above 0x7F DS:713C := 1 and the item handler `tpov_00db:01a8` runs; then the

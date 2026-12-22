@@ -243,7 +243,8 @@ public static class ShopRules
 
     /// <summary>
     /// Pool (0x25191): every party member whose byte 0x84 is 0 or 0xB3 puts its seven money words into the pool and
-    /// loses that weight. Sets the "pooled" byte DS:6DC0 (returned as true).
+    /// loses that weight. Sets the "pooled" byte DS:6DC0 (returned as true). CoK's <c>tpov_00b3:0511</c> (read s227) is
+    /// the same loop on its own seven coin words (<see cref="CokShop.Coins"/>) and NPC byte 0xE7.
     /// </summary>
     public static bool PoolMoney(IEnumerable<EclCharacter> party, uint[] pool)
     {
@@ -253,10 +254,10 @@ public static class ShopRules
                 continue;
             for (int k = 0; k < 7; k++)
             {
-                ushort v = c.Word(Money.Coins + 2 * k);
+                ushort v = FightItemScreens.Coins(c, k);
                 pool[k] = unchecked(pool[k] + v);
                 c.SetWord(Money.Weight, unchecked((ushort)(c.Word(Money.Weight) - v)));
-                c.SetWord(Money.Coins + 2 * k, 0);
+                FightItemScreens.SetCoins(c, k, 0);
             }
         }
         return true;
@@ -274,6 +275,8 @@ public static class ShopRules
     /// has changed by then.
     /// Curse (<c>tpov_00ba:0659</c>, read s150) is the same routine but for the coin of the remainder: its carry test
     /// is for that one coin (<c>tpov_00ba:006d</c>(room, 1, c)), not for the whole remainder (<paramref name="cotab"/>).
+    /// CoK's <c>tpov_00b3:063a</c> and its count <c>:05e0</c> (read s227) are Curse's instruction for instruction, on
+    /// CoK's record (coins 0xEB, NPC 0xE7, weight 0x17D).
     /// </summary>
     public static bool Share(IReadOnlyList<EclCharacter> party, uint[] pool, Func<EclCharacter, int> strengthAllowance,
         bool cotab = false)
@@ -299,7 +302,7 @@ public static class ShopRules
             int sa = strengthAllowance(c);
             for (int k = 6; k >= 0; k--)
             {
-                var at = Money.Coins + 2 * k;
+                var at = FightItemScreens.CoinField(c, k);
                 if (!Money.Overloaded(c, per[k], sa, out var room))
                 {
                     AddCoins(c, at, per[k]);
@@ -327,7 +330,7 @@ public static class ShopRules
                 if (room == 0)
                     continue;
                 ushort give = rem[k] > room ? room : rem[k];
-                AddCoins(c, Money.Coins + 2 * k, give);
+                AddCoins(c, FightItemScreens.CoinField(c, k), give);
                 rem[k] -= give;
             }
         }
@@ -368,11 +371,11 @@ public static class ShopRules
         if ((int)pool[kind] < amount)
             amount = (ushort)pool[kind];
         pool[kind] = unchecked(pool[kind] - amount);
-        AddCoins(c, Money.Coins + 2 * kind, amount);
+        AddCoins(c, FightItemScreens.CoinField(c, kind), amount);
         return true;
     }
 
-    private static void AddCoins(EclCharacter c, CreatureRef at, ushort n)
+    private static void AddCoins(EclCharacter c, int at, ushort n)
     {
         c.SetWord(at, unchecked((ushort)(c.Word(at) + n)));
         c.SetWord(Money.Weight, unchecked((ushort)(c.Word(Money.Weight) + n)));

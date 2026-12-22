@@ -47,6 +47,8 @@ public static class CharacterView
         Member = member,
         Entries = c => t.Sotsb
             ? FightItemScreens.ViewEntriesSotsb(c, Context(venue), Context(venue) == FightItemScreens.InFight)
+            : t.CokItemRules
+            ? FightItemScreens.ViewEntriesCok(c, Context(venue))
             : t.Cotab
             ? FightItemScreens.ViewEntriesCotab(c, Context(venue))
             : FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0),
@@ -324,13 +326,13 @@ public static class CharacterView
         var shown = Shown(shownBefore);
         void Money()
         {
-            for (int i = 0; i < 2 * FightItemScreens.CoinKinds; i++)
-                shown[FightItemScreens.Money + i] = c[FightItemScreens.Money + i];
+            for (int k = 0; k < FightItemScreens.CoinKinds; k++)
+                FightItemScreens.SetCoins(shown, k, FightItemScreens.Coins(c, k));
         }
         while (true)
         {
             Money();
-            var kinds = Enumerable.Range(0, FightItemScreens.CoinKinds).Where(k => FightItemScreens.Coins(c, k) != 0).ToList();
+            var kinds = FightItemScreens.KindsHeld(c);
             if (kinds.Count == 0 || coins(shown, kinds, venue == Venue.Vault ? VaultCoinTexts(t) : null) is not { } pick || !kinds.Contains(pick.Kind))
                 break;
             ushort amount = Math.Min(pick.Amount, FightItemScreens.Coins(c, pick.Kind));
@@ -367,7 +369,8 @@ public static class CharacterView
     /// <summary>
     /// Items: the shell's Items (<see cref="ShellItems"/>, backlog step 18b merge step 9) through <see cref="ShellUi"/> with
     /// this game's rules: the entries of <see cref="FightItemScreens.ItemsEntries"/> (SotSB <c>tpov_0100:136a</c>
-    /// <see cref="FightItemScreens.ItemsEntriesSotsb"/>) for the venue's DS:49F3 (USE at 2–4; SELL and ID in a shop or
+    /// <see cref="FightItemScreens.ItemsEntriesSotsb"/>; Curse's <c>tpov_00af:1583</c> and CoK's <c>tpov_00a8:17f9</c>:
+    /// <see cref="FightItemScreens.ItemsEntriesCotab"/>, the no-item-use cell $4BE5) for the venue's DS:49F3 (USE at 2–4; SELL and ID in a shop or
     /// temple, 1; DEPOSIT for DROP in SotSB's vault), each the game's command (<see cref="ItemsCommand"/>), the member
     /// recalculated after each (0x224AF: START 0x1758).
     /// </summary>
@@ -387,6 +390,8 @@ public static class CharacterView
                     PartyQol.SortIfOn(t, c); // ours, option SORT ITEMS (off: the pack's own order)
                     return t.Sotsb
                         ? FightItemScreens.ItemsEntriesSotsb(c, Context(venue), null, t.Memory ?? new EclMemory())
+                        : t.Cotab
+                        ? FightItemScreens.ItemsEntriesCotab(c, Context(venue), null, t.Memory ?? new EclMemory())
                         : FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
                 },
                 Row = it => (it[CombatRules.ItemEquipped] != 0 ? "YES " : "NO  ") + t.ItemName(it),
@@ -725,9 +730,9 @@ public static class CharacterView
             t.TradeTarget = pick;
             while (true)
             {
-                for (int i = 0; i < 2 * FightItemScreens.CoinKinds; i++)
-                    shown[FightItemScreens.Money + i] = c[FightItemScreens.Money + i];
-                var kinds = Enumerable.Range(0, FightItemScreens.CoinKinds).Where(k => FightItemScreens.Coins(c, k) != 0).ToList();
+                for (int k = 0; k < FightItemScreens.CoinKinds; k++)
+                    FightItemScreens.SetCoins(shown, k, FightItemScreens.Coins(c, k));
+                var kinds = FightItemScreens.KindsHeld(c);
                 if (coins(shown, kinds, texts) is not { } p || !kinds.Contains(p.Kind))
                 {
                     if (!traded)

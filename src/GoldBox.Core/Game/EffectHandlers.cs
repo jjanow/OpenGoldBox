@@ -664,6 +664,8 @@ public sealed partial class EffectHandlers : IFightEffects
                 return false;
             if (Cells.SaveRoll == 20)
                 return true;
+            if (Cok && (_attached?.Memory ?? Session) is { } memory) // no memory (a bare test): no moon
+                modifier += CokExploreRolls.MoonBonus(memory, c); // tpov_00db:116d
             Cells.SaveRoll = (byte)(Cells.SaveRoll + (sbyte)c[SaveBonus] + (sbyte)(byte)modifier);
             Cells.SaveType = (byte)type;
             Trigger(12, c, F);
@@ -702,7 +704,8 @@ public sealed partial class EffectHandlers : IFightEffects
             else if (saveReduction == 2)
                 F.PendingDamage = (byte)(F.PendingDamage >> 1);
         }
-        if (F.PendingDamage == 0)
+        // CoK's tpov_00db:1db7 also stops at a creature already out of play (+0x189 = 0)
+        if (F.PendingDamage == 0 || (Cok && c[InPlay] == 0))
             return;
         Emit(c, EffectEvent.NonWeaponDamage);
         FightRules.InflictDamage(c, F.PendingDamage, InCombat ? F : null);
@@ -719,7 +722,10 @@ public sealed partial class EffectHandlers : IFightEffects
                     FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast], KeepCastSpells);
                 else
                     SpellLost?.Invoke(c, rec[CombatRecord.SpellCast]);
-                rec[CombatRecord.SpellCast] = 0;
+                if (Cok)
+                    FightRules.EndActions(rec); // CoK: tpov_00e6:2964, the rest of the turn is lost with the spell
+                else
+                    rec[CombatRecord.SpellCast] = 0;
             }
         }
         if (c[InPlay] != 0)
@@ -732,7 +738,7 @@ public sealed partial class EffectHandlers : IFightEffects
         {
             RemoveEffectsHp0(c);
             Trigger(FightRules.TriggerHpZero, c, F);
-            if (c[InPlay] == 0)
+            if (LeavesMap(c, Cok))
                 LeaveMap?.Invoke(c);
         }
         Emit(c, EffectEvent.GoesDownDone); // 0x2C4E5–0x2C527: CreatureDowned's or the pause, then START 0x17E3
@@ -766,7 +772,7 @@ public sealed partial class EffectHandlers : IFightEffects
         c.Hp = 0;
         RemoveEffectsHp0(c);
         Trigger(FightRules.TriggerHpZero, c, F);
-        if (c[InPlay] == 0)
+        if (LeavesMap(c, Cok))
             LeaveMap?.Invoke(c);
         Emit(c, EffectEvent.StatusDone);
     }

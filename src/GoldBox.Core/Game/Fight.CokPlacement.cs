@@ -11,7 +11,7 @@ public sealed partial class Fight
     /// DS:8859, the count of loaded monsters whose undead index (+0xDA, <see cref="CreatureField.UndeadTurnIndex"/>) is
     /// set: ECL LOADMON (<c>tpov_003e:0465</c>) adds one per such monster, CLRMON (<c>tpov_003e:12fe</c>) clears it. The
     /// AI's turn-undead gate <c>tpov_005b:024b</c> lets a cleric try while its tries (+0x11) are below it.
-    /// [?] the encounter host does not pass it yet: unset, the hostile creatures in the list with +0xDA set are counted
+    /// The encounter host passes it; unset (a bare fight), the hostile creatures in the list with +0xDA set are counted
     /// (LOADMON loads the fight's monsters, so the counts agree unless the module loads monsters it does not fight).
     /// </summary>
     public int CokUndeadLoaded

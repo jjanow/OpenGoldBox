@@ -4,20 +4,34 @@ using GoldBox.Data.Por;
 namespace GoldBox.Client.Play;
 
 /// <summary>
-/// Champions of Krynn in the shell (backlog step 4 G6 wave 3, behind <c>--unplayable</c> until the flip gate): the game
+/// Champions of Krynn in the shell (backlog step 4 G6; played since s227): the game
 /// host's CoK wiring is <see cref="PorGame"/>'s own (<c>PorGame.WireCok</c>, picked by the content's game, and
 /// <see cref="PorFight.Kit"/>'s CoK kit), so this module only starts the game: <c>--save</c> / a Load in the game through
 /// CoK's loader (<see cref="PorGame.FromCokSave"/>, SotSB's order, docs/re/cok-save.md section 1) and <c>--area</c>
 /// through CoK's jump (<see cref="PorGame.EnterCok"/>, the block entered as a NEWECL from no area) with save A's party.
 /// A start at the menu runs CoK's start menu <c>tpov_00a4:01b4</c> (<see cref="PartyMenuFlow"/>'s <c>Cok</c> hooks): Load,
-/// Save, View, Add, Remove, Drop, Train, K, Begin and Exit; Create, Modify and I (routines not read) say so [?].
+/// Save, View, Create, Modify, Add, Remove, Drop, Train, K, Begin and Exit; I (input devices) is not offered, ours by
+/// platform.
 /// </summary>
 public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? gameDir = null) : PorFamilyModule(content)
 {
-    // Create, Modify, Train and K need the program's data segment, which a module's rules files do not carry: the game
-    // folder's START.EXE when this run was given CoK's folder (s223: the hall's Train said "needs the game folder's
-    // program" with --game pointing at it).
-    private readonly Lazy<CokProgramTables?> _tables = new(() => FolderTables(gameDir));
+    // Create, Modify, Train and K need the program's data segment: an imported module's own (rules/recalc.json, s227),
+    // else the game folder's START.EXE when this run was given CoK's folder (a module imported before).
+    private readonly Lazy<CokProgramTables?> _tables = new(() => ModuleTables(content) ?? FolderTables(gameDir));
+
+    internal static CokProgramTables? ModuleTables(GoldBox.Data.Games.IGameContent content)
+    {
+        try
+        {
+            return content is GoldBox.Data.Module.GameModule m && GoldBox.Data.Cok.CokRecalcRules.SegmentOf(m) is { } ds
+                && GoldBox.Data.Cok.CokFight.Kit(m) is { CokRecalc: { } recalc, CokTraining: { } training }
+                ? new CokProgramTables(ds, recalc, training) : null;
+        }
+        catch (Exception e) when (e is IOException or FormatException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 
     internal static CokProgramTables? FolderTables(string? dir)
     {
@@ -77,6 +91,22 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
         // while $7EA8 is set, a training hall)
         HallFlow = MakeFlow();
         var hall = HallFlow;
+        player.IconEditor = hall.EditIcon; // the camp's ALTER > ICON
+        // The camp's, loot's, shop's and temple's View and Items call the start menu's routines (tpov_00a8:0d74, :17f9):
+        // the same pages on the explore screen's overlay (s227: without them the Client's own lists showed).
+        if (w.PartyPages)
+        {
+            player.ViewPage = (c, words) =>
+            {
+                if (w.Game() is { } g)
+                    hall.GameMemory = g.Memory;
+                return hall.ViewPage(c, words);
+            };
+            player.ItemsPage = (c, words, row, name) => hall.ItemsPage(c, words, row, name);
+            player.ItemsTalk = t => hall.TextOverPage = t;
+            player.ItemsTalkFramed = on => hall.TextOverPageFramed = on;
+            player.Coins = (c, kinds, words) => hall.Coins(c, kinds, words);
+        }
         player.CokHall = () =>
         {
             if (w.Game() is not { } running)

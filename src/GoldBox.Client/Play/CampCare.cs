@@ -122,7 +122,7 @@ public static class CampCare
 
     /// <summary>
     /// Alter > LEVEL's rule on this camp (the 1992 shell's LEVEL, standard on every game, s193): SotSB's level word $4CF4
-    /// (<see cref="ClientPlayer"/>'s SotSB care), else the DIFFICULTY setting, read as the module's
+    /// (<see cref="ClientPlayer"/>'s SotSB care) and CoK's (1–5, its CoK care), else the DIFFICULTY setting, read as the module's
     /// <c>difficulty.default</c> while none is chosen (s207); a pick sets it.
     /// </summary>
     public static DifficultyRule LevelRule(CampContext c) =>

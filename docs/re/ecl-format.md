@@ -669,7 +669,7 @@ door) writes to $007D / $007E, so $6E7D keeps its value (0 from the script init 
   change it; hits when roll + t > record 0x111 (AC byte); on a hit d is applied. After every attack d is rolled
   again (also after the last).
 - Applying d (0x959F, then START.EXE 0x2DC8): nothing for a creature with status 6 (dead). A death message
-  when HP + 10 < d (16-bit), else a "hit for d points" message (text box). Then, with d as a **byte**:
+  when HP + 10 < d (16-bit; the engine says it from HP + 10 = d, which already kills: original-bugs.md), else a "hit for d points" message (text box). Then, with d as a **byte**:
   HP ≥ d: HP − d; else over = d − HP, new HP 0. Status: 6 (dead) if over > 9, or new HP 0 and status was 1
   (animated); else 5 (dying) if over > 0; else 4 (unconscious) if new HP = 0. A creature whose status is then not
   0 or 1 gets in play (0x10D) = 0 and HP 0 (in combat also the side count DS:6814); otherwise HP = new HP.

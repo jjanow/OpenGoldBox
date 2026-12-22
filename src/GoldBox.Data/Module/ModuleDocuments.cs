@@ -242,6 +242,11 @@ public sealed record ItemClassBitsSource
 /// <summary><c>areas/&lt;id&gt;.json</c> (section 6).</summary>
 public sealed record AreaDocument
 {
+    /// <summary>The area name as a place to show the player: null for none, and for the importer's placeholder "Script n"
+    /// (a script whose place has no name yet).</summary>
+    public static string? PlaceName(string? name) =>
+        name is { Length: > 0 } && !name.StartsWith("Script ", StringComparison.OrdinalIgnoreCase) ? name : null;
+
     public int Id { get; init; }
     /// <summary>The area's name (the save list's area column), or null.</summary>
     public string? Name { get; init; }

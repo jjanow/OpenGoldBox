@@ -1,0 +1,66 @@
+{
+ "tpov_0065:00ba": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '00ba' (40); CokEffectsAreaProgramTests.* all match; live: EffectHandlers.CokS2.cs:50, :63, :80 -> AddEffectIfNoLock"
+ ],
+ "tpov_0065:0208": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '0208' (250, with weapon records); all match but the no-weapon stack residue (original bug logged, ours 1d4 + 1); live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CokWeaponBlow (id 7), CokWeapon / CokEquipment bound at FightKit.cs:171-172"
+ ],
+ "tpov_0065:1330": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '1330' (160): all match; EffectHandlers.DodgeMissile reads the CoK weapon slot +0x147 (s227); live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> id 41 -> Curse 0x29, Handlers.cs:269, its gate through CokMissileOf; the program's only caller is 1412 (id 41); started fights checked by CokEffectsAreaProgramTests.Id_41_dodges_in_a_fight_the_kit_starts"
+ ],
+ "tpov_0065:15cd": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '15cd' (120 on made-up maps, the search live): calls, dice and damage in order all match; 4 with an empty list (DS:6A32 = 0) wrap in the program, original bug logged and fixed; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CokImmolates (id 48)"
+ ],
+ "tpov_0065:176b": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '176b' (60): all match with the failed-save flag for DS:5885 (Curse's logged bug, fixed); instructions SAME as Curse; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> id 54 -> Curse 0x36, EffectHandlers.Cotab.cs:183"
+ ],
+ "tpov_0065:18b9": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '18b9' (120): all match; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CokExplodes (id 60)"
+ ],
+ "tpov_0065:1c54": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '1c54' (120): all match; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CokZaps (id 66)"
+ ],
+ "tpov_0065:1f97": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '1f97' (80: count, queue slots, status): all match; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CokDeathThroes (id 68) -> Fight.QueueCokDeathThroes"
+ ],
+ "tpov_0065:26a5": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '26a5' (80: the d20 and the whole dispel under it): all match; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CokDispelChance (id 74) -> FightSpells.CokDispelFromEffect"
+ ],
+ "tpov_0065:34f9": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '34f9' (160, both ways): all match; live: FightKit.Create -> CallHandlerOnce Handlers.cs:63 -> CokDispatch -> CotabBerserk (id 107)"
+ ],
+ "tpov_0065:38ea": [
+  "W",
+  "table builder: CokDispatchTests.Handler_table_matches_the_program_and_the_ledger (all 120 addresses from the program); CokEffectsAreaProgramTests.Every_table_entry_runs_a_port: ids 1-120, added and removed, none falls to a stub; live: Handlers.cs:63 -> CokDispatch over CokHandlers"
+ ],
+ "tpov_00ba:3151": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '320f' (250) and '26a5' (80) run it live under 320f: rolls and cloud flags all match; same code as Curse with 2 record offsets; live: CotabDispelClouds FightSpells.CotabLow.cs:396 -> CotabDispelCloudRoll"
+ ],
+ "tpov_00ba:320f": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '320f' (250: effect lists, clouds, terrain): rolls, removals, texts, recounts, cloud flags all match (a redraw with no cloud, drawing only, not kept); live: FightSpells.CokE.cs:107 (spells 41, 46) and handler 74"
+ ],
+ "tpov_00ba:39bb": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '39bb' (250: 136 struck, 17 rebounds): creature, save type, halving, rebound all match; live: EffectHandlers.CokD2.cs:453, FightSpells.CokE.cs:254 -> CotabBoltHit"
+ ],
+ "tpov_00e6:2666": [
+  "W",
+  "same code as Curse 00ed:2564, 1 record offset; CokRecordRulesTests (cok_record_oracle.py) checks CokRecordRules.SideZero and the fight's own FightSearch.EnemySide / MonsterAi.EnemySide on CoK records; live: MonsterAi.cs:780, :830, FightSpells.Ai.cs:119"
+ ],
+ "tpov_00e6:2888": [
+  "W",
+  "program oracle s227: cok_effects_area_oracle.py '2888' (250 pairs, sizes 1-4, the path routine live): all match; live: CombatMap.Distance <- FightRules.cs:546, MonsterAi.cs:536, EffectHandlers.Handlers.cs:501"
+ ]
+}

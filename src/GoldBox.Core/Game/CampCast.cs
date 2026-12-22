@@ -139,8 +139,7 @@ public sealed class CampCast
                 return Outcome.Miscast;
             if (announce && !item)
                 hooks.Announce?.Invoke(caster, spell);
-            if (hooks.Routine is null && !(spells.Pod ? FightSpells.PodModelled(spell) : spells.Sotsb ? spells.SotsbModelled(spell)
-                    : spells.Cok ? spells.CokModelled(spell) : spells.Cotab ? spells.CotabModelled(spell) : FightSpells.Modelled.Contains(spell)))
+            if (hooks.Routine is null && !spells.ModelledHere(spell))
                 return Outcome.NotModelled;
             done = hooks.Pick is { } scripted ? scripted(spell) : PickFor(spells, spell, caster, list, hooks.PickMember);
             if (!done)
@@ -232,14 +231,19 @@ public sealed class CampCast
     /// <see cref="Run"/>(spell, ai = 0x10F, announce 0); DS:6DBF = 0. When done (cast, or the combat-only "Use it?"
     /// answered yes): <see cref="FightSpells.SpendItem"/> (a scroll loses the spell, a charged item a charge).
     /// Returns done; 0x222F0 then clears it outside a fight, so the Items page stays.
+    /// Curse and CoK (<see cref="FightSpells.Cotab"/>; <c>tpov_00af:2478</c>, <c>tpov_00a8:24d7</c>, one routine in and
+    /// out of a fight): the spell is power AND 0x7F with no shift, and a scroll casts only when the user can read it
+    /// (<see cref="FightSpells.CanReadScrollCotab(EclCharacter, Func{ushort, ushort})"/>), else the "cannot read" line
+    /// (<paramref name="readFailed"/>) and nothing is spent.
     /// </summary>
     public bool UseItem(BaseItemTable items, byte[] item, Func<int> scrollSpell, Action<EclCharacter, byte[]>? itemMessage,
-        Hooks hooks)
+        Hooks hooks, Action<EclCharacter>? readFailed = null)
     {
         if (_party.Current is not { } user)
             return false;
         if (Spells.Sotsb)
-            return UseItemSotsb(user, item, _ => scrollSpell(), itemMessage, null, hooks);
+            return UseItemSotsb(user, item, _ => scrollSpell(), itemMessage, readFailed, hooks);
+        bool cotab = Spells.Cotab;
         Spells.UsingItem = false;
         bool scroll = FightSpells.IsScroll(items, item);
         int spell = 0;
@@ -248,7 +252,7 @@ public sealed class CampCast
         else if (item[FightSpells.ItemPower] > 0 && item[FightSpells.ItemKind] < 0x80)
         {
             Spells.UsingItem = true;
-            spell = item[FightSpells.ItemPower];
+            spell = cotab ? item[FightSpells.ItemPower] & 0x7F : item[FightSpells.ItemPower];
         }
         if (spell == 0)
         {
@@ -257,7 +261,7 @@ public sealed class CampCast
         }
         if (Spells.UsingItem)
         {
-            if (spell > 0x38)
+            if (spell > 0x38 && !cotab)
                 spell -= 0x17;
             itemMessage?.Invoke(user, item);
         }
@@ -265,7 +269,10 @@ public sealed class CampCast
         bool done = false;
         try
         {
-            Run(spell, announce: false, hooks, ref done);
+            if (cotab && scroll && !FightSpells.CanReadScrollCotab(user, Spells.Random))
+                readFailed?.Invoke(user);
+            else
+                Run(spell, announce: false, hooks, ref done);
         }
         finally
         {

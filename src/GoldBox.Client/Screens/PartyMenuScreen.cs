@@ -146,7 +146,9 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 || (flow.PickScreen && r is ChoiceRequest { PartySelect: true } or DelayRequest or KeyRequest)
                 // the hall's timed lines (Train's "Congratulations..." over the "will become" page, its refusals): the
                 // start menu's own screen (DOSBox-X s173, Curse's hall in Tilverton), not the area's view under it
-                || (r is DelayRequest && flow.Hall.Message is not null))
+                || (r is DelayRequest && flow.Hall.Message is not null)
+                // Add's timed notes and refusals over the hall's menu or its list (Curse's, SotSB's and CoK's halls)
+                || (_background is PartyMenuRequest or PickRequest && r is DelayRequest { BottomLine: not null }))
                 return false;
             _switched = true;
             host.Pop();

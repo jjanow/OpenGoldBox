@@ -107,7 +107,8 @@ public sealed partial class FightSpells
             // Dimension Door: the search finds only a taken square, so no target (original bug, fixed, decided s111)
             if (spell == FightMenu.CotabAimNoCreatureSpell && !CotabAsProgram)
                 return false;
-            if (!MonsterAi.AcquireTarget(fight, caster, Range(fight, caster, spell), false, true))
+            int range = Range(fight, caster, spell);
+            if (!(CokAimSeam?.Invoke(caster, range) ?? MonsterAi.AcquireTarget(fight, caster, range, false, true)))
                 return false;
             var ct = rec.Other!;
             if (FightRules.IsHelpless(ct) && FightRules.HelplessEffects.Contains(info.Effect))
@@ -141,6 +142,10 @@ public sealed partial class FightSpells
         }
         return false;
     }
+
+    /// <summary>Tests only: answers the target search <c>tpov_0088:3f9f</c>(caster, range) in its place, leaving the
+    /// creature found in the caster's +0x0A (CokSpellPickProgramTests).</summary>
+    internal Func<EclCharacter, int, bool>? CokAimSeam { get; set; }
 
     private static (int X, int Y) SquareOf(Fight fight, EclCharacter c) => fight.Map?.Position(c) ?? (0, 0);
 
@@ -190,10 +195,28 @@ public sealed partial class FightSpells
         }
         if (Cotab && mode == CotabBudgetMode)
         {
-            // Curse tpov_008d:2231 mode 5 (Faerie Fire, Charm Monsters): the budget pick; the aim is the last one added
+            // Curse tpov_008d:2231 mode 5 (Faerie Fire, Charm Monsters): the budget pick; the aim is the last one added.
+            // CoK tpov_0088:2337 leaves the square of the last creature aimed at, also one already listed (AimAuto set it).
             Targets.AddRange(CotabBudgetPick(spell, true, () => AimAuto(fight, caster, spell, out var a) ? a : null));
-            AimedSquare = SquareOf(fight, Targets.Count > 0 ? Targets[^1] : caster);
+            if (!Cok)
+                AimedSquare = SquareOf(fight, Targets.Count > 0 ? Targets[^1] : caster);
             return true;
+        }
+        if (Cok)
+        {
+            // CoK tpov_0088:2337: a failed aim ends the picks (Curse's tpov_008d:2231 too; PoR's uses one up); a
+            // creature already listed, or the caster for spells 0x17 and 0x31 (CokPickRefuses), uses one up; the aimed
+            // square is the last listed creature's. CokSpellPickProgramTests (cok_h_oracle.py).
+            for (int picks = (area & 3) + 1; picks > 0; picks--)
+            {
+                if (!AimAuto(fight, caster, spell, out var t))
+                    break;
+                if (!Targets.Contains(t) && !CokPickRefuses(spell, caster, t!))
+                    Targets.Add(t);
+            }
+            if (Targets.Count > 0)
+                AimedSquare = SquareOf(fight, Targets[^1]!);
+            return Targets.Count > 0;
         }
         for (int picks = (area & 3) + 1; picks > 0; picks--)
             if (AimAuto(fight, caster, spell, out var t) && !Targets.Contains(t))
@@ -222,8 +245,8 @@ public sealed partial class FightSpells
 
     // ---- Item use (0x22AC4) -----------------------------------------------------------------------------------------
 
-    /// <summary>0x2A255: a scroll (base item slot 11–13). SotSB's <c>tpov_0113:6440</c>: type 0x27, 0x28 or 0x49
-    /// (<see cref="BaseItemTable.ScrollTypes"/>).</summary>
+    /// <summary>0x2A255: a scroll (base item slot 11–13). SotSB's <c>tpov_0113:6440</c>: type 0x27, 0x28 or 0x49;
+    /// CoK's <c>tpov_00ba:5728</c>: type 0x27 or 0x28 (<see cref="BaseItemTable.ScrollTypes"/>).</summary>
     public static bool IsScroll(BaseItemTable items, byte[] item) => items.ScrollTypes is { } types
         ? types.Contains(item[0x2E])
         : items[item[0x2E], BaseItemTable.Slot] is >= 11 and <= 13;
@@ -311,14 +334,17 @@ public sealed partial class FightSpells
     /// first class (<c>:1306</c>) is magic-user (5) or cleric (0) and the user has no magic-user (+0x10E) or cleric
     /// (+0x109) level, only a thief of level 10 and up (+0x10F &gt; 9) reads it, on 1d100 &lt; 76; anyone else reads it.
     /// </summary>
-    public static bool CanReadScrollCotab(Fight fight, EclCharacter user)
+    public static bool CanReadScrollCotab(Fight fight, EclCharacter user) => CanReadScrollCotab(user, fight.Random);
+
+    /// <summary>The same test on the generator alone (the camp's use, <see cref="CampCast.UseItem"/>).</summary>
+    public static bool CanReadScrollCotab(EclCharacter user, Func<ushort, ushort> random)
     {
         int old = FirstClassCotab(user, CreatureField.LevelsOld), now = FirstClassCotab(user, CreatureField.Levels);
         if (old == 5 || now == 5 || old == 0 || now == 0)
             return true;
         if ((sbyte)user[CreatureField.Levels + 5] >= 1 || (sbyte)user[CreatureField.Levels] >= 1)
             return true;
-        return (sbyte)user[CreatureField.Levels + 6] > 9 && FightRules.Dice(fight.Random, 1, 100) < 0x4C;
+        return (sbyte)user[CreatureField.Levels + 6] > 9 && FightRules.Dice(random, 1, 100) < 0x4C;
     }
 
     /// <summary><c>tpov_00fe:1306</c> (levels +0x109) / <c>:12aa</c> (old levels +0x111): for a human (+0x74 = 7) the

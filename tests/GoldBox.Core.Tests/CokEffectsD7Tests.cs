@@ -36,7 +36,7 @@ public class CokEffectsD7Tests
         [EffectTexts.CotabBreathes] = "Breathes!",
         [CokEffectTexts.ThrowsFireball] = "throws a fireball",
         [CokEffectTexts.BreathesCold] = "breathes cold",
-        [EffectTexts.CotabBreathesFire] = "breathes Fire",
+        [CokEffectTexts.BreathesFire] = "breathes Fire",
     };
 
     private static readonly Dictionary<string, byte> Ids = new() { ["4eea"] = 84, ["5227"] = 90, ["50cf"] = 85, ["4dc2"] = 78 };

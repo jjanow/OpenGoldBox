@@ -16,6 +16,8 @@ namespace GoldBox.Client.Play;
 /// extended Down / Up (0x50 / 0x48: the next member, wrapping to the head; the previous, the head wrapping to the last
 /// and no pick giving the last) and on no other extended key (<see cref="ChoiceRequest.SotsbMembers"/>); Home / End stay
 /// the Client's member keys there too (decisions-log s157).
+/// CoK's pick <c>tpov_00e6:32c7</c> (cok12, read s227) is SotSB's: the end set CS:329E is {Return, Escape, E, S}, the
+/// extended keys 0x50 / 0x48, and the menu's 0 clears the pick only with Exit shown.
 /// </summary>
 public static class MemberPick
 {
@@ -35,7 +37,7 @@ public static class MemberPick
         var party = t.Party;
         var (items, keys) = CampScreens.ParseMenu(menu ?? "Select Exit");
         var pick = start;
-        bool sotsb = t.Sotsb;
+        bool sotsb = t.Sotsb || t.CokMemberPick;
         while (true)
         {
             t.RosterDrawnLit(pick);

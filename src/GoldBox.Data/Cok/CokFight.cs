@@ -47,11 +47,12 @@ public static partial class CokFight
     /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
     public static FightKit? Kit(PorRulesSet rules, BaseItemTable items) => Kit(rules, items, null);
 
-    /// <summary>The kit of an imported CoK module (its rules files and item types); null as
+    /// <summary>The kit of an imported CoK module (its rules files and item types; its recalculation and training on
+    /// <see cref="CokRecalcRules.SegmentOf"/>'s segment, unset for a module without <c>rules/recalc.json</c>); null as
     /// <see cref="Kit(PorRulesSet, BaseItemTable)"/> or without item types.</summary>
     /// <exception cref="RulesTablesException">Two files give a byte different values, or a file does not encode.</exception>
     public static FightKit? Kit(GameModule module) =>
-        module.ItemTypes() is { } items ? Kit(PorRulesTables.Read(module.Modules), items) : null;
+        module.ItemTypes() is { } items ? Kit(PorRulesTables.Read(module.Modules), items, CokRecalcRules.SegmentOf(module)) : null;
 
     private static FightKit? Kit(PorRulesSet rules, BaseItemTable items, byte[]? programDs)
     {
@@ -70,15 +71,16 @@ public static partial class CokFight
         {
             Tables = PorCombatTables.Load(ds, null, profile.CombatMap, checkDirections: false),
             Spells = table,
-            Items = items,
+            Items = ReferenceEquals(items.ScrollTypes, BaseItemTable.CokScrollTypes) ? items : items.WithCokTypes(), // arrows 0x1E, bolts 0x0C, scrolls 0x27 / 0x28
             AiSteps = PorDsTables.Bytes(ds, ai.DsOffset, 40),
             Program = FightProgram.Cotab,
             Sotsb = false,
             Cok = true,
-            // CoK's record recalculation (tpov_00e6:0d20 then tpov_00f7:0433, LoadChar's pair; CokRecalc) on the program's
-            // segment. A module's rules files do not carry its tables (THAC0 DS:3882, saves DS:4056, slot gains DS:3C8E,
-            // thief rows DS:3908..) [?]: there the records keep the values the game stored (PoR's StatRecalc reads PoR's
-            // money words, which a CoK record does not have).
+            // CoK's record recalculation: the stat pass tpov_00e6:0d20 alone, as the fight start tpov_005e:10d9, the turn
+            // tpov_0088 and the attack call it. The class pass tpov_00f7:0433 has no caller in a fight unit (only tpov_009e
+            // and tpov_00a4): it unreadies what no class may use, so it disarmed every monster. It reads the program's
+            // segment, or a module's (CokRecalcRules). From the rules files alone the records keep the values the game
+            // stored (PoR's StatRecalc reads PoR's money words, which a CoK record does not have).
             // CoK's class table DS:3903 for its ability recalculation tpov_00db:1743 (CokAbilities, through
             // EffectHandlers.CotabRecalculate on a CoK engine; CokFight.ClassLevels.cs).
             CotabClassLevels = ClassLevels(rules, programDs),
@@ -87,7 +89,7 @@ public static partial class CokFight
             Recalculate = recalc is null ? NoRecalculation : c =>
             {
                 if (c.Record.Length == 0x199)
-                    recalc.Load(c);
+                    recalc.Stat(c);
             },
             CokTurnUndead = turn.DsOffset + CokFightTables.TurnUndeadLength <= ds.Length
                 ? ds.AsSpan(turn.DsOffset, CokFightTables.TurnUndeadLength).ToArray() : null,

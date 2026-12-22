@@ -429,6 +429,11 @@ public static class CotabTextCatalog
         ["EffectMsg.Slowed"] = 0x31CD9,
         ["EffectMsg.Speedy"] = 0x31ED7,
         ["EffectMsg.Paralyzed"] = 0x32033,
+        ["EffectMsg.CotabTerror"] = 0x32A7A, // Fear tpov_00c2:4ae2
+        ["EffectMsg.CotabClumsy"] = 0x32D97, // Fumble :4df6
+        ["EffectMsg.CotabEntangled"] = 0x32663, // Entangle :46bb
+        ["EffectMsg.CotabHighlighted"] = 0x3271D, // Faerie Fire :4777
+        ["EffectMsg.HealedBy62"] = 0x3206D, // spells 62 and 99 (a second copy at 0x3379C)
         ["EffectMsg.InvisibleItem"] = 0x320C4,
         ["EffectMsg.Coughs"] = 0x35E27,
         ["EffectMsg.Nausea"] = 0x35E37,

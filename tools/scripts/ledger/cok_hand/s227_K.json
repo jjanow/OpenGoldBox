@@ -1,0 +1,62 @@
+{
+ "tpov_009a:132b": [
+  "W",
+  "program oracle s227: cok_campmagic_oracle.py (250); CokCampMagicProgramTests.Scribe_matches_tpov_009a_132b; live: CampScreens.cs:1425-1431 (camp Magic, Scribe)"
+ ],
+ "tpov_009a:17ae": [
+  "W",
+  "program oracle s227: cok_campmagic_oracle.py (250); Client CokCampDisplayProgramTests.Display_lists_what_the_program_lists; live: CampScreens.cs:1508 -> CampSpells.Display"
+ ],
+ "tpov_009a:1cea": [
+  "W",
+  "program oracle s227: cok_campalter_oracle.py; Client CokCampAlterProgramTests.Order_drop_speed_level_and_the_moves_match_the_program; live: CampScreens.cs:1602, :1609 -> CampParty.MoveUp"
+ ],
+ "tpov_009a:1e42": [
+  "W",
+  "program oracle s227: cok_campalter_oracle.py; Client CokCampAlterProgramTests.Order_drop_speed_level_and_the_moves_match_the_program; live: CampScreens.cs:1604, :1611 -> CampParty.MoveDown"
+ ],
+ "tpov_009a:1fc1": [
+  "W",
+  "program oracle s227: cok_campalter_oracle.py; Client CokCampAlterProgramTests.Order_drop_speed_level_and_the_moves_match_the_program; live: CampScreens.cs:1543 -> Order"
+ ],
+ "tpov_009a:2126": [
+  "W",
+  "program oracle s227: cok_campalter_oracle.py; Client CokCampAlterProgramTests.Order_drop_speed_level_and_the_moves_match_the_program; live: CampScreens.cs:1544 -> Drop -> :1650 -> CampParty.Drop"
+ ],
+ "tpov_009a:2272": [
+  "W",
+  "program oracle s227: cok_campalter_oracle.py; Client CokCampAlterProgramTests.Order_drop_speed_level_and_the_moves_match_the_program; live: CampScreens.cs:1548 -> ShellAlter.Level -> ClientPlayer.SotsbTown.cs:29-33 -> PorGame.CokLevel ($4CF4 = 1..5, CokNewGameTests)"
+ ],
+ "tpov_009a:2384": [
+  "W",
+  "program oracle s227: cok_campalter_oracle.py; Client CokCampAlterProgramTests.Order_drop_speed_level_and_the_moves_match_the_program; live: CampScreens.cs:1545-1547 (Rules) -> ShellAlter.Speed -> CampSettings.Faster/Slower"
+ ],
+ "tpov_00af:0171": [
+  "W",
+  "program oracle s227: cok_campmagic_oracle.py (250); CokCampMagicProgramTests.The_effect_timeout_matches_tpov_00af_0171; live: CampRest.cs:240 -> CampTime.Advance; FightKit.cs:203 -> AdvanceOutsideCamp"
+ ],
+ "tpov_00af:0b71": [
+  "W",
+  "program oracle s227: cok_campmagic_oracle.py (250); CokCampMagicProgramTests.The_scribing_finish_matches_tpov_00af_0b71; live: CampRest.cs:303, :329 -> CampSpells.FinishScribe"
+ ],
+ "tpov_00a8:00a3": [
+  "W",
+  "every branch read s227 (insdiff against Curse; extra: deity, robe and order words, 00f7:0eab's levels with the former class, changed-score marks); Client CokHostWiringTests.Coks_class_line_has_the_deity_the_robe_and_the_order, Coks_levels_add_the_former_ones_and_its_scores_are_marked_when_changed, CokHallFlowTests.View_counts_a_new_knights_gear; live: PartyMenuFlow.cs:663 and CombatItemScreens.cs:453 -> SheetRules.Por"
+ ],
+ "tpov_00a8:0b50": [
+  "W",
+  "every branch read s227 (one ability line: score +0x11 + 2i, strength 18 with +0x1C, the mark when +0x11 + 2i differs from +0x10 + 2i or, for strength, 0x1D from 0x1C); Client CokHostWiringTests.Coks_levels_add_the_former_ones_and_its_scores_are_marked_when_changed; live: PartyMenuFlow.cs:663 and CombatItemScreens.cs:453 -> SheetRules.Por -> CokChanged"
+ ],
+ "tpov_00a8:17f9": [
+  "W",
+  "every branch read s227: Curse's tpov_00af:1583 with CoK's offsets and the same cell $4BE5; the one extra branch (V, View Ready) hangs on DS:4B51, which only the debug word's Ctrl-D sets (START image 0x646a); Client ItemsPageCommandTests.Use_is_offered_by_the_games_own_cell; live: CharacterView.cs:394 and FightItemScreens.Cotab.cs:104 -> ItemsEntriesCotab"
+ ],
+ "tpov_00a8:34ec": [
+  "W",
+  "insdiff s227 against Curse: only the drawing in a fight ([4FD3] = 5) and one call differ; CokSpellListProgramTests; live: PartyMenuFlow.cs:474, CombatItemScreens.cs:515, CampScreens.cs:836 -> SpellLists"
+ ],
+ "tpov_00a8:3334": [
+  "W",
+  "read whole s227: SotSB's tpov_0100:39ae with CoK's offsets (its oracle: SotsbMemberSelectionProgramTests); Client VenueTests.Sotsbs_and_Coks_member_pick_moves_on_down_and_up(cok), Coks_member_pick_takes_sotsbs_keys; live: Trading.cs:335 (TradeContext.SelectMember: camp, shop, temple), PartyMenuFlow.Cok.cs:147, MemberPick.cs:40"
+ ]
+}

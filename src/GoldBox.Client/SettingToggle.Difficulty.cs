@@ -12,7 +12,7 @@ public sealed partial class SettingToggle
     /// level while none is chosen, and a module that forbids the level shows the row fixed. Set by the Client.</summary>
     public static Func<ModuleFeatures?> DifficultyModule { get; set; } = static () => null;
 
-    /// <summary>The running game's own level where it has one (SotSB's word $4CF4, PoD's global 0x26: the camp's Alter >
+    /// <summary>The running game's own level where it has one (SotSB's and CoK's word $4CF4, PoD's global 0x26: the camp's Alter >
     /// LEVEL, <see cref="DifficultyRule"/>); null on PoR and Curse, whose level is the setting. Set by the Client.</summary>
     public static Func<DifficultyRule?> DifficultyGame { get; set; } = static () => null;
 
@@ -23,7 +23,7 @@ public sealed partial class SettingToggle
     /// chosen the row shows the module's default. Where the running module forbids the choice
     /// (<c>features.difficulty.allowed</c> false) the row shows its fixed level and does not step. The module is read
     /// each time the row is drawn or stepped (<see cref="DifficultyModule"/>), so a row built before a game is loaded
-    /// follows the game: the words are the five levels, then the same five marked FIXED. On SotSB and PoD the row
+    /// follows the game: the words are the five levels, then the same five marked FIXED. On SotSB, CoK and PoD the row
     /// reads and sets the game's own level (<see cref="DifficultyGame"/>, the camp's Alter > LEVEL), so there is one
     /// value; the setting is left as it is there (those games start a new game at the module's <c>difficulty.default</c>
     /// and never read it).
@@ -37,7 +37,7 @@ public sealed partial class SettingToggle
             if (features is { DifficultyAllowed: false })
                 return DifficultyWords.Length + (int)features.DefaultLevel;
             if (DifficultyGame() is { } game)
-                return (int)game.Get(); // SotSB / PoD: the game's own level, the one camp Alter > LEVEL shows
+                return (int)game.Get(); // SotSB / CoK / PoD: the game's own level, the one camp Alter > LEVEL shows
             return (int)(settings.DifficultyChoice ?? features?.DefaultLevel ?? DifficultyLevel.Veteran);
         }, i =>
         {
@@ -45,7 +45,7 @@ public sealed partial class SettingToggle
                 return; // the module plays at one level: the row does not step
             if (DifficultyGame() is { } game)
             {
-                // SotSB / PoD: the game's level (it goes with the save); the setting is not read by those games
+                // SotSB / CoK / PoD: the game's level (it goes with the save); the setting is not read by those games
                 game.Set((DifficultyLevel)(i % DifficultyWords.Length));
                 return;
             }

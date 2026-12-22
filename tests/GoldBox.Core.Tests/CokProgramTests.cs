@@ -58,8 +58,11 @@ public sealed class CokProgramTests
         // The catalogued messages (CokTextCatalog: the Ready refusals tpov_00a8:1e41..1e91) all read, on a folder too.
         var texts = Krynn.Value.Texts();
         Assert.All(CokTextCatalog.Overlay.Keys, k => Assert.False(string.IsNullOrEmpty(texts.GetValueOrDefault(k)), k));
+        Assert.Equal("Helm", texts[CotabTextCatalog.DebugWordKey]); // DS:16ED, PoD's word too
+        Assert.Equal("The Gods intervene!", texts["CombatMsg.GodsIntervene"]); // tpov_0088:41ce
         Assert.Equal("Wrong Class", texts["CombatMsg.WrongClass"]);
         Assert.Equal("wants to kill ", texts["CombatMsg.CokWantsToKill"]); // the yell tpov_00db:0014
+        Assert.Equal("explodes.", texts["CombatMsg.CokExplodes"]); // the death throes tpov_00db:236b
         Assert.Equal("is Cured", texts["CombatMsg.SpellEffectRemoved"]); // tpov_00db:14b7
         Assert.Equal("is un-cursed", texts["CombatMsg.SpellCurseLifted"]); // tpov_00ba:35d2
         Assert.Equal("has an item un-cursed", texts["CombatMsg.SpellItemUncursed"]); // tpov_00ba:35df
@@ -68,6 +71,13 @@ public sealed class CokProgramTests
         // Take's coin labels by kind (tpov_00b3:0b95): CoK's kinds 0..6 in the Client's coin slots.
         Assert.Equal(["silver ", "Copper ", "bronze ", "platinum ", "steel ", "Gems ", "Jewelry "],
             new[] { "Copper", "Silver", "Electrum", "Gold", "Platinum", "Gems", "Jewelry" }.Select(k => texts["Msg.Coin" + k]));
+        // START.EXE's tables (CokTextCatalog.Image), under Curse's keys.
+        Assert.All(CokTextCatalog.Image.Keys, k => Assert.False(string.IsNullOrEmpty(texts.GetValueOrDefault(k)), k));
+        Assert.Equal(["Silver", "Copper", "Bronze", "Platinum", "Steel", "Gems", "Jewelry"],
+            Enumerable.Range(0, 7).Select(k => texts["PartyMsg.Coin" + k]));
+        Assert.Equal(("Cure Blindness", "Stone to Flesh"), (texts["Msg.TempleName0"], texts["Msg.TempleName9"]));
+        Assert.Equal(("1st Level", "Half-elf", "Okay", "Gone"),
+            (texts["Msg.SpellLevel1"], texts["PartyMsg.Race2"], texts["PartyMsg.Status0"], texts["PartyMsg.Status8"]));
         Assert.Equal(texts.Count, new CokGameDirectory(CokData.Dir!).ModuleTexts()!.Count);
     }
 
@@ -205,7 +215,7 @@ public sealed class CokProgramTests
     {
         var (dir, report) = TestImportCache.Import("cok-module", CokData.Dir!, importer: (g, o) => CokImporter.Import(g, o));
         Assert.Equal(8, report.RulesTables); // s219: turnUndead and combatMap added
-        Assert.Equal(125 + CokTextCatalog.Overlay.Count, report.Texts); // the item words and the Ready refusals
+        Assert.Equal(125 + CokTextCatalog.Overlay.Count + CokTextCatalog.Image.Count, report.Texts); // the item words, the messages, the debug word
         Assert.DoesNotContain(report.Notes, n => n.Contains("does not rebuild") || n.Contains("not found in the program"));
         Assert.Equal("cok-1.2", ModuleManifest.Load(dir).Rules);
         var set = PorRulesTables.Read(ModuleResolver.Open(dir));

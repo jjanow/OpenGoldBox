@@ -99,6 +99,44 @@ public class ItemsPageCommandTests
         return new Run(t, seen, talk, c, fx, framed);
     }
 
+    /// <summary>The no-item-use cell of the Items page outside a fight: Curse (<c>tpov_00af:1583</c>) and CoK
+    /// (<c>tpov_00a8:17f9</c>) read the word DS:4FB2 + 0x1CA = $4BE5, PoR $49E5.</summary>
+    [Theory]
+    [InlineData(false, 0, true)]
+    [InlineData(false, 0x49E5, false)]
+    [InlineData(false, 0x4BE5, true)]
+    [InlineData(true, 0, true)]
+    [InlineData(true, 0x49E5, true)]
+    [InlineData(true, 0x4BE5, false)]
+    public void Use_is_offered_by_the_games_own_cell(bool cotab, int cell, bool offered)
+    {
+        foreach (var layout in cotab ? new[] { CreatureLayout.Cotab, CreatureLayout.Cok } : [CreatureLayout.Por])
+        {
+            var c = new EclCharacter(new byte[layout.RecordSize], layout.RecordSize, layout) { Name = "Anna" };
+            c[FightRules.InPlay] = 1;
+            c.Items.Add(Item(Sword));
+            var p = new EclParty();
+            p.Members.Add(c);
+            p.CurrentIndex = 0;
+            var memory = new EclMemory();
+            if (cell != 0)
+                memory.Write((ushort)cell, 1);
+            List<string>? words = null;
+            CharacterView.Items(new TradeContext
+            {
+                Dialog = new Dialog(_ => null, new TextWindow()), Text = new GameText(), Party = p, Pool = new uint[7],
+                Treasure = [], Random = _ => 0, ItemTypes = Table(), Memory = memory, Cotab = cotab,
+                CotabRecalculate = cotab ? _ => { } : null,
+                ItemsPage = (_, entries, row, _) =>
+                {
+                    words ??= [.. entries];
+                    return new ListAnswer(entries.Count, row);
+                },
+            }, Venue.Camp);
+            Assert.Equal(offered, words!.Contains(ShellItems.Word(ItemsEntry.Use)));
+        }
+    }
+
     [Fact]
     public void Ready_swaps_weapons_through_unready_then_ready_and_names_the_weapon_in_the_slot()
     {

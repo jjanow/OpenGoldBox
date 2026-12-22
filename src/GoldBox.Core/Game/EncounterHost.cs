@@ -147,7 +147,7 @@ public sealed class EncounterHost : IEclHost
     private void Draw()
     {
         var m = Memory;
-        if (Explore.CotabPictures.Applies(m))
+        if (Explore.CotabPictures.Applies(m) || Explore.SotsbPictures.IsCok(m)) // CoK tpov_004e:0575 is Curse's
         {
             DrawCotab();
             return;
@@ -218,7 +218,7 @@ public sealed class EncounterHost : IEclHost
                 {
                     m.AreaMapShown = false; // DS:7228 := 0
                     m.BigPictureRedraw = true; // DS:759A := 1
-                    if (Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null))
+                    if (ViewRedrawUnderSprite(m))
                         Ui.RestoreView();
                 }
                 if (threeD)
@@ -232,7 +232,7 @@ public sealed class EncounterHost : IEclHost
             else
             {
                 m.BigPictureRedraw = true; // DS:759A := 1
-                if (Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null))
+                if (ViewRedrawUnderSprite(m))
                     Ui.RestoreView();
             }
             spriteDrawn = m.GameMode == 4; // tpov_0110:074d(DS:7246, distance + 1)
@@ -243,7 +243,8 @@ public sealed class EncounterHost : IEclHost
         // indexed store nearby; record-writes: no overlap). It is uninitialised data the System init does not clear,
         // and DOSBox-X reads 0 there inside ENCMENU (golden trace encmenu's states): no close-up comes during the menu
         // (cotab-ecl.md "The encounter draw"). PoR's monster-pictures cell $49FF is not Curse's (Curse's Pics flag
-        // DS:4FD7 is read only by its menu and the save).
+        // DS:4FD7 is read only by its menu and the save). CoK's twin is DS:4B50 (tpov_004e:0575, read s227): its address
+        // occurs once in GAME.OVR, in this read, and never in START.EXE, so nothing found stores it either.
         bool closeUp = (!closeUpWasUp || m.CloseUpHead != (byte)head) && distance == 0 && m.GameMode == 4
                        && !State.InEncounterMenu;
         if (closeUp)
@@ -260,6 +261,11 @@ public sealed class EncounterHost : IEclHost
         else if (spriteDrawn)
             Ui.ShowEncounterSprite(m.EncounterSprite, State.Picture, distance);
     }
+
+    /// <summary>The encounter draw's view redraw: Curse <c>tpov_010d:00ba</c>, CoK <c>tpov_0102:00ba</c>.</summary>
+    private bool ViewRedrawUnderSprite(EclMemory m) => Explore.SotsbPictures.IsCok(m)
+        ? Explore.SotsbPictures.ViewRedraw(m, Vm?.LeaveArea ?? false, null)
+        : Explore.CotabPictures.ViewRedraw(m, Outdoors, Vm?.LeaveArea ?? false, null);
 
     private void CloseIn()
     {
@@ -410,6 +416,8 @@ public sealed class EncounterHost : IEclHost
                 // Curse tpov_003c:220c–:2240: the animate and clear flags also test $4BE6 and DS:72A4
                 var look = Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name
                     ? EncounterRules.CotabMenuLook(Outdoors, Memory.LoadedPicture)
+                    : Explore.SotsbPictures.IsCok(Memory)
+                    ? EncounterRules.CokMenuLook(Outdoors, Memory.LoadedPicture) // tpov_003e:254e-:2553: PIC 9, not 80
                     : EncounterMenuLook.Por;
                 int index = Ui.ChooseEncounterAction(kind, EncounterRules.PickText(menu.DistanceTexts, d), d, look);
                 var choice = EncounterRules.Choice(index, kind);
@@ -494,8 +502,8 @@ public sealed class EncounterHost : IEclHost
             else
                 CombatRunner.Fight(State);
             // Curse: the fight's top level tpov_0057:0100 sets DS:4FE2 = 1 again after its clean-up (OVR :01b3); SotSB's
-            // tpov_0089:011d the same (DS:67F8 = 1 at :0216)
-            if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
+            // tpov_0089:011d the same (DS:67F8 = 1 at :0216), and CoK's tpov_0058:0172 (DS:4B59 = 1 at its end)
+            if (IsCok || Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)
                 Memory.TypesText = true;
             if (CotabSound)
                 Sound.OverlayLoadBegin(); // tpov_003c:17e4: the bracket encloses tpov_0045:17a2
@@ -514,7 +522,10 @@ public sealed class EncounterHost : IEclHost
             State.Duel = false;
         }
         Set(SearchMode, (ushort)(Get(SearchMode) & 1));
-        State.SpriteShown = false;
+        // CoK's COMBAT leaves DS:884D as it is (cok_ecl_combat_call_oracle.py; its clears are in unit 3e's CALL, SPRITEOFF
+        // and area loop and in unit 61's start-up only): the next CALL $2E10 or SPRITEOFF still redraws the view.
+        if (!IsCok)
+            State.SpriteShown = false;
         Memory.ClearEncounterDraw(); // 0x261F: DS:84C8–84C9
         Memory.PictureShown = false; // 0x2630
         Memory.InterfaceState = (byte)(Memory.ViewMode == 1 ? 4 : 3); // 0x25F7–0x2605
@@ -561,6 +572,13 @@ public sealed class EncounterHost : IEclHost
         WriteCell(Memory, AttackedAllies, 0); // Curse $7F33 (tpov_005d:1c3b, area offset 0x666)
         if (Explore.CotabPictures.Applies(Memory))
             Explore.CotabPictures.FreeForFight(Memory); // tpov_005d:1c6e: DS:72AA := 0xFF
+        else if (Explore.SotsbPictures.IsCok(Memory))
+        {
+            // CoK tpov_005e:1c58 (read s227): the PIC set freed (tpov_0105:0537: DS:6DEE := "", DS:6E00 := 0xFF) and the
+            // big picture's number DS:6E06 := 0xFF, so both load again after the fight.
+            Explore.CotabPictures.Freed(Memory);
+            Explore.CotabPictures.FreeForFight(Memory);
+        }
         // Curse: DS:4FE2 (its typing flag, PoR's DS:4A00) = 0, the start's first store (tpov_005d:1c41): the fight's
         // texts print whole, with no wait after each character (root:50ae, docs/re/cotab-fight.md)
         // SotSB: DS:67F8 = 0, the first store of tpov_0097:1564 (the same flag: root:5838 waits per character while set)
@@ -725,6 +743,8 @@ public sealed class EncounterHost : IEclHost
                     p.WallAhead = (byte)EncounterRules.WallAt(Map, (sbyte)p.X, (sbyte)p.Y, p.Facing, CurrentBlock(), NoWrapOffMap);
                 }
                 break;
+            // CoK's CALL tpov_003e:329b (read s227) tests $2E10, $B203, $C01E, $C018 and $6803 only: no duel, no $2C90.
+            case CallMirrorDuel or CallSoloFight or CallRedraw when Explore.SotsbPictures.IsCok(Memory):
             case CallMirrorDuel or CallSoloFight when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
                 // SotSB's CALL (OVR 0x3FD1) has no $8000 / $8001 case: no duel. Its twin of PoR's duel flag, DS:A4BA, is
                 // only ever cleared (tpov_00a1:057f start-up, :0936 new game, tpov_0050:1d07 the loot exit; s157).

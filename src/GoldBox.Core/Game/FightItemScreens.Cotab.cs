@@ -37,6 +37,13 @@ public sealed partial class FightItemScreens
         c[CreatureField.Class] == 3 || ((sbyte)c[CreatureField.LevelsOld + 3] > 0 && EclMemory.CotabSecondClassActive(c) != 0);
 
     /// <summary>
+    /// <c>tpov_00a8:0d74</c>'s entries (CoK): <see cref="ViewEntriesCotab"/> without Heal and Cure, whose two tests
+    /// (:3652, :3665) are stubs answering 0 (and whose commands :3678, :3684 are empty).
+    /// </summary>
+    public static IReadOnlyList<ViewEntry> ViewEntriesCok(EclCharacter c, byte context) =>
+        [.. ViewEntriesCotab(c, context).Where(e => e is not (ViewEntry.Heal or ViewEntry.Cure))];
+
+    /// <summary>
     /// <c>tpov_00af:0b70</c>'s entries: Items when the item list is not empty (+0x14D), Spells when one of the 84
     /// memorised bytes (+0x1E..+0x71) is not 0, Trade (not an NPC in play, money, not a fight), Drop (money: the seven
     /// words +0xFB), Heal (<see cref="HealShownCotab"/>), Cure (<see cref="CureShownCotab"/>), Exit.
@@ -87,6 +94,7 @@ public sealed partial class FightItemScreens
     /// <summary>The View entries for the fight's program.</summary>
     private static IReadOnlyList<ViewEntry> ViewEntriesFor(Fight fight, EclCharacter c) =>
         fight.Sotsb ? ViewEntriesSotsb(c, InFight, true) // tpov_0100:0d0f
+            : IsCok(c) ? ViewEntriesCok(c, InFight)
             : fight.Program == FightProgram.Cotab ? ViewEntriesCotab(c, InFight) : ViewEntries(c, InFight);
 
     /// <summary>The Items entries for the fight's program.</summary>

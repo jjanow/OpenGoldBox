@@ -334,8 +334,6 @@ public sealed partial class ClientPlayer : IPodPlayer
         Chooser.BattleBegins();
         Chooser.Attach(fight);
         fight.PodTurn.Noticed = Chooser.Notice; // turn undead's lines, the menu's and the AI's
-        if (fight.Cok)
-            fight.CokTurn.Noticed = Chooser.Notice; // CoK's turning tpov_0088:12b7 (CokTurnUndead), the same lines
         try
         {
             fight.Run();

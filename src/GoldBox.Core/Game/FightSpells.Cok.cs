@@ -9,6 +9,19 @@ public sealed partial class FightSpells
     public bool Cok { get; init; }
 
     /// <summary>
+    /// <c>tpov_0088:2337</c>, the picks one by one (area modes 1-7): spells 0x17 and 0x31 count the caster (DS:6096) as
+    /// already listed. Curse's <c>tpov_008d:2231</c> has no such test.
+    /// </summary>
+    public static bool CokPickRefuses(int spell, EclCharacter caster, EclCharacter target) =>
+        spell is 0x17 or 0x31 && ReferenceEquals(caster, target);
+
+    /// <summary><c>tpov_0088:2337</c>'s mode 5 cost of a target: <see cref="CotabBudgetCost"/>'s on CoK's record, by
+    /// icon size +0xCF for 0x4F, else by the level byte +0xD6 (signed).</summary>
+    public static int CokBudgetCost(int spell, EclCharacter t) => spell == 0x4F
+        ? t.Record[0xCF] switch { 1 => 1, 2 or 3 => 2, 4 => 4, _ => 0 }
+        : (sbyte)t.Record[0xD6] switch { 0 or 1 => 1, 2 => 2, 3 => 4, _ => 8 };
+
+    /// <summary>
     /// <c>tpov_00e6:29fe(spell)</c> on the current character (DS:6096), signed bytes; f = <c>tpov_00f7:0efb</c>
     /// (<see cref="CokRecalc.SecondClassActive"/>). Levels 0xF9 + class, old levels 0x101 + class. Cleric (0xF9) and
     /// magic-user (0xFE) 0, knight (0x100) under 9 and ranger (0xFD) under 8 → 6. Else by casting class (the spell table

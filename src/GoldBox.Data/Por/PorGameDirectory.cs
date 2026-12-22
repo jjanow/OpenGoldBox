@@ -128,6 +128,7 @@ public abstract class DaxGameDirectory : IGameContent
             ? Game == Games.GameProfiles.Sotsb ? BaseItemTable.FromItemsFile(bytes).WithSotsbTypes()
             // PoD's ITEMS has no header: 2048 bytes, type 0 at offset 0, read whole into DS:94D6 (tpov_0079:0837)
             : Game == Games.GameProfiles.Pod ? new BaseItemTable(bytes).WithPodTypes()
+            : Game == Games.GameProfiles.Cok ? BaseItemTable.FromItemsFile(bytes).WithCokTypes()
             : BaseItemTable.FromItemsFile(bytes)
             : null; // SotSB: its arrow, bolt and scroll types (sotsb-party.md section 8)
 

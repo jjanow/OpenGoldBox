@@ -102,7 +102,15 @@ public sealed record ModuleManifest
         var path = Path.Combine(moduleRoot, FileName);
         if (!File.Exists(path))
             throw new FileNotFoundException($"{moduleRoot} is not a module (no {FileName})", path);
-        var m = ModuleJson.Read<ModuleManifest>(path);
+        ModuleManifest m;
+        try
+        {
+            m = ModuleJson.Read<ModuleManifest>(path);
+        }
+        catch (System.Text.Json.JsonException e) // the main menu shows the message: the file, not the reader's own words
+        {
+            throw new FormatException($"{path} is damaged or not a module's file", e);
+        }
         var major = MajorOf(m.FormatVersion);
         if (major > MajorOf(CurrentFormatVersion))
             throw new FormatException($"{path}: format {m.FormatVersion} is newer than this engine reads ({CurrentFormatVersion})");

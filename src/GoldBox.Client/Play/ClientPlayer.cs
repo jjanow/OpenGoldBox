@@ -103,7 +103,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     private Dialog Dialog => _dialog ??= new Dialog(runner.Ask, Text)
     {
         Members = prompt => PickCharacter(prompt) is int i && i >= 0 ? i : null, // WHO's pick (IShellUi.ChooseMember)
-        SotsbMemberKeys = IsSotsb,
+        SotsbMemberKeys = ArrowMemberKeys,
     };
 
     /// <summary>The shell's questions on this player's <see cref="Play.Dialog"/> (backlog step 18b merge step 1).</summary>
@@ -415,8 +415,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             ClearBoxCotab(GoldBox.Core.Explore.CotabPictures.ClearBox(memory()));
             return;
         }
-        if (IsSotsb())
+        if (IsSotsb() || IsCok())
         {
+            // CoK's tpov_003e:3063 is the same on its cells (DS:4B4E := 0, the frame not with DS:4B4B; read s227).
             // SotSB's CLEARBOX tpov_0050:318c (SotsbPictures.ClearBox): Curse's layout; the set's frame not in the demo.
             ClearBoxCotab(GoldBox.Core.Explore.SotsbPictures.ClearBox(memory(), Game()?.Vm.NewGameAlternate ?? false));
             return;
@@ -458,7 +459,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // return at once while DS:4FD3 = 3. DOSBox-X s132, the demo's page after its fight (SAVE 1 → $4BE6 makes the
         // mode 4, then CLEARBOX): the dead member's 0 HP in red and the fight's clock and facing.
         // SotSB: the party list tpov_0151:07c4 also in mode 3 while $4C38 is set (SotsbPictures.PartyListDrawn).
-        bool sotsb = IsSotsb();
+        // CoK's tpov_00e6:07ba tests the same cell (DS:4B28 + 0x270; read s227).
+        bool sotsb = IsSotsb() || IsCok();
         if (sotsb ? GoldBox.Core.Explore.SotsbPictures.PartyListDrawn(memory()) : memory().GameMode != 3)
             ReleaseRosterNames();
         if (memory().GameMode != 3)
@@ -648,7 +650,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     {
         while (true)
         {
-            bool sotsb = IsSotsb();
+            bool sotsb = ArrowMemberKeys();
             int a = choose(new HelperKeys(sotsb, !sotsb && IsCotab() && memory().GameMode == 3));
             if (a is not (ChoiceRequest.PreviousMember or ChoiceRequest.NextMember or ChoiceRequest.FirstMember))
                 return a;
@@ -721,7 +723,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// 0709:0DD3; the cursor stays), then START's member pick 0x37E8 (00BA:2C48) with the prompt (string slot 1) and
     /// the Exit flag 0 on DS:5D92 itself: row 24 the prompt in colour 13 and "Select" alone, the party list drawn with
     /// the pick lit, Home / End move it (<see cref="MemberPick"/>). Escape clears the pick and the loop goes on; Select
-    /// or Return then leaves nobody current (<see cref="IEclHost.NoCharacter"/>).
+    /// or Return then leaves nobody current (<see cref="IEclHost.NoCharacter"/>). CoK's WHO <c>tpov_003e:30b6</c> runs
+    /// SotSB's pick (<see cref="TradeContext.CokMemberPick"/>): Down / Up move it and Escape does nothing.
     /// </summary>
     public int? PickCharacter(string prompt)
     {
@@ -789,7 +792,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // SotSB's CALL $6803 (tpov_0050:33c6, read s156) is Curse's on its cells: the frame DS:89F2 + 8 × DS:89F5 drawn at
         // (3, 3) with flag 1 (tpov_0178:0000: the buffer draw and blit, no recolour), DS:89F5 one further (back to 1 above
         // the count DS:89F4), then root:5ff7, Delay(DS:67D6 × 100) ms. SotSB's scripts never call it (survey-sotsb.md section 10).
-        if (routine == CallPictureFrame && (IsCotab() || IsSotsb()))
+        // CoK's (tpov_003e:329b, read s227) is the same on DS:6DA0 / 6DA2 / 6DA3.
+        if (routine == CallPictureFrame && (IsCotab() || IsSotsb() || IsCok()))
         {
             // No test of the count: with no set loaded (freed by tpov_0110:0556, which zeroes all 66 bytes: count 0,
             // index 0, every frame pointer nil) the frame's pointer is nil and tpov_0110:000a draws nothing; the index
@@ -803,7 +807,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 runner.Ask(new DelayRequest(hold) { Chained = true }); // back to back: the screen's frame of delay in noticing each end does not add up
         }
         // CALL $BA03 (OVR 0x3AC6): the sound picked by the last write to $03DE (DS:84CC): 8 → step, 10 → cue 262A.
-        if (routine == 0xBA03 && memory().SpecialWriteValues.TryGetValue(0x03DE, out var which))
+        // CoK's CALL (tpov_003e:329b) has no such id: nothing plays (cok_ecl_combat_call_oracle.py).
+        if (routine == 0xBA03 && !IsCok() && memory().SpecialWriteValues.TryGetValue(0x03DE, out var which))
         {
             if (which == 8)
                 Sound.Cue(GoldBox.Core.Sound.SoundCue.Step);
@@ -815,7 +820,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // SotSB's CALL $B203 (tpov_0050:3489 / :3499 / :34a4, read s154; sound.md section 9.4): the same pick on $03DE (DS:A4B0):
         // 10 → DS:19DC (tune 10), any other value → the step DS:19DA (tune 9).
         if ((routine == CallCotabSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
-            || (routine == CallSotsbSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name))
+            || (routine == CallSotsbSound && (IsCok() // CoK's $B203 (tpov_003e:329b): DS:8834 = 10 → DS:1E5E, else DS:1E5C
+                || memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)))
         {
             memory().SpecialWriteValues.TryGetValue(0x03DE, out var value);
             Sound.Cue(value == 10 ? GoldBox.Core.Sound.SoundCue.Fireball : GoldBox.Core.Sound.SoundCue.Step);
@@ -964,6 +970,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public Action? CokHall { get; set; }
 
     private bool IsCok() => (Game()?.Memory ?? memory()).Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
+
+    /// <summary>The games whose member pick takes Up / Down (0x48 / 0x50) and makes every other extended key the head:
+    /// SotSB's <c>tpov_0100:39ae</c> and CoK's <c>tpov_00a8:3334</c> (the same walk; CokCampAlterProgramTests).</summary>
+    private bool ArrowMemberKeys() => IsSotsb() || IsCok();
 
     /// <summary>Curse's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cotab"/>); null for PoR.</summary>
     public Action? CotabHall { get; set; }
@@ -1286,7 +1296,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public void ViewRedrawn()
     {
         _viewHeld = false;
-        if (IsCotab() || IsSotsb()) // SotSB's CALL $2DCB: tpov_0151:316a after the view (tpov_0050:33c6)
+        if (IsCotab() || IsSotsb() || IsCok()) // SotSB's CALL $2DCB: tpov_0151:316a after the view (tpov_0050:33c6); CoK's $2E10: tpov_00e6:2d75
             PositionLineNow(); // CALL $2E10's redraw draws the line after the view (tpov_00ed:2b66; DOSBox-X s122, script 67's walk)
         PositionLineErased = false;
         Interlocked.Increment(ref _positionLineDraws);
@@ -1818,6 +1828,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             SotsbItemRules = game?.Kit is { Sotsb: true } sk ? (sk.Spells, sk.SotsbMageGains) : null,
             CotabItemRules = game?.Kit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             CokItemRules = game?.Kit is { Cok: true }, // CoK: tpov_00a8:1d96 (CokItems.Handler)
+            CokMemberPick = IsCok(),
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,
@@ -2230,7 +2241,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // tpov_0113:0b3e with :0000 (SotsbSpellLists).
         // SotSB: the readable test tpov_0113:6440 goes by type (0x27, 0x28, 0x49). The camp's scribe routines below walk
         // top-level items; SotSB's tpov_00e1:0023 / :10a7 also walk a bundle's pieces (CampSpells.ScrollRecords, s157)
-        var spells = new CampSpells(table, effects.Sotsb ? SotsbScrolls.Readable : it => Resources.ItemSlot(it) is > 10 and < 14)
+        var spells = new CampSpells(table, effects.Sotsb ? SotsbScrolls.Readable
+            : effects.Cok || game?.Kit is { Cok: true } ? CokSpellLists.IsScroll : it => Resources.ItemSlot(it) is > 10 and < 14)
         {
             CotabCastable = effects.Cotab ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
             SotsbCastable = effects.Sotsb ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
@@ -2271,14 +2283,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // Curse's editor tpov_00a7:3ec6 has no such reload (it ends at tpov_0121:0130) and needs none: Curse's
             // overland marker is no icon but an 8 x 8 cell of colour 15 (DS:8C90, tpov_0109; cotab-ecl.md "The
             // overland marker"), so the editor's scratch slots leave it as it was (s171).
-            EditIcon = IconEditor is { } edit ? c => { edit(c); if (!IsCotab()) game?.Loop.IconEditorDone(); } : null,
+            // CoK: Curse's engine and marker, the same.
+            EditIcon = IconEditor is { } edit ? c => { edit(c); if (!IsCotab() && !IsCok()) game?.Loop.IconEditorDone(); } : null,
             Effects = effects,
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
             CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
             CotabPics = IsCotab(), // Curse's camp: Order's Amiga Place keys
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
-            Care = IsSotsb() ? SotsbCampCare() : CampCare,
+            Care = IsSotsb() ? SotsbCampCare() : IsCok() ? CokCampCare() : CampCare,
             Sotsb = IsSotsb(),
             Refuse = IsSotsb() ? Refused : null,
             SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,

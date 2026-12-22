@@ -10,13 +10,12 @@ public sealed class UnknownEclProfileException(string name)
 }
 
 /// <summary>
-/// A VM profile the engine knows but a game host cannot run: the PoR module host (<c>GameModule</c>) and its
-/// encounter, combat and rules code are PoR's, Curse's and SotSB's; the PoD handler set (<see cref="EclHandlerSet.Pod"/>)
-/// runs only in the headless VM so far (<c>GameModule.Playable</c>).
+/// A VM profile the engine knows but the game host does not play (<c>GameModule.Playable</c>): its scripts run only in
+/// the headless VM. None since s227 (CoK's flip); the check stays for the next game.
 /// </summary>
 public sealed class EclProfileNotRunnableException(EclProfile profile)
     : NotSupportedException($"VM profile {profile.Name}: handler set {profile.Handlers} runs in the headless VM " +
-                            "only; this game host plays Pool of Radiance (ecl-por-1.3) modules")
+                            "only; this version cannot play it yet")
 {
     public EclProfile Profile { get; } = profile;
 }
@@ -364,8 +363,8 @@ public static class EclProfiles
     /// <summary>
     /// Champions of Krynn DOS v1.2 (docs/re/cok-ecl.md, cok-view.md; survey-cok.md). SotSB's regions, opcode table,
     /// dispatcher, IF-skip and RETURN-exits; Curse's two wall flags and writer list; its own CALL ids, LOADPIECES and the
-    /// $7C00 view of the 409-byte record. Headless only (<see cref="EclHandlerSet.Cok"/>): the record handlers are read
-    /// (cok-ecl.md section 7) but not ported (G6), the area loop is not read [?], and <c>GameModule.Playable</c> leaves it out. v1.1 not compared [?]. Offsets are CoK
+    /// $7C00 view of the 409-byte record. Its handlers: <see cref="EclHandlerSet.Cok"/>, played since
+    /// s227 (docs/re/cok-routine-ledger.md). v1.1 not compared [?]. Offsets are CoK
     /// v1.2 GAME.OVR file offsets; <c>tpov_NNNN:off</c> are the cok12 Ghidra project's.
     /// </summary>
     public static EclProfile Cok12 { get; } = new()
@@ -464,6 +463,7 @@ public static class EclProfiles
             StepCancelCell = 0x7EC9,
             Doors = GoldBox.Core.Doors.DoorRuleSet.Cotab,
             NoAreaMapCell = 0x4BFB,              // area block +0x1F6 (tpov_0092:09ec's A)
+            DivRemainderCell = 0x7F3F,           // DIV tpov_003e:019a: v1 mod v2 to DS:4B2C + 0x67E, as Curse (s228)
             // DS:4B57, Curse's DS:4FE0: the run loop tpov_003e:3add runs while it is 0, the redraw tpov_0102:00ba draws
             // only while it is 0, the area loop ends on it. Set by the after-combat defeat tpov_0047:0574 and the party
             // wipe test tpov_003e:2c80; no PROGRAM id sets it (tpov_003e:3473 handles 0 and 9 only).

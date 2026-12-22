@@ -50,7 +50,7 @@ public sealed class GameDetectorTests : IDisposable
         var r = GameDetector.Detect(d);
         Assert.Same(GameProfiles.Cok, r.Game);
         Assert.Null(r.Release); // not a known START.EXE
-        Assert.False(r.Game!.Importable);
+        Assert.True(r.Game!.Importable); // playable since s227
         Assert.Same(GameProfiles.Cok, GameProfiles.ById("cok"));
     }
 

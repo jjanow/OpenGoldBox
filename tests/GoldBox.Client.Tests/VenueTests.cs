@@ -147,7 +147,7 @@ public class VenueTests
         Assert.Equal(600u, t.Pool[Money.PoolPlatinum]);
         Assert.Equal(0, c.Word(Money.Platinum));
         Assert.Equal(0, s.Left);
-        Assert.Equal(["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPRAISE", "AMMO", "EXIT"], Assert.IsType<ChoiceRequest>(s.Asked[1]).Items);
+        Assert.Equal(["BUY", "VIEW", "TAKE", "POOL", "SHARE", "APPR", "AMMO", "EXIT"], Assert.IsType<ChoiceRequest>(s.Asked[1]).Items);
     }
 
     [Fact]
@@ -209,8 +209,10 @@ public class VenueTests
         Assert.True(menu.PartySelect);                   // the shell's member keys (the program's letters G / O gone, merge step 8)
     }
 
-    [Fact]
-    public void Sotsbs_member_pick_moves_on_down_and_up()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // CoK's tpov_00e6:32c7: the same keys, end set and Escape (s227)
+    public void Sotsbs_and_Coks_member_pick_moves_on_down_and_up(bool cok)
     {
         // tpov_0151:36a2 (sotsb13 s171): Down / Up (0x50 / 0x48) the next / previous member; Home / End stay the Client's.
         var a = Member("ANNA");
@@ -219,7 +221,7 @@ public class VenueTests
         var t = new TradeContext
         {
             Dialog = new Dialog(s.Ask, new TextWindow()), Text = new GameText(), Party = Party(a, b), Pool = new uint[7],
-            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, Sotsb = true,
+            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, Sotsb = !cok, CokItemRules = cok, CokMemberPick = cok,
         };
         Assert.Same(b, MemberPick.Run(t, "Heal whom?", a, "Select Exit"));
         var menu = Assert.IsType<ChoiceRequest>(s.Asked[0]);
@@ -234,7 +236,7 @@ public class VenueTests
         var only = new TradeContext
         {
             Dialog = new Dialog(e.Ask, new TextWindow()), Text = new GameText(), Party = Party(a, b), Pool = new uint[7],
-            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, Sotsb = true,
+            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, Sotsb = !cok, CokItemRules = cok, CokMemberPick = cok,
         };
         Assert.Same(a, MemberPick.Run(only, "Select whom?", a, "Select"));
         var p = new Script(0);
@@ -244,6 +246,27 @@ public class VenueTests
         Assert.Null(porMenu.DownAnswer);
         Assert.Equal(ChoiceRequest.NextMember, porMenu.ExtendedKeys!(0x4F));
         Assert.Equal(0, porMenu.ConfirmAnswer);
+    }
+
+    [Fact]
+    public void Coks_member_pick_takes_sotsbs_keys()
+    {
+        // tpov_00e6:32c7 (cok12 s227): Down / Up (0x50 / 0x48) the next / previous member; WHO's "Select"-only line
+        // (tpov_003e:30b6) goes on after Escape with the pick unchanged, and Return answers the lit word.
+        var a = Member("ANNA");
+        var b = Member("BORIS");
+        var s = new Script(ChoiceRequest.NextMember, -10, 0);
+        var t = new TradeContext
+        {
+            Dialog = new Dialog(s.Ask, new TextWindow()), Text = new GameText(), Party = Party(a, b), Pool = new uint[7],
+            Treasure = [], Random = n => n - 1, RosterDrawn = () => { }, CokMemberPick = true,
+        };
+        Assert.Same(b, MemberPick.Run(t, "Select whom?", a, "Select", who: true));
+        Assert.Equal(3, s.Asked.Count);
+        var menu = Assert.IsType<ChoiceRequest>(s.Asked[0]);
+        Assert.Equal(ChoiceRequest.NextMember, menu.DownAnswer);
+        Assert.Equal(ChoiceRequest.PreviousMember, menu.UpAnswer);
+        Assert.Null(menu.ConfirmAnswer);
     }
 
     [Fact]

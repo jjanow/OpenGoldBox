@@ -35,12 +35,17 @@ public sealed partial class Fight
     /// (<c>tpov_00e6:1883</c>(1, 10, CS:236B, c): its name and the explosion text, row 10, the pause).</summary>
     public Action<EclCharacter>? CokDeathThroesShown { get; set; }
 
+    /// <summary>Display hook (no game state): the dying creature has left the map after its death throes
+    /// (<c>tpov_0116:0e08</c>: the downed picture on its last square, the body sound and the pause).</summary>
+    public Action<EclCharacter>? CokDeathThroesEnded { get; set; }
+
     /// <summary>The creatures waiting in the death-throes list (DS:6B41, count DS:6B95).</summary>
     public IReadOnlyList<EclCharacter> CokDeathThroes => _cokDeathThroes;
 
     /// <summary>
     /// DS:71A7, the kender who yelled this fight (<see cref="CokYell"/>): cleared when the fight starts
-    /// (<c>tpov_005e:1c58</c>), compared by <c>tpov_0088:3f9f</c> (not read [?]) and the enemy count <c>tpov_00e6:26e2</c>. While it is
+    /// (<c>tpov_005e:1c58</c>), compared by the target search <c>tpov_0088:3f9f</c>
+    /// (<see cref="MonsterAi.AcquireTarget"/>: taken on the first try, without the roll) and the enemy count <c>tpov_00e6:26e2</c>. While it is
     /// set the menu offers no Yell (<c>tpov_0058:08d5</c>). Kept on the map too (<see cref="CombatMap.CokYeller"/>):
     /// the enemy count <c>tpov_00e6:26e2</c> puts it first for a creature with effect 0x5B.
     /// </summary>
@@ -80,7 +85,7 @@ public sealed partial class Fight
             Diagnostics.Add("(b) a host without the effect engine: nobody taunted");
             return got;
         }
-        // CoK's save tpov_00db:113a(creature, type 4, bonus 0) through the engine's save [?]
+        // CoK's save tpov_00db:113a(creature, type 4, bonus 0) through the engine's save
         foreach (var c in CokYellTargets(List.ToList(), yeller, c => h.SavingThrow(c, 4, 0)))
         {
             h.AddEffectWithMessage(c, CokYellEffect, 0, 0xFF, false, 0, false, EffectEvent.EffectGained);
@@ -138,19 +143,24 @@ public sealed partial class Fight
     private void RoundCok(out bool done)
     {
         FightRules.CountTeams(List, State);
-        var map = Geometry as CombatMap;
         foreach (var c in List)
-        {
-            FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
-            // tpov_0088:0000 sets cast allowed (+1) from the probe before the rest: Curse's steps otherwise (the dex
-            // adjustment tpov_00e6:12f8, the movement tpov_0088:014d; compared s221 C3).
-            if (map is not null && map.CastBlockedCok(c))
-                Record(c)[CombatRecord.CastAllowed] = 0;
-        }
+            BeginRoundCok(c);
         EncounterHost.WriteCell(Memory, FightRules.SurpriseCell, 0); // tpov_0058:0172: [DS:4B2C] + 0x596 := 0
         var order = FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random);
         TurnsSotsb(order, RunCokDeathThroes);
         EndOfRound(out done);
+    }
+
+    /// <summary>
+    /// <c>tpov_0088:0000</c>, the round start of one creature: Curse's steps (the dex adjustment <c>tpov_00e6:12f8</c>, the
+    /// movement <c>tpov_0088:014d</c>), and cast allowed (+1) from the probe, which the program makes before the rest
+    /// (nothing after it reads or writes the byte). CokSpellPickProgramTests (cok_h_oracle.py).
+    /// </summary>
+    internal void BeginRoundCok(EclCharacter c)
+    {
+        FightRules.BeginRound(c, Record(c), State, Items, Memory, Random, Effects, Cotab);
+        if (Geometry is CombatMap map && map.CastBlockedCok(c))
+            Record(c)[CombatRecord.CastAllowed] = 0;
     }
 
     /// <summary>
@@ -177,51 +187,58 @@ public sealed partial class Fight
     /// first (the dying one, distance 0) whose status is not 10 takes 1d6 (<c>tpov_00db:1261</c>(1, 6)) through
     /// <c>tpov_00db:1db7</c>(c, damage, 0, 0) (Curse's <c>tpov_00e3:1fba</c>, <see cref="EffectHandlers.NonWeaponDamage"/>,
     /// no save); then the dying creature's in-play byte = 0, status 6 (dead) and it leaves the map
-    /// (<c>tpov_0116:0e08</c>). The list is emptied (DS:6B95 = 0, 0x50 bytes from DS:6B45 cleared).
+    /// (<c>tpov_0116:0e08</c>). The list is emptied at the end (DS:6B95 = 0, 0x50 bytes from DS:6B45 cleared): the loop
+    /// compares with the live count each time, so a neighbour the blast kills whose own death throes are queued (handler
+    /// 68) goes in the same run. The element flags DS:6B31 are 0 for the damage.
     /// </summary>
     public void RunCokDeathThroes()
     {
+        var h = Effects as EffectHandlers;
+        State.DamageFlags = 0; // tpov_00db:2380, with an empty list too
         if (_cokDeathThroes.Count == 0)
+        {
+            if (h is not null)
+                h.CokInDeathThroes = false; // a run inside another (handler 60) ends the outer one's flag as well
             return;
-        var list = _cokDeathThroes.ToList();
-        _cokDeathThroes.Clear();
-        var h0 = Effects as EffectHandlers;
-        if (h0 is not null)
-            h0.CokInDeathThroes = true; // DS:6B96 := 1 (tpov_00db:237d), read by handler 67
+        }
+        if (h is not null)
+            h.CokInDeathThroes = true; // DS:6B96 := 1 (tpov_00db:237d), read by handler 67
         try
         {
-            RunCokDeathThroesList(list);
+            for (int i = 0; i < _cokDeathThroes.Count; i++)
+                CokDeathThroesOf(_cokDeathThroes[i]);
         }
         finally
         {
-            if (h0 is not null)
-                h0.CokInDeathThroes = false; // DS:6B96 := 0 (tpov_00db:2509)
+            _cokDeathThroes.Clear();
+            if (h is not null)
+                h.CokInDeathThroes = false; // DS:6B96 := 0 (tpov_00db:2509)
         }
     }
 
-    private void RunCokDeathThroesList(List<EclCharacter> list)
+    private void CokDeathThroesOf(EclCharacter c)
     {
-        foreach (var c in list)
+        CokDeathThroesShown?.Invoke(c);
+        if (Map is { } map && map.OnMap(c))
         {
-            CokDeathThroesShown?.Invoke(c);
-            if (Map is { } map && map.OnMap(c))
+            var around = map.Search(this, c, 1).ToList();
+            for (int i = 1; i < around.Count; i++)
             {
-                var around = map.Search(this, c, 1);
-                for (int i = 1; i < around.Count; i++)
-                {
-                    var o = around[i];
-                    if (o[FightRules.Status] == CokStatusDeathThroes)
-                        continue;
-                    byte damage = FightRules.Dice(Random, 1, 6);
-                    if (Effects is EffectHandlers h)
-                        h.NonWeaponDamage(o, damage, 0, false);
-                    else
-                        Diagnostics.Add($"(b) a host without the effect engine: {o.Name}'s {damage} death-throes damage skipped");
-                }
+                var o = around[i];
+                if (o[FightRules.Status] == CokStatusDeathThroes)
+                    continue;
+                if (Effects is EffectHandlers h)
+                    h.NonWeaponDamage(o, h.DamageDiceRoll(1, 6), 0, false);
+                else
+                    Diagnostics.Add($"(b) a host without the effect engine: {o.Name}'s {FightRules.Dice(Random, 1, 6)} death-throes damage skipped");
             }
-            c[FightRules.InPlay] = 0;
-            c[FightRules.Status] = (byte)CreatureStatus.Dead;
-            Map?.Remove(c);
         }
+        c[FightRules.InPlay] = 0;
+        c[FightRules.Status] = (byte)CreatureStatus.Dead;
+        if (Map is CombatMap m)
+            m.Remove(c, shown: CokDeathThroesEnded is not null);
+        else
+            Map?.Remove(c);
+        CokDeathThroesEnded?.Invoke(c);
     }
 }

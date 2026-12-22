@@ -74,7 +74,7 @@ public static partial class FightPlacement
             eh.Clouds.Clear();
             eh.CotabClouds.Clear(); // Curse tpov_005d:1c3b: DS:7575 and DS:7579 = nil
             eh.CotabClouds2.Clear();
-            eh.CokPools.Clear(); // CoK DS:7119 [?]: the fight start's reset of it not read; pools never outlive a fight
+            eh.CokPools.Clear(); // CoK tpov_005e:1c58: DS:7115 and DS:7119 = nil (cok_fightstart_oracle.py)
         }
         map.Arena.ResetHeader();
         if (fight.Sotsb)

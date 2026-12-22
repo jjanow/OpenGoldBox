@@ -102,7 +102,8 @@ public sealed class CokRecalc
         };
     }
 
-    /// <summary>The fight's recalculation: <see cref="Stat"/> then <see cref="Class"/> (LoadChar's pair).</summary>
+    /// <summary><see cref="Stat"/> then <see cref="Class"/> (LoadChar's pair). Not for a fight, which runs
+    /// <see cref="Stat"/> alone (<see cref="FightKit.Recalculate"/>).</summary>
     public void Load(EclCharacter c)
     {
         Stat(c);

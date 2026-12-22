@@ -318,14 +318,18 @@ public static class HallScreens
     /// <summary>A message on the bottom line for the program's Delay (START 0x7DF8: game speed × 225 ms).</summary>
     /// <para>Curse's root:579f (<paramref name="cotab"/>): the text in <paramref name="colour"/> on
     /// <paramref name="ground"/> for root:57f9's pause (speed × 100 ms), then the row cleared.</para>
-    public static void Message(HallTrainer h, string text, byte colour, byte ground = 0, bool cotab = false)
+    /// <para><paramref name="atLeast"/>: the shortest time it stands, whatever the speed (CoK's hall:
+    /// <see cref="ShellTiming.ShellNote"/>).</para>
+    public static void Message(HallTrainer h, string text, byte colour, byte ground = 0, bool cotab = false,
+        TimeSpan atLeast = default)
     {
         h.State.Message = (text.ToUpperInvariant(), colour);
         h.State.MessageGround = ground;
         try
         {
             // The Amiga's timed message (hunk 25 +0xE10, the hall's refusals hunk 10 +0x24FC …): speed · 100 ms.
-            h.Ask(new DelayRequest(ShellTiming.Message(h.GameSpeed)));
+            var pause = ShellTiming.Message(h.GameSpeed);
+            h.Ask(new DelayRequest(pause > atLeast ? pause : atLeast));
         }
         finally
         {

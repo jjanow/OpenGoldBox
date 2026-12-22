@@ -126,12 +126,17 @@ public static class CokSpellLists
     /// <summary>The item bytes the scroll lists read: type +0x2E, the hidden bits +0x35 (low 3), the spells +0x3C..+0x3E.</summary>
     public const int ItemType = 0x2E, Hidden = 0x35, ScrollBytes = 0x3C;
 
+    /// <summary><c>tpov_00ba:5728</c> alone, the test of the camp's scribe routines (<c>tpov_009a:132b</c>, <c>:0640</c>,
+    /// <c>tpov_00af:0b71</c>): an item of type 0x27 or 0x28, whoever reads. CoK's ITEMS gives both slot 10, so the
+    /// other games' slot test (11..13) finds none.</summary>
+    public static bool IsScroll(byte[] item) => item[ItemType] is 0x27 or 0x28;
+
     /// <summary>
     /// <c>tpov_00ba:5728</c> with <c>:0a6f</c>'s own test: an item of type 0x27 or 0x28 that the reader's +0x5E lets
     /// them read: +0x5E 1 with the item's +0x35 bit 0x20, or +0x5E 2 with bit 0x10.
     /// </summary>
     public static bool Readable(EclCharacter c, byte[] item) =>
-        item[ItemType] is 0x27 or 0x28
+        IsScroll(item)
         && ((c.Record[0x5E] == 1 && (item[Hidden] & 0x20) != 0) || (c.Record[0x5E] == 2 && (item[Hidden] & 0x10) != 0));
 
     /// <summary>

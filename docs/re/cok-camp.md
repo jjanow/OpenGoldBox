@@ -43,6 +43,9 @@ levels 1..5 every magic-user spell above the slot byte (record 0x12A + level) is
 of a level is more than what is left the bonus becomes 0. Its AL says whether the screen has anything to show: the
 knight row (knight level above 0, order not 6), any slot byte of classes 0, 1, 3 at levels 1..5, or a bonus.
 Port: `CokCampSpells.MoonBonus`, `HasSlots` (oracle: 150 trials, sparse and dense records).
+The box itself: the name is written on row 18 and the class rows start on row 18 too, so the first row's heading (18
+columns) covers it; cleric, druid, the knight's own row, magic-user, then the moon bonus, each only when it has
+something. No typed words (the catalogue's `Msg.CokSpecialSpells`, `Msg.CokBonusSpells`). Port: `SpellLists.CokSlotBox`.
 
 `:1098` (Memorize's mark): a spell may be marked when `:0700` leaves a slot, or for a magic-user when DS:7144 is not
 0; the mark is spell + 0x80 in the first empty byte from record 0x1E, then the list is sorted by `:0fb2` (not read,
@@ -54,9 +57,8 @@ bonus spell is learned was not read [?].
 CoK's camp lines (DS:04EE on): "Save View Magic Rest Alter Fix Exit", the Magic line "Cast Memorize Scribe Display
 Rest Exit". There is no moons command: the program draws the three moon icons across the top (section 1) and lets
 the phases act on mages. The shell offers the facts as a ruleset command (G6: "ruleset-only commands added to the
-shell through the profile"): `CampRules.Ruleset` (`ShellRulesetCommand`: word, hotkey, action), placed before EXIT;
+shell through the profile"): `MagicRules.Ruleset` (`ShellRulesetCommand`: word, hotkey, action), placed before EXIT
+on the Magic line in place of its REST (the camp line has REST too and fills all 40 columns, s227);
 `CokMoonsShell.CampCommands` gives MOONS (hotkey O) for the `cok-1.2` rules profile. Its page: each moon with its
 robes, phase, midnights to the change (limit - counter + 1) and the phase's effect, then the party's mages and their
-moon. The page is ours. Open: the camp line already fills 40 columns; with MOONS it runs past, and how a front end
-fits it is [?] (a question for the user). Not live: no CoK host builds a camp (`CampScreens.CampRulesOf` has no
-rules-profile name to pass).
+moon. The page is ours.

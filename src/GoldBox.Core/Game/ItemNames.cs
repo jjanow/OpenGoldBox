@@ -19,8 +19,10 @@ public static class ItemNames
     /// <paramref name="cotab"/>: Curse's routine (<c>tpov_00ed:0466</c>, docs/re/cotab-items.md "Item names"), whose one
     /// new branch keeps the two ammunition types' plural off for word 0x87 as well as 0xB1.
     /// <paramref name="pod"/>: PoD's routine <c>tpov_00ec:0484</c> (<see cref="PodItemNames.Compose"/>; a missing word is empty).
+    /// <paramref name="cok"/>: CoK's routine <c>tpov_00e6:0488</c>: PoR's with type 0x37 for 0x56, and its ammunition types
+    /// 0x1E, 0x05 and 0x0C, whose word that takes the plural is the first shown unless +0x31 is 0x5D.
     /// </summary>
-    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false, bool sotsb = false, bool pod = false)
+    public static string Compose(byte[] item, Func<int, string?> word, bool detect = false, bool cotab = false, bool sotsb = false, bool pod = false, bool cok = false)
     {
         if (pod)
             return PodItemNames.Compose(item, w => word(w) ?? "", detect);
@@ -38,6 +40,7 @@ public static class ItemNames
                 vis |= 1 << (k - 1);
         bool done = false;
         byte type = item[Type];
+        int whole = cok ? 0x37 : 0x56;
         for (int k = 3; k >= 1; k--)
         {
             if ((vis >> (k - 1) & 1) == 0)
@@ -46,10 +49,11 @@ public static class ItemNames
             s.Append(word(w) ?? "#" + w.ToString(CultureInfo.InvariantCulture));
             bool plural = count >= 2 && !done && (
                 1 << (k - 1) == vis
-                || (k == 1 && vis > 4 && type != 0x56)
+                || (k == 1 && vis > 4 && type != whole)
                 || (k == 2 && (vis & 1) == 0)
-                || (k == 3 && type == 0x56)
-                || (type is 0x49 or 0x1C && item[0x31] != 0xB1 && !(cotab && item[0x31] == 0x87)));
+                || (k == 3 && type == whole)
+                || (cok ? type is 0x1E or 0x05 or 0x0C && item[0x31] != 0x5D
+                    : type is 0x49 or 0x1C && item[0x31] != 0xB1 && !(cotab && item[0x31] == 0x87)));
             if (plural)
             {
                 s.Append("s ");
