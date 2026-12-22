@@ -42,6 +42,7 @@ public static class PorModuleCache
     private const string CotabPrefix = "cotab-";
     private const string SotsbPrefix = "sotsb-";
     private const string CokPrefix = "cok-";
+    private const string DkkPrefix = "dkk-";
     private const string TempPrefix = ".import-";
     private const string TombstonePrefix = ".old-";
 
@@ -74,7 +75,7 @@ public static class PorModuleCache
     /// <param name="warn">Called with each problem an import of this run found (missing files); never for a module already in the cache.</param>
     public static string Ensure(string gameDir, string cacheRoot, string? amigaDir = null, Action<string>? warn = null)
     {
-        var (cotab, sotsb, cok, source, legacy, prefix, target) = Target(gameDir, cacheRoot, amigaDir);
+        var (cotab, sotsb, cok, dkk, source, legacy, prefix, target) = Target(gameDir, cacheRoot, amigaDir);
         if (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
         {
             try
@@ -96,8 +97,8 @@ public static class PorModuleCache
                 Cotab.CotabImporter.Import(gameDir, temp, amigaDir);
             else if (sotsb)
                 Sotsb.SotsbImporter.Import(gameDir, temp, amigaDir);
-            else if (cok)
-                foreach (var warning in Cok.CokImporter.Import(gameDir, temp, amigaDir).Warnings)
+            else if (cok || dkk)
+                foreach (var warning in (dkk ? Dkk.DkkImporter.Import(gameDir, temp, amigaDir) : Cok.CokImporter.Import(gameDir, temp, amigaDir)).Warnings)
                 {
                     Console.Error.WriteLine($"{gameDir}: {warning}");
                     warn?.Invoke(warning);
@@ -119,16 +120,17 @@ public static class PorModuleCache
     }
 
     /// <summary>The game's kind, the source keys, the folder name prefix and the cache folder of this build for a game folder.</summary>
-    private static (bool Cotab, bool Sotsb, bool Cok, string Source, string? Legacy, string Prefix, string Target) Target(
+    private static (bool Cotab, bool Sotsb, bool Cok, bool Dkk, string Source, string? Legacy, string Prefix, string Target) Target(
         string gameDir, string cacheRoot, string? amigaDir)
     {
-        bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir), cok = !cotab && !sotsb && IsCok(gameDir);
+        bool cotab = IsCotab(gameDir), sotsb = !cotab && IsSotsb(gameDir), cok = !cotab && !sotsb && IsCok(gameDir), dkk = IsDkk(gameDir);
         var (source, legacy) = cotab ? (CotabSourceKey(gameDir, amigaDir), null)
             : sotsb ? (SotsbSourceKey(gameDir, amigaDir), null)
             : cok ? (CokSourceKey(gameDir, amigaDir), null)
+            : dkk ? (DkkSourceKey(gameDir, amigaDir), null)
             : SourceKeys(gameDir, amigaDir);
-        var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : cok ? CokPrefix : Prefix;
-        return (cotab, sotsb, cok, source, legacy, prefix, Path.Combine(cacheRoot, prefix + source + "-" + BuildKey));
+        var prefix = cotab ? CotabPrefix : sotsb ? SotsbPrefix : cok ? CokPrefix : dkk ? DkkPrefix : Prefix;
+        return (cotab, sotsb, cok, dkk, source, legacy, prefix, Path.Combine(cacheRoot, prefix + source + "-" + BuildKey));
     }
 
     /// <summary>
@@ -160,6 +162,43 @@ public static class PorModuleCache
 
     /// <summary>True when <paramref name="gameDir"/> is Champions of Krynn's DOS folder (<see cref="Games.GameDetector"/>).</summary>
     public static bool IsCok(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Cok;
+
+    /// <summary>True when <paramref name="gameDir"/> is Death Knights of Krynn's DOS folder (<see cref="Games.GameDetector"/>).</summary>
+    public static bool IsDkk(string gameDir) => Games.GameDetector.Detect(gameDir).Game == Games.GameProfiles.Dkk;
+
+    /// <summary>A Death Knights folder's source key (16 hex digits), made as <see cref="CokSourceKey"/>.</summary>
+    public static string DkkSourceKey(string gameDir, string? amigaDir = null)
+    {
+        using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        h.AppendData("dkk\n"u8);
+        foreach (var f in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
+        {
+            h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
+            h.AppendData(File.ReadAllBytes(f));
+        }
+        if (amigaDir is not null)
+        {
+            h.AppendData("--amiga\n"u8);
+            foreach (var f in Dkk.DkkAmigaArtImport.InputFiles(amigaDir))
+            {
+                h.AppendData(System.Text.Encoding.UTF8.GetBytes("amiga/" + Path.GetFileName(f).ToLowerInvariant() + "\n"));
+                h.AppendData(File.ReadAllBytes(f));
+            }
+        }
+        return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
+    }
+
+    private static string FolderKey(string kind, string gameDir)
+    {
+        using var h = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        h.AppendData(System.Text.Encoding.UTF8.GetBytes(kind + "\n"));
+        foreach (var f in Directory.EnumerateFiles(gameDir).Order(StringComparer.Ordinal))
+        {
+            h.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetFileName(f).ToUpperInvariant() + "\n"));
+            h.AppendData(File.ReadAllBytes(f));
+        }
+        return Convert.ToHexStringLower(h.GetHashAndReset())[..16];
+    }
 
     /// <summary>A CoK folder's source key (16 hex digits): every file of the folder (name and bytes), as Curse's, then with an
     /// Amiga folder the art files the import reads (<see cref="Cok.CokAmigaArtImport.InputFiles"/>).</summary>
@@ -294,8 +333,8 @@ public static class PorModuleCache
     {
         if (!Hex16.IsMatch(sourceKey) || (legacyKey is not null && !Hex16.IsMatch(legacyKey)))
             throw new ArgumentException("source and legacy keys are 16 lower-case hex digits");
-        if (prefix is not (Prefix or CotabPrefix or SotsbPrefix or CokPrefix))
-            throw new ArgumentException("prefix is por-, cotab-, sotsb- or cok-");
+        if (prefix is not (Prefix or CotabPrefix or SotsbPrefix or CokPrefix or DkkPrefix))
+            throw new ArgumentException("prefix is por-, cotab-, sotsb-, cok- or dkk-");
         var otherBuild = new Regex($"^{prefix}{sourceKey}-[0-9a-f]{{12}}$");
         var legacyName = legacyKey is null ? null : prefix + legacyKey;
         var cutoff = nowUtc - keepFor;

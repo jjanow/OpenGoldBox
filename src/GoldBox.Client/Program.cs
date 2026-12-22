@@ -117,6 +117,8 @@ bool gameFolderIsPod = options.ModuleDirectory is null && !string.IsNullOrWhiteS
 // Champions of Krynn's folder: its Amiga disks give the Amiga art (CokImporter) and sound (CokAmigaSoundImport, into the cached module).
 bool gameFolderIsCok = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
     && PorModuleCache.IsCok(gameDir);
+bool gameFolderIsDkk = options.ModuleDirectory is null && !string.IsNullOrWhiteSpace(gameDir) && Directory.Exists(gameDir)
+    && GoldBox.Data.Games.GameDetector.Detect(gameDir).Game == GameProfiles.Dkk;
 var startAmigaSetting = settings.CurrentAmigaDirectory; // the AMIGA FOLDER row says "(NEXT START)" once it is changed
 var amigaDir = showMainMenu ? null : settings.CurrentAmigaDirectory ?? Environment.GetEnvironmentVariable("GOLDBOX_POR_AMIGA_DIR");
 if (string.IsNullOrWhiteSpace(amigaDir) || !Directory.Exists(amigaDir))
@@ -151,6 +153,15 @@ else
     else if (gameFolderIsCok)
     {
         if (SettingToggle.LooksLikeCokAmiga(amigaDir) is { } why)
+        {
+            Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
+            amigaDir = null;
+        }
+    }
+    else if (gameFolderIsDkk)
+    {
+        // Death Knights' Amiga disks: the art and the sound (sound.md section 15).
+        if (SettingToggle.LooksLikeDkkAmiga(amigaDir) is { } why)
         {
             Console.Error.WriteLine($"Amiga folder {amigaDir}: {why}: DOS art and sound only");
             amigaDir = null;
@@ -269,6 +280,9 @@ else
         if (gameFolderIsCok && amigaDir is not null
             && GoldBox.Data.Module.Cok.CokAmigaSoundImport.AddToCache(amigaDir, moduleDir) is { } noAmigaSound)
             Console.Error.WriteLine($"Amiga sound not imported ({noAmigaSound}): DOS sound only");
+        if (gameFolderIsDkk && amigaDir is not null
+            && GoldBox.Data.Module.Dkk.DkkAmigaSoundImport.AddToCache(amigaDir, moduleDir) is { } noDkkSound)
+            Console.Error.WriteLine($"Amiga sound not imported ({noDkkSound}): DOS sound only");
         // --unplayable (developer): a module the host does not play yet opened as content, for smoke tests.
         IGameContent content = options.Unplayable ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
@@ -317,12 +331,16 @@ else
         // Sound (docs/re/sound.md): the program's driver data from the content, on the device the setting names.
         audio = ClientAudio.Open(content.Sound(), ClientAudio.Parse(settings.Sound), content.AmigaSound(), content.CotabAmigaSound(),
             content.SotsbAmigaSound(),
-            cokAmiga: rate => content.CokAmigaSound() is { } c ? new GoldBox.Core.Sound.CokAmigaSound(c, rate) : null);
+            cokAmiga: rate => content.CokAmigaSound() is { } c ? new GoldBox.Core.Sound.CokAmigaSound(c, rate)
+                : content.Game == GameProfiles.Dkk && GoldBox.Data.Module.Dkk.DkkAmigaSoundImport.FromModule(content.Origin) is { } dk
+                    ? new GoldBox.Core.Sound.DkkAmigaSound(dk, rate) : null);
         Console.Error.WriteLine($"sound: {audio?.Device?.ToString().ToLowerInvariant() ?? "off"}");
         if (audio is not null)
         {
             // Champions: every sound through one place, as its sound unit's command numbers (sound.md section 13.7).
-            player.Sound = family is CokModule ? new CokClientSound(audio, content.CokMusic) : audio;
+            player.Sound = content.Game == GameProfiles.Dkk // music and effects in turn (sound.md section 15)
+                ? new DkkClientSound(audio, song => GoldBox.Data.Module.Dkk.DkkSound.Song(content.Origin, song))
+                : family is CokModule ? new CokClientSound(audio, content.CokMusic) : audio;
             if (content.CotabAmigaSound() is not null)
             {
                 player.CotabAmigaCommand = audio.CotabCommand;
@@ -419,6 +437,8 @@ else
             Roster = roster,
             CotabRoster = cotabRoster,
             AddFrom = addFrom,
+            Champions = new DkkChampions(ClientSettings.SavesFolder, settings.ReadyFolder(GameProfiles.Cok.Id),
+                AddRosters.ModuleSaves(ClientSettings.ModuleCacheFolder, GameProfiles.Cok.Id)),
             OwnSaves = ownSaves,
             Slots = Slots,
             SlotPath = SlotPath,
@@ -530,7 +550,7 @@ SettingToggle.DifficultyModule = () => player?.Features; // the OPTIONS row's de
 // SotSB, CoK and PoD: the row reads and sets the running game's own level (camp Alter > LEVEL's), one value (s210)
 SettingToggle.DifficultyGame = () => podGame is { } pg ? GoldBox.Core.Game.DifficultyRule.Pod(pg.Memory)
     : game is { } sg && sg.Content.Game == GameProfiles.Sotsb ? new GoldBox.Core.Game.DifficultyRule(() => sg.SotsbLevel, l => sg.SotsbLevel = l)
-    : game is { } cg && cg.Content.Game == GameProfiles.Cok ? new GoldBox.Core.Game.DifficultyRule(() => cg.CokLevel, l => cg.CokLevel = l)
+    : game is { } cg && (cg.IsDkk || cg.Content.Game == GameProfiles.Cok) ? new GoldBox.Core.Game.DifficultyRule(() => cg.CokLevel, l => cg.CokLevel = l)
     : null;
 var partyWatch = new PartyWatch();
 IScreen MenuScreen(PartyMenuFlow flow, IScreenHost host) =>
@@ -551,15 +571,19 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
         Path.Combine(ClientSettings.SavesFolder, "characters"), ClientSettings.SavesFolder, RulesCheck())
     {
         Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs(),
-            SotsbDs = sotsbTransfer?.Ds, SotsbRecalc = sotsbTransfer?.Recalc },
+            SotsbDs = sotsbTransfer?.Ds, SotsbRecalc = sotsbTransfer?.Recalc,
+            DkkRecalc = DkkChampions.Recalculations(module?.Content, DkkFolder()) },
         SpellName = player!.Resources.SpellName,
         ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames, cok: player.Resources.CokItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
         CokCheck = CokRulesCheck,
-        CokNames = player.Resources.CokItemNames,
+        CokNames = player.Resources.CokItemNames && module?.Content.Game != GameProfiles.Dkk,
+        DkkNames = module?.Content.Game == GameProfiles.Dkk,
         GameSaves = [.. ModuleShell.All.Select(s => s.SavesFolder(ClientSettings.SavesFolder))],
         GameFolders = GameFolders(),
     };
+// Death Knights of Krynn's folder: this run's when it is Death Knights', else the library's.
+string? DkkFolder() => gameFolderIsDkk ? gameDir : settings.ReadyFolder(GameProfiles.Dkk.Id);
 // The game folders the character manager reads and writes original character files in: each game's library folder
 // (backlog step 17), this run's folder for its own game.
 Dictionary<string, string> GameFolders()
@@ -575,6 +599,8 @@ Dictionary<string, string> GameFolders()
         : settings.ReadyFolder(GameProfiles.Cok.Id);
     if (cok is not null)
         d[GoldBox.Characters.CokCharacterCodec.FormatId] = cok;
+    if (DkkFolder() is { } dkk)
+        d[GoldBox.Characters.DkkCharacterCodec.FormatId] = dkk;
     return d;
 }
 // Champions of Krynn's rules for the character manager's check: this run's module when it is Champions', else the

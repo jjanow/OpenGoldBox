@@ -56,6 +56,24 @@ public sealed class PorEncounterData(IGameContent content) : IEncounterData
     /// <summary>ADDNPC's portrait table bytes (<see cref="PorProgramData.NpcPortraitByte"/>), or null.</summary>
     public byte? NpcPortraitByte(int dsOffset) => content.Program()?.NpcPortraitByte(dsOffset);
 
+    private IReadOnlyList<byte[]>? _dkkTemplates;
+
+    /// <summary>Death Knights' item template: <c>ITEM0</c> goes to DS:A2CA (<c>tpov_0065</c>), read at DS:A2B9 + 17 x id, so
+    /// ids count from 1.</summary>
+    public byte[]? DkkItemTemplate(byte id)
+    {
+        _dkkTemplates ??= content switch
+        {
+            Games.DkkGameDirectory d when d.ItemTemplates() is { } block => [.. block.Chunk(17).Where(c => c.Length == 17)],
+            Module.GameModule m when m.Modules.File(Module.Pod.PodImporter.ItemTemplatesPath) is { } f =>
+                [.. Module.Por.PorModuleCodec.Records(Module.ModuleJson.Read<Module.RecordListDocument>(f))],
+            _ => [],
+        };
+        return id >= 1 && id <= _dkkTemplates.Count ? _dkkTemplates[id - 1] : null;
+    }
+
+    public IReadOnlyList<byte> DkkShopStock(byte set) => Dkk.DkkShopStock.Of(content, set);
+
     /// <summary>A program text from the content's texts (<see cref="IGameContent.ModuleTexts"/>), or null.</summary>
     public string? ProgramText(string key) => content.ModuleTexts()?.GetValueOrDefault(key);
 }

@@ -69,9 +69,22 @@ public sealed class CokTraceDump
     public byte RunningScript => DsBytes[11];
     public bool MemberMissing => DsBytes[12] != 0;
 
-    public static CokTraceDump Read(IEnumerable<string> files)
+    /// <summary>Death Knights' dump (tools/dosbox/ecltrace_dkk.s): one byte per cell, 64 cells a line, its record.</summary>
+    public bool Dkk { get; private init; }
+
+    private int CellsPerLine => Dkk ? 64 : 32;
+
+    /// <summary>The dump's value of the cell at <paramref name="address"/>.</summary>
+    public ushort Cell(int address)
     {
-        var d = new CokTraceDump();
+        var b = Areas[address & ~(CellsPerLine - 1)];
+        int k = address & (CellsPerLine - 1);
+        return Dkk ? b[k] : (ushort)(b[2 * k] | (b[2 * k + 1] << 8));
+    }
+
+    public static CokTraceDump Read(IEnumerable<string> files, bool dkk = false)
+    {
+        var d = new CokTraceDump { Dkk = dkk };
         bool first = true;
         foreach (var f in files)
         {
@@ -89,7 +102,8 @@ public sealed class CokTraceDump
                 else if (l.StartsWith("O:", StringComparison.Ordinal))
                 {
                     var b = Convert.FromHexString(l[2..]);
-                    d.Overland.Add((d.Lines.Count, Enumerable.Range(0, b.Length / 2).Select(i => (ushort)(b[2 * i] | (b[2 * i + 1] << 8))).ToArray()));
+                    d.Overland.Add((d.Lines.Count, dkk ? [.. b.Select(v => (ushort)v)]
+                        : Enumerable.Range(0, b.Length / 2).Select(i => (ushort)(b[2 * i] | (b[2 * i + 1] << 8))).ToArray()));
                 }
                 else if (!first)
                     continue; // a continuation file's dump would be its own boot's: not used
@@ -118,8 +132,8 @@ public sealed class CokTraceDump
             }
             first = false;
         }
-        if (d.DsBytes.Length < 13 || d.Areas.Count != 80)
-            throw new InvalidDataException("the first trace file has no complete state dump (B: and 80 M: lines)");
+        if (d.DsBytes.Length < 13 || d.Areas.Count != (dkk ? 40 : 80))
+            throw new InvalidDataException("the first trace file has no complete state dump (B: and every M: line)");
         return d;
     }
 
@@ -140,18 +154,14 @@ public sealed class CokTraceDump
     public void ApplyTo(EclVm vm)
     {
         var m = vm.Memory;
-        static void Fill(Span<ushort> cells, Dictionary<int, byte[]> areas, int baseAddr, int words)
+        void Fill(Span<ushort> cells, int baseAddr, int words)
         {
-            for (int i = 0; i < words; i += 32)
-            {
-                var b = areas[baseAddr + i];
-                for (int k = 0; k < 32; k++)
-                    cells[i + k] = (ushort)(b[2 * k] | (b[2 * k + 1] << 8));
-            }
+            for (int i = 0; i < words; i++)
+                cells[i] = Cell(baseAddr + i);
         }
-        Fill(m.Cells4900, Areas, 0x4B00, 1024);
-        Fill(m.Cells6B00, Areas, 0x7C00, 1024);
-        Fill(m.Cells9700, Areas, 0x7A00, 512);
+        Fill(m.Cells4900, 0x4B00, 1024);
+        Fill(m.Cells6B00, 0x7C00, 1024);
+        Fill(m.Cells9700, 0x7A00, 512);
         m.Disk = Disk;
         m.GameMode = GameMode;
         m.PreviousGameMode = PreviousGameMode;
@@ -161,7 +171,8 @@ public sealed class CokTraceDump
         var party = new EclParty();
         foreach (var (n, rec) in Records)
         {
-            var c = new EclCharacter(rec.ToArray(), EclProfiles.Cok12.RecordSize, CreatureLayout.Cok);
+            var c = Dkk ? new EclCharacter(rec.ToArray(), EclProfiles.Dkk110.RecordSize, CreatureLayout.Dkk)
+                : new EclCharacter(rec.ToArray(), EclProfiles.Cok12.RecordSize, CreatureLayout.Cok);
             if (Effects.TryGetValue(n, out var fx))
                 c.Effects.AddRange(fx);
             if (Items.TryGetValue(n, out var it))
@@ -187,11 +198,13 @@ public sealed class CokTraceDump
 /// aligns the instruction streams: PC, opcode, the six flags, script id and disk byte before each instruction. Rolls
 /// are searched as for Curse (<c>CotabTraceReplay</c>: the boot's RandSeed is not captured).
 /// </summary>
-public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
+public sealed class CokTraceReplay(string fixturesDir, DaxGameDirectory game)
 {
+    private bool Dkk => Game.Game == GoldBox.Data.Games.GameProfiles.Dkk;
+
     private const int MaxAttempts = 20_000;
     public string FixturesDir { get; } = fixturesDir;
-    public PorGameDirectory Game { get; } = game;
+    public DaxGameDirectory Game { get; } = game;
 
     private sealed class RollNeeded(ushort range) : Exception
     {
@@ -223,7 +236,10 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                     continue;
                 if (at > n)
                     break;
-                if (p[0] == memory.Position.X && p[1] == memory.Position.Y && p[2] == memory.Position.Facing)
+                // CALL $C01E: the host's step one square forward (EncounterHost), the square the program reached
+                if (step.Op == 0x2D && step.HostCalls.Any(h => h.Args.Any(a => a.Contains("C01E", StringComparison.Ordinal))))
+                    CokTraceDump.SetPosition(memory, p);
+                else if (p[0] == memory.Position.X && p[1] == memory.Position.Y && p[2] == memory.Position.Facing)
                 {
                     memory.Position.WallAhead = p[3];
                     memory.Position.EventByte = p[4];
@@ -299,9 +315,7 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
             {
                 for (int i = 0; i < words; i++)
                 {
-                    var b = dump.Areas[baseAddr + (i & ~31)];
-                    int k = i & 31;
-                    var want = (ushort)(b[2 * k] | (b[2 * k + 1] << 8));
+                    var want = dump.Cell(baseAddr + i);
                     if (cells[i] != want && !written.Contains(baseAddr + i))
                         at.StartDiffs.Add($"${baseAddr + i:X4} VM {cells[i]:X} DOSBox {want:X}");
                 }
@@ -311,21 +325,22 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
             Area(m.Cells9700, 0x7A00, 512);
             if (m.Disk != dump.Disk)
                 at.StartDiffs.Add($"disk VM {m.Disk} DOSBox {dump.Disk}");
-            if (m.GameMode != dump.GameMode || m.PreviousGameMode != dump.PreviousGameMode)
+            // a first instruction that writes $4BE6 sets the mode itself (Death Knights' script 16)
+            if (!written.Contains(0x4BE6) && (m.GameMode != dump.GameMode || m.PreviousGameMode != dump.PreviousGameMode))
                 at.StartDiffs.Add($"DS:67E7/67E8 VM {m.GameMode}/{m.PreviousGameMode} DOSBox {dump.GameMode}/{dump.PreviousGameMode}");
         }
 
         public void Event(string kind, IReadOnlyDictionary<string, string> fields) { }
     }
 
-    private sealed class AnyDisk(PorGameDirectory dir) : IEclScriptSource
+    private sealed class AnyDisk(DaxGameDirectory dir) : IEclScriptSource
     {
         public byte[]? LoadBlock(int disk, int script) => dir.LoadBlock(disk, script);
     }
 
     private Attempt Run(CokTraceScenario s, CokTraceDump dump, IReadOnlyList<ushort> rollPrefix)
     {
-        var memory = new EclMemory(profile: EclProfiles.Cok12);
+        var memory = new EclMemory(profile: Dkk ? EclProfiles.Dkk110 : EclProfiles.Cok12);
         var host = new ScriptedEclHost { StopWhenInputMissing = true };
         var sink = new ListTraceSink();
         var disks = new DiskSink(memory);
@@ -382,6 +397,13 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                         at.Stop = vm.RunCampCommand().Last.Reason;
                         break;
                     case CokStepAction:
+                        // Death Knights: the forward key's edge test writes $7ED5 (the 16 x 16 map's edge ahead).
+                        bool? edge = null;
+                        if (Dkk && memory.GameMode == 4)
+                        {
+                            var p = dump.PositionAt(sink.Steps.Count);
+                            edge = p[2] switch { 0 => p[1] == 0, 2 => p[0] == 15, 4 => p[1] == 15, 6 => p[0] == 0, _ => false };
+                        }
                         // The overland step tpov_0092:08d5 (CokOverland, cok-explore.md section 4) after the 3D position.
                         at.Stop = vm.RunStepCommand(mem =>
                         {
@@ -391,7 +413,9 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                             if (GoldBox.Core.Explore.CokOverland.TryStep(mem, host))
                                 GoldBox.Core.Explore.GameClock.Advance(mem, GoldBox.Core.Explore.CokOverland.ClockUnit,
                                     GoldBox.Core.Explore.CokOverland.ClockCount);
-                        }).Last.Reason;
+                            else if (Dkk && mem.GameMode == 4)
+                                GoldBox.Core.Explore.GameClock.Advance(mem, 1, 1); // a step in the 3D view: one minute
+                        }, edge).Last.Reason;
                         break;
                     default:
                         throw new ArgumentException($"{a.GetType().Name} is not a CoK trace action");
@@ -405,6 +429,13 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
         {
             at.RollNeeded = n.Range;
         }
+        // A camp's nested vectors (PROGRAM 9) are logged before the PROGRAM that ran them; the program's hook logs an
+        // instruction as it starts, which is the order of Seq.
+        var order = sink.Steps.Select((st, i) => (Step: st, Disk: disks.Before[i])).OrderBy(x => x.Step.Seq).ToList();
+        sink.Steps.Clear();
+        sink.Steps.AddRange(order.Select(x => x.Step));
+        disks.Before.Clear();
+        disks.Before.AddRange(order.Select(x => x.Disk));
         return at;
     }
 
@@ -415,7 +446,7 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
     /// <summary>One replay with the given rolls, described at its first difference (for diagnosing a scenario).</summary>
     public string Probe(CokTraceScenario s, params ushort[] rolls)
     {
-        var dump = CokTraceDump.Read(s.TraceFiles.Select(f => Path.Combine(FixturesDir, f)));
+        var dump = CokTraceDump.Read(s.TraceFiles.Select(f => Path.Combine(FixturesDir, f)), Dkk);
         var at = Run(s, dump, rolls);
         int n = 0;
         while (n < at.Sink.Steps.Count && n < dump.Lines.Count && Same(dump.Lines[n], at.Sink.Steps[n], at.Disks.Before[n]))
@@ -425,7 +456,7 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
 
     public CaptureReport Compare(CokTraceScenario s)
     {
-        var dump = CokTraceDump.Read(s.TraceFiles.Select(f => Path.Combine(FixturesDir, f)));
+        var dump = CokTraceDump.Read(s.TraceFiles.Select(f => Path.Combine(FixturesDir, f)), Dkk);
         var trace = dump.Lines;
         int attempts = 0;
         (Attempt At, int Matched)? best = null;
@@ -469,7 +500,9 @@ public sealed class CokTraceReplay(string fixturesDir, PorGameDirectory game)
                 prefix.Add(v);
                 var probe = Run(s, dump, prefix);
                 attempts++;
-                Matched(probe, out bool bad);
+                int m = Matched(probe, out bool bad);
+                if (m > best!.Value.Matched)
+                    best = (probe, m);
                 if (!bad && Search(prefix))
                     return true;
                 prefix.RemoveAt(prefix.Count - 1);

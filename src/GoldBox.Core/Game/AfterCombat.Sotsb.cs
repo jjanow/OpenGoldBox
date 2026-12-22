@@ -87,6 +87,7 @@ public sealed partial class AfterCombat
             if (c[CombatRules.InPlay] == 0 || c[CombatRules.Status] == (byte)CreatureStatus.Animated)
                 continue;
             c.SetDWord(CombatRules.Experience, unchecked(c.DWord(CombatRules.Experience) + (uint)ExperienceForSotsb(c, share)));
+            CanTrain?.Invoke(c);
         }
     }
 

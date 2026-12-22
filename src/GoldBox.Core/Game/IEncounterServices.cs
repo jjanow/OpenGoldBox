@@ -20,6 +20,12 @@ public interface IEncounterData
     /// <summary>CoK's scroll spell lists for its item maker (DS:423A, <see cref="CokTreasureMaker.ScrollBytes"/>
     /// bytes), or null when not available.</summary>
     IReadOnlyList<byte>? CokScrollSpells => null;
+    /// <summary>Death Knights: the 17-byte item template of <paramref name="id"/> (<c>ITEM0</c>, loaded at DS:A2B9 + 17 × id;
+    /// TREASURE and SHOP), or null when not available.</summary>
+    byte[]? DkkItemTemplate(byte id) => null;
+    /// <summary>Death Knights: the item ids of SHOP's stock list <paramref name="set"/> (1-8; DS:0007, DS:000F, DS:0017), in
+    /// table order; empty when not available.</summary>
+    IReadOnlyList<byte> DkkShopStock(byte set) => [];
     /// <summary>
     /// A byte of the NPC portrait tables in START.EXE's data segment (DS:08C7 heads, DS:08D7/08E1/08EB/08F5 bodies;
     /// ADDNPC, GAME.OVR 0x1F248), or null when not available.
@@ -108,6 +114,8 @@ public interface ICombatRunner
     /// <summary>SotSB's vault ($4CFC was 1; the host has cleared it) (<c>tpov_0066:0060</c>, docs/re/sotsb-town.md §6):
     /// the pool and items kept in the save folder's <c>vault.dat</c>. Default: nothing (headless).</summary>
     void SotsbVault(EncounterState state) { }
+    /// <summary>Death Knights' vault ($4D00 was 1; the host has cleared it). Default: nothing (headless).</summary>
+    void DkkVault(EncounterState state) { }
 }
 
 /// <summary>

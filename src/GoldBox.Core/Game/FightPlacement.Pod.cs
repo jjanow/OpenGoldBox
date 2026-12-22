@@ -105,7 +105,9 @@ public static partial class FightPlacement
         map.Rebuild();
         int sides = (area.PodSides & 0x0F) != 0 ? area.PodSides : 0;
         int saved = area.PartyFacing & 0xFF;
-        int dist = fight.Memory.PodGlobals[PodDistanceByte];
+        // DKoK tpov_0051:18c2: the script's distance byte ($7EC1), 2 in a duel
+        int dist = !fight.Dkk ? fight.Memory.PodGlobals[PodDistanceByte]
+            : area.Duel ? 2 : (byte)EncounterHost.ReadCell(fight.Memory, DistanceCell);
         var teams = new TeamGrid[2] { new(), new() };
         teams[0].Rows = (fight.State.TeamCount[0] + 1) >> 1;
         int k2 = 2 * Math.Max(1, System.Numerics.BitOperations.PopCount((uint)(sides & 0x0F)));
@@ -144,24 +146,26 @@ public static partial class FightPlacement
             if (c[FightRules.Hostile] == 1)
                 f = (f + 4) % 8;
             rec[CombatRecord.Facing] = t.QuadDir[f >> 1 & 3];
-            if (FindPlacement(map, slot, team, teams, area, FightProgram.Cotab))
+            // DKoK tpov_0051:1aa4: in a duel only a creature in play is placed
+            bool waits = fight.Dkk && area.Duel && c[FightRules.InPlay] == 0;
+            if (!waits && FindPlacement(map, slot, team, teams, area, FightProgram.Cotab))
             {
                 if (c[FightRules.InPlay] == 0)
                 {
                     map.SetSlotSize(slot, 0);
-                    if (rec[CombatRecord.NotParty] == 0 && c[FightRules.Status] != 8)
+                    if (rec[CombatRecord.NotParty] == 0 && (fight.Dkk || c[FightRules.Status] != 8))
                     {
                         var (x, y) = map.SlotPosition(slot);
                         // a body off the arena (a creature of icon size 0 on a grid square past the arena) is not made,
                         // as SotSB's (docs/re/sotsb-party.md section 4c, original-bugs.md)
                         if (x is >= 0 and < CombatArena.Width && y is >= 0 and < CombatArena.Height)
                         {
-                            map.Bodies.Add(new CombatMap.Body(c, x, y, map.GroundPod(x, y)));
+                            map.Bodies.Add(new CombatMap.Body(c, x, y, fight.Dkk ? map.GroundDkk(x, y) : map.GroundPod(x, y)));
                             map.Arena[x, y] = ArenaBuilder.Body;
                         }
                     }
                 }
-                if (c[FightRules.Status] == 9)
+                if (c[FightRules.Status] == 9 && !fight.Dkk)
                 {
                     c[FightRules.InPlay] = 0;
                     map.SetSlotSize(slot, 0);

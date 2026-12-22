@@ -287,7 +287,7 @@ public sealed class CokPartyToolsScreenTests
         var records = rig.Members.Select(m => m.Record.ToArray()).ToList();
         rig.Choose("RACE HACK");
         Assert.All(rig.Members, m => Assert.Equal(6, m.Record[0x5A]));
-        Assert.Null(rig.Player.SaveCok('B', rig.Game, "camp"));
+        Assert.Null(rig.Player.SaveKrynn('B', rig.Game, "camp"));
         string file = Path.Combine(rig.Temp.FullName, "b.json");
         Assert.Contains("raceHack", File.ReadAllText(file));
 

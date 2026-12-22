@@ -121,11 +121,14 @@ public sealed class DoorMenuFlags
 /// <c>:003c</c> is empty.</param>
 /// <param name="BumpOnRefusal">A refused step or failed try plays the bump (PoR DS:2622); Curse plays none.</param>
 /// <param name="MoveDelayMs">The move's CRT Delay after the step sound (Curse <c>:0813</c> Delay(50); PoR none).</param>
+/// <param name="Menu">A locked or barred face (2, 3) opens the Bash / Pick / Knock menu. False: it refuses as a wall does.</param>
 public sealed record DoorRuleSet(bool BashLockedAbove18, bool KnockBarredBySpell, bool SealWhenOnlyExit,
-    bool BumpOnRefusal, int MoveDelayMs)
+    bool BumpOnRefusal, int MoveDelayMs, bool Menu = true)
 {
     public static readonly DoorRuleSet Por = new(false, false, true, true, 0);
     public static readonly DoorRuleSet Cotab = new(true, true, false, false, 50);
+    /// <summary>Death Knights of Krynn (<c>tpov_0054:06ec</c>): only a face of passage 1 lets the party through; no menu.</summary>
+    public static readonly DoorRuleSet Dkk = Cotab with { Menu = false };
 }
 
 /// <summary>Result of one Bash / Pick / Knock choice.</summary>

@@ -8,6 +8,10 @@ public sealed partial class FightSpells
     /// <summary>CoK's spells (set by the CoK kit and the CoK camp).</summary>
     public bool Cok { get; init; }
 
+    /// <summary>Death Knights of Krynn v1.10 (backlog step 5): set together with <see cref="Cok"/>, whose routines run where the
+    /// two programs agree; a test for a Death Knights difference comes before the Champions one.</summary>
+    public bool Dkk { get; init; }
+
     /// <summary>
     /// <c>tpov_0088:2337</c>, the picks one by one (area modes 1-7): spells 0x17 and 0x31 count the caster (DS:6096) as
     /// already listed. Curse's <c>tpov_008d:2231</c> has no such test.
@@ -18,8 +22,8 @@ public sealed partial class FightSpells
     /// <summary><c>tpov_0088:2337</c>'s mode 5 cost of a target: <see cref="CotabBudgetCost"/>'s on CoK's record, by
     /// icon size +0xCF for 0x4F, else by the level byte +0xD6 (signed).</summary>
     public static int CokBudgetCost(int spell, EclCharacter t) => spell == 0x4F
-        ? t.Record[0xCF] switch { 1 => 1, 2 or 3 => 2, 4 => 4, _ => 0 }
-        : (sbyte)t.Record[0xD6] switch { 0 or 1 => 1, 2 => 2, 3 => 4, _ => 8 };
+        ? t[CreatureField.Size] switch { 1 => 1, 2 or 3 => 2, 4 => 4, _ => 0 }
+        : (sbyte)t[CreatureField.LevelHighest] switch { 0 or 1 => 1, 2 => 2, 3 => 4, _ => 8 };
 
     /// <summary>
     /// <c>tpov_00e6:29fe(spell)</c> on the current character (DS:6096), signed bytes; f = <c>tpov_00f7:0efb</c>
@@ -40,40 +44,41 @@ public sealed partial class FightSpells
             lvl = 0;
         else
         {
-            var r = cur.Record;
-            sbyte S(int o) => (sbyte)r[o];
-            if (S(0xF9) == 0 && S(0xFE) == 0 && S(0x100) < 9 && S(0xFD) < 8)
+            KrynnRecord r = cur.Record;
+            const int cleric = 0, ranger = 4, mage = 5, knight = 7; // the level bytes' classes
+            sbyte S(int cls) => (sbyte)r[CreatureField.Levels + cls];
+            if (S(cleric) == 0 && S(mage) == 0 && S(knight) < 9 && S(ranger) < 8)
                 lvl = 6;
             else
             {
                 int f = CokRecalc.SecondClassActive(r) ? 1 : 0;
-                sbyte L(int now) => (sbyte)(S(now) + S(now + 8) * f);
+                sbyte L(int cls) => (sbyte)(S(cls) + (sbyte)r[CreatureField.LevelsOld + cls] * f);
                 switch (castClass)
                 {
                     case 0 or 2:
                     {
-                        sbyte x = L(0xF9);
-                        lvl = (sbyte)(L(0x100) - 8);
+                        sbyte x = L(cleric);
+                        lvl = (sbyte)(L(knight) - 8);
                         if (lvl < x)
                             lvl = x;
                         break;
                     }
                     case 1:
-                        lvl = (sbyte)(L(0xFD) - 7);
+                        lvl = (sbyte)(L(ranger) - 7);
                         if (lvl < 1)
                             lvl = 0;
                         break;
                     case 3:
                     {
-                        sbyte x = L(0xFE);
-                        lvl = (sbyte)(L(0xFD) - 8);
-                        byte robe = r[CokMoons.RobeOffset];
-                        if (memory is not null && S(0xFE) > 0 && robe != 0) // no memory (a bare test): no moon
+                        sbyte x = L(mage);
+                        lvl = (sbyte)(L(ranger) - 8);
+                        byte robe = r[CreatureField.Robe];
+                        if (memory is not null && S(mage) > 0 && robe != 0) // no memory (a bare test): no moon
                         {
                             ushort phase = CokMoons.Phase(memory, robe);
                             if (phase == 0)
                                 x--;
-                            else if (phase == 2 && S(0xFE) > 5)
+                            else if (phase == 2 && S(mage) > 5)
                                 x++;
                         }
                         if (lvl < x)

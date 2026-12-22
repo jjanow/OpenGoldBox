@@ -1,0 +1,365 @@
+{
+"tpov_0032:000e": {
+"rules": true,
+"role": "vault: deposit and withdraw items and money"
+},
+"tpov_0038:01fc": {
+"rules": true
+},
+"tpov_0038:045f": {
+"rules": true
+},
+"tpov_003b:0dfc": {
+"rules": true,
+"role": "loot menu"
+},
+"tpov_003b:0eed": {
+"rules": true
+},
+"tpov_003e:0000": {
+"rules": true
+},
+"tpov_0054:0000": {
+"rules": true,
+"role": "Forward: step and door test"
+},
+"tpov_0054:00d4": {
+"rules": true,
+"role": "steps, doors and script switches"
+},
+"tpov_0054:018e": {
+"rules": true
+},
+"tpov_0054:0257": {
+"rules": true,
+"role": "explore command routine"
+},
+"tpov_0054:06ec": {
+"rules": true
+},
+"tpov_0057:0337": {
+"rules": true
+},
+"tpov_0057:0664": {
+"rules": true,
+"role": "camp Magic: spells memorised"
+},
+"tpov_0057:09c7": {
+"rules": true,
+"role": "camp Magic: Cast / Memorize"
+},
+"tpov_0057:0e9b": {
+"rules": true
+},
+"tpov_0057:1a34": {
+"rules": true
+},
+"tpov_0057:21df": {
+"rules": true
+},
+"tpov_0057:2779": {
+"rules": true
+},
+"tpov_0057:2a73": {
+"rules": true
+},
+"tpov_0057:2ebc": {
+"rules": true
+},
+"tpov_0057:3106": {
+"rules": true,
+"role": "camp menu"
+},
+"tpov_005a:0000": {
+"rules": true,
+"role": "character list scan for Add"
+},
+"tpov_005a:0443": {
+"rules": true
+},
+"tpov_005a:0abc": {
+"rules": true,
+"role": "character save (roster file)"
+},
+"tpov_005a:10d7": {
+"rules": true,
+"role": "character load and the import of a CoK character"
+},
+"tpov_005a:19a2": {
+"rules": true,
+"role": "monster loader (MON1CHA / WIZ / ITM / SPC)"
+},
+"tpov_005a:1d02": {
+"rules": true
+},
+"tpov_005a:1ef0": {
+"rules": true,
+"role": "game load, own or CoK save"
+},
+"tpov_005a:2808": {
+"rules": true,
+"role": "game save"
+},
+"tpov_005a:2e1d": {
+"rules": true,
+"role": "vault file read"
+},
+"tpov_005a:302d": {
+"rules": true,
+"role": "vault file write"
+},
+"tpov_0061:010b": {
+"rules": true,
+"role": "party menu / hall menu"
+},
+"tpov_0061:05c7": {
+"rules": true,
+"role": "character creation"
+},
+"tpov_0061:25d4": {
+"rules": true,
+"role": "Modify"
+},
+"tpov_0061:343c": {
+"rules": true,
+"role": "Add"
+},
+"tpov_0061:42d4": {
+"rules": true
+},
+"tpov_0061:4bea": {
+"rules": true
+},
+"tpov_0061:4da1": {
+"rules": true
+},
+"tpov_0061:4ea4": {
+"rules": true,
+"role": "training"
+},
+"tpov_0061:52cd": {
+"rules": true
+},
+"tpov_0061:58ec": {
+"rules": true
+},
+"tpov_0092:0751": {
+"rules": true
+},
+"tpov_0092:0c66": {
+"rules": true,
+"role": "View menu"
+},
+"tpov_0092:1dd7": {
+"rules": true
+},
+"tpov_0092:2a0a": {
+"rules": true
+},
+"tpov_0092:2e95": {
+"rules": true
+},
+"tpov_0092:2f47": {
+"rules": true
+},
+"tpov_009d:0020": {
+"rules": true
+},
+"tpov_009d:003a": {
+"rules": true
+},
+"tpov_009d:0054": {
+"rules": true
+},
+"tpov_00a3:016e": {
+"rules": true
+},
+"tpov_00a3:0a4e": {
+"rules": true,
+"role": "spell list pick (cast, memorise, scribe)"
+},
+"tpov_00a3:5622": {
+"rules": true,
+"role": "fills the spell routine table and part of the effect table"
+},
+"tpov_00c5:00c8": {
+"rules": true
+},
+"tpov_00c5:0185": {
+"rules": true
+},
+"tpov_00cf:03eb": {
+"rules": true,
+"role": "encumbrance"
+},
+"tpov_00cf:0e46": {
+"rules": true,
+"role": "stat recalculation"
+},
+"tpov_00cf:1241": {
+"rules": true
+},
+"tpov_00cf:2813": {
+"rules": true,
+"role": "healed amount"
+},
+"tpov_00cf:28bb": {
+"rules": true,
+"role": "count the two sides"
+},
+"tpov_00cf:325a": {
+"rules": true,
+"role": "find ranged ammunition"
+},
+"tpov_00cf:382c": {
+"rules": true
+},
+"tpov_00cf:38c7": {
+"rules": true
+},
+"tpov_00cf:39bd": {
+"rules": true
+},
+"tpov_00cf:24bc": {
+"rules": true,
+"role": "effect message"
+},
+"tpov_00e2:0000": {
+"rules": true,
+"role": "overland move"
+},
+"tpov_00c5:1f86": {
+"rules": true,
+"role": "gives an effect after a saving throw"
+},
+"tpov_00c5:13d4": {
+"rules": true
+},
+"tpov_00cf:2bf2": {
+"rules": true,
+"role": "Guard"
+},
+"tpov_00a3:0380": {
+"rules": true
+},
+"tpov_00a3:0f88": {
+"rules": true
+},
+"tpov_00a3:354a": {
+"rules": true
+},
+"tpov_00a3:547c": {
+"rules": true,
+"role": "is this item a scroll"
+},
+"tpov_00a3:552a": {
+"rules": true
+},
+"tpov_00fd:01a0": {
+"rules": true,
+"role": "line walk: start values"
+},
+"tpov_00fd:0247": {
+"rules": true,
+"role": "line walk: one step"
+},
+"tpov_009d:0891": {
+"rules": true
+},
+"tpov_0092:0efb": {
+"rules": true
+},
+"tpov_0092:1a28": {
+"rules": true
+},
+"tpov_0092:23a0": {
+"rules": true
+},
+"tpov_0092:26d0": {
+"rules": true
+},
+"tpov_0092:3193": {
+"rules": true
+},
+"tpov_0092:3454": {
+"rules": true
+},
+"tpov_0061:36ee": {
+"rules": true,
+"role": "takes a creature out of the party"
+},
+"tpov_0061:2394": {
+"rules": true,
+"role": "Drop a member"
+},
+"tpov_0061:249a": {
+"rules": true
+},
+"tpov_0102:0895": {
+"rules": true
+},
+"tpov_0102:08c6": {
+"rules": true
+},
+"tpov_0102:152e": {
+"rules": true,
+"role": "the arena tile under a body"
+},
+"tpov_0057:0dee": {
+"rules": true
+},
+"tpov_00cf:31cf": {
+"rules": true
+},
+"tpov_002f:2294": {
+"role": "opcode 0x2D CALL"
+},
+"tpov_002f:28d2": {
+"role": "opcode 0x3C: stock and open the shop"
+},
+"tpov_002f:2878": {
+"role": "opcode 0x2C: sound or music"
+},
+"tpov_002f:279f": {
+"role": "opcode 0x1F: journal entry line"
+},
+"tpov_002f:1b5f": {
+"role": "opcode 0x1D: wait for a key"
+},
+"tpov_002f:1b9e": {
+"role": "opcode 0x22: Yes / No"
+},
+"tpov_002f:2859": {
+"role": "opcode 0x23: clear the text, refresh the view, EXIT"
+},
+"tpov_002f:28c9": {
+"role": "opcode 0x29: nothing"
+},
+"tpov_002f:1933": {
+"role": "opcode 0x27 TREASURE"
+},
+"tpov_002f:1a76": {
+"role": "opcode 0x28 ROB"
+},
+"tpov_002f:11fd": {
+"role": "opcodes 0x2B, 0x31 HMENU"
+},
+"tpov_002f:25f1": {
+"role": "opcode 0x41 ADDEP"
+},
+"tpov_002f:0bed": {
+"role": "opcode 0x14"
+},
+"tpov_002f:237e": {
+"role": "camp call of PROGRAM 9 and the step loop"
+},
+"tpov_002f:23dd": {
+"role": "opcode 0x38 PROGRAM"
+},
+"tpov_0057:0023": {
+"role": "spells of a member that can be cast"
+},
+"tpov_009a:0145": {
+"role": "effect timers of a creature"
+}
+}

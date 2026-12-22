@@ -138,7 +138,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// <c>tpov_00af:0e3e</c>: [DS:4B2C] + 0x5A4 / +0x5A6, the $7C00 area; s221 K1), else PoR's $6DD2 / $6DD3.</summary>
     public static (ushort SafeTicks, ushort Percent) InterruptCells(EclMemory memory) =>
         memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
-            or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok
+            or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Dkk
             ? (CotabSafeTicksCell, CotabInterruptPercentCell) : (SafeTicksCell, InterruptPercentCell);
 
     /// <summary>
@@ -164,7 +164,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// docs/re/sotsb-town.md section 2) and CoK's (<c>tpov_00af</c>, the same routines on its offsets; checked by
     /// CokCampRestProgramTests, s221 K1): the camp follows Curse's rest routines where they differ (<see cref="PrepTick"/>).</summary>
     private bool Cotab => Memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
-        or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok;
+        or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Dkk;
 
     public CampState State { get; } = state;
     public CampSpells Spells { get; } = spells;
@@ -213,7 +213,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
 
     /// <summary>
     /// The rest loop as <see cref="Run(ICampRestUi, bool)"/>; with <paramref name="prepare"/> false no pending spell is
-    /// finished (Pools of Darkness's FIX sets DS:AE64 around its rests, and the rest's memorise and scribe steps
+    /// finished (Pools of Darkness's FIX sets DS:AE64 around its rests, Death Knights' DS:C46F, and the rest's memorise and scribe steps
     /// tpov_00b2:07c4 / :08a2 then do nothing and return 0, so each timer is reloaded with 0; the hourly step runs).
     /// </summary>
     public bool Run(ICampRestUi ui, bool quiet, bool prepare)
@@ -240,7 +240,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
             CampTime.Advance(Memory, State, CampTime.Minutes, 5, removeEffect);
             HealTick(ui, quiet);
             PrepTick(ui, prepare);
-            PrepBaseTick(ref tick, ui);
+            PrepBaseTick(ref tick, ui, prepare);
             var (safeCell, percentCell) = InterruptCells(Memory);
             ushort safe = Memory.Read(safeCell);
             if (safe > 0)
@@ -312,7 +312,7 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
     /// 0x2497E: every 12th tick (an hour), each member with record 0x2C above 0 (signed) loses one; reaching 0, its
     /// timer is set to 3 × the level of its first pending scroll spell, else of its first pending memorised spell.
     /// </summary>
-    private void PrepBaseTick(ref byte tick, ICampRestUi ui)
+    private void PrepBaseTick(ref byte tick, ICampRestUi ui, bool prepare = true)
     {
         if (++tick < 12)
             return;
@@ -326,8 +326,8 @@ public sealed class CampRest(EclMemory memory, CampState state, CampSpells spell
             if (c[CampSpells.PrepHours] != 0)
                 continue;
             bool done = true;
-            int lvl = Spells.FinishScribe(c, ref done, ui.Scribed);
-            if (lvl == 0)
+            int lvl = prepare ? Spells.FinishScribe(c, ref done, ui.Scribed) : 0;
+            if (lvl == 0 && prepare)
                 lvl = Spells.FinishMemorise(c, ref done, ui.Memorised);
             State.PrepTimers[i] = (byte)(lvl * 3);
         }

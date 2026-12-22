@@ -14,6 +14,9 @@ public sealed class SymbolSet
     private readonly byte[]?[] _tiles = new byte[]?[Blocks];
     private readonly int[] _counts = new int[Blocks];
 
+    /// <summary>Last symbol of each block where the program tests limits before it subtracts the base (Death Knights' DS:4404), else null.</summary>
+    private readonly int[]? _limits;
+
     /// <summary>First symbol number of blocks 0..4 (DS:2722, five words).</summary>
     public IReadOnlyList<int> Bases => _bases;
 
@@ -22,17 +25,22 @@ public sealed class SymbolSet
 
     /// <param name="bases">First symbol of blocks 0..4 (5 values, ascending).</param>
     /// <param name="rebaseThreshold">DS:272C.</param>
-    public SymbolSet(IReadOnlyList<int> bases, int rebaseThreshold)
+    /// <param name="limits">Death Knights' last symbol per block (docs/re/dkk-view3d.md section 2): a symbol belongs to the first
+    /// block whose limit is not below it, so block 0 may hold the symbols of blocks 1-3 too; null for the other games.</param>
+    public SymbolSet(IReadOnlyList<int> bases, int rebaseThreshold, IReadOnlyList<int>? limits = null)
     {
+        if (limits is not null && limits.Count != Blocks)
+            throw new ArgumentException($"{Blocks} block limits expected", nameof(limits));
         if (bases.Count != Blocks)
             throw new ArgumentException($"{Blocks} block bases expected", nameof(bases));
         for (int b = 1; b < Blocks; b++)
             if (bases[b] <= bases[b - 1])
                 throw new FormatException("symbol block bases must ascend");
-        if (bases[0] < 1)
+        if (bases[0] < 1 && limits is null) // with limits symbol 0 is tile 0 of block 0, still never drawn
             throw new FormatException("symbol 0 is never a tile");
         _bases = [.. bases];
         RebaseThreshold = rebaseThreshold;
+        _limits = limits is null ? null : [.. limits];
     }
 
     /// <summary>
@@ -49,7 +57,7 @@ public sealed class SymbolSet
     }
 
     /// <summary>Tiles in block <paramref name="block"/> may number at most the gap to the next block (block 4: 31 by the data).</summary>
-    public int Capacity(int block) => block < Blocks - 1 ? _bases[block + 1] - _bases[block] : 255;
+    public int Capacity(int block) => _limits is not null ? 256 : block < Blocks - 1 ? _bases[block + 1] - _bases[block] : 255;
 
     /// <summary>Sets the tiles of one block: <paramref name="pixels"/> holds count × 64 EGA indices, tile after tile.</summary>
     public void SetBlock(int block, byte[]? pixels)
@@ -71,6 +79,8 @@ public sealed class SymbolSet
     {
         if (symbol <= 0)
             return -1;
+        if (_limits is not null)
+            return Array.FindIndex(_limits, l => symbol <= l);
         for (int b = Blocks - 1; b >= 0; b--)
             if (symbol >= _bases[b])
                 return b == Blocks - 1 && symbol - _bases[b] >= Capacity(b) ? -1 : b;

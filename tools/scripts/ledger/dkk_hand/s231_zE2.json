@@ -1,0 +1,489 @@
+{
+"tpov_00a3:0000": {
+"ev": "ported: CokSpellLists.SpecialMemorised on the DKoK layout; read only [?]",
+"st": "P"
+},
+"tpov_00a3:0078": {
+"ev": "ported: CokSpellLists.DkkCanCast; DkkSpellProgramTests.The_castable_test_is_the_programs. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:016e": {
+"ev": "ported: shell list ShellMagic.ChooseSpell; read only",
+"st": "P"
+},
+"tpov_00a3:0380": {
+"ev": "ported: shell list (a row width); read only",
+"st": "P"
+},
+"tpov_00a3:054c": {
+"ev": "ported: CokSpellLists.Build on the DKoK layout; read only [?]",
+"st": "P"
+},
+"tpov_00a3:08a5": {
+"ev": "ported: CokSpellLists.DkkIdentifies; read only [?]",
+"st": "P"
+},
+"tpov_00a3:097e": {
+"ev": "ported: CokSpellLists.Scrolls; read only [?]",
+"st": "P"
+},
+"tpov_00a3:0a4e": {
+"ev": "ported: CokSpellLists.Build / Scrolls on the DKoK layout; read only [?]; the memorise side is lane C's",
+"st": "P"
+},
+"tpov_00a3:0e48": {
+"ev": "ported: FightSpells.Range; DkkSpellProgramTests.Casting_level_duration_and_range_are_the_programs. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:0ef5": {
+"ev": "ported: FightSpells.DkkDuration; DkkSpellProgramTests.Casting_level_duration_and_range_are_the_programs. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:0f88": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :0f88); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1182": {
+"ev": "ported: CampCast.PickFor; read only [?], trapped in the oracle. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1298": {
+"ev": "ported: FightSpells.CastNow; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves (run whole for effect 78, a cast by the computer; the player's side read only). In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "PoD's casting without its item spell 0x7C, id 0x73 -> 0x6C, and fixed picture 4; sounds one number higher; the memorised copy stays with bit 7 set for the next rest (tpov_00cf:17c4), as PoD; CoK empties the slot"
+},
+"tpov_00a3:1604": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1645": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1690": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:175d": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "the width argument is copied to a word first; same rule; sets the sight walk's range word (twice the length), which CoK and Curse leave unset"
+},
+"tpov_00a3:1b20": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1b20); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1cc6": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1cc6); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1d77": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1d77); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1daa": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1daa); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1de3": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1de3); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1e4d": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1e4d); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1f34": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1f34); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1f52": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1f52); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1f70": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1f70); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:1ff1": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :1ff1); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2010": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2010); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2044": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2044); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2100": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2100); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2208": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2208); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2292": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2292); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:22cf": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :22cf); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2326": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2326); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "id 17 Restoration (PoD 102): experience limit from DS:7A6C, 8 classes, DKoK's table rows (0xCC) and lower-case text; the class recalculation tpov_00e5:050b is Effects.DkkClassRecalc (lane R); Constitution above 19 counts as 19"
+},
+"tpov_00a3:258b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :258b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:25aa": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :25aa); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:25f1": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :25f1); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:271c": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :271c); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2763": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2763); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2781": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2781); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:279f": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :279f); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2839": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2839); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:283f": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :283f); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2882": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2882); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:28a1": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :28a1); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:28ce": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :28ce); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2916": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2916); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2934": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2bc9": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2bc9); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2d1b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2d1b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2d20": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2d20); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2d4e": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2d4e); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2d6c": {
+"ev": "ported: empty in the program; called by spell 39 only",
+"st": "P"
+},
+"tpov_00a3:2d7d": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2d7d); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:2d8e": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2d8e); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "id 40 Harm (PoD 56): magical damage (flags 8) = HP - 1d4; no disease effect 0x22 and no \"Diseased\" text after it; damage (HP - 1d4) as a byte: below 0 it wraps and kills; ours stops at 0 (original-bugs.md)"
+},
+"tpov_00a3:2dd7": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "a cloud above the caster is rolled with the last effect's level (DS:8954); ours takes the cloud's (original-bugs.md)"
+},
+"tpov_00a3:2e5c": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :2e5c); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:30e2": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :30e2); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:311b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :311b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3204": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3204); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3222": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3222); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3241": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3359": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3359); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:347b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :347b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3496": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:354a": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:37f8": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3848": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3848); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:396e": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :396e); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:398d": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :398d); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3aa1": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3aa1); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3ad3": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3ad3); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3b3e": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3b3e); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3bb9": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3bb9); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3c1b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3c1b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3c39": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3c39); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3c77": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3c77); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3c96": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3c96); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3cd1": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3cd1); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3e59": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3e59); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3f3b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3f3b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:3faf": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :3faf); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4037": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4037); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "id 71 Cure Critical: 3d8 + 3, for deity 4 (rec 0x23) 1d8 more; through the heal `00c5:206f`. CoK 66: 2d8 + 1 or + 3; Mishakal's 1d8 is drawn before the target count is looked at"
+},
+"tpov_00a3:40a6": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :40a6); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4109": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4109); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4160": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4160); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4196": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4196); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4248": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4248); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:42f1": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :42f1); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4391": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4391); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:43a2": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :43a2); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:43c0": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :43c0); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4439": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4439); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:44e6": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4566": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:468f": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P",
+"d": "moved by the computer: 1d2, 1 hot, 2 cold (CoK 1d10)"
+},
+"tpov_00a3:47fa": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :47fa); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:48ef": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :48ef); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4925": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4925); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4943": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4943); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4962": {
+"ev": "ported: FightSpells.DkkE2.cs; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4a04": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4a04); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4aaa": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4aaa); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4ad7": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4ad7); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4b50": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4b50); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4b7d": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4b7d); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4b9b": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4b9b); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4bd9": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4bd9); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4c8a": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4c8a); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4dd8": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4dd8); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4e81": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :4e81); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:4f97": {
+"ev": "ported: EffectHandlers.DkkE2.cs / Dkk.cs, FightSpells; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: the fight's trigger pass; P until the DKoK module opens a fight (lane H).",
+"st": "P"
+},
+"tpov_00a3:4fd3": {
+"ev": "ported: EffectHandlers.DkkE2.cs / Dkk.cs, FightSpells; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: the fight's trigger pass; P until the DKoK module opens a fight (lane H).",
+"st": "P"
+},
+"tpov_00a3:508c": {
+"ev": "ported: EffectHandlers.DkkE2.cs / Dkk.cs, FightSpells; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: the fight's trigger pass; P until the DKoK module opens a fight (lane H).",
+"st": "P"
+},
+"tpov_00a3:51cc": {
+"ev": "ported: EffectHandlers.DkkE2.cs / Dkk.cs, FightSpells; DkkSpellProgramTests.The_map_routines_and_monster_specials_leave_what_the_program_leaves. In play: the fight's trigger pass; P until the DKoK module opens a fight (lane H).",
+"st": "P"
+},
+"tpov_00a3:547c": {
+"ev": "ported: CokSpellLists.IsScroll (the same instructions); read only",
+"st": "P"
+},
+"tpov_00a3:54b1": {
+"ev": "ported: FightSpells.CokRemoveScrollSpell (the same instructions); read only",
+"st": "P"
+},
+"tpov_00a3:552a": {
+"ev": "ported: the cast line (text only); read only",
+"st": "P"
+},
+"tpov_00a3:5622": {
+"ev": "ported: FightSpells.DkkRoutines, EffectHandlers.DkkSpellUnitHandler; DkkSpellProgramTests.The_routine_table_is_the_programs. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+},
+"tpov_00a3:5c63": {
+"ev": "ported: FightSpells.DkkE2.cs (DkkRoutine :5c63); DkkSpellProgramTests.The_routines_leave_what_the_program_leaves. In play: FightSpells.CastNow (FightSpells.cs:508), camp CampCast.cs:154; P until the DKoK module opens (lane H).",
+"st": "P"
+}
+}

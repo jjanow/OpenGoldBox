@@ -34,13 +34,14 @@ public static class CokOverland
     public const byte MarkerBlock = 1, MarkerTransparent = 13;
 
     /// <summary>
+    /// (Death Knights' <c>tpov_00e2:0000</c> is the same on BIGPIC 0x70.)
     /// The 8 × 8 screen cell of the party marker (<c>tpov_0096:0005</c>, read s228): ($4BC3 + 1, $4BC4 + 1) while the
     /// big picture <paramref name="bigPicture"/> is the overland's in Champions; null otherwise. It does not blink. The
     /// program draws it after PICTURE 0x79, after a fight, on the script's CALL and with every step (the old cell put
     /// back first); the Client draws the whole screen each frame, so it is there whenever the map is.
     /// </summary>
     public static (int Column, int Row)? MarkerCell(EclMemory m, byte bigPicture) =>
-        bigPicture == MapPicture && SotsbPictures.IsCok(m)
+        SotsbPictures.IsCok(m) && bigPicture == SotsbPictures.OverlandId(m)
             ? ((m.Cell(CellX) ?? 0) + 1, (m.Cell(CellY) ?? 0) + 1)
             : null;
 

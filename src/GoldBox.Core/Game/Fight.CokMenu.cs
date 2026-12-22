@@ -5,7 +5,7 @@ public sealed partial class FightMenu
 {
     /// <summary>CoK <c>tpov_0058:08d5</c>: the memorised-spell scan runs over bytes 0x1E..0x57 (slots 0..0x39; Curse
     /// 0..0x53).</summary>
-    public const int CokSpellSlotsLast = 0x39;
+    private int CokSpellSlotsLast => CokSpellLists.Slots(KrynnRecord.LayoutOf(Creature)) - 1;
 
     /// <summary>
     /// CoK <c>tpov_0058:08d5</c>'s Turn test past the cleric levels (the same as Curse's): combat record +0x11 below

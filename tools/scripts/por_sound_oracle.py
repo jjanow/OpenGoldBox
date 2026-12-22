@@ -73,6 +73,11 @@ GAMES = {
     0x12C5: {'game': 'cok', 'init': 0x0105, 'command': 0x0020, 'suspend': 0x00DA, 'mode': 0x577A, 'saved': 0x577B,
              'flag': 0x577C, 'gate': 0x0156, 'tune': 0x0148,
              'modes': {'speaker': 4, 'tandy': 3, 'off': 5, 'adlib': 2}},
+    # Death Knights v1.10 (sound.md, the Death Knights section): Champions' driver, 0x31 bytes lower; the entries are the
+    # driver segment's own (the unit around them is in the root code, dkk_sound_oracle.py).
+    0x1294: {'game': 'dkk', 'init': 0x00D4, 'command': 0x0000, 'suspend': 0x00A9, 'mode': 0x987E, 'saved': 0x987F,
+             'flag': 0x9896, 'gate': 0x0125, 'tune': 0x0117,
+             'modes': {'speaker': 4, 'tandy': 3, 'off': 5, 'adlib': 2}},
 }
 # Curse's mode numbers (DS:5C04); PoR's are in CommandOracle.
 COTAB_MODES = {'speaker': 0, 'tandy': 1, 'off': 2}
@@ -506,7 +511,7 @@ def main(argv):
     if '--commands' in argv:
         argv = [a for a in argv if a != '--commands']
         n = int(argv[3]) if len(argv) > 3 else 300
-        cotab = SoundOracle(argv[1]).drv['game'] in ('cotab', 'sotsb', 'cok')
+        cotab = SoundOracle(argv[1]).drv['game'] in ('cotab', 'sotsb', 'cok', 'dkk')
         res = run_cotab_commands(argv[1], n) if cotab else run_commands(argv[1], n)
         with open(argv[2], 'w') as f:
             json.dump(res, f, indent=0, sort_keys=True)

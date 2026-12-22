@@ -38,6 +38,12 @@ public class CokCombatMapProgramTests
         }
     }
 
+    /// <summary>An oracle fact that also reads the game's own tables.</summary>
+    public sealed class OracleGameFactAttribute : FactAttribute
+    {
+        public OracleGameFactAttribute() => Skip = new OracleFactAttribute().Skip ?? (CokData.Present ? null : CokData.SkipReason);
+    }
+
     private static readonly Lazy<JsonElement> Root = new(() => JsonDocument.Parse(File.ReadAllText(File_!)).RootElement);
 
     private static CombatTables NoTables() => new(new byte[0x400], new byte[64], new byte[16], new byte[16],
@@ -138,7 +144,7 @@ public class CokCombatMapProgramTests
 
     /// <summary>The round start's cast test <c>tpov_0088:0000</c> (<see cref="CombatMap.CastBlockedCok"/>): the probe
     /// at the creature's own cells with one byte for slot and terrain; byte 2 of the result is the 0x1E flag.</summary>
-    [OracleFact]
+    [OracleGameFact]
     public void Cast_block_matches_tpov_0088_0000_probe()
     {
         var kit = CokFight.Kit(CokData.Open())!;

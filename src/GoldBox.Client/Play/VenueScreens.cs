@@ -78,7 +78,7 @@ public static partial class VenueScreens
         if (t.Sotsb)
             return [.. t.Treasure.Select(it => SotsbShop.ListRow(t.StoredItemName(it), SotsbShop.Price(SotsbShop.Value(it), cls)))];
         if (t.CokItemRules) // CoK's list tpov_004a:004e (steel prices by the class, a value 0 shown as 1)
-            return [.. t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it), CokShop.ListPrice(it, cls)))];
+            return [.. t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it), t.Dkk ? DkkShop.Price(it, cls) : CokShop.ListPrice(it, cls)))];
         if (t.Cotab)
             return [.. t.Treasure.Select(it => CotabVenues.ListRow(t.StoredItemName(it), CotabVenues.ListPrice(CotabVenues.Value(it), cls)))];
         return [.. t.Treasure.Select(it => PriceRow(t.StoredItemName(it), it))];
@@ -200,9 +200,10 @@ public static partial class VenueScreens
     {
         var all = t.Sotsb
             ? (t.TempleNames is { Count: SotsbTemple.Rows } own ? own : SotsbCures)
+            : t.Dkk ? DkkCureNames(t)
             : t.TempleNames ?? (t.Cotab ? CotabCures : OurCures);
         var names = all.Select(n => n.ToUpperInvariant()).ToList();
-        int entries = t.Sotsb ? SotsbTemple.Rows - 1 : t.Cotab ? CotabVenues.HealRows : 9; // PoR's 10th row leaves
+        int entries = t.Sotsb ? SotsbTemple.Rows - 1 : t.Dkk ? DkkTemple.Rows : t.Cotab ? CotabVenues.HealRows : 9; // PoR's 10th row leaves
         var rule = GoldBox.Core.Shell.Rules1992.RepairRule.Totsf;
         return new TempleVenue
         {
@@ -221,6 +222,8 @@ public static partial class VenueScreens
                 string who = c.Name.ToUpperInvariant();
                 if (t.Sotsb)
                     new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Run((SotsbTemple.Cure)i, c);
+                else if (t.Dkk)
+                    DkkHeal(t, c, i);
                 else if (t.CokItemRules) // CoK's kit: its own temple tpov_0044 on CoK's record (VenueScreens.Cok.cs)
                     CokHeal(t, c, names, who, i);
                 else if (t.Cotab)
@@ -236,6 +239,8 @@ public static partial class VenueScreens
                 var party = t.Party.Members;
                 if (t.Sotsb)
                     new SotsbTemple(t.Random, new SotsbTempleScreen(t)) { ClassLevels = t.Effects?.SotsbClassLevels }.Repair(party, rule);
+                else if (t.Dkk)
+                    DkkRepair(t, rule);
                 else if (t.CokItemRules) // CoK's kit: its own entries on CoK's record (VenueScreens.Cok.cs)
                     CokRepair(t, names, rule);
                 else if (t.Cotab && t.Effects is { } fx)
@@ -446,8 +451,8 @@ public static partial class VenueScreens
             t.ShowWindow(null);
         }
         Summary(t, outcome, duel);
-        // SotSB's step runs its loot menu tpov_0072:0fb0 only with money or items left (DS:59C2 / 59C3)
-        if (!t.Sotsb || t.PoolHasMoney || t.Treasure.Count > 0)
+        // SotSB's step runs its loot menu tpov_0072:0fb0 (Death Knights' tpov_003b:0eed) only with money or items left (DS:59C2 / 59C3)
+        if (!(t.Sotsb || t.Dkk) || t.PoolHasMoney || t.Treasure.Count > 0)
             LootMenu(t);
     }
 
@@ -505,6 +510,8 @@ public static partial class VenueScreens
             lines.Add(new WindowLine(1, 5, GameText.Cat(t.Text[duel ? Msg.DuelistReceives : Msg.EachReceives], share)));
             lines.Add(new WindowLine(1, 7, t.Text[Msg.ExperiencePoints]));
         }
+        if (outcome.TreasureLine) // Death Knights' row 10, after the fled line emptied the pool
+            lines.Add(new WindowLine(1, 10, t.Text[t.PoolHasMoney || t.Treasure.Count > 0 ? Msg.FoundTreasure : Msg.DkkNoTreasure]));
         t.ShowWindow(lines);
         d.MenuKey(t.Text[Msg.PressEnter], t.Text.Original(Msg.PressEnter));
         t.ShowWindow(null);

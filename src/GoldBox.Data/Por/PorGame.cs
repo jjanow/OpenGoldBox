@@ -107,6 +107,7 @@ public sealed partial class PorGame
             Cotab = kit is { Program: FightProgram.Cotab, Sotsb: false },
             // CoK's kit runs Curse's engine with CoK's handler table DS:6B94 (EffectHandlers.CokTable) outside fights too.
             Cok = kit is { Cok: true },
+            Dkk = kit is { Dkk: true }, // DKoK's handler table DS:BE7E (EffectHandlers.DkkTable)
             CotabClassLevels = kit?.CotabClassLevels,
             Sotsb = content.Game == Games.GameProfiles.Sotsb, // SotSB's handler table and heal (the temple's removals, the camp)
             // SotSB's ability recalculation tpov_0145:16c0 reads its class table DS:4CA9 (the temple, the item handler).
@@ -193,7 +194,8 @@ public sealed partial class PorGame
             Encounter.FightBuilder = state =>
             {
                 var fight = kit.Create(memory, state, Rng.Next,
-                    PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap), player.FightMenu,
+                    PorFight.Area(memory, (Encounter.Map as MapPlanes)?.Planes, Vm.CurrentScript, state.Duel, content.NoWrapOffMap,
+                        kit.Dkk ? Vm.PodSetup.Extra : 0), player.FightMenu, // DKoK DS:C4CC, SETUP MONSTER's sides
                     time: Camp, deferStartEffects: player.FightMenu is not null); // the aura messages on the combat screen
                 // The LEVEL's to-hit term (the 1992 rule, standard in every game): the level LOADMON's scaling reads.
                 fight.State.Difficulty = Encounter.Difficulty();
@@ -216,8 +218,10 @@ public sealed partial class PorGame
         front.Target = Encounter;
         if (content.Game == GameProfiles.Cotab)
             WireCotab();
-        if (content.Game == GameProfiles.Cok || kit is { Cok: true })
+        if (content.Game == GameProfiles.Cok || content.Game == GameProfiles.Dkk || kit is { Cok: true })
             WireCok(kit); // the level word, CoK's recalculations and item handler (PorGame.Cok.cs)
+        if (content.Game == GameProfiles.Dkk)
+            WireDkk(); // PorGame.Dkk.cs
         // SotSB's LoadChar / ADDNPC / DESTROY ITEMS recalculations read the program's data segment: a game folder's
         // START.EXE, or an imported module's rules files (SotsbRecalcRules; without them the hooks stay unset).
         if (content.Game == GameProfiles.Sotsb)
@@ -716,6 +720,11 @@ public sealed partial class PorGame
     {
         if (Loop.Map is not { } map)
             return;
+        if (DkkPictures.Applies(Memory))
+        {
+            DrawDkkView(f, x, y, areaMap, map);
+            return;
+        }
         var p = Memory.Position;
         if (areaMap)
             ViewRaster.DrawAreaMap(f, x, y, View3D.ComposeAreaMap(map, p.X, p.Y, p.Facing, Art.Symbols.Bases[4]), Art.Symbols);
@@ -781,6 +790,7 @@ public sealed partial class PorGame
         public Action? BeforeCombat { get; init; }
         public void Print(string text, bool clearFirst) => Target.Print(text, clearFirst);
         public void PrintReturn() => Target.PrintReturn();
+        public void Sound(bool music, byte number) => Target.Sound(music, number);
         public void ClearBox() => Target.ClearBox();
         public void Delay() => Target.Delay();
         public void ExperienceMessage(string? memberName) => Target.ExperienceMessage(memberName);

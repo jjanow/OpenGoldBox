@@ -33,7 +33,7 @@ public sealed partial class CharactersScreen
         }, title, defaultLabel: null, newFolderName: "characters", writable: writable));
 
     /// <summary>The rules check of a game's characters; null when its program is not there or no check exists for the game
-    /// (Silver Blades and Pools of Darkness).</summary>
+    /// (Silver Blades, Pools of Darkness and Death Knights).</summary>
     private IRulesCheck? RulesFor(string format)
     {
         switch (format)
@@ -94,6 +94,7 @@ public sealed partial class CharactersScreen
             {
                 CotabCharacterCodec.FormatId => "RULES NOT CHECKED: NO CURSE PROGRAM (START WITH --COTAB DIR).",
                 CokCharacterCodec.FormatId => "RULES NOT CHECKED: CHAMPIONS OF KRYNN IS NOT IN THE GAME LIBRARY.",
+                DkkCharacterCodec.FormatId => "RULES NOT CHECKED: THERE IS NO CHECK FOR DEATH KNIGHTS OF KRYNN.",
                 _ => "RULES NOT CHECKED: NO POR PROGRAM.",
             }), "WRITE AS:"], null);
         var issues = check.Check(c);

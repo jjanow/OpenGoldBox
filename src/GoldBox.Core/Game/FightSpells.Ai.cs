@@ -42,7 +42,7 @@ public sealed partial class FightSpells
         }
         var (cx, cy) = map.Position(caster);
         EclCharacter? best = null;
-        byte bestHp = 0xFF;
+        int bestHp = int.MaxValue;
         EclCharacter? body = null;
         for (int dir = 0; dir <= 8; dir++)
         {
@@ -52,12 +52,12 @@ public sealed partial class FightSpells
             {
                 if (map.SlotCreature(slot) is not { } c)
                     continue;
-                if (c[FightRules.Hostile] != caster[FightRules.Hostile] || c[FightRules.Hp] >= c[MaxHp])
+                if (c[FightRules.Hostile] != caster[FightRules.Hostile] || c.Hp >= c.HpMax)
                     continue;
-                if (c[FightRules.Hp] < bestHp || (ReferenceEquals(c, caster) && c[FightRules.Hp] < c[MaxHp] >> 1))
+                if (c.Hp < bestHp || (ReferenceEquals(c, caster) && c.Hp < c.HpMax >> 1))
                 {
                     best = c;
-                    bestHp = c[FightRules.Hp];
+                    bestHp = c.Hp;
                 }
             }
             else if (CombatMap.IsBodyGround(ground, fight.Sotsb)) // SotSB tpov_00c9:1b5d: 0x1E or 0x1C
@@ -163,6 +163,8 @@ public sealed partial class FightSpells
     public bool PickAuto(Fight fight, EclCharacter caster, int spell)
     {
         Bind(fight);
+        if (Dkk && fight.DkkAim is { } aim)
+            return PickAutoDkk(aim, spell); // DKoK tpov_0089:1ff7 (FightSpells.DkkAim.cs)
         Targets.Clear();
         Effects.Cells.MultiTarget = 0;
         AimedSquare = SquareOf(fight, caster);
@@ -339,7 +341,9 @@ public sealed partial class FightSpells
     /// <summary>The same test on the generator alone (the camp's use, <see cref="CampCast.UseItem"/>).</summary>
     public static bool CanReadScrollCotab(EclCharacter user, Func<ushort, ushort> random)
     {
-        int old = FirstClassCotab(user, CreatureField.LevelsOld), now = FirstClassCotab(user, CreatureField.Levels);
+        // Death Knights (tpov_0092:1dd7) looks at the levels only.
+        bool levelsOnly = ReferenceEquals(user.Layout, CreatureLayout.Dkk);
+        int old = levelsOnly ? 0x11 : FirstClassCotab(user, CreatureField.LevelsOld), now = levelsOnly ? 0x11 : FirstClassCotab(user, CreatureField.Levels);
         if (old == 5 || now == 5 || old == 0 || now == 0)
             return true;
         if ((sbyte)user[CreatureField.Levels + 5] >= 1 || (sbyte)user[CreatureField.Levels] >= 1)
@@ -385,7 +389,7 @@ public sealed partial class FightSpells
     /// </summary>
     public static void RemoveScrollSpell(EclCharacter user, byte[] scroll, int spell)
     {
-        if (ReferenceEquals(user.Layout, CreatureLayout.Cok))
+        if (KrynnRecord.IsKrynn(user)) // Death Knights' tpov_00a3:54b1 is the same
         {
             CokRemoveScrollSpell(user, scroll, (byte)spell);
             return;

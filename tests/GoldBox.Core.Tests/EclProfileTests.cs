@@ -19,7 +19,7 @@ public class EclProfileTests
         Assert.Null(EclProfiles.ForVm(null)); // no vm = no ECL VM (module-format.md §4)
         Assert.True(EclProfiles.TryGet("ecl-por-1.3", out var p));
         Assert.Same(EclProfiles.Por13, p);
-        Assert.Equal(["ecl-por-1.3", "ecl-sotsb-1.3", "ecl-cotab-1.3", "ecl-cok-1.2", "ecl-pod-1.10"], EclProfiles.Names);
+        Assert.Equal(["ecl-por-1.3", "ecl-sotsb-1.3", "ecl-cotab-1.3", "ecl-cok-1.2", "ecl-dkk-1.10", "ecl-pod-1.10"], EclProfiles.Names);
     }
 
     [Theory]

@@ -11,8 +11,9 @@ namespace GoldBox.Core.Ecl;
 /// </summary>
 public static class CokExploreRolls
 {
-    /// <summary>Record offsets the two routines read (cok-records.md).</summary>
-    public const int Ac = 0x18D, SaveBonus = 0x17C, Saves = 0xD0, MagicUserLevel = 0xFE, Robe = 0x5E;
+    /// <summary>Record fields the two routines read (cok-records.md).</summary>
+    public static readonly CreatureRef Ac = CreatureField.Ac, SaveBonus = CreatureField.SaveBonus,
+        Saves = CreatureField.Saves.PastEnd, MagicUserLevel = CreatureField.Levels + 5, Robe = CreatureField.Robe;
 
     /// <summary>The moon phase words: region-0 variable $4CF8 + robe (area offset 0x3F0 + 2 robe, docs/re/cok-moons.md
     /// section 2); phase 0 low sanction, 2 high sanction.</summary>

@@ -26,9 +26,8 @@ public interface ICokItemsCalls
 public static class CokItems
 {
     /// <summary>Record bytes: race, robe (1 White, 2 Red, 3 Black), usability mask, hands in use, computer-controlled.</summary>
-    public const int Race = 0x5A, Robe = 0x5E, ClassMask = 0x11A, Hands = 0x17B, Auto = 0x18B;
-    /// <summary>The 13 equipment far pointers (0 weapon … 9 / 10 rings, 11 arrows, 12 bolts).</summary>
-    public const int EquipmentPointers = 0x147;
+    public static readonly CreatureField Race = CreatureField.Race, Robe = CreatureField.Robe,
+        ClassMask = CreatureField.ItemUsability, Hands = CreatureField.HandsUsed, Auto = CreatureField.AutoCombat;
     /// <summary>DS:5886: the ITEMS table (16 bytes a type: 0 slot, 1 hands, 13 class bits); the file past its two-byte
     /// header.</summary>
     public const int ItemTableDs = 0x5886;
@@ -42,7 +41,7 @@ public static class CokItems
 
     /// <summary>The message Ready prints (CoK <c>tpov_00e6:1827</c>; the CS strings at <c>tpov_00a8:1e41</c>.. in this
     /// order).</summary>
-    public enum Message { None, Cursed, WrongClass, AlreadyUsing, HandsFull, WrongOrder, KenderOnly }
+    public enum Message { None, Cursed, WrongClass, AlreadyUsing, HandsFull, WrongOrder, KenderOnly, ThiefLevel }
 
     /// <summary>What Ready did: the program's code (0 readied, 1 class, 2 slot, 3 hands, 4 order, 5 kender; -1 for a
     /// readied item: unreadied or cursed), the message and for <see cref="Message.AlreadyUsing"/> the item named.</summary>
@@ -55,6 +54,7 @@ public static class CokItems
             Message.WrongClass => ReadyRefusal.WrongClass,
             Message.WrongOrder => ReadyRefusal.WrongOrder,
             Message.KenderOnly => ReadyRefusal.KenderOnly,
+            Message.ThiefLevel => ReadyRefusal.ThiefLevel,
             Message.AlreadyUsing => ReadyRefusal.SlotTaken,
             _ => Code == 3 ? ReadyRefusal.HandsFull : ReadyRefusal.None,
         };
@@ -81,7 +81,7 @@ public static class CokItems
         Action<bool, byte[]>? handler)
     {
         bool magic = item[0x3E] > 0x7F;
-        byte[] r = c.Record;
+        KrynnRecord r = c.Record;
         if (item[0x34] != 0)
         {
             if (item[0x36] != 0)
@@ -103,8 +103,11 @@ public static class CokItems
         }
         else if (slot == 9 && equipment[10] is not null)
             code = 2;
-        if (t == OrderType && !(r[Robe] == 1 && (item[0x35] & 0x20) != 0) && !(r[Robe] == 2 && (item[0x35] & 0x10) != 0))
-            code = 4;
+        // Death Knights (tpov_0092:1717): a thief of level 10 readies either order's items, one below it gets code 6.
+        int thief = r.Layout == CreatureLayout.Dkk ? (sbyte)r[CreatureField.Levels + 6] : 0;
+        if (t == OrderType && !(r[Robe] == 1 && (item[0x35] & 0x20) != 0) && !(r[Robe] == 2 && (item[0x35] & 0x10) != 0)
+            && thief < 10)
+            code = thief > 0 ? 6 : 4;
         if (t == KenderType && r[Race] != Kender)
             code = 5;
         if (t == ArrowType && equipment[11] is not null)
@@ -137,6 +140,8 @@ public static class CokItems
                 return new(3, quiet ? Message.None : Message.HandsFull, null);
             case 4:
                 return new(4, Message.WrongOrder, null);
+            case 6:
+                return new(6, Message.ThiefLevel, null);
             default:
                 return new(5, Message.KenderOnly, null);
         }
@@ -212,7 +217,7 @@ public sealed class CokItemCalls(EffectHandlers effects, Action<string>? notPort
     public Action<string>? NotPorted { get; } = notPorted;
 
     public void ItemEffect(EclCharacter c, byte[] item, byte id, bool removed) =>
-        effects.CallHandler(ItemPowerHandler, c, item, removed);
+        effects.CallHandler(effects.ItemPowerId, c, item, removed);
 
     public void Strength(EclCharacter c) => CokAbilities.Recalculate(0, c, effects.CotabClassLevels, effects);
 

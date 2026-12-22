@@ -154,7 +154,27 @@ public static class PorRulesProfiles
         TurnUndeadFirstColumn = 0, TurnUndeadColumns = GoldBox.Data.Cok.CokFightTables.TurnUndeadColumns,
     };
 
-    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12];
+    /// <summary>
+    /// Death Knights of Krynn DOS v1.10 (docs/re/dkk-program-tables.md section 3): CoK's shapes taken to level 18 and 8 spell
+    /// levels, with an eleventh experience row (the paladin); 114 spell ids; the turning table in PoD's shape. No random items:
+    /// the program has no maker.
+    /// </summary>
+    public static PorRulesProfile Dkk110 { get; } = new("dkk-1.10",
+    [
+        SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
+        AiStepsDocument.RelativePath, CreationDocument.RelativePath, TurnUndeadDocument.RelativePath,
+        CombatMapDocument.RelativePath,
+    ], SpellCount: 114)
+    {
+        ExperienceStride = 0xCC, ExperienceLastLevel = 18, ExperienceRows = 11, Thac0Levels = 19, SaveStride = 0x5A,
+        SaveLastLevel = 18, ThiefLastLevel = 18, Classes = 8, ThiefFirstRace = 0, ThiefLastRace = 6, CreationFirstRace = 0,
+        CreationLastRace = 6, CreationRowSize = 15, SlotGainLastLevel = 18, SlotGainSpellLevels = 8,
+        CombatMap = GoldBox.Data.Dkk.DkkFightTables.CombatMap110,
+        TurnUndeadStride = GoldBox.Data.Dkk.DkkFightTables.TurnUndeadStride, TurnUndeadLastRow = GoldBox.Data.Dkk.DkkFightTables.TurnUndeadLastRow,
+        TurnUndeadFirstColumn = 0, TurnUndeadColumns = GoldBox.Data.Dkk.DkkFightTables.TurnUndeadColumns,
+    };
+
+    public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12, Dkk110];
 
     /// <summary>The profile <paramref name="name"/> names; null = <c>por-1.3</c> (as a module with no <c>vm</c>; whether module format 1.0 requires the name is backlog step 11).</summary>
     /// <exception cref="UnknownRulesProfileException">No such profile.</exception>

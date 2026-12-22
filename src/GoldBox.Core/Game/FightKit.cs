@@ -125,11 +125,13 @@ public sealed partial class FightKit
         IFightMenuChooser? chooser = null, IFightItemScreens? screens = null, CampState? time = null,
         bool deferStartEffects = false)
     {
-        var map = new CombatMap(Tables) { Sotsb = Sotsb, Pod = Pod, Cok = Cok, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Cok = Cok, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        var map = new CombatMap(Tables) { Sotsb = Sotsb, Pod = Pod, Cok = Cok, Dkk = Dkk, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Cok = Cok, Dkk = Dkk, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
         if (Pod)
             effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)
         effects.SotsbSpellTable = SotsbSpellBytes;
+        if (Cok)
+            (effects.DkkTraining, effects.DkkClassRecalc) = (CokTraining, CokRecalc is { } r ? r.Class : null); // the level drain; read by DKoK only
         if (Cok)
             effects.SpellTable = Spells; // DS:31B9..: handler 71 (tpov_0065:23a4) reads the spell's area byte (s221 D8: unset, it read 0)
         effects.SotsbAgeChanged = memory.SotsbAgeChanged; // SotSB DS:7D44 is the game's (a year carried before the fight)
@@ -166,6 +168,7 @@ public sealed partial class FightKit
             Sotsb = Sotsb,
             Pod = Pod,
             Cok = Cok,
+            Dkk = Dkk,
         };
         effects.LeaveMap = c => map.Remove(c, shown: true);
         if (CokRecalc is { } cokRecalc)
@@ -180,6 +183,8 @@ public sealed partial class FightKit
             Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, CotabExperienceRows = CotabExperienceRows,
             Pod = Pod, // PoD's spell unit tpov_00bb (FightSpells.Pod*.cs)
             Cok = Cok,
+            Dkk = Dkk,
+            DkkProgramByte = DkkProgramByte,
         };
         effects.Attach(fight);
         if (Pod)
@@ -188,12 +193,16 @@ public sealed partial class FightKit
         {
             fight.ReadyItem = (c, item) => CokItems.ReadyInFight(c, item, fight.Items, ItemHandler); // the WEAPON SETS swaps
             WireCokTurn(fight, ai); // FightKit.CokTurn.cs: tpov_0088:12b7 / :14a2
+            if (Dkk)
+                WireDkkAim(fight, map); // Fight.DkkAim.cs: tpov_0089:1ff7, :3fd5, :44f8
         }
         WireClock(fight, effects, time ?? new CampState());
         if (Pod)
             WirePodClock(fight, effects, time ?? new CampState());
         if (Pod) // PoD tpov_005f:010e: tpov_00a1:4943 (who is under the AI, a paladin's command of NPCs) before the start
             PodLeadership.Apply(fight.List, c => FightSpells.PodClassLevel(c, PodLeadership.PaladinClass), random);
+        if (Dkk) // DKoK tpov_004b:00ec: tpov_0089:4acf, the knights' leadership, before the start
+            fight.DkkLeadershipShown = DkkLeadership.Apply(fight.List, random);
         FightPlacement.Start(fight, map, area, deferStartEffects);
         return fight;
     }

@@ -42,6 +42,10 @@ public static class CokMoons
     /// 0x0E / 0x1E).</summary>
     public static readonly (byte Base, byte X)[] Icons = [(0x0A, 8), (0x06, 0x13), (0x0E, 0x1E)];
 
+    /// <summary>Death Knights of Krynn's (<c>tpov_009a:0000</c>): 0x100 + base + phase, the same columns.</summary>
+    public const int DkkIconFirst = 0x100;
+    public static readonly (byte Base, byte X)[] DkkIcons = [(0x15, 8), (0x0D, 0x13), (0x11, 0x1E)];
+
     /// <summary>The moon names, by robe 1..3.</summary>
     public static readonly string[] Names = ["Solinari", "Lunitari", "Nuitari"];
 
@@ -49,10 +53,10 @@ public static class CokMoons
     public static readonly string[] Robes = ["White", "Red", "Black"];
 
     /// <summary>The magic-user level byte the moon readers test first (a character with none gets no moon).</summary>
-    public const int MageLevelOffset = 0xFE;
+    public static readonly CreatureRef MageLevel = CreatureField.Levels + 5;
 
     /// <summary>The robe byte (0: no order, a rogue mage: no moon).</summary>
-    public const int RobeOffset = 0x5E;
+    public static readonly CreatureRef Robe = CreatureField.Robe;
 
     /// <summary>The phase word of robe <paramref name="robe"/> (any byte, as the readers index it).</summary>
     public static ushort Phase(EclMemory memory, int robe) => memory.Read((ushort)(PhaseCellBase + robe));
@@ -87,9 +91,10 @@ public static class CokMoons
         ushort phase = memory.Read(phaseCell);
         phase = phase < 3 ? (ushort)(phase + 1) : (ushort)0;
         memory.Write(phaseCell, phase);
-        var (b, x) = Icons[moon - 1];
+        bool dkk = memory.Profile.Handlers == Ecl.Profiles.EclHandlerSet.Dkk;
+        var (b, x) = (dkk ? DkkIcons : Icons)[moon - 1];
         memory.Write(counterCell, 0);
-        return new KrynnMoonIcon(IconFirst + (byte)(phase + b), x); // the byte sum, then + 0x114
+        return new KrynnMoonIcon((dkk ? DkkIconFirst : IconFirst) + (byte)(phase + b), x); // the byte sum, then + 0x114
     }
 
     /// <summary><c>tpov_00af:0143</c>: the midnight advance, Solinari, Lunitari, Nuitari each stepped once.</summary>
@@ -136,7 +141,7 @@ public static class CokMoons
     /// <summary>The moon a character draws on: its robe when it has a magic-user level (signed byte above 0) and an order,
     /// else null (<c>tpov_009a:0cbb</c>, <c>tpov_00db:116d</c>, <c>tpov_00e6:2b75</c> all skip such a character).</summary>
     public static int? MoonOf(EclCharacter c) =>
-        (sbyte)c[MageLevelOffset] > 0 && c[RobeOffset] != 0 ? c[RobeOffset] : null;
+        (sbyte)c[MageLevel] > 0 && c[Robe] != 0 ? c[Robe] : null;
 
     /// <summary>Memorize's additional spells by phase (<c>tpov_009a:0cbb</c>: waxing 1, high sanction 2, else 0).</summary>
     public static int SpellBonus(ushort phase) => phase switch { 1 => 1, 2 => 2, _ => 0 };

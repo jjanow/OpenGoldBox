@@ -90,15 +90,17 @@ public sealed partial class EclMemory
     /// </summary>
     public static int CokSecondClassActive(EclCharacter c)
     {
+        if (c.Layout?.Has(CreatureField.LevelAtChange) != true)
+            return 0; // the Death Knights record has no such byte (no second class)
         int level = 0;
-        if (c[0x5A] == 6)
+        if (c[CreatureField.Race] == 6)
         {
             int i = 0;
-            while (i < 7 && c[0xF9 + i] == 0)
+            while (i < 7 && c[CreatureField.Levels + i] == 0)
                 i++;
-            level = (sbyte)c[0xF9 + i];
+            level = (sbyte)c[CreatureField.Levels + i];
         }
-        return level > (sbyte)c[0xD7] ? 1 : 0;
+        return level > (sbyte)c[CreatureField.LevelAtChange] ? 1 : 0;
     }
 
     /// <summary>CoK writer cases (OVR 0x9641), after the cell is stored. Record cases write the current character.</summary>

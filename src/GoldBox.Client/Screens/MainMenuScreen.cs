@@ -27,8 +27,16 @@ namespace GoldBox.Client.Screens;
 /// </summary>
 public sealed class MainMenuScreen : IScreen
 {
-    /// <summary>Five games of two lines from row 4 and the last four rows end on row 17; the note is below them.</summary>
-    internal const int FirstRow = 4, NoteRow = 18, NoteRows = 6, Width = 36;
+    internal const int FirstRow = 4, Width = 36;
+
+    /// <summary>The note's first row under <paramref name="games"/> games of two lines and the last four rows, and its rows down to the
+    /// frame: 18 and 6 with five games, 20 and 4 with six.</summary>
+    internal static (int Row, int Rows) NoteFor(int games) =>
+        Math.Max(18, FirstRow + 2 * games + 4) is var row ? (row, 24 - row) : default;
+
+    /// <summary>This menu's note.</summary>
+    internal int NoteRow { get; }
+    internal int NoteRows { get; }
 
     /// <summary>Each choice's row (tests: none may run into the note).</summary>
     internal IEnumerable<int> RowLines => _rows.Select(r => r.Row);
@@ -38,7 +46,9 @@ public sealed class MainMenuScreen : IScreen
 
     /// <summary>The next game, shown as coming (not selectable): the first known game the importer does not take yet;
     /// null once every known game is playable (s186: PoD's flip left a COMING row that pushed QUIT off the list).</summary>
-    public static string? Coming { get; } = GameProfiles.All.FirstOrDefault(g => !g.Importable)?.Title.ToUpperInvariant();
+    /// <remarks>Null with five games or more listed: the menu has no row left for it (the sixth takes two of the note's).</remarks>
+    public static string? Coming { get; } = Listed.Count >= 5 ? null
+        : GameProfiles.All.FirstOrDefault(g => !g.Importable)?.Title.ToUpperInvariant();
 
     private enum Kind { Continue, Game, Add, Characters, Options, Quit }
 
@@ -46,6 +56,7 @@ public sealed class MainMenuScreen : IScreen
     private const int ContinueRow = 2;
 
     private readonly IScreenHost _host;
+    private readonly IReadOnlyList<GameProfile> _games;
     private readonly ClientSettings _settings;
     private readonly Action<string> _play;
     private readonly Action<string> _characters;
@@ -75,18 +86,21 @@ public sealed class MainMenuScreen : IScreen
     /// <param name="title">A game's title picture (its id), called off the UI thread; null: no pictures.</param>
     /// <param name="titleRun">Puts 16 or 32 colours into the frame's palette and gives the run's first index (the title
     /// pictures' dimmed palette).</param>
+    /// <param name="games">The games listed (default <see cref="Listed"/>).</param>
     public MainMenuScreen(IScreenHost host, ClientSettings settings, Action<string> play, Action<string> characters,
         Func<IScreen>? options = null, string? problem = null, string? start = null, Action? saved = null,
         Action<string, string>? resume = null, string? savesRoot = null, Func<string, PorArtImage?>? title = null,
-        Func<byte[], int>? titleRun = null)
+        Func<byte[], int>? titleRun = null, IReadOnlyList<GameProfile>? games = null)
     {
+        _games = games ?? Listed;
+        (NoteRow, NoteRows) = NoteFor(_games.Count);
         _resume = resume;
         _titleRun = titleRun;
         if (resume is not null && settings.LastGame is { } lastId && settings.ReadyFolder(lastId) is not null
             && NewestSave(savesRoot ?? ClientSettings.SavesFolder, lastId, settings) is { } newest)
             _continue = (lastId, newest);
         if (title is not null)
-            foreach (var g in Listed.Where(g => settings.ReadyFolder(g.Id) is not null))
+            foreach (var g in _games.Where(g => settings.ReadyFolder(g.Id) is not null))
             {
                 var id = g.Id;
                 _titles[id] = Task.Run(() => title(id));
@@ -102,7 +116,7 @@ public sealed class MainMenuScreen : IScreen
         if (_continue is { } c)
             rows.Add((Kind.Continue, c.Id, ContinueRow));
         int row = FirstRow;
-        foreach (var g in Listed)
+        foreach (var g in _games)
         {
             rows.Add((Kind.Game, g.Id, row));
             row += 2;
@@ -174,7 +188,7 @@ public sealed class MainMenuScreen : IScreen
     internal Task<LibraryScanResult>? Scanning => _scan;
 
     /// <summary>Any game set up and its folder there.</summary>
-    private bool AnyReady => Listed.Any(g => _settings.ReadyFolder(g.Id) is not null);
+    private bool AnyReady => _games.Any(g => _settings.ReadyFolder(g.Id) is not null);
 
     private static string Label((Kind Kind, string? Id, int Row) r) => r.Kind switch
     {
@@ -201,7 +215,7 @@ public sealed class MainMenuScreen : IScreen
         Kind.Continue when _continue is ({ } id, { } save) => "LOAD THE NEWEST SAVE OF " +
             GameProfiles.ById(id)!.Title.ToUpperInvariant() + ": " + SlotName(save) + ", " + save.Area + ", SAVED " +
             save.Written.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + ".",
-        Kind.Game when _settings.ReadyFolder(r.Id!) is { } f => "PLAY " + Label(r) + " FROM " + f + ". " +
+        Kind.Game when _settings.ReadyFolder(r.Id!) is { } f => "PLAY " + Label(r) + " FROM " + FolderBrowser.Shorten(f, Width) + ". " +
             "SAVES AND CHARACTERS ARE KEPT FOR EACH GAME.",
         Kind.Game => "NOT SET UP: CHOOSE IT TO PICK ITS DOS FOLDER (OR A FOLDER ABOVE IT).",
         Kind.Add => "PICK A FOLDER: IT AND THE FOLDERS UNDER IT ARE SEARCHED FOR GOLD BOX GAMES (DOS) AND THEIR " +
@@ -214,13 +228,16 @@ public sealed class MainMenuScreen : IScreen
         _ => "CLOSE OPENGOLDBOX.",
     };
 
+    /// <summary>Every row's explanation as drawn (tests).</summary>
+    internal IEnumerable<List<string>> Explanations => _rows.Select(r => SetupWrap(Explanation(r)));
+
     private static string SlotName(SaveEntry e) =>
         SaveBook.IsAutosave(e.Slot) ? "AUTOSAVE " + e.Slot : "SLOT " + char.ToUpperInvariant(e.Slot);
 
     /// <summary>The game the character manager opens with: the last played if ready, else the first ready.</summary>
     internal string? CharacterGame() =>
         _settings.LastGame is { } l && _settings.ReadyFolder(l) is not null ? l
-        : Listed.FirstOrDefault(g => _settings.ReadyFolder(g.Id) is not null)?.Id;
+        : _games.FirstOrDefault(g => _settings.ReadyFolder(g.Id) is not null)?.Id;
 
     private static List<string> SetupWrap(string text) => ScreenText.Wrap(text, Width);
 
@@ -275,21 +292,21 @@ public sealed class MainMenuScreen : IScreen
     {
         _report = lines.SelectMany(SetupWrap).ToList();
         if (_report.Count > NoteRows)
-            _report = Shortened(lines);
+            _report = Shortened(lines, NoteRows);
         _reportIsProblem = problem;
     }
 
     /// <summary>A report longer than the note's rows: the FOUND: list as one count (the rows above say READY game by
     /// game), then the other lines; what still does not fit is counted on the last row.</summary>
-    internal static List<string> Shortened(List<string> lines)
+    internal static List<string> Shortened(List<string> lines, int rows)
     {
         int games = lines.Count > 0 && lines[0] == GameLibraryScan.FoundLine
             ? lines.Skip(1).TakeWhile(l => l.EndsWith(')') && !l.StartsWith("ALSO ", StringComparison.Ordinal)).Count() : 0;
         var wrapped = (games == 0 ? lines : [$"FOUND {games} GAME{(games == 1 ? "" : "S")}", .. lines.Skip(1 + games)])
             .SelectMany(SetupWrap).ToList();
-        if (wrapped.Count <= NoteRows)
+        if (wrapped.Count <= rows)
             return wrapped;
-        return [.. wrapped.Take(NoteRows - 1), $"AND {wrapped.Count - NoteRows + 1} MORE LINES"];
+        return [.. wrapped.Take(rows - 1), $"AND {wrapped.Count - rows + 1} MORE LINES"];
     }
 
     /// <summary>A finished scan: the library updated and saved, its report shown, the cursor on a game it found.</summary>

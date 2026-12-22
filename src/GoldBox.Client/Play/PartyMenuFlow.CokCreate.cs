@@ -22,22 +22,23 @@ public sealed partial class PartyMenuFlow
             return;
         }
         var ds = t.Ds;
-        var cc = new CokCharacterCreation(ds, n => Random.Next((ushort)n), t.Recalc, t.Training);
+        var cc = new CokCharacterCreation(ds, n => Random.Next((ushort)n), t.Recalc, t.Training) { ItemTemplate = Cok.ItemTemplate };
+        var at = t.Recalc.Tables;
         string Name(int table, int size, int i) =>
             CokCharacterCreation.Name(ds, table, size, i) ?? i.ToString(System.Globalization.CultureInfo.InvariantCulture);
         IReadOnlyList<int> classes = [], deities = [], alignments = [];
         ShellCreate.Run(Ui, new CreateRules
         {
-            Races = [.. Enumerable.Range(0, CokCharacterCreation.RaceCount).Select(r => Name(CokCharacterCreation.RaceNames, 16, r))],
+            Races = [.. Enumerable.Range(0, CokCharacterCreation.RaceCount).Select(r => Name(at.RaceNames, 16, r))],
             PickRace = cc.PickRace,
-            Genders = [Name(CokCharacterCreation.GenderNames, 7, 0), Name(CokCharacterCreation.GenderNames, 7, 1)],
+            Genders = [Name(at.GenderNames, 7, 0), Name(at.GenderNames, 7, 1)],
             PickGender = cc.PickGender,
-            Classes = () => [.. (classes = [.. cc.ClassChoices()]).Select(k => Name(CokCharacterCreation.ClassNames, 27, k))],
+            Classes = () => [.. (classes = [.. cc.ClassChoices()]).Select(k => Name(at.ClassNames, 27, k))],
             PickClass = i => cc.PickClass(classes[i]),
             Deities = () => !cc.AsksDeity ? []
                 : [.. (deities = [.. cc.DeityChoices()]).Select(d => cc.DeityName(d) ?? d.ToString(System.Globalization.CultureInfo.InvariantCulture))],
             PickDeity = i => cc.PickDeity(deities[i]),
-            Alignments = () => [.. (alignments = [.. cc.AlignmentChoices()]).Select(a => Name(CokCharacterCreation.AlignmentNames, 17, a))],
+            Alignments = () => [.. (alignments = [.. cc.AlignmentChoices()]).Select(a => Name(at.AlignmentNames, 17, a))],
             PickAlignment = i => cc.PickAlignment(alignments[i]),
             Roll = cc.Roll,
             Character = () => cc.Character,
@@ -85,8 +86,8 @@ public sealed partial class PartyMenuFlow
             Press = key =>
             {
                 // off the name first: its keys would be typed into it
-                if (key is ModifyKey.Keep && m.Field == CokCharacterModify.NameField)
-                    m.Key(CokCharacterModify.KeyEnter, false);
+                if (m.Field == CokCharacterModify.NameField && (key is ModifyKey.Keep || (IsDkk && key is ModifyKey.Exit)))
+                    m.Key(CokCharacterModify.KeyDown, true);
                 switch (key)
                 {
                     case ModifyKey.Up: m.Key(CokCharacterModify.KeyUp, true); break;
@@ -106,13 +107,14 @@ public sealed partial class PartyMenuFlow
 
     /// <summary>CoK's sheet names from its program's tables (<see cref="CokCharacterCreation.Name"/>), or null off CoK
     /// or without them.</summary>
-    private SheetNames? CokSheetNames() => Cok?.Program?.Invoke() is { } t ? CokNames(t.Ds) : null;
+    private SheetNames? CokSheetNames() => Cok?.Program?.Invoke() is { } t ? CokNames(t.Ds, t.Recalc.Tables) : null;
 
     /// <summary>The race, gender, class and alignment names of CoK's data segment <paramref name="ds"/>.</summary>
-    internal static SheetNames CokNames(byte[] ds)
+    internal static SheetNames CokNames(byte[] ds, KrynnTables? tables = null)
     {
+        var at = tables ?? KrynnTables.Cok;
         Func<int, string?> from(int table, int size) => k => CokCharacterCreation.Name(ds, table, size, k)?.ToUpperInvariant();
-        return new SheetNames(from(CokCharacterCreation.RaceNames, 16), from(CokCharacterCreation.GenderNames, 7),
-            from(CokCharacterCreation.ClassNames, 27), from(CokCharacterCreation.AlignmentNames, 17));
+        return new SheetNames(from(at.RaceNames, 16), from(at.GenderNames, 7),
+            from(at.ClassNames, 27), from(at.AlignmentNames, 17));
     }
 }

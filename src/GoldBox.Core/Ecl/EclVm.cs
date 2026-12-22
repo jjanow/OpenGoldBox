@@ -211,15 +211,16 @@ public sealed partial class EclVm
         Effects = new Game.EffectHandlers(n => (ushort)PartyRules.Random(n))
         {
             // CoK runs Curse's engine with its own handler table DS:6B94 and dispatcher tpov_00db:057c (as its kit does).
-            Cotab = Profile.Handlers is Profiles.EclHandlerSet.Cotab or Profiles.EclHandlerSet.Cok,
-            Cok = Profile.Handlers == Profiles.EclHandlerSet.Cok,
+            Cotab = CotabHandlers || CokFamily,
+            Cok = CokFamily,
+            Dkk = DkkHandlers,
             Sotsb = Profile.Handlers == Profiles.EclHandlerSet.Sotsb,
             SotsbAgeChanged = Memory.SotsbAgeChanged, // SotSB DS:7D44: one program global (Haste, the year carry)
         };
         Effects.AttachTo(PartyRules);
         // CoK's to-hit tpov_00db:0ffb and save :113a run the dispatcher tpov_00db:057c on the roll (CokExploreRolls):
         // the VM's effect engine, whichever engine Effects is when the roll runs.
-        if (Profile.Handlers == Profiles.EclHandlerSet.Cok)
+        if (CokFamily)
             CokRollTrigger = (m, cls, roll) => Effects.EclTrigger(m, cls, roll, PartyRules.LastSaveType);
         PartyRules.Damaged += d => HostCall("DamageReport", [d.Target.Name, Num(d.Damage), d.Dies ? "dies" : "hit"], null,
             () => Host.DamageReport(d));
@@ -453,7 +454,7 @@ public sealed partial class EclVm
                 result = new EclRunResult(EclStopReason.Exit, steps, "the program ended (PROGRAM 8, START 0x6700)");
                 break;
             }
-            if (LeaveArea && Profile.AreaLoop.RunLoopStopsOnLeaveArea)
+            if ((LeaveArea || RestartArea) && Profile.AreaLoop.RunLoopStopsOnLeaveArea)
             {
                 result = new EclRunResult(EclStopReason.Exit, steps, "the leave-area flag set (Curse DS:4FE0, SotSB DS:67F5): the run loop dispatches nothing");
                 break;
@@ -758,6 +759,8 @@ public sealed partial class EclVm
             LoadOperands(1, info.FixedCount);
         if (PodHandlers)
             return ExecutePod(op, info); // EclVm.Pod.cs
+        if (DkkHandlers)
+            return ExecuteDkk(op, info); // EclVm.Dkk.cs
 
         switch (op)
         {
@@ -1737,17 +1740,17 @@ public sealed partial class EclVm
                 Memory.Write(size, (ushort)(ReadMem(size) + 1));
                 if (npc[CreatureField.Npc] > 0x7F)
                 {
-                    if ((CokHandlers ? CokClassRecalc : SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
+                    if ((CokFamily ? CokClassRecalc : SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
                         classRecalc(npc);
                     else
-                        Diag(CokHandlers
+                        Diag(CokFamily
                             ? "ADDNPC: tpov_00f7:0433 (class recalculation) not wired (no CoK tables attached; play attaches them); the record keeps its loaded bytes"
                             : SotsbHandlers
                             ? "ADDNPC: tpov_0164:0366 (class recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its loaded bytes"
                             : "ADDNPC: tpov_00fe:03c6 (class recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its loaded bytes");
                 }
                 // Curse tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC"); CoK tpov_009e:18fc: tpov_011f:01d0(0x137, id, "CPIC") (read s227)
-                if (CotabHandlers || CokHandlers)
+                if (CotabHandlers || CokFamily)
                     Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]);
                 else if (SotsbHandlers) // tpov_00f8:25c3: tpov_0195:01cf(0x155, id, "CPIC"); the demo's 0x32 / 0x33 / 0x34 show 0x4D / 0x4C / 0x42
                     Host.LoadNpcIcon((byte)(NewGameAlternate ? monster switch { 0x32 => 0x4D, 0x33 => 0x4C, 0x34 => 0x42, _ => monster } : monster),
@@ -1758,10 +1761,10 @@ public sealed partial class EclVm
         if (party.Current is { } cur)
         {
             cur[CreatureField.Npc] = (byte)((morale >> 1) | 0x80);
-            if ((CokHandlers ? CokStatRecalc : SotsbHandlers ? SotsbStatRecalc : CotabStatRecalc) is { } statRecalc)
+            if ((CokFamily ? CokStatRecalc : SotsbHandlers ? SotsbStatRecalc : CotabStatRecalc) is { } statRecalc)
                 statRecalc(cur);
             else
-                Diag(CokHandlers
+                Diag(CokFamily
                     ? "ADDNPC: tpov_00e6:0d20 (stat recalculation) not wired; the record keeps its bytes"
                     : SotsbHandlers
                     ? "ADDNPC: tpov_0151:2141 (stat recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its bytes"

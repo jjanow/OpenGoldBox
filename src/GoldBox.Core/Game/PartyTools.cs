@@ -45,8 +45,8 @@ public static class PartyTools
     /// <summary>A Pools of Darkness record (<see cref="CreatureLayout.Pod"/>; <see cref="PodPartyTools"/>).</summary>
     public static bool IsPod(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Pod);
 
-    /// <summary>A Champions of Krynn record (<see cref="CreatureLayout.Cok"/>).</summary>
-    public static bool IsCok(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Cok);
+    /// <summary>A Champions of Krynn or Death Knights of Krynn record.</summary>
+    public static bool IsCok(EclCharacter c) => KrynnRecord.IsKrynn(c);
 
     /// <summary>The ammunition types of <paramref name="c"/>'s game (PoR's and Curse's are the same numbers; CoK's
     /// are SotSB's: arrows 0x1E and bolts 0x0C, <see cref="CokRecalc.ArrowType"/>, and the same ITEMS rows, darts 5).</summary>

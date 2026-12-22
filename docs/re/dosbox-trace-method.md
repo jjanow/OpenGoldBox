@@ -348,6 +348,24 @@ The same trace for CoK (s218; `cok-ecl.md` section 1.5):
   in its header); `cok_trace_boot.sh` / `cok_trace_keys.sh` drive a run by hand. Menus take upper-case letters
   (shift+x). Traces, keys and the open walk/fight route: `tests/fixtures-private/cok/dosbox-v1.2/README.md`.
 
+## Death Knights of Krynn (v1.10)
+
+The same trace for DKoK (s231):
+
+- **Test copy.** `tools/scripts/dkk_dosbox_game.py GAMEDIR OUTDIR [--trace] [--cok DIR]`: shipped party in `SAVE\` as slot A, `DKK.CFG`
+  as START writes it (80 bytes: EGA, silent, no pad or mouse, C:\SAVE\, C:\KRYNN\SAVE\; with it START asks nothing),
+  the journal word patched at GAME.OVR 0x4152 / 0x416D (`tpov_0035:0249`, `:0264`), `--cok` puts Champions' files into `KRYNN\SAVE`.
+- **Hook.** GAME.OVR **0x351D** (`tpov_002f:2d00`, run loop `:2cd5`), the copy of DS:C60D into DS:C60C, becomes `INT 65h` + 4 NOPs
+  (not 66h: the music driver is PoD's, which uses it).
+- **Handler.** `tools/dosbox/ecltrace_dkk.s`: CoK's format with these cells: PC DS:8C48, buffer DS:8C39, flags DS:C606-C60B, script
+  DS:DB6C, disk DS:98A2; areas DS:8C2D / 8C31 / 8C35 with **one byte per cell** (64 cells a line); party list DS:A2C6, current
+  DS:A2C2, next rec+0xB9, effects rec+0x3A, items rec+0x7D; `C` lines run to 436 bytes, the caster part (rec+0xC2) from 0xD8;
+  `P:` = DS:C073-C077; `O:` = the 16 cells $4BC3-$4BD2 (overland x, y, map, `[?]`, minutes, tens of minutes, hour, day).
+- **Saves.** `tools/scripts/dkk_test_save.py` sets cells, position and mode in a copy of a save. The shipped slot A is a new game
+  ($4BF2 = 0: script 16). A save's first step skips script 36's step vector ($4C00 is set by its init).
+- **Driving.** `dkk_trace_boot.sh`, `dkk_trace_keys.sh`, `dkk_trace_fight.sh`; keys, traces, saves and the import fixtures:
+  `tests/fixtures-private/dkk/dosbox-v1.10/README.md`.
+
 ## Stack residue probe
 
 Three routines read a local byte before writing it: TREASURE's item type ([bp−0x65], a second roll of 48/49),

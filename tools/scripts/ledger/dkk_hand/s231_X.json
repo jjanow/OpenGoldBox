@@ -1,0 +1,26 @@
+{
+ "tpov_005a:0000": {
+  "st": "P",
+  "d": "PoD's scan; its tables (DS:0578 on) give the NPC byte 0xE7 for Champions' *.who (0x199 bytes) and 0x3E for the own *.pc (0xD8): both right. Ported as SotsbRosterFiles.List with those values",
+  "ev": "PartyMenuFlow.DkkChampions.cs DkkChampionSources; DkkAddFlowTests; W once the menu's Add lists them (lane R's DkkAdd)"
+ },
+ "tpov_005a:0443": {
+  "st": "N",
+  "d": "the save disk and its folder: own or Champions'; the Client's folders instead (DkkChampions)",
+  "ev": "platform"
+ },
+ "tpov_005a:0abc": {
+  "st": "P",
+  "ev": "DkkSaveGame.MemberFiles; DkkCokImportTests.The_roster_file_is_the_programs (byte-equal with the game's file). Live in the export page (CharacterExport); the menu's Remove is lane R's"
+ },
+ "tpov_005a:10d7": {
+  "st": "P",
+  "d": "own files (.jnk, .eff, .wiz) or CoK's (.stf, .sfx) by DS:C468; CoK records are converted by ten copies, dkk-cok-import.md section 1",
+  "ev": "DkkCokImport.Import, DkkSaveGame.LoadChar; DkkCokImportTests.The_import_and_the_own_load_match_the_program (240 cases) and the game's own files; live in the manager: TransferRules.cs dkkCokImport, CharactersScreen TransferPage; its three recalculations wait for lane R's kit, the menu's Add for the same lane"
+ },
+ "tpov_005a:1ef0": {
+  "st": "P",
+  "d": "\"load from where?\": own save (.pty, .gam) or CoK's (.dat), of which only the bank balance, the count and the stems are used; its NPC test reads a byte the import never fills (original-bugs.md)",
+  "ev": "Champions half: DkkCokLoad.Load, DkkChampions.Load; DkkCokImportTests.The_shipped_champions_party_becomes_the_programs_files; PartyMenuFlow.DkkLoad, no caller until the menu's Load calls it (lane H)"
+ }
+}

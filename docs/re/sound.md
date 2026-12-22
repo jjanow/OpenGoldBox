@@ -2225,3 +2225,93 @@ are below 3, else 9. The two offsets were paired by the shipped party's six reco
   folder `amiga` falls back to the speaker and the DOS sound plays. Not met live: words 3, 8, 9, 11, 12, 18, 21, 22 (tests only).
 - `CokAmigaSoundImport` writes `audio/amiga/cok-sound.json` (`CokAmigaSoundDocument`, `amiga-cok-1.0`): from
   `goldbox-import cok … --amiga DIR`, and in the Client into the cached module (never a `--module`).
+
+## 15. Death Knights of Krynn DOS v1.10 and Amiga v1.0 (P, E)
+
+Root addresses are START.EXE's segment 0, `tpov_` GAME.OVR units; the data segment is DS. Oracles, all on the program's own code:
+`por_sound_oracle.py`, `pod_music_oracle.py`, `dkk_sound_oracle.py`, `dkk_amiga_sound_oracle.py`; fixtures `dkk/program-v1.10`
+and `dkk/amiga-v1.0`; tests `DkkSoundTests`, `DkkClientSoundTests`. Not compared with a DOSBox-X or Amiga capture.
+
+### 15.1 DOS: two drivers, one timer
+
+- **Songs**: Pools of Darkness's (section 11.2). MUSIC.DAX block 0 is its driver, blocks 1-7 `GLBR` songs. `PodMusic` reads
+  them unchanged; E: all seven on six devices, interrupt for interrupt to the song's end (`music.json`).
+- **Effects**: Champions' driver (section 13.5) in segment 070D, 0x31 bytes lower; tunes 0-20 and the timer 5041 the same (E:
+  `sound_driver.json` equals Champions' but for Tandy "tune 18", which reads code). Read by `SotsbSound.FromProgram`.
+- **Mode** DS:987E from the set-up's letter: C 0 (CMS), A 2 (AdLib), T 3 (Tandy), P 4 (speaker), any other 5 (silent). Effects
+  play on the Tandy in mode 3, else on the speaker. No Roland. DS:987F keeps the mode over Ctrl-S.
+- **State** DS:9896: 0 neither driver, 1 the effect driver's timer is in, 2 a song is loaded (it stays 2 after the song's end).
+  Song number DS:98A0.
+
+| Routine | Does |
+|---|---|
+| `root:5dfd(song)` | Nothing in mode 5. State 1: command 255. Another song than DS:98A0 in state 2: stop. State 0: load the block (`root:5f5a`), driver function 0, state 2. Then always function 1: the same song starts over |
+| `root:5dc0(effect)` | State 2: stop. State 0: install. Then the command |
+| `root:5de7` | Start-up: stop, install |
+| `root:5e64` | Stop (`root:70a2`: only in state 2; state 0, function 3) |
+| `root:7179` | Install: nothing in mode 5; state 1, the timer in, tune 0 on the speaker, then the Tandy |
+| `root:70d0(n)` | Command, nothing in mode 5: 0 the gate open, 1 silence (tune 0 on the Tandy, then the speaker), 2-14 tune n - 1, 15 the exit countdown, 255 only in state 1: silence, the timer out, state 0 |
+
+- So an effect ends a song and a song ends an effect. 0 and 1 are the other way round than in Curse's unit (section 6.2); no
+  call sends either. Unlike Champions' unit, nothing holds the effects while the title runs.
+- E: `sound_unit.json` (200 cases, 2420 operations: calls to the drivers, state and song) and `sound_commands.json` (300
+  cases: port writes, timer, gate), both against `DkkSoundUnit`.
+- The DAX loader brackets each read in state 1 with `root:5fe0` (command 255) and `root:6000` (install), so a picture load cuts
+  a sounding effect; a song plays on. A load's length is the machine's: not followed. COMBAT has no brackets of its own.
+
+### 15.2 DOS: who plays what
+
+Cue words DS:42FE hold 255, 0, 1 ... 14.
+
+| Effect | Callers |
+|---|---|
+| 2 cast (DS:4304) | `tpov_00a3:145f`, `:1b89` (a hold's further targets) |
+| 3 damage (DS:4306) | none |
+| 4 effect (DS:4308) | a fight message with its flag set, `tpov_00cf:253b` |
+| 5 downed (DS:430A) | `tpov_0102:0fce` in a fight, `:106d` outside |
+| 6 (DS:430C) | missile types 36, 37, 1C, 1D, 43 (`tpov_0089:29ad`, `:29ee`) |
+| 7 hit (DS:430E) | `tpov_0089:14e6`, `:1787` |
+| 8 bolt (DS:4310) | spell 33, `tpov_00a3:1454` |
+| 9 miss (DS:4312) | `tpov_0089:1835`; missile types 2, 3, 6 and all not named here; **a fight message with its flag clear, `tpov_00cf:2546`** (Champions: 3) |
+| 10 step (DS:4314) | area loop `tpov_002f:30d3`; move and turns `tpov_0054:00db`, `:04d9`, `:0527` (not the about-face); fight move `tpov_0089:0824`; CALL $B203 |
+| 11 fireball (DS:4316) | spell 2F `tpov_00a3:1445`; the burst `tpov_00cf:39e8` after the flight of 22, 5B, 40, 2F, 6C, 57 and from `tpov_0068`; CALL $B203 with DS:DB5A = 10 |
+| 12 missile (DS:4318) | every missile as it leaves, `tpov_0089:28aa`; types 5, 7, C, 1E and **42** in flight `:2961` |
+
+- **Title** `tpov_002c:0542`: song 1. The title's end does not stop it: it plays on through the menus until an effect, another
+  song or the end of the program (`root:6ab0`).
+- **Script SOUND** (opcode 2C, `tpov_002f:2878`), value v: from 0x80 song v & 7F; 1-6 effects 12, 9, 4, 7, 10, 11 (the bytes
+  DS:0002-0007); else nothing.
+
+### 15.3 Amiga
+
+- The program is packed (`tools/scripts/dkk_amiga_unpack.py`). Its unit is hunk 50, Champions' hunk 43 (section 14) with another
+  word table; the interrupt player hunk 99 is Champions' hunk 94 but for one offset word at its start. The samples, `soundData` and
+  `periodTable` are Champions' files. Seven songs `*.smu`, each on the instrument `in3`; `krynn.smu` is on disk A only.
+- Words (`h50:18c2`): 0 stop and off, 1 on, 252 on / off in turn (Ctrl-S), 253 load words 1-22, 254 stop and forget all, 255 stop;
+  above 0x80: word - 0x71, song v & 7F. By name: 2 cast, 3 swish, 4 spell, 5 dead, 6 whisl, 7 hit, 8 light, 9 swish, 10 pad, 11
+  fireb, 12 arrow, 13-15 none (the last name again; no caller), 16-22 krynn, action, undead, horror, lordsoth, sorrow, victory.
+- The callers send the DOS effects' numbers, except: a message with its flag clear 11, or 2 while effect 42 or 55 is pending or
+  spell 33 is cast (`h18:2ad4`); a missile's start none. The downed and the steps have one word for every size; there is none
+  for turning undead or a creature gated in.
+- Title `h9:ade` word 16, at its end 254 and 253. Script SOUND `h15:1f24` sends the value as it is, 5 as 10: the same script can
+  sound different on the two machines (value 2: miss on DOS, cast here). Effects play over a song.
+- **Tempo**: a song sets the clock's step when it is loaded (`h50:a66`), not when it starts (`:106e`). The title's 253 loads all
+  songs, so every later song runs at the last one's step, 201, instead of 278 (the title itself has it), 244, 169, 180, 178, 144, 201 (E: the oracle's runs).
+  We play each at its own (original-bugs.md).
+- E: 43 runs, every request to audio.device per vertical blank: the seven songs to their end, the effects, songs over songs,
+  effects over a song, stops and switches (`CokAmigaPlayer` with `tempoAtLoad`, the program's way).
+
+### 15.4 In the engine
+
+- `DkkSound.Write` (importer): `audio/dos/podSound.json` with driver and songs, `audio/dos/pcsound.json`. `DkkAmigaSoundImport`:
+  `audio/amiga/dkk-sound.json`, by the Client into the cached module. The words' names are in `DkkAmigaSound` because the program
+  is packed.
+- `DkkClientSound` is the Client's sink: `DkkSoundUnit` on the DOS devices, `DkkAmigaSound` on the Amiga. It plays the miss
+  for the fight message with its flag clear (the site `CombatPlayer.ShowHit`), drops the COMBAT brackets, and turns Champions' Amiga words at the
+  shared sites into this game's.
+- Script: the VM's `IEclHost.Sound` with the operand (`music` for bit 7) through the host chain to `ClientPlayer`.
+- The Client's SOUND setting stands in for Ctrl-S and the set-up; Innovation and Covox play the songs as in Pools of Darkness.
+- A change of the SOUND setting while a song plays keeps the song on the old device until the next start (as in Pools of Darkness).
+- `[?]` Open: the game does not open in the Client yet, so title, script and cues have no live check. The 25 scripts of v1.10 (`ecl.py dis
+  --vm dkk`) send only songs 2-7 (130-135) and effects 2, 4 and 5, so Pools' SOUND handler (2-14 and songs) serves them all; missile type 42 needs its own row in `Fight.CokMissileCue`; the burst's
+  fireball and a delayed blast (`EffectHandlers.SotsbBlast` plays the damage cue, which this program never plays) are the fight's.

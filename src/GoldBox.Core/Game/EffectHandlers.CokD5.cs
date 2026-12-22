@@ -48,7 +48,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void CokAcidPool(EclCharacter c)
     {
-        if (c[0x197] != 0 && c[InPlay] != 0)
+        if (c[CreatureField.Hp] != 0 && c[InPlay] != 0)
             return;
         var list = CokPools;
         int number = list.Take(Math.Max(0, list.Count - 1)).Count(k => ReferenceEquals(k.Caster, c));

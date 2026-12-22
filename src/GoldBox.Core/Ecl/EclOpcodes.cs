@@ -105,6 +105,13 @@ public static class EclOpcodes
     /// </summary>
     public static EclOpcodeTable Pod { get; } = BuildPodTable();
 
+    /// <summary>
+    /// The Death Knights of Krynn table (v1.10, docs/re/survey-dkk.md section 3; <see cref="EclProfiles.Dkk110"/>): dispatcher
+    /// <c>tpov_002f:2a54</c> covers 0x00-0x41, 0x1F included. Pools of Darkness' rows, except that LOADFILES (21) and
+    /// LOADPIECES (37) take three operands; IF-skip <c>tpov_0041:1b48</c>.
+    /// </summary>
+    public static EclOpcodeTable Dkk { get; } = BuildDkkTable();
+
     /// <summary>Handler info, or null for an opcode with no handler (0x1F, ≥ 0x3E).</summary>
     public static EclOpcodeInfo? Get(byte op) => Por13.Get(op);
 
@@ -229,6 +236,30 @@ public static class EclOpcodes
         Skip(2, 0x03, 0x08, 0x09, 0x0F, 0x10, 0x41, 0x21, 0x37);
         Skip(3, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x28, 0x2A, 0x2F, 0x30, 0x35, 0x3B);
         Skip(4, 0x0C, 0x14);
+        Skip(5, 0x2E);
+        Skip(6, 0x1E);
+        return new EclOpcodeTable(t, skip);
+    }
+
+    private static EclOpcodeTable BuildDkkTable()
+    {
+        const EclEffectSource P = EclEffectSource.Program;
+        var t = Build();
+        for (int op = 0; op < 256; op++)
+            t[op] = Pod.Get((byte)op);
+        var por = Build();
+        // tpov_002f:0daa handles both, three operands each (Pools: 21 takes 2, 37 is FINDNAME).
+        t[LoadFiles] = por[LoadFiles];
+        t[LoadPieces] = por[LoadPieces];
+        t[AddEp] = new EclOpcodeInfo(AddEp, "ADDEP", ["who", "amount"], EclVariadic.None, 2, P); // tpov_002f:25f1: the amount as it is
+
+        // IF-skip, tpov_0041:1b48 (compare chain; anything not listed skips the opcode byte only).
+        var skip = new int[256];
+        void Skip(int n, params byte[] ops) { foreach (var op in ops) skip[op] = n; }
+        Skip(1, 0x01, 0x02, 0x0A, 0x0E, 0x11, 0x12, 0x1F, 0x20, 0x2C, 0x2D, 0x32, 0x34, 0x36, 0x38, 0x39, 0x3C, 0x3F, 0x40);
+        Skip(2, 0x03, 0x08, 0x09, 0x0F, 0x10, 0x41);
+        Skip(3, 0x04, 0x05, 0x06, 0x07, 0x0B, 0x0C, 0x21, 0x28, 0x2A, 0x2F, 0x30, 0x35, 0x37, 0x3B);
+        Skip(4, 0x14);
         Skip(5, 0x2E);
         Skip(6, 0x1E);
         return new EclOpcodeTable(t, skip);

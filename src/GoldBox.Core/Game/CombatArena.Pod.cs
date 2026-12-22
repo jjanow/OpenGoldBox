@@ -26,7 +26,13 @@ public static partial class ArenaBuilder
     /// north-east corner (<c>:047b</c>), PoD's corners (<see cref="CornerNorthWest"/>, <see cref="CornerNorthEast"/>
     /// with <c>pod</c>). No square features and no dice.
     /// </summary>
-    public static void BuildDungeonPod(CombatArena arena, AreaMap map, int partyX, int partyY)
+    public static void BuildDungeonPod(CombatArena arena, AreaMap map, int partyX, int partyY) =>
+        BuildDungeonPod(arena, map, partyX, partyY, null);
+
+    /// <summary><paramref name="features"/>: run after each square (square dx, dy, its cell, the north, west and east
+    /// walls), for DKoK's marked rooms (<see cref="BuildDungeonDkk"/>).</summary>
+    private static void BuildDungeonPod(CombatArena arena, AreaMap map, int partyX, int partyY,
+        Action<int, int, int, int, int, int, int>? features)
     {
         Array.Fill(arena.Bytes, (byte)0x16, CombatArena.HeaderSize, CombatArena.Width * CombatArena.Height);
         for (int dy = -2; dy <= 2; dy++)
@@ -65,6 +71,7 @@ public static partial class ArenaBuilder
                 Plot(4, 1, n1);
                 CornerNorthWest(map, partyY, cx, cy, wallN, wallW, Plot, pod: true);
                 CornerNorthEast(map, partyY, cx, cy, wallN, wallE, Plot, cotab: true, pod: true);
+                features?.Invoke(dx, dy, cx, cy, wallN, wallW, wallE);
             }
     }
 

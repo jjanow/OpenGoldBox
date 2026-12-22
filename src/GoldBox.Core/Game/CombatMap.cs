@@ -156,6 +156,8 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
             return ProbeCotabOnPod(c, dir); // PoD tpov_0135:0d94 (CombatMap.Pod.cs)
         if (Sotsb)
             return ProbeSotsb(c, dir); // tpov_018b:0c80 with four out bytes
+        if (Dkk)
+            return ProbeDkk(c, dir); // tpov_0102:0e33 (CombatMap.Dkk.cs)
         int crIdx = 0, terr = 23, best = 1;
         bool has1E = false, has1C = false;
         int second = Cok ? CokProbeSecond : 0x1C;
@@ -302,10 +304,11 @@ public sealed partial class CombatMap : IFightMap, IFightAuraRange, IFightTerrai
         if (rec[CombatRecord.NotParty] == 0)
         {
             var (x, y) = SlotPosition(slot);
-            byte under = CombatArena.InArena(x, y) ? Arena[x, y] : (byte)0;
+            byte under = !CombatArena.InArena(x, y) ? (byte)0 : Dkk ? GroundDkk(x, y) : Arena[x, y];
+            bool cloud = Dkk && CombatArena.InArena(x, y) && Arena[x, y] is DkkCloud or DkkSecondCloud; // tpov_0102:0fbd: the cloud stays
             Bodies.Add(new Body(c, x, y, under));
             // SotSB tpov_018b:0deb: not on a Stinking Cloud square (0x1D); the body type by the status (0x1C / 0x1E)
-            if (CombatArena.InArena(x, y) && under != (Sotsb ? SotsbStinkingCloud : ArenaBuilder.Cloud))
+            if (CombatArena.InArena(x, y) && !cloud && (Dkk || under != (Sotsb ? SotsbStinkingCloud : ArenaBuilder.Cloud)))
                 Arena[x, y] = Sotsb ? SotsbBodyType(c) : ArenaBuilder.Body;
         }
         _size[slot] = 0;

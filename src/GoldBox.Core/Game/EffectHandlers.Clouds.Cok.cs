@@ -32,7 +32,7 @@ public sealed partial class EffectHandlers
             return;
         }
         var probe = map.ProbeCotab(c, CombatTables.Center);
-        if (probe.Has1E && moved && c.Record[CokUndeadByte] == 0 && FindEffect(c, 0x1F) is null &&
+        if (probe.Has1E && moved && c[CreatureField.UndeadTurnIndex] == 0 && FindEffect(c, 0x1F) is null &&
             FindEffect(c, 0x63) is null)
         {
             bool saved = calls.Save(c, 0, 0);
@@ -57,9 +57,6 @@ public sealed partial class EffectHandlers
         if (probe.Has1C) // CoK's probe flags 0x1D here (CombatMap.CokProbeSecond)
             NonWeaponDamage(c, DamageDiceRoll(1, 6), 0, false);
     }
-
-    /// <summary>+0xDA of the CoK record, the undead index (0 = not undead), read by <c>tpov_00db:0dc3</c>.</summary>
-    private const int CokUndeadByte = 0xDA;
 
     /// <summary>
     /// The last test before a dropped creature leaves the map: still out of play and, in CoK, not waiting for its death

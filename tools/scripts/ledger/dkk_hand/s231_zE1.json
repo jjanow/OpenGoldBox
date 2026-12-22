@@ -1,0 +1,427 @@
+{
+"tpov_0068:00c9": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:00e7": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0114": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0124": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:018e": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0219": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0239": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0362": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0394": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:03a6": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:03c5": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:04a5": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:04c4": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0545": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0576": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:059a": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:05bf": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:067c": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:06dc": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:08cb": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0900": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:093f": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:09b9": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:09d5": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0a7e": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0ac5": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0aee": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0bab": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0d4d": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0d5e": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0d88": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0df2": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0ed3": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0f0d": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0f30": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0f4f": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0f89": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:0fd4": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1005": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1036": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:103d": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1044": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1063": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:108d": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:10b4": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:10d3": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:111e": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1215": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1228": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:123d": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1288": {
+"ev": "ported: EffectHandlers.DkkForgetSpells; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:14c7": {
+"ev": "ported: EffectHandlers.DkkDrain; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1815": {
+"ev": "ported: EffectHandlers.DkkDrain.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1836": {
+"ev": "ported: EffectHandlers.DkkDrain.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1857": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:186e": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1940": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1a79": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1bce": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1bff": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1c64": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1c7e": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1cf2": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1e47": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1f6b": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1f79": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1f9c": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:1ff2": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2005": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:20e5": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2112": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:215b": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2162": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2170": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:21bd": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:223d": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2261": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2276": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2284": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:229b": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:22bc": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:23b9": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2404": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2448": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:25bb": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:26e0": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:26f1": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:26f8": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2721": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2762": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:27df": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:27e6": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:282d": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:286b": {
+"ev": "ported: EffectHandlers.Dkk.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:28d3": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:28df": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:28e6": {
+"ev": "ported: CoK's port through EffectHandlers.DkkTable.cs; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_0068:2948": {
+"ev": "ported: EffectHandlers.DkkHandlers; DkkEffectsTests reads the table from the program. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:0185": {
+"ev": "ported: EffectHandlers.DkkDispatch; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:04c9": {
+"ev": "ported: EffectHandlers.CokMagicResistance, its Dkk test; read only. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:055b": {
+"ev": "ported: EffectHandlers.DkkClasses in CokTrigger; the lists checked against the decompile. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:0c65": {
+"ev": "ported: EffectHandlers.TerrainDkk; DkkEffectsTests; the combat map probe is lane F's. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:10f8": {
+"ev": "ported: EffectHandlers.SavingThrow, its Dkk line; read only. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:140c": {
+"ev": "ported: DkkDroppedEffects in Fight.CokDropEffects and RemoveEffectsHp0; read only. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:15e0": {
+"d": "level limit DS:72A4, less 1 when reached; ranger + 1; paladin a warrior; divided by the number of classes with a level, no old levels",
+"ev": "ported: CokAbilities.ConstitutionHitPoints, its Dkk part; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+},
+"tpov_00c5:16d8": {
+"ev": "ported: CokAbilities.Recalculate, its Dkk part; DkkEffectsTests. No live caller until the DKoK module opens a fight (PorGame.cs:96 -> PorFight.Kit -> FightKit.Create).",
+"st": "P"
+}
+}

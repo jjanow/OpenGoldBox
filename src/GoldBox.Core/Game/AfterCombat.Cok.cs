@@ -29,7 +29,7 @@ public sealed partial class AfterCombat
     /// <summary>DS:43C4 after <see cref="ShareCok"/>: a hostile creature that did not flee was in the list (oracle tests).</summary>
     internal bool CokHostileFound => _hostileFound;
 
-    private bool IsCok => _memory.Profile.Name == EclProfiles.Cok12Name;
+    private bool IsCok => EclProfiles.IsKrynn(_memory.Profile); // Death Knights too; DkkAfterCombat holds its own steps
 
     /// <summary>
     /// CoK's summary <c>tpov_0047:0b23</c> (read s221 F2; oracle <c>cok_after_oracle.py --summary</c>): Curse's
@@ -79,7 +79,7 @@ public sealed partial class AfterCombat
             _hostileFound = true;
             if (NotParty(c))
                 for (int k = 0; k < 7; k++)
-                    _state.Money[k] += c.Word(CokCoins + k * 2);
+                    _state.Money[k] += FightItemScreens.Coins(c, k);
             total = unchecked(total + CombatRules.CreatureExperience(c));
             if (Get(NoCombatItems) == 1)
                 continue;

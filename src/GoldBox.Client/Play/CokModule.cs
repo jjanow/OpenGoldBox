@@ -15,13 +15,18 @@ namespace GoldBox.Client.Play;
 /// through CoK's jump (<see cref="PorGame.EnterCok"/>, the block entered as a NEWECL from no area) with save A's party.
 /// A start at the menu runs CoK's start menu <c>tpov_00a4:01b4</c> (<see cref="PartyMenuFlow"/>'s <c>Cok</c> hooks): Load,
 /// Save, View, Create, Modify, Add, Remove, Drop, Train, K, Begin and Exit; I (input devices) is not offered, ours by
-/// platform.
+/// platform. Death Knights of Krynn has the same start menu and shell: <see cref="DkkModule"/> changes the loader, the writer and
+/// the title.
 /// </summary>
-public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? gameDir = null) : PorFamilyModule(content)
+public class CokModule(GoldBox.Data.Games.IGameContent content, string? gameDir = null) : PorFamilyModule(content)
 {
     // Create, Modify, Train and K need the program's data segment: an imported module's own (rules/recalc.json, s227),
     // else the game folder's START.EXE when this run was given CoK's folder (a module imported before).
-    private readonly Lazy<CokProgramTables?> _tables = new(() => ModuleTables(content) ?? FolderTables(gameDir));
+    private readonly Lazy<CokProgramTables?> _tables = new(() => TablesOf(content, gameDir));
+
+    internal static CokProgramTables? TablesOf(GoldBox.Data.Games.IGameContent content, string? gameDir) =>
+        content.Game == GoldBox.Data.Games.GameProfiles.Dkk ? PartyMenuFlow.DkkProgramTables(content)
+            : ModuleTables(content) ?? FolderTables(gameDir);
 
     internal static CokProgramTables? ModuleTables(GoldBox.Data.Games.IGameContent content)
     {
@@ -67,29 +72,45 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
         var w = W;
         var player = w.Player;
         var texts = new PartyMenuTexts(w.Program, player.Resources);
+        var templates = new PorEncounterData(Content);
         var hooks = new CokMenuHooks
         {
             Load = slot =>
             {
-                var g = PorGame.LoadCokSave(Content, w.Art, w.SlotPath(slot), w.Who, w.Seed);
+                var g = LoadSave(w.SlotPath(slot));
                 w.Use(g);
                 return g;
             },
-            Save = (slot, g) => player.SaveCok(slot, g, "menu"),
+            Save = (slot, g) => player.SaveKrynn(slot, g, "menu"),
             // Add / Remove before a Load: the start-up's new game (tpov_0061:005b); Begin then runs script 36
-            NewGame = party => w.Use(PorGame.CokNewGame(Content, w.Art, party, w.Who, w.Seed)),
+            NewGame = party => w.Use(NewGame(party)),
+            PartyGone = PartyGone,
             RosterFolder = w.CotabRoster,
             Texts = Content.ModuleTexts() ?? new Dictionary<string, string>(),
             Program = () => _tables.Value,
+            // Death Knights' hall tpov_0061:010b: its Add, roster files and the starting kit's item templates
+            Dkk = Content.Game == GoldBox.Data.Games.GameProfiles.Dkk,
+            ItemTemplate = id => templates.DkkItemTemplate((byte)id),
         };
+        if (hooks.Dkk)
+        {
+            // The vault is the running game's: a load brings its own, a save writes it.
+            player.DkkVaultRead = () => w.Game() is { } g && g.DkkVaultNow() is var (money, items, _) ? (money, items) : ([], []);
+            player.DkkVaultStore = (money, items) =>
+            {
+                if (w.Game() is { } g)
+                    g.DkkVaultFile = GoldBox.Data.Module.Pod.PodVault.Write(money, items);
+            };
+        }
         MakeFlow = () => new PartyMenuFlow(w.Runner.Ask, texts, null, null, w.Roster, w.Seed)
         {
             Cok = hooks,
+            Champions = hooks.Dkk ? w.Champions : null,
             AddFrom = w.AddFrom,
             CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
             SaveSlots = w.Slots,
             Saves = player.Saves,
-            SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveCok(slot, g, "menu"),
+            SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveKrynn(slot, g, "menu"),
             Highlight = w.Highlight,
             Resources = player.Resources,
         };
@@ -128,7 +149,7 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
                 hooks.Hall = null;
             }
         };
-        LoadSlot = (slot, started) => w.Use(PorGame.FromCokSave(Content, w.Art, w.SlotPath(slot), w.Who, w.Seed, g =>
+        LoadSlot = (slot, started) => w.Use(BeginSave(w.SlotPath(slot), g =>
         {
             w.Use(g);
             started(g);
@@ -139,17 +160,30 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
         PorGame.EnterCok(Content, W.Art, script, x, y, facing, W.Who, W.Seed, g => W.Use(g), JumpParty());
 
     public override PorGame FromSave(string savePath) =>
-        PorGame.FromCokSave(Content, W.Art, savePath, W.Who, W.Seed, g => W.Use(g));
+        BeginSave(savePath, g => W.Use(g));
+
+    /// <summary>The start menu's Load: the game of a save, nothing run.</summary>
+    protected virtual PorGame LoadSave(string path) => PorGame.LoadCokSave(Content, W.Art, path, W.Who, W.Seed);
+
+    /// <summary>A save loaded and entered as Begin enters it.</summary>
+    protected virtual PorGame BeginSave(string path, Action<PorGame> started) =>
+        PorGame.FromCokSave(Content, W.Art, path, W.Who, W.Seed, started);
+
+    /// <summary>The start-up's new game with the menu's party.</summary>
+    protected virtual PorGame NewGame(GoldBox.Core.Ecl.EclParty party) => PorGame.CokNewGame(Content, W.Art, party, W.Who, W.Seed);
+
+    /// <summary>What Remove and Drop do once the last member has left; null: nothing (Champions).</summary>
+    protected virtual Action<PorGame>? PartyGone => null;
 
     // --area: the party of save A (the player's engine save, else the module's shipped SAVGAMA.DAT); none when there is
     // no CoK save A (another game's save is refused by CoK's loader with a FormatException).
-    private GoldBox.Core.Ecl.EclParty? JumpParty()
+    protected GoldBox.Core.Ecl.EclParty? JumpParty()
     {
         if (ClientOptions.ResolveSave("A", W.OwnSaves, Content.SaveFolder) is not { } a)
             return null;
         try
         {
-            return PorGame.LoadCokSave(Content, W.Art, a, W.Who, W.Seed).Memory.Party;
+            return LoadSave(a).Memory.Party;
         }
         catch (FormatException)
         {
@@ -170,12 +204,12 @@ public sealed class CokModule(GoldBox.Data.Games.IGameContent content, string? g
             i => texts.GetValueOrDefault(CokTextCatalog.CreditKey + i.ToString(CultureInfo.InvariantCulture)),
             () =>
             {
-                (w.Player.Sound as CokClientSound)?.StopTitle();
+                (w.Player.Sound as ITitleSound)?.StopTitle();
                 host.Pop();
             });
         if (title.Empty)
             return menu;
-        (w.Player.Sound as CokClientSound)?.StartTitle();
+        (w.Player.Sound as ITitleSound)?.StartTitle();
         host.Push(menu);
         return title;
     }

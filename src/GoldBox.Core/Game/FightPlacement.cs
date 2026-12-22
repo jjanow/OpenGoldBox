@@ -81,6 +81,8 @@ public static partial class FightPlacement
             fight.State.RoundLimit = Fight.CotabIdleRounds; // tpov_0097:15d5: DS:8DC8 = 15 (whatever Fight.Program says)
         if (fight.Pod)
             ArenaPod(fight, map, area); // PoD tpov_0065:0ead
+        else if (fight.Dkk)
+            ArenaDkk(fight, map, area); // DKoK tpov_0051:10d7 (FightPlacement.Dkk.cs)
         else if (fight.Program == FightProgram.Cotab)
         {
             // tpov_005d:1030: the 3D arena while the area word 0x1CC ($4BE6, the view flag) is not 0, else the wilderness.
@@ -111,7 +113,10 @@ public static partial class FightPlacement
         else
         {
             InitRecords(fight, map.Tables, area.PartyFacing);
-            PlaceAll(fight, map, area);
+            if (fight.Dkk)
+                PlaceAllPod(fight, map, area); // DKoK tpov_0051:1aa4, PoD's with its own exceptions
+            else
+                PlaceAll(fight, map, area);
         }
         if (fight.List.Count > 0)
         {

@@ -50,6 +50,7 @@ public sealed partial class EclVm
     {
         var rules = Profile.AreaLoop;
         DemoEntryRan = false;
+        RestartArea = false; // Death Knights tpov_002f:2e06: DS:8C5B := 0 at the top of the loop
         if (rules.NewGameScript is not { } newGame)
             throw new InvalidOperationException($"{Profile.Name} has no area-loop entry rule (NewGameScript)");
         if (rules.EntryLeavesWhenPartyOut)
@@ -327,6 +328,12 @@ public sealed partial class EclVm
 
     private EclCommandResult End(EclRunResult last, bool stepped, bool moved)
     {
+        if (RestartArea && !LeaveArea)
+        {
+            // Death Knights tpov_002f:2e06: DS:8C5B set (the start menu's reset) starts the area loop over.
+            RestartArea = false;
+            return new EclCommandResult(RunAreaEntry(), stepped, moved, false);
+        }
         bool ended = LeaveArea;
         if (ended)
         {

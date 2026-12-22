@@ -214,6 +214,8 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
     /// </summary>
     public static bool CanTarget(Fight fight, EclCharacter attacker, EclCharacter? target)
     {
+        if (fight.Dkk)
+            return MonsterAi.CanTargetDkk(fight, attacker, target); // DKoK tpov_0089:10ab
         if (target is null)
             return false;
         if (ReferenceEquals(attacker, target))
@@ -252,7 +254,7 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
         else
         {
             ushort partyMove = fight.Memory.Read(fight.PartyMoveCell);
-            byte own = (byte)(FightRules.CreatureMovement(c, partyMove, fight.State, fight.Effects) >> 1);
+            byte own = (byte)((fight.Dkk ? fight.DkkMovement(c) : FightRules.CreatureMovement(c, partyMove, fight.State, fight.Effects)) >> 1);
             byte enemy = HighestEnemyMovement(fight, c);
             if (enemy < own)
                 away = true;
@@ -279,7 +281,7 @@ public sealed partial class FightMoves(CombatMap map) : IFightMoves
         {
             if (e[FightRules.Hostile] != enemy || e[FightRules.InPlay] == 0)
                 continue;
-            byte m = (byte)(FightRules.CreatureMovement(e, partyMove, fight.State, fight.Effects) >> 1);
+            byte m = (byte)((fight.Dkk ? fight.DkkMovement(e) : FightRules.CreatureMovement(e, partyMove, fight.State, fight.Effects)) >> 1);
             if (m > best)
                 best = m;
         }

@@ -128,13 +128,20 @@ public sealed partial class PorGame
         {
             recalc.Attach(Vm);
             OutsideEffects.Recalculate = c => Vm.CokStatRecalc?.Invoke(c);
+            if (kit.Dkk)
+                foreach (var fx in (EffectHandlers[])[OutsideEffects, Vm.Effects]) // DKoK's level drain tpov_0068:14c7 outside fights
+                    (fx.DkkTraining, fx.DkkClassRecalc) = (kit.CokTraining, recalc.Class);
         }
+        if (kit is { Dkk: true, CokTraining: { } training })
+            Encounter.DkkCanTrain = c => DkkTempleSpells.SetCanTrain(c, training); // tpov_003b:02fa
         // The magic resistance tpov_00db:04f3 (classes 6 and 9) reads the casting level tpov_00e6:29fe of spell DS:6B33,
         // through the spell table: the explore engine has no FightSpells, so it is given the kit's (FightSpells.CokCasterLevel).
         if (kit?.Spells is { } spells)
             OutsideEffects.SpellTable ??= spells;
         Vm.CokItemHandler = (c, readied, item) => CokItems.Handler(c, readied, item,
             new CokItemCalls(OutsideEffects, m => Vm.Diagnostics.Add("(b) " + m)));
+        if (kit is { Dkk: true, CokTraining: { } trains })
+            Vm.DkkCanTrain = c => trains.AbleToTrain(c.Record) ? (byte)1 : (byte)0; // a script's experience: tpov_00cf:38c7
     }
 
     /// <summary>True when <paramref name="savePath"/> is a CoK save: an engine save for <c>ecl-cok-1.2</c>. An original
@@ -151,10 +158,14 @@ public sealed partial class PorGame
     /// (PoR's <see cref="Enter"/>; CoK's area loop tpov_003e:3c28 is Curse's step for step, cok-ecl.md section 7.13).
     /// </summary>
     public static PorGame EnterCok(IGameContent content, PorViewArt art, int script, int x, int y, int facing, PorPlayer player,
-        uint seed, Action<PorGame>? started = null, EclParty? party = null)
+        uint seed, Action<PorGame>? started = null, EclParty? party = null) =>
+        EnterKrynn(CokNewGame(content, art, party ?? new EclParty(), player, seed), script, x, y, facing, started);
+
+    /// <summary><see cref="EnterCok"/>'s steps on a new game of either Krynn program (Death Knights': <see cref="EnterDkk"/>).</summary>
+    private static PorGame EnterKrynn(PorGame g, int script, int x, int y, int facing, Action<PorGame>? started)
     {
+        var content = g.Content;
         int disk = content.ScriptDisk(script) ?? throw new ArgumentException($"no ECL block {script} in {content.Origin}");
-        var g = CokNewGame(content, art, party ?? new EclParty(), player, seed);
         g.Memory.Disk = (byte)disk;
         g.Memory.Position.X = (byte)x;
         g.Memory.Position.Y = (byte)y;

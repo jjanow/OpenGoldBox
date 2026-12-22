@@ -58,7 +58,7 @@ public sealed partial class PartyToolsContext
         var kit = player.Game()?.Kit;
         var running = player.Game();
         // CoK's kit has Curse's shape (Program = Cotab): its game decides, and none of Curse's routines run on it.
-        bool cok = running is { Content.Game: var gc } && gc == GoldBox.Data.Games.GameProfiles.Cok;
+        bool cok = running is { Content.Game: var gc } && (gc == GoldBox.Data.Games.GameProfiles.Cok || gc == GoldBox.Data.Games.GameProfiles.Dkk);
         bool cotab = !cok && kit is { Program: FightProgram.Cotab, Sotsb: false };
         bool sotsb = running is { Content.Game: var gp } && gp == GoldBox.Data.Games.GameProfiles.Sotsb;
         return new()

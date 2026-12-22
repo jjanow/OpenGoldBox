@@ -8,6 +8,9 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public sealed partial class FightMoves
 {
+    /// <summary>The effect whose carrier makes no free attack in DKoK (<c>tpov_0089:0860</c>); CoK has no such test.</summary>
+    public const byte DkkNoFreeAttack = 6;
+
     /// <summary>
     /// <c>tpov_0088:0986</c>, CoK's free attacks before a step. SotSB's shape (<see cref="FreeAttacksSotsb"/>): the
     /// enemies adjacent now (<c>tpov_00e6:26e2</c>, range 1) kept only when not helpless (<c>tpov_00e6:0cdb</c>) and
@@ -29,7 +32,8 @@ public sealed partial class FightMoves
             return;
         var kept = new List<int>();
         foreach (int s in Map.PotentialTargets.Take(n))
-            if (Map.SlotCreature(s) is { } a && !FightRules.IsHelpless(a) && fight.Record(a)[CombatRecord.Turned] == 0)
+            if (Map.SlotCreature(s) is { } a && !FightRules.IsHelpless(a) && fight.Record(a)[CombatRecord.Turned] == 0
+                && !(fight.Dkk && a.HasEffect(DkkNoFreeAttack)))
                 kept.Add(s);
         var (x, y) = Map.SlotPosition(slot);
         Map.SetSlotPosition(slot, (sbyte)(byte)(x + CombatTables.DirDx[direction & 0xFF]),

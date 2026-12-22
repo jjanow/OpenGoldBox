@@ -20,6 +20,10 @@ public sealed class CokMenuHooks
     /// <summary>The roster folder (<c>NAME.WHO</c> / <c>.STF</c> / <c>.SFX</c>) Add lists and Remove writes.</summary>
     public string? RosterFolder { get; init; }
 
+    /// <summary>Death Knights: the reset once Remove or Drop has taken the last member (<c>tpov_0065:08ad</c>, called at the end of the
+    /// menu loop's pass); null: Champions, which has none.</summary>
+    public Action<PorGame>? PartyGone { get; init; }
+
     /// <summary>PROGRAM 0 (<c>tpov_003e:3473</c> → <c>tpov_00a4:01b4</c>): set while the menu runs on the running game
     /// (a training hall: Train and K offered while $7EA8 is set); Begin then goes back to the running script.</summary>
     public PorGame? Hall { get; set; }
@@ -30,6 +34,12 @@ public sealed class CokMenuHooks
     /// <summary>The program tables of Create, Modify, Train and K: the module's own (<c>CokRecalcRules</c>) or the game
     /// folder's; null: a module imported before s227 and no CoK folder.</summary>
     public Func<CokProgramTables?>? Program { get; init; }
+
+    /// <summary>The hall is Death Knights' <c>tpov_0061:010b</c>: its record, tables, roster files and Add.</summary>
+    public bool Dkk { get; init; }
+
+    /// <summary>Death Knights' item templates by id from 1 (<c>records/itemTemplates.json</c>): the starting kit.</summary>
+    public Func<int, byte[]?>? ItemTemplate { get; init; }
 }
 
 /// <summary>CoK's program data segment and the routines on it (<see cref="CokRecalc"/>, <see cref="CokTraining"/>).</summary>
@@ -61,6 +71,7 @@ public sealed partial class PartyMenuFlow
             Party = running.Memory.Party ??= new EclParty();
             GameMemory = running.Memory;
         }
+        DkkMovementCell();
         // DS:4B49 kept in a local and set to 0 (the start-up tpov_0061:005b stores 4; CokGame() makes Add's new game at 0)
         byte modeAtEntry = hooks.Hall?.Memory.GameMode ?? 4;
         if (hooks.Hall is { } h0)
@@ -87,12 +98,12 @@ public sealed partial class PartyMenuFlow
                     saved = false;
             },
             Create = CokCreate,
-            Delete = CokDrop,
+            Delete = () => Leaves(CokDrop),
             Modify = () => CokModifyEntry(),
             Train = CokTrain,
             ChangeClass = CokKnight,
-            Add = CokAdd,
-            Remove = CokRemove,
+            Add = IsDkk ? DkkAdd : CokAdd,
+            Remove = () => Leaves(CokRemove),
             View = () =>
             {
                 // V: tpov_00a8:36cc then tpov_00a8:0d74 (the character view, docs/re/cok-view.md)
@@ -100,7 +111,7 @@ public sealed partial class PartyMenuFlow
                     GameMemory = _cokGame.Memory;
                 View();
             },
-            Load = () => CokLoad(hooks),
+            Load = () => DkkLoad(hooks), // without Champions' sources it is CokLoad
             Save = () =>
             {
                 // S (tpov_009e:22de) when the party list is not empty; the writer sets DS:5885 := 1
@@ -148,6 +159,15 @@ public sealed partial class PartyMenuFlow
             HiddenKey = () => saved = false,
         };
         RunHall(rules);
+    }
+
+    /// <summary>Drop or Remove, then <see cref="CokMenuHooks.PartyGone"/> when it emptied the party.</summary>
+    private void Leaves(Action command)
+    {
+        bool had = Party.Members.Count > 0;
+        command();
+        if (had && Party.Members.Count == 0 && _cokGame is { } g)
+            Cok!.PartyGone?.Invoke(g);
     }
 
     /// <summary>CoK's start-menu entry of a hall entry (DELETE is its Drop, CHANGE CLASS its K). I (mouse and joystick setup) has no hall entry.</summary>

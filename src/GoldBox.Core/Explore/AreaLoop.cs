@@ -1010,6 +1010,8 @@ public sealed class AreaLoop : IMapWalk
 
     private bool DoorMenu(DoorBarrier barrier)
     {
+        if (!Doors.Menu)
+            return false;
         var p = Memory.Position;
         var members = Memory.Party?.Members ?? [];
         var party = members.Select(DoorMember.FromCharacter).ToList();

@@ -85,6 +85,9 @@ public sealed class CampContext
     /// <summary>The shared menu highlight (DS:6B2B / Curse's DS:72AE), or null when the host has none (tests): Curse's
     /// camp sets it to the first entry before View, Magic, Rest and Alter.</summary>
     public MenuHighlight? Highlight { get; init; }
+
+    /// <summary>Clears row 24 when the camp ends; null in tests.</summary>
+    public Action? RowCleared { get; init; }
     /// <summary>Called with the entry Magic (0x18C22) is about to run ("cast", "memorize", "scribe", "display", "rest"),
     /// for the dispatch check against the program (CampMenuProgramTests); null in play.</summary>
     public Action<string>? MagicEntry { get; set; }
@@ -98,6 +101,9 @@ public sealed class CampContext
 
     /// <summary>The game's Random(n) for SotSB's camp Fix (<see cref="GoldBox.Core.Game.SotsbCampFix"/>); null: no Fix.</summary>
     public Func<int, int>? SotsbRandom { get; init; }
+
+    /// <summary>The game's Random(n) for Death Knights' FIX (<see cref="GoldBox.Core.Game.DkkCampFix"/>); null: another game.</summary>
+    public Func<ushort, ushort>? DkkRandom { get; init; }
 
     /// <summary>The handler messages outside a fight on the camp's text window; <paramref name="resting"/> is DS:6DDA.
     /// Each holds <see cref="ShellTiming.Message"/>.</summary>
@@ -284,7 +290,7 @@ public static class SpellLists
     /// CoK's slot box (<c>tpov_009a:0b24</c>, on <see cref="CokCampSpells"/>): the name on row 18, no "can memorize" words,
     /// and the class rows from row 18 too, so the first heading (18 columns) covers the name: cleric, druid, the special spells'
     /// count (class 2, one number), magic-user, then the moons' bonus when there is one. A class row holds the slots left
-    /// at levels 1–5, three columns apart from column 20, blank where the slot byte is 0.
+    /// at levels 1–5 (1–8 in Death Knights), three columns apart from column 20, blank where the slot byte is 0.
     /// </summary>
     public static IReadOnlyList<WindowLine> CokSlotBox(EclCharacter who, GameText text, CokCampSpells cok, EclMemory memory)
     {
@@ -296,17 +302,17 @@ public static class SpellLists
         {
             if (cls == CokCampSpells.SpecialClass)
             {
-                if ((sbyte)who[CokCampSpells.ClericLevelOffset] <= 0 || who[CokCampSpells.DeityOffset] == 6)
+                if ((sbyte)who[CokCampSpells.ClericLevel] <= 0 || who[CokCampSpells.Deity] == 6)
                     continue;
                 Heading(Msg.CokSpecialSpells);
                 lines.Add(new(20, row++, Number(cok.SlotsLeft(who, cls, 1, out _) ?? 0)));
                 continue;
             }
-            if (!Enumerable.Range(1, 5).Any(l => who[CokCampSpells.SlotBase + 5 * cls + l] != 0))
+            if (!Enumerable.Range(1, CokCampSpells.Levels(who)).Any(l => CokCampSpells.SlotByte(who, cls, l) != 0))
                 continue;
             Heading(cls switch { 0 => Msg.ClericSpells, 1 => Msg.DruidSpells, _ => Msg.MageSpells });
-            for (int l = 1; l <= 5; l++)
-                if (who[CokCampSpells.SlotBase + 5 * cls + l] != 0)
+            for (int l = 1; l <= CokCampSpells.Levels(who); l++)
+                if (CokCampSpells.SlotByte(who, cls, l) != 0)
                     lines.Add(new(20 + 3 * (l - 1), row, Number(cok.SlotsLeft(who, cls, l, out _) ?? 0)));
             row++;
         }
@@ -471,6 +477,7 @@ public static class CampScreens
             c.State.Camping = false;
             c.Dialog.Text.Clear();
             c.Trade.FrameTextBox(false);
+            c.RowCleared?.Invoke(); // the camp's line goes, so a script's text is not typed over it
         }
     }
 

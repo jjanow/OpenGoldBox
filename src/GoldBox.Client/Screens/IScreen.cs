@@ -134,10 +134,15 @@ public static class Chrome
         int last = selected + 1 < placed.Count ? placed[selected + 1].Cap - 2 : col + word.Length - 1;
         for (int c = cap; c <= last && c < Columns; c++)
             font.Draw(f, c * 8, row * 8, line[c].ToString(), 0, lit);
-        // Shell presentation (s211): a font whose capitals fill their top row (PoD's) leaves the lit word without a top
-        // edge, so the lit cells get one paper row above them.
+        PaperEdge(f, font, row, cap, Math.Min(last, Columns - 1), lit);
+    }
+
+    /// <summary>Shell presentation (s211): a font whose capitals fill their top row (Pools of Darkness, the Krynn games) leaves
+    /// a lit word without a top edge, so its cells <paramref name="first"/> to <paramref name="last"/> get one paper row above.</summary>
+    public static void PaperEdge(IndexedFrame f, TextFont font, int row, int first, int last, byte lit)
+    {
         if (row > 0 && font.CapitalsFillTopRow)
-            for (int x = cap * 8; x <= Math.Min(last, Columns - 1) * 8 + 7; x++)
+            for (int x = first * 8; x <= last * 8 + 7; x++)
                 f[x, row * 8 - 1] = lit;
     }
 

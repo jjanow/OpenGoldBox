@@ -88,7 +88,7 @@ public static partial class CokFight
             CokTraining = programDs is null || recalc is null ? null : new CokTraining(programDs, recalc),
             Recalculate = recalc is null ? NoRecalculation : c =>
             {
-                if (c.Record.Length == 0x199)
+                if (KrynnRecord.IsKrynn(c))
                     recalc.Stat(c);
             },
             CokTurnUndead = turn.DsOffset + CokFightTables.TurnUndeadLength <= ds.Length

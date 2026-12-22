@@ -8,6 +8,10 @@ public sealed partial class CombatMap
     /// <summary>CoK's map rules (<see cref="FightKit.Cok"/>).</summary>
     public bool Cok { get; init; }
 
+    /// <summary>Death Knights of Krynn v1.10 (backlog step 5): set together with <see cref="Cok"/>, whose routines run where the
+    /// two programs agree; a test for a Death Knights difference comes before the Champions one.</summary>
+    public bool Dkk { get; init; }
+
     /// <summary>The terrain CoK's probe <c>tpov_0116:0c9d</c> flags second (<see cref="CotabProbe.Has1C"/>) where
     /// Curse's <c>tpov_0121:0d04</c> flags 0x1C; 0x1C then counts by its move cost. No spell lays 0x1D: it is
     /// the acid pool of a dying creature (handler 70, <see cref="EffectHandlers.CokPoolType"/>; CoK's Stinking Cloud lays

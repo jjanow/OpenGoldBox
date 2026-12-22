@@ -26,7 +26,7 @@ public class CokCampRestProgramTests
         {
             if (File_ is null)
                 Skip = "needs the private fixture cok/program-v1.2/camprest.json";
-            else if (CokData.Open() is null)
+            else if (!CokData.Present)
                 Skip = "needs the CoK game data (GOLDBOX_COK_DIR)";
         }
     }

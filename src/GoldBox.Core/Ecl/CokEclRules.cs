@@ -1,3 +1,5 @@
+using GoldBox.Core.Game;
+
 namespace GoldBox.Core.Ecl;
 
 /// <summary>
@@ -15,11 +17,16 @@ public sealed class CokEclRules(EclPartyRules rules)
     /// <summary>Item record bytes: type (DESTROY ITEMS' match), readied flag, weight word (ROB).</summary>
     public const int ItemType = 0x2E, ItemReadied = 0x34, ItemWeight = 0x37;
 
-    /// <summary>The seven money words (tpov_004e:1c7c reads +0xEB..+0xF7).</summary>
-    public const int Money = 0xEB, MoneyWords = 7;
-
-    /// <summary>The eight level bytes ADD EP counts (+0xF9..+0x100, signed, &gt; 0).</summary>
-    public const int Levels = 0xF9;
+    /// <summary>The record's money words in order (tpov_004e:1c7c reads CoK's seven, +0xEB..+0xF7: four small coins the
+    /// Death Knights record lacks, steel, gems, jewelry).</summary>
+    private static IEnumerable<CreatureRef> MoneyWords(EclCharacter m)
+    {
+        for (int i = 0; i + 1 < KrynnRecord.LayoutOf(m).Count(CreatureField.SmallCoins); i += 2)
+            yield return CreatureField.SmallCoins + i;
+        yield return CreatureField.Steel;
+        yield return CreatureField.Gems;
+        yield return CreatureField.Jewelry;
+    }
 
     public EclPartyRules Rules { get; } = rules;
 
@@ -75,24 +82,24 @@ public sealed class CokEclRules(EclPartyRules rules)
             bool any = members.Any(m => m.HasEffect((byte)effect));
             return new EclPartyCheck(0, 0, 0, (ushort)(any ? 1 : 0));
         }
-        int offset = k switch
+        CreatureRef? field = k switch
         {
-            0x19 => 0x1B,
-            0x9F => 0x198, // Curse's old movement constant on the new base; the view's movement cell is $7D1B
-            0x11B when MovementSelectorFixed => 0x198, // block 80 at 8869 asks $7D1B (original bug fixed, as Curse's)
-            >= 0xA5 and <= 0xAC => 0xDA + (k - 0xA4),
-            _ => -1,
+            0x19 => CreatureField.Abilities + 5, // Charisma, +0x1B
+            0x9F => CreatureField.Movement, // +0x198; Curse's old movement constant on the new base; the view's movement cell is $7D1B
+            0x11B when MovementSelectorFixed => CreatureField.Movement, // block 80 at 8869 asks $7D1B (original bug fixed, as Curse's)
+            >= 0xA5 and <= 0xAC => CreatureField.ThiefSkills + (k - 0xA5), // +0xDA + (k - 0xA4)
+            _ => (CreatureRef?)null, // typed: a bare null would convert through CreatureField
         };
-        if (offset < 0)
+        if (field is not { } asked)
             return null;
         if (members.Count == 0)
             throw new EclVmFault("CHKPARTY over an empty party list: division by zero in the program");
         int min = 0xFF, max = 0, sum = 0;
         foreach (var m in members)
         {
-            min = Math.Min(min, m[offset]);
-            max = Math.Max(max, m[offset]);
-            sum += m[offset];
+            min = Math.Min(min, m[asked]);
+            max = Math.Max(max, m[asked]);
+            sum += m[asked];
         }
         return new EclPartyCheck((ushort)min, (ushort)max, (ushort)((sum / members.Count) & 0xFF), 0);
     }
@@ -114,12 +121,12 @@ public sealed class CokEclRules(EclPartyRules rules)
             var m = members[k];
             for (i = 0; ; i++)
             {
-                if (m[0x1E + i] == (byte)spell)
+                if (m[CreatureField.SpellsMemorised + i] == (byte)spell)
                 {
                     found = true;
                     break;
                 }
-                if (i >= 0x39)
+                if (i >= CokSpellLists.Slots(KrynnRecord.LayoutOf(m)) - 1)
                     break;
             }
             if (k + 1 < members.Count && !found)
@@ -148,8 +155,8 @@ public sealed class CokEclRules(EclPartyRules rules)
             Diagnostic?.Invoke("ROB of the current character with none current: the program writes through a nil pointer; nothing robbed");
         foreach (var m in targets)
         {
-            for (int k = 0; k < MoneyWords; k++)
-                m.SetWord(Money + 2 * k, EclPartyRules.RobMoney(m.Word(Money + 2 * k), p));
+            foreach (var money in MoneyWords(m))
+                m.SetWord(money, EclPartyRules.RobMoney(m.Word(money), p));
             int chance = (byte)itemChance;
             foreach (var item in m.Items.ToList())
             {
@@ -294,7 +301,7 @@ public sealed class CokEclRules(EclPartyRules rules)
     {
         int k = 0;
         for (int i = 0; i < 8; i++)
-            if ((sbyte)m[Levels + i] > 0)
+            if ((sbyte)m[CreatureField.Levels + i] > 0)
                 k++;
         if (k == 0)
         {

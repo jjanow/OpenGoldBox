@@ -113,6 +113,8 @@ public sealed partial class FightSpells
             Diag("(b) a host without that part (play wires it): Curse's cone (tpov_00c2:17cf) needs the combat map; skipped");
             return false;
         }
+        if (Dkk)
+            range ??= (byte)(length << 1); // tpov_00a3:1886 sets the word Curse's and CoK's cones leave unset
         var (cxp, cyp) = origin ?? map.Position(cur);
         sbyte cx = (sbyte)cxp, cy = (sbyte)cyp, ax = (sbyte)Aim.X, ay = (sbyte)Aim.Y;
         // 1. the path (each line's set-up: Curse tpov_00c2:1676, PoD tpov_00bb:15dd, the same code: the four bytes

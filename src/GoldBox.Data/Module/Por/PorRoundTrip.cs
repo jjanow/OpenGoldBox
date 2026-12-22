@@ -31,7 +31,7 @@ public sealed class RoundTripReport
 /// game's files, not over the module's, so a block the importer missed is a mismatch. The decoded field views are
 /// also checked: writing a record's fields back over its raw bytes must give the raw bytes.
 /// </summary>
-public static class PorRoundTrip
+public static partial class PorRoundTrip
 {
     /// <summary>
     /// Checks <paramref name="module"/> against <paramref name="game"/>'s files. A game whose importer does not carry
@@ -41,7 +41,8 @@ public static class PorRoundTrip
     /// </summary>
     public static RoundTripReport Check(DaxGameDirectory game, GameModule module, bool art = true)
     {
-        bool por = game.Game == GameProfiles.Por, pod = game.Game == GameProfiles.Pod, cok = game.Game == GameProfiles.Cok;
+        bool por = game.Game == GameProfiles.Por, pod = game.Game == GameProfiles.Pod, cok = game.Game == GameProfiles.Cok,
+            dkk = game.Game == GameProfiles.Dkk;
         var itemCodec = pod ? PorRecordFields.PodItem : PorRecordFields.Item;
         var r = new RoundTripReport();
         var m = module.Modules.Main;
@@ -100,11 +101,14 @@ public static class PorRoundTrip
         Each("MON{0}CHA.DAX", (d, _, e, b) =>
         {
             var doc = Read<MonsterDocument>(ResourceKey.Monster(Bank("monster", d), e.Id));
+            if (dkk)
+                b = game.MonsterRecord(d, e.Id)!; // the module keeps MON1CHA + MON1WIZ joined; the parts are checked in PorRoundTrip.Dkk.cs
             Compare($"MON{d}CHA block {e.Id}", doc?.Raw, b, "MONCHA");
             if (doc is not null)
                 Fields($"MON{d}CHA block {e.Id}", por ? PorRecordFields.Creature
                     : game.Game == GameProfiles.Sotsb ? PorRecordFields.SotsbCreature
                     : cok ? PorRecordFields.CokCreature
+                    : dkk ? PorRecordFields.DkkCreature
                     : pod ? PorRecordFields.PodCreature : PorRecordFields.CotabCreature, doc.Fields, doc.Raw);
             Compare($"MON{d}CHA block {e.Id} via GameModule", module.Monster(d, e.Id)?.Record, b, "MONCHA (engine)");
         });
@@ -139,7 +143,7 @@ public static class PorRoundTrip
             Compare("ITEM0 block 1", doc is null ? null : PorModuleCodec.Block(doc), templates, "ITEM0");
             List("ITEM0 block 1", doc, itemCodec);
         }
-        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb || pod || cok) && game.Find("ITEMS") is { } items)
+        if ((por || game.Game == GameProfiles.Cotab || game.Game == GameProfiles.Sotsb || pod || cok || dkk) && game.Find("ITEMS") is { } items)
         {
             var original = File.ReadAllBytes(items);
             var doc = module.ItemTypesDocument();
@@ -166,7 +170,8 @@ public static class PorRoundTrip
         {
             var file = Path.GetFileName(path).ToUpperInvariant();
             if (!file.EndsWith(".DAX", StringComparison.Ordinal) || PorImporter.IsNotArt(file[..^4])
-                || (cok && Cok.CokArtImport.Skipped.Contains(file[..^4])))
+                || (cok && Cok.CokArtImport.Skipped.Contains(file[..^4]))
+                || (dkk && Dkk.DkkArtImport.Skipped.Contains(file[..^4])))
                 continue;
             var name = file[..^4];
             var f = game.Dax(file)!;
@@ -274,6 +279,11 @@ public static class PorRoundTrip
             }
         }
 
+        if (dkk)
+        {
+            CheckDkk((DkkGameDirectory)game, module, r);
+            return r;
+        }
         // CoK's import has no shipped save yet (step 4 G5): its records part ends here.
         if (cok)
             return r;

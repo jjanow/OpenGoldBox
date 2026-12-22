@@ -190,19 +190,21 @@ public sealed partial class ClientPlayer
     }
 
     /// <summary>
-    /// The engine save a camp Save would write now on Champions of Krynn (<see cref="SaveCok"/>'s build, game mode 2), for
+    /// The engine save a camp Save would write now on Champions of Krynn (<see cref="SaveKrynn"/>'s build, game mode 2), for
     /// an autosave: the cells the writer stores ($4BFC, $4BFF, $7F12, raw) put back afterwards, the camp's save count
     /// left alone. Null with no CoK game or party.
     /// </summary>
     public GoldBox.Data.Module.EngineSaveDocument? CokSnapshot(char slot)
     {
-        if (Game() is not { } g || g.Content.Game != GoldBox.Data.Games.GameProfiles.Cok || g.Memory.Party is null)
+        if (Game() is not { } g || g.Memory.Party is null || !g.IsDkk && g.Content.Game != GoldBox.Data.Games.GameProfiles.Cok)
             return null;
         var mem = g.Memory;
         int[] cells = [0x4BFC, 0x4BFF, 0x7F12];
         var before = cells.Select(a => GoldBox.Data.Module.Sotsb.SotsbSaveGame.Stored(mem, a)).ToArray();
         try
         {
+            if (g.IsDkk) // tpov_005a:2808 stores the same cells
+                return g.SaveDkkDocument(SaveBook.BuildLetter(slot), 2);
             var files = g.SaveCok(SaveBook.BuildLetter(slot), 2);
             return GoldBox.Data.Module.SavedHitPoints.Attach(GoldBox.Data.Module.Cok.CokEngineSave.FromOriginal(files.Savgam,
                 files.Read, GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content),

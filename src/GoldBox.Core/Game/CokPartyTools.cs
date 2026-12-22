@@ -20,8 +20,6 @@ public static class CokPartyTools
     /// <summary>GBC's highest plus AUTO-AMMO tops up on CoK (its <c>Configuration.txt</c>: 0).</summary>
     public const int AutoAmmoMaxPlus = 0;
 
-    private const int Xp = 0x116, Levels = 0xF9;
-
     /// <summary>
     /// The last level experience row <paramref name="row"/> holds a threshold for: the level before the first cell from
     /// level 2 on that is not above 0 (−1 in v1.2). The row's 99 bytes go on past it with other data, some of it above
@@ -30,7 +28,7 @@ public static class CokPartyTools
     public static int LastLevel(CokTraining tr, int row)
     {
         int level = 2;
-        while (level < CokTraining.XpRowStride / 4 && tr.Need(row, level) > 0)
+        while (level < tr.Tables.RowStride / 4 && tr.Need(row, level) > 0)
             level++;
         return level - 1;
     }
@@ -43,15 +41,15 @@ public static class CokPartyTools
     /// </summary>
     public static byte Trainable(EclCharacter c, CokTraining tr)
     {
-        var r = c.Record;
-        var xp = r.AsSpan(Xp, 4).ToArray();
+        KrynnRecord r = c.Record;
+        int xp = r.Xp;
         var plan = tr.Begin(c, EveryHall, creating: false);
-        xp.CopyTo(r, Xp);
+        r.Xp = xp;
         if (!plan.Trains)
             return 0;
         byte mask = plan.Trained;
         for (int k = 0; k < 8; k++)
-            if ((sbyte)r[Levels + k] > 0 && CokTraining.ExperienceRow(r, k) is { } row && (sbyte)r[Levels + k] >= LastLevel(tr, row))
+            if ((sbyte)r[CreatureField.Levels + k] > 0 && CokTraining.ExperienceRow(r, k) is { } row && (sbyte)r[CreatureField.Levels + k] >= LastLevel(tr, row))
                 mask &= (byte)~tr.Bit(k); // its next threshold would be read past the row's end
         return mask;
     }

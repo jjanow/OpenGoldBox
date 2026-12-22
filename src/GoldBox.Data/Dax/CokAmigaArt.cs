@@ -24,6 +24,9 @@ public static class CokAmigaArt
 {
     private const int Colours = 32;
 
+    /// <summary>Bytes of an animated picture's unpacked header: 74, then a packed size for each of up to six frames.</summary>
+    public const int SequenceHeader = 86;
+
     /// <summary>The picture files under <paramref name="dir"/> (three folders deep): every <c>*.DAA</c> and the title's
     /// <c>*.LBM</c>, ordered by folder, then name.</summary>
     public static IReadOnlyList<string> Files(string dir) =>
@@ -127,9 +130,11 @@ public static class CokAmigaArt
     /// <summary>
     /// The pictures of a container by id; null where the block holds no picture. <paramref name="fileName"/> decides the
     /// layout, as the program's name tests do: <c>8X8</c>… has four planes and no palette, <see cref="IsSequence"/> files the
-    /// animated layout.
+    /// animated layout. Death Knights of Krynn's files (<see cref="DkkAmigaArt"/>) have a longer
+    /// <paramref name="sequenceHeader"/> and no <paramref name="deltas"/> in SPRIT.
     /// </summary>
-    public static IReadOnlyList<(int Id, CokAmigaPicture? Picture)> Read(string fileName, ReadOnlySpan<byte> file)
+    public static IReadOnlyList<(int Id, CokAmigaPicture? Picture)> Read(string fileName, ReadOnlySpan<byte> file,
+        int sequenceHeader = SequenceHeader, bool deltas = true)
     {
         if (!IsSequence(fileName))
         {
@@ -139,7 +144,7 @@ public static class CokAmigaArt
         var o = new List<(int, CokAmigaPicture?)>();
         int n = IndexSize(file, 6);
         for (int p = 2; p < n; p += 6)
-            o.Add((file[p], Sequence(file[checked(n + (int)BinaryPrimitives.ReadUInt32BigEndian(file[(p + 2)..]))..])));
+            o.Add((file[p], Sequence(file[checked(n + (int)BinaryPrimitives.ReadUInt32BigEndian(file[(p + 2)..]))..], sequenceHeader, deltas)));
         return o;
     }
 
@@ -170,12 +175,12 @@ public static class CokAmigaArt
 
     /// <summary>The unpacked parts of block <paramref name="id"/> of an animated file: its header, then each frame's planes
     /// as stored (the unpacker's check).</summary>
-    public static IReadOnlyList<byte[]> PackedParts(ReadOnlySpan<byte> file, int id)
+    public static IReadOnlyList<byte[]> PackedParts(ReadOnlySpan<byte> file, int id, int sequenceHeader = SequenceHeader)
     {
         int n = IndexSize(file, 6);
         for (int p = 2; p < n; p += 6)
             if (file[p] == id)
-                return Parts(file[checked(n + (int)BinaryPrimitives.ReadUInt32BigEndian(file[(p + 2)..]))..]).Parts;
+                return Parts(file[checked(n + (int)BinaryPrimitives.ReadUInt32BigEndian(file[(p + 2)..]))..], sequenceHeader).Parts;
         throw new DaxFormatException($"CoK Amiga container: no block {id}");
     }
 
@@ -183,13 +188,13 @@ public static class CokAmigaArt
     /// A picture of <c>h42:40c</c>: the packed header's length, the header (86 bytes: rows, width in bytes, column, row, frame
     /// count, 32 colours, six packed sizes), then per frame its packed planes and its delay.
     /// </summary>
-    private static (List<byte[]> Parts, List<int> Delays) Parts(ReadOnlySpan<byte> s)
+    private static (List<byte[]> Parts, List<int> Delays) Parts(ReadOnlySpan<byte> s, int headSize)
     {
-        const int headSize = 86, maxFrames = 6;
+        int maxFrames = (headSize - 74) / 2;
         int packed = U16(s, 0);
         var h = UnpackRow(s.Slice(2, packed), headSize);
         int rows = U16(h, 0), wb = U16(h, 2), count = U16(h, 8), p = 2 + packed;
-        if (count is < 1 or > maxFrames)
+        if (count < 1 || count > maxFrames)
             throw new DaxFormatException($"CoK Amiga picture: {count} frames");
         var parts = new List<byte[]> { h };
         var delays = new List<int>();
@@ -205,16 +210,16 @@ public static class CokAmigaArt
     }
 
     /// <summary>The picture of <see cref="Parts"/>: a later frame is XORed onto the first (<c>h42:3bc</c>, blitter minterm 0x60).</summary>
-    private static CokAmigaPicture Sequence(ReadOnlySpan<byte> s)
+    private static CokAmigaPicture Sequence(ReadOnlySpan<byte> s, int headSize, bool deltas)
     {
-        var (parts, delays) = Parts(s);
+        var (parts, delays) = Parts(s, headSize);
         var h = parts[0];
         int rows = U16(h, 0), wb = U16(h, 2);
         var frames = new List<IReadOnlyList<byte[]>>();
         foreach (var part in parts.Skip(1))
         {
             var px = Planes(part, wb, rows, 5);
-            if (frames.Count > 0)
+            if (deltas && frames.Count > 0)
                 for (int i = 0; i < px.Length; i++)
                     px[i] ^= frames[0][0][i];
             frames.Add([px]);

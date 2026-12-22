@@ -347,7 +347,9 @@ public sealed partial class FightSpells
             return;
         while (true)
         {
-            char k = c[CreatureField.AutoCombat] == 0 ? CotabMenu?.Invoke(c, 0) ?? 'H' : Dice(1, 10) <= 5 ? 'C' : 'H';
+            char k = c[CreatureField.AutoCombat] == 0 ? CotabMenu?.Invoke(c, 0) ?? 'H'
+                : Dkk ? Dice(1, 2) == 1 ? 'H' : 'C' // tpov_00a3:468f: 1d2, 1 hot
+                : Dice(1, 10) <= 5 ? 'C' : 'H';
             if (k is 'H' or 'C')
             {
                 Effects.AddEffectWithMessage(c, k == 'H' ? (byte)0x32 : (byte)0x36, Duration(0x55), 0, false, 0, false,

@@ -228,7 +228,7 @@ public sealed partial class FightSpells
     /// <summary>The text a spell routine passes to the resolution: PoD's own (<see cref="PodSpellTexts"/>), SotSB's own line (<see cref="SotsbEffectTexts.ForSpell"/>,
     /// "is " + its effect word), else Curse's / PoR's by id.</summary>
     private string? SpellText(int spell) => Pod && PodSpellTexts.TryGetValue(spell, out var pod) ? pod
-        : Sotsb ? SotsbEffectTexts.ForSpell(spell)
+        : Sotsb ? SotsbEffectTexts.ForSpell(spell) : Dkk ? DkkSpellText(spell)
         : Cotab && !Pod ? EffectTexts.ForCotabSpell(spell, Cok) : EffectTexts.ForSpell(spell);
 
     /// <summary>tpov_0113:1403's refusal after the combat-only test: the caster carries effect 0x44 and no item is in

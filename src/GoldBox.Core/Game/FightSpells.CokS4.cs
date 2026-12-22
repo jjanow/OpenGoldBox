@@ -18,7 +18,7 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        if (RemoveWithMessage(t, 0x24))
+        if (RemoveWithMessage(t, Dkk ? (byte)0x2B : (byte)0x24))
         {
             Event?.Invoke(t, spell, EffectEvent.SpellCurseLifted);
             return;
@@ -29,7 +29,7 @@ public sealed partial class FightSpells
         item[0x34] = 0;
         if (item[0x3E] > 0x7F)
         {
-            Effects.CallHandler(CokItemCalls.ItemPowerHandler, t, item, true);
+            Effects.CallHandler(Effects.ItemPowerId, t, item, true);
             for (int a = 0; a <= 5; a++)
                 Effects.CotabRecalculate(a, t);
         }

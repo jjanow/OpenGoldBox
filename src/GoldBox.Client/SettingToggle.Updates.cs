@@ -74,7 +74,7 @@ public sealed partial class SettingToggle
             // Curse of the Azure Bonds' and Secret of the Silver Blades' Amiga disks have no PIC.DAX: their program and
             // art libraries.
             return LooksLikeCotabAmiga(dir) is null || LooksLikeSotsbAmiga(dir) is null || LooksLikePodAmiga(dir) is null
-                || LooksLikeCokAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
+                || LooksLikeCokAmiga(dir) is null || LooksLikeDkkAmiga(dir) is null ? null : "NO AMIGA PROGRAM AND PIC.DAX HERE";
         }
     }
 
@@ -93,6 +93,25 @@ public sealed partial class SettingToggle
                 if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
                     return "NO " + name.ToUpperInvariant() + " HERE";
             return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return "FOLDER NOT READABLE";
+        }
+    }
+
+    /// <summary>Null when <paramref name="dir"/> holds Death Knights of Krynn's unpacked Amiga disks (its program <c>game</c>, the monsters'
+    /// <c>MON1WIZ.DAX</c>, which Champions has not, and the art files), else what is missing.</summary>
+    public static string? LooksLikeDkkAmiga(string dir)
+    {
+        try
+        {
+            if (!Directory.Exists(dir))
+                return "NO DEATH KNIGHTS OF KRYNN HERE";
+            foreach (var name in new[] { "game", "MON1WIZ.DAX" })
+                if (Data.Module.Cotab.CotabAmigaSoundImport.Find(dir, name) is null)
+                    return "NO " + name.ToUpperInvariant() + " HERE";
+            return Data.Module.Dkk.DkkAmigaArtImport.Missing(dir) is [var picture, ..] ? "NO " + picture + " HERE" : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

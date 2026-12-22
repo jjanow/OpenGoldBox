@@ -115,7 +115,7 @@ public interface IFightGeometry
 /// movement, the attack roll, damage and what damage does, end of round, the NPC treasure share. Pure functions over
 /// creature records, combat records and the RNG; dice are <c>count × (Random(sides) + 1)</c> in draw order (0x2BCCD).
 /// </summary>
-public static class FightRules
+public static partial class FightRules
 {
     /// <summary>Creature record fields the fight reads (docs/re/character-format.md; PoR offsets in the comments).
     /// The per-phase fields are indexed by the attack phase 1..2 (<c>AttacksLeft + phase</c> = PoR 0x112 + phase).</summary>
@@ -198,7 +198,7 @@ public static class FightRules
     /// <summary>START 0x39E6: a ranged weapon whose flags have both bit 2 and bit 4 (0x14). A CoK record (its layout)
     /// also takes the weapon type 0x43 whatever its flags (<c>tpov_00e6:30bd</c>, <see cref="CokRecordRules.HasThrowableWeapon"/>).</summary>
     public static bool HasThrowableWeapon(EclCharacter c, BaseItemTable items) =>
-        ReferenceEquals(c.Layout, CreatureLayout.Cok)
+        IsKrynnRecord(c)
             ? CokRecordRules.HasThrowableWeapon(Equipment(c, items)[SlotWeapon], items)
             : HasRangedWeapon(c, items) && (items[Equipment(c, items)[SlotWeapon]![0x2E], BaseItemTable.Flags] & 0x14) == 0x14;
 
@@ -498,8 +498,13 @@ public static class FightRules
 
     // ---- Attacks ---------------------------------------------------------------------------------------------------
 
-    /// <summary>START 0x1713: the creature carries one of the <see cref="HelplessEffects"/>.</summary>
-    public static bool IsHelpless(EclCharacter c) => HelplessEffects.Any(c.HasEffect);
+    /// <summary>START 0x1713: the creature carries one of the <see cref="HelplessEffects"/> (Death Knights:
+    /// <see cref="DkkHelplessEffects"/>).</summary>
+    public static bool IsHelpless(EclCharacter c) =>
+        (ReferenceEquals(c.Layout, CreatureLayout.Dkk) ? DkkHelplessEffects : HelplessEffects).Any(c.HasEffect);
+
+    /// <summary>Death Knights' three (<c>tpov_00cf:0e01</c>, DS:455A): Champions' without 0x33.</summary>
+    public static readonly byte[] DkkHelplessEffects = [0x1F, 0x34, 0x35];
 
     /// <summary>
     /// The attack roll (0x2BBA1). Removes the attacker's invisibility, every instance (0x2BEBC); 1d20 into DS:6822 (signed); a roll of 1 or
@@ -841,7 +846,7 @@ public static class FightRules
     /// </summary>
     public static void DropSpentWeapon(EclCharacter attacker, byte[] weapon, FightState fight, EncounterState state, BaseItemTable items)
     {
-        if (ReferenceEquals(attacker.Layout, CreatureLayout.Cok))
+        if (IsKrynnRecord(attacker))
         {
             DropSpentWeaponCok(attacker, weapon, fight, state, items);
             return;
@@ -910,17 +915,18 @@ public static class FightRules
     /// </summary>
     public static void UpdateHostileHpPercent(IEnumerable<EclCharacter> list, FightState fight)
     {
-        ushort cur = 0, max = 0;
+        // HP and the sums have no cap (wide HP): the program's 20 x sum is a word and wraps above 3276 hit points
+        int cur = 0, max = 0;
         foreach (var c in list)
         {
             if (c[Hostile] != 1)
                 continue;
             if (c[InPlay] != 0)
-                cur = (ushort)(cur + c[Hp]);
-            max = (ushort)(max + c[HpMax]);
+                cur += c.Hp;
+            max += c.HpMax;
         }
         if (max > 0)
-            fight.HostileHpPercent = (byte)((ushort)(20 * cur) / max * 5);
+            fight.HostileHpPercent = (byte)(20 * cur / max * 5);
     }
 
     /// <summary>
@@ -952,6 +958,8 @@ public static class FightRules
     /// </summary>
     public static List<EclCharacter> NpcTreasureShare(IReadOnlyList<EclCharacter> list, uint[] pool)
     {
+        if (list.Any(c => c.Layout?.Has(CreatureField.TreasureShare) == false))
+            return []; // Death Knights: no NPC share, its after-fight step tpov_003b:1318 calls no such routine (CoK's tpov_0047:1618)
         byte npcShares = 0, total = 0;
         foreach (var c in list)
         {

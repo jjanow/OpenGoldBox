@@ -79,7 +79,7 @@ public enum CombatMsg
     // SotSB's pick at the caster itself (tpov_00c9 CS:1F8A, s173)
     SotsbCannotTargetSelf,
     // CoK's two own Ready refusals (tpov_00a8:1e7d, 1e91; CokTextCatalog)
-    CokWrongOrder, CokKenderOnly, CokWantsToKill, CokExplodes,
+    CokWrongOrder, CokKenderOnly, DkkThiefLevel, CokWantsToKill, CokExplodes,
 }
 
 /// <summary>
@@ -248,6 +248,7 @@ public sealed class CombatText
         [CombatMsg.SotsbCannotTargetSelf] = "NOT ON YOURSELF",
         [CombatMsg.CokWrongOrder] = "NOT FOR THIS ORDER OF MAGIC",
         [CombatMsg.CokKenderOnly] = "FOR KENDER ONLY",
+        [CombatMsg.DkkThiefLevel] = "A THIEF NEEDS LEVEL 10 FOR THAT",
         [CombatMsg.CokWantsToKill] = "WANTS TO KILL ",
         [CombatMsg.CokExplodes] = "BURSTS APART",
         [CombatMsg.PartiallyHealed] = "FEELS BETTER",
@@ -395,6 +396,16 @@ public sealed class CombatText
         [CokEffectTexts.WordFire] = "FIRE",
         [CokEffectTexts.LosesWeapon] = "IS DISARMED",
         [CokEffectTexts.Reflects] = "TURNS THE SPELL BACK",
+        // DKoK's own handler texts (our words)
+        [DkkEffectTexts.Dispelled] = "IS BANISHED",
+        [DkkEffectTexts.ResistsDispel] = "WITHSTANDS THE BANISHING",
+        [DkkEffectTexts.Drained] = "LOSES LIFE FORCE",
+        [DkkEffectTexts.DrainDies] = "IS DRAINED DRY AND DIES",
+        [DkkEffectTexts.DrainCollapses] = "FALLS, DRAINED OF STRENGTH",
+        [DkkEffectTexts.Smoke] = "CANNOT SEE FOR SMOKE",
+        [DkkEffectTexts.Gazes] = "STARES!",
+        [DkkEffectTexts.WordAcid] = "ACID",
+        [DkkEffectTexts.WordDeath] = "DEATH",
         // CoK's own handler texts, group D4 (our words)
         [CokD4Texts.Stench] = "GIVES OFF A FOUL REEK",
         [CokD4Texts.Terrified] = "IS SEIZED BY TERROR",
@@ -403,6 +414,17 @@ public sealed class CombatText
         [CokD5Texts.Acid] = "MELTS INTO A POOL OF ACID",
         [CokD5Texts.AcidGone] = "- ITS POOL OF ACID SOAKS AWAY",
         [CokD5Texts.GatesIn] = "IS CALLED INTO THE FIGHT",
+        // Death Knights' own spell texts (our words)
+        [DkkSpellTexts.Is] = "IS ",
+        [DkkSpellTexts.BlessedWord] = "GIVEN COURAGE",
+        [DkkSpellTexts.BarkskinWords] = "SKINNED IN BARK",
+        [DkkSpellTexts.RegainsIntellect] = "THINKS CLEARLY AGAIN",
+        [DkkSpellTexts.NowEighteen] = "IS A YOUTH OF 18",
+        [DkkSpellTexts.Younger] = "LOSES SOME YEARS",
+        [DkkSpellTexts.CoveredInFlame] = "BURNS WITHOUT HARM",
+        [DkkSpellTexts.Dances] = "CANNOT STOP DANCING",
+        [DkkSpellTexts.WordAcid] = "ACID",
+        [DkkSpellTexts.WordDeath] = "DEATH",
         // SotSB's own handler texts (our words; a SotSB module's text/en.json holds the program's)
         ["EffectMsg.SotsbTurnedToStone"] = "TURNS TO STONE",
         ["EffectMsg.SotsbParalyzedByPoison"] = "IS FROZEN BY VENOM",
@@ -501,7 +523,8 @@ public sealed class CombatText
                 _effects[key] = s;
         // PoD's handler texts by address (PodTextCatalog's PodFx.* keys, s187) and CoK's own (CokTextCatalog, s227)
         foreach (var (key, s) in keyed)
-            if (PodEffectTexts.IsKey(key) || key.StartsWith("EffectMsg.Cok", StringComparison.Ordinal))
+            if (PodEffectTexts.IsKey(key) || key.StartsWith("EffectMsg.Cok", StringComparison.Ordinal)
+                || key.StartsWith("EffectMsg.Dkk", StringComparison.Ordinal)) // Death Knights' own (DkkTextCatalog)
                 _effects[key] = s;
     }
 
@@ -539,9 +562,9 @@ public sealed class CombatText
         CombatMsg.SotsbWillYouDeposit, CombatMsg.SotsbScrollOops,
     };
 
-    /// <summary>Keys only CoK's program has (<c>CokTextCatalog</c>): the others find none.</summary>
+    /// <summary>Keys only the Krynn programs have (<c>CokTextCatalog</c>, <c>DkkTextCatalog</c>): the others find none.</summary>
     public static readonly IReadOnlySet<CombatMsg> CokOnly =
-        Enum.GetValues<CombatMsg>().Where(m => m.ToString().StartsWith("Cok", StringComparison.Ordinal)).ToHashSet();
+        Enum.GetValues<CombatMsg>().Where(m => m.ToString() is var n && (n.StartsWith("Cok", StringComparison.Ordinal) || n.StartsWith("Dkk", StringComparison.Ordinal))).ToHashSet();
 
     /// <summary>How many of the texts came from the game files.</summary>
     public int FromGame => _texts.Count;

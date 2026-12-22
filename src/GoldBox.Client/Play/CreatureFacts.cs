@@ -17,7 +17,7 @@ public enum EffectKind { Neutral, Good, Bad }
 /// Disease removes it). <see cref="IsResistance"/> marks the ids whose handler halves, cuts or
 /// voids damage or keeps effects off (resistances and immunities, shown under their own heading).
 /// </summary>
-public static class EffectLabels
+public static partial class EffectLabels
 {
     private static readonly Dictionary<byte, (string Name, EffectKind Kind, bool Resist)> Table = new()
     {
@@ -535,6 +535,8 @@ public static class CreatureFacts
     /// level before the drain instead (0x15F + class, <see cref="PodRestoration.Drained"/>).</summary>
     public static int Drained(EclCharacter c) =>
         PartyTools.IsPod(c) ? Enumerable.Range(0, 7).Sum(k => Math.Max(0, c.Record[0x15F + k] - c.Record[0x151 + k]))
+        // Death Knights keeps the levels before a drain (record 0x4D, tpov_0068:14c7), in place of a count
+        : c.Layout == GoldBox.Core.Ecl.CreatureLayout.Dkk ? Enumerable.Range(0, 8).Sum(k => Math.Max(0, c.Record[0x4D + k] - c.Record[0x45 + k]))
         : c[DrainLevels] is var d && d != 255 ? d : 0;
 
     /// <summary>Strength as the sheet writes it: "18(00)" with exceptional strength 100, "18(76)", or the number.</summary>
@@ -715,6 +717,36 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int? limit = null;
         for (int l = Math.Max(1, level); l < PodTraining.TopLevel && limit is null; l++)
             if (PodTraining.AtRaceLimit(r, shown, (byte)l))
+                limit = l;
+        return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
+    }
+
+    /// <summary>
+    /// Champions' and Death Knights' next level by the hall's own test (<see cref="CokTraining.NextNeed"/>). The limit shown is
+    /// the race's, below the top level 18; the top level alone is none. Read only.
+    /// </summary>
+    public static NextLevel OfKrynn(EclCharacter c, CokTraining t)
+    {
+        KrynnRecord r = c.Record;
+        long? best = null;
+        int bestClass = -1, firstClass = -1;
+        for (int cls = 0; cls < 8; cls++)
+        {
+            int l = (sbyte)c[CreatureFacts.Levels + cls];
+            if (l <= 0)
+                continue;
+            if (firstClass < 0)
+                firstClass = cls;
+            if (t.NextNeed(r, cls, l) is { } next && (best is null || (long)next - r.Xp < best))
+                (best, bestClass) = ((long)next - r.Xp, cls);
+        }
+        int shown = bestClass >= 0 ? bestClass : firstClass;
+        if (shown < 0)
+            return new(null, -1, 0, null);
+        int level = (sbyte)c[CreatureFacts.Levels + shown];
+        int? limit = null;
+        for (int l = Math.Max(1, level); l < CokTraining.TopLevel && limit is null; l++)
+            if (t.AtLimit(r, shown, l))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }

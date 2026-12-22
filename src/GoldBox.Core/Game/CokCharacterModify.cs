@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using F = GoldBox.Core.Ecl.CreatureField;
 
 namespace GoldBox.Core.Game;
 
@@ -10,6 +11,8 @@ namespace GoldBox.Core.Game;
 /// Up / Down (extended) the previous / next field, Enter the next; K keeps, E or Escape puts the old values back.
 /// Matched with the program under emulation (<c>CokCharacterModifyProgramTests</c>,
 /// <c>tools/scripts/cok_chargen_oracle.py … modify</c>).
+/// The record is addressed by field (<see cref="KrynnRecord"/>) and the tables by the recalculation's
+/// <see cref="CokRecalc.Tables"/>, for Death Knights' <c>tpov_0061:25d4</c> too; the offsets in the comments are CoK's.
 /// </summary>
 public sealed class CokCharacterModify
 {
@@ -55,10 +58,12 @@ public sealed class CokCharacterModify
     /// or 5000) and the level-at-change byte 0xD7 is 0. Otherwise the program says the name and that it can't be
     /// changed (root:5d01, colour 14) and returns.
     /// </summary>
-    public static bool Allowed(byte[] r)
+    public static bool Allowed(KrynnRecord r)
     {
-        int xp = r[0x116] | r[0x117] << 8 | r[0x118] << 16 | r[0x119] << 24;
-        return xp is 1500 or 1251 or 2000 or 2001 or 2251 or 2500 or 5000 && r[0xD7] == 0;
+        int xp = r.Xp;
+        if (r.Layout == CreatureLayout.Dkk) // tpov_0061:25d4: the three starting sums, no level-at-change byte
+            return xp is CokCharacterCreation.DkkXpOne or CokCharacterCreation.DkkXpTwo or CokCharacterCreation.DkkXpThree;
+        return xp is 1500 or 1251 or 2000 or 2001 or 2251 or 2500 or 5000 && r.OrZero(F.LevelAtChange) == 0;
     }
 
     /// <param name="c">The current character (DS:6096).</param>
@@ -72,12 +77,12 @@ public sealed class CokCharacterModify
         ds[..Math.Min(ds.Length, _ds.Length)].CopyTo(_ds);
         _recalc = recalc;
         _training = training;
-        var r = c.Record;
+        KrynnRecord r = c.Record;
         for (int s = 0; s <= 5; s++)
-            _stats[s] = r[0x11 + 2 * s];
-        _exceptional = r[0x1C];
-        _hp = r[0x62];
-        _name = r[..(Math.Min(r[0], (byte)15) + 1)];
+            _stats[s] = r[F.Abilities + s];
+        _exceptional = r[F.StrengthExceptional];
+        _hp = r[F.HpMax];
+        _name = c.Record[..(Math.Min(c.Record[0], (byte)15) + 1)];
     }
 
     private byte D(int at) => _ds[at & 0xFFFF];
@@ -95,7 +100,7 @@ public sealed class CokCharacterModify
         bool ext = false;
         if (raw is >= '1' and <= '9' or '\\')
         {
-            key = raw == '\\' ? 0x37 : D(0x2010 + raw - '1');
+            key = raw == '\\' ? 0x37 : D(_recalc.Tables.KeypadKeys + raw - '1');
             ext = true;
         }
         if (key == 0)
@@ -116,38 +121,45 @@ public sealed class CokCharacterModify
     /// </summary>
     public void Key(int key, bool extended, bool mouse = false)
     {
-        var r = _c.Record;
+        KrynnRecord r = _c.Record;
+        byte[] name = _c.Record; // the name string is at 0 in every record
+        // Death Knights has a menu (Add, Subtract, Keep, Exit) off the name, where A, S, K and E stand for its entries; on the
+        // name every letter is one, and Enter and Escape do nothing
+        bool typing = IsDkk && Field == NameField;
         if (!extended)
         {
-            if (key == KeySubtract)
+            if (typing && key is (KeyEnter or 0))
+            {
+            }
+            else if (key == KeySubtract && !typing)
             {
                 if (Field < 6)
                     Lower(Field);
                 else if (Field == HpField)
                 {
-                    r[0x62]--;
+                    r[F.HpMax]--;
                     byte mn = MinHp(r);
-                    if (r[0x62] < mn)
-                        r[0x62] = mn;
-                    r[0x197] = r[0x62];
+                    if (r[F.HpMax] < mn)
+                        r[F.HpMax] = mn;
+                    r[F.Hp] = r[F.HpMax];
                 }
                 else
-                    NameCursor = NameCursor == 1 ? r[0] : NameCursor - 1;
+                    NameCursor = NameCursor == 1 ? name[0] : NameCursor - 1;
             }
-            else if (key == KeyAdd)
+            else if (key == KeyAdd && !typing)
             {
                 if (Field < 6)
                     Raise(Field);
                 else if (Field == HpField)
                 {
-                    r[0x62]++;
+                    r[F.HpMax]++;
                     byte mx = MaxHp(r);
-                    if (mx < r[0x62])
-                        r[0x62] = mx;
-                    r[0x197] = r[0x62];
+                    if (mx < r[F.HpMax])
+                        r[F.HpMax] = mx;
+                    r[F.Hp] = r[F.HpMax];
                 }
                 else
-                    NameCursor = NameCursor == r[0] ? 1 : NameCursor + 1;
+                    NameCursor = NameCursor == name[0] ? 1 : NameCursor + 1;
             }
             else if (key == KeyEnter)
                 Field = Field + 1 > 7 ? 0 : Field + 1;
@@ -155,17 +167,17 @@ public sealed class CokCharacterModify
             {
                 if (NameCursor > 1 && Field == NameField)
                 {
-                    int len = r[0];
+                    int len = name[0];
                     if (NameCursor <= len)
                         for (int i = NameCursor; ; i++)
                         {
-                            r[i - 1] = r[i];
+                            name[i - 1] = name[i];
                             if (i == len)
                                 break;
                         }
-                    r[0]--;
-                    if (r[0] < NameCursor)
-                        NameCursor = r[0];
+                    name[0]--;
+                    if (name[0] < NameCursor)
+                        NameCursor = name[0];
                 }
             }
             else if (key < 0x20 || key > 0x7A)
@@ -180,14 +192,14 @@ public sealed class CokCharacterModify
             {
                 if (NameCursor < 16)
                 {
-                    r[NameCursor] = (byte)key;
+                    name[NameCursor] = (byte)key;
                     NameCursor++;
                     if (NameCursor > 15)
                         NameCursor = 15;
-                    if (r[0] < NameCursor)
+                    if (name[0] < NameCursor)
                     {
-                        r[0]++;
-                        r[NameCursor] = 0x20;
+                        name[0]++;
+                        name[NameCursor] = 0x20;
                     }
                 }
             }
@@ -199,24 +211,24 @@ public sealed class CokCharacterModify
         }
         else if (key == KeyDelete)
         {
-            if (Field == NameField && r[0] > 1)
+            if (Field == NameField && name[0] > 1)
             {
-                if (NameCursor == r[0])
+                if (NameCursor == name[0])
                 {
-                    r[0]--;
-                    NameCursor = r[0];
+                    name[0]--;
+                    NameCursor = name[0];
                 }
                 else
                 {
-                    int last = r[0] - 1;
+                    int last = name[0] - 1;
                     if (NameCursor <= last)
                         for (int i = NameCursor; ; i++)
                         {
-                            r[i] = r[i + 1];
+                            name[i] = name[i + 1];
                             if (i == last)
                                 break;
                         }
-                    r[0]--;
+                    name[0]--;
                 }
             }
         }
@@ -234,7 +246,7 @@ public sealed class CokCharacterModify
             Field = ClickedField;
         _recalc.Stat(_c);
         _recalc.Stat(_c);
-        if (!extended && key == KeyKeep)
+        if (!extended && key == KeyKeep && !typing)
             Keep();
     }
 
@@ -253,67 +265,82 @@ public sealed class CokCharacterModify
         NameCursor = Math.Max(1, n.Length);
     }
 
-    private int Lim(int k) => CokCharacterCreation.AbilityLimits + S8(_c.Record[0x5A]) * 16 + k;
-    private int Min(int s) => CokCharacterCreation.ClassMinimums + S8(_c.Record[0x5B]) * 6 + s;
+    /// <summary>The record has spell slots (Death Knights: a caster part).</summary>
+    private bool HasSlots(KrynnRecord r) => !IsDkk || DkkRecord.HasCaster(r.Bytes);
+
+    private bool IsDkk => _c.Layout == CreatureLayout.Dkk;
+
+    /// <summary>A Death Knights paladin of race 3 has Charisma 17, no more and no less (<c>tpov_0061:25d4</c>).</summary>
+    private bool FixedCharisma(int f) => IsDkk && f == 5 && _c[F.Race] == 3 && _c[F.Class] == 3;
+
+    private int Lim(int k) => _recalc.Tables.AbilityLimits + S8(_c[F.Race]) * 16 + k;
+    private int Min(int s) => _recalc.Tables.ClassMinimums + S8(_c[F.Class]) * 6 + s;
 
     private void Lower(int f)
     {
-        var r = _c.Record;
-        int at = 0x11 + 2 * f, g = S8(r[0x109]);
+        KrynnRecord r = _c.Record;
+        var at = F.Abilities + f;
+        int g = S8(r[F.Gender]);
         r[at]--;
         if (f == 0)
         {
-            if (r[0x1C] == 0)
+            if (r[F.StrengthExceptional] == 0)
             {
-                if (r[0x11] < D(Lim(g)))
-                    r[0x11] = D(Lim(g));
+                if (r[F.Abilities] < D(Lim(g)))
+                    r[F.Abilities] = D(Lim(g));
             }
             else
             {
-                r[0x1C]--;
-                r[0x11]++;
+                r[F.StrengthExceptional]--;
+                r[F.Abilities]++;
             }
         }
+        else if (FixedCharisma(f))
+            r[at] = Math.Max(r[at], (byte)17);
         else if (r[at] < D(Lim(4 + 2 * f)))
             r[at] = D(Lim(4 + 2 * f));
         if (r[at] < D(Min(f)))
             r[at] = D(Min(f));
-        if (f == 2 && r[0x11C] != 0)
-            r[0x11C] = 1;
+        if (f == 2 && HasSlots(r) && r[F.ClericSlots] != 0)
+            r[F.ClericSlots] = 1;
         if (f == 4)
         {
             byte mx = MaxHp(r);
-            if (mx < r[0x62])
-                r[0x62] = mx;
-            r[0x197] = r[0x62];
+            if (mx < r[F.HpMax])
+                r[F.HpMax] = mx;
+            r[F.Hp] = r[F.HpMax];
         }
     }
 
     private void Raise(int f)
     {
-        var r = _c.Record;
-        int at = 0x11 + 2 * f, g = S8(r[0x109]);
+        KrynnRecord r = _c.Record;
+        var at = F.Abilities + f;
+        int g = S8(r[F.Gender]);
         r[at]++;
         if (f == 0)
         {
-            if (D(Lim(2 + g)) < r[0x11])
+            if (D(Lim(2 + g)) < r[F.Abilities])
             {
-                if (r[0x11] > 18 && (S8(r[0xFB]) > 0 || S8(r[0x100]) > 0 || S8(r[0xFD]) > 0)
-                    && r[0x1C] < D(Lim(4 + g)))
-                    r[0x1C]++;
-                r[0x11] = D(Lim(2 + g));
+                if (r[F.Abilities] > 18 && (S8(r[F.Levels + 2]) > 0 || S8(r[F.Levels + 7]) > 0 || S8(r[F.Levels + 4]) > 0
+                        || (IsDkk && S8(r[F.Levels + 3]) > 0))
+                    && r[F.StrengthExceptional] < D(Lim(4 + g)))
+                    r[F.StrengthExceptional]++;
+                r[F.Abilities] = D(Lim(2 + g));
             }
         }
+        else if (FixedCharisma(f))
+            r[at] = Math.Min(r[at], (byte)17);
         else if (D(Lim(5 + 2 * f)) < r[at])
             r[at] = D(Lim(5 + 2 * f));
-        if (f == 2 && r[0x11C] != 0)
-            r[0x11C] = 1;
+        if (f == 2 && HasSlots(r) && r[F.ClericSlots] != 0)
+            r[F.ClericSlots] = 1;
         if (f == 4)
         {
             byte mn = MinHp(r);
-            if (r[0x62] < mn)
-                r[0x62] = mn;
-            r[0x197] = r[0x62];
+            if (r[F.HpMax] < mn)
+                r[F.HpMax] = mn;
+            r[F.Hp] = r[F.HpMax];
         }
     }
 
@@ -321,13 +348,13 @@ public sealed class CokCharacterModify
     /// 0x62; the stats recalculated.</summary>
     private void Restore()
     {
-        var r = _c.Record;
+        KrynnRecord r = _c.Record;
         for (int s = 0; s <= 5; s++)
-            r[0x11 + 2 * s] = _stats[s];
-        r[0x1C] = _exceptional;
-        r[0x62] = _hp;
-        _name.CopyTo(r, 0);
-        r[0x197] = r[0x62];
+            r[F.Abilities + s] = _stats[s];
+        r[F.StrengthExceptional] = _exceptional;
+        r[F.HpMax] = _hp;
+        _name.CopyTo(_c.Record, 0);
+        r[F.Hp] = r[F.HpMax];
         _recalc.Stat(_c);
         Done = true;
     }
@@ -340,29 +367,30 @@ public sealed class CokCharacterModify
     /// </summary>
     private void Keep()
     {
-        var r = _c.Record;
+        KrynnRecord r = _c.Record;
         _recalc.ClericWisdom(r);
-        r[0xE8] = 1;
+        if (r.Has(F.TreasureShare))
+            r[F.TreasureShare] = 1;
         byte sum = 0;
         int n = 0;
         for (int k = 0; k <= 7; k++)
         {
-            if (S8(r[0xF9 + k]) <= 0)
+            if (S8(r[F.Levels + k]) <= 0)
                 continue;
-            byte cap = D(DiceCap + k);
+            byte cap = D(_recalc.Tables.DiceCap + k);
             int b = CokModify.ConAdjust(r, k, FaithfulConClasses);
-            if (r[0xF9 + k] < cap)
-                sum = (byte)(sum + (k == 4 ? r[0xF9 + k] + 1 : r[0xF9 + k]) * b);
+            if (r[F.Levels + k] < cap)
+                sum = (byte)(sum + (k == 4 ? r[F.Levels + k] + 1 : r[F.Levels + k]) * b);
             else
                 sum = (byte)(sum + ((sbyte)cap - 1) * b);
             n++;
         }
         // no class held: the program's division by zero (Modify's records come from Create, which always gives one)
         if (n > 0)
-            r[0x11B] = (byte)(r[0x62] - sum / n);
+            r[F.HpRolled] = (byte)(r[F.HpMax] - sum / n);
         for (int s = 0; s <= 5; s++)
-            r[0x10 + 2 * s] = r[0x11 + 2 * s];
-        r[0x1D] = r[0x1C];
+            r[F.AbilitiesPermanent + s] = r[F.Abilities + s];
+        r[F.StrengthExceptionalPermanent] = r[F.StrengthExceptional];
         Done = Kept = true;
     }
 
@@ -374,23 +402,25 @@ public sealed class CokCharacterModify
     /// knight (over + 1)·3 + 0x5A, ranger (over + 1)·2 + 0x58, mage over + 0x2D, thief (over + 1)·2 + 0x3C); the total div
     /// the classes.
     /// </summary>
-    public byte MaxHp(byte[] r)
+    public byte MaxHp(KrynnRecord r)
     {
+        if (IsDkk)
+            return (byte)_training.DkkMostHp(r);
         byte sum = 0;
         int n = 0;
         for (int k = 0; k <= 7; k++)
         {
-            int lvl = S8(r[0xF9 + k]);
+            int lvl = S8(r[F.Levels + k]);
             if (lvl <= 0)
                 continue;
             int b = CokModify.ConAdjust(r, k, FaithfulConClasses);
             n++;
-            byte cap = D(DiceCap + k);
-            if (r[0xF9 + k] < cap)
+            byte cap = D(_recalc.Tables.DiceCap + k);
+            if (r[F.Levels + k] < cap)
             {
                 var (sides, l) = k switch
                 {
-                    0 => (8, S8(r[0x5D]) < 5 ? lvl + 1 : lvl),
+                    0 => (8, S8(r[F.Deity]) < 5 ? lvl + 1 : lvl),
                     1 => (8, lvl),
                     2 or 3 => (10, lvl),
                     7 => (10, lvl + 1),
@@ -402,7 +432,7 @@ public sealed class CokCharacterModify
             }
             else
             {
-                int over = (sbyte)(r[0xF9 + k] - cap);
+                int over = (sbyte)(r[F.Levels + k] - cap);
                 int c = over + 1;
                 sum = (byte)(k switch
                 {
@@ -423,15 +453,15 @@ public sealed class CokCharacterModify
     /// bonus <see cref="CokTraining.ConBonus"/> summed over them (a signed byte); a negative bonus as large as the
     /// levels less the classes gives 1, else (levels + bonus) div the classes.
     /// </summary>
-    public byte MinHp(byte[] r)
+    public byte MinHp(KrynnRecord r)
     {
         byte sum = 0, n = 0;
         sbyte con = 0;
         for (int k = 0; k <= 7; k++)
         {
-            if (S8(r[0xF9 + k]) <= 0)
+            if (S8(r[F.Levels + k]) <= 0)
                 continue;
-            sum = (byte)(sum + r[0xF9 + k]);
+            sum = (byte)(sum + r[F.Levels + k]);
             n++;
             if (k is 4 or 7)
                 sum++;

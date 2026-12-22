@@ -821,7 +821,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // 10 → DS:19DC (tune 10), any other value → the step DS:19DA (tune 9).
         if ((routine == CallCotabSound && memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name)
             || (routine == CallSotsbSound && (IsCok() // CoK's $B203 (tpov_003e:329b): DS:8834 = 10 → DS:1E5E, else DS:1E5C
-                || memory().Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name)))
+                || memory().Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
+                    or GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name))) // tpov_002f:22cc, DS:DB5A
         {
             memory().SpecialWriteValues.TryGetValue(0x03DE, out var value);
             Sound.Cue(value == 10 ? GoldBox.Core.Sound.SoundCue.Fireball : GoldBox.Core.Sound.SoundCue.Step);
@@ -830,6 +831,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
 
     /// <summary>Where the program's sound calls go (the Client's audio, or none).</summary>
     public GoldBox.Core.Sound.ISoundSink Sound { get; set; } = GoldBox.Core.Sound.NoSound.Instance;
+    // Death Knights' SOUND (opcode 2C): the operand as the script gives it (docs/re/sound.md section 15).
+    void IEclHost.Sound(bool music, byte number) =>
+        (Sound as DkkClientSound)?.Script(music ? (byte)(0x80 | number) : number);
     public void Protect(ushort address) { } // PROTECT is drawn by DrawGlyphs (the VM passes the glyphs read)
     public ushort Random(ushort range) => 0; // AreaHost draws from the game's generator
 
@@ -906,11 +910,18 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         // NEWECL's script load (0x1996 → 0x7814) clears row 24 (0x2CFCA), shows "Loading...Please Wait" there for the
         // disk's time (not shown: machine time) and clears it again; the row stays blank until the next menu or command
         // line (DOSBox-X s39: PICTURE; NEWECL 20 from save A, the new script's text typed under a blank row 24).
+        ClearBottomRow();
+    }
+
+    /// <summary>Row 24 is blank until a menu, a message or the command line is drawn there again: a script's load, and the camp's
+    /// end (its last call; Champions <c>tpov_009a</c> -> <c>tpov_00fd:0c7b</c>, Death Knights <c>tpov_0057:3106</c> -> <c>tpov_00e9:145d</c>).</summary>
+    private void ClearBottomRow()
+    {
         Interlocked.Increment(ref _bottomRowClears);
         BottomRowDrawn();
     }
 
-    /// <summary>How often NEWECL cleared row 24 (<see cref="ScriptChanging"/>); the explore screen drops the line it keeps.</summary>
+    /// <summary>How often row 24 was cleared (<see cref="ClearBottomRow"/>); the explore screen drops the line it keeps.</summary>
     public int BottomRowClears => Volatile.Read(ref _bottomRowClears);
     private int _bottomRowClears;
 
@@ -977,7 +988,8 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// <summary>CoK's PROGRAM 0: its start menu on the running game (<see cref="PartyMenuFlow.Cok"/>); null for the others.</summary>
     public Action? CokHall { get; set; }
 
-    private bool IsCok() => (Game()?.Memory ?? memory()).Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
+    /// <summary>Champions of Krynn or Death Knights of Krynn, the same program for the shell.</summary>
+    private bool IsCok() => GoldBox.Core.Ecl.Profiles.EclProfiles.IsKrynn((Game()?.Memory ?? memory()).Profile);
 
     /// <summary>The games whose member pick takes Up / Down (0x48 / 0x50) and makes every other extended key the head:
     /// SotSB's <c>tpov_0100:39ae</c> and CoK's <c>tpov_00a8:3334</c> (the same walk; CokCampAlterProgramTests).</summary>
@@ -1013,7 +1025,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     public IReadOnlyList<uint> PictureDelays(int block)
     {
         var content = Game()?.Content;
-        IReadOnlyList<uint> delays = content?.Picture($"PIC{memory().Disk}", block) is { Count: > 0 } frames
+        IReadOnlyList<uint> delays = content?.Picture($"PIC{Screens.PorViewWindow.PicDisk(memory(), block)}", block) is { Count: > 0 } frames
             ? [.. frames.Select(f => f.Delay ?? 0)]
             : [];
         // Curse's end animation loads its PIC set then (tpov_00ac:0b79 → tpov_0110:0103): animation off keeps frame 1.
@@ -1231,7 +1243,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             ? head != 255
                 ? new ViewPicture(ViewPictureKind.Portrait, picture, head, 0, memory().Disk)
                 : new ViewPicture(ViewPictureKind.Picture, picture, null, 0, Screens.PorViewWindow.PicDisk(memory(), picture))
-            : new ViewPicture(ViewPictureKind.Sprite, sprite, null, distance, memory().Disk)
+            : new ViewPicture(ViewPictureKind.Sprite, sprite, null, distance, Screens.PorViewWindow.SpriteDisk(memory(), sprite))
             {
                 OnOverland = memory().ViewMode != 1,
             };
@@ -1247,7 +1259,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         }
         ViewBlanked = false;
         ViewOverlay = ["MONSTER", $"SPRITE {sprite}", $"DISTANCE {distance}", "", "(ART NOT", "FOUND)"];
-        ViewPicture = new ViewPicture(ViewPictureKind.Sprite, sprite, null, 0, memory().Disk)
+        ViewPicture = new ViewPicture(ViewPictureKind.Sprite, sprite, null, 0, Screens.PorViewWindow.SpriteDisk(memory(), sprite))
         {
             OnOverland = memory().ViewMode != 1,
         };
@@ -1342,7 +1354,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// command routine draws its screen next (the explore screen calls this only then).</summary>
     public void SwitchEnded() => _viewHeld = false;
 
-    public void RestoreView() => ViewOverlay = null;
+    public void RestoreView()
+    {
+        ViewOverlay = null;
+        // The later programs' redraw (CALL $2E10 / $2DCB, PICTURE 255) draws the view or the big picture over a
+        // CLEARBOX blank: Death Knights script 36's walk to the temple (CLEARBOX, a text, then CALL $C01E, CALL $2DCB
+        // per step) shows every square. PoR's cases keep the blank until the next command (above).
+        if (IsCotab() || IsSotsb() || IsCok())
+            ViewBlanked = false;
+    }
 
     /// <summary>
     /// The view redraw 0x2DCF4 (the step, Look, the camp's end, an area's entry: <c>AreaLoop.Redrawn</c>) drew the
@@ -1846,7 +1866,11 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             SotsbItemRules = game?.Kit is { Sotsb: true } sk ? (sk.Spells, sk.SotsbMageGains) : null,
             CotabItemRules = game?.Kit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             CokItemRules = game?.Kit is { Cok: true }, // CoK: tpov_00a8:1d96 (CokItems.Handler)
-            CokMemberPick = IsCok(),
+            CokMemberPick = IsCok() || game?.Kit is { Dkk: true }, // Death Knights: tpov_0092:2bb2
+            Dkk = game?.Kit is { Dkk: true },
+            KrynnTraining = game?.Kit?.CokTraining,
+            KrynnClass = game?.Kit?.CokRecalc is { } krynn ? c => krynn.Class(c) : null,
+            SpellName = Resources.SpellName,
             Halt = Halt,
             ViewPage = ViewPage,
             ItemsPage = ItemsPage,
@@ -2001,6 +2025,10 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 : null,
             // CoK: its dispatch (EffectHandlers.CokTable) over Curse's handlers (s220 lane W)
             Cok = kit is { Cok: true },
+            // Death Knights: its own handlers, the level drain and Restoration's class recalculation tpov_00e5:050b
+            Dkk = kit is { Dkk: true },
+            DkkTraining = kit is { Dkk: true } ? kit.CokTraining : null,
+            DkkClassRecalc = kit is { Dkk: true, CokRecalc: { } dkkRecalc } ? dkkRecalc.Class : null,
         };
         if (game is not null)
             effects.SotsbAgeChanged = game.Memory.SotsbAgeChanged; // SotSB DS:7D44: Haste outside a fight counts at the next fight's end
@@ -2274,6 +2302,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             SotsbCastable = effects.Sotsb ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
             // CoK: its own lists tpov_00ba:0b21 (CokSpellLists; record offsets of its own, ids to 0x6B).
             Cok = effects.Cok || game?.Kit is { Cok: true },
+            Dkk = effects.Dkk,
         };
         var state = CampState;
         var rest = new CampRest(mem, state, spells, random, (c, e) => effects.RemoveEffect(c, e[0], e),
@@ -2281,6 +2310,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var camp = new CampContext
         {
             Trade = t,
+            RowCleared = ClearBottomRow,
             Highlight = MenuHighlight,
             // CoK (s220 lane W): Memorize's rules tpov_009a (CokCampSpells) and MOONS (the rules profile "cok-1.2")
             CokSpells = game?.Kit is { Cok: true } ? new CokCampSpells(table) : null,
@@ -2296,6 +2326,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
                 // Curse's casting level, castable test, miscast, routines; SotSB's own through Curse's (FightSpells.Sotsb)
                 Globals = mem.SpellGlobals, Cotab = effects.Cotab || effects.Sotsb, SotsbMemory = mem, // the touch roll's $7F70 / $7F71
                 CotabExperienceRows = game?.Kit?.CotabExperienceRows, // Curse's Restoration (DS:4293)
+                Dkk = effects.Dkk, DkkProgramByte = game?.Kit?.DkkProgramByte, // Death Knights: DS:C150 (FightSpells.DkkE2.cs)
                 Cok = effects.Cok, // CoK: its routine table DS:6E3A (FightSpells.CokTable.cs), as the fight's (FightKit)
             }, t.Party),
             Resources = Resources,
@@ -2310,19 +2341,20 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // overland marker is no icon but an 8 x 8 cell of colour 15 (DS:8C90, tpov_0109; cotab-ecl.md "The
             // overland marker"), so the editor's scratch slots leave it as it was (s171).
             // CoK: Curse's engine and marker, the same.
-            EditIcon = IconEditor is { } edit ? c => { edit(c); if (!IsCotab() && !IsCok()) game?.Loop.IconEditorDone(); } : null,
+            EditIcon = IconEditor is { } edit ? c => { edit(c); if (!IsCotab() && !effects.Cok) game?.Loop.IconEditorDone(); } : null,
             Effects = effects,
             Cue = cue => Sound.Cue(cue),
             InterfaceRedraw = interfaceRedraw,
             CotabCast = effects.Cotab, // Curse's Cast tpov_009d:04d5 (s116)
             CotabPics = IsCotab(), // Curse's camp: Order's Amiga Place keys
             MenuCellFirst = effects.Cotab ? MenuCellFirst : null,
-            Care = IsSotsb() ? SotsbCampCare() : IsCok() ? CokCampCare() : CampCare,
+            Care = IsSotsb() ? SotsbCampCare() : effects.Cok ? CokCampCare() : CampCare,
             Sotsb = IsSotsb(),
             Refuse = IsSotsb() ? Refused : null,
             SaveCount = IsSotsb() ? () => Game()?.SotsbCampSaveCount() : null,
             SotsbRandom = IsSotsb() ? n => random((ushort)n) : null, // SotSB's Fix tpov_00e1:2f86 (SotsbCampFix)
             Fix = new CampFix(rest, random, (c, n) => effects.RestoreHitPoints(c, n, false)), // Curse's FIX rule (PoR, Curse)
+            DkkRandom = effects.Dkk ? random : null, // Death Knights' FIX tpov_0057:2fd4 (DkkCampFix)
             Features = Features, // the module's campFix and difficulty (step 18c)
         };
         // Curse: a handler run outside a fight with a pick or a cast (the specials, the rays 0x57) asks through the
@@ -2351,8 +2383,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         if (Game() is { Content.Game: var sp } sg && sp == GoldBox.Data.Games.GameProfiles.Sotsb)
             return SaveSotsb(letter, sg, interfaceState == 0 ? "hall" : "camp");
         // CoK: its own writer (tpov_009e:22de, SotSB's layout) with the camp's mode 2 (tpov_009a:2c3e), never PoR's.
-        if (Game() is { Content.Game: var kp } kg && kp == GoldBox.Data.Games.GameProfiles.Cok)
-            return SaveCok(letter, kg, interfaceState == 0 ? "hall" : "camp");
+        // Death Knights: tpov_005a:2808, the camp's mode 2 (tpov_0057) as well.
+        if (Game() is { } kg && (kg.IsDkk || kg.Content.Game == GoldBox.Data.Games.GameProfiles.Cok))
+            return SaveKrynn(letter, kg, interfaceState == 0 ? "hall" : "camp");
         if (SaveFolder is null || memory().Party is not { } party || Game() is null)
             return "NO SAVE FOLDER.";
         var mem = memory();
@@ -2419,18 +2452,16 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
     /// a camp save holds game mode 2 (<c>tpov_009a:2c3e</c>). The writer's room test and roster erase are machine side:
     /// neither is made, as SotSB's.
     /// </summary>
-    public string? SaveCok(char letter, GoldBox.Data.Por.PorGame g, string kind)
+    /// <remarks>Death Knights' writer <c>tpov_005a:2808</c> (<see cref="GoldBox.Data.Por.PorGame.SaveDkkDocument"/>) has no save count; the start
+    /// menu's save holds mode 0, the camp's 2.</remarks>
+    public string? SaveKrynn(char letter, GoldBox.Data.Por.PorGame g, string kind)
     {
         if (SaveFolder is null)
             return "NO SAVE FOLDER.";
         try
         {
-            // The camp's Save is tpov_009a:2c31 (the save count $4C3C, then the writer with game mode 2).
-            var files = kind == "camp" ? g.CampSaveCok(SaveBook.BuildLetter(letter)) : g.SaveCok(SaveBook.BuildLetter(letter));
-            var save = SaveBook.Finish(GoldBox.Data.Module.Cok.CokEngineSave.FromOriginal(files.Savgam, files.Read,
-                GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName }),
-                letter);
-            save = GoldBox.Data.Module.SavedHitPoints.Attach(save, g.Memory.Party?.Members); // HP above 255 (the files hold 255)
+            var save = SaveBook.Finish(g.IsDkk
+                ? g.SaveDkkDocument(SaveBook.BuildLetter(letter), (byte)(kind == "camp" ? 2 : 0)) : CokSave(letter, g, kind), letter);
             BeginSave(letter, kind);
             if (Qol is { } qol)
                 save = qol.Attach(save);
@@ -2442,6 +2473,16 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         {
             return "SAVE FAILED: " + e.Message;
         }
+    }
+
+    private static GoldBox.Data.Module.EngineSaveDocument CokSave(char letter, GoldBox.Data.Por.PorGame g, string kind)
+    {
+        // The camp's Save is tpov_009a:2c31 (the save count $4C3C, then the writer with game mode 2).
+        var files = kind == "camp" ? g.CampSaveCok(SaveBook.BuildLetter(letter)) : g.SaveCok(SaveBook.BuildLetter(letter));
+        var save = SaveBook.Finish(GoldBox.Data.Module.Cok.CokEngineSave.FromOriginal(files.Savgam, files.Read,
+            GoldBox.Data.Module.Por.PorEngineSave.Identity(g.Content), new GoldBox.Data.Module.SourceRef { Container = files.SaveName }),
+            letter);
+        return GoldBox.Data.Module.SavedHitPoints.Attach(save, g.Memory.Party?.Members); // HP above 255 (the files hold 255)
     }
 
     /// <summary>

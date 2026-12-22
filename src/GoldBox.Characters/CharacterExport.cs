@@ -25,8 +25,11 @@ public sealed record ExportKind(string Id, string Label, string RecordExtension,
 /// A game whose own character files the manager writes (docs/character-format.md section 4 "Export"): its format id, the
 /// kinds of file, the default file stem and the extensions of the item and effect files beside the record.
 /// </summary>
+/// <param name="CasterExtension">Death Knights' fourth file, the record's caster part (<c>WIZ</c>); null: the record is one file.</param>
+/// <param name="SaveFileExtension">The extension of the game's <c>SAVGAMx</c> file.</param>
 public sealed record ExportTarget(string Format, string Label, IReadOnlyList<ExportKind> Kinds,
-    Func<CharacterDocument, string> DefaultStem, string ItemExtension, string EffectExtension)
+    Func<CharacterDocument, string> DefaultStem, string ItemExtension, string EffectExtension,
+    string? CasterExtension = null, string SaveFileExtension = "DAT")
 {
     public ExportKind Kind(string id) =>
         Kinds.FirstOrDefault(k => k.Id == id) ?? throw new ArgumentException($"{Format} has no '{id}' files");
@@ -35,7 +38,16 @@ public sealed record ExportTarget(string Format, string Label, IReadOnlyList<Exp
     /// no empty file; an empty item file would load one stale record).</summary>
     public List<(string Name, byte[] Bytes)> Files(NativeCharacter n, string stem, ExportKind kind)
     {
-        var files = new List<(string, byte[])> { ($"{stem}.{kind.RecordExtension}", n.Record) };
+        var files = new List<(string, byte[])>();
+        if (CasterExtension is null)
+            files.Add(($"{stem}.{kind.RecordExtension}", n.Record));
+        else
+        {
+            var (record, caster) = GoldBox.Core.Ecl.DkkRecord.Split(n.Record);
+            files.Add(($"{stem}.{kind.RecordExtension}", record));
+            if (caster is not null)
+                files.Add(($"{stem}.{CasterExtension}", caster));
+        }
         if (n.Items.Count > 0)
             files.Add(($"{stem}.{ItemExtension}", [.. n.Items.SelectMany(x => x)]));
         if (n.Effects.Count > 0)
@@ -44,7 +56,8 @@ public sealed record ExportTarget(string Format, string Label, IReadOnlyList<Exp
     }
 
     /// <summary>The side files a record of this stem may have (any of them is read with the record).</summary>
-    public IEnumerable<string> SideFiles(string stem) => [$"{stem}.{ItemExtension}", $"{stem}.{EffectExtension}"];
+    public IEnumerable<string> SideFiles(string stem) =>
+        new[] { CasterExtension, ItemExtension, EffectExtension }.OfType<string>().Select(e => $"{stem}.{e}");
 }
 
 /// <summary>One file an export writes: its name, bytes and the file of that name (any case) already there, or null.</summary>
@@ -107,6 +120,13 @@ public static class CharacterExport
                 _ => "Champions' Add lists every .WHO file in its save folder"),
             new(ExportKind.Save, "SAVE GAME MEMBER (NAME.SAV)", "SAV", SaveHint),
         ], c => CotabCharacterFiles.Stem(c.Name), "STF", "SFX"),
+        new(DkkCharacterCodec.FormatId, "DEATH KNIGHTS OF KRYNN (DOS)",
+        [
+            // the writer tpov_005a:0abc with an empty stem; Add's list :0342 scans *.pc
+            new(ExportKind.Roster, "ROSTER (NAME.PC)", "PC",
+                _ => "Death Knights' Add lists every .PC file in its save folder"),
+            new(ExportKind.Save, "SAVE GAME MEMBER (NAME.GAM)", "GAM", _ => SaveHintOf("GAM")),
+        ], c => CotabCharacterFiles.Stem(c.Name), "JNK", "EFF", "WIZ", "PTY"),
     ];
 
     /// <summary>The Amiga's party-menu list on the save disk (hunk 16 +0x0 reads it, +0x136 writes it).</summary>
@@ -117,8 +137,10 @@ public static class CharacterExport
 
     /// <summary>A save game loads its members by the file names it stores (CHRDATxn): a member file under another
     /// name is read only once renamed to one of them (the tool's <c>--stem</c>).</summary>
-    private static string SaveHint(CharacterDocument c) =>
-        "a save game reads a member only under the name it stores (CHRDATxn.SAV): rename the files to replace one";
+    private static string SaveHint(CharacterDocument c) => SaveHintOf("SAV");
+
+    private static string SaveHintOf(string extension) =>
+        $"a save game reads a member only under the name it stores (CHRDATxn.{extension}): rename the files to replace one";
 
     public static ExportTarget Target(string format) =>
         Targets.FirstOrDefault(t => t.Format == format) ?? throw new FormatException(
@@ -210,7 +232,7 @@ public static class CharacterExport
     public sealed record SaveMember(string SaveFile, string Stem, string? Name);
 
     /// <summary>
-    /// The members of the save games (<c>SAVGAMx.DAT</c> of <paramref name="format"/>'s size) in a folder, in file
+    /// The members of the save games (<c>SAVGAMx.DAT</c>, Death Knights' <c>.PTY</c>, of <paramref name="format"/>'s size) in a folder, in file
     /// and party order, by the stems each save stores: the files a save-member export can replace.
     /// </summary>
     public static List<SaveMember> SaveMembers(string format, string folder)
@@ -219,10 +241,12 @@ public static class CharacterExport
         if (!Directory.Exists(folder))
             return list;
         var codec = CharacterFormats.Get(format);
+        var target = Target(format);
+        string recordExtension = "." + target.Kind(ExportKind.Save).RecordExtension;
         foreach (var f in Directory.EnumerateFiles(folder).Order(StringComparer.OrdinalIgnoreCase))
         {
             var n = Path.GetFileName(f).ToUpperInvariant();
-            if (!n.StartsWith("SAVGAM", StringComparison.Ordinal) || !n.EndsWith(".DAT", StringComparison.Ordinal))
+            if (!n.StartsWith("SAVGAM", StringComparison.Ordinal) || !n.EndsWith("." + target.SaveFileExtension, StringComparison.Ordinal))
                 continue;
             IEnumerable<string> stems;
             try
@@ -234,6 +258,8 @@ public static class CharacterExport
                     CotabCharacterCodec.FormatId when b.Length == CotabCharacterFiles.SaveGameSize => CotabCharacterFiles.PartyStems(b),
                     PorAmigaCharacterCodec.FormatId when b.Length == PorAmigaCharacterFiles.SaveGameSize => PorAmigaCharacterFiles.PartyStems(b),
                     CokCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Cok.CokSaveGame.Size => CokStems(b, folder),
+                    DkkCharacterCodec.FormatId when b.Length == GoldBox.Data.Module.Dkk.DkkSaveGame.Size =>
+                        new GoldBox.Data.Module.Dkk.DkkSaveGame(b).PartyFileStems,
                     _ => [],
                 };
             }
@@ -246,8 +272,9 @@ public static class CharacterExport
                 string? name = null;
                 try
                 {
-                    if (PorCharacterFiles.Find(folder, stem + ".SAV") is { } rec)
-                        name = codec.Decode(new NativeCharacter(File.ReadAllBytes(rec), [], [])).Name;
+                    if (PorCharacterFiles.Find(folder, stem + recordExtension) is { } rec)
+                        name = codec.Decode(format == DkkCharacterCodec.FormatId ? DkkCharacterFiles.Read(rec)
+                            : new NativeCharacter(File.ReadAllBytes(rec), [], [])).Name;
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException
                                               or ArgumentException or IndexOutOfRangeException)

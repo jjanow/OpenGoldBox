@@ -419,7 +419,9 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         // reaches (callers tpov_005a:1673, the Items page, and the camp's), so its item handler tpov_00af:1b04
         // (CotabItemHandler) runs here as in the camp; View's S lists through the kit's table on a module.
         var cotabKit = Cotab is null ? null : Cotab.Hall?.Kit ?? (Party.Members.Count > 0 ? CotabGame().Kit : null);
-        var spellTable = Resources?.Spells ?? cotabKit?.Spells;
+        // Champions, Death Knights and SotSB keep their table in the running game's kit.
+        var spellTable = Resources?.Spells ?? cotabKit?.Spells
+            ?? (Cok is not null ? _cokGame?.Kit?.Spells : Sotsb is not null ? _sotsbGame?.SotsbSpellKit?.Spells : null);
         var memory = GameMemory ?? _loaded?.Memory;
         // The Items page's box (1, 21)–(38, 22) is the program's print (Trade's scribe warning, START 0x77F8 / Amiga
         // hunk 10 +0x5616; Drop's, Sell's and Id's where built): the Amiga's waits speed × 2 ticks after each word (hunk
@@ -448,7 +450,10 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             // DS:49F3 = 0: Ready of an item with a handler (0x2250A → 0x2AEEA) runs it here too.
             ItemEffects = () => new EffectHandlers(n => Random.Next(n))
             {
-                Cotab = Cotab is not null,
+                Cotab = Cotab is not null || Cok is not null,
+                Cok = cotabKit is { Cok: true } || Cok is not null, // the item power's id and handler (CokItemCalls)
+                Dkk = cotabKit is { Dkk: true } || IsDkk,
+                CotabClassLevels = (cotabKit ?? _cokGame?.Kit)?.CotabClassLevels, // Strength's pass
                 List = () => Party.Members,
                 CurrentCharacter = () => Party.Current,
             },
@@ -456,6 +461,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
             CotabItemRules = cotabKit is { Program: FightProgram.Cotab, Sotsb: false, Cok: false } ik ? (ik.Spells, ik.CotabMageSlotRows) : null,
             // CoK: its own item handler tpov_00a8:1d96 (CokItems.Handler), not Curse's.
             CokItemRules = cotabKit is { Cok: true } || Cok is not null,
+            Dkk = IsDkk, // View's Heal (tpov_0092)
             CokMemberPick = cotabKit is { Cok: true } || Cok is not null, // CoK: tpov_00a8:3334 / tpov_00e6:32c7
             // CoK's start menu: its stat pass tpov_00e6:0d20 on the loaded game (PoR's StatRecalc would read PoR's offsets)
             CotabRecalculate = Cok is not null
@@ -500,6 +506,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     internal CampSpells ViewSpells(SpellTable table, ClientResources r, bool cok = false) => new(table, cok ? CokSpellLists.IsScroll : it => r.ItemSlot(it) is > 10 and < 14)
     {
         Cok = cok,
+        Dkk = IsDkk,
         CotabCastable = Cotab is not null ? (c, id) => FightSpells.CotabCanCast(table[id & 0x7F].CastClass, c, false) : null,
         SotsbCastable = Sotsb is not null ? (c, id) => FightSpells.SotsbCanCast(table[id & 0x7F].CastClass, c, false, false) : null,
     };

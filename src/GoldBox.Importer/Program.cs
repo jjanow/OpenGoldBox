@@ -8,10 +8,11 @@ const string usage = """
            goldbox-import sotsb GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import pod GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import cok GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
+           goldbox-import dkk GAMEDIR OUTDIR [--amiga AMIGADIR] [--no-verify]
            goldbox-import detect GAMEDIR   (names the Gold Box game a folder holds)
            goldbox-import schemas DIR   (writes the module JSON schemas, src/GoldBox.Data/Module/Schemas/)
-           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR, Curse or PoD)
-           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; PoR, Curse or PoD SAVGAMx.PTY, by size)
+           goldbox-import save-export SAVE.json OUTDIR [SLOT]   (engine save → SAVGAMx.DAT + CHRDATxn.*, slot A..J; PoR, Curse, PoD or Death Knights)
+           goldbox-import save-import SAVGAMx.DAT MODULEDIR OUT.json   (original save + its CHRDAT files → engine save; PoR, Curse or a SAVGAMx.PTY of PoD or Death Knights, by size)
       por    Pool of Radiance (DOS): GAMEDIR is the player's game folder (ECL1.DAX …); OUTDIR must not exist or be
              empty. Writes the module (docs/module-format.md), then checks that every imported block rebuilds
              byte for byte from the module (skipped with --no-verify). AMIGADIR holds the unpacked Amiga v1.0
@@ -32,6 +33,8 @@ const string usage = """
              the sound data. Playable.
              AMIGADIR holds the unpacked Amiga v1.0 disks (Disk One, Two, Three): their art is added as the
              Amiga overlay (docs/re/cok-amiga-art.md) and their sound (audio/amiga/cok-sound.json).
+      dkk    Death Knights of Krynn (DOS v1.10), records part: scripts, maps, areas, monsters, item / effect lists, the
+             item templates (ITEM0), the item table and the shipped save with its vault. Content only (not playable yet).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -49,6 +52,8 @@ if (args is ["save-export", var saveJson, var exportDir, ..] && args.Length <= 4
         var engineSave = PorEngineSave.Read(saveJson);
         var files = GoldBox.Data.Module.Pod.PodEngineSave.IsPod(engineSave)
             ? GoldBox.Data.Module.Pod.PodEngineSave.ToOriginalFiles(engineSave, letter)
+            : GoldBox.Data.Module.Dkk.DkkEngineSave.IsDkk(engineSave)
+            ? GoldBox.Data.Module.Dkk.DkkEngineSave.ToOriginalFiles(engineSave, letter)
             : GoldBox.Data.Module.Cotab.CotabEngineSave.IsCotab(engineSave)
             ? GoldBox.Data.Module.Cotab.CotabEngineSave.ToOriginalFiles(engineSave, letter)
             : PorEngineSave.ToOriginalFiles(engineSave, letter);
@@ -87,6 +92,20 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
                 throw new IOException($"{outJson} exists");
             PorEngineSave.Write(outJson, podSave);
             Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({podSave.Party?.Count ?? 0} members; script {podSave.Script.Key.Id})");
+            return 0;
+        }
+        if (bytes.Length == GoldBox.Data.Module.Dkk.DkkSaveGame.Size)
+        {
+            // Death Knights' SAVGAMx.PTY (+ CHRDAT and VAULT files beside it), opened as content like PoD's.
+            var dkkModule = GameModule.OpenContent(moduleDir);
+            if (dkkModule.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110)
+                throw new FormatException($"{savgam} is a Death Knights save; the module runs {dkkModule.VmProfile.Name}");
+            var dkkSave = GoldBox.Data.Module.Dkk.DkkEngineSave.FromFolders(bytes, savgam, PorEngineSave.Identity(dkkModule.Modules),
+                Path.GetDirectoryName(Path.GetFullPath(savgam))!);
+            if (File.Exists(outJson))
+                throw new IOException($"{outJson} exists");
+            PorEngineSave.Write(outJson, dkkSave);
+            Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({dkkSave.Party?.Count ?? 0} members; script {dkkSave.Script.Key.Id})");
             return 0;
         }
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
@@ -226,6 +245,42 @@ if (args.Length >= 3 && args[0] == "cok")
     if (cokAmiga is not null)
         cokCheck.Add(GoldBox.Data.Module.Cok.CokAmigaArtImport.Check(cokAmiga, GameModule.OpenContent(args[2])));
     return PrintRoundTrip(cokCheck);
+}
+if (args.Length >= 3 && args[0] == "dkk")
+{
+    bool dkkVerify = true;
+    string? dkkAmiga = null;
+    for (int i = 3; i < args.Length; i++)
+    {
+        if (args[i] == "--no-verify")
+            dkkVerify = false;
+        else if (args[i] == "--amiga" && i + 1 < args.Length)
+            dkkAmiga = args[++i];
+        else
+        {
+            Console.Error.WriteLine(usage);
+            return 2;
+        }
+    }
+    PorImportReport dkk;
+    try
+    {
+        dkk = GoldBox.Data.Module.Dkk.DkkImporter.Import(args[1], args[2], dkkAmiga);
+        if (dkkAmiga is not null)
+            Console.WriteLine($"  Amiga sound: {GoldBox.Data.Module.Dkk.DkkAmigaSoundImport.Import(dkkAmiga, args[2])}");
+    }
+    catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or GoldBox.Data.Dax.DaxFormatException)
+    {
+        Console.Error.WriteLine($"import failed: {e.Message}");
+        return 1;
+    }
+    PrintReport(dkk, args[2]);
+    if (!dkkVerify)
+        return 0;
+    var dkkCheck = PorRoundTrip.Check(new GoldBox.Data.Games.DkkGameDirectory(args[1]), GameModule.OpenContent(args[2]));
+    if (dkkAmiga is not null)
+        dkkCheck.Add(GoldBox.Data.Module.Dkk.DkkAmigaArtImport.Check(dkkAmiga, args[2]));
+    return PrintRoundTrip(dkkCheck);
 }
 if (args.Length >= 3 && args[0] == "pod")
 {

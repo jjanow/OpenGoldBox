@@ -23,12 +23,17 @@ public sealed class EncounterHost : IEclHost
     /// <summary>SotSB's vault flag $4CFC (its own cell, stored raw in its $4B00 region; COMBAT clears it).</summary>
     public const int SotsbVaultCell = 0x4CFC;
 
+    /// <summary>Death Knights' vault flag $4D00 (COMBAT <c>tpov_002f:16ec</c> clears it).</summary>
+    public const ushort DkkVaultCell = 0x4D00;
+
     /// <summary>
     /// The close-up's head picture cell (255: a whole picture, else the head over BODY) of <paramref name="m"/>'s
     /// dialect: PoR $6DE1; Curse $7EE1, read straight from the area (PICTURE <c>tpov_003c:0873</c> reads area offset
     /// 0x5C2; the script init stores 255 there, OVR 0x82C0).
     /// </summary>
-    public static ushort ReadHeadPicture(EclMemory m) => ReadCell(m, HeadPicture);
+    /// <remarks>Death Knights has no head composites (PICTURE <c>tpov_002f:096c</c> never reads the cell): always 255.</remarks>
+    public static ushort ReadHeadPicture(EclMemory m) =>
+        m.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Dkk ? (ushort)255 : ReadCell(m, HeadPicture);
 
     /// <summary>
     /// The encounter cell <paramref name="porCell"/> (a PoR $6Bxx–$6Exx address) of <paramref name="m"/>'s dialect. PoR:
@@ -43,6 +48,8 @@ public sealed class EncounterHost : IEclHost
     {
         if (ViewShift(m) == 0)
             m.Write(porCell, value);
+        else if (m.ByteCells)
+            m.StoreRaw((ushort)(porCell + ViewShift(m)), value); // one byte; a larger value is reported (EclMemory.Dkk.cs)
         else
             m.Cells6B00[porCell - 0x6B00] = value;
     }
@@ -211,7 +218,10 @@ public sealed class EncounterHost : IEclHost
         bool closeUpWasUp = m.CloseUpUp;
         bool threeD = !Outdoors; // $4BE6 ≠ 0 (area word 0x1CC)
         bool spriteDrawn = false;
-        if (!closeUpWasUp)
+        // Death Knights tpov_0041:0515: sprite 255 draws no sprite (and leaves the area map up), its close-up comes at any
+        // distance, and picture 255 is no close-up at all (Champions tpov_004e:0575 has none of these tests).
+        bool noSprite = IsDkk && State.Sprite == 255, noPicture = IsDkk && State.Picture == 255;
+        if (!closeUpWasUp && !noSprite)
         {
             if (!m.EncounterSpriteUp)
             {
@@ -246,7 +256,7 @@ public sealed class EncounterHost : IEclHost
         // (cotab-ecl.md "The encounter draw"). PoR's monster-pictures cell $49FF is not Curse's (Curse's Pics flag
         // DS:4FD7 is read only by its menu and the save). CoK's twin is DS:4B50 (tpov_004e:0575, read s227): its address
         // occurs once in GAME.OVR, in this read, and never in START.EXE, so nothing found stores it either.
-        bool closeUp = (!closeUpWasUp || m.CloseUpHead != (byte)head) && distance == 0 && m.GameMode == 4
+        bool closeUp = (!closeUpWasUp || m.CloseUpHead != (byte)head && !IsDkk) && (distance == 0 || noSprite) && !noPicture && m.GameMode == 4
                        && !State.InEncounterMenu;
         if (closeUp)
         {
@@ -296,7 +306,13 @@ public sealed class EncounterHost : IEclHost
 
     /// <summary>True when the scripts run CoK's handler set (<c>ecl-cok-1.2</c>): LOADMON, CLRMON and TREASURE take
     /// CoK's bodies (<see cref="CokMonsters"/>, <see cref="CokEclTreasure"/>).</summary>
-    private bool IsCok => Memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok;
+    private bool IsCok => GoldBox.Core.Ecl.Profiles.EclProfiles.IsKrynn(Memory.Profile);
+
+    /// <summary>Death Knights: rec 0xC6 after an award (<see cref="AfterCombat.CanTrain"/>), on the kit's tables.</summary>
+    public Action<EclCharacter>? DkkCanTrain { get; set; }
+
+    /// <summary>Death Knights' handler set (it implies <see cref="IsCok"/>): tested first where the programs differ.</summary>
+    private bool IsDkk => Memory.Profile.Handlers == GoldBox.Core.Ecl.Profiles.EclHandlerSet.Dkk;
 
     private CokEclMonsters? _cokMonsters;
 
@@ -473,6 +489,11 @@ public sealed class EncounterHost : IEclHost
                 Memory.Cells4900[SotsbVaultCell - 0x4B00] = 0;
                 CombatRunner.SotsbVault(State);
             }
+            else if (IsDkk && Memory.ReadByteAt(DkkVaultCell) == 1) // tpov_002f:16ec: $4D00, before the shop's test
+            {
+                Memory.WriteByteAt(DkkVaultCell, 0);
+                CombatRunner.DkkVault(State);
+            }
             else if (Get(ShopFlag) == 1)
             {
                 Set(ShopFlag, 0);
@@ -520,7 +541,7 @@ public sealed class EncounterHost : IEclHost
             // CoK's COMBAT tpov_003e:191c the same: outdoors the big-picture load tpov_0105:07ed(0x79) after the fight.
             if ((Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name || IsCok) && Outdoors)
             {
-                Explore.CotabPictures.Load(Memory, Explore.CotabPictures.Overland); // load only: the redraw below draws it
+                Explore.CotabPictures.Load(Memory, Explore.SotsbPictures.OverlandId(Memory)); // load only: the redraw below draws it
                 Inner.LoadOutdoorPicture();
             }
             State.Duel = false;
@@ -600,7 +621,7 @@ public sealed class EncounterHost : IEclHost
             or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             // CoK: DS:4B59 = 0, the first store of tpov_005e:1c58 (read by the text printer root:563e); no clamp there
             // either (s219 lane B, docs/re/cok-combat.md)
-            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
+            || GoldBox.Core.Ecl.Profiles.EclProfiles.IsKrynn(Memory.Profile);
         if (laterGame)
             Memory.TypesText = false;
         // Curse's fight start tpov_005d:1c3b has no such clamp ($7EC6 is read as it stands, tpov_005d:10e0); nor has
@@ -642,7 +663,7 @@ public sealed class EncounterHost : IEclHost
         // CoK's tpov_0047:1968 is Curse's tpov_0045:17a2 in shape (docs/re/cok-combat.md section 8): its share
         // tpov_0047:0037 (AfterCombat.ShareCok), not PoR's (which reads a money field the CoK record does not have).
         if (Memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
-            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name)
+            || IsCok)
         {
             AfterCombatStepCotab(); // SotSB's tpov_0072:17b8: Curse's in shape (docs/re/sotsb-town.md section 3)
             return;
@@ -679,6 +700,7 @@ public sealed class EncounterHost : IEclHost
             RemoveEffect = Vm is { } vm ? (c, id) => vm.Effects.RemoveEffect(c, id) : null,
             Recalculate = Explore.SotsbPictures.Applies(Memory) ? Vm?.SotsbStatRecalc
                 : IsCok ? Vm?.CokStatRecalc : Vm?.CotabStatRecalc, // CoK: tpov_00e6:0d20 (CokRecalc)
+            CanTrain = DkkCanTrain, // tpov_003b:02fa
             CokCanCarry = IsCok ? (c, item) => CokShop.CanCarry(c, item, Vm?.CokStatRecalc) : null, // tpov_00a8:32b0
         };
         var outcome = step.Run();
@@ -688,8 +710,8 @@ public sealed class EncounterHost : IEclHost
         {
             if (Explore.SotsbPictures.Applies(Memory))
                 step.SotsbSweepAmmunition(); // tpov_0072:13e9 before the NPC share (sotsb_after_oracle.py)
-            NpcsTakingShare = FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money);
-            CombatRunner.Loot(State, Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome)
+            NpcsTakingShare = IsDkk ? [] : FightRules.NpcTreasureShare(Memory.Party?.Members ?? [], State.Money); // none in tpov_003b
+            CombatRunner.Loot(State, IsDkk ? step.DkkSummary(outcome) : Explore.SotsbPictures.Applies(Memory) ? step.SotsbSummary(outcome)
                 : IsCok ? step.CokSummary(outcome) : step.CotabSummary(outcome)); // CoK tpov_0047:0b23
         }
         else
@@ -730,7 +752,7 @@ public sealed class EncounterHost : IEclHost
                 // Curse's tpov_004c:1b01 ends with DS:8B82 := 1 (read s122): the next CALL $2E10 redraws the view and
                 // the position line (DOSBox-X: script 67's walk shows each square; "6,13", then "0,13").
                 // CoK's tpov_004e:1bed ends the same way with DS:8850 := 1 (CokEclVmProgramTests.Step_forward_matches_the_program).
-                if (Explore.CotabPictures.Applies(Memory) || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name)
+                if (Explore.CotabPictures.Applies(Memory) || IsCok)
                     Memory.ViewRedrawFlags |= ViewRedraw.Position;
                 break;
             case CallWallAhead when Explore.SotsbPictures.Rules(Memory):
@@ -798,12 +820,12 @@ public sealed class EncounterHost : IEclHost
                 }
                 Inner.Call(routine);
                 break;
-            case CallRedrawCotab when Explore.SotsbPictures.IsCok(Memory):
+            case CallRedrawCotab when IsCok && !IsDkk:
             // CoK's CALL tpov_003e:329b, $2E10 (read s222, cok12): SotSB's $2DCB body on CoK's bytes. The event byte
             // DS:6D89 read again, always; with DS:884A / 884D / 884F / 8850 / 8852 any set (no DS:47FB test):
             // DS:8830-8831 zeroed, DS:713A := 1, the view redraw tpov_0102:00ba, the position line tpov_00e6:2d75,
             // the five flags cleared and the wall ahead DS:6D88 read again.
-            case CallRedrawSotsb when Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name:
+            case CallRedrawSotsb when IsDkk || Memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name: // Death Knights tpov_002f:1dd9: the same steps
                 // SotSB tpov_0050:33c6 (read s155): the event byte DS:89DB ($C04F) read again (tpov_017e:079a), always;
                 // with a redraw flag up (DS:A4C6 picture, A4C9 sprite, A4CB / A4CC / A4CE: Curse's five, without
                 // Curse's DS:47FB test) the view tpov_0174:0034 and the position line tpov_0151:316a are drawn, the
@@ -953,6 +975,11 @@ public sealed class EncounterHost : IEclHost
 
     public void Treasure(IReadOnlyList<ushort> values)
     {
+        if (IsDkk)
+        {
+            DkkTreasure(values);
+            return;
+        }
         if (IsCok)
         {
             // tpov_003e:1d21: CoK's 38-type roll; its item maker tpov_00b3:1039 (CokTreasureMaker, or the CokItemMaker seam).
@@ -1011,6 +1038,51 @@ public sealed class EncounterHost : IEclHost
             // Then the naming routine (START 0x0FE2) runs over the whole treasure list with the current character
             // (0x2AAC–0x2AF1): it only writes the name cache, which the engine composes when it shows an item.
         }
+    }
+
+    /// <summary>
+    /// Death Knights' TREASURE <c>tpov_002f:1933</c>: steel, gems and jewelry <b>added</b> to the pool, then each item id
+    /// made from its template and put at the head of the list (<see cref="DkkEclMonsters.Item"/>).
+    /// </summary>
+    private void DkkTreasure(IReadOnlyList<ushort> values)
+    {
+        State.Money[DkkEclMonsters.Steel] += values[0];
+        State.Money[DkkEclMonsters.Gems] += values[1];
+        State.Money[DkkEclMonsters.Jewelry] += values[2];
+        foreach (var id in values.Skip(3))
+            AddDkkItem((byte)id, "TREASURE", false);
+    }
+
+    private void AddDkkItem(byte id, string opcode, bool shop)
+    {
+        var template = Data?.DkkItemTemplate(id);
+        if (template is null)
+            Diagnostics.Add($"{opcode}: no template for item {id}");
+        if (DkkEclMonsters.Item(template) is not { } item)
+            return;
+        if (shop)
+            item[DkkEclMonsters.ShopMaskedByte] &= 0xF8;
+        State.TreasureItems.Insert(0, item);
+    }
+
+    /// <summary>
+    /// SHOP (3C). Death Knights <c>tpov_002f:28d2</c>: the items on the ground freed (the money stays), the stock list's
+    /// items made in its order, each at the head of the list, then the shop <c>tpov_003e:06f3</c>. Others: the inner host's.
+    /// </summary>
+    public void Shop(byte set)
+    {
+        if (!IsDkk)
+        {
+            Inner.Shop(set);
+            return;
+        }
+        State.TreasureItems.Clear();
+        var stock = Data?.DkkShopStock(set) ?? [];
+        if (stock.Count == 0)
+            Diagnostics.Add($"SHOP: no stock list {set}");
+        foreach (byte id in stock)
+            AddDkkItem(id, "SHOP", true);
+        CombatRunner.Shop(State);
     }
 
     /// <summary>
@@ -1167,6 +1239,7 @@ public sealed class EncounterHost : IEclHost
 
     public void Print(string text, bool clearFirst) => Inner.Print(text, clearFirst);
     public void PrintReturn() => Inner.PrintReturn();
+    void IEclHost.Sound(bool music, byte number) => Inner.Sound(music, number);
     public void ClearBox() => Inner.ClearBox();
     public void Delay() => Inner.Delay();
     public void ExperienceMessage(string? memberName) => Inner.ExperienceMessage(memberName);
@@ -1198,6 +1271,23 @@ public sealed class EncounterHost : IEclHost
     public void DamageApplied(EclCharacter target) => Inner.DamageApplied(target);
     public void DamageEnd(bool partyKilled) => Inner.DamageEnd(partyKilled);
     public void TextHome() => Inner.TextHome();
+    // Pools of Darkness' and Death Knights' opcodes (default interface methods: not passed on without these)
+    public void WaitKey() => Inner.WaitKey();
+
+    /// <summary>The text key of HMENUWIN's question (Death Knights DS:2BED).</summary>
+    public const string MenuQuestionKey = "Menu.Question";
+
+    public void MenuQuestion()
+    {
+        if (Data?.ProgramText(MenuQuestionKey) is { Length: > 0 } text)
+            Inner.Print(text, false);
+        else
+            Diagnostics.Add("HMENUWIN: no program text " + MenuQuestionKey);
+    }
+
+    public void Journal(byte entry) => Inner.Journal(entry);
+    public bool YesNo() => Inner.YesNo();
+    public void ClearTextWindow() => Inner.ClearTextWindow();
     public void ShowPartyList(EclCharacter? current) => Inner.ShowPartyList(current);
 
     /// <summary>Curse ADDNPC's icon load <c>tpov_012a:01d0(slot, monster, "CPIC")</c>: the CPIC picture into the
@@ -1215,7 +1305,8 @@ public sealed class EncounterHost : IEclHost
     /// <summary><see cref="MonsterLoader"/>, or on CoK without one CoK's own loader <c>tpov_004e:0437</c> →
     /// <c>tpov_009e:161b</c> on the current disk's monster (<see cref="CokEclMonsters.Load"/>).</summary>
     private Func<ushort, EclCharacter?>? Loader => MonsterLoader
-        ?? (IsCok ? id => CokEclMonsters.Load(Data?.Monster(Memory.Disk, (byte)id)) : null);
+        ?? (IsDkk ? id => DkkEclMonsters.Load(Data?.Monster(Memory.Disk, (byte)id)) // tpov_005a:19a2
+            : IsCok ? id => CokEclMonsters.Load(Data?.Monster(Memory.Disk, (byte)id)) : null);
 
     /// <summary>
     /// ADDNPC's record (GAME.OVR 0x1F248, docs/re/ecl-format.md "Party, damage and text-box opcodes"): the monster

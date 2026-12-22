@@ -19,6 +19,9 @@ public static class LootRules
     /// <summary>Curse's third Detect Magic (id 0x4D, the spell table's casting class 1, ids 77–80).</summary>
     public const int CotabThirdDetect = 0x4D;
 
+    /// <summary>Death Knights' fourth Detect Magic.</summary>
+    public const int DkkFourthDetect = 0x67;
+
     /// <summary>
     /// 0x64A6–0x64FD: only when there are items, the memorised bytes 0x17 + k (k = 0..20) of the current character
     /// DS:5D92 are walked until the first one equal to 5 or 11 (a spell still to be memorised, id + 0x80, does not
@@ -31,12 +34,14 @@ public static class LootRules
         if (!items || current is null)
             return 0;
         // Curse tpov_0045:10c3 and SotSB tpov_0072:0fb0 (75 slots, in play 0x1A7): the same three ids, in play only
-        bool cotab = ReferenceEquals(current.Layout, CreatureLayout.Cotab) || ReferenceEquals(current.Layout, CreatureLayout.Sotsb);
+        bool cotab = ReferenceEquals(current.Layout, CreatureLayout.Cotab) || ReferenceEquals(current.Layout, CreatureLayout.Sotsb)
+            || ReferenceEquals(current.Layout, CreatureLayout.Dkk); // tpov_003b:0eed (74 slots, 0x67 also)
         if (cotab && current[CombatRules.InPlay] == 0)
             return 0;
         int slots = cotab ? current.Layout!.Count(CreatureField.SpellsMemorised) : Slots;
         for (int k = 0; k < slots; k++)
-            if (current[Memorised + k] is ClericDetect or MageDetect || cotab && current[Memorised + k] == CotabThirdDetect)
+            if (current[Memorised + k] is ClericDetect or MageDetect || cotab && current[Memorised + k] == CotabThirdDetect
+                || current.Layout == CreatureLayout.Dkk && current[Memorised + k] == DkkFourthDetect)
                 return current[Memorised + k];
         return 0;
     }

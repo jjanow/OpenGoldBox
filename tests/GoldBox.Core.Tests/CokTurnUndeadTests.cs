@@ -41,7 +41,7 @@ public class CokTurnUndeadTests
         var table = new byte[FightKit.CokTurnUndeadStride * 12 + 13];
         table[13 * 4 + 6] = 0xF6;
         var target = new byte[0x199];
-        target[CokTurnUndead.RowOffset] = 4;
+        target[0xDA] = 4;
         Assert.Equal((sbyte)-10, CokTurnUndead.Value(table, Cleric(6), target));
         Assert.Null(CokTurnUndead.Value(table, 12, 13));
         Assert.Null(CokTurnUndead.Value(table, 1, -14));

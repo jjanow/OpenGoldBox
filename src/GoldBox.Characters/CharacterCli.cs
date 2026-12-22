@@ -20,12 +20,14 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                                                   (its party), the same files of PoR Amiga (.sav/.cha/.itm/.spc,
                                                   savgamX.dat), the Client's engine saves and party-menu roster files;
                                                   a game's folder: its SAVGAM, CHRDAT, .CHA, .GUY, .PC and .WHO
-                                                  files (Amiga .cha); .WHO is Silver Blades' or Champions of
+                                                  files (Amiga .cha), Death Knights' SAVGAMx.PTY and
+                                                  CHRDATxn.GAM; .WHO is Silver Blades' or Champions of
                                                   Krynn's, told by its size
           export KEY OUTDIR [--format F] [--stem S] [--roster]
                                                   the game's own files: por-dos (default) S.SAV + .ITM/.SPC, or with
                                                   --roster the party menu's NAME.CHA (name added to CHARLIST.TXT);
                                                   cok-dos S.SAV + .STF/.SFX, or NAME.WHO;
+                                                  dkk-dos S.GAM + .WIZ/.JNK/.EFF, or NAME.PC;
                                                   cotab-dos S.SAV + .SWG/.FX, or
                                                   NAME.GUY; por-amiga S.sav + .itm/.spc, or NAME.cha (the name as the
                                                   Amiga stores it, added to charlist.txt); S defaults to the DOS name. The character must be in that
@@ -38,7 +40,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                                                   player's Curse folder; por-amiga and por-dos, between PoR DOS and
                                                   Amiga, which need the Amiga folder with its 'program'; or a
                                                   transfer.json): preview, or store. Champions of Krynn takes no
-                                                  other game's characters, and no game here takes its own
+                                                  other game's characters; its own go to dkk-dos only
           hillsfar FILE.HIL --game DIR [--into KEY] [--apply]
                                                   Curse's import of a Hillsfar character (DIR: the player's Curse
                                                   folder): merged into the Curse or PoR character of the same name
@@ -47,7 +49,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
           edit KEY FIELD=VALUE… [--apply]         the editor (any field the record holds, not bound by the rules;
                                                   the character is marked edited): str int wis dex con cha strExc
                                                   age xp hp hpMax hpRolled status level.CLASS money.KIND
-                                                  order deity robe (Champions of Krynn; a name or none)
+                                                  order deity robe (the Krynn games; a name or none)
                                                   spell+=ID spell-=ID spells=all|none memorized=none drain=none
                                                   item-=N item.N.plus|saveBonus|count|value|weight|readied|
                                                   identified|cursed effect-=N effect.N.minutes|param effects=none;
@@ -225,7 +227,7 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 "--module" => CokRulesCheck.FromModule(GameModule.Open(dir)),
                 _ => throw new ArgumentException($"check takes --game DIR or --module DIR, not {kind}"),
             };
-        else if (c.Native?.Format is SotsbCharacterCodec.FormatId or PodCharacterCodec.FormatId)
+        else if (c.Native?.Format is SotsbCharacterCodec.FormatId or PodCharacterCodec.FormatId or DkkCharacterCodec.FormatId)
             throw new ArgumentException($"{c.Name}: there is no rules check for {c.Native.Format} characters yet");
         else
         {
@@ -258,6 +260,8 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 ? GoldBox.Data.Sotsb.SotsbProgram.RecalcFor(new GoldBox.Data.Games.SotsbGameDirectory(game)) : null,
             PodRecalcs = game is not null && target == PodCharacterCodec.FormatId
                 ? GoldBox.Data.Pod.PodProgram.RecalcFor(game)?.ImportRecalcs() : null, // PoD tpov_006e:10ba's recalculations
+            DkkRecalc = game is not null && target == DkkCharacterCodec.FormatId
+                ? DkkCharacterFiles.RecalculationsOf(GoldBox.Data.Dkk.DkkFight.Kit(new GoldBox.Data.Games.DkkGameDirectory(game))) : null,
             AmigaIconPairs = game is not null && target is PorAmigaCharacterCodec.FormatId or PorCharacterCodec.FormatId
                 ? PorAmigaCharacterFiles.IconPairs(game) : null,
         };

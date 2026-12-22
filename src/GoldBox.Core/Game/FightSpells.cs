@@ -214,10 +214,10 @@ public sealed partial class FightSpells : IFightSpells
 
     /// <summary>START 0x202B: the first memorised slot holding <paramref name="spell"/> (exact byte) is cleared, or kept
     /// pending (bit 7) for the next rest. <paramref name="keepCast"/>: the session's rest re-memorising
-    /// (<see cref="EclMemory.KeepCastSpells"/>); null = the program's rule, PoD's creatures keep it (tpov_00ec:186d,
-    /// bit 7), the others' slot is emptied.</summary>
+    /// (<see cref="EclMemory.KeepCastSpells"/>); null = the program's rule, PoD's (tpov_00ec:186d) and
+    /// Death Knights' (tpov_00cf:17c4) creatures keep it with bit 7, the others' slot is emptied.</summary>
     public static void RemoveSpell(EclCharacter c, int spell, bool? keepCast) =>
-        RemoveSpell(c, spell, keepCast ?? ReferenceEquals(c.Layout, CreatureLayout.Pod));
+        RemoveSpell(c, spell, keepCast ?? (ReferenceEquals(c.Layout, CreatureLayout.Pod) || ReferenceEquals(c.Layout, CreatureLayout.Dkk)));
 
     /// <summary>START 0x202B (<paramref name="keep"/> false) or PoD's tpov_00ec:186d (true): the first memorised slot
     /// holding <paramref name="spell"/> (exact byte, so a pending one never matches) is cleared, or gets bit 7.</summary>
@@ -249,6 +249,8 @@ public sealed partial class FightSpells : IFightSpells
             return PodCasterLevel(cur, Table[spell].CastClass, UsingItem);
         if (Sotsb)
             return SotsbCasterLevel(cur, Table[spell].CastClass, UsingItem);
+        if (Dkk) // tpov_00cf:2c33
+            return DkkCasterLevel(cur, spell, Table[spell].CastClass, UsingItem, _fight?.Memory ?? Effects.Session);
         if (Cok) // tpov_00e6:29fe (the moons, the knight; Curse's would read PoR's level bytes)
             return CokCasterLevel(cur, Table[spell].CastClass, UsingItem, _fight?.Memory ?? Effects.Session);
         if (Cotab)
@@ -289,7 +291,7 @@ public sealed partial class FightSpells : IFightSpells
     /// else (1d10 + 10) × 10; 67: 1440; else fixed + per-level × casting level (16-bit).
     /// </summary>
     public ushort Duration(int spell) =>
-        Pod ? PodDuration(spell) : Sotsb ? SotsbDuration(spell) : Cok ? CokDuration(spell) : PorDuration(spell);
+        Pod ? PodDuration(spell) : Sotsb ? SotsbDuration(spell) : Dkk ? DkkDuration(spell) : Cok ? CokDuration(spell) : PorDuration(spell);
 
     /// <summary>CoK's <c>tpov_00ba:0f78</c>: PoR's cases plus spell 26 → 3780 minutes (0xEC4, as SotSB's). Oracle:
     /// tools/scripts/cok_s1_oracle.py (CokS1OracleTests.Duration_matches_the_program).</summary>
@@ -439,7 +441,7 @@ public sealed partial class FightSpells : IFightSpells
             // Curse (tpov_00c2:12e1): a carrier of effect 0x4A miscasts on 1d2 = 1 before the cast message: no pick,
             // no routine, the memorised copy kept.
             // SotSB (tpov_0113:1403): a carrier of effect 0x44 casts nothing, with no message, nothing lost.
-            if (Sotsb ? SotsbCannotCast(caster) : Cotab && !Pod && CotabMiscasts(caster, spell)) // PoD tpov_00bb:121c: no effect test
+            if (Sotsb ? SotsbCannotCast(caster) : Cotab && !Pod && !Dkk && CotabMiscasts(caster, spell)) // PoD tpov_00bb:121c: no effect test
             {
                 CastDone?.Invoke(caster);
                 return false;
@@ -730,6 +732,8 @@ public sealed partial class FightSpells : IFightSpells
             PodRoutine(spell, caster);
         else if (Sotsb)
             SotsbRoutine(spell, caster);
+        else if (Dkk)
+            DkkRoutine(spell, caster); // DS:C150 (FightSpells.DkkE2.cs)
         else if (Cok)
             CokRoutine(spell, caster);
         else if (Cotab)

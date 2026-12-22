@@ -58,7 +58,7 @@ public sealed partial class EffectHandlers
                 var o = CotabOther(c);
                 if (o is null)
                     Diag("(b) degenerate: CoK handler 88 with no other creature reads 0000:005A; nothing done");
-                else if ((sbyte)o[0x5A] > 1)
+                else if ((sbyte)o[CreatureField.Race] > 1)
                     ParalysingHit(c, 100);
                 return true;
             }
@@ -68,7 +68,7 @@ public sealed partial class EffectHandlers
                 return true;
             case 0x006532A8: // tpov_0065:32a8 (id 94): save types 4, 2 and 0 → save + 1..5 by Constitution (+0x19)
                 if (Cells.SaveType is 4 or 2 or 0)
-                    Cells.SaveRoll = (byte)(Cells.SaveRoll + (CokFaithfulConResidue is { } res && c[0x19] is < 4 or > 20
+                    Cells.SaveRoll = (byte)(Cells.SaveRoll + (CokFaithfulConResidue is { } res && c[CreatureField.Abilities + 4] is < 4 or > 20
                         ? res : CokConSaveBonus(c)));
                 return true;
             case 0x006533A7: // tpov_0065:33a7 (id 100): PoR's 115 (base byte 7 = 0 or bit 0 → damage halved)
@@ -90,14 +90,14 @@ public sealed partial class EffectHandlers
                 if (Current is not { } a103)
                     return true;
                 var w = MissileOf(a103);
-                if ((w is null || w[0x32] == 0) && ((sbyte)a103[0x5A] < 7 || (sbyte)a103[0xD6] < 4))
+                if ((w is null || w[0x32] == 0) && ((sbyte)a103[CreatureField.Race] < 7 || (sbyte)a103[CreatureField.LevelHighest] < 4))
                     F.PendingDamage = 0;
                 return true;
             }
             case 0x0065349C: // tpov_0065:349c (id 105): Curse's 0x86 with +0xFD: DS:6B3F = the other creature; its
                              // +0x13F bit 3 → damage + the signed byte +0xFD
                 if (CotabOther(c) is { } o105 && (o105[CreatureField.CreatureTypeFlags] & 8) != 0)
-                    F.PendingDamage = (byte)(F.PendingDamage + (sbyte)c[0xFD]);
+                    F.PendingDamage = (byte)(F.PendingDamage + (sbyte)c[CreatureField.Levels + 4]);
                 return true;
             case 0x006534DB: // tpov_0065:34db (id 106): the creature's actions end (tpov_00e6:2964, Curse's
                              // tpov_00ed:27e4); Curse's 0x88 zeroed the movement instead
@@ -116,10 +116,10 @@ public sealed partial class EffectHandlers
                              // the signed quotient (docs/re/original-bugs.md)
                 if (removed)
                 {
-                    short v = (short)((sbyte)c[0x100] + (short)((sbyte)c[0x108] * EclMemory.CokSecondClassActive(c)) - 1);
+                    short v = (short)((sbyte)c[CreatureField.Levels + 7] + (short)((sbyte)c[CreatureField.LevelsOld + 7] * EclMemory.CokSecondClassActive(c)) - 1);
                     if (v < 0 && CokFaithfulLevelDivide)
                         throw new DivideByZeroException("tpov_0065:3643: divide error (level sum below 0)");
-                    c[0x5F] = (byte)(v / 5 + 1);
+                    c[CreatureField.CureDiseaseUses] = (byte)(v / 5 + 1);
                 }
                 return true;
             case 0x00653692: // tpov_0065:3692 (id 111): Curse's 0x8E on the CoK layout (fear's removal)
@@ -142,7 +142,7 @@ public sealed partial class EffectHandlers
                 var o = F.Record(c).Other;
                 if (o is null)
                     Diag("(b) degenerate: CoK handler 114 with no other creature reads 0000:0140; nothing done");
-                else if ((o[0x140] & 1) != 0)
+                else if ((o[CreatureField.TypeByte] & 1) != 0)
                     // tpov_0065:37a2-37a7: MOV AL,[DI+0x197]; MOV [0x6B30],AL: the HP byte into the byte damage cell
                     // (handler 115 then adds 3 to it as a byte). A carrier with HP above 255 deals the saturated byte, 255
                     // (docs/re/wide-hp.md section 3 point 2); a wider hit needs a word damage cell for the whole fight.
@@ -199,7 +199,7 @@ public sealed partial class EffectHandlers
         }
         if ((o[CreatureField.CreatureTypeFlags] & 2) == 0)
             return;
-        if (o[0xDA] == 0)
+        if (o[CreatureField.UndeadTurnIndex] == 0)
             F.PendingDamage = (byte)(F.PendingDamage << 1);
         else
             CotabDies(o, 8, CokDisrupted);
@@ -224,6 +224,8 @@ public sealed partial class EffectHandlers
             modifier = modifier < 0 ? (sbyte)0 : unchecked((sbyte)(byte)(modifier + n74[3]));
         if (SavingThrow(other, 0, modifier))
             return;
+        if (Dkk && (other[CreatureField.TypeByte] & 8) != 0)
+            return; // DKoK's test after the save: no poison for these
         Emit(other, EffectEvent.Poisoned);
         AddEffect(other, 0x37, 0, 0xFF, false);
         InflictStatus(other, 6, EffectEvent.PoisonKilled);
@@ -248,7 +250,7 @@ public sealed partial class EffectHandlers
     /// Outside those the program adds an unset local (stack residue). Original bug, fixed as PoR's (s50): below 4 → 0,
     /// above 20 → 5 (docs/re/original-bugs.md).
     /// </summary>
-    private static int CokConSaveBonus(EclCharacter c) => c[0x19] switch
+    private static int CokConSaveBonus(EclCharacter c) => c[CreatureField.Abilities + 4] switch
     {
         >= 4 and <= 6 => 1,
         >= 7 and <= 10 => 2,
@@ -359,12 +361,19 @@ public sealed partial class EffectHandlers
             Diag($"(b) degenerate: CoK's breath tpov_00ba:546e on node id {id}: the cone and text are stack bytes never set; nothing done");
             return;
         }
+        ConeBreath(c, node, element, length, 3, 0x3D, key);
+    }
+
+    /// <summary>The breath once its count is known, for both Krynn games: the element, the cone, the spell whose range the
+    /// pick reads (CoK 0x3D, DKoK 0x24) and the line.</summary>
+    private void ConeBreath(EclCharacter c, byte[] node, byte element, int length, int width, byte pickSpell, string key)
+    {
         F.DamageFlags = element;
-        if (CotabSpecialFight(id) is not var (f, s))
+        if (CotabSpecialFight(node[0]) is not var (f, s))
             return;
         var map = Geometry as CombatMap;
         var origin = map is not null && map.OnMap(c) ? map.Position(c) : ((int X, int Y)?)null;
-        bool done = BreathPick(f, s, 0x3D);
+        bool done = BreathPick(f, s, pickSpell);
         if (!done)
             return;
         if (origin is not { } o0)
@@ -372,7 +381,7 @@ public sealed partial class EffectHandlers
             Diag("(b) a host without that part (play wires it): CoK's breath tpov_00ba:546e needs the combat map; skipped");
             return;
         }
-        s.CokCone(length, 3, o0);
+        s.CokCone(length, width, o0);
         byte side = FightSearch.EnemySide(c);
         foreach (var t in s.Targets)
             if (t is null || t[Hostile] != side)

@@ -126,7 +126,7 @@ public sealed class CampCast
                 }
                 // Curse's miscast test follows the refusal too (its draw is made, its message shown on a 1); SotSB's
                 // effect-0x44 test draws nothing
-                if (spells.Cotab && !spells.Sotsb && !spells.Pod) // PoD's cast tpov_00bb:121c has no effect test
+                if (spells.Cotab && !spells.Sotsb && !spells.Pod && !spells.Dkk) // PoD's cast tpov_00bb:121c has no effect test
                     spells.CotabMiscasts(caster, spell);
                 return Outcome.CombatOnly;
             }
@@ -135,7 +135,7 @@ public sealed class CampCast
                 if (spells.SotsbCannotCast(caster))
                     return Outcome.CannotCast;
             }
-            else if (spells.Cotab && !spells.Pod && spells.CotabMiscasts(caster, spell))
+            else if (spells.Cotab && !spells.Pod && !spells.Dkk && spells.CotabMiscasts(caster, spell))
                 return Outcome.Miscast;
             if (announce && !item)
                 hooks.Announce?.Invoke(caster, spell);
@@ -192,7 +192,7 @@ public sealed class CampCast
         t.Add(caster);
         int mode = spells.Table[spell].Target;
         // SotSB's tpov_0113:1253: mode 3 is the whole list (DS:7D3C along +0x19D, entry 1 on) and mode 4 is not picked
-        if (spells.Sotsb && mode is 3 or 4)
+        if ((spells.Sotsb || spells.Dkk) && mode is 3 or 4) // DKoK tpov_00a3:1182 the same
             mode = mode == 3 ? 4 : 0;
         switch (mode)
         {
@@ -234,10 +234,11 @@ public sealed class CampCast
     /// Curse and CoK (<see cref="FightSpells.Cotab"/>; <c>tpov_00af:2478</c>, <c>tpov_00a8:24d7</c>, one routine in and
     /// out of a fight): the spell is power AND 0x7F with no shift, and a scroll casts only when the user can read it
     /// (<see cref="FightSpells.CanReadScrollCotab(EclCharacter, Func{ushort, ushort})"/>), else the "cannot read" line
-    /// (<paramref name="readFailed"/>) and nothing is spent.
+    /// (<paramref name="readFailed"/>) and nothing is spent. <paramref name="cast"/> (spell) → done replaces the cast, for
+    /// tests.
     /// </summary>
     public bool UseItem(BaseItemTable items, byte[] item, Func<int> scrollSpell, Action<EclCharacter, byte[]>? itemMessage,
-        Hooks hooks, Action<EclCharacter>? readFailed = null)
+        Hooks hooks, Action<EclCharacter>? readFailed = null, Func<int, bool>? cast = null)
     {
         if (_party.Current is not { } user)
             return false;
@@ -271,6 +272,8 @@ public sealed class CampCast
         {
             if (cotab && scroll && !FightSpells.CanReadScrollCotab(user, Spells.Random))
                 readFailed?.Invoke(user);
+            else if (cast is not null)
+                done = cast(spell);
             else
                 Run(spell, announce: false, hooks, ref done);
         }

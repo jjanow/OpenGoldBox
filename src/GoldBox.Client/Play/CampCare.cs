@@ -118,7 +118,7 @@ public static class CampCare
     /// Whether the camp has FIX: on every game (the 1992 shell's FIX, standard, s193): Curse's rule on PoR and Curse
     /// (<see cref="CampContext.Fix"/>), SotSB's own.
     /// </summary>
-    public static bool FixOffered(CampContext c) => c.Fix is not null || c.Sotsb;
+    public static bool FixOffered(CampContext c) => c.Fix is not null || c.Sotsb || c.DkkRandom is not null;
 
     /// <summary>
     /// Alter > LEVEL's rule on this camp (the 1992 shell's LEVEL, standard on every game, s193): SotSB's level word $4CF4
@@ -156,13 +156,15 @@ public static class CampCare
 
     /// <summary>
     /// This game's FIX rule: Secret of the Silver Blades' own (<see cref="SotsbCampFix"/>, <c>tpov_00e1:2f86</c>, with
-    /// its cure texts), else Curse's (<see cref="CampFix"/>, <c>tpov_009d:2338</c>; Pool of Radiance's records give it
+    /// its cure texts), Death Knights' (<see cref="DkkCampFix"/>, <c>tpov_0057:2fd4</c>), else Curse's (<see cref="CampFix"/>, <c>tpov_009d:2338</c>; Pool of Radiance's records give it
     /// Cure Light Wounds only). Null: the camp has none (a test's context).
     /// </summary>
     public static FixRules? FixRulesOf(CampContext c)
     {
         if (c.Sotsb)
             return VenueScreens.SotsbFixRules(c);
+        if (c.DkkRandom is not null)
+            return VenueScreens.DkkFixRules(c);
         if (c.Fix is not { } fix)
             return null;
         return new FixRules

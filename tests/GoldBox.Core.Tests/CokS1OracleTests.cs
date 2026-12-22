@@ -121,7 +121,7 @@ public class CokS1OracleTests
         // tpov_00db:04f3 (a d100): with the trap the program rolls none, so the port's records carry none
         if (t.GetProperty("routine").GetString() is "464d" or "4382" or "4801")
             foreach (var r in recs)
-                r.Record[EffectHandlers.CokMagicResistanceField] = 0;
+                r.Record[0x187] = 0;
         foreach (var r in recs)
         {
             r[InPlay] = 1;

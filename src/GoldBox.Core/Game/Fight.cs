@@ -240,7 +240,7 @@ public sealed partial class Fight
         if (Pod)
             StartRoundsPod(); // PoD tpov_005f:010e: trigger 0x18 for every creature, after the teams are judged (Fight.Pod.cs)
         else if (Cok)
-            StartRoundsCok(); // CoK tpov_0058:0172: the same trigger 0x18 before its first round (Fight.Cok.cs)
+            StartRoundsCok(); // CoK tpov_0058:0172, DKoK tpov_004b:00ec: the same trigger 0x18 before the first round (Fight.Cok.cs)
         while (!done && Rounds < maxRounds)
         {
             Round(out done);
@@ -250,6 +250,8 @@ public sealed partial class Fight
             EndSotsb(); // Fight.SotsbEnd.cs: tpov_0089:011d after its last round
         if (Pod)
             EndPod(); // Fight.PodEnd.cs: PoD tpov_005f:03e1 (ageing) and tpov_005f:0000 (clean-up)
+        if (Dkk)
+            EndDkk(); // Fight.Dkk.cs: tpov_004b:0264 (ageing) and tpov_004b:0000 (clean-up)
         return Rounds;
     }
 
@@ -259,6 +261,11 @@ public sealed partial class Fight
         if (Pod)
         {
             RoundPod(out done); // Fight.Pod.cs: PoD tpov_005f:010e's round
+            return;
+        }
+        if (Dkk)
+        {
+            RoundDkk(out done); // Fight.Dkk.cs: tpov_004b:00ec's round
             return;
         }
         if (Cok)
@@ -561,7 +568,7 @@ public sealed partial class Fight
         else
         {
             State.Sound.Cue(Sound.SoundCue.MissileIn, null); // tpov_008d:2bf1 entry; CoK Amiga is silent here (sound.md section 14.5)
-            State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : Cok ? CokMissileCue(type) : CotabMissileCue(type));
+            State.Sound.Cue(Sotsb ? SotsbMissileCue(type) : Cok ? CokMissileCue(type, Dkk) : CotabMissileCue(type));
         }
         if (State.Flight is { } fly && Geometry is CombatMap fm && fm.OnMap(attacker) && fm.OnMap(defender))
         {
@@ -570,7 +577,7 @@ public sealed partial class Fight
             // PoD: its own pictures by its own item types (tpov_00a1:27fa; before s211 Curse's by Curse's types)
             fly(Pod ? FlightAnimation.MissilePod(ax, ay, dx, dy, type, PodDirection(attacker, defender))
                 : Sotsb ? FlightAnimation.MissileSotsb(ax, ay, dx, dy, type, SotsbDirection(attacker, defender))
-                : Cok ? FlightAnimation.MissileCok(ax, ay, dx, dy, type, CotabDirection(attacker, defender))
+                : Cok ? FlightAnimation.MissileCok(ax, ay, dx, dy, type, CotabDirection(attacker, defender), Dkk)
                 : FlightAnimation.MissileCotab(ax, ay, dx, dy, type, CotabDirection(attacker, defender)));
         }
     }
@@ -586,9 +593,10 @@ public sealed partial class Fight
 
     /// <summary>The second cue of CoK's missile <c>tpov_0088:2beb</c> (read s227; it too sounds before the flight) by the
     /// item's type (+0x2E, CoK's own numbers): DS:1E60 for 5, 7, 0x0C, 0x1E; DS:1E54 for 0x36, 0x37, 0x1C, 0x1D, 0x43;
-    /// DS:1E5A for 2, 3, 6 and any other.</summary>
-    public static Sound.SoundCue CokMissileCue(byte itemType) => itemType switch
+    /// DS:1E5A for 2, 3, 6 and any other. DKoK's <c>tpov_0089:28a0</c> (<paramref name="dkk"/>) counts 0x42 with the arrows.</summary>
+    public static Sound.SoundCue CokMissileCue(byte itemType, bool dkk = false) => itemType switch
     {
+        0x42 when dkk => Sound.SoundCue.MissileIn, // DKoK DS:4318
         5 or 7 or 0x0C or 0x1E => Sound.SoundCue.MissileIn, // DS:1E60
         0x36 or 0x37 or 0x1C or 0x1D or 0x43 => Sound.SoundCue.MissileOut, // DS:1E54
         _ => Sound.SoundCue.Miss, // DS:1E5A

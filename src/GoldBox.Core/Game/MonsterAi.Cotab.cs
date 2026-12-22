@@ -150,6 +150,8 @@ public sealed partial class MonsterAi
             rec[StepRow] = D(f, 2);
             byte facing = f.Memory.Position.Facing;
             byte d = (byte)(facing - (((facing + 2) % 4) >> 1));
+            if (f.Dkk)
+                d++; // DKoK tpov_004e:08c6 (0xa20) flees one direction further round
             if (c[FightRules.Hostile] == 0)
                 d = (byte)(d + 4);
             dir = d % 8;

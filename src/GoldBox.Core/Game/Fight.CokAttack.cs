@@ -20,7 +20,7 @@ public sealed partial class Fight
     public bool IsBackstabCok(EclCharacter attacker, EclCharacter defender)
     {
         bool thief = (sbyte)attacker[FightRules.ThiefLevel] > 0 ||
-                     ((sbyte)attacker[CreatureField.LevelsOld + 6] > 0 && EclMemory.CokSecondClassActive(attacker) != 0);
+                     (!Dkk && (sbyte)attacker[CreatureField.LevelsOld + 6] > 0 && EclMemory.CokSecondClassActive(attacker) != 0);
         if (!thief)
             return false;
         if (FightRules.Equipment(attacker, Items)[FightRules.SlotWeapon] is { } w && !CokBackstabWeaponType(w[0x2E]))
@@ -47,8 +47,8 @@ public sealed partial class Fight
         if (IsBackstabCok(attacker, defender))
         {
             int levels = (sbyte)attacker[FightRules.ThiefLevel] +
-                         (sbyte)attacker[CreatureField.LevelsOld + 6] * EclMemory.CokSecondClassActive(attacker);
-            byte times = (byte)((byte)((ushort)(levels - 1) >> 2) + 2);
+                         (Dkk ? 0 : (sbyte)attacker[CreatureField.LevelsOld + 6] * EclMemory.CokSecondClassActive(attacker));
+            byte times = Dkk ? DkkBackstabTimes(attacker) : (byte)((byte)((ushort)(levels - 1) >> 2) + 2);
             State.PendingDamage = (byte)(State.PendingDamage * times);
         }
         State.DamageFlags = 0;
@@ -168,6 +168,9 @@ public sealed partial class Fight
             State.AttacksMade[aRec[CombatRecord.AttackPhase]]++;
             attacks++;
             hits++;
+            // the program's byte wraps (the oracle's seam sees it), so the blow leaves such a creature standing; here it goes down
+            if (CokHitSeam is null && def.Hp > 250)
+                def.Hp = 250;
             HitCok(att, def, true, 3, (byte)(def.Hp + 5), 1);
             FightRules.RemoveInvisibility(att, Effects); // tpov_00db:1408
             att[CreatureField.Attacks] = 0;
@@ -194,7 +197,7 @@ public sealed partial class Fight
     {
         if (CokDeathThroesSeam is { } seam)
             seam();
-        else
+        else if (!Dkk) // DKoK tpov_0089:148f has no such call
             RunCokDeathThroes();
     }
 }

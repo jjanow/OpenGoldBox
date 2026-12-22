@@ -54,6 +54,7 @@ public sealed class AreaHost(AreaLoop loop, IEclHost inner) : IEclHost
 
     public void Print(string text, bool clearFirst) => Inner.Print(text, clearFirst);
     public void PrintReturn() => Inner.PrintReturn();
+    void IEclHost.Sound(bool music, byte number) => Inner.Sound(music, number);
     public void ClearBox() => Inner.ClearBox();
     public void Delay() => Inner.Delay();
     public void ExperienceMessage(string? memberName) => Inner.ExperienceMessage(memberName);

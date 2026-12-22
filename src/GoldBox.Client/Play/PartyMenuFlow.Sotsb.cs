@@ -383,7 +383,8 @@ public sealed partial class PartyMenuFlow
         // The Amiga's writer strips seven more characters than DOS's (h0:1714a, s169).
         Func<string, string> stemOf = GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem;
         string stem = stemOf(c.Name);
-        while (stem.Length > 0 && File.Exists(Path.Combine(folder, stem + ".WHO")))
+        bool dkk = c.Layout == CreatureLayout.Dkk; // tpov_005a:0abc: the same questions, NAME.PC and its side files
+        while (stem.Length > 0 && File.Exists(Path.Combine(folder, stem + (dkk ? GoldBox.Data.Module.Dkk.DkkSaveGame.RosterExtension : ".WHO"))))
         {
             string question = (ST("Overwrite") ?? "OVERWRITE ") + stem + (ST("OverwriteEnd") ?? "? ");
             if (YesNo(question))
@@ -405,7 +406,10 @@ public sealed partial class PartyMenuFlow
         }
         try
         {
-            SotsbRosterFiles.Write(folder, stem, c);
+            if (dkk)
+                DkkRosterFiles.Write(folder, stem, c);
+            else
+                SotsbRosterFiles.Write(folder, stem, c);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

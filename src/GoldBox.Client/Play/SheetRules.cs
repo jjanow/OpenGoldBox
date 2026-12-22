@@ -44,7 +44,7 @@ public static class SheetRules
     /// <see cref="GoldBox.Core.Game.CoinRows.KindOf"/>); the listed kind when it reads none. CoK's parser
     /// (tpov_00b3:0b95: G 5, P 3, B 2, S then I 0 else 4, C 1, J 6) reads each of its own names back as the listed kind.</summary>
     public static int PickedCoin(ClientResources? r, int listed, EclCharacter? c = null) =>
-        ReferenceEquals(c?.Layout, CreatureLayout.Cok) ? listed :
+        c is not null && GoldBox.Core.Game.KrynnRecord.IsKrynn(c) ? listed :
         GoldBox.Core.Game.CoinRows.KindOf(CoinName(r ?? new ClientResources(), listed)) is var k and >= 0 ? k : listed;
 
     /// <summary>The page of PoR's or Curse's record (<paramref name="weapon"/> / <paramref name="armour"/>: equipment slots 0
@@ -58,14 +58,15 @@ public static class SheetRules
         for (int k = 0; k < (c.Layout?.Count(CreatureField.Levels) ?? 8); k++)
             if ((sbyte)c[CreatureField.Levels + k] > 0)
                 levels.Add(c[CreatureField.Levels + k].ToString(System.Globalization.CultureInfo.InvariantCulture));
-        bool cok = ReferenceEquals(c.Layout, CreatureLayout.Cok);
+        bool cok = GoldBox.Core.Game.KrynnRecord.IsKrynn(c);
         if (cok)
             levels = CokLevels(c);
         string cls = Or(className(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]);
         byte move = c[CreatureField.Movement];
-        if (c.HasEffect(0x2A))
+        bool dkk = c.Layout == CreatureLayout.Dkk; // Death Knights' recalculation counts the effects in (tpov_00cf:1241)
+        if (!dkk && c.HasEffect(0x2A))
             move = (byte)(move << 1);
-        if (c.HasEffect(0x27))
+        if (!dkk && c.HasEffect(0x27))
             move = (byte)(move >> 1);
         byte st = c[CreatureField.Status];
         return new ShellSheet
@@ -86,7 +87,7 @@ public static class SheetRules
             ArmourClass = 60 - c[CreatureField.Ac],
             Hp = c.Hp,
             HpMax = c.HpMax,
-            Thac0 = (byte)(60 - c[CreatureField.Thac0]),
+            Thac0 = dkk ? 60 - c[CreatureField.Thac0] : (byte)(60 - c[CreatureField.Thac0]), // Death Knights' tpov_0092:0751 writes it signed
             Damage = ShellSheetPage.DamageText(c[CreatureField.Dice], c[CreatureField.Sides], (sbyte)c[CreatureField.DamageBonus]),
             Encumbrance = c.Word(CreatureField.Encumbrance),
             Movement = move,
@@ -101,16 +102,16 @@ public static class SheetRules
     /// mage (0xFE) the robe's before "Mage" (the first "M?g"; at the end without one), a knight (0x100) the order's after.</summary>
     private static string CokClassLine(ClientResources r, EclCharacter c, string cls)
     {
-        if ((sbyte)c[0xF9] > 0 && r.CokDeity(c[0x5D]) is { Length: > 0 } deity)
+        if ((sbyte)c[CreatureField.Levels] > 0 && r.CokDeity(c[CreatureField.Deity]) is { Length: > 0 } deity)
             cls = deity.ToUpperInvariant() + " " + cls;
-        if ((sbyte)c[0xFE] > 0 && r.CokRobe(c[0x5E]) is { Length: > 0 } robe)
+        if ((sbyte)c[CreatureField.Levels + 5] > 0 && r.CokRobe(c[CreatureField.Robe]) is { Length: > 0 } robe)
         {
             int at = 0;
             while (at + 2 < cls.Length && !(cls[at] == 'M' && cls[at + 2] == 'G'))
                 at++;
             cls = cls.Insert(at + 2 < cls.Length ? at : cls.Length, robe.ToUpperInvariant() + " ");
         }
-        if ((sbyte)c[0x100] > 0 && c[0x5C] is >= 1 and <= 3 && r.CokOrder(c[0x5C]) is { } order)
+        if ((sbyte)c[CreatureField.Levels + 7] > 0 && c[CreatureField.KnightOrder] is >= 1 and <= 3 && r.CokOrder(c[CreatureField.KnightOrder]) is { } order)
             cls += order.ToUpperInvariant();
         return cls;
     }
@@ -120,6 +121,10 @@ public static class SheetRules
     /// (<c>tpov_00f7:0eab</c>).</summary>
     private static List<string> CokLevels(EclCharacter c)
     {
+        // Death Knights (tpov_0092:006e): the levels above 0, "0" without one.
+        if (ReferenceEquals(c.Layout, CreatureLayout.Dkk))
+            return Enumerable.Range(0, 8).Select(k => (sbyte)c[CreatureField.Levels + k]).Where(l => l > 0)
+                .Select(l => l.ToString(System.Globalization.CultureInfo.InvariantCulture)).DefaultIfEmpty("0").ToList();
         int first = 0;
         if (c[0x5A] == 6)
             first = (sbyte)c[0xF9 + (Enumerable.Range(0, 7).Where(k => c[0xF9 + k] != 0).Select(k => (int?)k).FirstOrDefault() ?? 7)];
@@ -131,7 +136,8 @@ public static class SheetRules
     /// <summary>CoK's mark before a score (<c>tpov_00a8:0b50</c>): current (0x11 + 2i) and own (0x10 + 2i) differ, for
     /// strength the exceptional ones (0x1D, 0x1C) too.</summary>
     private static bool CokChanged(EclCharacter c, int i) =>
-        c[0x11 + 2 * i] != c[0x10 + 2 * i] || (i == 0 && c[0x1D] != c[0x1C]);
+        c[CreatureField.Abilities + i] != c[CreatureField.AbilitiesPermanent + i]
+        || (i == 0 && c[CreatureField.StrengthExceptional] != c[CreatureField.StrengthExceptionalPermanent]);
 
     /// <summary>The page of SotSB's record (<c>tpov_0100:0041</c>'s places; <paramref name="equipment"/> the record's
     /// equipment pointers, <paramref name="gameMode"/> DS:880C for the name's colour).</summary>

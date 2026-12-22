@@ -149,7 +149,7 @@ public sealed class RecordFieldCodec(int recordSize, IReadOnlyList<FieldSpec> fi
 }
 
 /// <summary>The PoR record layouts as field tables (docs/re/character-format.md, docs/re/item-format.md).</summary>
-public static class PorRecordFields
+public static partial class PorRecordFields
 {
     private static FieldSpec U8(string n, int o) => new(n, o, FieldType.U8);
     private static FieldSpec S8(string n, int o) => new(n, o, FieldType.S8);

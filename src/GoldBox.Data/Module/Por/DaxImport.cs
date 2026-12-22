@@ -127,7 +127,7 @@ internal sealed class DaxImport
             if (cha is not null)
                 foreach (var e in cha.Entries)
                 {
-                    var raw = cha.Decode(e);
+                    var raw = Game is DkkGameDirectory ? Game.MonsterRecord(d, e.Id)! : cha.Decode(e); // DKoK: MON1CHA + MON1WIZ
                     var doc = new MonsterDocument
                     {
                         Fields = creature is not null && raw.Length == creature.RecordSize ? creature.Decode(raw) : null,

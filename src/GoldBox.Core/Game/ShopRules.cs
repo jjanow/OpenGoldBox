@@ -300,7 +300,7 @@ public static class ShopRules
             if (c[CreatureField.Npc] >= 0x80)
                 continue;
             int sa = strengthAllowance(c);
-            for (int k = 6; k >= 0; k--)
+            for (int k = 6; k >= (DkkShop.Is(c) ? 4 : 0); k--) // Death Knights has kinds 4 to 6 only (tpov_009d:04dc)
             {
                 var at = FightItemScreens.CoinField(c, k);
                 if (!Money.Overloaded(c, per[k], sa, out var room))
@@ -315,6 +315,8 @@ public static class ShopRules
                 }
                 else
                 {
+                    if (KrynnRecord.IsKrynn(c) && c.Word(Money.Weight) > Money.CarryLimit(sa))
+                        room = 0; // tpov_00b3:006d, tpov_009d:0054: nothing for a member already above the limit
                     AddCoins(c, at, room);
                     rem[k] = unchecked((ushort)(rem[k] + per[k] - room));
                 }

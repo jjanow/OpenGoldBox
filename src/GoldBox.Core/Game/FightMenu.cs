@@ -388,9 +388,11 @@ public sealed partial class FightMenu
         for (int i = 0; i <= spellSlots; i++)
             if (c[SpellsFirst + i] > 0)
                 spells = true;
+        if (Fight.Dkk && !DkkRecord.HasCaster(c.Record))
+            spells = false; // DKoK tpov_004b:0ccc: no caster part, no Cast
         if (spells && rec[CombatRecord.CastAllowed] != 0 && Fight.Memory.Read(Cotab ? CotabNoMagicCell : NoMagicCell) == 0)
             e.Add(FightCommand.Cast);
-        bool turns = Cotab
+        bool turns = Fight.Dkk ? DkkTurnUndead.Turns(c) : Cotab
             ? (sbyte)c[TurnUndead.ClericLevel] > 0 ||
               (sbyte)c[CreatureField.LevelsOld] > 0 && EclMemory.CotabSecondClassActive(c) != 0
             : (sbyte)c[TurnUndead.ClericLevel] > 0;
@@ -881,6 +883,8 @@ public sealed partial class FightMenu
         if (!Chooser.ConfirmAttackAlly(this, defender))
             return false;
         Fight.Memory.Write(Cotab ? CotabAttackedAlliesCell : AttackedAlliesCell, 1);
+        if (Fight.Dkk) // DKoK tpov_0089:2b81 stores the cell (and DS:C470) only: no hired member changes sides
+            return true;
         foreach (var x in Fight.List)
         {
             // CoK tpov_0088:2f12 adds one test: a record whose +0xE7 is 0xB3 stays on its side (0xB3: a member an effect took over)
@@ -896,12 +900,17 @@ public sealed partial class FightMenu
 
     // ---- Aim (0x15D53) ---------------------------------------------------------------------------------------------
 
+    /// <summary>The range of an item row's byte 12: the byte - 1; Death Knights (<c>tpov_0089:3888</c>, <c>tpov_004e:0ccc</c>)
+    /// takes the byte itself, as Pools of Darkness.</summary>
+    internal static byte WeaponRange(EclCharacter c, byte row) =>
+        ReferenceEquals(c.Layout, CreatureLayout.Dkk) ? row : (byte)(row - 1);
+
     /// <summary>Aim's range for "from the weapon" (0x15D83–0x15DD4): a readied weapon's base range (byte 12) − 1, no
     /// weapon 1; 0 or 0xFF become 1.</summary>
     public static int AimRange(EclCharacter c, BaseItemTable items)
     {
         byte r = FightRules.Equipment(c, items)[FightRules.SlotWeapon] is { } w
-            ? (byte)(items[w[0x2E], BaseItemTable.Range] - 1)
+            ? WeaponRange(c, items[w[0x2E], BaseItemTable.Range])
             : (byte)1;
         return r is 0 or 0xFF ? 1 : r;
     }

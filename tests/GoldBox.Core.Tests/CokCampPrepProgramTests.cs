@@ -33,7 +33,7 @@ public class CokCampPrepProgramTests
         {
             if (File_ is null)
                 Skip = "needs the private fixture cok/program-v1.2/campprep.json";
-            else if (CokData.Open() is null)
+            else if (!CokData.Present)
                 Skip = "needs GOLDBOX_COK_DIR";
         }
     }

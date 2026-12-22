@@ -1341,7 +1341,9 @@ public sealed class CombatScreen
         {
             // SotSB keeps the EGA palette in its fight (DOSBox-X s156, the fight start of script 16: the ground shows
             // colour 8 dark grey, the panel and row 24 colour 0 black), where PoR and Curse swap 0 and 8.
-            if (!Sotsb)
+            // Death Knights recolours its icons 8 -> 0 as SotSB does (DS:42DE -> DS:42EE) and does not swap either
+            // (DOSBox-X s231, the first fight: the ground is WILDCOM's own colour 8, the panel black).
+            if (!Sotsb && !_art.KeepsEgaPalette)
                 SwapGrey(f);
             return;
         }
@@ -1397,8 +1399,7 @@ public sealed class CombatScreen
                 if (!CombatArena.InArena(x, y))
                     continue; // never off the arena: 0x310D0 keeps the centre in 3..46 / 3..21, the 7 × 7 view inside 50 × 25
                 byte cell = _view.HeldGround is { } held && held.TryGetValue((x, y), out var h) ? h : arena[x, y];
-                if (_art.Ground(map.Tables.Tile(cell), _view.Dungeon) is { } tile)
-                    CombatArt.Draw(f, tile, MapX + c * Square, MapY + r * Square, false, clip, opaque: true);
+                DrawGround(f, map, cell, x, y, MapX + c * Square, MapY + r * Square, clip);
             }
         // The box stays painted until its cell or the view is redrawn (CombatView.Cursor follows the program's redraws).
         if (_view.Cursor is { } cur)
@@ -1435,9 +1436,8 @@ public sealed class CombatScreen
                     byte terrain = CombatArena.InArena(hm.X + dx, hm.Y + dy) ? map.Arena[hm.X + dx, hm.Y + dy] : (byte)0;
                     if (_view.HitMarkerGround is { } before && before.X == hm.X + dx && before.Y == hm.Y + dy)
                         terrain = before.Terrain;
-                    if (cotab && CombatArena.InArena(hm.X + dx, hm.Y + dy)
-                        && _art.Ground(map.Tables.Tile(terrain), _view.Dungeon) is { } ground)
-                        CombatArt.Draw(f, ground, sx, sy, false, clip, opaque: true);
+                    if (cotab && CombatArena.InArena(hm.X + dx, hm.Y + dy))
+                        DrawGround(f, map, terrain, hm.X + dx, hm.Y + dy, sx, sy, clip);
                     CombatArt.Draw(f, skull, sx, sy, false, clip, opaque: !cotab);
                 }
         if (_view.Flash is { } fl && _art.Sprite(fl.Sprite) is { } flash)
@@ -1446,6 +1446,29 @@ public sealed class CombatScreen
         // buffer DS:4A20 in the same units as the map's cells (0x31679 / 0x32097 at cell × 3), so from the same origin.
         if (_view.Flying is { } fy && _art.Sprite(fy.Sprite) is { } flying)
             CombatArt.Draw(f, flying, MapX + fy.Cx * (Square / 3), MapY + fy.Cy * (Square / 3), fy.Mirror, clip);
+    }
+
+    /// <summary>
+    /// One square's ground: its terrain's tile. Death Knights (<c>tpov_0102:010d</c>) shows the clouds 0x1C and 0x1D, a statue 0x1E
+    /// and a body 0x1F as COMSPR pictures (the terrain's tile byte is the block), see-through over the ground they lie on.
+    /// </summary>
+    private void DrawGround(IndexedFrame f, CombatMap map, byte cell, int x, int y, int px, int py, (int, int, int, int) clip)
+    {
+        CombatPicture? over = null;
+        if (_view.Fight is { Dkk: true })
+        {
+            if (CombatMap.IsDkkOverlay(cell))
+            {
+                over = _art.Sprite(map.Tables.Tile(cell));
+                cell = map.GroundShownDkk(x, y);
+            }
+            else if (cell is 0 or > CombatMap.DkkLastTerrain)
+                cell = CombatMap.DkkNoTerrain;
+        }
+        if (_art.Ground(map.Tables.Tile(cell), _view.Dungeon) is { } tile)
+            CombatArt.Draw(f, tile, px, py, false, clip, opaque: true);
+        if (over is not null)
+            CombatArt.Draw(f, over, px, py, false, clip);
     }
 
     /// <summary>
@@ -1733,6 +1756,8 @@ public sealed class CombatScreen
                 else
                     Text(f, col + j, row, ch, j == 0 ? Chrome.White : Chrome.Green);
             }
+            if (i == selected)
+                Chrome.PaperEdge(f, _font, row, col, Math.Min(col + w.Length, 40) - 1, Chrome.White);
         }
     }
 

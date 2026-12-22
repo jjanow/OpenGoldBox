@@ -168,8 +168,8 @@ public sealed partial class PodAim
     public static int BudgetCost(int spell, EclCharacter t)
     {
         if (spell == 0x4F)
-            return t.Record[0x131] switch { 1 => 1, 2 or 3 => 2, 4 => 4, _ => 0 };
-        return t.Record[0x138] switch { 0 or 1 => 1, 2 => 2, 3 => 4, _ => 8 };
+            return t[CreatureField.Size] switch { 1 => 1, 2 or 3 => 2, 4 => 4, _ => 0 };
+        return t[CreatureField.LevelHighest] switch { 0 or 1 => 1, 2 => 2, 3 => 4, _ => 8 };
     }
 
     /// <summary>

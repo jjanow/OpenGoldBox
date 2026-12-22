@@ -36,7 +36,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void CokGateIn(EclCharacter c)
     {
-        if (c[0x197] >= c[0x62] >> 1) // the program's bytes (+0x197 HP, +0x62 maximum)
+        if (c[CreatureField.Hp] >= c[CreatureField.HpMax] >> 1) // the program's bytes (+0x197 HP, +0x62 maximum)
             return;
         var list = List?.Invoke() ?? [];
         var map = Map;

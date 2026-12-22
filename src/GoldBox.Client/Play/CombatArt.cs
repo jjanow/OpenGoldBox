@@ -92,8 +92,8 @@ public sealed partial class CombatArt
         var dosWild = Items(Single(_dir, "WILDCOM", 1, PorArtChoice.Dos, null), opaque: true);
         // Ground laid out as DOS's (Curse's Amiga set) keeps colour 0 on screen colour 0, which the combat screen shows
         // as its ground colour as it does DOS's (the DOS tiles' colour 0 is that ground). CoK's Amiga fight loads the
-        // tiles' own 32 colours (h44:586) and swaps none: its colour 0 is black beside the grey 8.
-        bool Opaque(string file) => _dir.Game == GoldBox.Data.Games.GameProfiles.Cok || !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
+        // tiles' own 32 colours (h44:586) and swaps none: its colour 0 is black beside the grey 8. Death Knights the same.
+        bool Opaque(string file) => _dir.Game == GoldBox.Data.Games.GameProfiles.Cok || KeepsEgaPalette || !(choice != PorArtChoice.Dos && _dir.Art(file, 1, choice) is { Variant: not "dos", DosLayout: true });
         Dungeon = SameOrDos(Items(Single(_dir, "DUNGCOM", 1, choice, paletteBase), Opaque("DUNGCOM")), dosDungeon);
         Wilderness = SameOrDos(Items(Single(_dir, "WILDCOM", 1, choice, paletteBase), Opaque("WILDCOM")), dosWild);
         var dosRare = Items(Single(_dir, "RANDCOM", 1, PorArtChoice.Dos, null), opaque: true);
@@ -169,7 +169,8 @@ public sealed partial class CombatArt
     public CombatPicture? Ground(int tile, bool dungeon)
     {
         var set = dungeon ? Dungeon : Wilderness;
-        if (tile >= 0 && tile < set.Count && tile < RareFirstTile)
+        // Death Knights has no RANDCOM: its sheet is one set from tile 0 on, WILDCOM's 38 whole (tpov_0051:10d7)
+        if (tile >= 0 && tile < set.Count && (tile < RareFirstTile || Rare.Count == 0))
             return set[tile];
         int r = tile - RareFirstTile;
         return r >= 0 && r < Rare.Count ? Rare[r] : null;
@@ -227,7 +228,10 @@ public sealed partial class CombatArt
     /// 0 / 8 swap in SotSB's fight (<see cref="Screens.CombatScreen"/>), the art's colour 8 outlines show black (DOSBox-X
     /// s156, the assassins of script 16).
     /// </summary>
-    private bool SotsbColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Sotsb;
+    private bool SotsbColours => _dir?.Game == GoldBox.Data.Games.GameProfiles.Sotsb || _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk; // Dkk DS:42DE -> DS:42EE
+
+    /// <summary>Death Knights' art: its fight swaps no EGA colours (docs/re/dkk-view3d.md section 5).</summary>
+    public bool KeepsEgaPalette => _dir?.Game == GoldBox.Data.Games.GameProfiles.Dkk;
 
     /// <summary>
     /// SotSB's 8 → 0 recolour of a loaded icon, the mask kept from the load; <paramref name="b"/> is the picture's palette

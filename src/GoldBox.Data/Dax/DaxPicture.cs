@@ -11,6 +11,12 @@ public sealed class DaxPicture
 {
     public const int HeaderSize = 17;
 
+    /// <summary>
+    /// The items of a block whose count byte is 0xFF and whose data is one item longer: Death Knights of Krynn's wall tiles
+    /// (its loader root:265a takes the byte as signed, and -1 as 0x100; docs/re/dkk-view3d.md section 2).
+    /// </summary>
+    public const int FullTileSet = 256;
+
     public int Width { get; }
     public int Height { get; }
     public int X { get; }
@@ -53,7 +59,7 @@ public sealed class DaxPicture
         BinaryPrimitives.WriteUInt16LittleEndian(o.AsSpan(2), (ushort)w8);
         BinaryPrimitives.WriteInt16LittleEndian(o.AsSpan(4), (short)X);
         BinaryPrimitives.WriteInt16LittleEndian(o.AsSpan(6), (short)Y);
-        o[8] = (byte)Items.Count;
+        o[8] = Items.Count == FullTileSet ? (byte)0xFF : (byte)Items.Count;
         Cga.AsSpan(0, 8).CopyTo(o.AsSpan(9));
         int p = HeaderSize;
         foreach (var px in Items)
@@ -89,6 +95,8 @@ public sealed class DaxPicture
         int row = w8 * 4;
         long size64 = (long)h * row;
         int p = offset + HeaderSize;
+        if (n == 0xFF && b.Length - p == FullTileSet * size64)
+            n = FullTileSet;
         if (p + n * size64 > b.Length || n > 0 && size64 * 2 > int.MaxValue)
             throw new DaxFormatException($"picture of {n} items {w8 * 8}×{h} past the end");
         int size = (int)size64;

@@ -18,4 +18,8 @@ public sealed partial class FightKit
 {
     /// <summary>Champions of Krynn's fight: Curse's routines (<see cref="Program"/> = Cotab) with CoK's variants.</summary>
     public bool Cok { get; init; }
+
+    /// <summary>Death Knights of Krynn v1.10 (backlog step 5): set together with <see cref="Cok"/>, whose routines run where the
+    /// two programs agree; a test for a Death Knights difference comes before the Champions one.</summary>
+    public bool Dkk { get; init; }
 }

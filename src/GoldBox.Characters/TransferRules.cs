@@ -19,6 +19,10 @@ public sealed record TransferContext
     /// the import's bytes.</summary>
     public GoldBox.Core.Game.PodSotsbRecalcs? PodRecalcs { get; init; }
 
+    /// <summary>Death Knights' three recalculations after its Champions import (<see cref="GoldBox.Core.Game.DkkCokImport.Recalculations"/>),
+    /// or null: the record keeps the import's bytes.</summary>
+    public Action<GoldBox.Core.Ecl.EclCharacter>? DkkRecalc { get; init; }
+
     /// <summary>The icon pair bytes of the player's PoR Amiga program (<see cref="PorAmigaCharacterFiles.IconPairs"/>):
     /// what a move between the DOS and Amiga records needs for the icon colours.</summary>
     public byte[]? AmigaIconPairs { get; init; }
@@ -184,6 +188,17 @@ public static class TransferRules
                 int bundles = c.Items.Count(i => i.Raw is { Length: > 0x2E } raw && raw[0x2E] == 0x49);
                 if (bundles > 0)
                     changes.Add($"{bundles} bundles left behind with their contents (PoD drops them){why}");
+                return after;
+            }
+            case "dkkCokImport":
+            {
+                if (c.Native?.Format != CokCharacterCodec.FormatId)
+                    throw new ArgumentException($"{c.Name}: Death Knights imports Champions characters only");
+                if (c.Npc is not null)
+                    throw new ArgumentException($"{c.Name} is an NPC: Death Knights' Add lists no NPCs");
+                var native = DkkCharacterFiles.FromCok(new CokCharacterCodec().Encode(c), context.DkkRecalc);
+                var after = KeepWideHp(c, new DkkCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
+                changes.AddRange(Differences(c, after).Select(d => d + why));
                 return after;
             }
             default:

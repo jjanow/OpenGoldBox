@@ -1,0 +1,311 @@
+{
+"tpov_0068:0124": {
+"d": "effect 2 = stun gaze or touch: on \"add\" (flag 0) inside its test, save category 1 modifier 0 through `00c5:10f8`; failed: \"is stunned\", effect 6 for 3 rounds (PoD: save 2 / 6 and effect 4) [?] who carries it"
+},
+"tpov_0068:0239": {
+"d": "only in a fight (DS:8C4E = 5); no \"bad news\" text (CoK shows it first)"
+},
+"tpov_0068:0362": {
+"d": "the attacker's alignment rec 0x56 is 2, 5 or 8 (evil): Protection from Evil; the paired CoK routine (ids 9, 46) tests 0, 3, 6 (good), so by meaning this is CoK's effect 8. Same bonus: save roll + 2, DS:BE78 - 2"
+},
+"tpov_0068:0394": {
+"d": "empty: effect 9 (CoK's Protection from Good) does nothing"
+},
+"tpov_0068:04a5": {
+"d": "also takes 2 from the armour class pair rec 0xCC and 0xCD"
+},
+"tpov_0068:04c4": {
+"d": "no \"remove\" flag test; removes / tests effect 15 (PoD 26)"
+},
+"tpov_0068:05bf": {
+"d": "only in a fight (DS:8C4E = 5); a creature casting (combat record +0 = spell id) loses it: \"lost a spell\", the memorised spell is removed (`00cf:17c4`), its turn ends (`00cf:2bac`)"
+},
+"tpov_0068:067c": {
+"d": "text \"collapses from poison\", no \"remove\" flag test; no death by effect 0x37 as in CoK"
+},
+"tpov_0068:0a7e": {
+"d": "target flag rec 0x7A bit 0x40 (PoD mask 0x45) and no effect 0x18: DS:BE78 - 4 as PoD, and DS:BE74 = 1 [?]"
+},
+"tpov_0068:0aee": {
+"d": "only in a fight (DS:8C4E = 5); ends effect 0x22 (its own id) with effect 4; a delay after \"resists dispel evil\""
+},
+"tpov_0068:0d88": {
+"d": "the \"remove\" flag is tested first; sets DS:C463 = 1 (recalculate the party after) and doubles DS:BE6E too (CoK only DS:BE6F); the ageing by one year stays"
+},
+"tpov_0068:0f0d": {
+"d": "the \"remove\" flag is tested first; halves DS:BE6E too (CoK only DS:BE6F)"
+},
+"tpov_0068:1063": {
+"d": "the paired effect is 0x3D (PoD 0x44)"
+},
+"tpov_0068:108d": {
+"d": "not by damage flag: with a spell running (DS:BE70 > 0) whose level (spell table +1) is below 5 the effect's nullify runs (Globe of Invulnerability)"
+},
+"tpov_0068:10b4": {
+"d": "adds 4 to rec 0xCC and 0xCD (CoK 2) and no save bonus"
+},
+"tpov_0068:1145": {
+"d": "only in a fight (DS:8C4E = 5); no poison on a creature whose rec 0x7B has bit 8 (undead); text \"is poisoned\""
+},
+"tpov_0068:1215": {
+"d": "the poison routine `1145` with save modifier 0 (CoK 4)"
+},
+"tpov_0068:1228": {
+"d": "electricity (DS:BE6D bit 4) does no damage (PoD: another bit and another cell)"
+},
+"tpov_0068:123d": {
+"d": "DS:BE6C (damage) = 0 when the attacker has no weapon or one below +3 (PoD +4), unless a monster (rec 0x20 = 7) with rec 0x30 of 4 or more; no halving as in PoD"
+},
+"tpov_0068:1288": {
+"d": "level drain takes memorised spells on PoD's plan over 74 slots with 4 lists x 8 levels; a mage's first pass allows 0, 1 or 2 extra spells by the robe's moon phase; members with no caster part are left out; the loop ends at list 3"
+},
+"tpov_0068:14c7": {
+"d": "level drain on this record: 8 classes (levels rec 0x45), experience table DS:7638 with rows of 0xCC bytes through `00cf:382c`; new experience = random between the two thresholds below (level 1 and 2: 0); old level kept at 0x4D, old experience 0x66, old HP maximum 0x6A"
+},
+"tpov_0068:1815": {
+"d": "drains 1 level and has no fight test (PoD 2, only in a fight)"
+},
+"tpov_0068:1836": {
+"d": "drains 2 levels (`14c7`) from the creature aimed at (combat record +0x0A). Not CoK's partner in meaning: that one is a poison touch"
+},
+"tpov_0068:186e": {
+"d": "\"immolates\" is gone; animation `00cf:39bd` (picture DS:4316, 0x18) at its square, then 1d6 fire (DS:BE6D = 1), no save, to every creature adjacent, the old test \"in play\" (CoK +0x189) is gone"
+},
+"tpov_0068:1bff": {
+"d": "damage flags cleared before (PoD sets 9); save category 2 (PoD 4)"
+},
+"tpov_0068:1f6b": {
+"d": "nullify by chance 0x23 = 35% (`006d`); CoK's partner is a poison call, not the same rule"
+},
+"tpov_0068:1ff2": {
+"d": "modifier 0xFE = -2 (CoK 1)"
+},
+"tpov_0068:2005": {
+"d": "heals its owner by the damage of the blow, up to the HP maximum rec 0x28 (\"is healed\"); PoD keeps the excess in a temporary field, not here"
+},
+"tpov_0068:2162": {
+"d": "nullify by chance 0x6F = 111 (`006d`): always [?]; CoK's partner is a paralysis call, not the same rule"
+},
+"tpov_0068:2170": {
+"d": "damage halved when the blow weapon's ITEMS row (DS:9AAD + 16 x type) is below 2 (CoK: bits 0x81 of its row)"
+},
+"tpov_0068:26f8": {
+"d": "on \"remove\": rec 0x25 (paladin's cures) = paladin level rec 0x48 / 5 + 1; CoK's old-class term is gone"
+},
+"tpov_0068:286b": {
+"d": "on \"add\" only; the order is turned round: rec 0x7A bit 2 -> damage x 2; else, when rec 0x31 is not 0 -> \"is disrupted\" (status 8). CoK: bit 2 is needed for both, and 0xDA chooses"
+},
+"tpov_0068:0df2": {
+"d": "new, empty: effect 40 does nothing"
+},
+"tpov_0068:0f4f": {
+"d": "new, effect 48: rec 0xCC and 0xCD + 1 each, and save roll DS:BE6A + 1 unless the running spell's save category (spell table +9) is 4"
+},
+"tpov_0068:1c64": {
+"d": "new, effect 75: cold damage (DS:BE6D bit 2) is doubled"
+},
+"tpov_0068:1c7e": {
+"d": "new, effect 76: fire damage (bit 1) does nothing; when magical (bit 8) it heals the owner by that amount, at most rec 0x28 (\"is healed\")"
+},
+"tpov_0068:1f79": {
+"d": "new, effect 83: electricity (bit 4) or cold (bit 2) damage is halved"
+},
+"tpov_0068:1f9c": {
+"d": "new, effect 84: regenerates 3 HP a time up to rec 0x28"
+},
+"tpov_0068:22bc": {
+"d": "new, effect 101: magical electricity (bits 4 + 8) heals by DS:BE71 (the dice count of the last roll `00c5:1233`), at most rec 0x28; magical fire or cold (1 or 2, with 8) puts effect 0x2A (slow) on it for 2d6 with a line; every path ends in the nullify `006d`"
+},
+"tpov_0068:2448": {
+"d": "new, effect 106: of the creatures adjacent, on the other side and without effect 0x6C, the one with the highest rec 0xCB + 0xCE x (6 x 0xD0 + 0xD4); save category 3; \"is blinded by smoke\", effect 0x6C for 1"
+},
+"tpov_0068:26e0": {
+"d": "new, effect 108 (blinded by smoke): DS:BE6C - 2 and DS:BE78 - 2"
+},
+"tpov_0068:2948": {
+"d": "the effect table filler: 124 ids; the ids are in the \"What\" column of each row"
+},
+"tpov_00c5:0000": {
+"d": "text built in a local first; same rule"
+},
+"tpov_00c5:04c9": {
+"d": "magic resistance rec 0xC1: also rolled when damage is there, if it is magical (DS:BE6D bit 8); 1d100 <= resistance + (11 - caster level) x 5"
+},
+"tpov_00c5:055b": {
+"d": "the class dispatch: same shape, other effect ids per class; see \"Effect classes\" above"
+},
+"tpov_00c5:0c65": {
+"d": "clouds: PoD-like shape: a creature entering loses a spell being cast (\"lost a spell\"); the deadly cloud (hit dice rec 0x30): 0 to 4 dies (\"is poisoned\" / \"is killed\", effect 0x37), 5 saves at -4, 6 saves at 0, more = 1d10 as CoK; the view follows only when the creature is off screen"
+},
+"tpov_00c5:10f8": {
+"d": "effect 0x39 (irresistible dance) makes the roll a 1 (always fails); mage robe by moon phase as CoK"
+},
+"tpov_00c5:15e0": {
+"d": "constitution bonus to HP for one class: level limit DS:72A4 per class, less 1, and ranger (4) + 1; warriors are 2, 3, 4, 7 (knight). Old-class terms gone"
+},
+"tpov_00c5:16d8": {
+"d": "recalculation of one ability (0 strength ... 5 charisma) from items and effects; warriors by current levels only (rec 0x47, 0x48, 0x49, 0x4C); constitution: HP maximum rec 0x6C + the bonus of all 8 current classes, no old class"
+},
+"tpov_00c5:1c52": {
+"d": "text built in a local; an undead or construct (rec 0x7B bit 8) shows no \"and is dying\"; texts in lower case"
+},
+"tpov_00c5:206f": {
+"d": "same (a text pointer moved)"
+},
+"tpov_00a3:0000": {
+"d": "no caster part: answers no; 74 memorised slots at caster 0"
+},
+"tpov_00a3:0078": {
+"d": "cleric spells: Wis 9 and cleric 1 or knight 6 or paladin 9; druid: Wis 9 and ranger 8; mage: Int 9 and mage 1 or ranger 9 (a human in armour in a fight: only by ranger 9). CoK: ranger 7, and old classes count"
+},
+"tpov_00a3:08a5": {
+"d": "no old-class test: thief level rec 0x4B alone"
+},
+"tpov_00a3:0a4e": {
+"d": "74 slots, known ids to 0x72, spell gain lists of 10 per level over 8 levels (DS:81D9 + 0x50 x robe) with the slot count at caster 0xD3 + level; no caster part: answers empty"
+},
+"tpov_00a3:0ef5": {
+"d": "duration: CoK's special cases for ids 0x28, 0x3F and 0x43 are gone (other spells now); 0x1A, 0x39, 0x3D, 0x3B and the table rule stay"
+},
+"tpov_00a3:1182": {
+"d": "the target kind test is below 3 (CoK 4)"
+},
+"tpov_00a3:1298": {
+"d": "PoD's casting without its item spell 0x7C, id 0x73 -> 0x6C, and fixed picture 4; sounds one number higher"
+},
+"tpov_00a3:175d": {
+"d": "the width argument is copied to a word first; same rule"
+},
+"tpov_00a3:1b20": {
+"d": "ids 0x4F (Faerie Fire kind) and 0x51 always hit the first target; 0x51 stores the caster's side in bit 7 of the strength byte; ids 0x17 and 0x31 do not hold a monster (rec 0x20 = 7)"
+},
+"tpov_00a3:1cc6": {
+"d": "(bless kind) the \"no enemy adjacent\" test is made in every fight, not only for spell ids 1 and 0x69; outside a fight all chosen targets are dropped as CoK [?]"
+},
+"tpov_00a3:1daa": {
+"d": "id 2 is Barkskin: \"is toughened from barkskin\" through the general effect call (CoK id 2: Curse)"
+},
+"tpov_00a3:1e4d": {
+"d": "id 4 Charm Person or Mammal (PoD 96): works on rec 0x20 below 7 or with flag rec 0x7A bit 0x10"
+},
+"tpov_00a3:1f70": {
+"d": "id 7 Resurrection (PoD 105): status 6, constitution not 0, race rec 0x20 above 1; full HP, no constitution loss; \"is ressurected\""
+},
+"tpov_00a3:2044": {
+"d": "refused for a monster (rec 0x20 = 7) without flag rec 0x7A bit 2, or with more than 1 at rec 0x29 (CoK: type byte 0x13F > 1)"
+},
+"tpov_00a3:2100": {
+"d": "caster levels 10 and up all give strength 0x16 (CoK has a further case at 11)"
+},
+"tpov_00a3:2326": {
+"d": "id 17 Restoration (PoD 102): experience limit from DS:7A6C, 8 classes, DKoK's table rows (0xCC) and lower-case text"
+},
+"tpov_00a3:2839": {
+"d": "id 27: does nothing (empty routine)"
+},
+"tpov_00a3:28a1": {
+"d": "no \"Knock-Knock\" text"
+},
+"tpov_00a3:2934": {
+"d": "clouds 34 and 91 only (no PoD 101); picture and terrain list clear with DKoK's sizes"
+},
+"tpov_00a3:2bc9": {
+"d": "id 35 Strength: mage 1d4, cleric or thief 1d6, fighter, ranger, knight or paladin 1d8, the last one that fits wins; current levels only (CoK also old classes); 18/xx for the four warriors"
+},
+"tpov_00a3:2d6c": {
+"d": "empty helper: returns 0"
+},
+"tpov_00a3:2d7d": {
+"d": "id 39 Cure Disease: calls the empty helper `2d6c`: does nothing"
+},
+"tpov_00a3:2d8e": {
+"d": "id 40 Harm (PoD 56): magical damage (flags 8) = HP - 1d4; no disease effect 0x22 and no \"Diseased\" text after it"
+},
+"tpov_00a3:2e5c": {
+"d": "Dispel Magic: the target is the one aimed at (DS:C31D), effect strength in the low 4 bits (PoD 5), works outside a fight"
+},
+"tpov_00a3:311b": {
+"d": "removes effect 0x2B (CoK 0x24)"
+},
+"tpov_00a3:3241": {
+"d": "also id 108 Delayed Blast Fireball: + 1 point a die (the level) to the damage"
+},
+"tpov_00a3:37f8": {
+"d": "the dice routine called is `00c5:1233` (keeps the dice count in DS:BE71), same roll"
+},
+"tpov_00a3:3848": {
+"d": "id 53 Heal (PoD 36): texts \"is cured.\" and \"can see\"; ends effect 0x3D (PoD 0x44) ; the disease helper is empty"
+},
+"tpov_00a3:398d": {
+"d": "id 56 Death Spell (PoD 110): no resistance dispatch (class 9) on each target"
+},
+"tpov_00a3:3bb9": {
+"d": "id 60 Disintegrate: damage 0xFF with flags 0x40 through class 9 (resistance); then save category 4 at 0; failed: \"disentegrates\", status 6"
+},
+"tpov_00a3:3cd1": {
+"d": "id 66 Stone to Flesh (PoD 113): outside a fight only in camp mode (DS:8C4E = 2)"
+},
+"tpov_00a3:4037": {
+"d": "id 71 Cure Critical: 3d8 + 3, for deity 4 (rec 0x23) 1d8 more; through the heal `00c5:206f`. CoK 66: 2d8 + 1 or + 3"
+},
+"tpov_00a3:40a6": {
+"d": "id 72 Flesh to Stone (PoD 114); text \"is turned to stone\""
+},
+"tpov_00a3:4109": {
+"d": "same rule; argument width only"
+},
+"tpov_00a3:4160": {
+"d": "id 74: 6d8, save kind argument 9 (CoK 4 / Cause Serious family: 1d8, 8)"
+},
+"tpov_00a3:4196": {
+"d": "races 0 and 1 refuse it (PoD only 0); constitution - 1, 1 HP, \"is raised\""
+},
+"tpov_00a3:42f1": {
+"d": "effect 6 \"is entangled\" (PoD 0x1B); not where globals byte $4BE6 is set"
+},
+"tpov_00a3:4391": {
+"d": "id 79 \"is highlighted\" through `1b20` with save modifier 0; CoK's routine (id 80) takes no such argument [?]"
+},
+"tpov_00a3:43a2": {
+"d": "same rule; argument width only"
+},
+"tpov_00a3:4566": {
+"d": "a creature with effect 0x6F is not touched; text \"runs away\""
+},
+"tpov_00a3:48ef": {
+"d": "flag argument 8 (CoK 10); damage 3d10"
+},
+"tpov_00a3:4962": {
+"d": "same rule without PoD's multi-target flag"
+},
+"tpov_00a3:4a04": {
+"d": "does not strip the memorised spells marked 0x80 (PoD does)"
+},
+"tpov_00a3:4bd9": {
+"d": "id 110 Power Word Stun (PoD 117): range and effect come from the spell table row, \"is stunned\""
+},
+"tpov_00a3:4b7d": {
+"d": "new, id 98 Fire Touch: puts the spell's own effect on the caster with \"is covered in flame\" (general effect call)"
+},
+"tpov_00a3:4c8a": {
+"d": "id 111 Mass Charm (PoD 120): the side test is gone, save modifier 0 (PoD -2)"
+},
+"tpov_00a3:4dd8": {
+"d": "id 113 Irresistible Dance (PoD 121): a hit roll against armour class rec 0xCC, then effects 6 and 0x39 for the spell's duration (PoD 0x1B and 0x76)"
+},
+"tpov_00a3:4f97": {
+"d": "effect 78 here casts spell 0x2F (Fireball) through the pick `1298`; no fight test, no second effect"
+},
+"tpov_00a3:4fd3": {
+"d": "effect 81 (PoD 124): no damage flags; sound one higher"
+},
+"tpov_00a3:508c": {
+"d": "text \"breathes \" and the view routine moved; same rule"
+},
+"tpov_00a3:51cc": {
+"d": "breath weapons, three uses a fight (node +3 = 3 in round 0) each: 90 acid flags 0x30 width 1 length 6; 100 death 0x60 width 1 length 8; 104 fire 0x21 width 3 length 9; damage = the breather's HP maximum, save category 3 for half; not when a friend is in the area. CoK: 6, 83 (cold), 104, id 6 once"
+},
+"tpov_00a3:5622": {
+"d": "the spell table filler: 114 ids and the effects 78, 81, 82, 85, 90, 100, 104; the ids are in \"What\""
+}
+}

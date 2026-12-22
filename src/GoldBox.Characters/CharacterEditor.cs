@@ -43,6 +43,7 @@ public static class CharacterEditor
         {
             CotabCharacterCodec.FormatId => EditLimits.Cotab,
             CokCharacterCodec.FormatId => EditLimits.Cok,
+            DkkCharacterCodec.FormatId => EditLimits.Dkk,
             _ => EditLimits.Por,
         };
 
@@ -144,8 +145,8 @@ public static class CharacterEditor
                 }
                 case "order" or "deity" or "robe":
                 {
-                    if (c.Native?.Format != CokCharacterCodec.FormatId)
-                        throw new ArgumentException($"{field}: only a Champions of Krynn character has one");
+                    if (c.Native?.Format is not (CokCharacterCodec.FormatId or DkkCharacterCodec.FormatId))
+                        throw new ArgumentException($"{field}: only a Champions of Krynn or Death Knights of Krynn character has one");
                     var terms = f == "order" ? CharacterTerms.KnightOrders : f == "deity" ? CharacterTerms.Deities : CharacterTerms.Robes;
                     string? v = value.ToLowerInvariant();
                     if (v == "none")
@@ -371,6 +372,7 @@ public sealed record EditLimits(int AbilityMin, int AbilityMax, int LevelMax, in
     public static readonly EditLimits Por = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, PorCharacterCodec.SpellCount);
     public static readonly EditLimits Cotab = new(1, 25, 40, int.MaxValue, 65535, 65535, PorMoney, CotabCharacterCodec.SpellCount);
     public static readonly EditLimits Cok = new(1, 25, 40, int.MaxValue, 65535, 65535, CokCharacterCodec.MoneyKinds, CokCharacterCodec.SpellCount);
+    public static readonly EditLimits Dkk = new(1, 25, 40, int.MaxValue, 65535, 65535, DkkCharacterCodec.MoneyKinds, DkkCharacterCodec.SpellCount);
 }
 
 /// <summary>What "not identified" means for an item the editor marks so.</summary>
@@ -380,7 +382,10 @@ public static class ItemIdentification
     /// The bits of the hide byte (+0x35) that hide name words: Champions of Krynn keeps a mage scroll's robe in the bits
     /// above them (0x10 red, 0x20 white), and its Identify clears the low three only (AND 0xF8); the other games' whole byte.
     /// </summary>
-    public static int MaskBits(CharacterItem item) => item.Table == CokCharacterCodec.TableId ? 7 : 0xFF;
+    public static int MaskBits(CharacterItem item) => Krynn(item) ? 7 : 0xFF;
+
+    /// <summary>Champions' or Death Knights' item (its Identify <c>tpov_0092</c> has the same AND 0xF8).</summary>
+    private static bool Krynn(CharacterItem item) => item.Table is CokCharacterCodec.TableId or DkkCharacterCodec.TableId;
 
     public static bool Identified(CharacterItem item) => (item.HiddenMask & MaskBits(item)) == 0;
 
@@ -390,7 +395,7 @@ public static class ItemIdentification
     {
         int bits = MaskBits(item), kept = item.HiddenMask & ~bits, mask = item.HiddenMask & bits;
         return identified ? kept : mask != 0 ? item.HiddenMask
-            : kept | (item.Table == CokCharacterCodec.TableId ? CokUnidentifiedMask(item.Type) : UnidentifiedMask(item.Type));
+            : kept | (Krynn(item) ? CokUnidentifiedMask(item.Type) : UnidentifiedMask(item.Type));
     }
 
     /// <summary>Champions of Krynn's own (<c>CokTreasureMaker</c>): 6, but 4 for the armours 0x1F..0x24 and the scrolls

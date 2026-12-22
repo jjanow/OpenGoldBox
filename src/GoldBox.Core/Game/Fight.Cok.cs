@@ -17,6 +17,10 @@ public sealed partial class Fight
     /// <summary>Champions of Krynn's fight (<see cref="FightKit.Cok"/>): Curse's routines with CoK's variants.</summary>
     public bool Cok { get; init; }
 
+    /// <summary>Death Knights of Krynn v1.10 (backlog step 5): set together with <see cref="Cok"/>, whose routines run where the
+    /// two programs agree; a test for a Death Knights difference comes before the Champions one.</summary>
+    public bool Dkk { get; init; }
+
     /// <summary>CoK's trigger before the first round (<c>tpov_0058:0172</c>: <c>tpov_00db:057c</c>(c, 0x18) for every
     /// creature in list order, whether or not a side is already empty).</summary>
     public const int CokTriggerFightBegun = 0x18;

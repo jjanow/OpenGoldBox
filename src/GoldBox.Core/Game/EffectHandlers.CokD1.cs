@@ -138,7 +138,7 @@ public sealed partial class EffectHandlers
         {
             byte die = DamageDiceRoll(1, 4);
             F.PendingDamage = (byte)(plus + die + 1);
-            c[CreatureField.Thac0] = (byte)(c[CreatureField.Thac0] + SotsbRecalc.DexMissile(c[0x17]));
+            c[CreatureField.Thac0] = (byte)(c[CreatureField.Thac0] + SotsbRecalc.DexMissile(c[CreatureField.Abilities + 3]));
         }
     }
 
@@ -181,7 +181,7 @@ public sealed partial class EffectHandlers
         AddEffect(c, 0x39, 0, 0xFF, false);
         AddEffect(c, 0x3A, 6, 0xFF, true);
         RemoveEffect(c, 0x0D, node);
-        Array.Clear(c.Record, 0x1E, 0x3A);
+        Array.Clear(c.Record, c.OffsetOf(CreatureField.SpellsMemorised), CokSpellLists.Slots(KrynnRecord.LayoutOf(c)));
     }
 
     /// <summary>
@@ -375,7 +375,7 @@ public sealed partial class EffectHandlers
             Diag("(b) degenerate: CoK handler 67 with no current character reads 0000:0017; nothing done");
             return;
         }
-        if (roll < a[0x17] - 3 || Cells.Spell != 0 || w is null || w[0x36] != 0 || CokInDeathThroes)
+        if (roll < a[CreatureField.Abilities + 3] - 3 || Cells.Spell != 0 || w is null || w[0x36] != 0 || CokInDeathThroes)
             return;
         if (Geometry is null)
         {
@@ -472,7 +472,7 @@ public sealed partial class EffectHandlers
             Diag("(b) degenerate: CoK handler 75 with no other creature reads 0000:0140; nothing done");
             return;
         }
-        if ((o[0x140] & 1) == 0)
+        if ((o[CreatureField.TypeByte] & 1) == 0)
             return;
         sbyte bonus = CokRecalc.StrDamage(c);
         F.PendingDamage = (byte)(Dice(1, 12) * 3 + 4 + bonus);

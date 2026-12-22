@@ -26,6 +26,8 @@ public static partial class CokShop
     /// </summary>
     public static uint CharacterSteel(EclCharacter c)
     {
+        if (DkkShop.Is(c))
+            return c.Word(CreatureField.Steel); // its one coin
         int sum = 0;
         for (int k = 0; k < 5; k++)
             sum = unchecked(sum + c.Word(0xEB + 2 * k) * CoinWorth[k]);
@@ -56,6 +58,8 @@ public static partial class CokShop
     /// </summary>
     public static Payer Pay(EclCharacter c, uint[] pool, ushort price, bool asProgram = false)
     {
+        if (DkkShop.Is(c))
+            return DkkShop.Pay(c, pool, price) ? Payer.Character : Payer.None;
         ushort mine = (ushort)CharacterSteel(c);
         if (mine >= price)
         {
@@ -125,6 +129,8 @@ public static partial class CokShop
     public static Bought Buy(EclCharacter c, uint[] pool, byte[] stock, int priceClass, Func<byte[], bool> canCarry,
         Action recalc, Action<Bought> message, bool asProgram = false)
     {
+        if (DkkShop.Is(c))
+            return DkkShop.Buy(c, pool, stock, priceClass, canCarry, recalc, message);
         ushort price = BuyPrice(stock, priceClass);
         ushort mine = (ushort)CharacterSteel(c);
         bool fromPool = mine < price;
@@ -158,6 +164,9 @@ public static partial class CokShop
 
     /// <summary>The price offered (tpov_00a8:2822, 2822..2886): the same as Curse's (value / 2, a stack count × that / 20
     /// as a 16-bit product; the arrows / bolts branch is unreachable, its test asks for type 0x1E and 0x0C at once).</summary>
+    /// <summary>The offer on this member's record: Death Knights' own (<see cref="DkkShop.SellPrice"/>), else CoK's.</summary>
+    public static ushort SellPrice(EclCharacter c, byte[] item) => DkkShop.Is(c) ? DkkShop.SellPrice(item) : SellPrice(item);
+
     public static ushort SellPrice(byte[] item) => ShopRules.SellPrice(item);
 
     /// <summary>Most a character may carry (tpov_00b3:0019): the strength allowance (tpov_00e6:153b) + 1500, a word.</summary>
@@ -181,7 +190,9 @@ public static partial class CokShop
     private static bool CanCarry(EclCharacter c, byte[] item, Action? recalc, Func<int> allowance)
     {
         recalc?.Invoke();
-        if (c.Record[0x142] > 15)
+        if (DkkShop.Is(c))
+            return !DkkShop.Refuses(c, item, stack: true);
+        if (c[CreatureField.ItemCount] > 15)
             return false;
         ushort w = BitConverter.ToUInt16(item, 0x37);
         if (item[0x39] > 0)
@@ -189,7 +200,7 @@ public static partial class CokShop
         short limit = unchecked((short)(allowance() + 1500));
         if (limit < 0)
             return false;
-        return unchecked((ushort)(c.Word(Weight) + w)) <= (ushort)limit;
+        return unchecked((ushort)(c.Word(CreatureField.Encumbrance) + w)) <= (ushort)limit;
     }
 
     /// <summary>
@@ -200,7 +211,7 @@ public static partial class CokShop
     public static bool Overloaded(EclCharacter c, ushort add, int strengthAllowance, out ushort room)
     {
         ushort limit = CarryLimit(strengthAllowance);
-        ushort w = c.Word(Weight);
+        ushort w = c.Word(CreatureField.Encumbrance);
         room = 0;
         if (unchecked((ushort)(w + add)) <= limit)
             return false;
@@ -220,13 +231,13 @@ public static partial class CokShop
     {
         if (Overloaded(c, amount, strengthAllowance, out var room))
         {
-            c.SetWord(Steel, unchecked((ushort)(c.Word(Steel) + room)));
-            c.SetWord(Weight, unchecked((ushort)(c.Word(Weight) + room)));
+            c.SetWord(CreatureField.Steel, unchecked((ushort)(c.Word(CreatureField.Steel) + room)));
+            c.SetWord(CreatureField.Encumbrance, unchecked((ushort)(c.Word(CreatureField.Encumbrance) + room)));
             pool[PoolSteel] = unchecked(pool[PoolSteel] + amount - room);
             return true;
         }
-        c.SetWord(Steel, unchecked((ushort)(c.Word(Steel) + amount)));
-        c.SetWord(Weight, unchecked((ushort)(c.Word(Weight) + amount)));
+        c.SetWord(CreatureField.Steel, unchecked((ushort)(c.Word(CreatureField.Steel) + amount)));
+        c.SetWord(CreatureField.Encumbrance, unchecked((ushort)(c.Word(CreatureField.Encumbrance) + amount)));
         return false;
     }
 
@@ -251,13 +262,13 @@ public static partial class CokShop
         Func<ushort, bool, bool> keep, int strengthAllowance, out bool toPool, bool asProgram = false)
     {
         toPool = false;
-        int at = jewelry ? Jewelry : Gems;
+        CreatureRef at = jewelry ? CreatureField.Jewelry : CreatureField.Gems;
         if (c.Word(at) == 0)
             return null;
         c.SetWord(at, (ushort)(c.Word(at) - 1));
         int roll = d100();
         ushort value = jewelry ? PodItems.JewelryValue(roll, random) : PodItems.GemValue(roll);
-        bool canKeep = !Overloaded(c, 1, strengthAllowance, out _) && c[0x142] < 16;
+        bool canKeep = !Overloaded(c, 1, strengthAllowance, out _) && c[CreatureField.ItemCount] < 16;
         if (keep(value, canKeep) && canKeep)
         {
             var it = new byte[0x3F];
@@ -278,9 +289,9 @@ public static partial class CokShop
     /// coin words 0xEB..0xF1 are cleared.</summary>
     public static void SetSteel(EclCharacter c, ushort steel)
     {
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < 4 && !DkkShop.Is(c); k++)
             c.SetWord(0xEB + 2 * k, 0);
-        c.SetWord(Steel, steel);
+        c.SetWord(CreatureField.Steel, steel);
     }
 
     /// <summary>Set the pool's money to <paramref name="steel"/> steel (tpov_00b3:018f): the four other coin dwords
@@ -300,20 +311,20 @@ public static partial class CokShop
     /// </summary>
     public static bool Sell(EclCharacter c, uint[] pool, byte[] item, int strengthAllowance)
     {
-        ushort price = SellPrice(item);
+        ushort price = SellPrice(c, item);
         c.Items.Remove(item);
         if (Overloaded(c, price, strengthAllowance, out var room))
         {
             if (room > price) // never true: Overloaded means room < price (kept as the program has it)
-                c.SetWord(Steel, unchecked((ushort)(c.Word(Steel) + price)));
+                c.SetWord(CreatureField.Steel, unchecked((ushort)(c.Word(CreatureField.Steel) + price)));
             else
             {
-                c.SetWord(Steel, unchecked((ushort)(c.Word(Steel) + room)));
+                c.SetWord(CreatureField.Steel, unchecked((ushort)(c.Word(CreatureField.Steel) + room)));
                 pool[PoolSteel] = unchecked(pool[PoolSteel] + (uint)(price - room));
             }
             return true;
         }
-        c.SetWord(Steel, unchecked((ushort)(c.Word(Steel) + price)));
+        c.SetWord(CreatureField.Steel, unchecked((ushort)(c.Word(CreatureField.Steel) + price)));
         return false;
     }
 }

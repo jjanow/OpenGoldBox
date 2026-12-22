@@ -172,9 +172,14 @@ public sealed class ScriptedEclHost : IEclHost
     }
     /// <summary>PROGRAM 9's camp answers: whether a rest was interrupted (none queued: not interrupted).</summary>
     public Queue<bool> CampInterrupted { get; } = new();
+    /// <summary>A test's camp (the rest it runs), in place of the queue; returns whether a rest was interrupted.</summary>
+    public Func<bool>? OnCamp { get; set; }
+
     public bool ProgramCamp()
     {
         Log("Program 9");
+        if (OnCamp is { } camp)
+            return camp();
         return CampInterrupted.Count > 0 && CampInterrupted.Dequeue();
     }
     public void Protect(ushort address) => Log($"Protect {address:X4}");

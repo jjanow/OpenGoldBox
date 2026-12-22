@@ -1171,9 +1171,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             PrintCreatureMessage(m.Defender, t[CombatMsg.GoesDown], row, false);
             row += 2;
             byte status = m.Defender[FightRules.Status];
-            if (status == 5)
+            bool words = !Fight.DkkSilentDeath(m.Defender); // DKoK tpov_0089:0230 only
+            if (words && status == 5)
                 p.Put(row, CombatView.PanelLeft, t[CombatMsg.AndIsDying], 10);
-            if (status is 6 or 7 or 8)
+            if (words && status is (6 or 7 or 8))
                 PrintCreatureMessage(m.Defender, t[CombatMsg.IsKilled], row, false);
             Remember();
         }

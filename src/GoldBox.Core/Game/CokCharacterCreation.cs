@@ -1,4 +1,5 @@
 using GoldBox.Core.Ecl;
+using F = GoldBox.Core.Ecl.CreatureField;
 
 namespace GoldBox.Core.Game;
 
@@ -9,13 +10,15 @@ namespace GoldBox.Core.Game;
 /// equals the one the program builds from the same RandSeed and picks (<c>CokCharacterCreationProgramTests</c>, against
 /// the routine under emulation by <c>tools/scripts/cok_chargen_oracle.py</c>). The tables are the program's data
 /// segment; nothing of the game is in our code. The deity list (a cleric's) is CoK's own step between class and
-/// alignment.
+/// alignment. The record is addressed by field (<see cref="KrynnRecord"/>) and the tables by <see cref="Tables"/>, so the
+/// steps Death Knights' Create (<c>tpov_0061:05c7</c>) shares run on its record; the offsets in the comments are CoK's.
 /// </summary>
-public sealed class CokCharacterCreation
+public sealed partial class CokCharacterCreation
 {
+    /// <summary>CoK's record size.</summary>
     public const int RecordSize = 0x199;
 
-    /// <summary>DS offsets of the tables Create reads (v1.2): the icon colours (1..6), the race / class list (race × 15:
+    /// <summary>DS offsets of the tables Create reads (CoK v1.2, <see cref="KrynnTables.Cok"/>): the icon colours (1..6), the race / class list (race × 15:
     /// count, codes), the alignments by class (bits 0..5), the starting age (race × 32 + class × 4: word base, dice
     /// count, sides; multi-class rows at +0, +8 and +20), the age steps (race × 10: four words), the ability limits
     /// (race × 16: Strength low / high / exceptional by gender, then low / high of the other five), the class minimums
@@ -39,6 +42,9 @@ public sealed class CokCharacterCreation
     private readonly CokTraining _training;
     private byte _alignmentMask = 0xFF;
 
+    /// <summary>The program's table addresses and strides (the recalculation's).</summary>
+    public KrynnTables Tables => _recalc.Tables;
+
     /// <summary>The character being made (the record, its effect list and, after <see cref="Keep"/>, its items).</summary>
     public EclCharacter Character { get; }
 
@@ -59,21 +65,23 @@ public sealed class CokCharacterCreation
         _random = random;
         _recalc = recalc;
         _training = training;
-        Character = new EclCharacter(null, RecordSize, CreatureLayout.Cok);
-        var r = Record;
+        Character = NewRecord(recalc.Tables);
+        KrynnRecord r = Record;
         for (int k = 1; k <= 6; k++)
         {
-            int c = D(IconColours + k);
-            r[0x138 + k] = (byte)(c + (c + 8) * 16);
+            int c = D(Tables.IconColours + k);
+            r[F.IconColours + k - 1] = (byte)(c + (c + 8) * 16);
         }
-        r[0x113] = 50;
-        r[0x59] = 40;
-        r[0x188] = 0;
-        r[0x189] = 1;
-        r[0xCF] = 1;
-        r[0x115] = (byte)random(0x100);
-        r[0x137] = 10;
+        r[F.AcBase] = 50;
+        r[F.Thac0Base] = 40;
+        r[F.Status] = 0;
+        r[F.InPlay] = 1;
+        r[F.Size] = 1;
+        r[F.RandomByte] = (byte)random(0x100);
+        r[F.IconOrder] = 10;
     }
+
+    private static EclCharacter NewRecord(KrynnTables tables) => new(null, tables.Layout.RecordSize, tables.Layout);
 
     private byte D(int at) => _ds[at & 0xFFFF];
     private int Word(int at) => D(at) | D(at + 1) << 8;
@@ -104,44 +112,52 @@ public sealed class CokCharacterCreation
     /// elves 0x5F; half-elf 0x12; human none).</summary>
     public void PickRace(int race)
     {
-        var r = Record;
-        r[0x5A] = (byte)race;
+        KrynnRecord r = Record;
+        r[F.Race] = (byte)race;
         switch (race)
         {
             case 5:
-                r[0x138] = 1;
+                r[F.IconSize] = 1;
                 AddEffect(Character, 0x5C);
                 AddEffect(Character, 0x5E);
                 break;
             case 3 or 4:
-                r[0x138] = 1;
+                r[F.IconSize] = 1;
                 AddEffect(Character, 0x5E);
                 AddEffect(Character, 0x1A);
                 AddEffect(Character, 0x2F);
                 break;
             case 0 or 1:
-                r[0x138] = 2;
+                r[F.IconSize] = 2;
                 AddEffect(Character, 0x5F);
                 break;
             case 2:
-                r[0x138] = 2;
+                r[F.IconSize] = 2;
                 AddEffect(Character, 0x12);
                 break;
             default:
-                r[0x138] = 2;
+                r[F.IconSize] = 2;
                 break;
         }
     }
 
     /// <summary>Gender pick: 0x109 (0 male, 1 female).</summary>
-    public void PickGender(int gender) => Record[0x109] = (byte)gender;
+    public void PickGender(int gender) => Set(F.Gender, (byte)gender);
+
+    private byte Get(CreatureRef field) => new KrynnRecord(Record)[field];
+
+    private void Set(CreatureRef field, byte value)
+    {
+        KrynnRecord r = Record;
+        r[field] = value;
+    }
 
     /// <summary>The class codes the race may take (DS:3A50 + 15·race: count, codes).</summary>
-    public IReadOnlyList<int> ClassChoices() => ClassesFor(_ds, Record[0x5A]);
+    public IReadOnlyList<int> ClassChoices() => ClassesFor(_ds, Get(F.Race), Tables);
 
-    public static IReadOnlyList<int> ClassesFor(ReadOnlySpan<byte> ds, int race)
+    public static IReadOnlyList<int> ClassesFor(ReadOnlySpan<byte> ds, int race, KrynnTables? tables = null)
     {
-        int at = ClassesByRace + 15 * race;
+        int at = (tables ?? KrynnTables.Cok).ClassesByRace + 15 * race;
         if (at + 15 > ds.Length)
             return [];
         var list = new List<int>();
@@ -158,62 +174,62 @@ public sealed class CokCharacterCreation
     /// </summary>
     public void PickClass(int code)
     {
-        var r = Record;
-        r[0x5B] = (byte)code;
+        KrynnRecord r = Record;
+        r[F.Class] = (byte)code;
         int xp = 0;
-        void L(int cls, byte lvl) => r[0xF9 + cls] = lvl;
-        switch (code)
-        {
-            case 0: L(0, 1); break;
-            case 6: L(6, 2); xp = 1251; break;
-            case 2: L(2, 2); xp = 2001; break;
-            case 5: L(5, 2); xp = 5000; break;
-            case 4: L(4, 2); xp = 2251; AddEffect(Character, 0x69); break;
-            case 7: L(7, 1); xp = 2500; r[0x5C] = 1; break;
-            case 8: L(0, 1); L(2, 1); xp = 2001; break;
-            case 9: L(0, 1); L(2, 1); L(5, 1); xp = 5000; break;
-            case 10: L(0, 1); L(4, 1); AddEffect(Character, 0x69); xp = 2251; break;
-            case 11: L(0, 1); L(5, 1); xp = 5000; break;
-            case 12: L(0, 1); L(6, 1); break;
-            case 13: L(2, 1); L(5, 1); xp = 5000; break;
-            case 14: L(2, 1); L(6, 1); xp = 2001; break;
-            case 15: L(2, 1); L(5, 1); L(6, 1); xp = 5000; break;
-            case 16: L(5, 1); L(6, 1); xp = 5000; break;
-        }
-        r[0x116] = (byte)xp;
-        r[0x117] = (byte)(xp >> 8);
-        r[0x118] = 0;
-        r[0x119] = 0;
-        if (S(r[0xFF]) > 0)
+        void L(int cls, byte lvl) => r[F.Levels + cls] = lvl;
+        if (!IsDkk)
+            switch (code)
+            {
+                case 0: L(0, 1); break;
+                case 6: L(6, 2); xp = 1251; break;
+                case 2: L(2, 2); xp = 2001; break;
+                case 5: L(5, 2); xp = 5000; break;
+                case 4: L(4, 2); xp = 2251; AddEffect(Character, 0x69); break;
+                case 7: L(7, 1); xp = 2500; r[F.KnightOrder] = 1; break;
+                case 8: L(0, 1); L(2, 1); xp = 2001; break;
+                case 9: L(0, 1); L(2, 1); L(5, 1); xp = 5000; break;
+                case 10: L(0, 1); L(4, 1); AddEffect(Character, 0x69); xp = 2251; break;
+                case 11: L(0, 1); L(5, 1); xp = 5000; break;
+                case 12: L(0, 1); L(6, 1); break;
+                case 13: L(2, 1); L(5, 1); xp = 5000; break;
+                case 14: L(2, 1); L(6, 1); xp = 2001; break;
+                case 15: L(2, 1); L(5, 1); L(6, 1); xp = 5000; break;
+                case 16: L(5, 1); L(6, 1); xp = 5000; break;
+            }
+        r.Xp = xp;
+        if (IsDkk)
+            DkkClass(code);
+        if (S(r[F.Levels + 6]) > 0)
             _recalc.ThiefSkills(r, Character.Items);
-        r[0x11A] = 0;
-        r[0x59] = 0;
+        r[F.ItemUsability] = 0;
+        r[F.Thac0Base] = 0;
         for (int k = 0; k < 8; k++)
         {
-            if (S(r[0xF9 + k]) <= 0)
+            if (S(r[F.Levels + k]) <= 0)
                 continue;
-            byte t = D(Thac0 + 13 * k + S(r[0xF9 + k]));
-            if (r[0x59] < t)
-                r[0x59] = t;
-            r[0x11A] += D(ItemBits + k);
+            byte t = D(Tables.Thac0 + Tables.Thac0Stride * k + S(r[F.Levels + k]));
+            if (r[F.Thac0Base] < t)
+                r[F.Thac0Base] = t;
+            r[F.ItemUsability] += D(Tables.ClassItemBits + k);
         }
         _recalc.SavesOf(Character);
-        if (S(r[0xF9]) < 1)
+        if (S(r[F.Levels]) < 1)
         {
-            r[0x5D] = 0;
+            r[F.Deity] = 0;
             _alignmentMask = 0xFF;
         }
     }
 
     /// <summary>The deity list is asked: the class has a cleric level.</summary>
-    public bool AsksDeity => S(Record[0xF9]) > 0;
+    public bool AsksDeity => S(Get(F.Levels)) > 0;
 
     /// <summary>The deity list: the dwarves' one deity (6) for races 3 and 4, else deities 1..7.</summary>
-    public IReadOnlyList<int> DeityChoices() => Record[0x5A] is 3 or 4 ? [6] : [1, 2, 3, 4, 5, 6, 7];
+    public IReadOnlyList<int> DeityChoices() => Get(F.Race) is 3 or 4 ? [6] : [1, 2, 3, 4, 5, 6, 7];
 
     /// <summary>The name of deity <paramref name="deity"/> in the list (the dwarves' entry for 6 of races 3 and 4).</summary>
-    public string? DeityName(int deity) => Record[0x5A] is 3 or 4 && deity == 6
-        ? Name(_ds, DwarfDeityName, 12, 0) : Name(_ds, DeityNames, 12, deity);
+    public string? DeityName(int deity) => Get(F.Race) is 3 or 4 && deity == 6
+        ? Name(_ds, Tables.DwarfDeityName, 12, 0) : Name(_ds, Tables.DeityNames, 12, deity);
 
     /// <summary>
     /// Deity pick (<c>:0ec8</c>–<c>:1225</c>): 0x5D; the alignment mask (deities 1..4 the good and neutral 0x15, 5..7
@@ -222,21 +238,21 @@ public sealed class CokCharacterCreation
     /// </summary>
     public void PickDeity(int deity)
     {
-        var r = Record;
-        r[0x5D] = (byte)deity;
+        KrynnRecord r = Record;
+        r[F.Deity] = (byte)deity;
         switch (deity)
         {
-            case 1: _alignmentMask = 0x15; r[0xC7] = 1; break;
-            case 2: _alignmentMask = 0x15; r[0xC8] = 1; break;
-            case 3: _alignmentMask = 0x15; r[0xC9] = 1; r[0x59]++; break;
-            case 4: _alignmentMask = 0x15; r[0xCA] = 1; r[0xCB] = 1; r[0xCC] = 1; break;
-            case 5: _alignmentMask = 0x2E; r[0xCD] = 1; break;
+            case 1: _alignmentMask = 0x15; r[F.SpellsKnown + 0x65] = 1; break;
+            case 2: _alignmentMask = 0x15; r[F.SpellsKnown + 0x66] = 1; break;
+            case 3: _alignmentMask = 0x15; r[F.SpellsKnown + 0x67] = 1; r[F.Thac0Base]++; break;
+            case 4: _alignmentMask = 0x15; r[F.SpellsKnown + 0x68] = 1; r[F.SpellsKnown + 0x69] = 1; r[F.SpellsKnown + 0x6A] = 1; break;
+            case 5: _alignmentMask = 0x2E; r[F.SpellsKnown + 0x6B] = 1; break;
             case 6:
                 _alignmentMask = 0x2E;
-                if (r[0x5A] is 3 or 4)
-                    r[0x59]++;
+                if (r[F.Race] is 3 or 4)
+                    r[F.Thac0Base]++;
                 break;
-            case 7: _alignmentMask = 0x2E; r[0xCC] = 1; break;
+            case 7: _alignmentMask = 0x2E; r[F.SpellsKnown + 0x6A] = 1; break;
         }
     }
 
@@ -244,7 +260,7 @@ public sealed class CokCharacterCreation
     public IReadOnlyList<int> AlignmentChoices()
     {
         var list = new List<int>();
-        int bits = D(AlignmentsByClass + S(Record[0x5B])) & _alignmentMask;
+        int bits = D(Tables.AlignmentsByClass + S(Get(F.Class))) & _alignmentMask;
         for (int b = 0; b < 6; b++)
             if ((bits >> b & 1) != 0)
                 list.Add(AlignmentBits[b]);
@@ -258,47 +274,38 @@ public sealed class CokCharacterCreation
     /// </summary>
     public void PickAlignment(int a)
     {
-        var r = Record;
-        r[0x10A] = (byte)a;
-        bool noXp = r[0x116] == 0 && r[0x117] == 0 && r[0x118] == 0 && r[0x119] == 0;
+        KrynnRecord r = Record;
+        r[F.Alignment] = (byte)a;
+        bool noXp = r.Xp == 0 && !IsDkk;
         if (a is 0 or 3 or 6)
         {
-            if (noXp && S(r[0xF9]) > 0)
-                SetXp(r, 2000);
-            if (S(r[0xFE]) > 0)
-                r[0x5E] = 1;
+            if (noXp && S(r[F.Levels]) > 0)
+                r.Xp = 2000;
+            if (S(r[F.Levels + 5]) > 0)
+                r[F.Robe] = 1;
         }
         else if (a is 1 or 4 or 7)
         {
-            if (noXp && S(r[0xF9]) > 0)
-                SetXp(r, 1500);
-            if (S(r[0xFE]) > 0)
-                r[0x5E] = 2;
+            if (noXp && S(r[F.Levels]) > 0)
+                r.Xp = 1500;
+            if (S(r[F.Levels + 5]) > 0)
+                r[F.Robe] = 2;
         }
-        int race = S(r[0x5A]), cls = S(r[0x5B]);
+        int race = S(r[F.Race]), cls = S(r[F.Class]);
         int age;
         if (cls < 8)
         {
             int e = race * 32 + cls * 4;
-            byte roll = Dice(D(StartingAge + 3 + e), D(StartingAge + 2 + e));
-            age = roll + Word(StartingAge + e);
+            byte roll = Dice(D(Tables.StartingAge + 3 + e), D(Tables.StartingAge + 2 + e));
+            age = roll + Word(Tables.StartingAge + e);
         }
         else
         {
             int row = cls switch { 8 or 9 or 10 or 11 => 0, 12 or 13 or 15 or 16 => 20, 14 => 8, _ => -1 };
-            age = row < 0 ? r[0x60] | r[0x61] << 8 : Word(StartingAge + race * 32 + row)
-                + D(StartingAge + 3 + race * 32 + row) * D(StartingAge + 2 + race * 32 + row);
+            age = row < 0 ? r.Word(F.Age) : Word(Tables.StartingAge + race * 32 + row)
+                + D(Tables.StartingAge + 3 + race * 32 + row) * D(Tables.StartingAge + 2 + race * 32 + row);
         }
-        r[0x60] = (byte)age;
-        r[0x61] = (byte)(age >> 8);
-    }
-
-    private static void SetXp(byte[] r, int v)
-    {
-        r[0x116] = (byte)v;
-        r[0x117] = (byte)(v >> 8);
-        r[0x118] = (byte)(v >> 16);
-        r[0x119] = (byte)(v >> 24);
+        r.SetWord(F.Age, (ushort)age);
     }
 
     /// <summary>
@@ -313,18 +320,18 @@ public sealed class CokCharacterCreation
     public void Roll()
     {
         var c = Character;
-        var r = Record;
+        KrynnRecord r = Record;
         for (int k = 0; k < 8; k++)
-            if (S(r[0xF9 + k]) > 0)
-                r[0xF9 + k] = 1;
-        r[0x1C] = 0;
-        int race = S(r[0x5A]), gender = S(r[0x109]), cls = S(r[0x5B]);
-        int age = r[0x60] | r[0x61] << 8;
-        bool Older(int step) => Word(AgeSteps + race * 10 + 2 * step) < age;
-        int lim = AbilityLimits + race * 16;
+            if (S(r[F.Levels + k]) > 0)
+                r[F.Levels + k] = 1;
+        r[F.StrengthExceptional] = 0;
+        int race = S(r[F.Race]), gender = S(r[F.Gender]), cls = S(r[F.Class]);
+        int age = r.Word(F.Age);
+        bool Older(int step) => Word(Tables.AgeSteps + race * 10 + 2 * step) < age;
+        int lim = Tables.AbilityLimits + race * 16;
         for (int i = 0; i < 6; i++)
         {
-            int at = 0x11 + 2 * i;
+            var at = F.Abilities + i;
             r[at] = 0;
             for (int n = 0; n < 6; n++)
             {
@@ -373,39 +380,39 @@ public sealed class CokCharacterCreation
                 r[at] = lo;
             if (hi < r[at])
                 r[at] = hi;
-            byte min = D(ClassMinimums + cls * 6 + i);
+            byte min = D(Tables.ClassMinimums + cls * 6 + i);
             if (r[at] < min)
                 r[at] = min;
             if (i == 2 && r[at] < 13 && cls is >= 8 and <= 12)
                 r[at] = 13;
-            if (i == 0 && r[at] == 18 && (S(r[0xFB]) > 0 || S(r[0xFD]) > 0 || S(r[0x100]) > 0))
+            if (i == 0 && r[at] == 18 && (S(r[F.Levels + 2]) > 0 || S(r[F.Levels + 4]) > 0 || S(r[F.Levels + 7]) > 0 || (IsDkk && S(r[F.Levels + 3]) > 0)))
             {
-                r[0x1C] = (byte)(_random(100) + 1);
+                r[F.StrengthExceptional] = (byte)(_random(100) + 1);
                 byte cap = D(lim + 4 + gender);
-                if (cap < r[0x1C])
-                    r[0x1C] = cap;
+                if (cap < r[F.StrengthExceptional])
+                    r[F.StrengthExceptional] = cap;
             }
-            r[0x10 + 2 * i] = r[at];
+            r[F.AbilitiesPermanent + i] = r[at];
             if (i == 0)
-                r[0x1D] = r[0x1C];
+                r[F.StrengthExceptionalPermanent] = r[F.StrengthExceptional];
         }
-        r[0x197] = r[0x62];
-        r[0x10B] = 2;
-        r[0x10D] = 1;
-        r[0x10F] = 2;
-        r[0x114] = 1;
-        r[0xD5] = 12;
+        r[F.Hp] = r[F.HpMax];
+        r[F.BaseAttacks] = 2;
+        r[F.BaseDice] = 1;
+        r[F.BaseSides] = 2;
+        r[F.StrBonusAllowed] = 1;
+        r[F.MovementBase] = 12;
         byte gold = 0;
         int held = 0;
-        Array.Clear(r, 0x11C, 0x14);
-        for (int k = 0; k < 8; k++)
+        r.ClearSlots();
+        for (int k = 0; k < 8 && !IsDkk; k++)
         {
-            if (S(r[0xF9 + k]) <= 0)
+            if (S(r[F.Levels + k]) <= 0)
                 continue;
             if (k == 0)
-                r[0x11C] = (byte)(S(r[0x5D]) < 5 ? 1 : 2);
+                r[F.ClericSlots] = (byte)(S(r[F.Deity]) < 5 ? 1 : 2);
             else if (k == 5)
-                r[0x12B] = 1;
+                r[F.MageSlots] = 1;
             switch (k)
             {
                 case 7:
@@ -417,21 +424,21 @@ public sealed class CokCharacterCreation
                 case 0:
                     gold += Dice(6, 3);
                     _recalc.ClericWisdom(r);
-                    for (int j = 1; j < 11; j++)
+                    for (int j = 1; j < 11 && Tables.ClericSpells is { } first; j++)
                     {
-                        int id = D(ClericSpells + j);
+                        int id = D(first + j);
                         if (id == 0)
                             break;
-                        r[0x62 + id] = 1;
+                        r[F.SpellsKnown.PastEnd + id] = 1;
                     }
                     break;
                 case 5:
                     gold += Dice(4, 2);
-                    r[0x6D] = 1;
-                    r[0x74] = 1;
-                    r[0x6E] = 1;
-                    r[0x71] = 1;
-                    r[0x77] = 1;
+                    r[F.SpellsKnown + 0x0B] = 1;
+                    r[F.SpellsKnown + 0x12] = 1;
+                    r[F.SpellsKnown + 0x0C] = 1;
+                    r[F.SpellsKnown + 0x0F] = 1;
+                    r[F.SpellsKnown + 0x15] = 1;
                     break;
                 case 6:
                     gold += Dice(6, 2);
@@ -440,11 +447,12 @@ public sealed class CokCharacterCreation
             held++;
         }
         gold += (byte)(gold * 20 / 100);
-        r[0xF3] = gold;
-        r[0xF4] = 0;
-        r[0x62] = 0;
-        r[0x11B] = 0;
-        r[0x197] = 0;
+        r.SetWord(F.Steel, gold);
+        if (IsDkk)
+            held = DkkGifts();
+        r[F.HpMax] = 0;
+        r[F.HpRolled] = 0;
+        r[F.Hp] = 0;
         _training.CreateHp(c, held, RollDice);
         while (true)
         {
@@ -468,17 +476,17 @@ public sealed class CokCharacterCreation
     /// </summary>
     public void Keep()
     {
-        var r = Record;
-        r[0x135] = r[0x5A] == 5 ? (byte)3
-            : r[0x109] == 1 ? (byte)(r[0x138] == 2 ? 9 : 7)
-            : r[0x138] == 2 ? (byte)5 : (byte)0;
-        r[0x136] = S(r[0xF9]) >= 1 ? (byte)0x17
-            : S(r[0xFD]) >= 1 ? (byte)1
-            : S(r[0x100]) >= 1 || S(r[0xFB]) >= 1 ? (byte)0x18
-            : S(r[0xFE]) >= 1 ? (byte)0x1D : (byte)5;
+        KrynnRecord r = Record;
+        r[F.IconHead] = r[F.Race] == 5 ? (byte)3
+            : r[F.Gender] == 1 ? (byte)(r[F.IconSize] == 2 ? 9 : 7)
+            : r[F.IconSize] == 2 ? (byte)5 : (byte)0;
+        r[F.IconBody] = S(r[F.Levels]) >= 1 ? (byte)0x17
+            : S(r[F.Levels + 4]) >= 1 ? (byte)1
+            : S(r[F.Levels + 7]) >= 1 || S(r[F.Levels + 2]) >= 1 || (IsDkk && S(r[F.Levels + 3]) >= 1) ? (byte)0x18
+            : S(r[F.Levels + 5]) >= 1 ? (byte)0x1D : (byte)5;
         for (int i = 0; i < 6; i++)
-            r[0x10 + 2 * i] = r[0x11 + 2 * i];
-        r[0x1D] = r[0x1C];
+            r[F.AbilitiesPermanent + i] = r[F.Abilities + i];
+        r[F.StrengthExceptionalPermanent] = r[F.StrengthExceptional];
     }
 
     /// <summary>
@@ -488,7 +496,12 @@ public sealed class CokCharacterCreation
     /// </summary>
     public void Save()
     {
-        if (S(Record[0x100]) <= 0)
+        if (IsDkk)
+        {
+            DkkKit();
+            return;
+        }
+        if (S(Get(F.Levels + 7)) <= 0)
             return;
         var c = Character;
         for (int k = 1; k <= 3; k++)
@@ -505,6 +518,6 @@ public sealed class CokCharacterCreation
             else
                 c.Items.Insert(1, it);
         }
-        Record[0x142] = 3;
+        Set(F.ItemCount, 3);
     }
 }

@@ -13,9 +13,10 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public sealed partial class FightMenu
 {
-    /// <summary>The target test: CoK <c>:11d4</c>, SotSB <c>:1144</c>.</summary>
+    /// <summary>The target test: CoK <c>:11d4</c>, SotSB <c>:1144</c>; Death Knights' walk <c>tpov_0089:2f3d</c> asks
+    /// <c>:10ab</c> with its own side allowed.</summary>
     private bool AimCanTarget(EclCharacter c, EclCharacter target) =>
-        Fight.Cok ? Targetable(Fight, c, target) : FightMoves.CanTargetSotsb(Fight, c, target);
+        Fight.Dkk ? MonsterAi.CanTargetDkk(Fight, c, target, own: true) : Fight.Cok ? Targetable(Fight, c, target) : FightMoves.CanTargetSotsb(Fight, c, target);
 
     /// <summary>Whether the readied weapon is a ranged one, and whether it can be thrown.</summary>
     private bool AimRangedWeapon(EclCharacter c, out bool throwable)

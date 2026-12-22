@@ -58,6 +58,14 @@ public static class PorFight
                 Module.GameModule module => Cok.CokFight.Kit(module),
                 _ => null,
             };
+        // DKoK (step 5): CoK's kit with Dkk set and its own tables, the same two sources.
+        if (content.Game == GameProfiles.Dkk)
+            return content switch
+            {
+                DaxGameDirectory dir => Dkk.DkkFight.Kit(dir),
+                Module.GameModule module => Dkk.DkkFight.Kit(module),
+                _ => null,
+            };
         return content.Program()?.FightKit(items);
     }
 
@@ -83,15 +91,17 @@ public static class PorFight
     public static bool DungeonArena(EclMemory memory) =>
         memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
             or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name // CoK tpov_005e:1029: the area word 0x1CC ($4BE6) as Curse
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name // DKoK tpov_0051: the same cell, a byte (area byte 0xE6)
             ? memory.Read(memory.Profile.Cells.ViewFlag) != 0
             : memory.ViewMode == 1;
 
-    public static FightStartArea Area(EclMemory memory, byte[]? planes, int eclBlock, bool duel = false, Func<int, bool>? noWrapOffMap = null)
+    public static FightStartArea Area(EclMemory memory, byte[]? planes, int eclBlock, bool duel = false, Func<int, bool>? noWrapOffMap = null,
+        int sides = 0)
     {
         var p = memory.Position;
         bool cotab = memory.Profile.Name == GoldBox.Core.Ecl.Profiles.EclProfiles.Cotab13Name;
         bool flagArena = cotab || memory.Profile.Name is GoldBox.Core.Ecl.Profiles.EclProfiles.Sotsb13Name
-            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name;
+            or GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12Name or GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110Name;
         return new FightStartArea
         {
             ViewMode = flagArena ? (DungeonArena(memory) ? 1 : 0) : memory.ViewMode,
@@ -103,6 +113,7 @@ public static class PorFight
                 ? new AreaMap(planes.AsSpan(0, AreaMap.PlanesLength)) { Bounded = (noWrapOffMap ?? (s => s is 0 or 10))(eclBlock) } : null,
             EclBlock = eclBlock,
             Duel = duel,
+            PodSides = sides,
             WildX = memory.Read(FightPlacement.WildXCell) & 0xFF,
             WildY = memory.Read(FightPlacement.WildYCell) & 0xFF,
             YarashDone = (memory.Read(FightPlacement.YarashCell) & 0xFF) == 0xFF,

@@ -260,14 +260,16 @@ public class CokCharacterTests
     }
 
     [Fact]
-    public void No_transfer_goes_in_or_out_and_the_manager_says_so()
+    public void Only_death_knights_takes_a_champion_and_the_manager_says_so()
     {
         var cok = Built("FLINT");
         var por = new PorCharacterCodec().Decode(new NativeCharacter(PorCharacterCodec.Template(), [], [])) with { Name = "ALDO" };
         foreach (var other in CharacterFormats.All.Select(f => f.Format).Where(f => f != "cok-dos"))
         {
-            Assert.False(Transfers.Takes(other, "cok-dos"));
             Assert.False(Transfers.Takes("cok-dos", other));
+            Assert.Equal(other == "dkk-dos", Transfers.Takes(other, "cok-dos"));
+            if (other == "dkk-dos")
+                continue;
             Assert.Contains(Transfers.NoneFromCok, Assert.Throws<ArgumentException>(() => Transfers.Apply(cok, other)).Message);
         }
         Assert.Contains(Transfers.NoneToCok, Assert.Throws<ArgumentException>(() => Transfers.Apply(por, "cok-dos")).Message);

@@ -59,7 +59,7 @@ public static class GameClock
                 memory.SotsbAgeChanged.Value = 1;
         }
         for (int i = 0; i < Cells; i++)
-            memory.Write((ushort)(first + i), t[i]);
+            memory.Write((ushort)(first + i), memory.ByteCells ? (byte)t[i] : t[i]);
     }
 
     /// <summary>

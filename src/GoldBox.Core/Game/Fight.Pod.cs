@@ -194,7 +194,10 @@ public sealed partial class Fight
         else if (Effects is EffectHandlers fx)
             fx.PodEndClouds(0); // PoD tpov_00e2:237b(0)
         State.RoundCounter++;
-        UpdateHostileHpPercentPod(List, State);
+        if (Pod)
+            UpdateHostileHpPercentPod(List, State);
+        else
+            FightRules.UpdateHostileHpPercent(List, State); // DKoK tpov_0089:2a6f: every status counts
         foreach (var c in List)
             FightRules.EndOfRoundCreature(c, State, Effects);
         if (PartyMemberDying is { } dying && FightMenu.Bandage(this, false) is not null)

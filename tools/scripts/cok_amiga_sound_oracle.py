@@ -34,6 +34,8 @@ CODE, HEAP, HEAP_SIZE = 0x100000, 0x400000, 0x200000
 INIT, OPEN, WORD, TICK = (43, 0x1BC), (43, 0x584), (43, 0x190E), (94, 0x16)
 CHECKS = [(INIT, '2f0c287afff8'), (OPEN, '2f0c287afc30'), (WORD, '2f0c287ae8a6'), (TICK, '48e700042a49')]
 BLOCKPTR = (43, 0x92 - 0x8A)      # the player's block (0x6B0 bytes)
+DOSLIB, OPENFILE = 2, (28, 0x5FA) # the hunk whose first long is DOSBase; the open that asks for its disk
+PROGRAM = None                    # the program's file when it is not the disk's own `game`
 
 # (name, sound words {tick: [words]}, ticks). "song" is the title's; the others start as the program does after the
 # title (254, 253) unless they begin with "cold" (no song played: the clock runs at 1 a tick).
@@ -87,8 +89,9 @@ def load(path):
 
 class Machine:
     def __init__(self, disk):
-        self.files = {f.upper(): os.path.join(disk, 'Sound', f) for f in os.listdir(os.path.join(disk, 'Sound'))}
-        hunks = load(os.path.join(disk, 'game'))
+        drawer = next(os.path.join(disk, d) for d in os.listdir(disk) if d.upper() == 'SOUND')
+        self.files = {f.upper(): os.path.join(drawer, f) for f in os.listdir(drawer)}
+        hunks = load(PROGRAM or os.path.join(disk, 'game'))
         self.base, at = [], CODE
         for b, _ in hunks:
             self.base.append(at)
@@ -104,16 +107,16 @@ class Machine:
             mu.mem_write(self.base[i], bytes(b))
         for a, code in CHECKS:
             if self.read(self.at(a), len(code) // 2).hex() != code:
-                raise SystemExit(f'h{a[0]}:{a[1]:x} is not the Amiga v1.0 program: {self.read(self.at(a), 6).hex()}')
+                raise SystemExit(f'h{a[0]}:{a[1]:x} is not the program read: {self.read(self.at(a), 6).hex()}')
         self.w32(4, EXEC)
-        self.w32(self.base[2], DOS)
+        self.w32(self.base[DOSLIB], DOS)
         self.stubs = {EXEC - 0xC6: self.alloc, EXEC - 0xD2: self.nop, EXEC - 0xA8: self.nop, EXEC - 0xAE: self.nop,
                       EXEC - 0x78: self.nop, EXEC - 0x7E: self.nop, EXEC - 0x174: self.getmsg, EXEC - 0x17A: self.reply,
                       EXEC - 0x1BC: self.opendevice, DOS - 0x1E: self.dosopen, DOS - 0x24: self.nop,
                       DOS - 0x2A: self.dosread, DOS - 0x42: self.dosseek, AUDIO - 0x1E: self.beginio}
         for a in self.stubs:
             mu.mem_write(a, b'\x4e\x75')
-        self.openfile = self.base[28] + 0x5FA
+        self.openfile = self.at(OPENFILE)
         mu.mem_write(self.openfile, b'\x20\x5f\x4f\xef\x00\x12\x4e\xd0')  # movea.l (a7)+,a0; lea $12(a7),a7; jmp (a0)
         self.heap, self.handles, self.ports, self.log = HEAP, {}, {}, []
         self.samples = {}

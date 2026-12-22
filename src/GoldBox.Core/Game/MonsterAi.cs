@@ -144,6 +144,8 @@ public sealed partial class MonsterAi : IFightController
         var rec = f.Record(c);
         f.State.Current = c;
         Starting?.Invoke(c);
+        if (f.Dkk && rec.Other is null)
+            AcquireTarget(f, c, 0xFF, true, false); // DKoK tpov_004e:0000 looks for a target before the key check
         bool done = CheckKeystroke(f, c);
         if (c[FightRules.InPlay] == 0)
         {
@@ -190,6 +192,8 @@ public sealed partial class MonsterAi : IFightController
     {
         if (f.Record(c)[CombatRecord.SpellCast] == 0)
             return false;
+        if (f.Dkk && f.Record(c).Other is null)
+            AcquireTarget(f, c, 0xFF, true, true); // DKoK tpov_004e:0000
         f.Spells.ContinueCastingAuto(f, c);
         return true;
     }
@@ -299,11 +303,11 @@ public sealed partial class MonsterAi : IFightController
         if (f.State.Morale >= limit && f.State.Morale != 0 && c[FightRules.Hostile] != 0)
             return false;
         int fastest = HighestEnemyMovement(f, c);
-        int own = (f.Sotsb ? SotsbMove(f, c) : FightRules.CreatureMovement(c, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects)) >> 1;
+        int own = (f.Sotsb ? SotsbMove(f, c) : f.Dkk ? f.DkkMovement(c) : FightRules.CreatureMovement(c, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects)) >> 1;
         if (fastest <= own)
         {
             rec[Fleeing] = 1;
-            if (!f.Sotsb) // SotSB removes nothing on fleeing (tpov_0090:12ac)
+            if (!f.Sotsb && !f.Dkk) // SotSB (tpov_0090:12ac) and DKoK (tpov_004e:1260) remove nothing on fleeing
                 foreach (var id in MoraleEffects)
                     FightRules.RemoveFirstEffect(c, id, f.Effects);
             return false;
@@ -323,7 +327,7 @@ public sealed partial class MonsterAi : IFightController
         int side = EnemySide(c), best = 0;
         foreach (var e in f.List)
             if (e[FightRules.Hostile] == side && e[FightRules.InPlay] != 0)
-                best = Math.Max(best, (f.Sotsb ? SotsbMove(f, e) : FightRules.CreatureMovement(e, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects)) >> 1); // SotSB tpov_00c9:2ae2
+                best = Math.Max(best, (f.Sotsb ? SotsbMove(f, e) : f.Dkk ? f.DkkMovement(e) : FightRules.CreatureMovement(e, f.Memory.Read(f.PartyMoveCell), f.State, f.Effects)) >> 1); // SotSB tpov_00c9:2ae2
         return best;
     }
 
@@ -367,6 +371,8 @@ public sealed partial class MonsterAi : IFightController
     {
         if (f.Sotsb)
             return FightMoves.CanTargetSotsb(f, attacker, target); // tpov_00c9:1144: trigger 1 only (3bf1, s156 oracle)
+        if (f.Dkk)
+            return CanTargetDkk(f, attacker, target); // DKoK tpov_0089:10ab
         if (target is null)
             return false;
         if (ReferenceEquals(attacker, target))
@@ -393,7 +399,7 @@ public sealed partial class MonsterAi : IFightController
     /// to 20 tries of 1d(count): an entry is taken when (relaxed and obstacles ignored) or it may be chosen; else it
     /// is struck out, and the pass ends when none is left.
     /// </summary>
-    public static bool AcquireTarget(Fight f, EclCharacter c, int range, bool relaxed, bool forceNew)
+    public static bool AcquireTarget(Fight f, EclCharacter c, int range, bool relaxed, bool forceNew, bool own = false)
     {
         var rec = f.Record(c);
         var t = rec.Other;
@@ -406,7 +412,7 @@ public sealed partial class MonsterAi : IFightController
             if (pass && !forceNew)
                 SetIgnoreObstacles(f, true);
             int tries = 20;
-            var list = EnemiesWithin(f, c, range);
+            var list = TargetsWithin(f, c, range, own);
             int count = list.Count;
             while (tries > 0 && !found && count > 0)
             {
@@ -418,7 +424,7 @@ public sealed partial class MonsterAi : IFightController
                 int k = lured ? 1 : D(f, (byte)count);
                 if (list[k - 1] is not { } e)
                     continue;
-                if ((relaxed && f.State.IgnoreObstacles) || CanTarget(f, c, e))
+                if ((relaxed && f.State.IgnoreObstacles) || (own ? CanTargetDkk(f, c, e, own) : CanTarget(f, c, e)))
                 {
                     found = true;
                     rec.Other = e;
@@ -503,7 +509,7 @@ public sealed partial class MonsterAi : IFightController
             bool inReach = false;
             byte range = 1;
             if (FightRules.Equipment(c, f.Items)[FightRules.SlotWeapon] is { } w)
-                range = (byte)(f.Items[w[0x2E], BaseItemTable.Range] - 1);
+                range = FightMenu.WeaponRange(c, f.Items[w[0x2E], BaseItemTable.Range]);
             if (range is 0 or 0xFF)
                 range = 1;
             var target = rec.Other;
@@ -775,6 +781,13 @@ public sealed partial class MonsterAi : IFightController
     /// </summary>
     public bool UseItem(Fight f, EclCharacter c)
     {
+        if (f.Dkk)
+        {
+            // DKoK tpov_004e:02b8 rolls 1d7 and walks the items, but the test that would pick one is gone from the loop
+            // (0x38F-0x3BB): the computer never uses an item.
+            _ = D(f, 7);
+            return false;
+        }
         var rec = f.Record(c);
         byte[]? chosen = null;
         int priority = 7;
@@ -817,6 +830,8 @@ public sealed partial class MonsterAi : IFightController
     {
         if (f.Sotsb)
             return CastSpellSotsb(f, c);
+        if (f.Dkk)
+            return CastChoiceDkk(f, c); // tpov_004e:05d7 (MonsterAi.Dkk.cs)
         var rec = f.Record(c);
         var spells = new List<byte>();
         if (rec[CombatRecord.CastAllowed] != 0)
@@ -847,6 +862,8 @@ public sealed partial class MonsterAi : IFightController
     /// call site 0xAE01).</summary>
     public bool TryTurnUndead(Fight f, EclCharacter c)
     {
+        if (f.Dkk)
+            return TryTurnUndeadDkk(f, c); // tpov_004e:0251 (MonsterAi.Dkk.cs)
         if (f.Cok)
             return TryTurnUndeadCok(f, c); // tpov_005b:024b (MonsterAi.Cok.cs)
         bool cleric = f.Program == FightProgram.Cotab ? IsClericCotab(c) : (sbyte)c[ClericLevel] > 0;

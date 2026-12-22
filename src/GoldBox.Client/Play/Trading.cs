@@ -203,6 +203,13 @@ public sealed class TradeContext
     /// <summary>CoK's item handler <c>tpov_00a8:1d96</c> (<see cref="CokItems.Handler"/> through <see cref="CokItemCalls"/>)
     /// in place of Curse's for a CoK kit (FightKit.Cok); false: not CoK.</summary>
     public bool CokItemRules { get; init; }
+    /// <summary>Death Knights' kit (it implies <see cref="CokItemRules"/>): tested first where the programs differ.</summary>
+    public bool Dkk { get; init; }
+    /// <summary>The kit's training tables and class recalculation, for Death Knights' Restoration.</summary>
+    public CokTraining? KrynnTraining { get; init; }
+    public Action<EclCharacter>? KrynnClass { get; init; }
+    /// <summary>A spell's name; empty without the module's names.</summary>
+    public Func<int, string?> SpellName { get; init; } = _ => null;
     /// <summary>CoK's member pick <c>tpov_00e6:32c7</c>, which takes SotSB's keys (<see cref="Play.MemberPick"/>).</summary>
     public bool CokMemberPick { get; init; }
 
@@ -479,8 +486,8 @@ public static class MoneyScreens
         for (bool first = true; ; first = false)
         {
             // CoK keeps gems and jewelry at 0xF5 / 0xF7 (tpov_00b3:1929, CokShop.Appraise).
-            int gems = t.CokItemRules ? c.Word(CokShop.Gems) : c.Word(Money.Gems),
-                jewels = t.CokItemRules ? c.Word(CokShop.Jewelry) : c.Word(Money.Jewellery);
+            int gems = t.CokItemRules ? c.Word(CreatureField.Gems) : c.Word(Money.Gems),
+                jewels = t.CokItemRules ? c.Word(CreatureField.Jewelry) : c.Word(Money.Jewellery);
             if (gems == 0 && jewels == 0)
             {
                 // The row-24 message with the game's pause, no key (read s173): PoR 0x26661 → root:2233, Curse

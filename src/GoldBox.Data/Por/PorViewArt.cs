@@ -10,7 +10,7 @@ namespace GoldBox.Data.Por;
 /// <see cref="UseArt"/> picks another variant (the Amiga 8x8d tiles are the same drawings recoloured, in the same
 /// order: docs/re/por-art-formats.md §3). Wall layouts (WALLDEF) and the font are always DOS.
 /// </summary>
-public sealed class PorViewArt
+public sealed partial class PorViewArt
 {
     /// <summary>Blocks of 8X8D1.DAX that hold the font, the area-map tiles and the common tiles (only in 8X8D1).</summary>
     public const int FontBlock = 201, AreaMapBlock = 202, CommonBlock = 203;
@@ -64,6 +64,8 @@ public sealed class PorViewArt
                 ? throw new FileNotFoundException($"no 3D view tables in {dir.Origin} (a module imported before rules/view.json: import the game again)")
                 : dir.Program() is null ? throw new FileNotFoundException($"START.EXE not in {dir.Origin}")
                 : throw new FormatException("START.EXE: wall-piece table not found (not Pool of Radiance DOS?)"));
+        if (dir.Game == Games.GameProfiles.Dkk)
+            return LoadDkk(dir, exe);
         var common = Tiles(dir, "8X8D1", CommonBlock);
         var map = Tiles(dir, "8X8D1", AreaMapBlock);
         // A wall set's tile count fixes the size of each wall slot's symbol block (70 in PoR, Curse and SotSB); the
@@ -191,6 +193,11 @@ public sealed class PorViewArt
 
     private void LoadWallSetLocked(int disk, int slot, int? set)
     {
+        if (_dir.Game == Games.GameProfiles.Dkk)
+        {
+            LoadWallSetDkk(disk, slot, set);
+            return;
+        }
         if (set is not { } id)
         {
             // LOADPIECES 255 (handler 0x19BA): only the cache words become 0xFFFF; the slot's wall bytes and tiles stay

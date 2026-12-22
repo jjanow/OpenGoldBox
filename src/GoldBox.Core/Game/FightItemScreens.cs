@@ -26,6 +26,8 @@ public enum ItemNotice
     Cursed, WrongClass, SlotTaken, HandsFull,
     /// <summary>CoK's own Ready refusals (<c>tpov_00a8:1ea7</c>).</summary>
     WrongOrder, KenderOnly,
+    /// <summary>Death Knights' (<c>tpov_0092:1717</c>).</summary>
+    ThiefLevel,
     /// <summary>An entry Core does not run (Trade, Sell, Id): never offered in a fight; outside one the Client runs the
     /// program's pages (camp.md "Which View commands run where"), so only scripted hosts see it.</summary>
     NotModelled,
@@ -88,10 +90,11 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
 
     /// <summary>A coin word (0x88 + 2·kind; CoK's 0xEB + 2·kind, whose kinds are its own, <see cref="CokShop.Coins"/>).</summary>
     public static ushort Coins(EclCharacter c, int kind) =>
-        IsCok(c) ? c.Word(CokShop.Coins + 2 * kind) : (ushort)(c[Money + 2 * kind] | c[Money + 2 * kind + 1] << 8);
+        DkkShop.Is(c) ? DkkShop.Coins(c, kind) : IsCok(c) ? c.Word(CokShop.Coins + 2 * kind) : (ushort)(c[Money + 2 * kind] | c[Money + 2 * kind + 1] << 8);
 
     /// <summary>The record field of a coin word: <see cref="CreatureField.Money"/>'s, or CoK's own.</summary>
-    internal static int CoinField(EclCharacter c, int kind) => (IsCok(c) ? CokShop.Coins : c.OffsetOf(Money)) + 2 * kind;
+    internal static int CoinField(EclCharacter c, int kind) => DkkShop.Is(c) ? DkkShop.CoinField(c, kind)
+        : (IsCok(c) ? CokShop.Coins : c.OffsetOf(Money)) + 2 * kind;
 
     /// <summary>A CoK record (its layout names no <see cref="CreatureField.Money"/>: the kinds differ from the others').</summary>
     private static bool IsCok(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Cok);
@@ -99,13 +102,18 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
     /// <summary>The coin kinds the money lines and the Trade and Drop lists show, top to bottom: 6 down to 0 (0x21547);
     /// CoK 1 up to 6 (tpov_00a8:0667, :2c75, :2fe2), silver (kind 0) on none of them.</summary>
     public static IEnumerable<int> CoinOrder(EclCharacter c) =>
-        IsCok(c) ? Enumerable.Range(1, CoinKinds - 1) : Enumerable.Range(0, CoinKinds).Reverse();
+        DkkShop.Is(c) ? DkkShop.Kinds : IsCok(c) ? Enumerable.Range(1, CoinKinds - 1) : Enumerable.Range(0, CoinKinds).Reverse();
 
     /// <summary>The kinds Trade and Drop offer (<see cref="CoinOrder"/>, amount above 0), by kind.</summary>
     public static List<int> KindsHeld(EclCharacter c) => [.. CoinOrder(c).Where(k => Coins(c, k) != 0).Order()];
 
     public static void SetCoins(EclCharacter c, int kind, ushort v)
     {
+        if (DkkShop.Is(c))
+        {
+            DkkShop.SetCoins(c, kind, v);
+            return;
+        }
         if (IsCok(c))
         {
             c.SetWord(CokShop.Coins + 2 * kind, v);
@@ -118,7 +126,7 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
     /// <summary>Any coins, all seven kinds (CoK's tpov_00a8:0d74 too, 0df4..0e19: silver alone shows Trade and Drop,
     /// whose lists are then empty).</summary>
     private static bool HasMoney(EclCharacter c) =>
-        (IsCok(c) || c.Layout?.Has(CreatureField.Money) == true) && Enumerable.Range(0, CoinKinds).Any(k => Coins(c, k) > 0);
+        (KrynnRecord.IsKrynn(c) || c.Layout?.Has(CreatureField.Money) == true) && Enumerable.Range(0, CoinKinds).Any(k => Coins(c, k) > 0);
 
     /// <summary>Not an NPC in play (0x21BFA / 0x22031): 0x84 &lt; 0x80, or out of play (0x10D = 0), or status 1.</summary>
     private static bool MayDeal(EclCharacter c) =>
@@ -323,6 +331,7 @@ public sealed partial class FightItemScreens(IItemScreenChooser chooser, Action<
         ReadyRefusal.HandsFull => ItemNotice.HandsFull,
         ReadyRefusal.WrongOrder => ItemNotice.WrongOrder,
         ReadyRefusal.KenderOnly => ItemNotice.KenderOnly,
+        ReadyRefusal.ThiefLevel => ItemNotice.ThiefLevel,
         _ => ItemNotice.Cursed,
     };
 

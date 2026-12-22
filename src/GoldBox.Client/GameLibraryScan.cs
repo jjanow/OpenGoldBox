@@ -25,7 +25,7 @@ public static class GameLibraryScan
     /// <summary>The Amiga programs whose folders are tried as Amiga disks (any case).</summary>
     private static readonly string[] AmigaPrograms = ["program", "Curse", "Secret", "Pools of Darkness", "game"];
 
-    /// <summary>The id of the game whose unpacked Amiga disks <paramref name="dir"/> holds (SotSB, Curse, PoD, CoK, PoR are tried
+    /// <summary>The id of the game whose unpacked Amiga disks <paramref name="dir"/> holds (SotSB, Curse, PoD, CoK, DKoK, PoR are tried
     /// in that order, as their checks look for their own programs), or null.</summary>
     public static string? AmigaGame(string dir)
     {
@@ -39,6 +39,8 @@ public static class GameLibraryScan
             return GameProfiles.Pod.Id;
         if (SettingToggle.LooksLikeCokAmiga(dir) is null)
             return GameProfiles.Cok.Id;
+        if (SettingToggle.LooksLikeDkkAmiga(dir) is null)
+            return GameProfiles.Dkk.Id;
         try
         {
             Data.Module.Por.PorAmigaArt.Locate(dir);
@@ -85,10 +87,11 @@ public static class GameLibraryScan
             {
                 continue;
             }
-            if (CokAmigaSet(dir, files, subdirs))
+            if (KrynnAmigaSet(dir, files, subdirs) is { } krynn)
             {
                 // Its disks hold ECL1.DAX and ECL2.DAX: they are not looked at as DOS folders.
-                found.Add(new FoundGame(GameProfiles.Cok.Id, GameProfiles.Cok.Title, dir, Amiga: true));
+                if (krynn.Importable)
+                    found.Add(new FoundGame(krynn.Id, krynn.Title, dir, Amiga: true));
                 subdirs = [.. subdirs.Where(s => !HasAmigaArt(s, options))];
             }
             else if (files.Any(IsEclDax))
@@ -189,11 +192,12 @@ public static class GameLibraryScan
         }
     }
 
-    /// <summary>Champions of Krynn's Amiga disks: one folder, or a folder of the three disks' folders (its program is
-    /// <c>game</c>, a name too common to look for on its own).</summary>
-    private static bool CokAmigaSet(string dir, string[] files, string[] subdirs) =>
-        (files.Contains("game", StringComparer.OrdinalIgnoreCase) || subdirs.Any(s => File.Exists(Path.Combine(s, "game"))))
-        && SettingToggle.LooksLikeCokAmiga(dir) is null;
+    /// <summary>Champions' or Death Knights of Krynn's Amiga disks: one folder, or a folder of the disks' folders (both programs are
+    /// <c>game</c>, a name too common to look for on its own); null: neither.</summary>
+    private static GameProfile? KrynnAmigaSet(string dir, string[] files, string[] subdirs) =>
+        !files.Contains("game", StringComparer.OrdinalIgnoreCase) && !subdirs.Any(s => File.Exists(Path.Combine(s, "game"))) ? null
+        : SettingToggle.LooksLikeCokAmiga(dir) is null ? GameProfiles.Cok
+        : SettingToggle.LooksLikeDkkAmiga(dir) is null ? GameProfiles.Dkk : null;
 
     private static bool HasAmigaArt(string dir, EnumerationOptions options)
     {

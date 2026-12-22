@@ -129,16 +129,20 @@ public static class PodShop
     /// its count is not 0, and a carried item has the same bytes +0x2E..+0x33, +0x36, word +0x37, +0x3C (below 2),
     /// +0x3D and +0x3E.
     /// </summary>
-    public static bool Refuses(EclCharacter c, byte[] item, bool stack)
+    public static bool Refuses(EclCharacter c, byte[] item, bool stack) =>
+        Refuses(c, item, stack, c.Record[ItemCount], c.Word(CarriedWeight));
+
+    /// <summary>The same test on another record's item count and weight (Death Knights <c>tpov_0092:2a0a</c>).</summary>
+    public static bool Refuses(EclCharacter c, byte[] item, bool stack, byte count, ushort weight)
     {
         bool stacks = false;
         if (item[0x39] != 0 && stack)
             stacks = c.Items.Any(it => Stacks(it, item));
-        bool refused = c.Record[ItemCount] > 15 && !stacks;
+        bool refused = count > 15 && !stacks;
         ushort w = (ushort)(item[0x37] | item[0x38] << 8);
         if (item[0x39] != 0)
             w = unchecked((ushort)(item[0x39] * w));
-        ushort sum = unchecked((ushort)(c.Word(CarriedWeight) + w));
+        ushort sum = unchecked((ushort)(weight + w));
         int limit = unchecked((short)(Allowance(c) + 1500));
         return refused || sum > limit;
     }

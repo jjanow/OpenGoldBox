@@ -16,8 +16,8 @@ public static class CokMoonsShell
     public const string Word = "MOONS";
     public const char Hotkey = 'O';
 
-    /// <summary>The rules profile ids that get MOONS (PorRulesProfiles.Cok12's name).</summary>
-    public static readonly IReadOnlySet<string> Profiles = new HashSet<string> { "cok-1.2" };
+    /// <summary>The rules profile ids that get MOONS (PorRulesProfiles.Cok12's and Dkk110's names).</summary>
+    public static readonly IReadOnlySet<string> Profiles = new HashSet<string> { "cok-1.2", "dkk-1.10" };
 
     /// <summary>The Magic line's ruleset commands for <paramref name="rulesProfile"/> (<see cref="MagicRules.Ruleset"/>): MOONS for
     /// a Krynn profile, none otherwise.</summary>

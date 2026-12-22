@@ -184,13 +184,14 @@ public sealed partial class FightSpells
             {
                 // CoK's tpov_00ba:1cbd: no type / size test; race (+0x5A) 7 counts as saved against ids 0x17 and 0x31
                 // (Hold Person); checked under emulation (cok_d3_oracle.py, CokD3OracleTests)
-                if (t[CokRace] == 7 && spell is 0x17 or 0x31)
+                if ((Dkk ? t[CreatureField.Race] : t[CokRace]) == 7 && spell is 0x17 or 0x31)
                     saved = true;
             }
             else if ((t[EffectHandlers.CreatureType] > 1 || t[EffectHandlers.Size] > 1) && spell != 0x5E)
                 saved = true;
             ushort minutes = Duration(spell);
-            Effects.AddEffectWithMessage(t, info.Effect, minutes, CasterLevel(spell), false, saveByte, saved,
+            byte param = Dkk && spell == 0x51 ? DkkCharmLevel(spell, Current) : CasterLevel(spell); // tpov_00a3:1b20
+            Effects.AddEffectWithMessage(t, info.Effect, minutes, param, false, saveByte, saved,
                 EffectEvent.EffectGained, SpellText(spell));
         }
     }
@@ -550,6 +551,8 @@ public sealed partial class FightSpells
         }
         F.DamageDice = dice;
         byte d = Dice(dice, 6);
+        if (Dkk && spell == 108)
+            d = (byte)(d + dice); // tpov_00a3:3241: Delayed Blast Fireball, a point a die
         Resolve(spell, 0, false, d, 9, caster);
     }
 
@@ -706,6 +709,11 @@ public sealed partial class FightSpells
     internal void CotabBolt(bool bonus, int saveType, byte damage, int length)
     {
         BoltObserver?.Invoke("bolt", [F.DamageFlags, bonus ? 1 : 0, saveType, damage, length]);
+        if (Dkk)
+        {
+            DkkBolt(bonus, saveType, damage, length); // tpov_00a3:354a
+            return;
+        }
         if (_fight?.Geometry is not CombatMap map || Current is not { } cur || !map.OnMap(cur))
         {
             Diag("(b) a host without that part (play wires it): Curse's Lightning Bolt needs the combat map; skipped");

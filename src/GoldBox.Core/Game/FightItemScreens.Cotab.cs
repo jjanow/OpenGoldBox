@@ -41,7 +41,23 @@ public sealed partial class FightItemScreens
     /// (:3652, :3665) are stubs answering 0 (and whose commands :3678, :3684 are empty).
     /// </summary>
     public static IReadOnlyList<ViewEntry> ViewEntriesCok(EclCharacter c, byte context) =>
-        [.. ViewEntriesCotab(c, context).Where(e => e is not (ViewEntry.Heal or ViewEntry.Cure))];
+        [.. ViewEntriesCotab(c, context).Where(e => e is not (ViewEntry.Heal or ViewEntry.Cure)).SelectMany(e =>
+            e == ViewEntry.Exit && HealShownDkk(c, context) ? new[] { ViewEntry.Heal, e } : [e])];
+
+    /// <summary>Death Knights' Heal test <c>tpov_0092:2e95</c>: a paladin outside a fight, status 0, not used today. Its Cure
+    /// (<c>:2ee0</c>, <c>:3018</c>) asks for a member and does nothing, the game having no disease: not offered.</summary>
+    public static bool HealShownDkk(EclCharacter c, byte context) =>
+        DkkShop.Is(c) && c[CreatureField.Class] == 3 && context != InFight && c[FightRules.Status] == 0
+        && EffectHandlers.FindEffect(c, SotsbHealedToday) is null;
+
+    /// <summary>Death Knights' lay on hands <c>tpov_0092:2f47</c> on the member picked: 2 x the paladin's level in hit points
+    /// (<c>tpov_00c5:206f</c>), only below the most; the day's effect is set either way. Returns whether it healed.</summary>
+    public static bool LayOnHandsDkk(EffectHandlers fx, EclCharacter paladin, EclCharacter target)
+    {
+        bool healed = fx.CokRestoreHitPoints(target, 2 * (sbyte)paladin[CreatureField.Levels + 3], true);
+        EffectHandlers.AddEffect(paladin, SotsbHealedToday, 0x5A0, 0, false);
+        return healed;
+    }
 
     /// <summary>
     /// <c>tpov_00af:0b70</c>'s entries: Items when the item list is not empty (+0x14D), Spells when one of the 84
@@ -94,7 +110,7 @@ public sealed partial class FightItemScreens
     /// <summary>The View entries for the fight's program.</summary>
     private static IReadOnlyList<ViewEntry> ViewEntriesFor(Fight fight, EclCharacter c) =>
         fight.Sotsb ? ViewEntriesSotsb(c, InFight, true) // tpov_0100:0d0f
-            : IsCok(c) ? ViewEntriesCok(c, InFight)
+            : KrynnRecord.IsKrynn(c) ? ViewEntriesCok(c, InFight)
             : fight.Program == FightProgram.Cotab ? ViewEntriesCotab(c, InFight) : ViewEntries(c, InFight);
 
     /// <summary>The Items entries for the fight's program.</summary>

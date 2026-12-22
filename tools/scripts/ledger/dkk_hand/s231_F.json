@@ -1,0 +1,206 @@
+{
+ "tpov_0089:119b": {
+  "st": "W",
+  "ev": "DkkTurnUndead.Run, CokTurnUndead.Target; DkkFightProgramTests.Turn_undead_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> CokTurnUndead.cs:85"
+ },
+ "tpov_0089:13bc": {
+  "st": "W",
+  "ev": "DkkTurnUndead.Run, CokTurnUndead.Target; DkkFightProgramTests.Turn_undead_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> CokTurnUndead.cs:85"
+ },
+ "tpov_0089:3fd5": {
+  "st": "W",
+  "ev": "PodAim.WorthDkk; DkkFightProgramTests.Spell_worth_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> PodAim.cs:79"
+ },
+ "tpov_004e:03ee": {
+  "st": "W",
+  "ev": "MonsterAi.SpellOrderDkk, ChooseSpellDkk; DkkFightProgramTests.Spell_order_matches_the_program (area worth trapped); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:834"
+ },
+ "tpov_004e:04f2": {
+  "st": "W",
+  "ev": "MonsterAi.SpellOrderDkk, ChooseSpellDkk; DkkFightProgramTests.Spell_order_matches_the_program (area worth trapped); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:834"
+ },
+ "tpov_004e:056c": {
+  "st": "W",
+  "ev": "MonsterAi.SpellOrderDkk, ChooseSpellDkk; DkkFightProgramTests.Spell_order_matches_the_program (area worth trapped); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:834"
+ },
+ "tpov_0089:0000": {
+  "st": "W",
+  "ev": "Fight.BeginRoundDkk; DkkFightProgramTests.Round_start_matches_the_program (movement and the cloud flag not compared); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268"
+ },
+ "tpov_0089:0e86": {
+  "st": "W",
+  "ev": "Fight.BeginRoundDkk; DkkFightProgramTests.Round_start_matches_the_program (movement and the cloud flag not compared); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268"
+ },
+ "tpov_0089:4a25": {
+  "st": "W",
+  "ev": "DkkLeadership; DkkFightProgramTests.Leadership_matches_the_program (the box DkkLeadershipShown is not drawn yet); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightKit.cs:202"
+ },
+ "tpov_0089:4acf": {
+  "st": "W",
+  "ev": "DkkLeadership; DkkFightProgramTests.Leadership_matches_the_program (the box DkkLeadershipShown is not drawn yet); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightKit.cs:202"
+ },
+ "tpov_0089:014f": {
+  "st": "W",
+  "ev": "Fight.WeaponDamageCok, IsBackstabCok; DkkFightProgramTests.Weapon_damage_and_backstab_match_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.CokAttack.cs:142"
+ },
+ "tpov_0089:27c1": {
+  "st": "W",
+  "ev": "Fight.WeaponDamageCok, IsBackstabCok; DkkFightProgramTests.Weapon_damage_and_backstab_match_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.CokAttack.cs:142"
+ },
+ "tpov_004b:0264": {
+  "st": "W",
+  "ev": "DkkAging, SotsbAging.AfterFight; DkkFightProgramTests.Ageing_matches_the_program (who is warned, who dies; not the texts); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:254"
+ },
+ "tpov_0051:0892": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:008d": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:02c0": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:0342": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:03b6": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:045b": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:04d8": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:06ae": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildDungeonDkk; DkkFightProgramTests.Dungeon_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:19"
+ },
+ "tpov_0051:107e": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_0051:096c": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_0051:0987": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_0051:0a4c": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_0051:0beb": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_0051:0d82": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_0051:0f00": {
+  "st": "W",
+  "ev": "ArenaBuilder.BuildOutdoorPod; DkkFightProgramTests.Outdoor_arena_matches_the_program; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.Dkk.cs:22"
+ },
+ "tpov_004b:00ec": {
+  "st": "W",
+  "ev": "Fight.RoundDkk, EndDkk; DkkFightTests.A_shipped_fight_plays_to_the_end (runs it; not compared with the program); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:268"
+ },
+ "tpov_0051:10d7": {
+  "st": "W",
+  "ev": "FightPlacement.ArenaDkk, Start; DkkFightTests.A_shipped_fight_plays_to_the_end (runs it; not compared with the program); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:85"
+ },
+ "tpov_0051:1e41": {
+  "st": "W",
+  "ev": "FightPlacement.ArenaDkk, Start; DkkFightTests.A_shipped_fight_plays_to_the_end (runs it; not compared with the program); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:85"
+ },
+ "tpov_004b:0000": {
+  "st": "P",
+  "ev": "ported: Fight.EndDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:254; read against the program, no program comparison yet"
+ },
+ "tpov_004b:08af": {
+  "st": "P",
+  "ev": "ported: FightMenu (Turn and Cast gates); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:395; read against the program, no program comparison yet; Yell not wired [?]"
+ },
+ "tpov_004b:0ccc": {
+  "st": "P",
+  "ev": "ported: FightMenu (Turn and Cast gates); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.cs:395; read against the program, no program comparison yet; Yell not wired [?]"
+ },
+ "tpov_004e:0000": {
+  "st": "P",
+  "ev": "ported: MonsterAi.Turn; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs; read against the program, no program comparison yet"
+ },
+ "tpov_004e:0251": {
+  "st": "P",
+  "ev": "ported: MonsterAi.TryTurnUndeadDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:866; read against the program, no program comparison yet"
+ },
+ "tpov_004e:02b8": {
+  "st": "P",
+  "ev": "ported: MonsterAi.UseItem (rolls, never uses); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs; read against the program, no program comparison yet"
+ },
+ "tpov_004e:05d7": {
+  "st": "P",
+  "ev": "ported: MonsterAi.CastChoiceDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:834; read against the program, no program comparison yet"
+ },
+ "tpov_004e:1260": {
+  "st": "P",
+  "ev": "ported: MonsterAi.CheckMorale; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:306; read against the program, no program comparison yet"
+ },
+ "tpov_0051:18c2": {
+  "st": "P",
+  "ev": "ported: FightPlacement.PlaceAllPod; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117; read against the program, no program comparison yet"
+ },
+ "tpov_0051:1aa4": {
+  "st": "P",
+  "ev": "ported: FightPlacement.PlaceAllPod; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightPlacement.cs:117; read against the program, no program comparison yet"
+ },
+ "tpov_0089:0230": {
+  "st": "P",
+  "ev": "ported: Fight.HitCotab, Fight.DkkSilentDeath; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> CombatPlayer.cs:1174; read against the program, no program comparison yet"
+ },
+ "tpov_0089:0860": {
+  "st": "P",
+  "ev": "ported: FightMoves.FreeAttacksCok (DkkNoFreeAttack); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMoves.Cok.cs:36; read against the program, no program comparison yet"
+ },
+ "tpov_0089:0cc0": {
+  "st": "P",
+  "ev": "ported: FightMoves.Flee; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMoves.cs:257; read against the program, no program comparison yet"
+ },
+ "tpov_0089:10ab": {
+  "st": "P",
+  "ev": "ported: MonsterAi.CanTargetDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:375; read against the program, no program comparison yet"
+ },
+ "tpov_0089:1ff7": {
+  "st": "P",
+  "ev": "ported: PodAim, FightSpells.PickAutoDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightKit.cs:194; read against the program, no program comparison yet"
+ },
+ "tpov_0089:43ea": {
+  "st": "P",
+  "ev": "ported: PodAim, FightSpells.PickAutoDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightKit.cs:194; read against the program, no program comparison yet"
+ },
+ "tpov_0089:44f8": {
+  "st": "P",
+  "ev": "ported: PodAim, FightSpells.PickAutoDkk; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightKit.cs:194; read against the program, no program comparison yet"
+ },
+ "tpov_0089:28a0": {
+  "st": "P",
+  "ev": "ported: FlightAnimation.MissileCok, Fight.CokMissileCue; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> Fight.cs:580; read against the program, no program comparison yet"
+ },
+ "tpov_0089:36f2": {
+  "st": "P",
+  "ev": "ported: FightMenu.SotsbAim; live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> FightMenu.SotsbAim.cs:202; read against the program, no program comparison yet"
+ },
+ "tpov_0089:3cac": {
+  "st": "P",
+  "ev": "ported: MonsterAi.AcquireTarget (own); live: PorGame.cs:193 (FightBuilder) -> PorFight.cs:65 (DkkFight.Kit) -> MonsterAi.cs:427; read against the program, no program comparison yet"
+ }
+}

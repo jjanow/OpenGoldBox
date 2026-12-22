@@ -46,7 +46,7 @@ public class CokCasterLevelTests
             var c = new EclCharacter(rec, 0x199);
             var memory = new EclMemory(profile: EclProfiles.Cok12);
             ushort phase = (ushort)k.GetProperty("phase").GetInt32();
-            memory.Write((ushort)(CokMoons.PhaseCellBase + rec[CokMoons.RobeOffset]), phase);
+            memory.Write((ushort)(CokMoons.PhaseCellBase + c[CokMoons.Robe]), phase);
             byte got = FightSpells.CokCasterLevel(c, (byte)k.GetProperty("class").GetInt32(),
                 (k.GetProperty("item").GetInt32() & 0xFF) != 0, memory);
             int want = k.GetProperty("level").GetInt32();

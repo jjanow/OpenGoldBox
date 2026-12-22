@@ -7,12 +7,21 @@ namespace GoldBox.Core.Game;
 /// level, the moons' additional spells and the marking test. CoK's spell classes in the spell table (DS:31B3, field 0)
 /// and the slot bytes record[0x11B + 5·class + level]: 0 cleric (0x11C), 1 druid (0x121), 2 a cleric's special spells
 /// (no slot bytes, a count by deity), 3 magic-user (0x12B). Everything else Memorize does is Curse's port
-/// (<see cref="CampSpells"/>) on the CoK layout.
+/// (<see cref="CampSpells"/>) on the CoK layout. Death Knights of Krynn v1.10 has the same rules (unit <c>tpov_0057</c>,
+/// docs/re/dkk-camp.md) on 74 slots and lists of eight levels: the layout gives both.
 /// </summary>
 public sealed class CokCampSpells(SpellTable table)
 {
-    /// <summary>The first slot byte less 1 (record 0x11B + 5·class + level).</summary>
-    public const int SlotBase = 0x11B;
+    /// <summary>The spell levels of one slot list (CoK 5).</summary>
+    public static int Levels(EclCharacter c) => KrynnRecord.LayoutOf(c).Count(CreatureField.ClericSlots);
+
+    /// <summary>The slot byte of a class and level (CoK record 0x11B + 5·class + level), not bounded, as the program's
+    /// index is not.</summary>
+    public static byte SlotByte(EclCharacter c, int cls, int level) => c[Slot(c, cls, level)];
+
+    /// <summary>Where <see cref="SlotByte"/> lies.</summary>
+    public static CreatureRef Slot(EclCharacter c, int cls, int level) =>
+        CreatureField.ClericSlots.PastEnd + (Levels(c) * cls + level - 1);
 
     /// <summary>A cleric's special spells (no slot bytes: <see cref="SlotsLeft"/>'s count by deity).</summary>
     public const int SpecialClass = 2;
@@ -21,9 +30,13 @@ public sealed class CokCampSpells(SpellTable table)
     public const int MageClass = 3;
 
     /// <summary>The cleric level byte and the deity byte (<c>docs/re/cok-records.md</c>: 4 Mishakal, 6 Reorx) the class-2 count reads.</summary>
-    public const int ClericLevelOffset = 0xF9, DeityOffset = 0x5D;
+    public static readonly CreatureRef ClericLevel = CreatureField.Levels, Deity = CreatureField.Deity;
 
     public SpellTable Table { get; } = table;
+
+    /// <summary>A Death Knights member without the caster part (<see cref="DkkRecord"/>): Memorize <c>tpov_0057:0f67</c> refuses it
+    /// ("cannot memorize any spells") before <c>:0664</c> and <c>:09c7</c> run, which would answer unset locals.</summary>
+    private static bool NoCaster(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Dkk) && !DkkRecord.HasCaster(c.Record);
 
     private static int Slots(EclCharacter c) => c.Layout?.Count(CreatureField.SpellsMemorised) ?? 58;
 
@@ -39,12 +52,14 @@ public sealed class CokCampSpells(SpellTable table)
     public byte? SlotsLeft(EclCharacter c, int cls, int level, out byte? count)
     {
         count = null;
+        if (NoCaster(c))
+            return 0;
         int n = Slots(c), first = c.OffsetOf(CreatureField.SpellsMemorised);
         if (cls == SpecialClass)
         {
-            if ((sbyte)c[ClericLevelOffset] <= 0)
+            if ((sbyte)c[ClericLevel] <= 0)
                 return null;
-            byte v = c[DeityOffset] switch { 4 => 3, 6 => 0, _ => 1 };
+            byte v = c[Deity] switch { 4 => 3, 6 => 0, _ => 1 };
             for (int i = 0; i < n; i++)
             {
                 int s = c[first + i] & 0x7F;
@@ -61,7 +76,7 @@ public sealed class CokCampSpells(SpellTable table)
                 k++;
         }
         count = k;
-        byte slot = c[SlotBase + 5 * (sbyte)cls + (sbyte)level];
+        byte slot = SlotByte(c, (sbyte)cls, (sbyte)level);
         if (slot < k)
             k = slot;
         return (byte)(slot - k);
@@ -75,14 +90,14 @@ public sealed class CokCampSpells(SpellTable table)
     /// </summary>
     public int MoonBonus(EclCharacter c, EclMemory memory)
     {
-        if (CokMoons.MoonOf(c) is not { } robe)
+        if (NoCaster(c) || CokMoons.MoonOf(c) is not { } robe)
             return 0;
         int bonus = CokMoons.SpellBonus(CokMoons.Phase(memory, robe));
         if (bonus == 0)
             return 0;
-        for (int level = 1; level <= 5; level++)
+        for (int level = 1; level <= Levels(c); level++)
         {
-            byte slot = c[SlotBase + 5 * MageClass + level];
+            byte slot = SlotByte(c, MageClass, level);
             SlotsLeft(c, MageClass, level, out byte? count);
             if (slot < count)
             {
@@ -100,11 +115,13 @@ public sealed class CokCampSpells(SpellTable table)
     /// </summary>
     public bool HasSlots(EclCharacter c, EclMemory memory)
     {
-        if ((sbyte)c[ClericLevelOffset] > 0 && c[DeityOffset] != 6)
+        if (NoCaster(c))
+            return false;
+        if ((sbyte)c[ClericLevel] > 0 && c[Deity] != 6)
             return true;
         foreach (int cls in (int[])[0, 1, MageClass])
-            for (int level = 1; level <= 5; level++)
-                if (c[SlotBase + 5 * cls + level] != 0)
+            for (int level = 1; level <= Levels(c); level++)
+                if (SlotByte(c, cls, level) != 0)
                     return true;
         return MoonBonus(c, memory) != 0;
     }

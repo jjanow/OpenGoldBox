@@ -105,6 +105,12 @@ public sealed partial class EffectHandlers : ICotabTerrainCalls
     /// </summary>
     public void TerrainCotab(EclCharacter c, bool moved)
     {
+        if (Dkk && Map is { } dkk)
+        {
+            if (c[InPlay] != 0 && dkk.ProbeCotab(c, CombatTables.Center) is var on)
+                TerrainDkk(c, moved, on.Has1E, on.Has1C); // tpov_00c5:0c65; the probe names DKoK's 0x1D and 0x1C so
+            return;
+        }
         if (Cok)
         {
             TerrainCok(c, moved); // tpov_00db:0dc3, EffectHandlers.Clouds.Cok.cs

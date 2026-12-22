@@ -147,7 +147,7 @@ public sealed class ExploreScreen : IScreen
     /// <summary>The Alt-X word of a game without <see cref="IGameContent.Program"/>, compared with the second start word:
     /// PoD's own, CoK's debug word DS:896A (<c>tpov_0088:41e2</c>); null for the others.</summary>
     internal static string? SecondAltXWord(IGameContent content) =>
-        content.ModuleTexts()?.GetValueOrDefault(content.Game == GameProfiles.Cok ? "PartyMsg.DebugWord" : PodAltXWordKey);
+        content.ModuleTexts()?.GetValueOrDefault(content.Game == GameProfiles.Cok || content.Game == GameProfiles.Dkk ? "PartyMsg.DebugWord" : PodAltXWordKey);
 
     /// <summary>Whether Alt-X works: PoR compares ParamStr(1) with its GAME.OVR word (<c>Fight.Password</c>); Curse
     /// (<c>tpov_008d:48d9</c>) compares ParamStr(2) with the debug word DS:8C94 (<c>PartyMsg.DebugWord</c>); PoD

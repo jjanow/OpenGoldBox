@@ -82,11 +82,11 @@ public abstract class DaxGameDirectory : IGameContent
     public int? ScriptDisk(int script) => DiskOf(script);
 
     /// <summary>GEO&lt;disk&gt; block <paramref name="id"/>, or null when absent or not a 1026-byte map. PoD's loader reads
-    /// the planes from offset 2 with the prefix ignored (its blocks' first word is not 0x0400; the importer's
+    /// the planes from offset 2 with the prefix ignored (its blocks' first word is not 0x0400, nor are Death Knights', <c>tpov_00f7:111b</c>; the importer's
     /// <c>MapFromGeo</c> ignores it too).</summary>
     public AreaMap? LoadMap(int disk, int id) =>
         Dax($"GEO{disk}.DAX")?.Block(id) is { Length: PorGeo.BlockSize } b
-            ? Game == Games.GameProfiles.Pod ? new AreaMap(b.AsSpan(2), id) : PorGeo.Parse(b, id)
+            ? Game == Games.GameProfiles.Pod || Game == Games.GameProfiles.Dkk ? new AreaMap(b.AsSpan(2), id) : PorGeo.Parse(b, id)
             : null;
 
     public int? MapDisk(int id) => PorGeo.DiskOf(this, id);
@@ -104,12 +104,15 @@ public abstract class DaxGameDirectory : IGameContent
         return list;
     }
 
+    /// <summary>A monster's record as the engine holds it: the MON&lt;disk&gt;CHA block (Death Knights adds the caster part).</summary>
+    public virtual byte[]? MonsterRecord(int disk, int id) => Dax($"MON{disk}CHA.DAX")?.Block(id);
+
     public MonsterData? Monster(int disk, int id)
     {
         // A profile that does not bank monsters reads MON1 whatever the disk (SotSB, OVR 0x25BDA).
         if (!VmProfile.BankedKinds.Contains("monster"))
             disk = 1;
-        var cha = Dax($"MON{disk}CHA.DAX")?.Block(id);
+        var cha = MonsterRecord(disk, id);
         if (cha is null)
             return null;
         return new MonsterData(cha,
@@ -128,7 +131,7 @@ public abstract class DaxGameDirectory : IGameContent
             ? Game == Games.GameProfiles.Sotsb ? BaseItemTable.FromItemsFile(bytes).WithSotsbTypes()
             // PoD's ITEMS has no header: 2048 bytes, type 0 at offset 0, read whole into DS:94D6 (tpov_0079:0837)
             : Game == Games.GameProfiles.Pod ? new BaseItemTable(bytes).WithPodTypes()
-            : Game == Games.GameProfiles.Cok ? BaseItemTable.FromItemsFile(bytes).WithCokTypes()
+            : Game == Games.GameProfiles.Cok || Game == Games.GameProfiles.Dkk ? BaseItemTable.FromItemsFile(bytes).WithCokTypes()
             : BaseItemTable.FromItemsFile(bytes)
             : null; // SotSB: its arrow, bolt and scroll types (sotsb-party.md section 8)
 

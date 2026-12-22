@@ -12,8 +12,8 @@ namespace GoldBox.Core.Ecl;
 /// </summary>
 public sealed class CokEclMonsters(EncounterHost host)
 {
-    /// <summary>The record byte LOADMON counts (+0xDA, the undead turn index; cok-records.md).</summary>
-    public const int Undead = 0xDA;
+    /// <summary>The record byte LOADMON counts (CoK +0xDA, the undead turn index; cok-records.md).</summary>
+    public static readonly CreatureField Undead = CreatureField.UndeadTurnIndex;
 
     public EncounterHost Host { get; } = host;
 
@@ -34,7 +34,7 @@ public sealed class CokEclMonsters(EncounterHost host)
     {
         int before = Host.State.Monsters.Count;
         Host.LoadMonsterShared(monster, count, picture);
-        if (Host.State.Monsters.Count > before && Host.State.Monsters[before][Undead] != 0)
+        if (Host.State.Monsters.Count > before && Host.State.Monsters[before][CreatureField.UndeadTurnIndex] != 0)
             UndeadCount = (UndeadCount + 1) & 0xFF; // a byte in the program
     }
 
@@ -54,20 +54,21 @@ public sealed class CokEclMonsters(EncounterHost host)
     /// with CoK's offsets, read s220): the MON block (disk DS:5782) copied as 0x199 bytes (a missing block: a message
     /// and the program quits, <c>root:6140</c>; null here), the list pointers +0x143/+0x145, +0xE3/+0xE5 and
     /// +0x17F..+0x186 zeroed, then with DS:5884 = 1 the SPC block as 9-byte effects (next +5) and the ITM block as
-    /// 0x3F-byte items (next +0x2A). No rolls. <paramref name="monster"/> is the content's record and its item and
+    /// 0x3F-byte items (next +0x2A). No rolls. <paramref name="layout"/>: CoK's when not given. <paramref name="monster"/> is the content's record and its item and
     /// effect lists (<see cref="IEncounterData.Monster"/>). HP (+0x197 current, +0x62 maximum) is stored as the block
     /// has it.
     /// </summary>
-    public static EclCharacter? Load(MonsterData? monster)
+    public static EclCharacter? Load(MonsterData? monster, CreatureLayout? layout = null)
     {
         if (monster?.Record is not { Length: > 0 } block)
             return null;
         // (b) heap residue: a block shorter than 0x199 bytes makes the program copy past its end; zero here.
-        var record = new byte[RecordSize];
-        block.AsSpan(0, Math.Min(block.Length, RecordSize)).CopyTo(record);
-        foreach (int o in (int[])[0x143, 0x145, 0xE3, 0xE5, 0x17F, 0x181, 0x183, 0x185])
-            record[o] = record[o + 1] = 0;
-        var c = new EclCharacter(record, RecordSize, CreatureLayout.Cok);
+        layout ??= CreatureLayout.Cok;
+        var record = new byte[layout.RecordSize];
+        block.AsSpan(0, Math.Min(block.Length, record.Length)).CopyTo(record);
+        foreach (var pointer in (CreatureField[])[CreatureField.ItemListPointer, CreatureField.EffectListPointer, CreatureField.NextPointer, CreatureField.CombatPointer])
+            Array.Clear(record, layout.Offset(pointer), 4);
+        var c = new EclCharacter(record, record.Length, layout);
         c.Effects.AddRange(Chain(monster.Effects, EclCharacter.EffectRecordSize, 5));
         c.Items.AddRange(Chain(monster.Items, EclCharacter.ItemRecordSize, 0x2A));
         return c;

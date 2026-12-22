@@ -54,7 +54,7 @@ public static class CharacterView
             : FightItemScreens.ViewEntries(c, venue == Venue.Shop ? FightItemScreens.InShop : (byte)0),
         Sheet = c => SheetRules.Por(new ClientResources(), c, null, null, t.ItemName),
         Recalculate = t.Recalculate,
-        Word = e => e == ViewEntry.Drop && t.Sotsb && venue == Venue.Vault ? "DEPOSIT" : null,
+        Word = e => e == ViewEntry.Drop && (t.Sotsb || t.Dkk) && venue == Venue.Vault ? "DEPOSIT" : null,
         Command = (e, c) =>
         {
             switch (e)
@@ -65,7 +65,7 @@ public static class CharacterView
                 case ViewEntry.Drop when programPage && t.Coins is { } coins:
                     DropMoney(t, c, venue, coins, c);
                     break;
-                case ViewEntry.Drop when t.Sotsb && venue == Venue.Vault:
+                case ViewEntry.Drop when (t.Sotsb || t.Dkk) && venue == Venue.Vault:
                     // SotSB's vault without the venue's page: the same deposit on the Client's own coin list
                     DropMoney(t, c, venue, (_, kinds, words) => OwnCoins(t, c, kinds, words), c);
                     break;
@@ -80,6 +80,9 @@ public static class CharacterView
                     break;
                 case ViewEntry.Cure when t.Sotsb:
                     SotsbCure(t, c);
+                    break;
+                case ViewEntry.Heal when t.Dkk:
+                    DkkHeal(t, c);
                     break;
                 case ViewEntry.Heal:
                     PaladinHeal(t, c);
@@ -263,6 +266,31 @@ public static class CharacterView
         return r;
     }
 
+    /// <summary>Death Knights' View Heal <c>tpov_0092:2f47</c>: the pick from the head of the party, 2 x the paladin's level in
+    /// hit points, only below the most; the day's effect is set either way.</summary>
+    internal static bool DkkHeal(TradeContext t, EclCharacter paladin)
+    {
+        InterfaceRedraw(t);
+        var x = t.CombatTexts;
+        var target = MemberPick.Run(t, x[CombatMsg.ViewHealWhom], PartyHead(t), t.PickMenu, cotabPrompt: true);
+        bool healed = false;
+        if (target is not null)
+        {
+            var fx = t.Effects ?? new EffectHandlers(_ => 0) { Cotab = true, Cok = true, Dkk = true };
+            healed = FightItemScreens.LayOnHandsDkk(fx, paladin, target);
+            RowMessage(t, Cut40(target.Name.ToUpperInvariant() + x[healed ? CombatMsg.ViewHealed : CombatMsg.ViewHealUnaffected]));
+        }
+        t.RosterDrawn();
+        return healed;
+    }
+
+    /// <summary>The vault's Money (<c>tpov_0092:26d0</c>): the current member's coins into the vault.</summary>
+    internal static void Deposit(TradeContext t)
+    {
+        if (t.Current is { } c)
+            DropMoney(t, c, Venue.Vault, t.Coins ?? ((_, kinds, words) => OwnCoins(t, c, kinds, words)), c);
+    }
+
     /// <summary>DS:6524, the party list's head: where Heal's and Cure's pick starts (not the paladin).</summary>
     private static EclCharacter? PartyHead(TradeContext t) => t.Party.Members.Count > 0 ? t.Party.Members[0] : null;
 
@@ -379,7 +407,7 @@ public static class CharacterView
         if (t.Current is not { } member)
             return;
         bool deposit = ItemsPages.SotsbDeposit;
-        ItemsPages.SotsbDeposit = t.Sotsb && venue == Venue.Vault;
+        ItemsPages.SotsbDeposit = (t.Sotsb || t.Dkk) && venue == Venue.Vault;
         try
         {
             ShellItems.Run(new ShellUi(t, t.ViewPage), new ItemsRules
@@ -395,7 +423,7 @@ public static class CharacterView
                         : FightItemScreens.ItemsEntries(c, Context(venue), null, t.Memory ?? new EclMemory());
                 },
                 Row = it => (it[CombatRules.ItemEquipped] != 0 ? "YES " : "NO  ") + t.ItemName(it),
-                Word = e => e == ItemsEntry.Drop && t.Sotsb && venue == Venue.Vault ? "DEPOSIT" : null,
+                Word = e => e == ItemsEntry.Drop && (t.Sotsb || t.Dkk) && venue == Venue.Vault ? "DEPOSIT" : null,
                 Command = (e, c, item, _) =>
                 {
                     ItemsCommand(t, venue, e, c, item);
@@ -526,7 +554,7 @@ public static class CharacterView
         var d = t.Dialog;
         if (!LetGoOnPage(t, c, item))
             return;
-        ushort price = t.CokItemRules ? CokShop.SellPrice(item) : ShopRules.SellPrice(item); // CoK tpov_00a8:2822
+        ushort price = t.CokItemRules ? CokShop.SellPrice(c, item) : ShopRules.SellPrice(item); // CoK tpov_00a8:2822
         BoxText(t, GameText.Cat(GameText.Cat(t.Text[Msg.IllGiveYou], price) + t.Text[Msg.GoldPiecesForYour], t.ItemName(item)));
         if (d.YesNo(t.Text[Msg.IsItADeal]))
         {
@@ -631,6 +659,7 @@ public static class CharacterView
         CokItems.Message.HandsFull => x[CombatMsg.HandsFull],
         CokItems.Message.WrongOrder => x[CombatMsg.CokWrongOrder],
         CokItems.Message.KenderOnly => x[CombatMsg.CokKenderOnly],
+        CokItems.Message.ThiefLevel => x[CombatMsg.DkkThiefLevel],
         _ => null,
     };
 
@@ -643,7 +672,7 @@ public static class CharacterView
     private static void DropOnPage(TradeContext t, EclCharacter c, byte[] item, Venue venue)
     {
         var x = t.CombatTexts;
-        if (t.Sotsb && venue == Venue.Vault)
+        if ((t.Sotsb || t.Dkk) && venue == Venue.Vault)
         {
             // SotSB tpov_0100:136a's D in mode 8: "Your " + name + "will be left in the vault" (CS:1331) in the box, the
             // pause (root:5ff7), no question; the item copied (0x43 bytes) onto the end of the treasure list DS:87C8 and

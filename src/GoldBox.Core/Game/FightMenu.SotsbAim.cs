@@ -53,9 +53,10 @@ public sealed partial class FightMenu
         var list = SotsbAimList(c);
         if (list.Count == 0 || Fight.Geometry is not CombatMap map)
             return false; // the creature itself always passes :1144; an empty list cannot happen in a fight
-        int idx = 0;
-        AimFlight(list[0], list[0]);
-        EclCharacter? cand = list[0];
+        // DKoK tpov_0089:36f2 starts on the creature's remembered target (combat +0xA) when the list has it
+        int idx = Fight.Dkk && Fight.Record(c).Other is { } last ? Math.Max(0, list.IndexOf(last)) : 0;
+        AimFlight(list[idx], list[idx]);
+        EclCharacter? cand = list[idx];
         var at = map.Position(cand);
         bool allowed = true;
         while (true)
@@ -198,7 +199,9 @@ public sealed partial class FightMenu
 
     /// <summary><c>tpov_00c9:353b</c>: the area search's creatures (range 0x7F) that pass <c>:1144</c>.</summary>
     internal List<EclCharacter> SotsbAimList(EclCharacter c) =>
-        FightSearch.Nearby(Fight, c, AimSearchRange).Where(x => AimCanTarget(c, x)).ToList();
+        FightSearch.Nearby(Fight, c, AimSearchRange).Where(x => Fight.Dkk
+            ? MonsterAi.CanTargetDkk(Fight, c, x) // DKoK tpov_0089:36f2 steps over enemies (and itself) only
+            : AimCanTarget(c, x)).ToList();
 
     /// <summary><c>tpov_00c9:2c85</c>'s Target entry (see <see cref="SotsbAim"/>); <paramref name="dist"/> is the path
     /// to the menu's square. No creature is offered only when squares are allowed (the original-bug fix).</summary>

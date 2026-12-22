@@ -13,18 +13,18 @@ namespace GoldBox.Core.Game;
 /// </summary>
 public static class CokTurnUndead
 {
-    /// <summary>The target's row: record +0xDA (signed).</summary>
-    public const int RowOffset = 0xDA;
+    /// <summary>The target's row (signed; CoK record +0xDA).</summary>
+    public static readonly CreatureField Row = CreatureField.UndeadTurnIndex;
 
     /// <summary>
     /// <c>tpov_0088:1397</c>: the column is the cleric level +0xF9 plus the old cleric level +0x101 times
     /// <c>tpov_00f7:0efb</c> (<see cref="CokRecalc.SecondClassActive"/>), a signed byte, + 2 for deity +0x5D = 2; no
     /// clamp (unlike Curse's 9 / 10 bands).
     /// </summary>
-    public static sbyte Column(byte[] cleric)
+    public static sbyte Column(KrynnRecord cleric)
     {
-        sbyte level = (sbyte)(cleric[0xF9] + cleric[0x101] * (CokRecalc.SecondClassActive(cleric) ? 1 : 0));
-        if (cleric[0x5D] == 2)
+        sbyte level = (sbyte)(cleric[CreatureField.Levels] + cleric[CreatureField.LevelsOld] * (CokRecalc.SecondClassActive(cleric) ? 1 : 0));
+        if (cleric[CreatureField.Deity] == 2)
             level = (sbyte)(level + 2);
         return level;
     }
@@ -39,8 +39,8 @@ public static class CokTurnUndead
     }
 
     /// <summary><see cref="Value"/> for <paramref name="cleric"/> against <paramref name="target"/>.</summary>
-    public static sbyte? Value(byte[] table, byte[] cleric, byte[] target) =>
-        Value(table, (sbyte)target[RowOffset], Column(cleric));
+    public static sbyte? Value(byte[] table, KrynnRecord cleric, KrynnRecord target) =>
+        Value(table, (sbyte)target[Row], Column(cleric));
 
     /// <summary>The row limit a turning starts with (<c>tpov_0088:12b7</c>: 0x0D).</summary>
     public const sbyte RowLimit = 13;
@@ -57,7 +57,7 @@ public static class CokTurnUndead
         sbyte best = 0;
         foreach (var e in enemies)
         {
-            sbyte row = (sbyte)e.Record[RowOffset];
+            sbyte row = (sbyte)e[Row];
             if (fight.Record(e)[CombatRecord.Turned] == 0 && row > 0 && best < row && row <= limit)
             {
                 best = row;
@@ -81,6 +81,8 @@ public static class CokTurnUndead
     /// </summary>
     public static bool Run(Fight fight, EclCharacter cleric, CokTurnCalls calls)
     {
+        if (fight.Dkk)
+            return DkkTurnUndead.Run(fight, cleric, calls); // DKoK tpov_0089:119b
         calls.Line(cleric, FightNotice.TurnsUndead);
         fight.Record(cleric)[CombatRecord.TriedTurning]++;
         sbyte limit = RowLimit;
@@ -91,7 +93,7 @@ public static class CokTurnUndead
         bool affected = false;
         while (Target(fight, calls.Enemies(cleric), ref limit, out var t) && count != 0)
         {
-            sbyte v = calls.Table(FightKit.CokTurnUndeadStride * (sbyte)t!.Record[RowOffset] + column);
+            sbyte v = calls.Table(FightKit.CokTurnUndeadStride * (sbyte)t![Row] + column);
             if (roll < Math.Abs((int)v))
             {
                 limit--;

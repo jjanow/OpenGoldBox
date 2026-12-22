@@ -1,0 +1,759 @@
+{
+"tpov_004b:0000": {
+"d": "the clean-up after a fight: one free call less (the list at CoK DS:7111 is gone), no rule in it"
+},
+"tpov_004b:00ec": {
+"d": "end-of-fight cell is rec-area byte +0x2CB (PoD +0x2D); animation id 0x5C (PoD 0x57)"
+},
+"tpov_004b:0264": {
+"d": "ageing after a fight, by race rec 0x20, age rec 0x26: over the limit = dies of age (status 8); within the last 10 years = a warning line. Limits: races 0 and 1 1600 (warn above 1590); 2 325 (315); 3 and 4 525 (515); 5 199 (189); 6 120 (110); race 7 none. PoD reads a table (DS:08E2)"
+},
+"tpov_004b:08af": {
+"d": "the fight menu gets one entry more, \"Yell\" (index 9 -> `00c5:0000`), so View, Speed and End move up one; Turn needs cleric level above 0 or paladin above 2 (current levels), and turns used below DS:DB7D; an unknown entry no longer prints \"That doesn't work\""
+},
+"tpov_004b:0ccc": {
+"d": "builds the menu: \"Yell\" added, shown only for race 5 when DS:C4CE/C4D0 is 0 [?]; Cast needs a caster part (rec 0xC2) and one of 74 slots; Turn by current levels as `08af`"
+},
+"tpov_004b:0ed0": {
+"d": "text in lower case and one constant argument moved; same rule"
+},
+"tpov_004b:10bb": {
+"d": "takes one more argument (the sight limit; the menu passes 0xFF) and hands it on; same steps"
+},
+"tpov_004b:14aa": {
+"d": "game speed is in DS:8C3D (0 to 9), not in the globals area"
+},
+"tpov_004e:0000": {
+"d": "one creature's computer turn: when it has no target it first asks `0089:3cac` for one with the longest range (once at the start, once more after moving); otherwise the same order"
+},
+"tpov_004e:0251": {
+"d": "Turn by the computer: cleric above 0 or paladin above 2 (CoK compares two levels of the old class); starts from undead kind 13"
+},
+"tpov_004e:02b8": {
+"d": "the second try with the other weapon hand test (`005b:03b9`) is gone"
+},
+"tpov_004e:03ee": {
+"d": "74 spell slots at the caster part (PoD 140 in the record); same choice"
+},
+"tpov_004e:04f2": {
+"d": "same steps, local moved"
+},
+"tpov_004e:056c": {
+"d": "clears 74 bytes with one call (PoD 141)"
+},
+"tpov_004e:05d7": {
+"d": "casts only with a caster part and spell flag of the creature (combat +1); chance to skip = 4 x (ranger + paladin + knight + fighter level) percent, then 1d5 <= the spell table's priority byte +0xD. PoD adds the same three levels through the level helper, no knight"
+},
+"tpov_004e:08c6": {
+"d": "steps of the computer: the direction table is read only while the try is below 6 and the state (combat +0x15) below 7 (CoK reads past it); same choice"
+},
+"tpov_004e:0ccc": {
+"d": "only the constant arguments of the target call changed (one parameter more)"
+},
+"tpov_004e:1260": {
+"d": "morale: base = (rec 0x3E x 2) & 0xFF (above 0x66 = 0), against the HP lost in percent, then DS:C4BD against the area byte as CoK; it surrenders when an enemy moves faster than itself and Int is above 5. The remove of effects 0x4A and 0x4B before it is gone; the area byte compare is signed"
+},
+"tpov_004e:151d": {
+"d": "one constant argument more (call parameter); same rule"
+},
+"tpov_0051:04d8": {
+"d": "arena tile for a wall end is also set to 0 at the start (CoK leaves it unset); same table"
+},
+"tpov_0051:06ae": {
+"d": "arena tile for a corner: 7 instead of 0x18 when DS:86E6 is not 0"
+},
+"tpov_0051:0892": {
+"d": "clears the 25 x 50 arena with 0x16 first (1250 bytes from DS:BD7A + 7)"
+},
+"tpov_0051:0a4c": {
+"d": "area byte +0xF3 (PoD +0x32); same rule"
+},
+"tpov_0051:0f00": {
+"d": "tile property compared with 0x25 (CoK 0x16): the tile table is another one (DS:4423)"
+},
+"tpov_0051:107e": {
+"d": "fills with tile 0x45 (CoK 0x17)"
+},
+"tpov_0051:10d7": {
+"d": "the arena is drawn from file set \"a\": once in memory (DS:B58C, B58D say so) it is not read again; the copy goes to a fresh 1257-byte block"
+},
+"tpov_0051:18c2": {
+"d": "with DS:8C50 set the start distance is 2; signed division, same result"
+},
+"tpov_0051:1aa4": {
+"d": "places the creatures: with DS:DB64 (a duel) only creatures in play (rec 0xC8) are placed; the PoD extra tests for status 8 and 9 are gone; the tile under a body is kept"
+},
+"tpov_0051:1e41": {
+"d": "start of a fight: prints \"a battle begins...\", clears the round counter DS:C471 and the fight cells; the CoK loop that logs each creature is gone (monitor output)"
+},
+"tpov_0089:0000": {
+"d": "start of a round: initiative = 1d6 + the Dex reaction, at least 1, - 6 for the surprised side (area byte at DS:0846), 0 when out of range; attacks from rec 0x58. The copy of CoK rec +0xCE into combat +5 is gone; moves = `00cf:1241`"
+},
+"tpov_0089:014f": {
+"d": "damage: backstab factor = (thief level rec 0x4B - 1) / 4 + 2 from the current level only (CoK adds the old class)"
+},
+"tpov_0089:0230": {
+"d": "texts in lower case; \"is dying\" is not said of a creature with flag rec 0x7B bit 8"
+},
+"tpov_0089:0566": {
+"d": "one constant argument changed; same rule"
+},
+"tpov_0089:0860": {
+"d": "free attacks when a creature steps away: a neighbour under effect 6 makes none (new); it needs combat +0x10 = 0 and not helpless as before"
+},
+"tpov_0089:0cc0": {
+"d": "texts in lower case; one parameter more in the call"
+},
+"tpov_0089:0eaf": {
+"d": "one constant argument changed; same rule"
+},
+"tpov_0089:119b": {
+"d": "Turn Undead: level = the better of cleric and paladin - 2; + 2 for deity 2 (rec 0x23); 9 to 13 count as column 9, 14 up as column 10; then minus globals byte +0x1FF (0 when that is larger). Table DS:05A5 + 11 x kind (rec 0x31) + column against one 1d20; an entry of 0 or below destroys, else turned. How many: 1d12, or 1d6 + 6 when the first kind's entry is negative (new). CoK: old classes added, no +0x1FF"
+},
+"tpov_0089:13bc": {
+"d": "one parameter more in the target search (range 0xFF); same choice"
+},
+"tpov_0089:148f": {
+"d": "one screen call is gone; same rule"
+},
+"tpov_0089:1eeb": {
+"d": "one constant argument more"
+},
+"tpov_0089:1ff7": {
+"d": "arena block and spell cell passed as arguments; one constant order; same rule"
+},
+"tpov_0089:27c1": {
+"d": "backstab needs thief rec 0x4B above 0 only (CoK: also an old thief level); position and size tests the same"
+},
+"tpov_0089:28a0": {
+"d": "missile picture by weapon type rec 0x2E: 5, 7, 0xC, 0x1E, 0x42 by direction (0xD up); 2, 3, 6 0x10; 0x36, 0x37 0x11; 0x1C, 0x1D, 0x43 0x15; others 0x14. Fixed numbers (CoK counts up from a base). No rule"
+},
+"tpov_0089:2afe": {
+"d": "same rule, near call"
+},
+"tpov_0089:2b81": {
+"d": "area byte +0x333 set to 1 (PoD +0x35)"
+},
+"tpov_0089:2bee": {
+"d": "takes the arena block and the constants as arguments; the PoD special case \"no target and no square\" is gone"
+},
+"tpov_0089:2dca": {
+"d": "same tests, written another way"
+},
+"tpov_0089:2f3d": {
+"d": "aim menu: same choices; two constant arguments and the arena block passed"
+},
+"tpov_0089:34b3": {
+"d": "one constant argument gone; same rule"
+},
+"tpov_0089:36f2": {
+"d": "arena block passed; same rule"
+},
+"tpov_0089:3888": {
+"d": "aim menu loop: the PoD line for the name under the cursor is gone; same choices"
+},
+"tpov_0089:3cac": {
+"d": "choose a target for the computer: one parameter more (the \"even out of sight\" flag), otherwise CoK's search"
+},
+"tpov_0089:3fd5": {
+"d": "worth of a spell on one creature (computer casting), PoD's shape with these cases: wrong side -10; 0x69, 1 (bless) not when it has effect 1 or an enemy is adjacent; 0x2A not when the caster has 0x31; 3, 0x3A, 0x47, 0x35 when HP below maximum; 4 race below 7 or flag 0x7A bit 0x10; 10, 0x6A flag 0x7A bit 2 or rec 0x29 = 1; 0xF, 0x41 not with 0x11; 0x15 HD below 5 and no 0x60, 0x35; 0x17, 0x31 race below 7 and no 0x61, 0x34; 0x25 with 0x21; 0x2B, 0x68 with 0x24; 0x2F, 0x40, 0x4A, 0x6C no 0x4C, else -10; 0x33 no 0x41; 0x4C, 0x38 not flag 0x7B bit 8; 0x3D, 0x5E no 0x61; 0x44 no 0x63; 0x51, 0x6F flag 0x7A bit 2; 0x52 no 0x50; 0x54 no 0x5C; 0x5B HD below 6; others: no effect of the spell's own kind. Then 0 when it has 0x3B (spell level below 5) or 0x3F (below 4), or magic resistance above 50"
+},
+"tpov_0089:43ea": {
+"d": "arena block passed; same rule"
+},
+"tpov_0089:44f8": {
+"d": "area spell for the computer: spell 0x6C (PoD 0x73) and box size 9 (PoD 18); the PoD command-line test is gone; same count of friends and foes"
+},
+"tpov_0089:4a25": {
+"d": "leadership chance by knight order rec 0x22: 1 = 20, 2 = 40, 3 = 80 percent, + 5 for each Charisma point (rec 0x1B) above 13; no order (0) leaves the base unset. PoD: by paladin level: 0, 20, 40, then 80"
+},
+"tpov_0089:4acf": {
+"d": "leadership: each knight (rec 0x4C above 0, ready, player-run) tries `4a25` on each computer-run party member with Int above 3; a success hands it to the player for the fight. New: a box \"Using leadership ability\", \"X leads Y\", wait for a key"
+},
+"tpov_00e9:06d9": {
+"d": "menu bar: local moved, no rule"
+},
+"tpov_00e9:085d": {
+"d": "the test of a globals byte (+0x23) is gone; menu bar, no rule"
+},
+"tpov_00e9:0907": {
+"d": "menu bar: local moved, no rule"
+},
+"tpov_00e9:0940": {
+"d": "menu bar: local moved, no rule"
+},
+"tpov_00e9:0825": {
+"d": "inner part of the menu bar routine (a nested procedure), no rule"
+},
+"tpov_0089:1e44": {
+"d": "inner part of `0089:1eeb` (a nested procedure) by its frame use [?]"
+},
+"tpov_00fd:0545": {
+"d": "same line walk; one constant test written another way"
+},
+"tpov_002f:014a": {
+"d": "results go to byte cells, operand width byte DS:C696 passed to the write"
+},
+"tpov_002f:01fb": {
+"d": "operand width byte (DS:C695) passed to the write; same rule"
+},
+"tpov_002f:025d": {
+"d": "operand width byte (DS:C695) passed to the write; same rule"
+},
+"tpov_002f:038f": {
+"d": "SETUPMON: file group 4 for the picture (CoK 3), the group's block kept in DS:C610; distance and maximum are bytes in the area block (+0x2C0, +0x2C1)"
+},
+"tpov_002f:0472": {
+"d": "LOADMON: each copy of the monster also gets its own copy of the caster part (0xDC bytes, rec 0xC2), or 0 when it has none"
+},
+"tpov_002f:096c": {
+"d": "0xFF takes the picture away (full redraw only outside mode 4); below 0x70 small picture; from 0x70 up big picture, 0x70 itself = the overland map (CoK 0x79). The body-picture branch (CoK cell +0x5C2) is gone"
+},
+"tpov_002f:0a3b": {
+"d": "operand width byte (DS:C695) passed to the write; same rule"
+},
+"tpov_002f:0bed": {
+"d": "clears 6 bytes with a fill call; same rule"
+},
+"tpov_002f:0daa": {
+"d": "LOADFILES: one constant argument is 0 (CoK 1); the wall set numbers go the same way"
+},
+"tpov_002f:0f3f": {
+"d": "operand width byte (DS:C696) passed to the write; same rule"
+},
+"tpov_002f:0fb2": {
+"d": "GETTABLE: width bytes passed on both reads"
+},
+"tpov_002f:1018": {
+"d": "SAVETABLE: width byte (DS:C694) passed to the write"
+},
+"tpov_002f:1068": {
+"d": "VMENU: width byte (DS:C694) passed to the write; same rule"
+},
+"tpov_002f:11fd": {
+"d": "HMENU: called with 0 (opcode 0x2B) or 1 (opcode 0x31): 1 prints \"what do you do\" above first. The \"PRESS BUTTON\" special case for a single entry is gone; the answer goes out with the width byte"
+},
+"tpov_002f:1376": {
+"d": "CLRMON: clears 12 bytes of pool cells (CoK 0x1C)"
+},
+"tpov_002f:13e4": {
+"d": "the four CHKPARTY results are written with their width bytes DS:C696 to C699"
+},
+"tpov_002f:16ec": {
+"d": "COMBAT: with no monsters loaded: globals +0x200 = 1 vault, area +0x36C = 1 shop, area +0x2E2 (cell DS:0850) = 1 temple, else after-combat; each flag is cleared first. Shop and temple redraw only when globals +0xE6 is set. After a fight outdoors picture 0x70 comes back"
+},
+"tpov_002f:1933": {
+"d": "3 money operands go to the pool as steel, gems, jewelry (DS:BE58, BE5C, BE60); the 4th is a count n, then n template ids; row DS:A2B9 + 17 x id, first byte 0xFF is skipped. PoD's id 255 = random item is gone; CoK's 8-operand form is another routine"
+},
+"tpov_002f:1b5f": {
+"d": "colours passed as arguments; no rule"
+},
+"tpov_002f:1b9e": {
+"d": "clears 6 bytes with a fill call; one screen call gone"
+},
+"tpov_002f:1c90": {
+"d": "DELAY: waits 600 ms units through `root:94cc` (CoK: a wait by the speed setting)"
+},
+"tpov_002f:1ca2": {
+"d": "text only"
+},
+"tpov_002f:2177": {
+"d": "SPELL: 74 slots at the caster part; members without one, or not in play (rec 0xC8 = 0), are passed over; both answers written with width bytes"
+},
+"tpov_002f:2294": {
+"d": "keys: 0x2DCB view refresh `0041:1dd9` (CoK 0x2E10); 0xB203 sound; 0xC01E step `0041:1971`; 0xC018 wall ahead (only where globals $4BE6 = 0); 0x6803 next picture frame. As CoK otherwise; CoK's body-picture work at the refresh is gone (keys as survey-dkk.md section 3.2)"
+},
+"tpov_002f:237e": {
+"d": "the overland test is a byte (globals +0x1F7 = 1)"
+},
+"tpov_002f:23dd": {
+"d": "PROGRAM: 0 opens the hall menu `0061:010b`; the overland test is a byte; a redraw only when DS:8C5B is 0"
+},
+"tpov_002f:25f1": {
+"d": "opcode 0x41: members not in play get nothing; after the award rec 0xC6 = \"can train\" (`00cf:38c7`); the CoK test of +0x189 is this one"
+},
+"tpov_002f:279f": {
+"d": "one operand: prints \"this is recorded as journal entry N.\" and waits for a key. As PoD, colours passed. CoK has no 0x1F"
+},
+"tpov_002f:2878": {
+"d": "1 to 6 = sound, the byte at DS:0001 + n; 0x80 up = music piece n & 0x7F; else nothing. PoD: 1 to 14 and another table. (CoK's 0x2C is PARLEY, not this)"
+},
+"tpov_002f:28d2": {
+"d": "one operand, the stock list 1 to 8 (0 or above 8 = 1): empties the item list, copies the ids first ... first + count - 1 (first DS:0007 + n, count DS:000F + n, ids DS:0017 + index; rows of 17 bytes DS:A2B9; first byte 0xFF is skipped), each unidentified name bits cleared (& 0xF8), then opens the shop `003e:06f3`. PoD: lists of first and last, 11 lists, rows from a file"
+},
+"tpov_002f:2a54": {
+"d": "dispatcher: numbers and handlers as survey-dkk.md section 3.1; against CoK 0x1F exists, 0x1D, 0x22, 0x23, 0x27, 0x29, 0x2C, 0x31, 0x3C go to other routines"
+},
+"tpov_002f:2e06": {
+"d": "area loop, same order as CoK: load the script (globals +0xF2; 0x10 when none, or 2 in the demo mode DS:8C50), start vectors, then menu, camp on answer 4, encounter vectors, step vectors. New: DS:8C5B set = leave the step parts; in the demo mode the start vector runs once, everyone is removed and the loop ends"
+},
+"tpov_0041:0136": {
+"d": "the operand's width byte (DS:C693 + number) goes to the cell read; same rule"
+},
+"tpov_0041:01c1": {
+"d": "script start: the rest cells (+0x2D2, +0x2D3) are bytes of the area block; CoK's +0x5C2 = 0xFF is gone"
+},
+"tpov_0041:0313": {
+"d": "script file by disk side: file \"1\" when DS:98A2 = 5, else by number; colours passed"
+},
+"tpov_0041:03f2": {
+"d": "also hands back the caster part's pointer of the record it made (one parameter more)"
+},
+"tpov_0041:0515": {
+"d": "encounter picture: the body picture branch (CoK +0x5C2) is gone; 0xFF for each of the three pictures means \"none\""
+},
+"tpov_0041:073a": {
+"d": "new: read of a VM cell in the $7xxx creature view on DKoK's record (offsets by the new layout); CoK `tpov_004e:07d9` has the same place"
+},
+"tpov_0041:0a9a": {
+"d": "new: write of a VM cell in the creature view: number - 0x1B picks the field; spell slots only with a caster part; CoK's was number - 0x20"
+},
+"tpov_0041:0bc1": {
+"d": "write of a VM cell: width 1 or 2 bytes by the last argument; areas $4B00 (+0xB500), $7C00 (+0x8400), $7A00 (+0x8600), $8000 are byte arrays (CoK words)"
+},
+"tpov_0041:0d85": {
+"d": "read of a VM cell: width by the operand; $4CF8 always gives 1; the same areas as bytes"
+},
+"tpov_0041:0f16": {
+"d": "text into VM cells: one byte a cell (CoK a word)"
+},
+"tpov_0041:12c7": {
+"d": "cells are bytes (CoK words); same rule"
+},
+"tpov_0041:152d": {
+"d": "also counts the reads in a counter argument; answer set to 0 first"
+},
+"tpov_0041:1631": {
+"d": "globals byte +0x1F7 (PoD +0x21); two parameters more"
+},
+"tpov_0041:171a": {
+"d": "one constant is 1 (PoD 0); parameters more"
+},
+"tpov_0041:1b48": {
+"d": "how many operands to skip for an opcode in a false IF: 1 for 1, 2, 0xA, 0xE, 0x11, 0x12, 0x1F, 0x20, 0x2C, 0x2D, 0x32, 0x34, 0x36, 0x38, 0x39, 0x3C, 0x3F, 0x40; 2 for 3, 8, 9, 0xF, 0x10, 0x41; 3 for 4 to 7, 0xB, 0xC, 0x21, 0x28, 0x2A, 0x2F, 0x30, 0x35, 0x37, 0x3B; 4 for 0x14; 5 for 0x2E; 6 for 0x1E. 0x22, 0x23, 0x27, 0x29 (CoK 2, 4, 8, 14) are not in the list: only the opcode byte is skipped [?] (an original bug if a script does it)"
+},
+"tpov_0041:1dd9": {
+"d": "one constant argument more"
+},
+"tpov_0032:000e": {
+"d": "vault: game mode 7 while open (PoD 10); reads the vault, then View, Take, Pool, Deposit (coins), Items, Exit; writes tmpVault.dat at the end. PoD's extra screen redraws are gone"
+},
+"tpov_0038:00ab": {
+"d": "new and empty: a call of the temple list that does nothing (PoD `tpov_004c:00c4`)"
+},
+"tpov_0038:00b0": {
+"d": "temple cures as PoD (1d8; 2d8 + 1; 3d8 + 3; Heal: all but 1d4); Heal removes only effect 0x21, no longer 0x44, and does Strength and Dexterity again (`00c5:16d8`); the message call is gone"
+},
+"tpov_0038:01fc": {
+"d": "Raise Dead: only status 1 or 6, and race rec 0x20 above 1; the PoD special case for status 8 is gone; works through spell 0x4B"
+},
+"tpov_0038:045f": {
+"d": "Restoration: for a level (rec 0x45..) below the old one (rec 0x4D..) of 8 classes (PoD 7); through spell id 0x11 (PoD 0x66)"
+},
+"tpov_0038:04e2": {
+"d": "text cut only (\"how can we help yo\")"
+},
+"tpov_0038:07d3": {
+"d": "temple menu through the menu bar `00e9:0f1b` (answers are indexes); entries Take and Share only with pooled money; same services"
+},
+"tpov_003b:0000": {
+"d": "experience of the loot: steel x 2, gems x 250, jewelry x 2200; the copper, silver, bronze lines (/100, /20, /10) are gone; monsters' own coins are 3 kinds; a duel gives hit dice (rec 0x30) x 100"
+},
+"tpov_003b:02fa": {
+"d": "award to one member: afterwards rec 0xC6 = \"can train\" (`00cf:38c7`)"
+},
+"tpov_003b:0506": {
+"d": "after a fight: 19 effects (list DS:455D) are taken off each member (CoK 11); status and award steps the same"
+},
+"tpov_003b:09b7": {
+"d": "texts in lower case; the bank fee lines are gone; clears 12 bytes of pool cells"
+},
+"tpov_003b:0dfc": {
+"d": "text only"
+},
+"tpov_003b:0eed": {
+"d": "\"treasure left\" question: Detect Magic spell slots 5, 0xB, 0x4D and 0x67 looked for in 74 slots of the caster part; text changed"
+},
+"tpov_003b:11bc": {
+"d": "clears 12 bytes (cell count), same rule"
+},
+"tpov_003b:1318": {
+"d": "after combat: the \"treasure left\" question only when DS:84C2 or 84C3 is set; two calls of CoK (`0047:1618`, `0047:185f`) are gone [?]; same order otherwise"
+},
+"tpov_003e:0000": {
+"d": "text \"Pooled Funds:\" and 40-character lines; same sums"
+},
+"tpov_003e:00b1": {
+"d": "price cell is area byte +0x36D (PoD +0x27); same formula"
+},
+"tpov_003e:033b": {
+"d": "price cell is area byte +0x36D (PoD +0x27)"
+},
+"tpov_003e:0453": {
+"d": "price cell is area byte +0x36D (PoD +0x27); same formula"
+},
+"tpov_003e:06f3": {
+"d": "clears 12 bytes with a fill call; same rule"
+},
+"tpov_0092:006e": {
+"d": "View sheet: levels from rec 0x45 only, prints \"0\" when no class has a level; the old-class levels in brackets are gone"
+},
+"tpov_0092:0751": {
+"d": "hit and damage lines read rec 0xD0, 0xD2 and `00cf:13e8`; same sums"
+},
+"tpov_0092:0c66": {
+"d": "View menu: in a fight a redraw first; Cast only with a caster part; money entries from coin kind 4 to 6; \"Heal\" instead of \"Lay\"; mode 7 is the vault"
+},
+"tpov_0092:0ffa": {
+"d": "Items page: Exit is an entry; mode 7 is the vault; PoD's two tests of globals +0x13 gone; same commands"
+},
+"tpov_0092:1717": {
+"d": "Ready: a mage scroll (type 0x27) needs the matching robe (rec 0x24 and item flag 0x20 or 0x10) or thief level 10; a thief of level 1 to 9 gets the new refusal \"Thief Level Too Low\" (6), others 4"
+},
+"tpov_0092:16a5": {
+"d": "inner table part before `1717` (the bytes are data read as code)"
+},
+"tpov_0092:1aff": {
+"d": "Halve: in a fight an item of a monster (combat +0x13 = 1) gets its new half from plain memory, not from the party item pool; same split"
+},
+"tpov_0092:1dd7": {
+"d": "use of an item: the scroll test is one routine, `00a3:547c` (CoK: a list of level helpers); a scroll read by one who is neither cleric nor mage: thief level 10 up, 1d100 <= 75, else it fails"
+},
+"tpov_0092:2077": {
+"d": "sale: offer = half the price; the charge rule (types 0x1E and 0xC by count / 20) is gone; \"is it a deal?\"; full purse sends the money to the pool"
+},
+"tpov_0092:21d3": {
+"d": "Id for 100 steel: paid from the owner's steel (rec 0x3F), else from pool plus own together; one yes / no key from DS:57C0"
+},
+"tpov_0092:2d2a": {
+"d": "sets the menu index first; same list"
+},
+"tpov_0092:2e95": {
+"d": "may lay on hands: the PoD test of record byte +0x15B and of its level helper are gone; the rest is the same"
+},
+"tpov_0092:2ee0": {
+"d": "new: may cure disease: class rec 0x21 = 3 (paladin), not in a fight, status 0, cures left rec 0x25 above 0"
+},
+"tpov_0092:2f47": {
+"d": "heals 2 HP a paladin level (rec 0x48), as PoD; constant arguments changed"
+},
+"tpov_0092:3018": {
+"d": "new: asks for a party member, then does the ability on it (View menu's Heal and Cure)"
+},
+"tpov_009d:0149": {
+"d": "coin window: colours come from cells DS:43F1, 43F2, 43F5; same rule"
+},
+"tpov_009d:03b9": {
+"d": "coin kinds 4 to 6 only (steel, gems, jewelry; words at rec 0x3F); same rule"
+},
+"tpov_009d:04dc": {
+"d": "coin kinds 4 to 6 only; share: the same division and remainder"
+},
+"tpov_009d:09e4": {
+"d": "coin row: Gems = 5, Steel = 4, Jewelry = 6 (PoD 1, 0, 2)"
+},
+"tpov_009d:0ac4": {
+"d": "Take: kinds from 4; the list answers by index; \"How many\" limit is the same"
+},
+"tpov_009d:0d6e": {
+"d": "\"is there money in the pool\" from coin kind 4"
+},
+"tpov_009d:0dc2": {
+"d": "Appraise: gems 1d100: 1-25 5, 26-50 25, 51-70 50, 71-90 250, 91-99 500, 100 2500; jewelry: 1-10 50 + r(450), 11-20 100 + r(500), 21-40 150 + r(750), 41-50 250 + r(1250), 51-70 500 + r(2500), 71-90 1000 + r(3000), 91-100 1000 + r[?]. The highest range's constant is not readable in the listing. Sell or Keep (an item of type 0x2F while fewer than 16 are carried)"
+},
+"tpov_0054:00d4": {
+"d": "the bump sound call is gone; the step half-turn is bit 0 of DS:71BE"
+},
+"tpov_0054:018e": {
+"d": "outdoor position in area bytes +0xF0, +0xF1 (PoD +0x16, +0x17); same rule"
+},
+"tpov_0054:0257": {
+"d": "explore commands: area bytes moved; sound 2 (PoD 3) and picture DS:4314 on a turn; the map's half-turn bit DS:71BE; same time costs"
+},
+"tpov_0054:06ec": {
+"d": "one text argument more; the redraw is `00f2:05e7`; same order"
+},
+"tpov_0057:0023": {
+"d": "needs a caster part and a creature in play; 74 slots"
+},
+"tpov_0057:01a6": {
+"d": "word check at the start: undoes one hidden text of a row (82 bytes at DS:037C, letter = byte + 0x28 + length); CoK the same with other tables and + 0x46. No rule"
+},
+"tpov_0057:0337": {
+"d": "word check at the start: picks 1 of 5 rows (CoK 25) and one of its questions; no \"rule book, page\" line. No rule"
+},
+"tpov_0057:0664": {
+"d": "camp Magic: 74 slots at the caster part; slot table 8 a kind (CoK 5)"
+},
+"tpov_0057:07ff": {
+"d": "text only"
+},
+"tpov_0057:09c7": {
+"d": "slot display: spell levels 1 to 8 (CoK 5) for each kind; headings Cleric, Druid, Special, Magic-User, Bonus; no window for a member without a caster part"
+},
+"tpov_0057:0e9b": {
+"d": "sorts 74 slots at the caster part; same order"
+},
+"tpov_0057:0f67": {
+"d": "Memorize: 74 slots; \"cannot memorize any spells\" for a member without a caster part; the \"memorize these?\" question only when something was picked"
+},
+"tpov_0057:115d": {
+"d": "Scribe: yes / no keys from cells; texts in lower case; slot table 8 a kind"
+},
+"tpov_0057:15aa": {
+"d": "names of the effects shown: another id list (up to 0xA direct, 0x3B, 0x3F, then own texts: 2 \"olin's quaterstaff\", 4 Dispel Evil, 9 Boots Of Speed, 0x3C iron skin, 0x44 enfeebled, 0x45 invisible to animals and others); display only"
+},
+"tpov_0057:1a34": {
+"d": "camp Alter menu: always 5 entries (PoD hides one by cells +0x2A, +0x2B)"
+},
+"tpov_0057:1f14": {
+"d": "text and yes / no keys only"
+},
+"tpov_0057:20d3": {
+"d": "speed setting in DS:8C3D; same limits 0 and 9"
+},
+"tpov_0057:21df": {
+"d": "entry number kept in DS:C0F7; the PoD test of +0x1F is gone; Exit to DOS as before"
+},
+"tpov_0057:22a9": {
+"d": "FIX takes only members in order who have a caster part"
+},
+"tpov_0057:22db": {
+"d": "FIX, what is memorised: ids 3 and 0x3A = 2d8 + 1; 0x47 = 3d8 + 3; 0x35 = 4d8 + 5 (and counted as a Heal kind); counts of 0x43, 0x4B, 0x2B or 0x59, 0x42, 0x25. CoK knows only Cure Light (1d8)"
+},
+"tpov_0057:2450": {
+"d": "inner part of `0057:2537` / FIX: rolls the healing for the free slots (1d8; 2d8 + 1; 3d8 + 3; 4d8 + 5) [?]; not a routine of its own"
+},
+"tpov_0057:2537": {
+"d": "FIX, what could be memorised (Wis rec 0x15 above 3): slots at caster part +0xBC and +0xC5 (15 and 30 minutes a slot), then +0xBF, +0xC0, +0xC1. CoK: record +0x11C family, without +0xC5"
+},
+"tpov_0057:26be": {
+"d": "inner part of `0057:2537` (the loop end and the time sum) [?]; not a routine of its own"
+},
+"tpov_0057:2779": {
+"d": "FIX, slots for the special cures from the caster part, with minutes a spell: cleric level 6 (+0xC1) 90, +0xD9 90, level 5 (+0xC0) 75, level 4 (+0xBF) 60, level 3 (+0xBE) 45 (counted for two cures), +0xD7 45. PoD: record offsets and one more kind"
+},
+"tpov_0057:2a73": {
+"d": "FIX, uses the counted spells on each member: first on effect 0x3D (removes 0x21 too); status 7 -> 1 HP; effect 0x37 (poison); status 6 and race above 2 -> 1 HP, constitution - 1, HP maximum lowered for the lost constitution bonus; effect 0x24 (through `00a3:311b`); effect 0x21. That last one is removed from the current creature DS:A2C2, not the member in the loop (original bug, seen in the listing). PoD's Restoration step is gone"
+},
+"tpov_0057:2ebc": {
+"d": "FIX, counts who needs what (as `2a73`); without PoD's lost-level count"
+},
+"tpov_0057:2fd4": {
+"d": "FIX main routine: without the Restoration part of PoD; same loop"
+},
+"tpov_0057:3106": {
+"d": "camp menu: index answers through the menu bar; \"the party makes camp\"; same commands"
+},
+"tpov_009a:0000": {
+"d": "clock: hour, day digits as bytes; screen places moved; same carry"
+},
+"tpov_009a:0145": {
+"d": "effect timers: the next node is read before the timer is run down; same rule"
+},
+"tpov_009a:042e": {
+"d": "clears DS:C463 (recalculate) at the start"
+},
+"tpov_009a:0523": {
+"d": "time cells are bytes; same rule"
+},
+"tpov_009a:081d": {
+"d": "one cell write gone; no rule"
+},
+"tpov_009a:0912": {
+"d": "text only"
+},
+"tpov_009a:09b9": {
+"d": "memorising while resting: nothing when DS:C46F is set; only members in play with a caster part; 74 slots"
+},
+"tpov_009a:0aa3": {
+"d": "rest step healing or learning: skipped when DS:C46F is set or without a caster part"
+},
+"tpov_009a:0d51": {
+"d": "rest loop: every 5 minutes: when area byte (cell DS:0848, +0x2D2) is not 0, the counter DS:8C58 + 1; at that number it goes to 0 and 1d100 <= +0x2D3 (cell DS:084A) breaks the rest. CoK: the same with word cells +0x5A4, +0x5A6; other lines are the yes / no key"
+},
+"tpov_0061:010b": {
+"d": "party menu: index answers; a disabled entry is looked up by its text; same commands"
+},
+"tpov_0061:05c7": {
+"d": "creation: menus answer by index; class = table DS:7423 + 15 x race + row; classes 2, 6 and 14 get no caster part (rec 0xC2 = 0), others a cleared one of 0xDC bytes. The dice and tables are for lane R [?] (only the diff read)"
+},
+"tpov_0061:25d4": {
+"d": "Modify: allowed only at the start experience (rec 0x62 equals the start values); a race 3 paladin (class 3) keeps Charisma 17 or more; 18/xx for fighter, knight, paladin, ranger; PoD's command-line word is gone; spells only with a caster part"
+},
+"tpov_0061:343c": {
+"d": "Add: sources \"Death Champions Exit\"; \"already in the party\" compares one experience byte more (rec 0x61); \"too many rangers in your party\""
+},
+"tpov_0061:42d4": {
+"d": "same, near call"
+},
+"tpov_0061:43b6": {
+"d": "training: the race's class limit is a table (DS:82D4 + 8 x race + class) for all classes (CoK: cases in code); experience table row of 51 levels (204 bytes); a second mode DS:C46A raises experience to the next level by itself [?]"
+},
+"tpov_0061:4bea": {
+"d": "new: starting kit by the first class that fits: knight, then fighter / ranger / paladin, thief, cleric, mage; up to 4 items from DS:058B (thief-cleric: own first item DS:059C); readied except item 0x5B",
+"role": "starting kit of a new character"
+},
+"tpov_0061:4da1": {
+"d": "knight changes order: when experience is short for the level in the new order, level - 1; HP lost = rolled HP rec 0x6C / (level + 1) + the Constitution bonus, but from level 10 up a fixed 2; then recalculation and rec 0xC6"
+},
+"tpov_0061:4ea4": {
+"d": "training hall for knights: texts \"knight of the ... \", \"is too inexperience\"; menu \"Change Exit\" by index; same tests [?] (only the diff read)"
+},
+"tpov_0061:52cd": {
+"d": "mouse and joystick setup, no rule"
+},
+"tpov_0061:58ec": {
+"d": "joystick calibration, no rule"
+},
+"tpov_00cf:02b1": {
+"d": "inner part of `00cf:0e46` (item loop's helper) [?]; not a routine of its own"
+},
+"tpov_00cf:047f": {
+"d": "item name: \"Yes\" and \"No\" one blank shorter; name table moved"
+},
+"tpov_00cf:0e01": {
+"d": "helpless kinds: 3 effect ids from DS:455A (CoK 4)"
+},
+"tpov_00cf:0e46": {
+"d": "recalculation: coins weigh from kind 4 to 6; armour limit then load limit then haste (`1241`); CoK's THAC0 and level part with old classes is not here any more (in `00e5:050b`)"
+},
+"tpov_00cf:1241": {
+"d": "movement: base rec 0x2F, armour (`0246`), load (`03eb`: above 512 9, 768 6, 1024 3), effect 0x27 x 2, 0x2A / 2, effect 9 x 2 (PoD 0x4A); + area byte (cell DS:0862) for the party; the answer is twice that. PoD's lowest-limit test on that byte is gone"
+},
+"tpov_00cf:17c4": {
+"d": "a cast spell's slot is not emptied but gets bit 0x80 (used: can be learned again); 74 slots at the caster part"
+},
+"tpov_00cf:1824": {
+"d": "error texts only; free call changed"
+},
+"tpov_00cf:24bc": {
+"d": "waits 5 units (4 + 1), text row 0x18; no rule"
+},
+"tpov_00cf:2715": {
+"d": "text only"
+},
+"tpov_00cf:2913": {
+"d": "arena block passed; same count"
+},
+"tpov_00cf:2c33": {
+"d": "new, caster level of a creature (argument) for a spell kind: cleric the better of cleric and knight; druid ranger - 7; mage the better of mage (with the moon) and ranger; kind 4 = 12; none = 6; spell 0x2F with effect 0x4E = 15; an item in use = 6 (DS:C447). CoK `00e6:29fe` adds the old classes"
+},
+"tpov_00cf:3326": {
+"d": "text only"
+},
+"tpov_00cf:382c": {
+"d": "experience table row of a class: cleric 0 or 1 (deity above 4), fighter 2, knight 3 to 5 by order, ranger 6, mage 7 or 8 by robe, thief 9, and new: paladin 10"
+},
+"tpov_00cf:38c7": {
+"d": "\"can train\": for one of 8 classes (PoD 7) level below 18, experience enough for the next level, below the race limit table DS:82D4 (PoD: cases in code)"
+},
+"tpov_00cf:39bd": {
+"d": "same animation, one constant"
+},
+"tpov_00cf:3c02": {
+"d": "the creature comes as an argument (CoK: the current one); one class test takes 3 as well as 7"
+},
+"tpov_00e5:0000": {
+"d": "spell slots, by class level: cleric 2 up (table by deity above 4), knight from 6 (not order 1), paladin from 9 (4 levels), ranger from 8 (druid 4 levels and mage 4), mage by robe (8 levels); known spells set for each level with slots; nothing without a caster part; row of 204 bytes. No old classes"
+},
+"tpov_00e5:050b": {
+"d": "to-hit base rec 0x1F from the table at DS:71F2 (row of 19 levels a class), + 1 for deity 3, or deity 6 with race 3 or 4; attacks rec 0x57 (halves): fighter, knight, paladin 3 from level 7 and 4 from 13; ranger 3 from 8 (CoK: no second step, paladin apart); hit dice rec 0x30 = the highest level; items of a forbidden class are put away. Calls `0000` (slots), `08ff` (saves) and `0b3d` (thief skills), which have their own rows"
+},
+"tpov_00e5:071e": {
+"d": "bonus slots by Wisdom; nothing without a caster part; tables 8 levels wide"
+},
+"tpov_00e5:08ff": {
+"d": "saving throws: the best of the current classes (90 bytes a class, CoK 60); the old-class part is gone"
+},
+"tpov_00e5:0b3d": {
+"d": "thief skills = table by level (DS:72AB) + race (DS:7343) + Dexterity (DS:734E); PoD's cap at level 18, the item test and the race \"not allowed\" test are gone"
+},
+"tpov_005a:0000": {
+"d": "list for Add: clears 46 bytes first; one constant argument more; same list"
+},
+"tpov_005a:0443": {
+"d": "own save folder and CoK's (\"c.o.k. save disk\"); PoD's third source is gone"
+},
+"tpov_005a:0abc": {
+"d": "save a character: writes \".pc\" and the caster part apart; texts changed; same confirm rule"
+},
+"tpov_005a:10d7": {
+"d": "load a character: own files (.jnk, .eff) or CoK's (.stf, .sfx) by DS:C468; CoK records are converted field by field: see lane X"
+},
+"tpov_005a:19a2": {
+"d": "monster loader: also reads MON<n>WIZ (0xDC bytes, the caster part) and links it at rec 0xC2, 0 when there is none"
+},
+"tpov_005a:1d02": {
+"d": "one constant argument more"
+},
+"tpov_005a:1ef0": {
+"d": "load a game: \"load from where?\" own save (.pty, .gam) or CoK's (.dat); then each member; conversion: see lane X"
+},
+"tpov_005a:2808": {
+"d": "save a game: slots A to J by index; .pty of 0xA08 bytes (CoK 0x1408)"
+},
+"tpov_005a:2e1d": {
+"d": "vault: with no file the pool gets steel = word at globals +0x133 x 100; else the money (12 bytes) and the items (0x3F each) from tmpVault.dat or the letter's file. PoD: no such start money, one source more"
+},
+"tpov_005a:302d": {
+"d": "texts in lower case; one screen call gone"
+},
+"tpov_0102:036c": {
+"d": "a loop of 3 (PoD 5): sizes of icons"
+},
+"tpov_0102:073d": {
+"d": "a loop of 3 (PoD 5): sizes of icons"
+},
+"tpov_0102:0b0e": {
+"d": "CoK's extra test \"status 10\" is gone"
+},
+"tpov_0102:0e33": {
+"d": "the cloud squares are tiles 0x1D and 0x1C (CoK 0x1E and 0x1D); a cloud square now also counts for the step cost and the tile answer, in CoK not"
+},
+"tpov_0102:0fbd": {
+"d": "a creature falls: the tile under it is asked from `152e`; bodies of monsters are not kept; shorter wait [?] (only the diff read for the end)"
+},
+"tpov_0061:2394": {
+"d": "texts and yes / no keys only; same rule"
+},
+"tpov_0061:249a": {
+"d": "local moved; same rule"
+},
+"tpov_0092:1a28": {
+"d": "Join: with no owner pointer DS:A2BE it takes the current creature DS:A2C2; one argument more",
+"role": "Join items"
+},
+"tpov_0092:23a0": {
+"d": "Trade money: coin kinds from 4; the list answers by index, Esc gives nothing; same rule",
+"role": "Trade money"
+},
+"tpov_0092:26d0": {
+"d": "coin kinds 4 to 6; in the vault (mode 7) the other question text; amounts are read as before",
+"role": "Drop or deposit money"
+},
+"tpov_009d:0891": {
+"d": "takes money from a member: mode 6 (after combat), 1 and 7 (vault) put it in the pool; CoK modes 6 and 1",
+"role": "Drop money: to the pool or gone"
+},
+"tpov_0092:3193": {
+"d": "HP for a level (classes in the mask): two rolls, the better counts; dice DS:0656 at level 1 (a cleric of deity above 4 rolls 1), else 1; sides DS:065E; above the die levels (DS:72A4) fighter, paladin, knight 3, ranger, cleric, thief 2, mage 1; + Constitution bonus x dice; divided by the number of classes. New against PoD: the deity rule, 8 classes; signed level compare",
+"role": "HP gained or lost with a level",
+"lane": "R"
+},
+"tpov_0092:3454": {
+"d": "highest HP possible, mean over the classes, for 8 classes: below the die level limit (8 + con) x (level + 1) cleric of deity up to 4, x level above 4; fighter, paladin (10 + con) x level; knight (10 + con) x (level + 1); ranger (8 + con) x (level + 1); mage (4 + con) x level; thief (6 + con) x level. From the limit up, n = levels past it + 1: cleric 72 + 9 con + 2n, warriors 90 + 9 con + 3n, ranger 88 + 11 con + 2n, mage 44 + 11 con + n, thief 60 + 10 con + 2n. CoK has no con term above the limit; word arithmetic here; 0 for no class",
+"role": "highest HP possible (Modify, level loss)",
+"lane": "R"
+},
+"tpov_00a3:0380": {
+"d": "row width constant of the list 0x0B (CoK 0x29); no rule"
+},
+"tpov_00a3:552a": {
+"d": "text only"
+},
+"tpov_00a3:354a": {
+"d": "lightning bolt: word length; the left-over length starts at twice the given range; a step costs at least 2; the bounce flag is only used when the walk began on a creature's square [?]; otherwise CoK's walk and bounce",
+"role": "lightning bolt walk"
+}
+}

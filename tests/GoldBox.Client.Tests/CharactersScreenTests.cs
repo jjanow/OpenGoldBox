@@ -383,10 +383,10 @@ public class CharactersScreenTests
         return new CokCharacterCodec().Decode(new NativeCharacter(r, [], []));
     }
 
-    /// <summary>A Champions of Krynn character: no transfer row and a plain message for the other games, its roster file
+    /// <summary>A Champions of Krynn character: the one transfer row, to Death Knights, and a plain message for the other games, its roster file
     /// written, its deity and robe shown and edited.</summary>
     [Fact]
-    public void A_champions_character_is_exported_and_edited_and_offers_no_transfer()
+    public void A_champions_character_is_exported_and_edited_and_goes_to_death_knights_only()
     {
         var dir = TempDir();
         var lib = new CharacterLibrary(Path.Combine(dir, "lib"));
@@ -407,7 +407,8 @@ public class CharactersScreenTests
         Press(screen, input, GameAction.Confirm);
         screen.Draw(f, input);
         var rows = Labels(screen, input);
-        Assert.DoesNotContain(rows, r => r.StartsWith("TRANSFER", StringComparison.Ordinal) || r == "ADD TO THE PARTY MENU ROSTER" || r == "CHECK THE RULES");
+        Assert.DoesNotContain(rows, r => r == "ADD TO THE PARTY MENU ROSTER" || r == "CHECK THE RULES");
+        Assert.Equal(["TRANSFER TO DKK-DOS"], rows.Where(r => r.StartsWith("TRANSFER", StringComparison.Ordinal)));
 
         Select(screen, input, "EXPORT TO GAME FILES");
         Press(screen, input, GameAction.Confirm);

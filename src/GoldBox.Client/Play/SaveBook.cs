@@ -224,6 +224,8 @@ public sealed class SaveBook
                 return DescribeSotsb(slot, path, doc, written, note, number);
             if (doc is not null && GoldBox.Data.Module.Cok.CokEngineSave.IsCok(doc))
                 return DescribeCok(slot, path, doc, written, note, number);
+            if (doc is not null && GoldBox.Data.Module.Dkk.DkkEngineSave.IsDkk(doc))
+                return DescribeDkk(slot, path, doc, written, note, number);
             if (doc is not null && GoldBox.Data.Module.Pod.PodEngineSave.IsPod(doc))
                 return DescribePod(slot, path, doc, written, note, number);
             var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
@@ -289,6 +291,16 @@ public sealed class SaveBook
     {
         var sg = new GoldBox.Data.Module.Cok.CokSaveGame(GoldBox.Data.Module.Cok.CokEngineSave.ToSavgam(doc));
         int block = sg.ScriptId == 0 ? GoldBox.Core.Ecl.Profiles.EclProfiles.Cok12.AreaLoop!.NewGameScript ?? 0 : sg.ScriptId;
+        return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
+            Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
+    }
+
+    /// <summary>A Death Knights save's row (the engine save of <c>ecl-dkk-1.10</c>), as Champions': the map $4BC5, the current block
+    /// $4BF2 (0: a new game, script 16) and the clock $4BC6-$4BCC.</summary>
+    private SaveEntry DescribeDkk(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
+    {
+        var sg = new GoldBox.Data.Module.Dkk.DkkSaveGame(GoldBox.Data.Module.Dkk.DkkEngineSave.ToPty(doc));
+        int block = sg.ScriptId == 0 ? GoldBox.Core.Ecl.Profiles.EclProfiles.Dkk110.AreaLoop!.NewGameScript ?? 0 : sg.ScriptId;
         return new SaveEntry(slot, path, AreaName(0, sg.MapId, block, ModuleArea),
             Time(i => sg.Cell(0x4BC6 + i) & 0xFF), written, note, number);
     }

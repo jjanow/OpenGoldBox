@@ -30,7 +30,9 @@ public static class CokAmigaSoundImport
 
     /// <summary>Reads the image from <paramref name="amigaDir"/> (the three disks as subfolders, or their files in one
     /// folder); a missing file or another program fails.</summary>
-    public static CokAmigaSoundImage Read(string amigaDir) => FromFiles(name =>
+    public static CokAmigaSoundImage Read(string amigaDir) => FromFiles(Files(amigaDir));
+
+    internal static Func<string, byte[]?> Files(string amigaDir) => name =>
     {
         // the loose sounds have short names ("dead", "gate"): the Sound drawer's file wins over any other of that name
         var library = CotabAmigaSoundImport.Find(amigaDir, Library);
@@ -38,24 +40,32 @@ public static class CokAmigaSoundImport
             && CotabAmigaSoundImport.Find(Path.GetDirectoryName(library)!, name) is { } beside)
             return File.ReadAllBytes(beside);
         return CotabAmigaSoundImport.Find(amigaDir, name) is { } p ? File.ReadAllBytes(p) : null;
-    });
+    };
 
     /// <summary>The image from the files by name (null: not there).</summary>
     public static CokAmigaSoundImage FromFiles(Func<string, byte[]?> file)
     {
         byte[] Need(string name) => file(name) ?? throw new FileNotFoundException($"Champions Amiga: {name} not found");
-        var words = WordNames(Need(Program));
+        return Build(file, WordNames(Need(Program)), [CokAmigaSoundImage.SongName]);
+    }
+
+    /// <summary>The image of <paramref name="words"/>' sounds and <paramref name="songs"/> (Death Knights' player and files
+    /// are the same: <see cref="Dkk.DkkAmigaSoundImport"/>).</summary>
+    internal static CokAmigaSoundImage Build(Func<string, byte[]?> file, string[] words, IReadOnlyList<string> songs)
+    {
+        byte[] Need(string name) => file(name) ?? throw new FileNotFoundException($"Amiga sound: {name} not found");
         var tables = Need(Tables);
         if (tables.Length < 0x280)
-            throw new FormatException("Champions Amiga: periodTable is too short");
+            throw new FormatException("Amiga sound: periodTable is too short");
         var b = new Builder(LibraryEntries(Need(Library)), file);
-        var song = b.Song(CokAmigaSoundImage.SongName);
-        foreach (var w in words.Where(w => w.Length > 0 && w != CokAmigaSoundImage.SongName))
+        var read = songs.Select(n => (Name: n, Song: b.Song(n))).ToList();
+        foreach (var w in words.Where(w => w.Length > 0 && !songs.Contains(w)))
             b.Sound(w);
         var image = new CokAmigaSoundImage(
             [.. Enumerable.Range(0, 128).Select(i => BinaryPrimitives.ReadUInt32BigEndian(tables.AsSpan(4 * i)))],
             [.. Enumerable.Range(0, 64).Select(i => BinaryPrimitives.ReadUInt16BigEndian(tables.AsSpan(0x200 + 2 * i)))],
-            b.Samples, b.Envelopes, b.Instruments, song, words);
+            b.Samples, b.Envelopes, b.Instruments, read[0].Song, words)
+        { FirstSong = read[0].Name, MoreSongs = [.. read.Skip(1)], Count = words.Length };
         image.Validate();
         return image;
     }
@@ -109,14 +119,14 @@ public static class CokAmigaSoundImport
         {
             if (library.TryGetValue(name, out var entry))
                 return entry;
-            var d = file(name) ?? throw new FileNotFoundException($"Champions Amiga: the sound {name} not found");
+            var d = file(name) ?? throw new FileNotFoundException($"Amiga sound: the sound {name} not found");
             return Chunks(d, 0, pad: false).FirstOrDefault(c => c.Id == "FORM").Data
-                ?? throw new FormatException($"Champions Amiga: {name} is not an IFF file");
+                ?? throw new FormatException($"Amiga sound: {name} is not an IFF file");
         }
 
         private static string Type(byte[] form) => form.Length >= 4 ? Encoding.ASCII.GetString(form, 0, 4) : "";
 
-        private static FormatException Bad(string name, string what) => new($"Champions Amiga: {name}: {what}");
+        private static FormatException Bad(string name, string what) => new($"Amiga sound: {name}: {what}");
 
         /// <summary>A word's sound: a sample or an instrument.</summary>
         public void Sound(string name)
@@ -219,7 +229,7 @@ public static class CokAmigaSoundImport
             int n = BinaryPrimitives.ReadInt32BigEndian(d.AsSpan(p + 4));
             p += 8;
             if (n < 0 || n > d.Length - p)
-                throw new FormatException($"Champions Amiga: the chunk {id} runs past its file");
+                throw new FormatException($"Amiga sound: the chunk {id} runs past its file");
             yield return (id, d[p..(p + n)]);
             p += n;
         }

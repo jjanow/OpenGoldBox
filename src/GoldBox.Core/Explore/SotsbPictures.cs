@@ -67,7 +67,23 @@ public static class SotsbPictures
     public static bool Rules(EclMemory m) => Applies(m) || IsCok(m);
 
     /// <summary>True for Champions of Krynn's memory.</summary>
-    public static bool IsCok(EclMemory m) => m.Profile.Name == Ecl.Profiles.EclProfiles.Cok12Name;
+    /// <remarks>And Death Knights', whose picture handlers are Champions' but for <see cref="OverlandId"/> and the
+    /// $4CF7 tests (<see cref="IsDkk"/>).</remarks>
+    public static bool IsCok(EclMemory m) => Ecl.Profiles.EclProfiles.IsKrynn(m.Profile);
+
+    /// <summary>True for Death Knights of Krynn's memory.</summary>
+    public static bool IsDkk(EclMemory m) => m.Profile.Handlers == Ecl.Profiles.EclHandlerSet.Dkk;
+
+    /// <summary>The overland's big picture: 0x79; Death Knights 0x70 (<c>tpov_00ef:00a6</c>).</summary>
+    public static byte OverlandId(EclMemory m) => IsDkk(m) ? (byte)0x70 : Overland;
+
+    /// <summary>Death Knights' $4CF7 (area offset 0x1F7): 1 on the overland map. It replaces <see cref="GuardCell"/> there:
+    /// the view redraw takes the big picture only while it is 1 and $4BE6 is 0, mode 3 redraws the view only while it is 1
+    /// (<c>tpov_00cf:2db0</c>) and leaves out the party list then (<c>:07a5</c>).</summary>
+    public const ushort DkkOverlandCell = 0x4CF7;
+
+    /// <summary>The game mode 3 screen is the bare overland map (no party list on it).</summary>
+    private static bool MapScreen(EclMemory m) => IsDkk(m) ? m.Read(DkkOverlandCell) == 1 : m.Read(GuardCell) == 0;
 
     /// <summary>
     /// The view redraw <c>tpov_0174:0034</c>'s sky store (read s173, sotsb13): with the 3D view up (not
@@ -83,7 +99,7 @@ public static class SotsbPictures
     }
 
     /// <summary>The view redraw's outdoor test (<c>tpov_0174:005c</c>): $4BE6 (globals 0x1CC) and $4C38 (0x270) both 0.</summary>
-    public static bool Outdoors(EclMemory m) => m.Read(m.Profile.Cells.ViewFlag) == 0 && m.Read(GuardCell) == 0;
+    public static bool Outdoors(EclMemory m) => m.Read(m.Profile.Cells.ViewFlag) == 0 && MapScreen(m);
 
     /// <summary>
     /// The view redraw <c>tpov_0174:0034</c>: with PIC 9 loaded DS:8DB6 := 0; then, unless the party left the area
@@ -103,6 +119,8 @@ public static class SotsbPictures
         {
             if (m.BigPictureRedraw)
             {
+                if (IsDkk(m))
+                    CotabPictures.Load(m, OverlandId(m)); // tpov_00ef:00a6: BIGPIC 0x70 loaded unless it is the one up
                 CotabPictures.Draw(m);
                 bigDrawn?.Invoke();
                 drawn = true;
@@ -126,7 +144,7 @@ public static class SotsbPictures
     /// script draws its picture again itself (docs/re/cok-ecl.md section 3.2). True for every other game.
     /// </summary>
     public static bool RedrawsView(EclMemory m, int mode) =>
-        !Rules(m) || (m.Read(GuardCell) == 0 && (mode != 3 || m.LoadedPicture != KeepsScreen));
+        !Rules(m) || ((IsDkk(m) && mode != 3 || MapScreen(m)) && (mode != 3 || m.LoadedPicture != KeepsScreen));
 
     /// <summary>
     /// The interface redraw <c>tpov_0151:3031</c>: DS:8DB6 := 1, then by the mode DS:67E7: 3, the view redraw while PIC 9
@@ -185,7 +203,7 @@ public static class SotsbPictures
     {
         CotabPictures.Load(m, v);
         CotabPictures.Draw(m);
-        if (v != Overland)
+        if (v != OverlandId(m))
             m.BigPictureCovers = true;
         m.BigPictureRedraw = false;
     }
@@ -210,7 +228,7 @@ public static class SotsbPictures
     /// <summary>The party list draws <c>tpov_0151:07c4</c> / <c>:0987</c>: skipped in mode 3 with $4C38 = 0 and while
     /// DS:67EC is set.</summary>
     public static bool PartyListDrawn(EclMemory m) =>
-        (m.GameMode != 3 || m.Read(GuardCell) != 0) && !m.BigPictureCovers;
+        (m.GameMode != 3 || !MapScreen(m)) && !m.BigPictureCovers;
 
     /// <summary>The position line <c>tpov_0151:316a</c>: skipped in mode 3.</summary>
     public static bool PositionLineDrawn(EclMemory m) => m.GameMode != 3;

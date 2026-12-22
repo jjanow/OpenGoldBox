@@ -23,12 +23,19 @@ public static class CokAbilities
     /// <summary>DS:3903, 8 bytes by class: the level from which the class gains no more Constitution hit points.</summary>
     public const int ClassLevelsDs = 0x3903, ClassLevelsLength = 8;
 
-    /// <summary>The class table from CoK's data segment; null when too short.</summary>
-    public static byte[]? ClassLevels(ReadOnlySpan<byte> ds) =>
-        ds.Length >= ClassLevelsDs + ClassLevelsLength ? ds.Slice(ClassLevelsDs, ClassLevelsLength).ToArray() : null;
+    /// <summary>The class table from the program's data segment (<see cref="KrynnTables.DiceCap"/>); null when too short.</summary>
+    public static byte[]? ClassLevels(ReadOnlySpan<byte> ds, KrynnTables? tables = null)
+    {
+        int at = (tables ?? KrynnTables.Cok).DiceCap;
+        return ds.Length >= at + ClassLevelsLength ? ds.Slice(at, ClassLevelsLength).ToArray() : null;
+    }
 
     /// <summary>The classes whose levels make a warrior for Strength and take the larger Constitution bonus.</summary>
-    private static bool Warrior(int cls) => cls is 2 or 4 or 7;
+    private static bool Warrior(int cls, bool dkk) => cls is 2 or 4 or 7 || dkk && cls == 3;
+
+    /// <summary>DKoK's <c>tpov_00c5:16d8</c>: the same routine, but the paladin is a warrior too and old levels count
+    /// nowhere (docs/re/dkk-effects.md).</summary>
+    private static bool IsDkk(EclCharacter c) => c.Layout == CreatureLayout.Dkk;
 
     /// <summary>
     /// <c>tpov_00db:1743</c>. <paramref name="classLevels"/> is the program's table DS:3903 (by class), which only the
@@ -42,6 +49,7 @@ public static class CokAbilities
     {
         if (ability is < 0 or > 5)
             return;
+        bool dkk = c.Layout == CreatureLayout.Dkk;                         // tpov_00c5:16d8: no second class
         byte cur = c[CreatureField.AbilitiesPermanent + ability];          // bp-1
         byte cand = 0, candExc = 0;                                        // bp-2, bp-4
         byte curExc = c[CreatureField.StrengthExceptionalPermanent];       // bp-3
@@ -152,7 +160,7 @@ public static class CokAbilities
                         {
                             bool warrior = false;
                             for (int k = 0; k < ClassLevelsLength; k++)
-                                if (Warrior(k) && ((sbyte)c[CreatureField.Levels + k] > 0 || (sbyte)c[CreatureField.LevelsOld + k] > 0))
+                                if (Warrior(k, IsDkk(c)) && ((sbyte)c[CreatureField.Levels + k] > 0 || !IsDkk(c) && (sbyte)c[CreatureField.LevelsOld + k] > 0))
                                     warrior = true;
                             if (warrior)
                             {
@@ -261,7 +269,8 @@ public static class CokAbilities
             return null;
         int acc = 0;
         int classes = 0;
-        byte atChange = c[CreatureField.LevelAtChange];
+        bool dkk = IsDkk(c);
+        byte atChange = dkk ? (byte)0 : new KrynnRecord(c.Record).OrZero(CreatureField.LevelAtChange);
 
         void Add(byte n, int cls)                                         // :1628
         {
@@ -269,7 +278,7 @@ public static class CokAbilities
                 n = (byte)(classLevels[cls] - 1);
             if (cls == 4 && (atChange == 0 || c[CreatureField.LevelsOld + 4] == atChange))
                 n++;
-            if (Warrior(cls))
+            if (Warrior(cls, dkk))
             {
                 if (con is >= 0x0F and <= 0x13)
                     acc += (con - 0x0E) * n;
@@ -291,7 +300,7 @@ public static class CokAbilities
         for (int i = 0; i < ClassLevelsLength; i++)
         {
             byte old = c[CreatureField.LevelsOld + i];
-            if (old != 0)
+            if (old != 0 && !dkk)
                 Add(old, i);
             byte n = c[CreatureField.Levels + i];
             if (n != 0)

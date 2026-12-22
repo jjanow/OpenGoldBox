@@ -25,6 +25,9 @@ public sealed class PorFamilyWiring
     /// <summary>Curse's and SotSB's roster folder (the program's own character files beside the game's saves).</summary>
     public required string CotabRoster { get; init; }
     public required AddRosters AddFrom { get; init; }
+
+    /// <summary>Where Champions of Krynn's characters and saves are, for Death Knights' Add and Load; null: not offered.</summary>
+    public DkkChampions? Champions { get; init; }
     public required string OwnSaves { get; init; }
     public required Func<IReadOnlyList<char>> Slots { get; init; }
     public required Func<char, string> SlotPath { get; init; }
@@ -129,5 +132,6 @@ public abstract class PorFamilyModule
         shell.Game == GameProfiles.Cotab ? new CotabModule(content, options.CotabDirectory, cotabProgram)
         : shell.Game == GameProfiles.Sotsb ? new SotsbModule(content, gameDir, gameFolderIsSotsb)
         : shell.Game == GameProfiles.Cok ? new CokModule(content, gameDir)
+        : shell.Game == GameProfiles.Dkk ? new DkkModule(content, gameDir)
         : new PorModule(content);
 }

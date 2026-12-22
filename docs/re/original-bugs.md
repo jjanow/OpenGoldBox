@@ -741,3 +741,88 @@ Test: `CokEclPartyProgramTests.The_movement_cell_selects_the_movement_byte`; the
 | A stopped sound's repeat part | A voice queues its one-shot part and an endless repeat part, and at its end sends one ADCMD_FINISH (`h94:3a`, `h94:4a4`). audio.device ends only the write being played: a sound stopped or pushed off its channel inside the one-shot part leaves the repeat part sounding, and the channel's next sound waits behind it. From the requests and audio.device's documented behaviour; not heard in an emulator `[?]` | All the voice's writes end with it | `AudioDeviceSynth.Finish` | sound.md 14.6 |
 
 Test: `CokAmigaSoundTests.The_song_and_an_effect_are_heard_and_stop_silences_them`.
+
+## Death Knights of Krynn (script machine, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| ADDEP for one character | ADDEP with who = 0 (`tpov_002f:25f1`) tests "in play" (+0xC8) through a pointer it has not set yet, so the award depends on what the stack held | The current member is tested | `EclVm.DkkAddEp` | dkk-ecl.md section 4 |
+| Operands left by a false IF | The skip `tpov_0041:1b48` takes 3 of SETUPMON's 4 operands and none of TREASURE's or the menus'. No shipped script has an IF directly before one of them | Kept: it cannot show | `EclOpcodes.BuildDkkTable` | dkk-ecl.md section 3 |
+
+Tests: `DkkProfileTests.Every_shipped_instruction_runs_from_its_address`, `ecl-check --vm ecl-dkk-1.10` (IF-skip hazards 0).
+## Death Knights of Krynn (effect handlers, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Draining a creature without class levels | The drain `tpov_0068:14c7` looks for the highest class level and uses the class number even when there is none (every monster, and a member at level 1 hit for two levels): an unset or old number, one level below 0 | The step is skipped; the creature dies as in the original | `EffectHandlers.DkkDrain` | dkk-effects.md |
+| Negative Constitution in the drain | `tpov_0092:3193` divides the signed bonus unsigned, so a multi-class member with low Constitution loses a wrong number of hit points | Signed division, never below 0 | `EffectHandlers.DkkDrainHp` | dkk-effects.md |
+| Hit points as bytes | Healing by fire, cold or lightning and the drain wrap at 256 | Whole numbers | `EffectHandlers.DkkGain`, `DkkDrainHp` | dkk-effects.md |
+| Carried over from Champions | The stench (79) also marks its own carrier; Intelligence and Wisdom items do nothing (`tpov_00c5:16d8` never stores them); handler 54 reads the item type from the wrong cell | As in our Champions | `EffectHandlers.Cok*.cs`, `CokAbilities` | cok-items.md |
+
+Tests: `DkkEffectsTests`.
+
+## Death Knights of Krynn (Champions' save, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Champions' NPCs join as player characters | Load > Champions (`tpov_005a:1ef0`) leaves out members whose byte 0x3E is above 0x7F after the conversion, but the conversion `:10d7` never copies the NPC byte there (0xE7 in Champions' record), so nobody is left out and an NPC takes a player character's place | The Champions record's 0xE7 is tested; `faithful: true` keeps the program's way | `DkkCokImport.LoadDrops` | dkk-cok-import.md section 3 |
+
+Test: `DkkCokImportTests.A_champions_npc_stays_behind_and_the_bank_balance_comes_along`.
+## Death Knights of Krynn (camp FIX)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Blindness cure | FIX (`tpov_0057:2a73`) removes the blindness from the current member, not from the blind one, and never counts the spell as used | The blind member is cured and the spell is spent | `DkkCampFix.Cures` | dkk-camp.md section 3 |
+| Raise Dead's Constitution | The point of Constitution is taken from the current value only, so the next recalculation gives it back; the maximum HP falls by a rule that leaves out classes 5 and up of the warriors | The permanent value falls too, the maximum HP by the class table (as Champions' temple) | `DkkCampFix.Raise` | dkk-camp.md section 3 |
+| Rest time of the first round | `:2537` starts its capacity at a left-over stack word (14) and gives a member who casts nothing the minutes of the member before | The capacity starts at 0, a member who casts nothing takes no time | `DkkCampFix.FirstMinutes` | dkk-camp.md section 3 |
+| Divide error | The divisor (capacity div missing HP) is kept as a byte: 256 and more divide by too little, and a multiple of 256 (0) stops the program | The whole quotient | `DkkCampFix.FirstMinutes` | dkk-camp.md section 3 |
+
+Tests: `DkkCampProgramTests` (the program's FIX with `AsProgram`), `DkkCampFixTests` (the fixed rule).
+
+## Death Knights of Krynn Amiga v1.0 (sound, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Song tempo | A song sets the player's clock step when it is loaded (`h50:a66`), not when it starts. The end of the title loads all seven, so every later song runs at the last one's step (201): action 18% too slow, undead, horror, lordsoth and sorrow 12-40% too fast. The title itself, loaded alone before that, has its own (278). From the program's code run under emulation; not heard | Each song at its own step | `CokAmigaPlayer.Start` | [sound.md section 15.3](sound.md) |
+
+## Death Knights of Krynn (temple, shop and after the fight, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| The temple's cure of diseases | The row runs an empty routine (`tpov_0038:00ab`): nothing happens and nothing is said | We say the member is not sick; the game has no disease | `DkkTemple.Run` | dkk-routine-ledger.md |
+| The paladin's Cure | View offers Cure, asks for a member and does nothing (`tpov_0092:3018`) | Not offered | `FightItemScreens.ViewEntriesFor` | dkk-routine-ledger.md |
+| Appraise, Keep with no items | The new gem or jewel is lost when the member carries nothing (`tpov_009d:0dc2`), as in Champions | It is kept | `CokShop.Appraise` | dkk-routine-ledger.md |
+| Constitution above 19 | The bonus a level (`tpov_00cf:3c02`) is an unset byte, so Restoration can take any number off the rolled hit points | 19's bonus | `DkkTempleSpells.ConAdjust` | dkk-routine-ledger.md |
+| The vault's money after leaving | It stays in the pool (`tpov_0032:000e`), where a fight's share would count it and hand it out again | The pool is emptied | `ClientPlayer.DkkVault` | dkk-routine-ledger.md |
+| Experience share with nobody left | Division by 0 (`tpov_003b:0000`) ends the program, as in Champions | The share is 0 | `AfterCombat.ShareCok` | dkk-routine-ledger.md |
+
+Tests: `DkkTownProgramTests`, `DkkTownScreenTests`.
+## Death Knights of Krynn v1.10 (fight, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Computer's items | `tpov_004e:02b8` rolls for an item but no longer calls the use, so the computer never uses one | Kept | `MonsterAi.UseItem` | dkk-combat.md section 5 |
+## Death Knights of Krynn (party rules, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Thief skills below 0 | The sum of level, race and Dexterity (`tpov_00e5:0b3d`) is stored in a byte without a floor: a clumsy low-level thief's -5 becomes 251, a skill that never fails | It stops at 0, unless `CokRecalc.FaithfulThiefWrap` | `CokRecalc.DkkThiefSkills` | `dkk-party.md` section 1 |
+| Thief race rows | "CoK thief race rows" again: DS:7343 holds Curse's race order. The shipped kender's stored skills come from the wrong row | Each race reads its own row, as in Champions, unless `CokRecalc.FaithfulThiefRaceRows` | `CokRecalc.DkkThiefSkills` | `dkk-party.md` section 1 |
+| Change offered to an unqualified knight | The petition page (`tpov_0061:4ea4`) says "does not qualify" or "is too inexperienced" and still offers "Change", which raises the order | "Change" only for a knight who qualifies | `CokTraining.Knight` | `dkk-party.md` section 5 |
+| Hit points in a byte | A maximum above 255 wraps (`tpov_0092:3193`) | No cap; `CokTraining.Faithful` keeps the byte for the oracle | `CokTraining.Hp` | `dkk-party.md` section 2 |
+
+Tests: `DkkRecalcProgramTests`, `DkkPartyProgramTests`, `DkkShippedPartyTests`.
+
+## Death Knights of Krynn (spells, s231)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| Death Knights: Dispel Magic only touches its first target | `tpov_00a3:2e5c` walks the target list but takes its first entry every time, so the first creature is tested once for each target and the others keep their magic | Each target is tested | `FightSpells.DkkDispelMagic` | dkk-routine-ledger.md |
+| Death Knights: Dispel Magic against a stronger cloud | The roll `tpov_00a3:2dd7` uses the level of the last effect tested, not the cloud's (as Pools of Darkness) | The cloud's level | `FightSpells.PodDispelCloudRoll` | dkk-routine-ledger.md |
+| Death Knights: Power Word Stun above 90 hit points | `tpov_00a3:4bd9` adds the effect with 0 minutes, which never ends | The creature is unaffected | `FightSpells.DkkPowerWordStun` | dkk-routine-ledger.md |
+| Death Knights: Strength on a creature with no class | `tpov_00a3:2bc9` adds a byte it never set | Rolled as a warrior | `FightSpells.DkkStrength` | dkk-routine-ledger.md |
+| Death Knights: Harm kills a creature with 1 to 3 hit points | The damage is hit points - 1d4 as a byte (`tpov_00a3:2d8e`): a roll above the hit points wraps to 253 or more and the creature dies, though the spell should leave it 1d4 | The damage stops at 0 | `FightSpells.DkkHarm` | dkk-routine-ledger.md |
+| Death Knights: Disintegrate and Flesh to Stone resisted | `tpov_00a3:3bb9` and `:40a6` say nothing when the target saves or resists | "is unaffected" | `FightSpells.DkkSaveOrStatus` | dkk-routine-ledger.md |
+| Carried over | The cone's sides with no creature on its middle line; Poison with no last target; Dimension Door onto a taken square | As in our Curse and Champions | `FightSpells.CotabCone`, `CotabPoison` | cotab-spells.md |
+
+Tests: `DkkSpellProgramTests` (with `CotabAsProgram`, which keeps the program's way).

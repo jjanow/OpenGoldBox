@@ -520,7 +520,7 @@ public sealed partial class EffectHandlers : IFightEffects
             RemoveEffectsHp0Pod(c); // PoD tpov_00e2:15a0 (EffectHandlers.PodDrop.cs)
             return;
         }
-        foreach (var id in Cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
+        foreach (var id in Dkk ? DkkDroppedEffects : Cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
         if ((Cotab || Sotsb) && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
             c[Hostile] = 0;
@@ -660,6 +660,8 @@ public sealed partial class EffectHandlers : IFightEffects
             Cells.SaveSucceeded = 1;
             Cells.SaveRoll = Dice(1, 20);
             PodSaveHook(c);
+            if (Dkk && FindEffect(c, 0x39) is not null)
+                Cells.SaveRoll = 1; // DKoK tpov_00c5:10f8: 0x39 fails every save
             if (Cells.SaveRoll == 1)
                 return false;
             if (Cells.SaveRoll == 20)

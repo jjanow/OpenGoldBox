@@ -144,7 +144,10 @@ public sealed class PorViewWindow : ViewWindow
     public static int LootPictureOf(GoldBox.Core.Ecl.EclMemory m) => SotsbPictures.Rules(m) ? SotsbPictures.LootPicture : LootPicture;
 
     /// <summary>The PIC file's disk for <paramref name="id"/>: SotSB's loader's fixed files (<see cref="SotsbPictures.PicDisk"/>), else the disk byte.</summary>
-    public static int PicDisk(GoldBox.Core.Ecl.EclMemory m, int id) => SotsbPictures.Applies(m) ? SotsbPictures.PicDisk(id, m.Disk) : m.Disk;
+    public static int PicDisk(GoldBox.Core.Ecl.EclMemory m, int id) => DkkPictures.Applies(m) ? DkkPictures.PicDisk(id, m.Disk) : SotsbPictures.Applies(m) ? SotsbPictures.PicDisk(id, m.Disk) : m.Disk;
+
+    /// <summary>The SPRIT file's disk for <paramref name="id"/>: Death Knights' fixed file (<see cref="DkkPictures.SpriteDisk"/>), else the disk byte.</summary>
+    public static int SpriteDisk(GoldBox.Core.Ecl.EclMemory m, int id) => DkkPictures.Applies(m) ? DkkPictures.SpriteDisk(id, m.Disk) : m.Disk;
 
     /// <summary>
     /// Curse's big picture on the screen (<see cref="EclMemory.BigPictureShown"/>, cotab-ecl.md section 5b), or null: the
@@ -169,7 +172,7 @@ public sealed class PorViewWindow : ViewWindow
     private void DrawBigPicture(IndexedFrame f, BigPictureDraw big, PlayerRequest? pending)
     {
         if (big.Id != 0xFF)
-            _art.Pictures.DrawBig(f, 8, 8, big.Id, big.Disk);
+            _art.Pictures.DrawBig(f, 8, 8, big.Id, DkkPictures.Applies(_game.Memory) ? DkkPictures.FileOfDisk(big.Disk) : big.Disk);
         if (CokOverland.MarkerCell(_game.Memory, big.Id) is var (markerColumn, markerRow))
             _art.Pictures.DrawOverlandMarker(f, markerColumn * 8, markerRow * 8);
         if (big.PartyListOver)
@@ -323,7 +326,7 @@ public sealed class PorViewWindow : ViewWindow
             // The end game (DS:4FD3 = 7, tpov_00ac:111c) draws its PICs at (3, 3) whatever the view.
             // Curse's CLEARBOX draws the 3D layout outdoors too (script 80's town entry): its box blank or a PIC in it.
             // CoK's town menus (script 17: $4BE6 = 0 over a map) draw no view either: the box holds the script's PICTURE.
-            if (_game.Content.Game != GoldBox.Data.Games.GameProfiles.Cok && !(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null
+            if (!GoldBox.Core.Ecl.Profiles.EclProfiles.IsKrynn(_game.Memory.Profile) && !(CotabPictures.Applies(_game.Memory) && (_player.Camping || _player.Interface is not null
                     || _game.Memory.GameMode == GoldBox.Core.Game.CotabEndGame.InterfaceState
                     || _game.Memory.BigPictureShown is null)))
             {

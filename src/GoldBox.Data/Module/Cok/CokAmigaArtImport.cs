@@ -90,7 +90,7 @@ public static class CokAmigaArtImport
 
     /// <summary>A cell as a document's picture (0 see-through, else pen + <see cref="DrawnPen"/>), or null when it is
     /// empty. The sheet's fifth plane is the see-through mask (h66:d2a copies it inverted).</summary>
-    private static DaxPicture? Cell(CokAmigaPicture sheet, int cell)
+    internal static DaxPicture? Cell(CokAmigaPicture sheet, int cell)
     {
         const int size = 24, across = 12;
         int x0 = (cell - 1) % across * size, y0 = (cell - 1) / across * size;
@@ -267,7 +267,7 @@ public static class CokAmigaArtImport
         return o;
     }
 
-    private static bool Same(CokAmigaPicture a, CokAmigaPicture b) =>
+    internal static bool Same(CokAmigaPicture a, CokAmigaPicture b) =>
         a.Width == b.Width && a.Height == b.Height && a.Frames.Count == b.Frames.Count && a.Items == b.Items
         && (a.Palette ?? []).AsSpan().SequenceEqual(b.Palette ?? [])
         && a.Frames.SelectMany(f => f).Zip(b.Frames.SelectMany(f => f)).All(p => p.First.AsSpan().SequenceEqual(p.Second));
@@ -352,7 +352,7 @@ public static class CokAmigaArtImport
     }
 
     /// <summary>The DOS picture blocks of a container in the module being written: id → bank → frames.</summary>
-    private static SortedDictionary<int, SortedDictionary<int, IReadOnlyList<DaxPicture>>> DosBlocks(string root, string container)
+    internal static SortedDictionary<int, SortedDictionary<int, IReadOnlyList<DaxPicture>>> DosBlocks(string root, string container)
     {
         var o = new SortedDictionary<int, SortedDictionary<int, IReadOnlyList<DaxPicture>>>();
         for (int bank = 0; bank < 10; bank++)
@@ -398,7 +398,7 @@ public static class CokAmigaArtImport
         return report;
     }
 
-    private static void Write(string moduleRoot, Block b)
+    internal static void Write(string moduleRoot, Block b)
     {
         var rel = ArtDocument.PathOf(Variant, b.Container, b.Bank, b.Id);
         string Out(string r) => Path.Combine(moduleRoot, r.Replace('/', Path.DirectorySeparatorChar));
@@ -425,10 +425,16 @@ public static class CokAmigaArtImport
     /// else is under <c>art/amiga</c>, and the marker is there.</summary>
     public static RoundTripReport Check(string amigaDir, GameModule module)
     {
-        var r = new RoundTripReport();
         var root = module.Modules.Main.Root;
+        return Check(root, Build(amigaDir, root).Blocks, Layouts(amigaDir, root));
+    }
+
+    /// <summary>The same for the given documents (Death Knights of Krynn's import writes its own).</summary>
+    internal static RoundTripReport Check(string root, IEnumerable<Block> blocks, IEnumerable<Layout> layouts)
+    {
+        var r = new RoundTripReport();
         var expected = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var b in Build(amigaDir, root).Blocks)
+        foreach (var b in blocks)
         {
             r.Count("AMIGA ART");
             var rel = ArtDocument.PathOf(Variant, b.Container, b.Bank, b.Id) + ".json";
@@ -445,7 +451,7 @@ public static class CokAmigaArtImport
                 || !(IndexedPng.Palette(File.ReadAllBytes(png)) ?? []).AsSpan().SequenceEqual(b.Palette))
                 r.Mismatches.Add($"amiga {b.Container} {b.Bank} {b.Id}: frames or palette differ from the Amiga file");
         }
-        foreach (var l in Layouts(amigaDir, root))
+        foreach (var l in layouts)
         {
             r.Count("AMIGA WALLS");
             var rel = ArtDocument.PathOf(Variant, WallContainer, l.Bank, l.Id) + ".json";

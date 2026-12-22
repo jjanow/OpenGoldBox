@@ -33,7 +33,7 @@ public sealed partial class EffectHandlers
             {
                 if (CotabOther(c) is { } o)
                 {
-                    if ((o[0x13F] & 0x80) != 0)
+                    if ((o[CreatureField.CreatureTypeFlags] & 0x80) != 0)
                         F.AttackRoll++;
                 }
                 return true;
@@ -57,7 +57,7 @@ public sealed partial class EffectHandlers
                              // DS:6B3B − 4 (Curse's 47 compared names)
                 if (Current is { } a47)
                 {
-                    if ((a47[0x13F] & 4) != 0)
+                    if ((a47[CreatureField.CreatureTypeFlags] & 4) != 0)
                         F.AttackRoll -= 4;
                 }
                 else
@@ -65,8 +65,8 @@ public sealed partial class EffectHandlers
                 return true;
             case 0x006517C6: // tpov_0065:17c6 (id 57): attack roll DS:6B3B + 2, +0x18D and +0x18E + 2
                 F.AttackRoll += 2;
-                c[0x18D] = (byte)(c[0x18D] + 2);
-                c[0x18E] = (byte)(c[0x18E] + 2);
+                c[CreatureField.Ac] = (byte)(c[CreatureField.Ac] + 2);
+                c[CreatureField.AcRear] = (byte)(c[CreatureField.AcRear] + 2);
                 return true;
             case 0x00651891: // tpov_0065:1891 (id 59): :009b(0) (pending effect and damage 0), damage DS:6B30 = 0
                 Nullify(0);

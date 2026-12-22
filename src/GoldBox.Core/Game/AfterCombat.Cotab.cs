@@ -27,9 +27,9 @@ public sealed partial class AfterCombat
     /// <summary>Curse's step, and SotSB's: <c>tpov_0072:17b8</c> is Curse's <c>tpov_0045:17a2</c> in shape (survey-sotsb.md
     /// section 11e) with its own list of ended effects (<see cref="SotsbEndedEffects"/>); run whole under
     /// <c>tools/scripts/sotsb_after_oracle.py</c> (s157, sotsb-town.md section 3).</summary>
-    private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name or EclProfiles.Cok12Name;
+    private bool IsCotab => _memory.Profile.Name is EclProfiles.Cotab13Name or EclProfiles.Sotsb13Name || IsCok;
 
-    private byte[] EndedEffects => IsCok ? CokEndedEffects
+    private byte[] EndedEffects => IsDkk ? DkkEndedEffects : IsCok ? CokEndedEffects
         : _memory.Profile.Name == EclProfiles.Sotsb13Name ? SotsbEndedEffects : CotabEndedEffects;
 
     /// <summary>Curse DS:4FD5, the demo flag: the step then only removes the monsters (<c>:17a2</c>).</summary>
@@ -63,7 +63,7 @@ public sealed partial class AfterCombat
     /// </summary>
     private AfterCombatOutcome RunCotab()
     {
-        if (IsCok)
+        if (IsCok && !IsDkk)
             ReturnHeldCok(); // CoK tpov_0047:1968 calls :185f first
         Set(CombatResult, ResultWon);
         _hostileFound = false;
@@ -420,6 +420,6 @@ public sealed partial class AfterCombat
         foreach (var a in ClearedAtEnd)
             Set(a, 0);
         if (IsCok)
-            _memory.Cells4900[SotsbNoExperienceCell - 0x4B00] = 0; // CoK :1968 also clears $4CF5 (DS:4B59 = 1 is TypesText)
+            _memory.StoreRaw(SotsbNoExperienceCell, 0); // CoK :1968 also clears $4CF5 (DS:4B59 = 1 is TypesText)
     }
 }

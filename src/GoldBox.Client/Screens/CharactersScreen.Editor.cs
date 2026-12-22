@@ -22,6 +22,11 @@ public sealed partial class CharactersScreen
     /// so they name its characters' only, and the other games' names never do.</summary>
     public bool CokNames { get; init; }
 
+    /// <summary>The names of <see cref="SpellName"/> and <see cref="ItemName"/> are Death Knights' own.</summary>
+    public bool DkkNames { get; init; }
+
+    private static bool IsDkk(CharacterDocument c) => c.Native?.Format == DkkCharacterCodec.FormatId;
+
     private static bool IsCok(CharacterDocument c) => c.Native?.Format == CokCharacterCodec.FormatId;
 
     private CharacterDocument? _draft;
@@ -117,7 +122,7 @@ public sealed partial class CharactersScreen
         int si = Math.Max(0, statuses.ToList().IndexOf(c.Status));
         StepRow($"STATUS  {c.Status.ToUpperInvariant()}",
             up => Edit($"status={statuses[(si + (up ? 1 : statuses.Count - 1)) % statuses.Count]}"));
-        if (IsCok(c))
+        if (IsCok(c) || IsDkk(c))
         {
             void KrynnRow(string field, string cls, string? value, IReadOnlyList<string> terms)
             {
@@ -186,7 +191,7 @@ public sealed partial class CharactersScreen
             int s = id;
             bool known = sp.Known.Contains(s);
             // ids 1..56 are PoR's spells in both tables (Curse's 57..100 are its own: no names here); Champions' are its own
-            string name = IsCok(c) == CokNames && (CokNames || s <= PorCharacterCodec.SpellCount) && SpellName?.Invoke(s) is { Length: > 0 } nm
+            string name = IsCok(c) == CokNames && IsDkk(c) == DkkNames && (CokNames || DkkNames || s <= PorCharacterCodec.SpellCount) && SpellName?.Invoke(s) is { Length: > 0 } nm
                 ? nm.Trim().ToUpperInvariant() : "SPELL";
             rows.Add(($"{N(s),3} {Fit(name, 22),-22} {(known ? "KNOWN" : "-")}", Then(() => Edit(known ? $"spell-={N(s)}" : $"spell+={N(s)}"))));
         }
@@ -198,7 +203,8 @@ public sealed partial class CharactersScreen
     {
         // an Amiga item (65 bytes) is named through its DOS view: same fields, same word ids
         var raw = it.Raw is { Length: PorAmigaLayout.ItemSize } a ? PorAmigaLayout.ItemDosView(a) : it.Raw;
-        string name = ItemName is { } f && it.Table == CokCharacterCodec.TableId == CokNames && raw is { Length: PorCharacterCodec.ItemSize } ? f(raw).Trim() : $"TYPE {N(it.Type)}";
+        string name = ItemName is { } f && (it.Table == CokCharacterCodec.TableId) == CokNames
+            && (it.Table == DkkCharacterCodec.TableId) == DkkNames && raw is { Length: PorCharacterCodec.ItemSize } ? f(raw).Trim() : $"TYPE {N(it.Type)}";
         return $"{(it.Readied ? "*" : " ")}{Fit(name.ToUpperInvariant(), 24),-24} {(it.Plus >= 0 ? "+" : "")}{N(it.Plus)}";
     }
 

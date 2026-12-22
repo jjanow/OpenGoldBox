@@ -3,6 +3,7 @@ using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Explore;
+using GoldBox.Data.Games;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Cotab;
 using GoldBox.Data.Module.Por;
@@ -145,14 +146,14 @@ public class MainMenuScreenTests : IDisposable
         Assert.Empty(scan.NotMatched);
         Assert.Equal("cok", Assert.Single(scan.Found).Id);
         Assert.Contains(MainMenuScreen.Listed, g => g.Id == "cok");
-        Assert.Null(MainMenuScreen.Coming); // every known game is playable
+        Assert.Null(MainMenuScreen.Coming); // five games fill the menu
         var s = new ClientSettings();
         GameLibraryScan.Apply(scan, s);
         Assert.Equal(cok, s.ReadyFolder("cok"));
         // The most rows the menu can have (CONTINUE is on rows 2-3) stay above the note.
         var menu = new MainMenuScreen(new Host(), s, _ => { }, _ => { }, start: _root,
             options: () => throw new InvalidOperationException());
-        Assert.True(menu.RowLines.Max() < MainMenuScreen.NoteRow);
+        Assert.True(menu.RowLines.Max() < menu.NoteRow);
         Assert.Equal(menu.RowLines.Count(), menu.RowLines.Distinct().Count());
     }
 
@@ -162,11 +163,28 @@ public class MainMenuScreenTests : IDisposable
     public void A_long_scan_report_fits_the_note()
     {
         List<string> games = ["FOUND:", .. MainMenuScreen.Listed.Select(g => g.Title.ToUpperInvariant() + " (DOS)")];
-        Assert.Equal(6, games.Count);
-        Assert.Equal(["FOUND 5 GAMES", "NOT MATCHED: BROKEN"], MainMenuScreen.Shortened([.. games, "NOT MATCHED: BROKEN"]));
-        var many = MainMenuScreen.Shortened([.. games, .. Enumerable.Range(0, 9).Select(i => "NOT MATCHED: F" + i)]);
-        Assert.Equal(MainMenuScreen.NoteRows, many.Count);
-        Assert.Equal("AND 5 MORE LINES", many[^1]);
+        int count = MainMenuScreen.Listed.Count, rows = MainMenuScreen.NoteFor(count).Rows;
+        Assert.Equal(count + 1, games.Count);
+        Assert.Equal([$"FOUND {count} GAMES", "NOT MATCHED: BROKEN"], MainMenuScreen.Shortened([.. games, "NOT MATCHED: BROKEN"], rows));
+        var many = MainMenuScreen.Shortened([.. games, .. Enumerable.Range(0, 9).Select(i => "NOT MATCHED: F" + i)], rows);
+        Assert.Equal(rows, many.Count);
+        Assert.Equal($"AND {10 - rows + 1} MORE LINES", many[^1]);
+    }
+
+    /// <summary>Six games: every row above the note, the note above the frame, and every row's explanation inside it.</summary>
+    [Fact]
+    public void Six_games_fit()
+    {
+        Assert.Equal((18, 6), MainMenuScreen.NoteFor(5));
+        Assert.Equal((20, 4), MainMenuScreen.NoteFor(6));
+        var s = new ClientSettings();
+        GameLibraryScan.Apply(GameLibraryScan.Scan(Path.GetDirectoryName(Game("a folder with a rather long name/and another one below/pools", "pool4.cfg"))!), s);
+        var menu = new MainMenuScreen(new Host(), s, _ => { }, _ => { }, start: _root, options: () => throw new InvalidOperationException(),
+            games: GameProfiles.All);
+        Assert.Equal(10, menu.RowLines.Count());
+        Assert.Equal(menu.RowLines.Count(), menu.RowLines.Distinct().Count());
+        Assert.True(menu.RowLines.Max() < menu.NoteRow);
+        Assert.All(menu.Explanations, lines => Assert.InRange(lines.Count, 1, menu.NoteRows));
     }
 
     [Fact]

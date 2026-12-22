@@ -69,7 +69,7 @@ public sealed partial class FightSpells
     // ---- CoK variants of Curse's spell routines (section 3 rows marked variant) -------------------------------------
 
     /// <summary>CoK's deity byte +0x5D of the caster (DS:6096) is Mishakal (4): the healer's bonus of ids 3, 58, 66.</summary>
-    private static bool CokMishakal(EclCharacter caster) => caster.Record.Length > 0x5D && caster[0x5D] == 4;
+    private static bool CokMishakal(EclCharacter caster) => caster.Layout?.Has(CreatureField.Deity) == true && caster[CreatureField.Deity] == 4;
 
     /// <summary>
     /// The CoK variants ported here (lane s220-E, read against Curse's partner with the Ghidra pair diff); true when
@@ -294,17 +294,18 @@ public sealed partial class FightSpells
     /// <summary>The selection half of <see cref="CokSnakeCharm"/> (before the resolution).</summary>
     internal void CokSnakeCharmTargets(EclCharacter caster)
     {
-        Globals.Ds4844 = (Current ?? caster)[FightRules.Hp];
+        int left = (Current ?? caster).Hp;
         Targets.Clear();
         foreach (var p in Effects.List())
         {
             if ((p[CreatureField.CreatureTypeFlags] & 0x10) != 0 && p[CreatureField.InPlay] != 0
-                && EffectHandlers.FindEffect(p, 0x33) is null && p[FightRules.Hp] <= Globals.Ds4844)
+                && EffectHandlers.FindEffect(p, 0x33) is null && p.Hp <= left)
             {
-                Globals.Ds4844 = (byte)(Globals.Ds4844 - p[FightRules.Hp]);
+                left -= p.Hp;
                 Targets.Add(p);
             }
         }
+        Globals.Ds4844 = (byte)Math.Min(255, left);
     }
 
     /// <summary>

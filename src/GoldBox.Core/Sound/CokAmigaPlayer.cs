@@ -30,11 +30,23 @@ public sealed record CokAmigaSoundImage(uint[] Periods, ushort[] Durations, IRea
     public const string SongName = "krynn";
     public const int WordCount = 24;
 
+    /// <summary>The name of <see cref="Song"/> in <see cref="Words"/>.</summary>
+    public string FirstSong { get; init; } = SongName;
+
+    /// <summary>Further songs by name (Death Knights of Krynn has seven, docs/re/sound.md section 15; Champions one).</summary>
+    public IReadOnlyList<(string Name, CokAmigaSong Song)> MoreSongs { get; init; } = [];
+
+    /// <summary>All songs, <see cref="Song"/> first.</summary>
+    public IEnumerable<(string Name, CokAmigaSong Song)> Songs => MoreSongs.Prepend((FirstSong, Song));
+
+    /// <summary>The number of sound words of this image's game.</summary>
+    public int Count { get; init; } = WordCount;
+
     /// <summary>Fails when an index, a table or a sample's lengths lie outside the data.</summary>
     public void Validate()
     {
         static FormatException Bad(string what) => new("Champions Amiga sound: " + what);
-        if (Periods.Length != 128 || Durations.Length != 64 || Words.Count != WordCount)
+        if (Periods.Length != 128 || Durations.Length != 64 || Words.Count != Count)
             throw Bad("a table's size");
         foreach (var s in Samples)
         {
@@ -55,11 +67,12 @@ public sealed record CokAmigaSoundImage(uint[] Periods, ushort[] Durations, IRea
         foreach (var i in Instruments)
             if ((i.Period >= 0 && !Ends(Envelopes[i.Period].Data, false)) || (i.Volume >= 0 && !Ends(Envelopes[i.Volume].Data, true)))
                 throw Bad($"an envelope of {i.Name}");
-        if (Song.Instruments.Length is 0 or > 16 || Song.Instruments.Any(i => i < 0 || i >= Instruments.Count)
-            || Song.Tracks.Length is 0 or > 7 || Song.Tracks.Any(t => t.Length % 2 != 0) || Song.Tempo <= 0)
-            throw Bad("the song");
+        foreach (var (name, song) in Songs)
+            if (song.Instruments.Length is 0 or > 16 || song.Instruments.Any(i => i < 0 || i >= Instruments.Count)
+                || song.Tracks.Length is 0 or > 7 || song.Tracks.Any(t => t.Length % 2 != 0) || song.Tempo <= 0)
+                throw Bad($"the song {name}");
         foreach (var w in Words)
-            if (w.Length > 0 && w != SongName && !Samples.Any(s => s.Name == w) && !Instruments.Any(i => i.Name == w))
+            if (w.Length > 0 && Songs.All(s => s.Name != w) && !Samples.Any(s => s.Name == w) && !Instruments.Any(i => i.Name == w))
                 throw Bad($"no sound named {w}");
     }
 
@@ -121,15 +134,21 @@ public sealed class CokAmigaPlayer
     /// <summary>The clock the player divides by a sample's rate: NTSC's, on every machine (<c>h94:312</c>, <c>:40c</c>).</summary>
     public const uint Clock = 0x369E9A;
 
+    /// <summary>Not a word of the program's: the switch off, what plays plays on (Death Knights' word 252).</summary>
+    internal const int Mute = -1;
+
     private const int StartBit = 0x10;
 
     // A sound in memory (the 16-byte node): its flags byte (+0xE; bit 4 = to start, for the song: playing).
-    private sealed class Item(string name, int instrument, int sample, bool song)
+    private sealed class Item(string name, int instrument, int sample, CokAmigaSong? song)
     {
         public readonly string Name = name;
         public readonly int Instrument = instrument, Sample = sample;
-        public readonly bool Song = song;
-        public byte Flags = (byte)(song ? 1 : instrument >= 0 ? 2 : 4);
+        public readonly CokAmigaSong? Song = song;
+        public readonly Track[] Tracks = [.. (song?.Tracks ?? []).Select(t => new Track(t))];
+        public int Playing;                          // the song's +0x48: a bit per track not ended
+        public bool Loaded;                          // the song is in memory (only asked for the program's tempo)
+        public byte Flags = (byte)(song is not null ? 1 : instrument >= 0 ? 2 : 4);
     }
 
     private sealed class Track(byte[] data)
@@ -159,27 +178,31 @@ public sealed class CokAmigaPlayer
     private readonly List<Voice> _new = [];          // block +0x254, the newest first
     private readonly Voice[] _voices = [new(), new(), new(), new(), new(), new(), new(), new()];
     private readonly Voice?[] _channels = new Voice?[4];
-    private readonly Track[] _tracks;
-    private int _playing;                            // the song's +0x48: a bit per track not ended
     private uint _time, _step = 1;                   // block +0, +4 (1 from the opening, h43:5ba, until a song is loaded)
 
-    public CokAmigaPlayer(CokAmigaSoundImage image, ICokAmigaAudio audio)
+    private readonly bool _tempoAtLoad;
+
+    /// <param name="tempoAtLoad">The program's own way with several songs: the clock's step is set as a song is loaded and
+    /// stays at the last one's (docs/re/original-bugs.md, Death Knights); only the comparison with the program asks for it.
+    /// Otherwise a song plays at its own step.</param>
+    public CokAmigaPlayer(CokAmigaSoundImage image, ICokAmigaAudio audio, bool tempoAtLoad = false)
     {
         _image = image;
         _audio = audio;
-        _tracks = [.. image.Song.Tracks.Select(t => new Track(t))];
+        _tempoAtLoad = tempoAtLoad;
         for (int i = 0; i < image.Samples.Count; i++)
-            _items[image.Samples[i].Name] = new Item(image.Samples[i].Name, -1, i, false);
+            _items[image.Samples[i].Name] = new Item(image.Samples[i].Name, -1, i, null);
         for (int i = 0; i < image.Instruments.Count; i++)
-            _items[image.Instruments[i].Name] = new Item(image.Instruments[i].Name, i, image.Instruments[i].Sample, false);
-        _items[CokAmigaSoundImage.SongName] = new Item(CokAmigaSoundImage.SongName, -1, -1, true);
+            _items[image.Instruments[i].Name] = new Item(image.Instruments[i].Name, i, image.Instruments[i].Sample, null);
+        foreach (var (name, song) in image.Songs)
+            _items[name] = new Item(name, -1, -1, song);
     }
 
     /// <summary>The unit's switch (−5(a4)): words 0 / 1; off, only 0, 1, 253, 254 and 255 do anything.</summary>
     public bool SoundOn { get; private set; } = true;
 
     /// <summary>The song is playing (its start bit).</summary>
-    public bool SongPlaying => _active.Any(i => i.Song && (i.Flags & StartBit) != 0);
+    public bool SongPlaying => _active.Any(i => i.Song is not null && (i.Flags & StartBit) != 0);
 
     /// <summary>Any sound is starting or has a channel.</summary>
     public bool Busy => _active.Count > 0 || _channels.Any(v => v is not null);
@@ -200,6 +223,9 @@ public sealed class CokAmigaPlayer
             case 1:
                 SoundOn = true;
                 break;
+            case Mute:
+                SoundOn = false;
+                break;
             case 255:
                 Stop();
                 break;
@@ -207,11 +233,28 @@ public sealed class CokAmigaPlayer
                 Stop();
                 _active.Clear();
                 foreach (var i in _items.Values)
+                {
                     i.Flags &= 0x0F;
+                    i.Loaded = false;
+                }
                 break;
-            case >= 2 and < CokAmigaSoundImage.WordCount when SoundOn && _image.Words[word].Length > 0:
+            case 253 when _tempoAtLoad:
+                foreach (var w in _image.Words)
+                    if (w.Length > 0)
+                        Load(_items[w]);
+                break;
+            case >= 2 when word < _image.Words.Count && SoundOn && _image.Words[word].Length > 0:
                 Start(_items[_image.Words[word]]);
                 break;
+        }
+    }
+
+    private void Load(Item item)
+    {
+        if (item.Song is { } song && !item.Loaded)
+        {
+            item.Loaded = true;
+            _step = (uint)song.Tempo;
         }
     }
 
@@ -234,17 +277,20 @@ public sealed class CokAmigaPlayer
     private void Start(Item item)
     {
         _active.Remove(item);
-        if (item.Song)
+        if (item.Song is { } song)
         {
-            _step = (uint)_image.Song.Tempo;
+            if (_tempoAtLoad)
+                Load(item);
+            else
+                _step = (uint)song.Tempo;
             Stop();
-            for (int i = 0; i < _tracks.Length; i++)
+            for (int i = 0; i < item.Tracks.Length; i++)
             {
-                _tracks[i].At = 0;
-                _tracks[i].Instrument = _image.Song.Instruments[i < _image.Song.Instruments.Length ? i : 0];
-                _tracks[i].Time = _time;
+                item.Tracks[i].At = 0;
+                item.Tracks[i].Instrument = song.Instruments[i < song.Instruments.Length ? i : 0];
+                item.Tracks[i].Time = _time;
             }
-            _playing = (1 << _tracks.Length) - 1;
+            item.Playing = (1 << item.Tracks.Length) - 1;
         }
         item.Flags = unchecked((byte)(item.Flags + StartBit));
         _active.Insert(0, item);
@@ -256,7 +302,7 @@ public sealed class CokAmigaPlayer
         _time += _step;
         foreach (var i in _active.ToArray())
         {
-            if (i.Song)
+            if (i.Song is not null)
                 Song(i);
             else
             {
@@ -273,21 +319,21 @@ public sealed class CokAmigaPlayer
     /// <summary><c>h94:188</c>.</summary>
     private void Song(Item item)
     {
-        for (int i = 0; i < _tracks.Length; i++)
-            Notes(_tracks[i], i);
-        if (_playing == 0)
+        for (int i = 0; i < item.Tracks.Length; i++)
+            Notes(item, item.Tracks[i], i);
+        if (item.Playing == 0)
             item.Flags &= unchecked((byte)~StartBit);
     }
 
     /// <summary><c>h94:1be</c>: a track's events up to now.</summary>
-    private void Notes(Track t, int index)
+    private void Notes(Item item, Track t, int index)
     {
         uint length = 0;
         while (t.Time <= _time)
         {
             if (t.At >= t.Data.Length)
             {
-                _playing &= ~(1 << index);
+                item.Playing &= ~(1 << index);
                 return;
             }
             int note = t.Data[t.At], data = t.Data[t.At + 1];
@@ -308,12 +354,12 @@ public sealed class CokAmigaPlayer
                 length = 0;
             }
             else if (note == 0x81)
-                t.Instrument = _image.Song.Instruments[data < _image.Song.Instruments.Length ? data : 0];
+                t.Instrument = item.Song!.Instruments[data < item.Song.Instruments.Length ? data : 0];
             else if (note == 0x84)
                 t.Volume = (byte)data;
             else if (note == 0xFF)
             {
-                _playing &= ~(1 << index);
+                item.Playing &= ~(1 << index);
                 return;
             }
         }

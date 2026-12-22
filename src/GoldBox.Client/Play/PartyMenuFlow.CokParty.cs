@@ -106,7 +106,7 @@ public sealed partial class PartyMenuFlow
         }
         if (!SotsbPickCharacter() || Party.Current is not { } c)
             return;
-        byte order = c.Record[0x5C];
+        byte order = c[GoldBox.Core.Ecl.CreatureField.KnightOrder];
         var standing = tr.Knight(c.Record);
         if (standing == CokTraining.Knighthood.None)
             return;

@@ -2,6 +2,7 @@
 # Linux and macOS downloads as version 1.2.3 (tools/scripts/package_release.py) and publishes them as a GitHub release
 # with the hand-written notes in docs/release-notes/v1.2.3.md. Ordinary pushes and pull requests run nothing. A manual
 # run (Actions > Build > Run workflow) builds artifacts as version 0.0.0-ci.N and publishes nothing.
+# In a private repository a tag runs nothing (releases are built from the public one); only a manual test run does.
 # Adapted from OpenPhantasie's workflow.
 name: Build
 
@@ -23,6 +24,7 @@ env:
 
 jobs:
   test:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +36,7 @@ jobs:
         run: dotnet test GoldBox.sln -c Release
 
   build:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     strategy:
       fail-fast: false
       matrix:
@@ -76,7 +79,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/v') }}
     needs: [test, build]
     runs-on: ubuntu-latest
     permissions:

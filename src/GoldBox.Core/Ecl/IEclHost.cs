@@ -282,6 +282,12 @@ public interface IEclHost
     void PodCombat(string screen) => Combat();
 
     /// <summary>
+    /// Death Knights HMENUWIN (0x31, <c>tpov_002f:11fd</c>): the program's question DS:2BED printed in the text window at the
+    /// cursor, without clearing it (<c>root:52eb</c>, clear flag 0), before the menu.
+    /// </summary>
+    void MenuQuestion() { }
+
+    /// <summary>
     /// PoD LOADMON (0x0B): the monster loader <c>tpov_0055:0367</c> (record, items, effects of monster
     /// <paramref name="monster"/>) and the combat icon <c>CPIC</c> <paramref name="picture"/> into slot
     /// <paramref name="iconSlot"/>. Null: no record (nothing is appended).

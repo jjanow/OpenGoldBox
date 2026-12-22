@@ -51,7 +51,7 @@ public sealed partial class CombatMap
                 s = 0;
             if (s != 0)
                 slot = s;
-            if (IsPodSpecial(t))
+            if (IsPodSpecial(t) && !(Dkk && t == PodBladeBarrier)) // DKoK: 0x1C and 0x1D only
                 special = t;
             if (t == 0 || terrain == 0)
                 terrain = 0;

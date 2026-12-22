@@ -74,16 +74,16 @@ public sealed class CokTitleScreen : IScreen
         switch (_title.Step)
         {
             case CokTitleStep.Logo:
-                Blit(f, 0, (0, 0));
+                Blit(f, _blocks[0], _bases[0], (0, 0));
                 break;
             case CokTitleStep.Name:
-                Blit(f, 1, (0, 0));
-                Blit(f, 2, CokTitle.NameCell);
+                Blit(f, _blocks[1], _bases[1], (0, 0));
+                Blit(f, _blocks[2], _bases[2], CokTitle.NameCell);
                 break;
             case CokTitleStep.Party:
-                Blit(f, 1, (0, 0));
-                Blit(f, 2, CokTitle.NameCell);
-                Blit(f, 3, CokTitle.PartyCell);
+                Blit(f, _blocks[1], _bases[1], (0, 0));
+                Blit(f, _blocks[2], _bases[2], CokTitle.NameCell);
+                Blit(f, _blocks[3], _bases[3], CokTitle.PartyCell);
                 break;
             case CokTitleStep.Credits when _font is not null:
                 DrawCredits(f, _font, _text);
@@ -91,15 +91,15 @@ public sealed class CokTitleScreen : IScreen
         }
     }
 
-    private void Blit(IndexedFrame f, int block, (int Column, int Row) cell)
+    internal static void Blit(IndexedFrame f, PorArtImage? picture, int paletteBase, (int Column, int Row) cell)
     {
-        if (_blocks[block] is not { } a)
+        if (picture is not { } a)
             return;
         var p = a.Frames[0];
         var px = p.Items[0];
         for (int y = 0; y < p.Height && cell.Row * 8 + y < f.Height; y++)
             for (int x = 0; x < p.Width && cell.Column * 8 + x < f.Width; x++)
-                f[cell.Column * 8 + x, cell.Row * 8 + y] = (byte)(_bases[block] + px[y * p.Width + x]);
+                f[cell.Column * 8 + x, cell.Row * 8 + y] = (byte)(paletteBase + px[y * p.Width + x]);
     }
 
     /// <summary>The credits page <c>tpov_003b:0267</c>: the frame root:13b0 (bars on rows 0, 4, 20 and 23, columns 0 and 39

@@ -7,7 +7,7 @@ public enum Msg
 {
     // Temple (0x4577–0x4F44, 0x5205)
     CureAnyway, WillOnlyCost, GoldPieces, PayForCure, TempleNoMoney, IsCured, HowCanWeHelp,
-    NotBlind, NotDiseased, NotDead, NotPoisoned, NotCursed, NotStoned, TempleMoneyLeft, TempleGoBack,
+    NotBlind, NotDiseased, NotDead, NotPoisoned, NotCursed, NotStoned, DkkNoLostLevels, TempleMoneyLeft, TempleGoBack,
     // CoK's temple where it differs (tpov_0044 CS:00B9 the price's coin, CS:065F Raise Dead's race refusal)
     CokSteelPieces, CokCannotBeRaised,
     // CoK's after-combat summary with $4CF5 set (tpov_0047:0b23): the bank's two lines on rows 5 and 7
@@ -27,7 +27,7 @@ public enum Msg
     // SotSB's character page tpov_0100:0041 / :078e labels (CS strings of tpov_0100)
     SotsbSheetStatus, SotsbSheetYears, SotsbSheetLevel, SotsbSheetExperience, SotsbSheetStr, SotsbSheetInt, SotsbSheetWis, SotsbSheetDex, SotsbSheetCon, SotsbSheetCha, SotsbSheetHitPoints, SotsbSheetArmorClass, SotsbSheetEncumbrance, SotsbSheetThac0, SotsbSheetMovement, SotsbSheetDamage,
     // After combat (0x5DBB–0x6A8B)
-    LostDuel, WonDuel, PartyWon, PartyFled, FoundTreasure, DuelistReceives, EachReceives, ExperiencePoints, PressEnter,
+    LostDuel, WonDuel, PartyWon, PartyFled, FoundTreasure, DkkNoTreasure, DuelistReceives, EachReceives, ExperiencePoints, PressEnter,
     LootTitle, ItemsHeader, TakePrompt, TreasureLeft, ClaimTreasure, TakesShare, ShareContinue, EndTitle, MonstersRejoice,
     PressAnyKey,
     // Curse's NPC share line (tpov_0045:150e): name, the verb, his / her by the record's sex, the end
@@ -98,9 +98,9 @@ public sealed class GameText
     public static readonly IReadOnlySet<Msg> SotsbOnly =
         Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Sotsb", StringComparison.Ordinal)).ToHashSet();
 
-    /// <summary>Keys only CoK's program has (catalogued in CokTextCatalog.Overlay): PoR, Curse and SotSB find none.</summary>
+    /// <summary>Keys only the Krynn programs have (CokTextCatalog, DkkTextCatalog): PoR, Curse and SotSB find none.</summary>
     public static readonly IReadOnlySet<Msg> CokOnly =
-        Enum.GetValues<Msg>().Where(m => m.ToString().StartsWith("Cok", StringComparison.Ordinal)).ToHashSet();
+        Enum.GetValues<Msg>().Where(m => m.ToString() is var n && (n.StartsWith("Cok", StringComparison.Ordinal) || n.StartsWith("Dkk", StringComparison.Ordinal))).ToHashSet();
 
     private static readonly Dictionary<Msg, string> Table = new()
     {
@@ -123,6 +123,7 @@ public sealed class GameText
         [Msg.NotPoisoned] = "IS NOT POISONED.",
         [Msg.NotCursed] = "IS NOT CURSED.",
         [Msg.NotStoned] = "IS NOT STONE.",
+        [Msg.DkkNoLostLevels] = "HAS LOST NO LEVELS.",
         [Msg.TempleMoneyLeft] = "THERE IS MONEY LEFT IN THE POOL.",
         [Msg.TempleGoBack] = "GO BACK FOR IT?",
         [Msg.SotsbSheetStatus] = "STATE:",
@@ -189,6 +190,7 @@ public sealed class GameText
         [Msg.PartyWon] = "VICTORY.",
         [Msg.PartyFled] = "THE PARTY RAN.",
         [Msg.FoundTreasure] = "THERE IS TREASURE.",
+        [Msg.DkkNoTreasure] = "THERE IS NO TREASURE.",
         [Msg.DuelistReceives] = "THE DUELIST GETS",
         [Msg.EachReceives] = "EACH ONE GETS",
         [Msg.ExperiencePoints] = "XP.",

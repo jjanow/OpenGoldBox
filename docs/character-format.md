@@ -81,6 +81,7 @@ A party file (`goldbox-party/1`) is `{format, name, members}` with full member d
 | `por-amiga` | Pool of Radiance Amiga v1.0 | 288 bytes, items 65, effects 10 | save `CHRDATxn.sav/.itm/.spc` (+ `savgamX.dat`), roster `NAME.cha/.itm/.spc` + `charlist.txt` on the save disk; `docs/re/save-format.md` "Amiga character record" |
 | `pod-dos` | Pools of Darkness DOS v1.10 | 510 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.THG/.EFX` (+ `SAVGAMx.PTY`), roster `NAME.PC`; `docs/re/pod-characters.md` |
 | `cok-dos` | Champions of Krynn DOS v1.2 | 409 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.STF/.SFX`, roster `NAME.WHO/.STF/.SFX`; `docs/re/cok-records.md`, `cok-save.md` |
+| `dkk-dos` | Death Knights of Krynn DOS v1.10 | 216 bytes + 220 of caster part (`.WIZ`), kept joined as 436; items 63, effects 9 | save `CHRDATxn.GAM/.WIZ/.JNK/.EFF` (+ `SAVGAMx.PTY`), roster `NAME.PC/.WIZ/.JNK/.EFF`; `docs/re/dkk-records.md`, `dkk-save.md` |
 
 Champions of Krynn (`CokCharacterCodec`): race codes 0..7 `silvanesti-elf qualinesti-elf half-elf mountain-dwarf
 hill-dwarf kender human monster`; class code 7 and level slot 7 are the knight; money is silver, copper, bronze,
@@ -89,6 +90,10 @@ Curse. Spell, item and effect ids are its own (table `cok`): another table's are
 Memorised spells are written in the order of its own sort (`tpov_009a:0fb2`, Curse's). Silver Blades uses the same file
 names and a save game of the same 5,469 bytes, so the record's size (439 or 409) tells the two games apart, member by
 member.
+
+Death Knights of Krynn (`DkkCharacterCodec`) shares Champions' codec by field (`KrynnCharacterCodec`): the same races, classes and
+Krynn codes; money is steel, gems and jewelry; four lists of eight spell levels, 74 memorised spells, spell ids up to 114 (table `dkk`).
+A character without spells has no caster part and no `.WIZ`; giving one a spell makes the part.
 
 Curse keeps two ability sets (permanent and current): the document's `abilities` are the current values (what the
 screens show), `abilities.original` the permanent ones. Its race, class, alignment, status codes and level slots are
@@ -107,7 +112,7 @@ record) starts from PoR's template: the icon colours, treasure share and in-play
 **Import** reads: a character or party document; a PoR record file with its item and effect files (DOS or Amiga,
 told by the record's size); a whole original save game (`SAVGAMx.DAT`, Amiga `savgamX.dat`: its party, in order); the
 Client's engine saves (`a.json` …) and its party-menu roster files; a game's folder (its `SAVGAMx.DAT`,
-`SAVGAMx.PTY`, `CHRDATxn.SAV`, `.CHA`, `.GUY`, `.PC` and `.WHO` files, any case, the game by the record's size; a file of
+`SAVGAMx.PTY`, `CHRDATxn.SAV`, `CHRDATxn.GAM`, `.CHA`, `.GUY`, `.PC` and `.WHO` files, any case, the game by the record's size; a file of
 another size is passed over). An engine save's members are of the game their record size names, with hit points above
 255 whole.
 Re-importing a character whose record, items and effects are already in the library is skipped.
@@ -117,7 +122,7 @@ Re-importing a character whose record, items and effects are already in the libr
 `.GUY` in Curse's save folder and its Add lists it); PoR Amiga `STEM.sav` or with `--roster` `NAME.cha` with
 `.itm` / `.spc` (NAME as the Amiga's own Save names the file: the stored name, 0xFF for a space; the name is added to
 `charlist.txt` with an LF end, as hunk 16 +0x136 writes it; copy the files onto the save disk, `poolsave:`); Champions of Krynn `STEM.SAV` or `NAME.WHO` with `.STF` / `.SFX` (its Add lists every `.WHO` in its
-save folder; NAME by the same stem rule as Curse's). Hit points above 255 are written as 255 and the report names the
+save folder; NAME by the same stem rule as Curse's); Death Knights `STEM.GAM` or `NAME.PC` with `.WIZ` / `.JNK` / `.EFF`. Hit points above 255 are written as 255 and the report names the
 character. A character of another game is transferred first, where a transfer exists (section 7). A save member
 is read by a save game only under a name it stores (`SAVGAMx.DAT`'s member stems, `CHRDATxn`): the tool's `--stem`
 names it, the Client lists them (section 8). The PoR roster export also adds the character's name to `CHARLIST.TXT` (made
@@ -241,12 +246,17 @@ folder's `.HIL` characters (HILLSFAR CHARACTERS); each is taken in AS CURSE DOES
 character, with a preview (APPLY / CANCEL); a refusal (no Curse program given with `--cotab`, a character not okay,
 a damaged file) is a message page. Keyboard, mouse and pad (checked on Xvfb).
 
-**Champions of Krynn takes no characters from other games, and no game here takes its characters.** Its Add
+**Champions of Krynn takes no characters from other games, and only Death Knights of Krynn takes its characters.** Its Add
 (`tpov_00a4:37a2`) sets the source DS:713E to 0 and asks for none; the list (`tpov_009e:0453`) scans only `*.who` and
 takes only 409-byte records (the size word DS:086F[0]; the table's two other entries are never selected). The
-manager offers no transfer row, and the export page, `export` and `transfer` say so (`Transfers.NoneBetween`); a
-`transfer.json` of one's own is refused the same way, by its target and by the record its steps make. Death
-Knights of Krynn's import comes with that game.
+manager offers it the one transfer row (TRANSFER TO DKK-DOS), and the export page, `export` and `transfer` say so (`Transfers.NoneBetween`); a
+`transfer.json` of one's own is refused the same way, by its target and by the record its steps make.
+
+**Champions of Krynn → Death Knights of Krynn is built in** (target `dkk-dos`, step `dkkCokImport`): Death Knights' own import
+(`docs/re/dkk-cok-import.md`): seven item types stay behind, the age is capped by race, spell ids stay as they are, only steel, gems and
+jewelry come along. With Death Knights' folder (`--game`; the Client: the running module or the game library) the program's
+recalculations run too; without it the record keeps the copied values. NPCs are refused, as its Add lists none. Nothing else goes in, and
+nothing goes out.
 
 **PoR DOS ⇄ PoR Amiga is built in** (targets `por-amiga` and `por-dos`; no original program moves characters
 between the two): the record's fields go to the other record's places as they are (the stale pointers cleared, the
@@ -264,7 +274,7 @@ as on DOS, and the Amiga saves them back with the same bytes but its pointers.
 `to-roster KEY [DIR]`, `check KEY (--game DIR | --module DIR)`, `transfer KEY --to TARGET [--game DIR] [--apply]`,
 `edit KEY FIELD=VALUE… [--apply]` (section 10), `hillsfar FILE.HIL --game DIR [--into KEY] [--apply]` (below)
 (`check` of a Champions of Krynn character: its folder or module)
-(`--game` = the Curse folder for `cotab-dos`, the Amiga folder with its `program` for `por-amiga` / `por-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
+(`--game` = the Curse folder for `cotab-dos`, the Amiga folder with its `program` for `por-amiga` / `por-dos`, the Death Knights folder for `dkk-dos`), `history`, `delete`, `undo`, `party-save NAME KEY…`,
 `party-import FILE`, `schemas DIR`; `--library DIR` picks the library. A KEY is an id, the start of one, or a name.
 
 **Client:** the controls screen opened from the party menu has a CHARACTER MANAGER row: the library's characters,
@@ -339,7 +349,7 @@ Editor do (`re/gbc-features.md` sections 6 and 9). No original program has one. 
   program's ability tables end at 25), exceptional strength 0..100, a class level 0..40 (GBC's top; the record holds a
   signed byte), hit points from 0 with no top (`re/wide-hp.md`), experience 0..2,147,483,647, age and money 0..65,535, item plus and save bonus
   −128..127, count 0..255, value and weight 0..65,535, effect minutes 0..65,535 and parameter 0..255, spell ids 1..56
-  (PoR), 1..100 (Curse) or 1..107 (Champions of Krynn), money the kinds the game has. Levels are edited for the classes the character has; a class change is the class
+  (PoR), 1..100 (Curse) 1..107 (Champions of Krynn) or 1..114 (Death Knights), money the kinds the game has. Levels are edited for the classes the character has; a class change is the class
   conversion's (`party-tools.md`) or a transfer's. The rules check (section 5) reports what breaks the game's rules.
 - **Edits.** `str int wis dex con cha strExc` (Curse: the permanent set follows the current one), `age xp hp hpMax
   hpRolled status`, `level.CLASS`, `money.KIND`, `spell+=ID` / `spell-=ID` (known), `spells=all|none`,

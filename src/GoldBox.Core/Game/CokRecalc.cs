@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using GoldBox.Core.Ecl;
+using F = GoldBox.Core.Ecl.CreatureField;
 
 namespace GoldBox.Core.Game;
 
@@ -13,10 +14,13 @@ namespace GoldBox.Core.Game;
 /// Confirmed against the program under emulation (<c>tools/scripts/cok_recalc_oracle.py</c>, CokRecalcTests). The
 /// tables are read from the program's data segment (<see cref="Segment"/>: GAME.OVR's DS with the <c>ITEMS</c> table
 /// at DS:5886).
+/// The record is addressed by field (<see cref="KrynnRecord"/>), so Death Knights' 436 bytes go through the same steps;
+/// where the tables lie is <see cref="Tables"/>. A field a record lacks (the level at the class change, the attack level) is
+/// left out. The offsets in the comments are CoK's.
 /// </summary>
-public sealed class CokRecalc
+public sealed partial class CokRecalc
 {
-    /// <summary>DS offsets of the tables the routines read.</summary>
+    /// <summary>DS offsets of the tables the routines read, CoK's (<see cref="KrynnTables.Cok"/>).</summary>
     public const int Thac0 = 0x3882, ClassItemBits = 0x38EA, ThiefBase = 0x3908, ThiefRace = 0x3970,
         ThiefDex = 0x397B, SlotGain = 0x3C8E, RangerGain = 0x3EE0, Saves = 0x4056, SavesSecond = 0x41FA,
         KnownSpells = 0x4230, Spells = 0x31B3, ItemTable = 0x5886, ItemTableSize = 0x800;
@@ -54,19 +58,29 @@ public sealed class CokRecalc
     private readonly byte[] _ds = new byte[0x10000];
     private readonly ConditionalWeakTable<EclCharacter, byte[]?[]> _equipment = new();
 
+    /// <summary>The program's table addresses and strides.</summary>
+    public KrynnTables Tables { get; }
+
     /// <summary>The data segment (64 KB; <paramref name="ds"/> copied from offset 0, the rest zero).</summary>
-    public CokRecalc(ReadOnlySpan<byte> ds) => ds[..Math.Min(ds.Length, _ds.Length)].CopyTo(_ds);
+    /// <param name="tables">Whose segment it is (default CoK's).</param>
+    public CokRecalc(ReadOnlySpan<byte> ds, KrynnTables? tables = null)
+    {
+        Tables = tables ?? KrynnTables.Cok;
+        ds[..Math.Min(ds.Length, _ds.Length)].CopyTo(_ds);
+    }
 
     /// <summary>The segment: <paramref name="programDs"/> (the program's DS from offset 0) with
-    /// <paramref name="itemTable"/> (the <c>ITEMS</c> file's 2048 bytes after its header) at DS:5886.</summary>
-    public static CokRecalc Segment(ReadOnlySpan<byte> programDs, BaseItemTable itemTable)
+    /// <paramref name="itemTable"/> (the <c>ITEMS</c> file's 2048 bytes after its header) at DS:5886 (<see cref="KrynnTables.ItemTable"/>).</summary>
+    public static CokRecalc Segment(ReadOnlySpan<byte> programDs, BaseItemTable itemTable, KrynnTables? tables = null,
+        bool programThief = false)
     {
+        tables ??= KrynnTables.Cok;
         var ds = new byte[0x10000];
         programDs[..Math.Min(programDs.Length, ds.Length)].CopyTo(ds);
         for (int t = 0; t < BaseItemTable.Count; t++)
             for (int k = 0; k < BaseItemTable.EntrySize; k++)
-                ds[ItemTable + t * 16 + k] = itemTable[t, k];
-        return new CokRecalc(ds);
+                ds[tables.ItemTable + t * 16 + k] = itemTable[t, k];
+        return new CokRecalc(ds, tables) { FaithfulThiefRaceRows = programThief, FaithfulThiefWrap = programThief };
     }
 
     /// <summary>DS:483C as the last <see cref="Stat"/> left it: the summed weight of the readied items.</summary>
@@ -76,20 +90,22 @@ public sealed class CokRecalc
     public byte[]?[] Equipment(EclCharacter c) => _equipment.TryGetValue(c, out var eq) ? eq : new byte[]?[13];
 
     private byte D(int off) => _ds[off & 0xFFFF];
-    private byte Item(int type, int k) => _ds[ItemTable + type * 16 + k];
+    private byte Item(int type, int k) => _ds[Tables.ItemTable + type * 16 + k];
     private static sbyte S(byte b) => (sbyte)b;
 
     /// <summary>Wires both routines into <paramref name="vm"/> (<see cref="EclVm.CokStatRecalc"/>,
-    /// <see cref="EclVm.CokClassRecalc"/>); a record that is not CoK's 409 bytes is left with a diagnostic.</summary>
+    /// <see cref="EclVm.CokClassRecalc"/>); a record that is neither CoK's nor Death Knights' is left with a diagnostic.</summary>
     public void Attach(EclVm vm)
     {
         bool Cok(EclCharacter c, string routine)
         {
-            if (c.Record.Length == 0x199)
+            if (KrynnRecord.IsKrynn(c))
                 return true;
             vm.Diagnostics.Add($"(b) not a CoK record: {routine} skipped: {c.Name} has a {c.Record.Length}-byte record, not CoK's 409");
             return false;
         }
+        if (Tables == KrynnTables.Dkk)
+            PartyMovement = () => (byte)vm.Memory.Read(PartyMovementCell);
         vm.CokStatRecalc = c =>
         {
             if (Cok(c, "tpov_00e6:0d20"))
@@ -120,14 +136,14 @@ public sealed class CokRecalc
     /// </summary>
     public void Stat(EclCharacter c)
     {
-        var r = c.Record;
+        KrynnRecord r = c.Record;
         var eq = new byte[]?[13];
-        r[0x142] = 0;
-        r[0x17B] = 0;
+        r[F.ItemCount] = 0;
+        r[F.HandsUsed] = 0;
         ushort total = 0, readied = 0;
         foreach (var it in c.Items)
         {
-            r[0x142]++;
+            r[F.ItemCount]++;
             ushort w = (ushort)(it[0x37] | it[0x38] << 8);
             if (it[0x39] != 0)
                 w = (ushort)(it[0x39] * w);
@@ -149,30 +165,32 @@ public sealed class CokRecalc
                 eq[11] = it;
             if (it[0x2E] == BoltType)
                 eq[12] = it;
-            r[0x17B] = (byte)(r[0x17B] + Item(it[0x2E], 1));
+            r[F.HandsUsed] = (byte)(r[F.HandsUsed] + Item(it[0x2E], 1));
         }
         ReadiedWeight = readied;
         _equipment.AddOrUpdate(c, eq);
-        for (int k = 1; k < 7; k++)
-            total += (ushort)(r[0xEB + 2 * k] | r[0xEC + 2 * k] << 8);
-        c.SetWord(0x17D, total);
+        if (r.Has(F.SmallCoins))
+            for (int k = 1; k < 4; k++) // the first coin word is not counted
+                total += r.Word(F.SmallCoins + 2 * k);
+        total += (ushort)(r.Word(F.Steel) + r.Word(F.Gems) + r.Word(F.Jewelry));
+        r.SetWord(F.Encumbrance, total);
         for (int j = 1; j <= 2; j++)
         {
-            r[0x190 + j] = r[0x10C + j];
-            r[0x192 + j] = r[0x10E + j];
-            r[0x194 + j] = r[0x110 + j];
+            r[F.Dice + j - 1] = r[F.BaseDice + j - 1];
+            r[F.Sides + j - 1] = r[F.BaseSides + j - 1];
+            r[F.DamageBonus + j - 1] = r[F.BaseBonus + j - 1];
         }
         var f = new sbyte[5]; // Dex, shield, other items, ring, armour
         bool magic = false;
-        r[0x17C] = 0;
-        r[0x18D] = r[0x113];
-        r[0x198] = r[0xD5];
-        r[0x18C] = r[0x59];
-        f[0] = SotsbRecalc.DexAc(r[0x17]);
+        r[F.SaveBonus] = 0;
+        r[F.Ac] = r[F.AcBase];
+        r[F.Movement] = r[F.MovementBase];
+        r[F.Thac0] = r[F.Thac0Base];
+        f[0] = SotsbRecalc.DexAc(r[F.Abilities + 3]);
         if (eq[0] is null)
         {
-            r[0x18C] = (byte)(r[0x18C] + StrHit(c));
-            r[0x195] = (byte)(r[0x195] + StrDamage(c));
+            r[F.Thac0] = (byte)(r[F.Thac0] + StrHit(c));
+            r[F.DamageBonus] = (byte)(r[F.DamageBonus] + StrDamage(c));
         }
         Weapon(c, eq);
         foreach (var it in c.Items)
@@ -183,21 +201,26 @@ public sealed class CokRecalc
             }
         if (magic)
             f[3] = 0;
-        Encumbrance(c);
-        if (f[4] < r[0x18D])
-            f[4] = (sbyte)r[0x18D];
-        r[0x18D] = (byte)(f[0] + f[1] + f[2] + f[3] + f[4]);
-        r[0x18E] = (byte)(f[4] + f[2] + f[3] - 2);
-        if ((S(r[0xFB]) < 1 && (S(r[0x103]) < 1 || !SecondClassActive(r)) && S(r[0x100]) < 1 && S(r[0xFD]) < 1)
-            || S(r[0x5A]) > 6)
-            r[0xCE] = 1;
+        if (IsDkk(r))
+            DkkMovement(c);
+        else
+            Encumbrance(c);
+        if (f[4] < r[F.Ac])
+            f[4] = (sbyte)r[F.Ac];
+        r[F.Ac] = (byte)(f[0] + f[1] + f[2] + f[3] + f[4]);
+        r[F.AcRear] = (byte)(f[4] + f[2] + f[3] - 2);
+        if (!r.Has(F.SweepLevel))
+            return;
+        if ((S(r[F.Levels + 2]) < 1 && (S(r[F.LevelsOld + 2]) < 1 || !SecondClassActive(r)) && S(r[F.Levels + 7]) < 1 && S(r[F.Levels + 4]) < 1)
+            || S(r[F.Race]) > 6)
+            r[F.SweepLevel] = 1;
         else
         {
-            r[0xCE] = r[0xFB];
-            if (r[0xCE] < r[0x100])
-                r[0xCE] = r[0x100];
-            if (r[0xCE] < r[0xFD])
-                r[0xCE] = r[0xFD];
+            r[F.SweepLevel] = r[F.Levels + 2];
+            if (r[F.SweepLevel] < r[F.Levels + 7])
+                r[F.SweepLevel] = r[F.Levels + 7];
+            if (r[F.SweepLevel] < r[F.Levels + 4])
+                r[F.SweepLevel] = r[F.Levels + 4];
         }
     }
 
@@ -207,47 +230,47 @@ public sealed class CokRecalc
     {
         if (eq[0] is not { } w)
             return;
-        var r = c.Record;
+        KrynnRecord r = c.Record;
         int t = w[0x2E];
         byte flags = Item(t, 14);
-        r[0x18C] = r[0x59];
+        r[F.Thac0] = r[F.Thac0Base];
         if ((flags & 2) != 0)
-            r[0x18C] = (byte)(r[0x18C] + SotsbRecalc.DexMissile(r[0x17]));
-        r[0x195] = Item(t, 11);
+            r[F.Thac0] = (byte)(r[F.Thac0] + SotsbRecalc.DexMissile(r[F.Abilities + 3]));
+        r[F.DamageBonus] = Item(t, 11);
         if ((flags & 4) != 0)
         {
-            r[0x18C] = (byte)(r[0x18C] + StrHit(c));
-            r[0x195] = (byte)(r[0x195] + StrDamage(c));
+            r[F.Thac0] = (byte)(r[F.Thac0] + StrHit(c));
+            r[F.DamageBonus] = (byte)(r[F.DamageBonus] + StrDamage(c));
         }
         byte plus = w[0x32];
         if (flags > 0x7F && eq[12] is { } bolt)
             plus = (byte)(plus + bolt[0x32]);
         if ((flags & 1) != 0 && eq[11] is { } arrow)
             plus = (byte)(plus + arrow[0x32]);
-        r[0x195] = (byte)(r[0x195] + plus);
-        if (r[0x5A] is 0 or 1 && t is > 0x15 and < 0x1B or 0x13 or 0x12)
+        r[F.DamageBonus] = (byte)(r[F.DamageBonus] + plus);
+        if (r[F.Race] is 0 or 1 && t is > 0x15 and < 0x1B or 0x13 or 0x12)
             plus++;
-        if (r[0x5A] == 5 && t == 0x43)
+        if (r[F.Race] == 5 && t == 0x43)
             plus += 2;
-        r[0x18C] = (byte)(r[0x18C] + plus);
-        r[0x191] = Item(t, 9);
-        r[0x193] = Item(t, 10);
+        r[F.Thac0] = (byte)(r[F.Thac0] + plus);
+        r[F.Dice] = Item(t, 9);
+        r[F.Sides] = Item(t, 10);
     }
 
     /// <summary><c>tpov_00e6:0240</c>: body armour (slot 2) sets the movement 0x198 by its weight (below 0x97 → the
     /// base 0xD5, up to 399 → 9, heavier → 6), + 3 for a magic one below 10.</summary>
-    private void ArmourMove(byte[] r, byte[] it)
+    private void ArmourMove(KrynnRecord r, byte[] it)
     {
         if (Item(it[0x2E], 0) != 2)
             return;
         int w = it[0x37] | it[0x38] << 8;
-        r[0x198] = w < 0x97 ? r[0xD5] : w <= 399 ? (byte)9 : (byte)6;
-        if (it[0x32] != 0 && r[0x198] < 10)
-            r[0x198] += 3;
+        r[F.Movement] = w < 0x97 ? r[F.MovementBase] : w <= 399 ? (byte)9 : (byte)6;
+        if (it[0x32] != 0 && r[F.Movement] < 10)
+            r[F.Movement] += 3;
     }
 
     /// <summary><c>tpov_00e6:02c8</c>: SotSB's <c>tpov_0151:0278</c> (the AC parts; 0x17C + the item's +0x33).</summary>
-    private void Armour(byte[] r, byte[] it, sbyte[] f, ref bool magic)
+    private void Armour(KrynnRecord r, byte[] it, sbyte[] f, ref bool magic)
     {
         int t = it[0x2E];
         byte ac = Item(t, 6);
@@ -267,7 +290,7 @@ public sealed class CokRecalc
             }
             else
                 f[2] = (sbyte)(f[2] + plus);
-            r[0x17C] = (byte)(r[0x17C] + it[0x33]);
+            r[F.SaveBonus] = (byte)(r[F.SaveBonus] + it[0x33]);
         }
         else if (f[4] < ac + plus)
         {
@@ -281,11 +304,11 @@ public sealed class CokRecalc
     /// <see cref="Carrying.AllowanceForCode"/>) caps the movement: up to 0x200 → none, 0x300 → 9, 0x400 → 6, more → 3.</summary>
     private static void Encumbrance(EclCharacter c)
     {
-        var r = c.Record;
-        int excess = Math.Max((short)0, (short)((short)(r[0x17D] | r[0x17E] << 8) - Carrying.AllowanceForCode(Code(c)))); // 16-bit signed
-        int cap = excess <= 0x200 ? r[0x198] : excess <= 0x300 ? 9 : excess <= 0x400 ? 6 : 3;
-        if (cap < r[0x198])
-            r[0x198] = (byte)cap;
+        KrynnRecord r = c.Record;
+        int excess = Math.Max((short)0, (short)((short)r.Word(F.Encumbrance) - Carrying.AllowanceForCode(Code(c)))); // 16-bit signed
+        int cap = excess <= 0x200 ? r[F.Movement] : excess <= 0x300 ? 9 : excess <= 0x400 ? 6 : 3;
+        if (cap < r[F.Movement])
+            r[F.Movement] = (byte)cap;
     }
 
     /// <summary>The strength code (<see cref="Carrying.StrengthCode"/>; the stray stack byte for an undefined one:
@@ -295,7 +318,7 @@ public sealed class CokRecalc
     /// <summary>The to-hit bonus of Strength (SotSB's table), 0 unless 0x114 ≠ 0.</summary>
     public static sbyte StrHit(EclCharacter c)
     {
-        if (c[0x114] == 0)
+        if (c[F.StrBonusAllowed] == 0)
             return 0;
         return Code(c) switch
         {
@@ -314,7 +337,7 @@ public sealed class CokRecalc
     /// <summary>The damage bonus of Strength (SotSB's table), 0 unless 0x114 ≠ 0.</summary>
     public static sbyte StrDamage(EclCharacter c)
     {
-        if (c[0x114] == 0)
+        if (c[F.StrBonusAllowed] == 0)
             return 0;
         return Code(c) switch
         {
@@ -330,17 +353,21 @@ public sealed class CokRecalc
 
     /// <summary><c>tpov_00f7:0efb</c>: the second class counts (0xD7 below <c>:0eab</c>: for race 6 the first
     /// non-zero level of 0xF9.. (at most 7 tested, else 0x100's), else 0).</summary>
-    public static bool SecondClassActive(byte[] r)
+    /// <remarks>A record without the level at the change has no second class: DKoK dropped the byte, the test and its
+    /// readers (<c>tpov_00e5:050b</c>, :08ff, :0b3d).</remarks>
+    public static bool SecondClassActive(KrynnRecord r)
     {
+        if (!r.Has(F.LevelAtChange))
+            return false;
         sbyte v = 0;
-        if (r[0x5A] == 6)
+        if (r[F.Race] == 6)
         {
             int i = 0;
-            while (i < 7 && r[0xF9 + i] == 0)
+            while (i < 7 && r[F.Levels + i] == 0)
                 i++;
-            v = S(r[0xF9 + i]);
+            v = S(r[F.Levels + i]);
         }
-        return S(r[0xD7]) < v;
+        return S(r[F.LevelAtChange]) < v;
     }
 
     /// <summary>
@@ -352,71 +379,78 @@ public sealed class CokRecalc
     /// </summary>
     public void Class(EclCharacter c)
     {
-        var r = c.Record;
-        r[0x59] = 0;
+        KrynnRecord r = c.Record;
+        if (IsDkk(r))
+        {
+            DkkClass(c);
+            return;
+        }
+        r[F.Thac0Base] = 0;
         for (int k = 0; k < 8; k++)
         {
-            sbyte lvl = S(r[0xF9 + k]);
-            byte th = D(Thac0 + 13 * k + lvl);
-            if (r[0x59] < th)
-                r[0x59] = th;
-            if (S(r[0xD6]) < lvl)
-                r[0xD6] = (byte)lvl;
+            sbyte lvl = S(r[F.Levels + k]);
+            byte th = D(Tables.Thac0 + Tables.Thac0Stride * k + lvl);
+            if (r[F.Thac0Base] < th)
+                r[F.Thac0Base] = th;
+            if (S(r[F.LevelHighest]) < lvl)
+                r[F.LevelHighest] = (byte)lvl;
             if ((k == 2 && lvl > 6) || (k == 4 && lvl > 7) || (k == 7 && lvl > 6))
-                r[0x10B] = 3;
+                r[F.BaseAttacks] = 3;
         }
-        if ((r[0x5D] == 6 && r[0x5A] is 3 or 4) || r[0x5D] == 3)
-            r[0x59]++;
+        if ((r[F.Deity] == 6 && r[F.Race] is 3 or 4) || r[F.Deity] == 3)
+            r[F.Thac0Base]++;
         Slots(c);
         SavesOf(c);
-        if (S(r[0xFF]) > 0)
+        if (S(r[F.Levels + 6]) > 0)
             ThiefSkills(c);
-        r[0x11A] = 0;
+        r[F.ItemUsability] = 0;
         for (int k = 0; k < 8; k++)
         {
-            sbyte old = S(r[0x101 + k]);
-            if (S(r[0xF9 + k]) > 0 || (old > 0 && old < S(r[0xD6])))
-                r[0x11A] = (byte)(r[0x11A] + D(ClassItemBits + k));
+            sbyte old = S(r[F.LevelsOld + k]);
+            if (S(r[F.Levels + k]) > 0 || (old > 0 && old < S(r[F.LevelHighest])))
+                r[F.ItemUsability] = (byte)(r[F.ItemUsability] + D(Tables.ClassItemBits + k));
         }
         foreach (var it in Equipment(c))
-            if (it is not null && (Item(it[0x2E], 13) & r[0x11A]) == 0 && it[0x36] == 0)
+            if (it is not null && (Item(it[0x2E], 13) & r[F.ItemUsability]) == 0 && it[0x36] == 0)
                 it[0x34] = 0;
         if (!SecondClassActive(r))
             return;
         for (int k = 0; k < 8; k++)
         {
-            sbyte lvl = S(r[0x101 + k]);
+            sbyte lvl = S(r[F.LevelsOld + k]);
             if (((k == 2 || k == 7) && lvl > 6) || (k == 4 && lvl > 7))
-                r[0x10B] = 3;
-            byte th = D(Thac0 + 13 * k + lvl);
-            if (r[0x59] < th)
-                r[0x59] = th;
+                r[F.BaseAttacks] = 3;
+            byte th = D(Tables.Thac0 + Tables.Thac0Stride * k + lvl);
+            if (r[F.Thac0Base] < th)
+                r[F.Thac0Base] = th;
         }
-        if (S(r[0x103]) > 6 || S(r[0x105]) > 7 || S(r[0x108]) > 6)
-            r[0x10B] = 3;
-        if (S(r[0x107]) > 0)
+        if (S(r[F.LevelsOld + 2]) > 6 || S(r[F.LevelsOld + 4]) > 7 || S(r[F.LevelsOld + 7]) > 6)
+            r[F.BaseAttacks] = 3;
+        if (S(r[F.LevelsOld + 6]) > 0)
             ThiefSkills(c);
     }
 
-    private void Gain(byte[] r, int at, int row, int from, sbyte to, int m0, int m1, int table = SlotGain)
+    /// <summary>The gains of experience row <paramref name="row"/> for the levels <paramref name="from"/>..<paramref name="to"/>
+    /// added to a slot list.</summary>
+    private void Gain(KrynnRecord r, F list, int row, int from, sbyte to, int columns)
     {
         for (int j = from; j <= to; j++)
-            for (int m = m0; m <= m1; m++)
-                r[at + m] = (byte)(r[at + m] + D(table + 99 * row + 5 * j + m));
+            for (int m = 1; m <= columns; m++)
+                r[list + m - 1] = (byte)(r[list + m - 1] + D(Tables.SlotGain + Tables.RowStride * row + Tables.SlotLevels * j + m));
     }
 
-    private void Known(byte[] r)
+    private void Known(KrynnRecord r, int levels)
     {
-        for (int m = 1; m <= 4; m++)
+        for (int m = 1; m <= levels; m++)
         {
-            if (r[0x11B + m] == 0)
+            if (r[F.ClericSlots + m - 1] == 0)
                 continue;
             for (int idx = 1; idx <= 10; idx++)
             {
-                byte v = D(KnownSpells + 10 * m + idx);
+                byte v = D(Tables.KnownSpells + 10 * m + idx);
                 if (v == 0)
                     break;
-                r[0x62 + v] = 1;
+                r[F.SpellsKnown.PastEnd + v] = 1;
             }
         }
     }
@@ -427,27 +461,27 @@ public sealed class CokRecalc
     /// kind 0x81 readied double the mage's first three slots.</summary>
     private void Slots(EclCharacter c)
     {
-        var r = c.Record;
-        Array.Clear(r, 0x11C, 0x14);
+        KrynnRecord r = c.Record;
+        r.ClearSlots();
         for (int k = 0; k < 8; k++)
         {
-            sbyte lvl = S(r[0xF9 + k]);
+            sbyte lvl = S(r[F.Levels + k]);
             if (lvl <= 0)
                 continue;
             switch (k)
             {
                 case 0:
-                    r[0x11C]++;
+                    r[F.ClericSlots]++;
                     if (lvl > 1)
-                        Gain(r, 0x11B, S(r[0x5D]) > 4 ? 1 : 0, 2, lvl, 1, 5);
+                        Gain(r, F.ClericSlots, S(r[F.Deity]) > 4 ? 1 : 0, 2, lvl, Tables.ClericLevels);
                     ClericWisdom(r);
-                    Known(r);
+                    Known(r, Tables.KnownLevels);
                     break;
                 case 7:
-                    if (lvl > 5 && r[0x5C] != 1)
+                    if (lvl > 5 && r[F.KnightOrder] != 1)
                     {
-                        Gain(r, 0x11B, r[0x5C] == 2 ? 4 : 5, 6, lvl, 1, 5);
-                        Known(r);
+                        Gain(r, F.ClericSlots, r[F.KnightOrder] == 2 ? 4 : 5, 6, lvl, Tables.ClericLevels);
+                        Known(r, Tables.KnownLevels);
                     }
                     break;
                 case 4:
@@ -455,46 +489,47 @@ public sealed class CokRecalc
                     {
                         for (int j = 8; j <= lvl; j++)
                         {
-                            for (int m = 1; m <= 3; m++)
-                                r[0x120 + m] = (byte)(r[0x120 + m] + D(RangerGain + 5 * j + m));
-                            for (int m = 4; m <= 5; m++)
-                                r[0x12A + m - 3] = (byte)(r[0x12A + m - 3] + D(RangerGain + 5 * j + m));
+                            int row = Tables.RangerGain + Tables.SlotLevels * j, druid = Tables.RangerDruidLevels;
+                            for (int m = 1; m <= druid; m++)
+                                r[F.DruidSlots + m - 1] = (byte)(r[F.DruidSlots + m - 1] + D(row + m));
+                            for (int m = druid + 1; m <= Tables.SlotLevels; m++)
+                                r[F.MageSlots + m - druid - 1] = (byte)(r[F.MageSlots + m - druid - 1] + D(row + m));
                         }
-                        for (int id = 1; id <= 100; id++)
-                            if (D(Spells + 16 * id) == 1)
-                                r[0x62 + id] = 1;
+                        for (int id = 1; id <= Tables.LastRangerSpell; id++)
+                            if (D(Tables.Spells + 16 * id) == 1)
+                                r[F.SpellsKnown.PastEnd + id] = 1;
                     }
                     break;
                 case 5:
-                    r[0x12B]++;
+                    r[F.MageSlots]++;
                     if (lvl > 1)
-                        Gain(r, 0x12A, r[0x5E] == 1 ? 7 : 8, 2, lvl, 1, 5);
+                        Gain(r, F.MageSlots, r[F.Robe] == 1 ? 7 : 8, 2, lvl, Tables.SlotLevels);
                     break;
             }
         }
         foreach (var it in c.Items)
             if (it[0x3E] == 0x81 && it[0x34] != 0)
                 for (int m = 1; m <= 3; m++)
-                    r[0x12A + m] = (byte)(r[0x12A + m] * 2);
+                    r[F.MageSlots + m - 1] = (byte)(r[F.MageSlots + m - 1] * 2);
     }
 
     /// <summary><c>tpov_00f7:0722</c>: the cleric's slots again from the deity row, then Wisdom's bonus slots.</summary>
-    public void ClericWisdom(byte[] r)
+    public void ClericWisdom(KrynnRecord r)
     {
-        sbyte lvl = S(r[0xF9]);
-        if (lvl <= 0)
+        sbyte lvl = S(r[F.Levels]);
+        if (lvl <= 0 || (IsDkk(r) && !DkkRecord.HasCaster(r.Bytes)))
             return;
-        int hi = S(r[0x5D]) > 4 ? 1 : 0; // signed
-        for (int m = 2; m <= 5; m++)
-            r[0x11B + m] = 0;
-        r[0x11C] = (byte)(hi == 1 ? 2 : 1);
+        int hi = S(r[F.Deity]) > 4 ? 1 : 0; // signed
+        for (int m = 2; m <= Tables.ClericLevels; m++)
+            r[F.ClericSlots + m - 1] = 0;
+        r[F.ClericSlots] = (byte)(hi == 1 ? 2 : 1);
         if (lvl > 1)
-            Gain(r, 0x11B, hi, 2, lvl, 1, 5);
-        byte wis = r[0x15];
-        (int Above, int Slot)[] steps = [(12, 0x11C), (13, 0x11C), (14, 0x11D), (15, 0x11D), (16, 0x11E), (17, 0x11F)];
+            Gain(r, F.ClericSlots, hi, 2, lvl, Tables.ClericLevels);
+        byte wis = r[F.Abilities + 2];
+        (int Above, int Slot)[] steps = [(12, 0), (13, 0), (14, 1), (15, 1), (16, 2), (17, 3)];
         foreach (var (above, slot) in steps)
-            if (wis > above && r[slot] != 0) // only a level the cleric already has
-                r[slot]++;
+            if (wis > above && r[F.ClericSlots + slot] != 0) // only a level the cleric already has
+                r[F.ClericSlots + slot]++;
     }
 
     /// <summary><c>tpov_00f7:08a6</c>: the five saves 0xD0..0xD4 the best (lowest) of the class rows (DS:4056 + 60k +
@@ -502,7 +537,7 @@ public sealed class CokRecalc
     /// (races 3..5 or a readied item of kind 6).</summary>
     public void SavesOf(EclCharacter c)
     {
-        var r = c.Record;
+        KrynnRecord r = c.Record;
         bool con6 = false;
         foreach (var it in c.Items)
             if (it[0x34] != 0 && it[0x3E] > 0x80 && (it[0x3E] & 0x7F) == 6)
@@ -512,20 +547,20 @@ public sealed class CokRecalc
             }
         for (int i = 0; i < 5; i++)
         {
-            r[0xD0 + i] = 20;
+            r[F.Saves + i] = 20;
             for (int k = 0; k < 8; k++)
             {
-                sbyte lvl = S(r[0xF9 + k]);
+                sbyte lvl = S(r[F.Levels + k]);
                 if (lvl > 0)
-                    r[0xD0 + i] = Math.Min(r[0xD0 + i], D(Saves + 60 * k + 5 * lvl + i));
+                    r[F.Saves + i] = Math.Min(r[F.Saves + i], D(Tables.Saves + Tables.SavesStride * k + 5 * lvl + i));
             }
-            if (S(r[0x108]) < S(r[0x100]))
-                r[0xD0 + i] = Math.Min(r[0xD0 + i], D(SavesSecond + 5 * S(r[0x108]) + i));
+            if (Tables.SavesSecond is { } second && S(r[F.LevelsOld + 7]) < S(r[F.Levels + 7]))
+                r[F.Saves + i] = Math.Min(r[F.Saves + i], D(second + 5 * S(r[F.LevelsOld + 7]) + i));
             if (i != 0)
                 continue;
-            byte con = r[0x19];
-            if (r[0x5A] is 3 or 4 or 5 || con6)
-                r[0xD0] = (byte)(r[0xD0] + con switch
+            byte con = r[F.Abilities + 4];
+            if (r[F.Race] is 3 or 4 or 5 || con6)
+                r[F.Saves] = (byte)(r[F.Saves] + con switch
                 {
                     >= 4 and <= 6 => 1,
                     >= 7 and <= 10 => 2,
@@ -534,7 +569,7 @@ public sealed class CokRecalc
                     18 => 5,
                     _ => 0,
                 });
-            r[0xD0] = (byte)(r[0xD0] + con switch
+            r[F.Saves] = (byte)(r[F.Saves] + con switch
             {
                 19 or 20 => 1,
                 21 or 22 => 2,
@@ -552,8 +587,13 @@ public sealed class CokRecalc
 
     /// <summary><c>tpov_00f7:0b9f</c> on a bare record <paramref name="r"/> and its items in list order (readied +0x34,
     /// kind +0x3E).</summary>
-    public void ThiefSkills(byte[] r, IReadOnlyList<byte[]> items)
+    public void ThiefSkills(KrynnRecord r, IReadOnlyList<byte[]> items)
     {
+        if (IsDkk(r))
+        {
+            DkkThiefSkills(r);
+            return;
+        }
         bool s0b = false, s02 = false;
         foreach (var it in items)
             if (it[0x34] != 0 && it[0x3E] > 0x80)
@@ -564,7 +604,7 @@ public sealed class CokRecalc
                 if (s0b || s02)
                     break;
             }
-        sbyte level = (sbyte)(S(r[0xFF]) + (SecondClassActive(r) ? S(r[0x107]) : 0)); // a char: wraps
+        sbyte level = (sbyte)(S(r[F.Levels + 6]) + (SecondClassActive(r) ? S(r[F.LevelsOld + 6]) : 0)); // a char: wraps
         if (level < 4 && s02)
         {
             level = 4;
@@ -584,20 +624,20 @@ public sealed class CokRecalc
             {
                 if (level < 7) { lv = 7; bonus = 0; } else bonus = 5;
             }
-            int row = FaithfulThiefRaceRows ? S(r[0x5A]) : ThiefRaceRow(S(r[0x5A])); // the race signed
-            sbyte radj = S(D(ThiefRace + 8 * row + i));
-            byte b = D(ThiefBase + 8 * lv + i);
+            int row = FaithfulThiefRaceRows ? S(r[F.Race]) : ThiefRaceRow(S(r[F.Race])); // the race signed
+            sbyte radj = S(D(Tables.ThiefRace + 8 * row + i));
+            byte b = D(Tables.ThiefBase + 8 * lv + i);
             if (radj < 0 && b < -radj + bonus)
-                r[0xDA + i] = 0;
+                r[F.ThiefSkills + i - 1] = 0;
             else
             {
                 int v = bonus + b + radj;
                 if (i < 6)
-                    v += S(D(ThiefDex + 5 * r[0x17] + i));
-                r[0xDA + i] = (byte)v;
+                    v += S(D(Tables.ThiefDex + 5 * r[F.Abilities + 3] + i));
+                r[F.ThiefSkills + i - 1] = (byte)v;
             }
             if (s02)
-                r[0xDA + i] += 10; // also on a skill the race took to 0
+                r[F.ThiefSkills + i - 1] += 10; // also on a skill the race took to 0
         }
     }
 }

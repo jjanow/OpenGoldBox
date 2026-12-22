@@ -10,10 +10,13 @@ namespace GoldBox.Core.Game;
 /// choose) is <see cref="CokTraining.Learnable"/>; the scroll modes 2, 3, 6 (<c>:0981</c>, <c>:0a6f</c>) are
 /// <see cref="Scrolls"/>. Checked against the program by tools/scripts/cok_spelllist_oracle.py.
 /// </summary>
-public static class CokSpellLists
+public static partial class CokSpellLists
 {
-    /// <summary>The book bytes (+0x62 + id, ids 1..0x6B) and the memorised slots (+0x1E, 0x3A bytes).</summary>
-    public const int Book = 0x62, LastId = 0x6B, Memorised = 0x1E, Slots = 0x3A;
+    /// <summary>The last spell id of the book bytes (CoK +0x62 + id, ids 1..0x6B).</summary>
+    public static int LastId(CreatureLayout layout) => layout.Count(CreatureField.SpellsKnown) - 1;
+
+    /// <summary>The memorised slots (CoK +0x1E, 0x3A bytes).</summary>
+    public static int Slots(CreatureLayout layout) => layout.Count(CreatureField.SpellsMemorised);
 
     /// <summary>The fight flag DS:4B49 is 5 in a fight.</summary>
     public const int FightMode = 5;
@@ -30,25 +33,27 @@ public static class CokSpellLists
     /// </summary>
     public static bool CanCast(byte castClass, EclCharacter c, bool inFight)
     {
-        byte[] r = c.Record;
+        KrynnRecord r = c.Record;
+        if (r.Layout == CreatureLayout.Dkk)
+            return DkkCanCast(castClass, r, inFight);
         bool A() => CokRecalc.SecondClassActive(r);
         switch (castClass)
         {
             case 0:
             case 2:
-                if (r[0x15] < 9)
+                if (r[CreatureField.Abilities + 2] < 9)
                     return false;
-                return !(S(r[0xF9]) < 1 && (!A() || S(r[0x101]) < 1) && S(r[0x100]) < 6 && (S(r[0x108]) < 6 || !A()));
+                return !(S(r[CreatureField.Levels]) < 1 && (!A() || S(r[CreatureField.LevelsOld]) < 1) && S(r[CreatureField.Levels + 7]) < 6 && (S(r[CreatureField.LevelsOld + 7]) < 6 || !A()));
             case 1:
-                if (r[0x15] < 9)
+                if (r[CreatureField.Abilities + 2] < 9)
                     return false;
-                return !(S(r[0xFD]) < 7 && (!A() || S(r[0x105]) < 7));
+                return !(S(r[CreatureField.Levels + 4]) < 7 && (!A() || S(r[CreatureField.LevelsOld + 4]) < 7));
             case 3:
-                if (r[0x13] < 9)
+                if (r[CreatureField.Abilities + 1] < 9)
                     return false;
-                bool armour = (r[0x14F] | r[0x150] | r[0x151] | r[0x152]) != 0;
-                return !(r[0x5A] == 6 && armour && inFight && S(r[0xFD]) < 9
-                         && ((!A() || S(r[0x105]) < 9) || (S(r[0xFE]) < 1 && (!A() || S(r[0x106]) < 1))));
+                bool armour = (r[CreatureField.ReadiedPointers + 8] | r[CreatureField.ReadiedPointers + 9] | r[CreatureField.ReadiedPointers + 10] | r[CreatureField.ReadiedPointers + 11]) != 0;
+                return !(r[CreatureField.Race] == 6 && armour && inFight && S(r[CreatureField.Levels + 4]) < 9
+                         && ((!A() || S(r[CreatureField.LevelsOld + 4]) < 9) || (S(r[CreatureField.Levels + 5]) < 1 && (!A() || S(r[CreatureField.LevelsOld + 5]) < 1))));
             default:
                 return false;
         }
@@ -62,8 +67,9 @@ public static class CokSpellLists
     {
         if (table[id & 0x7F].CastClass != 2)
             return false;
-        for (int i = 1; i < Slots; i++)
-            if ((c.Record[Memorised + i] & 0x7F) == (id & 0x7F))
+        int slots = Slots(KrynnRecord.LayoutOf(c));
+        for (int i = 1; i < slots; i++)
+            if ((c[CreatureField.SpellsMemorised + i] & 0x7F) == (id & 0x7F))
                 return true;
         return false;
     }
@@ -95,16 +101,18 @@ public static class CokSpellLists
         {
             case 0:
             case 5:
-                for (int i = 0; i < Slots; i++)
+                int slots = Slots(KrynnRecord.LayoutOf(c));
+                for (int i = 0; i < slots; i++)
                 {
-                    byte b = c.Record[Memorised + i];
+                    byte b = c[CreatureField.SpellsMemorised + i];
                     if (mode == 0 ? b != 0 && Can(b) && b < 0x80 : b > 0x7F && Can(b))
                         Add(b);
                 }
                 break;
             case 1:
-                for (int id = 1; id <= LastId; id++)
-                    if (c.Record[Book + id] != 0 && Can(id) && !SpecialMemorised(id, c, table))
+                int last = LastId(KrynnRecord.LayoutOf(c));
+                for (int id = 1; id <= last; id++)
+                    if (c[CreatureField.SpellsKnown + id] != 0 && Can(id) && !SpecialMemorised(id, c, table))
                         Add(id);
                 break;
             default:
@@ -137,7 +145,7 @@ public static class CokSpellLists
     /// </summary>
     public static bool Readable(EclCharacter c, byte[] item) =>
         IsScroll(item)
-        && ((c.Record[0x5E] == 1 && (item[Hidden] & 0x20) != 0) || (c.Record[0x5E] == 2 && (item[Hidden] & 0x10) != 0));
+        && ((c[CreatureField.Robe] == 1 && (item[Hidden] & 0x20) != 0) || (c[CreatureField.Robe] == 2 && (item[Hidden] & 0x10) != 0));
 
     /// <summary>
     /// <c>tpov_00ba:0b21</c>(mode) for the scroll modes: 2 <c>:0981</c>(0) on <paramref name="item"/> (DS:6E36, no
@@ -157,7 +165,7 @@ public static class CokSpellLists
         int last = 0;
         void Read(byte[] it, bool above)
         {
-            if (CotabSpellLists.Identifies(c, itemClass(it)))
+            if (KrynnRecord.LayoutOf(c) == CreatureLayout.Dkk ? DkkIdentifies(c, itemClass(it)) : CotabSpellLists.Identifies(c, itemClass(it)))
                 it[Hidden] &= 0xF8;
             if ((it[Hidden] & 7) != 0)
                 return;

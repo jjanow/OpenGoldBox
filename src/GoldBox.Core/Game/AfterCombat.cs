@@ -22,6 +22,9 @@ public sealed record AfterCombatOutcome(bool PartyDefeated, bool PartyFled, bool
     /// <see cref="AfterCombatSummary.None"/>, the found-treasure line on row 10.</summary>
     public bool SotsbSummary { get; init; }
 
+    /// <summary>Death Knights' summary (<see cref="AfterCombat.DkkSummary"/>): row 10 says whether there is treasure.</summary>
+    public bool TreasureLine { get; init; }
+
     /// <summary>The experience lines (rows 5 and 7) are shown (SotSB: while $4CF5 = 0).</summary>
     public bool ExperienceShown { get; init; } = true;
 }

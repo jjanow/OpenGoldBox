@@ -157,7 +157,7 @@ public sealed partial class EffectHandlers
             if (t[Hostile] == c[Hostile] || FindEffect(t, 0x5C) is not null || FindEffect(t, 0x6F) is not null
                 || FindEffect(t, 0x77) is not null)
                 continue;
-            sbyte level = (sbyte)t.Record[0xD6];
+            sbyte level = (sbyte)t[CreatureField.LevelHighest];
             if (level is >= 0 and <= 3)
             {
                 D4Add(t, 0x6F, 0xFF, true, 1, CokD4Texts.Terrified);

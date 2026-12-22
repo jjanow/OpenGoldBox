@@ -76,6 +76,13 @@ public enum EclCharacterView
     Cok7C00Redirection,
 
     /// <summary>
+    /// Death Knights: its own case list on the joined 436-byte record (reader <c>tpov_0041:073a</c>, writer
+    /// <c>tpov_0041:0a9a</c>; docs/re/dkk-ecl.md section 2). The case list is code in <see cref="EclMemory"/>
+    /// (<c>EclMemory.DkkView.cs</c>).
+    /// </summary>
+    Dkk7C00Redirection,
+
+    /// <summary>
     /// PoD: the current character's 510-byte record mapped whole at $0401–$0800 (byte addr − $401; reader GAME.OVR
     /// 0x6BEA), writes through a per-field whitelist (OVR 0x6C3F; docs/re/survey-pod.md section 3.3).
     /// </summary>
@@ -117,13 +124,18 @@ public enum EclHandlerSet
     /// the record are <c>CokEclRules</c>' (docs/re/cok-ecl.md section 7).
     /// </summary>
     Cok,
+    /// <summary>
+    /// Death Knights of Krynn v1.10 (docs/re/survey-dkk.md section 3): Pools of Darkness' opcode table with three-operand
+    /// LOADFILES / LOADPIECES, Champions' addresses with one byte of storage each, the width from the operand type.
+    /// </summary>
+    Dkk,
 }
 
 /// <summary>
 /// The fixed VM cells the handlers and the script init use (they move with the regions from dialect to dialect).
 /// Docs: ecl-format.md (PoR), survey-sotsb.md section 10 (SotSB, each with its GAME.OVR offset).
 /// </summary>
-public sealed class EclCells
+public sealed record EclCells
 {
     /// <summary>NEWECL stores the old script id here (PoR $49F2; SotSB $4BF2, OVR 0x184E).</summary>
     public required ushort OldScriptId { get; init; }
@@ -162,7 +174,7 @@ public sealed class EclCells
 /// The undecided `[?]` switches stay in <see cref="EclVmPolicy"/>, which is per VM instance, not per profile.
 /// Profiles come from <see cref="EclProfiles"/>.
 /// </summary>
-public sealed class EclProfile
+public sealed record EclProfile
 {
     /// <summary>The name a module's manifest uses (<c>vm</c>).</summary>
     public required string Name { get; init; }

@@ -11,7 +11,7 @@ public sealed partial class FightKit
     /// </summary>
     private void WireCokTurn(Fight fight, MonsterAi ai)
     {
-        fight.CokTurnTable = CokTurnUndead;
+        fight.CokTurnTable = Dkk ? DkkTurnUndead : CokTurnUndead;
         ai.CokTurnTarget = (f, c) =>
         {
             sbyte limit = Game.CokTurnUndead.RowLimit;

@@ -49,9 +49,6 @@ public sealed partial class EffectHandlers
     /// <c>tpov_00e6:29fe</c> gives 6 while it is set.</summary>
     public bool CokCell711D { get; set; }
 
-    /// <summary>CoK's 409-byte record: the magic resistance byte (signed).</summary>
-    public const int CokMagicResistanceField = 0x187;
-
     /// <summary><c>tpov_00db:057c(creature, class)</c>: <see cref="Trigger"/>'s CoK branch.</summary>
     private void CokTrigger(int trigger, EclCharacter c)
     {
@@ -62,7 +59,7 @@ public sealed partial class EffectHandlers
         {
             if (CokResistClasses.Contains(trigger))
                 CokMagicResistance(_cokVar);
-            if (CokClasses.TryGetValue(trigger, out var ids))
+            if ((Dkk ? DkkClasses : CokClasses).TryGetValue(trigger, out var ids))
                 foreach (var id in ids)
                     TriggerEffect(_cokVar, id);
             _cokVarOut = _cokVar;
@@ -81,14 +78,17 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void CokMagicResistance(EclCharacter c)
     {
-        sbyte mr = (sbyte)c.Record[CokMagicResistanceField];
-        if (mr == 0 || Cells.PendingEffect == 0 || !(F.PendingDamage == 0 || (F.DamageFlags & 8) != 0))
+        sbyte mr = (sbyte)c[CreatureField.MagicResistance];
+        if (mr == 0 || (Cells.PendingEffect == 0 && !(Dkk && (F.DamageFlags & 8) != 0)) || // DKoK tpov_00c5:0471: magic damage too
+             !(F.PendingDamage == 0 || (F.DamageFlags & 8) != 0))
             return;
         byte level;
         if (CasterLevel is { } cl) // a fight's or camp's spells (FightSpells.CasterLevel, its CoK branch)
             level = cl(Cells.Spell);
         else if (SpellTable is { } table) // an engine with no spells attached (the explore engine): the same routine
-            level = FightSpells.CokCasterLevel(CurrentCharacter(), table[Cells.Spell].CastClass, CokCell711D, Session);
+            level = Dkk // tpov_00cf:2c33
+                ? FightSpells.DkkCasterLevel(CurrentCharacter(), Cells.Spell, table[Cells.Spell].CastClass, CokCell711D, Session)
+                : FightSpells.CokCasterLevel(CurrentCharacter(), table[Cells.Spell].CastClass, CokCell711D, Session);
         else
         {
             Diag("CoK magic resistance without the spell table for the casting level tpov_00e6:29fe: level 0");

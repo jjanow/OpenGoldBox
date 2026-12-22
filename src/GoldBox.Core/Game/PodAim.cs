@@ -54,12 +54,12 @@ public sealed partial class PodAim(Fight fight, SpellTable spells)
     public int Size(EclCharacter c) => Map.SlotSize(Map.Slot(c));
 
     /// <summary>PoD <c>tpov_00ec:29f3</c>: the side opposite the creature's (1 when its side byte +0x1EF is 0, else 0).</summary>
-    public static byte OtherSide(EclCharacter c) => (byte)(c.Record[PodFightRecord.Side] == 0 ? 1 : 0);
+    public static byte OtherSide(EclCharacter c) => (byte)(c[FightRules.Hostile] == 0 ? 1 : 0);
 
     /// <summary>The side a spell's AI targets: the caster's own (+0x1EF) for a spell whose table byte 14 is 0, else the
     /// other side (PoD <c>tpov_00a1:41ef</c>, <c>:1cf8</c>, <c>:4334</c>).</summary>
     public byte TargetSide(EclCharacter caster, int spell) =>
-        Spells[spell].Offensive == 0 ? caster.Record[PodFightRecord.Side] : OtherSide(caster);
+        Spells[spell].Offensive == 0 ? caster[FightRules.Hostile] : OtherSide(caster);
 
     /// <summary>
     /// PoD <c>tpov_00a1:3e58</c>(target, spell, side): the AI's worth of <paramref name="t"/> as the target of
@@ -75,6 +75,8 @@ public sealed partial class PodAim(Fight fight, SpellTable spells)
     /// </summary>
     public sbyte Worth(EclCharacter t, int spell, byte side)
     {
+        if (Fight.Dkk)
+            return WorthDkk(t, spell, side); // DKoK tpov_0089:3fd5 (PodAim.Dkk.cs)
         var r = t.Record;
         if (r[PodFightRecord.Side] != side)
             return -10;
@@ -190,20 +192,21 @@ public sealed partial class PodAim
         var info = Spells[spell];
         byte side = TargetSide(cur, spell);
         byte r = (byte)(info.Area - 8);
-        if ((spell == 0x2F || spell == 0x73) && (GlobalByte21?.Invoke() ?? 0) == 0)
+        if ((spell == 0x2F || spell == (Fight.Dkk ? DkkTightSpell : 0x73)) && (GlobalByte21?.Invoke() ?? 0) == 0)
             r--;
         EclCharacter? centre = null;
         byte big = (byte)(r + SpellRange(spell));
-        if (big > 0x12)
+        byte reach = Fight.Dkk ? DkkReach : (byte)0x12; // DKoK tpov_0089:44f8 has a grid of 19 x 19
+        if (big > reach)
         {
-            big = 0x12;
+            big = reach;
             centre = Fight.Record(cur).Other;
         }
         byte a = (byte)(big - r);
         centre ??= cur;
         var (cxi, cyi) = Square(centre);
         sbyte cx = (sbyte)cxi, cy = (sbyte)cyi;
-        bool boxed = BoxedByRadius.Contains((byte)spell), oneWay = OneWay.Contains((byte)spell);
+        bool boxed = !Fight.Dkk && BoxedByRadius.Contains((byte)spell), oneWay = !Fight.Dkk && OneWay.Contains((byte)spell);
         sbyte loX = (sbyte)(cx - (boxed ? a : big)), loY = (sbyte)(cy - (boxed ? a : big));
         sbyte inLoX = (sbyte)(cx - a), inLoY = (sbyte)(cy - a);
         sbyte hiX = (sbyte)(cx + big), hiY = (sbyte)(cy + big);
@@ -213,7 +216,7 @@ public sealed partial class PodAim
         {
             var (pxi, pyi) = Square(p);
             sbyte px = (sbyte)pxi, py = (sbyte)pyi;
-            if (p.Record[PodFightRecord.InPlay] == 0 || px < loX || px > hiX || py < loY || py > hiY)
+            if (p[FightRules.InPlay] == 0 || px < loX || px > hiX || py < loY || py > hiY)
                 continue;
             sbyte w = Worth(p, spell, side);
             sbyte j0 = oneWay ? (sbyte)0 : (sbyte)-r, j1 = (sbyte)r;

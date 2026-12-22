@@ -9,6 +9,10 @@ public sealed partial class EffectHandlers
     /// <summary>CoK's effect engine (set with <see cref="Cotab"/>).</summary>
     public bool Cok { get; init; }
 
+    /// <summary>Death Knights of Krynn v1.10 (backlog step 5): set together with <see cref="Cok"/>, whose routines run where the
+    /// two programs agree; a test for a Death Knights difference comes before the Champions one.</summary>
+    public bool Dkk { get; init; }
+
     /// <summary>
     /// CoK's heal <c>tpov_00db:21ea(flag, amount, c)</c> (Cure Light Wounds 3, id 58, the temple and camp): only for
     /// status (+0x188) 0, 1, 4 or 5 (the set constant 0x33 at <c>tpov_00db:21ca</c>); with the flag only below full HP

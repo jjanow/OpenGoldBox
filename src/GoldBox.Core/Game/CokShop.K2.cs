@@ -19,6 +19,8 @@ public static partial class CokShop
     /// </summary>
     public static ShopRules.IdentifyResult Identify(EclCharacter c, uint[] pool, byte[] item, bool asProgram = false)
     {
+        if (DkkShop.Is(c))
+            return DkkShop.Identify(c, pool, item);
         int mine = unchecked((int)CharacterSteel(c));
         if (mine >= IdentifyPrice)
             SetSteel(c, unchecked((ushort)(mine - IdentifyPrice)));
@@ -57,8 +59,8 @@ public static partial class CokShop
     public static ushort TakeMaximum(EclCharacter c, uint pool, int kind)
     {
         uint max = Math.Min(pool, ushort.MaxValue);
-        max = Math.Min(max, (uint)(ushort.MaxValue - c.Word(Coins + 2 * kind)));
-        max = Math.Min(max, (uint)(ushort.MaxValue - c.Word(Weight)));
+        max = Math.Min(max, (uint)(ushort.MaxValue - FightItemScreens.Coins(c, kind)));
+        max = Math.Min(max, (uint)(ushort.MaxValue - c.Word(CreatureField.Encumbrance)));
         return (ushort)max;
     }
 
@@ -78,8 +80,8 @@ public static partial class CokShop
         if ((int)pool[kind] < amount)
             amount = (ushort)pool[kind];
         pool[kind] = unchecked(pool[kind] - amount);
-        c.SetWord(Coins + 2 * kind, unchecked((ushort)(c.Word(Coins + 2 * kind) + amount)));
-        c.SetWord(Weight, unchecked((ushort)(c.Word(Weight) + amount)));
+        FightItemScreens.SetCoins(c, kind, unchecked((ushort)(FightItemScreens.Coins(c, kind) + amount)));
+        c.SetWord(CreatureField.Encumbrance, unchecked((ushort)(c.Word(CreatureField.Encumbrance) + amount)));
         return true;
     }
 
@@ -112,6 +114,8 @@ public static partial class CokShop
         var copy = (byte[])item.Clone();
         Array.Clear(copy, 0x2A, 4); // the next pointer
         c.Items.Add(copy);
+        if (DkkShop.Is(c) && copy[0x39] != 0)
+            FightItemScreens.Join(c, copy); // Death Knights tpov_003e:033b: a counted item joins its stack
         recalc();
         return true;
     }

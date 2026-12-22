@@ -341,14 +341,14 @@ public sealed class CokHostWiringTests
     public void Coks_slot_box_shows_the_magic_user_row_from_its_own_slot_bytes()
     {
         var mage = Krynn("RAISTLIN");
-        mage[CokCampSpells.SlotBase + 5 * CokCampSpells.MageClass + 1] = 2; // 0x12B: two first-level slots
+        mage[CokCampSpells.Slot(mage, CokCampSpells.MageClass, 1)] = 2; // 0x12B: two first-level slots
         var box = SpellLists.CokSlotBox(mage, new GameText(), new CokCampSpells(new SpellTable(new Dictionary<int, SpellInfo>())), new EclMemory());
         Assert.Contains(box, l => l.Row == 18 && l.Column == 20 && l.Text == "2"); // the first class row covers the name's
         Assert.DoesNotContain(box, l => l.Row > 18); // no cleric or druid slot bytes, no knight, no robe: one row
         Assert.DoesNotContain(box, l => l.Glyphs);   // CoK types no "can memorize" words
 
-        mage[CokCampSpells.ClericLevelOffset] = 1;
-        mage[CokCampSpells.DeityOffset] = 4;
+        mage[CokCampSpells.ClericLevel] = 1;
+        mage[CokCampSpells.Deity] = 4;
         box = SpellLists.CokSlotBox(mage, new GameText(), new CokCampSpells(new SpellTable(new Dictionary<int, SpellInfo>())), new EclMemory());
         Assert.Contains(box, l => l.Row == 18 && l.Column == 20 && l.Text == "3"); // the knight's row comes before the magic-user's
         Assert.Contains(box, l => l.Row == 19 && l.Column == 20 && l.Text == "2");

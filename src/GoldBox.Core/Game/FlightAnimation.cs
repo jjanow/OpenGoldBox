@@ -142,11 +142,13 @@ public sealed record FlightAnimation(int FromX, int FromY, int ToX, int ToY, IRe
     /// CoK's missile <c>tpov_0088:2beb</c> (read s227): Curse's pictures and holds by CoK's own item types (+0x2E):
     /// 5, 7, 0x0C, 0x1E the arrow (cell 0x0D + block), 10 ms; 2, 3, 6 the four frames of COMSPR 3
     /// (<c>tpov_00e6:1b5b</c>(0x10)) and 0x36, 0x37 those of COMSPR 4 (0x11), 50 ms; 0x1C, 0x1D, 0x43 COMSPR 8
-    /// (cell 0x15), 10 ms; any other COMSPR 7 (0x14), 20 ms. The flight is <c>tpov_00e6:1ba6</c>.
+    /// (cell 0x15), 10 ms; any other COMSPR 7 (0x14), 20 ms. The flight is <c>tpov_00e6:1ba6</c>. DKoK's
+    /// <c>tpov_0089:28a0</c> (<paramref name="dkk"/>) is the same but for type 0x42, an arrow there.
     /// </summary>
-    public static FlightAnimation MissileCok(int fromX, int fromY, int toX, int toY, byte itemType, int direction) =>
+    public static FlightAnimation MissileCok(int fromX, int fromY, int toX, int toY, byte itemType, int direction, bool dkk = false) =>
         MissileCotab(fromX, fromY, toX, toY, itemType switch
         {
+            0x42 when dkk => 9,
             5 or 7 or 0x0C or 0x1E => 9,  // Curse's arrow
             2 or 3 or 6 => 2,             // the spinning group
             0x36 or 0x37 => 0x55,

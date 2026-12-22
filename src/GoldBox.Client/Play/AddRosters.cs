@@ -38,7 +38,7 @@ public sealed record AddRosters
     /// <summary>
     /// The NPC byte the list of a game's Add tests on a record of <paramref name="format"/> (0x80 and above: left out):
     /// Curse's scan <c>tpov_00a1:008b</c> (0xF7, Pool's 0x84), Silver Blades' <c>tpov_00f8:0016</c> (0xFF, Curse's), Pools of
-    /// Darkness' <c>tpov_006e:0000</c> (0x147, Silver Blades'), Champions' <c>tpov_009e:0453</c>; the programs' wrong bytes
+    /// Darkness' <c>tpov_006e:0000</c> (0x147, Silver Blades'), Champions' <c>tpov_009e:0453</c>, Death Knights' <c>tpov_005a:0000</c> (0x3E, and 0xE7 for Champions'); the programs' wrong bytes
     /// are fixed (docs/re/original-bugs.md).
     /// </summary>
     private static int? NpcByte(string format) => format switch
@@ -48,6 +48,7 @@ public sealed record AddRosters
         SotsbCharacterCodec.FormatId => SotsbAddSources.NpcByte(SotsbAddSources.Mode.Secret),
         PodCharacterCodec.FormatId => 0x147,
         CokCharacterCodec.FormatId => CokStartMenu.RosterNpcByte(),
+        DkkCharacterCodec.FormatId => GoldBox.Data.Module.Dkk.DkkSaveGame.NpcByte,
         _ => null,
     };
 

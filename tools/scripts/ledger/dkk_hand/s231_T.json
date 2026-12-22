@@ -1,0 +1,181 @@
+{
+"tpov_0032:000e": {
+"ev": "VenueScreens.DkkVault, ClientPlayer.DkkVault, DkkTownScreenTests.The_games_vault_is_loaded_and_kept_through_the_combat_runner; called from EncounterHost.cs:492; waits for ClientPlayer.DkkVaultRead and DkkVaultStore from the module",
+"st": "P"
+},
+"tpov_0038:0000": {
+"ev": "IDkkTempleCalls.Ask; DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.Dkk.cs:36",
+"st": "W"
+},
+"tpov_0038:0053": {
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:00ab": {
+"d": "empty: the row Cure Disease does nothing; ours says the member is not sick (original-bugs.md)",
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:00b0": {
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:01fc": {
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:02a0": {
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:0368": {
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:0404": {
+"ev": "DkkTemple.Run, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:045f": {
+"ev": "DkkTempleSpells.Restoration, DkkTownProgramTests.Temple_matches_tpov_0038_and_its_spells; waits for FightKit.CokTraining and CokRecalc on the Death Knights kit (null: nothing given back)",
+"st": "P"
+},
+"tpov_0038:04e2": {
+"ev": "VenueScreens.TempleVenueOf (eleven rows named by spell), DkkTownScreenTests.The_temple_heals_for_free_and_its_list_has_eleven_rows; live: VenueScreens.cs:226",
+"st": "W"
+},
+"tpov_0038:07d3": {
+"ev": "the shell's temple (ShellTemple.Run) on VenueScreens.TempleVenueOf; live: ClientPlayer Temple; presentation is the shell's",
+"st": "W"
+},
+"tpov_003b:0000": {
+"ev": "AfterCombat.ShareCok, DkkTownProgramTests.Share_of_experience_matches_tpov_003b_0000; live: EncounterHost.cs:700",
+"st": "W"
+},
+"tpov_003b:02fa": {
+"ev": "AfterCombat.AwardSotsb, DkkTownProgramTests.Award_matches_tpov_003b_02fa; the experience is live (EncounterHost.cs:700), rec 0xC6 waits for FightKit.CokTraining",
+"st": "P"
+},
+"tpov_003b:0506": {
+"ev": "AfterCombat.DkkEndedEffects read from DS:455D; live: EncounterHost.cs:700; no fixture of its own",
+"st": "P"
+},
+"tpov_003b:09b7": {
+"ev": "AfterCombat.DkkSummary, DkkTownProgramTests.Summary_matches_tpov_003b_09b7; live: EncounterHost.cs:711",
+"st": "W"
+},
+"tpov_003b:0eed": {
+"ev": "LootRules.DetectSpell (4 ids, 74 slots); live: VenueScreens.cs:456; read, no fixture",
+"st": "P"
+},
+"tpov_003b:1318": {
+"d": "after combat: no held items handed back (CoK 0047:185f) and no share for hired members (0047:1618); the loot menu only when DS:84C2 or 84C3 is set",
+"ev": "AfterCombat.RunCotab with IsDkk; live: EncounterHost.cs:700; steps read, parts by oracle",
+"st": "P"
+},
+"tpov_003e:0000": {
+"ev": "the money lines: the shell draws them; no comparison",
+"st": "P"
+},
+"tpov_003e:00b1": {
+"ev": "DkkShop.Price, DkkTownProgramTests.Buy_matches_tpov_003e_0453; live: VenueScreens.cs:81",
+"st": "W"
+},
+"tpov_003e:033b": {
+"ev": "CokShop.Buy, DkkShop.Price / Pay, DkkTownProgramTests.Buy_matches_tpov_003e_0453; live: VenueScreens.cs:108",
+"st": "W"
+},
+"tpov_003e:0453": {
+"ev": "CokShop.Buy, DkkShop.Price / Pay, DkkTownProgramTests.Buy_matches_tpov_003e_0453; live: VenueScreens.cs:108",
+"st": "W"
+},
+"tpov_003e:06f3": {
+"ev": "the shell's shop (ShellShop) on VenueScreens.ShopVenueOf; no comparison",
+"st": "P"
+},
+"tpov_0092:1717": {
+"ev": "CokItems.Ready (thief level 10, refusal 6); live through CokItems.Handler; read, no Death Knights fixture",
+"st": "P"
+},
+"tpov_0092:1be6": {
+"ev": "FightItemScreens.Join, DkkTownProgramTests.Buy_matches_tpov_003e_0453 (a counted item joins); live: VenueScreens.cs:108",
+"st": "W"
+},
+"tpov_0092:1dd7": {
+"ev": "FightSpells.CanReadScrollCotab; read, no Death Knights fixture",
+"st": "P"
+},
+"tpov_0092:2077": {
+"ev": "CokShop.Sell, DkkShop.SellPrice, DkkTownProgramTests.Sell_matches_tpov_0092_2077; live: CharacterView.cs:563",
+"st": "W"
+},
+"tpov_0092:21d3": {
+"ev": "DkkShop.Identify, DkkTownProgramTests.Identify_matches_tpov_0092_21d3; live: CharacterView.cs:793",
+"st": "W"
+},
+"tpov_0092:2a0a": {
+"ev": "DkkShop.Refuses, DkkTownProgramTests.Buy_matches_tpov_003e_0453; live: VenueScreens.cs:108",
+"st": "W"
+},
+"tpov_0092:2e95": {
+"ev": "FightItemScreens.HealShownDkk; read, no fixture",
+"st": "P"
+},
+"tpov_0092:2ee0": {
+"ev": "Cure is not offered: its routine does nothing here (original-bugs.md)",
+"st": "P"
+},
+"tpov_0092:2f47": {
+"ev": "CharacterView.DkkHeal; live: CharacterView.cs:85; read, no fixture",
+"st": "P"
+},
+"tpov_0092:3018": {
+"ev": "the member question of Heal: CharacterView.DkkHeal; read, no fixture",
+"st": "P"
+},
+"tpov_009d:0000": {
+"ev": "ShopRules.Share, DkkTownProgramTests.Share_matches_tpov_009d_04dc; live: Trading.cs:391",
+"st": "W"
+},
+"tpov_009d:0020": {
+"ev": "ShopRules.PoolMoney, DkkTownProgramTests.Pool_matches_tpov_009d_03b9; live: Trading.cs:380",
+"st": "W"
+},
+"tpov_009d:003a": {
+"ev": "ShopRules.Share, DkkTownProgramTests.Share_matches_tpov_009d_04dc; live: Trading.cs:391",
+"st": "W"
+},
+"tpov_009d:0054": {
+"ev": "ShopRules.Share, DkkTownProgramTests.Share_matches_tpov_009d_04dc; live: Trading.cs:391",
+"st": "W"
+},
+"tpov_009d:00ba": {
+"ev": "CokShop.AddSteel, DkkTownProgramTests.Appraise_matches_tpov_009d_0dc2 (a sale); live: Trading.cs:527",
+"st": "W"
+},
+"tpov_009d:03b9": {
+"ev": "ShopRules.PoolMoney, DkkTownProgramTests.Pool_matches_tpov_009d_03b9; live: Trading.cs:380",
+"st": "W"
+},
+"tpov_009d:0484": {
+"ev": "ShopRules.Share, DkkTownProgramTests.Share_matches_tpov_009d_04dc; live: Trading.cs:391",
+"st": "W"
+},
+"tpov_009d:04dc": {
+"ev": "ShopRules.Share, DkkTownProgramTests.Share_matches_tpov_009d_04dc; live: Trading.cs:391",
+"st": "W"
+},
+"tpov_009d:0912": {
+"ev": "CokShop.Take; live: Trading.cs:459; read, no fixture",
+"st": "P"
+},
+"tpov_009d:0d6e": {
+"ev": "DkkTownProgramTests.Summary_matches_tpov_003b_09b7 (the treasure line); live: VenueScreens.cs:456",
+"st": "W"
+},
+"tpov_009d:0dc2": {
+"d": "gems as Pools of Darkness; jewelry 91-100: 1000 + r(5000). Keep with no items loses the item: fixed",
+"ev": "CokShop.Appraise, DkkTownProgramTests.Appraise_matches_tpov_009d_0dc2; live: Trading.cs:527",
+"st": "W"
+}
+}

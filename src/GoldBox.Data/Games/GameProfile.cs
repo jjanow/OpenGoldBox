@@ -170,7 +170,30 @@ public static class GameProfiles
         Importable = true,
     };
 
-    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok];
+    /// <summary>
+    /// Death Knights of Krynn (DOS v1.10; docs/re/survey-dkk.md): Champions' rules and program on Pools of Darkness' storage
+    /// (the character record split in two, byte-wide script cells, 256-tile wall sets). Not importable yet (backlog step 5).
+    /// v1.0 has the same data files and an older program; it is named only.
+    /// </summary>
+    public static GameProfile Dkk { get; } = new()
+    {
+        Id = "dkk",
+        Title = "Death Knights of Krynn",
+        Vm = EclProfiles.Dkk110Name,
+        Rules = "dkk-1.10",
+        Disks = 3,                 // ECL1-3, GEO1-3 (survey-dkk.md section 1)
+        ConfigFile = "DKK.CFG",      // START.EXE's text
+        MarkerFiles = ["DKK.CFG"],
+        RecordSize = 0x1B4,        // .GAM 216 + .WIZ 220, joined (CreatureLayout.Dkk)
+        SaveSize = 2913,           // SAVGAMA.PTY (survey-dkk.md section 6)
+        KnownReleases = new Dictionary<string, string>
+        {
+            ["5426c2098b92eb0712e8a238a07fa3923fbb494a2667f3a16eb3be25c1f3a458"] = "1.10",
+        },
+        Importable = false,
+    };
+
+    public static IReadOnlyList<GameProfile> All { get; } = [Por, Cotab, Sotsb, Pod, Cok, Dkk];
 
     /// <summary>The profile with this id, or null; a module without <c>game</c> is PoR's (written before s84).</summary>
     public static GameProfile? ById(string? id) =>

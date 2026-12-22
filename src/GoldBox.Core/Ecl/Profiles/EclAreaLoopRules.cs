@@ -20,7 +20,7 @@ public enum EclScriptSwitchShape
 /// The area loop facts of one dialect the VM and a game host use (cotab-ecl.md section 7, section 10). Null or false: the dialect has
 /// no such rule (SotSB's rules are read: sotsb-party.md section 4, G9 s160).
 /// </summary>
-public sealed class EclAreaLoopRules
+public sealed record EclAreaLoopRules
 {
     /// <summary>The script switch's shape.</summary>
     public required EclScriptSwitchShape ScriptSwitch { get; init; }

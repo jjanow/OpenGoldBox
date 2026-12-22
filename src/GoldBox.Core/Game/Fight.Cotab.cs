@@ -35,7 +35,7 @@ public sealed partial class Fight
     /// (CokDropEffectsProgramTests, cok_drop_oracle.py).</summary>
     public static void CokDropEffects(EclCharacter c, IFightEffects effects)
     {
-        foreach (var id in EffectHandlers.CokDroppedEffects)
+        foreach (var id in effects is EffectHandlers { Dkk: true } ? EffectHandlers.DkkDroppedEffects : EffectHandlers.CokDroppedEffects)
             FightRules.RemoveFirstEffect(c, id, effects);
         if (c.HasEffect(CotabDropSideEffect) && c[CreatureField.Npc] == CotabDropSideNpc)
             c[FightRules.Hostile] = 0;

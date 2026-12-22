@@ -55,6 +55,25 @@ public sealed class GameDetectorTests : IDisposable
     }
 
     [Fact]
+    public void A_folder_whose_program_names_dkk_cfg_is_death_knights()
+    {
+        var d = Folder("dkk", "ECL1.DAX", "TILES.DAX", "SOUND.DAX");
+        File.WriteAllBytes(Path.Combine(d, "START.EXE"), "x dkk.cfg y"u8.ToArray());
+        var r = GameDetector.Detect(d);
+        Assert.Same(GameProfiles.Dkk, r.Game);
+        Assert.Null(r.Release); // not a known START.EXE
+        Assert.Same(GameProfiles.Dkk, GameProfiles.ById("dkk"));
+    }
+
+    [DkkFact]
+    public void The_death_knights_folder_is_named()
+    {
+        var r = GameDetector.Detect(DkkData.Dir!);
+        Assert.Same(GameProfiles.Dkk, r.Game);
+        Assert.NotNull(r.Release);
+    }
+
+    [Fact]
     public void A_module_without_game_is_pors()
     {
         Assert.Equal(GameProfiles.Por, GameProfiles.ById(null));

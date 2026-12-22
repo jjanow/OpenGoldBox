@@ -252,7 +252,7 @@ public class CokEffectsD8Tests
         foreach (var r in k.Recs)
         {
             r.Effects.Clear();
-            r.Record[EffectHandlers.CokMagicResistanceField] = 0;
+            r.Record[0x187] = 0;
             r.Hp = 50;
         }
         carrier.Effects.Add([0x47, 0, 0, 0, 0, 0, 0, 0, 0]);

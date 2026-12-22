@@ -713,6 +713,7 @@ public sealed partial class CombatChooser
             ItemNotice.HandsFull => Text[CombatMsg.HandsFull],
             ItemNotice.WrongOrder => Text[CombatMsg.CokWrongOrder],
             ItemNotice.KenderOnly => Text[CombatMsg.CokKenderOnly],
+            ItemNotice.ThiefLevel => Text[CombatMsg.DkkThiefLevel],
             _ => "NOT IN THIS BUILD YET",
         };
         PageSay(text.Trim());

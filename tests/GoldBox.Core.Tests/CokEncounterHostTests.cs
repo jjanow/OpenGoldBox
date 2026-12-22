@@ -186,7 +186,7 @@ public class CokEncounterHostTests(ITestOutputHelper output)
             if (id is not (7 or 8))
                 return null;
             var r = new byte[CokEclMonsters.RecordSize];
-            r[CokEclMonsters.Undead] = (byte)(id == 7 ? 1 : 0);
+            r[0xDA] = (byte)(id == 7 ? 1 : 0);
             r[0x197] = r[0x62] = 30;
             return new MonsterData(r, [], []);
         }

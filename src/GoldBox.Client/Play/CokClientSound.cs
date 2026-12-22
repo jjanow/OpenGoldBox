@@ -18,7 +18,7 @@ namespace GoldBox.Client.Play;
 /// </list>
 /// Without an audio output, or with a module that has no sound files, every call does nothing.
 /// </summary>
-public sealed class CokClientSound(ClientAudio? audio, Func<CokMusicImage?>? song = null) : ISoundSink
+public sealed class CokClientSound(ClientAudio? audio, Func<CokMusicImage?>? song = null) : ISoundSink, ITitleSound
 {
     /// <summary>The title's song: SOUND.DAX block 1 (<c>tpov_003b:0671</c>).</summary>
     public const int TitleSong = 1;

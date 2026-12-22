@@ -103,6 +103,8 @@ public sealed partial class EclMemory
     /// </summary>
     public ushort ReadTyped(ushort a, byte type)
     {
+        if (_dkk)
+            return DkkRead(a, type);
         if (!_pod)
             return Read(a);
         bool word = type >= 2;
@@ -174,6 +176,11 @@ public sealed partial class EclMemory
     /// </summary>
     public void WriteTyped(ushort a, ushort value, byte type)
     {
+        if (_dkk)
+        {
+            DkkWrite(a, value, type);
+            return;
+        }
         if (!_pod)
         {
             Write(a, value);

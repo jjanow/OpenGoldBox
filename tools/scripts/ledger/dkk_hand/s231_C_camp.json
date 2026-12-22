@@ -1,0 +1,228 @@
+{
+"tpov_0054:0000": {
+"st": "W",
+"ev": "AreaLoop.VmStep, EclVm.ForwardKey; test DkkCampProgramTests (step, forward), DkkExploreTests; live caller AreaLoop.cs:744 and :817"
+},
+"tpov_0054:00d4": {
+"st": "W",
+"ev": "AreaLoop.VmStep / Move, DoorRuleSet.Dkk; test DkkCampProgramTests, DkkExploreTests.A_locked_face_refuses_without_a_menu; live caller AreaLoop.cs:817 (Execute -> VmStep)"
+},
+"tpov_0054:018e": {
+"st": "W",
+"ev": "CokOverland.Step; test DkkCampProgramTests, DkkExploreTests.The_party_travels_and_rests_on_the_overland; live caller AreaLoop.cs:990"
+},
+"tpov_0054:0257": {
+"st": "W",
+"ev": "AreaLoop.Execute; test DkkExploreTests; live caller ExploreScreen.cs:286 -> AreaLoop.Execute"
+},
+"tpov_0054:06ec": {
+"st": "W",
+"ev": "AreaLoop.Execute (vectors 0 and 1 around the step); test DkkExploreTests; live caller AreaLoop.cs:817 (Execute -> VmStep)"
+},
+"tpov_0057:0023": {
+"st": "P",
+"ev": "CampSpells.PrepMinutes; test DkkCampProgramTests; must be called by CampScreens.cs:576 -> CampRest.RestForPreparation (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:01a6": {
+"st": "N",
+"ev": "copy-protection word check, left out by design as in the other games"
+},
+"tpov_0057:0337": {
+"st": "N",
+"ev": "copy-protection word check, left out by design as in the other games"
+},
+"tpov_0057:0664": {
+"st": "P",
+"ev": "CokCampSpells.SlotsLeft / CampSpells.SlotsFor; test DkkCampProgramTests; must be called by CampScreens.cs:1287 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:07ff": {
+"st": "P",
+"ev": "CampSpells.Check (the refusals; text only differs); test DkkCampProgramTests; must be called by CampScreens.cs:813 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:09c7": {
+"st": "P",
+"ev": "SpellLists.CokSlotBox, CokCampSpells.HasSlots; test DkkCampProgramTests; must be called by CampScreens.cs:1287 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:0dee": {
+"st": "P",
+"ev": "CampRest.RestForPreparation; test DkkCampProgramTests, DkkExploreTests.The_camp_memorises_through_encamp; must be called by CampScreens.cs:576 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:0e9b": {
+"st": "P",
+"ev": "CokCampSpells sort of the slots; test DkkCampProgramTests; must be called by CampScreens.cs:1295 (MarkMemorise) (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:0f67": {
+"st": "P",
+"ev": "CokCampSpells.MarkMemorise; test DkkExploreTests.The_camp_memorises_through_encamp; must be called by CampScreens.cs:1295 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:115d": {
+"st": "P",
+"ev": "CampSpells.MarkScribe; test CokCampMagicProgramTests on the shared code; the finish in DkkCampProgramTests; must be called by CampScreens.cs:1439 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:15aa": {
+"st": "P",
+"ev": "CampSpells.Display is not used by the shell's View page; the effect labels are lane L's / T's (EffectLabels)"
+},
+"tpov_0057:1a34": {
+"st": "N",
+"ev": "the shell's ALTER menu (ShellAlter, CampScreens.cs:1553) on every game; no rule in it"
+},
+"tpov_0057:1b21": {
+"st": "P",
+"ev": "CampParty.MoveUp; test CokCampAlterProgramTests (same code but the layout); must be called by CampScreens.cs:1619 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:1c79": {
+"st": "P",
+"ev": "CampParty.MoveDown; test CokCampAlterProgramTests (same code but the layout); must be called by CampScreens.cs:1621 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:1d98": {
+"st": "P",
+"ev": "CampScreens.Order; test CokCampAlterProgramTests; must be called by CampScreens.cs:1594 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:1f14": {
+"st": "P",
+"ev": "CampScreens.Drop; test CokCampAlterProgramTests (text and keys only differ); must be called by CampScreens.cs:1653 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:2045": {
+"st": "P",
+"ev": "PorGame.CokLevel (cell $4CF4, 1 to 5); test DkkExploreTests.Alter_level_sets_the_level_word; must be called by CampCare.cs:129 (LevelRule) through CokCampCare (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:20d3": {
+"st": "P",
+"ev": "ShellAlter.Speed on EclMemory.GameSpeed, 0 to 9; test the shell's own tests; must be called by CampScreens.cs:1677 (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:21df": {
+"st": "N",
+"ev": "camp's exit menu: the shell's (CampContext.Quit)"
+},
+"tpov_0057:22a9": {
+"st": "P",
+"ev": "DkkCampFix.Okay; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:22db": {
+"st": "P",
+"ev": "DkkCampFix.Memorised; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:23f3": {
+"st": "P",
+"ev": "DkkCampFix.RollDice; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it",
+"d": "FIX: the slots' dice, 1d8, 2d8 + 1, 3d8 + 3, 4d8 + 3 (the inner part 2450 is this routine's tail)"
+},
+"tpov_0057:2450": {
+"st": "N",
+"ev": "inner part of 0057:23f3, not a routine: see that row"
+},
+"tpov_0057:24d9": {
+"st": "P",
+"ev": "DkkCampFix.Missing; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:2537": {
+"st": "P",
+"ev": "DkkCampFix.FirstMinutes; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:26be": {
+"st": "N",
+"ev": "inner part of 0057:2537, not a routine: see that row"
+},
+"tpov_0057:2779": {
+"st": "P",
+"ev": "DkkCampFix.SecondMinutes; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:2947": {
+"st": "P",
+"ev": "DkkCampFix.HandOut; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:2a73": {
+"st": "P",
+"ev": "DkkCampFix.Cures; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:2ebc": {
+"st": "P",
+"ev": "DkkCampFix.Needs; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it",
+"d": "FIX, counts who needs what (as `2a73`); without PoD's lost-level count; race 2 with status 6 counts, though `2a73` never raises it"
+},
+"tpov_0057:2fd4": {
+"st": "P",
+"ev": "DkkCampFix.Run; test DkkCampProgramTests (FIX), DkkExploreTests.Fix_heals_the_party_through_encamp; must be called by CampCare.cs:167 -> VenueScreens.DkkFixRules -> DkkCampFix.Run (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_0057:3106": {
+"st": "P",
+"ev": "the shell's camp menu (CampScreens.Camp) runs; the save count cell $4CF6 (+ 1 a save, 0 past 9) must be written by the DKoK camp save, lane H"
+},
+"tpov_0057:3308": {
+"st": "N",
+"ev": "empty routine"
+},
+"tpov_009a:0000": {
+"st": "W",
+"ev": "CokMoons.Step; test DkkCampProgramTests; live caller GameClock.cs:54"
+},
+"tpov_009a:0117": {
+"st": "W",
+"ev": "CokMoons.Midnight; test DkkCampProgramTests; live caller GameClock.cs:54"
+},
+"tpov_009a:0145": {
+"st": "W",
+"ev": "CampTime.TimeOutEffects; test DkkCampProgramTests; live caller AreaLoop.cs:152 (AdvanceClock) and CampRest.cs:240"
+},
+"tpov_009a:042e": {
+"st": "W",
+"ev": "CokMoons.Normalise; test DkkCampProgramTests; live caller GameClock.cs:54"
+},
+"tpov_009a:04f1": {
+"st": "W",
+"ev": "CampTime.Validate; test DkkCampProgramTests; live caller CampRest.cs:58"
+},
+"tpov_009a:0523": {
+"st": "W",
+"ev": "GameClock.Advance; test DkkCampProgramTests; live caller AreaLoop.cs:152"
+},
+"tpov_009a:05c8": {
+"st": "W",
+"ev": "CampTime.Decrement; test DkkCampProgramTests; live caller CampRest.cs:233"
+},
+"tpov_009a:06b3": {
+"st": "N",
+"ev": "two-digit text: the shell formats the rest time (ShellRest)"
+},
+"tpov_009a:0733": {
+"st": "N",
+"ev": "the rest time's line: the shell's (ShellRest)"
+},
+"tpov_009a:081d": {
+"st": "P",
+"ev": "RestTimeMenu (the program ignores Left and Right; the shell moves the word on every game); test CampRestProgramTests; must be called by CampRest.cs Run -> CampScreens.RestUi (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_009a:0912": {
+"st": "P",
+"ev": "CampRest.HealTick; test DkkCampProgramTests; must be called by CampScreens.cs:576 -> CampRest.RestForPreparation (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_009a:09b9": {
+"st": "W",
+"ev": "CampSpells.FinishMemorise; test DkkCampProgramTests; live caller CampRest.cs:305 and :331"
+},
+"tpov_009a:0aa3": {
+"st": "W",
+"ev": "CampSpells.FinishScribe; test DkkCampProgramTests; live caller CampRest.cs:303 and :329"
+},
+"tpov_009a:0be3": {
+"st": "P",
+"ev": "CampRest.PrepTick; test DkkCampProgramTests; must be called by CampScreens.cs:576 -> CampRest.RestForPreparation (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_009a:0c99": {
+"st": "P",
+"ev": "CampRest.PrepBaseTick; test DkkCampProgramTests; must be called by CampScreens.cs:576 -> CampRest.RestForPreparation (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_009a:0d51": {
+"st": "P",
+"ev": "CampRest.Run; test DkkCampProgramTests, DkkExploreTests; must be called by CampScreens.cs:576 -> CampRest.RestForPreparation (camp opened at ClientPlayer.cs:2181), not reached for DKoK until lane H's module opens it"
+},
+"tpov_009a:0f44": {
+"st": "N",
+"ev": "empty routine"
+},
+"tpov_00e2:0000": {
+"st": "W",
+"ev": "CokOverland.Step; test DkkCampProgramTests, DkkExploreTests; live caller AreaLoop.cs:990"
+}
+}

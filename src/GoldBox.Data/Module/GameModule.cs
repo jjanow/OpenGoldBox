@@ -210,7 +210,7 @@ public sealed class GameModule : IGameContent
         var table = Game == GameProfiles.Pod ? new BaseItemTable(f) : BaseItemTable.FromItemsFile(f);
         return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : // SotSB's arrow, bolt and scroll types
             Game == GameProfiles.Pod ? table.WithPodTypes() :
-            Game == GameProfiles.Cok ? table.WithCokTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
+            Game == GameProfiles.Cok || Game == GameProfiles.Dkk ? table.WithCokTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
     }
 
     // ---- program tables and texts ------------------------------------------------------------------------------------
@@ -227,7 +227,7 @@ public sealed class GameModule : IGameContent
     /// its own (<see cref="Cok.CokFight.Kit(GameModule)"/>), so every other caller gates on Curse or SotSB.
     /// </summary>
     public PorRulesSet? RulesTables() =>
-        Game == GameProfiles.Cotab || Game == GameProfiles.Sotsb || Game == GameProfiles.Cok
+        Game == GameProfiles.Cotab || Game == GameProfiles.Sotsb || Game == GameProfiles.Cok || Game == GameProfiles.Dkk
             ? _rules ??= PorRulesTables.Read(Modules) : null;
 
     /// <summary><c>rules/program.json</c> with <c>text/en.json</c>, or null when the module has no program rules.</summary>
@@ -567,6 +567,7 @@ public sealed class GameModule : IGameContent
         : Game == GameProfiles.Cotab ? Cotab.CotabAmigaArtImport.Category(container)
         : Game == GameProfiles.Sotsb ? Cotab.CotabAmigaArtImport.Category(container, Cotab.CotabAmigaArtImport.Sotsb)
         : Game == GameProfiles.Cok ? Cok.CokAmigaArtImport.Category(container)
+        : Game == GameProfiles.Dkk ? Dkk.DkkAmigaArtImport.Category(container)
         : PorAmigaArt.Category(container);
 
     /// <summary>

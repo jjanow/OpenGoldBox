@@ -192,7 +192,8 @@ flag byte: rec 0x3E.
 
 - The load menu (`tpov_005a:1ef0`) asks which game (DS:3337); DS:C468 is 0 for a CoK character, 1 for the game's own.
   CoK's saves are looked for in the folder at DS:99A4. A whole CoK save can be loaded; members whose NPC byte is over
-  0x7F are dropped. Single characters come in from `.who` / `.sav` with `.stf` and `.sfx`.
+  0x7F should be dropped, but the byte tested is one the import never fills, so CoK's NPCs come along (an original bug, fixed;
+  `dkk-cok-import.md`, which has the whole import). Single characters come in from `.who` / `.sav` with `.stf` and `.sfx`.
 - `tpov_005a:10d7` copies the fields above, clears the pointers, and changes the age: races 0 and 1 to at most
   1,200, race 2 at most 200, races 3 and 4 at most 300, kender (5) over 199 to 70, humans (6) over 50 to 50.
 - Items (loop `:16d5`–`:180d`): all are taken **except types 42, 47, 58, 60, 63, 69 and 72** (item byte 0x2E, set at

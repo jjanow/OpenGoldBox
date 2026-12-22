@@ -58,7 +58,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// the word [DS:67C6]+0x1CA) and CoK's (<c>tpov_009a:08d8</c>: the word [DS:4B28]+0x1CA), else PoR's $49E5.</summary>
     public static ushort NoMagicCell(EclMemory memory) =>
         memory.Profile.Handlers is GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cotab or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Sotsb
-            or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok
+            or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Cok or GoldBox.Core.Ecl.Profiles.EclHandlerSet.Dkk
             ? CotabAntiMagicCell : AntiMagicCell;
 
     public SpellTable Table { get; } = table;
@@ -85,6 +85,10 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// <see cref="CotabCastable"/>.
     /// </summary>
     public bool Cok { get; init; }
+
+    /// <summary>Death Knights of Krynn v1.10 (backlog step 5): set together with <see cref="Cok"/>, whose routines run where the
+    /// two programs agree; a test for a Death Knights difference comes before the Champions one.</summary>
+    public bool Dkk { get; init; }
 
     /// <summary>SotSB's learn table DS:5851 (<see cref="SotsbSpellLists.LearnDsOffset"/>), null = not carried.</summary>
     public IReadOnlyList<byte>? SotsbLearn { get; init; }
@@ -123,6 +127,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
         return CampRefusal.None;
     }
 
+    private static bool IsDkk(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Dkk);
+
     // ---- Preparation time (0x17831) and resets (0x1798A, 0x179CD, 0x17A45) -----------------------------------------
 
     /// <summary>
@@ -136,13 +142,14 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     public ushort PrepMinutes(EclCharacter c)
     {
         byte maxMem = 0, maxScr = 0, sumMem = 0, sumScr = 0;
-        int n = SlotCount(c);
+        // DKoK tpov_0057:0023: the memorised spells of a member with a caster part and in play only; the scrolls of anyone
+        int n = IsDkk(c) && (!DkkRecord.HasCaster(c.Record) || c[InPlay] == 0) ? 0 : SlotCount(c);
         for (int i = 0; i < n; i++)
             if (c[Memorised + i] > 0x7F)
             {
                 byte l = (byte)Level(c[Memorised + i]);
-                if (l == 0 && (SotsbSlots(c) || ReferenceEquals(c.Layout, CreatureLayout.Cok)))
-                    l = 1; // SotSB tpov_00e1:0023, CoK tpov_009a:0032: a memorised level 0 counts 1 (scroll bytes do not)
+                if (l == 0 && (SotsbSlots(c) || KrynnRecord.IsKrynn(c)))
+                    l = 1; // SotSB tpov_00e1:0023, CoK tpov_009a:0032, DKoK tpov_0057:0023: a memorised level 0 counts 1 (scroll bytes do not)
                 if (l > maxMem) maxMem = l;
                 sumMem += l;
             }
@@ -232,6 +239,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             int so = 0x131 + 7 * (sbyte)cls + (sbyte)level;
             return so >= 0 && so < c.Record.Length ? c[so] : (byte)0;
         }
+        if (IsDkk(c)) // DKoK tpov_0057:0664: eight levels a list, classes 0 cleric, 1 druid, 2 special, 3 magic-user
+            return DkkRecord.HasCaster(c.Record) ? CokCampSpells.SlotByte(c, (sbyte)cls, (sbyte)level) : (byte)0;
         if (CotabSlots(c))
         {
             // tpov_009d:0307 / :028e: record[0x12C + 5·class + level] (class 0 cleric, 1 druid, 2 magic-user; signed
@@ -289,6 +298,14 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
             for (int sc = 0; sc <= 3; sc++)
                 for (int l = 1; l <= 7; l++)
                     if (SlotsFor(c, sc, l) != 0)
+                        return true;
+            return false;
+        }
+        if (IsDkk(c)) // DKoK tpov_0057:09c7: classes 0..3, levels 1..8 (the camp asks CokCampSpells, which adds the moons)
+        {
+            for (int dc = 0; dc <= 3; dc++)
+                for (int l = 1; l <= CokCampSpells.Levels(c); l++)
+                    if (SlotsFor(c, dc, l) != 0)
                         return true;
             return false;
         }
@@ -490,7 +507,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public int FinishMemorise(EclCharacter c, ref bool done, Action<EclCharacter, int> finished)
     {
-        int n = SlotCount(c); // Curse tpov_00b6:0960: 0..0x53
+        // Curse tpov_00b6:0960: 0..0x53; DKoK tpov_009a:09b9: nothing without a caster part or out of play
+        int n = IsDkk(c) && (!DkkRecord.HasCaster(c.Record) || c[InPlay] == 0) ? 0 : SlotCount(c);
         for (int i = 0; i < n; i++)
         {
             byte s = c[Memorised + i];
@@ -524,6 +542,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     {
         if (SotsbSlots(c))
             return FinishScribeSotsb(c, ref done, finished, asProgram);
+        if (IsDkk(c) && !DkkRecord.HasCaster(c.Record))
+            return 0; // DKoK tpov_009a:0aa3: nobody without a caster part learns a spell
         var items = c.Items.ToList();
         bool dropped = false;
         foreach (var it in items)
@@ -545,7 +565,7 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
                 }
                 int sp = b & 0x7F;
                 c[Known + sp] = 1;
-                if (ReferenceEquals(c.Layout, CreatureLayout.Cok))
+                if (KrynnRecord.IsKrynn(c)) // DKoK tpov_00a3:54b1, the same
                     FightSpells.CokRemoveScrollSpell(c, it, (byte)sp); // tpov_00ba:575d: the count +0x2F, below 100 it goes
                 else
                     RemoveFromScroll(c, it, sp);
@@ -664,8 +684,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// animals, 0x49 protected from dragon breath, 0x4D berserk (s151).</summary>
     public static readonly byte[] CotabExtraLabelledEffects = [63, 68, 69, 73, 77];
 
-    /// <summary>The label ids in the order of the label keys <c>EffectLabel.n</c>: PoR's, then Curse's five more.</summary>
-    public static readonly byte[] AllLabelledEffects = [.. LabelledEffects, .. CotabExtraLabelledEffects];
+    /// <summary>The label ids in the order of the label keys <c>EffectLabel.n</c>: PoR's, Curse's five more, Death Knights' four.</summary>
+    public static readonly byte[] AllLabelledEffects = [.. LabelledEffects, .. CotabExtraLabelledEffects, .. DkkCampDisplay.ExtraLabelled];
 
     /// <summary>
     /// 0x187ED: a character's effects in list order: ids of <see cref="SpellEffects"/> named by the first spell 1..56
@@ -674,6 +694,8 @@ public sealed class CampSpells(SpellTable table, Func<byte[], bool> readable)
     /// </summary>
     public IReadOnlyList<CampEffectLine> Display(EclCharacter c, bool cotab = false)
     {
+        if (IsDkk(c))
+            return DkkCampDisplay.Lines(c, s => Table[s].Effect);
         var lines = new List<CampEffectLine>();
         foreach (var e in c.Effects)
         {

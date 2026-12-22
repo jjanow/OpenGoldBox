@@ -126,6 +126,24 @@ public sealed class CreatureField
     public static readonly CreatureField CreatureTypeFlags = new("creature_type_flags"); // Curse 0x14B: bits 0..3, one per effect handler (cotab-character-format.md), all ported
     public static readonly CreatureField CureDiseaseUses = new("cure_disease_uses"); // Curse 0x191: the paladin's cures left (creation 1, Cure decrements)
     public static readonly CreatureField ScriptFlags = new("script_flags");        // Curse 0x192, 3: bit 0 read by the ECL unit (view 0xE4), set by the Hillsfar import
+
+    // ---- the Krynn games (cok-records.md section 1, survey-dkk.md section 5) --------------------------------------
+    /// <summary>The knight's order: 0 none, 1 Crown, 2 Sword, 3 Rose (CoK 0x5C).</summary>
+    public static readonly CreatureField KnightOrder = new("krynn.knight_order");
+    /// <summary>The cleric's deity, 0 none (CoK 0x5D).</summary>
+    public static readonly CreatureField Deity = new("krynn.deity");
+    /// <summary>The mage's robe: 1 White, 2 Red (CoK 0x5E).</summary>
+    public static readonly CreatureField Robe = new("krynn.robe");
+    /// <summary>The coin words before steel, silver first (CoK 0xEB, four u16); Death Knights has none.</summary>
+    public static readonly CreatureField SmallCoins = new("krynn.small_coins");
+    public static readonly CreatureField Steel = new("krynn.steel");               // CoK 0xF3, u16
+    public static readonly CreatureField Gems = new("krynn.gems");                 // CoK 0xF5, u16
+    public static readonly CreatureField Jewelry = new("krynn.jewelry");           // CoK 0xF7, u16
+    /// <summary>The third of the four slot lists (CoK 0x126: cleared with the others, a cleric's special spells have no slot bytes).</summary>
+    public static readonly CreatureField SpecialSlots = new("spells.slots.special");
+    /// <summary>The byte after <see cref="CreatureTypeFlags"/>: bit 0 tested by the dragon bane effects (CoK 0x140).</summary>
+    public static readonly CreatureField TypeByte = new("krynn.type_byte");
+    public static readonly CreatureField MagicResistance = new("krynn.magic_resistance"); // CoK 0x187, signed
 }
 
 /// <summary>Element <see cref="Index"/> of a creature field (0 for a scalar field). <c>CreatureField</c> converts to it.</summary>
@@ -210,6 +228,7 @@ public sealed class CreatureLayout
         0x199 => Cok,
         0x1B7 => Sotsb,
         0x1FE => Pod,
+        0x1B4 => Dkk,
         _ => null,
     };
 
@@ -494,6 +513,9 @@ public sealed class CreatureLayout
         [CreatureField.Thac0Base] = S(0x059),         // by SotSB (0x6A − 17)
         [CreatureField.Race] = S(0x05A),              // the sheet (× 0x10 + DS:1140); view 0x72
         [CreatureField.Class] = S(0x05B),             // the sheet (× 0x1B + DS:0F5A); view 0x73
+        [CreatureField.KnightOrder] = S(0x05C),       // the sheet; tpov_00e6:371e
+        [CreatureField.Deity] = S(0x05D),             // the sheet; tpov_00e6:371e
+        [CreatureField.Robe] = S(0x05E),              // tpov_00e6:371e
         [CreatureField.CureDiseaseUses] = S(0x05F),   // SotSB's 0x6D: effect 0x6E's routine tpov_0065:3643, (knight level − 1) / 5 + 1
         [CreatureField.Age] = S(0x060, 2),            // by SotSB (0x6E − 14); CHRDATA ages 22–350
         [CreatureField.HpMax] = S(0x062),             // view 0x76
@@ -512,6 +534,10 @@ public sealed class CreatureLayout
         [CreatureField.Npc] = S(0x0E7),               // view 0xB8
         [CreatureField.TreasureShare] = S(0x0E8),     // by SotSB
         [CreatureField.Reserved86] = S(0x0E9, 2),     // by SotSB
+        [CreatureField.SmallCoins] = S(0x0EB, 8),     // the money panel tpov_00a8:0667
+        [CreatureField.Steel] = S(0x0F3, 2),
+        [CreatureField.Gems] = S(0x0F5, 2),
+        [CreatureField.Jewelry] = S(0x0F7, 2),
         [CreatureField.Levels] = S(0x0F9, 8),         // the sheet's level loop 0xF9 + i; view 0xCC / 0xCD / 0xD0
         [CreatureField.LevelsOld] = S(0x101, 8),      // the sheet's loop 0x101 + i; view 0xC9 pairs (0xFE, 0x106)
         [CreatureField.Gender] = S(0x109),            // the sheet; view 0xD6
@@ -528,6 +554,7 @@ public sealed class CreatureLayout
         [CreatureField.HpRolled] = S(0x11B),          // by SotSB
         [CreatureField.ClericSlots] = S(0x11C, 5),    // by SotSB; CHRDATA clerics hold 4 at 0x11C
         [CreatureField.DruidSlots] = S(0x121, 5),     // the ranger's gain 0x120 + i (tpov_00f7:02a9); 0x126–0x12A [?]
+        [CreatureField.SpecialSlots] = S(0x126, 5),   // cleared with the others by tpov_00f7:000f
         [CreatureField.MageSlots] = S(0x12B, 5),      // CHRDATA mages hold 2 at 0x12B; the slot gain 0x12A + i, i = 1..5 (tpov_00f7:03a4); rangers 1–2 (:02ea)
         [CreatureField.XpBase] = S(0x130, 2),         // view 0xF7
         [CreatureField.XpPerRolledHp] = S(0x132),     // view 0xF9
@@ -539,6 +566,7 @@ public sealed class CreatureLayout
         [CreatureField.IconSize] = S(0x138),          // by SotSB
         [CreatureField.IconColours] = S(0x139, 6),    // by SotSB; CHRDATA 91 a2 b3 c4 e6 f7
         [CreatureField.CreatureTypeFlags] = S(0x13F), // Curse's 0x14B place; combat tests bits 0x80, 0x04, 0x02 (tpov_0065:0a0c, :15ad, :3825)
+        [CreatureField.TypeByte] = S(0x140),          // bit 0: tpov_0065:37a2
         [CreatureField.ItemCount] = S(0x142),         // by SotSB
         [CreatureField.ItemListPointer] = S(0x143, 4), // by SotSB
         [CreatureField.ReadiedPointers] = S(0x147, 52), // the sheet reads 0x147 and 0x14F
@@ -547,6 +575,7 @@ public sealed class CreatureLayout
         [CreatureField.Encumbrance] = S(0x17D, 2),    // the combat panel tpov_00a8:07bb
         [CreatureField.NextPointer] = S(0x17F, 4),    // by SotSB
         [CreatureField.CombatPointer] = S(0x183, 4),  // by SotSB
+        [CreatureField.MagicResistance] = S(0x187),   // EffectHandlers.CokI
         [CreatureField.Status] = S(0x188),            // the sheet (× 13 + DS:1330); view 0x100
         [CreatureField.InPlay] = S(0x189),            // view 0x100
         [CreatureField.Hostile] = S(0x18A),           // view 0x10C
@@ -560,6 +589,98 @@ public sealed class CreatureLayout
         [CreatureField.DamageBonus] = S(0x195, 2),    // the combat panel
         [CreatureField.Hp] = S(0x197),                // view 0x119
         [CreatureField.Movement] = S(0x198),          // the combat panel; view 0x11B
+    });
+
+    /// <summary>Death Knights: where the caster part (.WIZ, 220 bytes) starts in our joined 436-byte record; the program
+    /// keeps it apart, behind the far pointer rec 0xC2 (docs/re/survey-dkk.md section 5).</summary>
+    public const int DkkCasterPart = 0xD8;
+
+    /// <summary>
+    /// Death Knights of Krynn v1.10, 436 bytes: the 216-byte character record followed by the 220-byte caster part (zeroes for a
+    /// member without one: classes 2, 6, 0x0E). Placed by the program's import of a Champions character
+    /// <c>tpov_005a:10d7</c> (docs/re/survey-dkk.md section 5): each field below is <see cref="Cok"/>'s field moved by the copy that
+    /// holds it. Fields between the copies are absent until a routine places them. The program's own offsets: below
+    /// 0xD8 as they are, caster offsets + 0xD8.
+    /// </summary>
+    public static CreatureLayout Dkk { get; } = new("DKK", 0x1B4, new Dictionary<CreatureField, CreatureSlot>
+    {
+        [CreatureField.Name] = S(0x000, 16),          // import: CoK 0x00-0x1D
+        [CreatureField.AbilitiesPermanent] = S(0x010, 6, 2),
+        [CreatureField.Abilities] = S(0x011, 6, 2),
+        [CreatureField.StrengthExceptional] = S(0x01C),
+        [CreatureField.StrengthExceptionalPermanent] = S(0x01D),
+        [CreatureField.SpellPrepHours] = S(0x01E),    // import: CoK 0x58-0x62 -> 0x1E
+        [CreatureField.Thac0Base] = S(0x01F),
+        [CreatureField.Race] = S(0x020),
+        [CreatureField.Class] = S(0x021),
+        [CreatureField.KnightOrder] = S(0x022),       // tpov_00cf:382c
+        [CreatureField.Deity] = S(0x023),             // tpov_00cf:382c
+        [CreatureField.Robe] = S(0x024),              // tpov_00cf:382c
+        [CreatureField.CureDiseaseUses] = S(0x025),
+        [CreatureField.Age] = S(0x026, 2),
+        [CreatureField.HpMax] = S(0x028),
+        [CreatureField.Size] = S(0x029),              // import: CoK 0xCF-0xD6 -> 0x29
+        [CreatureField.Saves] = S(0x02A, 5),
+        [CreatureField.MovementBase] = S(0x02F),
+        [CreatureField.LevelHighest] = S(0x030),
+        [CreatureField.UndeadTurnIndex] = S(0x031),   // import: CoK 0xDA-0xE5 -> 0x31
+        [CreatureField.ThiefSkills] = S(0x032, 8),
+        [CreatureField.EffectListPointer] = S(0x03A, 4),
+        [CreatureField.Npc] = S(0x03E),
+        [CreatureField.Steel] = S(0x03F, 2),          // import: CoK 0xF3-0x119 -> 0x3F; the weight tpov_00cf:0e46
+        [CreatureField.Gems] = S(0x041, 2),
+        [CreatureField.Jewelry] = S(0x043, 2),
+        [CreatureField.Levels] = S(0x045, 8),
+        [CreatureField.LevelsOld] = S(0x04D, 8),
+        [CreatureField.Gender] = S(0x055),
+        [CreatureField.Alignment] = S(0x056),
+        [CreatureField.BaseAttacks] = S(0x057, 2),
+        [CreatureField.BaseDice] = S(0x059, 2),
+        [CreatureField.BaseSides] = S(0x05B, 2),
+        [CreatureField.BaseBonus] = S(0x05D, 2),
+        [CreatureField.AcBase] = S(0x05F),
+        [CreatureField.StrBonusAllowed] = S(0x060),
+        [CreatureField.RandomByte] = S(0x061),
+        [CreatureField.Experience] = S(0x062, 4),
+        [CreatureField.ItemUsability] = S(0x06B),     // import: CoK 0x11A-0x11B -> 0x6B
+        [CreatureField.HpRolled] = S(0x06C),
+        [CreatureField.XpBase] = S(0x06D, 2),         // import: CoK 0x130-0x132 -> 0x6D
+        [CreatureField.XpPerRolledHp] = S(0x06F),
+        [CreatureField.IconHead] = S(0x070),          // import: CoK 0x135-0x140 -> 0x70
+        [CreatureField.IconBody] = S(0x071),
+        [CreatureField.IconOrder] = S(0x072),
+        [CreatureField.IconSize] = S(0x073),
+        [CreatureField.IconColours] = S(0x074, 6),
+        [CreatureField.CreatureTypeFlags] = S(0x07A),
+        [CreatureField.TypeByte] = S(0x07B),
+        [CreatureField.ItemCount] = S(0x07C),         // import: CoK 0x142-0x187 -> 0x7C
+        [CreatureField.ItemListPointer] = S(0x07D, 4),
+        [CreatureField.ReadiedPointers] = S(0x081, 52),
+        [CreatureField.HandsUsed] = S(0x0B5),
+        [CreatureField.SaveBonus] = S(0x0B6),
+        [CreatureField.Encumbrance] = S(0x0B7, 2),
+        [CreatureField.NextPointer] = S(0x0B9, 4),
+        [CreatureField.CombatPointer] = S(0x0BD, 4),
+        [CreatureField.MagicResistance] = S(0x0C1),   // import: CoK 0x187, the last byte of that copy
+        [CreatureField.Status] = S(0x0C7),            // import: CoK 0x188-0x198 -> 0xC7
+        [CreatureField.InPlay] = S(0x0C8),
+        [CreatureField.Hostile] = S(0x0C9),
+        [CreatureField.AutoCombat] = S(0x0CA),
+        [CreatureField.Thac0] = S(0x0CB),
+        [CreatureField.Ac] = S(0x0CC),
+        [CreatureField.AcRear] = S(0x0CD),
+        [CreatureField.Attacks] = S(0x0CE, 2),
+        [CreatureField.Dice] = S(0x0D0, 2),
+        [CreatureField.Sides] = S(0x0D2, 2),
+        [CreatureField.DamageBonus] = S(0x0D4, 2),
+        [CreatureField.Hp] = S(0x0D6),
+        [CreatureField.Movement] = S(0x0D7),
+        [CreatureField.SpellsMemorised] = S(DkkCasterPart, 74),        // caster 0x00
+        [CreatureField.SpellsKnown] = S(DkkCasterPart + 0x49, 0x73),   // spell i at caster 0x49 + i, i = 1..0x72
+        [CreatureField.ClericSlots] = S(DkkCasterPart + 0xBC, 8),      // four lists of 8 levels
+        [CreatureField.DruidSlots] = S(DkkCasterPart + 0xC4, 8),
+        [CreatureField.SpecialSlots] = S(DkkCasterPart + 0xCC, 8),     // cleared by tpov_00e5:0000 [?] no reader seen
+        [CreatureField.MageSlots] = S(DkkCasterPart + 0xD4, 8),
     });
 
     /// <summary>

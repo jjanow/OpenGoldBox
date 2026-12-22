@@ -61,6 +61,10 @@ public sealed partial class EffectHandlers
                 PodHandler?.Invoke(id, c, node, removed);
             return;
         }
+        if (Dkk && DkkSpellUnitHandler(id, c, node, removed)) // tpov_00a3 (EffectHandlers.DkkE2.cs)
+            return;
+        if (Dkk && DkkDispatch(ref id, c, node, removed)) // DKoK's table DS:BE7E (EffectHandlers.DkkTable.cs): its own handlers, else CoK's id
+            return;
         if (Cok && CokDispatch(ref id, c, node, removed)) // CoK's table DS:6B94 maps its ids to Curse's (EffectHandlers.CokTable.cs)
             return;
         if (Cotab && !Sotsb && CotabHandler(id, c, node, removed)) // SotSB runs its own table (a SotSB fight has Cotab set)

@@ -15,7 +15,7 @@ public enum CokMenuEntry
 /// without a current member, and no end-game test in Begin. The routine's decisions are here; its entries' screens are
 /// the host's.
 /// </summary>
-public static class CokStartMenu
+public static partial class CokStartMenu
 {
     public const int Count = 13;
 
@@ -51,10 +51,8 @@ public static class CokStartMenu
     /// <summary>Any key other than E clears DS:5885 (saved since); S does too, unlike Curse's set {E, S}.</summary>
     public static bool ClearsSaved(char key) => key != 'E';
 
-    /// <summary>The NPC byte (record +0xE7; 0x80 and above: an NPC).</summary>
-    public const int NpcByte = 0xE7;
-
-    public static bool IsNpc(EclCharacter c) => c.Record[NpcByte] >= 0x80;
+    /// <summary>The NPC byte (CoK record +0xE7) is 0x80 or above.</summary>
+    public static bool IsNpc(EclCharacter c) => c[CreatureField.Npc] >= 0x80;
 
     /// <summary>R (<c>tpov_00a4:01b4</c>): a PC is written to the roster (<c>tpov_009e:0bed</c>) and removed
     /// (<c>:3b0a</c>(1, 0)); an NPC goes to Drop (<c>:2668</c>) instead, which asks first.</summary>
@@ -66,7 +64,7 @@ public static class CokStartMenu
     public enum DropNotice { Dump, Farewell, Relief }
 
     public static DropNotice Drop(EclCharacter c, bool sure) =>
-        !sure ? DropNotice.Relief : c.Record[0x189] == 0 ? DropNotice.Dump : DropNotice.Farewell;
+        !sure ? DropNotice.Relief : c[CreatureField.InPlay] == 0 ? DropNotice.Dump : DropNotice.Farewell;
 
     /// <summary>What Add carries from one pick to the next within one Add (<c>tpov_00a4:37a2</c>'s locals, set before
     /// its loop): an evil member seen, a paladin seen and the last one's name (its Pascal string, up to 40 bytes).
@@ -94,21 +92,21 @@ public static class CokStartMenu
             return (true, null, null, 0);
         int pcs = 0, rangers = 0;
         bool matched = false;
-        var r = c.Record;
+        KrynnRecord r = c.Record;
         foreach (var m in party)
         {
-            if (SameName(m.Record, r) && m.Record[0x115] == r[0x115])
+            if (SameName(m.Record, c.Record) && m[CreatureField.RandomByte] == r[CreatureField.RandomByte])
             {
                 matched = true;
                 break;
             }
-            if (m.Record[NpcByte] < 0x80)
+            if (m[CreatureField.Npc] < 0x80)
                 pcs++;
-            if ((sbyte)m.Record[0xFD] > 0)
+            if ((sbyte)m[CreatureField.Levels + 4] > 0)
                 rangers++;
             if (Evil(m.Record))
                 state.Evil = true;
-            if ((sbyte)m.Record[0xFC] > 0)
+            if ((sbyte)m[CreatureField.Levels + 3] > 0)
             {
                 state.Paladin = true;
                 state.PaladinName = m.Record.AsSpan(0, Math.Min((int)m.Record[0], 40) + 1).ToArray();
@@ -116,18 +114,18 @@ public static class CokStartMenu
         }
         if (!matched)
         {
-            bool size = r[NpcByte] < 0x80 ? pcs < 6 : partySize < 8;
-            if (size && (r[0xFC] == 0 || !state.Evil) && (r[0xFD] == 0 || rangers < 3) && (!Evil(r) || !state.Paladin))
-                return (true, null, null, r[NpcByte] < 0x80 ? pcs + 1 : pcs);
+            bool size = r[CreatureField.Npc] < 0x80 ? pcs < 6 : partySize < 8;
+            if (size && (r[CreatureField.Levels + 3] == 0 || !state.Evil) && (r[CreatureField.Levels + 4] == 0 || rangers < 3) && (!Evil(r) || !state.Paladin))
+                return (true, null, null, r[CreatureField.Npc] < 0x80 ? pcs + 1 : pcs);
         }
-        AddRefusal? why = (sbyte)r[0xFC] >= 1 && state.Evil ? AddRefusal.SecondOfKind
-            : (sbyte)r[0xFD] >= 1 && rangers >= 3 ? AddRefusal.TooMany
+        AddRefusal? why = (sbyte)r[CreatureField.Levels + 3] >= 1 && state.Evil ? AddRefusal.SecondOfKind
+            : (sbyte)r[CreatureField.Levels + 4] >= 1 && rangers >= 3 ? AddRefusal.TooMany
             : Evil(r) && state.Paladin ? AddRefusal.Conflict
             : null;
         return (false, why, why == AddRefusal.Conflict ? state.PaladinName : null, pcs);
     }
 
-    private static bool Evil(byte[] r) => ((sbyte)r[0x10A] + 1) % 3 == 0;
+    private static bool Evil(KrynnRecord r) => ((sbyte)r[CreatureField.Alignment] + 1) % 3 == 0;
 
     private static bool SameName(byte[] a, byte[] b) => a.AsSpan(0, a[0] + 1).SequenceEqual(b.AsSpan(0, b[0] + 1));
 
@@ -137,5 +135,6 @@ public static class CokStartMenu
     /// NPCs were listed and characters with 128 jewels or more were not: an original bug, fixed here to the NPC byte 0xE7
     /// (docs/re/original-bugs.md). <paramref name="faithful"/> gives the program's 0xF7.
     /// </summary>
-    public static int RosterNpcByte(bool faithful = false) => faithful ? 0xF7 : NpcByte;
+    public static int RosterNpcByte(bool faithful = false, CreatureLayout? layout = null) =>
+        faithful ? 0xF7 : (layout ?? CreatureLayout.Cok).Offset(CreatureField.Npc);
 }

@@ -16,22 +16,40 @@ public class SotsbClientRoutingTests
     public void Each_game_has_its_shell_facts()
     {
         Assert.Equal(GameProfiles.Por, ModuleShell.Of((GameProfile?)null).Game);
-        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod, GameProfiles.Cok })
+        foreach (var g in new[] { GameProfiles.Por, GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Pod, GameProfiles.Cok, GameProfiles.Dkk })
             Assert.Equal(g, ModuleShell.Of(g).Game);
         Assert.Equal(GameProfiles.Sotsb, ModuleShell.Of(new EclMemory(profile: EclProfiles.Sotsb13)).Game);
         Assert.Equal(GameProfiles.Cotab, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cotab13)).Game);
         Assert.Equal(GameProfiles.Pod, ModuleShell.Of(new EclMemory(profile: EclProfiles.Pod110)).Game);
         Assert.Equal(GameProfiles.Cok, ModuleShell.Of(new EclMemory(profile: EclProfiles.Cok12)).Game);
+        Assert.Equal(GameProfiles.Dkk, ModuleShell.Of(new EclMemory(profile: EclProfiles.Dkk110)).Game);
         Assert.Equal(GameProfiles.Por, ModuleShell.Of(new EclMemory()).Game);
-        Assert.Equal([GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Cok], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
+        Assert.Equal([GameProfiles.Cotab, GameProfiles.Sotsb, GameProfiles.Cok, GameProfiles.Dkk], ModuleShell.All.Where(x => x.CurseFlows).Select(x => x.Game));
     }
 
     [Fact]
     public void Each_game_saves_in_a_folder_of_its_own()
     {
         string root = Path.Combine("x", "saves");
-        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod"), Path.Combine(root, "cok")],
+        Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod"), Path.Combine(root, "cok"),
+            Path.Combine(root, "dkk")],
             ModuleShell.All.Select(x => x.SavesFolder(root)));
+    }
+
+    /// <summary>The later programs' view redraw goes over a CLEARBOX blank (Death Knights script 36's walk to the
+    /// temple); Pool of Radiance keeps the blank until the next command. Curse is not here: its test needs a running game.</summary>
+    [Fact]
+    public void The_later_programs_redraw_the_view_over_a_clearbox_blank()
+    {
+        foreach (var (profile, blank) in new[] { (EclProfiles.Dkk110, false), (EclProfiles.Cok12, false),
+            (EclProfiles.Sotsb13, false), (new EclMemory().Profile, true) })
+        {
+            var memory = new EclMemory(profile: profile);
+            using var runner = new ScriptRunner();
+            var player = new ClientPlayer(runner, () => memory) { ViewBlanked = true };
+            player.RestoreView();
+            Assert.Equal(blank, player.ViewBlanked);
+        }
     }
 
     [Fact]

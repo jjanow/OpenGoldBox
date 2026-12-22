@@ -95,6 +95,19 @@ public sealed class ClientResources
     /// <summary>The party menu's entries (string[41]s from DS:0619, <see cref="PartyMenuFlow.MenuItem"/>).</summary>
     private const int PartyMenuDs = 0x619;
 
+    /// <summary>Champions' and Death Knights' training tables, or null when the content lacks or cannot give them.</summary>
+    private static CokTraining? KrynnTraining(IGameContent dir)
+    {
+        try
+        {
+            return GoldBox.Data.Por.PorFight.Kit(dir)?.CokTraining;
+        }
+        catch (Exception e) when (e is IOException or FormatException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Reads everything from the player's folder or a module (missing pieces stay at their fallbacks).</summary>
     public static ClientResources Load(IGameContent dir)
     {
@@ -114,6 +127,7 @@ public sealed class ClientResources
         Func<int, string?> Named(int b, int stride, string key) => keyed is null
             ? Table(b, stride)
             : k => keyed.TryGetValue(key + k, out var w) ? w : null;
+        bool krynn = dir.Game == GoldBox.Data.Games.GameProfiles.Cok || dir.Game == GoldBox.Data.Games.GameProfiles.Dkk;
         // The catalogue's texts: the program's, else the module's by key (Curse).
         string? Text(string key) => program is not null ? program.Text(key) : keyed is not null && keyed.TryGetValue(key, out var t) ? t : null;
         return new ClientResources
@@ -131,9 +145,9 @@ public sealed class ClientResources
                 && keyed.Keys.Any(k => k.StartsWith(CotabTextCatalog.ItemWordKey, StringComparison.Ordinal)),
             SotsbItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Sotsb,
             PodItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Pod,
-            CokItemNames = dir.Game == GoldBox.Data.Games.GameProfiles.Cok,
+            CokItemNames = krynn, // Death Knights: Champions' name routine
             // CoK: tpov_00ba:5728 goes by type (0x27, 0x28); both have slot 10 in its ITEMS
-            IsScroll = dir.Game == GoldBox.Data.Games.GameProfiles.Cok ? t => t is 0x27 or 0x28
+            IsScroll = krynn ? t => t is 0x27 or 0x28
                 : items is null ? _ => false : t => items[t, BaseItemTable.Slot] is >= 11 and <= 13,
             ItemTypes = items,
             TempleNames = program?.TempleNames() ?? (keyed is not null
@@ -172,6 +186,7 @@ public sealed class ClientResources
                     ? GoldBox.Data.Sotsb.SotsbProgram.StartMenuSegment(dir) is { } sds
                         ? new GoldBox.Core.Game.SotsbTraining(sds) is var st ? c => NextLevel.OfSotsb(c, st) : null
                         : null
+                : krynn ? KrynnTraining(dir) is { } kt ? c => NextLevel.OfKrynn(c, kt) : null
                 : GoldBox.Characters.CotabProgram.FromContent(dir) is { } kit ? c => NextLevel.OfCotab(c, kit) : null,
             HallDefaults = program is null ? null
                 : [.. Enum.GetValues<TrainingHall.Entry>().Select(e => PorTrainingTables.MenuDefault(program, e) ?? true)],

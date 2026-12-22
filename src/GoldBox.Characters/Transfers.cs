@@ -21,6 +21,7 @@ public static class Transfers
             [PorCharacterCodec.FormatId] = ToPorDos,
             [SotsbCharacterCodec.FormatId] = CotabToSotsb,
             [PodCharacterCodec.FormatId] = SotsbToPod,
+            [DkkCharacterCodec.FormatId] = CokToDkk,
         };
 
     /// <summary>Whether the built-in target takes a character of this native format (null: built here).</summary>
@@ -30,15 +31,20 @@ public static class Transfers
 
     /// <summary>What the manager says of Champions of Krynn, the first Krynn game.</summary>
     public const string NoneToCok = "Champions of Krynn takes no characters from other games",
-        NoneFromCok = "no game here takes Champions of Krynn characters";
+        NoneFromCok = "only Death Knights of Krynn takes Champions of Krynn characters",
+        NoneToDkk = "Death Knights of Krynn takes only Champions of Krynn characters",
+        NoneFromDkk = "no game takes Death Knights of Krynn characters";
 
     /// <summary>
     /// Why no transfer exists between two games, or null. Champions of Krynn's Add (GAME.OVR <c>tpov_00a4:37a2</c>) asks for
     /// no source game and lists only its own 409-byte <c>*.who</c> files (<c>tpov_009e:0453</c>, the size word DS:086F[0]),
-    /// so nothing goes in; its characters go on to Death Knights of Krynn only, which is not here yet.
+    /// so nothing goes in; its characters go on to Death Knights of Krynn only. Death Knights' Add asks "load from where?" and
+    /// knows itself and Champions (DS:3337), and it is the last Krynn game here.
     /// </summary>
     public static string? NoneBetween(string? from, string to) =>
-        from == to ? null : to == CokCharacterCodec.FormatId ? NoneToCok : from == CokCharacterCodec.FormatId ? NoneFromCok : null;
+        from == to || (from, to) is (CokCharacterCodec.FormatId, DkkCharacterCodec.FormatId) ? null
+        : to == CokCharacterCodec.FormatId ? NoneToCok : to == DkkCharacterCodec.FormatId ? NoneToDkk
+        : from == CokCharacterCodec.FormatId ? NoneFromCok : from == DkkCharacterCodec.FormatId ? NoneFromDkk : null;
 
     /// <summary>
     /// PoR DOS → PoR Amiga (no original program moves characters between the two): the same fields, moved to the
@@ -136,6 +142,25 @@ public static class Transfers
                 From = SotsbCharacterCodec.FormatId,
                 Source = "Pools of Darkness v1.10, Add from Silver Blades (GAME.OVR tpov_006e:10ba)",
                 Steps = [new() { Op = "podSotsbImport", Note = "PoD's import" }],
+            },
+        ],
+    };
+
+    /// <summary>
+    /// Champions -> Death Knights (the original chain): Death Knights' own import, Add > CHAMPIONS (GAME.OVR <c>tpov_005a:10d7</c> with
+    /// DS:C468 = 0; docs/re/dkk-cok-import.md): the record mapped, seven item types left behind, the age capped by race, spells by the
+    /// same ids, the recalculations when the program is given.
+    /// </summary>
+    public static TransferDocument CokToDkk() => new()
+    {
+        Target = DkkCharacterCodec.FormatId,
+        Accepts =
+        [
+            new()
+            {
+                From = CokCharacterCodec.FormatId,
+                Source = "Death Knights of Krynn v1.10, Add from Champions (GAME.OVR tpov_005a:10d7)",
+                Steps = [new() { Op = "dkkCokImport", Note = "Death Knights' import" }],
             },
         ],
     };

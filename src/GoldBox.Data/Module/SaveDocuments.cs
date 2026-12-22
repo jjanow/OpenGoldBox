@@ -309,6 +309,41 @@ public sealed record PodVaultDocument
 }
 
 /// <summary>
+/// What Death Knights of Krynn's <c>SAVGAMx.PTY</c> holds besides the VM regions and the position (docs/re/dkk-save.md), kept so the
+/// original files can be written again byte for byte, and the slot's vault.
+/// </summary>
+public sealed record DkkSaveLayout
+{
+    /// <summary>The save slot letter A..J the files were (or would be) named after.</summary>
+    public string? Slot { get; init; }
+    /// <summary>Byte 0: DS:98A2, the disk, kept apart from cell $7F12 (the disk the loader makes current).</summary>
+    public int Disk { get; init; }
+    /// <summary>Byte 0xA06: DS:8C4F, the previous game mode.</summary>
+    public int PreviousMode { get; init; }
+    /// <summary>Byte 0xA07: DS:8C4E, the game mode when saved.</summary>
+    public int Mode { get; init; }
+    /// <summary>Bytes 0xA08-0xA17: the four wall-set slots in order (DS:C078 + 4k).</summary>
+    public required List<CotabWallSetSlot> WallSets { get; init; }
+    /// <summary>Byte 0xA18: the member count as written.</summary>
+    public int PartySize { get; init; }
+    /// <summary>Bytes 0xA19-0xB60: the eight string[40] stem slots as written, stack leftovers included. Null = zeros.</summary>
+    public byte[]? NameSlots { get; init; }
+    /// <summary>The slot's vault; null when the save has no vault file.</summary>
+    public DkkVaultDocument? Vault { get; init; }
+}
+
+/// <summary>A Death Knights vault file (<c>VAULTx.DAT</c>): three money dwords, then 63-byte items in list order.</summary>
+public sealed record DkkVaultDocument
+{
+    public uint Steel { get; init; }
+    public uint Gems { get; init; }
+    public uint Jewelry { get; init; }
+    public required List<RecordDocument> Items { get; init; }
+    /// <summary>Bytes after the last whole item (none in the shipped vault; the reader ignores them).</summary>
+    public byte[]? ItemsTrailing { get; init; }
+}
+
+/// <summary>
 /// An engine save (docs/module-format.md section 15): the module it belongs to, the VM profile, the saved VM regions, the
 /// position, the current script and the party. <see cref="Por"/> holds the rest of PoR's original layout, <see cref="Cotab"/> Curse's.
 /// </summary>
@@ -337,6 +372,8 @@ public sealed record EngineSaveDocument
     /// <summary>The rest of Champions of Krynn's original layout (VM profile <c>ecl-cok-1.2</c>): SotSB's layout and offsets
     /// (docs/re/cok-save.md; CoK's data-segment addresses differ, see <c>CokSaveGame</c>); null for other games.</summary>
     public SotsbSaveLayout? Cok { get; init; }
+    /// <summary>The rest of Death Knights of Krynn's original layout and its vault (VM profile <c>ecl-dkk-1.10</c>); null for other games.</summary>
+    public DkkSaveLayout? Dkk { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
     /// <summary>

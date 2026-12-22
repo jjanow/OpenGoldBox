@@ -125,7 +125,7 @@ public sealed class CokRulesCheck(byte[] ds, CokRecalc recalc, CokTraining train
     /// </summary>
     private void CheckKrynn(CharacterDocument c, byte[] r, int race, byte cls, bool cleric, bool mage, bool knight, Action<string, string> error)
     {
-        bool Former(string name) => (sbyte)r[CokRecordRules.OldLevels + CokCharacterCodec.LevelSlots.ToList().IndexOf(name)] > 0;
+        bool Former(string name) => (sbyte)new KrynnRecord(r)[CokRecordRules.OldLevels + CokCharacterCodec.LevelSlots.ToList().IndexOf(name)] > 0;
         // the deity and the alignments it leaves are creation's own steps, run on a blank record
         var pick = new CokCharacterCreation(ds, _ => 0, recalc, training);
         pick.Record[0x5A] = (byte)race;

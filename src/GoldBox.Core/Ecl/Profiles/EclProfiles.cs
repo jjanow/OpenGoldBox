@@ -360,6 +360,10 @@ public static class EclProfiles
 
     public const string Cok12Name = "ecl-cok-1.2";
 
+    /// <summary>Champions of Krynn or Death Knights of Krynn: the same program for most host rules (Death Knights' own
+    /// differences are tested first).</summary>
+    public static bool IsKrynn(EclProfile profile) => profile.Handlers is EclHandlerSet.Cok or EclHandlerSet.Dkk;
+
     /// <summary>
     /// Champions of Krynn DOS v1.2 (docs/re/cok-ecl.md, cok-view.md; survey-cok.md). SotSB's regions, opcode table,
     /// dispatcher, IF-skip and RETURN-exits; Curse's two wall flags and writer list; its own CALL ids, LOADPIECES and the
@@ -479,6 +483,53 @@ public static class EclProfiles
         },
     };
 
+    public const string Dkk110Name = "ecl-dkk-1.10";
+
+    /// <summary>
+    /// Death Knights of Krynn DOS v1.10 (docs/re/dkk-ecl.md; survey-dkk.md section 3): Champions' regions with one byte per
+    /// cell, the opcode table of <see cref="EclOpcodes.Dkk"/> and its own handlers. <c>tpov_NNNN:off</c> are the dkok110
+    /// Ghidra project's.
+    /// </summary>
+    public static EclProfile Dkk110 { get; } = Cok12 with
+    {
+        Name = Dkk110Name,
+        Regions = // classifier tpov_0041:0679
+        [
+            new("4B00", 0x4B00, 0x4EFF, 8, Saved: true),
+            new("7A00", 0x7A00, 0x7BFF, 8, Saved: true),
+            new("7C00", 0x7C00, 0x7FFF, 8, Saved: true),
+            new("script", 0x8000, 0x9DFF, 8, Saved: false),
+        ],
+        OperandWidth = EclOperandWidthRule.FromOperandType, // reader tpov_0041:0d85, writer :0bc1
+        UnmappedRead = EclUnmappedRead.Zero,
+        Opcodes = EclOpcodes.Dkk,                           // dispatcher tpov_002f:2a54, IF-skip tpov_0041:1b48
+        Handlers = EclHandlerSet.Dkk,
+        CharacterView = EclCharacterView.Dkk7C00Redirection,
+        RecordSize = 0x1B4,                                 // CreatureLayout.Dkk
+        BankedKinds = new HashSet<string> { "wallset" }.ToFrozenSet(), // monsters come from the MON1 files on every disk, tpov_005a:19a2
+        // CALL tpov_002f: Champions' ids, the view refresh under Silver Blades' (section 3 of dkk-ecl.md).
+        CallIds = new Dictionary<ushort, string>
+        {
+            [0x2DCB] = "view refresh tpov_002f:1dd9",
+            [0x6803] = "next frame of the loaded picture set",
+            [0xB203] = "sound picked by DS:DB5A (8 or 10)",
+            [0xC018] = "wall ahead read again, only while $4BE6 = 0",
+            [0xC01E] = "one square forward, wrapping inside 0..15",
+        }.ToFrozenDictionary(),
+        ProgramExitGuardCell = 0x4CF7,                      // PROGRAM 9 runs EXIT only when $4CF7 = 1
+        ProgramExitGuardValue = 1,
+        EndsRun = new HashSet<byte> { 0x23 }.ToFrozenSet(), // CLEARTEXT runs EXIT
+        Cells = Cok12.Cells with { InitWrites = [(0x7ED2, 0), (0x7ED3, 0)] }, // init tpov_0041:01c1
+        AreaLoop = Cok12.AreaLoop! with                     // tpov_002f:2e06, the switch :2d28
+        {
+            NewGameScript = 16,                             // disk 1
+            NewGameAlternateScript = 2,                     // the demo DS:8C50, disk 5: vector 4 only, then the party removed
+            NewGameDisks = (1, 5),
+            Doors = GoldBox.Core.Doors.DoorRuleSet.Dkk,     // tpov_0054:06ec: no door menu
+            StepFromSignExtended = false,                   // bytes: the signed x / y are compared with the unsigned cell
+        },
+    };
+
     public const string Pod110Name = "ecl-pod-1.10";
 
     /// <summary>
@@ -573,6 +624,7 @@ public static class EclProfiles
         [Sotsb13.Name] = Sotsb13,
         [Cotab13.Name] = Cotab13,
         [Cok12.Name] = Cok12,
+        [Dkk110.Name] = Dkk110,
         [Pod110.Name] = Pod110,
     };
 

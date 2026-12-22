@@ -278,7 +278,9 @@ public sealed class ViewPictures
     /// </summary>
     public bool DrawOverlandMarker(IndexedFrame f, int x, int y)
     {
-        if (_content?.Picture("CURSOR", CokOverland.MarkerBlock) is not [{ Items: [var px, ..] } p, ..])
+        // Death Knights' is 8X8D1 block 204 (DS:DB89, loaded by the start-up tpov_0065), one 8 x 8 tile with the same see-through colour.
+        var marker = _content?.Game == GameProfiles.Dkk ? _content.Picture("8X8D1", DkkPictures.MarkerBlock) : _content?.Picture("CURSOR", CokOverland.MarkerBlock);
+        if (marker is not [{ Items: [var px, ..] } p, ..])
             return false;
         for (int r = 0; r < p.Height; r++)
             for (int c = 0; c < p.Width; c++)

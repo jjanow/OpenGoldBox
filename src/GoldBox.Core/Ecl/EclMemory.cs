@@ -54,7 +54,7 @@ public sealed partial class EclMemory
     private readonly bool _cok;
     /// <summary>SotSB and Curse store texts with a 0-word terminator and skip the copy for an empty text. CoK: as its
     /// siblings [?] (its text store not read).</summary>
-    private bool LateText => _sotsb || _cotab || _cok;
+    private bool LateText => _sotsb || _cotab || _cok || _dkk;
 
     public EclVmPolicy Policy { get; }
     public EclPartyPosition Position { get; } = new();
@@ -301,6 +301,7 @@ public sealed partial class EclMemory
         _cotab = Profile.Handlers == EclHandlerSet.Cotab;
         _cok = Profile.Handlers == EclHandlerSet.Cok;
         _pod = Profile.Handlers == EclHandlerSet.Pod;
+        _dkk = Profile.Handlers == EclHandlerSet.Dkk;
         if (_pod)
         {
             // PoD (EclMemory.Pod.cs): byte areas only; the word-cell arrays stay empty.
@@ -311,12 +312,12 @@ public sealed partial class EclMemory
             Disk = 1; // no disks: every script is in ECL1.DAX (the loader tpov_0055:02be names the file fixed)
             return;
         }
-        var words = Profile.Regions.Where(r => r.CellBits == 16).ToList();
         static bool In(EclMemoryRegion r, ushort a) => a >= r.Start && a <= r.End;
+        _scriptRegion = Profile.Regions.Single(r => In(r, Profile.ScriptBase));
+        var words = Profile.Regions.Where(r => r != _scriptRegion).ToList(); // Death Knights: byte cells, one per ushort
         _view = words.Single(r => In(r, Profile.Cells.CharacterView));
         _globals = words.Single(r => In(r, Profile.Cells.ViewFlag));
         _third = words.Single(r => r != _view && r != _globals);
-        _scriptRegion = Profile.Regions.Single(r => r.CellBits == 8);
         _cells4900 = new ushort[_globals.Cells];
         _cells6B00 = new ushort[_view.Cells];
         _cells9700 = new ushort[_third.Cells];
@@ -511,7 +512,7 @@ public sealed partial class EclMemory
     /// <summary>VM read (PoR GAME.OVR 0x82DF; SotSB OVR 0xA0F1).</summary>
     public ushort Read(ushort a)
     {
-        if (_pod)
+        if (_pod || _dkk)
             return ReadTyped(a, 0);
         if (InView(a) && (CokView ? TryRedirectReadCok(a, out var r)
                 : _sotsb ? TryRedirectReadSotsb(a, out r)
@@ -563,8 +564,10 @@ public sealed partial class EclMemory
     /// </summary>
     public void Write(ushort a, ushort value)
     {
-        if (_pod)
+        if (_pod || _dkk)
         {
+            if (_dkk && value > 0xFF && Cell(a) is not null && !InView(a))
+                Overflow(a, value); // a host word aimed at one cell; scripts come through WriteTyped
             WriteTyped(a, value, 0);
             return;
         }
@@ -639,7 +642,7 @@ public sealed partial class EclMemory
     /// Stores a cell without the writer's cases (the program writing the area array directly, as Curse's script init
     /// does). False for special addresses.
     /// </summary>
-    public bool StoreRaw(ushort a, ushort value) => _pod ? PodStoreRaw(a, value) : StoreCell(a, value);
+    public bool StoreRaw(ushort a, ushort value) => _pod ? PodStoreRaw(a, value) : _dkk ? DkkStoreRaw(a, value) : StoreCell(a, value);
 
     /// <summary>Stores a cell (word areas: 16 bits; script area: low byte). False for special addresses.</summary>
     private bool StoreCell(ushort a, ushort value)
@@ -1156,6 +1159,8 @@ public sealed partial class EclMemory
             return SotsbSecondClassActive(c); // SotSB's tpov_0164:0d6b on its own record (Curse's callers in a SotSB fight)
         if (ReferenceEquals(c.Layout, CreatureLayout.Cok))
             return CokSecondClassActive(c); // CoK's tpov_00f7:0efb on its own record (Curse's callers in a CoK fight)
+        if (ReferenceEquals(c.Layout, CreatureLayout.Dkk))
+            return 0; // Death Knights' record holds no old class levels (its 0x74 and 0xE6 are other fields)
         int level = 0;
         if (c[0x74] == 7)
         {

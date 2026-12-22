@@ -73,17 +73,28 @@ public sealed record CokAmigaSoundDocument
     {
         if (Driver != DriverCok10)
             throw new FormatException($"{RelativePath}: unknown sound driver '{Driver}'");
-        static int Index<T>(T[] items, Func<T, string> name, string wanted) =>
-            Array.FindIndex(items, i => name(i) == wanted) is var at and >= 0 ? at
-                : throw new FormatException($"{RelativePath}: nothing named '{wanted}'");
-        int Envelope(string? name) => name is null ? -1 : Index(Envelopes, e => e.Name, name);
-        var image = new CokAmigaSoundImage([.. Periods.Select(p => checked((uint)p))], [.. Durations.Select(d => checked((ushort)d))],
-            [.. Samples.Select(s => new CokAmigaSample(s.Name, s.OneShot, s.Repeat, s.PerCycle, s.Rate, s.Octaves, s.Volume,
+        return Image(RelativePath, Periods, Durations, Samples, Envelopes, Instruments, Words, [(CokAmigaSoundImage.SongName,
+            new CokAmigaSong(Tempo, [.. SongInstruments.Select(n => Index(RelativePath, Instruments, i => i.Name, n))], Tracks))]);
+    }
+
+    private static int Index<T>(string file, T[] items, Func<T, string> name, string wanted) =>
+        Array.FindIndex(items, i => name(i) == wanted) is var at and >= 0 ? at
+            : throw new FormatException($"{file}: nothing named '{wanted}'");
+
+    /// <summary>The image of a document's parts, checked (Death Knights' document has the same ones, with more songs).</summary>
+    internal static CokAmigaSoundImage Image(string file, long[] periods, int[] durations, CokAmigaSampleDocument[] samples,
+        CokAmigaEnvelopeDocument[] envelopes, CokAmigaInstrumentDocument[] instruments, string[] words,
+        IReadOnlyList<(string Name, CokAmigaSong Song)> songs)
+    {
+        int Envelope(string? name) => name is null ? -1 : Index(file, envelopes, e => e.Name, name);
+        var image = new CokAmigaSoundImage([.. periods.Select(p => checked((uint)p))], [.. durations.Select(d => checked((ushort)d))],
+            [.. samples.Select(s => new CokAmigaSample(s.Name, s.OneShot, s.Repeat, s.PerCycle, s.Rate, s.Octaves, s.Volume,
                 (sbyte[])(Array)s.Data.Clone()))],
-            [.. Envelopes.Select(e => new CokAmigaEnvelope(e.Name, e.Data))],
-            [.. Instruments.Select(i => new CokAmigaInstrument(i.Name, Envelope(i.Period), Envelope(i.Volume),
-                Index(Samples, s => s.Name, i.Sample)))],
-            new CokAmigaSong(Tempo, [.. SongInstruments.Select(n => Index(Instruments, i => i.Name, n))], Tracks), Words);
+            [.. envelopes.Select(e => new CokAmigaEnvelope(e.Name, e.Data))],
+            [.. instruments.Select(i => new CokAmigaInstrument(i.Name, Envelope(i.Period), Envelope(i.Volume),
+                Index(file, samples, s => s.Name, i.Sample)))],
+            songs[0].Song, words)
+        { FirstSong = songs[0].Name, MoreSongs = [.. songs.Skip(1)], Count = words.Length };
         image.Validate();
         return image;
     }

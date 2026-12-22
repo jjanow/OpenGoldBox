@@ -12,7 +12,7 @@ public static class CharacterFormats
 {
     public static IReadOnlyList<ICharacterCodec> All { get; } =
         [new PorCharacterCodec(), new PorAmigaCharacterCodec(), new CotabCharacterCodec(), new SotsbCharacterCodec(),
-         new PodCharacterCodec(), new CokCharacterCodec()];
+         new PodCharacterCodec(), new CokCharacterCodec(), new DkkCharacterCodec()];
 
     public static ICharacterCodec Get(string format) =>
         All.FirstOrDefault(c => c.Format == format) ?? throw new FormatException(
@@ -27,6 +27,7 @@ public static class CharacterFormats
         SotsbCharacterCodec.RecordSize => Get(SotsbCharacterCodec.FormatId),
         PodCharacterCodec.RecordSize => Get(PodCharacterCodec.FormatId),
         CokCharacterCodec.RecordSize => Get(CokCharacterCodec.FormatId),
+        DkkCharacterCodec.RecordSize => Get(DkkCharacterCodec.FormatId),
         _ => null,
     };
 }
@@ -35,7 +36,8 @@ public static class CharacterFormats
 /// Reads characters from any file the manager accepts (docs/character-format.md "Import"): a canonical character or
 /// party file, a game's character record (PoR <c>.SAV</c> / <c>.CHA</c> with its <c>.ITM</c> / <c>.SPC</c>; Curse
 /// <c>.SAV</c> / <c>.GUY</c> with <c>.SWG</c> / <c>.FX</c>; PoR Amiga <c>.sav</c> / <c>.cha</c> with <c>.itm</c> /
-/// <c>.spc</c>; Champions of Krynn <c>.SAV</c> / <c>.WHO</c> with <c>.STF</c> / <c>.SFX</c>), a whole original save game of any of them (<c>SAVGAMx.DAT</c>:
+/// <c>.spc</c>; Champions of Krynn <c>.SAV</c> / <c>.WHO</c> with <c>.STF</c> / <c>.SFX</c>; Death Knights <c>.GAM</c> /
+/// <c>.PC</c> with <c>.WIZ</c> / <c>.JNK</c> / <c>.EFF</c>), a whole original save game of any of them (<c>SAVGAMx.DAT</c>:
 /// its party), the Client's engine saves and party-menu roster files.
 /// </summary>
 public static class CharacterImport
@@ -51,6 +53,7 @@ public static class CharacterImport
         .. Directory.EnumerateFiles(dir)
             .Where(f => Path.GetFileName(f).ToUpperInvariant() is var n
                         && (n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".DAT", StringComparison.Ordinal)
+                            || n.StartsWith("CHRDAT", StringComparison.Ordinal) && n.EndsWith(".GAM", StringComparison.Ordinal)
                             || n.StartsWith("CHRDAT", StringComparison.Ordinal) && n.EndsWith(".SAV", StringComparison.Ordinal)
                             || n.StartsWith("SAVGAM", StringComparison.Ordinal) && n.EndsWith(".PTY", StringComparison.Ordinal)
                             || n.EndsWith(".PC", StringComparison.Ordinal) || n.EndsWith(".WHO", StringComparison.Ordinal)
@@ -92,6 +95,10 @@ public static class CharacterImport
             return [.. PorAmigaCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PorAmigaCharacterCodec.FormatId, n))];
         if (size == GoldBox.Data.Module.Pod.PodSaveGame.Size && name.EndsWith(".PTY", StringComparison.OrdinalIgnoreCase))
             return [.. PodCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(PodCharacterCodec.FormatId, n))];
+        if (size == GoldBox.Data.Module.Dkk.DkkSaveGame.Size && name.EndsWith(".PTY", StringComparison.OrdinalIgnoreCase))
+            return [.. DkkCharacterFiles.ReadSaveGameParty(path).Select(n => Decode(DkkCharacterCodec.FormatId, n))];
+        if (size == GoldBox.Core.Ecl.DkkRecord.CharacterSize) // on disk without its caster part
+            return [Decode(DkkCharacterCodec.FormatId, DkkCharacterFiles.Read(path))];
         if (size == CokSaveGame.Size && name.StartsWith("SAVGAM", StringComparison.OrdinalIgnoreCase))
             // Silver Blades' save has the same size: each member's record size names its game
             return [.. CokCharacterFiles.MemberFiles(path).SelectMany(Read)];
