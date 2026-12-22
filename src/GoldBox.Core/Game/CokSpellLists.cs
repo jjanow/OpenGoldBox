@@ -4,7 +4,7 @@ namespace GoldBox.Core.Game;
 
 /// <summary>
 /// Champions of Krynn v1.2's spell lists: <c>tpov_00ba:0b21</c>(mode) with its castable test <c>:0083</c>, the
-/// knight's "already memorised" test <c>:001e</c> and the row add <c>:0628</c>, as the list page <c>tpov_00a8:34ec</c>
+/// special spells' "already memorised" test <c>:001e</c> and the row add <c>:0628</c>, as the list page <c>tpov_00a8:34ec</c>
 /// calls it (the fight's Cast <c>tpov_0088:28bd</c>, camp <c>tpov_009a:0a0d</c> / <c>:1098</c> Memorize / <c>:132b</c>,
 /// training <c>tpov_00a4:4d9e</c>). Modes 0 (in memory), 1 (in the book) and 5 (to memorise) are here; mode 4 (to
 /// choose) is <see cref="CokTraining.Learnable"/>; the scroll modes 2, 3, 6 (<c>:0981</c>, <c>:0a6f</c>) are
@@ -21,7 +21,7 @@ public static class CokSpellLists
     private static sbyte S(byte b) => (sbyte)b;
 
     /// <summary>
-    /// <c>tpov_00ba:0083</c>(id, record): the spell class (table field 0) decides. 0 and 2 (cleric, knight): WIS +0x15
+    /// <c>tpov_00ba:0083</c>(id, record): the spell class (table field 0) decides. 0 and 2 (cleric, a cleric's special spells): WIS +0x15
     /// at least 9 and a level +0xF9 above 0, or the second class (<see cref="CokRecalc.SecondClassActive"/>) with
     /// +0x101 above 0, or +0x100 at least 6, or +0x108 at least 6 with the second class. 1 (druid): WIS at least 9 and
     /// +0xFD at least 7, or +0x105 at least 7 with the second class. 3 (magic-user): INT +0x13 at least 9, unless the
@@ -55,10 +55,10 @@ public static class CokSpellLists
     }
 
     /// <summary>
-    /// <c>tpov_00ba:001e</c>(id, record): a knight's spell (class 2) whose id is in a memorised slot 1..0x39 (the
+    /// <c>tpov_00ba:001e</c>(id, record): a cleric's special spell (class 2) whose id is in a memorised slot 1..0x39 (the
     /// first slot +0x1E is not looked at, as in the program).
     /// </summary>
-    public static bool KnightMemorised(int id, EclCharacter c, SpellTable table)
+    public static bool SpecialMemorised(int id, EclCharacter c, SpellTable table)
     {
         if (table[id & 0x7F].CastClass != 2)
             return false;
@@ -71,7 +71,7 @@ public static class CokSpellLists
     /// <summary>
     /// <c>tpov_00ba:0b21</c>(mode) for modes 0, 1, 5: 0 the 0x3A memorised slots whose byte is 1..0x7F, 5 those above
     /// 0x7F (pending, starred), each when <see cref="CanCast"/> takes the id; 1 the ids 1..0x6B in the book that are
-    /// castable and not a memorised knight's spell (<see cref="KnightMemorised"/>). The add <c>:0628</c>: a repeat
+    /// castable and not a memorised special spell (<see cref="SpecialMemorised"/>). The add <c>:0628</c>: a repeat
     /// counts, a new id goes before the first listed id of a higher level; then the headings (a heading at the head and
     /// before each row of a higher level). Other modes list nothing here.
     /// </summary>
@@ -104,7 +104,7 @@ public static class CokSpellLists
                 break;
             case 1:
                 for (int id = 1; id <= LastId; id++)
-                    if (c.Record[Book + id] != 0 && Can(id) && !KnightMemorised(id, c, table))
+                    if (c.Record[Book + id] != 0 && Can(id) && !SpecialMemorised(id, c, table))
                         Add(id);
                 break;
             default:

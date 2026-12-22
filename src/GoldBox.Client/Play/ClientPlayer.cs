@@ -1524,9 +1524,15 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             LootDrawn = false;
             Window = null;
             WindowAfterFight = false;
-            ViewOverlay = null; // COMBAT's last call, START 0x3379 case 3 / 4 (0x2635), draws the view again (s47)
+            // COMBAT's last call, START 0x3379 case 3 / 4 (0x2635), draws the view again (s47); not with $4C38 set
+            // (SotsbPictures.RedrawsView): the script draws its own picture next.
+            if (GoldBox.Core.Explore.SotsbPictures.RedrawsView(memory(), ViewMode()))
+                ViewOverlay = null;
         }
     }
+
+    /// <summary>The interface mode COMBAT ends in: 4 with the 3D view, 3 without.</summary>
+    private int ViewMode() => memory().Read(memory().Profile.Cells.ViewFlag) != 0 ? 4 : 3;
 
     /// <summary>
     /// The "party destroyed" screen after a fight (0x6B37–0x6BAA, DOSBox-X s22): a full-screen window (START 03F1:02E8
@@ -1683,7 +1689,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             // COMBAT's last call, START 0x3379 case 3 / 4 (0x2635, read s47), draws every window and the view again
             // (EncounterHost.InterfaceRedraw); CLRMON before the venue cleared the picture flag, so nothing comes back.
             // SotSB and CoK without a view keep the script's picture (EncounterHost.VenueKeepsPicture).
-            if (!EncounterHost.VenueKeepsPicture(memory()))
+            if (!EncounterHost.VenueKeepsPicture(memory()) && GoldBox.Core.Explore.SotsbPictures.RedrawsView(memory(), ViewMode()))
                 ViewOverlay = null;
             else
                 ReleaseRosterNames(); // no redraw follows: the list as the venue leaves it (hit points, armour)

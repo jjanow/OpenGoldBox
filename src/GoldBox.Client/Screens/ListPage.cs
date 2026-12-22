@@ -163,6 +163,7 @@ public sealed class ListPage
             return;
         _shown = r;
         _clicked = null;
+        _picked = null;
         if (r.Paging is not null)
         {
             // 0x2D766–0x2D7A1: the top no further down than the highlight and not past the list; then the highlight one
@@ -306,6 +307,8 @@ public sealed class ListPage
             if ((input.Pressed(GameAction.MenuUp) || digit == ListWindowRoutine.HomeCode) && n > 0) _row = SkipLabels(r, (_row + n - 1) % n, -1);
             if ((input.Pressed(GameAction.MenuDown) || digit == ListWindowRoutine.EndCode) && n > 0) _row = SkipLabels(r, (_row + 1) % n, 1);
         }
+        if (_picked != _row)
+            _picked = null; // the keys or a page moved the highlight: the next click picks again
         if (m > 0 && input.Pressed(GameAction.MenuLeft)) _action = (_action + m - 1) % m;
         if (m > 0 && input.Pressed(GameAction.MenuRight)) _action = (_action + 1) % m;
         Scroll(r);
@@ -339,17 +342,20 @@ public sealed class ListPage
         return null;
     }
 
-    /// <summary>Mouse: rows and actions under the pointer are highlighted.</summary>
+    /// <summary>The row the last click picked: a second click on it runs its action. Null: none yet on this page.</summary>
+    private int? _picked;
+
+    /// <summary>Mouse: the action under the pointer is highlighted. Not a row: the pointer crosses rows on its way to an action, and
+    /// the picked one must stay picked.</summary>
     public void Hover(ListRequest r, int col, int row)
     {
         Sync(r);
-        if (RowAt(r, row) is { } i && !r.Labels.Contains(i))
-            _row = i;
-        else if (ActionAt(col, row) is { } a)
+        if (ActionAt(col, row) is { } a)
             _action = a;
     }
 
-    /// <summary>Mouse: a click on a row picks it with the first action, on an action runs it; right click backs out.</summary>
+    /// <summary>Mouse: a click on a row picks it, a second click on it runs the first action; a click on an action runs it on the picked
+    /// row; right click backs out.</summary>
     public GameAction? Click(ListRequest r, ScreenClick click)
     {
         Sync(r);
@@ -360,11 +366,13 @@ public sealed class ListPage
         {
             if (r.Labels.Contains(i))
                 return null;
-            if (i == _row && r.EnterPicks)
+            bool again = _picked == i && _row == i;
+            if (again && r.EnterPicks)
                 _clicked = Answer(ListRequest.RowPicked, i);
-            else if (i == _row && Usable(r, 0))
+            else if (again && Usable(r, 0))
                 _clicked = Answer(0, i);
             _row = i;
+            _picked = i;
             return null;
         }
         if (ActionAt(col, row) is { } a && UsableWord(r, a))

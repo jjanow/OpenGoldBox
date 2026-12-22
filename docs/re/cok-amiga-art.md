@@ -69,7 +69,12 @@ them into `GOLDBOX_COK_AMIGA_DIR`. Code: `CokAmigaArt` (decoder), `CokAmigaArtIm
   8X8D 11 (Two = DOS disk 1, Three = 3): the module has one document per DOS disk there, else one for all.
 - Frame counts differ on PIC 22, 23 (6, DOS 8), 26 (4, DOS 6) and 59, the camp fire (4, DOS a still). The module keeps the
   Amiga's frames and delays; delays agree with DOS's where the counts do.
-- WALLDEF is data and stays DOS's (block 17 differs `[?]`).
+- WALLDEF (plain DAX, `Disk Two/WALLDEF1.DAX`, `Disk Three/WALLDEF2.DAX`): every record is DOS's but block 17, 36 of whose symbols
+  differ, all in its first 780-byte set: the Amiga rearranged the tiles of 8X8D 171 and 172. With the Amiga tiles the Amiga's
+  layout must be used (with DOS's, 12 foliage symbols draw as grate and post tiles; scripts 97 and 99 load the set). The import
+  writes the record under `art/amiga/walldef/3/17`; `GameModule.WallLayout` gives it with the Amiga walls. The set's fifth
+  wall (planks with rivets, area 99) has a barred window on the Amiga only: 20 of the 36 symbols are its own drawing, not an error.
+- The 16 whole-figure icons from 0x20 up have no CBODY block on DOS and nothing in the DOS content reaches them: not imported.
 - Party icons: section 5a. The cursor stays DOS's.
 
 ## 5a. Party icons (read s228: loader `h28:d36`, builder `h66:e5a`)

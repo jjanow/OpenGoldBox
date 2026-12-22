@@ -5,8 +5,8 @@ namespace GoldBox.Core.Game;
 /// <summary>
 /// Champions of Krynn v1.2's Memorize rules (unit <c>tpov_009a</c>, docs/re/cok-camp.md): the slots left per class and
 /// level, the moons' additional spells and the marking test. CoK's spell classes in the spell table (DS:31B3, field 0)
-/// and the slot bytes record[0x11B + 5·class + level]: 0 cleric (0x11C), 1 druid (0x121), 2 the knight's clerical spells
-/// (no slot bytes, a count by order), 3 magic-user (0x12B). Everything else Memorize does is Curse's port
+/// and the slot bytes record[0x11B + 5·class + level]: 0 cleric (0x11C), 1 druid (0x121), 2 a cleric's special spells
+/// (no slot bytes, a count by deity), 3 magic-user (0x12B). Everything else Memorize does is Curse's port
 /// (<see cref="CampSpells"/>) on the CoK layout.
 /// </summary>
 public sealed class CokCampSpells(SpellTable table)
@@ -14,37 +14,37 @@ public sealed class CokCampSpells(SpellTable table)
     /// <summary>The first slot byte less 1 (record 0x11B + 5·class + level).</summary>
     public const int SlotBase = 0x11B;
 
-    /// <summary>The knight's spell class (no slot bytes: <see cref="SlotsLeft"/>'s count by order).</summary>
-    public const int KnightClass = 2;
+    /// <summary>A cleric's special spells (no slot bytes: <see cref="SlotsLeft"/>'s count by deity).</summary>
+    public const int SpecialClass = 2;
 
     /// <summary>The magic-user class, the one the moons give bonus spells to.</summary>
     public const int MageClass = 3;
 
-    /// <summary>The knight level byte and the knight order byte the class-2 count reads.</summary>
-    public const int KnightLevelOffset = 0xF9, KnightOrderOffset = 0x5D;
+    /// <summary>The cleric level byte and the deity byte (<c>docs/re/cok-records.md</c>: 4 Mishakal, 6 Reorx) the class-2 count reads.</summary>
+    public const int ClericLevelOffset = 0xF9, DeityOffset = 0x5D;
 
     public SpellTable Table { get; } = table;
 
     private static int Slots(EclCharacter c) => c.Layout?.Count(CreatureField.SpellsMemorised) ?? 58;
 
     /// <summary>
-    /// <c>tpov_009a:0700</c>(level, class, var count): the spells of a class still free at a level. Class 2 (the knight):
-    /// 3 for order 4, 0 for order 6, else 1, when the knight level (signed) is above 0, less one for every memorised or
+    /// <c>tpov_009a:0700</c>(level, class, var count): the spells of a class still free at a level. Class 2 (a cleric's special spells):
+    /// 3 for Mishakal (4), 0 for Reorx (6), else 1, when the cleric level (signed) is above 0, less one for every memorised or
     /// pending spell 101..107 (any level); <paramref name="count"/> is not written. Other classes: <paramref name="count"/>
     /// := the memorised or pending spells of that class and level, the answer the slot byte less that count, never below
     /// 0 (the count is capped at the slot byte). A byte, like the program's AL.
     /// </summary>
-    /// <returns>Null for class 2 with no knight level: the program starts from an unset local, and no caller asks
+    /// <returns>Null for class 2 with no cleric level: the program starts from an unset local, and no caller asks
     /// for it.</returns>
     public byte? SlotsLeft(EclCharacter c, int cls, int level, out byte? count)
     {
         count = null;
         int n = Slots(c), first = c.OffsetOf(CreatureField.SpellsMemorised);
-        if (cls == KnightClass)
+        if (cls == SpecialClass)
         {
-            if ((sbyte)c[KnightLevelOffset] <= 0)
+            if ((sbyte)c[ClericLevelOffset] <= 0)
                 return null;
-            byte v = c[KnightOrderOffset] switch { 4 => 3, 6 => 0, _ => 1 };
+            byte v = c[DeityOffset] switch { 4 => 3, 6 => 0, _ => 1 };
             for (int i = 0; i < n; i++)
             {
                 int s = c[first + i] & 0x7F;
@@ -95,12 +95,12 @@ public sealed class CokCampSpells(SpellTable table)
 
     /// <summary>
     /// <c>tpov_009a:0b24</c>'s answer: whether the Memorize screen has anything to show (Memorize refuses with its
-    /// message otherwise, <c>:1098</c>): the knight row when the knight level is above 0 and the order is not 6, a slot
+    /// message otherwise, <c>:1098</c>): the special spells' row when the cleric level is above 0 and the deity is not Reorx (6), a slot
     /// byte of class 0, 1 or 3 at levels 1..5, or a moon bonus.
     /// </summary>
     public bool HasSlots(EclCharacter c, EclMemory memory)
     {
-        if ((sbyte)c[KnightLevelOffset] > 0 && c[KnightOrderOffset] != 6)
+        if ((sbyte)c[ClericLevelOffset] > 0 && c[DeityOffset] != 6)
             return true;
         foreach (int cls in (int[])[0, 1, MageClass])
             for (int level = 1; level <= 5; level++)

@@ -71,7 +71,8 @@ public static class PorModuleCache
     }
 
     /// <summary>The cached module for <paramref name="gameDir"/> (plus the Amiga overlay from <paramref name="amigaDir"/>), importing it first when needed; returns its folder.</summary>
-    public static string Ensure(string gameDir, string cacheRoot, string? amigaDir = null)
+    /// <param name="warn">Called with each problem an import of this run found (missing files); never for a module already in the cache.</param>
+    public static string Ensure(string gameDir, string cacheRoot, string? amigaDir = null, Action<string>? warn = null)
     {
         var (cotab, sotsb, cok, source, legacy, prefix, target) = Target(gameDir, cacheRoot, amigaDir);
         if (File.Exists(Path.Combine(target, ModuleManifest.FileName)))
@@ -97,7 +98,10 @@ public static class PorModuleCache
                 Sotsb.SotsbImporter.Import(gameDir, temp, amigaDir);
             else if (cok)
                 foreach (var warning in Cok.CokImporter.Import(gameDir, temp, amigaDir).Warnings)
+                {
                     Console.Error.WriteLine($"{gameDir}: {warning}");
+                    warn?.Invoke(warning);
+                }
             else
                 PorImporter.Import(gameDir, temp, amigaDir);
             try

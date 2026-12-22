@@ -121,6 +121,14 @@ public static class SotsbPictures
     }
 
     /// <summary>
+    /// Whether the interface redraw in <paramref name="mode"/> 3 or 4 goes on to the view redraw: not while $4C38 is set, nor in
+    /// mode 3 with PIC 9 loaded (SotSB <c>tpov_0151:3031</c>, CoK <c>tpov_00e6:2c17</c>). Nothing is drawn in the box then: the
+    /// script draws its picture again itself (docs/re/cok-ecl.md section 3.2). True for every other game.
+    /// </summary>
+    public static bool RedrawsView(EclMemory m, int mode) =>
+        !Rules(m) || (m.Read(GuardCell) == 0 && (mode != 3 || m.LoadedPicture != KeepsScreen));
+
+    /// <summary>
     /// The interface redraw <c>tpov_0151:3031</c>: DS:8DB6 := 1, then by the mode DS:67E7: 3, the view redraw while PIC 9
     /// is not loaded and $4C38 = 0; 4, the 3D layout <c>root:1c69</c>, the view redraw while $4C38 = 0 (outdoors the big
     /// picture again), the party list and position line, DS:A4D2 := 0; 2 and 6 the layout and the camp's / loot's PIC;
@@ -137,12 +145,12 @@ public static class SotsbPictures
         switch (m.GameMode)
         {
             case 3:
-                if (m.LoadedPicture != KeepsScreen && m.Read(GuardCell) == 0)
+                if (RedrawsView(m, 3))
                     ViewRedraw(m, leftArea, null);
                 return;
             case 4:
                 m.BigPictureShown = null; // the layout root:1c69
-                if (m.Read(GuardCell) == 0)
+                if (RedrawsView(m, 4))
                     ViewRedraw(m, leftArea, null);
                 m.EntryLayoutDue = false; // DS:A4D2
                 return;

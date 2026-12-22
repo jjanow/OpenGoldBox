@@ -100,6 +100,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     byte[]? ArtData(string file, int id);
 
     /// <summary>
+    /// The wall layout <c>WALLDEF&lt;disk&gt;</c> <paramref name="id"/> that goes with the wall tiles <paramref name="choice"/>
+    /// picks: a variant's own where its tiles stand in another order (CoK's Amiga set 17), else DOS's record.
+    /// </summary>
+    byte[]? WallLayout(int disk, int id, PorArtChoice choice) => ArtData($"WALLDEF{disk}", id);
+
+    /// <summary>
     /// The Amiga party icons' colour pairs (the six index-pair bytes the Amiga program's recolouring reads, taken from
     /// the player's <c>program</c> at import; <see cref="Module.AmigaIconColoursDocument"/>), or null without the Amiga
     /// overlay: then the party icons stay DOS under every art setting.

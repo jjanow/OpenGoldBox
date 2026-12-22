@@ -137,6 +137,31 @@ public sealed class CokPartyToolsScreenTests
         VisitShop(1);
     }
 
+    /// <summary>With $4C38 set (the outpost, script 17) our view is not drawn over the picture (the program blanks the box; the script draws its picture again next); also after a shop
+    /// with a view.</summary>
+    [CokHostWiringTests.CokDataTheory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    public void The_scripts_picture_stays_with_4C38_set(ushort guard, bool stays)
+    {
+        using var rig = new Rig();
+        var memory = rig.Game.Memory;
+        memory.Write(memory.Profile.Cells.ViewFlag, 1);
+        memory.Write(GoldBox.Core.Explore.SotsbPictures.GuardCell, guard);
+        memory.InterfaceState = 4;
+        rig.Player.ShowPicture(58, null);
+        rig.Game.Loop.Redrawn += rig.Player.ViewDrawn;
+        rig.Player.DrawInterface();
+        Assert.Equal(stays, rig.Player.ViewPicture is not null);
+        rig.Player.ShowPicture(58, null);
+        rig.Runner.Start(() => rig.Player.Shop(rig.Game.Encounter.State));
+        var menu = Assert.IsType<ChoiceRequest>(Wait(rig.Runner));
+        rig.Runner.Answer(menu.Items.Count - 1); // EXIT
+        Wait(rig.Runner);
+        Assert.Null(rig.Runner.Fault);
+        Assert.Equal(stays, rig.Player.ViewPicture is not null);
+    }
+
     private static void VisitShop(int view)
     {
         using var rig = new Rig();

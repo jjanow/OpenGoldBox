@@ -22,7 +22,7 @@ rests on) is a rule too and is lane T's item, not settled by this gate. One orig
 | PROGRAM 0 | the start menu again, as a training hall; the scripts also use 9 (camp) and 3 (block 57, does nothing) | scan; `CokProgramProgramTests` |
 | Moons | no script writes a phase or a day counter; no Intelligence 15 test exists (all eight readers of the robe read); Memorize counts the moon bonus afresh on each pass, and spells stay when it ends | read, scan; `CokCampProgramTests` |
 | Clock carry's callers (`tpov_00af:0459`) | the clock and the rest time; the second is an original bug, fixed before | read |
-| Records 0x126–0x12A, 0x141, 0x5F | nothing reads them (0x126–0x12A is class 2's unused slot row; the knight's slots are computed) | read, scan |
+| Records 0x126–0x12A, 0x141, 0x5F | nothing reads them (0x126–0x12A is class 2's unused slot row; a cleric's special spells are counted by deity) | read, scan |
 | +0xE7 = 0xB3 | a member an effect took over; stays on its side after an attack on allies | read |
 | Two sprites with id 14 in SPRIT2 | the program's loader root:724e takes the first, as the import does | read |
 | PIC, CPIC, SPRIT disk | all by the disk byte DS:5782, as banked | read |

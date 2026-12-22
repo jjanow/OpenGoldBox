@@ -29,7 +29,8 @@ public static class CokAmigaArt
     public static IReadOnlyList<string> Files(string dir) =>
         Directory.Exists(dir)
             ? [.. Directory.EnumerateFiles(dir, "*", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3 })
-                .Where(p => Path.GetExtension(p).ToUpperInvariant() is ".DAA" or ".LBM")
+                .Where(p => Path.GetExtension(p).ToUpperInvariant() is ".DAA" or ".LBM"
+                    || Path.GetFileName(p).ToUpperInvariant() is "WALLDEF1.DAX" or "WALLDEF2.DAX")
                 .OrderBy(p => Path.GetFileName(Path.GetDirectoryName(p)), StringComparer.OrdinalIgnoreCase)
                 .ThenBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ThenBy(p => p, StringComparer.Ordinal)]
             : [];

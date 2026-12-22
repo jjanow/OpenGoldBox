@@ -27,7 +27,12 @@ public sealed class CokAmigaArtReport
 /// best (<see cref="Likeness"/>), or, where the DOS banks do not differ, file 1's for bank 1 and file 2's for the others.
 /// </para>
 /// Party icons: the cells of the sheets charS / charT under DOS's CHEAD / CBODY ids (<see cref="PartyCell"/>). Left to DOS: the
-/// ids with no cell, the cursor, WALLDEF (data) and the font.
+/// ids with no cell, the cursor and the font.
+/// <para>
+/// The Amiga rearranged the tiles of one wall set (WALLDEF 17's 171 and 172), so a wall layout (WALLDEF, data) that differs
+/// from DOS's comes along as a raw document under <c>art/amiga/walldef</c>: the view uses it with the Amiga tiles
+/// (<see cref="GameModule.WallLayout"/>).
+/// </para>
 /// </summary>
 public static class CokAmigaArtImport
 {
@@ -105,6 +110,12 @@ public static class CokAmigaArtImport
     /// <summary>The title files by DOS TITLE block (the publisher's page, the title, its two overlays).</summary>
     private static readonly (int Id, string File)[] TitleFiles = [(1, "SCRN1B.LBM"), (2, "SCRN2.LBM"), (3, "TEXT1.LBM"), (4, "TEXT2.LBM")];
 
+    /// <summary>The Amiga's wall layouts: plain DAX as DOS's, its two game disks' own numbers.</summary>
+    private static readonly string[] WallFiles = ["WALLDEF1.DAX", "WALLDEF2.DAX"];
+
+    /// <summary>The wall layouts' container.</summary>
+    public const string WallContainer = "walldef";
+
     /// <summary>The art category of a container (DAX name without disk digit, any case), or null where DOS alone draws.</summary>
     public static string? Category(string container) =>
         Families.FirstOrDefault(f => f.Container.Equals(container, StringComparison.OrdinalIgnoreCase))?.Category;
@@ -125,7 +136,8 @@ public static class CokAmigaArtImport
         TitleFiles.Any(t => t.File.Equals(name, StringComparison.OrdinalIgnoreCase))
         || name.Equals(SmallSheet, StringComparison.OrdinalIgnoreCase) || name.Equals(LargeSheet, StringComparison.OrdinalIgnoreCase)
         || (name.EndsWith(".DAA", StringComparison.OrdinalIgnoreCase) && !name.Equals("8X8D0.DAA", StringComparison.OrdinalIgnoreCase)
-            && Category(ArtDocument.SplitName(Path.GetFileNameWithoutExtension(name)).Container) is not null and not "title");
+            && Category(ArtDocument.SplitName(Path.GetFileNameWithoutExtension(name)).Container) is not null and not "title")
+        || WallFiles.Any(w => w.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The names of the files a whole set has that <paramref name="amigaDir"/> lacks.</summary>
     public static IReadOnlyList<string> Missing(string amigaDir)
@@ -133,7 +145,7 @@ public static class CokAmigaArtImport
         var have = InputFiles(amigaDir).Select(p => Path.GetFileName(p).ToUpperInvariant()).ToHashSet();
         string[] banked = ["8X8D", "BIGPIC", "BODY", "CPIC", "HEAD", "PIC", "SPRIT"];
         return [.. banked.SelectMany(b => new[] { b + "1.DAA", b + "2.DAA" })
-            .Concat(["COMSPR.DAA", "DUNGCOM.DAA", "RANDCOM.DAA", "SKY.DAA", "WILDCOM.DAA", SmallSheet, LargeSheet]).Concat(TitleFiles.Select(t => t.File))
+            .Concat(["COMSPR.DAA", "DUNGCOM.DAA", "RANDCOM.DAA", "SKY.DAA", "WILDCOM.DAA", SmallSheet, LargeSheet]).Concat(TitleFiles.Select(t => t.File)).Concat(WallFiles)
             .Where(n => !have.Contains(n))];
     }
 
@@ -157,6 +169,8 @@ public static class CokAmigaArtImport
         foreach (var path in InputFiles(amigaDir))
         {
             var name = Path.GetFileName(path).ToUpperInvariant();
+            if (WallFiles.Contains(name))
+                continue; // Layouts
             var bytes = File.ReadAllBytes(path);
             if (TitleFiles.FirstOrDefault(t => t.File == name) is { File: not null } title)
             {
@@ -213,6 +227,31 @@ public static class CokAmigaArtImport
         }
         amigaOnly.AddRange(copies.OrderBy(c => c.Key).Select(c => $"{c.Value[0].File} {c.Key.Id}: no DOS block"));
         return (blocks, dosOnly, amigaOnly);
+    }
+
+    /// <summary>One wall layout the import writes: the Amiga's record where it differs from DOS's.</summary>
+    public sealed record Layout(int Bank, int Id, string Source, byte[] Record);
+
+    /// <summary>The Amiga's wall layouts that differ from the DOS record of the same id and size (WALLDEF 17 alone).</summary>
+    public static List<Layout> Layouts(string amigaDir, string moduleRoot)
+    {
+        var o = new List<Layout>();
+        var files = InputFiles(amigaDir).Where(p => WallFiles.Contains(Path.GetFileName(p).ToUpperInvariant()))
+            .Select(p => (Name: Path.GetFileName(p).ToUpperInvariant(), Dax: DaxFile.Open(p))).ToList();
+        for (int bank = 0; bank < 10; bank++)
+        {
+            var dir = Path.GetDirectoryName(Path.Combine(moduleRoot, ArtDocument.PathOf("dos", WallContainer, bank, 0).Replace('/', Path.DirectorySeparatorChar)))!;
+            if (!Directory.Exists(dir))
+                continue;
+            foreach (var path in Directory.EnumerateFiles(dir, "*.json").Order(StringComparer.Ordinal))
+                if (int.TryParse(Path.GetFileNameWithoutExtension(path), out int id) && ModuleJson.Read<ArtDocument>(path).Raw is { } dos)
+                {
+                    var records = files.Select(f => (f.Name, Record: f.Dax.Block(id))).Where(r => r.Record?.Length == dos.Length).ToList();
+                    if (records.Count > 0 && !records.Any(r => r.Record!.AsSpan().SequenceEqual(dos)))
+                        o.Add(new Layout(bank, id, records[0].Name, records[0].Record!));
+                }
+        }
+        return o;
     }
 
     /// <summary>The copy each DOS bank gets (see the class summary).</summary>
@@ -352,6 +391,9 @@ public static class CokAmigaArtImport
             Write(moduleRoot, b);
             report.Pictures++;
         }
+        foreach (var l in Layouts(amigaDir, moduleRoot))
+            ModuleJson.Write(Path.Combine(moduleRoot, (ArtDocument.PathOf(Variant, WallContainer, l.Bank, l.Id) + ".json").Replace('/', Path.DirectorySeparatorChar)),
+                new ArtDocument { Raw = l.Record, Source = new SourceRef { Container = l.Source, Block = l.Id } });
         File.WriteAllText(Path.Combine(moduleRoot, Done), $"{report.Pictures}\n");
         return report;
     }
@@ -402,6 +444,15 @@ public static class CokAmigaArtImport
             if (doc.Layout != DosLayout || PorArtCodec.ReadFrames(doc, path) is not { } got || !Same(got, b.Frames)
                 || !(IndexedPng.Palette(File.ReadAllBytes(png)) ?? []).AsSpan().SequenceEqual(b.Palette))
                 r.Mismatches.Add($"amiga {b.Container} {b.Bank} {b.Id}: frames or palette differ from the Amiga file");
+        }
+        foreach (var l in Layouts(amigaDir, root))
+        {
+            r.Count("AMIGA WALLS");
+            var rel = ArtDocument.PathOf(Variant, WallContainer, l.Bank, l.Id) + ".json";
+            expected.Add(rel);
+            var path = Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(path) || ModuleJson.Read<ArtDocument>(path).Raw is not { } raw || !raw.AsSpan().SequenceEqual(l.Record))
+                r.Mismatches.Add($"amiga {WallContainer} {l.Bank} {l.Id}: missing or not the Amiga's record");
         }
         var amigaRoot = Path.Combine(root, "art", Variant);
         if (Directory.Exists(amigaRoot))

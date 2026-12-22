@@ -28,23 +28,23 @@ rest time `:0517` (array DS:7120), where the carry is an original bug, fixed (`C
 ## 3. Slots left and the moon bonus (`tpov_009a:0700`, `:0b24`, `:1098`)
 
 `:0700`(level, class, var count) (Pascal order: [BP+0Ch] level, [BP+0Ah] class, `LES DI,[BP+6]` the count; RETF 8):
-- class 2, the knight: when the knight level (record 0xF9, signed) is above 0, 3 for order 4 (record 0x5D), 0 for
-  order 6, else 1; less one for every memorised or pending spell 101..107 (any level). The count is not written.
-  With no knight level the start is an unset local (the program answers from stack garbage); the port answers
+- class 2, a cleric's special spells: when the cleric level (record 0xF9, signed) is above 0, by the deity (record 0x5D): 3 for
+  Mishakal (4), 0 for Reorx (6), else 1; less one for every memorised or pending spell 101..107 (any level). The count is not written.
+  With no cleric level the start is an unset local (the program answers from stack garbage); the port answers
   null.
 - other classes: count := memorised or pending spells (58 bytes from record 0x1E, low 7 bits) whose table class
   (DS:31B3 + 16 * id) and level (DS:31B4 + 16 * id) match; the slot byte record 0x11B + 5 * class + level; the answer
   slot - min(count, slot).
-Port: `CokCampSpells.SlotsLeft` (oracle: 25 records x 4 classes x 5 levels, knight rows with no knight level skipped).
+Port: `CokCampSpells.SlotsLeft` (oracle: 25 records x 4 classes x 5 levels, class-2 rows with no cleric level skipped).
 
 `:0b24` (the Memorize table; its body at `:0cbb`) sets DS:7144, the moon bonus: a magic-user (mage level record 0xFE
 above 0, signed) with a robe (record 0x5E, 1..3) gets 1 at its moon's phase 1 and 2 at phase 2, else 0; then for
 levels 1..5 every magic-user spell above the slot byte (record 0x12A + level) is taken from it, and when the excess
 of a level is more than what is left the bonus becomes 0. Its AL says whether the screen has anything to show: the
-knight row (knight level above 0, order not 6), any slot byte of classes 0, 1, 3 at levels 1..5, or a bonus.
+special spells' row (cleric level above 0, deity not 6), any slot byte of classes 0, 1, 3 at levels 1..5, or a bonus.
 Port: `CokCampSpells.MoonBonus`, `HasSlots` (oracle: 150 trials, sparse and dense records).
 The box itself: the name is written on row 18 and the class rows start on row 18 too, so the first row's heading (18
-columns) covers it; cleric, druid, the knight's own row, magic-user, then the moon bonus, each only when it has
+columns) covers it; cleric, druid, the special spells' row, magic-user, then the moon bonus, each only when it has
 something. No typed words (the catalogue's `Msg.CokSpecialSpells`, `Msg.CokBonusSpells`). Port: `SpellLists.CokSlotBox`.
 
 `:1098` (Memorize's mark): a spell may be marked when `:0700` leaves a slot, or for a magic-user when DS:7144 is not

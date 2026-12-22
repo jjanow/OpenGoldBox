@@ -560,8 +560,9 @@ public sealed class AreaLoop : IMapWalk
             CotabPictures.InterfaceRedraw(Memory, Memory.Read(Memory.Profile.Cells.ViewFlag) == 0, Vm.LeaveArea);
         else if (SotsbPictures.Rules(Memory))
             SotsbPictures.InterfaceRedraw(Memory, Vm.LeaveArea); // SotSB's tpov_0151:3031, CoK's tpov_00e6:2c17
+        bool redraws = state is 3 or 4 && SotsbPictures.RedrawsView(Memory, state);
         InterfaceDrawn?.Invoke(state);
-        if (state is 3 or 4)
+        if (redraws)
             Redraw();
     }
 

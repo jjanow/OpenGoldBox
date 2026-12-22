@@ -13,6 +13,8 @@ Usage (run with ``python3 -I``; inputs are untrusted data):
     IF-skip tables; docs/re/cotab-ecl.md, the C# profile ecl-cotab-1.3).
     --vm cok: Champions of Krynn v1.2 (SotSB's tables exactly; docs/re/cok-ecl.md
     section 2, the C# profile ecl-cok-1.2).
+    --vm dkk: Death Knights of Krynn v1.10 (PoD's rows, but 0C, 21 and 37;
+    docs/re/survey-dkk.md section 3).
 
 GAMEDIR holds ECL1.DAX .. ECL8.DAX (any case).  ECLn may be given as "ECL3",
 "ECL3.DAX" or "3".  BLOCK is the DAX block id (= map/script id).
@@ -195,8 +197,19 @@ for _o in (0x15, 0x25, 0x26, 0x27, 0x2B, 0x31, 0x1D, 0x22, 0x23, 0x29):
 POD_SKIP.update({0x0C: 4, 0x1F: 1, 0x21: 2, 0x2C: 1, 0x34: 1, 0x36: 1, 0x37: 2, 0x3C: 1})
 
 
+# Death Knights of Krynn v1.10 (docs/re/survey-dkk.md section 3: dispatcher tpov_002f:2a54, IF-skip tpov_0041:1b48):
+# PoD's rows and skips, but LOADFILES / LOADPIECES (21, 37) are CoK's and the IF-skip of 0x0C is still 3.
+DKK_OPS = dict(POD_OPS)
+DKK_OPS[0x0C] = ("SETUPMON", ("monster", "distance", "picture", "sides"), None)
+DKK_OPS[0x21] = SOTSB_OPS[0x21]
+DKK_OPS[0x37] = SOTSB_OPS[0x37]
+DKK_OPS[0x3C] = ("SHOP", ("stock",), None)
+DKK_SKIP = dict(POD_SKIP)
+DKK_SKIP.update({0x0C: 3, 0x21: 3, 0x37: 3})
+
+
 def use_vm(name):
-    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "cok" or "pod")."""
+    """Switch the module's tables to another dialect ("por", "sotsb", "cotab", "cok", "pod" or "dkk")."""
     global BASE, VM_END, OPS, SKIP, UNHANDLED_NAME, TERMINATORS
     if name in ("sotsb", "cok"):      # CoK v1.2: SotSB's dispatcher and IF-skip chain (docs/re/cok-ecl.md 2.1-2.2)
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, SOTSB_OPS, SOTSB_SKIP, SOTSB_UNHANDLED_NAME
@@ -205,8 +218,11 @@ def use_vm(name):
     elif name == "pod":
         BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, POD_OPS, POD_SKIP, POD_UNHANDLED_NAME
         TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (handler OVR 0x26F4)
+    elif name == "dkk":
+        BASE, VM_END, OPS, SKIP, UNHANDLED_NAME = SOTSB_BASE, SOTSB_VM_END, DKK_OPS, DKK_SKIP, POD_UNHANDLED_NAME
+        TERMINATORS = TERMINATORS + (0x23,)     # CLRTEXT_EXIT ends the run (tpov_002f:2859 calls the EXIT handler)
     elif name != "por":
-        raise SystemExit("unknown --vm %s (por, sotsb, cotab, cok, pod)" % name)
+        raise SystemExit("unknown --vm %s (por, sotsb, cotab, cok, pod, dkk)" % name)
 
 
 IFS = range(0x16, 0x1C)
@@ -837,7 +853,7 @@ def main(argv):
     if "--vm" in argv:
         i = argv.index("--vm")
         if i + 1 >= len(argv):
-            raise SystemExit("--vm needs a name (por, sotsb, cotab, cok, pod)")
+            raise SystemExit("--vm needs a name (por, sotsb, cotab, cok, pod, dkk)")
         use_vm(argv[i + 1])
         del argv[i:i + 2]
     if len(argv) < 3:

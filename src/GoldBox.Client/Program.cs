@@ -224,6 +224,8 @@ byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the c
 PorProgramData? menuProgram = null;
 GoldBox.Core.Game.BaseItemTable? menuItems = null;
 string? problem = null;
+// Problems this run's import found in the game folder (ImportNoticeScreen).
+var importWarnings = new List<string>();
 Func<PartyMenuFlow>? makeFlow = null;
 PartyMenuFlow? hallFlow = null;
 // The start-up party menu's flow (or the one after a wipe) while that menu is in front; null in a game. The side panels
@@ -251,16 +253,16 @@ else
         string ImportGame()
         {
             if (amigaDir is null)
-                return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder);
+                return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder, warn: importWarnings.Add);
             try
             {
-                return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder, amigaDir);
+                return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder, amigaDir, importWarnings.Add);
             }
             catch (Exception e) when (e is GoldBox.Data.Dax.DaxFormatException or FormatException or IOException)
             {
                 // A broken or other Amiga version: play with the DOS art rather than not at all.
                 Console.Error.WriteLine($"Amiga art not imported ({e.Message}): DOS art only");
-                return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder);
+                return PorModuleCache.Ensure(gameDir!, ClientSettings.ModuleCacheFolder, warn: importWarnings.Add);
             }
         }
         var moduleDir = options.ModuleDirectory ?? ImportGame();
@@ -899,34 +901,43 @@ IScreen MainMenu(IScreenHost host) => new MainMenuScreen(host, settings,
         return run;
     });
 
+IScreen? FirstScreen(IScreenHost host)
+{
+    if (showMainMenu || menuProblem is not null)
+        return MainMenu(host);
+    if (pod is not null)
+        return PodScreenFor(pod, host, options.Save);
+    if (partyMenu is not null && player is not null && menuContent is not null)
+    {
+        var menu = MenuScreen(partyMenu, host);
+        // The main menu's CHARACTER MANAGER: this game's party menu with the manager over it (no introduction).
+        if (options.Characters)
+        {
+            host.Push(menu);
+            return CharactersFor(host);
+        }
+        // The game's introduction or title before its start menu (Curse's, SotSB's, PoR's: the module's).
+        return module?.StartScreen(host, menu) ?? menu;
+    }
+    if (game is null || player is null)
+        return null;
+    char letter = options.Area is null ? ClientOptions.SlotOf(options.Save ?? "A") : 'A';
+    var explore = ExploreFor(game, letter, host);
+    // Best / Amiga: the title painting first (any key, button or click goes on to the game).
+    if (clientArt?.Title() is not { } title)
+        return explore;
+    host.Push(explore);
+    return new TitleScreen(title, palette.Base(title.PaletteRgb), host);
+}
+
 using var window = new GoldBoxGame(
     host =>
     {
-        if (showMainMenu || menuProblem is not null)
-            return MainMenu(host);
-        if (pod is not null)
-            return PodScreenFor(pod, host, options.Save);
-        if (partyMenu is not null && player is not null && menuContent is not null)
-        {
-            var menu = MenuScreen(partyMenu, host);
-            // The main menu's CHARACTER MANAGER: this game's party menu with the manager over it (no introduction).
-            if (options.Characters)
-            {
-                host.Push(menu);
-                return CharactersFor(host);
-            }
-            // The game's introduction or title before its start menu (Curse's, SotSB's, PoR's: the module's).
-            return module?.StartScreen(host, menu) ?? menu;
-        }
-        if (game is null || player is null)
-            return null;
-        char letter = options.Area is null ? ClientOptions.SlotOf(options.Save ?? "A") : 'A';
-        var explore = ExploreFor(game, letter, host);
-        // Best / Amiga: the title painting first (any key, button or click goes on to the game).
-        if (clientArt?.Title() is not { } title)
-            return explore;
-        host.Push(explore);
-        return new TitleScreen(title, palette.Base(title.PaletteRgb), host);
+        var first = FirstScreen(host);
+        if (first is null || importWarnings.Count == 0 || menuContent is null)
+            return first;
+        host.Push(first);
+        return new ImportNoticeScreen(menuContent.Font, shell.Game.Title, importWarnings, host);
     },
     ClientSettings.LoadBindings(), options.Scale)
 {

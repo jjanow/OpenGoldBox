@@ -35,6 +35,15 @@ public sealed class CokHostWiringTests
         }
     }
 
+    public sealed class CokDataTheoryAttribute : TheoryAttribute
+    {
+        public CokDataTheoryAttribute()
+        {
+            if (Dir() is null)
+                Skip = "needs GOLDBOX_COK_DIR";
+        }
+    }
+
     private static EclParty PartyOf(params EclCharacter[] members)
     {
         var p = new EclParty();
@@ -338,8 +347,8 @@ public sealed class CokHostWiringTests
         Assert.DoesNotContain(box, l => l.Row > 18); // no cleric or druid slot bytes, no knight, no robe: one row
         Assert.DoesNotContain(box, l => l.Glyphs);   // CoK types no "can memorize" words
 
-        mage[CokCampSpells.KnightLevelOffset] = 1;
-        mage[CokCampSpells.KnightOrderOffset] = 4;
+        mage[CokCampSpells.ClericLevelOffset] = 1;
+        mage[CokCampSpells.DeityOffset] = 4;
         box = SpellLists.CokSlotBox(mage, new GameText(), new CokCampSpells(new SpellTable(new Dictionary<int, SpellInfo>())), new EclMemory());
         Assert.Contains(box, l => l.Row == 18 && l.Column == 20 && l.Text == "3"); // the knight's row comes before the magic-user's
         Assert.Contains(box, l => l.Row == 19 && l.Column == 20 && l.Text == "2");

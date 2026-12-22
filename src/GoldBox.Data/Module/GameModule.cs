@@ -526,6 +526,13 @@ public sealed class GameModule : IGameContent
 
     public byte[]? ArtData(string file, int id) => Art(file, id) is { } a ? PorArtCodec.Block(a.Doc, a.Path) : null;
 
+    /// <inheritdoc/>
+    public byte[]? WallLayout(int disk, int id, PorArtChoice choice) =>
+        AmigaChosen("8X8D", choice)
+        && Modules.File(ArtDocument.PathOf(PorAmigaArt.Variant, "walldef", disk, id) + ".json") is { } p
+        && ModuleJson.Read<ArtDocument>(p).Raw is { } record
+            ? record : ArtData($"WALLDEF{disk}", id);
+
     private readonly Dictionary<(string, int, int), PorArtImage?> _amiga = [];
 
     /// <summary>

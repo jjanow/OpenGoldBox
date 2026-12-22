@@ -282,7 +282,7 @@ public static class SpellLists
 
     /// <summary>
     /// CoK's slot box (<c>tpov_009a:0b24</c>, on <see cref="CokCampSpells"/>): the name on row 18, no "can memorize" words,
-    /// and the class rows from row 18 too, so the first heading (18 columns) covers the name: cleric, druid, the knight's
+    /// and the class rows from row 18 too, so the first heading (18 columns) covers the name: cleric, druid, the special spells'
     /// count (class 2, one number), magic-user, then the moons' bonus when there is one. A class row holds the slots left
     /// at levels 1–5, three columns apart from column 20, blank where the slot byte is 0.
     /// </summary>
@@ -294,9 +294,9 @@ public static class SpellLists
         void Heading(Msg key) => lines.Add(new(1, row, text[key].TrimEnd().ToUpperInvariant().PadLeft(18)));
         for (int cls = 0; cls <= CokCampSpells.MageClass; cls++)
         {
-            if (cls == CokCampSpells.KnightClass)
+            if (cls == CokCampSpells.SpecialClass)
             {
-                if ((sbyte)who[CokCampSpells.KnightLevelOffset] <= 0 || who[CokCampSpells.KnightOrderOffset] == 6)
+                if ((sbyte)who[CokCampSpells.ClericLevelOffset] <= 0 || who[CokCampSpells.DeityOffset] == 6)
                     continue;
                 Heading(Msg.CokSpecialSpells);
                 lines.Add(new(20, row++, Number(cok.SlotsLeft(who, cls, 1, out _) ?? 0)));

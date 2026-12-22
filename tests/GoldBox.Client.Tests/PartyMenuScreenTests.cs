@@ -305,7 +305,9 @@ public class PartyMenuScreenTests
         Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Equal(["A"], new PorRoster(r.Roster.FullName).Entries(null));
         Click(5, 13);                            // ADD CHARACTER TO PARTY
-        Click(3, 2);                             // A joins
+        Click(3, 2);                             // the first click picks A
+        Assert.Empty(r.Flow.Party.Members);
+        Click(3, 2);                             // the second: A joins
         Click(5, 5, right: true);                // back out
         Assert.Single(r.Flow.Party.Members);
     }

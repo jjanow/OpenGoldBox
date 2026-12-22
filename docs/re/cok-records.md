@@ -73,7 +73,7 @@ view is `cok-view.md`, and the VM handlers are `cok-ecl.md` section 4.1. Anythin
 | usability mask, rolled HP | 0x11A, 0x11B | SotSB's order |
 | cleric slots (levels 1–5) | 0x11C, 5 | CHRDATA5/6 (4 first-level slots for a Mishakal / Majere cleric) |
 | druid slots (levels 1–5) | 0x121, 5 | the ranger's gain to levels 1–3 `tpov_00f7:02a9` (class 4, level > 7, DS:3EE0) |
-| 0x126–0x12A | 5 | the slot row of class 2 (0x11B + 5·class + level), never used: the knight's slots are computed (`tpov_009a:0700`) |
+| 0x126–0x12A | 5 | the slot row of class 2 (0x11B + 5·class + level), never used: a cleric's special spells are counted by deity (`tpov_009a:0700`, `cok-camp.md` section 3) |
 | magic-user slots (levels 1–5) | 0x12B, 5 | CHRDATA3, 5 and 6 (2 first-level slots for a level-2 mage) |
 | monster XP base (word), XP per rolled HP | 0x130, 0x132 | view 0xF7 / 0xF9 (SotSB 0x14E / 0x150) |
 | portrait head / body | 0x133, 0x134 | SotSB's order (−30) |

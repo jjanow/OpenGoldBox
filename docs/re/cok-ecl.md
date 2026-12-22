@@ -201,6 +201,12 @@ OVR 0x3E20):
   $4BE6 = 0 and $4C38 = 0.
 - 9 (:34e8, OVR 0x3E54): the camp routine tpov_003e:3403 (tpov_009a:0000, vector 2 DS:4B3D, and vector 3 DS:4B3F
   when the camp returns a flag), then **EXIT only when $4C38 = 0**.
+- `tpov_00e6:2c17`, the interface redraw, goes on to the view redraw (`tpov_0102:00ba`) in mode 4 only when $4C38 = 0, in mode 3 only
+  when also the PIC is not 9. Port: `SotsbPictures.RedrawsView`. The program does not put
+  the script's picture back (ours leaves it up until the script draws: the same outcome on the shipped scripts, not the program's screen in between): mode 2 and 6 loaded the camp's or the loot's PIC over it, and mode 4 has blanked the box (root:14c2). The
+  scripts do it (all 22 blocks read s230): 17, the outpost, runs PICTURE 58 after PROGRAM 9 and 0 (869B) and after the vault (8B10), and its COMBATs
+  87A6 / 87B2 are the shop and the temple, which leave the closing redraw out; 18 clears the cell after its PROGRAM 0; 16 runs neither
+  while it is set. No SotSB script names $4C38, and neither game has a PICTURE 9.
 - Other values do nothing. Ids that exit: {9}, guarded by $4C38 (SotSB's rule; Curse exits on 3 and 9 unguarded).
 - Before the operand: DS:43BA set copies the saved record DS:43BF into DS:6096 (the selected-character restore);
   DS:8858 is saved, cleared and put back around the command. The camp keeps DS:4B43 across its two vector runs.
@@ -309,6 +315,11 @@ clean with them. s218 (art imported, G5): "tile" (8X8D repeats ids 11 and 23), "
 
 Not compared `[?]` (v1.1 is TP 5.5 and needs a scratch import with sotsb13's loader script; survey-cok.md
 section 7).
+
+## 6a. The Amiga's scripts (read s229)
+
+Block 32 is 7,607 bytes on the Amiga and 7,611 on DOS. At $8ED9 the Amiga has DUMP where DOS has SAVE #129 to [$7D0C], ADD
+[$7EB1],#128 to [$7F7A], LOADCHAR [$7F7A]; the rest is address shifts. The DOS scripts are played, so this has no effect.
 
 ## 7. Record handlers (G3, s217-A)
 

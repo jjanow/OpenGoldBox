@@ -52,6 +52,20 @@ public sealed class WallBuffer
         return blocks;
     }
 
+    /// <summary>
+    /// Another layout of the same size for block <paramref name="block"/> (from 0) of the record that filled
+    /// <paramref name="slot"/>, loaded from <paramref name="firstSlot"/>: the art was switched. Rebased as <see cref="Load"/> does.
+    /// </summary>
+    public void Replace(int slot, int firstSlot, int block, ReadOnlySpan<byte> record, SymbolSet symbols)
+    {
+        int delta = symbols.SlotDelta(firstSlot);
+        var dst = _data.AsSpan((slot - 1) * SlotSize, SlotSize);
+        record.Slice(block * SlotSize, SlotSize).CopyTo(dst);
+        for (int i = 0; i < SlotSize; i++)
+            if (dst[i] >= symbols.RebaseThreshold)
+                dst[i] = (byte)(dst[i] + delta);
+    }
+
     /// <summary>LOADPIECES with 255: the slot is emptied. The program (0x19BA) writes only the cache words and keeps the bytes;
     /// here they are zeroed. Nothing draws an emptied slot, so nothing shows it (view3d.md).</summary>
     public void Clear(int slot)

@@ -161,6 +161,10 @@ public sealed class PorViewArt
             for (int b = 0; b < SymbolSet.Blocks; b++)
                 if (_blockSource[b] is var (file, id))
                     Symbols.SetBlock(b, Tiles(_dir, file, id, Choice, _paletteBase));
+            // The layout goes with the tiles (CoK's Amiga set 17).
+            for (int s = 1; s <= WallBuffer.Slots; s++)
+                if (_wallSource[s] is var (disk, set, first, block) && _dir.WallLayout(disk, set, LayoutChoice) is { } record)
+                    Walls.Replace(s, first, block, record, Symbols);
         }
     }
 
@@ -179,6 +183,12 @@ public sealed class PorViewArt
             LoadWallSetLocked(disk, slot, set);
     }
 
+    /// <summary>The choice the wall layouts follow: the tiles', which stay DOS's without a palette (<see cref="Tiles(IGameContent, string, int, PorArtChoice, Func{byte[], int}?)"/>).</summary>
+    private PorArtChoice LayoutChoice => _paletteBase is null ? PorArtChoice.Dos : Choice;
+
+    /// <summary>The WALLDEF record each wall slot (1..3) holds a block of: its disk, id, first slot and block.</summary>
+    private readonly (int Disk, int Id, int First, int Block)?[] _wallSource = new (int, int, int, int)?[WallBuffer.Slots + 1];
+
     private void LoadWallSetLocked(int disk, int slot, int? set)
     {
         if (set is not { } id)
@@ -188,7 +198,7 @@ public sealed class PorViewArt
             WallCache.Emptied(slot);
             return;
         }
-        if (_dir.ArtData($"WALLDEF{disk}", id) is not { } record)
+        if (_dir.WallLayout(disk, id, LayoutChoice) is not { } record)
         {
             // The program stops with a fatal error here, so in play the request never names a missing block: the
             // area expects the two-flag rule that skips slot 2 after a two-block set (Valjevo's LOADPIECES 24, 25, 1:
@@ -203,6 +213,7 @@ public sealed class PorViewArt
         {
             int tileId = blocks == 1 ? id : (id == 0 ? 10 : id) * 10 + f;
             _blockSource[slot + f - 1] = ($"8X8D{disk}", tileId);
+            _wallSource[slot + f - 1] = (disk, id, slot, f - 1);
             Symbols.SetBlock(slot + f - 1, Tiles(_dir, $"8X8D{disk}", tileId, Choice, _paletteBase));
         }
     }

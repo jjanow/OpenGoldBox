@@ -41,6 +41,27 @@ public class SotsbPicturesTests
         Assert.True(m.PictureArmed);
     }
 
+    /// <summary>The interface redraw's end (SotSB <c>tpov_0151:3031</c>, CoK <c>tpov_00e6:2c17</c>).</summary>
+    [Theory]
+    [InlineData(3, 0, 0, true)]
+    [InlineData(4, 0, 0, true)]
+    [InlineData(3, 1, 0, false)]
+    [InlineData(4, 1, 0, false)]
+    [InlineData(3, 0, SotsbPictures.KeepsScreen, false)]
+    [InlineData(4, 0, SotsbPictures.KeepsScreen, true)]
+    public void The_view_is_redrawn_only_without_4C38(int mode, ushort guard, byte picture, bool redraws)
+    {
+        foreach (var profile in new[] { EclProfiles.Sotsb13, EclProfiles.Cok12 })
+        {
+            var m = new EclMemory(profile: profile) { Party = new EclParty(), LoadedPicture = picture };
+            m.Write(SotsbPictures.GuardCell, guard);
+            Assert.Equal(redraws, SotsbPictures.RedrawsView(m, mode));
+        }
+        var curse = new EclMemory(profile: EclProfiles.Cotab13) { Party = new EclParty(), LoadedPicture = picture };
+        curse.Write(SotsbPictures.GuardCell, guard);
+        Assert.True(SotsbPictures.RedrawsView(curse, mode));
+    }
+
     [Fact]
     public void Big_picture_121_leaves_the_party_list_flag_alone()
     {

@@ -76,7 +76,7 @@ public sealed class CokAmigaArtTests
     public void Every_picture_decodes()
     {
         int pictures = 0, blank = 0;
-        foreach (var f in CokAmigaArtImport.InputFiles(CokAmigaData.Dir!).Where(f => !f.EndsWith(".lbm", StringComparison.OrdinalIgnoreCase)))
+        foreach (var f in CokAmigaArtImport.InputFiles(CokAmigaData.Dir!).Where(f => f.EndsWith(".daa", StringComparison.OrdinalIgnoreCase)))
             foreach (var (id, p) in CokAmigaArt.Read(f, File.ReadAllBytes(f)))
             {
                 if (p is null)
@@ -108,7 +108,7 @@ public sealed class CokAmigaArtTests
         var module = GameModule.OpenContent(dir);
         var check = CokAmigaArtImport.Check(CokAmigaData.Dir!, module);
         Assert.Empty(check.Mismatches);
-        Assert.Equal(416, check.Total);
+        Assert.Equal(417, check.Total); // 416 pictures and the one wall layout
         Assert.True(File.Exists(Path.Combine(dir, CokAmigaArtImport.Done)));
         var (blocks, dosOnly, amigaOnly) = CokAmigaArtImport.Build(CokAmigaData.Dir!, dir);
         Assert.Equal(["CPIC 57: not on the Amiga disks", "CPIC 185: not on the Amiga disks"], dosOnly.Take(2));
@@ -146,6 +146,39 @@ public sealed class CokAmigaArtTests
         // Walls and sky use DOS's colours (no palette run of their own); the rest 32 colours.
         Assert.Equal(IndexedPng.EgaPalette, module.Art("8X8D1", 11, PorArtChoice.Best)!.PaletteRgb);
         Assert.Equal(96, module.Art("CPIC2", 48, PorArtChoice.Best)!.PaletteRgb.Length);
+    }
+
+    /// <summary>The Amiga rearranged the tiles of wall set 17 (8X8D 171, 172): its own layout goes with them, also when the art is
+    /// switched with the set loaded. Walls 0 to 2 then look as on DOS; walls 3 and 4 have
+    /// places the Amiga drew itself (docs/re/cok-amiga-art.md).</summary>
+    [CokAmigaFact(dos: true)]
+    public void Wall_set_17_takes_the_layout_of_the_tiles_drawn()
+    {
+        var module = GameModule.OpenContent(Module().Dir);
+        Assert.Equal([(3, 17)], CokAmigaArtImport.Layouts(CokAmigaData.Dir!, module.Modules.Main.Root).Select(l => (l.Bank, l.Id)));
+        var dos = module.WallLayout(3, 17, PorArtChoice.Dos)!;
+        var amiga = module.WallLayout(3, 17, PorArtChoice.Best)!;
+        Assert.Equal(module.ArtData("WALLDEF3", 17), dos);
+        Assert.Equal(amiga, module.WallLayout(3, 17, PorArtChoice.Amiga));
+        var differ = Enumerable.Range(0, dos.Length).Where(i => dos[i] != amiga[i]).ToList();
+        Assert.Equal((1560, 36), (dos.Length, differ.Count));
+        Assert.All(differ, i => Assert.InRange(i, 0, 779));
+        Assert.Equal(module.ArtData("WALLDEF3", 16), module.WallLayout(3, 16, PorArtChoice.Best));
+
+        var art = PorViewArt.Load(module);
+        art.LoadWallSet(3, 2, 17);
+        var asDos = art.Walls.Data.ToArray();
+        art.UseArt(PorArtChoice.Best, null); // no palette: the tiles stay DOS's, and so does the layout
+        Assert.Equal(asDos, art.Walls.Data.ToArray());
+        art.UseArt(PorArtChoice.Best, _ => 32);
+        var asAmiga = art.Walls.Data.ToArray();
+        Assert.Equal(differ.Select(i => i + 780), Enumerable.Range(0, asDos.Length).Where(i => asDos[i] != asAmiga[i]));
+        var fresh = PorViewArt.Load(module);
+        fresh.UseArt(PorArtChoice.Best, _ => 32);
+        fresh.LoadWallSet(3, 2, 17);
+        Assert.Equal(fresh.Walls.Data.ToArray(), asAmiga);
+        art.UseArt(PorArtChoice.Dos, null);
+        Assert.Equal(asDos, art.Walls.Data.ToArray());
     }
 
     [CokAmigaFact(dos: true)]
