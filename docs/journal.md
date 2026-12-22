@@ -3,7 +3,7 @@
 The Gold Box games send the player to a printed Adventurer's Journal: a text says to read an entry, and the entry's
 text is on paper. The game files hold no journal text, only the numbers the area texts print. The JOURNAL
 keeps a list of those numbers, with where and when the party saw them, so the player can look them up in their own
-printed journal (user decision: numbers only, no page table).
+printed journal. Decided s234, not built yet: an option that shows the entry in the game from the player's own PDF.
 
 No original game keeps such a list; it is ours. Gold Box Companion shows journal entries over the game window (by
 number, from the manual PDFs), which is a different thing. Built as an option (off by default); standard since s207
