@@ -267,9 +267,12 @@ public class PodAttackWiringTests
         var unit = fx.PodEngine!;
         unit.Mode = 5;
         unit.CombatOf = _ => new PodCombat(new byte[0x16]);
-        c[0x1EF] = t[0x1EF] = 1; // the carrier's side (tpov_00ec:29f3) is the picked one's
+        c[0x1EF] = t[0x1EF] = 1; // one of its own side: tpov_00ec:29f3 gives the side it fights against
         fx.PodRun(0x3A, c, null, false);
-        Assert.Equal(1, picks);
+        Assert.Equal((1, 0), (picks, (int)t[0x1ED]));
+        t[0x1EF] = 0;
+        fx.PodRun(0x3A, c, null, false);
+        Assert.Equal(2, picks);
         Assert.Equal(7, t[0x1ED]);
         Assert.Equal(0, t[0x1EE]);
     }

@@ -44,6 +44,12 @@ public static class PodPaladin
     /// <summary>The PoD record's cures left (<see cref="CreatureField.CureDiseaseUses"/> on the PoD layout).</summary>
     public const int CuresLeft = 0xAF;
 
+    /// <summary>The Dark Queen's mark of a day's use (0x5FCFE), and the rot (effect 0xB9) her paladins end by laying on hands.</summary>
+    public const byte DqkHealedToday = 0x8C, DqkRot = 0xB9;
+
+    /// <summary>The effect that says a paladin has healed today.</summary>
+    public static byte HealedTodayOf(EclCharacter c) => c.PoolsRecord.IsDqk ? DqkHealedToday : HealedToday;
+
     /// <summary>The CS strings of <c>tpov_00aa</c> the entries print after a name: " feels better", " is unaffected",
     /// " is cured" (unused by the program since its disease test is gone), " cures the healthy".</summary>
     public const int CsFeelsBetter = 0x3315, CsUnaffected = 0x3323, CsIsCured = 0x3438, CsCuresHealthy = 0x3442;
@@ -62,9 +68,14 @@ public static class PodPaladin
         if (calls.Pick(cure: false) is not { } target)
             return SotsbAbilityResult.NoTarget;
         bool healed = calls.Heal(target, LayAmount(paladin));
+        if (target.PoolsRecord.IsDqk && calls.HasEffect(target, DqkRot)) // 0x5FDB0: ended with it, and that counts as better
+        {
+            calls.RemoveEffectLocked(target, DqkRot);
+            healed = true;
+        }
         if (healed)
             calls.HpLine(target);
-        calls.AddEffect(paladin, HealedToday, 0x5A0, 0, false);
+        calls.AddEffect(paladin, HealedTodayOf(paladin), 0x5A0, 0, false);
         return healed ? SotsbAbilityResult.Healed : SotsbAbilityResult.Unaffected;
     }
 
@@ -80,14 +91,14 @@ public static class PodPaladin
     {
         if (calls.Pick(cure: true) is not { } target)
             return SotsbAbilityResult.NoTarget;
-        bool sick = PodTemple.Diseases.Any(d => calls.HasEffect(target, d));
+        bool sick = PodTemple.DiseasesOf(target).Any(d => calls.HasEffect(target, d));
         if (!sick && !calls.CureAnyway(target))
             return SotsbAbilityResult.Declined;
         if (sick)
-            foreach (byte d in PodTemple.Diseases)
+            foreach (byte d in PodTemple.DiseasesOf(target))
                 calls.RemoveEffectLocked(target, d);
-        if (paladin.Record[CuresLeft] > 0)
-            paladin.Record[CuresLeft]--;
+        if (paladin.PoolsRecord[CuresLeft] > 0)
+            paladin.PoolsRecord[CuresLeft]--;
         if (!calls.HasEffect(paladin, CuredThisWeek))
             calls.AddEffect(paladin, CuredThisWeek, 0x2760, 0, true);
         return sick ? SotsbAbilityResult.Cured : SotsbAbilityResult.CuredHealthy;

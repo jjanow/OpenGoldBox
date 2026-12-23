@@ -77,7 +77,13 @@ public sealed class SpellSetStore
     }
 
     /// <summary>Registers the section with the session's QoL save sections.</summary>
-    public void Register(GoldBox.Data.Module.QolSaveSections qol) => qol.Register(SectionKey, Write, Read);
+    public void Register(GoldBox.Data.Module.QolSaveSections qol) => qol.Register(SectionKey, Write, Read, renamed: Renamed);
+
+    private void Renamed(string old, string now)
+    {
+        if (_sets.Remove(old, out var s))
+            _sets[now] = s;
+    }
 }
 
 /// <summary>The camp menu's additions for the camp-care options (FIX, spell sets) and their screens.</summary>

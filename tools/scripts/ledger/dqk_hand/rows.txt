@@ -172,7 +172,7 @@
 @Combat
 2299D|P tpov_005f:010e|same|the fight: leadership, start, class 0x18, rounds; the turn loop stops when a side is empty
 22401|P tpov_005f:0000|small change|clean-up: effects 0xB0 and 0xD0 are removed too
-2252F|P tpov_005f:03e1|same|ageing; limits by race DS:58D8
+2252F|P tpov_005f:03e1|small change|ageing; as Pools, with her own limits by race (DS:58D8)
 22847|P tpov_005f:0707|same|turn order
 22B8B|P tpov_005f:086f|same|a turn: classes 7, 0x0F, 0x15
 22CCF|K tpov_004b:08c2|small change|the menu: turn undead while the count is below the encounter's limit DS:C2ED; the taunt is a kender's

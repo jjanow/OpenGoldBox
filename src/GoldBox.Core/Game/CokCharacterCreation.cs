@@ -153,7 +153,8 @@ public sealed partial class CokCharacterCreation
     }
 
     /// <summary>The class codes the race may take (DS:3A50 + 15·race: count, codes).</summary>
-    public IReadOnlyList<int> ClassChoices() => ClassesFor(_ds, Get(F.Race), Tables);
+    public IReadOnlyList<int> ClassChoices() =>
+        RaceLimitCheat.Classes(Get(F.Race), human: 6, Enumerable.Range(0, 7), race => ClassesFor(_ds, race, Tables));
 
     public static IReadOnlyList<int> ClassesFor(ReadOnlySpan<byte> ds, int race, KrynnTables? tables = null)
     {

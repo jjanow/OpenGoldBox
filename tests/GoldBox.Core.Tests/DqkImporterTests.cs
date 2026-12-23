@@ -1,3 +1,4 @@
+using GoldBox.Core.Ecl;
 using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Dqk;
@@ -49,6 +50,28 @@ public sealed class DqkImporterTests : IDisposable
         var names = ModuleJson.Read<SpecialItemsDocument>(Path.Combine(_out, "rules", "specialItems.json"));
         Assert.Equal((0x6F, 40, 10), (names.FirstCell, names.Names.Length, names.Names.Count(n => n.StartsWith("Item ", StringComparison.Ordinal))));
         Assert.Throws<EclProfileNotRunnableException>(() => GameModule.Open(_out));
+    }
+
+    /// <summary>The Sahuagin Lord's short record (docs/re/original-bugs.md) is repaired on its way in, every other one stays as it is.</summary>
+    [DqkFact]
+    public void The_sahuagin_lord_has_his_hit_points_and_his_arms()
+    {
+        var files = DqkData.Open();
+        var library = files.Library("MONCHA.GLB")!;
+        byte[] AsShipped(int id) => HlibFile.Unpack(library.Entry(id)!);
+        Assert.Equal([DqkFiles.ShortMonster], files.MonsterIds.Where(id => !AsShipped(id).AsSpan().SequenceEqual(files.MonsterBlock(id))));
+
+        byte[] shipped = AsShipped(DqkFiles.ShortMonster), mended = files.MonsterBlock(DqkFiles.ShortMonster)!;
+        Assert.Equal((434, 450), (shipped.Length, mended.Length));
+        Assert.Empty(DqkRecord.MonsterFromFile(shipped)!.Items);
+        Assert.Equal(mended, DqkFiles.MendMonster(DqkFiles.ShortMonster, mended)); // a complete record, as the German release has, stays
+
+        var report = DqkImporter.Import(DqkData.Dir!, _out);
+        Assert.DoesNotContain(report.Notes, n => n.Contains("bytes past its counted", StringComparison.Ordinal));
+        Assert.Equal(2, GameModule.OpenContent(_out).Monster(1, DqkFiles.ShortMonster)!.Items.Count);
+        var lord = files.Monster(DqkFiles.ShortMonster)!;
+        Assert.Equal((48, 48), (lord.Hp, lord.HpMax));
+        Assert.Equal([(0x15, 1), (0x25, 1)], lord.Items.Select(i => ((int)i[PodRecord.ItemType], (int)i[0x34]))); // trident and shield, both readied
     }
 
     /// <summary>A map of any size goes through the document and back (no game files).</summary>

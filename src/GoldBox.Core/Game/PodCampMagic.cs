@@ -23,19 +23,22 @@ public sealed class PodCampMagic(Func<int, int> spellClass, Func<int, int> spell
     /// <summary>
     /// PoD <c>tpov_006b:0000</c>(member): the memorised bytes above 0x7F count only when record 0x1EE (in play) is set:
     /// their levels summed (a byte) and the highest kept; the readable items' scroll bytes above 0x7F the same (bytes
-    /// added mod 256). Preparation hours (record 0xAB) := 6 when either highest level is above 2, else 4 when either sum
+    /// added mod 256; Dark Queen adds words and gives the deity spells a level, <see cref="DqkCamp.PreparedLevel"/>). Preparation hours (record 0xAB) := 6 when either highest level is above 2, else 4 when either sum
     /// is above 0, else 0. Returns hours · 60 + 15 · the memorised sum + 15 · the scroll sum (minutes).
     /// </summary>
     public int PrepMinutes(EclCharacter c)
     {
-        byte hiMem = 0, hiScroll = 0, sumMem = 0, sumScroll = 0;
-        var r = c.Record;
+        byte hiMem = 0, hiScroll = 0;
+        int sumMem = 0, sumScroll = 0;
+        PodRecordView r = c.Record;
         for (int i = 0; i <= MemorisedLast; i++)
         {
             byte s = r[MemorisedBase + i];
             if (s > 0x7F && r[InPlay] != 0)
             {
                 byte l = (byte)SpellLevel(s & 0x7F);
+                if (r.IsDqk)
+                    l = (byte)DqkCamp.PreparedLevel(s & 0x7F, l);
                 if (l > hiMem)
                     hiMem = l;
                 sumMem += l;
@@ -56,6 +59,8 @@ public sealed class PodCampMagic(Func<int, int> spellClass, Func<int, int> spell
                 sumScroll += l;
             }
         }
+        if (!r.IsDqk) // Pools adds in a byte; Dark Queen's 0x442C1 in a word
+            (sumMem, sumScroll) = ((byte)sumMem, (byte)sumScroll);
         byte hours = 0;
         if (sumMem != 0 || sumScroll != 0)
             hours = 4;
@@ -68,7 +73,7 @@ public sealed class PodCampMagic(Func<int, int> spellClass, Func<int, int> spell
     /// <summary>PoD <c>tpov_006b:0165</c>(member): every pending memorised byte (above 0x7F) := 0 and the preparation hours := 0.</summary>
     public static void ClearPending(EclCharacter c)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         for (int i = 0; i <= MemorisedLast; i++)
             if (r[MemorisedBase + i] > 0x7F)
                 r[MemorisedBase + i] = 0;
@@ -91,7 +96,9 @@ public sealed class PodCampMagic(Func<int, int> spellClass, Func<int, int> spell
     /// </summary>
     public int SlotsLeft(EclCharacter c, int cls, int level, out int count)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
+        if (r.IsDqk)
+            return DqkCamp.SlotsLeft(c, cls, level, SpellClass, SpellLevel, out count);
         byte n = 0;
         for (int i = 0; i <= MemorisedLast; i++)
         {
@@ -113,7 +120,12 @@ public sealed class PodCampMagic(Func<int, int> spellClass, Func<int, int> spell
     /// </summary>
     public static void SortMemorised(EclCharacter c)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
+        if (r.IsDqk)
+        {
+            DqkCamp.SortMemorised(c);
+            return;
+        }
         for (int i = 0; i <= 0x8B; i++)
             for (int j = i; j <= MemorisedLast; j++)
                 if ((r[MemorisedBase + j] & 0x7F) < (r[MemorisedBase + i] & 0x7F))

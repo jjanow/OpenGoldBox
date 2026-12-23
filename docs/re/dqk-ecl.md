@@ -66,9 +66,13 @@ The name is a C string at 0x68 (15 characters and a zero).
 ## 3. Loading and running
 
 - A new game starts script 4, the demo script 7; PROGRAM 3 (training / level gain, 0x4F66D) `[?]`.
+- PROGRAM 1 (0x3878B, called at 0x328CF) plays the ending film; the script goes on after it. It writes no save, where Pools fills slot Z.
 - Loading a script zeroes $0097–$00C8 unless the "loading a save" flag is up. NEWECL clears that flag first (Pools does it
   after the init).
 - The compare flags are DS:B2F5–B2FA, in opcode order (= != < > <= >=); all compares are unsigned words (0x41346).
+- **Four resets clear only the first four flags**, so `<=` and `>=` stay as the last compare left them: CMPAND (0x322E4), YESNO (0x330E8), the
+  script init (0x402FB, seen in the long trace) and the step after a fight (0x4B68F, read). The other four (0x329EE, 0x4128C, 0x4134C, 0x4321D)
+  clear all six. These are all the resets in the program.
 - **COMBAT leaves its result in them.** The after-fight step 0x4B67C sets "=" alone when the party did not flee and "!="
   after a flight; 98 of the 284 fights branch on it at once (script 36 repeats its fights until the party has won).
 
@@ -166,7 +170,8 @@ read. `tools/scripts/ecl.py --vm dqk` lists and checks the scripts.
 
 `DqkTraceReplayTests`: a golden trace of the original under DOSBox-X (Palanthas, the bar, the palace, script change to
 Caergoth, six moves; private fixture with its recipe) replays instruction for instruction, 281 of 281, with the program's
-squares after each step. Rig: `tools/scripts/dqk_dosbox_game.py`, `tools/dosbox/ecltrace_dqk.s` (INT 65h at 0x32C85).
+squares after each step. A second, longer trace (`trace_town_dragons_cave`: the town, a voyage, the
+fight with three dragons, the cave of script 10) replays 1,320 of 1,320. Rig: `tools/scripts/dqk_dosbox_game.py`, `tools/dosbox/ecltrace_dqk.s` (INT 65h at 0x32C85).
 
 ## 8. Exploring
 
@@ -190,6 +195,7 @@ Sound Blaster START.BAT also passes its port, interrupt and DMA channel (`SB`, `
 
 `goldbox-import dqk GAMEDIR OUTDIR` (`DqkImporter`) writes scripts, maps, areas, monsters, item templates, item types and
 INV's names, then checks that all 167 blocks rebuild byte for byte. v1.0, v1.1 and the German release all import; the program's
-hash names the release. Monster 27 has an item behind an item count of 0: the program skips it, so does the import.
+hash names the release. Monster 27, the Sahuagin Lord, is 16 bytes short in both
+English releases; the import puts them back (`DqkFiles.MendMonster`, original-bugs.md) and then checks against the repaired block.
 From v1.1 also the program's tables, spell and item names (dqk-program-tables.md). Sound: the AIL drivers, songs and effects as they are (sound.md section 16).
 The shipped save and its vault become `saves/a.json`. Not imported yet: art, the program's messages. The test covers v1.1; v1.0 and the German release were imported by hand (s234).

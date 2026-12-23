@@ -55,7 +55,7 @@ public sealed partial class PodEffects
         var found = ItemsOf(c).FirstOrDefault(IsHammer);
         if (removed && found is not null)
             Calls.RemoveItem(c, found);
-        if (removed || found is not null || c[0x1A6] > 0x0F)
+        if (removed || found is not null || c.Pools[0x1A6] > 0x0F)
         {
             Calls.Recalc(c);
             return;
@@ -104,7 +104,7 @@ public sealed partial class PodEffects
         CellB16C = (byte)(p is null ? 0 : 1);
         if (p is not null)
             Picked = p;
-        if (Picked is null || Calls.Side(c) != Picked[0x1EF]) // no creature picked yet: nothing (the program reads nil)
+        if (Picked is null || Calls.Side(c) != Picked.Pools[0x1EF]) // no creature picked yet: nothing (the program reads nil)
             CellB16C = 0;
         if (CellB16C == 0)
             return;
@@ -150,7 +150,7 @@ public sealed partial class PodEffects
         if (!Calls.Save(Other!, 4, 0) && Calls.FindEffect(Other!, 0x7E) is null)
         {
             ushort dur = (ushort)(Calls.Dice(1, 10) + 2);
-            Calls.AddEffectText(Other!, 0x23, dur, c[0x1EF], 1, 1, 0, T("tpov_007c:19f6"));
+            Calls.AddEffectText(Other!, 0x23, dur, c.Pools[0x1EF], 1, 1, 0, T("tpov_007c:19f6"));
         }
     }
 }

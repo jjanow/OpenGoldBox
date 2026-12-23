@@ -78,4 +78,42 @@ public class PodItemsPageTests
         }
     }
 
+    [PodFact]
+    public void A_command_takes_the_lit_item_when_the_page_sorts_the_pack()
+    {
+        var (r, c) = Open();
+        using var _ = r;
+        var settings = PartyQol.Settings;
+        PartyQol.Settings = new ClientSettings { SortItems = true };
+        try
+        {
+            r.Runner.Answer(new ListAnswer(Page(r).CancelEntry, 0));
+
+            // a pack the sort turns round: readied items last
+            c.Items.Sort((a, b) => (a[CombatRules.ItemEquipped] != 0).CompareTo(b[CombatRules.ItemEquipped] != 0));
+            var before = c.Items.ToList();
+            r.Runner.Start(() => PodHostScreens.ItemsPage(r.Game, c));
+            var page = Page(r);
+            Assert.NotEqual(before, c.Items); // sorted
+            Assert.Equal(0, page.Page.Selected); // opens at the top, not on the item that was first before the sort
+            int row = c.Items.FindIndex(i => i[CombatRules.ItemEquipped] != 0 && before.IndexOf(i) != c.Items.IndexOf(i));
+            Assert.True(row >= 0);
+            var lit = c.Items[row];
+            var others = c.Items.Where(i => i != lit).Select(i => (i, i[CombatRules.ItemEquipped])).ToList();
+            int ready = page.Entries.ToList().IndexOf("READY");
+            r.Runner.Answer(new ListAnswer(ready, row));
+            Assert.Null(r.Runner.Fault);
+            Assert.Equal(0, lit[CombatRules.ItemEquipped]);
+            Assert.All(others, o => Assert.Equal(o.Item2, o.i[CombatRules.ItemEquipped]));
+
+            // the page again, the same item lit
+            Assert.Same(lit, c.Items[Page(r).Page.Selected]);
+            r.Runner.Answer(new ListAnswer(Page(r).CancelEntry, 0));
+            Assert.Null(r.Runner.Fault);
+        }
+        finally
+        {
+            PartyQol.Settings = settings;
+        }
+    }
 }

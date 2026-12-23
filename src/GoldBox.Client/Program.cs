@@ -32,6 +32,7 @@ catch (Exception e) when (e is ArgumentException or FormatException)
 }
 
 var settings = ClientSettings.Load();
+GoldBox.Core.Game.RaceLimitCheat.IgnoreWhen(() => settings.IgnoreRaceLimits); // before any game thread starts: they inherit it
 // Settings from before s168 held one game folder and one Amiga folder: into the game library (backlog step 17).
 if (settings.MigrateLibrary(GameLibraryScan.AmigaGame))
     settings.Save();
@@ -234,6 +235,7 @@ PorViewArt? menuContent = null;
 // printed journal) and, once the game is known, its reader.
 string? journalGame = null;
 GoldBox.Client.Paper.JournalReader? journalReader = null;
+bool podJumped = false; // --area has been used (PodScreenFor)
 GoldBox.Core.Explore.TextFont? podTextFont = null; // PoD's 8X8D0 font once a PoD game runs (PodScreenFor)
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
@@ -250,15 +252,16 @@ PartyMenuFlow? menuFlow = null;
 Func<char, Action<PorGame>, PorGame>? loadSlot = null;
 // Pools of Darkness: its own rules host (PodModule, PodGame) behind the same player and screens as every game.
 PodModule? pod = showMainMenu ? null : PodModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder,
-    gameFolderIsPod ? amigaDir : null, importWarnings.Add);
+    gameFolderIsPod ? amigaDir : null, importWarnings.Add)
+    ?? DqkModule.Open(options, gameDir, ClientSettings.ModuleCacheFolder, importWarnings.Add); // The Dark Queen on Pools' host, --unplayable only
 if (showMainMenu)
 {
     // The main menu: no game loaded.
 }
 else if (pod is not null)
 {
-    shell = ModuleShell.Of(GameProfiles.Pod);
-    journalGame = GameProfiles.Pod.Id;
+    shell = ModuleShell.Of(pod.Content.Game);
+    journalGame = pod.Content.Game?.Id;
 }
 else if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
     problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
@@ -326,6 +329,7 @@ else
             ProgramWord = options.StartWord, // --param (dev flag, this session only)
         };
         player.Journal.Follow(Running, player.Qol); // the journal (docs/journal.md), standard since s207
+        player.Quests.Follow(Running, player.Qol);
         // The Amiga pages' wordings and pens (s43): the program's menu spelling, its own strings and call-site pens.
         // Then the words of SotSB's Alter > Level (DIFFICULTY on; lane G), in its program's own spelling (DS:0429 /
         // DS:0452), which PoR's lines lack: the first spelling of a word wins, so PoR's words keep theirs.
@@ -582,7 +586,8 @@ IScreen CharactersScreenFor(IScreenHost host, (byte[] Ds, GoldBox.Core.Game.Sots
     {
         Context = new GoldBox.Characters.TransferContext { Cotab = CotabProgram(), AmigaIconPairs = amigaIconPairs, PodRecalcs = PodRecalcs(),
             SotsbDs = sotsbTransfer?.Ds, SotsbRecalc = sotsbTransfer?.Recalc,
-            DkkRecalc = DkkChampions.Recalculations(module?.Content, DkkFolder()) },
+            DkkRecalc = DkkChampions.Recalculations(module?.Content, DkkFolder()),
+            DqkRecalc = DqkDeathKnights.Recalculations(pod?.Content, settings.ReadyFolder(GameProfiles.Dqk.Id)) },
         SpellName = player!.Resources.SpellName,
         ItemName = it => GoldBox.Core.Game.ItemNames.Compose(it, player!.Resources.ItemWord, cotab: player.Resources.CotabItemNames, sotsb: player.Resources.SotsbItemNames, pod: player.Resources.PodItemNames, cok: player.Resources.CokItemNames).Trim(),
         CotabCheck = CotabProgram() is { } cp ? new GoldBox.Characters.CotabRulesCheck(cp) : null,
@@ -768,9 +773,10 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
 {
     // PoD's own font (8X8D0 block 201, the module's copy); QoL FONT puts the readable glyphs on it.
     podTextFont ??= p.Content.ArtData(GoldBox.Data.Pod.PodFont.Container, GoldBox.Data.Pod.PodFont.Block) is { Length: > 0 } glyphs
-        && glyphs.Length % 8 == 0 ? new GoldBox.Core.Explore.TextFont(glyphs) : null;
+        && (p.Content.Game == GameProfiles.Dqk ? GoldBox.Data.Dqk.DqkFont.Shell(glyphs) : glyphs) is { } rows && rows.Length % 8 == 0
+        ? new GoldBox.Core.Explore.TextFont(rows) : null;
     ReadableFontFor(podTextFont, settings.ReadableFont);
-    if (p.Sound is null)
+    if (!p.Attached)
     {
         // PoD Amiga's sound on the Amiga device: a game folder's needs its Amiga folder set (the cache keeps the file);
         // a --module plays its own.
@@ -782,6 +788,8 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
         p.UseEffectLabels();
         p.ArtChoice = () => settings.ArtChoice; // the art setting (--art): Amiga draws the module's art/amiga blocks
         Console.Error.WriteLine($"art: {ClientArt.Label(settings.ArtChoice)}");
+        if (p.Content.Game == GameProfiles.Dqk) // Add and Load: Death Knights' characters
+            p.DeathKnights = new DqkDeathKnights(ClientSettings.SavesFolder, DkkFolder(), AddRosters.ModuleSaves(ClientSettings.ModuleCacheFolder, GameProfiles.Dkk.Id));
         p.Attach(palette, ClientSettings.SavesFolder, audio, options.GameDirectory ?? gameDir,
             settings.Games.TryGetValue(GameProfiles.Sotsb.Id, out var sotsbEntry) ? sotsbEntry.Folder : null, // Load > Secret: SotSB's folder
             new GoldBox.Characters.CharacterLibrary(GoldBox.Characters.CharacterPaths.Library), // Add > Manager
@@ -797,7 +805,14 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
     var podRaces = RaceHackStore.For(podPlayer.Qol);
     WeaponSetQol.Register(podPlayer.Qol, () => podPlayer.PartyMembers);
     var podMap = new AutomapSession(settings, podPlayer.Qol, features: podPlayer.Features);
+    // --area enters a script with save A's party, once: a load after it goes to its own place.
+    var jump = podJumped ? null : options.Area;
+    podJumped = true;
+    if (jump is not null)
+        save = "A";
     var g = made = p.NewGame(podPlayer, options.Seed ?? (uint)Environment.TickCount, save is null ? null : p.SavePath(save, ClientSettings.SavesFolder));
+    if (jump is { } script && options.At is var (jumpX, jumpY, jumpFacing))
+        g.JumpTo(script, jumpX, jumpY, jumpFacing);
     podMap.Attach(g);
     g.Memory.KeepCastSpells = ShellStandards.KeepCast(podPlayer.Features); // rest re-memorising, false empties the slot on PoD too
     podPlayer.Features.Enforce(GoldBox.Core.Game.DifficultyRule.Pod(g.Memory)); // a level the module does not allow: its default
@@ -886,7 +901,7 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     CotabMenu = module?.MenuAfter(g, host, () => NewMenu(host)),
     Automap = () => automap?.On == true ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => automap?.On == true,
-    Journal = () => player is not null ? new JournalScreen(g.Art.Font, host, player.Journal, journalReader) : null,
+    Journal = () => player is not null ? JournalWithQuests.Of(new JournalScreen(g.Art.Font, host, player.Journal, journalReader), g.Art.Font, host, player.Quests) : null,
     ShareCoins = () => player is not null && g.Memory.Party is { } coinParty ? new CoinsScreen(g.Art.Font, host, coinParty, player.Resources,
         module?.WatchRecalc(player.Game()), player.RefreshRoster) : null,
     // The quick menu's DEBUG MONITOR (held Back): the same monitor as Ctrl+D / Guide, listed only with DEBUG TOOLS on.
@@ -1045,7 +1060,7 @@ windowRef = window;
 // At the party menu (start-up or after a wipe) the strip shows that menu's party and the automap panel nothing: the
 // game in memory there is a destroyed one, or none.
 var partyHud = new PartyHud(() => game?.Art.Font ?? menuContent?.Font ?? podTextFont, () => settings.PartyHud && (menuFlow is not null || player?.SidePanels != false),
-    () => PartyHud.PartyShown(menuFlow?.Party, Running()?.Memory.Party, player?.FightView.Fight), () => player?.Resources,
+    () => PartyHud.PartyShown(menuFlow?.Party, Running()?.Memory.Party, player?.FightView.Fight, Running()?.FightMonsters), () => player?.Resources,
     () => menuFlow is not null ? null : player?.FightView.Active == true ? player.FightView.Current : Running()?.Memory.Party?.Current);
 window.SidePanels.Add(partyHud.Picture);
 window.SidePanels.Add(() => menuFlow is not null || player?.SidePanels == false ? null : automap?.Panel(clientArt?.Overland));
@@ -1073,6 +1088,7 @@ window.Input.ToggleSound = () =>
 {
     soundSetting.ToggleMute();
     pod?.Sound?.ToggleSound(); // PoD root:6887's Ctrl-S on its own sound mode (null outside PoD)
+    pod?.DqkSound?.Unit.Play(pod.DqkSound.Unit.On ? 0 : 1);
 };
 if (audio is not null) // does nothing but on a SotSB Amiga sound
     window.Input.ToggleMusic = audio.SotsbToggleMusic; // SotSB Amiga's Ctrl-T h0:31e56 (sound.md section 10.1)

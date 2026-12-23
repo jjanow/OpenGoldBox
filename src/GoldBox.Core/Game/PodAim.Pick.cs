@@ -106,7 +106,7 @@ public sealed partial class PodAim
                 {
                     Targets.Add(t);
                     AimSquare = Square(t!);
-                    total = (byte)(total + BudgetCost(spell, t!));
+                    total = (byte)(total + (Fight.Dqk ? BudgetCostDqk(spell, t!) : BudgetCost(spell, t!)));
                     if (Targets.Count > 1 && budget < total)
                         stop = OverBudget = true;
                 }
@@ -124,7 +124,7 @@ public sealed partial class PodAim
         {
             if (AimFor(spell, ai, true) is null)
                 return false;
-            Targets.AddRange(AreaList(AimSquare.X, AimSquare.Y, area & 7, 1));
+            Targets.AddRange(AreaList(AimSquare.X, AimSquare.Y, Fight.Dqk ? DqkAreaRadius(spell, tight: true) : area & 7, 1));
             MultiTarget = 1;
             return true;
         }

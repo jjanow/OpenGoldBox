@@ -101,6 +101,13 @@ public sealed partial class FightMenu
 
         private Fight Fight => menu.Fight;
 
+        public override bool Ammo(EclCharacter c, out object? item)
+        {
+            bool found = Fight.PodFindAmmo(c, out var ammo); // none under water in Dark Queen
+            item = ammo;
+            return found;
+        }
+
         /// <summary>DS:AAE5 as the aim last wrote it (<see cref="PodAim.AimState"/>); 0 = to pass on at the next menu.</summary>
         private byte _seenLit;
 

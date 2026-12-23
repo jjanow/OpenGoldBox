@@ -126,7 +126,7 @@ public static class WeaponSetQol
 
     /// <summary>Registers the save section; <paramref name="party"/> gives the members at a Save.</summary>
     public static void Register(GoldBox.Data.Module.QolSaveSections qol, Func<IEnumerable<EclCharacter>> party) =>
-        qol.Register(SectionKey, () => Write(party()), Read);
+        qol.Register(SectionKey, () => Write(party()), Read, renamed: Marks.Renamed);
 
     public static JsonNode? Write(IEnumerable<EclCharacter> party)
     {

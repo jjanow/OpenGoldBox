@@ -288,13 +288,14 @@ public static partial class DqkTextCatalog
         ["Pick.Select"] = new(0x41270), ["PodCamp.Alter"] = new(0x464BB), ["PodCamp.Difficulty"] = new(0x462EF),
         ["PodCamp.Magic"] = new(0x45E92), ["PodCamp.MakesCamp"] = new(0x4754D), ["PodCamp.Menu"] = new(0x475E7),
         ["PodCamp.Order"] = new(0x461AC), ["PodCamp.OrderPrompt"] = new(0x461B4, 2), ["PodCamp.Speed"] = new(0x23B21),
-        ["PodCombat.AimMenu"] = new(0x27A88), ["PodCombat.Menu"] = new(0x232CE), ["PodExplore.AreaNotHere"] = new(0x43EDD),
+        ["PodCombat.AimMenu"] = new(0x27A88), ["PodCombat.AimPrompt"] = new(0x27A90), // the prompt is empty: the six words fill the line
+        ["PodCombat.Menu"] = new(0x232CE), ["PodExplore.AreaNotHere"] = new(0x43EDD),
         ["PodExplore.CommandLine"] = new(0x43E28), ["PodExplore.JournalEnd"] = new(0x435A1, 0, 1),
         ["PodExplore.JournalEntry"] = new(0x435A1, 2), ["PodSave.LoadFrom"] = new(0x3600E, 2),
         ["PodSave.LoadWhich"] = new(0x3620F, 2), ["PodSave.SaveWhich"] = new(0x36522, 2),
         ["PodStart.AddFrom"] = new(0x48041, 2), ["PodStart.AddPrompt"] = new(0x48152, 2),
         ["PodStart.Unsaved"] = new(0x47F7F, 2), ["PodStart.Version"] = new(0x31956),
-        ["PodTemple.CannotBeRaised"] = new(0x4CBD6), ["PodTemple.CastAnyway"] = new(0x4C8DA, 2),
+        ["PodTemple.CannotBeRaised"] = new(0x4CBD6), ["PodTemple.CastAnyway"] = new(0x4C8DA, 2), ["PodTemple.DoesNotWork"] = new(0x4CE22),
         ["PodTemple.Cured"] = new(0x4CA13), ["PodTemple.Gone"] = new(0x4CBEF), ["PodTemple.Menu"] = new(0x4D3FD),
         ["PodTemple.NotBlind"] = new(0x4C91F), ["PodTemple.NotCursed"] = new(0x4CDA6), ["PodTemple.NotDead"] = new(0x4CC02),
         ["PodTemple.NotDiseased"] = new(0x4C9B4), ["PodTemple.NotDrained"] = new(0x4CE94),
@@ -305,11 +306,12 @@ public static partial class DqkTextCatalog
     public static Dictionary<string, string> Read(byte[] exe)
     {
         var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        ReadEffectLines(exe, texts); // DqkTextCatalog.Effects.cs
         foreach (var (key, m) in Messages)
         {
             var piece = Specifier().Split(At(exe, Passed(exe, m.Reader)))[m.Piece].Trim();
             var pad = (Pad)m.Spaces;
-            if (piece.Length > 0)
+            if (piece.Length > 0 || key == "PodCombat.AimPrompt") // empty in the program too; left out, the Client's own word would show
                 texts[key] = (pad.HasFlag(Pad.Before) ? " " : "") + piece + (pad.HasFlag(Pad.After) ? " " : "");
         }
         foreach (var t in Tables)
@@ -319,6 +321,7 @@ public static partial class DqkTextCatalog
                 if (At(exe, Word(exe, DqkProgram.DataSegment + table + 4 * i)) is { Length: > 0 } s)
                     texts[t.Key + i] = s;
         }
+        ReadSpellLines(exe, texts); // DqkTextCatalog.Spells.cs
         return texts;
     }
 

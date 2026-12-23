@@ -48,7 +48,7 @@ texts in block order, following a GOSUB into a run of texts):
 
 Pools of Darkness (s202): its JOURNAL opcode 0x1F prints the program's own line, "... journal entry n.", in the text
 window (`PodGameHost.Journal`); the same reading takes the number from it. The clock is global bytes 4–10, the overland's
-square global bytes 0x24 / 0x25. DQK's opcode is the same (survey-dqk.md) and is read when that game is added.
+square global bytes 0x24 / 0x25. DQK's opcode is the same and is read the same way (s236, entry 54 seen); its two PDFs are in the table.
 
 ## What is kept
 
@@ -110,17 +110,34 @@ ALL-Q1, decided s234, built s235. Ours; the project ships no journal text or pic
 
 How an entry is found (`src/GoldBox.Client/Paper/`):
 
-- Known PDFs: `JournalPages.json`, for each its page sizes and, by number, the page and rectangles in points. The twelve known ones
-  are scans of the original booklet and of the 1994 reprint for each of the six games. One is recognised by its number of pages and every
+- Known PDFs: `JournalPages.json`, for each its page sizes and, by number, the page and rectangles in points. The fourteen known ones
+  are scans of the original booklet and of the 1994 reprint for each of the seven games (Dark Queen's two since s236: 67 entries each, no tales). One is recognised by its number of pages and every
   page's size (within 0.6 points): a scan's pages all differ a little, and unlike a hash this survives a PDF being saved anew.
 - `tools/scripts/journal_pages.py` builds the table from the text layers' headings and the ink on the pages; what the text layer has
   wrong or cannot tell (a map over two columns, an entry running round another) is given by hand in `journal_pages.json` beside it.
   `--check DIR` draws the pieces over the pages.
 - Any other PDF: its text layer is searched for the headings; the page with the heading and the next are shown whole.
-- Not printed, so in no table: entry 13 in Pools of Darkness and in Death Knights. The 1994 reprint of Curse leaves out the last eight lines of entry 51.
+- Not printed, so in no table: entry 13 in Pools of Darkness, in Death Knights and in Dark Queen. The 1994 reprint of Curse leaves out the last eight lines of entry 51.
 - PDFium draws the pages, on background tasks, at the window's scale, one at a time and none longer wanted; up to 160 MB of pictures are kept.
 
+## Quests (Pool of Radiance)
+
+POR-Q3, s236. Ours. The View key (V), the pad's View button (Start) or a click on the journal's bottom line opens QUESTS (`QuestScreen`, behind
+`JournalWithQuests`, so `JournalScreen` itself is unchanged): the commissions, open ones first, then DONE (not yet reported), then PAID, then the
+blocks. Up / down, the wheel or pointing choose a row; the lines below say what is next. Cancel, View, F2 or a right click go back.
+
+- **State** (`PorQuests`, `src/GoldBox.Data/Por/`): block 8 pays for a cell of $4AA6 to $4ABF that is 254 and makes it 255. Cadorna's two, the
+  bishop's, the gate's, the castle's, the heir's, the auction's and the graveyard's have a cell for having been given.
+- **Told:** the other eight have none, so the clerk's text is read as it is printed in script 8 (`QuestLog`, one place name or word each) and
+  kept in the save's `qol.quests` section, `{"told": ["slums", …]}`. An older save has none: the clerk names the first three open ones at every
+  visit (`$A845`), so the list fills again from there.
+  Work done before it was asked for is not listed until the clerk pays for it.
+- **Counts:** the Slums $4ABB of 25, Kuto's Well $4A22 of 10, Podol Plaza $4A34 of 9 (64 while the auction is on: none shown), the Textile House
+  $4AE4 of 9 and its chief $4A75, Kovel Mansion $4A45 of 21 thieves. The Wealthy Area has no count, only cleared ($4AA8).
+
 ## Checked
+
+- Quests (s236), Client on Xvfb: the clerk's visit (`--area 8 --at 4,5,E`, Up) told of the first three; the page by keyboard, virtual pad and mouse.
 
 - The entry from the PDF (s235), Client on Xvfb. PoR's 1988 PDF: the offer, the page and its three sizes, the list, SIZE, BACK and
   the way back by keyboard, mouse and virtual pad; the picker by each of the three; a file that is no PDF and Curse's journal

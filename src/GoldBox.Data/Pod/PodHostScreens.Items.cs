@@ -30,7 +30,10 @@ public static partial class PodHostScreens
     public static void AttachItems(PodHooks hooks, PodProgram? program)
     {
         if (program is null)
+        {
+            AttachDqk(hooks);
             return;
+        }
         ItemWordsFrom(w => PodItemNames.Word(a => program.Program.Ds[a & 0xFFFF], w));
         AfterCombatProgramTexts = AfterCombatTextsOf(program); // the after-combat step's own texts (s183 lane X1)
         CastProgram = program; // the cast tpov_00bb:121c's texts and the spell names (s185 lane J)
@@ -80,12 +83,13 @@ public static partial class PodHostScreens
     {
         if (g.Recalc is not { } recalc)
             return null;
-        return PodSheet.Of(c, at => PodTownScreens.Text(recalc.D, at & 0xFFFF), g.Memory.GameMode,
+        var sheet = PodSheet.Of(c, at => g.IsDqk ? DqkSheetName(g, at) : PodTownScreens.Text(recalc.D, at & 0xFFFF), g.Memory.GameMode,
             x =>
             {
                 recalc.Stat(x, g.PartyModifier);
                 return recalc.Equipment(x.Record);
             }, x => recalc.Movement(x.Record, x.Items, x.Effects, 0), ItemName);
+        return g.IsDqk ? DqkSheet(g, c, sheet) : sheet;
     }
 
     /// <summary>
@@ -93,7 +97,7 @@ public static partial class PodHostScreens
     /// rules (<see cref="ViewRules"/> of <see cref="ViewRulesOf"/>). DS:82E2 (<see cref="PodGame.LastTraded"/>) becomes the
     /// member, as the program's <c>tpov_00aa:0c9d</c> sets it.
     /// </summary>
-    public static void View(PodGame g, PodProgram program)
+    public static void View(PodGame g, PodProgram? program)
     {
         if (g.Memory.Party?.Current is not { } who)
             return;
@@ -116,7 +120,7 @@ public static partial class PodHostScreens
     /// TRADE <see cref="PodCoinScreens.TradeMoney"/>, DROP / DEPOSIT <see cref="PodCoinScreens.DropMoney"/>, LAY and CURE
     /// <see cref="PodPaladin"/>; the page <see cref="PodSheet"/>.
     /// </summary>
-    public static ViewRules ViewRulesOf(PodGame g, PodProgram program, EclCharacter who) => new()
+    public static ViewRules ViewRulesOf(PodGame g, PodProgram? program, EclCharacter who) => new()
     {
         Member = who,
         Entries = c => PodItemsRules.ViewEntries(c, g.Memory.GameMode),
@@ -163,7 +167,7 @@ public static partial class PodHostScreens
     /// <c>tpov_00a1:0000</c> unless a special square is under it) is set, as the program's <c>tpov_00aa:1067</c> reads it
     /// (s186). Answers done.
     /// </summary>
-    public static bool FightView(PodGame g, PodProgram program, EclCharacter who)
+    public static bool FightView(PodGame g, PodProgram? program, EclCharacter who)
     {
         byte mode = g.Memory.GameMode;
         FightPage?.Invoke(true);
@@ -186,7 +190,7 @@ public static partial class PodHostScreens
     /// 5, s186): <see cref="ItemsPage(PodGame, EclCharacter, PodProgram?, ref bool, bool)"/> on the creature with its
     /// combat record's byte 2; an item's cast runs in the fight (<see cref="Fight.PodItemCast"/>). Answers done.
     /// </summary>
-    public static bool FightItems(PodGame g, PodProgram program, EclCharacter who)
+    public static bool FightItems(PodGame g, PodProgram? program, EclCharacter who)
     {
         bool done = false;
         byte mode = g.Memory.GameMode;
@@ -211,7 +215,7 @@ public static partial class PodHostScreens
 
     /// <summary>View's Lay (<c>tpov_00aa:3332</c>) or Cure (<c>tpov_00aa:3455</c>) for the paladin <paramref name="who"/>
     /// (<see cref="PodPaladin"/>): the pick, the entry, its line with a key wait.</summary>
-    private static void PaladinEntry(PodGame g, EclCharacter who, bool cure, PodProgram program)
+    private static void PaladinEntry(PodGame g, EclCharacter who, bool cure, PodProgram? program)
     {
         var calls = new PaladinCalls(g, program);
         var result = cure ? PodPaladin.Cure(who, calls) : PodPaladin.Lay(who, calls);
@@ -229,7 +233,7 @@ public static partial class PodHostScreens
         g.Player.WaitKey();
     }
 
-    private sealed class PaladinCalls(PodGame g, PodProgram program) : IPodPaladinCalls
+    private sealed class PaladinCalls(PodGame g, PodProgram? program) : IPodPaladinCalls
     {
         public EclCharacter? Picked { get; private set; }
 
@@ -284,12 +288,17 @@ public static partial class PodHostScreens
 
         public void Give(EclCharacter target, byte[] item)
         {
+            if (g.IsDqk)
+            {
+                target.Items.AddRange(DqkItems.Copies(members.FirstOrDefault(m => m.Items.Contains(item))?.Items ?? [item], item));
+                return;
+            }
             var copy = item.ToArray();
             copy[0x2A] = copy[0x2B] = copy[0x2C] = copy[0x2D] = 0; // the link +0x2A cleared
             target.Items.Add(copy);
         }
 
-        public void Remove(EclCharacter member, byte[] item) => member.Items.Remove(item);
+        public void Remove(EclCharacter member, byte[] item) => DqkBundles.Remove(member, item);
 
         public void Recalculate(EclCharacter target)
         {
@@ -319,6 +328,7 @@ public static partial class PodHostScreens
                 PodReady.Message.WrongClass => Say(program, CsWrongClass, "Wrong Class"),
                 PodReady.Message.AlreadyUsing => Say(program, CsAlreadyUsing, "already using ")
                     + (result.InTheWay is { } w ? ItemName(w) : ""),
+                PodReady.Message.WrongOrder or PodReady.Message.KenderOnly or PodReady.Message.ThiefLevel => DqkRefusal(g, result.Message),
                 _ => Say(program, CsHandsFull, "Your hands are full!"),
             };
             MessageRow(g, line); // tpov_00ec:1aac over the Items page
@@ -359,6 +369,11 @@ public static partial class PodHostScreens
     {
         public void ItemEffect(byte[] record, byte[] item, bool removed)
         {
+            if (g.IsDqk && !removed && item[0x3D] == DqkItems.StatueSpell)
+            {
+                DqkTurnsToStone(g, who);
+                return;
+            }
             g.Effects.ItemFlag = 1; // DS:AE80
             g.Effects.PodRun(item[0x3D], who, item, removed); // PoD tpov_00e2:00bd
         }
@@ -382,7 +397,15 @@ public static partial class PodHostScreens
 
     private sealed class UseCalls(PodGame g, EclCharacter who, byte[] item, PodProgram? program) : IPodUseCalls
     {
-        public bool IsScroll(byte[] item) => PodScroll.IsScroll(item);
+        public bool IsScroll(byte[] item) => PodScroll.IsScroll(who, item);
+
+        public byte PowerSpell(byte power)
+        {
+            if (power != 0x40 || g.Memory.PodGlobals[0x3B] == 0)
+                return DqkCamp.PowerSpell(power);
+            MessageRow(g, PodHostScreens.Text(g, "CombatMsg.NothingHappens", "Nothing happens")); // 0x5ED25
+            return 0;
+        }
 
         /// <summary>
         /// PoD <c>tpov_00aa:30f3</c>(kind 2, action 1, var more, var index = −1) with DS:AB3A = the scroll (read s186): the
@@ -393,7 +416,7 @@ public static partial class PodHostScreens
         public byte PickScrollSpell(byte[] item)
         {
             SpellNames ??= g.Content.ModuleSpellNames();
-            var rows = PodScrollLists.One(item, who, g.SpellLevel, _ => 0, (c, id) => c.HasEffect(id),
+            var rows = g.IsDqk ? DqkScrolls(g, DqkBundles.IsBundle(item) ? 7 : 2, who, item) : PodScrollLists.One(item, who, g.SpellLevel, _ => 0, (c, id) => c.HasEffect(id),
                 c => FightSpells.PodClassLevel(c, 0));
             if (rows.Count == 0)
                 return 0;
@@ -462,6 +485,6 @@ public static partial class PodHostScreens
             return true;
         }
         public void SpendScroll(EclCharacter user, byte[] item, byte spell) => PodScroll.Spend(user, item, spell);
-        public void RemoveItem(EclCharacter user, byte[] item) => user.Items.Remove(item);
+        public void RemoveItem(EclCharacter user, byte[] item) => DqkBundles.Remove(user, item);
     }
 }

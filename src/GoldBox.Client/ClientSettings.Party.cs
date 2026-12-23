@@ -29,6 +29,10 @@ public sealed partial class ClientSettings
     /// <summary>CHEATS (GBC): Quick off for the party after each fight.</summary>
     public bool QuickOffAfterFight { get; set; }
 
+    /// <summary>CHEATS (ours): no race's level limit in training and no race's class list in Create
+    /// (<see cref="GoldBox.Core.Game.RaceLimitCheat"/>, docs/party-tools.md section 3).</summary>
+    public bool IgnoreRaceLimits { get; set; }
+
     /// <summary>CHEATS (GBC): the PARTY TOOLS page's level up without a training hall.</summary>
     public bool ToolLevelUp { get; set; }
 

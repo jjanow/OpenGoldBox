@@ -31,14 +31,14 @@ public sealed partial class EffectHandlers
         {
             StatusText = null;
         }
-        if (c[0x1ED] is 6 or 7 or 8)
+        if (c.Pools[0x1ED] is 6 or 7 or 8)
             return;
-        c[0x1ED] = status;
-        c[0x1EE] = 0;
+        c.Pools[0x1ED] = status;
+        c.Pools[0x1EE] = 0;
         c.Hp = 0;
         RemoveEffectsHp0(c);
         Trigger(FightRules.TriggerHpZero, c, F);
-        if (c[0x1EE] == 0 && c[0x1ED] != 10)
+        if (c.Pools[0x1EE] == 0 && c.Pools[0x1ED] != 10)
             LeaveMap?.Invoke(c);
         Emit(c, EffectEvent.StatusDone);
     }
@@ -48,7 +48,9 @@ public sealed partial class EffectHandlers
     public string? StatusText { get; private set; }
 
     /// <summary>PoD's rolls of tpov_00e2 (the saving throw's dance test). Set by the PoD kit and the PoD camp.</summary>
-    public bool PodRolls { get; init; }
+    public bool PodRolls { get => _podRolls || Dqk; init => _podRolls = value; }
+
+    private readonly bool _podRolls;
 
     /// <summary>PoD: the effect of Otto's Irresistible Dance (spell 121's effect byte): its carrier fails every saving
     /// throw (tpov_00e2:12c9).</summary>
@@ -106,6 +108,8 @@ public sealed partial class EffectHandlers
                 Emit(c, EffectEvent.CastingLost);
                 FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast], KeepCastSpells);
                 rec[CombatRecord.SpellCast] = 0;
+                if (Dqk)
+                    PodCombatRows.EndActions(rec); // DQK 0x08F04: the turn ends too (0x247E1)
             }
         }
         if (c[InPlay] != 0)
@@ -144,7 +148,7 @@ public sealed partial class EffectHandlers
         if (f.AttackRoll == 20)
             f.AttackRoll = 100;
         Trigger(0x10, c, f);
-        bool hit = f.AttackRoll >= 0 && c[0x1F2] < f.AttackRoll + bonus;
+        bool hit = f.AttackRoll >= 0 && c.Pools[0x1F2] < f.AttackRoll + bonus;
         PodWeaponRollHigh = high && hit;
         return hit;
     }

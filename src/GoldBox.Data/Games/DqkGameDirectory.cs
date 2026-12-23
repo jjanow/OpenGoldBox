@@ -43,7 +43,7 @@ public sealed class DqkGameDirectory(string root) : IGameContent
     public IReadOnlyList<byte[]>? TreasureList(int disk, int id) => null;
 
     /// <summary>ITEMS.DAT, 128 × 16 bytes without a header, as Pools' ITEMS.</summary>
-    public BaseItemTable? ItemTypes() => Files.Read("ITEMS.DAT") is { } f ? new BaseItemTable(f) : null;
+    public BaseItemTable? ItemTypes() => Files.Read("ITEMS.DAT") is { } f ? new BaseItemTable(f).WithPodTypes() : null;
 
     public PorProgramData? Program() => null;
 

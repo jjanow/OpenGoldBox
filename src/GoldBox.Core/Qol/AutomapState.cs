@@ -9,28 +9,33 @@ namespace GoldBox.Core.Qol;
 public sealed record AutomapNote(string Id, string Text);
 
 /// <summary>
-/// What the automap holds for one 3D map (docs/automap.md): the squares seen and the squares stood on, as 16 × 16 bit
-/// sets (square (x, y) at y · 16 + x), whether the map was ever seen where the program allows its area map
+/// What the automap holds for one 3D map (docs/automap.md): the squares seen and the squares stood on, as bit sets of the
+/// map's size (16 × 16, the Dark Queen's 10 to 39 a side; square (x, y) at y · <see cref="Width"/> + x), whether the map was ever seen where the program allows its area map
 /// (<see cref="AreaMapAllowed"/>), and the player's notes by square.
 /// </summary>
-public sealed class AutomapMapRecord
+public sealed class AutomapMapRecord(int width = AreaMap.Size, int height = AreaMap.Size)
 {
-    public const int Squares = AreaMap.Size * AreaMap.Size;
+    /// <summary>The longest side a saved record may have.</summary>
+    public const int LongestSide = 255;
 
-    internal readonly bool[] SeenBits = new bool[Squares];
-    internal readonly bool[] VisitedBits = new bool[Squares];
+    public int Width { get; } = width;
+    public int Height { get; } = height;
+
+    internal readonly bool[] SeenBits = new bool[width * height];
+    internal readonly bool[] VisitedBits = new bool[width * height];
     internal readonly SortedDictionary<int, AutomapNote> NoteMap = [];
 
     /// <summary>The map was recorded at least once while the program's area map was allowed there ($49FB = 0).</summary>
     public bool AreaMapAllowed { get; internal set; }
 
-    public bool Seen(int x, int y) => AreaMap.InMap(x, y) && SeenBits[y * AreaMap.Size + x];
-    public bool Visited(int x, int y) => AreaMap.InMap(x, y) && VisitedBits[y * AreaMap.Size + x];
-    public AutomapNote? Note(int x, int y) => AreaMap.InMap(x, y) && NoteMap.TryGetValue(y * AreaMap.Size + x, out var n) ? n : null;
+    private bool In(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
+    public bool Seen(int x, int y) => In(x, y) && SeenBits[y * Width + x];
+    public bool Visited(int x, int y) => In(x, y) && VisitedBits[y * Width + x];
+    public AutomapNote? Note(int x, int y) => In(x, y) && NoteMap.TryGetValue(y * Width + x, out var n) ? n : null;
 
     /// <summary>The notes with their squares, by row then column.</summary>
     public IEnumerable<(int X, int Y, AutomapNote Note)> Notes =>
-        NoteMap.Select(p => (p.Key % AreaMap.Size, p.Key / AreaMap.Size, p.Value));
+        NoteMap.Select(p => (p.Key % Width, p.Key / Width, p.Value));
 
     public int SeenCount => SeenBits.Count(b => b);
 
@@ -189,6 +194,14 @@ public sealed class AutomapState
         return r;
     }
 
+    /// <summary>The map's record; a record of another size (another module's) is not this map's.</summary>
+    private AutomapMapRecord Get(AreaMap map)
+    {
+        if (!_maps.TryGetValue(map.Id, out var r) || (r.Width, r.Height) != (map.Width, map.Height))
+            _maps[map.Id] = r = new AutomapMapRecord(map.Width, map.Height);
+        return r;
+    }
+
     public bool IsEmpty
     {
         get
@@ -219,16 +232,16 @@ public sealed class AutomapState
     /// </summary>
     public void Record(AreaMap map, int x, int y, int facing, bool areaMapAllowed)
     {
-        if (map.Id < 0 || !AreaMap.InMap(x, y) || !Facing.IsCardinal(facing))
+        if (map.Id < 0 || !map.Contains(x, y) || !Facing.IsCardinal(facing))
             return;
         lock (_lock)
         {
-            var r = Get(map.Id);
+            var r = Get(map);
             if (areaMapAllowed)
                 r.AreaMapAllowed = true;
-            r.VisitedBits[y * AreaMap.Size + x] = true;
+            r.VisitedBits[y * r.Width + x] = true;
             foreach (var (sx, sy) in Sight(map, x, y, facing))
-                r.SeenBits[sy * AreaMap.Size + sx] = true;
+                r.SeenBits[sy * r.Width + sx] = true;
             Revision++;
         }
     }
@@ -250,14 +263,14 @@ public sealed class AutomapState
                 if (map.Wall(cx, cy, side) != 0)
                     continue;
                 int sx = cx + Facing.DeltaX(side), sy = cy + Facing.DeltaY(side);
-                if (AreaMap.InMap(sx, sy))
+                if (map.Contains(sx, sy))
                     seen.Add((sx, sy));
             }
             if (d == SightDepth || map.Wall(cx, cy, facing) != 0)
                 break;
             cx += Facing.DeltaX(facing);
             cy += Facing.DeltaY(facing);
-            if (!AreaMap.InMap(cx, cy))
+            if (!map.Contains(cx, cy))
                 break; // the view's wrap past the edge is not followed (another map's squares, in most areas)
         }
         return seen;
@@ -318,11 +331,11 @@ public sealed class AutomapState
     /// (doors and walls bound a room; the 16 × 16 map's edge too).</summary>
     public static List<(int X, int Y)> Room(AreaMap map, int x, int y)
     {
-        var seen = new bool[AreaMap.Size * AreaMap.Size];
+        var seen = new bool[map.Width * map.Height];
         var room = new List<(int, int)>();
         var todo = new Stack<(int X, int Y)>();
         todo.Push((x, y));
-        seen[y * AreaMap.Size + x] = true;
+        seen[y * map.Width + x] = true;
         while (todo.Count > 0)
         {
             var (cx, cy) = todo.Pop();
@@ -330,9 +343,9 @@ public sealed class AutomapState
             foreach (int f in new[] { Facing.North, Facing.East, Facing.South, Facing.West })
             {
                 int nx = cx + Facing.DeltaX(f), ny = cy + Facing.DeltaY(f);
-                if (!AreaMap.InMap(nx, ny) || seen[ny * AreaMap.Size + nx] || map.Wall(cx, cy, f) != 0)
+                if (!map.Contains(nx, ny) || seen[ny * map.Width + nx] || map.Wall(cx, cy, f) != 0)
                     continue;
-                seen[ny * AreaMap.Size + nx] = true;
+                seen[ny * map.Width + nx] = true;
                 todo.Push((nx, ny));
             }
         }
@@ -358,17 +371,23 @@ public sealed class AutomapState
         }
     }
 
-    /// <summary>Sets, replaces or (an empty ID and text) removes the note on a square of map <paramref name="id"/>.</summary>
-    public void SetNote(int id, int x, int y, string noteId, string text)
+    /// <summary>Sets, replaces or (an empty ID and text) removes the note on a square of map <paramref name="id"/>, a 16 × 16 one
+    /// unless it was recorded.</summary>
+    public void SetNote(int id, int x, int y, string noteId, string text) => SetNote(null, id, x, y, noteId, text);
+
+    /// <summary>The same on <paramref name="map"/>.</summary>
+    public void SetNote(AreaMap map, int x, int y, string noteId, string text) => SetNote(map, map.Id, x, y, noteId, text);
+
+    private void SetNote(AreaMap? map, int id, int x, int y, string noteId, string text)
     {
-        if (!AreaMap.InMap(x, y))
-            return;
         noteId = Clip(noteId, IdLength);
         text = Clip(text, TextLength);
         lock (_lock)
         {
-            var r = Get(id);
-            int k = y * AreaMap.Size + x;
+            var r = map is null ? Get(id) : Get(map);
+            if (x < 0 || y < 0 || x >= r.Width || y >= r.Height)
+                return;
+            int k = y * r.Width + x;
             if (noteId.Length == 0 && text.Length == 0)
                 r.NoteMap.Remove(k);
             else
@@ -390,7 +409,7 @@ public sealed class AutomapState
     /// <summary>
     /// The <c>qol.automap</c> section: <c>{"version": 1, "maps": {"20": {"seen": HEX, "visited": HEX,
     /// "areaMap": true, "notes": [{"x": 3, "y": 4, "id": "INN", "text": "..."}]}}}</c>; the bit sets as 64 hex digits
-    /// (square 0 the first digit's high bit). Version 2 adds <c>"areas"</c>, the stitched areas by script id
+    /// (square 0 the first digit's high bit; <c>"w"</c> and <c>"h"</c> beside them for a map that is not 16 × 16). Version 2 adds <c>"areas"</c>, the stitched areas by script id
     /// (<see cref="StitchedJson"/>); a version 1 section (no <c>"areas"</c>) loads with none. Null when nothing is
     /// recorded.
     /// </summary>
@@ -412,6 +431,8 @@ public sealed class AutomapState
                     ["visited"] = Hex(r.VisitedBits),
                     ["areaMap"] = r.AreaMapAllowed,
                 };
+                if ((r.Width, r.Height) != (AreaMap.Size, AreaMap.Size))
+                    (m["w"], m["h"]) = (r.Width, r.Height);
                 if (notes.Count > 0)
                     m["notes"] = notes;
                 maps[id.ToString(CultureInfo.InvariantCulture)] = m;
@@ -452,17 +473,20 @@ public sealed class AutomapState
             {
                 if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out int id) || value is not JsonObject m)
                     continue;
-                var r = Get(id);
+                int w = Int(m["w"]) ?? AreaMap.Size, h = Int(m["h"]) ?? AreaMap.Size;
+                if (w is < 1 or > AutomapMapRecord.LongestSide || h is < 1 or > AutomapMapRecord.LongestSide)
+                    continue;
+                var r = _maps[id] = new AutomapMapRecord(w, h);
                 ReadHex(m["seen"], r.SeenBits);
                 ReadHex(m["visited"], r.VisitedBits);
                 r.AreaMapAllowed = m["areaMap"] is JsonValue v && v.TryGetValue(out bool b) && b;
                 if (m["notes"] is JsonArray notes)
                     foreach (var n in notes)
-                        if (n is JsonObject o && Int(o["x"]) is { } x && Int(o["y"]) is { } y && AreaMap.InMap(x, y))
+                        if (n is JsonObject o && Int(o["x"]) is { } x && Int(o["y"]) is { } y && x >= 0 && y >= 0 && x < w && y < h)
                         {
                             string nid = Clip(Str(o["id"]), IdLength), text = Clip(Str(o["text"]), TextLength);
                             if (nid.Length > 0 || text.Length > 0)
-                                r.NoteMap[y * AreaMap.Size + x] = new AutomapNote(nid, text);
+                                r.NoteMap[y * w + x] = new AutomapNote(nid, text);
                         }
             }
         }
@@ -543,10 +567,11 @@ public sealed class AutomapState
 
     private static string Hex(bool[] bits)
     {
-        var c = new char[bits.Length / 4];
+        var c = new char[(bits.Length + 3) / 4];
+        int Bit(int k, int value) => k < bits.Length && bits[k] ? value : 0;
         for (int i = 0; i < c.Length; i++)
         {
-            int v = (bits[i * 4] ? 8 : 0) | (bits[i * 4 + 1] ? 4 : 0) | (bits[i * 4 + 2] ? 2 : 0) | (bits[i * 4 + 3] ? 1 : 0);
+            int v = Bit(i * 4, 8) | Bit(i * 4 + 1, 4) | Bit(i * 4 + 2, 2) | Bit(i * 4 + 3, 1);
             c[i] = "0123456789abcdef"[v];
         }
         return new string(c);
@@ -558,7 +583,7 @@ public sealed class AutomapState
         for (int i = 0; i < s.Length && i * 4 < bits.Length; i++)
         {
             int v = Convert.ToInt32(char.IsAsciiHexDigit(s[i]) ? s[i].ToString() : "0", 16);
-            for (int b = 0; b < 4; b++)
+            for (int b = 0; b < 4 && i * 4 + b < bits.Length; b++)
                 bits[i * 4 + b] = (v & (8 >> b)) != 0;
         }
     }

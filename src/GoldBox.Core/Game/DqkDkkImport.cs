@@ -6,8 +6,8 @@ namespace GoldBox.Core.Game;
 /// The Dark Queen of Krynn v1.1's import of a Death Knights character (docs/re/dqk-dkk-import.md; DQK.EXE file offsets): the record
 /// 0x33EC5, its caster part 0x35181, the effects 0x34858, the items 0x3497B, with the program's three number maps (0x34D51 item name
 /// words, 0x34E27 effects, 0x35003 spells) and its fight icon (0x3A4C1). Oracle: <c>tools/scripts/dqk_dkk_import_oracle.py</c>.
-/// Not here: the cap of the hit points at the most a class and level can roll (0x600FB; we cap no hit points), putting readied items
-/// of type 0x3A on again (0x5E515) and the statistics and class values after the load (0x0A7C2, 0x624E1) <c>[?]</c>.
+/// Not here: the cap of the hit points at the most a class and level can roll (0x600FB; we cap no hit points). The statistics and class values after the
+/// load are <see cref="Recalculations"/>; putting readied items of type 0x3A on again (0x5E515) needs a game: the host's <c>DqkCharacterLoad</c>.
 /// </summary>
 public static class DqkDkkImport
 {
@@ -161,4 +161,13 @@ public static class DqkDkkImport
         }
         return c;
     }
+
+    /// <summary>What follows the import: the statistics 0x0A7C2 and the class values 0x624E1. The program leaves the second out for a whole save (original-bugs.md).
+    /// The statistics once more, as her character page does before anything is seen: the armour and to-hit with items the class pass took off.</summary>
+    public static Action<EclCharacter> Recalculations(PodRecalc recalc, sbyte partyModifier = 0) => c =>
+    {
+        recalc.Stat(c, partyModifier);
+        recalc.Class(c);
+        recalc.Stat(c, partyModifier);
+    };
 }

@@ -14,7 +14,7 @@ knight in its place). Races, class combinations (0..16) and experience rows are 
 
 | Table | DS | Rows | Reader | Against DKoK |
 |---|---|---|---|---|
-| Spells | 27E9 | 22 x id, 1..127 (section 2) | 0x620DD and 60 more | other shape, ids moved |
+| Spells | 27E9 | 22 x id, 1..140 (section 2; names to 137) | 0x620DD and 60 more | other shape, ids moved |
 | Spell names | 25C7 | far pointer x id | 0x4CF2F | |
 | Item words | 3F55 | far pointer x word, 1..154 | 0xA1D3 | 125 words there |
 | Experience | 0852 | 0x4C x row + 4 x level, levels 2..18 | 0x62BC3 | equal up to DKoK's caps, none left |

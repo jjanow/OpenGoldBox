@@ -17,6 +17,9 @@ public static class PodAging
     /// <summary>DS:08E2: the age limit per race 0..7 (PoD's numbering, 5 = human).</summary>
     public static readonly ushort[] Limits = [0x640, 0x145, 0x20D, 0x20D, 0xC7, 0x78, 0x708, 0x106];
 
+    /// <summary>The Dark Queen of Krynn's (DS:58D8, 0x2252F), by her races 0..6.</summary>
+    public static readonly ushort[] DqkLimits = [0x640, 0x640, 0x145, 0x20D, 0x20D, 0xC7, 0x78];
+
     /// <summary>The ageing test of one creature (PoD <c>tpov_005f:03e1</c>); a race outside 0..7 reads past the table
     /// in the program (machine artifact by rule, s193: no race is outside 0..7 in play).</summary>
     public static SotsbAging.Verdict Test(EclCharacter c, CombatRecord rec)
@@ -24,9 +27,10 @@ public static class PodAging
         if ((sbyte)c[CreatureField.Status] >= 6 || rec[CombatRecord.NotParty] == 1)
             return SotsbAging.Verdict.None;
         int race = (sbyte)c[CreatureField.Race];
-        if (race < 0 || race >= Limits.Length)
+        var limits = ReferenceEquals(c.Layout, CreatureLayout.Dqk) ? DqkLimits : Limits;
+        if (race < 0 || race >= limits.Length)
             return SotsbAging.Verdict.None;
-        ushort age = c.Word(CreatureField.Age), limit = Limits[race];
+        ushort age = c.Word(CreatureField.Age), limit = limits[race];
         return limit < age ? SotsbAging.Verdict.Dies : (ushort)(limit - 10) < age ? SotsbAging.Verdict.Warning : SotsbAging.Verdict.None;
     }
 

@@ -31,16 +31,16 @@ public sealed class PodClassChange(Func<int, byte> ds)
     private static sbyte S(byte b) => unchecked((sbyte)b);
 
     /// <summary>PoD <c>tpov_0102:0bf2</c>: the record is a human's (race 0xAD = 5).</summary>
-    public static bool IsHuman(byte[] r) => r[Race] == Human;
+    public static bool IsHuman(PodRecordView r) => r.IsHuman;
 
     /// <summary>PoD <c>tpov_0102:0af3</c>: a human's first old class k (0..5; 6 when 0x158..0x15D are all 0) whose old
     /// level 0x158 + k is not 0; 0x11 otherwise.</summary>
-    public static int OldClass(byte[] r) => First(r, 0x158);
+    public static int OldClass(PodRecordView r) => First(r, 0x158);
 
     /// <summary>PoD <c>tpov_0102:0b4a</c>: the same over the levels 0x151 + k.</summary>
-    public static int CurrentClass(byte[] r) => First(r, 0x151);
+    public static int CurrentClass(PodRecordView r) => First(r, 0x151);
 
-    private static int First(byte[] r, int at)
+    private static int First(PodRecordView r, int at)
     {
         if (!IsHuman(r))
             return None;
@@ -52,7 +52,7 @@ public sealed class PodClassChange(Func<int, byte> ds)
 
     /// <summary>PoD <c>tpov_0102:0ba1</c>: a human's first level byte 0x151 + k that is not 0 (k up to 6); 0 for
     /// another race.</summary>
-    public static byte CurrentLevel(byte[] r)
+    public static byte CurrentLevel(PodRecordView r)
     {
         if (!IsHuman(r))
             return 0;
@@ -68,7 +68,7 @@ public sealed class PodClassChange(Func<int, byte> ds)
     /// current class 0x11 reading past the table) is 15 or more; every ability the new class needs at 9 or more is 17 or
     /// more; the alignment 0x167 is one of the new class's (DS:70F5 + 10 × class). Abilities: the bytes 0x10 + 2 × i.
     /// </summary>
-    public bool Qualifies(byte[] r, int cls)
+    public bool Qualifies(PodRecordView r, int cls)
     {
         int cur = CurrentClass(r);
         bool ok = (byte)cls != (byte)cur;
@@ -90,7 +90,7 @@ public sealed class PodClassChange(Func<int, byte> ds)
 
     /// <summary>The classes the list offers under its heading: the race's (DS:6F57 + 14 × race, a signed count) that
     /// <see cref="Qualifies"/>, in order.</summary>
-    public IReadOnlyList<int> Choices(byte[] r)
+    public IReadOnlyList<int> Choices(PodRecordView r)
     {
         int row = ClassesByRace + S(r[Race]) * 14;
         var list = new List<int>();
@@ -144,8 +144,8 @@ public sealed class PodClassChange(Func<int, byte> ds)
     /// </summary>
     public static int Change(EclCharacter c, int cls, Action<EclCharacter> recalc, Func<byte, byte> classMask)
     {
-        var r = c.Record;
-        r.AsSpan(0x172, 4).Clear();
+        PodRecordView r = c.Record;
+        r.Clear(0x172, 4);
         r[0x168] = 2;
         byte level = CurrentLevel(r);
         r[0x158 + S((byte)CurrentClass(r))] = level;
@@ -153,9 +153,9 @@ public sealed class PodClassChange(Func<int, byte> ds)
         r[0x138] = 1;
         r[0x151 + S((byte)CurrentClass(r))] = 0;
         r[0x151 + cls] = 1;
-        r.AsSpan(0x15F, 7).Clear();
-        r.AsSpan(0x17D, 0x1B).Clear();
-        r.AsSpan(0x1E, 0x8D).Clear();
+        r.Clear(0x15F, 7);
+        r.Clear(0x17D, 0x1B);
+        r.Clear(0x1E, 0x8D);
         if (cls == 0)
             r[0x17D] = 1;
         else if (cls == 5)
@@ -167,7 +167,7 @@ public sealed class PodClassChange(Func<int, byte> ds)
             r[0xC7] = 1;
         }
         r[0xAE] = (byte)cls;
-        r.AsSpan(0x1E, 0x8D).Clear();
+        r.Clear(0x1E, 0x8D);
         recalc(c);
         foreach (var it in c.Items)
             if ((classMask(it[0x2E]) & r[0x17B]) == 0 && it[0x36] == 0)

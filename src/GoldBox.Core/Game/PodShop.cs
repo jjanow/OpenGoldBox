@@ -81,19 +81,19 @@ public static class PodShop
     /// </summary>
     public static BuyResult Buy(EclCharacter c, ref uint poolPlatinum, ushort price, Func<bool> copy)
     {
-        ushort member = c.Word(Platinum);
+        ushort member = c.Pools.Word(Platinum);
         if (member >= price)
         {
             if (!copy())
                 return BuyResult.Refused;
-            c.SetWord(Platinum, (ushort)(member - price));
+            c.Pools.SetWord(Platinum, (ushort)(member - price));
             return BuyResult.Bought;
         }
         if (unchecked((int)(poolPlatinum + member)) < price) // a signed 32-bit sum: a pool of 2^31 or more never pays
             return BuyResult.NotEnoughMoney;
         if (!copy())
             return BuyResult.Refused;
-        c.SetWord(Platinum, 0);
+        c.Pools.SetWord(Platinum, 0);
         poolPlatinum = unchecked(poolPlatinum - (uint)(price - member));
         return BuyResult.Bought;
     }
@@ -130,7 +130,7 @@ public static class PodShop
     /// +0x3D and +0x3E.
     /// </summary>
     public static bool Refuses(EclCharacter c, byte[] item, bool stack) =>
-        Refuses(c, item, stack, c.Record[ItemCount], c.Word(CarriedWeight));
+        Refuses(c, item, stack, c.PoolsRecord[ItemCount], c.Pools.Word(CarriedWeight));
 
     /// <summary>The same test on another record's item count and weight (Death Knights <c>tpov_0092:2a0a</c>).</summary>
     public static bool Refuses(EclCharacter c, byte[] item, bool stack, byte count, ushort weight)
@@ -165,9 +165,10 @@ public static class PodShop
     /// </summary>
     public static void Recount(EclCharacter c)
     {
-        c.Record[ItemCount] = (byte)c.Items.Count;
+        var carried = c.PoolsRecord.IsDqk ? [.. DqkBundles.Top(c.Items)] : c.Items; // a bundle's scrolls hang off it
+        c.PoolsRecord[ItemCount] = (byte)carried.Count;
         ushort w = 0;
-        foreach (var it in c.Items)
+        foreach (var it in carried)
         {
             ushort iw = (ushort)(it[0x37] | it[0x38] << 8);
             if (it[0x39] != 0)
@@ -175,7 +176,7 @@ public static class PodShop
             w = unchecked((ushort)(w + iw));
         }
         for (int k = 0; k < 3; k++)
-            w = unchecked((ushort)(w + c.Word(Platinum + 2 * k)));
-        c.SetWord(CarriedWeight, w);
+            w = unchecked((ushort)(w + c.Pools.Word(Platinum + 2 * k)));
+        c.Pools.SetWord(CarriedWeight, w);
     }
 }

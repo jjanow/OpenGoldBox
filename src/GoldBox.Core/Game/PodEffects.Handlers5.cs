@@ -21,7 +21,7 @@ public sealed partial class PodEffects
                 if (!removed)
                 {
                     var o = TakeOther(c)!;
-                    if (Calls.Distance(c, o) < 2 && (o[0x1A4] & 8) != 0)
+                    if (Calls.Distance(c, o) < 2 && (o.Pools[0x1A4] & 8) != 0)
                         Damage = (short)(Damage + Calls.Roll1276(c, 4));
                 }
                 return true;
@@ -37,15 +37,15 @@ public sealed partial class PodEffects
                 return true;
             case "2af7": // PoD tpov_007c:2af7 (0x6E), removed only: byte 0xAF := tpov_0102:1276(3) div 5 + 1
                 if (removed)
-                    c[0xAF] = (byte)(Calls.Roll1276(c, 3) / 5 + 1);
+                    c.Pools[0xAF] = (byte)(Calls.Roll1276(c, 3) / 5 + 1);
                 return true;
             case "2b2a": // PoD tpov_007c:2b2a (0x6F), removed only: a control byte 0xB3 → 0 with autocombat off; combat record +0x0F := 0
                 if (removed)
                 {
-                    if (c[0x147] == 0xB3)
+                    if (c.Pools[0x147] == 0xB3)
                     {
-                        c[0x147] = 0;
-                        c[0x1F0] = 0;
+                        c.Pools[0x147] = 0;
+                        c.Pools[0x1F0] = 0;
                     }
                     Combat(c)[0x0F] = 0;
                 }
@@ -81,13 +81,13 @@ public sealed partial class PodEffects
     {
         if (removed)
         {
-            if (c[0x147] == 0xB3)
-                c[0x147] = 0;
-            c[0x1EF] = node[3];
+            if (c.Pools[0x147] == 0xB3)
+                c.Pools[0x147] = 0;
+            c.Pools[0x1EF] = node[3];
             return;
         }
-        c[0x1F0] = 1;
-        c[0x147] = c[0x147] < 0x80 || c[0x147] == 0xB3 ? (byte)0xB3 : (byte)0xB2;
+        c.Pools[0x1F0] = 1;
+        c.Pools[0x147] = c.Pools[0x147] < 0x80 || c.Pools[0x147] == 0xB3 ? (byte)0xB3 : (byte)0xB2;
         var r = Combat(c);
         r.Target = null;
         byte x = Calls.MapX(c);
@@ -95,7 +95,7 @@ public sealed partial class PodEffects
         byte z = Calls.MapIcon(c);
         Calls.DrawIcon(x, y, 0xFF, 0xFF, z);
         r.Target = Combatant(CellA6E8);
-        c[0x1EF] = (byte)(r.Target![0x1EF] ^ 1);
+        c.Pools[0x1EF] = (byte)(r.Target!.Pools[0x1EF] ^ 1);
     }
 
     /// <summary>PoD tpov_007c:2b79 (0x70, Fire Shield): the attacker (the current character) within 1: the damage doubled;

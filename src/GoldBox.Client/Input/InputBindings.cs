@@ -94,6 +94,8 @@ public enum GameAction
     /// <summary>QoL WEAPON SETS (ours, off = original; user s86): the fight menu's FIRE (its hotkey F works anyway, as
     /// every menu letter); read only on the main fight menu while FIRE is shown.</summary>
     FightFire,
+    /// <summary>Ours, in a fight: the messages so far (<see cref="Screens.CombatLogScreen"/>).</summary>
+    CombatLog,
 }
 
 /// <summary>The input device a binding or an input event belongs to.</summary>
@@ -212,6 +214,8 @@ public sealed class InputBindings
         // QoL WEAPON SETS: FIRE on the fight menu. F is its menu letter (free in the program's menu); the pad's X is read
         // by no fight screen (the party Items page's X, ITEM DETAILS, is outside the fight menu).
         b.Set(GameAction.FightFire, ["F"], ["X"]);
+        // COMBAT LOG: F4, no key of any fight menu, and Start (the command line's View), which no fight screen reads.
+        b.Set(GameAction.CombatLog, ["F4"], ["Start"]);
         return b;
     }
 
@@ -274,13 +278,18 @@ public sealed class InputBindings
     public IEnumerable<GameAction> ActionsFor(InputDevice device, string name) =>
         Actions.Where(kv => (device == InputDevice.Keyboard ? kv.Value.Keys : kv.Value.Buttons).Contains(name)).Select(kv => kv.Key);
 
-    /// <summary>Fills actions missing from a saved file with their defaults (a newer Client may add actions).</summary>
+    /// <summary>Fills actions missing from a saved file with their defaults (a newer Client may add actions),
+    /// less the keys and buttons the file already has on an action of the same screen: the player's own choice stands.</summary>
     private void CompleteFrom(InputBindings defaults)
     {
         Remap ??= [];
         foreach (var (a, b) in defaults.Actions)
             if (!Actions.ContainsKey(a))
-                Actions[a] = new Binding { Keys = [.. b.Keys], Buttons = [.. b.Buttons] };
+                Actions[a] = new Binding
+                {
+                    Keys = [.. b.Keys.Where(k => BindingConflicts.With(this, a, InputDevice.Keyboard, k).Count == 0)],
+                    Buttons = [.. b.Buttons.Where(k => BindingConflicts.With(this, a, InputDevice.Gamepad, k).Count == 0)],
+                };
     }
 
     private static readonly JsonSerializerOptions Json = new()

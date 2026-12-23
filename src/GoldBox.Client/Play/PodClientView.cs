@@ -14,12 +14,23 @@ namespace GoldBox.Client.Play;
 /// (<see cref="ScreenPalette.LoadVga"/>, kept in step each frame). PoD's empty <c>skyColours</c> never reaches the EGA
 /// backdrop rule: the generic view path does not run for PoD.
 /// </summary>
-public sealed class PodClientView
+public sealed class PodClientView : IVgaView
 {
     /// <summary>The view's top-left pixel (the program's 3D screen).</summary>
     public const int X = 24, Y = 24;
 
     public PodViewScreen Screen { get; }
+
+    public VgaPalette Colours => Screen.Palette;
+
+    /// <summary>DS:7D08[$003A] (<see cref="PodViewRedraw.OutdoorPictures"/>; a $003A past the table is the program data after it: machine
+    /// artifact, s193; none).</summary>
+    public int? OverlandPicture(PodGame game)
+    {
+        int k = game.Memory.PodGlobals[PodViewRedraw.OutdoorPictureByte];
+        return k < PodViewRedraw.OutdoorPictures.Length ? PodViewRedraw.OutdoorPictures[k] : null;
+    }
+
     private readonly ScreenPalette? _palette;
     private readonly Func<string, int, byte[]?>? _block;
     private int _wallSet = -1, _borders = -1;

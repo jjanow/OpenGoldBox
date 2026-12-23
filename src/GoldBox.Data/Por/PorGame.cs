@@ -74,6 +74,8 @@ public sealed partial class PorGame
     /// The effect engine outside a fight (DS:49F3 ≠ 5): the effect timeout's removals (0x2AF10) run their handlers here.
     /// </summary>
     public EffectHandlers OutsideEffects { get; }
+    /// <summary>The class pass that gives a feeblemind's spell slots back (<see cref="EffectHandlers.ClassPass"/>): Curse and Silver Blades.</summary>
+    public Action<EclCharacter>? ClassPass { get; }
     /// <summary>The fight's tables (the program's and the item types), or null when one is not found.</summary>
     public FightKit? Kit { get; }
     /// <summary>SotSB: <see cref="Kit"/> when it is SotSB's, else the kit <see cref="GoldBox.Data.Sotsb.SotsbFight.Kit"/> builds from the
@@ -137,6 +139,14 @@ public sealed partial class PorGame
                     Vm.Diagnostics.Add("(b) a host without that part (a module run): Curse's class recalculation tpov_00fe:03c6 needs its program (--cotab DIR); skipped");
             };
         FightKit.WireLevels(OutsideEffects, kit?.LevelTables, cotabClassRecalc, cotabThiefSkills);
+        // The end of a feeblemind gives the spell slots back (s236): Curse's or Silver Blades' class pass, set on the VM later.
+        if (content.Game == GameProfiles.Sotsb)
+            ClassPass = c => Vm.SotsbClassRecalc?.Invoke(c);
+        else if (kit is { Program: FightProgram.Cotab, Cok: false })
+            ClassPass = c => Vm.CotabClassRecalc?.Invoke(c);
+        OutsideEffects.ClassPass = ClassPass;
+        if (kit is not null)
+            kit.ClassPass = ClassPass;
         // The VM is built on a forwarding host first: the chain needs the loop, the loop needs the VM.
         var front = new ForwardingHost
         {

@@ -227,7 +227,7 @@ public sealed partial class FightSpells
 
     /// <summary>The text a spell routine passes to the resolution: PoD's own (<see cref="PodSpellTexts"/>), SotSB's own line (<see cref="SotsbEffectTexts.ForSpell"/>,
     /// "is " + its effect word), else Curse's / PoR's by id.</summary>
-    private string? SpellText(int spell) => Pod && PodSpellTexts.TryGetValue(spell, out var pod) ? pod
+    private string? SpellText(int spell) => Dqk ? DqkSpellText(spell) : Pod && PodSpellTexts.TryGetValue(PodId(spell), out var pod) ? pod
         : Sotsb ? SotsbEffectTexts.ForSpell(spell) : Dkk ? DkkSpellText(spell)
         : Cotab && !Pod ? EffectTexts.ForCotabSpell(spell, Cok) : EffectTexts.ForSpell(spell);
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a player download of OpenGoldBox for one platform (used by the release workflow; runs locally too).
+"""Build a player download of OpenGoldBox for one platform (used by the release script and the Mac workflow).
 
     python3 tools/scripts/package_release.py --rid linux-x64 --version 1.0.0 [--out dist]
 

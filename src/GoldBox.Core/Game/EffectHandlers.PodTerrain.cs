@@ -96,7 +96,7 @@ public sealed partial class EffectHandlers : IPodTerrainCalls
             if (kind == CombatMap.PodStinkingCloud)
             {
                 Cells.Spell = 0x22;
-                if (c.Record[PodTerrainSkip] == 0 && FindEffect(c, 0x1F) is null && (c.Record[PodKindByte] & 0x18) == 0)
+                if (c.PoolsRecord[PodTerrainSkip] == 0 && FindEffect(c, 0x1F) is null && !(Dqk && FindEffect(c, 143) is not null) && (c.PoolsRecord[PodKindByte] & 0x18) == 0)
                 {
                     bool saved = calls.Save(c, 0, 0);
                     if (saved)
@@ -122,7 +122,7 @@ public sealed partial class EffectHandlers : IPodTerrainCalls
             else if (kind == CombatMap.PodCloudkill)
             {
                 Cells.Spell = 0x5B;
-                if (c[InPlay] != 0 && (c.Record[PodKindByte] & 0x10) == 0)
+                if (c[InPlay] != 0 && (c.PoolsRecord[PodKindByte] & 0x10) == 0)
                 {
                     byte level = c[CreatureField.LevelHighest];
                     if (level <= 4 || (level == 5 && !calls.Save(c, 0, -4)) || (level == 6 && !calls.Save(c, 0, 0)))
@@ -152,6 +152,11 @@ public sealed partial class EffectHandlers : IPodTerrainCalls
             }
         }
         PodInTerrain = false;
+        if (Dqk && DqkOnAcid(c)) // 0x08399 asks nothing else: also of one the cloud has just felled
+        {
+            F.DamageFlags = 0; // 0x083A0: BEBD = 0x100, a bit above the low byte that nothing asks for
+            calls.Damage(c, Dice(1, 6));
+        }
     }
 
     // ---- IPodTerrainCalls on this engine ------------------------------------------------------------------------------

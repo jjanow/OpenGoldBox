@@ -19,6 +19,9 @@ public static class DkkTurnUndead
     /// <summary>Levels: cleric byte 0x45, paladin byte 0x48.</summary>
     public const int Cleric = 0, Paladin = 3;
 
+    /// <summary>The deity whose clerics turn as if two levels higher.</summary>
+    public const int StrongerDeity = 2;
+
     /// <summary>The gate's level test: a cleric level above 0, or a paladin level above 2 (both signed).</summary>
     public static bool Turns(EclCharacter c) =>
         (sbyte)c[CreatureField.Levels + Cleric] > 0 || (sbyte)c[CreatureField.Levels + Paladin] > PaladinLag;
@@ -33,7 +36,7 @@ public static class DkkTurnUndead
         int paladin = (sbyte)cleric[CreatureField.Levels + Paladin] - PaladinLag;
         if (level < paladin)
             level = (sbyte)paladin;
-        if (cleric[CreatureField.Deity] == 2)
+        if (cleric[CreatureField.Deity] == StrongerDeity)
             level = (sbyte)(level + 2);
         if (level > 8)
             level = (sbyte)(level < 14 ? 9 : 10);

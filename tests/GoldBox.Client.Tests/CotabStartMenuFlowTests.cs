@@ -160,7 +160,7 @@ public class CotabStartMenuFlowTests
         r.Flow.Run();
         Assert.True(r.Quit);
         Assert.Equal(2, r.Flow.Party.Members.Count);
-        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "NEW NAME FOR CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
         Assert.True(File.Exists(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('C'))));
         // Exit asked once: Save's slot menu and Exit's question are the only choices.
         Assert.Equal(2, r.Asked.OfType<ChoiceRequest>().Count()); // the save slot, Exit
@@ -285,8 +285,8 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(0);
         r.Answers.Enqueue(0);
         r.Flow.Run();
-        Assert.Equal(9, Shown(r).Count);
-        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
+        Assert.Equal(10, Shown(r).Count);
+        Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "NEW NAME FOR CHARACTER", "VIEW CHARACTER", "DELETE CHARACTER", "SAVE CURRENT GAME", "BEGIN ADVENTURING", "EXIT"], Shown(r));
         var first = Picks(r).First();
         Assert.Equal(files, first.Rows.Count);
         Assert.Single(r.Flow.Party.Members);
@@ -343,6 +343,33 @@ public class CotabStartMenuFlowTests
         r.Flow.Run();
         Assert.True(r.Quit);
         Assert.True(File.Exists(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('A'))));
+    }
+
+    /// <summary>NEW NAME (ours, ALL-Q8): the saved game has the new name, one made before keeps the old, and so does the roster's file.</summary>
+    [CotabDataFact]
+    public void A_renamed_member_is_saved_under_the_new_name()
+    {
+        using var r = Start();
+        Roster(r, 0, 1);
+        r.Answers.Enqueue(HallEntry.Add);
+        r.Answers.Enqueue(0);
+        r.Answers.Enqueue(new ListAnswer(PickRequest.RowChosen, 0));
+        r.Answers.Enqueue(new ListAnswer(1, 0));
+        r.Answers.Enqueue(HallEntry.Save);
+        r.Answers.Enqueue(1); // a save made before
+        r.Answers.Enqueue(HallEntry.Rename);
+        r.Answers.Enqueue("Sir Test");
+        r.Answers.Enqueue(HallEntry.Save);
+        r.Answers.Enqueue(2);
+        r.Answers.Enqueue(HallEntry.Exit);
+        r.Answers.Enqueue(0);
+        string folder = r.Flow.Cotab!.RosterFolder;
+        var files = Directory.GetFiles(folder).Order().ToList();
+        r.Flow.Run();
+        Assert.Equal("SIR TEST", Assert.Single(r.Flow.Party.Members).Name);
+        Assert.DoesNotContain("SIR TEST", File.ReadAllText(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('B'))));
+        Assert.Contains("SIR TEST", File.ReadAllText(Path.Combine(r.Saves, GoldBox.Data.Module.Por.PorEngineSave.FileName('C'))));
+        Assert.Equal(files, Directory.GetFiles(folder).Order());
     }
 
     /// <summary>
@@ -811,7 +838,7 @@ public class CotabStartMenuFlowTests
         r.Answers.Enqueue(HallEntry.Begin); // Begin (Create, Drop, Modify, View, Add, Remove, Save, Begin, Exit)
         var begin = Assert.Throws<HallBeginLoadedException>(() => r.Flow.Run());
         Assert.Equal(["CREATE CHARACTER", "ADD CHARACTER", "LOAD SAVED GAME", "EXIT"], [.. r.Asked.OfType<PartyMenuRequest>().First().Items.Select(i => i.Name)]);
-        Assert.Equal("BEGIN ADVENTURING", Shown(r)[7]);
+        Assert.Equal("BEGIN ADVENTURING", Shown(r)[8]);
         Assert.NotSame(hall, begin.Game);
         Assert.Same(r.Game, begin.Game);
         Assert.Equal(4, begin.Mode);

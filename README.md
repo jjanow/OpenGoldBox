@@ -42,7 +42,7 @@ The OPTIONS page: player preferences and the Companion's tools, each with its ex
 
 ## Status
 
-**6.0: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
+**6.1: Pool of Radiance, Curse of the Azure Bonds, Secret of the Silver Blades, Pools of Darkness, Champions of
 Krynn and Death Knights of Krynn**, all six playing in one shell, from the introduction to the ending, all reached from
 one main menu that finds your games. The character manager carries a party through the first four, one game to the next,
 and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Frontier games follow.
@@ -68,11 +68,12 @@ and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Fron
   expires, a text routine that hangs on long strings, wrapping money and item counts, and more) are fixed. Each is
   listed in [docs/re/original-bugs.md](docs/re/original-bugs.md).
 - **Options** on the controls screen's OPTIONS page, where the highlighted option's full explanation shows under the
-  list: an automap with notes and PNG export, combat information and a party HUD, a save list with more slots,
+  list: an automap with notes and PNG export, combat information, a combat log to scroll back (F4) and a party HUD, a save list with more slots,
   backups and autosave, stored spell sets, item details and sorting, display scaling (Scale2x/3x, smooth, shrink to
   fit), a readable font, a journal of the entries the game names (shown in the game from your own PDF of the printed
   journal), training that keeps extra experience, extra key bindings, a pad selector, and the
-  Gold Box Companion's party tools and debug tools (off by default). Specs: [docs/automap.md](docs/automap.md),
+  Gold Box Companion's party tools, a cheat that ignores race limits and debug tools (off by default). Characters can be
+  given a new name in the training hall. Specs: [docs/automap.md](docs/automap.md),
   [docs/saves-qol.md](docs/saves-qol.md), [docs/info-panels.md](docs/info-panels.md),
   [docs/party-tools.md](docs/party-tools.md), [docs/journal.md](docs/journal.md),
   [docs/debug-tools.md](docs/debug-tools.md).

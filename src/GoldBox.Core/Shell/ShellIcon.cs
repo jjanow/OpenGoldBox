@@ -56,4 +56,7 @@ public sealed record ShellIconPage(EclCharacter Character, byte[] OldRecord, IRe
 {
     /// <summary>The word to light (another menu has opened), or null: as it was.</summary>
     public int? Lit { get; init; }
+
+    /// <summary>The page is a grid of this many whole figures (<see cref="ShellFigure"/>); 0: the old and the new icon.</summary>
+    public int Figures { get; init; }
 }

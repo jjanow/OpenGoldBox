@@ -18,12 +18,11 @@ public readonly record struct PodPageDraw(int Col, int Row, int Colour, string? 
     /// with the flag <paramref name="ecSuffix"/> after it.</summary>
     public static void Name(List<PodPageDraw> d, EclCharacter c, int col, int row, bool suffix, byte mode, string ecSuffix)
     {
-        var r = c.Record;
         int colour = PodSheet.NameColour(c, mode);
-        string name = System.Text.Encoding.Latin1.GetString(r, 1, r[0]);
+        string name = c.Name;
         d.Add(new(col, row, colour, name));
         if (suffix)
-            d.Add(new((byte)(col + r[0]), row, colour, ecSuffix));
+            d.Add(new((byte)(col + name.Length), row, colour, ecSuffix));
     }
 
     /// <summary>The engine's page cells (<see cref="ShellSheetPage"/>) as drawing steps: the outer frame, then the texts.</summary>

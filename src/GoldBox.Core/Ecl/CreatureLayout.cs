@@ -146,6 +146,10 @@ public sealed class CreatureField
     /// <summary>The byte after <see cref="CreatureTypeFlags"/>: bit 0 tested by the dragon bane effects (CoK 0x140).</summary>
     public static readonly CreatureField TypeByte = new("krynn.type_byte");
     public static readonly CreatureField MagicResistance = new("krynn.magic_resistance"); // CoK 0x187, signed
+    /// <summary>The highest level reached in each class (Pools 0x15F, Dark Queen 0x9E), what a restoration gives back.</summary>
+    public static readonly CreatureField LevelsHighest = new("levels_highest");
+    /// <summary>The highest experience reached (Pools 0x176, Dark Queen 0x48), u32.</summary>
+    public static readonly CreatureField ExperienceHighest = new("xp_highest");
 }
 
 /// <summary>Element <see cref="Index"/> of a creature field (0 for a scalar field). <c>CreatureField</c> converts to it.</summary>
@@ -725,6 +729,7 @@ public sealed class CreatureLayout
         [CreatureField.Reserved86] = S(0x149, 2),     // import: SotSB 0x101
         [CreatureField.Levels] = S(0x151, 7),         // import: SotSB 0x10B–0x11E → 0x14B (20 bytes: money words, levels, old levels)
         [CreatureField.LevelsOld] = S(0x158, 7),      // import: SotSB 0x118; the human test reads 0x158 + i, i = 0..6
+        [CreatureField.LevelsHighest] = S(0x15F, 7),  // PodRestoration
         [CreatureField.Gender] = S(0x166),            // import: SotSB 0x11F–0x129 → 0x166 (11 bytes)
         [CreatureField.Alignment] = S(0x167),
         [CreatureField.BaseAttacks] = S(0x168, 2),
@@ -734,6 +739,7 @@ public sealed class CreatureLayout
         [CreatureField.AcBase] = S(0x170),
         [CreatureField.RandomByte] = S(0x171),        // import: SotSB 0x12B–0x12F → 0x171 (5 bytes)
         [CreatureField.Experience] = S(0x172, 4),
+        [CreatureField.ExperienceHighest] = S(0x176, 4), // PodRestoration
         [CreatureField.HpHighest] = S(0x17A),         // the level drain tpov_007c:24f9
         [CreatureField.ItemUsability] = S(0x17B),     // import: SotSB 0x130–0x138 → 0x17B (9 bytes)
         [CreatureField.HpRolled] = S(0x17C),          // the import adds the HP recount's loss here (:1503)
@@ -784,6 +790,7 @@ public sealed class CreatureLayout
         [CreatureField.ReadiedPointers] = S(0x00C, 52),
         [CreatureField.CombatPointer] = S(0x040, 4),
         [CreatureField.Experience] = S(0x044, 4),     // ADDEXP 0x434A0
+        [CreatureField.ExperienceHighest] = S(0x048, 4), // this and the fields marked "import": Death Knights' byte moved by 0x33EC5 (DqkDkkImport.Moves)
         [CreatureField.Steel] = S(0x04C, 2),          // window 0x14B-0x150, ROB 0x4150F
         [CreatureField.Gems] = S(0x04E, 2),
         [CreatureField.Jewelry] = S(0x050, 2),
@@ -802,6 +809,7 @@ public sealed class CreatureLayout
         [CreatureField.Abilities] = S(0x079, 6, 2),
         [CreatureField.StrengthExceptional] = S(0x084),      // the sheet 0x5D5AB: drawn beside the current strength 0x79
         [CreatureField.StrengthExceptionalPermanent] = S(0x085),
+        [CreatureField.SpellPrepHours] = S(0x086),    // import: Death Knights 0x1E
         [CreatureField.Thac0Base] = S(0x087),
         [CreatureField.CureDiseaseUses] = S(0x088),
         [CreatureField.HpMax] = S(0x089),             // window 0xB2
@@ -812,6 +820,7 @@ public sealed class CreatureLayout
         [CreatureField.LevelAtChange] = S(0x092),
         [CreatureField.ThiefSkills] = S(0x093, 8),    // window 0x13B-0x142
         [CreatureField.Npc] = S(0x09B),               // ADDNPC 0x43388
+        [CreatureField.LevelsHighest] = S(0x09E, 7),  // import: 0x4D; the restoration compares it with 0xA5 (ov09, ov10)
         [CreatureField.Levels] = S(0x0A5, 7),         // window 0x151-0x157: cleric, knight, fighter, paladin, ranger, mage, thief
         [CreatureField.LevelsOld] = S(0x0AC, 7),      // window 0x158-0x15E
         [CreatureField.BaseAttacks] = S(0x0B3, 2),
@@ -819,11 +828,17 @@ public sealed class CreatureLayout
         [CreatureField.BaseSides] = S(0x0B7, 2),
         [CreatureField.BaseBonus] = S(0x0B9, 2),
         [CreatureField.AcBase] = S(0x0BB),            // window 0x170
+        [CreatureField.StrBonusAllowed] = S(0x0BC),   // import: 0x60
+        [CreatureField.RandomByte] = S(0x0BD),        // import: 0x61; the monster id of an NPC that joined (0x359E6)
         [CreatureField.HpHighest] = S(0x0BE),
         [CreatureField.ItemUsability] = S(0x0BF),
         [CreatureField.HpRolled] = S(0x0C0),
+        [CreatureField.IconHead] = S(0x0C3),          // import: 0x70
         [CreatureField.IconBody] = S(0x0C4),
         [CreatureField.IconOrder] = S(0x0C5),         // LOADMON's builder 0x42DD9
+        [CreatureField.IconSize] = S(0x0C6),          // import: 0x73; creation writes 1 or 2 (ov05)
+        [CreatureField.CreatureTypeFlags] = S(0x0C7), // import: 0x7A
+        [CreatureField.TypeByte] = S(0x0C8),          // import: 0x7B
         [CreatureField.ItemCount] = S(0x0C9),
         [CreatureField.HandsUsed] = S(0x0CA),
         [CreatureField.SaveBonus] = S(0x0CB),
@@ -832,6 +847,7 @@ public sealed class CreatureLayout
         [CreatureField.ClericSlots] = S(0x167, 7),
         [CreatureField.DruidSlots] = S(0x170, 3),
         [CreatureField.MageSlots] = S(0x179, 9),
+        [CreatureField.SpecialSlots] = S(0x182, 9),   // import: 0xCC; cleared with the others (0x61ED7)
         [CreatureField.InPlay] = S(0x18B),            // window write 0x1ED
         [CreatureField.AutoCombat] = S(0x18C),
         [CreatureField.Thac0] = S(0x18D),

@@ -45,17 +45,20 @@ public static class PartyTools
     /// <summary>A Pools of Darkness record (<see cref="CreatureLayout.Pod"/>; <see cref="PodPartyTools"/>).</summary>
     public static bool IsPod(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Pod);
 
+    /// <summary>A Dark Queen of Krynn record (<see cref="CreatureLayout.Dqk"/>): Pools' rules, the Krynn races.</summary>
+    public static bool IsDqk(EclCharacter c) => ReferenceEquals(c.Layout, CreatureLayout.Dqk);
+
     /// <summary>A Champions of Krynn or Death Knights of Krynn record.</summary>
     public static bool IsCok(EclCharacter c) => KrynnRecord.IsKrynn(c);
 
     /// <summary>The ammunition types of <paramref name="c"/>'s game (PoR's and Curse's are the same numbers; CoK's
     /// are SotSB's: arrows 0x1E and bolts 0x0C, <see cref="CokRecalc.ArrowType"/>, and the same ITEMS rows, darts 5).</summary>
-    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) || IsCok(c) ? SotsbAmmoTypes : IsPod(c) ? PodPartyTools.AmmoTypes : AmmoTypes;
+    public static byte[] AmmoTypesOf(EclCharacter c) => IsSotsb(c) || IsCok(c) ? SotsbAmmoTypes : IsPod(c) || IsDqk(c) ? PodPartyTools.AmmoTypes : AmmoTypes;
 
     /// <summary>The human race code of <paramref name="c"/>'s game: 7 (PoR, Curse), 6 on SotSB (its races 1 elf, 2
     /// half-elf, 3 dwarf, 4 gnome, 5 halfling, 6 human; sotsb-start-menu.md), 6 on CoK (0 Silvanesti … 5 kender, 6 human; DS:1140),
     /// 5 on PoD (0 elf … 4 halfling, 5 human, 6 monster).</summary>
-    public static byte HumanOf(EclCharacter c) => IsSotsb(c) || IsCok(c) ? (byte)6 : IsPod(c) ? PodPartyTools.Human : (byte)Human;
+    public static byte HumanOf(EclCharacter c) => IsSotsb(c) || IsCok(c) || IsDqk(c) ? (byte)6 : IsPod(c) ? PodPartyTools.Human : (byte)Human;
 
     // ---- Level up without a training hall --------------------------------------------------------------------------
 
@@ -162,7 +165,7 @@ public static class PartyTools
     public static byte? RaceHack(EclCharacter c)
     {
         byte race = c[Race], human = HumanOf(c);
-        if (race < (IsPod(c) || IsCok(c) ? 0 : 1) || race >= human) // PoD's elf and CoK's Silvanesti are race 0
+        if (race < (IsPod(c) || IsCok(c) || IsDqk(c) ? 0 : 1) || race >= human) // PoD's elf and CoK's Silvanesti are race 0
             return null;
         c[Race] = human;
         return race;
@@ -328,14 +331,15 @@ public static class PartyTools
     /// </summary>
     public static bool SortItems(EclCharacter c, BaseItemTable items)
     {
-        var sorted = c.Items
+        // a Dark Queen's bundle stands for its scrolls, which stay right behind it
+        var sorted = DqkBundles.Listed(c)
             .Select((it, i) => (it, i))
             .OrderBy(x => x.it[ItemReadied] != 0 ? 0 : 1)
             .ThenBy(x => items[x.it[ItemType], BaseItemTable.Slot])
             .ThenBy(x => x.it[ItemType])
             .ThenByDescending(x => (sbyte)x.it[ItemPlus])
             .ThenBy(x => x.i)
-            .Select(x => x.it)
+            .SelectMany(x => c.PoolsRecord.IsDqk ? DqkBundles.With(c.Items, x.it) : [x.it])
             .ToList();
         if (sorted.SequenceEqual(c.Items))
             return false;

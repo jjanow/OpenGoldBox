@@ -21,10 +21,10 @@ public sealed partial class FightSpells
                 PodCloud(spell, cur);
                 return true;
             case 0x36EC: // PoD tpov_00bb:36ec 48 Haste: :35bd(0x2A, the caster's side 0x1EF, CS:36E2)
-                PodOneSideRate(spell, 0x2A, cur[0x1EF], caster);
+                PodOneSideRate(spell, 0x2A, cur.Pools[0x1EF], caster);
                 return true;
             case 0x3AA1: // PoD tpov_00bb:3aa1 55 Slow: :35bd(0x27, the other side tpov_00ec:29f3, CS:3A97)
-                PodOneSideRate(spell, 0x27, cur[0x1EF] == 0 ? (byte)1 : (byte)0, caster);
+                PodOneSideRate(spell, 0x27, cur.Pools[0x1EF] == 0 ? (byte)1 : (byte)0, caster);
                 return true;
             case 0x45EC: // PoD tpov_00bb:45ec 83 Dimension Door
                 PodDimensionDoor(spell, cur);
@@ -75,7 +75,7 @@ public sealed partial class FightSpells
                 Diag($"PoD tpov_00bb:2860 with spell {spell}: not a cloud; skipped");
                 return;
         }
-        byte level = PodCasterLevel(Current, Table[spell].CastClass, UsingItem, cap: true);
+        byte level = PodLevelOf(Current, spell, true);
         var cloud = new CotabCloud
         {
             Caster = cur, X = (sbyte)(byte)Aim.X, Y = (sbyte)(byte)Aim.Y, PodLevel = level,

@@ -787,7 +787,7 @@ public sealed partial class FightMenu
         var c = Creature;
         var rec = Record;
         var map = Fight.Map;
-        rec[CombatRecord.Facing] = (byte)dir; // tpov_0121:0b3f (the rest of it draws)
+        rec[CombatRecord.Facing] = Fight.DqkFacing(c, dir); // tpov_0121:0b3f (the rest of it draws)
         var (ground, occupant) = map is null ? ((byte)1, null) : map.Look(c, dir);
         if (occupant is not null)
         {

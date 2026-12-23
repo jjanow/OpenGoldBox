@@ -28,15 +28,15 @@ public static class PodLeadership
     public static void Apply(IReadOnlyList<EclCharacter> list, Func<EclCharacter, byte> paladinLevel, Func<ushort, ushort> random)
     {
         foreach (var c in list)
-            c.Record[Autocombat] = c.Record[Side] == 0 ? (byte)(c.Record[Npc] > 0x7F ? 1 : 0) : (byte)1;
+            c.PoolsRecord[Autocombat] = c.PoolsRecord[Side] == 0 ? (byte)(c.PoolsRecord[Npc] > 0x7F ? 1 : 0) : (byte)1;
         foreach (var p in list)
         {
-            if (p.Record[Side] != 0 || p.Record[Npc] >= 0x80 || paladinLevel(p) == 0 || p.Record[Status] != 0)
+            if (p.PoolsRecord[Side] != 0 || p.PoolsRecord[Npc] >= 0x80 || paladinLevel(p) == 0 || p.PoolsRecord[Status] != 0)
                 continue;
             foreach (var q in list)
-                if (q.Record[Side] == 0 && q.Record[Npc] > 0x7F && q.Record[Autocombat] != 0 && q.Record[Status] == 0
-                    && q.Record[Intelligence] > 3 && Commands(p, paladinLevel, random))
-                    q.Record[Autocombat] = 0;
+                if (q.PoolsRecord[Side] == 0 && q.PoolsRecord[Npc] > 0x7F && q.PoolsRecord[Autocombat] != 0 && q.PoolsRecord[Status] == 0
+                    && q.PoolsRecord[Intelligence] > 3 && Commands(p, paladinLevel, random))
+                    q.PoolsRecord[Autocombat] = 0;
         }
     }
 
@@ -44,7 +44,7 @@ public static class PodLeadership
     private static bool Commands(EclCharacter paladin, Func<EclCharacter, byte> paladinLevel, Func<ushort, ushort> random)
     {
         int chance = paladinLevel(paladin) switch { 0 => 0, 1 => 0x14, 2 => 0x28, _ => 0x50 };
-        byte cha = paladin.Record[Charisma];
+        byte cha = paladin.PoolsRecord[Charisma];
         if (cha >= 0x0E)
             chance += (byte)((cha - 0x0D) * 5);
         int roll = (byte)(random(100) + 1); // tpov_00e2:1374(100, 1)

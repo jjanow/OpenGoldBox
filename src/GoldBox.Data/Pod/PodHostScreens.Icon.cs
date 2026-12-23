@@ -11,5 +11,14 @@ namespace GoldBox.Data.Pod;
 public static partial class PodHostScreens
 {
     /// <summary>The shell's icon editor on <paramref name="c"/> until its question is answered yes.</summary>
-    public static void IconEditor(PodGame g, EclCharacter c) => ShellIcon.Run(g.Player, c);
+    public static void IconEditor(PodGame g, EclCharacter c)
+    {
+        if (g.IsDqk)
+            ShellFigure.Run(g.Player, c, DqkFigures);
+        else
+            ShellIcon.Run(g.Player, c);
+    }
+
+    /// <summary>The figures of Dark Queen's grid (0x3AA30: seven rows of seven, CBODY 0..48).</summary>
+    public const int DqkFigures = 49;
 }

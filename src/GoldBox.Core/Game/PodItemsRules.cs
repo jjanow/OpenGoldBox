@@ -95,6 +95,9 @@ public interface IPodItemsCalls
     /// <summary>PoD <c>tpov_00aa:1e0a</c>(var done, item): Use (<see cref="PodUse"/>).</summary>
     void Use(byte[] item, ref bool done);
 
+    /// <summary>Dark Queen 0x5E0A6: the vault has a place for the item (Pools does not ask).</summary>
+    bool VaultTakes(byte[] item) => true;
+
     /// <summary>PoD <c>tpov_00aa:0f54</c>(item): the let-go test (<see cref="PodItems.CanLetGo"/>).</summary>
     bool LetGo(byte[] item);
 
@@ -201,7 +204,7 @@ public static class PodItemsRules
 
     /// <summary>The Items page stays while the count 0x1A6 is above 0 and the list has items (the program loops forever
     /// on a count above 0 with an empty list: docs/re/original-bugs.md "Items page endless loop"; the page is left).</summary>
-    public static bool ItemsOpen(EclCharacter c) => c.Record[0x1A6] != 0 && c.Items.Count > 0;
+    public static bool ItemsOpen(EclCharacter c) => c.PoolsRecord[0x1A6] != 0 && c.Items.Count > 0;
 
     /// <summary>
     /// PoD <c>tpov_00aa:1067</c>'s entry <paramref name="key"/> on a picked item: 0 Ready; 1 Use (not readied: "Must be
@@ -241,13 +244,11 @@ public static class PodItemsRules
                 if (!calls.LetGo(item))
                     break;
                 string name = calls.Name(item);
-                if (mode != 10)
+                if (mode != 10 || !calls.VaultTakes(item))
                     break;
                 calls.Box(t.DepositHead + name + t.DepositTail);
                 calls.Wait();
-                var copy = item.ToArray();
-                copy[0x2A] = copy[0x2B] = copy[0x2C] = copy[0x2D] = 0;
-                vault.Add(copy);
+                vault.AddRange(DqkItems.Copies(member.PoolsRecord.IsDqk ? member.Items : [], item));
                 calls.Remove(member, item);
                 break;
             case 4:

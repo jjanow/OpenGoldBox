@@ -43,6 +43,7 @@ public class CotabCampSaveTests(ITestOutputHelper output)
         public required PorGame Game { get; init; }
         public required ExploreScreen Screen { get; init; }
         public required Rig Rig { get; init; }
+        public required ClientPlayer Player { get; init; }
         public void Dispose() => Runner.Dispose();
     }
 
@@ -63,7 +64,7 @@ public class CotabCampSaveTests(ITestOutputHelper output)
         Assert.Null(runner.Fault);
         var input = new ActionInput(InputBindings.Defaults());
         var screen = new ExploreScreen(game!, player, runner, new NoHost(), highlight: new MenuHighlight());
-        return new Session { Runner = runner, Game = game!, Screen = screen, Rig = new Rig(screen, game!, runner, input, player) };
+        return new Session { Runner = runner, Game = game!, Screen = screen, Rig = new Rig(screen, game!, runner, input, player), Player = player };
     }
 
     /// <summary>Runs the script until it waits for the player (or ends).</summary>
@@ -115,6 +116,26 @@ public class CotabCampSaveTests(ITestOutputHelper output)
         Assert.Equal(script, s.Game.Vm.CurrentScript);
         Assert.Equal(3, s.Game.Memory.GameMode);        // DOSBox-X s130: the big picture, no 3D view
         Assert.Equal(location, s.Game.Memory.Read(0x4C9C));
+    }
+
+    /// <summary>The camp's own effect engine (its Dispel Magic, FIX) gives an enfeebled cleric's slots back too (s236).</summary>
+    [CotabStartMenuFlowTests.CotabFixtureFact("cotab", "camp-saves", "80-prompt")]
+    public void The_camps_engine_gives_the_slots_of_a_feeblemind_back()
+    {
+        using var s = Load("80-prompt");
+        Settle(s);
+        var c = new EclCharacter(new byte[CreatureLayout.Cotab.RecordSize], CreatureLayout.Cotab.RecordSize, CreatureLayout.Cotab);
+        for (int i = 0; i < 6; i++)
+            c[CreatureField.Abilities + i] = c[CreatureField.AbilitiesPermanent + i] = 18;
+        c[CreatureField.Levels] = 9;
+        s.Game.Vm.CotabClassRecalc!(c);
+        byte slots = c[0x12D];
+        EffectHandlers.AddEffect(c, 0x44, 0, 9, false);
+        c[CreatureField.Abilities + 1] = c[CreatureField.Abilities + 2] = 7;
+        s.Game.Vm.CotabClassRecalc!(c);
+        Assert.True(c[0x12D] < slots);
+        s.Player.CampEffects(s.Game.Memory.Party!).RemoveEffect(c, 0x44);
+        Assert.Equal(slots, c[0x12D]);
     }
 
     // DOSBox-X s130 (the same saves, made by the camp's Save): the prompt comes back after Exit with the first word

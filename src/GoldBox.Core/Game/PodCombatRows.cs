@@ -110,7 +110,7 @@ public static class PodCombatRows
     /// </summary>
     public static void Damage(EclCharacter c, int damage, CombatRecord? rec, bool inFight, byte[] teams)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         int over = 0;
         int left = 0;
         damage = (ushort)damage;
@@ -157,7 +157,7 @@ public static class PodCombatRows
     {
         teams[0] = teams[1] = 0;
         foreach (var c in list)
-            if (c.Record[InPlay] != 0 && (sbyte)c.Record[Side] is >= 0 and < 2 and var s)
+            if (c.PoolsRecord[InPlay] != 0 && (sbyte)c.PoolsRecord[Side] is >= 0 and < 2 and var s)
                 teams[s]++;
     }
 }

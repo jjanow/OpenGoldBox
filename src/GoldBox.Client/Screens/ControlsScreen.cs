@@ -60,6 +60,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         (GameAction.FightFire, "FIGHT: FIRE"),
         (GameAction.HallJ, "HALL: J"),
         (GameAction.CombatInfo, "FIGHT: INFO"),
+        (GameAction.CombatLog, "FIGHT: LOG"),
         (GameAction.PartyInfo, "PARTY HUD PAGE"),
         (GameAction.SaveAnywhere, "SAVE ANYWHERE"),
         (GameAction.ShareCoins, "SHARE COINS"),

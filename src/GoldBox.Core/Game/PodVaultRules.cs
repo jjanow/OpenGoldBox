@@ -23,7 +23,7 @@ public static class PodVaultRules
     /// </summary>
     public static ushort DepositMoney(EclCharacter c, int kind, ushort amount, uint[] vault)
     {
-        ushort held = c.Word(PodShop.Platinum + 2 * kind);
+        ushort held = c.Pools.Word(PodShop.Platinum + 2 * kind);
         if (amount > held)
             amount = held;
         PodMoney.Drop(c, vault, kind, amount, 10);

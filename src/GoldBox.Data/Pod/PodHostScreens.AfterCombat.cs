@@ -70,18 +70,20 @@ public static partial class PodHostScreens
             Money = vm.PodTreasureMoney,
             Items = vm.PodTreasureItems,
             Demo = 0,
+            Dqk = g.IsDqk,
             TypesText = g.Memory.TypesText ? (byte)1 : (byte)0,
             GameMode = g.Memory.GameMode,
         };
         var share = Shares.GetOrCreateValue(g);
         state.Share = share.Value;
+        fight?.DqkHandBack();
         PodAfterCombat.Run(party, c => fight?.Record(c), () => g.Memory.PodGlobals, state, new AfterCombatPlayer(g, state, AfterCombatProgramTexts));
         share.Value = state.Share;
         // DS:B01E..B023 are the ECL compare flags (= != < > <= >=; the IF handler reads B01D + op - 0x15): the step leaves
         // = set after a fight the party did not flee and != after a flight or a wipe, which the script's IFEQ / IFNE after
         // COMBAT read (block 75's three final fights: IFEQ -> on; s188 lane C: the flags were never copied, so the script
-        // ran on stale flags and looped back into Xoham's fight).
-        for (int i = 0; i < vm.Flags.Length && i < state.B01E.Length; i++)
+        // ran on stale flags and looped back into Xoham's fight). Dark Queen (0x4B68F) leaves <= and >= alone.
+        for (int i = 0; i < vm.FlagsCleared && i < state.B01E.Length; i++)
             vm.Flags[i] = state.B01E[i] != 0;
         if (state.PartyGone != 0)
         {
@@ -138,7 +140,7 @@ public static partial class PodHostScreens
                 _trainingTried = true;
                 _training = PodProgram.TrainingFor(g.Content);
             }
-            return _training is { } t ? (t.CanTrain(c.Record) ? (byte)1 : (byte)0) : c[PodRecord.CanTrain];
+            return _training is { } t ? (t.CanTrain(c.Record) ? (byte)1 : (byte)0) : c.Pools[PodRecord.CanTrain];
         }
         public void Recalculate(EclCharacter c) => g.Recalc?.Stat(c, g.PartyModifier);
         public void CreatureLeft(EclCharacter c, bool freeIcon, bool keepCount) { }
@@ -260,7 +262,7 @@ public static partial class PodHostScreens
         public void RefreshCurrent() { }
 
         public bool GiveItem(byte[] item) =>
-            g.Memory.Party?.Current is { } who && PodShop.Copy(who, item, PodShop.Recount);
+            g.Memory.Party?.Current is { } who && (g.IsDqk ? DqkTake(g, who, item) : PodShop.Copy(who, item, PodShop.Recount));
         /// <summary>PoD <c>tpov_00ec:3e0e</c> at the step's end (<c>tpov_004f:162f</c>): the monster counters, the icon
         /// slot, the treasure money and items cleared (<see cref="EclVm.PodClearMonsters"/>; money left behind is lost, as
         /// in the program; s186 lane S2, before only the picture went); the treasure picture stays up until the next

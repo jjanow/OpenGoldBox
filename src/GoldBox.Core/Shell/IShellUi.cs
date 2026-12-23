@@ -129,6 +129,9 @@ public sealed record ShellListPage(string? Prompt, IReadOnlyList<string> Rows, I
     public int Row { get; init; }
     public int? Lit { get; init; }
 
+    /// <summary>The Items page's items, one per row (null: the page lists something else).</summary>
+    public IReadOnlyList<byte[]>? Items { get; init; }
+
     /// <summary>Rows that are headings (a spell level's name, a member's name), not picked.</summary>
     public IReadOnlySet<int>? Headings { get; init; }
 

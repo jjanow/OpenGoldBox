@@ -285,7 +285,7 @@ only The Dark Queen takes from it.
 
 **Death Knights of Krynn → The Dark Queen of Krynn is built in** (target `dqk-dos`, step `dqkDkkImport`): Dark Queen's own import
 (`docs/re/dqk-dkk-import.md`): name words, effects and spells get its numbers, items of type 0x36 stay behind, no hit points are capped.
-Its recalculations after the import aren't ported `[?]`, so the record keeps the copied values. NPCs are refused, as its import of a whole
+With Dark Queen's folder (as above) its recalculations run too; without it the record keeps the copied values. NPCs are refused, as its import of a whole
 save throws them away. Nothing leaves Dark Queen.
 
 **PoR DOS ⇄ PoR Amiga is built in** (targets `por-amiga` and `por-dos`; no original program moves characters

@@ -3,6 +3,9 @@ namespace GoldBox.Core.Explore;
 /// <summary>One 8×8 symbol placed in the 11×11 view grid (column, row 0..10).</summary>
 public readonly record struct ViewSymbol(int Column, int Row, int Symbol);
 
+/// <summary>One wall piece of the 3D view: its cell, the wall type 1..15 and the piece's place 0..9.</summary>
+public readonly record struct ViewPiece(int Column, int Row, int Wall, int Piece);
+
 /// <summary>
 /// The first-person 3D view and the area map, composed as the program draws them (docs/re/view3d.md): a list of 8×8
 /// symbols in drawing order. Wall pieces are drawn masked (colour 13 shows what is under it), so order matters. No
@@ -21,11 +24,21 @@ public static class View3D
     public static List<ViewSymbol> Compose(AreaMap map, int x, int y, int facing, ViewLayout layout, WallBuffer walls)
     {
         var o = new List<ViewSymbol>(256);
+        foreach (var p in Pieces(map, x, y, facing, layout.Column, layout.Row))
+            DrawPiece(o, p.Column, p.Row, p.Wall, p.Piece, layout, walls);
+        return o;
+    }
+
+    /// <summary>The wall pieces of <see cref="Compose"/> in drawing order, before they are cut into symbols: The Dark Queen's sets hold
+    /// whole pieces (docs/re/dqk-art.md section 4).</summary>
+    public static List<ViewPiece> Pieces(AreaMap map, int x, int y, int facing, IReadOnlyList<int> column, IReadOnlyList<int> row)
+    {
+        var o = new List<ViewPiece>(32);
         int left = Facing.Left(facing), right = Facing.Right(facing), back = Facing.Back(facing);
         int lx = Facing.DeltaX(left), ly = Facing.DeltaY(left), rx = Facing.DeltaX(right), ry = Facing.DeltaY(right);
         int cx = x + 2 * Facing.DeltaX(facing), cy = y + 2 * Facing.DeltaY(facing);
 
-        void Piece(int col, int row, int wallType, int piece) => DrawPiece(o, col, row, wallType, piece, layout, walls);
+        void Piece(int col, int row, int wallType, int piece) => o.Add(new ViewPiece(col, row, wallType, piece));
 
         for (int dist = 2; dist >= 0; dist--)
         {
@@ -63,19 +76,19 @@ public static class View3D
             for (int i = 0; i < 4; i++)
             {
                 int w = map.Wall(sx, sy, facing);
-                if (!AreaMap.InMap(sx, sy) && map.Wall(sx, sy, other) == 0)
+                if (!map.Contains(sx, sy) && map.Wall(sx, sy, other) == 0)
                     edge = 0;
                 if (w != 0)
                 {
                     if (edge != 0)
-                        Piece(layout.Column[9] + off + cornerShift, layout.Row[9], edge, 9);
+                        Piece(column[9] + off + cornerShift, row[9], edge, 9);
                     edge = w;
-                    Piece(layout.Column[0] + off, layout.Row[0], w, 0);
+                    Piece(column[0] + off, row[0], w, 0);
                 }
                 else
                 {
                     if (edge != 0 && map.Wall(sx - dx, sy - dy, dir) != 0)
-                        Piece(layout.Column[9] + off + cornerShift, layout.Row[9], edge, 9);
+                        Piece(column[9] + off + cornerShift, row[9], edge, 9);
                     edge = 0;
                 }
                 off += side > 0 ? -2 : 2;
@@ -93,7 +106,7 @@ public static class View3D
             {
                 int w = map.Wall(sx, sy, dir);
                 if (w != 0)
-                    Piece(layout.Column[piece] + off + (i == 0 ? 0 : step), layout.Row[piece], w, piece);
+                    Piece(column[piece] + off + (i == 0 ? 0 : step), row[piece], w, piece);
                 off += 2 * step;
                 sx += dx;
                 sy += dy;
@@ -107,10 +120,10 @@ public static class View3D
             {
                 int w = map.Wall(sx, sy, facing);
                 if (w != 0)
-                    Piece(layout.Column[frontPiece] + off, layout.Row[frontPiece], w, frontPiece);
+                    Piece(column[frontPiece] + off, row[frontPiece], w, frontPiece);
                 w = map.Wall(sx, sy, sideDir);
                 if (w != 0)
-                    Piece(layout.Column[sidePiece] + off, layout.Row[sidePiece], w, sidePiece);
+                    Piece(column[sidePiece] + off, row[sidePiece], w, sidePiece);
                 off += offStep;
                 sx += dx;
                 sy += dy;

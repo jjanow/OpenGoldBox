@@ -23,7 +23,7 @@ it, and it never touches game files, saves or settings. Ported from OpenPhantasi
 
 - `Updates/AppVersion.cs`: the running version from the assembly's informational version. A release build gets it
   from the tag (`package_release.py --version 1.2.3` → `-p:Version=1.2.3`); a local build is `0.0.0-dev` (the csproj's
-  default) and **never** checks or updates. A version with a `-` suffix (`0.0.0-ci.N`, the workflow's manual runs)
+  default) and **never** checks or updates. A version with a `-` suffix (`0.0.0-ci.N`, test builds)
   doesn't either. The release source is the `UpdateRepository` assembly metadata (`jjanow/OpenGoldBox`, or
   `package_release.py --repository`). The platform id is `win-x64`, `linux-x64`, `osx-x64` or `osx-arm64`.
 - `Updates/UpdateService.cs`: `GET https://api.github.com/repos/{repository}/releases/latest` (no sign-in). The tag

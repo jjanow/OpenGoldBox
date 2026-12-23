@@ -92,7 +92,7 @@ public static partial class PodHostScreens
         var m = g.Memory;
         var rest = NewRest(g);
         var ui = new RestUi(g);
-        var menu = new PodCampMenu(m, g.Camp) { Readable = PodScrolls.Readable };
+        var menu = new PodCampMenu(m, g.Camp) { Readable = ReadableFor(g) };
         bool saved = false;
         var features = Module.ModuleFeatures.Of(g.Content); // the module's features block (step 18c)
         features.Enforce(DifficultyRule.Pod(m));
@@ -123,7 +123,7 @@ public static partial class PodHostScreens
                     p.Refused("VIEW");
             },
             Magic = () => Magic(g, rest, ui),
-            Rest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable }.RestForPreparation(rest, ui),
+            Rest = () => new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = ReadableFor(g) }.RestForPreparation(rest, ui),
             Alter = () => ShellAlter.Run(p, Alter(g)),
             Fix = features.CampFix ? () => ShellFix.Run(p, Fix(g, rest, ui)) : null,
             RestOffered = () => !menu.RestCertain(),
@@ -196,7 +196,7 @@ public static partial class PodHostScreens
         private EclParty Party => g.Memory.Party ??= new EclParty();
         private string Name => Party.Current?.Name ?? "";
         public bool HasCurrent => Party.Current is not null;
-        public byte InPlay => Party.Current?[0x1EE] ?? 0;
+        public byte InPlay => Party.Current?.Pools[0x1EE] ?? 0;
         public bool Gate() => gate();
 
         public bool Ask(PodDropText text) => YesNo(g.Player, text == PodDropText.Question
@@ -237,8 +237,8 @@ public static partial class PodHostScreens
                 return t;
             },
             RemoveEffect = g.ExpireEffect,
-            Readable = PodScrolls.Readable,          // tpov_00bb:6c36 (lane G2)
-            SpendScroll = (c, item, spell) => PodScrolls.Spend(c, item, spell), // tpov_00bb:6c6b (lane G2)
+            Readable = ReadableFor(g),          // tpov_00bb:6c36 (lane G2)
+            SpendScroll = (c, item, spell) => DqkBundles.SpendIn(c, item, spell), // tpov_00bb:6c6b (lane G2)
         };
     }
 
@@ -279,22 +279,30 @@ public static partial class PodHostScreens
         },
         Current = () => g.Memory.Party?.Current,
         Said = said,
+        // The calls out of tpov_006b (s236: they were left at their stand-ins, so FIX healed nobody): the removal with its
+        // handler tpov_00e2:0104, the abilities :186e, the heal :212c(0, n, member) and Restoration.
+        RemoveEffect = (c, id, locked) => TempleRemoveEffect(g, c, id, locked),
+        Recalc = (c, ability) => g.Recalc?.Abilities(c, (byte)ability),
+        Quiet = on => g.Effects.DqkResting = on,
+        HealHp = (c, n) => PodTemple.HealRoutine(c, 0, n, g.Memory.GameMode),
+        CastRestoration = c =>
+        {
+            if (g.Recalc is { } r)
+                PodRestoration.Restore(c, r.Training(), r);
+        },
     };
 
     /// <summary>PoD <c>tpov_00b2:04fd</c>(highlight) on the player: the text window cleared, then the line's pieces in
     /// their colours (10, the highlighted word 15) from the window's first row (0x11), each at its column.</summary>
     public static void ShowRestTimeLine(PodGame g, int highlight)
     {
-        int col = 1;
-        bool first = true;
-        foreach (var d in PodRestTimeLine.Line(g.Camp.RestTime, highlight).OrderBy(d => d.X))
-        {
-            var text = d.Text ?? (d.Id == PodRestTimeLine.LabelText ? Text(g, "Msg.RestTime", "Rest Time:").Trim() : ":");
-            g.Player.PrintIn(new string(' ', Math.Max(0, d.X - col)) + text, first, (byte)d.Colour);
-            col = d.X + text.Length;
-            first = false;
-        }
+        g.Player.ClearFrom(RestTimeRow);
+        foreach (var d in PodRestTimeLine.Line(g.Camp.RestTime, highlight))
+            g.Player.PutAt(d.X, RestTimeRow, d.Text ?? (d.Id == PodRestTimeLine.LabelText ? Text(g, "Msg.RestTime", "Rest Time:").Trim() : ":"), (byte)d.Colour);
     }
+
+    /// <summary>The text window's first row.</summary>
+    private const int RestTimeRow = 17;
 
     /// <summary>The rest-time line (lane G2's <see cref="PodRestTimeLine.Line"/>, PoD <c>tpov_00b2:04fd</c>) as text: the
     /// label <c>Msg.RestTime</c>, the separators ":"; the colours (the highlighted word 15) are the drawing's.</summary>
@@ -352,12 +360,26 @@ public static partial class PodHostScreens
 
         public void ShowRestTime()
         {
-            g.Player.Print(RestTimeLine(g), true);
+            ShowRestTimeLine(g, 0);
             _lineDrawn = true;
         }
-        public void PartyHealed(bool anyone) => g.Player.WaitKey();
-        public void Memorised(EclCharacter c, int spell) => g.Player.WaitKey();
-        public void Scribed(EclCharacter c, int spell) => g.Player.WaitKey();
-        public void Interrupted() => g.Player.WaitKey();
+        // The programs' lines under the rest time, held for the game speed without a key (s236: a key wait under no text).
+        public void PartyHealed(bool anyone) => Say(Text(g, "Msg.PartyHealed", "The party is healed"));
+        public void Memorised(EclCharacter c, int spell) => Say($"{c.NameInText} {Text(g, "Msg.HasMemorised", "has learned").Trim()} {Spell(spell)}");
+        public void Scribed(EclCharacter c, int spell) => Say($"{c.NameInText} {Text(g, "Msg.HasScribed", "has copied").Trim()} {Spell(spell)}");
+        public void Interrupted() => Say(Text(g, "Msg.Interrupted", "The rest is cut short!"));
+
+        private string Spell(int id)
+        {
+            SpellNames ??= g.Content.ModuleSpellNames();
+            return SpellName(id);
+        }
+
+        private void Say(string text)
+        {
+            ShowRestTimeLine(g, 0);
+            g.Player.PutAt(1, 19, text, 10);
+            g.Player.Pause(PodBottomLine.DelayMs(g.Memory.PodGlobals[0x11]));
+        }
     }
 }

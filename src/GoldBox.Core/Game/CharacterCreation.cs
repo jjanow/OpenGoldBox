@@ -142,7 +142,8 @@ public sealed class CharacterCreation
     // ---- class --------------------------------------------------------------------------------------------------------
 
     /// <summary>The class codes the race may take, in menu order (DS:3E17 + 12·race: count, then the codes).</summary>
-    public IReadOnlyList<int> ClassChoices() => ClassesFor(_t, Character[Race]);
+    public IReadOnlyList<int> ClassChoices() =>
+        RaceLimitCheat.Classes(Character[Race], human: 7, RaceCodes, race => ClassesFor(_t, race));
 
     public static IReadOnlyList<int> ClassesFor(CreationTables t, int race)
     {
@@ -227,7 +228,7 @@ public sealed class CharacterCreation
         int Entry(int cls) => CreationTables.StartingAge + race * 0x1C + cls * 4;
         if (code <= 7)
         {
-            int e = Entry(code);
+            int e = Entry(RaceLimitCheat.AgeClass(code, k => _t.Word(Entry(k))));
             byte roll = FightRules.Dice(_random, _t.At(e + 2), _t.At(e + 3));
             c.SetWord(Age, (ushort)(roll + _t.Word(e)));
             return;
@@ -241,7 +242,7 @@ public sealed class CharacterCreation
         };
         if (from is { } cls)
         {
-            int e = Entry(cls);
+            int e = Entry(RaceLimitCheat.AgeClass(cls, k => _t.Word(Entry(k))));
             c.SetWord(Age, (ushort)(_t.Word(e) + _t.At(e + 2) * _t.At(e + 3)));
         }
     }

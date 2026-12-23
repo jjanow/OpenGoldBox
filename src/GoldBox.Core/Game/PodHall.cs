@@ -82,7 +82,7 @@ public sealed class PodHall(IPodHallCalls calls, byte[] globals)
     public byte DAAD5 { get; set; }
     public byte C594 { get; set; }
 
-    /// <summary>The program's command for a hall entry (DELETE is PoD's Drop, HUMAN CHANGE CLASS its H).</summary>
+    /// <summary>The program's command for a hall entry (DELETE is PoD's Drop, HUMAN CHANGE CLASS its H); NEW NAME has none.</summary>
     public static PodMenuEntry Command(HallEntry e) => e switch
     {
         HallEntry.Create => PodMenuEntry.Create,
@@ -102,7 +102,7 @@ public sealed class PodHall(IPodHallCalls calls, byte[] globals)
     /// <summary>The hall entry of a program command; null for Initialize Mouse/Joystick (a machine setting, not in the
     /// shell's hall).</summary>
     public static HallEntry? Entry(PodMenuEntry k) => k == PodMenuEntry.InitializeInput ? null
-        : Enum.GetValues<HallEntry>().First(e => Command(e) == k);
+        : Enum.GetValues<HallEntry>().First(e => e != HallEntry.Rename && Command(e) == k);
 
     /// <summary>The routine's entry (PoD <c>tpov_0075:0125</c>–<c>:0130</c>), also run on a start-over.</summary>
     public void Enter()
@@ -122,7 +122,7 @@ public sealed class PodHall(IPodHallCalls calls, byte[] globals)
         // tpov_0075:030b–:0317: every result but Save and Exit, no command too, clears DS:94D5
         Picked = e =>
         {
-            if (PodStartMenu.ClearsSaved(e is { } h ? (int)Command(h) : PodStartMenu.Count))
+            if (PodStartMenu.ClearsSaved(e is { } h and not HallEntry.Rename ? (int)Command(h) : PodStartMenu.Count))
                 Saved = false;
         },
         Create = () => calls.Run(PodMenuEntry.Create),

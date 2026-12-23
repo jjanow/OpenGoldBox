@@ -68,12 +68,13 @@ public sealed partial class FightSpells
             {
                 if (Targets[i] is not { } t || t[FightRules.InPlay] == 0)
                     continue;
+                bool savedFirst = Dqk && i >= lineCount && Effects.SavingThrow(t, 4, 0); // 0x59259 rolls the save before the dice
                 byte damage = PodDamageDice(10, 4);
                 if (i < lineCount)
                     Effects.PodNonWeaponDamage(t, damage, 0, false);
                 else
                 {
-                    bool saved = Effects.SavingThrow(t, 4, 0);
+                    bool saved = Dqk ? savedFirst : Effects.SavingThrow(t, 4, 0);
                     Effects.PodNonWeaponDamage(t, damage, 2, saved);
                 }
             }

@@ -50,6 +50,11 @@ public sealed partial class EffectHandlers
     /// <summary>PoD: the class dispatch (tpov_00e2:04dd) in place of the other games' lists.</summary>
     private void PodTrigger(int trigger, EclCharacter c)
     {
+        if (Dqk)
+        {
+            DqkTrigger(trigger, c); // 0x07202 (EffectHandlers.Dqk.cs)
+            return;
+        }
         if (trigger is 6 or 9)
             PodMagicResistance(c);
         if (PodClasses.TryGetValue(trigger, out var ids))
@@ -67,7 +72,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void PodMagicResistance(EclCharacter c)
     {
-        int mr = c[0x1EB];
+        int mr = c.Pools[0x1EB];
         if (mr == 0 || (Cells.PendingEffect == 0 && (F.DamageFlags & 8) == 0))
             return;
         byte level = CasterLevel?.Invoke(Cells.Spell) ?? 0;
@@ -89,7 +94,7 @@ public sealed partial class EffectHandlers
     /// </summary>
     private void PodImmunity(EclCharacter c)
     {
-        byte flags = c[0x1A5];
+        byte flags = c.Pools[0x1A5];
         if (((F.DamageFlags & 0x80) != 0 && (flags & 0x10) != 0) || ((F.DamageFlags & 0x40) != 0 && (flags & 8) != 0))
         {
             F.PendingDamage = 0;

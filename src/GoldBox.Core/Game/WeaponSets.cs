@@ -96,6 +96,14 @@ public sealed class WeaponSetMarks
         _pending.AddRange(marks);
     }
 
+    /// <summary>A member's name changed: the marks still waiting for it by the old name follow.</summary>
+    public void Renamed(string old, string now)
+    {
+        for (int i = 0; i < _pending.Count; i++)
+            if (_pending[i].Name == old)
+                _pending[i] = _pending[i] with { Name = now };
+    }
+
     private void Settle(EclCharacter c)
     {
         int k = _pending.FindIndex(p => p.Name == c.Name);

@@ -197,7 +197,8 @@ public sealed class AutomapSession
             var p = g.Memory.Position;
             State.Read(s =>
             {
-                AutomapRender.DrawMap(_panel, 4, 4, PanelCell, map, s.Map(id), _settings.AutomapReveal, (p.X, p.Y, p.Facing), null, Overlay);
+                AutomapRender.DrawMap(_panel, 4, 4, PanelCell, map, s.Map(id), _settings.AutomapReveal, (p.X, p.Y, p.Facing), null, Overlay,
+                    (AutomapRender.WindowStart(p.X, AutomapRender.Span, map.Width), AutomapRender.WindowStart(p.Y, AutomapRender.Span, map.Height)));
                 return 0;
             });
         }
@@ -246,11 +247,12 @@ public sealed class AutomapSession
             for (int i = 0; i < n.Text.Length; i += wrap)
                 lines.Add(("  " + n.Text.Substring(i, Math.Min(wrap, n.Text.Length - i)), AutomapRender.Grey));
         }
-        int height = Math.Max(200, 8 + lines.Count * 7 + 4);
-        var f = new IndexedFrame(320, height);
-        AutomapRender.DrawMap(f, 4, 4, PanelCell, map, record, reveal, party, null, overlay);
+        int side = Math.Max(AutomapRender.Span, Math.Max(map.Width, map.Height)), across = side * PanelCell;
+        int height = Math.Max(across + 8, 8 + lines.Count * 7 + 4);
+        var f = new IndexedFrame(across + 128, height);
+        AutomapRender.DrawMap(f, 4, 4, PanelCell, map, record, reveal, party, null, overlay, span: side);
         for (int i = 0; i < lines.Count; i++)
-            TinyFont.Draw(f, 202, 6 + i * 7, lines[i].Text, lines[i].Colour);
+            TinyFont.Draw(f, across + 10, 6 + i * 7, lines[i].Text, lines[i].Colour);
         return f;
     }
 

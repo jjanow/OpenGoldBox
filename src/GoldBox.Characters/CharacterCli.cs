@@ -282,6 +282,9 @@ public sealed class CharacterCli(TextWriter output, TextWriter error)
                 ? GoldBox.Data.Pod.PodProgram.RecalcFor(game)?.ImportRecalcs() : null, // PoD tpov_006e:10ba's recalculations
             DkkRecalc = game is not null && target == DkkCharacterCodec.FormatId
                 ? DkkCharacterFiles.RecalculationsOf(GoldBox.Data.Dkk.DkkFight.Kit(new GoldBox.Data.Games.DkkGameDirectory(game))) : null,
+            DqkRecalc = game is not null && target == DqkCharacterCodec.FormatId
+                && GoldBox.Data.Pod.PodProgram.RecalcFor(new GoldBox.Data.Games.DqkGameDirectory(game)) is { } dqk
+                ? GoldBox.Core.Game.DqkDkkImport.Recalculations(dqk) : null,
             AmigaIconPairs = game is not null && target is PorAmigaCharacterCodec.FormatId or PorCharacterCodec.FormatId
                 ? PorAmigaCharacterFiles.IconPairs(game) : null,
         };

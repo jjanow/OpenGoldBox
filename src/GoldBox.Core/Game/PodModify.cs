@@ -32,7 +32,7 @@ public interface IPodModifyCalls
 /// 2 Keep, 3 Exit) or an extended key it hands back (DS:AAE6: Up / Down / Home / Escape); on the name raw keys.
 /// Confirmed under emulation: <c>tools/scripts/pod_modify_oracle.py</c>, <c>PodModifyTests</c>.
 /// </summary>
-public sealed class PodModify
+public sealed partial class PodModify
 {
     public const int NameField = 6, HpField = 7;
 
@@ -82,9 +82,11 @@ public sealed class PodModify
     /// any character through when the third command-line parameter is a developer word (a developer switch, not
     /// ported).
     /// </summary>
-    public static bool Allowed(byte[] r)
+    public static bool Allowed(PodRecordView r)
     {
         int xp = r[0x172] | r[0x173] << 8 | r[0x174] << 16 | r[0x175] << 24;
+        if (r.IsDqk)
+            return xp is DqkCharacterCreation.Experience1 or DqkCharacterCreation.Experience2 or DqkCharacterCreation.Experience3;
         return xp is PodCharacterCreation.Experience1 or PodCharacterCreation.Experience2 or PodCharacterCreation.Experience3;
     }
 
@@ -95,13 +97,14 @@ public sealed class PodModify
         _c = c;
         _ds = ds;
         _calls = calls;
-        var r = c.Record;
+        PodRecordView r = c.Record;
         calls.Page();
         for (int k = 0; k < 6; k++)
             _abilities[k] = r[0x11 + 2 * k];
         _exceptional = r[0x1C];
         _hp = r[0xB2];
-        r.AsSpan(0, 16).CopyTo(_name);
+        for (int k = 0; k < 16; k++)
+            _name[k] = r[k];
         Field = HpField;
         calls.Draw(Field, false);
         Field = 0;
@@ -109,7 +112,8 @@ public sealed class PodModify
     }
 
     private byte D(int at) => at >= 0 && at < _ds.Length ? _ds[at] : (byte)0;
-    private byte[] R => _c.Record;
+    private PodRecordView R => _c.PoolsRecord;
+    private PodTables T => R.IsDqk ? PodTables.Dqk : PodTables.Pod;
 
     /// <summary>The name field's raw keys (root @6887): '1'..'9' and '\' are the keypad's (DS:5364, '\' 0x37), taken
     /// as extended; a 0 is followed by the extended key; Escape becomes 0.</summary>
@@ -279,8 +283,8 @@ public sealed class PodModify
         NameCursor = Math.Max(1, n.Length);
     }
 
-    private int Lim(int k) => (ushort)((((sbyte)R[0xAD]) << 4) + PodCharacterCreation.AbilityLimits + k);
-    private int Min(int s) => (ushort)(((sbyte)R[0xAE]) * 6 + PodCharacterCreation.ClassMinimums + s);
+    private int Lim(int k) => (ushort)((((sbyte)R[0xAD]) << 4) + (R.IsDqk ? DqkCharacterCreation.AbilityLimits : PodCharacterCreation.AbilityLimits) + k);
+    private int Min(int s) => (ushort)(((sbyte)R[0xAE]) * 6 + (R.IsDqk ? DqkCharacterCreation.ClassMinimums : PodCharacterCreation.ClassMinimums) + s);
 
     private void AtLeast(int at, int table)
     {
@@ -356,7 +360,7 @@ public sealed class PodModify
             case 0:
                 if (r[at] > D(Lim(2 + r[0x166])))
                 {
-                    if (r[at] > 18 && (r[0x153] != 0 || r[0x154] != 0 || r[0x155] != 0) && D(Lim(4 + r[0x166])) > r[0x1C])
+                    if (r[at] > 18 && (r[0x153] != 0 || r[0x154] != 0 || r[0x155] != 0 || (r.IsDqk && r[0x152] != 0)) && D(Lim(4 + r[0x166])) > r[0x1C])
                         r[0x1C]++;
                     r[at] = D(Lim(2 + r[0x166]));
                 }
@@ -382,6 +386,8 @@ public sealed class PodModify
                 break;
             case 5:
                 AtMost(at, Lim(15));
+                if (r.IsDqk)
+                    AtLeast(at, Min(s)); // the mountain dwarf's paladin: his race ends at 16, his class begins at 17
                 break;
         }
     }
@@ -420,7 +426,10 @@ public sealed class PodModify
             for (int id = 1; id <= 0x7E; id++)
                 if (D(PodCharacterCreation.Spells + 16 * id) == 2)
                     r[0xB2 + id] = 0;
-            PodCharacterCreation.MageSpells(r, _ds);
+            if (r.IsDqk)
+                DqkCharacterCreation.MageSpells(r.Bytes, _ds); // her routine forgets spell n + 1 for n (0x3F479, original-bugs.md)
+            else
+                PodCharacterCreation.MageSpells(r, _ds);
         }
         byte sum = 0, count = 0;
         for (int k = 0; k <= 6; k++)
@@ -429,7 +438,7 @@ public sealed class PodModify
             if (lvl == 0)
                 continue;
             byte con = (byte)ConAdjust(r, k);
-            byte nameLevel = D(PodTraining.NameLevels + k);
+            byte nameLevel = D(T.NameLevels + k);
             if (lvl < nameLevel)
                 sum += (byte)(con * (k == 4 ? lvl + 1 : lvl));
             else
@@ -451,14 +460,14 @@ public sealed class PodModify
     /// <summary>PoD <c>tpov_00ec:3d89(class, record)</c>: the Constitution HP adjustment by Con 0x19: 3 → −2; 4–6 → −1;
     /// 7–14 → 0; 15 → 1; 16 → 2; 17–19 → Con − 14 for a fighter, paladin or ranger, else 2. Other values leave the
     /// result unset (stack residue, rule (b)): 0 here.</summary>
-    public static int ConAdjust(byte[] r, int cls) => r[0x19] switch
+    public static int ConAdjust(PodRecordView r, int cls) => r[0x19] switch
     {
         3 => -2,
         >= 4 and <= 6 => -1,
         >= 7 and <= 14 => 0,
         15 => 1,
         16 => 2,
-        >= 17 and <= 19 => cls is 2 or 3 or 4 ? r[0x19] - 14 : 2,
+        >= 17 and <= 19 => cls is 2 or 3 or 4 || (cls == 1 && r.IsDqk) ? r[0x19] - 14 : 2,
         _ => 0,
     };
 
@@ -469,26 +478,26 @@ public sealed class PodModify
     /// o = level − name level + 1; the druid none) and (name level − 1) × the bonus. A Constitution sum below 1 is left
     /// out; the total div the classes.
     /// </summary>
-    public byte MinHp(byte[] r)
+    public byte MinHp(PodRecordView r)
     {
-        var t = new PodTraining(_ds);
+        var t = new PodTraining(_ds, T);
         int sum = 0, con = 0, count = 0;
         for (int k = 0; k <= 6; k++)
         {
             byte lvl = r[0x151 + k];
             if (lvl == 0)
                 continue;
-            byte nameLevel = D(PodTraining.NameLevels + k);
+            byte nameLevel = D(T.NameLevels + k);
             count++;
             if (lvl < nameLevel)
             {
-                sum += lvl + (k == 4 ? 1 : 0);
+                sum += lvl + (k == 4 || (k == 1 && r.IsDqk) ? 1 : 0); // Dark Queen 0x3DF5E: the knight as the ranger; past the cap see KnightLeast
                 con += lvl * t.ConBonus(k, r);
             }
             else
             {
                 int o = (byte)(lvl - nameLevel + 1);
-                sum += k switch { 0 => o * 2 + 9, 2 or 3 => o * 3 + 9, 4 => o * 2 + 11, 5 => o + 11, 6 => o * 2 + 10, _ => 0 };
+                sum += k switch { 0 => o * 2 + 9, 2 or 3 => o * 3 + 9, 1 when r.IsDqk && !FaithfulKnightHp => KnightLeast(o), 4 => o * 2 + 11, 5 => o + 11, 6 => o * 2 + 10, _ => 0 };
                 con += (nameLevel - 1) * t.ConBonus(k, r);
             }
             sum = (short)sum;
@@ -506,8 +515,10 @@ public sealed class PodModify
     /// level (the ranger also one more die); a dual class's new levels count from 0x139. The total div the classes of
     /// the current class line (a byte; 0 with none and no class change).
     /// </summary>
-    public byte MaxHp(byte[] r)
+    public byte MaxHp(PodRecordView r)
     {
+        if (r.IsDqk)
+            return DqkMaxHp(r); // PodModify.Dqk.cs
         int count = 0;
         ushort sum = 0;
         byte change = r[0x139];
@@ -517,7 +528,7 @@ public sealed class PodModify
             if (!((lvl != 0 && change < lvl) || old != 0))
                 continue;
             byte con = (byte)ConAdjust(r, k);
-            byte sides = D(PodTraining.HpDiceSides + k), nameLevel = D(PodTraining.NameLevels + k);
+            byte sides = D(T.HpDiceSides + k), nameLevel = D(T.NameLevels + k);
             byte l;
             bool counted;
             if (old == 0)
@@ -569,7 +580,7 @@ public sealed class PodModify
                     }
                 }
                 if (k == 4)
-                    a = (byte)(a + D(PodTraining.HpDiceSides + 4) + (sbyte)con);
+                    a = (byte)(a + D(T.HpDiceSides + 4) + (sbyte)con);
                 if (counted)
                     sum += k switch
                     {

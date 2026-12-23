@@ -168,6 +168,8 @@ public sealed partial class PartyMenuFlow
             Create = CotabCreate,
             Train = () => CotabTrain(debug), // tpov_00a7:4d07 / h0:168e8 with the flag: no status, gold, fee or hall test
             Modify = CotabModifyEntry,
+            CanRename = CanRename,
+            Rename = Rename,
             ChangeClass = CotabChangeClass,
             Delete = CotabDrop,
             View = () =>

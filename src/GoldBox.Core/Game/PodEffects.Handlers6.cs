@@ -17,15 +17,15 @@ public sealed partial class PodEffects
         switch (routine)
         {
             case "2e7e": // PoD tpov_007c:2e7e (0x73): in a fight with DS:A7E9 set, a target without 0x1A5 bit 5 → its combat line
-                if (InFight && !removed && Cell(0xA7E9) != 0 && Combat(c).Target is { } t73 && (t73[0x1A5] & 0x20) == 0)
+                if (InFight && !removed && Cell(0xA7E9) != 0 && Combat(c).Target is { } t73 && (t73.Pools[0x1A5] & 0x20) == 0)
                     Calls.CombatLine(t73, 6, T("tpov_007c:2e72"));
                 return true;
             case "2ee2": // PoD tpov_007c:2ee2 (0x74), removed or not
                 Strike2EE2(c);
                 return true;
             case "30df": // PoD tpov_007c:30df (0x76), removed or not: AC and rear AC − 4
-                c[0x1F2] -= 4;
-                c[0x1F3] -= 4;
+                c.Pools[0x1F2] -= 4;
+                c.Pools[0x1F3] -= 4;
                 return true;
             case "30fe": // PoD tpov_007c:30fe (0x77), removed or not
                 Ward30FE(c, node);
@@ -39,8 +39,8 @@ public sealed partial class PodEffects
                     Burn(c, 2);
                 return true;
             case "3221": // PoD tpov_007c:3221 (0x7A), removed or not: AC and rear AC + 4
-                c[0x1F2] += 4;
-                c[0x1F3] += 4;
+                c.Pools[0x1F2] += 4;
+                c.Pools[0x1F3] += 4;
                 return true;
             case "3240": // PoD tpov_007c:3240 (0x7B), removed or not: effects 0x0B, 0x23, 0x34, 0x44, 0x6F do not take
                 Nullify(0x0B);

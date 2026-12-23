@@ -49,7 +49,7 @@ public sealed class HallView
                 Chrome.Text(f, font, col, row, Fit(text, 39 - col), colour);
         else
         {
-            DrawRoster(f, font, party);
+            DrawRoster(f, font, party, _lastMenu is { } last ? RosterUp(last, party?.Members.Count ?? 0) : 0);
             // The menu routine draws only row 24: the entries the loop drew stay under its other questions (Load's and
             // Save's slots, the yes/no, the messages; DOSBox-X s42: Load over an empty party shows the four entries).
             if (_lastMenu is { } m)
@@ -58,7 +58,7 @@ public sealed class HallView
                 for (int i = 0; i < m.Entries.Count; i++)
                 {
                     var e = m.Entries[i];
-                    int row = MenuRow + i;
+                    int row = Top(m) + i;
                     // The original marks no entry (as the party menu); the pad and the mouse get a pointer.
                     if (i == _selected && pending is HallMenuRequest && input.LastDevice != InputDevice.Keyboard)
                         Chrome.Text(f, font, MenuColumn - 1, row, ">", Chrome.Yellow);
@@ -112,10 +112,10 @@ public sealed class HallView
 
     /// <summary>The party list with its heading; none for an empty party, as the party menu (DOSBox-X s42: the hall after
     /// Remove × 6 shows the four entries alone).</summary>
-    private static void DrawRoster(IndexedFrame f, TextFont font, EclParty? party)
+    private static void DrawRoster(IndexedFrame f, TextFont font, EclParty? party, int up = 0)
     {
         if (party is { Members.Count: > 0 })
-            Chrome.PartyList(f, font, party, 1);
+            Chrome.PartyList(f, font, party, 1, up: up);
     }
 
     /// <summary>
@@ -175,7 +175,7 @@ public sealed class HallView
             _selected = i;
             return m.Entries[i].Key;
         }
-        if (col is >= 1 and <= 38 && row - 4 is var p and >= 0 && p < Math.Min(partySize, 8))
+        if (col is >= 1 and <= 38 && row - 4 + RosterUp(m, partySize) is var p and >= 0 && p < Math.Min(partySize, 8))
             return TradeContext.MemberPick - p;
         // The prompt on the bottom line: the hidden J for the mouse (the original shows no entry for it).
         if (row == BottomRow && col < m.Prompt.Length)
@@ -190,9 +190,15 @@ public sealed class HallView
             _selected = i;
     }
 
+    /// <summary>The list's first row: row 12, higher when more entries than rows 12..22 hold; the party list then goes up a
+    /// row when its last name is reached (as <see cref="PartyMenuScreen"/>'s).</summary>
+    internal static int Top(HallMenuRequest m) => Math.Min(MenuRow, 23 - m.Entries.Count);
+
+    internal static int RosterUp(HallMenuRequest m, int members) => 4 + members > Top(m) ? 1 : 0;
+
     private static int? EntryAt(HallMenuRequest m, int col, int row)
     {
-        int i = row - MenuRow;
+        int i = row - Top(m);
         return i >= 0 && i < m.Entries.Count && col >= MenuColumn - 1 && col < MenuColumn + m.Entries[i].Text.Length ? i : null;
     }
 

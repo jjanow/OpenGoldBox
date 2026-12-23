@@ -87,6 +87,12 @@ public sealed class PorRoster(string folder)
         return c;
     }
 
+    /// <summary>Whether the roster has a file that <see cref="Load"/> gives for <paramref name="name"/>, other than the
+    /// one it gives for <paramref name="besides"/> (a rename's old name).</summary>
+    public bool Holds(string name, string besides) =>
+        Find(Stem(name) + ".json") is not null && Stem(name) != Stem(besides)
+        || Find(DosStem(name) + ".cha") is not null && DosStem(name) != DosStem(besides);
+
     private static IEnumerable<byte[]> Records(string? path, int size)
     {
         if (path is null)

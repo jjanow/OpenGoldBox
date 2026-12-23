@@ -22,7 +22,7 @@ public sealed class PodLevelStats(byte[] ds)
     /// level (0x158 + k) when higher and the human's class change is behind it (PoD <c>tpov_0102 @0c12</c>:
     /// <see cref="PodTraining.DualClassActive"/>).
     /// </summary>
-    public static byte ClassLevel(byte[] r, int cls)
+    public static byte ClassLevel(PodRecordView r, int cls)
     {
         byte now = r[0x151 + cls];
         byte old = PodTraining.DualClassActive(r) ? r[0x158 + cls] : (byte)0;
@@ -34,7 +34,7 @@ public sealed class PodLevelStats(byte[] ds)
     /// Wisdom (0x15) above 12 and 13 adds 1 each to a first-level slot that is not 0, above 14 and 15 to the second,
     /// above 16 to the third, above 17 to the fourth; Wisdom below 17 clears 0x182, below 18 clears 0x183.
     /// </summary>
-    public void ClericSlots(byte[] r)
+    public void ClericSlots(PodRecordView r)
     {
         int lv = ClassLevel(r, 0);
         if (lv == 0)
@@ -57,7 +57,7 @@ public sealed class PodLevelStats(byte[] ds)
 
     /// <summary>PoD <c>tpov_0102:06d7</c>: Intelligence (0x13) below 12, 14, 16, 18 clears the magic-user's slots
     /// 0x194, 0x195, 0x196, 0x197.</summary>
-    public static void MageCut(byte[] r)
+    public static void MageCut(PodRecordView r)
     {
         byte i = r[0x13];
         if (i < 0xC) r[0x194] = 0;
@@ -66,7 +66,7 @@ public sealed class PodLevelStats(byte[] ds)
         if (i < 0x12) r[0x197] = 0;
     }
 
-    private void LearnAll(byte[] r, Func<int, int, bool> has)
+    private void LearnAll(PodRecordView r, Func<int, int, bool> has)
     {
         for (int k = 1; k <= SpellCount; k++)
         {
@@ -87,8 +87,8 @@ public sealed class PodLevelStats(byte[] ds)
     /// </summary>
     public void Recalc(EclCharacter c)
     {
-        var r = c.Record;
-        Array.Clear(r, Slots, 0x1B);
+        PodRecordView r = c.Record;
+        r.Clear(Slots, 0x1B);
         for (int k = 0; k <= 6; k++)
         {
             int lv = ClassLevel(r, k);

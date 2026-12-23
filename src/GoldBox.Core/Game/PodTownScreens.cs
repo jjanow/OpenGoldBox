@@ -40,14 +40,14 @@ public static class PodTownScreens
     /// 0x15B above 0 while the dual class's old classes are active (<c>tpov_0102:0c12</c>); not in a fight (DS:880C =
     /// 5); status 0x1ED = 0; no effect 0x6D (used today) (<c>tpov_00ec:27c1</c>).</summary>
     public static bool CanLay(EclCharacter c, byte mode) =>
-        Paladin(c.Record) && mode != 5 && c.Record[0x1ED] == 0 && !c.Effects.Any(e => e[0] == 0x6D);
+        Paladin(c.Record) && mode != 5 && c.PoolsRecord[0x1ED] == 0 && !c.Effects.Any(e => e[0] == PodPaladin.HealedTodayOf(c));
 
     /// <summary>PoD <c>tpov_00aa:32af</c>: Cure is offered: the same paladin test, mode and status, and cures left 0xAF
     /// above 0.</summary>
     public static bool CanCure(EclCharacter c, byte mode) =>
-        Paladin(c.Record) && mode != 5 && c.Record[0x1ED] == 0 && c.Record[0xAF] > 0;
+        Paladin(c.Record) && mode != 5 && c.PoolsRecord[0x1ED] == 0 && c.PoolsRecord[0xAF] > 0;
 
-    private static bool Paladin(byte[] r) => r[0xAE] == 3 || (r[0x15B] > 0 && PodTraining.DualClassActive(r));
+    private static bool Paladin(PodRecordView r) => r[0xAE] == 3 || (r[0x15B] > 0 && PodTraining.DualClassActive(r));
 
     /// <summary>
     /// PoD <c>tpov_00aa:0c9d</c>'s menu entries (the word list DS:2D50: Items Spells Trade Deposit Drop Lay Cure Exit) for
@@ -58,14 +58,14 @@ public static class PodTownScreens
     /// </summary>
     public static IReadOnlyList<int> ViewEntries(EclCharacter c, byte mode)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         var list = new List<int>();
         bool spells = false, money = false;
         for (int k = 0; k <= 0x8C; k++)
             if ((r[0x1E + k] & 0x7F) > 0)
                 spells = true;
         for (int k = 0; k <= 2; k++)
-            if (c.Word(0x14B + 2 * k) > 0)
+            if (c.Pools.Word(0x14B + 2 * k) > 0)
                 money = true;
         if (c.Items.Count > 0)
             list.Add(ViewItems);
@@ -93,7 +93,7 @@ public static class PodTownScreens
     /// </summary>
     public static IReadOnlyList<int> ItemsEntries(EclCharacter c, byte mode, byte global1, byte global13, bool fightFlag)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         bool trades = r[0x147] < 0x80 || r[0x1EE] == 0 || r[0x1ED] == 1;
         var list = new List<int> { 0 };
         if (r[0x1EE] != 0 && global1 == 0 && (mode is 2 or 3 or 4 || (mode == 5 && fightFlag)))

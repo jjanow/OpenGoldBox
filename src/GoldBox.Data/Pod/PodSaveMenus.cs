@@ -61,13 +61,15 @@ public static class PodSaveMenus
     /// <summary>
     /// PoD <c>tpov_006e:203e</c>'s menus: the source (<see cref="Pools"/> or <see cref="Secret"/>) and the slot picked
     /// among those whose save <paramref name="exists"/>(source, letter); null when the load ends (Exit, Escape, no save).
+    /// <paramref name="words"/>: another game's own source, its predecessor and Exit in place of the module's text.
     /// <paramref name="pools"/>: the engine's save list in place of the slot menu for PoD's own saves.
     /// </summary>
-    public static (byte Source, char Letter)? LoadSlot(PodGame g, Func<byte, char, bool> exists, Func<char?>? pools = null)
+    public static (byte Source, char Letter)? LoadSlot(PodGame g, Func<byte, char, bool> exists, Func<char?>? pools = null,
+        string[]? words = null)
     {
         var p = g.Player;
         p.ClearText(); // 047F:0F07(1, 1, 0x26, 0x16)
-        var sources = Text(g, "PodStart.AddSources", "Pools Secret Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var sources = words ?? Text(g, "PodStart.AddSources", "Pools Secret Exit").Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (sources.Length != 3)
             sources = ["Pools", "Secret", "Exit"];
         string from = Text(g, "PodSave.LoadFrom", "load from where? ");

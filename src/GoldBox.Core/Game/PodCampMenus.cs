@@ -124,7 +124,7 @@ public static class PodCampCheck
         why = Refusal.None;
         if (activity == 1 && memory.PodGlobals[1] > 0)
             why = Refusal.NoMagicHere;
-        else if (current.Record[0x1ED] == 1 || current.Record[0x1EE] == 0)
+        else if (current.PoolsRecord[0x1ED] == 1 || current.PoolsRecord[0x1EE] == 0)
             why = Refusal.Unable;
         return why == Refusal.None;
     }

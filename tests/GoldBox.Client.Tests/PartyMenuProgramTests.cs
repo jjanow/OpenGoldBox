@@ -143,8 +143,8 @@ public class PartyMenuProgramTests
                         case PartyMenuRequest m:
                         {
                             inEntry = false;
-                            // the shell lists the hall's entries in its own order: the program's enabled entries compared as a set
-                            string line = "M" + string.Join(",", m.Items.Select(i => (int)PartyMenuFlow.PorItem(i.Item)!.Value).Order()) + "|" + StateOf(flow!.Party, members)
+                            // the shell lists the hall's entries in its own order: the program's enabled entries compared as a set (NEW NAME is ours)
+                            string line = "M" + string.Join(",", m.Items.Where(i => i.Item != HallEntry.Rename).Select(i => (int)PartyMenuFlow.PorItem(i.Item)!.Value).Order()) + "|" + StateOf(flow!.Party, members)
                                           + "|saved " + (flow.Saved ? 1 : 0);
                             if (line != lastLine)
                                 got.Add(line);

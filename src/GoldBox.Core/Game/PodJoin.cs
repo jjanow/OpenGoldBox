@@ -19,19 +19,19 @@ public static class PodJoin
     /// PoD <c>tpov_0102:02f5</c> (null: skipped; returns false when it was needed and missing).</summary>
     public static bool Join(EclParty party, EclCharacter c, Span<byte> globals, Action<EclCharacter>? classRecalc)
     {
-        c[IconSlot] = 0xFF;
+        c.Pools[IconSlot] = 0xFF;
         party.Members.Add(c);
         party.CurrentIndex = party.Members.Count - 1;
         var held = new bool[8];
         foreach (var m in party.Members)
-            if (m[IconSlot] < 8)
-                held[m[IconSlot]] = true;
+            if (m.Pools[IconSlot] < 8)
+                held[m.Pools[IconSlot]] = true;
         byte slot = 0;
         while (slot < 8 && held[slot])
             slot++;
-        c[IconSlot] = slot;
+        c.Pools[IconSlot] = slot;
         globals[PartySizeGlobal]++;
-        if (c[Npc] > 0x7F)
+        if (c.Pools[Npc] > 0x7F)
         {
             if (classRecalc is null)
                 return false;

@@ -93,7 +93,8 @@ public static partial class PodHostScreens
         var p = g.Memory.Position;
         int x = p.X, y = p.Y, f = p.Facing;
         byte n = 0;
-        static int Wrap(int v) => v < 0 ? 15 : v >= 16 ? 0 : v; // tpov_012a:05b9's own wrap of its arguments
+        // tpov_012a:05b9's own wrap of its arguments; Dark Queen's 0x60F08 wraps at the map's own size, in PodExplore.Wall
+        int Wrap(int v) => g.IsDqk ? v : v < 0 ? 15 : v >= 16 ? 0 : v;
         while (n < 2 && PodExplore.Wall(map, g.Vm.CurrentScript, Wrap(x), Wrap(y), f) == 0)
         {
             n++;

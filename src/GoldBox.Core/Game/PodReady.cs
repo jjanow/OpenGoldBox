@@ -33,7 +33,7 @@ public static class PodReady
 
     /// <summary>The refusal message PoD <c>tpov_00aa:1845</c> prints (PoD <c>tpov_00ec:1aac</c>, stub 00EC:007F), from the CS strings
     /// at <c>:1808</c> / <c>:1815</c> / <c>:1821</c> + the name / <c>:1830</c>.</summary>
-    public enum Message { None, Cursed, WrongClass, AlreadyUsing, HandsFull }
+    public enum Message { None, Cursed, WrongClass, AlreadyUsing, HandsFull, WrongOrder, KenderOnly, ThiefLevel }
 
     /// <summary>What Ready did: the refusal, the message shown and for <see cref="Message.AlreadyUsing"/> the item named.</summary>
     public readonly record struct Result(ReadyRefusal Refusal, Message Message, byte[]? InTheWay);
@@ -58,7 +58,7 @@ public static class PodReady
         Action<bool, byte[]>? handler)
     {
         bool magic = item[0x3E] > 0x7F;
-        byte[] r = c.Record;
+        PodRecordView r = c.Record;
         if (item[0x34] != 0)
         {
             if (item[0x36] != 0)
@@ -80,6 +80,9 @@ public static class PodReady
         }
         else if (slot == 9 && equipment[10] is not null)
             code = 2;
+        var own = r.IsDqk ? DqkItems.Refusal(c, item) : ReadyRefusal.None;
+        if (own != ReadyRefusal.None)
+            code = 4;
         if (t == 0x1E && equipment[11] is not null)
         {
             code = 2;
@@ -90,7 +93,7 @@ public static class PodReady
             code = 2;
             slot = 12;
         }
-        if ((table(t, 13) & r[ClassMask]) == 0)
+        if ((table(t, 13) & r[ClassMask]) == 0 && !(r.IsDqk && DqkItems.AnyClass(c, item)))
             code = 1;
         switch (code)
         {
@@ -105,6 +108,13 @@ public static class PodReady
                 // The program reads the far pointer at 0x1AB + 4 × (signed) slot: slots above 12 read past the 13
                 // pointers (the table has none).
                 return new(ReadyRefusal.SlotTaken, Message.AlreadyUsing, slot < equipment.Length ? equipment[slot] : null);
+            case 4: // Dark Queen 0x5E515 (DqkItems.Refusal)
+                return new(own, own switch
+                {
+                    ReadyRefusal.KenderOnly => Message.KenderOnly,
+                    ReadyRefusal.ThiefLevel => Message.ThiefLevel,
+                    _ => Message.WrongOrder,
+                }, null);
             default:
                 bool quiet = mode == FightMode && r[Auto] != 0;
                 return new(ReadyRefusal.HandsFull, quiet ? Message.None : Message.HandsFull, null);
@@ -142,7 +152,7 @@ public static class PodReady
     /// <item>1, readied: the fifth-level magic-user slots 0x193 doubled (a byte). Unreadied: 0x193 rebuilt from the
     /// magic-user level (PoD <c>tpov_0102:1276</c>(5), capped to 2..29) as DS:77BA + level × 9, then the memorised spells
     /// 0x1E..0xAA (0..0x8C) of the magic-user's class (spell table DS:651A byte 0 = 2) and level 5 (byte 1) counted
-    /// from 0, each past 0x193 forgotten (set 0).</item>
+    /// from 0, each past 0x193 forgotten (set 0). Dark Queen (0x5E2A7) takes the count from her own table by robe.</item>
     /// <item>3 and 5: the Strength recalculation <c>tpov_00e2:186e</c>(0).</item>
     /// <item>9, unreadied: effect 0x17 removed (<c>tpov_00e2:0104</c>). Other kinds: nothing.</item>
     /// </list>
@@ -150,11 +160,14 @@ public static class PodReady
     /// </summary>
     public static void Handler(EclCharacter c, bool readied, byte[] item, Func<int, byte> ds, IPodItemHandlerCalls calls)
     {
-        byte[] r = c.Record;
+        PodRecordView r = c.Record;
         switch (item[0x3E] & 0x7F)
         {
             case 0:
-                calls.ItemEffect(r, item, !readied);
+                calls.ItemEffect(r.Bytes, item, !readied);
+                break;
+            case 1 when r.IsDqk:
+                DqkItems.Wizardry(c, readied, ds);
                 break;
             case 1:
                 if (readied)
@@ -168,9 +181,9 @@ public static class PodReady
                     level = 0x1D;
                 else if (level < 2)
                     level = 2;
-                r[MageFifth] = (byte)(r[MageFifth] + ds(MageFifthGains + level * 9));
+                r[MageFifth] = (byte)(r[MageFifth] + (r.IsDqk ? PodRecalc.DqkMageFifth(r, ds) : ds(MageFifthGains + level * 9)));
                 byte count = 0;
-                for (int k = 0; k <= 0x8C; k++)
+                for (int k = 0; k < (r.IsDqk ? DqkRecord.MemorisedCount : 0x8D); k++)
                 {
                     byte s = r[0x1E + k];
                     if (s == 0 || ds(PodRecalc.Spells + s * 16) != 2 || ds(PodRecalc.Spells + s * 16 + 1) != 5)

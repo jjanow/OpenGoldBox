@@ -110,6 +110,22 @@ public sealed class CokHallFlowTests
         }
     }
 
+    /// <summary>NEW NAME (ours, ALL-Q8) on Krynn's roster.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void A_member_gets_a_new_name_but_not_one_in_the_roster()
+    {
+        using var rig = new Rig();
+        var folder = Directory.CreateDirectory(Path.Combine(rig.Temp.FullName, "characters")).FullName;
+        File.WriteAllText(Path.Combine(folder, "TANIS.WHO"), "someone else");
+        rig.Run(HallEntry.Rename, "tanis", HallEntry.Rename, "Huma");
+        Assert.Equal("HUMA", rig.Game.Memory.Party!.Members[0].Name);
+        Assert.Contains(rig.Asked.OfType<PartyMenuRequest>(), m => m.Notice == "THE ROSTER HAS SOMEONE OF THAT NAME.");
+        rig.Game.Memory.Party.Members[0][CreatureField.Npc] = 0x80; // one of the story's people keeps its name
+        int before = rig.Asked.Count;
+        rig.Run();
+        Assert.DoesNotContain(rig.Asked.Skip(before).OfType<PartyMenuRequest>().First().Items, i => i.Item == HallEntry.Rename);
+    }
+
     [CokHostWiringTests.CokDataFact]
     public void Train_on_a_module_alone_raises_the_level_and_its_message_stands()
     {

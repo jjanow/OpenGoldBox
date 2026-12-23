@@ -1,7 +1,7 @@
 namespace GoldBox.Core.Shell;
 
 /// <summary>The shell's training hall entries, in the hall's order (<see cref="ShellHall.Words"/>).</summary>
-public enum HallEntry { Create, Add, Remove, Modify, Train, ChangeClass, View, Delete, Load, Save, Begin, Exit }
+public enum HallEntry { Create, Add, Remove, Modify, Rename, Train, ChangeClass, View, Delete, Load, Save, Begin, Exit }
 
 /// <summary>How the hall ended: the party set out (BEGIN, or a load that starts the game) or the player quit.</summary>
 public enum HallEnd { Begun, Quit }
@@ -30,6 +30,11 @@ public sealed class HallRules
     public Action? Add { get; init; }
     public Action? Remove { get; init; }
     public Action? Modify { get; init; }
+    /// <summary>NEW NAME (ours, <see cref="ShellRename"/>): offered by <see cref="CanRename"/>, never asked of
+    /// <see cref="Offered"/> (the programs have no such command).</summary>
+    public Action? Rename { get; init; }
+    /// <summary>Whether there is a current member to rename, one of the player's own (an NPC keeps its name).</summary>
+    public Func<bool>? CanRename { get; init; }
     public Action? Train { get; init; }
     /// <summary>HUMAN CHANGE CLASS (the 1992 halls'; null where the rules have none).</summary>
     public Action? ChangeClass { get; init; }
@@ -75,8 +80,8 @@ public static class ShellHall
     /// <summary>The hall's words, one per <see cref="HallEntry"/> (TotSF's and DQK's hall, in the shell's order).</summary>
     public static readonly IReadOnlyList<string> Words =
     [
-        "CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER", "TRAIN CHARACTER",
-        "HUMAN CHANGE CLASS", "VIEW CHARACTER", "DELETE CHARACTER", "LOAD SAVED GAME", "SAVE CURRENT GAME",
+        "CREATE CHARACTER", "ADD CHARACTER", "REMOVE CHARACTER", "MODIFY CHARACTER",
+        "NEW NAME FOR CHARACTER", "TRAIN CHARACTER", "HUMAN CHANGE CLASS", "VIEW CHARACTER", "DELETE CHARACTER", "LOAD SAVED GAME", "SAVE CURRENT GAME",
         "BEGIN ADVENTURING", "EXIT",
     ];
 
@@ -86,7 +91,8 @@ public static class ShellHall
     /// <summary>The entries offered now, in the hall's order: the game's rule, and only entries the game has a routine
     /// for (EXIT and BEGIN always have one).</summary>
     public static IReadOnlyList<HallEntry> Offered(HallRules rules) =>
-        [.. Enum.GetValues<HallEntry>().Where(e => Has(rules, e) && rules.Offered(e))];
+        [.. Enum.GetValues<HallEntry>().Where(e => Has(rules, e)
+            && (e == HallEntry.Rename ? rules.CanRename?.Invoke() == true : rules.Offered(e)))];
 
     private static bool Has(HallRules r, HallEntry e) => e switch
     {
@@ -94,6 +100,7 @@ public static class ShellHall
         HallEntry.Add => r.Add is not null,
         HallEntry.Remove => r.Remove is not null,
         HallEntry.Modify => r.Modify is not null,
+        HallEntry.Rename => r.Rename is not null,
         HallEntry.Train => r.Train is not null,
         HallEntry.ChangeClass => r.ChangeClass is not null,
         HallEntry.View => r.View is not null,
@@ -164,6 +171,7 @@ public static class ShellHall
         HallEntry.Add => r.Add,
         HallEntry.Remove => r.Remove,
         HallEntry.Modify => r.Modify,
+        HallEntry.Rename => r.Rename,
         HallEntry.Train => r.Train,
         HallEntry.ChangeClass => r.ChangeClass,
         HallEntry.View => r.View,

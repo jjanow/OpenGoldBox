@@ -39,6 +39,8 @@ public sealed partial class ClientPlayer : IPodPlayer
         Text.Print(text, false, colour);
     }
 
+    void IPodPlayer.PutAt(int column, int row, string text, byte colour) => Text.Put(row, column, text, colour);
+
     void IPodPlayer.ClearFrom(int row)
     {
         int top = Math.Clamp(row, TextWindow.Top, TextWindow.Bottom);
@@ -99,6 +101,16 @@ public sealed partial class ClientPlayer : IPodPlayer
     }
 
     void IPodPlayer.OutdoorPicture(int? v) => Volatile.Write(ref _outdoorPicture, v ?? -1);
+
+    private volatile object? _moduleSprite; // boxed (int, int): one write
+
+    /// <summary>The encounter's sprite over the 3D view and its frame from 1 (The Dark Queen), or null.</summary>
+    public (int Sprite, int Frame)? ModuleSprite => ((int, int)?)_moduleSprite;
+
+    void IPodPlayer.ViewSprite((int Sprite, int Frame)? sprite) => _moduleSprite = sprite;
+
+    /// <summary>The sprite is gone from the screen (the program's sprite flag went).</summary>
+    public void ModuleSpriteGone() => _moduleSprite = null;
 
     /// <summary>The script's pictures are gone from the screen (the program's picture flag went).</summary>
     public void ScriptPicturesGone()
@@ -247,29 +259,42 @@ public sealed partial class ClientPlayer : IPodPlayer
     /// before the page, DETAILS (<see cref="PartyQol.DetailsAction"/>) and the WEAPON SETS marks taken here, the page then
     /// shown again. The entries' commands stay PoD's (the word goes back to <see cref="ShellItems"/>). The fight's Items
     /// (a page over the fight) is the same page (s211), without the sort: the other games' fight page doesn't sort.
+    /// The shell took its rows before the sort, so the lit row goes in and comes back as the item it stands for.
     /// </summary>
     private ShellListAnswer? ItemsListPage(EclCharacter c, ShellListPage page, Func<EclCharacter, IReadOnlyList<string>, int, Func<byte[], string>, ListAnswer> itemsPage)
     {
         var types = Resources.ItemTypes;
-        int row = page.Row;
+        var asked = page.Items ?? DqkBundles.Listed(c);
+        // the first showing (no word lit yet) opens at the top of the sorted list
+        var lit = page is { Lit: null, Row: 0 } ? null : asked.ElementAtOrDefault(page.Row);
         while (true)
         {
             if (PartyQol.SortItems && types is not null && !PageOverFight)
                 PartyTools.SortItems(c, types); // ours, option SORT ITEMS (off: the pack's own order; never in a fight)
-            var a = itemsPage(c, page.Words, row, PodHostScreens.ItemName);
-            int? at = a.Row >= 0 && a.Row < c.Items.Count ? a.Row : null;
+            var listed = DqkBundles.Listed(c);
+            var a = itemsPage(c, page.Words, Math.Max(0, RowOf(listed, lit)), PodHostScreens.ItemName);
+            var item = listed.ElementAtOrDefault(a.Row);
             if (a.Action >= 0 && a.Action < page.Words.Count)
-                return new ShellListAnswer(a.Action, at);
-            if (at is not int r)
+                return new ShellListAnswer(a.Action, RowOf(asked, item) is >= 0 and var at ? at : null);
+            if (item is null)
                 return null;
-            row = r;
+            lit = item;
             if (a.Action == PartyQol.DetailsAction)
-                Dialog.Ask(new CharacterPageRequest(PartyQol.DetailsPage(c, c.Items[r], PodHostScreens.ItemName(c.Items[r]), types),
+                Dialog.Ask(new CharacterPageRequest(PartyQol.DetailsPage(c, item, PodHostScreens.ItemName(item), types),
                     ["EXIT"], null, 0) { Details = true }); // ours, ITEM DETAILS
             else if (WeaponSetQol.IsMarkAction(a.Action) && types is not null)
-                WeaponSetQol.Apply(c, c.Items[r], a.Action, types); // ours, WEAPON SETS: no record byte changes
+                WeaponSetQol.Apply(c, item, a.Action, types); // ours, WEAPON SETS: no record byte changes
             else
                 return null;
+        }
+
+        // the item itself, not one with the same bytes
+        static int RowOf(IReadOnlyList<byte[]> items, byte[]? item)
+        {
+            for (int i = 0; i < items.Count; i++)
+                if (ReferenceEquals(items[i], item))
+                    return i;
+            return -1;
         }
     }
 

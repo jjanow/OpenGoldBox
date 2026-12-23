@@ -1,0 +1,60 @@
+# Routines without a rule (drawing, keys, menus, small helpers): ADDRESS|what
+44AA2|loop over the party
+459F6|list node of a menu
+45E21|magic menu
+46153|alter menu of the camp
+462C5|speed and level menu
+4635B|text speed
+46492|alter menu, order and icons
+46710|helper: is the status not 0
+4696A|helper of the camp's Fix: the party's missing hit points
+474EC|camp menu
+4773D|keys of the camp menu
+478D7|start menu
+47B9F|start menu, choices
+47FBF|is the name already in the party
+48353|delete a character from disk
+48619|drop a character (Pools tpov_0075:23ca)
+4AC3F|victory text
+4AE24|treasure list
+4B83B|clears the treasure state
+4BC1E|funds text (Pools tpov_0052:0020)
+4DF4F|carries a message of the effects (Pools tpov_007c:00a0, same)
+52E42|fills the effect handler table
+5332E|fills the effect handler table, second half
+53775|calls the handler of an effect id
+59C97|text "casts"
+59D7B|fills the spell routine table
+59F52|fills the spell routine table, second half
+5A47C|spell menu
+5A6C6|spell list builder
+5A8AC|spell list builder
+5BBED|clamps a map square (Pools tpov_00bb:161e, same)
+5BC2A|collects the squares of a line for the cone (Pools tpov_00bb:1669, same)
+5C360|title of the spell menu
+5D140|character sheet drawing
+5D20E|character sheet drawing
+5EB25|helper: counts the scroll bundles of the party
+5F089|money menu
+5F136|money menu
+5F319|helper: takes a weight off word 0x56
+5F349|helper: adds a weight to word 0x56
+5F776|helper: money laid down, into the pool
+5F7E2|money menu
+5FFEA|yes or no
+600AC|double click timer
+600B9|double click timer
+60695|choose a character
+608ED|area map
+60AAC|3D view setup
+60ABE|3D view setup
+60ADB|3D view setup
+60AFC|backdrop drawing
+60C26|3D view drawing
+60D15|3D view drawing
+60D3E|helper: is the square on the map
+6113A|3D view drawing
+61A32|3D view drawing
+61A6A|3D view drawing
+61A7D|3D view drawing
+61CCF|3D view drawing

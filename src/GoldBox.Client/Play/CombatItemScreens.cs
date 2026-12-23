@@ -254,9 +254,12 @@ public sealed partial class CombatChooser
     private void SayCast(EclCharacter caster, int spell)
     {
         View.StatusLine = null;
-        Say(caster, Text[CombatMsg.CastsASpell]);
+        Say(caster, Text[CombatMsg.CastsASpell], LogLabel(Text[CombatMsg.CastsASpell], SpellLabel(spell)));
         View.StatusLine = Text[CombatMsg.SpellLabel].Trim() + SpellLabel(spell);
     }
+
+    /// <summary>A message with what row 23 names after it (the spell, the item), for the COMBAT LOG.</summary>
+    private static string LogLabel(string words, string label) => $"{words.Trim()}: {label.Trim()}";
 
     /// <summary><see cref="FightSpells.Announce"/>: every cast not from an item (the AI's included).</summary>
     private void Announce(EclCharacter caster, int spell)
@@ -283,7 +286,8 @@ public sealed partial class CombatChooser
     {
         View.Page = null;
         View.Mode = CombatMode.Watch;
-        PrintCreatureMessage(user, Text[CombatMsg.UsesAnItem], CombatView.MessageTop, false);
+        PrintCreatureMessage(user, Text[CombatMsg.UsesAnItem], CombatView.MessageTop, false,
+            log: LogLabel(Text[CombatMsg.UsesAnItem], ItemName(item)));
         View.StatusLine = Text[CombatMsg.ItemLabel] + ItemName(item);
         Pause(MessageMs);
         ClearMessageWindow();
@@ -711,8 +715,9 @@ public sealed partial class CombatChooser
     }
 
     /// <summary>START 0x1693 (0x2233): row 24 cleared, the text in green at column 0, the game-speed pause, row 24 cleared.</summary>
-    private void PageSay(string text, int? holdMs = null)
+    private void PageSay(string text, int? holdMs = null, EclCharacter? who = null)
     {
+        LogText(text, who);
         View.MovePrompt = null; // row 24 is cleared, so an AI move prompt there goes
         View.PageMessage = text;
         if (Pauses)

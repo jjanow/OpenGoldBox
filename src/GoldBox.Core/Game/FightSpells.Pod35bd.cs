@@ -19,13 +19,21 @@ public sealed partial class FightSpells
     private void PodOneSideRate(int spell, byte cancels, byte side, EclCharacter caster)
     {
         PodA7DC = 1;
-        int budget = PodCasterLevel(Current, Table[spell].CastClass, UsingItem, cap: false);
+        int budget = PodLevelOf(Current, spell, false);
         for (int i = 0; i < Targets.Count; i++)
         {
             if (Targets[i] is not { } t)
                 continue;
-            if (t[0x1EF] == side && budget > 0)
+            if (t.Pools[0x1EF] == side && budget > 0)
             {
+                if (Dqk) // 0x56CFF: class 9 first, with the effect it takes away; a resisted one stays and costs nothing
+                {
+                    F.DamageFlags = 8;
+                    Effects.Cells.PendingEffect = cancels;
+                    Effects.Trigger(9, t, F);
+                    if (Effects.Cells.PendingEffect != cancels)
+                        continue;
+                }
                 budget--;
                 if (PodRemoveWithLine(t, cancels, spell)) // PoD tpov_00e2:160b
                     Targets[i] = null;

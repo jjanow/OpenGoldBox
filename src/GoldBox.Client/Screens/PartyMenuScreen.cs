@@ -667,10 +667,10 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
                 // The prompt on the bottom line: the hidden J for the mouse (the original shows no entry for it).
                 else if (row == MenuRow && m.Notice is null && col < m.Prompt.Length)
                     Give(PartyMenuFlow.PasswordAnswer);
-                else if (row >= RosterRow && row - RosterRow < flow.Party.Members.Count && row < ItemsTop(m))
+                else if (row >= RosterRow - RosterUp(m) && row - RosterRow + RosterUp(m) < flow.Party.Members.Count && row < ItemsTop(m))
                 {
                     // A click on a member makes it current: step to it.
-                    int target = row - RosterRow, cur = Math.Max(0, flow.Party.CurrentIndex);
+                    int target = row - RosterRow + RosterUp(m), cur = Math.Max(0, flow.Party.CurrentIndex);
                     if (target != cur)
                         Give(target > cur ? ChoiceRequest.NextMember : ChoiceRequest.PreviousMember);
                 }
@@ -970,12 +970,15 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     /// <summary>The hall list's first row: row 12, higher when more entries than rows 12..22 hold (SotSB Amiga's twelve).</summary>
     private static int ItemsTop(PartyMenuRequest m) => Math.Min(ItemsRow, 23 - m.Items.Count);
 
+    /// <summary>The party list goes up a row when the menu's entries reach its last name (eight members, twelve entries).</summary>
+    private int RosterUp(PartyMenuRequest m) => RosterRow + flow.Party.Members.Count > ItemsTop(m) ? 1 : 0;
+
     private void DrawMenu(IndexedFrame f, PartyMenuRequest m, ActionInput input, bool active)
     {
         Chrome.Box(f, 0, 0, 39, 23);
         var party = flow.Party;
         if (party.Members.Count > 0)
-            Chrome.PartyList(f, font, party, 1);
+            Chrome.PartyList(f, font, party, 1, up: RosterUp(m));
         for (int i = 0; i < m.Items.Count; i++)
         {
             string s = m.Items[i].Name.ToUpperInvariant();   // the Amiga keeps the entries' case (FS-UAE s43)
@@ -1063,6 +1066,12 @@ public sealed class PartyMenuScreen(PartyMenuFlow flow, ScriptRunner runner, ISc
     {
         Chrome.Box(f, 0, 0, 39, 23);
         var now = ic.Page.Character;
+        if (ic.Page.Figures > 0)
+        {
+            Icons.DrawFigures(f, ic.Page.Figures, now[CreatureField.IconBody]);
+            Chrome.Text(f, font, 25, 2, now.Name, Chrome.White);
+            return;
+        }
         var old = new EclCharacter(ic.Page.OldRecord, ic.Page.OldRecord.Length, now.Layout);
         void Pair(EclCharacter c, int y, string label)
         {

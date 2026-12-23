@@ -67,6 +67,7 @@ public class HandlerProgramTests
             memory.Party.Members.AddRange(list);
             var fx = new EffectHandlers(rng.Next, names)
             {
+                MirrorAsProgram = true, // handler 84 leaves the spell cell set (original-bugs.md)
                 LevelStats = _ => { },
                 RaceLevelLimit = (_, _) => false,
                 CanRevive = _ => true,

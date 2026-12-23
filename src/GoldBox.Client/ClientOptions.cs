@@ -143,8 +143,8 @@ public sealed record ClientOptions
             "W" => Facing.West,
             _ => throw new ArgumentException($"facing {p[2]}: use N, E, S or W"),
         };
-        if (x is < 0 or > 15 || y is < 0 or > 15)
-            throw new ArgumentException("squares are 0..15");
+        if (x is < 0 or > 254 || y is < 0 or > 254) // the Dark Queen's maps have up to 39 squares a side
+            throw new ArgumentException("squares are 0..254");
         return (x, y, f);
     }
 

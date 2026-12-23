@@ -1,0 +1,189 @@
+# Rows read against the partner's text after rows.txt (s236). A row here replaces rows.txt's row of the same address,
+# other addresses are added to the area. Same format. The exact rules are in docs/re/dqk-party.md.
+@Levels
+0BBC5|K tpov_00cf:38c7|small change|the ready-to-train flag (record 0xCD); only a Rose knight is freed from the race table, a Sword knight is not, though he can train (dqk-party.md section 4)
+0BCAE|K tpov_00cf:3c02|same|hit points a level for Constitution
+3F512|K tpov_0061:43b6|changed|training: every class with the experience goes up at once, also one the hall does not teach (Death Knights raises the taught ones only); the shared experience is cut to one below the level after next, before the question is asked; the cut can use a stale class level (community report DQK-B3); race limits DS:17DC; free training switch DS:BD92
+603BE|K tpov_0092:3193|small change|hit points gained or lost: the better of two rolls; past the limit fighter and paladin 3, knight, ranger and thief 2, cleric and mage 1 (jump table 0x604A8)
+6060B|K tpov_0092:310e|same|Constitution bonus of a class
+4F41D|K tpov_0068:1288|same|forgets the memorised spells above the slots; called by the drain only
+62962|K tpov_00e5:08ff|small change|the saves: the best of the classes, level capped at 21; the rows of levels 19 to 21 are zero, so nearly every save succeeds (see Saves); the Constitution bonus on save 0 is added inside the class loop, so once a class (Death Knights once)
+@Creation
+3D455|K tpov_0061:05c7|changed|the order of creation: race, gender, class, alignment, deity, age and dice, name, portrait, "Save?", spells, kit; Death Knights asks the deity before the alignment
+3CA41|K tpov_0061:05c7|small change|which classes a race may take (DS:0328, 29 bytes a race)
+3C7E3|K tpov_0061:05c7|small change|the alignments a class may take: lists by class (DS:0563, 21 bytes), dwarves have their own; Death Knights filters them by the deity
+3C919|K tpov_0061:05c7|small change|the same table for the page
+3DB70|K tpov_0061:05c7|changed|the deity, after the alignment: from the good or the neutral list; the dwarves' always deity 6
+3DDFF|K tpov_0061:05c7|same|the deity's special spells and to-hit + 1 for deity 3, and for 6 on dwarves (not turning); Death Knights' ids renumbered
+3BCF9|K !|same|the race's effects and size; inside Death Knights' creation 0061:05c7, not compared line by line
+3B27F|K tpov_0061:05c7|changed|the class levels and the start experience: knight 1,000,001, two classes 500,000, three 333,333, one class 1,000,001 (set by 0x3C6CA); a paladin starts with effect 8 (Death Knights 0x2D)
+3B407|K tpov_0061:05c7|small change|an ability after its dice: age steps, race limits, class minimums, exceptional Strength; the rule for Wisdom under 13 can never fire here (0x3B9E6)
+3BF50|K tpov_0061:05c7|changed|the dice (best of six for each ability, race change inside), the first spells, 200 steel, then training in free mode until no class goes up
+3C3E5|K tpov_0061:05c7|small change|age by race and class: + 10 for one class, and cleric/thief takes the cleric's column (Death Knights: no + 10, the mage's column)
+3D593|K tpov_0061:05c7|changed|the mage's first spells by robe and slot level; Death Knights gives a fixed few
+3D9A4|K tpov_0061:4bea|changed|the first kit by race and class (DS:180D), from ITEM.DAT (id = row + 1)
+3F173|K tpov_0061:25d4|same|Modify: only before play; takes readied items off first
+3DF5E|K tpov_0061:42d4|changed|the lowest hit points Modify allows: with the terms past the level limit, the knight's missing; a negative Constitution bonus is ignored (Death Knights sums the levels and keeps it)
+3E13E|K tpov_0061:25d4|small change|Modify's Keep: slots, first spells (also chosen again, 0x3F479 and 0x3D593), rolled hit points from the shown ones
+3E2A7|K tpov_0061:25d4|same|Modify Strength and its percentage
+3E49E|K tpov_0061:25d4|same|Modify Intelligence
+3E5E5|K tpov_0061:25d4|same|Modify Wisdom
+3E73F|K tpov_0061:25d4|same|Modify Dexterity
+3E886|K tpov_0061:25d4|same|Modify Constitution, hit points follow
+3EA64|K tpov_0061:25d4|same|Modify Charisma; a paladin of race 3 keeps at least 17
+@Transfer
+365F1|K tpov_005a:1d90|same|joins the party: the first free icon number 0 to 7, the count + 1; an NPC gets its class values
+@Camp
+44AD8|K tpov_0057:0664|small change|the free slots of a class and level; its own Intelligence and Wisdom limits are new and never bite, the slot rows are already 0 there
+44EEB|K tpov_0057:09c7|same|what can be memorised, with the deity's special spells and the mages' moon bonus (one or two spells more); nine levels, ids renumbered
+45314|P tpov_006b:086a|small change|sorts the memorised spells upwards, empty places last
+44984|K tpov_0057:0556|same|gives up the picks of this visit
+45613|K tpov_0057:115d|small change|Scribe: also from the scrolls inside a bundle; asks first when scribing is under way
+44E38|K tpov_0057:091c|same|Cast in camp
+4525C|K tpov_0057:0dee|same|Rest for the hours the picks need
+465E1|K tpov_0057:2ebc|small change|FIX counts who needs what; the counts for lost levels and the dead go to the pointer, so they stay 0 (original slip)
+46731|K tpov_0057:22db|changed|FIX: the cures the party can cast: known spells x slots of the level, not the memorised ones; spells 89 and 105 read the slots of a wrong level
+468B3|K tpov_0057:23f3|same|FIX: dice of the healing spells
+469B2|K tpov_0057:2537|small change|FIX: time to memorise them again, shared by the healers
+46B4C|K tpov_0057:258c|small change|FIX: time for the other cures
+47280|K tpov_0057:2fd4|same|FIX, a rest before and after
+45F4B|K tpov_0057:1b21|same|the order of the party, up
+46066|K tpov_0057:1c79|same|the order of the party, down
+@Treasure
+4A747|K tpov_003b:02fa|same|a tenth more for a high prime ability (cleric's Wisdom over 14, the others over 15); two classes a half, three a third each; no bonus for a knight; nothing for the animated or who was not in the fight
+4A32B|K !|same|joins bundles in the pile, up to 255; compares the pile item's charges and effects with themselves, so different ones join too (original slip)
+4926A|K tpov_009d:00ba|same|a member's money when overloaded
+492E6|K tpov_009d:03b9|same|Pool
+49391|K tpov_009d:0484|same|who shares
+493DE|K tpov_009d:04dc|same|Share
+49B6C|K tpov_009d:0dc2|small change|appraises gems and jewels by a 1d100 table; sold, or kept as an item whose value is twice the appraisal
+4B021|K tpov_003b:0dfc|same|Take
+4B1B3|K tpov_003b:0eed|same|the treasure menu; Detect Magic by spells 5, 11, 77 and 60
+41D43|-|new|treasure item 255: a mage scroll with three random mage spells for a white or red robe, worth 3,000; the robe byte is read one spell too far (0x41D0E), so spells of the wrong robe come up
+@Shops
+4BCE0|K tpov_003e:0453|same|buys: price x the shop's step (1/16 to 8, game byte 0x28), a bundle by its count, at least 1; from the member, then the pool
+4BAE5|K tpov_003e:033b|small change|takes the item; a bundle of scrolls is always refused (0x5EB25)
+4BF44|P tpov_0052:071e|same|the shop
+4C1F0|P tpov_0046:000e|changed|the vault, a place of its own with steel, gems and up to 50 items
+4C434|K tpov_0092:2077|same|sells for half the value x the count; a scroll bundle not by its count
+4C6B1|K tpov_0092:21d3|small change|Identify for 20 steel (Death Knights 100); not for scroll bundles
+4CE4E|K tpov_0038:045f|same|temple, restoration through spell 0x66 when one of the seven class levels is below its undrained one
+5E8C3|K tpov_0092:1aff|small change|halves a bundle; a scroll bundle is split by its scrolls
+5FCFE|K tpov_0092:2e95|small change|may lay on hands: also a former paladin, as in Pools; effect 0x8C marks today's use
+5FDB0|K tpov_0092:2f47|small change|lay on hands; also ends effect 0xB9
+5FEC9|K tpov_0092:3018|same|the paladin's cure of disease; effect 0x6E marks it used
+5F35C|K !|same|trades money: refused when the receiver could not carry it
+5F41A|-|N|Trade money between members: who (0x60695), which kind, how much, then 0x5F35C
+5DAF1|K tpov_0092:0c66|small change|the items page: Ready, Use, Trade, Deposit in the vault or Drop, Halve (under 16 items), Join, Sell and Id in a shop
+@Script
+41810|K tpov_0041:1c8a|same|DAMAGE: hurts who is in play (record 0x18B set, Death Knights tests the status); one left dying is only out cold
+4150F|K tpov_0041:1a00|same|ROB: money by a percentage
+429D9|K tpov_002f:25f1|changed|41 XPAWARD: v2 x 100, split by the number of classes; everyone in play or the chosen member
+42BB8|K tpov_002f:1a76|same|28 ROB
+42C63|K tpov_002f:0472|changed|0B LOADMON only notes id, count and picture, up to 14 kinds; COMBAT loads them (0x43042)
+43071|K tpov_002f:038f|small change|0C SETUPMON: distance at most 2
+4333B|K tpov_002f:210f|same|36 ADDNPC: morale v / 2
+434A8|K !|changed|37 FINDNPC: by name; the member's index, bit 0x80 when out of play, 255 for nobody
+3253B|K tpov_002f:16ec|changed|24 COMBAT: vault, then temple, else fight and treasure; no shop branch
+329E5|K tpov_002f:24b6|same|3F HASEFFECT
+3208A|K tpov_002f:01fb|same|08 RANDOM
+31FE2|K tpov_002f:014a|same|04 to 07, DIV leaves the remainder in game byte 0x29
+43C07|K tpov_0054:018e|same|a step in the wilderness: 0 to 37 by 0 to 14
+43A6A|K tpov_0054:0000|small change|a step in a dungeon; the grid's size from the map header (DS:CA08) instead of 16 x 16
+42CBC|K tpov_002f:0472|small change|loads a monster and its copies: hit points and highest hit points x (difficulty + 1) / 4 for difficulty 1 to 5, both 1 when either is 0; at most 40 fighters in all (Death Knights 63)
+43042|-|new|COMBAT loads every kind LOADMON noted
+419CE|-|new|ten fighters of the terrain (DS:75AA by game byte 0x3A: 20 20 42 17 61 21 7), up to 50 fighters; status 9 and record 0x9B with 0x32 set; on the enemy's side for terrain 5
+40483|K !|same|how far off an encounter starts: 2 outdoors, else the open cells ahead, at most 2
+40637|-|N|which part of the script's address space a number belongs to: 1-400h game, 401-800h member, 8000-AEE2h script
+406CD|K !|changed|reads a member's field (dqk-ecl.md)
+40992|K !|changed|writes a game, member or script value (dqk-ecl.md)
+40B57|K !|changed|reads a game value (dqk-ecl.md)
+41E1E|K tpov_0041:0a9a|changed|writes a member's field (dqk-ecl.md)
+40673|-|N|the member's place in the party
+40D19|-|N|writes a text into the game bytes
+40DA2|-|N|unpacks a text of 6 bits a letter
+40614|-|N|one letter of it
+40ED8|-|N|reads a text from the game bytes or the script
+41286|-|N|COMPARE of two texts: the six flags, by 0x43791, 0x43874, 0x43957 and 0x439E0
+43791|-|N|text greater
+43874|-|N|text less
+43957|-|N|text greater or equal: true only when the first begins with the second (original slip)
+439E0|-|N|text less or equal: true only when the second begins with the first (original slip)
+41346|-|N|COMPARE of two numbers (dqk-ecl.md)
+413AC|-|N|GOSUB: puts the return address on the stack
+41446|K !|same|the script's step forward, over the map's edge to the other side
+41645|-|N|skips an instruction after a false IF
+41793|-|dead|the highest and lowest half movement of the party; no caller found
+402C1|-|N|a script's start: five entry addresses; clears 50 game bytes on a new area
+403D8|-|N|loads a script block
+4204D|-|N|NEWECL
+420AC|-|N|LOADFILES: map and walls
+40415|-|N|reads a monster record with its items and effects
+4310F|-|N|APPROACH: the distance - 1 and the picture
+4313C|-|N|INPUTNUMBER
+43188|-|N|INPUTSTRING
+432A0|-|N|WHO: picks a member
+42151|-|N|VMENU
+422B7|-|N|HMENU
+43572|-|N|a text and a wait
+43B26|K !|same|a step in the dungeon: over the map's edge to the other side; one time step, two when searching
+441B3|K !|same|leaves the move menu: takes the step when the way is open
+43DC5|-|N|the move menu: turn, area map, cast, view, encamp, search, look
+@Screens
+40515|-|N|the encounter picture by distance
+41011|-|N|marks the hot letters of a menu
+410FF|-|N|asks a menu in a line
+4120A|-|N|asks a menu in a list
+41945|-|N|draws the view again when something changed
+41F93|-|N|prints a script text
+43CA1|-|N|the journal's list of entries
+44221|-|N|draws the party's marker on the wilderness map
+44282|-|N|takes it off
+23BD5|-|N|draws a missile's picture
+23C23|-|N|builds its four frames
+23C70|-|N|screen address of a column
+23C7F|-|N|screen address of a row
+23C8E|-|N|draws a block
+23CAF|-|N|flies a missile between two cells
+24301|-|N|shows a spell's missile and its hit
+24864|-|N|the combat screen again, at the map's middle
+249BF|-|N|shows an area spell
+24B98|-|N|a missile's frame by direction
+28E07|-|N|moves the aim cursor
+28E36|-|N|walks the aim cursor to a cell
+29C3B|-|N|flies a missile between two fighters
+2A32A|-|N|a cell of a big fighter's footprint (DS:62CB, up to six cells)
+2A397|-|N|screen places of all fighters
+2A404|-|N|frees the picture buffer
+2A414|-|N|draws the cells round a fighter
+2A57D|-|N|draws one cell and who stands there
+2A650|-|N|the map of who stands where, from places and footprints
+2A788|-|N|terrain and fighter of a cell; 0 outside 50 x 25
+2A7F4|-|N|draws a cell or a whole fighter
+2A917|-|N|is the cell on the 7 x 7 screen
+2A946|-|N|is a fighter on the screen, whole or in part
+2AA06|-|N|scrolls the screen to a cell
+2AB66|-|N|scrolls and draws the fighters
+2ACCB|-|N|turns a fighter and draws it; effect 0xD5 keeps it facing 2
+2AE0A|-|N|a fighter's column
+2AE39|-|N|a fighter's row
+2AE69|-|N|a fighter's size
+2AE99|-|N|a fighter's number
+2B615|-|N|centres on a fighter
+2B687|-|N|copies the screen buffer
+2BA4C|-|N|draws a terrain cell, clouds and bodies on it
+2BD62|-|N|combat map from the dungeon: 1 closed, 3 a wall that can be passed, 0 open; outside the map open only east and west along the party's row
+2BDDF|-|N|the wall between two cells from both sides
+2C397|-|N|builds the dungeon's combat map from 6 x 13 cells
+2C473|-|N|a wilderness table
+2CB2B|-|N|builds the wilderness' combat map
+2CB60|-|N|loads the tiles and builds the map
+2CE07|-|N|outside the 11 x 6 placing table: true only when both numbers are (original slip)
+2F9B0|-|N|sign of a number
+@Combat
+29C92|K !|same|1 unless the fighter can attack its target (0x28AFE) and the line to it is free
+2A215|K !|same|lists the fighters of the other side within a range, nearest first
+2B69A|K !|same|the real terrain of a cell: under a cloud (27, 28, 29, 70) or a body (31)
+2B800|K !|same|the direction between two cells: straight when the slope is under 0.41 or over 2.41
+2F9D1|K !|same|sorts the found fighters by distance, then direction
+2CC6B|K tpov_0051:119e|small change|a fight's start: armour values, facing, who the computer leads, NPC control; new: with game byte 0x3C the party gets effect 0x95; effect 0xD5 fixes the facing

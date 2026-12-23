@@ -82,6 +82,7 @@ public sealed class SotsbModule : PorFamilyModule
         {
             AddFrom = w.AddFrom,
             CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
+            Qol = player.Qol,
             Sotsb = hooks,
             ProgramWord = () => player.ProgramWord,
             SaveSlots = w.Slots,

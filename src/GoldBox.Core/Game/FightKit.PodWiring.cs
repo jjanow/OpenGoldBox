@@ -47,6 +47,7 @@ public sealed partial class FightKit
         // PoD tpov_00a1:4334: the shape table and the global byte 0x21 (before s232 unset: every area a single row of squares)
         aim.AreaShape = PodAreaShape;
         aim.GlobalByte21 = () => fight.Memory.PodGlobals is { Length: > 0x21 } g ? g[0x21] : (byte)0;
+        fight.State.NoMissiles = Dqk ? () => fight.DqkUnderWater : null;
         fight.PodAim = aim; // PoD's free attacks tpov_00a1:0979 and flee :0daa count and test through it
         ai.PodTurn = new PodAi(fight, new PodKitAiCalls(fight, aim)
         {
@@ -132,7 +133,7 @@ public sealed class PodKitAiCalls(Fight fight, PodAim aim) : PodAiCalls(fight, a
     public override byte ClassLevel(EclCharacter c, byte cls) => PodRecalc.Level(c.Record, cls);
 
     /// <summary>PoD <c>tpov_00ec:12e6</c>(creature): <see cref="PodRoundStart.Movement"/> with the global byte 0x1B.</summary>
-    public override byte Movement(EclCharacter c) => PodRoundStart.Movement(c, Global(PodRoundStart.PartyMoveByte), Fight.Items);
+    public override byte Movement(EclCharacter c) => Fight.PodMovement(c);
 
     /// <summary>PoD <c>tpov_00a1:29d4</c>(creature): <see cref="PodFightRules.FastestEnemyMove"/> over the list.</summary>
     public override byte FastestEnemy(EclCharacter c) => PodFightRules.FastestEnemyMove(Fight.List, c, Movement);
@@ -297,7 +298,7 @@ public sealed class PodKitAiCalls(Fight fight, PodAim aim) : PodAiCalls(fight, a
     public override bool Thrown(EclCharacter c) => PodCombatRows.HasThrowableWeapon(c, Fight.Items);
 
     /// <summary>PoD <c>tpov_00ec:330e</c>: <see cref="PodCombatRows.FindAmmo"/>.</summary>
-    public override bool FindAmmo(EclCharacter c, out byte[]? ammo) => PodCombatRows.FindAmmo(c, Fight.Items, out ammo);
+    public override bool FindAmmo(EclCharacter c, out byte[]? ammo) => Fight.PodFindAmmo(c, out ammo);
 
     /// <summary>PoD <c>tpov_00ec:0e7a</c>: <see cref="PodCombatRows.IsHelpless"/> (effects 0x1F, 0x33, 0x34, 0x35).</summary>
     public override bool Helpless(EclCharacter c) => PodCombatRows.IsHelpless(c);

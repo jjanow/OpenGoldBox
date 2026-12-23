@@ -82,8 +82,25 @@ public sealed class DqkFiles(string root) : IEclScriptSource
 
     public IReadOnlyCollection<int> MonsterIds => Library("MONCHA.GLB")?.Ids ?? [];
 
-    /// <summary>Monster <paramref name="id"/>'s block, unpacked, or null without it.</summary>
-    public byte[]? MonsterBlock(int id) => Library("MONCHA.GLB")?.Entry(id) is { } b ? HlibFile.Unpack(b) : null;
+    /// <summary>Monster <paramref name="id"/>'s block, unpacked and repaired (<see cref="MendMonster"/>), or null without it.</summary>
+    public byte[]? MonsterBlock(int id) => Library("MONCHA.GLB")?.Entry(id) is { } b ? MendMonster(id, HlibFile.Unpack(b)) : null;
+
+    /// <summary>The Sahuagin Lord (27), whose record both English releases ship 16 bytes short.</summary>
+    public const int ShortMonster = 27;
+
+    private const int ShortMonsterLength = 434, ShortMonsterGap = 16, ShortMonsterAt = 0x160;
+
+    /// <summary>
+    /// Puts back the 16 zeros missing from the English Sahuagin Lord (docs/re/original-bugs.md): without them everything
+    /// behind byte 0x17A is read 16 bytes late, so he has no hit points and his trident and shield are not counted. The
+    /// German release has the full 450 bytes, which is where the gap is known from. Any other block comes back as it is.
+    /// </summary>
+    public static byte[] MendMonster(int id, byte[] block)
+    {
+        if (id != ShortMonster || block.Length != ShortMonsterLength || block.AsSpan(ShortMonsterAt, ShortMonsterGap).ContainsAnyExcept((byte)0))
+            return block;
+        return [.. block[..ShortMonsterAt], .. new byte[ShortMonsterGap], .. block[ShortMonsterAt..]];
+    }
 
     public EclCharacter? Monster(int id) => MonsterBlock(id) is { } b ? DqkRecord.MonsterFromFile(b) : null;
 
@@ -148,30 +165,8 @@ public sealed partial class DqkSave
         var pointers = new List<DqkMemberPointers>();
         for (int k = 0; k < count; k++)
         {
-            if (at + DqkRecord.Size > d.Length)
-                throw new InvalidDataException($"saved game: member {k + 1} is cut off");
-            var record = d.Slice(at, DqkRecord.Size).ToArray();
-            at += DqkRecord.Size;
-            int items = BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(8));
-            var head = record[..PointerBytes];
-            var links = new List<byte>();
-            bool effects = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(4)) != 0;
-            foreach (int o in (int[])[0x000, 0x004, 0x008])
-                record.AsSpan(o, 4).Clear();
-            record.AsSpan(0x0C, 0x38).Clear(); // the readied-item pointers and the fight pointer
-            var c = new EclCharacter(record, DqkRecord.Size, CreatureLayout.Dqk);
-            c.Items.AddRange(ReadItems(d, ref at, items));
-            while (effects)
-            {
-                if (at + 9 > d.Length)
-                    throw new InvalidDataException($"saved game: member {k + 1}'s effects are cut off");
-                c.Effects.Add(DqkRecord.EffectFromFile(d.Slice(at, DqkRecord.FileEffectSize)));
-                links.AddRange(d.Slice(at + 5, 4));
-                effects = BinaryPrimitives.ReadUInt32LittleEndian(d[(at + 5)..]) != 0;
-                at += 9;
-            }
-            members.Add(c);
-            pointers.Add(new DqkMemberPointers { Head = head, Effects = [.. links] });
+            members.Add(Member(d, ref at, k + 1, out var left));
+            pointers.Add(left);
         }
         return new DqkSave
         {
@@ -179,6 +174,42 @@ public sealed partial class DqkSave
             Mode = mode, WallSet = walls, Word1035 = other, Members = members, Pointers = pointers,
             Filler = at < d.Length ? d[at..].ToArray() : null,
         };
+    }
+
+    /// <summary>One member at <paramref name="at"/>: the record, its items, its effects (0x35360 writes them).</summary>
+    private static EclCharacter Member(ReadOnlySpan<byte> d, ref int at, int number, out DqkMemberPointers pointers)
+    {
+        if (at + DqkRecord.Size > d.Length)
+            throw new InvalidDataException($"saved game: member {number} is cut off");
+        var record = d.Slice(at, DqkRecord.Size).ToArray();
+        at += DqkRecord.Size;
+        int items = BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(8));
+        var head = record[..PointerBytes];
+        var links = new List<byte>();
+        bool effects = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(4)) != 0;
+        foreach (int o in (int[])[0x000, 0x004, 0x008])
+            record.AsSpan(o, 4).Clear();
+        record.AsSpan(0x0C, 0x38).Clear(); // the readied-item pointers and the fight pointer
+        var c = new EclCharacter(record, DqkRecord.Size, CreatureLayout.Dqk);
+        c.Items.AddRange(ReadItems(d, ref at, items));
+        while (effects)
+        {
+            if (at + 9 > d.Length)
+                throw new InvalidDataException($"saved game: member {number}'s effects are cut off");
+            c.Effects.Add(DqkRecord.EffectFromFile(d.Slice(at, DqkRecord.FileEffectSize)));
+            links.AddRange(d.Slice(at + 5, 4));
+            effects = BinaryPrimitives.ReadUInt32LittleEndian(d[(at + 5)..]) != 0;
+            at += 9;
+        }
+        pointers = new DqkMemberPointers { Head = head, Effects = [.. links] };
+        return c;
+    }
+
+    /// <summary>A roster file (<c>NAME.QCH</c>): one member in the saved game's form.</summary>
+    public static EclCharacter ReadMember(ReadOnlySpan<byte> d)
+    {
+        int at = 0;
+        return Member(d, ref at, 1, out _);
     }
 
     private static byte[] Item(ReadOnlySpan<byte> d, ref int at)

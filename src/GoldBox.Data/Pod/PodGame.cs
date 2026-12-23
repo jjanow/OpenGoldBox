@@ -128,6 +128,9 @@ public interface IPodPlayer : IShellUi
     /// (<paramref name="column"/>, <paramref name="row"/>) in <paramref name="colour"/>. Default: <see cref="Print"/>.</summary>
     void PrintAt(int column, int row, string text, byte colour) => Print(text, false);
 
+    /// <summary><see cref="PrintAt"/> set at once, never typed out: a line drawn again and again (the rest time).</summary>
+    void PutAt(int column, int row, string text, byte colour) => PrintAt(column, row, text, colour);
+
     /// <summary>The text window cleared from <paramref name="row"/> (0x11..0x16) down, the rows above kept (PoD
     /// <c>tpov_00ec:1b08</c>'s out-of-fight clear, root 4201:0217(1, row, 0x26, 0x16)). Default: <see cref="ClearText"/>.</summary>
     void ClearFrom(int row) => ClearText();
@@ -142,6 +145,9 @@ public interface IPodPlayer : IShellUi
     /// <c>tpov_0111:0b1c</c>(v) and <c>:0baf</c>) until the next PICTURE or the program's picture flag DS:C584 goes; null
     /// takes it down. Default: not shown.</summary>
     void OutdoorPicture(int? v) { }
+
+    /// <summary>An encounter's sprite over the 3D view, its frame counted from 1 (null: gone). Default: not shown.</summary>
+    void ViewSprite((int Sprite, int Frame)? sprite) { }
 
     // ---- The shell's questions (IShellUi) on PoD's calls -----------------------------------------------------------
 
@@ -415,12 +421,14 @@ public sealed partial class PodGame
                 // A game folder (s214): no rules files, so the kit is built from its program (GAME.EXE's data segment,
                 // ITEMS) as PodFight.Kit(PodProgram, BaseItemTable) does; the folder answered no RulesTables, so a
                 // PodGame on an installed folder had no kit and every fight was refused.
-                if (Content is GoldBox.Data.Por.DaxGameDirectory dir && Content.Game == GameProfiles.Pod && PodProgram.Open(dir.Root) is { } program
+                if (IsDqk)
+                    _kit = DqkKit(); // PodGame.Dqk.cs
+                else if (Content is GoldBox.Data.Por.DaxGameDirectory dir && Content.Game == GameProfiles.Pod && PodProgram.Open(dir.Root) is { } program
                     && Content.ItemTypes() is { } folderItems)
                     _kit = PodFight.Kit(program, folderItems);
                 var rules = _kit is not null ? null
                     : Content.RulesTables() ?? (Content is GameModule gm ? PorRulesTables.Read(gm.Modules) : null);
-                if (Content.ItemTypes() is { } items && rules is not null)
+                if (!IsDqk && Content.ItemTypes() is { } items && rules is not null)
                     // the recalculation on the content's segment (a folder's program DS, a module's rebuilt one: s185)
                     try { _kit = PodFight.Kit(rules, items, PodProgram.SegmentFor(Content)); } catch (RulesTablesException) { _kit = null; }
                 if (_kit is not null)
@@ -460,6 +468,8 @@ public sealed partial class PodGame
     {
         if (id == 0)
             return null;
+        if (id == 255 && IsDqk)
+            return Recalc is { } tables ? DqkItems.RandomScroll(n => FightRules.Dice(r => Rng.Next(r), 1, (byte)n), tables.D) : null;
         if (id == 255) // the random scroll tpov_0055:1abe (lane H2's PodTreasureMaker); each spell is the dice
             // tpov_00e2:1374 pushed (1, 0x7E) = 1d126 on the game's Random, re-rolled until the class byte is 2 (read s215)
             return PodTreasureMaker.RandomItem(() => FightRules.Dice(r => Rng.Next(r), 1, 0x7E), s => (byte)SpellClass(s));
@@ -479,7 +489,7 @@ public sealed partial class PodGame
     /// </summary>
     public EclCharacter? LoadMonster(byte id, byte picture, int iconSlot)
     {
-        var rec = PodNpcLoader.Load(Content.Monster(1, id), Recalc is { } r ? r.D : null, pool: false);
+        var rec = IsDqk ? DqkCreature(id) : PodNpcLoader.Load(Content.Monster(1, id), Recalc is { } r ? r.D : null, pool: false);
         if (rec is not null)
             CombatPictures[iconSlot] = picture;
         return rec;
@@ -546,13 +556,19 @@ public sealed partial class PodGame
     public PodGame(IGameContent content, IPodPlayer player, uint seed, PodHooks? hooks = null)
     {
         Content = content;
-        _recalc = new(() => PodProgram.RecalcFor(content));
+        _recalc = new(() =>
+        {
+            var recalc = PodProgram.RecalcFor(content);
+            if (IsDqk && recalc is not null)
+                WireDqkRecalc(recalc);
+            return recalc;
+        });
         Player = player;
         Hooks = hooks ?? new PodHooks();
         Rng = new TurboPascalRandom(seed);
-        Memory = new EclMemory(profile: EclProfiles.Pod110);
+        Memory = new EclMemory(profile: IsDqk ? EclProfiles.Dqk11 : EclProfiles.Pod110);
         Memory.PodCamp = Camp;
-        Effects = new EffectHandlers(r => r == 0 ? (ushort)0 : Rng.Next(r)) { PodRolls = true, Session = Memory };
+        Effects = new EffectHandlers(r => r == 0 ? (ushort)0 : Rng.Next(r)) { PodRolls = true, Dqk = IsDqk, Session = Memory };
         EffectUnit = Effects.UsePodEngine();
         EffectUnit.Party = () => Memory.Party?.Members ?? [];
         EffectUnit.ItemsOf = c => c.Items;
@@ -597,6 +613,8 @@ public sealed partial class PodGame
     public void Load3DMap(int id)
     {
         Loop.Map = LoadMap(id);
+        if (IsDqk && Loop.Map is { } dqk)
+            Memory.DqkMapSize = (dqk.Width, dqk.Height);
         if (Loop.Map is not null)
             PodMap3D.MarkLoaded(Memory.PodGlobals, id);
     }
@@ -609,6 +627,11 @@ public sealed partial class PodGame
     /// </summary>
     public void LoadOriginal(byte[] pty, Func<string, byte[]?> files, char? letter = null)
     {
+        if (IsDqk)
+        {
+            LoadDqk(Dqk.DqkSave.Read(pty), letter is { } l ? files(Dqk.DqkVault.FileName(l)) : null, letter);
+            return;
+        }
         var sg = new PodSaveGame(pty);
         var m = Memory;
         sg.Globals.CopyTo(m.PodGlobals);
@@ -640,6 +663,11 @@ public sealed partial class PodGame
     /// (<see cref="PodEngineSave.ToOriginalFiles"/>), then <see cref="LoadOriginal"/>.</summary>
     public void LoadEngineSave(EngineSaveDocument save)
     {
+        if (IsDqk)
+        {
+            LoadDqkEngineSave(save);
+            return;
+        }
         // an extra slot's or an autosave's save names no slot: read as slot A's
         var files = PodEngineSave.ToOriginalFiles(save, save.Pod?.Slot is null ? 'A' : null);
         var pty = files[0].Bytes;
@@ -660,17 +688,57 @@ public sealed partial class PodGame
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         byte[]? Read(string name) => Directory.EnumerateFiles(dir)
             .FirstOrDefault(f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase)) is { } f ? File.ReadAllBytes(f) : null;
-        LoadOriginal(File.ReadAllBytes(path), Read, PodSaveGame.SlotOfFile(Path.GetFileName(path)));
+        LoadOriginal(File.ReadAllBytes(path), Read, IsDqk ? Path.GetFileNameWithoutExtension(path).LastOrDefault('A') : PodSaveGame.SlotOfFile(Path.GetFileName(path)));
         Qol?.Reset(); // an original save has no sections
     }
 
     /// <summary>The area loop's entry (<c>tpov_0040:2a30</c> steps 1–7): a load or a new game (script 16).</summary>
     public EclRunResult Begin()
     {
-        var r = Loop.Begin(Loaded);
-        Loaded = false;
+        var r = Loop.Begin(Loaded && !_jumped);
+        Loaded = _jumped = false;
         return r;
     }
+
+    private bool _jumped;
+
+    /// <summary>
+    /// The debugging jump (<c>--area N --at X,Y,F</c>), after a load that brought the party: <see cref="Begin"/> enters script
+    /// <paramref name="script"/> as the program enters one, on this square. What the scripts before it would have set is not there.
+    /// </summary>
+    public void JumpTo(int script, int x, int y, int facing)
+    {
+        var g = Memory.PodGlobals;
+        g[ScriptByte] = (byte)script;
+        if (IsDqk && script == DqkOverlandScript)
+        {
+            // As her script 5 does with a place's square: it keeps the square on the whole map, which is two pictures, one
+            // below the other.
+            (g[DqkOverlandSquare], g[DqkOverlandSquare + 1]) = ((byte)x, (byte)y);
+            (g[DqkOverlandPictureByte], y) = y >= DqkOverlandRows ? ((byte)241, y - DqkOverlandRows) : ((byte)240, y);
+        }
+        else
+        {
+            // A script that finds itself in the cell of the script before loads nothing: a save's map is in memory.
+            void FromElsewhere()
+            {
+                Memory.ScriptInitialised -= FromElsewhere;
+                Memory.PodGlobals[ScriptByte] = 0;
+            }
+            Memory.ScriptInitialised += FromElsewhere;
+        }
+        (g[PodExplore.OverlandXByte], g[PodExplore.OverlandYByte]) = ((byte)x, (byte)y);
+        var p = Memory.Position;
+        (p.X, p.Y, p.Facing) = ((byte)x, (byte)y, (byte)facing);
+        Loaded = _jumped = true;
+    }
+
+    /// <summary>The global byte of the running script.</summary>
+    private const int ScriptByte = 0x15;
+
+    /// <summary>The Dark Queen's wilderness: its script, the cell $003E with its picture, the script's own cells $0111 and $0112 with
+    /// the square, and the rows of one picture.</summary>
+    private const int DqkOverlandScript = 5, DqkOverlandPictureByte = 0x3D, DqkOverlandSquare = 0x110, DqkOverlandRows = 15;
 
     /// <summary>
     /// The save writer <c>tpov_006e:2989</c> (PoD, <see cref="PodSaveGame.Build"/>) on this game as an engine save for
@@ -679,6 +747,8 @@ public sealed partial class PodGame
     /// </summary>
     public EngineSaveDocument Save(char letter)
     {
+        if (IsDqk)
+            return SaveDqk(letter);
         var m = Memory;
         var p = m.Position;
         byte[] pos = [p.X, p.Y, p.Facing, p.WallAhead, p.EventByte];

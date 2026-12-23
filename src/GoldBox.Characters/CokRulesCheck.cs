@@ -134,7 +134,7 @@ public sealed class CokRulesCheck(byte[] ds, CokRecalc recalc, CokTraining train
                 Error(field, $"level {cl.Level} is above {Game}'s {max}");
             else if (cl.Level > 1 && c.Experience < training.Need(row, cl.Level))
                 Warn(field, $"level {cl.Level} needs {training.Need(row, cl.Level)} experience, the character has {c.Experience}");
-            if (Enumerable.Range(1, Math.Max(0, Math.Min(cl.Level, 40) - 1)).Any(l => training.AtLimit(r, slot, l)))
+            if (Enumerable.Range(1, Math.Max(0, Math.Min(cl.Level, 40) - 1)).Any(l => training.AtProgramLimit(r, slot, l)))
                 (IsDkk && slot == 6 && cl.Level <= ChampionsThief ? (Action<string, string>)Warn : Error)(field, $"level {cl.Level} is above the {c.Race} limit" + (IsDkk ? "" : $" (Strength {r[F.AbilitiesPermanent]})")
                     + (IsDkk && slot == 6 && cl.Level <= ChampionsThief ? FromChampions : ""));
         }

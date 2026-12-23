@@ -127,10 +127,15 @@ public sealed partial class PodAi
     {
         if (Target(c) is null)
             Calls.Search(c, 0xFF, true, false, false);
+        if (Fight.DqkIsRooted(c))
+        {
+            EndActions(c); // 0x2DE10
+            return;
+        }
         bool done = Keys(c);
         Calls.View();
         Calls.Clear();
-        if (c[InPlay] == 0)
+        if (c.Pools[InPlay] == 0)
             done = EndActions(c);
         byte row = Cb(c, RawStepRow);
         if (row == 0 || row > 4 || D(4) == 1)
@@ -164,7 +169,9 @@ public sealed partial class PodAi
                     Finish(c);
                     return;
                 }
-                done = (sbyte)Cb(c, RawInitiative) > 0 && c[InPlay] != 0 && Calls.Search(c, 0xFF, true, false, false)
+                // Dark Queen's (0x2DE10) looks for a target first and asks for a turn left after it, so the roll and the target are made either way
+                bool found = Fight.Dqk && Calls.Search(c, 0xFF, true, false, false);
+                done = (sbyte)Cb(c, RawInitiative) > 0 && c.Pools[InPlay] != 0 && (Fight.Dqk ? found : Calls.Search(c, 0xFF, true, false, false))
                     ? MoveAttack(c) : Finish(c);
                 // Original bug (docs/re/original-bugs.md, "PoD AI readying loop"): 0c1a's readying branch (a non-thrown
                 // ranged weapon, an enemy adjacent) answers "not done" with nothing else done, so this loop calls it
@@ -215,7 +222,7 @@ public sealed partial class PodAi
         var list = new byte[SpellSlots + 1];
         for (int k = 1; k <= SpellSlots; k++)
         {
-            byte s = c[Spells + k];
+            byte s = c.Pools[Spells + k];
             if (s == 0 || s >= 0x80 || SpellRows[s].WhenCast == 0)
                 continue;
             int i = 0;
@@ -284,11 +291,11 @@ public sealed partial class PodAi
     /// </summary>
     public bool CastChoice(EclCharacter c)
     {
-        if (Cb(c, RawFleeing) != 0 || Calls.Global(1) != 0 || Cb(c, RawMayCast) == 0 || (c[Npc] < 0x7F && !QuickMagic))
+        if (Cb(c, RawFleeing) != 0 || Calls.Global(1) != 0 || Cb(c, RawMayCast) == 0 || (c.Pools[Npc] < 0x7F && !QuickMagic))
             return false;
         byte spell = ChooseSpell(c);
         byte l4 = Calls.ClassLevel(c, 4), l3 = Calls.ClassLevel(c, 3), l2 = Calls.ClassLevel(c, 2);
-        byte limit = (byte)((byte)(l4 + l3 + l2) * 4);
+        byte limit = (byte)((byte)(l4 + l3 + l2 + (Fight.Dqk ? Calls.ClassLevel(c, 1) : 0)) * 4); // Dark Queen: the knight too
         byte result = 0;
         if (spell != 0 && D(100) > limit && SpellRows[spell].AiPriority >= D(5))
             result = Calls.CastAi(c, spell);
@@ -326,9 +333,9 @@ public sealed partial class PodAi
         else if (key == 0x20)
         {
             foreach (var m in Fight.List)
-                if (m[Npc] < 0x80 && m[Status] != 1)
-                    m[Auto] = 0;
-            if (c[Auto] == 0)
+                if (m.Pools[Npc] < 0x80 && m.Pools[Status] != 1)
+                    m.Pools[Auto] = 0;
+            if (c.Pools[Auto] == 0)
             {
                 SetCb(c, RawInitiative, 0x14);
                 r = true;
@@ -360,9 +367,9 @@ public sealed partial class PodAi
             Calls.Say(c, PodAiText.Forced);
             return false;
         }
-        if (c[Npc] <= 0x7F)
+        if (c.Pools[Npc] <= 0x7F)
             return false;
-        Morale = (byte)((c[Npc] & 0x7F) << 1);
+        Morale = (byte)((c.Pools[Npc] & 0x7F) << 1);
         Calls.Trigger(c, 0x11);
         // HP × 100 as 16 bits, sign-extended (cwd) and divided unsigned: below 0x8000 for byte hit points, so the int
         // product is the same there; wide HP (docs/re/wide-hp.md) keeps the int. Max HP 0 is a divide error in the
@@ -372,7 +379,7 @@ public sealed partial class PodAi
             return false;
         Morale = HostileHp;
         Calls.Trigger(c, 0x11);
-        if (!(Morale < 100 - Calls.Global(0x1A) || Morale == 0 || c[Side] == 0))
+        if (!(Morale < 100 - Calls.Global(0x1A) || Morale == 0 || c.Pools[Side] == 0))
             return false;
         byte fast = Calls.FastestEnemy(c);
         int own = Calls.Movement(c) >> 1;
@@ -381,7 +388,7 @@ public sealed partial class PodAi
             SetCb(c, RawFleeing, 1);
             return false;
         }
-        if (c[Int] > 5)
+        if (c.Pools[Int] > 5)
         {
             Calls.Surrender(c);
             return EndActions(c);

@@ -28,10 +28,10 @@ public sealed partial class PodEffects
             case "105c": // PoD tpov_007c:105c (0x2B)
                 if (!removed && AddUnlocked(0x3C, node[3], 0x2B, c))
                 {
-                    if (c[0x11] > 3)
+                    if (c.Pools[0x11] > 3)
                     {
                         Calls.Message(c, T("ds:4025+tpov_007c:1053"), 10, 1);
-                        c[0x11]--;
+                        c.Pools[0x11]--;
                     }
                     else
                         Calls.AddEffect(c, 0x1F, 0, 0xFF, 0);
@@ -40,7 +40,7 @@ public sealed partial class PodEffects
             case "10f1": // PoD tpov_007c:10f1 (0x2C)
                 if (!removed && AddUnlocked(10, node[3], 0x2C, c))
                 {
-                    if (c[0x1FC] < 2)
+                    if (c.Pools[0x1FC] < 2)
                         Calls.AddEffect(c, 0x1F, 0, 0xFF, 0);
                     else
                     {
@@ -52,17 +52,17 @@ public sealed partial class PodEffects
                 }
                 return true;
             case "119e": // PoD tpov_007c:119e (0x2F): the current character's type flags bit 2 → attack − 4
-                if (!removed && Current is { } a2f && (a2f[0x1A4] & 4) != 0)
+                if (!removed && Current is { } a2f && (a2f.Pools[0x1A4] & 4) != 0)
                     AttackRoll -= 4;
                 return true;
             case "11c1": // PoD tpov_007c:11c1 (0x30): type flags bit 5 → attack − 4
-                if (!removed && Current is { } a30 && (a30[0x1A4] & 0x20) != 0)
+                if (!removed && Current is { } a30 && (a30.Pools[0x1A4] & 0x20) != 0)
                     AttackRoll -= 4;
                 return true;
             case "11e4": // PoD tpov_007c:11e4 (0x31): the carrier's side (0x1EF) = the param's bit 7 → tpov_007c:0113
                 if (!removed)
                 {
-                    if (c[0x1EF] == node[3] >> 7)
+                    if (c.Pools[0x1EF] == node[3] >> 7)
                     {
                         SaveRoll++; // tpov_007c:0113(removed 0): save + 1, attack + 1
                         AttackRoll++;

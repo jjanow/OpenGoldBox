@@ -85,6 +85,50 @@ public class PodAiCastLiveTests
         Assert.DoesNotContain(effects.Diagnostics, d => d.Contains("no host yet", StringComparison.Ordinal));
     }
 
+    /// <summary>The gaze 0x3A (stones) in a fight played to its end, the pick the fight's own: the hostile creatures' gazes
+    /// strike the party and nobody of their own side. The other gaze on that code, 0x72, stands in no class and never runs.</summary>
+    [PodFact]
+    public void Hostile_gazes_strike_the_party_in_a_played_fight()
+    {
+        if (PodFightHostingTests.Fixture(Path.Combine("pod", "dosbox-v1.10", "saves", "dragons", "SAVGAMA.PTY")) is null)
+            return;
+        var g = PodFightHostingTests.FromSave("dragons", new PodGameTests.QueuePlayer());
+        bool ran = false;
+        PodHostScreens.RunFight = f =>
+        {
+            if (ran)
+                return;
+            ran = true;
+            var fx = Assert.IsType<EffectHandlers>(f.Effects);
+            Assert.Null(fx.PodSpellPickSeam);
+            var struck = new List<EclCharacter>();
+            var monsters = f.List.Where(c => c[FightRules.Hostile] == 1).ToList();
+            foreach (var m in monsters)
+                m.Effects.Add([0x3A, 0, 0, 0, 0, 0, 0, 0, 0]);
+            void Look()
+            {
+                foreach (var c in f.List)
+                    if (!struck.Contains(c) && c[FightRules.Status] == 7)
+                        struck.Add(c);
+            }
+            fx.Event += (_, _) => Look();
+            f.AiMoveStarting = _ => Look();
+            f.Run();
+            Look();
+            Assert.NotEmpty(struck);
+            Assert.DoesNotContain(struck, monsters.Contains);
+        };
+        try
+        {
+            g.Begin();
+        }
+        finally
+        {
+            PodHostScreens.RunFight = null;
+        }
+        Assert.True(ran);
+    }
+
     private static (EffectHandlers Fx, List<(EclCharacter Caster, int Spell)> Casts, List<(EclCharacter Caster, int Spell)> Begun)?
         Run(Func<SpellInfo, bool> filter)
     {

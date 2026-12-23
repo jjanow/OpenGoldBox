@@ -144,7 +144,8 @@ public sealed class PodCharacterCreation
     // ---- class ---------------------------------------------------------------------------------------------------
 
     /// <summary>The class codes the race may take, in list order (DS:6F57 + 14·race: count, then the codes).</summary>
-    public IReadOnlyList<int> ClassChoices() => ListAt(_ds, ClassesByRace + 14 * S(Record[0xAD]), 13);
+    public IReadOnlyList<int> ClassChoices() =>
+        RaceLimitCheat.Classes(S(Record[0xAD]), human: 5, Enumerable.Range(0, 6), race => ListAt(_ds, ClassesByRace + 14 * race, 13));
 
     private static int[] ListAt(ReadOnlySpan<byte> ds, int at, int max)
     {
@@ -263,10 +264,12 @@ public sealed class PodCharacterCreation
         var r = Record;
         r[0x167] = (byte)alignment;
         int race = S(r[0xAD]), code = S(r[0xAE]);
+        int At(int k) => (ushort)(race * 0x1C + k * 4 + StartingAge);
+        int Entry(int k) => At(RaceLimitCheat.AgeClass(k, c => Word(At(c))));
         int? age = null;
         if (code <= 6)
         {
-            int e = (ushort)(race * 0x1C + code * 4 + StartingAge);
+            int e = Entry(code);
             age = PodTraining.Dice(D(e + 3), D(e + 2), _random) + Word(e) + 10;
         }
         else
@@ -274,7 +277,7 @@ public sealed class PodCharacterCreation
             int? cls = code switch { 8 or 9 or 10 or 11 => 0, 13 or 15 or 16 => 5, 14 => 2, _ => null };
             if (cls is { } k)
             {
-                int e = (ushort)(race * 0x1C + k * 4 + StartingAge);
+                int e = Entry(k);
                 age = Word(e) + D(e + 2) * D(e + 3);
             }
         }
@@ -457,7 +460,7 @@ public sealed class PodCharacterCreation
     /// <summary>PoD <c>tpov_0075:38c5</c>: the icon's head 0x19A (halfling 3; female: 9 large, 7 small; male: 5 large, 0
     /// small; by the size 0x19D = 2) and body 0x19B (cleric 0x17, else ranger 1, else paladin or fighter 0x18, else
     /// magic-user 0x1D, else 5).</summary>
-    public static void IconDefaults(byte[] r)
+    public static void IconDefaults(PodRecordView r)
     {
         if (r[0xAD] == 4)
             r[0x19A] = 3;
@@ -499,7 +502,7 @@ public sealed class PodCharacterCreation
     /// 0x5B, 0x5C, 0x76, 0x77; with level 6 (0x194) 0x6F..0x72; with level 7 (0x195) 0x73, 0x75; with 0x197 every
     /// magic-user spell (known: 0xB2 + id).
     /// </summary>
-    public static void MageSpells(byte[] r, byte[] ds)
+    public static void MageSpells(PodRecordView r, byte[] ds)
     {
         if (r[0x156] == 0)
             return;
@@ -529,7 +532,7 @@ public sealed class PodCharacterCreation
 
     /// <summary>The starting-item kind of PoD <c>tpov_0075:5478</c>: 1 a fighter, ranger or paladin, else 2 a thief,
     /// else 3 a cleric, else 4.</summary>
-    public static int ItemKind(byte[] r) =>
+    public static int ItemKind(PodRecordView r) =>
         r[0x153] != 0 || r[0x155] != 0 || r[0x154] != 0 ? 1 : r[0x157] != 0 ? 2 : r[0x151] != 0 ? 3 : 4;
 
     /// <summary>

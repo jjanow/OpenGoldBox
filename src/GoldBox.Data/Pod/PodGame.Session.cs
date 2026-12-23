@@ -16,7 +16,7 @@ public sealed partial class PodGame : IGameSession
     public bool TravelsDiagonally => true;
     public IReadOnlySet<AdventureCommand> OverlandCommands => ShellAdventure.PodOverland;
 
-    public IReadOnlyCollection<Core.Ecl.EclCharacter>? FightMonsters => null;
+    public IReadOnlyCollection<Core.Ecl.EclCharacter>? FightMonsters => Vm.PodMonsters;
 
     /// <summary>DS:A9F2, the area map in the view window.</summary>
     public bool ShowsAreaMap => Memory.PodA9F2 != 0;

@@ -449,6 +449,10 @@ public sealed partial class EffectHandlers
             EffectTexts.CharmGaze); // 0x10C20
         if (FindEffect(o!, 0x0B) is { } n)
             CallHandler(0x0B, o!, n, false);
+        // Original bug, fixed (docs/re/original-bugs.md): the program leaves the cell at 0x0A until the next cast, so a
+        // weapon hit passes for a spell, and with the several-targets cell set it goes through Mirror Image (case 28).
+        if (!MirrorAsProgram)
+            Cells.Spell = 0;
     }
 
     /// <summary>

@@ -20,7 +20,7 @@ public static class DqkProgramImport
     public static readonly IReadOnlyList<(int Start, int End)> Windows =
     [
         (0x028C, 0x1CB3), // increments, creation's tables, experience, slots, saves, spell lists, level limits, starting kits
-        (0x6359, 0x651F), // THAC0, item class bits, hall bits, hit dice, thief tables
+        (0x6359, 0x6524), // THAC0, item class bits, hall bits, hit dice, thief tables
     ];
 
     internal static void Write(DqkFiles files, PorImportReport report, Func<string, string> output)
@@ -52,7 +52,23 @@ public static class DqkProgramImport
                 }
         }
         ModuleJson.Write(output(RecalcCellsDocument.RelativePath), Cells(set, program.Ds));
+        ModuleJson.Write(output(ViewTablesDocument.RelativePath), View(program.Ds));
         report.RulesTables += set.Present().Count();
+    }
+
+    /// <summary>The 3D view's piece places: ten columns and ten rows in words (read by 0x6113A). Her pieces are whole pictures, so there are
+    /// no symbol tables, and her backdrops are named by the maps.</summary>
+    private const int PieceColumns = 0x9134, PieceRows = 0x9148;
+
+    private static ViewTablesDocument View(ReadOnlySpan<byte> ds)
+    {
+        int[] column = new int[10], row = new int[10];
+        for (int k = 0; k < 10; k++)
+        {
+            column[k] = BinaryPrimitives.ReadInt16LittleEndian(ds[(PieceColumns + 2 * k)..]);
+            row[k] = BinaryPrimitives.ReadInt16LittleEndian(ds[(PieceRows + 2 * k)..]);
+        }
+        return new ViewTablesDocument { Start = [], Width = [], Height = [], Column = column, Row = row, SkyColours = [] };
     }
 
     /// <summary>The decoded rules files; empty when the program is not v1.1's.</summary>

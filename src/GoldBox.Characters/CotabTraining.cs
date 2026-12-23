@@ -1,3 +1,5 @@
+using GoldBox.Core.Game;
+
 namespace GoldBox.Characters;
 
 /// <summary>
@@ -130,7 +132,7 @@ public static class CotabTraining
         for (int i = 0; i <= 7; i++)
         {
             int lvl = S8(r[0x109 + i]);
-            if (lvl <= 0 || AtRaceLimit(r, i, r[0x109 + i]))
+            if (lvl <= 0 || RaceLimitCheat.Stops(AtRaceLimit(r, i, r[0x109 + i])))
                 continue;
             long next = XpFor(ds, i, lvl + 1);
             if (next <= xp && next > 0)
@@ -336,7 +338,7 @@ public static class CotabTraining
                 continue;
             all = (all + ds.At(ClassBits + i)) & 0xFF;
             last = r[0x109 + i];
-            if (AtRaceLimit(r, i, last))
+            if (RaceLimitCheat.Stops(AtRaceLimit(r, i, last)))
                 continue;
             long next = XpFor(ds, i, last + 1);
             if ((next > xp && !freeTraining) || next <= 0)

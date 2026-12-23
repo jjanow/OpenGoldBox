@@ -12,7 +12,7 @@ namespace GoldBox.Data.Module;
 /// </summary>
 public sealed class QolSaveSections
 {
-    private readonly SortedDictionary<string, (Func<JsonNode?> Write, Action<JsonNode?> Read, Action? Reset)> _sections = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, (Func<JsonNode?> Write, Action<JsonNode?> Read, Action? Reset, Action<string, string>? Renamed)> _sections = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Registers (or replaces) the section <paramref name="key"/> (lower-case, e.g. <c>"automap"</c>):
@@ -21,8 +21,18 @@ public sealed class QolSaveSections
     /// with null, as a save without the section (a feature whose state is a setting the player chose, such as the
     /// difficulty level, passes a reset that keeps it).
     /// </summary>
-    public void Register(string key, Func<JsonNode?> write, Action<JsonNode?> read, Action? reset = null) =>
-        _sections[key] = (write, read, reset);
+    /// <param name="renamed">What a feature that keeps something by member name does when a member gets another
+    /// (<see cref="MemberRenamed"/>: old, new).</param>
+    public void Register(string key, Func<JsonNode?> write, Action<JsonNode?> read, Action? reset = null,
+        Action<string, string>? renamed = null) =>
+        _sections[key] = (write, read, reset, renamed);
+
+    /// <summary>A member's name changed (<see cref="GoldBox.Core.Shell.ShellRename"/>): what is kept by name follows.</summary>
+    public void MemberRenamed(string old, string now)
+    {
+        foreach (var (_, s) in _sections)
+            s.Renamed?.Invoke(old, now);
+    }
 
     public IEnumerable<string> Keys => _sections.Keys;
 

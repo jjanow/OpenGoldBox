@@ -1,3 +1,5 @@
+using GoldBox.Core.Game;
+
 namespace GoldBox.Characters;
 
 /// <summary>
@@ -90,7 +92,8 @@ public sealed class CotabCharacterCreation
     // ---- class --------------------------------------------------------------------------------------------------------
 
     /// <summary>The class codes the race may take, in menu order (DS:3FFA + 14·race: count, then the codes).</summary>
-    public IReadOnlyList<int> ClassChoices() => ClassesFor(_ds, Record[0x74]);
+    public IReadOnlyList<int> ClassChoices() =>
+        RaceLimitCheat.Classes(Record[0x74], human: 7, RaceCodes, race => ClassesFor(_ds, race));
 
     public static IReadOnlyList<int> ClassesFor(CotabProgram ds, int race)
     {
@@ -214,17 +217,18 @@ public sealed class CotabCharacterCreation
         var r = Record;
         r[0x11B] = (byte)alignment;
         int race = S8(r[0x74]), code = S8(r[0x75]);
+        int Entry(int k) => StartingAge + race * 0x1C + RaceLimitCheat.AgeClass(k, c => Word(StartingAge + race * 0x1C + c * 4)) * 4;
         int age;
         if (code < 8)
         {
-            int e = StartingAge + race * 0x1C + code * 4;
+            int e = Entry(code);
             int dice = Dice(_ds.At(e + 3), _ds.At(e + 2));
             age = (Word(e) + dice) & 0xFFFF;
         }
         else
         {
             int cls = code switch { 13 or 15 or 16 => 5, 14 => 2, _ => 0 };
-            int e = StartingAge + race * 0x1C + cls * 4;
+            int e = Entry(cls);
             age = (Word(e) + _ds.At(e + 3) * _ds.At(e + 2)) & 0xFFFF;
         }
         r[0x76] = (byte)age;

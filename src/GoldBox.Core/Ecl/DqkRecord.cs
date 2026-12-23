@@ -16,6 +16,34 @@ public static class DqkRecord
     /// <summary>The known spells: one bit per spell id.</summary>
     public const int KnownSpells = 0x157, KnownSpellBytes = 16;
 
+    /// <summary>The spell ids with a bit: 1 to 128. Higher ones are item and monster powers, never known.</summary>
+    public const int KnownSpellCount = KnownSpellBytes * 8;
+
+    /// <summary>The known-spell bit of <paramref name="spell"/> (bit 0 is spell 1); false for an id without one.</summary>
+    public static bool Knows(ReadOnlySpan<byte> record, int spell) =>
+        spell is >= 1 and <= KnownSpellCount && (record[KnownSpells + (spell - 1) / 8] & 1 << (spell - 1) % 8) != 0;
+
+    /// <summary>Sets or clears the known-spell bit of <paramref name="spell"/>; an id without one is left out.</summary>
+    public static void SetKnown(Span<byte> record, int spell, bool known)
+    {
+        if (spell is < 1 or > KnownSpellCount)
+            return;
+        ref byte b = ref record[KnownSpells + (spell - 1) / 8];
+        int bit = 1 << (spell - 1) % 8;
+        b = (byte)(known ? b | bit : b & ~bit);
+    }
+
+    /// <summary>Fields the ported routines name (docs/re/dqk-party.md): <see cref="Abilities"/> is six pairs (permanent, current).</summary>
+    public const int Race = 0x58, Class = 0x5A, Gender = 0x60, Alignment = 0x62, Status = 0x64, Abilities = 0x78, StrengthPercent = 0x84,
+        StrengthPercentPermanent = 0x85, ToHit = 0x87, HighestLevel = 0x91, LevelAtChange = 0x92, HighestLevels = 0x9E, Levels = 0xA5, OldLevels = 0xAC,
+        Attacks = 0xB3, ItemClasses = 0xBF, Memorised = 0xCE, ClericSlots = 0x167, DruidSlots = 0x170, MageSlots = 0x179, KnightOrder = 0x19A, Deity = 0x19B, Robe = 0x19D;
+
+    /// <summary>The memorised spells from <see cref="Memorised"/>.</summary>
+    public const int MemorisedCount = 137;
+
+    /// <summary>The deity (a signed word) is above 4: Sirrion, Reorx or Shinare, whose clerics have their own experience and slot rows.</summary>
+    public static bool HighDeity(ReadOnlySpan<byte> record) => (short)(record[Deity] | record[Deity + 1] << 8) > 4;
+
     /// <summary>Byte 0xCD: can train (ADDEXP 0x434A0).</summary>
     public const int CanTrain = 0xCD;
 

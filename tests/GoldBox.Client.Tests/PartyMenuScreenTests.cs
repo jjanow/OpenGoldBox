@@ -254,8 +254,8 @@ public class PartyMenuScreenTests
         r.Act(GameAction.Cancel);
         Assert.Single(r.Flow.Party.Members);
 
-        // Delete (PoR's Drop): the menu now is Create, Add, Remove, Modify, View, Delete, Save, Begin, Exit, opened on Add.
-        for (int k = 0; k < 4; k++)
+        // Delete (PoR's Drop): the menu now is Create, Add, Remove, Modify, New name, View, Delete, Save, Begin, Exit, opened on Add.
+        for (int k = 0; k < 5; k++)
             r.Act(GameAction.MenuDown);
         r.Act(GameAction.Confirm);
         Assert.IsType<ChoiceRequest>(r.Runner.Pending);
@@ -271,6 +271,59 @@ public class PartyMenuScreenTests
         var after = Assert.IsType<PartyMenuRequest>(r.Runner.Pending);
         Assert.Empty(r.Flow.Party.Members);
         Assert.Null(after.Notice);
+    }
+
+    /// <summary>NEW NAME (ours, ALL-Q8): typed on the menu's own line, the roster file of the old name left alone.</summary>
+    [PorFact]
+    public void A_member_is_renamed_from_the_party_menu_and_not_onto_someone_in_the_roster()
+    {
+        using var r = Start(5, (flow, _, _) =>
+        {
+            flow.Party.Members.Add(new EclCharacter { Name = "AB" });
+            flow.Party.CurrentIndex = 0;
+        });
+        var roster = new PorRoster(r.Roster.FullName);
+        roster.Save(new EclCharacter { Name = "AB" }, null);
+        roster.Save(new EclCharacter { Name = "CD" }, null);
+        var c = r.Flow.Party.Members[0];
+        void Type(params Keys[] keys)
+        {
+            r.Key(Keys.N);
+            Assert.IsType<TextRequest>(r.Runner.Pending);
+            foreach (var k in keys)
+                r.Key(k);
+            r.Key(Keys.Enter);
+        }
+        Type(Keys.C, Keys.D);
+        Assert.Equal("AB", c.Name);
+        Assert.Equal("THE ROSTER HAS SOMEONE OF THAT NAME.", Assert.IsType<PartyMenuRequest>(r.Runner.Pending).Notice);
+        Type(Keys.E, Keys.F);
+        Assert.Equal("EF", c.Name);
+        Assert.Equal(["AB", "CD"], roster.Entries(null));
+        Assert.NotNull(roster.Load("AB"));
+        // Eight members and a hall's twelve entries: the list goes up a row, no name under an entry.
+        var m = new HallMenuRequest([.. Enumerable.Range(0, 12).Select(i => new HallMenuRow("X" + i, 'X'))], "");
+        Assert.Equal((11, 1, 0), (HallView.Top(m), HallView.RosterUp(m, 8), HallView.RosterUp(m, 7)));
+    }
+
+    /// <summary>What is kept by member name follows a rename (spell sets, the race hack's races, the weapon marks waiting).</summary>
+    [Fact]
+    public void What_the_save_keeps_by_name_follows_a_rename()
+    {
+        var qol = new GoldBox.Data.Module.QolSaveSections();
+        var sets = new SpellSetStore();
+        sets.Register(qol);
+        sets.Set("AB", [1, 3]);
+        var races = RaceHackStore.For(qol);
+        races.Read(System.Text.Json.Nodes.JsonNode.Parse("""{"members": [{"name": "AB", "race": 2}, {"name": "CD", "race": 1}]}"""));
+        qol.MemberRenamed("AB", "EF");
+        Assert.Null(sets.For("AB"));
+        Assert.Equal([1, 3], sets.For("EF"));
+        Assert.Equal([("EF", (byte)2), ("CD", (byte)1)], races.Members);
+        var marks = new WeaponSetMarks();
+        marks.Load([new("AB", new(0, "k"), null, null)]);
+        marks.Renamed("AB", "EF");
+        Assert.Equal("EF", Assert.Single(marks.Snapshot([])).Name);
     }
 
     [PorFact]

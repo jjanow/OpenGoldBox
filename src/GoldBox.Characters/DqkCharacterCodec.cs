@@ -65,12 +65,7 @@ public sealed class DqkCharacterCodec() : KrynnCharacterCodec(CreatureLayout.Dqk
     // Spell n is bit n - 1.
     protected override int SpellCount => SpellIds;
 
-    protected override bool Knows(byte[] record, int spell) => (record[DqkRecord.KnownSpells + (spell - 1) / 8] >> (spell - 1) % 8 & 1) != 0;
+    protected override bool Knows(byte[] record, int spell) => DqkRecord.Knows(record, spell);
 
-    protected override void SetKnown(byte[] record, int spell, bool known)
-    {
-        ref byte b = ref record[DqkRecord.KnownSpells + (spell - 1) / 8];
-        int bit = 1 << (spell - 1) % 8;
-        b = (byte)(known ? b | bit : b & ~bit);
-    }
+    protected override void SetKnown(byte[] record, int spell, bool known) => DqkRecord.SetKnown(record, spell, known);
 }

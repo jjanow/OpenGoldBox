@@ -1,0 +1,213 @@
+# Lane E and E2, s236: effects 1 to 215. read = the handler was compared line by line with the program's text (second reading), no comparison with a run of the program: tools/scripts/dqk_effects_oracle.py has not run yet. None is W before it has. A row that names DqkEffectRuleTests or DqkHostTests also has a unit test with fixed rolls.
+effect 1|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 2|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 3|read|PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat)|EffectHandlers.Pod.cs:125; oracle not run
+effect 4|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 5|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 6|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 7|read|EffectHandlers.DqkHandler (DqkEmptied: does nothing)|called from EffectHandlers.Pod.cs:125; DqkHostTests; oracle not run
+effect 8|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 9|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 10|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 11|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 12|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 13|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 14|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 15|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 16|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 17|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 18|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 19|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 20|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 21|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 22|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 23|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 24|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 25|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 26|read|PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat)|EffectHandlers.Pod.cs:125; oracle not run
+effect 27|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 28|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 29|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 30|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 31|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 32|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 33|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 34|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 35|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 36|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 37|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 38|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 39|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 40|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 41|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 42|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 43|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 44|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 45|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 46|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 47|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 48|read|EffectHandlers.DqkHandler (DqkEmptied: does nothing)|called from EffectHandlers.Pod.cs:125; DqkHostTests; oracle not run
+effect 49|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 50|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 51|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 52|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 53|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 54|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 55|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 56|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 57|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 58|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 59|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 60|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 61|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 62|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 63|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 64|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 65|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 66|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 67|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 68|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 69|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 70|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 71|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 72|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 73|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 74|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 75|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 76|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 77|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 78|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 79|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 80|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 81|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 82|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 83|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 84|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 85|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 86|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 87|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 88|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 89|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 90|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 91|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 92|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 93|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 94|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 95|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 96|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 97|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 98|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 99|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 100|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 101|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 102|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 103|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 104|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 105|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 106|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 107|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 108|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 109|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 110|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 111|read|PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat)|EffectHandlers.Pod.cs:125; oracle not run
+effect 112|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 113|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 114|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 115|read|PodEffects.Handler via EffectHandlers.PodRun; nothing outside a fight (DqkNeedCombat)|EffectHandlers.Pod.cs:125; oracle not run
+effect 116|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 117|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 118|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 119|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 120|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 121|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 122|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 123|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 124|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 125|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 126|read|PodEffects.Handler via EffectHandlers.PodRun|called from EffectHandlers.Pod.cs:125 (DqkOwns) not taken: Pools' branch; oracle not run
+effect 127|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 129|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 130|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 131|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 132|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 133|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 134|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 135|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 136|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 137|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 138|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 139|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 140|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 141|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 142|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 143|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 145|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 146|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 147|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 148|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 149|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 150|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 151|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); no class calls it, as shipped; oracle not run
+effect 152|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 153|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 154|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkHostTests; oracle not run
+effect 155|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 156|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 158|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 159|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 160|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 161|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 162|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 163|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 164|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 165|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 166|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 167|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 168|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 169|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 170|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 171|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 172|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 173|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 174|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 175|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 176|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 177|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 178|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 179|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 180|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 181|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 182|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 183|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 184|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 185|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 186|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 187|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 188|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkHostTests; oracle not run
+effect 189|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkHostTests; oracle not run
+effect 190|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 191|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 192|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 193|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 194|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 195|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 196|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 197|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 198|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 199|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 200|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 201|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 202|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 203|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 204|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 205|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 206|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 207|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 208|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 209|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 210|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 211|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 212|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run
+effect 213|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 214|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); oracle not run
+effect 215|read|DqkEffects via EffectHandlers.DqkRunUnit|called from EffectHandlers.Pod.cs:125 (DqkOwns); DqkEffectRuleTests; oracle not run

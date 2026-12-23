@@ -50,6 +50,14 @@ public sealed partial class DqkSave
         return [.. d];
     }
 
+    /// <summary><see cref="ReadMember"/>'s file (0x35507).</summary>
+    public static byte[] MemberBytes(EclCharacter c)
+    {
+        var d = new List<byte>();
+        Member(d, c, null);
+        return [.. d];
+    }
+
     private static void Member(List<byte> d, EclCharacter c, DqkMemberPointers? pointers)
     {
         if (c.Record.Length != DqkRecord.Size)

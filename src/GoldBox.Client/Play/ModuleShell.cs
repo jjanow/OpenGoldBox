@@ -21,6 +21,7 @@ public sealed record ModuleShell(GameProfile Game, string? Folder, bool CurseFlo
         new(GameProfiles.Pod, "pod", false),
         new(GameProfiles.Cok, "cok", true), // Curse's engine family: no PoR cell written on its memory
         new(GameProfiles.Dkk, "dkk", true), // Champions' program
+        new(GameProfiles.Dqk, "dqk", false), // Pools' program written over in C
     ];
 
     /// <summary>The shell facts of <paramref name="game"/>; a game without its own (a custom module) goes by Pool of Radiance's.</summary>
@@ -34,6 +35,7 @@ public sealed record ModuleShell(GameProfile Game, string? Folder, bool CurseFlo
         EclProfiles.Pod110Name => GameProfiles.Pod,
         EclProfiles.Cok12Name => GameProfiles.Cok,
         EclProfiles.Dkk110Name => GameProfiles.Dkk,
+        EclProfiles.Dqk11Name => GameProfiles.Dqk,
         _ => GameProfiles.Por,
     });
 

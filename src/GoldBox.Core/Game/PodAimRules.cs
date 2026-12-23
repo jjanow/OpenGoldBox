@@ -36,7 +36,7 @@ public static class PodAimRules
             return false;
         // A live PoD fight's record is ours (PodCombatRecord.Load): raw +0x0E / +8 are our FlankCount / Facing.
         return defenderCombat[PodCombatRecord.ToModel(PodCombatRecordRaw.FlankCount)] > 1 && distance() < 2 &&
-               (defender.Record[Size] & 0x7F) < 2 &&
+               (defender.PoolsRecord[Size] & 0x7F) < 2 &&
                direction() == defenderCombat[PodCombatRecord.ToModel(PodCombatRecordRaw.Facing)];
     }
 
@@ -57,10 +57,10 @@ public static class PodAimRules
         host.Message();
         foreach (var c in fight.List)
         {
-            if (c.Record[PodFightRecord.Side] == 1)
+            if (c.PoolsRecord[PodFightRecord.Side] == 1)
             {
-                c.Record[PodFightRecord.InPlay] = 0;
-                c.Record[PodFightRules.Status] = AltXStatus;
+                c.PoolsRecord[PodFightRecord.InPlay] = 0;
+                c.PoolsRecord[PodFightRules.Status] = AltXStatus;
                 // a creature with no slot: the program writes slot 0's size byte, the slot count DS:9EF4 (PoR's Alt-X
                 // did the same, decided s51: not copied, see CombatMap.Slot)
                 if (map.Slot(c) is > 0 and var slot)

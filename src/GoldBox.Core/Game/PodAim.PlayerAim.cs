@@ -224,6 +224,8 @@ public sealed partial class PodAim
             idx = _aimList.Count;
         if (idx > _aimList.Count)
             idx = 1;
+        if (Fight.Dqk && step != 0)
+            idx = DqkSkipOwn(idx, step == 1 ? 1 : -1); // 0x281C5
         _aimIndex = idx;
         int slot = _aimList[idx - 1].Slot;
         var now = Map.SlotCreature(slot);
@@ -327,7 +329,7 @@ public sealed partial class PodAim
             {
                 if (slot > 0)
                     c = Map.SlotCreature(slot);
-                else if (terrain == ArenaBuilder.Body)
+                else if (Map.IsPodBody(terrain))
                     foreach (var b in Map.Bodies)
                         if (b is not null && (byte)b.X == (byte)cx && (byte)b.Y == (byte)cy)
                             c = b.Creature;
@@ -344,9 +346,9 @@ public sealed partial class PodAim
                     allowed = false;
                 if (attack == 1)
                 {
-                    if (ReferenceEquals(c, creature) || (slot == 0 && terrain == ArenaBuilder.Body))
+                    if (ReferenceEquals(c, creature) || (slot == 0 && Map.IsPodBody(terrain)))
                         allowed = false;
-                    else if (host.Ranged(creature) &&
+                    else if (host.Ranged(creature) && !(Fight.Dqk && d == 1 && host.Throwable(creature)) && // 0x27BFC: in reach of the hand
                              (!host.Ammo(creature, out _) || (host.EnemiesNear(creature) > 0 && !host.Throwable(creature))))
                         allowed = false;
                 }

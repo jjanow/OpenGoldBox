@@ -18,6 +18,11 @@ public sealed partial class PodStartMenuHost
     /// <summary>PoD <c>tpov_0102:0e0c</c>(record) on the current member.</summary>
     public byte ClassChange()
     {
+        if (_g.IsDqk)
+        {
+            DqkKnight();
+            return PodClassChange.None;
+        }
         if (Party.Current is not { } c || _g.Recalc is not { } recalc)
             return PodClassChange.None;
         switch (PodClassChange.Check(c.Record))

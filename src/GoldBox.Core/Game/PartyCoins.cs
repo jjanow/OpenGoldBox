@@ -27,6 +27,8 @@ public static class PartyCoins
     {
         if (ReferenceEquals(c.Layout, CreatureLayout.Pod))
             return [new(PodMoney.Coins, 0, 1)];
+        if (ReferenceEquals(c.Layout, CreatureLayout.Dqk))
+            return [new(c.OffsetOf(CreatureField.Steel), 0, 1)]; // one coin, as Pools
         if (DkkShop.Is(c))
             return [new(DkkShop.CoinField(c, 4), 4, 1)];
         // Champions: the five words at +0xEB (CokShop's sum), the steel last; the others' money field

@@ -1,0 +1,117 @@
+# Lane F (s236): the fight. W = live caller and an oracle kind (tools/scripts/dqk_fight_oracle.py, DqkFightProgramTests; every kind also agreed at 1000 cases) or a test
+# through a live fight (DqkFightTests). All run in the kit of PodGame.Dqk.cs:28, the computer's part through FightKit.PodWiring.cs:52. N = neither, or a screen.
+# no ledger row: 0x06CF5|W|Fight.DqkTaunt|live: FightMenu.Pod.cs:244; DqkFightProgramTests taunt, DqkFightTests.A_kender_taunts_once
+# no ledger row: 0x07F9B|W|EffectHandlers.TerrainPod|live: FightKit.PodWiring.cs:84; DqkFightProgramTests act (stinking cloud, killing cloud, blades and acid; class 9 trapped), DqkFightTests.Acid_under_a_creature_hurts
+0x0A63F|W|Fight.PodMovement|live: Fight.Pod.cs:140, FightKit.PodWiring.cs:136, FightMoves.Pod.cs:187, EffectHandlers.DqkHost.cs:104; DqkFightProgramTests speed (water, 150 and 178 with it)
+0x22401|W|Fight.EndPod, Fight.EndDqk|live: Fight.cs:252, Fight.PodEnd.cs:27; DqkFightTests.The_end_of_a_fight_takes_176_and_208_off, the rest is Pools' end
+0x2252F|W|PodAging.DqkLimits, PodAging.AfterFight|live: Fight.PodEnd.cs:30; DqkFightProgramTests age, DqkFightTests.Old_age_takes_a_member_after_the_fight
+0x22847|W|FightRules.TurnOrderSotsb|live: Fight.Pod.cs:143; DqkFightProgramTests order
+0x2299D|N|Fight.Pod|not run by an oracle; live fights run it to the end (DqkFightTests.Every_shipped_monster_fights_to_the_end), nothing compared
+0x22B8B|N|Fight.TurnSotsb|not run by an oracle; live fights run it, nothing compared
+0x22CCF|N|FightMenu.Pod|not run by an oracle; the taunt's condition is tested (A_kender_taunts_once), the menu is not
+0x230D7|N|FightMenu.Pod|not run by an oracle; the offered commands are not tested
+0x2336C|N|Fight.EndOfRoundPod|not run by an oracle; live fights run it, nothing compared
+0x23499|N|FightMenu.MoveCotab|not run by an oracle; the player's own move
+0x239A3|N|Fight.PodFindAmmo|not run by an oracle; under water nothing is found (tested), the refusal in the menu is not
+0x23A6C|N|-|screen: the speed menu
+0x23B91|N|FightMenu.MakeQuick|not run by an oracle
+0x244CD|W|PodAim.OtherSide|live: PodAim.cs (every search); DqkFightProgramTests pick, morale, act
+0x244F0|W|FightRules.CountTeams|live: Fight.Pod.cs:127; DqkFightProgramTests place, turn
+0x24550|W|PodAim.NearList|live: FightMoves.Pod.cs:159, PodTurnUndead.cs:125; DqkFightProgramTests pick, turn, flee, act (the lure too)
+0x246F6|W|CombatMap.DistancePod|live: FightKit.PodWiring.cs:309; DqkFightProgramTests back, attacks, act
+0x247E1|W|PodCombatRows.EndActions|live: PodAi.cs:132, Fight.PodAttack.cs:237; DqkFightProgramTests attacks, turn, flee, act
+0x24822|W|PodAi.Guard|live: PodAi.cs:314 (PodAi.Guard); DqkFightProgramTests act
+0x2488F|W|PodCombatRows.HasRangedWeapon|live: PodAi.Moves.cs:202; DqkFightProgramTests attacks
+0x248CE|N|PodCombatRows.HasThrowableWeapon|not run by an oracle
+0x24933|W|FightMenu.Bandage|live: FightKit.PodWiring.cs:272; DqkFightProgramTests act
+0x24C93|N|Fight.PodFindAmmo, Fight.DqkFindAmmo|not run by an oracle; under water tested (Under_water_the_party_drags_and_has_no_missiles), the second flag row 0x0C is not
+0x24D64|W|PodRoundStart.BeginRound, Fight.RoundPod|live: Fight.Pod.cs:136; DqkFightProgramTests begin
+0x24F3D|W|Fight.WeaponDamagePod|live: Fight.PodAttack.cs:53; DqkFightProgramTests attacks, act
+0x25020|W|Fight.HitPod|live: Fight.PodAttack.cs:481; DqkFightProgramTests attacks, act (the death classes themselves are the effects' rows)
+0x25339|W|FightMoves.GuardsAttackPod|live: FightMoves.Cotab.cs:99; DqkFightProgramTests act
+0x25420|W|FightMoves.MoveOneCotab|live: FightMoves.Cotab.cs:22, FightKit.PodWiring.cs:100; DqkFightProgramTests act
+0x25646|W|FightMoves.FreeAttacksPod|live: FightMoves.Cotab.cs:58, FightKit.PodWiring.cs:92; DqkFightProgramTests act (with 0x1F, 0x6A, 0xD2, 0xD5 carried)
+0x25B86|W|FightMoves.FleePod|live: FightMoves.cs:248, FightKit.PodWiring.cs:108; DqkFightProgramTests flee
+0x25C3F|W|PodRoundStart|live: Fight.Pod.cs:136; DqkFightProgramTests begin, act
+0x25D5C|W|PodRoundStart|live: Fight.Pod.cs:136; DqkFightProgramTests begin, act
+0x25D90|W|PodAim.Search|live: PodAi.cs:129; DqkFightProgramTests pick, hits, act (its classes 1 and 0 trapped)
+0x25E77|W|PodTurnUndead.Run|live: FightMenu.cs:492, FightKit.PodWiring.cs:118; DqkFightProgramTests turn
+0x260BE|W|PodTurnUndead.Target|live: PodTurnUndead.Run; DqkFightProgramTests turn
+0x26177|W|Fight.RollAttacksPod|live: Fight.PodAttack.cs:500; DqkFightProgramTests attacks; effect 184: DqkFightTests.A_hit_without_damage_counts_for_a_carrier_of_184
+0x265B3|W|Fight.NoteAttackPod|live: Fight.SotsbAttack.cs:18; DqkFightProgramTests act
+0x26636|W|Fight.MakeAttackPod|live: Fight.SotsbAttack.cs:52; DqkFightProgramTests act; not run: the ammunition used up (no missiles in the cases)
+0x269FD|W|Fight.RangePenaltyPod|live: Fight.PodAttack.cs:309; DqkFightProgramTests attacks
+0x26AA2|W|PodAim.Pick|live: FightKit.PodWiring.cs:43; DqkFightProgramTests hits
+0x26BD8|W|PodAim.Pick|live: FightKit.PodWiring.cs:43; DqkFightProgramTests hits
+0x26CD8|W|PodAim.Pick|live: FightKit.PodWiring.cs:43; DqkFightProgramTests hits
+0x272A3|N|PodCast.Cast|not run by an oracle; the spells' lane has the cast's outcome; the six refused under water are not tested here
+0x274EF|W|Fight.IsBackstabPod|live: PodAttackCalls.Backstab (Fight.PodAttack.cs:474); DqkFightProgramTests back, attacks
+0x275E8|N|FlightAnimation.MissileCok|missile pictures; not run by an oracle
+0x27751|N|Fight.UpdateHostileHpPercentPod|not run by an oracle
+0x277D6|W|FightMoves.FastestEnemy|live: FightMoves.Pod.cs:123, PodAi.cs:384; DqkFightProgramTests flee, morale
+0x2784F|N|PodFightRules.AllyAttackOk|not run by an oracle
+0x278C0|N|PodAim.PlayerAim|not run by an oracle
+0x27AA6|N|PodAim.PlayerAim|not run by an oracle
+0x27BFC|N|PodAim.PlayerAim|not run by an oracle; manual aim
+0x281C5|N|PodAim.PlayerAim|not run by an oracle; next and previous target
+0x28426|N|PodAim.PlayerAim|not run by an oracle; the list of targets
+0x2853D|N|PodAim.PlayerAimRun|not run by an oracle; the aim menu's loop
+0x28AFE|W|PodAim.Search|live: PodAi.cs:129; DqkFightProgramTests pick, act
+0x28D4B|N|-|screen: debugging switch
+0x2902C|W|PodAim.Worth|live: PodAim.Pick.cs:218; DqkFightProgramTests worth
+0x294E9|N|PodAim|not run by an oracle: not entered even by the area kind
+0x2960A|W|PodAim.AimArea|live: PodAim.Pick.cs:200; DqkFightProgramTests area
+0x29AB0|W|DqkLeadership|live: FightKit.cs:213; DqkFightProgramTests lead
+0x29B32|W|DqkLeadership|live: FightKit.cs:213; DqkFightProgramTests lead
+0x29C92|N|-|not run by an oracle; which routine of ours it is was not looked up [?]
+0x2A044|N|SweepAttack.Try|entered by act, but combat byte 6 is 0 in every case: it never sweeps
+0x2A215|N|-|not run by an oracle; which routine of ours it is was not looked up [?]
+0x2AEF1|W|CombatMap.ProbePod|live: PodAiCalls.cs:148, EffectHandlers.PodTerrain.cs:164; DqkFightProgramTests place, step, act
+0x2B075|N|PodCombatSquares|entered by attacks, turn, age and act, but the map it leaves is not compared
+0x2B3DD|N|PodCombatSquares.Place|not run by an oracle
+0x2B69A|W|CombatMap.GroundPod|live: FightPlacement.Pod.cs:172; DqkFightProgramTests place
+0x2B800|W|CombatMap.DirectionTowardPod|live: FightKit.PodWiring.cs:315; DqkFightProgramTests back, attacks, act
+0x2B9FD|W|CombatMap.DirectionTowardPod|live: FightKit.PodWiring.cs:315; DqkFightProgramTests back, attacks, act
+0x2BCF0|N|CombatArena.Pod|not run by an oracle
+0x2BE3E|N|CombatArena.Pod|not run by an oracle
+0x2BEEB|N|CombatArena.Pod|not run by an oracle
+0x2BF75|N|CombatArena.Pod|not run by an oracle
+0x2C18E|N|CombatArena.Pod|not run by an oracle
+0x2C49E|N|CombatArena.Pod|not run by an oracle
+0x2C550|N|CombatArena.Pod|not run by an oracle
+0x2C6D7|N|CombatArena.Pod|not run by an oracle
+0x2C869|W|CombatArena.Pod|live: FightPlacement.Pod.cs:36; DqkFightProgramTests ground
+0x2C9D3|W|CombatArena.Pod|live: FightPlacement.Pod.cs:36; DqkFightProgramTests ground
+0x2CC6B|W|FightPlacement.Pod, FightPlacement.Dqk|live: FightPlacement.Dqk.cs:15; DqkFightTests.Under_water_the_party_drags_and_has_no_missiles (effect 149 for the party only, live fight); facing 2 is the place kind's
+0x2CE2A|W|FightPlacement|live: FightPlacement.cs:410; DqkFightProgramTests place
+0x2CF7E|W|FightPlacement|live: FightPlacement.Pod.cs; DqkFightProgramTests place
+0x2D3A3|W|FightPlacement.Pod|live: FightPlacement.Pod.cs; DqkFightProgramTests place
+0x2D554|W|FightPlacement.Pod, FightPlacement.Dqk|live: FightPlacement.Pod.cs:157; DqkFightProgramTests place; the dragon's six places: DqkFightTests.The_five_headed_dragon_stands_in_its_six_places
+0x2DAC7|N|FightPlacement.Pod|not run by an oracle; live fights start through it, nothing compared
+0x2DE10|W|PodAi.Turn|live: MonsterAi.PodTurn.cs:18, FightKit.PodWiring.cs:52; DqkFightProgramTests act
+0x2E078|W|PodAi.Turn|live: FightKit.PodWiring.cs:118; DqkFightProgramTests act
+0x2E105|W|PodAi.Turn|live: MonsterAi.PodTurn.cs:18; DqkFightProgramTests act
+0x2E116|N|PodAi|entered by act with nothing memorised: no choice compared
+0x2E248|W|MonsterAi.CanStepPod, MonsterAi.Dqk.cs|live: PodAi.Moves.cs:62, PodAiCalls.cs:148; DqkFightProgramTests step, act
+0x2E4C0|W|PodAi.Moves|live: MonsterAi.PodTurn.cs:18; DqkFightProgramTests act
+0x2E94D|N|PodAi.Moves|act compares moving and attacking; the change of a ranged weapon under water, her only difference, needs items, which no case has
+0x2EDFC|W|PodAi.Moves|live: MonsterAi.PodTurn.cs:18; DqkFightProgramTests act
+0x2EE60|N|PodAi.Keys|entered by act without a key pressed: no key compared
+0x2EF27|W|PodAi.CheckMorale|live: PodAi.cs:145; DqkFightProgramTests morale, act
+0x2F081|W|PodAi.Moves.WeaponWorth|live: PodAi.Moves.cs:342; DqkFightProgramTests weapon
+0x2F1A6|N|PodAi.Moves|entered by act without items: nothing to ready
+0x2F7C0|N|PodAi|entered by act with nothing memorised: no choice compared
+0x2F817|N|PodAi|entered by act with nothing memorised: no choice compared
+0x2F92E|N|PodAi|entered by act with nothing memorised: no choice compared
+0x2F9D1|W|CombatMap.PodAreaSearch|live: CombatMap.Pod.cs:161, PodAim.cs:36; DqkFightProgramTests through every search
+0x2FB43|W|CombatMap.Pod line|live: CombatMap.Pod.cs:283; DqkFightProgramTests through every search
+0x2FBAF|W|CombatMap.Pod line|live: CombatMap.Pod.cs:283; DqkFightProgramTests through every search
+0x2FCC8|W|CombatMap.PodSightWalk|live: CombatMap.Pod.cs:283; DqkFightProgramTests through every search
+0x2FE2F|W|CombatMap.IsDirToward|live: CombatMap.Pod.cs:280; DqkFightProgramTests through every search
+0x30177|W|CombatMap.PodAreaSearch|live: CombatMap.Pod.cs:161, PodAim.cs:36; DqkFightProgramTests through every search
+0x4A32B|W|PodAfterCombat.Bundle|live: PodAfterCombat.Dqk.cs:50; DqkFightProgramTests bundle (its self-comparison is mended, original-bugs.md)
+0x4A51B|W|PodAfterCombat.DqkSpoils, Share|live: PodAfterCombat.cs:397; DqkFightProgramTests after (with the pile's slip kept), In_play_like_items_join_by_the_count
+0x4A747|W|PodAfterCombat.Award|live: PodAfterCombat.cs:287; DqkFightProgramTests after
+0x4A8B3|W|PodAfterCombat.Results|live: PodHostScreens.AfterCombat.cs:80; DqkFightProgramTests after
+0x4B4D0|W|PodAfterCombat.RemoveMonsters|live: PodHostScreens.AfterCombat.cs:80; DqkFightProgramTests after
+0x4B5B7|W|Fight.DqkHandBack|live: PodHostScreens.AfterCombat.cs:79; DqkFightTests.A_weapon_stuck_in_a_baaz_comes_back_after_the_fight

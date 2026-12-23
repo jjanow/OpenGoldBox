@@ -14,9 +14,13 @@ public static class PodRob
     /// </summary>
     public static void Money(EclCharacter m, byte pct)
     {
-        int money = m.Record.Length == DqkRecord.Size ? m.OffsetOf(CreatureField.Steel) : PodRecord.Money; // Dark Queen 0x4150F
+        bool dqk = m.Record.Length == DqkRecord.Size;
+        int money = dqk ? m.OffsetOf(CreatureField.Steel) : PodRecord.Money;
         for (int k = 0; k < 3; k++)
-            m.SetWord(money + 2 * k, EclPartyRules.RobMoney(m.Word(money + 2 * k), pct));
+            if (dqk) // 0x4150F: whole numbers, not Turbo Pascal's Real
+                m.SetWord(money + 2 * k, (ushort)(m.Word(money + 2 * k) * (100 - pct) / 100));
+            else
+                m.SetWord(money + 2 * k, EclPartyRules.RobMoney(m.Word(money + 2 * k), pct));
     }
 
     /// <summary>
@@ -36,7 +40,7 @@ public static class PodRob
     public static List<byte[]> Items(EclCharacter m, byte chance, Func<int> d100, Action<EclCharacter, byte[]> unready)
     {
         var taken = new List<byte[]>();
-        foreach (var it in m.Items.ToList())
+        foreach (var it in Game.DqkBundles.Listed(m))
         {
             int w = it.Length > PodRecord.ItemWeight + 1 ? it[PodRecord.ItemWeight] | it[PodRecord.ItemWeight + 1] << 8 : 0;
             if (w >= 256)
@@ -47,7 +51,7 @@ public static class PodRob
             {
                 if (it.Length > 0x34 && it[0x34] != 0)
                     unready(m, it);
-                m.Items.Remove(it);
+                Game.DqkBundles.Remove(m, it);
                 taken.Add(it);
             }
         }

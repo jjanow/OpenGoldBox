@@ -67,8 +67,10 @@ public static class CokExploreRolls
     }
 
     /// <summary>The phase word the save reads for a robe byte r (<c>tpov_00db:116d</c>: area word r + 0x1F8, i.e.
-    /// $4CF8 + r; robes are 1-3, a larger byte reads further words of region 0 as the program does).</summary>
-    public static int MoonPhase(EclMemory memory, byte robe) => memory.Read((ushort)(MoonPhaseBase + robe));
+    /// $4CF8 + r; robes are 1-3, a larger byte reads further words of region 0 as the program does). Dark Queen keeps them as bytes
+    /// of her globals, b20f + 0x1F9 + r (read by the save 0x08576).</summary>
+    public static int MoonPhase(EclMemory memory, byte robe) =>
+        memory.PodGlobals is { IsEmpty: false } g ? g[0x1F8 + robe] : memory.Read((ushort)(MoonPhaseBase + robe));
 
     private static int Trigger(EclCharacter m, int cls, int roll, Func<EclCharacter, int, int, int>? trigger,
         Action<string>? diagnostic)

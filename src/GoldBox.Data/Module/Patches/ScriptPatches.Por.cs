@@ -73,6 +73,62 @@ public static partial class ScriptPatches
                 "0B 00 35 00 01 00 0B  0B 00 47 00 03 00 47  01 01 35 B1")),
         PorPatch("por-tyranthraxus-flag", 7, "Tyranthraxus could be fought again: his defeat was noted in the wrong place",
             At(0xA81B, "30 01 6D 4A 00 10 01 72 4A", "30 01 6D 4A 00 10 01 6D 4A")),
+        PorPatch("por-buccaneer-heir", 1, "the heir was back in his pen after he had been bought, freed or killed",
+            // $4A0A, "the boy is gone", is asked for but never set; his own state ($4AA9, 0 = still there) is.
+            At(0xB4C7, "03 01 0A 4A 00 00", "03 01 A9 4A 00 00")),
+        PorPatch("por-slums-rest", 20, "a rest's fights in the Slums counted beyond the 15 chance fights there are",
+            // The district is cleared at 25: 15 chance fights, 9 set ones and Ohlo's errand. The fights still add to
+            // their own count, $4A80; the district's ($B69C) gets the first 15.
+            At(0xB123, "03 01 C7 6D 00 01 18 04 00 01 01 80 4A 01 80 4A 18 02 01 9C B6 19 01 01 50 B2 16" +
+                "03 01 C8 6D 00 00 19 04 00 01 01 80 4A 01 80 4A 19 02 01 9C B6 01 01 50 B2",
+                "03 01 C7 6D 00 01 19 01 01 50 B2  18 01 01 3E B1  03 01 C8 6D 00 00 1A 01 01 50 B2" +
+                "03 01 80 4A 00 0F 18 02 01 9C B6  04 00 01 01 80 4A 01 80 4A  01 01 50 B2  00")),
+        PorPatch("por-city-armourer-night", 0, "the armour shop's south door at (9,14) stood open at night",
+            // The lock knows a door by the square's event and the wall ahead: 0/9, 4/7, 26/11. This one is 0/3, but so is
+            // the door west of (10,0), which leads to another area at any hour: so by its square.
+            At(0x999E, "14 01 82 6E", "01 01 30 B6"),
+            At(0xB630, "", "14 01 82 6E 00 1A 01 4E C0 00 0B 16 01 01 AF 99" +
+                "14 01 4B C0 00 09 01 4C C0 00 0E 17 00  03 01 4E C0 00 03 16 01 01 AF 99  00")),
+        PorPatch("por-textile-well", 2, "a ring of feather falling did not help in the well of the Textile House",
+            // The script looked for effect 27 in a table the DOS game never fills, and the ring itself carries no effect.
+            // FINDITEM and CHKPARTY can say that someone in the party has the ring (item type 90) or the effect, not
+            // who, so one ring serves whoever goes down.
+            At(0xACEF, "09 00 00 01 79 6E 2A 01 00 49 01 79 6E 01 7A 6E 03 01 7A 6E 00 1B 16 01 01 22 AD 04 00 01 01 79" +
+                "6E 01 79 6E 03 01 79 6E",
+                "32 00 5A 16 01 01 41 AD  1E 00 00 00 1B 01 79 6E 01 79 6E 01 79 6E 01 7A 6E" +
+                "03 01 7A 6E 00 01 16 01 01 41 AD  01 01 90 AD")),
+        PorPatch("por-textile-rest", 2, "a rest in the Textile House was broken off by nothing once its chance fights were over",
+            // No interruption (0 ticks) where the interruption's own code would do nothing: nine fights done, and the
+            // chief dead, or still alive but not here (place 22).
+            At(0x993D, "09 00 0C 01", "01 01 40 B1"),
+            At(0xB140, "", "09 00 0C 01 D2 6D  09 00 06 01 D3 6D  03 01 E6 4A 00 FD 19 01 01 7A B1" +
+                "03 01 E4 4A 00 09 17 00  03 01 75 4A 00 FF 16 01 01 7A B1" +
+                "03 01 75 4A 00 00 17 00  03 01 82 6E 00 16 16 00" +
+                "09 00 00 01 D2 6D  00")),
+        PorPatch("por-pyramid-flag", 26, "leaving Yarash's pyramid marked the council's last commission as given",
+            // $4A9A belongs to the council; the script only needs a mark for as long as the party is here.
+            At(0xAE11, "03 01 9A 4A 00 01", "03 01 1C 4A 00 01"),
+            At(0xAF2B, "09 00 01 01 9A 4A", "09 00 01 01 1C 4A"),
+            At(0xAF3B, "09 00 FF 01 9A 4A", "09 00 FF 01 1C 4A")),
+        PorPatch("por-council-last-commission", 8, "a game saved after the pyramid was never offered the council's last commission",
+            // The commission can't have been given before Stojanow Gate ($4AB9) is paid for: at the start of a visit, before
+            // the clerk pays, a mark older than that is wiped.
+            At(0x9BB2, "09 00 01 01", "01 01 50 B6"),
+            At(0xB650, "", "09 00 01 01 06 4A  03 01 B9 4A 00 FF 17 09 00 00 01 9A 4A  01 01 B8 9B")),
+        PorPatch("por-outpost-dinner", 28, "the Outpost asked its guards' killers to dinner",
+            // Resting after the fight with the guards ($4A0E) is always broken off, as after the later one ($4A10), but
+            // only the later one brought guards: five for each alarm so far, as the alarms do ($99E0). The rest's odds are said in
+            // fewer bytes to make room for the question.
+            At(0xA407, "01 01 64 A6", "01 01 F3 B6"),
+            At(0xB625, "03 01 B4 4A 00 00 17 01 01 48 B6 03 01 0E 4A 00 00 16 01 01 48 B6 09 00 64 01 D3 6D" +
+                "09 00 01 01 D2 6D 00 03 01 B4 4A 00 00 17 01 01 6B B6 03 01 10 4A 00 00 17 01 01 3B B6" +
+                "09 00 A8 01 D2 6D 09 00 64 01 D3 6D 00 09 00 00 01 D2 6D 09 00 01 01 D3 6D 00",
+                "03 01 B4 4A 00 00 17 01 01 54 B6  09 00 64 01 D3 6D" +
+                "14 01 10 4A 00 00 01 0E 4A 00 00 16 01 01 4D B6  09 00 01 01 D2 6D 00  09 00 A8 01 D2 6D 00" +
+                "09 00 00 01 D2 6D 00" +
+                "03 01 0E 4A 00 00 16 01 01 DF A6  07 00 05 01 17 4A 01 79 6E  01 01 89 B6  00 00 00 00 00"),
+            At(0xB685, "01 01 DF A6", "01 01 5B B6"),
+            At(0xB6F3, "", "03 01 0E 4A 00 00 16 01 01 64 A6 00")),
     ];
 
     private static ScriptPatch PorPatch(string id, int block, string reason, params PatchEdit[] edits) =>

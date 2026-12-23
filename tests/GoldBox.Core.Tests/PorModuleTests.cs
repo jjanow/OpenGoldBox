@@ -4,6 +4,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Module;
+using GoldBox.Data.Module.Patches;
 using GoldBox.Data.Por;
 using GoldBox.Data.Por.Dosbox;
 using GoldBox.Data.Module.Por;
@@ -554,13 +555,21 @@ public class PorModuleTests(ITestOutputHelper output)
     {
         var s = PorGoldenCaptures.Find(name)!;
         var a = new EclCaptureComparer(Captures.Dir!, PorData.OpenRelease()).Compare(s);
-        var b = new EclCaptureComparer(Captures.Dir!, PorModuleData.Open()).Compare(s);
-        Assert.Equal(a.ToString(), b.ToString());
+        var b = new EclCaptureComparer(Captures.Dir!, GameModule.OpenUnrepaired(PorModuleData.Dir)).Compare(s);
+        Assert.True(a.ToString() == b.ToString(), $"{a}\n{b}");
         Assert.Equal(a.Outcome, b.Outcome);
         Assert.Equal(a.Divergences, b.Divergences);
         Assert.Equal((a.VmSteps, a.HostDraws, a.TraceMatched, a.TraceTotal, a.StopReason),
             (b.VmSteps, b.HostDraws, b.TraceMatched, b.TraceTotal, b.StopReason));
         Assert.Equal(a.Rolls, b.Rolls);
+
+        // With the script repairs (ScriptPatches) the run is the same, and only bytes a repair writes differ.
+        var c = new EclCaptureComparer(Captures.Dir!, PorModuleData.Open()).Compare(s);
+        var written = ScriptPatches.All.Where(p => p is { Game: "por", Target: PatchTarget.Script })
+            .SelectMany(p => p.Edits).SelectMany(e => Enumerable.Range(e.At, e.NewBytes.Length)).ToHashSet();
+        Assert.All(c.Divergences.Except(a.Divergences), d => Assert.Contains(Convert.ToInt32(d[1..5], 16), written));
+        Assert.Equal((a.VmSteps, a.HostDraws, a.StopReason), (c.VmSteps, c.HostDraws, c.StopReason));
+        Assert.Equal(a.Rolls, c.Rolls);
     }
 
     [CaptureFact]

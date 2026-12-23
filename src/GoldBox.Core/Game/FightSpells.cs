@@ -167,7 +167,7 @@ public sealed partial class FightSpells : IFightSpells
     public List<string> Diagnostics { get; } = [];
 
     private EclCharacter? Current => Effects.CurrentCharacter();
-    private FightState F => _fight?.State ?? _scratch;
+    private FightState F => _fight?.State ?? (Pod ? Effects.SharedState : _scratch);
     private readonly FightState _scratch = new();
     /// <summary>The effect engine's fight flag (Curse's castable test reads it; the Client's Cast list too).</summary>
     public bool InCombat => Effects.InCombat;
@@ -179,7 +179,7 @@ public sealed partial class FightSpells : IFightSpells
             Diagnostics.Add(s);
     }
 
-    private void Bind(Fight fight)
+    internal void Bind(Fight fight)
     {
         if (!ReferenceEquals(_fight, fight))
         {
@@ -218,7 +218,7 @@ public sealed partial class FightSpells : IFightSpells
     /// (<see cref="EclMemory.KeepCastSpells"/>); null = the program's rule, PoD's (tpov_00ec:186d) and
     /// Death Knights' (tpov_00cf:17c4) creatures keep it with bit 7, the others' slot is emptied.</summary>
     public static void RemoveSpell(EclCharacter c, int spell, bool? keepCast) =>
-        RemoveSpell(c, spell, keepCast ?? (ReferenceEquals(c.Layout, CreatureLayout.Pod) || ReferenceEquals(c.Layout, CreatureLayout.Dkk)));
+        RemoveSpell(c, spell, keepCast ?? (ReferenceEquals(c.Layout, CreatureLayout.Pod) || ReferenceEquals(c.Layout, CreatureLayout.Dkk) || ReferenceEquals(c.Layout, CreatureLayout.Dqk)));
 
     /// <summary>START 0x202B (<paramref name="keep"/> false) or PoD's tpov_00ec:186d (true): the first memorised slot
     /// holding <paramref name="spell"/> (exact byte, so a pending one never matches) is cleared, or gets bit 7.</summary>
@@ -247,7 +247,7 @@ public sealed partial class FightSpells : IFightSpells
     {
         var cur = Current;
         if (Pod)
-            return PodCasterLevel(cur, Table[spell].CastClass, UsingItem);
+            return PodLevelOf(cur, spell, false);
         if (Sotsb)
             return SotsbCasterLevel(cur, Table[spell].CastClass, UsingItem);
         if (Dkk) // tpov_00cf:2c33
@@ -442,7 +442,7 @@ public sealed partial class FightSpells : IFightSpells
             // Curse (tpov_00c2:12e1): a carrier of effect 0x4A miscasts on 1d2 = 1 before the cast message: no pick,
             // no routine, the memorised copy kept.
             // SotSB (tpov_0113:1403): a carrier of effect 0x44 casts nothing, with no message, nothing lost.
-            if (Sotsb ? SotsbCannotCast(caster) : Cotab && !Pod && !Dkk && CotabMiscasts(caster, spell)) // PoD tpov_00bb:121c: no effect test
+            if (Sotsb && !Pod ? SotsbCannotCast(caster) : Cotab && !Pod && !Dkk && CotabMiscasts(caster, spell)) // PoD tpov_00bb:121c: no effect test
             {
                 CastDone?.Invoke(caster);
                 return false;
@@ -465,7 +465,7 @@ public sealed partial class FightSpells : IFightSpells
             {
                 var (cx, cy) = map.Position(caster);
                 var (ax, ay) = Aim;
-                fight.Record(caster)[CombatRecord.Facing] = (byte)map.DirectionToward(cx, cy, ax, ay);
+                fight.Record(caster)[CombatRecord.Facing] = fight.DqkFacing(caster, map.DirectionToward(cx, cy, ax, ay));
                 fight.State.Posed?.Invoke(caster); // 0x27E00: frame 1, so the cell is redrawn in the action pose
                 // 0x27E05–0x27E56: the cast's flight to the aim, resident; Fireball (47) and Lightning Bolt (51) have
                 // their own cue (docs/re/sound.md section 2.4).
@@ -473,7 +473,7 @@ public sealed partial class FightSpells : IFightSpells
                 // 0x27E37–0x27E4D: the moving icon (cell 0x12 = COMSPR 5, built by 0x257E at 0x27DA9) from the caster's
                 // square to the aimed one, 4 frames, 30 ms. Aimed at its own square the icon draws nothing and the
                 // bracket closes before the driver's first tick: no cast tune (DOSBox-X s43).
-                var flight = Pod ? FlightAnimation.PodCast(spell, cx, cy, ax, ay, fight.Record(caster)[CombatRecord.Facing])
+                var flight = Pod ? FlightAnimation.PodCast(PodId(spell), cx, cy, ax, ay, fight.Record(caster)[CombatRecord.Facing])
                     : FlightAnimation.Spell(cx, cy, ax, ay);
                 if (Pod)
                 {

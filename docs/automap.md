@@ -595,6 +595,7 @@ never written to the original game's files.
 - **A Load** hands the section back (Curse and SotSB too since s189). A save with none (an older save, or an
   original `SAVGAMx.DAT`) empties the automap.
 - **A new game** (a new party, or an `--area` start) starts with an empty automap.
+- Maps that are not 16 x 16 (Dark Queen, up to 20 x 39) carry `"w"` and `"h"` beside their squares (s236).
 - **Version 2 (s169)** adds `areas`, the stitched areas by key: `{"x": X0, "y": Y0, "w": W, "h": H, "squares": HEX,
   "notes": [...]}`, the box around every square holding anything, row by row, three hex digits a square (flags: 1
   seen, 2 stood on, 4 in a visited room; then the faces byte, 2 bits a face from north: 0 none, 1 wall, 2 walked

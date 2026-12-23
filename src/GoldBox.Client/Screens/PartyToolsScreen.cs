@@ -249,7 +249,7 @@ public sealed partial class PartyToolsScreen : IScreen
         var rows = new List<(string, Action)>();
         foreach (int spell in l.List)
         {
-            if (l.Who[CreatureField.SpellsKnown + spell] != 0)
+            if (l.Who.KnowsSpell(spell))
                 continue; // chosen for an earlier level
             int s = spell;
             rows.Add(($"{N(s),3} {(_x.SpellName(s) ?? "SPELL").Trim().ToUpperInvariant()}", () =>

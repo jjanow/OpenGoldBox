@@ -28,7 +28,14 @@ public sealed class RaceHackStore
     }
 
     /// <summary>Registers the section with the session's QoL save sections.</summary>
-    public void Register(GoldBox.Data.Module.QolSaveSections qol) => qol.Register(Key, Write, Read);
+    public void Register(GoldBox.Data.Module.QolSaveSections qol) => qol.Register(Key, Write, Read, renamed: Renamed);
+
+    private void Renamed(string old, string now)
+    {
+        for (int i = 0; i < _members.Count; i++)
+            if (_members[i].Name == old)
+                _members[i] = (now, _members[i].Race);
+    }
 
     /// <summary>The hack on every demi-human of <paramref name="party"/>; returns the members changed.</summary>
     public int Hack(EclParty party)

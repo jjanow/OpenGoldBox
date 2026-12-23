@@ -95,7 +95,8 @@ public sealed partial class FightKit
             effects.CotabThiefSkills = cotabThiefSkills;
         // Curse (docs/re/cotab-spells.md section 14, Restoration): its race limit tpov_00ed:3138 and, when the host carries
         // it, its class recalculation tpov_00fe:03c6 (GoldBox.Characters, which this project cannot reference)
-        effects.RaceLevelLimit = effects.Cotab ? CotabLevels.RaceLimitStops : LevelStats.RaceLimitStops;
+        effects.RaceLevelLimit = effects.Cotab ? (c, cls) => RaceLimitCheat.Stops(CotabLevels.RaceLimitStops(c, cls))
+            : (c, cls) => RaceLimitCheat.Stops(LevelStats.RaceLimitStops(c, cls));
         if (effects.Cotab && cotabClassRecalc is not null)
             effects.LevelStats = cotabClassRecalc;
         else if (tables is not null)
@@ -106,6 +107,9 @@ public sealed partial class FightKit
     /// reached through the VM's <see cref="EclVm.CotabClassRecalc"/>) for the fights' level changes (Restoration);
     /// null = not carried.</summary>
     public Action<EclCharacter>? CotabClassRecalc { get; set; }
+
+    /// <summary>The class pass for the end of a feeblemind in the fights this kit builds (<see cref="EffectHandlers.ClassPass"/>).</summary>
+    public Action<EclCharacter>? ClassPass { get; set; }
 
     /// <summary>Curse's thief-skill recalculation <c>tpov_00fe:0aea</c> (GoldBox.Characters <c>CotabPorImport.RecalcThiefSkills</c>,
     /// reached through the VM's <see cref="EclVm.CotabThiefSkills"/>) for the item handler's kinds 2 and 11; null = not carried.</summary>
@@ -126,7 +130,7 @@ public sealed partial class FightKit
         bool deferStartEffects = false)
     {
         var map = new CombatMap(Tables) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, Pod = Pod, Cok = Cok, Dkk = Dkk, PodIconCells = Pod ? PodIconCells : null }; // PoD DS:3FC6
-        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Cok = Cok, Dkk = Dkk, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
+        var effects = new EffectHandlers(random, Names) { Cotab = Program == FightProgram.Cotab, Sotsb = Sotsb, PodRolls = Pod, Dqk = Dqk, Cok = Cok, Dkk = Dkk, CotabClassLevels = CotabClassLevels, SotsbClassLevels = SotsbClassLevels };
         if (Pod)
             effects.UsePodEngine(); // PoD's handler unit tpov_007c (EffectHandlers.Pod.cs)
         effects.SotsbSpellTable = SotsbSpellBytes;
@@ -136,6 +140,7 @@ public sealed partial class FightKit
             effects.SpellTable = Spells; // DS:31B9..: handler 71 (tpov_0065:23a4) reads the spell's area byte (s221 D8: unset, it read 0)
         effects.SotsbAgeChanged = memory.SotsbAgeChanged; // SotSB DS:7D44 is the game's (a year carried before the fight)
         effects.ExperienceTable = Experience;
+        effects.ClassPass = ClassPass;
         WireLevels(effects, LevelTables, CotabClassRecalc, CotabThiefSkills);
         // The fight start's key reads (START 0x8AB2 from 0xE402 and 0xDFC6): a waiting key is taken and dropped.
         _ = AiKey?.Invoke();
@@ -167,6 +172,7 @@ public sealed partial class FightKit
             Program = Program,
             Sotsb = Sotsb,
             Pod = Pod,
+            Dqk = Dqk,
             Cok = Cok,
             Dkk = Dkk,
         };
@@ -176,12 +182,15 @@ public sealed partial class FightKit
             effects.CokWeapon = c => cokRecalc.Equipment(c)[0]; // CoK's readied weapon (record +0x147; handler 7)
             effects.CokEquipment = cokRecalc.Equipment; // the slots +0x147.. (handler 67's blow weapon and its +0x147 := nil)
         }
+        if (Dqk && PodRecalc is { } dqkRecalc)
+            effects.CokWeapon = c => dqkRecalc.Equipment(c.Pools)[0]; // the weapon of Death Knights' handler 7 (Dark Queen's 131)
         fight.Recalculate = Recalculate ?? (c => StatRecalc.Recalculate(c, Items));
         effects.Recalculate = fight.Recalculate;
         fight.Spells = new FightSpells(Spells, effects, random)
         {
             Globals = memory.SpellGlobals, Cotab = Program == FightProgram.Cotab, CotabExperienceRows = CotabExperienceRows,
             Pod = Pod, // PoD's spell unit tpov_00bb (FightSpells.Pod*.cs)
+            Dqk = Dqk, // her spell numbers (FightSpells.Dqk.cs)
             Cok = Cok,
             Dkk = Dkk,
             DkkProgramByte = DkkProgramByte,
@@ -200,7 +209,9 @@ public sealed partial class FightKit
         WireClock(fight, effects, time ?? new CampState());
         if (Pod)
             WirePodClock(fight, effects, time ?? new CampState());
-        if (Pod) // PoD tpov_005f:010e: tpov_00a1:4943 (who is under the AI, a paladin's command of NPCs) before the start
+        if (Dqk) // 0x29B32: her knights lead (Fight.Dqk.cs)
+            fight.DkkLeadershipShown = DqkLeadership.Apply(fight.List, c => PodRecalc.Level(c.Record, DqkLeadership.KnightClass), random);
+        else if (Pod) // PoD tpov_005f:010e: tpov_00a1:4943 (who is under the AI, a paladin's command of NPCs) before the start
             PodLeadership.Apply(fight.List, c => FightSpells.PodClassLevel(c, PodLeadership.PaladinClass), random);
         if (Dkk) // DKoK tpov_004b:00ec: tpov_0089:4acf, the knights' leadership, before the start
             fight.DkkLeadershipShown = DkkLeadership.Apply(fight.List, random);

@@ -118,7 +118,7 @@ public sealed class PodGameFlow : IPodMainHost
     /// <summary>The introduction <c>tpov_003d:00fc</c>: song 1 (<c>root:5a31(1)</c>), then the pages.</summary>
     public void Introduction()
     {
-        _g.Hooks.Sound?.Invoke(true, PodIntro.Song);
+        _g.Hooks.Sound?.Invoke(true, _g.IsDqk ? (byte)Core.Sound.DqkSoundUnit.TitleSong : (byte)PodIntro.Song);
         _g.Player.Introduction(new PodIntro());
     }
 

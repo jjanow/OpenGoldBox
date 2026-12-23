@@ -33,12 +33,15 @@ public static partial class FightPlacement
             // a host that has loaded no map yet gives none: the program reads its map buffer as it stands (rule (b))
             ArenaBuilder.BuildDungeonPod(map.Arena, area.Map ?? NoMap, area.PartyX, area.PartyY);
         else
-            ArenaBuilder.BuildOutdoorPod(map.Arena, map.Tables, fight.Memory.PodGlobals[PodRiverByte] != 0, fight.Random);
+            ArenaBuilder.BuildOutdoorPod(map.Arena, map.Tables, fight.Memory.PodGlobals[PodRiverByte] != 0, fight.Random,
+                fight.Dqk, fight.Dqk ? fight.Memory.PodGlobals[DqkWildKindByte] : ArenaBuilder.PodOutdoorKind);
     }
 
     /// <summary>The records (<see cref="InitRecordsPod"/>) and the placement (<see cref="PlaceAllPod"/>) of PoD's start.</summary>
     private static void StartPod(Fight fight, CombatMap map, FightStartArea area)
     {
+        fight.DqkTerrain = area.PodSides;
+        map.Dqk = fight.Dqk;
         InitRecordsPod(fight, map.Tables, area.PartyFacing);
         PlaceAllPod(fight, map, area);
     }
@@ -71,6 +74,8 @@ public static partial class FightPlacement
             rec[CombatRecord.Facing] = t.QuadDir[(partyFacing & 0xFF) >> 1 & 3];
             if (c[FightRules.Hostile] == 1)
                 rec[CombatRecord.Facing] = (byte)((rec[CombatRecord.Facing] + 4) % 8);
+            if (fight.Dqk)
+                InitRecordDqk(fight, c, rec); // FightPlacement.Dqk.cs
             int morale = c[CombatRules.Npc] & 0x7F;
             if (c[FightRules.Hostile] == 0 && rec[CombatRecord.NotParty] == 1 && (morale == 0 || morale > 0x66))
                 c[CombatRules.Npc] = PodNotPartyMorale + 0x80;
@@ -99,6 +104,10 @@ public static partial class FightPlacement
     public static void PlaceAllPod(Fight fight, CombatMap map, FightStartArea area)
     {
         var t = map.Tables;
+        bool dragon = fight.Dqk && area.PodSides == Fight.DqkFiveHeads;
+        int heads = 0;
+        if (dragon)
+            BuildDragonDqk(map);
         FightRules.CountTeams(fight.List, fight.State);
         for (int k = 1; k <= CombatMap.MaxSlots; k++)
             map.SetSlotSize(k, 0);
@@ -145,10 +154,10 @@ public static partial class FightPlacement
             int f = facing;
             if (c[FightRules.Hostile] == 1)
                 f = (f + 4) % 8;
-            rec[CombatRecord.Facing] = t.QuadDir[f >> 1 & 3];
+            rec[CombatRecord.Facing] = fight.DqkFacing(c, t.QuadDir[f >> 1 & 3]);
             // DKoK tpov_0051:1aa4: in a duel only a creature in play is placed
             bool waits = fight.Dkk && area.Duel && c[FightRules.InPlay] == 0;
-            if (!waits && FindPlacement(map, slot, team, teams, area, FightProgram.Cotab))
+            if (dragon && c[FightRules.Hostile] == 1 ? PlaceHeadDqk(map, slot, heads++) : !waits && FindPlacement(map, slot, team, teams, area, FightProgram.Cotab))
             {
                 if (c[FightRules.InPlay] == 0)
                 {
@@ -161,7 +170,7 @@ public static partial class FightPlacement
                         if (x is >= 0 and < CombatArena.Width && y is >= 0 and < CombatArena.Height)
                         {
                             map.Bodies.Add(new CombatMap.Body(c, x, y, fight.Dkk ? map.GroundDkk(x, y) : map.GroundPod(x, y)));
-                            map.Arena[x, y] = ArenaBuilder.Body;
+                            map.Arena[x, y] = fight.Dqk && c[FightRules.Status] == 7 ? (byte)0x1E : ArenaBuilder.Body;
                         }
                     }
                 }
@@ -228,7 +237,14 @@ public static partial class FightPlacement
     /// member placed after a hostile creature turned the grids to a new side is searched in the monsters' grid (DS:821C
     /// left 1 by <c>tpov_0065:1687</c>'s loop). False (the game): the creature's own team, as the routine means
     /// (docs/re/original-bugs.md "PoD placement team"). The fight start oracle's test sets it to match the program.</summary>
-    internal static bool PodKeepPlacementTeamBug { get; set; }
+    internal static bool PodKeepPlacementTeamBug
+    {
+        get => _podKeepPlacementTeamBug.Value;
+        set => _podKeepPlacementTeamBug.Value = value;
+    }
+
+    // Per call flow, so that a test setting it doesn't change the tests running beside it.
+    private static readonly AsyncLocal<bool> _podKeepPlacementTeamBug = new();
 
     /// <summary>The morale a friendly creature past the party gets at a PoD fight start (<see cref="InitRecordsPod"/>):
     /// Curse's and SotSB's encounter value of the morale cell $7EC6, where the program reads the party's size.</summary>

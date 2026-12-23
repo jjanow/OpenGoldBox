@@ -1,0 +1,53 @@
+# Second reading (s236 Q1): lines that replace those of effects.txt. The partner is written out (P=unit:offset). Full rules of 149 to 215: docs/re/dqk-effects.md
+12 P same|empty in both
+14 P same|empty in both
+16 P same|empty in both
+38 P same|empty in both
+55 P same|empty in both
+59 P same|empty in both
+72 P same|empty in both
+15 P same|the add of effect 0x1A (26) for 10 is Pools' too
+25 P same|
+26 P same|
+40 P same|stops a spell of a level below 8
+64 P same|poison, save modifier 0
+83 P=tpov_00bb:6874 same|breath: fire, length 9, width 3, 24d10 + 12, save half; 3 a fight; any target of the breather's own side cancels it
+84 P=tpov_00bb:6874 same|breath: fire, 9, 3
+85 P=tpov_00bb:6874 same|breath: cold, 7, 3
+96 P=tpov_00bb:6874 same|breath: acid, 6, 1
+90 P=tpov_00bb:652d same|poison breath: damage = maximum hit points, save half; 3 a fight
+91 P=tpov_00bb:6728 same|lightning, length 9, bounces; damage = maximum hit points; 3 a fight
+116 P same|the six damage kinds: 1d10, 2d4, 1d8, 1d8, 1d4, 1d6, each + Strength bonus + 4
+124 P=tpov_00bb:6b64 same|gaze: Charm Person (spell 10) on the picked target
+133 K70 small change|fire aura: everybody of Near(1) from the second entry of the list on, both sides, 1d6 fire, no save
+137 K79 small change|enemies within 1 square: save type 4, not with 0x76: gets 0x94 (148). **The effect is added to the carrier, not to the victim** (0x50221): original bug, see original-bugs.md
+147 K117 small change|flag 0x20 of record 0xC7: x 2; else undead (word 0x5C not 0), or one in two of a carrier of 0xC6 (198): status 8
+149 - new|under water: no weapon or effect 150: nothing; a weapon with range: damage 0; a piercing or bashing one: the lower of the damage and the damage bonus + 1; slashing unchanged
+151 - new|the aurak's breath and bolts; **no class runs it** (class 14 lists 152 in its place), so it never happens
+153 - new|statue: killed by a weapon from within 1 square and 1d20 at least the attacker's Dexterity - 3: the weapon is stuck (pool DS:B415) until the fight ends; not a cursed one, not the Spiritual Hammer
+154 - new|on death on the list DS:C282, status 10; the blast 0x097A8: 1d6 to everybody within 1 square, no save
+156 - new|on death: its own square always, each of the 8 round it 1 in 2, plain floor only: acid for 1d6
+160 - new|on the second death: stands with 20 hit points; adds 165, 210, 166 (3, no mark), 167; removes 160, 151, 161, 162, 163, whose end adds 165, 166 (3, with mark), 213
+161 - new|each turn everyone within 1 square of the side against the carrier: 1d6 fire, no save
+162 - new|attack roll + 2 and both AC + 2 at every roll: they pile up until the next recount
+163 - new|when it ends: adds 165, 166 (3, with mark), 213; removes 151, 160, 161, 162
+171 - new|each creature of the side against the carrier: save or 0x34 for 1d4; see dqk-effects.md
+179 - new|while both stand: 2 attacks of 2d8 + the bonus on the held one, the turn ends; else lets go; see dqk-effects.md
+182 - new|on death, not with 194: Near(2), both sides, without 183: 6d6, save half; the carrier status 6; then the waiting death blasts
+184 - new|after any hit: the other without 76 gets 185 for 0x5A0, no save; the carrier gets 194 and dies (status 6)
+186 - new|every readied item worn on the body: plus - 1, at the floor (0; - 1 for types 0x23, 0x24, 0x26) it is gone; with at least one such item the damage is 0
+187 - new|damage not 0 and divisible by 3, and 153's test: the attacker loses the weapon; the damage counts
+188 - new|as 154 with the list DS:AD70: blast 0x0993F, ice storm within 2 squares
+189 - new|as 154 with the list DS:ADC4: blast 0x09A8B, casts meteor swarm
+193 - new|no blow with or without a weapon hurts it (the plus is compared with 255, unsigned); spells do
+195 - new|the carrier gets 203 (duration 255, param 4) if it has none
+196 - new|green fire: 1d8 fire a round (10 minutes outside a fight), no save; at 0 hit points status 6; healed to the maximum it goes out; waits during a night's rest
+198 - new|a ray 13 long, 1 wide, once in 6 rounds: 4d4, the save halves nothing; at 0 hit points status 8
+199 - new|save type 4 at - 4; failed: 3d6 is rolled and dropped (original bug), then poison 0x4DE90 with modifier 0: a second save or effect 52 for 10
+202 - new|breath, 1 in 2 each: paralysis 5 long, 4 wide, or cold 7 long, 3 wide; both end in save type 3 or effect 52 for 10: the cold one does no damage (original bug `[?]`)
+208 - new|4 in 10: constricts, as 176
+209 - new|a ray 3 long, 2 wide: save or effect 0x34 for 2d4; no limit
+211 - new|save type 0; failed: the 1d6 is added after the damage was dealt and is lost (original bug), effect 52 for 3d6
+212 - new|who hits it from within 1 square with at most 15 damage: 3d4 acid, no save
+214 - new|in a fight against a dragon (flag 0x80 of record 0xC8): one with effect 84 damage + 6, any other damage becomes 3d12 + Strength bonus + 6; **a dragon's attack roll against the carrier + 3**
+215 - new|mummy rot's clock: every ten days added again and 1 hit point back by the way mummy rot does not refuse

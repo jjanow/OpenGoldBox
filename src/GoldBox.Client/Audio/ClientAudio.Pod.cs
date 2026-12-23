@@ -19,6 +19,7 @@ public sealed partial class ClientAudio
     private SotsbMusicPlayer? _podSong;
     private float[]? _podEffect;
     private double _podEffectAt;
+    private int _podEffectRate = PodEffect.Rate;
     private float[] _podLeft = new float[Chunk], _podRight = new float[Chunk];
 
     /// <summary>The audio output for PoD (no PoR sound table), or null when audio is unavailable.</summary>
@@ -57,6 +58,7 @@ public sealed partial class ClientAudio
             _podDevice = device;
             if (device is null)
             {
+                _dqkSong = null;
                 _podSong = null;
                 _podEffect = null;
             }
@@ -131,13 +133,17 @@ public sealed partial class ClientAudio
     }
 
     /// <summary>A PoD effect started (DigPlay); the previous one is replaced.</summary>
-    public void PlayPodEffect(PodEffect effect)
+    public void PlayPodEffect(PodEffect effect) => PlayDigitized(effect.ToFloat(), PodEffect.Rate);
+
+    /// <summary>Digitized samples at <paramref name="rate"/> Hz, in the place of the effect before.</summary>
+    private void PlayDigitized(float[] samples, int rate)
     {
         lock (_lock)
         {
             if (_podDevice is null)
                 return;
-            _podEffect = effect.ToFloat();
+            _podEffect = samples;
+            _podEffectRate = rate;
             _podEffectAt = 0;
         }
     }
@@ -157,6 +163,7 @@ public sealed partial class ClientAudio
     {
         if (_podDevice is null)
             return;
+        RenderDqkSong(left, right);
         if (_podSong is { } s)
         {
             if (_podLeft.Length < left.Length)
@@ -177,7 +184,7 @@ public sealed partial class ClientAudio
         }
         if (_podEffect is { } e)
         {
-            const double step = (double)PodEffect.Rate / SampleRate;
+            double step = (double)_podEffectRate / SampleRate;
             for (int i = 0; i < left.Length; i++)
             {
                 int k = (int)_podEffectAt;

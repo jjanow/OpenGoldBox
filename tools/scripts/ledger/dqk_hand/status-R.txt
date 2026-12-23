@@ -1,0 +1,56 @@
+# Lane R (s236): ADDR|W or N|C# method|evidence (live caller; test)
+0x0BB19|W|PodTraining.DqkRow|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x0BBC5|W|PodTraining.DqkCanTrain|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output); live flag DqkMendedRulesTests
+0x0BCAE|W|PodRecalc.ConstitutionHitPoints, PodTraining.HitPoints|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x62B8C|W|PodTraining.ExperienceFor|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x3F512|W|PodTraining.DqkTrain|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output); live cut and DQK-B3 DqkMendedRulesTests; DqkHallTests
+0x48710|W|PodTraining.Advance|live PodStartMenuHost.Dqk.cs:51; DqkPartyRulesTests (party.json, the program's own output); live hit points DqkMendedRulesTests; DqkHallTests
+0x487F2|W|PodTraining.Knight|live PodStartMenuHost.Dqk.cs:34; DqkHallTests; hand-written test, ability minimums as constants
+0x600FB|W|PodModify.DqkMaxHp|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output); the fighter's 10 DqkMendedRulesTests
+0x603BE|W|PodTraining.HitPoints|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x6060B|W|PodModify.Dqk.cs, PodTraining.HitPoints|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x61CFF|W|PodRecalc.DqkClericSlots|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x61E92|W|PodRecalc.SlotsDqk|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x61ED7|W|PodRecalc.SlotsDqk|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x624E1|W|PodRecalc.ClassDqk|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x627E3|W|PodRecalc.ClassDqk (thief skills)|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x62962|W|PodRecalc.ClassDqk (saves)|live PodStartMenuHost.cs:377; DqkPartyRulesTests (party.json, the program's own output)
+0x3D455|W|PodStartMenuHost.DqkCreate, DqkCharacterCreation|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output), DqkHallTests
+0x3CA41|W|DqkCharacterCreation.ClassChoices|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3C7E3|W|DqkCharacterCreation.AlignmentChoices|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3C919|W|DqkCharacterCreation.AlignmentChoices|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3DB70|W|DqkCharacterCreation.DeityChoices|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3DDFF|W|DqkCharacterCreation.PickDeity|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3BCF9|W|DqkCharacterCreation.PickClass|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3B27F|W|DqkCharacterCreation.PickClass|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output)
+0x3B407|W|DqkCharacterCreation.Bound|live PodStartMenuHost.Dqk.cs:78; DqkPartyRulesTests (party.json, the program's own output)
+0x3BF50|W|DqkCharacterCreation.Roll|live PodStartMenuHost.Dqk.cs:78; DqkPartyRulesTests (party.json, the program's own output)
+0x3C3E5|W|DqkCharacterCreation.Age|live PodStartMenuHost.Dqk.cs:78; DqkPartyRulesTests (party.json, the program's own output)
+0x3D593|W|DqkCharacterCreation.MageSpells|live PodStartMenuHost.Dqk.cs:92; DqkPartyRulesTests (party.json, the program's own output)
+0x3D9A4|W|DqkCharacterCreation.GiveItems|live PodStartMenuHost.Dqk.cs:92; DqkPartyRulesTests (party.json, the program's own output)
+0x3A4C1|W|DqkDkkImport.FightIcon|live PodStartMenuHost.Dqk.cs:62; DqkPartyRulesTests (party.json, the program's own output), DqkDkkImportTests (dkk-import.json)
+0x3F173|W|PodStartMenuHost.Modify, DqkTakeOff|live PodStartMenuHost.Modify.cs:30; DqkHallTests
+0x3DF5E|W|PodModify.MinHp, KnightLeast|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output); the knight's 10 + 2 a level DqkMendedRulesTests, original-bugs.md
+0x3E13E|W|PodModify (Kept: DqkSlotsOf)|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x3E2A7|W|PodModify|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x3E49E|W|PodModify|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x3E5E5|W|PodModify|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x3E73F|W|PodModify|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x3E886|W|PodModify|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x3EA64|W|PodModify|live PodStartMenuHost.Modify.cs:31; DqkPartyRulesTests (party.json, the program's own output)
+0x33EC5|W|DqkDkkImport.Record|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json); the cut of hit points is left out on purpose (HP never capped)
+0x33E37|W|DqkDkkImport.Record|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x34858|W|DqkDkkImport.Import|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x34E27|W|DqkDkkImport.Effect|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x3497B|W|DqkDkkImport.Item|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x34D51|W|DqkDkkImport.Word|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x35003|W|DqkDkkImport.Spell|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x35181|W|DqkDkkImport.Record|live PodStartMenuHost.Dqk.cs:114; DqkDkkImportTests (dkk-import.json)
+0x33CE2|W|DqkCharacterLoad.Settle|live PodStartMenuHost.Dqk.cs:114; DqkTransferTests.A_readied_cloak..., DqkHallTests (her own keep theirs); hand-written tests, no oracle
+0x352F8|W|DqkCharacterLoad.Load|live PodStartMenuHost.Dqk.cs:114; DqkTransferTests
+0x35D2F|W|DqkCharacterLoad.LoadParty (class values too, original-bugs.md)|live PodModule.cs:299; DqkTransferTests
+0x365F1|W|PodJoin.Join|live PodModule.cs:299; DqkTransferTests
+0x4800C|W|PodStartMenuHost.DqkAdd, PodAdd.Test|live PodStartMenuHost.cs:335; read whole: six players (0x4829A), eight members (0x482AF), three rangers (record 0xA9, 0x482C1), no second of a name; DqkHallTests (fourth ranger), PodAdd tests
+0x08AEC|W|PodRecalc.Abilities|live PodHostScreens.Cast.cs:122, PodHostScreens.Items.cs:365; DqkPartyRulesTests (party.json, 480 cases of the program's own output); live Constitution DqkMendedRulesTests
+0x089FE|W|PodRecalc.ConstitutionHitPoints|live PodHostScreens.Cast.cs:122; DqkPartyRulesTests (party.json, through 0x08AEC); live Constitution DqkMendedRulesTests
+0x0A7C2|W|PodRecalc.Stat|live PodGame.Dqk.cs:75; DqkPartyRulesTests (stat)

@@ -90,8 +90,13 @@ public sealed partial class CokTraining
         && (level == 7 || (level == 6 && r[F.AbilitiesPermanent] == 17) || (level == 5 && r[F.AbilitiesPermanent] < 17));
 
     /// <summary>The program's level limit: the table by race and class where it has one (DKoK DS:82D4, <c>tpov_0061:43b6</c>),
-    /// else <see cref="AtRaceLimit"/>.</summary>
-    public bool AtLimit(KrynnRecord r, int cls, int level) =>
+    /// else <see cref="AtRaceLimit"/>. With the limits ignored (<see cref="RaceLimitCheat"/>) the human's row counts for all.</summary>
+    public bool AtLimit(KrynnRecord r, int cls, int level) => RaceLimitCheat.Ignored
+        ? Tables.RaceLimits is { } human && level >= D(human + 8 * 6 + cls)
+        : AtProgramLimit(r, cls, level);
+
+    /// <summary>The program's level limit, whatever the option says (the character manager's check).</summary>
+    public bool AtProgramLimit(KrynnRecord r, int cls, int level) =>
         Tables.RaceLimits is { } limits ? level >= D(limits + 8 * S(r[F.Race]) + cls) : AtRaceLimit(r, cls, level);
 
     /// <summary>Death Knights' highest level (<c>tpov_00cf:38c7</c>); Champions' experience rows end before it.</summary>

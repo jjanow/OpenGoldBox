@@ -228,6 +228,8 @@ public sealed class SaveBook
                 return DescribeDkk(slot, path, doc, written, note, number);
             if (doc is not null && GoldBox.Data.Module.Pod.PodEngineSave.IsPod(doc))
                 return DescribePod(slot, path, doc, written, note, number);
+            if (doc is not null && GoldBox.Data.Module.Dqk.DqkEngineSave.IsDqk(doc))
+                return DescribeDqk(slot, path, doc, written, note, number);
             var sg = doc is not null ? PorEngineSave.ToSaveGame(doc) : new PorSaveGame(File.ReadAllBytes(path));
             // Phlan's own script is 0 too: the menu's save has no script loaded either (PorGame.UnstartedSave).
             return Row(slot, path, AreaName(sg.LocationType, sg.ScriptId, sg.CurrentBlock, ModuleArea),
@@ -331,6 +333,15 @@ public sealed class SaveBook
         var g = sg.Globals;
         int block = sg.ScriptId == 0 ? PodNewGameScript : sg.ScriptId;
         return Row(slot, path, AreaName(0, 0, block, ModuleArea), sg.ScriptId,
+            i => g[GoldBox.Core.Game.PodClock.FirstGlobal + i], written, note, number);
+    }
+
+    /// <summary>The Dark Queen's row: Pools' global bytes in her own file.</summary>
+    private SaveEntry DescribeDqk(char slot, string path, EngineSaveDocument doc, DateTime written, string? note, int number)
+    {
+        var g = GoldBox.Data.Module.Dqk.DqkEngineSave.ToSave(doc).GlobalBytes;
+        int script = doc.Script.Key.Id;
+        return Row(slot, path, AreaName(0, 0, script, ModuleArea), script,
             i => g[GoldBox.Core.Game.PodClock.FirstGlobal + i], written, note, number);
     }
 

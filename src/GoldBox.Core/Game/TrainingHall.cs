@@ -174,7 +174,7 @@ public static class TrainingHall
                 continue;
             byte bits = t.At(t.ClassBits + cls);
             all = (byte)(all + bits);
-            if (LevelStats.RaceLimitStops(c, cls))
+            if (RaceLimitCheat.Stops(LevelStats.RaceLimitStops(c, cls)))
                 continue;
             int t1 = t.Threshold(cls, l + 1);
             if (t1 > xp && !cheat)

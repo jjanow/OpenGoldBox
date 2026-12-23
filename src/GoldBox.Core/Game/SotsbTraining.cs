@@ -151,7 +151,7 @@ public sealed class SotsbTraining
                 continue;
             held += Bit(k);
             last = r[0x111 + k];
-            if (AtRaceLimit(r, k, last))
+            if (RaceLimitCheat.Stops(AtRaceLimit(r, k, last)))
                 continue;
             int next = Xp(k, S(unchecked((byte)(last + 1))));
             if (next <= xp || free)

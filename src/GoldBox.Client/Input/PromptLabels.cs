@@ -73,6 +73,7 @@ public static class PromptLabels
         GameAction.StepUpLeft or GameAction.StepUpRight or GameAction.StepDownLeft or GameAction.StepDownRight => "CLICK A SQUARE",
         GameAction.HallJ => "CLICK THE PROMPT",
         GameAction.CombatInfo => "CLICK THE PANEL NAME",
+        GameAction.CombatLog => "CLICK THE MESSAGES",
         GameAction.PartyInfo => "RIGHT CLICK THE PARTY",
         GameAction.Automap => "RIGHT CLICK VIEW",
         GameAction.Journal or GameAction.ShareCoins => "CLICK CONTROLS",

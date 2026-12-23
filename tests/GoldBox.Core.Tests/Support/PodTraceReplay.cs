@@ -187,6 +187,9 @@ public sealed class PodTraceReplay
 
     public string FixturesDir { get; }
 
+    /// <summary>ADDNPC's record builder (null: nobody joins, as the scenarios without an NPC need).</summary>
+    public Func<ushort, EclCharacter?>? NpcFactory { get; init; }
+
     public PodTraceReplay(string fixturesDir, PorGameDirectory game)
         : this(fixturesDir, EclProfiles.Pod110, game, PodTraceDump.Read, id =>
             // GEO1 block as PoD's loader reads it (OVR 0x3D7C1: size 0x402, the planes from offset 2, the prefix ignored)
@@ -302,7 +305,7 @@ public sealed class PodTraceReplay
     private Attempt Run(PodTraceScenario s, PodTraceDump dump, IReadOnlyList<ushort> rollPrefix)
     {
         var memory = new EclMemory(profile: _profile);
-        var host = new ScriptedEclHost { StopWhenInputMissing = true };
+        var host = new ScriptedEclHost { StopWhenInputMissing = true, NpcFactory = NpcFactory };
         var sink = new ListTraceSink();
         var modes = new ModeSink(memory);
         var vm = new EclVm(memory, host) { Scripts = _scripts };
@@ -369,6 +372,13 @@ public sealed class PodTraceReplay
         {
             at.RollNeeded = n.Range;
         }
+        // A camp's nested vectors (PROGRAM 9) are logged before the PROGRAM that ran them; the program's hook logs an
+        // instruction as it starts, which is the order of Seq (as CokTraceReplay).
+        var order = sink.Steps.Select((st, i) => (Step: st, Mode: modes.Before[i])).OrderBy(x => x.Step.Seq).ToList();
+        sink.Steps.Clear();
+        sink.Steps.AddRange(order.Select(x => x.Step));
+        modes.Before.Clear();
+        modes.Before.AddRange(order.Select(x => x.Mode));
         return at;
     }
 

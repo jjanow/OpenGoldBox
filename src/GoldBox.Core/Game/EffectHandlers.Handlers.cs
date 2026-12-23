@@ -57,7 +57,7 @@ public sealed partial class EffectHandlers
     {
         if (PodRolls)
         {
-            if (id < 0x7F) // PoD tpov_00e2:00bd: the handler table DS:A7E6 + 4·id (EffectHandlers.PodDispatch.cs)
+            if (id < 0x7F || (Dqk && id > 0x7F)) // PoD tpov_00e2:00bd: the handler table DS:A7E6 + 4·id (EffectHandlers.PodDispatch.cs)
                 PodHandler?.Invoke(id, c, node, removed);
             return;
         }

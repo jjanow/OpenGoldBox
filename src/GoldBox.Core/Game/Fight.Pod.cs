@@ -9,7 +9,12 @@ namespace GoldBox.Core.Game;
 public sealed partial class Fight
 {
     /// <summary>Pools of Darkness's fight (<see cref="FightKit.Pod"/>): SotSB's routines with PoD's variants.</summary>
-    public bool Pod { get; init; }
+    public bool Pod { get => _pod || Dqk; init => _pod = value; }
+
+    private readonly bool _pod;
+
+    /// <summary>The Dark Queen of Krynn's fight: Pools' with her differences (<see cref="FightKit.Dqk"/>).</summary>
+    public bool Dqk { get; init; }
 
     /// <summary>DS:C592: LOADMON's count of records with byte 0x13A set (<see cref="EclVm.PodC592"/>, the
     /// program's one INC at <c>tpov_0040</c> OVR 0x6C2; CLRMON <c>tpov_00ec:3e0e</c> zeroes it; nothing in the fight
@@ -103,6 +108,8 @@ public sealed partial class Fight
     /// </summary>
     private void StartRoundsPod()
     {
+        if (Dqk)
+            State.SotsbLure = null; // DS:B45B, the kender who taunts
         foreach (var c in List.ToList())
             Effects.Trigger(PodTriggerFightBegun, c, State);
     }
@@ -128,6 +135,9 @@ public sealed partial class Fight
             else
                 PodRoundStart.BeginRound(c, Record(c), State, Items, Random, Effects, // PoD tpov_00a1:0000
                     map?.ProbePod(c, CombatTables.Center).Special ?? 0, surprise, partyMove);
+        if (Dqk && PodRoundStartSeam is null)
+            foreach (var c in List)
+                Record(c)[CombatRecord.Movement] = PodMovement(c); // 0x0A63F, no draws
         if (Memory.PodGlobals.Length > PodSurpriseByte)
             Memory.PodGlobals[PodSurpriseByte] = 0;
         bool stopped = TurnsPod(FightRules.TurnOrderSotsb(List, c => Record(c).InitiativeValue, Random));
@@ -154,6 +164,8 @@ public sealed partial class Fight
                 turn(c);
             else
                 TurnSotsb(c);
+            if (Dqk)
+                DqkBursts();
             bool repeat = _sotsbDelayed || Record(c).InitiativeValue == SotsbQuickInitiative;
             if (repeat && ++again > MaxSotsbRepeats)
             {

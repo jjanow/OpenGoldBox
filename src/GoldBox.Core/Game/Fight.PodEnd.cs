@@ -23,6 +23,8 @@ public sealed partial class Fight
     /// </summary>
     internal void EndPod()
     {
+        if (Dqk)
+            EndDqk(); // Fight.Dqk.cs
         if (Effects is EffectHandlers { SotsbCell7D44: not 0 } age) // PoD DS:9CFE → tpov_005f:03e1
         {
             PodAging.AfterFight(List, Record, age.SotsbCalls, SotsbAgingPage);

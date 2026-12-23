@@ -237,10 +237,10 @@ public sealed partial class FightSpells
                 Pod125();
                 return true;
             case 0x1D6C: // PoD tpov_00bb:1d6c 1 Bless: the caster's side (DS:9CEE + 0x1EF)
-                PodOneSide((Current ?? caster)[0x1EF], caster);
+                PodOneSide((Current ?? caster).Pools[0x1EF], caster);
                 return true;
             case 0x1D9F: // PoD tpov_00bb:1d9f 2 Curse: the other side (tpov_00ec:29f3: 0x1EF = 0 → 1, else 0)
-                PodOneSide((Current ?? caster)[0x1EF] == 0 ? 1 : 0, caster);
+                PodOneSide((Current ?? caster).Pools[0x1EF] == 0 ? 1 : 0, caster);
                 return true;
             case 0x1F4F: // PoD tpov_00bb:1f4f 10
                 Pod10(spell, caster);
@@ -279,7 +279,7 @@ public sealed partial class FightSpells
             var t = Targets[i];
             if (t is null)
                 continue; // the program reads 0x1EF through the nil pointer (low memory): rule (b), skipped
-            if (t[0x1EF] != (byte)side || (Effects.Cells.Spell == 1 && InCombat && PodEnemiesNear(t, 1) > 0))
+            if (t.Pools[0x1EF] != (byte)side || (Effects.Cells.Spell == 1 && InCombat && PodEnemiesNear(t, 1) > 0))
                 Targets[i] = null;
         }
         Resolve(Effects.Cells.Spell, 0, false, 0, 0, caster);
@@ -295,10 +295,10 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        if ((t[0xAD] == 6 && (t[0x1A4] & 2) == 0) || t[0x131] > 1)
+        if ((t.Pools.IsCreature && (t.Pools[0x1A4] & 2) == 0) || t.Pools[0x131] > 1)
             return;
         var cur = Current ?? caster;
-        Resolve(spell, (byte)(PodCasterLevel(cur, Table[spell].CastClass, UsingItem, true) + ((sbyte)cur[0x1EF] << 7)), true, 0, 0, caster);
+        Resolve(spell, (byte)(PodLevelOf(cur, spell, true) + ((sbyte)cur.Pools[0x1EF] << 7)), true, 0, 0, caster);
         if (EffectHandlers.FindEffect(t, 0x0B) is { } node)
             Effects.CallHandler(0x0B, t, node, false);
     }
@@ -358,16 +358,17 @@ public sealed partial class FightSpells
         {
             if (Targets[i] is not { } t)
                 continue; // the program reads the record through a nil pointer (low memory): rule (b), skipped
-            Ds4845 = t[0x138] switch
+            Ds4845 = t.Pools[0x138] switch
             {
+                0 when Dqk => 20, // 0x55C84: the hit dice less one, unsigned
                 <= 1 => 1,
                 2 => 2,
                 3 => 4,
                 4 => 6,
-                5 => t[0xAD] == 6 ? (byte)10 : (byte)20,
+                5 => t.Pools.IsCreature ? (byte)10 : (byte)20,
                 _ => 20,
             };
-            if (t[0x1ED] != 1 && EffectHandlers.FindEffect(t, 0x35) is null && Globals.Ds4844 >= Ds4845)
+            if (t.Pools[0x1ED] != 1 && EffectHandlers.FindEffect(t, 0x35) is null && Globals.Ds4844 >= Ds4845)
                 Globals.Ds4844 -= Ds4845;
             else
                 Targets[i] = null;
@@ -418,16 +419,18 @@ public sealed partial class FightSpells
                 saved = Effects.SavingThrow(t, info.SaveType, mod);
                 saveByte = info.Save;
             }
-            if (t[0xAD] == 6 && spell is 0x17 or 0x31)
+            if (t.Pools.IsCreature && spell is 0x17 or 0x31)
                 saved = true;
-            if ((t[0x1A4] & 0x40) == 0 && spell == 0x6C)
+            if ((t.Pools[0x1A4] & 0x40) == 0 && spell == 0x6C)
+                saved = true;
+            if (DqkHoldFails(t, spell))
                 saved = true;
             var cur = Current;
-            byte level = PodCasterLevel(cur, info.CastClass, UsingItem, true);
+            byte level = PodLevelOf(cur, spell, true);
             bool onRemove = false;
             if (spell == 0x51)
             {
-                level = (byte)(level + ((sbyte)(cur?[0x1EF] ?? 0) << 7));
+                level = (byte)(level + ((sbyte)(cur?.Pools[0x1EF] ?? 0) << 7));
                 onRemove = true;
             }
             ushort minutes = Duration(spell);
@@ -448,7 +451,7 @@ public sealed partial class FightSpells
             return;
         byte amount = (byte)(Dice(n, sides) + bonus);
         if (First is { } h && PodHealCall(h, amount, 0))
-            Event?.Invoke(h, spell, EffectEvent.Healed);
+            PodHealedLine(h, spell);
     }
 
     /// <summary>
@@ -464,7 +467,7 @@ public sealed partial class FightSpells
         Targets.Clear();
         foreach (var p in Effects.List?.Invoke() ?? [])
         {
-            if ((p[0x1A4] & 0x10) == 0 || p[0x1EE] == 0 || EffectHandlers.FindEffect(p, 0x33) is not null ||
+            if ((p.Pools[0x1A4] & 0x10) == 0 || p.Pools[0x1EE] == 0 || EffectHandlers.FindEffect(p, 0x33) is not null ||
                 Globals.Ds4844 < p.Hp)
                 continue;
             Globals.Ds4844 -= p.Hp;
@@ -486,25 +489,26 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        bool fighter = t[0x153] > 0 || t[0x154] > 0 || t[0x155] > 0;
-        bool any = t[0x156] > 0 || t[0x151] > 0 || t[0x157] > 0 || fighter;
+        bool fighter = t.Pools[0x153] > 0 || t.Pools[0x154] > 0 || t.Pools[0x155] > 0
+            || (Dqk && t.Pools[0x152] > 0); // the knight
+        bool any = t.Pools[0x156] > 0 || t.Pools[0x151] > 0 || t.Pools[0x157] > 0 || fighter;
         byte gain = 0;
-        if (t[0x156] > 0)
+        if (t.Pools[0x156] > 0)
             gain = Dice(1, 4);
-        if (t[0x151] > 0 || t[0x157] > 0)
+        if (t.Pools[0x151] > 0 || t.Pools[0x157] > 0)
             gain = Dice(1, 6);
         if (fighter || !any) // no class: fixed as Curse's (docs/re/original-bugs.md "PoD: Strength on a creature with no class")
         {
             gain = Dice(1, 8);
             fighter = true;
         }
-        byte str = (byte)(gain + t[0x11]);
+        byte str = (byte)(gain + t.Pools[0x11]);
         byte exc = 0;
         if (str > 0x12)
         {
             if (fighter)
             {
-                byte e = (byte)((str - 0x12) * 10 + t[0x1C]);
+                byte e = (byte)((str - 0x12) * 10 + t.Pools[0x1C]);
                 exc = e > 100 ? (byte)100 : e;
             }
             str = 0x12;
@@ -548,14 +552,14 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        if (t[0x1ED] is not (6 or 1) || t[0x18] == 0 || t[0xAD] == 0)
+        if (t.Pools[0x1ED] is not (6 or 1) || t.Pools[0x18] == 0 || t.Pools.IsElf)
             return;
         Effects.Cells.Lock = 1;
         Effects.RemoveEffect(t, 0x37);
         Effects.Cells.Lock = 0;
-        t[0x1ED] = 0;
-        t[0x1EE] = 1;
-        t[0x18]--;
+        t.Pools[0x1ED] = 0;
+        t.Pools[0x1EE] = 1;
+        t.Pools[0x18]--;
         PodRecalcCall(4, t);
         t.Hp = 1;
         PodSay(t, spell, EffectEvent.Revived, "tpov_00bb:41c7", true); // :427b
@@ -580,7 +584,7 @@ public sealed partial class FightSpells
             Event?.Invoke(t, spell, EffectEvent.Unaffected);
             return;
         }
-        if (!Effects.SavingThrow(t, 4, 0) && (t[0x1A5] & 8) == 0)
+        if (!Effects.SavingThrow(t, 4, 0) && (t.Pools[0x1A5] & 8) == 0)
             Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead, PodLine("tpov_00bb:4284")); // :42fe
         else
         {
@@ -627,7 +631,12 @@ public sealed partial class FightSpells
             return;
         while (true)
         {
-            char k = c[0x1F0] != 0 ? (Dice(1, 2) - 1 == 0 ? 'H' : 'C') : CotabMenu?.Invoke(c, 0) ?? 'H';
+            char k = c.Pools[0x1F0] != 0 && (!Dqk || InCombat) ? (Dice(1, 2) - 1 == 0 ? 'H' : 'C') : CotabMenu?.Invoke(c, 0) ?? 'H';
+            if (k == 'H' && DqkUnderWater) // 0x57D74
+            {
+                DqkNothingUnderWater(spell, c);
+                return;
+            }
             if (k is 'H' or 'C')
             {
                 Effects.AddEffectWithMessage(c, k == 'H' ? (byte)0x32 : (byte)0x36, Duration(0x55), 0, false, 0, false,
@@ -650,8 +659,8 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        byte kept = t[0x136];
-        t[0x136] = t[0xAE] switch
+        byte kept = t.Pools[0x136];
+        t.Pools[0x136] = t.Pools[0xAE] switch
         {
             0 => (byte)(kept - 1),
             5 => (byte)(kept + 4),
@@ -662,10 +671,10 @@ public sealed partial class FightSpells
         {
             Effects.CallHandler(0x44, t, null, false);
             for (int i = 0; i <= 0x8C; i++)
-                if ((t[0x1E + i] & 0x80) != 0)
-                    t[0x1E + i] = 0;
+                if ((t.Pools[0x1E + i] & 0x80) != 0)
+                    t.Pools[0x1E + i] = 0;
         }
-        t[0x136] = kept;
+        t.Pools[0x136] = kept;
     }
 
     /// <summary>
@@ -676,6 +685,8 @@ public sealed partial class FightSpells
     /// </summary>
     private void PodPoison(int spell, EclCharacter caster)
     {
+        if (Dqk && !InCombat) // 0x57601: nothing without the caster's combat record
+            return;
         Resolve(spell, 0, false, 0, 8, caster);
         var cur = Current ?? caster;
         var other = InCombat ? F.Record(cur).Other : null;
@@ -698,9 +709,9 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        if (t[0x138] < 6)
+        if (t.Pools[0x138] < 6)
         {
-            Resolve(spell, PodCasterLevel(Current, Table[spell].CastClass, UsingItem, true), false, 0, 8, caster);
+            Resolve(spell, PodLevelOf(Current, spell, true), false, 0, 8, caster);
             if (EffectHandlers.FindEffect(t, 3) is { } node)
                 Effects.CallHandler(3, t, node, false);
         }
@@ -719,10 +730,12 @@ public sealed partial class FightSpells
             return;
         F.DamageFlags = 0x40;
         byte id = Effects.SavingThrow(t, 4, 0) ? (byte)0x2A : (byte)0x1B;
-        Effects.AddEffectWithMessage(t, id, Duration(0x56), 0, false, 0, false, EffectEvent.EffectGained, SpellText(spell));
+        Effects.AddEffectWithMessage(t, id, Duration(0x56), 0, false, 0, false, EffectEvent.EffectGained,
+            Dqk && id == 0x2A ? DqkKey(FumbleSaved) : SpellText(spell));
         if (EffectHandlers.FindEffect(t, id) is not null)
             Effects.CallHandler(id, t, null, false);
-        Resolve(spell, 0, true, 0, 0, caster);
+        if (!Dqk) // 0x57EAF ends here
+            Resolve(spell, 0, true, 0, 0, caster);
     }
 
     /// <summary>
@@ -769,17 +782,17 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        if (t[0x1ED] == 1)
+        if (t.Pools[0x1ED] == 1)
         {
             Targets[0] = null;
             return;
         }
         if (EffectHandlers.FindEffect(t, 0x37) is null)
             return;
-        if (t[0x1FC] == 0)
+        if (t.Pools[0x1FC] == 0)
             t.Hp = 1;
-        t[0x1ED] = 0;
-        t[0x1EE] = 1;
+        t.Pools[0x1ED] = 0;
+        t.Pools[0x1EE] = 1;
         Resolve(spell, 0xFF, true, 0, 0, caster);
         EffectHandlers.AddEffect(t, 0x0F, 10, 0xFF, true);
     }
@@ -817,9 +830,9 @@ public sealed partial class FightSpells
                 continue;
             if (InCombat)
                 F.Record(t)[CombatRecord.Turned] = 1; // PoD +0x0F
-            t[0x1F0] = 1;
-            if (t[0x147] <= 0x7F)
-                t[0x147] = 0xB3;
+            t.Pools[0x1F0] = 1;
+            if (t.Pools[0x147] <= 0x7F)
+                t.Pools[0x147] = 0xB3;
             if (InCombat)
                 F.Record(t).Other = null;
         }
@@ -842,6 +855,8 @@ public sealed partial class FightSpells
             Effects.RemoveEffect(t, 0x1F);
             PodRecalcCall(0, t);
         }
+        if (Dqk && DqkCureRot(t, spell))
+            cured = true;
         Effects.Cells.Lock = 0;
         return cured;
     }
@@ -855,17 +870,23 @@ public sealed partial class FightSpells
     /// </summary>
     private void PodHeal36(EclCharacter t, int spell)
     {
-        PodCureDisease(t, spell);
-        PodRemoveWithLine(t, 0x21, spell);
+        if (Dqk)
+            DqkHealDisease(t, spell); // 0x5655F
+        else
+            PodCureDisease(t, spell);
+        if (PodRemoveWithLine(t, 0x21, spell) && Dqk)
+            DqkSay(t, spell, EffectEvent.Other, BlindnessGone, true);
         if (PodRemoveWithLine(t, 0x44, spell))
         {
+            if (Dqk)
+                DqkSay(t, spell, EffectEvent.Other, IntellectBack, true);
             PodRecalcCall(1, t);
             PodRecalcCall(2, t);
         }
         int d = Dice(1, 4);
         d = t.Hp + d > t.HpMax ? 0 : t.HpMax - t.Hp - d;
         if (PodHealCall(t, d, 0))
-            Event?.Invoke(t, spell, EffectEvent.Healed);
+            PodHealedLine(t, spell);
     }
 
     /// <summary>
@@ -879,6 +900,8 @@ public sealed partial class FightSpells
         // PoD's add passes CS:3ACF, an empty text (no message; SotSB's passed its line), then its own line :3b3b
         Effects.AddEffectWithMessage(t, 0x22, 0, 0, false, 0, false, null, null);
         PodSay(t, spell, EffectEvent.Other, "ds:4025+ds:456d", true);
+        if (Dqk && t.Hp <= 4) // 0x5721C
+            return;
         ushort dmg = (ushort)Math.Min(t.Hp - Dice(1, 4), 0x7FFF);
         Effects.PodNonWeaponDamage(t, dmg, 0, false);
     }
@@ -887,12 +910,12 @@ public sealed partial class FightSpells
     /// 18 (unsigned) → 18, one line, else another.</summary>
     private void PodAge(EclCharacter c, int spell)
     {
-        ushort age = (ushort)(c.Word(0xB0) - (Dice(1, 4) + 1));
+        ushort age = (ushort)(c.Pools.Word(0xB0) - (Dice(1, 4) + 1));
         bool clamped = age < 0x12; // :3d96, the word written first, then compared
         if (clamped)
             age = 0x12;
-        c[0xB0] = (byte)age;
-        c[0xB1] = (byte)(age >> 8);
+        c.Pools[0xB0] = (byte)age;
+        c.Pools[0xB1] = (byte)(age >> 8);
         PodSay(c, spell, EffectEvent.Other, clamped ? "tpov_00bb:3d3a" : "tpov_00bb:3d4e", true); // :3dc3 / :3de5
     }
 
@@ -906,10 +929,10 @@ public sealed partial class FightSpells
     {
         if (First is not { } t)
             return;
-        if ((sbyte)t[0xAD] < 6 || (t[0x1A4] & 2) != 0)
+        if (!t.Pools.IsCreatureOrAbove || (t.Pools[0x1A4] & 2) != 0)
         {
             var cur = Current ?? caster;
-            Resolve(spell, (byte)(PodCasterLevel(cur, Table[spell].CastClass, UsingItem, true) + ((sbyte)cur[0x1EF] << 7)), true, 0, 0, caster);
+            Resolve(spell, (byte)(PodLevelOf(cur, spell, true) + ((sbyte)cur.Pools[0x1EF] << 7)), true, 0, 0, caster);
             if (EffectHandlers.FindEffect(t, 0x0B) is { } node)
                 Effects.CallHandler(0x0B, t, node, false);
         }
@@ -943,7 +966,9 @@ public sealed partial class FightSpells
                 Globals.Ds4844 = chance;
                 return Dice(1, 100) <= chance;
             });
-            if (any)
+            if (any && Dqk)
+                DqkSay(t, spell, EffectEvent.SpellMagicDispelled, "879e", false);
+            else if (any)
                 Event?.Invoke(t, spell, EffectEvent.SpellMagicDispelled);
         }
         if (InCombat)
@@ -1071,7 +1096,7 @@ public sealed partial class FightSpells
         F.DamageFlags = 0x48;
         F.PendingDamage = 0xFF;
         Effects.Trigger(9, t, F);
-        if ((t[0x1A5] & 8) == 0 && F.PendingDamage != 0)
+        if ((t.Pools[0x1A5] & 8) == 0 && F.PendingDamage != 0)
             Effects.PodInflictStatus(t, 8, EffectEvent.FallsDead, PodLine("tpov_00bb:5127")); // :5190
         else
             Event?.Invoke(t, spell, EffectEvent.Unaffected);
@@ -1082,11 +1107,11 @@ public sealed partial class FightSpells
     /// (no Constitution loss, no recalculation).</summary>
     private void Pod105(EclCharacter t, int spell)
     {
-        if (t[0x1ED] != 6 || t[0x18] == 0 || (sbyte)t[0xAD] <= 0)
+        if (t.Pools[0x1ED] != 6 || t.Pools[0x18] == 0 || t.Pools.IsElfOrBelow)
             return;
         Effects.RemoveEffect(t, 0x37);
-        t[0x1ED] = 0;
-        t[0x1EE] = 1;
+        t.Pools[0x1ED] = 0;
+        t.Pools[0x1EE] = 1;
         t.Hp = t.HpMax;
         PodSay(t, spell, EffectEvent.Revived, "ds:4025+tpov_00bb:51c5", true); // :5261
     }
@@ -1121,19 +1146,19 @@ public sealed partial class FightSpells
         {
             if (Targets[i] is not { } t)
                 continue; // the program reads the record through a nil pointer: rule (b)
-            Ds4845 = t[0x138] switch
+            Ds4845 = t.Pools[0x138] switch
             {
                 0 => 1,
                 1 => 2,
                 2 or 3 => 8,
                 4 or 5 => 0x10,
-                6 => t[0xB2] <= 0x33 ? (byte)0x10 : (byte)0x14,
+                6 => t.Pools[0xB2] <= 0x33 ? (byte)0x10 : (byte)0x14,
                 7 or 8 => 0x14,
                 _ => 0xA2,
             };
             F.PendingDamage = 0x64;
             Effects.Trigger(9, t, F);
-            if ((t[0x1A5] & 8) == 0 && F.PendingDamage != 0 && Globals.Ds4844 >= Ds4845)
+            if ((t.Pools[0x1A5] & 8) == 0 && F.PendingDamage != 0 && Globals.Ds4844 >= Ds4845)
             {
                 Globals.Ds4844 -= Ds4845;
                 Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead, PodLine("tpov_00bb:5377")); // :5488
@@ -1187,10 +1212,10 @@ public sealed partial class FightSpells
     /// </summary>
     private void PodStoneToFlesh(EclCharacter t, int spell, EclCharacter caster)
     {
-        if (t[0x1ED] == 7)
+        if (t.Pools[0x1ED] == 7)
         {
-            t[0x1ED] = 0;
-            t[0x1EE] = 1;
+            t.Pools[0x1ED] = 0;
+            t.Pools[0x1EE] = 1;
             t.Hp = 1;
             PodSay(t, spell, EffectEvent.Revived, "ds:4025+tpov_00bb:55f9", false); // :5670, no pause
             if (InCombat && _fight?.Geometry is CombatMap map)
@@ -1216,12 +1241,12 @@ public sealed partial class FightSpells
     private void PodOwnSideNotEngaged(int spell, EclCharacter caster)
     {
         PodA7DC = 1;
-        byte side = (Current ?? caster)[0x1EF];
+        byte side = (Current ?? caster).Pools[0x1EF];
         for (int i = 0; i < Targets.Count; i++)
         {
             if (Targets[i] is not { } t)
                 continue;
-            if (t[0x1EF] != side || (InCombat && EnemiesBeside(t) > 0))
+            if (t.Pools[0x1EF] != side || (InCombat && EnemiesBeside(t) > 0))
                 Targets[i] = null;
         }
         Resolve(spell, 0, false, 0, 0, caster);
@@ -1236,7 +1261,7 @@ public sealed partial class FightSpells
     private void Pod117(EclCharacter t, int spell)
     {
         PodA7DC = 1;
-        byte hp = t[0x1FC];
+        byte hp = t.Pools[0x1FC];
         byte minutes = hp switch
         {
             >= 1 and <= 0x1E => Dice(4, 4),
@@ -1244,8 +1269,10 @@ public sealed partial class FightSpells
             >= 0x3D and <= 0x5A => Dice(1, 4),
             _ => 0,
         };
+        if (Dqk && minutes == 0)
+            return; // 0x58C29: nothing on one with more than 90 hit points
         var info = Table[0x75];
-        byte level = PodCasterLevel(Current, info.CastClass, UsingItem, true);
+        byte level = PodLevelOf(Current, 0x75, true);
         Effects.AddEffectWithMessage(t, info.Effect, minutes, level, false, info.Save, false, EffectEvent.EffectGained, SpellText(spell));
     }
 
@@ -1268,18 +1295,18 @@ public sealed partial class FightSpells
         {
             if (Targets[k] is not { } t)
                 continue;
-            if ((t[0x1A5] & 2) == 0 || t[0x131] > 1 || t[0x1EF] == (cur?[0x1EF] ?? 0))
+            if ((t.Pools[0x1A5] & 2) == 0 || t.Pools[0x131] > 1 || t.Pools[0x1EF] == (cur?.Pools[0x1EF] ?? 0))
             {
                 Event?.Invoke(t, spell, EffectEvent.Unaffected);
                 continue;
             }
-            byte hd = t[0x138];
+            byte hd = t.Pools[0x138];
             if (spent + hd > budget)
                 continue;
             spent += hd;
             done = spent == budget;
             ushort minutes = Duration(spell);
-            byte level = (byte)(PodCasterLevel(cur, Table[spell].CastClass, UsingItem, true) + ((sbyte)(cur?[0x1EF] ?? 0) << 7));
+            byte level = (byte)(PodLevelOf(cur, spell, true) + ((sbyte)(cur?.Pools[0x1EF] ?? 0) << 7));
             bool saved = Effects.SavingThrow(t, 4, -2);
             Effects.AddEffectWithMessage(t, 0x0B, minutes, level, true, 1, saved, EffectEvent.EffectGained, SpellText(spell));
             if (EffectHandlers.FindEffect(t, 0x0B) is { } node)
@@ -1297,8 +1324,8 @@ public sealed partial class FightSpells
     {
         if (!PodTouch(t, caster))
             return;
-        byte level = PodCasterLevel(Current, Table[0x79].CastClass, UsingItem, true);
-        Effects.AddEffectWithMessage(t, 0x1B, Duration(0x79), level, false, 0, false, EffectEvent.EffectGained, SpellText(spell));
+        byte level = PodLevelOf(Current, 0x79, true);
+        Effects.AddEffectWithMessage(t, 0x1B, Duration(0x79), level, false, 0, false, EffectEvent.EffectGained, Dqk ? null : SpellText(spell));
         Effects.AddEffectWithMessage(t, 0x76, Duration(0x79), level, false, 0, false, EffectEvent.EffectGained, SpellText(spell));
     }
 
@@ -1320,7 +1347,7 @@ public sealed partial class FightSpells
             {
                 if (Targets[k] is not { } t)
                     continue; // the program reads 0xB2 through the nil pointer (low memory): rule (b)
-                byte max = t[0xB2];
+                byte max = t.Pools[0xB2];
                 if (max > 100 || max + total > 100)
                     continue;
                 total = (byte)(total + max);
@@ -1351,19 +1378,19 @@ public sealed partial class FightSpells
             if (F.PendingDamage != 0)
                 Effects.PodInflictStatus(t, 6, EffectEvent.FallsDead, PodLine("tpov_00bb:6175")); // :61de / :6275
         }
-        if (First is { } f && f[0xB2] is > 0x0A and <= 0x3C)
+        if (First is { } f && f.Pools[0xB2] is > 0x0A and <= 0x3C)
         {
             Slay(f);
             return;
         }
         for (int k = 0; k < Targets.Count; k++)
-            if (Targets[k] is { } t && t[0xB2] <= 0x0A)
+            if (Targets[k] is { } t && t.Pools[0xB2] <= 0x0A)
                 Slay(t);
     }
 
     /// <summary>The catalogue key of a PoD spell routine's own <c>tpov_00e2:0000</c> text (its pieces by address,
     /// <see cref="PodText"/>; s188 lane T): the Client shows it instead of its own wording of the status event.</summary>
-    private static string PodLine(string address) => new PodText(address).CatalogueKey;
+    private string PodLine(string address) => (Dqk ? DqkLine(address) : null) ?? new PodText(address).CatalogueKey;
 
     /// <summary>A PoD spell routine's own line <c>tpov_00ec:1b08</c>(creature, text, 10, pause) (s188 lane T): the
     /// catalogue key while the routine's event runs (<see cref="PodSay"/>); null otherwise.</summary>

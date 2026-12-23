@@ -181,6 +181,8 @@ public sealed class CombatView
     public bool PanelNameOnly { get; set; }
     /// <summary>Row 23 (under the map frame): "RANGE = n", "MOVE … = n" and the like.</summary>
     public string? StatusLine { get; set; }
+    /// <summary>The fight's messages so far (ours, COMBAT LOG).</summary>
+    public CombatLog Log { get; } = new();
     /// <summary>Row 24 during an AI creature's move (0xB396 and its moves left, AiMoveStep), green; null = none.</summary>
     public string? MovePrompt { get => _movePrompt; set { _movePrompt = value; if (value is not null) Row24Written(); } }
     private string? _movePrompt;
@@ -372,6 +374,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>Shows <paramref name="fight"/> on the combat screen: hooks for turns, attacks, steps and messages.</summary>
     public void Attach(Fight fight)
     {
+        View.Log.Clear();
         View.Fight = fight;
         View.Mode = CombatMode.Watch;
         if (fight.Map is CombatMap map)
@@ -419,7 +422,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         fight.State.StepFaced = StepFaced;
         fight.PartyMemberDying = () => PageSay(Text[CombatMsg.TeammateDying]); // 0xA134 (DOSBox-X s29: row 24, pause)
         fight.PanelShown = c => ShowPanel(c);
-        fight.Guarded = _ => PageSay(Text[CombatMsg.Guarding]); // START 0x3226 (DOSBox-X s30: row 24, pause, cleared)
+        fight.Guarded = c => PageSay(Text[CombatMsg.Guarding], who: c); // START 0x3226 (DOSBox-X s30: row 24, pause, cleared)
         // CoK's yell tpov_00db:0023: the effect add tpov_00db:20f7 shows "NAME wants to kill " + the yeller's name as an
         // effect message (EffectTextMessage's form; how CoK draws it is presentation, not compared)
         fight.CokYelled = (c, yeller) => { ShowHit(c, Text[CombatMsg.CokWantsToKill] + Name(yeller), effect: true); ClearMessageWindow(); };
@@ -488,6 +491,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Panel.PrintIn(left, top, right, bottom, Text[CombatMsg.DkkLeadership].Trim(), true, 13);
         View.Panel.PrintIn(left, top + 3, right, bottom,
             Name(knight) + Text[CombatMsg.DkkLeads] + Name(led) + Text[CombatMsg.DkkLeadsEnd], false, 15);
+        LogText(Text[CombatMsg.DkkLeadership].Trim() + " " + Name(knight) + Text[CombatMsg.DkkLeads] + Name(led) + Text[CombatMsg.DkkLeadsEnd]);
         ask(new KeyRequest(Text[CombatMsg.DkkLeadershipKey]) { Colour = 13 });
         View.Panel.Clear();
     }
@@ -1007,8 +1011,9 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// into (23, row + 1)–(38, 21) in green (START 0x77F8, cleared first); with <paramref name="pause"/> the game-speed
     /// pause, then the message area is cleared (START 0x2383).
     /// </summary>
-    private void PrintCreatureMessage(EclCharacter? c, string text, int row, bool pause, byte? nameColour = null)
+    private void PrintCreatureMessage(EclCharacter? c, string text, int row, bool pause, byte? nameColour = null, string? log = null)
     {
+        LogText(log ?? text, c);
         var p = View.Panel;
         p.ClearRect(CombatView.PanelLeft, row, CombatView.PanelRight, CombatView.PanelBottom);
         if (c is not null)
@@ -1021,6 +1026,10 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
     }
 
+    /// <summary>A message for the COMBAT LOG (ours): the creature's name in its colour now, and the words; "" keeps nothing.</summary>
+    private void LogText(string text, EclCharacter? who = null) =>
+        View.Log.Add(who is null ? "" : Name(who), who is null ? (byte)0 : NameColour(who), text);
+
     /// <summary>START 0x2383 in a fight: columns 23–38, rows 10–21 cleared.</summary>
     private void ClearMessageWindow() =>
         View.Panel.ClearRect(CombatView.PanelLeft, CombatView.MessageTop, CombatView.PanelRight, CombatView.PanelBottom);
@@ -1029,11 +1038,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     /// <summary>START 0x2EEA's words: fully healed when HP 0x11B equals the maximum 0x32 (00BA:2353), else partially.</summary>
     private string HealedWords(EclCharacter c) => Text[c.FullyHealed ? CombatMsg.FullyHealed : CombatMsg.PartiallyHealed];
 
-    private void Say(EclCharacter? who, string text)
+    private void Say(EclCharacter? who, string text, string? log = null)
     {
         View.Page = null;
         View.Mode = CombatMode.Watch;
-        PrintCreatureMessage(who, text, CombatView.MessageTop, true);
+        PrintCreatureMessage(who, text, CombatView.MessageTop, true, log: log);
     }
 
     // ---- Attacks (0x1407F, 0x12AF4) -----------------------------------------------------------------------------------
@@ -1166,7 +1175,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             3 => t[CombatMsg.SlaysHelpless],
             _ => t[CombatMsg.Attacks],
         };
-        PrintCreatureMessage(m.Attacker, word, CombatView.MessageTop, false);
+        PrintCreatureMessage(m.Attacker, word, CombatView.MessageTop, false, log: "");
         var p = View.Panel;
         byte defenderColour = !m.DefenderWasInPlay ? (byte)12 : m.Defender[FightRules.Hostile] == 1 ? (byte)14 : (byte)11;
         p.Put(12, CombatView.PanelLeft, Name(m.Defender), defenderColour);
@@ -1181,6 +1190,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
         else
             text += t[CombatMsg.AndMisses];
+        LogText($"{word.Trim()} {Name(m.Defender)} {text}", m.Attacker);
         p.PrintIn(CombatView.PanelLeft, 13, CombatView.PanelRight, 16, text, true, 10);
         int row = p.Row + 1;
         Pause(MessageMs);
@@ -1188,10 +1198,16 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             PrintCreatureMessage(m.Defender, t[CombatMsg.LostSpell], 12, true);
         if (m.Defender[FightRules.InPlay] == 0)
         {
-            PrintCreatureMessage(m.Defender, t[CombatMsg.GoesDown], row, false);
-            row += 2;
             byte status = m.Defender[FightRules.Status];
             bool words = !Fight.DkkSilentDeath(m.Defender); // DKoK tpov_0089:0230 only
+            // the killed words come over the others at once: the log keeps only what stays to be read
+            PrintCreatureMessage(m.Defender, t[CombatMsg.GoesDown], row, false, log: !words ? null : status switch
+            {
+                5 => t[CombatMsg.GoesDown].TrimEnd() + " " + t[CombatMsg.AndIsDying].Trim(),
+                6 or 7 or 8 => "",
+                _ => null,
+            });
+            row += 2;
             if (words && status == 5)
                 p.Put(row, CombatView.PanelLeft, t[CombatMsg.AndIsDying], 10);
             if (words && status is (6 or 7 or 8))
@@ -1564,6 +1580,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.Mode = CombatMode.Watch;
         View.Panel.PrintIn(SotsbAging.BoxLeft, SotsbAging.BoxTop, SotsbAging.BoxRight, SotsbAging.BoxBottom, text, true,
             witnesses ? SotsbAging.WitnessColour : SotsbAging.PageColour);
+        LogText(text);
         ask(new KeyRequest(Text.Effect(SotsbAging.Continue)) { Colour = SotsbAging.PromptColour });
     }
 
@@ -1575,6 +1592,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     {
         var window = new TextWindow { Typed = TypeDelay };
         View.ItemEffectText = window;
+        LogText(text, c);
         try
         {
             window.Put(TextWindow.Top + 1, TextWindow.Left, Name(c), NameColour(c));
@@ -1719,7 +1737,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
     private void Miscast(EclCharacter caster, int spell)
     {
         View.StatusLine = null;
-        Say(caster, Text.Effect(EffectTexts.CotabMiscasts));
+        Say(caster, Text.Effect(EffectTexts.CotabMiscasts), LogLabel(Text.Effect(EffectTexts.CotabMiscasts), SpellLabel(spell)));
         View.StatusLine = Text[CombatMsg.SpellLabel].Trim() + SpellLabel(spell);
     }
 
@@ -2139,7 +2157,6 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             Spell = SpellLists.Layout(menu.Creature, Resources().Texts, Msg.InMemory, prompt: true) with
             {
                 NoTitleRule = menu.Fight.Spells is FightSpells { Cotab: true },
-                HintInFrame = true, // the frame border is on row 23
             },
             Grey = true, // the menu's Cast keeps the combat palette (D s33), unlike View's Spells
         };

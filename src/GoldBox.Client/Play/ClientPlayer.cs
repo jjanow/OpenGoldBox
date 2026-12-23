@@ -394,6 +394,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             Text.Home();
         Text.Print(text, clearFirst, ScriptTextColour?.Invoke() ?? TextWindow.ScriptColour);
         Journal.Printed(text, clearFirst);
+        Quests.Printed(text);
     }
     public void PrintReturn()
     {
@@ -2058,6 +2059,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
             SotsbSpellTable = game?.SotsbSpellKit?.SotsbSpellBytes, // SotSB's casting level (docs/re/sotsb-spells.md)
             SotsbClassLevels = game?.SotsbSpellKit?.SotsbClassLevels, // tpov_0145:16c0's table (Raise Dead, Remove Curse)
             CotabClassLevels = kit?.CotabClassLevels,
+            ClassPass = game?.ClassPass, // the spell slots back at the end of a feeblemind (s236)
             // SotSB's handlers and heal tpov_0145:21bf: class 12's (EffectHandlers.Sotsb) and the rest (EffectHandlers.SotsbMore,
             // the callouts, clouds, breath, swallow, blast; sotsb-party.md section 6, s156 / s157; settled s164)
             Sotsb = IsSotsb(),

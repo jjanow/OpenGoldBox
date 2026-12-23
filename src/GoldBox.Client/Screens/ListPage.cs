@@ -474,8 +474,7 @@ public sealed class ListPage
     /// window (1, 3)–(38, last row), Memorize's text box (1, 17)–(38, 22), each framed one cell outside as START 03F1:02E8
     /// and 03F1:0000 draw them, in the program's order; the rows (labels 13, the highlight white, the rest green, no
     /// cursor); row 24 the prompt (13) and the words from <see cref="SpellPageLayout.MenuStart"/>. The Client's device
-    /// hint goes on row 23 for the pad and the mouse only, as on the fight's pages (row 22, inside the frame, on a
-    /// <see cref="SpellPageLayout.HintInFrame"/> page).
+    /// hint goes on row 22, inside the frame, for the pad and the mouse only.
     /// </summary>
     private void DrawSpellPage(IndexedFrame f, TextFont font, ListRequest r, SpellPageLayout s, ListPaging p, ActionInput input,
         bool highlight)
@@ -560,13 +559,10 @@ public sealed class ListPage
         }
         if (input.LastDevice != InputDevice.Keyboard)
         {
-            // A roster page framed down to row 23 has its border there (s223: the hint drew over CoK's Add frame): the
-            // hint goes inside the frame on row 22 when the list leaves it free, else it is left out. Every other page
-            // keeps it on row 23 (SpellPageLayout.HintInFrame).
+            // Every one of these pages has its frame's border on row 23 (s223, s236): the hint goes inside the frame on row
+            // 22 when the list and the text box leave it free, else it is left out.
             int shown = Math.Max(0, Math.Min(p.Rows, r.Rows.Count - _top));
-            if (!s.HintInFrame || s.Box is not null)
-                Chrome.Text(f, font, 0, ActionRow - 1, Fit(Hint(r, input), 40), Chrome.Grey);
-            else if (first + shown - 1 < ActionRow - 2)
+            if (first + shown - 1 < ActionRow - 2 && s.Box?.Any(l => l.Row == ActionRow - 2) != true)
                 Chrome.Text(f, font, 1, ActionRow - 2, Fit(Hint(r, input), 38), Chrome.Grey);
         }
     }

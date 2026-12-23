@@ -188,6 +188,8 @@ public sealed partial class PartyMenuFlow
                 if (SotsbStartMenu.ClearsSaved(SotsbStartMenu.Letters[(int)k]))
                     saved = false;
             },
+            CanRename = CanRename,
+            Rename = Rename,
             Delete = () => SotsbDrop(),
             View = () =>
             {

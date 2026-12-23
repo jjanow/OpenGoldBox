@@ -65,6 +65,14 @@ public sealed partial class SettingToggle
                 "MEMBERS, SO EACH FIGHT STARTS UNDER YOUR CONTROL. FROM THE GOLD BOX " +
                 "COMPANION (GBC).");
 
+    /// <summary>CHEATS: no race limits in Create and training (ours).</summary>
+    public static SettingToggle IgnoreRaceLimits(ClientSettings s, Action? saved = null) =>
+        OnOff("IGNORE RACE LIMITS", () => s.IgnoreRaceLimits, v => s.IgnoreRaceLimits = v, s, saved,
+            ["CHEAT: ANY RACE MAY TAKE ANY CLASS AND", "TRAIN AS FAR AS A HUMAN"],
+            "A CHEAT. A NEW CHARACTER OF ANY RACE MAY TAKE ANY CLASS OF THE GAME (A HUMAN ONLY ONE), AND TRAINING IS NOT " +
+                "STOPPED BY THE RACE'S HIGHEST LEVEL. THE GAME'S OWN HIGHEST LEVELS STAY, AND SO DO ABILITY LIMITS. " +
+                "TURNED OFF AGAIN, CHARACTERS KEEP THE CLASSES AND LEVELS THEY HAVE. OFF BY DEFAULT. OURS.");
+
     /// <summary>CHEATS: the party tools (GBC), each on the controls screen's PARTY TOOLS page when on.</summary>
     public static SettingToggle[] PartyTools(ClientSettings s, Action? saved = null) =>
     [
@@ -72,10 +80,10 @@ public sealed partial class SettingToggle
             ["CHEAT (GBC): PARTY TOOLS TRAINS WITH", "NO HALL AND NO GOLD (F1, PARTY TOOLS)"],
             "A CHEAT. ADDS LEVEL UP TO THE PARTY TOOLS PAGE (F1 WHILE EXPLORING, NOT IN A FIGHT): AN OKAY MEMBER " +
                 "WITH THE XP TRAINS AT ONCE, NO HALL, NO GOLD, SEVERAL LEVELS IF EARNED, BY THE GAME'S OWN RULES. " +
-                "RACE LIMITS STAY. FROM THE GOLD BOX COMPANION (GBC).",
+                "RACE LIMITS STAY (SEE IGNORE RACE LIMITS). FROM THE GOLD BOX COMPANION (GBC).",
             "A CHEAT. ADDS LEVEL UP TO THE PARTY TOOLS PAGE (BACK WHILE EXPLORING, NOT IN A FIGHT): AN OKAY MEMBER " +
                 "WITH THE XP TRAINS AT ONCE, NO HALL, NO GOLD, SEVERAL LEVELS IF EARNED, BY THE GAME'S OWN RULES. " +
-                "RACE LIMITS STAY. FROM THE GOLD BOX COMPANION (GBC)."),
+                "RACE LIMITS STAY (SEE IGNORE RACE LIMITS). FROM THE GOLD BOX COMPANION (GBC)."),
         OnOff("FIX STATS", () => s.ToolFixStats, v => s.ToolFixStats = v, s, saved,
             ["CHEAT (GBC): THAC0, SAVES AND SLOTS", "FROM THE LEVELS (F1, PARTY TOOLS)"],
             "A CHEAT. ADDS FIX STATS TO THE PARTY TOOLS PAGE (F1 WHILE EXPLORING, NOT IN A FIGHT): THAC0, SAVING " +

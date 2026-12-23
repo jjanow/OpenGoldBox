@@ -34,7 +34,7 @@ public sealed partial class FightSpells
         }
         var list = (Effects.List?.Invoke() ?? []).ToList();
         EclCharacter? Next(EclCharacter? c) => c is null ? null : list.IndexOf(c) is var i && i >= 0 && i + 1 < list.Count ? list[i + 1] : null;
-        EclCharacter? p = list.FirstOrDefault(c => c[0x1ED] == 9);
+        EclCharacter? p = list.FirstOrDefault(c => c.Pools[0x1ED] == 9);
         EclCharacter? q = list.Count > 0 ? list[0] : null;
         byte type = (PodMemory ?? _fight?.Memory)?.PodGlobals[0x21] != 0 ? (byte)0x17 : (byte)0x45;
         bool done = false;
@@ -43,7 +43,7 @@ public sealed partial class FightSpells
         {
             if (dir > 7)
             {
-                if (q is null || Next(q) is null || q[0x1ED] == 9)
+                if (q is null || Next(q) is null || q.Pools[0x1ED] == 9)
                 {
                     q = cur;
                     done = true;
@@ -57,7 +57,7 @@ public sealed partial class FightSpells
                 done = true;
                 continue;
             }
-            p[0x1EF] = cur[0x1EF];
+            p.Pools[0x1EF] = cur.Pools[0x1EF];
             var (qx, qy) = map.SlotPosition(map.Slot(q));
             bool ok = false;
             do
@@ -69,14 +69,14 @@ public sealed partial class FightSpells
                     if (slot == 0 && terrain == type)
                     {
                         int s = map.Slot(p);
-                        map.SetSlotSize(s, p[0x131] & 7);
+                        map.SetSlotSize(s, p.Pools[0x131] & 7);
                         map.SetSlotPosition(s, x, y);
                         ok = PodEnterFight(p, p.HpMax);
                         if (ok)
                         {
                             placed++;
                             p = Next(p);
-                            if (p is null || p[0x1ED] != 9)
+                            if (p is null || p.Pools[0x1ED] != 9)
                                 done = true;
                         }
                     }
@@ -112,8 +112,8 @@ public sealed partial class FightSpells
             if (!map.TryPlace(c, x, y, true, F))
                 return false;
         }
-        c[0x1ED] = 0;
-        c[0x1EE] = 1;
+        c.Pools[0x1ED] = 0;
+        c.Pools[0x1EE] = 1;
         c.Hp = hp;
         // tpov_0135:141f(creature, 3, 0) with DS:AEF0 = 1: the view stepped to the creature with margin 3 (its origin
         // the screen then shows; the port had left it out, so a creature gated in out of view was not seen)

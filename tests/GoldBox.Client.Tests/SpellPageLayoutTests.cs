@@ -112,7 +112,7 @@ public class SpellPageLayoutTests
     }
 
     [Fact]
-    public void A_page_left_under_something_shows_no_highlight_and_the_pad_gets_its_hint_on_row_23()
+    public void A_page_left_under_something_shows_no_highlight_and_the_pad_gets_its_hint_inside_the_frame()
     {
         var r = List(memorize: false, prompt: "CHOOSE SPELL: ");
         var f = Draw(r, highlight: false);
@@ -120,27 +120,39 @@ public class SpellPageLayoutTests
             Assert.NotEqual((byte)15, Cell(f, 3, row));
         Assert.Null(Cell(f, 5, 23));                        // the keyboard: the frame row stays
         var g = Draw(r, mouse: true);
-        Assert.NotNull(Cell(g, 5, 23));                     // the mouse: the device hint over it
+        Assert.Null(Cell(g, 5, 23));                        // the mouse: there too
+        Assert.NotEqual((byte)0, Cell(g, 5, 22) ?? 0);      // the device hint inside the frame
     }
 
     [Fact]
     public void A_roster_page_framed_to_row_23_puts_the_device_hint_inside_the_frame_on_row_22()
     {
         // s223: CoK's Add list (CharacterPages, CentredTitle) has its border on row 23; the hint drew over it.
-        ListRequest Roster(bool inFrame) => new([new ListLine("TITLE")], ["SIR STRONGSWORD", "TANIS"], ["ADD", "EXIT"], 1,
+        ListRequest Roster() => new([new ListLine("TITLE")], ["SIR STRONGSWORD", "TANIS"], ["ADD", "EXIT"], 1,
             FirstRow: 3)
         {
             Paging = new ListPaging("NEXT", "PREV", 18, 1),
-            Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, HintInFrame = inFrame, Prompt = "CHOOSE: " },
+            Spell = new SpellPageLayout("", 15, "") { CentredTitle = true, Prompt = "CHOOSE: " },
         };
-        var k = Draw(Roster(true));
-        var g = Draw(Roster(true), mouse: true);
+        var k = Draw(Roster());
+        var g = Draw(Roster(), mouse: true);
         Assert.Equal((byte)0, Cell(k, 5, 22));                             // the keyboard: no hint
         Assert.NotEqual((byte)0, Cell(g, 5, 22) ?? 0);                     // the mouse: inside the frame
         Assert.Equal(Cell(k, 5, 23), Cell(g, 5, 23));                      // the border row left alone
-        var o = Draw(Roster(false), mouse: true);
-        Assert.Equal((byte)0, Cell(o, 5, 22));                             // other pages: row 23 as before
-        Assert.NotEqual(Cell(k, 5, 23), Cell(o, 5, 23));
+    }
+
+    [Fact]
+    public void A_text_box_page_keeps_the_device_hint_off_its_frame_and_its_lines()
+    {
+        // The box's frame ends on row 23: the hint is on row 22, or left out when a slot line is there (four classes).
+        List<WindowLine> box = [new(1, 18, "RHIANNON", 11), new(1, 20, "CLERIC SPELLS:"), new(1, 21, "DRUID SPELLS:")];
+        var free = List(memorize: true, prompt: "CHOOSE SPELL: ", box);
+        Assert.Null(Cell(Draw(free, mouse: true), 5, 23));
+        Assert.NotEqual((byte)0, Cell(Draw(free, mouse: true), 25, 22) ?? 0);
+        List<WindowLine> full = [.. box, new(1, 22, "MAGE:")];
+        var taken = Draw(List(memorize: true, prompt: "CHOOSE SPELL: ", full), mouse: true);
+        Assert.Null(Cell(taken, 5, 23));
+        Assert.Equal((byte)0, Cell(taken, 25, 22));
     }
 
     [Fact]

@@ -44,7 +44,11 @@ public interface IPodMagicUi
 
 /// <summary>One line of the slot table (<c>tpov_006b:05c9</c>): the class (0 cleric, 1 druid, 2 magic-user) and the
 /// nine cells for levels 1..9: the slots left as text, or one space where the character has no slot of that level.</summary>
-public sealed record PodSlotRow(int Class, string[] Cells);
+public sealed record PodSlotRow(int Class, string[] Cells)
+{
+    /// <summary>The Dark Queen's line of the moon's additional spells (3 is the deity's).</summary>
+    public const int Moon = 4;
+}
 
 /// <summary>One entry of the camp Display list (<c>tpov_006b:0e2c</c>): a heading (flag 1: a blank line or a member's
 /// name) or a line (flag 0: an effect, named by DS:4061 + 38 · id after one space, or the none text CS:0ED5).</summary>
@@ -136,13 +140,22 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
                 int left = Magic.SlotsLeft(c, cls, level, out _);
                 string s = left.ToString();
                 cells[level - 1] = s.Length > 2 ? s[..2] : s;
-                if (c.Record[PodCampMagic.SlotBase + cls * 9 + level] == 0)
+                if (c.PoolsRecord[PodCampMagic.SlotBase + cls * 9 + level] == 0)
                     cells[level - 1] = " ";
                 else
                     any = true;
             }
             if (any)
                 rows.Add(new PodSlotRow(cls, cells));
+        }
+        int moon = 0;
+        if (c.PoolsRecord.IsDqk) // 0x44EEB: the deity's spells and the moon's have lines of their own
+        {
+            if (DqkCamp.HasDeitySpells(c))
+                rows.Add(new PodSlotRow(DqkCamp.DeityClass, [Magic.SlotsLeft(c, DqkCamp.DeityClass, 1, out _).ToString()]));
+            moon = MoonBonus(c);
+            if (moon > 0)
+                rows.Add(new PodSlotRow(PodSlotRow.Moon, [moon.ToString()]));
         }
         if (rows.Count > 0 && draw)
         {
@@ -151,6 +164,10 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
         }
         return rows.Count > 0;
     }
+
+    /// <summary>A Dark Queen mage's additional spells of his moon still free (0 in Pools).</summary>
+    public int MoonBonus(EclCharacter c) => c.PoolsRecord.IsDqk
+        ? DqkCamp.MoonBonus(c, Memory.PodGlobals, Magic.SpellClass, Magic.SpellLevel) : 0;
 
     /// <summary>
     /// PoD <c>tpov_006b:0920</c>: refused by the check (2), the member message CS:0905 follows when record 0x1EE (in
@@ -168,7 +185,7 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
         var c = Current;
         if (!Check(2))
         {
-            if (c.Record[PodCampMagic.InPlay] != 0)
+            if (c.PoolsRecord[PodCampMagic.InPlay] != 0)
                 Ui.MemberMessage(c, MemorizeNoneText);
             return;
         }
@@ -201,12 +218,16 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
                 done = true;
                 continue;
             }
-            if (Magic.SlotsLeft(c, Magic.SpellClass(spell), Magic.SpellLevel(spell), out _) > 0)
+            if (Magic.SlotsLeft(c, Magic.SpellClass(spell), Magic.SpellLevel(spell), out _) > 0
+                || (Magic.SpellClass(spell) == DqkCamp.MageClass && MoonBonus(c) > 0))
             {
                 byte i = 0;
-                while (c.Record[PodCampMagic.MemorisedBase + i] != 0)
+                int last = c.PoolsRecord.IsDqk ? DqkCamp.MemorisedCount - 1 : byte.MaxValue;
+                while (i <= last && c.PoolsRecord[PodCampMagic.MemorisedBase + i] != 0)
                     i++;
-                c.Record[PodCampMagic.MemorisedBase + i] = (byte)(spell + 0x80);
+                if (i > last)
+                    continue; // no place left: the program's scan runs on past the list
+                c.PoolsRecord[PodCampMagic.MemorisedBase + i] = (byte)(spell + 0x80);
                 PodCampMagic.SortMemorised(c);
             }
         }
@@ -263,7 +284,7 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
                 continue;
             }
             shown = true;
-            if (c.Record[PodSpellLists.Book + spell] != 0)
+            if (c.PoolsRecord[PodSpellLists.Book + spell] != 0)
             {
                 Ui.Message(ScribeKnownText);
                 continue;
@@ -288,7 +309,7 @@ public sealed class PodCampSpells(EclMemory memory, PodCampMagic magic, IPodMagi
             if (found)
                 continue;
             int slot = PodCampMagic.SlotBase + (sbyte)Magic.SpellClass(spell) * 9 + Magic.SpellLevel(spell);
-            if (c.Record[slot] == 0)
+            if (c.PoolsRecord[slot] == 0)
             {
                 Ui.Message(ScribeLevelText);
                 continue;

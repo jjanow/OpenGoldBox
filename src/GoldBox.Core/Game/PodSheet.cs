@@ -25,7 +25,7 @@ public static class PodSheet
     /// 5), 13 when 0x1EC ≠ 0, else 11.</summary>
     public static byte NameColour(EclCharacter c, byte mode)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         return r[0x1EE] == 0 ? (byte)12 : r[0x1EF] == 1 && mode == 5 ? (byte)14 : r[0x1EC] != 0 ? (byte)13 : (byte)11;
     }
 
@@ -37,10 +37,10 @@ public static class PodSheet
     public static ShellSheet Of(EclCharacter c, Func<int, string> ds, byte mode, Func<EclCharacter, byte[]?[]> stat,
         Action<EclCharacter> movement, Func<byte[], string> itemName)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         bool dual = false;
         string cls = ds(ClassNames + (sbyte)r[0xAE] * 27);
-        if (r[0xAD] == PodClassChange.Human)
+        if (r.IsHuman)
             for (int k = 0; k <= 6; k++)
             {
                 if (r[0x158 + k] == 0)
@@ -82,7 +82,7 @@ public static class PodSheet
         }
         var money = new List<(string, long)>();
         for (int k = 0; k <= 2; k++)
-            if (c.Word(0x14B + 2 * k) is var n and > 0)
+            if (c.Pools.Word(0x14B + 2 * k) is var n and > 0)
                 money.Add((ds(CoinNames + 11 * k), n));
 
         var eq = stat(c);
@@ -92,18 +92,18 @@ public static class PodSheet
             Name = c.Name,
             NameColour = NameColour(c, mode),
             Gender = ds(GenderNames + (sbyte)r[0x166] * 7),
-            Age = c.Word(0xB0),
+            Age = c.Pools.Word(0xB0),
             Alignment = ds(AlignmentNames + (sbyte)r[0x167] * 17),
             Race = ds(RaceNames + (sbyte)r[0xAD] * 9),
             Class = cls,
             Levels = string.Join("/", levels),
-            Experience = unchecked((int)(c.Word(0x172) | (uint)c.Word(0x174) << 16)),
+            Experience = unchecked((int)(c.Pools.Word(0x172) | (uint)c.Pools.Word(0x174) << 16)),
             Abilities = abilities,
             Money = money,
             Hp = c.Hp,
             HpMax = c.HpMax,
             ArmourClass = 60 - r[0x1F2],
-            Encumbrance = c.Word(0x1E1),
+            Encumbrance = c.Pools.Word(0x1E1),
             Thac0 = 60 - r[0x1F1],
             Movement = r[0x1FD],
             Damage = ShellSheetPage.DamageText(r[0x1F6], r[0x1F8], (sbyte)r[0x1FA]),

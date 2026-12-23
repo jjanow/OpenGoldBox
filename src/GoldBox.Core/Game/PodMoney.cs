@@ -20,7 +20,7 @@ public static class PodMoney
     /// then room = limit − weight (0 when the weight is already above it); else room 0.</summary>
     public static bool Overloaded(EclCharacter c, uint n, int allowance, out ushort room)
     {
-        ushort limit = Limit(allowance), w = c.Word(Weight);
+        ushort limit = Limit(allowance), w = c.Pools.Word(Weight);
         room = 0;
         if (unchecked((int)(w + n)) <= limit)
             return false;
@@ -29,11 +29,11 @@ public static class PodMoney
     }
 
     /// <summary>PoD <c>tpov_00b5:0020</c> / PoD <c>tpov_00b5:003f</c>: the weight word less / plus a word (the dword argument's low word).</summary>
-    private static void AddWeight(EclCharacter c, int n) => c.SetWord(Weight, unchecked((ushort)(c.Word(Weight) + n)));
+    private static void AddWeight(EclCharacter c, int n) => c.Pools.SetWord(Weight, unchecked((ushort)(c.Pools.Word(Weight) + n)));
 
     private static void AddCoins(EclCharacter c, int kind, int n)
     {
-        c.SetWord(Coins + 2 * kind, unchecked((ushort)(c.Word(Coins + 2 * kind) + n)));
+        c.Pools.SetWord(Coins + 2 * kind, unchecked((ushort)(c.Pools.Word(Coins + 2 * kind) + n)));
         AddWeight(c, n);
     }
 
@@ -64,7 +64,7 @@ public static class PodMoney
     }
 
     /// <summary>The members Pool and Share count: NPC byte 0x147 = 0 or 0xB3 (PoD <c>tpov_00b5:050d</c>).</summary>
-    private static bool Counted(EclCharacter c) => c[Npc] is 0 or 0xB3;
+    private static bool Counted(EclCharacter c) => c.Pools[Npc] is 0 or 0xB3;
 
     /// <summary>PoD <c>tpov_00b5:0453</c>: Pool. Each counted member's three words join the pool (32-bit), its weight loses
     /// them, the words are cleared. Sets DS:AE62 (the pool flag; returned).</summary>
@@ -76,12 +76,12 @@ public static class PodMoney
                 continue;
             for (int k = 0; k < Kinds; k++)
             {
-                ushort v = c.Word(Coins + 2 * k);
+                ushort v = c.Pools.Word(Coins + 2 * k);
                 pool[k] = unchecked(pool[k] + v);
                 AddWeight(c, -v);
             }
             for (int k = 0; k < Kinds; k++)
-                c.SetWord(Coins + 2 * k, 0);
+                c.Pools.SetWord(Coins + 2 * k, 0);
         }
         return true;
     }
@@ -113,7 +113,7 @@ public static class PodMoney
         }
         foreach (var c in party)
         {
-            if (c[Npc] >= 0x80)
+            if (c.Pools[Npc] >= 0x80)
                 continue;
             int a = allowance(c);
             for (int k = Kinds - 1; k >= 0; k--)
@@ -140,7 +140,7 @@ public static class PodMoney
                 continue;
             foreach (var c in party)
             {
-                ushort room = unchecked((ushort)(Limit(allowance(c)) - c.Word(Weight)));
+                ushort room = unchecked((ushort)(Limit(allowance(c)) - c.Pools.Word(Weight)));
                 if (room == 0)
                     continue;
                 ushort give = room < rem[k] ? room : rem[k];

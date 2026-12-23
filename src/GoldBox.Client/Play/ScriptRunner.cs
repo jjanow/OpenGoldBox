@@ -367,10 +367,6 @@ public sealed record SpellPageLayout(string Name, byte NameColour, string Title)
     /// </summary>
     public bool NoTitleRule { get; init; }
 
-    /// <summary>The device hint goes inside the frame on row 22 (left out when the list reaches it) instead of row 23,
-    /// where this page's frame border is (s223: CoK's Add list, a <see cref="CentredTitle"/> roster page).</summary>
-    public bool HintInFrame { get; init; }
-
     /// <summary>The column the menu words start at on row 24 when set (the heal list's "Heal Exit" from column 0).</summary>
     public int? MenuColumn { get; init; }
 

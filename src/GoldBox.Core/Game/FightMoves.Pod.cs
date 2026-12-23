@@ -65,7 +65,8 @@ public sealed partial class FightMoves
                     attacker[FightRules.AttacksLeft + phase] = 1;
                 a[CombatRecord.AttackPhase] = (byte)phase;
                 var saved = a.Other;
-                calls.Attack(attacker, c);
+                if (!(fight.Dqk && Fight.DqkNoFreeAttack.Any(id => calls.HasEffect(attacker, id)))) // 0x25646
+                    calls.Attack(attacker, c);
                 a.Other = saved;
                 if (c[FightRules.InPlay] != 0)
                     calls.Panel(c); // DS:AEEF = 1, tpov_00ec:0c95
@@ -110,7 +111,11 @@ public sealed partial class FightMoves
     {
         var calls = Calls(fight);
         bool away = false;
-        if (calls.EnemiesInRange(c, 0xFF) == 0)
+        if (fight.Dqk && fight.DqkTerrain == Fight.DqkFiveHeads)
+        {
+            // 0x25B86: nobody escapes the five-headed dragon
+        }
+        else if (calls.EnemiesInRange(c, 0xFF) == 0)
             away = true;
         else
         {
@@ -179,7 +184,7 @@ internal class PodMoveCalls(Fight fight, FightMoves moves)
     /// <summary>PoD <c>tpov_00ec:0c95</c>(mover): the panel.</summary>
     public virtual void Panel(EclCharacter c) => fight.PanelShown?.Invoke(c);
     /// <summary>PoD <c>tpov_00ec:12e6</c>(creature): the movement (<see cref="PodRoundStart.Movement"/>).</summary>
-    public virtual byte Movement(EclCharacter c) => PodRoundStart.Movement(c, Global(PodRoundStart.PartyMoveByte), fight.Items);
+    public virtual byte Movement(EclCharacter c) => fight.PodMovement(c);
     /// <summary>PoD <c>tpov_00a1:29d4</c>(creature): the fastest enemy's movement / 2.</summary>
     public virtual byte FastestEnemy(EclCharacter c) => PodFightRules.FastestEnemyMove(fight.List, c, Movement);
     /// <summary>PoD <c>tpov_00e2:149c</c>(text, 3, creature): out of play, fled.</summary>

@@ -33,6 +33,8 @@ public interface IPodUseCalls
     void SpendScroll(EclCharacter user, byte[] item, byte spell);
     /// <summary>PoD <c>tpov_00ec:18ef</c> (stub 00EC:0075)(record, item): the item leaves the list.</summary>
     void RemoveItem(EclCharacter user, byte[] item);
+    /// <summary>Dark Queen 0x5ED25: the spell of an item's power (<see cref="DqkCamp.PowerSpell"/>), 0 where it does nothing.</summary>
+    byte PowerSpell(byte power) => DqkCamp.PowerSpell(power);
 }
 
 /// <summary>
@@ -74,13 +76,15 @@ public static class PodUse
         {
             casts = true;
             spell = (byte)(item[0x3D] & 0x7F);
+            if (user.PoolsRecord.IsDqk)
+                spell = calls.PowerSpell(item[0x3D]);
         }
         if (spell == 0)
         {
             itemFlag = casts;
             return false;
         }
-        var r = user.Record;
+        PodRecordView r = user.Record;
         if (mode == Fight && r[0x1F0] == 0)
             calls.FightRedraw();
         if (casts)

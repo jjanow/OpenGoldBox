@@ -77,18 +77,19 @@ public static partial class ArenaBuilder
 
     /// <summary>
     /// PoD <c>tpov_0065:0e34</c>, the arena outdoors: every cell 0x45; the feature class is DS:097C[15]
-    /// (<see cref="CombatTables.WildClassOf"/>; DS:821E is set to 15 here, nothing else writes it); then the river
+    /// (<see cref="CombatTables.WildClassOf"/>; DS:821E is set to 15 here, nothing else writes it; Dark Queen 0x2CB2B: DS:5D7B[<paramref name="kind"/>], the global byte $01A2); then the river
     /// (<c>:0803</c>, when <paramref name="river"/>: the global byte 0x32, VM $0033), trees (<c>:09a1</c>) and features
     /// (<c>:0cb6</c>). The global bytes 0xC3 / 0xC4 are read into locals and not used.
     /// </summary>
-    public static void BuildOutdoorPod(CombatArena arena, CombatTables t, bool river, Func<ushort, ushort> random)
+    public static void BuildOutdoorPod(CombatArena arena, CombatTables t, bool river, Func<ushort, ushort> random,
+        bool dqk = false, byte kind = PodOutdoorKind)
     {
         Array.Fill(arena.Bytes, PodOutdoorFill, CombatArena.HeaderSize, CombatArena.Width * CombatArena.Height);
-        byte cls = t.WildClassOf(PodOutdoorKind);
+        byte cls = t.WildClassOf(kind);
         if (river)
             PodRiver(arena, random);
         PodTrees(arena, t, cls, random);
-        PodFeatures(arena, t, cls, random);
+        PodFeatures(arena, t, cls, random, dqk);
     }
 
     /// <summary>
@@ -188,7 +189,7 @@ public static partial class ArenaBuilder
     /// (0, 2, 5, 10, 5), 70..89 (10, 2, 10, 10, 1), 90..110 (15, 5, 15, 10, 1); another score places none. Columns 0..49
     /// outer, rows 0..24 inner: every cell of tile 0x25 gets <see cref="PodFeature"/>.
     /// </summary>
-    private static void PodFeatures(CombatArena a, CombatTables t, byte cls, Func<ushort, ushort> random)
+    internal static void PodFeatures(CombatArena a, CombatTables t, byte cls, Func<ushort, ushort> random, bool dqk)
     {
         int score = 50;
         if ((cls & 0x10) != 0) score += 10;
@@ -211,7 +212,7 @@ public static partial class ArenaBuilder
         for (int col = 0; col <= 0x31; col++)
             for (int row = 0; row <= 0x18; row++)
                 if (t.Tile(a[col, row]) == PodOpenTile)
-                    PodFeature(a, col, row, o.Item1, o.Item2, o.Item3, o.Item4, o.Item5, random);
+                    PodFeature(a, col, row, o.Item1, o.Item2, o.Item3, o.Item4, o.Item5, random, dqk);
     }
 
     /// <summary>
@@ -220,12 +221,12 @@ public static partial class ArenaBuilder
     /// not c, as the program does.)
     /// </summary>
     private static void PodFeature(CombatArena a, int col, int row, int pa, int pb, int pc, int pd, int pe,
-        Func<ushort, ushort> random)
+        Func<ushort, ushort> random, bool dqk)
     {
         int r = FightRules.Dice(random, 1, 100);
         if (r <= pa)
             a[col, row] = (byte)(0x31 + FightRules.Dice(random, 1, 2));
-        else if (r <= pa + pb)
+        else if (r <= pa + pb + (dqk ? 1 : 0)) // Dark Queen 0x2C9D3 adds the 1 here too: its third branch is dead
             a[col, row] = 0x2C;
         else if (r <= pa + pb + 1)
             a[col, row] = (byte)(0x2C + FightRules.Dice(random, 1, 5));

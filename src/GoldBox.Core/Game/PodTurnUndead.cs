@@ -35,7 +35,7 @@ public static class PodTurnUndead
         {
             if (e is null)
                 continue;
-            sbyte row = (sbyte)e.Record[RowByte];
+            sbyte row = (sbyte)e.PoolsRecord[RowByte];
             if (fight.Record(e)[CombatRecord.Turned] == 0 && row > 0 && best < row && row <= (sbyte)limit)
             {
                 best = row;
@@ -69,6 +69,8 @@ public static class PodTurnUndead
         sbyte level = (sbyte)calls.ClassLevel(cleric, 0);
         if (level < calls.ClassLevel(cleric, 3) - 2)
             level = (sbyte)(calls.ClassLevel(cleric, 3) - 2); // the program asks again
+        if (fight.Dqk && cleric[CreatureField.Deity] == DkkTurnUndead.StrongerDeity)
+            level += 2; // 0x25E77, as Death Knights
         if (level > 8)
             level = level < 0x0E ? (sbyte)9 : (sbyte)10;
         byte g = calls.Global(0x0E);
@@ -79,7 +81,7 @@ public static class PodTurnUndead
         {
             if (!Target(fight, calls.Enemies(cleric), ref limit, out var t) || count == 0 || t is null)
                 break;
-            sbyte v = calls.Table((sbyte)t.Record[RowByte] * Columns + level);
+            sbyte v = calls.Table((sbyte)t.PoolsRecord[RowByte] * Columns + level);
             if (count == 0xFF)
                 count = v < 0 ? (byte)(FightRules.Dice(fight.Random, 1, 6) + 6) : FightRules.Dice(fight.Random, 1, 12);
             if (roll >= Math.Abs((int)v))

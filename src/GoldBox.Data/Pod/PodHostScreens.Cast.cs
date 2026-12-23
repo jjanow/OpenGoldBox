@@ -89,7 +89,7 @@ public static partial class PodHostScreens
     /// <summary>PoD <c>tpov_00ec:1c22</c>'s colour for a name: 12 not in play (+0x1EE = 0), 14 a computer-controlled one
     /// (+0x1EF = 1) in a fight, 11 a party member (+0x1EC = 0), else 13.</summary>
     public static byte NameColour(PodGame g, EclCharacter c) =>
-        c[0x1EE] == 0 ? (byte)12 : c[0x1EF] == 1 && g.Memory.GameMode == 5 ? (byte)14 : c[0x1EC] == 0 ? (byte)11 : (byte)13;
+        c.Pools[0x1EE] == 0 ? (byte)12 : c.Pools[0x1EF] == 1 && g.Memory.GameMode == 5 ? (byte)14 : c.Pools[0x1EC] == 0 ? (byte)11 : (byte)13;
 
     /// <summary>
     /// <c>tpov_00bb:121c</c> outside a fight for the current member: <see cref="CampCast.RunFor"/> on PoD's spells
@@ -115,11 +115,12 @@ public static partial class PodHostScreens
             var spells = new FightSpells(kit.Spells, fx, r => r == 0 ? (ushort)0 : g.Rng.Next(r))
             {
                 Pod = true,
+                Dqk = g.IsDqk,
                 Cotab = true,
                 PodMemory = g.Memory,
             };
             if (g.Recalc is { } recalc)
-                spells.PodRecalc = (flag, c) => recalc.Abilities(c, (byte)flag);
+                spells.PodWire(recalc); // Restoration (102) too: it was left out here, so in camp the spell was spent for nothing
             spells.Event += (c, _, ev) => TempleLine(g, c, ev, spells.PodLineText);
             var cast = new CampCast(spells, party);
             spells.UsingItem = item;

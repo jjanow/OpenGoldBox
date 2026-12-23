@@ -1,0 +1,132 @@
+# Second reading (s236 Q1): rows that replace or add to rows.txt. Same format; the partner is written out.
+@Common
+083D0|P tpov_00e2:112c|same|the roll against a creature's AC: 20 counts 100, 1 misses, 17 to 20 mark DS:C6B9 when they hit; classes 10 and 16
+08461|P tpov_00e2:11c2|small change|to hit: roll + attack value (record 0x18D) + bonus. The party's side as Pools: byte 0x2F of the game record, + 2, + 1, 0, - 1, - 2 for difficulty 1 to 5. **The other side's bonus is byte 1 of the game record** (Pools: byte 0)
+08658|P tpov_00e2:1374|same|dice sum
+0868E|P tpov_00e2:13bf|same|dice sum, count and size swapped
+086B2|P tpov_00e2:13e5|same|appends the effect at the list's end
+08759|P tpov_00e2:149c|same|takes a creature out of the fight with a text
+0881A|P tpov_00e2:1568|same|invisibility ends
+08856|P tpov_00e2:15a0|small change|effects ended when a creature falls, DS:00A2: 3, 11, 21, 23, 27, 30, 31, 35, 52, 77, 106, 107, 111, 118, 178. Pools also ends 6 and 53 and lacks 178; the closing step (77 with control byte 0xB3) is equal
+088B6|P tpov_00e2:160b|same|cure text
+08914|P tpov_00e2:166e|same|
+08937|P tpov_00e2:1697|same|
+08977|P tpov_00e2:16e6|same|
+089BC|P tpov_00e2:172f|same|
+089FE|P tpov_00e2:177c|small change|hit points for Constitution, up to the level cap DS:640A - 1. Warriors are knight, fighter, paladin, ranger (Pools has no knight); the knight, like the ranger, gets one level more. Values as Pools: + 1 at 15, others at most + 2
+092E7|P tpov_00e2:212c|small change|healing. Mode 0 (cures): refused with effect 215 (mummy rot). Mode 1 (regeneration): not refused, only below the maximum
+093B1|P tpov_00e2:21fc|same|puts a dead creature back on the map
+09456|P tpov_00e2:22b0|same|clouds put back in the map
+09507|P tpov_00e2:237b|small change|removes the first cloud of a creature; the closing message depends on the terrain: blade barrier 0x1B, acid 0x46, else air
+097A8|new|new|the bozaks' death blast, list DS:C282 (count DS:BD4C): for each one, every creature of Near(1) whose status is not 10 takes 1d6, no save, no element; then the bozak has status 6 and leaves the map
+0993F|new|new|the enchanted bozaks' blast, list DS:AD70 (count DS:AD6E): spell 87 (ice storm) on everybody of Near(2): 3d10, 1d10 under water, no save
+09A8B|new|new|the enchanted sivaks' blast, list DS:ADC4 (count DS:AD6F): the dead one casts spell 124 (meteor swarm) from its square; nothing under water
+09BF6|K tpov_00cf:0029|small change|elf + 1 to hit with item types 0x12, 0x13 and 0x15 to 0x1B; Death Knights 0x12, 0x13 and 0x16 to 0x1A. Kender with the hoopak (0x43) + 2: same
+09E4E|P tpov_00ec:02ae|same|armour class of an item
+0A5F9|P tpov_00ec:0e7a|same|helpless: effect 31, 51, 52 or 53
+0A63F|P tpov_00ec:12e6|small change|movement; new: under water / 3 without effect 150, and 0 with effect 178
+0A7C2|P tpov_00ec:0ebf|small change|recount; new: with magic body armour the plus of the item in slot 7 still counts when that item is type 0x3A
+0ACA4|P tpov_00ec:15e2|same|Strength row
+0AD48|P tpov_00ec:167a|same|Strength's attack bonus
+0ADD9|P tpov_00ec:1712|same|Strength's damage bonus
+0AE53|P tpov_00ec:178d|same|Strength's weight allowance
+5E515|K tpov_0092:1717|small change|readying: Death Knights' refusals and order (cursed, hands, slot taken, robe colour of type 0x27 with the thief's level 1 to 9 = code 6, else 4); new: a kender may ready the hoopak (0x43) whatever his class bits say
+@Spells
+0B4E0|P tpov_00ec:2d90|changed|caster level by the spell's class (row byte 0). 0 and 3: the greater of cleric level and **knight level** (Pools: cleric, paladin; the paladin is not asked here). 1: ranger - 7, not below 0. 2: the greater of mage and ranger - 8; the robe's moon only changes the mage's side of it: phase 0 - 1, phase 2 + 1 from mage level 6. 4: 12. Not a caster at all (no cleric, no mage, ranger below 8, knight below 9): 6. From an item (DS:B7FC): 6, class 4 stays 12. Cap 31 when asked for
+@Combat
+25B86|P tpov_00a1:0daa|small change|flight: Pools' test (nobody sees him, or half his movement above the fastest enemy's, equal: 1 in 2). New: on terrain 0x20 (DS:C2E7) nobody can escape
+2E248|P tpov_0062:05e2|small change|the computer's step: Pools' cost (terrain x 2, diagonal x 3) and cloud refusals. New exceptions: effects 0xA0, 0x8F and 0x39 are not stopped by cloud 0x1D, 0x8F not by 0x1C. New: a creature of highest level (record 0x91) below 7 that is not already in it (combat byte 0x11) never steps next to or into acid (terrain 0x46)
+27BFC|P tpov_00a1:2de8|small change|manual aim: Pools' limits (range, seen, not himself, a ranged weapon with an enemy beside only when it can be thrown, ammunition). New: at distance 1 a throwable weapon is accepted before the ammunition is asked; a body on a square is found under a statue (0x1E) as well as under 0x1F; mouse
+281C5|P tpov_00a1:3344|small change|next and previous target: for a party creature the list skips its own side; Pools steps through everybody seen
+28426|P tpov_00a1:3586|same|the list of targets: everybody seen, by distance; starts at the last target
+2853D|P tpov_00a1:3713|same|the aim menu's loop; without a weapon range 1, ranges 0 and 255 count as 1; mouse and direction keys go straight to manual aim
+2A044|K tpov_0089:0eaf|same|the sweep: more attacks than one against level 0 creatures (record 0x91) next to the attacker, at most combat byte 6 of them, the chosen one first
+2BE3E|P tpov_0065:0183|same|fight map of a corridor: floor and walls
+2BEEB|P tpov_0065:0228|same|fight map: the wall to the north
+2BF75|P tpov_0065:02a5|same|fight map: the north west corner
+2C18E|P tpov_0065:047b|same|fight map: the north east corner
+2C49E|P tpov_0065:073e|same|wilderness map: one strip of terrain 0x3A to 0x3D
+2C6D7|P tpov_0065:09a1|same|wilderness map: trees, chance 5 % changed by the terrain bits (- 3, - 3, + 2, + 5; below 0 it is 1)
+2C869|P tpov_0065:0cb6|same|wilderness map: ground by the sum 50 + 10, + 30, + 20, - 10, - 20, - 50 of the terrain bits
+2C9D3|P tpov_0065:0b38|small change|wilderness map: one square by five chances a to e and 1d100. The second test has a + 1 here (roll up to a + b + 1: terrain 0x2C; Pools a + b), so the third (up to a + b + 1 as in Pools: 0x2D to 0x31) **never comes**; the others as Pools
+22CCF|K tpov_004b:08af|small change|the menu: turn undead while the count is below the encounter's limit DS:C2ED; the taunt is a kender's
+239A3|K tpov_004b:13fb|small change|ranged weapons are refused under water
+2CE2A|P tpov_0065:10c1|same|placement: is this square free
+2CF7E|P tpov_0065:1209|same|placement: finds a square, row by row away from the front
+2D3A3|P tpov_0065:1687|same|placement: the two starting blocks by the facing
+2D554|P tpov_0065:184c|small change|places everybody. As Pools, and: **on terrain 0x20 (DS:C2E7) six squares become 0x47 to 0x4C and the first six enemies stand on (30,16), (29,16), (30,14), (31,14), (33,15), (32,14)**; a carrier of effect 213 faces 2; who starts as a statue (status 7) leaves the picture 0x1E
+2DAC7|P tpov_0065:1c1e|same|start of a fight: clears the state, builds the map, prepares and places everybody, then class 8 for each
+2CC6B|P tpov_0065:0f66|small change|each creature's combat data (24 bytes). New: with game byte 0x3C (under water) every party member gets effect 149; a carrier of effect 213 faces 2
+2E078|K tpov_004e:0251|same|the computer turns undead before it casts: cleric level above 0 or paladin above 2, and not more often than DS:C2ED allows. New only: not when combat byte 0x15 is set
+2B3DD|P tpov_0135:122b|same|a creature is put on the map
+2B075|P tpov_0135:0f14|small change|a creature leaves the map; an acid square (0x46) stays, like the clouds 0x1C and 0x1D, and takes no body picture
+25E77|K tpov_0089:119b|same|turning: level = the greater of cleric and paladin - 2, + 2 for deity 2; the row and the 1d20 as Death Knights; 1d12, or 1d6 + 6 for a destroying result; at most six more
+@Spells
+44D61|P tpov_006b:03be|same|may this character cast, memorise or scribe: game byte 2 forbids casting in an area; status 1 or out of play forbids all three
+5B2FB|P tpov_00bb:0e1d|same|duration; ids moved only: 26 is 3780 minutes, 127 and 130 5d4, 128 1d4 x 10 + 40, 122 1440, 121 1d4 + 1, else fixed + per level x level
+5B3D9|P tpov_00bb:0ed6|small change|a spell on its targets. Range -1 (0xFF) needs a hit roll as in Pools; new: a target of status 10, or one with effect 150 under spell 0x37, counts as saved; afterwards the waiting death blasts run (0x5A2EC)
+5B73B|P tpov_00bb:121c|small change|casts: Pools' order (outside a fight refused for fight spells, targets, give up question, spell lost). New: the item spell 0x85 flies like a fire ball; under water other pictures
+5B214|K tpov_00a3:0e48|same|range of a spell: fixed + per level x level, cast from an item 6 levels; spell 0x7D a quarter of it; 0 with an area and 255 become 1
+5BBBB|P tpov_00bb:15dd|same|
+5BCDF|P tpov_00bb:1736|same|the cone, lengths and widths read alike
+5C0ED|P tpov_00bb:1ae5|small change|hold loop: a target with effect 150 counts as saved for spells 0x17, 0x31 and 0x5E; the race of Pools' test 6 is 7 here
+5C2EF|K tpov_00a3:0000|same|a deity's special spell (class 3) is already among the memorised
+5C495|new|new|runs the spell's routine, then in a fight the waiting death blasts (0x5A2EC); Pools calls the routine directly
+5A2EC|new|new|the waiting death blasts: 0x097A8 unless DS:B257, 0x0993F unless DS:C6F2, 0x09A8B unless DS:C6F3 (each flag set while its own blast runs, so a blast never starts itself again)
+5A311|P tpov_00bb:0000|small change|who may use a spell. Class 0 and 3: Wisdom 9 and cleric, knight from level 6 or paladin from 9 (Pools: no knight). 1: Wisdom 9 and ranger from 8 (Pools from 7). 2: Intelligence 9 and mage (in a fight not a human in body armour), ranger from 9, or a thief from 11 for scrolls. 4: nobody
+5AD2A|K tpov_00a3:097e|same|scrolls by robe: white the items with bit 0x20 of byte 0x33, red those with 0x10; new only: the scrolls inside a bundle (type 0x49)
+5ABAB|P tpov_00bb:0858|small change|the spells of a scroll. New: only those the character may use (0x5A311 with the thief's rule); Pools and Death Knights list all
+5ACDC|new|new|as 0x5ABAB for each scroll of a bundle (item type 0x49)
+5AE19|K tpov_00a3:0a4e|same|the spell lists: memorised, being memorised (bit 0x80), known, scrolls, to learn by robe (white, else red); new only: the bundle, nine spell levels instead of eight
+59AB7|K tpov_00a3:547c|small change|is it a scroll: types 0x27, 0x28; new: the bundle 0x49
+59AEE|K tpov_00a3:54b1|small change|a scroll's spell is used up, the scroll goes with its last one. New: the same inside a bundle, which turns back into a single scroll when one is left
+56480|P tpov_00bb:2c67|small change|cure disease: as Pools (0x22, 0x2B with 0x2C and 0x1F), and disease 0xB9, and effect 0xD7 with 0xAC
+56799|P tpov_00bb:2f81|same|chance to dispel: 50 %, + 5 a level above, - 2 a level below; the lower case reads the level from another cell, as in Pools (original bug)
+56CFF|P tpov_00bb:35bd|small change|removal of an effect from as many targets as the caster has levels; new: class 9 (magic resistance) is asked first with the effect pending and element 8
+57114|P tpov_00bb:3716|same|the bolt's hit: save type 4 for half
+56E32|P tpov_00bb:3783|same|the bolt's walk
+556C1|P tpov_00bb:1cb4|same|a spell for one side only: the others leave the target list
+557B8|K tpov_00a3:1de3|same|cure light wounds: 1d8, and 1d8 more for a caster of deity 4
+572EE|K tpov_00a3:3ad3|same|cure serious: 2d8 + 1, and 1d8 more for deity 4
+57733|K tpov_00a3:4037|same|cure critical: 3d8 + 3, and 1d8 more for deity 4
+572B9|P tpov_00bb:3b7b|same|item power, was 57
+5735A|P tpov_00bb:3c06|same|item power, was 59
+573E0|P tpov_00bb:3c8b|same|item power, was 60
+573F9|P tpov_00bb:3cb6|same|item power, was 61
+57417|P tpov_00bb:3ced|same|item power, was 62: 2d4 + 2 hit points
+57457|P tpov_00bb:3d5e|same|item power, was 63: 1d4 + 1 years, not below 18
+574C5|P tpov_00bb:3def|same|item power, was 65: 2d4 + 2 damage
+581DC|P tpov_00bb:4cac|same|item power, was 95
+582D4|P tpov_00bb:4dcb|same|item power, was 97
+5832E|P tpov_00bb:4e3d|same|item power, was 99: 2d4 + 2 hit points
+58957|P tpov_00bb:560d|same|stone to flesh; in a fight the statue also gets its square on the map back
+59133|P tpov_00bb:5dbd|same|one arm of the meteor swarm
+598A7|-|new|spell 138: 1d6 + 9 to the combat target (last target of the fight), no save; the Strength bonus is worked out into DS:AE55 but not dealt. Cast only from ITEM.DAT id 142 (no creature has it memorised)
+59910|-|new|spell 139, a petrifying gaze: a reflecting target (0x48) turns it on the caster; save type 4, effects 0x7E and 0x4F protect. Cast only from ITEM.DAT id 220
+59A29|-|new|spell 140: the user himself turns to stone (status 7). ITEM.DAT id 219 does it when it is readied
+@Common
+53D69|P tpov_007c:16ab|small change|poison: save type 0 with a modifier, failed: dead (status 6) unless effect 0x37 is refused. New: a victim with effect 146 adds its param to the modifier, a negative modifier counts as 0 then
+4DE90|P tpov_007c:0014|small change|paralysing poison: save type 0 or effect 0x34 for 10 (param 12); new only: another text when the carrier has effect 88
+4DF31|P tpov_007c:0081|same|the pending effect is stopped (all, or one id)
+4DF87|P tpov_007c:00dd|same|damage of a kind (DS:BEBD) is stopped
+4DFAF|P tpov_007c:0113|same|save roll and attack roll + 1
+4E5FE|P tpov_007c:0f0c|same|dodges a missile from farther than 1 square with a chance in percent
+4E664|P tpov_007c:0f85|same|the weapon that hits: the ammunition, else the weapon in hand
+4EBC5|P tpov_007c:1536|same|no damage from a weapon whose plus is below the number; without a weapon a creature of type 7 from level 2 x (number - 1) + 5
+50A0E|new|new|a square becomes acid (terrain 0x46) for 1d6 rounds, owner kept; the ground under it is remembered in the cloud list DS:C2D6
+5E2A7|K tpov_0092:15f2|changed|an item is readied or taken off, by the low 7 bits of its byte 0x38. 0 and 2: its effect (byte 0x37) is put on or off. **0 or 2 with byte 0x37 = 0x8C, when readied: spell 140 is cast at once (the user turns to stone).** 3 and 5: Strength counted again. 9: taking it off ends effect 0x17. **New, 1: the fifth level mage spells a day are doubled while worn; taken off, the spells above the number are lost**
+5ED25|K tpov_0092:1dd7|small change|use an item. Scrolls: mage or cleric level above 0, else thief above 9 with 75 %, else "oops". A byte 0x37 of 57, 59 to 65, 95, 97, 99 means spell 127 to 137. A charge is spent, the item goes with the last. New: spell 0x40 does nothing under water; the bundle of scrolls
+5D950|K tpov_0092:0efb|small change|may a scroll be given away: a spell being scribed from it asks first; new: the scrolls of a bundle too
+5E808|K tpov_0092:1a28|small change|trade: refused when overloaded; new: a bundle hands its scrolls over with it
+@Treasure
+5FB6F|K tpov_0092:2a0a|same|overload: more than 15 items unless it stacks with an equal one (byte 0x36 below 2), or a weight above Strength's allowance + 1500
+5F32C|P tpov_00b5:0000|same|the most a character can carry: Strength's allowance + 1500
+491F0|P tpov_00b5:005e|same|would this weight be too much; gives back what still fits
+4B4D0|P tpov_004f:1308|same|after the fight: whoever joined for the fight and the enemies leave; the living joined ones are counted in game byte 0x15 (Pools 0x14)
+4B5B7|new|new|after the fight the weapons stuck in statues (DS:B415, effects 153 and 187) go back to their owners
+@Script
+60D84|P tpov_012a:048a|small change|may one pass a side of a map square: a side without a wall yes, else its 2 bits; off the map refused with DS:AE63 0 or 80, else the map wraps. New: the map's own height and width (its bytes 0 and 1) instead of 16 x 16
+60F08|P tpov_012a:05b9|small change|the wall picture of a side: 4 bits; the map's own size. New: a square off the map always wraps; Pools gives no wall there with DS:AE63 0 or 80
+6103B|P tpov_012a:06bc|small change|the event byte of a map square; the map's own size
+610E7|P !|same|the backdrop bits of a map square
+61BC3|P tpov_012a:1150|small change|loads a map: height and width in its first two bytes, then from byte 8 four planes of height x width (Pools: always 0x402 bytes, 16 x 16); game byte 0xC6 keeps its number

@@ -79,7 +79,7 @@ public sealed class DqkDkkImportTests
             Assert.Equal(other == dkk, Transfers.Takes(dqk, other));
             Assert.Equal(other == dkk, Transfers.NoneBetween(other, dqk) is null);
             Assert.NotNull(Transfers.NoneBetween(dqk, other));
-            Assert.False(Transfers.Offered(dqk, other)); // not shown until the recalculations are ported
+            Assert.Equal(Transfers.Takes(dqk, other), Transfers.Offered(dqk, other));
         }
     }
 

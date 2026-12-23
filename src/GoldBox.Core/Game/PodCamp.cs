@@ -406,14 +406,14 @@ public sealed class PodCampRest(EclMemory memory, CampState state, Func<int, int
     {
         if (Fix || c[InPlay] == 0)
             return 0;
-        int lvl = 0;
-        for (int i = 0; i <= 0x8C && lvl == 0; i++)
+        int lvl = 0, places = c.PoolsRecord.IsDqk ? DqkCamp.MemorisedCount : 0x8D;
+        for (int i = 0; i < places && lvl == 0; i++)
         {
             byte s = c[CampSpells.Memorised + i];
             if (s <= 0x7F)
                 continue;
             if (done)
-                lvl = SpellLevel(s & 0x7F);
+                lvl = c.PoolsRecord.IsDqk ? DqkCamp.PreparedLevel(s & 0x7F, SpellLevel(s & 0x7F)) : SpellLevel(s & 0x7F);
             else
             {
                 c[CampSpells.Memorised + i] = (byte)(s - 0x80);
@@ -454,7 +454,7 @@ public sealed class PodCampRest(EclMemory memory, CampState state, Func<int, int
                     continue;
                 }
                 int sp = b & 0x7F;
-                c.Record[KnownBase + sp] = 1;
+                c.PoolsRecord[KnownBase + sp] = 1;
                 SpendScroll(c, it, sp);
                 // PoD tpov_00ec @18ef nils the link (+0x2A) of an item the spend drops before freeing it: the program's
                 // walk ends after this item (its bytes, still in memory, are read to the end; s176). An original bug

@@ -9,7 +9,7 @@ namespace GoldBox.Client.Play;
 
 /// <summary>A character held outside the running game: its name, the note Add shows beside it, and its own records.</summary>
 public sealed record RosterCharacter(string Name, string Note, string Format, NativeCharacter Native,
-    SavedHitPoints? WideHp = null);
+    SavedHitPoints? WideHp = null, bool Moved = false);
 
 /// <summary>
 /// Where the hall's ADD FROM WHERE finds characters besides the game's own roster (<see cref="ShellAdd"/>): the Client's
@@ -108,7 +108,8 @@ public sealed record AddRosters
             if (!por && NpcByte(format) is { } npc && n.Record[npc] >= 0x80)
                 continue;
             list.Add(new RosterCharacter(c.Name, format == own ? "" : importsFrom, format, n,
-                CharacterExport.WideHp(c))); // the record holds 255
+                CharacterExport.WideHp(c), // the record holds 255
+                c.History.LastOrDefault(h => h.Event is "import" or "transfer" or "created")?.Event == "transfer"));
         }
         return list;
     }

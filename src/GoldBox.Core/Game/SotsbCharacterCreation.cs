@@ -119,7 +119,8 @@ public sealed class SotsbCharacterCreation
     // ---- class ---------------------------------------------------------------------------------------------------
 
     /// <summary>The class codes the race may take, in list order (DS:4DFF + 14·race: count, then the codes).</summary>
-    public IReadOnlyList<int> ClassChoices() => ClassesFor(_ds, Record[0x6B]);
+    public IReadOnlyList<int> ClassChoices() =>
+        RaceLimitCheat.Classes(Record[0x6B], human: 6, RaceCodes, race => ClassesFor(_ds, race));
 
     public static IReadOnlyList<int> ClassesFor(ReadOnlySpan<byte> ds, int race)
     {
@@ -268,10 +269,11 @@ public sealed class SotsbCharacterCreation
                 SetXp(1500);
         }
         int race = S(r[0x6B]), code = S(r[0x6C]);
+        int Entry(int k) => StartingAge + race * 0x1C + RaceLimitCheat.AgeClass(k, c => Word(StartingAge + race * 0x1C + c * 4)) * 4;
         int? age = null;
         if (code < 7)
         {
-            int e = StartingAge + race * 0x1C + code * 4;
+            int e = Entry(code);
             int dice = Dice(D(e + 3), D(e + 2));
             age = (dice & 0xFF) + Word(e);
         }
@@ -280,7 +282,7 @@ public sealed class SotsbCharacterCreation
             int? cls = code switch { 8 or 9 or 10 or 11 => 0, 13 or 15 or 16 => 5, 14 => 2, _ => null };
             if (cls is { } k)
             {
-                int e = StartingAge + race * 0x1C + k * 4;
+                int e = Entry(k);
                 age = Word(e) + D(e + 3) * D(e + 2);
             }
         }

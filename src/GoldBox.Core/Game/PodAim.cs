@@ -75,9 +75,11 @@ public sealed partial class PodAim(Fight fight, SpellTable spells)
     /// </summary>
     public sbyte Worth(EclCharacter t, int spell, byte side)
     {
+        if (Fight.Dqk)
+            return WorthDqk(t, spell, side); // 0x2902C (PodAim.Dqk.cs)
         if (Fight.Dkk)
             return WorthDkk(t, spell, side); // DKoK tpov_0089:3fd5 (PodAim.Dkk.cs)
-        var r = t.Record;
+        PodRecordView r = t.Record;
         if (r[PodFightRecord.Side] != side)
             return -10;
         var info = Spells[spell];
@@ -86,11 +88,11 @@ public sealed partial class PodAim(Fight fight, SpellTable spells)
             1 => !t.HasEffect(1) && (EnemiesNearSeam?.Invoke(t, 1, false) ?? NearList(t, 1, false).Count) == 0,
             0x2A => !Current.HasEffect(0x31),
             3 or 0x3A or 0x47 or 0x24 => t.Hp < t.HpMax,
-            0x60 => (sbyte)r[0xAD] < 6 || (r[0x1A4] & 2) != 0,
+            0x60 => !r.IsCreatureOrAbove || (r[0x1A4] & 2) != 0,
             10 => false,
             0x41 or 0x0F => !t.HasEffect(0x11),
             0x15 => r[0x138] < 5 && !t.HasEffect(0x35),
-            0x17 or 0x31 => (sbyte)r[0xAD] < 6 && (r[0x1A5] & 2) != 0 && !t.HasEffect(0x34),
+            0x17 or 0x31 => !r.IsCreatureOrAbove && (r[0x1A5] & 2) != 0 && !t.HasEffect(0x34),
             0x25 => t.HasEffect(0x21),
             0x2B => t.HasEffect(0x24),
             0x2F or 0x40 or 0x4A or 0x73 => !t.HasEffect(0x5D),
@@ -191,7 +193,7 @@ public sealed partial class PodAim
         var cur = Current;
         var info = Spells[spell];
         byte side = TargetSide(cur, spell);
-        byte r = (byte)(info.Area - 8);
+        byte r = Fight.Dqk ? DqkAreaRadius(spell, tight: false) : (byte)(info.Area - 8);
         if ((spell == 0x2F || spell == (Fight.Dkk ? DkkTightSpell : 0x73)) && (GlobalByte21?.Invoke() ?? 0) == 0)
             r--;
         EclCharacter? centre = null;
@@ -206,12 +208,13 @@ public sealed partial class PodAim
         centre ??= cur;
         var (cxi, cyi) = Square(centre);
         sbyte cx = (sbyte)cxi, cy = (sbyte)cyi;
-        bool boxed = !Fight.Dkk && BoxedByRadius.Contains((byte)spell), oneWay = !Fight.Dkk && OneWay.Contains((byte)spell);
+        bool boxed = !Fight.Dkk && BoxedByRadius.Contains((byte)spell),
+            oneWay = Fight.Dqk ? boxed : !Fight.Dkk && OneWay.Contains((byte)spell);
         sbyte loX = (sbyte)(cx - (boxed ? a : big)), loY = (sbyte)(cy - (boxed ? a : big));
         sbyte inLoX = (sbyte)(cx - a), inLoY = (sbyte)(cy - a);
         sbyte hiX = (sbyte)(cx + big), hiY = (sbyte)(cy + big);
         sbyte inHiX = (sbyte)(cx + a), inHiY = (sbyte)(cy + a);
-        var grid = new sbyte[0x559];
+        var grid = new int[0x559]; // bytes in Pools and Death Knights, words in Dark Queen
         foreach (var p in Fight.List)
         {
             var (pxi, pyi) = Square(p);
@@ -237,18 +240,18 @@ public sealed partial class PodAim
                 {
                     int k = (i - cx) * 0x25 + (py + j - cy) + 0x2AC;
                     if ((uint)k < (uint)grid.Length) // always, with the game's rows (r 0..6); a byte 6 of 8 for 0x2F / 0x73 would read past it
-                        grid[k] = (sbyte)(grid[k] + w);
+                        grid[k] = Fight.Dqk ? grid[k] + w : (sbyte)(grid[k] + w);
                 }
             }
         }
         var (ox, oy) = Square(cur);
-        sbyte best = 0;
+        int best = 0;
         int bx = 0, by = 0;
         for (int di = -a; di <= a; di++)
             for (int dj = -a; dj <= a; dj++)
             {
                 int at = di * 0x25 + dj + 0x2AC;
-                sbyte v = (uint)at < (uint)grid.Length ? grid[at] : (sbyte)0;
+                int v = (uint)at < (uint)grid.Length ? grid[at] : 0;
                 if (!(v > best || (v == best && v > 0 && Fight.Random(100) < 25)))
                     continue;
                 byte range = SpellRange(spell);

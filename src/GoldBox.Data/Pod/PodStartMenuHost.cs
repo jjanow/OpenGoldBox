@@ -17,12 +17,15 @@ public sealed record PodStartFiles(IPodRoster Roster, Action<PodGame>? Load = nu
     /// game's members with the same record load <c>tpov_006e:10ba</c>. Listing them in Add is the shell's (s211 lane G), as
     /// Curse's ADD lists Pool's saved games.</summary>
     public Func<IEnumerable<string>, IReadOnlyList<PodAddCharacter>>? SecretSaves { get; init; }
+
+    /// <summary>Dark Queen's Add: Death Knights' characters (roster and saves; <see cref="DqkCharacterLoad.DeathKnights"/>), by the names in the party.</summary>
+    public Func<IEnumerable<string>, IReadOnlyList<PodAddCharacter>>? DeathKnights { get; init; }
 }
 
 /// <summary>A character of the character manager as Add takes it: its files' bytes, PoD's (<paramref name="Mode"/> 1) or
-/// Silver Blades' (0; DS:AE83).</summary>
+/// Silver Blades' (0; DS:AE83). <paramref name="Moved"/>: in Dark Queen's form since the manager moved it from Death Knights, and in no game of hers yet.</summary>
 public sealed record PodAddCharacter(string Name, string Note, byte Mode, byte[] Record, byte[] Items, byte[] Effects,
-    GoldBox.Data.Module.SavedHitPoints? WideHp = null);
+    GoldBox.Data.Module.SavedHitPoints? WideHp = null, bool Moved = false);
 
 /// <summary>
 /// Pools of Darkness's training hall and start menu (PoD <c>tpov_0075:011f</c>) on a <see cref="PodGame"/>: the shell's
@@ -87,6 +90,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         var rules = hall.Rules(code => PodMemberKeys.ApplyCode(Party, code));
         byte c = 0, d = 0;
         int loadsBefore = 0, secretBefore = 0;
+        bool saved = false;
         void Before()
         {
             // DS:880C / 880D are the VM's; the rules' copies follow them, and what the rules write themselves (Begin, the
@@ -128,17 +132,27 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
                 rules.Before!();
                 P.ClearText(); // root:14f4(1): the menu's frame
             },
-            Offered = rules.Offered,
-            Picked = rules.Picked,
+            Offered = e => rules.Offered(e) || (e == HallEntry.Load && _g.IsDqk),
+            Picked = e =>
+            {
+                saved = hall.Saved;
+                rules.Picked!(e);
+            },
             Create = Then(rules.Create!),
             Delete = Then(rules.Delete!),
             Modify = Then(rules.Modify!),
+            CanRename = () => HasCurrent && CurrentNpcByte < 0x80,
+            Rename = Then(Rename),
             Train = Then(rules.Train!),
             ChangeClass = Then(rules.ChangeClass!),
             View = Then(rules.View!),
             Add = Then(rules.Add!),
             Remove = Then(rules.Remove!),
-            Load = Then(rules.Load!),
+            Load = Then(() =>
+            {
+                if (!_g.IsDqk || DqkMayLoad(saved))
+                    rules.Load!();
+            }),
             Save = Then(rules.Save!),
             Begin = () =>
             {
@@ -156,13 +170,32 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             },
             MemberKey = rules.MemberKey,
         };
-        return ShellHall.Run(P, shell) == HallEnd.Begun;
+        return ShellHall.Run(P, shell, _g.IsDqk ? DqkHallWords : null) == HallEnd.Begun;
 
         Action Then(Action a) => () =>
         {
             a();
             After();
         };
+    }
+
+    /// <summary>NEW NAME (ours, <see cref="ShellRename"/>) on PoD's roster files (<c>STEM.pc</c>).</summary>
+    private void Rename()
+    {
+        if (Party.Current is not { } c)
+            return;
+        var note = ShellRename.Run(P, new RenameRules
+        {
+            Who = c,
+            Party = Party.Members,
+            Stem = PodSaveRules.RosterStem,
+            InRoster = name => _files.Roster.Files(1).Any(f =>
+                Path.GetFileNameWithoutExtension(f.File).Equals(PodSaveRules.RosterStem(name), StringComparison.OrdinalIgnoreCase)),
+            Accepts = PodCharacterCreation.NameAccepted,
+            Renamed = (old, now) => _g.Qol?.MemberRenamed(old, now),
+        });
+        if (note is not null)
+            P.BottomLine(note, 14, PodBottomLine.DelayMs(Globals[0x11]));
     }
 
     // ---- IPodHallCalls ---------------------------------------------------------------------------------------------
@@ -279,6 +312,11 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     /// the module's <c>difficulty.default</c> in global 0x26 (s207; VETERAN for the shipped game, so 3 stands).</summary>
     public void NewGame()
     {
+        if (_g.IsDqk)
+        {
+            _g.NewDqk();
+            return;
+        }
         PodStart.Apply(_g.Vm, PodStartKind.Reset);
         DifficultyRule.Pod(_g.Memory).Set(Module.ModuleFeatures.Of(_g.Content).DefaultLevel);
     }
@@ -292,6 +330,11 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     /// </summary>
     private void Add()
     {
+        if (_g.IsDqk)
+        {
+            DqkAdd();
+            return;
+        }
         var recalcs = _g.Recalc?.ImportRecalcs(_g.PartyModifier);
         IEnumerable<string> names = Party.Members.Select(m => m.Name);
         AddSource Roster(string name, byte mode) => new(name, () =>
@@ -305,6 +348,11 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
         List<AddSource> sources = [Roster(ShellAdd.Pools, 1), secret];
         if (_files.Manager is { } manager)
             sources.Add(new(ShellAdd.Manager, () => [.. manager(names).Select(Row)]));
+        AddFrom(sources);
+    }
+
+    private void AddFrom(IReadOnlyList<AddSource> sources)
+    {
         ShellAdd.Run(P, new AddRules
         {
             Sources = ShellAdd.Allowed(sources, Module.ModuleFeatures.Of(_g.Content).CharacterImport), // step 18c
@@ -321,17 +369,19 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     // ---- Train -----------------------------------------------------------------------------------------------------
     private void Train()
     {
-        if (_program is null || Party.Current is not { } c || _g.Recalc is not { } recalc)
+        if (TrainingOf() is not { } training || Party.Current is null || _g.Recalc is not { } recalc)
         {
             P.Refused("TRAIN");
             return;
         }
-        new PodTraining(_program.Program.Ds).Train(c, false, n => _g.Rng.Next((ushort)n), recalc.Class, new TrainCalls(this, recalc), _visit);
+        if (!Gate() || Party.Current is not { } c) // the gate's member keys may light another member: he trains
+            return;
+        training.Train(c, false, n => _g.Rng.Next((ushort)n), recalc.Class, new TrainCalls(this, recalc), _visit);
     }
 
     private sealed class TrainCalls(PodStartMenuHost h, PodRecalc recalc) : IPodTrainingCalls
     {
-        public bool Gate() => h.Gate();
+        public bool Gate() => true; // asked before, in Train
 
         public void Refused(PodTraining.Refusal why)
         {
@@ -339,6 +389,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             // train_refusal; s186 lane R2: it was the text window and a key wait). The program leaves the list up under
             // it; the Client draws the frame and party only while no list is asked (presentation, s193)
             h.P.BottomLine(why == PodTraining.Refusal.NotConscious ? h.T("Hall.NotConscious", "not conscious")
+                : why == PodTraining.Refusal.NotTaught ? h.T("Hall.WrongClass", "we don't train that class here")
                 : h.T("Hall.NotEnoughXp", "not enough experience"), 14, PodBottomLine.DelayMs(h.Globals[0x11]));
         }
 
@@ -365,7 +416,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             var list = PodPartyTools.Learnable(c.Record, recalc);
             if (list.Count == 0)
                 return (0, false);
-            var names = h._program?.SpellNames();
+            var names = h._program?.SpellNames() ?? h._g.Content.ModuleSpellNames();
             var rows = list.Select(s => names is not null && s - 1 >= 0 && s - 1 < names.Count ? names[s - 1] : $"SPELL {s}").ToList();
             int i = h.P.Menu(h.T("Hall.Learn", "Learn"), rows, true);
             return (list[Math.Clamp(i, 0, list.Count - 1)], true);
@@ -383,6 +434,11 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     /// </summary>
     private void Create()
     {
+        if (_g.IsDqk)
+        {
+            DqkCreate();
+            return;
+        }
         if (_program is null || _g.Recalc is not { } recalc)
         {
             P.Refused("CREATE");

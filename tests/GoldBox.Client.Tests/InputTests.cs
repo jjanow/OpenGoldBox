@@ -80,6 +80,19 @@ public class InputBindingsTests
         Assert.Contains(GameAction.AreaMap, back.ActionsFor(InputDevice.Keyboard, "M"));
     }
 
+    /// <summary>A file from before an action existed: the new action takes no key the player gave a fight action (F4, COMBAT LOG).</summary>
+    [Fact]
+    public void A_new_action_leaves_the_players_own_keys_alone()
+    {
+        var old = InputBindings.FromJson("""{ "Actions": { "FightFire": { "Keys": ["F4"], "Buttons": ["X"] } } }""");
+        Assert.Equal(["F4"], old.Keys(GameAction.FightFire));
+        Assert.Empty(old.Keys(GameAction.CombatLog));
+        Assert.Equal(["Start"], old.Buttons(GameAction.CombatLog)); // VIEW has it too, on another screen
+        var d = InputBindings.Defaults();
+        var none = InputBindings.FromJson("{}");
+        Assert.All(d.Actions.Keys, a => Assert.Equal([.. d.Keys(a), "|", .. d.Buttons(a)], (string[])[.. none.Keys(a), "|", .. none.Buttons(a)]));
+    }
+
     [Fact]
     public void Broken_or_partial_files_fall_back_to_defaults()
     {
@@ -143,7 +156,7 @@ public class ClientOptionsTests
     {
         Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--area", "20"]));
         Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--area", "20", "--at", "1,2,X"]));
-        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--area", "20", "--at", "16,2,N"]));
+        Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--area", "20", "--at", "255,2,N"]));
         Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--save", "A", "--area", "1", "--at", "1,1,N"]));
         Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--bogus"]));
         Assert.Throws<ArgumentException>(() => ClientOptions.Parse(["--game"]));

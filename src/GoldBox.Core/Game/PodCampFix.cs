@@ -50,6 +50,9 @@ public sealed class PodCampFix(PodCampRest rest)
     /// <summary>The spell dispatcher [DS:ACD6] with DS:AD3B = member and DS:A7D5 = 0x66 (Restoration).</summary>
     public Action<EclCharacter> CastRestoration { get; init; } = _ => { };
 
+    /// <summary>Told true before and false after each of FIX's two rests (Dark Queen 0x47280: green fire does not burn in them).</summary>
+    public Action<bool> Quiet { get; init; } = _ => { };
+
     /// <summary>PoD <c>tpov_00bb:3336</c> on DS:AD3B = member (the Remove Curse spell's routine).</summary>
     public Action<EclCharacter> RemoveCurseRoutine { get; init; } = _ => { };
 
@@ -82,11 +85,11 @@ public sealed class PodCampFix(PodCampRest rest)
     private IList<EclCharacter> Party => Rest.Memory.Party?.Members ?? [];
 
     /// <summary>PoD <c>tpov_006b:187f</c>(member): okay = status 0x1ED is 0.</summary>
-    public static bool Okay(EclCharacter c) => c.Record[Status] == 0;
+    public static bool Okay(EclCharacter c) => c.PoolsRecord[Status] == 0;
 
-    private static byte Slot(EclCharacter c, int level) => c.Record[ClericSlot + level];
+    private static byte Slot(EclCharacter c, int level) => c.PoolsRecord[ClericSlot + level];
 
-    private static bool Knows(EclCharacter c, int spell) => c.Record[Known + spell] != 0;
+    private static bool Knows(EclCharacter c, int spell) => c.PoolsRecord[Known + spell] != 0;
 
     /// <summary>
     /// PoD <c>tpov_006b:26f2</c>(var interrupted). Nothing when the area forbids magic (global byte 1) or the missing HP
@@ -128,9 +131,16 @@ public sealed class PodCampFix(PodCampRest rest)
     private bool QuietRest(ICampRestUi ui)
     {
         Rest.Fix = true;
-        bool interrupted = Rest.Run(ui, display: false);
-        Rest.Fix = false;
-        return interrupted;
+        Quiet(true);
+        try
+        {
+            return Rest.Run(ui, display: false);
+        }
+        finally
+        {
+            Quiet(false);
+            Rest.Fix = false;
+        }
     }
 
     /// <summary>PoD <c>tpov_006b:1b34</c>: Σ (max HP − HP) over the party, 16-bit signed (no status test).</summary>
@@ -156,7 +166,7 @@ public sealed class PodCampFix(PodCampRest rest)
         {
             if (!Okay(c))
                 continue;
-            var r = c.Record;
+            PodRecordView r = c.Record;
             if (Knows(c, CureLight))
                 cap += Slot(c, 1) * 9;
             if (Knows(c, CureSerious))
@@ -175,13 +185,13 @@ public sealed class PodCampFix(PodCampRest rest)
             if (Knows(c, RemoveCurse))
                 n.RemoveCurse += Slot(c, 3);
             if (Knows(c, MageRemoveCurse))
-                n.RemoveCurse += r[Mage3];
+                n.RemoveCurse += r[r.IsDqk ? Mage4 : Mage3]; // Dark Queen's spell 89 is a level 4 mage spell
             if (Knows(c, StoneToFlesh))
                 n.StoneToFlesh += r[Mage6];
             if (Knows(c, CureBlindness))
                 n.CureBlindness += Slot(c, 3);
             if (Knows(c, Resurrection))
-                n.Resurrection += Slot(c, 6);
+                n.Resurrection += Slot(c, r.IsDqk ? 7 : 6); // level 7 in Dark Queen (original-bugs.md)
         }
         n.Pool = (ushort)(n.Pool + cap);
     }
@@ -198,7 +208,7 @@ public sealed class PodCampFix(PodCampRest rest)
         ushort a = 0, b = 0, cc = 0, d = 0, e = 0, most = 0;
         foreach (var c in Party)
         {
-            var r = c.Record;
+            PodRecordView r = c.Record;
             if (Okay(c) && r[Wisdom] > 3)
             {
                 n.Dice1 += Slot(c, 1);
@@ -254,7 +264,7 @@ public sealed class PodCampFix(PodCampRest rest)
     {
         foreach (var c in Party)
         {
-            var r = c.Record;
+            PodRecordView r = c.Record;
             if (c.Hp >= c.HpMax)
                 continue;
             int k = c.HpMax - c.Hp;
@@ -271,8 +281,8 @@ public sealed class PodCampFix(PodCampRest rest)
     {
         byte sum = 0;
         for (int i = 0; i < 7; i++)
-            if (c.Record[Levels + i] < c.Record[Highest + i])
-                sum += (byte)(c.Record[Highest + i] - c.Record[Levels + i]);
+            if (c.PoolsRecord[Levels + i] < c.PoolsRecord[Highest + i])
+                sum += (byte)(c.PoolsRecord[Highest + i] - c.PoolsRecord[Levels + i]);
         return sum;
     }
 
@@ -283,11 +293,11 @@ public sealed class PodCampFix(PodCampRest rest)
         n.NeedDrained = n.NeedDead = n.NeedCursed = n.NeedBlind = n.NeedEnfeebled = n.NeedPoisoned = n.NeedStoned = 0;
         foreach (var c in Party)
         {
-            var r = c.Record;
+            PodRecordView r = c.Record;
             n.NeedDrained += Drained(c);
-            if (r[Status] == 6 && (sbyte)r[Race] > 0)
+            if (r[Status] == 6 && !r.IsElfOrBelow)
                 n.NeedDead++;
-            if (r[Status] == 7)
+            if (r[Status] == 7 && !(r.IsDqk && DqkItems.Statue(c)))
                 n.NeedStoned++;
             if (HasEffect(c, Accursed))
                 n.NeedCursed++;
@@ -313,7 +323,7 @@ public sealed class PodCampFix(PodCampRest rest)
         {
             if (!Okay(c))
                 continue;
-            var r = c.Record;
+            PodRecordView r = c.Record;
             n.Restoration += Slot(c, 7);
             n.Resurrection += Slot(c, 7);
             n.Heal += Slot(c, 6);
@@ -349,7 +359,7 @@ public sealed class PodCampFix(PodCampRest rest)
     {
         foreach (var c in Party)
         {
-            var r = c.Record;
+            PodRecordView r = c.Record;
             bool healed = false;
             while (Drained(c) > 0 && (ushort)n.Restoration > 0)
             {
@@ -367,7 +377,7 @@ public sealed class PodCampFix(PodCampRest rest)
                 Recalc(c, 1);
                 Recalc(c, 2);
             }
-            if ((ushort)n.StoneToFlesh > 0 && r[Status] == 7)
+            if ((ushort)n.StoneToFlesh > 0 && r[Status] == 7 && !(r.IsDqk && DqkItems.Statue(c)))
             {
                 r[Status] = 0;
                 r[InPlay] = 1;
@@ -387,7 +397,7 @@ public sealed class PodCampFix(PodCampRest rest)
                 Said(c, Message.PoisonCured);
                 n.NeutralizePoison--;
             }
-            if (((ushort)n.Resurrection > 0 || (ushort)n.RaiseDead > 0) && r[Status] == 6 && r[Race] != 0)
+            if (((ushort)n.Resurrection > 0 || (ushort)n.RaiseDead > 0) && r[Status] == 6 && !r.IsElf)
             {
                 RemoveEffect(c, Poisoned, true);
                 c.Hp = 1;
@@ -437,7 +447,7 @@ public sealed class PodCampFix(PodCampRest rest)
     /// </summary>
     private static void Raise(EclCharacter c)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         if (r[Constitution] > 0)
             r[Constitution]--;
         int d = Math.Max(0, c.HpMax - c.HpRolled);
@@ -449,7 +459,7 @@ public sealed class PodCampFix(PodCampRest rest)
             byte lv = r[Levels + i];
             if (lv == 0)
                 continue;
-            if (i is 2 or 3 or 4)
+            if (i is 2 or 3 or 4 || (i == 1 && r.IsDqk)) // the Dark Queen's knight too
                 sum += (byte)(lv * (r[Constitution] - 14));
             else if (r[Constitution] > 15)
                 sum += (byte)(lv * 2);
@@ -458,7 +468,7 @@ public sealed class PodCampFix(PodCampRest rest)
         }
         if (sum > 0)
             d /= sum;
-        if (r[Constitution] < 17 || r[Levels + 2] > 0 || r[Levels + 4] > 0 || r[Levels + 3] > 0)
+        if (r[Constitution] < 17 || r[Levels + 2] > 0 || r[Levels + 4] > 0 || r[Levels + 3] > 0 || (r.IsDqk && r[Levels + 1] > 0))
             c.HpMax -= d;
     }
 }

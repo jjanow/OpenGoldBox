@@ -37,16 +37,17 @@ public sealed class PartyHud(Func<TextFont?> font, Func<bool> on, Func<IReadOnly
 
     public bool Shown => on() && font() is not null && members().Count > 0;
 
-    /// <summary>The party side: every member, without the fight's monsters (<see cref="EncounterState.NotParty"/>).</summary>
-    public static IReadOnlyList<EclCharacter> PartySide(EclParty? party, Fight? fight) =>
-        party is null ? [] : [.. party.Members.Where(c => fight is null || !fight.Encounter.NotParty.Contains(c)).Take(MaxMembers)];
+    /// <summary>The party side: every member, without the fight's monsters (<see cref="EncounterState.NotParty"/>) and those a script has
+    /// <paramref name="loaded"/> for it.</summary>
+    public static IReadOnlyList<EclCharacter> PartySide(EclParty? party, Fight? fight, IReadOnlyCollection<EclCharacter>? loaded = null) =>
+        party is null ? [] : [.. party.Members.Where(c => (fight is null || !fight.Encounter.NotParty.Contains(c)) && loaded?.Contains(c) != true).Take(MaxMembers)];
 
     /// <summary>
     /// The party of the screen in front: the party menu's (at the start-up menu or the one after a wipe, where the game
     /// in memory is none or a destroyed one) while that menu is open, else the game's party side.
     /// </summary>
-    public static IReadOnlyList<EclCharacter> PartyShown(EclParty? menuParty, EclParty? gameParty, Fight? fight) =>
-        menuParty is not null ? PartySide(menuParty, null) : PartySide(gameParty, fight);
+    public static IReadOnlyList<EclCharacter> PartyShown(EclParty? menuParty, EclParty? gameParty, Fight? fight,
+        IReadOnlyCollection<EclCharacter>? loaded = null) => menuParty is not null ? PartySide(menuParty, null) : PartySide(gameParty, fight, loaded);
 
     public void Draw(IndexedFrame f)
     {

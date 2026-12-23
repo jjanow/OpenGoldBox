@@ -23,6 +23,10 @@ public sealed record TransferContext
     /// or null: the record keeps the import's bytes.</summary>
     public Action<GoldBox.Core.Ecl.EclCharacter>? DkkRecalc { get; init; }
 
+    /// <summary>Dark Queen's two recalculations after its Death Knights import (<see cref="GoldBox.Core.Game.DqkDkkImport.Recalculations"/>),
+    /// or null: the record keeps the import's bytes.</summary>
+    public Action<GoldBox.Core.Ecl.EclCharacter>? DqkRecalc { get; init; }
+
     /// <summary>The icon pair bytes of the player's PoR Amiga program (<see cref="PorAmigaCharacterFiles.IconPairs"/>):
     /// what a move between the DOS and Amiga records needs for the icon colours.</summary>
     public byte[]? AmigaIconPairs { get; init; }
@@ -208,7 +212,7 @@ public static class TransferRules
                     throw new ArgumentException($"{c.Name}: The Dark Queen imports Death Knights characters only");
                 if (c.Npc is not null)
                     throw new ArgumentException($"{c.Name} is an NPC: only player characters are transferred");
-                var native = DqkCharacterFiles.FromDkk(new DkkCharacterCodec().Encode(c));
+                var native = DqkCharacterFiles.FromDkk(new DkkCharacterCodec().Encode(c), context.DqkRecalc);
                 var after = KeepWideHp(c, new DqkCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 return after;

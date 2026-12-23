@@ -976,7 +976,7 @@ public static class CampScreens
             c.Dialog.Text.Clear();
             return;
         }
-        if (cast.Spells.Sotsb && cast.Spells.SotsbCannotCast(who))
+        if (cast.Spells.Sotsb && !cast.Spells.Pod && cast.Spells.SotsbCannotCast(who))
         {
             // SotSB tpov_0113:1403: a caster with effect 0x44 casts nothing, with no message and nothing lost
             c.Dialog.Text.Clear();

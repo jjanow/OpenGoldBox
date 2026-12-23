@@ -38,7 +38,9 @@ public sealed class PodTemple
     /// <summary>The texts the entries show (DS strings; the not-needed ones end in the "cast anyway" question).</summary>
     public enum Text
     {
-        NotBlind, NotDiseased, Cured, NotPoisoned, CannotBeRaised, NotDead, Gone, NotCursed, NotStone, NotDrained
+        NotBlind, NotDiseased, Cured, NotPoisoned, CannotBeRaised, NotDead, Gone, NotCursed, NotStone, NotDrained,
+        /// <summary>Dark Queen DS:82E4.</summary>
+        DoesNotWork
     }
 
     /// <summary>PoD <c>tpov_00ec:27c1</c>(member, effect).</summary>
@@ -107,16 +109,22 @@ public sealed class PodTemple
     /// recalculation 0, "cured"; else "not diseased" (no question).</summary>
     public void Disease(EclCharacter c)
     {
-        if (!Diseases.Any(d => HasEffect(c, d)))
+        if (!DiseasesOf(c).Any(d => HasEffect(c, d)))
         {
             Say(c, Text.NotDiseased);
             return;
         }
-        foreach (byte d in Diseases)
+        foreach (byte d in DiseasesOf(c))
             RemoveEffect(c, d, true);
         Recalc(c, 0);
         Say(c, Text.Cured);
     }
+
+    /// <summary>Dark Queen 0x4CAA0's diseases.</summary>
+    public static readonly byte[] DqkDiseases = [0x22, 0x2B, 0xAC, 0xD7, 0xB9, 0x2C, 0x03];
+
+    /// <summary>The diseases of a member's game.</summary>
+    public static byte[] DiseasesOf(EclCharacter c) => c.PoolsRecord.IsDqk ? DqkDiseases : Diseases;
 
     /// <summary>PoD <c>tpov_004c:0199</c>(kind): 1d8, 2d8 + 1, 3d8 + 3 (bytes) healed with no test of the member's state;
     /// Heal (4): max HP 0xB2 − HP 0x1FC − 1d4 (0 when HP + the roll is above max HP), then 0x21 and 0x44 removed and
@@ -145,7 +153,7 @@ public sealed class PodTemple
     /// else "gone"; a Yes changes nothing (the routine still needs the dead state).</summary>
     public void RaiseDead(EclCharacter c)
     {
-        bool dead = c[Status] is 6 or 1, notGone = c[Status] != 8, noRace = (sbyte)c[Race] < 1;
+        bool dead = c.Pools[Status] is 6 or 1, notGone = c.Pools[Status] != 8, noRace = c.Pools.IsElfOrBelow;
         bool yes = true;
         if (!dead || noRace)
             yes = Ask(c, noRace ? Text.CannotBeRaised : notGone ? Text.NotDead : Text.Gone);
@@ -173,8 +181,8 @@ public sealed class PodTemple
         RemoveEffect(c, PodCampFix.Poisoned, true);
         RemoveEffect(c, PodCampFix.SlowPoison2, true);
         RemoveEffect(c, PodCampFix.SlowPoison1, true);
-        c[InPlay] = 1;
-        c[Status] = 0;
+        c.Pools[InPlay] = 1;
+        c.Pools[Status] = 0;
     }
 
     /// <summary>PoD <c>tpov_004c:04b0</c>: a cursed item (+0x36 ≠ 0; the walk stops at the first) or effect 0x24 runs
@@ -190,13 +198,18 @@ public sealed class PodTemple
     /// <summary>PoD <c>tpov_004c:054e</c>: status 7 becomes 0, in play 1, HP 1; else the question, and nothing on Yes.</summary>
     public void StoneToFlesh(EclCharacter c)
     {
-        if (c[Status] != 7)
+        if (c.Pools[Status] != 7)
         {
             Ask(c, Text.NotStone);
             return;
         }
-        c[Status] = 0;
-        c[InPlay] = 1;
+        if (c.PoolsRecord.IsDqk && DqkItems.Statue(c)) // 0x4CDD4: the item keeps him stone
+        {
+            Say(c, Text.DoesNotWork);
+            return;
+        }
+        c.Pools[Status] = 0;
+        c.Pools[InPlay] = 1;
         c.Hp = 1;
     }
 
@@ -204,7 +217,7 @@ public sealed class PodTemple
     private static bool Drained(EclCharacter c)
     {
         for (int k = 0; k <= 6; k++)
-            if (c[Stats + k] < c[StatsMax + k])
+            if (c.Pools[Stats + k] < c.Pools[StatsMax + k])
                 return true;
         return false;
     }
@@ -236,29 +249,30 @@ public sealed class PodTemple
         rule ??= Shell.Rules1992.RepairRule.Pod;
         foreach (EclCharacter c in party)
         {
-            RemoveEffect(c, PodCampFix.Enfeebled, false);
-            RemoveEffect(c, PodCampFix.Blind, false);
-            foreach (byte d in Diseases)
-                RemoveEffect(c, d, false);
+            bool locked = c.PoolsRecord.IsDqk; // 0x4D1AA sets the lock DS:B184 around these too
+            RemoveEffect(c, PodCampFix.Enfeebled, locked);
+            RemoveEffect(c, PodCampFix.Blind, locked);
+            foreach (byte d in DiseasesOf(c))
+                RemoveEffect(c, d, locked);
             if (HasEffect(c, PodCampFix.Poisoned))
                 CurePoison(c);
-            if (c[Status] == 6 && c[Race] != 0)
+            if (c.Pools[Status] == 6 && !c.Pools.IsElf)
                 CastSpell(c, PodCampFix.Resurrection);
-            if (c[Status] == 7)
+            if (c.Pools[Status] == 7)
             {
-                c[Status] = 0;
-                c[InPlay] = 1;
+                c.Pools[Status] = 0;
+                c.Pools[InPlay] = 1;
             }
             for (int n = 0; n < RestorationLimit && Drained(c); n++)
                 CastSpell(c, PodCampFix.Restoration);
             for (int k = 0; k <= 5; k++)
                 Recalc(c, k);
-            if (rule.RestoresHp(c[Status]))
+            if (rule.RestoresHp(c.Pools[Status]))
                 c.Hp = c.HpMax;
-            if (c[Status] == 4)
+            if (c.Pools[Status] == 4)
             {
-                c[Status] = 0;
-                c[InPlay] = 1;
+                c.Pools[Status] = 0;
+                c.Pools[InPlay] = 1;
             }
         }
     }
@@ -276,20 +290,20 @@ public sealed class PodTemple
     /// </summary>
     public static bool HealRoutine(EclCharacter c, int flag, int amount, int screen, bool asProgram = false)
     {
-        if (!Healable(c[Status]) || (flag != 0 && c.Hp >= c.HpMax))
+        if (!Healable(c.Pools[Status]) || (flag != 0 && c.Hp >= c.HpMax) || (flag == 0 && EffectHandlers.DqkRefusesHeal(c)))
             return false;
         int hp = c.Hp + (asProgram ? (byte)amount : amount);
         if (asProgram)
             hp &= 0xFF;
         c.Hp = Math.Min(hp, c.HpMax);
-        if (c[InPlay] == 0)
+        if (c.Pools[InPlay] == 0)
         {
-            if (c[Status] == 5)
-                c[Status] = 4;
-            if (c[Status] == 4 && screen != 5)
+            if (c.Pools[Status] == 5)
+                c.Pools[Status] = 4;
+            if (c.Pools[Status] == 4 && screen != 5)
             {
-                c[Status] = 0;
-                c[InPlay] = 1;
+                c.Pools[Status] = 0;
+                c.Pools[InPlay] = 1;
             }
         }
         return true;

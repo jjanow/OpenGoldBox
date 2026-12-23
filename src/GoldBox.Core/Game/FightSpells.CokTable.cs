@@ -128,7 +128,7 @@ public sealed partial class FightSpells
         spell is >= 1 and <= 107 && (CokRoutines[spell] is not { Kind: CokEffectKind.Curse } e || CotabModelledRoutine(e.Curse));
 
     /// <summary>Whether Core runs <paramref name="spell"/>'s routine in this game (each game's own table).</summary>
-    public bool ModelledHere(int spell) => Pod ? PodModelled(spell) : Sotsb ? SotsbModelled(spell) : Dkk ? DkkModelled(spell) : Cok ? CokModelled(spell)
+    public bool ModelledHere(int spell) => Dqk ? DqkModelled(spell) : Pod ? PodModelled(spell) : Sotsb ? SotsbModelled(spell) : Dkk ? DkkModelled(spell) : Cok ? CokModelled(spell)
         : Cotab ? CotabModelled(spell) : Modelled.Contains(spell);
 
     /// <summary>The CoK routine of <paramref name="spell"/> (DS:6E3A + 4·id).</summary>

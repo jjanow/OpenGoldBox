@@ -16,7 +16,7 @@ ours. Where a tool repeats a rule of the program, it runs the engine's port of t
 ## 1. Where they are
 
 - **OPTIONS page** (controls screen, F1 / pad Back, then OPTIONS): group **ITEMS** (ITEM DETAILS, SORT ITEMS) and group
-  **CHEATS** (AUTO-IDENTIFY, AUTO-AMMO, QUICK OFF AFTER FIGHTS, LEVEL UP ANYWHERE, FIX STATS, ENCAMP-FIX, FIX DRAIN,
+  **CHEATS** (AUTO-IDENTIFY, AUTO-AMMO, QUICK OFF AFTER FIGHTS, IGNORE RACE LIMITS, LEVEL UP ANYWHERE, FIX STATS, ENCAMP-FIX, FIX DRAIN,
   RACE HACK, CLASS CONVERSIONS, INVENTORY COPY). Each row's help names what it does.
 - **PARTY TOOLS page**: the controls screen opened while exploring (not in a fight) has a PARTY TOOLS row when any of
   the six tools is on. It lists the tools that are on. Up / down (keys, d-pad, stick, hover) pick a row, Confirm or a
@@ -46,7 +46,7 @@ hit dice (the game's generator) and the new magic-user spell are the hall's. Two
 experience cap (one level per visit, written before training) is not applied, so several levels come at once and no
 experience is lost; and each new magic-user spell is chosen afterwards on a LEARN WHICH SPELL? page (the hall's Learn
 list; it has no way out, as in the hall; with several levels, a spell chosen for one is not offered for the next and the
-others stay on the list, s228). Unlike GBC, the race level limits stay: the race hack lifts them. GBC's
+others stay on the list, s228). Unlike GBC, the race level limits stay unless IGNORE RACE LIMITS (section 3) is on; the race hack lifts them too. GBC's
 editable `Levels.txt` (levels up to 40, its own HP and THAC0 tables) is not used: PoR's own tables decide, so a class
 stops where PoR's experience table ends (fighter 8 …).
 - A magic-user level with no spell left to learn: the hall's original write of 1 into the maximum hit points is an
@@ -97,7 +97,12 @@ The Client checks the party on every update while the game logic waits (`PartyWa
 | AUTO-IDENTIFY | OFF | When a member's item count changes, every item in that member's pack is identified (hide mask 0x35 := 0, as the shop's Id). Loot in the pool still needs Detect Magic (GBC). |
 | AUTO-AMMO | OFF (20 / 50 / 99) | Outside fights, each stack of arrows (type 0x49), bolts (0x1C) or darts (9) with a count of at least 1 is raised to the amount; never lowered. Only stacks with plus ≤ `AutoAmmoMaxPlus` (settings file, default 0). The weight word is rebuilt. |
 | QUICK OFF AFTER FIGHTS | OFF | When a fight ends, Quick (0x10F) is turned off for every member the program's own "party to manual" takes back (0x84 < 0x80, status not animated). |
+| IGNORE RACE LIMITS | OFF | Create offers every race every class the game offers some race, and no race's highest level stops training, LEVEL UP ANYWHERE or Restoration (every game; user reports ALL-Q2). |
 
+- **Ignore race limits** (`Core/Game/RaceLimitCheat.cs`, s236): the game's highest levels, each class's own table and the ability
+  limits stay, and changing class stays for humans, who get no multi-class: from Curse on, two classes mark a human who changed class. A class the race has no starting age for takes the race's age for a fighter
+  (ours: the programs' tables have nothing there). Turned off again, characters keep what they have. The games but
+  Death Knights test a race's highest level exactly, so there a character already past it is not stopped afterwards either (as an imported one). The character manager's rules check still names such a character. No race is changed, unlike the race hack.
 - Arrows and bolts are the program's ammunition types (START 0x0BA0); darts are type 9 in PoR's ITEMS data. GBC's
   defaults (`Data/Configuration.txt` in GBC 2.65's `gbc.zip`): amount 50, highest plus per game 0 for PoR
   and Curse, 1 for SotSB, 2 for PoD, 0 / 1 / 2 for CoK / DKoK / DQK, 0 / 1 for GtSF / TotSF, 1 for FRUA, none for the
@@ -112,6 +117,16 @@ KEEP XP WHEN TRAINING (`ClientSettings.KeepTrainingExperience`, **on by default*
 character's experience to one point below the level after next when it trains, on the total all classes of a multi-class
 character share. On: the total stays. Off: the programs' cut, on Yes only. One visit (from the hall's menu to leaving it)
 gives no more levels than the program would; the rest counts on the next visit (`TrainingVisit`, `re/training.md`).
+
+## 3c. A new name (every game's hall)
+
+NEW NAME FOR CHARACTER (N; `Core/Shell/ShellRename.cs`, user reports ALL-Q8) stands in the hall and the party menu whenever the current
+member is one of the player's own. It asks for up to 15 letters, typed or picked on the letter page with the pad or the mouse.
+- **Nobody is lost.** A name is refused when another member has it or would get the same roster file, and when the roster already
+  holds a character under its file. The roster file under the old name stays as it was, so the old name can't be taken back while
+  that file is there. REMOVE writes the character under the new name.
+- **Saved games** hold the party by slot: one made before the rename still loads with the old name. What the Client keeps by name
+  (spell sets, weapon set marks, the race hack's record) follows the rename and is saved with the game (`QolSaveSections.MemberRenamed`).
 
 ## 4. Item options (Items page)
 

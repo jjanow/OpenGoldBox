@@ -31,9 +31,9 @@ public sealed partial class PodAim
     {
         var (x, y) = Square(c);
         var listed = AreaList(x, y, range, Size(c));
-        byte side = own ? c.Record[PodFightRecord.Side] : OtherSide(c);
-        var list = listed.Where(e => e.Record[PodFightRecord.Side] == side).Select(e => (EclCharacter?)e).ToList();
-        if (c.HasEffect(LureEffect) && Fight.State.SotsbLure is { } lure)
+        byte side = own ? c.PoolsRecord[PodFightRecord.Side] : OtherSide(c);
+        var list = listed.Where(e => e.PoolsRecord[PodFightRecord.Side] == side).Select(e => (EclCharacter?)e).ToList();
+        if (c.HasEffect(Fight.Dqk ? DqkLureEffect : LureEffect) && Fight.State.SotsbLure is { } lure)
         {
             int i = list.FindIndex(e => ReferenceEquals(e, lure));
             if (i > 0)
@@ -65,7 +65,7 @@ public sealed partial class PodAim
             st.TargetBlocked = 1;
         else
         {
-            if (defender.Record[PodFightRecord.Side] == attacker.Record[PodFightRecord.Side] && !own)
+            if (defender.PoolsRecord[PodFightRecord.Side] == attacker.PoolsRecord[PodFightRecord.Side] && !own)
                 st.TargetBlocked = 1;
             else
             {
@@ -92,8 +92,8 @@ public sealed partial class PodAim
     {
         var rec = Fight.Record(c);
         var t = rec.Other;
-        if (forceNew || (t is not null && (t.Record[PodFightRecord.Side] == c.Record[PodFightRecord.Side]
-                                           || t.Record[PodFightRecord.InPlay] == 0 || !CanTarget(own, t, c))))
+        if (forceNew || (t is not null && (t.PoolsRecord[PodFightRecord.Side] == c.PoolsRecord[PodFightRecord.Side]
+                                           || t.PoolsRecord[PodFightRecord.InPlay] == 0 || !CanTarget(own, t, c))))
             rec.Other = null;
         bool found = rec.Other is not null, pass = false, lastPass = false;
         while (!found && !lastPass)
@@ -101,6 +101,13 @@ public sealed partial class PodAim
             if (pass && !forceNew)
                 SetIgnoreObstacles(true);
             var list = NearListSeam?.Invoke(c, range, own) ?? NearList(c, range, own);
+            if (Fight.Dqk)
+            {
+                found = SearchListDqk(c, rec, list, own, relaxed); // PodAim.Dqk.cs
+                lastPass = pass;
+                pass = true;
+                continue;
+            }
             byte left = (byte)list.Count, count = left;
             byte k = 0;
             if (left != 0)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using GoldBox.Core.Sound;
+using GoldBox.Data.Module.Dqk;
 using GoldBox.Data.Por;
 
 namespace GoldBox.Tools;
@@ -244,7 +245,13 @@ public static class SoundCommands
         }
         Console.WriteLine($"{(player.Playing ? "still playing" : "ended")} at {samples.Count / (double)channels / rate:F2} s");
         player.Stop();
-        using var outFile = File.Create(a[1]);
+        WriteWav(a[1], rate, channels, samples);
+        return 0;
+    }
+
+    private static void WriteWav(string path, int rate, int channels, List<short> samples)
+    {
+        using var outFile = File.Create(path);
         using var w = new BinaryWriter(outFile);
         w.Write("RIFF"u8);
         w.Write(36 + samples.Count * 2);
@@ -260,7 +267,89 @@ public static class SoundCommands
         w.Write(samples.Count * 2);
         foreach (var v in samples)
             w.Write(v);
-        return 0;
+    }
+
+    /// <summary>
+    /// dqk-sound: The Dark Queen of Krynn's sound word WORD (docs/re/sound.md section 16) through <see cref="DqkSoundUnit"/> as a 16-bit
+    /// mono WAV: a song (32..39) on the AdLib (default), the Tandy or the speaker until it ends or <c>--seconds</c>, or a digitized
+    /// effect (3..15) at its own rate.
+    /// <code>
+    ///   dqk-sound GAMEDIR OUT.wav WORD [--tandy|--adlib|--speaker] [--seconds S] [--rate HZ]
+    /// </code>
+    /// </summary>
+    public static int DqkSoundRender(string[] a)
+    {
+        if (a.Length < 3)
+        {
+            Console.Error.WriteLine("usage: dqk-sound GAMEDIR OUT.wav WORD [--tandy|--adlib|--speaker] [--seconds S] [--rate HZ]");
+            return 2;
+        }
+        int word = int.Parse(a[2], CultureInfo.InvariantCulture), rate = 44100;
+        double seconds = 120;
+        var device = AilMusicDevice.AdLib;
+        for (int i = 3; i < a.Length; i++)
+        {
+            switch (a[i])
+            {
+                case "--tandy": device = AilMusicDevice.Tandy; break;
+                case "--adlib": device = AilMusicDevice.AdLib; break;
+                case "--speaker": device = AilMusicDevice.Speaker; break;
+                case "--seconds": seconds = double.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                case "--rate": rate = int.Parse(a[++i], CultureInfo.InvariantCulture); break;
+                default: throw new ArgumentException("unknown option " + a[i]);
+            }
+        }
+        var module = Directory.CreateTempSubdirectory("goldbox-dqk-sound-").FullName;
+        try
+        {
+            DqkSound.Write(new GoldBox.Data.Dqk.DqkFiles(a[0]), new GoldBox.Data.Module.Por.PorImportReport(), rel =>
+            {
+                var path = Path.Combine(module, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                return path;
+            });
+            var output = new DqkRender(module, device, rate);
+            new DqkSoundUnit(output).Play(word);
+            if (output.Effect is { } effect)
+            {
+                WriteWav(a[1], effect.Rate, 1, [.. effect.Samples.Select(b => (short)((b - 128) << 8))]);
+                Console.WriteLine($"effect {word}: {effect.Samples.Length} samples at {effect.Rate} Hz");
+                return 0;
+            }
+            if (!output.Player.Playing)
+                throw new InvalidDataException($"word {word} plays nothing {output.Player.Failed}");
+            var buf = new float[rate / 100];
+            var samples = new List<short>();
+            while (samples.Count < seconds * rate && output.Player.Playing)
+            {
+                output.Player.Render(buf);
+                samples.AddRange(buf.Select(v => (short)Math.Round(Math.Clamp(v, -1f, 1f) * 32767)));
+            }
+            Console.WriteLine($"{(output.Player.Playing ? "still playing" : "ended")} at {samples.Count / (double)rate:F2} s");
+            WriteWav(a[1], rate, 1, samples);
+            return 0;
+        }
+        finally
+        {
+            Directory.Delete(module, recursive: true);
+        }
+    }
+
+    /// <summary>What one sound word starts, for <see cref="DqkSoundRender"/>.</summary>
+    private sealed class DqkRender(string module, AilMusicDevice device, int rate) : IDqkSoundOutput
+    {
+        private readonly List<DqkSong> _songs = DqkSound.Document(module)!.Songs;
+        public AilMusicPlayer Player { get; } = new(DqkSound.Music(module, device) ?? throw new InvalidDataException($"no {device} music"), device, rate);
+        public DigitizedEffect? Effect { get; private set; }
+        public bool Silent => false;
+        public bool SpeakerMusic => device == AilMusicDevice.Speaker;
+        public bool SharedDevice => false;
+        public bool StartSong(int song, int volume) => Player.Play(_songs[song].File, _songs[song].Sequence, volume);
+        public void StopSong() => Player.Stop();
+        public void MusicVolume(int percent) => Player.Volume(percent);
+        public void WaitForEffect() { }
+        public void WaitForSong() { }
+        public void PlayEffect(int effect) => Effect = DqkSound.Effects(module)[DqkSoundUnit.FirstEffect + effect];
     }
 
     private static SotsbMusicImage SotsbTitle(string gameDir)

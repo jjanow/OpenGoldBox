@@ -109,6 +109,7 @@ public class CokModule(GoldBox.Data.Games.IGameContent content, string? gameDir 
             Champions = hooks.Dkk ? w.Champions : null,
             AddFrom = w.AddFrom,
             CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
+            Qol = player.Qol,
             SaveSlots = w.Slots,
             Saves = player.Saves,
             SaveGame = (slot, party, g) => g is null ? texts.NotBuilt("SAVE") : player.SaveKrynn(slot, g, "menu"),

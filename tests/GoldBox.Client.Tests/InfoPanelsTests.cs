@@ -416,6 +416,48 @@ public class InfoPanelsGameTests
     }
 
     [PorFact]
+    public void The_combat_log_opens_on_every_device_and_holds_what_the_fight_printed()
+    {
+        Rig? r = null;
+        for (uint seed = 1; seed < 40 && r is null; seed++)
+            r = ToFight(seed, on: true);
+        Assert.NotNull(r);
+        using var _ = r!.Runner;
+        var v = r.Player.FightView;
+        for (int g = 0; g < 200 && v.Active && !(AtMainMenu(r) && v.Log.Entries.Any(e => e.Text.Contains("attacks", StringComparison.OrdinalIgnoreCase))); g++)
+            if (AtMainMenu(r))
+                Key(r, r.Runner.Pending is ChoiceRequest line && line.Items.Any(i => i.StartsWith('G')) ? Keys.G : Keys.E);
+            else
+                Press(r, GameAction.Confirm);
+        Assert.True(AtMainMenu(r));
+        Assert.All(v.Log.Entries, e => Assert.False(string.IsNullOrWhiteSpace(e.Text)));
+        // An attack is one line: the attacker, the word, the defender, and what came of it.
+        var hit = v.Log.Entries.First(e => e.Text.Contains("attacks", StringComparison.OrdinalIgnoreCase));
+        Assert.NotEqual("", hit.Name);
+        Assert.Contains(v.Fight!.List, c => hit.Text.Contains(c.NameInText, StringComparison.OrdinalIgnoreCase));
+        int kept = v.Log.Entries.Count;
+        void Opened()
+        {
+            Assert.IsType<CombatLogScreen>(Top(r)).Draw(new IndexedFrame(320, 200), r.Input);
+            Key(r, Keys.Escape);
+            Assert.IsType<ExploreScreen>(Top(r));
+            Assert.True(AtMainMenu(r));
+        }
+        Key(r, Keys.F4);
+        Opened();
+        Pad(r, Buttons.Start);
+        Opened();
+        Click(r, CombatScreen.PanelCol * 8 + 4, CombatView.MessageTop * 8 + 4);
+        Opened();
+        r.Host.Push(r.Screen.QuickMenuEntries().Single(e => e.Label == "COMBAT LOG").Open!()!);
+        Opened();
+        Assert.Equal(kept, v.Log.Entries.Count);
+        v.Log.Add("", 0, "the last fight's");
+        r.Player.Chooser.Attach(v.Fight!); // the next fight starts with none
+        Assert.Empty(v.Log.Entries);
+    }
+
+    [PorFact]
     public void The_party_hud_reads_the_party_and_the_programs_tables_without_writing()
     {
         var r = Start(1, on: true);

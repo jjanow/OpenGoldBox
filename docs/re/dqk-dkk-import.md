@@ -13,7 +13,8 @@ by where the character came from:
 - one character (0x352F8): the statistics 0x0A7C2 and the class values 0x624E1;
 - a whole Death Knights save (0x35D2F): NPCs (record byte 0x9B, bit 7) are thrown away; for the others 0x0A7C2, then 0x365F1 adds them to the party.
 
-Of these steps only the item count of 0x0A7C2 is ported, and NPCs are refused; the re-readying, the statistics and the class values are not `[?]`.
+Ported in `DqkCharacterLoad` (`Load` for one, `LoadParty` for a save) and, for the manager, `DqkDkkImport.Recalculations` (it needs Dark Queen's folder; without it
+the copied values stay). A whole save gets the class values too, which the program leaves out (original-bugs.md). Tests `DqkTransferTests`.
 
 ## 2. Record
 
@@ -50,12 +51,12 @@ An effect mapped to
   type table is the same in both games but for the class mask, and gives no armour (byte 6 has no bit 7, so 0x09E4E never looks at the item's plus). The
   name words come out as Dark Queen's own scroll has them. What differs from that scroll: plus 5 where it has 0, save bonus 0 where it has 1,
   weight 1 where it has 25, and spell 135 where it has 95. Using an item turns 95 into 135 itself (0x5ED25), so both cast the same. The cause is `[?]`;
-  nothing is changed.
+  nothing is changed. s236, tried in the original: neither form moves the AC, readied or used (community-issues.md DQK-B2).
 - Every other type number stays, though Dark Queen's type table has a row more at 54 and again at 73. The rows that mean something else there
   are 54-57 and 73 up; no item of Death Knights' templates, monsters or item lists has one of these types.
 - The program takes no items at all from a file of more than 16 (1,009 bytes or more: it shows an error; read, not run). Ours takes them.
 
 ## 5. Open `[?]`
 
-The recalculations and the re-readying of type 0x3A; whether an NPC can come in alone (0x352F8 doesn't test it); what makes
+Whether an NPC can come in alone (0x352F8 doesn't test it); what makes
 DQK-B2's scroll armour, and its cut-off name.

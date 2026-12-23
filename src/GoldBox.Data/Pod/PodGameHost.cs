@@ -166,7 +166,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
             p.WallAhead = PodExplore.Wall(map, script, (sbyte)p.X, (sbyte)p.Y, p.Facing);
     }
 
-    /// <summary>PROGRAM (PoD <c>tpov_0040:1f1f</c>): 0 the start menu (hook), 1 save to slot Z and quit, 2 quit.</summary>
+    /// <summary>PROGRAM (PoD <c>tpov_0040:1f1f</c>): 0 the start menu (hook), 1 save to slot Z and quit (Dark Queen: the ending film), 2 quit.</summary>
     public void Program(ushort program)
     {
         switch (program & 0xFF)
@@ -176,6 +176,9 @@ public sealed class PodGameHost(PodGame game) : IEclHost
                     start(game);
                 else
                     P.Refused("START MENU");
+                break;
+            case 1 when game.IsDqk:
+                P.Animation("ending"); // 0x3878B; no save, and the script goes on (0x328CF)
                 break;
             case 1:
                 H.AutoSave?.Invoke(game);
@@ -269,6 +272,8 @@ public sealed class PodGameHost(PodGame game) : IEclHost
         P.PrintReturn();
         P.PrintIn(line, false, 15);
         Core.Game.EffectHandlers.PodInflictDamage(member, dmg, null);
+        if (game.IsDqk && member.PoolsRecord[0x1ED] == 5)
+            member.PoolsRecord[0x1ED] = 4; // 0x41810: one left dying is only out cold
     }
 
     /// <summary>ADD EXP's can-train byte <c>tpov_00ec:38fa</c> (<see cref="Core.Game.PodTraining.CanTrain"/>, as the
@@ -280,7 +285,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
             _trainingTried = true;
             _training = PodProgram.TrainingFor(game.Content);
         }
-        return _training is { } t ? (t.CanTrain(member.Record) ? (byte)1 : (byte)0) : member[PodRecord.CanTrain];
+        return _training is { } t ? (t.CanTrain(member.Record) ? (byte)1 : (byte)0) : member.Pools[PodRecord.CanTrain];
     }
 
     private Core.Game.PodTraining? _training;
@@ -291,8 +296,20 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     public ushort? EncounterMenu(EclEncounterMenu menu) => null;
     public void LoadCharacter(ushort index) { }
     public void LoadMonster(ushort monster, ushort count, ushort picture) { }
-    public void SetupMonster(ushort monster, ushort distance, ushort picture) { }
-    public void Approach() { }
+    public void SetupMonster(ushort monster, ushort distance, ushort picture) => ShowEncounter();
+    public void Approach() => ShowEncounter();
+
+    /// <summary>The Dark Queen's encounter draw 0x40515 (Pools' <see cref="PodEncounterDraw"/>, which the VM ran just before): the sprite over
+    /// the 3D view while the enemies come nearer, then the close-up picture. Pools' own is not shown <c>[?]</c>.</summary>
+    private void ShowEncounter()
+    {
+        if (!game.IsDqk || game.Vm.PodLastEncounterDraw is not { } d)
+            return;
+        P.ViewSprite(d.SpriteDistance is { } frame ? (game.Vm.PodSetup.Sprite, frame) : null);
+        if (d.CloseUp)
+            P.ViewPicture(game.Vm.PodSetup.Picture, true);
+    }
+
     public void ClearMonsters() { }
     public ushort PartyStrength() => 0;
     public EclPartyCheck CheckParty(ushort field, ushort effect) => default;
@@ -304,7 +321,7 @@ public sealed class PodGameHost(PodGame game) : IEclHost
     public void AddNpc(ushort monster, ushort morale) { }
     // PoD tpov_006e:1aa3 the monster loader ADDNPC's tpov_006e:1e05 calls (PodNpcLoader.Load; MON1, the item pool)
     public EclCharacter? CreateNpc(ushort monster) =>
-        Core.Game.PodNpcLoader.Load(game.Content.Monster(1, monster), game.Recalc is { } r ? r.D : null);
+        game.IsDqk ? game.DqkCreature(monster) : Core.Game.PodNpcLoader.Load(game.Content.Monster(1, monster), game.Recalc is { } r ? r.D : null);
     public (ushort Slot, ushort Character)? Spell(ushort spell) => null;
     public void Protect(ushort address) { }
     /// <summary>The copy protection PoD tpov_0049:00f4 (a journal word asked; called by the main program root:0000 at

@@ -191,7 +191,10 @@ public sealed class GameModule : IGameContent
             return null;
         // Dark Queen's maps have their own size and one-bit barriers; every other program reads 16 × 16.
         if (Game == GameProfiles.Dqk)
-            return new AreaMap(PorModuleCodec.MapPlanes(m), m.Width, m.Height, id) { OneBitBarriers = true };
+            return new AreaMap(PorModuleCodec.MapPlanes(m), m.Width, m.Height, id)
+            {
+                OneBitBarriers = true, Header = m.Raw?.Header ?? [],
+            };
         return m is { Width: AreaMap.Size, Height: AreaMap.Size } ? new AreaMap(PorModuleCodec.MapPlanes(m), id)
             : throw new FormatException($"map {id} is {m.Width} × {m.Height}: {Game.Title}'s maps are 16 × 16");
     }
@@ -254,7 +257,7 @@ public sealed class GameModule : IGameContent
         // PoD's ITEMS and DQK's ITEMS.DAT have no header (2048 bytes, type 0 at offset 0: tpov_0079:0837 reads it whole into DS:94D6)
         var table = Game == GameProfiles.Pod || Game == GameProfiles.Dqk ? new BaseItemTable(f) : BaseItemTable.FromItemsFile(f);
         return Game == GameProfiles.Sotsb ? table.WithSotsbTypes() : // SotSB's arrow, bolt and scroll types
-            Game == GameProfiles.Pod ? table.WithPodTypes() :
+            Game == GameProfiles.Pod || Game == GameProfiles.Dqk ? table.WithPodTypes() :
             Game == GameProfiles.Cok || Game == GameProfiles.Dkk ? table.WithCokTypes() : table; // PoD's: SotSB's and the second bolt type 0x4A
     }
 

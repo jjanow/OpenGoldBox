@@ -31,9 +31,9 @@ public sealed partial class PodAi
             return;
         bool done = false;
         bool skip = (Cb(c, RawMovement) >> 1) <= 0 || (sbyte)Cb(c, RawInitiative) <= 0;
-        if (!skip && c[Npc] >= 0x80 && HostileHp > Morale + D(100) && c[Side] != 1)
+        if (!skip && c.Pools[Npc] >= 0x80 && HostileHp > Morale + D(100) && c.Pools[Side] != 1)
             skip = true;
-        if (!skip && Cb(c, RawFleeing) == 0 && c[Class] == 5)
+        if (!skip && Cb(c, RawFleeing) == 0 && c.Pools[Class] == 5)
             skip = true;
         if (skip)
         {
@@ -51,7 +51,7 @@ public sealed partial class PodAi
             SetCb(c, RawStepRow, D(2));
             byte f = PartyFacing;
             int d = (byte)(f - (((f + 2) % 4) >> 1) + 1);
-            if (c[Side] == 0)
+            if (c.Pools[Side] == 0)
                 d = (byte)(d + 4);
             dir = (byte)(d % 8);
         }
@@ -103,17 +103,17 @@ public sealed partial class PodAi
             done = true;
         if (done)
             return;
-        StepSeen = (byte)(Attacking != 0 || Calls.Seen(c) || c[Side] == 0 ? 1 : 0);
+        StepSeen = (byte)(Attacking != 0 || Calls.Seen(c) || c.Pools[Side] == 0 ? 1 : 0);
         Calls.Face(c, newDir);
         Calls.Move(c, Cb(c, RawFacing));
-        if (c[InPlay] == 0)
+        if (c.Pools[InPlay] == 0)
         {
             EndActions(c);
             return;
         }
         if (Cb(c, RawMovement) > 0)
             Calls.AfterMove(c, Cb(c, RawFacing));
-        if (c[InPlay] == 0 || Calls.Helpless(c))
+        if (c.Pools[InPlay] == 0 || Calls.Helpless(c))
             EndActions(c);
         Calls.Terrain(c);
     }
@@ -144,7 +144,7 @@ public sealed partial class PodAi
         int loops = 0;
         bool cont = true, done = false;
         Calls.Trigger(c, 0x0E);
-        if (c[Side] == 0 && Calls.PartyHolds())
+        if (c.Pools[Side] == 0 && Calls.PartyHolds())
             SetCb(c, RawInitiative, 0);
         if (Cb(c, RawInitiative) == 0)
             cont = false;
@@ -171,7 +171,7 @@ public sealed partial class PodAi
             if (range is 0 or 0xFF)
                 range = 1;
             var target = Target(c);
-            if (target is not null && (target[InPlay] == 0 || target[Side] == 0))
+            if (target is not null && (target.Pools[InPlay] == 0 || target.Pools[Side] == 0))
                 target = null;
             if (target is not null && Calls.CanTarget(c, target, false))
             {
@@ -199,7 +199,7 @@ public sealed partial class PodAi
                 else
                 {
                     target = list[D((byte)list.Count) - 1];
-                    if (Calls.Ranged(c) && !Calls.Thrown(c) && Calls.Near(c, 1, false).Count > 0)
+                    if (Calls.Ranged(c) && !Calls.Thrown(c) && (Calls.Near(c, 1, false).Count > 0 || Fight.DqkUnderWater))
                     {
                         Ready(c, Target(c));
                         done = true;
@@ -223,7 +223,7 @@ public sealed partial class PodAi
             }
             if (Calls.Attack(c, target, ammo))
                 cont = false;
-            else if (target[InPlay] == 0)
+            else if (target.Pools[InPlay] == 0)
                 done = true;
         }
         return !cont;
@@ -279,22 +279,25 @@ public sealed partial class PodAi
             p = (byte)(p + (B(BaseItemTable.RateOfFire) - 1) * 2);
         if (B(1) <= 1)
             p = (byte)(p + 3);
-        if (c[Hands] + B(1) > 3)
+        if (c.Pools[Hands] + B(1) > (Fight.Dqk ? 2 : 3)) // Dark Queen 0x2F081: a hand fewer, and no test of alignment or kind
             p = 0;
-        if (item[0x3E] == 0x84 && (item[0x3D] & 0xF) != c[Alignment])
+        if (!Fight.Dqk && item[0x3E] == 0x84 && (item[0x3D] & 0xF) != c.Pools[Alignment])
             p = 0;
-        if (item[0x3D] == 0x53)
+        if (!Fight.Dqk && item[0x3D] == 0x53)
             p = 0;
         if (item[0x36] != 0)
             p = 0;
         if ((B(7) <= 1 && g.Halve42) || (B(7) > 0x7F && g.Halve43))
             p = (byte)(p >> 1);
+        int against = Fight.Dqk ? (byte)plus : plus; // hers is unsigned: a cursed -1 passes for the best
         if ((flags & 0x18) != 0)
         {
-            if (plus < g.MissilePlus)
+            if (against < g.MissilePlus)
                 p = 0;
         }
-        else if (plus < g.Plus)
+        else if (against < g.Plus)
+            p = 0;
+        if (B(BaseItemTable.Range) > 1 && Fight.DqkUnderWater)
             p = 0;
         WorthLogged?.Invoke(item, p);
         return p;
@@ -322,17 +325,17 @@ public sealed partial class PodAi
     {
         var g = TargetGuard(target);
         if (Calls.Readied(c, PodReadied.Weapon) is { } w0)
-            c[Hands] = (byte)(c[Hands] - Row(w0, 1));
+            c.Pools[Hands] = (byte)(c.Pools[Hands] - Row(w0, 1));
         if (Calls.Readied(c, PodReadied.OffHand) is { } o0)
-            c[Hands] = (byte)(c[Hands] - Row(o0, 1));
+            c.Pools[Hands] = (byte)(c.Pools[Hands] - Row(o0, 1));
         byte[]? ranged = null, melee = null, shield = null;
         byte rangedP = 1, shieldP = 0;
-        byte meleeP = (byte)(c[NaturalDice] * c[NaturalSides]);
-        if ((sbyte)c[NaturalBonus] > 0)
-            meleeP = (byte)(meleeP + (sbyte)c[NaturalBonus] * 2);
+        byte meleeP = (byte)(c.Pools[NaturalDice] * c.Pools[NaturalSides]);
+        if ((sbyte)c.Pools[NaturalBonus] > 0)
+            meleeP = (byte)(meleeP + (sbyte)c.Pools[NaturalBonus] * 2);
         foreach (var it in c.Items)
         {
-            bool usable = (Row(it, 13) & c[ClassMask]) != 0;
+            bool usable = (Row(it, 13) & c.Pools[ClassMask]) != 0;
             byte flags = Row(it, BaseItemTable.Flags);
             if (Row(it, BaseItemTable.Slot) == 0 && usable)
             {
@@ -374,7 +377,7 @@ public sealed partial class PodAi
                     ammo = Calls.Readied(c, PodReadied.Bolts);
             }
         }
-        bool hasAmmo = ammo is not null || fl == 0x0A;
+        bool hasAmmo = ammo is not null || (fl == 0x0A && !Fight.DqkUnderWater);
         var chosen = ranged is null || rangedP <= meleeP >> 1 || !hasAmmo || (!thrown && Calls.Near(c, 1, false).Count > 0)
             ? melee : ranged;
         bool changed = false;
@@ -385,7 +388,7 @@ public sealed partial class PodAi
                 Calls.Toggle(c, weapon);
             Calls.Recalc(c);
             if (Calls.Readied(c, PodReadied.OffHand) is { } off && off[0x36] == 0)
-                c[Hands] = (byte)(c[Hands] - Row(off, 1));
+                c.Pools[Hands] = (byte)(c.Pools[Hands] - Row(off, 1));
             if (chosen is not null)
                 Calls.Toggle(c, chosen);
             changed = true;
@@ -394,9 +397,9 @@ public sealed partial class PodAi
         Calls.AttacksLeft(c);
         var offHand = Calls.Readied(c, PodReadied.OffHand);
         bool change = !(offHand is not null && (ReferenceEquals(offHand, shield) || offHand[0x36] != 0));
-        if (c[Hands] < 3)
+        if (c.Pools[Hands] < 3)
         {
-            if (c[Hands] < 2 && change)
+            if (c.Pools[Hands] < 2 && change)
             {
                 if (offHand is not null)
                     Calls.Toggle(c, offHand);

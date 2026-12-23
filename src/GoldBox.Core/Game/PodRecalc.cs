@@ -17,7 +17,7 @@ namespace GoldBox.Core.Game;
 /// Each routine works on a record and its item and effect lists, so the import's <see cref="PodImportedCharacter"/>
 /// and the VM's <see cref="EclCharacter"/> share it.
 /// </summary>
-public sealed class PodRecalc
+public sealed partial class PodRecalc
 {
     /// <summary>DS offsets the routines read (docs/re/pod-program-tables.md section 4).</summary>
     public const int Thac0 = 0x6D18, ClassItemBits = 0x6DB2, NameLevels = 0x6DC9, ThiefBase = 0x6DDB, ThiefRace = 0x6E73,
@@ -32,7 +32,15 @@ public sealed class PodRecalc
 
     /// <summary>The data segment (<paramref name="ds"/> copied from offset 0, the rest zero). The ITEMS table must be at
     /// DS:94D6 already (<see cref="WithItems"/>).</summary>
-    public PodRecalc(ReadOnlySpan<byte> ds) => ds[..Math.Min(ds.Length, _ds.Length)].CopyTo(_ds);
+    /// <param name="tables">Where the tables lie; null = Pools'.</param>
+    public PodRecalc(ReadOnlySpan<byte> ds, PodTables? tables = null)
+    {
+        ds[..Math.Min(ds.Length, _ds.Length)].CopyTo(_ds);
+        T = tables ?? PodTables.Pod;
+    }
+
+    /// <summary>Where this segment's level and thief tables lie.</summary>
+    public PodTables T { get; }
 
     /// <summary>A segment from the program's DS image with the <c>ITEMS</c> file's 2048 bytes put at DS:94D6, as
     /// PoD's start-up <c>tpov_0079:0837</c> loads them.</summary>
@@ -55,7 +63,7 @@ public sealed class PodRecalc
 
     private sbyte DexAdjustment(byte dexterity, int skill)
     {
-        sbyte v = (sbyte)D(ThiefDex + dexterity * 5 + skill);
+        sbyte v = (sbyte)D(T.ThiefDex + dexterity * 5 + skill);
         return ThiefDexAsProgram ? v : LevelStatsTables.MendThiefDex(dexterity, skill, v);
     }
 
@@ -88,7 +96,7 @@ public sealed class PodRecalc
 
     /// <summary>PoD's training tables (<see cref="PodTraining"/>: the experience PoD <c>tpov_0102:12d1</c>) on this
     /// data segment.</summary>
-    public PodTraining Training() => new(_ds);
+    public PodTraining Training() => new(_ds, T);
 
     private byte Item(int type, int k) => D(ItemTable + type * 16 + k);
 
@@ -100,7 +108,7 @@ public sealed class PodRecalc
 
     /// <summary>The 13 equipment slots (0x1AB + 4k) <see cref="Stat"/> last built for <paramref name="record"/>: the
     /// item nodes (all null before a stat pass).</summary>
-    public byte[]?[] Equipment(byte[] record) => _equipment.TryGetValue(record, out var eq) ? eq : new byte[]?[13];
+    public byte[]?[] Equipment(PodRecordView record) => _equipment.TryGetValue(record.Bytes, out var eq) ? eq : new byte[]?[13];
 
     // ---- tpov_00e2:186e, the ability recalculation ----------------------------------------------------------------
 
@@ -133,7 +141,7 @@ public sealed class PodRecalc
     /// Charisma 0x1B = 0x1A + effect 0x0E's +3. Modes 1, 2: Intelligence / Wisdom = the permanent, 3 under effect 0x44.
     /// Mode 3 stores nothing. No item raises Constitution, Intelligence, Wisdom, Dexterity or Charisma in PoD.
     /// </summary>
-    public void Abilities(byte[] r, List<byte[]> items, List<byte[]> effects, byte mode)
+    public void Abilities(PodRecordView r, List<byte[]> items, List<byte[]> effects, byte mode)
     {
         byte cur = r[(0x10 + (sbyte)mode * 2) & 0xFFFF];     // bp-1
         byte cand = 0, candExc = 0;                           // bp-2, bp-4
@@ -187,7 +195,7 @@ public sealed class PodRecalc
                         cand = (byte)(cand + cur);
                         if (cand > 0x12)
                         {
-                            if (r[0x153] != 0 || r[0x154] != 0 || r[0x155] != 0)
+                            if (r[0x153] != 0 || r[0x154] != 0 || r[0x155] != 0 || (Dqk && r[0x152] != 0)) // Dark Queen: the knight too
                             {
                                 candExc = (byte)((cand - 0x12) * 10 + r[0x1C]);
                                 if (candExc > 100)
@@ -228,11 +236,11 @@ public sealed class PodRecalc
     }
 
     /// <summary>186e's mode 4 (PoD <c>tpov_00e2:1a53</c>–<c>:1bf8</c>); null bonus = the divide by zero.</summary>
-    private void Constitution(byte[] r, List<byte[]> items, List<byte[]> effects, byte con)
+    private void Constitution(PodRecordView r, List<byte[]> items, List<byte[]> effects, byte con)
     {
         if (ConstitutionHitPoints(r, con) is not { } acc)
             return; // PoD :1b2a divides by zero (no current class level): a run-time error; the record is left as it is
-        if (_owners.TryGetValue(r, out var who))
+        if (_owners.TryGetValue(r.Bytes, out var who))
         {
             // the record's character: HP through its int properties (wide-hp.md section 3), the program's sums in bytes
             // (not RebuildHp: by the difference between the two Constitutions, as CotabAbilities, original bug fixed s235)
@@ -267,18 +275,18 @@ public sealed class PodRecalc
     /// paladin, ranger: Con 15..19 → Con − 14 a level, 20 → 5, 21..23 → 6, 24..25 → 7; the rest: 15 → 1, 16 and
     /// above → 2. Null with no current level (the program's divide by zero).
     /// </summary>
-    public byte? ConstitutionHitPoints(byte[] r, byte con)
+    public byte? ConstitutionHitPoints(PodRecordView r, byte con)
     {
         byte acc = 0;
         int count = 0;
         void Add(byte n, int cls)                             // PoD tpov_00e2:177c
         {
-            byte name = D(NameLevels + cls);
+            byte name = D(T.NameLevels + cls);
             if (name <= n)
                 n = (byte)(name - 1);
-            if (cls == 4)
+            if (cls == 4 || (Dqk && cls == 1))                // Dark Queen 0x089FE: the knight as the ranger
                 n++;
-            if (cls is 2 or 3 or 4)
+            if (cls is 2 or 3 or 4 || (Dqk && cls == 1))
             {
                 if (con is >= 0x0F and <= 0x13)
                     acc += (byte)((con - 0x0E) * n);
@@ -302,9 +310,9 @@ public sealed class PodRecalc
             if (n == 0)
                 continue;
             count++;
-            if (D(NameLevels + i) < n)
-                n = D(NameLevels + i);
-            if (r[0xAD] == 5)
+            if (D(T.NameLevels + i) < n)
+                n = D(T.NameLevels + i);
+            if (r.IsHuman || Dqk)                             // Dark Queen asks no race
             {
                 if (n > r[0x139])
                     Add((byte)(n - r[0x139]), i);
@@ -330,7 +338,7 @@ public sealed class PodRecalc
     }
 
     /// <summary>PoD <c>tpov_00e2:0104(nil, id, record)</c> on a record with its lists (<see cref="RemoveEffect(EclCharacter, byte)"/>).</summary>
-    public void RemoveEffect(byte[] r, List<byte[]> items, List<byte[]> effects, byte id)
+    public void RemoveEffect(PodRecordView r, List<byte[]> items, List<byte[]> effects, byte id)
     {
         int k = effects.FindIndex(e => e[0] == id);
         if (k < 0)
@@ -338,16 +346,21 @@ public sealed class PodRecalc
         var node = effects[k];
         if (node[4] != 0)
         {
-            if (UndoHandler is { } h && _owners.TryGetValue(r, out var owner))
+            if (UndoHandler is { } h && _owners.TryGetValue(r.Bytes, out var owner))
                 h(owner, node);
             else
-                Undo?.Invoke(r, node);
+                Undo?.Invoke(r.Bytes, node);
         }
         effects.Remove(node);
         if (id == 0x0E)
             Abilities(r, items, effects, 5);
         if (id is 0x0C or 0x26)
             Abilities(r, items, effects, 0);
+        if (Dqk && id == 0x44)                                // 0x06E6D
+        {
+            Abilities(r, items, effects, 1);
+            Abilities(r, items, effects, 2);
+        }
     }
 
     // ---- tpov_00ec:0ebf, the stat recalculation ------------------------------------------------------------------
@@ -370,7 +383,7 @@ public sealed class PodRecalc
     /// at least the base), rear AC 0x1F3 = armour + other + ring + slot 7 − 2. <paramref name="partyModifier"/> is the
     /// global byte 0x1B of DS:87F8's area.
     /// </summary>
-    public void Stat(byte[] r, List<byte[]> items, List<byte[]> effects, sbyte partyModifier)
+    public void Stat(PodRecordView r, List<byte[]> items, List<byte[]> effects, sbyte partyModifier)
     {
         var eq = new byte[]?[13];
         r[0x1A6] = 0;
@@ -403,8 +416,8 @@ public sealed class PodRecalc
             r[0x1DF] = (byte)(r[0x1DF] + Item(it[0x2E], 1));
         }
         ReadiedWeight = readied;
-        _equipment.AddOrUpdate(r, eq);
-        Array.Clear(r, 0x1AB, 52); // the far pointers: the port keeps them in Equipment
+        _equipment.AddOrUpdate(r.Bytes, eq);
+        r.Clear(0x1AB, 52); // the far pointers: the port keeps them in Equipment
         for (int k = 0; k < 3; k++)
             total += (ushort)(r[0x14B + 2 * k] | r[0x14C + 2 * k] << 8);
         r[0x1E1] = (byte)total;
@@ -438,7 +451,7 @@ public sealed class PodRecalc
         {
             if (f[3] > 0)
                 f[3] = 0;
-            if (f[4] > 0)
+            if (f[4] > 0 && !(Dqk && eq[7] is { } cloak && cloak[0x2E] == 0x3A)) // Dark Queen's protective cloaks (0x0A7C2)
                 f[4] = 0;
         }
         byte move = Movement(r, items, effects, partyModifier);
@@ -453,7 +466,7 @@ public sealed class PodRecalc
     /// bonus <c>:1560</c> for table flag 2), damage 0x1FA = the table's +11 (+ the Strength bonuses for flag 4), the
     /// plus (+ the bolt's for a flag above 0x7F, + the arrow's for flag 1) on damage; on THAC0 too, + 1 for an elf (race
     /// 0) with type 0x12, 0x13 or 0x16..0x1A; the dice 0x1F6 / 0x1F8 = the table's +9 / +10.</summary>
-    private void Weapon(byte[] r, byte[]?[] eq)
+    private void Weapon(PodRecordView r, byte[]?[] eq)
     {
         if (eq[0] is not { } w)
             return;
@@ -474,8 +487,10 @@ public sealed class PodRecalc
         if ((flags & 1) != 0 && eq[11] is { } arrow)
             plus = (byte)(plus + arrow[0x32]);
         r[0x1FA] = (byte)(r[0x1FA] + plus);
-        if (r[0xAD] == 0 && w[0x2E] is (> 0x15 and < 0x1B) or 0x13 or 0x12)
+        if (r.IsElf && (w[0x2E] is (> 0x15 and < 0x1B) or 0x13 or 0x12 || (Dqk && w[0x2E] is 0x15 or 0x1B))) // Dark Queen 0x09BF6: two types more
             plus++;
+        if (Dqk && r[0xAD] == 5 && w[0x2E] == 0x43)           // a kender's hoopak
+            plus += 2;
         r[0x1F1] = (byte)(r[0x1F1] + plus);
         r[0x1F6] = Item(t, 9);
         r[0x1F8] = Item(t, 10);
@@ -484,7 +499,7 @@ public sealed class PodRecalc
     /// <summary>PoD <c>tpov_00ec:0226(item, record)</c>: body armour (table slot 2) sets the movement 0x1FD by its weight
     /// +0x37: below 0x97 the base 0x137, up to 399 → 9, more → 6; + 3 when its plus +0x32 is not 0 and the value is
     /// below 10.</summary>
-    private void ArmourMove(byte[] r, byte[] it)
+    private void ArmourMove(PodRecordView r, byte[] it)
     {
         if (Item(it[0x2E], 0) != 2)
             return;
@@ -498,7 +513,7 @@ public sealed class PodRecalc
     /// plus; AC 0 → ring slot 9: the highest plus; slot 7: the plus; else the other part + plus; and 0x1E0 + the item's
     /// +0x33; else the armour part when higher (a positive plus on body armour, slot 2, sets the flag that drops the
     /// positive ring and slot-7 parts).</summary>
-    private void Armour(byte[] r, byte[] it, sbyte[] f, ref bool magic)
+    private void Armour(PodRecordView r, byte[] it, sbyte[] f, ref bool magic)
     {
         int t = it[0x2E];
         byte ac = Item(t, 6);
@@ -537,7 +552,7 @@ public sealed class PodRecalc
     /// (byte shifts). DS:A7D4 = that; on the party side (0x1EF = 0) plus the signed <paramref name="partyModifier"/>, at
     /// least 1; then doubled into a byte, returned.
     /// </summary>
-    public byte Movement(byte[] r, List<byte[]> items, List<byte[]> effects, sbyte partyModifier)
+    public byte Movement(PodRecordView r, List<byte[]> items, List<byte[]> effects, sbyte partyModifier)
     {
         r[0x1FD] = r[0x137];
         foreach (var it in items)
@@ -559,12 +574,16 @@ public sealed class PodRecalc
         if (r[0x1EF] == 0)
             m = m + partyModifier < 1 ? (byte)1 : (byte)(m + partyModifier);
         MovementCell = (byte)(m << 1);
+        if (Dqk && UnderWater?.Invoke() == true && Find(effects, 150) is null)
+            MovementCell /= 3;
+        if (Dqk && Find(effects, 178) is not null)
+            MovementCell = 0;
         return MovementCell;
     }
 
     /// <summary>PoD <c>tpov_00ec:15e2</c>, the strength code from 0x11 / 0x1C (<see cref="Carrying.StrengthCode"/>'s
     /// rule; Str above 25 or an exceptional value above 100 reads a stray stack byte: rule (b), 0 here).</summary>
-    public static int StrengthCode(byte[] r) => r[0x11] switch
+    public static int StrengthCode(PodRecordView r) => r[0x11] switch
     {
         <= 17 => r[0x11],
         18 => r[0x1C] switch
@@ -582,7 +601,7 @@ public sealed class PodRecalc
     };
 
     /// <summary>PoD <c>tpov_00ec:167a</c>: the to-hit bonus of Strength (no strength flag in PoD).</summary>
-    public static sbyte StrHit(byte[] r) => StrengthCode(r) switch
+    public static sbyte StrHit(PodRecordView r) => StrengthCode(r) switch
     {
         >= 1 and <= 3 => -3,
         4 or 5 => -2,
@@ -596,7 +615,7 @@ public sealed class PodRecalc
     };
 
     /// <summary>PoD <c>tpov_00ec:1712</c>: the damage bonus of Strength.</summary>
-    public static sbyte StrDamage(byte[] r) => StrengthCode(r) switch
+    public static sbyte StrDamage(PodRecordView r) => StrengthCode(r) switch
     {
         1 or 2 => -2,
         >= 3 and <= 5 => -1,
@@ -610,7 +629,11 @@ public sealed class PodRecalc
     // ---- tpov_0102:02f5, the class recalculation -----------------------------------------------------------------
 
     /// <summary>PoD <c>tpov_0102:02f5</c> on <paramref name="c"/>.</summary>
-    public void Class(EclCharacter c) => Class(c.Record, c.Items);
+    public void Class(EclCharacter c)
+    {
+        _owners.AddOrUpdate(c.Record, c);
+        Class(c.Record, c.Items);
+    }
 
     /// <summary>
     /// The class recalculation for a host that holds a fresh copy of the record: the program keeps the equipment slots
@@ -632,9 +655,9 @@ public sealed class PodRecalc
     /// <summary>PoD <c>tpov_0102:1276(class, record)</c>: the class's effective level, the current 0x151 + k or, while
     /// the dual class's old classes are active (<see cref="PodTraining.DualClassActive"/>), the old 0x158 + k when
     /// higher.</summary>
-    public static byte Level(byte[] r, int k)
+    public static byte Level(PodRecordView r, int k)
     {
-        byte old = PodTraining.DualClassActive(r) ? r[0x158 + k] : (byte)0;
+        byte old = !r.IsDqk && PodTraining.DualClassActive(r) ? r[0x158 + k] : (byte)0; // Dark Queen 0x0BE14: the present level alone
         return Math.Max(r[0x151 + k], old);
     }
 
@@ -647,14 +670,19 @@ public sealed class PodRecalc
     /// <see cref="Stat"/>) whose table +13 shares no bit with it and whose +0x36 is 0 unreadied. With the dual class's
     /// old classes active the attack rate again from the old levels and the thief skills when an old thief level is set.
     /// </summary>
-    public void Class(byte[] r, List<byte[]> items)
+    public void Class(PodRecordView r, List<byte[]> items)
     {
+        if (Dqk)
+        {
+            ClassDqk(r, items); // PodRecalc.Dqk.cs
+            return;
+        }
         r[0xAC] = 0;
         for (int k = 0; k < 7; k++)
         {
             byte lv = Level(r, k);
             int idx = lv < 0x16 ? lv : 0x15;
-            byte t = D(Thac0 + k * 0x16 + idx);
+            byte t = D(T.Thac0 + k * 0x16 + idx);
             if (r[0xAC] < t)
                 r[0xAC] = t;
             if (r[0x138] < lv)
@@ -681,7 +709,7 @@ public sealed class PodRecalc
         r[0x17B] = 0;
         for (int k = 0; k < 7; k++)
             if (r[0x151 + k] != 0 || (r[0x158 + k] != 0 && r[0x158 + k] < r[0x138]))
-                r[0x17B] = (byte)(r[0x17B] + D(ClassItemBits + k));
+                r[0x17B] = (byte)(r[0x17B] + D(T.ClassItemBits + k));
         foreach (var it in Equipment(r))
             if (it is not null && (Item(it[0x2E], 13) & r[0x17B]) == 0 && it[0x36] == 0)
                 it[0x34] = 0;
@@ -717,9 +745,9 @@ public sealed class PodRecalc
     /// table DS:651A (class byte 0: cleric, 1 druid, 2 magic-user; byte 1 its level) whose level has a slot becomes known
     /// (0xB2 + id := 1). Then each readied item with +0x3E = 0x81 doubles magic-user slot 5 (0x193).
     /// </summary>
-    private void Slots(byte[] r, List<byte[]> items)
+    private void Slots(PodRecordView r, List<byte[]> items)
     {
-        Array.Clear(r, 0x17D, 0x1B);
+        r.Clear(0x17D, 0x1B);
         for (int k = 0; k < 7; k++)
         {
             byte lv = Level(r, k);
@@ -767,7 +795,7 @@ public sealed class PodRecalc
     /// <summary>The known-spell pass after a class's slots (PoD <c>tpov_0102:0068</c>–<c>:00b0</c> and its copies):
     /// <paramref name="cleric"/> (≥ 0) the slot base of class-0 spells (cleric), else <paramref name="druid"/> /
     /// <paramref name="mage"/> the bases of class 1 / 2 (the ranger's).</summary>
-    private void Learn(byte[] r, int cleric, int mage)
+    private void Learn(PodRecordView r, int cleric, int mage)
     {
         for (int id = 1; id <= 0x7E; id++)
         {
@@ -783,7 +811,7 @@ public sealed class PodRecalc
     /// <summary>PoD <c>tpov_0102:0594</c>: the cleric slots 0x17D..0x183 = DS:71D4 + level × 9 + 1..7 (level capped at
     /// 29); Wisdom 0x15 above 12, 13 → +1 each to slot 1 (when set), 14, 15 → slot 2, 16 → slot 3, 17 → slot 4; Wisdom
     /// below 17 clears slot 6, below 18 slot 7.</summary>
-    private void ClericSlotsOf(byte[] r)
+    private void ClericSlotsOf(PodRecordView r)
     {
         byte lv = Level(r, 0);
         if (lv == 0)
@@ -812,7 +840,13 @@ public sealed class PodRecalc
     }
 
     /// <summary>PoD <c>tpov_0102:0594</c> alone on <paramref name="c"/> (Create's cleric slots).</summary>
-    public void ClericSlotsOf(EclCharacter c) => ClericSlotsOf(c.Record);
+    public void ClericSlotsOf(EclCharacter c)
+    {
+        if (Dqk)
+            DqkClericSlots(c.Record);
+        else
+            ClericSlotsOf(c.Record);
+    }
 
     /// <summary>PoD <c>tpov_0102:0738</c> alone on <paramref name="c"/> (Create's saves).</summary>
     public void SavesOf(EclCharacter c) => SavesOf(c.Record, c.Items);
@@ -824,7 +858,7 @@ public sealed class PodRecalc
     /// save over the classes with a level (capped at 21); for the first save, after each class: a readied magic item of
     /// kind 6 adds the Constitution bonus (4..6 → 1, 7..10 → 2, 11..13 → 3, 14..17 → 4, 18 → 5), and Constitution 19..25
     /// adds 1, 1, 2, 2, 3, 3, 4 (both per class, as the program).</summary>
-    public void SavesOf(byte[] r, List<byte[]> items)
+    public void SavesOf(PodRecordView r, List<byte[]> items)
     {
         bool dwarfish = false;
         foreach (var it in items)
@@ -844,13 +878,13 @@ public sealed class PodRecalc
                     continue;
                 if (lv > 0x15)
                     lv = 0x15;
-                byte v = D(Saves + k * 0x69 + lv * 5 + s);
+                byte v = D(T.Saves + k * T.SaveStride + lv * 5 + s);
                 if (v < r[0x132 + s])
                     r[0x132 + s] = v;
                 if (s != 0)
                     continue;
                 byte con = r[0x19];
-                if (dwarfish)
+                if (dwarfish || (Dqk && r[0xAD] is 3 or 4 or 5))  // Dark Queen: dwarves and kender without an item
                     r[0x132] += (byte)(con switch
                     {
                         >= 4 and <= 6 => 1,
@@ -875,7 +909,7 @@ public sealed class PodRecalc
     /// <summary>PoD <c>tpov_0102:0970</c>: the eight thief skills 0x13B..0x142 at the thief level (capped at 18): DS:6DDB
     /// + level × 8 + skill plus the race's DS:6E73 + race × 8 + skill (signed; a negative one larger than the base gives
     /// 0), plus for skills 1..5 the Dexterity's DS:6E76 + Dex × 5 + skill.</summary>
-    public void ThiefSkills(byte[] r)
+    public void ThiefSkills(PodRecordView r)
     {
         byte lv = Level(r, 6);
         if (lv > 0x12)
@@ -883,8 +917,8 @@ public sealed class PodRecalc
         int race = (sbyte)r[0xAD] * 8;
         for (int j = 1; j <= 8; j++)
         {
-            sbyte adj = (sbyte)D(ThiefRace + race + j);
-            byte b = D(ThiefBase + lv * 8 + j);
+            sbyte adj = (sbyte)D(T.ThiefRace + race + j);
+            byte b = D(T.ThiefBase + lv * 8 + j);
             if (adj < 0 && b < -adj)
                 r[0x13A + j] = 0;
             else
@@ -905,7 +939,7 @@ public sealed class PodRecalc
     /// unconscious one outside a fight (DS:880C ≠ 5, <paramref name="inFight"/> false) gets status 0 and in play 1. True
     /// when healed.
     /// </summary>
-    public static bool Heal(byte[] r, byte amount, bool flag, bool inFight)
+    public static bool Heal(PodRecordView r, byte amount, bool flag, bool inFight)
     {
         if (r[0x1ED] is not (0 or 1 or 4 or 5))
             return false;
@@ -924,10 +958,12 @@ public sealed class PodRecalc
     /// </summary>
     public static bool Heal(EclCharacter c, int amount, bool flag, bool inFight)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         if (r[0x1ED] is not (0 or 1 or 4 or 5))
             return false;
         if (flag && c.Hp >= c.HpMax)
+            return false;
+        if (!flag && EffectHandlers.DqkRefusesHeal(c))
             return false;
         c.Hp += amount;
         if (c.Hp > c.HpMax)
@@ -936,7 +972,7 @@ public sealed class PodRecalc
         return true;
     }
 
-    private static void AfterHeal(byte[] r, bool inFight)
+    private static void AfterHeal(PodRecordView r, bool inFight)
     {
         if (r[0x1EE] == 0)
         {

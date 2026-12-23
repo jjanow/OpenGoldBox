@@ -209,7 +209,7 @@ public static class DqkImporter
                 if (module.MonsterDocument(1, id)!.Fields is { } f && !PorRecordFields.DqkCreature.Encode(f, m.Record).AsSpan().SequenceEqual(m.Record))
                     r.Mismatches.Add($"MONCHA.GLB {id}: fields do not encode back to the raw bytes");
             }
-            // Up to what the block's counts say; the padding, and monster 27's uncounted item, are not carried.
+            // Up to what the block's counts say; the padding is not carried.
             var block = files.MonsterBlock(id)!;
             Same($"MONCHA.GLB {id}", "MONCHA", built, built?.Length <= block.Length ? block[..built!.Length] : block);
         }

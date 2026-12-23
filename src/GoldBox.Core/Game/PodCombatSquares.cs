@@ -180,13 +180,13 @@ public sealed class PodCombatSquares(CombatMap map, Func<EclCharacter, CombatRec
             Step(8, 3, y, x);
         downedSound?.Invoke();
         var rec = combat(c);
-        if (rec[CombatRecord.NotParty] == 0 && c.Record[StatusField] != 8)
+        if (rec[CombatRecord.NotParty] == 0 && c.PoolsRecord[StatusField] != 8)
         {
             byte g = Map.GroundPod(x, y);
             sbyte sx = (sbyte)x, sy = (sbyte)y;
             byte cell = CombatArena.InArena(sx, sy) ? Arena[sx, sy] : (byte)0;
-            if (cell is not (0x1C or 0x1D) && CombatArena.InArena(sx, sy))
-                Arena[sx, sy] = c.Record[StatusField] == 7 ? (byte)0x1E : ArenaBuilder.Body;
+            if (cell is not (0x1C or 0x1D) && !(Map.Dqk && cell == CombatMap.DqkAcid) && CombatArena.InArena(sx, sy))
+                Arena[sx, sy] = c.PoolsRecord[StatusField] == 7 ? (byte)0x1E : ArenaBuilder.Body;
             Map.Bodies.Add(new CombatMap.Body(c, x, y, g));
         }
         SetSizeOf(Map.Slot(c), 0);
@@ -210,7 +210,7 @@ public sealed class PodCombatSquares(CombatMap map, Func<EclCharacter, CombatRec
         if (GameMode != 5)
             return true;
         int s = Map.Slot(c);
-        SetSizeOf(s, c.Record[SizeField] & 0x7F);
+        SetSizeOf(s, c.PoolsRecord[SizeField] & 0x7F);
         Map.SetSlotPosition(s, x, y);
         var probe = Map.ProbePod(c, 8);
         int terrain = probe.Terrain;

@@ -31,7 +31,8 @@ public static class PodItems
 
     /// <summary>PoD <c>tpov_00aa:1b54</c>: Curse's Halve (<see cref="FightItemScreens.Halve"/>): half = count shr 1; 0 refuses;
     /// else a copy with count half and readied 0 right after the item, which keeps count − half.</summary>
-    public static bool Halve(EclCharacter c, byte[] item) => FightItemScreens.Halve(c, item);
+    public static bool Halve(EclCharacter c, byte[] item) =>
+        c.PoolsRecord.IsDqk ? DqkBundles.Halve(c.Items, item) : FightItemScreens.Halve(c, item);
 
     /// <summary>
     /// PoD <c>tpov_00aa:1c04</c>: Curse's Join (<see cref="FightItemScreens.Join"/>) with the hidden byte +0x35 compared too:
@@ -42,6 +43,8 @@ public static class PodItems
     /// </summary>
     public static void Join(EclCharacter c, byte[] item, Action<byte[]>? removed = null)
     {
+        if (c.PoolsRecord.IsDqk && DqkBundles.IsBundle(item))
+            return; // 0x5EB8A adds the numbers and throws the other bundle's scrolls away (docs/re/original-bugs.md)
         byte[] target = item;
         int total = item[Count];
         foreach (var o in c.Items.ToList())
@@ -72,8 +75,10 @@ public static class PodItems
     /// <summary>PoD <c>tpov_00aa:21e2</c>: the price Sell offers: value / 2; for a count above 1, ammunition (type 0x1E or
     /// 0x0C) count × that (16-bit) / 20, anything else count × that (16-bit). (Curse's same test could not be met:
     /// PoD reads it as "or".)</summary>
-    public static ushort SellPrice(byte[] item)
+    public static ushort SellPrice(byte[] item, bool dqk = false)
     {
+        if (dqk)
+            return DqkItems.SellPrice(item);
         ushort p = (ushort)((item[Value] | item[Value + 1] << 8) >> 1);
         if (item[Count] > 1)
         {
@@ -92,15 +97,19 @@ public static class PodItems
     /// </summary>
     public static bool Sell(EclCharacter c, uint[] pool, byte[] item, int allowance)
     {
-        ushort price = SellPrice(item);
-        c.Items.Remove(item);
+        bool dqk = c.PoolsRecord.IsDqk;
+        ushort price = SellPrice(item, dqk);
+        if (dqk)
+            DqkBundles.Remove(c.Items, item);
+        else
+            c.Items.Remove(item);
         if (PodMoney.Overloaded(c, price, allowance, out ushort room))
         {
-            c.SetWord(PodMoney.Coins, unchecked((ushort)(c.Word(PodMoney.Coins) + room)));
+            c.Pools.SetWord(PodMoney.Coins, unchecked((ushort)(c.Pools.Word(PodMoney.Coins) + room)));
             pool[0] = unchecked(pool[0] + (ushort)(price - room));
             return true;
         }
-        c.SetWord(PodMoney.Coins, unchecked((ushort)(c.Word(PodMoney.Coins) + price)));
+        c.Pools.SetWord(PodMoney.Coins, unchecked((ushort)(c.Pools.Word(PodMoney.Coins) + price)));
         return false;
     }
 
@@ -114,12 +123,12 @@ public static class PodItems
     /// </summary>
     public static IdResult Identify(EclCharacter c, uint[] pool, byte[] item)
     {
-        ushort member = c.Word(PodMoney.Coins);
+        ushort member = c.Pools.Word(PodMoney.Coins);
         if (member >= IdPrice)
-            c.SetWord(PodMoney.Coins, (ushort)(member - IdPrice));
+            c.Pools.SetWord(PodMoney.Coins, (ushort)(member - IdPrice));
         else if (unchecked((int)(pool[0] + member)) >= IdPrice)
         {
-            c.SetWord(PodMoney.Coins, 0);
+            c.Pools.SetWord(PodMoney.Coins, 0);
             pool[0] = unchecked(pool[0] - (uint)(IdPrice - member));
         }
         else
@@ -171,19 +180,20 @@ public static class PodItems
     {
         toPool = false;
         int at = PodMoney.Coins + (jewelry ? 4 : 2);
-        if (c.Word(at) == 0)
+        if (c.Pools.Word(at) == 0)
             return null;
-        c.SetWord(at, (ushort)(c.Word(at) - 1));
+        c.Pools.SetWord(at, (ushort)(c.Pools.Word(at) - 1));
         int roll = (byte)d100();
         ushort value = jewelry ? JewelryValue(roll, random) : GemValue(roll);
-        bool canKeep = !PodMoney.Overloaded(c, 1, allowance, out _) && c[0x1A6] < 16;
+        bool canKeep = !PodMoney.Overloaded(c, 1, allowance, out _) && c.Pools[0x1A6] < 16;
         if (keep(value, canKeep) && canKeep)
         {
             var it = new byte[PodShop.ItemSize];
             it[0x31] = (byte)(jewelry ? 0x7B : 0x7A);
             it[Type] = 0x2F;
-            it[Value] = (byte)value;
-            it[Value + 1] = (byte)(value >> 8);
+            int worth = c.PoolsRecord.IsDqk ? value << 1 : value; // Dark Queen's shops then pay the appraised value for it
+            it[Value] = (byte)worth;
+            it[Value + 1] = (byte)(worth >> 8);
             it[0x37] = 1;
             if (!asProgram || c.Items.Count > 0)
                 c.Items.Add(it);

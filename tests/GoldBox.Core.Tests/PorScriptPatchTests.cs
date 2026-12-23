@@ -286,4 +286,227 @@ public sealed class PorScriptPatchTests
         }
         Assert.Equal((4, 20), (Flag(false), Flag(true)));
     }
+
+    [PorFact]
+    public void The_heir_is_met_once()
+    {
+        bool There(bool repaired, int state)
+        {
+            var rig = Rig(1, repaired, (0x4AA9, state));
+            rig.RunAt(0xB4C7, 8);
+            return rig.Host.Calls.Any(c => c.Contains("SLAVE PEN", StringComparison.Ordinal));
+        }
+        Assert.True(There(false, 254));
+        Assert.True(There(true, 0));
+        foreach (int gone in new[] { 1, 128, 254, 255 })
+            Assert.False(There(true, gone));
+    }
+
+    /// <summary>After a chance fight of the Slums: the district's count and the chance fights', by result.</summary>
+    [PorFact]
+    public void Rests_in_the_Slums_clear_no_more_than_the_chance_fights()
+    {
+        (int District, int Fights) After(bool repaired, int result, int district, int fights, int dead = 0)
+        {
+            var rig = Rig(20, repaired, (Result, result), (0x4ABB, district), (0x4A80, fights), (0x6DC8, dead));
+            rig.RunAt(0xB118);
+            return (rig[0x4ABB], rig[0x4A80]);
+        }
+        foreach (int fights in new[] { 0, 7, 14 })
+            foreach (var (result, dead) in new[] { (0, 0), (1, 0), (1, 3), (Fled, 0) })
+                Assert.Equal(After(false, result, 5, fights, dead), After(true, result, 5, fights, dead));
+        Assert.Equal((6, 15), After(true, Won, 5, 14));
+        Assert.Equal((21, 16), After(false, Won, 20, 15));
+        Assert.Equal((20, 16), After(true, Won, 20, 15));
+    }
+
+    [PorTheory]
+    [InlineData(3, 3, 0, 9, true, true)]
+    [InlineData(3, 3, 4, 7, true, true)]
+    [InlineData(3, 3, 26, 11, true, true)]
+    [InlineData(9, 14, 0, 3, false, true)]
+    [InlineData(9, 14, 0, 0, false, false)]
+    [InlineData(10, 0, 0, 3, false, false)] // the other door of that kind: the way to another area
+    [InlineData(3, 3, 4, 3, false, false)]
+    public void The_armourers_south_door_is_locked_at_night(int x, int y, int place, int wall, bool before, bool after)
+    {
+        bool Locked(bool repaired)
+        {
+            var rig = Rig(0, repaired, (0x6E82, place));
+            (rig.Memory.Position.X, rig.Memory.Position.Y, rig.Memory.Position.WallAhead) = ((byte)x, (byte)y, (byte)wall);
+            rig.RunAt(0x997E, 20);
+            return rig.Host.Calls.Any(c => c.Contains("DOOR IS LOCKED", StringComparison.Ordinal));
+        }
+        Assert.Equal((before, after), (Locked(false), Locked(true)));
+    }
+
+    [PorTheory]
+    [InlineData(false, true, 1, false)]
+    [InlineData(true, false, 0, false)]
+    [InlineData(true, true, 0, true)]
+    [InlineData(true, false, 1, true)]
+    public void A_ring_of_feather_falling_works_in_the_well(bool repaired, bool ring, int worn, bool floats)
+    {
+        var rig = Rig(2, repaired);
+        rig.Host.FindItemResults.Enqueue(ring);
+        rig.Host.PartyCheckValue = new EclPartyCheck(0, 0, 0, (ushort)worn);
+        rig.RunAt(0xACEF, 900);
+        Assert.Equal(floats, rig.Host.Calls.Any(c => c.Contains("FLOAT DOWN", StringComparison.Ordinal)));
+        Assert.NotEqual(floats, rig.Host.Calls.Any(c => c.Contains("STONE FLOOR", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The same with a party, as in play: the game's own ring in the pack, or the effect on a member.</summary>
+    [PorFact]
+    public void The_games_own_ring_works_in_the_well()
+    {
+        var dir = PorData.Open();
+        byte[] ring = dir.Dax("ITEM1.DAX")!.Block(6)![..63];
+        Assert.Equal(90, ring[0x2E]);
+        bool Floats(bool hasRing, bool hasEffect)
+        {
+            var rig = Rig(2, true);
+            var member = new EclCharacter();
+            if (hasRing)
+                member.Items.Add([.. ring]);
+            if (hasEffect)
+                GoldBox.Core.Game.EffectHandlers.AddEffect(member, 27, 0, 0, false);
+            rig.Memory.Party = new EclParty { CurrentIndex = 0 };
+            rig.Memory.Party.Members.AddRange([new EclCharacter(), member]);
+            rig.RunAt(0xACEF, 12);
+            return rig.Host.Calls.Any(c => c.Contains("FLOAT DOWN", StringComparison.Ordinal));
+        }
+        Assert.Equal((false, true, true), (Floats(false, false), Floats(true, false), Floats(false, true)));
+    }
+
+    [PorFact]
+    public void A_rest_in_the_Textile_House_is_only_broken_off_by_a_fight()
+    {
+        foreach (int cleared in new[] { 0, 254 })
+            foreach (int fights in new[] { 0, 8, 9 })
+                foreach (int chief in new[] { 0, 255 })
+                    foreach (int place in new[] { 0, 22 })
+                    {
+                        (int, int)[] cells = [(0x4AE6, cleared), (0x4AE4, fights), (0x4A75, chief), (0x6E82, place)];
+                        var odds = Rig(2, true, cells);
+                        odds.RunAt(0x993D);
+                        var rest = Rig(2, true, cells);
+                        rest.RunAt(0x9957);
+                        bool fight = rest.Called("Combat");
+                        if (cleared == 0) // a cleared house was safe already
+                            Assert.Equal((fight ? 12 : 0, 6), (odds[0x6DD2], odds[0x6DD3]));
+                        else
+                            Assert.Equal(0, odds[0x6DD2]);
+                    }
+        var before = Rig(2, false, (0x4AE4, 9));
+        before.RunAt(0x993D);
+        Assert.Equal(12, before[0x6DD2]);
+    }
+
+    [PorFact]
+    public void The_pyramid_leaves_the_councils_commission_alone()
+    {
+        foreach (int at in new[] { 0xAF2B, 0xAF3B })
+        {
+            int Mark(bool repaired)
+            {
+                var rig = Rig(26, repaired);
+                rig.RunAt(at, 1);
+                return rig[0x4A9A];
+            }
+            Assert.NotEqual(0, Mark(false));
+            Assert.Equal(0, Mark(true));
+        }
+    }
+
+    /// <summary>The council's last commission: the gate and the commission's own mark, before and after a visit's start.</summary>
+    [PorTheory]
+    [InlineData(0, 255, 0)]
+    [InlineData(254, 255, 0)] // a save made after the pyramid, the gate taken and not paid for
+    [InlineData(255, 254, 254)]
+    [InlineData(255, 255, 255)]
+    public void A_visit_to_the_clerk_wipes_the_pyramids_mark(int gate, int mark, int markAfter)
+    {
+        foreach (bool repaired in new[] { false, true })
+        {
+            var rig = Rig(8, repaired, (0x4AB9, gate), (0x4A9A, mark));
+            rig.RunAt(0x9BA1, 12);
+            Assert.Equal((repaired ? markAfter : mark, 1, 1), (rig[0x4A9A], rig[0x4A06], rig[0x4A01]));
+            Assert.Contains(rig.Host.Calls, c => c.Contains("COUNCIL CLERK", StringComparison.Ordinal));
+        }
+    }
+
+    [PorFact]
+    public void The_Outposts_enemies_get_no_dinner()
+    {
+        (int Percent, int Ticks) Odds(bool repaired, int destroyed, int guards, int later)
+        {
+            var rig = Rig(28, repaired, (0x4AB4, destroyed), (0x4A0E, guards), (0x4A10, later));
+            rig.RunAt(0xB625);
+            return (rig[0x6DD3], rig[0x6DD2]);
+        }
+        foreach (int d in new[] { 0, 253 })
+            foreach (int g in new[] { 0, 1 })
+                foreach (int l in new[] { 0, 1 })
+                {
+                    var (before, after) = (Odds(false, d, g, l), Odds(true, d, g, l));
+                    Assert.Equal(before.Ticks, after.Ticks);
+                    if (after.Ticks != 0) // 0: no roll is made
+                        Assert.Equal(before.Percent, after.Percent);
+                }
+
+        string Rest(bool repaired, int guards, int later)
+        {
+            var rig = Rig(28, repaired, (0x4A0E, guards), (0x4A10, later));
+            rig.RunAt(0xB678, 12);
+            return rig[0x49C9] == 14 ? "dinner" : rig[0x6DE1] == 57 ? "fight" : "?";
+        }
+        Assert.Equal(("dinner", "dinner"), (Rest(false, 0, 0), Rest(true, 0, 0)));
+        Assert.Equal(("dinner", "fight"), (Rest(false, 1, 0), Rest(true, 1, 0)));
+        Assert.Equal(("fight", "fight"), (Rest(false, 0, 1), Rest(true, 0, 1)));
+
+        string[] Guards(int alarms)
+        {
+            var rig = Rig(28, true, (0x4A0E, 1), (0x4A17, alarms), (0x6E79, 200));
+            rig.RunAt(0xB678, 60);
+            Assert.True(rig.Called("Combat"));
+            return [.. rig.Host.Calls.Where(c => c.StartsWith("LoadMonster", StringComparison.Ordinal))];
+        }
+        Assert.Equal(["LoadMonster 96 0 11", "LoadMonster 54 0 11"], Guards(0)); // the loader makes one of 0
+        Assert.Equal(["LoadMonster 96 10 11", "LoadMonster 54 2 11"], Guards(2));
+
+        bool Quarters(bool repaired, int guards)
+        {
+            var rig = Rig(28, repaired, (0x4A0E, guards));
+            rig.RunAt(0xA400, 8);
+            return rig.Host.Calls.Any(c => c.Contains("QUARTERS", StringComparison.Ordinal));
+        }
+        Assert.Equal((true, true, true, false), (Quarters(false, 0), Quarters(true, 0), Quarters(false, 1), Quarters(true, 1)));
+    }
+
+    /// <summary>Reported as a fault, and none: nobody is surprised when a rest at Kuto's Well is broken off.</summary>
+    [PorFact]
+    public void A_rest_at_Kutos_Well_ends_face_to_face()
+    {
+        var rig = new PatchRig(EclProfiles.Default, "por", 29, Block(29), repaired: false);
+        rig[0x6DCB] = 2;
+        rig.RunAt(0x9C2B, 60);
+        Assert.Equal(0, rig[0x6DCB]);
+    }
+
+    /// <summary>Reported as a fault, and none: a searched room can be searched again after another room.</summary>
+    [PorFact]
+    public void The_Wealthy_Areas_rooms_can_be_searched_later()
+    {
+        bool Entered(int lastRoom)
+        {
+            var rig = new PatchRig(EclProfiles.Default, "por", 24, Block(24), repaired: false);
+            rig[0x6E7F] = 4;
+            rig[0x4A01] = (ushort)lastRoom;
+            rig.RunAt(0x9B5C, 6);
+            return rig.Host.Calls.Any(c => c.StartsWith("Print", StringComparison.Ordinal));
+        }
+        Assert.False(Entered(4));
+        Assert.True(Entered(0));
+        Assert.True(Entered(1));
+    }
 }

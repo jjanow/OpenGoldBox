@@ -14,19 +14,20 @@ public sealed partial class PodStartMenuHost
 {
     private void Modify()
     {
-        if (Party.Current is not { } c || !Gate())
+        if (Party.Current is null || !Gate() || Party.Current is not { } c) // the gate may light another member
             return;
         if (!PodModify.Allowed(c.Record))
         {
             Line(c.NameInText + T("PartyMsg.CantModify", " can't be modified"));
             return;
         }
-        if (_program is null || _g.Recalc is null)
+        if (Ds is not { } ds || _g.Recalc is null)
         {
             P.Refused("MODIFY");
             return;
         }
-        var ds = _program.Program.Ds.ToArray();
+        if (_g.IsDqk)
+            DqkTakeOff(c);
         var m = new PodModify(c, ds, new ModifyCalls(this, ds));
         ShellModify.Run(P, c, new ModifyRules
         {
@@ -60,6 +61,12 @@ public sealed partial class PodStartMenuHost
         public void Draw(int field, bool lit) { }
         public void Recalc(EclCharacter x) => h._g.Recalc!.Stat(x, h._g.PartyModifier); // PoD tpov_00ec:0ebf
         public void PagePart() { }
-        public void Kept(EclCharacter x) => new PodLevelStats(ds).Recalc(x); // PoD tpov_0102:0000
+        public void Kept(EclCharacter x)
+        {
+            if (h._g.IsDqk)
+                h._g.Recalc!.DqkSlotsOf(x); // 0x61ED7
+            else
+                new PodLevelStats(ds).Recalc(x); // PoD tpov_0102:0000
+        }
     }
 }

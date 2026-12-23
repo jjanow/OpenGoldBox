@@ -39,8 +39,7 @@ public sealed partial class PartyToolsContext
 
 public sealed partial class PartyToolsScreen
 {
-    /// <summary>A known-spell byte: the layout's field (PoD's 0xB2 + id for ids 1..0x7E).</summary>
-    private static void SetKnown(EclCharacter c, int spell, byte value) => c[CreatureField.SpellsKnown + spell] = value;
+    private static void SetKnown(EclCharacter c, int spell, byte value) => c.SetKnowsSpell(spell, value != 0);
 
     private bool PodLevelUpOn => _x.Pod && _x.PodRecalcs is not null && _x.PodHall is not null;
 

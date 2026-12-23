@@ -25,9 +25,9 @@ public static class PodFightRules
         ushort cur = 0, max = 0;
         foreach (var c in list)
         {
-            if (c.Record[Side] != 1 || c.Record[Status] == StatusGone)
+            if (c.PoolsRecord[Side] != 1 || c.PoolsRecord[Status] == StatusGone)
                 continue;
-            if (c.Record[InPlay] != 0)
+            if (c.PoolsRecord[InPlay] != 0)
                 cur = (ushort)(cur + c.Hp);
             max = (ushort)(max + c.HpMax);
         }
@@ -43,7 +43,7 @@ public static class PodFightRules
     {
         byte best = 0;
         foreach (var e in list)
-            if (PodAim.OtherSide(c) == e.Record[Side] && e.Record[InPlay] != 0)
+            if (PodAim.OtherSide(c) == e.PoolsRecord[Side] && e.PoolsRecord[InPlay] != 0)
             {
                 byte m = (byte)(movement(e) >> 1);
                 if (best < m)
@@ -60,7 +60,7 @@ public static class PodFightRules
     /// </summary>
     public static bool AllyAttackOk(EclCharacter attacker, EclCharacter defender, Func<bool> ask, Action allyAttacked)
     {
-        if (PodAim.OtherSide(attacker) == defender.Record[Side] || defender.Record[Autocombat] != 0)
+        if (PodAim.OtherSide(attacker) == defender.PoolsRecord[Side] || defender.PoolsRecord[Autocombat] != 0)
             return true;
         if (!ask())
             return false;

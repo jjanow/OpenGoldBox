@@ -537,6 +537,8 @@ public static class CreatureFacts
         PartyTools.IsPod(c) ? Enumerable.Range(0, 7).Sum(k => Math.Max(0, c.Record[0x15F + k] - c.Record[0x151 + k]))
         // Death Knights keeps the levels before a drain (record 0x4D, tpov_0068:14c7), in place of a count
         : c.Layout == GoldBox.Core.Ecl.CreatureLayout.Dkk ? Enumerable.Range(0, 8).Sum(k => Math.Max(0, c.Record[0x4D + k] - c.Record[0x45 + k]))
+        // The Dark Queen too (record 0x9E beside 0xA5): the layout names both
+        : c.Layout == GoldBox.Core.Ecl.CreatureLayout.Dqk ? Enumerable.Range(0, 7).Sum(k => Math.Max(0, c[GoldBox.Core.Ecl.CreatureField.LevelsHighest + k] - c[Levels + k]))
         : c[DrainLevels] is var d && d != 255 ? d : 0;
 
     /// <summary>Strength as the sheet writes it: "18(00)" with exceptional strength 100, "18(76)", or the number.</summary>
@@ -583,7 +585,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
                 continue;
             if (firstClass < 0)
                 firstClass = cls;
-            if (LevelStats.RaceLimitStops(c, cls))
+            if (RaceLimitCheat.Stops(LevelStats.RaceLimitStops(c, cls)))
                 continue;
             int next = t.Threshold(cls, l + 1);
             if (next <= 0)
@@ -620,7 +622,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
                 continue;
             if (firstClass < 0)
                 firstClass = cls;
-            if (GoldBox.Characters.CotabTraining.AtRaceLimit(r, cls, l))
+            if (RaceLimitCheat.Stops(GoldBox.Characters.CotabTraining.AtRaceLimit(r, cls, l)))
                 continue;
             long next = GoldBox.Characters.CotabTraining.XpFor(ds, cls, l + 1);
             if (next <= 0)
@@ -637,7 +639,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int level = (sbyte)c[CreatureFacts.Levels + shown];
         int? limit = null;
         for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
-            if (GoldBox.Characters.CotabTraining.AtRaceLimit(r, shown, l))
+            if (RaceLimitCheat.Stops(GoldBox.Characters.CotabTraining.AtRaceLimit(r, shown, l)))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }
@@ -663,7 +665,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
                 continue;
             if (firstClass < 0)
                 firstClass = cls;
-            if (GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, cls, (byte)l))
+            if (RaceLimitCheat.Stops(GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, cls, (byte)l)))
                 continue;
             long next = t.ExperienceFor(cls, (sbyte)(byte)(l + 1));
             if (next <= 0)
@@ -680,7 +682,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int level = (sbyte)r[0x111 + shown];
         int? limit = null;
         for (int l = Math.Max(1, level); l <= 20 && limit is null; l++)
-            if (GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, shown, (byte)l))
+            if (RaceLimitCheat.Stops(GoldBox.Core.Game.SotsbTraining.AtRaceLimit(r, shown, (byte)l)))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }
@@ -704,9 +706,9 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
                 continue;
             if (firstClass < 0)
                 firstClass = cls;
-            if (PodTraining.AtRaceLimit(r, cls, l))
+            if (t.Limited(r, cls, l))
                 continue;
-            long next = t.ExperienceFor(cls, (byte)(l + 1));
+            long next = t.ExperienceFor(r, cls, (byte)(l + 1));
             if (best is null || next - xp < best)
                 (best, bestClass) = (next - xp, cls);
         }
@@ -716,7 +718,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         int level = c[CreatureFacts.Levels + shown];
         int? limit = null;
         for (int l = Math.Max(1, level); l < PodTraining.TopLevel && limit is null; l++)
-            if (PodTraining.AtRaceLimit(r, shown, (byte)l))
+            if (t.Limited(r, shown, (byte)l))
                 limit = l;
         return new(best is { } b ? (int)Math.Clamp(b, int.MinValue, int.MaxValue) : null, shown, level, limit);
     }
@@ -759,7 +761,7 @@ public readonly record struct NextLevel(int? Needed, int Class, int Level, int? 
         for (int l = Math.Max(1, level); l <= 20; l++)
         {
             copy[CreatureFacts.Levels + cls] = (byte)l;
-            if (LevelStats.RaceLimitStops(copy, cls))
+            if (RaceLimitCheat.Stops(LevelStats.RaceLimitStops(copy, cls)))
                 return l;
         }
         return null;

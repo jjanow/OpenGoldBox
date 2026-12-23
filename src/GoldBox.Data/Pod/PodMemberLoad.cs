@@ -31,7 +31,7 @@ public static class PodMemberLoad
         if (recalc is not null)
         {
             Tail(c, recalc, partyModifier, faithful);
-            if (c[0x147] >= 0x80)
+            if (c.Pools[0x147] >= 0x80)
                 recalc.Class(c); // PoD tpov_006e:1fce, the join's class recalculation for an NPC
         }
         return c;

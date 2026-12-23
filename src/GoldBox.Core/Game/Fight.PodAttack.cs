@@ -50,7 +50,7 @@ public sealed partial class Fight
     /// <summary>The PoD path of <see cref="WeaponDamageSotsb"/>: PoD's backstab test (<see cref="IsBackstabPod"/>) with
     /// PoD's class level <see cref="PodRecalc.Level"/>. Returns the word (PoD DS:A7D8).</summary>
     private int WeaponDamagePodInFight(EclCharacter attacker, EclCharacter defender, int phase) =>
-        WeaponDamagePod(attacker, defender, phase, () => PodCalls.Backstab(attacker, defender), PodThiefLevel);
+        WeaponDamagePod(attacker, defender, phase, () => PodCalls.Backstab(attacker, defender), Dqk ? DqkThiefLevel : PodThiefLevel);
 
     private static byte PodThiefLevel(EclCharacter c) => PodRecalc.Level(c.Record, 6);
 
@@ -59,7 +59,7 @@ public sealed partial class Fight
     internal bool IsBackstabPod(EclCharacter attacker, EclCharacter defender)
     {
         byte? weaponType = PodCalls.Weapon(attacker) is { Length: > 0x2E } w ? w[0x2E] : null;
-        return PodAimRules.IsBackstab(attacker, defender, Record(defender), PodThiefLevel, weaponType,
+        return PodAimRules.IsBackstab(attacker, defender, Record(defender), Dqk ? DqkThiefLevel : PodThiefLevel, weaponType,
             () => PodCalls.Distance(attacker, defender), () => (byte)PodDirection(attacker, defender));
     }
 
@@ -208,10 +208,12 @@ public sealed partial class Fight
         if (dRec[CombatRecord.FlankCount] < 2 && !fromBehind)
         {
             byte before = dRec[CombatRecord.Facing];
-            dRec[CombatRecord.Facing] = (byte)calls.Direction(defender, attacker);
+            dRec[CombatRecord.Facing] = DqkFacing(defender, calls.Direction(defender, attacker));
             DefenderTurned?.Invoke(defender, before);
         }
-        aRec[CombatRecord.Facing] = (byte)calls.Direction(attacker, defender); // tpov_0135:0baf(0, 1, dir, attacker)
+        else if (DqkIsRooted(defender))
+            dRec[CombatRecord.Facing] = DqkRootedFacing; // 0x2ACCB, which every attack runs on the defender
+        aRec[CombatRecord.Facing] = DqkFacing(attacker, calls.Direction(attacker, defender)); // tpov_0135:0baf(0, 1, dir, attacker)
         calls.Panel(attacker); // tpov_00ec:0c95
         AttackPosed?.Invoke(attacker);
         aRec.Other = defender;
@@ -226,7 +228,7 @@ public sealed partial class Fight
             var saved = State.Current;
             State.Current = attacker;
             outcome = calls.Attacks(attacker, defender, fromBehind, ammo); // tpov_00a1:1403
-            if (ammo is not null)
+            if (ammo is not null && !(Dqk && calls.Weapon(attacker) is { Length: > 0x2E } kept && kept[0x2E] == 0x43)) // 0x0BD6E: not used up
                 DropSpentWeaponPod(attacker, ammo);
             calls.Recalc(attacker); // tpov_00ec:0ebf
             State.Current = saved;
@@ -325,13 +327,15 @@ public sealed partial class Fight
                     int damage = calls.Damage(att, def, phase); // tpov_00a1:019c
                     if (def[FightRules.InPlay] != 0)
                         calls.Hit(att, def, true, manner, damage, damage); // tpov_00a1:0321
-                    if (def[FightRules.InPlay] != 0 && (short)damage > 0)
+                    if (def[FightRules.InPlay] != 0 && ((short)damage > 0 || (Dqk && att.HasEffect(DqkEmptyBlow))))
                         Effects.Trigger(phase + 1, att, State); // tpov_00e2:04dd(attacker, phase + 1)
                     if (def[FightRules.InPlay] == 0)
                         down = true;
                     if (att[FightRules.InPlay] == 0)
                         att[FightRules.AttacksLeft + phase] = 0;
                 }
+                if (Dqk)
+                    DqkBursts();
             }
             if (!anyHit)
             {
@@ -452,7 +456,8 @@ public sealed partial class Fight
     /// (<see cref="EffectHandlers.PodDroppedEffects"/>) leaves it, then effect 0x4D with NPC byte 0xB3 → the party side.</summary>
     public static void PodDropEffects(EclCharacter c, IFightEffects effects)
     {
-        foreach (var id in EffectHandlers.PodDroppedEffects)
+        foreach (var id in effects is EffectHandlers { Dqk: true }
+            ? EffectHandlers.DqkDroppedEffects : EffectHandlers.PodDroppedEffects)
             FightRules.RemoveFirstEffect(c, id, effects);
         if (c.HasEffect(CotabDropSideEffect) && c[CreatureField.Npc] == CotabDropSideNpc)
             c[FightRules.Hostile] = 0;

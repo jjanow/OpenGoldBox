@@ -285,7 +285,7 @@ public static partial class FightRules
         byte previous = c[CreatureField.Attacks];
         c[CreatureField.Attacks] = c[BaseAttacksPrimary];
         byte[]? ammo = null;
-        if (HasRangedWeapon(c, items) && FindRangedAmmo(c, items, out ammo))
+        if (HasRangedWeapon(c, items) && fight.NoMissiles?.Invoke() != true && FindRangedAmmo(c, items, out ammo))
         {
             ranged = true;
             byte rate = items[Equipment(c, items)[SlotWeapon]![0x2E], BaseItemTable.RateOfFire];

@@ -155,14 +155,14 @@ public static class Chrome
     /// </summary>
     public static void PartyList(IndexedFrame f, TextFont font, EclParty? party, int col, int? highlighted = null,
         Func<EclCharacter, bool>? hide = null, Func<EclCharacter, bool>? heldOutOfPlay = null,
-        Func<EclCharacter, EclCharacter>? asDrawn = null)
+        Func<EclCharacter, EclCharacter>? asDrawn = null, int up = 0)
     {
-        Text(f, font, col, 2, "NAME", White);
-        TextRight(f, font, 34, 2, "AC", White);
-        TextRight(f, font, 38, 2, "HP", White);
+        Text(f, font, col, 2 - up, "NAME", White);
+        TextRight(f, font, 34, 2 - up, "AC", White);
+        TextRight(f, font, 38, 2 - up, "HP", White);
         if (party is null)
             return;
-        for (int i = 0, row = 4; i < party.Members.Count && row < 12; i++)
+        for (int i = 0, row = 4 - up; i < party.Members.Count && row < 12 - up; i++)
         {
             var live = party.Members[i];
             if (hide?.Invoke(live) == true)

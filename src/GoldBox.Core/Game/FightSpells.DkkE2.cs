@@ -586,7 +586,7 @@ public sealed partial class FightSpells
     };
 
     /// <summary><c>tpov_00cf:38c7</c>: a class from level 1 to 17 with the experience of its next level, below its race's limit
-    /// DS:82D4.</summary>
+    /// DS:82D4 (the human's with <see cref="RaceLimitCheat"/>, ours).</summary>
     private bool DkkCanTrain(EclCharacter t)
     {
         for (int k = 0; k < 8; k++)
@@ -596,7 +596,7 @@ public sealed partial class FightSpells
                 continue;
             int n = DkkLong(0x7638 + row * FightKit.DkkExperienceStride + 4 * (level + 1));
             if (n > 0 && (int)t.DWord(CreatureField.Experience) >= n
-                && level < DkkProgramByte!(0x82D4 + (sbyte)t[CreatureField.Race] * 8 + k))
+                && level < DkkProgramByte!(0x82D4 + (RaceLimitCheat.Ignored ? 6 : (sbyte)t[CreatureField.Race]) * 8 + k))
                 return true;
         }
         return false;

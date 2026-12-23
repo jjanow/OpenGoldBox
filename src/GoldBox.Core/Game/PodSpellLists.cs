@@ -29,6 +29,7 @@ public static class PodSpellLists
     public static List<CampSpellRow> Build(int mode, EclCharacter c, SpellTable table, Func<int, bool> canCast)
     {
         var rows = new List<(int Id, int Count, bool Pending)>();
+        bool dqk = c.PoolsRecord.IsDqk;
         int Level(int id) => table[id & 0x7F].Level;
         void Add(int b)
         {
@@ -54,7 +55,7 @@ public static class PodSpellLists
             case 5:
                 for (int i = 0; i < MemorisedCount; i++)
                 {
-                    byte b = c[Memorised + i];
+                    byte b = c.Pools[Memorised + i];
                     if (mode == 0 ? b != 0 && canCast(b & 0x7F) && b < 0x80 : b > 0x7F && canCast(b & 0x7F))
                         Add(b);
                 }
@@ -63,7 +64,10 @@ public static class PodSpellLists
                 for (int id = 1; id <= FightSpells.PodLastId; id++)
                 {
                     var t = table[id];
-                    if (c[Book + id] != 0 && c[Slots + t.Level + (sbyte)t.CastClass * 9] != 0 && canCast(id))
+                    // Dark Queen 0x5AE19: no slot test; a deity spell only while he does not have it yet (0x5C2EF)
+                    bool offered = dqk ? t.CastClass != DqkCamp.DeityClass || !HasInMemory(c, id)
+                        : c.Pools[Slots + t.Level + (sbyte)t.CastClass * 9] != 0;
+                    if (c.Pools[Book + id] != 0 && offered && canCast(id))
                         Add(id);
                 }
                 break;
@@ -71,7 +75,7 @@ public static class PodSpellLists
                 for (int id = 1; id <= FightSpells.PodLastId; id++)
                 {
                     var t = table[id];
-                    if (c[MageSlots + t.Level] != 0 && t.CastClass == 2 && c[Book + id] == 0)
+                    if (c.Pools[MageSlots + t.Level] != 0 && t.CastClass == 2 && c.Pools[Book + id] == 0)
                         Add(id);
                 }
                 break;
@@ -89,6 +93,14 @@ public static class PodSpellLists
             result.Add(new CampSpellRow(rows[i].Id, rows[i].Pending, null, heading) { Count = rows[i].Count });
         }
         return result;
+    }
+
+    private static bool HasInMemory(EclCharacter c, int id)
+    {
+        for (int i = 0; i < DqkCamp.MemorisedCount; i++)
+            if ((c.PoolsRecord[Memorised + i] & 0x7F) == id)
+                return true;
+        return false;
     }
 
     /// <summary>PoD: the Cast list (mode 0) for <paramref name="c"/> outside a fight or in one (<paramref name="inFight"/>,

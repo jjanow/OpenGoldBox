@@ -76,23 +76,17 @@ public static class PodAdd
                 same = true;
                 break;
             }
-            if (m[Npc] < 0x80)
+            if (m.Pools[Npc] < 0x80)
                 pcs++;
-            if (m[Ranger] > 0)
+            if (m.Pools[Ranger] > 0)
                 rangers++;
         }
-        bool room = c[Npc] < 0x80 ? pcs < 6 : partySize < 8;
-        bool joins = !same && room && (c[Ranger] == 0 || rangers < 3);
-        return (joins, !joins && c[Ranger] > 0 && rangers > 2, joins && c[Npc] < 0x80 ? pcs + 1 : pcs);
+        bool room = c.Pools[Npc] < 0x80 ? pcs < 6 : partySize < 8;
+        bool joins = !same && room && (c.Pools[Ranger] == 0 || rangers < 3);
+        return (joins, !joins && c.Pools[Ranger] > 0 && rangers > 2, joins && c.Pools[Npc] < 0x80 ? pcs + 1 : pcs);
     }
 
-    private static bool SameName(EclCharacter a, EclCharacter b)
-    {
-        int n = a.Record[0];
-        if (n != b.Record[0])
-            return false;
-        return a.Record.AsSpan(1, n).SequenceEqual(b.Record.AsSpan(1, n));
-    }
+    private static bool SameName(EclCharacter a, EclCharacter b) => a.Name == b.Name;
 
     /// <summary>The list goes on (PoD <c>tpov_0075:3748</c>–<c>:375f</c>) while at most 5 player characters were counted
     /// and the party size global byte 0x1F is at most 7.</summary>

@@ -319,6 +319,9 @@ public sealed partial class EffectHandlers : IFightEffects
     private EclCharacter? Current => CurrentCharacter();
     private FightState F => _fight;
 
+    /// <summary>The state the handlers read: outside a fight a spell's routine writes its element and damage here (one set of globals).</summary>
+    internal FightState SharedState => _fight;
+
     private byte Dice(int count, int sides) => FightRules.Dice(_random, (byte)count, (byte)sides);
 
     private void Emit(EclCharacter c, EffectEvent e) => Event?.Invoke(c, e);
@@ -334,10 +337,15 @@ public sealed partial class EffectHandlers : IFightEffects
     /// <summary>[Test seam] Told of each trigger class before it runs (which classes a fight reaches).</summary>
     internal Action<int, EclCharacter>? TriggerObserver { get; set; }
 
+    /// <summary>[Test seam] No class runs its effects: an oracle whose program side traps the triggers.</summary>
+    internal bool TriggersOff { get; set; }
+
     /// <summary>0x2B1E4: runs every effect id of the class in order on the creature (each through 0x2B04A).</summary>
     public void Trigger(int trigger, EclCharacter c, FightState fight)
     {
         TriggerObserver?.Invoke(trigger, c);
+        if (TriggersOff)
+            return;
         _fight = fight;
         if (PodRolls)
         {
@@ -497,7 +505,7 @@ public sealed partial class EffectHandlers : IFightEffects
         // Original bug, fixed (s235): the programs do this only in Heal, so a Dispel Magic that takes the feeblemind away leaves
         // Intelligence and Wisdom at 3 (Curse: 7) for good, and the caster may never use a spell again.
         if (id == FeeblemindEffect && !HealWrapsAsProgram && FindEffect(c, id) is null)
-            RestoreMind(c);
+            MindReturns(c); // and the spell slots a class pass took meanwhile (s236)
         if (PodRemoved(c, id))
             return;
         if (PodRolls)
@@ -512,7 +520,7 @@ public sealed partial class EffectHandlers : IFightEffects
         {
             if (id == 0x0E)
                 CotabRecalculate(5, c);
-            else if (id is 0x0C or 0x26 || (id == 0x92 && !Cok))
+            else if (id is 0x0C or 0x26 || (id == 0x92 && !_cok))
                 CotabRecalculate(0, c); // CoK's tpov_00db:01e9 tests 0x0E, 0x0C and 0x26 only (no 0x92; s221 B3)
         }
     }
@@ -528,7 +536,7 @@ public sealed partial class EffectHandlers : IFightEffects
             RemoveEffectsHp0Pod(c); // PoD tpov_00e2:15a0 (EffectHandlers.PodDrop.cs)
             return;
         }
-        foreach (var id in Dkk ? DkkDroppedEffects : Cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
+        foreach (var id in _dkk ? DkkDroppedEffects : _cok ? CokDroppedEffects : Sotsb ? SotsbDroppedEffects : Cotab ? Fight.CotabDroppedEffects : FightRules.DroppedEffects)
             RemoveEffect(c, id);
         if ((Cotab || Sotsb) && FindEffect(c, Fight.CotabDropSideEffect) is not null && c[Npc] == Fight.CotabDropSideNpc)
             c[Hostile] = 0;
@@ -672,14 +680,15 @@ public sealed partial class EffectHandlers : IFightEffects
             Cells.SaveSucceeded = 1;
             Cells.SaveRoll = Dice(1, 20);
             PodSaveHook(c);
-            if (Dkk && FindEffect(c, 0x39) is not null)
+            if (_dkk && FindEffect(c, 0x39) is not null)
                 Cells.SaveRoll = 1; // DKoK tpov_00c5:10f8: 0x39 fails every save
             if (Cells.SaveRoll == 1)
                 return false;
             if (Cells.SaveRoll == 20)
                 return true;
-            if (Cok && (_attached?.Memory ?? Session) is { } memory) // no memory (a bare test): no moon
+            if (_cok && (_attached?.Memory ?? Session) is { } memory) // no memory (a bare test): no moon
                 modifier += CokExploreRolls.MoonBonus(memory, c); // tpov_00db:116d
+            modifier += DqkSaveMoon(c); // 0x08576 (EffectHandlers.DqkSpells.cs)
             Cells.SaveRoll = (byte)(Cells.SaveRoll + (sbyte)c[SaveBonus] + (sbyte)(byte)modifier);
             Cells.SaveType = (byte)type;
             Trigger(12, c, F);
@@ -719,7 +728,7 @@ public sealed partial class EffectHandlers : IFightEffects
                 F.PendingDamage = F.DamageCell(F.PendingDamage >> 1);
         }
         // CoK's tpov_00db:1db7 also stops at a creature already out of play (+0x189 = 0)
-        if (F.PendingDamage == 0 || (Cok && c[InPlay] == 0))
+        if (F.PendingDamage == 0 || (_cok && c[InPlay] == 0))
             return;
         Emit(c, EffectEvent.NonWeaponDamage);
         FightRules.InflictDamage(c, F.PendingDamage, InCombat ? F : null);
@@ -736,7 +745,7 @@ public sealed partial class EffectHandlers : IFightEffects
                     FightSpells.RemoveSpell(c, rec[CombatRecord.SpellCast], KeepCastSpells);
                 else
                     SpellLost?.Invoke(c, rec[CombatRecord.SpellCast]);
-                if (Cok)
+                if (_cok)
                     FightRules.EndActions(rec); // CoK: tpov_00e6:2964, the rest of the turn is lost with the spell
                 else
                     rec[CombatRecord.SpellCast] = 0;
@@ -752,7 +761,7 @@ public sealed partial class EffectHandlers : IFightEffects
         {
             RemoveEffectsHp0(c);
             Trigger(FightRules.TriggerHpZero, c, F);
-            if (LeavesMap(c, Cok))
+            if (LeavesMap(c, _cok))
                 LeaveMap?.Invoke(c);
         }
         Emit(c, EffectEvent.GoesDownDone); // 0x2C4E5–0x2C527: CreatureDowned's or the pause, then START 0x17E3
@@ -786,7 +795,7 @@ public sealed partial class EffectHandlers : IFightEffects
         c.Hp = 0;
         RemoveEffectsHp0(c);
         Trigger(FightRules.TriggerHpZero, c, F);
-        if (LeavesMap(c, Cok))
+        if (LeavesMap(c, _cok))
             LeaveMap?.Invoke(c);
         Emit(c, EffectEvent.StatusDone);
     }
@@ -850,7 +859,7 @@ public sealed partial class EffectHandlers : IFightEffects
             return CokRestoreHitPoints(c, amount, flag);
         if (!HealableStatus.Contains(c[Status]))
             return false;
-        if (flag && c.Hp >= c.HpMax)
+        if (flag ? c.Hp >= c.HpMax : DqkRefusesHeal(c))
             return false;
         c.Hp = Math.Min(HealSum(c, amount), c.HpMax);
         if (c[InPlay] == 0)

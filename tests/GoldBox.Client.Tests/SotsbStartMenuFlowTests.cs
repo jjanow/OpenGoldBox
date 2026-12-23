@@ -246,7 +246,7 @@ public class SotsbStartMenuFlowTests
             Assert.True(quit);
             var menus = asked.OfType<PartyMenuRequest>().ToList();
             Assert.Equal(HallAnswers.Empty, menus[0].Items.Select(i => i.Name)); // DOS's Initialize is no hall entry
-            Assert.Equal(9, menus[1].Items.Count);
+            Assert.Equal(10, menus[1].Items.Count);
             Assert.Single(Directory.GetFiles(roster, "*.WHO"));
             Assert.Equal(6, flow.Party.Members.Count);
             Assert.Equal(6, flow.Party.Members.Select(m => m[0x155]).Distinct().Count());

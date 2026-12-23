@@ -13,6 +13,8 @@ public interface IPodCastHost
     /// <summary>PoD <c>tpov_00ec:324c</c>, DS:AEF0 := 1, DS:AEEF := 1, the caster's panel (<c>tpov_0135:141f</c>(c, 3,
     /// 1)) and the caster shown (<c>tpov_00ec:0c95</c>): the player's cast screen.</summary>
     void PlayerCastScreen(EclCharacter caster);
+    /// <summary>Dark Queen: fire, lightning and gas are of no use under water.</summary>
+    void FailsUnderWater() => CannotCastHere();
     /// <summary>PoD <c>tpov_00bb:121c</c>(var done, 1, flag, spell): the spell cast now.</summary>
     void CastNow(int spell, byte flag);
     /// <summary>PoD <c>tpov_00ec:2cf6</c>(caster): done after casting.</summary>
@@ -51,6 +53,11 @@ public static class PodCast
         if (spell > 0 && spells[spell].WhenCast == 0)
         {
             host.CannotCastHere();
+            spell = 0;
+        }
+        if (fight.DqkUnderWater && Fight.DqkNotUnderWater.Contains((byte)spell)) // 0x272A3
+        {
+            host.FailsUnderWater();
             spell = 0;
         }
         if (flag == 0)

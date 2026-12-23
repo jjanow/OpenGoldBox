@@ -103,8 +103,8 @@ public sealed partial class EffectHandlers
         if (PodSpecialPick(node[0], 0x17) is not var (s, done) || !done || origin is null)
             return;
         s.PodCone(length, width, origin); // PoD tpov_00bb:1736
-        byte enemy = c[0x1EF] == 0 ? (byte)1 : (byte)0;
-        if (s.Targets.Any(t => t is not null && t[0x1EF] != enemy) || s.Targets.Count == 0)
+        byte enemy = c.Pools[0x1EF] == 0 ? (byte)1 : (byte)0;
+        if (s.Targets.Any(t => t is not null && t.Pools[0x1EF] != enemy) || s.Targets.Count == 0)
             return;
         // the line tpov_00bb:6a2c: CS:686A + the element's word (:68d1 / :6911 / :6937), row 10, pause 1
         PodBreathHits(c, s, damage, node[0] switch

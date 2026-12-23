@@ -255,6 +255,8 @@ public sealed class ExploreScreen : IScreen
             new("AUTOMAP", GameAction.Automap, AtCommandPrompt && AutomapOn?.Invoke() == true ? Automap : null),
             new("JOURNAL", GameAction.Journal, AtCommandPrompt && Journal?.Invoke() is not null ? Journal : null),
         };
+        if (FightShown)
+            list.Add(new("COMBAT LOG", GameAction.CombatLog, Info is null ? null : Info.LogPage));
         if (ShareCoins is not null)
             list.Add(new("SHARE COINS", GameAction.ShareCoins, CanShareCoins ? ShareCoins : null));
         if (DebugMonitor is not null && DebugMonitorOn?.Invoke() == true)
@@ -2149,8 +2151,8 @@ public sealed class ExploreScreen : IScreen
         // START's member pick drew the list with its pick lit (or none); it stays so until the next redraw.
         if (_player.RosterLitOverride(out var lit) && party is not null)
             shown = lit is null ? -1 : party.Members.IndexOf(lit);
-        Chrome.PartyList(f, font, party, 17, shown, monsters is { Count: > 0 } ? monsters.Contains : null, _player.RosterNameHeld,
-            _player.RosterAsDrawn);
+        Chrome.PartyList(f, font, party, 17, shown, monsters is { Count: > 0 } ? monsters.Contains : null,
+            _game.StatusTracksDraws ? null : _player.RosterNameHeld, _game.StatusTracksDraws ? null : _player.RosterAsDrawn); // Pools' family: as they are now
     }
 
     /// <summary>Two help lines in the text window, in the device used last (keys, pad buttons, or mouse gestures).</summary>

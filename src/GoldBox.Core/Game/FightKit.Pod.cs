@@ -21,7 +21,13 @@ namespace GoldBox.Core.Game;
 public sealed partial class FightKit
 {
     /// <summary>Pools of Darkness's fight: SotSB's routines (<see cref="Sotsb"/> is set too) with PoD's variants.</summary>
-    public bool Pod { get; init; }
+    public bool Pod { get => _pod || Dqk; init => _pod = value; }
+
+    private readonly bool _pod;
+
+    /// <summary>The Dark Queen of Krynn's fight: Pools' (<see cref="Pod"/> reads true) on the 414-byte record, with her effect and
+    /// spell numbers. Test it before <see cref="Pod"/> where the two games differ.</summary>
+    public bool Dqk { get; init; }
 
     /// <summary>PoD's icon cell table DS:3FC6 (72 bytes, six cells a size; PoD <c>tpov_0135:0000</c>) the kit's maps get
     /// as <see cref="CombatMap.PodIconCells"/>; null outside PoD.</summary>

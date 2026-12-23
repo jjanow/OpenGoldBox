@@ -91,8 +91,8 @@ public sealed partial class EffectHandlers
         };
         if (podEngine is { } e)
         {
-            e.XpTable ??= ds.AsSpan(PodTraining.Experience, 0xC00).ToArray();
-            e.ClassTable ??= ds.AsSpan(PodTraining.ClassBits, 8).ToArray();
+            e.XpTable ??= ds.AsSpan(PodTraining.Experience, 0xC00).ToArray(); // zeros on Dark Queen's segment: her drain asks LevelXp
+            e.ClassTable ??= ds.AsSpan(training.T.ClassBits, 8).ToArray();
         }
     }
 
@@ -122,6 +122,11 @@ public sealed partial class EffectHandlers
     /// <see cref="Diagnostics"/>.</summary>
     public void PodRun(byte id, EclCharacter c, byte[]? node, bool removed)
     {
+        if (DqkOwns(id))
+        {
+            DqkHandler(id, c, node, removed); // EffectHandlers.Dqk.cs
+            return;
+        }
         if (podEngine is not { } p)
         {
             Diagnostics.Add($"PoD handler {id}: no PoD engine");
@@ -242,7 +247,7 @@ public sealed partial class EffectHandlers
         if (podRecalcs is { } r)
         {
             p.XpTable ??= r.Bytes(PodTraining.Experience, 0xC00);
-            p.ClassTable ??= r.Bytes(PodTraining.ClassBits, 8);
+            p.ClassTable ??= r.Bytes(r.T.ClassBits, 8);
         }
     }
 
@@ -386,7 +391,8 @@ public sealed partial class EffectHandlers
         public byte[]? FindEffect(EclCharacter c, byte id) => EffectHandlers.FindEffect(c, id);
         // PoD tpov_00ec:330e(creature, var item) (PodCombatRows.FindAmmo)
         public byte[]? FindAmmo(EclCharacter c) =>
-            fx.PodItems() is { } items && PodCombatRows.FindAmmo(c, items, out var ammo) ? ammo : null;
+            fx._attached is { Dqk: true } f ? f.PodFindAmmo(c, out var hers) ? hers : null
+                : fx.PodItems() is { } items && PodCombatRows.FindAmmo(c, items, out var ammo) ? ammo : null;
         public void Recalc(EclCharacter c)
         {
             if (fx.podRecalcs is { } r)
@@ -422,7 +428,7 @@ public sealed partial class EffectHandlers
             Missing("tpov_00ec:2c22");
             return 0xFF;
         }
-        public byte Side(EclCharacter c) => c[0x1EF];
+        public byte Side(EclCharacter c) => PodAim.OtherSide(c); // tpov_00ec:29f3 gives the side against it, not its own
         public byte StrengthBonus(EclCharacter c) => (byte)PodRecalc.StrDamage(c.Record); // PoD tpov_00ec:1712 (signed)
         // PoD tpov_0135:0ca2 / :0cca / :0cf2(creature): its slot's square and size byte (slot 0's when it has none; the
         // size of slot 0 is the slot count), as PodAim.Square / CombatMap.DistancePod read them
@@ -489,9 +495,11 @@ public sealed partial class EffectHandlers
         public int LevelXp(EclCharacter c, byte level, byte cls)
         {
             if (fx.PodTrainingRules is { } tr)
-                return tr.ExperienceFor(cls, level); // PoD tpov_0102:12d1(record, level, class)
+                return tr.ExperienceFor(c.Record, cls, level); // PoD tpov_0102:12d1(record, level, class)
             if (fx.PodSeams.LevelXp is { } x)
                 return x(c, level, cls);
+            if (fx.podRecalcs is { } recalc)
+                return recalc.Training().ExperienceFor(c.Record, cls, level);
             Missing("tpov_0102:12d1");
             return 0;
         }

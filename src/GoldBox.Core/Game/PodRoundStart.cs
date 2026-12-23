@@ -22,7 +22,7 @@ public static class PodRoundStart
     {
         for (int i = 0; i < SpellsCount; i++)
         {
-            byte b = c.Record[SpellsFirst + i];
+            byte b = c.PoolsRecord[SpellsFirst + i];
             if (b != 0 && b < 0x80)
                 return true;
         }

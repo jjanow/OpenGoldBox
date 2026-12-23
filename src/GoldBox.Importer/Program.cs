@@ -127,6 +127,19 @@ if (args is ["save-import", var savgam, var moduleDir, var outJson])
             Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({blades.Party?.Count ?? 0} members; script {blades.Script.Key.Id})");
             return 0;
         }
+        if (Path.GetExtension(savgam).Equals(".QSV", StringComparison.OrdinalIgnoreCase))
+        {
+            // The Dark Queen's SAVGAMx.QSV holds the party too (the vault is a file of its own, left out here)
+            var dqkModule = GameModule.OpenContent(moduleDir);
+            if (dqkModule.VmProfile != GoldBox.Core.Ecl.Profiles.EclProfiles.Dqk11)
+                throw new FormatException($"{savgam} is a Dark Queen of Krynn save; the module runs {dqkModule.VmProfile.Name}");
+            var dqkSave = GoldBox.Data.Module.Dqk.DqkEngineSave.FromOriginal(bytes, null, PorEngineSave.Identity(dqkModule.Modules));
+            if (File.Exists(outJson))
+                throw new IOException($"{outJson} exists");
+            PorEngineSave.Write(outJson, dqkSave);
+            Console.WriteLine($"engine save written to {Path.GetFullPath(outJson)} ({dqkSave.Party?.Count ?? 0} members; script {dqkSave.Script.Key.Id})");
+            return 0;
+        }
         bool cotabSave = bytes.Length == GoldBox.Data.Module.Cotab.CotabSaveGame.Size;
         // Opened as content: a Curse save goes into whichever module the caller names, checked by profile below.
         var target = cotabSave ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);

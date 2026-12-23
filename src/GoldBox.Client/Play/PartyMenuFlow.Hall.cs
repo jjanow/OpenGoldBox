@@ -1,6 +1,7 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Game;
 using GoldBox.Core.Shell;
+using GoldBox.Data.Por;
 
 namespace GoldBox.Client.Play;
 
@@ -105,6 +106,31 @@ public sealed partial class PartyMenuFlow
         public void TextPage(IReadOnlyList<string> lines) => throw new NotSupportedException("not asked by the hall or the character pages");
     }
 
+    /// <summary>The session's save sections: what is kept by member name follows a rename.</summary>
+    public GoldBox.Data.Module.QolSaveSections? Qol { get; init; }
+
+    private bool CanRename() => Party.Current is { } c && PartyMenu.IsPlayerCharacter(c);
+
+    /// <summary>NEW NAME (ours, <see cref="ShellRename"/>) on the game's own roster files.</summary>
+    public void Rename()
+    {
+        if (Party.Current is not { } c)
+            return;
+        Func<string, string> stem = Cotab is null && Sotsb is null && Cok is null ? PorRoster.Stem
+            : GoldBox.Data.Module.Cotab.CotabSaveGame.RosterStem;
+        _notice = ShellRename.Run(Ui, new RenameRules
+        {
+            Who = c,
+            Party = Party.Members,
+            Stem = stem,
+            InRoster = name => Cotab is { } curse ? CotabRosterFiles.Exists(curse.RosterFolder, stem(name))
+                : (Sotsb?.RosterFolder ?? Cok?.RosterFolder) is { } folder
+                    ? File.Exists(Path.Combine(folder, stem(name) + (IsDkk ? GoldBox.Data.Module.Dkk.DkkSaveGame.RosterExtension : ".WHO")))
+                : Cok is null && roster?.Holds(name, c.Name) == true,
+            Renamed = (old, now) => Qol?.MemberRenamed(old, now),
+        }) ?? _notice;
+    }
+
     /// <summary>
     /// PoR's party menu (GAME.OVR 0x19AE0) as the shell's hall's rules: the enabled bytes <see cref="PartyMenu.Enabled"/>
     /// (Train with the debug flag DS:470C or the hall mask $6DA8), DS:557D cleared by every answer but SAVE and EXIT
@@ -141,6 +167,8 @@ public sealed partial class PartyMenuFlow
             if (Trainer() is { } trainer)
                 HallScreens.Train(trainer, DebugFlag);
         },
+        CanRename = CanRename,
+        Rename = Rename,
         Add = Add,
         Remove = Remove,
         Load = Load,

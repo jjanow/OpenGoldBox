@@ -26,7 +26,7 @@ public class PodAfterCombatScreenTests
                 int k = px[y * 320 + x];
                 if (skip?.Invoke(f[x, y]) == true)
                     continue;
-                if (r.Module.View!.Screen.Palette.Colour(f[x, y]) != (rgb[3 * k], rgb[3 * k + 1], rgb[3 * k + 2]))
+                if (r.Module.View!.Colours.Colour(f[x, y]) != (rgb[3 * k], rgb[3 * k + 1], rgb[3 * k + 2]))
                     diff++;
             }
         return diff;

@@ -155,7 +155,7 @@ public class PodAiCalls
     public virtual bool Seen(EclCharacter c) => true;
 
     /// <summary>PoD <c>tpov_0135:0baf</c>(creature, direction, 0, 0): the creature turned to face its step.</summary>
-    public virtual void Face(EclCharacter c, byte dir) => Fight.Record(c)[CombatRecord.Facing] = dir;
+    public virtual void Face(EclCharacter c, byte dir) => Fight.Record(c)[CombatRecord.Facing] = Fight.DqkFacing(c, dir);
 
     /// <summary>PoD <c>tpov_00a1:0979</c>(creature, facing): the step itself (lane C2's unit).</summary>
     public virtual void Move(EclCharacter c, byte facing) => Fight.Moves.Step(Fight, c, facing);

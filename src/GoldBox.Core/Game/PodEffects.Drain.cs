@@ -32,14 +32,14 @@ public sealed partial class PodEffects
     }
 
     private static int Long(EclCharacter t, int off) =>
-        t[off] | t[off + 1] << 8 | t[off + 2] << 16 | t[off + 3] << 24;
+        t.Pools[off] | t.Pools[off + 1] << 8 | t.Pools[off + 2] << 16 | t.Pools[off + 3] << 24;
 
     private static void SetLong(EclCharacter t, int off, int v)
     {
-        t[off] = (byte)v;
-        t[off + 1] = (byte)(v >> 8);
-        t[off + 2] = (byte)(v >> 16);
-        t[off + 3] = (byte)(v >> 24);
+        t.Pools[off] = (byte)v;
+        t.Pools[off + 1] = (byte)(v >> 8);
+        t.Pools[off + 2] = (byte)(v >> 16);
+        t.Pools[off + 3] = (byte)(v >> 24);
     }
 
     /// <summary>
@@ -66,8 +66,8 @@ public sealed partial class PodEffects
             int bk = bkKept;
             for (byte k = 0; k <= 6; k++)
             {
-                byte lv = t[0x151 + k];
-                if (lv > 0 || t[0x15F + k] > 0)
+                byte lv = t.Pools[0x151 + k];
+                if (lv > 0 || t.Pools[0x15F + k] > 0)
                     f++;
                 if (lv > best)
                 {
@@ -90,8 +90,8 @@ public sealed partial class PodEffects
             if (bk < 0)
                 continue;
             bkKept = bk;
-            if (t[0x15F + bk] <= t[0x151 + bk])
-                t[0x15F + bk] = t[0x151 + bk];
+            if (t.Pools[0x15F + bk] <= t.Pools[0x151 + bk])
+                t.Pools[0x15F + bk] = t.Pools[0x151 + bk];
             if (Long(t, 0x176) <= Long(t, 0x172))
                 SetLong(t, 0x176, Long(t, 0x172));
             if (t.HpMaxBeforeDrain <= t.HpMax)
@@ -113,20 +113,20 @@ public sealed partial class PodEffects
                 hi = Calls.LevelXp(t, best, (byte)bk);
             }
             SetLong(t, 0x172, (hi - lo) / 2 + lo);
-            if (t[0x151 + bk] > 0)
-                t[0x151 + bk]--;
-            if (t[0x151 + bk] >= t[0x139])
+            if (t.Pools[0x151 + bk] > 0)
+                t.Pools[0x151 + bk]--;
+            if (t.Pools[0x151 + bk] >= t.Pools[0x139])
                 Calls.LevelLost(t, ClassTable is { } ct && bk < ct.Length ? ct[bk] : (byte)0, f, 0);
             Calls.ClassRecalc(t);
             TrimSpells22CD(t);
         }
         bool any = false;
         for (int k = 0; k <= 6; k++)
-            if (t[0x151 + k] > 0)
+            if (t.Pools[0x151 + k] > 0)
                 any = true;
-        if (!any || t[0xB2] == 0)
+        if (!any || t.Pools[0xB2] == 0)
             Calls.CombatLine(t, 8, T("tpov_007c:24cc"));
-        else if (t[0x1FC] == 0)
+        else if (t.Pools[0x1FC] == 0)
             Calls.CombatLine(t, 4, T("tpov_007c:24e0"));
     }
 
@@ -141,21 +141,21 @@ public sealed partial class PodEffects
         {
             for (int i = 0; i <= 0x8C; i++)
             {
-                byte b = t[0x1E + i];
+                byte b = t.Pools[0x1E + i];
                 if (pass == 0 ? b is 0 or >= 0x80 : b <= 0x7F)
                     continue;
                 int spell = b & 0x7F;
                 int cls = (sbyte)SpellAt(spell, 2), lvl = SpellAt(spell, 3);
                 int slot = 0x17C + cls * 9 + lvl;
-                if (count[cls * 9 + lvl] < t[slot])
+                if (count[cls * 9 + lvl] < t.Pools[slot])
                 {
                     count[cls * 9 + lvl]++;
                     continue;
                 }
-                if (pass == 0 && t[slot] != 0 && CellAE8A != 0 && cls == 2)
+                if (pass == 0 && t.Pools[slot] != 0 && CellAE8A != 0 && cls == 2)
                     CellAE8A--;
                 else
-                    t[0x1E + i] = 0;
+                    t.Pools[0x1E + i] = 0;
             }
         }
     }

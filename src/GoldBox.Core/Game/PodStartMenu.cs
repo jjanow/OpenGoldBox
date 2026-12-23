@@ -92,7 +92,7 @@ public static class PodStartMenu
     /// <summary>Remove (PoD <c>tpov_0075:0470</c>–<c>:04c2</c>): an NPC (record 0x147 ≥ 0x80) goes through Drop
     /// <c>tpov_0075:23ca</c>; the others are written out (PoD <c>tpov_006e @0ad8</c>(record, "")) and taken out of the
     /// party with <see cref="PodPartyList.Remove"/> (count down, free the icon).</summary>
-    public static bool RemoveDrops(EclCharacter c) => c[0x147] >= 0x80;
+    public static bool RemoveDrops(EclCharacter c) => c.Pools[0x147] >= 0x80;
 
     /// <summary>
     /// H (PoD <c>tpov_0075:036e</c>–<c>:043a</c>): after the gate, the class change PoD <c>tpov_0102 @0e0c</c>(record)
@@ -169,7 +169,7 @@ public static class PodPartyList
         if (i < 0)
             return null;
         if (freeIcon)
-            iconFreed?.Invoke(c[PodJoin.IconSlot]);
+            iconFreed?.Invoke(c.Pools[PodJoin.IconSlot]);
         party.Members.RemoveAt(i);
         party.CurrentIndex = i == 0 ? (party.Members.Count > 0 ? 0 : -1) : i - 1;
         if (!keepCount)

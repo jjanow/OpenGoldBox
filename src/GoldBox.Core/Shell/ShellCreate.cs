@@ -19,6 +19,9 @@ public sealed record CreateRules
     public Func<IReadOnlyList<string>>? Deities { get; init; }
     public Action<int>? PickDeity { get; init; }
 
+    /// <summary>The deity is asked after the alignment, which decides the choice (Dark Queen); false: before it (CoK).</summary>
+    public bool DeityAfterAlignment { get; init; }
+
     /// <summary>The alignments the class may have, then the pick's index in them.</summary>
     public required Func<IReadOnlyList<string>> Alignments { get; init; }
     public required Action<int> PickAlignment { get; init; }
@@ -35,6 +38,9 @@ public sealed record CreateRules
 
     /// <summary>The game's portrait pick, between the name and the icon (PoR), or null.</summary>
     public Action<EclCharacter>? Portrait { get; init; }
+
+    /// <summary>The game's own icon pick in place of the shell's editor (Dark Queen's icons are whole pictures, one number), or null: <see cref="ShellIcon"/>.</summary>
+    public Action<EclCharacter>? Icon { get; init; }
 
     /// <summary>The icon is chosen (on the record <see cref="Character"/> gave).</summary>
     public Action<EclCharacter>? IconDone { get; init; }
@@ -69,15 +75,13 @@ public static class ShellCreate
         if (ui.PickPage(PickClass, rules.Classes()) is not { } cls)
             return false;
         rules.PickClass(cls);
-        if (rules.Deities?.Invoke() is { Count: > 0 } deities)
-        {
-            if (ui.PickPage(PickDeity, deities) is not { } deity)
-                return false;
-            rules.PickDeity?.Invoke(deity);
-        }
+        if (!rules.DeityAfterAlignment && !Deity())
+            return false;
         if (ui.PickPage(PickAlignment, rules.Alignments()) is not { } alignment)
             return false;
         rules.PickAlignment(alignment);
+        if (rules.DeityAfterAlignment && !Deity())
+            return false;
         EclCharacter c;
         do
         {
@@ -92,12 +96,25 @@ public static class ShellCreate
         rules.SetName(name);
         c = rules.Character();
         rules.Portrait?.Invoke(c);
-        ShellIcon.Run(ui, c);
+        if (rules.Icon is { } icon)
+            icon(c);
+        else
+            ShellIcon.Run(ui, c);
         rules.IconDone?.Invoke(c);
         c = rules.Character();
         if (!ui.SheetQuestion(c, rules.Sheet(c), SaveQuestion(c.Name)))
             return false;
         rules.Save();
         return true;
+
+        bool Deity()
+        {
+            if (rules.Deities?.Invoke() is not { Count: > 0 } deities)
+                return true;
+            if (ui.PickPage(PickDeity, deities) is not { } deity)
+                return false;
+            rules.PickDeity?.Invoke(deity);
+            return true;
+        }
     }
 }

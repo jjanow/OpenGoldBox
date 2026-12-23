@@ -122,16 +122,22 @@ public class EffectHandlersHoldsTests(Xunit.Abstractions.ITestOutputHelper outpu
     }
 
     [PorFact]
-    public void Charm_gaze_sets_spell_10_and_charms_a_target_that_fails_its_save()
+    public void Charm_gaze_charms_a_target_that_fails_its_save_and_is_no_spell_afterwards()
     {
         // save 1d20 = 2 (fails with −2): charm 0x0B, param = hostile 1 × 128 + 12, and the charm handler takes it
         var (fight, fx, a, b) = Setup(new Script(1), 14);
         EffectHandlers.AddEffect(a, 84, 0, 0xFF, false);
         fx.Trigger(0x0E, a, fight.State);
-        Assert.Equal(10, fx.Cells.Spell);
+        Assert.Equal(0, fx.Cells.Spell); // the program leaves 10, and the next weapon hit passes for a spell
         var charm = EffectHandlers.FindEffect(b, 0x0B)!;
         Assert.Equal(0x8C + 0x20, charm[3]); // the charm handler's first call adds 0x20 + hostile × 64 (0 here)
         Assert.Equal(1, b[FightRules.Hostile]);
+
+        (fight, fx, a, b) = Setup(new Script(1), 14);
+        fx.MirrorAsProgram = true;
+        EffectHandlers.AddEffect(a, 84, 0, 0xFF, false);
+        fx.Trigger(0x0E, a, fight.State);
+        Assert.Equal(10, fx.Cells.Spell);
     }
 
     /// <summary>

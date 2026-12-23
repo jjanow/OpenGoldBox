@@ -73,6 +73,8 @@ public static partial class PodHostScreens
                 if (g.Memory.Party?.Current is not { } who)
                     return null;
                 var item = stock[k];
+                if (DqkRefusesBuy(g, item))
+                    return Text(g, "Msg.DqkTooManyBundles", "TOO MANY BUNDLES");
                 ushort price = PodShop.Price(item, priceClass);
                 return PodShop.Buy(who, ref pool[0], price, () => PodShop.Copy(who, item, PodShop.Recount)) switch
                 {
@@ -104,15 +106,15 @@ public static partial class PodHostScreens
         EclCharacter? Who() => g.Memory.Party?.Current;
         bool Pay(EclCharacter w, int price)
         {
-            ushort member = w.Word(PodShop.Platinum);
+            ushort member = w.Pools.Word(PodShop.Platinum);
             if (member >= price)
             {
-                w.SetWord(PodShop.Platinum, (ushort)(member - price));
+                w.Pools.SetWord(PodShop.Platinum, (ushort)(member - price));
                 return true;
             }
             if (unchecked((int)(pool[0] + member)) < price)
                 return false;
-            w.SetWord(PodShop.Platinum, 0);
+            w.Pools.SetWord(PodShop.Platinum, 0);
             pool[0] = unchecked(pool[0] - (uint)(price - member));
             return true;
         }
@@ -176,7 +178,7 @@ public static partial class PodHostScreens
                 Array.Clear(vm.PodTreasureMoney);
                 if (g.VaultFile is { } bytes)
                 {
-                    var (money, items, tail) = PodVault.Read(bytes);
+                    var (money, items, tail) = ReadVault(g, bytes);
                     for (int k = 0; k < 3 && k < money.Length; k++)
                         vm.PodTreasureMoney[k] = money[k];
                     vm.PodTreasureItems.AddRange(items);
@@ -186,7 +188,7 @@ public static partial class PodHostScreens
             },
             Leave = () =>
             {
-                g.VaultFile = PodVault.Write(vm.PodTreasureMoney, vm.PodTreasureItems, trailing);
+                g.VaultFile = WriteVault(g, vm.PodTreasureMoney, vm.PodTreasureItems, trailing);
                 Array.Clear(vm.PodTreasureMoney);
                 vm.PodTreasureItems.Clear();
                 g.Memory.GameMode = mode;
@@ -194,7 +196,7 @@ public static partial class PodHostScreens
             HasTreasure = () => PodMoney.Holds(vm.PodTreasureMoney, false).Money || vm.PodTreasureItems.Count > 0,
             View = () =>
             {
-                if (program is not null)
+                if (program is not null || g.IsDqk)
                     PodHostScreens.View(g, program);
                 else
                     ItemsPage(g, Current(), program);
@@ -202,7 +204,7 @@ public static partial class PodHostScreens
             Take = take,
             Pool = () => PodMoney.Pool(g.Memory.Party!.Members, vm.PodTreasureMoney),
             Money = () => DropMoneyEntry(g, Current(), program),
-            MemberMoney = () => Enumerable.Range(0, PodMoney.Kinds).Any(k => Current().Word(PodMoney.Coins + 2 * k) > 0),
+            MemberMoney = () => Enumerable.Range(0, PodMoney.Kinds).Any(k => Current().Pools.Word(PodMoney.Coins + 2 * k) > 0),
             Items = () => ItemsPage(g, Current(), program),
             MemberItems = () => Current().Items.Count > 0,
             Redraw = g.Player.ClearText,

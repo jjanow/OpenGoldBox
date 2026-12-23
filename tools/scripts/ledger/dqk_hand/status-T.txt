@@ -1,0 +1,110 @@
+# Lane T (s236): ADDR|W or N|C# method|evidence. Lines are of this branch.
+0x44AD8|W|DqkCamp.SlotsLeft|live PodHostScreens.Magic.cs:35; DqkTownProgramTests (town.json, the program's own output)
+0x45314|W|DqkCamp.SortMemorised|live PodCampSpells.cs:231; DqkTownProgramTests (town.json, the program's own output)
+0x44EEB|W|PodCampSpells.SlotTable, DqkCamp.MoonBonus|live PodHostScreens.Magic.cs:35; routine read side by side with the port, not compared by an oracle; DqkTownTests.The_party_and_its_slots
+0x453E3|W|PodCampSpells.RunMemorize|live PodHostScreens.Magic.cs:35; routine read side by side with the port, not compared by an oracle; DqkTownTests.Memorized_spells_are_learned_by_resting
+0x44984|W|PodCampMagic.ClearPending|live PodHostScreens.Magic.cs:35; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x449C8|W|PodCampMagic.ClearScrollMarks|live PodHostScreens.Magic.cs:35; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output), loose scrolls; bundles read only
+0x45613|W|PodCampSpells.RunScribe|live PodHostScreens.Magic.cs:35; routine read side by side with the port, not compared by an oracle
+0x4525C|W|PodCampMagic.RestForPreparation|live PodHostScreens.Magic.cs:45; routine read side by side with the port, not compared by an oracle (the days go into the hours)
+0x442C1|W|PodCampMagic.PrepMinutes, DqkCamp.PreparedLevel|live PodCampMagic.cs RestForPreparation; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output); the routine really stands at 0x447B1
+0x46731|W|PodCampFix, Capacity|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x469B2|W|PodCampFix, RestTime|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x468B3|W|PodCampFix, RollDice|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x465E1|W|PodCampFix, Needs|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x46589|W|PodCampFix, Drained|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x46B4C|W|PodCampFix, SecondRound|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x46DE8|W|PodCampFix, the cures|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x46D4D|W|PodCampFix, hand out|live PodHostScreens.cs:271 (FIX); DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x47280|W|PodCampFix.Run|live PodHostScreens.cs:271 (FIX); routine read side by side with the port, not compared by an oracle; DqkTownTests.Fix_heals_and_lifts_what_her_slots_can
+0x45F4B|W|PodCampOrder.MoveUp|live PodHostScreens.Magic.cs:69; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x46066|W|PodCampOrder.MoveDown|live PodHostScreens.Magic.cs:69; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4A32B|W|PodAfterCombat.Bundle|live PodAfterCombat.cs:411; routine read side by side with the port, not compared by an oracle (its self-comparison mended)
+0x4926A|W|PodMoney.Add|live PodHostScreens.Temple.cs, Coins.cs; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x492E6|W|PodMoney.Pool|live PodHostScreens.AfterCombat.cs:235, Temple.cs:312; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x49391|W|PodMoney.Share (who shares)|live PodHostScreens.AfterCombat.cs:237; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x493DE|W|PodMoney.Share|live PodHostScreens.AfterCombat.cs:237, Temple.cs:315; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x497B0|W|PodMoney.Take|live PodHostScreens.Coins.cs:78; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x491F0|W|PodShop.Allowance|live PodHostScreens.Coins.cs:78; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5F32C|W|PodMoney.Trade (carries it)|live PodHostScreens.Coins.cs:55; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5F35C|W|PodMoney.Trade|live PodHostScreens.Coins.cs:55; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5FB6F|W|PodMoney|live PodHostScreens.Coins.cs:55; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x49B1C|W|PodMoney.Holds|live PodHostScreens.Town.cs:69; routine read side by side with the port, not compared by an oracle
+0x49B6C|W|PodItems.Appraise|live PodHostScreens.Temple.cs:325; routine read side by side with the port, not compared by an oracle
+0x4AEDE|W|PodHostScreens.DqkTake|live PodHostScreens.AfterCombat.cs:265; routine read side by side with the port, not compared by an oracle; DqkTownTests.Items_are_readied_used_deposited_and_taken_on_the_live_screens
+0x41D43|W|DqkItems.RandomScroll|live PodGame.cs:466; DqkTownProgramTests (town.json, the program's own output)
+0x41D0E|W|DqkItems.RandomScroll|live PodGame.cs:466; DqkTownProgramTests (town.json, the program's own output); the wrong robe byte mended
+0x4BCE0|W|PodShop buy|live PodHostScreens.Town.cs:47; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4BAE5|W|PodShop.Copy|live PodHostScreens.Town.cs:47; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4BF44|W|PodHostScreens.Shop|live PodGameHost.cs:218; routine read side by side with the port, not compared by an oracle; DqkTownTests.The_town_screens_open_and_the_vault_keeps_its_items
+0x4C1F0|W|PodHostScreens.Vault|live PodGameHost.cs:197; routine read side by side with the port, not compared by an oracle; the same test
+0x4C434|W|PodItems.Sell|live PodHostScreens.Temple.cs ItemsCalls.Sell; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4C6B1|W|PodItems identify|live PodHostScreens.Temple.cs ItemsCalls.Id; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4C8F5|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4C968|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4CA43|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4CB70|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4CC44|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4CD29|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4CDD4|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4CE4E|W|PodTemple.Run|live PodHostScreens.Temple.cs:110; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4D1AA|W|PodTemple.Repair|live PodHostScreens.Temple.cs:122; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4D3A6|W|PodHostScreens.Temple|live PodGameHost.cs:197; routine read side by side with the port, not compared by an oracle; DqkTownTests.The_town_screens_open_and_the_vault_keeps_its_items
+0x5E8C3|W|PodItems.Halve, DqkBundles.Halve|live PodHostScreens.Temple.cs:247; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5EB8A|W|PodItems.Join|live PodHostScreens.Temple.cs:251; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5FCFE|W|PodTownScreens.CanLay|live PodHostScreens.Items.cs:220; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5FD5F|W|PodTownScreens.CanCure|live PodHostScreens.Items.cs:220; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5FDB0|W|PodPaladin.Lay|live PodHostScreens.Items.cs:220; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5FEC9|W|PodPaladin.Cure|live PodHostScreens.Items.cs:220; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x5E2A7|W|PodReady.Handler, DqkItems.Wizardry, DqkTurnsToStone|live PodHostScreens.Items.cs:321; routine read side by side with the port, not compared by an oracle; DqkTownTests ring and statue item (in a fight the statue needs lane S's spell 140)
+0x5E515|W|PodReady.Ready|live PodHostScreens.Items.cs:320; DqkTownProgramTests (town.json, the program's own output)
+0x5A311|W|DqkCamp.CanCast|live FightSpells.PodCanCast; DqkTownProgramTests (town.json, the program's own output)
+0x41810|W|PodGameHost.PodApplyDamage|live EclVm.Pod.cs:404; routine read side by side with the port, not compared by an oracle
+0x41591|W|PodRob.Items|live EclVm.Pod.cs:367; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4150F|W|PodRob.Money|live EclVm.Pod.cs:367; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x423E7|W|EclVm.PodTreasure|live EclVm.Pod.cs:364; routine read side by side with the port, not compared by an oracle
+0x4256C|W|EclVm.PodDamage|live EclVm.Pod.cs:405; routine read side by side with the port, not compared by an oracle (swapped branches mended)
+0x428CF|W|EclVm.PodSpell|live EclVm.Pod.cs:466; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x429D9|W|EclVm.PodAddExp|live EclVm.Pod.cs:495; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x42BB8|W|EclVm.PodRob|live EclVm.Pod.cs:367; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x433AC|W|EclVm.PodDestroyItems|live EclVm.Pod.cs:492; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x431FB|W|EclVm FIND ITEM|live EclVm.Pod.cs:417; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x329E5|W|EclVm FIND SPECIAL|live EclVm.Pod.cs:478; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x42C63|W|EclVm.DqkLoadMon|live EclVm.Pod.cs:198; DqkTraceReplayTests (1,601 instructions of the original)
+0x43071|W|EclVm SETUPMON|live EclVm.Pod.cs:202; DqkTraceReplayTests (1,601 instructions of the original); read
+0x4333B|W|EclVm.DqkAddNpc|live EclVm.Pod.cs:443; DqkTraceReplayTests (1,601 instructions of the original); read
+0x434A8|W|EclVm.PodFindName|live EclVm.Pod.cs:446; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x4361E|W|EclVm.PodShop|live EclVm.Pod.cs:469; DqkTraceReplayTests (1,601 instructions of the original); DqkTownTests.Shops_put_out_their_own_stock_and_scrolls_of_one_robe
+0x3253B|W|EclVm.PodCombat|live EclVm.Pod.cs:347; DqkTraceReplayTests (1,601 instructions of the original); read
+0x3208A|W|EclVm RANDOM|live EclVm.Pod.cs:174; DqkTraceReplayTests (1,601 instructions of the original); read
+0x31FE2|W|EclVm ADD SUB DIV MUL|live EclVm.Pod.cs:152; DqkTraceReplayTests (1,601 instructions of the original); read, DIV not in the traces
+0x42CBC|W|EclVm.DqkBuildMonsters|live EclVm.Pod.cs:720; routine read side by side with the port, not compared by an oracle
+0x43042|W|EclVm.DqkBuildQueue|live EclVm.Pod.cs:720; routine read side by side with the port, not compared by an oracle
+0x419CE|W|PodFightSetUp.Run|live EclVm.Pod.cs PodCombatFighters; routine read side by side with the port, not compared by an oracle
+0x40483|W|PodHostScreens.FreeAhead|live PodGameHost.cs:235, PodHostScreens.Fight.cs:47; routine read side by side with the port, not compared by an oracle
+0x406CD|W|EclMemory.Dqk read|live every script operand, EclMemory.Dqk.cs; DqkTraceReplayTests (1,601 instructions of the original)
+0x40992|W|EclMemory write|live every script operand, EclMemory.Dqk.cs; DqkTraceReplayTests (1,601 instructions of the original)
+0x40B57|W|EclMemory read|live every script operand, EclMemory.Dqk.cs; DqkTraceReplayTests (1,601 instructions of the original)
+0x41E1E|W|EclMemory.Dqk write|live every script operand, EclMemory.Dqk.cs; DqkTraceReplayTests (1,601 instructions of the original)
+0x41446|W|EclVm.PodCall 2|live EclVm.Pod.cs:402; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x43C07|W|PodExplore.OverlandMove|live PodAreaLoop.cs:232; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x43A6A|W|PodExplore.ForwardKey|live PodAreaLoop.cs:229; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x43B26|W|PodExplore.Move3D|live PodAreaLoop.cs:232; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x441B3|W|PodExplore.Step|live PodAreaLoop.cs:232; DqkTraceReplayTests (1,601 instructions of the original), the squares after each step
+0x60D84|W|PodExplore.Passage|live PodAreaLoop.cs:232; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x60F08|W|PodExplore.Wall|live PodAreaLoop.cs:232; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x6103B|W|PodExplore.EventByte|live PodAreaLoop.cs:232; DqkTownRulesProgramTests (town-rules.json.gz, the program's own output)
+0x610E7|W|PodExplore|live PodAreaLoop.cs:232; routine read side by side with the port, not compared by an oracle
+0x61BC3|W|PodGame.Load3DMap|live PodGameHost.cs:121; DqkTraceReplayTests (1,601 instructions of the original); DqkProfileTests, all 20 maps
+0x41793|N|none|dead: no caller in the program
+# open, still P: 0x44E38: cast in camp: not read against the port here
+# open, still P: 0x4B021: the Take menu: read, the shell's menu not compared
+# open, still P: 0x4B1B3: the treasure menu: not read here
+# open, still P: 0x4B67C: read, PodAfterCombat's order not compared
+# open, still P: 0x4B855: the shop's list: read, our list's price line not compared (the price paid is, 0x4BCE0)
+# open, still P: 0x4C8B1: the question before a needless cure: answered by the oracle, its text not compared
+# open, still P: 0x4CEC5: the temple's list: read, not compared
+# open, still P: 0x5DAF1: the items page: read, the conditions of its entries not compared
+0x59AB7|W|DqkBundles.Readable|live PodHostScreens.Dqk.cs:38; DqkTownRulesProgramTests preptime and giveup (town-rules.json.gz, the program's own output)
+0x59AEE|W|DqkBundles.SpendIn|live PodHostScreens.cs:241; routine read side by side with the port, not compared by an oracle
+# open, still P: 0x5C2EF, 0x5AD2A, 0x5ABAB, 0x5AE19, 0x5ACDC: built (PodSpellLists.HasInMemory and Build, DqkCamp.Scrolls) and live from PodHostScreens.Magic.cs:99 and Items.cs:418; not compared with the program in this lane

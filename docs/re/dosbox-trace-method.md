@@ -375,6 +375,8 @@ The same trace for DQK (s234):
   DOSBox-X starts (it caches the folder), and the load menu lists only `.QSV`.
 - **Hook.** DQK.EXE 0x32C85 in the run loop becomes `INT 65h`; `tools/dosbox/ecltrace_dqk.s` writes the lines (its header
   lists the cells), in DKoK's format with word-wide script cells.
+- **Driving it (s236).** `dqk_trace_boot.sh` (boot, load a slot, Begin), `dqk_trace_keys.sh`, `dqk_trace_wait.sh`, `dqk_trace_walk.sh` and
+  `dqk_trace_fight.sh` (a fight on Quick); `dqk_test_save.py` writes a save with cells, place, members and items changed, to start anywhere.
 - **Replay.** `DqkTraceReplayTests` (`PodTraceReplay`); keys and recipe: `tests/fixtures-private/dqk/dosbox-v1.1/README.md`.
 
 ## Stack residue probe

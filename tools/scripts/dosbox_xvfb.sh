@@ -34,6 +34,9 @@ sink=goldbox_dosbox_$num
 export DISPLAY=$disp
 
 xvfb_pid() { pgrep -x Xvfb -a | awk -v d="$disp" '$3 == d { print $1 }'; }
+# Only an Xvfb one of our rig scripts started (GOLDBOX_RIG in its environment) is joined or stopped (s236: a run once
+# landed on another session's display).
+xvfb_ours() { local p; p=$(xvfb_pid); [[ -n $p ]] && tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qx 'GOLDBOX_RIG=1'; }
 dosbox_pids() {
   local p
   for p in $(pgrep -x dosbox-x || true); do
@@ -63,9 +66,10 @@ case $cmd in
     [[ -z $running ]] || { echo "DOSBox-X already running on $disp (pid $running)" >&2; exit 1; }
     mkdir -p "$out"
     if [[ -z $(xvfb_pid) ]]; then
-      Xvfb "$disp" -screen 0 1600x1200x24 -nolisten tcp >"$out/xvfb.log" 2>&1 &
+      GOLDBOX_RIG=1 Xvfb "$disp" -screen 0 1600x1200x24 -nolisten tcp >"$out/xvfb.log" 2>&1 &
       for _ in $(seq 1 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
     fi
+    [[ -z $(xvfb_pid) ]] || xvfb_ours || { echo "Xvfb $disp belongs to another session; pick a free number" >&2; exit 1; }
     xdpyinfo >/dev/null 2>&1 && [[ -n $(xvfb_pid) ]] || { echo "Xvfb $disp is not up; not starting DOSBox-X" >&2; exit 1; }
     if command -v pactl >/dev/null && ! pactl list short sinks | awk '{print $2}' | grep -qx "$sink"; then
       pactl load-module module-null-sink sink_name="$sink" > "$out/sink.module"
@@ -121,7 +125,7 @@ CONF
     ;;
   stop)
     for p in $(dosbox_pids); do kill -9 "$p" 2>/dev/null || true; done
-    p=$(xvfb_pid)
+    p=$(xvfb_ours && xvfb_pid || true)
     if [[ -n $p ]]; then
       kill "$p"; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
     fi

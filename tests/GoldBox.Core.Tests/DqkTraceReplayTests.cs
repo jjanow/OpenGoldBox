@@ -86,6 +86,43 @@ public class DqkTraceReplayTests(ITestOutputHelper output)
         Assert.DoesNotContain(r.Notes, n => n.StartsWith("step differs", StringComparison.Ordinal));
     }
 
+    private const string LongFile = "trace_town_dragons_cave/trace.txt";
+
+    /// <summary>
+    /// Palanthas' temple, shop, inn (a camp and a save there), palace, then Caergoth: 24 steps to the three dragons, their
+    /// fight (won), Captain Daenor, the ship, the cave of script 10 and its trap. The start is the shipped save with $0027 = 1
+    /// (monsters at half their hit points).
+    /// </summary>
+    [DqkTraceFact]
+    public void Town_dragons_cave_matches()
+    {
+        var files = DqkData.Open();
+        var replay = new PodTraceReplay(Fixtures!, EclProfiles.Dqk11, files, f => Dump.Read(f, files), id => files.Map(id)?.ToAreaMap())
+        {
+            NpcFactory = id => files.Monster(id),
+        };
+        List<CaptureAction> actions = [new AnswersAction(1, 3, 4, 0, 6, 1, 0, 0, 0), new PodStartAction()];
+        void Walk(char facing, string path)
+        {
+            foreach (char c in path)
+            {
+                if (c != facing)
+                    actions.Add(new PodTurnAction());
+                facing = c;
+                actions.Add(new PodStepAction());
+            }
+        }
+        Walk('E', "EEEEEEEEEESSSWWSSSSWSWSSWSS");
+        Walk('N', "NENNWWNN");
+        var r = replay.Compare(new PodTraceScenario("town_dragons_cave", "README", actions, LongFile));
+        output.WriteLine(r.ToString());
+        Assert.True(r.Outcome == CaptureOutcome.Match, r.ToString());
+        Assert.Equal(1320, r.TraceMatched);
+        Assert.Equal(1320, r.VmSteps);
+        Assert.DoesNotContain(r.Notes, n => n.StartsWith("start state differs", StringComparison.Ordinal));
+        Assert.DoesNotContain(r.Notes, n => n.StartsWith("step differs", StringComparison.Ordinal));
+    }
+
     /// <summary>The program's records of the shipped party in memory are the save's, but for the list pointers.</summary>
     [DqkTraceFact]
     public void Loaded_records_are_the_saves()

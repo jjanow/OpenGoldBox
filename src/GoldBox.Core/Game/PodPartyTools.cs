@@ -52,8 +52,10 @@ public static class PodPartyTools
     /// table DS:651A whose class byte is 2 (magic-user), whose level has a magic-user slot (0x18E + level ≠ 0) and that
     /// the member does not know (0xB2 + id = 0), in id order.
     /// </summary>
-    public static IReadOnlyList<int> Learnable(byte[] r, PodRecalc recalc)
+    public static IReadOnlyList<int> Learnable(PodRecordView r, PodRecalc recalc)
     {
+        if (r.IsDqk)
+            return recalc.DqkLearnable(r.Bytes);
         var list = new List<int>();
         for (int id = 1; id <= 0x7E; id++)
         {
@@ -76,15 +78,15 @@ public static class PodPartyTools
     public static int LevelUp(EclCharacter c, PodTraining tr, PodRecalc recalc, Func<int, int> random,
         Func<IReadOnlyList<int>, int> learn, sbyte partyModifier = 0)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         var calls = new Calls(recalc, learn);
         var classPass = recalc.ClassWithSlots(() => partyModifier); // a fresh copy gets its slots first (PoD tpov_00ec:0ebf)
         int n = 0;
         while (n < 7 * LastLevel && Trainable(c, tr) != 0)
         {
-            var xp = r.AsSpan(0x172, 4).ToArray();
+            uint xp = r.DWord(0x172);
             var (_, trained) = tr.Train(c, creating: false, random, classPass, calls);
-            xp.CopyTo(r, 0x172); // no experience cap: the cut undone
+            r.SetDWord(0x172, xp); // no experience cap: the cut undone
             if (!trained)
                 break;
             n++;

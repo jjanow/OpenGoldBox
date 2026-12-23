@@ -42,6 +42,7 @@ public static class Program
                 "cotab-amiga-sound" => SoundCommands.CotabAmigaRender(args[1..]),
                 "sotsb-amiga-sound" => SoundCommands.CotabAmigaRender(args[1..], sotsb: true),
                 "sotsb-music" => SoundCommands.SotsbMusicRender(args[1..]),
+                "dqk-sound" => SoundCommands.DqkSoundRender(args[1..]),
                 "cotab-amiga-art" => ArtCommands.CotabAmigaArt(args[1..]),
                 _ => Usage(),
             };
@@ -70,6 +71,7 @@ public static class Program
               goldbox-tools cotab-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
               goldbox-tools sotsb-amiga-sound AMIGADIR OUT.wav [--word W@SECONDS …] [--seconds S] [--rate HZ] [--no-filter]
               goldbox-tools sotsb-music GAMEDIR OUT.wav [--tandy|--adlib|--cms|--innov|--covox] [--as-program] [--seconds S] [--rate HZ] [--pod N]
+              goldbox-tools dqk-sound GAMEDIR OUT.wav WORD [--tandy|--adlib|--speaker] [--seconds S] [--rate HZ]
               goldbox-tools cotab-amiga-art DIR OUT   (every .TLB picture as PNG, inventory.json / .md)
             """);
         return 2;

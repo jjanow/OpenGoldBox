@@ -42,7 +42,7 @@ public interface IPodTrainingCalls
 /// a step per level. Train runs it at the start menu (DS:AE87 = 0), Create with DS:AE87 = 1 (no gate, page or
 /// question). Confirmed under emulation: <c>tools/scripts/pod_train_oracle.py</c>, <c>PodTrainingTests</c>.
 /// </summary>
-public sealed class PodTraining
+public sealed partial class PodTraining
 {
     /// <summary>PoD DS offsets: the class bits (7 bytes), the name levels (7), the hit dice count (7) and sides (7), the
     /// Constitution hit-point bonus (by Con), the experience table of levels 0..11 (class × 0x12D + level × 4, longs;
@@ -58,12 +58,20 @@ public sealed class PodTraining
     public const byte TopLevel = 40;
 
     /// <summary>The refusals (CS strings of <c>tpov_0075</c>).</summary>
-    public enum Refusal { None, NotConscious, NotEnoughXp }
+    public enum Refusal { None, NotConscious, NotEnoughXp, NotTaught }
 
     private readonly byte[] _ds;
 
     /// <summary>The program's data segment (offset 0 on; the tables above).</summary>
-    public PodTraining(ReadOnlySpan<byte> ds) => _ds = ds.ToArray();
+    /// <param name="tables">Where they lie; null = Pools'.</param>
+    public PodTraining(ReadOnlySpan<byte> ds, PodTables? tables = null)
+    {
+        _ds = ds.ToArray();
+        T = tables ?? PodTables.Pod;
+    }
+
+    /// <summary>Where this segment's level tables lie.</summary>
+    public PodTables T { get; }
 
     /// <summary>
     /// The program cuts the experience to the cap (one below the next level's threshold after the raise) before the
@@ -95,6 +103,8 @@ public sealed class PodTraining
     {
         if (level >= 0x29)
             return 0x7FFFFFFF;
+        if (Dqk)
+            throw new InvalidOperationException("Dark Queen's experience depends on the record: ExperienceFor(record, class, level)");
         int row = S((byte)cls) * ExperienceStride;
         if (level < 12)
             return Long((ushort)(row + level * 4 + Experience));
@@ -102,9 +112,9 @@ public sealed class PodTraining
         return unchecked(bas + (level - 11) * step);
     }
 
-    private static int RecordXp(byte[] r) => r[0x172] | r[0x173] << 8 | r[0x174] << 16 | r[0x175] << 24;
+    private static int RecordXp(PodRecordView r) => r[0x172] | r[0x173] << 8 | r[0x174] << 16 | r[0x175] << 24;
 
-    private static void SetXp(byte[] r, int v)
+    private static void SetXp(PodRecordView r, int v)
     {
         r[0x172] = (byte)v;
         r[0x173] = (byte)(v >> 8);
@@ -113,17 +123,19 @@ public sealed class PodTraining
     }
 
     /// <summary>The class bit of class <paramref name="cls"/> (0 cleric … 6 thief).</summary>
-    public byte Bit(int cls) => D(ClassBits + cls);
+    public byte Bit(int cls) => D(T.ClassBits + cls);
 
     /// <summary>
     /// PoD's demi-human limits inside <c>tpov_0075:4638</c> (by PoD's race byte 0xAD: 0 elf, 1 half-elf, 2 dwarf, 3
     /// gnome, 4 halfling; SotSB's codes less one), the class, its level and Str 0x11 / Int 0x13; and level 40 for every
     /// race. Exact level tests, as the program.
     /// </summary>
-    public static bool AtRaceLimit(byte[] r, int cls, byte level)
+    public static bool AtRaceLimit(PodRecordView r, int cls, byte level)
     {
         if (level == TopLevel)
             return true;
+        if (r.IsDqk)
+            throw new InvalidOperationException("Dark Queen's limits are in her tables: Limited(record, class, level)");
         byte str = r[0x11], intl = r[0x13];
         switch (r[0xAD])
         {
@@ -146,6 +158,10 @@ public sealed class PodTraining
         }
     }
 
+    /// <summary>What stops a class at training: level 40, and the race's limit (<see cref="AtRaceLimit"/>) unless the limits are
+    /// ignored (<see cref="RaceLimitCheat"/>).</summary>
+    public static bool AtLimit(PodRecordView r, int cls, byte level) => level == TopLevel || RaceLimitCheat.Stops(AtRaceLimit(r, cls, level));
+
     /// <summary>The checks' answer: the refusal, the classes raised (DS class bits), whether DS:AE84 was set (Create's
     /// loop ends on it), the experience cut pending until Yes (0: none).</summary>
     public readonly record struct Checked(Refusal Refusal, byte Mask, bool Out, int Cap = 0);
@@ -161,7 +177,9 @@ public sealed class PodTraining
     /// </summary>
     public Checked Check(EclCharacter c, bool creating, int? counted = null)
     {
-        var r = c.Record;
+        if (Dqk)
+            return DqkCheck(c, creating, counted);
+        PodRecordView r = c.Record;
         if (r[0x1ED] != 0)
             return new(Refusal.NotConscious, 0, false);
         byte raise = 0, last = 0;
@@ -173,16 +191,16 @@ public sealed class PodTraining
             if (level == 0)
                 continue;
             last = level;
-            if (AtRaceLimit(r, k, level))
+            if (AtLimit(r, k, level))
                 continue;
-            if (ExperienceFor(k, unchecked((byte)(level + 1))) > xp)
+            if (ExperienceFor(r, k, unchecked((byte)(level + 1))) > xp)
                 continue;
             raise += Bit(k);
-            int after = ExperienceFor(k, unchecked((byte)(level + 2)));
+            int after = ExperienceFor(r, k, unchecked((byte)(level + 2)));
             for (int j = 0; j < 7; j++)
                 if (r[0x151 + j] != 0)
                 {
-                    int v = ExperienceFor(j, unchecked((byte)(r[0x151 + j] + 1)));
+                    int v = ExperienceFor(r, j, unchecked((byte)(r[0x151 + j] + 1)));
                     if (after < v)
                         after = v;
                 }
@@ -195,7 +213,7 @@ public sealed class PodTraining
             for (int k = 0; k < 7; k++)
                 if ((Bit(k) & raise) != 0)
                 {
-                    int v = ExperienceFor(k, unchecked((byte)(last + 1)));
+                    int v = ExperienceFor(r, k, unchecked((byte)(last + 1)));
                     if (best < v)
                     {
                         best = v;
@@ -205,7 +223,7 @@ public sealed class PodTraining
             if (best > 0)
             {
                 raise |= Bit(bestClass);
-                int after = ExperienceFor(bestClass, unchecked((byte)(last + 2)));
+                int after = ExperienceFor(r, bestClass, unchecked((byte)(last + 2)));
                 if (after > 0 && after <= xp && cap < after)
                     cap = after - 1;
             }
@@ -228,8 +246,8 @@ public sealed class PodTraining
     {
         var lines = new List<(int, int)>();
         for (int k = 0; k < 7; k++)
-            if (c.Record[0x151 + k] != 0 && (Bit(k) & mask) != 0)
-                lines.Add((k, (byte)(c.Record[0x151 + k] + 1)));
+            if (c.PoolsRecord[0x151 + k] != 0 && (Bit(k) & mask) != 0)
+                lines.Add((k, (byte)(c.PoolsRecord[0x151 + k] + 1)));
         return lines;
     }
 
@@ -245,10 +263,12 @@ public sealed class PodTraining
     public (Checked Checked, bool Trained) Train(EclCharacter c, bool creating, Func<int, int> random,
         Action<EclCharacter> classRecalc, IPodTrainingCalls? calls, TrainingVisit? visit = null)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         if (!creating && (calls is null || !calls.Gate()))
             return (new(Refusal.None, 0, false), false);
         visit ??= new();
+        if (Dqk)
+            return DqkTrain(c, creating, random, classRecalc, calls, visit);
         int counted = visit.Counted(c);
         var check = Check(c, creating, counted);
         if (check.Refusal != Refusal.None)
@@ -310,9 +330,9 @@ public sealed class PodTraining
 
     /// <summary>PoD <c>tpov_0102:0ba1</c>: a human's (race 5) first held class level (of 0..5, else the thief's);
     /// 0 for the other races.</summary>
-    public static byte FirstHumanLevel(byte[] r)
+    public static byte FirstHumanLevel(PodRecordView r)
     {
-        if (r[0xAD] != 5)
+        if (!r.IsHuman)
             return 0;
         int k = 0;
         while (k < 6 && r[0x151 + k] == 0)
@@ -322,7 +342,7 @@ public sealed class PodTraining
 
     /// <summary>PoD <c>tpov_0102:0c12</c>: the human's first held class is above 0x139, the level at the class change
     /// (the dual class's old classes active again).</summary>
-    public static bool DualClassActive(byte[] r) => r[0x139] < FirstHumanLevel(r);
+    public static bool DualClassActive(PodRecordView r) => r[0x139] < FirstHumanLevel(r);
 
     /// <summary>
     /// PoD <c>tpov_00aa @36ba(1, count, mask, creature)</c>, the raise: per held class in <paramref name="mask"/> below
@@ -344,25 +364,27 @@ public sealed class PodTraining
     /// most when 0xB2 − loss is above it), not below 0; the current HP 0x1FC keeps its distance below 0xB2 (0 when
     /// negative). Confirmed by <c>tools/scripts/pod_hp_drain_oracle.py</c> (<c>PodHpDrainTests</c>, 600 cases).
     /// </summary>
-    public void HitPointsLower(EclCharacter c, byte count, byte mask, Func<int, int> random, Func<byte[], byte> most) =>
+    public void HitPointsLower(EclCharacter c, byte count, byte mask, Func<int, int> random, Func<PodRecordView, byte> most) =>
         HitPoints(c, count, mask, random, most);
 
-    private void HitPoints(EclCharacter c, byte count, byte mask, Func<int, int> random, Func<byte[], byte>? most)
+    private void HitPoints(EclCharacter c, byte count, byte mask, Func<int, int> random, Func<PodRecordView, byte>? most)
     {
-        var r = c.Record;
+        PodRecordView r = c.Record;
         byte hp = 0, con = 0;
         for (int k = 0; k < 7; k++)
         {
             byte level = r[0x151 + k];
             if (level == 0 || (Bit(k) & mask) == 0)
                 continue;
-            if (level < D(NameLevels + k))
+            if (level < D(T.NameLevels + k))
             {
-                byte dice = level < 2 ? D(HpDiceCount + k) : (byte)1;
-                byte a = Dice(D(HpDiceSides + k), dice, random), b = Dice(D(HpDiceSides + k), dice, random);
+                byte dice = level < 2 ? D(T.HpDiceCount + k) : (byte)1;
+                byte a = Dice(D(T.HpDiceSides + k), dice, random), b = Dice(D(T.HpDiceSides + k), dice, random);
                 hp += Math.Max(a, b);
                 con += (byte)(dice * ConBonus(k, r));
             }
+            else if (Dqk)
+                hp = k switch { 2 or 3 => 3, 0 or 5 => 1, _ => 2 }; // Dark Queen 0x604A8: the cleric 1, the knight 2
             else if (k is 2 or 3)
                 hp = 3;
             else if (k is 4 or 0 or 6)
@@ -438,11 +460,11 @@ public sealed class PodTraining
 
     /// <summary>PoD <c>tpov_00aa:363b(class, creature)</c>: DS:719C[Con]; a fighter, paladin or ranger adds 1 at Con 17,
     /// 2 at 18, 3 at 19–20, 4 at 21–23, 5 at 24–25.</summary>
-    public sbyte ConBonus(int cls, byte[] r)
+    public sbyte ConBonus(int cls, PodRecordView r)
     {
         byte con = r[0x19];
-        sbyte v = S(D(ConHp + con));
-        if (cls is 2 or 3 or 4)
+        sbyte v = S(D(T.ConHp + con));
+        if (cls is 2 or 3 or 4 || (cls == 1 && r.IsDqk))
             v += con switch
             {
                 0x11 => 1,
@@ -461,20 +483,23 @@ public sealed class PodTraining
     /// demi-human tests) and whose next level's experience is above 0 and reached decides; a class that fails does not
     /// stop the search.
     /// </summary>
-    public bool CanTrain(byte[] r)
+    public bool CanTrain(PodRecordView r)
     {
+        if (Dqk)
+            return DqkCanTrain(r);
+        byte race = RaceLimitCheat.Ignored ? (byte)5 : r[0xAD]; // ours, IGNORE RACE LIMITS: the human's row
         int xp = RecordXp(r);
         for (int k = 0; k < 7; k++)
         {
             byte level = r[0x151 + k];
             if (level == 0 || level >= TopLevel)
                 continue;
-            int next = ExperienceFor(k, (byte)(level + 1));
-            bool limited = D((ushort)(RaceLimits + S(r[0xAD]) * 7 + k)) <= level;
+            int next = ExperienceFor(r, k, (byte)(level + 1));
+            bool limited = D((ushort)(T.RaceLimits + S(race) * 7 + k)) <= level;
             if (!limited)
             {
                 byte str = r[0x11], intl = r[0x13];
-                limited = r[0xAD] switch
+                limited = race switch
                 {
                     2 => k == 2 && ((level == 8 && str == 17) || (level == 7 && str < 17)),
                     0 => (k == 2 && ((level == 6 && str == 17) || (level == 5 && str < 17)))

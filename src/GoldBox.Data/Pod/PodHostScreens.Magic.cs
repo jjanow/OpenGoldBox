@@ -18,6 +18,19 @@ public static partial class PodHostScreens
     public static string MagicText(int at) =>
         CastProgram is { } prog && Cs(prog, Unit006b, at) is { Length: > 0 } s ? s.Trim() : $"[{at:X4}]";
 
+    /// <summary>The same text from the module's keys, for a game without the program's.</summary>
+    private static string MagicText(PodGame g, int at) => CastProgram is not null ? MagicText(at) : Text(g, at switch
+    {
+        PodCampSpells.CastNoneText => "Msg.NoSpellsMemorised",
+        PodCampSpells.MemorizeNoneText => "Msg.CannotMemorise",
+        PodCampSpells.ScribeNoneText => "Msg.NoCopyableScrolls",
+        PodCampSpells.ScribeKnownText => "Msg.AlreadyKnow",
+        PodCampSpells.ScribeMarkedText => "Msg.AlreadyScribing",
+        PodCampSpells.ScribeLevelText => "Msg.CannotScribe",
+        PodCampSpells.DisplayNoneText => "Msg.NoSpellEffects",
+        _ => "",
+    }, MagicText(at));
+
     /// <summary>The spell's casting class (DS:6518 + 16 · id, byte 0) and level (byte 1) from the kit's table.</summary>
     private static int SpellClass(PodGame g, int id) => g.Kit?.Spells[id].CastClass ?? 0;
 
@@ -31,7 +44,7 @@ public static partial class PodHostScreens
     {
         var m = g.Memory;
         SpellNames ??= g.Content.ModuleSpellNames(); // without the game folder: the module's names (s185 lane J)
-        var magic = new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = PodScrolls.Readable };
+        var magic = new PodCampMagic(id => SpellClass(g, id), g.SpellLevel) { Readable = ReadableFor(g) };
         var spells = new PodCampSpells(m, magic, new MagicUi(g))
         {
             Check = a => m.Party?.Current is { } c && PodCampCheck.Allowed(m, c, a, out _),
@@ -96,7 +109,8 @@ public static partial class PodHostScreens
         {
             if (g.Memory.Party?.Current is not { } c || g.Kit is not { } kit)
                 return (0, false);
-            var rows = mode is 3 or 6
+            var rows = mode is 3 or 6 && g.IsDqk ? DqkScrolls(g, mode, c)
+                : mode is 3 or 6
                 ? PodScrollLists.Build(mode, c, g.SpellLevel, PodScrolls.Readable, _ => 0, (who, id) => who.HasEffect(id),
                     who => FightSpells.PodClassLevel(who, 0))
                 : PodSpellLists.Build(mode, c, kit.Spells, id => FightSpells.PodCanCast(kit.Spells[id].CastClass, c, false, false));
@@ -113,12 +127,12 @@ public static partial class PodHostScreens
         public void Cast(int spell) => CampCastSpell(g, spell); // PoD tpov_00bb:121c(spell, 0, 1, var)
         public void MemberMessage(EclCharacter c, int text)
         {
-            g.Player.Print($"{c.NameInText} {MagicText(text)}", true);
+            g.Player.Print($"{c.NameInText} {MagicText(g, text)}", true);
             g.Player.WaitKey();
         }
         public void Message(int text)
         {
-            g.Player.Print(MagicText(text), true);
+            g.Player.Print(MagicText(g, text), true);
             g.Player.WaitKey();
         }
         public bool AskNo() => !YesNo(g.Player, null, 0, YesNoWords(g)); // tpov_006b:0bb1 / :0e06: DS:5362, Yes lit

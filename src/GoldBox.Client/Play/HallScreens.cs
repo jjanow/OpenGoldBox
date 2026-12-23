@@ -172,6 +172,13 @@ public static class HallScreens
             Create = Hook(HallEntry.Create, TrainingHall.Entry.Create),
             Delete = Hook(HallEntry.Delete, TrainingHall.Entry.Drop),
             Modify = Hook(HallEntry.Modify, TrainingHall.Entry.Modify),
+            CanRename = () => camp.Party.Current is { } c && PartyMenu.IsPlayerCharacter(c),
+            Rename = h.Hooks.Rename is not { } rename ? null : () =>
+            {
+                rename();
+                if (h.Hooks.Notice?.Invoke() is { } note)
+                    Message(h.Trainer(), note, 14);
+            },
             Add = Hook(HallEntry.Add, TrainingHall.Entry.Add),
             Remove = Hook(HallEntry.Remove, TrainingHall.Entry.Remove),
             Load = Hook(HallEntry.Load, TrainingHall.Entry.Load),
@@ -472,7 +479,6 @@ public static class HallScreens
                 {
                     Prompt = h.Resources.Texts[Msg.ChooseSpell].TrimEnd().ToUpperInvariant() + " ",
                     NoTitleRule = noTitleRule,
-                    HintInFrame = noTitleRule, // that frame's border is on row 23
                 },
             }) as ListAnswer ?? new ListAnswer(-1, 0);
             (row, top) = (Math.Max(0, a.Row), a.Top);
@@ -709,6 +715,8 @@ public sealed class HallHooks
     public Action? Create { get; set; }
     public Action? Drop { get; set; }
     public Action? Modify { get; set; }
+    /// <summary>NEW NAME (ours, <see cref="ShellRename"/>); null: the entry is not shown.</summary>
+    public Action? Rename { get; set; }
     public Action? Add { get; set; }
     public Action? Remove { get; set; }
     public Action? Load { get; set; }

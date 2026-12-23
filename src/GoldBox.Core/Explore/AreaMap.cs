@@ -26,6 +26,9 @@ public sealed class AreaMap
     /// </summary>
     public bool OneBitBarriers { get; init; }
 
+    /// <summary>The map block's bytes before the planes (Dark Queen: height, width, three wall sets, three backdrops; empty: none kept).</summary>
+    public byte[] Header { get; init; } = [];
+
     private int Squares => Width * Height;
 
     /// <summary>The map's GEO block id (also the VM's $49C5 after LOADFILES).</summary>

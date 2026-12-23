@@ -43,6 +43,7 @@ public sealed class PorModule(IGameContent content) : PorFamilyModule(content)
         {
             AddFrom = w.AddFrom,
             CharacterImport = player.Features.CharacterImport, // features.characterImport (step 18c)
+            Qol = player.Qol,
             NewGame = (party, s) => w.Use(PorGame.NewGame(Content, w.Art, party, w.Who, s)),
             SaveSlots = w.Slots,
             Saves = player.Saves,
@@ -91,6 +92,7 @@ public sealed class PorModule(IGameContent content) : PorFamilyModule(content)
         player.HallHooks.Create = () => OnGame(hf.Create);
         player.HallHooks.Drop = () => OnGame(hf.Drop);
         player.HallHooks.Modify = () => OnGame(hf.Modify);
+        player.HallHooks.Rename = () => OnGame(hf.Rename);
         player.HallHooks.Add = () => OnGame(hf.Add);
         player.HallHooks.Remove = () => OnGame(hf.Remove);
         player.HallHooks.View = () => OnGame(hf.View);

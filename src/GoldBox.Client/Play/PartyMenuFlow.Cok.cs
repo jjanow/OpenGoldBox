@@ -100,6 +100,8 @@ public sealed partial class PartyMenuFlow
             Create = CokCreate,
             Delete = () => Leaves(CokDrop),
             Modify = () => CokModifyEntry(),
+            CanRename = CanRename,
+            Rename = Rename,
             Train = () => CokTrain(debug),
             ChangeClass = CokKnight,
             Add = IsDkk ? DkkAdd : CokAdd,

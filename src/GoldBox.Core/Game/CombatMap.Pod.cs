@@ -25,7 +25,7 @@ public sealed partial class CombatMap
     public static bool IsPodSpecial(int t) => t is 0x1B or 0x1C or 0x1D;
 
     /// <summary>The scan's result: the other creature's slot, the terrain, and the last special square type (0: none).</summary>
-    public readonly record struct PodProbe(int Slot, int Terrain, int Special);
+    public readonly record struct PodProbe(int Slot, int Terrain, int Special, bool Acid = false);
 
     /// <summary>
     /// PoD's square scan <c>tpov_0135:0d94</c>(creature, dir, var slot, var terrain, var special): slot 0, terrain 0x17,
@@ -39,6 +39,7 @@ public sealed partial class CombatMap
     public PodProbe ProbePod(EclCharacter c, int dir)
     {
         int slot = 0, special = 0;
+        bool acid = false;
         byte terrain = ArenaBuilder.Floor, best = 1;
         int me = Slot(c);
         byte x = _x[me], y = _y[me], size = me == 0 ? (byte)SlotCount : _size[me];
@@ -53,6 +54,8 @@ public sealed partial class CombatMap
                 slot = s;
             if (IsPodSpecial(t) && !(Dkk && t == PodBladeBarrier)) // DKoK: 0x1C and 0x1D only
                 special = t;
+            else if (Dqk && t == DqkAcid)
+                acid = true;
             if (t == 0 || terrain == 0)
                 terrain = 0;
             else if (best <= Tables.Cost(t))
@@ -61,7 +64,7 @@ public sealed partial class CombatMap
                 terrain = (byte)t;
             }
         }
-        return new PodProbe(slot, terrain, special);
+        return new PodProbe(slot, terrain, special, acid);
     }
 
     // ---- the older games' probes on a PoD map: PoD's scan tpov_0135:0d94 -----------------------------------------
@@ -121,7 +124,7 @@ public sealed partial class CombatMap
         // first row the arena's header; further off 0 here
         int at = CombatArena.HeaderSize + sy * CombatArena.Width + sx;
         byte t = at >= 0 && at < Arena.Bytes.Length ? Arena.Bytes[at] : (byte)0;
-        if (IsPodSpecial(t))
+        if (IsPodSpecial(t) || Dqk && t == DqkAcid)
         {
             foreach (var cl in PodClouds)
                 for (int i = 1; i <= 9; i++)

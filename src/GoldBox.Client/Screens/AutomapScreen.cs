@@ -91,7 +91,7 @@ public sealed partial class AutomapScreen : IScreen
         _views.Sort();
         _view = current is { } cur && _views.IndexOf(cur) is >= 0 and var i ? i : 0;
         var p = game.Memory.Position;
-        (_cx, _cy) = (p.X & 15, p.Y & 15);
+        (_cx, _cy) = OnSide(p.X, p.Y);
         CursorToParty();
         if (_views.Count == 0)
             _notice = "NO MAP HERE";
@@ -111,11 +111,12 @@ public sealed partial class AutomapScreen : IScreen
     /// <summary>The stitched area shown, or null.</summary>
     private int? Stitched => StitchedArea(Shown);
 
-    /// <summary>The side of the map shown, in squares: 16, or a stitched area's 100.</summary>
-    private int Side => Stitched is null ? AreaMap.Size : AutomapStitchedRecord.Size;
+    /// <summary>The sides of the map shown, in squares: its own, or a stitched area's 100.</summary>
+    private (int Width, int Height) Side => Stitched is not null ? (AutomapStitchedRecord.Size, AutomapStitchedRecord.Size)
+        : Shown is >= 0 and var id && _session.MapOf(_game, id) is { } m ? (m.Width, m.Height) : (AreaMap.Size, AreaMap.Size);
 
-    /// <summary>The stitched window's first square (<see cref="_wx"/>, <see cref="_wy"/>; 0, 0 on a 16 × 16 map).</summary>
-    public (int X, int Y) Window => Stitched is null ? (0, 0) : (_wx, _wy);
+    /// <summary>The first square of the window on a map that does not fit (0, 0 on a 16 × 16 map).</summary>
+    public (int X, int Y) Window => (_wx, _wy);
 
     /// <summary>The cursor on the party's square when the map shown is the party's (else where it was), the window
     /// around it.</summary>
@@ -128,11 +129,18 @@ public sealed partial class AutomapScreen : IScreen
                 (_cx, _cy) = (x, y);
             else if (_session.State.Stitched(area) is { } r && FirstSquare(r) is var (fx, fy))
                 (_cx, _cy) = (fx, fy);
-            _wx = AutomapRender.WindowStart(_cx, AreaMap.Size);
-            _wy = AutomapRender.WindowStart(_cy, AreaMap.Size);
         }
-        else if (Shown == AutomapSession.CurrentMap(_game) || _cx >= AreaMap.Size || _cy >= AreaMap.Size)
-            (_cx, _cy) = (p.X & 15, p.Y & 15);
+        else if (Shown == AutomapSession.CurrentMap(_game) || _cx >= Side.Width || _cy >= Side.Height)
+            (_cx, _cy) = OnSide(p.X, p.Y);
+        _wx = AutomapRender.WindowStart(_cx, AutomapRender.Span, Side.Width);
+        _wy = AutomapRender.WindowStart(_cy, AutomapRender.Span, Side.Height);
+    }
+
+    /// <summary>The square on the map shown: past a 16 × 16 map's edge the view wraps.</summary>
+    private (int X, int Y) OnSide(int x, int y)
+    {
+        var (w, h) = Side;
+        return (w, h) == (AreaMap.Size, AreaMap.Size) ? (x & 15, y & 15) : (Math.Clamp(x, 0, w - 1), Math.Clamp(y, 0, h - 1));
     }
 
     private static (int X, int Y)? FirstSquare(AutomapStitchedRecord r)
@@ -216,7 +224,8 @@ public sealed partial class AutomapScreen : IScreen
             return null;
         int x = (px - MapX) / Cell, y = (py - MapY) / Cell;
         var (wx, wy) = Window;
-        return px >= MapX && py >= MapY && AreaMap.InMap(x, y) ? (x + wx, y + wy) : null;
+        return px >= MapX && py >= MapY && x < AutomapRender.Span && y < AutomapRender.Span && x + wx < Side.Width && y + wy < Side.Height
+            ? (x + wx, y + wy) : null;
     }
 
     public void Update(ActionInput input)
@@ -259,9 +268,9 @@ public sealed partial class AutomapScreen : IScreen
     {
         if (!OnMap)
             return;
-        _cx = Math.Clamp(_cx + dx, 0, Side - 1);
-        _cy = Math.Clamp(_cy + dy, 0, Side - 1);
-        // A stitched window scrolls to keep the cursor inside.
+        _cx = Math.Clamp(_cx + dx, 0, Side.Width - 1);
+        _cy = Math.Clamp(_cy + dy, 0, Side.Height - 1);
+        // The window scrolls to keep the cursor inside.
         _wx = Math.Clamp(_wx, _cx - AreaMap.Size + 1, _cx);
         _wy = Math.Clamp(_wy, _cy - AreaMap.Size + 1, _cy);
     }
@@ -345,7 +354,10 @@ public sealed partial class AutomapScreen : IScreen
         if (Stitched is { } area)
             _session.State.SetStitchedNote(area, _cx, _cy, e.Id, e.Grid.Typed);
         else
-            _session.State.SetNote(Shown!.Value, _cx, _cy, e.Id, e.Grid.Typed);
+        {
+            if (_session.MapOf(_game, Shown!.Value) is { } map)
+                _session.State.SetNote(map, _cx, _cy, e.Id, e.Grid.Typed);
+        }
         _edit = null;
     }
 
@@ -397,7 +409,7 @@ public sealed partial class AutomapScreen : IScreen
             _session.State.Read(s =>
             {
                 AutomapRender.DrawMap(f, MapX, MapY, Cell, map, s.Map(id), _session.Settings.AutomapReveal,
-                    party ? (p.X, p.Y, p.Facing) : null, (_cx, _cy), _session.Overlay);
+                    party ? (p.X, p.Y, p.Facing) : null, (_cx, _cy), _session.Overlay, Window);
                 return 0;
             });
             if (party)

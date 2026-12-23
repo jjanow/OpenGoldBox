@@ -65,7 +65,7 @@ public sealed partial class FightSpells
         while (left != 0)
         {
             var line = new CotabLine(ax, ay, (short)(ax + (short)((ax - cx) * dir) * left), (short)(ay + (short)((ay - cy) * dir) * left));
-            bool newLine;
+            bool newLine, ranOff = false; // kept for the whole line, as the program does
             do
             {
                 int fx = (sbyte)(byte)line.Cx, fy = (sbyte)(byte)line.Cy;
@@ -81,6 +81,7 @@ public sealed partial class FightSpells
                         {
                             if (line.Cx is < 0 or > 0x31 || line.Cy is < 0 or > 0x18)
                             {
+                                ranOff = true;
                                 line.Cx = (short)px;
                                 line.Cy = (short)py;
                             }
@@ -90,13 +91,14 @@ public sealed partial class FightSpells
                 }
                 if (terrain == 0)
                     left = 0;
+                bool offMap = Dqk && ranOff; // 0x56E32: a bolt that ran off the map does not come back
                 F.Flight?.Invoke(FlightAnimation.Bolt(fx, fy, line.Cx, line.Cy));
                 if (lastSlot != slot)
                     PodBoltHit(map, line.Cx, line.Cy, damage);
                 lastSlot = slot;
                 bool indoors = (PodMemory ?? _fight.Memory).PodGlobals[0x21] == 1;
                 bool wall = map.Tables.Cost(terrain) > 1;
-                if (wall && indoors)
+                if (wall && indoors && !offMap)
                 {
                     ax = line.Cx;
                     ay = line.Cy;
@@ -158,8 +160,13 @@ public sealed partial class FightSpells
     /// </summary>
     private void PodFireball(int spell, EclCharacter caster)
     {
+        if (Dqk)
+        {
+            DqkFireball(spell, caster); // 0x56BD9
+            return;
+        }
         PodA7DC = 1;
-        byte level = spell == 0x40 ? (byte)(Dice(1, 3) * 2 + 1) : CasterLevel(spell);
+        byte level = PodId(spell) == 0x40 ? (byte)(Dice(1, 3) * 2 + 1) : CasterLevel(spell);
         if ((PodMemory ?? _fight?.Memory)?.PodGlobals[0x21] == 0)
         {
             if (_fight?.Geometry is CombatMap map)

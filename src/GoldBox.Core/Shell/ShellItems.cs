@@ -20,6 +20,9 @@ public sealed class ItemsRules
     /// <summary>An item's row (the readied mark and the game's name for it).</summary>
     public required Func<byte[], string> Row { get; init; }
 
+    /// <summary>The items listed, null for all of the member's (the Dark Queen's bundles hide their scrolls).</summary>
+    public Func<EclCharacter, IReadOnlyList<byte[]>>? Shown { get; init; }
+
     /// <summary>The game's command on the item; given and answering done (an item's use that ends the fight turn).</summary>
     public required Func<ItemsEntry, EclCharacter, byte[], bool, bool> Command { get; init; }
 
@@ -65,16 +68,22 @@ public static class ShellItems
     {
         var c = rules.Member;
         int row = 0;
+        byte[]? kept = null; // the item last lit: the page may have sorted the pack since
         int? lit = null;
         bool done = false;
         while (!done && (rules.Open?.Invoke(c) ?? c.Items.Count > 0) && c.Items.Count > 0)
         {
             var entries = rules.Entries(c).Where(e => e != ItemsEntry.Exit).ToList();
             var words = entries.Select(e => rules.Word?.Invoke(e) ?? Word(e)).ToList();
-            var rows = c.Items.Select(rules.Row).ToList();
+            var shown = rules.Shown?.Invoke(c) ?? c.Items.ToList();
+            var rows = shown.Select(rules.Row).ToList();
+            for (int i = 0; kept is not null && i < shown.Count; i++)
+                if (ReferenceEquals(shown[i], kept))
+                    row = i;
             var a = ui.ListPage(new ShellListPage(Title, rows, words)
             {
                 Member = c,
+                Items = shown,
                 Row = Math.Clamp(row, 0, rows.Count - 1),
                 Lit = lit,
             });
@@ -84,7 +93,10 @@ public static class ShellItems
                 break;
             }
             if (pick.Row is int r)
+            {
                 row = r;
+                kept = shown.ElementAtOrDefault(r);
+            }
             if (pick.Word < 0 || pick.Word >= entries.Count)
             {
                 if (rules.Other?.Invoke(c, pick) == true)
@@ -92,9 +104,8 @@ public static class ShellItems
                 break;
             }
             lit = pick.Word;
-            var items = c.Items.ToList();
-            if (pick.Row is int at && at >= 0 && at < items.Count)
-                done = rules.Command(entries[pick.Word], c, items[at], done);
+            if (pick.Row is int at && at >= 0 && at < shown.Count)
+                done = rules.Command(entries[pick.Word], c, shown[at], done);
             rules.After?.Invoke(c);
         }
         return done;

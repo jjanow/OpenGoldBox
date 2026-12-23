@@ -85,7 +85,7 @@ public sealed partial class FightSpells
         fx.PodRecalculate ??= (mode, c) => recalc.Abilities(c, (byte)mode);
         s.Heal ??= (c, amount, flag) => GoldBox.Core.Game.PodRecalc.Heal(c, amount, flag != 0, fx.InCombat);
         s.ClassRecalc ??= recalc.Class;
-        s.LevelXp ??= (c, level, cls) => training.ExperienceFor(cls, level);
+        s.LevelXp ??= (c, level, cls) => training.ExperienceFor(c.Record, cls, level);
         s.AddItem ??= (c, item) => c.Items.Add((byte[])item.Clone());
         fx.PodWireLevelDrain(recalc.Segment(), training);
     }

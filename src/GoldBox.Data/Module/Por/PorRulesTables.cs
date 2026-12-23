@@ -72,7 +72,7 @@ public sealed record PorRulesProfile(string Name, IReadOnlyList<string> Required
     /// <summary>The race / class list's ids are words (DQK), the count stays a byte.</summary>
     public bool CreationWordIds { get; init; }
     /// <summary>The AI step table: base + stride x row + first attempt + n; rows from <see cref="AiFirstRow"/>, six of them.
-    /// PoR to DKoK 5, 1 and row 1; DQK 6, 0 (attempt 0 is a real cell) and row 0.</summary>
+    /// PoR to DKoK 5, 1 and row 1; DQK 6, 0 (attempt 0 is a real cell) and row 1 (nothing reads her row 0).</summary>
     public int AiStride { get; init; } = 5;
     public int AiFirstAttempt { get; init; } = 1;
     public int AiFirstRow { get; init; } = 1;
@@ -191,7 +191,7 @@ public static class PorRulesProfiles
     };
 
     /// <summary>
-    /// The Dark Queen of Krynn DOS v1.1 (docs/re/dqk-program-tables.md): 127 spell ids of 22 bytes, seven classes (the knight
+    /// The Dark Queen of Krynn DOS v1.1 (docs/re/dqk-program-tables.md): 140 spell ids of 22 bytes (127 names), seven classes (the knight
     /// is 1, no druid), DKoK's eleven experience rows to level 18 with increments past it, whole slot counts for levels
     /// 1..29 x 9 spell levels, THAC0 and saves to level 21.
     /// </summary>
@@ -200,14 +200,14 @@ public static class PorRulesProfiles
         SpellsDocument.RelativePath, ExperienceDocument.RelativePath, LevelStatsDocument.RelativePath,
         AiStepsDocument.RelativePath, CreationDocument.RelativePath, TurnUndeadDocument.RelativePath,
         CombatMapDocument.RelativePath,
-    ], SpellCount: GoldBox.Data.Dqk.DqkProgram.SpellCount)
+    ], SpellCount: GoldBox.Data.Dqk.DqkProgram.SpellTableCount)
     {
         WideSpells = true, ExperienceStride = 0x4C, ExperienceLastLevel = 18, ExperienceRows = 11, IncrementRows = 11,
         Thac0Levels = 22, SaveStride = 0x6E, SaveLastLevel = 21, ThiefLastLevel = 18, Classes = 7, ClassLevelCount = 7,
         ThiefFirstRace = 0, ThiefLastRace = 6, CreationFirstRace = 0, CreationLastRace = 6, CreationRowSize = 29,
         CreationWordIds = true, SlotGainFirstLevel = 1, SlotGainLastLevel = 29, SlotGainSpellLevels = 9,
         CombatMap = GoldBox.Data.Dqk.DqkProgram.CombatMap11, TurnUndeadStride = 11, TurnUndeadLastRow = 13,
-        TurnUndeadFirstColumn = 0, TurnUndeadColumns = 11, AiStride = 6, AiFirstAttempt = 0, AiFirstRow = 0,
+        TurnUndeadFirstColumn = 0, TurnUndeadColumns = 11, AiStride = 6, AiFirstAttempt = 0, AiFirstRow = 1,
     };
 
     public static IReadOnlyList<PorRulesProfile> All { get; } = [Por13, Cotab13, Sotsb13, Pod110, Cok12, Dkk110, Dqk11];

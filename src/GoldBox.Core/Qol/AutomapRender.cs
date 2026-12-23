@@ -30,16 +30,24 @@ public static class AutomapRender
     /// </summary>
     public static Func<AreaMap, int, int, string?>? EventOverlay { get; set; }
 
+    /// <summary>The squares a side the automap shows at once.</summary>
+    public const int Span = AreaMap.Size;
+
     /// <summary>
     /// Draws map <paramref name="map"/> with its record at (<paramref name="ox"/>, <paramref name="oy"/>), cells of
     /// <paramref name="cell"/> pixels (≥ 8). <paramref name="reveal"/> draws every square as seen (the cheat).
+    /// A map longer than <paramref name="span"/> squares shows the window of them that starts at <paramref name="from"/>.
     /// </summary>
     public static void DrawMap(IndexedFrame f, int ox, int oy, int cell, AreaMap map, AutomapMapRecord? record, bool reveal,
-        (int X, int Y, int Facing)? party, (int X, int Y)? cursor, AutomapOverlay overlay)
+        (int X, int Y, int Facing)? party, (int X, int Y)? cursor, AutomapOverlay overlay,
+        (int X, int Y) from = default, int span = Span)
     {
-        f.FillRect(ox, oy, cell * AreaMap.Size, cell * AreaMap.Size, Black);
-        for (int y = 0; y < AreaMap.Size; y++)
-            for (int x = 0; x < AreaMap.Size; x++)
+        f.FillRect(ox, oy, cell * span, cell * span, Black);
+        int endX = Math.Min(map.Width, from.X + span), endY = Math.Min(map.Height, from.Y + span);
+        (ox, oy) = (ox - from.X * cell, oy - from.Y * cell); // where square (0, 0) would be
+        bool Shown(int x, int y) => x >= from.X && y >= from.Y && x < endX && y < endY;
+        for (int y = from.Y; y < endY; y++)
+            for (int x = from.X; x < endX; x++)
             {
                 bool seen = reveal || record?.Seen(x, y) == true;
                 if (!seen)
@@ -55,8 +63,8 @@ public static class AutomapRender
                     DrawFace(f, x0, y0, cell, face, StitchPlacement.CodeOf(map, x, y, face));
             }
         if (overlay != AutomapOverlay.None)
-            for (int y = 0; y < AreaMap.Size; y++)
-                for (int x = 0; x < AreaMap.Size; x++)
+            for (int y = from.Y; y < endY; y++)
+                for (int x = from.X; x < endX; x++)
                 {
                     string? label = overlay switch
                     {
@@ -73,9 +81,9 @@ public static class AutomapRender
                         TinyFont.Draw(f, lx, ly, label, overlay == AutomapOverlay.Notes ? LightMagenta : LightCyan);
                     }
                 }
-        if (party is var (px, py, pf) && AreaMap.InMap(px, py))
+        if (party is var (px, py, pf) && Shown(px, py))
             DrawArrow(f, ox + px * cell + cell / 2, oy + py * cell + cell / 2, pf, LightRed);
-        if (cursor is var (cx, cy) && AreaMap.InMap(cx, cy))
+        if (cursor is var (cx, cy) && Shown(cx, cy))
             Outline(f, ox + cx * cell, oy + cy * cell, cell, cell, Yellow);
     }
 
@@ -127,7 +135,10 @@ public static class AutomapRender
 
     /// <summary>The first square of a <paramref name="span"/>-square window around <paramref name="centre"/> on the big
     /// map, kept inside it.</summary>
-    public static int WindowStart(int centre, int span) => Math.Clamp(centre - span / 2, 0, AutomapStitchedRecord.Size - span);
+    public static int WindowStart(int centre, int span) => WindowStart(centre, span, AutomapStitchedRecord.Size);
+
+    /// <summary>The same on a side of <paramref name="side"/> squares (0 where the whole side fits).</summary>
+    public static int WindowStart(int centre, int span, int side) => Math.Clamp(centre - span / 2, 0, Math.Max(0, side - span));
 
     /// <summary>
     /// One face, inset one pixel into its own square: a wall that blocks (barrier 0) white, a door (2 or 3) yellow with

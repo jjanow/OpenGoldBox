@@ -94,8 +94,8 @@ public class PodStartFlowTests
             var g = NewGame(player);
             var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
             // title Play (0); the hall's Add (listed 1 of Create/Add/Load/Exit); source Pools (0); row 0, Add (0); row 0, Exit (1);
-            // the hall's Begin (listed 7 of Create/Add/Remove/Modify/View/Delete/Save/Begin/Exit); the tour: No (1)
-            Answer(player, 0, 1, 0, 0, 0, 0, 1, 7, 1);
+            // the hall's Begin (listed 8 of Create/Add/Remove/Modify/New name/View/Delete/Save/Begin/Exit); the tour: No (1)
+            Answer(player, 0, 1, 0, 0, 0, 0, 1, 8, 1);
             flow.Enter();
             Assert.Equal("vace intro", player.Log[0]);
             Assert.Contains("intro", player.Log);
@@ -136,8 +136,8 @@ public class PodStartFlowTests
             var g = NewGame(player);
             var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(pod, secret)), PodProgram.Open(PodData.Dir!));
             // title Play (0); the hall's Add (1); source Secret (1); row 0 Add, row 1 Add, row 2 Add (the list keeps its rows),
-            // then Exit (1); the hall's Begin (7); the tour: No (1)
-            Answer(player, 0, 1, 1, 0, 0, 1, 0, 2, 0, 0, 1, 7, 1);
+            // then Exit (1); the hall's Begin (8); the tour: No (1)
+            Answer(player, 0, 1, 1, 0, 0, 1, 0, 2, 0, 0, 1, 8, 1);
             flow.Enter();
             Assert.Equal(3, g.Memory.Party!.Members.Count);
             Assert.Equal(16, g.Vm.CurrentScript); // a new game's entry script
@@ -166,13 +166,13 @@ public class PodStartFlowTests
             var player = new FlowPlayer();
             var g = NewGame(player);
             var flow = new PodGameFlow(g, new PodStartFiles(new PodRosterFolder(roster, null)), PodProgram.Open(PodData.Dir!));
-            Answer(player, 0, 1, 0, 0, 0, 0, 1, 7, 1);
+            Answer(player, 0, 1, 0, 0, 0, 0, 1, 8, 1);
             flow.Enter();
             Assert.False(g.Loop.Ended);
             g.Vm.PodPartyGone = g.Vm.ExternalStop = true; // the wipe (PodHostScreens.AfterCombat)
             Assert.True(g.Over);
-            // the empty hall: Add (1), Pools (0), row 0 Add, row 0 Exit; Begin (7); the tour: No (1)
-            Answer(player, 1, 0, 0, 0, 0, 1, 7, 1);
+            // the empty hall: Add (1), Pools (0), row 0 Add, row 0 Exit; Begin (8); the tour: No (1)
+            Answer(player, 1, 0, 0, 0, 0, 1, 8, 1);
             Assert.True(flow.AreaLoopEnded());
             Assert.Single(g.Memory.Party!.Members);
             Assert.False(g.Loop.Ended);
@@ -240,7 +240,7 @@ public class PodStartFlowTests
         var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw2-none"), null),
             Load: game => game.LoadSave(a));
         var flow = new PodGameFlow(g, files, null);
-        Answer(player, 0, 2, 7, 1); // Play; Load Saved Game (listed 2); Begin (listed 7); No to the tour
+        Answer(player, 0, 2, 8, 1); // Play; Load Saved Game (listed 2); Begin (listed 8); No to the tour
         flow.Enter();
         Assert.Equal(probe.Memory.Party!.Members.Count, g.Memory.Party!.Members.Count);
         Assert.Equal(mode, g.Memory.GameMode);
@@ -266,7 +266,7 @@ public class PodStartFlowTests
                 PodSecretLoad.Load(game, File.ReadAllBytes(Path.Combine(SotsbData.Dir!, "SAVGAMA.DAT")),
                     PodSecretLoad.FolderReader(SotsbData.Dir!));
             });
-        Answer(player, 2, 7); // Load Saved Game (listed 2); Begin (listed 7)
+        Answer(player, 2, 8); // Load Saved Game (listed 2); Begin (listed 8)
         Assert.True(new PodStartMenuHost(g, files, null).Run());
         Assert.False(g.Loaded);
         Assert.Equal(1, g.SecretLoads);
@@ -284,9 +284,39 @@ public class PodStartFlowTests
         Assert.True(g.Loaded);
         g.Memory.GameMode = 4;
         var files = new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podr2-none"), null));
-        Answer(player, 7); // Begin (listed 7 of Create/Add/Remove/Modify/View/Delete/Save/Begin/Exit)
+        Answer(player, 8); // Begin (listed 8 of Create/Add/Remove/Modify/New name/View/Delete/Save/Begin/Exit)
         Assert.True(new PodStartMenuHost(g, files, null).Run());
         Assert.Equal(4, g.Memory.GameMode);
+    }
+
+    /// <summary>NEW NAME (ours, ALL-Q8) in PoD's hall: refused onto a roster file (PoD's writer asks nothing), else taken.</summary>
+    [PodFact]
+    public void A_member_is_renamed_but_not_onto_a_roster_file()
+    {
+        var roster = Temp("rename");
+        try
+        {
+            var player = new FlowPlayer(); // types TESTER
+            var g = NewGame(player);
+            g.LoadSave(Path.Combine(PodGameTests.Module(), "saves", "a.json"));
+            var party = g.Memory.Party!;
+            party.CurrentIndex = 0;
+            string old = party.Members[0].Name;
+            File.WriteAllText(Path.Combine(roster, "tester.pc"), "someone else");
+            var files = new PodStartFiles(new PodRosterFolder(roster, null));
+            Answer(player, 4, 8); // New name, Begin
+            Assert.True(new PodStartMenuHost(g, files, null).Run());
+            Assert.Contains(player.Log, l => l.Contains("MODIFY CHARACTER/NEW NAME FOR CHARACTER/", StringComparison.Ordinal));
+            Assert.Equal(old, party.Members[0].Name);
+            File.Move(Path.Combine(roster, "tester.pc"), Path.Combine(roster, "other.pc"));
+            Answer(player, 4, 8);
+            Assert.True(new PodStartMenuHost(g, files, null).Run());
+            Assert.Equal("TESTER", party.Members[0].Name);
+        }
+        finally
+        {
+            Directory.Delete(roster, true);
+        }
     }
 
     [PodFact]

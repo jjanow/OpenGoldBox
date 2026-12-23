@@ -2319,8 +2319,8 @@ Cue words DS:42FE hold 255, 0, 1 ... 14.
 ## 16. The Dark Queen of Krynn DOS v1.1 (P, E)
 
 Addresses are file offsets of DQK.EXE; DS begins at 0x63A20. Oracles on the program's own code: `ail_cpu_oracle.py`,
-`dqk_music_oracle.py`; fixture `dqk/program-v1.1/music.json`; tests `RealModeCpuTests`, `DqkSoundTests`. Not compared with a DOSBox-X
-capture.
+`dqk_music_oracle.py`; fixture `dqk/program-v1.1/music.json`; tests `RealModeCpuTests`, `DqkSoundTests`. Compared with DOSBox-X
+captures: section 16.4.
 
 ### 16.1 Files
 
@@ -2329,7 +2329,7 @@ capture.
 | `PCSPKR.ADV`, `TANDY.ADV`, `ADLIB.ADV`, `MT32MPU.ADV` | Miles AIL 2.x music drivers: one segment of code with a function table |
 | `PCDQn.XMI`, `TYDQn.XMI`, `ADDQn.XMI`, `RODQn.XMI` (n 1-3) | the songs per device: files 1 and 3 hold one, file 2 six |
 | `INSTR.AD` | the AdLib's instruments, asked for one by one |
-| `SFXDQ.VOC` | 13 effects for the Sound Blaster, each behind a marker 1-13 |
+| `SFXDQ.VOC` | 13 effects for the Sound Blaster, each behind a marker (0-12 in the file) |
 | `SBDIG.ADV` | the driver that plays them: function 120 finds a marker |
 | `SOUNDS.GLB` | the 13 effects again for the speaker: u16 rate, u32 length (both big-endian), 4-bit samples; nibble order `[?]` |
 
@@ -2337,7 +2337,7 @@ capture.
 others end by themselves (1,183 to 2,176 ticks of 1/120 s on the devices run).
 
 **Effects**: Creative 4-bit ADPCM at 7,407, 11,111 or 5,555 Hz. The decoder with the half-step term ends every effect near rest; the
-common one without it drifts away. That is the only evidence for it `[?]`.
+one without it drifts away, and DOSBox-X's Sound Blaster plays the first one (section 16.4).
 
 ### 16.2 The sound unit (0xFEA6, dispatcher 0x10236)
 
@@ -2347,7 +2347,7 @@ Mode DS:ACD8 (`DQK.CFG` word 2): 0 speaker, 1 Tandy, 2 AdLib, 3 AdLib with Sound
 |---|---|
 | 0, 1 | sound off, on |
 | 2 | waits for the song's end |
-| 3-15 | effect word - 3 (marker word - 2); a step, 11, becomes 14 or 15 where cell $003A is 3 or 6 |
+| 3-15 | effect word - 3, which is the file's marker (the driver is asked for word - 2); a step, 11, becomes 14 or 15 where cell $003A is 3 or 6 |
 | 0x20-0x27 | song 0-7 |
 | 0x28, 0x29 | music off, on |
 | 0xFF | silence |
@@ -2363,4 +2363,28 @@ The drivers aren't ported: `RealModeCpu` interprets their 8086 code and `AilMusi
 describe, 102 start, 150-152 a song's state, 155 and 156 instruments, 170 play, 171 stop, 174 status, 177 volume, 103 at 120 Hz), so each song is
 the driver's own port writes. The speaker, the Tandy and the AdLib feed our chips; the Roland's MIDI is imported and run but there is no
 synthesizer for it. `DqkSoundUnit` is the dispatcher, `VocEffects` the effects; the module part is `DqkSound` (module-format.md
-section 10a). Nothing in the Client plays them yet: that comes with the game's host.
+section 10a). The Client plays them (s236: the title song recorded from it, the fight's effects by test).
+
+### 16.4 Against DOSBox-X (s236)
+
+DQK.CFG word 2 = 3, `sbtype=sbpro1`, `oplmode=opl2`, 48 kHz, recorded from the null sink's monitor. Ours: `goldbox-tools dqk-sound GAMEDIR OUT.wav WORD`
+(through `DqkSoundUnit`).
+
+- **Title song** (word 32, no keys; `music_wav_compare.py`): 102 of the original's 112 onsets have ours within 30 ms, the semitone spectrum correlates
+  0.982 and is 0.8 dB (below 880 Hz) and 1.1 dB (above) away. Ours ends at 62.6 s; the original's last notes then ring out for a second.
+- **Tempo**: the same, except that the original falls behind by 30 to 60 ms around 5 s and again at 35 to 42 s, at 15,000 and at 40,000 cycles alike;
+  between them the lag stands still. Likely the timer waiting while the title loads its next picture `[?]`. The song is not slowed for it.
+- **Effects** (save D of the fixtures: one step, then the fight with three dragons on Quick; `voc_wav_compare.py SFXDQ.VOC REC.wav`), best
+  normalised correlation with the recording, with the half step / without. The first decoding is sample for sample what `dqk-sound` writes, for all 13 words:
+
+| Word | With | Without | Heard |
+|---|---|---|---|
+| 4 damage | 0.992 | 0.549 | 8 x |
+| 6 a fighter goes down | 0.971 | 0.499 | 4 x |
+| 7 | 0.913 | 0.433 | 1 x |
+| 8 a hit | 0.973 | 0.583 | 10 x |
+| 9 (our name: bolt `[?]`) | 0.990 | 0.609 | 3 x |
+| 11 a step | 0.997 | 0.955 | 3 x, the first as the party steps |
+| 13 a missile | 0.986 | 0.771 | 3 x |
+
+This fixes the words' effects and the decoder as DOSBox-X has it (no real card was heard). Words 3, 5, 10, 12, 14 and 15 were not heard in that fight.

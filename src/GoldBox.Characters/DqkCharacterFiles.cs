@@ -31,14 +31,16 @@ public static class DqkCharacterFiles
         return c;
     }
 
-    /// <summary>Dark Queen's import of a Death Knights character (<see cref="GoldBox.Core.Game.DqkDkkImport"/>).</summary>
-    public static NativeCharacter FromDkk(NativeCharacter dkk)
+    /// <summary>Dark Queen's import of a Death Knights character (<see cref="GoldBox.Core.Game.DqkDkkImport"/>), then the recalculations
+    /// when given (null: the record keeps the import's bytes).</summary>
+    public static NativeCharacter FromDkk(NativeCharacter dkk, Action<EclCharacter>? recalculate = null)
     {
         if (dkk.Record.Length != DkkRecord.Size)
             throw new FormatException($"a joined Death Knights record is {DkkRecord.Size} bytes, this one {dkk.Record.Length}");
         var c = Core.Game.DqkDkkImport.Import(dkk.Record, dkk.Items, dkk.Effects);
         // the list's count, which the program sets after the import (0x0A7C2)
         c.Record[0xC9] = (byte)c.Items.Count;
+        recalculate?.Invoke(c);
         return Native(c);
     }
 }

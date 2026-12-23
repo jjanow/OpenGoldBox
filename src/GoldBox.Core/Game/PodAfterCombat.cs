@@ -112,6 +112,12 @@ public sealed class PodAfterCombatState
     public List<byte[]> Items { get; init; } = [];
     /// <summary>DS:9CFA: the last thrown item (in <see cref="Items"/>), or null.</summary>
     public byte[]? LastThrown { get; set; }
+    /// <summary>The Dark Queen of Krynn's after-combat step (0x4B67C; its differences are in PodAfterCombat.Dqk.cs).</summary>
+    public bool Dqk { get; init; }
+
+    /// <summary>[Test seam] Keep her program's slip in the pile (0x4A51B): only items with a hidden name are joined with their
+    /// like (original-bugs.md); false (the default) goes by the count, as Pools does.</summary>
+    public bool KeepPileSlip { get; init; }
     /// <summary>DS:880E: the demo runs.</summary>
     public byte Demo;
     /// <summary>DS:C57B: the experience share (a longint kept between fights).</summary>
@@ -152,7 +158,7 @@ public sealed class PodAfterCombatState
 /// (DS:9CF2, the current one DS:9CEE = <see cref="EclParty.CurrentIndex"/>). Confirmed by pod_after_combat_oracle.py
 /// (PodAfterCombatProgramTests).
 /// </summary>
-public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatRecord?> record, PodGlobalsSource globals,
+public sealed partial class PodAfterCombat(EclParty party, Func<EclCharacter, CombatRecord?> record, PodGlobalsSource globals,
     PodAfterCombatState state, IPodAfterCombatCalls calls)
 {
     // Record (raw PoD offsets)
@@ -171,12 +177,26 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
 
     /// <summary>[Test seam] Keep the original's bundling test (<c>tpov_004f:0000</c>) that compares +0x3C..+0x3E of an
     /// item with itself (original-bugs.md); false (the default) compares them with the bundle's item.</summary>
-    public static bool KeepBundleCompareBug { get; set; }
+    public static bool KeepBundleCompareBug
+    {
+        get => _keepBundleCompareBug.Value;
+        set => _keepBundleCompareBug.Value = value;
+    }
+
+    // Per call flow, so that a test setting it doesn't change the tests running beside it.
+    private static readonly AsyncLocal<bool> _keepBundleCompareBug = new();
 
     /// <summary>[Test seam] Keep the original's fled summary (<c>tpov_004f:0b99</c>): it frees the pool's items but leaves
     /// the list head DS:A7CA, so the treasure line and then the loot menu <c>:107c</c> see the freed items
     /// (original-bugs.md); false (the default) empties the pool.</summary>
-    public static bool KeepFledPoolBug { get; set; }
+    public static bool KeepFledPoolBug
+    {
+        get => _keepFledPoolBug.Value;
+        set => _keepFledPoolBug.Value = value;
+    }
+
+    // Per call flow, so that a test setting it doesn't change the tests running beside it.
+    private static readonly AsyncLocal<bool> _keepFledPoolBug = new();
 
     private List<EclCharacter> List => party.Members;
     private Span<byte> G => globals();
@@ -252,9 +272,9 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         state.PartyGone = 1;
         state.Fled = 0;
         foreach (var c in list.TakeWhile(c => !NotParty(c)))
-            if (c[Status] == 3)
+            if (c.Pools[Status] == 3)
                 state.Fled = 1;
-        bool standing = list.Any(c => c[InPlay] != 0 || c[Status] is 4 or 3 or 5);
+        bool standing = list.Any(c => c.Pools[InPlay] != 0 || c.Pools[Status] is 4 or 3 or 5);
         if (G[GNonLethal] != 0 && standing)
             state.PartyGone = 0;
         state.Won = 0;
@@ -262,17 +282,17 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         {
             foreach (var c in list.TakeWhile(c => !NotParty(c)))
             {
-                byte s = c[Status];
-                if (s is 3 or 1 or 0 && c[Hostile] == 0 && c[Npc] < 0x80)
+                byte s = c.Pools[Status];
+                if (s is 3 or 1 or 0 && c.Pools[Hostile] == 0 && c.Pools[Npc] < 0x80)
                     state.PartyGone = 0;
                 if (s is 1 or 0)
                 {
                     state.Won = 1;
                     state.Fled = 0;
                 }
-                if (c[InPlay] == 0 || s == 1)
+                if (c.Pools[InPlay] == 0 || s == 1)
                     state.OutOfPlay++;
-                foreach (var id in EndedEffects)
+                foreach (var id in state.Dqk ? DqkEndedEffects : EndedEffects)
                     calls.RemoveEffect(c, id);
             }
             if (state.Won != 0)
@@ -287,13 +307,13 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
                     var c = list[i];
                     if (state.Fled == 0)
                     {
-                        switch (c[Status])
+                        switch (c.Pools[Status])
                         {
                             case 3:
                                 SetOkay(c);
                                 break;
                             case 5 when G[GNonLethal] == 0:
-                                c[Status] = 4;
+                                c.Pools[Status] = 4;
                                 break;
                             case 5:
                                 SetOkay(c);
@@ -309,7 +329,7 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
                         }
                         i++;
                     }
-                    else if (c[Status] == 3)
+                    else if (c.Pools[Status] == 3)
                     {
                         SetOkay(c);
                         i++;
@@ -332,7 +352,7 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
             // PoD tpov_004f:0ad3, the demo's branch: never reached from :145f (it calls :072b only outside the demo).
             foreach (var c in list)
             {
-                if (c[InPlay] == 1 && c[Status] == 0 && c[Hostile] != 1)
+                if (c.Pools[InPlay] == 1 && c.Pools[Status] == 0 && c.Pools[Hostile] != 1)
                 {
                     state.Won = 1;
                     state.Share = Share();
@@ -341,18 +361,18 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
             }
             foreach (var c in list)
             {
-                if (c[Status] is 0 or 1)
-                    c[InPlay] = 1;
-                if (c[Status] == 5)
-                    c[Status] = 4;
+                if (c.Pools[Status] is 0 or 1)
+                    c.Pools[InPlay] = 1;
+                if (c.Pools[Status] == 5)
+                    c.Pools[Status] = 4;
             }
         }
     }
 
     private static void SetOkay(EclCharacter c)
     {
-        c[Status] = 0;
-        c[InPlay] = 1;
+        c.Pools[Status] = 0;
+        c.Pools[InPlay] = 1;
     }
 
     /// <summary>PoD <c>tpov_0075:3770(1, keepCount)</c> with DS:9CEE = the creature at <paramref name="index"/>: off the
@@ -382,14 +402,19 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         int total = 0;
         foreach (var c in List)
         {
-            byte s = c[Status];
-            if (c[Hostile] != 1 || s is 0 or 9 or 3)
+            byte s = c.Pools[Status];
+            if (c.Pools[Hostile] != 1 || s is 0 or 9 or 3)
                 continue;
             state.MonstersFound = 1;
+            if (state.Dqk)
+            {
+                total = unchecked(total + DqkSpoils(c));
+                continue;
+            }
             if (NotParty(c))
                 for (int k = 0; k < 3; k++)
-                    state.Money[k] = unchecked(state.Money[k] + c.Word(Coins + 2 * k));
-            total = unchecked(total + c.Word(ExperienceValue));
+                    state.Money[k] = unchecked(state.Money[k] + c.Pools.Word(Coins + 2 * k));
+            total = unchecked(total + c.Pools.Word(ExperienceValue));
             if (G[GNoItems] == 1)
                 continue;
             foreach (var item in c.Items.ToList())
@@ -415,6 +440,8 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
             if ((sbyte)item[Plus] > 0)
                 total = unchecked(total + (short)(ushort)(item[Plus] * 400));
         }
+        if (state.Dqk && G[GPartySize] <= state.OutOfPlay)
+            state.OutOfPlay--; // 0x4A51B's own guard
         int divisor = G[GPartySize] - state.OutOfPlay;
         if (divisor == 0)
         {
@@ -439,7 +466,7 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         for (int i = 0; i < items.Count;)
         {
             var a = items[i];
-            bool like = !ReferenceEquals(a, t) && a[Count] > 0 && a[0x2F] == t[0x2F] && a[0x30] == t[0x30]
+            bool like = !ReferenceEquals(a, t) && !(Dqk && DqkBundles.IsBundle(a)) && a[Count] > 0 && a[0x2F] == t[0x2F] && a[0x30] == t[0x30]
                 && a[0x31] == t[0x31] && a[0x2E] == t[0x2E] && a[0x32] == t[0x32] && a[0x33] == t[0x33]
                 && a[0x36] == t[0x36] && a[0x37] == t[0x37] && a[0x38] == t[0x38]
                 && (KeepBundleCompareBug || a[0x3C] == t[0x3C]) && a[0x3C] < 2
@@ -472,23 +499,23 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
             return;
         foreach (var c in List)
         {
-            if (c[InPlay] == 0 || c[Status] == 1)
+            if (c.Pools[InPlay] == 0 || c.Pools[Status] == 1)
                 continue;
             int x = ExperienceFor(c, share);
-            var xp = BitConverter.ToUInt32(c.Record, Experience);
-            BitConverter.TryWriteBytes(c.Record.AsSpan(Experience, 4), unchecked(xp + (uint)x));
-            c[LevelByte] = calls.LevelCheck(c);
+            var xp = c.PoolsRecord.DWord(Experience);
+            c.PoolsRecord.SetDWord(Experience, unchecked(xp + (uint)x));
+            c.Pools[LevelByte] = calls.LevelCheck(c);
         }
     }
 
     /// <summary>One creature's part of a share (PoD <c>tpov_004f:051d</c>).</summary>
     public static int ExperienceFor(EclCharacter c, int share)
     {
-        bool P(int a) => c[a] > 15;
+        bool P(int a) => c.Pools[a] > 15;
         int bonus = unchecked(share / 10 + share);
-        return (sbyte)c[Class] switch
+        return (sbyte)c.Pools[Class] switch
         {
-            0 => c[Wis] > 14 ? bonus : share,
+            0 => c.Pools[Wis] > 14 ? bonus : share,
             2 => P(Str) ? bonus : share,
             3 => P(Str) && P(Wis) ? bonus : share,
             4 => P(Str) && P(Int) && P(Wis) ? bonus : share,
@@ -511,10 +538,10 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         {
             var c = list[i];
             bool notParty = NotParty(c);
-            if (notParty || c[Hostile] == 1)
+            if (notParty || c.Pools[Hostile] == 1)
             {
                 state.MonstersFound = 1;
-                if (c[InPlay] != 1)
+                if (c.Pools[InPlay] != 1)
                     G[GDefeated]++;
                 Leave(i, keepCount: notParty);
             }
@@ -585,13 +612,13 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         new()
         {
             Money = () => state.Money.Any(m => m != 0),
-            ItemCount = () => state.Items.Count,
+            ItemCount = () => Pile().Count,
             ItemNames = () =>
             {
                 calls.ClearScreen();
-                foreach (var item in state.Items.ToList())
+                foreach (var item in Pile())
                     calls.NameItem(item, null);
-                return [.. state.Items.Select(ItemText)];
+                return [.. Pile().Select(ItemText)];
             },
             DetectSpell = () => DetectSpell(party.Current, state.Items.Count > 0),
             View = calls.View,
@@ -601,15 +628,23 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
             TakeMoney = calls.TakeMoney,
             TakeItem = k =>
             {
-                var item = state.Items[k];
+                var item = Pile()[k];
                 if (!calls.GiveItem(item))
                     return "";
-                state.Items.Remove(item);
+                if (Dqk)
+                    DqkBundles.Remove(state.Items, item);
+                else
+                    state.Items.Remove(item);
                 return null;
             },
             Redraw = calls.Redraw,
             PartyList = calls.RefreshCurrent,
         };
+
+    /// <summary>A Dark Queen party: her scroll bundles stand in the pile with their scrolls behind them (<see cref="DqkBundles"/>).</summary>
+    private bool Dqk => party.Members.Count > 0 && party.Members[0].PoolsRecord.IsDqk;
+
+    private List<byte[]> Pile() => Dqk ? [.. DqkBundles.Top(state.Items)] : [.. state.Items];
 
     /// <summary>An item's name as <see cref="IPodAfterCombatCalls.NameItem"/> left it in its +0 (a Pascal string, 40 at
     /// most); empty when none was built.</summary>
@@ -627,8 +662,8 @@ public sealed class PodAfterCombat(EclParty party, Func<EclCharacter, CombatReco
         if (!items || current is null)
             return 0;
         for (int k = 0; k <= 0x8C; k++)
-            if (current[Spells + k] is 5 or 0x0B or 0x4D && current[InPlay] != 0)
-                return current[Spells + k];
+            if (current.Pools[Spells + k] is 5 or 0x0B or 0x4D && current.Pools[InPlay] != 0)
+                return current.Pools[Spells + k];
         return 0;
     }
 }

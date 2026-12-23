@@ -47,7 +47,7 @@ move up by 37 s (0x84F6C). The piece drawer `8000:4076(x, y, wall, place)` with 
 ## 5. Titles and the ending
 
 - **TITLE** (`5000:7df5`, `5000:7b6f`): eight screens of 8 seconds each. Screens 1, 2, 3 are TITLE 1 with 2, 3, 4 over it; screens 4 to
-  8 are TITLE 5 with 6, 7, 8, 9, 10 over it. The later one's colours count.
+  8 are TITLE 5 with 6, 7, 8, 9, 10 over it. The later one's colours count. The space bar goes to the next screen, any other key ends them all.
 - **FINAL** (`5000:7e7b`), at cell 1, 1; every step draws part 1, then the parts named; the unit is 0.36 s. The libraries
   play in the order 1, 3, 2.
   - Library 1: part 1, then 2 to 16, one unit each, one more at the end.

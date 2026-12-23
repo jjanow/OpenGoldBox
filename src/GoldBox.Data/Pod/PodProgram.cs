@@ -127,12 +127,15 @@ public sealed class PodProgram
     /// GAME.EXE's data segment and ITEMS) or an imported module's (its rules files, <c>rules/recalc.json</c> and item
     /// types: <see cref="PodRecalcRules"/>); null for another game or when the tables are not there.</summary>
     public static Core.Game.PodRecalc? RecalcFor(Games.IGameContent content) =>
-        SegmentFor(content) is { } ds ? new Core.Game.PodRecalc(ds) : null;
+        SegmentFor(content) is { } ds ? new Core.Game.PodRecalc(ds, TablesOf(content)) : null;
+
+    private static Core.Game.PodTables TablesOf(Games.IGameContent content) =>
+        content.Game == Games.GameProfiles.Dqk ? Core.Game.PodTables.Dqk : Core.Game.PodTables.Pod;
 
     /// <summary>PoD's training (<see cref="Core.Game.PodTraining"/>, PoD <c>tpov_0075:4638</c>, the experience
     /// <c>tpov_0102:12d1</c>) on <paramref name="content"/>'s segment (<see cref="SegmentFor"/>), or null as there.</summary>
     public static Core.Game.PodTraining? TrainingFor(Games.IGameContent content, bool faithful = false) =>
-        SegmentFor(content) is { } ds ? new Core.Game.PodTraining(ds) { CutBeforeQuestion = faithful, FaithfulConDivision = faithful } : null;
+        SegmentFor(content) is { } ds ? new Core.Game.PodTraining(ds, TablesOf(content)) { CutBeforeQuestion = faithful, FaithfulConDivision = faithful } : null;
 
     /// <summary>The data segment the recalculations and the training read: a PoD game folder's program DS with ITEMS
     /// at DS:94D6 (as PoD's start-up <c>tpov_0079:0837</c> loads it), or an imported module's rebuilt one
@@ -140,6 +143,8 @@ public sealed class PodProgram
     /// the files, or tables not at v1.10's offsets.</summary>
     public static byte[]? SegmentFor(Games.IGameContent content)
     {
+        if (content.Game == Games.GameProfiles.Dqk)
+            return Dqk.DqkRules.SegmentOf(content);
         if (content.Game != Games.GameProfiles.Pod)
             return null;
         if (content is Module.GameModule m)

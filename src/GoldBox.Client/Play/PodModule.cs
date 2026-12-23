@@ -44,10 +44,16 @@ public sealed class PodModule
     public PodAmigaArtBlocks? Art { get; private set; }
 
     /// <summary>The VGA view (null: the module has no view tables).</summary>
-    public PodClientView? View { get; private set; }
+    public IVgaView? View { get; private set; }
 
     /// <summary>PoD's sound unit (DS:92A8 and the song state) on the Client's output; Ctrl-S toggles it.</summary>
     public GoldBox.Core.Sound.PodSoundUnit? Sound { get; private set; }
+
+    /// <summary>The Dark Queen's sound, which stands in the place of <see cref="Sound"/>.</summary>
+    public DqkClientSound? DqkSound { get; private set; }
+
+    /// <summary><see cref="Attach"/> has run.</summary>
+    public bool Attached => Sound is not null || DqkSound is not null;
 
     /// <summary>PoD Amiga v1.0's sound in the module (<c>audio/amiga/pod-sound.json</c>, docs/re/sound.md section 12), or
     /// null: the Client's Amiga device plays it (<see cref="Audio.ClientAudio.OpenPod"/>).</summary>
@@ -57,9 +63,13 @@ public sealed class PodModule
     /// <summary>PoD's roster beside the saves (null: no saves folder); it keeps every character.</summary>
     public IPodRoster? Roster { get; private set; }
 
-    private ScreenPalette? _palette;
+    /// <summary>Where Dark Queen's Add and Load find Death Knights' characters (set before <see cref="Attach"/>; null: nowhere, and for Pools).</summary>
+    public DqkDeathKnights? DeathKnights { get; set; }
 
-    private PodModule(IGameContent content, string moduleDir)
+    private ScreenPalette? _palette;
+    private GameModule? Dqk => Content is GameModule m && m.Game == GameProfiles.Dqk ? m : null;
+
+    internal PodModule(IGameContent content, string moduleDir)
     {
         Content = content;
         ModuleDirectory = moduleDir;
@@ -143,7 +153,7 @@ public sealed class PodModule
 
     // ---- Saves -----------------------------------------------------------------------------------------------------
 
-    private static string Saves(string savesRoot) => ModuleShell.Of(GameProfiles.Pod).SavesFolder(savesRoot);
+    private static string Saves(string savesRoot, IGameContent content) => ModuleShell.Of(content.Game).SavesFolder(savesRoot);
     private static string SecretSaves(string savesRoot) => ModuleShell.Of(GameProfiles.Sotsb).SavesFolder(savesRoot);
 
     /// <summary>Silver Blades' roster in the Client (<c>saves/sotsb/characters</c>): Add &gt; Secret's folder DS:92D4.</summary>
@@ -161,7 +171,7 @@ public sealed class PodModule
         if (File.Exists(slot))
             return slot;
         char letter = slot.Length == 1 && SaveBook.IsAutosave(slot[0]) ? slot[0] : ClientOptions.SlotOf(slot);
-        var own = SaveBook.PathIn(Saves(savesRoot), letter);
+        var own = SaveBook.PathIn(Saves(savesRoot, Content), letter);
         if (File.Exists(own))
             return own;
         if (!SaveBook.IsOriginalSlot(letter))
@@ -174,8 +184,8 @@ public sealed class PodModule
     /// sections with it; returns the path.</summary>
     public static string WriteSave(PodGame game, char letter, string savesRoot)
     {
-        Directory.CreateDirectory(Saves(savesRoot));
-        var path = Path.Combine(Saves(savesRoot), PorEngineSave.FileName(letter));
+        Directory.CreateDirectory(Saves(savesRoot, game.Content));
+        var path = Path.Combine(Saves(savesRoot, game.Content), PorEngineSave.FileName(letter));
         var save = game.Save(letter);
         ModuleJson.Write(path, game.Qol?.Attach(save) ?? save);
         return path;
@@ -284,6 +294,21 @@ public sealed class PodModule
     /// </summary>
     public void LoadSaved(PodGame g, string savesRoot, string? sotsbGameDir, IReadOnlyList<string>? sotsbModuleSaves = null)
     {
+        if (g.IsDqk)
+        {
+            // Her Load (0x35FE7): her own saves, or a Death Knights party into a new game
+            if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools ? SavePath(letter.ToString(), savesRoot) is not null
+                    : DeathKnights?.Party(letter) is not null, () => PickOwnSave(g, savesRoot), ["Dark Queen", "Death Knights", "Exit"]) is not { } from)
+                return;
+            if (from.Source == PodSaveMenus.Secret)
+            {
+                if (DeathKnights?.Party(from.Letter) is { } party)
+                    DqkCharacterLoad.LoadParty(g, party);
+            }
+            else
+                LoadOwn(g, from.Letter, savesRoot);
+            return;
+        }
         if (PodSaveMenus.LoadSlot(g, (source, letter) => source == PodSaveMenus.Pools
                 ? SavePath(letter.ToString(), savesRoot) is not null
                 : SecretSave(letter, savesRoot, sotsbGameDir, sotsbModuleSaves) is not null, () => PickOwnSave(g, savesRoot)) is not { } pick)
@@ -293,7 +318,13 @@ public sealed class PodModule
             if (SecretSave(pick.Letter, savesRoot, sotsbGameDir, sotsbModuleSaves) is { } secret)
                 PodSecretLoad.Load(g, secret.Savgam, secret.Read, secret.Doc);
         }
-        else if (SavePath(pick.Letter.ToString(), savesRoot) is { } path)
+        else
+            LoadOwn(g, pick.Letter, savesRoot);
+    }
+
+    private void LoadOwn(PodGame g, char letter, string savesRoot)
+    {
+        if (SavePath(letter.ToString(), savesRoot) is { } path)
             try
             {
                 g.LoadSave(path);
@@ -301,7 +332,7 @@ public sealed class PodModule
             catch (Exception x) when (x is IOException or FormatException or System.Text.Json.JsonException or UnauthorizedAccessException)
             {
                 Console.Error.WriteLine($"load {path}: {x.Message}"); // not a save this game can read: the start menu goes on
-                g.Player.Print($"Save {pick.Letter} could not be loaded.", true);
+                g.Player.Print($"Save {letter} could not be loaded.", true);
                 g.Player.WaitKey();
             }
     }
@@ -313,6 +344,8 @@ public sealed class PodModule
     {
         var game = new PodGame(Content, player, seed, Hooks);
         game.UseRecalc(Recalc);
+        if (DqkSound is { } sound)
+            sound.Ground = () => game.Memory.PodGlobals[Core.Sound.DqkSoundUnit.StepCell - 1]; // the globals begin with cell 1
         game.Qol = (player as ClientPlayer)?.Qol;
         game.KeepTrainingExperience = () => PartyQol.KeepTrainingExperience;
         if (savePath is not null)
@@ -327,9 +360,13 @@ public sealed class PodModule
         IReadOnlyList<string>? sotsbModuleSaves = null)
     {
         _palette = palette;
-        Sound = new PodClientSound(audio, ModuleDirectory).Unit();
-        PodHostScreens.AttachSound(Hooks, Sound);
-        var roster = savesRoot is null ? null : new PodRosterFolder(Saves(savesRoot), SotsbRosterFolder(savesRoot));
+        bool dqk = Content.Game == GameProfiles.Dqk;
+        if (dqk)
+            (DqkSound = new DqkClientSound(audio, ModuleDirectory)).Attach(Hooks);
+        else
+            PodHostScreens.AttachSound(Hooks, Sound = new PodClientSound(audio, ModuleDirectory).Unit());
+        IPodRoster? roster = savesRoot is null ? null : dqk ? new DqkRosterFolder(Path.Combine(Saves(savesRoot, Content), "characters"))
+            : new PodRosterFolder(Saves(savesRoot, Content), SotsbRosterFolder(savesRoot));
         Roster = roster;
         Action<PodGame>? save = savesRoot is null ? null : g => Save(g, savesRoot);
         PodHostScreens.Attach(Hooks, save);
@@ -340,6 +377,8 @@ public sealed class PodModule
         var program = gameDir is not null && Directory.Exists(gameDir) ? PodProgram.Open(gameDir) : null;
         Recalc ??= program is not null ? PodProgram.RecalcFor(gameDir!) : null;
         PodHostScreens.AttachTown(Hooks, program);
+        if (dqk)
+            PodHostScreens.AttachDqk(Hooks, Content.ModuleSpellNames());
         if (program is null)
             PodHostScreens.AttachItemWords(Content.ModuleTexts()); // the item names without the game folder
         if (savesRoot is not null)
@@ -347,8 +386,9 @@ public sealed class PodModule
             // The start menu and the ending: slot Z (engine save "z") for PROGRAM 1's restart.
             var files = new PodStartFiles(roster!, Load: g => LoadSaved(g, savesRoot, sotsbGameDir, sotsbModuleSaves), Save: save)
             {
+                DeathKnights = DeathKnights is { } dkk ? dkk.Characters : null,
                 SecretSaves = names => SecretSaveMembers(savesRoot, sotsbGameDir, sotsbModuleSaves, names),
-                Manager = library is null ? null : names => [.. new AddRosters { Library = library }
+                Manager = library is null ? null : dqk ? names => DqkDeathKnights.Manager(library, names) : names => [.. new AddRosters { Library = library }
                     .Manager(PodCharacterCodec.FormatId, SotsbCharacterCodec.FormatId, "from Secret", names)
                     .Select(c => new PodAddCharacter(c.Name, c.Note, (byte)(c.Format == PodCharacterCodec.FormatId ? 1 : 0),
                         c.Native.Record, [.. c.Native.Items.SelectMany(i => i)], [.. c.Native.Effects.SelectMany(e => e)], c.WideHp))],
@@ -361,6 +401,11 @@ public sealed class PodModule
         }
         if (Content is GameModule module)
         {
+            if (module.Game == GameProfiles.Dqk)
+            {
+                View = DqkClientView.Open(module, palette);
+                return;
+            }
             // The choice is taken once: blocks already drawn and new ones never mix the two variants (no live toggle).
             var chosen = ArtChoice();
             Art = new PodAmigaArtBlocks(module, () => chosen);
@@ -426,8 +471,10 @@ public sealed class PodModule
             MenuHighlight = highlight,
             Features = GoldBox.Data.Module.ModuleFeatures.Of(Content), // the manifest's features block (step 18c)
             ScriptTextColour = () => ScriptColour(game()!.Memory.PodGlobals[0x38]),
-            Movies = id => VaceMovie.Open(ModuleDirectory, id, _palette, ViewColours, Sound),
-            TitlePages = intro => new TitlePagesMovie(ModuleDirectory, intro, _palette, ViewColours),
+            Movies = id => Dqk is { } m ? id == "ending" ? DqkEndingMovie.Open(m, _palette, ViewColours, DqkSound) : null
+                : VaceMovie.Open(ModuleDirectory, id, _palette, ViewColours, Sound),
+            TitlePages = intro => Dqk is { } m ? new DqkTitleMovie(m, _palette, ViewColours)
+                : new TitlePagesMovie(ModuleDirectory, intro, _palette, ViewColours),
         };
         player.Chooser.Text = resources.CombatTexts;
         player.Chooser.SpellName = resources.SpellName;
@@ -439,7 +486,7 @@ public sealed class PodModule
         void ViewColours()
         {
             if (View is { } v)
-                _palette?.LoadVga(v.Screen.Palette);
+                _palette?.LoadVga(v.Colours);
         }
     }
 
@@ -452,7 +499,7 @@ public sealed class PodModule
     /// back).</summary>
     public void Features(ClientPlayer player, Func<IGameSession?> game, ClientSettings settings, string savesRoot)
     {
-        player.Saves = new SaveBook(settings, Saves(savesRoot))
+        player.Saves = new SaveBook(settings, Saves(savesRoot, Content))
         {
             OriginalSlot = l => SavePath(l.ToString(), savesRoot),
             ModuleArea = Content is GameModule m ? m.AreaDocument : null,

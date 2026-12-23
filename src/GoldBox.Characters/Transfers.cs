@@ -30,11 +30,8 @@ public static class Transfers
         BuiltIn.TryGetValue(target, out var make) && target != from
         && make().Accepts.Any(e => e.From == (from ?? "built") || e.From == "*");
 
-    /// <summary>
-    /// Whether the manager shows a transfer: <see cref="Takes"/>, less The Dark Queen of Krynn until the values its program
-    /// works out after the import (armour class, to-hit, saves, spell slots) are ported (docs/plan/backlog.md step 6).
-    /// </summary>
-    public static bool Offered(string target, string? from) => target != DqkCharacterCodec.FormatId && Takes(target, from);
+    /// <summary>Whether the manager shows a transfer: every one there is (<see cref="Takes"/>).</summary>
+    public static bool Offered(string target, string? from) => Takes(target, from);
 
     /// <summary>What the manager says of Champions of Krynn, the first Krynn game.</summary>
     public const string NoneToCok = "Champions of Krynn takes no characters from other games",

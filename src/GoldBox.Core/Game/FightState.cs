@@ -99,6 +99,10 @@ public sealed class FightState
         return r;
     }
 
+    /// <summary>Dark Queen's 0x24C93: true while the fight is under water, where no missile weapon finds ammunition; null
+    /// everywhere else.</summary>
+    public Func<bool>? NoMissiles { get; set; }
+
     /// <summary>SotSB's DS:8E23 (a far pointer): the creature a carrier of effect 0x5B is drawn to (sotsb-party.md section 8:
     /// <c>tpov_0151:2b70</c> puts it first in the enemy list, <c>tpov_00c9:3bf1</c> takes it on its first try). Nothing
     /// sets it: GAME.OVR only compares it (OVR 0x18BFF, 0x3AE27; 0 in the image, s160), so it stays null and the lure never acts.</summary>

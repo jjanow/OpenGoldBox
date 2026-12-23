@@ -8,7 +8,7 @@ namespace GoldBox.Data.Dqk;
 /// instruction in DQK.EXE that reads it (<see cref="DqkProgram.Readers"/>). The program is written in C: every table
 /// starts at its first row, unlike the older games' bases one row before it.
 /// </summary>
-/// <param name="Spells">22 bytes x spell id (ids 1..127).</param>
+/// <param name="Spells">22 bytes x spell id (ids 1..140).</param>
 /// <param name="SpellNames">Far pointer x spell id.</param>
 /// <param name="ItemWords">Far pointer x word (1..154).</param>
 /// <param name="Experience">0x4C x experience row + 4 x level (0..18): DKoK's eleven rows.</param>
@@ -40,11 +40,18 @@ public sealed class DqkProgram
     /// <summary>v1.1's size and where its data segment starts in the file.</summary>
     public const int V11Size = 449664, DataSegment = 0x63A20;
 
-    public const int SpellCount = 127, ItemWordCount = 154, Classes = 7, ExperienceRows = 11, SlotTables = 8;
+    /// <summary>The spell table's last id. The name table ends 3 ids earlier (<see cref="SpellCount"/>): 138..140 are item powers
+    /// without a name.</summary>
+    public const int SpellTableCount = 140;
+
+    public const int SpellCount = 137, ItemWordCount = 154, Classes = 7, ExperienceRows = 11, SlotTables = 8;
 
     /// <summary>The combat map's tables; directions (dx, dy) at DS:6189.</summary>
     public static CombatMapOffsets CombatMap11 { get; } =
-        new(0x6189, 0x6197, 0x62CB, 0x5D0B, 0x5D1B, 0x5D2B, 0x5D2F, 0x5D37, 0x5D3F, null) { TerrainCount = 77, IconCells = 6 };
+        new(0x6189, 0x6197, 0x62CB, 0x5D0B, 0x5D1B, 0x5D2B, 0x5D2F, 0x5D37, 0x5D3F, null)
+        {
+            TerrainCount = 77, IconCells = 6, WildClass = 0x5D7B,
+        };
 
     /// <summary>One reader of each table: the file offset of an instruction with a 16-bit displacement or immediate (four
     /// bytes, the table's offset in the last two).</summary>
@@ -76,6 +83,7 @@ public sealed class DqkProgram
     [
         (0x2B713, 0x6189), (0x23893, 0x6197), (0x2A346, 0x62CB), (0x2D243, 0x5D0B), (0x2CFB9, 0x5D1B), (0x2CFFF, 0x5D2B),
         (0x2D03D, 0x5D2F), (0x2D070, 0x5D37), (0x2D47D, 0x5D3F),
+        (0x2C47E, 0x5D7B),
     ];
 
     private readonly byte[] _exe, _ds;
@@ -112,6 +120,7 @@ public sealed class DqkProgram
     internal static int? Imm(byte[] exe, int at) => (exe[at], exe[at + 1]) switch
     {
         (0x81, 0xC3) or (0x8A or 0x8B or 0xFF or 0x80, >= 0x80 and < 0xC0) => BinaryPrimitives.ReadUInt16LittleEndian(exe.AsSpan(at + 2)),
+        (0x1E, 0xB8) => BinaryPrimitives.ReadUInt16LittleEndian(exe.AsSpan(at + 2)), // push ds; mov ax, imm16
         _ => null,
     };
 
@@ -127,7 +136,7 @@ public sealed class DqkProgram
         return System.Text.Encoding.Latin1.GetString(s[..s.IndexOf((byte)0)]);
     }
 
-    /// <summary>Spell names 1..127 (empty for the ids without one), or null.</summary>
+    /// <summary>Spell names 1..137 (empty for the ids without one), or null.</summary>
     public List<string>? SpellNames() =>
         Offsets is { } o ? [.. Enumerable.Range(1, SpellCount).Select(id => Name(o.SpellNames, id))] : null;
 

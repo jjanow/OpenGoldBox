@@ -392,6 +392,11 @@ public sealed partial class EclVm
             case EclOpcodes.Parley:
             {
                 byte v = PodByte(1); // tpov_0040:24cd
+                if (DqkHandlers) // Dark Queen 0x33140: the operand is the sound unit's word
+                {
+                    HostCall("Sound", [Num(v)], null, () => Host.Sound(true, v));
+                    return null;
+                }
                 if (v >= 0x80)
                     HostCall("Music", [Num(v & 0x7F)], null, () => Host.Sound(true, (byte)(v & 0x7F)));
                 else if (v is >= 2 and <= 14)
@@ -420,7 +425,7 @@ public sealed partial class EclVm
                 byte item = PodByte(1);
                 Array.Clear(Flags);
                 Flags[FlagNe] = true;
-                if (Memory.Party?.Members.Any(m => m.Items.Any(it => it.Length > PodRecord.ItemType && it[PodRecord.ItemType] == item)) == true)
+                if (Memory.Party?.Members.Any(m => Game.DqkBundles.Listed(m).Any(it => it.Length > PodRecord.ItemType && it[PodRecord.ItemType] == item)) == true)
                 {
                     Flags[FlagEq] = true;
                     Flags[FlagNe] = false;
@@ -608,9 +613,12 @@ public sealed partial class EclVm
         PodTreasureItems.Clear();
     }
 
-    /// <summary>CMPAND's and YESNO's reset: Dark Queen (0x322E4, 0x330E8) clears four of the six flags, so &lt;= and &gt;= stay
+    /// <summary>CMPAND's, YESNO's and the script init's reset: Dark Queen (0x322E4, 0x330E8, 0x402FB) clears four of the six flags, so &lt;= and &gt;= stay
     /// as the last compare left them (seen in the golden trace).</summary>
-    private void PodClearFlags() => Array.Clear(Flags, 0, DqkHandlers ? 4 : Flags.Length);
+    private void PodClearFlags() => Array.Clear(Flags, 0, FlagsCleared);
+
+    /// <summary>How many of the compare flags those resets, and the step after a fight (Dark Queen 0x4B68F), reach.</summary>
+    public int FlagsCleared => DqkHandlers ? 4 : Flags.Length;
 
     /// <summary>CMPAND <c>tpov_0040:0af9</c>: two equality tests, each on numbers or on texts (string slots in order).</summary>
     private void PodCmpAnd()
@@ -988,7 +996,7 @@ public sealed partial class EclVm
             for (int i = 0; i < party.Members.Count; i++)
             {
                 var m = party.Members[i];
-                string name = DqkHandlers ? m.Name : new(m.Record.AsSpan(1, Math.Min((int)m.Record[0], 40)).ToArray().Select(b => (char)b).ToArray());
+                string name = DqkHandlers ? m.Name : new(m.Record.AsSpan(1, Math.Min((int)m.PoolsRecord[0], 40)).ToArray().Select(b => (char)b).ToArray());
                 if (name == text && m[CreatureField.Npc] > 0x7F)
                 {
                     r = m[CreatureField.InPlay] == 0 ? i | 0x80 : i;
@@ -998,7 +1006,7 @@ public sealed partial class EclVm
         PodWrite(dst, r, _slotType[1]);
     }
 
-    /// <summary>PROGRAM <c>tpov_0040:1f1f</c>: 0 the start menu, 1 save to slot Z and quit, 2 quit, 9 camp (EXIT while $0024 = 1).</summary>
+    /// <summary>PROGRAM <c>tpov_0040:1f1f</c>: 0 the start menu, 1 save to slot Z and quit (Dark Queen: the ending film), 2 quit, 9 camp (EXIT while $0024 = 1).</summary>
     private int _podCampDepth;
 
     private EclRunResult? PodProgram()
@@ -1022,7 +1030,8 @@ public sealed partial class EclVm
         }
         else
             HostCall("Program", [Num(v)], null, () => Host.Program(v));
-        if (v is 1 or 2)
+        // Dark Queen's 1 is the ending film (0x3878B) and the script goes on; 2 quits (0x12D5D) as Pools' does.
+        if (v == 2 || (v == 1 && !DqkHandlers))
         {
             GameEnded = true; // root:6700: Halt
             return null;
@@ -1108,14 +1117,14 @@ public sealed partial class EclVm
         var recalc = PodRecalcSource?.Invoke();
         foreach (var m in party.Members.ToList())
         {
-            foreach (var it in m.Items.ToList())
+            foreach (var it in Game.DqkBundles.Listed(m))
             {
                 if (it.Length <= PodRecord.ItemMagic || it[PodRecord.ItemType] != (v & 0x7F) || ((v & 0x80) != 0 && it[PodRecord.ItemMagic] == 0))
                     continue;
                 party.SetCurrent(m);
                 if (it.Length > 0x34 && it[0x34] != 0)
                     PodUnreadyOrClear(m, it);
-                m.Items.Remove(it);
+                Game.DqkBundles.Remove(m, it);
             }
             recalc?.Stat(m, (sbyte)Memory.PodGlobals[0x1B]);
         }

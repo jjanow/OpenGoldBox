@@ -70,7 +70,7 @@ public static partial class PodHostScreens
         byte mode = m.GameMode;
         m.GameMode = 1;
         Array.Clear(g.Vm.PodTreasureMoney);
-        var training = program is not null ? new PodTraining(program.Program.Ds) : null;
+        var training = program is not null ? new PodTraining(program.Program.Ds) : g.IsDqk ? g.Recalc?.Training() : null;
         var temple = new PodTemple
         {
             Dice = (sides, count) => Dice(g, sides, count),
@@ -119,7 +119,7 @@ public static partial class PodHostScreens
             Repair = () =>
             {
                 if (m.Party is { } party)
-                    temple.Repair(party.Members, GoldBox.Core.Shell.Rules1992.RepairRule.Pod);
+                    temple.Repair(party.Members, GoldBox.Core.Shell.Rules1992.RepairRule.For(g.IsDqk));
             },
             MemberKey = code => MemberKey(g, code),
         });
@@ -158,6 +158,7 @@ public static partial class PodHostScreens
             Member = who,
             Entries = c => PodItemsRules.ItemsEntries(c, m.GameMode, m.PodGlobals[1], m.PodGlobals[0x13], fightFlag),
             Row = it => ItemNameColumn is { } withColumn ? withColumn(it) : ItemName(it),
+            Shown = c => DqkBundles.Listed(c),
             Open = PodItemsRules.ItemsOpen,
             Word = e => e == ItemsEntry.Drop && m.GameMode == 10 ? "DEPOSIT" : null,
             Command = (e, c, item, d) => PodItemsRules.Command(c, item, PodItemsRules.ItemsKey(e, m.GameMode), m.GameMode, d,
@@ -204,7 +205,8 @@ public static partial class PodHostScreens
 
         public void Message(string text) => MessageRow(g, text); // tpov_00ec:1aac over the Items page
 
-        public bool IsScroll(byte[] item) => PodScroll.IsScroll(item);
+        public bool IsScroll(byte[] item) => PodScroll.IsScroll(who, item);
+        public bool VaultTakes(byte[] item) => DqkVaultTakes(g, who, item);
         public void Use(byte[] item, ref bool done)
         {
             done = UseEntry(g, who, item, done, program);
@@ -214,7 +216,7 @@ public static partial class PodHostScreens
 
         public bool LetGo(byte[] item)
         {
-            switch (PodItems.CanLetGo(item, PodScroll.IsScroll(item)))
+            switch (g.IsDqk ? DqkItems.CanLetGo(who, item) : PodItems.CanLetGo(item, PodScroll.IsScroll(item)))
             {
                 case PodItems.LetGo.Refused:
                     Message(Say(program, CsMustBeUnreadied, "Must be unreadied"));
@@ -237,7 +239,7 @@ public static partial class PodHostScreens
             P.Print(prompt, false);
             return PodHostScreens.YesNo(P, null, 1, YesNoWords(g));
         }
-        public void Remove(EclCharacter member, byte[] item) => member.Items.Remove(item);
+        public void Remove(EclCharacter member, byte[] item) => DqkBundles.Remove(member, item);
         public void ClearBox() => P.ClearText();
 
         public void Halve(byte[] item)
@@ -250,7 +252,7 @@ public static partial class PodHostScreens
 
         public void Sell(byte[] item)
         {
-            ushort price = PodItems.SellPrice(item);
+            ushort price = PodItems.SellPrice(item, g.IsDqk);
             if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IllGiveYou", "I'll give you ") + price + " " + PodHostScreens.Text(g, "PartyMsg.Coin0", "Platinum"), 0)) // tpov_00aa:23eb: DS:5362, Yes lit
                 return;
             if (PodItems.Sell(who, g.Vm.PodTreasureMoney, item, PodShop.Allowance(who)))
@@ -262,6 +264,8 @@ public static partial class PodHostScreens
 
         public void Id(byte[] item)
         {
+            if (DqkRefusesId(g, item))
+                return;
             if (!PodHostScreens.YesNo(g, PodHostScreens.Text(g, "Msg.IdentifyDeal", "Is It a Deal? "), 0)) // tpov_00aa:25d5: DS:5362, Yes lit
                 return;
             if (PodItems.Identify(who, g.Vm.PodTreasureMoney, item) == PodItems.IdResult.NotEnoughMoney)
@@ -296,7 +300,7 @@ public static partial class PodHostScreens
             case 1:
                 // PoD tpov_0052:071e's View is the View page tpov_00aa:0c9d (its Items page within); without the
                 // program's texts the Items page alone
-                if (program is not null)
+                if (program is not null || g.IsDqk)
                     View(g, program);
                 else
                     ItemsPage(g, who, program);

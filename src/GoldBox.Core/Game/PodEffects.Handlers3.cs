@@ -65,14 +65,14 @@ public sealed partial class PodEffects
                     Feeblemind18AD(c);
                 return true;
             case "19aa": // PoD tpov_007c:19aa (0x45): carrier type flags 0x45 without effect 0x18 → attack − 4
-                if (!removed && (c[0x1A4] & 0x45) != 0 && Calls.FindEffect(c, 0x18) is null)
+                if (!removed && (c.Pools[0x1A4] & 0x45) != 0 && Calls.FindEffect(c, 0x18) is null)
                     AttackRoll -= 4;
                 return true;
             case "1b4e": // PoD tpov_007c:1b4e (0x47): AC and rear AC − 2
                 if (!removed)
                 {
-                    c[0x1F2] -= 2;
-                    c[0x1F3] -= 2;
+                    c.Pools[0x1F2] -= 2;
+                    c.Pools[0x1F3] -= 2;
                 }
                 return true;
             case "1b81": // PoD tpov_007c:1b81 (0x49): element bit 5 → nothing of it
@@ -82,7 +82,7 @@ public sealed partial class PodEffects
             case "1ba0": // PoD tpov_007c:1ba0 (0x4A): doubles a local word only (no effect; the routine's dead code)
                 return true;
             case "1bba": // PoD tpov_007c:1bba (0x4B): the other creature's 0x1A5 bit 0 → damage = Strength bonus + 6d6 (tpov_00e2:13bf), attack + 1
-                if (!removed && TakeOther(c) is { } o4b && (o4b[0x1A5] & 1) != 0)
+                if (!removed && TakeOther(c) is { } o4b && (o4b.Pools[0x1A5] & 1) != 0)
                 {
                     int bonus = (sbyte)Calls.StrengthBonus(c);
                     int roll = Calls.Dice2(6, 6);
@@ -108,9 +108,9 @@ public sealed partial class PodEffects
             if ((sbyte)w[0x32] < level)
                 Damage = 0;
         }
-        else if (Current![0xAD] == 6)
+        else if (Current!.Pools.IsCreature)
         {
-            if ((byte)((level - 1) * 2 + 5) > Current[0x138])
+            if ((byte)((level - 1) * 2 + 5) > Current.Pools[0x138])
                 Damage = 0;
         }
         else
@@ -135,8 +135,8 @@ public sealed partial class PodEffects
     /// known-spell byte 0x1F..0xAA above 0x7F := 0.</summary>
     private void Feeblemind18AD(EclCharacter c)
     {
-        c[0x13] = 3;
-        c[0x15] = 3;
+        c.Pools[0x13] = 3;
+        c.Pools[0x15] = 3;
         Calls.Message(c, T("tpov_007c:1890"), 10, 1);
         if (InFight)
         {
@@ -150,7 +150,7 @@ public sealed partial class PodEffects
             }
         }
         for (int i = 1; i <= 0x8C; i++)
-            if (c[0x1E + i] > 0x7F)
-                c[0x1E + i] = 0;
+            if (c.Pools[0x1E + i] > 0x7F)
+                c.Pools[0x1E + i] = 0;
     }
 }

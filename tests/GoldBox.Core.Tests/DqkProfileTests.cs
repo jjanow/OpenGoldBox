@@ -34,6 +34,17 @@ public class DqkProfileTests(ITestOutputHelper output)
         return (vm, host);
     }
 
+    /// <summary>PROGRAM 1 (0x328CF, 0x3878B) is the ending film: the script goes on after it. PROGRAM 2 (0x12D5D) quits.</summary>
+    [Fact]
+    public void The_script_goes_on_after_the_ending_film()
+    {
+        byte[] code = [EclOpcodes.Program, 0x00, 1, EclOpcodes.Program, 0x00, 2, EclOpcodes.Program, 0x00, 1];
+        var (vm, host) = Rig(code);
+        vm.RunVector(4);
+        Assert.True(vm.GameEnded); // by the 2
+        Assert.Equal(["Program 1", "Program 2"], host.Calls.Where(c => c.StartsWith("Program ")));
+    }
+
     private static EclCharacter Member(string name) => new(null, DqkRecord.Size) { Name = name };
 
     private static EclMemory WithMember(out EclCharacter c)
@@ -67,6 +78,27 @@ public class DqkProfileTests(ITestOutputHelper output)
             0x01, 0x00, 0x80, 0x09, 0x00, 0x05, 0x01, 0x70, 0x00, 0x00);
         Assert.Equal(EclStopReason.Exit, vm.RunVector(0).Reason);
         Assert.Equal(5, vm.Memory.ReadTyped(0x70, 0));
+    }
+
+    /// <summary>CMPAND, YESNO, the script's start and the step after a fight reset the first four compare flags: &lt;= and &gt;= stay.</summary>
+    [Fact]
+    public void The_resets_leave_less_or_equal_and_greater_or_equal()
+    {
+        foreach (byte[] code in (byte[][])[[0x14, 0x00, 0x01, 0x00, 0x01, 0x00, 0x02, 0x00, 0x02], [0x22]])
+            foreach (bool set in (bool[])[true, false])
+            {
+                var (vm, _) = Rig(code);
+                Array.Fill(vm.Flags, set);
+                Assert.Equal(EclStopReason.Exit, vm.RunVector(0).Reason);
+                Assert.Single(vm.Flags[..4], f => f); // "=" or "!="
+                Assert.Equal([false, false, set, set], vm.Flags[2..]);
+            }
+        var (started, _) = Rig(0x00);
+        Array.Fill(started.Flags, true);
+        started.LoadScript(1, 1);
+        Assert.Equal([false, false, false, false, true, true], started.Flags);
+        Assert.Equal(4, started.FlagsCleared); // PodHostScreens.AfterCombat copies this many
+        Assert.Equal(6, new EclVm(new EclMemory(profile: EclProfiles.Get(EclProfiles.Pod110Name)), new ScriptedEclHost()).FlagsCleared);
     }
 
     [Fact]

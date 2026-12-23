@@ -22,6 +22,10 @@ public sealed partial class FightMenu
     /// program's twelve words (the program has no such word).</summary>
     public const byte PodFire = 12;
 
+    /// <summary>Dark Queen's Taunt (its line's word 9, between Bandage and View, 0x22CCF; its later words are one
+    /// higher than Pools'): a code past the shared ones, so the shared ones keep their numbers.</summary>
+    public const byte PodTaunt = 13;
+
     /// <summary>The speed menu's words (DS:2F11 "Faster Slower Exit").</summary>
     public const byte PodFaster = 0, PodSlower = 1, PodSpeedExit = 2;
 
@@ -50,7 +54,7 @@ public sealed partial class FightMenu
     public List<byte> PodEntries()
     {
         var c = Creature;
-        var r = c.Record;
+        PodRecordView r = c.Record;
         var rec = Record;
         var k = PodK;
         var e = new List<byte>();
@@ -75,6 +79,8 @@ public sealed partial class FightMenu
         e.Add(PodDelay);
         if (k.Bandage(false))
             e.Add(PodBandage);
+        if (Fight.DqkTauntOffered(c))
+            e.Add(PodTaunt); // 0x22CCF
         e.Add(PodView);
         e.Add(PodSpeedWord);
         e.Add(PodEnd);
@@ -103,7 +109,7 @@ public sealed partial class FightMenu
             first = false;
             if (ext && Array.IndexOf(PodMenuKeys, key) < 0)
                 key = 0xFF;
-            if (key < 0x0C || (!ext && key == PodFire && entries.Contains(PodFire))) // FIRE: ours, offered only
+            if (key < 0x0C || (!ext && (key is PodFire or PodTaunt) && entries.Contains(key))) // offered only
                 break;
             if (ext && Array.IndexOf(PodMenuKeys, key) >= 0)
                 break;
@@ -160,7 +166,7 @@ public sealed partial class FightMenu
         var c = Creature;
         var rec = Record;
         var k = PodK;
-        if (c.Record[0x1EE] == 0)
+        if (c.PoolsRecord[0x1EE] == 0)
         {
             k.EndActions(c);
             return;
@@ -234,6 +240,10 @@ public sealed partial class FightMenu
                         k.Bandage(true);
                         done = k.EndActions(c);
                         break;
+                    case PodTaunt:
+                        Fight.DqkTaunt(c); // 0x06CF5
+                        done = k.EndActions(c);
+                        break;
                     case PodView:
                         done = k.View(c);
                         k.AttacksLeft(c);
@@ -254,8 +264,8 @@ public sealed partial class FightMenu
                 {
                     case 0x20:
                         foreach (var x in Fight.List)
-                            if (x.Record[0x147] < 0x80)
-                                x.Record[0x1F0] = 0;
+                            if (x.PoolsRecord[0x147] < 0x80)
+                                x.PoolsRecord[0x1F0] = 0;
                         break;
                     case 0x32:
                         Fight.State.QuickMagic = !Fight.State.QuickMagic;
@@ -349,7 +359,8 @@ public sealed partial class FightMenu
         FightCommand.Move => PodMove, FightCommand.Aim => PodAim, FightCommand.Use => PodUse, FightCommand.Cast => PodCast,
         FightCommand.Turn => PodTurn, FightCommand.Guard => PodGuard, FightCommand.Quick => PodQuick,
         FightCommand.Delay => PodDelay, FightCommand.Bandage => PodBandage, FightCommand.View => PodView,
-        FightCommand.Speed => PodSpeedWord, FightCommand.End => PodEnd, FightCommand.Fire => PodFire, _ => null,
+        FightCommand.Speed => PodSpeedWord, FightCommand.End => PodEnd, FightCommand.Fire => PodFire,
+        FightCommand.Yell => PodTaunt, _ => null,
     };
 
     /// <summary>The <see cref="FightCommand"/> of a word on PoD's line.</summary>
@@ -358,7 +369,8 @@ public sealed partial class FightMenu
         PodMove => FightCommand.Move, PodAim => FightCommand.Aim, PodUse => FightCommand.Use, PodCast => FightCommand.Cast,
         PodTurn => FightCommand.Turn, PodGuard => FightCommand.Guard, PodQuick => FightCommand.Quick,
         PodDelay => FightCommand.Delay, PodBandage => FightCommand.Bandage, PodView => FightCommand.View,
-        PodSpeedWord => FightCommand.Speed, PodFire => FightCommand.Fire, _ => FightCommand.End,
+        PodSpeedWord => FightCommand.Speed, PodFire => FightCommand.Fire, PodTaunt => FightCommand.Yell,
+        _ => FightCommand.End,
     };
 
     // For PodMenuCalls' defaults.

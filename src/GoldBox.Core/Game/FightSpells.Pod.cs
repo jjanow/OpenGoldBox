@@ -13,7 +13,9 @@ public sealed partial class FightSpells
 {
     /// <summary>PoD's spells (set by the PoD kit and the PoD camp): the PoD castable test, casting level, range,
     /// duration and routine table.</summary>
-    public bool Pod { get; init; }
+    public bool Pod { get => _pod || Dqk; init => _pod = value; }
+
+    private readonly bool _pod;
 
     /// <summary>PoD's last spell id (the builder tpov_00bb:6dfb and the lists loop 1..0x7E).</summary>
     public const int PodLastId = 0x7E;
@@ -32,14 +34,14 @@ public sealed partial class FightSpells
     public static int PodSecondClassActive(EclCharacter c)
     {
         byte level = 0;
-        if (c[0xAD] == 5)
+        if (c.Pools.IsHuman)
         {
             int i = 0;
-            while (i < 6 && c[PodLevels + i] == 0)
+            while (i < 6 && c.Pools[PodLevels + i] == 0)
                 i++;
-            level = c[PodLevels + i];
+            level = c.Pools[PodLevels + i];
         }
-        return c[0x139] < level ? 1 : 0;
+        return c.Pools[0x139] < level ? 1 : 0;
     }
 
     /// <summary>
@@ -48,8 +50,10 @@ public sealed partial class FightSpells
     /// </summary>
     public static byte PodClassLevel(EclCharacter c, int k)
     {
-        byte now = c[PodLevels + k];
-        byte old = PodSecondClassActive(c) != 0 ? c[PodLevelsOld + k] : (byte)0;
+        if (ReferenceEquals(c.Layout, CreatureLayout.Dqk))
+            return c[CreatureField.Levels + k]; // Dark Queen 0x0BE14: the present class alone
+        byte now = c.Pools[PodLevels + k];
+        byte old = PodSecondClassActive(c) != 0 ? c.Pools[PodLevelsOld + k] : (byte)0;
         return now <= old ? old : now;
     }
 
@@ -67,7 +71,9 @@ public sealed partial class FightSpells
     /// </summary>
     public static bool PodCanCast(byte castClass, EclCharacter c, bool scroll, bool inFight)
     {
-        byte wis = c[0x15], intel = c[0x13];
+        if (c.PoolsRecord.IsDqk)
+            return DqkCamp.CanCast(castClass, c, scroll, inFight);
+        byte wis = c.Pools[0x15], intel = c.Pools[0x13];
         switch (castClass)
         {
             case 0:
@@ -80,7 +86,7 @@ public sealed partial class FightSpells
                     return false;
                 bool yes = false;
                 if (PodClassLevel(c, 5) != 0 &&
-                    (c[0xAD] != 5 || (c.Word(PodBodyArmour) == 0 && c.Word(PodBodyArmour + 2) == 0) || !inFight))
+                    (!c.Pools.IsHuman || (c.Pools.Word(PodBodyArmour) == 0 && c.Pools.Word(PodBodyArmour + 2) == 0) || !inFight))
                     yes = true;
                 if (PodClassLevel(c, 4) > 8)
                     yes = true;
@@ -150,7 +156,7 @@ public sealed partial class FightSpells
         byte r = !UsingItem
             ? (byte)(t.RangeFixed + t.RangeVar * CasterLevel(spell))
             : (byte)(t.RangeVar * 6 + t.RangeFixed);
-        if (spell == 0x7D)
+        if (PodId(spell) == 0x7D)
             r >>= 2;
         if (r == 0 && t.Area != 0)
             r = 1;
@@ -165,7 +171,7 @@ public sealed partial class FightSpells
     /// level (a word). SotSB's 0x28 case is gone.
     /// PoD dice tpov_00e2:1374(count, sides): count × (Random(sides) + 1), a byte (<see cref="FightRules.Dice"/>).
     /// </summary>
-    public ushort PodDuration(int spell) => spell switch
+    public ushort PodDuration(int spell) => PodId(spell) switch
     {
         0x1A => 0xEC4,
         0x39 or 0x3D => Dice(5, 4),
@@ -366,7 +372,7 @@ public sealed partial class FightSpells
     /// </summary>
     private bool PodResolveRoutine(ushort r, int spell, EclCharacter caster)
     {
-        byte L(bool cap) => PodCasterLevel(Current, Table[spell].CastClass, UsingItem, cap);
+        byte L(bool cap) => PodLevelOf(Current, spell, cap);
         switch (r)
         {
             case 0x1E12: // PoD tpov_00bb:1e12 4 Cause Light Wounds
@@ -406,7 +412,7 @@ public sealed partial class FightSpells
                 return true;
             }
             case 0x32C8: // PoD tpov_00bb:32c8 42 Prayer
-                Resolve(spell, (byte)(L(true) + (sbyte)(Current ?? caster)[0x1EF] * 0x80), false, 0, 0, caster);
+                Resolve(spell, (byte)(L(true) + (sbyte)(Current ?? caster).Pools[0x1EF] * 0x80), false, 0, 0, caster);
                 return true;
             case 0x412A: // PoD tpov_00bb:412a 73 Dispel Evil
                 // PoD tpov_00bb:412a: effect 4 on the current member DS:9CEE (tpov_00e2:2039: duration :0e1d(0x49),
@@ -428,7 +434,20 @@ public sealed partial class FightSpells
     /// <see cref="Targets"/> (DS:AD3A / DS:AD3B + 4·k).</summary>
     private void PodRoutine(int spell, EclCharacter caster)
     {
-        ushort r = spell is >= 0 and <= PodLastId ? PodRoutines[spell] : (ushort)0;
+        if (Dqk) // FightSpells.Dqk.cs
+        {
+            if (!DqkRoutine(spell, caster))
+                PodRoutineAt(PodRoutines[PodId(spell)], spell, caster);
+            if (InCombat)
+                DqkBlasts(); // 0x5C495
+            return;
+        }
+        int own = PodId(spell);
+        PodRoutineAt(own is >= 0 and <= PodLastId ? PodRoutines[own] : (ushort)0, spell, caster);
+    }
+
+    private void PodRoutineAt(ushort r, int spell, EclCharacter caster)
+    {
         if (PodPlain.Contains(r))
         {
             Resolve(spell, 0, false, 0, 0, caster);
@@ -458,15 +477,15 @@ public sealed partial class FightSpells
     /// PoD <c>tpov_00ec:3b46</c>(rings, set, DS:3E00) on (<paramref name="x"/>, <paramref name="y"/>)
     /// (<see cref="PodBurst.Run"/>): the sound, the Random draws, then the picture to <see cref="FightState.Burst"/>.
     /// </summary>
-    private void PodBurstAt(byte rings, byte set, int x, int y)
+    private void PodBurstAt(byte rings, byte set, int x, int y, int sound = Sound.PodSoundWords.Burst)
     {
         if (PodRandom is not { } random)
         {
-            F.Sound.PodEffect(Sound.PodSoundWords.Burst);
+            F.Sound.PodEffect(sound);
             return;
         }
         var host = new PodBurstRecorder(s => F.Sound.PodEffect(s));
-        PodBurst.Run(host, random, Sound.PodSoundWords.Burst, set, rings, (byte)x, (byte)y);
+        PodBurst.Run(host, random, (byte)sound, set, rings, (byte)x, (byte)y);
         F.Burst?.Invoke(host.Picture);
     }
 
@@ -477,17 +496,17 @@ public sealed partial class FightSpells
     /// </summary>
     private void PodCastBurst(int spell, int x, int y)
     {
-        (byte Rings, byte Set)? b = spell switch
+        (byte Rings, byte Set)? b = Dqk ? DqkCastBurst(spell) : PodId(spell) switch
         {
             0x22 => (1, 0x19),
             0x5B => (1, 0x1A),
             0x40 or 0x2F or 0x73 => ((PodMemory ?? _fight?.Memory) is { } mem && mem.PodGlobals.Length > 0x21
-                && mem.PodGlobals[0x21] != 0 && spell != 0x40 ? (byte)3 : (byte)2, 0x17),
+                && mem.PodGlobals[0x21] != 0 && PodId(spell) != 0x40 ? (byte)3 : (byte)2, 0x17),
             0x57 => (2, 0x18),
             _ => null,
         };
         if (b is { } burst)
-            PodBurstAt(burst.Rings, burst.Set, x, y);
+            PodBurstAt(burst.Rings, burst.Set, x, y, Dqk && spell == 0x33 ? Sound.PodSoundWords.BoltCast : Sound.PodSoundWords.Burst);
     }
 
     /// <summary>The fight state the PoD routines write (DS:A7DE the touch roll, DS:A7D6 the dice count; tests).</summary>
@@ -516,12 +535,12 @@ public sealed partial class FightSpells
         F.DamageFlags = damage == 0 ? (byte)0 : element;
         if (Targets.Count == 0)
             return;
-        byte level = strength == 0 ? PodCasterLevel(Current, info.CastClass, UsingItem, cap: true) : strength;
+        byte level = strength == 0 ? PodLevelOf(Current, spell, true) : strength;
         foreach (var t in Targets.ToList())
         {
             if (t is null)
                 continue;
-            bool saved = info.Save != 0 && Effects.SavingThrow(t, info.SaveType, 0);
+            bool saved = info.Save != 0 && (DqkNoSave(t) || Effects.SavingThrow(t, info.SaveType, 0));
             if (Table[Effects.Cells.Spell].RangeFixed == 0xFF && !PodTouch(t, caster))
             {
                 damage = 0;
@@ -534,6 +553,7 @@ public sealed partial class FightSpells
                     EffectEvent.EffectGained, SpellText(spell));
         }
         F.DamageFlags = 0;
+        DqkBlasts(); // 0x5B3D9 ends with it
     }
 
     /// <summary>
@@ -572,11 +592,11 @@ public sealed partial class FightSpells
         if (mem is not null && mem.PodGlobals.Length > 0x2E)
             (g0, g26, g2E) = (mem.PodGlobals[0], mem.PodGlobals[0x26], mem.PodGlobals[0x2E]);
         int mod;
-        if (c[0x1EF] == 0)
+        if (c.Pools[0x1EF] == 0)
             mod = (sbyte)(g2E + g26 switch { 1 => 2, 2 => 1, 4 => -1, 5 => -2, _ => 0 });
         else
             mod = (sbyte)g0;
-        bool hit = st.AttackRoll >= 0 && t[0x1F2] <= st.AttackRoll + c[0x1F1] + mod;
+        bool hit = st.AttackRoll >= 0 && t.Pools[0x1F2] <= st.AttackRoll + c.Pools[0x1F1] + mod;
         PodTouchHigh = PodTouchHigh && hit;
         return hit;
     }

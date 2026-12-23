@@ -9,7 +9,7 @@ namespace GoldBox.Client.Screens;
 /// The view window of a VGA module (Pools of Darkness): the 3D view, the area map, the camp, treasure and script pictures,
 /// the outdoor pictures and the overland map with the party's marker (<see cref="PodClientView"/>).
 /// </summary>
-public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientView? view, TextFont font) : ViewWindow
+public sealed class PodViewWindow(PodGame game, ClientPlayer player, IVgaView? view, TextFont font) : ViewWindow
 {
     private const int CampPicture = GoldBox.Core.Game.PodCampMenu.CampPicture;
 
@@ -20,22 +20,9 @@ public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientVi
     /// <summary>The overland proper: game mode 3 with global byte 0x23 ($0024) = 1.</summary>
     private bool OnOverland => M.GameMode == 3 && M.PodGlobals[PodExplore.OverlandCommandsByte] == 1;
 
-    /// <summary>
-    /// The outdoor picture on the screen: the script's while it is up, else on the overland the map DS:7D08[$003A]
-    /// (<see cref="PodViewRedraw.OutdoorPictures"/>; a $003A past the table is the program data after it: machine artifact, s193; none).
-    /// </summary>
-    private int? Outdoor
-    {
-        get
-        {
-            if (player.OutdoorPicture is { } v)
-                return v;
-            if (!OnOverland)
-                return null;
-            int k = M.PodGlobals[PodViewRedraw.OutdoorPictureByte];
-            return k < PodViewRedraw.OutdoorPictures.Length ? PodViewRedraw.OutdoorPictures[k] : null;
-        }
-    }
+    /// <summary>The outdoor picture on the screen: the script's while it is up, else on the overland its map
+    /// (<see cref="IVgaView.OverlandPicture"/>).</summary>
+    private int? Outdoor => player.OutdoorPicture ?? (OnOverland ? view?.OverlandPicture(game) : null);
 
     /// <summary>The picture in the view window: a flow's, else the camp's while camping, else in the shop and temple (mode 1)
     /// and the vault (mode 10) the picture still loaded (PoD <c>tpov_00ec:2ed1</c>: a second visit from the same script's
@@ -58,6 +45,8 @@ public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientVi
     {
         if (!M.PodView.PictureShown)
             player.ScriptPicturesGone(); // DS:C584 cleared (the script init, EXIT, COMBAT, the area loop)
+        if (!M.PodView.C56E)
+            player.ModuleSpriteGone();
     }
 
     public override void Draw(IndexedFrame f, PlayerRequest? pending)
@@ -77,6 +66,8 @@ public sealed class PodViewWindow(PodGame game, ClientPlayer player, PodClientVi
         {
             view.PictureDown();
             view.Draw(f, game);
+            if (player.ModuleSprite is var (sprite, frame) && M.PodA9F2 == 0)
+                view.DrawSprite(f, sprite, frame);
         }
         // else modes 1, 6 and 10 with no picture: the window stays empty
     }

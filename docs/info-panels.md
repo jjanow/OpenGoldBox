@@ -1,6 +1,6 @@
-# Info panels: COMBAT INFO and PARTY HUD
+# Info panels: COMBAT INFO, COMBAT LOG and PARTY HUD
 
-Two read-only panels (the OPTIONS page's **INFO** group). Both come from the Gold Box Companion (GBC 5 "Combat
+The COMBAT LOG (s236) has its own section below. The other two are read-only panels (the OPTIONS page's **INFO** group). Both come from the Gold Box Companion (GBC 5 "Combat
 aids" and GBC 1 "HUD", `docs/re/gbc-features.md`). **No original Gold Box game has either**: no program was ported, the
 behaviour and layout are ours, modelled on GBC's lists. Both only read the engine's live records; they never write a
 byte, draw a random number or answer a request of the game. Under the s193 rule (`qol-plan.md` "Rules for every
@@ -24,6 +24,7 @@ Code: `src/GoldBox.Client/ClientSettings.Info.cs`, `SettingToggle.Info.cs`, `Scr
 | Action | Keyboard | Pad | Mouse |
 |---|---|---|---|
 | `CombatInfo` (in a fight) | Tab | Y | left click on the status panel's name row (row 1, columns 23–38) |
+| `CombatLog` (in a fight) | F4 | Start (or hold Back: the quick menu's COMBAT LOG) | left click on the message rows (columns 23–38, rows 10–16) while the fight waits for a command |
 | `PartyInfo` (outside a fight) | Tab | Guide (or hold Back: the quick menu's PARTY PAGE) | right click on the party list (columns 17–39, rows 4–11) on the command line |
 
 - Tab is no hotkey of any PoR menu; pad Y is the area map's button, which no fight screen reads; every other pad button
@@ -37,6 +38,23 @@ Code: `src/GoldBox.Client/ClientSettings.Info.cs`, `SettingToggle.Info.cs`, `Scr
 - With COMBAT INFO on, a left click on the panel's name row opens the page instead of what it did (during a key wait or
   a pause any click goes on); that is the only click whose meaning changes. Tab, Y and Guide likewise no longer reach
   the program while their option is on.
+
+## COMBAT LOG: what the fight said
+
+Every message the fight printed, in order (users' request ALL-Q9, `docs/community-issues.md`). Standard in every game, no option;
+no original has it. The page opens at the newest message; a message is the name in the colour it had and the words, with the
+spell or the item where row 23 named it.
+
+- **Keys:** up / down a row, left / right (or the member keys) a page; pad: the same on the D-pad and the shoulders; mouse: the
+  wheel, or OLDER and NEWER. Cancel, F4 / Start again, Controls or a right click go back to the fight, which waited.
+- The last 1000 messages are kept (`CombatLog.Limit`). A new fight empties the log; it is not saved.
+- **F4 and Start were free:** no fight menu of the six games has a word on F4, and Start (VIEW on the command line, export on the automap)
+  is read by no fight screen. One quirk goes: at the Aim menu of Curse and the later games any extended key without a use repeats
+  Aim's last step; F4 no longer does, F6 to F10 still do. A press that opens the log never reaches the game.
+  A saved key file that already has F4 or Start on a fight action keeps it; the log then opens from the quick menu, or
+  by a key set on the controls screen.
+- Code: `Play/CombatLog.cs`, `Screens/CombatLogScreen.cs`, `CombatChooser.LogText` (every message goes through it),
+  `InfoPanels.Open` / `Click`. Tests: `CombatLogTests`, `InfoPanelsTests`.
 
 ## COMBAT INFO: the combat information page
 

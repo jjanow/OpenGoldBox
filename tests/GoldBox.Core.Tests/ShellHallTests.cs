@@ -101,7 +101,7 @@ public class ShellHallTests
         var ui2 = new Ui(11);
         ShellHall.Run(ui2, Rules(log, changeClass: true));
         Assert.Contains("HUMAN CHANGE CLASS", ui2.Items[0]);
-        Assert.Equal(ShellHall.Words.Count, ui2.Items[0].Count);
+        Assert.Equal(ShellHall.Words.Count - 1, ui2.Items[0].Count); // no NEW NAME without its routine
     }
 
     [Fact]

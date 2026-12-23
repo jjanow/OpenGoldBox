@@ -26,6 +26,7 @@ public static partial class PodHostScreens
         var spells = new FightSpells(kit.Spells, g.Effects, r => r == 0 ? (ushort)0 : g.Rng.Next(r))
         {
             Pod = true,
+            Dqk = g.IsDqk,
             Cotab = true,
             PodMemory = g.Memory,
         };

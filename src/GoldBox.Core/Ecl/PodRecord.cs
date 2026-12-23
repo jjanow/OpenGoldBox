@@ -16,6 +16,11 @@ public static class PodRecord
     /// <summary>Byte 0x1EC: "can train", set by ADD EXP from <c>tpov_00ec:38fa</c>.</summary>
     public const int CanTrain = 0x1EC;
 
+    /// <summary>0x15F, 7: the highest level reached in each class; 0x176, 4: the highest experience (read by the restoration, docs/re/pod-records.md).</summary>
+    public const int LevelsHighest = 0x15F, ExperienceHighest = 0x176;
+    /// <summary>0x1A4 and 0x1A5: the creature-type flag bytes (Curse's 0x14B and the byte after it); 0x1EB: the magic resistance.</summary>
+    public const int TypeFlags = 0x1A4, TypeByte = 0x1A5, MagicResistance = 0x1EB;
+
     /// <summary>Item byte 0x2E: the item type (FINDITEM, DESTROY ITEMS; TREASURE's template lands at 0x2E–0x3E).</summary>
     public const int ItemType = 0x2E;
     /// <summary>Item byte 0x32: the plus (signed; the name routine <c>tpov_00ec:0484</c>, the recount's weapon

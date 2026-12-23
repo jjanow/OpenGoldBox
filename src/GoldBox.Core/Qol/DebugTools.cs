@@ -32,7 +32,7 @@ public static class DebugTools
             return Refusal.NoMap;
         if (!loop.InView3D)
             return Refusal.NotIn3D;
-        if (!AreaMap.InMap(x, y))
+        if (!loop.Map.Contains(x, y))
             return Refusal.OffMap;
         if (!Facing.IsCardinal(facing))
             return Refusal.NotCardinal;
@@ -49,9 +49,9 @@ public static class DebugTools
     /// </summary>
     public static bool SetEvent(IMapWalk loop, int x, int y, byte value)
     {
-        if (loop.Map is not { } map || !AreaMap.InMap(x, y))
+        if (loop.Map is not { } map || !map.Contains(x, y))
             return false;
-        map.Planes[2 * AreaMap.PlaneSize + y * AreaMap.Size + x] = value;
+        map.Planes[(2 * map.Height + y) * map.Width + x] = value;
         var p = loop.Memory.Position;
         if (p.X == x && p.Y == y)
             p.EventByte = value;

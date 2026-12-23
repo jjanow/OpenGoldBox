@@ -56,6 +56,9 @@ sink=goldbox_xvfb_$num
 export DISPLAY=$disp
 
 xvfb_pid() { pgrep -x Xvfb -a | awk -v d="$disp" '$3 == d { print $1 }'; }
+# Only an Xvfb one of our rig scripts started (GOLDBOX_RIG in its environment) is joined or stopped (s236: a run once
+# landed on another session's display).
+xvfb_ours() { local p; p=$(xvfb_pid); [[ -n $p ]] && tr '\0' '\n' 2>/dev/null < "/proc/$p/environ" | grep -qx 'GOLDBOX_RIG=1'; }
 client_pid() {
   local p
   for p in $(pgrep -f '[G]oldBox\.Client\.dll' || true); do
@@ -143,10 +146,11 @@ sandbox_pid() {  # the Client inside the sandbox (bwrap's outer process stays in
 case $cmd in
   start)
     if [[ -z $(xvfb_pid) ]]; then
-      Xvfb "$disp" -screen 0 "${XVFB_SCREEN:-1920x1080}x24" -nolisten tcp >/dev/null 2>&1 &
+      GOLDBOX_RIG=1 Xvfb "$disp" -screen 0 "${XVFB_SCREEN:-1920x1080}x24" -nolisten tcp >/dev/null 2>&1 &
       for _ in $(seq 1 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
     fi
     # Never fall back to the user's desktop: with no Xvfb, SDL would open the window on the Wayland session.
+    [[ -z $(xvfb_pid) ]] || xvfb_ours || { echo "Xvfb $disp belongs to another session; pick a free number" >&2; exit 1; }
     xdpyinfo >/dev/null 2>&1 && [[ -n $(xvfb_pid) ]] || { echo "Xvfb $disp is not up; not starting the Client" >&2; exit 1; }
     pgrep -x metacity -a | grep -q -- "--display=$disp" ||
       { CANBERRA_DRIVER=null PULSE_SINK=$sink metacity --replace --display="$disp" >/dev/null 2>&1 & sleep 1; }
@@ -294,7 +298,7 @@ PY
       k=${f##*/vpad}; k=${k%.pid}; stop_pad "${k:-1}"
     done
     for p in $(pgrep -x metacity -a | awk -v d="--display=$disp" '$0 ~ d { print $1 }'); do kill "$p"; done
-    p=$(xvfb_pid)
+    p=$(xvfb_ours && xvfb_pid || true)
     if [[ -n $p ]]; then  # wait until it is gone, so a following start never meets a dying server
       kill "$p"; for _ in $(seq 1 50); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
     fi

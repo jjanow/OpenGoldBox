@@ -4,6 +4,7 @@ using GoldBox.Core.Game;
 using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Cok;
 using GoldBox.Data.Dkk;
+using GoldBox.Data.Dqk;
 using GoldBox.Data.Games;
 using GoldBox.Data.Pod;
 using GoldBox.Data.Sotsb;
@@ -87,6 +88,20 @@ public class ThiefDexterityTableTests
 
     [Support.DkkFact]
     public void Death_Knights() => Krynn(DkkRecalcRules.SegmentOf(DkkData.Open())!, KrynnTables.Dkk, CreatureLayout.Dkk);
+
+    /// <summary>Dark Queen's own table (DS:64ED, read by 0x627E3 at 0x6291D) has the two errors at the same places, so the same mending fits.
+    /// Its thief skills are not ported yet: this holds the table, the port has to go through <see cref="LevelStatsTables.MendThiefDex"/>.</summary>
+    [DqkFact]
+    public void Dark_Queen_table()
+    {
+        const int table = 0x64ED - 9 * 5 - 1; // 5 bytes a Dexterity from 9 on, skills from 1
+        var ds = DqkProgram.Open(DqkData.Open())!.Ds.ToArray();
+        Check(ds, table, (dex, asProgram) => [.. Enumerable.Range(1, 8).Select(skill =>
+        {
+            sbyte v = skill <= 5 ? (sbyte)ds[table + dex * 5 + skill] : (sbyte)0;
+            return (byte)(60 + (asProgram ? v : LevelStatsTables.MendThiefDex(dex, skill, v)));
+        })]);
+    }
 
     private static void Krynn(byte[] ds, KrynnTables tables, CreatureLayout layout) =>
         Check(ds, tables.ThiefDex, (dex, asProgram) =>

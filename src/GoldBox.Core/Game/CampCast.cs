@@ -130,7 +130,7 @@ public sealed class CampCast
                     spells.CotabMiscasts(caster, spell);
                 return Outcome.CombatOnly;
             }
-            if (spells.Sotsb)
+            if (spells.Sotsb && !spells.Pod) // Pools' tpov_00bb:121c and Dark Queen's 0x5B73B don't test for 0x44
             {
                 if (spells.SotsbCannotCast(caster))
                     return Outcome.CannotCast;

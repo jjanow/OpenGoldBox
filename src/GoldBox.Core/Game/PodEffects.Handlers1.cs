@@ -73,7 +73,7 @@ public sealed partial class PodEffects
                 Handler017A(c, node);
                 return true;
             case "020f": // PoD tpov_007c:020f (4): the current character's type flags (0x1A4) bit 0 → attack − 7
-                if (!removed && Current is { } a && (a[0x1A4] & 1) != 0)
+                if (!removed && Current is { } a && (a.Pools[0x1A4] & 1) != 0)
                     AttackRoll -= 7;
                 return true;
             case "0230": // PoD tpov_007c:0230 (6): element bit 2 → nothing of it
@@ -81,18 +81,18 @@ public sealed partial class PodEffects
                     NullifyElement(4);
                 return true;
             case "0244": // PoD tpov_007c:0244 (7): the other creature's 0x1A5 bit 2 → attack + 1
-                if (!removed && TakeOther(c) is { } o07 && (o07[0x1A5] & 4) != 0)
+                if (!removed && TakeOther(c) is { } o07 && (o07.Pools[0x1A5] & 4) != 0)
                     AttackRoll++;
                 return true;
             case "027e": // PoD tpov_007c:027e (8, 0x2D): the current character's alignment (0x167) 2, 5 or 8 → save + 2, attack − 2
-                if (!removed && Current is { } a8 && a8[0x167] is 2 or 5 or 8)
+                if (!removed && Current is { } a8 && a8.Pools[0x167] is 2 or 5 or 8)
                 {
                     SaveRoll += 2;
                     AttackRoll -= 2;
                 }
                 return true;
             case "02b9": // PoD tpov_007c:02b9 (9, 0x2E): alignment 0, 3 or 6 → save + 2, attack − 2
-                if (!removed && Current is { } a9 && a9[0x167] is 0 or 3 or 6)
+                if (!removed && Current is { } a9 && a9.Pools[0x167] is 0 or 3 or 6)
                 {
                     SaveRoll += 2;
                     AttackRoll -= 2;
@@ -117,7 +117,7 @@ public sealed partial class PodEffects
                 }
                 return true;
             case "042b": // PoD tpov_007c:042b (0x0F)
-                if (!removed && AddUnlocked(10, node[3], 0x1A, c) && c[0x1FC] > 1)
+                if (!removed && AddUnlocked(10, node[3], 0x1A, c) && c.Pools[0x1FC] > 1)
                 {
                     ElementMask = 0;
                     Calls.Damage(c, 1, 0, 0);
@@ -128,8 +128,8 @@ public sealed partial class PodEffects
             case "04ba": // PoD tpov_007c:04ba (0x11): AC (0x1F2) at least 0x39; save + 1; spell 0x0F → no damage
                 if (!removed)
                 {
-                    if (c[0x1F2] < 0x39)
-                        c[0x1F2] = 0x39;
+                    if (c.Pools[0x1F2] < 0x39)
+                        c.Pools[0x1F2] = 0x39;
                     SaveRoll++;
                     if (Spell == 0x0F)
                         Damage = 0;
@@ -177,7 +177,7 @@ public sealed partial class PodEffects
                     AttackRoll -= 4;
                 return true;
             case "08b6": // PoD tpov_007c:08b6 (0x1A): the other creature's type flags bit 7 → attack + 1
-                if (!removed && TakeOther(c) is { } o1a && (o1a[0x1A4] & 0x80) != 0)
+                if (!removed && TakeOther(c) is { } o1a && (o1a.Pools[0x1A4] & 0x80) != 0)
                     AttackRoll++;
                 return true;
             case "0903": // PoD tpov_007c:0903 (0x1C, Mirror Image)
@@ -197,8 +197,8 @@ public sealed partial class PodEffects
                     r[2] = 0;
                     r[1] = 0;
                     Calls.Recalc(c);
-                    c[0x1F2] -= 2;
-                    c[0x1F3] -= 2;
+                    c.Pools[0x1F2] -= 2;
+                    c.Pools[0x1F3] -= 2;
                     if (IsCurrent(c))
                         Calls.Panel(c);
                 }
@@ -206,7 +206,7 @@ public sealed partial class PodEffects
             case "0aea": // PoD tpov_007c:0aea (0x20, Dispel Evil)
                 if (!removed && TakeOther(c) is { } o20)
                 {
-                    if ((o20[0x1A4] & 1) != 0 && !Calls.Save(o20, 4, 0))
+                    if ((o20.Pools[0x1A4] & 1) != 0 && !Calls.Save(o20, 4, 0))
                     {
                         Calls.CombatLine(o20, 8, T("tpov_007c:0ac9"));
                         Calls.RemoveEffect(c, 4, null);
@@ -220,8 +220,8 @@ public sealed partial class PodEffects
                 if (!removed)
                 {
                     AttackRoll -= 4;
-                    c[0x1F2] -= 4;
-                    c[0x1F3] -= 4;
+                    c.Pools[0x1F2] -= 4;
+                    c.Pools[0x1F3] -= 4;
                     SaveRoll -= 4;
                 }
                 return true;
@@ -257,7 +257,7 @@ public sealed partial class PodEffects
                     {
                         node[3] += 0x20;
                         Calls.Message(c, T("tpov_007c:0e56"), 10, 1);
-                        c.SetWord(0xB0, (ushort)(c.Word(0xB0) + 1));
+                        c.Pools.SetWord(0xB0, (ushort)(c.Pools.Word(0xB0) + 1));
                         Cell9CFE = 1;
                     }
                     SetCell(0xA7D4, Cell(0xA7D4) << 1);
@@ -273,7 +273,7 @@ public sealed partial class PodEffects
     /// cleared, and tpov_00ec:2cf6 on the carrier.</summary>
     private void Handler017A(EclCharacter c, byte[] node)
     {
-        byte sum = (byte)(c[0x1F5] + c[0x1F4]);
+        byte sum = (byte)(c.Pools[0x1F5] + c.Pools[0x1F4]);
         if (node[3] > sum)
             node[3] -= sum;
         else
@@ -293,11 +293,11 @@ public sealed partial class PodEffects
         {
             if ((node[3] & 0x20) == 0)
             {
-                node[3] = (byte)(node[3] + 0x20 + c[0x1EF] * 0x40);
-                c[0x1EF] = (byte)(node[3] >> 7);
-                c[0x1F0] = 1;
-                if (c[0x147] < 0x80)
-                    c[0x147] = 0xB3;
+                node[3] = (byte)(node[3] + 0x20 + c.Pools[0x1EF] * 0x40);
+                c.Pools[0x1EF] = (byte)(node[3] >> 7);
+                c.Pools[0x1F0] = 1;
+                if (c.Pools[0x147] < 0x80)
+                    c.Pools[0x147] = 0xB3;
                 Combat(c).Target = null;
                 Calls.CountTeams();
             }
@@ -305,11 +305,11 @@ public sealed partial class PodEffects
         }
         else
         {
-            c[0x1EF] = (byte)((node[3] & 0x40) >> 6);
-            if (c[0x147] == 0xB3)
+            c.Pools[0x1EF] = (byte)((node[3] & 0x40) >> 6);
+            if (c.Pools[0x147] == 0xB3)
             {
-                c[0x147] = 0;
-                c[0x1F0] = 0;
+                c.Pools[0x147] = 0;
+                c.Pools[0x1F0] = 0;
             }
         }
     }
@@ -346,9 +346,9 @@ public sealed partial class PodEffects
             Calls.RemoveEffect(c, 0x23, null);
             var cr = Combat(c);
             cr[0x0F] = 1;
-            c[0x1F0] = 1;
-            if (c[0x147] <= 0x7F)
-                c[0x147] = 0xB3;
+            c.Pools[0x1F0] = 1;
+            if (c.Pools[0x147] <= 0x7F)
+                c.Pools[0x147] = 0xB3;
             cr.Target = null;
             Calls.AddEffectText(c, 0x6F, 10, 0, 1, 1, 0, T("tpov_007c:0c1c"));
         }
@@ -360,7 +360,7 @@ public sealed partial class PodEffects
         }
         else if (r is >= 61 and <= 80)
         {
-            Calls.AddEffectText(c, 0x4D, 1, c[0x1EF], 1, 1, 0, T("tpov_007c:0c32"));
+            Calls.AddEffectText(c, 0x4D, 1, c.Pools[0x1EF], 1, 1, 0, T("tpov_007c:0c32"));
             Calls.CallHandler(0x4D, c, null, 0);
         }
         else if (r is >= 81 and <= 100)

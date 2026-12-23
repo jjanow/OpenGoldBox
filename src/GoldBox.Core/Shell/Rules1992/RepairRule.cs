@@ -16,6 +16,9 @@ public sealed record RepairRule(bool DeadKeepsHp)
     /// <summary>Treasures of the Savage Frontier (and DQK): HP := max HP unless status 6 or 8.</summary>
     public static RepairRule Totsf { get; } = new(true);
 
+    /// <summary>The rule of the games on Pools' engine: the Dark Queen's is Treasures' (0x4D1AA).</summary>
+    public static RepairRule For(bool dqk) => dqk ? Totsf : Pod;
+
     /// <summary>REPAIR costs nothing in every 1992 program (and in PoD).</summary>
     public const long Price = 0;
 

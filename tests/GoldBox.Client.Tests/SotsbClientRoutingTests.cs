@@ -32,7 +32,7 @@ public class SotsbClientRoutingTests
     {
         string root = Path.Combine("x", "saves");
         Assert.Equal([root, Path.Combine(root, "cotab"), Path.Combine(root, "sotsb"), Path.Combine(root, "pod"), Path.Combine(root, "cok"),
-            Path.Combine(root, "dkk")],
+            Path.Combine(root, "dkk"), Path.Combine(root, "dqk")],
             ModuleShell.All.Select(x => x.SavesFolder(root)));
     }
 

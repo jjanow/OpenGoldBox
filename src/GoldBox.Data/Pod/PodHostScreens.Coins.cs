@@ -29,17 +29,25 @@ public static partial class PodHostScreens
         return ["PLATINUM", "GEMS", "JEWELRY"];
     }
 
+    /// <summary>The coins' names of the running game: the Dark Queen's money is steel.</summary>
+    private static IReadOnlyList<string> CoinNames(PodGame g, PodProgram? program)
+    {
+        if (!g.IsDqk)
+            return CoinNames(program);
+        return [Text(g, "PartyMsg.Coin0", "STEEL").Trim().ToUpperInvariant(), "GEMS", "JEWELRY"];
+    }
+
     private static string Overloaded(PodProgram? program, int at) =>
         program is not null && Cs(program, Unit00b5, at) is { Length: > 0 } s ? s : "Overloaded";
 
-    private static Func<int, long> Held(EclCharacter who) => k => who.Word(PodMoney.Coins + 2 * k);
+    private static Func<int, long> Held(EclCharacter who) => k => who.Pools.Word(PodMoney.Coins + 2 * k);
 
     /// <summary>View's Trade (money) for <paramref name="who"/> (PoD <c>tpov_00aa:274e</c>'s rule): the shell's money trade
     /// (<see cref="ShellMoney.Trade"/>) with <see cref="PodMoney.Trade"/> (refused: Trade's overloaded message).</summary>
-    private static void TradeMoneyEntry(PodGame g, EclCharacter who, PodProgram program)
+    private static void TradeMoneyEntry(PodGame g, EclCharacter who, PodProgram? program)
     {
         var members = g.Memory.Party?.Members ?? [];
-        ShellMoney.Trade(g.Player, CoinNames(program), Held(who), (to, k, n) =>
+        ShellMoney.Trade(g.Player, CoinNames(g, program), Held(who), (to, k, n) =>
         {
             if (to < 0 || to >= members.Count || ReferenceEquals(members[to], who))
                 return "";
@@ -54,7 +62,7 @@ public static partial class PodHostScreens
     private static void DropMoneyEntry(PodGame g, EclCharacter who, PodProgram? program)
     {
         byte mode = g.Memory.GameMode;
-        ShellMoney.Move(g.Player, CoinNames(program), Held(who), mode == 10 ? "DEPOSIT" : "DROP", (k, n) =>
+        ShellMoney.Move(g.Player, CoinNames(g, program), Held(who), mode == 10 ? "DEPOSIT" : "DROP", (k, n) =>
         {
             PodMoney.Drop(who, g.Vm.PodTreasureMoney, k, (uint)n, mode);
             return null;
@@ -66,7 +74,7 @@ public static partial class PodHostScreens
     private static void TakeEntry(PodGame g, EclCharacter who, PodProgram? program)
     {
         var pool = g.Vm.PodTreasureMoney;
-        ShellMoney.Move(g.Player, CoinNames(program), k => unchecked((int)pool[k]), "TAKE", (k, n) =>
+        ShellMoney.Move(g.Player, CoinNames(g, program), k => unchecked((int)pool[k]), "TAKE", (k, n) =>
             PodMoney.Take(who, pool, k, (uint)n, PodShop.Allowance(who)) ? null : Overloaded(program, CsTakeOverloaded));
     }
 }

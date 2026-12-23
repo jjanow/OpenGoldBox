@@ -307,7 +307,7 @@ public sealed class CombatScreen
     }
 
     /// <summary>The panel rows of the combat line's Alt keys for the pad and the mouse (rows 23 and 24 hold the line).</summary>
-    private const int AltTop = 17;
+    internal const int AltTop = 17;
 
     /// <summary>The Alt key whose panel row was clicked; null: none.</summary>
     private int? AltAt(int row, int col) =>

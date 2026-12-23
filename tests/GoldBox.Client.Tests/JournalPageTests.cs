@@ -126,6 +126,7 @@ public class JournalPageTests : IDisposable
     [InlineData("cok", JournalKind.Entry, 1, 88)]
     [InlineData("cok", JournalKind.TavernTale, 1, 57)]
     [InlineData("dkk", JournalKind.Entry, 1, 66, 13)]
+    [InlineData("dqk", JournalKind.Entry, 1, 68, 13)]
     public void Both_printings_of_each_journal_have_every_number(string game, JournalKind kind, int first, int last, int notPrinted = 0)
     {
         var books = JournalBooks.All.Where(b => b.Game == game).ToList();
@@ -143,7 +144,7 @@ public class JournalPageTests : IDisposable
     [Fact]
     public void Every_piece_lies_on_its_page_and_no_two_pieces_of_an_item_overlap()
     {
-        Assert.Equal(12, JournalBooks.All.Count);
+        Assert.Equal(14, JournalBooks.All.Count);
         foreach (var b in JournalBooks.All)
             foreach (var (key, pieces) in b.Items)
             {

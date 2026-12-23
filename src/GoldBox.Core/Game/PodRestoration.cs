@@ -12,7 +12,7 @@ public static class PodRestoration
 {
     /// <summary>True when some class is below its level before the drain (0x151 + k &lt; 0x15F + k): Restoration has a
     /// level to give back.</summary>
-    public static bool Drained(byte[] r) => Enumerable.Range(0, 7).Any(k => r[0x151 + k] < r[0x15F + k]);
+    public static bool Drained(PodRecordView r) => Enumerable.Range(0, 7).Any(k => r[0x151 + k] < r[0x15F + k]);
 
     /// <summary>
     /// PoD <c>tpov_00bb:4eb8</c>: the drained classes counted (0x15F + k set) and the levels lost summed; of the classes
@@ -24,11 +24,11 @@ public static class PodRestoration
     /// 0x176 when that is higher. Last the can-train flag 0x1EC (<c>tpov_00ec:38fa</c>), also when nothing was drained.
     /// True when a level came back.
     /// </summary>
-    public static bool Restore(byte[] r, List<byte[]> items, PodTraining tr, PodRecalc recalc) => Restore(r, items, tr, recalc, null);
+    public static bool Restore(PodRecordView r, List<byte[]> items, PodTraining tr, PodRecalc recalc) => Restore(r, items, tr, recalc, null);
 
     /// <summary>With <paramref name="c"/> (whose record <paramref name="r"/> is) the hit points are its whole values
     /// (docs/re/wide-hp.md); without, the program's bytes (the oracle).</summary>
-    private static bool Restore(byte[] r, List<byte[]> items, PodTraining tr, PodRecalc recalc, EclCharacter? c)
+    private static bool Restore(PodRecordView r, List<byte[]> items, PodTraining tr, PodRecalc recalc, EclCharacter? c)
     {
         byte drainedClasses = 0, lost = 0, pick = 0x11;
         int best = int.MaxValue;
@@ -40,7 +40,7 @@ public static class PodRestoration
             if (r[0x151 + k] >= r[0x15F + k])
                 continue;
             lost += (byte)(r[0x15F + k] - r[0x151 + k]);
-            int xp = tr.ExperienceFor(k, (byte)(r[0x151 + k] + 1));
+            int xp = tr.ExperienceFor(r, k, (byte)(r[0x151 + k] + 1));
             if (xp <= best)
             {
                 best = xp;
@@ -56,7 +56,7 @@ public static class PodRestoration
                     return false; // more than 255 levels lost wrap the byte to 0: the program divides by zero (rule (b))
                 int share = (before - max) / lost;
                 byte con = 0;
-                if (r[0x151 + pick] + 1 < recalc.D(PodRecalc.NameLevels + pick))
+                if (r[0x151 + pick] + 1 < recalc.D(recalc.T.NameLevels + pick))
                     con = (byte)(PodModify.ConAdjust(r, pick) / drainedClasses); // PoD tpov_00ec:3d89
                 if (c is not null)
                 {
@@ -73,11 +73,11 @@ public static class PodRestoration
             }
             r[0x151 + pick]++;
             recalc.Class(r, items);
-            int old = BitConverter.ToInt32(r, 0x176);
-            if (lost == 1 && BitConverter.ToInt32(r, 0x172) < old)
-                BitConverter.TryWriteBytes(r.AsSpan(0x172), old);
+            int old = (int)r.DWord(0x176);
+            if (lost == 1 && (int)r.DWord(0x172) < old)
+                r.SetDWord(0x172, (uint)old);
             else
-                BitConverter.TryWriteBytes(r.AsSpan(0x172), best);
+                r.SetDWord(0x172, (uint)best);
         }
         r[0x1EC] = tr.CanTrain(r) ? (byte)1 : (byte)0;
         return pick != 0x11;

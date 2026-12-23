@@ -106,6 +106,40 @@ public class SotsbHallFlowTests
     }
 
 
+    /// <summary>NEW NAME (ours, ALL-Q8): the member's record changes, a roster file of someone else is never written over and the
+    /// one under the old name stays.</summary>
+    [SotsbDataFact]
+    public void A_renamed_member_goes_to_the_roster_under_the_new_name_and_nobody_is_written_over()
+    {
+        using var rig = new Rig();
+        var party = rig.Game.Memory.Party!;
+        party.CurrentIndex = 0;
+        var c = party.Members[0];
+        string old = c.Name, folder = rig.Hooks.RosterFolder;
+        Directory.CreateDirectory(folder);
+        string Who(string name) => Path.Combine(folder, GoldBox.Data.Module.Sotsb.SotsbSaveGame.RosterStem(name) + ".WHO");
+        File.WriteAllText(Who(old), "old");
+        File.WriteAllText(Who("TAKEN"), "someone else");
+        foreach (var a in new object?[] { HallEntry.Rename, "taken", HallEntry.Rename, party.Members[1].Name, HallEntry.Rename, "New Hero" })
+            rig.Answers.Enqueue(a);
+        int menus = 0;
+        var notices = new List<string?>();
+        rig.OnAsk = q =>
+        {
+            if (q is PartyMenuRequest m)
+            {
+                notices.Add(m.Notice);
+                Assert.Equal(menus++ < 3 ? old : "NEW HERO", c.Name);
+            }
+        };
+        Assert.Throws<InvalidOperationException>(() => rig.Flow.Run()); // the answers run out at the menu
+        Assert.Equal(4, menus);
+        Assert.Null(notices[0]);
+        Assert.All(notices.Skip(1), n => Assert.InRange(n!.Length, 1, 40));
+        Assert.Equal(("old", "someone else"), (File.ReadAllText(Who(old)), File.ReadAllText(Who("TAKEN"))));
+        Assert.False(File.Exists(Who("NEW HERO"))); // written by REMOVE, as every member
+    }
+
     [SotsbDataFact]
     public void Train_in_the_hall_raises_the_level_and_begin_goes_back() => TrainRaises(false);
 

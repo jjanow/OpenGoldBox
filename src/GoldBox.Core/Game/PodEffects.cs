@@ -29,8 +29,10 @@ public readonly record struct PodText(string Key)
     public override string ToString() => $"str({Key})";
 
     /// <summary>The text's key in the module's texts: each piece as <see cref="PodEffectTexts.Key"/>, joined with '+'
-    /// (the Client's <c>CombatText.Effect</c> puts the pieces together).</summary>
-    public string CatalogueKey => string.Join(SotsbEffectTexts.Join, Key.Split('+').Select(PodEffectTexts.Key));
+    /// (the Client's <c>CombatText.Effect</c> puts the pieces together). A piece that starts with '=' is a catalogue key or a
+    /// literal (a name) as it stands: Dark Queen's own handlers (<see cref="DqkEffects"/>).</summary>
+    public string CatalogueKey =>
+        string.Join(SotsbEffectTexts.Join, Key.Split('+').Select(p => p.StartsWith('=') ? p[1..] : PodEffectTexts.Key(p)));
 }
 
 /// <summary>
@@ -103,7 +105,7 @@ public interface IPodEffectCalls
     void ForgetSpell(EclCharacter c, byte spell);
     /// <summary>PoD tpov_00ec:2c22(a, b): the distance between two creatures.</summary>
     byte Distance(EclCharacter a, EclCharacter b);
-    /// <summary>PoD tpov_00ec:29f3(creature): the side it fights on (compared with a record's 0x1EF).</summary>
+    /// <summary>PoD tpov_00ec:29f3(creature): the side it fights against, 1 for side 0 and 0 for any other (compared with a record's 0x1EF).</summary>
     byte Side(EclCharacter c);
     /// <summary>PoD tpov_00ec:1712(creature): the Strength damage bonus.</summary>
     byte StrengthBonus(EclCharacter c);

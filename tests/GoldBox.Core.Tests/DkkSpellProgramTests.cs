@@ -306,6 +306,31 @@ public partial class DkkSpellProgramTests
         }
     }
 
+    /// <summary>Feeblemind's table row names effect 0x44, here the two-level drain by touch (handler 68), and its own id 0x3D has an
+    /// empty handler: the target's Intelligence and Wisdom never go down, so no save of this game has any to give back
+    /// (docs/re/original-bugs.md).</summary>
+    [OracleFact]
+    public void Feeblemind_leaves_the_mind_alone()
+    {
+        Assert.Equal(0x44, Kit.Value.Spells[93].Effect);
+        int taken = 0;
+        for (uint seed = 1; seed <= 20; seed++) // the target saves against some of them
+        {
+            var (spells, list) = Play(seed * 7919, 20, false);
+            var t = list[1];
+            for (int i = 1; i <= 2; i++)
+                t[CreatureField.Abilities + i] = t[CreatureField.AbilitiesPermanent + i] = 17;
+            spells.Effects.Cells.Spell = 93;
+            spells.Routine(93, list[0]);
+            taken += t.HasEffect(0x44) ? 1 : 0;
+            Assert.False(t.HasEffect(0x3D));
+            EffectHandlers.AddEffect(t, 0x3D, 0, 9, true);
+            spells.Effects.CallHandler(0x3D, t, t.Effects[^1], false);
+            Assert.Equal((17, 17), (t[CreatureField.Abilities + 1], t[CreatureField.Abilities + 2]));
+        }
+        Assert.True(taken > 0);
+    }
+
     [OracleFact]
     public void Play_fixes_power_word_stun_above_90_hit_points()
     {

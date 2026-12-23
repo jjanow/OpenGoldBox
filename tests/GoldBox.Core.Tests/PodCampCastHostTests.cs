@@ -102,6 +102,32 @@ public class PodCampCastHostTests
         }
     }
 
+    /// <summary>Restoration (102) from the camp gives a lost level back (<see cref="PodRestoration"/>); until s236 only the fight's
+    /// spells were wired to it, so in camp the spell was spent for nothing.</summary>
+    [PodFact]
+    public void Restoration_in_camp_gives_a_level_back()
+    {
+        if (Start() is not { } s)
+            return;
+        var (g, p, restore) = s;
+        try
+        {
+            g.Memory.Party!.CurrentIndex = 0;
+            var caster = g.Memory.Party.Current!; // the pick (0) is the caster
+            caster[0x1EE] = 1;
+            int k = Enumerable.Range(0, 7).First(i => caster[0x151 + i] > 1);
+            byte level = caster[0x151 + k];
+            caster[0x15F + k] = (byte)(level + 1);
+            Memorise(caster, 102);
+            Assert.Equal(CampCast.Outcome.Cast, PodHostScreens.CampCastSpell(g, 102));
+            Assert.Equal(level + 1, caster[0x151 + k]);
+        }
+        finally
+        {
+            restore();
+        }
+    }
+
     /// <summary>Cure Light Wounds (<c>tpov_00bb:1dd6</c>) ends in <c>tpov_00ec:296e</c>: "is partially healed" below the
     /// maximum, "is fully healed" at it (CS:295A / CS:294A); the camp showed the event's name until s215.</summary>
     [PodFact]

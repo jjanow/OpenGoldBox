@@ -43,6 +43,27 @@ public sealed class EclCharacter
     /// <summary>The game's record layout (docs/multi-game.md "The plan" 3), or null for a record size no layout has.</summary>
     public CreatureLayout? Layout { get; }
 
+    /// <summary>The record by Pools of Darkness' offsets (<see cref="PodRecordView"/>), writes as through <see cref="this[int]"/>.</summary>
+    public PodRecordView Pools => _pools ??= new(Record, this);
+
+    /// <summary>The record by Pools of Darkness' offsets, writes as to the <see cref="Record"/> array.</summary>
+    public PodRecordView PoolsRecord => _poolsRecord ??= new(Record);
+
+    private PodRecordView? _pools, _poolsRecord;
+
+    /// <summary>True when the character has the spell in the book, in any game's form (a byte a spell, or Dark Queen's bits).</summary>
+    public bool KnowsSpell(int spell) => Record.Length == DqkRecord.Size ? DqkRecord.Knows(Record, spell)
+        : spell > 0 && Layout is { } l && spell < l.Count(CreatureField.SpellsKnown) && this[CreatureField.SpellsKnown + spell] != 0;
+
+    /// <summary>Puts the spell in the book or takes it out (<see cref="KnowsSpell"/>).</summary>
+    public void SetKnowsSpell(int spell, bool known)
+    {
+        if (Record.Length == DqkRecord.Size)
+            DqkRecord.SetKnown(Record, spell, known);
+        else
+            this[CreatureField.SpellsKnown + spell] = (byte)(known ? 1 : 0);
+    }
+
     /// <summary>The byte offset of a field in this record's layout.</summary>
     /// <exception cref="CreatureFieldException">No layout, or the layout has no such field.</exception>
     public int OffsetOf(CreatureRef field) =>

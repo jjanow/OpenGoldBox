@@ -43,8 +43,16 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
                 return true;
             }
         }
+        if (_logClicked)
+        {
+            _logClicked = false;
+            if (Fight.Active)
+                return OpenLog();
+        }
         if (Fight.Active)
         {
+            if (input.Pressed(GameAction.CombatLog))
+                return OpenLog();
             if (!input.Pressed(GameAction.CombatInfo))
                 return false;
             OpenCombat();
@@ -66,8 +74,13 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
         int col = click.X / 8, row = click.Y / 8;
         if (Fight.Active)
         {
-            if (click.Right || row != 1 || col < CombatScreen.PanelCol || Fight.Page is not null
+            if (click.Right || col < CombatScreen.PanelCol || Fight.Page is not null
                 || Fight.KeptList is not null || pending is ListRequest)
+                return false;
+            // The message rows down to the Alt keys' rows, while the fight asks for a command (else a click goes on)
+            if (row is >= CombatView.MessageTop and < CombatScreen.AltTop && pending is ChoiceRequest or CombatMoveRequest or CombatCursorRequest)
+                return _logClicked = true;
+            if (row != 1)
                 return false;
             return _clicked = true;
         }
@@ -79,6 +92,18 @@ public sealed class InfoPanels(TextFont font, IScreenHost host, ClientResources 
 
     /// <summary>A click asked for a page; the next <see cref="Open"/> opens it.</summary>
     private bool _clicked;
+
+    /// <summary>A click asked for the combat log; the next <see cref="Open"/> opens it.</summary>
+    private bool _logClicked;
+
+    private bool OpenLog()
+    {
+        host.Push(LogPage()!);
+        return true;
+    }
+
+    /// <summary>The fight's messages so far (<see cref="CombatLogScreen"/>), not yet pushed; null outside a fight.</summary>
+    public IScreen? LogPage() => Fight.Active ? Opened = new CombatLogScreen(font, host, Fight.Log) : null;
 
     private void OpenCombat()
     {

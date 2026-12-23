@@ -37,14 +37,16 @@ public sealed partial class MonsterAi
         if (probe.Slot != 0 || need >= move)
             return false;
         bool flee = rec[ForcedFlee] != 0;
+        if (f.Dqk)
+            return DqkCrosses(c, probe, flee) && need <= move; // MonsterAi.Dqk.cs
         switch (probe.Special)
         {
             case 0x1D:
-                if (!c.HasEffect(0x1E) && !c.HasEffect(0x3F) && !flee && (c[PodCrossBits] & 0x18) == 0)
+                if (!c.HasEffect(0x1E) && !c.HasEffect(0x3F) && !flee && (c.Pools[PodCrossBits] & 0x18) == 0)
                     need = (byte)(move + 1);
                 break;
             case 0x1C:
-                if (!c.HasEffect(0x39) && (c[PodCrossBits] & 0x10) == 0 && !flee)
+                if (!c.HasEffect(0x39) && (c.Pools[PodCrossBits] & 0x10) == 0 && !flee)
                     need = (byte)(move + 1);
                 break;
             case 0x1B:

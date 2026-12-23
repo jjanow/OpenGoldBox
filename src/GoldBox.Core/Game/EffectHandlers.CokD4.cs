@@ -182,15 +182,16 @@ public sealed partial class EffectHandlers
         D4Line(c, CokD4Texts.Stench, false);
         if (CokAroundOf(c, 79) is not { } around)
             return;
+        byte stench = 0x76;
         foreach (var t in around.Skip(1).ToList())
         {
-            if (t[Hostile] == c[Hostile] || D4Save(t, 4, 0) || FindEffect(t, 0x76) is not null)
+            if (t[Hostile] == c[Hostile] || D4Save(t, 4, 0) || FindEffect(t, stench) is not null)
                 continue;
             CokD4Trace?.Invoke("message", t, [EffectTexts.Affected]);
             CotabEffectMessage(t, EffectTexts.Affected);
             var to = CokFaithfulStenchOnCarrier ? c : t;
-            CokD4Trace?.Invoke("add1285", to, [0x76, 0, 0xFF, false]);
-            AddEffect(to, 0x76, 0, 0xFF, false);
+            CokD4Trace?.Invoke("add1285", to, [stench, 0, 0xFF, false]);
+            AddEffect(to, stench, 0, 0xFF, false);
         }
     }
 

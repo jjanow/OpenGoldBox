@@ -530,7 +530,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     public ListAnswer ItemsPage(EclCharacter c, IReadOnlyList<string> words, int row, Func<byte[], string>? itemName = null)
     {
         var text = CombatTexts;
-        var page = ItemsPages.Build(text, c, c.Items, itemName ?? ItemName, row, grey: false,
+        var page = ItemsPages.Build(text, c, DqkBundles.Listed(c), itemName ?? ItemName, row, grey: false,
             WeaponSetQol.On ? it => WeaponSetQol.MarkLetter(c, it, Resources?.ItemTypes) : null);
         // ours (ITEM DETAILS, standard since s207): the mark a click opens the details page with
         page.Texts.Add((PartyQol.DetailsColumn, 3, PartyQol.DetailsWord, 11));

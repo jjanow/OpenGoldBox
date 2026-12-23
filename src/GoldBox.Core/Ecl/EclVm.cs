@@ -308,7 +308,7 @@ public sealed partial class EclVm
         Memory.ClearEncounterDraw(); // 0x76B2: DS:84C8–84C9
         Memory.Ds84D2 = false; // 0x7699 (SotSB OVR 0x923C: DS:A4B6, A4B7)
         Memory.Ds84D3 = false;
-        Array.Clear(Flags);
+        PodClearFlags(); // all six; Dark Queen (0x402FB) the first four
         if (PodHandlers)
         {
             PodIconSlot = 8; // PoD init tpov_0055:01c1 step 3: DS:B029 := 8

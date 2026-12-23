@@ -74,7 +74,7 @@ public sealed partial class PodEffects
                 return true;
             case "2078": // PoD tpov_007c:2078 (0x5E): save types 0, 2, 4 → the Constitution bonus
                 if (!removed && SaveType is 4 or 2 or 0)
-                    SaveRoll += ConBonus(c[0x19]);
+                    SaveRoll += ConBonus(c.Pools[0x19]);
                 return true;
             case "2100": // PoD tpov_007c:2100 (0x5F): 1d100 below 91 → effects 0x0B and 0x35 do not take
                 if (!removed && Calls.Dice(1, 100) < 0x5B)
@@ -85,14 +85,14 @@ public sealed partial class PodEffects
                 return true;
             case "212c": // PoD tpov_007c:212c (0x61): save types 2, 4 → the Constitution bonus
                 if (!removed && SaveType is 4 or 2)
-                    SaveRoll += ConBonus(c[0x19]);
+                    SaveRoll += ConBonus(c.Pools[0x19]);
                 return true;
             case "21ad": // PoD tpov_007c:21ad (0x62): element bit 1 → nothing of it
                 if (!removed && (ElementMask & 2) != 0)
                     Nullify(0);
                 return true;
             case "21cc": // PoD tpov_007c:21cc (0x63), removed or not: 1d4 = 1 → 0x1F5 := 8, else 4
-                c[0x1F5] = Calls.Dice(1, 4) == 1 ? (byte)8 : (byte)4;
+                c.Pools[0x1F5] = Calls.Dice(1, 4) == 1 ? (byte)8 : (byte)4;
                 return true;
             case "2209": // PoD tpov_007c:2209 (0x64), removed or not
                 Fear2209(c);
@@ -121,16 +121,16 @@ public sealed partial class PodEffects
     {
         if (removed)
         {
-            if (c[0x147] == 0xB3)
+            if (c.Pools[0x147] == 0xB3)
             {
-                c[0x147] = 0;
-                c[0x1F0] = 0;
+                c.Pools[0x147] = 0;
+                c.Pools[0x1F0] = 0;
             }
-            c[0x1EF] = 0;
+            c.Pools[0x1EF] = 0;
             return;
         }
-        c[0x1F0] = 1;
-        c[0x147] = c[0x147] < 0x80 || c[0x147] == 0xB3 ? (byte)0xB3 : (byte)0xB2;
+        c.Pools[0x1F0] = 1;
+        c.Pools[0x147] = c.Pools[0x147] < 0x80 || c.Pools[0x147] == 0xB3 ? (byte)0xB3 : (byte)0xB2;
         if (!InFight)
             return;
         var r = Combat(c);
@@ -141,7 +141,7 @@ public sealed partial class PodEffects
         Calls.DrawIcon(x, y, 0xFF, 0xFF, z);
         r.Target = Combatant(CellA6E8);
         r[1] = 0;
-        c[0x1EF] = (byte)(r.Target![0x1EF] ^ 1);
+        c.Pools[0x1EF] = (byte)(r.Target!.Pools[0x1EF] ^ 1);
         Calls.Message(c, T("tpov_007c:1c35"), 10, 1);
     }
 
@@ -179,7 +179,7 @@ public sealed partial class PodEffects
         MultiTarget = 1;
         foreach (var m in Party())
         {
-            if (m[0x1EF] != c[0x1EF] && m[0x1ED] == 0 && !Calls.Save(m, 1, 0xFC) && Calls.FindEffect(m, 0x78) is null)
+            if (m.Pools[0x1EF] != c.Pools[0x1EF] && m.Pools[0x1ED] == 0 && !Calls.Save(m, 1, 0xFC) && Calls.FindEffect(m, 0x78) is null)
                 Calls.AddEffectText(m, 0x78, 0, 0, 1, 1, 0, T("tpov_007c:21fc"));
         }
         MultiTarget = 0;

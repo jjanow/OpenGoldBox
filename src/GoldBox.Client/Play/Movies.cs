@@ -111,14 +111,15 @@ public sealed class TitlePagesMovie(string moduleDir, PodIntro intro, ScreenPale
         if (Done)
             return;
         if (PodIntro.Block(intro.Step) is var block && block != _block)
-            (_block, _page) = (block, Load(block));
+            (_block, _page) = (block, Load(moduleDir, block));
         if (_page is not { } p)
             return;
         palette?.LoadVga(p.Dac);
         p.Pixels.AsSpan(0, Math.Min(p.Pixels.Length, frame.Pixels.Length)).CopyTo(frame.Pixels);
     }
 
-    private (byte[] Pixels, VgaPalette Dac)? Load(int block)
+    /// <summary>TITLE part <paramref name="block"/> of a module with its colours, or null.</summary>
+    internal static (byte[] Pixels, VgaPalette Dac)? Load(string moduleDir, int block)
     {
         var png = Path.Combine(moduleDir, "art", "dos", "title", "0", block + ".png");
         if (!File.Exists(png))
