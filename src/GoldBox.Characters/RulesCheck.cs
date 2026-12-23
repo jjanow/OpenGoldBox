@@ -366,7 +366,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
         }
         // the program's own load, and the manager's with its original bugs fixed (docs/re/original-bugs.md): a
         // character matching either is as one of them leaves it
-        var faithful = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Faithful);
+        var faithful = CotabPorImport.RecalcLoad(n, program.AsProgram(), CotabPorImport.LoadFixes.Faithful);
         var managed = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Fixed);
         for (int i = 0; i < n.Items.Count; i++)
             if (n.Items[i][0x34] != 0 && faithful.Items[i][0x34] == 0)
@@ -374,7 +374,7 @@ public sealed class CotabRulesCheck(CotabProgram program) : IRulesCheck
         bool Same(NativeCharacter x, int at, int len) => n.Record.AsSpan(at, len).SequenceEqual(x.Record.AsSpan(at, len));
         var differ = Derived.Where(d => !Same(faithful, d.Offset, d.Length) && !Same(managed, d.Offset, d.Length))
             .Select(d => d.Name).ToList();
-        var residue7 = CotabPorImport.RecalcLoad(n, program, CotabPorImport.LoadFixes.Fixed with { ThiefResidue = 7 });
+        var residue7 = CotabPorImport.RecalcLoad(n, program.AsProgram(), CotabPorImport.LoadFixes.Fixed with { ThiefResidue = 7 });
         if (!Same(faithful, 0xEA, 8) && !Same(managed, 0xEA, 8) && !Same(residue7, 0xEA, 8))
             differ.Add("thief skills");
         if (differ.Count > 0)

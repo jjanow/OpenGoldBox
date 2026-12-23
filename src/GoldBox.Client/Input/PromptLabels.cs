@@ -75,7 +75,7 @@ public static class PromptLabels
         GameAction.CombatInfo => "CLICK THE PANEL NAME",
         GameAction.PartyInfo => "RIGHT CLICK THE PARTY",
         GameAction.Automap => "RIGHT CLICK VIEW",
-        GameAction.Journal => "CLICK CONTROLS",
+        GameAction.Journal or GameAction.ShareCoins => "CLICK CONTROLS",
         _ => "",
     };
 
@@ -98,8 +98,13 @@ public static class PromptLabels
     /// <summary>The label of an action's first binding on a device ("" when it has none there).</summary>
     public static string For(InputBindings b, GameAction a, InputDevice device) => device switch
     {
-        InputDevice.Keyboard => b.Keys(a) is [var k, ..] ? Key(k) : "",
+        InputDevice.Keyboard => b.Keys(a).Select(k => Pressed(b, k)).FirstOrDefault(k => k is not null) is { } k ? Key(k) : "",
         InputDevice.Gamepad => b.Buttons(a) is [var p, ..] ? Button(p) : "",
         _ => Mouse(a),
     };
+
+    /// <summary>The key to press for <paramref name="key"/> under the player's key remap: itself, or, once it gives another
+    /// key, the first key that gives it (null: none does).</summary>
+    private static string? Pressed(InputBindings b, string key) => !b.Remap.ContainsKey(key) ? key
+        : b.Remap.Where(r => r.Value == key).Select(r => r.Key).Order(StringComparer.Ordinal).FirstOrDefault();
 }

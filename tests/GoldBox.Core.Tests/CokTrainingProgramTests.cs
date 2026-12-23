@@ -46,9 +46,10 @@ public class CokTrainingProgramTests
     }
 
     private static CokTraining Training(byte[] ds) =>
-        new(ds, new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true })
+        new(ds, new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true, ThiefDexAsProgram = true })
         {
             Faithful = true,
+            CutBeforeQuestion = true, // the program's order; ours cuts on Yes (original-bugs.md)
         };
 
     private static string Expect(JsonElement k, byte[] before, byte[] after)

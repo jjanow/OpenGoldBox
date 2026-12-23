@@ -216,7 +216,7 @@ the creature's combat record +0x0A. Ids 5, 13, 19, 24, 27, 60, 63, 92, 127 share
 | 23 Spiritual Hammer | 0xF43B | find the hammer item (type 0x14, word 0x31 = 0xF3). Removed: it goes. Else without it and < 16 items: a new one (plus 1, props 23 / 137); stats recalculated |
 | 25 Invisible | 0xF573 | no target unless the current character sees invisible (0x18); attack − 4 |
 | 26 | 0xF5A2 | as 18 with an 8-slot list (DS:0372 + 16·i; the program reads 8 slots of a shorter list) |
-| 28 Mirror Image | 0xF61B | **1d(param + 1)** always; > 1 with a spell being cast and one target → damage and effect nullified, an image lost (param − 1; at 0 the effect goes). DS:681B is written only by the cast (0x27EC7 / 0x27ED9) and handler 84 (0x10BCB), so as read a weapon hit is never absorbed (DOSBox `fight_mirror`: 1d5 rolled, images stay at 4) |
+| 28 Mirror Image | 0xF61B | **1d(param + 1)** always; > 1 with a spell being cast and one target → damage and effect nullified, an image lost (param − 1; at 0 the effect goes). DS:681B is written only by the cast (0x27EC7 / 0x27ED9) and handler 84 (0x10BCB), so as read a weapon hit is never absorbed (DOSBox `fight_mirror`: 1d5 rolled, images stay at 4). **Original bug, fixed (user, s234):** without a spell the image takes the hit too, as Silver Blades (`tpov_00a4:0a83`) and Champions (`tpov_0065:0a2f`) test it; Curse's `tpov_0064:073f` has the same fault, fixed the same way. The hit's own effects (poison) still run, as in those games. `EffectHandlers.MirrorAsProgram` keeps the program's way |
 | 29 | 0xF698 | damage − damage ÷ 4 |
 | 30 coughing | 0xF6C0 | item use and casting not allowed; stats recalculated; rear AC byte − 2 (at most down to 0x32), AC = rear AC |
 | 31, 51–53 | 0xFF9A | helpless, snake charm, paralysis, sleep: actions end (START 0x31D7) |
@@ -903,7 +903,7 @@ level (byte 1) has slots becomes known (0x32 + spell := 1). Magic-user (5), L > 
 Then the saves (0x2ACDC): each of 0x6D..0x71 := 20, then the lowest (unsigned) DS:426E[class × 0x2D + L × 5 + save]
 over the classes with L > 0. With a thief level 0x9C > 0 (signed), the thief skills (0x2ADB0): 0x77..0x7E (i = 1..8):
 base b = DS:3CF3[level × 8 + i], race adjustment r = DS:3D3B[race × 8 + i] (signed); r < 0 and |r| > b → 0; else b + r,
-and for i < 6 + DS:3D4E[Dexterity × 5 + i] (signed), all byte sums. The tables are read where the program reads them
+and for i < 6 + DS:3D4E[Dexterity × 5 + i] (signed), all byte sums (two mistyped entries mended, `original-bugs.md`). The tables are read where the program reads them
 (Pascal arrays with bases, so rows overlap). Core: `LevelStats.Apply` (tables `PorSpellData.LevelTables`), wired by
 `FightKit.WireLevels` into the fight's and `PorGame`'s effect engines and the VM's (`EclVm.Effects`, for ADDNPC).
 

@@ -1,0 +1,130 @@
+using GoldBox.Core.Game;
+
+namespace GoldBox.Client.Play;
+
+/// <summary>What the fight's screen shows while a spell is aimed (ours, POR-Q1): what it does, and its area on the map.</summary>
+public sealed record SpellAim(int Spell, string? Help, SpellAreaPreview? Area);
+
+/// <summary>
+/// Short descriptions of the spells in our own words, by the spell's name (the games number and spell some differently), so
+/// one table serves every game. At most <see cref="MaxLength"/> characters: five rows of the fight's panel.
+/// </summary>
+public static class SpellHelp
+{
+    /// <summary>The panel's width and the rows the text may take.</summary>
+    public const int Width = 16, Rows = 5, MaxLength = Width * Rows;
+
+    /// <summary>The description for a spell's name; null: none (an item's power without a name).</summary>
+    public static string? For(string? name) => name is not null && Texts.TryGetValue(Key(name), out var t) ? t : null;
+
+    /// <summary>A name without its punctuation and with the games' odd spellings set right.</summary>
+    private static string Key(string name)
+    {
+        string k = string.Join(' ', name.ToUpperInvariant().Replace('/', ' ').Replace(",", " ").Replace(".", " ").Replace("'", "")
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return k switch
+        {
+            "CHARM PERSON MAMMAL" => "CHARM PERSON OR MAMMAL",
+            "DELAY BLAST FIREBALL" => "DELAYED BLAST FIREBALL",
+            "DISENTEGRATE" => "DISINTEGRATE",
+            "RESSURECTION" => "RESURRECTION",
+            "OTTOS IRR DANCE" or "OTTOS IRRESITABLE DANCE" => "OTTOS IRRESISTIBLE DANCE",
+            "NECKLACE OF MISSILES" => "FIREBALL",
+            "WAND OF MAGIC MISSILES" => "MAGIC MISSILE",
+            "PROT FROM FIRE" => "PROTECTION FROM FIRE",
+            "PROTECTION EVIL 10 RADIUS" => "PROTECTION FROM EVIL 10 RADIUS",
+            _ => k,
+        };
+    }
+
+    private static readonly Dictionary<string, string> Texts = new()
+    {
+        ["ANIMATE DEAD"] = "RAISES A DEAD BODY TO FIGHT FOR YOU.",
+        ["BARKSKIN"] = "TOUGHENS THE SKIN: HARDER TO HIT, BETTER SAVES.",
+        ["BESTOW CURSE"] = "A TOUCH THAT WEAKENS THE TARGET'S ATTACKS AND SAVES.",
+        ["BLADE BARRIER"] = "WHIRLING BLADES WOUND ALL IN THE AREA.",
+        ["BLESS"] = "FRIENDS NOT YET NEXT TO A FOE HIT MORE OFTEN.",
+        ["BLINK"] = "YOU FLICKER OUT OF REACH AFTER YOU ACT EACH ROUND.",
+        ["BURNING HANDS"] = "FLAME FROM YOUR HANDS ON A FOE NEXT TO YOU.",
+        ["CAUSE BLINDNESS"] = "A TOUCH THAT BLINDS: WORSE ATTACKS AND DEFENSE.",
+        ["CAUSE CRITICAL WOUNDS"] = "A TOUCH THAT WOUNDS VERY DEEPLY.",
+        ["CAUSE DISEASE"] = "A TOUCH THAT MAKES THE TARGET ILL. IT SAPS STRENGTH.",
+        ["CAUSE LIGHT WOUNDS"] = "A TOUCH THAT WOUNDS LIGHTLY.",
+        ["CAUSE SERIOUS WOUNDS"] = "A TOUCH THAT WOUNDS DEEPLY.",
+        ["CHARM MONSTERS"] = "MONSTERS OF ANY KIND CHANGE TO YOUR SIDE. MORE OF THE WEAK ONES.",
+        ["CHARM PERSON"] = "A PERSON CHANGES TO YOUR SIDE.",
+        ["CHARM PERSON OR MAMMAL"] = "A PERSON OR ANIMAL CHANGES TO YOUR SIDE.",
+        ["CLOUD KILL"] = "A POISON CLOUD. IT KILLS THE WEAK AND LINGERS.",
+        ["CONE OF COLD"] = "A CONE OF FROST FROM YOU TOWARD THE TARGET.",
+        ["CONFUSION"] = "THOSE IN THE AREA ACT AT RANDOM.",
+        ["CURE BLINDNESS"] = "GIVES THE TARGET HIS SIGHT BACK.",
+        ["CURE CRITICAL WOUNDS"] = "A TOUCH THAT HEALS A LOT.",
+        ["CURE LIGHT WOUNDS"] = "A TOUCH THAT HEALS A LITTLE.",
+        ["CURE SERIOUS WOUNDS"] = "A TOUCH THAT HEALS A FAIR AMOUNT.",
+        ["CURSE"] = "FOES IN THE AREA HIT LESS OFTEN.",
+        ["DEATH SPELL"] = "KILLS THE WEAKER CREATURES OUTRIGHT.",
+        ["DELAYED BLAST FIREBALL"] = "A STRONG FIREBALL. YOU CHOOSE WHEN IT GOES OFF.",
+        ["DESTRUCTION"] = "A TOUCH THAT DESTROYS THE TARGET.",
+        ["DIMENSION DOOR"] = "TAKES YOU TO THE SQUARE YOU AIM AT.",
+        ["DISINTEGRATE"] = "TURNS THE TARGET TO DUST UNLESS IT SAVES.",
+        ["DISPEL MAGIC"] = "ENDS SPELLS ON ALL IN THE AREA, FRIENDS' TOO.",
+        ["ENERGY DRAIN"] = "A TOUCH THAT TAKES LEVELS FROM THE TARGET.",
+        ["ENLARGE"] = "THE TARGET GROWS AND GETS STRONGER.",
+        ["ENTANGLE"] = "PLANTS HOLD THOSE IN THE AREA. OUTDOORS ONLY.",
+        ["FAERIE FIRE"] = "THE TARGETS GLOW AND ARE EASIER TO HIT.",
+        ["FEAR"] = "THOSE IN A CONE FROM YOU RUN AWAY.",
+        ["FEEBLEMIND"] = "BREAKS THE TARGET'S MIND: NO MORE SPELLS.",
+        ["FIRE TOUCH"] = "THE TARGET'S BLOWS BURN AS WELL.",
+        ["FIREBALL"] = "FIRE BURNS EVERYONE IN THE AREA, FRIENDS TOO.",
+        ["FLAME STRIKE"] = "A PILLAR OF FIRE FALLS ON ONE TARGET.",
+        ["FLESH TO STONE"] = "TURNS THE TARGET TO STONE UNLESS IT SAVES.",
+        ["FUMBLE"] = "THE TARGET TRIPS AND CANNOT ACT, OR IS SLOWED.",
+        ["GLOBE OF INVULNERABILITY"] = "LOW AND MIDDLE LEVEL SPELLS CANNOT HURT THE TARGET.",
+        ["HARM"] = "A TOUCH THAT LEAVES ONLY A FEW HIT POINTS.",
+        ["HASTE"] = "FRIENDS IN THE AREA MOVE AND ATTACK TWICE AS FAST.",
+        ["HEAL"] = "A TOUCH THAT HEALS NEARLY ALL AND CURES ILLS.",
+        ["HOLD ANIMAL"] = "ANIMALS STAND HELPLESS. PICK SEVERAL.",
+        ["HOLD MONSTERS"] = "CREATURES OF ANY KIND STAND HELPLESS. PICK SEVERAL.",
+        ["HOLD PERSON"] = "PEOPLE STAND HELPLESS. PICK SEVERAL.",
+        ["ICE STORM"] = "HAIL HURTS EVERYONE IN THE AREA. NO SAVE.",
+        ["INVISIBILITY"] = "THE TARGET IS UNSEEN UNTIL IT ATTACKS.",
+        ["INVISIBILITY TO ANIMALS"] = "ANIMALS CANNOT SEE THE TARGET.",
+        ["INVISIBILITY 10 RADIUS"] = "THOSE IN THE AREA ARE UNSEEN UNTIL THEY ATTACK.",
+        ["LIGHTNING BOLT"] = "A BOLT IN A LINE THROUGH THE SQUARE. IT HITS ALL IN ITS PATH.",
+        ["MAGIC MISSILE"] = "DARTS THAT NEVER MISS. MORE OF THEM AT HIGHER LEVELS.",
+        ["MASS CHARM"] = "THOSE IN THE AREA CHANGE TO YOUR SIDE.",
+        ["MASS INVISIBILITY"] = "THOSE IN THE AREA ARE UNSEEN UNTIL THEY ATTACK.",
+        ["METEOR SWARM"] = "BURNING METEORS FALL WHERE YOU AIM.",
+        ["MIND BLANK"] = "SHIELDS THE TARGET'S MIND FROM MAGIC.",
+        ["OTTOS IRRESISTIBLE DANCE"] = "A TOUCH: THE TARGET CAN ONLY DANCE.",
+        ["POISON"] = "A TOUCH THAT POISONS. DEADLY UNLESS THE TARGET SAVES.",
+        ["POWER WORD BLIND"] = "BLINDS THE WEAKER ONES IN THE AREA. NO SAVE.",
+        ["POWER WORD KILL"] = "KILLS THE WEAKER CREATURES IN THE AREA. NO SAVE.",
+        ["POWER WORD STUN"] = "STUNS ONE CREATURE. NO SAVE.",
+        ["PROTECTION FROM EVIL"] = "EVIL FOES HIT THE TARGET LESS OFTEN.",
+        ["PROTECTION FROM EVIL 10 RADIUS"] = "EVIL FOES HIT THE TARGET AND THOSE NEXT TO HIM LESS OFTEN.",
+        ["PROTECTION FROM FIRE"] = "FIRE DOES THE TARGET LITTLE OR NO HARM.",
+        ["PROTECTION FROM GOOD"] = "GOOD FOES HIT THE TARGET LESS OFTEN.",
+        ["PROTECTION FROM GOOD 10 RADIUS"] = "GOOD FOES HIT THE TARGET AND THOSE NEXT TO HIM LESS OFTEN.",
+        ["PROTECTION FROM NORMAL MISSILES"] = "ARROWS AND BOLTS WITHOUT MAGIC DO NO HARM.",
+        ["RAY OF ENFEEBLEMENT"] = "SAPS THE TARGET'S STRENGTH.",
+        ["REDUCE"] = "SHRINKS THE TARGET. UNDOES ENLARGE.",
+        ["REMOVE CURSE"] = "LIFTS CURSES. CURSED GEAR CAN BE TAKEN OFF.",
+        ["RESIST COLD"] = "COLD DOES THE TARGET HALF THE HARM.",
+        ["RESIST FIRE"] = "FIRE DOES THE TARGET HALF THE HARM.",
+        ["RESTORATION"] = "GIVES BACK LEVELS THAT WERE DRAINED.",
+        ["SHOCKING GRASP"] = "A TOUCH THAT SHOCKS. STRONGER AT HIGHER LEVELS.",
+        ["SILENCE 15 RADIUS"] = "NO SPELLS CAN BE CAST CLOSE TO THE TARGET.",
+        ["SLAY LIVING"] = "A TOUCH THAT KILLS UNLESS THE TARGET SAVES.",
+        ["SLEEP"] = "WEAK CREATURES IN THE AREA FALL ASLEEP. NO SAVE.",
+        ["SLOW"] = "FOES IN THE AREA MOVE AND ATTACK HALF AS FAST.",
+        ["SLOW POISON"] = "HOLDS A POISON BACK FOR A WHILE.",
+        ["SNAKE CHARM"] = "SNAKES STOP FIGHTING.",
+        ["STICKS TO SNAKES"] = "SNAKES HINDER THE TARGET FOR A WHILE.",
+        ["STINKING CLOUD"] = "A CLOUD THAT LEAVES THOSE IN IT SICK AND HELPLESS.",
+        ["STONE TO FLESH"] = "TURNS A STONED CREATURE BACK.",
+    };
+
+    /// <summary>The names with a text (tests).</summary>
+    internal static IReadOnlyDictionary<string, string> All => Texts;
+}

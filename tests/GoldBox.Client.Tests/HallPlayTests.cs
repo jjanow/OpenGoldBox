@@ -31,13 +31,13 @@ public class HallPlayTests
 
     private sealed record Rig(ExploreScreen Screen, PorGame Game, ScriptRunner Runner, ActionInput Input, ClientPlayer Player);
 
-    private static Rig Start()
+    private static Rig Start(bool keep = false)
     {
         var dir = new PorGameDirectory(Dir()!);
         var art = PorViewArt.Load(dir);
         var runner = new ScriptRunner();
         PorGame? game = null;
-        var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(dir), Game = () => game };
+        var player = new ClientPlayer(runner, () => game!.Memory) { Resources = ClientResources.Load(dir), Game = () => game, KeepTrainingExperience = () => keep };
         game = PorGame.FromSave(dir, art, dir.Find("SAVGAMA.DAT")!, new PorPlayer(player, player, player, player), 7);
         var input = new ActionInput(InputBindings.Defaults());
         return new Rig(new ExploreScreen(game, player, runner, new NoHost()), game, runner, input, player);
@@ -97,6 +97,11 @@ public class HallPlayTests
         Assert.Same(thief, party.Current);
         Key(r, Keys.T);
         Settle(r);
+        Key(r, Keys.N);                                  // No costs nothing: not a level, a coin or experience
+        Settle(r);
+        Assert.Equal((1, 1000, 3000), (thief[0x9C], thief.Word(0x90), thief[0xAC] | thief[0xAD] << 8));
+        Key(r, Keys.T);
+        Settle(r);
         var ask = Assert.IsType<ChoiceRequest>(r.Runner.Pending);   // "will become", the question
         Assert.NotNull(r.Player.Hall!.Page);
         Key(r, Keys.Y);
@@ -113,6 +118,41 @@ public class HallPlayTests
         Assert.False(r.Runner.Busy);
         Assert.Null(r.Player.Hall);
         _ = ask;
+    }
+
+    /// <summary>The player option (on by default in the Client): the experience stays, one visit gives one level, the next
+    /// visit the next (docs/re/original-bugs.md).</summary>
+    [PorFact]
+    public void With_the_option_the_experience_stays_and_a_visit_gives_one_level()
+    {
+        var r = Start(keep: true);
+        var party = r.Game.Memory.Party!;
+        var thief = party.Members[5];
+        SetXp(thief, 3000);
+        thief.SetWord(0x90, 1000);
+        r.Game.Memory.Write(TrainingHall.HallMaskCell, 116);
+        for (int visit = 1; visit <= 2; visit++)
+        {
+            r.Runner.Start(() => r.Player.TrainingHall());
+            Settle(r);
+            party.SetCurrent(thief);
+            for (int again = 0; again < 2; again++)
+            {
+                Key(r, Keys.T);
+                Settle(r);
+                if (again == 0)
+                {
+                    Assert.IsType<ChoiceRequest>(r.Runner.Pending);
+                    Key(r, Keys.Y);
+                    Settle(r);
+                }
+                Assert.IsType<HallMenuRequest>(r.Runner.Pending); // the second time: refused, no question
+                Assert.Equal((1 + visit, 3000), (thief[0x9C], thief[0xAC] | thief[0xAD] << 8));
+            }
+            Key(r, Keys.B);
+            Settle(r);
+            Assert.False(r.Runner.Busy);
+        }
     }
 
     [PorFact]

@@ -400,16 +400,18 @@ public class EclPartyOpcodeTests
     }
 
     [Fact]
-    public void AddNpc_with_a_full_party_only_sets_the_current_characters_morale()
+    public void AddNpc_with_a_full_party_leaves_the_current_character()
     {
         var party = Party("1", "2", "3", "4", "5", "6", "7", "8");
         party.CurrentIndex = 3;
+        party.Members[3][EclPartyRules.Hostile] = 7;
+        var before = party.Members[3].Record.ToArray();
         var rig = Rig(new EclAsm().Op(EclOpcodes.AddNpc, Imm8(5), Imm8(100)).Op(EclOpcodes.Exit), party);
         rig.Host.NpcFactory = _ => throw new InvalidOperationException("not called with 8 members");
         rig.Run();
         Assert.Equal(8, party.Members.Count);
-        Assert.Equal(0xB2, party.Members[3][EclPartyRules.Morale]);
-        Assert.Equal(0, party.Members[3][EclPartyRules.Hostile]);
+        Assert.Equal(before, party.Members[3].Record); // the program marks this member as an NPC (original-bugs.md)
+        Assert.Equal(3, party.CurrentIndex);
     }
 
     // ---- PROTECT ---------------------------------------------------------------------------------------------------

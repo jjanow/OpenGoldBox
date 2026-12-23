@@ -114,7 +114,8 @@ public sealed class DoorMenuFlags
 /// <c>tpov_0099:0b80</c> and its routines, docs/re/cotab-ecl.md §7 "Doors").
 /// </summary>
 /// <param name="BashLockedAbove18">Barrier 2: Strength 19–25 rolls (Curse <c>:02f3</c>: 19–20 1d8 &lt; 8, 21 1d10 &lt; 10,
-/// 22–23 1d12 &lt; 12, 24 1d20 &lt; 20, 25 always). PoR: no roll above 18.</param>
+/// 22–23 1d12 &lt; 12, 24 1d20 &lt; 20, 25 always). PoR's program has no roll above 18, so a giant's strength never opens an
+/// easy door: an original bug, fixed with Curse's rolls (docs/re/original-bugs.md; <see cref="PorAsProgram"/>).</param>
 /// <param name="KnockBarredBySpell">Barrier 3 lists Knock when a member has spell 31 memorised (Curse); PoR: a
 /// magic-user level.</param>
 /// <param name="SealWhenOnlyExit">With only Exit left the party's face becomes barrier 0 (PoR 0x166CB); Curse's
@@ -125,7 +126,9 @@ public sealed class DoorMenuFlags
 public sealed record DoorRuleSet(bool BashLockedAbove18, bool KnockBarredBySpell, bool SealWhenOnlyExit,
     bool BumpOnRefusal, int MoveDelayMs, bool Menu = true)
 {
-    public static readonly DoorRuleSet Por = new(false, false, true, true, 0);
+    public static readonly DoorRuleSet Por = new(true, false, true, true, 0);
+    /// <summary>[Test seam] PoR's door rules as the program has them.</summary>
+    public static readonly DoorRuleSet PorAsProgram = Por with { BashLockedAbove18 = false };
     public static readonly DoorRuleSet Cotab = new(true, true, false, false, 50);
     /// <summary>Death Knights of Krynn (<c>tpov_0054:06ec</c>): only a face of passage 1 lets the party through; no menu.</summary>
     public static readonly DoorRuleSet Dkk = Cotab with { Menu = false };
@@ -169,7 +172,8 @@ public static class DoorRules
     }
 
     /// <summary>
-    /// Bash (0x1695F): members in party order until one succeeds. Only members whose Strength is in the table roll;
+    /// Bash (0x1695F): members in party order until one succeeds. In PoR's program only a Strength of 3..18 rolls at a
+    /// locked door (<see cref="DoorRuleSet.BashLockedAbove18"/>);
     /// status is not checked. Barrier 3: a member below 18/91 clears <see cref="DoorMenuFlags.Bash"/>, and the loop
     /// still goes on to the next member. Any barrier other than 3 uses the barrier-2 table.
     /// </summary>
@@ -189,7 +193,7 @@ public static class DoorRules
         return new DoorAttempt(false, -1, (int)(rng.Draws - start));
     }
 
-    // Barrier 2 (0x16A78–0x16B2F). Strength outside 3..18 (and 18 with exceptional > 100): no roll, no success.
+    // Barrier 2 (0x16A78–0x16B2F). Strength outside the tables (and 18 with exceptional > 100): no roll, no success.
     private static bool BashLocked(DoorMember m, TurboPascalRandom rng, bool above18)
     {
         int s = m.Strength;

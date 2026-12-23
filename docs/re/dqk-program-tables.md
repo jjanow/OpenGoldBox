@@ -52,8 +52,8 @@ Not found: DKoK's feature steps and wilderness classes, the knight orders' minim
 
 ## 2. Spell entries (22 bytes)
 
-DKoK's sixteen fields in the same order; six of them became words. Offset: 0 class (word: 0 cleric, 1 druid, 2 mage, 3 item,
-4 monster `[?]`, 255 the reversed cleric spells), 2 level, 3 range, 4 range per level, 5 duration, 6 duration per level,
+DKoK's sixteen fields in the same order; six of them became words. Offset: 0 class (word: 0 cleric, 1 druid, 2 mage, 3 the
+deity's special spells, 4 item powers (cast at level 12: 0x0B4E0, 0x5A311, 0x5C2EF), 255 the reversed cleric spells), 2 level, 3 range, 4 range per level, 5 duration, 6 duration per level,
 7 area, 8 target (word), 10 save (word), 12 save type (word), 14 effect id, 15 use: camp, fight, both (word), 17 casting
 time, 18 AI priority, 19 against an enemy (word), 21 AI radius. The names of the fields are DKoK's: the values of the spells
 both games have agree in them. DKoK's own class codes are one higher from 2 on. Slot builder 0x620DD reads the class and
@@ -73,10 +73,35 @@ both games have agree in them. DKoK's own class codes are one higher from 2 on. 
   3.5 Constitution to the first save, as in the older games; Constitution 19 and more adds to it again.
 - **Experience for a level** 0x62B8C(row, level): from the table up to 17; level 18 and more = level 17's + (level - 17) x
   increment; level 41 and more never. The increment is the last tabled step, except for the knights: all three orders have
-  500,000 (rows 3 and 4 step by 300,000 and 350,000 up to 18) `[?]` a slip or meant.
+  500,000 (rows 3 and 4 step by 300,000 and 350,000 up to 18). The table's own level 18 entries are never read, so it looks like a slip in
+  the increments: the Crown's level 18 costs 3,200,000, the table and the manual say 3,000,000 (DQK-B15).
 - **Thief skills** 0x627E3: base + race + Dexterity (skills 1..5); a skill whose base is less than its race penalty is 0.
 
 ## 4. Original bug
 
-Saves of levels 19..21 are fifteen zero bytes in every class, and every level above 18 reads them, so such a character's saving
-throws are all 0. Logged in `original-bugs.md`; our rules should use row 18 `[?]` until the save roll is read.
+Saves of levels 19..21 are fifteen zero bytes in every class, and every level above 18 reads them, so such a character's save
+numbers are all 0. The save roll (0x08576) succeeds when 1d20 plus the bonuses reaches the number, so from level 19 every save
+succeeds except on a 1: a gain, not a loss. Logged in `original-bugs.md`; whether our rules use row 18 instead is open `[?]`.
+
+## 5. Messages and names (`DqkTextCatalog`)
+
+The messages are C strings in the data segment. The program hands one to its text routines in two ways, and the catalogue names one such
+instruction for each key:
+
+- `push ds / mov ax,imm / push ax`: the string itself. Often a format string (`%s`, `%d`, `%u`, `%c`, `%ld`): the key takes one piece of
+  it, counted between the specifiers, because the shell joins the words itself.
+- `push [slot+2] / push [slot]`: a far pointer in the table DS:3ACE-3EFE or DS:41C1. Many slots of that table have no reader: they are
+  left from the older games, the program has a second, reworded string for them (its bargains, training and save questions), and the
+  catalogue takes the one the code reads.
+
+The older games' keys were paired by equal wording (case and closing punctuation aside); a check of the routines the readers stand in
+dropped four pairs that only shared words. The other pairs fit their routine, but not every handler was read `[?]`. `Dqk` keys are the
+program's own messages. Spaces around a text follow the key's
+habit in those games, not the format string. Name tables (far pointers, read by `push [bx+table]`): short class names DS:3AF6 (the
+sheet), long ones DS:3B3E (creation), races DS:3B86, alignments DS:3BA6, genders DS:3BCA, money DS:3BD2 (steel, gems, jewelry), statuses
+DS:3BDE, deities DS:3C0A (1..7), robes DS:3C2A (1..3), effects DS:6524 by effect id (Silver Blades' ids; unnamed ones point at an empty
+string), quest items DS:78C8 (30 names, then placeholders).
+
+Not in the module: the code wheel's words (DS:6DD2, enciphered; the shell never asks), the driver and memory errors, and keys whose
+message the program lacks or splits otherwise (the shell's own wording stays): the spell level headings, the aim line, the temple menu,
+the icon questions, the bank's withdrawal.

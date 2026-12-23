@@ -32,7 +32,7 @@ public class CotabClassChangeProgramTests
     [OracleFact]
     public void Matches_tpov_00fe_0eed_under_emulation()
     {
-        var ds = CotabProgram.Open(CotabData.Dir!);
+        var ds = CotabProgram.Open(CotabData.Dir!).AsProgram(); // the mistyped thief entries kept (oracle)
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();
         int n = 0, changed = 0, refused = 0;
@@ -80,7 +80,7 @@ public class CotabClassChangeProgramTests
     [CotabFact]
     public void A_fighter_with_the_abilities_becomes_a_first_level_mage_and_keeps_the_old_level()
     {
-        var ds = CotabProgram.Open(CotabData.Dir!);
+        var ds = CotabProgram.Open(CotabData.Dir!).AsProgram(); // the mistyped thief entries kept (oracle)
         var r = new byte[0x1A6];
         r[0x74] = 7;
         r[0x75] = 2;

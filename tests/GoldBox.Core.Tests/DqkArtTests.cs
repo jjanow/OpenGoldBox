@@ -14,7 +14,7 @@ public sealed class DqkArtTests
     {
         byte[] body = [.. Enumerable.Range(0, 16).Select(i => (byte)i)]; // 8 × 2
         var planar = DqkPicture.Decode(Part(0x10, 2, 2, body))!;
-        Assert.Equal((8, 2, -2, 3), (planar.Width, planar.Height, planar.X, planar.Y));
+        Assert.Equal((8, 2, 3, -2), (planar.Width, planar.Height, planar.X, planar.Y));
         Assert.Equal([0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15], planar.Pixels);
         Assert.Null(planar.Clear);
         var packed = DqkPicture.Decode(Part(0x12, 2, 2, [15, .. body]))!;

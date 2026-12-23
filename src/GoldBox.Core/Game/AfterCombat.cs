@@ -81,11 +81,25 @@ public sealed partial class AfterCombat
         c[CombatRules.InPlay] = 1;
     }
 
+    /// <summary>The effect a holding attack puts on its victim (handlers 76 and 77): movement 0 (handler 58), no end.</summary>
+    public const byte HeldEffect = 0x3A;
+
+    /// <summary>
+    /// PoR: every <see cref="HeldEffect"/> leaves the character. Original bug, fixed (docs/re/original-bugs.md "held for
+    /// good"): only the holder's own effect takes it off, one record for one, and the program ends nothing with the fight,
+    /// so a victim whose holder was not killed (it fled, the victim fled or fell, the party lost) could not move in any later fight. Curse ends it after
+    /// every fight (<see cref="CotabEndedEffects"/>). Nothing else in PoR gives it: no monster, item, spell or shipped
+    /// character carries it. Called at the end of a fight, and on loading for characters saved with it.
+    /// </summary>
+    public static void EndHold(EclCharacter c) => c.Effects.RemoveAll(e => e[0] == HeldEffect);
+
     /// <summary>Runs 0x6AA5 up to the loot step; the caller runs the loot or defeat screen, then <see cref="Finish"/>.</summary>
     public AfterCombatOutcome Run()
     {
         if (IsCotab)
             return RunCotab();
+        foreach (var c in List)
+            EndHold(c);
         Set(CombatResult, ResultWon);
         _hostileFound = false;
         var r = Results();

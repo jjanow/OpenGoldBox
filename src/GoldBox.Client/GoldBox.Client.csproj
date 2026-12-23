@@ -10,6 +10,7 @@
     <RollForward>Major</RollForward>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks> <!-- LibraryImport (Paper/Pdfium.cs) -->
     <RootNamespace>GoldBox.Client</RootNamespace>
     <!-- tools/scripts/client_xvfb.sh finds the running Client by this file name. -->
     <AssemblyName>GoldBox.Client</AssemblyName>
@@ -27,6 +28,25 @@
 
   <ItemGroup>
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+  </ItemGroup>
+
+  <!--
+    PDFium, for the journal entry from the player's own PDF (Paper/Pdfium.cs, docs/journal.md). The packages hold every
+    processor's library (100 MB for Linux), so only the file for the platform built for is copied beside the program:
+    the runtime id of a publish, else this machine's.
+  -->
+  <PropertyGroup>
+    <PdfiumRid>$(RuntimeIdentifier)</PdfiumRid>
+    <PdfiumRid Condition="'$(PdfiumRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</PdfiumRid>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="162.0.8230" ExcludeAssets="all" GeneratePathProperty="true" Condition="$(PdfiumRid.StartsWith('win'))" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="162.0.8230" ExcludeAssets="all" GeneratePathProperty="true" Condition="$(PdfiumRid.StartsWith('linux'))" />
+    <PackageReference Include="bblanchon.PDFium.macOS" Version="162.0.8230" ExcludeAssets="all" GeneratePathProperty="true" Condition="$(PdfiumRid.StartsWith('osx'))" />
+    <None Include="$(Pkgbblanchon_PDFium_Win32)/runtimes/$(PdfiumRid)/native/pdfium.dll" Link="pdfium.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(Pkgbblanchon_PDFium_Win32)' != ''" />
+    <None Include="$(Pkgbblanchon_PDFium_Linux)/runtimes/$(PdfiumRid)/native/libpdfium.so" Link="libpdfium.so" CopyToOutputDirectory="PreserveNewest" Condition="'$(Pkgbblanchon_PDFium_Linux)' != ''" />
+    <None Include="$(Pkgbblanchon_PDFium_macOS)/runtimes/$(PdfiumRid)/native/libpdfium.dylib" Link="libpdfium.dylib" CopyToOutputDirectory="PreserveNewest" Condition="'$(Pkgbblanchon_PDFium_macOS)' != ''" />
+    <EmbeddedResource Include="Paper/JournalPages.json" LogicalName="JournalPages.json" />
   </ItemGroup>
 
   <ItemGroup>

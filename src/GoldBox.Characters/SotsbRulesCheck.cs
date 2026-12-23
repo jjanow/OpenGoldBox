@@ -18,8 +18,8 @@ public sealed class SotsbRulesCheck(byte[] ds, SotsbRecalc recalc) : DualClassRu
 {
     private readonly SotsbTraining _training = new(ds);
 
-    // a human thief's skills as the program itself leaves them (original-bugs.md: the Half-Orc's row)
-    private readonly SotsbRecalc _program = new(WithItems(ds, recalc.Items)) { FaithfulHumanThiefRow = true };
+    // a thief's skills as the program itself leaves them (original-bugs.md: a human's Half-Orc row, two mistyped entries)
+    private readonly SotsbRecalc _program = new(WithItems(ds, recalc.Items)) { FaithfulHumanThiefRow = true, ThiefDexAsProgram = true };
 
     /// <summary>The check on a SotSB game folder or imported module; null when the program's tables are not there.</summary>
     public static SotsbRulesCheck? For(IGameContent content) =>

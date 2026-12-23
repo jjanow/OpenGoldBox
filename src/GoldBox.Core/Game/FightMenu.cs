@@ -1435,6 +1435,22 @@ public sealed partial class FightMenu
     /// </summary>
     public (bool Picked, List<EclCharacter> Targets, (int X, int Y)? Square) AimSpell(int spell)
     {
+        AimingSpell = spell;
+        try
+        {
+            return AimSpellPick(spell);
+        }
+        finally
+        {
+            AimingSpell = null;
+        }
+    }
+
+    /// <summary>Ours: the spell being aimed (<see cref="AimSpell"/>), for the screen's description and area; null: none.</summary>
+    public int? AimingSpell { get; private set; }
+
+    private (bool Picked, List<EclCharacter> Targets, (int X, int Y)? Square) AimSpellPick(int spell)
+    {
         var c = Creature;
         if (PodAiming && Fight.Spells is FightSpells pfs)
             return PodAimSpell(pfs, spell); // PoD tpov_00a1:1f46 with ai 0 (FightMenu.PodAim.cs)

@@ -307,9 +307,12 @@ public static class CotabTraining
     /// the trainable classes (bits summed into a byte) and the XP cap: a class whose XP reaches two levels up caps the
     /// XP one below that level's. Then the routine's second pass keeps <b>one</b> class: among the trainable ones, the
     /// one whose XP for the next level is highest, where "the next level" is read at the level of the <b>last</b>
-    /// class held (a value left from the first loop), and its own two-levels-up cap. A cap above 0 is written into the
-    /// XP now, before the hall's own test. Returns the refusal, or the trained mask (the class bits AND the hall's
-    /// byte <paramref name="hallByte"/>). <paramref name="free"/>: DS:8B89, no gold check (and no fee).
+    /// class held (a value left from the first loop), and its own two-levels-up cap. The program writes a cap above
+    /// 0 into the XP now, before the hall's own test (<paramref name="cutBeforeQuestion"/>, the oracle's); the engine
+    /// returns it, to be written when the character trains (docs/re/original-bugs.md;
+    /// <see cref="GoldBox.Core.Game.TrainingVisit.Cut"/>). Returns the refusal, the trained mask (the class bits AND the hall's
+    /// byte <paramref name="hallByte"/>) and the cap (0: none). <paramref name="counted"/>: the experience to go by
+    /// (<see cref="GoldBox.Core.Game.TrainingVisit.Counted"/>; null, or with free training: the record's). <paramref name="free"/>: DS:8B89, no gold check (and no fee).
     /// <paramref name="freeTraining"/>: the Amiga's free training (A4 −0x2484, set by the start menu's J; h0:168e8, read
     /// s164, docs/re/cotab-amiga-art.md §7.2): no status refusal (h0:168fa), no gold check (h0:1692a), a class whose XP
     /// is short of the next level is trainable and its XP raised to that level's (h0:16b6c, h0:16b94–16bfa, before the
@@ -318,14 +321,15 @@ public static class CotabTraining
     /// 1,000 test, the XP raise before the cap, no hall messages and the mask without the hall byte; the fee skipped in
     /// <see cref="Train"/>'s free); <c>cotab/train-debug-oracle.json</c> holds the program's answers.
     /// </summary>
-    public static (Refusal Refusal, int Mask) Check(byte[] r, CotabProgram ds, int hallByte, bool free = false, bool freeTraining = false)
+    public static (Refusal Refusal, int Mask, int Cap) Check(byte[] r, CotabProgram ds, int hallByte, bool free = false,
+        bool freeTraining = false, int? counted = null, bool cutBeforeQuestion = false)
     {
         if (r[0x195] != 0 && !freeTraining)
-            return (Refusal.Status, 0);
+            return (Refusal.Status, 0, 0);
         if (Gold(r, ds) < Fee && !free && !freeTraining)
-            return (Refusal.Money, 0);
+            return (Refusal.Money, 0, 0);
         int can = 0, all = 0, last = 0;
-        long cap = 0, xp = Xp(r);
+        long cap = 0, xp = counted is { } n && !freeTraining ? n : Xp(r);
         for (int i = 0; i <= 7; i++)
         {
             if (S8(r[0x109 + i]) <= 0)
@@ -367,21 +371,18 @@ public static class CotabTraining
             if (two > 0 && two <= xp && cap < two)
                 cap = two - 1;
         }
-        if (cap > 0)
+        if (cap > 0 && cutBeforeQuestion)
         {
-            uint c = (uint)cap;
-            r[0x127] = (byte)c;
-            r[0x128] = (byte)(c >> 8);
-            r[0x129] = (byte)(c >> 16);
-            r[0x12A] = (byte)(c >> 24);
+            WriteXp(r, cap);
+            cap = 0;
         }
         if (freeTraining)
-            return (Refusal.None, can);
+            return (Refusal.None, can, (int)cap);
         if ((all & hallByte) == 0)
-            return (Refusal.WrongHall, 0);
+            return (Refusal.WrongHall, 0, 0);
         if ((can & hallByte) == 0)
-            return (Refusal.NotEnoughXp, 0);
-        return (Refusal.None, can & hallByte);
+            return (Refusal.NotEnoughXp, 0, 0);
+        return (Refusal.None, can & hallByte, (int)cap);
     }
 
     private static void WriteXp(byte[] r, long xp)

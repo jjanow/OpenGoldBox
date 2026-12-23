@@ -24,10 +24,10 @@ public class CotabAmigaFreeTrainingTests
             var before = Convert.FromHexString(k.GetProperty("before").GetString()!);
             int hall = k.GetProperty("hall").GetInt32();
             var plain = (byte[])before.Clone();
-            var (dosRefusal, _) = CotabTraining.Check(plain, ds, hall);
+            var (dosRefusal, _, _) = CotabTraining.Check(plain, ds, hall);
             var r = (byte[])before.Clone();
             r[0x195] = 1; // a status the hall refuses
-            var (refusal, mask) = CotabTraining.Check(r, ds, hall, freeTraining: true);
+            var (refusal, mask, _) = CotabTraining.Check(r, ds, hall, freeTraining: true);
             Assert.Equal(CotabTraining.Refusal.None, refusal);
             if (dosRefusal != CotabTraining.Refusal.None)
                 refusedBefore++;

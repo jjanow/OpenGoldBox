@@ -11,6 +11,10 @@ public sealed partial class ClientSettings
     /// GBC sorts. A preference, on by default (s207).</summary>
     public bool SortItems { get; set; } = true;
 
+    /// <summary>TRAINING: a character who trains keeps the experience above one level, in every game (the programs cut it).
+    /// Ours, a preference, on by default (user, s234).</summary>
+    public bool KeepTrainingExperience { get; set; } = true;
+
     /// <summary>CHEATS (GBC): identify every item in a member's pack when the pack's item count changes.</summary>
     public bool AutoIdentify { get; set; }
 

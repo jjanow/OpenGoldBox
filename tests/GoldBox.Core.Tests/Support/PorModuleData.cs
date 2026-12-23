@@ -22,6 +22,9 @@ public static class PorModuleData
     /// <summary>A fresh reader of the imported module (its caches are per instance).</summary>
     public static GameModule Open() => GameModule.Open(Dir);
 
+    /// <summary>The same without the script repairs, for a comparison with the original files.</summary>
+    public static GameModule OpenUnrepaired() => GameModule.OpenUnrepaired(Dir);
+
     private static (string, PorImportReport) Import()
     {
         return TestImportCache.Import("por-module", PorData.ReleaseDir);
@@ -52,6 +55,7 @@ public sealed class CountingContent(IGameContent inner) : IGameContent
     public PorProgramData? Program() => Count(nameof(Program), inner.Program());
     public IReadOnlyList<GoldBox.Data.Dax.DaxPicture>? Picture(string file, int id) => Count(nameof(Picture), inner.Picture(file, id));
     public byte[]? ArtData(string file, int id) => Count(nameof(ArtData), inner.ArtData(file, id));
+    public void RepairSavedScript(int script, Span<byte> area) => inner.RepairSavedScript(script, area);
     public string? SaveFolder => Count(nameof(SaveFolder), inner.SaveFolder);
     public GoldBox.Core.Ecl.Profiles.EclProfile VmProfile => inner.VmProfile;
     public bool NoWrapOffMap(int script) => Count(nameof(NoWrapOffMap), inner.NoWrapOffMap(script));

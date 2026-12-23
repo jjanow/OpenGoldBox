@@ -643,7 +643,7 @@ public static class CotabPorImport
             {
                 int v = bonus + b + radj;
                 if (i < 6)
-                    v += ds.S8(CotabProgram.ThiefDex + r[0x17] * 5 + i);
+                    v += ds.ThiefDexAdjustment(r[0x17], i);
                 r[0xE9 + i] = (byte)v;
             }
             if (s02)

@@ -218,6 +218,15 @@ public sealed class ExploreScreen : IScreen
     /// <summary>QoL JOURNAL: the journal screen (null while the option is off), opened by <see cref="GameAction.Journal"/>
     /// on the command line and from the controls screen's JOURNAL row; null: no journal.</summary>
     public Func<IScreen?>? Journal { get; init; }
+    /// <summary>SHARE COINS (<see cref="CoinsScreen"/>): opening it changes and shares the party's coins; null: not offered.</summary>
+    public Func<IScreen?>? ShareCoins { get; init; }
+    /// <summary>Outside a fight, on the command line or while a menu waits (camp, shop, temple, treasure). Not at a yes/no: a
+    /// price may have been checked against the member's coins just before it.</summary>
+    private bool CanShareCoins => ShareCoins is not null && !FightShown && !_left
+        && (_runner.Pending is ChoiceRequest c && !IsYesNo(c) || _runner.Pending is null && !_runner.Busy);
+    internal static bool IsYesNo(ChoiceRequest c) => c.Items is [var yes, var no]
+        && yes.Trim().Equals("YES", StringComparison.OrdinalIgnoreCase) && no.Trim().Equals("NO", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The ECL monitor for the quick menu (docs/debug-tools.md), built only when chosen (it takes the debug
     /// session's notice); null: no entry.</summary>
     public Func<IScreen?>? DebugMonitor { get; init; }
@@ -231,6 +240,9 @@ public sealed class ExploreScreen : IScreen
     /// </summary>
     private bool AtCommandPrompt => !FightShown && !_left && _runner.Pending is null;
 
+    /// <summary>A named journal entry may be offered over this screen (<see cref="JournalOffer"/>): exploring, no fight or film.</summary>
+    internal bool ShowsJournalOffer => !FightShown && !_left && _runner.Pending is not MovieRequest;
+
     /// <summary>
     /// The quick menu's entries as this screen stands (user s77 decision 4, docs/qol-plan.md "Quick menu"): each opens
     /// what its own key would open now, else is greyed out; the ECL monitor is listed only with DEBUG TOOLS on.
@@ -243,6 +255,8 @@ public sealed class ExploreScreen : IScreen
             new("AUTOMAP", GameAction.Automap, AtCommandPrompt && AutomapOn?.Invoke() == true ? Automap : null),
             new("JOURNAL", GameAction.Journal, AtCommandPrompt && Journal?.Invoke() is not null ? Journal : null),
         };
+        if (ShareCoins is not null)
+            list.Add(new("SHARE COINS", GameAction.ShareCoins, CanShareCoins ? ShareCoins : null));
         if (DebugMonitor is not null && DebugMonitorOn?.Invoke() == true)
             list.Add(new("DEBUG MONITOR", GameAction.DebugMonitor, DebugMonitor));
         return list;
@@ -883,6 +897,7 @@ public sealed class ExploreScreen : IScreen
                 // phase 6 (docs/party-tools.md): the GBC party tools, out of fights, when one is on
                 PartyTools = !FightShown && PartyTools?.Invoke(_host) is { } tools ? () => tools : null,
                 SaveGame = !FightShown && _player.CanSave && !_runner.Busy ? RunSaveAnywhere : null,
+                ShareCoins = CanShareCoins ? ShareCoins : null,
                 Journal = Journal,
                 MainMenu = MainMenu,
             });
@@ -892,6 +907,12 @@ public sealed class ExploreScreen : IScreen
         if (!_runner.Busy && _runner.Fault is HallBeginLoadedException hallBegin && !ReferenceEquals(hallBegin, _hallBegun))
         {
             Report(hallBegin);
+            return;
+        }
+        if (input.Pressed(GameAction.ShareCoins) && CanShareCoins && ShareCoins?.Invoke() is { } coins)
+        {
+            _host.Push(coins);
+            input.Swallow();
             return;
         }
         PartyWatch?.Invoke(_game.Memory.Party, FightShown); // phase 6: the item cheats (all off: nothing)

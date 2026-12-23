@@ -106,6 +106,13 @@ The Client checks the party on every update while the game logic waits (`PartyWa
   each game (phase 5).
 - Auto-identify notes each pack's count the first time it sees it and acts from the next change on.
 
+## 3b. Training (every game's hall)
+
+KEEP XP WHEN TRAINING (`ClientSettings.KeepTrainingExperience`, **on by default**; user, s234). The programs cut a
+character's experience to one point below the level after next when it trains, on the total all classes of a multi-class
+character share. On: the total stays. Off: the programs' cut, on Yes only. One visit (from the hall's menu to leaving it)
+gives no more levels than the program would; the rest counts on the next visit (`TrainingVisit`, `re/training.md`).
+
 ## 4. Item options (Items page)
 
 **ITEM DETAILS** (ours). On the Items page a DETAILS mark shows at the right of the heading row. L, the pad's X, or a

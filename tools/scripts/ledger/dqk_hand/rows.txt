@@ -1,0 +1,427 @@
+# area | address | partner | verdict | difference
+@Common
+06DC4|P tpov_00e2:0000|small change|sets the status, hit points 0, drops the effects of the down list, class 13, takes the creature off the map unless status 10
+06E6D|P tpov_00e2:0104|small change|also recounts Charisma after 14, Strength after 12 and 38, Intelligence and Wisdom after 0x44
+06FDD|K tpov_00c5:04c9|same|magic resistance record 0xCC + 5 x (11 - casting level), as Death Knights (pending effect or element 8)
+07059|P tpov_00e2:026d|small change|aura set 0x15, 0x2D, 0x2E, 0x31 as Pools; effect 0xD4 runs on the current creature
+07202|P tpov_00e2:04dd|changed|the class lists (own table above)
+083D0|P|small change|the roll against a creature's AC: 20 counts 100, 1 misses, 17 to 20 mark DS:C6B9; class 16
+08461|P|changed|to hit: roll + attack value + the difficulty bonus: + 2, + 1, 0, - 1, - 2 for DS:0027 1 to 5 plus game byte 0x2F for the party, game byte 0x0D.. for the others `[?]`; classes 10 and 16
+08576|K tpov_00c5:10f8|small change|see "Saves": 1 fails, 20 succeeds, else roll + record 0xCB + modifier + the robe's moon against record 0x8B + category; effect 0x76 rolls a 1
+08658|P|same|dice sum
+0868E|P|same|dice sum, count and size swapped
+086B2|P|same|appends the effect at the list's end
+08759|P|same|takes a creature out of the fight with a text
+0881A|P|same|invisibility ends
+08856|P|changed|the down list: 16 effects at DS:00A2
+088B6|P|same|cure text
+08914|P|same|
+08937|P|same|
+08977|P|same|
+089BC|P|same|
+089FE|K|changed|hit points for Constitution: capped at DS:640A - 1, knight and ranger + 1; warriors + 1 to + 5 (15 to 19), 5 (20), 6 (21-23), 7 (24, 25); others 1 at 15, 2 above
+08AEC|K tpov_00c5:16d8|small change|ability recount: also girdle 0x71; both former and present levels; divided by the number of present classes
+08F04|K tpov_00c5:1c52|small change|damage: class 5 or 6, save halves or voids; the element words follow DS bits 1, 2, 4, 0x100
+0921C|P tpov_00e2:2039|same|
+092E7|P|small change|healing: effect 0xD7 (mummy rot) blocks a cure but not regeneration
+093B1|P|same|puts a dead creature back on the map
+09456|P|same|clouds put back in the map
+09507|P|small change|removes the first cloud of a creature
+0975D|new|new|record 0xC8 bit 0x10 is safe from element 0x80, bit 8 from element 0x40
+097A8|new|new|the sivaks' death blast: everybody next to each listed one takes dice (0x097A8); then status 6
+0993F|new|new|as 097A8 for the list DS:AD6E
+09A8B|new|new|as 097A8 for the list DS:AD6F
+09BF6|K|small change|attack value: elf (race 0, 1) + 1 with swords and bows of types 0x12, 0x13, 0x15 to 0x1B; kender (5) + 2 with the hoopak (0x43)
+09E4E|P|same|armour class of an item; save bonus (item + 0x31) added only when the type's AC byte is 0x80, that is rings and cloaks
+09FDC|P|platform|item name
+0A5F9|P|same|helpless: one of 4 effects at DS:6313
+0A63F|P|small change|movement: x 2 with 0x27 and 0x4A, / 2 with 0x2A; the party + game byte 0x1C; / 3 with game byte 0x3C and no 0x96 (under water); 0 with 0xB2
+0A7C2|P|small change|recount: item count at 0xC9, encumbrance with the three coin words, two rings
+0AC2D|K tpov_00cf:14a3|small change|missile bonus by Dexterity: 16-18 + 1 to 3, 19-20 + 3, 21-23 + 4, 24+ + 5
+0ACA4|P|same|Strength row
+0AD48|P|same|Strength's attack bonus
+0ADD9|P|same|Strength's damage bonus
+0AE53|P|same|Strength's weight allowance
+5E515|K|small change|readying: mage robe colours for type 0x27, hoopak for kenders, class bits; level below 10 of a mage `[?]` codes 4 and 6
+@Spells
+0B4E0|P|changed|spell class 3 (the deity's special spells) takes the cleric or paladin level, class 4 (item powers) is level 12; the mage's robe: -1 when his moon is in phase 0, + 1 in phase 2 from mage level 6 (Krynn's moons); without a spell class 6, with an item 6 and the cap of 31 as Pools
+5B2FB|P|same|ids moved only: 26 is 3780 minutes, 127 and 130 5d4, 128 1d4 x 10 + 40, 122 1440, 121 1d4 + 1, else fixed + per level x level
+5B3D9|P|small change|the touch spell's range is -1 (0xFF) as in Pools; new: a target of status 10, or one with effect 0x96 under spell 0x37, counts as saved
+5B73B|P|small change|spell 0x85 (item) flies as a fire ball; under water spells 51, 87 and 133 show other pictures; else Pools' cast with the give-up question
+5BCDF|P|same|the cone, lengths and widths read alike
+5BBBB|P|same|
+5C0ED|P|small change|hold loop: a target with effect 0x96 counts as saved for spells 0x17, 0x31 and 0x5E; race 6 is race 7 here
+5C2EF|K|same|a deity's special spell only when it is among the memorised
+5C495|P|same|
+5A311|P|small change|spell class 3 asks as class 0: Wisdom 9, cleric, paladin from 9 or (knight list) level 6 in class row 1; class 4 never; the armour test in a fight is on race 6 (human)
+5AD2A|K|small change|scrolls by robe: 0x20 white, 0x10 red in the item's byte 0x33
+5ABAB|P|same|
+5AE19|K|small change|list builder: mode 4 reads the learn list by robe (white, else red)
+56480|P|small change|the disease cure takes disease 0xB9 and effect 0xD7 with 0xAC too
+56799|P|same|the cloud's level is read from the wrong cell when it is the higher one, as in Pools (original bug)
+56CFF|P|small change|the removal asks class 9 first, with the effect pending and element 8
+57114|P|same|the bolt's hit: save type 4 for half
+56E32|P|same|the bolt's walk
+55762|P|same|
+55789|P|same|
+557B8|K|small change|cure light wounds: 1d8, and 1d8 more for a caster of deity 4
+572EE|K|small change|cure serious: 2d8 + 1, and 1d8 more for deity 4
+57733|K|small change|cure critical: 3d8 + 3, and 1d8 more for deity 4
+55822|P|same|
+5584C|P|same|the plain resolution
+5586A|P|same|the plain resolution
+55888|P|same|
+558A6|P|small change|no effect under water (global byte 0x3C)
+558EA|P|same|race 6 is race 7 here
+559A8|P|same|
+55AF8|P|same|
+55B8D|P|same|
+55BCA|P|same|
+55C2A|P|same|
+55C48|P|same|
+55C84|P|same|the budget 4d4 against 1, 2, 4, 6, 10 (race 7) or 20 by level
+55DA9|P|same|
+55DFC|P|same|
+55E1A|P|small change|spells 25 and 59 (a deity's) share it; the Pools item power 59 is 128 now
+55E38|P|same|
+55ED3|P|same|
+55FA3|P|same|
+55FDB|P|same|
+55FF9|P|same|
+56017|P|same|
+56066|P|same|
+56084|P|same|the three clouds
+56343|P|same|
+5655F|P|small change|cures disease 0xB9 first
+566B6|P|same|
+566E6|P|same|
+56704|P|same|
+56728|P|same|
+5680E|P|same|each target; the level read as param AND 0x1F
+56A77|P|same|
+56AAF|P|same|
+56B9D|P|same|
+56BBB|P|same|
+56BD9|P|small change|under water only spell 0x33 (lightning) works, as a burst of radius 2; the item power is 0x85: 1d3 x 2 + 1 dice
+56E1A|P|same|
+57183|P|small change|under water the bolt becomes the burst 0x56BD9
+571D1|P|small change|nothing on a target with effect 0x96
+5721C|P|same|
+572B9|P|same|item power, was 57
+5735A|P|same|item power, was 59
+573E0|P|same|item power, was 60
+573F9|P|same|item power, was 61
+57417|P|same|item power, was 62
+57457|P|same|item power, was 63: 1d4 + 1 years, not below 18
+574C5|P|same|item power, was 65
+574F1|P|same|
+5751D|P|same|
+57601|P|same|
+5768B|P|same|the creature's level below 6
+5779F|P|same|
+577CB|P|same|
+57817|P|small change|no effect under water
+5785F|P|same|
+578FE|P|same|
+579B5|P|same|
+57A56|P|same|
+57A67|P|same|
+57A85|P|same|
+57AFF|P|same|
+57BB0|P|same|
+57C3A|P|same|
+57D74|P|small change|the hot shield is refused under water
+57EAF|P|small change|nothing on a target with effect 0x96
+57FBB|P|small change|1d10 instead of 3d10 under water
+58020|P|same|
+5803E|P|same|
+5805C|P|same|
+58108|P|same|
+581DC|P|same|item power, was 95
+581FA|P|same|race 6 is race 7 here
+582D4|P|same|item power, was 97
+582F2|P|same|
+5832E|P|same|item power, was 99
+5836E|P|same|
+5838C|P|same|the lost level nearest in experience comes back
+5857C|P|same|
+585AE|P|same|
+58620|P|same|
+58694|P|same|
+586DA|P|same|
+5877A|P|same|
+5888C|P|same|
+58939|P|same|
+58957|P|small change|[?] in a fight the statue also gets its square on the map back; Pools' text was not readable there
+58B0D|P|same|
+58B79|P|same|
+58C29|P|same|hit points up to 30: 4d4, 60: 2d4, 90: 1d4 rounds
+58D96|P|small change|no effect under water
+58DCD|P|same|
+58DEB|P|same|
+58F4C|P|small change|nothing on a target with effect 0x96
+5902A|P|same|
+59259|P|small change|no effect under water
+59133|P|same|
+59566|P|same|
+59664|P|same|the outdoor square type 0x17, else 0x45
+598A7|-|new|spell 138 (no name): 1d6 + 9 + the damage bonus of the caster, dealt as 1d6 + 9 to the combat target; [?] who casts it
+59910|-|new|spell 139, a petrifying gaze: a reflecting target (0x48) turns it on the caster; save type 4, effects 0x7E and 0x4F protect
+59A29|-|new|spell 140: the user himself turns to stone (status 7)
+59AEE|P|same|a scroll's spell is used up
+@Combat
+2299D|P tpov_005f:010e|same|the fight: leadership, start, class 0x18, rounds; the turn loop stops when a side is empty
+22401|P tpov_005f:0000|small change|clean-up: effects 0xB0 and 0xD0 are removed too
+2252F|P tpov_005f:03e1|same|ageing; limits by race DS:58D8
+22847|P tpov_005f:0707|same|turn order
+22B8B|P tpov_005f:086f|same|a turn: classes 7, 0x0F, 0x15
+22CCF|K tpov_004b:08c2|small change|the menu: turn undead while the count is below the encounter's limit DS:C2ED; the taunt is a kender's
+230D7|K tpov_004b:0ccc|small change|which commands are offered: turning for a cleric or a paladin above 2
+2336C|P tpov_005f:0fdc|same|end of round: clouds, class 0x13, terrain, dying after 9 rounds
+23499|P tpov_005f:11d4|small change|the player's move; a carrier of effect 0xD5 (a sixteen square creature) always faces 2
+239A3|K tpov_004b:1450|small change|ranged weapons are refused under water
+23A6C|P tpov_005f:15a0|N|speed menu
+23B91|P tpov_005f:16bd|same|
+244CD|P tpov_00ec:29f3|same|
+244F0|K tpov_00cf:28bb|same|team counts
+24550|P tpov_00ec:2a6f|small change|one side within range; the lure effect is 0x8C and the lure is the kender who taunted
+246F6|P tpov_00ec:2c22|same|distance / 2
+247E1|P tpov_00ec:2cf6|same|end of actions
+24822|K tpov_00cf:2bf2|same|guard
+2488F|P tpov_00ec:3280|same|ranged weapon
+248CE|P tpov_00ec:32c3|same|throwable
+24933|K tpov_00cf:3326|same|bandage
+24C93|P tpov_00ec:330e|same|ammunition
+24D64|P tpov_00a1:0000|same|round start: 1d6 + Dexterity, at least 1, - 6 for a surprised side
+24F3D|P tpov_00a1:019c|same|weapon damage; a backstab times ((level - 1) / 4) + 2, at most 5, 5 for a carrier of 0xBE without thief levels
+25020|P tpov_00a1:0321|small change|the hit; after a defender goes down class 0x0D, new list (the draconians' deaths)
+25339|P tpov_00a1:067f|same|guards
+25420|P tpov_00a1:076d|same|a step
+25646|P tpov_00a1:0979|small change|free attacks; none from a neighbour with effect 0xD2, 0x6A, 0x1F and the others the routine tests
+25B86|P tpov_00a1:0daa|small change|running away: only when the fastest enemy is not faster, half the time when equal; a cell equal to 0x20 (DS:C2E7) decides at once [?]
+25C3F|P tpov_00a1:0e67|same|attacks left; the fixed min with the old number
+25D5C|P tpov_00a1:0f85|same|half attacks by the round's parity
+25D90|P tpov_00a1:0fae|same|the target test, classes 1 and 0
+25E77|K tpov_0089:119b|small change|turn undead: Death Knights' column (deity 2 + 2, less the global byte 0x0F); `[?]` a cap of six creatures a turning
+260BE|K tpov_0089:13bc|same|the next undead to turn
+26177|P tpov_00a1:1403|small change|the attacks; after a hit with no damage a carrier of 0xB8 still triggers
+265B3|P tpov_00a1:182a|same|
+26636|P tpov_00a1:18b9|small change|the attack; 0xD5 faces 2; a weapon with effect 0x17 is used up when thrown
+269FD|P tpov_00a1:1c3e|same|+ 2, + 3 past the weapon's thirds
+26AA2|P tpov_00a1:1cf8|same|the computer's aim
+26BD8|P tpov_00a1:1e3e|same|
+26CD8|P tpov_00a1:1f46|small change|the target pick; under water 0x57 reaches 3 and 0x33 2 squares
+272A3|P tpov_00a1:24cd|small change|under water spells 0x4A, 9, 0x2F, 0x76, 0x73 and 0x7C are refused; the wait is casting time / 3
+274EF|P tpov_00a1:2720|small change|backstab also for a carrier of effect 0xBE; the size test masks bit 7
+275E8|K tpov_0089:28a0|same|missile pictures
+27751|P tpov_00a1:2939|same|
+277D6|P tpov_00a1:29d4|same|
+2784F|P tpov_00a1:2a57|same|
+278C0|P tpov_00a1:2abb|same|
+27AA6|P tpov_00a1:2ca5|same|
+27BFC|P tpov_00a1:2dfb|U|
+281C5|P tpov_00a1:35a0|U|
+28426|P tpov_00a1:3713|U|
+2853D|P tpov_00a1:3888|U|
+28AFE|K tpov_0089:3cac|same|the target search is Death Knights': the taunting kender first, then random tries with refused entries struck out
+28D4B|K tpov_0089:3efb|N|debugging switch
+2902C|P tpov_00a1:3e58|changed|the worth is 0 to 4 instead of 0 or 1: 4, and by magic resistance above 40: 3, above 70: 2, above 100: 1, above 130: 0; another side - 40; new immunity effects 0x8A, 0x8D, 0x8E, 0x8F
+294E9|P tpov_00a1:41ef|same|the walk over the area
+2960A|P tpov_00a1:4334|small change|words instead of bytes in the grid; under water 0x57 has radius 3 and 0x33 2
+29AB0|K tpov_0089:4a25|same|the knight's chance by order
+29B32|K tpov_0089:4acf|same|leadership
+2A044|P tpov_00a1:4ff0|U|the computer's special attacks [?]
+2BCF0|P tpov_0065:0000|same|
+2BE3E|P tpov_0065:0183|U|
+2BEEB|P tpov_0065:0228|U|
+2BF75|P tpov_0065:02a5|U|
+2C18E|P tpov_0065:047b|U|
+2C49E|P tpov_0065:073e|U|
+2C550|P tpov_0065:0803|same|
+2C6D7|P tpov_0065:09a1|U|
+2C869|P tpov_0065:0cb6|U|
+2C9D3|P tpov_0065:0b38|U|
+2CE2A|P tpov_0065:10c1|U|
+2CF7E|P tpov_0065:1209|U|
+2D3A3|-|U|
+2D554|P tpov_0065:1aa4|U|
+2DAC7|P tpov_0065:1c3e|U|
+2DE10|P tpov_0062:000f|small change|the computer's turn; a carrier of 0xD5 (big creature) does nothing after its search
+2E078|K tpov_004e:0251|U|not compared; before the spells the computer turns undead: class cleric or paladin above 2, while the count is below DS:C2ED
+2E105|K tpov_004e:02b8|same|no item use
+2E116|K tpov_004e:05d7|same|the cast: 1d100 above 4 x (knight, paladin, ranger and fighter levels), 1d5 against the priority
+2F817|P tpov_0062:02e8|same|the list by priority
+2F92E|P tpov_0062:0471|same|the first spell with a worth above 0
+2F7C0|P tpov_0062:03ed|same|
+2E248|P tpov_0062:05e2|small change|the step test; effect 0x8F also shrugs off 0x1C and 0x1D, 0xA0 shrugs off 0x1D; a creature below level 7 does not enter a tile with an effect [?]
+2E4C0|P tpov_0062:07e7|same|the step
+2E94D|P tpov_0062:0c1a|same|move and attack; under water a ranged weapon is changed as with an enemy beside
+2EDFC|K tpov_004e:111d|same|
+2EE60|P tpov_0062:10d1|same|the keys
+2EF27|P tpov_0062:11e7|same|morale
+2F081|P tpov_0062:135f|small change|a weapon's worth: 0 for a missile weapon under water
+2F1A6|P tpov_0062:14e5|same|readying
+2FB43|P tpov_0130:01a0|same|the line
+2FBAF|P tpov_0130:0247|same|a step on the line
+2FCC8|P tpov_0130:03ec|same|the sight walk
+2FE2F|P tpov_0130:0549|same|the facing cone
+30177|P tpov_0130:08d7|same|the area search
+2B9FD|P tpov_00ec:36c5|same|the direction
+2B3DD|P tpov_0135:122b|U|a creature is put on the map
+2B075|P tpov_0135:0f14|U|a creature leaves the map
+2AEF1|P tpov_0135:0d94|same|the scan of a square
+@Levels
+0BB19|K tpov_00cf:382c|same|the experience row of a class: cleric by deity, fighter, knight by order, ranger, mage by robe, thief, paladin
+0BBC5|P|same|the ready-to-train flag (record 0xCD)
+0BCAE|P|same|hit points a level for Constitution
+62B8C|K tpov_00cf:382c|changed|experience of a level: the table up to 17, from 18 level 17's plus (level - 17) x the row's increment (DS:028C); nothing above 40; the table's own level 18 entries are never read
+3F512|K tpov_0061:43b6|changed|training: every class with the experience goes up at once, also one the hall does not teach (the hall's mask only decides whether it is offered) `[?]`; the shared experience is cut to one below the level after next; race limits DS:17DC; free training switch DS:BD92
+48710|K tpov_0061:4da1|same|the next knight's order: order + 1, then levels fall until the experience fits
+487F2|K tpov_0061:4ea4|same|asks for it: level 3 (Crown) or 4 (Sword), the order's experience and the six ability minimums
+600FB|K tpov_0092:3454|small change|the highest hit points possible; class limits DS:640A 10 10 10 10 11 12 11
+603BE|K tpov_0092:3193|small change|hit points gained or lost: the better of two rolls; past the limit 1, fighter 3, knight of the Crown 2
+6060B|P|same|Constitution bonus of a class
+61CFF|K tpov_00e5:0000|changed|the cleric's bonus slots by Wisdom; levels 6 and 7 need 17 and 18
+61E92|P tpov_0102:06d7|same|the mage's levels 6, 7, 8 and 9 need Intelligence 12, 14, 16 and 18
+61ED7|K tpov_00e5:0000|changed|the four slot rows by class level, for levels above Pools'; item effect 0x81 doubles mage level 5
+624E1|K tpov_00e5:050b|changed|the class values: to-hit table DS:6359 with levels capped at 21, attacks (knight, fighter, paladin 3 at 7 and 4 at 13; ranger 8 and 15), + 1 for deity 3 and for deity 6 on dwarves, then slots, saves and thief skills
+627E3|K tpov_00e5:0b3d|same|thief skills by level, race and Dexterity
+62962|K tpov_00e5:08ff|small change|the saves: the best of the classes, level capped at 21; the rows of levels 19 to 21 are zero, so nearly every save succeeds (see Saves); Constitution on save 0 as Death Knights
+4F66D|K tpov_0068:14c7|changed|level drain: experience halfway, then the class values and the spells over the slots
+4F41D|P|small change|forgets the memorised spells above the slots; called by the drain only
+@Creation
+3D455|P|changed|the order of creation: race, gender, class, alignment, deity, age and dice, name, portrait, spells, kit
+3CF2C|-|N|the page of buttons (race, gender, class, alignment)
+3CA41|P|same|which classes a race may take (DS:0328, 29 bytes a race)
+3C7E3|P|same|the alignments a class may take (DS:0563, 21 bytes; dwarves have a second table)
+3C919|P|same|the same table for the page
+3DB70|K|changed|the deity: from the good or the neutral list; the dwarves' always deity 6
+3DDFF|K|changed|the deity's known special spells, turning + 1 for deity 3
+3BCF9|K|same|the race's effects and size
+3B27F|K|changed|the class levels and the start experience: knight 1,000,001, two classes 500,000, three 333,333; one class `[?]`
+3B407|P|same|an ability after its dice: age steps, race limits, class minimums, exceptional Strength
+3BF50|K|changed|the dice (best of six for each ability, race change inside), the first spells, 200 steel, then training in free mode until no class goes up
+3C3E5|P|same|age by race and class
+3D593|K|changed|the mage's first spells by robe and slot level; cleric and ranger spells
+3D9A4|K|changed|the first kit by race and class (DS:180D), from ITEM.DAT
+3A4C1|-|new|the portrait number by race, gender, class and alignment
+3BE78|-|N|reroll, modify or keep
+3F173|P|same|Modify: only before play
+3DF5E|P tpov_0075:441e|small change|the highest hit points Modify allows
+3E13E|P|small change|Modify's Keep: slots, first spells, rolled hit points from the shown ones
+3E2A7|P|same|Modify Strength and its percentage
+3E49E|P|same|Modify Intelligence
+3E5E5|P|same|Modify Wisdom
+3E73F|P|same|Modify Dexterity
+3E886|P|same|Modify Constitution, hit points follow
+3EA64|K|small change|Modify Charisma; one race and class pair keeps 17 `[?]`
+@Transfer
+33EC5|-|new|a Death Knights record (216 bytes) to ours: byte copies, class 7 to 1, level slot 7 to 1, former levels cleared, hit points cut to the highest possible, a portrait
+33E37|-|new|reads the record, refuses another size
+34858|-|new|the effects file, ids through 0x34E27; at most 15
+34E27|-|new|effect ids Death Knights to ours: a table of 34; ten ids become 0
+3497B|-|new|the items file (at most 16): three name words through 0x34D51, spells of scrolls through 0x35003, item type 52 to 51, type 54 dropped; every other type number is kept (see Transfer)
+34D51|-|new|item name words: a table of 20
+35003|-|new|spell ids: a table of 36
+35181|-|new|the caster file: memorised and known spells through 0x35003, the four slot rows as they are
+33CE2|-|new|loads one Death Knights character
+352F8|-|new|Add's load of a character: then the armour values and the class values (slots rebuilt)
+35D2F|-|new|loads a whole Death Knights save: NPCs dropped, armour values only (slots not rebuilt)
+365F1|P|same|joins the party; an NPC gets its class values
+4800C|K tpov_0061:343c|small change|Add: six players, eight members, three rangers, no double name
+@Camp
+44AD8|P|changed|the free slots of a class and level; its own Intelligence and Wisdom limits lie one level too high (levels 7 to 9 and 7)
+44EEB|P !|changed|what can be memorised, with the deity's special spells and the mages' moon bonus (one or two spells more)
+453E3|K tpov_0057:0f67|same|Memorize
+45314|P|same|sorts the memorised spells
+44984|P|same|gives up the picks of this visit
+449C8|K tpov_0057:0e9b|same|the same for scribing
+45613|P|same|Scribe
+44E38|P|same|Cast in camp
+4525C|P|same|Rest for the hours the picks need
+442C1|K tpov_0057:0023|same|rest time: 4 hours, 6 with a spell of level 3 or more, and 15 minutes a spell level
+45A66|-|N|the page of effects
+46589|P tpov_006b:1807|same|levels lost to a drain
+465E1|K|small change|FIX counts who needs what
+46731|K|changed|FIX: the cures the party can cast; the formulas hold the slots of our record
+468B3|P|same|FIX: dice of the healing spells
+469B2|K|small change|FIX: time to memorise them again, shared by the healers
+46B4C|K|small change|FIX: time for the other cures
+46D4D|K tpov_0057:2947|same|FIX hands out the hit points
+46DE8|K tpov_0057:2a73|changed|FIX casts: restoration, blindness, stone, poison, resurrection, curses, disease
+47280|K|same|FIX, a rest before and after
+45F4B|P|same|the order of the party, up
+46066|P|same|the order of the party, down
+@Treasure
+4A8B3|P tpov_004f:072b|small change|after the fight: who lives, who fled, the lost
+4A51B|K tpov_003b:0000|changed|the fallen's money and items; experience: the monsters' own, coins and gems, 400 a plus of items, divided by the members in the fight
+4A747|P|changed|a tenth more for a high prime ability; two classes a half, three a third each; no bonus for a knight
+4A32B|P|same|joins bundles in the pile
+4926A|P|same|a member's money when overloaded
+492E6|P|same|Pool
+49391|P|same|who shares
+493DE|P|same|Share
+497B0|K tpov_009d:0912|same|takes money
+49873|-|N|the money page
+49B1C|P tpov_00b5:0e45|same|what is left
+49B6C|P|small change|appraises gems and jewels by a 1d100 table; sold, or kept as an item
+4AEDE|K tpov_003b:0ce8|same|takes an item
+4B021|P|same|Take
+4B1B3|P|same|the treasure menu
+4B67C|P tpov_004f:145f|same|leaves the pile
+41D43|-|new|treasure item 255: a mage scroll with three random mage spells that its robe allows (white or red), worth 3,000
+@Shops
+4C8B1|K tpov_0038:0000|same|asks to do it anyway when nothing is wrong
+4BCE0|K|same|buys: price x the shop's step (1/16 to 8, game byte 0x28), a bundle by its count, at least 1; from the member, then the pool
+4B855|K tpov_003e:00b1|same|the list with the same prices
+4BAE5|K tpov_003e:033b|small change|takes the item; a party may hold only so many scroll bundles
+4BF44|P|same|the shop
+4C1F0|P tpov_0046:000e|changed|the vault, a place of its own with steel, gems and items
+4C434|K|same|sells for half the price
+4C6B1|P|same|Identify for 20 steel
+4C8F5|K tpov_0038:0053|same|temple, cure blindness; free, as in Death Knights
+4C968|K tpov_0038:00ab|changed|temple, cure disease works: seven disease effects end (Death Knights' row does nothing)
+4CA43|K tpov_0038:00b0|small change|temple, cures of 1d8, 2d8 + 1, 3d8 + 3 and Heal, which leaves 1d4 missing and ends effects 0x21 and 0x44; free
+4CB70|K tpov_0038:01fc|same|temple, raise dead: status 1 or 6, not elves; status 8 gets a text of its own
+4CC44|K tpov_0038:02a0|same|temple, neutralise poison
+4CD29|K tpov_0038:0368|same|temple, remove curse
+4CDD4|K tpov_0038:0404|same|temple, stone to flesh
+4CE4E|K|same|temple, restoration through spell 0x66
+4CEC5|K tpov_0038:04e2|same|the temple's list of eleven, no prices
+4D1AA|P tpov_004c:0921|same|the temple cures the whole party
+4D3A6|P tpov_004c:0b3c|same|the temple
+5D51C|-|N|an ability on the sheet
+5E8C3|P|same|halves a bundle
+5EB8A|K tpov_0092:1be6|same|joins bundles of a member
+5FCFE|P|same|may lay on hands
+5FD5F|K tpov_0092:2ee0|same|may cure disease
+5FDB0|P|small change|lay on hands; also ends effect 0xB9
+5FEC9|P|same|the paladin's cure of disease
+5F35C|P|same|trades money
+5F41A|-|U|the item menu
+5CBB0|-|N|the character sheet
+5D6BC|-|N|its menu
+5DAF1|-|U|the items page
+@Script
+41810|K|same|DAMAGE: hurts who is in play; one left dying is only out cold
+41591|K tpov_0041:1a7f|same|ROB: items by chance
+4150F|K|same|ROB: money by a percentage
+423E7|K tpov_002f:1933|small change|27 TREASURE: steel, gems and jewels, then a count and items; item 255 is random
+4256C|K tpov_002f:1ca2|changed|2E DAMAGE: with a saving throw the branches "everyone" and "one at random" are exchanged (original bug, original-bugs.md); the rest as Death Knights
+428CF|K tpov_002f:2177|same|3B SPELL: who has it memorised, 255 for nobody
+429D9|K|changed|41 XPAWARD: v2 x 100, split by the number of classes; everyone in play or the chosen member
+42BB8|K|same|28 ROB
+42C63|K|same|0B LOADMON
+43071|K|same|0C SETUPMON
+431FB|P tpov_0040:16b8|same|32 FINDITEM
+4333B|K|same|36 ADDNPC: morale v / 2
+433AC|P tpov_0040:2066|same|40 DESTROYITEMS
+434A8|K|changed|37 FINDNPC: by name; bit 0x80 when out of play
+4361E|P tpov_0040:251f|small change|3C TREASURESET: ranges DS:75C6 and DS:75D8, items DS:75EA, then the shop
+3253B|K|same|24 COMBAT: fight, shop, vault or temple
+329E5|K|same|3F HASEFFECT
+3208A|K|same|08 RANDOM
+31FE2|K|same|04 to 07, DIV leaves the remainder in game byte 0x29
+41D0E|-|new|which spells a robe's scroll may hold
+43C07|K tpov_0054:018e|U|
+43A6A|K tpov_0054:0000|U|

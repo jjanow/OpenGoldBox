@@ -71,7 +71,7 @@ public class CotabStartMenuFlowTests
     /// <summary>The menu's entries as shown on the last menu request.</summary>
     private static List<string> Shown(Rig r) => [.. r.Asked.OfType<PartyMenuRequest>().Last().Items.Select(i => i.Name)];
 
-    private static Rig Start(bool screens = false, Func<string, AddRosters>? addFrom = null)
+    private static Rig Start(bool screens = false, Func<string, AddRosters>? addFrom = null, bool keep = false)
     {
         var content = new CotabGameDirectory(Dir()!);
         var art = PorViewArt.Load(content);
@@ -98,6 +98,7 @@ public class CotabStartMenuFlowTests
         var flow = new PartyMenuFlow(Ask, texts, null, null, new PorRoster(Path.Combine(temp.FullName, "por")), 1)
         {
             AddFrom = addFrom?.Invoke(temp.FullName),
+            KeepTrainingExperience = () => keep,
             Cotab = new CotabMenuHooks
             {
                 NewGame = (party, st) => game = PorGame.CotabNewGame(content, art, party, who, 1, st),
@@ -600,6 +601,49 @@ public class CotabStartMenuFlowTests
         Assert.Equal(level + 1, c.Record[0x10B]);
         Assert.Equal(1500 - GoldBox.Characters.CotabTraining.Fee, GoldBox.Characters.CotabTraining.Gold(c.Record, ds));
         Assert.Equal(2, r.Asked.OfType<PartyMenuRequest>().Count());
+    }
+
+    /// <summary>Curse's hall: No costs nothing; Yes cuts the experience above one level, or with the player option keeps it;
+    /// no second level in the visit, the next one gives it (docs/re/original-bugs.md).</summary>
+    [CotabDataFact]
+    public void Training_in_the_hall_cuts_on_yes_only_or_keeps_the_experience()
+    {
+        foreach (bool keep in new[] { false, true })
+        {
+            using var r = Start(keep: keep);
+            var ds = GoldBox.Characters.CotabProgram.Open(Dir()!);
+            var cc = new GoldBox.Characters.CotabCharacterCreation(ds, new TurboPascalRandom(7).Next, GoldBox.Characters.CotabTraining.Fixes.Fixed);
+            cc.PickRace(7);
+            cc.PickGender(0);
+            cc.PickClass(2); // fighter
+            cc.PickAlignment(cc.AlignmentChoices()[0]);
+            cc.Roll();
+            cc.Keep("TRAINEE");
+            var c = new EclCharacter(cc.Record, GoldBox.Characters.CotabCharacterCreation.RecordSize);
+            int level = c.Record[0x10B], xp = (int)GoldBox.Characters.CotabTraining.XpFor(ds, 2, level + 4);
+            BitConverter.GetBytes(xp).CopyTo(c.Record, 0x127);
+            BitConverter.GetBytes((ushort)2000).CopyTo(c.Record, 0x103);
+            var party = new EclParty();
+            party.Members.Add(c);
+            party.CurrentIndex = 0;
+            var g = r.MakeGame(party);
+            g.Memory.Write(CotabStartMenu.HallCell, 0xFF);
+            r.Flow.Cotab!.Hall = g;
+            void Visit(params object?[] answers)
+            {
+                r.Answers.Clear();
+                foreach (var a in answers)
+                    r.Answers.Enqueue(a);
+                Assert.Throws<InvalidOperationException>(() => r.Flow.Run()); // the answers run out at the menu
+            }
+            int Xp() => BitConverter.ToInt32(c.Record, 0x127);
+            Visit(HallEntry.Train, 1); // No
+            Assert.Equal((level, xp), (c.Record[0x10B], Xp()));
+            Visit(HallEntry.Train, 0, null, HallEntry.Train, null); // Yes; then refused
+            Assert.Equal((level + 1, keep), (c.Record[0x10B], Xp() == xp));
+            Visit(HallEntry.Train, 0, null);
+            Assert.Equal((keep ? level + 2 : level + 1, keep), (c.Record[0x10B], Xp() == xp));
+        }
     }
 
     [CotabDataFact]

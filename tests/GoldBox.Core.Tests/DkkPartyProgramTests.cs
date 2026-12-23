@@ -47,7 +47,7 @@ public class DkkPartyProgramTests
     {
         using var fx = new DkkProgramFixture("train.json");
         var recalc = DkkProgramFixture.Recalc(fx.Ds);
-        var t = new CokTraining(fx.Ds, recalc) { Faithful = true };
+        var t = new CokTraining(fx.Ds, recalc) { Faithful = true, CutBeforeQuestion = true }; // the program's order; ours cuts on Yes
         var failures = new List<string>();
         int n = 0;
         foreach (var k in fx.Cases)

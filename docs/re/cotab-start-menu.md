@@ -654,7 +654,7 @@ The race limits are by race, class and level with current Str 0x11 / Int 0x13:
    where the level is the **last held class's**, a value left from the first loop. It then applies that class's own
    cap. A multi-class character trains one class per visit. The test made with each class's own level gives 829
    differences.
-5. A cap above 0 is written into the XP now, before the hall tests.
+5. A cap above 0 is written into the XP now, before the hall tests (fixed: on Yes only, `training.md` step 3).
 6. Then:
    - no held class in the hall byte (low byte of $7EA8) → `Hall.WrongClass`;
    - none trainable in it → `Hall.NotEnoughXp`, DS:75A0 := 1.

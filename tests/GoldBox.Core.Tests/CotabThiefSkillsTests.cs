@@ -73,7 +73,7 @@ public class CotabThiefSkillsTests
             return 0;
         int v = bonus + b + r;
         if (i < 6)
-            v += ds.S8(GoldBox.Characters.CotabProgram.ThiefDex + dex * 5 + i);
+            v += ds.ThiefDexAdjustment(dex, i);
         return (byte)v;
     }
 
@@ -98,7 +98,7 @@ public class CotabThiefSkillsTests
             {
                 Assert.Equal(Sum(ds, 6, race, 16, i, 0), fixedC[0xE9 + i]);
                 // the item handler's call: the program's local is no rule value there (stack depth / unset), 0 in both
-                Assert.Equal(Sum(ds, 6, race, 16, i, 0), faithfulC[0xE9 + i]);
+                Assert.Equal(Sum(ds.AsProgram(), 6, race, 16, i, 0), faithfulC[0xE9 + i]);
             }
         }
     }
@@ -116,10 +116,11 @@ public class CotabThiefSkillsTests
             c.Items.Add(item);
             CotabItemHandler.Run(c, item, true, new CotabItemCalls(effects), NoSpells, []);
             int rest = faithful ? 5 : 0;
-            Assert.Equal(Sum(ds, 8, 0, 16, 1, 5), c[0xEA]);
-            Assert.Equal(Sum(ds, 8, 0, 16, 2, 5), c[0xEB]);
+            var by = faithful ? ds.AsProgram() : ds;
+            Assert.Equal(Sum(by, 8, 0, 16, 1, 5), c[0xEA]);
+            Assert.Equal(Sum(by, 8, 0, 16, 2, 5), c[0xEB]);
             for (int i = 3; i <= 8; i++)
-                Assert.Equal(Sum(ds, 8, 0, 16, i, rest), c[0xE9 + i]);
+                Assert.Equal(Sum(by, 8, 0, 16, i, rest), c[0xE9 + i]);
             Assert.Empty(effects.Diagnostics);
         }
         // level 3: skill 1 at level 5, skill 2 at level 7, bonus 0 (the residue is then 0 for both runs)
@@ -127,7 +128,7 @@ public class CotabThiefSkillsTests
         low.Items.Add(Item(0x8B));
         Vm(ds, true).CotabThiefSkills!(low);
         Assert.Equal(Sum(ds, 5, 0, 16, 1, 0), low[0xEA]);
-        Assert.Equal(Sum(ds, 7, 0, 16, 2, 0), low[0xEB]);
+        Assert.Equal(Sum(ds.AsProgram(), 7, 0, 16, 2, 0), low[0xEB]);
         for (int i = 3; i <= 8; i++)
             Assert.Equal(Sum(ds, 3, 0, 16, i, 0), low[0xE9 + i]);
     }

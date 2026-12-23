@@ -68,6 +68,28 @@ public class CotabPartyToolsTests(ITestOutputHelper output)
         return c;
     }
 
+    /// <summary>Curse's hall check leaves the experience on a refusal and before the question; it hands the cut on, and one
+    /// visit with the experience kept gives no second level (docs/re/original-bugs.md).</summary>
+    [CotabDataFact]
+    public void The_hall_check_cuts_no_experience()
+    {
+        var ds = CotabProgram.Open(Dir()!)!;
+        int xp = (int)CotabTraining.XpFor(ds, 2, 8), cut = (int)CotabTraining.XpFor(ds, 2, 5) - 1;
+        var c = Member(ds, 2, 3, xp);
+        Assert.Equal((CotabTraining.Refusal.WrongHall, 0), (CotabTraining.Check(c.Record, ds, 0, free: true) is var no ? (no.Refusal, no.Cap) : default));
+        Assert.Equal(xp, CotabTraining.Xp(c.Record));
+        var (refusal, mask, cap) = CotabTraining.Check(c.Record, ds, 0xFF, free: true);
+        Assert.Equal((CotabTraining.Refusal.None, cut), (refusal, cap));
+        Assert.Equal(xp, CotabTraining.Xp(c.Record));
+        var visit = new TrainingVisit(() => true);
+        visit.Cut(c, cap);
+        CotabTraining.Train(c.Record, ds, _ => 0, mask, CotabTraining.Fixes.Fixed, _ => 0, free: true, who: c);
+        visit.Done(c, cap, xp);
+        Assert.Equal((4, xp), (c.Record[0x109 + 2], (int)CotabTraining.Xp(c.Record)));
+        Assert.Equal(CotabTraining.Refusal.NotEnoughXp, CotabTraining.Check(c.Record, ds, 0xFF, true, counted: visit.Counted(c)).Refusal);
+        Assert.Equal(CotabTraining.Refusal.None, CotabTraining.Check(c.Record, ds, 0xFF, true, counted: new TrainingVisit(() => true).Counted(c)).Refusal);
+    }
+
     [CotabDataFact]
     public void Level_up_runs_Curses_training_to_the_level_the_experience_buys()
     {

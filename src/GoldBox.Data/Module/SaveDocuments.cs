@@ -286,6 +286,19 @@ public sealed record SotsbSaveLayout
     public int PartySize { get; init; }
     /// <summary>Bytes 5141–5468: the eight string[40] stem slots as written, stack leftovers included. Null = zeros.</summary>
     public byte[]? NameSlots { get; init; }
+    /// <summary>The vault (<c>vault.dat</c>, which the program keeps once for all saves). Null: a save written before the vault
+    /// was part of it (s235), or an original save with no such file; a load then takes the <c>vault.dat</c> it finds.</summary>
+    public SotsbVaultDocument? Vault { get; init; }
+}
+
+/// <summary>Secret of the Silver Blades' vault file: seven money dwords (copper to jewelry), then 67-byte item records, a
+/// bundle followed by its pieces.</summary>
+public sealed record SotsbVaultDocument
+{
+    public required List<uint> Money { get; init; }
+    public required List<RecordDocument> Items { get; init; }
+    /// <summary>Bytes after the last whole record.</summary>
+    public byte[]? ItemsTrailing { get; init; }
 }
 
 /// <summary>
@@ -389,6 +402,8 @@ public sealed record EngineSaveDocument
     public SotsbSaveLayout? Cok { get; init; }
     /// <summary>The rest of Death Knights of Krynn's original layout and its vault (VM profile <c>ecl-dkk-1.10</c>); null for other games.</summary>
     public DkkSaveLayout? Dkk { get; init; }
+    /// <summary>The rest of The Dark Queen of Krynn's original layout and its vault (VM profile <c>ecl-dqk-1.1</c>); null for other games.</summary>
+    public Dqk.DqkSaveLayout? Dqk { get; init; }
     /// <summary>Where the save was converted from (an original <c>SAVGAMx.DAT</c>), if it was.</summary>
     public SourceRef? Source { get; init; }
     /// <summary>

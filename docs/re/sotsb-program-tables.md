@@ -95,7 +95,7 @@ The unit `tpov_0164` (OVR 0x3BE4B) is Curse's `tpov_00fe`: `:0366` the stats (TH
 | Saves | **5592** | class × 0x5A + level × 5 + save (levels 1..18) | `cbw / mov dx,5Ah / … / add di,bx / mov dl,[di+imm]` (4) |
 | Thief base | **4CAD** | level × 8 + skill (1..8) | `mov al,[bp-x] / cbw / mov di,ax / mov cl,3 / shl di,cl / add di,dx / mov al,[di+imm]` |
 | Thief race | **4D3D** | race × 8 + skill | the same with `mov al,es:[di+6Bh]` |
-| Thief Dexterity | **4D48** | Dexterity × 5 + skill (1..5) | `mov al,es:[di+17h] / xor ah,ah / mov dx,5 / mul dx / … / mov al,[di+imm]` |
+| Thief Dexterity | **4D48** | Dexterity × 5 + skill (1..5); two mistyped entries mended in play (`original-bugs.md`) | `mov al,es:[di+17h] / xor ah,ah / mov dx,5 / mul dx / … / mov al,[di+imm]` |
 | Slot gains | **50A1, 52D2, 538D, 5448** | level × 7 + spell level (1..7) | `cbw / mov dx,7 / … / mov dl,[di+imm]`; classes 0, 3 (from level 9), 4 (from 8), 5 (from 2) |
 
 - Shapes (the `sotsb-1.3` profile): 7 classes; THAC0 19 levels; saves 18 levels (stride 0x5A); thief levels 1..18 (level

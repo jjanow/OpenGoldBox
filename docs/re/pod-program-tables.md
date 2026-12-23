@@ -111,7 +111,7 @@ class change applies (`:0c12`), +0x158+c; `:1276`):
 | Saves | 79FA | class × 0x69 + min(level, 21) × 5 + save | record +0x132..0x136 = the smallest (`:0738`); then, for save 0 only: +1..+5 by Con 4..18 while an item in the list with byte +0x3E > 0x80 and +0x34 set has (+0x3E & 0x7F) = 6 (which item kind: name only, the port tests the same bytes), and +1..+4 for Con 19..25 |
 | Thief base | 6DDB | min(thief level, 18) × 8 + skill | `:0970`, skills 1..8 (pick pockets … read languages) |
 | Thief race | 6E73 | race × 8 + skill | added; a negative race value larger than the base gives 0. Rows 0..5 = PoD's races; row 0 (elf) +5, −5, 0, +5, +10, +5, 0, 0. **Row 5 (human) holds the Half-Orc's adjustments** (−5, +5, +5, 0, 0, +5, +5, −10; DS:6E9C..6EA3), as SotSB's row 6: an original bug (`original-bugs.md`; SotSB's fix s160 gives a human no adjustment). The rules file keeps the program's bytes; the fix belongs to PoD's recalculation when it is ported |
-| Thief Dexterity | 6E76 | Dexterity × 5 + skill | skills 1..5 only; Dexterity 9..18 decoded (Dex 9: −15, −10, −10, −20, −10) |
+| Thief Dexterity | 6E76 | Dexterity × 5 + skill | skills 1..5 only; Dexterity 9..18 decoded (Dex 9: −15, −10, −10, −20, −10); two mistyped entries mended in play (`original-bugs.md`) |
 | Slots, cleric | 71D4 | min(level, 29) × 9 + spell level | `:0594` copies spell levels 1..7 into +0x17D (then the Wisdom bonus, Wis 13..18) |
 | Slots, paladin | 755B | same | `:0000`, from level 9, adds spell levels 1..4 into the cleric slots |
 | Slots, ranger | 7688 | same | from level 8: spell levels 1..3 into the druid slots, 5..6 into magic-user 1..2 |

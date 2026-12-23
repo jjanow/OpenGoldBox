@@ -434,7 +434,8 @@ Curse's handler with CoK addresses (Curse DS:4FE0, +0x196); the pairing finds 2 
 ### 7.7 36 ADDNPC (tpov_003e:311c)
 
 tpov_009e:18fc(v1) loads the NPC (Curse tpov_00a1:357d); the current record's byte +0xE7 := (v2 >> 1) | 0x80; then
-tpov_00e6:0d20 (stat recalculation) and tpov_00e6:07ba (party list redraw).
+tpov_00e6:0d20 (stat recalculation) and tpov_00e6:07ba (party list redraw). With a full party the byte goes to a member
+of the player's: fixed, nothing is written (`original-bugs.md`; every game).
 
 ### 7.8 3B SPELL (tpov_003e:318b)
 

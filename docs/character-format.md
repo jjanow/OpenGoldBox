@@ -82,6 +82,7 @@ A party file (`goldbox-party/1`) is `{format, name, members}` with full member d
 | `pod-dos` | Pools of Darkness DOS v1.10 | 510 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.THG/.EFX` (+ `SAVGAMx.PTY`), roster `NAME.PC/.THG/.EFX`; `docs/re/pod-characters.md` |
 | `cok-dos` | Champions of Krynn DOS v1.2 | 409 bytes, items 63, effects 9 | save `CHRDATxn.SAV/.STF/.SFX`, roster `NAME.WHO/.STF/.SFX`; `docs/re/cok-records.md`, `cok-save.md` |
 | `dkk-dos` | Death Knights of Krynn DOS v1.10 | 216 bytes + 220 of caster part (`.WIZ`), kept joined as 436; items 63, effects 9 | save `CHRDATxn.GAM/.WIZ/.JNK/.EFF` (+ `SAVGAMx.PTY`), roster `NAME.PC/.WIZ/.JNK/.EFF`; `docs/re/dkk-records.md`, `dkk-save.md` |
+| `dqk-dos` | The Dark Queen of Krynn DOS v1.1 | 414 bytes; items 17 bytes and effects 9 in the file, kept as 63 and 9 | the save itself, `SAVGAMx.QSV`; no roster files; `docs/re/dqk-ecl.md` section 6 |
 
 Champions of Krynn (`CokCharacterCodec`): race codes 0..7 `silvanesti-elf qualinesti-elf half-elf mountain-dwarf
 hill-dwarf kender human monster`; class code 7 and level slot 7 are the knight; money is silver, copper, bronze,
@@ -280,7 +281,12 @@ manager offers it the one transfer row (TRANSFER TO DKK-DOS), and the export pag
 (`docs/re/dkk-cok-import.md`): seven item types stay behind, the age is capped by race, spell ids stay as they are, only steel, gems and
 jewelry come along. With Death Knights' folder (`--game`; the Client: the running module or the game library) the program's
 recalculations run too; without it the record keeps the copied values. NPCs are refused, as its Add lists none. Nothing else goes in, and
-nothing goes out.
+only The Dark Queen takes from it.
+
+**Death Knights of Krynn → The Dark Queen of Krynn is built in** (target `dqk-dos`, step `dqkDkkImport`): Dark Queen's own import
+(`docs/re/dqk-dkk-import.md`): name words, effects and spells get its numbers, items of type 0x36 stay behind, no hit points are capped.
+Its recalculations after the import aren't ported `[?]`, so the record keeps the copied values. NPCs are refused, as its import of a whole
+save throws them away. Nothing leaves Dark Queen.
 
 **PoR DOS ⇄ PoR Amiga is built in** (targets `por-amiga` and `por-dos`; no original program moves characters
 between the two): the record's fields go to the other record's places as they are (the stale pointers cleared, the
@@ -363,8 +369,8 @@ Keyboard, mouse and pad each work it alone. `--cotab DIR` gives it the Curse pro
 
 ## 9. Open
 
-A whole save game's export is done for all six games (section 8). Silver Blades' vault (`vault.dat` in its save folder) belongs to no save
-and is not exported. Hillsfar has no codec for writing. A PoR item built here (no raw record) keeps an empty 41-byte name cache, which does not matter: DOS PoR
+A whole save game's export is done for all six games (section 8). Silver Blades' vault is written as `vault.dat`
+(s235), the one file all saves of a DOS folder share. Hillsfar has no codec for writing. A PoR item built here (no raw record) keeps an empty 41-byte name cache, which does not matter: DOS PoR
 names every item it shows itself (START 0x0FE2) and rewrites the cache as it goes (DOSBox-X: a cache set to "ZZZZ" and
 an empty one showed FLAIL and BANDED MAIL on View and Items, and the save wrote the composed names back;
 `tests/fixtures-private/por/dosbox-v1.3/item_name_cache`). Curse's recalculation with items, the earlier-class paths

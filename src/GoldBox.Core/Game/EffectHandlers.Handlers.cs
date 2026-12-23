@@ -193,10 +193,12 @@ public sealed partial class EffectHandlers
                         if (NameIs(t26, Names.DwarfFoes, i))
                             F.AttackRoll++;
                 return;
-            case 28: // 0xF61B Mirror Image
+            case 28: // 0xF61B Mirror Image. Original bug, fixed (user, s234; docs/re/original-bugs.md): the program asks
+                     // for a spell being cast, so a weapon always went through; the test is now Silver Blades' and
+                     // Champions' (tpov_00a4:0a83, tpov_0065:0a2f): no spell, or a spell at one target
             {
                 byte d = Dice(1, (byte)(param + 1));
-                if (d > 1 && Cells.Spell > 0 && Cells.MultiTarget == 0)
+                if (d > 1 && (Cells.Spell == 0 ? !MirrorAsProgram : Cells.MultiTarget == 0))
                 {
                     Nullify(0);
                     Emit(c, EffectEvent.LostImage);

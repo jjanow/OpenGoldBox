@@ -3,10 +3,12 @@ using System.Buffers.Binary;
 namespace GoldBox.Data.Module.Sotsb;
 
 /// <summary>
-/// Secret of the Silver Blades' vault (<c>tpov_0066:0060</c>, docs/re/sotsb-town.md §6): the file <c>vault.dat</c> in the
+/// Secret of the Silver Blades' vault (<c>tpov_0066:0060</c>, docs/re/sotsb-town.md section 6): the file <c>vault.dat</c> in the
 /// save folder, kept across games: the pool's seven dwords (0x1C bytes: copper … jewellery), then every stored item as
 /// a 67-byte record (0x43), a bundle (+0x2E = 0x49) followed by its +0x39 pieces. The program reads it on entry (a
-/// missing file: an empty vault, the pool cleared) and writes it back whole on the way out.
+/// missing file: an empty vault, the pool cleared) and writes it back whole on the way out. Here the
+/// vault belongs to the save (<see cref="Por.PorGame.SotsbVaultFile"/>, <see cref="SotsbSaveLayout.Vault"/>); the file is only
+/// read for a save that has none inside, and written by an export.
 /// </summary>
 public static class SotsbVault
 {
@@ -42,4 +44,22 @@ public static class SotsbVault
             bytes.AddRange(it);
         return [.. bytes];
     }
+
+    /// <summary>The file as the engine save's block; <see cref="FromDocument"/> gives the same bytes again (a file too short
+    /// for its money reads as an empty vault).</summary>
+    public static SotsbVaultDocument ToDocument(byte[] file)
+    {
+        var (pool, _) = Read(file);
+        var (items, tail) = Por.PorEngineSave.Split(file.Length < PoolSize ? [] : file[PoolSize..], SotsbSaveGame.ItemFileRecordSize);
+        return new SotsbVaultDocument
+        {
+            Money = [.. pool],
+            Items = [.. (items ?? []).Select(r => new RecordDocument { Raw = [.. r] })],
+            ItemsTrailing = tail,
+        };
+    }
+
+    /// <summary>The <c>vault.dat</c> of an engine save's block.</summary>
+    public static byte[] FromDocument(SotsbVaultDocument vault) =>
+        [.. Write([.. vault.Money], vault.Items.Select(i => i.Raw)), .. vault.ItemsTrailing ?? []];
 }

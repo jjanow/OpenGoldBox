@@ -50,9 +50,26 @@ public class DoorRulesTests
     public void Bash_locked_strength_outside_the_table_never_rolls()
     {
         var rng = new TurboPascalRandom(1);
-        var r = DoorRules.Bash(DoorBarrier.Locked, [M(19), M(2), M(18, 101)], rng, new DoorMenuFlags());
+        var r = DoorRules.Bash(DoorBarrier.Locked, [M(19), M(2), M(18, 101)], rng, new DoorMenuFlags(), DoorRuleSet.PorAsProgram);
         Assert.False(r.Opened);
         Assert.Equal(0, r.Draws);
+    }
+
+    /// <summary>A giant's strength opens an easy door (original bug, fixed: PoR's program has no roll above 18; Curse's
+    /// rolls are used, docs/re/original-bugs.md).</summary>
+    [Theory]
+    [InlineData(19, 8, 7)]
+    [InlineData(20, 8, 7)]
+    [InlineData(21, 10, 9)]
+    [InlineData(22, 12, 11)]
+    [InlineData(23, 12, 11)]
+    [InlineData(24, 20, 19)]
+    public void Strength_19_and_more_opens_a_locked_door(byte strength, int sides, int highest)
+    {
+        Assert.True(DoorRules.Bash(DoorBarrier.Locked, [M(strength)], Rigged(((ushort)sides, highest - 1)), new DoorMenuFlags()).Opened);
+        Assert.False(DoorRules.Bash(DoorBarrier.Locked, [M(strength)], Rigged(((ushort)sides, highest)), new DoorMenuFlags()).Opened);
+        Assert.False(DoorRules.Bash(DoorBarrier.Locked, [M(strength)], new TurboPascalRandom(1), new DoorMenuFlags(), DoorRuleSet.PorAsProgram).Opened);
+        Assert.True(DoorRules.Bash(DoorBarrier.Locked, [M(25)], new TurboPascalRandom(1), new DoorMenuFlags()).Opened);
     }
 
     [Fact]

@@ -41,6 +41,16 @@ public sealed class SotsbRecalc
     /// program oracle runs with true.</summary>
     public bool FaithfulHumanThiefRow { get; init; }
 
+    /// <summary>[Test seam] True: the Dexterity table's two typing errors as the program has them (false, the default:
+    /// mended, <see cref="LevelStatsTables.MendThiefDex"/>). The oracle tests run with true.</summary>
+    public bool ThiefDexAsProgram { get; init; }
+
+    private sbyte DexAdjustment(byte dexterity, int skill)
+    {
+        sbyte v = (sbyte)D(ThiefDex + dexterity * 5 + skill);
+        return ThiefDexAsProgram ? v : LevelStatsTables.MendThiefDex(dexterity, skill, v);
+    }
+
     private readonly byte[] _ds = new byte[0x10000];
     private readonly ConditionalWeakTable<EclCharacter, byte[]?[]> _equipment = new();
 
@@ -683,7 +693,7 @@ public sealed class SotsbRecalc
             }
             r[0xF2 + s] = (byte)(b + race);
             if (s < 6)
-                r[0xF2 + s] = (byte)(r[0xF2 + s] + D(ThiefDex + r[0x17] * 5 + s));
+                r[0xF2 + s] = (byte)(r[0xF2 + s] + DexAdjustment(r[0x17], s));
         }
     }
 }

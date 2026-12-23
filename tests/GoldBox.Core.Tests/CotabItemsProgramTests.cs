@@ -350,7 +350,7 @@ public class CotabItemsProgramTests
         {
             var c = Build(k);
             var log = new List<string>();
-            var effects = new EffectHandlers(_ => 0) { Cotab = true, CotabClassLevels = kit.CotabClassLevels };
+            var effects = new EffectHandlers(_ => 0) { Cotab = true, CotabClassLevels = kit.CotabClassLevels, HealWrapsAsProgram = true };
             bool readied = k.GetProperty("readied").GetInt32() != 0;
             var flags = CotabItemHandler.Run(c.All[0], c.Items[0], readied, new EngineCalls(effects, ds, log), kit.Spells,
                 kit.CotabMageSlotRows, asProgram: true);

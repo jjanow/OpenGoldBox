@@ -17,18 +17,20 @@ namespace GoldBox.Client.Screens;
 /// (<paramref name="defaultLabel"/>, null: no such row), the new folder's name and whether USE THIS FOLDER needs a
 /// folder it can write to (an import only reads) and whether NEW FOLDER is offered (<paramref name="newFolder"/>; the main
 /// menu's ADD A GAME: no) are the caller's; the defaults are the automap's. <paramref name="refuse"/> may turn
-/// a folder down with the note it shows (the Amiga folder: not the unpacked disks); null takes it.</para>
+/// a folder down with the note it shows (the Amiga folder: not the unpacked disks); null takes it. With
+/// <paramref name="files"/> (an extension) it picks a file: those files are listed after the folders, choosing one hands
+/// its path to <c>pick</c>, and there is no USE THIS FOLDER row (the journal's PDF).</para>
 /// </summary>
 public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string start, Action<string?> pick,
     string title = "EXPORT FOLDER", string? defaultLabel = "DEFAULT (SAVES FOLDER/AUTOMAP)", string newFolderName = "maps",
-    bool writable = true, bool newFolder = true, Func<string, string?>? refuse = null) : IScreen
+    bool writable = true, bool newFolder = true, Func<string, string?>? refuse = null, string? files = null) : IScreen
 {
     private const int PathRow = 2, StatusRow = 3, FirstRow = 4, PageRows = 16, MoreRow = FirstRow + PageRows,
         NoteRow = 21, HelpRow = 22, WheelRows = 3;
 
-    private enum Kind { Use, Default, New, Up, Folder }
+    private enum Kind { Use, Default, New, Up, Folder, File }
 
-    private readonly FolderBrowser _browser = new(start);
+    private readonly FolderBrowser _browser = new(start, files);
     private (Kind Kind, string Name)[] _rows = [];
     private int _selected;
     private int _top;
@@ -51,9 +53,10 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
     {
         _rows =
         [
-            (Kind.Use, ""), .. defaultLabel is null ? [] : new[] { (Kind.Default, "") }, .. newFolder ? new[] { (Kind.New, "") } : [],
+            .. files is not null ? [] : new[] { (Kind.Use, "") }, .. defaultLabel is null ? [] : new[] { (Kind.Default, "") }, .. newFolder ? new[] { (Kind.New, "") } : [],
             .. _browser.Parent is null ? [] : new[] { (Kind.Up, "") },
             .. _browser.Folders.Select(n => (Kind.Folder, n)),
+            .. _browser.Files.Select(n => (Kind.File, n)),
         ];
         int i = select is null ? -1 : Array.FindIndex(_rows, r => r.Kind == Kind.Folder && r.Name == select);
         _selected = i >= 0 ? i : 0;
@@ -206,6 +209,10 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
             case Kind.Folder:
                 Enter(row.Name);
                 break;
+            case Kind.File:
+                pick(Path.Combine(_browser.Current, row.Name));
+                host.Pop();
+                break;
         }
     }
 
@@ -215,6 +222,7 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
         Kind.Default => defaultLabel ?? "",
         Kind.New => "NEW FOLDER",
         Kind.Up => ".. (UP ONE FOLDER)",
+        Kind.File => FolderBrowser.Shorten(row.Name, 35),
         _ => FolderBrowser.Shorten(row.Name, 34) + "/",
     };
 
@@ -228,12 +236,12 @@ public sealed class FolderPickerScreen(TextFont font, IScreenHost host, string s
         if (_browser.Unreadable)
             Chrome.Text(f, font, 2, StatusRow, "CANNOT READ THIS FOLDER", Chrome.LightRed);
         else if (_browser.Folders.Count == 0)
-            Chrome.Text(f, font, 2, StatusRow, "NO FOLDERS HERE", Chrome.Grey);
+            Chrome.Text(f, font, 2, StatusRow, files is null ? "NO FOLDERS HERE" : _browser.Files.Count == 0 ? "NOTHING HERE" : "", Chrome.Grey);
         for (int l = 0; l < PageRows && _top + l < _rows.Length; l++)
         {
             int i = _top + l;
             var row = _rows[i];
-            byte colour = i == _selected ? Chrome.White : row.Kind == Kind.Folder ? Chrome.Cyan : Chrome.Green;
+            byte colour = i == _selected ? Chrome.White : row.Kind == Kind.Folder ? Chrome.Cyan : row.Kind == Kind.File ? Chrome.Yellow : Chrome.Green;
             Chrome.Text(f, font, 3, FirstRow + l, Label(row), colour);
             if (i == _selected)
                 Chrome.Text(f, font, 1, FirstRow + l, ">", Chrome.Yellow);

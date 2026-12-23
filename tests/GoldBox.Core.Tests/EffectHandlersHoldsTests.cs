@@ -9,7 +9,7 @@ namespace GoldBox.Core.Tests;
 /// Handlers 74–77, 84 and 121 (docs/re/spells-effects.md "Handlers 73–139"), which need combat slots or the fight and
 /// are not in the emulated fixture: hand-made fights on the player's combat tables.
 /// </summary>
-public class EffectHandlersHoldsTests
+public class EffectHandlersHoldsTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private sealed class Script(params ushort[] values)
     {
@@ -132,5 +132,110 @@ public class EffectHandlersHoldsTests
         var charm = EffectHandlers.FindEffect(b, 0x0B)!;
         Assert.Equal(0x8C + 0x20, charm[3]); // the charm handler's first call adds 0x20 + hostile × 64 (0 here)
         Assert.Equal(1, b[FightRules.Hostile]);
+    }
+
+    /// <summary>
+    /// Original bug, fixed (docs/re/original-bugs.md "held for good"): the holding attack puts 0x3A on the victim without
+    /// an end and only the holder's own record takes it off, at its death or its next action. A fight that ends before
+    /// that leaves it: movement 0 in every later fight. The end of the fight takes it off, however it ends.
+    /// </summary>
+    [PorTheory]
+    [InlineData("victim fled", CreatureStatus.Fled, false)]
+    [InlineData("victim down when it ends", CreatureStatus.Dying, false)]
+    [InlineData("holder fled", CreatureStatus.Okay, false)]
+    [InlineData("party destroyed", CreatureStatus.Dead, false)]
+    [InlineData("duel", CreatureStatus.Okay, true)]
+    public void A_held_member_is_free_again_after_the_fight(string how, CreatureStatus status, bool duel)
+    {
+        var (fight, fx, a, b) = Setup(new Script());
+        EffectHandlers.AddEffect(a, 77, 0, 0xFF, false);
+        fx.CallHandler(77, a, EffectHandlers.FindEffect(a, 77), false);
+        output.WriteLine(how);
+        if (how == "holder fled")
+        {
+            a[CombatRules.InPlay] = 0;
+            a[CombatRules.Status] = (byte)CreatureStatus.Fled;
+        }
+        b[CombatRules.InPlay] = (byte)(status == CreatureStatus.Okay ? 1 : 0);
+        b[CombatRules.Status] = (byte)status;
+        Assert.NotNull(EffectHandlers.FindEffect(b, AfterCombat.HeldEffect)); // left over, as the program leaves it
+        EffectHandlers.AddEffect(b, 0x12, 100, 0, false);                      // another effect stays
+
+        var memory = new EclMemory { Party = new EclParty { CurrentIndex = 0 } };
+        memory.Party.Members.AddRange([b, a]);
+        var state = new EncounterState { Duel = duel };
+        state.NotParty.Add(a);
+        EncounterHost.WriteCell(memory, AfterCombat.PartySize, 1);
+        new AfterCombat(memory, state, _ => 0, []).Run();
+        Assert.Null(EffectHandlers.FindEffect(b, AfterCombat.HeldEffect));
+        Assert.NotNull(EffectHandlers.FindEffect(b, 0x12));
+    }
+
+    /// <summary>Saves and characters from before the fix are freed on loading; nothing in the game's data gives 0x3A
+    /// for a reason: no monster, no spell (the holding attacks alone do).</summary>
+    [PorFact]
+    public void Loading_frees_a_held_member_and_nothing_else_in_the_game_gives_the_effect()
+    {
+        var content = PorData.Open();
+        var spells = content.Program()!.Spells()!;
+        Assert.DoesNotContain(Enumerable.Range(1, SpellTable.Count), i => spells[i].Effect == AfterCombat.HeldEffect);
+        for (int disk = 1; disk <= 8; disk++)
+            for (int id = 0; id < 256; id++)
+                Assert.DoesNotContain(content.Monster(disk, (byte)id)?.Effects ?? [], e => e[0] == AfterCombat.HeldEffect);
+
+        var tmp = Directory.CreateTempSubdirectory("goldbox-held-");
+        try
+        {
+            var doc = GoldBox.Data.Module.Por.PorEngineSave.FromFolders(File.ReadAllBytes(content.Find("SAVGAMA.DAT")!), "SAVGAMA.DAT",
+                GoldBox.Data.Module.Por.PorEngineSave.Identity(content), content.LoadBlock, [content.Root]);
+            var c = GoldBox.Data.Module.Por.PorEngineSave.Character(doc.Party![0]);
+            int effects = c.Effects.Count;
+            EffectHandlers.AddEffect(c, AfterCombat.HeldEffect, 0, 0xFF, false);
+            EffectHandlers.AddEffect(c, AfterCombat.HeldEffect, 0, 0xFF, false);
+            doc.Party[0] = GoldBox.Data.Module.Por.PorEngineSave.Character(c, "A");
+            var path = Path.Combine(tmp.FullName, "a.json");
+            GoldBox.Data.Module.Por.PorEngineSave.Write(path, doc);
+            var player = new PorPlayer(new ScriptedEclHost { StopWhenInputMissing = true },
+                new ScriptedEncounterUi { StopWhenInputMissing = true }, new RecordingCombatRunner(), new ScriptedAreaUi());
+            var g = PorGame.LoadAtPartyMenu(content, PorViewArt.Load(content), path, player, 1);
+            Assert.Equal(effects, g.Memory.Party!.Members[0].Effects.Count);
+            Assert.Null(EffectHandlers.FindEffect(g.Memory.Party.Members[0], AfterCombat.HeldEffect));
+
+            var roster = new PorRoster(tmp.FullName);
+            roster.Save(c, null);
+            Assert.Equal(effects, roster.Load(c.Name)!.Effects.Count);
+        }
+        finally
+        {
+            tmp.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>Mirror Image takes a weapon hit (original bug, fixed: docs/re/original-bugs.md): 1d(images + 1) above 1
+    /// costs an image and the damage is 0; 1 is a hit on the caster; the last image takes the effect with it.</summary>
+    [PorFact]
+    public void Mirror_Image_takes_weapon_hits()
+    {
+        // each hit: 1d6 damage, then 1d(images + 1)
+        var (fight, fx, a, b) = Setup(new Script(4, 1, 4, 0, 4, 1, 4));
+        a[FightRules.DamageDice + 1] = 1;
+        a[FightRules.DamageSides + 1] = 6;
+        EffectHandlers.AddEffect(b, 0x1C, 20, 2, false);
+        int Hit() => FightRules.WeaponDamage(a, b, 1, false, fight.State, fight.Random, fx);
+        Assert.Equal(0, Hit());
+        Assert.Equal(1, EffectHandlers.FindEffect(b, 0x1C)![3]);
+        Assert.Equal(5, Hit());
+        Assert.Equal(1, EffectHandlers.FindEffect(b, 0x1C)![3]);
+        Assert.Equal(0, Hit());
+        Assert.Null(EffectHandlers.FindEffect(b, 0x1C));
+        Assert.Equal(5, Hit());
+        // an area spell passes the images, as in the program
+        (fight, fx, a, b) = Setup(new Script(1));
+        EffectHandlers.AddEffect(b, 0x1C, 20, 2, false);
+        fx.Cells.Spell = 0x33;
+        fx.Cells.MultiTarget = 1;
+        fight.State.PendingDamage = 9;
+        fx.CallHandler(0x1C, b, EffectHandlers.FindEffect(b, 0x1C), false);
+        Assert.Equal(9, fight.State.PendingDamage);
     }
 }

@@ -1058,6 +1058,9 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         return [];
     };
 
+    /// <summary>The player option that keeps the experience above one level when a character trains.</summary>
+    public Func<bool> KeepTrainingExperience { get; init; } = () => PartyQol.KeepTrainingExperience;
+
     /// <summary>
     /// The training hall (PROGRAM 0, 0x19AE0; docs/re/training.md): its menu over the party, Train Character with
     /// Core's rules, View and Save as in camp; DS:49F3 is 0 meanwhile (saved as such), then the area view returns.
@@ -1071,6 +1074,7 @@ public sealed partial class ClientPlayer(ScriptRunner runner, Func<EclMemory> me
         var hall = new HallState();
         var context = new HallContext
         {
+            Visit = new(KeepTrainingExperience),
             Camp = new CampContext
             {
                 Trade = camp.Trade, State = camp.State, Spells = camp.Spells, Rest = camp.Rest, Memory = camp.Memory,

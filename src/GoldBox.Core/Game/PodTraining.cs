@@ -156,16 +156,17 @@ public sealed class PodTraining
     /// class's level after next and every held class's next level, when the experience reaches it); at the start menu
     /// (<paramref name="creating"/> false) the class with the highest next threshold (read at the <b>last held
     /// class's</b> level, as the program) joins again with its cap; the cut to the cap; no raise: DS:AE84 and, at the
-    /// start menu, the not-enough-experience refusal.
+    /// start menu, the not-enough-experience refusal. <paramref name="counted"/>: the experience to go by
+    /// (<see cref="TrainingVisit.Counted"/>; null: the record's).
     /// </summary>
-    public Checked Check(EclCharacter c, bool creating)
+    public Checked Check(EclCharacter c, bool creating, int? counted = null)
     {
         var r = c.Record;
         if (r[0x1ED] != 0)
             return new(Refusal.NotConscious, 0, false);
         byte raise = 0, last = 0;
         int cap = 0;
-        int xp = RecordXp(r);
+        int xp = counted ?? RecordXp(r);
         for (int k = 0; k < 7; k++)
         {
             byte level = r[0x151 + k];
@@ -239,14 +240,17 @@ public sealed class PodTraining
     /// level rose or the ranger is above 8, and the ranger / paladin effects (0x69 / 8) added again when a dual-classed
     /// human's new class passed the old (<see cref="DualClassActive"/>); then the hit points <see cref="HitPoints"/>
     /// when 0x139 &lt; 0x138, and 0x1EC := <see cref="CanTrain"/>. Returns the checks' answer and whether the level-up ran.
+    /// <paramref name="visit"/>: the visit, whose option keeps the experience above the cap (null: it is cut on Yes).
     /// </summary>
     public (Checked Checked, bool Trained) Train(EclCharacter c, bool creating, Func<int, int> random,
-        Action<EclCharacter> classRecalc, IPodTrainingCalls? calls)
+        Action<EclCharacter> classRecalc, IPodTrainingCalls? calls, TrainingVisit? visit = null)
     {
         var r = c.Record;
         if (!creating && (calls is null || !calls.Gate()))
             return (new(Refusal.None, 0, false), false);
-        var check = Check(c, creating);
+        visit ??= new();
+        int counted = visit.Counted(c);
+        var check = Check(c, creating, counted);
         if (check.Refusal != Refusal.None)
         {
             calls?.Refused(check.Refusal); // the status refusal is said in Create too
@@ -261,8 +265,7 @@ public sealed class PodTraining
                 return (check, false);
             calls.Congratulated();
         }
-        if (check.Cap > 0)
-            SetXp(r, check.Cap); // the cut, only now that the character trains (CutBeforeQuestion false)
+        visit.Cut(c, check.Cap); // only now that the character trains (CutBeforeQuestion false), unless it is kept
         byte count = 0;
         byte mage = r[0x156];
         r[0x17B] = 0;
@@ -300,6 +303,8 @@ public sealed class PodTraining
         if (r[0x139] < r[0x138])
             HitPoints(c, count, mask, random);
         r[0x1EC] = CanTrain(r) ? (byte)1 : (byte)0;
+        if (!creating)
+            visit.Done(c, check.Cap, counted);
         return (check, true);
     }
 

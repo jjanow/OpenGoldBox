@@ -109,6 +109,7 @@ public static class CotabImporter
             if (save.Script.MatchesModule == false)
                 report.Notes.Add($"{file}: its script {save.Script.Key.Id} differs from scripts/0/{save.Script.Key.Id}.ecl (the saved copy wins on load)");
         }
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 

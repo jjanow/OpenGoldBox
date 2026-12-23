@@ -62,6 +62,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         (GameAction.CombatInfo, "FIGHT: INFO"),
         (GameAction.PartyInfo, "PARTY HUD PAGE"),
         (GameAction.SaveAnywhere, "SAVE ANYWHERE"),
+        (GameAction.ShareCoins, "SHARE COINS"),
         (GameAction.Journal, "JOURNAL"),
     ];
 
@@ -76,6 +77,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         .. Journal is null ? Array.Empty<string>() : ["OPEN JOURNAL"],
         .. Characters is null ? Array.Empty<string>() : ["CHARACTER MANAGER"],
         .. PartyTools is null ? Array.Empty<string>() : ["PARTY TOOLS"],
+        .. ShareCoins is null ? Array.Empty<string>() : ["SHARE COINS NOW"],
         .. SaveGame is null ? Array.Empty<string>() : ["SAVE GAME"],
         "KEY REMAP" + (KeyRemapCount is > 0 and var n ? $" ({n})" : ""), "RESET TO DEFAULTS",
         .. MainMenu is null ? Array.Empty<string>() : [MainMenuLabel],
@@ -122,12 +124,18 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     /// <summary>Opens the party tools (<see cref="PartyToolsScreen"/>, the GBC cheats, when any is on); null: no such row.</summary>
     public Func<IScreen>? PartyTools { get; init; }
 
+    /// <summary>Changes the party's coins to the best kind and shares them (<see cref="CoinsScreen"/>); null: no such row.</summary>
+    public Func<IScreen?>? ShareCoins { get; init; }
+
     /// <summary>QoL SAVE ANYWHERE (docs/saves-qol.md): the SAVE GAME row closes this screen and saves; null: no such row.</summary>
     public Action? SaveGame { get; init; }
 
     /// <summary>Index in <see cref="Extra"/> of the PARTY TOOLS row, or -1.</summary>
     private int PartyToolsExtra => PartyTools is null ? -1 : FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1)
         + (Characters is null ? 0 : 1);
+
+    /// <summary>Index in <see cref="Extra"/> of the SHARE COINS NOW row, or -1.</summary>
+    private int ShareCoinsExtra => ShareCoins is null ? -1 : FirstFixedExtra - (SaveGame is null ? 1 : 2);
 
     /// <summary>Index in <see cref="Extra"/> of the SAVE GAME row (just above KEY REMAP), or -1.</summary>
     private int SaveGameExtra => SaveGame is null ? -1 : FirstFixedExtra - 1;
@@ -154,7 +162,7 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
     /// <summary>Index in <see cref="Extra"/> of KEY REMAP, just above RESET TO DEFAULTS (after the art, word, sound, options and character
     /// manager rows).</summary>
     private int FirstFixedExtra => FirstToggle + (Options is null ? 0 : 1) + (Journal is null ? 0 : 1) + (Characters is null ? 0 : 1)
-        + (PartyTools is null ? 0 : 1) + (SaveGame is null ? 0 : 1);
+        + (PartyTools is null ? 0 : 1) + (ShareCoins is null ? 0 : 1) + (SaveGame is null ? 0 : 1);
 
     /// <summary>The start word being typed (null: not editing).</summary>
     private CharGrid? _grid;
@@ -389,6 +397,13 @@ public sealed class ControlsScreen(TextFont font, IScreenHost host, ClientArt? a
         if (PartyTools is { } tools && _selected - Rows.Length == PartyToolsExtra)
         {
             host.Push(tools());
+            input.Swallow();
+            return;
+        }
+        if (ShareCoins is { } coins && _selected - Rows.Length == ShareCoinsExtra)
+        {
+            if (coins() is { } shared)
+                host.Push(shared);
             input.Swallow();
             return;
         }

@@ -17,6 +17,7 @@ public sealed class PodRulesCheck(byte[] ds) : DualClassRulesCheck(ds)
 {
     private readonly PodTraining _training = new(ds);
     private readonly PodRecalc _recalc = new(ds);
+    private readonly PodRecalc _program = new(ds) { ThiefDexAsProgram = true };
 
     /// <summary>The check on a PoD game folder or imported module; null when the program's tables are not there.</summary>
     public static PodRulesCheck? For(IGameContent content) => PodProgram.SegmentFor(content) is { } ds ? new PodRulesCheck(ds) : null;
@@ -49,7 +50,7 @@ public sealed class PodRulesCheck(byte[] ds) : DualClassRulesCheck(ds)
     {
         static byte[]? Joined(IReadOnlyList<byte[]> records) => records.Count == 0 ? null : [.. records.SelectMany(x => x)];
         EclCharacter Load(bool faithful) => PodMemberLoad.Member(
-            new PodMemberFiles("", [.. n.Record], Joined(n.Items), Joined(n.Effects)), _recalc, 0, faithful);
+            new PodMemberFiles("", [.. n.Record], Joined(n.Items), Joined(n.Effects)), faithful ? _program : _recalc, 0, faithful);
         return [Load(true), Load(false)];
     }
 }

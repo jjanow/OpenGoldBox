@@ -101,6 +101,7 @@ public sealed partial class PorGame
         var load = g.SotsbLoad = sg.ApplyTo(g.Vm, read);
         RestoreWideHp(g, savePath);
         g.SotsbLoaded = true;
+        g.FindSotsbVault(read, savePath, player.OwnSaves);
         if (g.Memory.Party?.Members.Count is var n && n < sg.PartyFileStems.Count)
             g.Vm.Diagnostics.Add($"load: {sg.PartyFileStems.Count - n} of the save's {sg.PartyFileStems.Count} members not found " +
                                  "(their .SAV files are not beside the save or in the content's save folder)");
@@ -127,6 +128,7 @@ public sealed partial class PorGame
     {
         var g = new PorGame(content, art, player, seed);
         player.Qol?.NewGame();
+        g.SotsbVaultFile = SotsbVault.Write([], []); // a new game has an empty vault of its own
         var m = g.Memory;
         // raw stores, as tpov_00a1:07c2 makes them; the level word $4CF4 (the program's 2, VETERAN) is the module's
         // difficulty.default (s207; VETERAN for the shipped game), the word being the level's own number 0-4
@@ -191,13 +193,63 @@ public sealed partial class PorGame
         }
     }
 
+    /// <summary>
+    /// The party's vault now (<see cref="SotsbVault"/>'s file). The program keeps one <c>vault.dat</c> for every save, so a reload
+    /// lost or doubled what was moved since; here it belongs to the game: a load brings its save's, <see cref="SaveSotsb"/>
+    /// writes it, a new game starts with an empty one. Null only while a <c>vault.dat</c> is there and cannot be read: a save
+    /// then holds no vault, so a later load looks for the file again.
+    /// </summary>
+    public byte[]? SotsbVaultFile { get; set; }
+
+    private string[] _sotsbVaultFolders = [];
+
+    /// <summary>
+    /// The vault of a load: the one the save holds (<paramref name="read"/>; for an original save the <c>vault.dat</c> beside
+    /// it), else, for a save made before the vault was part of it, the <c>vault.dat</c> in the save's folder or the player's
+    /// save folder. That file is never changed or removed: each old save picks it up on its first load and keeps its own
+    /// vault from its next save on.
+    /// </summary>
+    private void FindSotsbVault(Func<string, byte[]?> read, string savePath, string? ownSaves)
+    {
+        SotsbVaultFile = read(SotsbVault.FileName);
+        if (SotsbVaultFile is not null)
+            return;
+        _sotsbVaultFolders = [.. new[] { Path.GetDirectoryName(Path.GetFullPath(savePath)), ownSaves }.OfType<string>().Distinct()];
+        SotsbVaultNow();
+    }
+
+    /// <summary>The vault's pool and items, or null when its old <c>vault.dat</c> is there but cannot be read (the vault must not
+    /// open then: what is in the file would be lost).</summary>
+    public (uint[] Pool, List<byte[]> Items)? SotsbVaultNow()
+    {
+        if (SotsbVaultFile is null)
+            try
+            {
+                // the name in any case: a DOS folder copied to Linux has VAULT.DAT
+                SotsbVaultFile = _sotsbVaultFolders.Where(Directory.Exists).SelectMany(d => Directory.EnumerateFiles(d))
+                    .Where(f => Path.GetFileName(f).Equals(SotsbVault.FileName, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(f => Path.GetFileName(f) != SotsbVault.FileName) // ours, written last, before a copied one
+                    .FirstOrDefault() is { } path
+                    ? File.ReadAllBytes(path) : SotsbVault.Write([], []);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Vm.Diagnostics.Add("vault: " + e.Message);
+                return null;
+            }
+        return SotsbVault.Read(SotsbVaultFile);
+    }
+
     /// <summary>SotSB's save writer (<see cref="SotsbSaveGame.Build"/>) on this game: slot <paramref name="letter"/>,
     /// DS:67EB / 67ED, pictures and animation on (<see cref="EclMemory.CotabPicturesOn"/> / <see
     /// cref="EclMemory.CotabAnimationOn"/>: 1 from start-up, the load's $4BFF after one) and the wall-set slots as they
-    /// are.</summary>
-    public SotsbSaveFiles SaveSotsb(char letter) =>
-        SotsbSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, Memory.CotabPicturesOn, Memory.CotabAnimationOn,
+    /// are, with the vault (<see cref="SotsbVaultFile"/>) among the files.</summary>
+    public SotsbSaveFiles SaveSotsb(char letter)
+    {
+        var files = SotsbSaveGame.Build(Memory, Memory.Party ?? new EclParty(), letter, Memory.CotabPicturesOn, Memory.CotabAnimationOn,
             Art.WallCache.Slots);
+        return SotsbVaultFile is { } vault ? files with { Files = [.. files.Files, (SotsbVault.FileName, vault)] } : files;
+    }
 
     /// <summary>
     /// The camp menu's Save (<c>tpov_00e1:30df</c>, key S): the save count $4C3C + 1; past 29 the program asks its

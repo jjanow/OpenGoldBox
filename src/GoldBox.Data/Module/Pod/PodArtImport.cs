@@ -186,6 +186,13 @@ public static class PodArtImport
                 throw new FormatException($"{jsonPath}: frame {i} PNG is {w}×{h}, the sidecar says {f.Width}×{f.Height}");
             frames.Add(new PodAnimationFrame((int)(f.Delay ?? 0), px));
         }
+        if (doc.Delta is null) // whole frames (the Dark Queen's): a PoD block holds deltas
+        {
+            var whole = frames[doc.BaseFrame ?? 0].Pixels;
+            for (int i = 0; i < frames.Count; i++)
+                if (i != (doc.BaseFrame ?? 0))
+                    frames[i] = frames[i] with { Pixels = [.. frames[i].Pixels.Zip(whole, (a, b) => (byte)(a ^ b))] };
+        }
         var f0 = doc.Frames[0];
         return new PodAnimation(f0.Width, f0.Height, f0.X, f0.Y, colours, doc.BaseFrame ?? 0, doc.LoopFrame ?? 0, frames);
     }
@@ -201,6 +208,7 @@ public static class PodArtImport
             FormatStill => ReadStill(doc, jsonPath).Encode(),
             FormatAnimation => ReadAnimation(doc, jsonPath).Encode(),
             FormatFont => FontBlock(doc, rel),
+            Dqk.DqkArtImport.FormatParts => Dqk.DqkArtImport.Block(doc, jsonPath),
             _ => throw new FormatException($"{jsonPath}: not a PoD art document (format {doc.Format ?? "null"})"),
         };
     }
@@ -221,10 +229,13 @@ public static class PodArtImport
         int first = range[0], count = range[1] - range[0] + 1;
         var path = doc.Animation ? FramePath(rel, true, 0) : rel + ".png";
         firstPng = File.Exists(path) ? File.ReadAllBytes(path) : null;
-        var rgb = firstPng is null ? null : PodColours.Rgb6From(IndexedPng.Palette(firstPng), first, count);
+        var rgb = firstPng is null ? null
+            : doc.PaletteBits == 8 ? [.. IndexedPng.Palette(firstPng).AsSpan(first * 3, count * 3).ToArray().Select(v => (byte)(v >> 2))]
+            : PodColours.Rgb6From(IndexedPng.Palette(firstPng), first, count);
         if (rgb is null)
             throw new FormatException($"{jsonPath}: the PNG palette does not hold 6-bit colours {first}–{range[1]}");
         var ega = doc.EgaFallback ?? throw new FormatException($"{jsonPath}: no egaFallback");
-        return new PodColours(first, count, rgb, PodColours.RemapOf(ega), doc.PaletteTail ?? []);
+        return new PodColours(first, count, rgb, PodColours.RemapOf(ega),
+            doc.PaletteTail ?? new byte[doc.Animation ? 4 : PodStill.TailLength(first, count)]);
     }
 }

@@ -166,6 +166,7 @@ public sealed partial class SotsbSpellProgramTests
         var fx = new EffectHandlers(rng.Next, kit.Names)
         {
             Cotab = true, Sotsb = true, SotsbSpellTable = kit.SotsbSpellBytes, SotsbClassLevels = kit.SotsbClassLevels,
+            HealWrapsAsProgram = true, // the maximum HP rebuilt from the rolled ones, as the program
             SotsbHammerAsProgram = true, // 28's handler 0x17 as the program runs it (the hammer never readied)
         };
         var spells = new FightSpells(kit.Spells, fx, rng.Next)

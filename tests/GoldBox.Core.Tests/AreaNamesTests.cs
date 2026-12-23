@@ -3,6 +3,7 @@ using GoldBox.Core.Tests.Support;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Cok;
 using GoldBox.Data.Module.Dkk;
+using GoldBox.Data.Module.Dqk;
 using GoldBox.Data.Module.Pod;
 using GoldBox.Data.Games;
 
@@ -32,7 +33,7 @@ public sealed class AreaNamesTests
         foreach (var (named, unnamed) in new[]
                  {
                      (PodAreaNames.Scripts, PodAreaNames.Unnamed), (CokAreaNames.Scripts, CokAreaNames.Unnamed),
-                     (DkkAreaNames.Scripts, DkkAreaNames.Unnamed),
+                     (DkkAreaNames.Scripts, DkkAreaNames.Unnamed), (DqkAreaNames.Scripts, DqkAreaNames.Unnamed),
                  })
         {
             Assert.All(named.Values, n => Assert.InRange(n.Length, 1, 19));
@@ -73,5 +74,15 @@ public sealed class AreaNamesTests
         Assert.Equal("DARGAARD KEEP MAP 97", module.MapPlace(97));
         Assert.Null(module.MapPlace(80)); // Cerberus and Dulcimer share the map
         Assert.Null(module.MapPlace(83)); // four places
+    }
+
+    [DqkFact]
+    public void Dark_queens_areas_are_named()
+    {
+        var (dir, _) = TestImportCache.Import("dqk-module", DqkData.Dir!, importer: (g, o) => DqkImporter.Import(g, o));
+        Check(dir, DqkData.Open().Library("ECL.GLB")!.Ids, DqkAreaNames.Scripts, DqkAreaNames.Unnamed);
+        var module = GameModule.OpenContent(dir);
+        Assert.Equal("HIZDEN", module.MapPlace(18));
+        Assert.Null(module.MapPlace(4));
     }
 }

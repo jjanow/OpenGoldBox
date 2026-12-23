@@ -230,6 +230,10 @@ PorFamilyModule? module = null;
 // The game this run plays, its saves folder and family of flows (ModuleShell).
 var shell = ModuleShell.Of((GameProfile?)null);
 PorViewArt? menuContent = null;
+// The journal entry from the player's own PDF (docs/journal.md): the game's id (null: a module of no known game, no
+// printed journal) and, once the game is known, its reader.
+string? journalGame = null;
+GoldBox.Client.Paper.JournalReader? journalReader = null;
 GoldBox.Core.Explore.TextFont? podTextFont = null; // PoD's 8X8D0 font once a PoD game runs (PodScreenFor)
 byte[]? amigaIconPairs = null; // the Amiga program's icon pair bytes, for the character manager's DOS ⇄ Amiga moves
 PorProgramData? menuProgram = null;
@@ -252,7 +256,10 @@ if (showMainMenu)
     // The main menu: no game loaded.
 }
 else if (pod is not null)
+{
     shell = ModuleShell.Of(GameProfiles.Pod);
+    journalGame = GameProfiles.Pod.Id;
+}
 else if (options.ModuleDirectory is null && (string.IsNullOrWhiteSpace(gameDir) || !Directory.Exists(gameDir)))
     problem = string.IsNullOrWhiteSpace(gameDir) ? "Game folder not set" : $"Game folder {gameDir} not found";
 else
@@ -287,6 +294,7 @@ else
         IGameContent content = options.Unplayable ? GameModule.OpenContent(moduleDir) : GameModule.Open(moduleDir);
         Console.Error.WriteLine($"content: {content.Origin}");
         shell = ModuleShell.Of(content.Game);
+        journalGame = content.Game?.Id;
         // The game's own wiring: Curse's (CotabModule), SotSB's (SotsbModule), PoR's.
         var family = PorFamilyModule.For(shell, content, options, gameDir, gameFolderIsSotsb, CotabProgram);
         module = family;
@@ -387,7 +395,7 @@ else
         var who = new PorPlayer(player, player, player, player, FightMenu: player.Chooser, QuickFight: true, Qol: player.Qol,
             Difficulty: () => settings.DifficultyFor(player.Features), // never null: none chosen or not allowed reads as the module's default
             ConfigureVm: family.ConfigureVm,
-            KeepCastSpells: ShellStandards.KeepCast(player.Features)); // rest re-memorising, the game's own state (step 18c)
+            KeepCastSpells: ShellStandards.KeepCast(player.Features), OwnSaves: ownSaves); // rest re-memorising, the game's own state (step 18c)
         // The game seeds its generator from the DOS clock at start-up.
         uint seed = options.Seed ?? (uint)Environment.TickCount64;
         GoldBox.Data.Por.PorGame.CombatSeed = options.CombatSeed;
@@ -521,6 +529,8 @@ async Task InstallUpdate(GoldBox.Client.Updates.UpdateRelease release, IProgress
 }
 // The phase 6 QoL options (docs/qol-plan.md), one group per lane, on the controls screen's OPTIONS page
 // (OptionGroups.Build; each lane adds its group there).
+if (journalGame is not null)
+    journalReader = new GoldBox.Client.Paper.JournalReader(settings, journalGame, options.ModuleDirectory is null ? gameDir : null);
 IReadOnlyList<OptionGroup> optionGroups = OptionGroups.Build(settings, new OptionHooks
 {
     Animation = s =>
@@ -817,7 +827,9 @@ IScreen PodScreenFor(PodModule p, IScreenHost host, string? save)
         },
         Automap = () => podMap.On ? new AutomapScreen(podMap, g, podFont, host) { Debug = debug } : null,
         AutomapOn = () => podMap.On,
-        Journal = () => new JournalScreen(podFont, host, podPlayer.Journal),
+        Journal = () => new JournalScreen(podFont, host, podPlayer.Journal, journalReader),
+        ShareCoins = () => g.Memory.Party is { } coinParty ? new CoinsScreen(podFont, host, coinParty, podPlayer.Resources,
+            c => { if (g.Recalc is { } r) GoldBox.Core.Game.PodPartyTools.Recalculate(c, r, g.PartyModifier); }, podPlayer.RefreshRoster) : null,
         DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, podFont, host) : null,
         DebugMonitorOn = () => debug.On,
         Info = new InfoPanels(podFont, host, podPlayer.Resources, () => settings.PartyHud)
@@ -874,7 +886,9 @@ ExploreScreen NewExplore(PorGame g, char letter, IScreenHost host) => new(g, pla
     CotabMenu = module?.MenuAfter(g, host, () => NewMenu(host)),
     Automap = () => automap?.On == true ? new AutomapScreen(automap, g, g.Art.Font, host, clientArt?.Overland) { Debug = debug } : null,
     AutomapOn = () => automap?.On == true,
-    Journal = () => player is not null ? new JournalScreen(g.Art.Font, host, player.Journal) : null,
+    Journal = () => player is not null ? new JournalScreen(g.Art.Font, host, player.Journal, journalReader) : null,
+    ShareCoins = () => player is not null && g.Memory.Party is { } coinParty ? new CoinsScreen(g.Art.Font, host, coinParty, player.Resources,
+        module?.WatchRecalc(player.Game()), player.RefreshRoster) : null,
     // The quick menu's DEBUG MONITOR (held Back): the same monitor as Ctrl+D / Guide, listed only with DEBUG TOOLS on.
     DebugMonitor = () => debug.On ? new EclMonitorScreen(debug, g.Art.Font, host) : null,
     DebugMonitorOn = () => debug.On,
@@ -1046,6 +1060,15 @@ window.Hotkeys.Add((top, input) =>
     window.Push(UpdateScreenFor(menuContent?.Font ?? game?.Art.Font ?? podTextFont ?? MainMenuScreen.Font, window, done.Result));
     return true;
 });
+// The journal entry the game has just named, from the player's PDF (docs/journal.md "The entry from the PDF").
+if (journalReader is not null)
+{
+    var offer = new JournalOffer(() => player?.Journal, journalReader);
+    GoldBox.Core.Explore.TextFont JournalFont() => game?.Art.Font ?? menuContent?.Font ?? podTextFont ?? MainMenuScreen.Font;
+    window.FrameNotes.Add((top, frame, input) => offer.Draw(top, frame, input, JournalFont()));
+    window.Hotkeys.Add((top, input) => offer.Take(top, input, window, JournalFont()));
+    journalReader.Open(); // looked for now, so the first entry named is offered at once
+}
 window.Input.ToggleSound = () =>
 {
     soundSetting.ToggleMute();
@@ -1057,5 +1080,6 @@ if (player is not null)
     player.Quit = window.Exit;
 window.Run();
 runner.Dispose();
+journalReader?.Dispose();
 audio?.Dispose();
 return problem is null ? 0 : 1;

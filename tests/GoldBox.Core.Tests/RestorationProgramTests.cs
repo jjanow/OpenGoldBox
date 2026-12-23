@@ -33,7 +33,9 @@ public class RestorationProgramTests
     private static readonly Lazy<(SpellTable Table, int[] Xp, LevelStatsTables Levels)> Program = new(() =>
     {
         var p = PorProgram.Open(PorData.Open())!;
-        return (PorSpellData.Spells(p)!, PorSpellData.ExperienceTable(p)!, PorSpellData.LevelTables(p)!);
+        var levels = PorSpellData.LevelTables(p)!;
+        levels.ThiefDexAsProgram = true; // two mistyped entries, mended in play (original-bugs.md)
+        return (PorSpellData.Spells(p)!, PorSpellData.ExperienceTable(p)!, levels);
     });
 
     /// <summary>Runs spell 56 on <paramref name="target"/> with the seams wired as the game wires them; the program's

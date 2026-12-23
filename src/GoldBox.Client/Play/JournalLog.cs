@@ -108,13 +108,42 @@ public sealed partial class JournalLog
             return;
         foreach (var (at, kind, number) in Find(_message))
         {
-            if (!_taken.Add(at) || _entries.Any(e => e.Kind == kind && e.Number == number) || Where() is not { } place)
+            if (!_taken.Add(at) || Where() is not { } place)
                 continue;
             var entry = new JournalEntry(kind, number, place);
+            Offer(entry);
+            if (_entries.Any(e => e.Kind == kind && e.Number == number))
+                continue;
             _entries.Add(entry);
             Added?.Invoke(entry);
         }
     }
+
+    /// <summary>The items named last, all at one place (a new list each time: the logic thread names them, the window reads).</summary>
+    private volatile IReadOnlyList<JournalEntry> _offered = [];
+
+    private void Offer(JournalEntry entry)
+    {
+        var now = _offered;
+        bool here = now.Count > 0 && SameSquare(now[^1].Place, entry.Place);
+        if (!here)
+            _offered = [entry];
+        else if (!now.Any(e => e.Kind == entry.Kind && e.Number == entry.Number))
+            _offered = [.. now, entry];
+    }
+
+    private static bool SameSquare(JournalPlace a, JournalPlace b) =>
+        (a.Script, a.Map, a.X, a.Y) == (b.Script, b.Map, b.X, b.Y);
+
+    /// <summary>
+    /// The items the game has named here, listed before or not, while the party has not left the square and they were not
+    /// read (<see cref="TakeOffer"/>): what the screen offers to show from the player's PDF (docs/journal.md).
+    /// </summary>
+    public IReadOnlyList<JournalEntry> Offered =>
+        _offered is { Count: > 0 } o && Where() is { } place && SameSquare(o[^1].Place, place) ? o : [];
+
+    /// <summary>The offer was taken: none until the game names an item again.</summary>
+    public void TakeOffer() => _offered = [];
 
     /// <summary>PRINTRET: a line break in the message (words either side stay apart).</summary>
     public void NewLine() => _message += "\n";
@@ -132,6 +161,7 @@ public sealed partial class JournalLog
         _entries.Clear();
         if (entries is not null)
             _entries.AddRange(entries);
+        TakeOffer();
         NewMessage();
     }
 

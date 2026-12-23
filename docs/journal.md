@@ -3,7 +3,7 @@
 The Gold Box games send the player to a printed Adventurer's Journal: a text says to read an entry, and the entry's
 text is on paper. The game files hold no journal text, only the numbers the area texts print. The JOURNAL
 keeps a list of those numbers, with where and when the party saw them, so the player can look them up in their own
-printed journal. Decided s234, not built yet: an option that shows the entry in the game from the player's own PDF.
+printed journal, or (s235) read the entry in the game from their own PDF of it ("The entry from the PDF" below).
 
 No original game keeps such a list; it is ours. Gold Box Companion shows journal entries over the game window (by
 number, from the manual PDFs), which is a different thing. Built as an option (off by default); standard since s207
@@ -89,8 +89,43 @@ Controls or a right click go back.
 - Pad: also the JOURNAL entry of the quick menu (hold Back, `qol-plan.md` Lane I "Quick menu"), where F2 would open it.
 - Only on the command line (3D view or overland) with no question pending.
 
+## The entry from the PDF
+
+ALL-Q1, decided s234, built s235. Ours; the project ships no journal text or picture, only where each entry is printed.
+
+- **Options** (OPTIONS, group JOURNAL): JOURNAL PAGES, OFF or ON (the default: without a PDF nothing changes). JOURNAL PDF, for
+  the running game: AUTO, or a file chosen in the folder picker, which then lists PDFs too (`LibraryGame.JournalPdf`).
+  AUTO takes a known journal of this game (2 to 64 MB) from the game's folder, a folder in it or the folder it is in.
+- **The offer:** when a text names an entry, tale or proclamation the PDF has, the frame's top line reads e.g. `F2: READ ENTRY 11`
+  (`RSTICK DOWN` for the pad, `CLICK HERE` for the mouse) while the party stands on that square. The journal key or button or a
+  click on the line opens it, also while the game waits for a key; the game stands still meanwhile. Once read, F2 is the list again.
+- **The list** (F2): with a PDF open a row is chosen (the newest first) and Confirm or a click shows it. Without one, or with the
+  option off, the list is as it was; a named PDF that cannot be used gives its reason below the list.
+- **The page** (`JournalPageScreen`): the entry's pieces one under the other, drawn over the frame's rows 1-23 in the
+  window's own resolution. Up / down or the wheel scroll, PgUp / PgDn, the right stick or a click in the upper or lower half
+  page, Confirm steps the size (as wide as the view; twice that; all of it), left / right pan a large page and else go to
+  the entry before or after, as Home / End (LB / RB) always do, only among entries the game has named. Cancel, F2, or a right click go back.
+- **What cannot be shown** says why in plain words (no PDF, not there, not a PDF, locked, another game's, entry not found, page not drawn) and
+  sends the player to the printed journal by the number.
+
+How an entry is found (`src/GoldBox.Client/Paper/`):
+
+- Known PDFs: `JournalPages.json`, for each its page sizes and, by number, the page and rectangles in points. The twelve known ones
+  are scans of the original booklet and of the 1994 reprint for each of the six games. One is recognised by its number of pages and every
+  page's size (within 0.6 points): a scan's pages all differ a little, and unlike a hash this survives a PDF being saved anew.
+- `tools/scripts/journal_pages.py` builds the table from the text layers' headings and the ink on the pages; what the text layer has
+  wrong or cannot tell (a map over two columns, an entry running round another) is given by hand in `journal_pages.json` beside it.
+  `--check DIR` draws the pieces over the pages.
+- Any other PDF: its text layer is searched for the headings; the page with the heading and the next are shown whole.
+- Not printed, so in no table: entry 13 in Pools of Darkness and in Death Knights. The 1994 reprint of Curse leaves out the last eight lines of entry 51.
+- PDFium draws the pages, on background tasks, at the window's scale, one at a time and none longer wanted; up to 160 MB of pictures are kept.
+
 ## Checked
 
+- The entry from the PDF (s235), Client on Xvfb. PoR's 1988 PDF: the offer, the page and its three sizes, the list, SIZE, BACK and
+  the way back by keyboard, mouse and virtual pad; the picker by each of the three; a file that is no PDF and Curse's journal
+  each gave their message; JOURNAL PAGES OFF gave the plain list; window scales 1, 3 and 5. Curse's 1989 PDF at scale 4: entries
+  over one and two pieces and a tale, from a save with a journal. The Linux and Windows (Wine) release builds opened entry 11.
 - Client on Xvfb (DOS art): a live entry: `--area 2 --at 1,8,E` (block 2, event 23) and Look printed the area's
   ENTRY 11 text; F2 showed `11`, area 2, 1,8 E, day 1 00:10. Closed by pad B, opened by the right stick down, closed
   by a right click, opened by the controls screen's OPEN JOURNAL row (mouse).

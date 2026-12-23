@@ -480,7 +480,8 @@ public sealed partial class PartyMenuFlow
         string HT(string key) => hooks.Texts.TryGetValue(key, out var s) ? s : h.Text[key];
         int hallByte = (_cotabGame?.Memory.Read(CotabStartMenu.HallCell) ?? 0) & 0xFF;
         bool free = _cotabGame?.Memory.EndGameTrainFree ?? false; // DS:8B89, set after the end game
-        var (refusal, mask) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte, free, freeTraining);
+        int counted = Visit.Counted(c);
+        var (refusal, mask, cap) = GoldBox.Characters.CotabTraining.Check(c.Record, ds, hallByte, free, freeTraining, counted);
         if (refusal != GoldBox.Characters.CotabTraining.Refusal.None)
         {
             string key = refusal switch
@@ -520,9 +521,11 @@ public sealed partial class PartyMenuFlow
         }
         // the learn list (tpov_00a7:4d07 -> tpov_00af:347c kind 4 -> tpov_00c2:0a74 mode 4): CotabSpellLists' order and
         // headings over the program's spell table, on the record after the level-up; titled "Spells to Choose"
+        Visit.Cut(c, cap);
         GoldBox.Characters.CotabTraining.Train(c.Record, ds, Random.Next, mask, hooks.Fixes,
             list => HallScreens.Learn(h, c, list, s => ds.S8(GoldBox.Characters.CotabProgram.Spells + s * 16 + 1),
                 CotabLearnRows(c, ds, list), HT("Hall.ToChooseFrom")), free || freeTraining, c);
+        Visit.Done(c, cap, freeTraining ? int.MaxValue : counted);
     }
 
     /// <summary>

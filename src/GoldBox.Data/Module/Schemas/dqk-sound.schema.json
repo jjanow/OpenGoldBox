@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DqkSoundDocument",
+  "type": "object",
+  "properties": {
+    "devices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "integer"
+          },
+          "driver": {
+            "type": "string"
+          },
+          "instruments": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "device",
+          "driver",
+          "files"
+        ]
+      }
+    },
+    "songs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "word": {
+            "type": "integer"
+          },
+          "file": {
+            "type": "integer"
+          },
+          "sequence": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "word",
+          "file",
+          "sequence"
+        ]
+      }
+    },
+    "effects": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "speakerEffects": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

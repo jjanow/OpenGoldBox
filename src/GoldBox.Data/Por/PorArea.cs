@@ -1,5 +1,6 @@
 using GoldBox.Core.Ecl;
 using GoldBox.Core.Explore;
+using GoldBox.Core.Game;
 using GoldBox.Data.Games;
 
 namespace GoldBox.Data.Por;
@@ -98,6 +99,7 @@ public sealed class PorArea
         {
             var party = PorParty.Load(sg, [saveDir, .. content.SaveFolder is { } f ? new[] { f } : []]);
             PorParty.RefreshOnLoad(party, content.Program()?.LevelTables());
+            party.Members.ForEach(AfterCombat.EndHold); // original-bugs.md
             vm.Memory.Party = party;
         }
         catch (Exception e) when (e is IOException or FormatException)

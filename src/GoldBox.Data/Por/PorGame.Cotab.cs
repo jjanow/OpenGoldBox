@@ -82,6 +82,7 @@ public sealed partial class PorGame
         if (problem is not null)
             g.Vm.Diagnostics.Add(problem);
         var load = g.CotabLoad = sg.ApplyTo(g.Vm, read);
+        content.RepairSavedScript(g.Vm.CurrentScript, g.Memory.ScriptArea);
         RestoreWideHp(g, savePath);
         g.CotabPictures = load.Ds4FD7;
         g.CotabAnimation = load.Ds4FD8;

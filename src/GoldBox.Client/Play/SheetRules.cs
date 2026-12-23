@@ -9,7 +9,7 @@ namespace GoldBox.Client.Play;
 /// and Curse's copy, read s18 (name colour START 0x1816, gender 0x9E, race 0x2E, age 0x30, alignment 0xA0, class 0x2F, the
 /// abilities and exceptional strength 0x16, the class levels 0x96.., experience 0xAC, and after the recalculation AC 60 −
 /// 0x111, HP 0x11B / 0x32, THAC0 60 − 0x110, damage 0x115 d 0x117 + 0x119, encumbrance 0x102, movement 0x11C doubled with
-/// effect 0x2A and halved with 0x27, the readied weapon and body armour, status 0x10C); SotSB (<see cref="Sotsb"/>):
+/// Haste 0x27 and halved with Slow 0x2A (the programs: the other way round), the readied weapon and body armour, status 0x10C); SotSB (<see cref="Sotsb"/>):
 /// <c>tpov_0100:0041</c>, read s157 (its own record places and a dual-class human's class line). The names are each game's
 /// tables (<see cref="ClientResources"/>). The page's layout is the shell's (<see cref="ShellSheetPage"/>); the programs'
 /// own pages (CombatSheet, SotsbSheet, the Amiga's) went with the merge.
@@ -64,9 +64,11 @@ public static class SheetRules
         string cls = Or(className(c[CreatureField.Class]), "CLASS " + c[CreatureField.Class]);
         byte move = c[CreatureField.Movement];
         bool dkk = c.Layout == CreatureLayout.Dkk; // Death Knights' recalculation counts the effects in (tpov_00cf:1241)
-        if (!dkk && c.HasEffect(0x2A))
-            move = (byte)(move << 1);
+        // Haste 0x27 doubles, Slow 0x2A halves, as they do to the movement itself (handlers 39 and 42). The programs' pages
+        // have the two the wrong way round: an original bug, fixed (docs/re/original-bugs.md)
         if (!dkk && c.HasEffect(0x27))
+            move = (byte)(move << 1);
+        if (!dkk && c.HasEffect(0x2A))
             move = (byte)(move >> 1);
         byte st = c[CreatureField.Status];
         return new ShellSheet

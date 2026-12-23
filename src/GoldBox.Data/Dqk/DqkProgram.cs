@@ -78,7 +78,7 @@ public sealed class DqkProgram
         (0x2D03D, 0x5D2F), (0x2D070, 0x5D37), (0x2D47D, 0x5D3F),
     ];
 
-    private readonly byte[] _ds;
+    private readonly byte[] _exe, _ds;
 
     /// <summary>The tables' offsets, or null when the program is not v1.1's (another size, or an instruction of
     /// <see cref="Readers"/> is not there).</summary>
@@ -88,6 +88,7 @@ public sealed class DqkProgram
 
     public DqkProgram(byte[] exe)
     {
+        _exe = exe;
         _ds = exe.Length > DataSegment ? exe[DataSegment..] : [];
         if (exe.Length != V11Size)
             return;
@@ -135,4 +136,14 @@ public sealed class DqkProgram
         ? Enumerable.Range(1, ItemWordCount).Select(w => (w, s: Name(o.ItemWords, w))).Where(p => p.s.Length > 0)
             .ToDictionary(p => Cotab.CotabTextCatalog.ItemWordKey + p.w, p => p.s, StringComparer.Ordinal)
         : [];
+
+    /// <summary>The program's texts by key: the item words and <see cref="DqkTextCatalog"/>'s messages and names.</summary>
+    public Dictionary<string, string> Texts()
+    {
+        var texts = ItemWords();
+        if (Offsets is not null)
+            foreach (var (key, s) in DqkTextCatalog.Read(_exe))
+                texts[key] = s;
+        return texts;
+    }
 }

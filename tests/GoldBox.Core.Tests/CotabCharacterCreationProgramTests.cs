@@ -49,7 +49,7 @@ public class CotabCharacterCreationProgramTests
     [OracleFact]
     public void Matches_tpov_00a7_0752_under_emulation()
     {
-        var ds = CotabProgram.Open(CotabData.Dir!);
+        var ds = CotabProgram.Open(CotabData.Dir!).AsProgram(); // the mistyped thief entries kept (oracle)
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();
         int n = 0, saved = 0;
@@ -125,7 +125,7 @@ public class CotabCharacterCreationProgramTests
 
     private static void TrainOracle(string file, bool debug)
     {
-        var ds = CotabProgram.Open(CotabData.Dir!);
+        var ds = CotabProgram.Open(CotabData.Dir!).AsProgram(); // the mistyped thief entries kept (oracle)
         using var doc = JsonDocument.Parse(File.ReadAllText(file));
         var fails = new List<string>();
         int n = 0, trained = 0;
@@ -140,7 +140,7 @@ public class CotabCharacterCreationProgramTests
             var lists = k.GetProperty("lists").EnumerateArray()
                 .Select(l => l.EnumerateArray().Select(x => x.GetInt32()).ToList()).ToList();
             var choices = new Queue<int>(k.GetProperty("choices").EnumerateArray().Select(x => x.GetInt32()));
-            var (refusal, mask) = CotabTraining.Check(r, ds, hall, free, debug);
+            var (refusal, mask, _) = CotabTraining.Check(r, ds, hall, free, debug, cutBeforeQuestion: true); // the program's order
             int questions = 0;
             var shown = new List<List<int>>();
             if (refusal == CotabTraining.Refusal.None)
@@ -192,7 +192,7 @@ public class CotabCharacterCreationProgramTests
     {
         if (ModifyFile is null || !File.Exists(ModifyFile))
             return;
-        var ds = CotabProgram.Open(CotabData.Dir!);
+        var ds = CotabProgram.Open(CotabData.Dir!).AsProgram(); // the mistyped thief entries kept (oracle)
         using var doc = JsonDocument.Parse(File.ReadAllText(ModifyFile));
         var fails = new List<string>();
         int n = 0, kept = 0;

@@ -5,8 +5,8 @@ using static GoldBox.Characters.PorCharacterCodec;
 namespace GoldBox.Characters;
 
 /// <summary>
-/// The Krynn games' character codec, one for Champions of Krynn (<see cref="CokCharacterCodec"/>) and Death Knights
-/// (<see cref="DkkCharacterCodec"/>): every field by the game's <see cref="CreatureLayout"/>, a field the game's record lacks left out.
+/// The Krynn games' character codec, one for Champions of Krynn (<see cref="CokCharacterCodec"/>), Death Knights
+/// (<see cref="DkkCharacterCodec"/>) and The Dark Queen (<see cref="DqkCharacterCodec"/>): every field by the game's <see cref="CreatureLayout"/>, a field the game's record lacks left out.
 /// The terms are Champions' (<see cref="CokCharacterCodec.Races"/> and the others). A field is written only where the document differs
 /// from the bytes, so Encode(Decode(x)) == x.
 /// </summary>
@@ -23,9 +23,26 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
     {
     }
 
+    /// <summary>The base classes of the record's class code, and back.</summary>
+    protected virtual IReadOnlyList<string> ClassesOf(int code) => CokCharacterCodec.ClassesOf(code);
+    protected virtual byte ClassCode(IReadOnlyCollection<string> classes) => CokCharacterCodec.ClassCode(classes);
+
+    /// <summary>The place of a class in the record's level lists, or -1.</summary>
+    protected virtual int LevelSlot(string cls) => CokCharacterCodec.Slot(cls);
+
+    protected virtual string NameIn(byte[] record) => PorCharacterCodec.Name(record);
+    protected virtual void PutName(byte[] record, string name) => WriteName(record, name);
+
+    /// <summary>What the record's item count says.</summary>
+    protected virtual int ItemCount(CharacterDocument c) => c.Items.Count;
+
+    /// <summary>The highest spell id the record can know.</summary>
+    protected virtual int SpellCount => layout.Count(CreatureField.SpellsKnown) - 1;
+    protected virtual bool Knows(byte[] record, int spell) => record[At(CreatureField.SpellsKnown + spell)] != 0;
+    protected virtual void SetKnown(byte[] record, int spell, bool known) => record[At(CreatureField.SpellsKnown + spell)] = (byte)(known ? 1 : 0);
+
     private int RecordSize => layout.RecordSize;
     private int MemorizedSlots => layout.Count(CreatureField.SpellsMemorised);
-    private int SpellCount => layout.Count(CreatureField.SpellsKnown) - 1;
     private int At(CreatureRef f) => layout.Offset(f);
 
     /// <summary>The document's slot lists: cleric, druid, magic-user (the knight's are the cleric's; the third list of the record, which no
@@ -54,15 +71,15 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
         var r = native.Record;
         if (r.Length != RecordSize)
             throw new FormatException($"{game}'s character record is {RecordSize} bytes, this one {r.Length}");
-        var classes = CokCharacterCodec.ClassesOf(r[At(CreatureField.Class)]).Select(c =>
+        var classes = ClassesOf(r[At(CreatureField.Class)]).Select(c =>
         {
-            int s = CokCharacterCodec.Slot(c);
+            int s = LevelSlot(c);
             int former = (sbyte)r[At(CreatureField.LevelsOld + s)];
             return new ClassLevel { Class = c, Level = (sbyte)r[At(CreatureField.Levels + s)], FormerLevel = former != 0 ? former : null };
         }).ToList();
         var known = new List<int>();
         for (int i = 1; i <= SpellCount; i++)
-            if (r[At(CreatureField.SpellsKnown + i)] != 0)
+            if (Knows(r, i))
                 known.Add(i);
         var memorized = new List<int>();
         var pending = new List<int>();
@@ -85,7 +102,7 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
         return new CharacterDocument
         {
             Id = id ?? Guid.NewGuid().ToString(),
-            Name = PorCharacterCodec.Name(r),
+            Name = NameIn(r),
             Gender = CharacterTerms.Name(CharacterTerms.Genders, r[At(CreatureField.Gender)]),
             Race = CharacterTerms.Name(CokCharacterCodec.Races, r[At(CreatureField.Race)]),
             Alignment = CharacterTerms.Name(CharacterTerms.Alignments, r[At(CreatureField.Alignment)]),
@@ -121,9 +138,9 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
             Appearance = new Appearance
             {
                 PortraitHead = Portrait(CreatureField.PortraitHead), PortraitBody = Portrait(CreatureField.PortraitBody),
-                IconHead = r[At(CreatureField.IconHead)], IconBody = r[At(CreatureField.IconBody)],
-                IconSize = r[At(CreatureField.IconSize)],
-                IconColors = [.. r.AsSpan(At(CreatureField.IconColours), 6).ToArray().Select(b => (int)b)],
+                IconHead = Portrait(CreatureField.IconHead) ?? 0, IconBody = r[At(CreatureField.IconBody)],
+                IconSize = Portrait(CreatureField.IconSize) ?? 0,
+                IconColors = layout.Has(CreatureField.IconColours) ? [.. r.AsSpan(At(CreatureField.IconColours), 6).ToArray().Select(b => (int)b)] : [],
             },
             Krynn = r[At(CreatureField.KnightOrder)] == 0 && r[At(CreatureField.Deity)] == 0 && r[At(CreatureField.Robe)] == 0
                 ? null : new KrynnInfo
@@ -141,7 +158,7 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
     {
         var r = c.Native is { } n && n.Format == Format && n.Record.Length == RecordSize ? [.. n.Record] : NewRecord();
         var was = Decode(new NativeCharacter(r, [], []), c.Id);
-        WriteName(r, c.Name);
+        PutName(r, c.Name);
         Put(r, At(CreatureField.Gender), Code(CharacterTerms.Genders, c.Gender, r[At(CreatureField.Gender)]));
         Put(r, At(CreatureField.Race), Code(CokCharacterCodec.Races, c.Race, r[At(CreatureField.Race)]));
         Put(r, At(CreatureField.Alignment), Code(CharacterTerms.Alignments, c.Alignment, r[At(CreatureField.Alignment)]));
@@ -158,9 +175,9 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
         Put(r, At(CreatureField.StrengthExceptionalPermanent), o.StrExc);
         var names = c.Classes.Select(x => x.Class).ToList();
         if (!was.Classes.Select(x => x.Class).SequenceEqual(names))
-            Put(r, At(CreatureField.Class), CokCharacterCodec.ClassCode(names));
+            Put(r, At(CreatureField.Class), ClassCode(names));
         foreach (var cl in c.Classes)
-            if (CokCharacterCodec.Slot(cl.Class) is int s and >= 0)
+            if (LevelSlot(cl.Class) is int s and >= 0)
             {
                 Put(r, At(CreatureField.Levels + s), (byte)(sbyte)cl.Level);
                 Put(r, At(CreatureField.LevelsOld + s), (byte)(sbyte)(cl.FormerLevel ?? 0));
@@ -189,8 +206,8 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
             for (int i = 1; i <= SpellCount; i++)
             {
                 bool k = sp.Known.Contains(i);
-                if (k != (r[At(CreatureField.SpellsKnown + i)] != 0))
-                    r[At(CreatureField.SpellsKnown + i)] = (byte)(k ? 1 : 0);
+                if (k != Knows(r, i))
+                    SetKnown(r, i, k);
             }
             if (!was.Spells!.Memorized.SequenceEqual(sp.Memorized) || !was.Spells.Pending.SequenceEqual(sp.Pending))
             {
@@ -232,13 +249,15 @@ public abstract class KrynnCharacterCodec(CreatureLayout layout, string game) : 
                 Put(r, At(CreatureField.PortraitHead), ap.PortraitHead ?? r[At(CreatureField.PortraitHead)]);
                 Put(r, At(CreatureField.PortraitBody), ap.PortraitBody ?? r[At(CreatureField.PortraitBody)]);
             }
-            Put(r, At(CreatureField.IconHead), ap.IconHead);
             Put(r, At(CreatureField.IconBody), ap.IconBody);
-            Put(r, At(CreatureField.IconSize), ap.IconSize);
-            for (int i = 0; i < 6 && i < ap.IconColors.Count; i++)
+            if (layout.Has(CreatureField.IconHead))
+                Put(r, At(CreatureField.IconHead), ap.IconHead);
+            if (layout.Has(CreatureField.IconSize))
+                Put(r, At(CreatureField.IconSize), ap.IconSize);
+            for (int i = 0; i < 6 && i < ap.IconColors.Count && layout.Has(CreatureField.IconColours); i++)
                 Put(r, At(CreatureField.IconColours + i), ap.IconColors[i]);
         }
-        Put(r, At(CreatureField.ItemCount), c.Items.Count);
+        Put(r, At(CreatureField.ItemCount), ItemCount(c));
         Finish(r, c);
         return new NativeCharacter(r, [.. c.Items.Select(ItemBytes)],
             [.. c.Effects.Select(e => e.Table == Table ? PorCharacterCodec.EncodeEffect(e, Table)

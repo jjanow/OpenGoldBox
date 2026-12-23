@@ -33,6 +33,7 @@ public class LevelStatsProgramTests
     public void Matches_0x2AA87_and_START_0x3AF7_under_emulation()
     {
         var tables = PorSpellData.LevelTables(PorProgram.Open(PorData.Open())!);
+        tables!.ThiefDexAsProgram = true; // two entries are typing errors, mended in play (original-bugs.md)
         Assert.NotNull(tables);
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();
@@ -96,5 +97,23 @@ public class LevelStatsProgramTests
         Assert.Equal(17, n);
         Assert.True(changed > 0);
         Assert.True(fails.Count == 0, string.Join("; ", fails.Take(30)));
+    }
+
+    /// <summary>Dexterity 10's Pick Pockets and Dexterity 16's Open Locks: typing errors of the program's table (-19, -5),
+    /// mended to -10 and +5 (docs/re/original-bugs.md); every other entry is the program's.</summary>
+    [PorFact]
+    public void The_two_mistyped_dexterity_adjustments_are_mended()
+    {
+        var t = PorSpellData.LevelTables(PorProgram.Open(PorData.Open())!)!;
+        var program = PorSpellData.LevelTables(PorProgram.Open(PorData.Open())!)!;
+        program.ThiefDexAsProgram = true;
+        for (int dex = 9; dex <= 18; dex++)
+            for (int skill = 1; skill <= 5; skill++)
+            {
+                int was = program.DexAdjustment(dex, skill);
+                int want = (dex, skill) switch { (10, 1) => -10, (16, 2) => 5, _ => was };
+                Assert.Equal(want, t.DexAdjustment(dex, skill));
+                Assert.Equal((dex, skill) switch { (10, 1) => -19, (16, 2) => -5, _ => was }, was);
+            }
     }
 }

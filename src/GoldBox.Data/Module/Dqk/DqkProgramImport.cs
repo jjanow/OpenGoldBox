@@ -6,8 +6,8 @@ using GoldBox.Data.Module.Sotsb;
 namespace GoldBox.Data.Module.Dqk;
 
 /// <summary>
-/// The program part of DQK's import (docs/re/dqk-program-tables.md): <c>text/en.json</c> (spell names and item words; the
-/// messages are not read yet), the decoded rules files under <c>dqk-1.1</c> and <c>rules/recalc.json</c> (the tables of
+/// The program part of DQK's import (docs/re/dqk-program-tables.md): <c>text/en.json</c> (spell names, item words, messages
+/// and names), the decoded rules files under <c>dqk-1.1</c> and <c>rules/recalc.json</c> (the tables of
 /// <see cref="Windows"/> with no file of their own: creation, level limits, starting kits, spell lists).
 /// </summary>
 public static class DqkProgramImport
@@ -32,7 +32,7 @@ public static class DqkProgramImport
             report.Notes.Add($"{DqkFiles.Program} is not v1.1's: text/en.json and the program's rules tables not written");
             return;
         }
-        var texts = program.ItemWords();
+        var texts = program.Texts();
         ModuleJson.Write(output(TextDocument.RelativePath), new TextDocument
         {
             Strings = new Dictionary<string, string>(texts.OrderBy(kv => kv.Key, StringComparer.Ordinal)),

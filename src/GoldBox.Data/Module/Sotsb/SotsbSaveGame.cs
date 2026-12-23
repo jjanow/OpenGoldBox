@@ -270,6 +270,7 @@ public sealed class SotsbSaveGame
                 e.AsSpan(5, 4).Clear();
                 c.Effects.Add(e);
             }
+        GoldBox.Core.Game.EffectHandlers.RestoreLostMind(c); // before the class pass, which gives spells by Intelligence
         if (vm.SotsbLoadRecalc is { } load)
         {
             load(c);

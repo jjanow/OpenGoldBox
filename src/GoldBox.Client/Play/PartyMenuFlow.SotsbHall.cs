@@ -31,7 +31,7 @@ public sealed partial class PartyMenuFlow
             return false;
         var g = SotsbGame();
         byte hall = (byte)(g.Memory.Read(SotsbStartMenu.HallCell) & 0xFF);
-        tr.Train(c, hall, freeTraining, creating: false, n => Random.Next((ushort)n), recalc.Class, new SotsbHallCalls(this, h, tr));
+        tr.Train(c, hall, freeTraining, creating: false, n => Random.Next((ushort)n), recalc.Class, new SotsbHallCalls(this, h, tr), Visit);
         return true; // the Amiga's h0:df16 ran (a refusal included): its menu steps to the next member (h0:18026)
     }
 

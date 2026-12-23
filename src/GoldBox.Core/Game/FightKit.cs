@@ -185,6 +185,7 @@ public sealed partial class FightKit
             Cok = Cok,
             Dkk = Dkk,
             DkkProgramByte = DkkProgramByte,
+            ArmourItems = fight.Items,
         };
         effects.Attach(fight);
         if (Pod)

@@ -318,7 +318,10 @@ In order (Core `TrainingHall.Check` / `Train`):
    past the decoded rows as the program does) above the experience → skipped (unless cheat); T(L+1) ≤ 0 → skipped;
    else its bits are added into "ok", and when T(L+2) > 0, XP ≥ T(L+2) and T(L+2) above the cap so far, cap :=
    T(L+2) − 1. **A cap above 0 is written into the experience now**, before the hall check and the question (D: a
-   refused fighter's 5000 became 4000).
+   refused fighter's 5000 became 4000). An original bug, fixed (`original-bugs.md`): the engine cuts on Yes only
+   (`TrainingVisit.Cut`), and with the player option KEEP XP WHEN TRAINING (on by default) not at all. The visit then
+   counts only what the program would have left, so nobody rises further in one visit than the program allows; the
+   next visit counts the whole total (every game's hall).
 4. No cheat: (all AND low byte of $6DA8) = 0 → wrong-class message; (ok AND mask) = 0 → not-enough-experience
    message. Trained bits = ok AND mask (ok alone with cheat).
 5. Page: the name (column 4, row 4), the will-become text after it, then for each class with L > 0 whose bits meet the

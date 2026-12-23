@@ -2315,3 +2315,52 @@ Cue words DS:42FE hold 255, 0, 1 ... 14.
 - `[?]` Open: the game does not open in the Client yet, so title, script and cues have no live check. The 25 scripts of v1.10 (`ecl.py dis
   --vm dkk`) send only songs 2-7 (130-135) and effects 2, 4 and 5, so Pools' SOUND handler (2-14 and songs) serves them all; missile type 42 needs its own row in `Fight.CokMissileCue`; the burst's
   fireball and a delayed blast (`EffectHandlers.SotsbBlast` plays the damage cue, which this program never plays) are the fight's.
+
+## 16. The Dark Queen of Krynn DOS v1.1 (P, E)
+
+Addresses are file offsets of DQK.EXE; DS begins at 0x63A20. Oracles on the program's own code: `ail_cpu_oracle.py`,
+`dqk_music_oracle.py`; fixture `dqk/program-v1.1/music.json`; tests `RealModeCpuTests`, `DqkSoundTests`. Not compared with a DOSBox-X
+capture.
+
+### 16.1 Files
+
+| File | What |
+|---|---|
+| `PCSPKR.ADV`, `TANDY.ADV`, `ADLIB.ADV`, `MT32MPU.ADV` | Miles AIL 2.x music drivers: one segment of code with a function table |
+| `PCDQn.XMI`, `TYDQn.XMI`, `ADDQn.XMI`, `RODQn.XMI` (n 1-3) | the songs per device: files 1 and 3 hold one, file 2 six |
+| `INSTR.AD` | the AdLib's instruments, asked for one by one |
+| `SFXDQ.VOC` | 13 effects for the Sound Blaster, each behind a marker 1-13 |
+| `SBDIG.ADV` | the driver that plays them: function 120 finds a marker |
+| `SOUNDS.GLB` | the 13 effects again for the speaker: u16 rate, u32 length (both big-endian), 4-bit samples; nibble order `[?]` |
+
+**Songs** 0-7: file 1, 2, 2, 2, 2, 2, 2, 3 (DS:1F21) and sequence 0, 0, 1, 2, 3, 4, 5, 0 in it (DS:1F31). E: songs 0 and 7 repeat, the
+others end by themselves (1,183 to 2,176 ticks of 1/120 s on the devices run).
+
+**Effects**: Creative 4-bit ADPCM at 7,407, 11,111 or 5,555 Hz. The decoder with the half-step term ends every effect near rest; the
+common one without it drifts away. That is the only evidence for it `[?]`.
+
+### 16.2 The sound unit (0xFEA6, dispatcher 0x10236)
+
+Mode DS:ACD8 (`DQK.CFG` word 2): 0 speaker, 1 Tandy, 2 AdLib, 3 AdLib with Sound Blaster, 4 MT-32, 5 MT-32 with Sound Blaster, 6 none.
+
+| Word | Does |
+|---|---|
+| 0, 1 | sound off, on |
+| 2 | waits for the song's end |
+| 3-15 | effect word - 3 (marker word - 2); a step, 11, becomes 14 or 15 where cell $003A is 3 or 6 |
+| 0x20-0x27 | song 0-7 |
+| 0x28, 0x29 | music off, on |
+| 0xFF | silence |
+
+An effect's word is Death Knights' effect number + 1. The program's own calls: 3 (0x5B996, 0x5C13A), 4 and 5 a message in a fight
+(0x2437E, 0x24372), 6 a fighter goes down (0x2B086, 0x2B137), 7 (0x276C1), 13 a missile (0x27671), 8 a hit (0x261D0, 0x26436), 9
+(0x54923, 0x5B98A), 10 a miss (0x2652F, 0x276FD), 11 a step (0x2560A, 0x43B2A), 12 (0x5B97E), 0x20 the title (0x3872D), 0x27 (0x387E1), 0xFF
+(0x31ADE, 0x31BB1, 0x4B4C6). What 3, 7, 9 and 12 stand for is `[?]`.
+
+### 16.3 Engine
+
+The drivers aren't ported: `RealModeCpu` interprets their 8086 code and `AilMusic` calls their functions in the program's order (100
+describe, 102 start, 150-152 a song's state, 155 and 156 instruments, 170 play, 171 stop, 174 status, 177 volume, 103 at 120 Hz), so each song is
+the driver's own port writes. The speaker, the Tandy and the AdLib feed our chips; the Roland's MIDI is imported and run but there is no
+synthesizer for it. `DqkSoundUnit` is the dispatcher, `VocEffects` the effects; the module part is `DqkSound` (module-format.md
+section 10a). Nothing in the Client plays them yet: that comes with the game's host.

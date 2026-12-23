@@ -125,6 +125,33 @@ public sealed partial class FightSpells
     /// </summary>
     public List<(int Id, int Count)> CotabCastList(EclCharacter c, bool inFight)
     {
+        if (!inFight || ArmourItems is not { } items || c.Layout is null)
+            return CastRows(c, inFight);
+        // The castable tests read the readied body armour from the record's equipment pointers, which the programs' stat pass
+        // sets; the engine keeps no pointers there (a loaded save has the old program's), so slot 2's word is set from
+        // the items for the test and put back (s235: until then armour held no spell back in a real fight).
+        var at = CreatureField.ReadiedPointers + 8;
+        var was = (c.Word(at), c.Word(at + 2));
+        bool armour = c.Items.Any(it => it[CombatRules.ItemEquipped] != 0 && items[it[0x2E], BaseItemTable.Slot] == 2);
+        c.SetWord(at, (ushort)(armour ? 1 : 0));
+        c.SetWord(at + 2, 0);
+        try
+        {
+            return CastRows(c, inFight);
+        }
+        finally
+        {
+            c.SetWord(at, was.Item1);
+            c.SetWord(at + 2, was.Item2);
+        }
+    }
+
+    /// <summary>The fight's item table, to find the readied body armour in <see cref="CotabCastList"/> (<see cref="FightKit"/>
+    /// sets it); null (the oracle tests): the record's own equipment pointers.</summary>
+    public BaseItemTable? ArmourItems { get; init; }
+
+    private List<(int Id, int Count)> CastRows(EclCharacter c, bool inFight)
+    {
         // CoK: its own list tpov_00ba:0b21 mode 0 (58 slots, castable test :0083; CokSpellLists)
         if (Cok)
             return [.. CokSpellLists.Build(0, c, Table, inFight).Select(r => (r.Spell, r.Count))];

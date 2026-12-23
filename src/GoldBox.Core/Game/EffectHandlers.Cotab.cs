@@ -231,24 +231,29 @@ public sealed partial class EffectHandlers
         RecalculateStats(c);
     }
 
+    /// <summary>[Test seam] PoR's and Curse's Mirror Image (handler 28) as the programs have it: no weapon hit is absorbed.</summary>
+    public bool MirrorAsProgram { get; set; }
+
     /// <summary>[Test seam] Mirror Image's handler with the program's count (the original bug
     /// <see cref="CotabMirrorImage"/> fixes).</summary>
     public bool CotabMirrorAsProgram { get; set; }
 
     /// <summary>
     /// Handler 0x1C <c>tpov_0064:073f</c>, Mirror Image: Curse's spell (<c>tpov_00c2:2748</c>) packs the images in the
-    /// param's high nibble and the casting level in the low one (for Dispel Magic). 1d(images + 1) above 1, during a
-    /// spell (DS:6FB1 ≠ 0) aimed at one target (DS:6FB7 = 0): the attack is nullified, the image-lost message, and the
+    /// param's high nibble and the casting level in the low one (for Dispel Magic). 1d(images + 1) above 1, without a
+    /// spell (DS:6FB1 = 0) or with one aimed at one target (DS:6FB7 = 0): the attack is nullified, the image-lost message, and the
     /// param goes down by 1; at 0 the effect goes (<c>tpov_00e3:010a</c>). The program takes the 1 off the whole byte,
     /// so it eats the level nibble first and an image goes only every 16 hits or so: an original bug, fixed (an image
-    /// is 16 off the param; the effect goes when no image is left; <see cref="CotabMirrorAsProgram"/>).
+    /// is 16 off the param; the effect goes when no image is left; <see cref="CotabMirrorAsProgram"/>). The program also
+    /// asks for a spell being cast, so a weapon always went through: fixed as in PoR, by Silver Blades' and Champions'
+    /// test (<see cref="MirrorAsProgram"/>; docs/re/original-bugs.md).
     /// </summary>
     private void CotabMirrorImage(EclCharacter c, byte[]? node)
     {
         if (node is not { Length: > 3 })
             return;
         byte d = Dice(1, (byte)((node[3] >> 4) + 1));
-        if (d <= 1 || Cells.Spell == 0 || Cells.MultiTarget != 0)
+        if (d <= 1 || (Cells.Spell == 0 ? MirrorAsProgram : Cells.MultiTarget != 0))
             return;
         Nullify(0);
         Emit(c, EffectEvent.LostImage);

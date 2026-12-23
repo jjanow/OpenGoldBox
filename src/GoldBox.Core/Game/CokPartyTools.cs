@@ -36,15 +36,13 @@ public static class CokPartyTools
     /// <summary>
     /// The class bits <see cref="CokTraining.Begin"/> lets rise in a hall of every class: the character is okay (0x188
     /// = 0), the next threshold of the class's row (by deity, robe or knightly order) is reached, the kender's limit does
-    /// not stop it, less any class at <see cref="LastLevel"/> or above (an edited record). 0: none. The experience cut
-    /// Begin writes is undone, so the check changes nothing.
+    /// not stop it, less any class at <see cref="LastLevel"/> or above (an edited record). 0: none. The check
+    /// changes nothing (the experience is cut only by a hall's training).
     /// </summary>
     public static byte Trainable(EclCharacter c, CokTraining tr)
     {
         KrynnRecord r = c.Record;
-        int xp = r.Xp;
         var plan = tr.Begin(c, EveryHall, creating: false);
-        r.Xp = xp;
         if (!plan.Trains)
             return 0;
         byte mask = plan.Trained;

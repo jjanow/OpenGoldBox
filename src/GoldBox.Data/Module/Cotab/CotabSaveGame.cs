@@ -218,6 +218,7 @@ public sealed class CotabSaveGame
             it.AsSpan(0x2A, 4).Clear();
         foreach (var e in c.Effects)
             e.AsSpan(5, 4).Clear();
+        GoldBox.Core.Game.EffectHandlers.RestoreLostMind(c);
         if (vm.CotabLoadRecalc is { } recalc)
             recalc(c);
         else
@@ -297,7 +298,7 @@ public sealed class CotabSaveGame
     public static bool HasRoom(long free, ushort needed) => free >= 0 && (free > 0xFFFF || needed <= (ushort)free);
 
     /// <summary>
-    /// The save writer <c>tpov_00a1:3f5e</c> (OVR 0x1F68F; cotab-ecl.md §7 "Save writer") after its slot menu and disk
+    /// The save writer <c>tpov_00a1:3f5e</c> (OVR 0x1F68F; cotab-ecl.md section 7 "Save writer") after its slot menu and disk
     /// check: first $4BFC = DS:4FC2 (<see cref="EclMemory.GameSpeed"/>), $4BFF = DS:4FD7 × 2 + DS:4FD8
     /// (<paramref name="pictures"/>, <paramref name="animation"/>) and $7F12 = the disk byte DS:5C08, written into
     /// <paramref name="m"/> as the program writes them; then the file: the disk byte, $4B00, $7C00, $7A00, the script

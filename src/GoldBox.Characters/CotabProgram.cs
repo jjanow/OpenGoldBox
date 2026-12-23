@@ -27,7 +27,7 @@ public sealed class CotabProgram
     /// </summary>
     public bool HasCreationTables { get; } = true;
 
-    private CotabProgram(byte[] ds, byte[] baseItems, bool creationTables)
+    private CotabProgram(byte[] ds, byte[]? baseItems, bool creationTables)
     {
         _ds = ds;
         BaseItems = baseItems;
@@ -89,4 +89,18 @@ public sealed class CotabProgram
     public byte At(int offset) => offset >= 0 && offset < _ds.Length ? _ds[offset] : (byte)0;
 
     public sbyte S8(int offset) => (sbyte)At(offset);
+
+    /// <summary>True: the thieves' Dexterity table's two typing errors as the program has them (<see cref="AsProgram"/>);
+    /// false (the default): mended (<see cref="GoldBox.Core.Game.LevelStatsTables.MendThiefDex"/>).</summary>
+    public bool ThiefDexAsProgram { get; private init; }
+
+    /// <summary>The same tables without the mended thief entries, for comparisons with the program's own records.</summary>
+    public CotabProgram AsProgram() => new(_ds, BaseItems, HasCreationTables) { ThiefDexAsProgram = true };
+
+    /// <summary>The adjustment of thief skill <paramref name="skill"/> (1..5) for <paramref name="dexterity"/>, DS:3F33.</summary>
+    public sbyte ThiefDexAdjustment(int dexterity, int skill)
+    {
+        sbyte v = S8(ThiefDex + dexterity * 5 + skill);
+        return ThiefDexAsProgram ? v : GoldBox.Core.Game.LevelStatsTables.MendThiefDex(dexterity, skill, v);
+    }
 }

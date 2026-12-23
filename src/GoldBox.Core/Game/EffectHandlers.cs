@@ -494,6 +494,10 @@ public sealed partial class EffectHandlers : IFightEffects
         // Curse's removal tpov_00e3:010a then recalculates the ability the effect changed (tpov_00e3:18d9):
         // Friends 0x0E → Charisma; Enlarge 0x0C, Strength 0x26 and 0x92 → Strength (docs/re/cotab-spells.md).
         // PoD's tpov_00e2:0104 its own (EffectHandlers.Pod.cs) when its recalculations are set.
+        // Original bug, fixed (s235): the programs do this only in Heal, so a Dispel Magic that takes the feeblemind away leaves
+        // Intelligence and Wisdom at 3 (Curse: 7) for good, and the caster may never use a spell again.
+        if (id == FeeblemindEffect && !HealWrapsAsProgram && FindEffect(c, id) is null)
+            RestoreMind(c);
         if (PodRemoved(c, id))
             return;
         if (PodRolls)

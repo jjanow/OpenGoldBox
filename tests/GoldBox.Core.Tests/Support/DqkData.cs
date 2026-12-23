@@ -12,6 +12,12 @@ public static class DqkData
     public static string? Dir { get; } =
         Environment.GetEnvironmentVariable(EnvVar) is { Length: > 0 } d && DqkFiles.IsGame(d) ? d : null;
 
+    /// <summary>The older English release, v1.0 (<c>GOLDBOX_DQK10_DIR</c>): what the script repairs are for.</summary>
+    public const string EnvVar10 = "GOLDBOX_DQK10_DIR";
+
+    public static string? Dir10 { get; } =
+        Environment.GetEnvironmentVariable(EnvVar10) is { Length: > 0 } d && DqkFiles.IsGame(d) ? d : null;
+
     public static DqkFiles Open() => new(Dir ?? throw new InvalidOperationException(SkipReason));
 
     /// <summary>The shipped quick-start game as VM state, or false when the folder has no SAVGAMA.QSV.</summary>
@@ -44,5 +50,15 @@ public sealed class DqkFactAttribute : FactAttribute
     {
         if (DqkData.Dir is null)
             Skip = DqkData.SkipReason;
+    }
+}
+
+/// <summary>A fact that needs v1.0 of the Dark Queen (<see cref="DqkData.Dir10"/>); skipped without it.</summary>
+public sealed class Dqk10FactAttribute : FactAttribute
+{
+    public Dqk10FactAttribute()
+    {
+        if (DqkData.Dir10 is null)
+            Skip = "needs The Dark Queen of Krynn v1.0: set " + DqkData.EnvVar10;
     }
 }

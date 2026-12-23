@@ -59,7 +59,7 @@ public class PodRecalcTests
             var log = new List<string>();
             var recalc = new PodRecalc(seg)
             {
-                FaithfulConEffect = true,
+                FaithfulConEffect = true, ThiefDexAsProgram = true,
                 Undo = (_, node) => log.Add($"undo {node[0]} 1"),
             };
             var r = Convert.FromHexString(k.GetProperty("record").GetString()!);
@@ -161,7 +161,7 @@ public class PodRecalcTests
     [OracleFact]
     public void Pod_import_tpov_006e_10ba_with_the_recalculations_computed_matches_the_program()
     {
-        var recalc = new PodRecalc(Ds()) { FaithfulConEffect = true };
+        var recalc = new PodRecalc(Ds()) { FaithfulConEffect = true, ThiefDexAsProgram = true };
         var dir = Path.GetDirectoryName(File_!)!;
         int run = 0, skipped = 0;
         var fails = new List<string>();
@@ -316,7 +316,7 @@ public class PodRecalcTests
             it[0x2E] = 0x10;
             it[0x34] = 1;
             c.Items.Add(it);
-            var recalcs = new PodRecalc(ds).ImportRecalcs(faithful: faithful);
+            var recalcs = new PodRecalc(ds) { ThiefDexAsProgram = true }.ImportRecalcs(faithful: faithful);
             recalcs.Stats!(c);
             Assert.Equal(2, c.Record[0x1DF]);
             recalcs.ClassStats!(c);

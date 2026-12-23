@@ -147,7 +147,13 @@ data, flag), 17-byte items, a zero when the length would be odd.
 | 0x40B | 2 | DS:CA05 `[?]` |
 | 0x40D | 2 | members (at most 8) |
 | 0x40F | | per member: the record with its item count as a dword at 8, the items (17 bytes; a scroll bundle, type 0x49, is followed by "amount" scrolls), the effects (9 bytes with the link at 5: another follows while it is not 0) |
-| then | | filler: the start of the item table in memory |
+| then | | filler: the start of the item table in memory (17 bytes of 0xFF, then ITEM.DAT), up to 7,965 bytes in all; a bigger party makes a longer file |
+
+The writer is 0x35360 per member, the reader 0x35A58. The four dwords of links and byte 0xC9 (the member's own count of the list's items,
+a bundle once: 0x0A7C2) are the program's; `DqkSave.Write` rebuilds the shipped save byte for byte.
+
+**Vault** (`VAULTx.DAT`): three dwords of money, 0xFFFF, a u16 count of items, the items as in a save (a bundle's scrolls behind it and not
+in the count), then the filler, up to 50 items. The shipped one is empty.
 
 **Map** (GEO.GLB): byte 0 is the **height**, byte 1 the **width** (the step wraps so, and the east and west walls of
 neighbouring squares agree on every map only that way; the survey had them the other way round).
@@ -177,12 +183,13 @@ height, byte 1 width):
 ## 9. Set-up file and arguments
 
 `DISK1\DQK.CFG` (144 bytes, read at 0x37910 to DS:ACD6): word 0 graphics (0 VGA, 1 EGA, 2 Tandy), word 2 sound (6 none),
-word 10 the save drive's letter (0: `SAVE` below the program), from 12 the Death Knights save path for the transfer.
+word 10 the save drive's letter (0: `SAVE` below the program), from 12 the Death Knights save path for the transfer. For a
+Sound Blaster START.BAT also passes its port, interrupt and DMA channel (`SB`, `SI`, `RB`).
 
 ## 10. Import
 
 `goldbox-import dqk GAMEDIR OUTDIR` (`DqkImporter`) writes scripts, maps, areas, monsters, item templates, item types and
 INV's names, then checks that all 167 blocks rebuild byte for byte. v1.0, v1.1 and the German release all import; the program's
 hash names the release. Monster 27 has an item behind an item count of 0: the program skips it, so does the import.
-From v1.1 also the program's tables, spell and item names (dqk-program-tables.md). Not imported yet: art, the program's
-messages, sound, the shipped save. The test covers v1.1; v1.0 and the German release were imported by hand (s234).
+From v1.1 also the program's tables, spell and item names (dqk-program-tables.md). Sound: the AIL drivers, songs and effects as they are (sound.md section 16).
+The shipped save and its vault become `saves/a.json`. Not imported yet: art, the program's messages. The test covers v1.1; v1.0 and the German release were imported by hand (s234).

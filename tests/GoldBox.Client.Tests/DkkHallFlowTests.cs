@@ -28,6 +28,7 @@ public sealed class DkkHallFlowTests
         public readonly DirectoryInfo Temp = Directory.CreateTempSubdirectory("goldbox-dkk-hall-");
         public readonly PorGame Game;
         public readonly PartyMenuFlow Flow;
+        public bool Keep;
         public string Roster => Path.Combine(Temp.FullName, "characters");
 
         public Rig()
@@ -57,6 +58,7 @@ public sealed class DkkHallFlowTests
                     Program = () => tables,
                     Hall = game,
                 },
+                KeepTrainingExperience = () => Keep,
                 SaveSlots = () => ['A'],
                 Resources = player.Resources,
             };
@@ -186,6 +188,28 @@ public sealed class DkkHallFlowTests
         Assert.Equal(1, c.Record[0x22]);
         rig.Run(HallEntry.ChangeClass, 0, 0);
         Assert.Equal(2, c.Record[0x22]);
+    }
+
+    /// <summary>The experience above one level (docs/re/original-bugs.md): No and a refusal cost nothing; the option keeps
+    /// it on Yes too, and one visit still gives no second level; the next visit does. Without the option Yes cuts it.</summary>
+    [DkkFact]
+    public void Training_cuts_the_experience_only_on_yes_and_the_option_keeps_it()
+    {
+        foreach (bool keep in new[] { false, true })
+        {
+            using var rig = new Rig { Keep = keep };
+            var c = rig.Knight();
+            BitConverter.GetBytes(3_000_000).CopyTo(c.Record, 0x62);
+            int level = c.Record[0x4C];
+            rig.Run(HallEntry.Train, 0, 1); // No
+            Assert.Equal(3_000_000, BitConverter.ToInt32(c.Record, 0x62));
+            Assert.Equal(level, c.Record[0x4C]);
+            rig.Run(HallEntry.Train, 0, 0, null, null, HallEntry.Train, 0, null, null);
+            Assert.Equal(level + 1, c.Record[0x4C]);
+            Assert.Equal(keep, BitConverter.ToInt32(c.Record, 0x62) == 3_000_000);
+            rig.Run(HallEntry.Train, 0, 0, null, null);
+            Assert.Equal(keep ? level + 2 : level + 1, c.Record[0x4C]);
+        }
     }
 
     /// <summary>A click on a name at the hall's WHO? prompt makes that member current and the prompt stays.</summary>

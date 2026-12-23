@@ -85,6 +85,10 @@ public sealed partial class PodGame : IGameSession
     /// adventure empties them (<see cref="NewAdventure"/>).</summary>
     public Module.QolSaveSections? Qol { get; set; }
 
+    /// <summary>The player option that keeps the experience training would cut (null: it is cut, on Yes;
+    /// <see cref="TrainingVisit"/>).</summary>
+    public Func<bool>? KeepTrainingExperience { get; set; }
+
     /// <summary>The running script's area name; none while the module only numbers it ("Script 16").</summary>
     public string? PlaceName => Content is Module.GameModule m
         ? Module.AreaDocument.PlaceName(m.AreaDocument(Vm.CurrentScript)?.Name) : null;

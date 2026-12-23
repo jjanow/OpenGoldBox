@@ -1,3 +1,4 @@
+using GoldBox.Client.Input;
 using GoldBox.Client.Play;
 using GoldBox.Client.Screens;
 using GoldBox.Core.Game;
@@ -43,5 +44,34 @@ public class CombatLineTests
         Assert.Equal(1, CombatScreen.OtherRow(5, 4, 8)); // View -> Aim
         Assert.Equal(2, CombatScreen.OtherRow(6, 4, 8)); // Speed (lit 7) -> lit 3, Guard
         Assert.Equal(5, CombatScreen.OtherRow(1, 4, 6)); // Aim -> the last word when row 2 is shorter
+    }
+
+    /// <summary>The Quick turn's line names what gives the party back on the device used last, after a rebind and after a
+    /// key remap too.</summary>
+    [Fact]
+    public void The_quick_turns_line_names_the_key_that_leaves_quick()
+    {
+        var b = InputBindings.Defaults();
+        Assert.Equal("SPACE: MANUAL", CombatScreen.QuickHint(b, InputDevice.Keyboard));
+        Assert.Equal("R3: MANUAL", CombatScreen.QuickHint(b, InputDevice.Gamepad));
+        Assert.Equal("CLICK: MANUAL", CombatScreen.QuickHint(b, InputDevice.Mouse));
+        b.SetRemap("Space", "Enter");
+        b.SetRemap("K", "Space");
+        Assert.Equal("K: MANUAL", CombatScreen.QuickHint(b, InputDevice.Keyboard));
+        b.Rebind(GameAction.FightManual, InputDevice.Keyboard, "B");
+        b.Rebind(GameAction.FightManual, InputDevice.Gamepad, "X");
+        Assert.Equal("B: MANUAL", CombatScreen.QuickHint(b, InputDevice.Keyboard));
+        Assert.Equal("X: MANUAL", CombatScreen.QuickHint(b, InputDevice.Gamepad));
+        Assert.False(CombatScreen.MemberOnQuick(null));
+    }
+
+    /// <summary>The Cast line's reasons fit row 24.</summary>
+    [Fact]
+    public void The_reasons_for_missing_spells_fit_the_row()
+    {
+        Assert.Null(CombatChooser.NoCastText(NoCastReason.None));
+        foreach (var why in new[] { NoCastReason.Armour, NoCastReason.Mind, NoCastReason.Other })
+            Assert.InRange(CombatChooser.NoCastText(why)!.Length, 10, 40);
+        Assert.Contains("ARMOUR", CombatChooser.NoCastText(NoCastReason.Armour));
     }
 }

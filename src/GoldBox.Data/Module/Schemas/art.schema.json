@@ -40,6 +40,12 @@
               "string",
               "null"
             ]
+          },
+          "part": {
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         }
       }
@@ -115,6 +121,55 @@
         "integer",
         "null"
       ]
+    },
+    "transparent": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "paletteBits": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "cycles": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "integer"
+          },
+          "to": {
+            "type": "integer"
+          },
+          "rate": {
+            "type": "integer"
+          },
+          "down": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rate"
+        ]
+      }
+    },
+    "paletteSets": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
     },
     "source": {
       "type": [

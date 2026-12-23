@@ -1381,7 +1381,7 @@ DOSBox-X, save K (Darkstar, Thrender), `Play/CombatItemScreens.cs` (`CombatChoos
   first when 0x111 > 60 (START 0x8EF); HP label (1,18), 0x11B at column 4, yellow below 0x32 else green (START
   0x973); THAC0 label (9,17), 60 − 0x110 at column 15; damage label (8,18), 0x115 "d" 0x117 and the signed 0x119 as
   "+n"/"-n" at column 15; encumbrance label (22,17), word 0x102 at column 34; movement label (25,18), 0x11C doubled
-  with effect 0x2A, halved with effect 0x27, at column 34; labels white, values green. Row 20: a readied weapon
+  with effect 0x2A, halved with effect 0x27 (Slow and Haste the wrong way round; fixed, `original-bugs.md`), at column 34; labels white, values green. Row 20: a readied weapon
   (pointer 0xCC) → the weapon label (1,20) and its name (START 0x442) at column 8; row 21: body armour (0xD4) → the
   armour label at **column 2** and its name at column 8; row 22: status label (1,22) and the status name (DS:1047 +
   13·0x10C) at column 8, green. All numbers are unsigned. The View loop (0x21AED, read) loops until the key is in

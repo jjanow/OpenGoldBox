@@ -39,6 +39,8 @@ public sealed class PorImportReport
     /// <summary>Colliding ids whose two blocks hold different bytes.</summary>
     public int CollisionsWithDifferentContent { get; set; }
     public List<string> Notes { get; } = [];
+    /// <summary>The script and map repairs of this game and whether each fits this copy (also told in <see cref="Notes"/>).</summary>
+    public List<Patches.PatchResult> Patches { get; } = [];
     public List<ModuleInput> Inputs { get; } = [];
     /// <summary>The Amiga art overlay, when an Amiga folder was given.</summary>
     public PorAmigaReport? Amiga { get; set; }
@@ -229,6 +231,7 @@ public static class PorImporter
         report.Notes.Add(report.Amiga is null
             ? "no Amiga folder given: DOS art only; manifest start is informational (the engine's PoR start does not read it)"
             : "manifest start is informational (the engine's PoR start does not read it)");
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 

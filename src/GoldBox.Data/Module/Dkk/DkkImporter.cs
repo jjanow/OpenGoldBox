@@ -88,6 +88,7 @@ public static class DkkImporter
             },
         }.Save(outDir);
         report.EngineSaves += DkkEngineSave.WriteShipped(gameDir, outDir, report.Warnings);
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 

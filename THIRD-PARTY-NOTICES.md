@@ -124,6 +124,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 | SDL2 (native library shipped inside MonoGame.Framework.DesktopGL) | window, input, gamepads | zlib licence |
 | OpenAL Soft (native library shipped inside MonoGame.Framework.DesktopGL) | audio output | GNU LGPL 2.1 (dynamically linked) |
 | NVorbis (a MonoGame dependency) | MonoGame's audio | MIT |
+| PDFium (native library, from the bblanchon.PDFium packages) | draws the pages of the player's journal PDF | BSD-3-Clause / Apache License 2.0 (its text below) |
 | .NET runtime (in the self-contained downloads) | everything | MIT |
 | xunit, xunit.runner.visualstudio | tests only | Apache License 2.0 |
 | Microsoft.NET.Test.Sdk | tests only | MIT |
@@ -131,6 +132,40 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 MonoGame's MS-PL is not compatible with the GPL, which is why OpenGoldBox is MIT-licensed. When you redistribute a
 build, keep the licence files of the packages above with it (MonoGame's NuGet packages include them).
+
+PDFium's licence (its Apache part: https://www.apache.org/licenses/LICENSE-2.0). PDFium also holds FreeType, libjpeg-turbo,
+Little CMS, OpenJPEG, Anti-Grain Geometry and zlib, each under its own permissive licence
+(https://github.com/bblanchon/pdfium-binaries lists them):
+
+```
+Copyright 2014 The PDFium Authors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
 
 The Gold Box games themselves (their programs, text, maps, pictures, music and sounds) are not part of this project.
 The importer reads them from the player's own copy and keeps what it builds on the player's machine. The screenshots

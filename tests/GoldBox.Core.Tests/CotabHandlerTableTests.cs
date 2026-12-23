@@ -83,7 +83,7 @@ public partial class CotabSpellProgramTests
         map.State = r.Fight.State;
         if (r.InFight) // Curse's map removal tpov_0121:0e6f leaves the combat record alone outside a fight
             r.Effects.LeaveMap = c => map.Remove(c, shown: true);
-        r.Effects.CotabMirrorAsProgram = true;
+        r.Effects.CotabMirrorAsProgram = r.Effects.MirrorAsProgram = true;
         r.Effects.CotabElectricityAsProgram = true;
         r.Spells.CotabAsProgram = asProgram; // the paralysing gaze's pick (the s111 fix) off as the program
         r.Spells.CotabConeFlightResidue = false; // this oracle traps the cast's flight and fills the cone's word with 0xFFFF

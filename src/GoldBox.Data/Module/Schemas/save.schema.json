@@ -345,6 +345,36 @@
             "string",
             "null"
           ]
+        },
+        "vault": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "money": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/party/items/properties/items/items"
+              }
+            },
+            "itemsTrailing": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "money",
+            "items"
+          ]
         }
       },
       "required": [
@@ -450,6 +480,9 @@
             "string",
             "null"
           ]
+        },
+        "vault": {
+          "$ref": "#/properties/sotsb/properties/vault"
         }
       },
       "required": [
@@ -528,6 +561,91 @@
       "required": [
         "wallSets"
       ]
+    },
+    "dqk": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "slot": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previousMode": {
+          "type": "integer"
+        },
+        "mode": {
+          "type": "integer"
+        },
+        "wallSet": {
+          "type": "integer"
+        },
+        "word1035": {
+          "type": "integer"
+        },
+        "pointers": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "head": {
+                "type": "string"
+              },
+              "effects": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "head",
+              "effects"
+            ]
+          }
+        },
+        "filler": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "vault": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "steel": {
+              "type": "integer"
+            },
+            "gems": {
+              "type": "integer"
+            },
+            "jewelry": {
+              "type": "integer"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/properties/party/items/properties/items/items"
+              }
+            },
+            "filler": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "items"
+          ]
+        }
+      }
     },
     "source": {
       "type": [

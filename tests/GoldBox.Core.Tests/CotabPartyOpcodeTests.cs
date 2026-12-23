@@ -399,17 +399,18 @@ public class CotabPartyOpcodeTests
     }
 
     [Fact]
-    public void AddNpc_with_eight_members_only_marks_the_current_record()
+    public void AddNpc_with_eight_members_leaves_the_current_record()
     {
         var members = Enumerable.Range(0, 8).Select(i => Member($"M{i}")).ToArray();
         var party = Party(members);
         party.CurrentIndex = 3;
+        var before = members[3].Record.ToArray();
         var rig = Rig(new EclAsm().Op(EclOpcodes.AddNpc, Imm8(5), Imm8(9)), party);
         rig.Host.NpcFactory = _ => throw new InvalidOperationException("no load with 8 members");
         rig.Vm.Step();
         Assert.Equal(8, party.Members.Count);
-        Assert.Equal(0x84, members[3][CreatureField.Npc]);
-        Assert.Contains(rig.AllDiagnostics, d => d.Contains("tpov_00ed:0c20", StringComparison.Ordinal));
+        Assert.Equal(before, members[3].Record); // the program marks this member as an NPC (original-bugs.md)
+        Assert.Contains(rig.AllDiagnostics, d => d.Contains("the party is full", StringComparison.Ordinal));
     }
 
     [Theory]

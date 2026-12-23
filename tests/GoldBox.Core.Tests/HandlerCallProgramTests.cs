@@ -79,6 +79,7 @@ public class HandlerCallProgramTests
                 LevelStats = _ => { },
                 RaceLevelLimit = (_, _) => false,
                 Recalculate = _ => { },
+                MirrorAsProgram = true, // handler 28 absorbs weapon hits in play (original-bugs.md)
             };
             CombatMap? map = null;
             if (k.TryGetProperty("cells", out var cells))

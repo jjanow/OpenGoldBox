@@ -89,6 +89,49 @@ public sealed class GoldBoxGame : Game, IScreenHost
     /// </summary>
     public List<Func<IScreen, ActionInput, bool>> Hotkeys { get; } = [];
 
+    /// <summary>Draws over the top screen's frame before it is shown (the journal entry's offer). None by default.</summary>
+    public List<Action<IScreen, IndexedFrame, ActionInput>> FrameNotes { get; } = [];
+
+    /// <summary>The textures of the pictures an <see cref="IPageView"/> shows, kept while it shows them.</summary>
+    private readonly Dictionary<Paper.PagePicture, Texture2D> _pages = new(ReferenceEqualityComparer.Instance);
+
+    private static readonly RasterizerState Clipped = new() { ScissorTestEnable = true, CullMode = CullMode.None };
+
+    /// <summary>The top screen's page pictures over its view in the frame (<see cref="_dest"/>), at the window's resolution.</summary>
+    private void DrawPages()
+    {
+        IReadOnlyList<PagePlacement> placed = [];
+        Rectangle view = default;
+        if (_screens.Count > 0 && _screens.Peek() is IPageView v)
+        {
+            int top = _dest.Y + v.FirstRow * _dest.Height / Chrome.Rows, bottom = _dest.Y + (v.LastRow + 1) * _dest.Height / Chrome.Rows;
+            // A window smaller than the frame at scale 1 shows part of it: the view is what is in the window.
+            view = Rectangle.Intersect(new Rectangle(_dest.X, top, _dest.Width, bottom - top), GraphicsDevice.Viewport.Bounds);
+            placed = v.Place(view.Width, view.Height);
+        }
+        foreach (var gone in _pages.Keys.Where(k => !placed.Any(p => ReferenceEquals(p.Picture, k))).ToList())
+        {
+            _pages[gone].Dispose();
+            _pages.Remove(gone);
+        }
+        if (placed.Count == 0)
+            return;
+        var before = GraphicsDevice.ScissorRectangle;
+        GraphicsDevice.ScissorRectangle = view;
+        _batch!.Begin(samplerState: SamplerState.LinearClamp, rasterizerState: Clipped);
+        foreach (var p in placed)
+        {
+            if (!_pages.TryGetValue(p.Picture, out var t))
+            {
+                _pages[p.Picture] = t = new Texture2D(GraphicsDevice, p.Picture.Width, p.Picture.Height);
+                t.SetData(p.Picture.Rgba);
+            }
+            _batch.Draw(t, new Rectangle(view.X + p.X, view.Y + p.Y, p.W, p.H), Color.White);
+        }
+        _batch.End();
+        GraphicsDevice.ScissorRectangle = before;
+    }
+
     public GoldBoxGame(Func<IScreenHost, IScreen?> firstScreen, InputBindings bindings, int scale)
     {
         _firstScreen = firstScreen;
@@ -264,7 +307,11 @@ public sealed class GoldBoxGame : Game, IScreenHost
     protected override void Draw(GameTime gameTime)
     {
         if (_screens.Count > 0)
+        {
             _screens.Peek().Draw(_frame, Input);
+            foreach (var note in FrameNotes)
+                note(_screens.Peek(), _frame, Input);
+        }
         else
             _frame.Clear(0);
         _texture!.Upload(_frame, Palette, Scaling);
@@ -297,6 +344,7 @@ public sealed class GoldBoxGame : Game, IScreenHost
             _batch.Draw(_panelTextures[i].Texture, new Rectangle(px, py, pw, ph), Color.White);
         }
         _batch.End();
+        DrawPages();
         base.Draw(gameTime);
     }
 
@@ -396,6 +444,8 @@ public sealed class GoldBoxGame : Game, IScreenHost
     {
         _texture?.Dispose();
         foreach (var t in _panelTextures)
+            t.Dispose();
+        foreach (var t in _pages.Values)
             t.Dispose();
         _batch?.Dispose();
     }

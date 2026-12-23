@@ -75,6 +75,9 @@ public enum GameAction
     Automap,
     /// <summary>QoL SAVE ANYWHERE (off by default, docs/saves-qol.md): Save from the command line.</summary>
     SaveAnywhere,
+    /// <summary>Ours: the party's coins changed to the best kind and shared (<see cref="Screens.CoinsScreen"/>), on the
+    /// command line and in any menu outside a fight (camp, shops).</summary>
+    ShareCoins,
     /// <summary>QoL JOURNAL (ours, off = original): on the command line, the list of the journal entries the party was
     /// sent to (<see cref="Screens.JournalScreen"/>). Does nothing with the option off.</summary>
     Journal,
@@ -192,6 +195,9 @@ public sealed class InputBindings
         // SAVE on the adventure menu: F5 (S is Search's, decided s77) and the right stick up (the fight's up-right diagonal, not read on the command line);
         // also the controls screen's SAVE GAME row and, for the mouse, the SAVE word.
         b.Set(GameAction.SaveAnywhere, ["F5"], ["RightThumbstickUp"]);
+        // SHARE COINS: F3 and the right stick left (a fight's diagonal, read nowhere else); also the controls screen's and
+        // the quick menu's rows.
+        b.Set(GameAction.ShareCoins, ["F3"], ["RightThumbstickLeft"]);
         // QoL JOURNAL: F2 and the right stick down, which the command line does not read (F1 is Controls; the right
         // stick's directions are the fight's diagonals; J is the hall's).
         b.Set(GameAction.Journal, ["F2"], ["RightThumbstickDown"]);

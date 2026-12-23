@@ -202,6 +202,17 @@ public static class TransferRules
                 changes.AddRange(Differences(c, after).Select(d => d + why));
                 return after;
             }
+            case "dqkDkkImport":
+            {
+                if (c.Native?.Format != DkkCharacterCodec.FormatId)
+                    throw new ArgumentException($"{c.Name}: The Dark Queen imports Death Knights characters only");
+                if (c.Npc is not null)
+                    throw new ArgumentException($"{c.Name} is an NPC: only player characters are transferred");
+                var native = DqkCharacterFiles.FromDkk(new DkkCharacterCodec().Encode(c));
+                var after = KeepWideHp(c, new DqkCharacterCodec().Decode(native, c.Id) with { History = c.History, Edited = c.Edited });
+                changes.AddRange(Differences(c, after).Select(d => d + why));
+                return after;
+            }
             default:
                 throw new FormatException($"unknown transfer step '{step.Op}'");
         }

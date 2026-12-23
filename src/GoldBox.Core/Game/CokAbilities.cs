@@ -197,7 +197,7 @@ public static class CokAbilities
                 break;
             }
             case Con:
-                RecalculateConstitution(c, cur, classLevels, effects, asProgram);
+                RecalculateConstitution(c, cur, classLevels, effects, asProgram || effects?.HealWrapsAsProgram == true);
                 break;
             case Int or Wis:
                 // The program works these out and never stores them (original bug); stored as Dexterity is.
@@ -239,7 +239,11 @@ public static class CokAbilities
         }
         else
         {
-            int before = c.HpMax, after = c.HpRolled + acc;
+            // By the difference between the two Constitutions, not rebuilt from the rolled HP: a multi-class character's
+            // maximum was rounded at each level, so the program's rebuild changes it for good when a girdle is worn once
+            // (original bug, fixed s235).
+            int before = c.HpMax;
+            int after = Math.Max(1, before + acc - (ConstitutionHitPoints(c, c[CreatureField.Abilities + Con], classLevels) ?? acc));
             c.HpMax = after;
             if (after != before)
                 c.Hp = Math.Max(0, c.Hp + (after - before));

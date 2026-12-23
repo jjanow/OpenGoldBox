@@ -155,15 +155,14 @@ public class JournalTests(ITestOutputHelper output)
         Assert.True(keys.Pressed(GameAction.Journal));
     }
 
-    /// <summary>The journal is standard since s207: no OPTIONS row, a new log records, an old settings file's key is ignored.</summary>
+    /// <summary>The journal is standard since s207: no OPTIONS row for the list itself, a new log records, an old settings file's key is ignored.</summary>
     [Fact]
     public void The_journal_has_no_switch_and_records_by_default()
     {
         Assert.True(new JournalLog().Recording);
         var groups = OptionGroups.Build(new ClientSettings(), new OptionHooks { Saved = () => { } });
-        Assert.DoesNotContain(groups, g => g.Name == "JOURNAL");
         Assert.DoesNotContain(groups.SelectMany(g => g.Toggles), t => t.Label == "JOURNAL");
-        Assert.DoesNotContain("Journal", ClientSettings.FromJson("{\"Journal\": false}").ToJson());
+        Assert.DoesNotContain("\"Journal\"", ClientSettings.FromJson("{\"Journal\": false}").ToJson());
     }
 
     /// <summary>

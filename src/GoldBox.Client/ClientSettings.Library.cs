@@ -13,6 +13,10 @@ public sealed class LibraryGame
     /// <summary>The unpacked Amiga disks for the art overlay (as <c>--amiga</c>); null: DOS art only.</summary>
     public string? AmigaFolder { get; set; }
 
+    /// <summary>The player's PDF of the game's journal (option JOURNAL PAGES, docs/journal.md); null: looked for beside the game.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? JournalPdf { get; set; }
+
     /// <summary>When the game was last started (UTC); null: never.</summary>
     public DateTime? LastPlayed { get; set; }
 }

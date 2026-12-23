@@ -10,7 +10,7 @@ namespace GoldBox.Characters;
 /// loader's per-member LoadChar recalculation (<see cref="EclVm.CotabLoadRecalc"/>, <see cref="CotabPorImport.RecalcLoad(byte[], IReadOnlyList{byte[]}, CotabProgram, CotabPorImport.LoadFixes, bool)"/>;
 /// fixed: the unreadied item's stats too, docs/re/original-bugs.md "Stats of an unreadied item").
 /// The thief skills' stale bonus and the special-0xB bonus are the original bugs fixed by default
-/// (docs/re/original-bugs.md "Thief skills +7", "Thief-skill bonus of a special item");
+/// (docs/re/original-bugs.md "Thief skills +7", "Thief-skill bonus of a special item"), as are the two mistyped entries of the Dexterity table;
 /// <paramref name="faithful"/> keeps the program's values (7 on the class recalculation, the bonus left in the local)
 /// for byte comparisons; the item handler's call of the thief skills starts from 0 in both (below).
 /// </summary>
@@ -19,11 +19,13 @@ public static class CotabVmHooks
     /// <summary><c>tpov_00fe:0aea</c> as the program runs it with its bonus local [bp-2] holding
     /// <paramref name="local"/> at the entry (the oracle's cases set it; no fix applied).</summary>
     public static void ThiefSkillsAsProgram(EclCharacter c, CotabProgram ds, int local) =>
-        CotabPorImport.RecalcThiefSkills(c.Record, ds, local, c.Items);
+        CotabPorImport.RecalcThiefSkills(c.Record, ds.AsProgram(), local, c.Items);
 
     public static void Attach(EclVm vm, CotabProgram ds, bool faithful = false)
     {
         int residue = faithful ? 7 : 0;
+        if (faithful)
+            ds = ds.AsProgram();
         vm.CotabClassRecalc = c => CotabPorImport.RecalcClassStats(c.Record, ds, residue, c.Items, new int?[13], !faithful);
         // tpov_00fe:0aea from the item handler tpov_00af:1b04 (kinds 2 and 11): the bonus local [bp-2] is not a rule
         // value there (traced s117 under emulation, cotab_items_oracle.py kind thiefsite). Kind 2: the low byte of the

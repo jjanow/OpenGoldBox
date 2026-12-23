@@ -245,6 +245,9 @@ one minute per round gives.
 
 ## After combat (0x6AA5) — P; D where marked
 
+PoR ends no effects here, so a victim of a holding attack kept 0x3A (movement 0) for good: fixed, `AfterCombat.EndHold`
+takes it off the party first (`original-bugs.md`).
+
 Called after every fight and alone when COMBAT has no monsters, shop or temple. Run under emulation:
 `por_after_oracle.py`, `AfterCombatProgramTests.After_combat_matches_0x6AA5`, 500 cases as
 `EncounterHost.AfterCombatStep` (0x5A47, 0x557E with the mirror duel's 100 × level, coins into the pool, the item

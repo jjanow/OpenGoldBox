@@ -28,6 +28,7 @@ public sealed class CokHallFlowTests
         public readonly PorGame Game;
         public readonly PartyMenuFlow Flow;
         public string? Word;
+        public bool Keep;
 
         public readonly PorViewArt Art;
         public readonly ClientArt ScreenArt;
@@ -74,6 +75,7 @@ public sealed class CokHallFlowTests
                 AddFrom = new AddRosters { Library = library },
                 CharacterImport = characterImport,
                 ProgramWord = () => Word,
+                KeepTrainingExperience = () => Keep,
                 SaveSlots = () => ['A'],
                 Resources = player.Resources,
             };
@@ -118,6 +120,28 @@ public sealed class CokHallFlowTests
         var pause = Assert.Single(rig.Asked.OfType<DelayRequest>());
         Assert.True(pause.Duration >= ShellTiming.ShellNote);
         Assert.Contains(rig.Pages, p => p.Any(l => l.Contains("KNIGHT", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The experience above one level (docs/re/original-bugs.md): No and a refusal cost nothing; the option keeps
+    /// it on Yes too, and one visit still gives no second level; the next visit does. Without the option Yes cuts it.</summary>
+    [CokHostWiringTests.CokDataFact]
+    public void Training_cuts_the_experience_only_on_yes_and_the_option_keeps_it()
+    {
+        foreach (bool keep in new[] { false, true })
+        {
+            using var rig = new Rig { Keep = keep };
+            var c = rig.Game.Memory.Party!.Members[0];
+            BitConverter.GetBytes(900000).CopyTo(c.Record, 0x116);
+            int level = c.Record[0x100];
+            rig.Run(HallEntry.Train, 0, 1); // No
+            Assert.Equal(900000, BitConverter.ToInt32(c.Record, 0x116));
+            Assert.Equal(level, c.Record[0x100]);
+            rig.Run(HallEntry.Train, 0, 0, null, null, HallEntry.Train, 0, null, null);
+            Assert.Equal(level + 1, c.Record[0x100]);
+            Assert.Equal(keep, BitConverter.ToInt32(c.Record, 0x116) == 900000);
+            rig.Run(HallEntry.Train, 0, 0, null, null);
+            Assert.Equal(keep ? level + 2 : level + 1, c.Record[0x100]);
+        }
     }
 
     /// <summary>J with the debug word as the second start word (tpov_00a4:01b4, DS:7140): Train is offered outside a hall

@@ -46,7 +46,7 @@ public partial class DkkSpellProgramTests
     /// <summary>The kit's class recalculation with the two thief-table bugs play fixes left as the program has them.</summary>
     private static readonly Lazy<CokRecalc> Recalc = new(() => new CokRecalc(DkkProgram.Open(DkkData.Open())!.Program.Ds.ToArray(), KrynnTables.Dkk)
     {
-        FaithfulThiefRaceRows = true, FaithfulThiefWrap = true,
+        FaithfulThiefRaceRows = true, FaithfulThiefWrap = true, ThiefDexAsProgram = true,
     });
 
     private static void SetLastTarget(Fight? fight, EclCharacter caster, EclCharacter target)
@@ -76,6 +76,7 @@ public partial class DkkSpellProgramTests
             Cotab = true, Cok = true, Dkk = true, InCombat = fight, List = () => list, CurrentCharacter = () => list[0],
             CotabClassLevels = Kit.Value.CotabClassLevels, SpellTable = Kit.Value.Spells,
             DkkTraining = Kit.Value.CokTraining, DkkClassRecalc = Recalc.Value.Class,
+            HealWrapsAsProgram = true, // the maximum HP rebuilt from the rolled ones, as the program
         };
         var spells = new FightSpells(Kit.Value.Spells, fx, random.Next)
         {

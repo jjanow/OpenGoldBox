@@ -98,6 +98,8 @@ public sealed partial class CharactersScreen
         List<string> lines = ["FILES OF SAVE " + slot + " ARE THERE:", $"  {replaced.Count} REPLACED"];
         if (plan.Stale.Count > 0)
             lines.Add($"  {plan.Stale.Count} REMOVED (NOT IN THIS SAVE)");
+        if (replaced.Any(f => string.Equals(Path.GetFileName(f), GoldBox.Data.Module.Sotsb.SotsbVault.FileName, StringComparison.OrdinalIgnoreCase)))
+            lines.Add("VAULT.DAT IS SHARED BY EVERY SAVE THERE");
         lines.Add("IN " + FolderBrowser.Shorten(dir, 33));
         var rows = new List<(string, Action)> { ("YES, REPLACE THEM", () => WriteSave(plan, slot, true)) };
         if (EngineSaveExport.FreeLetter(dir) is { } free && free != slot)

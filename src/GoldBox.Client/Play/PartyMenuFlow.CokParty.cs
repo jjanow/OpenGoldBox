@@ -34,7 +34,8 @@ public sealed partial class PartyMenuFlow
         if (!SotsbPickCharacter() || Party.Current is not { } c || _cokGame is null)
             return;
         byte hall = (byte)(_cokGame.Memory.Read(CokStartMenu.HallCell) & 0xFF);
-        var plan = tr.Begin(c, hall, creating: false, debug);
+        int counted = Visit.Counted(c);
+        var plan = tr.Begin(c, hall, creating: false, debug, counted);
         if (plan.Refusal != CokTraining.Refusal.None)
         {
             HallScreens.Message(h, h.Text[plan.Refusal switch
@@ -71,6 +72,7 @@ public sealed partial class PartyMenuFlow
         {
             h.State.Page = null;
         }
+        Visit.Cut(c, plan.Cap);
         // tpov_00db:1216(sides, count): the sum of count dice of the given sides
         bool learns = tr.LevelUp(c, plan.Trained, creating: false, (sides, count) =>
         {
@@ -79,6 +81,7 @@ public sealed partial class PartyMenuFlow
                 sum += Random.Next((ushort)Math.Max(sides, 1)) + 1;
             return sum;
         });
+        Visit.Done(c, plan.Cap, debug ? int.MaxValue : counted);
         if (!learns)
             return;
         while (tr.Learnable(c.Record) is { Count: > 0 } list)

@@ -46,6 +46,7 @@ public class TrainingProgramTests
     public void Matches_0x1C32D_under_emulation()
     {
         var t = PorTrainingTables.From(PorProgramData.Open(PorData.Open()));
+        t!.Levels.ThiefDexAsProgram = true; // two mistyped entries, mended in play (original-bugs.md)
         Assert.NotNull(t);
         using var doc = JsonDocument.Parse(File.ReadAllText(File_!));
         var fails = new List<string>();
@@ -58,7 +59,7 @@ public class TrainingProgramTests
             ushort mask = (ushort)k.GetProperty("mask").GetInt32();
             bool cheat = k.GetProperty("cheat").GetInt32() != 0;
             var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
-            var offer = TrainingHall.Check(c, mask, cheat, t!);
+            var offer = TrainingHall.Check(c, mask, cheat, t!, cutBeforeQuestion: true); // the program's order
             var want = Refusal(k.GetProperty("refusal"));
             if (offer.Refusal != want)
                 fails.Add($"case {n}: refusal {offer.Refusal} vs {want}");

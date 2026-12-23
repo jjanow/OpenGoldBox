@@ -92,6 +92,7 @@ public static class CokImporter
             },
         }.Save(outDir);
         report.EngineSaves += CokEngineSave.WriteShipped(gameDir, outDir); // the shipped party: saves/a.json (docs/re/cok-save.md)
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 

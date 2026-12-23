@@ -68,7 +68,7 @@ public sealed class FightCapture
         }
         var map = new CombatMap(kit.Tables);
         Hex(root.GetProperty("arena")).CopyTo(map.Arena.Bytes, 0);
-        var effects = new EffectHandlers(Random, kit.Names) { ExperienceTable = kit.Experience };
+        var effects = new EffectHandlers(Random, kit.Names) { ExperienceTable = kit.Experience, MirrorAsProgram = true }; // the captures are the program's (original-bugs.md)
         FightKit.WireLevels(effects, kit.LevelTables);
         var ai = new MonsterAi(kit.AiSteps, null, kit.TurnUndead);
         var menu = new MenuController(chooser, ai, chooser is IItemScreenChooser ic ? new FightItemScreens(ic) : null, kit.TurnUndead);

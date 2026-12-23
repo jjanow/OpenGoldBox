@@ -351,7 +351,8 @@ public static class HallScreens
             Message(h, "TRAINING NEEDS THE GAME'S TABLES.", 14);
             return;
         }
-        var offer = TrainingHall.Check(c, h.HallMask, cheat, t);
+        int counted = cheat ? int.MaxValue : h.Visit.Counted(c);
+        var offer = TrainingHall.Check(c, h.HallMask, cheat, t, cheat ? null : counted);
         if (offer.Refused)
         {
             string key = offer.Refusal switch
@@ -391,7 +392,9 @@ public static class HallScreens
         }
         try
         {
+            h.Visit.Cut(c, offer.Cap);
             TrainingHall.Train(c, offer.Train, cheat, t, h.Random, list => Learn(h, c, list));
+            h.Visit.Done(c, offer.Cap, counted);
         }
         catch (ProgramHaltException e)
         {
@@ -646,6 +649,9 @@ public sealed class HallContext
     /// <summary>The word after START on the DOS command line (ParamStr(1)), or null (the hall's J).</summary>
     public Func<string?> ProgramWord { get; init; } = () => null;
 
+    /// <summary>The visit this context stands for (one per PROGRAM 0).</summary>
+    public TrainingVisit Visit { get; init; } = new(() => PartyQol.KeepTrainingExperience);
+
     /// <summary>What J, Train and the hall's messages work on: the game's party, its hall mask $6DA8 and speed.</summary>
     public HallTrainer Trainer() => new()
     {
@@ -660,6 +666,7 @@ public sealed class HallContext
         Random = Random,
         Halt = Camp.Trade.Halt,
         ProgramWord = ProgramWord,
+        Visit = Visit,
         YesNo = q => Camp.Dialog.YesNo(q),
     };
 }
@@ -684,6 +691,8 @@ public sealed class HallTrainer
     public required Func<ushort, ushort> Random { get; init; }
     public Action<ProgramHaltException>? Halt { get; init; }
     public Func<string?> ProgramWord { get; init; } = () => null;
+    /// <summary>This visit to the hall: who trained in it, and the option that keeps the experience above one level.</summary>
+    public TrainingVisit Visit { get; init; } = new(() => PartyQol.KeepTrainingExperience);
     /// <summary>The program's yes/no (0x2D9A0: the highlight on No first) with this prompt: true on Yes.</summary>
     public required Func<string, bool> YesNo { get; init; }
 }

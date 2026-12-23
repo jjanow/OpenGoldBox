@@ -314,6 +314,7 @@ public sealed class PodModule
         var game = new PodGame(Content, player, seed, Hooks);
         game.UseRecalc(Recalc);
         game.Qol = (player as ClientPlayer)?.Qol;
+        game.KeepTrainingExperience = () => PartyQol.KeepTrainingExperience;
         if (savePath is not null)
             game.LoadSave(savePath);
         return game;
@@ -496,6 +497,7 @@ public sealed class PodModule
             Automap = p.Automap,
             AutomapOn = p.AutomapOn,
             Journal = p.Journal,
+            ShareCoins = p.ShareCoins,
             DebugMonitor = p.DebugMonitor,
             DebugMonitorOn = p.DebugMonitorOn,
         };
@@ -528,6 +530,7 @@ public sealed record ExploreScreenParts
     public Func<IScreen?>? Automap { get; init; }
     public Func<bool>? AutomapOn { get; init; }
     public Func<IScreen?>? Journal { get; init; }
+    public Func<IScreen?>? ShareCoins { get; init; }
     public Func<IScreen?>? DebugMonitor { get; init; }
     public Func<bool>? DebugMonitorOn { get; init; }
 }

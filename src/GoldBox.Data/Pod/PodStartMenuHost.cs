@@ -43,6 +43,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     // PoD tpov_006e:0ad8 the roster writer (WriteOut)
 
     private readonly PodGame _g;
+    private readonly TrainingVisit _visit; // one per opened menu
     private readonly PodStartFiles _files;
     private readonly PodProgram? _program;
     private readonly IReadOnlyDictionary<string, string>? _texts;
@@ -53,6 +54,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
     public PodStartMenuHost(PodGame g, PodStartFiles files, PodProgram? program)
     {
         _g = g;
+        _visit = new(() => g.KeepTrainingExperience?.Invoke() == true);
         _files = files;
         _program = program;
         _texts = g.Content.ModuleTexts();
@@ -324,7 +326,7 @@ public sealed partial class PodStartMenuHost : IPodHallCalls
             P.Refused("TRAIN");
             return;
         }
-        new PodTraining(_program.Program.Ds).Train(c, false, n => _g.Rng.Next((ushort)n), recalc.Class, new TrainCalls(this, recalc));
+        new PodTraining(_program.Program.Ds).Train(c, false, n => _g.Rng.Next((ushort)n), recalc.Class, new TrainCalls(this, recalc), _visit);
     }
 
     private sealed class TrainCalls(PodStartMenuHost h, PodRecalc recalc) : IPodTrainingCalls

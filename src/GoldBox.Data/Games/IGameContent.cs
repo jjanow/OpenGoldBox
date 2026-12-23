@@ -29,6 +29,12 @@ public interface IGameContent : IEclScriptSource, IAreaMapSource
     /// <summary>The disk whose ECL file holds <paramref name="script"/> (ids are unique over the disks), or null.</summary>
     int? ScriptDisk(int script);
 
+    /// <summary>
+    /// Repairs the script bytes a save brought along (<paramref name="area"/>, script <paramref name="script"/>'s area)
+    /// as a load from the content would (<see cref="Module.Patches.ScriptPatches"/>); nothing for a game folder.
+    /// </summary>
+    void RepairSavedScript(int script, Span<byte> area) { }
+
     /// <summary>The disk whose GEO file holds map <paramref name="id"/> (ids are unique over the disks), or null.</summary>
     int? MapDisk(int id);
 

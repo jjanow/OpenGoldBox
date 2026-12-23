@@ -1,5 +1,6 @@
 using System.Text;
 using GoldBox.Core.Ecl;
+using GoldBox.Core.Game;
 using GoldBox.Data.Module;
 using GoldBox.Data.Module.Por;
 
@@ -69,7 +70,11 @@ public sealed class PorRoster(string folder)
     {
         var stem = Stem(name);
         if (Find(stem + ".json") is { } json)
-            return PorEngineSave.Character(ModuleJson.Read<SavedCharacter>(json));
+        {
+            var saved = PorEngineSave.Character(ModuleJson.Read<SavedCharacter>(json));
+            AfterCombat.EndHold(saved); // original-bugs.md
+            return saved;
+        }
         var dos = DosStem(name);
         if (Find(dos + ".cha") is not { } cha)
             return null;
@@ -78,6 +83,7 @@ public sealed class PorRoster(string folder)
             c.Items.Add(r);
         foreach (var r in Records(Find(dos + ".spc"), EclCharacter.EffectRecordSize))
             c.Effects.Add(r);
+        AfterCombat.EndHold(c);
         return c;
     }
 

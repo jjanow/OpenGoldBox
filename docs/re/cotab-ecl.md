@@ -328,7 +328,7 @@ the next pointer +0x189; the party size is the view cell $7F3E (DS:4FB6 + 0x67C)
   The other classes' lists (1–0x17) are in `cotab-fight.md` "Trigger lists" (`EffectHandlers.CotabClasses`, read s104
   and matched on every class 0–255 by `cotab_moves_oracle.py`): the engine runs them all; class 0 and classes above
   0x17 have no list in the program and run nothing.
-- **ADDNPC** (`:2dca`): `tpov_00a1:357d(v1)`: with $7F3E (word) < 8, a 0x1A6-byte record is loaded by `tpov_00a1:329c`
+- **ADDNPC** (`:2dca`; with a full party the engine writes nothing, `original-bugs.md`): `tpov_00a1:357d(v1)`: with $7F3E (word) < 8, a 0x1A6-byte record is loaded by `tpov_00a1:329c`
   (the monster loader, `CotabNpcLoader`: block v1 of `MON<DS:5C08>CHA.DAX`, 0x1A6 bytes copied, the far pointers
   0xF2, 0xF4, 0x14D, 0x14F, 0x189–0x190 zeroed; then with DS:5D0A = 1 the same block of `SPC` as a chain of 9-byte
   effects and of `ITM` as a chain of 0x3F-byte items, each link zeroed, a missing file or block giving none; DS:5D0A =

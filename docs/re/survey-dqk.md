@@ -26,7 +26,7 @@ All file offsets are into the unpacked files (`DQK.EXE`, `*.GLB`, `*.TLB`) as th
 
 The disks hold `INSTALL.EXE`, a quick-start party (`SAVGAMA.QSV`, `VAULTA.DAT`), and two PKZIP self-extracting
 archives (`DQKINST1.EXE`, `DQKINST2.EXE`). Both archives use the Implode method. `7z x` unpacks disk 1, and `unzip`
-unpacks the v1.0 disk 2, where 7z fails. The install keeps three subfolders, `DISK1`–`DISK3`, next to `DQK.EXE`.
+unpacks v1.0's DQKINST1.EXE, where 7z reports a headers error. The install keeps three subfolders, `DISK1`–`DISK3`, next to `DQK.EXE`.
 `START.BAT` passes the sound settings to the program as arguments `[?]`.
 
 There are no DAX files. Every resource container is an **HLIB library** (section 2), stored in files named
@@ -38,7 +38,7 @@ There are no DAX files. Every resource container is an **HLIB library** (section
 | `DISK3/ECL.GLB` | 456,526 | HLIB DATA, directory | 47 ECL scripts, stored raw (section 3) |
 | `DISK3/GEO.GLB` | 48,114 | HLIB DATA, directory | 20 3D maps, stored raw (section 4) |
 | `DISK2/MONCHA.GLB` | 14,671 | HLIB DATA, directory | 98 monster records, packed (section 6) |
-| `DISK1/SOUNDS.GLB` | 24,904 | HLIB DIG4 | 13 digitised sound effects `[?]` |
+| `DISK1/SOUNDS.GLB` | 24,904 | HLIB DIG4 | 13 digitised sound effects for the speaker (sound.md section 16) |
 | `DISK1/ITEM.DAT` | 4,318 | flat | item records `[?]` |
 | `DISK1/ITEMS.DAT` | 2,048 | flat, 128 × 16 | item-type table (the same shape as PoR's ITEMS) `[?]` |
 | `DISK1/GAME.FON` | 1,152 | flat | 8×8 font, 144 glyphs × 8 bytes `[?]` |
@@ -53,8 +53,8 @@ There are no DAX files. Every resource container is an **HLIB library** (section
 | `DISK2/TOPVIEW.TLB` | 1,552 | HLIB TILE | area-map tiles |
 | `DISK3/FRAME.TLB`, `GEN.TLB`, `DISK1/ALWAYS.TLB` | | HLIB TILE | screen frame, UI parts, cursor and markers |
 | `*.XMI`, `*.ADV`, `INSTR.AD`, `SFXDQ.VOC` | | Miles AIL | music per device family (AD, RO, PC, TY × 3 songs), drivers, digitised effects |
-| `SAVGAMA.QSV` | 7,965 | flat, not packed | saved game (quick-start party) `[?]` layout |
-| `VAULTA.DAT` | 866 | flat | the vault `[?]` |
+| `SAVGAMA.QSV` | 7,965 | flat, not packed | saved game (quick-start party; dqk-ecl.md section 6) |
+| `VAULTA.DAT` | 866 | flat | the vault, empty (dqk-ecl.md section 6) |
 
 What is different from PoR's DAX:
 - **No 2-byte block prefix and no per-block compression flag.** ECL and GEO entries are the raw bytes. MONCHA
@@ -315,7 +315,7 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
 - **Organisation.** A top file is either an HLIB of kind HLIB (one sub-library per picture, found by id through the
   directory) or an HLIB of kind TILE (one part per icon). A picture library holds a colours entry and its parts
   (frames).
-- **Part header (8 bytes):** u16 height, i16 x, i16 y (hot spot), u8 width in units, u8 kind. VGA kinds count
+- **Part header (8 bytes):** u16 height, i16 y, i16 x (hot spot, taken from the place asked for: `dqk-art.md` section 1), u8 width in units, u8 kind. VGA kinds count
   4-pixel units and store mode-X planes.
 - Kinds found, with counts over all files (s234, every part decoded: `DqkArt.cs`, `DqkArtTests`; the pixel order
   confirmed by eye on rendered pictures). With h lines and w units, a picture is h × w × 4 bytes:
@@ -327,17 +327,16 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   - 0x17 sprite runs: 197. Plane after plane, line by line: 0 ends the line, below 0x80 copy that many bytes, from
     0x80 skip 256 − c. 80 parts have one pad byte.
   - 0x18 colours: 170.
-  - 0x19: 7, not a picture. `PICC` 160 parts 6, 7, 9, 11 are `02 01 00 00 00 00`; `FRAME` parts 20–22 are 6-byte rows
-    such as `2f 0f 70 00 00 00` `[?]` (perhaps lists that put other parts together).
+  - 0x19: 7, a list of other parts drawn together (`dqk-art.md` section 1): four in `PICC` 160, `FRAME` 20–22.
 - **Colours entry (kind 0x18):** u8 flags, u8 0, u16 first, u16 count, u8 cycles, u8 0x18. Then come count × RGB
-  with **8 bits per gun**, cycles × 4 bytes of colour-cycle ranges (flag, speed, first colour, count; flag and speed
-  named from their values `[?]`), and count EGA nibbles, high nibble first. The EGA nibbles are the 16-colour version
+  with **8 bits per gun**, cycles × 4 bytes of colour-cycle ranges (flag, speed, first colour, count: `dqk-art.md`
+  section 2), and count EGA nibbles, high nibble first. The EGA nibbles are the 16-colour version
   of each entry; the EGA install draws the VGA pictures through them (C). Two `TITLE` entries have one byte more.
 - Palette ranges are per library, for example:
   - combat icons: 144–255
   - wall sets: from 32
   - title: 0–255 with one cycle range
-- **Fonts:** the text font is `GAME.FON`, 1,152 bytes (144 × 8) `[?]`. There is no font block inside the art files.
+- **Fonts:** the text font is `GAME.FON`, 1,152 bytes (144 glyphs of 8 rows). There is no font block inside the art files.
 - PoR has 4-bit EGA blocks inside DAX with 6-bit palettes or none. DQK has 8-bit chunky mode-X art, an 8-bit RGB
   palette per picture with colour cycling, and hot spots per part.
 
@@ -372,7 +371,7 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   - On load, the script is read again from `ECL.GLB`, and the init skips the 50-byte clear (P, init 0x402C1).
   - Party members go to separate files (the program builds `chrdat` + letter names and a `.pty` name) `[?]`.
   - The layout is `[?]`.
-- **Vault:** `VAULTA.DAT`, 866 bytes `[?]`.
+- **Vault:** `VAULTA.DAT`, 866 bytes (dqk-ecl.md section 6).
 
 ## 7. Text
 
@@ -487,7 +486,7 @@ census and colour-entry sizes); the kind meanings are from CYD (C).
   - PROGRAM 0, 2 and 3.
 - The meaning of the six GEO header bytes (the special cells and the character fields: dqk-ecl.md sections 1–2, s234).
 - The map planes' bit meanings, checked in the program (the edges wrap at the map's size: dqk-ecl.md section 5).
-- The layout of `VAULTA.DAT` (`SAVGAMA.QSV`, `ITEM.DAT` and the MONCHA tail: dqk-ecl.md section 6, s234).
+- Nothing left of the save files: `SAVGAMA.QSV`, `VAULTA.DAT`, `ITEM.DAT` and the MONCHA tail are in dqk-ecl.md section 6.
 - Whether on-screen text changes the case of script text. Overflow of long texts past the 40-byte slots.
 - Which files, if any, use the prefix-code text decoder in the library code.
 - The compiler (Borland C assumed). The obfuscation of the copy-protection headings.

@@ -46,6 +46,7 @@ public class SotsbHallFlowTests
         public readonly SotsbMenuHooks Hooks;
         public Action<PlayerRequest>? OnAsk;
         public string? Word;
+        public bool Keep;
 
         /// <param name="fromModule">The hooks from an imported module's rebuilt data segment
         /// (<c>SotsbProgram.StartMenuSegment</c>, <c>RecalcFor</c>) in place of the folder's START.EXE.</param>
@@ -83,6 +84,7 @@ public class SotsbHallFlowTests
             {
                 Sotsb = Hooks,
                 ProgramWord = () => Word,
+                KeepTrainingExperience = () => Keep,
                 SaveSlots = () => ['A'],
                 Resources = player.Resources,
             };
@@ -111,9 +113,13 @@ public class SotsbHallFlowTests
     [SotsbDataFact]
     public void Train_from_a_module_raises_the_level() => TrainRaises(true);
 
-    private static void TrainRaises(bool fromModule)
+    /// <summary>The player option: the level rises and the experience stays.</summary>
+    [SotsbDataFact]
+    public void Train_with_the_option_keeps_the_experience() => TrainRaises(false, true);
+
+    private static void TrainRaises(bool fromModule, bool keep = false)
     {
-        using var rig = new Rig(fromModule);
+        using var rig = new Rig(fromModule) { Keep = keep };
         var g = rig.Game;
         g.Memory.Write(SotsbStartMenu.HallCell, 0xFF);
         var c = g.Memory.Party!.Members[0];
@@ -136,7 +142,7 @@ public class SotsbHallFlowTests
             // the scripted answers ran out after the level-up: the menu asked again
         }
         Assert.True(c.Record[0x111 + cls] > before, string.Join(", ", rig.Asked.Select(a => a.GetType().Name)));
-        Assert.True(BitConverter.ToInt32(c.Record, 0x12C) < int.MaxValue); // cut to one below the level after next
+        Assert.Equal(keep, BitConverter.ToInt32(c.Record, 0x12C) == int.MaxValue); // cut to one below the level after next, or kept
         Assert.Contains(rig.Asked.OfType<ChoiceRequest>(), q => q.MenuPrompt?.Contains("train", StringComparison.OrdinalIgnoreCase) == true);
     }
 

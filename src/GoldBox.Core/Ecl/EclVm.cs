@@ -1590,9 +1590,9 @@ public sealed partial class EclVm
     /// ADDNPC (P, 0x38C4): with $6E3E ≤ 7 the host builds the record (0x1F248: monster loader, Random(256), portrait
     /// rolls), which is appended to the party list and becomes current: icon slot 0xBF = lowest of 0..7 unused,
     /// $6E3E + 1, then the level stats 0x2AA87 on it (0x1F55A; <see cref="Game.EffectHandlers.LevelStats"/> of
-    /// <see cref="Effects"/>, wired by <see cref="Game.FightKit.WireLevels"/>; unwired: skipped with a diagnostic). Then,
-    /// added or not, the current record gets 0x84 = (low byte of v2 / 2) OR 0x80 and 0x10E = 1 when the monster is 24,
-    /// else 0.
+    /// <see cref="Effects"/>, wired by <see cref="Game.FightKit.WireLevels"/>; unwired: skipped with a diagnostic). The
+    /// program then, added or not, gives the current record 0x84 = (low byte of v2 / 2) OR 0x80 and 0x10E = 1 when the monster is 24,
+    /// else 0; when nobody joined nothing is written here (docs/re/original-bugs.md).
     /// </summary>
     private void DoAddNpc()
     {
@@ -1609,32 +1609,32 @@ public sealed partial class EclVm
             DoAddNpcCotab(party, monster); // CoK tpov_003e:311c → tpov_009e:18fc; SotSB tpov_0050:3247 → tpov_00f8:25c3: the same steps (sotsb-party.md section 3)
             return;
         }
-        if (ReadMem(EclPartyRules.PartySizeCell) <= 7)
+        if (ReadMem(EclPartyRules.PartySizeCell) > 7)
         {
-            EclCharacter? npc = null;
-            HostCall("CreateNpc", [Num(monster)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc((ushort)monster));
-            if (npc is null)
-            {
-                var v = Values(1, 2);
-                Diag("ADDNPC: the host built no record; AddNpc called instead");
-                HostCall("AddNpc", v.Select(Num).ToArray(), null, () => Host.AddNpc(v[0], v[1]));
-            }
-            else
-            {
-                var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
-                byte slot = 0;
-                while (slot < 8 && used.Contains(slot))
-                    slot++;
-                npc[CreatureField.IconOrder] = slot;
-                party.Members.Add(npc);
-                party.CurrentIndex = party.Members.Count - 1;
-                Memory.Write(EclPartyRules.PartySizeCell, (ushort)(ReadMem(EclPartyRules.PartySizeCell) + 1));
-                if (Effects.LevelStats is { } levelStats)
-                    levelStats(npc);
-                else
-                    Diag("ADDNPC: level stats 0x2AA87 not wired (no tables); the record keeps its loaded bytes");
-            }
+            Diag($"ADDNPC {monster}: the party is full, nobody joins"); // the program marks the current member (original-bugs.md)
+            return;
         }
+        EclCharacter? npc = null;
+        HostCall("CreateNpc", [Num(monster)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc((ushort)monster));
+        if (npc is null)
+        {
+            var v = Values(1, 2);
+            Diag("ADDNPC: the host built no record; AddNpc called instead");
+            HostCall("AddNpc", v.Select(Num).ToArray(), null, () => Host.AddNpc(v[0], v[1]));
+            return;
+        }
+        var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
+        byte slot = 0;
+        while (slot < 8 && used.Contains(slot))
+            slot++;
+        npc[CreatureField.IconOrder] = slot;
+        party.Members.Add(npc);
+        party.CurrentIndex = party.Members.Count - 1;
+        Memory.Write(EclPartyRules.PartySizeCell, (ushort)(ReadMem(EclPartyRules.PartySizeCell) + 1));
+        if (Effects.LevelStats is { } levelStats)
+            levelStats(npc);
+        else
+            Diag("ADDNPC: level stats 0x2AA87 not wired (no tables); the record keeps its loaded bytes");
         int morale = Value(2) & 0xFF;
         if (party.Current is { } cur)
         {
@@ -1702,8 +1702,8 @@ public sealed partial class EclVm
     /// host loads monster v1's record (<see cref="IEclHost.CreateNpc"/>: tpov_00a1:329c, MON&lt;disk&gt;CHA with its ITM
     /// items and SPC effects; no random draws, no portrait rolls), record 0x126 = v1, then tpov_00a1:360a: appended to
     /// the list and current, icon slot 0x143 = lowest of 0..7 unused, $7F3E + 1, and tpov_00fe:03c6 when its 0xF7 is
-    /// ≥ 0x80; then its combat icon is loaded (tpov_012a:01d0, display). Then, added or not, the current record gets
-    /// 0xF7 = (low byte of v2 / 2) OR 0x80, tpov_00ed:0c20 runs on it and the party list is redrawn (tpov_00ed:0798,
+    /// ≥ 0x80; then its combat icon is loaded (tpov_012a:01d0, display). The program then, added or not, gives the current record
+    /// 0xF7 = (low byte of v2 / 2) OR 0x80 (here only when the NPC joined, docs/re/original-bugs.md), tpov_00ed:0c20 runs on it and the party list is redrawn (tpov_00ed:0798,
     /// <see cref="IEclHost.ShowPartyList"/>). A missing record halts the program (<see cref="GameEnded"/>). No 0x10E write
     /// and no level stats (PoR's).
     /// <para>SotSB (<c>tpov_0050:3247</c>, OVR 0x3E52 → <c>tpov_00f8:25c3</c>) takes the same steps on its record: the
@@ -1716,48 +1716,47 @@ public sealed partial class EclVm
     private void DoAddNpcCotab(EclParty party, int monster)
     {
         ushort size = Profile.Cells.PartySize;
-        if (ReadMem(size) < 8)
+        if (ReadMem(size) >= 8)
         {
-            EclCharacter? npc = null;
-            HostCall("CreateNpc", [Num(monster)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc((ushort)monster));
-            if (npc is null)
-            {
-                // tpov_00a1:329c: no MON<disk>CHA block: a message (0000:561a) and the program halts (0000:6700)
-                Diag($"ADDNPC: no record for monster {monster} on disk {Memory.Disk}; the program halts");
-                GameEnded = true;
-                StopFlag = true;
-                return;
-            }
-            else
-            {
-                npc[CreatureField.RandomByte] = (byte)monster;
-                var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
-                byte slot = 0;
-                while (slot < 8 && used.Contains(slot))
-                    slot++;
-                npc[CreatureField.IconOrder] = slot;
-                party.Members.Add(npc);
-                party.CurrentIndex = party.Members.Count - 1;
-                Memory.Write(size, (ushort)(ReadMem(size) + 1));
-                if (npc[CreatureField.Npc] > 0x7F)
-                {
-                    if ((CokFamily ? CokClassRecalc : SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
-                        classRecalc(npc);
-                    else
-                        Diag(CokFamily
-                            ? "ADDNPC: tpov_00f7:0433 (class recalculation) not wired (no CoK tables attached; play attaches them); the record keeps its loaded bytes"
-                            : SotsbHandlers
-                            ? "ADDNPC: tpov_0164:0366 (class recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its loaded bytes"
-                            : "ADDNPC: tpov_00fe:03c6 (class recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its loaded bytes");
-                }
-                // Curse tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC"); CoK tpov_009e:18fc: tpov_011f:01d0(0x137, id, "CPIC") (read s227)
-                if (CotabHandlers || CokFamily)
-                    Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]);
-                else if (SotsbHandlers) // tpov_00f8:25c3: tpov_0195:01cf(0x155, id, "CPIC"); the demo's 0x32 / 0x33 / 0x34 show 0x4D / 0x4C / 0x42
-                    Host.LoadNpcIcon((byte)(NewGameAlternate ? monster switch { 0x32 => 0x4D, 0x33 => 0x4C, 0x34 => 0x42, _ => monster } : monster),
-                        npc[CreatureField.IconOrder]);
-            }
+            Diag($"ADDNPC {monster}: the party is full, nobody joins"); // the program marks the current member (original-bugs.md)
+            return;
         }
+        EclCharacter? npc = null;
+        HostCall("CreateNpc", [Num(monster)], () => npc?.Name ?? "none", () => npc = Host.CreateNpc((ushort)monster));
+        if (npc is null)
+        {
+            // tpov_00a1:329c: no MON<disk>CHA block: a message (0000:561a) and the program halts (0000:6700)
+            Diag($"ADDNPC: no record for monster {monster} on disk {Memory.Disk}; the program halts");
+            GameEnded = true;
+            StopFlag = true;
+            return;
+        }
+        npc[CreatureField.RandomByte] = (byte)monster;
+        var used = party.Members.Select(m => (int)m[CreatureField.IconOrder]).Where(x => x < 8).ToHashSet();
+        byte slot = 0;
+        while (slot < 8 && used.Contains(slot))
+            slot++;
+        npc[CreatureField.IconOrder] = slot;
+        party.Members.Add(npc);
+        party.CurrentIndex = party.Members.Count - 1;
+        Memory.Write(size, (ushort)(ReadMem(size) + 1));
+        if (npc[CreatureField.Npc] > 0x7F)
+        {
+            if ((CokFamily ? CokClassRecalc : SotsbHandlers ? SotsbClassRecalc : CotabClassRecalc) is { } classRecalc)
+                classRecalc(npc);
+            else
+                Diag(CokFamily
+                    ? "ADDNPC: tpov_00f7:0433 (class recalculation) not wired (no CoK tables attached; play attaches them); the record keeps its loaded bytes"
+                    : SotsbHandlers
+                    ? "ADDNPC: tpov_0164:0366 (class recalculation) not wired (no SotSB program attached; play attaches it); the record keeps its loaded bytes"
+                    : "ADDNPC: tpov_00fe:03c6 (class recalculation) not wired (no Curse tables attached; play attaches them); the record keeps its loaded bytes");
+        }
+        // Curse tpov_00a1:35df: tpov_012a:01d0(0x143, v1, "CPIC"); CoK tpov_009e:18fc: tpov_011f:01d0(0x137, id, "CPIC") (read s227)
+        if (CotabHandlers || CokFamily)
+            Host.LoadNpcIcon((byte)monster, npc[CreatureField.IconOrder]);
+        else if (SotsbHandlers) // tpov_00f8:25c3: tpov_0195:01cf(0x155, id, "CPIC"); the demo's 0x32 / 0x33 / 0x34 show 0x4D / 0x4C / 0x42
+            Host.LoadNpcIcon((byte)(NewGameAlternate ? monster switch { 0x32 => 0x4D, 0x33 => 0x4C, 0x34 => 0x42, _ => monster } : monster),
+                npc[CreatureField.IconOrder]);
         int morale = Value(2) & 0xFF;
         if (party.Current is { } cur)
         {

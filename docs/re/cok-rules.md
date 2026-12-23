@@ -34,7 +34,7 @@ Class recalculation `tpov_00f7:0433` and callees:
 - `:08a6` saves 0xD0..0xD4: the lowest of the class rows (DS:4056 + 60k + 5·level), the knight's old row (DS:41FA)
   when 0x108 is below 0x100, and the Constitution bonus.
 - `:0b9f` thief skills 0xDB..0xE2: level row DS:3908, race row DS:3970 (race index signed; the program reads row = race, fixed to each
-  race's Curse row, `original-bugs.md` "CoK thief race rows"), Dexterity DS:397B for the first five; the level is a wrapping signed byte; an item
+  race's Curse row, `original-bugs.md` "CoK thief race rows"), Dexterity DS:397B for the first five (two mistyped entries mended, `original-bugs.md`); the level is a wrapping signed byte; an item
   of kind 2 adds 10 even when the skill was zeroed. The routine's bonus local is unset unless an item of kind 0x0B
   is readied: 7 under emulation and in the shipped CHRDATA4 (fixed to 0; `original-bugs.md`, CoK recalculation).
 - `:0eab` second-class index: race 6 skips the zero level bytes from 0xF9 (i < 7). `:0efb` whether the second class

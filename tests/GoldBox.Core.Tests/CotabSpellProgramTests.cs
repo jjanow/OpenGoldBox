@@ -89,6 +89,7 @@ public partial class CotabSpellProgramTests
         var fx = new EffectHandlers(rng.Next, kit.Names)
         {
             Cotab = true, CotabClassLevels = kit.CotabClassLevels, CotabHammerAsProgram = true, Cok = cok,
+            HealWrapsAsProgram = true, // the maximum HP rebuilt from the rolled ones, as the program
         };
         var fight = new Fight(memory, new EncounterState(), kit.Items, rng.Next, new EndActionsController(),
             geometry?.Invoke(all) ?? new GridGeometry(), fx)
@@ -250,6 +251,7 @@ public partial class CotabSpellProgramTests
         {
             var r = Build(k);
             int ability = k.GetProperty("ability").GetInt32();
+            r.Effects.HealWrapsAsProgram = true; // the program rebuilds the maximum HP from the rolled ones
             r.Effects.CotabRecalculate(ability, r.Current);
             Compare(fails, $"case {n} ability {ability}", r);
             per[ability]++;
@@ -306,7 +308,7 @@ public partial class CotabSpellProgramTests
         // the other routine kinds (highroutine: ids 65 and up, CotabHighSpellTests) count for their ids
         foreach (var k in Cases.Value.Where(c => c.GetProperty("kind").GetString() is { } s && s != "routine" && s.EndsWith("routine")))
             perId[k.GetProperty("spell").GetInt32()]++;
-        // every id Core runs has at least 8 oracle cases, and the oracle runs only those (cotab-spells.md §8): a routine
+        // every id Core runs has at least 8 oracle cases, and the oracle runs only those (cotab-spells.md section 8): a routine
         // added to the modelled sets needs its cases first
         Assert.Empty(notModelled);
         // the routine kinds of the later lanes (lowroutine…) count too; their own tests replay them

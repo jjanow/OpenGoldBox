@@ -169,7 +169,7 @@ public class CokExploreProgramTests
             var recalc = new CokRecalc(program.Ds)
             {
                 ThiefResidue = (byte)k.GetProperty("residue").GetInt32(), FaithfulSpecialBonus = true,
-                FaithfulThiefRaceRows = true,
+                FaithfulThiefRaceRows = true, ThiefDexAsProgram = true,
             };
             recalc.ThiefSkills(r, items);
             string got = Convert.ToHexString(r, 0xDB, 8).ToLowerInvariant();

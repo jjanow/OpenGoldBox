@@ -46,6 +46,16 @@ public sealed partial class CokRecalc
     /// with true.</summary>
     public bool FaithfulThiefRaceRows { get; init; }
 
+    /// <summary>[Test seam] True: the Dexterity table's two typing errors as the program has them (false, the default:
+    /// mended, <see cref="LevelStatsTables.MendThiefDex"/>). The oracle tests run with true.</summary>
+    public bool ThiefDexAsProgram { get; init; }
+
+    private sbyte DexAdjustment(byte dexterity, int skill)
+    {
+        sbyte v = (sbyte)D(Tables.ThiefDex + dexterity * 5 + skill);
+        return ThiefDexAsProgram ? v : LevelStatsTables.MendThiefDex(dexterity, skill, v);
+    }
+
     /// <summary>The row of DS:3970 (Curse's race order) for CoK race 0..6: both elves the elf (1), half-elf the
     /// half-elf (3), both dwarves the dwarf (0), kender the halfling (4), human the human (6, all 0).</summary>
     private static readonly sbyte[] CurseThiefRow = [1, 1, 3, 0, 0, 4, 6];
@@ -80,7 +90,7 @@ public sealed partial class CokRecalc
         for (int t = 0; t < BaseItemTable.Count; t++)
             for (int k = 0; k < BaseItemTable.EntrySize; k++)
                 ds[tables.ItemTable + t * 16 + k] = itemTable[t, k];
-        return new CokRecalc(ds, tables) { FaithfulThiefRaceRows = programThief, FaithfulThiefWrap = programThief };
+        return new CokRecalc(ds, tables) { FaithfulThiefRaceRows = programThief, FaithfulThiefWrap = programThief, ThiefDexAsProgram = programThief };
     }
 
     /// <summary>DS:483C as the last <see cref="Stat"/> left it: the summed weight of the readied items.</summary>
@@ -633,7 +643,7 @@ public sealed partial class CokRecalc
             {
                 int v = bonus + b + radj;
                 if (i < 6)
-                    v += S(D(Tables.ThiefDex + 5 * r[F.Abilities + 3] + i));
+                    v += DexAdjustment(r[F.Abilities + 3], i);
                 r[F.ThiefSkills + i - 1] = (byte)v;
             }
             if (s02)

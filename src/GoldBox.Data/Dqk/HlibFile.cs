@@ -51,14 +51,39 @@ public sealed class HlibFile
             int part = BinaryPrimitives.ReadUInt16LittleEndian(directory[(4 + i * 4)..]);
             if (part >= count)
                 throw new InvalidDataException("HLIB: the directory names a part past the end");
-            _parts[BinaryPrimitives.ReadUInt16LittleEndian(directory[(2 + i * 4)..])] = part;
+            // The program's search (retrore 1000:9809) takes the first: CPIC lists 87 and 215 twice, for two creatures.
+            _parts.TryAdd(BinaryPrimitives.ReadUInt16LittleEndian(directory[(2 + i * 4)..]), part);
         }
+    }
+
+    /// <summary>A library of <paramref name="parts"/> without a directory (the part number is the id).</summary>
+    public static byte[] Build(string kind, IReadOnlyList<byte[]> parts)
+    {
+        int at = HeaderSize + (parts.Count + 1) * 4;
+        var data = new byte[at + parts.Sum(p => p.Length)];
+        "HLIB"u8.CopyTo(data);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), data.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(8), (ushort)parts.Count);
+        System.Text.Encoding.ASCII.GetBytes(kind).CopyTo(data, 12);
+        for (int i = 0; i <= parts.Count; i++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(HeaderSize + i * 4), at);
+            if (i < parts.Count)
+            {
+                parts[i].CopyTo(data, at);
+                at += parts[i].Length;
+            }
+        }
+        return data;
     }
 
     public static bool IsHlib(ReadOnlySpan<byte> data) => data.Length >= HeaderSize && data[..4].SequenceEqual("HLIB"u8);
 
     /// <summary>The stored bytes of <paramref name="id"/>, or null without it.</summary>
     public byte[]? Entry(int id) => _parts.TryGetValue(id, out int part) ? Part(part).ToArray() : null;
+
+    /// <summary>Part 1 when there is a directory that does not list it (the art files' own colours), or null.</summary>
+    public byte[]? Unlisted => _data[11] != 0 && _offsets.Length > 2 && !_parts.ContainsValue(1) ? Part(1).ToArray() : null;
 
     private ReadOnlySpan<byte> Part(int i) => _data.AsSpan(_offsets[i], _offsets[i + 1] - _offsets[i]);
 

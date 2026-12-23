@@ -39,7 +39,8 @@ const string usage = """
              texts and the sound data. Playable. AMIGADIR holds the unpacked Amiga v1.0 disks: their art and sound
              are added (docs/re/dkk-amiga-art.md).
       dqk    The Dark Queen of Krynn (DOS v1.1), content part: scripts, maps, areas, monsters with their items and
-             effects, the item templates and types, INV's names. Not playable yet (no art, sound, texts or save).
+             effects, the item templates and types, INV's names, the art, the program's tables and texts. Not
+             playable yet (no sound or save).
              Each importer refuses another game's folder and names it.
     """;
 
@@ -349,8 +350,12 @@ if (args is ["dqk", _, _] or ["dqk", _, _, "--no-verify"])
     try
     {
         PrintReport(GoldBox.Data.Module.Dqk.DqkImporter.Import(dqkGame, dqkOut), dqkOut);
-        return args.Length > 3 ? 0
-            : PrintRoundTrip(GoldBox.Data.Module.Dqk.DqkImporter.Check(new GoldBox.Data.Dqk.DqkFiles(dqkGame), GameModule.OpenContent(dqkOut)));
+        if (args.Length > 3)
+            return 0;
+        var (dqkFiles, dqkModule) = (new GoldBox.Data.Dqk.DqkFiles(dqkGame), GameModule.OpenContent(dqkOut));
+        var dqkCheck = GoldBox.Data.Module.Dqk.DqkImporter.Check(dqkFiles, dqkModule);
+        dqkCheck.Add(GoldBox.Data.Module.Dqk.DqkArtImport.Check(dqkFiles, dqkModule));
+        return PrintRoundTrip(dqkCheck);
     }
     catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or InvalidDataException)
     {

@@ -98,6 +98,7 @@ public static class PodImporter
 
         // Engine saves (docs/module-format.md section 15), one per SAVGAMx.PTY, after the manifest (the identity reads it).
         report.EngineSaves += PodEngineSave.WriteShipped(gameDir, outDir);
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 

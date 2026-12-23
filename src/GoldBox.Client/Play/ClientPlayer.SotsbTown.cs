@@ -35,30 +35,25 @@ public sealed partial class ClientPlayer
     };
 
     /// <summary>
-    /// SotSB's vault (COMBAT with $4CFC = 1, <c>tpov_0066:0060</c>): the pool and the treasure list loaded from
-    /// <c>vault.dat</c> in the save folder (none: an empty vault, the pool cleared), the vault's menu
-    /// (<see cref="VenueScreens.SotsbVault"/>), then the file written back with what is left. The program's disk-room
-    /// test and its "insert another disk" message are machine artifacts and not copied; a write that fails is logged.
+    /// SotSB's vault (COMBAT with $4CFC = 1, <c>tpov_0066:0060</c>): the pool and the treasure list loaded from the running
+    /// game's vault (<see cref="GoldBox.Data.Por.PorGame.SotsbVaultNow"/>), the vault's menu
+    /// (<see cref="VenueScreens.SotsbVault"/>), then what is left kept in the game, which a save writes. The program has one
+    /// <c>vault.dat</c> for all saves instead (docs/re/original-bugs.md).
     /// </summary>
     public void SotsbVault(EncounterState state)
     {
-        string? path = SaveFolder is { } f ? Path.Combine(f, GoldBox.Data.Module.Sotsb.SotsbVault.FileName) : null;
         if (Trade(state) is not { } t)
             return;
+        if (Game() is not { } game || game.SotsbVaultNow() is not { } kept)
+        {
+            Log.Add("vault: not read; it stays closed");
+            t.Dialog.Say("THE VAULT'S OLD FILE (VAULT.DAT) CANNOT BE READ.");
+            return;
+        }
         // The Amiga port enters the vault from its area loop (h0:1f51e: ECL $4CFC, its word 0x99F8 = 1) with word 255
         // first (h0:1f564), then the vault h0:3d8aa: a playing track stops.
         CotabAmigaCommand?.Invoke(255);
-        byte[]? bytes = null;
-        try
-        {
-            if (path is not null && File.Exists(path))
-                bytes = File.ReadAllBytes(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Log.Add($"vault: {path} not read: {e.Message}");
-        }
-        var (pool, items) = GoldBox.Data.Module.Sotsb.SotsbVault.Read(bytes);
+        var (pool, items) = kept;
         Array.Copy(pool, t.Pool, Math.Min(pool.Length, t.Pool.Length));
         t.Treasure.Clear();
         t.Treasure.AddRange(items);
@@ -77,23 +72,10 @@ public sealed partial class ClientPlayer
             Interface = null;
             VenuePictureOver = false;
             ViewOverlay = null;
+            // on every way out, an interrupted one too: what was moved is then in the party or in the vault, never in both
+            game.SotsbVaultFile = GoldBox.Data.Module.Sotsb.SotsbVault.Write(t.Pool, t.Treasure);
+            Log.Add($"vault: {t.Treasure.Count} items kept");
+            t.Treasure.Clear(); // the list freed (DS:87C8 := 0); the pool stays as the program leaves DS:87AC
         }
-        if (path is null)
-        {
-            Log.Add("vault: no save folder; the vault is not kept");
-            t.Treasure.Clear();
-            return;
-        }
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path, GoldBox.Data.Module.Sotsb.SotsbVault.Write(t.Pool, t.Treasure));
-            Log.Add($"vault: {t.Treasure.Count} items kept in {path}");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Log.Add($"vault: {path} not written: {e.Message}");
-        }
-        t.Treasure.Clear(); // the list freed (DS:87C8 := 0); the pool stays as the program leaves DS:87AC
     }
 }

@@ -22,6 +22,7 @@ public static class Transfers
             [SotsbCharacterCodec.FormatId] = CotabToSotsb,
             [PodCharacterCodec.FormatId] = SotsbToPod,
             [DkkCharacterCodec.FormatId] = CokToDkk,
+            [DqkCharacterCodec.FormatId] = DkkToDqk,
         };
 
     /// <summary>Whether the built-in target takes a character of this native format (null: built here).</summary>
@@ -29,22 +30,33 @@ public static class Transfers
         BuiltIn.TryGetValue(target, out var make) && target != from
         && make().Accepts.Any(e => e.From == (from ?? "built") || e.From == "*");
 
+    /// <summary>
+    /// Whether the manager shows a transfer: <see cref="Takes"/>, less The Dark Queen of Krynn until the values its program
+    /// works out after the import (armour class, to-hit, saves, spell slots) are ported (docs/plan/backlog.md step 6).
+    /// </summary>
+    public static bool Offered(string target, string? from) => target != DqkCharacterCodec.FormatId && Takes(target, from);
+
     /// <summary>What the manager says of Champions of Krynn, the first Krynn game.</summary>
     public const string NoneToCok = "Champions of Krynn takes no characters from other games",
         NoneFromCok = "only Death Knights of Krynn takes Champions of Krynn characters",
         NoneToDkk = "Death Knights of Krynn takes only Champions of Krynn characters",
-        NoneFromDkk = "no game takes Death Knights of Krynn characters";
+        NoneFromDkk = "only The Dark Queen of Krynn takes Death Knights of Krynn characters",
+        NoneToDqk = "The Dark Queen of Krynn takes only Death Knights of Krynn characters",
+        NoneFromDqk = "no game takes The Dark Queen of Krynn's characters";
 
     /// <summary>
     /// Why no transfer exists between two games, or null. Champions of Krynn's Add (GAME.OVR <c>tpov_00a4:37a2</c>) asks for
     /// no source game and lists only its own 409-byte <c>*.who</c> files (<c>tpov_009e:0453</c>, the size word DS:086F[0]),
     /// so nothing goes in; its characters go on to Death Knights of Krynn only. Death Knights' Add asks "load from where?" and
-    /// knows itself and Champions (DS:3337), and it is the last Krynn game here.
+    /// knows itself and Champions (DS:3337), and The Dark Queen of Krynn takes from it
+    /// (its set-up file names the Death Knights save path), and from no other.
     /// </summary>
     public static string? NoneBetween(string? from, string to) =>
-        from == to || (from, to) is (CokCharacterCodec.FormatId, DkkCharacterCodec.FormatId) ? null
+        from == to || (from, to) is (CokCharacterCodec.FormatId, DkkCharacterCodec.FormatId)
+            or (DkkCharacterCodec.FormatId, DqkCharacterCodec.FormatId) ? null
         : to == CokCharacterCodec.FormatId ? NoneToCok : to == DkkCharacterCodec.FormatId ? NoneToDkk
-        : from == CokCharacterCodec.FormatId ? NoneFromCok : from == DkkCharacterCodec.FormatId ? NoneFromDkk : null;
+        : from == CokCharacterCodec.FormatId ? NoneFromCok : from == DkkCharacterCodec.FormatId ? NoneFromDkk
+        : to == DqkCharacterCodec.FormatId ? NoneToDqk : from == DqkCharacterCodec.FormatId ? NoneFromDqk : null;
 
     /// <summary>
     /// PoR DOS → PoR Amiga (no original program moves characters between the two): the same fields, moved to the
@@ -161,6 +173,24 @@ public static class Transfers
                 From = CokCharacterCodec.FormatId,
                 Source = "Death Knights of Krynn v1.10, Add from Champions (GAME.OVR tpov_005a:10d7)",
                 Steps = [new() { Op = "dkkCokImport", Note = "Death Knights' import" }],
+            },
+        ],
+    };
+
+    /// <summary>
+    /// Death Knights -> The Dark Queen: Dark Queen's own import (DQK.EXE 0x33E37 and the three readers after it; docs/re/dqk-dkk-import.md):
+    /// the record rearranged, name words, effects and spells renumbered, item type 0x36 left behind; no hit points capped.
+    /// </summary>
+    public static TransferDocument DkkToDqk() => new()
+    {
+        Target = DqkCharacterCodec.FormatId,
+        Accepts =
+        [
+            new()
+            {
+                From = DkkCharacterCodec.FormatId,
+                Source = "The Dark Queen of Krynn v1.1, import from Death Knights (DQK.EXE 0x33E37)",
+                Steps = [new() { Op = "dqkDkkImport", Note = "The Dark Queen's import" }],
             },
         ],
     };

@@ -104,7 +104,7 @@ public sealed class DqkFiles(string root) : IEclScriptSource
 /// bytes ($0001 up), x, y, facing, wall ahead and square byte, four words, the member count, then per member (0x35360) the
 /// 414-byte record with its item count at +8, the 17-byte items, the 9-byte effects. The rest up to 7,965 bytes is filler.
 /// </summary>
-public sealed class DqkSave
+public sealed partial class DqkSave
 {
     public const int Size = 7965, Globals = 1024;
 
@@ -128,6 +128,12 @@ public sealed class DqkSave
 
     public required IReadOnlyList<EclCharacter> Members { get; init; }
 
+    /// <summary>The run-time pointers the file had, by member; only <see cref="Write"/> uses them (null: none).</summary>
+    public IReadOnlyList<DqkMemberPointers>? Pointers { get; init; }
+
+    /// <summary>What followed the last member: the start of the item table in memory, which no reader looks at (null: none).</summary>
+    public byte[]? Filler { get; init; }
+
     public static DqkSave Read(ReadOnlySpan<byte> d)
     {
         if (d.Length < Globals + 15)
@@ -139,6 +145,7 @@ public sealed class DqkSave
         if (count > 8)
             throw new InvalidDataException($"saved game: {count} members");
         var members = new List<EclCharacter>();
+        var pointers = new List<DqkMemberPointers>();
         for (int k = 0; k < count; k++)
         {
             if (at + DqkRecord.Size > d.Length)
@@ -146,36 +153,31 @@ public sealed class DqkSave
             var record = d.Slice(at, DqkRecord.Size).ToArray();
             at += DqkRecord.Size;
             int items = BinaryPrimitives.ReadUInt16LittleEndian(record.AsSpan(8));
+            var head = record[..PointerBytes];
+            var links = new List<byte>();
             bool effects = BinaryPrimitives.ReadUInt32LittleEndian(record.AsSpan(4)) != 0;
             foreach (int o in (int[])[0x000, 0x004, 0x008])
                 record.AsSpan(o, 4).Clear();
             record.AsSpan(0x0C, 0x38).Clear(); // the readied-item pointers and the fight pointer
             var c = new EclCharacter(record, DqkRecord.Size, CreatureLayout.Dqk);
-            for (int i = 0; i < items; i++)
-            {
-                var item = Item(d, ref at);
-                c.Items.Add(item);
-                // A bundle's scrolls hang off it in the program; here they are kept after it.
-                if (item[PodRecord.ItemType] == ScrollBundle)
-                {
-                    for (int n = d[at - DqkRecord.FileItemSize + 13]; n > 0; n--)
-                        c.Items.Add(Item(d, ref at));
-                }
-            }
+            c.Items.AddRange(ReadItems(d, ref at, items));
             while (effects)
             {
                 if (at + 9 > d.Length)
                     throw new InvalidDataException($"saved game: member {k + 1}'s effects are cut off");
                 c.Effects.Add(DqkRecord.EffectFromFile(d.Slice(at, DqkRecord.FileEffectSize)));
+                links.AddRange(d.Slice(at + 5, 4));
                 effects = BinaryPrimitives.ReadUInt32LittleEndian(d[(at + 5)..]) != 0;
                 at += 9;
             }
             members.Add(c);
+            pointers.Add(new DqkMemberPointers { Head = head, Effects = [.. links] });
         }
         return new DqkSave
         {
             GlobalBytes = d[..Globals].ToArray(), Position = d.Slice(Globals, 5).ToArray(), PreviousMode = previous,
-            Mode = mode, WallSet = walls, Word1035 = other, Members = members,
+            Mode = mode, WallSet = walls, Word1035 = other, Members = members, Pointers = pointers,
+            Filler = at < d.Length ? d[at..].ToArray() : null,
         };
     }
 

@@ -5,7 +5,7 @@ using GoldBox.Data.Module.Por;
 namespace GoldBox.Data.Module.Sotsb;
 
 /// <summary>
-/// Secret of the Silver Blades' original save files ↔ the engine save (docs/module-format.md §15, §16.1;
+/// Secret of the Silver Blades' original save files ↔ the engine save (docs/module-format.md section 15, section 16.1;
 /// docs/re/sotsb-save.md): the three VM regions <c>ecl-sotsb-1.3</c> saves, the position, the script key ($4BF2,
 /// <b>no script bytes</b>: SotSB's loader leaves the script area alone and the area loop reloads the block by id),
 /// the party (439-byte <c>.SAV</c>, items from <c>.STF</c> as 67-byte records, effects from <c>.SFX</c>) and the rest of
@@ -74,6 +74,7 @@ public static class SotsbEngineSave
                 WallSets = [.. sg.WallSets.Select(w => new CotabWallSetSlot { Id = w.Id, Slot = w.Slot })],
                 PartySize = sg.PartySize,
                 NameSlots = sg.NameSlots,
+                Vault = readFile?.Invoke(SotsbVault.FileName) is { } vault ? SotsbVault.ToDocument(vault) : null,
             },
             Source = source,
         };
@@ -172,7 +173,8 @@ public static class SotsbEngineSave
 
     /// <summary>
     /// The original files of a save, name → bytes: <c>SAVGAMx.DAT</c> and per member <c>.SAV</c>, plus <c>.STF</c> and
-    /// <c>.SFX</c> when the member has them. Named after the stored stems, or after slot <paramref name="letter"/> when it
+    /// <c>.SFX</c> when the member has them, and <c>vault.dat</c> when the save holds a vault (one file for all the slots of a
+    /// DOS folder). Named after the stored stems, or after slot <paramref name="letter"/> when it
     /// differs from the save's own.
     /// </summary>
     public static IReadOnlyList<(string Name, byte[] Bytes)> ToOriginalFiles(EngineSaveDocument save, char? letter = null)
@@ -192,6 +194,8 @@ public static class SotsbEngineSave
             if (m.Effects is { } effects)
                 files.Add((stem + SotsbSaveGame.EffectExtension, [.. effects.SelectMany(r => r.Raw), .. m.EffectsTrailing ?? []]));
         }
+        if (c.Vault is { } vault)
+            files.Add((SotsbVault.FileName, SotsbVault.FromDocument(vault)));
         return files;
     }
 

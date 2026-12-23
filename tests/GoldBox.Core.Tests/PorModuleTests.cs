@@ -321,7 +321,7 @@ public class PorModuleTests(ITestOutputHelper output)
     public void Every_script_enters_the_same_from_the_module(int script)
     {
         var dir = PorData.OpenRelease();
-        var module = PorModuleData.Open();
+        var module = PorModuleData.OpenUnrepaired();
         string Run(IGameContent? content)
         {
             var (g, host, ui) = NewGame(p => PorGame.Enter(content ?? dir, PorViewArt.Load(content ?? dir), script, 8, 8, Facing.North, p, 1234));
@@ -349,13 +349,28 @@ public class PorModuleTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>A save keeps its own copy of the running script (here the Slums, 20): it is repaired as it loads.</summary>
+    [PorFact]
+    public void A_save_in_a_repaired_script_is_repaired_as_it_loads()
+    {
+        byte[] Counter(GameModule m)
+        {
+            var save = Path.Combine(m.SaveFolder!, PorEngineSave.FileName('J'));
+            var (g, _, _) = NewGame(p => PorGame.FromSave(m, PorViewArt.Load(m), save, p, 99));
+            Assert.Equal(20, g.Vm.CurrentScript);
+            return g.Memory.ScriptArea.Slice(0xB69C - 0x9900, 6).ToArray();
+        }
+        Assert.Equal(Convert.FromHexString("0301BB4A00FE"), Counter(PorModuleData.OpenUnrepaired()));
+        Assert.Equal(Convert.FromHexString("0301C76D0081"), Counter(PorModuleData.Open()));
+    }
+
     [PorTheory]
     [InlineData("SAVGAMA.DAT")]
     [InlineData("SAVGAMJ.DAT")]
     public void A_save_loads_and_plays_the_same_from_the_module(string save)
     {
         var dir = PorData.OpenRelease();
-        var module = PorModuleData.Open();
+        var module = PorModuleData.OpenUnrepaired();
         AreaCommand[] commands =
         [
             AreaCommand.Forward, AreaCommand.Forward, AreaCommand.TurnLeft, AreaCommand.Forward, AreaCommand.Forward,
@@ -406,7 +421,7 @@ public class PorModuleTests(ITestOutputHelper output)
     public void A_game_from_the_engine_save_is_the_game_from_the_original_files(char slot)
     {
         var dir = PorData.OpenRelease();
-        var module = PorModuleData.Open();
+        var module = PorModuleData.OpenUnrepaired();
         var json = Path.Combine(module.SaveFolder!, PorEngineSave.FileName(slot));
         var doc = PorEngineSave.Read(json);
         Assert.Equal(PorEngineSave.Identity(module.Modules), doc.Module);

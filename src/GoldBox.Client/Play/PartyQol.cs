@@ -16,6 +16,9 @@ public static class PartyQol
 
     public static bool SortItems => Settings?.SortItems == true;
 
+    /// <summary>The training option (<see cref="ClientSettings.KeepTrainingExperience"/>), for every game's hall.</summary>
+    public static bool KeepTrainingExperience => Settings?.KeepTrainingExperience == true;
+
     /// <summary>The Items page's answer for the details page (not an entry of the program's menu).</summary>
     public const int DetailsAction = -20;
 

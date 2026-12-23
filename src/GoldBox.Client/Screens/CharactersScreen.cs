@@ -147,7 +147,7 @@ public sealed partial class CharactersScreen : IScreen
             rows.Add(("ADD TO THE PARTY MENU ROSTER", () => ToRoster(c)));
         if (CheckFor(c) is not null)
             rows.Add(("CHECK THE RULES", () => Open(CheckPage(c))));
-        foreach (var target in Transfers.BuiltIn.Keys.Where(t => Transfers.Takes(t, c.Native?.Format)))
+        foreach (var target in Transfers.BuiltIn.Keys.Where(t => Transfers.Offered(t, c.Native?.Format)))
             rows.Add(($"TRANSFER TO {target.ToUpperInvariant()}", () => Open(TransferPage(c, target))));
         rows.Add(("EXPORT TO GAME FILES", () => Open(ExportGames(c))));
         rows.Add(("HISTORY", () => Open(HistoryPage(c))));

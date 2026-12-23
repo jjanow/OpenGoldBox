@@ -70,7 +70,8 @@ and from Champions to Death Knights. The Dark Queen of Krynn and the Savage Fron
 - **Options** on the controls screen's OPTIONS page, where the highlighted option's full explanation shows under the
   list: an automap with notes and PNG export, combat information and a party HUD, a save list with more slots,
   backups and autosave, stored spell sets, item details and sorting, display scaling (Scale2x/3x, smooth, shrink to
-  fit), a readable font, a journal of the entry numbers the game names, extra key bindings, a pad selector, and the
+  fit), a readable font, a journal of the entries the game names (shown in the game from your own PDF of the printed
+  journal), training that keeps extra experience, extra key bindings, a pad selector, and the
   Gold Box Companion's party tools and debug tools (off by default). Specs: [docs/automap.md](docs/automap.md),
   [docs/saves-qol.md](docs/saves-qol.md), [docs/info-panels.md](docs/info-panels.md),
   [docs/party-tools.md](docs/party-tools.md), [docs/journal.md](docs/journal.md),

@@ -184,7 +184,7 @@ public partial class CotabSpellProgramTests
             r.Effects.Cells.Spell = (byte)cells[0].GetInt32();
             r.Effects.Cells.MultiTarget = (byte)cells[1].GetInt32();
             r.Effects.Cells.Lock = (byte)cells[2].GetInt32();
-            r.Effects.CotabMirrorAsProgram = true;
+            r.Effects.CotabMirrorAsProgram = r.Effects.MirrorAsProgram = true;
             var c = r.Current;
             r.Effects.CallHandler(id, c, c.Effects[k.GetProperty("node").GetInt32()], k.GetProperty("removed").GetInt32() != 0);
             Compare(fails, $"case {n} handler {id:X2}", r);
@@ -210,6 +210,27 @@ public partial class CotabSpellProgramTests
             fx.CallHandler(0x1C, c, node, false);
             Assert.Equal(asProgram, c.Effects.Count == 1);
         }
+    }
+
+    /// <summary>The weapon fix (docs/re/original-bugs.md): without a spell the program never lets an image take the hit;
+    /// now it does. A spell at one target is taken either way, a spell over an area never; a die of 1 (draw 0) hits.</summary>
+    [OracleFact]
+    public void Mirror_image_takes_a_weapon_hit_with_the_fix()
+    {
+        foreach (bool asProgram in new[] { true, false })
+            foreach (var (spell, multi, roll, taken) in new[]
+                     { (0, 0, 2, !asProgram), (0, 1, 2, !asProgram), (0, 0, 0, false), (15, 0, 2, true), (15, 1, 2, false) })
+            {
+                var c = new EclCharacter(null, 0x1A6, CreatureLayout.Cotab);
+                var node = EffectHandlers.AddEffect(c, 0x1C, 10, 0x25, true); // 2 images, casting level 5
+                var fx = new EffectHandlers(_ => (ushort)roll, Kit.Value.Names) { Cotab = true, MirrorAsProgram = asProgram };
+                var fight = new FightState { PendingDamage = 7 };
+                fx.Cells.Spell = (byte)spell;
+                fx.Cells.MultiTarget = (byte)multi;
+                fx.Trigger(5, c, fight); // the damage triggers, as a weapon hit runs them
+                Assert.Equal((asProgram, spell, multi, roll, taken ? 0x15 : 0x25), (asProgram, spell, multi, roll, node[3]));
+                Assert.Equal(taken ? 0 : 7, fight.PendingDamage);
+            }
     }
 
     /// <summary>The Cloud Kill fix (decided s108, docs/re/original-bugs.md): each creature under the cloud gets one

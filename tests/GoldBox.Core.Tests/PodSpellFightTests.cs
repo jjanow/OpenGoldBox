@@ -100,7 +100,7 @@ public sealed class PodSpellFightTests
             k.GetProperty("aim")[0].GetInt32() == k.GetProperty("squares")[cur][0].GetInt32() &&
             k.GetProperty("aim")[1].GetInt32() == k.GetProperty("squares")[cur][1].GetInt32())
             return null;
-        var fx = new EffectHandlers(rng.Next) { Cotab = true, Sotsb = true, PodRolls = true, CurrentCharacter = () => all[cur] };
+        var fx = new EffectHandlers(rng.Next) { Cotab = true, Sotsb = true, PodRolls = true, HealWrapsAsProgram = true, CurrentCharacter = () => all[cur] };
         fx.List = () => all;
         var spells = new FightSpells(Table.Value, fx, rng.Next) { Pod = true, Cotab = true, PodMemory = memory };
         spells.UsingItem = k.GetProperty("item").GetInt32() != 0;

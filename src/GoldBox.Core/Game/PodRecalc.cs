@@ -49,6 +49,22 @@ public sealed class PodRecalc
     /// docs/re/original-bugs.md). The oracle tests run with true.</summary>
     public bool FaithfulConEffect { get; init; }
 
+    /// <summary>[Test seam] True: the Dexterity table's two typing errors as the program has them (false, the default:
+    /// mended, <see cref="LevelStatsTables.MendThiefDex"/>). The oracle tests run with true.</summary>
+    public bool ThiefDexAsProgram { get; init; }
+
+    private sbyte DexAdjustment(byte dexterity, int skill)
+    {
+        sbyte v = (sbyte)D(ThiefDex + dexterity * 5 + skill);
+        return ThiefDexAsProgram ? v : LevelStatsTables.MendThiefDex(dexterity, skill, v);
+    }
+
+    /// <summary>The Constitution recount rebuilds the maximum HP from the rolled HP, as the program does (the oracle tests, and
+    /// the import, which puts a loss into the rolled HP).</summary>
+    private bool RebuildHp => FaithfulConEffect || _rebuildHp;
+
+    private bool _rebuildHp;
+
     /// <summary>The effect undo PoD <c>tpov_00e2:00bd</c> (the handler table DS:A7E6, the host's), called when
     /// <c>:0104</c> removes an effect whose byte 4 is set: (record, the removed node), for a record passed without its
     /// creature (<see cref="UndoHandler"/> takes the others). Null: not run.</summary>
@@ -219,7 +235,9 @@ public sealed class PodRecalc
         if (_owners.TryGetValue(r, out var who))
         {
             // the record's character: HP through its int properties (wide-hp.md section 3), the program's sums in bytes
-            int before = who.HpMax, after = who.HpRolled + acc;
+            // (not RebuildHp: by the difference between the two Constitutions, as CotabAbilities, original bug fixed s235)
+            int before = who.HpMax;
+            int after = RebuildHp ? who.HpRolled + acc : Math.Max(1, before + acc - (ConstitutionHitPoints(r, r[0x19]) ?? acc));
             who.HpMax = after;
             if (after != before)
                 who.Hp = Math.Max(0, who.Hp + (after - before));
@@ -227,7 +245,7 @@ public sealed class PodRecalc
         else
         {
             byte old = r[0xB2];
-            r[0xB2] = (byte)(r[0x17C] + acc);
+            r[0xB2] = (byte)(RebuildHp ? r[0x17C] + acc : Math.Max(1, old + acc - (ConstitutionHitPoints(r, r[0x19]) ?? acc)));
             byte now = r[0xB2];
             if (now > old)
                 r[0x1FC] = (byte)(r[0x1FC] + (now - old));
@@ -873,7 +891,7 @@ public sealed class PodRecalc
             {
                 r[0x13A + j] = (byte)(b + adj);
                 if (j < 6)
-                    r[0x13A + j] = (byte)(r[0x13A + j] + D(ThiefDex + r[0x17] * 5 + j));
+                    r[0x13A + j] = (byte)(r[0x13A + j] + DexAdjustment(r[0x17], j));
             }
         }
     }
@@ -941,7 +959,18 @@ public sealed class PodRecalc
     /// unready reruns the stat and class passes, so loading the saved character changes nothing).</summary>
     public PodSotsbRecalcs ImportRecalcs(sbyte partyModifier = 0, bool faithful = false) => new()
     {
-        Abilities = (c, mode) => Abilities(c, mode),
+        Abilities = (c, mode) =>
+        {
+            _rebuildHp = true; // the import compares the rebuilt maximum with the old one and puts a loss into the rolled HP
+            try
+            {
+                Abilities(c, mode);
+            }
+            finally
+            {
+                _rebuildHp = false;
+            }
+        },
         Stats = c => Stat(c, partyModifier),
         ClassStats = c =>
         {

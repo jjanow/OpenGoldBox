@@ -398,7 +398,7 @@ public sealed class CombatScreen
     /// <summary>
     /// The AI turn's key check (PoD <c>tpov_0062:10d1</c> through root:6977 / root:6887) on the logic thread: the key
     /// waiting (<see cref="ActionInput.TakeAiKey"/>: space, Alt-D or the pad's right-stick press give 0x20, the party back
-    /// under the player; Alt-M 0x32; Alt-X 0x2D), else 0x20 after a click during a PoD fight's pause. The original reads
+    /// under the player; Alt-M 0x32; Alt-X 0x2D), else 0x20 after a click during a fight's pause while a member is on Quick. The original reads
     /// a click as Enter there, which the check ignores, so the mouse had no way back from an all-Quick party: the click is
     /// the Client's way to it (full controller support).
     /// </summary>
@@ -416,7 +416,7 @@ public sealed class CombatScreen
         Input = input;
         if (_runner.Pending is not { } request)
             return;
-        if (Pod && request is DelayRequest && input.Clicks.Count > 0)
+        if (request is DelayRequest && MemberOnQuick(_view.Fight) && input.Clicks.Count > 0)
             Interlocked.Exchange(ref _clickManual, 1);
         // Keys pressed during a pause wait for the next key read (ActionInput.ReadingKeys).
         input.ReadingKeys(request is not DelayRequest { ReportInput: false },
@@ -1327,6 +1327,7 @@ public sealed class CombatScreen
         else
             DrawMap(f);
         DrawPanel(f);
+        DrawSpellAim(f);
         DrawLines(f, input);
         DrawItemEffectText(f);
         Palette(f);
@@ -1621,11 +1622,55 @@ public sealed class CombatScreen
         Text(f, col, row, s, colour);
     }
 
+    /// <summary>The panel rows of the aimed spell's description and of its count lines (free below the creature's lines).</summary>
+    public const int SpellHelpRow = 14, SpellCountRow = 20;
+
+    /// <summary>
+    /// Ours, in every game: while a spell is aimed, what it does (<see cref="SpellHelp"/>) under the creature's lines, and for
+    /// an area spell the outline of its squares on the map and how many foes and friends stand in it (friends in yellow).
+    /// </summary>
+    private void DrawSpellAim(IndexedFrame f)
+    {
+        if (_view.SpellAim is not { } aim || _view.Mode is not (CombatMode.Aim or CombatMode.Manual)
+            || _runner.Pending is not (ChoiceRequest { MenuPrompt: not null } or CombatCursorRequest))
+            return;
+        int row = SpellHelpRow;
+        foreach (string line in ScreenText.Wrap(aim.Help ?? "", SpellHelp.Width).Take(SpellHelp.Rows))
+            Text(f, PanelCol, row++, line, Chrome.White);
+        if (aim.Area is not { } area)
+            return;
+        Text(f, PanelCol, SpellCountRow, Fit($"FOES {area.Foes}", 16), Chrome.Green);
+        Text(f, PanelCol, SpellCountRow + 1, Fit($"FRIENDS {area.Friends}", 16), area.Friends > 0 ? Chrome.Yellow : Chrome.Green);
+        foreach (var (x, y) in area.Squares)
+        {
+            int c = x - _view.ViewX, r = y - _view.ViewY;
+            if (c is < 0 or >= Squares || r is < 0 or >= Squares)
+                continue;
+            int x0 = MapX + c * Square, y0 = MapY + r * Square, last = Square - 1;
+            bool left = !area.Squares.Contains((x - 1, y)), right = !area.Squares.Contains((x + 1, y)),
+                top = !area.Squares.Contains((x, y - 1)), bottom = !area.Squares.Contains((x, y + 1));
+            for (int i = 0; i < Square; i++)
+            {
+                if (left)
+                    f[x0, y0 + i] = Chrome.Yellow;
+                if (right)
+                    f[x0 + last, y0 + i] = Chrome.Yellow;
+                if (top)
+                    f[x0 + i, y0] = Chrome.Yellow;
+                if (bottom)
+                    f[x0 + i, y0 + last] = Chrome.Yellow;
+            }
+        }
+    }
+
     private void DrawLines(IndexedFrame f, ActionInput input)
     {
         // Row 23: Aim's range line, and while watching the cast's "Spell:" line or an item use's "Item:" line.
         if (_view.StatusLine is { } s && _view.Mode is CombatMode.Aim or CombatMode.Manual or CombatMode.Watch)
             Text(f, 0, StatusRow, Fit(s, 40), Chrome.Green);
+        // Ours: how to leave Quick, while the computer acts and a member is on Quick (the key works in any AI turn).
+        else if (_view.Mode == CombatMode.Watch && _runner.Pending is DelayRequest && !StaleMenuShown && MemberOnQuick(_view.Fight))
+            Text(f, 0, StatusRow, Fit(QuickHint(input.Bindings, input.LastDevice), 40), Chrome.Grey);
         // An AI creature's move prompt (AiMoveStep) stays on row 24 while nothing else is asked there.
         if (_view.MovePrompt is { } mp0 && _runner.Pending is null or DelayRequest)
             Text(f, 0, MenuRow, Fit(mp0, 40), Chrome.Green);
@@ -1677,6 +1722,29 @@ public sealed class CombatScreen
                 Text(f, 0, MenuRow, PromptLabels.Continue(null, input.Bindings, input.LastDevice), PromptColour);
                 break;
         }
+    }
+
+    /// <summary>Row 24 (and 23 with a two-row line) still shows the menu answered last (see DrawLines).</summary>
+    private bool StaleMenuShown => _view.MovePrompt is null && _view.PageMessage is null
+        && (_staleMenu is var (_, _, seq) && seq == _view.Row24Writes || _staleCursor is var (_, _, cseq) && cseq == _view.Row24Writes);
+
+    /// <summary>A member the program's space key would take back from Quick (0xBB81: 0x84 below 0x80, 0x10F not 0) is in the fight.</summary>
+    internal static bool MemberOnQuick(Fight? fight)
+    {
+        if (fight is null)
+            return false;
+        foreach (var c in fight.List)
+            if (c[CombatRules.Npc] < 0x80 && c[FightRules.Status] != 1 && c[CombatRules.AutoCombat] != 0)
+                return true;
+        return false;
+    }
+
+    /// <summary>Ours: how to take the party back from Quick on the device used last: the key or button bound now (a key
+    /// remap shows the key to press), a click for the mouse.</summary>
+    internal static string QuickHint(InputBindings bindings, InputDevice device)
+    {
+        string key = device == InputDevice.Mouse ? "CLICK" : PromptLabels.For(bindings, GameAction.FightManual, device);
+        return key.Length == 0 ? "" : key + ": MANUAL";
     }
 
     /// <summary>The last horizontal menu drawn, its highlight and <see cref="CombatView.Row24Writes"/> then (see DrawLines).</summary>

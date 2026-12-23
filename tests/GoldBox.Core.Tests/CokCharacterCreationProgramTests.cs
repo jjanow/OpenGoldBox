@@ -50,7 +50,7 @@ public class CokCharacterCreationProgramTests
     public static (CokCharacterCreation Create, TurboPascalRandom Random) Play(byte[] ds, JsonElement k)
     {
         var rng = new TurboPascalRandom((uint)k.GetProperty("seed").GetInt64());
-        var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true };
+        var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true, ThiefDexAsProgram = true };
         var training = new CokTraining(ds, recalc) { Faithful = true };
         var c = new CokCharacterCreation(ds, n => rng.Next((ushort)n), recalc, training);
         var picks = k.GetProperty("picks").EnumerateArray().Select(p => p.GetInt32()).ToList();

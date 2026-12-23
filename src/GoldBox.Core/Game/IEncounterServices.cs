@@ -111,8 +111,8 @@ public interface ICombatRunner
     void Shop(EncounterState state);
     /// <summary>Temple ($6DE2 was 1; the host has cleared it) (0x5280). Rules: <see cref="TempleRules"/>.</summary>
     void Temple(EncounterState state);
-    /// <summary>SotSB's vault ($4CFC was 1; the host has cleared it) (<c>tpov_0066:0060</c>, docs/re/sotsb-town.md §6):
-    /// the pool and items kept in the save folder's <c>vault.dat</c>. Default: nothing (headless).</summary>
+    /// <summary>SotSB's vault ($4CFC was 1; the host has cleared it) (<c>tpov_0066:0060</c>, docs/re/sotsb-town.md section 6):
+    /// the pool and items kept in the running game, which a save writes. Default: nothing (headless).</summary>
     void SotsbVault(EncounterState state) { }
     /// <summary>Death Knights' vault ($4D00 was 1; the host has cleared it). Default: nothing (headless).</summary>
     void DkkVault(EncounterState state) { }

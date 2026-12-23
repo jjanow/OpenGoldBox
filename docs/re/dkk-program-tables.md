@@ -297,7 +297,7 @@ encoded back to the program's bytes by `DkkProgramImport` / `PorRulesProfiles.Dk
 | Constitution / dice level cap | 72A4 (3903) | class | `tpov_0092:35e8` | equal |
 | Thief base | 72AB (3908) | 8 x level + skill 1..8, levels 1..18 | `tpov_00e5:0b90` | |
 | Thief race | 7343 (3970) | 8 x race + skill | `tpov_00e5:0b76` | equal, with CoK's row mismatch (original-bugs.md) |
-| Thief Dexterity | 734E (397B) | 5 x Dexterity + skill 1..5 | `tpov_00e5:0bca` | equal |
+| Thief Dexterity | 734E (397B) | 5 x Dexterity + skill 1..5 | `tpov_00e5:0bca` | equal; two mistyped entries mended in play (`original-bugs.md`) |
 | Ability limits | 73B3 (39E0) | 16 x race | `tpov_0061:173d` | race 1's byte 8 is 6, was 3 |
 | Race / class list | 7423 (3A50) | 15 x race: count, ids | `tpov_0061:09cf` | class 3, the paladin, added to races 0, 3 and 6 |
 | Start ages | 748C (3AB9) | 32 x race + 4 x class: word, dice, sides | `tpov_0061:13b8`, `:1445` | equal |

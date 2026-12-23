@@ -42,6 +42,11 @@ public sealed partial class CokTraining
     /// </summary>
     public bool Faithful { get; init; }
 
+    /// <summary>The program's order: the experience is cut before the hall test and the question, so a refusal or No
+    /// loses it (the oracle tests). Off: only when the character trains (docs/re/original-bugs.md;
+    /// <see cref="TrainingVisit.Cut"/> with <see cref="Plan.Cap"/>).</summary>
+    public bool CutBeforeQuestion { get; init; }
+
     private byte D(int off) => _ds[off & 0xFFFF];
     private static sbyte S(byte b) => (sbyte)b;
     private int Dword(int off) => D(off) | D(off + 1) << 8 | D(off + 2) << 16 | D(off + 3) << 24;
@@ -122,7 +127,8 @@ public sealed partial class CokTraining
     /// <param name="Refusal">The message the program shows instead of the page (none while creating).</param>
     /// <param name="Trained">The class bits that go up (empty on a refusal).</param>
     /// <param name="NothingToTrain">DS:713F: set when no trainable class is taught here.</param>
-    public sealed record Plan(Refusal Refusal, byte Trained, bool NothingToTrain)
+    /// <param name="Cap">The total the experience is cut to when the character trains (0: no cut).</param>
+    public sealed record Plan(Refusal Refusal, byte Trained, bool NothingToTrain, int Cap = 0)
     {
         /// <summary>The page and the level-up follow (under the debug flag even with nothing to train: the program
         /// then still recalculates and may add HP).</summary>
@@ -131,14 +137,16 @@ public sealed partial class CokTraining
 
     /// <summary>
     /// <c>:4d9e</c> up to its page: the status test, the classes with the XP for their next level, the XP cut to one
-    /// below the level after next (written to the record before the hall test, as the program does; not while
-    /// <paramref name="creating"/>, DS:4B58), and the hall test on <paramref name="hall"/>. Classes with no
+    /// below the level after next (<see cref="Plan.Cap"/>; the program writes it to the record before the hall test,
+    /// <see cref="CutBeforeQuestion"/>; not while <paramref name="creating"/>, DS:4B58), and the hall test on <paramref name="hall"/>. Classes with no
     /// row (<see cref="ExperienceRow"/>) are left out. <paramref name="debug"/> (DS:7140, the start menu's J): no status or
-    /// hall test, XP raised to what a level needs.
+    /// hall test, XP raised to what a level needs. <paramref name="counted"/>: the experience to go by
+    /// (<see cref="TrainingVisit.Counted"/>; null, or with debug: the record's).
     /// </summary>
-    public Plan Begin(EclCharacter c, byte hall, bool creating, bool debug = false)
+    public Plan Begin(EclCharacter c, byte hall, bool creating, bool debug = false, int? counted = null)
     {
         KrynnRecord r = c.Record;
+        int xp = counted is { } n && !debug ? n : r.Xp;
         if (r[F.Status] != 0 && !debug)
             return new Plan(Refusal.Status, 0, false);
         byte held = 0, ready = 0;
@@ -157,12 +165,12 @@ public sealed partial class CokTraining
             if (AtLimit(r, i, level))
                 continue;
             int need = Need(row, S((byte)(level + 1)));
-            if (!(r.Xp >= need || debug) || need <= 0)
+            if (!(xp >= need || debug) || need <= 0)
                 continue;
-            if (debug && r.Xp < need)
-                r.Xp = need;
+            if (debug && xp < need)
+                r.Xp = xp = need;
             ready += Bit(i);
-            Cap(ref cap, Need(row, S((byte)(level + 2))), r.Xp);
+            Cap(ref cap, Need(row, S((byte)(level + 2))), xp);
         }
         if (!creating && any)
         {
@@ -173,10 +181,15 @@ public sealed partial class CokTraining
                 if ((Bit(i) & ready) != 0 && Need(lastRow, S((byte)(lastLevel + 1))) > best)
                     best = Need(lastRow, S((byte)(lastLevel + 1)));
             if (best > 0)
-                Cap(ref cap, Need(lastRow, S((byte)(lastLevel + 2))), r.Xp);
+                Cap(ref cap, Need(lastRow, S((byte)(lastLevel + 2))), xp);
         }
-        if (cap > 0 && !creating)
+        if (creating)
+            cap = 0;
+        if (cap > 0 && CutBeforeQuestion)
+        {
             r.Xp = (int)cap;
+            cap = 0;
+        }
         if (!debug)
         {
             if ((held & hall) == 0 && !creating)
@@ -184,7 +197,7 @@ public sealed partial class CokTraining
             if ((ready & hall) == 0)
                 return new Plan(creating ? Refusal.None : Refusal.NotEnoughXp, 0, true);
         }
-        return new Plan(Refusal.None, debug ? ready : (byte)(ready & hall), false);
+        return new Plan(Refusal.None, debug ? ready : (byte)(ready & hall), false, (int)cap);
     }
 
     private static void Cap(ref long cap, int next, int xp)

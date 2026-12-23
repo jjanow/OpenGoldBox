@@ -2,6 +2,7 @@ using GoldBox.Core.Ecl.Profiles;
 using GoldBox.Data.Module.Cok;
 using GoldBox.Data.Module.Cotab;
 using GoldBox.Data.Module.Dkk;
+using GoldBox.Data.Module.Dqk;
 using GoldBox.Data.Module.Pod;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Module.Sotsb;
@@ -22,7 +23,7 @@ public sealed record SaveExportPlan(string Folder, IReadOnlyList<(string Name, b
 }
 
 /// <summary>
-/// An engine save as its DOS game's own save files, for any of the six games (docs/character-format.md section 9): the
+/// An engine save as its DOS game's own save files, for any of the seven games (docs/character-format.md section 9): the
 /// game is the save's VM profile, the files are its <c>*EngineSave.ToOriginalFiles</c>. The importer tool's
 /// <c>save-export</c> and the Client's character manager both call it.
 /// </summary>
@@ -40,6 +41,7 @@ public static class EngineSaveExport
         [EclProfiles.Cok12Name] = new(CokEngineSave.ToOriginalFiles, ".SAV", [CokSaveGame.ItemExtension, CokSaveGame.EffectExtension]),
         [EclProfiles.Dkk110Name] = new(DkkEngineSave.ToOriginalFiles, DkkSaveGame.RecordExtension,
             [DkkSaveGame.CasterExtension, DkkSaveGame.ItemExtension, DkkSaveGame.EffectExtension], true),
+        [EclProfiles.Dqk11Name] = new(DqkEngineSave.ToOriginalFiles, ".QSV", [], true), // the members are in the save itself
     };
 
     /// <summary>The original files of <paramref name="save"/>, named after slot <paramref name="letter"/> (A to J; null: the

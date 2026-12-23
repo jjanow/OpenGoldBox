@@ -23,6 +23,14 @@ public sealed partial class SettingToggle
                 "ARMOR ... SCROLLS), BY TYPE, HIGHER PLUS FIRST. OFF: THE PACK'S OWN ORDER. ON BY DEFAULT. " +
                 "OURS: NO GOLD BOX GAME AND NOT THE GOLD BOX COMPANION SORTS.");
 
+    /// <summary>TRAINING: the experience above one level is kept (ours).</summary>
+    public static SettingToggle KeepTrainingExperience(ClientSettings s, Action? saved = null) =>
+        OnOff("KEEP XP WHEN TRAINING", () => s.KeepTrainingExperience, v => s.KeepTrainingExperience = v, s, saved,
+            ["TRAINING KEEPS THE XP ABOVE ONE LEVEL", "(OFF: THE HALL CUTS IT, AS THE GAMES)"],
+            "ON: A CHARACTER WHO TRAINS KEEPS ALL XP, ALSO THE TOTAL A MULTI-CLASS CHARACTER SHARES. ONE VISIT TO A " +
+                "HALL STILL GIVES NO MORE LEVELS THAN THE GAME ALLOWS; COME BACK FOR THE NEXT. OFF: AS THE GAMES, XP " +
+                "ABOVE ONE LEVEL IS LOST WHEN TRAINING. ON BY DEFAULT. OURS.");
+
     /// <summary>The auto-ammo amounts offered (0 = off; GBC's default 50).</summary>
     public static readonly int[] AmmoAmounts = [0, 20, 50, 99];
 

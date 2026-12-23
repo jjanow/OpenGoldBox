@@ -10,7 +10,7 @@ namespace GoldBox.Core.Tests;
 
 /// <summary>
 /// SotSB's fight AI, turn menu line and item handler against the program itself: the private fixture
-/// <c>sotsb/program-v1.30/ai.json</c> (<c>tools/scripts/sotsb_ai_oracle.py</c>, docs/re/sotsb-party.md §8) holds made-up
+/// <c>sotsb/program-v1.30/ai.json</c> (<c>tools/scripts/sotsb_ai_oracle.py</c>, docs/re/sotsb-party.md section 8) holds made-up
 /// records run under emulation through the AI's cast <c>tpov_0090:0544</c>, the weapon worth <c>:1439</c>, morale
 /// <c>:12ac</c>, the item handler <c>tpov_0100:1a23</c>, Ready <c>:1c0f</c> and the menu line <c>tpov_0089:0d63</c>, with
 /// the calls out trapped. The port on a SotSB fight (<see cref="Fight.Sotsb"/>) with the kit from the folder's rules must
@@ -561,7 +561,7 @@ public class SotsbAiProgramTests
             foreach (var node in c.GetProperty("effects").EnumerateArray())
                 me.Effects.Add(Hex(node));
             bool had3E = EffectHandlers.FindEffect(me, 0x3E) is not null;
-            var fx = new EffectHandlers(k.Rng.Next) { Cotab = true, Sotsb = true, SotsbClassLevels = classLevels };
+            var fx = new EffectHandlers(k.Rng.Next) { Cotab = true, Sotsb = true, SotsbClassLevels = classLevels, HealWrapsAsProgram = true };
             int before = me.Effects.Count(e => e[0] == 0x3E);
             SotsbAbilities.Recalculate(c.GetProperty("which").GetInt32(), me, classLevels, fx);
             int after = me.Effects.Count(e => e[0] == 0x3E);

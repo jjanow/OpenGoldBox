@@ -27,9 +27,12 @@ namespace GoldBox.Data.Por;
 /// Null: nothing.</param>
 /// <param name="KeepCastSpells">The session's rest re-memorising (<see cref="EclMemory.KeepCastSpells"/>, the module's
 /// <c>features.restMemorizes</c>); null = the program's own rule (PoR, Curse and SotSB empty a cast spell's slot).</param>
+/// <param name="OwnSaves">The player's save folder for this game: a Silver Blades save without a vault inside takes the
+/// <c>vault.dat</c> there (<see cref="PorGame.SotsbVaultNow"/>); null = none.</param>
 public sealed record PorPlayer(IEclHost Host, IEncounterUi Encounter, ICombatRunner Combat, IAreaUi Area,
     IFightMenuChooser? FightMenu = null, bool QuickFight = false, CampState? Camp = null, Module.QolSaveSections? Qol = null,
-    Func<DifficultyLevel>? Difficulty = null, Action<EclVm>? ConfigureVm = null, bool? KeepCastSpells = null);
+    Func<DifficultyLevel>? Difficulty = null, Action<EclVm>? ConfigureVm = null, bool? KeepCastSpells = null,
+    string? OwnSaves = null);
 
 /// <summary>
 /// A running PoR game in a 3D area: the VM with the encounter host and the explore loop (<see cref="AreaLoop"/>), the
@@ -367,6 +370,7 @@ public sealed partial class PorGame
         if (g.ReadLoadedParty(save, originalFile) is { } party)
             g.Memory.Party = party;
         sg.ApplyTo(g.Memory);
+        content.RepairSavedScript(sg.CurrentBlock, g.Memory.ScriptArea);
         g.Memory.MenuAnimates = g.Memory.Read(AreaLoop.MenuAnimateCell) != 0; // the save's $4AFF (AreaLoop.MenuAnimateCell)
         g.LoadedInterfaceState = sg.InterfaceState;
         g.Vm.SetCurrentScript(sg.CurrentBlock, sg.Disk); // DS:84DC := $49F2 (0x4070)
@@ -383,6 +387,7 @@ public sealed partial class PorGame
         // Converted saves keep the original bytes for export. Apply the original Load's party updates on entering play.
         if (party is not null && (originalFile || save.Source is not null))
             PorParty.RefreshOnLoad(party, Content.Program()?.LevelTables());
+        party?.Members.ForEach(AfterCombat.EndHold); // saved after a fight that left a member held (original-bugs.md)
         return party;
     }
 
@@ -468,6 +473,7 @@ public sealed partial class PorGame
             Vm.Diagnostics.Add(problem);
         var members = ReadLoadedParty(doc)?.Members ?? [];
         sg.ApplyTo(Memory);
+        Content.RepairSavedScript(sg.CurrentBlock, Memory.ScriptArea);
         Memory.MenuAnimates = Memory.Read(AreaLoop.MenuAnimateCell) != 0; // the save's $4AFF (AreaLoop.MenuAnimateCell)
         party.Members.Clear();
         party.Members.AddRange(members);

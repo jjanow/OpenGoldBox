@@ -48,8 +48,9 @@ public enum TrainingRefusal
     NotEnoughExperience,
 }
 
-/// <summary>What Train Character found before its question: the refusal, or the classes it offers (hall bits).</summary>
-public readonly record struct TrainingOffer(TrainingRefusal Refusal, byte Train)
+/// <summary>What Train Character found before its question: the refusal, or the classes it offers (hall bits) and the total
+/// the experience is cut to when the character trains (0: no cut).</summary>
+public readonly record struct TrainingOffer(TrainingRefusal Refusal, byte Train, int Cap = 0)
 {
     public bool Refused => Refusal != TrainingRefusal.None;
 }
@@ -121,23 +122,27 @@ public static class TrainingHall
     /// cref="LevelStats.RaceLimitStops"/>) is skipped; a class whose next threshold T(L+1) is above the experience
     /// (signed) is skipped unless cheat, and one whose T(L+1) is not above 0 (past the class's last level) too; the
     /// others add their bits to "ok", and when T(L+2) &gt; 0, experience ≥ T(L+2) and T(L+2) above the cap so far, the cap
-    /// becomes T(L+2) − 1. A cap above 0 is written into the experience <b>now</b>, before any further refusal or the
-    /// question. Without cheat: (all AND mask) = 0 → wrong class; (ok AND mask) = 0 → not enough experience; the
+    /// becomes T(L+2) − 1. The program writes a cap above 0 into the experience <b>now</b>, before any further refusal or the
+    /// question (<paramref name="cutBeforeQuestion"/>, the oracle's); the engine hands it on in the offer and it is
+    /// written only when the character trains (docs/re/original-bugs.md; <see cref="TrainingVisit.Cut"/>).
+    /// <paramref name="counted"/>: the experience to go by (<see cref="TrainingVisit.Counted"/>; null: the record's). Without cheat: (all AND mask) = 0 → wrong class; (ok AND mask) = 0 → not enough experience; the
     /// classes trained are ok AND mask (ok alone with cheat). Masks are the low byte of $6DA8.
     /// </summary>
-    public static TrainingOffer Check(EclCharacter c, ushort hallMask, bool cheat, TrainingTables t)
+    public static TrainingOffer Check(EclCharacter c, ushort hallMask, bool cheat, TrainingTables t,
+        int? counted = null, bool cutBeforeQuestion = false)
     {
         if (c[Status] != 0 && !cheat)
             return new(TrainingRefusal.NotConscious, 0);
         if (Money.CharacterGold(c) < Price && !cheat)
             return new(TrainingRefusal.NoMoney, 0);
-        var (all, ok, cap) = Scan(c, cheat, t);
-        if (cap > 0)
+        var (all, ok, cap) = Scan(c, cheat, t, counted);
+        if (cap > 0 && cutBeforeQuestion)
         {
             c[Experience] = (byte)cap;
             c[Experience + 1] = (byte)(cap >> 8);
             c[Experience + 2] = (byte)(cap >> 16);
             c[Experience + 3] = (byte)(cap >> 24);
+            cap = 0;
         }
         byte mask = (byte)hallMask;
         if (!cheat)
@@ -146,9 +151,9 @@ public static class TrainingHall
                 return new(TrainingRefusal.WrongClass, 0);
             if ((ok & mask) == 0)
                 return new(TrainingRefusal.NotEnoughExperience, 0);
-            return new(TrainingRefusal.None, (byte)(ok & mask));
+            return new(TrainingRefusal.None, (byte)(ok & mask), cap);
         }
-        return new(TrainingRefusal.None, ok);
+        return new(TrainingRefusal.None, ok, cap);
     }
 
     /// <summary>
@@ -156,12 +161,12 @@ public static class TrainingHall
     /// class's hall bits (byte sum); a class the race limit stops is skipped, so is one whose next threshold T(L+1) is
     /// above the experience (unless <paramref name="cheat"/>) or not above 0; the others add their bits to "ok", and
     /// the experience cap becomes T(L+2) − 1 when T(L+2) &gt; 0, the experience reaches it and it is above the cap so far.
-    /// Reads only; <see cref="Check"/> writes the cap.
+    /// Reads only.
     /// </summary>
-    public static (byte All, byte Ok, int Cap) Scan(EclCharacter c, bool cheat, TrainingTables t)
+    public static (byte All, byte Ok, int Cap) Scan(EclCharacter c, bool cheat, TrainingTables t, int? counted = null)
     {
         byte all = 0, ok = 0;
-        int cap = 0, xp = Xp(c);
+        int cap = 0, xp = counted ?? Xp(c);
         for (int cls = 0; cls <= 7; cls++)
         {
             int l = Level(c, cls);

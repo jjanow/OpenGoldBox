@@ -368,6 +368,12 @@ The SotSB shop and temple (`sotsb-town.md` section 4–section 5; units `tpov_00
 Test: `SotsbShopProgramTests.Buy_matches_the_program` (other classes: the list only);
 `SotsbTempleProgramTests` (the oracle with `AsProgram`, the fixes by hand).
 
+## Secret of the Silver Blades (vault, s235)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| One vault for every save | `vault.dat` is written when the vault is left, for all saves of the folder (`tpov_0066:0060`): loading an earlier save loses or doubles what was moved since | The vault belongs to the save; an old save takes the present `vault.dat` once | `PorGame.SotsbVaultFile` | sotsb-town.md section 6 |
+
 ## Secret of the Silver Blades (spells)
 
 The SotSB spell unit `tpov_0113` of the DOS v1.30 program (`sotsb-spells.md`).
@@ -843,6 +849,13 @@ Tests: `DkkSpellProgramTests` (with `CotabAsProgram`, which keeps the program's 
 
 Tests: `DkkLiveWiringTests.Mind_Blank_keeps_the_mind_free`, `DkkSpellProgramTests.Play_gives_no_paralysing_touch_with_invisibility_to_animals`, `DkkCommonProgramTests` (the program's lists), `DkkEffectsTests`.
 
+## Curse, Silver Blades, Champions and Pools of Darkness: Constitution items and Feeblemind (s235)
+
+| Bug | What the original does | What we do | Code | Spec |
+|---|---|---|---|---|
+| A girdle of dwarvenkind changes the maximum hit points for good | The Constitution recalculation (Curse `tpov_00e3:18d9`, Silver Blades `tpov_0145:16c0`, Champions `tpov_00db:1743`, Pools of Darkness `tpov_00e2:186e`) rebuilds the maximum as rolled hit points + the bonus of all levels div the classes. A multi-class character got its hit points divided and rounded at every level, so the rebuilt maximum is another number, and it stays when the item comes off | The maximum moves by the difference between the two Constitutions, so taking the item off gives back what putting it on gave | `CotabAbilities`, `SotsbAbilities`, `CokAbilities`, `PodRecalc` (`RecalculateConstitution`), `GirdleHitPointsTests` | cotab-spells.md section 12 |
+| A dispelled Feeblemind stays | The effect sets Intelligence and Wisdom to 3 (Curse 7) in the record; only Heal rebuilds them. A Dispel Magic removes the effect alone, and with Intelligence 8 or less no spell can be memorized or cast again (`FightSpells.SotsbCanCast`) | Both are rebuilt whenever the effect leaves; a save with such a member is repaired at its load | `EffectHandlers.RestoreMind`, `RestoreLostMind`, `FeeblemindDispelTests` | cotab-spells.md section 10, pod-spells.md |
+
 ## Every game with a coin list (s233)
 
 | Bug | What the original does | What we do | Code | Spec |
@@ -857,6 +870,69 @@ Tests: `DkkLiveWiringTests.Mind_Blank_keeps_the_mind_free`, `DkkSpellProgramTest
 | Dark Queen: CMPAND never matches a text | With a text operand it compares the addresses of two text slots, which always differ | The texts are compared | `EclVm.Pod.cs` CMPAND | dqk-ecl.md section 5 |
 | Dark Queen: an NPC who can't join | With eight in the party ADDNPC (0x4333F) marks the current member as an NPC instead (Pools of Darkness' bug, carried over) | Nobody joins, nobody changes | `EclVm.DqkAddNpc` | dqk-ecl.md section 5 |
 | Dark Queen: the Sahuagin Lord comes unarmed | Its record in MONCHA.GLB (27) carries an item behind an item count of 0, so the loader skips it (v1.0, v1.1). The German release has the count at 2 and both items | `[?]` open: give the two items at import, with step 6's fights | `DqkImporter.Monsters` notes it | dqk-ecl.md section 6 |
-| Dark Queen: no saving throws from level 19 | The saving-throw rows of levels 19 to 21 are zeros in every class, and every higher level reads row 21 (DS:13CC, v1.1): the character's five save numbers become 0 | `[?]` open: use level 18's row, once step 6 has read the save roll | not hosted yet; the tables import as they are | dqk-program-tables.md section 4 |
+| Dark Queen: saving throws nearly always succeed from level 19 | The saving-throw rows of levels 19 to 21 are zeros in every class, and every higher level reads row 21 (DS:13CC, v1.1). The roll (0x08576) succeeds when it reaches the number, so only a 1 fails (corrected s235: it was logged here as a loss) | `[?]` open: keep it, or use level 18's row | not hosted yet; the tables import as they are | dqk-program-tables.md section 4 |
+| Dark Queen: a Crown or Sword knight's level 18 costs too much | From level 18 the program adds an increment (DS:028C) that is 500,000 for all three orders; the table's own entries, never read, are 3,000,000 and 3,850,000 instead of 3,200,000 and 4,000,000 | `[?]` open: the program's number stays (DQK-B15) | not hosted yet | dqk-routine-ledger.md "Experience and training" |
+| Dark Queen: the stench falls on its own maker | Effect 137 (0x50221) puts its after-effect on the carrier instead of the victim who failed the save | `[?]` open: put it on the victim | not hosted yet | dqk-routine-ledger.md effect 137 |
+| Dark Queen: a healing roll is thrown away | Effect 173 (0x516D2) rolls 1d8 when electricity hits, then heals a fixed 8 | `[?]` open | not hosted yet | dqk-routine-ledger.md effect 173 |
+| Dark Queen: the memorize screen's limits are one level off | For low Intelligence or Wisdom 0x44AD8 closes the levels from one above the slot builder's limit; it shows only for a party loaded whole from Death Knights, whose slots are not rebuilt | `[?]` open: rebuild the slots at the transfer | not hosted yet | dqk-routine-ledger.md "Low Intelligence and Wisdom" |
+| Dark Queen: the import leaves only one item of type 0x36 behind | The walk (0x3497B) follows the link of the item it has just removed and cleared, so it ends there and later ones come along | All stay behind | `DqkDkkImport.Import` (`faithful` keeps it) | dqk-dkk-import.md section 4 |
+| Dark Queen: a picture jumps | The third frame of PIC 14 (the sea bed) has its place (0, 0) where the other six have (8, 8): it shows 8 pixels right and down for half a second | The frame lies on the others | `DqkArtImport.Slips` | dqk-art.md section 3 |
+| Dark Queen: far fish are missing | The far frame of SPRIT 39 is placed at x = 224 (0xFF20 for 0xFFE0), right of the 88-pixel view | It stands at x = 32 like the nearer ones | `DqkArtImport.Slips` | dqk-art.md section 3 |
+| Dark Queen: a broken bar | The middle upright bar of the frame (FRAME 21) has one of its eight pieces three pixels to the right | The bar is straight | `DqkArtImport` (list parts) | dqk-art.md section 1 |
 
-Tests: `DqkProfileTests`.
+Tests: `DqkProfileTests`, `DqkDkkImportTests`, `DqkArtImportTests`.
+
+## Pool of Radiance v1.3 (scripts and data, s235)
+
+Repaired by the script patch table; "Where" is the script and the entry's id.
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| The Slums: a fled fight counts as won | Running from one of the set fights marks it done and adds to the count the council asks for | Only a win counts | script 20, `por-slums-fled` | module-format.md section 8.1 |
+| Podol Plaza: a fled fight counts as won | The same for the chance fights | Only a win counts | script 18, `por-plaza-fled` | module-format.md section 8.1 |
+| Podol Plaza: the safety of a rest is lost | It is worked out, then overwritten before it is used | It is used | script 18, `por-plaza-rest` | module-format.md section 8.1 |
+| Podol Plaza: the dead buccaneer | The one beaten in the duel is back in the next tavern fight | He stays away | script 18, `por-plaza-buccaneer` | module-format.md section 8.1 |
+| The Textile House: a fled fight counts as won | As in the Slums | Only a win counts | script 2, `por-textile-fled` | module-format.md section 8.1 |
+| The Textile House: the chest refills | Its treasure can be taken once in each visit | Once | script 2, `por-textile-chest` | module-format.md section 8.1 |
+| The Wealthy Area: (4,15) south | Leaving the map there stops the game | There is no way south from that square | script 24, `por-wealthy-edge` | module-format.md section 8.1 |
+| Kovel Mansion: the ambush | Its number of thieves goes wrong once 13 are dead | It is right | script 14, `por-kovel-ambush` | module-format.md section 8.1 |
+| The graveyard: swapped treasures | Two tombs have each other's | Each has its own | script 10, `por-graveyard-treasure` | module-format.md section 8.1 |
+| The lizardman keep: a wrong word | It always brings the first place's fight | The fight of the place the party is at | script 16, `por-lizard-word` | module-format.md section 8.1 |
+| The lizardman keep: the giant lizards | Those killed above are not missing below | They are | script 16, `por-lizard-count` | module-format.md section 8.1 |
+| Valjevo Castle: the impostor | He gives in to a weak party and fights a strong one | The other way round | script 5, `por-false-tyranthraxus` | module-format.md section 8.1 |
+| Stojanow Gate: the towers | Both towers' guards fight at the gate though one tower's are dead | Only the living | script 9, `por-gate-towers` | module-format.md section 8.1 |
+| Valjevo Castle: the last fight again | The defeat is noted in the wrong place, so he can be fought again | It is noted in the right one | script 7, `por-tyranthraxus-flag` | module-format.md section 8.1 |
+
+Tests: `PorScriptPatchTests`.
+
+## The Dark Queen of Krynn v1.0 (scripts and a map, s235)
+
+A v1.0 copy only: v1.1 has its own repairs of these. By the script patch table; "Where" is the script and the entry's id.
+
+| Bug | Original behaviour | Engine | Where | Spec |
+|---|---|---|---|---|
+| Hawkbluff: a dead end | The lift asks a flag that has nothing to do with the answer given, and can stay shut for good | It asks the right ones | script 49, `dqk-hawkbluff-lift` | module-format.md section 8.1 |
+| A room without a way out | Map 38 has a wall between (22,14) and (22,15) | A door | map 38, `dqk-map38-door` | module-format.md section 8.1 |
+| Dispel Magic from a cleric | Refused at the orbs, the sealed door and the gnomes' containers; only the mage's spell is taken | Both are taken | scripts 58, 59, 61: `dqk-orbs-dispel`, `dqk-door-dispel`, `dqk-coffer-dispel` | module-format.md section 8.1 |
+| The container's effect | It takes another member than the one who opened it | The one who opened it | script 61, `dqk-coffer-member` | module-format.md section 8.1 |
+| The coffin's guards | The party can walk past them from the other side | They stand on both | script 43, `dqk-guarded-square` | module-format.md section 8.1 |
+| Leftover counts and flags | A count from another area ends the elves' questions too soon; a flag of an earlier visit stays set | Cleared | scripts 27 and 51: `dqk-new-aurim-count`, `dqk-visit-flag` | module-format.md section 8.1 |
+| Anthela's 100 experience | Given at each entry, not for the answer | For the answer | script 54, `dqk-anthela-experience` | module-format.md section 8.1 |
+| Overland fights | Two have the second kind of enemy in the first kind's numbers, three have a monster of another place | The right numbers and monster | script 5, `dqk-dragon-numbers`, `dqk-overland-monster` | module-format.md section 8.1 |
+| Chance fights too often | Every 20 or 40 steps | Every 30 or 60, as v1.1 | scripts 10, 42, 43: `dqk-steps-10`, `-42`, `-43` | module-format.md section 8.1 |
+| The area map's leave | Refused where it should show, or shown where it should not | As v1.1 | scripts 10, 18, 26: `dqk-map-10`, `-18`, `-26` | module-format.md section 8.1 |
+| An order in the wrong direction | It sends the party up the stairs | Down | script 35, `dqk-directions` | module-format.md section 8.1 |
+
+Tests: `DqkScriptPatchTests`. The German v1.0 was not compared `[?]`: an entry whose old bytes differ does nothing there.
+
+## Players' reports (s235): NPCs, training, held members, Mirror Image
+
+| Bug | Original behaviour | Engine | Where | Spec, tests |
+|---|---|---|---|---|
+| An NPC for a full party | (PoR, Curse, Silver Blades, Champions, Death Knights.) ADDNPC writes the NPC's morale byte to the current character even when the party was full and nobody joined: a player's own character becomes an NPC, with its own mind in fights and its share of the treasure. | Nobody joins and nobody is changed. | 0x38C4; Curse tpov_003c:2dca; Silver Blades tpov_0050:3247; Champions tpov_003e:311c | `EclVm.DoAddNpc`, `DoAddNpcCotab`; `cotab-ecl.md` section 5a |
+| Asking about training costs experience | (PoR, Curse, Champions, Death Knights.) The hall cuts the experience above one level before it looks whether it teaches the class and before the question, so a refusal or No loses it too. | It is cut on Yes only, as Silver Blades and Pools of Darkness do. | 0x1C32D; Curse tpov_00a7:4d07; Champions tpov_00a4:4d9e | `TrainingVisit`; `training.md` |
+| Held for good | (PoR.) A holding attack puts an effect without an end on its victim (movement 0), which only the holder's own effect takes off. A fight that ends first (the holder or the victim fled, the victim was down) leaves it on: that character can't move in any later fight, and no page shows why. Curse ends it after every fight. | It goes at the end of every fight, and on loading a save or a character that still has it. | handlers 76, 77 (0x10510, 0x10590); 0x6AA5 | `AfterCombat.EndHold`; `combat-format.md` |
+| Mirror Image lets weapons through | (PoR, Curse.) The images are only asked while a spell is cast, so no weapon ever hits one. Silver Blades mended it. | A weapon hit can take an image, by Silver Blades' and Champions' rule. | 0xF61B; Curse tpov_0064:073f | `EffectHandlers` case 28, `CotabMirrorImage`; `spells-effects.md`, `cotab-spells.md` section 10 |
+| Haste and Slow on the character page | (PoR; the page Curse and Champions share here.) The page doubles the movement of a slowed character and halves a hasted one's. The movement itself is right. | Haste doubles, Slow halves. | 0x21084 | `SheetRules.Por`; `combat-menu.md` |
+| A giant's strength and an easy door | (PoR.) The table for a locked door ends at Strength 18: with 19 or more there is no roll and the door never opens, though a barred one can. | Curse's rolls for 19 to 25. | 0x16A78 | `DoorRuleSet.Por`; `geo-format.md` |
+| Two typing errors in the thieves' table | (PoR, Curse, Silver Blades, Pools of Darkness, Champions, Death Knights: the same two in each game's own table. Dark Queen's has them too; not playable yet.) Dexterity 10 takes 19 off Pick Pockets (9 takes 15), Dexterity 16 takes 5 off Open Locks (15 takes 0, 17 adds 10). | -10 and +5. | DS:3D4E; Curse 3F33, Silver Blades 4D48, Pools 6E76, Champions 397B, Death Knights 734E | `LevelStatsTables.MendThiefDex`; `spells-effects.md`; `ThiefDexterityTableTests` |

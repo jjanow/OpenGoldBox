@@ -18,7 +18,11 @@ public sealed partial class PartyMenuFlow
     private object? Ask(PlayerRequest r) => ask(r);
 
     /// <summary>The hall run on this flow's screen: the list asked as a <see cref="PartyMenuRequest"/>.</summary>
-    private HallEnd RunHall(HallRules rules) => ShellHall.Run(Ui, rules, HallWords);
+    private HallEnd RunHall(HallRules rules)
+    {
+        Visit = new(KeepTrainingExperience);
+        return ShellHall.Run(Ui, rules, HallWords);
+    }
 
     /// <summary>The hall's words: the shell's, but Champions names its class change "Knight Change Classes" (its key is
     /// K, <see cref="CokStartMenu.Hotkeys"/>; the menu takes an entry's first letter).</summary>

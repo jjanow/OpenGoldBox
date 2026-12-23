@@ -72,7 +72,7 @@ public sealed partial class CharactersScreen
         if (CharacterExport.NeedsTransfer(c, t.Format) is { } why)
         {
             var rows = new List<(string, Action)>();
-            if (Transfers.Takes(t.Format, c.Native?.Format))
+            if (Transfers.Offered(t.Format, c.Native?.Format))
                 rows.Add(($"TRANSFER TO {t.Format.ToUpperInvariant()}", () => Open(TransferPage(c, t.Format))));
             rows.Add(("BACK", Back));
             return new Page(title, [.. Wrap(why.ToUpperInvariant())], rows);

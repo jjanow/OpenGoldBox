@@ -48,6 +48,8 @@ public sealed class CombatView
     /// that cell or the whole view is redrawn.
     /// </summary>
     public (int X, int Y)? Cursor { get; set; }
+    /// <summary>Ours: the spell being aimed, its description and the squares it would cover; null: no spell's aim.</summary>
+    public SpellAim? SpellAim { get; set; }
     /// <summary>The cursor's footprint (arena +5: the creature's icon size for 0x319D2, 1 for the aim cursor).</summary>
     public int CursorSize { get; set; } = 1;
     /// <summary>
@@ -744,6 +746,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         View.HitMarker = null;
         View.Attacking.Clear();
         View.StatusLine = null;
+        View.SpellAim = null;
         // Curse (tpov_0057:0281): DS:7600 = 0 for a hostile creature none of whose cells is in view (tpov_0121:0761),
         // else 1; with 0 the turn's centring (tpov_0121:1356), its steps' scrolls and redraws (tpov_008d:0748) and its
         // facing's scroll (tpov_0121:0b3f) are skipped. Set again before each AI step (CotabStepFaced), by an attack
@@ -1927,6 +1930,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
         else
             ShowPanel(c);
+        View.SpellAim = aim.Attack ? null : SpellAimAt(menu, c is null ? aim.Square : Square(c));
         while (true)
         {
             var words = new List<string>(Text.Words(CombatMsg.AimNextPrevManual));
@@ -1992,6 +1996,11 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         }
     }
 
+    /// <summary>Ours: what the screen shows of the menu's spell aimed at <paramref name="at"/>.</summary>
+    private SpellAim? SpellAimAt(FightMenu menu, (int X, int Y)? at) => menu.AimingSpell is not { } spell ? null
+        : new(spell, SpellHelp.For(SpellName(spell)),
+            at is { } sq && menu.Fight.Spells is FightSpells fs ? fs.PreviewArea(menu.Fight, menu.Creature, spell, sq) : null);
+
     private AimKey StepTo(EclCharacter goal, EclCharacter? from)
     {
         _goal = goal;
@@ -2028,6 +2037,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             View.StatusLine = view.LineReached
                 ? Text[CombatMsg.Range] + view.Distance.ToString(CultureInfo.InvariantCulture)
                 : null;
+        View.SpellAim = view.Attack ? null : SpellAimAt(menu, (view.X, view.Y));
         if (_cursorGoal is { } g)
         {
             if (++_cursorSteps <= CombatArena.Width && StepToward((view.X, view.Y), g) is { } d)
@@ -2074,6 +2084,36 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         return YesNo(Text[CombatMsg.AttackAlly]);
     }
 
+    /// <summary>The creatures told this fight that part of their spells is held back (<see cref="SayNoCast"/>).</summary>
+    private readonly HashSet<EclCharacter> _noCastTold = [];
+    private Fight? _noCastFight;
+
+    /// <summary>
+    /// Ours: Cast says why spells are missing (body armour, a mind too weak): every time when the list is empty (the
+    /// program just asked the menu again), once a fight when only some are.
+    /// </summary>
+    private void SayNoCast(EclCharacter c, FightSpells? spells)
+    {
+        if (spells?.NoCastWhy(c, out int listed) is not { } why || NoCastText(why) is not { } line)
+            return;
+        if (!ReferenceEquals(_noCastFight, View.Fight))
+        {
+            _noCastFight = View.Fight;
+            _noCastTold.Clear();
+        }
+        if (_noCastTold.Add(c) || listed == 0)
+            PageSay(line, Math.Max(MessageMs, (int)ShellTiming.ShellNote.TotalMilliseconds)); // time to read it at any game speed
+    }
+
+    /// <summary>The line for a reason (ours, at most 40 characters); null: nothing to say.</summary>
+    internal static string? NoCastText(NoCastReason why) => why switch
+    {
+        NoCastReason.Armour => "BODY ARMOUR STOPS YOUR MAGE SPELLS",
+        NoCastReason.Mind => "A MIND TOO WEAK TO CAST ALL YOUR SPELLS",
+        NoCastReason.Other => "NO CLASS LEVEL TO CAST SOME SPELLS",
+        _ => null,
+    };
+
     public int? ChooseSpell(FightMenu menu, IReadOnlyList<int> castable)
     {
         // 0x14C0F → 0x239D6 (kind 0, action 1 Cast; P, s30): the memorised list, every memorised spell with level
@@ -2084,6 +2124,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
         var (rows, ids, labels) = menu.Fight.Spells is FightSpells { Cotab: true } cotab
             ? CotabCastRows(menu.Creature, cotab)
             : MemorisedList(menu.Creature, menu.Fight);
+        SayNoCast(menu.Creature, menu.Fight.Spells as FightSpells);
         if (ids.All(s => s == 0))
             return null;
         View.Mode = CombatMode.Spell;
@@ -2098,7 +2139,7 @@ public sealed partial class CombatChooser(Func<PlayerRequest, object?> ask, Comb
             Spell = SpellLists.Layout(menu.Creature, Resources().Texts, Msg.InMemory, prompt: true) with
             {
                 NoTitleRule = menu.Fight.Spells is FightSpells { Cotab: true },
-                HintInFrame = menu.Fight.Spells is FightSpells { Cotab: true }, // its frame border is on row 23
+                HintInFrame = true, // the frame border is on row 23
             },
             Grey = true, // the menu's Cast keeps the combat palette (D s33), unlike View's Spells
         };

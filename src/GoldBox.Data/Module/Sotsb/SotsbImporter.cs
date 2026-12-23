@@ -115,6 +115,7 @@ public static class SotsbImporter
 
         // Engine saves (docs/module-format.md section 15), one per SAVGAMx.DAT, after the manifest (the identity reads it).
         report.EngineSaves += SotsbEngineSave.WriteShipped(gameDir, outDir);
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 

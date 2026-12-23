@@ -131,12 +131,15 @@ public sealed class SotsbTraining
     /// limit whose next level's experience is reached (or any, when <paramref name="free"/>: DS:8DBC, which raises the
     /// experience to it), the class joins the raise and the experience cap (one below the level after next) is noted;
     /// in the hall (<paramref name="creating"/> false) the class with the highest next threshold (read at the
-    /// <b>last held class's</b> level, as the program) is noted again; the experience is cut to the cap in the hall;
-    /// then the hall's mask tests. The record is changed here (the cap, the free raise) whatever the answer.
+    /// <b>last held class's</b> level, as the program) is noted again; the cap is handed on in the hall, for
+    /// <see cref="Train"/> to cut to on Yes;
+    /// then the hall's mask tests. <paramref name="counted"/>: the experience to go by (<see cref="TrainingVisit.Counted"/>;
+    /// null, or when free: the record's). Only the free raise changes the record here.
     /// </summary>
-    public Checked Check(EclCharacter c, byte hall, bool free, bool creating)
+    public Checked Check(EclCharacter c, byte hall, bool free, bool creating, int? counted = null)
     {
         var r = c.Record;
+        int xp = counted is { } n && !free ? n : RecordXp(r);
         if (r[0x1A6] != 0 && !free)
             return new(Refusal.NotConscious, 0, false);
         byte held = 0, raise = 0;
@@ -151,14 +154,14 @@ public sealed class SotsbTraining
             if (AtRaceLimit(r, k, last))
                 continue;
             int next = Xp(k, S(unchecked((byte)(last + 1))));
-            if (next <= RecordXp(r) || free)
+            if (next <= xp || free)
             {
                 if (next > 0)
                 {
-                    if (free && RecordXp(r) < next)
-                        SetXp(r, next);
+                    if (free && xp < next)
+                        SetXp(r, xp = next);
                     raise += Bit(k);
-                    Cap(ref cap, Xp(k, S(unchecked((byte)(last + 2)))), r);
+                    Cap(ref cap, Xp(k, S(unchecked((byte)(last + 2)))), xp);
                 }
             }
         }
@@ -178,7 +181,7 @@ public sealed class SotsbTraining
             if (best > 0)
             {
                 raise |= Bit(bestClass);
-                Cap(ref cap, Xp(bestClass, S(unchecked((byte)(last + 2)))), r);
+                Cap(ref cap, Xp(bestClass, S(unchecked((byte)(last + 2)))), xp);
             }
         }
         if (cap > 0 && !creating && CutBeforeQuestion)
@@ -194,9 +197,9 @@ public sealed class SotsbTraining
         return new(Refusal.None, free ? raise : (byte)(raise & hall), false, pending);
     }
 
-    private static void Cap(ref int cap, int after, byte[] r)
+    private static void Cap(ref int cap, int after, int xp)
     {
-        if (after > 0 && after <= RecordXp(r) && cap < after)
+        if (after > 0 && after <= xp && cap < after)
             cap = after - 1;
     }
 
@@ -217,13 +220,17 @@ public sealed class SotsbTraining
     /// list when the magic-user level rose or the ranger is above 8, and the paladin / ranger effects (8 / 0x69) added
     /// again when a dual-classed human's new class passed the old (<c>tpov_0164:0d6b</c>); in Create the fixed spells
     /// of a magic-user of level 6..9; then the hit points <see cref="HitPoints"/> when 0xEF &lt; 0xEE. Returns the
-    /// checks' answer (<see cref="Checked.Out"/>: DS:8DBB) and whether the level-up ran.
+    /// checks' answer (<see cref="Checked.Out"/>: DS:8DBB) and whether the level-up ran. <paramref name="visit"/>: the hall
+    /// visit, whose option keeps the experience above the cap (null: it is cut on Yes).
     /// </summary>
     public (Checked Checked, bool Trained) Train(EclCharacter c, byte hall, bool free, bool creating,
-        Func<int, int> random, Action<EclCharacter> classRecalc, ISotsbTrainingCalls? calls)
+        Func<int, int> random, Action<EclCharacter> classRecalc, ISotsbTrainingCalls? calls,
+        TrainingVisit? visit = null)
     {
         var r = c.Record;
-        var check = Check(c, hall, free, creating);
+        visit ??= new();
+        int counted = free ? RecordXp(r) : visit.Counted(c);
+        var check = Check(c, hall, free, creating, counted);
         if (check.Refusal != Refusal.None)
         {
             calls?.Refused(check.Refusal); // the status refusal is said in Create too (the others only in the hall)
@@ -238,8 +245,7 @@ public sealed class SotsbTraining
                 return (check, false);
             calls.Congratulated();
         }
-        if (check.Cap > 0)
-            SetXp(r, check.Cap); // the cut, only now that the character trains (CutBeforeQuestion false)
+        visit.Cut(c, check.Cap); // only now that the character trains (CutBeforeQuestion false), unless it is kept
         byte count = 0;
         byte mage = r[0x116];
         r[0x130] = 0;
@@ -287,6 +293,8 @@ public sealed class SotsbTraining
                 r[s] = 1;
         if (S(r[0xEF]) < S(r[0xEE]))
             HitPoints(c, count, mask, random);
+        if (!creating)
+            visit.Done(c, check.Cap, free ? RecordXp(r) : counted);
         return (check, true);
     }
 

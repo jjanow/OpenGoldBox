@@ -270,15 +270,15 @@ public sealed class DkkCokImportTests
         Assert.Equal(after, DkkCokImport.Age((byte)race, (ushort)age));
 
     [Fact]
-    public void Only_champions_goes_to_death_knights_and_nothing_leaves_it()
+    public void Only_champions_goes_to_death_knights_and_only_the_dark_queen_takes_from_it()
     {
         const string cok = "cok-dos", dkk = "dkk-dos";
         Assert.True(Transfers.Takes(dkk, cok));
         Assert.Null(Transfers.NoneBetween(cok, dkk));
         foreach (var other in CharacterFormats.All.Select(f => f.Format).Where(f => f != dkk))
         {
-            Assert.False(Transfers.Takes(other, dkk));
-            Assert.NotNull(Transfers.NoneBetween(dkk, other));
+            Assert.Equal(other == "dqk-dos", Transfers.Takes(other, dkk));
+            Assert.Equal(other == "dqk-dos", Transfers.NoneBetween(dkk, other) is null);
             if (other != cok)
             {
                 Assert.False(Transfers.Takes(dkk, other));

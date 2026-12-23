@@ -58,7 +58,7 @@ public class DoorProgramTests
                 case "pick":
                 {
                     // 0x16BAA has no barrier test of its own (the menu's 0x176E0 refuses barrier 3 before it)
-                    var a = kind == "bash" ? DoorRules.Bash(barrier, party, rng, flags) : DoorRules.Pick(DoorBarrier.Locked, party, rng, flags);
+                    var a = kind == "bash" ? DoorRules.Bash(barrier, party, rng, flags, DoorRuleSet.PorAsProgram) : DoorRules.Pick(DoorBarrier.Locked, party, rng, flags);
                     if (a.Opened)
                         DoorMap.Open(planes, x, y, facing);
                     got = a.Opened ? 1 : 0;

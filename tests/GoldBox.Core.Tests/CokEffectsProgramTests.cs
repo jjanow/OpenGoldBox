@@ -171,6 +171,7 @@ public class CokEffectsProgramTests
             // only for Int and Wis; everything else is the program's (HP sums here stay under 256).
             Array.Copy(after, 0x143, fixedRun.Record, 0x143, 4);
             int abilityAt = ability is 1 or 2 ? c.OffsetOf(CreatureField.Abilities + ability) : -1;
+            // Constitution: the fixed path moves the maximum HP by the difference (original bug, s235).
             // Max HP or the Constitution sum past 255: the program's bytes wrap, the fixed path keeps ints (no cap,
             // decision s220).
             byte conNow = fixedRun[CreatureField.Abilities + 4];
@@ -181,7 +182,7 @@ public class CokEffectsProgramTests
                 wideHp++;
             int hpAt = c.OffsetOf(CreatureField.Hp), hpMaxAt = c.OffsetOf(CreatureField.HpMax);
             for (int i = 0; i < after.Length; i++)
-                if (i != abilityAt && !(wide && (i == hpAt || i == hpMaxAt)))
+                if (i != abilityAt && !((wide || ability == 4) && (i == hpAt || i == hpMaxAt)))
                     Assert.True(fixedRun.Record[i] == after[i], $"case {n} ability {ability} (fixed path): diff at 0x{i:X2}");
             if (ability is 1 or 2 && fixedRun.Record[abilityAt] != after[abilityAt])
                 fixedStored++;

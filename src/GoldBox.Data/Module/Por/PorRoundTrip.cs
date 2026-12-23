@@ -88,8 +88,8 @@ public static partial class PorRoundTrip
                     r.Mismatches.Add($"ECL{d} block {e.Id}: sidecar disk {sc.Meta?.Disk}");
             }
             Compare($"ECL{d} block {e.Id}", rebuilt, b, "ECL");
-            // The engine's path: the module source answers the VM's (disk, id) request with the same block.
-            Compare($"ECL{d} block {e.Id} via GameModule", module.LoadBlock(d, e.Id), b, "ECL (engine)");
+            // The engine's path: the module source answers the VM's (disk, id) request with the same block (before repairs).
+            Compare($"ECL{d} block {e.Id} via GameModule", module.OriginalBlock(d, e.Id), b, "ECL (engine)");
         });
         Each("GEO{0}.DAX", (d, _, e, b) =>
         {
@@ -306,7 +306,7 @@ public static partial class PorRoundTrip
                 var podRebuilt = Pod.PodEngineSave.ToOriginalFiles(PorEngineSave.Read(podJson));
                 foreach (var (name, bytes) in podRebuilt)
                     Compare($"engine save {Path.GetFileName(podJson)} → {name}", bytes,
-                        gameFiles.TryGetValue(name, out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
+                        gameFiles.TryGetValue(name.ToUpperInvariant(), out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
                 var podPty = File.ReadAllBytes(path);
                 if (podPty.Length == Pod.PodSaveGame.Size)
                 {
@@ -335,7 +335,7 @@ public static partial class PorRoundTrip
                         : cotab ? Cotab.CotabEngineSave.ToOriginalFiles(save) : PorEngineSave.ToOriginalFiles(save);
             foreach (var (name, bytes) in rebuilt)
                 Compare($"engine save {Path.GetFileName(json)} → {name}", bytes,
-                    gameFiles.TryGetValue(name, out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
+                    gameFiles.TryGetValue(name.ToUpperInvariant(), out var orig) ? File.ReadAllBytes(orig) : [], "ENGINE SAVE");
             // The party files the original names (stems of its name slots) that the engine save did not write back.
             var stems = sotsb ? new Sotsb.SotsbSaveGame(File.ReadAllBytes(path)).PartyFileStems
                       : cotab ? new Cotab.CotabSaveGame(File.ReadAllBytes(path)).PartyFileStems

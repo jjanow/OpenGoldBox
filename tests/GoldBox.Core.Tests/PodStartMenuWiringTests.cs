@@ -185,6 +185,38 @@ public class PodStartMenuWiringTests
         return (g, p, new PodStartMenuHost(g, files, PodProgram.Open(PodData.Dir!)));
     }
 
+    /// <summary>Train on the menu: the experience above one level is cut, or with the player option kept; then the same
+    /// menu counts only what the program would have left, and the next one the whole total (original-bugs.md).</summary>
+    [PodFact]
+    public void Train_cuts_or_keeps_the_experience_and_gives_no_second_level_in_one_visit()
+    {
+        foreach (bool keep in new[] { false, true })
+        {
+            var (g, p, h) = KeyHost();
+            g.KeepTrainingExperience = () => keep;
+            var c = g.Memory.Party!.Current!;
+            const int Xp = 9_000_000;
+            BitConverter.GetBytes(Xp).CopyTo(c.Record, 0x172);
+            int Total() => Enumerable.Range(0, c.Layout.Count(CreatureField.Levels)).Sum(i => (sbyte)c[CreatureField.Levels + i]);
+            int Train(PodStartMenuHost host)
+            {
+                int before = Total();
+                p.KeyAnswers.Clear();
+                for (int i = 0; i < 4; i++)
+                    p.KeyAnswers.Enqueue((0, false)); // the gate, the question, what follows
+                host.Run(PodMenuEntry.Train);
+                return Total() - before;
+            }
+            Assert.Equal(1, Train(h));
+            Assert.Equal(keep, BitConverter.ToInt32(c.Record, 0x172) == Xp);
+            Assert.Equal(0, Train(h));
+            Assert.Single(p.BottomLines); // not enough experience
+            var next = new PodStartMenuHost(g, new PodStartFiles(new PodRosterFolder(Path.Combine(Path.GetTempPath(), "goldbox-tests", "podw3-none"), null)),
+                PodProgram.Open(PodData.Dir!));
+            Assert.Equal(keep ? 1 : 0, Train(next));
+        }
+    }
+
     /// <summary>PoD tpov_0075:2668: Modify raises Strength one step and keeps it.</summary>
     [PodFact]
     public void Modify_raises_an_ability_and_keeps_it()

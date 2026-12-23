@@ -117,6 +117,24 @@ The vault is part of the save (`pod.vault`, `PodGame.VaultFile`), so it is right
 s202 the Client wrote one `tmpVault.dat` for all saves and never renamed it at a save, so every save and new game shared
 one vault.
 
+## Secret of the Silver Blades: the vault (s235)
+
+The program keeps one `vault.dat` for all saves. Ours is part of the save (`sotsb.vault`, `PorGame.SotsbVaultFile`): a load
+brings its own, every slot, backup and autosave writes it, a new game starts with an empty one. The original files of a save
+(the export) hold it as `vault.dat`; a DOS folder has one for all its saves, so the export page says so before replacing it.
+Saves made before s235 have no vault inside. Loading one takes the `vault.dat` beside it or in `saves/sotsb/`, and its next
+save keeps it. The file itself is never changed or removed, so no old save can lose what it held; two old saves both get the
+same items, as they did before. If the file is there but cannot be read, the vault stays closed and the save keeps "no
+vault", so a later load looks again.
+
+## Share the coins (SHARE COINS, s235)
+
+Ours, on every game's adventure screen outside a fight: **F3**, the pad's **right stick left**, the quick menu's SHARE COINS,
+or the controls screen's SHARE COINS NOW (not while a yes/no question waits: its price may be checked already). A page shows what the party carries and asks (Enter / A / a click shares, Escape / B / a right click goes back), then changes the members' coins to the best kind and shares
+them out so that the weight is even. The rates are the game's own; what does not make a whole big coin stays in small
+coins, so nothing is lost. Games with one kind of coin (Death Knights, Pools of Darkness) only share. Gems, jewellery,
+the pool and members the player doesn't control are left alone. Code: `PartyCoins` (Core), `CoinsScreen` (Client).
+
 ## Save from the adventure menu (SAVE)
 
 PoR saves only in camp and in the training hall. The 1992 shell's SAVE (MC) is standard on every game since step 18b

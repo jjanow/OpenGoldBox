@@ -3,6 +3,7 @@ using GoldBox.Core.Explore;
 using GoldBox.Core.Game;
 using GoldBox.Data.Dax;
 using GoldBox.Data.Games;
+using GoldBox.Data.Module.Patches;
 using GoldBox.Data.Module.Por;
 using GoldBox.Data.Por;
 
@@ -99,6 +100,15 @@ public sealed class GameModule : IGameContent
     public static GameModule OpenContent(string moduleRoot, IEnumerable<string>? searchFolders = null) =>
         new(ModuleResolver.Open(moduleRoot, searchFolders), playable: false);
 
+    /// <summary>As <see cref="Open"/>, the game's own scripts and maps without the repairs of <see cref="ScriptPatches"/>
+    /// (to compare a run with the original files).</summary>
+    public static GameModule OpenUnrepaired(string moduleRoot) => new(ModuleResolver.Open(moduleRoot, null)) { _repair = false };
+
+    private bool _repair = true;
+
+    private IEnumerable<ScriptPatch> Repairs(PatchTarget target, int block) =>
+        _repair ? ScriptPatches.For(Game.Id, target, block) : [];
+
     /// <summary>
     /// The bank a lookup of <paramref name="kind"/> uses on disk <paramref name="disk"/>: the disk when the VM profile
     /// banks the kind (<see cref="EclProfile.BankedKinds"/>), else 0 (docs/module-format.md section 2, section 5.1).
@@ -131,23 +141,49 @@ public sealed class GameModule : IGameContent
         return s;
     }
 
-    /// <summary>The script as the DAX block the VM loads (prefix + bytecode), or null (none, or not on this disk).</summary>
+    /// <summary>The script as the DAX block the VM loads (prefix + bytecode) with the repairs that fit it
+    /// (<see cref="ScriptPatches"/>), or null (none, or not on this disk).</summary>
     public byte[]? LoadBlock(int disk, int script) =>
+        OriginalBlock(disk, script) is { } b
+            ? ScriptPatches.Apply(Repairs(PatchTarget.Script, script), b, VmProfile.ScriptPrefix, VmProfile.ScriptBase, VmProfile.ScriptAreaSize)
+            : null;
+
+    /// <summary>As <see cref="LoadBlock"/>, the game's own bytes (the round trip compares these).</summary>
+    public byte[]? OriginalBlock(int disk, int script) =>
         Script(script) is { } s && DiskMatches(ResourceKind.Script, s.Sidecar.Meta, disk) ? PorModuleCodec.ScriptBlock(s.Ecl, s.Sidecar) : null;
+
+    public void RepairSavedScript(int script, Span<byte> area) =>
+        ScriptPatches.ApplyToArea(Repairs(PatchTarget.Script, script), area, VmProfile.ScriptBase);
 
     public int? ScriptDisk(int script) => Script(script) is { } s ? s.Sidecar.Meta?.Disk ?? 0 : null;
 
     // ---- maps ------------------------------------------------------------------------------------------------------
 
+    /// <summary>Map <paramref name="id"/> with the repairs that fit it (<see cref="ScriptPatches"/>), or null.</summary>
     public MapDocument? MapDocument(int id)
     {
         if (!_maps.TryGetValue(id, out var m))
         {
-            m = Modules.Find(ResourceKey.Map(id), ".json") is { } f ? ModuleJson.Read<MapDocument>(f.Path) : null;
+            m = OriginalMapDocument(id);
+            if (m is not null && Repairs(PatchTarget.Map, id).ToList() is { Count: > 0 } patches)
+            {
+                var block = PorModuleCodec.GeoBlock(m);
+                var repaired = ScriptPatches.Apply(patches, block, 0, 0, block.Length);
+                if (!ReferenceEquals(repaired, block))
+                    m = m with
+                    {
+                        Layers = PorModuleCodec.MapFromPlanes(repaired, block.Length - 4 * m.Width * m.Height, m.Width, m.Height,
+                            m.Meta?.Disk ?? 0, m.Source ?? new SourceRef { Container = "", Block = id }).Layers,
+                    };
+            }
             _maps[id] = m;
         }
         return m;
     }
+
+    /// <summary>As <see cref="MapDocument"/>, the game's own map.</summary>
+    public MapDocument? OriginalMapDocument(int id) =>
+        Modules.Find(ResourceKey.Map(id), ".json") is { } f ? ModuleJson.Read<MapDocument>(f.Path) : null;
 
     public AreaMap? LoadMap(int disk, int id)
     {
@@ -532,6 +568,9 @@ public sealed class GameModule : IGameContent
 
     public IReadOnlyList<DaxPicture>? Picture(string file, int id) =>
         Art(file, id) is { } a ? PorArtCodec.ReadFrames(a.Doc, a.Path) : null;
+
+    /// <summary>The sidecar of a DOS art block (its see-through colour, colour cycles, frame places), or null.</summary>
+    public ArtDocument? ArtSidecar(string file, int id) => Art(file, id)?.Doc;
 
     public byte[]? ArtData(string file, int id) => Art(file, id) is { } a ? PorArtCodec.Block(a.Doc, a.Path) : null;
 

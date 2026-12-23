@@ -46,6 +46,7 @@ public static class CharacterEditor
             PodCharacterCodec.FormatId => EditLimits.Pod,
             CokCharacterCodec.FormatId => EditLimits.Cok,
             DkkCharacterCodec.FormatId => EditLimits.Dkk,
+            DqkCharacterCodec.FormatId => EditLimits.Dqk,
             _ => EditLimits.Por,
         };
 
@@ -147,8 +148,8 @@ public static class CharacterEditor
                 }
                 case "order" or "deity" or "robe":
                 {
-                    if (c.Native?.Format is not (CokCharacterCodec.FormatId or DkkCharacterCodec.FormatId))
-                        throw new ArgumentException($"{field}: only a Champions of Krynn or Death Knights of Krynn character has one");
+                    if (c.Native?.Format is not (CokCharacterCodec.FormatId or DkkCharacterCodec.FormatId or DqkCharacterCodec.FormatId))
+                        throw new ArgumentException($"{field}: only a character of the Krynn games has one");
                     var terms = f == "order" ? CharacterTerms.KnightOrders : f == "deity" ? CharacterTerms.Deities : CharacterTerms.Robes;
                     string? v = value.ToLowerInvariant();
                     if (v == "none")
@@ -408,6 +409,7 @@ public sealed record EditLimits(int AbilityMin, int AbilityMax, int LevelMax, in
     public static readonly EditLimits Pod = new(1, 25, 40, int.MaxValue, 65535, 65535, PodCharacterCodec.MoneyKinds, PodCharacterCodec.SpellCount);
     public static readonly EditLimits Cok = new(1, 25, 40, int.MaxValue, 65535, 65535, CokCharacterCodec.MoneyKinds, CokCharacterCodec.SpellCount);
     public static readonly EditLimits Dkk = new(1, 25, 40, int.MaxValue, 65535, 65535, DkkCharacterCodec.MoneyKinds, DkkCharacterCodec.SpellCount);
+    public static readonly EditLimits Dqk = new(1, 25, 40, int.MaxValue, 65535, 65535, DkkCharacterCodec.MoneyKinds, DqkCharacterCodec.SpellIds);
 }
 
 /// <summary>What "not identified" means for an item the editor marks so.</summary>

@@ -11,7 +11,18 @@ namespace GoldBox.Client;
 /// </summary>
 public sealed class FolderBrowser
 {
-    public FolderBrowser(string start) => Open(StartFolder(start));
+    /// <param name="start">Where to start (<see cref="StartFolder"/>).</param>
+    /// <param name="files">The extension of the files listed too (".pdf"), or null: folders only.</param>
+    public FolderBrowser(string start, string? files = null)
+    {
+        _files = files;
+        Open(StartFolder(start));
+    }
+
+    private readonly string? _files;
+
+    /// <summary>The names of the files with the wanted extension, sorted (empty when none is wanted).</summary>
+    public IReadOnlyList<string> Files { get; private set; } = [];
 
     /// <summary>The folder shown (a full path).</summary>
     public string Current { get; private set; } = "";
@@ -36,11 +47,16 @@ public sealed class FolderBrowser
                 .Where(n => !n.StartsWith('.'))
                 .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(n => n, StringComparer.Ordinal)];
+            Files = _files is null ? [] : [.. new DirectoryInfo(Current).EnumerateFiles()
+                .Select(f => f.Name)
+                .Where(n => !n.StartsWith('.') && n.EndsWith(_files, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(n => n, StringComparer.Ordinal)];
             Unreadable = false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or SecurityException)
         {
-            Folders = [];
+            (Folders, Files) = ([], []);
             Unreadable = true;
         }
     }

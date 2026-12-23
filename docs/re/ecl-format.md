@@ -939,7 +939,7 @@ the program, **L** = Lee 12.3.3 only. `[?]` = unknown or unconfirmed.
 | 33 | PRINTRET | PRINT RETURN | 0 | 0 | – | Text cursor to column 1 of the next line | P | 20 |
 | 34 | CLOCK | ECL CLOCK | 1 | 1 | v | Advance the clock by n minutes; bug: n comes from an uninitialised operand index, 0 after GOSUB, which gives n = high byte of operand slot 64 (0 in v1.3) | P | 1 |
 | 35 | SAVETABLE | SAVE TABLE | 3 | 3 | v a v | Store v1 at (a + v2), v2 full 16 bits | P | 17 |
-| 36 | ADDNPC | ADD NPC | 2 | **1** | v v | Party < 8: load monster v1, append it to the party as current (portrait rolls); then current 0x84 = 0x80 OR v2/2 | P | 8 |
+| 36 | ADDNPC | ADD NPC | 2 | **1** | v v | Party < 8: load monster v1, append it to the party as current (portrait rolls); then current 0x84 = 0x80 OR v2/2 (fixed: only when it joined, `original-bugs.md`) | P | 8 |
 | 37 | LOADPIECES | LOAD PIECES | 3 | 3 | v v v | Load wall sets for slots 1–3 (same handler as 21; see below) | P | 35 |
 | 38 | PROGRAM | PROGRAM | 1 | 1 | v | 0 training hall (0x19AE0), 8 end game (0x20941), 9 camp (then EXIT: the run ends, 0x3BBC); else nothing (training.md) | P | 4 |
 | 39 | WHO | WHO | 1 | 1 | s | Prompt, player picks a character (becomes current; survives EXIT) | P | 11 |

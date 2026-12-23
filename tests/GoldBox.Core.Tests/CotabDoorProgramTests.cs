@@ -140,7 +140,7 @@ public class CotabDoorProgramTests
         var m = new DoorMember(25, 0, 0, 0, 0, 0, new byte[84]);
         var rng = new TurboPascalRandom(1);
         Assert.True(DoorRules.Bash(DoorBarrier.Locked, [m], rng, new DoorMenuFlags(), DoorRuleSet.Cotab).Opened);
-        Assert.False(DoorRules.Bash(DoorBarrier.Locked, [m], rng, new DoorMenuFlags()).Opened); // PoR: no roll
+        Assert.False(DoorRules.Bash(DoorBarrier.Locked, [m], rng, new DoorMenuFlags(), DoorRuleSet.PorAsProgram).Opened); // PoR's program: no roll
     }
 
     [Fact]

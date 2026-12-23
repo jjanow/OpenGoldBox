@@ -331,11 +331,12 @@ and the fight's coins `tpov_0072:00c4` (added). The loot is reached only through
 bodies and GOTO labels) finds a CLRMON or a TREASURE before each (the
 vault's own script, ECL1 block 16 `8D74`, runs CLRMON before its COMBAT), so no later loot shows the vault's money
 again: not a bug in play. The Client keeps the same state (the pool is `EncounterState.Money`, cleared by CLRMON):
-`EncounterHostTests.The_vaults_pool_stays_until_clrmon`). The vault is shared by every
-game in the save folder. Putting items in: View's Drop in mode 8 moves the item onto the treasure list (survey section 11c);
+`EncounterHostTests.The_vaults_pool_stays_until_clrmon`). In the program the vault is shared by every
+save in the folder, so a reload loses or doubles what was moved since the save. **Ours belongs to the save** (s235,
+`sotsb.vault`, `PorGame.SotsbVaultFile`; docs/saves-qol.md). Putting items in: View's Drop in mode 8 moves the item onto the treasure list (survey section 11c);
 the Client's View in the vault does the same since s157 (`CharacterView`, Deposit, "will be left in the vault";
 `SotsbTownScreenTests`), so items are stored too (the old marker was stale, G9 s160). Engine: `EncounterHost` (`SotsbVaultCell`, `ICombatRunner.SotsbVault`),
-`GoldBox.Data.Module.Sotsb.SotsbVault` (the file), `ClientPlayer.SotsbVault` (`saves/sotsb/vault.dat`),
+`GoldBox.Data.Module.Sotsb.SotsbVault` (the file), `ClientPlayer.SotsbVault`,
 `VenueScreens.SotsbVault`; `SotsbVaultTests`.
 **DOSBox-X s157 (lane A, save E on map 16, 7,10 N)**: the money deposit ran. Door text, the question, the menu
 (View Pool Exit), View, P (the member's money into the pool: the menu then shows Take), T: the coin list "SELECT TYPE OF COIN

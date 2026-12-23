@@ -9,7 +9,7 @@ public static partial class CokSpellLists
     /// <summary>
     /// <c>tpov_00a3:0078</c>(id, record), levels signed, no second class. Classes 0 and 2: WIS at least 9 and cleric at least 1,
     /// knight at least 6 or paladin at least 9. 1: WIS at least 9 and ranger at least 8. 3: INT at least 9, and not a
-    /// Kender (race 6) in armour in a fight with ranger below 9, and ranger at least 9 or magic-user at least 1. Others: false.
+    /// human (race 6) in armour in a fight with ranger below 9, and ranger at least 9 or magic-user at least 1. Others: false.
     /// </summary>
     private static bool DkkCanCast(byte castClass, KrynnRecord r, bool inFight)
     {

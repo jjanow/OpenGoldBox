@@ -64,6 +64,40 @@ public class CombatMapTests
         return (fight, map, moves);
     }
 
+    /// <summary>A spell's area while it is aimed (ours): who is caught by side, the squares behind a wall left out, and
+    /// nothing changed on the map; Fireball's 2 outdoors, 3 indoors.</summary>
+    [Fact]
+    public void The_area_of_an_aimed_spell_counts_both_sides_and_leaves_no_trace()
+    {
+        var (fight, map, _) = Setup((10, 10, 0, 1), (13, 10, 1, 1), (15, 10, 1, 1), (17, 10, 1, 1), (12, 11, 0, 1), (30, 10, 1, 1));
+        var info = new Dictionary<int, SpellInfo>
+        {
+            [47] = default(SpellInfo) with { Area = 0x0B },
+            [21] = default(SpellInfo) with { Area = 0x09 },
+            [3] = default(SpellInfo) with { Area = 0x04 },
+        };
+        var spells = new FightSpells(new SpellTable(info), new EffectHandlers(_ => 0), _ => 0);
+        fight.Spells = spells;
+        map.BuildTargetList(30, 10, 1, 0xFF, 1);
+        var before = map.Targets;
+        var mage = fight.List[0];
+        Assert.Null(spells.PreviewArea(fight, mage, 3, (15, 10)));
+        var outdoors = spells.PreviewArea(fight, mage, 47, (15, 10))!;
+        Assert.Equal((2, 3, 0), (outdoors.Radius, outdoors.Foes, outdoors.Friends));
+        fight.Memory.Write(FightSpells.FireballRangeCell, 1);
+        var indoors = spells.PreviewArea(fight, mage, 47, (15, 10))!;
+        Assert.Equal((3, 3, 1), (indoors.Radius, indoors.Foes, indoors.Friends));
+        Assert.Contains((12, 10), indoors.Squares);
+        Assert.DoesNotContain((11, 10), indoors.Squares);
+        var small = spells.PreviewArea(fight, mage, 21, (15, 10))!;
+        Assert.Equal((1, 1, 0), (small.Radius, small.Foes, small.Friends));
+        map.Arena[14, 10] = 2; // a wall between the middle and the foe at (13, 10)
+        var walled = spells.PreviewArea(fight, mage, 47, (15, 10))!;
+        Assert.DoesNotContain((13, 10), walled.Squares);
+        Assert.Equal(2, walled.Foes);
+        Assert.Equal(before, map.Targets);
+    }
+
     [Fact]
     public void Direction_is_the_first_cone_and_0_on_the_same_cell()
     {

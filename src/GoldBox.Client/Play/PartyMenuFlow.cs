@@ -273,6 +273,12 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
     /// <summary>VM $6DA8 as the menu reads it: a save loaded here (interface state 0) brings its memory; else 0.</summary>
     private ushort HallMask => (GameMemory ?? _loaded?.Memory)?.Read(TrainingHall.HallMaskCell) ?? 0;
 
+    /// <summary>The visit to the hall: a new one each time its menu opens (<c>RunHall</c>).</summary>
+    private TrainingVisit Visit { get => field ??= new(KeepTrainingExperience); set; }
+
+    /// <summary>The player option that keeps the experience above one level when a character trains.</summary>
+    public Func<bool> KeepTrainingExperience { get; init; } = () => PartyQol.KeepTrainingExperience;
+
     /// <summary>J and Train on the menu's party, generator and (after a load here) the save's speed and hall mask.</summary>
     private HallTrainer? Trainer() => Resources is not { } r ? null : new HallTrainer
     {
@@ -287,6 +293,7 @@ public sealed partial class PartyMenuFlow(Func<PlayerRequest, object?> ask, Part
         Random = n => Random.Next(n),
         Halt = Halt,
         ProgramWord = ProgramWord,
+        Visit = Visit,
         YesNo = q => YesNo(q, 13, keepHighlight: Sotsb is not null), // "Do you wish to train?" (0x1C80E: 13; SotSB's tpov_016b:1885 leaves the shared cell: DOSBox-X s157 opens on Yes after the gate)
     };
 

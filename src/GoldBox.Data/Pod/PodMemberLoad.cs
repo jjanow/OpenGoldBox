@@ -26,6 +26,8 @@ public static class PodMemberLoad
         var c = new EclCharacter(loaded.Record, PodSaveGame.RecordSize, CreatureLayout.Pod);
         c.Items.AddRange(loaded.Items);
         c.Effects.AddRange(loaded.Effects);
+        if (!faithful)
+            EffectHandlers.RestoreLostMind(c); // before the class pass, which gives spells by Intelligence
         if (recalc is not null)
         {
             Tail(c, recalc, partyModifier, faithful);

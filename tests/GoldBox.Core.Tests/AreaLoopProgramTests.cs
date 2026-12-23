@@ -21,6 +21,12 @@ namespace GoldBox.Core.Tests;
 /// </summary>
 public class AreaLoopProgramTests
 {
+    /// <summary>PoR with the program's locked-door table (none above Strength 18; docs/re/original-bugs.md).</summary>
+    private static readonly GoldBox.Core.Ecl.Profiles.EclProfile AsProgram = GoldBox.Core.Ecl.Profiles.EclProfiles.Por13 with
+    {
+        AreaLoop = GoldBox.Core.Ecl.Profiles.EclProfiles.Por13.AreaLoop with { Doors = DoorRuleSet.PorAsProgram },
+    };
+
     private static readonly string? File_ = PorGoldenCaptures.FindFixtures(AppContext.BaseDirectory) is { } d
         ? Path.Combine(d, "..", "program-v1.3", "area_loop.json.gz") : null;
 
@@ -105,7 +111,7 @@ public class AreaLoopProgramTests
             var blocks = new Dictionary<int, byte[]>();
             foreach (var b in k.GetProperty("blocks").EnumerateObject())
                 blocks[int.Parse(b.Name)] = Hex(b.Value);
-            var m = new EclMemory();
+            var m = new EclMemory(profile: AsProgram);
             var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
             var host = new ScriptedEclHost { Rng = rng };
             var trace = new Trace(log);

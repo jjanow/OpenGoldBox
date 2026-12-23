@@ -46,7 +46,7 @@ public sealed class PodSpellRoutineTests
     {
         if (PodRecalcTests.ProgramDs.Value is { } ds)
         {
-            var recalc = new PodRecalc(ds);
+            var recalc = new PodRecalc(ds) { ThiefDexAsProgram = true };
             var training = recalc.Training();
             spells.PodRestore = c => PodRestoration.Restore(c, training, recalc);
         }
@@ -98,7 +98,7 @@ public sealed class PodSpellRoutineTests
         var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
         var memory = new EclMemory(profile: EclProfiles.Pod110);
         Convert.FromHexString(k.GetProperty("area").GetString()!).CopyTo(memory.PodGlobals);
-        var fx = new EffectHandlers(rng.Next) { Cotab = true, PodRolls = true, CurrentCharacter = () => all[0] };
+        var fx = new EffectHandlers(rng.Next) { Cotab = true, PodRolls = true, HealWrapsAsProgram = true, CurrentCharacter = () => all[0] };
         fx.List = () => all;
         var spells = new FightSpells(Table.Value, fx, rng.Next) { Pod = true, Cotab = true, PodMemory = memory };
         spells.UsingItem = k.GetProperty("item").GetInt32() != 0;

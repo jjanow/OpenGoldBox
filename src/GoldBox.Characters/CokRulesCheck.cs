@@ -315,7 +315,7 @@ public sealed class CokRulesCheck(byte[] ds, CokRecalc recalc, CokTraining train
             foreach (byte residue in (byte[])(IsDkk ? [0] : [7, 0]))
             {
                 var program = n.Record.ToArray();
-                new CokRecalc(ds, _tables) { FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true, FaithfulThiefWrap = true, ThiefResidue = residue }
+                new CokRecalc(ds, _tables) { FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true, FaithfulThiefWrap = true, ThiefDexAsProgram = true, ThiefResidue = residue }
                     .ThiefSkills(program, n.Items);
                 if (n.Record.AsSpan(skills, 8).SequenceEqual(program.AsSpan(skills, 8)))
                     program.AsSpan(skills, 8).CopyTo(e.Record.AsSpan(skills));

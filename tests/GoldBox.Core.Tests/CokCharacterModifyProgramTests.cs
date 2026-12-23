@@ -43,7 +43,7 @@ public class CokCharacterModifyProgramTests
         var ds = new byte[0x10000];
         Convert.FromHexString(root.GetProperty("ds").GetString()!).CopyTo(ds, root.GetProperty("ds_base").GetInt32());
         Convert.FromHexString(root.GetProperty("dice").GetString()!).CopyTo(ds, root.GetProperty("dice_base").GetInt32());
-        var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true };
+        var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true, ThiefDexAsProgram = true };
         var training = new CokTraining(ds, recalc) { Faithful = true };
         var failures = new List<string>();
         int n = 0, refused = 0, kept = 0;

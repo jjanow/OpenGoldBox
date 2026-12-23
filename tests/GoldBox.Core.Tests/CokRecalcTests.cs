@@ -54,7 +54,7 @@ public class CokRecalcTests
             foreach (var t in k.GetProperty("table").EnumerateObject())
                 Convert.FromHexString(t.Value.GetString()!).CopyTo(ds, CokRecalc.ItemTable + 16 * int.Parse(t.Name));
             // ThiefResidue 7: the stack word the program leaves there
-            var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true };
+            var recalc = new CokRecalc(ds) { ThiefResidue = 7, FaithfulSpecialBonus = true, FaithfulThiefRaceRows = true, ThiefDexAsProgram = true };
             var before = Convert.FromHexString(k.GetProperty("record").GetString()!);
             var c = new EclCharacter(before.ToArray(), Rec, CreatureLayout.Cok);
             foreach (var it in k.GetProperty("items").EnumerateArray())

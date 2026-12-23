@@ -42,7 +42,7 @@ public class TrainingHallCaptureTests
             string name = k.GetProperty("name").GetString()!;
             var c = new EclCharacter(Convert.FromHexString(k.GetProperty("before").GetString()!));
             var rng = new TurboPascalRandom(k.GetProperty("seed").GetUInt32());
-            var offer = TrainingHall.Check(c, (ushort)k.GetProperty("mask").GetInt32(), false, t);
+            var offer = TrainingHall.Check(c, (ushort)k.GetProperty("mask").GetInt32(), false, t, cutBeforeQuestion: true);
             var refusal = k.GetProperty("refusal");
             if (refusal.ValueKind == JsonValueKind.String)
                 Assert.Equal(Enum.Parse<TrainingRefusal>(refusal.GetString()!), offer.Refusal);

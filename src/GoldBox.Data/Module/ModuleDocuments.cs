@@ -289,6 +289,18 @@ public sealed record ArtFrame
     public uint? Delay { get; init; }
     /// <summary>The DOS header's CGA colour map (8 bytes), kept for the round trip.</summary>
     public byte[]? Cga { get; init; }
+    /// <summary><c>vga-parts</c>: the part's number, which is also its PNG's name.</summary>
+    public int? Part { get; init; }
+}
+
+/// <summary>A colour-cycle range: the screen colours <see cref="From"/> to <see cref="To"/> turn by one every
+/// <see cref="Rate"/> ticks of 1/72 s, up (the last colour comes first) or <see cref="Down"/>.</summary>
+public sealed record ArtCycle
+{
+    public required int From { get; init; }
+    public required int To { get; init; }
+    public required int Rate { get; init; }
+    public bool Down { get; init; }
 }
 
 /// <summary>
@@ -316,7 +328,8 @@ public sealed record ArtDocument
     public string? Layout { get; init; }
     /// <summary>
     /// A 256-colour block's layout on disk, for the round trip (PoD, docs/re/pod-art.md): <c>vga-still</c>,
-    /// <c>vga-animation</c> or <c>font</c>. Null: the EGA layout of PoR, Curse and SotSB.
+    /// <c>vga-animation</c>, <c>vga-parts</c> (the Dark Queen: numbered parts of their own size and place) or <c>font</c>.
+    /// Null: the EGA layout of PoR, Curse and SotSB.
     /// </summary>
     public string? Format { get; init; }
     /// <summary>256-colour art: the first and last entry of the 256-entry screen palette the asset owns (its PNG holds
@@ -332,6 +345,14 @@ public sealed record ArtDocument
     public int? BaseFrame { get; init; }
     /// <summary>PoD animations: the frame the animation goes on from after its last.</summary>
     public int? LoopFrame { get; init; }
+    /// <summary>The colour that stands for see-through pixels; null: none is (or the reader knows it: PoR to PoD).</summary>
+    public int? Transparent { get; init; }
+    /// <summary>8: the PNG's owned colours have eight bits a gun (the Dark Queen); null: six, widened.</summary>
+    public int? PaletteBits { get; init; }
+    /// <summary>The picture's own colour cycles (the Dark Queen; PoD's are in <c>rules/view.json</c>).</summary>
+    public List<ArtCycle>? Cycles { get; init; }
+    /// <summary><c>vga-parts</c>: other colours for <see cref="PaletteRange"/> (the Dark Queen's frame), R, G, B each.</summary>
+    public List<byte[]>? PaletteSets { get; init; }
     public SourceRef? Source { get; init; }
 
     /// <summary>The module-relative path of an art resource without extension (<c>art/dos/cpic/3/12</c>).</summary>

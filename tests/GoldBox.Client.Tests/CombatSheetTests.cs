@@ -113,14 +113,19 @@ public class CombatSheetTests
         Assert.Equal((-2, 4, "3/2"), (curse.ArmourClass, curse.Hp, curse.Levels));
     }
 
+    /// <summary>Haste 0x27 doubles and Slow 0x2A halves the page's movement, as they do in a fight (the program has the two
+    /// the wrong way round: docs/re/original-bugs.md).</summary>
     [Fact]
-    public void Movement_doubles_and_halves_with_effects_0x2A_and_0x27()
+    public void Movement_doubles_with_haste_and_halves_with_slow()
     {
-        var c = Fighter();
-        c.Effects.Add([0x2A, 0, 0, 0, 0, 0, 0, 0, 0]);
-        Assert.Equal(24, SheetRules.Por(new ClientResources(), c, null, null, _ => "").Movement);
-        c.Effects.Add([0x27, 0, 0, 0, 0, 0, 0, 0, 0]);
-        Assert.Equal(12, SheetRules.Por(new ClientResources(), c, null, null, _ => "").Movement);
+        int Movement(params byte[] effects)
+        {
+            var c = Fighter();
+            foreach (byte e in effects)
+                c.Effects.Add([e, 0, 0, 0, 0, 0, 0, 0, 0]);
+            return SheetRules.Por(new ClientResources(), c, null, null, _ => "").Movement;
+        }
+        Assert.Equal((12, 24, 6, 12), (Movement(), Movement(0x27), Movement(0x2A), Movement(0x27, 0x2A)));
     }
 
     [Fact]

@@ -39,7 +39,7 @@ public sealed class DkkProgramFixture : IDisposable
 
     /// <summary>The recalculation as the program has it (its original bugs kept).</summary>
     public static CokRecalc Recalc(byte[] ds) =>
-        new(ds, KrynnTables.Dkk) { FaithfulThiefRaceRows = true, FaithfulThiefWrap = true };
+        new(ds, KrynnTables.Dkk) { FaithfulThiefRaceRows = true, FaithfulThiefWrap = true, ThiefDexAsProgram = true };
 
     public static EclCharacter Character(JsonElement k, string key = "record")
     {

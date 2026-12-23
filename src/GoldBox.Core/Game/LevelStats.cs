@@ -27,6 +27,32 @@ public sealed class LevelStatsTables
     public required int ThiefRace { get; init; }
     public required int ThiefDex { get; init; }
 
+    /// <summary>[Test seam] The Dexterity adjustments with the two typing errors <see cref="DexAdjustment"/> mends.</summary>
+    public bool ThiefDexAsProgram { get; set; }
+
+    /// <summary>
+    /// The adjustment of thief skill <paramref name="skill"/> (1..5) for <paramref name="dexterity"/>, the program's two
+    /// typing errors mended (<see cref="MendThiefDex"/>).
+    /// </summary>
+    public sbyte DexAdjustment(int dexterity, int skill)
+    {
+        sbyte v = (sbyte)At(ThiefDex + dexterity * 5 + skill);
+        return ThiefDexAsProgram ? v : MendThiefDex(dexterity, skill, v);
+    }
+
+    /// <summary>
+    /// The value <paramref name="v"/> of a Dexterity table's entry with its typing errors mended (every game's table has
+    /// the same two; docs/re/original-bugs.md): Dexterity 10 Pick Pockets -19 for -10 (worse than Dexterity 9's -15) and
+    /// Dexterity 16 Open Locks -5 for +5 (Dexterity 15 has 0, 17 has +10). Only those values are changed, so a table a
+    /// player corrected stays as it is.
+    /// </summary>
+    public static sbyte MendThiefDex(int dexterity, int skill, sbyte v) => (dexterity, skill, v) switch
+    {
+        (10, 1, -19) => -10,
+        (16, 2, -5) => 5,
+        _ => v,
+    };
+
     public byte At(int offset) => offset >= 0 && offset < Data.Length ? Data[offset] : (byte)0;
 }
 
@@ -127,7 +153,7 @@ public static class LevelStats
     /// <summary>
     /// 0x2ADB0: thief skills 0x77..0x7E (i = 1..8): base b = DS:3CF3[thief level × 8 + i], race adjustment
     /// r = DS:3D3B[race × 8 + i] (signed). r &lt; 0 and |r| &gt; b → 0; else b + r (a byte), and for i &lt; 6 plus the
-    /// Dexterity adjustment DS:3D4E[Dex × 5 + i] (signed, a byte sum).
+    /// Dexterity adjustment DS:3D4E[Dex × 5 + i] (signed, a byte sum; <see cref="LevelStatsTables.DexAdjustment"/>).
     /// </summary>
     public static void ThiefSkillsOf(EclCharacter c, LevelStatsTables t)
     {
@@ -143,7 +169,7 @@ public static class LevelStats
             }
             c[ThiefSkills + i] = (byte)(b + r);
             if (i < 6)
-                c[ThiefSkills + i] = (byte)(c[ThiefSkills + i] + (sbyte)t.At(t.ThiefDex + c[Dexterity] * 5 + i));
+                c[ThiefSkills + i] = (byte)(c[ThiefSkills + i] + t.DexAdjustment(c[Dexterity], i));
         }
     }
 

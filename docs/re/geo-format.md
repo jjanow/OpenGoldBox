@@ -205,7 +205,8 @@ emulation: `por_door_oracle.py` (900 cases: "bash", "pick", "knock", "class" 0x1
   if their Strength is in the table. Status is not read, so dead or unconscious members try too. A success opens the
   door and the party steps through.
   - Barrier 2: Strength 3–7 needs 1 on 1d6, 8–15 ≤ 2, 16–17 ≤ 3, 18/01–18/50 (and plain 18) ≤ 3, 18/51–18/99 ≤ 4,
-    18/00 ≤ 5. Strength below 3 or above 18 is not in the table: no roll and no success (a quirk).
+    18/00 ≤ 5. Strength below 3 or above 18 is not in the table: no roll and no success (fixed for 19 and
+    more with Curse's rolls, `original-bugs.md`; `DoorRuleSet.PorAsProgram` keeps the program's way).
   - Barrier 3: 18/91–18/99 needs 1 on 1d6, 18/00 ≤ 2, 19–20 ≤ 3, 21–22 ≤ 4, 23 ≤ 5, 24 ≤ 7 on 1d8; 25 succeeds
     with no roll. A member with less makes no roll but sets DS:6DDE = 0, and the loop still goes on to the next
     member in the same try. So a strong member later in the list can still open the door, but Bash then leaves the

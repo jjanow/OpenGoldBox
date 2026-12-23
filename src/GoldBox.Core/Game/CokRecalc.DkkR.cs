@@ -125,7 +125,7 @@ public sealed partial class CokRecalc
         {
             int v = D(Tables.ThiefBase + 8 * S(r[F.Levels + 6]) + i) + S(D(Tables.ThiefRace + 8 * row + i));
             if (i < 6)
-                v += S(D(Tables.ThiefDex + 5 * r[F.Abilities + 3] + i));
+                v += DexAdjustment(r[F.Abilities + 3], i);
             r[F.ThiefSkills + i - 1] = (byte)(FaithfulThiefWrap ? v : Math.Max(0, v));
         }
     }

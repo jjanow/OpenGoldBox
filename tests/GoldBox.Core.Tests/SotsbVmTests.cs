@@ -687,7 +687,8 @@ public class SotsbVmTests(ITestOutputHelper output)
     /// ADDNPC's recalculations in the program's order (tpov_0050:3247, s155): the join tpov_00f8:2676 runs
     /// tpov_0164:0366 on the new record when its loaded 0xFF is ≥ 0x80 (before ADDNPC's morale), then ADDNPC writes the
     /// morale and runs tpov_0151:2141 on the current record. The loader tpov_00f8:22e6 runs neither. With a full party
-    /// ($7F3E = 8) nothing is added, and the morale and tpov_0151:2141 still go to the current member.
+    /// ($7F3E = 8) nothing is added; the program still gives the morale and tpov_0151:2141 to the current member, we
+    /// leave it alone (docs/re/original-bugs.md).
     /// </summary>
     [Fact]
     public void Addnpc_runs_the_class_recalc_in_the_join_then_the_stat_recalc_after_the_morale()
@@ -712,7 +713,8 @@ public class SotsbVmTests(ITestOutputHelper output)
         full.Vm.SotsbClassRecalc = c => calls.Add("class");
         full.Vm.SotsbStatRecalc = c => calls.Add($"stat {c.Name} {c[0xFF]:X2}");
         full.Run();
-        Assert.Equal(["stat A B2"], calls);
+        Assert.Empty(calls);
+        Assert.Equal(0, full.Memory.Party!.Members[0][0xFF]);
         Assert.Single(full.Memory.Party!.Members);
     }
 

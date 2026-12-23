@@ -10,8 +10,9 @@ namespace GoldBox.Data.Module.Dqk;
 /// The Dark Queen of Krynn (DOS) → module, the content part (docs/re/survey-dqk.md, docs/re/dqk-ecl.md): scripts, maps of
 /// their own size and areas under <c>ecl-dqk-1.1</c>, the monsters (414-byte records,
 /// <see cref="PorRecordFields.DqkCreature"/>) with their item and effect lists, the item templates and types, and INV's
-/// names; the program's tables and names by <see cref="DqkProgramImport"/>. Every kind is bank 0. The art, the messages, the sound and the shipped save are not
-/// imported yet; <see cref="GameModule.Playable"/> refuses the handler set.
+/// names; the program's tables, messages and names by <see cref="DqkProgramImport"/>; the art by <see cref="DqkArtImport"/>, the
+/// sound by <see cref="DqkSound"/>, the shipped save by <see cref="DqkEngineSave"/>. Every kind is bank 0. No host plays it
+/// yet; <see cref="GameModule.Playable"/> refuses the handler set.
 /// </summary>
 public static class DqkImporter
 {
@@ -60,7 +61,8 @@ public static class DqkImporter
         Items(files, report, Out);
         SpecialItems(files, report, Out);
         DqkProgramImport.Write(files, report, Out);
-        report.Notes.Add("not imported yet: art (.TLB), the program's messages, sound, the shipped save");
+        DqkSound.Write(files, report, Out);
+        DqkArtImport.Write(files, report, Out);
 
         new ModuleManifest
         {
@@ -71,6 +73,7 @@ public static class DqkImporter
             Game = GameProfiles.Dqk.Id,
             Rules = GameProfiles.Dqk.Rules,
             Vm = Vm.Name,
+            Art = new ModuleArt { Variants = ["dos"] },
             Source = new ModuleSource
             {
                 Importer = PorImporter.ImporterName,
@@ -80,6 +83,8 @@ public static class DqkImporter
                 Inputs = report.Inputs,
             },
         }.Save(outDir);
+        DqkEngineSave.WriteShipped(files, outDir, report);
+        Patches.ScriptPatches.Report(report, outDir, detected.Release);
         return report;
     }
 
@@ -105,7 +110,7 @@ public static class DqkImporter
         return new AreaDocument
         {
             Id = id,
-            Name = $"Script {id}",
+            Name = DqkAreaNames.Area(id) ?? $"Script {id}", // our own short names (DqkAreaNames)
             Views = maps.Count > 0 || computed ? ["3d"] : [],
             Script = KeyRef.Of(ResourceKey.Script(id)),
             Maps = maps,
@@ -191,9 +196,9 @@ public static class DqkImporter
                 r.Mismatches.Add($"{what}: differs from the original");
         }
         foreach (int id in files.ScriptIds)
-            Same($"ECL.GLB {id}", "ECL", module.LoadBlock(1, id), files.LoadBlock(1, id));
+            Same($"ECL.GLB {id}", "ECL", module.OriginalBlock(1, id), files.LoadBlock(1, id));
         foreach (int id in files.MapIds)
-            Same($"GEO.GLB {id}", "GEO", module.MapDocument(id) is { } m ? PorModuleCodec.GeoBlock(m) : null, files.Library("GEO.GLB")!.Entry(id));
+            Same($"GEO.GLB {id}", "GEO", module.OriginalMapDocument(id) is { } m ? PorModuleCodec.GeoBlock(m) : null, files.Library("GEO.GLB")!.Entry(id));
         foreach (int id in files.MonsterIds)
         {
             byte[]? built = null;

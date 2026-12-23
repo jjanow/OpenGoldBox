@@ -305,6 +305,8 @@ Curse's handlers of the effects the spells of section 14 add, where they differ 
   (DS:6FB1 ≠ 0, DS:6FB7 = 0): the attack is nullified, the image-lost message, param − 1, at 0 the effect goes. The
   param holds the images in its high nibble (section 14), so the − 1 eats the level nibble first: an original bug, fixed (an
   image is − 0x10; the effect goes with the last image; `EffectHandlers.CotabMirrorAsProgram` keeps the program's way).
+  The test for a spell lets every weapon hit through: a second original bug, fixed (s235) with Silver Blades' test, no
+  spell or a spell at one target (`EffectHandlers.MirrorAsProgram` keeps the program's way).
 - **Animated 0x20** (`tpov_0064:089e`, PoR 0xF776): as PoR's, but the sweep level +0xDD = fighter level + old fighter
   level × `tpov_00fe:13d1`(creature).
 - Sleep 0x35 and Hold 0x34 run `tpov_0064:0071` (PoR's 0xFF9A, the same code); Strength 0x26 / 0x92 are empty (above);

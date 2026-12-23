@@ -86,6 +86,7 @@ rules/overland.json            the overland tile map and special locations (sect
 text/<lang>.json               program and module text by key (section 13)
 audio/dos/pcsound.json         the program's PC-speaker / Tandy sound driver data (section 10a; optional)
 audio/dos/music.json           SotSB's title music: song file and music-driver data (section 10a; optional)
+audio/dos/dqkSound.json        Dark Queen's sound: song table, files per device, effects; the files in audio/dos/ail/ (section 10a; dqk)
 audio/amiga/sound.json         the Amiga version's music and effect players' data (section 10a; with the Amiga overlay)
 audio/amiga/cotab-sound.json   Curse's Amiga sound: samples, song library, waveforms, periods (section 10a; cotab --amiga)
 audio/amiga/sotsb-sound.json   SotSB's Amiga sound: Curse's player's data, SECRET.MX's tracks and instruments (section 10a; sotsb --amiga)
@@ -390,6 +391,24 @@ for ECL games (PoR: 0–29) and the area number for FRUA (1–40).
 - A later readable module script (PLAN section 8) compiles to one of two targets: ECL for a VM profile, or typed events.
   It is not part of format 0.x.
 
+### 8.1 Script patches (in the engine, not in the module)
+
+The original scripts and maps have mistakes of their own: a dead end, a fight that counts as won when the party fled,
+a treasure that comes back. `src/GoldBox.Data/Module/Patches/` holds one table for every game. An entry has an id, the
+game and the releases it is meant for, the script or map number, a reason in our own words, and one or more edits
+(address, old bytes, new bytes). An edit with no old bytes adds code in free room after the script's end.
+
+- **Applied at load, not at import.** The module keeps the original bytes; `GameModule` hands the engine a repaired copy
+  each time it loads a script or map. So a module imported by an older build is repaired too, the round trip compares
+  originals, and the content hashes saves name don't change. `OriginalBlock` and `OriginalMapDocument` give the bytes as imported.
+- A save that carries its script's bytes (Pool of Radiance, Curse) is repaired as it loads (`IGameContent.RepairSavedScript`);
+  saves written from then on carry the repaired bytes. `matchesModule` in a save compares with the repaired copy.
+- **All or nothing by the bytes:** an entry applies only when every old byte of all its edits is there. Else it does nothing.
+- The import log names each entry that applies and each one that doesn't.
+- A game folder read directly (the trace replays, the oracles) is never patched.
+- An entry is a small edit of our own, never a later release's script. Each has a bytes-match test on the player's files,
+  and a headless run without and with it where that is practical (`DqkScriptPatchTests`, `PorScriptPatchTests`).
+
 ## 9. Typed events (`events/<area>.json`)
 
 For FRUA designs, and later for hand-made modules that don't want bytecode.
@@ -430,6 +449,9 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   (the bytes the loaders skip `[?]`); PIC/SPRIT also `delta: "xor"`, `baseFrame`, `loopFrame` and per frame `delay`,
   one PNG per stored frame (the base whole, the others XOR deltas). `8X8D0` 201 is the font (177 glyphs, 0/1).
   WALLDEF1 stays `raw`. Formats: docs/re/pod-art.md.
+- **As built for the Dark Queen (`DqkArtImport`, docs/re/dqk-art.md section 6):** Pools' names and formats, with `transparent`, `cycles`
+  (`from`, `to`, `rate` in 1/72 s, `down`), `paletteBits` 8, whole frames (no `delta`), and `vga-parts` for libraries of parts with
+  their own size and place (`frames[].part`, `<id>/<part>.png`, `paletteSets`).
 - **Indexed PNG, never flattened to RGB.** The palette stays the palette, so colour cycling and palette swaps keep
   working. 16-colour EGA art is a 16-entry PNG. A 256-colour picture carries the colours it owns, and the JSON says
   where they sit in the 256-entry screen palette.
@@ -606,6 +628,10 @@ For FRUA designs, and later for hand-made modules that don't want bytecode.
   CMS's 12 frequency bytes and 12 per-channel detune steps), `sidFreqs` (the Innovation's 12 SID frequency words),
   `covoxPeriods` (the Covox Sound Master's 12 AY-3-8930 periods), absent before s170 (those settings then play as
   the speaker). Found through the driver's code (`SotsbSound.MusicFrom`). Engine side: `GameModule.Music()`, `SotsbMusicDriver` / `SotsbMusicPlayer`.
+- **Dark Queen DOS** (`re/sound.md` section 16): `audio/dos/dqkSound.json` (`DqkSoundDocument`, schema `dqk-sound`): `devices` (per
+  device `speaker`, `tandy`, `adLib`, `roland`: the driver, its three song files, the instruments), `songs` (file and sequence of songs 0-7),
+  `effects` (the VOC file) and `speakerEffects` (`SOUNDS.GLB`, not decoded). The files lie unchanged in `audio/dos/ail/`; the drivers are 8086
+  code that `AilMusic` runs in an interpreter. No Client part yet.
 - Kind names for later modules: `sound` (an effect by id) and `music` (a song by id), each with its own format
   (PCM WAV for sampled sound is the plan `[?]`).
 
@@ -753,6 +779,9 @@ arguments: docs/character-format.md section 7.
   the game.
 - Shipped saves (PoR's ready-made party in slot A/J, FRUA premade `.CCH`, DQK's quick-start party) go to `saves/`.
 
+**The Dark Queen** (`DqkEngineSave`): the `dqk` block holds the slot, the two modes, the wall set, a word `[?]`, the members' stored links, the filler
+and the vault, so the shipped save and vault come back byte for byte.
+
 **As built for PoR:** one JSON file per saved game, `EngineSaveDocument` (`src/GoldBox.Data/Module/SaveDocuments.cs`,
 schema `save.schema.json`); the converter is `PorEngineSave`. Slot X is `x.json` (`saves/a.json`, `saves/j.json` in the
 module; `a.json` … `j.json` in the Client's save folder).
@@ -833,7 +862,8 @@ module; `a.json` … `j.json` in the Client's save folder).
   in $7F12, which `script.disk` holds; `matchesModule` is always null), no `clock`, members from `.SAV` (439 bytes,
   raw: no field set yet), `.STF` (items, 67-byte records kept raw; a container's contents follow it) and `.SFX`
   (effects), and the rest of the file in `sotsb`: `slot`, `disk` (byte 0, DS:7420), `previousMode` / `mode` (bytes
-  5126 / 5127, DS:67E8 / 67E7), `wallSets`, `partySize`, `nameSlots`. Layout: `re/sotsb-save.md`. The importer
+  5126 / 5127, DS:67E8 / 67E7), `wallSets`, `partySize`, `nameSlots`, `vault` (`vault.dat`: `money`, `items`,
+  `itemsTrailing`; null in a save made before s235 or without the file). Layout: `re/sotsb-save.md`. The importer
   writes them with `SotsbEngineSave.WriteShipped`; the game host loads one with `PorGame.FromSotsbSave` (tests only:
   the module still refuses play, section 5.1).
 - **PoD** (`vm: ecl-pod-1.10`, `PodEngineSave`): the same document with the one saved region `globals` (8-bit cells

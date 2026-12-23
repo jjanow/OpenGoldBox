@@ -1,0 +1,140 @@
+# id-group | partner | verdict | difference (phrases; rows are built by dqk_ledger.py)
+# partner: P = the Pools handler of the same id; K<n> = Death Knights' handler of effect n; - = none
+3 P same|
+7 P changed|empty: Pools' attack roll + 1 against a flag 4 creature is gone
+11 P small change|sets morale 100; on "add" only when the param's bit 0x20 is clear; a creature with no combat record is skipped
+15 P small change|the add uses effect 0x1A (26) as the next step where Pools re-adds 15 `[?]` read at 0x4E0CD: the id pushed is 0x1A
+21 P small change|a spell being cast is lost through 0x0AF26; text "is silenced" only when the combat byte + 2 was set
+22 P small change|says "dies from poison" and adds Pools' lock round the removal of effect 15
+23 P small change|item type 6, name word 0x79, effect 0x17; not added above 15 items (record 0xC9)
+27 P same|
+28 P small change|only in a fight and only for a single target or a spell without an area (spell row + 0x13); Pools tests the effect lock instead
+30 P small change|a creature with no combat record is skipped
+32 P small change|the save is type 4; ends effects 4 and 0x20
+35 P small change|a creature with no combat record is skipped; the bands 1-10, 11-60, 61-80, 81-100 and the closing save (type 4, -2) are Pools'
+37 P small change|a creature with no combat record is skipped; attack roll 0xFF
+39 P same|
+40 P small change|stops a spell of a level below 8 `[?]` what differs from Pools
+41 P same|
+42 P small change|does nothing while effect 0x96 (150) is on
+43 P changed|Pools counts down a charge; here Strength (record 0x79) falls by 1 an hour, below 4 effect 0x1F
+44 P small change|1 damage every 10 minutes; at 1 hit point effect 0x1F
+48 P changed|empty: Pools' attack roll - 4 is gone
+50 P changed|cold with the save made (DS:B182) does nothing at all, else half and save + 2; fire not saved x 2
+54 P changed|as 50 with fire and cold exchanged
+56 P same|
+57 P small change|only magic damage (element 8) of a spell below level 5
+58 P same|gaze "turns to stone": mirror (0x3B) and reflection (0x48) as Pools; the save category is pushed at 0x4E9E0
+61 P small change|2 off per die, not below the dice count (DS:B7F4); save + 4; non-magic fire does nothing
+62 P same|
+63 P small change|as 57 for its level
+65 P small change|save type 1
+67 P same|
+68 P small change|Intelligence and Wisdom 3; loses the spell being cast; clears the slots marked with bit 0x80
+70 P small change|gaze within 1 square: element 0x10, save, not with effect 0x7E: "stares blankly" effect 0x23 for 1d10 + 2
+74 P changed|not removed: attack rate x 2 (Pools: nothing)
+75 P small change|against flag 1 of record 0xC8: damage 6d6 + damage bonus, attack roll + 1
+77 P same|berserk; picks the target from the near list
+79 P small change|magic fire heals to the maximum, electricity slows (0x2A, 3 minutes); then everything is stopped
+82 P same|
+86 P same|
+88 P same|
+94 P same|
+95 P same|
+97 P same|
+99 P same|1 in 4: 8 attacks half-steps, else 4
+100 P small change|enemies below level 7 without 0x78 and 0x5C get 0x78, no save
+101 P same|the level drain 0x4F66D, 1 level
+102 P same|the level drain 0x4F66D, 2 levels
+104 P small change|damage 4d6 (element 9), save type 4 for half
+105 P small change|only within 1 square; ranger level (class 4)
+106 P same|
+107 P same|berserk (the second one)
+108 P small change|damage 2d6 (element 9), save type 4 for half
+110 P same|
+111 P same|
+112 P small change|attacker within 1 square; the attacker takes twice the damage as element 8 under spell 0x55; the cells are put back
+113 P same|
+114 P small change|gaze, save; failed and no 0x7E: 0x34 "paralyzed" for 10
+115 P same|
+116 P small change|picks the damage kind DS:B2EF 1 to 6: a die + damage bonus + 4 each; the six dice are pushed at 0x4FC86 `[?]` not listed
+117 P small change|the beholder's rays: same order by distance (2, 3, 4, 5 squares), then spells 0x54, 0x37, 0x15 once each
+119 P changed|tests element 1 (fire), Pools element 0 (a weapon): a ward of param x 12 points
+121 P same|same routine as 108
+127 P small change|the item's effect byte is at item + 0x37; effect 0x96 is added without the "run on removal" mark
+83 P changed|one breath routine for 83, 84, 85, 96, 180, 202, by a table of shape and element: 83/84 fire (0x21), length 9, width 3, 83's damage 18 dice + 12; 85 and half of 202 cold (0x22), 7, 3; 96 acid (0x20), 6, 1; 180 death (0x60), 8, 1; 202's other half paralysis 0x34 for 10, 5, 4; 3 a fight; any target of the breather's own side cancels it
+90 P changed|breath 0x20, length by 0x5BCDF (0xFF, 3): "poison" (90) or "steam" (204); damage = maximum hit points, save half; 3 a fight
+91 P small change|lightning 0x24, bounces through 0x56E32; damage = maximum hit points; 3 a fight
+124 P small change|gaze: Charm Person (spell 10) on the picked target through 0x5C495
+129 K2 small change|save category 1; failed: effect 0x82 (130) for 3
+130 K6 same|the carrier's actions end
+131 K7 changed|the bow and blade of its carrier: within 1 square 1d6 + plus + 2 + Strength bonus, else 1d4 + plus + 1; the attack value is record 0x87 + the bonus
+132 K41 small change|other kinds of missile always miss
+133 K70 small change|fire aura: everybody within 1 square, both sides, 1d6 fire, no save
+134 K75 same|
+135 K76 small change|as Death Knights'
+136 K107 same|berserk
+137 K79 small change|enemies within 1 square: save, not with 0x76: gets 0x94 (148). **The effect is added to the carrier, not to the victim** (0x50221): original bug, see original-bugs.md
+138 K80 same|
+139 K86 same|poison, save - 2, through 0x53D69
+140 K38 same|empty
+141 K96 same|
+142 K97 same|
+143 K99 same|
+145 K115 same|
+147 K117 small change|flag 0x20 of record 0xC7: x 2; else undead, or one in two of a carrier of 0xC6 (198): status 8
+148 K118 same|
+149 - new|a blow of a weapon: item type byte 7 (blunt / edged) set: damage divided by record 0x196 + 1; through 0x2488F: no damage
+151 - new|aurak: 25% a breath on the next enemy, 3 a fight: save type 3, failed 20 damage and blind (0x21), saved 10; else two energy bolts, 1d8 + 2 each, the second only when the target still stands
+152 - new|on death: stands again with full strength ("goes mad"), gets 160, 161, 162 and 163 (6), loses its spells
+153 - new|baaz statue: who hits it within 1 square with 1d20 at least Dexterity - 3 drops the weapon into the pool DS:B415
+154 - new|sivak: taken off the map (status 10), at most 20 of them in DS:C284
+155 K41 small change|the handler of 132
+156 - new|kapak: on death turns the squares round it (one in two, and its own) into acid through 0x50A0E
+158 - new|stops effect 0x34
+160 - new|on the second death: rises in a new form: 165, 210, 166 (3), 167; loses 160, 151, 161, 162, 163
+161 - new|everybody of its own side within 1 square takes 1d6 fire. The test asks for the carrier's own side `[?]` original bug or meant
+162 - new|attack roll + 2, AC and rear AC + 2
+163 - new|when it ends: 165, 166 (3), 213; loses 151, 160, 161, 162
+165 - new|no damage at all
+166 - new|when it ends: explodes: everybody within the list takes dice damage (more with 0xBF, the dice at 0x5100F), a failed save without 152, 160, 166: stunned 0x35
+167 - new|the first enemy in reach is zapped (dice at 0x512D1, more with 0xBF); its turn ends
+168 - new|magic fire: + 1 per die
+169 - new|half damage from weapons with a plus
+170 - new|mummy rot: the victim without 0x32 and 0xD7: effect 0xD7 for 0x3840 minutes and 0xAC with 1d6 in the high bits
+171 - new|every member of its own side `[?]` by 0x244CD: save type 0 or 0x34 for 1d4 "with fear"
+172 - new|Charisma falls by 2, not below 3; the counter in the param's high bits: at the end status 8
+173 - new|electricity: no damage, heals 8. **The 1d8 is rolled and thrown away** (0x516D2): original bug
+174 - new|fire or cold: half; saved and the spell has "save negates or half": none
+175 - new|half damage
+176 - new|on the second hit of a round: engulfs: 178 and 177 (2d4) on the victim, 179 on itself; not with 0x96
+177 - new|a counter; at 0 "suffocates", status 6
+178 - new|held: its movement is 0
+179 - new|the holder: each turn an attack of its own on the held one (2 attacks, 1d8 `[?]` record 0x190..0x194) until one of them is down
+181 - new|regenerates 1 hit point; can stand up again (0x092E7, 0x0B45A)
+182 - new|on death explodes: everybody within its list without 183, save half; not after 194
+184 - new|disease: the victim without 0x4C gets 0xB9 for 0x5A0; the carrier gets 194 and dies (status 6)
+185 - new|when it ends: dies from disease
+186 - new|dissolves the victim's worn armour by 1 plus a hit, then the item; the damage is 0
+187 - new|damage divisible by 3 from within 1 square: as 153, the attacker drops the weapon
+188 - new|as 154 with its own list DS:AD70
+189 - new|as 154 with its own list DS:ADC4
+192 - new|cold: damage + 20%
+193 - new|only weapons and magic: the magic weapon test 0x4EBC5 with 0xFF, no weapon and no magic: no damage
+195 - new|somebody with 195 in play: a creature without 203 gets 203 (param 4)
+196 - new|green fire: 1d8 fire a round (every 10 minutes in camp) till 0 hit points, then status 6
+197 - new|within 1 square only a weapon with a plus hurts
+198 - new|a ray 13 long, 1 wide, once every 6 rounds: dice damage, save half; at 0 hit points status 8
+199 - new|save type 4 at - 4 or a 3d6 effect through 0x4DE90 `[?]` read as the attack missing by the number
+200 - new|against flag 0x80 of record 0xC8: damage = the carrier's hit points (a Dragonlance)
+201 - new|a failed save: green fire (196) on the victim
+203 - new|petrifying breath 6 long, 2 wide; one a charge: save or status 7
+205 - new|fire: damage - 20%, save + 4
+206 - new|save type 0 or 0xCF (207) for 1d4
+207 - new|attack roll - 1
+208 - new|20% `[?]` 4 in the die at 0x5291D: constricts: as 176
+209 - new|a ray 3 long, 2 wide: save or effect 0x34 for 2d4
+211 - new|save type 0: failed 1d6 more damage and 0x34 for 3d6
+212 - new|who hits it within 1 square for less than 16: 3d4 acid
+214 - new|against flag 0x80 of record 0xC8: damage 3d12 + 6 + bonus, against one with 0x54 only + 6; the dragon's attack roll on the carrier + 3
+215 - new|mummy rot's clock: every 0x3840 minutes calls 0x092E7 (hit points up) with 1 `[?]`
