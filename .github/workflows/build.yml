@@ -1,15 +1,16 @@
-# Builds OpenGoldBox for players. Runs only for a release: pushing a tag v1.2.3 runs the tests, builds the Windows,
-# Linux and macOS downloads as version 1.2.3 (tools/scripts/package_release.py) and publishes them as a GitHub release
-# with the hand-written notes in docs/release-notes/v1.2.3.md. Ordinary pushes and pull requests run nothing. A manual
-# run (Actions > Build > Run workflow) builds artifacts as version 0.0.0-ci.N and publishes nothing.
-# In a private repository a tag runs nothing (releases are built from the public one); only a manual test run does.
-# Adapted from OpenPhantasie's workflow.
+# Builds the macOS downloads (signing needs a Mac). Everything else is tested, built and published from the maintainer's
+# PC, which starts this workflow. Tags, pushes and pull requests run nothing.
 name: Build
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit to build
+        required: true
+      version:
+        description: Version, 1.2.3 (0.0.0-ci.1 for a test build, which never updates itself)
+        required: true
 
 permissions:
   contents: read
@@ -17,88 +18,28 @@ permissions:
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # checkout's `git init` otherwise prints a hint about the default branch name in every job.
-  GIT_CONFIG_COUNT: 1
-  GIT_CONFIG_KEY_0: init.defaultBranch
-  GIT_CONFIG_VALUE_0: main
 
 jobs:
-  test:
-    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
-    runs-on: ubuntu-latest
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit }}
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
-      - name: Test
-        # Tests that need the player's game files skip here (no GOLDBOX_*_DIR on the runner).
-        run: dotnet test GoldBox.sln -c Release
-
-  build:
-    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            rids: win-x64
-          - os: ubuntu-latest
-            rids: linux-x64
-          - os: macos-latest
-            rids: osx-arm64 osx-x64
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Version
-        shell: bash
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-          else
-            echo "VERSION=0.0.0-ci.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
-          fi
       - name: Package
-        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          for rid in ${{ matrix.rids }}; do
-            python tools/scripts/package_release.py --rid "$rid" --version "$VERSION" --out dist
+          for rid in osx-arm64 osx-x64; do
+            python3 tools/scripts/package_release.py --rid "$rid" --version "$VERSION" --out dist
           done
       - uses: actions/upload-artifact@v7
         with:
-          name: OpenGoldBox-${{ matrix.os }}
-          path: |
-            dist/*.zip
-            dist/*.tar.gz
+          name: mac
+          path: dist/*.tar.gz
           if-no-files-found: error
-
-  release:
-    if: ${{ !github.event.repository.private && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [test, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/checkout@v7
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          notes=docs/release-notes/${GITHUB_REF_NAME}.md
-          # The build jobs' archives (gh rather than actions/download-artifact, whose Node code logs a deprecation).
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir artifacts
-          mkdir -p dist
-          find artifacts -type f \( -name '*.zip' -o -name '*.tar.gz' \) -exec mv -t dist {} +
-          ls -l dist
-          if [ ! -f "$notes" ]; then
-            echo "missing $notes: every release gets hand-written notes" >&2
-            exit 1
-          fi
-          gh release create "$GITHUB_REF_NAME" dist/* --title "OpenGoldBox ${GITHUB_REF_NAME#v}" --notes-file "$notes"
+          retention-days: 7
